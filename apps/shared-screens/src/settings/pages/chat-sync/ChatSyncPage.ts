@@ -1108,6 +1108,7 @@ const migrationDialog = (h: H, model: ChatSyncPageModel, orgSlug: string) =>
 						onEmit: {
 							Finished: () => M.FinishedMigration(),
 							Skipped: () => M.DismissedMigration(),
+							Left: () => M.DismissedMigration(),
 						},
 					})
 				: null,

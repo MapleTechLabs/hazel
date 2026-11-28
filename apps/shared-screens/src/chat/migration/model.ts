@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The chat migration wizard's data (today's `web-foldkit/src/page/shared/chat-migration/model.ts`):
+ * The chat migration wizard's data (the deleted Foldkit `page/shared/chat-migration/model.ts`):
  * pick Slack or Discord, connect it, pick the server, pick channels and history, and go.
  */
 import { UiSchema } from "@effect/ui"

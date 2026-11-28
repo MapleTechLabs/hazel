@@ -1,13 +1,23 @@
-/**
- * The steps the shell draws itself, by flow position. Adding a step is one entry here; a step with
- * no entry is drawn by the host through the shell's `legacyStep` slot (today's Foldkit views, until
- * lane PA4 brings them here).
- */
+/** Every step of the flow, by its position (`domain/OnboardingFlow.ts`). */
+import { RoleStep, TeamSizeStep } from "./ChoiceStep"
+import { FinalizationStep } from "./FinalizationStep"
+import { ImportStep } from "./ImportStep"
+import { InviteStep } from "./InviteStep"
 import type { StepRegistry } from "./OnboardingStep"
 import { ProfileStep } from "./ProfileStep"
+import { ThemeStep } from "./ThemeStep"
+import { TimezoneStep } from "./TimezoneStep"
 import { WelcomeStep } from "./WelcomeStep"
 
 export const onboardingSteps: StepRegistry = {
 	welcome: WelcomeStep,
 	profileInfo: ProfileStep,
+	timezoneSelection: TimezoneStep,
+	themeSelection: ThemeStep,
+	useCases: TeamSizeStep,
+	role: RoleStep,
+	import: ImportStep,
+	teamInvitation: InviteStep,
+	finalization: FinalizationStep,
+	completed: FinalizationStep,
 }

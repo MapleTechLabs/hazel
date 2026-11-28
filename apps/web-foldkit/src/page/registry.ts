@@ -21,7 +21,7 @@ export const pages: ReadonlyArray<AreaPage> = [
 	// (`root/native-pages.ts`).
 ]
 
-type AreaPage = (typeof import("./onboarding/pages"))["pages"][number]
+type AreaPage = never
 
 /**
  * The other pages, by area: each area is a chunk fetched when one of its routes is first entered
@@ -30,7 +30,6 @@ type AreaPage = (typeof import("./onboarding/pages"))["pages"][number]
  * the first chunk.
  */
 export const areas: ReadonlyArray<Lazy.LazyArea<AreaPage>> = [
-	Lazy.lazyArea("Onboarding", AppRoute.isAnyOf(["Onboarding"]), () => import("./onboarding/pages")),
 ]
 
 type Page = (typeof pages)[number]

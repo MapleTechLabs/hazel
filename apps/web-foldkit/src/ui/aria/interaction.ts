@@ -1,5 +1,5 @@
-import { Option, Schema, Stream } from "effect"
-import { Dom, Subscription, Update } from "foldkit"
+import { Option, Schema } from "effect"
+import { Update } from "foldkit"
 import type { HtmlBuilder, TextareaAttribute } from "foldkit/html"
 import { defineMessageUnion } from "foldkit/message"
 import { modifyFields } from "foldkit/struct"
@@ -183,67 +183,6 @@ export const disabledTargets = (model: Model, targets: ReadonlyArray<string>): M
 			})
 		: model
 }
-
-// SUBSCRIPTION
-
-/** useFocusVisible's isValidKey: modifier chords and bare modifiers don't switch to keyboard. */
-const isModalityKey = (event: KeyboardEvent) =>
-	!(
-		event.metaKey ||
-		event.ctrlKey ||
-		event.key === "Control" ||
-		event.key === "Shift" ||
-		event.key === "Meta"
-	)
-
-// The streams are suspended so importing this module never touches `document` (B5).
-export const subscriptions = Subscription.make<Model, Message>()(() => ({
-	modality: Subscription.persistentEntry(
-		Stream.suspend(() =>
-			Stream.mergeAll(
-				[
-					Dom.streamFromEventFilterMap({
-						target: document,
-						type: "keydown",
-						filterMapEvent: (event) =>
-							isModalityKey(event)
-								? Option.some(Message.PressedDocumentKey({ key: event.key }))
-								: Option.none(),
-						options: { capture: true },
-					}),
-					Dom.streamFromEventFilterMap({
-						target: document,
-						type: "keyup",
-						filterMapEvent: (event) =>
-							isModalityKey(event)
-								? Option.some(Message.ReleasedDocumentKey({ key: event.key }))
-								: Option.none(),
-						options: { capture: true },
-					}),
-					Dom.streamFromEvent({
-						target: document,
-						type: "pointerdown",
-						mapEvent: () => Message.PressedDocumentPointer(),
-						options: { capture: true },
-					}),
-				],
-				{ concurrency: "unbounded" },
-			),
-		),
-	),
-	// usePress ends a pointer press on pointerup anywhere in the document. Always subscribed:
-	// restarting the stream per press would cost a fiber (and a seeded random draw) each time.
-	pointerRelease: Subscription.persistentEntry(
-		Stream.suspend(() =>
-			Dom.streamFromEvent({
-				target: document,
-				type: "pointerup",
-				mapEvent: () => Message.ReleasedPointer(),
-				options: { capture: true },
-			}),
-		),
-	),
-}))
 
 // VIEW
 

@@ -6,6 +6,7 @@ import {
 	SyncConnectionId,
 	UserId,
 } from "@hazel/schema"
+import { onboardingHref } from "@hazel/shared-screens/onboarding/domain/OnboardingFlow"
 import { Option, Schema } from "effect"
 import { fromString } from "foldkit/url"
 import { describe, expect, it } from "vitest"
@@ -17,7 +18,6 @@ import {
 	customersListRoute,
 	hrefOf,
 	isCustomersRoute,
-	onboardingHref,
 	organizationHref,
 	orgSectionOf,
 	type RouteTag,
@@ -138,10 +138,16 @@ describe("urlToAppRoute", () => {
 		)
 	})
 
-	it("prints the onboarding step URL in legacy search order", () => {
+	it("prints the onboarding step URL in legacy search order, as the shared flow writes it", () => {
 		const id = Schema.decodeSync(OrganizationId)(orgId)
-		expect(onboardingHref(id, "role")).toBe(`/onboarding?orgId=${orgId}&step=role`)
-		expect(onboardingHref(null, "welcome")).toBe("/onboarding?step=welcome")
+		const printed = (organizationId: OrganizationId | null, step: string) =>
+			hrefOf(
+				AppRoute.Onboarding({ orgId: Option.fromNullishOr(organizationId), step: Option.some(step) }),
+			)
+		expect(printed(id, "role")).toBe(`/onboarding?orgId=${orgId}&step=role`)
+		expect(printed(null, "welcome")).toBe("/onboarding?step=welcome")
+		expect(onboardingHref(id, "role")).toBe(printed(id, "role"))
+		expect(onboardingHref(null, "welcome")).toBe(printed(null, "welcome"))
 	})
 
 	it("falls back to NotFound", () => {

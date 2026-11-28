@@ -1,10 +1,11 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/onboarding` (today's `web-foldkit/src/page/onboarding` shell): the flow beside the brand panel.
+ * `/onboarding` (the deleted Foldkit `page/onboarding`): the flow beside the brand panel.
  * It waits for the user's first membership (creator or invited flow) and the browser's time zone,
  * starts on the URL's `?step=` when it belongs to the flow, and keeps the URL on the step shown.
- * Steps come from `steps/registry.ts`; one with no entry shows the `legacyStep` slot.
+ * Steps come from `steps/registry.ts`. The answers given so far are kept while the import step
+ * leaves for a provider's OAuth (`answers.ts`), and read back when the flow opens on that step.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import type { ClientData } from "@hazel/client-data"
@@ -12,10 +13,12 @@ import { OrganizationId, UserId } from "@hazel/schema"
 import { BrandPanel } from "@hazel/ui/extensions/BrandPanel"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
-import { Effect, Schema, Stream } from "effect"
+import { Effect, Layer, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
-import { Navigate } from "../../../app/requests"
+import { Navigate, ThemePreference } from "../../../app/requests"
 import { Session } from "../../../app/session"
+import { chatMigrationBackendLayer } from "../../../settings/chat-sync/backend-live"
+import { OnboardingAnswers, onboardingAnswersLayer } from "../../answers"
 import {
 	Direction,
 	directionOf,
@@ -24,6 +27,7 @@ import {
 	Membership,
 	nextStep,
 	OnboardingData,
+	onboardingHref,
 	previousStep,
 	Step,
 	stepFromUrl,
@@ -38,6 +42,10 @@ export const OnboardingProps = Schema.Struct({
 	urlStep: Schema.NullOr(Schema.String),
 	/** The route's `?orgId=`, kept in every step's URL. */
 	orgId: Schema.NullOr(OrganizationId),
+	/** The app's theme, which the theme step previews its picks on. */
+	theme: ThemePreference,
+	/** The app's clock (the time zone step). */
+	nowMs: Schema.Finite,
 })
 export type OnboardingProps = typeof OnboardingProps.Type
 
@@ -62,7 +70,11 @@ export const OnboardingPhase = UiSchema.TaggedEnum({
 export type OnboardingPhase = typeof OnboardingPhase.Type
 type Running = Extract<OnboardingPhase, { readonly _tag: "Running" }>
 
-export const OnboardingModel = Schema.Struct({ phase: OnboardingPhase })
+export const OnboardingModel = Schema.Struct({
+	phase: OnboardingPhase,
+	/** Answers kept across the import step's OAuth, read back before the flow starts. */
+	restored: Schema.NullOr(OnboardingData),
+})
 export type OnboardingModel = typeof OnboardingModel.Type
 
 export const OnboardingMessage = UiSchema.TaggedEnum({
@@ -72,6 +84,8 @@ export const OnboardingMessage = UiSchema.TaggedEnum({
 	FoundOnboardedUser: {},
 	ContinuedStep: { patch: DataPatch },
 	RequestedBackStep: {},
+	/** The answers kept across the import step's OAuth (`null`: none kept). */
+	RestoredAnswers: { data: Schema.NullOr(OnboardingData) },
 })
 export type OnboardingMessage = typeof OnboardingMessage.Type
 
@@ -91,9 +105,34 @@ export class ReadBrowserTimezone extends Command.Service<ReadBrowserTimezone>()(
 	)
 }
 
-/** The web's `onboardingHref`: the step in the URL, with the organization it was opened for. */
-export const onboardingHref = (orgId: OrganizationId | null, step: Step) =>
-	orgId === null ? `/onboarding?step=${step}` : `/onboarding?orgId=${orgId}&step=${step}`
+/** The answers given so far, read back on the import step's return from OAuth. */
+export class ReadOnboardingAnswers extends Command.Service<ReadOnboardingAnswers>()(
+	"hazel/onboarding/ReadOnboardingAnswers",
+	{ args: {}, success: OnboardingMessage },
+) {
+	static readonly layer = this.toLayer(
+		Effect.map(
+			Effect.service(OnboardingAnswers),
+			(answers) => () =>
+				Effect.map(answers.read, (data) => OnboardingMessage.RestoredAnswers({ data })),
+		),
+	)
+}
+
+/** Keeps the answers while the import step may leave for a provider's OAuth. */
+export class StoreOnboardingAnswers extends Command.Service<StoreOnboardingAnswers>()(
+	"hazel/onboarding/StoreOnboardingAnswers",
+	{ args: { data: OnboardingData }, success: Component.Noop },
+) {
+	static readonly layer = this.toLayer(
+		Effect.map(
+			Effect.service(OnboardingAnswers),
+			(answers) =>
+				({ data }) =>
+					answers.store(data).pipe(Effect.as(Component.noop)),
+		),
+	)
+}
 
 interface MembershipRow {
 	readonly member: { readonly id: Membership["memberId"] }
@@ -138,7 +177,6 @@ const OnboardingDef = Hazel.component({
 	props: OnboardingProps,
 	model: OnboardingModel,
 	message: OnboardingMessage,
-	slots: ["legacyStep"],
 })
 
 type H = Parameters<Parameters<typeof OnboardingDef.make>[0]["view"]>[0]
@@ -147,6 +185,7 @@ type H = Parameters<Parameters<typeof OnboardingDef.make>[0]["view"]>[0]
 const startWhenReady = (
 	starting: Extract<OnboardingPhase, { readonly _tag: "Starting" }>,
 	urlStep: string | null,
+	restored: OnboardingData | null,
 ): OnboardingPhase => {
 	const { membership, browserTimezone } = starting
 	if (membership === undefined || browserTimezone === null) return starting
@@ -155,7 +194,7 @@ const startWhenReady = (
 		flow: { userType, membership, browserTimezone },
 		step: stepFromUrl(urlStep, userType) ?? "welcome",
 		direction: "forward",
-		data: emptyData,
+		data: restored ?? emptyData,
 	})
 }
 
@@ -195,24 +234,36 @@ const frame = (h: H, ...children: ReadonlyArray<unknown>) =>
 const waiting = (h: H) => frame(h, h.progress.style("spinner").label("Loading..."))
 
 const stepView = (h: H, running: Running) => {
-	const view = onboardingSteps[running.step]
 	const input: StepInput<OnboardingMessage> = {
 		flow: running.flow,
 		data: running.data,
 		session: h.props.session,
+		theme: h.props.theme,
+		nowMs: h.props.nowMs,
+		orgId: h.props.orgId,
 		continued: (patch) => OnboardingMessage.ContinuedStep({ patch }),
 		back: OnboardingMessage.RequestedBackStep(),
 	}
 	// HAZEL-GAP(p4-onboarding-step-motion): today's step slides and unblurs in (300ms, by direction).
 	// A step is typed as plain view content; the stack takes it as one of its hazel children.
-	const body = view === undefined ? h.slots.legacyStep : (view(h, input) as never)
-	return h.stack.key(`step-${running.step}`).children(body)
+	return h.stack.key(`step-${running.step}`).children(onboardingSteps[running.step](h, input) as never)
 }
 
+/**
+ * The URL for the step entered, and, entering the import step, the answers kept first: it may leave
+ * for a provider's OAuth (the URL's first step is never stored: it may be that return, still being read).
+ */
+const commandsFor = (orgId: OrganizationId | null, step: Step, data: OnboardingData) => [
+	...(step === "import" ? [StoreOnboardingAnswers.make({ data })] : []),
+	Navigate.make({ href: onboardingHref(orgId, step), replace: true }),
+]
+
 export const OnboardingPageNoDeps = OnboardingDef.make({
+	// Back on the import step from a provider's OAuth: the answers given before it come back.
 	init: ($) =>
-		$.set({ phase: OnboardingPhase.Starting({ browserTimezone: null }) }).run(
+		$.set({ phase: OnboardingPhase.Starting({ browserTimezone: null }), restored: null }).run(
 			ReadBrowserTimezone.make({}),
+			...($.props.urlStep === "import" ? [ReadOnboardingAnswers.make({})] : []),
 		),
 	update: {
 		CompletedReadBrowserTimezone: ($, { browserTimezone }) =>
@@ -222,6 +273,7 @@ export const OnboardingPageNoDeps = OnboardingDef.make({
 							startWhenReady(
 								OnboardingPhase.Starting({ ...$.model.phase, browserTimezone }),
 								$.props.urlStep,
+								$.model.restored,
 							),
 					})
 				: $.model,
@@ -231,12 +283,16 @@ export const OnboardingPageNoDeps = OnboardingDef.make({
 			if (phase._tag === "Starting")
 				return $.evolve({
 					phase: () =>
-						startWhenReady(OnboardingPhase.Starting({ ...phase, membership }), $.props.urlStep),
+						startWhenReady(
+							OnboardingPhase.Starting({ ...phase, membership }),
+							$.props.urlStep,
+							$.model.restored,
+						),
 				})
 			if (phase._tag === "Leaving") return $.model
 			return $.evolve({ phase: () => ({ ...phase, flow: { ...phase.flow, membership } }) })
 		},
-		// A step the host draws moved the flow (its Continue or Back): follow it.
+		// The URL moved the flow (the browser's back and forward): follow it.
 		ChangedUrlStep: ($, { step: value }) => {
 			const { phase } = $.model
 			if (phase._tag !== "Running") return $.model
@@ -256,9 +312,10 @@ export const OnboardingPageNoDeps = OnboardingDef.make({
 			const { phase } = $.model
 			if (phase._tag !== "Running") return $.model
 			const step = nextStep(phase.step, phase.flow.userType)
-			return $.evolve({
-				phase: () => enter(phase, step, "forward", { ...phase.data, ...patch }),
-			}).run(Navigate.make({ href: onboardingHref($.props.orgId, step), replace: true }))
+			const data = { ...phase.data, ...patch }
+			return $.evolve({ phase: () => enter(phase, step, "forward", data) }).run(
+				...commandsFor($.props.orgId, step, data),
+			)
 		},
 		RequestedBackStep: ($) => {
 			const { phase } = $.model
@@ -267,8 +324,15 @@ export const OnboardingPageNoDeps = OnboardingDef.make({
 			return step === null
 				? $.model
 				: $.evolve({ phase: () => enter(phase, step, "backward") }).run(
-						Navigate.make({ href: onboardingHref($.props.orgId, step), replace: true }),
+						...commandsFor($.props.orgId, step, phase.data),
 					)
+		},
+		RestoredAnswers: ($, { data }) => {
+			const { phase } = $.model
+			if (data === null || phase._tag === "Leaving") return $.model
+			return phase._tag === "Starting"
+				? $.evolve({ restored: () => data })
+				: $.evolve({ phase: () => ({ ...phase, data }) })
 		},
 	},
 	subscriptions: ({ props }) => {
@@ -292,5 +356,17 @@ export const OnboardingPageNoDeps = OnboardingDef.make({
 			: frame(h, stepView(h, model.phase)),
 })
 
-/** The page with its Command, on the host's `ClientData`. */
-export const OnboardingPage = OnboardingPageNoDeps.pipe(Component.provide(ReadBrowserTimezone.layer))
+/**
+ * The page with its Commands and the tab's answer storage, on the host's `ClientData`, `HazelRpc`,
+ * `HazelApiClient` and app requests (the import step's migration wizard calls the API).
+ */
+export const OnboardingPage = OnboardingPageNoDeps.pipe(
+	Component.provide(
+		Layer.mergeAll(
+			ReadBrowserTimezone.layer,
+			ReadOnboardingAnswers.layer,
+			StoreOnboardingAnswers.layer,
+			chatMigrationBackendLayer,
+		).pipe(Layer.provideMerge(onboardingAnswersLayer)),
+	),
+)
