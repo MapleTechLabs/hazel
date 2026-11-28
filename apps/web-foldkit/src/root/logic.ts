@@ -250,8 +250,6 @@ const changedAuth =
 		return combine([
 			sessionChanged,
 			isFetchingUser ? unchanged : command(Commands.FetchCurrentUser.make({ delayed: false })),
-			// Signed out and in again without a reload: maybe someone else.
-			model.session._tag === "SignedOut" ? command(Commands.ClearNoteDrafts.make({})) : unchanged,
 		])({ ...model, session: signedInSession })
 	}
 

@@ -47,7 +47,7 @@ export const AppMessage = UiSchema.TaggedEnum({
 	/** The user's row in `organizationId` (null when they have none). */
 	UpdatedMember: { organizationId: OrganizationId, member: Schema.NullOr(Member) },
 	TickedClock: { nowMs: Schema.Finite },
-	/** A Command's own toast (`overlay/background-toasts.ts`), or one a Foldkit part asked for. */
+	/** A toast a Foldkit part asked for. */
 	ReceivedToast: { toast: ToastRequest },
 	/** A desktop app menu item (`menu-*` events from the Tauri host). */
 	PressedDesktopMenuItem: { item: DesktopMenuItem },

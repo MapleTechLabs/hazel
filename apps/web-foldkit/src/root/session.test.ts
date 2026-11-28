@@ -137,13 +137,6 @@ describe("redirects", () => {
 		])
 	})
 
-	test("signing in again after a sign-out drops the previous user's unsent customer notes", () => {
-		const signedOut = update(shellBoot("/sign-in"), AppMessage.ChangedAuth({ auth: "SignedOut" }))
-		expect(signedOut.commands).toEqual([])
-		const names = namesOf(update(signedOut.model, AppMessage.ChangedAuth({ auth: "SignedIn" })).commands)
-		expect(names).toEqual(expect.arrayContaining([fetchCurrentUser.name, "ClearNoteDrafts"]))
-	})
-
 	// A5: only the channel settings redirect page forwards (shared-screens `RedirectPage`); the shell does not.
 	test("the channel settings index is not redirected by the shell", () => {
 		const channelId = "00000000-0000-4000-8000-0000000000c1"

@@ -79,10 +79,6 @@ export const dialogHeader = <Message>(
 		],
 	)
 
-/** `DialogBody`. */
-export const dialogBody = <Message>(h: HtmlBuilder<Message>, children: Children, className?: string): Html =>
-	h.div([h.Attribute("data-slot", "dialog-body"), h.Class(twMerge(...dialogBodyBase, className))], children)
-
 /** `DialogFooter`. */
 export const dialogFooter = <Message>(
 	h: HtmlBuilder<Message>,

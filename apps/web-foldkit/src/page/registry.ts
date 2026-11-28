@@ -4,7 +4,7 @@ import { Subscription } from "foldkit"
 import type { Command } from "foldkit"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import type { Resources } from "../rpc"
-import { AppRoute, isCustomersRoute } from "../route"
+import { AppRoute } from "../route"
 import type { PageHost, PageMessageBase, PageSlotBase, PageStep, PageViewInputs, Shared } from "./contract"
 import * as Lazy from "./lazy"
 import type { PageOutMessage } from "./out-message"
@@ -21,9 +21,7 @@ export const pages: ReadonlyArray<AreaPage> = [
 	// (`root/native-pages.ts`).
 ]
 
-type AreaPage =
-	| (typeof import("./customers/pages"))["pages"][number]
-	| (typeof import("./onboarding/pages"))["pages"][number]
+type AreaPage = (typeof import("./onboarding/pages"))["pages"][number]
 
 /**
  * The other pages, by area: each area is a chunk fetched when one of its routes is first entered
@@ -32,7 +30,6 @@ type AreaPage =
  * the first chunk.
  */
 export const areas: ReadonlyArray<Lazy.LazyArea<AreaPage>> = [
-	Lazy.lazyArea("Customers", isCustomersRoute, () => import("./customers/pages")),
 	Lazy.lazyArea("Onboarding", AppRoute.isAnyOf(["Onboarding"]), () => import("./onboarding/pages")),
 ]
 

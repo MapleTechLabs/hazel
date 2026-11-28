@@ -1,13 +1,6 @@
-import type { CustomersRange } from "@hazel/domain/customers"
 import type { Attribute, ChildAttribute, Html, HtmlBuilder } from "foldkit/html"
-import { twMerge } from "tailwind-merge"
 import { IconChevronDown, IconClose, IconPlus } from "../../icons"
 import { ariaButton, button } from "../../ui/button"
-import { searchField } from "../../ui/search-field"
-import { tabClassName, tabIndicatorClassName } from "../../ui/tab-strip"
-import { formatCount } from "../format"
-import { type Segment, segmented } from "../../ui/segmented-control"
-import { kbd } from "./shortcuts"
 
 /**
  * The list and queue controls (Foundations › Filter Bar And Tabs): view tabs with counts, the
@@ -18,75 +11,7 @@ import { kbd } from "./shortcuts"
 
 // SEGMENTED
 
-export const RANGE_SEGMENTS: ReadonlyArray<Segment<CustomersRange>> = [
-	{ key: "7d", label: "7d" },
-	{ key: "30d", label: "30d" },
-	{ key: "90d", label: "90d" },
-	{ key: "12m", label: "12m" },
-]
-
-/** `vs previous period  7d 30d 90d 12m`. */
-export const rangePicker = <M>(
-	h: HtmlBuilder<M>,
-	options: Readonly<{
-		selected: CustomersRange
-		onSelect: (range: CustomersRange) => M
-		caption?: string | null
-	}>,
-): Html =>
-	h.div(
-		[h.Class("flex flex-wrap items-center gap-x-3 gap-y-2")],
-		[
-			...(options.caption === null
-				? []
-				: [h.span([h.Class("text-muted-fg text-sm")], [options.caption ?? "vs previous period"])]),
-			segmented(h, {
-				ariaLabel: "Date range",
-				segments: RANGE_SEGMENTS,
-				selected: options.selected,
-				onSelect: options.onSelect,
-			}),
-		],
-	)
-
 // SEARCH
-
-/** The app's search field with a `/` hint while empty (the page binds `/` to focus `searchFieldIds(id).input`). */
-export const searchBox = <M>(
-	h: HtmlBuilder<M>,
-	options: Readonly<{
-		id: string
-		value: string
-		placeholder: string
-		onInput: (value: string) => M
-		onClear: M
-		className?: string
-	}>,
-): Html =>
-	h.div(
-		[h.Class(twMerge("relative w-64 max-md:w-full", options.className))],
-		[
-			searchField(
-				h,
-				{
-					id: options.id,
-					value: options.value,
-					onInput: options.onInput,
-					onClear: options.onClear,
-					ariaLabel: options.placeholder,
-				},
-				(parts) => [parts.searchInput({ placeholder: options.placeholder })],
-			),
-			...(options.value === ""
-				? [
-						h.span(
-							[h.Class("pointer-events-none absolute top-1/2 right-2 -translate-y-1/2")],
-							[kbd(h, "/")],
-						),
-					]
-				: []),
-		],
-	)
 
 // FILTER CHIPS
 

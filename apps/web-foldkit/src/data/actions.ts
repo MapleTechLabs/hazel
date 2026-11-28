@@ -60,9 +60,6 @@ export const loadingToast = (title: string): ToastRequest => ({ intent: "loading
 export const errorToastOf = (message: UserErrorMessage): ToastRequest =>
 	errorToast(message.title, message.description ?? null)
 
-/** The shared copy for a common reason, as an error toast. */
-export const reasonToast = (reason: CommonReason): ToastRequest => errorToastOf(commonMessage(reason))
-
 // LEGACY: `failureToast` and friends, for screens not yet on `Failed*({ reason })`.
 
 /** A legacy handler's message. `isRetryable` is ignored: retry policy is `isRetryableReason`. */

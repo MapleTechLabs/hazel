@@ -186,13 +186,3 @@ const modalParts = (size: ModalSize): Parts => ({
 export const view = Submodel.defineView<Model, Message, ViewInputs>((model, viewInputs, h) =>
 	dialogView(h, model, viewInputs, modalParts(viewInputs.size ?? "lg"), (message) => message),
 )
-
-/** The modal rendered straight from the parent's view, its Messages wrapped by `toParentMessage`. */
-export const controlledModal = <ParentMessage>(
-	h: HtmlBuilder<ParentMessage>,
-	options: ViewInputs &
-		Readonly<{
-			model: Model
-			toParentMessage: (message: Message) => ParentMessage
-		}>,
-): Html => dialogView(h, options.model, options, modalParts(options.size ?? "lg"), options.toParentMessage)
