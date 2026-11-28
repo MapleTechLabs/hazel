@@ -1,15 +1,15 @@
 import type { ComparePage } from "../compare-entry"
 
-/** PK4a: the list's filter builder, opened from `+ Filter` on its first field (Stage). */
+/** PK4a/PK4b: the list's filter builder, opened from `+ Filter` on its first field (Stage). */
 export default {
 	flag: "hazel:native:CustomersList",
 	href: "/hazel/customers/list",
-	island: '[data-hazel-hole="customers-list-controls"]',
+	island: '[data-hz-key="customers-list"]',
 	wide: true,
 	region: "viewport",
 	steps: [
-		{ waitFor: "text=Hooli" },
-		{ click: 'button:has-text("Filter") >> nth=0' },
-		{ waitFor: "text=Apply filter" },
+		{ waitFor: "text=Hooli >> visible=true" },
+		{ click: 'button:has-text("Filter") >> visible=true' },
+		{ waitFor: "text=Apply filter >> visible=true" },
 	],
 } satisfies ComparePage

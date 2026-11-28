@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, test } from "vitest"
 import { QUEUE_KEYS } from "@hazel/shared-screens/customers/pages/attention/AttentionPage"
 import { INBOX_KEYS } from "@hazel/shared-screens/customers/pages/inbox/InboxPage"
+import { LIST_KEYS } from "@hazel/shared-screens/customers/pages/list/ListPage"
 import { queueKeyFilter } from "../customers/ui/queue-keys"
-import { listKeyOf } from "./customers/list/subscription"
 import { isInAssistantPanel } from "./assistant-context"
 
 /** Page keys leave keys pressed inside the AI panel alone (the channel's are in its hotkeys test). */
@@ -32,6 +32,7 @@ afterEach(() => document.body.replaceChildren())
 /** Needs attention's keys as the web's `QueueKeyboard` reads them (`customers/queue-keyboard.ts`). */
 const queueKeyOf = queueKeyFilter(QUEUE_KEYS.keys, QUEUE_KEYS.repeatable, QUEUE_KEYS.pressable)
 const inboxKeyOf = queueKeyFilter(INBOX_KEYS.keys, INBOX_KEYS.repeatable, INBOX_KEYS.pressable)
+const listKeyOf = queueKeyFilter(LIST_KEYS.keys, LIST_KEYS.repeatable, LIST_KEYS.pressable)
 
 describe("isInAssistantPanel", () => {
 	test("is true inside the panel only", () => {

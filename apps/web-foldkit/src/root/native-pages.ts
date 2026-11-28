@@ -238,6 +238,31 @@ export const AttentionPage = Component.lazy("AttentionPage", () =>
 	]).then(([module, layers]) => withClientData(module.AttentionPage).pipe(Component.provide(layers))),
 )
 
+// The customers list (PK4b): the queue keyboard, and the CSV export as a browser download.
+export const CustomersListPage = Component.lazy("CustomersListPage", () =>
+	Promise.all([import("@hazel/shared-screens/customers/pages/list/ListPage"), customersQueueLayers()]).then(
+		([module, layers]) =>
+			withClientData(module.ListPage).pipe(
+				Component.provide(
+					Layer.mergeAll(
+						layers,
+						Layer.succeed(module.SaveTextFile, {
+							save: ({ filename, text, type }) =>
+								Effect.sync(() => {
+									const url = URL.createObjectURL(new Blob([text], { type }))
+									const link = document.createElement("a")
+									link.href = url
+									link.download = filename
+									link.click()
+									URL.revokeObjectURL(url)
+								}),
+						}),
+					),
+				),
+			),
+	),
+)
+
 // The Support inbox (PK3), on the same queue keyboard.
 export const CustomersInboxPage = Component.lazy("CustomersInboxPage", () =>
 	Promise.all([
@@ -778,6 +803,13 @@ const nativePages: Registry = {
 		AttentionPage(h, {
 			key: route.orgSlug,
 			props: { session, nowMs },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	// One instance per org; `?view=` changes reach it as a prop.
+	CustomersList: (h, { route, session, nowMs, isMobile, fallback }) =>
+		CustomersListPage(h, {
+			key: route.orgSlug,
+			props: { session, view: Option.getOrNull(route.view), nowMs, isMobile },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
 	CustomersInbox: (h, { route, session, nowMs, fallback }) =>

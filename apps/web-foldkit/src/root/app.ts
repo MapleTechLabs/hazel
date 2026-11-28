@@ -56,7 +56,6 @@ import { AppMessage } from "./message"
 import { modalOf } from "./modals"
 import { nativePageOf } from "./native-pages"
 import { paletteDestinations, paletteShortcuts, ShellCommandPalette } from "./palette"
-import { customersListHoles } from "./customers-list-holes"
 import { Hole } from "./portal"
 import {
 	type ChromeData,
@@ -250,7 +249,6 @@ const children = (h: H, model: AppModel, data: ShellData) => {
 					}),
 				])
 			: null,
-		...customersListHoles(h, route, data.organization.id, data.user.id),
 		model.palette === null
 			? null
 			: ShellCommandPalette(h, {

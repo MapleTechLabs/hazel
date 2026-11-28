@@ -11,8 +11,6 @@ export type HoleName =
 	| "channel-header"
 	| "join-banner"
 	| "issue-control"
-	| "customers-list-controls"
-	| "customers-list-table"
 	| "composer"
 	| "thread-composer"
 
