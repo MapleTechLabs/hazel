@@ -20,7 +20,15 @@ import { forgetReturnTo, readReturnTo, safeReturnTo } from "../auth/return-to"
 import { readLastOrganization } from "../data/last-organization"
 import { hasUpdater, isDesktop } from "../platform/desktop"
 import { rootRedirect } from "../redirect"
-import { AppRoute, hrefOf, organizationRoute, type RouteOf, routeOfPath, signInHref } from "../route"
+import {
+	AppRoute,
+	hrefOf,
+	linkedAccountsRoute,
+	organizationRoute,
+	type RouteOf,
+	routeOfPath,
+	signInHref,
+} from "../route"
 import { ShellDms } from "./children"
 import { pickersWebLayer } from "./pickers"
 import { AdoptRegion } from "./foldkit"
@@ -29,6 +37,8 @@ import type { AppMessage } from "./message"
 import type { ThemePreference } from "../theme"
 import type { SoundSettings } from "../notification-sound"
 import type { DesktopUpdate } from "@hazel/shared-screens/my-settings/platform"
+import type { Platform as KeyboardPlatform } from "~/lib/keybindings/key-combo"
+import type { Overrides } from "~/lib/keybindings/keymap"
 
 // The `import()`s are the only references to the pages' modules: a static import undoes the split.
 export const InvitePage = Component.lazy("InvitePage", () =>
@@ -195,6 +205,21 @@ export const MySettingsDesktopPage = Component.lazy("MySettingsDesktopPage", () 
 	]).then(([module, platform]) =>
 		module.DesktopSettingsPage.pipe(Component.provide(platform.desktopAppLayer)),
 	),
+)
+
+// My settings (PS7), loaded together with their browser Layers and extensions.
+const mySettingsPages = () => import("./my-settings-pages")
+export const MySettingsProfilePage = Component.lazy("MySettingsProfilePage", () =>
+	mySettingsPages().then((module) => module.MySettingsProfile),
+)
+export const MySettingsAgentsPage = Component.lazy("MySettingsAgentsPage", () =>
+	mySettingsPages().then((module) => module.MySettingsAgents),
+)
+export const MySettingsKeybindsPage = Component.lazy("MySettingsKeybindsPage", () =>
+	mySettingsPages().then((module) => module.MySettingsKeybinds),
+)
+export const MySettingsLinkedAccountsPage = Component.lazy("MySettingsLinkedAccountsPage", () =>
+	mySettingsPages().then((module) => module.MySettingsLinkedAccounts),
 )
 
 // The Customers pages (PK1), each on the app's data instance.
@@ -424,6 +449,9 @@ export interface NativeInputs<Tag extends AppRoute["_tag"]> {
 	readonly soundSettings: SoundSettings
 	/** The desktop app's update state, as the Foldkit host reports it (PS6). */
 	readonly desktopUpdate: DesktopUpdate
+	/** The user's keybinding overrides and the keyboard's platform, which Keybinds changes (PS7). */
+	readonly keybindingOverrides: Overrides
+	readonly keyboardPlatform: KeyboardPlatform
 	/** Shown while the page's chunk loads, and if the load fails. */
 	readonly fallback: (failed: boolean) => View.Content<AppMessage, any>
 }
@@ -842,6 +870,45 @@ const nativePages: Registry = {
 			props: { hasAutostart: isDesktop, hasUpdates: hasUpdater, update: desktopUpdate },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
+	// Keyed by user too: another user starts a fresh form.
+	MySettingsProfile: sectionGutter<"MySettingsProfile">((h, { route, session, fallback }) =>
+		MySettingsProfilePage(h, {
+			key: `${route.orgSlug}:${session.user?.id ?? ""}`,
+			props: { session },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	),
+	MySettingsAgents: sectionGutter<"MySettingsAgents">((h, { route, nowMs, fallback }) =>
+		MySettingsAgentsPage(h, {
+			key: route.orgSlug,
+			props: { nowMs },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	),
+	MySettingsKeybinds: sectionGutter<"MySettingsKeybinds">(
+		(h, { route, keybindingOverrides, keyboardPlatform, fallback }) =>
+			MySettingsKeybindsPage(h, {
+				key: route.orgSlug,
+				props: { overrides: keybindingOverrides, platform: keyboardPlatform },
+				fallback: (result) => fallback(result._tag === "Failure"),
+			}),
+	),
+	// The OAuth callback's query is read once, when the page opens.
+	MySettingsLinkedAccounts: sectionGutter<"MySettingsLinkedAccounts">((h, { route, session, fallback }) =>
+		MySettingsLinkedAccountsPage(h, {
+			key: route.orgSlug,
+			props: {
+				session,
+				callback: {
+					connectionStatus: Option.getOrNull(route.connectionStatus),
+					provider: Option.getOrNull(route.provider),
+					errorCode: Option.getOrNull(route.errorCode),
+				},
+				href: hrefOf(linkedAccountsRoute(route.orgSlug)),
+			},
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	),
 	// Customers (PK1): one instance per org, inside the Customers layout's page region.
 	CustomersOverview: customersColumn<"CustomersOverview">(
 		"customers-overview",

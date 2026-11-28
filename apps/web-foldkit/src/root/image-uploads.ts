@@ -2,10 +2,13 @@
 // @effect-diagnostics experimentalApiUsage:off
 /**
  * The browser's `ImageUploads` for the settings pages: the file input picks, the page keeps only a
- * handle, and the upload is today's presign and PUT (`page/settings/upload.ts`).
+ * handle, and the upload is today's presign and PUT (`page/settings/upload.ts`). The avatar cropper
+ * (my settings' profile) works on the same handles.
  */
 import { pickWithInput } from "@hazel/client-data/web"
 import { reasonOf } from "@hazel/shared-screens/modals/feedback"
+import { AvatarCropper, CropFailedError } from "@hazel/shared-screens/my-settings/platform"
+import { cropImage, loadImage } from "~/utils/image-crop"
 import {
 	ImageUploads,
 	type PickedImage,
@@ -26,22 +29,58 @@ const toFoldkit = (target: UploadTarget): FoldkitTarget =>
 		}),
 	)
 
+// The picked files, by the handle the page holds; an upload takes its file, a crop replaces it.
+const held = new Map<string, File>()
+
+const hold = (file: File): Effect.Effect<PickedImage> =>
+	Effect.sync(() => {
+		const id = `image-${crypto.randomUUID()}`
+		held.set(id, file)
+		return { id, name: file.name, type: file.type, size: file.size }
+	})
+
+/** The cropped avatar's side (`useProfilePictureUpload`). */
+const AVATAR_SIZE = 512
+
+/**
+ * The browser's `AvatarCropper`: the picked file as an object URL, cropped on a canvas to a WebP
+ * square that is held like a picked file, so `ImageUploads.upload` stores it.
+ */
+export const avatarCropperLayer = Layer.succeed(AvatarCropper, {
+	open: (image) =>
+		Effect.suspend(() => {
+			const file = held.get(image.id)
+			if (file === undefined) return Effect.fail(new CropFailedError({ reason: "LoadFailed" }))
+			const src = URL.createObjectURL(file)
+			return loadImage(src).pipe(
+				Effect.map((loaded) => ({ src, width: loaded.naturalWidth, height: loaded.naturalHeight })),
+				Effect.tapError(() => Effect.sync(() => URL.revokeObjectURL(src))),
+				Effect.mapError((error) => new CropFailedError({ reason: error.reason })),
+			)
+		}),
+	crop: (image, source, rect) =>
+		loadImage(source.src).pipe(
+			Effect.flatMap((loaded) => cropImage(loaded, rect, AVATAR_SIZE)),
+			Effect.tap(() => Effect.sync(() => held.delete(image.id))),
+			Effect.flatMap((blob) => hold(new File([blob], "avatar.webp", { type: "image/webp" }))),
+			Effect.mapError((error) => new CropFailedError({ reason: error.reason })),
+		),
+	release: (image, source) =>
+		Effect.sync(() => {
+			held.delete(image.id)
+			URL.revokeObjectURL(source.src)
+		}),
+})
+
 export const imageUploadsLayer = Layer.effect(
 	ImageUploads,
 	Effect.gen(function* () {
 		const api = yield* HazelApiClient
-		// The picked files, by the handle the page holds; an upload takes its file.
-		const held = new Map<string, File>()
-		let next = 0
 		return ImageUploads.of({
 			pick: () =>
-				Effect.map(pickWithInput("media", false), (files): PickedImage | null => {
+				Effect.flatMap(pickWithInput("media", false), (files) => {
 					const file = files[0]
-					if (file === undefined) return null
-					next += 1
-					const id = `image-${next}`
-					held.set(id, file)
-					return { id, name: file.name, type: file.type, size: file.size }
+					return file === undefined ? Effect.succeed(null) : hold(file)
 				}),
 			upload: (target, image) =>
 				Effect.suspend(() => {

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import * as Modal from "../../ui/modal"
 import { validateUploadFile } from "../settings/upload"
 import * as ConfirmAction from "./confirm-action"
-import * as DropZone from "./drop-zone"
 
 const fileOf = (type: string, size: number) => new File([new Uint8Array(size)], "file", { type })
 
@@ -37,19 +36,6 @@ describe("ConfirmAction", () => {
 		const dismissed = ConfirmAction.update(running, dismiss).model
 		expect(dismissed.state._tag).toBe("Running")
 		expect(ConfirmAction.failed(dismissed).state._tag).toBe("Closed")
-	})
-})
-
-describe("DropZone", () => {
-	it("tracks the zone hover and nested page drags", () => {
-		const over = DropZone.update(DropZone.init(), DropZone.Message.EnteredZone()).model
-		expect(over.isOver).toBe(true)
-		const entered = DropZone.update(
-			over,
-			DropZone.Message.DraggedFilesOverPage({ isEntering: true }),
-		).model
-		expect(DropZone.isDraggingOnPage(entered)).toBe(true)
-		expect(DropZone.update(entered, DropZone.Message.EndedPageDrag()).model).toEqual(DropZone.init())
 	})
 })
 

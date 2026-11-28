@@ -12,15 +12,10 @@ import { HazelApiClient } from "../../rpc"
 import { currentServer } from "~/config/server"
 
 /**
- * The settings uploads for the Foldkit pages still on it (custom emoji, profile, bot avatars): the
+ * The settings uploads for the web hosts (custom emoji, bot avatars, the shared pages' `ImageUploads`): the
  * rules and copy are the shared ones (`@hazel/shared-screens/settings/shared/upload`).
  */
-export {
-	ALLOWED_AVATAR_TYPES,
-	UploadProblem,
-	uploadProblemMessage,
-	validateUploadFile,
-} from "@hazel/shared-screens/settings/shared/upload"
+export { uploadProblemMessage, validateUploadFile } from "@hazel/shared-screens/settings/shared/upload"
 
 /** What the file is for; the presign request's `type` and its organization. */
 export const UploadTarget = defineTaggedUnion({

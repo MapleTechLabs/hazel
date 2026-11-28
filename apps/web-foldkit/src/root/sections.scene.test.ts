@@ -73,8 +73,7 @@ describe("settings layout", () => {
 		s.expect(Locator.attr("data-foldkit-slot", "sidebar")).toBeAbsent()
 	})
 
-	test("my settings share it, and an integrations page gets the content column", () => {
-		frame(shellSignedIn("/hazel/my-settings/keybinds")).expect(inLayout("settings", pageSlot)).toExist()
+	test("an integrations page (Foldkit) gets the content column", () => {
 		frame(shellSignedIn("/hazel/settings/integrations/linear"))
 			.expect(inLayout("settings", pageSlot))
 			.toExist()
