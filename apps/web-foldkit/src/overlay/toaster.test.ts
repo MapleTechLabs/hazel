@@ -42,8 +42,7 @@ describe("root toaster", () => {
 	})
 
 	test("a page's toast goes through the shell and back into the host's toaster", () => {
-		const path =
-			"/hazel/my-settings/linked-accounts?connection_status=error&provider=discord&error_code=db_error"
+		const path = "/hazel/settings/integrations/linear?connection_status=error&error_code=db_error"
 		const shell = shellBoot(path)
 		const host = hostBootReturn(hostContextOf(shell))
 		// The page cleans its URL with the toast; the host hands both to the shell.
@@ -58,7 +57,7 @@ describe("root toaster", () => {
 		expect(booted.model.toasts.entries.map((entry) => entry.payload)).toMatchObject([
 			{
 				kind: "error",
-				title: "Failed to link Discord account",
+				title: "Failed to connect to Linear",
 				maybeDescription: Option.some("A database error occurred. Please try again."),
 			},
 		])

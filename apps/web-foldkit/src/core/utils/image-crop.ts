@@ -1,14 +1,9 @@
+import type { CropRect } from "@hazel/shared-screens/my-settings/pages/profile/crop"
 import { Effect, Schema } from "effect"
 
 /**
- * Image cropping utilities using native Canvas API
+ * Image cropping on the browser's canvas (the crop's geometry is shared: `my-settings/pages/profile/crop.ts`).
  */
-
-export interface CropRect {
-	x: number // left offset in image pixels
-	y: number // top offset in image pixels
-	size: number // width and height (square)
-}
 
 /** The image would not load, or the canvas could not crop it (no 2D context, or it would not encode). */
 export class CropError extends Schema.TaggedError<CropError, { readonly brand: unique symbol }>()(
@@ -67,34 +62,3 @@ export const cropImage = (
 			)
 		})
 	})
-
-/**
- * Calculates the initial crop rectangle (largest centered square)
- */
-export function calculateInitialCrop(imageWidth: number, imageHeight: number): CropRect {
-	const size = Math.min(imageWidth, imageHeight)
-	const x = Math.floor((imageWidth - size) / 2)
-	const y = Math.floor((imageHeight - size) / 2)
-
-	return { x, y, size }
-}
-
-/**
- * Clamps crop rect within image bounds while maintaining square aspect ratio
- */
-export function clampCropRect(
-	rect: CropRect,
-	imageWidth: number,
-	imageHeight: number,
-	minSize = 50,
-): CropRect {
-	// Ensure size is within bounds
-	const maxSize = Math.min(imageWidth, imageHeight)
-	const size = Math.max(minSize, Math.min(rect.size, maxSize))
-
-	// Clamp position to keep crop within image bounds
-	const x = Math.max(0, Math.min(rect.x, imageWidth - size))
-	const y = Math.max(0, Math.min(rect.y, imageHeight - size))
-
-	return { x, y, size }
-}

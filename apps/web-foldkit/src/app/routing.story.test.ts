@@ -25,10 +25,10 @@ describe("links", () => {
 
 describe("page instances", () => {
 	test("a route change builds the new route's page and drops the previous one", () => {
-		const keybinds = signedIn("/hazel/my-settings/keybinds")
-		const moved = after(keybinds, [navigated(keybinds, "/hazel/my-settings/profile")])
-		expect(moved.context.route._tag).toBe("MySettingsProfile")
-		expect(moved.page?._tag).not.toBe(keybinds.page?._tag)
+		const inbox = signedIn("/hazel/customers/inbox")
+		const moved = after(inbox, [navigated(inbox, "/hazel/customers/list")])
+		expect(moved.context.route._tag).toBe("CustomersList")
+		expect(moved.page?._tag).not.toBe(inbox.page?._tag)
 	})
 
 	test("tabs of one page keep its instance (the page key ignores the tab)", () => {

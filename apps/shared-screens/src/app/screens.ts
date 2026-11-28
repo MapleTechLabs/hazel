@@ -8,7 +8,7 @@
 import type { View } from "@effect/ui"
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 import type { IconName } from "@hazel/ui/vocabulary/options"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { ChannelDetails } from "../channel-settings/ChannelDetails"
 import { ConnectPage } from "../channel-settings/pages/connect/ConnectPage"
 import { OverviewPage } from "../channel-settings/pages/overview/OverviewPage"
@@ -21,6 +21,9 @@ import { HostedNotificationsPage } from "../notifications/hosted"
 import type { InboxTab } from "../notifications/pages/NotificationsPage"
 import { HostedHomePage } from "../org/hosted"
 import { moreHrefsOf } from "../org/pages/more/hrefs"
+import { AgentsPage } from "../my-settings/pages/agents/AgentsPage"
+import { LinkedAccountsPage } from "../my-settings/pages/linked-accounts/LinkedAccountsPage"
+import { ProfilePage as MySettingsProfilePage } from "../my-settings/pages/profile/ProfilePage"
 import { MorePage } from "../org/pages/more/MorePage"
 import { ProfilePage } from "../org/pages/profile/ProfilePage"
 import { GeneralPage } from "../settings/pages/general/GeneralPage"
@@ -96,6 +99,9 @@ declare const screenParts: readonly [
 	ReturnType<typeof ConnectPage<never>>,
 	ReturnType<typeof FilesPage<never>>,
 	ReturnType<typeof MediaPage<never>>,
+	ReturnType<typeof MySettingsProfilePage<never>>,
+	ReturnType<typeof AgentsPage<never>>,
+	ReturnType<typeof LinkedAccountsPage<never>>,
 ]
 
 interface Entry<Tag extends RouteTag> {
@@ -259,6 +265,44 @@ export const screens: Registry = {
 		title: "Invitations",
 		framed: true,
 		screen: (h, { key, session }) => InvitationsPage(h, { key, props: { session } }),
+	},
+	// My settings (`my-settings/pages`). Appearance and Notifications need the app's theme and sounds,
+	// which the phone does not keep yet; Keybinds and Desktop are desktop only.
+	MySettingsProfile: {
+		title: "Profile",
+		framed: true,
+		// Keyed by user too: another user starts a fresh form.
+		screen: (h, { key, session }) =>
+			MySettingsProfilePage(h, { key: `${key}:${session.user?.id ?? ""}`, props: { session } }),
+	},
+	MySettingsAgents: {
+		title: "Agents",
+		framed: true,
+		screen: (h, { key, nowMs }) => AgentsPage(h, { key, props: { nowMs } }),
+	},
+	MySettingsLinkedAccounts: {
+		title: "Linked accounts",
+		framed: true,
+		screen: (h, { route, session }) =>
+			LinkedAccountsPage(h, {
+				key: route.orgSlug,
+				props: {
+					session,
+					callback: {
+						connectionStatus: Option.getOrNull(route.connectionStatus),
+						provider: Option.getOrNull(route.provider),
+						errorCode: Option.getOrNull(route.errorCode),
+					},
+					href: hrefOf(
+						AppRoute.MySettingsLinkedAccounts({
+							orgSlug: route.orgSlug,
+							connectionStatus: Option.none(),
+							provider: Option.none(),
+							errorCode: Option.none(),
+						}),
+					),
+				},
+			}),
 	},
 }
 

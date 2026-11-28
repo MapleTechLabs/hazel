@@ -4,7 +4,7 @@ import { Subscription } from "foldkit"
 import type { Command } from "foldkit"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import type { Resources } from "../rpc"
-import { AppRoute, isCustomersRoute, isMySettingsRoute, isSettingsRoute } from "../route"
+import { AppRoute, isCustomersRoute, isSettingsRoute } from "../route"
 import type { PageHost, PageMessageBase, PageSlotBase, PageStep, PageViewInputs, Shared } from "./contract"
 import * as Lazy from "./lazy"
 import type { PageOutMessage } from "./out-message"
@@ -24,7 +24,6 @@ export const pages: ReadonlyArray<AreaPage> = [
 type AreaPage =
 	| (typeof import("./customers/pages"))["pages"][number]
 	| (typeof import("./settings/pages"))["pages"][number]
-	| (typeof import("./my-settings/pages"))["pages"][number]
 	| (typeof import("./channel-settings/pages"))["pages"][number]
 	| (typeof import("./onboarding/pages"))["pages"][number]
 
@@ -37,7 +36,6 @@ type AreaPage =
 export const areas: ReadonlyArray<Lazy.LazyArea<AreaPage>> = [
 	Lazy.lazyArea("Customers", isCustomersRoute, () => import("./customers/pages")),
 	Lazy.lazyArea("Settings", isSettingsRoute, () => import("./settings/pages")),
-	Lazy.lazyArea("MySettings", isMySettingsRoute, () => import("./my-settings/pages")),
 	Lazy.lazyArea(
 		"ChannelSettings",
 		AppRoute.isAnyOf(["ChannelSettingsIntegrations"]),

@@ -19,6 +19,7 @@ import { DmsHost } from "@hazel/shared-screens/dms/hosted"
 import { makePhoneNavigation } from "@hazel/shared-screens/phone/navigation"
 import { ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import { makePhoneSession } from "@hazel/shared-screens/phone/session"
+import { AvatarCropper, CropFailedError } from "@hazel/shared-screens/my-settings/platform"
 import { ImageUploads, UploadFailedError } from "@hazel/shared-screens/settings/shared/upload"
 import { Effect, Layer, Stream } from "effect"
 import { ClipboardJsc } from "../../../packages/client-data/src/platform/jsc/index.ts"
@@ -66,6 +67,13 @@ const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boole
 const noImageUploads = Layer.succeed(ImageUploads, {
 	pick: () => Effect.as(notYet("Uploading images"), null),
 	upload: () => Effect.fail(new UploadFailedError({ failure: "NotConfigured" })),
+})
+
+/** No avatar crop until the photo picker (N4): `noImageUploads` never picks one to crop. */
+const noAvatarCropper = Layer.succeed(AvatarCropper, {
+	open: () => Effect.fail(new CropFailedError({ reason: "Unsupported" })),
+	crop: () => Effect.fail(new CropFailedError({ reason: "Unsupported" })),
+	release: () => Effect.void,
 })
 
 /** No files until the photo picker (N4): a pick is empty, nothing uploads. */
@@ -137,6 +145,7 @@ export const makePhoneHost = (context: PhoneContext, signOut: Effect.Effect<void
 		layer: Layer.mergeAll(
 			session.layer,
 			noImageUploads,
+			noAvatarCropper,
 			appRequestsOn(requests(signOut, session.refreshUser)),
 			featureHosts.pipe(Layer.provide(ClipboardJsc)),
 			ClipboardJsc,

@@ -120,6 +120,8 @@ const page = (h: H, model: AppModel, chrome?: ChromeData) =>
 		isOverlayOpen: isOverlayOpenOf(model),
 		cdnUrl: currentServer().cdn ?? "https://cdn.hazel.sh",
 		linkPreviewUrl: LINK_PREVIEW_URL,
+		keybindingOverrides: model.keybindingOverrides,
+		keyboardPlatform: model.keyboardPlatform,
 		// A failed chunk offers a reload, as a lazy area's pending page does.
 		fallback: (failed) => loader(h, failed),
 	}) ??

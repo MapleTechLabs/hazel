@@ -8,14 +8,16 @@
 		"apps/web-foldkit/src/overlay/toaster.ts": 1
 	},
 	"no-palette-color": {
+		"apps/web-foldkit/src/core/components/embeds/embed-markdown.styles.ts": 7,
 		"apps/web-foldkit/src/page/onboarding/timezone/globe.ts": 2
 	},
 	"no-raw-color": {
+		"apps/web-foldkit/src/chat/embeds/url-embeds.ts": 1,
 		"apps/web-foldkit/src/page/channel-settings/integrations/rss-card.ts": 2,
 		"apps/web-foldkit/src/page/settings/chat-sync/providers.ts": 2
 	},
 	"no-raw-control": {
-		"apps/web-foldkit/src/page/my-settings/profile/avatar-view.ts": 1
+		"apps/web-foldkit/src/emoji-picker/view.ts": 1
 	},
 	"no-raw-heading": {},
 	"no-raw-shadow": {},
