@@ -329,10 +329,17 @@ export const ChannelHeader = Hazel.component({
 
 		const title = channel === null ? "" : isDm ? dmTitleOf(others) : channel.name
 		// HAZEL-GAP(p4-screen-leading, p4-screen-chat-header): today's title leads with the channel icon (with its customer
-		// and sync marks), a DM partner's avatar and presence, or a thread mark.
+		// and sync marks) or a DM partner's avatar and presence; a thread has its mark (`titleIcon`).
+		// A thread's parent leads its title on the one row, `# general › Thread` (the phone's back is it).
 		const crumbs =
 			isThread && !props.isMobile && model.parent !== null && channel?.parentChannelId != null
-				? [{ label: model.parent.name, href: `/${props.orgSlug}/chat/${channel.parentChannelId}` }]
+				? [
+						{
+							label: model.parent.name,
+							href: `/${props.orgSlug}/chat/${channel.parentChannelId}`,
+							icon: model.parent.type === "private" ? ("lock" as const) : ("hashtag" as const),
+						},
+					]
 				: undefined
 
 		const bell = (member: HeaderMember, type: string) =>
@@ -411,6 +418,8 @@ export const ChannelHeader = Hazel.component({
 			.surface("page")
 			.back(props.isMobile)
 			.crumbs(crumbs)
+			.inlineCrumbs(isThread)
+			.titleIcon(isThread ? "thread" : undefined)
 			.toolbar(...toolbar)
 			.meta(chip)
 			.on("back", ChannelHeaderMessage.PressedBack())

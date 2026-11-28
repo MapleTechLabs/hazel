@@ -971,6 +971,10 @@ export const tags = {
 			// Phase 4: a line under the title; breadcrumbs over it (`crumb` reports the one pressed).
 			subtitle: text,
 			crumbs: value(Schema.Array(Content.Crumb)),
+			// `inlineCrumbs`: the crumbs lead the title on its own line (`# general › Thread`), so a bar
+			// with crumbs stays one row tall; `titleIcon` is a mark before the title (a thread's).
+			inlineCrumbs: flag,
+			titleIcon: value(O.IconName),
 		},
 		// `floatingAction`: the screen's primary action, a round button over the content's end corner.
 		// Phase 4: `aside` is `centered`'s brand panel beside the card (regular size class only);

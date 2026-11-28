@@ -360,7 +360,12 @@ export const PaletteGroups = Schema.Array(
 export type PaletteGroups = typeof PaletteGroups.Type
 
 /** A breadcrumb over a screen's title; the last one is the screen itself. */
-export const Crumb = Schema.Struct({ label: Schema.String, href: Schema.optional(Schema.String) })
+/** One breadcrumb; `icon` leads its label (a thread's parent channel, `hashtag` or `lock`). */
+export const Crumb = Schema.Struct({
+	label: Schema.String,
+	href: Schema.optional(Schema.String),
+	icon: Schema.optional(IconName),
+})
 export type Crumb = typeof Crumb.Type
 
 /** One composer suggestion for an open trigger (`@`, `#`, `/`, `:`), drawn above the composer. */
