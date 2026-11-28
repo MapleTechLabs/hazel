@@ -1,0 +1,43 @@
+{
+	"about": "iOS lane: a centred screen's card heading (an invitation): the `leading` workspace logo over the display title and the subtitle, then the card's rows.",
+	"root": {
+		"tag": "screen",
+		"props": {
+			"title": "Join Hazel Labs",
+			"surface": "centered",
+			"subtitle": "You've been invited to this workspace on Hazel."
+		},
+		"slots": [
+			{
+				"name": "leading",
+				"children": [
+					{
+						"tag": "avatar",
+						"props": {
+							"name": "Hazel Labs",
+							"initials": "HL",
+							"size": "xlarge"
+						}
+					}
+				]
+			}
+		],
+		"children": [
+			{
+				"tag": "stack",
+				"props": {
+					"density": "relaxed"
+				},
+				"children": [
+					{
+						"tag": "button",
+						"props": {
+							"label": "Accept invitation"
+						}
+					}
+				]
+			}
+		]
+	},
+	"frame": "screen"
+}

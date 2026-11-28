@@ -9,6 +9,8 @@ import type { View } from "@effect/ui"
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 import type { IconName } from "@hazel/ui/vocabulary/options"
 import { Option, Schema } from "effect"
+import { InvitePage } from "../auth/pages/invite/InvitePage"
+import { JoinPage } from "../auth/pages/join/JoinPage"
 import { ChannelDetails } from "../channel-settings/ChannelDetails"
 import { ConnectPage } from "../channel-settings/pages/connect/ConnectPage"
 import { ChannelIntegrationsPage } from "../channel-settings/pages/integrations/IntegrationsPage"
@@ -30,6 +32,7 @@ import { ProfilePage } from "../org/pages/profile/ProfilePage"
 import { ChatSyncConnectionPage } from "../settings/pages/chat-sync/connection/ChatSyncConnectionPage"
 import { ConnectInvitesPage } from "../settings/pages/connect-invites/ConnectInvitesPage"
 import { OverviewPage as CustomersOverviewPage } from "../customers/pages/OverviewPage"
+import { SelectOrganizationPage } from "../org/pages/select-organization/SelectOrganizationPage"
 import { GeneralPage } from "../settings/pages/general/GeneralPage"
 import { GroupsPage } from "../settings/pages/groups/GroupsPage"
 import { IntegrationPage } from "../settings/pages/integrations/detail/IntegrationPage"
@@ -122,6 +125,9 @@ declare const screenParts: readonly [
 	ReturnType<typeof YourAppsPage<never>>,
 	ReturnType<typeof IntegrationPage<never>>,
 	ReturnType<typeof CustomersOverviewPage<never>>,
+	ReturnType<typeof SelectOrganizationPage<never>>,
+	ReturnType<typeof InvitePage<never>>,
+	ReturnType<typeof JoinPage<never>>,
 ]
 
 interface Entry<Tag extends RouteTag> {
@@ -148,6 +154,19 @@ const ids = (session: Session) => ({
 	userId: session.user?.id,
 	orgSlug: session.orgSlug ?? "",
 })
+
+/** The install's sign-in, back to `route` after (a signed-out visitor's way in; the phone is signed in). */
+const signInOf = (appOrigin: string, route: AppRoute) =>
+	`${appOrigin}${hrefOf(AppRoute.SignIn({ redirectUrl: Option.some(hrefOf(route)), error: Option.none() }))}`
+
+/** The host the create-workspace form shows a workspace's URL under: the install's web app's. */
+export const shareHostOf = (appOrigin: string) => {
+	try {
+		return new URL(appOrigin).host.replace(/^app\./, "")
+	} catch {
+		return appOrigin
+	}
+}
 
 const inbox =
 	<Tag extends RouteTag>(tab: InboxTab): Entry<Tag>["screen"] =>
@@ -187,6 +206,43 @@ export const screens: Registry = {
 	NotificationsMentions: { tab: "activity", title: "Mentions", framed: true, screen: inbox("mentions") },
 	NotificationsUnreads: { title: "Unreads", framed: true, screen: inbox("unreads") },
 	NotificationsAll: { title: "All activity", framed: true, screen: inbox("all") },
+	// The inbox's former per-source tabs: their rows are all under All now (the web's redirect).
+	NotificationsGeneral: { title: "All activity", framed: true, screen: inbox("all") },
+	NotificationsThreads: { title: "All activity", framed: true, screen: inbox("all") },
+	NotificationsDms: { title: "All activity", framed: true, screen: inbox("all") },
+	// More's "Switch workspace": the user's workspaces, listed even when there is one (from inside a
+	// workspace, the pick is the user's). Picking one moves the session, and the shell follows.
+	SelectOrganization: {
+		title: "Workspaces",
+		screen: (h, { key, session, appOrigin }) =>
+			SelectOrganizationPage(h, {
+				key,
+				props: {
+					session,
+					isMobile: true,
+					createHref: hrefOf(AppRoute.OnboardingSetupOrganization({ orgId: Option.none() })),
+					shareHost: shareHostOf(appOrigin),
+					openSingle: false,
+				},
+			}),
+	},
+	// An invitation email's link and a workspace's public invite link (`hazelchat:///invite/<token>`).
+	Invite: {
+		title: "Invitation",
+		screen: (h, { key, route, session, appOrigin }) =>
+			InvitePage(h, {
+				key,
+				props: { token: route.token, session, signInHref: signInOf(appOrigin, route) },
+			}),
+	},
+	Join: {
+		title: "Join",
+		screen: (h, { key, route, session, appOrigin }) =>
+			JoinPage(h, {
+				key,
+				props: { slug: route.slug, session, signInHref: signInOf(appOrigin, route) },
+			}),
+	},
 	ChatChannel: {
 		screen: (h, { key, route, session, cdnUrl, linkPreviewUrl, nowMs }) => {
 			const { organizationId, userId } = ids(session)

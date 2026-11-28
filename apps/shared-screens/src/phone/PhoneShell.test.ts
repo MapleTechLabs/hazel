@@ -45,6 +45,24 @@ describe("PhoneShell navigation", () => {
 		expect(open(empty, "/hazel").stacks.home).toEqual(["/hazel"])
 	})
 
+	it("opens `/` as the workspace's Home tab at its root (nothing before the session)", () => {
+		expect(open(empty, "/")).toBe(empty)
+		const deep = open({ ...receiveSession(empty, sessionOf("hazel")), tab: "dms" }, `/hazel/chat/${C}`)
+		expect(open(deep, "/")).toMatchObject({
+			tab: "home",
+			stacks: { home: [], dms: [`/hazel/chat/${C}`] },
+		})
+	})
+
+	it("pushes the workspace list, invitations and the inbox's former tabs", () => {
+		expect(open(empty, "/select-organization").stacks.home).toEqual(["/select-organization"])
+		expect(open(empty, "/invite/abc").stacks.home).toEqual(["/invite/abc"])
+		expect(open(empty, "/join/acme").stacks.home).toEqual(["/join/acme"])
+		expect(open(empty, "/hazel/notifications/threads").stacks.home).toEqual([
+			"/hazel/notifications/threads",
+		])
+	})
+
 	it("ignores a path the table does not know", () => {
 		expect(open(empty, "/hazel/unknown")).toBe(empty)
 	})

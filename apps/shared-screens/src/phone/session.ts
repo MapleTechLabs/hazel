@@ -5,6 +5,7 @@
  * organization, live from the synced rows. `SwitchOrganization` (the org switcher) changes the
  * organization and `refreshUser` asks `user.me` again (after a profile change); the shell follows.
  */
+import { Component } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import type { CurrentUser } from "@hazel/domain"
 import type { OrganizationId } from "@hazel/schema"
@@ -12,6 +13,7 @@ import { and, eq } from "@tanstack/db"
 import { Effect, Layer, Option, Stream, SubscriptionRef } from "effect"
 import { prefetchChannels } from "./prefetch"
 import { CurrentSession } from "../app/current-session"
+import { Navigator } from "../app/navigator"
 import type { Session, SessionMember, SessionOrganization, SessionUser } from "../app/session"
 import { SwitchOrganization } from "../shell/Chrome"
 
@@ -102,7 +104,19 @@ export const makePhoneSession = (me: CurrentUser.Schema, organizationId: Organiz
 							),
 						),
 				}),
-				SwitchOrganization.layerWith((id) => Effect.runSync(SubscriptionRef.set(organization, id))),
+				// Picking the workspace the user is in (the workspace list) goes back to where they were.
+				SwitchOrganization.toLayer(
+					Effect.map(
+						Effect.service(Navigator),
+						(navigator) =>
+							({ organizationId }) =>
+								Effect.flatMap(SubscriptionRef.get(organization), (current) =>
+									current === organizationId
+										? navigator.back
+										: SubscriptionRef.set(organization, organizationId),
+								).pipe(Effect.as(Component.noop)),
+					),
+				),
 			),
 			/** The current organization's likely-next channels kept syncing while it runs (`./prefetch`). */
 			prefetch: SubscriptionRef.changes(organization).pipe(
