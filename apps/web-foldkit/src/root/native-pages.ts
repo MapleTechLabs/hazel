@@ -12,7 +12,7 @@ import { Clipboard, ClipboardError } from "@hazel/client-data/platform"
 import type { Session } from "@hazel/shared-screens/app/session"
 import type { ChannelId } from "@hazel/schema"
 import { Effect, Layer, Option } from "effect"
-import { canChooseServer, currentServer, isBuildServer, serverLabel } from "~/config/server"
+import { apiUrl, canChooseServer, currentServer, isBuildServer, serverLabel } from "~/config/server"
 import { clientData } from "~/db/client"
 import { shareHost, shareOrigin } from "~/utils/share-origin"
 import { agentRequestOf, installRequestOf } from "../auth/consent-requests"
@@ -414,6 +414,11 @@ export const CustomersSettingsFeatureFlagsPage = Component.lazy("CustomersSettin
 		withClientData(module.FeatureFlagsPage),
 	),
 )
+export const CustomersSourceDetailPage = Component.lazy("CustomersSourceDetailPage", () =>
+	import("@hazel/shared-screens/customers/pages/settings/sources/SourceDetailPage").then((module) =>
+		withClientData(module.SourceDetailPage).pipe(Component.provide(webClipboard)),
+	),
+)
 export const CustomersUnmatchedPage = Component.lazy("CustomersUnmatchedPage", () =>
 	import("@hazel/shared-screens/customers/pages/settings/unmatched/UnmatchedPage").then((module) =>
 		withClientData(module.UnmatchedPage),
@@ -651,6 +656,14 @@ const nativePages: Registry = {
 			CustomersSettingsFeatureFlagsPage(h, {
 				key: route.orgSlug,
 				props: { session },
+				fallback: (result) => fallback(result._tag === "Failure"),
+			}),
+	),
+	CustomersSourceDetail: customersSettingsColumn<"CustomersSourceDetail">(
+		(h, { route, session, nowMs, fallback }) =>
+			CustomersSourceDetailPage(h, {
+				key: `${route.orgSlug}:${route.provider}`,
+				props: { session, provider: route.provider, nowMs, backendUrl: apiUrl() },
 				fallback: (result) => fallback(result._tag === "Failure"),
 			}),
 	),
