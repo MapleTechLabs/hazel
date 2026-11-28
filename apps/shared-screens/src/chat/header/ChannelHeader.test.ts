@@ -120,6 +120,20 @@ describe("channel header", () => {
 		])
 	})
 
+	test("a phone's thread keeps its plain title: no crumbs, no inline row, no mark", () => {
+		const props = start(
+			model({
+				channel: channel({ name: "Benchmarks", type: "thread", parentChannelId: parentId }),
+				parent: channel({ id: parentId, name: "engineering" }),
+			}),
+			true,
+		).get(screen).props
+		expect(props).toMatchObject({ title: "Benchmarks", back: true })
+		expect(props?.["crumbs"]).toBeUndefined()
+		expect(props?.["inlineCrumbs"]).not.toBe(true)
+		expect(props?.["titleIcon"]).toBeUndefined()
+	})
+
 	test("a channel keeps the plain title: no inline crumbs, no title mark", () => {
 		const props = start(model()).get(screen).props
 		expect(props?.["inlineCrumbs"]).not.toBe(true)
