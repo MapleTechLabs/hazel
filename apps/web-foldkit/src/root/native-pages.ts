@@ -315,6 +315,13 @@ export const OnboardingPage = Component.lazy("OnboardingPage", () =>
 	),
 )
 
+// Onboarding's setup step for a new workspace: the shared create form, centered.
+export const OnboardingSetupOrganizationPage = Component.lazy("OnboardingSetupOrganizationPage", () =>
+	import("@hazel/shared-screens/onboarding/pages/setup-organization/SetupOrganizationPage").then(
+		(module) => module.SetupOrganizationPage,
+	),
+)
+
 /** The Foldkit onboarding page's region, moved into the shell's `legacyStep` slot (until PA4). */
 const legacyOnboardingStep = (h: Html.H<AppMessage>) =>
 	h.div
@@ -716,6 +723,13 @@ const nativePages: Registry = {
 				orgId: Option.getOrNull(route.orgId),
 			},
 			slots: { legacyStep: legacyOnboardingStep(h) },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	),
+	OnboardingSetupOrganization: fillWindow<"OnboardingSetupOrganization">((h, { fallback }) =>
+		OnboardingSetupOrganizationPage(h, {
+			key: "setup-organization",
+			props: { shareHost: shareHost() },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
 	),

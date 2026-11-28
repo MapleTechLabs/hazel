@@ -46,7 +46,7 @@ export const areas: ReadonlyArray<Lazy.LazyArea<AreaPage>> = [
 	),
 	Lazy.lazyArea(
 		"Onboarding",
-		AppRoute.isAnyOf(["Onboarding", "OnboardingSetupOrganization"]),
+		AppRoute.isAnyOf(["Onboarding"]),
 		() => import("./onboarding/pages"),
 	),
 ]
