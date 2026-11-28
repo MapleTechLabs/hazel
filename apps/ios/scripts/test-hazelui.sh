@@ -28,7 +28,7 @@ case "$lane" in
 	S1 | S2) only=(-only-testing:HazelUITests/SnapshotTests) ;;
 	S3) only=(-only-testing:HazelUITests/SnapshotTests -only-testing:HazelUITests/OverlayPresentationTests) ;;
 	S4) only=(-only-testing:HazelUITests/SnapshotTests -only-testing:HazelUITests/NavigationTests -only-testing:HazelUITests/RedrawTests) ;;
-	S5) only=(-only-testing:HazelUITests/SnapshotTests -only-testing:HazelUITests/G7Tests) ;;
+	S5) only=(-only-testing:HazelUITests/SnapshotTests -only-testing:HazelUITests/G7Tests -only-testing:HazelUITests/HostedRowTests) ;;
 	F) ;;
 	*) echo "unknown lane $lane (S0 to S5, F, or none)" >&2; exit 2 ;;
 esac

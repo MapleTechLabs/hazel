@@ -37,11 +37,13 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
     public var onLongPress: ((Int) -> Bool)?
     /// An accessibility element of row `key` was activated with this target's or action's event.
     public var onAccessibilityEvent: ((Int, String, JSONValue) -> Void)?
-    /// The live view for hosted row `key` (`ListEntry.hosted`), asked once when it first comes into
-    /// view. The list keeps it while the row exists (hidden out of view), so a web page never reloads.
+    /// The live view for hosted row `key` (`ListEntry.hosted`), asked when it comes into view. The
+    /// list keeps it, hidden, while the row is in view or drawn ahead (so scrolling past never reloads
+    /// a page), and lets it go beyond that; the row keeps its height, and a new view is asked for if
+    /// it returns.
     public var hostedView: ((Int) -> UIView?)?
-    /// Hosted row `key` left the list: its view is gone.
-    public var onHostedRemoved: ((Int) -> Void)?
+    /// Hosted row `key`'s view was let go: `gone` when the row left the list, else it is only far.
+    public var onHostedReleased: ((_ key: Int, _ gone: Bool) -> Void)?
 
     /// Keep the bottom in view when it was (a chat); off, only the anchor row stays still.
     public var stickToBottom = true { didSet { if stickToBottom != oldValue { show() } } }
@@ -244,10 +246,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         for key in Array(layers.keys) where indexOf[key] == nil || dirty.contains(key) {
             if indexOf[key] == nil { recycle(key) } else { layers[key]?.contents = nil }
         }
-        for key in Array(hosted.keys) where !isHosted(key: key) {
-            hosted.removeValue(forKey: key)?.removeFromSuperview()
-            onHostedRemoved?(key)
-        }
+        for key in Array(hosted.keys) where !isHosted(key: key) { release(key, gone: true) }
         show()
         measureRest()
     }
@@ -481,6 +480,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
             prefetch.insert(keys[i])
             if images[keys[i]] == nil { render(keys[i], index: i, context: c, urgent: false) }
         }
+        for key in Array(hosted.keys) where !prefetch.contains(key) { release(key, gone: false) }
         protected = prefetch
         for (key, op) in rendering where !prefetch.contains(key) {
             op.cancel()
@@ -543,6 +543,11 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         guard let motion = moving.removeValue(forKey: key) else { return }
         motion.pieces.forEach { $0.removeFromSuperlayer() }
         if let layer, layer.contents != nil { layer.contents = motion.image }
+    }
+
+    private func release(_ key: Int, gone: Bool) {
+        hosted.removeValue(forKey: key)?.removeFromSuperview()
+        onHostedReleased?(key, gone)
     }
 
     /// Puts hosted row `key`'s view at its place, flipped back upright like a row's layer.

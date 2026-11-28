@@ -135,9 +135,10 @@ final class ListBridge {
             return true
         }
         view.hostedView = { [weak self] key in self?.host(key) }
-        view.onHostedRemoved = { [weak self] key in
+        view.onHostedReleased = { [weak self] key, gone in
             self?.hosts[key] = nil
-            self?.hostedHeights[key] = nil
+            // A row only scrolled far keeps its height, so it does not jump when it returns.
+            if gone { self?.hostedHeights[key] = nil }
         }
         view.onAccessibilityEvent = { [weak self] key, event, payload in
             guard let self, self.tree.node(key) != nil else { return }

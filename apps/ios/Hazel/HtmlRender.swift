@@ -66,8 +66,13 @@ struct HtmlRenderView: View {
         if props.fullscreen { fullscreen } else { inline }
     }
 
+    /// No URL could be had, or the page at it did not load.
+    private var failed: Bool { props.failed || page.failed }
+
     private var inline: some View {
-        let fitted = page.contentHeight.map(HtmlRenderSize.fit) ?? HtmlRenderSize.clamped(props.height)
+        // A page that could not load takes only the room its "Unable to load" needs.
+        let fitted = failed ? HtmlRenderSize.minHeight
+            : page.contentHeight.map(HtmlRenderSize.fit) ?? HtmlRenderSize.clamped(props.height)
         let tall = fitted > HtmlRenderSize.inlineMaxHeight
         let shown = tall && !expanded ? HtmlRenderSize.inlineMaxHeight : fitted
         return VStack(alignment: .leading, spacing: (HazelTheme.space["1"] ?? 0)) {
@@ -91,7 +96,7 @@ struct HtmlRenderView: View {
                     startPoint: .top, endPoint: .bottom
                 )
             }
-            if props.src != nil, !props.failed {
+            if props.src != nil, !failed {
                 HStack(spacing: (HazelTheme.space["3"] ?? 0)) {
                     if tall { control(expanded ? "Show less" : "Show more") { expanded.toggle() } }
                     control("Full screen") { send("fullscreen", .object([:])) }
@@ -109,8 +114,8 @@ struct HtmlRenderView: View {
                     .opacity(page.loaded ? 1 : 0)
                     .accessibilityLabel(props.title)
             }
-            if props.failed || !page.loaded {
-                Text(props.failed ? "Unable to load \(props.title)" : "Loading…")
+            if failed || !page.loaded {
+                Text(failed ? "Unable to load \(props.title)" : "Loading…")
                     .font(.footnote)
                     .foregroundStyle(HazelTheme.Colors.mutedFg.color)
             }
@@ -120,7 +125,7 @@ struct HtmlRenderView: View {
 
     /// The skeleton while the page loads, or why it could not.
     @ViewBuilder private var status: some View {
-        if props.failed {
+        if failed {
             Text("Unable to load \(props.title)")
                 .font(.footnote)
                 .foregroundStyle(HazelTheme.Colors.mutedFg.color)
@@ -154,6 +159,8 @@ struct HtmlRenderView: View {
 final class HtmlRenderPage {
     private(set) var contentHeight: CGFloat?
     private(set) var loaded = false
+    /// The page itself did not load (the network, an expired URL): shown as a failed URL is.
+    private(set) var failed = false
     @ObservationIgnored private(set) var webView: WKWebView?
     @ObservationIgnored private var bridge: HtmlRenderBridge?
     @ObservationIgnored private var dark: Bool?
@@ -214,6 +221,8 @@ final class HtmlRenderPage {
     }
 
     fileprivate func finished() { loaded = true }
+
+    fileprivate func failedToLoad() { failed = true }
 }
 
 struct HtmlRenderFrame: UIViewRepresentable {
@@ -302,12 +311,12 @@ final class HtmlRenderBridge: NSObject, WKScriptMessageHandler, WKNavigationDele
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
         HtmlRenders.log.error("load failed: \(error.localizedDescription, privacy: .public)")
-        page?.finished()
+        page?.failedToLoad()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
         HtmlRenders.log.error("load failed: \(error.localizedDescription, privacy: .public)")
-        page?.finished()
+        page?.failedToLoad()
     }
 
     /// `target=_blank` and `window.open`: no new web views.
