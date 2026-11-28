@@ -88,7 +88,10 @@ export const ChannelMenu = Hazel.component({
 	update: {
 		UpdatedMembers: ($, { members }) => $.evolve({ members: () => members }),
 		UpdatedInheritedLevel: ($, { level }) => $.evolve({ inheritedLevel: () => level }),
-		PressedBubble: ($) => $.evolve({ open: (open) => !open, page: () => "main" as const }),
+		// Opens, never toggles: while the card shows, a tap outside it (the bubble too) is its dismiss,
+		// so a toggle only ever closed a card the model still thought open after the system had
+		// dismissed it, and the press after that opened it: two presses.
+		PressedBubble: ($) => $.evolve({ open: () => true, page: () => "main" as const }),
 		Dismissed: ($) => $.evolve({ open: () => false }),
 		PressedNotifications: ($) => $.evolve({ page: () => "notifications" as const }),
 		PressedBack: ($) => $.evolve({ page: () => "main" as const }),

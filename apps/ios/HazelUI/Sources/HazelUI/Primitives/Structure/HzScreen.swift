@@ -50,10 +50,13 @@ struct HzScreen: View {
                         // Its natural width: a bar item is offered none of its own (a row would collapse).
                         ToolbarItem(placement: .topBarLeading) {
                             ChildrenView(tree: tree, node: lead).tint(.primary).fixedSize(horizontal: true, vertical: false)
+                                .environment(\.hzBarItem, true)
                         }
                     }
                     if let tools = tree.slot("toolbar", of: node), !tools.children.isEmpty {
-                        ToolbarItem(placement: .topBarTrailing) { ChildrenView(tree: tree, node: tools).tint(.primary) }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            ChildrenView(tree: tree, node: tools).tint(.primary).environment(\.hzBarItem, true)
+                        }
                     }
                 }
         } else {
