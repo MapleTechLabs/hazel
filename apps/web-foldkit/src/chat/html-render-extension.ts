@@ -163,6 +163,38 @@ registerWebExtension(HtmlRender, (container, initial, send) => {
 	const observer = new MutationObserver(postTheme)
 	observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style"] })
 
+	// The render is its own list child under its message (`MessageList.ts`), and a message row is as
+	// tall as its avatar: a message of only a render would leave the rest of the avatar's height
+	// between the name and the page. The frame starts where the message's body ends instead.
+	const messageAbove = (): HTMLElement | null => {
+		const sibling = container.closest('[data-hz="ext"]')?.parentElement?.previousElementSibling
+		return sibling instanceof HTMLElement && sibling.dataset.hz === "message" ? sibling : null
+	}
+	const hang = () => {
+		const body = messageAbove()?.querySelector('[data-hz-part="body"]')
+		// The body stretches to the avatar's height: its content ends at its last drawn child.
+		const bottom = Math.max(
+			-Infinity,
+			...Array.from(body?.children ?? [])
+				.map((child) => child.getBoundingClientRect())
+				.filter((box) => box.height > 0)
+				.map((box) => box.bottom),
+		)
+		const current = Number.parseFloat(root.style.marginTop) || 0
+		const natural = root.getBoundingClientRect().top - current
+		const lift = Number.isFinite(bottom) ? Math.min(0, Math.round(bottom - natural)) : 0
+		if (lift !== current) root.style.marginTop = lift === 0 ? "" : `${lift}px`
+	}
+	const rows = new ResizeObserver(hang)
+	if (!fullscreen) {
+		rows.observe(root)
+		requestAnimationFrame(() => {
+			const message = messageAbove()
+			if (message !== null) rows.observe(message)
+			hang()
+		})
+	}
+
 	viewport.append(status)
 	mount()
 	draw()
@@ -175,6 +207,7 @@ registerWebExtension(HtmlRender, (container, initial, send) => {
 		dispose: () => {
 			window.removeEventListener("message", onMessage)
 			observer.disconnect()
+			rows.disconnect()
 		},
 	}
 })

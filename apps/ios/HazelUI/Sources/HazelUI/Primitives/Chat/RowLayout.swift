@@ -65,6 +65,9 @@ public final class RowLayout: @unchecked Sendable {
     public let motionParts: [MotionPart]
     /// Pictures the row drew as placeholders because they were still loading (`RowImages`).
     public let pendingMedia: Set<String>
+    /// A message: where its body (header, text, cards) ends, above what the avatar alone keeps
+    /// below it. A hosted row under the message starts here (`MessageListView`).
+    public internal(set) var bodyBottom: CGFloat?
 
     /// A piece of the row that moves on its own: a reaction's pill, its emoji or its count.
     public struct MotionPart: Sendable, Equatable {

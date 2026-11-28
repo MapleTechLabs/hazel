@@ -37,6 +37,13 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
     public var onLongPress: ((Int) -> Bool)?
     /// An accessibility element of row `key` was activated with this target's or action's event.
     public var onAccessibilityEvent: ((Int, String, JSONValue) -> Void)?
+    /// The live view for hosted row `key` (`ListEntry.hosted`), asked when it comes into view. The
+    /// list keeps it, hidden, while the row is in view or drawn ahead (so scrolling past never reloads
+    /// a page), and lets it go beyond that; the row keeps its height, and a new view is asked for if
+    /// it returns.
+    public var hostedView: ((Int) -> UIView?)?
+    /// Hosted row `key`'s view was let go: `gone` when the row left the list, else it is only far.
+    public var onHostedReleased: ((_ key: Int, _ gone: Bool) -> Void)?
 
     /// Keep the bottom in view when it was (a chat); off, only the anchor row stays still.
     public var stickToBottom = true { didSet { if stickToBottom != oldValue { show() } } }
@@ -76,6 +83,8 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
     private var lastTop: CGFloat = 0
     private var layers: [Int: CALayer] = [:]
     private var pool: [CALayer] = []
+    /// Hosted rows' views by key.
+    private var hosted: [Int: UIView] = [:]
     private var generation = 0
     private var lastReach = -1
     private var reachEndArmed = true
@@ -118,6 +127,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         addGestureRecognizer(tap)
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
         hold.minimumPressDuration = 0.4
+        hold.delegate = self
         addGestureRecognizer(hold)
         MediaFrames.register(self)
         mediaObserver = ObserverToken(NotificationCenter.default.addObserver(forName: RowImages.loaded, object: nil, queue: .main) { [weak self] note in
@@ -236,6 +246,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         for key in Array(layers.keys) where indexOf[key] == nil || dirty.contains(key) {
             if indexOf[key] == nil { recycle(key) } else { layers[key]?.contents = nil }
         }
+        for key in Array(hosted.keys) where !isHosted(key: key) { release(key, gone: true) }
         show()
         measureRest()
     }
@@ -244,6 +255,14 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
     nonisolated static func make(_ key: Int, _ entry: ListEntry, _ c: RowContext) -> RowLayout {
         key == startSpinner || key == endSpinner ? RowRenderer.spinner(c) : RowRenderer.layout(entry, c)
     }
+
+    private func isHosted(_ i: Int) -> Bool {
+        guard i < entries.count, case .hosted = entries[i] else { return false }
+        return true
+    }
+
+    /// Whether row `key` is a hosted one.
+    private func isHosted(key: Int) -> Bool { indexOf[key].map { isHosted($0) } ?? false }
 
     private func isPlaceholder(_ i: Int) -> Bool {
         if keys[i] == Self.startSpinner || keys[i] == Self.endSpinner { return false }
@@ -265,7 +284,9 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         applyContentSize()
     }
 
-    private func shiftOffsets(from first: Int) {
+    private func shiftOffsets(from changed: Int) {
+        // The row under a changed one may hang off it (`hostedLift`): its gap is read again too.
+        let first = max(0, changed - 1)
         var sum = offsets[first]
         for i in first..<heights.count {
             sum += heights[i] + gapAbove(i)
@@ -277,8 +298,19 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
     /// Chat rhythm, as the web list's (today's `mt-2`/`mb-2`, not collapsed): 8pt above an author
     /// group's first row and 8pt below its last. Entries run newest first, so `i + 1` is above `i`.
     private func gapAbove(_ i: Int) -> CGFloat {
-        Self.gapAbove(i, entries)
+        isHosted(i) ? -hostedLift(i) : Self.gapAbove(i, entries)
     }
+
+    /// A hosted row under a message starts where the message's body ends, not under the rest of its
+    /// avatar: a message of only a render has its page right under the name, as text would be.
+    private func hostedLift(_ i: Int) -> CGFloat {
+        guard i + 1 < entries.count, case .message = entries[i + 1],
+              let above = layouts[keys[i + 1]], let body = above.bodyBottom else { return 0 }
+        return max(0, above.height - body)
+    }
+
+    /// Hosted rows start at the message body's column (less the 8pt a page keeps around itself).
+    private var hostedInset: CGFloat { max(0, RowRenderer.bodyX(context) - 8) }
 
     nonisolated static func gapAbove(_ i: Int, _ entries: [ListEntry]) -> CGFloat {
         guard i + 1 < entries.count else { return 0 }
@@ -354,7 +386,8 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
                     let atBottom = self.stickToBottom && self.isAtBottom
                     var first = Int.max
                     for (key, layout) in made {
-                        guard let i = self.indexOf[key] else { continue }
+                        // A newer `set` laid this row out meanwhile (a hosted row's new height): keep that.
+                        guard let i = self.indexOf[key], self.layouts[key] == nil else { continue }
                         self.layouts[key] = layout
                         if self.heights[i] != layout.height { self.heights[i] = layout.height; first = min(first, i) }
                     }
@@ -406,12 +439,17 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         var wanted = Set<Int>()
         for i in lo...hi { wanted.insert(keys[i]) }
         for key in Array(layers.keys) where !wanted.contains(key) { recycle(key) }
+        for (key, view) in hosted where !wanted.contains(key) { view.isHidden = true }
         let c = context
         var anyBlank = false
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for i in lo...hi {
             let key = keys[i]
+            if isHosted(i) {
+                place(key, index: i)
+                continue
+            }
             let layer = layers[key] ?? take(key)
             layer.frame = CGRect(x: insetX, y: offsets[i], width: rowWidth, height: heights[i])
             guard layer.contents == nil else { continue }
@@ -443,6 +481,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
             prefetch.insert(keys[i])
             if images[keys[i]] == nil { render(keys[i], index: i, context: c, urgent: false) }
         }
+        for key in Array(hosted.keys) where !prefetch.contains(key) { release(key, gone: false) }
         protected = prefetch
         for (key, op) in rendering where !prefetch.contains(key) {
             op.cancel()
@@ -507,8 +546,30 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         if let layer, layer.contents != nil { layer.contents = motion.image }
     }
 
+    private func release(_ key: Int, gone: Bool) {
+        hosted.removeValue(forKey: key)?.removeFromSuperview()
+        onHostedReleased?(key, gone)
+    }
+
+    /// Puts hosted row `key`'s view at its place, flipped back upright like a row's layer.
+    private func place(_ key: Int, index i: Int) {
+        guard let view = hosted[key] ?? hostedView?(key) else { return }
+        if hosted[key] == nil {
+            hosted[key] = view
+            view.transform = CGAffineTransform(scaleX: 1, y: -1)
+            // Over the message it hangs off (`hostedLift`), whose bitmap is opaque.
+            view.layer.zPosition = 1
+            scroll.addSubview(view)
+        }
+        view.isHidden = false
+        let inset = hostedInset
+        let size = CGSize(width: max(0, rowWidth - inset), height: heights[i])
+        if view.bounds.size != size { view.bounds = CGRect(origin: .zero, size: size) }
+        view.center = CGPoint(x: insetX + inset + size.width / 2, y: offsets[i] + size.height / 2)
+    }
+
     private func render(_ key: Int, index i: Int, context c: RowContext, urgent: Bool) {
-        guard i < entries.count else { return }
+        guard i < entries.count, !isHosted(i) else { return }
         if let pending = rendering[key] {
             if urgent { pending.queuePriority = .veryHigh }
             return
@@ -636,12 +697,12 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
 
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
         if selection != nil { endSelection(); return }
-        guard let (i, local) = row(at: gesture.location(in: self)), let layout = layouts[keys[i]] else { return }
+        guard let (i, local) = row(at: gesture.location(in: self)), !isHosted(i), let layout = layouts[keys[i]] else { return }
         onPress?(keys[i], layout, local)
     }
 
     @objc private func held(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began, let (i, local) = row(at: gesture.location(in: self)) else { return }
+        guard gesture.state == .began, let (i, local) = row(at: gesture.location(in: self)), !isHosted(i) else { return }
         // A hold opens the row's menu wherever it lands; text is selected only through the menu's
         // "Select Text" (`selectText`), as in Messages. A row with no menu selects its text.
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -656,6 +717,12 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
     }
 
     public func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+    /// A touch in a hosted row's view is the view's own (a link in a page, its buttons).
+    public func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard let view = touch.view else { return true }
+        return !hosted.values.contains { view.isDescendant(of: $0) }
+    }
 
     // MARK: text selection
 
@@ -711,6 +778,10 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
             var out: [Any] = []
             for i in stride(from: hi, through: lo, by: -1) {
                 let key = keys[i]
+                if isHosted(i) {
+                    if let view = hosted[key] { out.append(view) }
+                    continue
+                }
                 guard let layout = layouts[key] else { continue }
                 if accessibilityCache[key] == nil { accessibilityCache[key] = elements(key, layout) }
                 out.append(contentsOf: accessibilityCache[key] ?? [])
