@@ -222,3 +222,209 @@ const fixture: PageFixture = {
 }
 
 export default fixture
+
+// THE TABS (`customer-detail-users`, `-billing`, `-activity`, `-notes`)
+
+/** `YYYY-MM-DD`, `daysAgo` days before the pinned clock. */
+const dayOf = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString().slice(0, 10)
+
+/** A deterministic wave, so both sides draw the same bars. */
+const wave = (index: number, base: number, swing: number) =>
+	Math.max(0, Math.round(base + swing * Math.sin(index / 3) + ((index * 7) % 5)))
+
+const daily = (days: number, value: (index: number) => number) =>
+	Array.from({ length: days }, (_, index) => ({ day: dayOf(days - 1 - index), value: value(index) }))
+
+const series = (metricKey: string, name: string, points: ReadonlyArray<object>) => ({
+	metricKey,
+	name,
+	unit: null,
+	points,
+	limit: null,
+})
+
+const contact = (
+	index: number,
+	name: string,
+	email: string,
+	overrides: Partial<Record<string, unknown>> = {},
+): Record<string, unknown> => ({
+	id: id(0xcb, index),
+	accountId: northwindId,
+	email,
+	name,
+	avatarUrl: null,
+	title: null,
+	role: "member",
+	isBillingContact: false,
+	joinedAt: at(200),
+	firstActiveAt: at(190),
+	lastSeenAt: at(index),
+	lastSignInAt: at(index),
+	signInCount30d: 20 - index,
+	eventCount30d: 140 - index * 9,
+	attributes: {},
+	fieldSources: {},
+	createdAt: at(200),
+	updatedAt: at(1),
+	deletedAt: null,
+	...overrides,
+})
+
+const contactRows = [
+	{
+		contact: contact(1, "Lena Fischer", "lena@northwind.io", { title: "Head of Ops", role: "admin" }),
+		status: "active",
+		activity: daily(30, (index) => wave(index, 4, 3)),
+		otherAccounts: [
+			{
+				accountId: id(0xc1, 1),
+				name: "Acme Robotics",
+				logoUrl: null,
+				environment: null,
+				lifecycleStage: "active",
+				role: "member",
+				lastSeenAt: at(5),
+			},
+		],
+	},
+	{
+		contact: contact(2, "Jonas Weber", "jonas@northwind.io", { title: "Engineer" }),
+		status: "active",
+		activity: daily(30, (index) => (index % 4 === 0 ? 0 : wave(index, 2, 2))),
+		otherAccounts: [],
+	},
+	{
+		contact: contact(3, "Mia Schulz", "mia@northwind.io", { isBillingContact: true, role: "billing" }),
+		status: "active",
+		activity: daily(30, (index) => (index % 6 === 0 ? 1 : 0)),
+		otherAccounts: [],
+	},
+	{
+		contact: contact(40, "Paul Becker", "paul@northwind.io", { lastSeenAt: at(40), signInCount30d: 0 }),
+		status: "dormant",
+		activity: daily(30, () => 0),
+		otherAccounts: [],
+	},
+	{
+		contact: contact(5, "Sara Koch", "sara@northwind.io", {
+			lastSeenAt: null,
+			lastSignInAt: null,
+			firstActiveAt: null,
+			signInCount30d: 0,
+			eventCount30d: 0,
+		}),
+		status: "never_active",
+		activity: daily(30, () => 0),
+		otherAccounts: [],
+	},
+]
+
+const invoice = (index: number, monthsAgo: number, overrides: Partial<Record<string, unknown>> = {}) => ({
+	id: id(0xcc, index),
+	accountId: northwindId,
+	subscriptionId: id(0xc5, 1),
+	provider: "stripe",
+	externalId: `in_northwind_${index}`,
+	number: `NW-${String(1040 + index)}`,
+	status: "paid",
+	amountDueMinor: 129_900,
+	amountPaidMinor: 129_900,
+	currency: "USD",
+	issuedAt: at(monthsAgo * 30 + 18),
+	dueAt: at(monthsAgo * 30 + 4),
+	paidAt: at(monthsAgo * 30 + 4),
+	attemptCount: 1,
+	nextRetryAt: null,
+	declineReason: null,
+	hostedUrl: `https://invoice.stripe.com/i/northwind_${index}`,
+	createdAt: at(monthsAgo * 30 + 18),
+	updatedAt: at(monthsAgo * 30 + 4),
+	...overrides,
+})
+
+const invoices = [
+	invoice(6, 0, { attemptCount: 2 }),
+	invoice(5, 1),
+	invoice(4, 2),
+	invoice(3, 3),
+	invoice(2, 4, { amountDueMinor: 99_000, amountPaidMinor: 99_000 }),
+]
+
+const event = (
+	index: number,
+	hoursAgo: number,
+	provider: string,
+	type: string,
+	title: string,
+	data: Record<string, unknown> = {},
+	actorUserId: string | null = null,
+) => ({
+	id: id(0xcd, index),
+	accountId: northwindId,
+	contactId: null,
+	provider,
+	type,
+	title,
+	data,
+	occurredAt: new Date(NOW - hoursAgo * 60 * 60 * 1000).toISOString(),
+	externalId: null,
+	actorUserId,
+	createdAt: new Date(NOW - hoursAgo * 60 * 60 * 1000).toISOString(),
+})
+
+const events = [
+	event(1, 3, "hazel", "note.created", "Note added", { noteId: notes[0]?.id }, adaUserId),
+	event(2, 26, "stripe", "invoice.paid", "Invoice NW-1046 paid", { amountMinor: 129_900, currency: "USD" }),
+	event(3, 30, "hazel", "signal.done", "Seats near limit marked done", { outcome: "contacted" }, adaUserId),
+	event(4, 74, "stripe", "subscription.plan_changed", "Plan changed to Business", {
+		fromMrrMinor: 99_000,
+		toMrrMinor: 129_900,
+	}),
+	event(5, 98, "hazel", "contact.joined", "Sara Koch joined"),
+]
+
+const year = daily(365, (index) => (index % 7 === 5 || index % 7 === 6 ? 0 : wave(index, 3, 4)))
+const months = Array.from({ length: 12 }, (_, index) => ({
+	day: dayOf((11 - index) * 30),
+	value: index < 4 ? 99_000 : 129_900,
+}))
+
+/** The overview's data plus each tab's: users, invoices, events, the MRR and activity series. */
+export const tabsFixture: PageFixture = {
+	seed: (server) => {
+		seedCustomers(server)
+		server.write("customers", orgId, "customer_notes", [
+			...notes,
+			{
+				...notes[0],
+				id: id(0xc9, 2),
+				authorUserId: graceUserId,
+				body: "Asked about **SAML** and an EU data residency addendum.\n\n- Legal reviewing the DPA\n- Follow up next week",
+				pinned: false,
+				createdAt: at(9),
+				updatedAt: at(9),
+			},
+		])
+	},
+	rpcs: {
+		...fixture.rpcs,
+		"customers.contacts.list": () => ({ items: contactRows, nextCursor: null }),
+		"customers.invoices.list": () => ({ items: invoices, nextCursor: null }),
+		"customers.events.list": () => ({ items: events, nextCursor: null }),
+		"customers.account.series": (payload) => {
+			const keys = Array.isArray(payload.metricKeys) ? payload.metricKeys : []
+			if (keys.includes("mrr")) return { series: [series("mrr", "MRR", months)] }
+			if (payload.range === "12m") return { series: [series("active_users", "Active users", year)] }
+			return {
+				series: [
+					series(
+						"active_users",
+						"Active users",
+						daily(30, (index) => wave(index, 3, 2)),
+					),
+				],
+			}
+		},
+	},
+}

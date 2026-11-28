@@ -32,6 +32,7 @@ import { ProfilePage } from "../org/pages/profile/ProfilePage"
 import { ChatSyncConnectionPage } from "../settings/pages/chat-sync/connection/ChatSyncConnectionPage"
 import { ConnectInvitesPage } from "../settings/pages/connect-invites/ConnectInvitesPage"
 import { OverviewPage as CustomersOverviewPage } from "../customers/pages/OverviewPage"
+import { CustomerDetailPage } from "../customers/pages/CustomerDetailPage"
 import { SelectOrganizationPage } from "../org/pages/select-organization/SelectOrganizationPage"
 import { GeneralPage } from "../settings/pages/general/GeneralPage"
 import { GroupsPage } from "../settings/pages/groups/GroupsPage"
@@ -336,6 +337,21 @@ export const screens: Registry = {
 		framed: true,
 		screen: (h, { key, session, nowMs }) =>
 			CustomersOverviewPage(h, { key, props: { session, isMobile: true, nowMs } }),
+	},
+	// One customer (PK5, PK6): its own screen with crumbs; the details stack under the Overview tab.
+	CustomerDetail: {
+		title: "Customer",
+		screen: (h, { key, route, session, nowMs }) =>
+			CustomerDetailPage(h, {
+				key,
+				props: {
+					accountId: route.accountId,
+					tab: Option.getOrElse(route.tab, () => "overview" as const),
+					session,
+					isMobile: true,
+					nowMs,
+				},
+			}),
 	},
 	// Workspace settings (`settings/pages`): the app's data, the clipboard, image uploads.
 	SettingsGeneral: {

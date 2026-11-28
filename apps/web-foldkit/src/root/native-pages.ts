@@ -972,8 +972,7 @@ const nativePages: Registry = {
 			props: { session, nowMs },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
-	// The shell is native; until PK6a and PK6b the tab's content is the Foldkit page's, adopted
-	// into the page's `tab` slot. One instance per account: a tab change keeps it.
+	// One instance per account: a tab change keeps it.
 	CustomerDetail: (h, { route, session, isMobile, nowMs, fallback }) =>
 		CustomerDetailPage(h, {
 			key: `${route.orgSlug}:${route.accountId}`,
@@ -984,7 +983,6 @@ const nativePages: Registry = {
 				isMobile,
 				nowMs,
 			},
-			slots: { tab: h.div.class("contents").onMount(AdoptRegion({ region: "page" })) },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
 	AuthDesktop: fillWindow<"AuthDesktop">((h, { route, session, fallback }) =>

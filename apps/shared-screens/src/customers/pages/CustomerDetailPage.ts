@@ -3,7 +3,7 @@
 /**
  * `/$orgSlug/customers/$accountId?tab=`: one customer (today's `page/customers/detail`): the crumbs
  * and prev and next, the header with its menus, the tabs and the details panel, and the dialogs the
- * More menu opens. The tab's content is the host's `tab` slot.
+ * More menu opens, and the selected tab (`detail/*Tab.ts`).
  */
 import { Component, Subscription } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
@@ -12,6 +12,12 @@ import { CustomerAccountId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { and, eq, isNull } from "@tanstack/db"
 import { Cause, Match, Option, Stream } from "effect"
+import { ActivityTab } from "./detail/ActivityTab"
+import { BillingTab } from "./detail/BillingTab"
+import { NotesTab } from "./detail/NotesTab"
+import { OverviewTab } from "./detail/OverviewTab"
+import type { TabProps } from "./detail/shared"
+import { UsersTab } from "./detail/UsersTab"
 import { Navigate, OpenModal, ShowToast } from "../../app/requests"
 import { withData } from "../../app/live"
 import { errorToast, successToast } from "../../modals/feedback"
@@ -66,7 +72,6 @@ const CustomerDetailDef = Hazel.component({
 	props: CustomerDetailProps,
 	model: CustomerDetailModel,
 	message: CustomerDetailMessage,
-	slots: ["tab"],
 	queries: {
 		detail: {
 			query: GetCustomerDetail,
@@ -657,7 +662,13 @@ export const CustomerDetailPageNoDeps = CustomerDetailDef.make({
 										.on("press", CustomerDetailMessage.PressedRetryDetail()),
 								)
 						: null,
-					h.slots.tab,
+					tabContent(h, props, {
+						account,
+						detail,
+						members: model.members,
+						connectedProviders: model.connectedProviders,
+						primary: primaryOf(state),
+					}),
 					props.isMobile && props.tab === "overview"
 						? h.frame.key("stacked").children(panel)
 						: null,
@@ -676,6 +687,42 @@ export const CustomerDetailPageNoDeps = CustomerDetailDef.make({
 		)
 	},
 })
+
+type PageH = Parameters<Parameters<typeof CustomerDetailDef.make>[0]["view"]>[0]
+
+/** What the selected tab reads besides the session. */
+type TabInputs = Pick<TabProps, "account" | "detail" | "members" | "connectedProviders" | "primary">
+
+const onCopy = {
+	RequestedCopy: ({ text, label }: { readonly text: string; readonly label: string }) =>
+		CustomerDetailMessage.PressedCopy({ text, label }),
+}
+
+/**
+ * The selected tab, each its own component. Notes is kept alive across tab switches, so an unsent
+ * note survives a look at another tab.
+ */
+const tabContent = (h: PageH, props: CustomerDetailProps, inputs: TabInputs) => {
+	const organization = props.session.organization
+	if (organization === null) return null
+	const tabProps: TabProps = {
+		...inputs,
+		organizationId: organization.id,
+		orgSlug: orgSlugOf(props),
+		organizationName: organization.name,
+		userId: props.session.user?.id ?? null,
+		nowMs: props.nowMs,
+		isMobile: props.isMobile,
+	}
+	return Match.value(props.tab).pipe(
+		Match.when("overview", () => OverviewTab(h, { key: "overview", props: tabProps })),
+		Match.when("users", () => UsersTab(h, { key: "users", props: tabProps, onEmit: onCopy })),
+		Match.when("billing", () => BillingTab(h, { key: "billing", props: tabProps, onEmit: onCopy })),
+		Match.when("activity", () => ActivityTab(h, { key: "activity", props: tabProps })),
+		Match.when("notes", () => h.keepAlive((s) => NotesTab(s, { key: "notes", props: tabProps }))),
+		Match.exhaustive,
+	)
+}
 
 /** The account's tags written at once, then by the RPC. */
 const withTags = (
