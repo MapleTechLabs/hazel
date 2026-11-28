@@ -180,9 +180,12 @@ describe("hz:lightbox on the web host", () => {
 				key(stage.querySelector("[data-hz-part=viewport]")!, "Escape")
 				yield* Effect.promise(settle)
 				expect(app.model()?.dismissed).toBe(1)
-				expect(stage.hasAttribute("data-open")).toBe(false)
+				// Focus and the page's scroll come back at once; the stage hides once its exit has played.
 				expect(document.activeElement).toBe(opener)
 				expect(document.documentElement.style.overflow).toBe("")
+				yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 400)))
+				expect(stage.hasAttribute("data-open")).toBe(false)
+				expect(stage.hasAttribute("data-shown")).toBe(false)
 
 				app.send(Msg.Opened())
 				yield* Effect.promise(settle)
