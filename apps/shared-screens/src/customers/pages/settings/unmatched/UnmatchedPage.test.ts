@@ -29,7 +29,10 @@ const NOW = Date.parse("2026-11-26T15:00:00Z")
 const northwind = account(1, { name: "Northwind Labs", domain: "northwind.io" })
 const acme = account(2, { name: "Acme Robotics", domain: "acme.com" })
 
-const record = (n: number, fields: Partial<RecordRow> & Pick<RecordRow, "provider" | "label">): RecordRow => ({
+const record = (
+	n: number,
+	fields: Partial<RecordRow> & Pick<RecordRow, "provider" | "label">,
+): RecordRow => ({
 	id: CustomerUnmatchedRecordId.make(`00000000-0000-4000-8000-0000000002${String(n).padStart(2, "0")}`),
 	entityType: "account",
 	externalId: `ext_${n}`,
@@ -62,7 +65,12 @@ const ap = record(2, {
 	suggestedAccountId: acme.id,
 	confidence: 0.5,
 })
-const staging = record(3, { provider: "maple", label: "staging-acme", externalId: "staging-acme", eventCount30d: 3_410 })
+const staging = record(3, {
+	provider: "maple",
+	label: "staging-acme",
+	externalId: "staging-acme",
+	eventCount30d: 3_410,
+})
 const open = [billing, ap, staging]
 
 const button = (label: string) => byProp("button", "label", label)
@@ -83,11 +91,23 @@ const loaded = () =>
 		)
 		.resolve(
 			FetchRecords,
-			M.SucceededFetchRecords({ status: "open", isMore: false, items: open, nextCursor: null, openCount: 3 }),
+			M.SucceededFetchRecords({
+				status: "open",
+				isMore: false,
+				items: open,
+				nextCursor: null,
+				openCount: 3,
+			}),
 		)
 		.resolve(
 			FetchRecords,
-			M.SucceededFetchRecords({ status: "ignored", isMore: false, items: [], nextCursor: null, openCount: 3 }),
+			M.SucceededFetchRecords({
+				status: "ignored",
+				isMore: false,
+				items: [],
+				nextCursor: null,
+				openCount: 3,
+			}),
 		)
 		.resolve(FetchIgnoreRules, M.SucceededFetchIgnoreRules({ rules: [] }))
 		.subscription(ACCOUNTS, M.UpdatedAccounts({ accounts: [northwind, acme] }))
@@ -113,7 +133,10 @@ describe("Unmatched records", () => {
 		s.expectExact(LinkRecord.make({ organizationId, recordId: billing.id, accountId: northwind.id }))
 			.expect(row("billing@northwind.io"))
 			.toBeAbsent()
-			.resolve(LinkRecord, M.FailedRecordAction({ recordId: billing.id, action: "link", reason: "NotFound" }))
+			.resolve(
+				LinkRecord,
+				M.FailedRecordAction({ recordId: billing.id, action: "link", reason: "NotFound" }),
+			)
 			.expectExact(
 				ShowToast.make({
 					toast: {
@@ -129,7 +152,9 @@ describe("Unmatched records", () => {
 	})
 
 	test("the ⋯ menu ignores all matching a pattern", () => {
-		expect(ignorePatternsOf(staging)).toEqual([{ key: "ignore_prefix", field: "external_id", pattern: "staging-*" }])
+		expect(ignorePatternsOf(staging)).toEqual([
+			{ key: "ignore_prefix", field: "external_id", pattern: "staging-*" },
+		])
 		const thirdMenu: Locator.Locator = {
 			description: "the third row's More actions",
 			all: (root) => byProp("menu", "label", "More actions").all(root).slice(2, 3),
@@ -153,15 +178,25 @@ describe("Unmatched records", () => {
 		loaded()
 			.fire(button("Link 1 high-confidence"), "press")
 			.expectExact(
-				LinkRecords.make({ organizationId, links: [{ recordId: billing.id, accountId: northwind.id }] }),
+				LinkRecords.make({
+					organizationId,
+					links: [{ recordId: billing.id, accountId: northwind.id }],
+				}),
 			)
-			.resolve(LinkRecords, M.CompletedBulkAction({ action: "link", succeeded: [billing.id], failed: [] }))
-			.expectExact(ShowToast.make({ toast: { intent: "success", title: "Linked 1 record", description: null } }))
+			.resolve(
+				LinkRecords,
+				M.CompletedBulkAction({ action: "link", succeeded: [billing.id], failed: [] }),
+			)
+			.expectExact(
+				ShowToast.make({ toast: { intent: "success", title: "Linked 1 record", description: null } }),
+			)
 			.resolve(ShowToast, Component.noop)
 	})
 
 	test("members load nothing", () => {
-		Scene.start(UnmatchedPageNoDeps, { session: { ...session, member: { ...session.member!, role: "member" } } })
+		Scene.start(UnmatchedPageNoDeps, {
+			session: { ...session, member: { ...session.member!, role: "member" } },
+		})
 			.expect(byProp("emptyState", "title", "Only admins and owners resolve unmatched records"))
 			.toExist()
 	})

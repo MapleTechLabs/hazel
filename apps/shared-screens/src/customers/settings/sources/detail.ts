@@ -60,7 +60,9 @@ export const unitMetricsStream = <Message>(
 				(q) =>
 					q
 						.from({ metric: data.collections.customerMetricDefinitionCollection })
-						.where(({ metric }) => and(eq(metric.organizationId, organizationId), eq(metric.builtIn, false)))
+						.where(({ metric }) =>
+							and(eq(metric.organizationId, organizationId), eq(metric.builtIn, false)),
+						)
 						.orderBy(({ metric }) => metric.name, "asc"),
 				(rows) =>
 					toMessage(
@@ -101,8 +103,9 @@ export const impersonationsStream = <Message>(
 				(q) =>
 					q
 						.from({ impersonation: data.collections.customerImpersonationCollection })
-						.leftJoin({ account: data.collections.customerAccountCollection }, ({ impersonation, account }) =>
-							eq(impersonation.accountId, account.id),
+						.leftJoin(
+							{ account: data.collections.customerAccountCollection },
+							({ impersonation, account }) => eq(impersonation.accountId, account.id),
 						)
 						.where(({ impersonation }) => eq(impersonation.organizationId, organizationId))
 						.orderBy(({ impersonation }) => impersonation.createdAt, "desc")
@@ -113,7 +116,8 @@ export const impersonationsStream = <Message>(
 							id: impersonation.id,
 							userId: impersonation.userId,
 							contactLabel: impersonation.contactLabel,
-							accountName: account === undefined || account.deletedAt !== null ? null : account.name,
+							accountName:
+								account === undefined || account.deletedAt !== null ? null : account.name,
 							createdAtMs: msOf(impersonation.createdAt),
 						})),
 					),
@@ -157,7 +161,9 @@ export const withConfigValue = (
 export const settingsProblemOf = (config: IntegrationConfig): string | null =>
 	settingsFieldsOf(config).flatMap((field) =>
 		"columns" in field &&
-		configRows(config, field.key).some((row) => field.columns.some((column) => cellOf(row, column.key).trim() === ""))
+		configRows(config, field.key).some((row) =>
+			field.columns.some((column) => cellOf(row, column.key).trim() === ""),
+		)
 			? [field.incompleteProblem]
 			: [],
 	)[0] ?? null
@@ -180,7 +186,9 @@ export const editStringList = (
 	edit: (values: ReadonlyArray<string>) => ReadonlyArray<string>,
 ): IntegrationConfig =>
 	editSettingsField(config, key, (current, field) =>
-		"columns" in field || "options" in field ? current : withConfigValue(current, key, edit(configList(current, key))),
+		"columns" in field || "options" in field
+			? current
+			: withConfigValue(current, key, edit(configList(current, key))),
 	)
 
 export const editRows = (

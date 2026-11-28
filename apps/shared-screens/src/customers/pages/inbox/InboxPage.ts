@@ -21,11 +21,25 @@ import { Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { withData } from "../../../app/live"
 import { Session } from "../../../app/session"
-import { CommonReason, channelHref, copyOf, errorToast, reasonOf, successToast } from "../../../modals/feedback"
+import {
+	CommonReason,
+	channelHref,
+	copyOf,
+	errorToast,
+	reasonOf,
+	successToast,
+} from "../../../modals/feedback"
 import { modalServices } from "../../../modals/services"
 import { ChannelOption, makeChannelData } from "../../data/channels"
 import { formatRelative } from "../../data/format"
-import { IssueRow, isFiltered, makeIssueData, needsReply, PRIORITY_LABEL, STATUS_LABEL } from "../../data/issues"
+import {
+	IssueRow,
+	isFiltered,
+	makeIssueData,
+	needsReply,
+	PRIORITY_LABEL,
+	STATUS_LABEL,
+} from "../../data/issues"
 import { AccountRow, makeCustomerQueries, MemberRow } from "../../data/queries"
 import { IssueSlaRow, makeSlaQueries, overdueByMs, slaDisplayOf } from "../../data/sla"
 import {
@@ -59,7 +73,15 @@ import {
 } from "../../inbox/model"
 import { type KeyTable, queueKeys } from "../../queue/keys"
 import { noResultsState } from "../../ui/empty-states"
-import { addFilterButton, filterBar, filterChip, searchBox, type Shortcut, shortcutBar, viewTabs } from "../../ui/filter-bar"
+import {
+	addFilterButton,
+	filterBar,
+	filterChip,
+	searchBox,
+	type Shortcut,
+	shortcutBar,
+	viewTabs,
+} from "../../ui/filter-bar"
 import { companyLogo, personAvatar } from "../../ui/identity"
 import { queueAction, queueTable } from "../../ui/queue-row"
 import { slaChip } from "../../ui/sla-chip"
@@ -125,7 +147,15 @@ export const InboxModel = Schema.Struct({
 export type InboxModel = typeof InboxModel.Type
 
 /** `file`: as not support; `restore`: a filed one back into the queue. */
-export const IssueAction = Schema.Literals(["assign", "status", "priority", "close", "reopen", "file", "restore"])
+export const IssueAction = Schema.Literals([
+	"assign",
+	"status",
+	"priority",
+	"close",
+	"reopen",
+	"file",
+	"restore",
+])
 export type IssueAction = typeof IssueAction.Type
 
 /** An issue action's failure: the issue is gone, the assignee left, or a common reason. */
@@ -192,7 +222,8 @@ export class UpdateIssue extends Command.Service<UpdateIssue>()("hazel/inbox/Upd
 				run(updateIssueAction({ organizationId, issueId, actor, change })).pipe(
 					Effect.match({
 						onSuccess: () => M.SucceededIssueAction({ issueId, action }),
-						onFailure: (error) => M.FailedIssueAction({ issueId, action, reason: failureOf(error) }),
+						onFailure: (error) =>
+							M.FailedIssueAction({ issueId, action, reason: failureOf(error) }),
 					}),
 				)
 		}),
@@ -223,7 +254,10 @@ export class FocusSearch extends Command.Service<FocusSearch>()("hazel/inbox/Foc
 
 // SELECTORS
 
-const viewerOf = (props: InboxProps): Viewer => ({ userId: props.session.user?.id ?? null, nowMs: props.nowMs })
+const viewerOf = (props: InboxProps): Viewer => ({
+	userId: props.session.user?.id ?? null,
+	nowMs: props.nowMs,
+})
 
 const stateOf = (model: InboxModel): InboxState => ({ ...model, search: model.search.text })
 
@@ -419,7 +453,12 @@ const setStatus = ($: Update, model: InboxModel, issue: IssueRow, status: Custom
 	)
 }
 
-const setPriority = ($: Update, model: InboxModel, issue: IssueRow, priority: Customers.IssuePriority): Step => {
+const setPriority = (
+	$: Update,
+	model: InboxModel,
+	issue: IssueRow,
+	priority: Customers.IssuePriority,
+): Step => {
 	const actor = actorOf($.props.session)
 	if (actor === null || priority === issue.priority) return $.set(model)
 	return act(
@@ -448,7 +487,9 @@ const openThread = ($: Update, model: InboxModel, issue: IssueRow): Step => {
 	const isKnown =
 		model.channels.length === 0 || model.channels.some((channel) => channel.id === issue.sourceChannelId)
 	return isKnown
-		? $.set(model).run(Navigate.make({ href: channelHref(orgSlug, issue.sourceChannelId), replace: false }))
+		? $.set(model).run(
+				Navigate.make({ href: channelHref(orgSlug, issue.sourceChannelId), replace: false }),
+			)
 		: $.set(model).run(
 				ShowToast.make({
 					toast: errorToast({
@@ -463,7 +504,9 @@ const openCustomer = ($: Update, model: InboxModel, issue: IssueRow): Step => {
 	const orgSlug = $.props.session.orgSlug
 	return orgSlug === null
 		? $.set(model)
-		: $.set(model).run(Navigate.make({ href: `/${orgSlug}/customers/${issue.accountId}`, replace: false }))
+		: $.set(model).run(
+				Navigate.make({ href: `/${orgSlug}/customers/${issue.accountId}`, replace: false }),
+			)
 }
 
 const ACTION_VERB = {
@@ -505,7 +548,9 @@ function onKey($: Update, key: InboxKey): Step {
 		Match.when("priority", () => withSelected($, (next) => $.set(next))),
 		// A filed row has no assignee to set.
 		Match.when("assignToMe", () =>
-			withSelected($, (next, issue) => (isFiltered(issue) ? $.set(next) : assign($, next, issue, ASSIGN_ME))),
+			withSelected($, (next, issue) =>
+				isFiltered(issue) ? $.set(next) : assign($, next, issue, ASSIGN_ME),
+			),
 		),
 		Match.when("close", () =>
 			withSelected($, (next, issue) =>
@@ -514,7 +559,9 @@ function onKey($: Update, key: InboxKey): Step {
 		),
 		// One key both ways: file an issue as not support, or bring a filed one back.
 		Match.when("notSupport", () =>
-			withSelected($, (next, issue) => (isFiltered(issue) ? restore($, next, issue) : file($, next, issue))),
+			withSelected($, (next, issue) =>
+				isFiltered(issue) ? restore($, next, issue) : file($, next, issue),
+			),
 		),
 		Match.exhaustive,
 	)
@@ -536,7 +583,8 @@ export const InboxPageNoDeps = InboxDef.make({
 		UpdatedMembers: ($, { members }) => $.evolve({ members }),
 
 		PickedTab: ($, { id }) => (isTab(id) ? $.evolve({ tab: id, selectedId: null }) : $.model),
-		ChangedSearch: ($, { payload }) => $.evolve({ search: (search) => TextField.changed(search, payload) }),
+		ChangedSearch: ($, { payload }) =>
+			$.evolve({ search: (search) => TextField.changed(search, payload) }),
 		SelectedFilter: ($, { id }) => $.evolve({ filters: (filters) => toggleFilter(filters, id) }),
 		ClearedFilter: ($, { field }) => $.evolve({ filters: (filters) => clearFilter(filters, field) }),
 		PressedClearNarrowing: ($) =>
@@ -545,7 +593,9 @@ export const InboxPageNoDeps = InboxDef.make({
 		PressedCustomers: ($) =>
 			$.props.session.orgSlug === null
 				? $.model
-				: $.run(Navigate.make({ href: `/${$.props.session.orgSlug}/customers/list`, replace: false })),
+				: $.run(
+						Navigate.make({ href: `/${$.props.session.orgSlug}/customers/list`, replace: false }),
+					),
 
 		PressedRow: ($, { issueId }) => {
 			const issue = issueById($.model, issueId)
@@ -564,7 +614,11 @@ export const InboxPageNoDeps = InboxDef.make({
 			const said = SUCCESS_TITLE[action]
 			return said === null
 				? $.model
-				: $.run(ShowToast.make({ toast: successToast(said, issueById($.model, issueId)?.title ?? null) }))
+				: $.run(
+						ShowToast.make({
+							toast: successToast(said, issueById($.model, issueId)?.title ?? null),
+						}),
+					)
 		},
 		FailedIssueAction: ($, { action, reason }) =>
 			$.run(
@@ -588,7 +642,10 @@ export const InboxPageNoDeps = InboxDef.make({
 		const organizationId = props.session.organization?.id ?? null
 		const live = <A>(
 			name: string,
-			make: (data: Parameters<Parameters<typeof withData>[0]>[0], org: OrganizationId) => Stream.Stream<A>,
+			make: (
+				data: Parameters<Parameters<typeof withData>[0]>[0],
+				org: OrganizationId,
+			) => Stream.Stream<A>,
 		) =>
 			Subscription.make(name, [organizationId], ([org]) =>
 				org === null ? Stream.empty : withData((data) => make(data, org)),
@@ -600,9 +657,13 @@ export const InboxPageNoDeps = InboxDef.make({
 			live("accounts", (data, org) =>
 				makeCustomerQueries(data).accountsStream(org, (accounts) => M.UpdatedAccounts({ accounts })),
 			),
-			live("slas", (data, org) => makeSlaQueries(data).issueSlasStream(org, (slas) => M.UpdatedSlas({ slas }))),
+			live("slas", (data, org) =>
+				makeSlaQueries(data).issueSlasStream(org, (slas) => M.UpdatedSlas({ slas })),
+			),
 			live("channels", (data, org) =>
-				makeChannelData(data).channelOptionsStream(org, (channels) => M.UpdatedChannels({ channels })),
+				makeChannelData(data).channelOptionsStream(org, (channels) =>
+					M.UpdatedChannels({ channels }),
+				),
 			),
 			live("members", (data, org) =>
 				makeCustomerQueries(data).orgMembersStream(org, (members) => M.UpdatedMembers({ members })),
@@ -638,7 +699,11 @@ const STATUS_LOOK = {
 } as const satisfies Record<Customers.IssueStatus, { tone: BadgeTone; style: BadgeStyle }>
 
 export const statusChip = (h: H, status: Customers.IssueStatus) =>
-	h.badge.tone(STATUS_LOOK[status].tone).style(STATUS_LOOK[status].style).size("small").label(STATUS_LABEL[status])
+	h.badge
+		.tone(STATUS_LOOK[status].tone)
+		.style(STATUS_LOOK[status].style)
+		.size("small")
+		.label(STATUS_LABEL[status])
 
 /** A filed row's chip, where the others show a status: it has none to act on. */
 const filteredChip = (h: H) => h.badge.style("outline").size("small").label("Not support")
@@ -757,51 +822,49 @@ const issueRow = (h: H, issue: IssueRow, context: RowContext) => {
 				.align("center")
 				.children(
 					companyLogo(h, { name, logoUrl: account?.logoUrl ?? null, size: "sm" }),
-					h.stack
-						.density("tight")
-						.children(
-							h.text.strong().truncate().children(name),
-							h.stack
-								.axis("horizontal")
-								.density("tight")
-								.align("center")
-								.children(
-									channel === undefined ? null : h.icon.name(channelGlyph(channel)),
-									h.text
-										.role("caption")
-										.tone("muted")
-										.truncate()
-										.children(channel?.name ?? "Linked channel"),
-								),
-						),
+					h.stack.density("tight").children(
+						h.text.strong().truncate().children(name),
+						h.stack
+							.axis("horizontal")
+							.density("tight")
+							.align("center")
+							.children(
+								channel === undefined ? null : h.icon.name(channelGlyph(channel)),
+								h.text
+									.role("caption")
+									.tone("muted")
+									.truncate()
+									.children(channel?.name ?? "Linked channel"),
+							),
+					),
 				),
 		),
 		cell(
 			"issue",
-			h.stack
-				.density("tight")
-				.children(
-					h.text.truncate().children(issue.title),
-					h.stack
-						.axis("horizontal")
-						.density("compact")
-						.align("center")
-						.children(
-							h.icon.name("chat"),
-							h.text.role("caption").tone("muted").truncate().children(activity),
-							...issue.tags.map((tag) => h.badge.style("quiet").size("small").label(tag)),
-						),
-					// The SLA chip under the title (`pk3-container-columns`).
-					hasChip
-						? h.stack
-								.axis("horizontal")
-								.children(slaChip(h, { sla, nowMs: context.nowMs, status: issue.status }))
-						: null,
-				),
+			h.stack.density("tight").children(
+				h.text.truncate().children(issue.title),
+				h.stack
+					.axis("horizontal")
+					.density("compact")
+					.align("center")
+					.children(
+						h.icon.name("chat"),
+						h.text.role("caption").tone("muted").truncate().children(activity),
+						...issue.tags.map((tag) => h.badge.style("quiet").size("small").label(tag)),
+					),
+				// The SLA chip under the title (`pk3-container-columns`).
+				hasChip
+					? h.stack
+							.axis("horizontal")
+							.children(slaChip(h, { sla, nowMs: context.nowMs, status: issue.status }))
+					: null,
+			),
 		),
 		cell(
 			"status",
-			h.stack.axis("horizontal").children(isFiltered(issue) ? filteredChip(h) : statusChip(h, issue.status)),
+			h.stack
+				.axis("horizontal")
+				.children(isFiltered(issue) ? filteredChip(h) : statusChip(h, issue.status)),
 		),
 		cell(
 			"age",
@@ -814,7 +877,10 @@ const issueRow = (h: H, issue: IssueRow, context: RowContext) => {
 		),
 		cell(
 			"assignee",
-			personAvatar(h, assignee === undefined ? null : { name: assignee.name, avatarUrl: assignee.avatarUrl }),
+			personAvatar(
+				h,
+				assignee === undefined ? null : { name: assignee.name, avatarUrl: assignee.avatarUrl },
+			),
 		),
 	)
 }
@@ -829,7 +895,9 @@ const subtitleOf = (model: InboxModel, viewer: Viewer): string => {
 		Match.when("open", () => {
 			if (issues.length === 0) return "Nothing waiting on you"
 			const waiting = issues.filter(needsReply).length
-			const overdue = issues.filter((issue) => overdueByMs(slasById.get(issue.id), viewer.nowMs) !== null).length
+			const overdue = issues.filter(
+				(issue) => overdueByMs(slasById.get(issue.id), viewer.nowMs) !== null,
+			).length
 			return [
 				`${issues.length} open issue${issues.length === 1 ? "" : "s"}`,
 				`${waiting} waiting on us`,
@@ -888,18 +956,16 @@ const queueEmpty = (
 	}>,
 ) => {
 	const empty = h.emptyState.icon(options.icon).title(options.title).description(options.description)
-	return h.frame
-		.key(options.key)
-		.children(
-			options.actions === undefined || options.actions.length === 0
-				? empty
-				: empty.action(
-						h.stack
-							.axis("horizontal")
-							.density("compact")
-							.children(...options.actions),
-					),
-		)
+	return h.frame.key(options.key).children(
+		options.actions === undefined || options.actions.length === 0
+			? empty
+			: empty.action(
+					h.stack
+						.axis("horizontal")
+						.density("compact")
+						.children(...options.actions),
+				),
+	)
 }
 
 const list = (h: H, model: InboxModel, viewer: Viewer) => {
@@ -933,7 +999,9 @@ const list = (h: H, model: InboxModel, viewer: Viewer) => {
 			clearLabel: "Clear search and filters",
 		})
 	if (issues.length === 0) {
-		const others = tabCounts({ ...state, filters: { ...state.filters, assignee: "anyone" } }, viewer)[model.tab]
+		const others = tabCounts({ ...state, filters: { ...state.filters, assignee: "anyone" } }, viewer)[
+			model.tab
+		]
 		return Match.value(model.tab).pipe(
 			Match.when("open", () =>
 				queueEmpty(h, {
@@ -963,7 +1031,9 @@ const list = (h: H, model: InboxModel, viewer: Viewer) => {
 				}),
 			),
 			Match.when("on_hold", () => queueEmpty(h, { key: "empty", title: "Nothing is on hold." })),
-			Match.when("closed", () => queueEmpty(h, { key: "empty", title: "Nothing closed in the last 30 days." })),
+			Match.when("closed", () =>
+				queueEmpty(h, { key: "empty", title: "Nothing closed in the last 30 days." }),
+			),
 			Match.exhaustive,
 		)
 	}
@@ -996,7 +1066,11 @@ const view = (h: H, model: InboxModel) => {
 		.toolbar(
 			h.props.session.orgSlug === null
 				? null
-				: h.button.label("Customers").variant("outline").size("small").on("press", M.PressedCustomers()),
+				: h.button
+						.label("Customers")
+						.variant("outline")
+						.size("small")
+						.on("press", M.PressedCustomers()),
 		)
 		.children(
 			h.scroll.inset("page").children(
@@ -1020,4 +1094,6 @@ const view = (h: H, model: InboxModel) => {
 }
 
 /** The page with its Commands; the host provides `ClientData`, `HazelRpc`, `QueueKeyboard`. */
-export const InboxPage = InboxPageNoDeps.pipe(Component.provide(Layer.mergeAll(UpdateIssue.layer, FocusSearch.layer)))
+export const InboxPage = InboxPageNoDeps.pipe(
+	Component.provide(Layer.mergeAll(UpdateIssue.layer, FocusSearch.layer)),
+)

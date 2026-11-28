@@ -11,13 +11,26 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { MAX_VIEWS } from "@hazel/domain/customers"
-import { CustomerAccountId, CustomerSavedViewId, CustomerViewLayoutId, OrganizationId, UserId } from "@hazel/schema"
+import {
+	CustomerAccountId,
+	CustomerSavedViewId,
+	CustomerViewLayoutId,
+	OrganizationId,
+	UserId,
+} from "@hazel/schema"
 import { type Content, Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Context, Duration, Effect, Layer, Match, Schema, Stream } from "effect"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { withData } from "../../../app/live"
 import { Session } from "../../../app/session"
-import { CommonReason, commonCopy, copyOf, errorToast, reasonOf, successToast } from "../../../modals/feedback"
+import {
+	CommonReason,
+	commonCopy,
+	copyOf,
+	errorToast,
+	reasonOf,
+	successToast,
+} from "../../../modals/feedback"
 import { modalServices } from "../../../modals/services"
 import { BULK_BATCH, makeCustomerActions } from "../../data/actions"
 import { formatCount, formatMoney, formatRelative } from "../../data/format"
@@ -26,7 +39,15 @@ import { AccountRow, makeCustomerQueries, MemberRow, ViewLayoutRow } from "../..
 import { layoutOf, makeViewLayoutActions, moveKey, withSidebar } from "../../data/view-layout"
 import { ListControls, ListControlsEvents } from "../../list/ListControls"
 import { listRows, nextSort, shownColumns } from "../../list/columns"
-import { activeFields, chipOf, clearField, countMatching, FilterField, type Viewer, withSearch } from "../../list/filters"
+import {
+	activeFields,
+	chipOf,
+	clearField,
+	countMatching,
+	FilterField,
+	type Viewer,
+	withSearch,
+} from "../../list/filters"
 import { listTable, ROW_PAGE } from "../../list/table"
 import {
 	ALL_VIEW_KEY,
@@ -55,7 +76,13 @@ import { type ViewLook } from "../../ui/view-look"
 /** Saves a text file for the person (the web: a download through a temporary link). */
 export class SaveTextFile extends Context.Service<
 	SaveTextFile,
-	{ readonly save: (file: { readonly filename: string; readonly text: string; readonly type: string }) => Effect.Effect<void> }
+	{
+		readonly save: (file: {
+			readonly filename: string
+			readonly text: string
+			readonly type: string
+		}) => Effect.Effect<void>
+	}
 >()("hazel/customers/SaveTextFile") {}
 
 // KEYS
@@ -213,17 +240,25 @@ export class FetchSparklines extends Command.Service<FetchSparklines>()("hazel/l
 	success: ListMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(modalServices, ({ run }) => ({ organizationId, accountIds }) =>
-			run(
-				rpcCall((rpc) =>
-					rpc("customers.sparklines", { organizationId, accountIds, metricKey: "active_users", days: SPARKLINE_DAYS }),
-				),
-			).pipe(
-				Effect.match({
-					onSuccess: ({ sparklines }) => M.SucceededFetchSparklines({ sparklines }),
-					onFailure: () => M.FailedFetchSparklines({ accountIds }),
-				}),
-			),
+		Effect.map(
+			modalServices,
+			({ run }) =>
+				({ organizationId, accountIds }) =>
+					run(
+						rpcCall((rpc) =>
+							rpc("customers.sparklines", {
+								organizationId,
+								accountIds,
+								metricKey: "active_users",
+								days: SPARKLINE_DAYS,
+							}),
+						),
+					).pipe(
+						Effect.match({
+							onSuccess: ({ sparklines }) => M.SucceededFetchSparklines({ sparklines }),
+							onFailure: () => M.FailedFetchSparklines({ accountIds }),
+						}),
+					),
 		),
 	)
 }
@@ -268,7 +303,9 @@ const viewFailureOf = (action: ViewAction, error: unknown): ViewFailure =>
 	Match.value(tagOf(error)).pipe(
 		Match.when("CustomersNotFoundError", (): ViewFailure => "NotFound"),
 		// Over `MAX_VIEWS` on create; a built-in on delete.
-		Match.when("CustomersInvalidRequestError", (): ViewFailure => (action === "update" ? reasonOf(error) : "Refused")),
+		Match.when("CustomersInvalidRequestError", (): ViewFailure =>
+			action === "update" ? reasonOf(error) : "Refused",
+		),
 		Match.orElse(() => reasonOf(error)),
 	)
 
@@ -289,7 +326,8 @@ export class CreateView extends Command.Service<CreateView>()("hazel/list/Create
 				run(createViewAction(args)).pipe(
 					Effect.match({
 						onSuccess: (viewId) => M.SucceededViewAction({ action: "create", viewId }),
-						onFailure: (error) => M.FailedViewAction({ action: "create", reason: viewFailureOf("create", error) }),
+						onFailure: (error) =>
+							M.FailedViewAction({ action: "create", reason: viewFailureOf("create", error) }),
 					}),
 				)
 		}),
@@ -307,7 +345,8 @@ export class UpdateView extends Command.Service<UpdateView>()("hazel/list/Update
 				run(updateViewAction(args)).pipe(
 					Effect.match({
 						onSuccess: () => M.SucceededViewAction({ action: "update", viewId: args.viewId }),
-						onFailure: (error) => M.FailedViewAction({ action: "update", reason: viewFailureOf("update", error) }),
+						onFailure: (error) =>
+							M.FailedViewAction({ action: "update", reason: viewFailureOf("update", error) }),
 					}),
 				)
 		}),
@@ -325,7 +364,8 @@ export class DeleteView extends Command.Service<DeleteView>()("hazel/list/Delete
 				run(deleteViewAction(args)).pipe(
 					Effect.match({
 						onSuccess: () => M.SucceededViewAction({ action: "delete", viewId: args.viewId }),
-						onFailure: (error) => M.FailedViewAction({ action: "delete", reason: viewFailureOf("delete", error) }),
+						onFailure: (error) =>
+							M.FailedViewAction({ action: "delete", reason: viewFailureOf("delete", error) }),
 					}),
 				)
 		}),
@@ -352,12 +392,16 @@ export class BulkUpdate extends Command.Service<BulkUpdate>()("hazel/list/BulkUp
 				const change = tag === undefined ? { ownerUserId: ownerUserId ?? null } : { addTags: [tag] }
 				return run(bulkUpdateAccountsAction({ ...args, ...change })).pipe(
 					Effect.match({
-						onSuccess: ({ data: result }) => M.SucceededBulkUpdate({ action, count: result.updated, label }),
+						onSuccess: ({ data: result }) =>
+							M.SucceededBulkUpdate({ action, count: result.updated, label }),
 						// Over the per-call limit reads as unexpected: the list never sends that many.
 						onFailure: (error) =>
 							M.FailedBulkUpdate({
 								action,
-								reason: tagOf(error) === "CustomersInvalidRequestError" ? "Unexpected" : reasonOf(error),
+								reason:
+									tagOf(error) === "CustomersInvalidRequestError"
+										? "Unexpected"
+										: reasonOf(error),
 								isBatched,
 							}),
 					}),
@@ -373,8 +417,13 @@ export class ExportCsv extends Command.Service<ExportCsv>()("hazel/list/ExportCs
 	success: ListMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(Effect.service(SaveTextFile), (files) => ({ filename, csv }) =>
-			files.save({ filename, text: csv, type: "text/csv;charset=utf-8" }).pipe(Effect.as(M.CompletedExport())),
+		Effect.map(
+			Effect.service(SaveTextFile),
+			(files) =>
+				({ filename, csv }) =>
+					files
+						.save({ filename, text: csv, type: "text/csv;charset=utf-8" })
+						.pipe(Effect.as(M.CompletedExport())),
 		),
 	)
 }
@@ -391,7 +440,8 @@ const viewerOf = (props: ListProps): Viewer => ({
 const memoLast = <A>() => {
 	let last: { readonly inputs: ReadonlyArray<unknown>; readonly value: A } | null = null
 	return (inputs: ReadonlyArray<unknown>, compute: () => A): A => {
-		if (last !== null && inputs.every((input, index) => Object.is(input, last?.inputs[index]))) return last.value
+		if (last !== null && inputs.every((input, index) => Object.is(input, last?.inputs[index])))
+			return last.value
 		const value = compute()
 		last = { inputs, value }
 		return value
@@ -403,8 +453,23 @@ const visibleMemo = memoLast<ReadonlyArray<AccountRow>>()
 /** The rows the table shows, in order: sorted, then each customer's environments kept together. */
 export const visibleAccounts = (model: ListModel, viewer: Viewer): ReadonlyArray<AccountRow> =>
 	visibleMemo(
-		[model.accounts, model.draft.filters, model.draft.sort, model.search, model.members, viewer.userId, viewer.nowMs],
-		() => listRows(model.accounts ?? [], withSearch(model.draft.filters, model.search), model.draft.sort, model.members, viewer),
+		[
+			model.accounts,
+			model.draft.filters,
+			model.draft.sort,
+			model.search,
+			model.members,
+			viewer.userId,
+			viewer.nowMs,
+		],
+		() =>
+			listRows(
+				model.accounts ?? [],
+				withSearch(model.draft.filters, model.search),
+				model.draft.sort,
+				model.members,
+				viewer,
+			),
 	)
 
 const isEdited = (model: ListModel): boolean => !sameDraft(model.draft, currentTab(model).draft)
@@ -432,7 +497,12 @@ const missingSparklines = (model: ListModel, viewer: Viewer): ReadonlyArray<Cust
 
 // UPDATE
 
-const ListDef = Hazel.component({ name: "CustomersListPage", props: ListProps, model: ListModel, message: ListMessage })
+const ListDef = Hazel.component({
+	name: "CustomersListPage",
+	props: ListProps,
+	model: ListModel,
+	message: ListMessage,
+})
 
 type H = Parameters<Parameters<typeof ListDef.make>[0]["view"]>[0]
 type Update = Component.Update<ListModel, ListMessage, never, ListProps>
@@ -454,7 +524,8 @@ const withSparklines = ($: Update, model: ListModel): Step => {
 const withRows = ($: Update, model: ListModel): Step =>
 	withSparklines($, keepVisibleSelection({ ...model, rowLimit: ROW_PAGE }, viewerOf($.props)))
 
-const withDraft = ($: Update, change: (draft: Draft) => Draft): Step => withRows($, { ...$.model, draft: change($.model.draft) })
+const withDraft = ($: Update, change: (draft: Draft) => Draft): Step =>
+	withRows($, { ...$.model, draft: change($.model.draft) })
 
 const navigateToView = ($: Update, key: string | null): Step => {
 	const orgSlug = $.props.session.orgSlug
@@ -493,7 +564,9 @@ const submitSave = ($: Update): Step => {
 	const look = { icon: form.icon, color: form.color }
 	const closed = $.evolve({ saveForm: () => null })
 	if (form.mode === "edit" && tab.row !== null)
-		return closed.run(UpdateView.make({ organizationId, viewId: tab.row.id, view: viewDraftOf(name, tab.draft, look) }))
+		return closed.run(
+			UpdateView.make({ organizationId, viewId: tab.row.id, view: viewDraftOf(name, tab.draft, look) }),
+		)
 	const position = Math.max(0, ...($.model.views ?? []).map((view) => view.position)) + 1
 	return closed.run(
 		CreateView.make({
@@ -511,7 +584,9 @@ const withLayout = ($: Update, model: ListModel, layout: Customers.ViewLayoutDra
 	const organizationId = $.props.session.organization?.id
 	const userId = $.props.session.user?.id
 	if (organizationId === undefined || userId === undefined) return $.set(model)
-	return $.set({ ...model, layout }).run(SaveLayout.make({ organizationId, userId, layoutId: model.layoutId, layout }))
+	return $.set({ ...model, layout }).run(
+		SaveLayout.make({ organizationId, userId, layoutId: model.layoutId, layout }),
+	)
 }
 
 const onViewMenu = ($: Update, key: string): Step => {
@@ -522,14 +597,22 @@ const onViewMenu = ($: Update, key: string): Step => {
 		Match.when("save", () =>
 			tab.row === null || organizationId === undefined || !canUpdateView(tab, viewer)
 				? $.model
-				: $.run(UpdateView.make({ organizationId, viewId: tab.row.id, view: viewDraftOf(tab.name, $.model.draft) })),
+				: $.run(
+						UpdateView.make({
+							organizationId,
+							viewId: tab.row.id,
+							view: viewDraftOf(tab.name, $.model.draft),
+						}),
+					),
 		),
 		Match.when("save_as", () => openSave($, "create")),
 		Match.when("edit", () => openSave($, "edit")),
 		Match.when("sidebar", () => {
 			const layoutKey = layoutKeyOf(tab)
 			const { isShown, canHide } = sidebarStateOf($.model, layoutKey)
-			return isShown && !canHide ? $.model : withLayout($, $.model, withSidebar(layoutOf($.model.layout), layoutKey, !isShown))
+			return isShown && !canHide
+				? $.model
+				: withLayout($, $.model, withSidebar(layoutOf($.model.layout), layoutKey, !isShown))
 		}),
 		Match.when("reset", () => withDraft($, () => tab.draft)),
 		Match.when("restore_default", () => {
@@ -545,14 +628,23 @@ const onViewMenu = ($: Update, key: string): Step => {
 			const next = withDraft($, () => fallback.draft)
 			return "run" in next ? next.run(update) : $.set(next).run(update)
 		}),
-		Match.when("delete", () => (canDeleteView(tab, viewer) ? $.evolve({ isDeleteOpen: () => true }) : $.model)),
+		Match.when("delete", () =>
+			canDeleteView(tab, viewer) ? $.evolve({ isDeleteOpen: () => true }) : $.model,
+		),
 		Match.orElse(() => $.model),
 	)
 }
 
-const patchAccounts = (model: ListModel, accountIds: ReadonlyArray<CustomerAccountId>, patch: (account: AccountRow) => AccountRow) => {
+const patchAccounts = (
+	model: ListModel,
+	accountIds: ReadonlyArray<CustomerAccountId>,
+	patch: (account: AccountRow) => AccountRow,
+) => {
 	const ids = new Set<string>(accountIds)
-	return { ...model, accounts: model.accounts?.map((account) => (ids.has(account.id) ? patch(account) : account)) ?? null }
+	return {
+		...model,
+		accounts: model.accounts?.map((account) => (ids.has(account.id) ? patch(account) : account)) ?? null,
+	}
 }
 
 const OWNER_ME = "me"
@@ -574,8 +666,16 @@ const assignOwner = ($: Update, key: string): Step => {
 					? undefined
 					: { id: member.id, label: member.name }
 	if (owner === undefined) return model
-	return $.set(patchAccounts(model, model.selected, (account) => ({ ...account, ownerUserId: owner.id }))).run(
-		BulkUpdate.make({ organizationId, accountIds: model.selected, action: "owner", ownerUserId: owner.id, label: owner.label }),
+	return $.set(
+		patchAccounts(model, model.selected, (account) => ({ ...account, ownerUserId: owner.id })),
+	).run(
+		BulkUpdate.make({
+			organizationId,
+			accountIds: model.selected,
+			action: "owner",
+			ownerUserId: owner.id,
+			label: owner.label,
+		}),
 	)
 }
 
@@ -595,7 +695,9 @@ const addTag = ($: Update, raw: string): Step => {
 const exportCsv = ($: Update, scope: "all" | "selected"): Step => {
 	const viewer = viewerOf($.props)
 	const selected = new Set<string>($.model.selected)
-	const rows = visibleAccounts($.model, viewer).filter((account) => scope === "all" || selected.has(account.id))
+	const rows = visibleAccounts($.model, viewer).filter(
+		(account) => scope === "all" || selected.has(account.id),
+	)
 	const csv = toCsv(rows, shownColumns($.model.draft.columns), {
 		membersById: new Map($.model.members.map((member) => [member.id, member])),
 		nowMs: $.props.nowMs,
@@ -642,17 +744,28 @@ const onKey = ($: Update, key: ListKey): Step =>
 		Match.when("select", () =>
 			$.model.focusedId === null
 				? $.model
-				: $.set(toggleSelected($.model, $.model.focusedId, !$.model.selected.includes($.model.focusedId))),
+				: $.set(
+						toggleSelected(
+							$.model,
+							$.model.focusedId,
+							!$.model.selected.includes($.model.focusedId),
+						),
+					),
 		),
 		// HAZEL-GAP(pk4b-search-key): `/` focuses the controls' search, a child's field the page cannot reach.
 		Match.when("search", () => $.model),
 		Match.when("escape", () =>
-			$.model.selected.length > 0 ? $.evolve({ selected: () => [] }) : $.evolve({ focusedId: () => null }),
+			$.model.selected.length > 0
+				? $.evolve({ selected: () => [] })
+				: $.evolve({ focusedId: () => null }),
 		),
 		Match.exhaustive,
 	)
 
-const VIEW_VERB = { create: "save", update: "update", delete: "delete" } as const satisfies Record<ViewAction, string>
+const VIEW_VERB = { create: "save", update: "update", delete: "delete" } as const satisfies Record<
+	ViewAction,
+	string
+>
 const PARTLY_SAVED = "Part of the selection was saved before it stopped; the list shows which."
 const isViewIcon = Schema.is(Customers.ViewIcon)
 const isViewColor = Schema.is(Customers.ViewColor)
@@ -703,13 +816,20 @@ export const ListPageNoDeps = ListDef.make({
 			return withSparklines($, wasEdited ? next : { ...next, draft: currentTab(next).draft })
 		},
 		UpdatedViewLayout: ($, { layout }) =>
-			$.evolve({ layout: () => (layout === null ? null : layoutOf(layout)), layoutId: () => layout?.id ?? null }),
+			$.evolve({
+				layout: () => (layout === null ? null : layoutOf(layout)),
+				layoutId: () => layout?.id ?? null,
+			}),
 		UpdatedMembers: ($, { members }) => $.evolve({ members: () => members }),
 		UpdatedConnectedProviders: ($, { providers }) => $.evolve({ connectedProviders: () => providers }),
 		UpdatedSettings: ($, { lastComputedAtMs, reportingCurrency }) =>
-			$.evolve({ lastComputedAtMs: () => lastComputedAtMs, reportingCurrency: () => reportingCurrency }),
+			$.evolve({
+				lastComputedAtMs: () => lastComputedAtMs,
+				reportingCurrency: () => reportingCurrency,
+			}),
 
-		PickedTab: ($, { id }) => navigateToView($, orderedTabsOf($.model).find((tab) => layoutKeyOf(tab) === id)?.key ?? null),
+		PickedTab: ($, { id }) =>
+			navigateToView($, orderedTabsOf($.model).find((tab) => layoutKeyOf(tab) === id)?.key ?? null),
 		MovedTab: ($, { id, before }) => {
 			const keys = orderedTabsOf($.model).map(layoutKeyOf)
 			const without = keys.filter((key) => key !== id)
@@ -722,21 +842,29 @@ export const ListPageNoDeps = ListDef.make({
 		Controls: ($, { event }) =>
 			ListControlsEvents.match(event, {
 				ChangedSearch: ({ value }) => withRows($, { ...$.model, search: value }),
-				ClearedFilter: ({ field }) => withDraft($, (draft) => ({ ...draft, filters: clearField(draft.filters, field) })),
+				ClearedFilter: ({ field }) =>
+					withDraft($, (draft) => ({ ...draft, filters: clearField(draft.filters, field) })),
 				AppliedFilters: ({ filters }) => withDraft($, (draft) => ({ ...draft, filters })),
 				ChangedSort: ({ sort }) => withDraft($, (draft) => ({ ...draft, sort })),
 				ChangedColumns: ({ columns }) => withDraft($, (draft) => ({ ...draft, columns })),
-				ResetColumns: () => withDraft($, (draft) => ({ ...draft, columns: currentTab($.model).draft.columns })),
+				ResetColumns: () =>
+					withDraft($, (draft) => ({ ...draft, columns: currentTab($.model).draft.columns })),
 			}),
-		ClickedSortHeader: ($, { column }) => withDraft($, (draft) => ({ ...draft, sort: nextSort(draft.sort, column) })),
-		ClearedFilter: ($, { field }) => withDraft($, (draft) => ({ ...draft, filters: clearField(draft.filters, field) })),
-		ClearedFilters: ($) => withRows($, { ...$.model, search: "", draft: { ...$.model.draft, filters: {} } }),
+		ClickedSortHeader: ($, { column }) =>
+			withDraft($, (draft) => ({ ...draft, sort: nextSort(draft.sort, column) })),
+		ClearedFilter: ($, { field }) =>
+			withDraft($, (draft) => ({ ...draft, filters: clearField(draft.filters, field) })),
+		ClearedFilters: ($) =>
+			withRows($, { ...$.model, search: "", draft: { ...$.model.draft, filters: {} } }),
 
 		SelectedViewMenu: ($, { id }) => onViewMenu($, id),
 		PressedSaveView: ($) => openSave($, "create"),
 		DismissedSave: ($) => $.evolve({ saveForm: () => null }),
 		ChangedSaveName: ($, { payload }) =>
-			$.evolve({ saveForm: (form) => (form === null ? null : { ...form, name: TextField.changed(form.name, payload) }) }),
+			$.evolve({
+				saveForm: (form) =>
+					form === null ? null : { ...form, name: TextField.changed(form.name, payload) },
+			}),
 		PickedSaveIcon: ($, { selected }) => {
 			const icon = selected.find(isViewIcon) ?? null
 			return $.evolve({ saveForm: (form) => (form === null ? null : { ...form, icon }) })
@@ -753,9 +881,13 @@ export const ListPageNoDeps = ListDef.make({
 			const tab = currentTab($.model)
 			const organizationId = $.props.session.organization?.id
 			if (!$.model.isDeleteOpen || tab.row === null || organizationId === undefined) return $.model
-			const closed = $.evolve({ isDeleteOpen: () => false }).run(DeleteView.make({ organizationId, viewId: tab.row.id }))
+			const closed = $.evolve({ isDeleteOpen: () => false }).run(
+				DeleteView.make({ organizationId, viewId: tab.row.id }),
+			)
 			const orgSlug = $.props.session.orgSlug
-			return orgSlug === null ? closed : closed.run(Navigate.make({ href: `/${orgSlug}/customers/list`, replace: false }))
+			return orgSlug === null
+				? closed
+				: closed.run(Navigate.make({ href: `/${orgSlug}/customers/list`, replace: false }))
 		},
 		SucceededViewAction: ($, { action, viewId }) =>
 			Match.value(action).pipe(
@@ -768,7 +900,10 @@ export const ListPageNoDeps = ListDef.make({
 			$.run(
 				toast(
 					copyOf(reason, {
-						NotFound: { title: `Couldn't ${VIEW_VERB[action]} the view`, description: "It was deleted." },
+						NotFound: {
+							title: `Couldn't ${VIEW_VERB[action]} the view`,
+							description: "It was deleted.",
+						},
 						Refused: {
 							title: `Couldn't ${VIEW_VERB[action]} the view`,
 							description:
@@ -791,12 +926,15 @@ export const ListPageNoDeps = ListDef.make({
 						: [],
 			}),
 		PressedSelectAll: ($) =>
-			$.evolve({ selected: () => visibleAccounts($.model, viewerOf($.props)).map((account) => account.id) }),
+			$.evolve({
+				selected: () => visibleAccounts($.model, viewerOf($.props)).map((account) => account.id),
+			}),
 		ClearedSelection: ($) => $.evolve({ selected: () => [] }),
 		SelectedOwner: ($, { id }) => assignOwner($, id),
 		PressedAddTag: ($) => $.evolve({ isTagOpen: (open) => !open }),
 		DismissedTag: ($) => $.evolve({ isTagOpen: () => false }),
-		ChangedTagInput: ($, { payload }) => $.evolve({ tagInput: (input) => TextField.changed(input, payload) }),
+		ChangedTagInput: ($, { payload }) =>
+			$.evolve({ tagInput: (input) => TextField.changed(input, payload) }),
 		SubmittedTag: ($, { tag }) => addTag($, tag),
 		SucceededBulkUpdate: ($, { action, count, label }) =>
 			$.run(
@@ -812,7 +950,9 @@ export const ListPageNoDeps = ListDef.make({
 			$.run(
 				toast({
 					title: action === "owner" ? "Couldn't assign the owner" : "Couldn't add the tag",
-					description: isBatched ? `${commonCopy(reason).title}. ${PARTLY_SAVED}` : commonCopy(reason).title,
+					description: isBatched
+						? `${commonCopy(reason).title}. ${PARTLY_SAVED}`
+						: commonCopy(reason).title,
 				}),
 			),
 		PressedExport: ($, { scope }) => exportCsv($, scope),
@@ -824,11 +964,21 @@ export const ListPageNoDeps = ListDef.make({
 		PressedConnect: ($, { provider }) =>
 			$.props.session.orgSlug === null
 				? $.model
-				: $.run(Navigate.make({ href: `/${$.props.session.orgSlug}/customers/settings/sources/${provider}`, replace: false })),
+				: $.run(
+						Navigate.make({
+							href: `/${$.props.session.orgSlug}/customers/settings/sources/${provider}`,
+							replace: false,
+						}),
+					),
 		PressedDataSources: ($) =>
 			$.props.session.orgSlug === null
 				? $.model
-				: $.run(Navigate.make({ href: `/${$.props.session.orgSlug}/customers/settings/sources`, replace: false })),
+				: $.run(
+						Navigate.make({
+							href: `/${$.props.session.orgSlug}/customers/settings/sources`,
+							replace: false,
+						}),
+					),
 
 		SucceededFetchSparklines: ($, { sparklines }) => {
 			const next = { ...$.model.sparklines }
@@ -839,17 +989,32 @@ export const ListPageNoDeps = ListDef.make({
 		FailedFetchSparklines: ($, { accountIds }) => $.run(WaitBeforeSparklineRetry.make({ accountIds })),
 		ElapsedSparklineRetry: ($, { accountIds }) => {
 			const failed = new Set<string>(accountIds)
-			return withSparklines($, { ...$.model, requestedSparklines: $.model.requestedSparklines.filter((id) => !failed.has(id)) })
+			return withSparklines($, {
+				...$.model,
+				requestedSparklines: $.model.requestedSparklines.filter((id) => !failed.has(id)),
+			})
 		},
 	},
 	subscriptions: ({ props, model }) => {
 		const organizationId = props.session.organization?.id ?? null
 		const userId = props.session.user?.id ?? null
-		const live = <A>(name: string, make: (data: Parameters<Parameters<typeof withData>[0]>[0], org: OrganizationId) => Stream.Stream<A>) =>
-			Subscription.make(name, [organizationId], ([org]) => (org === null ? Stream.empty : withData((data) => make(data, org))))
+		const live = <A>(
+			name: string,
+			make: (
+				data: Parameters<Parameters<typeof withData>[0]>[0],
+				org: OrganizationId,
+			) => Stream.Stream<A>,
+		) =>
+			Subscription.make(name, [organizationId], ([org]) =>
+				org === null ? Stream.empty : withData((data) => make(data, org)),
+			)
 		const own = <A>(
 			name: string,
-			make: (data: Parameters<Parameters<typeof withData>[0]>[0], org: OrganizationId, user: UserId) => Stream.Stream<A>,
+			make: (
+				data: Parameters<Parameters<typeof withData>[0]>[0],
+				org: OrganizationId,
+				user: UserId,
+			) => Stream.Stream<A>,
 		) =>
 			Subscription.make(name, [organizationId, userId], ([org, user]) =>
 				org === null || user === null ? Stream.empty : withData((data) => make(data, org, user)),
@@ -857,14 +1022,24 @@ export const ListPageNoDeps = ListDef.make({
 		const holdsKeyboard = model.saveForm !== null || model.isDeleteOpen || model.isTagOpen
 		return [
 			Subscription.make("view", [props.view], ([view]) => Stream.make(M.ChangedView({ view }))),
-			live("accounts", (data, org) => makeCustomerQueries(data).accountsStream(org, (accounts) => M.UpdatedAccounts({ accounts }))),
-			own("views", (data, org, user) => makeViewData(data).viewRowsStream(org, user, (views) => M.UpdatedViews({ views }))),
-			own("viewLayout", (data, org, user) =>
-				makeCustomerQueries(data).viewLayoutStream(org, user, (layout) => M.UpdatedViewLayout({ layout })),
+			live("accounts", (data, org) =>
+				makeCustomerQueries(data).accountsStream(org, (accounts) => M.UpdatedAccounts({ accounts })),
 			),
-			live("members", (data, org) => makeCustomerQueries(data).orgMembersStream(org, (members) => M.UpdatedMembers({ members }))),
+			own("views", (data, org, user) =>
+				makeViewData(data).viewRowsStream(org, user, (views) => M.UpdatedViews({ views })),
+			),
+			own("viewLayout", (data, org, user) =>
+				makeCustomerQueries(data).viewLayoutStream(org, user, (layout) =>
+					M.UpdatedViewLayout({ layout }),
+				),
+			),
+			live("members", (data, org) =>
+				makeCustomerQueries(data).orgMembersStream(org, (members) => M.UpdatedMembers({ members })),
+			),
 			live("connections", (data, org) =>
-				makeCustomerQueries(data).connectedProvidersStream(org, (providers) => M.UpdatedConnectedProviders({ providers })),
+				makeCustomerQueries(data).connectedProvidersStream(org, (providers) =>
+					M.UpdatedConnectedProviders({ providers }),
+				),
 			),
 			live("settings", (data, org) =>
 				makeCustomerQueries(data).settingsSummaryStream(org, (settings) =>
@@ -875,7 +1050,9 @@ export const ListPageNoDeps = ListDef.make({
 				),
 			),
 			// The platform skips keys while typing, or while a dialog or an open menu holds the keyboard.
-			queueKeys(model.accounts !== null && !holdsKeyboard, LIST_KEYS, (key) => M.PressedListKey({ key })),
+			queueKeys(model.accounts !== null && !holdsKeyboard, LIST_KEYS, (key) =>
+				M.PressedListKey({ key }),
+			),
 		]
 	},
 	view: (h, model) => view(h, model),
@@ -912,18 +1089,40 @@ const viewMenuEntries = (model: ListModel, viewer: Viewer): Content.MenuGroups =
 				{ id: "reset", label: VIEW_MENU_LABEL.reset, disabled: !edited },
 				...(builtInDefaultOf(tab) === undefined
 					? []
-					: [{ id: "restore_default", label: VIEW_MENU_LABEL.restore_default, disabled: !canRestoreDefault(tab, viewer) }]),
+					: [
+							{
+								id: "restore_default",
+								label: VIEW_MENU_LABEL.restore_default,
+								disabled: !canRestoreDefault(tab, viewer),
+							},
+						]),
 			],
 		},
-		{ entries: [{ id: "delete", label: VIEW_MENU_LABEL.delete, destructive: true, disabled: !canDeleteView(tab, viewer) }] },
+		{
+			entries: [
+				{
+					id: "delete",
+					label: VIEW_MENU_LABEL.delete,
+					destructive: true,
+					disabled: !canDeleteView(tab, viewer),
+				},
+			],
+		},
 	]
 }
 
 const tabCountsMemo = memoLast<ReadonlyMap<string | null, number>>()
 
 const tabsRow = (h: H, model: ListModel, viewer: Viewer) => {
-	const counts = tabCountsMemo([model.accounts, model.views, viewer.userId, viewer.nowMs], () =>
-		new Map(viewTabsOf(model.views).map((tab) => [tab.key, countMatching(model.accounts ?? [], tab.draft.filters, viewer)])),
+	const counts = tabCountsMemo(
+		[model.accounts, model.views, viewer.userId, viewer.nowMs],
+		() =>
+			new Map(
+				viewTabsOf(model.views).map((tab) => [
+					tab.key,
+					countMatching(model.accounts ?? [], tab.draft.filters, viewer),
+				]),
+			),
 	)
 	const tabs = orderedTabsOf(model)
 	return viewTabs(h, {
@@ -942,12 +1141,24 @@ const tabsRow = (h: H, model: ListModel, viewer: Viewer) => {
 			.align("center")
 			.children(
 				isEdited(model)
-					? h.button.label("Save view").icon("plus").variant("ghost").size("xsmall").on("press", M.PressedSaveView())
+					? h.button
+							.label("Save view")
+							.icon("plus")
+							.variant("ghost")
+							.size("xsmall")
+							.on("press", M.PressedSaveView())
 					: null,
 				h.menu
 					.label("View actions")
 					.entries(viewMenuEntries(model, viewer))
-					.trigger(h.button.label("View actions").icon("dots").variant("ghost").size("xsmall").iconOnly())
+					.trigger(
+						h.button
+							.label("View actions")
+							.icon("dots")
+							.variant("ghost")
+							.size("xsmall")
+							.iconOnly(),
+					)
 					.on("select", ({ id }) => M.SelectedViewMenu({ id })),
 			),
 	})
@@ -967,7 +1178,12 @@ const header = (h: H, model: ListModel, rows: ReadonlyArray<AccountRow>) => {
 		.align("start")
 		.density("compact")
 		.children(
-			h.stack.density("none").children(h.heading.level("1").children("Customers"), h.text.role("label").tone("muted").children(subtitle)),
+			h.stack
+				.density("none")
+				.children(
+					h.heading.level("1").children("Customers"),
+					h.text.role("label").tone("muted").children(subtitle),
+				),
 			h.spacer,
 			model.lastComputedAtMs === null
 				? null
@@ -975,14 +1191,22 @@ const header = (h: H, model: ListModel, rows: ReadonlyArray<AccountRow>) => {
 						.role("caption")
 						.tone("muted")
 						.dot()
-						.children(`Synced ${formatRelative(new Date(model.lastComputedAtMs), new Date(h.props.nowMs))}`),
-			h.button.label("Export CSV").icon("download").variant("outline").size("small").on("press", M.PressedExport({ scope: "all" })),
+						.children(
+							`Synced ${formatRelative(new Date(model.lastComputedAtMs), new Date(h.props.nowMs))}`,
+						),
+			h.button
+				.label("Export CSV")
+				.icon("download")
+				.variant("outline")
+				.size("small")
+				.on("press", M.PressedExport({ scope: "all" })),
 		)
 }
 
 const accountsPerOwner = (accounts: ReadonlyArray<AccountRow> | null): ReadonlyMap<string | null, number> => {
 	const counts = new Map<string | null, number>()
-	for (const account of accounts ?? []) counts.set(account.ownerUserId, (counts.get(account.ownerUserId) ?? 0) + 1)
+	for (const account of accounts ?? [])
+		counts.set(account.ownerUserId, (counts.get(account.ownerUserId) ?? 0) + 1)
 	return counts
 }
 
@@ -994,7 +1218,10 @@ const ownerEntries = (model: ListModel, viewer: Viewer): Content.MenuGroups => {
 				{ id: OWNER_ME, label: `Me · ${counts.get(viewer.userId) ?? 0}`, icon: "user" },
 				...model.members
 					.filter((member) => member.id !== viewer.userId)
-					.map((member) => ({ id: `${OWNER_USER}${member.id}`, label: `${member.name} · ${counts.get(member.id) ?? 0}` })),
+					.map((member) => ({
+						id: `${OWNER_USER}${member.id}`,
+						label: `${member.name} · ${counts.get(member.id) ?? 0}`,
+					})),
 			],
 		},
 		{ entries: [{ id: OWNER_NONE, label: "Remove owner" }] },
@@ -1010,7 +1237,11 @@ const bulkBar = (h: H, model: ListModel, viewer: Viewer, total: number) => {
 		.label(`${formatCount(model.selected.length)} selected`)
 		.actions(
 			model.selected.length < total
-				? h.button.label(`Select all ${formatCount(total)}`).variant("ghost").size("xsmall").on("press", M.PressedSelectAll())
+				? h.button
+						.label(`Select all ${formatCount(total)}`)
+						.variant("ghost")
+						.size("xsmall")
+						.on("press", M.PressedSelectAll())
 				: null,
 			h.menu
 				.label("Assign owner")
@@ -1020,7 +1251,14 @@ const bulkBar = (h: H, model: ListModel, viewer: Viewer, total: number) => {
 			h.popover
 				.key("tag")
 				.open(model.isTagOpen)
-				.anchor(h.button.label("Add tag").icon("plus").variant("ghost").size("xsmall").on("press", M.PressedAddTag()))
+				.anchor(
+					h.button
+						.label("Add tag")
+						.icon("plus")
+						.variant("ghost")
+						.size("xsmall")
+						.on("press", M.PressedAddTag()),
+				)
 				.on("dismiss", M.DismissedTag())
 				.children(
 					h.stack.density("compact").children(
@@ -1038,7 +1276,12 @@ const bulkBar = (h: H, model: ListModel, viewer: Viewer, total: number) => {
 									.wrap()
 									.children(
 										...tags.map((tag) =>
-											h.button.key(tag).label(tag).variant("ghost").size("xsmall").on("press", M.SubmittedTag({ tag })),
+											h.button
+												.key(tag)
+												.label(tag)
+												.variant("ghost")
+												.size("xsmall")
+												.on("press", M.SubmittedTag({ tag })),
 										),
 									),
 						h.button
@@ -1048,7 +1291,11 @@ const bulkBar = (h: H, model: ListModel, viewer: Viewer, total: number) => {
 							.on("press", M.SubmittedTag({ tag: model.tagInput.text })),
 					),
 				),
-			h.button.label("Export CSV").variant("ghost").size("xsmall").on("press", M.PressedExport({ scope: "selected" })),
+			h.button
+				.label("Export CSV")
+				.variant("ghost")
+				.size("xsmall")
+				.on("press", M.PressedExport({ scope: "selected" })),
 		)
 		.on("dismiss", M.ClearedSelection())
 }
@@ -1061,11 +1308,16 @@ const saveDialog = (h: H, model: ListModel, viewer: Viewer) => {
 		.key("save-view")
 		.open(true)
 		.title(isEdit ? "Edit view" : "Save view")
-		.description(isEdit ? undefined : "Keeps these filters, the sort and the columns as a tab and in the sidebar.")
+		.description(
+			isEdit ? undefined : "Keeps these filters, the sort and the columns as a tab and in the sidebar.",
+		)
 		.on("dismiss", M.DismissedSave())
 		.actions(
 			h.button.label("Cancel").variant("ghost").on("press", M.DismissedSave()),
-			h.button.label(isEdit ? "Save" : "Save view").disabled(form.name.text.trim() === "").on("press", M.SubmittedSave()),
+			h.button
+				.label(isEdit ? "Save" : "Save view")
+				.disabled(form.name.text.trim() === "")
+				.on("press", M.SubmittedSave()),
 		)
 		.children(
 			...children([
@@ -1081,13 +1333,17 @@ const saveDialog = (h: H, model: ListModel, viewer: Viewer) => {
 					.style("chips")
 					.options(Customers.ViewIcon.literals.map((icon) => ({ value: icon, label: icon, icon })))
 					.selected(form.icon === null ? [] : [form.icon])
-					.on("change", ({ selected }) => M.PickedSaveIcon({ selected: selected.filter((value) => value !== form.icon) })),
+					.on("change", ({ selected }) =>
+						M.PickedSaveIcon({ selected: selected.filter((value) => value !== form.icon) }),
+					),
 				h.choiceGroup
 					.label("Colour")
 					.style("chips")
 					.options(Customers.ViewColor.literals.map((color) => ({ value: color, label: color })))
 					.selected(form.color === null ? [] : [form.color])
-					.on("change", ({ selected }) => M.PickedSaveColor({ selected: selected.filter((value) => value !== form.color) })),
+					.on("change", ({ selected }) =>
+						M.PickedSaveColor({ selected: selected.filter((value) => value !== form.color) }),
+					),
 				isEdit || !viewer.isAdmin
 					? null
 					: h.toggle
@@ -1107,7 +1363,9 @@ const deleteDialog = (h: H, model: ListModel) => {
 		.destructive()
 		.title(`Delete ${tab.name}?`)
 		.description(
-			tab.row?.ownerUserId === null ? "It goes for everyone in the workspace. This can't be undone." : "This can't be undone.",
+			tab.row?.ownerUserId === null
+				? "It goes for everyone in the workspace. This can't be undone."
+				: "This can't be undone.",
 		)
 		.on("dismiss", M.DismissedDelete())
 		.actions(
@@ -1117,47 +1375,64 @@ const deleteDialog = (h: H, model: ListModel) => {
 }
 
 const firstRun = (h: H) =>
-	h.stack.key("first-run").density("relaxed").children(
-		h.stack
-			.axis("horizontal")
-			.align("start")
-			.children(
-				h.stack
-					.density("none")
-					.children(
-						h.heading.level("1").children("Customers"),
-						h.text.role("label").tone("muted").children("Your customer accounts, built from the tools you already use."),
-					),
-				h.spacer,
-				h.button.label("Data sources settings").variant("outline").size("small").on("press", M.PressedDataSources()),
+	h.stack
+		.key("first-run")
+		.density("relaxed")
+		.children(
+			h.stack
+				.axis("horizontal")
+				.align("start")
+				.children(
+					h.stack
+						.density("none")
+						.children(
+							h.heading.level("1").children("Customers"),
+							h.text
+								.role("label")
+								.tone("muted")
+								.children("Your customer accounts, built from the tools you already use."),
+						),
+					h.spacer,
+					h.button
+						.label("Data sources settings")
+						.variant("outline")
+						.size("small")
+						.on("press", M.PressedDataSources()),
+				),
+			h.emptyState
+				.icon("office")
+				.title("No customers yet")
+				.description(
+					`Connect ${startingSource.name} first: each ${startingSource.accountNoun} becomes a customer account and its users become contacts. Other sources then add revenue, limits and usage to the same accounts.`,
+				),
+			h.grid.columns("2").children(
+				...PROVIDER_ORDER.map((provider) =>
+					connectCard(h, {
+						provider,
+						now: new Date(h.props.nowMs),
+						status: { _tag: "NotConnected", onConnect: M.PressedConnect({ provider }) },
+					}),
+				),
 			),
-		h.emptyState
-			.icon("office")
-			.title("No customers yet")
-			.description(
-				`Connect ${startingSource.name} first: each ${startingSource.accountNoun} becomes a customer account and its users become contacts. Other sources then add revenue, limits and usage to the same accounts.`,
-			),
-		h.grid.columns("2").children(
-			...PROVIDER_ORDER.map((provider) =>
-				connectCard(h, {
-					provider,
-					now: new Date(h.props.nowMs),
-					status: { _tag: "NotConnected", onConnect: M.PressedConnect({ provider }) },
-				}),
-			),
-		),
-	)
+		)
 
 const noResults = (h: H, model: ListModel, viewer: Viewer) => {
 	if ((model.accounts ?? []).length === 0)
-		return h.emptyState.icon("office").title("No customers yet").description("Accounts appear here as your connected sources sync.")
+		return h.emptyState
+			.icon("office")
+			.title("No customers yet")
+			.description("Accounts appear here as your connected sources sync.")
 	const accounts = model.accounts ?? []
 	const filters = withSearch(model.draft.filters, model.search)
-	const best = activeFields(model.draft.filters).reduce<Readonly<{ field: FilterField; count: number }> | null>((current, field) => {
+	const best = activeFields(model.draft.filters).reduce<Readonly<{
+		field: FilterField
+		count: number
+	}> | null>((current, field) => {
 		const count = countMatching(accounts, clearField(filters, field), viewer)
 		return current === null || count > current.count ? { field, count } : current
 	}, null)
-	const chip = best === null ? null : chipOf(best.field, model.draft.filters, model.members, model.reportingCurrency)
+	const chip =
+		best === null ? null : chipOf(best.field, model.draft.filters, model.members, model.reportingCurrency)
 	const label = chip === null ? null : `${chip.field} ${chip.operator} ${chip.value}`.replace(/\s+/g, " ")
 	const search = model.search.trim()
 	const hasFilters = activeFields(model.draft.filters).length > 0
@@ -1183,7 +1458,11 @@ const noResults = (h: H, model: ListModel, viewer: Viewer) => {
 								.variant("outline")
 								.size("small")
 								.on("press", M.ClearedFilter({ field: best.field })),
-					h.button.label(hasFilters ? "Clear filters" : "Clear search").variant("ghost").size("small").on("press", M.ClearedFilters()),
+					h.button
+						.label(hasFilters ? "Clear filters" : "Clear search")
+						.variant("ghost")
+						.size("small")
+						.on("press", M.ClearedFilters()),
 				),
 		)
 }
@@ -1223,11 +1502,15 @@ const view = (h: H, model: ListModel) => {
 						compact: h.props.isMobile,
 					},
 					onEmit: {
-						ChangedSearch: (event) => M.Controls({ event: ListControlsEvents.ChangedSearch(event) }),
-						ClearedFilter: (event) => M.Controls({ event: ListControlsEvents.ClearedFilter(event) }),
-						AppliedFilters: (event) => M.Controls({ event: ListControlsEvents.AppliedFilters(event) }),
+						ChangedSearch: (event) =>
+							M.Controls({ event: ListControlsEvents.ChangedSearch(event) }),
+						ClearedFilter: (event) =>
+							M.Controls({ event: ListControlsEvents.ClearedFilter(event) }),
+						AppliedFilters: (event) =>
+							M.Controls({ event: ListControlsEvents.AppliedFilters(event) }),
 						ChangedSort: (event) => M.Controls({ event: ListControlsEvents.ChangedSort(event) }),
-						ChangedColumns: (event) => M.Controls({ event: ListControlsEvents.ChangedColumns(event) }),
+						ChangedColumns: (event) =>
+							M.Controls({ event: ListControlsEvents.ChangedColumns(event) }),
 						ResetColumns: () => M.Controls({ event: ListControlsEvents.ResetColumns() }),
 					},
 				}),
@@ -1242,7 +1525,9 @@ const view = (h: H, model: ListModel) => {
 					currency: model.reportingCurrency,
 					nowMs: viewer.nowMs,
 					members: model.members,
-					sparklines: Object.fromEntries(Object.entries(model.sparklines).filter(([id]) => drawn.has(id))),
+					sparklines: Object.fromEntries(
+						Object.entries(model.sparklines).filter(([id]) => drawn.has(id)),
+					),
 					width: null,
 					onSort: (column) => M.ClickedSortHeader({ column }),
 					onToggleRow: (accountId, isSelected) => M.ToggledRow({ accountId, isSelected }),

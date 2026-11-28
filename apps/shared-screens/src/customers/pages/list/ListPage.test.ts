@@ -68,7 +68,9 @@ describe("Customers list", () => {
 			)
 			.resolve(BulkUpdate, M.SucceededBulkUpdate({ action: "owner", count: 1, label: "you" }))
 			.expectExact(
-				ShowToast.make({ toast: { intent: "success", title: "Assigned 1 customer to you", description: null } }),
+				ShowToast.make({
+					toast: { intent: "success", title: "Assigned 1 customer to you", description: null },
+				}),
 			)
 			.resolve(ShowToast, Component.noop)
 	})

@@ -39,7 +39,14 @@ export const Filters = Schema.Struct({
 })
 export type Filters = typeof Filters.Type
 
-export const FilterField = Schema.Literals(["assignee", "waitingOnUs", "overdue", "accountId", "priority", "status"])
+export const FilterField = Schema.Literals([
+	"assignee",
+	"waitingOnUs",
+	"overdue",
+	"accountId",
+	"priority",
+	"status",
+])
 export type FilterField = typeof FilterField.Type
 
 export const DEFAULT_FILTERS: Filters = {
@@ -258,7 +265,9 @@ export const priorityEntries = (current: Customers.IssuePriority): Content.MenuG
 ]
 
 /** Accounts that have issues, by name, for the account filter. */
-export const accountsWithIssues = (state: Pick<InboxState, "issues" | "accounts">): ReadonlyArray<AccountRow> => {
+export const accountsWithIssues = (
+	state: Pick<InboxState, "issues" | "accounts">,
+): ReadonlyArray<AccountRow> => {
 	const ids = new Set((state.issues ?? []).map((issue) => issue.accountId))
 	return (state.accounts ?? []).filter((account) => ids.has(account.id))
 }
@@ -288,7 +297,11 @@ const isFilterActive = (filters: Filters, key: string): boolean => {
 
 /** Filter keys: `<field>:<value>` toggles that filter; the active one is checked. */
 export const filterEntries = (state: InboxState): Content.MenuGroups => {
-	const entry = (key: string, label: string) => ({ id: key, label, checked: isFilterActive(state.filters, key) })
+	const entry = (key: string, label: string) => ({
+		id: key,
+		label,
+		checked: isFilterActive(state.filters, key),
+	})
 	const accounts = accountsWithIssues(state)
 	return [
 		{
@@ -342,7 +355,10 @@ export const toggleFilter = (filters: Filters, key: string): Filters => {
 		Match.when("waitingOnUs", () => ({ ...filters, waitingOnUs: !filters.waitingOnUs })),
 		Match.when("overdue", () => ({ ...filters, overdue: !filters.overdue })),
 		Match.when("status", () =>
-			apply(Customers.IssueStatus, (status) => ({ ...filters, status: toggled(filters.status, status) })),
+			apply(Customers.IssueStatus, (status) => ({
+				...filters,
+				status: toggled(filters.status, status),
+			})),
 		),
 		Match.when("priority", () =>
 			apply(Customers.IssuePriority, (priority) => ({

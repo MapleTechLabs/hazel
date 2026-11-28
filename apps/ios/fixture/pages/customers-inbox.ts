@@ -1,3 +1,4 @@
+import type * as Customers from "@hazel/domain/customers"
 import { ISSUE_SLAS, ISSUES } from "../../../web-foldkit/src/test/fixtures/issues"
 import { JONAS, MAYA, NOW as LAB_NOW } from "../../../web-foldkit/src/test/fixtures/customers"
 import { customersRpcs, seedCustomers } from "../customers-seed"
@@ -16,19 +17,36 @@ const member = (id: string | null) => (id === MAYA.id ? adaUserId : id === JONAS
 
 const iso = (ms: number | null) => (ms === null ? null : new Date(ms + SHIFT).toISOString())
 
-/** Every clock instant in an SLA state, moved by `SHIFT` (`*At`, `runningSince`; never a duration). */
-const shifted = (value: unknown): unknown => {
-	if (Array.isArray(value)) return value.map(shifted)
-	if (value === null || typeof value !== "object") return value
-	return Object.fromEntries(
-		Object.entries(value).map(([key, field]) => [
-			key,
-			typeof field === "number" && (key.endsWith("At") || key === "runningSince")
-				? field + SHIFT
-				: shifted(field),
-		]),
-	)
-}
+/** Every clock instant in an SLA state, moved by `SHIFT` (never a duration). */
+const at = (ms: number | null) => (ms === null ? null : ms + SHIFT)
+const shiftReply = (clock: Customers.ReplyClock | null): Customers.ReplyClock | null =>
+	clock === null
+		? null
+		: {
+				...clock,
+				startedAt: clock.startedAt + SHIFT,
+				dueAt: clock.dueAt + SHIFT,
+				warnAt: clock.warnAt + SHIFT,
+				metAt: at(clock.metAt),
+				stoppedAt: at(clock.stoppedAt),
+				warnedAt: at(clock.warnedAt),
+				breachedAt: at(clock.breachedAt),
+			}
+const shifted = (state: Customers.SlaState): Customers.SlaState => ({
+	...state,
+	reply: shiftReply(state.reply),
+	firstResponse: shiftReply(state.firstResponse),
+	resolution: {
+		...state.resolution,
+		runningSince: at(state.resolution.runningSince),
+		dueAt: at(state.resolution.dueAt),
+		warnAt: at(state.resolution.warnAt),
+		pausedAt: at(state.resolution.pausedAt),
+		resolvedAt: at(state.resolution.resolvedAt),
+		warnedAt: at(state.resolution.warnedAt),
+		breachedAt: at(state.resolution.breachedAt),
+	},
+})
 
 const issueRows = ISSUES.map((issue) => ({
 	id: issue.id,

@@ -11,16 +11,3 @@ import type { Shared } from "../../contract"
 /** Settings, rules and data sources are for admins and owners; members see them read-only. */
 export const isCustomersAdmin = (shared: Shared): boolean =>
 	shared.member?.role === "admin" || shared.member?.role === "owner"
-
-/** The scrolling page root: settings pages scroll themselves inside the shell's `main`. */
-export const settingsPage = <M>(h: HtmlBuilder<M>, children: ReadonlyArray<Html>): Html =>
-	h.div(
-		[h.Class("h-full overflow-y-auto")],
-		[pageLayout(h, { className: "mx-auto w-full max-w-6xl py-6" }, children)],
-	)
-
-/** Shown to members on every settings page: they can look, admins change. */
-export const readOnlyNotice = <M>(h: HtmlBuilder<M>, what: string): Html =>
-	callout(h, { intent: "info", className: "py-2" }, [
-		`Only admins and owners can change ${what}. You can look around.`,
-	])

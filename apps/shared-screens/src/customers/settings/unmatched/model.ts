@@ -238,7 +238,10 @@ export const ignorePatternsOf = (record: RecordRow): ReadonlyArray<IgnorePattern
 // COPY
 
 /** What a source calls its records of a kind: "customers", "groups". */
-export const nounOf = (provider: Customers.CustomerProvider, entityType: Customers.UnmatchedEntityType): string =>
+export const nounOf = (
+	provider: Customers.CustomerProvider,
+	entityType: Customers.UnmatchedEntityType,
+): string =>
 	entityType === "account"
 		? `${providerOf(provider).accountNoun}s`
 		: entityType === "contact"
@@ -273,10 +276,11 @@ export const rowMenuEntries = (record: RecordRow): Content.MenuGroups => {
 	]
 }
 
-export const SORT_LABEL = { confidence: "Confidence", value: "Value", newest: "Newest" } as const satisfies Record<
-	Sort,
-	string
->
+export const SORT_LABEL = {
+	confidence: "Confidence",
+	value: "Value",
+	newest: "Newest",
+} as const satisfies Record<Sort, string>
 
 export const sortEntries = (sort: Sort): Content.MenuGroups => [
 	{ entries: Sort.literals.map((key) => ({ id: key, label: SORT_LABEL[key], checked: key === sort })) },

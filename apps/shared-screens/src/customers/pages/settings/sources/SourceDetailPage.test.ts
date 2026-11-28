@@ -22,7 +22,10 @@ import {
 const NOW = Date.parse("2026-11-26T15:00:00Z")
 const CONNECTIONS = subscriptionKey("connections", organizationId)
 
-const connection = (n: number, fields: Partial<ConnectionRow> & Pick<ConnectionRow, "provider">): ConnectionRow => ({
+const connection = (
+	n: number,
+	fields: Partial<ConnectionRow> & Pick<ConnectionRow, "provider">,
+): ConnectionRow => ({
 	id: CustomerConnectionId.make(`00000000-0000-4000-8000-0000000001${String(n).padStart(2, "0")}`),
 	status: "active",
 	externalAccountName: null,
@@ -54,10 +57,12 @@ const field = (label: string) => byProp("textField", "label", label)
 const typed = (value: string) => ({ value, rev: 1, edit: 0 })
 
 const open = (provider: "clerk" | "maple" | "stripe") =>
-	Scene.start(SourceDetailPageNoDeps, { session, provider, nowMs: NOW, backendUrl: "https://api.test" }).subscription(
-		CONNECTIONS,
-		M.UpdatedConnections({ connections: [clerk, maple, stripe] }),
-	)
+	Scene.start(SourceDetailPageNoDeps, {
+		session,
+		provider,
+		nowMs: NOW,
+		backendUrl: "https://api.test",
+	}).subscription(CONNECTIONS, M.UpdatedConnections({ connections: [clerk, maple, stripe] }))
 
 describe("Source detail", () => {
 	test("a disconnected source connects again; a failing one reconnects with its config", () => {
@@ -65,7 +70,12 @@ describe("Source detail", () => {
 			.fire(button("Reconnect Stripe"), "press")
 			.expectExact(
 				OpenModal.make({
-					modal: { _tag: "CustomerSourceConnect", provider: "stripe", reconnectId: null, config: stripe.config },
+					modal: {
+						_tag: "CustomerSourceConnect",
+						provider: "stripe",
+						reconnectId: null,
+						config: stripe.config,
+					},
 				}),
 			)
 			.resolve(OpenModal, Component.noop)
@@ -73,7 +83,12 @@ describe("Source detail", () => {
 			.fire(button("Reconnect"), "press")
 			.expectExact(
 				OpenModal.make({
-					modal: { _tag: "CustomerSourceConnect", provider: "maple", reconnectId: maple.id, config: maple.config },
+					modal: {
+						_tag: "CustomerSourceConnect",
+						provider: "maple",
+						reconnectId: maple.id,
+						config: maple.config,
+					},
 				}),
 			)
 			.resolve(OpenModal, Component.noop)
@@ -106,7 +121,11 @@ describe("Source detail", () => {
 			.resolve(Disconnect, M.SucceededDisconnect({ provider: "clerk" }))
 			.expectExact(
 				ShowToast.make({
-					toast: { intent: "success", title: "Clerk disconnected", description: "Its data stays, marked stale." },
+					toast: {
+						intent: "success",
+						title: "Clerk disconnected",
+						description: "Its data stays, marked stale.",
+					},
 				}),
 			)
 			.resolve(ShowToast, Component.noop)

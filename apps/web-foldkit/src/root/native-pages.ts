@@ -456,7 +456,7 @@ export const CustomersUnmatchedPage = Component.lazy("CustomersUnmatchedPage", (
 		withClientData(module.UnmatchedPage),
 	),
 )
-export const CustomersSettingsSlaPage =Component.lazy("CustomersSettingsSlaPage", () =>
+export const CustomersSettingsSlaPage = Component.lazy("CustomersSettingsSlaPage", () =>
 	import("@hazel/shared-screens/customers/pages/settings/sla/SlaPage").then((module) =>
 		withClientData(module.SlaPage),
 	),

@@ -9,7 +9,12 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
-import { defaultConfigOf, IntegrationConfig, integrationOf, type SettingsField } from "@hazel/customer-integrations"
+import {
+	defaultConfigOf,
+	IntegrationConfig,
+	integrationOf,
+	type SettingsField,
+} from "@hazel/customer-integrations"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerConnectionId, CustomerImpersonatorId, OrganizationId, UserId } from "@hazel/schema"
 import { optimisticAction } from "@hazel/effect-db-collection"
@@ -43,7 +48,14 @@ import {
 	unitMetricsStream,
 	withConfigValue,
 } from "../../../settings/sources/detail"
-import { addsList, chips, connectButton, errorBanner, eyebrow, statusBadge } from "../../../settings/sources/parts"
+import {
+	addsList,
+	chips,
+	connectButton,
+	errorBanner,
+	eyebrow,
+	statusBadge,
+} from "../../../settings/sources/parts"
 import { ConnectionRow, connectionsStream, SyncRunRow, syncRunsStream } from "../../../settings/sources/rows"
 import {
 	ConnectFailure,
@@ -194,6 +206,8 @@ const M = SourceDetailMessage
 const tagOf = (error: unknown): string | undefined =>
 	typeof error === "object" && error !== null && "_tag" in error ? String(error._tag) : undefined
 
+const isRetryable = Schema.is(Schema.Struct({ retryable: Schema.Literal(true) }))
+
 /** A refused key is the user's to fix; a provider that could not be reached is worth a retry. */
 const connectFailureOf = (error: unknown): ConnectFailure =>
 	Match.value(tagOf(error)).pipe(
@@ -201,9 +215,7 @@ const connectFailureOf = (error: unknown): ConnectFailure =>
 		Match.when("CustomersInvalidRequestError", (): ConnectFailure => "Invalid"),
 		Match.when("CustomerProviderUnavailableError", (): ConnectFailure => "ComingSoon"),
 		Match.when("CustomerConnectionCredentialsError", (): ConnectFailure =>
-			typeof error === "object" && error !== null && "retryable" in error && error.retryable === true
-				? "Unreachable"
-				: "Refused",
+			isRetryable(error) ? "Unreachable" : "Refused",
 		),
 		// BOUNDARY: the rest reads as its common reason.
 		Match.orElse(() => reasonOf(error)),
@@ -254,13 +266,16 @@ export class SaveSettings extends Command.Service<SaveSettings>()("hazel/sourceD
 	success: SourceDetailMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(modalServices, ({ run }) => (payload) =>
-			run(rpcCall((rpc) => rpc("customers.connection.update", payload))).pipe(
-				Effect.match({
-					onSuccess: () => M.SucceededSaveSettings(),
-					onFailure: (error) => M.FailedSaveSettings({ reason: connectFailureOf(error) }),
-				}),
-			),
+		Effect.map(
+			modalServices,
+			({ run }) =>
+				(payload) =>
+					run(rpcCall((rpc) => rpc("customers.connection.update", payload))).pipe(
+						Effect.match({
+							onSuccess: () => M.SucceededSaveSettings(),
+							onFailure: (error) => M.FailedSaveSettings({ reason: connectFailureOf(error) }),
+						}),
+					),
 		),
 	)
 }
@@ -271,34 +286,59 @@ export class SyncNow extends Command.Service<SyncNow>()("hazel/sourceDetail/Sync
 	success: SourceDetailMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(modalServices, ({ run }) => ({ organizationId, connectionId }) =>
-			run(rpcCall((rpc) => rpc("customers.connection.syncNow", { organizationId, connectionId }))).pipe(
-				Effect.as(M.SucceededSyncNow({ connectionId })),
-				Effect.catchTags({
-					CustomersNotFoundError: () => Effect.succeed(M.FailedSyncNow({ connectionId, reason: "NotFound" })),
-					CustomerProviderUnavailableError: () =>
-						Effect.succeed(M.FailedSyncNow({ connectionId, reason: "ComingSoon" })),
-				}),
-				// BOUNDARY: the rest reads as its common reason.
-				Effect.catchCause((cause) => Effect.succeed(M.FailedSyncNow({ connectionId, reason: reasonOf(cause) }))),
-			),
+		Effect.map(
+			modalServices,
+			({ run }) =>
+				({ organizationId, connectionId }) =>
+					run(
+						rpcCall((rpc) =>
+							rpc("customers.connection.syncNow", { organizationId, connectionId }),
+						),
+					).pipe(
+						Effect.as(M.SucceededSyncNow({ connectionId })),
+						Effect.catchTags({
+							CustomersNotFoundError: () =>
+								Effect.succeed(M.FailedSyncNow({ connectionId, reason: "NotFound" })),
+							CustomerProviderUnavailableError: () =>
+								Effect.succeed(M.FailedSyncNow({ connectionId, reason: "ComingSoon" })),
+						}),
+						// BOUNDARY: the rest reads as its common reason.
+						Effect.catchCause((cause) =>
+							Effect.succeed(M.FailedSyncNow({ connectionId, reason: reasonOf(cause) })),
+						),
+					),
 		),
 	)
 }
 
 /** Drops the credentials and stops syncing; the data stays, marked stale. */
 export class Disconnect extends Command.Service<Disconnect>()("hazel/sourceDetail/Disconnect", {
-	args: { organizationId: OrganizationId, connectionId: CustomerConnectionId, provider: Customers.CustomerProvider },
+	args: {
+		organizationId: OrganizationId,
+		connectionId: CustomerConnectionId,
+		provider: Customers.CustomerProvider,
+	},
 	success: SourceDetailMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(modalServices, ({ run }) => ({ organizationId, connectionId, provider }) =>
-			run(rpcCall((rpc) => rpc("customers.connection.disconnect", { organizationId, connectionId }))).pipe(
-				Effect.as(M.SucceededDisconnect({ provider })),
-				Effect.catchTag("CustomersNotFoundError", () => Effect.succeed(M.FailedDisconnect({ reason: "NotFound" }))),
-				// BOUNDARY: the rest reads as its common reason.
-				Effect.catchCause((cause) => Effect.succeed(M.FailedDisconnect({ reason: reasonOf(cause) }))),
-			),
+		Effect.map(
+			modalServices,
+			({ run }) =>
+				({ organizationId, connectionId, provider }) =>
+					run(
+						rpcCall((rpc) =>
+							rpc("customers.connection.disconnect", { organizationId, connectionId }),
+						),
+					).pipe(
+						Effect.as(M.SucceededDisconnect({ provider })),
+						Effect.catchTag("CustomersNotFoundError", () =>
+							Effect.succeed(M.FailedDisconnect({ reason: "NotFound" })),
+						),
+						// BOUNDARY: the rest reads as its common reason.
+						Effect.catchCause((cause) =>
+							Effect.succeed(M.FailedDisconnect({ reason: reasonOf(cause) })),
+						),
+					),
 		),
 	)
 }
@@ -308,10 +348,16 @@ export class CopyWebhookUrl extends Command.Service<CopyWebhookUrl>()("hazel/sou
 	success: SourceDetailMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(Effect.service(Clipboard), (clipboard) => ({ url }) =>
-			clipboard.write(url).pipe(
-				Effect.match({ onSuccess: () => M.CopiedWebhookUrl(), onFailure: () => M.FailedCopyWebhookUrl() }),
-			),
+		Effect.map(
+			Effect.service(Clipboard),
+			(clipboard) =>
+				({ url }) =>
+					clipboard.write(url).pipe(
+						Effect.match({
+							onSuccess: () => M.CopiedWebhookUrl(),
+							onFailure: () => M.FailedCopyWebhookUrl(),
+						}),
+					),
 		),
 	)
 }
@@ -356,18 +402,25 @@ export class SaveMetricUnit extends Command.Service<SaveMetricUnit>()("hazel/sou
 			return (args) =>
 				run(save(args)).pipe(
 					Effect.as(M.SucceededSaveUnit()),
-					Effect.catchTag("CustomersNotFoundError", () => Effect.succeed(M.FailedSaveUnit({ reason: "NotFound" }))),
+					Effect.catchTag("CustomersNotFoundError", () =>
+						Effect.succeed(M.FailedSaveUnit({ reason: "NotFound" })),
+					),
 					// BOUNDARY: the rest reads as its common reason.
-					Effect.catchCause((cause) => Effect.succeed(M.FailedSaveUnit({ reason: reasonOf(cause) }))),
+					Effect.catchCause((cause) =>
+						Effect.succeed(M.FailedSaveUnit({ reason: reasonOf(cause) })),
+					),
 				)
 		}),
 	)
 }
 
-export class GrantImpersonator extends Command.Service<GrantImpersonator>()("hazel/sourceDetail/GrantImpersonator", {
-	args: { organizationId: OrganizationId, userId: UserId, grantedBy: UserId },
-	success: SourceDetailMessage,
-}) {
+export class GrantImpersonator extends Command.Service<GrantImpersonator>()(
+	"hazel/sourceDetail/GrantImpersonator",
+	{
+		args: { organizationId: OrganizationId, userId: UserId, grantedBy: UserId },
+		success: SourceDetailMessage,
+	},
+) {
 	static readonly layer = this.toLayer(
 		Effect.map(modalServices, ({ data, run }) => {
 			const { grantImpersonatorAction } = makeCustomerActions(data)
@@ -375,21 +428,28 @@ export class GrantImpersonator extends Command.Service<GrantImpersonator>()("haz
 				run(grantImpersonatorAction(args)).pipe(
 					Effect.as(M.SucceededImpersonatorAction({ userId: args.userId })),
 					Effect.catchTag("CustomersInvalidRequestError", () =>
-						Effect.succeed(M.FailedImpersonatorAction({ userId: args.userId, reason: "NotMember" })),
+						Effect.succeed(
+							M.FailedImpersonatorAction({ userId: args.userId, reason: "NotMember" }),
+						),
 					),
 					// BOUNDARY: the rest reads as its common reason.
 					Effect.catchCause((cause) =>
-						Effect.succeed(M.FailedImpersonatorAction({ userId: args.userId, reason: reasonOf(cause) })),
+						Effect.succeed(
+							M.FailedImpersonatorAction({ userId: args.userId, reason: reasonOf(cause) }),
+						),
 					),
 				)
 		}),
 	)
 }
 
-export class RevokeImpersonator extends Command.Service<RevokeImpersonator>()("hazel/sourceDetail/RevokeImpersonator", {
-	args: { organizationId: OrganizationId, impersonatorId: CustomerImpersonatorId, userId: UserId },
-	success: SourceDetailMessage,
-}) {
+export class RevokeImpersonator extends Command.Service<RevokeImpersonator>()(
+	"hazel/sourceDetail/RevokeImpersonator",
+	{
+		args: { organizationId: OrganizationId, impersonatorId: CustomerImpersonatorId, userId: UserId },
+		success: SourceDetailMessage,
+	},
+) {
 	static readonly layer = this.toLayer(
 		Effect.map(modalServices, ({ data, run }) => {
 			const { revokeImpersonatorAction } = makeCustomerActions(data)
@@ -398,7 +458,9 @@ export class RevokeImpersonator extends Command.Service<RevokeImpersonator>()("h
 					Effect.as(M.SucceededImpersonatorAction({ userId: args.userId })),
 					// BOUNDARY: every failure reads as its common reason.
 					Effect.catchCause((cause) =>
-						Effect.succeed(M.FailedImpersonatorAction({ userId: args.userId, reason: reasonOf(cause) })),
+						Effect.succeed(
+							M.FailedImpersonatorAction({ userId: args.userId, reason: reasonOf(cause) }),
+						),
 					),
 				)
 		}),
@@ -454,7 +516,9 @@ const isSettingsDirty = (model: SourceDetailModel, connection: ConnectionRow): b
 /** Edits the detail's settings draft. */
 const editConfig = ($: Update, edit: (config: IntegrationConfig) => IntegrationConfig): Step => {
 	const connection = detailConnection($.model, $.props.provider)
-	return connection === undefined ? $.model : $.evolve({ settingsDraft: () => edit(settingsOf($.model, connection)) })
+	return connection === undefined
+		? $.model
+		: $.evolve({ settingsDraft: () => edit(settingsOf($.model, connection)) })
 }
 
 /** The members "Add member" offers: those without a grant. */
@@ -506,16 +570,22 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 		PressedSyncNow: ($, { connectionId }) => {
 			const organizationId = $.props.session.organization?.id
 			if (organizationId === undefined || $.model.syncing.includes(connectionId)) return $.model
-			return $.evolve({ syncing: (ids) => [...ids, connectionId] }).run(SyncNow.make({ organizationId, connectionId }))
+			return $.evolve({ syncing: (ids) => [...ids, connectionId] }).run(
+				SyncNow.make({ organizationId, connectionId }),
+			)
 		},
 		// The card shows the run once it starts; only a failure says anything.
-		SucceededSyncNow: ($, { connectionId }) => $.evolve({ syncing: (ids) => ids.filter((id) => id !== connectionId) }),
+		SucceededSyncNow: ($, { connectionId }) =>
+			$.evolve({ syncing: (ids) => ids.filter((id) => id !== connectionId) }),
 		FailedSyncNow: ($, { connectionId, reason }) => {
 			const name = providerOf($.props.provider).name
 			return $.evolve({ syncing: (ids) => ids.filter((id) => id !== connectionId) }).run(
 				toast(
 					copyOf(reason, {
-						NotFound: { title: `${name} is not connected`, description: "Connect it again to sync." },
+						NotFound: {
+							title: `${name} is not connected`,
+							description: "Connect it again to sync.",
+						},
 						ComingSoon: {
 							title: `The ${name} integration is coming soon`,
 							description: "Hazel can't sync from it yet.",
@@ -540,10 +610,13 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 				? $.model
 				: $.run(connectModal(connection.provider, connection.id, connection.config))
 		},
-		ToggledConfigField: ($, { key, checked }) => editConfig($, (config) => withConfigField(config, key, checked)),
+		ToggledConfigField: ($, { key, checked }) =>
+			editConfig($, (config) => withConfigField(config, key, checked)),
 		PickedConfigOption: ($, { key, selected }) => {
 			const [value] = selected
-			return value === undefined ? $.model : editConfig($, (config) => withConfigField(config, key, value))
+			return value === undefined
+				? $.model
+				: editConfig($, (config) => withConfigField(config, key, value))
 		},
 		ChangedConfigText: ($, { key, payload }) =>
 			editConfig($, (config) => withConfigField(config, key, textOf(payload))),
@@ -563,18 +636,25 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 				}),
 			}),
 		// Closing waits while the request runs: its answer would be lost.
-		DismissedKeys: ($) => ($.model.keysForm?.isPending === true ? $.model : $.evolve({ keysForm: () => null })),
+		DismissedKeys: ($) =>
+			$.model.keysForm?.isPending === true ? $.model : $.evolve({ keysForm: () => null }),
 		ChangedKeysApiKey: ($, { payload }) =>
 			$.evolve({
 				keysForm: (form) =>
-					form === null ? null : { ...form, apiKey: TextField.changed(form.apiKey, payload), failure: null },
+					form === null
+						? null
+						: { ...form, apiKey: TextField.changed(form.apiKey, payload), failure: null },
 			}),
 		ChangedKeysWebhookSecret: ($, { payload }) =>
 			$.evolve({
 				keysForm: (form) =>
 					form === null
 						? null
-						: { ...form, webhookSecret: TextField.changed(form.webhookSecret, payload), failure: null },
+						: {
+								...form,
+								webhookSecret: TextField.changed(form.webhookSecret, payload),
+								failure: null,
+							},
 			}),
 		SubmittedKeys: ($) => {
 			const form = $.model.keysForm
@@ -595,22 +675,33 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 		SucceededUpdateKeys: ($) =>
 			$.evolve({ keysForm: () => null }).run(ShowToast.make({ toast: successToast("Keys updated") })),
 		FailedUpdateKeys: ($, { reason }) =>
-			$.evolve({ keysForm: (form) => (form === null ? null : { ...form, isPending: false, failure: reason }) }),
+			$.evolve({
+				keysForm: (form) => (form === null ? null : { ...form, isPending: false, failure: reason }),
+			}),
 
 		PressedDisconnect: ($) => $.evolve({ isDisconnectOpen: () => true }),
-		DismissedDisconnect: ($) => ($.model.isDisconnecting ? $.model : $.evolve({ isDisconnectOpen: () => false })),
+		DismissedDisconnect: ($) =>
+			$.model.isDisconnecting ? $.model : $.evolve({ isDisconnectOpen: () => false }),
 		ConfirmedDisconnect: ($, { connectionId }) => {
 			const connection = $.model.connections?.find((row) => row.id === connectionId)
 			const organizationId = $.props.session.organization?.id
-			if (connection === undefined || organizationId === undefined || $.model.isDisconnecting) return $.model
+			if (connection === undefined || organizationId === undefined || $.model.isDisconnecting)
+				return $.model
 			return $.evolve({ isDisconnecting: () => true }).run(
 				Disconnect.make({ organizationId, connectionId, provider: connection.provider }),
 			)
 		},
 		SucceededDisconnect: ($, { provider }) =>
-			$.evolve({ isDisconnecting: () => false, isDisconnectOpen: () => false, settingsDraft: () => null }).run(
+			$.evolve({
+				isDisconnecting: () => false,
+				isDisconnectOpen: () => false,
+				settingsDraft: () => null,
+			}).run(
 				ShowToast.make({
-					toast: successToast(`${providerOf(provider).name} disconnected`, "Its data stays, marked stale."),
+					toast: successToast(
+						`${providerOf(provider).name} disconnected`,
+						"Its data stays, marked stale.",
+					),
 				}),
 			),
 		FailedDisconnect: ($, { reason }) =>
@@ -634,7 +725,9 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 			})
 		},
 		RemovedSettingsListItem: ($, { key, item }) =>
-			editConfig($, (config) => editStringList(config, key, (values) => values.filter((value) => value !== item))),
+			editConfig($, (config) =>
+				editStringList(config, key, (values) => values.filter((value) => value !== item)),
+			),
 		AddedSettingsRow: ($, { key }) =>
 			editConfig($, (config) =>
 				editRows(config, key, (rows, { columns }) => [
@@ -643,11 +736,15 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 				]),
 			),
 		RemovedSettingsRow: ($, { key, index }) =>
-			editConfig($, (config) => editRows(config, key, (rows) => rows.filter((_, current) => current !== index))),
+			editConfig($, (config) =>
+				editRows(config, key, (rows) => rows.filter((_, current) => current !== index)),
+			),
 		ChangedSettingsCell: ($, { key, index, column, payload }) =>
 			editConfig($, (config) =>
 				editRows(config, key, (rows) =>
-					rows.map((row, current) => (current === index ? { ...row, [column]: textOf(payload) } : row)),
+					rows.map((row, current) =>
+						current === index ? { ...row, [column]: textOf(payload) } : row,
+					),
 				),
 			),
 		PickedSettingsNumber: ($, { key, selected }) => {
@@ -660,7 +757,8 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 					)
 				: $.model
 		},
-		PressedDiscardSettings: ($) => $.evolve({ settingsDraft: () => null, settingsListInputs: () => ({}) }),
+		PressedDiscardSettings: ($) =>
+			$.evolve({ settingsDraft: () => null, settingsListInputs: () => ({}) }),
 		PressedSaveSettings: ($) => {
 			const connection = detailConnection($.model, $.props.provider)
 			const organizationId = $.props.session.organization?.id
@@ -679,9 +777,13 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 		},
 		// The draft stays until the synced row has it (`UpdatedConnections`).
 		SucceededSaveSettings: ($) =>
-			$.evolve({ isSavingSettings: () => false }).run(ShowToast.make({ toast: successToast("Settings saved") })),
+			$.evolve({ isSavingSettings: () => false }).run(
+				ShowToast.make({ toast: successToast("Settings saved") }),
+			),
 		FailedSaveSettings: ($, { reason }) =>
-			$.evolve({ isSavingSettings: () => false }).run(toast(connectFailureMessage(reason, $.props.provider))),
+			$.evolve({ isSavingSettings: () => false }).run(
+				toast(connectFailureMessage(reason, $.props.provider)),
+			),
 
 		ChangedUnit: ($, { metricKey, payload }) =>
 			$.evolve({ unitDrafts: (drafts) => ({ ...drafts, [metricKey]: textOf(payload) }) }),
@@ -702,7 +804,10 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 			$.run(
 				toast(
 					copyOf(reason, {
-						NotFound: { title: "This metric is gone", description: "Its source no longer defines it." },
+						NotFound: {
+							title: "This metric is gone",
+							description: "Its source no longer defines it.",
+						},
 					}),
 				),
 			),
@@ -743,12 +848,16 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 		const live = <A>(name: string, make: (org: OrganizationId) => Stream.Stream<A, never, ClientData>) =>
 			Subscription.make(name, [organizationId], ([org]) => (org === null ? Stream.empty : make(org)))
 		return [
-			live("connections", (org) => connectionsStream(org, (connections) => M.UpdatedConnections({ connections }))),
+			live("connections", (org) =>
+				connectionsStream(org, (connections) => M.UpdatedConnections({ connections })),
+			),
 			live("syncRuns", (org) => syncRunsStream(org, (runs) => M.UpdatedSyncRuns({ runs }))),
 			live("metrics", (org) => unitMetricsStream(org, (metrics) => M.UpdatedUnitMetrics({ metrics }))),
 			live("members", (org) =>
 				withData((data) =>
-					makeCustomerQueries(data).orgMembersStream(org, (members) => M.UpdatedMembers({ members })),
+					makeCustomerQueries(data).orgMembersStream(org, (members) =>
+						M.UpdatedMembers({ members }),
+					),
 				),
 			),
 			live("impersonators", (org) =>
@@ -793,7 +902,10 @@ const card = (
 										h.heading.level("2").children(options.title),
 										options.description === undefined
 											? null
-											: h.text.role("caption").tone("muted").children(options.description),
+											: h.text
+													.role("caption")
+													.tone("muted")
+													.children(options.description),
 									]),
 								),
 							options.aside === undefined ? null : h.spacer,
@@ -816,8 +928,17 @@ const RUN_STATUS = {
 } as const
 
 const runStatus = (h: H, run: SyncRunRow) => {
-	const look = run.status === "running" ? RUN_STATUS.running : run.status === "failed" ? RUN_STATUS.failed : RUN_STATUS.succeeded
-	return h.text.role("label").tone(look.tone === "accent" ? "default" : look.tone).dot().children(look.label)
+	const look =
+		run.status === "running"
+			? RUN_STATUS.running
+			: run.status === "failed"
+				? RUN_STATUS.failed
+				: RUN_STATUS.succeeded
+	return h.text
+		.role("label")
+		.tone(look.tone === "accent" ? "default" : look.tone)
+		.dot()
+		.children(look.label)
 }
 
 const runRecords = (h: H, run: SyncRunRow, name: string) => {
@@ -828,21 +949,19 @@ const runRecords = (h: H, run: SyncRunRow, name: string) => {
 			: run.status === "running" && run.progress !== null
 				? `${run.progress.step} ${formatCount(run.progress.done)}${run.progress.total === null ? "" : ` of ${formatCount(run.progress.total)}`}`
 				: null
-	return h.stack
-		.density("none")
-		.children(
-			h.text
-				.role("label")
-				.tone(written.length === 0 ? "muted" : "default")
-				.truncate()
-				.children(written.length === 0 ? "Nothing written" : written.join(" · ")),
-			note === null
-				? null
-				: h.text
-						.role("caption")
-						.tone(run.error === null ? "muted" : "danger")
-						.children(note),
-		)
+	return h.stack.density("none").children(
+		h.text
+			.role("label")
+			.tone(written.length === 0 ? "muted" : "default")
+			.truncate()
+			.children(written.length === 0 ? "Nothing written" : written.join(" · ")),
+		note === null
+			? null
+			: h.text
+					.role("caption")
+					.tone(run.error === null ? "muted" : "danger")
+					.children(note),
+	)
 }
 
 const HISTORY_COLUMNS: ReadonlyArray<Content.TableColumn> = [
@@ -878,7 +997,9 @@ const historyCard = (h: H, model: SourceDetailModel, connection: ConnectionRow) 
 		},
 		rows.length === 0
 			? h.emptyState.title(
-					model.historyFilter === "failed" ? "No failed runs in the last 7 days." : "No runs in the last 7 days.",
+					model.historyFilter === "failed"
+						? "No failed runs in the last 7 days."
+						: "No runs in the last 7 days.",
 				)
 			: h.table
 					.label("Sync history")
@@ -889,15 +1010,29 @@ const historyCard = (h: H, model: SourceDetailModel, connection: ConnectionRow) 
 								.key(run.id)
 								.title(`${TRIGGER_LABEL[run.trigger]} run`)
 								.children(
-									cell("trigger", h.stack.axis("horizontal").children(h.badge.label(TRIGGER_LABEL[run.trigger]))),
+									cell(
+										"trigger",
+										h.stack
+											.axis("horizontal")
+											.children(h.badge.label(TRIGGER_LABEL[run.trigger])),
+									),
 									cell("status", runStatus(h, run)),
-									cell("started", h.text.role("label").children(formatDateTime(new Date(run.startedAtMs)))),
+									cell(
+										"started",
+										h.text
+											.role("label")
+											.children(formatDateTime(new Date(run.startedAtMs))),
+									),
 									cell(
 										"duration",
 										h.text
 											.role("label")
 											.numeric()
-											.children(run.finishedAtMs === null ? "—" : formatDuration(run.finishedAtMs - run.startedAtMs)),
+											.children(
+												run.finishedAtMs === null
+													? "—"
+													: formatDuration(run.finishedAtMs - run.startedAtMs),
+											),
 									),
 									cell("records", runRecords(h, run, name)),
 								),
@@ -912,7 +1047,12 @@ const historyCard = (h: H, model: SourceDetailModel, connection: ConnectionRow) 
 
 // SETTINGS
 
-const configFieldView = (h: H, field: ReturnType<typeof providerOf>["configFields"][number], config: IntegrationConfig, disabled: boolean) =>
+const configFieldView = (
+	h: H,
+	field: ReturnType<typeof providerOf>["configFields"][number],
+	config: IntegrationConfig,
+	disabled: boolean,
+) =>
 	Match.value(field).pipe(
 		Match.tag("Toggle", (field) =>
 			h.toggle
@@ -956,11 +1096,20 @@ const block = (h: H, key: string, title: string, description: string, ...body: R
 			h.divider,
 			h.stack
 				.density("none")
-				.children(h.heading.level("3").children(title), h.text.role("caption").tone("muted").children(description)),
+				.children(
+					h.heading.level("3").children(title),
+					h.text.role("caption").tone("muted").children(description),
+				),
 			...children(body),
 		)
 
-const settingsFieldView = (h: H, model: SourceDetailModel, config: IntegrationConfig, field: SettingsField, disabled: boolean) => {
+const settingsFieldView = (
+	h: H,
+	model: SourceDetailModel,
+	config: IntegrationConfig,
+	field: SettingsField,
+	disabled: boolean,
+) => {
 	if ("columns" in field) {
 		const rows = configRows(config, field.key)
 		return block(
@@ -986,9 +1135,18 @@ const settingsFieldView = (h: H, model: SourceDetailModel, config: IntegrationCo
 											.value(pick(cellOf(row, column.key)))
 											.monospace()
 											.disabled(disabled)
-											.error(cellOf(row, column.key).trim() === "" ? "Required" : undefined)
+											.error(
+												cellOf(row, column.key).trim() === ""
+													? "Required"
+													: undefined,
+											)
 											.on("change", (payload) =>
-												M.ChangedSettingsCell({ key: field.key, index, column: column.key, payload }),
+												M.ChangedSettingsCell({
+													key: field.key,
+													index,
+													column: column.key,
+													payload,
+												}),
 											),
 									),
 									disabled
@@ -1005,16 +1163,14 @@ const settingsFieldView = (h: H, model: SourceDetailModel, config: IntegrationCo
 					),
 			disabled
 				? null
-				: h.stack
-						.axis("horizontal")
-						.children(
-							h.button
-								.label(`Add ${field.itemNoun}`)
-								.icon("plus")
-								.variant("outline")
-								.size("small")
-								.on("press", M.AddedSettingsRow({ key: field.key })),
-						),
+				: h.stack.axis("horizontal").children(
+						h.button
+							.label(`Add ${field.itemNoun}`)
+							.icon("plus")
+							.variant("outline")
+							.size("small")
+							.on("press", M.AddedSettingsRow({ key: field.key })),
+					),
 			h.text.role("caption").tone("muted").children(field.note),
 		)
 	}
@@ -1034,7 +1190,12 @@ const settingsFieldView = (h: H, model: SourceDetailModel, config: IntegrationCo
 						.label(field.ariaLabel)
 						.labelHidden()
 						.style("segmented")
-						.options(field.options.map((option) => ({ value: String(option.value), label: option.label })))
+						.options(
+							field.options.map((option) => ({
+								value: String(option.value),
+								label: option.label,
+							})),
+						)
 						.selected([String(shown)])
 						.on("change", ({ selected }) => M.PickedSettingsNumber({ key: field.key, selected })),
 		)
@@ -1078,7 +1239,9 @@ const settingsFieldView = (h: H, model: SourceDetailModel, config: IntegrationCo
 							.placeholder(field.placeholder)
 							.value(pick(model.settingsListInputs[field.key] ?? ""))
 							.monospace()
-							.on("change", (payload) => M.ChangedSettingsListInput({ key: field.key, payload }))
+							.on("change", (payload) =>
+								M.ChangedSettingsListInput({ key: field.key, payload }),
+							)
 							.on("submit", () => M.AddedSettingsListItem({ key: field.key })),
 						h.button
 							.label("Add")
@@ -1089,7 +1252,10 @@ const settingsFieldView = (h: H, model: SourceDetailModel, config: IntegrationCo
 					),
 		disabled || typed === ""
 			? null
-			: h.text.role("caption").tone("warning").children(`Press Add to include “${typed}”: saving leaves it out.`),
+			: h.text
+					.role("caption")
+					.tone("warning")
+					.children(`Press Add to include “${typed}”: saving leaves it out.`),
 	)
 }
 
@@ -1101,10 +1267,19 @@ const settingsCard = (h: H, model: SourceDetailModel, connection: ConnectionRow,
 	return card(
 		h,
 		"settings",
-		{ title: "Provider settings", description: `How Hazel matches and reads ${descriptor.name} records.` },
+		{
+			title: "Provider settings",
+			description: `How Hazel matches and reads ${descriptor.name} records.`,
+		},
 		descriptor.configFields.length === 0
 			? null
-			: h.stack.density("cozy").children(...descriptor.configFields.map((field) => configFieldView(h, field, config, disabled))),
+			: h.stack
+					.density("cozy")
+					.children(
+						...descriptor.configFields.map((field) =>
+							configFieldView(h, field, config, disabled),
+						),
+					),
 		...settingsFieldsOf(config).map((field) => settingsFieldView(h, model, config, field, disabled)),
 		isAdmin && isDirty
 			? h.stack
@@ -1112,7 +1287,10 @@ const settingsCard = (h: H, model: SourceDetailModel, connection: ConnectionRow,
 					.align("center")
 					.density("compact")
 					.children(
-						h.text.role("label").tone("muted").children(settingsProblemOf(config) ?? "Unsaved changes"),
+						h.text
+							.role("label")
+							.tone("muted")
+							.children(settingsProblemOf(config) ?? "Unsaved changes"),
 						h.spacer,
 						h.button
 							.label("Discard")
@@ -1147,7 +1325,9 @@ const unitsCard = (h: H, model: SourceDetailModel, connection: ConnectionRow, is
 					.role("label")
 					.tone("muted")
 					.children(
-						model.unitMetrics === null ? "Loading…" : "No metered features yet. They show here after the next sync.",
+						model.unitMetrics === null
+							? "Loading…"
+							: "No metered features yet. They show here after the next sync.",
 					)
 			: h.stack.density("compact").children(
 					...metrics.map((metric) =>
@@ -1163,7 +1343,11 @@ const unitsCard = (h: H, model: SourceDetailModel, connection: ConnectionRow, is
 										h.text.role("label").truncate().children(metric.name),
 										(metric.customUnit ?? metric.unit) === null
 											? h.text.role("caption").tone("warning").children("No unit yet")
-											: h.text.role("caption").tone("muted").truncate().children(metric.key),
+											: h.text
+													.role("caption")
+													.tone("muted")
+													.truncate()
+													.children(metric.key),
 									),
 								h.spacer,
 								h.textField
@@ -1171,7 +1355,9 @@ const unitsCard = (h: H, model: SourceDetailModel, connection: ConnectionRow, is
 									.placeholder(metric.unit ?? "GB, requests, credits")
 									.value(pick(model.unitDrafts[metric.key] ?? metric.customUnit ?? ""))
 									.disabled(!isAdmin)
-									.on("change", (payload) => M.ChangedUnit({ metricKey: metric.key, payload }))
+									.on("change", (payload) =>
+										M.ChangedUnit({ metricKey: metric.key, payload }),
+									)
 									.on("submit", () => M.SubmittedUnit({ metricKey: metric.key }))
 									.on("blur", () => M.SubmittedUnit({ metricKey: metric.key })),
 							),
@@ -1204,8 +1390,17 @@ const impersonationCard = (h: H, model: SourceDetailModel, nowMs: number) => {
 					? undefined
 					: h.menu
 							.label("Add member")
-							.entries([{ entries: grantable.map((member) => ({ id: member.id, label: member.name })) }])
-							.trigger(h.button.label("Add member").icon("plus").variant("outline").size("small"))
+							.entries([
+								{
+									entries: grantable.map((member) => ({
+										id: member.id,
+										label: member.name,
+									})),
+								},
+							])
+							.trigger(
+								h.button.label("Add member").icon("plus").variant("outline").size("small"),
+							)
 							.on("select", ({ id }) => M.SelectedImpersonator({ id })),
 		},
 		model.impersonators.length === 0
@@ -1217,7 +1412,9 @@ const impersonationCard = (h: H, model: SourceDetailModel, nowMs: number) => {
 						return h.item
 							.key(row.id)
 							.title(name)
-							.subtitle(`Granted by ${nameOf(model, row.grantedBy)} · ${formatDate(new Date(row.grantedAtMs), { now })}`)
+							.subtitle(
+								`Granted by ${nameOf(model, row.grantedBy)} · ${formatDate(new Date(row.grantedAtMs), { now })}`,
+							)
 							.leading(personAvatar(h, member ?? { name }, "md"))
 							.trailing(
 								h.button
@@ -1248,7 +1445,10 @@ const impersonationCard = (h: H, model: SourceDetailModel, nowMs: number) => {
 										`${nameOf(model, row.userId)} as ${row.contactLabel ?? "a user"} at ${row.accountName ?? "Deleted customer"}`,
 									),
 								h.spacer,
-								h.text.role("caption").tone("muted").children(formatRelative(new Date(row.createdAtMs), now)),
+								h.text
+									.role("caption")
+									.tone("muted")
+									.children(formatRelative(new Date(row.createdAtMs), now)),
 							),
 					),
 				),
@@ -1297,12 +1497,17 @@ const property = (h: H, label: string, value: string) =>
 		.axis("horizontal")
 		.align("start")
 		.density("compact")
-		.children(h.text.role("label").tone("muted").children(label), h.spacer, h.text.role("label").children(value))
+		.children(
+			h.text.role("label").tone("muted").children(label),
+			h.spacer,
+			h.text.role("label").children(value),
+		)
 
 const connectionCard = (h: H, model: SourceDetailModel, connection: ConnectionRow, isAdmin: boolean) => {
 	const descriptor = providerOf(connection.provider)
 	const organizationId = h.props.session.organization?.id ?? null
-	const connectedBy = model.members.find((member) => member.id === connection.connectedBy)?.name ?? "A former member"
+	const connectedBy =
+		model.members.find((member) => member.id === connection.connectedBy)?.name ?? "A former member"
 	const now = new Date(h.props.nowMs)
 	const url =
 		descriptor.webhook === null || organizationId === null
@@ -1313,7 +1518,11 @@ const connectionCard = (h: H, model: SourceDetailModel, connection: ConnectionRo
 		"connection",
 		{ title: "Connection" },
 		property(h, "Account", connection.externalAccountName ?? "—"),
-		property(h, "Connected by", `${connectedBy} · ${formatDate(new Date(connection.connectedAtMs), { now })}`),
+		property(
+			h,
+			"Connected by",
+			`${connectedBy} · ${formatDate(new Date(connection.connectedAtMs), { now })}`,
+		),
 		property(h, "Schedule", descriptor.syncMode),
 		property(
 			h,
@@ -1337,18 +1546,18 @@ const connectionCard = (h: H, model: SourceDetailModel, connection: ConnectionRo
 						.role("caption")
 						.tone(connection.hasWebhookSecret ? "success" : "warning")
 						.dot()
-						.children(connection.hasWebhookSecret ? "Signing secret set" : "Signing secret missing"),
+						.children(
+							connection.hasWebhookSecret ? "Signing secret set" : "Signing secret missing",
+						),
 				),
 		isAdmin
-			? h.stack
-					.axis("horizontal")
-					.children(
-						h.button
-							.label("Update keys")
-							.variant("outline")
-							.size("small")
-							.on("press", M.PressedUpdateKeys({ connectionId: connection.id })),
-					)
+			? h.stack.axis("horizontal").children(
+					h.button
+						.label("Update keys")
+						.variant("outline")
+						.size("small")
+						.on("press", M.PressedUpdateKeys({ connectionId: connection.id })),
+				)
 			: null,
 	)
 }
@@ -1365,7 +1574,11 @@ const dangerZone = (h: H, provider: Customers.CustomerProvider) => {
 		h.stack
 			.axis("horizontal")
 			.children(
-				h.button.label(`Disconnect ${name}…`).variant("outline").size("small").on("press", M.PressedDisconnect()),
+				h.button
+					.label(`Disconnect ${name}…`)
+					.variant("outline")
+					.size("small")
+					.on("press", M.PressedDisconnect()),
 			),
 	)
 }
@@ -1390,18 +1603,23 @@ const notConnectedCard = (h: H, connection: ConnectionRow | undefined, isAdmin: 
 			h.stack.density("cozy").children(
 				...children([
 					h.stack.density("tight").children(eyebrow(h, "Provides"), chips(h, descriptor.provides)),
-					h.stack.density("tight").children(eyebrow(h, "Sync mode"), h.text.role("label").children(descriptor.syncMode)),
+					h.stack
+						.density("tight")
+						.children(
+							eyebrow(h, "Sync mode"),
+							h.text.role("label").children(descriptor.syncMode),
+						),
 					descriptor.permissions.length === 0
 						? null
-						: h.stack
-								.density("tight")
-								.children(
-									eyebrow(h, "Key permissions"),
-									chips(
-										h,
-										descriptor.permissions.map((permission) => `${permission.resource}: ${permission.access}`),
+						: h.stack.density("tight").children(
+								eyebrow(h, "Key permissions"),
+								chips(
+									h,
+									descriptor.permissions.map(
+										(permission) => `${permission.resource}: ${permission.access}`,
 									),
 								),
+							),
 				]),
 			),
 		),
@@ -1412,7 +1630,10 @@ const notConnectedCard = (h: H, connection: ConnectionRow | undefined, isAdmin: 
 			.density("cozy")
 			.children(
 				isAdmin ? connectButton(h, provider, connection, M.PressedConnect()) : null,
-				h.link.label(`${descriptor.name} docs`).href(descriptor.docsHref).on("press", M.PressedDocs()),
+				h.link
+					.label(`${descriptor.name} docs`)
+					.href(descriptor.docsHref)
+					.on("press", M.PressedDocs()),
 			),
 	)
 }
@@ -1434,11 +1655,7 @@ const keysDialog = (h: H, model: SourceDetailModel) => {
 		.on("dismiss", M.DismissedKeys())
 		.actions(
 			h.button.label("Cancel").variant("ghost").on("press", M.DismissedKeys()),
-			h.button
-				.label("Save")
-				.loading(form.isPending)
-				.disabled(isEmpty)
-				.on("press", M.SubmittedKeys()),
+			h.button.label("Save").loading(form.isPending).disabled(isEmpty).on("press", M.SubmittedKeys()),
 		)
 		.children(
 			...(form === null || connection === undefined
@@ -1457,7 +1674,9 @@ const keysDialog = (h: H, model: SourceDetailModel) => {
 							? null
 							: h.textField
 									.label(descriptor.webhook.secretLabel)
-									.description(connection.hasWebhookSecret ? "One is set." : "None is set yet.")
+									.description(
+										connection.hasWebhookSecret ? "One is set." : "None is set yet.",
+									)
 									.placeholder(descriptor.webhook.secretPlaceholder)
 									.value(form.webhookSecret)
 									.secret()
@@ -1468,7 +1687,10 @@ const keysDialog = (h: H, model: SourceDetailModel) => {
 							? null
 							: (() => {
 									const copy = connectFailureMessage(form.failure, connection.provider)
-									return h.banner.tone("danger").title(copy.title).description(copy.description)
+									return h.banner
+										.tone("danger")
+										.title(copy.title)
+										.description(copy.description)
 								})(),
 					])),
 		)
@@ -1505,7 +1727,9 @@ const subtitleOf = (connection: ConnectionRow, nowMs: number): string => {
 	const now = new Date(nowMs)
 	return [
 		...statParts(connection.stats).slice(0, 2),
-		connection.lastSyncAtMs === null ? "not synced yet" : `last sync ${formatRelative(new Date(connection.lastSyncAtMs), now)}`,
+		connection.lastSyncAtMs === null
+			? "not synced yet"
+			: `last sync ${formatRelative(new Date(connection.lastSyncAtMs), now)}`,
 		...(connection.nextSyncAtMs === null || connection.status === "disconnected"
 			? []
 			: [`next at ${formatClock(connection.nextSyncAtMs)}`]),
@@ -1527,22 +1751,20 @@ const view = (h: H, model: SourceDetailModel) => {
 		.density("compact")
 		.children(
 			sourceMark(h, provider, { size: "md" }),
-			h.stack
-				.density("none")
-				.children(
-					h.stack
-						.axis("horizontal")
-						.align("center")
-						.density("compact")
-						.children(
-							h.heading.level("1").children(descriptor.name),
-							status === null ? null : statusBadge(h, status),
-						),
-					h.text
-						.role("label")
-						.tone("muted")
-						.children(live === undefined ? descriptor.blurb : subtitleOf(live, nowMs)),
-				),
+			h.stack.density("none").children(
+				h.stack
+					.axis("horizontal")
+					.align("center")
+					.density("compact")
+					.children(
+						h.heading.level("1").children(descriptor.name),
+						status === null ? null : statusBadge(h, status),
+					),
+				h.text
+					.role("label")
+					.tone("muted")
+					.children(live === undefined ? descriptor.blurb : subtitleOf(live, nowMs)),
+			),
 		)
 	const header = h.stack.density("cozy").children(
 		// HAZEL-GAP(pk8-breadcrumb): as `pageHeader`'s crumbs.
@@ -1595,13 +1817,19 @@ const view = (h: H, model: SourceDetailModel) => {
 							? errorBanner(h, live, {
 									nowMs,
 									onViewRun: null,
-									onReconnect: isAdmin ? M.PressedReconnect({ connectionId: live.id }) : null,
+									onReconnect: isAdmin
+										? M.PressedReconnect({ connectionId: live.id })
+										: null,
 								})
 							: null,
 						historyCard(h, model, live),
 						settingsCard(h, model, live, isAdmin),
-						integration?.capabilities.meteredLimits === true ? unitsCard(h, model, live, isAdmin) : null,
-						integration?.capabilities.impersonation === true && isAdmin ? impersonationCard(h, model, nowMs) : null,
+						integration?.capabilities.meteredLimits === true
+							? unitsCard(h, model, live, isAdmin)
+							: null,
+						integration?.capabilities.impersonation === true && isAdmin
+							? impersonationCard(h, model, nowMs)
+							: null,
 						mappingCard(h, provider),
 						connectionCard(h, model, live, isAdmin),
 						isAdmin ? dangerZone(h, provider) : null,

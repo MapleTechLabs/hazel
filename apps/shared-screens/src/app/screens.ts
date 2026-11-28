@@ -21,6 +21,7 @@ import { HostedHomePage } from "../org/hosted"
 import { moreHrefsOf } from "../org/pages/more/hrefs"
 import { MorePage } from "../org/pages/more/MorePage"
 import { ProfilePage } from "../org/pages/profile/ProfilePage"
+import { OverviewPage as CustomersOverviewPage } from "../customers/pages/OverviewPage"
 import { GeneralPage } from "../settings/pages/general/GeneralPage"
 import { InvitationsPage } from "../settings/pages/invitations/InvitationsPage"
 import { TeamPage } from "../settings/pages/team/TeamPage"
@@ -92,6 +93,7 @@ declare const screenParts: readonly [
 	ReturnType<typeof ChannelDetails<never>>,
 	ReturnType<typeof OverviewPage<never>>,
 	ReturnType<typeof ConnectPage<never>>,
+	ReturnType<typeof CustomersOverviewPage<never>>,
 ]
 
 interface Entry<Tag extends RouteTag> {
@@ -226,6 +228,13 @@ export const screens: Registry = {
 		framed: true,
 		screen: (h, { key, route, session }) =>
 			ConnectPage(h, { key, props: { channelId: route.channelId, session } }),
+	},
+	// Customers Overview (PK1), as the web frames it; the other customers pages are desk-first.
+	CustomersOverview: {
+		title: "Overview",
+		framed: true,
+		screen: (h, { key, session, nowMs }) =>
+			CustomersOverviewPage(h, { key, props: { session, isMobile: true, nowMs } }),
 	},
 	ChatFiles: { title: "Files" },
 	ChatFilesMedia: { title: "Media" },

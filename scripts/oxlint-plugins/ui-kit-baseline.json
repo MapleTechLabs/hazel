@@ -3,9 +3,7 @@
 		"apps/web-foldkit/src/core/components/ui/choice-box.styles.ts": 2,
 		"apps/web-foldkit/src/core/components/ui/dropdown.styles.ts": 1
 	},
-	"no-arbitrary-text-size": {
-		"apps/web-foldkit/src/page/my-settings/appearance/cards.ts": 2
-	},
+	"no-arbitrary-text-size": {},
 	"no-kit-styles-in-pages": {
 		"apps/web-foldkit/src/overlay/toaster.ts": 1
 	},
@@ -19,12 +17,8 @@
 		"apps/web-foldkit/src/page/settings/chat-sync/providers.ts": 2
 	},
 	"no-raw-control": {
-		"apps/web-foldkit/src/composer/view.ts": 1,
 		"apps/web-foldkit/src/emoji-picker/view.ts": 1,
-		"apps/web-foldkit/src/overlay/modal/bot-avatar-upload.ts": 1,
-		"apps/web-foldkit/src/page/my-settings/profile/avatar-view.ts": 1,
-		"apps/web-foldkit/src/page/settings/custom-emojis/view.ts": 1,
-		"apps/web-foldkit/src/page/settings/general/view.ts": 1
+		"apps/web-foldkit/src/page/my-settings/profile/avatar-view.ts": 1
 	},
 	"no-raw-heading": {},
 	"no-raw-shadow": {},

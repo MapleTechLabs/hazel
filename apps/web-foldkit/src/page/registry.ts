@@ -44,11 +44,7 @@ export const areas: ReadonlyArray<Lazy.LazyArea<AreaPage>> = [
 		AppRoute.isAnyOf(["ChannelSettingsIntegrations"]),
 		() => import("./channel-settings/pages"),
 	),
-	Lazy.lazyArea(
-		"Onboarding",
-		AppRoute.isAnyOf(["Onboarding"]),
-		() => import("./onboarding/pages"),
-	),
+	Lazy.lazyArea("Onboarding", AppRoute.isAnyOf(["Onboarding"]), () => import("./onboarding/pages")),
 ]
 
 type Page = (typeof pages)[number]

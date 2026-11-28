@@ -21,7 +21,14 @@ import { Cause, Effect, Layer, Match, Result, Schema, Stream } from "effect"
 import { Navigate, ShowToast } from "../../../../app/requests"
 import { withData } from "../../../../app/live"
 import { Session } from "../../../../app/session"
-import { CommonReason, commonCopy, copyOf, errorToast, reasonOf, successToast } from "../../../../modals/feedback"
+import {
+	CommonReason,
+	commonCopy,
+	copyOf,
+	errorToast,
+	reasonOf,
+	successToast,
+} from "../../../../modals/feedback"
 import { modalServices } from "../../../../modals/services"
 import { formatCount, formatMoney } from "../../../data/format"
 import { providerOf } from "../../../data/providers"
@@ -157,7 +164,11 @@ export const UnmatchedMessage = UiSchema.TaggedEnum({
 		recordId: CustomerUnmatchedRecordId,
 		ignoredRecordIds: Schema.Array(CustomerUnmatchedRecordId),
 	},
-	FailedRecordAction: { recordId: CustomerUnmatchedRecordId, action: RecordAction, reason: RecordActionFailure },
+	FailedRecordAction: {
+		recordId: CustomerUnmatchedRecordId,
+		action: RecordAction,
+		reason: RecordActionFailure,
+	},
 	/** A bulk link or ignore: every record settled, some may have failed. */
 	CompletedBulkAction: {
 		action: RecordAction,
@@ -173,7 +184,9 @@ const M = UnmatchedMessage
 // COMMANDS
 
 /** An action's outcome for one record: its answer, or why it failed. */
-const resultOf = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<Result.Result<A, RecordActionFailure>, never, R> =>
+const resultOf = <A, E, R>(
+	effect: Effect.Effect<A, E, R>,
+): Effect.Effect<Result.Result<A, RecordActionFailure>, never, R> =>
 	effect.pipe(
 		Effect.map((answer) => Result.succeed(answer)),
 		Effect.catchCause((cause) => {
@@ -217,24 +230,36 @@ export class FetchRecords extends Command.Service<FetchRecords>()("hazel/unmatch
 				),
 				// BOUNDARY: a failed page reads as its common reason.
 				Effect.catchCause((cause) =>
-					Effect.succeed(M.FailedFetchRecords({ status, isMore: cursor !== null, reason: reasonOf(cause) })),
+					Effect.succeed(
+						M.FailedFetchRecords({ status, isMore: cursor !== null, reason: reasonOf(cause) }),
+					),
 				),
 			)
 		}),
 	)
 }
 
-export class FetchIgnoreRules extends Command.Service<FetchIgnoreRules>()("hazel/unmatched/FetchIgnoreRules", {
-	args: { organizationId: OrganizationId },
-	success: UnmatchedMessage,
-}) {
+export class FetchIgnoreRules extends Command.Service<FetchIgnoreRules>()(
+	"hazel/unmatched/FetchIgnoreRules",
+	{
+		args: { organizationId: OrganizationId },
+		success: UnmatchedMessage,
+	},
+) {
 	static readonly layer = this.toLayer(
-		Effect.map(modalServices, ({ run }) => ({ organizationId }) =>
-			run(rpcCall((rpc) => rpc("customers.ignoreRules.list", { organizationId }))).pipe(
-				Effect.map(({ items }) => M.SucceededFetchIgnoreRules({ rules: items.map(toIgnoreRuleRow) })),
-				// BOUNDARY: a failed list reads as its common reason.
-				Effect.catchCause((cause) => Effect.succeed(M.FailedFetchIgnoreRules({ reason: reasonOf(cause) }))),
-			),
+		Effect.map(
+			modalServices,
+			({ run }) =>
+				({ organizationId }) =>
+					run(rpcCall((rpc) => rpc("customers.ignoreRules.list", { organizationId }))).pipe(
+						Effect.map(({ items }) =>
+							M.SucceededFetchIgnoreRules({ rules: items.map(toIgnoreRuleRow) }),
+						),
+						// BOUNDARY: a failed list reads as its common reason.
+						Effect.catchCause((cause) =>
+							Effect.succeed(M.FailedFetchIgnoreRules({ reason: reasonOf(cause) })),
+						),
+					),
 		),
 	)
 }
@@ -246,14 +271,25 @@ const recordSettled = (recordId: CustomerUnmatchedRecordId, action: RecordAction
 	})
 
 export class LinkRecord extends Command.Service<LinkRecord>()("hazel/unmatched/LinkRecord", {
-	args: { organizationId: OrganizationId, recordId: CustomerUnmatchedRecordId, accountId: CustomerAccountId },
+	args: {
+		organizationId: OrganizationId,
+		recordId: CustomerUnmatchedRecordId,
+		accountId: CustomerAccountId,
+	},
 	success: UnmatchedMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(modalServices, ({ run }) => ({ organizationId, recordId, accountId }) =>
-			resultOf(run(rpcCall((rpc) => rpc("customers.unmatched.link", { organizationId, recordId, accountId })))).pipe(
-				Effect.map(recordSettled(recordId, "link")),
-			),
+		Effect.map(
+			modalServices,
+			({ run }) =>
+				({ organizationId, recordId, accountId }) =>
+					resultOf(
+						run(
+							rpcCall((rpc) =>
+								rpc("customers.unmatched.link", { organizationId, recordId, accountId }),
+							),
+						),
+					).pipe(Effect.map(recordSettled(recordId, "link"))),
 		),
 	)
 }
@@ -263,10 +299,17 @@ export class CreateAccount extends Command.Service<CreateAccount>()("hazel/unmat
 	success: UnmatchedMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(modalServices, ({ run }) => ({ organizationId, recordId }) =>
-			resultOf(run(rpcCall((rpc) => rpc("customers.unmatched.createAccount", { organizationId, recordId })))).pipe(
-				Effect.map(recordSettled(recordId, "create")),
-			),
+		Effect.map(
+			modalServices,
+			({ run }) =>
+				({ organizationId, recordId }) =>
+					resultOf(
+						run(
+							rpcCall((rpc) =>
+								rpc("customers.unmatched.createAccount", { organizationId, recordId }),
+							),
+						),
+					).pipe(Effect.map(recordSettled(recordId, "create"))),
 		),
 	)
 }
@@ -275,31 +318,44 @@ const IgnoreRule = Schema.Struct({ field: Customers.IgnoreRuleField, pattern: Sc
 
 /** With `rule`, every future record matching it is ignored too. */
 export class IgnoreRecord extends Command.Service<IgnoreRecord>()("hazel/unmatched/IgnoreRecord", {
-	args: { organizationId: OrganizationId, recordId: CustomerUnmatchedRecordId, rule: Schema.NullOr(IgnoreRule) },
+	args: {
+		organizationId: OrganizationId,
+		recordId: CustomerUnmatchedRecordId,
+		rule: Schema.NullOr(IgnoreRule),
+	},
 	success: UnmatchedMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(modalServices, ({ run }) => ({ organizationId, recordId, rule }) =>
-			resultOf(
-				run(
-					rpcCall((rpc) =>
-						rpc(
-							"customers.unmatched.ignore",
-							rule === null ? { organizationId, recordId } : { organizationId, recordId, rule },
+		Effect.map(
+			modalServices,
+			({ run }) =>
+				({ organizationId, recordId, rule }) =>
+					resultOf(
+						run(
+							rpcCall((rpc) =>
+								rpc(
+									"customers.unmatched.ignore",
+									rule === null
+										? { organizationId, recordId }
+										: { organizationId, recordId, rule },
+								),
+							),
+						),
+					).pipe(
+						Effect.map(
+							Result.match({
+								onSuccess: ({ data }) =>
+									rule === null
+										? M.SucceededRecordAction({ recordId, action: "ignore" })
+										: M.SucceededIgnoreWithRule({
+												recordId,
+												ignoredRecordIds: data.ignoredRecordIds,
+											}),
+								onFailure: (reason) =>
+									M.FailedRecordAction({ recordId, action: "ignore", reason }),
+							}),
 						),
 					),
-				),
-			).pipe(
-				Effect.map(
-					Result.match({
-						onSuccess: ({ data }) =>
-							rule === null
-								? M.SucceededRecordAction({ recordId, action: "ignore" })
-								: M.SucceededIgnoreWithRule({ recordId, ignoredRecordIds: data.ignoredRecordIds }),
-						onFailure: (reason) => M.FailedRecordAction({ recordId, action: "ignore", reason }),
-					}),
-				),
-			),
 		),
 	)
 }
@@ -321,7 +377,9 @@ const bulk = <A>(
 		Effect.map((results) =>
 			M.CompletedBulkAction({
 				action,
-				succeeded: results.filter(({ result }) => Result.isSuccess(result)).map(({ recordId }) => recordId),
+				succeeded: results
+					.filter(({ result }) => Result.isSuccess(result))
+					.map(({ recordId }) => recordId),
 				failed: results.flatMap(({ recordId, result }) =>
 					Result.isFailure(result) ? [{ recordId, reason: result.failure }] : [],
 				),
@@ -332,19 +390,28 @@ const bulk = <A>(
 export class LinkRecords extends Command.Service<LinkRecords>()("hazel/unmatched/LinkRecords", {
 	args: {
 		organizationId: OrganizationId,
-		links: Schema.Array(Schema.Struct({ recordId: CustomerUnmatchedRecordId, accountId: CustomerAccountId })),
+		links: Schema.Array(
+			Schema.Struct({ recordId: CustomerUnmatchedRecordId, accountId: CustomerAccountId }),
+		),
 	},
 	success: UnmatchedMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(modalServices, ({ run }) => ({ organizationId, links }) =>
-			bulk(
-				"link",
-				links,
-				(item) => item.recordId,
-				({ recordId, accountId }) =>
-					run(rpcCall((rpc) => rpc("customers.unmatched.link", { organizationId, recordId, accountId }))),
-			),
+		Effect.map(
+			modalServices,
+			({ run }) =>
+				({ organizationId, links }) =>
+					bulk(
+						"link",
+						links,
+						(item) => item.recordId,
+						({ recordId, accountId }) =>
+							run(
+								rpcCall((rpc) =>
+									rpc("customers.unmatched.link", { organizationId, recordId, accountId }),
+								),
+							),
+					),
 		),
 	)
 }
@@ -354,30 +421,50 @@ export class IgnoreRecords extends Command.Service<IgnoreRecords>()("hazel/unmat
 	success: UnmatchedMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(modalServices, ({ run }) => ({ organizationId, recordIds }) =>
-			bulk(
-				"ignore",
-				recordIds,
-				(recordId) => recordId,
-				(recordId) => run(rpcCall((rpc) => rpc("customers.unmatched.ignore", { organizationId, recordId }))),
-			),
+		Effect.map(
+			modalServices,
+			({ run }) =>
+				({ organizationId, recordIds }) =>
+					bulk(
+						"ignore",
+						recordIds,
+						(recordId) => recordId,
+						(recordId) =>
+							run(
+								rpcCall((rpc) =>
+									rpc("customers.unmatched.ignore", { organizationId, recordId }),
+								),
+							),
+					),
 		),
 	)
 }
 
-export class DeleteIgnoreRule extends Command.Service<DeleteIgnoreRule>()("hazel/unmatched/DeleteIgnoreRule", {
-	args: { organizationId: OrganizationId, ruleId: CustomerIgnoreRuleId },
-	success: UnmatchedMessage,
-}) {
+export class DeleteIgnoreRule extends Command.Service<DeleteIgnoreRule>()(
+	"hazel/unmatched/DeleteIgnoreRule",
+	{
+		args: { organizationId: OrganizationId, ruleId: CustomerIgnoreRuleId },
+		success: UnmatchedMessage,
+	},
+) {
 	static readonly layer = this.toLayer(
-		Effect.map(modalServices, ({ run }) => ({ organizationId, ruleId }) =>
-			run(rpcCall((rpc) => rpc("customers.ignoreRule.delete", { organizationId, ruleId }))).pipe(
-				Effect.as(M.SucceededDeleteRule({ ruleId })),
-				// Already gone is what the delete wanted.
-				Effect.catchTag("CustomersNotFoundError", () => Effect.succeed(M.SucceededDeleteRule({ ruleId }))),
-				// BOUNDARY: the rest reads as its common reason.
-				Effect.catchCause((cause) => Effect.succeed(M.FailedDeleteRule({ ruleId, reason: reasonOf(cause) }))),
-			),
+		Effect.map(
+			modalServices,
+			({ run }) =>
+				({ organizationId, ruleId }) =>
+					run(
+						rpcCall((rpc) => rpc("customers.ignoreRule.delete", { organizationId, ruleId })),
+					).pipe(
+						Effect.as(M.SucceededDeleteRule({ ruleId })),
+						// Already gone is what the delete wanted.
+						Effect.catchTag("CustomersNotFoundError", () =>
+							Effect.succeed(M.SucceededDeleteRule({ ruleId })),
+						),
+						// BOUNDARY: the rest reads as its common reason.
+						Effect.catchCause((cause) =>
+							Effect.succeed(M.FailedDeleteRule({ ruleId, reason: reasonOf(cause) })),
+						),
+					),
 		),
 	)
 }
@@ -442,10 +529,16 @@ const listOf = (model: UnmatchedModel, status: RecordStatus): Records =>
 const withList = (model: UnmatchedModel, status: RecordStatus, list: Records): UnmatchedModel =>
 	status === "open" ? { ...model, open: list } : { ...model, ignored: list }
 
-const mapItems = (records: Records, f: (items: ReadonlyArray<RecordRow>) => ReadonlyArray<RecordRow>): Records =>
-	records._tag === "Loaded" ? { ...records, data: { ...records.data, items: f(records.data.items) } } : records
+const mapItems = (
+	records: Records,
+	f: (items: ReadonlyArray<RecordRow>) => ReadonlyArray<RecordRow>,
+): Records =>
+	records._tag === "Loaded"
+		? { ...records, data: { ...records.data, items: f(records.data.items) } }
+		: records
 
-const dataOf = (records: Records): RecordList | undefined => (records._tag === "Loaded" ? records.data : undefined)
+const dataOf = (records: Records): RecordList | undefined =>
+	records._tag === "Loaded" ? records.data : undefined
 
 /** A page from the server, less what is resolved here meanwhile; "Load more" appends new rows only. */
 const receivedPage = (
@@ -494,21 +587,30 @@ const takeOff = (model: UnmatchedModel, record: RecordRow, action: RecordAction)
 })
 
 /** The action failed: the record is open again. */
-const putBack = (model: UnmatchedModel, recordId: CustomerUnmatchedRecordId, action: RecordAction): UnmatchedModel => {
+const putBack = (
+	model: UnmatchedModel,
+	recordId: CustomerUnmatchedRecordId,
+	action: RecordAction,
+): UnmatchedModel => {
 	const record = model.inFlight.find((row) => row.id === recordId)
 	if (record === undefined) return model
 	return {
 		...model,
 		open: mapItems(model.open, (items) => [...items, record]),
 		ignored:
-			action === "ignore" ? mapItems(model.ignored, (items) => items.filter((row) => row.id !== recordId)) : model.ignored,
+			action === "ignore"
+				? mapItems(model.ignored, (items) => items.filter((row) => row.id !== recordId))
+				: model.ignored,
 		openCount: model.openCount + 1,
 		inFlight: model.inFlight.filter((row) => row.id !== recordId),
 	}
 }
 
 /** The server resolved them: no longer in flight, and no longer open there either. */
-const settled = (model: UnmatchedModel, recordIds: ReadonlyArray<CustomerUnmatchedRecordId>): UnmatchedModel => ({
+const settled = (
+	model: UnmatchedModel,
+	recordIds: ReadonlyArray<CustomerUnmatchedRecordId>,
+): UnmatchedModel => ({
 	...model,
 	inFlight: model.inFlight.filter((row) => !recordIds.includes(row.id)),
 	resolvedSincePage: model.resolvedSincePage + recordIds.length,
@@ -523,10 +625,14 @@ const act = (
 ): Step => {
 	const organizationId = adminOrganizationOf($.props.session)
 	const record = recordById($.model, recordId)
-	const command = organizationId === null || record === undefined ? undefined : toCommand(organizationId, record)
+	const command =
+		organizationId === null || record === undefined ? undefined : toCommand(organizationId, record)
 	if (record === undefined || command === undefined) return $.model
 	const next = takeOff($.model, record, action)
-	return $.set({ ...next, linkSearch: next.linkSearch?.recordId === recordId ? null : next.linkSearch }).run(command)
+	return $.set({
+		...next,
+		linkSearch: next.linkSearch?.recordId === recordId ? null : next.linkSearch,
+	}).run(command)
 }
 
 const link = ($: Update, recordId: CustomerUnmatchedRecordId, accountId: CustomerAccountId | null): Step =>
@@ -550,14 +656,20 @@ const ignore = ($: Update, recordId: CustomerUnmatchedRecordId, key: string): St
 		const pattern = ignorePatternsOf(record).find((option) => option.key === key)
 		return pattern === undefined
 			? undefined
-			: IgnoreRecord.make({ organizationId, recordId, rule: { field: pattern.field, pattern: pattern.pattern } })
+			: IgnoreRecord.make({
+					organizationId,
+					recordId,
+					rule: { field: pattern.field, pattern: pattern.pattern },
+				})
 	})
 
 /** Links each record to its suggestion in one Command (no bulk RPC: one call per record). */
 const linkAll = ($: Update, records: ReadonlyArray<RecordRow>): Step => {
 	const organizationId = adminOrganizationOf($.props.session)
 	const links = records.flatMap((record) =>
-		record.suggestedAccountId === null ? [] : [{ recordId: record.id, accountId: record.suggestedAccountId }],
+		record.suggestedAccountId === null
+			? []
+			: [{ recordId: record.id, accountId: record.suggestedAccountId }],
 	)
 	if (organizationId === null || links.length === 0) return $.model
 	const suggested = records.filter((record) => record.suggestedAccountId !== null)
@@ -614,9 +726,12 @@ export const UnmatchedPageNoDeps = UnmatchedDef.make({
 			}),
 		FailedFetchRecords: ($, { status, isMore, reason }) =>
 			isMore
-				? $.evolve({ loadingMore: () => null }).run(ShowToast.make({ toast: errorToast(commonCopy(reason)) }))
+				? $.evolve({ loadingMore: () => null }).run(
+						ShowToast.make({ toast: errorToast(commonCopy(reason)) }),
+					)
 				: $.set(withList($.model, status, { _tag: "Failed", reason })),
-		SucceededFetchIgnoreRules: ($, { rules }) => $.evolve({ rules: () => ({ _tag: "Loaded", data: rules }) }),
+		SucceededFetchIgnoreRules: ($, { rules }) =>
+			$.evolve({ rules: () => ({ _tag: "Loaded", data: rules }) }),
 		FailedFetchIgnoreRules: ($, { reason }) => $.evolve({ rules: () => ({ _tag: "Failed", reason }) }),
 		PressedRetry: ($) => fetchAll($, adminOrganizationOf($.props.session)),
 		PressedLoadMore: ($, { status }) => loadMore($, status),
@@ -624,22 +739,29 @@ export const UnmatchedPageNoDeps = UnmatchedDef.make({
 			$.props.session.orgSlug === null
 				? $.model
 				: $.run(
-						Navigate.make({ href: `/${$.props.session.orgSlug}/customers/settings/sources`, replace: false }),
+						Navigate.make({
+							href: `/${$.props.session.orgSlug}/customers/settings/sources`,
+							replace: false,
+						}),
 					),
 
 		PickedTab: ($, { id }) => (isTab(id) ? $.evolve({ tab: () => id, selected: () => [] }) : $.model),
-		ChangedSearch: ($, { payload }) => $.set(searched($.model, TextField.changed($.model.search, payload))),
+		ChangedSearch: ($, { payload }) =>
+			$.set(searched($.model, TextField.changed($.model.search, payload))),
 		PressedClearSearch: ($) => $.set(searched($.model, TextField.set($.model.search, ""))),
 		SelectedSort: ($, { id }) => (isSort(id) ? $.evolve({ sort: () => id }) : $.model),
 
 		ToggledRecord: ($, { recordId, isSelected }) =>
 			$.evolve({
 				selected: (ids) =>
-					isSelected ? [...ids.filter((id) => id !== recordId), recordId] : ids.filter((id) => id !== recordId),
+					isSelected
+						? [...ids.filter((id) => id !== recordId), recordId]
+						: ids.filter((id) => id !== recordId),
 			}),
 		ToggledAllRecords: ($, { isSelected }) =>
 			$.evolve({
-				selected: () => (isSelected ? visibleRecords(stateOf($.model)).map((record) => record.id) : []),
+				selected: () =>
+					isSelected ? visibleRecords(stateOf($.model)).map((record) => record.id) : [],
 			}),
 		ClearedSelection: ($) => $.evolve({ selected: () => [] }),
 		PressedLinkHighConfidence: ($) => linkAll($, highConfidenceRecords($.model)),
@@ -649,10 +771,12 @@ export const UnmatchedPageNoDeps = UnmatchedDef.make({
 		PressedLinkSuggested: ($, { recordId }) =>
 			link($, recordId, recordById($.model, recordId)?.suggestedAccountId ?? null),
 		PressedCreateAccount: ($, { recordId }) => createAccount($, recordId),
-		SelectedRowMenu: ($, { recordId, id }) => (id === CREATE_KEY ? createAccount($, recordId) : ignore($, recordId, id)),
+		SelectedRowMenu: ($, { recordId, id }) =>
+			id === CREATE_KEY ? createAccount($, recordId) : ignore($, recordId, id),
 		PressedLinkTo: ($, { recordId }) =>
 			$.evolve({
-				linkSearch: (search) => (search?.recordId === recordId ? null : { recordId, query: TextField.empty }),
+				linkSearch: (search) =>
+					search?.recordId === recordId ? null : { recordId, query: TextField.empty },
 			}),
 		DismissedLinkTo: ($) => $.evolve({ linkSearch: () => null }),
 		ChangedLinkQuery: ($, { payload }) =>
@@ -665,8 +789,11 @@ export const UnmatchedPageNoDeps = UnmatchedDef.make({
 			const first =
 				record === undefined
 					? undefined
-					: linkCandidates($.model.accounts ?? [], $.model.linkSearch?.query.text ?? "", record.suggestedAccountId)
-							.matches[0]
+					: linkCandidates(
+							$.model.accounts ?? [],
+							$.model.linkSearch?.query.text ?? "",
+							record.suggestedAccountId,
+						).matches[0]
 			return first === undefined ? $.model : link($, recordId, first.id)
 		},
 		PickedLinkAccount: ($, { recordId, accountId }) => link($, recordId, accountId),
@@ -676,7 +803,10 @@ export const UnmatchedPageNoDeps = UnmatchedDef.make({
 			const rule = rules._tag === "Loaded" ? rules.data.find((row) => row.id === ruleId) : undefined
 			if (organizationId === null || rule === undefined || rules._tag !== "Loaded") return $.model
 			return $.evolve({
-				rules: () => ({ _tag: "Loaded" as const, data: rules.data.filter((row) => row.id !== ruleId) }),
+				rules: () => ({
+					_tag: "Loaded" as const,
+					data: rules.data.filter((row) => row.id !== ruleId),
+				}),
 				deletedRules: (rows) => [...rows, rule],
 			}).run(DeleteIgnoreRule.make({ organizationId, ruleId }))
 		},
@@ -703,7 +833,8 @@ export const UnmatchedPageNoDeps = UnmatchedDef.make({
 							NotFound: { title, description: "The record or the account no longer exists." },
 							Invalid: {
 								title,
-								description: "The account was deleted, or the record was resolved in the meantime.",
+								description:
+									"The account was deleted, or the record was resolved in the meantime.",
 							},
 						}),
 					),
@@ -735,7 +866,9 @@ export const UnmatchedPageNoDeps = UnmatchedDef.make({
 			const rules = $.model.rules
 			return $.evolve({
 				rules: () =>
-					rule === undefined || rules._tag !== "Loaded" ? rules : { _tag: "Loaded" as const, data: [...rules.data, rule] },
+					rule === undefined || rules._tag !== "Loaded"
+						? rules
+						: { _tag: "Loaded" as const, data: [...rules.data, rule] },
 				deletedRules: (rows) => rows.filter((row) => row.id !== ruleId),
 			}).run(ShowToast.make({ toast: errorToast(commonCopy(reason)) }))
 		},
@@ -752,7 +885,9 @@ export const UnmatchedPageNoDeps = UnmatchedDef.make({
 				org === null
 					? Stream.empty
 					: withData((data) =>
-							makeCustomerQueries(data).accountsStream(org, (accounts) => M.UpdatedAccounts({ accounts })),
+							makeCustomerQueries(data).accountsStream(org, (accounts) =>
+								M.UpdatedAccounts({ accounts }),
+							),
 						),
 			),
 		]
@@ -776,7 +911,10 @@ const VALUE_SUFFIX = {
 	invoice: "due",
 } as const satisfies Record<Customers.UnmatchedEntityType, string>
 
-const CONFIDENCE_LABEL = { high: "High", medium: "Medium", low: "Low" } as const satisfies Record<Confidence, string>
+const CONFIDENCE_LABEL = { high: "High", medium: "Medium", low: "Low" } as const satisfies Record<
+	Confidence,
+	string
+>
 const CONFIDENCE_TONE = { high: "success", medium: "warning", low: "neutral" } as const satisfies Record<
 	Confidence,
 	BadgeTone
@@ -877,15 +1015,13 @@ const sourceCell = (h: H, record: RecordRow) => {
 		.align("center")
 		.children(
 			sourceMark(h, record.provider),
-			h.stack
-				.density("tight")
-				.children(
-					h.text.strong().truncate().children(record.label),
-					details.length === 0
-						? null
-						: // HAZEL-GAP(pk10-mono-caption): today the ids are a 12px monospace line; `code` draws at body size.
-							h.text.role("caption").tone("muted").truncate().children(details.join(" · ")),
-				),
+			h.stack.density("tight").children(
+				h.text.strong().truncate().children(record.label),
+				details.length === 0
+					? null
+					: // HAZEL-GAP(pk10-mono-caption): today the ids are a 12px monospace line; `code` draws at body size.
+						h.text.role("caption").tone("muted").truncate().children(details.join(" · ")),
+			),
 		)
 }
 
@@ -906,7 +1042,11 @@ const valueCell = (h: H, record: RecordRow) => {
 				detail === null ? null : h.text.role("caption").tone("muted").children(detail),
 			)
 	if (record.valueMinor !== null)
-		return line(formatMoney(record.valueMinor, record.currency ?? undefined), VALUE_SUFFIX[record.entityType], null)
+		return line(
+			formatMoney(record.valueMinor, record.currency ?? undefined),
+			VALUE_SUFFIX[record.entityType],
+			null,
+		)
 	if (record.eventCount30d !== null) return line(formatCount(record.eventCount30d), "events", "30d")
 	return h.text.tone("muted").children("—")
 }
@@ -922,27 +1062,25 @@ const suggestionCell = (h: H, record: RecordRow, account: AccountRow | undefined
 		.align("start")
 		.children(
 			companyLogo(h, { name: account.name, logoUrl: account.logoUrl, size: "xs" }),
-			h.stack
-				.density("tight")
-				.children(
-					h.stack
-						.axis("horizontal")
-						.density("compact")
-						.align("center")
-						.children(
-							h.text.strong().truncate().children(account.name),
-							h.badge
-								.tone(CONFIDENCE_TONE[confidence])
-								.size("small")
-								.pill()
-								.label(
-									record.confidence === null
-										? CONFIDENCE_LABEL[confidence]
-										: `${CONFIDENCE_LABEL[confidence]} · ${Math.round(record.confidence * 100)}%`,
-								),
-						),
-					reason,
-				),
+			h.stack.density("tight").children(
+				h.stack
+					.axis("horizontal")
+					.density("compact")
+					.align("center")
+					.children(
+						h.text.strong().truncate().children(account.name),
+						h.badge
+							.tone(CONFIDENCE_TONE[confidence])
+							.size("small")
+							.pill()
+							.label(
+								record.confidence === null
+									? CONFIDENCE_LABEL[confidence]
+									: `${CONFIDENCE_LABEL[confidence]} · ${Math.round(record.confidence * 100)}%`,
+							),
+					),
+				reason,
+			),
 		)
 }
 
@@ -994,8 +1132,20 @@ const linkTo = (h: H, model: UnmatchedModel, record: RecordRow) => {
 										.title(account.name)
 										.subtitle(account.domain ?? undefined)
 										.shortcut(index === 0 ? "Enter" : undefined)
-										.leading(companyLogo(h, { name: account.name, logoUrl: account.logoUrl, size: "xs" }))
-										.on("press", M.PickedLinkAccount({ recordId: record.id, accountId: account.id })),
+										.leading(
+											companyLogo(h, {
+												name: account.name,
+												logoUrl: account.logoUrl,
+												size: "xs",
+											}),
+										)
+										.on(
+											"press",
+											M.PickedLinkAccount({
+												recordId: record.id,
+												accountId: account.id,
+											}),
+										),
 								)),
 						record.entityType === "account"
 							? h.item
@@ -1034,7 +1184,9 @@ const rowActions = (h: H, model: UnmatchedModel, record: RecordRow) =>
 			h.menu
 				.label("More actions")
 				.entries(rowMenuEntries(record))
-				.trigger(h.button.label("More actions").icon("dots").variant("ghost").size("xsmall").iconOnly())
+				.trigger(
+					h.button.label("More actions").icon("dots").variant("ghost").size("xsmall").iconOnly(),
+				)
 				.on("select", ({ id }) => M.SelectedRowMenu({ recordId: record.id, id })),
 		)
 
@@ -1044,7 +1196,8 @@ const rowActions = (h: H, model: UnmatchedModel, record: RecordRow) =>
 const moneyTotal = (records: RecordGroup["records"]): string | null => {
 	const totals = new Map<string | null, number>()
 	for (const record of records)
-		if (record.valueMinor !== null) totals.set(record.currency, (totals.get(record.currency) ?? 0) + record.valueMinor)
+		if (record.valueMinor !== null)
+			totals.set(record.currency, (totals.get(record.currency) ?? 0) + record.valueMinor)
 	return totals.size === 0
 		? null
 		: [...totals].map(([currency, minor]) => formatMoney(minor, currency ?? undefined)).join(" + ")
@@ -1100,7 +1253,9 @@ const recordsTable = (
 					.key(record.id)
 					.title(record.label)
 					.selected(model.selected.includes(record.id))
-					.on("select", ({ selected }) => M.ToggledRecord({ recordId: record.id, isSelected: selected }))
+					.on("select", ({ selected }) =>
+						M.ToggledRecord({ recordId: record.id, isSelected: selected }),
+					)
 					.children(
 						cell("record", sourceCell(h, record)),
 						cell("value", valueCell(h, record)),
@@ -1119,14 +1274,21 @@ const recordsTable = (
 
 const failure = (h: H, reason: CommonReason) => {
 	const copy = commonCopy(reason)
-	return h.frame.key("failed").children(
-		h.emptyState
-			.title(copy.title)
-			.description(copy.description)
-			.action(
-				h.button.label("Try again").icon("refresh").variant("outline").size("small").on("press", M.PressedRetry()),
-			),
-	)
+	return h.frame
+		.key("failed")
+		.children(
+			h.emptyState
+				.title(copy.title)
+				.description(copy.description)
+				.action(
+					h.button
+						.label("Try again")
+						.icon("refresh")
+						.variant("outline")
+						.size("small")
+						.on("press", M.PressedRetry()),
+				),
+		)
 }
 
 const framedEmpty = (h: H, key: string, title: string, description: string, icon?: "check" | "lock") =>
@@ -1145,18 +1307,16 @@ const listState = (h: H, records: Records, ready: (list: RecordList) => Readonly
 const loadMoreRow = (h: H, model: UnmatchedModel, status: RecordStatus, list: RecordList) =>
 	list.nextCursor === null
 		? null
-		: h.stack
-				.axis("horizontal")
-				.children(
-					h.spacer,
-					h.button
-						.label("Load more")
-						.variant("ghost")
-						.size("xsmall")
-						.loading(model.loadingMore === status)
-						.on("press", M.PressedLoadMore({ status })),
-					h.spacer,
-				)
+		: h.stack.axis("horizontal").children(
+				h.spacer,
+				h.button
+					.label("Load more")
+					.variant("ghost")
+					.size("xsmall")
+					.loading(model.loadingMore === status)
+					.on("press", M.PressedLoadMore({ status })),
+				h.spacer,
+			)
 
 const noMatches = (h: H) =>
 	noResultsState(h, {
@@ -1248,20 +1408,29 @@ const ruleRow = (h: H, rule: IgnoreRuleRow, isAdmin: boolean) =>
 
 const rulesSection = (h: H, model: UnmatchedModel, isAdmin: boolean) =>
 	h.frame.key("rules").children(
-		h.stack.density("tight").children(
-			h.heading.level("2").children("Ignore rules"),
-			h.text
-				.role("caption")
-				.tone("muted")
-				.children("Every future record matching a rule is ignored on sync. Patterns use * as a wildcard."),
-		),
+		h.stack
+			.density("tight")
+			.children(
+				h.heading.level("2").children("Ignore rules"),
+				h.text
+					.role("caption")
+					.tone("muted")
+					.children(
+						"Every future record matching a rule is ignored on sync. Patterns use * as a wildcard.",
+					),
+			),
 		Match.value(model.rules).pipe(
 			Match.tag("Loaded", ({ data }) =>
 				data.length === 0
-					? h.text.role("label").tone("muted").children("No rules yet. A record's ⋯ menu ignores every record like it.")
+					? h.text
+							.role("label")
+							.tone("muted")
+							.children("No rules yet. A record's ⋯ menu ignores every record like it.")
 					: h.stack.density("tight").children(...data.map((rule) => ruleRow(h, rule, isAdmin))),
 			),
-			Match.tag("Failed", () => h.text.role("label").tone("muted").children("Couldn't load the rules.")),
+			Match.tag("Failed", () =>
+				h.text.role("label").tone("muted").children("Couldn't load the rules."),
+			),
 			Match.orElse(() => h.progress.style("spinner").label("Loading…")),
 		),
 	)

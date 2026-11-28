@@ -113,7 +113,9 @@ describe("Support inbox", () => {
 		expect(current(s)).toBe("Account 1: Issue 1")
 		s.resolve(UpdateIssue, M.SucceededIssueAction({ issueId: issueId(2), action: "file" }))
 			.expectExact(
-				ShowToast.make({ toast: { intent: "success", title: "Filed as not support", description: "Issue 2" } }),
+				ShowToast.make({
+					toast: { intent: "success", title: "Filed as not support", description: "Issue 2" },
+				}),
 			)
 			.resolve(ShowToast, Component.noop)
 	})
@@ -131,7 +133,10 @@ describe("Support inbox", () => {
 					status: "closed",
 				}),
 			)
-			.resolve(UpdateIssue, M.FailedIssueAction({ issueId: issueId(1), action: "close", reason: "NotFound" }))
+			.resolve(
+				UpdateIssue,
+				M.FailedIssueAction({ issueId: issueId(1), action: "close", reason: "NotFound" }),
+			)
 			.expectExact(
 				ShowToast.make({
 					toast: {

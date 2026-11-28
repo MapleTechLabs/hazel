@@ -112,7 +112,13 @@ const tabOfRow = (row: ViewRow): ViewTab => ({
 
 /** Every tab, in order: Current, the synced views (or the built-ins until they sync), then All. */
 export const viewTabsOf = (views: ReadonlyArray<ViewRow> | null): ReadonlyArray<ViewTab> => [
-	{ key: null, name: "Current customers", draft: CURRENT_DRAFT, row: null, look: lookOf(CURRENT_KEY, null) },
+	{
+		key: null,
+		name: "Current customers",
+		draft: CURRENT_DRAFT,
+		row: null,
+		look: lookOf(CURRENT_KEY, null),
+	},
 	...(views === null ? builtInFallbackTabs : views.map(tabOfRow)),
 	{ key: ALL_VIEW_KEY, name: "All customers", draft: ALL_DRAFT, row: null, look: lookOf(ALL_KEY, null) },
 ]
@@ -131,13 +137,26 @@ export const orderedTabsOf = (state: Pick<ViewsState, "views" | "layout">): Read
 export const sidebarStateOf = (state: Pick<ViewsState, "views" | "layout">, key: string) => {
 	const layout = layoutOf(state.layout)
 	const keys = orderedTabsOf(state).map(layoutKeyOf)
-	return { isShown: sidebarKeysOf(layout, keys).includes(key), canHide: canHideFromSidebar(layout, keys, key) }
+	return {
+		isShown: sidebarKeysOf(layout, keys).includes(key),
+		canHide: canHideFromSidebar(layout, keys, key),
+	}
 }
 
 /** The tab `?view=` names; an unknown id is "Current". */
 export const currentTab = (state: Pick<ViewsState, "view" | "views">): ViewTab => {
 	const tabs = viewTabsOf(state.views)
-	return tabs.find((tab) => tab.key !== null && (tab.key === state.view || tab.row?.id === state.view)) ?? tabs[0]!
+	const [current] = tabs
+	return (
+		tabs.find((tab) => tab.key !== null && (tab.key === state.view || tab.row?.id === state.view)) ??
+		current ?? {
+			key: null,
+			name: "Current customers",
+			draft: CURRENT_DRAFT,
+			row: null,
+			look: lookOf(CURRENT_KEY, null),
+		}
+	)
 }
 
 export const sameDraft = (left: Draft, right: Draft): boolean =>
@@ -291,7 +310,10 @@ export const makeViewData = (data: CustomersData) => {
 
 	const deleteViewAction = optimisticAction({
 		collections: [customerSavedViewCollection],
-		onMutate: (props: { readonly organizationId: OrganizationId; readonly viewId: CustomerSavedViewId }) => {
+		onMutate: (props: {
+			readonly organizationId: OrganizationId
+			readonly viewId: CustomerSavedViewId
+		}) => {
 			customerSavedViewCollection.delete(props.viewId)
 			return { viewId: props.viewId }
 		},
@@ -334,7 +356,12 @@ export const csvValue = (column: Customers.ListColumn, account: AccountRow, cont
 			account.lastActiveAtMs === null ? "" : new Date(account.lastActiveAtMs).toISOString(),
 		),
 		Match.when("open_signals", () =>
-			String(account.openRiskHigh + account.openRiskMedium + account.openRiskLow + account.openOpportunities),
+			String(
+				account.openRiskHigh +
+					account.openRiskMedium +
+					account.openRiskLow +
+					account.openOpportunities,
+			),
 		),
 		Match.when("customer_since", () => new Date(account.firstSeenAtMs).toISOString().slice(0, 10)),
 		Match.when("tags", () => account.tags.join("; ")),
@@ -343,7 +370,9 @@ export const csvValue = (column: Customers.ListColumn, account: AccountRow, cont
 			const range = employeeRangeOf(account)
 			return range === null ? "" : Customers.EMPLOYEE_RANGE_LABEL[range]
 		}),
-		Match.when("headquarters", () => (account.company === null ? "" : (headquartersLabel(account.company) ?? ""))),
+		Match.when("headquarters", () =>
+			account.company === null ? "" : (headquartersLabel(account.company) ?? ""),
+		),
 		Match.when("funding", () => {
 			const stage = fundingOf(account)
 			return stage === null ? "" : fundingStageLabel(stage)

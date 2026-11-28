@@ -33,4 +33,6 @@ export const SetupOrganizationPageNoDeps = Hazel.component({
 })
 
 /** The page with `organization.create`; the host provides `HazelRpc`. */
-export const SetupOrganizationPage = SetupOrganizationPageNoDeps.pipe(Component.provide(CreateOrganization.layer))
+export const SetupOrganizationPage = SetupOrganizationPageNoDeps.pipe(
+	Component.provide(CreateOrganization.layer),
+)
