@@ -14,6 +14,8 @@ import { ConnectPage } from "../channel-settings/pages/connect/ConnectPage"
 import { OverviewPage } from "../channel-settings/pages/overview/OverviewPage"
 import { HostedChannelSidebar } from "../channel-sidebar/hosted"
 import { HostedChannelScreen } from "../chat/hosted"
+import { FilesPage } from "../chat/pages/files/FilesPage"
+import { MediaPage } from "../chat/pages/files/media/MediaPage"
 import { HostedDms } from "../dms/hosted"
 import { HostedNotificationsPage } from "../notifications/hosted"
 import type { InboxTab } from "../notifications/pages/NotificationsPage"
@@ -92,6 +94,8 @@ declare const screenParts: readonly [
 	ReturnType<typeof ChannelDetails<never>>,
 	ReturnType<typeof OverviewPage<never>>,
 	ReturnType<typeof ConnectPage<never>>,
+	ReturnType<typeof FilesPage<never>>,
+	ReturnType<typeof MediaPage<never>>,
 ]
 
 interface Entry<Tag extends RouteTag> {
@@ -227,8 +231,18 @@ export const screens: Registry = {
 		screen: (h, { key, route, session }) =>
 			ConnectPage(h, { key, props: { channelId: route.channelId, session } }),
 	},
-	ChatFiles: { title: "Files" },
-	ChatFilesMedia: { title: "Media" },
+	// A channel's files (the web's Files tab), and All media with its own bar and back.
+	ChatFiles: {
+		title: "Files",
+		framed: true,
+		screen: (h, { key, route, cdnUrl }) =>
+			FilesPage(h, { key, props: { channelId: route.channelId, orgSlug: route.orgSlug, cdnUrl } }),
+	},
+	ChatFilesMedia: {
+		title: "Media",
+		screen: (h, { key, route, cdnUrl }) =>
+			MediaPage(h, { key, props: { channelId: route.channelId, orgSlug: route.orgSlug, cdnUrl } }),
+	},
 	// Workspace settings (`settings/pages`): the app's data, the clipboard, image uploads.
 	SettingsGeneral: {
 		title: "Workspace",

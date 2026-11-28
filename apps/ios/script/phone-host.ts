@@ -6,11 +6,13 @@
  * the platform's ports. Everything else is shared (`shared-screens/src/*\/hosted.ts`, `phone/`).
  */
 import { HazelApiClientLayer } from "@hazel/client-data"
+import { Clipboard } from "@hazel/client-data/platform"
 import type { CurrentUser } from "@hazel/domain"
 import type { OrganizationId } from "@hazel/schema"
 import { type AppRequestHandlers, appRequestsOn } from "@hazel/shared-screens/app/requests"
 import { SidebarHost } from "@hazel/shared-screens/channel-sidebar/hosted"
 import { MessageListHost } from "@hazel/shared-screens/chat/hosted"
+import { FilesHost, FilesHostError } from "@hazel/shared-screens/chat/files/actions"
 import { ComposerFiles, ComposerRequests, Drafts } from "@hazel/shared-screens/chat/composer/host"
 import { LiveConnection, noLiveConnection } from "@hazel/shared-screens/chat/rich/live-replies"
 import { DmsHost } from "@hazel/shared-screens/dms/hosted"
@@ -96,6 +98,27 @@ const featureHosts = Layer.mergeAll(
 		jumpToReply: () => notYet("Jumping to a reply"),
 	}),
 	Layer.succeed(LiveConnection, noLiveConnection),
+	// The Files and Media screens: a file opens in the system's viewer (which saves and shares it);
+	// an image's address copies as text; the phone is always the narrowest breakpoint.
+	Layer.effect(
+		FilesHost,
+		Effect.map(Effect.service(Clipboard), (clipboard) =>
+			FilesHost.of({
+				download: (url) => Effect.sync(() => appShell().openUrl(url)),
+				open: (url) => Effect.sync(() => appShell().openUrl(url)),
+				copyImage: () => Effect.fail(new FilesHostError({ reason: "unavailable" })),
+				copyText: (text) =>
+					clipboard
+						.write(text)
+						.pipe(
+							Effect.catchTag("ClipboardError", ({ reason }) =>
+								Effect.fail(new FilesHostError({ reason })),
+							),
+						),
+				breakpoint: Stream.make("base"),
+			}),
+		),
+	),
 )
 
 export interface PhoneContext {
@@ -115,7 +138,7 @@ export const makePhoneHost = (context: PhoneContext, signOut: Effect.Effect<void
 			session.layer,
 			noImageUploads,
 			appRequestsOn(requests(signOut, session.refreshUser)),
-			featureHosts,
+			featureHosts.pipe(Layer.provide(ClipboardJsc)),
 			ClipboardJsc,
 			ComposerRequests.layer,
 			Drafts.layer,
