@@ -44,7 +44,10 @@ const CHANNEL_BINDINGS = {
  * The page's shortcuts. The Mod combos and the page keys work while typing in the composer (the
  * editor leaves them alone). Keys pressed inside the AI panel are the panel's.
  */
-export const channelHotkeysStream = (keys: ChannelKeys, isDialogOpen: boolean): Stream.Stream<ChannelHotkey> =>
+export const channelHotkeysStream = (
+	keys: ChannelKeys,
+	isDialogOpen: boolean,
+): Stream.Stream<ChannelHotkey> =>
 	Dom.streamFromKeyBindings<ChannelHotkey | null>({
 		bindings: appKeymap.bindings(keys, CHANNEL_ACTIONS, (id) => {
 			const { action, whileTyping, inDialogs } = CHANNEL_BINDINGS[id]

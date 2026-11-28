@@ -422,7 +422,11 @@ const liveRepliesOf = (model: MessageListModel) =>
 const JUMP_MARGIN = PAGE_SIZE / 2
 
 const notFoundToast = ShowToast.make({
-	toast: { intent: "error", title: "Message not found", description: "This message may have been deleted." },
+	toast: {
+		intent: "error",
+		title: "Message not found",
+		description: "This message may have been deleted.",
+	},
 })
 
 /** The window that reaches the message with `newerCount` newer ones, with half a page older than it. */
@@ -430,7 +434,8 @@ export const limitAround = (limit: number, newerCount: number): number =>
 	Math.max(limit, Math.ceil((newerCount + 1 + JUMP_MARGIN) / PAGE_SIZE) * PAGE_SIZE)
 
 /** Whether the list shows `id` (a row of the window, or the thread's starter). */
-const shows = (model: MessageListModel, id: MessageId) => rowOf(model, id) !== undefined || model.starter?.id === id
+const shows = (model: MessageListModel, id: MessageId) =>
+	rowOf(model, id) !== undefined || model.starter?.id === id
 
 /** A jump lands on `id`: the list centers its row, which shows highlighted for a moment. */
 const landing = (model: MessageListModel, id: MessageId) => ({

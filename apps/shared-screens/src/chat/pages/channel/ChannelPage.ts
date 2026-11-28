@@ -18,7 +18,13 @@ import { withData } from "../../../app/live"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { ChannelComposer } from "../../composer/ChannelComposer"
 import { ComposerRequests, type ComposerRequest } from "../../composer/host"
-import { FileActionOutcome, isFileAction, outcomeToast, RunFileAction, viewerEntries } from "../../files/actions"
+import {
+	FileActionOutcome,
+	isFileAction,
+	outcomeToast,
+	RunFileAction,
+	viewerEntries,
+} from "../../files/actions"
 import { filesHref, mediaHref } from "../../files/viewer"
 import { ChannelHeader, channelHeaderLayer } from "../../header/ChannelHeader"
 import { JoinBanner, joinBannerLayer } from "../../header/JoinBanner"
@@ -151,7 +157,9 @@ export class ClearChannelNotifications extends Command.Service<ClearChannelNotif
 			return ({ channelId }) =>
 				rpc("channelMember.clearNotifications", { channelId }).pipe(
 					Effect.tap(({ transactionId }) =>
-						Effect.ignore(data.collections.channelMemberCollection.utils.awaitSeqEffect(transactionId)),
+						Effect.ignore(
+							data.collections.channelMemberCollection.utils.awaitSeqEffect(transactionId),
+						),
 					),
 					Effect.as(M.SucceededClear({ channelId })),
 					Effect.catchTag("ChannelNotFoundError", () =>
@@ -181,8 +189,11 @@ export class AskList extends Command.Service<AskList>()("hazel/chat/channel/AskL
 	success: ChannelPageMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(Effect.service(MessageListControl), (control) => ({ channelId, command }) =>
-			Effect.as(control.send(channelId, command), done()),
+		Effect.map(
+			Effect.service(MessageListControl),
+			(control) =>
+				({ channelId, command }) =>
+					Effect.as(control.send(channelId, command), done()),
 		),
 	)
 }
@@ -193,8 +204,11 @@ export class AskComposer extends Command.Service<AskComposer>()("hazel/chat/chan
 	success: ChannelPageMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(Effect.service(ComposerRequests), (requests) => ({ channelId, request }) =>
-			Effect.as(requests.send(channelId, request), done()),
+		Effect.map(
+			Effect.service(ComposerRequests),
+			(requests) =>
+				({ channelId, request }) =>
+					Effect.as(requests.send(channelId, request), done()),
 		),
 	)
 }
@@ -205,8 +219,9 @@ export class PressPins extends Command.Service<PressPins>()("hazel/chat/channel/
 	success: ChannelPageMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(Effect.service(ChannelPageEvents), (events) => () =>
-			Effect.as(events.publish({ _tag: "PinsHotkey" }), done()),
+		Effect.map(
+			Effect.service(ChannelPageEvents),
+			(events) => () => Effect.as(events.publish({ _tag: "PinsHotkey" }), done()),
 		),
 	)
 }
@@ -217,16 +232,19 @@ export class FindThreadId extends Command.Service<FindThreadId>()("hazel/chat/ch
 	success: ChannelPageMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(Effect.service(ClientData), (data) => ({ messageId }) =>
-			Effect.promise(() => derivedThreadChannelId(messageId)).pipe(
-				Effect.map((threadChannelId) =>
-					M.FoundThreadId({
-						messageId,
-						threadChannelId,
-						exists: data.collections.channelCollection.state.has(threadChannelId),
-					}),
-				),
-			),
+		Effect.map(
+			Effect.service(ClientData),
+			(data) =>
+				({ messageId }) =>
+					Effect.promise(() => derivedThreadChannelId(messageId)).pipe(
+						Effect.map((threadChannelId) =>
+							M.FoundThreadId({
+								messageId,
+								threadChannelId,
+								exists: data.collections.channelCollection.state.has(threadChannelId),
+							}),
+						),
+					),
 		),
 	)
 }
@@ -267,24 +285,34 @@ export class CreateThread extends Command.Service<CreateThread>()("hazel/chat/ch
 	)
 }
 
-export class LoadThreadWidth extends Command.Service<LoadThreadWidth>()("hazel/chat/channel/LoadThreadWidth", {
-	args: {},
-	success: ChannelPageMessage,
-}) {
+export class LoadThreadWidth extends Command.Service<LoadThreadWidth>()(
+	"hazel/chat/channel/LoadThreadWidth",
+	{
+		args: {},
+		success: ChannelPageMessage,
+	},
+) {
 	static readonly layer = this.toLayer(
-		Effect.map(Effect.service(ChannelPageHost), (host) => () =>
-			Effect.map(host.readThreadWidth, (width) => M.LoadedThreadWidth({ width })),
+		Effect.map(
+			Effect.service(ChannelPageHost),
+			(host) => () => Effect.map(host.readThreadWidth, (width) => M.LoadedThreadWidth({ width })),
 		),
 	)
 }
 
-export class SaveThreadWidth extends Command.Service<SaveThreadWidth>()("hazel/chat/channel/SaveThreadWidth", {
-	args: { width: Schema.Finite },
-	success: ChannelPageMessage,
-}) {
+export class SaveThreadWidth extends Command.Service<SaveThreadWidth>()(
+	"hazel/chat/channel/SaveThreadWidth",
+	{
+		args: { width: Schema.Finite },
+		success: ChannelPageMessage,
+	},
+) {
 	static readonly layer = this.toLayer(
-		Effect.map(Effect.service(ChannelPageHost), (host) => ({ width }) =>
-			Effect.as(host.saveThreadWidth(width), done()),
+		Effect.map(
+			Effect.service(ChannelPageHost),
+			(host) =>
+				({ width }) =>
+					Effect.as(host.saveThreadWidth(width), done()),
 		),
 	)
 }
@@ -329,7 +357,9 @@ export const focusedComposerOf = (model: ChannelPageModel, channelId: ChannelId)
 
 type Step = {
 	readonly model: ChannelPageModel
-	readonly commands: ReadonlyArray<ReturnType<(typeof ClearChannelNotifications | typeof WaitClearRetry)["make"]>>
+	readonly commands: ReadonlyArray<
+		ReturnType<(typeof ClearChannelNotifications | typeof WaitClearRetry)["make"]>
+	>
 }
 
 /** Feeds one event to the clear machine and turns its effect into a Command. */
@@ -378,9 +408,18 @@ const TABS: ReadonlyArray<Content.Tab> = [
 
 const createThreadFailure = (reason: string) =>
 	Match.value(reason).pipe(
-		Match.when("MessageNotFoundError", () => ["Message not found", "The message no longer exists"] as const),
-		Match.when("NestedThreadError", () => ["Cannot create thread", "Threads cannot be created within threads"] as const),
-		Match.when("InvalidChannelRequestError", () => ["Cannot create thread", "This message can't start a thread."] as const),
+		Match.when(
+			"MessageNotFoundError",
+			() => ["Message not found", "The message no longer exists"] as const,
+		),
+		Match.when(
+			"NestedThreadError",
+			() => ["Cannot create thread", "Threads cannot be created within threads"] as const,
+		),
+		Match.when(
+			"InvalidChannelRequestError",
+			() => ["Cannot create thread", "This message can't start a thread."] as const,
+		),
 		Match.orElse(() => ["Something went wrong", "Please try again."] as const),
 	)
 
@@ -396,10 +435,16 @@ const membersStream = (channelId: ChannelId) =>
 				q
 					.from({ member: data.collections.channelMemberCollection })
 					.where(({ member }) => and(eq(member.channelId, channelId), isNull(member.deletedAt)))
-					.select(({ member }) => ({ userId: member.userId, notificationCount: member.notificationCount })),
+					.select(({ member }) => ({
+						userId: member.userId,
+						notificationCount: member.notificationCount,
+					})),
 			(rows) =>
 				M.UpdatedMembers({
-					members: rows.map((row) => ({ userId: row.userId, notificationCount: row.notificationCount ?? 0 })),
+					members: rows.map((row) => ({
+						userId: row.userId,
+						notificationCount: row.notificationCount ?? 0,
+					})),
 				}),
 		),
 	)
@@ -471,11 +516,17 @@ export const ChannelPageNoDeps = Def.make({
 			return $.set(step.model).run(...step.commands)
 		},
 		ChangedReady: ($, { ready }) => {
-			const step = stepNotifications($.model, $.props.channelId, { _tag: "ChangedReady", isReady: ready })
+			const step = stepNotifications($.model, $.props.channelId, {
+				_tag: "ChangedReady",
+				isReady: ready,
+			})
 			return $.set(step.model).run(...step.commands)
 		},
 		ChangedFocus: ($, { focused }) => {
-			const step = stepNotifications($.model, $.props.channelId, { _tag: "ChangedFocus", isFocused: focused })
+			const step = stepNotifications($.model, $.props.channelId, {
+				_tag: "ChangedFocus",
+				isFocused: focused,
+			})
 			return $.set(step.model).run(...step.commands)
 		},
 		MarkedRead: ($) => {
@@ -489,9 +540,13 @@ export const ChannelPageNoDeps = Def.make({
 					if (threadChannelId !== null && channelId === $.props.channelId)
 						return thread?.threadChannelId === threadChannelId && thread.messageId === messageId
 							? $.model
-							: $.evolve({ thread: () => ({ threadChannelId, messageId, creation: "Created" as const }) }).run(
-									...($.model.threadWidth === null ? [LoadThreadWidth.make({})] : []),
-								)
+							: $.evolve({
+									thread: () => ({
+										threadChannelId,
+										messageId,
+										creation: "Created" as const,
+									}),
+								}).run(...($.model.threadWidth === null ? [LoadThreadWidth.make({})] : []))
 					if (channelId !== $.props.channelId || $.model.channel?.type === "thread")
 						return $.run(errorToast("Cannot create threads within threads", null))
 					return $.run(FindThreadId.make({ messageId }))
@@ -516,7 +571,8 @@ export const ChannelPageNoDeps = Def.make({
 		PressedHotkey: ($, { action }) => {
 			const target = focusedComposerOf($.model, $.props.channelId)
 			const ask = (request: ComposerRequest) => $.run(AskComposer.make({ channelId: target, request }))
-			const list = (command: ListCommand) => $.run(AskList.make({ channelId: $.props.channelId, command }))
+			const list = (command: ListCommand) =>
+				$.run(AskList.make({ channelId: $.props.channelId, command }))
 			return Match.value(action).pipe(
 				Match.when("EmojiPicker", () => ask({ _tag: "OpenEmojiPicker" })),
 				Match.when("GifPicker", () => ask({ _tag: "OpenGifPicker" })),
@@ -555,16 +611,22 @@ export const ChannelPageNoDeps = Def.make({
 		LoadedThreadWidth: ($, { width }) =>
 			width === null || $.model.threadWidth !== null
 				? $.model
-				: $.evolve({ threadWidth: () => Math.min(MAX_THREAD_WIDTH, Math.max(MIN_THREAD_WIDTH, width)) }),
+				: $.evolve({
+						threadWidth: () => Math.min(MAX_THREAD_WIDTH, Math.max(MIN_THREAD_WIDTH, width)),
+					}),
 		ChangedViewer: ($, { index }) =>
-			$.model.viewer === null ? $.model : $.evolve({ viewer: (viewer) => (viewer === null ? null : { ...viewer, index }) }),
+			$.model.viewer === null
+				? $.model
+				: $.evolve({ viewer: (viewer) => (viewer === null ? null : { ...viewer, index }) }),
 		SelectedViewerEntry: ($, { id }) => {
 			const item = $.model.viewer?.items[$.model.viewer.index]
 			return item === undefined || item.url === undefined || !isFileAction(id)
 				? $.model
-				: $.run(RunFileAction.make({ action: id, url: item.url, fileName: item.name }).pipe(
-						Command.map((outcome) => M.CompletedFileAction({ outcome })),
-					))
+				: $.run(
+						RunFileAction.make({ action: id, url: item.url, fileName: item.name }).pipe(
+							Command.map((outcome) => M.CompletedFileAction({ outcome })),
+						),
+					)
 		},
 		DismissedViewer: ($) => $.evolve({ viewer: () => null }),
 		CompletedFileAction: ($, { outcome }) => {
@@ -594,10 +656,12 @@ export const ChannelPageNoDeps = Def.make({
 			if ($.model.thread?.threadChannelId === threadChannelId) return $.model
 			const width = $.model.threadWidth === null ? [LoadThreadWidth.make({})] : []
 			if (exists)
-				return $.evolve({ thread: () => ({ threadChannelId, messageId, creation: "Created" as const }) }).run(
-					...width,
-				)
-			return $.evolve({ thread: () => ({ threadChannelId, messageId, creation: "Creating" as const }) }).run(
+				return $.evolve({
+					thread: () => ({ threadChannelId, messageId, creation: "Created" as const }),
+				}).run(...width)
+			return $.evolve({
+				thread: () => ({ threadChannelId, messageId, creation: "Creating" as const }),
+			}).run(
 				...width,
 				CreateThread.make({
 					threadChannelId,
@@ -610,7 +674,10 @@ export const ChannelPageNoDeps = Def.make({
 		},
 		SucceededCreateThread: ($, { threadChannelId }) =>
 			$.model.thread?.threadChannelId === threadChannelId
-				? $.evolve({ thread: (thread) => (thread === null ? null : { ...thread, creation: "Created" as const }) })
+				? $.evolve({
+						thread: (thread) =>
+							thread === null ? null : { ...thread, creation: "Created" as const },
+					})
 				: $.model,
 		FailedCreateThread: ($, { threadChannelId, reason }) => {
 			const [title, description] = createThreadFailure(reason)
@@ -629,12 +696,18 @@ export const ChannelPageNoDeps = Def.make({
 		return [
 			Subscription.make("channel", [props.channelId], ([channelId]) =>
 				channelStream(ChannelId.make(channelId), (channel) =>
-					M.UpdatedChannel({ channel: channel === null ? null : { type: channel.type, name: channel.name } }),
+					M.UpdatedChannel({
+						channel: channel === null ? null : { type: channel.type, name: channel.name },
+					}),
 				),
 			),
-			Subscription.make("members", [props.channelId], ([channelId]) => membersStream(ChannelId.make(channelId))),
+			Subscription.make("members", [props.channelId], ([channelId]) =>
+				membersStream(ChannelId.make(channelId)),
+			),
 			Subscription.make("customer", [props.channelId], ([channelId]) =>
-				customerStream(ChannelId.make(channelId), (customer) => M.UpdatedLinked({ linked: customer !== null })),
+				customerStream(ChannelId.make(channelId), (customer) =>
+					M.UpdatedLinked({ linked: customer !== null }),
+				),
 			),
 			Subscription.make("activity", [props.channelId], ([channelId]) =>
 				activityStream(ChannelId.make(channelId)).pipe(
@@ -659,15 +732,22 @@ export const ChannelPageNoDeps = Def.make({
 			Subscription.make("focus", [], () =>
 				host((found) => found.windowFocus.pipe(Stream.map((focused) => M.ChangedFocus({ focused })))),
 			),
-			Subscription.make("hotkeys", [active, viewerOpen, JSON.stringify(props.keys)], ([isActive, isDialogOpen]) =>
-				isActive
-					? host((found) =>
-							found.hotkeys(props.keys, isDialogOpen).pipe(Stream.map((action) => M.PressedHotkey({ action }))),
-						)
-					: Stream.empty,
+			Subscription.make(
+				"hotkeys",
+				[active, viewerOpen, JSON.stringify(props.keys)],
+				([isActive, isDialogOpen]) =>
+					isActive
+						? host((found) =>
+								found
+									.hotkeys(props.keys, isDialogOpen)
+									.pipe(Stream.map((action) => M.PressedHotkey({ action }))),
+							)
+						: Stream.empty,
 			),
 			Subscription.make("typing", [active && !viewerOpen], ([isActive]) =>
-				isActive ? host((found) => found.typing.pipe(Stream.map((input) => M.Typed({ input })))) : Stream.empty,
+				isActive
+					? host((found) => found.typing.pipe(Stream.map((input) => M.Typed({ input }))))
+					: Stream.empty,
 			),
 		]
 	},
@@ -678,30 +758,34 @@ export const ChannelPageNoDeps = Def.make({
 		const content =
 			props.tab !== "messages"
 				? [
-						h.stack
-							.key("channel-files")
-							.children(
-								props.tab === "files"
-									? FilesPage(h, {
-											key: props.channelId,
-											props: { channelId: props.channelId, orgSlug: props.orgSlug, cdnUrl: props.cdnUrl },
-										})
-									: MediaPage(h, {
-											key: props.channelId,
-											props: { channelId: props.channelId, orgSlug: props.orgSlug, cdnUrl: props.cdnUrl },
-										}),
-							),
+						h.stack.key("channel-files").children(
+							props.tab === "files"
+								? FilesPage(h, {
+										key: props.channelId,
+										props: {
+											channelId: props.channelId,
+											orgSlug: props.orgSlug,
+											cdnUrl: props.cdnUrl,
+										},
+									})
+								: MediaPage(h, {
+										key: props.channelId,
+										props: {
+											channelId: props.channelId,
+											orgSlug: props.orgSlug,
+											cdnUrl: props.cdnUrl,
+										},
+									}),
+						),
 					]
 				: isMember === false
 					? [
-							h.stack
-								.key("channel-join")
-								.children(
-									PageJoinBanner(h, {
-										key: props.channelId,
-										props: { channelId: props.channelId, userId: props.userId },
-									}),
-								),
+							h.stack.key("channel-join").children(
+								PageJoinBanner(h, {
+									key: props.channelId,
+									props: { channelId: props.channelId, userId: props.userId },
+								}),
+							),
 						]
 					: [
 							h.stack.key("channel-list").children(
@@ -809,19 +893,19 @@ export const ChannelPageNoDeps = Def.make({
  * drafts and bot commands, `FilesHost`, `Clipboard`, `Navigator` and the app's requests.
  */
 export const ChannelPage = Component.provide(ChannelPageNoDeps, (props) =>
-		Layer.mergeAll(
-			ClearChannelNotifications.layer,
-			WaitClearRetry.layer,
-			AskList.layer,
-			AskComposer.layer,
-			PressPins.layer,
-			FindThreadId.layer,
-			CreateThread.layer,
-			LoadThreadWidth.layer,
-			SaveThreadWidth.layer,
-			RunFileAction.layer,
-			pageComposerHostLayer,
-			pageListHostLayer,
-			Layer.succeed(ChannelPageOrg, { orgSlug: props.orgSlug }),
-		),
+	Layer.mergeAll(
+		ClearChannelNotifications.layer,
+		WaitClearRetry.layer,
+		AskList.layer,
+		AskComposer.layer,
+		PressPins.layer,
+		FindThreadId.layer,
+		CreateThread.layer,
+		LoadThreadWidth.layer,
+		SaveThreadWidth.layer,
+		RunFileAction.layer,
+		pageComposerHostLayer,
+		pageListHostLayer,
+		Layer.succeed(ChannelPageOrg, { orgSlug: props.orgSlug }),
+	),
 )

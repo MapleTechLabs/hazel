@@ -1,18 +1,17 @@
 // @vitest-environment jsdom
 import { describe, expect, test } from "vitest"
-import { collectKeyStream } from "../../../test/key-stream"
-import { channelHotkeysStream } from "./hotkeys"
+import { appKeymap } from "~/lib/keybindings/app-keymap"
+import { channelKeysOf } from "@hazel/shared-screens/chat/pages/channel/host"
+import { collectKeyStream } from "../test/key-stream"
+import { channelHotkeysStream, globalTypingStream } from "./channel-page-host"
 
-/** The channel page's Discord keys from real `keydown`s: from the composer, and while a dialog is open. */
+/** The channel page's Discord keys and typing from real `keydown`s: from the composer, and while a dialog is open. */
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 const mod = (init: KeyboardEventInit): KeyboardEventInit =>
 	isMac ? { ...init, metaKey: true } : { ...init, ctrlKey: true }
 const run = (act: Parameters<typeof collectKeyStream>[1], isDialogOpen = false) =>
-	collectKeyStream(
-		channelHotkeysStream((action) => action, { isDialogOpen }),
-		act,
-	)
+	collectKeyStream(channelHotkeysStream(channelKeysOf(appKeymap.defaults), isDialogOpen), act)
 
 // jsdom has no `isContentEditable`, which the bindings read to tell typing apart (browsers have it).
 if (!("isContentEditable" in HTMLElement.prototype))
@@ -79,5 +78,24 @@ describe("channel hotkeys", () => {
 			press(mod({ key: "e" }))
 		}, true)
 		expect(fired).toEqual(["EmojiPicker"])
+	})
+
+	test("typing outside a field goes to the composer; in a field, a dialog or with a modifier it does not", async () => {
+		const editable = composer()
+		const dialog = document.createElement("div")
+		dialog.setAttribute("role", "dialog")
+		const inside = document.createElement("button")
+		dialog.append(inside)
+		document.body.append(dialog)
+		const typed = await collectKeyStream(globalTypingStream, (press) => {
+			press({ key: "h" })
+			press({ key: "i" }, editable)
+			press({ key: "j" }, inside)
+			press(mod({ key: "k" }))
+			press({ key: "Enter" })
+		})
+		editable.remove()
+		dialog.remove()
+		expect(typed).toEqual([{ _tag: "Text", text: "h" }])
 	})
 })

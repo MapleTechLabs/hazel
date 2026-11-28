@@ -3,7 +3,6 @@ import { MessageId } from "@hazel/schema"
 import { Duration } from "effect"
 import { Command, given, message, model, story } from "foldkit/story"
 import { describe, expect, test } from "vitest"
-import * as TooltipHost from "../chat/tooltip-host"
 import { toAnchorPlacement } from "./aria/placement"
 import { init, Message, update, WaitBeforeShowing } from "./tooltip"
 
@@ -106,34 +105,6 @@ describe("tooltip story", () => {
 			Command.resolve(WaitBeforeShowing, Message.CompletedWaitBeforeShowing({ version: 4 })),
 			model((next) => expect(next.isOpen).toBe(true)),
 		)
-	})
-})
-
-describe("tooltip host", () => {
-	const messageId = MessageId.make("00000000-0000-4000-8000-000000000001")
-	const hostMessage = (key: string, inner: Message): TooltipHost.Message => ({
-		key,
-		messageId,
-		delayMs: 300,
-		message: inner,
-	})
-	const run = (model: TooltipHost.Model, key: string, inner: Message) =>
-		TooltipHost.update(model, hostMessage(key, inner), (wrapped) => wrapped).model
-
-	test("entering a trigger moves the host to it with the trigger's delay", () => {
-		const next = run(null, "a", Message.EnteredTrigger())
-		expect(next?.id).toBe("a")
-		expect(next === null ? null : Duration.toMillis(next.showDelay)).toBe(300)
-	})
-
-	test("a message for another trigger that does not activate it leaves the host alone", () => {
-		const open = run(null, "a", Message.FocusedTrigger())
-		expect(run(open, "b", Message.LeftTrigger())).toBe(open)
-	})
-
-	test("a mouse press moves the host, so the focus that follows keeps the tooltip shut", () => {
-		const pressed = run(null, "a", Message.PressedPointerOnTrigger({ pointerType: "mouse" }))
-		expect(run(pressed, "a", Message.FocusedTrigger())?.isOpen).toBe(false)
 	})
 })
 

@@ -13,7 +13,6 @@ import {
 	sidebarSection,
 } from "../../../../apps/web-foldkit/src/ui/sidebar.ts"
 import { chartSpecimens } from "./kit-charts.ts"
-import { chatSpecimens } from "./kit-chat.ts"
 import { contentSpecimens } from "./kit-content.ts"
 import { controlSpecimens } from "./kit-controls.ts"
 import { rowSpecimens } from "./kit-rows.ts"
@@ -179,7 +178,6 @@ const view = (h: H): Html =>
 				[h.Class("frames frame-buttons")],
 				badges.map((spec) => h.div([h.Class("frame-button")], [kitBadge(h, spec)])),
 			),
-			chatSpecimens(h),
 			contentSpecimens(h),
 			controlSpecimens(h),
 			// After the other kit specimens: the DM row (80.5px on a phone) and the charts' heights are off the

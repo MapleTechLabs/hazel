@@ -17,5 +17,9 @@ export class ChannelPageOrg extends Context.Service<ChannelPageOrg, { readonly o
 
 /** A list of the page, built once per list (its channel is its key). */
 export const PageMessageList = Component.provide(MessageList, (props) =>
-	Layer.unwrap(Effect.map(Effect.service(ChannelPageOrg), ({ orgSlug }) => messageListHostLayer(orgSlug, props.channelId))),
+	Layer.unwrap(
+		Effect.map(Effect.service(ChannelPageOrg), ({ orgSlug }) =>
+			messageListHostLayer(orgSlug, props.channelId),
+		),
+	),
 )

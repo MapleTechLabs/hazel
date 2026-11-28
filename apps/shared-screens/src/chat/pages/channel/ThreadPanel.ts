@@ -108,19 +108,26 @@ export class ToggleFollowThread extends Command.Service<ToggleFollowThread>()(
 			const rpc = yield* HazelRpc
 			const data = yield* ClientData
 			return ({ channelId, memberId }) =>
-				Effect.suspend(
-					(): Effect.Effect<unknown, unknown> =>
-						memberId === null
-							? rpc("channelMember.create", { channelId })
-							: rpc("channelMember.delete", {
-									id: memberId,
-									organizationId: data.hints.orgOfChannelMember(memberId),
-								}),
+				Effect.suspend((): Effect.Effect<unknown, unknown> =>
+					memberId === null
+						? rpc("channelMember.create", { channelId })
+						: rpc("channelMember.delete", {
+								id: memberId,
+								organizationId: data.hints.orgOfChannelMember(memberId),
+							}),
 				).pipe(
-					Effect.as(ThreadPanelMessage.CompletedFollow({ isFollowing: memberId === null, isSuccess: true })),
+					Effect.as(
+						ThreadPanelMessage.CompletedFollow({
+							isFollowing: memberId === null,
+							isSuccess: true,
+						}),
+					),
 					Effect.tapError((error) => Effect.logWarning("follow thread failed", error)),
 					Effect.orElseSucceed(() =>
-						ThreadPanelMessage.CompletedFollow({ isFollowing: memberId === null, isSuccess: false }),
+						ThreadPanelMessage.CompletedFollow({
+							isFollowing: memberId === null,
+							isSuccess: false,
+						}),
 					),
 				)
 		}),
@@ -147,29 +154,32 @@ export class ReadThread extends Command.Service<ReadThread>()("hazel/chat/thread
 }
 
 /** Each failure of "Generate thread name", in today's words. */
-const NAME_FAILURES: Readonly<Record<string, readonly [string, string]>> = {
-	ChannelNotFoundError: ["Thread not found", "This thread may have been deleted."],
-	ThreadChannelNotFoundError: ["Thread not found", "This thread may have been deleted."],
-	InvalidChannelRequestError: [
-		"Cannot name this thread",
-		"This channel is not a thread, or its original message is gone.",
+const NAME_FAILURES = new Map<string, readonly [string, string]>([
+	["ChannelNotFoundError", ["Thread not found", "This thread may have been deleted."]],
+	["ThreadChannelNotFoundError", ["Thread not found", "This thread may have been deleted."]],
+	[
+		"InvalidChannelRequestError",
+		["Cannot name this thread", "This channel is not a thread, or its original message is gone."],
 	],
-	OriginalMessageNotFoundError: [
-		"Original message not found",
-		"The message that started this thread could not be found.",
+	[
+		"OriginalMessageNotFoundError",
+		["Original message not found", "The message that started this thread could not be found."],
 	],
-	ThreadContextQueryError: ["Database error", "Failed to load thread data. Please try again."],
-	AIProviderUnavailableError: [
-		"AI service unavailable",
-		"The AI service is temporarily unavailable. Please try again later.",
+	["ThreadContextQueryError", ["Database error", "Failed to load thread data. Please try again."]],
+	[
+		"AIProviderUnavailableError",
+		["AI service unavailable", "The AI service is temporarily unavailable. Please try again later."],
 	],
-	AIRateLimitError: ["AI rate limited", "Please wait a moment and try again."],
-	AIResponseParseError: ["AI response error", "The AI returned an unexpected response. Please try again."],
-	ThreadNameUpdateError: ["Update failed", "Failed to save the thread name. Please try again."],
-}
+	["AIRateLimitError", ["AI rate limited", "Please wait a moment and try again."]],
+	[
+		"AIResponseParseError",
+		["AI response error", "The AI returned an unexpected response. Please try again."],
+	],
+	["ThreadNameUpdateError", ["Update failed", "Failed to save the thread name. Please try again."]],
+])
 
 export const nameFailureToast = (failure: string) => {
-	const [title, description] = NAME_FAILURES[failure] ?? ["Something went wrong", "Please try again."]
+	const [title, description] = NAME_FAILURES.get(failure) ?? ["Something went wrong", "Please try again."]
 	return ShowToast.make({ toast: { intent: "error", title, description } })
 }
 
@@ -204,7 +214,11 @@ const ownMembershipStream = (channelId: ChannelId, userId: UserId) =>
 				q
 					.from({ member: data.collections.channelMemberCollection })
 					.where(({ member }) =>
-						and(eq(member.channelId, channelId), eq(member.userId, userId), isNull(member.deletedAt)),
+						and(
+							eq(member.channelId, channelId),
+							eq(member.userId, userId),
+							isNull(member.deletedAt),
+						),
 					)
 					.select(({ member }) => ({ id: member.id })),
 			(rows) => ThreadPanelMessage.UpdatedMember({ memberId: rows[0]?.id ?? null }),
@@ -287,7 +301,10 @@ export const ThreadPanelNoDeps = Def.make({
 			$.run(OpenModal.make({ modal: { _tag: "RenameThread", threadId: $.props.threadChannelId } })),
 		PressedFullView: ($) =>
 			$.run(
-				Navigate.make({ href: `/${$.props.orgSlug}/chat/${$.props.threadChannelId}`, replace: false }),
+				Navigate.make({
+					href: `/${$.props.orgSlug}/chat/${$.props.threadChannelId}`,
+					replace: false,
+				}),
 			),
 		PressedFollow: ($) =>
 			!$.props.ready || $.model.memberId === undefined
@@ -302,10 +319,16 @@ export const ThreadPanelNoDeps = Def.make({
 			$.run(
 				ShowToast.make({
 					toast: isSuccess
-						? { intent: "success", title: isFollowing ? "Following thread" : "Unfollowed thread", description: null }
+						? {
+								intent: "success",
+								title: isFollowing ? "Following thread" : "Unfollowed thread",
+								description: null,
+							}
 						: {
 								intent: "error",
-								title: isFollowing ? "Couldn't follow the thread" : "Couldn't unfollow the thread",
+								title: isFollowing
+									? "Couldn't follow the thread"
+									: "Couldn't unfollow the thread",
 								description: null,
 							},
 				}),
@@ -314,7 +337,9 @@ export const ThreadPanelNoDeps = Def.make({
 	},
 	subscriptions: ({ props }) => [
 		Subscription.make("name", [props.threadChannelId], ([id]) =>
-			channelStream(ChannelId.make(id), (channel) => ThreadPanelMessage.UpdatedName({ name: channel?.name ?? null })),
+			channelStream(ChannelId.make(id), (channel) =>
+				ThreadPanelMessage.UpdatedName({ name: channel?.name ?? null }),
+			),
 		),
 		// Before `channel.createThread` answered, its object refuses the reads.
 		...(props.ready
@@ -334,8 +359,20 @@ export const ThreadPanelNoDeps = Def.make({
 	view: (h, model) => {
 		const { props } = h
 		const following = props.ready && model.memberId !== undefined ? model.memberId !== null : null
-		const tool = (key: string, label: string, icon: Parameters<typeof h.button.icon>[0], message: ThreadPanelMessage) =>
-			h.button.key(key).label(label).icon(icon).iconOnly().variant("ghost").size("small").on("press", message)
+		const tool = (
+			key: string,
+			label: string,
+			icon: Parameters<typeof h.button.icon>[0],
+			message: ThreadPanelMessage,
+		) =>
+			h.button
+				.key(key)
+				.label(label)
+				.icon(icon)
+				.iconOnly()
+				.variant("ghost")
+				.size("small")
+				.on("press", message)
 		return h.screen
 			.key("thread-panel")
 			.surface("panel")
@@ -360,7 +397,9 @@ export const ThreadPanelNoDeps = Def.make({
 							following ? "bell" : "bell-off",
 							ThreadPanelMessage.PressedFollow(),
 						),
-				props.ready ? tool("full", "Open in full view", "maximize", ThreadPanelMessage.PressedFullView()) : null,
+				props.ready
+					? tool("full", "Open in full view", "maximize", ThreadPanelMessage.PressedFullView())
+					: null,
 				tool("close", "Close thread", "close", ThreadPanelMessage.PressedClose()),
 			)
 			.children(

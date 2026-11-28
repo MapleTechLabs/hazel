@@ -39,7 +39,10 @@ export const scrollTo = (node: unknown, target: ScrollTarget): void => {
 	if ("page" in target) {
 		const viewport = scroller?.viewport() ?? node
 		const by = Math.max(0, viewport.clientHeight * PAGE_SHARE)
-		viewport.scrollBy?.({ top: target.page === "up" ? -by : by, behavior: reduced(node) ? "auto" : "smooth" })
+		viewport.scrollBy?.({
+			top: target.page === "up" ? -by : by,
+			behavior: reduced(node) ? "auto" : "smooth",
+		})
 		return
 	}
 	if (scroller !== undefined) {

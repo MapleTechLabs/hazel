@@ -15,7 +15,14 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
-import { isFiltered, ISSUE_STATUSES, IssueRow, makeIssueData, STATUS_LABEL } from "../../../customers/data/issues"
+import {
+	isFiltered,
+	type IssueChange,
+	ISSUE_STATUSES,
+	IssueRow,
+	makeIssueData,
+	STATUS_LABEL,
+} from "../../../customers/data/issues"
 import { makeCustomerQueries, MemberRow } from "../../../customers/data/queries"
 import { IssueSlaRow, makeSlaQueries } from "../../../customers/data/sla"
 import { slaChip } from "../../../customers/ui/sla-chip"
@@ -62,7 +69,11 @@ export const IssueControlModel = Schema.Struct({
 export type IssueControlModel = typeof IssueControlModel.Type
 
 const failureOf = (tag: string | undefined): IssueFailure =>
-	tag === "CustomersNotFoundError" ? "NotFound" : tag === "CustomersInvalidRequestError" ? "InvalidRequest" : "Other"
+	tag === "CustomersNotFoundError"
+		? "NotFound"
+		: tag === "CustomersInvalidRequestError"
+			? "InvalidRequest"
+			: "Other"
 
 const tagOf = (error: unknown) =>
 	typeof error === "object" && error !== null && "_tag" in error ? String(error._tag) : undefined
@@ -83,25 +94,19 @@ export class UpdateThreadIssue extends Command.Service<UpdateThreadIssue>()("haz
 			const data = yield* ClientData
 			const rpc = yield* HazelRpc
 			const issues = makeIssueData(data)
-			return ({ organizationId, issueId, actor, status, assigneeUserId }) =>
-				issues
-					.updateIssueAction({
-						organizationId,
-						issueId,
-						actor,
-						change: {
-							...(status === undefined ? {} : { status }),
-							...(assigneeUserId === undefined ? {} : { assigneeUserId }),
-						},
-					})
-					.pipe(
-						Effect.provideService(HazelRpc, rpc),
-						Effect.as(IssueControlMessage.SucceededUpdate()),
-						// BOUNDARY: the optimistic row rolls back; the toast says which of three it was.
-						Effect.catch((error) =>
-							Effect.succeed(IssueControlMessage.FailedUpdate({ reason: failureOf(tagOf(error)) })),
-						),
-					)
+			return ({ organizationId, issueId, actor, status, assigneeUserId }) => {
+				const change: IssueChange = {}
+				if (status !== undefined) change.status = status
+				if (assigneeUserId !== undefined) change.assigneeUserId = assigneeUserId
+				return issues.updateIssueAction({ organizationId, issueId, actor, change }).pipe(
+					Effect.provideService(HazelRpc, rpc),
+					Effect.as(IssueControlMessage.SucceededUpdate()),
+					// BOUNDARY: the optimistic row rolls back; the toast says which of three it was.
+					Effect.catch((error) =>
+						Effect.succeed(IssueControlMessage.FailedUpdate({ reason: failureOf(tagOf(error)) })),
+					),
+				)
+			}
 		}),
 	)
 }
@@ -146,7 +151,8 @@ export const assigneeOfEntry = (
 	return members.find((member) => member.id === picked)?.id
 }
 
-const isStatus = (id: string): id is Customers.IssueStatus => (ISSUE_STATUSES as ReadonlyArray<string>).includes(id)
+const isStatus = (id: string): id is Customers.IssueStatus =>
+	(ISSUE_STATUSES as ReadonlyArray<string>).includes(id)
 
 /** The issue the strip shows: one filed as not support is a conversation in chat. */
 export const shownIssueOf = (model: IssueControlModel) =>
@@ -211,10 +217,18 @@ const statusEntries = (issue: IssueRow): Content.MenuGroups => [
 	},
 ]
 
-const assignEntries = (issue: IssueRow, members: ReadonlyArray<MemberRow>, userId: UserId): Content.MenuGroups => [
+const assignEntries = (
+	issue: IssueRow,
+	members: ReadonlyArray<MemberRow>,
+	userId: UserId,
+): Content.MenuGroups => [
 	{
 		entries: [
-			{ id: ASSIGN_ME, label: "Assign to me", checked: issue.assigneeUserId === userId ? true : undefined },
+			{
+				id: ASSIGN_ME,
+				label: "Assign to me",
+				checked: issue.assigneeUserId === userId ? true : undefined,
+			},
 			{ id: ASSIGN_NONE, label: "Unassign" },
 		],
 	},
@@ -246,7 +260,8 @@ export const IssueControlNoDeps = Hazel.component({
 				// Still creating until the issue is there (a filed one is being brought back).
 				isCreating: (isCreating) => isCreating && (issue === null || isFiltered(issue)),
 			}),
-		UpdatedSla: ($, { issueId, sla }) => ($.model.issue?.id === issueId ? $.evolve({ sla: () => sla }) : $.model),
+		UpdatedSla: ($, { issueId, sla }) =>
+			$.model.issue?.id === issueId ? $.evolve({ sla: () => sla }) : $.model,
 		UpdatedMembers: ($, { members }) => $.evolve({ members: () => members }),
 		SelectedStatus: ($, { id }) => {
 			const issue = $.model.issue
@@ -290,7 +305,11 @@ export const IssueControlNoDeps = Hazel.component({
 		SucceededCreate: ($) =>
 			$.evolve({ isCreating: () => false }).run(
 				ShowToast.make({
-					toast: { intent: "success", title: "Issue created", description: "Find it in the support inbox." },
+					toast: {
+						intent: "success",
+						title: "Issue created",
+						description: "Find it in the support inbox.",
+					},
 				}),
 			),
 		FailedCreate: ($, { reason }) => $.evolve({ isCreating: () => false }).run(createToast(reason)),
@@ -316,7 +335,11 @@ export const IssueControlNoDeps = Hazel.component({
 						makeSlaQueries(data).issueSlaStream(
 							OrganizationId.make(organizationId),
 							CustomerIssueId.make(issueId),
-							(sla) => IssueControlMessage.UpdatedSla({ issueId: CustomerIssueId.make(issueId), sla }),
+							(sla) =>
+								IssueControlMessage.UpdatedSla({
+									issueId: CustomerIssueId.make(issueId),
+									sla,
+								}),
 						),
 					),
 		),
@@ -373,7 +396,12 @@ export const IssueControlNoDeps = Hazel.component({
 							.on("select", ({ id }) => IssueControlMessage.SelectedAssignee({ id })),
 						slaChip(h, { sla: model.sla ?? undefined, nowMs: props.nowMs, status: issue.status }),
 						h.spacer,
-						h.link.key("inbox").label("Open in inbox").href(props.inboxHref).tone("muted").icon("support"),
+						h.link
+							.key("inbox")
+							.label("Open in inbox")
+							.href(props.inboxHref)
+							.tone("muted")
+							.icon("support"),
 					]
 		return h.stack
 			.key("issue-control")

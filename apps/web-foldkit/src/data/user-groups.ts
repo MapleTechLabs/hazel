@@ -73,11 +73,3 @@ export const joinGroups = (
 			memberIds: byGroup.get(group.id) ?? [],
 		}))
 }
-
-export const userGroupsStream = <Message>(
-	organizationId: OrganizationId,
-	toMessage: (groups: ReadonlyArray<UserGroupWithMembers>) => Message,
-) =>
-	Stream.zipLatestAll(groupRows(organizationId), memberRows(), currentMemberIds(organizationId)).pipe(
-		Stream.map(([groups, members, current]) => toMessage(joinGroups(groups, members, current))),
-	)

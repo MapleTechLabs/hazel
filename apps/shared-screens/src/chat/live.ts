@@ -11,7 +11,20 @@ import type { MessageEmbed } from "@hazel/domain/models"
 import { ChannelId, MessageId, PinnedMessageId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray, isNull } from "@tanstack/db"
-import { Clock, Context, DateTime, Duration, Effect, Layer, Option, PubSub, Queue, Schedule, Schema, Stream } from "effect"
+import {
+	Clock,
+	Context,
+	DateTime,
+	Duration,
+	Effect,
+	Layer,
+	Option,
+	PubSub,
+	Queue,
+	Schedule,
+	Schema,
+	Stream,
+} from "effect"
 import { HostRequest, type ListCommand, MessageListMessage } from "./messages"
 import { richPartsOf } from "./rich/embeds"
 import { GetHtmlRenderUrl } from "./rich/html-renders"
@@ -551,17 +564,17 @@ export class LocateMessage extends Command.Service<LocateMessage>()("hazel/chat/
 					const createdAtMs = epochMs(target.createdAt)
 					let newerCount = 0
 					for (const row of messages.state.values())
-						if (row.channelId === channelId && epochMs(row.createdAt) > createdAtMs)
-							newerCount++
+						if (row.channelId === channelId && epochMs(row.createdAt) > createdAtMs) newerCount++
 					const history = messages.utils.historyOf(channelId)
 					// Held from the newest message down past the target, or nothing older to load.
 					if (history === undefined || history.loaded > newerCount || !history.hasMore)
 						return located(newerCount)
-					yield* Effect.tryPromise(() => messages.utils.loadOlder(channelId, LOCATE_PAGE_SIZE)).pipe(
-						Effect.orElseSucceed(() => false),
-					)
+					yield* Effect.tryPromise(() =>
+						messages.utils.loadOlder(channelId, LOCATE_PAGE_SIZE),
+					).pipe(Effect.orElseSucceed(() => false))
 					// No page came (offline, rate limited): asking again at once would only spin.
-					if ((messages.utils.historyOf(channelId)?.loaded ?? 0) <= history.loaded) return located(null)
+					if ((messages.utils.historyOf(channelId)?.loaded ?? 0) <= history.loaded)
+						return located(null)
 				}
 				return located(null)
 			})
@@ -685,7 +698,9 @@ export const controlStream = (channelId: ChannelId) =>
 			Option.match(control, {
 				onNone: () => Stream.empty,
 				onSome: (found) =>
-					found.of(channelId).pipe(Stream.map((command) => MessageListMessage.ReceivedControl({ command }))),
+					found
+						.of(channelId)
+						.pipe(Stream.map((command) => MessageListMessage.ReceivedControl({ command }))),
 			}),
 		),
 	)
@@ -700,7 +715,9 @@ export const starterStream = (messageId: MessageId) =>
 					.where(({ message }) => eq(message.id, messageId)),
 			(rows) => {
 				const row = rows[0]
-				return MessageListMessage.UpdatedStarter({ message: row === undefined ? null : toChatMessage(row) })
+				return MessageListMessage.UpdatedStarter({
+					message: row === undefined ? null : toChatMessage(row),
+				})
 			},
 		),
 	)

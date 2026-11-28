@@ -106,16 +106,28 @@ export const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
 								composer.send(channelId, { _tag: "Edit", messageId, content }),
 							),
 							Match.when("copy", () =>
-								copy(content, copied("Copied!", "Message content has been copied to your clipboard.")),
+								copy(
+									content,
+									copied("Copied!", "Message content has been copied to your clipboard."),
+								),
 							),
 							Match.when("copyId", () =>
-								copy(messageId, copied("Copied!", "Message ID has been copied to your clipboard.")),
+								copy(
+									messageId,
+									copied("Copied!", "Message ID has been copied to your clipboard."),
+								),
 							),
 							Match.when("copyImage", () =>
-								copy(image ?? "", copied("Image copied", "The image has been copied to your clipboard.")),
+								copy(
+									image ?? "",
+									copied("Image copied", "The image has been copied to your clipboard."),
+								),
 							),
 							Match.when("copyImageUrl", () =>
-								copy(image ?? "", copied("URL copied", "Image URL has been copied to clipboard.")),
+								copy(
+									image ?? "",
+									copied("URL copied", "Image URL has been copied to clipboard."),
+								),
 							),
 							Match.when("delete", () => host.deleteMessage(channelId, messageId)),
 							Match.when("issue", () => host.createIssue(channelId, messageId)),
@@ -141,8 +153,18 @@ export const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
 						copy(
 							text,
 							field === "email"
-								? toast("Email copied", host.copyToasts === true ? "The email has been copied to your clipboard." : null)
-								: toast("User ID copied", host.copyToasts === true ? "The user ID has been copied to your clipboard." : null),
+								? toast(
+										"Email copied",
+										host.copyToasts === true
+											? "The email has been copied to your clipboard."
+											: null,
+									)
+								: toast(
+										"User ID copied",
+										host.copyToasts === true
+											? "The user ID has been copied to your clipboard."
+											: null,
+									),
 						),
 					OpenAttachment: (open) => host.openAttachment(open),
 					JumpToReply: ({ messageId }) => host.jumpToReply(channelId, messageId),
