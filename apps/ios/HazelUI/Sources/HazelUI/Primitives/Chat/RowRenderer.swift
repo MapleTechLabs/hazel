@@ -17,7 +17,17 @@ public enum RowRenderer {
         case let .date(label): divider(kind: "date", label: label, context)
         case let .unread(label): divider(kind: "unread", label: label, context)
         case .placeholder: RowLayout(width: context.width, height: estimate, items: [], background: background(context))
+        case let .hosted(height): RowLayout(width: context.width, height: height, items: [], background: background(context))
         }
+    }
+
+    /// Where a message's body starts in its row (past the avatar): a hosted row under a message
+    /// lines its content up with this.
+    public static func bodyX(_ c: RowContext) -> CGFloat {
+        let recipe = HazelTheme.Recipes.message
+        let left = PartStyle(recipe, nil, c).style.paddingX ?? 0
+        let avatar = PartStyle(recipe, "avatarImage", c).style.size ?? Token.space("10")
+        return left + avatar + (PartStyle(recipe, "main", c).style.gap ?? Token.space("4"))
     }
 
     /// G7's entry point: light, compact, at 3x.

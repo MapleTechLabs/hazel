@@ -4,7 +4,8 @@ import UIKit
 
 /// `hz:list` (lane S5): keyed rows in a scroll viewport. A list of chat rows (`message`, `listDivider`)
 /// is G7's `MessageListView`: rows as data, drawn as bitmaps off the main thread, anchored on prepend,
-/// sticking to the bottom. Any other rows are SwiftUI views in a lazy stack. Both draw the `overlay`
+/// sticking to the bottom; an extension among them (an HTML render under its message) is a live view
+/// in its place (`ListEntry.hosted`). Any other rows are SwiftUI views in a lazy stack. Both draw the `overlay`
 /// slot over the top edge, the `loading` skeleton, the edge spinners, and answer `scrollTo`.
 struct HzList: View {
     let tree: Tree
@@ -14,7 +15,9 @@ struct HzList: View {
         let _ = RenderCounter.record(node.id)
         let recipe = HazelTheme.Recipes.list
         let rows = tree.content(of: node)
-        let chat = !rows.isEmpty && rows.allSatisfy { $0.tag == "hz:message" || $0.tag == "hz:listDivider" }
+        let chat = rows.contains { $0.tag == "hz:message" } && rows.allSatisfy {
+            $0.tag == "hz:message" || $0.tag == "hz:listDivider" || ListSource.isHosted($0, in: tree)
+        }
         let loading = node[prop: "loading"]?.bool ?? false
         ZStack(alignment: .top) {
             if loading {
@@ -107,11 +110,15 @@ final class ListBridge {
     private var scheduled = false
     private var observed: Set<NodeId> = []
     private var commands: UUID?
+    /// Hosted rows: their SwiftUI hosts and last reported heights.
+    private var hosts: [NodeId: UIHostingController<HostedRow>] = [:]
+    private var hostedHeights: [NodeId: CGFloat] = [:]
 
     init(tree: Tree, node: Node) {
         self.tree = tree
         self.node = node
         source = ListSource(tree: tree, list: node)
+        source.hostedHeight = { [weak self] id in self?.hostedHeights[id] }
     }
 
     func attach(_ view: MessageListView) {
@@ -126,6 +133,11 @@ final class ListBridge {
             guard let self, let row = self.tree.node(key), row.events.contains("longPress") else { return false }
             self.tree.fire(row.id, "longPress")
             return true
+        }
+        view.hostedView = { [weak self] key in self?.host(key) }
+        view.onHostedRemoved = { [weak self] key in
+            self?.hosts[key] = nil
+            self?.hostedHeights[key] = nil
         }
         view.onAccessibilityEvent = { [weak self] key, event, payload in
             guard let self, self.tree.node(key) != nil else { return }
@@ -154,6 +166,26 @@ final class ListBridge {
     func detach() {
         if let commands { tree.removeCommandHandler(node.id, token: commands) }
         view = nil
+        hosts = [:]
+    }
+
+    /// Hosted row `key`'s view: the row's node drawn by SwiftUI, reporting its height to the list.
+    private func host(_ key: Int) -> UIView? {
+        guard let row = tree.node(key) else { return nil }
+        let root = HostedRow(tree: tree, node: row) { [weak self] height in self?.resized(key, height) }
+        let host = UIHostingController(rootView: root)
+        host.view.backgroundColor = .clear
+        host.safeAreaRegions = []
+        hosts[key] = host
+        return host.view
+    }
+
+    /// A hosted row's content height changed: its entry is read again at the new height.
+    private func resized(_ key: NodeId, _ height: CGFloat) {
+        let height = max(1, height.rounded(.up))
+        guard hostedHeights[key] != height else { return }
+        hostedHeights[key] = height
+        changed(key)
     }
 
     func apply(props: [String: JSONValue]) {
@@ -210,6 +242,23 @@ final class ListBridge {
             if let row = tree.node(id) { watch(row) }
         }
         view.set(keys: source.keys, entries: source.entries, dirty: dirty)
+    }
+}
+
+/// A hosted row's SwiftUI content: as tall as it wants to be (not the height the list gave it last),
+/// which it reports. The extension takes the whole row; it insets itself.
+struct HostedRow: View {
+    let tree: Tree
+    let node: Node
+    let resized: (CGFloat) -> Void
+
+    var body: some View {
+        NodeView(tree: tree, node: node)
+            .environment(\.hzScreenFills, true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { resized($0) }
+            .frame(maxHeight: .infinity, alignment: .top)
     }
 }
 

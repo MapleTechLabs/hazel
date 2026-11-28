@@ -5,7 +5,8 @@
  *
  *   bun scripts/fixture-backend.ts [port] [--dms] [--big] [--thread]   (default 4320; --dms seeds
  *   more DMs, --big gives #engineering 3,000 messages, --thread a thread on #general,
- *   --photos <dir> the dir's .jpg files as image attachments on #general's last message)
+ *   --photos <dir> the dir's .jpg files as image attachments on #general's last message,
+ *   --html <file.html> a message ending #general that shows the page as an HTML render)
  *
  * Server-side changes, to prove liveness (each prints the transaction id):
  *   curl -X POST '127.0.0.1:4320/__fixture/unread?channel=<channel id>'        one more unread
@@ -21,6 +22,7 @@ import { currentUser } from "../fixture/offline-session"
 import { makeFixtureServer, makeFixtureWebSocket } from "../fixture/fixture-socket"
 import { seedDms } from "../fixture/dm-seed"
 import { seedGeneralThread, snapshotWithThread } from "../fixture/thread-seed"
+import { makeFixtureHtmlRender } from "../fixture/html-render"
 import { bigChannel } from "../web/big-channel"
 import {
 	snapshotFor,
@@ -73,8 +75,14 @@ const FixtureWebSocket = makeFixtureWebSocket({
 	pageSize: 100,
 	snapshot: process.argv.includes("--thread") ? snapshotWithThread : snapshotFor,
 })
+// `--html <file>`: #general ends with that page as an HTML render, served as the api serves one.
+const htmlIndex = process.argv.indexOf("--html")
+const htmlFile = htmlIndex === -1 ? undefined : process.argv[htmlIndex + 1]
+const render = htmlFile === undefined ? undefined : await makeFixtureHtmlRender(htmlFile)
+if (render !== undefined) server.write("channel", render.message.channelId, "messages", [render.message])
 const offlineFetch = makeOfflineFetch({
 	backendUrl,
+	htmlRenderUrl: render?.url,
 	user: currentUser,
 	server,
 	onRequest: (method, path) => console.log(`[http] ${method} ${path}`),

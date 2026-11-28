@@ -124,6 +124,7 @@ final class G7Tests: XCTestCase {
             case .unread: out["unread", default: 0] += 1
             case let .message(row): out[row.grouped ? "grouped" : "message", default: 0] += 1
             case .placeholder: out["placeholder", default: 0] += 1
+            case .hosted: out["hosted", default: 0] += 1
             }
         }
         print("G7 entries: \(kinds)")
