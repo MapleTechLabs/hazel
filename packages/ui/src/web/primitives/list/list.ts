@@ -273,6 +273,7 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 
 	registerScroller(node, {
 		rows,
+		viewport: () => viewport,
 		toEdge: (edge) => {
 			if (edge === "end") toEnd()
 			else {

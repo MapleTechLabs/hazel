@@ -29,6 +29,7 @@ import type { AppMessage } from "./message"
 import type { ThemePreference } from "../theme"
 import type { SoundSettings } from "../notification-sound"
 import type { DesktopUpdate } from "@hazel/shared-screens/my-settings/platform"
+import type { ChannelKeys } from "@hazel/shared-screens/chat/pages/channel/host"
 
 // The `import()`s are the only references to the pages' modules: a static import undoes the split.
 export const InvitePage = Component.lazy("InvitePage", () =>
@@ -54,6 +55,11 @@ export const ChannelSettingsConnectPage = Component.lazy("ChannelSettingsConnect
 /** The app's one data instance, for pages that run live queries. */
 const withClientData = <C extends Component.Any>(component: C) =>
 	Component.provide(component, Layer.succeed(ClientData, clientData))
+
+// The channel page (PC4, PC7 to PC10), with its Files and All media tabs, loaded with its browser Layers.
+export const ChannelPage = Component.lazy("ChannelPage", () =>
+	import("./channel-page").then((module) => module.WebChannelPage),
+)
 
 export const ChatIndexPage = Component.lazy("ChatIndexPage", () =>
 	import("@hazel/shared-screens/chat/pages/ChatIndexPage").then((module) =>
@@ -424,6 +430,13 @@ export interface NativeInputs<Tag extends AppRoute["_tag"]> {
 	readonly soundSettings: SoundSettings
 	/** The desktop app's update state, as the Foldkit host reports it (PS6). */
 	readonly desktopUpdate: DesktopUpdate
+	/** The user's keys for the channel page's shortcuts. */
+	readonly channelKeys: ChannelKeys
+	/** A modal or the command palette holds the keyboard. */
+	readonly isOverlayOpen: boolean
+	/** The app's install: its CDN and link preview worker. */
+	readonly cdnUrl: string
+	readonly linkPreviewUrl: string
 	/** Shown while the page's chunk loads, and if the load fails. */
 	readonly fallback: (failed: boolean) => View.Content<AppMessage, any>
 }
@@ -471,6 +484,63 @@ const customersSettingsColumn =
 					.children(page(h, inputs)),
 			)
 
+// HAZEL-GAP(p4-channel-column): the channel page fills the window as today's page and its holes did:
+// its column (the header, the tabs, the list over the composer) and the thread panel's list over its
+// composer take the height that is left; no primitive fills a column. Parts by their `data-hz-key`.
+// Tailwind reads the classes from the source: each is written out in full.
+const CHANNEL_FRAME = [
+	// A phone's shell sizes the page; the desktop's is the window.
+	"relative flex h-full min-h-0 flex-col md:h-dvh [&>[data-hz]]:min-h-0 [&>[data-hz]]:flex-1",
+	"[&_[data-hz-key=channel-header]]:min-h-14 [&_[data-hz-key=channel-header]]:shrink-0",
+	// Today's tab strip: the list's own `px-4` gutter, no room for a panel under it.
+	"[&_[data-hz-key=channel-tabs]]:shrink-0 [&_[data-hz-key=channel-tabs]]:gap-0! [&_[data-hz-key=channel-tabs]>[data-hz-part=bar]]:px-4! [&_[data-hz-key=channel-tabs]>[data-hz-part=bar]]:pb-1! [&_[data-hz-key=channel-tabs]_[data-hz-part=tab]]:gap-2! md:[&_[data-hz-key=channel-tabs]_[data-hz-part=tabLabel]]:leading-6!",
+	"[&_[data-hz-key=channel-list]]:relative [&_[data-hz-key=channel-list]]:min-h-0 [&_[data-hz-key=channel-list]]:flex-1 [&_[data-hz-key=channel-list]]:overflow-hidden",
+	"[&_[data-hz-key=channel-list]>[data-hz]]:min-h-0 [&_[data-hz-key=channel-list]>[data-hz]]:flex-1",
+	"[&_[data-hz-key=channel-composer]]:relative [&_[data-hz-key=channel-composer]]:shrink-0 [&_[data-hz-key=channel-composer]]:px-4! [&_[data-hz-key=channel-composer]]:pt-2.5! [&_[data-hz-key=channel-composer]]:pb-4!",
+	"[&_[data-hz-key=channel-files]]:min-h-0 [&_[data-hz-key=channel-files]]:flex-1",
+	"[&_[data-hz-key=channel-files]>[data-hz]]:min-h-0 [&_[data-hz-key=channel-files]>[data-hz]]:flex-1",
+	"[&_[data-hz-key=channel-join]]:min-h-0 [&_[data-hz-key=channel-join]]:flex-1 [&_[data-hz-key=channel-join]]:items-center [&_[data-hz-key=channel-join]]:justify-center [&_[data-hz-key=channel-join]]:p-8!",
+	// The thread panel keeps its width, the channel keeps its 400px (today's `max-width: calc(100% - 400px)`).
+	"md:[&_[data-hz-key=channel-split]>[data-hz-slot=detail]]:shrink-0! md:[&_[data-hz-key=channel-split]>[data-hz-slot=detail]]:max-w-[calc(100%-400px)]!",
+	// The thread panel: its screen's content is the list over the composer.
+	"[&_[data-hz-key=thread-panel]]:h-full [&_[data-hz-key=thread-panel]]:min-h-0",
+	"[&_[data-hz-key=thread-panel]>[data-hz-part=content]]:flex [&_[data-hz-key=thread-panel]>[data-hz-part=content]]:min-h-0 [&_[data-hz-key=thread-panel]>[data-hz-part=content]]:flex-1 [&_[data-hz-key=thread-panel]>[data-hz-part=content]]:flex-col",
+	"[&_[data-hz-key=thread-list]]:min-h-0 [&_[data-hz-key=thread-list]]:flex-1 [&_[data-hz-key=thread-list]]:overflow-hidden",
+	"[&_[data-hz-key=thread-list]>[data-hz]]:min-h-0 [&_[data-hz-key=thread-list]>[data-hz]]:flex-1",
+	"[&_[data-hz-key=thread-composer]]:relative [&_[data-hz-key=thread-composer]]:shrink-0 [&_[data-hz-key=thread-composer]]:px-4! [&_[data-hz-key=thread-composer]]:pt-2.5! [&_[data-hz-key=thread-composer]]:pb-4!",
+].join(" ")
+
+/** The channel route's page, one instance per channel; its tabs keep the instance. */
+type ChannelTag = "ChatChannel" | "ChatFiles" | "ChatFilesMedia"
+const channel =
+	<Tag extends ChannelTag>(tab: "messages" | "files" | "media"): NativePage<Tag> =>
+	(h, inputs) => {
+		const route: RouteOf<ChannelTag> = inputs.route
+		const { session, fallback } = inputs
+		const { organization, user } = session
+		if (organization === null || user === null) return fallback(false)
+		return h.div.class(CHANNEL_FRAME).children(
+			ChannelPage(h, {
+				key: route.channelId,
+				props: {
+					orgSlug: route.orgSlug,
+					channelId: route.channelId,
+					tab,
+					organizationId: organization.id,
+					userId: user.id,
+					cdnUrl: inputs.cdnUrl,
+					linkPreviewUrl: inputs.linkPreviewUrl,
+					nowMs: inputs.nowMs,
+					isMobile: inputs.isMobile,
+					keys: inputs.channelKeys,
+					overlayOpen: inputs.isOverlayOpen,
+					ready: session.auth === "SignedIn",
+				},
+				fallback: (result) => fallback(result._tag === "Failure"),
+			}),
+		)
+	}
+
 /** The inbox's tabs share one instance per org; the former per-source tabs show All until redirected. */
 const inbox =
 	<Tag extends AppRoute["_tag"]>(tab: "mentions" | "unreads" | "all"): NativePage<Tag> =>
@@ -483,6 +553,9 @@ const inbox =
 
 /** Keyed by what makes a new instance (Foldkit's page `key`): a new token mounts a fresh page. */
 const nativePages: Registry = {
+	ChatChannel: channel<"ChatChannel">("messages"),
+	ChatFiles: channel<"ChatFiles">("files"),
+	ChatFilesMedia: channel<"ChatFilesMedia">("media"),
 	ChannelSettings: (h, { route }) =>
 		ChannelSettingsRedirectPage(h, {
 			key: route.channelId,

@@ -235,6 +235,7 @@ export const primitive = definePrimitive("table", ({ document, tag, outer }) => 
 
 	registerScroller(node, {
 		rows: () => rowsOf(body),
+		viewport: () => node,
 		toEdge: (edge) => {
 			const rows = rowsOf(body)
 			const target = edge === "start" ? rows[0] : rows[rows.length - 1]

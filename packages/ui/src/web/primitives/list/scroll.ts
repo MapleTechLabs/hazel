@@ -7,7 +7,12 @@ import { rowId } from "./runtime.ts"
 export interface Scroller {
 	readonly toEdge: (edge: "start" | "end") => void
 	readonly rows: () => ReadonlyArray<HTMLElement>
+	/** The element that scrolls (a page moves it). */
+	readonly viewport: () => Element
 }
+
+/** How much of the viewport a page moves, so a line of context stays (the browser's own share). */
+const PAGE_SHARE = 0.875
 
 const scrollers = new WeakMap<Element, Scroller>()
 
@@ -31,10 +36,19 @@ const rowFor = (rows: ReadonlyArray<HTMLElement>, key: string) =>
 export const scrollTo = (node: unknown, target: ScrollTarget): void => {
 	if (!(node instanceof Element)) return
 	const scroller = scrollers.get(node)
+	if ("page" in target) {
+		const viewport = scroller?.viewport() ?? node
+		const by = Math.max(0, viewport.clientHeight * PAGE_SHARE)
+		viewport.scrollBy?.({ top: target.page === "up" ? -by : by, behavior: reduced(node) ? "auto" : "smooth" })
+		return
+	}
 	if (scroller !== undefined) {
 		if ("to" in target) return scroller.toEdge(target.to)
 		const row = rowFor(scroller.rows(), target.key)
-		row?.scrollIntoView({ block: "nearest", behavior: reduced(node) ? "auto" : "smooth" })
+		row?.scrollIntoView({
+			block: target.center === true ? "center" : "nearest",
+			behavior: reduced(node) ? "auto" : "smooth",
+		})
 		return
 	}
 	if ("to" in target && scrolls(node)) {

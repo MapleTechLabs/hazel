@@ -11,8 +11,8 @@ import type { MessageEmbed } from "@hazel/domain/models"
 import { ChannelId, MessageId, PinnedMessageId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray, isNull } from "@tanstack/db"
-import { Clock, Context, Duration, Effect, Layer, Option, Queue, Schedule, Schema, Stream } from "effect"
-import { HostRequest, MessageListMessage } from "./messages"
+import { Clock, Context, DateTime, Duration, Effect, Layer, Option, PubSub, Queue, Schedule, Schema, Stream } from "effect"
+import { HostRequest, type ListCommand, MessageListMessage } from "./messages"
 import { richPartsOf } from "./rich/embeds"
 import { GetHtmlRenderUrl } from "./rich/html-renders"
 import { LiveConnection, type LiveReply, liveEventStream } from "./rich/live-replies"
@@ -522,6 +522,70 @@ export class TogglePin extends Command.Service<TogglePin>()("hazel/chat/TogglePi
 	)
 }
 
+const epochMs = (value: Date | DateTime.Utc) =>
+	value instanceof Date ? value.getTime() : DateTime.toEpochMillis(value)
+
+/** The most a locate asks for at once, and how many such pages it loads before giving up. */
+const LOCATE_PAGE_SIZE = 200
+const LOCATE_MAX_PAGES = 50
+
+/**
+ * How many of the channel's messages are newer than `messageId`, once its history is held back to
+ * it (today's `locateMessage`): a reply target loaded by id sits alone, older than the held history,
+ * so pages are loaded until they reach it. Null when the message is not held, or the history cannot
+ * be paged that far now.
+ */
+export class LocateMessage extends Command.Service<LocateMessage>()("hazel/chat/LocateMessage", {
+	args: { channelId: ChannelId, messageId: MessageId },
+	success: MessageListMessage,
+}) {
+	static readonly layer = this.toLayer(
+		Effect.map(Effect.service(ClientData), (data) => ({ channelId, messageId }) => {
+			const messages = data.collections.messageCollection
+			const located = (newerCount: number | null) =>
+				MessageListMessage.LocatedJump({ messageId, newerCount })
+			return Effect.gen(function* () {
+				for (let page = 0; page <= LOCATE_MAX_PAGES; page++) {
+					const target = messages.get(messageId)
+					if (target === undefined || target.channelId !== channelId) return located(null)
+					const createdAtMs = epochMs(target.createdAt)
+					let newerCount = 0
+					for (const row of messages.state.values())
+						if (row.channelId === channelId && epochMs(row.createdAt) > createdAtMs)
+							newerCount++
+					const history = messages.utils.historyOf(channelId)
+					// Held from the newest message down past the target, or nothing older to load.
+					if (history === undefined || history.loaded > newerCount || !history.hasMore)
+						return located(newerCount)
+					yield* Effect.tryPromise(() => messages.utils.loadOlder(channelId, LOCATE_PAGE_SIZE)).pipe(
+						Effect.orElseSucceed(() => false),
+					)
+					// No page came (offline, rate limited): asking again at once would only spin.
+					if ((messages.utils.historyOf(channelId)?.loaded ?? 0) <= history.loaded) return located(null)
+				}
+				return located(null)
+			})
+		}),
+	)
+}
+
+/** How long a jumped-to row stays highlighted, so the eye finds where the jump landed. */
+export const HIGHLIGHT_MS = 1600
+
+/** Ends the highlight of `messageId` once it has shown. */
+export class EndHighlight extends Command.Service<EndHighlight>()("hazel/chat/EndHighlight", {
+	args: { messageId: MessageId },
+	success: MessageListMessage,
+}) {
+	static readonly layer = this.toLayer(
+		Effect.succeed(({ messageId }) =>
+			Effect.sleep(Duration.millis(HIGHLIGHT_MS)).pipe(
+				Effect.as(MessageListMessage.EndedHighlight({ messageId })),
+			),
+		),
+	)
+}
+
 /** Hands a request to the host: the composer, threads, links, profiles and dialogs are its own. */
 export class RequestHost extends Command.Service<RequestHost>()("hazel/chat/RequestHost", {
 	args: { request: HostRequest },
@@ -538,25 +602,108 @@ export class RequestHost extends Command.Service<RequestHost>()("hazel/chat/Requ
 /** The list, so a Command can scroll it. */
 export const ListRef = Renderer.ref("MessageList.list")
 
-/** Scrolls the list to a keyed row (the "New" line, a reply's message). */
+/** Scrolls the list to a keyed row (the "New" line, a reply's message); `center` for a jump. */
 export class ScrollToRow extends Command.Service<ScrollToRow>()("hazel/chat/ScrollToRow", {
-	args: { key: Schema.String },
+	args: { key: Schema.String, center: Schema.optionalKey(Schema.Boolean) },
 	success: MessageListMessage,
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
 			const host = yield* Hazel.Host
-			return ({ key }) =>
+			return ({ key, center }) =>
 				Effect.gen(function* () {
 					const refs = yield* Renderer.Refs
 					const node = yield* refs.lookup(ListRef)
 					// SAFETY: a ref resolves to the node its host created (`Hazel.HostNode`).
-					if (Option.isSome(node)) yield* host.scrollTo(node.value as Hazel.HostNode, { key })
+					if (Option.isSome(node))
+						yield* host.scrollTo(
+							node.value as Hazel.HostNode,
+							center === true ? { key, center } : { key },
+						)
 					return MessageListMessage.CompletedCommand()
 				})
 		}),
 	)
 }
+
+/** Scrolls the list by a page, or to its end. */
+export class ScrollList extends Command.Service<ScrollList>()("hazel/chat/ScrollList", {
+	args: { to: Schema.Literals(["up", "down", "end"]) },
+	success: MessageListMessage,
+}) {
+	static readonly layer = this.toLayer(
+		Effect.gen(function* () {
+			const host = yield* Hazel.Host
+			return ({ to }) =>
+				Effect.gen(function* () {
+					const refs = yield* Renderer.Refs
+					const node = yield* refs.lookup(ListRef)
+					// SAFETY: a ref resolves to the node its host created (`Hazel.HostNode`).
+					if (Option.isSome(node))
+						yield* host.scrollTo(
+							node.value as Hazel.HostNode,
+							to === "end" ? { to: "end" } : { page: to },
+						)
+					return MessageListMessage.CompletedCommand()
+				})
+		}),
+	)
+}
+
+/**
+ * What the page around the lists asks of them (`ListCommand`), by channel: one hub per app, so a
+ * page asks the list of its own channel. Optional: a list without one (the phone's) hears nothing.
+ */
+export class MessageListControl extends Context.Service<
+	MessageListControl,
+	{
+		readonly send: (channelId: ChannelId, command: ListCommand) => Effect.Effect<void>
+		readonly of: (channelId: ChannelId) => Stream.Stream<ListCommand>
+	}
+>()("hazel/chat/MessageListControl") {
+	static readonly layer = Layer.effect(
+		this,
+		Effect.map(
+			PubSub.unbounded<{ readonly channelId: ChannelId; readonly command: ListCommand }>(),
+			(hub) => ({
+				send: (channelId: ChannelId, command: ListCommand) =>
+					Effect.asVoid(PubSub.publish(hub, { channelId, command })),
+				of: (channelId: ChannelId) =>
+					Stream.fromPubSub(hub).pipe(
+						Stream.filter((entry) => entry.channelId === channelId),
+						Stream.map((entry) => entry.command),
+					),
+			}),
+		),
+	)
+}
+
+/** The page's requests to the list of `channelId`, when the host has a `MessageListControl`. */
+export const controlStream = (channelId: ChannelId) =>
+	Stream.unwrap(
+		Effect.map(Effect.serviceOption(MessageListControl), (control) =>
+			Option.match(control, {
+				onNone: () => Stream.empty,
+				onSome: (found) =>
+					found.of(channelId).pipe(Stream.map((command) => MessageListMessage.ReceivedControl({ command }))),
+			}),
+		),
+	)
+
+/** A thread's starter message, which lives in the parent channel (the thread panel's first row). */
+export const starterStream = (messageId: MessageId) =>
+	withData((data) =>
+		data.liveQueryStream<MessageRow, MessageListMessage>(
+			(q) =>
+				q
+					.from({ message: data.collections.messageCollection })
+					.where(({ message }) => eq(message.id, messageId)),
+			(rows) => {
+				const row = rows[0]
+				return MessageListMessage.UpdatedStarter({ message: row === undefined ? null : toChatMessage(row) })
+			},
+		),
+	)
 
 /** Selects a row's text natively (a message menu's "Select Text"; iOS). */
 export class SelectRowText extends Command.Service<SelectRowText>()("hazel/chat/SelectRowText", {
@@ -591,7 +738,10 @@ export const messageListLayer = (
 		ToggleReaction.layer,
 		TogglePin.layer,
 		ScrollToRow.layer,
+		ScrollList.layer,
 		SelectRowText.layer,
+		LocateMessage.layer,
+		EndHighlight.layer,
 		RequestHost.layerWith(handle),
 		unfurlLayer,
 		GetHtmlRenderUrl.layer,

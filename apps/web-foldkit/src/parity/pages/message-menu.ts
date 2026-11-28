@@ -4,7 +4,7 @@ import type { ComparePage } from "../compare-entry"
 export default {
 	flag: "hazel:native:ChatChannel",
 	href: "/hazel/chat/00000005-0000-4000-8000-000000000001",
-	island: '[data-hazel-hole="message-list"]',
+	island: '[data-hz-key="channel-list"] > *',
 	wide: true,
 	// A click focuses the row; Shift+F10 opens the menu a right click opens, at the row.
 	// Wait for the row first: a hover or click while the list still settles scrolls it elsewhere.

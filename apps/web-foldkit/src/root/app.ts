@@ -54,7 +54,8 @@ import {
 } from "./logic"
 import { AppMessage } from "./message"
 import { modalOf } from "./modals"
-import { nativePageOf } from "./native-pages"
+import { isNativeRoute, nativePageOf } from "./native-pages"
+import { channelKeysOf } from "@hazel/shared-screens/chat/pages/channel/host"
 import { paletteDestinations, paletteShortcuts, ShellCommandPalette } from "./palette"
 import { customersListHoles } from "./customers-list-holes"
 import { Hole } from "./portal"
@@ -100,6 +101,10 @@ const slot = (h: H, region: Region) =>
 const loader = (h: H, isStalled: boolean) =>
 	fromKit(h, appLoader(kit, isStalled ? "reload" : undefined), { press: AppMessage.PressedReload() })
 
+/** A modal, the command palette or a Foldkit overlay holds the keyboard. */
+const isOverlayOpenOf = (model: AppModel) =>
+	(model.report?.isOverlayOpen ?? false) || model.modal !== null || model.palette?.isOpen === true
+
 /** The session a native page reads (`shared-screens/src/app/session.ts`). */
 const sessionOf = (model: AppModel) => ({
 	auth: authOf(model.session),
@@ -120,6 +125,10 @@ const page = (h: H, model: AppModel, chrome?: ChromeData) =>
 		theme: model.themePreference,
 		soundSettings: model.soundSettings,
 		desktopUpdate: model.report?.desktopUpdate ?? { _tag: "Idle" },
+		channelKeys: channelKeysOf(keysOf(model)),
+		isOverlayOpen: isOverlayOpenOf(model),
+		cdnUrl: currentServer().cdn ?? "https://cdn.hazel.sh",
+		linkPreviewUrl: LINK_PREVIEW_URL,
 		// A failed chunk offers a reload, as a lazy area's pending page does.
 		fallback: (failed) => loader(h, failed),
 	}) ??
@@ -162,7 +171,8 @@ const sectionPage = (h: H, model: AppModel, data: ShellData) => {
 const children = (h: H, model: AppModel, data: ShellData) => {
 	const { route } = model
 	const keys = keysOf(model)
-	const channelId = chatChannelIdOf(route)
+	// The native channel page draws its own list, header and composer: no Foldkit page leaves holes.
+	const channelId = isNativeRoute(route) ? null : chatChannelIdOf(route)
 	return [
 		route._tag === "ChatChannel" && channelId !== null
 			? Hole(

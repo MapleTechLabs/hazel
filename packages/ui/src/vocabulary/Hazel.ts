@@ -363,12 +363,15 @@ export interface HostNode {}
 
 /** Where `scrollTo` goes: an edge, or a keyed child. */
 /**
- * An edge, or a keyed row. `selectText` also selects the row's text (iOS's "Select Text" from a
- * message's menu); a host without native selection only scrolls.
+ * An edge, a keyed row, or a page. `selectText` also selects the row's text (iOS's "Select Text" from
+ * a message's menu); a host without native selection only scrolls. `center` brings the row to the
+ * middle (a jump to a message), else just into view. A page scrolls by most of the viewport (PageUp,
+ * PageDown from a field); a host without one ignores it.
  */
 export type ScrollTarget =
 	| { readonly to: "start" | "end" }
-	| { readonly key: string; readonly selectText?: boolean }
+	| { readonly key: string; readonly selectText?: boolean; readonly center?: boolean }
+	| { readonly page: "up" | "down" }
 
 /**
  * Imperative element operations for Commands (`spec.commandNames`), by `Renderer.Refs` node. The
