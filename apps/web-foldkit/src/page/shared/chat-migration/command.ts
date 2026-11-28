@@ -6,13 +6,7 @@ import { load } from "foldkit/navigation"
 import { type CommonReason, commonMessage, isRetryableReason } from "~/lib/error-messages"
 import { catchCommon } from "../../../data/actions"
 import { HazelApiClient, HazelRpc } from "../../../rpc"
-import {
-	ChatSyncProvider,
-	isChatSyncProvider,
-	listResource,
-	PROVIDERS,
-	Workspace,
-} from "../../settings/chat-sync/providers"
+import { ChatSyncProvider, isChatSyncProvider, listResource, PROVIDERS, Workspace } from "./providers"
 import { Message, type Problem } from "./model"
 
 export const commonProblem = (reason: CommonReason): Problem => {

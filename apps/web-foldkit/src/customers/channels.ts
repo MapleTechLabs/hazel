@@ -6,7 +6,7 @@ import { type ChannelOption, makeChannelData } from "@hazel/shared-screens/custo
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { clientData } from "~/db/client"
 import { IconHashtag, IconLock } from "../icons"
-import { discordLogo, slackLogo } from "../page/settings/chat-sync/brand-icons"
+import { discordLogo, slackLogo } from "../ui/brand-icons"
 
 export * from "@hazel/shared-screens/customers/data/channels"
 

@@ -9,14 +9,14 @@ import { heading } from "../../../ui/heading"
 import { iconTile } from "../../../ui/icon-tile"
 import { loadingState } from "../../../ui/loader"
 import { radioGroup } from "../../../ui/radio"
-import { filterByName, scrollList, searchInput } from "../../settings/chat-sync/modal-parts"
+import { filterByName, scrollList, searchInput } from "./modal-parts"
 import {
 	type ChatSyncProvider,
 	ChatSyncProvider as ChatSyncProviders,
 	type ExternalChannel,
 	PROVIDERS,
 	type Workspace,
-} from "../../settings/chat-sync/providers"
+} from "./providers"
 import {
 	CHAT_SYNC_MIGRATION_MAX_CHANNELS,
 	CHAT_SYNC_MIGRATION_MAX_MESSAGES,

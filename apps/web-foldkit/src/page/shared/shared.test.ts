@@ -1,7 +1,7 @@
 import { Option } from "effect"
 import { describe, expect, it } from "vitest"
 import * as Modal from "../../ui/modal"
-import { validateUploadFile } from "../settings/upload"
+import { validateUploadFile } from "../../data/upload"
 import * as ConfirmAction from "./confirm-action"
 
 const fileOf = (type: string, size: number) => new File([new Uint8Array(size)], "file", { type })

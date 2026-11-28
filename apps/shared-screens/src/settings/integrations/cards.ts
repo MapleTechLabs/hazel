@@ -315,3 +315,80 @@ export const marketplaceBotCard = <Msg>(
 								.on("press", options.onInstall),
 				),
 		)
+
+/**
+ * A card titled by a header bar (`Connection`, `Configuration`, `Features`, `About chat sync`): the
+ * title and what follows it (a count, an action) over a hairline, then the padded body.
+ * HAZEL-GAP(p4-settings-card-header): today's bar is `px-5 py-3` and the body `p-5`; `bar` and `page`
+ * are 16px.
+ */
+export const sectionCard = <Msg, R = never>(
+	h: H<Msg>,
+	key: string,
+	header: Readonly<{ title: string; badge?: string | undefined; action?: Hazel.NoTextInput<Msg, R> }>,
+	...body: ReadonlyArray<Hazel.NoTextInput<Msg, R>>
+) =>
+	h.frame
+		.key(key)
+		.surface("flush")
+		.children(
+			h.stack
+				.key("header")
+				.axis("horizontal")
+				.align("center")
+				.density("compact")
+				.inset("bar")
+				.children(
+					h.heading.level("3").children(header.title),
+					header.badge === undefined ? null : h.badge.label(header.badge).size("small"),
+					header.action === undefined ? null : h.spacer,
+					header.action,
+				),
+			h.divider.key("rule"),
+			...body,
+		)
+
+/** A section card's padded body. */
+export const sectionBody = <Msg, R = never>(
+	h: H<Msg>,
+	...children: ReadonlyArray<Hazel.NoTextInput<Msg, R>>
+) =>
+	h.stack
+		.key("body")
+		.inset("page")
+		.density("cozy")
+		.children(...children)
+
+/**
+ * What an integration does, as its side card lists it: the long description, then each feature after
+ * a check mark.
+ * HAZEL-GAP(p4-check-list): today's check sits on a 20pt success-tinted square; here it is the bare glyph.
+ */
+export const featureCard = <Msg>(
+	h: H<Msg>,
+	key: string,
+	title: string,
+	description: string,
+	features: ReadonlyArray<string>,
+) =>
+	sectionCard(
+		h,
+		key,
+		{ title },
+		sectionBody(
+			h,
+			h.text.tone("muted").children(description),
+			h.stack
+				.density("compact")
+				.children(
+					...features.map((feature) =>
+						h.stack
+							.key(feature)
+							.axis("horizontal")
+							.align("center")
+							.density("compact")
+							.children(h.icon.name("check"), h.text.role("label").children(feature)),
+					),
+				),
+		),
+	)

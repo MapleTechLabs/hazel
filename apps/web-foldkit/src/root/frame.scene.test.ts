@@ -96,7 +96,6 @@ describe("mobile", () => {
 			.expect(inTabs(HtmlLocator.role("button", { name: /Menu/ })))
 			.toBeAbsent()
 			.expectMount(hostMount(model))
-			.expectMount(AdoptRegion({ region: "page" }))
 			.expectMount(TrackAssistantColumn())
 			.expectMount(AdoptRegion({ region: "overlays" }))
 			.click(HtmlLocator.role("button", { name: "Settings menu" }))

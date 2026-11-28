@@ -15,6 +15,7 @@ import { ChatMigration } from "../../../chat/migration/ChatMigration"
 import * as Confirm from "../../../components/ConfirmAction"
 import { copyOf, errorToast, successToast } from "../../../modals/feedback"
 import { ChatSyncBackend } from "../../chat-sync/backend"
+import { chatSyncLayer } from "../../chat-sync/backend-live"
 import {
 	ChatSyncList,
 	ChatSyncProvider,
@@ -724,8 +725,13 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 	},
 })
 
-/** The page with its Commands, over the host's `ChatSyncBackend`, `ChatMigrationBackend` and `ShowToast`. */
-export const ChatSyncPage = ChatSyncPageNoDeps.pipe(Component.provide(chatSyncPageLayer))
+/**
+ * The page with its Commands and chat sync's hosts (`backend-live.ts`), over the host's `HazelRpc`,
+ * `HazelApiClient`, `Clipboard`, `ClientData` and app requests.
+ */
+export const ChatSyncPage = ChatSyncPageNoDeps.pipe(
+	Component.provide(chatSyncPageLayer.pipe(Layer.provideMerge(chatSyncLayer))),
+)
 
 // VIEW
 

@@ -1,7 +1,7 @@
 import type { CustomerSource } from "@hazel/domain/customers"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { twMerge } from "tailwind-merge"
-import { getBrandfetchIcon } from "~/lib/integrations/__data"
+import { getBrandfetchIcon } from "@hazel/shared-screens/settings/integrations/catalog"
 import { IconUser } from "../../icons"
 import { avatar } from "../../ui/avatar"
 import { initialsOf as wordInitials } from "../../ui/semantic"

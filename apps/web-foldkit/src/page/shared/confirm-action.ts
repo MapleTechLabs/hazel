@@ -53,10 +53,6 @@ export const toModalMessage = (message: Modal.Message): Message => Message.GotMo
 
 // QUERIES
 
-/** The target being asked about or acted on. */
-export const targetOf = <Target>(model: Model<Target>): Option.Option<Target> =>
-	model.state._tag === "Closed" ? Option.none() : Option.some(model.state.target)
-
 export const isRunning = <Target>(model: Model<Target>): boolean => model.state._tag === "Running"
 
 // TRANSITIONS

@@ -1,0 +1,226 @@
+// Effect UI is a public preview: every API is experimental by design here.
+// @effect-diagnostics experimentalApiUsage:off
+import { Component } from "@effect/ui"
+import { Locator, Scene } from "@effect/ui/testing"
+import { BotId, UserId } from "@hazel/schema"
+import { describe, expect, test } from "vitest"
+import { Leave, Navigate, ShowToast } from "../../../../app/requests"
+import { adaId, button, byProp, orgId, session } from "../../../integrations/test-support"
+import {
+	ConnectApiKey,
+	Disconnect,
+	GetOAuthUrl,
+	GetT3CodeLink,
+	IntegrationMessage as M,
+	IntegrationPageNoDeps,
+	StartT3CodeConnect,
+	UninstallMaple,
+	UpdateT3CodeSharing,
+} from "./IntegrationPage"
+import type { T3CodeLink } from "./logic"
+
+/** An integration's page (`/:org/settings/integrations/:id`): its connection, Maple's bot, T3 Code's link. */
+
+const NOW = Date.parse("2026-11-28T12:00:00.000Z")
+const props = (
+	integrationId: string,
+	connectionStatus: string | null = null,
+	errorCode: string | null = null,
+) => ({
+	integrationId,
+	connectionStatus,
+	errorCode,
+	session,
+	nowMs: NOW,
+})
+const connected = {
+	provider: "linear",
+	isActive: true,
+	externalAccountName: "Hazel Labs",
+	hasInstallationId: false,
+}
+const toast = (intent: "success" | "error", title: string, description: string | null = null) =>
+	ShowToast.make({ toast: { intent, title, description } })
+
+const link: T3CodeLink = {
+	environmentLabel: "Ada's MacBook",
+	environmentUrl: "https://ada.t3.chat/mcp",
+	status: "active",
+	expiresAtMs: NOW + 20 * 86_400_000,
+	connectedAtMs: NOW - 86_400_000,
+	sharing: { mode: "private", userIds: [] },
+}
+
+describe("integration page", () => {
+	test("back from the provider's OAuth: says it connected and cleans the URL", () => {
+		Scene.start(IntegrationPageNoDeps, props("linear", "success"))
+			.expectExact(
+				Navigate.make({
+					href: "/hazel/settings/integrations/linear",
+					replace: true,
+					toast: {
+						intent: "success",
+						title: "Connected to Linear",
+						description: "Your account has been successfully connected.",
+					},
+				}),
+			)
+			.resolve(Navigate, Component.noop)
+			.expect(byProp("progress", "label", "Verifying connection..."))
+			.toExist()
+	})
+
+	test("a refused OAuth says why", () => {
+		Scene.start(IntegrationPageNoDeps, props("linear", "error", "denied"))
+			.expectExact(
+				Navigate.make({
+					href: "/hazel/settings/integrations/linear",
+					replace: true,
+					toast: {
+						intent: "error",
+						title: "Failed to connect to Linear",
+						description: "The sign-in was cancelled. Please try again.",
+					},
+				}),
+			)
+			.resolve(Navigate, Component.noop)
+	})
+
+	test("connects through the provider's consent page", () => {
+		Scene.start(IntegrationPageNoDeps, props("linear"))
+			.subscription(`connection:"${orgId}","linear"`, M.UpdatedConnection({ connection: null }))
+			.fire(button("Connect with Linear"), "press")
+			.expectExact(GetOAuthUrl.make({ orgId, provider: "linear" }))
+			.resolve(GetOAuthUrl, M.SucceededGetOAuthUrl({ authorizationUrl: "https://linear.app/oauth" }))
+			.expectExact(Leave.make({ href: "https://linear.app/oauth" }))
+			.resolve(Leave, Component.noop)
+	})
+
+	test("disconnecting the workspace asks first", () => {
+		const s = Scene.start(IntegrationPageNoDeps, props("linear"))
+			.subscription(`connection:"${orgId}","linear"`, M.UpdatedConnection({ connection: connected }))
+			.fire(button("Disconnect"), "press")
+		expect(Locator.textOf(s.root)).toContain("Disconnect Linear from this workspace?")
+		s.fire(button("Disconnect Linear"), "press")
+			.expectExact(Disconnect.make({ orgId, provider: "linear" }))
+			.resolve(Disconnect, M.SucceededDisconnect())
+	})
+
+	test("an API key connection checks its fields before sending", () => {
+		const s = Scene.start(IntegrationPageNoDeps, props("craft"))
+			.subscription(`connection:"${orgId}","craft"`, M.UpdatedConnection({ connection: null }))
+			.fire(button("Connect"), "press")
+		expect(s.get(byProp("textField", "label", "Bearer token")).props?.["error"]).toBe(
+			"Bearer token is required",
+		)
+		s.fire(byProp("textField", "label", "Bearer token"), "change", {
+			value: "tok",
+			rev: 1,
+			edit: 0,
+		}).fire(byProp("textField", "label", "Base URL"), "change", { value: "craft.do", rev: 1, edit: 0 })
+		expect(s.get(byProp("textField", "label", "Base URL")).props?.["error"]).toBe(
+			"Enter a full URL starting with https://",
+		)
+		s.fire(byProp("textField", "label", "Base URL"), "change", {
+			value: " https://craft.do/api ",
+			rev: 2,
+			edit: 0,
+		})
+			.fire(button("Connect"), "press")
+			.expectExact(
+				ConnectApiKey.make({
+					orgId,
+					provider: "craft",
+					token: "tok",
+					baseUrl: "https://craft.do/api",
+				}),
+			)
+			.resolve(ConnectApiKey, M.SucceededConnectApiKey({ externalAccountName: "Notes" }))
+			.expectExact(toast("success", "Connected to Craft", "Connected as Notes."))
+	})
+
+	test("removes Maple from the workspace after confirming", () => {
+		const botId = BotId.make("ca08852a-fb2e-4df9-8602-519e7ec3b9bf")
+		const s = Scene.start(IntegrationPageNoDeps, props("maple"))
+			.subscription(
+				`mapleBot:"${orgId}"`,
+				M.UpdatedMapleInstall({ install: { botId, region: "us", botIds: [botId] } }),
+			)
+			.fire(button("Remove from workspace"), "press")
+			.fire(button("Remove Maple"), "press")
+			.expectExact(UninstallMaple.make({ botIds: [botId], organizationId: orgId }))
+			.resolve(UninstallMaple, M.SucceededUninstallMaple({ botIds: [botId], organizationId: orgId }))
+			.expectExact(toast("success", "Maple removed from this workspace"))
+		s.expect(byProp("link", "label", "Connect in Maple")).toExist()
+	})
+
+	test("links a T3 Code environment: the address is required, the server's refusal shows under it", () => {
+		const s = Scene.start(IntegrationPageNoDeps, props("t3code"))
+			.subscription(`t3CodeLink:"${orgId}","${adaId}"`, M.ChangedT3CodeRow())
+			.expectExact(GetT3CodeLink.make({ orgId }))
+			.resolve(GetT3CodeLink, M.SucceededGetT3CodeLink({ link: null }))
+			.fire(button("Connect"), "press")
+		expect(s.get(byProp("textField", "label", "Environment address")).props?.["error"]).toBe(
+			"Environment address is required",
+		)
+		s.fire(byProp("textField", "label", "Environment address"), "change", {
+			value: "https://ada.t3.chat/mcp",
+			rev: 1,
+			edit: 0,
+		})
+			.fire(button("Connect"), "press")
+			.expectExact(StartT3CodeConnect.make({ orgId, environmentUrl: "https://ada.t3.chat/mcp" }))
+			.resolve(
+				StartT3CodeConnect,
+				M.RejectedT3CodeEnvironment({ message: "Not a T3 Code environment" }),
+			)
+		expect(s.get(byProp("textField", "label", "Environment address")).props?.["error"]).toBe(
+			"Not a T3 Code environment",
+		)
+	})
+
+	test("shares the environment with picked members, keeping the pick while it saves", () => {
+		const grace = UserId.make("00000001-0000-4000-8000-000000000002")
+		const s = Scene.start(IntegrationPageNoDeps, props("t3code"))
+			.subscription(`t3CodeLink:"${orgId}","${adaId}"`, M.ChangedT3CodeRow())
+			.resolve(GetT3CodeLink, M.SucceededGetT3CodeLink({ link }))
+			.subscription(
+				`t3CodeMembers:"${orgId}","${adaId}"`,
+				M.UpdatedT3CodeMembers({
+					members: [
+						{ userId: grace, name: "Grace Hopper", email: "grace@hazel.test", avatarUrl: null },
+					],
+				}),
+			)
+			.fire(byProp("choiceGroup", "label", "Who can drive your environment"), "change", {
+				selected: ["members"],
+			})
+			.expectExact(
+				UpdateT3CodeSharing.make({ orgId, requestId: 1, sharing: { mode: "members", userIds: [] } }),
+			)
+			.resolve(
+				UpdateT3CodeSharing,
+				M.SucceededUpdateSharing({
+					requestId: 1,
+					link: { ...link, sharing: { mode: "members", userIds: [] } },
+				}),
+			)
+			.fire(byProp("toggle", "label", "Grace Hopper"), "change", { checked: true })
+			.expectExact(
+				UpdateT3CodeSharing.make({
+					orgId,
+					requestId: 2,
+					sharing: { mode: "members", userIds: [grace] },
+				}),
+			)
+			// An answer older than the latest save is dropped.
+			.resolve(
+				UpdateT3CodeSharing,
+				M.SucceededUpdateSharing({
+					requestId: 1,
+					link: { ...link, sharing: { mode: "members", userIds: [] } },
+				}),
+			)
+		expect(s.get(byProp("toggle", "label", "Grace Hopper")).props?.["checked"]).toBe(true)
+	})
+})

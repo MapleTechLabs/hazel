@@ -2,7 +2,7 @@
 // @effect-diagnostics experimentalApiUsage:off
 /**
  * The browser's `ImageUploads` for the settings pages: the file input picks, the page keeps only a
- * handle, and the upload is today's presign and PUT (`page/settings/upload.ts`). The avatar cropper
+ * handle, and the upload is today's presign and PUT (`data/upload.ts`). The avatar cropper
  * (my settings' profile) works on the same handles.
  */
 import { pickWithInput } from "@hazel/client-data/web"
@@ -16,7 +16,7 @@ import {
 	type UploadTarget,
 } from "@hazel/shared-screens/settings/shared/upload"
 import { Cause, Effect, Layer, Match, Option } from "effect"
-import { UploadTarget as FoldkitTarget, uploadFile } from "../page/settings/upload"
+import { UploadTarget as FoldkitTarget, uploadFile } from "../data/upload"
 import { HazelApiClient, HazelApiClientLive } from "../rpc"
 
 const toFoldkit = (target: UploadTarget): FoldkitTarget =>

@@ -7,7 +7,7 @@
  */
 import { Component, Router, type View } from "@effect/ui"
 import type { Html } from "@effect/ui/html"
-import { ClientData, HazelRpc } from "@hazel/client-data"
+import { ClientData, HazelApiClientLayer, HazelRpc } from "@hazel/client-data"
 import { Clipboard, ClipboardError } from "@hazel/client-data/platform"
 import type { Session } from "@hazel/shared-screens/app/session"
 import type { ChannelId } from "@hazel/schema"
@@ -118,13 +118,52 @@ export const DesktopPage = Component.lazy("DesktopPage", () =>
 	),
 )
 
-// Chat sync (PS3): its page and the migration wizard over the web's chat sync hosts.
+/**
+ * The HTTP API client (`@hazel/client-data`), its config and the clipboard, for the pages that call
+ * the API beside the RPCs (chat sync, an integration's page, channel integrations).
+ */
+const apiPageServices = () =>
+	Promise.all([import("@hazel/client-data/web"), import("~/db/platform")]).then(([web, platform]) =>
+		Layer.mergeAll(
+			HazelApiClientLayer.pipe(
+				Layer.provide(
+					Layer.mergeAll(web.HttpClientWeb, platform.ClientDataConfigWeb, platform.SessionWeb),
+				),
+			),
+			platform.ClientDataConfigWeb,
+			web.ClipboardWeb,
+		),
+	)
+
+// Chat sync (PS3, PS4): the list with the migration wizard, and a connection's page.
 export const ChatSyncPage = Component.lazy("ChatSyncPage", () =>
 	Promise.all([
 		import("@hazel/shared-screens/settings/pages/chat-sync/ChatSyncPage"),
-		import("../chat-sync/backend"),
-	]).then(([module, backend]) =>
-		withClientData(module.ChatSyncPage.pipe(Component.provide(backend.chatSyncWebLayer))),
+		apiPageServices(),
+	]).then(([module, services]) => withClientData(module.ChatSyncPage.pipe(Component.provide(services)))),
+)
+export const ChatSyncConnectionPage = Component.lazy("ChatSyncConnectionPage", () =>
+	Promise.all([
+		import("@hazel/shared-screens/settings/pages/chat-sync/connection/ChatSyncConnectionPage"),
+		apiPageServices(),
+	]).then(([module, services]) =>
+		withClientData(module.ChatSyncConnectionPage.pipe(Component.provide(services))),
+	),
+)
+
+// An integration's page (PS5b) and channel settings' Integrations tab (PS9).
+export const IntegrationPage = Component.lazy("IntegrationPage", () =>
+	Promise.all([
+		import("@hazel/shared-screens/settings/pages/integrations/detail/IntegrationPage"),
+		apiPageServices(),
+	]).then(([module, services]) => withClientData(module.IntegrationPage.pipe(Component.provide(services)))),
+)
+export const ChannelSettingsIntegrationsPage = Component.lazy("ChannelSettingsIntegrationsPage", () =>
+	Promise.all([
+		import("@hazel/shared-screens/channel-settings/pages/integrations/IntegrationsPage"),
+		apiPageServices(),
+	]).then(([module, services]) =>
+		withClientData(module.ChannelIntegrationsPage.pipe(Component.provide(services))),
 	),
 )
 
@@ -883,6 +922,34 @@ const nativePages: Registry = {
 					props: { organizationId: session.organization.id, orgSlug: route.orgSlug },
 					fallback: (result) => fallback(result._tag === "Failure"),
 				}),
+	// One instance per connection; another workspace mounts a fresh page.
+	SettingsChatSyncConnection: (h, { route, session, fallback }) =>
+		ChatSyncConnectionPage(h, {
+			key: `${session.organization?.id ?? route.orgSlug}:${route.connectionId}`,
+			props: { connectionId: route.connectionId, session },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	// Keyed by integration, as today's page: the OAuth callback's search is read when it mounts.
+	SettingsIntegration: (h, { route, session, nowMs, fallback }) =>
+		IntegrationPage(h, {
+			key: `${route.orgSlug}/${route.integrationId}`,
+			props: {
+				integrationId: route.integrationId,
+				connectionStatus: Option.getOrNull(route.connectionStatus),
+				errorCode: Option.getOrNull(route.errorCode),
+				session,
+				nowMs,
+			},
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	ChannelSettingsIntegrations: sectionGutter<"ChannelSettingsIntegrations">(
+		(h, { route, session, nowMs, fallback }) =>
+			ChannelSettingsIntegrationsPage(h, {
+				key: route.channelId,
+				props: { channelId: route.channelId, session, nowMs },
+				fallback: (result) => fallback(result._tag === "Failure"),
+			}),
+	),
 	SettingsGroups: (h, { route, session, fallback }) =>
 		SettingsGroupsPage(h, {
 			key: route.orgSlug,

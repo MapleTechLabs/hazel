@@ -63,7 +63,7 @@ hook.
 - **Optimistic mutations.** The `db/actions` actions are functions returning Effects
   (`updateChannelAction({ channelId, name })`); they need `HazelRpc`.
 - **Toast helpers.** `src/data/actions.ts` is the only toast module (pages, modals, palette, shell):
-  `successToast` / `errorToast` / `warningToast` / `infoToast` / `loadingToast` build a `ToastRequest`, and
+  `successToast` / `errorToast` / `warningToast` / `loadingToast` build a `ToastRequest`, and
   `errorToastOf(failureMessage(reason, {...}))` turns a failure reason into one in `update`.
   Legacy, being migrated: `failureToast(cause, fallback, handlers?)` and `Failed*{ toast }`
   Messages. Handlers are keyed by the failure's own tags; unhandled errors get the shared copy and never

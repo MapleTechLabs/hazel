@@ -6,13 +6,13 @@
  * between the providers (today's `web-foldkit/src/page/settings/chat-sync/{model,providers}.ts`).
  */
 import { EmailMailboxDisplayName, SupportEmailAddress } from "@hazel/domain/rpc"
-import { ChannelId, SyncConnectionId } from "@hazel/schema"
+import { ChannelId, SyncChannelLinkId, SyncConnectionId } from "@hazel/schema"
 import type { IconName, TextTone } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
-import { ChatSyncProvider, Workspace } from "../../chat/migration/model"
+import { ChatSyncProvider, ExternalChannel, Workspace } from "../../chat/migration/model"
 import { CommonReason, type ErrorCopy, copyOf } from "../../modals/feedback"
 
-export { ChatSyncProvider, CommonReason, Workspace }
+export { ChatSyncProvider, CommonReason, ExternalChannel, Workspace }
 
 export const ConnectionStatus = Schema.Literals(["active", "paused", "error", "disabled"])
 export type ConnectionStatus = typeof ConnectionStatus.Type
@@ -103,11 +103,15 @@ export interface ProviderDescriptor {
 	readonly workspacesResource: string
 	/** Discord lists every server to pick from; Slack has the one workspace the org installed Hazel in. */
 	readonly picksWorkspace: boolean
+	/** Discord posts through a webhook per link and reports its permission; Slack posts as the author. */
+	readonly hasWebhookIdentity: boolean
 	readonly copy: {
 		readonly notConnected: (resource: string) => string
 		readonly providerError: string
 		readonly createNotConnected: string
 		readonly alreadyConnected: string
+		/** Under the link dialog's channel picker, when the platform has a rule worth knowing. */
+		readonly channelNote: string | null
 	}
 }
 
@@ -121,11 +125,13 @@ export const PROVIDERS = {
 		workspaceIdLabel: "Guild ID",
 		workspacesResource: "guilds",
 		picksWorkspace: true,
+		hasWebhookIdentity: true,
 		copy: {
 			notConnected: (resource) => `Authorize Discord in Integrations so we can load your ${resource}.`,
 			providerError: "Make sure the bot is installed in this server and has channel access.",
 			createNotConnected: "Connect Discord first to load your guilds.",
 			alreadyConnected: "A connection to this Discord server already exists in your workspace.",
+			channelNote: null,
 		},
 	},
 	slack: {
@@ -137,11 +143,13 @@ export const PROVIDERS = {
 		workspaceIdLabel: "Workspace ID",
 		workspacesResource: "workspace",
 		picksWorkspace: false,
+		hasWebhookIdentity: false,
 		copy: {
 			notConnected: () => "Install Hazel in your Slack workspace from Integrations first.",
 			providerError: "Slack refused the request. Try reconnecting Slack in Integrations.",
 			createNotConnected: "Install Hazel in this Slack workspace from Integrations first.",
 			alreadyConnected: "This Slack workspace is already connected to your workspace.",
+			channelNote: "Hazel joins the channel when you link it. Private channels are not supported yet.",
 		},
 	},
 } satisfies Readonly<Record<ChatSyncProvider, ProviderDescriptor>>
@@ -218,3 +226,90 @@ export const emailFailureCopy = (reason: EmailInboxFailure): ErrorCopy =>
 		},
 		NotFound: { title: "Inbox not found", description: "This inbox may have been removed." },
 	})
+
+// A CONNECTION'S CHANNEL LINKS (`/settings/chat-sync/:connectionId`)
+
+export const SyncDirection = Schema.Literals(["both", "hazel_to_external", "external_to_hazel"])
+export type SyncDirection = typeof SyncDirection.Type
+
+/** How many of the external channel's latest messages a new link imports (`none`: only new ones). */
+export const HistoryImport = Schema.Literals(["none", "100", "500"])
+export type HistoryImport = typeof HistoryImport.Type
+
+/** `chatSync.channelLink.create`'s `historyLimit` for a choice; none when nothing flows into Hazel. */
+export const historyLimitOf = (history: HistoryImport, direction: SyncDirection): number =>
+	history === "none" || direction === "hazel_to_external" ? 0 : Number(history)
+
+/** How Discord posts for a link: through its webhook, or the bot when the webhook is refused. */
+export const WebhookPermission = Schema.Literals(["allowed", "denied", "unknown"])
+export type WebhookPermission = typeof WebhookPermission.Type
+
+export const ChannelLink = Schema.Struct({
+	id: SyncChannelLinkId,
+	hazelChannelId: ChannelId,
+	/** `externalChannelName || externalChannelId` */
+	externalName: Schema.String,
+	direction: SyncDirection,
+	isActive: Schema.Boolean,
+	webhookPermission: WebhookPermission,
+})
+export type ChannelLink = typeof ChannelLink.Type
+
+export const ListLinksFailure = Schema.Union([Schema.Literal("ConnectionNotFound"), CommonReason])
+export type ListLinksFailure = typeof ListLinksFailure.Type
+
+/** Removing, pausing, resuming or redirecting a link. */
+export const LinkFailure = Schema.Union([Schema.Literal("LinkNotFound"), CommonReason])
+export type LinkFailure = typeof LinkFailure.Type
+
+export const CreateLinkFailure = Schema.Union([
+	Schema.Literals(["ConnectionNotFound", "AlreadyLinked"]),
+	CommonReason,
+])
+export type CreateLinkFailure = typeof CreateLinkFailure.Type
+
+export const listLinksFailureCopy = (reason: ListLinksFailure): ErrorCopy =>
+	copyOf(reason, {
+		ConnectionNotFound: {
+			title: "Connection not found",
+			description: "This sync connection may have been deleted.",
+		},
+	})
+
+export const linkFailureCopy = (reason: LinkFailure): ErrorCopy =>
+	copyOf(reason, {
+		LinkNotFound: {
+			title: "Link not found",
+			description: "This channel link may have already been removed.",
+		},
+	})
+
+export const createLinkFailureCopy = (reason: CreateLinkFailure): ErrorCopy =>
+	copyOf(reason, {
+		ConnectionNotFound: {
+			title: "Connection not found",
+			description: "This sync connection may have been deleted.",
+		},
+		// This pair, or the external channel synced by another organization.
+		AlreadyLinked: { title: "Link already exists", description: "This channel is already synced." },
+	})
+
+/** "Both", "Hazel to Slack", "Slack to Hazel". */
+export const directionLabel = (direction: SyncDirection, provider: ChatSyncProvider): string => {
+	const { name } = PROVIDERS[provider]
+	if (direction === "hazel_to_external") return `Hazel to ${name}`
+	if (direction === "external_to_hazel") return `${name} to Hazel`
+	return "Both"
+}
+
+/** A Slack or Discord name as a Hazel channel name: trimmed, at most 80 characters. */
+export const newChannelNameOf = (name: string): string => name.trim().slice(0, 80)
+
+/** Case-insensitive name filter; a blank search keeps every item. */
+export const filterByName = <A extends { readonly name: string }>(
+	items: ReadonlyArray<A>,
+	search: string,
+): ReadonlyArray<A> =>
+	search.trim().length === 0
+		? items
+		: items.filter((item) => item.name.toLowerCase().includes(search.toLowerCase()))

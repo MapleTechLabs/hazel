@@ -9,7 +9,7 @@ import {
 	PROVIDERS,
 	resourceFailureMessage,
 	type Workspace,
-} from "../../settings/chat-sync/providers"
+} from "./providers"
 import {
 	GetChatMigrationOAuthUrl,
 	ListChatMigrationWorkspaces,

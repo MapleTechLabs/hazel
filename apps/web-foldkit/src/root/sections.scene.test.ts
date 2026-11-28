@@ -20,7 +20,7 @@ import {
 } from "./children"
 import { type AppModel, update } from "./logic"
 import { AppMessage } from "./message"
-import { NotificationsPage } from "./native-pages"
+import { ChannelSettingsIntegrationsPage, IntegrationPage, NotificationsPage } from "./native-pages"
 import { sectionContent } from "./sections"
 
 /** The section layouts the shell draws: its sidebars, the content column, and the page inside it. */
@@ -53,10 +53,11 @@ const pageSlot = Locator.attr("data-foldkit-slot", "page")
 const inLayout = (name: string, locator: Locator.Locator) => Locator.inside(layout(name), locator)
 
 describe("settings layout", () => {
-	test("the native sidebar in the dock, and the Foldkit page region inside the content column", () => {
+	test("the native sidebar in the dock, and the native page inside the content column", () => {
 		const s = frame(shellSignedIn("/hazel/settings/integrations/linear"))
 			.expect(inLayout("settings", pageSlot))
-			.toExist()
+			.toBeAbsent()
+		expect(childOf(s, IntegrationPage)[0]?.props).toMatchObject({ integrationId: "linear" })
 		const [sidebar] = childOf(s, ShellSectionSidebar)
 		expect(sidebar?.props.kind).toBe("settings")
 		const groups = sidebar?.props.groups as ReadonlyArray<{
@@ -71,12 +72,6 @@ describe("settings layout", () => {
 		expect(childOf(s, ShellAccountMenu)).toHaveLength(1)
 		// The host's dock region stays out.
 		s.expect(Locator.attr("data-foldkit-slot", "sidebar")).toBeAbsent()
-	})
-
-	test("an integrations page (Foldkit) gets the content column", () => {
-		frame(shellSignedIn("/hazel/settings/integrations/linear"))
-			.expect(inLayout("settings", pageSlot))
-			.toExist()
 	})
 })
 
@@ -98,7 +93,8 @@ describe("channel settings layout", () => {
 			shellSignedIn("/hazel/channels/00000005-0000-4000-8000-000000000001/settings/integrations"),
 		)
 			.expect(inLayout("channelSettings", pageSlot))
-			.toExist()
+			.toBeAbsent()
+		expect(childOf(s, ChannelSettingsIntegrationsPage)).toHaveLength(1)
 		const [header] = childOf(s, ShellChannelSettingsHeader)
 		expect(header?.props.selected).toBe("integrations")
 		expect(childOf(s, ShellSectionSidebar)).toHaveLength(0)

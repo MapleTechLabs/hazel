@@ -17,7 +17,7 @@ export const grid = defineRecipe<
 	options: {
 		columns: {
 			default: "auto",
-			values: { auto: {}, "2": {}, "3": {}, "4": {} },
+			values: { auto: {}, "2": {}, "3": {}, "4": {}, aside: {} },
 		},
 		density: {
 			default: "regular",
