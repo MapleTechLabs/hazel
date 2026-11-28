@@ -8,9 +8,10 @@
 import type { View } from "@effect/ui"
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 import type { IconName } from "@hazel/ui/vocabulary/options"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { ChannelDetails } from "../channel-settings/ChannelDetails"
 import { ConnectPage } from "../channel-settings/pages/connect/ConnectPage"
+import { ChannelIntegrationsPage } from "../channel-settings/pages/integrations/IntegrationsPage"
 import { OverviewPage } from "../channel-settings/pages/overview/OverviewPage"
 import { HostedChannelSidebar } from "../channel-sidebar/hosted"
 import { HostedChannelScreen } from "../chat/hosted"
@@ -21,7 +22,15 @@ import { HostedHomePage } from "../org/hosted"
 import { moreHrefsOf } from "../org/pages/more/hrefs"
 import { MorePage } from "../org/pages/more/MorePage"
 import { ProfilePage } from "../org/pages/profile/ProfilePage"
+import { ChatSyncConnectionPage } from "../settings/pages/chat-sync/connection/ChatSyncConnectionPage"
+import { ConnectInvitesPage } from "../settings/pages/connect-invites/ConnectInvitesPage"
 import { GeneralPage } from "../settings/pages/general/GeneralPage"
+import { GroupsPage } from "../settings/pages/groups/GroupsPage"
+import { IntegrationPage } from "../settings/pages/integrations/detail/IntegrationPage"
+import { InstalledAppsPage } from "../settings/pages/integrations/installed/InstalledAppsPage"
+import { IntegrationsPage } from "../settings/pages/integrations/IntegrationsPage"
+import { MarketplacePage } from "../settings/pages/integrations/marketplace/MarketplacePage"
+import { YourAppsPage } from "../settings/pages/integrations/your-apps/YourAppsPage"
 import { InvitationsPage } from "../settings/pages/invitations/InvitationsPage"
 import { TeamPage } from "../settings/pages/team/TeamPage"
 import { AppRoute, hrefOf, type RouteOf, type RouteTag } from "./route"
@@ -92,6 +101,15 @@ declare const screenParts: readonly [
 	ReturnType<typeof ChannelDetails<never>>,
 	ReturnType<typeof OverviewPage<never>>,
 	ReturnType<typeof ConnectPage<never>>,
+	ReturnType<typeof ChannelIntegrationsPage<never>>,
+	ReturnType<typeof GroupsPage<never>>,
+	ReturnType<typeof ConnectInvitesPage<never>>,
+	ReturnType<typeof ChatSyncConnectionPage<never>>,
+	ReturnType<typeof IntegrationsPage<never>>,
+	ReturnType<typeof InstalledAppsPage<never>>,
+	ReturnType<typeof MarketplacePage<never>>,
+	ReturnType<typeof YourAppsPage<never>>,
+	ReturnType<typeof IntegrationPage<never>>,
 ]
 
 interface Entry<Tag extends RouteTag> {
@@ -220,7 +238,12 @@ export const screens: Registry = {
 				},
 			}),
 	},
-	ChannelSettingsIntegrations: { title: "Integrations" },
+	ChannelSettingsIntegrations: {
+		title: "Integrations",
+		framed: true,
+		screen: (h, { key, route, session, nowMs }) =>
+			ChannelIntegrationsPage(h, { key, props: { channelId: route.channelId, session, nowMs } }),
+	},
 	ChannelSettingsConnect: {
 		title: "Connect",
 		framed: true,
@@ -245,6 +268,63 @@ export const screens: Registry = {
 		title: "Invitations",
 		framed: true,
 		screen: (h, { key, session }) => InvitationsPage(h, { key, props: { session } }),
+	},
+	SettingsGroups: {
+		title: "Groups",
+		framed: true,
+		screen: (h, { key, session }) => GroupsPage(h, { key, props: { session } }),
+	},
+	// Custom emojis stays the fallback: its upload needs a file picker (`EmojiFiles`), which the phone lacks.
+	SettingsConnectInvites: {
+		title: "Connect invites",
+		framed: true,
+		screen: (h, { key, session }) => ConnectInvitesPage(h, { key, props: { session } }),
+	},
+	// Chat sync stays a titled fallback: its migration wizard sits in a `dialog`, whose children erase
+	// their requirements (`any`), so the phone's services could not be checked against the page.
+	SettingsChatSync: { title: "Chat sync" },
+	SettingsChatSyncConnection: {
+		title: "Connection",
+		framed: true,
+		screen: (h, { key, route, session }) =>
+			ChatSyncConnectionPage(h, { key, props: { connectionId: route.connectionId, session } }),
+	},
+	SettingsIntegrations: {
+		title: "Integrations",
+		framed: true,
+		screen: (h, { key, route, session }) =>
+			IntegrationsPage(h, { key, props: { orgSlug: route.orgSlug, session } }),
+	},
+	SettingsIntegrationsInstalled: {
+		title: "Installed apps",
+		framed: true,
+		screen: (h, { key, route, session }) =>
+			InstalledAppsPage(h, { key, props: { orgSlug: route.orgSlug, session } }),
+	},
+	SettingsIntegrationsMarketplace: {
+		title: "Marketplace",
+		framed: true,
+		screen: (h, { key, session }) => MarketplacePage(h, { key, props: { session } }),
+	},
+	SettingsIntegrationsYourApps: {
+		title: "Your apps",
+		framed: true,
+		screen: (h, { key, session }) => YourAppsPage(h, { key, props: { session } }),
+	},
+	SettingsIntegration: {
+		title: "Integration",
+		framed: true,
+		screen: (h, { key, route, session, nowMs }) =>
+			IntegrationPage(h, {
+				key,
+				props: {
+					integrationId: route.integrationId,
+					connectionStatus: Option.getOrNull(route.connectionStatus),
+					errorCode: Option.getOrNull(route.errorCode),
+					session,
+					nowMs,
+				},
+			}),
 	},
 }
 

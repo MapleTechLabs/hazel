@@ -32,6 +32,15 @@ describe("the screen registry", () => {
 			"SettingsGeneral",
 			"TeamSettings",
 			"SettingsInvitations",
+			"SettingsGroups",
+			"SettingsConnectInvites",
+			"SettingsChatSyncConnection",
+			"SettingsIntegrations",
+			"SettingsIntegrationsInstalled",
+			"SettingsIntegrationsMarketplace",
+			"SettingsIntegrationsYourApps",
+			"SettingsIntegration",
+			"ChannelSettingsIntegrations",
 		] as const)
 			expect(screens[tag]?.screen, tag).toBeTypeOf("function")
 	})
