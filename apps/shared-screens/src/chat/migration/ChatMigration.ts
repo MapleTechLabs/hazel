@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Migrating from Slack or Discord (today's `web-foldkit/src/page/shared/chat-migration`): pick the
+ * Migrating from Slack or Discord (the deleted Foldkit `page/shared/chat-migration`): pick the
  * platform, connect it, pick the server, pick channels and history, go, and the progress step.
  * A parent renders it to start it (keyed by organization), and stops on `Finished` or `Skipped`.
  */
@@ -35,7 +35,10 @@ export const ChatMigrationProps = Schema.Struct({
 	organizationId: Schema.NullOr(OrganizationId),
 	/** The app path the provider's OAuth comes back to (the page that shows the wizard). */
 	returnTo: Schema.String,
-	/** Onboarding offers "Skip for now"; settings closes its dialog instead. */
+	/**
+	 * Onboarding's step: the first screen offers "Skip for now" and Back (out of the wizard, to the
+	 * step before); settings closes its dialog instead.
+	 */
 	canSkip: Schema.Boolean,
 })
 export type ChatMigrationProps = typeof ChatMigrationProps.Type
@@ -44,6 +47,8 @@ export const ChatMigrationEvents = UiSchema.TaggedEnum({
 	/** "Continue" on the progress step. */
 	Finished: {},
 	Skipped: {},
+	/** Back from the first screen, out of the wizard (`canSkip`). */
+	Left: {},
 })
 export type ChatMigrationEvents = typeof ChatMigrationEvents.Type
 
@@ -56,6 +61,7 @@ export const ChatMigrationMessage = UiSchema.TaggedEnum({
 	PickedProvider: { selected: Schema.Array(Schema.String) },
 	PressedBack: {},
 	PressedSkip: {},
+	PressedLeave: {},
 	SucceededListWorkspaces: {
 		organizationId: OrganizationId,
 		provider: ChatSyncProvider,
@@ -400,6 +406,8 @@ const choosingProvider = (h: H, phase: Phase): Step => ({
 		h.choiceGroup
 			.key("providers")
 			.label("Platform")
+			// Today's platform cards follow the heading with no visible label.
+			.labelHidden()
 			.style("cards")
 			.options(
 				PROVIDER_ORDER.map((provider) => ({
@@ -412,17 +420,26 @@ const choosingProvider = (h: H, phase: Phase): Step => ({
 			.selected([])
 			.on("change", ({ selected }) => ChatMigrationMessage.PickedProvider({ selected })),
 	],
+	// Onboarding's step row: Back to its previous step, and skipping as its Continue.
 	leading: h.props.canSkip
 		? [
 				h.button
+					.key("leave")
+					.label("← Back")
+					.variant("secondary")
+					.disabled(isBusy(phase))
+					.on("press", ChatMigrationMessage.PressedLeave()),
+			]
+		: [],
+	actions: h.props.canSkip
+		? [
+				h.button
 					.key("skip")
-					.label("Skip for now")
-					.variant("ghost")
+					.label("Skip for now →")
 					.disabled(isBusy(phase))
 					.on("press", ChatMigrationMessage.PressedSkip()),
 			]
 		: [],
-	actions: [],
 })
 
 const pickingChannels = (
@@ -773,6 +790,7 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 			})
 		},
 		PressedSkip: ($) => (isBusy($.model.phase) ? $.model : $.emit(ChatMigrationEvents.Skipped())),
+		PressedLeave: ($) => (isBusy($.model.phase) ? $.model : $.emit(ChatMigrationEvents.Left())),
 		SucceededListWorkspaces: ($, { organizationId, provider, workspaces }) => {
 			const { phase } = $.model
 			if (

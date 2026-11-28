@@ -27,6 +27,9 @@ export const searchField = defineRecipe<{ readonly width: FieldWidth }, never, "
 				icon: { size: "5", color: "muted-fg", shrink: false },
 				input: {
 					grow: true,
+					// An input's intrinsic width (about 20 characters) must not hold the field wider than
+					// its row: beside a button the field gives way, as today's `w-full` input does.
+					minWidth: "0",
 					color: "fg",
 					text: "body",
 					background: "transparent",

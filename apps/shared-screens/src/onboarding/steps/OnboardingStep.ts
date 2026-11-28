@@ -8,6 +8,8 @@
 import { UiSchema, type View } from "@effect/ui"
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
+import type { OrganizationId } from "@hazel/schema"
+import type { ThemePreference } from "../../app/requests"
 import type { Session } from "../../app/session"
 import type { Flow, OnboardingData, Step } from "../domain/OnboardingFlow"
 
@@ -31,6 +33,12 @@ export interface StepInput<Msg> {
 	readonly flow: Flow
 	readonly data: OnboardingData
 	readonly session: Session
+	/** The app's theme, which the theme step previews its picks on. */
+	readonly theme: ThemePreference
+	/** The app's clock (the time zone step's local times and sky). */
+	readonly nowMs: number
+	/** The route's `?orgId=`, the organization when the flow has no membership yet. */
+	readonly orgId: OrganizationId | null
 	/** The shell's message for Continue, with the step's answers. */
 	readonly continued: (patch: DataPatch) => Msg
 	readonly back: Msg
@@ -39,5 +47,5 @@ export interface StepInput<Msg> {
 /** One step: what it draws inside the shell's frame. */
 export type StepView = <Msg>(h: Hazel.H<Msg>, input: StepInput<Msg>) => View.Content<Msg, any>
 
-/** The steps the shell draws itself, by flow position (`registry.ts`). */
-export type StepRegistry = { readonly [S in Step]?: StepView }
+/** Every step, by flow position (`registry.ts`). */
+export type StepRegistry = { readonly [S in Step]: StepView }
