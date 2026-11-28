@@ -285,7 +285,9 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         applyContentSize()
     }
 
-    private func shiftOffsets(from first: Int) {
+    private func shiftOffsets(from changed: Int) {
+        // The row under a changed one may hang off it (`hostedLift`): its gap is read again too.
+        let first = max(0, changed - 1)
         var sum = offsets[first]
         for i in first..<heights.count {
             sum += heights[i] + gapAbove(i)
@@ -297,8 +299,19 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
     /// Chat rhythm, as the web list's (today's `mt-2`/`mb-2`, not collapsed): 8pt above an author
     /// group's first row and 8pt below its last. Entries run newest first, so `i + 1` is above `i`.
     private func gapAbove(_ i: Int) -> CGFloat {
-        Self.gapAbove(i, entries)
+        isHosted(i) ? -hostedLift(i) : Self.gapAbove(i, entries)
     }
+
+    /// A hosted row under a message starts where the message's body ends, not under the rest of its
+    /// avatar: a message of only a render has its page right under the name, as text would be.
+    private func hostedLift(_ i: Int) -> CGFloat {
+        guard i + 1 < entries.count, case .message = entries[i + 1],
+              let above = layouts[keys[i + 1]], let body = above.bodyBottom else { return 0 }
+        return max(0, above.height - body)
+    }
+
+    /// Hosted rows start at the message body's column (less the 8pt a page keeps around itself).
+    private var hostedInset: CGFloat { max(0, RowRenderer.bodyX(context) - 8) }
 
     nonisolated static func gapAbove(_ i: Int, _ entries: [ListEntry]) -> CGFloat {
         guard i + 1 < entries.count else { return 0 }
@@ -538,12 +551,15 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         if hosted[key] == nil {
             hosted[key] = view
             view.transform = CGAffineTransform(scaleX: 1, y: -1)
+            // Over the message it hangs off (`hostedLift`), whose bitmap is opaque.
+            view.layer.zPosition = 1
             scroll.addSubview(view)
         }
         view.isHidden = false
-        let size = CGSize(width: rowWidth, height: heights[i])
+        let inset = hostedInset
+        let size = CGSize(width: max(0, rowWidth - inset), height: heights[i])
         if view.bounds.size != size { view.bounds = CGRect(origin: .zero, size: size) }
-        view.center = CGPoint(x: insetX + size.width / 2, y: offsets[i] + size.height / 2)
+        view.center = CGPoint(x: insetX + inset + size.width / 2, y: offsets[i] + size.height / 2)
     }
 
     private func render(_ key: Int, index i: Int, context c: RowContext, urgent: Bool) {

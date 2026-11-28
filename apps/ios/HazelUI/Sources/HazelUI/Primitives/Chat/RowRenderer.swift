@@ -137,7 +137,9 @@ public enum RowRenderer {
                 ? .init(label: label, event: "addReaction", payload: [:])
                 : .init(label: label, event: "action", payload: ["action": .string(action)]))
         }
-        return b.finish(height: height, label: row.plainText, entering: row.flags.contains(.entering))
+        let layout = b.finish(height: height, label: row.plainText, entering: row.flags.contains(.entering))
+        layout.bodyBottom = ceil(by)
+        return layout
     }
 
     /// The hover toolbar's labels (`message.ts` `actionLook`), spoken as custom actions.

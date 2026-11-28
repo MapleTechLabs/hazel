@@ -59,7 +59,6 @@ struct HtmlRenderView: View {
     let props: HtmlRenderProps
     let send: HazelExtensions.Send
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var page = HtmlRenderPage()
     @State private var expanded = false
 
@@ -71,8 +70,6 @@ struct HtmlRenderView: View {
         let fitted = page.contentHeight.map(HtmlRenderSize.fit) ?? HtmlRenderSize.clamped(props.height)
         let tall = fitted > HtmlRenderSize.inlineMaxHeight
         let shown = tall && !expanded ? HtmlRenderSize.inlineMaxHeight : fitted
-        // In line with the message's body; the page pads itself by 8px, as on the web.
-        let inset = max(0, RowRenderer.bodyX(RowContext(width: 0, sizeClass: HazelTheme.SizeClass(sizeClass))) - 8)
         return VStack(alignment: .leading, spacing: (HazelTheme.space["1"] ?? 0)) {
             ZStack(alignment: .top) {
                 if let src = props.src, !props.failed {
@@ -102,7 +99,6 @@ struct HtmlRenderView: View {
                 .padding(.leading, 8)
             }
         }
-        .padding(.leading, inset)
         .padding(.bottom, (HazelTheme.space["2"] ?? 0))
     }
 
