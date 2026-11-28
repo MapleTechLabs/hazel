@@ -20,7 +20,12 @@ import {
 } from "./children"
 import { type AppModel, update } from "./logic"
 import { AppMessage } from "./message"
-import { ChannelSettingsIntegrationsPage, CustomersListPage, IntegrationPage, NotificationsPage } from "./native-pages"
+import {
+	ChannelSettingsIntegrationsPage,
+	CustomersListPage,
+	IntegrationPage,
+	NotificationsPage,
+} from "./native-pages"
 import { sectionContent } from "./sections"
 
 /** The section layouts the shell draws: its sidebars, the content column, and the page inside it. */

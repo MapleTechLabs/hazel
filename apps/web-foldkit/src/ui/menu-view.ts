@@ -237,9 +237,6 @@ export const menuKeyboard = <M>(h: HtmlBuilder<M>, text: string, className?: str
 		[text],
 	)
 
-/** `MenuTrigger`'s classes, for an icon trigger that is not a `Button`. */
-export const menuTriggerClassName = (className?: string) => twMerge(twMerge(...menuTriggerBase), className)
-
 // VIEW
 
 export type ViewInputs = Readonly<{

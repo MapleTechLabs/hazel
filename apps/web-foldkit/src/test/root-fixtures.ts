@@ -157,10 +157,6 @@ export const hostRequestsOf = (commands: ReadonlyArray<AppCommand> | undefined) 
 /** The Foldkit host started from the shell's `context`. */
 export const hostBootReturn = (context: HostContext) => init(context)
 
-/** The host at `path` before the session is known (the shell's boot context). */
-export const boot = (path: string, options: BootOptions = {}): Model =>
-	hostBootReturn(hostContextOf(shellBoot(path, options))).model
-
 /** Folds Messages through the host's update, dropping their Commands. */
 export const after = (model: Model, messages: ReadonlyArray<Message>): Model =>
 	messages.reduce((current, message) => update(current, message).model, model)

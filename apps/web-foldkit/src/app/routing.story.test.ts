@@ -25,9 +25,9 @@ describe("links", () => {
 
 describe("page instances", () => {
 	test("a route change builds the new route's page and drops the previous one", () => {
-		const inbox = signedIn("/hazel/customers/inbox")
-		const moved = after(inbox, [navigated(inbox, "/hazel/customers/list")])
-		expect(moved.context.route._tag).toBe("CustomersList")
+		const inbox = signedIn("/hazel/customers/000000c1-0000-4000-8000-000000000002")
+		const moved = after(inbox, [navigated(inbox, "/onboarding")])
+		expect(moved.context.route._tag).toBe("Onboarding")
 		expect(moved.page?._tag).not.toBe(inbox.page?._tag)
 	})
 

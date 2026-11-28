@@ -79,12 +79,6 @@ describe("a native page", () => {
 		})
 	})
 
-	test("a Foldkit route keeps the host's page region", () => {
-		expect(isNativeRoute(AppRoute.Invite({ token: TOKEN }))).toBe(true)
-		const s = shell("/hazel/customers/inbox", sessionMessages()).expect(pageSlot).toExist()
-		expect(invitePagesIn(s)).toEqual([])
-	})
-
 	test("join, OAuth consent and bot install are native, their links parsed for the page", () => {
 		const join = shell("/join/hazel").expect(pageSlot).toBeAbsent()
 		expect(

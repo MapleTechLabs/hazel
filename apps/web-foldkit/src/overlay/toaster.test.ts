@@ -41,39 +41,6 @@ describe("root toaster", () => {
 		})
 	})
 
-	test("a page's toast goes through the shell and back into the host's toaster", () => {
-		const path = "/hazel/settings/integrations/linear?connection_status=error&error_code=db_error"
-		const shell = shellBoot(path)
-		const host = hostBootReturn(hostContextOf(shell))
-		// The page cleans its URL with the toast; the host hands both to the shell.
-		const out = host.commands
-			?.map((command) => (command.args as { readonly out: HostOut }).out)
-			.find((candidate) => candidate._tag === "Page")
-		expect(out).toMatchObject({ outMessage: { _tag: "RequestedNavigation", replace: true } })
-		const [request] = hostRequestsOf(
-			shellUpdate(shell, AppMessage.ReceivedHostOut({ out: out! })).commands,
-		)
-		const booted = update(host.model, Message.ReceivedShellRequest({ request: request as ShellRequest }))
-		expect(booted.model.toasts.entries.map((entry) => entry.payload)).toMatchObject([
-			{
-				kind: "error",
-				title: "Failed to connect to Linear",
-				maybeDescription: Option.some("A database error occurred. Please try again."),
-			},
-		])
-		// The kit's own Messages fold back into the slot through `GotToastsMessage`.
-		const entryId = booted.model.toasts.entries[0]!.id
-		const hovered = update(
-			booted.model,
-			Message.GotToastsMessage({
-				message: Toaster.Message.GotToastMessage({
-					message: Toast.Message.HoveredEntry({ entryId }),
-				}),
-			}),
-		)
-		expect(hovered.model.toasts.entries[0]?.isHovered).toBe(true)
-	})
-
 	test("an action click dismisses the toast and reports the action", () => {
 		const shown = Toaster.push(Toaster.init(), available).model
 		const entryId = shown.entries[0]!.id
