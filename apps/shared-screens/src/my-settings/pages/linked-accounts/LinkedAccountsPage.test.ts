@@ -27,9 +27,21 @@ const linked = M.UpdatedConnections({
 describe("linked accounts page", () => {
 	test("the OAuth callback's result shows as a toast on the clean URL", () => {
 		start({ connectionStatus: "success", provider: "slack", errorCode: null })
+			.subscription(
+				`oauthCallback:"success","slack",null`,
+				M.ReturnedFromOAuth({ connectionStatus: "success", provider: "slack", errorCode: null }),
+			)
 			.expectExact(Navigate.make({ href, replace: true, toast: successToast("Slack account linked") }))
 			.resolve(Navigate, Component.noop)
 		start({ connectionStatus: "error", provider: "discord", errorCode: "invalid_state" })
+			.subscription(
+				`oauthCallback:"error","discord","invalid_state"`,
+				M.ReturnedFromOAuth({
+					connectionStatus: "error",
+					provider: "discord",
+					errorCode: "invalid_state",
+				}),
+			)
 			.expectExact(
 				Navigate.make({
 					href,
@@ -41,7 +53,29 @@ describe("linked accounts page", () => {
 				}),
 			)
 			.resolve(Navigate, Component.noop)
-		start({ connectionStatus: "success", provider: "teams", errorCode: null }).expectNone()
+		start({ connectionStatus: "success", provider: "teams", errorCode: null })
+			.subscription(
+				`oauthCallback:"success","teams",null`,
+				M.ReturnedFromOAuth({ connectionStatus: "success", provider: "teams", errorCode: null }),
+			)
+			.expectNone()
+	})
+
+	test("a later callback on the open page (only its query changed) is answered too", () => {
+		start()
+			.expectNone()
+			.props((props) => ({
+				...props,
+				callback: { connectionStatus: "success", provider: "discord", errorCode: null },
+			}))
+			.subscription(
+				`oauthCallback:"success","discord",null`,
+				M.ReturnedFromOAuth({ connectionStatus: "success", provider: "discord", errorCode: null }),
+			)
+			.expectExact(
+				Navigate.make({ href, replace: true, toast: successToast("Discord account linked") }),
+			)
+			.resolve(Navigate, Component.noop)
 	})
 
 	test("Link leaves for the provider's OAuth page", () => {

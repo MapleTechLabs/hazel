@@ -17,7 +17,11 @@ import {
 	ListExternals,
 	ListLinks,
 	LoadConnection,
+	Externals,
+	Links,
+	Lookup,
 	RemoveLink,
+	restoreChatSyncConnection,
 	UpdateLink,
 } from "./ChatSyncConnectionPage"
 
@@ -233,5 +237,31 @@ describe("chat sync connection page", () => {
 				}),
 			)
 			.resolve(Navigate, Component.noop)
+	})
+})
+
+describe("history", () => {
+	const saved = {
+		connection: Lookup.Loaded({ connection: linear }),
+		links: Links.Loading(),
+		linksVersion: 5,
+		updating: [],
+		channelNames: {},
+		hazelChannels: [],
+		externals: Externals.Loading(),
+		form: null,
+		removeLink: { _tag: "Closed" as const },
+		disconnect: { _tag: "Closed" as const },
+		suggestion: null,
+	}
+
+	test("Back lists the links again at init's version, so its answer lands", () => {
+		expect(restoreChatSyncConnection(saved).linksVersion).toBe(1)
+	})
+
+	test("a channel list still loading at Back loads again once the connection answers", () => {
+		expect(restoreChatSyncConnection(saved).connection).toEqual(Lookup.Loading())
+		const loadedChannels = { ...saved, externals: Externals.Loaded({ channels: [] }) }
+		expect(restoreChatSyncConnection(loadedChannels).connection).toEqual(saved.connection)
 	})
 })

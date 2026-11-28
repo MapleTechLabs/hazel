@@ -462,19 +462,27 @@ export const linkMenu = (link: ChannelLink, provider: ChatSyncProvider): MenuGro
 	{ entries: [{ id: "remove", label: "Remove link", icon: "trash", destructive: true }] },
 ]
 
+/**
+ * What history saves. After Back, requests that were in flight are not running any more: `init`'s
+ * links list runs again at version 1 (so the counter goes back there, or its answer would be
+ * dropped as stale), and a channel list still loading loads again once the connection answers.
+ */
+export const restoreChatSyncConnection = (model: ChatSyncConnectionModel): ChatSyncConnectionModel => ({
+	...model,
+	linksVersion: 1,
+	connection: model.externals._tag === "Loading" ? Lookup.Loading() : model.connection,
+	updating: [],
+	form: model.form === null ? null : { ...model.form, submission: "Idle" as const },
+	removeLink: Confirm.failed(model.removeLink),
+	disconnect: Confirm.failed(model.disconnect),
+})
+
 const ChatSyncConnectionDef = Hazel.component({
 	name: "ChatSyncConnectionPage",
 	props: ChatSyncConnectionProps,
 	model: ChatSyncConnectionModel,
 	message: ChatSyncConnectionMessage,
-	// After Back, requests that were in flight are not running any more.
-	restore: (model) => ({
-		...model,
-		updating: [],
-		form: model.form === null ? null : { ...model.form, submission: "Idle" as const },
-		removeLink: Confirm.failed(model.removeLink),
-		disconnect: Confirm.failed(model.disconnect),
-	}),
+	restore: restoreChatSyncConnection,
 })
 
 const organizationOf = ($: { readonly props: ChatSyncConnectionProps }) =>

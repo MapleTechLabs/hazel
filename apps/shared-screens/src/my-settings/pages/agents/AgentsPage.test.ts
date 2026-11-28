@@ -1,7 +1,8 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 import { Component } from "@effect/ui"
-import { Scene } from "@effect/ui/testing"
+import { Scene, Story } from "@effect/ui/testing"
+import { Effect } from "effect"
 import { AgentGrantId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
 import { ShowToast } from "../../../app/requests"
@@ -13,6 +14,7 @@ import {
 	CreateAgentToken,
 	FetchAgentGrants,
 	type Grant,
+	restoreAgents,
 	RevokeAgentGrant,
 } from "./AgentsPage"
 
@@ -81,5 +83,29 @@ describe("agents page", () => {
 			.resolve(ShowToast, Component.noop)
 			.expect(byProp("item", "title", "Raycast"))
 			.toBeAbsent()
+	})
+})
+
+describe("history", () => {
+	test("Back never brings back the created token, nor a request that is not running", () => {
+		const initial = Effect.runSync(
+			Effect.scoped(
+				Effect.map(
+					Story.make(AgentsPageNoDeps, { nowMs }),
+					(s) =>
+						s.resolve(
+							FetchAgentGrants,
+							M.SucceededFetchGrants({ grants: [raycast], mcpUrl: "m" }),
+						).model,
+				),
+			),
+		)
+		const model = {
+			...initial,
+			isCreating: true,
+			createdToken: { name: "Laptop", token: "hzl_secret" },
+			revoking: raycast.id,
+		}
+		expect(restoreAgents(model)).toMatchObject({ createdToken: null, isCreating: false, revoking: null })
 	})
 })

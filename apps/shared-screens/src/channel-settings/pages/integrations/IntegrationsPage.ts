@@ -647,19 +647,30 @@ export const rowMenu = (
 	{ entries: [{ id: "remove", label: labels.remove, icon: "trash", destructive: true }] },
 ]
 
+/**
+ * What history saves. After Back, requests that were in flight are not running any more; `init`'s
+ * lists run again at version 1 (so the saved counters go back to where `init` starts them, or its
+ * answers would be dropped as stale), and GitHub's list loads again once its connection is known.
+ * A created webhook's token is shown once: it never reaches `history.state`.
+ */
+export const restoreChannelIntegrations = (model: ChannelIntegrationsModel): ChannelIntegrationsModel => ({
+	...model,
+	webhooks: { ...model.webhooks, version: 1 },
+	rss: { ...model.rss, version: 1 },
+	isGitHubConnected: false,
+	github: { ...model.github, version: 0 },
+	togglingRowIds: [],
+	remove: Confirm.failed(model.remove),
+	providers: { openstatus: idleCard, railway: idleCard },
+	createForm: { ...model.createForm, isSubmitting: false, created: null },
+})
+
 const ChannelIntegrationsDef = Hazel.component({
 	name: "ChannelIntegrationsPage",
 	props: ChannelIntegrationsProps,
 	model: ChannelIntegrationsModel,
 	message: ChannelIntegrationsMessage,
-	// After Back, requests that were in flight are not running any more.
-	restore: (model) => ({
-		...model,
-		togglingRowIds: [],
-		remove: Confirm.failed(model.remove),
-		providers: { openstatus: idleCard, railway: idleCard },
-		createForm: { ...model.createForm, isSubmitting: false },
-	}),
+	restore: restoreChannelIntegrations,
 })
 
 const organizationOf = ($: { readonly props: ChannelIntegrationsProps }) =>
