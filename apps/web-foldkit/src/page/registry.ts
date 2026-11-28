@@ -29,8 +29,7 @@ type AreaPage = never
  * area's routes here. The imports are dynamic: a static import of a page below puts it back into
  * the first chunk.
  */
-export const areas: ReadonlyArray<Lazy.LazyArea<AreaPage>> = [
-]
+export const areas: ReadonlyArray<Lazy.LazyArea<AreaPage>> = []
 
 type Page = (typeof pages)[number]
 
