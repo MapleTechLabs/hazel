@@ -1,18 +1,16 @@
+/**
+ * The unmatched records resolver's state as data (the deleted Foldkit
+ * `page/customers/settings/unmatched/model.ts`, `docs/customers/spec.md`, Data sources › Unmatched):
+ * source records no account claims, grouped by source, linked to a suggested or searched account,
+ * made into an account, or ignored (once, or by a pattern for every future sync).
+ */
 import * as Customers from "@hazel/domain/customers"
 import { CustomerAccountId, CustomerIgnoreRuleId, CustomerUnmatchedRecordId } from "@hazel/schema"
-import { Array, Option, Order, Schema } from "effect"
-import * as AsyncData from "foldkit/asyncData"
-import { CommonReason } from "~/lib/error-messages"
-import { PROVIDER_ORDER } from "../../../../customers/providers"
-import { AccountRow, msOf } from "../../../../customers/queries"
-import * as Menu from "../../../../ui/menu"
-import * as Popover from "../../../../ui/popover"
-
-/**
- * The unmatched records resolver (`docs/customers/spec.md`, Data sources › Unmatched): source records
- * no account claims, grouped by source, linked to a suggested or searched account, made into an
- * account, or ignored (once, or by a pattern for every future sync).
- */
+import type { Content } from "@hazel/ui/vocabulary/index"
+import { Array, Order, Schema } from "effect"
+import { CommonReason } from "../../../modals/feedback"
+import { PROVIDER_ORDER, providerOf } from "../../data/providers"
+import { type AccountRow, msOf } from "../../data/queries"
 
 // ROWS
 
@@ -71,7 +69,7 @@ export const toIgnoreRuleRow = (rule: Customers.IgnoreRule): IgnoreRuleRow => ({
 	createdAtMs: msOf(rule.createdAt),
 })
 
-// MODEL
+// STATE
 
 export const RecordStatus = Schema.Literals(["open", "ignored"])
 export type RecordStatus = typeof RecordStatus.Type
@@ -90,54 +88,34 @@ export const RecordList = Schema.Struct({
 })
 export type RecordList = typeof RecordList.Type
 
-export const Records = AsyncData.Schema(RecordList, CommonReason)
-export type Records = typeof Records.schema.Type
-export const Rules = AsyncData.Schema(Schema.Array(IgnoreRuleRow), CommonReason)
+/** A list RPC's state: not asked (a member), asked, failed, or its rows. */
+const remote = <A extends Schema.Top>(data: A) =>
+	Schema.Union([
+		Schema.TaggedStruct("Idle", {}),
+		Schema.TaggedStruct("Loading", {}),
+		Schema.TaggedStruct("Failed", { reason: CommonReason }),
+		Schema.TaggedStruct("Loaded", { data }),
+	])
 
-/** The row whose `⋯` menu was used last. */
-export const RowMenu = Schema.Struct({ recordId: CustomerUnmatchedRecordId, menu: Menu.Model })
-/** The row whose "Link to…" search was used last, and its query. */
-export const LinkSearch = Schema.Struct({
-	recordId: CustomerUnmatchedRecordId,
-	popover: Popover.Model,
-	query: Schema.String,
-})
+export const Records = remote(RecordList)
+export type Records = typeof Records.Type
+export const Rules = remote(Schema.Array(IgnoreRuleRow))
+export type Rules = typeof Rules.Type
 
-export const Model = Schema.Struct({
-	tab: Tab,
-	search: Schema.String,
-	sort: Sort,
-	open: Records.schema,
-	ignored: Records.schema,
-	rules: Rules.schema,
-	/** Open records on the server, less the ones resolved here since. */
-	openCount: Schema.Int,
-	/** The list a "Load more" is fetching. */
-	loadingMore: Schema.NullOr(RecordStatus),
-	/** Live accounts: suggestions and the link search; null until the query answers. */
-	accounts: Schema.NullOr(Schema.Array(AccountRow)),
-	selected: Schema.Array(CustomerUnmatchedRecordId),
-	/** Records taken off the open list while their action runs; a failure puts them back. */
-	inFlight: Schema.Array(RecordRow),
-	/**
-	 * Open records resolved since the last open page was asked for: the cursor is an offset, and each
-	 * one moved the rows after it up by one, so "Load more" starts that many earlier.
-	 */
-	resolvedSincePage: Schema.Int,
-	/** Ignore rules deleted while the delete runs. */
-	deletedRules: Schema.Array(IgnoreRuleRow),
-	sortMenu: Menu.Model,
-	rowMenu: Schema.NullOr(RowMenu),
-	linkSearch: Schema.NullOr(LinkSearch),
-})
-export type Model = typeof Model.Type
+export const idle = { _tag: "Idle" } as const
+export const loading = { _tag: "Loading" } as const
+
+/** What the selectors read. */
+export interface UnmatchedState {
+	readonly tab: Tab
+	readonly search: string
+	readonly sort: Sort
+	readonly open: Records
+	readonly ignored: Records
+}
 
 /** The list RPC clamps to 100. */
 export const PAGE_SIZE = 100
-export const SEARCH_ID = "unmatched-search"
-export const SORT_MENU_ID = "unmatched-sort"
-export const rowMenuId = (recordId: CustomerUnmatchedRecordId) => `unmatched-more-${recordId}`
-export const linkPopoverId = (recordId: CustomerUnmatchedRecordId) => `unmatched-link-${recordId}`
 
 // CONFIDENCE
 
@@ -160,9 +138,9 @@ export const confidenceOf = (record: RecordRow): Confidence | null => {
 // WHAT IS SHOWN
 
 export const itemsOf = (records: Records): ReadonlyArray<RecordRow> =>
-	Option.match(AsyncData.getData(records), { onNone: () => [], onSome: (list) => list.items })
+	records._tag === "Loaded" ? records.data.items : []
 
-export const openRecords = (model: Model) => itemsOf(model.open)
+export const openRecords = (state: Pick<UnmatchedState, "open">) => itemsOf(state.open)
 
 const matchesSearch = (record: RecordRow, query: string): boolean =>
 	query === "" ||
@@ -181,24 +159,24 @@ const byNewest = Order.mapInput(Order.flip(Order.Number), (record: RecordRow) =>
 const SORT_ORDER = { confidence: byConfidence, value: byValue, newest: byNewest } as const
 
 /** The tab's records after the search, in display order. */
-export const visibleRecords = (model: Model): ReadonlyArray<RecordRow> => {
-	const query = model.search.trim().toLowerCase()
+export const visibleRecords = (state: UnmatchedState): ReadonlyArray<RecordRow> => {
+	const query = state.search.trim().toLowerCase()
 	const records =
-		model.tab === "ignored"
-			? itemsOf(model.ignored)
-			: openRecords(model).filter((record) => model.tab === "all" || record.provider === model.tab)
+		state.tab === "ignored"
+			? itemsOf(state.ignored)
+			: openRecords(state).filter((record) => state.tab === "all" || record.provider === state.tab)
 	return Array.sort(
 		records.filter((record) => matchesSearch(record, query)),
-		SORT_ORDER[model.sort],
+		SORT_ORDER[state.sort],
 	)
 }
 
 /** One tab per source with open records, in the sources' order. */
 export const sourceTabs = (
-	model: Model,
+	state: Pick<UnmatchedState, "open">,
 ): ReadonlyArray<Readonly<{ provider: Customers.CustomerProvider; count: number }>> =>
 	PROVIDER_ORDER.flatMap((provider) => {
-		const count = openRecords(model).filter((record) => record.provider === provider).length
+		const count = openRecords(state).filter((record) => record.provider === provider).length
 		return count === 0 ? [] : [{ provider, count }]
 	})
 
@@ -222,11 +200,13 @@ export const groupsOf = (records: ReadonlyArray<RecordRow>): ReadonlyArray<Recor
 	)
 
 /** Open records "Link N high-confidence" would link. */
-export const highConfidenceRecords = (model: Model): ReadonlyArray<RecordRow> =>
-	openRecords(model).filter((record) => confidenceOf(record) === "high")
+export const highConfidenceRecords = (state: Pick<UnmatchedState, "open">): ReadonlyArray<RecordRow> =>
+	openRecords(state).filter((record) => confidenceOf(record) === "high")
 
-export const recordById = (model: Model, recordId: CustomerUnmatchedRecordId): RecordRow | undefined =>
-	openRecords(model).find((record) => record.id === recordId)
+export const recordById = (
+	state: Pick<UnmatchedState, "open">,
+	recordId: CustomerUnmatchedRecordId,
+): RecordRow | undefined => openRecords(state).find((record) => record.id === recordId)
 
 // IGNORE PATTERNS
 
@@ -255,19 +235,52 @@ export const ignorePatternsOf = (record: RecordRow): ReadonlyArray<IgnorePattern
 	]
 }
 
+// COPY
+
+/** What a source calls its records of a kind: "customers", "groups". */
+export const nounOf = (provider: Customers.CustomerProvider, entityType: Customers.UnmatchedEntityType): string =>
+	entityType === "account"
+		? `${providerOf(provider).accountNoun}s`
+		: entityType === "contact"
+			? "users"
+			: `${entityType}s`
+
 // MENUS
 
 export const CREATE_KEY = "create"
 export const IGNORE_KEY = "ignore"
 
 /** `⋯`: Create new account (account records) · Ignore this record · Ignore all matching a pattern. */
-export const rowMenuEntries = (record: RecordRow): ReadonlyArray<Menu.Entry> => [
-	...(record.entityType === "account" ? [Menu.item(CREATE_KEY), Menu.separator] : []),
-	Menu.item(IGNORE_KEY),
-	...ignorePatternsOf(record).map((pattern) => Menu.item(pattern.key)),
-]
+export const rowMenuEntries = (record: RecordRow): Content.MenuGroups => {
+	const noun = nounOf(record.provider, record.entityType)
+	return [
+		...(record.entityType === "account"
+			? [{ entries: [{ id: CREATE_KEY, label: "Create new account", icon: "plus" as const }] }]
+			: []),
+		{
+			entries: [
+				{ id: IGNORE_KEY, label: "Ignore this record", icon: "eye-off" as const },
+				...ignorePatternsOf(record).map((pattern) => ({
+					id: pattern.key,
+					label:
+						pattern.field === "domain"
+							? `Ignore all from ${pattern.pattern}`
+							: `Ignore all “${pattern.pattern}” ${noun}`,
+					icon: "eye-off" as const,
+				})),
+			],
+		},
+	]
+}
 
-export const sortEntries: ReadonlyArray<Menu.Entry> = Sort.literals.map((sort) => Menu.item(sort))
+export const SORT_LABEL = { confidence: "Confidence", value: "Value", newest: "Newest" } as const satisfies Record<
+	Sort,
+	string
+>
+
+export const sortEntries = (sort: Sort): Content.MenuGroups => [
+	{ entries: Sort.literals.map((key) => ({ id: key, label: SORT_LABEL[key], checked: key === sort })) },
+]
 
 // LINK SEARCH
 

@@ -414,7 +414,12 @@ export const CustomersSettingsFeatureFlagsPage = Component.lazy("CustomersSettin
 		withClientData(module.FeatureFlagsPage),
 	),
 )
-export const CustomersSettingsSlaPage = Component.lazy("CustomersSettingsSlaPage", () =>
+export const CustomersUnmatchedPage = Component.lazy("CustomersUnmatchedPage", () =>
+	import("@hazel/shared-screens/customers/pages/settings/unmatched/UnmatchedPage").then((module) =>
+		withClientData(module.UnmatchedPage),
+	),
+)
+export const CustomersSettingsSlaPage =Component.lazy("CustomersSettingsSlaPage", () =>
 	import("@hazel/shared-screens/customers/pages/settings/sla/SlaPage").then((module) =>
 		withClientData(module.SlaPage),
 	),
@@ -648,6 +653,13 @@ const nativePages: Registry = {
 				props: { session },
 				fallback: (result) => fallback(result._tag === "Failure"),
 			}),
+	),
+	CustomersUnmatched: customersSettingsColumn<"CustomersUnmatched">((h, { route, session, fallback }) =>
+		CustomersUnmatchedPage(h, {
+			key: route.orgSlug,
+			props: { session },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
 	),
 	CustomersSettingsSla: customersSettingsColumn<"CustomersSettingsSla">((h, { route, session, fallback }) =>
 		CustomersSettingsSlaPage(h, {
