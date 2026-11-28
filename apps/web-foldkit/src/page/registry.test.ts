@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { CustomerAccountId } from "@hazel/schema"
+import { Option } from "effect"
 import { beforeAll, describe, expect, test } from "vitest"
 import { AppRoute } from "../route"
 import { makeShared } from "../test/pages-fixtures"
@@ -8,7 +10,12 @@ import { areas, enterRoute, loadPages, pages, updatePage } from "./registry"
 /** The page areas outside the first chunk (`lazy.ts`): what each owns, and how a route of one opens. */
 
 const shared = makeShared()
-const overview = AppRoute.CustomersUnmatched({ orgSlug: "hazel" })
+// The customer page's tabs are still the Customers area's Foldkit page.
+const overview = AppRoute.CustomerDetail({
+	orgSlug: "hazel",
+	accountId: CustomerAccountId.make("000000c1-0000-4000-8000-000000000002"),
+	tab: Option.none(),
+})
 
 // In order: the first test needs the areas not loaded yet.
 describe("a route of an area", () => {
@@ -24,12 +31,12 @@ describe("a route of an area", () => {
 			message: Lazy.Message.LoadedPages(),
 		}
 		const opened = updatePage(entered.slot, loadedPages, shared)
-		expect(opened.slot).toMatchObject({ _tag: "CustomersUnmatched", instance: 4 })
+		expect(opened.slot).toMatchObject({ _tag: "CustomerDetail", instance: 4 })
 	})
 
 	test("opens at once when the area is loaded", async () => {
 		await loadPages()
-		expect(enterRoute(null, overview, shared, 5).slot?._tag).toBe("CustomersUnmatched")
+		expect(enterRoute(null, overview, shared, 5).slot?._tag).toBe("CustomerDetail")
 	})
 })
 

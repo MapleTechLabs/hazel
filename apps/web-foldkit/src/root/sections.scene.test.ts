@@ -20,7 +20,7 @@ import {
 } from "./children"
 import { type AppModel, update } from "./logic"
 import { AppMessage } from "./message"
-import { ChannelSettingsIntegrationsPage, IntegrationPage, NotificationsPage } from "./native-pages"
+import { ChannelSettingsIntegrationsPage, CustomersListPage, IntegrationPage, NotificationsPage } from "./native-pages"
 import { sectionContent } from "./sections"
 
 /** The section layouts the shell draws: its sidebars, the content column, and the page inside it. */
@@ -141,10 +141,11 @@ describe("the channel list in the dock", () => {
 })
 
 describe("customers layout", () => {
-	test("the native sidebar in the dock, the page in a full-height column", () => {
+	test("the native sidebar in the dock, the native list page in its region", () => {
 		const s = frame(shellSignedIn("/hazel/customers/list?view=paying"))
 			.expect(inLayout("customers", pageSlot))
-			.toExist()
+			.toBeAbsent()
+		expect(childOf(s, CustomersListPage)[0]?.props).toMatchObject({ view: "paying", isMobile: false })
 		const [sidebar] = childOf(s, ShellCustomersSidebar)
 		expect(sidebar?.props.currentView).toBe("paying")
 		expect(sidebar?.props.listHref).toBe("/hazel/customers/list")

@@ -49,7 +49,6 @@ import { modalOf } from "./modals"
 import { nativePageOf } from "./native-pages"
 import { channelKeysOf } from "@hazel/shared-screens/chat/pages/channel/host"
 import { paletteDestinations, paletteShortcuts, ShellCommandPalette } from "./palette"
-import { customersListHoles } from "./customers-list-holes"
 import {
 	type ChromeData,
 	dockSidebar,
@@ -165,7 +164,6 @@ const children = (h: H, model: AppModel, data: ShellData) => {
 	const { route } = model
 	const keys = keysOf(model)
 	return [
-		...customersListHoles(h, route, data.organization.id, data.user.id),
 		model.palette === null
 			? null
 			: ShellCommandPalette(h, {

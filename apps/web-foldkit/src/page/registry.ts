@@ -33,11 +33,7 @@ type AreaPage =
  */
 export const areas: ReadonlyArray<Lazy.LazyArea<AreaPage>> = [
 	Lazy.lazyArea("Customers", isCustomersRoute, () => import("./customers/pages")),
-	Lazy.lazyArea(
-		"Onboarding",
-		AppRoute.isAnyOf(["Onboarding", "OnboardingSetupOrganization"]),
-		() => import("./onboarding/pages"),
-	),
+	Lazy.lazyArea("Onboarding", AppRoute.isAnyOf(["Onboarding"]), () => import("./onboarding/pages")),
 ]
 
 type Page = (typeof pages)[number]

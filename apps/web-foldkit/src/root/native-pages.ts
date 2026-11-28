@@ -12,7 +12,7 @@ import { Clipboard, ClipboardError } from "@hazel/client-data/platform"
 import type { Session } from "@hazel/shared-screens/app/session"
 import type { ChannelId } from "@hazel/schema"
 import { Effect, Layer, Option } from "effect"
-import { canChooseServer, currentServer, isBuildServer, serverLabel } from "~/config/server"
+import { apiUrl, canChooseServer, currentServer, isBuildServer, serverLabel } from "~/config/server"
 import { clientData } from "~/db/client"
 import { shareHost, shareOrigin } from "~/utils/share-origin"
 import { agentRequestOf, installRequestOf } from "../auth/consent-requests"
@@ -308,6 +308,39 @@ export const AttentionPage = Component.lazy("AttentionPage", () =>
 	]).then(([module, layers]) => withClientData(module.AttentionPage).pipe(Component.provide(layers))),
 )
 
+// The customers list (PK4b): the queue keyboard, and the CSV export as a browser download.
+export const CustomersListPage = Component.lazy("CustomersListPage", () =>
+	Promise.all([import("@hazel/shared-screens/customers/pages/list/ListPage"), customersQueueLayers()]).then(
+		([module, layers]) =>
+			withClientData(module.ListPage).pipe(
+				Component.provide(
+					Layer.mergeAll(
+						layers,
+						Layer.succeed(module.SaveTextFile, {
+							save: ({ filename, text, type }) =>
+								Effect.sync(() => {
+									const url = URL.createObjectURL(new Blob([text], { type }))
+									const link = document.createElement("a")
+									link.href = url
+									link.download = filename
+									link.click()
+									URL.revokeObjectURL(url)
+								}),
+						}),
+					),
+				),
+			),
+	),
+)
+
+// The Support inbox (PK3), on the same queue keyboard.
+export const CustomersInboxPage = Component.lazy("CustomersInboxPage", () =>
+	Promise.all([
+		import("@hazel/shared-screens/customers/pages/inbox/InboxPage"),
+		customersQueueLayers(),
+	]).then(([module, layers]) => withClientData(module.InboxPage).pipe(Component.provide(layers))),
+)
+
 /** The browser's clipboard, for pages that copy (PK5's customer page). */
 const webClipboard = Layer.succeed(Clipboard, {
 	write: (text) =>
@@ -349,6 +382,13 @@ export const BotInstallPage = Component.lazy("BotInstallPage", () =>
 export const OnboardingPage = Component.lazy("OnboardingPage", () =>
 	import("@hazel/shared-screens/onboarding/pages/onboarding/OnboardingPage").then((module) =>
 		withClientData(module.OnboardingPage),
+	),
+)
+
+// Onboarding's setup step for a new workspace: the shared create form, centered.
+export const OnboardingSetupOrganizationPage = Component.lazy("OnboardingSetupOrganizationPage", () =>
+	import("@hazel/shared-screens/onboarding/pages/setup-organization/SetupOrganizationPage").then(
+		(module) => module.SetupOrganizationPage,
 	),
 )
 
@@ -474,6 +514,16 @@ export const CustomersSettingsPlansPage = Component.lazy("CustomersSettingsPlans
 export const CustomersSettingsFeatureFlagsPage = Component.lazy("CustomersSettingsFeatureFlagsPage", () =>
 	import("@hazel/shared-screens/customers/pages/settings/feature-flags/FeatureFlagsPage").then((module) =>
 		withClientData(module.FeatureFlagsPage),
+	),
+)
+export const CustomersSourceDetailPage = Component.lazy("CustomersSourceDetailPage", () =>
+	import("@hazel/shared-screens/customers/pages/settings/sources/SourceDetailPage").then((module) =>
+		withClientData(module.SourceDetailPage).pipe(Component.provide(webClipboard)),
+	),
+)
+export const CustomersUnmatchedPage = Component.lazy("CustomersUnmatchedPage", () =>
+	import("@hazel/shared-screens/customers/pages/settings/unmatched/UnmatchedPage").then((module) =>
+		withClientData(module.UnmatchedPage),
 	),
 )
 export const CustomersSettingsSlaPage = Component.lazy("CustomersSettingsSlaPage", () =>
@@ -781,6 +831,21 @@ const nativePages: Registry = {
 				fallback: (result) => fallback(result._tag === "Failure"),
 			}),
 	),
+	CustomersSourceDetail: customersSettingsColumn<"CustomersSourceDetail">(
+		(h, { route, session, nowMs, fallback }) =>
+			CustomersSourceDetailPage(h, {
+				key: `${route.orgSlug}:${route.provider}`,
+				props: { session, provider: route.provider, nowMs, backendUrl: apiUrl() },
+				fallback: (result) => fallback(result._tag === "Failure"),
+			}),
+	),
+	CustomersUnmatched: customersSettingsColumn<"CustomersUnmatched">((h, { route, session, fallback }) =>
+		CustomersUnmatchedPage(h, {
+			key: route.orgSlug,
+			props: { session },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	),
 	CustomersSettingsSla: customersSettingsColumn<"CustomersSettingsSla">((h, { route, session, fallback }) =>
 		CustomersSettingsSlaPage(h, {
 			key: route.orgSlug,
@@ -798,6 +863,13 @@ const nativePages: Registry = {
 				orgId: Option.getOrNull(route.orgId),
 			},
 			slots: { legacyStep: legacyOnboardingStep(h) },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	),
+	OnboardingSetupOrganization: fillWindow<"OnboardingSetupOrganization">((h, { fallback }) =>
+		OnboardingSetupOrganizationPage(h, {
+			key: "setup-organization",
+			props: { shareHost: shareHost() },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
 	),
@@ -883,6 +955,19 @@ const nativePages: Registry = {
 	// One instance per org, as today's page keyed by its whole route.
 	CustomersAttention: (h, { route, session, nowMs, fallback }) =>
 		AttentionPage(h, {
+			key: route.orgSlug,
+			props: { session, nowMs },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	// One instance per org; `?view=` changes reach it as a prop.
+	CustomersList: (h, { route, session, nowMs, isMobile, fallback }) =>
+		CustomersListPage(h, {
+			key: route.orgSlug,
+			props: { session, view: Option.getOrNull(route.view), nowMs, isMobile },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	CustomersInbox: (h, { route, session, nowMs, fallback }) =>
+		CustomersInboxPage(h, {
 			key: route.orgSlug,
 			props: { session, nowMs },
 			fallback: (result) => fallback(result._tag === "Failure"),

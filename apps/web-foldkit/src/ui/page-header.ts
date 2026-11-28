@@ -92,13 +92,6 @@ export const pageHeader = <M>(
 		],
 	)
 
-/** `● Synced 1h ago`: a quiet freshness note beside a page's actions. */
-export const freshness = <M>(h: HtmlBuilder<M>, label: string): Html =>
-	h.span(
-		[h.Class("inline-flex items-center gap-1.5 whitespace-nowrap text-muted-fg text-xs")],
-		[h.span([h.AriaHidden(true), h.Class("size-1.5 rounded-full bg-success-subtle-fg")]), label],
-	)
-
 /**
  * A page's column: the header, then its sections, 24px apart, with the app's side gutter. Every
  * settings page, tab and top-level list sits in one; don't restate `flex flex-col gap-6 px-4 lg:px-8`.

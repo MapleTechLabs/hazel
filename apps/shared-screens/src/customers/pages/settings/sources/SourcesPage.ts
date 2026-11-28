@@ -274,7 +274,10 @@ const unmatchedPanel = (h: H, context: Context) =>
 								.label("Resolve records")
 								.trailingIcon("chevron-right")
 								.size("small")
-								.on("press", open(`/${context.orgSlug}/customers/settings/unmatched`)),
+								.on(
+									"press",
+									open(`/${context.orgSlug}/customers/settings/sources/unmatched`),
+								),
 						),
 		),
 		Match.exhaustive,

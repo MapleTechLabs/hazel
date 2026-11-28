@@ -29,6 +29,7 @@ import { MorePage } from "../org/pages/more/MorePage"
 import { ProfilePage } from "../org/pages/profile/ProfilePage"
 import { ChatSyncConnectionPage } from "../settings/pages/chat-sync/connection/ChatSyncConnectionPage"
 import { ConnectInvitesPage } from "../settings/pages/connect-invites/ConnectInvitesPage"
+import { OverviewPage as CustomersOverviewPage } from "../customers/pages/OverviewPage"
 import { GeneralPage } from "../settings/pages/general/GeneralPage"
 import { GroupsPage } from "../settings/pages/groups/GroupsPage"
 import { IntegrationPage } from "../settings/pages/integrations/detail/IntegrationPage"
@@ -120,6 +121,7 @@ declare const screenParts: readonly [
 	ReturnType<typeof MarketplacePage<never>>,
 	ReturnType<typeof YourAppsPage<never>>,
 	ReturnType<typeof IntegrationPage<never>>,
+	ReturnType<typeof CustomersOverviewPage<never>>,
 ]
 
 interface Entry<Tag extends RouteTag> {
@@ -271,6 +273,13 @@ export const screens: Registry = {
 		title: "Media",
 		screen: (h, { key, route, cdnUrl }) =>
 			MediaPage(h, { key, props: { channelId: route.channelId, orgSlug: route.orgSlug, cdnUrl } }),
+	},
+	// Customers Overview (PK1), as the web frames it; the other customers pages are desk-first.
+	CustomersOverview: {
+		title: "Overview",
+		framed: true,
+		screen: (h, { key, session, nowMs }) =>
+			CustomersOverviewPage(h, { key, props: { session, isMobile: true, nowMs } }),
 	},
 	// Workspace settings (`settings/pages`): the app's data, the clipboard, image uploads.
 	SettingsGeneral: {

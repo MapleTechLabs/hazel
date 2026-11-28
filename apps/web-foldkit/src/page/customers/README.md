@@ -10,7 +10,7 @@ here is an ordinary page (`definePage`), registered in `pages.ts`, the Customers
 | ------------------------------- | --------------------------------- | --------------------------------------- | ------------------------- |
 | `CustomersOverview`             | ``                                |                                         | native (`shared-screens`) |
 | `CustomersAttention`            | `/attention`                      |                                         | native (`shared-screens`) |
-| `CustomersList`                 | `/list?view=`                     | `view: Option<string>`                  | `list/`                   |
+| `CustomersList`                 | `/list?view=`                     | `view: Option<string>`                  | native (PK4b)             |
 | `CustomerDetail`                | `/$accountId?tab=`                | `accountId`, `tab: Option<CustomerTab>` | `detail/`                 |
 | `CustomersSettingsSignals`      | `/settings/signals`               |                                         | native (PK7a)             |
 | `CustomersSettingsSignalNew`    | `/settings/signals/new?template=` | `template: Option<SignalTemplate>`      | native (PK7a)             |
@@ -18,9 +18,9 @@ here is an ordinary page (`definePage`), registered in `pages.ts`, the Customers
 | `CustomersSettingsPlans`        | `/settings/plans`                 |                                         | `settings/plans/`         |
 | `CustomersSettingsSla`          | `/settings/sla`                   |                                         | `settings/sla/`           |
 | `CustomersSettingsFeatureFlags` | `/settings/feature-flags`         |                                         | `settings/feature-flags/` |
-| `CustomersSettingsSources`      | `/settings/sources`               |                                         | `settings/sources/`       |
-| `CustomersSourceDetail`         | `/settings/sources/$provider`     | `provider: CustomerProvider`            | `settings/sources/`       |
-| `CustomersUnmatched`            | `/settings/sources/unmatched`     |                                         | `settings/unmatched/`     |
+| `CustomersSettingsSources`      | `/settings/sources`               |                                         | native (PK9a)             |
+| `CustomersSourceDetail`         | `/settings/sources/$provider`     | `provider: CustomerProvider`            | native (PK9b)             |
+| `CustomersUnmatched`            | `/settings/sources/unmatched`     |                                         | native (PK10)             |
 
 - `view` is a built-in view's key (`BuiltInViewKey`: `my_customers`, `paying`, `trialing`, `churned`)
   or a saved view's id; the sidebar links built-ins by key, so they work before views sync.

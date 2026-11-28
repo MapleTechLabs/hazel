@@ -5,15 +5,12 @@
 import type { AppRequest } from "@hazel/shared-screens/app/requests"
 import { Effect, Queue, Stream } from "effect"
 import type { ShellRequest } from "../app/message"
-import type { ListHoleEvent } from "../page/customers/list/hole"
 
 export type BusEvent =
 	/** A key, menu item or frame button whose work is still the Foldkit host's. */
 	| { readonly _tag: "Shell"; readonly request: ShellRequest }
 	/** What a native page asks the app for (`shared-screens/src/app/requests.ts`); the shell acts on it. */
 	| { readonly _tag: "AppRequest"; readonly request: AppRequest }
-	/** What the customers list's hazel controls and table ask the Foldkit list page for. */
-	| { readonly _tag: "CustomersList"; readonly event: ListHoleEvent }
 
 const listeners = new Set<(event: BusEvent) => void>()
 
