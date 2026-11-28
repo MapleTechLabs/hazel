@@ -238,6 +238,14 @@ export const AttentionPage = Component.lazy("AttentionPage", () =>
 	]).then(([module, layers]) => withClientData(module.AttentionPage).pipe(Component.provide(layers))),
 )
 
+// The Support inbox (PK3), on the same queue keyboard.
+export const CustomersInboxPage = Component.lazy("CustomersInboxPage", () =>
+	Promise.all([
+		import("@hazel/shared-screens/customers/pages/inbox/InboxPage"),
+		customersQueueLayers(),
+	]).then(([module, layers]) => withClientData(module.InboxPage).pipe(Component.provide(layers))),
+)
+
 /** The browser's clipboard, for pages that copy (PK5's customer page). */
 const webClipboard = Layer.succeed(Clipboard, {
 	write: (text) =>
@@ -743,6 +751,12 @@ const nativePages: Registry = {
 	// One instance per org, as today's page keyed by its whole route.
 	CustomersAttention: (h, { route, session, nowMs, fallback }) =>
 		AttentionPage(h, {
+			key: route.orgSlug,
+			props: { session, nowMs },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	CustomersInbox: (h, { route, session, nowMs, fallback }) =>
+		CustomersInboxPage(h, {
 			key: route.orgSlug,
 			props: { session, nowMs },
 			fallback: (result) => fallback(result._tag === "Failure"),
