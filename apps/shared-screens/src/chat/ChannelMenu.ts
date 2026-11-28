@@ -5,28 +5,34 @@
  * card names the channel and its members, offers Mute and Search, the conversation's tabs
  * (Messages, Files & Links), its notifications (a page inside the card, as Slack's), and "Settings
  * & Details" (the pushed details list, `channel-settings/ChannelDetails`).
+ *
+ * A thread's card is the thread's own: "in #parent" under its name, Follow while the user does not
+ * follow it, and in place of the settings (a thread has none of its own) its parent channel and
+ * "Unfollow thread".
  */
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ChannelMember } from "@hazel/domain/models"
 import { ChannelId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
-import { Option, Schema } from "effect"
+import { Option, Schema, Stream } from "effect"
 import { Navigate, OpenCommandPalette, ShowToast } from "../app/requests"
 import { AppRoute, hrefOf } from "../app/route"
 import { levelKeyOf, levelLabels, muteDurations } from "../channel-sidebar/model"
-import { WriteNotificationChoice } from "./header/ChannelHeader"
+import { FollowThread, WriteNotificationChoice } from "./header/ChannelHeader"
 import { currentMemberOf, HeaderMember, isMemberMutedNow, type NotificationLevel } from "./header/model"
 import { choiceOfKey, choiceToast, NotificationChoice } from "./header/notifications"
-import { inheritedLevelStream, membersStream } from "./header/queries"
+import { channelStream, inheritedLevelStream, membersStream } from "./header/queries"
 
 export const ChannelMenuProps = Schema.Struct({
 	orgSlug: Schema.String,
 	channelId: ChannelId,
 	userId: UserId,
 	name: Schema.String,
-	/** `public` or `private`. */
+	/** `public`, `private` or `thread`. */
 	kind: Schema.String,
 	icon: Schema.NullOr(Schema.String),
+	/** A thread's channel. */
+	parentChannelId: Schema.NullOr(ChannelId),
 	members: Schema.Finite,
 	/** The shell's clock, so a timed mute ends on time. */
 	nowMs: Schema.Finite,
@@ -36,6 +42,7 @@ export type ChannelMenuProps = typeof ChannelMenuProps.Type
 export const ChannelMenuMessage = UiSchema.TaggedEnum({
 	UpdatedMembers: { members: Schema.Array(HeaderMember) },
 	UpdatedInheritedLevel: { level: ChannelMember.NotificationLevel },
+	UpdatedParent: { name: Schema.NullOr(Schema.String) },
 	PressedBubble: {},
 	Dismissed: {},
 	PressedFiles: {},
@@ -44,6 +51,11 @@ export const ChannelMenuMessage = UiSchema.TaggedEnum({
 	PressedMute: {},
 	PressedNotifications: {},
 	PressedBack: {},
+	PressedParent: {},
+	PressedFollow: {},
+	PressedUnfollow: {},
+	SucceededFollow: {},
+	FailedFollow: {},
 	SelectedNotification: { id: Schema.String },
 	SucceededChoice: { choice: NotificationChoice },
 	FailedChoice: {},
@@ -57,9 +69,15 @@ export const ChannelMenuModel = Schema.Struct({
 	page: Schema.Literals(["main", "notifications"]),
 	members: Schema.Array(HeaderMember),
 	inheritedLevel: Schema.NullOr(ChannelMember.NotificationLevel),
+	/** A thread's channel's name, once it syncs. */
+	parent: Schema.NullOr(Schema.String),
 })
 
 const membersLabel = (count: number) => (count === 1 ? "1 member" : `${count} members`)
+
+/** The line under the name: a thread's channel (Slack's "in #general"), else the member count. */
+const subtitleOf = (kind: string, parent: string | null, members: number) =>
+	kind === "thread" && parent !== null ? `in #${parent}` : membersLabel(members)
 
 /** Slack's short level names, for the row's value (the menu keeps the long ones). */
 const shortLevelLabels = {
@@ -84,10 +102,11 @@ export const ChannelMenu = Hazel.component({
 	model: ChannelMenuModel,
 	message: ChannelMenuMessage,
 }).make({
-	init: () => ({ open: false, page: "main" as const, members: [], inheritedLevel: null }),
+	init: () => ({ open: false, page: "main" as const, members: [], inheritedLevel: null, parent: null }),
 	update: {
 		UpdatedMembers: ($, { members }) => $.evolve({ members: () => members }),
 		UpdatedInheritedLevel: ($, { level }) => $.evolve({ inheritedLevel: () => level }),
+		UpdatedParent: ($, { name }) => $.evolve({ parent: () => name }),
 		// Opens, never toggles: while the card shows, a tap outside it (the bubble too) is its dismiss,
 		// so a toggle only ever closed a card the model still thought open after the system had
 		// dismissed it, and the press after that opened it: two presses.
@@ -111,6 +130,51 @@ export const ChannelMenu = Hazel.component({
 						AppRoute.ChannelSettings({ orgSlug: $.props.orgSlug, channelId: $.props.channelId }),
 					),
 					replace: false,
+				}),
+			),
+		PressedParent: ($) =>
+			$.props.parentChannelId === null
+				? $.model
+				: $.evolve({ open: () => false }).run(
+						Navigate.make({
+							href: hrefOf(
+								AppRoute.ChatChannel({
+									orgSlug: $.props.orgSlug,
+									channelId: $.props.parentChannelId,
+								}),
+							),
+							replace: false,
+						}),
+					),
+		PressedFollow: ($) =>
+			$.run(
+				FollowThread.make({ channelId: $.props.channelId }).pipe(
+					Command.map((message) =>
+						message._tag === "SucceededFollowThread"
+							? ChannelMenuMessage.SucceededFollow()
+							: ChannelMenuMessage.FailedFollow(),
+					),
+				),
+			),
+		PressedUnfollow: ($) => {
+			const member = currentMemberOf($.model.members, $.props.userId)
+			if (member === undefined) return $.model
+			return $.evolve({ open: () => false }).run(write(member, { _tag: "Unfollow" }))
+		},
+		SucceededFollow: ($) =>
+			$.run(
+				ShowToast.make({
+					toast: { intent: "success", title: "Following thread", description: null },
+				}),
+			),
+		FailedFollow: ($) =>
+			$.run(
+				ShowToast.make({
+					toast: {
+						intent: "error",
+						title: "Couldn't follow the thread",
+						description: "Please try again.",
+					},
 				}),
 			),
 		PressedSearch: ($) =>
@@ -161,20 +225,31 @@ export const ChannelMenu = Hazel.component({
 		Subscription.make("inherited", [props.channelId], ([channelId]) =>
 			inheritedLevelStream(channelId, (level) => ChannelMenuMessage.UpdatedInheritedLevel({ level })),
 		),
+		Subscription.make("parent", [props.parentChannelId ?? ""], ([parentId]) =>
+			parentId === ""
+				? Stream.empty
+				: channelStream(ChannelId.make(parentId), (channel) =>
+						ChannelMenuMessage.UpdatedParent({ name: channel?.name ?? null }),
+					),
+		),
 	],
 	view: (h, model) => {
 		const { props } = h
 		const isPrivate = props.kind === "private"
+		const isThread = props.kind === "thread"
+		const subtitle = subtitleOf(props.kind, model.parent, props.members)
 		const member = currentMemberOf(model.members, props.userId)
 		const inherited = model.inheritedLevel ?? "mentions"
 		const muted = member !== undefined && isMemberMutedNow(member, props.nowMs)
-		const glyph = h.channelIcon.private(isPrivate).emoji(props.icon ?? undefined)
+		const glyph = isThread
+			? h.icon.name("thread")
+			: h.channelIcon.private(isPrivate).emoji(props.icon ?? undefined)
 
 		const bubble = h.item
 			.key("bar:channel")
 			.emphasized(true)
 			.title(props.name)
-			.subtitle(membersLabel(props.members))
+			.subtitle(subtitle)
 			.leading(glyph)
 			.on("press", ChannelMenuMessage.PressedBubble())
 
@@ -194,8 +269,8 @@ export const ChannelMenu = Hazel.component({
 				h.stack
 					.density("none")
 					.children(
-						h.heading.level("2").children(`${isPrivate ? "" : "#"}${props.name}`),
-						h.text.role("caption").tone("muted").children(membersLabel(props.members)),
+						h.heading.level("2").children(`${isPrivate || isThread ? "" : "#"}${props.name}`),
+						h.text.role("caption").tone("muted").children(subtitle),
 					),
 			)
 
@@ -205,7 +280,16 @@ export const ChannelMenu = Hazel.component({
 			.density("tight")
 			.children(
 				...(member === undefined
-					? []
+					? isThread
+						? [
+								h.button
+									.key("follow")
+									.label("Follow")
+									.icon("bell")
+									.variant("outline")
+									.on("press", ChannelMenuMessage.PressedFollow()),
+							]
+						: []
 					: [
 							h.button
 								.key("mute")
@@ -261,12 +345,32 @@ export const ChannelMenu = Hazel.component({
 			.style("list")
 			.children(
 				notifications,
-				h.item
-					.key("settings")
-					.title("Settings & Details")
-					.leading(h.icon.name("gear"))
-					.trailing(chevron)
-					.on("press", ChannelMenuMessage.PressedSettings()),
+				...(isThread
+					? [
+							model.parent === null
+								? null
+								: h.item
+										.key("parent")
+										.title(`Open #${model.parent}`)
+										.leading(h.icon.name("hashtag"))
+										.trailing(chevron)
+										.on("press", ChannelMenuMessage.PressedParent()),
+							member === undefined
+								? null
+								: h.item
+										.key("unfollow")
+										.title("Unfollow thread")
+										.leading(h.icon.name("bell-off"))
+										.on("press", ChannelMenuMessage.PressedUnfollow()),
+						]
+					: [
+							h.item
+								.key("settings")
+								.title("Settings & Details")
+								.leading(h.icon.name("gear"))
+								.trailing(chevron)
+								.on("press", ChannelMenuMessage.PressedSettings()),
+						]),
 			)
 
 		const check = h.icon.name("check")
