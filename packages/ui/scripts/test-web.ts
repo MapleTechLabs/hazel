@@ -1,17 +1,18 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { chromium, type Page } from "playwright"
 import { createServer } from "vite"
 import type { CaseOutcome } from "../src/gallery/primitives.ts"
 import { galleryConfig } from "../src/gallery/vite.config.ts"
-import { CHANNEL_TOLERANCE, diffInPage, openGallery, PIXEL_TOLERANCE, runs } from "./shoot.ts"
+import { runs } from "./shoot.ts"
 
 /**
  * `bun run --cwd packages/ui test:web [--lane A4] [--tags item,section]`: the browser runner (phase 1.5).
  * Mounts every conformance case on the real web host in Chromium, in light and dark and both size
  * classes; checks each drawn case's ARIA (the fixture's `aria` roles, and an accessible name on every
- * control); screenshots it to `src/conformance/__shots__/<theme>-<sizeClass>/`; and pixel-diffs a case
- * with a `kit` counterpart against today's Foldkit kit, at G6's tolerance (`shoot.ts`).
+ * control); and screenshots it to `src/conformance/__shots__/<theme>-<sizeClass>/`. (The kit
+ * counterparts were diffed against Foldkit's kit until it left the repo; `kit` now only names the
+ * part a case's screenshot frames.)
  * A stub or missing renderer is reported as "not implemented: lane X" and skipped, not failed.
  */
 
@@ -24,26 +25,10 @@ const tagsArg = arg("tags")
 const query = [lane ? `lane=${lane}` : "", tagsArg ? `tags=${tagsArg}` : ""].filter(Boolean).join("&")
 const shotsDir = resolve(import.meta.dirname, "../src/conformance/__shots__")
 
-/**
- * Kit diffs known to fail, each with its owning lane; a listed case that passes fails the run.
- * `runs` limits an entry to some runs (`light-compact`), for a residue only one size class shows.
- */
-const knownDiffs: ReadonlyArray<{
-	readonly case: string
-	readonly lane: string
-	readonly reason: string
-	readonly runs?: ReadonlyArray<string>
-}> = JSON.parse(readFileSync(resolve(import.meta.dirname, "../src/conformance/known-diffs.json"), "utf8"))
-const known = new Map(knownDiffs.map((entry) => [entry.case, entry]))
-const knownIn = (id: string, run: string) => {
-	const entry = known.get(id)
-	return entry !== undefined && (entry.runs === undefined || entry.runs.includes(run)) ? entry : undefined
-}
-
 interface Result {
 	readonly run: string
 	readonly id: string
-	readonly outcome: "pass" | "fail" | "skip" | "known"
+	readonly outcome: "pass" | "fail" | "skip"
 	readonly detail: string
 }
 
@@ -96,10 +81,6 @@ const main = async () => {
 			await page.waitForSelector("html[data-ready]", { timeout: 120_000 })
 			await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" })
 			const outcomes = await page.evaluate(() => window.__hazelCases ?? [])
-			const needsKit = outcomes.some((c) => c.status === "ok" && c.kit !== undefined)
-			const kit = needsKit ? await context.newPage() : undefined
-			if (kit !== undefined) await openGallery(kit, `${base}kit.html?theme=${run.theme}`)
-			const scratch = needsKit ? await context.newPage() : undefined
 			const dir = resolve(shotsDir, name)
 			mkdirSync(dir, { recursive: true })
 			for (const c of outcomes) {
@@ -143,38 +124,7 @@ const main = async () => {
 				const shot = await caseTarget(page, c).screenshot({ animations: "disabled" })
 				const file = c.id.replaceAll("/", "__").replaceAll(/[^A-Za-z0-9._-]/g, "_")
 				writeFileSync(resolve(dir, `${file}.png`), shot)
-				let detail = "drawn"
-				if (c.kit !== undefined && kit !== undefined && scratch !== undefined) {
-					const specimen = kit.locator(`[data-specimen="${c.kit.specimen}"]`)
-					const theirs = await specimen.screenshot({ animations: "disabled" })
-					const diff = await diffInPage(scratch, theirs, shot, CHANNEL_TOLERANCE)
-					const [kitBox, ourBox] = await Promise.all([
-						specimen.boundingBox(),
-						caseTarget(page, c).boundingBox(),
-					])
-					const sameSize = kitBox?.width === ourBox?.width && kitBox?.height === ourBox?.height
-					const ratio = diff.differing / (diff.width * diff.height)
-					writeFileSync(resolve(dir, `${file}.kit.png`), theirs)
-					writeFileSync(resolve(dir, `${file}.diff.png`), Buffer.from(diff.diffPng, "base64"))
-					detail = `kit ${c.kit.specimen}: ${Math.round(ratio * 1e5) / 1e3}% differ, max delta ${diff.maxDelta}, kit ${kitBox?.width}x${kitBox?.height}, hazel ${ourBox?.width}x${ourBox?.height}`
-					const over = !sameSize || ratio > PIXEL_TOLERANCE
-					const listed = knownIn(c.id, name)
-					if (over && listed !== undefined) {
-						results.push({
-							run: name,
-							id: c.id,
-							outcome: problems.length === 0 ? "known" : "fail",
-							detail: [
-								...problems,
-								`known diff, lane ${listed.lane}: ${listed.reason} (${detail})`,
-							].join("; "),
-						})
-						continue
-					}
-					if (over) problems.push(`pixel diff over tolerance (${detail})`)
-					if (!over && listed !== undefined)
-						problems.push(`known diff now passes: remove ${c.id} from known-diffs.json`)
-				}
+				const detail = "drawn"
 				results.push(
 					problems.length === 0
 						? { run: name, id: c.id, outcome: "pass", detail }
@@ -198,7 +148,7 @@ const main = async () => {
 		console.log(`not implemented: lane ${owner} (${[...missing].sort().join(", ")})`)
 	const count = (outcome: Result["outcome"]) => results.filter((row) => row.outcome === outcome).length
 	console.log(
-		`${count("pass")} passed, ${count("fail")} failed, ${count("known")} known diffs, ${count("skip")} skipped (not implemented), over ${runs.length} runs; tolerance channel ${CHANNEL_TOLERANCE}, pixels ${PIXEL_TOLERANCE * 100}%`,
+		`${count("pass")} passed, ${count("fail")} failed, ${count("skip")} skipped (not implemented), over ${runs.length} runs`,
 	)
 	if (results.length === 0) console.log(`no cases matched${query ? ` (${query})` : ""}`)
 	process.exit(count("fail") === 0 ? 0 : 1)

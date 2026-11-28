@@ -77,56 +77,7 @@
 			}
 		},
 		{
-			// Foldkit's own lint rules, scoped to the Foldkit app's source. The plugin is a devDependency
-			// of apps/web-foldkit (isolated linker), so it is loaded by path.
-			"files": ["apps/web-foldkit/src/**"],
-			"jsPlugins": [
-				{ "name": "foldkit", "specifier": "./apps/web-foldkit/node_modules/@foldkit/oxlint-plugin" }
-			],
-			"rules": {
-				"foldkit/acquire-release-constructs-in-acquire-body": "error",
-				"foldkit/command-binding-matches-name": "error",
-				"foldkit/command-define-pascal-const": "error",
-				"foldkit/got-prefix-requires-submodel-payload": "error",
-				"foldkit/got-submodel-message-name": "error",
-				"foldkit/got-wrapper-carries-only-routing": "error",
-				"foldkit/keyed-required-for-mapped-rows": "error",
-				"foldkit/lazy-view-stable-references": "error",
-				"foldkit/mount-factory-must-use-element": "error",
-				"foldkit/no-array-index-view-keys": "error",
-				// Submodels split Message into model.ts / composer.ts beside their view and update files, which the rule reads as a parent building a child's Message (about 300 of 333 hits).
-				"foldkit/no-child-message-construction-in-root": "off",
-				"foldkit/no-direct-submodel-state-update": "error",
-				"foldkit/no-disabling-dev-guardrails": "error",
-				"foldkit/no-duplicate-onmount-per-element": "error",
-				"foldkit/no-empty-children-array": "error",
-				"foldkit/no-empty-commands-array": "error",
-				"foldkit/no-empty-to-parent-out-message": "error",
-				"foldkit/no-empty-object-tagged-call": "error",
-				"foldkit/no-hand-rolled-command-struct": "error",
-				"foldkit/no-hardcoded-route-strings": "error",
-				"foldkit/no-impure-call-at-decision-time": "error",
-				"foldkit/no-module-level-mutable-state": "error",
-				"foldkit/no-nonportable-server-globals": "off",
-				"foldkit/no-noop-message": "error",
-				"foldkit/no-prevent-default-in-stream-operator": "error",
-				"foldkit/no-raw-dom-event-attributes": "error",
-				"foldkit/no-route-query-constructor-default": "error",
-				"foldkit/no-spread-in-modify-fields": "error",
-				"foldkit/no-switch-on-message-tag": "error",
-				"foldkit/prefer-callable-message-constructor": "error",
-				"foldkit/prefer-command-mapmessage": "error",
-				"foldkit/prefer-effect-module-names": "error",
-				// Models use Schema.NullOr throughout (about 450 fields, mirroring the legacy nullable rows); moving to Option is its own migration, not a lint fix.
-				"foldkit/prefer-option-over-nullable-in-model": "off",
-				"foldkit/require-fold-for-child-update-result": "error",
-				"foldkit/require-rel-for-external-link": "error",
-				"foldkit/selection-submodel-factory-at-module-scope": "error",
-				"foldkit/wrap-child-output-in-got-message": "error"
-			}
-		},
-		{
-			// Design rules (apps/web-foldkit/DESIGN-RULES.md): values come from tokens, on pages and the kit.
+			// Design rules (apps/web-foldkit/DESIGN-RULES.md): the app's own class strings use tokens.
 			// Existing sites are ratcheted per file by scripts/oxlint-plugins/ui-kit-baseline.json.
 			"files": ["apps/web-foldkit/src/**"],
 			"rules": {
@@ -136,24 +87,7 @@
 				"hazel-ui/no-raw-color": "error",
 				"hazel-ui/no-raw-shadow": "error",
 				"hazel-ui/no-transition-all": "error",
-				"hazel-ui/no-unknown-color": "error",
-				// Build from the kit: pages compose src/ui instead of raw elements or the kit's styles.
-				"hazel-ui/no-kit-styles-in-pages": "error",
-				"hazel-ui/no-raw-control": "error",
-				"hazel-ui/no-raw-heading": "error"
-			}
-		},
-		{
-			// The kit itself and tests render raw elements.
-			"files": [
-				"apps/web-foldkit/src/ui/**",
-				"apps/web-foldkit/src/core/components/**",
-				"apps/web-foldkit/src/**/*.test.ts"
-			],
-			"rules": {
-				"hazel-ui/no-kit-styles-in-pages": "off",
-				"hazel-ui/no-raw-control": "off",
-				"hazel-ui/no-raw-heading": "off"
+				"hazel-ui/no-unknown-color": "error"
 			}
 		},
 		{
@@ -167,54 +101,6 @@
 				"hazel-ui/no-raw-shadow": "off",
 				"hazel-ui/no-transition-all": "off",
 				"hazel-ui/no-unknown-color": "off"
-			}
-		},
-		{
-			// The plugin's recommended.json relaxes these for tests (Story and Scene files build Messages directly).
-			"files": ["apps/web-foldkit/src/**/*.test.ts"],
-			"rules": {
-				"foldkit/command-binding-matches-name": "off",
-				"foldkit/command-define-pascal-const": "off",
-				"foldkit/got-prefix-requires-submodel-payload": "off",
-				"foldkit/got-submodel-message-name": "off",
-				"foldkit/got-wrapper-carries-only-routing": "off",
-				"foldkit/keyed-required-for-mapped-rows": "off",
-				"foldkit/lazy-view-stable-references": "off",
-				"foldkit/mount-factory-must-use-element": "off",
-				"foldkit/no-array-index-view-keys": "off",
-				"foldkit/no-direct-submodel-state-update": "off",
-				"foldkit/no-disabling-dev-guardrails": "off",
-				"foldkit/no-duplicate-onmount-per-element": "off",
-				"foldkit/no-empty-children-array": "off",
-				"foldkit/no-empty-commands-array": "off",
-				"foldkit/no-empty-to-parent-out-message": "off",
-				"foldkit/no-empty-object-tagged-call": "off",
-				"foldkit/no-hand-rolled-command-struct": "off",
-				"foldkit/no-hardcoded-route-strings": "off",
-				"foldkit/no-impure-call-at-decision-time": "off",
-				"foldkit/no-module-level-mutable-state": "off",
-				"foldkit/no-nonportable-server-globals": "off",
-				"foldkit/no-noop-message": "off",
-				"foldkit/no-prevent-default-in-stream-operator": "off",
-				"foldkit/no-raw-dom-event-attributes": "off",
-				"foldkit/no-route-query-constructor-default": "off",
-				"foldkit/no-spread-in-modify-fields": "off",
-				"foldkit/prefer-callable-message-constructor": "off",
-				"foldkit/prefer-command-mapmessage": "off",
-				"foldkit/require-fold-for-child-update-result": "off",
-				"foldkit/require-rel-for-external-link": "off",
-				"foldkit/selection-submodel-factory-at-module-scope": "off",
-				"foldkit/wrap-child-output-in-got-message": "off"
-			}
-		},
-		{
-			// Framework-free modules carried over from the React app: imperative singletons and
-			// helpers, not Foldkit programs, so the Foldkit architecture rules do not apply.
-			"files": ["apps/web-foldkit/src/core/**"],
-			"rules": {
-				"foldkit/no-impure-call-at-decision-time": "off",
-				"foldkit/no-module-level-mutable-state": "off",
-				"foldkit/no-switch-on-message-tag": "off"
 			}
 		},
 		{
@@ -618,18 +504,6 @@
 			"rules": { "anti-slop/require-safety-comment-for-type-assertion": "off" }
 		},
 		{
-			"files": ["apps/web-foldkit/src/page/chat/overlays.ts"],
-			"rules": { "foldkit/got-wrapper-carries-only-routing": "off" }
-		},
-		{
-			"files": ["apps/web-foldkit/src/chat/html-render.ts"],
-			"rules": { "foldkit/no-impure-call-at-decision-time": "off" }
-		},
-		{
-			"files": ["apps/web-foldkit/src/chat/html-render.ts"],
-			"rules": { "foldkit/no-module-level-mutable-state": "off" }
-		},
-		{
 			"files": [
 				"apps/backend/src/lib/policy-utils.ts",
 				"apps/backend/src/routes/dev-sign-in.http.ts",
@@ -676,7 +550,7 @@
 				"apps/web-foldkit/src/page/chat/channel/page.ts",
 				"apps/web-foldkit/src/page/chat/derive.ts",
 				"apps/web-foldkit/src/page/notifications/inbox/subscription.ts",
-				"apps/web-foldkit/src/ui/dither-avatar.ts",
+				"packages/ui/src/web/dither-seed.ts",
 				"bots/t3code-bot/src/runner.ts",
 				"libs/effect-db-collection/src/collection.ts",
 				"libs/effect-db-collection/src/mux.ts",

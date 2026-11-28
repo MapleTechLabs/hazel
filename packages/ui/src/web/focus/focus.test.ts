@@ -109,9 +109,9 @@ describe("layer stack", () => {
 		expect(openPanels(document)).toEqual([])
 	})
 
-	it("leaves keys and presses in the app's own overlays to the app (Foldkit portal root, dialogs)", () => {
+	it("leaves keys and presses in the app's own overlays to the app (overlay roots, dialogs)", () => {
 		const $ = html(`
-			<div id="foldkit-portal-root"><div data-overlay-root="menu"><button id="app-item">app</button></div></div>
+			<div data-overlay-root="menu"><button id="app-item">app</button></div>
 			<dialog open id="app-dialog"><button id="app-button">app</button><div id="island"><div id="panel"><button id="hz">hz</button></div></div></dialog>`)
 		const reasons: Array<string> = []
 		openLayer({

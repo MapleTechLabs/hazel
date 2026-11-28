@@ -53,7 +53,7 @@ interface State {
 const states = new WeakMap<Document, State>()
 
 /** Roots of the app's overlays. A hazel layer's own elements carry `data-hz-layer` and are skipped. */
-const foreignRoots = "#foldkit-portal-root, [data-foldkit-portal-root], [data-overlay-root], dialog[open]"
+const foreignRoots = "[data-overlay-root], dialog[open]"
 
 const elementOf = (target: EventTarget | null): Element | null =>
 	target instanceof Element ? target : target instanceof Node ? target.parentElement : null

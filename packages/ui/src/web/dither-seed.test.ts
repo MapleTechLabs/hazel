@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ditherHue, ditherInitial, ditherPath } from "./dither-avatar"
+import { ditherHue, ditherInitial, ditherPath } from "./dither-seed.ts"
 
 describe("dither avatar", () => {
 	it("maps each seed to a fixed hue", () => {

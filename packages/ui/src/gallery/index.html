@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>Parity gallery</title>
+		<title>Hazel UI gallery</title>
 		<style>
 			body {
 				margin: 0;
@@ -19,7 +19,6 @@
 			}
 			main {
 				display: grid;
-				grid-template-columns: 1fr 1fr;
 				height: calc(100vh - 40px);
 			}
 			iframe {
@@ -32,17 +31,15 @@
 	</head>
 	<body>
 		<header>
-			<strong>Hazel UI parity</strong>
-			<span>left: today's Foldkit kit; right: data-hz DOM on the generated tokens.css</span>
+			<strong>Hazel UI gallery</strong>
+			<span>data-hz DOM on the generated tokens.css</span>
 			<a href="?theme=light">light</a><a href="?theme=dark">dark</a>
 		</header>
 		<main>
-			<iframe id="kit"></iframe>
 			<iframe id="hazel"></iframe>
 		</main>
 		<script>
 			const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light"
-			document.getElementById("kit").src = `./kit.html?theme=${theme}`
 			document.getElementById("hazel").src = `./hazel.html?theme=${theme}`
 		</script>
 	</body>

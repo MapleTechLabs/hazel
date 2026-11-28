@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { foldkit } from "@foldkit/vite-plugin"
 import tailwindcss from "@tailwindcss/vite"
 import type { Plugin } from "vite"
 import {
@@ -179,11 +178,10 @@ const lazyAreas = [
  * What the app's first screen loads (`$initial`: reached by static imports from the entry), split
  * so that a deploy which changes only app code leaves the libraries' chunks, and their cached
  * copies, as they are. The last group keeps the app's own first-screen code in one chunk. Code
- * only the lazy page areas use stays out of all of them (`src/page/registry.ts`).
+ * only the lazy pages use stays out of all of them (`src/root/native-pages.ts`).
  */
 const initialChunks = [
 	{ name: "effect", test: /[\\/]node_modules[\\/]effect[\\/]/ },
-	{ name: "foldkit", test: /[\\/]node_modules[\\/](foldkit|@foldkit|@floating-ui)[\\/]/ },
 	{ name: "data", test: /[\\/]node_modules[\\/]@tanstack[\\/]/ },
 	{ name: "editor", test: /[\\/]node_modules[\\/](prosemirror-[\w-]+|orderedmap|rope-sequence)[\\/]/ },
 	// Not the font faces: their CSS stays in the app's one stylesheet.
@@ -211,19 +209,13 @@ export default defineConfig({
 		sourcemap: !!process.env.TAURI_ENV_DEBUG,
 		rolldownOptions: {
 			output: {
-				chunkFileNames: (chunk) => {
-					const area = /[\\/]src[\\/]page[\\/]([\w-]+)[\\/]pages\.ts$/.exec(
-						chunk.facadeModuleId ?? "",
-					)
-					return area ? `assets/${area[1]}-pages-[hash].js` : "assets/[name]-[hash].js"
-				},
+				chunkFileNames: "assets/[name]-[hash].js",
 				codeSplitting: { groups: [...initialChunks, ...lazyAreas] },
 			},
 		},
 	},
 	plugins: [
 		tailwindcss(),
-		foldkit({ devToolsMcpPort: false }),
 		prismLanguagesImportCore(),
 		preloadFirstPaintFonts(),
 		inlinePaintBoot(),

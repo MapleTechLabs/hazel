@@ -1,5 +1,3 @@
-import type { Html, HtmlBuilder } from "foldkit/html"
-
 /**
  * Default avatar when there is no image: a Bayer-dithered diagonal ramp between two tones
  * of a hue picked from the name, with the name's first letter on top. Pure SVG, so it
@@ -74,47 +72,4 @@ export const ditherPath = (n: number): string => {
 	const path = parts.join("")
 	pathCache.set(n, path)
 	return path
-}
-
-/** `size` is the avatar's rendered size in CSS pixels; it sets the grain (1px cells up to 24px, 2px above). */
-export const ditherAvatar = <Message>(h: HtmlBuilder<Message>, seed: string, size: number): Html => {
-	const hue = ditherHue(seed)
-	const cells = Math.max(8, Math.round(size <= 24 ? size : size / 2))
-	return h.div(
-		[
-			h.Attribute("data-dither-avatar", ""),
-			h.Attribute("aria-hidden", "true"),
-			h.Class(
-				"relative flex size-full items-center justify-center overflow-hidden [container-type:size]",
-			),
-			h.Style({ "background-color": `oklch(0.4 0.13 ${hue})` }),
-		],
-		[
-			h.svg(
-				[
-					h.Attribute("aria-hidden", "true"),
-					h.Attribute("class", "absolute inset-0 size-full"),
-					h.Attribute("viewBox", `0 0 ${cells} ${cells}`),
-					h.Attribute("preserveAspectRatio", "none"),
-					h.Attribute("shape-rendering", "crispEdges"),
-					h.Attribute("xmlns", "http://www.w3.org/2000/svg"),
-				],
-				[
-					h.path([
-						h.Attribute("d", ditherPath(cells)),
-						h.Attribute("fill", `oklch(0.55 0.12 ${hue})`),
-					]),
-				],
-			),
-			h.span(
-				[
-					h.Class(
-						"relative font-semibold text-white leading-none [text-box:trim-both_cap_alphabetic]",
-					),
-					h.Style({ "font-size": "46cqw" }),
-				],
-				[ditherInitial(seed)],
-			),
-		],
-	)
 }

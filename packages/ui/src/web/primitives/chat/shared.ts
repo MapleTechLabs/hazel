@@ -6,7 +6,7 @@
 import type { Attachment, Block, Embed, Reaction, Run } from "../../../vocabulary/content.ts"
 import { BlockKind, RunKind } from "../../../vocabulary/content.ts"
 import type { AttachmentLayout, IconName } from "../../../vocabulary/options.ts"
-import { ditherInitial } from "../../../../../../apps/web-foldkit/src/ui/dither-avatar.ts"
+import { ditherInitial } from "../../dither-seed.ts"
 import { fileIconSvg } from "../../file-icons.ts"
 import { svg } from "../../icons.ts"
 import { mark } from "../../motion.ts"

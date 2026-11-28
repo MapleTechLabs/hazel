@@ -1,8 +1,8 @@
 import type { BadgeSize, BadgeStyle, BadgeTone, ButtonSize, ButtonVariant } from "../style/schema.ts"
 
 /**
- * The gallery's content, shared by both sides: each specimen is drawn once by today's Foldkit kit
- * (`kit.ts`) and once as `data-hz` DOM styled only by the generated `tokens.css` (`hazel.ts`).
+ * The gallery's content: each specimen drawn as `data-hz` DOM styled only by the generated
+ * `tokens.css` (`hazel.ts`).
  */
 
 export type IconName = "hashtag" | "plus"
