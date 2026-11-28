@@ -1,7 +1,7 @@
 import { Option } from "effect"
 import { describe, expect, it } from "vitest"
 import * as Modal from "../../ui/modal"
-import { validateUploadFile } from "../settings/upload"
+import { validateUploadFile } from "../../data/upload"
 import * as ConfirmAction from "./confirm-action"
 import * as DropZone from "./drop-zone"
 

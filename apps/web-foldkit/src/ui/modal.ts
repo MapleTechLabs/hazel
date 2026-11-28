@@ -84,11 +84,6 @@ export const update = (model: Model, message: Message): UpdateReturn =>
 			? close(model)
 			: Dialog.update(model, message)
 
-/** A `foldOutMessage` for a parent that reads `isOpen` rather than reacting to Opened or Closed. */
-export const ignoreOutMessage =
-	(_outMessage: OutMessage) =>
-	<ParentModel>(model: ParentModel) => ({ model })
-
 // VIEW
 
 export type Role = "dialog" | "alertdialog"

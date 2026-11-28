@@ -10,7 +10,7 @@ import * as Modal from "../../../ui/modal"
 import * as TimezoneSelect from "../../../ui/timezone-select"
 import type { PageReturn, PageSubscriptionInput, Shared } from "../../contract"
 import { PageOutMessage } from "../../out-message"
-import { UploadProblem, uploadProblemMessage, validateUploadFile } from "../../settings/upload"
+import { UploadProblem, uploadProblemMessage, validateUploadFile } from "../../../data/upload"
 import * as DropZone from "../../shared/drop-zone"
 import { type UpdateUserFailure, type UserRow, updateUserFailureCopy } from "../user"
 import {

@@ -10,7 +10,7 @@ import * as Modal from "../../../ui/modal"
 import { cropArea } from "./crop"
 import { Message } from "./message"
 import * as DropZone from "../../shared/drop-zone"
-import { ALLOWED_AVATAR_TYPES } from "../../settings/upload"
+import { ALLOWED_AVATAR_TYPES } from "../../../data/upload"
 import { AVATAR_BUTTON, FILE_INPUT_ID, type Model } from "./model"
 import { interaction, toCropModalMessage, toDropZoneMessage } from "./update"
 

@@ -329,11 +329,6 @@
 				"apps/web-foldkit/src/page/chat/channel/write.ts",
 				"apps/web-foldkit/src/page/onboarding/command.ts",
 				"apps/web-foldkit/src/page/out-message.ts",
-				"apps/web-foldkit/src/page/settings/chat-sync/view.ts",
-				"apps/web-foldkit/src/page/settings/custom-emojis/view.ts",
-				"apps/web-foldkit/src/page/settings/integrations/detail/update.ts",
-				"apps/web-foldkit/src/page/settings/integrations/shared/bot-card.ts",
-				"apps/web-foldkit/src/page/settings/integrations/your-apps/update.ts",
 				"apps/web-foldkit/src/platform/presence/model.ts",
 				"apps/web-foldkit/src/shell/channels-sidebar/menus.ts",
 				"apps/web-foldkit/src/shell/layouts.ts",
@@ -410,12 +405,6 @@
 				"apps/web-foldkit/src/overlay/command-palette/view.ts",
 				"apps/web-foldkit/src/overlay/modal/install-bot-by-id.ts",
 				"apps/web-foldkit/src/overlay/modal/set-status-model.ts",
-				"apps/web-foldkit/src/page/channel-settings/integrations/cards.ts",
-				"apps/web-foldkit/src/page/channel-settings/integrations/command.ts",
-				"apps/web-foldkit/src/page/channel-settings/integrations/model.ts",
-				"apps/web-foldkit/src/page/channel-settings/integrations/rss-card.ts",
-				"apps/web-foldkit/src/page/channel-settings/integrations/update.ts",
-				"apps/web-foldkit/src/page/channel-settings/integrations/view.ts",
 				"apps/web-foldkit/src/page/chat-index/cards.ts",
 				"apps/web-foldkit/src/page/chat-index/view.ts",
 				"apps/web-foldkit/src/page/chat/channel/view.ts",
@@ -428,14 +417,8 @@
 				"apps/web-foldkit/src/page/notifications/inbox/view.ts",
 				"apps/web-foldkit/src/page/onboarding/flow.ts",
 				"apps/web-foldkit/src/page/onboarding/motion.ts",
-				"apps/web-foldkit/src/page/settings/chat-sync-connection/parts.ts",
-				"apps/web-foldkit/src/page/settings/chat-sync/model.ts",
-				"apps/web-foldkit/src/page/settings/chat-sync/providers.ts",
-				"apps/web-foldkit/src/page/settings/general/update.ts",
-				"apps/web-foldkit/src/page/settings/integrations/detail/view-t3code.ts",
-				"apps/web-foldkit/src/page/settings/integrations/index/view.ts",
-				"apps/web-foldkit/src/page/settings/integrations/shared/bot-card.ts",
-				"apps/web-foldkit/src/page/settings/upload.ts",
+				"apps/web-foldkit/src/page/shared/chat-migration/providers.ts",
+				"apps/web-foldkit/src/data/upload.ts",
 				"apps/web-foldkit/src/platform/updates.ts",
 				"apps/web-foldkit/src/route.test.ts",
 				"apps/web-foldkit/src/shell/channels-sidebar.ts",
@@ -645,10 +628,6 @@
 		{
 			"files": ["apps/web-foldkit/src/chat/html-render.ts"],
 			"rules": { "foldkit/no-module-level-mutable-state": "off" }
-		},
-		{
-			"files": ["apps/web-foldkit/src/page/settings/integrations/detail/view-t3code.ts"],
-			"rules": { "foldkit/no-switch-on-message-tag": "off" }
 		},
 		{
 			"files": [

@@ -14,12 +14,7 @@ import { ExternalChannelId, OrganizationId, SyncConnectionId } from "@hazel/sche
 import { Schema } from "effect"
 import { defineMessageUnion } from "foldkit/message"
 import { defineTaggedUnion } from "foldkit/schema"
-import {
-	ChatSyncProvider,
-	ExternalChannel,
-	ResourceFailure,
-	Workspace,
-} from "../../settings/chat-sync/providers"
+import { ChatSyncProvider, ExternalChannel, ResourceFailure, Workspace } from "./providers"
 
 export { CHAT_SYNC_MIGRATION_MAX_CHANNELS, CHAT_SYNC_MIGRATION_MAX_MESSAGES, ChatSyncHistoryRange }
 

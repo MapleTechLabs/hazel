@@ -1,6 +1,6 @@
 /**
  * The browser's `EmojiFiles` for the Custom emojis page (`shared-screens/src/settings/pages/custom-emojis`):
- * a hidden file input, the drop zone's held files, and today's presigned upload (`page/settings/upload.ts`).
+ * a hidden file input, the drop zone's held files, and today's presigned upload (`data/upload.ts`).
  */
 import {
 	EMOJI_ACCEPT,
@@ -11,7 +11,7 @@ import {
 import { takeDropped } from "@hazel/ui/web/primitives/controls/dropped"
 import { Effect, Layer } from "effect"
 import { reasonOfUnknown } from "~/lib/error-messages"
-import { uploadFile, validateUploadFile } from "../page/settings/upload"
+import { uploadFile, validateUploadFile } from "../data/upload"
 import { HazelApiClient, HazelApiClientLive } from "../rpc"
 
 /** The files the page holds, by preview URL, until uploaded or released. */

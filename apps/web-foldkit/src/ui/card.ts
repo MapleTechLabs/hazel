@@ -25,9 +25,6 @@ export const card = <Message>(
 export const cardHeader = <Message>(h: HtmlBuilder<Message>, children: Html[], className?: string): Html =>
 	h.div([h.Class(twMerge(cardStyles.cardHeader, className))], children)
 
-export const cardBody = <Message>(h: HtmlBuilder<Message>, children: Html[], className?: string): Html =>
-	h.div([h.Class(twMerge(cardStyles.cardBody, className))], children)
-
 export const cardTitle = <Message>(
 	h: HtmlBuilder<Message>,
 	options: { readonly className?: string },

@@ -15,7 +15,6 @@ export const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart
 export const organizationId = Schema.decodeSync(OrganizationId)(uuid(1))
 export const memberId = Schema.decodeSync(OrganizationMemberId)(uuid(2))
 export const userId = Schema.decodeSync(UserId)(uuid(3))
-export const channelId = Schema.decodeSync(ChannelId)(uuid(4))
 
 export const organization: Organization = {
 	id: organizationId,
@@ -72,16 +71,3 @@ export const pageScene = <Model, Message>(
 	update: storyUpdate(update, shared),
 	view: Scene.withViewInputs(view, { shared })(),
 })
-
-/** Acknowledges the overlay Mount every open `ui/modal` dialog renders. */
-export const portalModalMounted = Scene.Mount.resolve(
-	Modal.AcquireResources,
-	Modal.Message.SucceededAcquireResources(),
-)
-
-/** A server failure toast, as a Command's `failureToast` would build it. */
-export const failureToastFixture: ToastRequest = {
-	intent: "error",
-	title: "Something went wrong",
-	description: "Please try again.",
-}

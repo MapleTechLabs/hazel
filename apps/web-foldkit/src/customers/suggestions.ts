@@ -4,24 +4,15 @@
  * here at its old path.
  */
 import { type CustomerChannelSuggestionId, OrganizationId, UserId } from "@hazel/schema"
-import {
-	SuggestionAction,
-	SuggestionRow,
-	reasonSummary,
-	type ShownSuggestion,
-} from "@hazel/shared-screens/customers/data/suggestions"
+import { SuggestionAction, SuggestionRow } from "@hazel/shared-screens/customers/data/suggestions"
 import { Effect, Schema } from "effect"
 import { Command } from "foldkit"
-import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineMessageUnion } from "foldkit/message"
 import { CommonReason, failureMessage } from "~/lib/error-messages"
 import { catchCommon, errorToastOf } from "../data/actions"
-import { IconClose } from "../icons"
 import type { ToastRequest } from "../overlay/toasts"
 import { HazelRpc } from "../rpc"
-import { button } from "../ui/button"
-import { link } from "../ui/link"
-import { channelMark, type LinkProps, optimisticLinkAction } from "./channels"
+import { type LinkProps, optimisticLinkAction } from "./channels"
 
 export * from "@hazel/shared-screens/customers/data/suggestions"
 
@@ -124,52 +115,3 @@ export const suggestionFailureToast = (action: SuggestionAction, reason: Suggest
 			},
 		}),
 	)
-
-// VIEW
-
-/** "Strong match" beside a strong suggestion; nothing for a possible one. */
-export const strengthHint = <M>(h: HtmlBuilder<M>, suggestion: Pick<SuggestionRow, "strength">): Html =>
-	suggestion.strength === "strong"
-		? h.span([h.Class("shrink-0 font-medium text-2xs text-success")], ["Strong match"])
-		: h.empty
-
-/**
- * The strongest reason. With more, a disclosure ("+2") lists every reason: a native
- * `<details>`, so keyboard, touch and screen readers reach them too.
- */
-export const reasonLine = <M>(
-	h: HtmlBuilder<M>,
-	suggestion: Pick<SuggestionRow, "reasons" | "accountName">,
-): Html => {
-	const summary = reasonSummary(suggestion)
-	if (summary === null) return h.empty
-	if (summary.others.length === 0)
-		return h.span([h.Class("line-clamp-2 min-w-0 text-muted-fg text-xs")], [summary.top])
-	const more = summary.others.length
-	return h.details(
-		[h.Class("group min-w-0 text-muted-fg text-xs")],
-		[
-			h.summary(
-				[
-					h.Class(
-						"flex min-w-0 cursor-pointer list-none items-baseline gap-1.5 rounded-xs outline-hidden focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden",
-					),
-				],
-				[
-					h.span([h.Class("line-clamp-2 min-w-0 group-open:line-clamp-none")], [summary.top]),
-					h.span(
-						[h.Class("shrink-0 tabular-nums underline decoration-dotted underline-offset-2")],
-						[
-							`+${more}`,
-							h.span([h.Class("sr-only")], [` more ${more === 1 ? "reason" : "reasons"}`]),
-						],
-					),
-				],
-			),
-			h.ul(
-				[h.Class("mt-1 flex list-disc flex-col gap-0.5 pl-4")],
-				summary.others.map((reason) => h.li([], [reason])),
-			),
-		],
-	)
-}

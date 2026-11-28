@@ -1,12 +1,12 @@
 /**
  * `BotAvatarUploads` in the browser: the file input, then today's presigned upload to the bot's
- * avatar target (`page/settings/upload.ts`). A dismissed picker stores nothing.
+ * avatar target (`data/upload.ts`). A dismissed picker stores nothing.
  */
 import { pickWithInput } from "@hazel/client-data/web/ui-services"
 import { BotAvatarUploadError, BotAvatarUploads } from "@hazel/shared-screens/modals/bot-avatar"
 import { Effect, Layer } from "effect"
 import { commonMessage, reasonOfUnknown } from "~/lib/error-messages"
-import { UploadTarget, uploadFile, uploadProblemMessage } from "../page/settings/upload"
+import { UploadTarget, uploadFile, uploadProblemMessage } from "../data/upload"
 import { HazelApiClient, HazelApiClientLive } from "../rpc"
 
 const failed = (copy: { readonly title: string; readonly description?: string }) =>
