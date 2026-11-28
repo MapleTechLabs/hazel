@@ -97,11 +97,33 @@ describe("channel header", () => {
 		)
 		expect(s.get(screen).props).toMatchObject({
 			title: "Benchmarks",
-			crumbs: [{ label: "engineering", href: `/hazel/chat/${parentId}` }],
+			inlineCrumbs: true,
+			titleIcon: "thread",
 		})
+		expect(s.get(screen).props?.["crumbs"]).toEqual([
+			{ label: "engineering", href: `/hazel/chat/${parentId}`, icon: "hashtag" },
+		])
 		s.fire(screen, "crumb", { index: 0 })
 			.expectExact(Navigate.make({ href: `/hazel/chat/${parentId}`, replace: false }))
 			.resolve(Navigate, Component.noop)
+	})
+
+	test("a private parent's crumb is marked with a lock", () => {
+		const s = start(
+			model({
+				channel: channel({ name: "Benchmarks", type: "thread", parentChannelId: parentId }),
+				parent: channel({ id: parentId, name: "leadership", type: "private" }),
+			}),
+		)
+		expect(s.get(screen).props?.["crumbs"]).toEqual([
+			{ label: "leadership", href: `/hazel/chat/${parentId}`, icon: "lock" },
+		])
+	})
+
+	test("a channel keeps the plain title: no inline crumbs, no title mark", () => {
+		const props = start(model()).get(screen).props
+		expect(props?.["inlineCrumbs"]).not.toBe(true)
+		expect(props?.["titleIcon"]).toBeUndefined()
 	})
 
 	test("a DM is titled by its people and offers Unhide while hidden", () => {
