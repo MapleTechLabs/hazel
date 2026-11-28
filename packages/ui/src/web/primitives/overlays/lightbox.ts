@@ -3,7 +3,7 @@
  * as a modal `<dialog>` over the page. Swipe, zoom (click, double tap, pinch, ctrl + wheel, the
  * buttons, `+` `-` `0`), pan with momentum and pull to dismiss are `lightbox-gestures.ts`; the counter,
  * step buttons, toolbar, thumbnail strip and the image's right-click menu (`entries`) are drawn here.
- * Opening and closing morph between the image on the page and the open slide (a View Transition).
+ * Opening and closing morph between the image on the page and the open slide (`lightbox-morph.ts`).
  * A slide the user reaches raises `change`; the view's `index` moves the track; `dismiss` asks to close.
  */
 import type { Attachment, MenuGroups } from "../../../vocabulary/content.ts"
@@ -20,6 +20,17 @@ import { ensureStyles as ensureContentStyles } from "../content/styles.ts"
 import { play } from "../../motion.ts"
 import { definePrimitive, flag, part, type Plain, type Primitive } from "../define.ts"
 import { attachViewer, type Viewer } from "./lightbox-gestures.ts"
+import {
+	type Closing,
+	hidePlate,
+	isPlate,
+	isReducedMotion,
+	listenForPresses,
+	morphClose,
+	morphOpen,
+	pressedPlate,
+	SHOWN,
+} from "./lightbox-morph.ts"
 import { installLightboxStyles } from "./lightbox-styles.ts"
 import { asGroups, createMenuList } from "./menu-list.ts"
 import { fire } from "./overlay.ts"
@@ -27,9 +38,16 @@ import { fire } from "./overlay.ts"
 /** Slides this far from the open one keep their media mounted, so a swipe lands on pixels. */
 const PRELOAD = 1
 const KEY_PAN_PX = 50
-/** The shared `view-transition-name` the morph passes between the page's image and the slide. */
-const MORPH_NAME = "hz-lightbox-media"
+/** The image on the page that shows the open slide: what the viewer opens from and closes into. */
 const PLATE = "data-hz-lightbox-plate"
+
+/** The view's `items` and `index`, as they arrive. */
+interface Update {
+	readonly items?: ReadonlyArray<Attachment>
+	readonly index?: number
+}
+const merge = (into: Update | undefined, update: Update | undefined): Update | undefined =>
+	update === undefined ? into : { ...into, ...update }
 
 const isItems = (value: Plain): value is ReadonlyArray<Attachment> & Plain => Array.isArray(value)
 
@@ -48,9 +66,6 @@ const button = (document: Document, partName: string, label: string, glyph: stri
 	return node
 }
 
-const isReducedMotion = (window: Window | null) =>
-	window?.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
-
 const absolute = (document: Document, url: string) => {
 	try {
 		return new URL(url, document.baseURI).href
@@ -59,36 +74,19 @@ const absolute = (document: Document, url: string) => {
 	}
 }
 
-/** A transition snapshots its first frame as is, so the plate's bitmap has to be painted and on screen. */
-const isPlate = (image: HTMLImageElement) => {
-	if (!image.complete || image.naturalWidth === 0) return false
-	const box = image.getBoundingClientRect()
-	const window = image.ownerDocument.defaultView
-	return (
-		box.width > 0 &&
-		box.height > 0 &&
-		box.bottom > 0 &&
-		box.right > 0 &&
-		box.top < (window?.innerHeight ?? 0) &&
-		box.left < (window?.innerWidth ?? 0)
-	)
-}
-
-type Transitioning = Document & {
-	startViewTransition?: (update: () => void) => { readonly finished: Promise<void> }
-}
-
 export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) => {
 	// At create, not first open: the closed stage's hiding rule must be there before it draws.
 	installOverlayStyles(document)
 	installLightboxStyles(document)
 	// The seeded author face's dither layer is styled with the avatar's.
 	ensureContentStyles(document)
-	const window = document.defaultView
+	listenForPresses(document)
 	const node = outer("div")
 	const stage = part(document, "dialog", "stage") as HTMLDialogElement
 	stage.dataset.hzLayer = ""
 	stage.setAttribute("aria-modal", "true")
+	// Escape is the layer stack's: the dialog's own close on it would skip the exit (and the view).
+	stage.addEventListener("cancel", (event) => event.preventDefault())
 	const backdrop = part(document, "div", "backdrop")
 	backdrop.setAttribute("aria-hidden", "true")
 	const viewport = part(document, "div", "viewport")
@@ -146,6 +144,19 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 	let layer: Layer | undefined
 	let viewer: Viewer | undefined
 	let watch: MutationObserver | undefined
+	/** The entrance's cancel while it may still be running. */
+	let cancelEntrance: (() => void) | undefined
+	/** The exit in flight: the stage hides when it lands. */
+	let closing: Closing | undefined
+	/** Where focus goes once the stage has hidden (the page is inert while the modal stage shows). */
+	let refocus: HTMLElement | undefined
+	/**
+	 * Items and index the view sent while the viewer shows: applied with the open state they came
+	 * with (`present`), and held while it closes, so the slide being closed stays for the exit (a
+	 * screen clears both as it closes the viewer).
+	 */
+	let pending: Update | undefined
+	let held: Update | undefined
 	/** The overlays' shared page lock (W6's `isolate.ts`); the modal dialog makes the rest inert. */
 	let unlock: (() => void) | undefined
 	const unlockScroll = () => {
@@ -161,12 +172,28 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 		unlockScroll()
 		viewer?.dispose()
 		viewer = undefined
+		cancelEntrance?.()
+		cancelEntrance = undefined
+		closing?.cancel()
+		closing = undefined
+		refocus = undefined
+		hidePlate(document, null)
 		for (const marked of document.querySelectorAll(`[${PLATE}]`)) marked.removeAttribute(PLATE)
 	}
 
 	const clamp = (at: number) => Math.min(Math.max(Math.round(at), 0), Math.max(items.length - 1, 0))
 	const slideAt = (at: number) => slides.children.item(at) as HTMLElement | null
 	const activeMedia = () => slideAt(index)?.querySelector<HTMLElement>('[data-hz-part="media"]') ?? null
+	const activeImage = () => {
+		const media = activeMedia()
+		return media instanceof HTMLImageElement ? media : undefined
+	}
+	const markedPlate = () => document.querySelector<HTMLImageElement>(`img[${PLATE}]`) ?? undefined
+	const morphParts = {
+		stage,
+		backdrop,
+		chrome: () => [...stage.querySelectorAll<HTMLElement>('[data-chrome], [data-hz-part="caption"]')],
+	}
 
 	const mediaOf = (item: Attachment, active: boolean): HTMLElement => {
 		if (item.kind === "video" && item.url !== undefined) {
@@ -210,18 +237,30 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 		})
 	}
 
-	/** The image on the page that shows the open slide: what the viewer opens from and closes into. */
-	const plate = (): HTMLImageElement | undefined => {
+	/** Whether `image` shows the open slide's picture. */
+	const showsOpen = (image: HTMLImageElement) => {
 		const url = items[index]?.url
-		if (url === undefined || items[index]?.kind !== "image") return undefined
-		const source = absolute(document, url)
+		return url !== undefined && (image.currentSrc || image.src) === absolute(document, url)
+	}
+	/**
+	 * The image on the page that shows the open slide: what the viewer opens from and closes into. The
+	 * one already marked wins (the pressed one, where the page shows the picture twice).
+	 */
+	const plate = (): HTMLImageElement | undefined => {
+		if (items[index]?.kind !== "image") return undefined
+		const marked = markedPlate()
+		if (marked !== undefined && showsOpen(marked) && isPlate(marked)) return marked
 		return [...document.querySelectorAll("img")].find(
-			(image) => !node.contains(image) && (image.currentSrc || image.src) === source && isPlate(image),
+			(image) => !node.contains(image) && showsOpen(image) && isPlate(image),
 		)
 	}
-	const markPlate = () => {
-		for (const marked of document.querySelectorAll(`[${PLATE}]`)) marked.removeAttribute(PLATE)
-		if (shown && !isSpecimen(node)) plate()?.setAttribute(PLATE, "")
+	/** Marks the open slide's plate (`preferred`, the pressed image, at open); it hides once the stage shows. */
+	const markPlate = (preferred?: HTMLImageElement) => {
+		const found = shown && !isSpecimen(node) ? (preferred ?? plate()) : undefined
+		for (const marked of document.querySelectorAll(`[${PLATE}]`))
+			if (marked !== found) marked.removeAttribute(PLATE)
+		found?.setAttribute(PLATE, "")
+		if (stage.hasAttribute(SHOWN) && closing === undefined) hidePlate(document, found)
 	}
 
 	const showZoom = (isZoomed: boolean, canZoomIn: boolean) => {
@@ -325,7 +364,7 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 					: undefined
 		if (target === undefined) return
 		if (typeof thumbs.scrollTo === "function")
-			thumbs.scrollTo({ left: target, behavior: isReducedMotion(window) ? "auto" : "smooth" })
+			thumbs.scrollTo({ left: target, behavior: isReducedMotion(document) ? "auto" : "smooth" })
 		else thumbs.scrollLeft = target
 	}
 
@@ -496,44 +535,6 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 		openMenu({ x: event.clientX, y: event.clientY, width: 0, height: 0 })
 	})
 
-	/** Runs `update` inside a View Transition when the engine has one and motion is allowed. */
-	const morph = (
-		kind: "open" | "close",
-		from: HTMLElement | undefined,
-		update: () => HTMLElement | undefined,
-	) => {
-		const transitioning = document as Transitioning
-		const html = document.documentElement
-		if (
-			from === undefined ||
-			typeof transitioning.startViewTransition !== "function" ||
-			isReducedMotion(window)
-		) {
-			update()
-			return false
-		}
-		from.style.viewTransitionName = MORPH_NAME
-		html.dataset.hzLightboxMorph = kind
-		let to: HTMLElement | undefined
-		try {
-			const transition = transitioning.startViewTransition(() => {
-				from.style.viewTransitionName = ""
-				to = update()
-				if (to !== undefined) to.style.viewTransitionName = MORPH_NAME
-			})
-			void transition.finished.finally(() => {
-				if (to !== undefined) to.style.viewTransitionName = ""
-				if (html.dataset.hzLightboxMorph === kind) delete html.dataset.hzLightboxMorph
-			})
-			return true
-		} catch {
-			from.style.viewTransitionName = ""
-			delete html.dataset.hzLightboxMorph
-			update()
-			return false
-		}
-	}
-
 	const reveal = (inPlace: boolean) => {
 		showPanel(stage, { modal: true, inPlace })
 		shown = true
@@ -570,40 +571,105 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 		const inPlace = isSpecimen(node)
 		flag(node, "specimen", inPlace)
 		flag(node, "open", true)
-		const from = inPlace ? undefined : plate()
-		const morphed = morph("open", from, () => {
-			reveal(inPlace)
-			return from === undefined ? undefined : (activeMedia() ?? undefined)
+		const pressed = inPlace ? undefined : pressedPlate(document)
+		reveal(inPlace)
+		if (inPlace) {
+			stage.setAttribute(SHOWN, "")
+			return
+		}
+		// The pressed image, unless it shows another picture while the open one is on the page too.
+		const matched = plate()
+		const from =
+			pressed !== undefined && (matched === undefined || showsOpen(pressed)) ? pressed : matched
+		markPlate(from)
+		cancelEntrance = morphOpen(morphParts, from, activeImage(), {
+			fade: () => void play(stage, "enter"),
+			plateNow: markedPlate,
 		})
-		if (!morphed) void play(stage, "enter")
+	}
+
+	/** The exit landed (or a reopen cut it short): the stage hides and the plate shows again. */
+	function finishClose() {
+		const flight = closing
+		closing = undefined
+		detach()
+		hidePanel(stage)
+		stage.removeAttribute(SHOWN)
+		hidePlate(document, null)
+		markPlate()
+		flight?.cancel()
+		const target = refocus
+		refocus = undefined
+		const update = held
+		held = undefined
+		apply(update)
+		if (target?.isConnected === true) focusElement(target)
 	}
 
 	function hide(restoreFocus: boolean) {
 		if (!shown) return
 		const into = plate()
 		shown = false
+		cancelEntrance?.()
+		cancelEntrance = undefined
 		menu.close(false)
 		flag(node, "open", false)
-		const closing = layer
+		const closingLayer = layer
 		layer = undefined
 		const returnTo = into?.closest<HTMLElement>("button, a[href], [tabindex]")
-		closing?.close({ restoreFocus: restoreFocus && returnTo == null })
-		if (restoreFocus && returnTo != null) focusElement(returnTo)
+		closingLayer?.close({ restoreFocus: restoreFocus && returnTo == null })
+		if (restoreFocus && returnTo != null) {
+			focusElement(returnTo)
+			refocus = returnTo
+		}
 		watch?.disconnect()
 		watch = undefined
 		unlockScroll()
-		const media = activeMedia() ?? undefined
-		morph("close", into === undefined ? undefined : media, () => {
-			detach()
-			hidePanel(stage)
-			markPlate()
-			return into
+		if (isSpecimen(node)) return finishClose()
+		// The image flies back into its plate, then the stage hides.
+		const flight = morphClose(morphParts, into, activeImage())
+		closing = flight
+		void flight.done.then(() => {
+			if (closing === flight) finishClose()
 		})
 	}
 
 	const present = () => {
-		if (wanted && !shown) show()
-		else if (!wanted && shown) hide(true)
+		const update = pending
+		pending = undefined
+		if (wanted && !shown) {
+			// Reopened while the last close was still landing: that close ends now.
+			if (closing !== undefined) finishClose()
+			apply(update)
+			show()
+		} else if (!wanted && shown) {
+			held = merge(held, update)
+			hide(true)
+		} else if (closing !== undefined) held = merge(held, update)
+		else apply(update)
+	}
+
+	function setIndex(next: number) {
+		asked = next
+		const at = clamp(asked)
+		if (viewer !== undefined && viewer.activeIndex() !== at) {
+			driven = at
+			viewer.goTo(at)
+		} else if (at !== index) select(at)
+	}
+
+	function apply(update: Update | undefined) {
+		if (update?.items !== undefined) setItems(update.items)
+		if (update?.index !== undefined) setIndex(update.index)
+	}
+
+	function setItems(next: ReadonlyArray<Attachment>) {
+		const previousId = items[index]?.id
+		items = next
+		// The open item keeps its place when items arrive around it.
+		const kept = items.findIndex((item) => item.id === previousId)
+		index = clamp(kept >= 0 ? kept : asked)
+		renderItems()
 	}
 
 	const primitive: Primitive = {
@@ -614,20 +680,15 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 			if (name === "open") {
 				wanted = value === true
 				schedule(present)
-			} else if (name === "items") {
-				const previousId = items[index]?.id
-				items = isItems(value) ? value : []
-				// The open item keeps its place when items arrive around it.
-				const kept = items.findIndex((item) => item.id === previousId)
-				index = clamp(kept >= 0 ? kept : asked)
-				renderItems()
-			} else if (name === "index") {
-				asked = typeof value === "number" ? value : 0
-				const at = clamp(asked)
-				if (viewer !== undefined && viewer.activeIndex() !== at) {
-					driven = at
-					viewer.goTo(at)
-				} else if (at !== index) select(at)
+			} else if (name === "items" || name === "index") {
+				const update: Update =
+					name === "items"
+						? { items: isItems(value) ? value : [] }
+						: { index: typeof value === "number" ? value : 0 }
+				if (shown || closing !== undefined) {
+					pending = merge(pending, update)
+					schedule(present)
+				} else apply(update)
 			} else if (name === "entries") {
 				groups = asGroups(value) ?? []
 				renderTools()

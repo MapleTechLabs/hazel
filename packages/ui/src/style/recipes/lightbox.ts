@@ -141,7 +141,7 @@ export const lightbox = defineRecipe<{}, never, LightboxPart>({
 	},
 	options: {},
 	motion: {
-		// Where no View Transition carries the image in (reduced motion, an older engine), it fades.
+		// Where the image cannot grow out of the page (none in view, reduced motion), the viewer fades.
 		enter: [
 			{ motion: "scrimIn", part: "stage" },
 			{ motion: "fadeIn", part: "panel" },
