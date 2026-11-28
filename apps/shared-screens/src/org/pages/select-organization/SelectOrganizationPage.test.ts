@@ -96,6 +96,20 @@ describe("select organization page", () => {
 			.expectNone()
 	})
 
+	test("from inside a workspace (`openSingle: false`) a single one is listed, not opened", () => {
+		Scene.start(SelectOrganizationPage, {
+			session,
+			isMobile: true,
+			createHref: CREATE,
+			shareHost: "hazel.sh",
+			openSingle: false,
+		})
+			.subscription(ORGS, SelectOrganizationMessage.UpdatedOrganizations({ organizations: [hazel] }))
+			.expectNone()
+			.expect(item("Hazel"))
+			.toExist()
+	})
+
 	test("Create a workspace goes to onboarding's setup step", () => {
 		start()
 			.subscription(

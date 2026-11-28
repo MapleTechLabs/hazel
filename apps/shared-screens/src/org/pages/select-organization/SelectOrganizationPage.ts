@@ -31,6 +31,11 @@ export const SelectOrganizationProps = Schema.Struct({
 	createHref: Schema.String,
 	/** The host the create form shows the workspace URL under. */
 	shareHost: Schema.String,
+	/**
+	 * Opens a single workspace at once (the default: after sign-in there is nothing to pick). A host
+	 * that shows the page from inside a workspace (a phone's "Switch workspace") lists it instead.
+	 */
+	openSingle: Schema.optionalKey(Schema.Boolean),
 })
 export type SelectOrganizationProps = typeof SelectOrganizationProps.Type
 
@@ -135,6 +140,7 @@ export const SelectOrganizationPage = SelectOrganizationDef.make({
 	update: {
 		UpdatedOrganizations: ($, { organizations }) => {
 			if ($.model.hasRedirected) return $.model
+			if ($.props.openSingle === false) return $.evolve({ organizations: () => organizations })
 			const [single] = organizations
 			// `<Navigate>` with a single workspace: there is nothing to pick.
 			return organizations.length === 1 && single !== undefined

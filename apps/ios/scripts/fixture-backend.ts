@@ -5,7 +5,8 @@
  *
  *   bun scripts/fixture-backend.ts [port] [--dms] [--big] [--thread]   (default 4320; --dms seeds
  *   more DMs, --big gives #engineering 3,000 messages, --thread a thread on #general,
- *   --photos <dir> the dir's .jpg files as image attachments on #general's last message)
+ *   --photos <dir> the dir's .jpg files as image attachments on #general's last message,
+ *   --page <id> a parity page fixture's rows and RPC answers, repeatable)
  *
  * Server-side changes, to prove liveness (each prints the transaction id):
  *   curl -X POST '127.0.0.1:4320/__fixture/unread?channel=<channel id>'        one more unread
@@ -19,6 +20,7 @@ import type { WebSocketLike } from "@hazel/effect-db-collection"
 import { fixtureNotifications, makeOfflineFetch } from "../fixture/offline-backend"
 import { currentUser } from "../fixture/offline-session"
 import { makeFixtureServer, makeFixtureWebSocket } from "../fixture/fixture-socket"
+import type { PageFixture } from "../fixture/page-fixture"
 import { seedDms } from "../fixture/dm-seed"
 import { seedGeneralThread, snapshotWithThread } from "../fixture/thread-seed"
 import { bigChannel } from "../web/big-channel"
@@ -73,10 +75,20 @@ const FixtureWebSocket = makeFixtureWebSocket({
 	pageSize: 100,
 	snapshot: process.argv.includes("--thread") ? snapshotWithThread : snapshotFor,
 })
+// `--page <id>` (repeatable): a parity page's RPC answers and rows (`fixture/pages/<id>.ts`), so a
+// screen that needs them (an invitation, a public invite link) shows on the simulator.
+const pageIds = process.argv.flatMap((arg, index) =>
+	arg === "--page" && process.argv[index + 1] !== undefined ? [process.argv[index + 1] ?? ""] : [],
+)
+const pages = await Promise.all(
+	pageIds.map(async (id): Promise<PageFixture> => (await import(`../fixture/pages/${id}.ts`)).default),
+)
+for (const page of pages) page.seed?.(server)
 const offlineFetch = makeOfflineFetch({
 	backendUrl,
 	user: currentUser,
 	server,
+	rpcs: Object.assign({}, ...pages.map((page) => page.rpcs ?? {})),
 	onRequest: (method, path) => console.log(`[http] ${method} ${path}`),
 	onUnknownRpc: (tag) => console.log(`[rpc] no fixture answer for ${tag}`),
 })

@@ -14,6 +14,7 @@ import { MessageListHost } from "@hazel/shared-screens/chat/hosted"
 import { ComposerFiles, ComposerRequests, Drafts } from "@hazel/shared-screens/chat/composer/host"
 import { LiveConnection, noLiveConnection } from "@hazel/shared-screens/chat/rich/live-replies"
 import { DmsHost } from "@hazel/shared-screens/dms/hosted"
+import { CreateOrganization } from "@hazel/shared-screens/org/components/CreateWorkspace"
 import { makePhoneNavigation } from "@hazel/shared-screens/phone/navigation"
 import { ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import { makePhoneSession } from "@hazel/shared-screens/phone/session"
@@ -118,6 +119,8 @@ export const makePhoneHost = (context: PhoneContext, signOut: Effect.Effect<void
 			featureHosts,
 			ClipboardJsc,
 			ComposerRequests.layer,
+			// The workspace list's create form (a user whose last workspace is gone).
+			CreateOrganization.layer,
 			Drafts.layer,
 			noFiles,
 			HazelApiClientLayer,

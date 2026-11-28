@@ -10,13 +10,14 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Content, Hazel } from "@hazel/ui/vocabulary/index"
-import { Context, Duration, Effect, Layer, Match, Schema, Stream } from "effect"
+import { Context, Duration, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { CurrentSession } from "../app/current-session"
 import { AppToast, SignOut } from "../app/requests"
 import { AppRoute, hrefOf, routeOfPath } from "../app/route"
-import { AppTab, frameOf, screenOf, TABS, tabOf, titleOf } from "../app/screens"
+import { AppTab, frameOf, screenOf, shareHostOf, TABS, tabOf, titleOf } from "../app/screens"
 import { Session } from "../app/session"
 import { initialsOf } from "../channel-sidebar/model"
+import { SelectOrganizationPage } from "../org/pages/select-organization/SelectOrganizationPage"
 import { FallbackScreen } from "./FallbackScreen"
 
 /** What the app asks of the shell: open, replace or leave a screen, or show a toast. */
@@ -111,6 +112,12 @@ const withStack = (
 export const open = (model: PhoneShellModel, href: string): PhoneShellModel => {
 	const route = routeOfPath(href)
 	if (route._tag === "NotFound") return model
+	// `/` (a "Go to Hazel" link, a bare deep link) is the workspace's home: the Home tab at its root,
+	// as the web's root redirect sends a phone to its chat list.
+	if (route._tag === "Root")
+		return model.session?.orgSlug == null
+			? model
+			: open(model, hrefOf(AppRoute.ChatIndex({ orgSlug: model.session.orgSlug })))
 	const tab = tabOf(route)
 	if (tab !== null) return { ...model, tab, stacks: withStack(model.stacks, tab, () => []) }
 	const path = hrefOf(route)
@@ -308,11 +315,17 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 		const session = model.session
 		if (session === null) return h.screen.surface("page").children(h.progress.style("spinner"))
 		// No membership here any more, or an organization with no slug yet (its routes need one): the
-		// user's organizations (the web's page, until it is shared).
-		if (session.organization === null || session.orgSlug === null) {
-			const href = hrefOf(AppRoute.SelectOrganization())
-			return FallbackScreen(h, { key: href, props: { path: href, title: "Workspaces" } })
-		}
+		// user's organizations, the only one opening at once.
+		if (session.organization === null || session.orgSlug === null)
+			return SelectOrganizationPage(h, {
+				key: hrefOf(AppRoute.SelectOrganization()),
+				props: {
+					session,
+					isMobile: true,
+					createHref: hrefOf(AppRoute.OnboardingSetupOrganization({ orgId: Option.none() })),
+					shareHost: shareHostOf(h.props.appOrigin),
+				},
+			})
 		const inputs = {
 			session,
 			nowMs: model.nowMs,
