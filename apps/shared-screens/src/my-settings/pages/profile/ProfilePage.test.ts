@@ -74,8 +74,9 @@ describe("profile page", () => {
 				SaveProfile,
 				M.SucceededSave({ values: { firstName: "Ada", lastName: "Byron", timezone: "Asia/Tokyo" } }),
 			)
-			.expectExact(ShowToast.make({ toast: successToast("Profile updated successfully") }))
-			.resolve(ShowToast, Component.noop)
+			// The session's user is read again (the sidebar, the phone's account), with the toast.
+			.expectExact(RefreshCurrentUser.make({ toast: successToast("Profile updated successfully") }))
+			.resolve(RefreshCurrentUser, Component.noop)
 	})
 
 	test("an emptied name shows its error and does not save", () => {

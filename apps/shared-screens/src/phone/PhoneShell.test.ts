@@ -6,6 +6,7 @@ import {
 	initialModel,
 	open,
 	otherOrganizationOf,
+	outsideWorkspace,
 	pop,
 	receiveSession,
 	replace,
@@ -101,6 +102,25 @@ describe("PhoneShell navigation", () => {
 		// The link is pending before the switch runs, so the session that answers it opens it.
 		const moved = receiveSession({ ...atHazel, pendingHref: `/acme/chat/${C}` }, sessionOf("acme"))
 		expect(moved).toMatchObject({ pendingHref: null, tab: "home", stacks: { home: [`/acme/chat/${C}`] } })
+	})
+
+	it("keeps the tabs through a moment without the membership, and the same organization finds them", () => {
+		const deep = open(receiveSession(empty, sessionOf("hazel")), `/hazel/chat/${C}`)
+		const none: Session = { ...sessionOf("hazel"), organization: null, orgSlug: null }
+		const lost = receiveSession(deep, none)
+		expect(lost.stacks.home).toEqual([`/hazel/chat/${C}`])
+		expect(receiveSession(lost, sessionOf("hazel")).stacks.home).toEqual([`/hazel/chat/${C}`])
+		// Another organization after it still starts over.
+		expect(receiveSession(lost, sessionOf("acme")).stacks.home).toEqual([])
+	})
+
+	it("without a workspace, shows what was opened from its list (creating one, an invitation)", () => {
+		const lost = receiveSession(empty, { ...sessionOf("hazel"), organization: null, orgSlug: null })
+		const creating = open(lost, "/onboarding/setup-organization")
+		expect(creating.stacks.home).toEqual(["/onboarding/setup-organization"])
+		expect(
+			outsideWorkspace([`/hazel/chat/${C}`, "/onboarding/setup-organization", "/invite/abc"]),
+		).toEqual(["/onboarding/setup-organization", "/invite/abc"])
 	})
 
 	it("shows toasts, a toast with a shown one's id replacing it", () => {

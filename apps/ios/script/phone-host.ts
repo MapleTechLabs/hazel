@@ -55,9 +55,14 @@ const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boole
 	SetTheme: () => notYet("Themes"),
 	SetSoundSettings: () => notYet("Notification sounds"),
 	SetKeybindings: () => notYet("Keyboard shortcuts"),
-	RefreshCurrentUser: () =>
+	// The toast that goes with the change (a saved profile, a new picture) shows once the user is read.
+	RefreshCurrentUser: ({ toast: done }) =>
 		Effect.flatMap(refreshUser, (ok) =>
-			ok ? Effect.void : toast("Couldn't refresh your profile", "error"),
+			!ok
+				? toast("Couldn't refresh your profile", "error")
+				: done === undefined
+					? Effect.void
+					: Effect.sync(() => navigation.intend(ShellIntent.Toast({ toast: done }))),
 		),
 	// The App Store updates the app.
 	CheckForUpdate: () => Effect.void,

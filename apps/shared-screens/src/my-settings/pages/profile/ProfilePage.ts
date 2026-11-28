@@ -454,9 +454,10 @@ export const ProfilePageNoDeps = ProfileDef.make({
 			}
 			return $.set({ ...checked, saving: true }).run(SaveProfile.make({ userId, values }))
 		},
+		// The session's user (the sidebar's name, the phone's account) is read again with the toast.
 		SucceededSave: ($, { values }) =>
 			$.evolve({ saving: false, defaults: values }).run(
-				ShowToast.make({ toast: successToast("Profile updated successfully") }),
+				RefreshCurrentUser.make({ toast: successToast("Profile updated successfully") }),
 			),
 		FailedSave: ($, { reason }) =>
 			$.evolve({ saving: false }).run(
