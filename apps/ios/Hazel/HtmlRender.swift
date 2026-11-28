@@ -163,7 +163,10 @@ final class HtmlRenderPage {
     private(set) var failed = false
     @ObservationIgnored private(set) var webView: WKWebView?
     @ObservationIgnored private var bridge: HtmlRenderBridge?
-    @ObservationIgnored private var dark: Bool?
+    /// The appearance the app has, and the one the page shows (its URL's, then each swap that landed).
+    @ObservationIgnored private var wanted: Bool?
+    @ObservationIgnored private var shown: Bool?
+    @ObservationIgnored private var swapping = false
 
     func webView(src: String, fullscreen: Bool, dark: Bool, send: @escaping HazelExtensions.Send) -> WKWebView {
         bridge?.send = send
@@ -196,7 +199,8 @@ final class HtmlRenderPage {
         webView.addGestureRecognizer(tap)
         self.webView = webView
         self.bridge = bridge
-        self.dark = dark
+        wanted = dark
+        shown = dark
         if let url = URL(string: HtmlRenderTheme.frameSrc(src, dark: dark, fullscreen: fullscreen)) {
             webView.load(URLRequest(url: url))
         } else {
@@ -207,20 +211,39 @@ final class HtmlRenderPage {
 
     /// The app's appearance changed under the page: its theme rule is swapped in place.
     private func theme(dark: Bool) {
-        guard dark != self.dark, let webView else { return }
-        self.dark = dark
+        wanted = dark
+        syncTheme()
+    }
+
+    /// Swaps the page's theme to the app's when they differ. A page still loading has no stylesheet
+    /// to swap yet: the change stays pending, and the page's first report or its load tries again.
+    private func syncTheme() {
+        guard let webView, let target = wanted, target != shown, !swapping else { return }
+        swapping = true
         webView.callAsyncJavaScript(
-            HtmlRenderTheme.swapScript, arguments: ["rule": HtmlRenderTheme.rootRule(dark: dark)],
+            HtmlRenderTheme.swapScript, arguments: ["rule": HtmlRenderTheme.rootRule(dark: target)],
             in: nil, in: .defaultClient
-        )
+        ) { [weak self] result in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.swapping = false
+                if case let .success(value) = result, (value as? Bool) == true { self.shown = target }
+                // Only a newer appearance retries now; a missing stylesheet waits for the page.
+                if self.wanted != target { self.syncTheme() }
+            }
+        }
     }
 
     fileprivate func reported(height: CGFloat) {
         contentHeight = height
         loaded = true
+        syncTheme()
     }
 
-    fileprivate func finished() { loaded = true }
+    fileprivate func finished() {
+        loaded = true
+        syncTheme()
+    }
 
     fileprivate func failedToLoad() { failed = true }
 }
@@ -400,6 +423,8 @@ enum HtmlRenderTheme {
     /// Replaces the first rule of the bootstrap's stylesheet (the theme's `:root`) with `rule`.
     static let swapScript = """
     var s = document.getElementById("hazel-theme");
-    if (s) s.textContent = rule + s.textContent.replace(/^:root\\{[^}]*\\}/, "");
+    if (!s) return false;
+    s.textContent = rule + s.textContent.replace(/^:root\\{[^}]*\\}/, "");
+    return true;
     """
 }

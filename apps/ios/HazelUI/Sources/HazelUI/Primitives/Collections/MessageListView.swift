@@ -386,7 +386,8 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
                     let atBottom = self.stickToBottom && self.isAtBottom
                     var first = Int.max
                     for (key, layout) in made {
-                        guard let i = self.indexOf[key] else { continue }
+                        // A newer `set` laid this row out meanwhile (a hosted row's new height): keep that.
+                        guard let i = self.indexOf[key], self.layouts[key] == nil else { continue }
                         self.layouts[key] = layout
                         if self.heights[i] != layout.height { self.heights[i] = layout.height; first = min(first, i) }
                     }
