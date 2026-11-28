@@ -12,7 +12,7 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { Session } from "../../app/session"
-import { CommonReason, copyOf, errorToast, reasonOf } from "../../modals/feedback"
+import { catchCommon, CommonReason, copyOf, errorToast } from "../../modals/feedback"
 import { StepHeader, StepNavigation } from "../components/StepLayout"
 import { CITIES, cityFor, filterCities, timeIn } from "../domain/timezone"
 import { TimezoneCities, TimezoneGlobe } from "../TimezoneGlobe"
@@ -73,9 +73,7 @@ export class UpdateTimezone extends Command.Service<UpdateTimezone>()("hazel/onb
 							),
 					}),
 					// BOUNDARY: every other failure reads as its common reason, never the server's text.
-					Effect.catchCause((cause) =>
-						Effect.succeed(TimezoneFormMessage.FailedUpdateTimezone({ reason: reasonOf(cause) })),
-					),
+					catchCommon((reason) => TimezoneFormMessage.FailedUpdateTimezone({ reason })),
 				)
 		}),
 	)

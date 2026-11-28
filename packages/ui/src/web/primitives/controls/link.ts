@@ -1,7 +1,8 @@
 /**
  * `hz:link`: an `a href` (role `link`), or a `button` styled as a link when there is no `href`. A plain
  * click on a link the view handles (`press`) has its navigation cancelled, so only the Model navigates
- * (G2); a modified or middle click keeps the browser's own behaviour and raises no `press`.
+ * (G2); a modified or middle click keeps the browser's own behaviour and raises no `press`. An href
+ * to another origin (a provider's dashboard, its docs) opens in a new tab, never in Hazel's.
  */
 // Owned by lane A2.
 import { glyph } from "../../icons.ts"
@@ -11,6 +12,16 @@ import { ensureStyles } from "./styles.ts"
 
 const modified = (event: MouseEvent) =>
 	event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+
+/** `href` leaves the app: an absolute or protocol-relative URL on another origin. */
+export const isOtherOrigin = (href: string, origin: string): boolean => {
+	if (!/^(https?:)?\/\//i.test(href)) return false
+	try {
+		return new URL(href, origin).origin !== origin
+	} catch {
+		return false
+	}
+}
 
 export const primitive = definePrimitive("link", ({ document, tag, outer }) => {
 	ensureStyles(document)
@@ -34,7 +45,16 @@ export const primitive = definePrimitive("link", ({ document, tag, outer }) => {
 			control = next
 		}
 		if (href === undefined) control.setAttribute("type", "button")
-		else control.setAttribute("href", href)
+		else {
+			control.setAttribute("href", href)
+			if (isOtherOrigin(href, document.location?.origin ?? "")) {
+				control.setAttribute("target", "_blank")
+				control.setAttribute("rel", "noopener noreferrer")
+			} else {
+				control.removeAttribute("target")
+				control.removeAttribute("rel")
+			}
+		}
 		control.textContent = text
 		// A leading icon (`p4-channel-settings-header`), decorative: the label names the link.
 		if (icon !== undefined) {
