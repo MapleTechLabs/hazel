@@ -58,12 +58,11 @@ ${HEADER} > [data-hz-part="crumbs"] > a[data-hz-part="crumb"]:hover { color: var
 ${HEADER} > [data-hz-part="crumbs"] > a[data-hz-part="crumb"]:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: 1px; }
 ${HEADER} > [data-hz-part="crumbs"] > [aria-current="page"] { color: var(--hz-color-fg); font-weight: var(--hz-weight-strong); }
 ${HEADER} > [data-hz-part="crumbs"] > [data-hz-part="crumbSeparator"] > svg { display: block; width: 100%; height: 100%; }
-${HEADER} > [data-hz-part="crumbs"] > [data-hz-part="crumb"]:has(> [data-hz-part="crumbIcon"]) { display: inline-flex; align-items: center; gap: var(--hz-space-1_5); }
 ${HEADER} [data-hz-part="crumbIcon"], ${HEADER} > [data-hz-part="title"] > [data-hz-part="titleIcon"] {
 	display: inline-block; flex-shrink: 0; width: var(--hz-space-4); height: var(--hz-space-4); color: var(--hz-color-muted-fg);
 }
 ${HEADER} [data-hz-part="crumbIcon"] > svg, ${HEADER} [data-hz-part="titleIcon"] > svg { display: block; width: 100%; height: 100%; }
-${HEADER} > [data-hz-part="title"] > [data-hz-part="titleIcon"] { vertical-align: -0.1875em; margin-inline-end: var(--hz-space-1_5); }
+${HEADER} [data-hz-part="crumbIcon"], ${HEADER} > [data-hz-part="title"] > [data-hz-part="titleIcon"] { vertical-align: -0.1875em; margin-inline-end: var(--hz-space-1_5); }
 ${HEADER} > [data-hz-part="title"] > [data-hz-part="titleIcon"][hidden], ${HEADER} > [data-hz-part="crumbs"] > [data-hz-part="crumbSeparator"][data-trailing] { display: none; }
 ${CONTENT} > [data-hz-slot="meta"] { position: absolute; z-index: 11; }
 ${ROOT}[data-toolbar] > [data-hz-part="header"] {
@@ -75,18 +74,19 @@ ${ROOT}[data-bar-leading] > [data-hz-part="header"] {
 `
 
 // `inlineCrumbs` (a thread's `# general › Thread`): the crumbs, a trailing chevron and the title share
-// one row, the title at the crumbs' 14/20, so the bar stays its one-row 56px.
+// one row, the title at the crumbs' 14/20, so the bar stays its one-row 56px. The crumbs keep their
+// width (up to 256px, then the last crumb ellipsizes) and the title gives way first.
 const INLINE = `${ROOT}[data-inline-crumbs] > header[data-hz-part="header"]`
 const inlineCss = `
 ${INLINE} {
-	grid-template-columns: auto minmax(0, max-content) minmax(0, max-content) auto minmax(0, 1fr);
+	grid-template-columns: auto max-content minmax(0, max-content) auto minmax(0, 1fr);
 	grid-template-areas: "back crumbs title meta ." "back subtitle subtitle subtitle subtitle";
 }
 ${ROOT}[data-inline-crumbs]:not([data-back]) > header[data-hz-part="header"] {
-	grid-template-columns: minmax(0, max-content) minmax(0, max-content) auto minmax(0, 1fr);
+	grid-template-columns: max-content minmax(0, max-content) auto minmax(0, 1fr);
 	grid-template-areas: "crumbs title meta ." "subtitle subtitle subtitle subtitle";
 }
-${INLINE} > [data-hz-part="crumbs"] { margin-bottom: 0; overflow: hidden; }
+${INLINE} > [data-hz-part="crumbs"] { margin-bottom: 0; max-width: var(--hz-space-64); }
 ${INLINE} > [data-hz-part="crumbs"] > [data-hz-part="crumbSeparator"][data-trailing] { display: block; }
 ${INLINE} > [data-hz-part="title"] { font-size: var(--hz-text-label-size); line-height: var(--hz-text-label-leading); letter-spacing: normal; }
 `
