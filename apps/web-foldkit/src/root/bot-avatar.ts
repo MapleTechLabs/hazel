@@ -6,7 +6,7 @@ import { pickWithInput } from "@hazel/client-data/web/ui-services"
 import { BotAvatarUploadError, BotAvatarUploads } from "@hazel/shared-screens/modals/bot-avatar"
 import { Effect, Layer } from "effect"
 import { commonMessage, reasonOfUnknown } from "~/lib/error-messages"
-import { UploadTarget, uploadFile, uploadProblemMessage } from "../data/upload"
+import { uploadFile, uploadProblemMessage } from "../data/upload"
 import { HazelApiClient, HazelApiClientLive } from "../rpc"
 
 const failed = (copy: { readonly title: string; readonly description?: string }) =>
@@ -20,7 +20,7 @@ export const botAvatarUploadsLayer = Layer.effect(
 				Effect.gen(function* () {
 					const [file] = yield* pickWithInput("media", false)
 					if (file === undefined) return null
-					return yield* uploadFile(UploadTarget.BotAvatar({ botId }), file).pipe(
+					return yield* uploadFile({ _tag: "BotAvatar", botId }, file).pipe(
 						Effect.provideService(HazelApiClient, client),
 					)
 				}).pipe(

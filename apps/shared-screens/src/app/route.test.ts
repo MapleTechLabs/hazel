@@ -4,7 +4,7 @@ import { AppRoute, hrefOf, routeOfPath } from "./route"
 import parity from "./route.parity.json"
 
 /**
- * The table's answers for every route and its edge cases, recorded from the web's foldkit table
+ * The table's answers for every route and its edge cases, recorded from the web's own table
  * before it moved here (`route.parity.json`): same values, same printed URLs.
  */
 describe("routeOfPath and hrefOf", () => {

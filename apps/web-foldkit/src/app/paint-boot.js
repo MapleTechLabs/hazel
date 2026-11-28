@@ -35,7 +35,6 @@ export function hazelPaintBoot(win) {
 			if (stored === null || user === null || stored.v !== VERSION) return null
 			if (stored.userId !== user.id || typeof stored.html !== "string") return null
 			// A page script, before the app exists: no update runs here.
-			// oxlint-disable-next-line foldkit/no-impure-call-at-decision-time
 			if (!(Date.now() - stored.savedAtMs < MAX_AGE_MS)) return null
 			if (stored.isMobile !== matches("(max-width: 767px)")) return null
 			if (stored.isSystemDark !== matches("(prefers-color-scheme: dark)")) return null

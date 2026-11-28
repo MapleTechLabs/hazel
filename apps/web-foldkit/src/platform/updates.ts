@@ -1,9 +1,9 @@
+// Effect UI is a public preview: every API is experimental by design here.
+// @effect-diagnostics experimentalApiUsage:off
+import { Command, Subscription, UiSchema } from "@effect/ui"
 import { getTauriProcess, getTauriUpdater } from "./tauri"
 import { Clock, Duration, Effect, Queue, Schema, Stream } from "effect"
-import { Command, Subscription, type Update } from "foldkit"
-import { defineMessageUnion } from "foldkit/message"
-import { defineTaggedUnion } from "foldkit/schema"
-import { ToastRequest } from "../overlay/toasts"
+import type { ToastRequest } from "../overlay/toasts"
 import { hasUpdater } from "./desktop"
 
 /**
@@ -23,7 +23,7 @@ export const InstallFailure = Schema.Literals([
 ])
 export type InstallFailure = typeof InstallFailure.Type
 
-export const Model = defineTaggedUnion({
+export const Model = UiSchema.TaggedEnum({
 	Idle: {},
 	Checking: {},
 	Available: { version: Schema.String, body: Schema.NullOr(Schema.String) },
@@ -38,7 +38,7 @@ export type Model = typeof Model.Type
 
 export const init = (): Model => Model.Idle()
 
-export const Message = defineMessageUnion({
+export const Message = UiSchema.TaggedEnum({
 	TickedUpdateCheck: {},
 	FoundUpdate: { version: Schema.String, body: Schema.NullOr(Schema.String) },
 	FoundNoUpdate: { checkedAtMs: Schema.Finite },
@@ -49,12 +49,6 @@ export const Message = defineMessageUnion({
 	FailedInstall: { reason: InstallFailure },
 })
 export type Message = typeof Message.Type
-
-/** What the update state asks the root for: the toast that follows each step (legacy `TauriUpdateCheck`). */
-export const OutMessage = defineMessageUnion({
-	RequestedToast: { toast: ToastRequest },
-})
-export type OutMessage = typeof OutMessage.Type
 
 // COPY
 
@@ -81,15 +75,14 @@ class UpdaterError extends Schema.TaggedError<UpdaterError, { readonly brand: un
 const updaterCall = <A>(call: () => Promise<A>) =>
 	Effect.tryPromise({ try: call, catch: (cause) => new UpdaterError({ cause }) })
 
-export const CheckForUpdate = Command.define("CheckForUpdate", {
-	messages: [Message.FoundUpdate, Message.FoundNoUpdate, Message.FailedUpdateCheck],
-	execute: Effect.gen(function* () {
+export const CheckForUpdate = Command.make("CheckForUpdate", { args: {} }, () =>
+	Effect.gen(function* () {
 		const updater = getTauriUpdater()
 		const found = updater === undefined ? null : yield* updaterCall(() => updater.check())
 		if (found) return Message.FoundUpdate({ version: found.version, body: found.body ?? null })
 		return Message.FoundNoUpdate({ checkedAtMs: yield* Clock.currentTimeMillis })
 	}).pipe(Effect.catchTag("UpdaterError", () => Effect.succeed(Message.FailedUpdateCheck()))),
-})
+)
 
 // UPDATE
 
@@ -103,7 +96,12 @@ const isBusy = (model: Model) =>
 export const isInstalling = (model: Model) =>
 	model._tag === "Downloading" || model._tag === "Installing" || model._tag === "Restarting"
 
-export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
+/** The next state, the Commands it needs, and the toast that follows the step (legacy `TauriUpdateCheck`). */
+export interface Return {
+	readonly model: Model
+	readonly commands?: ReadonlyArray<ReturnType<typeof CheckForUpdate.make>>
+	readonly toast?: ToastRequest
+}
 
 const TOAST_ID = "tauri-update"
 
@@ -162,14 +160,12 @@ const toastOf = (previous: Model, next: Model): ToastRequest | undefined =>
 /** The next state, with the toast it calls for. */
 const transition = (previous: Model, next: Model, commands: Return["commands"] = []): Return => {
 	const toast = toastOf(previous, next)
-	return toast === undefined
-		? { model: next, commands }
-		: { model: next, commands, outMessage: OutMessage.RequestedToast({ toast }) }
+	return toast === undefined ? { model: next, commands } : { model: next, commands, toast }
 }
 
 /** Check now (the menu item, the settings button, the timer); ignored while busy. */
 export const check = (model: Model): Return =>
-	isBusy(model) ? { model } : transition(model, Model.Checking(), [CheckForUpdate()])
+	isBusy(model) ? { model } : transition(model, Model.Checking(), [CheckForUpdate.make({})])
 
 /** Install the update `check` found; the install stream starts once the state says Downloading. */
 export const install = (model: Model): Return =>
@@ -178,7 +174,7 @@ export const install = (model: Model): Return =>
 		: { model }
 
 export const update = (model: Model, message: Message): Return =>
-	Message.match<Return>(message, {
+	Message.match(message, {
 		TickedUpdateCheck: () => check(model),
 		FoundUpdate: ({ version, body }) => transition(model, Model.Available({ version, body })),
 		FoundNoUpdate: ({ checkedAtMs }) => transition(model, Model.UpToDate({ checkedAtMs })),
@@ -234,20 +230,16 @@ const installStream: Stream.Stream<Message> = Stream.callback<Message>((queue) =
 	}).pipe(Effect.andThen(Effect.never)),
 )
 
-export const subscriptions = Subscription.make<Model, Message>()((entry) => ({
+export const subscriptions = (model: Model): ReadonlyArray<Subscription.Subscription<Message>> => [
 	// At start, then every 6 hours, wherever an updater answers; never in the browser.
-	periodicCheck: Subscription.persistentEntry(
+	Subscription.make("periodicUpdateCheck", [], () =>
 		hasUpdater
 			? Stream.concat(Stream.succeed(undefined), Stream.tick(CHECK_INTERVAL)).pipe(
 					Stream.map(() => Message.TickedUpdateCheck()),
 				)
 			: Stream.empty,
 	),
-	install: entry(
-		{ isInstalling: Schema.Boolean },
-		{
-			modelToDependencies: (model) => ({ isInstalling: isInstalling(model) }),
-			dependenciesToStream: ({ isInstalling }) => (isInstalling ? installStream : Stream.empty),
-		},
+	Subscription.make("installUpdate", [isInstalling(model)], ([installing]) =>
+		installing ? installStream : Stream.empty,
 	),
-}))
+]

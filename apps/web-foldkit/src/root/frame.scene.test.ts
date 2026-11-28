@@ -7,9 +7,8 @@ import { describe, expect, test } from "vitest"
 import { ada, flagsOf, owner, shellSignedIn } from "../test/root-fixtures"
 import { App, type Boot } from "./app"
 import { TrackAssistantColumn } from "./assistant"
-import { AdoptRegion, RunFoldkitHost } from "./foldkit"
 import { SIDEBAR_CONTAINER_CLASS, SIDEBAR_GAP_CLASS, SettleAfterPaint } from "./frame"
-import { type AppModel, hostContextOf } from "./logic"
+import type { AppModel } from "./logic"
 
 /** The shell's frame around every page: the nav rail, the phone's tab and top bars, and the paint marks. */
 
@@ -19,9 +18,7 @@ const boot: Boot = {
 	aiPanel: { isOpen: false, width: null },
 }
 
-/** The root component's view of `model`; no end check, so the host's mounts may keep running. */
-// The Foldkit host and the regions it fills keep running beside the shell's view.
-const hostMount = (model: AppModel) => RunFoldkitHost({ context: hostContextOf(model) })
+/** The root component's view of `model`; no end check, so its mounts may keep running. */
 const frame = (model: AppModel) => HtmlScene.start(App, { route: model.route, boot }).given(model)
 const onPhone = (path: string) => shellSignedIn(path, owner, { isMobile: true })
 
@@ -95,11 +92,9 @@ describe("mobile", () => {
 			.toBeAbsent()
 			.expect(inTabs(HtmlLocator.role("button", { name: /Menu/ })))
 			.toBeAbsent()
-			.expectMount(hostMount(model))
 			.expectMount(TrackAssistantColumn())
-			.expectMount(AdoptRegion({ region: "overlays" }))
 			.click(HtmlLocator.role("button", { name: "Settings menu" }))
-		// Settings' sheet is the shell's (`sections.ts`, `logic.test.ts`); the host is not asked.
+		// Settings' sheet is the shell's (`sections.ts`): no Command runs.
 		expect(s.pending).toEqual([])
 	})
 

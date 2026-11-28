@@ -1,4 +1,3 @@
-import type { Attribute, HtmlBuilder } from "foldkit/html"
 import { systemUi } from "./system-ui"
 
 /**
@@ -14,17 +13,6 @@ import { systemUi } from "./system-ui"
  * press's, a Select's) play their own. A browser and the desktop shells play nothing either.
  */
 export type Feedback = "selection" | "impact" | "success" | "warning" | "error"
-
-/** What a press itself means; an outcome comes later, from `playFeedback`. */
-export type PressFeedback = Extract<Feedback, "selection" | "impact">
-
-/**
- * Marks the pressed element: the iOS shell plays it the moment the finger lifts, before the
- * press reaches the page (`apps/ios/web/bridge.ts`). Put it on the element
- * that carries the press handler.
- */
-export const pressFeedback = <Message>(h: HtmlBuilder<Message>, kind: PressFeedback): Attribute<Message> =>
-	h.Attribute("data-native-feedback", kind)
 
 /** Plays an outcome's feedback now: run it from a component's Command (a Toast of that kind). */
 export const playFeedback = (kind: Feedback): void => systemUi()?.feedback(kind)

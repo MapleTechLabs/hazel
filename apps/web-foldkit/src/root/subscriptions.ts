@@ -1,16 +1,17 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The shell's Subscriptions, as today's root ones (`git show cd159551c:apps/web-foldkit/src/app/subscription.ts`):
- * the session's facts, the organization and member queries, the viewport, the clock, the keys,
- * the notification sinks and the desktop menu.
+ * The shell's Subscriptions: the session's facts, the organization and member queries, the
+ * viewport, the clock, the keys, the notification sinks, the desktop menu, and the shell's data
+ * (the user's organizations, the member's unread notifications, the channel data, presence and
+ * desktop updates).
  */
 import { Router, Subscription } from "@effect/ui"
 import type { NotificationId } from "@hazel/schema"
 import { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
-import { eq, isNull } from "@tanstack/db"
-import { Clock, Duration, Option, Schema, Stream } from "effect"
-import { Dom } from "foldkit"
+import { and, eq, isNull } from "@tanstack/db"
+import { Clock, Duration, Stream } from "effect"
+import { streamFromMediaQuery } from "~/lib/dom-streams"
 import {
 	notificationCollection,
 	organizationCollection,
@@ -24,12 +25,24 @@ import { liveQueryStream } from "../data/live-query"
 import { layoutHotkeys, layoutKeysOf } from "../overlay/hotkeys"
 import { isMentionReason } from "../platform/badge"
 import { desktopMenuItems } from "../platform/desktop-menu"
-import { chatChannelIdOf, isChatRoute, orgSlugOf } from "../route"
+import * as PresenceSubscription from "../platform/presence/subscription"
+import * as Updates from "../platform/updates"
+import { chatChannelIdOf, isChatRoute, orgSectionOf, orgSlugOf } from "../route"
 import type { Member, Organization } from "../session"
-import { MOBILE_QUERY } from "../ui/viewport"
+import * as ChannelData from "../shell/channels-sidebar"
+import * as Notifications from "../shell/notifications"
 import * as Bus from "./bus"
-import { type AppModel, currentUserOf, isShellReady, keysOf, memberOf, organizationOf } from "./logic"
+import {
+	type AppModel,
+	currentUserOf,
+	isOverlayOpenOf,
+	isShellReady,
+	keysOf,
+	memberOf,
+	organizationOf,
+} from "./logic"
 import { AppMessage } from "./message"
+import { MOBILE_QUERY } from "./viewport"
 import { AppRoutes } from "./routes"
 import { authOf } from "./state"
 
@@ -38,8 +51,25 @@ const CLOCK_INTERVAL = Duration.seconds(30)
 
 const MAX_RECENT_NOTIFICATIONS = 250
 
-const mediaQuery = (query: string) =>
-	Dom.streamFromMediaQuery({ query, mapMatches: (matches: boolean) => matches })
+interface OrgRow {
+	readonly org: {
+		readonly id: OrganizationId
+		readonly name: string
+		readonly slug?: string | null
+		readonly logoUrl?: string | null
+	}
+}
+
+const mediaQuery = streamFromMediaQuery
+
+/** A part's Subscription, its messages wrapped in the shell's. */
+const mapSubscription = <A, B>(
+	entry: Subscription.Subscription<A>,
+	f: (a: A) => B,
+): Subscription.Subscription<B> => ({
+	...entry,
+	stream: Stream.map(entry.stream, f),
+})
 
 export const subscriptions = ({ model }: { readonly model: AppModel }) => {
 	const user = currentUserOf(model)
@@ -48,8 +78,7 @@ export const subscriptions = ({ model }: { readonly model: AppModel }) => {
 	const orgSlug = orgSlugOf(model.route) ?? null
 	const organizationId = organizationOf(model)?.id ?? null
 	const memberId = memberOf(model)?.id ?? null
-	const isOverlayOpen =
-		(model.report?.isOverlayOpen ?? false) || model.modal !== null || model.palette?.isOpen === true
+	const isOverlayOpen = isOverlayOpenOf(model)
 	return [
 		Router.subscription(AppRoutes, model.route, (route) => AppMessage.ChangedRoute({ route })),
 		Subscription.make("systemTheme", [], () =>
@@ -227,11 +256,80 @@ export const subscriptions = ({ model }: { readonly model: AppModel }) => {
 		Subscription.make("desktopMenu", [], () =>
 			desktopMenuItems.pipe(Stream.map((item) => AppMessage.PressedDesktopMenuItem({ item }))),
 		),
-		// Native pages' requests (`commands.ts` sends them on the bus).
+		// Native pages' requests (`commands.ts` sends them on the bus), and Activity's "Mark all as read".
 		Subscription.make("appRequests", [], () =>
-			Bus.eventsOf("AppRequest").pipe(
-				Stream.map(({ request }) => AppMessage.ReceivedAppRequest({ request })),
+			Bus.events.pipe(
+				Stream.map((event) =>
+					event._tag === "AppRequest"
+						? AppMessage.ReceivedAppRequest({ request: event.request })
+						: AppMessage.PressedMarkAllRead(),
+				),
 			),
+		),
+		// `SwitchServerMenu`: every organization the user belongs to, oldest membership first.
+		Subscription.make("userOrganizations", [userId], ([id]) =>
+			id === null
+				? Stream.empty
+				: liveQueryStream<OrgRow, AppMessage>(
+						(q) =>
+							q
+								.from({ member: organizationMemberCollection })
+								.innerJoin({ org: organizationCollection }, ({ member, org }) =>
+									eq(member.organizationId, org.id),
+								)
+								.where(({ member }) => eq(member.userId, UserId.make(id)))
+								.orderBy(({ member }) => member.createdAt, "asc"),
+						(rows) =>
+							AppMessage.UpdatedUserOrganizations({
+								organizations: rows.map(({ org }) => ({
+									id: org.id,
+									name: org.name,
+									slug: org.slug ?? null,
+									logoUrl: org.logoUrl ?? null,
+								})),
+							}),
+					),
+		),
+		// `useUnreadNotificationCount`, with ids: the bell badge and "Mark all as read".
+		Subscription.make("memberUnreadNotifications", [memberId], ([id]) =>
+			id === null
+				? Stream.empty
+				: liveQueryStream<
+						{ readonly id: NotificationId; readonly reason: string | null },
+						AppMessage
+					>(
+						(q) =>
+							q
+								.from({ notification: notificationCollection })
+								.where(({ notification }) =>
+									and(
+										eq(notification.memberId, OrganizationMemberId.make(id)),
+										isNull(notification.readAt),
+									),
+								),
+						(rows) =>
+							AppMessage.GotNotificationsMessage({
+								message: Notifications.Message.UpdatedUnreadNotifications({
+									ids: rows.map((row) => row.id),
+									mentionIds: rows
+										.filter((row) => isMentionReason(row.reason))
+										.map((row) => row.id),
+								}),
+							}),
+					),
+		),
+		// The organization's channel data: the badge's unread channels on every page, the rest in chat.
+		...ChannelData.subscriptions(model.channelData, orgSectionOf(model.route) === "Chat").map((entry) =>
+			mapSubscription(entry, (message) => AppMessage.GotChannelDataMessage({ message })),
+		),
+		// `PresenceProvider` runs inside the loaded `$orgSlug` layout, once `user.me` answered.
+		...PresenceSubscription.subscriptions({
+			model: model.presence,
+			userId: isShellReady(model) ? (user?.id ?? null) : null,
+			activeChannelId: isShellReady(model) ? chatChannelIdOf(model.route) : null,
+		}).map((entry) => mapSubscription(entry, (message) => AppMessage.GotPresenceMessage({ message }))),
+		...Updates.subscriptions(model.desktopUpdate).map((entry) =>
+			mapSubscription(entry, (message) => AppMessage.GotUpdatesMessage({ message })),
 		),
 	]
 }

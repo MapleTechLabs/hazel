@@ -12,11 +12,11 @@ import {
 	type GlobalInput,
 } from "@hazel/shared-screens/chat/pages/channel/host"
 import { Effect, Layer, Option, Queue, Schema, Stream } from "effect"
-import * as Dom from "foldkit/dom"
+import { streamFromEventFilterMapPreventDefault, streamFromKeyBindings } from "~/lib/dom-streams"
 import { appKeymap } from "~/lib/keybindings/app-keymap"
 import { readStored, writeStored } from "../data/storage"
 import { clipboardFiles } from "../editor/file-types"
-import { isInAssistantPanel } from "../page/assistant-context"
+import { isInAssistantPanel } from "./assistant-context"
 import { windowFocus } from "../platform/presence/activity"
 import { holdFiles } from "./composer"
 
@@ -48,7 +48,7 @@ export const channelHotkeysStream = (
 	keys: ChannelKeys,
 	isDialogOpen: boolean,
 ): Stream.Stream<ChannelHotkey> =>
-	Dom.streamFromKeyBindings<ChannelHotkey | null>({
+	streamFromKeyBindings<ChannelHotkey | null>({
 		bindings: appKeymap.bindings(keys, CHANNEL_ACTIONS, (id) => {
 			const { action, whileTyping, inDialogs } = CHANNEL_BINDINGS[id]
 			return {
@@ -75,7 +75,7 @@ const isOwnedTarget = (target: EventTarget | null) =>
 		target.closest("dialog, [role=dialog], [role=menu], [data-ai-panel]") !== null)
 
 /** Printable keys typed outside inputs and editables (`useGlobalKeyboardFocus`); the key is taken over. */
-export const globalTypingStream: Stream.Stream<GlobalInput> = Dom.streamFromEventFilterMapPreventDefault({
+export const globalTypingStream: Stream.Stream<GlobalInput> = streamFromEventFilterMapPreventDefault({
 	target: () => document,
 	type: "keydown",
 	// A key something already handled (a focused message's own keys) is not typing.
@@ -91,7 +91,7 @@ export const globalTypingStream: Stream.Stream<GlobalInput> = Dom.streamFromEven
 })
 
 /** Pastes made outside inputs and editables go to the composer, as typing does: files attach, text is pasted. */
-export const globalPasteStream: Stream.Stream<GlobalInput> = Dom.streamFromEventFilterMapPreventDefault({
+export const globalPasteStream: Stream.Stream<GlobalInput> = streamFromEventFilterMapPreventDefault({
 	target: () => document,
 	type: "paste",
 	filterMapEvent: (event) => {

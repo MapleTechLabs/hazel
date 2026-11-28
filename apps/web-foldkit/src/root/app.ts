@@ -3,24 +3,24 @@
 /**
  * The web app's root: an Effect UI component that owns the boot, the session and its gate, the
  * organization, the route (today's URLs and redirects), the theme, the keys, the notification
- * sinks and the page frame. Pages not yet on Effect UI run in the Foldkit host (`foldkit.ts`).
+ * sinks, the toasts, presence, desktop updates and the page frame. Every page is an Effect UI
+ * component (`native-pages.ts`).
  */
-import { Head, Mount } from "@effect/ui"
+import { Head } from "@effect/ui"
 import { Html } from "@effect/ui/html"
+import { PageContext } from "@hazel/shared-screens/app/page-context"
 import { Schema } from "effect"
-import { AsyncData } from "foldkit"
+import * as AsyncData from "~/lib/async-data"
 import { currentServer } from "~/config/server"
 import { comboLabel } from "~/lib/keybindings/key-combo"
 import { commonMessage } from "~/lib/error-messages"
-import type { Region } from "../app/view"
 import { badgedTitle } from "../platform/badge"
 import { isPublicRoute, orgSlugOf, titleOf } from "../route"
 import type { CurrentUser, Organization } from "../session"
-import { appError, appLoader, organizationNotFound } from "../shell/layouts"
 import { LINK_PREVIEW_URL } from "../chat/unfurl"
 import { assistantContextOf, column, setupHrefOf, toggleButton } from "./assistant"
 import { ShellAssistantPanel } from "./children"
-import { AdoptRegion, RunFoldkitHost } from "./foldkit"
+import { appError, appLoader, organizationNotFound } from "./chrome"
 import {
 	mobileChromeOf,
 	navRail,
@@ -32,13 +32,13 @@ import {
 	tabBar,
 	topBar,
 } from "./frame"
-import { fromKit, kit } from "./kit"
 import {
 	type AppFlags,
 	AppModel,
+	badgeOfModel,
 	currentUserOf,
-	hostContextOf,
 	init,
+	isOverlayOpenOf,
 	keysOf,
 	memberOf,
 	organizationOf,
@@ -61,6 +61,8 @@ import { sectionLayoutOf } from "../shell/sections"
 import { subscriptions as subscriptionsOf } from "./subscriptions"
 import { AppRoute } from "./routes"
 import { authOf, OrgState, Session } from "./state"
+import { AppToasts } from "./toasts"
+import * as Notifications from "../shell/notifications"
 
 /** Read before the first render (`entry.ts`), so a stored theme or the viewport never flash. */
 export interface Boot extends AppFlags {
@@ -80,20 +82,7 @@ type H = Parameters<Parameters<typeof AppDef.view>[0]>[0]
 
 // VIEW
 
-/** Where the Foldkit host's region shows in the frame: an element the region moves into. */
-const slot = (h: H, region: Region) =>
-	h.div
-		.key(`slot:${region}`)
-		.class("contents")
-		.attr("data-foldkit-slot", region)
-		.onMount(AdoptRegion({ region }))
-
-const loader = (h: H, isStalled: boolean) =>
-	fromKit(h, appLoader(kit, isStalled ? "reload" : undefined), { press: AppMessage.PressedReload() })
-
-/** A modal, the command palette or a Foldkit overlay holds the keyboard. */
-const isOverlayOpenOf = (model: AppModel) =>
-	(model.report?.isOverlayOpen ?? false) || model.modal !== null || model.palette?.isOpen === true
+const loader = (h: H, isStalled: boolean) => appLoader(h, isStalled ? AppMessage.PressedReload() : undefined)
 
 /** The session a native page reads (`shared-screens/src/app/session.ts`). */
 const sessionOf = (model: AppModel) => ({
@@ -104,9 +93,15 @@ const sessionOf = (model: AppModel) => ({
 	orgSlug: orgSlugOf(model.route) ?? null,
 })
 
-/** The route's page: a native page (`native-pages.ts`), or the Foldkit host's page region. */
+/** The route's page (`native-pages.ts`), inside the owner that collects what it says it shows. */
 const page = (h: H, model: AppModel, chrome?: ChromeData) =>
 	(chrome !== undefined && isPhoneChatList(model) ? phoneChatList(h, model, chrome) : null) ??
+	PageContext(h, {
+		onEmit: { Changed: ({ context }) => AppMessage.ChangedPageContext({ context }) },
+		view: () => routedPage(h, model) ?? h.div,
+	})
+
+const routedPage = (h: H, model: AppModel) =>
 	nativePageOf(h, {
 		route: model.route,
 		session: sessionOf(model),
@@ -114,7 +109,7 @@ const page = (h: H, model: AppModel, chrome?: ChromeData) =>
 		nowMs: model.nowMs,
 		theme: model.themePreference,
 		soundSettings: model.soundSettings,
-		desktopUpdate: model.report?.desktopUpdate ?? { _tag: "Idle" },
+		desktopUpdate: model.desktopUpdate,
 		channelKeys: channelKeysOf(keysOf(model)),
 		isOverlayOpen: isOverlayOpenOf(model),
 		cdnUrl: currentServer().cdn ?? "https://cdn.hazel.sh",
@@ -123,8 +118,7 @@ const page = (h: H, model: AppModel, chrome?: ChromeData) =>
 		keyboardPlatform: model.keyboardPlatform,
 		// A failed chunk offers a reload, as a lazy area's pending page does.
 		fallback: (failed) => loader(h, failed),
-	}) ??
-	slot(h, "page")
+	})
 
 /** The open native modal, over the frame (`modals.ts`). */
 const modal = (h: H, model: AppModel) =>
@@ -137,8 +131,19 @@ const modal = (h: H, model: AppModel) =>
 		keyboardPlatform: model.keyboardPlatform,
 	})
 
+/** The toasts on screen (`toasts.ts`), over everything. */
+const toasts = (h: H, model: AppModel) =>
+	AppToasts(h, {
+		props: { entries: model.toasts.entries },
+		onEmit: {
+			ElapsedToast: (message) => AppMessage.GotToastsMessage({ message }),
+			DismissedToast: (message) => AppMessage.GotToastsMessage({ message }),
+			PressedToastAction: (message) => AppMessage.GotToastsMessage({ message }),
+		},
+	})
+
 const appRoot = (h: H, model: AppModel, ...children: ReadonlyArray<unknown>) =>
-	h.div.attr("id", "app").children(...(children as Array<never>), slot(h, "overlays"), modal(h, model))
+	h.div.attr("id", "app").children(...(children as Array<never>), toasts(h, model), modal(h, model))
 
 interface ShellData {
 	readonly orgSlug: string
@@ -159,7 +164,7 @@ const sectionPage = (h: H, model: AppModel, data: ShellData) => {
 	return layout === null ? routed : sectionContent(h, model, layout, routed)
 }
 
-/** The converted screens, each an ordinary child placed in its Foldkit page's hole (`portal.ts`). */
+/** The command palette, over the frame. */
 const children = (h: H, model: AppModel, data: ShellData) => {
 	const { route } = model
 	const keys = keysOf(model)
@@ -196,7 +201,7 @@ const assistant = (h: H, model: AppModel, data: ShellData) =>
 			isOpen: model.assistant.isOpen,
 			isMobile: model.isMobile,
 			width: model.assistant.width,
-			isSidebarCollapsed: model.report?.isSidebarCollapsed ?? false,
+			isSidebarCollapsed: model.isSidebarCollapsed,
 		},
 		(event) =>
 			event._tag === "Resized"
@@ -209,7 +214,7 @@ const assistant = (h: H, model: AppModel, data: ShellData) =>
 				userId: data.user.id,
 				open: model.assistant.isOpen,
 				mobile: model.isMobile,
-				context: assistantContextOf(model.route, model.report?.assistantContext),
+				context: assistantContextOf(model.route, model.pageContext),
 				setupHref: setupHrefOf(data.orgSlug),
 			},
 			onEmit: { RequestedClose: () => AppMessage.RequestedCloseAssistantPanel() },
@@ -233,7 +238,7 @@ const paintAttrs = (data: ShellData) => ({ "data-paint": "shell", "data-paint-us
 const railInputsOf = (model: AppModel, data: ShellData): RailInputs => ({
 	orgSlug: data.orgSlug,
 	route: model.route,
-	unreadCount: model.report?.bellCount ?? 0,
+	unreadCount: model.notifications.unreadMentionIds.length,
 	appVersion: __APP_VERSION__,
 })
 
@@ -249,7 +254,7 @@ const orgShell = (h: H, model: AppModel, data: ShellData) => {
 			sidebarProvider(h, "[&.cursor-col-resize_iframe]:pointer-events-none").children(
 				sidebarDock(
 					h,
-					model.report?.isSidebarCollapsed ?? false,
+					model.isSidebarCollapsed,
 					"overflow-hidden *:data-[sidebar=default]:flex-row",
 					sidebarInner(h).children(
 						navRail(h, rail, assistantToggle(h, model)),
@@ -259,7 +264,7 @@ const orgShell = (h: H, model: AppModel, data: ShellData) => {
 				sidebarInset(h, "").children(sectionPage(h, model, data)),
 				assistant(h, model, data),
 			),
-			slot(h, "overlays"),
+			toasts(h, model),
 			modal(h, model),
 			...children(h, model, data),
 		)
@@ -292,7 +297,7 @@ const phoneShell = (h: H, model: AppModel, data: ShellData, rail: RailInputs) =>
 				),
 			),
 			assistant(h, model, data),
-			slot(h, "overlays"),
+			toasts(h, model),
 			phoneSheet(h, model, chromeDataOf(h, model, data)),
 			modal(h, model),
 			...children(h, model, data),
@@ -306,13 +311,13 @@ const orgBody = (h: H, model: AppModel, user: CurrentUser) => {
 	return OrgState.match(model.org, {
 		None: () => appRoot(h, model, loader(h, false)),
 		Loading: ({ isStalled }) => appRoot(h, model, loader(h, isStalled)),
-		NotFound: () => appRoot(h, model, fromKit(h, organizationNotFound(kit, orgSlug))),
+		NotFound: () => appRoot(h, model, organizationNotFound(h, orgSlug)),
 		Loaded: ({ organization }) => orgShell(h, model, { orgSlug, user, organization }),
 	})
 }
 
 const errorScreen = (h: H, title: string, description: string | undefined, onRetry: AppMessage) =>
-	fromKit(h, appError(kit, { title, description, onRetry: "retry" }), { press: onRetry })
+	appError(h, { title, description, onRetry })
 
 const body = (h: H, model: AppModel) => {
 	const { route } = model
@@ -355,7 +360,7 @@ const body = (h: H, model: AppModel) => {
 
 /** The route's title with Discord's unread prefix: `(3) Chat · Hazel`, or `• Chat · Hazel`. */
 export const documentTitleOf = (model: AppModel): string =>
-	badgedTitle(titleOf(model.route), model.report?.badge ?? { mentionCount: 0, hasUnread: false })
+	badgedTitle(titleOf(model.route), badgeOfModel(model))
 
 export const App = AppDef.make({
 	init: ($) => {
@@ -370,20 +375,5 @@ export const App = AppDef.make({
 	},
 	subscriptions: subscriptionsOf,
 	head: ({ model }) => [Head.title(documentTitleOf(model))],
-	view: (h, model) =>
-		h.div
-			.class("contents")
-			.attr("data-hazel-root", "")
-			.children(
-				// The Foldkit host: started once, fed each render's context; its regions move into the slots.
-				h.div
-					.key("foldkit-host")
-					.attr("hidden", "")
-					.onMount(
-						RunFoldkitHost({
-							context: hostContextOf(model),
-						}).pipe(Mount.map((out) => AppMessage.ReceivedHostOut({ out }))),
-					),
-				body(h, model),
-			),
+	view: (h, model) => h.div.class("contents").attr("data-hazel-root", "").children(body(h, model)),
 })

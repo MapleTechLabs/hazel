@@ -1,6 +1,6 @@
 import { ChannelId, CustomerChannelSuggestionId } from "@hazel/schema"
 import { Schema } from "effect"
-import type { ChannelOption } from "../../customers/channels"
+import type { ChannelOption } from "@hazel/shared-screens/customers/data/channels"
 import type { SuggestionRow } from "../../customers/suggestions"
 import { ACCOUNTS_BY_KEY } from "./customers"
 

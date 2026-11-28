@@ -4,7 +4,6 @@
  */
 import type { ChannelId, CustomerAccountId, OrganizationId } from "@hazel/schema"
 import { Match, Option } from "effect"
-import type { Url } from "foldkit/url"
 import { AppRoute, type CustomerTab, hrefOf, orgSlugOf, routeOfPath } from "@hazel/shared-screens/app/route"
 
 export {
@@ -17,15 +16,6 @@ export {
 	type RouteOf,
 	type RouteTag,
 } from "@hazel/shared-screens/app/route"
-
-/** The route of a parsed URL (Foldkit's `Url`, the web's navigation). */
-export const urlToAppRoute = (url: Url): AppRoute =>
-	routeOfPath(
-		`${url.pathname}${Option.match(url.search, {
-			onNone: () => "",
-			onSome: (search) => (search === "" || search.startsWith("?") ? search : `?${search}`),
-		})}`,
-	)
 
 /** Routes outside `/_app`, which legacy renders without the signed-in gate. */
 export const isPublicRoute = AppRoute.isAnyOf([

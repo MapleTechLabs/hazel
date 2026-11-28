@@ -7,8 +7,7 @@ import { describe, expect, test } from "vitest"
 import { ada, flagsOf, sessionMessages, shellAfter, shellBoot } from "../test/root-fixtures"
 import { App, type Boot } from "./app"
 import { CheckSession, FetchCurrentUser } from "./commands"
-import { AdoptRegion, RunFoldkitHost } from "./foldkit"
-import { type AppModel, hostContextOf } from "./logic"
+import type { AppModel } from "./logic"
 import { AppMessage } from "./message"
 
 /** What the shell's gate shows for each session and organization state (`_app` and `$orgSlug` layouts). */
@@ -19,10 +18,7 @@ const boot: Boot = {
 	aiPanel: { isOpen: false, width: null },
 }
 
-// The Foldkit host and the regions it fills keep running beside the shell's view.
-const hostMount = (model: AppModel) => RunFoldkitHost({ context: hostContextOf(model) })
-
-/** The root component's view of `model`; no end check, so the host's mounts may keep running. */
+/** The root component's view of `model`; no end check, so its mounts may keep running. */
 const gate = (model: AppModel) => HtmlScene.start(App, { route: model.route, boot }).given(model)
 
 const loader = HtmlLocator.role("progressbar", { name: "Loading" })
@@ -130,8 +126,6 @@ describe("root loading states", () => {
 			.toExist()
 			.expect(tryAgain)
 			.toExist()
-			.expectMount(hostMount(unreachable))
-			.expectMount(AdoptRegion({ region: "overlays" }))
 			.click(tryAgain)
 		expect(s.pending.map(({ command }) => command.args)).toEqual([{ delayed: false }])
 		s.resolve(CheckSession, AppMessage.ChangedAuth({ auth: "SignedIn" }))

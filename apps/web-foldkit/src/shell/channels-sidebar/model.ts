@@ -1,6 +1,8 @@
+// Effect UI is a public preview: every API is experimental by design here.
+// @effect-diagnostics experimentalApiUsage:off
+import { UiSchema } from "@effect/ui"
 import { ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { Schema } from "effect"
-import { defineMessageUnion } from "foldkit/message"
 import {
 	ChannelCustomer,
 	ChannelEntry,
@@ -15,9 +17,9 @@ import {
 } from "./rows"
 
 /**
- * The organization's channel data the Foldkit host still reads now that the list itself is the
- * shell's (`shared-screens/src/channel-sidebar/`): the tab badge's unread channels, every page's
- * channel marks (`Shared.channelLinks`) and the Alt+Arrow channel order. It goes with the host (Z1).
+ * The organization's channel data the root reads beside the list itself (which is
+ * `shared-screens/src/channel-sidebar/`'s): the tab badge's unread channels and the Alt+Arrow
+ * channel order.
  */
 
 // MODEL
@@ -52,7 +54,7 @@ export type Model = typeof Model.Type
 
 // MESSAGE
 
-export const Message = defineMessageUnion({
+export const Message = UiSchema.TaggedEnum({
 	UpdatedMembership: { membership: Schema.NullOr(Membership) },
 	UpdatedSections: { sections: Schema.Array(Section) },
 	UpdatedSectionChannels: { sectionKey: Schema.String, channels: Schema.Array(ChannelEntry) },

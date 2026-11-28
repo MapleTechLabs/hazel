@@ -32,8 +32,6 @@ export const dockSidebarOf = (route: AppRoute): DockSidebar | null => {
 	return layout === null || layout === "channelSettings" ? "chat" : layout
 }
 
-export const isNativeSectionRoute = (route: AppRoute): boolean => sectionLayoutOf(route) !== null
-
 /** A page's row, current on exactly `tags` (an integration's own page keeps its list current). */
 const rowsOf = (
 	orgSlug: string,

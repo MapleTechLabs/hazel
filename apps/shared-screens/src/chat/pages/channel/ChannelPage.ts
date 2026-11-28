@@ -7,6 +7,7 @@
  * the viewer of a message's pictures. The page owns the channel's shortcuts, typing outside any
  * field, and clearing the channel's notifications while it is read (`notification-clear.ts`).
  */
+import { channelContext, PageContext } from "../../../app/page-context"
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { derivedThreadChannelId } from "@hazel/domain/thread-id"
@@ -488,6 +489,15 @@ const Def = Hazel.component({
 	props: ChannelPageProps,
 	model: ChannelPageModel,
 	message: ChannelPageMessage,
+	// The AI panel's "where the member is": this channel, by name once its row arrived.
+	reads: {
+		pageContext: {
+			owner: PageContext,
+			optional: true,
+			report: (model, props) =>
+				channelContext(props.orgSlug, { id: props.channelId, name: model.channel?.name ?? null }),
+		},
+	},
 })
 
 export const ChannelPageNoDeps = Def.make({

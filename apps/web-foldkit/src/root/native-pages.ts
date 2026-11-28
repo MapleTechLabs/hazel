@@ -1,9 +1,8 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Routes whose page is an Effect UI component (a native page): the shell draws it where the frame
- * shows the page, and the Foldkit host has no page for it. Converting a page is one entry here and
- * deleting its Foldkit page. Each page is `Component.lazy`, so it loads as its own chunk.
+ * Every route's page, an Effect UI component: the shell draws it where the frame shows the page.
+ * A new page is one entry here. Each page is `Component.lazy`, so it loads as its own chunk.
  */
 import { Component, Router, type View } from "@effect/ui"
 import type { Html } from "@effect/ui/html"
@@ -31,7 +30,6 @@ import {
 } from "../route"
 import { ShellDms } from "./children"
 import { pickersWebLayer } from "./pickers"
-import { AdoptRegion } from "./foldkit"
 import { moreHrefsOf as moreHrefsOfShared } from "@hazel/shared-screens/org/pages/more/hrefs"
 import type { AppMessage } from "./message"
 import type { ThemePreference } from "../theme"
@@ -538,7 +536,7 @@ export interface NativeInputs<Tag extends AppRoute["_tag"]> {
 	/** The app's theme and notification sounds, which my settings change through the app (PS6). */
 	readonly theme: ThemePreference
 	readonly soundSettings: SoundSettings
-	/** The desktop app's update state, as the Foldkit host reports it (PS6). */
+	/** The desktop app's update state (`platform/updates.ts`, PS6). */
 	readonly desktopUpdate: DesktopUpdate
 	/** The user's keys for the channel page's shortcuts. */
 	readonly channelKeys: ChannelKeys
@@ -664,7 +662,7 @@ const inbox =
 			fallback: (result) => fallback(result._tag === "Failure"),
 		})
 
-/** Keyed by what makes a new instance (Foldkit's page `key`): a new token mounts a fresh page. */
+/** Keyed by what makes a new instance: a new token mounts a fresh page. */
 const nativePages: Registry = {
 	ChatChannel: channel<"ChatChannel">("messages"),
 	ChatFiles: channel<"ChatFiles">("files"),
@@ -1180,7 +1178,7 @@ const nativePages: Registry = {
 	),
 }
 
-/** The parity flag of a route's native page: `"0"` draws today's Foldkit page instead (`compare-pages.ts`). */
+/** The parity flag of a route's page: `"0"` leaves the page out (`compare-pages.ts` sets `"1"`). */
 export const parityFlag = (tag: AppRoute["_tag"]) => `hazel:native:${tag}`
 
 // The parity runner sets the flag before the app loads.
@@ -1190,7 +1188,7 @@ const forcedOff = (tag: AppRoute["_tag"]): boolean =>
 export const isNativeRoute = (route: AppRoute): boolean =>
 	nativePages[route._tag] !== undefined && !forcedOff(route._tag)
 
-/** The route's native page, or null when the Foldkit host still draws it (also at a size a page leaves to it). */
+/** The route's page, or null when its flag leaves it out. */
 export const nativePageOf = <Tag extends AppRoute["_tag"]>(
 	h: Html.H<AppMessage>,
 	inputs: NativeInputs<Tag>,

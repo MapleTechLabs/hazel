@@ -9,16 +9,6 @@ import { Mount } from "@effect/ui"
 import type { Html } from "@effect/ui/html"
 import { Effect, Schema, Stream } from "effect"
 import { twJoin, twMerge } from "tailwind-merge"
-import {
-	IconBell,
-	IconChevronLeft,
-	IconDots,
-	IconMagnifier3,
-	IconMenu,
-	IconMsgs,
-	IconMsgUser,
-	Logo,
-} from "../icons"
 import { hasDesktopTitlebar } from "../platform/desktop"
 import { systemUi } from "../platform/system-ui"
 import {
@@ -30,13 +20,18 @@ import {
 	isNotificationsRoute,
 	isSettingsRoute,
 } from "../route"
+import type { IconName } from "@hazel/ui/vocabulary/options"
 import { type DestinationId, destination, destinationHref, isAvailable } from "../shell/destinations"
 import { type MobileTopBar, mobileChromeOf } from "../shell/mobile"
-import { button } from "../ui/button"
-import { countBadge } from "../ui/count-badge"
-import { heading } from "../ui/heading"
-import { linkClassName } from "../ui/link"
-import { fromKit, kit } from "./kit"
+import {
+	BUTTON_PLAIN_SQ_LG,
+	BUTTON_PLAIN_SQ_MD,
+	countBadge,
+	kitButton,
+	linkClassName,
+	sectionHeading,
+} from "./chrome"
+import { icon } from "./icons"
 
 type H<M> = Html.H<M>
 
@@ -172,18 +167,15 @@ const linkClass = (isActive: boolean) =>
 /** `useUnreadNotificationCount` badge on the bell; the item's label carries the count for screen readers. */
 const bellIcon = <M>(h: H<M>, unreadCount: number) =>
 	h.div.class("relative").children(
-		fromKit(h, IconBell(kit, { className: "size-5" })),
+		icon(h, "bell", "size-5"),
 		unreadCount > 0 &&
-			fromKit(
-				h,
-				countBadge(kit, {
-					count: unreadCount,
-					isCapped: true,
-					className:
-						"absolute -top-1.5 -right-2 h-4 min-w-4 bg-danger px-1 text-3xs text-danger-fg leading-none",
-					attributes: [kit.AriaHidden(true)],
-				}),
-			),
+			countBadge(h, {
+				count: unreadCount,
+				isCapped: true,
+				className:
+					"absolute -top-1.5 -right-2 h-4 min-w-4 bg-danger px-1 text-3xs text-danger-fg leading-none",
+				attrs: { "aria-hidden": "true" },
+			}),
 	)
 
 export interface RailInputs {
@@ -198,7 +190,7 @@ const navItem = <M>(
 	orgSlug: string,
 	id: DestinationId,
 	isActive: boolean,
-	icon?: unknown,
+	glyph?: unknown,
 	ariaLabel?: string,
 ) => {
 	if (!isAvailable(id)) return null
@@ -223,11 +215,11 @@ const navItem = <M>(
 					"aria-current": isActive ? "page" : undefined,
 					"data-current": isActive ? "true" : undefined,
 				})
-				.children((icon as never) ?? fromKit(h, page.icon(kit, { className: "size-5" }))),
+				.children((glyph as never) ?? icon(h, page.icon, "size-5")),
 		)
 }
 
-/** `NavSidebar`; `assistantToggle` is the AI panel's button (still the Foldkit host's). */
+/** `NavSidebar`; `assistantToggle` is the AI panel's button (`assistant.ts`). */
 export const navRail = <M>(h: H<M>, inputs: RailInputs, assistantToggle: unknown) => {
 	const { orgSlug, route, unreadCount } = inputs
 	return h.div
@@ -260,7 +252,7 @@ export const navRail = <M>(h: H<M>, inputs: RailInputs, assistantToggle: unknown
 							tabindex: "0",
 							"data-react-aria-pressable": "true",
 						})
-						.children(fromKit(h, Logo(kit, { className: "size-7" }))),
+						.children(icon(h, "logo", "size-7")),
 				),
 			h.div
 				.attr("data-slot", "sidebar-content")
@@ -360,7 +352,7 @@ export const tabBar = <M>(h: H<M>, inputs: RailInputs, onSearch: M) => {
 		label: string,
 		href: string,
 		isActive: boolean,
-		icon: unknown,
+		glyph: unknown,
 		symbol: string,
 		badge?: { readonly html: unknown; readonly count: number },
 	) =>
@@ -377,23 +369,20 @@ export const tabBar = <M>(h: H<M>, inputs: RailInputs, onSearch: M) => {
 				"data-status": isActive ? "active" : undefined,
 			})
 			.children(
-				h.span.class("relative").children(icon as never, (badge?.html as never) ?? null),
+				h.span.class("relative").children(glyph as never, (badge?.html as never) ?? null),
 				h.span.class("font-medium text-3xs leading-none").children(label),
 			)
 	const unread =
 		unreadCount > 0
 			? {
 					count: unreadCount,
-					html: fromKit(
-						h,
-						countBadge(kit, {
-							count: unreadCount,
-							isCapped: true,
-							className:
-								"absolute -top-1 -right-2 h-4 min-w-4 bg-danger px-1 font-semibold text-3xs text-danger-fg leading-none",
-							attributes: [kit.Attribute("data-native-skip", "")],
-						}),
-					),
+					html: countBadge(h, {
+						count: unreadCount,
+						isCapped: true,
+						className:
+							"absolute -top-1 -right-2 h-4 min-w-4 bg-danger px-1 font-semibold text-3xs text-danger-fg leading-none",
+						attrs: { "data-native-skip": "" },
+					}),
 				}
 			: undefined
 	const isMore =
@@ -401,7 +390,7 @@ export const tabBar = <M>(h: H<M>, inputs: RailInputs, onSearch: M) => {
 		isCustomersRoute(route) ||
 		isSettingsRoute(route) ||
 		isMySettingsRoute(route)
-	const icon = (render: typeof IconBell) => fromKit(h, render(kit, { className: "size-5" }))
+	const glyph = (name: IconName) => icon(h, name, "size-5")
 	return h.nav
 		.attrs({ "aria-label": "Tabs", "data-native": "tab-bar" })
 		.class("shrink-0 bg-bg pb-[env(safe-area-inset-bottom)] md:hidden")
@@ -417,51 +406,41 @@ export const tabBar = <M>(h: H<M>, inputs: RailInputs, onSearch: M) => {
 							hrefOf(AppRoute.ChatIndex({ orgSlug })),
 							// Members (`OrgHome`) opens from the channel list, so it stays under Home.
 							(isChatRoute(route) && route._tag !== "ChatDms") || route._tag === "OrgHome",
-							icon(IconMsgs),
+							glyph("messages"),
 							"house",
 						),
 						tab(
 							"DMs",
 							hrefOf(AppRoute.ChatDms({ orgSlug })),
 							route._tag === "ChatDms",
-							icon(IconMsgUser),
+							glyph("message-user"),
 							"bubble.left.and.bubble.right",
 						),
 						tab(
 							"Activity",
 							hrefOf(AppRoute.NotificationsMentions({ orgSlug })),
 							isNotificationsRoute(route),
-							icon(IconBell),
+							glyph("bell"),
 							"bell",
 							unread,
 						),
-						tab(
-							"More",
-							hrefOf(AppRoute.OrgMore({ orgSlug })),
-							isMore,
-							icon(IconDots),
-							"ellipsis",
-						),
+						tab("More", hrefOf(AppRoute.OrgMore({ orgSlug })), isMore, glyph("dots"), "ellipsis"),
 					),
-				fromKit(
+				kitButton(
 					h,
-					button(
-						kit,
-						{
-							intent: "plain",
-							size: "sq-lg",
-							className:
-								"size-14 shrink-0 rounded-full border border-border bg-overlay text-fg shadow-md",
-							attributes: [
-								kit.AriaLabel("Search"),
-								kit.Attribute("data-native-role", "search"),
-								kit.Attribute("data-native-item", "Search"),
-								kit.Attribute("data-native-symbol", "magnifyingglass"),
-							],
+					{
+						base: BUTTON_PLAIN_SQ_LG,
+						className:
+							"size-14 shrink-0 rounded-full border border-border bg-overlay text-fg shadow-md",
+						attrs: {
+							"aria-label": "Search",
+							"data-native-role": "search",
+							"data-native-item": "Search",
+							"data-native-symbol": "magnifyingglass",
 						},
-						[IconMagnifier3(kit, { className: "size-5" })],
-					),
-					{ press: onSearch },
+						onPress: onSearch,
+					},
+					icon(h, "search", "size-5"),
 				),
 			),
 		)
@@ -490,37 +469,25 @@ export const topBar = <M>(h: H<M>, bar: MobileTopBar, onMenu: M) => {
 		})
 		// Only a shell with the swipe (installed before the app starts) gets the Mount.
 		return (systemUi() === undefined ? link : link.onMount(SwipeBack({ href }))).children(
-			fromKit(h, IconChevronLeft(kit, { className: "size-6" })),
+			icon(h, "chevron-left", "size-6"),
 		)
 	}
 	const leading =
 		bar._tag === "Back"
 			? back(bar.href)
-			: fromKit(
+			: kitButton(
 					h,
-					button(
-						kit,
-						{
-							intent: "plain",
-							size: "sq-md",
-							className: "size-11",
-							attributes: [kit.AriaLabel(`${bar.title} menu`)],
-						},
-						[IconMenu(kit, { className: "size-5" })],
-					),
-					{ press: onMenu },
+					{
+						base: BUTTON_PLAIN_SQ_MD,
+						className: "size-11",
+						attrs: { "aria-label": `${bar.title} menu` },
+						onPress: onMenu,
+					},
+					icon(h, "menu", "size-5"),
 				)
 	return h.header
 		.class(twMerge("flex h-14 shrink-0 items-center gap-1 border-border border-b bg-bg px-2", "pr-4"))
-		.children(
-			leading,
-			fromKit(
-				h,
-				heading(kit, { variant: "section", level: 1, className: "min-w-0 flex-1 truncate" }, [
-					bar.title,
-				]),
-			),
-		)
+		.children(leading, sectionHeading(h, "min-w-0 flex-1 truncate", bar.title))
 }
 
 export { mobileChromeOf }

@@ -2,7 +2,7 @@
 import { OrganizationId } from "@hazel/schema"
 import { Schema } from "effect"
 import { describe, expect, test } from "vitest"
-import { PageOutMessage } from "../page/out-message"
+import { AppRequest } from "@hazel/shared-screens/app/requests"
 import {
 	ada,
 	callsOf,
@@ -15,8 +15,9 @@ import {
 	shellBootReturn,
 	shellNavigate,
 	shellSignedIn,
+	contextOf,
 } from "../test/root-fixtures"
-import { type AppModel, currentUserOf, hostContextOf, MAX_AUTO_RETRIES, update } from "./logic"
+import { type AppModel, currentUserOf, MAX_AUTO_RETRIES, update } from "./logic"
 import { AppMessage } from "./message"
 
 /** The shell's session and routing: the `beforeLoad` redirects, the signed-out gate, `user.me` and the org. */
@@ -34,11 +35,9 @@ const run = (model: AppModel, messages: ReadonlyArray<AppMessage>) =>
 		commands: [],
 	})
 
-describe("links the host asks for", () => {
+describe("links a page asks for", () => {
 	const href = (path: string) =>
-		AppMessage.ReceivedHostOut({
-			out: { _tag: "Page", outMessage: PageOutMessage.RequestedHref({ href: path }) },
-		})
+		AppMessage.ReceivedAppRequest({ request: AppRequest.Navigate({ href: path, replace: false }) })
 
 	test("an internal href pushes its route and an external one loads the page", () => {
 		const signed = shellSignedIn("/hazel/settings/team")
@@ -156,7 +155,7 @@ describe("boot session check", () => {
 	test("an unanswered check is Unreachable, never signed out, and retries a bounded number of times", () => {
 		let result = update(shellBoot("/hazel/settings/team"), offline)
 		expect(result.model.session).toEqual({ _tag: "Unreachable", reason: "Offline", retries: 1 })
-		expect(hostContextOf(result.model).auth).toBe("Loading")
+		expect(contextOf(result.model).auth).toBe("Loading")
 		for (let retry = 1; retry <= MAX_AUTO_RETRIES; retry++) {
 			expect(callsOf(result.commands)).toEqual([retryCheckSession])
 			result = update(result.model, offline)
@@ -247,7 +246,7 @@ describe("organization switch", () => {
 	test("the new slug starts loading: no previous organization or role is shared", () => {
 		const switched = toAcme()
 		expect(switched.org).toEqual({ _tag: "Loading", slug: "acme", isStalled: false })
-		const context = hostContextOf(switched)
+		const context = contextOf(switched)
 		expect([context.organization, context.member, context.isShellReady]).toEqual([null, null, false])
 	})
 
@@ -257,19 +256,19 @@ describe("organization switch", () => {
 			AppMessage.UpdatedMember({ organizationId: hazelOrg.id, member: owner }),
 		])
 		expect(switched.org._tag).toBe("Loading")
-		expect(hostContextOf(switched).member).toBeNull()
+		expect(contextOf(switched).member).toBeNull()
 	})
 
 	test("the new organization arrives without the previous role, which waits for its own row", () => {
 		const loaded = shellAfter(toAcme(), [
 			AppMessage.UpdatedOrganization({ orgSlug: "acme", organization: acmeOrg }),
 		])
-		expect(hostContextOf(loaded).organization).toEqual(acmeOrg)
-		expect(hostContextOf(loaded).member).toBeNull()
+		expect(contextOf(loaded).organization).toEqual(acmeOrg)
+		expect(contextOf(loaded).member).toBeNull()
 		const withRole = shellAfter(loaded, [
 			AppMessage.UpdatedMember({ organizationId: acmeOrg.id, member: owner }),
 		])
-		expect(hostContextOf(withRole).member).toEqual(owner)
+		expect(contextOf(withRole).member).toEqual(owner)
 	})
 
 	test("an organization that arrives is remembered for the next app start, once", () => {
@@ -293,16 +292,15 @@ describe("organization switch", () => {
 		const again = shellAfter(signed, [
 			AppMessage.UpdatedOrganization({ orgSlug: "hazel", organization: hazelOrg }),
 		])
-		expect(hostContextOf(again).member).toEqual(owner)
+		expect(contextOf(again).member).toEqual(owner)
 	})
 })
 
 describe("route changes", () => {
-	test("each one counts as a new entry for the host, with the URL as typed", () => {
+	test("each one keeps the URL as typed", () => {
 		const signed = shellSignedIn("/hazel/settings/team")
 		const moved = shellNavigate(signed, "/hazel/my-settings/desktop").model
 		expect(moved.route._tag).toBe("MySettingsDesktop")
 		expect(moved.currentUrl).toBe("/hazel/my-settings/desktop")
-		expect(hostContextOf(moved).navigation).toBe(hostContextOf(signed).navigation + 1)
 	})
 })

@@ -1,9 +1,8 @@
 import { ChannelId, UserId } from "@hazel/schema"
-import { Option, Schema } from "effect"
-import { Command, given, message, model, story } from "foldkit/story"
-import { fromString } from "foldkit/url"
+import { Schema } from "effect"
 import { describe, expect, test } from "vitest"
-import { chatChannelIdOf, urlToAppRoute } from "../../route"
+import { chatChannelIdOf, routeOfPath } from "../../route"
+import { Command, given, message, model, story } from "../../test/story"
 import { Message } from "./message"
 import { AFK_TIMEOUT_MS, init, type Model, type PresenceStatus, syncRetryDelayMs } from "./model"
 import { BroadcastActivity, SendHeartbeat, SendPresenceUpdate, update, WaitSyncRetry } from "./update"
@@ -36,7 +35,7 @@ const snapshot = (status: PresenceStatus, activeChannelId: ChannelId | null) => 
 const send = (
 	state: { status: PresenceStatus; activeChannelId: ChannelId | null },
 	payload: { status?: PresenceStatus; activeChannelId?: ChannelId | null },
-) => SendPresenceUpdate({ userId: ada, snapshot: state, ...payload })
+) => SendPresenceUpdate.make({ userId: ada, snapshot: state, ...payload })
 
 const confirmed = (state: { status: PresenceStatus; activeChannelId: ChannelId | null }) =>
 	Message.SucceededSendPresenceUpdate({ userId: ada, sent: state })
@@ -125,8 +124,8 @@ describe("later updates send only what changed", () => {
 			Command.expectExact(send(away, { status: "away" })),
 			Command.resolve(SendPresenceUpdate, confirmed(away)),
 			message(Message.DetectedActivity({ atMs: afkAt + 5 })),
-			Command.expectExact(BroadcastActivity({ atMs: afkAt + 5 })),
-			Command.resolve(BroadcastActivity, Message.CompletedBroadcastActivity()),
+			Command.expectExact(BroadcastActivity.make({ atMs: afkAt + 5 })),
+			Command.complete(BroadcastActivity),
 			message(Message.ElapsedSyncDebounce({ version: 3 })),
 			Command.expectExact(send(online, { status: "online" })),
 			Command.resolve(SendPresenceUpdate, confirmed(online)),
@@ -199,7 +198,7 @@ describe("window focus", () => {
 		const state = snapshot("online", null)
 		story(
 			update,
-			given({ ...init(), isWindowFocused: false }),
+			given<Model, Message>({ ...init(), isWindowFocused: false }),
 			message(mount()),
 			message(Message.ElapsedSyncDebounce({ version: 1 })),
 			Command.expectExact(send(state, { status: "online", activeChannelId: null })),
@@ -231,7 +230,7 @@ describe("a failed write", () => {
 				expect(m.sent).toEqual(snapshot("online", general))
 				expect(m.failedSyncs).toBe(1)
 			}),
-			Command.expectExact(WaitSyncRetry({ userId: ada, delayMs: syncRetryDelayMs(1) })),
+			Command.expectExact(WaitSyncRetry.make({ userId: ada, delayMs: syncRetryDelayMs(1) })),
 			Command.resolve(WaitSyncRetry, Message.ElapsedSyncRetry({ userId: ada })),
 			message(Message.ElapsedSyncDebounce({ version: 3 })),
 			Command.expectExact(send(busy, { status: "busy" })),
@@ -267,7 +266,7 @@ describe("heartbeat", () => {
 			update,
 			given(synced()),
 			message(Message.TickedHeartbeat()),
-			Command.expectExact(SendHeartbeat()),
+			Command.expectExact(SendHeartbeat.make({})),
 			Command.resolve(SendHeartbeat, Message.FailedSendHeartbeat({ reason: "Offline" })),
 			model((m) => expect(m.isHeartbeatInFlight).toBe(false)),
 		)
@@ -281,11 +280,7 @@ describe("heartbeat", () => {
 })
 
 describe("currentChannelIdAtom", () => {
-	const routeOf = (path: string) =>
-		Option.match(fromString(`http://localhost${path}`), {
-			onNone: () => expect.unreachable(path),
-			onSome: urlToAppRoute,
-		})
+	const routeOf = routeOfPath
 
 	test("is the route's channel, on any tab of the channel", () => {
 		expect(chatChannelIdOf(routeOf(`/hazel/chat/${general}`))).toBe(general)

@@ -5,10 +5,9 @@ import { HtmlScene } from "@effect/ui/html/testing"
 import { AppRequest } from "@hazel/shared-screens/app/requests"
 import { ChannelId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
-import { PageOutMessage } from "../page/out-message"
-import { flagsOf, hostRequestsOf, shellSignedIn } from "../test/root-fixtures"
+import { contextOf, flagsOf, shellSignedIn } from "../test/root-fixtures"
 import { App, type Boot } from "./app"
-import { hostContextOf, update } from "./logic"
+import { update } from "./logic"
 import { AppMessage } from "./message"
 import { isNativeModal } from "./modals"
 
@@ -58,24 +57,19 @@ describe("the native modal layer", () => {
 		expect(isNativeModal("NoSuchModal")).toBe(false)
 	})
 
-	test("a native page's open lands in the root's Model, not the host", () => {
+	test("a native page's open lands in the root's Model", () => {
 		const next = open({ _tag: "NewChannel" })
 		expect(next.model.modal).toEqual({ instance: 0, request: { _tag: "NewChannel" } })
-		expect(hostRequestsOf(next.commands)).toEqual([])
-		expect(hostContextOf(next.model).isNativeModalOpen).toBe(true)
+		expect(next.commands).toEqual([])
+		expect(contextOf(next.model).isNativeModalOpen).toBe(true)
 	})
 
-	test("the host's own opens reach it too", () => {
+	test("the keys' opens reach it too", () => {
 		const next = update(
 			shellSignedIn("/hazel/chat"),
-			AppMessage.ReceivedHostOut({
-				out: {
-					_tag: "Page",
-					outMessage: PageOutMessage.RequestedModal({ modal: { _tag: "SetStatus" } }),
-				},
-			}),
+			AppMessage.PressedHotkey({ actionId: "shortcuts.open" }),
 		)
-		expect(next.model.modal?.request).toEqual({ _tag: "SetStatus" })
+		expect(next.model.modal?.request).toEqual({ _tag: "KeyboardShortcuts" })
 	})
 
 	test("a new opening replaces the open one; only the open one's close counts", () => {

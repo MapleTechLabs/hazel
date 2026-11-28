@@ -2,7 +2,8 @@ import { ChannelId, CustomerAccountId, CustomerSignalRuleId } from "@hazel/schem
 import { Option, Schema } from "effect"
 import { describe, expect, test } from "vitest"
 import { AppRoute } from "../route"
-import { channelContext, customerContext, routeContextOf } from "./assistant-context"
+import { channelContext, customerContext } from "@hazel/shared-screens/app/page-context"
+import { routeContextOf } from "./assistant-context"
 
 /** What the panel sends as "where the member is": a page's own description, else its route's. */
 

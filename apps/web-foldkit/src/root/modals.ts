@@ -2,7 +2,7 @@
 // @effect-diagnostics experimentalApiUsage:off
 /**
  * The app's one modal system: the root keeps the open modal in its Model and draws it over the
- * frame. Native pages (`OpenModal`), the Foldkit host's own opens and the root's keys all reach it.
+ * frame. Pages (`OpenModal`) and the root's keys and menus reach it.
  * The registry covers every `ModalRequest` kind; a new kind is one entry.
  */
 import { Component, type View } from "@effect/ui"
@@ -320,7 +320,7 @@ const nativeModals: Registry = {
 		}),
 }
 
-/** Whether `tag` is a modal kind; the root draws every one (the Foldkit modal host is gone). */
+/** Whether `tag` is a modal kind; the root draws every one. */
 export const isNativeModal = (tag: string): boolean => Object.hasOwn(nativeModals, tag)
 
 /** The open modal's view, keyed by its opening, or null. */

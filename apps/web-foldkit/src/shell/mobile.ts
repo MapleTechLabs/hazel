@@ -1,38 +1,14 @@
-import { Effect, Schema, Stream } from "effect"
-import { Mount } from "foldkit"
-import type { Attribute, Html, HtmlBuilder } from "foldkit/html"
-import { twMerge } from "tailwind-merge"
-import {
-	IconBell,
-	IconChevronLeft,
-	IconDots,
-	IconMagnifier3,
-	IconMenu,
-	IconMsgs,
-	IconMsgUser,
-} from "../icons"
 import {
 	AppRoute,
 	channelSettingsTabOf,
 	hrefOf,
 	isChannelChatRoute,
-	isChatRoute,
-	isCustomersRoute,
-	isMySettingsRoute,
-	isNotificationsRoute,
-	isSettingsRoute,
 	type OrgSection,
 	orgSectionOf,
 	orgSlugOf,
 } from "../route"
-import { nativeIsland, nativeItem } from "../platform/native-island"
-import { systemUi } from "../platform/system-ui"
-import { button } from "../ui/button"
-import type { ShellContext } from "./context"
-import { countBadge } from "../ui/count-badge"
-import { mobileTopBar as topBar } from "../ui/mobile-top-bar"
 
-/** The phone shell's Foldkit parts: which chrome a route gets, the back link and the sidebar sheet. */
+/** Which chrome a route gets on a phone: the tab bar, and a top bar for pages with no header. */
 
 /** What a phone shows around the page: the tab bar, and a top bar for pages that have no header. */
 export type MobileChrome = Readonly<{
@@ -84,8 +60,3 @@ export const mobileChromeOf = (route: AppRoute): MobileChrome => {
 	if (section === "Chat") return { hasTabBar: true, topBar: null }
 	return { hasTabBar: true, topBar: { _tag: "Section", title: sectionTitleOf(route, section) } }
 }
-
-/**
- * While a back chevron is on screen, the swipe from the screen's left edge goes where it leads, as
- * a phone's navigation does (where the shell has the swipe: `platform/system-ui.ts`).
- */
