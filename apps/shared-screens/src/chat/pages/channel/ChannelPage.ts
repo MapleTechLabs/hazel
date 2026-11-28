@@ -16,6 +16,7 @@ import { and, eq, isNull } from "@tanstack/db"
 import { Duration, Effect, Layer, Match, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { Navigate, ShowToast } from "../../../app/requests"
+import { catchCommon } from "../../../modals/feedback"
 import { ChannelComposer } from "../../composer/ChannelComposer"
 import { ComposerRequests, type ComposerRequest } from "../../composer/host"
 import {
@@ -99,6 +100,11 @@ export const ChannelPageModel = Schema.Struct({
 	threadWidth: Schema.NullOr(Schema.Finite),
 	/** The viewer over a message's pictures and videos. */
 	viewer: Schema.NullOr(Schema.Struct({ items: Schema.Array(Content.Attachment), index: Schema.Finite })),
+	/**
+	 * The page's parts with an overlay open (`OverlaySource`): a list's reaction picker, profile card,
+	 * action sheet or render fullscreen, a composer's emoji or GIF picker. Today's `hasOpenDialog`.
+	 */
+	overlays: Schema.Array(Schema.String),
 })
 export type ChannelPageModel = typeof ChannelPageModel.Type
 
@@ -132,6 +138,8 @@ export const ChannelPageMessage = UiSchema.TaggedEnum({
 	FoundThreadId: { messageId: MessageId, threadChannelId: ChannelId, exists: Schema.Boolean },
 	SucceededCreateThread: { threadChannelId: ChannelId },
 	FailedCreateThread: { threadChannelId: ChannelId, reason: Schema.String },
+	/** A part of the page (`OverlaySource`) opened its overlay, or closed its last one. */
+	ChangedOverlay: { source: Schema.String, open: Schema.Boolean },
 	CompletedCommand: {},
 })
 export type ChannelPageMessage = typeof ChannelPageMessage.Type
@@ -166,7 +174,7 @@ export class ClearChannelNotifications extends Command.Service<ClearChannelNotif
 						Effect.succeed(M.FailedClear({ channelId, reason: "ChannelNotFound" })),
 					),
 					// BOUNDARY: best effort, like today: no toast, the machine retries after a backoff.
-					Effect.catch(() => Effect.succeed(M.FailedClear({ channelId, reason: "Other" }))),
+					catchCommon(() => M.FailedClear({ channelId, reason: "Other" })),
 				)
 		}),
 	)
@@ -264,23 +272,21 @@ export class CreateThread extends Command.Service<CreateThread>()("hazel/chat/ch
 		Effect.gen(function* () {
 			const data = yield* ClientData
 			const rpc = yield* HazelRpc
-			return (args) =>
-				data.actions.createThreadAction(args).pipe(
+			return (args) => {
+				const failed = (reason: string) =>
+					M.FailedCreateThread({ threadChannelId: args.threadChannelId, reason })
+				return data.actions.createThreadAction(args).pipe(
 					Effect.provideService(HazelRpc, rpc),
 					Effect.as(M.SucceededCreateThread({ threadChannelId: args.threadChannelId })),
-					// BOUNDARY: the optimistic thread rolls back; the toast words the failure by its tag.
-					Effect.catch((error) =>
-						Effect.succeed(
-							M.FailedCreateThread({
-								threadChannelId: args.threadChannelId,
-								reason:
-									typeof error === "object" && error !== null && "_tag" in error
-										? String(error._tag)
-										: "Unexpected",
-							}),
-						),
-					),
+					// The optimistic thread rolls back; the toast words the failure by its tag.
+					Effect.catchTags({
+						MessageNotFoundError: (error) => Effect.succeed(failed(error._tag)),
+						NestedThreadError: (error) => Effect.succeed(failed(error._tag)),
+						InvalidChannelRequestError: (error) => Effect.succeed(failed(error._tag)),
+					}),
+					catchCommon((reason) => failed(reason)),
 				)
+			}
 		}),
 	)
 }
@@ -350,6 +356,34 @@ export const ownUnread = (model: ChannelPageModel, userId: UserId) => {
 		hasNewSince(model.activity ?? null, model.readUpToMs, userId)
 	return (own?.notificationCount ?? 0) + (hasNew ? 1 : 0)
 }
+
+/** A part of the page that can hold an overlay open: the channel's list and composer, the thread's. */
+export const OverlaySource = {
+	list: "list",
+	composer: "composer",
+	threadList: "thread-list",
+	threadComposer: "thread-composer",
+} as const
+
+/**
+ * A dialog of the page holds the keyboard (today's `hasOpenDialog`): the viewer, or an overlay of
+ * the channel's list or composer, or of the open thread's. The page's keys wait, typing goes nowhere.
+ */
+export const hasOpenDialog = (model: ChannelPageModel): boolean =>
+	model.viewer !== null ||
+	model.overlays.some(
+		(source) =>
+			model.thread !== null ||
+			(source !== OverlaySource.threadList && source !== OverlaySource.threadComposer),
+	)
+
+/** `source` opened its overlay, or closed its last one. */
+export const withOverlay = (overlays: ReadonlyArray<string>, source: string, open: boolean) =>
+	open === overlays.includes(source)
+		? overlays
+		: open
+			? [...overlays, source]
+			: overlays.filter((each) => each !== source)
 
 /** The composer typing and the pickers' keys go to: the open thread's, else the channel's. */
 export const focusedComposerOf = (model: ChannelPageModel, channelId: ChannelId): ChannelId =>
@@ -460,9 +494,8 @@ const PageChannelHeader = Component.provide(ChannelHeader, (props) =>
 			const control = yield* MessageListControl
 			const events = yield* ChannelPageEvents
 			return channelHeaderLayer(data, rpc, {
-				jumpToMessage: (messageId) => {
-					Effect.runFork(control.send(props.channelId, { _tag: "JumpTo", messageId }))
-				},
+				// Run by the pins' Command, in the component's runtime.
+				jumpToMessage: (messageId) => control.send(props.channelId, { _tag: "JumpTo", messageId }),
 				pinsHotkey: events.events.pipe(
 					Stream.filter((event) => event._tag === "PinsHotkey"),
 					Stream.map(() => undefined),
@@ -499,6 +532,7 @@ export const ChannelPageNoDeps = Def.make({
 		thread: null,
 		threadWidth: null,
 		viewer: null,
+		overlays: [],
 	}),
 	update: {
 		UpdatedChannel: ($, { channel }) => $.evolve({ channel: () => channel }),
@@ -565,6 +599,17 @@ export const ChannelPageNoDeps = Def.make({
 								: $.model,
 						Escaped: ({ channelId }) => $.run(ClearChannelNotifications.make({ channelId })),
 						Left: () => $.model,
+						Picker: ({ channelId, open }) => {
+							const source =
+								channelId === $.props.channelId
+									? OverlaySource.composer
+									: channelId === $.model.thread?.threadChannelId
+										? OverlaySource.threadComposer
+										: null
+							return source === null
+								? $.model
+								: $.evolve({ overlays: (overlays) => withOverlay(overlays, source, open) })
+						},
 					}),
 				PinsHotkey: () => $.model,
 			}),
@@ -600,11 +645,24 @@ export const ChannelPageNoDeps = Def.make({
 							: { _tag: "AddFiles", files: input.files },
 				}),
 			),
+		// All media shows under Files, which goes back to the files list from there.
 		ChangedTab: ($, { id }) =>
-			(id === "files" ? $.props.tab !== "messages" : id === $.props.tab)
+			id === $.props.tab
 				? $.model
 				: $.run(Navigate.make({ href: tabHref($.props, id), replace: false })),
-		ClosedThread: ($) => $.evolve({ thread: () => null }),
+		// The thread's list and composer go with it, so do their overlays.
+		ClosedThread: ($) =>
+			$.evolve({
+				thread: () => null,
+				overlays: (overlays) =>
+					withOverlay(
+						withOverlay(overlays, OverlaySource.threadList, false),
+						OverlaySource.threadComposer,
+						false,
+					),
+			}),
+		ChangedOverlay: ($, { source, open }) =>
+			$.evolve({ overlays: (overlays) => withOverlay(overlays, source, open) }),
 		ResizedThread: ($, { width }) =>
 			$.evolve({ threadWidth: () => width }).run(SaveThreadWidth.make({ width })),
 		// A drag before the read answered wins over the stored width.
@@ -690,7 +748,7 @@ export const ChannelPageNoDeps = Def.make({
 	subscriptions: ({ props, model }) => {
 		const isMember = isMemberOf(model, props.userId)
 		const active = props.tab === "messages" && isMember !== false && !props.overlayOpen
-		const viewerOpen = model.viewer !== null
+		const dialogOpen = hasOpenDialog(model)
 		const host = <A>(use: (host: ChannelPageHost["Service"]) => Stream.Stream<A>) =>
 			Stream.unwrap(Effect.map(Effect.service(ChannelPageHost), use))
 		return [
@@ -734,7 +792,7 @@ export const ChannelPageNoDeps = Def.make({
 			),
 			Subscription.make(
 				"hotkeys",
-				[active, viewerOpen, JSON.stringify(props.keys)],
+				[active, dialogOpen, JSON.stringify(props.keys)],
 				([isActive, isDialogOpen]) =>
 					isActive
 						? host((found) =>
@@ -744,7 +802,7 @@ export const ChannelPageNoDeps = Def.make({
 							)
 						: Stream.empty,
 			),
-			Subscription.make("typing", [active && !viewerOpen], ([isActive]) =>
+			Subscription.make("typing", [active && !dialogOpen], ([isActive]) =>
 				isActive
 					? host((found) => found.typing.pipe(Stream.map((input) => M.Typed({ input }))))
 					: Stream.empty,
@@ -798,7 +856,11 @@ export const ChannelPageNoDeps = Def.make({
 										linkPreviewUrl: props.linkPreviewUrl,
 										nowMs: props.nowMs,
 									},
-									onEmit: { MarkedRead: () => M.MarkedRead() },
+									onEmit: {
+										MarkedRead: () => M.MarkedRead(),
+										ChangedOverlay: ({ open }) =>
+											M.ChangedOverlay({ source: OverlaySource.list, open }),
+									},
 								}),
 							),
 							h.stack.key("channel-composer").children(
@@ -880,7 +942,11 @@ export const ChannelPageNoDeps = Def.make({
 								nowMs: props.nowMs,
 								windowFocused: model.notifications.isFocused,
 							},
-							onEmit: { RequestedClose: () => M.ClosedThread() },
+							onEmit: {
+								RequestedClose: () => M.ClosedThread(),
+								ChangedOverlay: ({ open }) =>
+									M.ChangedOverlay({ source: OverlaySource.threadList, open }),
+							},
 						}),
 					)
 		).children(column)

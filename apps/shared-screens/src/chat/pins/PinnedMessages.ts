@@ -167,15 +167,8 @@ export class JumpToPin extends Command.Service<JumpToPin>()("hazel/chat/pins/Jum
 	args: { messageId: MessageId },
 	success: Component.Noop,
 }) {
-	static readonly layerWith = (jump: (messageId: MessageId) => void) =>
-		this.toLayer(
-			Effect.succeed(({ messageId }) =>
-				Effect.sync(() => {
-					jump(messageId)
-					return Component.noop
-				}),
-			),
-		)
+	static readonly layerWith = (jump: (messageId: MessageId) => Effect.Effect<void>) =>
+		this.toLayer(Effect.succeed(({ messageId }) => Effect.as(jump(messageId), Component.noop)))
 }
 
 /** The page's pins shortcut, which opens the popover from anywhere in the channel. */
@@ -320,5 +313,7 @@ export const PinnedMessages = Hazel.component({
 })
 
 /** The pins' Commands and the page's shortcut, from the host's data instance. */
-export const pinnedMessagesLayer = (jump: (messageId: MessageId) => void, hotkey: Stream.Stream<void>) =>
-	Layer.mergeAll(UnpinMessage.layer, JumpToPin.layerWith(jump), Layer.succeed(PinsHotkey, hotkey))
+export const pinnedMessagesLayer = (
+	jump: (messageId: MessageId) => Effect.Effect<void>,
+	hotkey: Stream.Stream<void>,
+) => Layer.mergeAll(UnpinMessage.layer, JumpToPin.layerWith(jump), Layer.succeed(PinsHotkey, hotkey))

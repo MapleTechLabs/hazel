@@ -75,6 +75,30 @@ export const reasonOf = (error: unknown): CommonReason => {
 	return "Unexpected"
 }
 
+/** `reasonOf` a failed Command's cause: its typed failure's, or "Unexpected" for a defect. */
+export const causeReasonOf = (cause: Cause.Cause<unknown>): CommonReason =>
+	reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause)))
+
+/**
+ * The one boundary for a Command (today's `catchCommon`). Run it after `Effect.catchTags` has handled
+ * the feature's own errors: a failure left becomes its common reason; a defect is logged and becomes
+ * "Unexpected". Interrupts stay interrupts.
+ */
+export const catchCommon =
+	<M>(onReason: (reason: CommonReason) => M) =>
+	<A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A | M, never, R> =>
+		Effect.catchCause(effect, (cause) =>
+			Option.match(Cause.findErrorOption(cause), {
+				onSome: (error) => Effect.succeed(onReason(reasonOf(error))),
+				onNone: () =>
+					Cause.hasInterruptsOnly(cause)
+						? Effect.interrupt
+						: Effect.logError("Command failed unexpectedly", cause).pipe(
+								Effect.as(onReason("Unexpected")),
+							),
+			}),
+		)
+
 export const commonCopy = (reason: CommonReason): ErrorCopy => COMMON_COPY[reason]
 
 /** The copy for a modal's failure: its own named cases, else the common reason's. */

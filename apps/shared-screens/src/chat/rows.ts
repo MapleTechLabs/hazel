@@ -223,6 +223,24 @@ export const actionsOf = (
 	"copyId",
 ]
 
+const withoutThreads = new WeakMap<Content.MessageRow, Content.MessageRow>()
+
+/**
+ * The row as a list where no thread starts shows it (a thread's own list: its replies and its
+ * starter; today's `canStartThreadIn`): without "Reply in thread". The same object for the same
+ * row, so the renderer (which skips a `===` prop) leaves it.
+ */
+export const rowWithoutThread = (row: Content.MessageRow): Content.MessageRow => {
+	if (!row.actions?.includes("thread")) return row
+	let stripped = withoutThreads.get(row)
+	if (stripped === undefined)
+		withoutThreads.set(
+			row,
+			(stripped = { ...row, actions: row.actions.filter((action) => action !== "thread") }),
+		)
+	return stripped
+}
+
 /** Structural equality over plain data (the lookups' records), `===` first. */
 const same = (a: unknown, b: unknown): boolean => {
 	if (a === b) return true

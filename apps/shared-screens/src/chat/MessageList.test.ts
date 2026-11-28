@@ -18,7 +18,7 @@ import {
 } from "./live"
 import { ShowToast } from "../app/requests"
 import { Component } from "@effect/ui"
-import { limitAround, MessageList, MessageListEvents, MessageListMessage } from "./MessageList"
+import { limitAround, MessageList, MessageListEvents, MessageListMessage, overlayOpenOf } from "./MessageList"
 import { EmojiPicker, EmojiPickerEvents } from "./pickers/EmojiPicker"
 import { answerRowLookups } from "./row-lookups.testing"
 import { noRichParts } from "./rich/embeds"
@@ -524,4 +524,61 @@ describe("MessageList", () => {
 			s.send(MessageListMessage.PressedMarkRead()).emitted(MessageListEvents.MarkedRead())
 		}),
 	)
+
+	it.effect("a send drops a jump still on its way, so its late answer scrolls nowhere", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(MessageList, props)
+			const page = window(PAGE_SIZE)
+			s.send(MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }))
+			const target = id(500)
+			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "JumpTo", messageId: target } }))
+			s.expectExact(LocateMessage.make({ channelId, messageId: target })).keepPending(LocateMessage)
+			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "ScrollToEnd" } }))
+			s.expectHas(ScrollList.make({ to: "end" }))
+			assert.isNull(s.model.jump)
+			s.resolve(ScrollList, MessageListMessage.CompletedCommand())
+			s.resolve(LocateMessage, MessageListMessage.LocatedJump({ messageId: target, newerCount: 120 }))
+			s.expectNone()
+			// No window move, no scroll: the list stays at its end.
+			assert.strictEqual(s.model.limit, PAGE_SIZE)
+		}),
+	)
+
+	it.effect("an overlay opening or closing tells the page", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(MessageList, props)
+			const page = window(1)
+			s.send(MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }))
+			assert.isFalse(overlayOpenOf(s.model))
+			s.send(MessageListMessage.LongPressedMessage({ id: id(1) }))
+			assert.isTrue(overlayOpenOf(s.model))
+			s.send(MessageListMessage.DismissedMenu())
+			s.send(MessageListMessage.PressedMention({ id: id(1), userId: grace, run: 0 }))
+			assert.isTrue(overlayOpenOf(s.model))
+			s.send(MessageListMessage.ChangedOverlay({ open: true })).emitted(
+				MessageListEvents.ChangedOverlay({ open: true }),
+			)
+		}),
+	)
+
+	it('a thread\'s list offers no "Reply in thread", on its rows nor in their sheet', () => {
+		const page = window(1)
+		const start = (threads: boolean) =>
+			answerRowLookups(Scene.start(MessageList, { ...props, threads }))
+				.subscription(
+					`messages:"${channelId}"`,
+					MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }),
+				)
+				.fire(Locator.tag("hz:message"), "longPress", {})
+		const actions = (s: ReturnType<typeof start>) =>
+			(s.get(Locator.tag("hz:message")).props?.["row"] as { actions?: ReadonlyArray<string> })
+				.actions ?? []
+		const sheet = (s: ReturnType<typeof start>) =>
+			s.all(Locator.tag("hz:item")).map((item) => item.props?.["title"])
+		assert.include(actions(start(true)), "thread")
+		assert.include(sheet(start(true)), "Reply in thread")
+		assert.notInclude(actions(start(false)), "thread")
+		assert.notInclude(sheet(start(false)), "Reply in thread")
+		assert.include(actions(start(false)), "reply")
+	})
 })
