@@ -7,9 +7,7 @@
 	"no-kit-styles-in-pages": {
 		"apps/web-foldkit/src/overlay/toaster.ts": 1
 	},
-	"no-palette-color": {
-		"apps/web-foldkit/src/page/onboarding/timezone/globe.ts": 2
-	},
+	"no-palette-color": {},
 	"no-raw-color": {},
 	"no-raw-control": {},
 	"no-raw-heading": {},

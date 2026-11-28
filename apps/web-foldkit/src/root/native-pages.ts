@@ -378,11 +378,14 @@ export const BotInstallPage = Component.lazy("BotInstallPage", () =>
 	),
 )
 
-// Onboarding (PA3): the flow and its first steps; the later steps are still the Foldkit page's.
+// Onboarding (PA3, PA4): the flow and its steps, with the time zone step's globe and cities drawn
+// for the web, and the API client the import step's migration wizard calls.
 export const OnboardingPage = Component.lazy("OnboardingPage", () =>
-	import("@hazel/shared-screens/onboarding/pages/onboarding/OnboardingPage").then((module) =>
-		withClientData(module.OnboardingPage),
-	),
+	Promise.all([
+		import("@hazel/shared-screens/onboarding/pages/onboarding/OnboardingPage"),
+		apiPageServices(),
+		import("../onboarding/timezone-extension"),
+	]).then(([module, services]) => withClientData(module.OnboardingPage.pipe(Component.provide(services)))),
 )
 
 // Onboarding's setup step for a new workspace: the shared create form, centered.
@@ -391,13 +394,6 @@ export const OnboardingSetupOrganizationPage = Component.lazy("OnboardingSetupOr
 		(module) => module.SetupOrganizationPage,
 	),
 )
-
-/** The Foldkit onboarding page's region, moved into the shell's `legacyStep` slot (until PA4). */
-const legacyOnboardingStep = (h: Html.H<AppMessage>) =>
-	h.div
-		.class("contents")
-		.attr("data-foldkit-slot", "page")
-		.onMount(AdoptRegion({ region: "page" }))
 
 /** A push of `route` on the shell's Router, from a page's host callback. */
 const withPush = <A, E, R>(build: (push: (route: AppRoute) => void) => Layer.Layer<A, E, R>) =>
@@ -854,15 +850,16 @@ const nativePages: Registry = {
 		}),
 	),
 	// One instance per visit; `?step=` changes reach it as props.
-	Onboarding: fillWindow<"Onboarding">((h, { route, session, fallback }) =>
+	Onboarding: fillWindow<"Onboarding">((h, { route, session, theme, nowMs, fallback }) =>
 		OnboardingPage(h, {
 			key: route._tag,
 			props: {
 				session,
 				urlStep: Option.getOrNull(route.step),
 				orgId: Option.getOrNull(route.orgId),
+				theme,
+				nowMs,
 			},
-			slots: { legacyStep: legacyOnboardingStep(h) },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
 	),

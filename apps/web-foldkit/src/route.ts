@@ -181,10 +181,6 @@ export const titleOf = (route: AppRoute): string => {
 	return section === undefined ? "Hazel" : `${section} · Hazel`
 }
 
-/** `/onboarding` with its search in legacy order: `navigate({ search: (prev) => ({ ...prev, step }) })`. */
-export const onboardingHref = (orgId: OrganizationId | null, step: string): string =>
-	hrefOf(AppRoute.Onboarding({ orgId: Option.fromNullishOr(orgId), step: Option.some(step) }))
-
 /** `/sign-in?redirect_url=`: where a signed-out visitor goes, coming back to `returnTo` afterwards. */
 export const signInHref = (returnTo: string): string =>
 	hrefOf(AppRoute.SignIn({ redirectUrl: Option.some(returnTo), error: Option.none() }))

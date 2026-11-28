@@ -47,12 +47,6 @@ export const errorToast = (title: string, description: string | null = null): To
 	description,
 })
 
-export const warningToast = (title: string, description: string | null = null): ToastRequest => ({
-	intent: "warning",
-	title,
-	description,
-})
-
 /** Give it an `id` and send the result toast with the same id to replace it. */
 export const loadingToast = (title: string): ToastRequest => ({ intent: "loading", title, description: null })
 
