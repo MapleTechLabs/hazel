@@ -140,6 +140,29 @@ describe("the read state", () => {
 		}),
 	)
 
+	it.effect(
+		"Escape in an empty composer does the same as the hotkey, once while the clear is in flight",
+		() =>
+			Effect.gen(function* () {
+				const s = yield* opened()
+				const escaped = M.ReceivedEvent({
+					event: { _tag: "Composer", notice: { _tag: "Escaped", channelId } },
+				})
+				s.send(escaped).expectExact(
+					AskList.make({ channelId, command: { _tag: "MarkRead" } }),
+					ClearChannelNotifications.make({ channelId }),
+				)
+				s.resolve(AskList, M.CompletedCommand()).keepPending(ClearChannelNotifications)
+				// The first clear is still in flight (kept pending): no second one.
+				s.send(escaped).expectExact(
+					ClearChannelNotifications.make({ channelId }),
+					AskList.make({ channelId, command: { _tag: "MarkRead" } }),
+				)
+				s.resolve(AskList, M.CompletedCommand())
+				s.resolve(ClearChannelNotifications, M.SucceededClear({ channelId }))
+			}),
+	)
+
 	it.effect("Escape marks the channel read: the list's New line goes and the channel is cleared", () =>
 		Effect.gen(function* () {
 			const s = yield* opened()
