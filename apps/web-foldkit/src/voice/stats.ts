@@ -9,13 +9,22 @@ import { CandidateKind, type VoiceCodec, type VoiceRoute, type VoiceStats } from
 /** One entry of an `RTCStatsReport`: a bag of fields keyed by `type`. */
 export type StatsEntry = Readonly<Record<string, unknown>>
 
-/** The counters a rate needs from the reading before. */
+/** One RTP stream's counters at a reading. */
+interface StreamTotals {
+	readonly bytes: number
+	readonly packets: number
+	readonly lost: number
+}
+type Streams = Readonly<Record<string, StreamTotals>>
+
+/**
+ * The counters a rate needs from the reading before, by RTP stream id: a stream that went away or
+ * was replaced is then noticed, where a sum would subtract it from the others.
+ */
 export interface StatsTotals {
 	readonly atMs: number
-	readonly bytesSent: number
-	readonly bytesReceived: number
-	readonly packetsReceived: number
-	readonly packetsLost: number
+	readonly outbound: Streams
+	readonly inbound: Streams
 }
 
 /**
@@ -42,8 +51,6 @@ const textOf = (entry: StatsEntry, field: string): string | null => {
 	const value = entry[field]
 	return typeof value === "string" && value !== "" ? value : null
 }
-const sumOf = (entries: ReadonlyArray<StatsEntry>, field: string) =>
-	entries.reduce((sum, entry) => sum + (numberOf(entry, field) ?? 0), 0)
 const maxOf = (entries: ReadonlyArray<StatsEntry>, field: string): number | null =>
 	entries.reduce<number | null>((max, entry) => {
 		const value = numberOf(entry, field)
@@ -125,15 +132,50 @@ const round = (value: number, digits: number) => {
 	return Math.round(value * scale) / scale
 }
 
-/** A rate from two counters; null on the first reading, or when the clock or the counter went back. */
-const kbpsOf = (bytes: number, previous: number | undefined, elapsedMs: number): number | null =>
-	previous === undefined || elapsedMs <= 0 || bytes < previous
-		? null
-		: round(((bytes - previous) * 8) / elapsedMs, 1)
+const streamsOf = (entries: ReadonlyArray<StatsEntry>, bytesField: string): Streams =>
+	Object.fromEntries(
+		entries.map((entry, index) => [
+			textOf(entry, "id") ?? String(index),
+			{
+				bytes: numberOf(entry, bytesField) ?? 0,
+				packets: numberOf(entry, "packetsReceived") ?? 0,
+				lost: numberOf(entry, "packetsLost") ?? 0,
+			},
+		]),
+	)
+
+const totalOf = (streams: Streams, field: keyof StreamTotals) =>
+	Object.values(streams).reduce((sum, stream) => sum + stream[field], 0)
+
+/**
+ * What `now` counted since `before`. Null when the two do not compare: there is no reading before,
+ * or one of its streams is gone or counts less than it did (it was replaced), so part of the
+ * interval is missing. A stream new in `now` began within the interval: all of it counts.
+ */
+const since = (now: Streams, before: Streams | undefined): StreamTotals | null => {
+	if (before === undefined) return null
+	const carriedOn = Object.entries(before).every(([id, was]) => {
+		const is = now[id]
+		return is !== undefined && is.bytes >= was.bytes && is.packets >= was.packets
+	})
+	if (!carriedOn) return null
+	return {
+		bytes: totalOf(now, "bytes") - totalOf(before, "bytes"),
+		packets: totalOf(now, "packets") - totalOf(before, "packets"),
+		// A late packet is taken back off the count, so it can step down: that is no loss.
+		lost: Math.max(0, totalOf(now, "lost") - totalOf(before, "lost")),
+	}
+}
+
+/** A rate from the bytes of an interval; null without one, or when the clock went back. */
+const kbpsOf = (interval: StreamTotals | null, elapsedMs: number): number | null =>
+	interval === null || elapsedMs <= 0 ? null : round((interval.bytes * 8) / elapsedMs, 1)
 
 /**
  * A reading from every entry of the call's connections. `previous` is the last reading's counters
- * (null on the first): rates and incoming loss cover the time since, so they follow the moment.
+ * (null on the first): rates and incoming loss cover the time since, so they follow the moment, and
+ * are null when there is no such interval (the first reading, or streams that do not compare). The
+ * returned `totals` are always this reading's, so the next one measures from here.
  */
 export const summarize = (
 	entries: ReadonlyArray<StatsEntry>,
@@ -147,15 +189,13 @@ export const summarize = (
 
 	const totals: StatsTotals = {
 		atMs: nowMs,
-		bytesSent: sumOf(outbound, "bytesSent"),
-		bytesReceived: sumOf(inbound, "bytesReceived"),
-		packetsReceived: sumOf(inbound, "packetsReceived"),
-		packetsLost: sumOf(inbound, "packetsLost"),
+		outbound: streamsOf(outbound, "bytesSent"),
+		inbound: streamsOf(inbound, "bytesReceived"),
 	}
 	const elapsedMs = previous === null ? 0 : nowMs - previous.atMs
-	const received = totals.packetsReceived - (previous?.packetsReceived ?? 0)
-	const lost = Math.max(0, totals.packetsLost - (previous?.packetsLost ?? 0))
-	const expected = received + lost
+	const sent = since(totals.outbound, previous?.outbound)
+	const heard = since(totals.inbound, previous?.inbound)
+	const expected = heard === null ? 0 : heard.packets + heard.lost
 
 	const pairRtt = pair === null ? null : numberOf(pair, "currentRoundTripTime")
 	const rtt = pairRtt ?? maxOf(remoteInbound, "roundTripTime")
@@ -168,14 +208,10 @@ export const summarize = (
 		stats: {
 			rttMs: rtt === null ? null : round(rtt * 1000, 1),
 			jitterMs: jitter === null ? null : round(jitter * 1000, 1),
-			lossInPercent: inbound.length === 0 || expected <= 0 ? null : round((lost / expected) * 100, 1),
+			lossInPercent: heard === null || expected <= 0 ? null : round((heard.lost / expected) * 100, 1),
 			lossOutPercent: lossOut === null ? null : round(lossOut * 100, 1),
-			bitrateOutKbps:
-				outbound.length === 0 ? null : kbpsOf(totals.bytesSent, previous?.bytesSent, elapsedMs),
-			bitrateInKbps:
-				inbound.length === 0
-					? null
-					: kbpsOf(totals.bytesReceived, previous?.bytesReceived, elapsedMs),
+			bitrateOutKbps: outbound.length === 0 ? null : kbpsOf(sent, elapsedMs),
+			bitrateInKbps: inbound.length === 0 ? null : kbpsOf(heard, elapsedMs),
 			codec: codecOf(entries, outbound, inbound),
 			route: routeOf(entries, pair),
 		},
@@ -248,5 +284,5 @@ export const routeNote = (route: VoiceRoute | null): string | null => {
 	const overTcp = (route.relayProtocol ?? route.protocol) !== "udp"
 	if (route.local === "relay")
 		return overTcp ? "TURN over TCP: expect added delay." : "Through a TURN relay."
-	return overTcp ? "ICE over TCP: UDP is blocked on this network." : null
+	return overTcp ? "ICE over TCP: expect added delay." : null
 }

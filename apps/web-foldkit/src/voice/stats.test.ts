@@ -81,7 +81,8 @@ describe("summarize", () => {
 		expect(stats).toEqual({
 			rttMs: 23.4,
 			jitterMs: 2,
-			lossInPercent: 0,
+			// Loss is the interval's: 0 of 100 since the call began is not a reading of now.
+			lossInPercent: null,
 			lossOutPercent: 2,
 			bitrateOutKbps: null,
 			bitrateInKbps: null,
@@ -95,11 +96,19 @@ describe("summarize", () => {
 		})
 		expect(totals).toEqual({
 			atMs: 1000,
-			bytesSent: 10_000,
-			bytesReceived: 20_000,
-			packetsReceived: 100,
-			packetsLost: 0,
+			outbound: { O1: { bytes: 10_000, packets: 0, lost: 0 } },
+			inbound: { I1: { bytes: 20_000, packets: 100, lost: 0 } },
 		})
+	})
+
+	test("loss since the call began is not the first reading's: it waits for an interval", () => {
+		const lossy = inbound("I1", {
+			bytesReceived: 90_000,
+			packetsReceived: 900,
+			packetsLost: 100,
+			jitter: 0.002,
+		})
+		expect(summarize([lossy], null, 0).stats.lossInPercent).toBeNull()
 	})
 
 	test("rates and incoming loss cover the time since the reading before", () => {
@@ -128,8 +137,55 @@ describe("summarize", () => {
 			inbound("I2", { bytesReceived: 3000, packetsReceived: 50, packetsLost: 0, jitter: 0.009 }),
 		]
 		const { stats, totals } = summarize(entries, null, 0)
-		expect(totals.bytesReceived).toBe(4000)
 		expect(stats.jitterMs).toBe(9)
+		const next = [
+			inbound("I1", { bytesReceived: 2000, packetsReceived: 90, packetsLost: 10, jitter: 0.002 }),
+			inbound("I2", { bytesReceived: 5000, packetsReceived: 100, packetsLost: 0, jitter: 0.009 }),
+		]
+		// 3,000 bytes in 2 s over both; 10 lost of the 100 expected.
+		expect(summarize(next, totals, 2000).stats).toMatchObject({ bitrateInKbps: 12, lossInPercent: 10 })
+	})
+
+	test("a stream that went away leaves no interval to measure: unknown, then from the new baseline", () => {
+		const both = [
+			inbound("I1", { bytesReceived: 10_000, packetsReceived: 100, packetsLost: 0, jitter: 0.002 }),
+			inbound("I2", { bytesReceived: 1500, packetsReceived: 15, packetsLost: 0, jitter: 0.002 }),
+		]
+		// I2 is gone: summed, 110 received after 115 would read as 10 lost of 5, 200%.
+		const one = [
+			inbound("I1", { bytesReceived: 11_000, packetsReceived: 110, packetsLost: 10, jitter: 0.002 }),
+		]
+		const gone = summarize(one, summarize(both, null, 0).totals, 2000)
+		expect(gone.stats).toMatchObject({ lossInPercent: null, bitrateInKbps: null })
+
+		const after = [
+			inbound("I1", { bytesReceived: 12_000, packetsReceived: 119, packetsLost: 11, jitter: 0.002 }),
+		]
+		// 9 more received and 1 more lost: 10% of the 10 expected.
+		expect(summarize(after, gone.totals, 4000).stats).toMatchObject({
+			lossInPercent: 10,
+			bitrateInKbps: 4,
+		})
+	})
+
+	test("a stream replaced under the same id (its counters start over) gives no loss either", () => {
+		const before = [
+			inbound("I1", { bytesReceived: 50_000, packetsReceived: 500, packetsLost: 5, jitter: 0.002 }),
+		]
+		const restarted = [
+			inbound("I1", { bytesReceived: 1000, packetsReceived: 10, packetsLost: 8, jitter: 0.002 }),
+		]
+		const { stats } = summarize(restarted, summarize(before, null, 0).totals, 2000)
+		expect(stats).toMatchObject({ lossInPercent: null, bitrateInKbps: null })
+	})
+
+	test("an incoming stream that left does not blank what is sent", () => {
+		const before = [
+			outbound(10_000),
+			inbound("I1", { bytesReceived: 1000, packetsReceived: 10, packetsLost: 0, jitter: 0.002 }),
+		]
+		const { stats } = summarize([outbound(18_000)], summarize(before, null, 0).totals, 2000)
+		expect(stats).toMatchObject({ bitrateOutKbps: 32, bitrateInKbps: null, lossInPercent: null })
 	})
 
 	test("alone in a call: no incoming numbers, the far end's view of ours instead", () => {
@@ -261,6 +317,6 @@ describe("labels", () => {
 
 		const iceTcp: VoiceRoute = { local: "srflx", remote: "host", protocol: "tcp", relayProtocol: null }
 		expect(routeLabel(iceTcp)).toBe("Direct (STUN) · TCP")
-		expect(routeNote(iceTcp)).toBe("ICE over TCP: UDP is blocked on this network.")
+		expect(routeNote(iceTcp)).toBe("ICE over TCP: expect added delay.")
 	})
 })
