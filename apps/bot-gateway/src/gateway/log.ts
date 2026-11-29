@@ -25,6 +25,7 @@
  * accepted ACK trims every event at or before it: with one consumer per bot, an acknowledged
  * event is never needed again. Unacknowledged events are bounded by {@link DEFAULT_RETENTION}.
  */
+import { Match } from "effect"
 
 /** Digits in a wire offset. */
 export const OFFSET_WIDTH = 16
@@ -122,15 +123,48 @@ export const encodeDispatchFrame = (sessionId: string, batch: ReadonlyArray<Stor
 		.join(",")}],"nextOffset":${JSON.stringify(formatOffset(last.seq))}}`
 }
 
+/**
+ * Where a session's delivery stands: `Idle` (nothing awaits an ACK, the next event may go out) or
+ * `InFlight` (one batch, through `through`, awaits its ACK until `deadline`, epoch ms, after which
+ * it ends the session).
+ */
+export type Delivery =
+	| { readonly _tag: "Idle" }
+	| { readonly _tag: "InFlight"; readonly through: Seq; readonly deadline: number }
+
+export const Idle: Delivery = { _tag: "Idle" }
+export const InFlight = (through: Seq, deadline: number): Delivery => ({
+	_tag: "InFlight",
+	through,
+	deadline,
+})
+
+/** The ACK deadline of `delivery`, if a batch is in flight. */
+export const deadlineOf = (delivery: Delivery): number | undefined =>
+	Match.valueTags(delivery, {
+		Idle: () => undefined,
+		InFlight: ({ deadline }) => deadline,
+	})
+
 /** The delivery state a session carries (in its socket attachment, so it survives hibernation). */
 export interface SessionCursor {
 	readonly sessionId: string
 	readonly cursor: Seq
-	/** The in-flight batch's last sequence number, or `null` when nothing awaits an ACK. */
-	readonly pending: Seq | null
-	/** Epoch ms after which an unacknowledged batch ends the session. */
-	readonly pendingDeadline: number | null
+	readonly delivery: Delivery
 }
+
+/**
+ * A session's delivery as attachments written before `Delivery` stored it: a nullable pair
+ * (`pending`, the in-flight batch's last sequence number, and its deadline).
+ */
+export const deliveryFromLegacy = (legacy: {
+	readonly pending?: Seq | null
+	readonly pendingDeadline?: number | null
+}): Delivery =>
+	legacy.pending === null || legacy.pending === undefined
+		? Idle
+		: // A batch in flight with no deadline recorded times out at once (the bot resumes).
+			InFlight(legacy.pending, legacy.pendingDeadline ?? 0)
 
 export type AckOutcome =
 	| { readonly _tag: "Accepted"; readonly cursor: Seq }
@@ -144,12 +178,13 @@ export const evaluateAck = (
 	session: SessionCursor,
 	ack: { readonly sessionId: string; readonly nextOffset: string },
 ): AckOutcome => {
-	if (session.pending === null) return { _tag: "Ignored", reason: "no_pending_batch" }
+	const { delivery } = session
+	if (delivery._tag === "Idle") return { _tag: "Ignored", reason: "no_pending_batch" }
 	if (ack.sessionId !== session.sessionId) return { _tag: "Ignored", reason: "session_mismatch" }
-	if (ack.nextOffset !== formatOffset(session.pending)) {
+	if (ack.nextOffset !== formatOffset(delivery.through)) {
 		return { _tag: "Ignored", reason: "offset_mismatch" }
 	}
-	return { _tag: "Accepted", cursor: session.pending }
+	return { _tag: "Accepted", cursor: delivery.through }
 }
 
 /** The handshake the gateway Worker forwards once it has authenticated a bot. */

@@ -3,6 +3,16 @@ import { Schema as S } from "effect"
 import * as M from "./utils"
 import { JsonDate } from "./utils"
 
+/**
+ * After this many failed polls in a row a feed stops being polled until its subscription is
+ * updated (pausing and resuming it, or changing its interval, resets the count).
+ */
+export const MAX_CONSECUTIVE_ERRORS = 10
+
+/** Whether polling stopped on its own after `MAX_CONSECUTIVE_ERRORS` failures. */
+export const isAutoDisabled = (subscription: { readonly consecutiveErrors: number }) =>
+	subscription.consecutiveErrors >= MAX_CONSECUTIVE_ERRORS
+
 class Model extends M.Class<Model>("RssSubscription")({
 	id: M.Generated(RssSubscriptionId),
 	channelId: ChannelId,

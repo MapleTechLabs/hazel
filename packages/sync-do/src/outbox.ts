@@ -99,6 +99,13 @@ export interface DrainResult {
 	readonly nextAt: number | undefined
 }
 
+/**
+ * The rows a delivery is running for, shared by every deliverer of one outbox (`makeOutbox`): the
+ * drain and `deliverKindsNow` both pick never-attempted rows, and a row must be attempted by one
+ * of them at a time. In memory: the object's deliverers all run in its one isolate.
+ */
+export type OutboxClaims = Set<string>
+
 export interface DrainOptions {
 	/** Delivery attempts per drain (over all targets). */
 	readonly limit?: number
@@ -107,6 +114,8 @@ export interface DrainOptions {
 	readonly deliveryTimeoutMs?: number
 	/** Targets delivered to at once (default 8); each target's rows still go one at a time, in order. */
 	readonly concurrency?: number
+	/** Rows another deliverer of the same outbox is attempting; skipped here (see `OutboxClaims`). */
+	readonly claims?: OutboxClaims
 }
 
 /** The columns a delivery reads. */
@@ -140,6 +149,28 @@ const decodeRow = (row: RawOutboxRow): OutboxRow => ({
 })
 
 type AttemptOutcome = "delivered" | "retried" | "dead"
+
+/**
+ * Run `attempt` for `id` only if no other deliverer holds it; `None` when one does. The claim is
+ * released however the attempt ends.
+ */
+const claimed = <A, E, R>(
+	claims: OutboxClaims | undefined,
+	id: string,
+	attempt: Effect.Effect<A, E, R>,
+): Effect.Effect<Option.Option<A>, E, R> =>
+	claims === undefined
+		? Effect.map(attempt, Option.some)
+		: // Claim and install the release with no interrupt between them; only the attempt is interruptible.
+			Effect.uninterruptibleMask((restore) =>
+				Effect.suspend(() => {
+					if (claims.has(id)) return Effect.succeed(Option.none<A>())
+					claims.add(id)
+					return restore(Effect.map(attempt, Option.some)).pipe(
+						Effect.ensuring(Effect.sync(() => claims.delete(id))),
+					)
+				}),
+			)
 
 /**
  * One delivery attempt of `raw`: deletes it on success, marks it `dead` on a non-retryable
@@ -187,6 +218,13 @@ const attemptRow = <R>(
 					.set({ status: "dead", attempts, lastError: message })
 					.where(($) => [$.id.eq(row.id)]),
 			)
+			// Dead rows are never retried or alarmed for again: this log (and the span's event) is
+			// the only trace they leave besides the row itself.
+			yield* Effect.annotateCurrentSpan({
+				"outbox.dead.id": row.id,
+				"outbox.dead.kind": row.kind,
+				"outbox.dead.target": row.target,
+			})
 			yield* Effect.logError("Outbox row is dead (non-retryable)", fields)
 			return "dead" as const
 		}
@@ -247,15 +285,16 @@ export const drainOutbox = <R>(
 					// Walk this target's queue while rows are due and deliveries succeed (or go dead).
 					while (row !== undefined && row.nextAt <= now && budget > 0) {
 						budget--
-						const outcome: AttemptOutcome = yield* attemptRow(
-							deliver,
-							row,
-							now,
-							policy,
-							timeoutMs,
+						const outcome: Option.Option<AttemptOutcome> = yield* claimed(
+							options?.claims,
+							row.id,
+							attemptRow(deliver, row, now, policy, timeoutMs),
 						)
-						counts[outcome]++
-						row = outcome === "retried" ? undefined : yield* nextOf(row.target)
+						// Another deliverer has this head in flight: leave the target to it (its
+						// rows wait behind the head; the alarm comes back for them).
+						if (Option.isNone(outcome)) break
+						counts[outcome.value]++
+						row = outcome.value === "retried" ? undefined : yield* nextOf(row.target)
 					}
 				}),
 			{ concurrency: options?.concurrency ?? DEFAULT_DRAIN_CONCURRENCY, discard: true },
@@ -274,7 +313,8 @@ export const drainOutbox = <R>(
  * Deliver the never-attempted pending rows of `kinds` now, out of their target's FIFO and outside
  * the drain's permit, so a running drain can't defer them and a delivery calling back into this
  * object can't deadlock. Only for kinds whose receivers order payloads themselves (a version),
- * since an older row may land after a newer one. A failure backs the row off for the drain.
+ * since an older row may land after a newer one. A failure backs the row off for the drain. With
+ * `claims`, a row the drain is attempting right now is skipped (and the drain skips this one's).
  */
 export const deliverKindsNow = <R>(
 	deliver: (row: OutboxRow) => Effect.Effect<void, OutboxDeliveryError, R>,
@@ -303,15 +343,21 @@ export const deliverKindsNow = <R>(
 		// Concurrently: each row is its own target object, and one slow one must not hold the rest.
 		const outcomes = yield* Effect.forEach(
 			rows,
-			(row) => attemptRow(deliver, row, now, policy, timeoutMs),
+			(row) => claimed(options?.claims, row.id, attemptRow(deliver, row, now, policy, timeoutMs)),
 			{ concurrency: options?.concurrency ?? DEFAULT_DRAIN_CONCURRENCY },
 		)
 		const counts = { delivered: 0, retried: 0, dead: 0 }
-		for (const outcome of outcomes) counts[outcome]++
+		let skipped = 0
+		for (const outcome of outcomes) {
+			if (Option.isSome(outcome)) counts[outcome.value]++
+			else skipped++
+		}
 		yield* Effect.annotateCurrentSpan({
 			"outbox.urgent": rows.length,
 			"outbox.delivered": counts.delivered,
 			"outbox.retried": counts.retried,
+			"outbox.dead": counts.dead,
+			"outbox.claimed_elsewhere": skipped,
 		})
 		return { ...counts, nextAt: yield* nextOutboxAlarm }
 	}).pipe(Effect.withSpan("SyncDO.deliverKindsNow"))
@@ -319,8 +365,10 @@ export const deliverKindsNow = <R>(
 /** A drainer bound to one object's delivery function; concurrent drains run one after another. */
 export const makeOutbox = <R>(
 	deliver: (row: OutboxRow) => Effect.Effect<void, OutboxDeliveryError, R>,
-	options?: DrainOptions,
+	drainOptions?: DrainOptions,
 ) => {
+	// One claim set for the drain and `deliverNow`, so a row is attempted by one of them at a time.
+	const options: DrainOptions = { ...drainOptions, claims: drainOptions?.claims ?? new Set<string>() }
 	const permit = Semaphore.makeUnsafe(1)
 	// Set by every `drainUntilQuiet`; the drain holding the permit goes round again while it is.
 	let wanted = false

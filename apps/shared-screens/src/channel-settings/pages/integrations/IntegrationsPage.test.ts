@@ -93,6 +93,20 @@ describe("channel settings integrations", () => {
 			text: `${API}/webhooks/incoming/${openStatus.id}/****ab2/openstatus`,
 		})
 		s.expect(button("Connect GitHub")).toExist()
+		s.expect(byProp("badge", "label", "2 errors")).toExist()
+	})
+
+	test("a feed whose polling stopped on its own says so", () => {
+		const s = Scene.start(ChannelIntegrationsPageNoDeps, props)
+			.expectExact(
+				ReadApiUrl.make({}),
+				ListWebhooks.make({ channelId, version: 1 }),
+				ListRss.make({ channelId, version: 1 }),
+			)
+			.resolve(ReadApiUrl, M.ReadApiUrl({ apiUrl: API }))
+			.resolve(ListWebhooks, M.SucceededListWebhooks({ version: 1, rows: [] }))
+			.resolve(ListRss, M.SucceededListRss({ version: 1, rows: [{ ...feed, consecutiveErrors: 10 }] }))
+		s.expect(byProp("badge", "label", "Stopped after 10 errors")).toExist()
 	})
 
 	test("GitHub: connecting goes to its integration; once connected its repositories load", () => {

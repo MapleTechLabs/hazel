@@ -57,13 +57,16 @@ export const makeSyncedObject = <P, E, R, RD = never, RX = never>(
 		source: options.source,
 		options: options.runtime,
 	})
-	const outbox = makeOutbox(options.deliver, options.drain)
+	// One claim set for the alarm's drain and the urgent `commit` path, so a never-attempted row is
+	// attempted by only one of them at a time.
+	const drainOptions = { ...options.drain, claims: options.drain?.claims ?? new Set<string>() }
+	const outbox = makeOutbox(options.deliver, drainOptions)
 	const extra = options.deadlines ?? Effect.succeed([])
 	const urgentKinds = options.urgentKinds ?? []
 	// Bounded so the request answering after them stays well inside its time limit; a delivery
 	// the timeout cuts off stays pending and is retried (receivers dedupe by key).
 	const urgentNow = deliverKindsNow(options.deliver, urgentKinds, {
-		...options.drain,
+		...drainOptions,
 		limit: options.urgentBudget?.rows ?? 25,
 	}).pipe(Effect.timeoutOption(options.urgentBudget?.ms ?? 5_000))
 

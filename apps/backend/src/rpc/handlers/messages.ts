@@ -1,4 +1,4 @@
-import { AttachmentRepo, MessageRepo } from "@hazel/backend-core"
+import { MessageRepo } from "@hazel/backend-core"
 import { Database, SQLite, schema } from "@hazel/db"
 import { CurrentUser, MessageNotFoundError, withRemapDbErrors } from "@hazel/domain"
 import { Message, MessageEmbed } from "@hazel/domain/models"
@@ -69,7 +69,6 @@ export const MessageRpcLive = MessageRpcs.toLayer(
 		const messagePolicy = yield* MessagePolicy
 		const messageRepo = yield* MessageRepo
 		const attachmentPolicy = yield* AttachmentPolicy
-		const attachmentRepo = yield* AttachmentRepo
 		const sql = yield* SqlClient
 		const htmlRenders = yield* HtmlRenders
 
@@ -110,10 +109,28 @@ export const MessageRpcLive = MessageRpcs.toLayer(
 									yield* Effect.forEach(attachmentIds, (attachmentId) =>
 										Effect.gen(function* () {
 											yield* attachmentPolicy.canUpdate(attachmentId)
-											yield* attachmentRepo.update({
-												id: attachmentId,
-												messageId: createdMessage.id,
-											})
+											// Only a finished upload no message holds yet: never one still
+											// uploading, failed, deleted, or already on another message.
+											const linked = yield* db.run(
+												SQLite.update(schema.attachmentsTable)
+													.set({ messageId: createdMessage.id })
+													.where(($) => [
+														$.id.eq(attachmentId),
+														$.status.eq("complete"),
+														$.messageId.isNull(),
+														$.deletedAt.isNull(),
+													])
+													.returning("id"),
+											)
+											if (linked.length === 0) {
+												yield* Effect.logWarning(
+													"Attachment not linked to the new message",
+													{
+														attachmentId,
+														messageId: createdMessage.id,
+													},
+												)
+											}
 										}),
 									)
 								}

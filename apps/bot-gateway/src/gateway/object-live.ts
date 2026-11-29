@@ -9,6 +9,7 @@
  *   (`''`). Each region has its own cursor, ACKs and trimming over the one log; a bot that never
  *   names a region has exactly the single session it always had.
  * - `publish` (RPC, from the backend) appends an event and dispatches it if the session is idle.
+ *   An envelope whose `deliveryId` is already in the log (a publisher's retry) is not appended again.
  * - The session gets one DISPATCH batch at a time; its ACK advances the cursor, trims the log and
  *   sends the next batch. An ACK not received within the batch timeout ends the session with
  *   RECONNECT (an alarm enforces it), and the bot resumes from its last acknowledged offset.
@@ -37,10 +38,14 @@ import { decodeHandshake } from "./handshake.ts"
 import {
 	DEFAULT_BATCH_LIMITS,
 	DEFAULT_RETENTION,
+	deadlineOf,
 	decideAdmission,
+	deliveryFromLegacy,
 	encodeDispatchFrame,
 	evaluateAck,
 	formatOffset,
+	Idle,
+	InFlight,
 	nextAlarmAt,
 	parseResumeOffset,
 	resolveCursor,
@@ -51,7 +56,7 @@ import { readGatewaySettings } from "./settings.ts"
 
 /** Persisted on the session's socket (`serializeAttachment`, 2 KiB max). */
 interface SessionAttachment extends SessionCursor {
-	readonly v: 1
+	readonly v: 2
 	readonly botId: string
 	readonly botName: string
 	/** The session's region; absent on sessions opened before regions (the default region). */
@@ -60,8 +65,21 @@ interface SessionAttachment extends SessionCursor {
 
 const regionOfSession = (session: SessionAttachment): string => session.region ?? Store.DEFAULT_REGION
 
-const isSessionAttachment = (value: unknown): value is SessionAttachment =>
-	typeof value === "object" && value !== null && (value as { v?: unknown }).v === 1
+/**
+ * The session a socket carries. `v: 1` attachments (written before `Delivery`, by a deploy whose
+ * sockets survived hibernation into this one) kept the delivery as `pending`/`pendingDeadline`.
+ */
+const readSessionAttachment = (value: unknown): SessionAttachment | undefined => {
+	if (typeof value !== "object" || value === null) return undefined
+	const version = (value as { v?: unknown }).v
+	if (version === 2) return value as SessionAttachment
+	if (version !== 1) return undefined
+	const { pending, pendingDeadline, ...rest } = value as Omit<SessionAttachment, "v" | "delivery"> & {
+		readonly pending?: number | null
+		readonly pendingDeadline?: number | null
+	}
+	return { ...rest, v: 2, delivery: deliveryFromLegacy({ pending, pendingDeadline }) }
+}
 
 /** The workerd socket calls this object makes (a subset of `WebSocket`). */
 interface RawSocket {
@@ -125,13 +143,13 @@ export const activateBotGateway = Effect.gen(function* () {
 		const liveSessions = (): Array<LiveSession> =>
 			(raw.getWebSockets() as unknown as Array<RawSocket>).flatMap((socket) => {
 				if (socket.readyState !== WEBSOCKET_OPEN) return []
-				const session = socket.deserializeAttachment()
-				return isSessionAttachment(session) ? [{ socket, session }] : []
+				const session = readSessionAttachment(socket.deserializeAttachment())
+				return session === undefined ? [] : [{ socket, session }]
 			})
 
 		/** Send the next batch if nothing is in flight; returns the session's new state. */
 		const deliver = (socket: RawSocket, session: SessionAttachment, now: number): SessionAttachment => {
-			if (session.pending !== null) return session
+			if (session.delivery._tag === "InFlight") return session
 			const batch = selectBatch(
 				Store.readAfter(
 					sql,
@@ -144,8 +162,7 @@ export const activateBotGateway = Effect.gen(function* () {
 			if (last === undefined) return session
 			const next: SessionAttachment = {
 				...session,
-				pending: last.seq,
-				pendingDeadline: now + settings.batchAckTimeoutMs,
+				delivery: InFlight(last.seq, now + settings.batchAckTimeoutMs),
 			}
 			socket.serializeAttachment(next)
 			sendFrame(socket, encodeDispatchFrame(session.sessionId, batch))
@@ -155,9 +172,10 @@ export const activateBotGateway = Effect.gen(function* () {
 		/** Arm the single native alarm for the earliest ACK deadline or retention expiry. */
 		const scheduleAlarm = Effect.promise(async () => {
 			const target = nextAlarmAt(
-				liveSessions().flatMap(({ session }) =>
-					session.pendingDeadline === null ? [] : [session.pendingDeadline],
-				),
+				liveSessions().flatMap(({ session }) => {
+					const deadline = deadlineOf(session.delivery)
+					return deadline === undefined ? [] : [deadline]
+				}),
 				Store.oldestAppendedAt(sql),
 				DEFAULT_RETENTION,
 			)
@@ -185,7 +203,10 @@ export const activateBotGateway = Effect.gen(function* () {
 				),
 			)
 			const now = Date.now()
-			const seq = Store.append(sql, eventJson, now, region)
+			// A publisher's retry carries the same delivery id: answered with the first append.
+			const { seq, duplicate } = Store.appendOnce(sql, eventJson, now, region, envelope.deliveryId)
+			yield* Effect.annotateCurrentSpan({ "bot_gateway.duplicate": duplicate })
+			if (duplicate) return { offset: formatOffset(seq) } satisfies BotGatewayPublishResult
 			Store.enforceRetention(sql, now, DEFAULT_RETENTION)
 			for (const { socket, session } of liveSessions()) {
 				if (regionOfSession(session) === region) deliver(socket, session, now)
@@ -228,7 +249,7 @@ export const activateBotGateway = Effect.gen(function* () {
 			const now = Date.now()
 			const { request: sessionRequest } = handshake
 			const session: SessionAttachment = {
-				v: 1,
+				v: 2,
 				sessionId: sessionRequest.op === "RESUME" ? sessionRequest.sessionId : crypto.randomUUID(),
 				botId: handshake.botId,
 				botName: handshake.botName,
@@ -237,8 +258,7 @@ export const activateBotGateway = Effect.gen(function* () {
 					parseResumeOffset(sessionRequest.resumeOffset),
 					Store.bounds(sql, region),
 				),
-				pending: null,
-				pendingDeadline: null,
+				delivery: Idle,
 			}
 			const [response, socket] = yield* Cloudflare.upgrade()
 			const rawSocket = socket.ws as unknown as RawSocket
@@ -268,8 +288,8 @@ export const activateBotGateway = Effect.gen(function* () {
 		const webSocketMessage = (socket: Cloudflare.WebSocket, message: string | ArrayBuffer) =>
 			Effect.gen(function* () {
 				const rawSocket = socket.ws as unknown as RawSocket
-				const session = rawSocket.deserializeAttachment()
-				if (!isSessionAttachment(session)) {
+				const session = readSessionAttachment(rawSocket.deserializeAttachment())
+				if (session === undefined) {
 					closeSocket(rawSocket, 1011, "session_state_lost")
 					return
 				}
@@ -291,8 +311,7 @@ export const activateBotGateway = Effect.gen(function* () {
 						const acked: SessionAttachment = {
 							...session,
 							cursor: outcome.cursor,
-							pending: null,
-							pendingDeadline: null,
+							delivery: Idle,
 						}
 						rawSocket.serializeAttachment(acked)
 						deliver(rawSocket, acked, Date.now())
@@ -315,7 +334,7 @@ export const activateBotGateway = Effect.gen(function* () {
 
 		const webSocketClose = (socket: Cloudflare.WebSocket, code: number, reason: string) =>
 			Effect.gen(function* () {
-				const session = socket.deserializeAttachment<SessionAttachment>()
+				const session = readSessionAttachment(socket.deserializeAttachment())
 				yield* Effect.logInfo("Bot gateway websocket closed", {
 					sessionId: session?.sessionId,
 					botId: session?.botId,
@@ -330,7 +349,8 @@ export const activateBotGateway = Effect.gen(function* () {
 			Effect.gen(function* () {
 				const now = Date.now()
 				for (const { socket, session } of liveSessions()) {
-					if (session.pendingDeadline !== null && session.pendingDeadline <= now) {
+					const deadline = deadlineOf(session.delivery)
+					if (deadline !== undefined && deadline <= now) {
 						const reason = `Timed out waiting for ACK from session ${session.sessionId}`
 						yield* Effect.logWarning("Bot gateway ACK timed out", {
 							sessionId: session.sessionId,

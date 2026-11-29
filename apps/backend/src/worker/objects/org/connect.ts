@@ -349,6 +349,59 @@ export const removeGuestOrg = Effect.fn("OrgObject.connectRemoveGuestOrg")(funct
 	yield* publishConversation(conversationId)
 })
 
+/**
+ * Guest: this org leaves the conversation. Its mount goes (the host is told), its mounted channel
+ * is its own again (index row, object), and the host channel's messages leave its search.
+ */
+export const leaveConversation = Effect.fn("OrgObject.connectLeaveConversation")(function* (
+	conversationId: ConnectConversationId,
+	organizationId: OrganizationId,
+	hostOrganizationId: OrganizationId,
+) {
+	const db = yield* Database.Database
+	const now = new Date()
+	const mounts = yield* db.run(
+		SQLite.from(schema.connectConversationChannelsTable)
+			.select("channelId")
+			.where(($) => [
+				$.conversationId.eq(conversationId),
+				$.organizationId.eq(organizationId),
+				$.deletedAt.isNull(),
+			]),
+	)
+	yield* db.run(
+		SQLite.update(schema.connectConversationChannelsTable)
+			.set({ isActive: false, deletedAt: now, updatedAt: now })
+			.where(($) => [$.conversationId.eq(conversationId), $.organizationId.eq(organizationId)]),
+	)
+	yield* enqueueEffect(ConnectOrgEffects.mountRemoved, orgTarget(hostOrganizationId), {
+		conversationId,
+		organizationId,
+	})
+	yield* Effect.forEach(
+		mounts,
+		(mount) => Effect.andThen(syncChannelAccess(mount.channelId), dropMountedSearch(mount.channelId)),
+		{ discard: true },
+	)
+})
+
+/**
+ * Guest: the directory refused this org's accept (the invite was revoked or declined first), so
+ * the mount the accept made comes down. No second mount can exist meanwhile: an accept refuses an
+ * org already mounted.
+ */
+const inviteAcceptLost = Effect.fn("OrgObject.connectInviteAcceptLost")(function* (
+	payload: typeof ConnectOrgEffects.inviteAcceptLost.payload.Type,
+) {
+	const conversation = yield* conversationOf(payload.conversationId)
+	if (Option.isNone(conversation)) return
+	yield* leaveConversation(
+		payload.conversationId,
+		payload.organizationId,
+		conversation.value.hostOrganizationId,
+	)
+})
+
 /** Host: end the conversation for everyone. Messages keep their `conversationId`. */
 export const endConversation = Effect.fn("OrgObject.connectEndConversation")(function* (
 	conversationId: ConnectConversationId,
@@ -453,7 +506,9 @@ export const connectSenderRefusal = Effect.fn("OrgObject.connectSenderRefusal")(
 			return fromOrg(mount.organizationId, "for org")
 		}
 		case ConnectOrgEffects.setParticipants.name:
-		case ConnectOrgEffects.mountRemoved.name: {
+		case ConnectOrgEffects.mountRemoved.name:
+		// Sent by the guest org's own directory delivery, about itself.
+		case ConnectOrgEffects.inviteAcceptLost.name: {
 			const { organizationId } = payload as { readonly organizationId: OrganizationId }
 			return fromOrg(organizationId, "for org")
 		}
@@ -484,4 +539,5 @@ export const connectOrgReceivers = {
 		readonly organizationId: OrganizationId
 	}) => removeGuestOrg(payload.conversationId, payload.organizationId),
 	"org.connectConversationSnapshot": conversationSnapshot,
+	"org.connectInviteAcceptLost": inviteAcceptLost,
 }

@@ -116,9 +116,25 @@ export class IntegrationTokenService extends Context.Service<IntegrationTokenSer
 			 * Get a valid access token, refreshing if necessary.
 			 * Returns the decrypted access token ready for API use.
 			 */
+			/**
+			 * The connection, only while it may hand out tokens: `active` and not deleted. An
+			 * `expired`, `revoked` or `suspended` (GitHub App suspended) connection answers
+			 * `ConnectionNotFoundError`, whatever its stored token says.
+			 */
+			const activeConnection = (connectionId: IntegrationConnectionId) =>
+				Effect.flatMap(connectionRepo.findById(connectionId), (connectionOption) =>
+					Option.isSome(connectionOption) &&
+					connectionOption.value.status === "active" &&
+					connectionOption.value.deletedAt === null
+						? Effect.succeed(connectionOption.value)
+						: Effect.fail(new ConnectionNotFoundError({ connectionId })),
+				)
+
 			const getValidAccessToken = Effect.fn("IntegrationTokenService.getValidAccessToken")(function* (
 				connectionId: IntegrationConnectionId,
 			) {
+				// Every lookup, refresh or not, goes through the connection's status.
+				const connection = yield* activeConnection(connectionId)
 				const tokenOption = yield* tokenRepo.findByConnectionId(connectionId)
 				const token = yield* Effect.fromOption(
 					tokenOption,
@@ -131,14 +147,6 @@ export class IntegrationTokenService extends Context.Service<IntegrationTokenSer
 				const needsRefresh = token.expiresAt && token.expiresAt.getTime() - now < expiryBuffer
 
 				if (needsRefresh) {
-					// Get connection to determine provider
-					const connectionOption = yield* connectionRepo.findById(connectionId)
-
-					const connection = yield* Effect.fromOption(
-						connectionOption,
-						() => new ConnectionNotFoundError({ connectionId }),
-					)
-
 					// Check if this is an app-based provider (uses JWT regeneration)
 					const isAppBased = (APP_BASED_PROVIDERS as readonly string[]).includes(
 						connection.provider,
@@ -151,6 +159,9 @@ export class IntegrationTokenService extends Context.Service<IntegrationTokenSer
 							1,
 						)(
 							Effect.gen(function* () {
+								// Re-check the connection under the permit: it may have been suspended or
+								// revoked while this request waited, and a token is handed out only while active.
+								const liveConnection = yield* activeConnection(connectionId)
 								// Re-fetch token to check if it was already refreshed while waiting
 								const freshTokenOption = yield* tokenRepo.findByConnectionId(connectionId)
 
@@ -166,7 +177,11 @@ export class IntegrationTokenService extends Context.Service<IntegrationTokenSer
 
 								if (stillNeedsRefresh) {
 									// Still needs refresh - regenerate via JWT
-									return yield* regenerateAppToken(connectionId, connection, freshToken.id)
+									return yield* regenerateAppToken(
+										connectionId,
+										liveConnection,
+										freshToken.id,
+									)
 								}
 
 								// Token was already refreshed by another request - just decrypt and return
@@ -188,6 +203,9 @@ export class IntegrationTokenService extends Context.Service<IntegrationTokenSer
 							1,
 						)(
 							Effect.gen(function* () {
+								// Re-check the connection under the permit: it may have been suspended or
+								// revoked while this request waited, and a token is handed out only while active.
+								yield* activeConnection(connectionId)
 								// Re-fetch token to check if it was already refreshed while waiting
 								const freshTokenOption = yield* tokenRepo.findByConnectionId(connectionId)
 
@@ -236,12 +254,9 @@ export class IntegrationTokenService extends Context.Service<IntegrationTokenSer
 					encryptionKeyVersion: number
 				},
 			) {
-				// Get connection to determine provider
-				const connectionOption = yield* connectionRepo.findById(connectionId)
-				const connection = yield* Effect.fromOption(
-					connectionOption,
-					() => new ConnectionNotFoundError({ connectionId }),
-				)
+				// Re-read under the refresh permit: never refresh (and store) a token for a connection
+				// revoked or suspended while waiting.
+				const connection = yield* activeConnection(connectionId)
 
 				if (!token.encryptedRefreshToken || !token.refreshTokenIv) {
 					return yield* new TokenRefreshError({
