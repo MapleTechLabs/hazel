@@ -1,0 +1,101 @@
+{
+	"about": "A page body (`inset` `page`) holding a row that cannot shrink to the screen (an SLA policy row's badges and four icon buttons): the row overflows at its own end; the copy above keeps the gutter, nothing is centred or clipped at the start.",
+	"root": {
+		"tag": "scroll",
+		"props": {
+			"inset": "page"
+		},
+		"children": [
+			{
+				"tag": "stack",
+				"props": {
+					"density": "compact"
+				},
+				"children": [
+					{
+						"tag": "heading",
+						"props": {
+							"level": "1"
+						},
+						"children": ["Support SLAs"]
+					},
+					{
+						"tag": "text",
+						"children": ["How fast the team should answer and resolve a customer's support issue."]
+					},
+					{
+						"tag": "stack",
+						"props": {
+							"axis": "horizontal",
+							"align": "center"
+						},
+						"children": [
+							{
+								"tag": "toggle",
+								"props": {
+									"label": "2. Acme escalation",
+									"description": "Tags: vip · Medium: 30m reply"
+								},
+								"events": ["change"]
+							},
+							{
+								"tag": "badge",
+								"props": {
+									"label": "Business hours"
+								}
+							},
+							{
+								"tag": "badge",
+								"props": {
+									"label": "Off",
+									"style": "outline"
+								}
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Move up",
+									"icon": "arrow-up",
+									"iconOnly": true,
+									"variant": "ghost"
+								},
+								"events": ["press"]
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Move down",
+									"icon": "chevron-down",
+									"iconOnly": true,
+									"variant": "ghost"
+								},
+								"events": ["press"]
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Edit",
+									"icon": "edit",
+									"iconOnly": true,
+									"variant": "ghost"
+								},
+								"events": ["press"]
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Delete",
+									"icon": "trash",
+									"iconOnly": true,
+									"variant": "ghost"
+								},
+								"events": ["press"]
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	"frame": "screen"
+}

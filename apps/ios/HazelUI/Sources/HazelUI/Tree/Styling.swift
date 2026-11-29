@@ -96,7 +96,9 @@ extension View {
     /// A style's box: padding, minimum size, fill, ring, corner radius, bottom divider, opacity.
     public func hzBox(_ style: HazelTheme.Style) -> some View {
         let shape = RoundedRectangle(cornerRadius: min(style.radius ?? 0, 1000), style: .continuous)
-        return padding(.horizontal, style.paddingX ?? 0)
+        // `paddingStart` overrides the leading half of `paddingX`, as CSS's `pl-*` after `px-*`.
+        return padding(.leading, style.paddingStart ?? style.paddingX ?? 0)
+            .padding(.trailing, style.paddingX ?? 0)
             .padding(.vertical, style.paddingY ?? 0)
             .frame(minWidth: style.minWidth, minHeight: style.minHeight)
             .frame(maxWidth: style.fill == true ? .infinity : nil, alignment: .leading)

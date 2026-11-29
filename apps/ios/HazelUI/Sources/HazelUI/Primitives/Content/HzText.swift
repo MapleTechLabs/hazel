@@ -19,6 +19,7 @@ struct HzText: View {
         } else {
             Self.runs(tree, node, sizeClass)
                 .hzParagraph(style, sizeClass)
+                .hzMinContent(tree.text(of: node), style, sizeClass)
         }
     }
 

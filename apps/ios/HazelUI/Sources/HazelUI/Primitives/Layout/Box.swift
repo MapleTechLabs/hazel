@@ -37,22 +37,29 @@ extension View {
         modifier(ShadowModifier(name: style.shadow, radius: style.radius ?? 0, background: style.background))
     }
 
-    /// Full width with leading content, when `on` (a block in a column).
+    /// Full width with leading content, when `on` (a block in a column). The block is exactly the
+    /// width it is offered, as a CSS block is its container's: content that cannot shrink to it
+    /// overflows past the trailing edge instead of widening the block (and with it every column
+    /// up to the screen, which would then centre the overflow and clip both sides).
     @ViewBuilder func hzFillWidth(_ on: Bool, alignment: Alignment = .leading) -> some View {
-        if on { frame(maxWidth: .infinity, alignment: alignment) } else { self }
+        if on { frame(minWidth: 0, maxWidth: .infinity, alignment: alignment) } else { self }
     }
 }
 
 /// Rows that wrap (CSS `flex-wrap`): each child at its own size, left to right, onto a new line when
 /// the next would overflow; `centered` centres each line (a chart legend's `justify-center`). The
 /// one flow every renderer uses (a wrapping `hz:stack`, choice chips, a legend, an action bar).
+/// A child wider than the line is offered the line's width (as a CSS flex item shrinks to its
+/// container): a nested wrapping stack then wraps too and a long label wraps. A child that cannot
+/// shrink that far (its widest word) keeps its width, so the flow reports it, as CSS's min-content.
 struct HzFlow: Layout {
     var spacing: CGFloat
     var lineSpacing: CGFloat
     var centered = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = arrange(proposal.width ?? .infinity, subviews)
+        let limit = proposal.width ?? .infinity
+        let rows = arrange(limit, subviews)
         let width = rows.map(\.width).max() ?? 0
         let height = rows.map(\.height).reduce(0, +) + lineSpacing * CGFloat(max(0, rows.count - 1))
         return CGSize(width: centered ? (proposal.width ?? width) : width, height: height)
@@ -63,7 +70,7 @@ struct HzFlow: Layout {
         for row in arrange(bounds.width, subviews) {
             var x = bounds.minX + (centered ? (bounds.width - row.width) / 2 : 0)
             for index in row.items {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = Self.size(of: subviews[index], within: bounds.width)
                 subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: .init(size))
                 x += size.width + spacing
             }
@@ -71,12 +78,19 @@ struct HzFlow: Layout {
         }
     }
 
+    /// The child's own size, or, when that is wider than the line, its size at the line's width.
+    private static func size(of subview: LayoutSubview, within limit: CGFloat) -> CGSize {
+        let ideal = subview.sizeThatFits(.unspecified)
+        guard limit.isFinite, ideal.width > limit else { return ideal }
+        return subview.sizeThatFits(ProposedViewSize(width: limit, height: nil))
+    }
+
     private struct Row { var items: [Int] = [], width: CGFloat = 0, height: CGFloat = 0 }
 
     private func arrange(_ limit: CGFloat, _ subviews: Subviews) -> [Row] {
         var rows: [Row] = [], row = Row()
         for (index, subview) in subviews.enumerated() {
-            let size = subview.sizeThatFits(.unspecified)
+            let size = Self.size(of: subview, within: limit)
             if !row.items.isEmpty, row.width + spacing + size.width > limit {
                 rows.append(row)
                 row = Row()

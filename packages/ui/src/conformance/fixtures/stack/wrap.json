@@ -58,8 +58,5 @@
 			}
 		]
 	},
-	"frame": "sidebar",
-	"pending": {
-		"ios": "S1"
-	}
+	"frame": "sidebar"
 }

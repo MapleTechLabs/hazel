@@ -1,0 +1,99 @@
+{
+	"about": "A queue's filter bar (customers `filterBar`): a wrapping row of search, an applied filter and `+ Filter` inside a wrapping row, then the sort and grouping. On a phone the inner row wraps within the screen; nothing lays out wider than it.",
+	"root": {
+		"tag": "stack",
+		"props": {
+			"axis": "horizontal",
+			"density": "compact",
+			"align": "center",
+			"wrap": true
+		},
+		"children": [
+			{
+				"tag": "stack",
+				"props": {
+					"axis": "horizontal",
+					"density": "compact",
+					"align": "center",
+					"wrap": true
+				},
+				"children": [
+					{
+						"tag": "searchField",
+						"props": {
+							"placeholder": "Search accounts...",
+							"width": "regular"
+						},
+						"events": ["change"]
+					},
+					{
+						"tag": "button",
+						"props": {
+							"label": "Mine or unowned",
+							"detail": "Owner is",
+							"variant": "filter",
+							"size": "toolbar",
+							"removable": true
+						},
+						"events": ["press", "remove"]
+					},
+					{
+						"tag": "button",
+						"props": {
+							"label": "Filter",
+							"icon": "plus",
+							"variant": "dashed",
+							"size": "toolbar"
+						},
+						"events": ["press"]
+					}
+				]
+			},
+			{
+				"tag": "spacer"
+			},
+			{
+				"tag": "stack",
+				"props": {
+					"axis": "horizontal",
+					"density": "cozy",
+					"align": "center"
+				},
+				"children": [
+					{
+						"tag": "button",
+						"props": {
+							"label": "Priority",
+							"detail": "Sort",
+							"trailingIcon": "chevron-down",
+							"variant": "ghost",
+							"size": "toolbar"
+						},
+						"events": ["press"]
+					},
+					{
+						"tag": "choiceGroup",
+						"props": {
+							"label": "Group the queue by",
+							"labelHidden": true,
+							"style": "segmented",
+							"options": [
+								{
+									"value": "signals",
+									"label": "Signals"
+								},
+								{
+									"value": "accounts",
+									"label": "Accounts"
+								}
+							],
+							"selected": ["signals"]
+						},
+						"events": ["change"]
+					}
+				]
+			}
+		]
+	},
+	"frame": "screen"
+}

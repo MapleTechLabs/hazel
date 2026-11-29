@@ -1,0 +1,58 @@
+{
+	"about": "A page header row (customers list): the title and its line, a spacer, a caption and a button. Too narrow for all of it, the copy wraps between words and never below its widest word (`min-width: auto`): `Customers` stays whole.",
+	"root": {
+		"tag": "stack",
+		"props": {
+			"axis": "horizontal",
+			"align": "start",
+			"density": "compact"
+		},
+		"children": [
+			{
+				"tag": "stack",
+				"props": {
+					"density": "none"
+				},
+				"children": [
+					{
+						"tag": "heading",
+						"props": {
+							"level": "1"
+						},
+						"children": ["Customers"]
+					},
+					{
+						"tag": "text",
+						"props": {
+							"role": "label",
+							"tone": "muted"
+						},
+						"children": ["221 accounts in Current customers, worth $97,236 MRR."]
+					}
+				]
+			},
+			{
+				"tag": "spacer"
+			},
+			{
+				"tag": "text",
+				"props": {
+					"role": "caption",
+					"tone": "muted"
+				},
+				"children": ["Synced 19d ago"]
+			},
+			{
+				"tag": "button",
+				"props": {
+					"label": "Export CSV",
+					"icon": "download",
+					"variant": "outline",
+					"size": "small"
+				},
+				"events": ["press"]
+			}
+		]
+	},
+	"frame": "screen"
+}

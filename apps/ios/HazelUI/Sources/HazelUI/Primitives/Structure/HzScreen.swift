@@ -53,15 +53,17 @@ struct HzScreen: View {
                     }
                     // An empty slot is no item: the system would draw an empty glass capsule.
                     // The web's ink for the bar's glyphs (`fg`), not the system's accent tint.
+                    // A `ToolbarItem` draws one view: the leading slot's children go in one row (the
+                    // recipe's toolbar gap), or all but the first would be dropped. At its natural
+                    // width: a bar item is offered none of its own (a row would collapse).
                     if let lead {
-                        // Its natural width: a bar item is offered none of its own (a row would collapse).
                         ToolbarItem(placement: .topBarLeading) {
-                            ChildrenView(tree: tree, node: lead).tint(.primary).fixedSize(horizontal: true, vertical: false)
-                                .environment(\.hzBarItem, true)
+                            BarRow(tree: tree, slot: lead, sizeClass: sizeClass)
                         }
                     }
                     if let tools = tree.slot("toolbar", of: node), !tools.children.isEmpty {
-                        ToolbarItem(placement: .topBarTrailing) {
+                        // Each tool its own bar item, laid out (and shared out) by the system.
+                        ToolbarItemGroup(placement: .topBarTrailing) {
                             ChildrenView(tree: tree, node: tools).tint(.primary).environment(\.hzBarItem, true)
                         }
                     }
@@ -77,6 +79,22 @@ struct HzScreen: View {
             }
             .background(root.background?.color ?? .clear)
         }
+    }
+}
+
+/// A navigation bar slot's children as one bar item: a row at its natural width, in the web's ink.
+private struct BarRow: View {
+    let tree: Tree
+    let slot: Node
+    let sizeClass: HazelTheme.SizeClass
+
+    var body: some View {
+        let toolbar = HazelTheme.Recipes.screen.style(part: "toolbar", sizeClass: sizeClass)
+        HStack(spacing: toolbar.gap ?? 0) { ChildrenView(tree: tree, node: slot) }
+            .tint(.primary)
+            .fixedSize(horizontal: true, vertical: false)
+            .environment(\.hzBarItem, true)
+            .environment(\.hzInRow, true)
     }
 }
 
@@ -197,7 +215,8 @@ private struct ScreenContent: View {
             .padding(.vertical, centered ? root.paddingY ?? 0 : 0)
             .padding(.vertical, fills ? 0 : style.paddingY ?? 0)
             .padding(.bottom, reserve)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            // The screen's width, whatever a row inside asks for (`hzFillWidth`).
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
         Group {
             if scrolls {
                 column.frame(maxHeight: .infinity, alignment: .top)

@@ -33,10 +33,12 @@ struct HzDialog: View {
         } else {
             Color.clear.frame(width: 0, height: 0)
                 .sheet(isPresented: overlayDismissBinding(tree, node, node[prop: "open"]?.bool == true)) {
-                    DialogBody(tree: tree, node: node, sizeClass: sizeClass)
-                        .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
-                        .presentationSizing(.form.fitted(horizontal: false, vertical: true))
-                        .presentationBackground(HazelTheme.Colors.bg.color)
+                    FittedSheet(compact: sizeClass == .compact) {
+                        DialogBody(tree: tree, node: node, sizeClass: sizeClass)
+                            .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
+                    }
+                    .presentationSizing(.form.fitted(horizontal: false, vertical: true))
+                    .presentationBackground(HazelTheme.Colors.bg.color)
                 }
         }
     }
@@ -63,6 +65,28 @@ struct HzDialog: View {
                 .alert(title, isPresented: isPresented) { actions } message: {
                     if let message { Text(message) }
                 }
+        }
+    }
+}
+
+/// The form sheet's height. `presentationSizing(.form.fitted)` fits it on a wide screen only; on a
+/// phone the sheet would fill the screen around a short form, so it gets a detent at the content's
+/// measured height (the system caps it at the large one) and scrolls what does not fit.
+private struct FittedSheet<Content: View>: View {
+    let compact: Bool
+    @ViewBuilder let content: Content
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        if compact {
+            ScrollView {
+                content.onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .presentationDetents(height > 0 ? [.height(height)] : [.large])
+            .presentationDragIndicator(.visible)
+        } else {
+            content
         }
     }
 }
