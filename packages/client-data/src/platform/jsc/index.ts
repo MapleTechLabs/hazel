@@ -46,19 +46,17 @@ export const SocketsJsc = Layer.succeed(Sockets, { WebSocket: NativeWebSocket })
 export const ConnectivityJsc = Layer.sync(Connectivity, () => {
 	const { connectivity } = nativeBridge()
 	const onActive = connectivity.onActive
+	const subscribeOnline = (listener: () => void) => {
+		const id = connectivity.onOnline(listener)
+		return () => connectivity.off(id)
+	}
+	if (onActive === undefined) return { subscribeOnline }
 	return {
-		subscribeOnline: (listener) => {
-			const id = connectivity.onOnline(listener)
+		subscribeOnline,
+		subscribeActive: (listener: () => void) => {
+			const id = onActive(listener)
 			return () => connectivity.off(id)
 		},
-		...(onActive === undefined
-			? {}
-			: {
-					subscribeActive: (listener: () => void) => {
-						const id = onActive(listener)
-						return () => connectivity.off(id)
-					},
-				}),
 	}
 })
 

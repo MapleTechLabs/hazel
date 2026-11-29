@@ -42,19 +42,22 @@ export const unionSources = (...sets: ReadonlyArray<SourceSet>): SourceSet => ({
 })
 
 export const makeSync = (deps: SyncDeps) => {
-	const hubConfig: SyncHubConfig = {
+	const baseConfig: SyncHubConfig = {
 		baseUrl: deps.baseUrl,
 		getToken: deps.getToken,
 		invalidateToken: deps.invalidateToken,
 		WebSocket: deps.WebSocket,
 		subscribeOnline: deps.subscribeOnline,
-		...(deps.subscribeActive === undefined ? {} : { subscribeActive: deps.subscribeActive }),
 		// One socket for every source: a browser opens WebSockets to a host one handshake at a time,
 		// so a socket per org made a load wait one handshake per org, in turn.
 		multiplex: true,
 		// Going back to a channel within this keeps its rows and live stream: no new snapshot.
 		releaseGraceMs: 3 * 60_000,
 	}
+	const hubConfig: SyncHubConfig =
+		deps.subscribeActive === undefined
+			? baseConfig
+			: { ...baseConfig, subscribeActive: deps.subscribeActive }
 
 	// A channel opened again later shows its last state while its source answers.
 	const syncHub = new SyncHub(
