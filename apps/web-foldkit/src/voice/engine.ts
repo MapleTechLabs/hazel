@@ -196,14 +196,22 @@ const joinLiveKit = async (
 		element.hidden = true
 		document.body.appendChild(element)
 		players.add(element)
-		// LiveKit's gain starts at 1 and eases to `level`: a peer saved quieter (or muted) stays
-		// silent until it got there, so its first sound is already at its volume.
+		// LiveKit's gain starts at 1 and eases to `level` on the audio context's clock: a peer saved
+		// quieter (or muted) stays silent until it got there, so its first sound is at its volume. The
+		// clock stands still while the context is suspended (sound held back), so the settling time
+		// only starts once it runs.
 		if (level !== 1) {
 			const source = track.mediaStreamTrack
 			source.enabled = false
-			setTimeout(() => {
-				source.enabled = true
-			}, GAIN_SETTLE_MS)
+			const settle = () => {
+				if (context.state !== "running") return
+				context.removeEventListener("statechange", settle)
+				setTimeout(() => {
+					source.enabled = true
+				}, GAIN_SETTLE_MS)
+			}
+			context.addEventListener("statechange", settle)
+			settle()
 		}
 	})
 		.on(RoomEvent.AudioPlaybackStatusChanged, watchPlayback)
