@@ -57,10 +57,13 @@ struct HzScreen: View {
                         // Its natural width: a bar item is offered none of its own (a row would collapse).
                         ToolbarItem(placement: .topBarLeading) {
                             ChildrenView(tree: tree, node: lead).tint(.primary).fixedSize(horizontal: true, vertical: false)
+                                .environment(\.hzBarItem, true)
                         }
                     }
                     if let tools = tree.slot("toolbar", of: node), !tools.children.isEmpty {
-                        ToolbarItem(placement: .topBarTrailing) { ChildrenView(tree: tree, node: tools).tint(.primary) }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            ChildrenView(tree: tree, node: tools).tint(.primary).environment(\.hzBarItem, true)
+                        }
                     }
                 }
         } else {
@@ -161,6 +164,11 @@ private struct ScreenContent: View {
     /// the system bar's title, or a centred screen's card heading.
     var heading: ScreenHeading.Kind = .none
 
+    /// The floating composer's height, which the chat list under it insets its bottom by.
+    @State private var composerHeight: CGFloat = 0
+    /// The software keyboard is up: the floating composer keeps a gap above it.
+    @State private var keyboardUp = false
+
     var body: some View {
         // Only a centred screen reads its surface here: the others keep the base's content (as before).
         let options = heading == .card ? ["surface": "centered"] : [:]
@@ -168,7 +176,13 @@ private struct ScreenContent: View {
         let root = HazelTheme.Recipes.screen.style(options: options, sizeClass: sizeClass)
         // `fill`: the content has the whole height and scrolls itself.
         let fills = node[prop: "fill"]?.bool == true
-        let scrolls = fills || tree.content(of: node).contains { $0.tag == "hz:list" || $0.tag == "hz:scroll" }
+        let content = tree.content(of: node)
+        let scrolls = fills || content.contains { $0.tag == "hz:list" || $0.tag == "hz:scroll" }
+        // A chat (a filled screen ending in its composer): the list takes the whole height and the
+        // composer floats over its bottom edge in Liquid Glass, the rows scrolling on under it.
+        let composer = fills && content.count > 1 ? content.last.flatMap { last in
+            Self.holdsComposer(last, in: tree) ? last : nil
+        } : nil
         // As the web's sticky slot after the last row: 16pt, the 56pt action, then the content's padding.
         let floating = tree.slot("floatingAction", of: node) != nil
         let reserve = floating ? (HazelTheme.space["4"] ?? 0) + (HazelTheme.space["14"] ?? 0) : 0
@@ -176,7 +190,7 @@ private struct ScreenContent: View {
         let centered = heading == .card
         let column = VStack(alignment: .leading, spacing: 0) {
             ScreenHeading(tree: tree, node: node, sizeClass: sizeClass, kind: heading)
-            ScreenChildren(tree: tree, node: node, margin: centered ? 0 : nil)
+            ScreenChildren(tree: tree, node: node, margin: centered ? 0 : nil, except: composer?.id)
         }
             .padding(.horizontal, centered ? root.paddingX ?? 0 : 0)
             .padding(.vertical, centered ? root.paddingY ?? 0 : 0)
@@ -185,7 +199,27 @@ private struct ScreenContent: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
         Group {
             if scrolls {
-                column.frame(maxHeight: .infinity, alignment: .top).environment(\.hzScreenFills, fills)
+                column.frame(maxHeight: .infinity, alignment: .top)
+                    .environment(\.hzListBottomInset, composer == nil ? 0 : composerHeight)
+                    .overlay(alignment: .bottom) {
+                        if let composer {
+                            // Closer to the edges than the rows (8pt), 8pt clear of the keyboard, and
+                            // without it 8pt into the home indicator's inset (the full inset reads as a gap).
+                            let lift = HazelTheme.space["2"] ?? 0
+                            NodeView(tree: tree, node: composer)
+                                .padding(.horizontal, ScreenChildren.bleeds(composer) ? 0 : lift)
+                                .padding(.bottom, keyboardUp ? lift : -lift)
+                                .environment(\.hzFloatingComposer, true)
+                                .onGeometryChange(for: CGFloat.self, of: \.size.height) { composerHeight = $0 }
+                        }
+                    }
+                    .environment(\.hzScreenFills, fills)
+                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                        keyboardUp = true
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                        keyboardUp = false
+                    }
             } else {
                 ScrollViewReader { proxy in
                     ScrollView { column }.environment(\.hzScrollProxy, proxy)
@@ -195,6 +229,11 @@ private struct ScreenContent: View {
         .overlay(alignment: .bottomTrailing) {
             FloatingAction(tree: tree, node: node).padding(.bottom, style.paddingY ?? 0)
         }
+    }
+
+    /// Whether `node` is, or holds, a `composer`.
+    static func holdsComposer(_ node: Node, in tree: Tree) -> Bool {
+        node.tag == "hz:composer" || tree.content(of: node).contains { holdsComposer($0, in: tree) }
     }
 }
 
@@ -206,6 +245,8 @@ private struct ScreenChildren: View {
     let node: Node
     /// The side margin of a child that does not bleed; nil is the screen's (`screen-margins`).
     var margin: CGFloat? = nil
+    /// A child drawn elsewhere (a chat's floating composer).
+    var except: NodeId? = nil
 
     static let fullBleed: Set<String> = [
         "hz:section", "hz:item", "hz:list", "hz:listDivider", "hz:scroll", "hz:peopleStrip", "hz:divider", "hz:ext",
@@ -219,7 +260,7 @@ private struct ScreenChildren: View {
         let _ = RenderCounter.recordList(node.id)
         let margin = margin ?? HazelTheme.space["4"] ?? 0
         ForEach(node.children, id: \.self) { id in
-            if let child = tree.node(id), child.tag != "hz:slot" {
+            if id != except, let child = tree.node(id), child.tag != "hz:slot" {
                 NodeView(tree: tree, node: child)
                     .padding(.horizontal, Self.bleeds(child) ? 0 : margin)
             }

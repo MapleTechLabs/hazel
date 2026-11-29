@@ -8,6 +8,7 @@ import { ensureSheet, fire, isPlainClick, listens, textOf } from "../list/runtim
 interface Crumb {
 	readonly label: string
 	readonly href?: string
+	readonly icon?: string
 }
 
 // SAFETY: the host only passes `crumbs` that decoded as `Content.Crumb` arrays (`spec.ts`).
@@ -57,6 +58,12 @@ ${HEADER} > [data-hz-part="crumbs"] > a[data-hz-part="crumb"]:hover { color: var
 ${HEADER} > [data-hz-part="crumbs"] > a[data-hz-part="crumb"]:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: 1px; }
 ${HEADER} > [data-hz-part="crumbs"] > [aria-current="page"] { color: var(--hz-color-fg); font-weight: var(--hz-weight-strong); }
 ${HEADER} > [data-hz-part="crumbs"] > [data-hz-part="crumbSeparator"] > svg { display: block; width: 100%; height: 100%; }
+${HEADER} [data-hz-part="crumbIcon"], ${HEADER} > [data-hz-part="title"] > [data-hz-part="titleIcon"] {
+	display: inline-block; flex-shrink: 0; width: var(--hz-space-4); height: var(--hz-space-4); color: var(--hz-color-muted-fg);
+}
+${HEADER} [data-hz-part="crumbIcon"] > svg, ${HEADER} [data-hz-part="titleIcon"] > svg { display: block; width: 100%; height: 100%; }
+${HEADER} [data-hz-part="crumbIcon"], ${HEADER} > [data-hz-part="title"] > [data-hz-part="titleIcon"] { vertical-align: -0.1875em; margin-inline-end: var(--hz-space-1_5); }
+${HEADER} > [data-hz-part="title"] > [data-hz-part="titleIcon"][hidden], ${HEADER} > [data-hz-part="crumbs"] > [data-hz-part="crumbSeparator"][data-trailing] { display: none; }
 ${CONTENT} > [data-hz-slot="meta"] { position: absolute; z-index: 11; }
 ${ROOT}[data-toolbar] > [data-hz-part="header"] {
 	padding-inline-end: calc(var(--hz-screen-toolbar) + var(--hz-space-4) + var(--hz-space-2));
@@ -64,6 +71,24 @@ ${ROOT}[data-toolbar] > [data-hz-part="header"] {
 ${ROOT}[data-bar-leading] > [data-hz-part="header"] {
 	padding-inline-start: calc(var(--hz-screen-bar-leading) + var(--hz-space-4) + var(--hz-space-2));
 }
+`
+
+// `inlineCrumbs` (a thread's `# general › Thread`): the crumbs, a trailing chevron and the title share
+// one row, the title at the crumbs' 14/20, so the bar stays its one-row 56px. The crumbs keep their
+// width (up to 256px, then the last crumb ellipsizes) and the title gives way first.
+const INLINE = `${ROOT}[data-inline-crumbs] > header[data-hz-part="header"]`
+const inlineCss = `
+${INLINE} {
+	grid-template-columns: auto max-content minmax(0, max-content) auto minmax(0, 1fr);
+	grid-template-areas: "back crumbs title meta ." "back subtitle subtitle subtitle subtitle";
+}
+${ROOT}[data-inline-crumbs]:not([data-back]) > header[data-hz-part="header"] {
+	grid-template-columns: max-content minmax(0, max-content) auto minmax(0, 1fr);
+	grid-template-areas: "crumbs title meta ." "subtitle subtitle subtitle subtitle";
+}
+${INLINE} > [data-hz-part="crumbs"] { margin-bottom: 0; max-width: var(--hz-space-64); }
+${INLINE} > [data-hz-part="crumbs"] > [data-hz-part="crumbSeparator"][data-trailing] { display: block; }
+${INLINE} > [data-hz-part="title"] { font-size: var(--hz-text-label-size); line-height: var(--hz-text-label-leading); letter-spacing: normal; }
 `
 
 // `centered` (`auth/layout.ts` `authShell`): one column at the compact size; from the regular size
@@ -119,6 +144,7 @@ ${ROOT}[data-surface="detail"] > header[data-hz-part="header"] { flex-shrink: 0;
 ${ROOT}[data-surface="detail"] > [data-hz-part="header"] > [data-hz-part="back"] > svg { transform: none; }
 ${ROOT}[data-surface="detail"] > [data-hz-part="content"] { min-height: 0; }
 ${headingCss}
+${inlineCss}
 ${centeredCss}
 ${floatingCss}
 `
@@ -136,6 +162,11 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 	crumbs.setAttribute("aria-label", "Breadcrumb")
 	crumbs.hidden = true
 	const title = part(document, "h1", "title")
+	const titleIcon = part(document, "span", "titleIcon")
+	titleIcon.setAttribute("aria-hidden", "true")
+	titleIcon.hidden = true
+	const titleText = part(document, "span", "titleText")
+	title.append(titleIcon, titleText)
 	const metaRoom = part(document, "span", "metaRoom")
 	metaRoom.setAttribute("aria-hidden", "true")
 	metaRoom.hidden = true
@@ -199,6 +230,12 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 				separator.innerHTML = svg("chevron-right")
 				const link = part(document, crumb.href === undefined ? "span" : "a", "crumb")
 				link.textContent = crumb.label
+				if (crumb.icon !== undefined) {
+					const icon = part(document, "span", "crumbIcon")
+					icon.setAttribute("aria-hidden", "true")
+					icon.innerHTML = svg(crumb.icon)
+					link.prepend(icon)
+				}
 				if (crumb.href === undefined) link.setAttribute("aria-current", "page")
 				else {
 					link.setAttribute("href", crumb.href)
@@ -212,6 +249,14 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 				return index === 0 ? [link] : [separator, link]
 			}),
 		)
+		// The chevron between the last crumb and the title, drawn only with `inlineCrumbs`.
+		if (list.length > 0) {
+			const trailing = part(document, "span", "crumbSeparator")
+			trailing.setAttribute("aria-hidden", "true")
+			trailing.setAttribute("data-trailing", "")
+			trailing.innerHTML = svg("chevron-right")
+			crumbs.append(trailing)
+		}
 		place()
 	}
 
@@ -220,7 +265,11 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 		outer: node,
 		content,
 		set: (name, value) => {
-			if (name === "title") title.textContent = textOf(value)
+			if (name === "title") titleText.textContent = textOf(value)
+			else if (name === "titleIcon") {
+				titleIcon.hidden = typeof value !== "string"
+				titleIcon.innerHTML = typeof value === "string" ? svg(value) : ""
+			} else if (name === "inlineCrumbs") flag(node, "inline-crumbs", value)
 			else if (name === "subtitle") subtitle.textContent = textOf(value)
 			else if (name === "crumbs") drawCrumbs(crumbsOf(value))
 			else if (name === "surface") {

@@ -401,6 +401,28 @@ describe("MessageList", () => {
 		}),
 	)
 
+	it.effect("a thread's starter reacts in its parent channel and opens its author's card", () =>
+		Effect.gen(function* () {
+			const parentId = ChannelId.make("00000005-0000-4000-8000-000000000002")
+			const starter = message(99, grace, NOW - 60 * MINUTE, { channelId: parentId })
+			const s = yield* Story.make(MessageList, { ...props, starterId: starter.id })
+			s.send(MessageListMessage.UpdatedStarter({ message: starter }))
+				.send(MessageListMessage.PressedReaction({ id: starter.id, emoji: "👍" }))
+				.expectExact(
+					ToggleReaction.make({
+						messageId: starter.id,
+						channelId: parentId,
+						userId: ada,
+						emoji: "👍",
+					}),
+				)
+			s.resolve(ToggleReaction, MessageListMessage.CompletedCommand()).send(
+				MessageListMessage.PressedAuthor({ id: starter.id }),
+			)
+			assert.strictEqual(s.model.profile?.userId, grace)
+		}),
+	)
+
 	it("the first window waits for the lookups that size its rows, in whichever order they answer", () => {
 		const page = window(3)
 		const messages = MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page })

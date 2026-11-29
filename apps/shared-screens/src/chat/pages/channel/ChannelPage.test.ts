@@ -232,6 +232,21 @@ describe("the keys and typing", () => {
 			s.resolve(AskList, M.CompletedCommand()).resolve(AskList, M.CompletedCommand())
 		}),
 	)
+
+	it.effect("a send in the thread scrolls the thread's list to the end and reads it", () =>
+		Effect.gen(function* () {
+			const s = yield* opened()
+			s.send(
+				M.ReceivedEvent({
+					event: { _tag: "Composer", notice: { _tag: "Sent", channelId: threadId } },
+				}),
+			).expectExact(
+				AskList.make({ channelId: threadId, command: { _tag: "MarkRead" } }),
+				AskList.make({ channelId: threadId, command: { _tag: "ScrollToEnd" } }),
+			)
+			s.resolve(AskList, M.CompletedCommand()).resolve(AskList, M.CompletedCommand())
+		}),
+	)
 })
 
 describe("the page's overlays", () => {

@@ -38,7 +38,12 @@ const Partner = Schema.Struct({
 type Partner = typeof Partner.Type
 
 export const ChannelScreenMessage = UiSchema.TaggedEnum({
-	UpdatedChannel: { name: Schema.String, kind: Schema.String, icon: Schema.NullOr(Schema.String) },
+	UpdatedChannel: {
+		name: Schema.String,
+		kind: Schema.String,
+		icon: Schema.NullOr(Schema.String),
+		parentChannelId: Schema.NullOr(ChannelId),
+	},
 	UpdatedMembers: { count: Schema.Finite, partner: Schema.NullOr(Partner) },
 })
 export type ChannelScreenMessage = typeof ChannelScreenMessage.Type
@@ -48,6 +53,8 @@ export const ChannelScreenModel = Schema.Struct({
 	name: Schema.NullOr(Schema.String),
 	kind: Schema.String,
 	icon: Schema.NullOr(Schema.String),
+	/** A thread's channel. */
+	parentChannelId: Schema.NullOr(ChannelId),
 	members: Schema.Finite,
 	partner: Schema.NullOr(Partner),
 })
@@ -56,6 +63,7 @@ interface ChannelRow {
 	readonly name: string
 	readonly type: string
 	readonly icon?: string | null
+	readonly parentChannelId?: ChannelId | null
 }
 
 interface MemberRow {
@@ -115,7 +123,12 @@ const channelStream = (channelId: ChannelId) =>
 	).pipe(
 		Stream.filter((row): row is ChannelRow => row !== undefined),
 		Stream.map((row) =>
-			ChannelScreenMessage.UpdatedChannel({ name: row.name, kind: row.type, icon: row.icon ?? null }),
+			ChannelScreenMessage.UpdatedChannel({
+				name: row.name,
+				kind: row.type,
+				icon: row.icon ?? null,
+				parentChannelId: row.parentChannelId ?? null,
+			}),
 		),
 	)
 
@@ -129,9 +142,22 @@ export const ChannelScreen = Hazel.component({
 	model: ChannelScreenModel,
 	message: ChannelScreenMessage,
 }).make({
-	init: () => ({ name: null, kind: "public", icon: null, members: 0, partner: null }),
+	init: () => ({
+		name: null,
+		kind: "public",
+		icon: null,
+		parentChannelId: null,
+		members: 0,
+		partner: null,
+	}),
 	update: {
-		UpdatedChannel: ($, { name, kind, icon }) => ({ ...$.model, name, kind, icon }),
+		UpdatedChannel: ($, { name, kind, icon, parentChannelId }) => ({
+			...$.model,
+			name,
+			kind,
+			icon,
+			parentChannelId,
+		}),
 		UpdatedMembers: ($, { count, partner }) => ({ ...$.model, members: count, partner }),
 	},
 	subscriptions: ({ props }) => [
@@ -143,6 +169,8 @@ export const ChannelScreen = Hazel.component({
 	view: (h, model) => {
 		const { props } = h
 		const isChannel = model.kind === "public" || model.kind === "private"
+		// A channel's or a thread's bubble opens its menu (a thread's is the thread's own).
+		const hasMenu = isChannel || model.kind === "thread"
 		const partner = model.kind === "single" ? model.partner : null
 		// Slack's bubble: a channel's glyph, name and members (its menu), or the DM's person (their profile).
 		const bubble =
@@ -163,7 +191,7 @@ export const ChannelScreen = Hazel.component({
 							.href(
 								hrefOf(AppRoute.Profile({ orgSlug: props.orgSlug, userId: partner.userId })),
 							)
-					: isChannel
+					: hasMenu
 						? ChannelMenu(h, {
 								key: props.channelId,
 								props: {
@@ -173,6 +201,7 @@ export const ChannelScreen = Hazel.component({
 									name: model.name,
 									kind: model.kind,
 									icon: model.icon,
+									parentChannelId: model.parentChannelId,
 									members: model.members,
 									nowMs: props.nowMs,
 								},

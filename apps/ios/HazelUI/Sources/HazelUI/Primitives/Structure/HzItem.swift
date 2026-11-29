@@ -47,11 +47,14 @@ struct HzItem: View {
     }
 
     /// A press the view handles goes to the Model; with none, an `href` opens (as `hz:link`), which
-    /// the app routes (its own paths into its screens, others to the system).
+    /// the app routes (its own paths into its screens, others to the system). Either plays the
+    /// selection haptic first, as opening a chat from the list did in the hybrid app.
     private func press() {
         if tree.handles(node.id, "press") {
+            UISelectionFeedbackGenerator().selectionChanged()
             tree.fire(node.id, "press")
         } else if let href = node[prop: "href"]?.string, let url = URL(string: href) {
+            UISelectionFeedbackGenerator().selectionChanged()
             openURL(url)
         }
     }

@@ -1,0 +1,46 @@
+{
+	"about": "A thread's header (`chat/header/ChannelHeader.ts`): the parent channel crumb, a chevron and the thread's marked title on one 56px row (`inlineCrumbs`).",
+	"root": {
+		"tag": "screen",
+		"props": {
+			"title": "can i has alchemy instruction here? smol",
+			"surface": "page",
+			"inlineCrumbs": true,
+			"titleIcon": "thread",
+			"crumbs": [
+				{
+					"label": "jobflow-maple",
+					"href": "#jobflow-maple",
+					"icon": "hashtag"
+				}
+			]
+		},
+		"events": ["crumb"],
+		"slots": [
+			{
+				"name": "toolbar",
+				"children": [
+					{
+						"tag": "button",
+						"props": {
+							"label": "Notifications",
+							"icon": "bell",
+							"iconOnly": true,
+							"variant": "ghost",
+							"size": "small"
+						}
+					}
+				]
+			}
+		],
+		"children": [
+			{
+				"tag": "text",
+				"children": ["Replies"],
+				"props": {
+					"tone": "muted"
+				}
+			}
+		]
+	}
+}
