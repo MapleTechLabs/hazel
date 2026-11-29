@@ -40,7 +40,14 @@
 		"apps/ios": {
 			// The JavaScriptCore bundles (`build:effect-ui`, `build:effect-ui:live`, `build:hazel`) and the
 			// build scripts.
-			"entry": ["effect-ui/entry.ts", "effect-ui/live-entry.ts", "script/entry.ts", "scripts/**/*.ts"],
+			// `fixture/pages/*.ts` load by name in `scripts/fixture-backend.ts --page <id>`.
+			"entry": [
+				"effect-ui/entry.ts",
+				"effect-ui/live-entry.ts",
+				"script/entry.ts",
+				"scripts/**/*.ts",
+				"fixture/pages/*.ts"
+			],
 			// `export-icons.ts` rasterizes through Xcode's `swift`, a system tool, not a package.
 			"ignoreBinaries": ["swift"]
 		},

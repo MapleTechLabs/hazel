@@ -128,7 +128,9 @@ extension View {
     }
 
     private func hzBox<Outline: InsettableShape>(_ style: HazelTheme.Style, _ shape: Outline) -> some View {
-        padding(.horizontal, style.paddingX ?? 0)
+        // `paddingStart` overrides the leading half of `paddingX`, as CSS's `pl-*` after `px-*`.
+        padding(.leading, style.paddingStart ?? style.paddingX ?? 0)
+            .padding(.trailing, style.paddingX ?? 0)
             .padding(.vertical, style.paddingY ?? 0)
             .frame(minWidth: style.minWidth, minHeight: style.minHeight)
             .frame(maxWidth: style.fill == true ? .infinity : nil, alignment: .leading)

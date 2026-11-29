@@ -52,12 +52,14 @@ struct HzScroll: View {
             VStack(alignment: .leading, spacing: 0) {
                 Color.clear.frame(width: 0, height: 0).id(Self.start)
                 VStack(alignment: .leading, spacing: 0) {
-                    ChildrenView(tree: tree, node: node).frame(maxWidth: .infinity, alignment: .leading)
+                    ChildrenView(tree: tree, node: node).frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 }
                 .hzInset(style)
                 Color.clear.frame(width: 0, height: 0).id(Self.end)
             }
             .environment(\.hzInRow, false)
+            // The scroll's width: a row too wide for it overflows on its own, the gutter stays (`hzFillWidth`).
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
     }
 }

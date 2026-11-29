@@ -1,5 +1,4 @@
 import type {
-	ColorExpr,
 	Declarations,
 	Layer,
 	Keyframe,
@@ -25,32 +24,13 @@ import {
 	textRoles,
 	textTones,
 } from "../src/style/schema.ts"
-import { mixOklab, parseColor, type Rgba, toHex, transparent } from "./color.ts"
+import { parseColor, type Rgba, toHex } from "../src/style/color.ts"
+import { colorResolver, DEFAULT_THEME_CUSTOMIZATION, resolveTheme } from "../src/theme.ts"
 import { MONO_ROLE } from "./css.ts"
 
 /** Writes `Theme.swift`: the same tokens with colours resolved to sRGB, and the recipes as layers. */
 
-type Theme = "light" | "dark"
-
-const resolver = (tokens: Tokens) => {
-	const resolve = (expr: ColorExpr, theme: Theme): Rgba => {
-		if ("literal" in expr) return parseColor(expr.literal)
-		if ("ref" in expr) {
-			if (expr.ref.startsWith("palette.")) {
-				const value = tokens.palette[expr.ref.slice(8)]
-				if (value === undefined) throw new Error(`Unknown palette step ${expr.ref}`)
-				return parseColor(value)
-			}
-			const role = tokens.color[expr.ref]
-			if (role === undefined) throw new Error(`Unknown colour role ${expr.ref}`)
-			return resolve(role[theme], theme)
-		}
-		if ("mix" in expr)
-			return mixOklab(resolve(expr.mix[0], theme), expr.mix[1], resolve(expr.mix[2], theme))
-		return mixOklab(resolve(expr.alpha[0], theme), expr.alpha[1] * 100, transparent)
-	}
-	return resolve
-}
+const resolver = (tokens: Tokens) => colorResolver(tokens)
 
 const num = (value: number) => {
 	const rounded = Math.round(value * 1e6) / 1e6
@@ -101,7 +81,7 @@ export const generateSwift = (tokens: Tokens, recipes: ReadonlyArray<Recipe>): s
 		if (d.borderColor !== undefined) add("borderColor", colorField(d.borderColor))
 		if (d.borderWidth !== undefined)
 			add("borderWidth", d.borderWidth === "hairline" ? "1" : d.borderWidth === "thick" ? "2" : "0")
-		if (d.radius !== undefined) add("radius", num(tokens.radius[d.radius] ?? 0))
+		if (d.radius !== undefined) add("baseRadius", num(tokens.radius[d.radius] ?? 0))
 		if (d.ring !== undefined) add("ring", colorField(d.ring))
 		if (d.divider !== undefined) add("divider", colorField(d.divider))
 		if (d.paddingX !== undefined) add("paddingX", num(length(d.paddingX)))
@@ -142,7 +122,7 @@ export const generateSwift = (tokens: Tokens, recipes: ReadonlyArray<Recipe>): s
 		if (d.borderStyle !== undefined) add("borderStyle", `.${d.borderStyle}`)
 		if (d.tracking !== undefined) add("tracking", `.${d.tracking}`)
 		if (d.mono !== undefined) add("mono", String(d.mono))
-		if (d.radiusTop !== undefined) add("radiusTop", num(tokens.radius[d.radiusTop] ?? 0))
+		if (d.radiusTop !== undefined) add("baseRadiusTop", num(tokens.radius[d.radiusTop] ?? 0))
 		return `Style(${fields.join(", ")})`
 	}
 
@@ -247,10 +227,17 @@ export const generateSwift = (tokens: Tokens, recipes: ReadonlyArray<Recipe>): s
 		return out
 	}
 
+	const defaultTheme = resolveTheme(DEFAULT_THEME_CUSTOMIZATION, tokens)
+	// Swift's empty dictionary is `[:]`: the default theme may change no role (the tokens are its own).
+	const defaultPaletteEntries = Object.entries(defaultTheme.colors).map(
+		([name, c]) => `        ${str(name)}: Palette.Pair(light: ${rgba(c.light)}, dark: ${rgba(c.dark)}),`,
+	)
+	const defaultPaletteColors =
+		defaultPaletteEntries.length === 0 ? "[:]" : `[\n${defaultPaletteEntries.join("\n")}\n    ]`
 	const colorLines = Object.entries(tokens.color).map(([name, value]) => {
 		const light = resolve(value.light, "light")
 		const dark = resolve(value.dark, "dark")
-		return `        /// \`${name}\`: ${toHex(light)} / ${toHex(dark)}\n        public static let ${ident(name)} = ThemedColor(light: ${rgba(light)}, dark: ${rgba(dark)})`
+		return `        /// \`${name}\`: ${toHex(light)} / ${toHex(dark)}\n        public static let ${ident(name)} = ThemedColor(${str(name)}, light: ${rgba(light)}, dark: ${rgba(dark)})`
 	})
 
 	const recipeLines = recipes.map((recipe) => {
@@ -306,10 +293,27 @@ ${enumOf("State", [...dataStates, ...interactionStates])}
         public var uiColor: UIColor { UIColor(red: r, green: g, blue: b, alpha: a) }
     }
 
+    /// A colour per appearance. A token's (\`name\`) follows the app's theme (\`Runtime\`, its brand
+    /// colour and gray palette), else it is the generated value.
     public struct ThemedColor: Sendable, Equatable {
-        public let light: RGBA, dark: RGBA
+        public let name: String?
+        public let baseLight: RGBA, baseDark: RGBA
+        public init(light: RGBA, dark: RGBA) {
+            name = nil; baseLight = light; baseDark = dark
+        }
+        public init(_ name: String, light: RGBA, dark: RGBA) {
+            self.name = name; baseLight = light; baseDark = dark
+        }
+        /// Both appearances under the current theme, read once (a view that reads it redraws on a change).
+        public var resolved: (light: RGBA, dark: RGBA) {
+            guard let name, let themed = Runtime.color(name) else { return (baseLight, baseDark) }
+            return (themed.light, themed.dark)
+        }
+        public var light: RGBA { resolved.light }
+        public var dark: RGBA { resolved.dark }
         public var color: Color {
-            let light = light.uiColor, dark = dark.uiColor
+            let pair = resolved
+            let light = pair.light.uiColor, dark = pair.dark.uiColor
             return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
         }
     }
@@ -352,9 +356,14 @@ ${textLines.join("\n")}
     public static let space: [String: CGFloat] = [${Object.entries(tokens.space)
 		.map(([k, v]) => `${str(k)}: ${v}`)
 		.join(", ")}]
-    public static let radius: [String: CGFloat] = [${Object.entries(tokens.radius)
+    /// The radii at the default preset; \`radius\` scales them by the theme's (\`Runtime\`).
+    public static let baseRadius: [String: CGFloat] = [${Object.entries(tokens.radius)
 		.map(([k, v]) => `${str(k)}: ${v}`)
 		.join(", ")}]
+    public static var radius: [String: CGFloat] { Runtime.radii }
+    /// The default theme (\`DEFAULT_THEME_CUSTOMIZATION\`), resolved by \`packages/ui/src/theme.ts\`:
+    /// the roles it changes. The app installs it until the script hands over the user's.
+    public static let defaultPalette = Palette(radiusScale: ${num(defaultTheme.radiusScale)}, colors: ${defaultPaletteColors})
     /// Seconds.
     public static let duration: [String: Double] = [${Object.entries(tokens.duration)
 		.map(([k, v]) => `${str(k)}: ${num(v / 1000)}`)
@@ -382,7 +391,8 @@ ${Object.entries(tokens.shadow)
     public struct Style: Sendable {
         public var layout: Layout? = nil, align: Align? = nil, justify: Align? = nil
         public var background: ThemedColor? = nil, color: ThemedColor? = nil, borderColor: ThemedColor? = nil
-        public var borderWidth: CGFloat? = nil, radius: CGFloat? = nil
+        /// \`radius\` and \`radiusTop\` at the default preset; read them through \`radius\`, \`radiusTop\`.
+        public var borderWidth: CGFloat? = nil, baseRadius: CGFloat? = nil
         public var ring: ThemedColor? = nil, divider: ThemedColor? = nil
         public var paddingX: CGFloat? = nil, paddingY: CGFloat? = nil, paddingStart: CGFloat? = nil
         /// One edge over \`paddingY\` (a list header's \`pt-3\`).
@@ -407,7 +417,17 @@ ${Object.entries(tokens.shadow)
         /// The monospace family over \`text\` (\`font-mono\`).
         public var mono: Bool? = nil
         /// The two top corners over \`radius\`.
-        public var radiusTop: CGFloat? = nil
+        public var baseRadiusTop: CGFloat? = nil
+
+        /// The corner radius under the theme's radius preset.
+        public var radius: CGFloat? {
+            get { baseRadius.map(HazelTheme.scaledRadius) }
+            set { baseRadius = newValue.map(HazelTheme.unscaledRadius) }
+        }
+        public var radiusTop: CGFloat? {
+            get { baseRadiusTop.map(HazelTheme.scaledRadius) }
+            set { baseRadiusTop = newValue.map(HazelTheme.unscaledRadius) }
+        }
 
         /// \`other\`'s fields over these.
         public func merged(_ other: Style) -> Style {
@@ -415,7 +435,7 @@ ${Object.entries(tokens.shadow)
             out.layout = other.layout ?? layout; out.align = other.align ?? align; out.justify = other.justify ?? justify
             out.background = other.background ?? background; out.color = other.color ?? color
             out.borderColor = other.borderColor ?? borderColor; out.borderWidth = other.borderWidth ?? borderWidth
-            out.radius = other.radius ?? radius; out.paddingX = other.paddingX ?? paddingX
+            out.baseRadius = other.baseRadius ?? baseRadius; out.paddingX = other.paddingX ?? paddingX
             out.ring = other.ring ?? ring; out.divider = other.divider ?? divider; out.marginX = other.marginX ?? marginX
             out.wrap = other.wrap ?? wrap; out.fill = other.fill ?? fill; out.numeric = other.numeric ?? numeric
             out.paddingY = other.paddingY ?? paddingY; out.paddingStart = other.paddingStart ?? paddingStart
@@ -433,7 +453,7 @@ ${Object.entries(tokens.shadow)
             out.minWidth = other.minWidth ?? minWidth; out.transitionEase = other.transitionEase ?? transitionEase
             out.width = other.width ?? width; out.hidden = other.hidden ?? hidden
             out.borderStyle = other.borderStyle ?? borderStyle; out.tracking = other.tracking ?? tracking
-            out.mono = other.mono ?? mono; out.radiusTop = other.radiusTop ?? radiusTop
+            out.mono = other.mono ?? mono; out.baseRadiusTop = other.baseRadiusTop ?? baseRadiusTop
             return out
         }
     }

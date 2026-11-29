@@ -21,6 +21,35 @@ export interface ShellPush {
 	readonly signOut: (done: () => void) => void
 }
 
+/**
+ * The shell's notification sounds (`NotificationSounds`, `Shared/NotificationSounds.swift`): the
+ * settings it keeps (UserDefaults, read by the foreground push presentation too), and the previews.
+ */
+export interface ShellSounds {
+	/** The stored settings, as the JSON `setSettings` was last given; `null` before the first. */
+	readonly settings: () => string | null
+	/** Keeps the settings (JSON of `SoundSettings`); the next incoming push plays by them. */
+	readonly setSettings: (json: string) => void
+	/** Plays the chosen sound once at the chosen volume (ambient: the user's music keeps playing). */
+	readonly testSound: () => void
+	/** Posts a local test notification; `done(true)` once shown, `done(false)` when not permitted. */
+	readonly testNotification: (done: (shown: boolean) => void) => void
+}
+
+/**
+ * The shell's theme (`ThemeSettings`, `Hazel/ThemeSettings.swift`): the stored preference, and the way
+ * to apply one. The script resolves the tokens (`@hazel/ui/theme`); the shell only draws them.
+ */
+export interface ShellTheme {
+	/** The preference last applied, as JSON (`ThemePreference`); `null` before the first. */
+	readonly stored: () => string | null
+	/**
+	 * Applies and keeps a preference: its JSON, and the palette it resolves to as JSON
+	 * (`{ radiusScale, colors: { role: [lr, lg, lb, la, dr, dg, db, da] } }`, sRGB 0-1).
+	 */
+	readonly apply: (preference: string, palette: string) => void
+}
+
 export interface AppShell {
 	readonly server: ShellServer
 	/** Keeps another install's discovery JSON, or Hazel's (`null`); the shell then starts over on it. */
@@ -31,6 +60,12 @@ export interface AppShell {
 	readonly restart: (path?: string) => void
 	/** Push registration (absent on a host without push, the effect-ui gallery). */
 	readonly push?: ShellPush
+	/** Notification sounds (absent on a host without them, the effect-ui gallery). */
+	readonly sounds?: ShellSounds
+	/** Hands a file the script made (`filename`, its text) to the system share sheet. */
+	readonly shareFile: (filename: string, text: string) => void
+	/** The app's theme (absent on a host that draws only the default, the effect-ui gallery). */
+	readonly theme?: ShellTheme
 }
 
 declare const __native: { readonly shell?: AppShell } | undefined

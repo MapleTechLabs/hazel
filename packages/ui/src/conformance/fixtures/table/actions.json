@@ -155,8 +155,5 @@
 			"role": "button",
 			"name": "More"
 		}
-	],
-	"pending": {
-		"ios": "S5"
-	}
+	]
 }

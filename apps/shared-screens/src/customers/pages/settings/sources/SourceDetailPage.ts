@@ -484,7 +484,15 @@ const SourceDetailDef = Hazel.component({
 
 type H = Parameters<Parameters<typeof SourceDetailDef.make>[0]["view"]>[0]
 type Update = Component.Update<SourceDetailModel, SourceDetailMessage, never, SourceDetailProps>
-type Step = SourceDetailModel | Component.Step<SourceDetailModel, SourceDetailMessage, never, any>
+/** The update helpers below run only `Navigate`. */
+type Step =
+	| SourceDetailModel
+	| Component.Step<
+			SourceDetailModel,
+			SourceDetailMessage,
+			never,
+			Command.Requirements<ReturnType<typeof Navigate.make>>
+	  >
 
 const init = (): SourceDetailModel => ({
 	connections: null,

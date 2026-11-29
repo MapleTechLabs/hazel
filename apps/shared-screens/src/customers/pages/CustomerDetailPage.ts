@@ -661,38 +661,37 @@ export const CustomerDetailPageNoDeps = CustomerDetailDef.make({
 			nowMs: props.nowMs,
 			isAdmin: isAdminOf(props),
 		})
-		// A phone's page scrolls as a whole (the frame's column), so nothing in it is squeezed.
-		const main = (props.isMobile ? h.stack.key("main") : h.scroll.key("main")).children(
-			h.stack
-				.inset("page")
-				.density("relaxed")
-				.children(
-					header(h, inputs, account),
-					tabs(h, inputs, account),
-					failure === "Other" && detail === null
-						? h.banner
-								.tone("warning")
-								.description("Couldn't load this customer's details.")
-								.actions(
-									h.button
-										.label("Try again")
-										.variant("outline")
-										.size("xsmall")
-										.on("press", CustomerDetailMessage.PressedRetryDetail()),
-								)
-						: null,
-					tabContent(h, props, {
-						account,
-						detail,
-						members: model.members,
-						connectedProviders: model.connectedProviders,
-						primary: primaryOf(state),
-					}),
-					props.isMobile && props.tab === "overview"
-						? h.frame.key("stacked").children(panel)
-						: null,
-				),
-		)
+		const page = h.stack
+			.inset("page")
+			.density("relaxed")
+			.children(
+				header(h, inputs, account),
+				tabs(h, inputs, account),
+				failure === "Other" && detail === null
+					? h.banner
+							.tone("warning")
+							.description("Couldn't load this customer's details.")
+							.actions(
+								h.button
+									.label("Try again")
+									.variant("outline")
+									.size("xsmall")
+									.on("press", CustomerDetailMessage.PressedRetryDetail()),
+							)
+					: null,
+				tabContent(h, props, {
+					account,
+					detail,
+					members: model.members,
+					connectedProviders: model.connectedProviders,
+					primary: primaryOf(state),
+				}),
+				props.isMobile && props.tab === "overview" ? h.frame.key("stacked").children(panel) : null,
+			)
+		// A phone's page scrolls as a whole (the frame's column), so nothing in it is squeezed. Each
+		// branch calls its own `children`: one call on the union of the two builders can't infer its
+		// inputs, so their requirements would come out `any`.
+		const main = props.isMobile ? h.stack.key("main").children(page) : h.scroll.key("main").children(page)
 		// HAZEL-GAP(pk5-detail-stack-tablet): below lg today the panel stacks under the tab and both
 		// scroll as one; `splitView`'s detail turns into a sheet below md instead.
 		return screen.children(

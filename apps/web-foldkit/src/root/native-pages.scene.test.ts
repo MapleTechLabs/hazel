@@ -20,8 +20,7 @@ import {
 import { App, type Boot } from "./app"
 import { update } from "./logic"
 import { AppMessage } from "./message"
-import { BotInstallPage, InvitePage, isNativeRoute, JoinPage, OAuthAuthorizePage } from "./native-pages"
-import { AppRoute } from "./routes"
+import { BotInstallPage, InvitePage, JoinPage, OAuthAuthorizePage } from "./native-pages"
 
 /** A route's page: the shell draws it as its own child. */
 

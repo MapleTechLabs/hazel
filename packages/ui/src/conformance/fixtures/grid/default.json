@@ -106,8 +106,5 @@
 			"prop": "density",
 			"values": ["tight", "snug", "compact", "cozy", "relaxed"]
 		}
-	],
-	"pending": {
-		"ios": "S1"
-	}
+	]
 }

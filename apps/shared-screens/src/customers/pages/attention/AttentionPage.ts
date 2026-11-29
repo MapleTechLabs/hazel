@@ -382,12 +382,28 @@ const AttentionDef = Hazel.component({
 	},
 })
 
-// The update helpers read no query results.
-// oxlint-disable-next-line typescript/no-explicit-any
-type AttentionQueries = any
+type AttentionQueries = Component.Queries<typeof AttentionDef>
+/** The Commands the update helpers below run. */
+type HelperCommand =
+	| ReturnType<typeof AssignSignal.make>
+	| ReturnType<typeof MuteCustomer.make>
+	| ReturnType<typeof SnoozeSignal.make>
+	| ReturnType<typeof ReopenSignal.make>
+	| ReturnType<typeof FocusSearch.make>
+	| ReturnType<typeof OpenModal.make>
+	| ReturnType<typeof Navigate.make>
+	| ReturnType<typeof ShowToast.make>
 type H = Parameters<Parameters<typeof AttentionDef.make>[0]["view"]>[0]
 type Update = Component.Update<AttentionModel, AttentionMessage, never, AttentionProps, AttentionQueries>
-type Step = AttentionModel | Component.Step<AttentionModel, AttentionMessage, never, any, AttentionQueries>
+type Step =
+	| AttentionModel
+	| Component.Step<
+			AttentionModel,
+			AttentionMessage,
+			never,
+			Command.Requirements<HelperCommand>,
+			AttentionQueries
+	  >
 
 const init = (): AttentionModel => ({
 	tab: "open",

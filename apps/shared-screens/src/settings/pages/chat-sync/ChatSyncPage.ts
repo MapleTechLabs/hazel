@@ -401,11 +401,14 @@ const ChatSyncPageDef = Hazel.component({
 	}),
 })
 
-/** Lists again after a change, keeping the shown list meanwhile. */
+/**
+ * Lists again after a change, keeping the shown list meanwhile. It takes the step itself, not a
+ * `{ run }` of its own: inferring from `run`'s generic signature would read its requirements as `any`.
+ */
 const reload = <R>(
-	step: { readonly run: (command: ReturnType<typeof ListChatSync.make>) => R },
+	step: Component.Step<ChatSyncPageModel, ChatSyncPageMessage, never, R>,
 	organizationId: OrganizationId,
-): R => step.run(ListChatSync.make({ organizationId }))
+) => step.run(ListChatSync.make({ organizationId }))
 
 /** Create or Save: the fields show their errors until they pass, then the request runs. */
 const submitInbox = ChatSyncPageDef.update(($) => {

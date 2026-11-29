@@ -1,18 +1,24 @@
 import UIKit
 
-/// How a bitmap row is drawn: width, size class, appearance and scale. Rows drawn under one
-/// context are interchangeable; a change of any field redraws them.
+/// How a bitmap row is drawn: width, size class, appearance, scale and the app's theme. Rows drawn
+/// under one context are interchangeable; a change of any field redraws them.
 public struct RowContext: Sendable, Hashable {
     public var width: CGFloat
     public var sizeClass: HazelTheme.SizeClass
     public var dark: Bool
     public var scale: CGFloat
+    /// The theme's revision (`HazelTheme.Runtime`): another brand colour, gray palette or radius.
+    public var theme: Int
 
-    public init(width: CGFloat, sizeClass: HazelTheme.SizeClass = .compact, dark: Bool = false, scale: CGFloat = 3) {
+    public init(
+        width: CGFloat, sizeClass: HazelTheme.SizeClass = .compact, dark: Bool = false, scale: CGFloat = 3,
+        theme: Int = HazelTheme.Runtime.shared.revision
+    ) {
         self.width = width
         self.sizeClass = sizeClass
         self.dark = dark
         self.scale = scale
+        self.theme = theme
     }
 }
 

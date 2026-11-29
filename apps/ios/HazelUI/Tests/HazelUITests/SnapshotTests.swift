@@ -119,6 +119,8 @@ final class SnapshotTests: XCTestCase {
         let width: CGFloat? = c.frame == "inline" ? nil : (c.frame == "sidebar" ? 240 : size.width)
         let root = SnapshotRoot(tree: tree, width: width)
             .environment(\.horizontalSizeClass, size == .regular ? .regular : .compact)
+            // One locale for every machine: a date or time drawn in the device's would differ by region.
+            .environment(\.locale, Locale(identifier: "en_US"))
         let controller = UIHostingController(rootView: root)
         // No status bar or home indicator insets: a case is drawn edge to edge.
         controller.safeAreaRegions = []

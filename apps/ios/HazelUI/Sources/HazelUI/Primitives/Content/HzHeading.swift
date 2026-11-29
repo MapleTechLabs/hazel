@@ -13,6 +13,7 @@ struct HzHeading: View {
         let style = HazelTheme.Recipes.heading.style(options: node.options(["level", "size"]), sizeClass: sizeClass)
         HzText.runs(tree, node, sizeClass)
             .hzParagraph(style, sizeClass)
+            .hzMinContent(tree.text(of: node), style, sizeClass)
             .accessibilityAddTraits(.isHeader)
     }
 }

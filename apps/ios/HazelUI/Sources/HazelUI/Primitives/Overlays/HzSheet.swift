@@ -32,7 +32,7 @@ struct HzSheet: View {
                     let panel = HazelTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
                     ScrollView {
                         SheetBody(tree: tree, node: node, sizeClass: sizeClass)
-                            .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, radius: 0)))
+                            .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
                     }
                     .presentationDetents(sizeClass == .compact ? [.medium, .large] : [.large])
                     .presentationSizing(.form)

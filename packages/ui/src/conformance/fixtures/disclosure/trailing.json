@@ -34,8 +34,5 @@
 			"role": "button",
 			"name": "beta-composer"
 		}
-	],
-	"pending": {
-		"ios": "S4"
-	}
+	]
 }

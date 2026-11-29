@@ -51,8 +51,5 @@
 			"prop": "density",
 			"values": ["cozy", "loose"]
 		}
-	],
-	"pending": {
-		"ios": "S1"
-	}
+	]
 }

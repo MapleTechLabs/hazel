@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { parseColor, toHex } from "./color.ts"
+import { parseColor, toHex } from "../src/style/color.ts"
 import { staleOutputs } from "./generate.ts"
 import { tokens } from "../src/style/tokens.ts"
 import { generateSwift } from "./swift.ts"

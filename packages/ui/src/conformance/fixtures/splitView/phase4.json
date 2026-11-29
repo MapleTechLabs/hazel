@@ -49,8 +49,5 @@
 			}
 		]
 	},
-	"frame": "screen",
-	"pending": {
-		"ios": "S4"
-	}
+	"frame": "screen"
 }

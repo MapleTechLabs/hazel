@@ -226,8 +226,5 @@
 			"role": "checkbox",
 			"name": "Select Acme"
 		}
-	],
-	"pending": {
-		"ios": "S5"
-	}
+	]
 }
