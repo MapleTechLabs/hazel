@@ -13,6 +13,8 @@ struct HzDatePicker: View {
     /// Done commits the untouched default (picking the already highlighted day is no change).
     @State private var draft = Date()
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// The device's locale in the app; a snapshot pins one, so a reference does not depend on the machine.
+    @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -30,14 +32,14 @@ struct HzDatePicker: View {
             options: ["granularity": granularity], flags: flags, states: disabled ? [.disabled] : [], sizeClass: sizeClass)
         let root = s[""]!, field = s["field"]!, segments = s["segments"]!
         let label = node.string("label")
-        let shown = value.map { Self.display($0, granularity) }
+        let shown = value.map { Self.display($0, granularity, locale) }
         let clearable = node.flag("clearable") && !disabled && value != nil
         let border = field.borderWidth ?? 0
 
         return VStack(alignment: .leading, spacing: root.rowGap ?? 0) {
             if let label { Text(label).hzText(s["label"]!, sizeClass).opacity(s["label"]!.opacity ?? 1) }
             HStack(spacing: 0) {
-                Text(shown ?? node.string("placeholder") ?? Self.placeholder(granularity))
+                Text(shown ?? node.string("placeholder") ?? Self.placeholder(granularity, locale))
                     .font(field.font(sizeClass))
                     .monospacedDigit()
                     .tracking(segments.tracking == .wider ? HazelTheme.text(field.text ?? .body, sizeClass).size * 0.05 : 0)
@@ -214,19 +216,18 @@ struct HzDatePicker: View {
             .string(from: date)
     }
 
-    /// The value as the field shows it, in the user's locale.
-    private static func display(_ date: Date, _ granularity: String) -> String {
+    /// The value as the field shows it, in `locale` (the user's).
+    private static func display(_ date: Date, _ granularity: String, _ locale: Locale) -> String {
         switch granularity {
-        case "time": date.formatted(date: .omitted, time: .shortened)
-        case "dateTime": date.formatted(date: .numeric, time: .shortened)
-        default: date.formatted(date: .numeric, time: .omitted)
+        case "time": date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
+        case "dateTime": date.formatted(Date.FormatStyle(date: .numeric, time: .shortened, locale: locale))
+        default: date.formatted(Date.FormatStyle(date: .numeric, time: .omitted, locale: locale))
         }
     }
 
     /// The empty field's text when the page gives no `placeholder`: the format the value will show in
     /// (the device's locale, as `display`), drawn as the web's segments (`dd/mm/yyyy`, `––:–– ––`).
-    private static func placeholder(_ granularity: String) -> String {
-        let locale = Locale.current
+    private static func placeholder(_ granularity: String, _ locale: Locale) -> String {
         let day = (DateFormatter.dateFormat(fromTemplate: "yyyyMMdd", options: 0, locale: locale) ?? "MM/dd/yyyy")
             .replacingOccurrences(of: "y+", with: "yyyy", options: .regularExpression)
             .replacingOccurrences(of: "M+", with: "mm", options: .regularExpression)
