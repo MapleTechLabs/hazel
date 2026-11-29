@@ -27,7 +27,7 @@ struct HzEmojiPicker: View {
             Color.clear.frame(width: 0, height: 0)
                 .sheet(isPresented: overlayDismissBinding(tree, node, node[prop: "open"]?.bool == true)) {
                     EmojiPanel(tree: tree, node: node, sizeClass: sizeClass, columns: .adaptive)
-                        .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, radius: 0)))
+                        .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
                         .presentationDetents([.medium, .large])
                         .presentationDragIndicator(.visible)
                         .hzPresentationBackground(panel)

@@ -27,8 +27,5 @@
 			"role": "link",
 			"name": "Connect billing to track revenue"
 		}
-	],
-	"pending": {
-		"ios": "S1"
-	}
+	]
 }

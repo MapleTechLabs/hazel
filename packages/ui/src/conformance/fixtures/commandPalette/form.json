@@ -32,8 +32,5 @@
 			"role": "textbox",
 			"name": "Name"
 		}
-	],
-	"pending": {
-		"ios": "S3"
-	}
+	]
 }

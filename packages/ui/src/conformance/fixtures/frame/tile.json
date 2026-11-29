@@ -101,8 +101,5 @@
 	"kit": {
 		"specimen": "connect-card",
 		"target": "frame"
-	},
-	"pending": {
-		"ios": "S1"
 	}
 }

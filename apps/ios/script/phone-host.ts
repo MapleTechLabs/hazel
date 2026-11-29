@@ -9,6 +9,8 @@ import { HazelApiClientLayer } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
 import type { CurrentUser } from "@hazel/domain"
 import type { OrganizationId } from "@hazel/schema"
+import { isAppHref, Navigator } from "@hazel/shared-screens/app/navigator"
+import { agentAccessLayer } from "@hazel/shared-screens/auth/pages/oauth/authorize/agent-access"
 import { type AppRequestHandlers, appRequestsOn } from "@hazel/shared-screens/app/requests"
 import { SidebarHost } from "@hazel/shared-screens/channel-sidebar/hosted"
 import { MessageListHost } from "@hazel/shared-screens/chat/hosted"
@@ -20,11 +22,14 @@ import { CreateOrganization } from "@hazel/shared-screens/org/components/CreateW
 import { makePhoneNavigation } from "@hazel/shared-screens/phone/navigation"
 import { ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import { makePhoneSession } from "@hazel/shared-screens/phone/session"
-import { AvatarCropper, CropFailedError } from "@hazel/shared-screens/my-settings/platform"
-import { ImageUploads, UploadFailedError } from "@hazel/shared-screens/settings/shared/upload"
+import { PhonePreferences } from "@hazel/shared-screens/phone/preferences"
 import { Effect, Layer, Stream } from "effect"
 import { ClipboardJsc } from "../../../packages/client-data/src/platform/jsc/index.ts"
+import { customersLayer } from "./customers"
+import { avatarCropperLayer, emojiFilesLayer, imageUploadsLayer } from "./photos"
 import { appShell } from "./shell"
+import { notificationPreviewsLayer, soundStore } from "./sounds"
+import { themeStore } from "./theme"
 
 /** The one navigation queue: the shell follows it, the host's paths (push, deep link) join it. */
 export const navigation = Effect.runSync(makePhoneNavigation)
@@ -52,8 +57,8 @@ const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boole
 	OpenCommandPalette: () => notYet("Search"),
 	SignOut: () => signOut,
 	CreateDm: () => notYet("Starting a conversation"),
-	SetTheme: () => notYet("Themes"),
-	SetSoundSettings: () => notYet("Notification sounds"),
+	SetTheme: ({ preference }) => themeStore.set(preference),
+	SetSoundSettings: ({ settings }) => soundStore.set(settings),
 	SetKeybindings: () => notYet("Keyboard shortcuts"),
 	// The toast that goes with the change (a saved profile, a new picture) shows once the user is read.
 	RefreshCurrentUser: ({ toast: done }) =>
@@ -69,17 +74,12 @@ const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boole
 	InstallUpdate: () => Effect.void,
 })
 
-/** No image uploads until the photo picker (N4): a pick says so and picks nothing. */
-const noImageUploads = Layer.succeed(ImageUploads, {
-	pick: () => Effect.as(notYet("Uploading images"), null),
-	upload: () => Effect.fail(new UploadFailedError({ failure: "NotConfigured" })),
-})
-
-/** No avatar crop until the photo picker (N4): `noImageUploads` never picks one to crop. */
-const noAvatarCropper = Layer.succeed(AvatarCropper, {
-	open: () => Effect.fail(new CropFailedError({ reason: "Unsupported" })),
-	crop: () => Effect.fail(new CropFailedError({ reason: "Unsupported" })),
-	release: () => Effect.void,
+/** The app's theme and sounds, kept by the shell across launches (`./theme`, `./sounds`). */
+const preferences = Layer.succeed(PhonePreferences, {
+	theme: themeStore.changes,
+	setTheme: themeStore.set,
+	sounds: soundStore.changes,
+	setSounds: soundStore.set,
 })
 
 /** No files until the photo picker (N4): a pick is empty, nothing uploads. */
@@ -151,16 +151,49 @@ export const makePhoneHost = (context: PhoneContext, signOut: Effect.Effect<void
 		setUser: session.setUser,
 		layer: Layer.mergeAll(
 			session.layer,
-			noImageUploads,
-			noAvatarCropper,
+			// The system photo picker and Files, a 512px avatar crop, and the presigned upload.
+			imageUploadsLayer,
+			emojiFilesLayer,
+			avatarCropperLayer,
+			notificationPreviewsLayer,
+			preferences,
+			// The Customers queues' keys (none on a phone) and the list's CSV export (the share sheet).
+			customersLayer,
+			// OAuth consent (an agent asking for access): the same API layer as the web's.
+			agentAccessLayer.pipe(Layer.provide(HazelApiClientLayer)),
 			appRequestsOn(requests(signOut, session.refreshUser)),
-			featureHosts.pipe(Layer.provide(ClipboardJsc)),
-			ClipboardJsc,
+			featureHosts,
 			ComposerRequests.layer,
 			// The workspace list's create form (a user whose last workspace is gone).
 			CreateOrganization.layer,
 			Drafts.layer,
 			noFiles,
-			HazelApiClientLayer,
-		).pipe(Layer.provideMerge(navigation.layer((url) => Effect.sync(() => appShell().openUrl(url))))),
+		).pipe(
+			// The API client and the clipboard, for the services above and for the pages.
+			Layer.provideMerge(Layer.mergeAll(HazelApiClientLayer, ClipboardJsc)),
+			Layer.provideMerge(navigation.layer((url) => Effect.sync(() => appShell().openUrl(url)))),
+		),
 	}))
+
+/**
+ * The services an account with no workspace needs (`PhoneOnboarding`): the app's requests, the
+ * theme, the API (the import step's migration wizard) and the create-workspace form. Its in-app
+ * navigation (each step's URL) goes nowhere: the flow keeps its step in its Model. Finishing
+ * onboarding, or creating a workspace, reloads the app (`Reload`), which then finds the workspace.
+ */
+export const onboardingHostLayer = (signOut: Effect.Effect<void>) =>
+	Layer.mergeAll(
+		appRequestsOn(requests(signOut, Effect.succeed(true))),
+		preferences,
+		CreateOrganization.layer,
+		HazelApiClientLayer,
+	).pipe(
+		Layer.provideMerge(
+			Layer.succeed(Navigator, {
+				open: (href) => (isAppHref(href) ? Effect.void : Effect.sync(() => appShell().openUrl(href))),
+				replace: (href) =>
+					isAppHref(href) ? Effect.void : Effect.sync(() => appShell().openUrl(href)),
+				back: Effect.void,
+			}),
+		),
+	)

@@ -1,8 +1,9 @@
+import HazelUI
 import os
 import UIKit
 import UserNotifications
 
-/// Opens one of the app's paths (`/<org>/chat/<channel>`): the hybrid's page, the native router.
+/// Opens one of the app's paths (`/<org>/chat/<channel>`) in the native router (`AppModel`).
 @MainActor
 protocol PathOpener: AnyObject {
     func openPath(_ path: String)
@@ -11,11 +12,10 @@ protocol PathOpener: AnyObject {
 /// Push notifications, as in Discord:
 ///
 /// - **Registration** has one owner, `PushCenter`, driven by the session: the native script tells it
-///   who signed in (`__native.shell.push.signedIn`, `script/push.ts`) and a fallback page does the
-///   same (`push_register`, `web/push.ts`). It asks for permission, gets this device's APNs token,
+///   who signed in (`__native.shell.push.signedIn`, `script/push.ts`). It asks for permission, gets this device's APNs token,
 ///   registers it with the API itself (`pushDevice.register`) and keeps the API's address and the
 ///   user's id for the actions below (`PushAccount`). A new token from APNs is registered again.
-/// - **Sign-out** (`__native.shell.push.signOut`, `push_forget`) forgets the token on the API while
+/// - **Sign-out** (`__native.shell.push.signOut`) forgets the token on the API while
 ///   the session can still say whose it is (`pushDevice.unregister`), then forgets the account, so an
 ///   action never acts as the user who left. Every token sent to the API is kept on disk
 ///   (`PushTokens`) until it is unregistered, so a sign-out after a relaunch still forgets it. An
@@ -85,7 +85,7 @@ final class PushCenter: NSObject {
     #endif
 
     /// Whatever shows the app's screens, for a tap's path.
-    weak var bridge: (any PathOpener)?
+    weak var opener: (any PathOpener)?
 
     /// The device's registration with the API, for the signed-in user.
     enum Registration {
@@ -145,7 +145,7 @@ final class PushCenter: NSObject {
         case let .registering(current, _, task) where current == userId:
             return Self.answer(try await task.value)
         case .registered, .registering:
-            // Another user without a sign-out between (the page's own sign-in): forget the last one.
+            // Another user without a sign-out between (a sign-in on another install): forget the last one.
             await signOut()
             return try await signedIn(api: api, userId: userId)
         case .unregistered, .unregistering:
@@ -359,7 +359,7 @@ final class PushCenter: NSObject {
 
     fileprivate func open(_ push: PushRef) {
         guard let path = push.path else { return }
-        bridge?.openPath(path)
+        opener?.openPath(path)
     }
 
     fileprivate func perform(_ action: String, on push: PushRef, text: String?) async {
@@ -421,13 +421,17 @@ final class PushCenter: NSObject {
 }
 
 extension PushCenter: UNUserNotificationCenterDelegate {
-    /// In the app: shown as on the lock screen (the API holds a push back while a client is in use).
+    /// In the app: shown as on the lock screen (the API holds a push back while a client is in use),
+    /// with the user's own sound rather than the push's (`NotificationSounds`: on or off, which, how
+    /// loud, and not again within the cooldown).
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         // Signed out: a push still on its way for the account that left is not shown.
-        PushAccount.current == nil ? [] : [.banner, .list, .sound]
+        guard PushAccount.current != nil else { return [] }
+        await MainActor.run { _ = NotificationSounds.playForMessage() }
+        return [.banner, .list]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
@@ -463,7 +467,7 @@ struct PushRef: Sendable {
     }
 }
 
-/// The API and the user the page registered this device for: who the actions act as.
+/// The API and the user the script registered this device for: who the actions act as.
 enum PushAccount {
     private static let apiKey = "sh.hazel.push.api"
     private static let userKey = "sh.hazel.push.user"
@@ -515,7 +519,7 @@ enum PushTokens {
     }
 }
 
-/// The API calls the actions make: one RPC each over `POST /rpc` (NDJSON, as the page's own client
+/// The API calls the actions make: one RPC each over `POST /rpc` (NDJSON, as the script's own client
 /// sends them), with the session as a bearer, so the API authorizes them as any other call.
 enum PushActions {
     private static let session: URLSession = {
@@ -561,7 +565,7 @@ enum PushActions {
     }
 
     nonisolated private static func call(_ tag: String, _ payload: [String: Any]) async throws {
-        guard let account = PushAccount.current, let credential = Vault.sessionCredential() else {
+        guard let account = PushAccount.current, let credential = NativeVault.sessionCredential() else {
             throw PushError.signedOut
         }
         var request = URLRequest(url: account.api.appendingPathComponent("rpc"))
@@ -593,7 +597,7 @@ enum PushActions {
     }
 }
 
-extension Vault {
+extension NativeVault {
     /// The session credential in the vault's record (`@yielded/auth`'s `VaultRecord`:
     /// `credentials.session.{credential, expiresAtMillis}`), while it has not expired.
     nonisolated static func sessionCredential() -> String? {

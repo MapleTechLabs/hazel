@@ -158,9 +158,6 @@
 			"name": "More"
 		}
 	],
-	"pending": {
-		"ios": "S5"
-	},
 	"axes": [
 		{
 			"prop": "frame",

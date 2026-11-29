@@ -5,7 +5,7 @@ import { Locator, Scene } from "@effect/ui/testing"
 import { ConnectConversationId, ConnectInviteId, OrganizationId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
 import { Navigate } from "../../../app/requests"
-import { RedirectPage } from "../RedirectPage"
+import { RedirectPage } from "../../../app/RedirectPage"
 import { button, byProp, channelId, orgId, otherOrgId, session } from "../../test-support"
 import {
 	ConnectMessage,
@@ -184,7 +184,7 @@ describe("share channel dialog", () => {
 
 describe("channel settings redirect", () => {
 	test("replaces the URL with the Overview tab", () => {
-		Scene.start(RedirectPage, { overviewHref: "/hazel/channels/c1/settings/overview" })
+		Scene.start(RedirectPage, { href: "/hazel/channels/c1/settings/overview" })
 			.subscription(`redirect:"/hazel/channels/c1/settings/overview"`, { _tag: "Mounted" })
 			.expectExact(Navigate.make({ href: "/hazel/channels/c1/settings/overview", replace: true }))
 			.resolve(Navigate, Component.noop)

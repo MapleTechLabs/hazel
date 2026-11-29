@@ -4,9 +4,9 @@ import Network
 import Security
 import UIKit
 
-/// The session's one keychain record (`@hazel/auth/desktop`'s vault JSON), the same item the hybrid
-/// app's `HostBridge.Vault` keeps, so a session signed in there carries over. JS reads the credential
-/// from it (`packages/client-data/src/platform/jsc/session.ts`).
+/// The session's one keychain record (`@hazel/auth/desktop`'s vault JSON). JS reads and writes it
+/// (`packages/client-data/src/platform/jsc/session.ts`); the app's push actions read its credential
+/// to call the API without the script (`NativeVault.sessionCredential`, `Shared/PushNotifications.swift`).
 ///
 /// A session the API refuses (a 401 on the token exchange) is the script's to act on: its
 /// `onSessionRejected` listener signs out (`apps/ios/script/entry.ts`); `rejected` only logs it.
@@ -29,7 +29,7 @@ public final class NativeSession: @unchecked Sendable {
 
 /// The keychain item, readable after first unlock on this device only. A simulator build signed
 /// without entitlements cannot use the keychain (`errSecMissingEntitlement`); it keeps the record in
-/// `UserDefaults` under the hybrid's key instead.
+/// `UserDefaults` instead.
 public enum NativeVault {
     private static let fallbackKey = "sh.hazel.auth.session"
     private static var query: [CFString: Any] { [

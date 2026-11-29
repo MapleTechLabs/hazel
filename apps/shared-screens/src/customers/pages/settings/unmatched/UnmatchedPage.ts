@@ -489,11 +489,20 @@ const UnmatchedDef = Hazel.component({
 
 type H = Parameters<Parameters<typeof UnmatchedDef.make>[0]["view"]>[0]
 type Update = Component.Update<UnmatchedModel, UnmatchedMessage, never, UnmatchedProps>
-type Step = UnmatchedModel | Component.Step<UnmatchedModel, UnmatchedMessage, never, any>
 type AnyCommand =
 	| ReturnType<typeof LinkRecord.make>
 	| ReturnType<typeof CreateAccount.make>
 	| ReturnType<typeof IgnoreRecord.make>
+/** The Commands the update helpers below run. */
+type HelperCommand =
+	| AnyCommand
+	| ReturnType<typeof FetchRecords.make>
+	| ReturnType<typeof FetchIgnoreRules.make>
+	| ReturnType<typeof LinkRecords.make>
+	| ReturnType<typeof IgnoreRecords.make>
+type Step =
+	| UnmatchedModel
+	| Component.Step<UnmatchedModel, UnmatchedMessage, never, Command.Requirements<HelperCommand>>
 
 const stateOf = (model: UnmatchedModel): UnmatchedState => ({ ...model, search: model.search.text })
 

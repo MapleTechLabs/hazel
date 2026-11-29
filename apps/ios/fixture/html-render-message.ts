@@ -25,6 +25,3 @@ export const fixtureHtmlRenderAt = (url: string) => ({
 	/** `message.htmlRenderUrl`'s answer. */
 	url: () => ({ url, expiresAt: Date.now() + HOUR }),
 })
-
-/** `HAZEL_FIXTURE_HTML` names a page by URL rather than a file. */
-export const isPageUrl = (value: string) => /^https?:\/\//.test(value)

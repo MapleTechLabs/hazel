@@ -3,12 +3,10 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"build:web": "vite build --config web/vite.config.mts",
 		"build:effect-ui": "bun build effect-ui/entry.ts --target=browser --format=iife --minify --outfile=build/effect-ui/effect-ui.js",
 		"build:effect-ui:live": "bun build effect-ui/live-entry.ts --target=browser --format=iife --minify --outfile=build/effect-ui/effect-ui.js",
 		"fixture-backend": "bun scripts/fixture-backend.ts",
 		"ios": "bash scripts/build-hazel.sh",
-		"build:web:offline": "vite build --config web/vite.config.mts --mode offline",
 		"serve-fixture-html": "bun scripts/serve-fixture-html.ts",
 		"test": "vitest run",
 		"typecheck": "effect-tsgo tsrs --noEmit",
@@ -30,6 +28,7 @@
 		"@hazel/effect-db-collection": "workspace:*",
 		"@hazel/schema": "workspace:*",
 		"@hazel/shared-screens": "workspace:*",
+		"@hazel/ui": "workspace:*",
 		"@tanstack/db": "1.0.0-rc.1.5",
 		"@yielded/auth": "0.1.0-beta.47",
 		"effect": "catalog:effect"

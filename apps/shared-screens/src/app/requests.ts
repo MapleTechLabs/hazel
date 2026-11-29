@@ -27,23 +27,41 @@ export const AppToast = Schema.Struct({
 })
 export type AppToast = typeof AppToast.Type
 
-export const ThemePreference = Schema.Struct({
-	mode: Schema.Literals(["system", "light", "dark"]),
-	customization: Schema.Struct({
-		primary: Theme.HexColor,
-		grayPalette: Theme.GrayPalette,
-		radius: Theme.RadiusPreset,
-	}),
+/** What the user picked: the system's appearance, or always light or dark. */
+export const ThemeMode = Schema.Literals(["system", "light", "dark"])
+export type ThemeMode = typeof ThemeMode.Type
+
+/** The brand colour, gray palette and radius. */
+export const ThemeCustomization = Schema.Struct({
+	primary: Theme.HexColor,
+	grayPalette: Theme.GrayPalette,
+	radius: Theme.RadiusPreset,
 })
+export type ThemeCustomization = typeof ThemeCustomization.Type
+
+/** The app's theme, which every host keeps and my settings change (`SetTheme`). */
+export const ThemePreference = Schema.Struct({ mode: ThemeMode, customization: ThemeCustomization })
 export type ThemePreference = typeof ThemePreference.Type
 
+export const SoundFile = Schema.Literals(["notification01", "notification03"])
+export type SoundFile = typeof SoundFile.Type
+
+/** The notification sounds, which every host keeps and my settings change (`SetSoundSettings`). */
 export const SoundSettings = Schema.Struct({
 	enabled: Schema.Boolean,
 	volume: Schema.Finite,
-	soundFile: Schema.Literals(["notification01", "notification03"]),
+	soundFile: SoundFile,
 	cooldownMs: Schema.Finite,
 })
 export type SoundSettings = typeof SoundSettings.Type
+
+/** The sounds before the user changes them, on every host. */
+export const DEFAULT_SOUND_SETTINGS: SoundSettings = {
+	enabled: true,
+	volume: 0.5,
+	soundFile: "notification01",
+	cooldownMs: 1000,
+}
 
 export const PalettePage = Schema.Literals([
 	"home",

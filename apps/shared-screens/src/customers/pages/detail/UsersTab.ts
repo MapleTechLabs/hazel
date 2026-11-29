@@ -325,7 +325,7 @@ const summary = (h: H, rows: ReadonlyArray<ContactRow>) => {
 							),
 					)
 	// A phone puts the seats under the count and the split; wider, they sit at the row's end.
-	const row = (...children: ReadonlyArray<ReturnType<typeof h.stack.children> | null>) =>
+	const row = (...children: ReadonlyArray<Hazel.NoTextInput<UsersMessage> | null>) =>
 		h.stack
 			.axis("horizontal")
 			.align("center")

@@ -4,7 +4,8 @@ import SwiftUI
 // iconOnly, circle; selected, pressed and hover states). `loading` keeps it focusable but swallows presses,
 // and draws a spinner as its icon: in the icon's place, or with no icon over the label, which keeps its room.
 // `removable` adds the trailing remove mark (a filter chip, a tag): a tap on it, or the accessibility
-// action Remove, raises `remove` instead of `press`.
+// action Remove, raises `remove` instead of `press`. `detail` is a quieter run before the label
+// (`Sort` Priority, `Owner is` Mine); `trailingIcon` follows the label (a menu trigger's chevron).
 struct HzButton: View {
     let tree: Tree
     let node: Node
@@ -36,12 +37,13 @@ struct HzButton: View {
             EmptyView()
         }
         .buttonStyle(ButtonFace(
-            label: label, icon: node.string("icon"), options: options, flags: flags, states: states,
+            label: label, icon: node.string("icon"), detail: node.string("detail"),
+            trailingIcon: node.string("trailingIcon"), options: options, flags: flags, states: states,
             sizeClass: HazelTheme.SizeClass(horizontalSizeClass), scheme: scheme,
             onRemove: removable ? remove : nil))
         .disabled(disabled)
         .focused($focused)
-        .accessibilityLabel(label)
+        .accessibilityLabel([node.string("detail"), label].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " "))
         .accessibilityAddTraits(loading ? [.updatesFrequently] : [])
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .modifier(RemoveAction(action: removable ? remove : nil))
@@ -70,6 +72,8 @@ private struct RemoveAction: ViewModifier {
 struct ButtonFace: ButtonStyle {
     let label: String
     let icon: String?
+    var detail: String? = nil
+    var trailingIcon: String? = nil
     let options: [String: String]
     let flags: Set<String>
     let states: Set<HazelTheme.State>
@@ -93,10 +97,14 @@ struct ButtonFace: ButtonStyle {
             if pressed { states.insert(.pressed) }
             if hovering { states.insert(.hover) }
             let s = HazelTheme.Recipes.button.styles(
-                ["icon", "remove"], options: face.options, flags: face.flags, states: states,
-                sizeClass: face.sizeClass)
-            let root = s[""]!, icon = s["icon"]!, remove = s["remove"]!
+                ["icon", "detail", "label", "trailingIcon", "remove"], options: face.options, flags: face.flags,
+                states: states, sizeClass: face.sizeClass)
+            let root = s[""]!, icon = s["icon"]!, remove = s["remove"]!, trailing = s["trailingIcon"]!
+            let label = root.merged(s["label"]!), detail = root.merged(s["detail"]!)
             let iconOnly = face.flags.contains("iconOnly")
+            let named = !iconOnly && !face.label.isEmpty
+            // A filter chip's remove mark is its own half: full height, after a hairline (`choice-styles.ts`).
+            let split = face.options["variant"] == "filter"
             let loading = face.states.contains(.loading)
             // The spinner is the label's ink, not the icon's muted one: its ring is already a quarter of it.
             let spinner = LoadingArc(size: icon.size ?? 16, color: root.color?.color ?? .primary)
@@ -113,24 +121,54 @@ struct ButtonFace: ButtonStyle {
                     }
                     .padding(.horizontal, -(icon.bleedX ?? 0))
                 }
-                if !iconOnly, !face.label.isEmpty {
-                    Text(face.label).hzText(root, face.sizeClass).lineLimit(1).fixedSize().opacity(over ? 0 : 1)
+                if named, let text = face.detail, !text.isEmpty {
+                    Text(text).hzText(detail, face.sizeClass).lineLimit(1).fixedSize().opacity(over ? 0 : 1)
                 }
-                if face.onRemove != nil {
-                    ControlIcon(name: "close", size: remove.size ?? 16, color: (remove.color ?? root.color)?.color ?? .primary)
-                        .padding(.horizontal, -(remove.bleedX ?? 0))
+                if named {
+                    Group {
+                        if label.truncate == true {
+                            Text(face.label).hzText(label, face.sizeClass).lineLimit(1).truncationMode(.tail)
+                        } else {
+                            Text(face.label).hzText(label, face.sizeClass).lineLimit(1).fixedSize()
+                        }
+                    }
+                    .opacity(over ? 0 : 1)
+                }
+                if let name = face.trailingIcon {
+                    ControlIcon(name: name, size: trailing.size ?? 12, color: (trailing.color ?? root.color)?.color ?? .primary)
+                        .padding(.horizontal, -(trailing.bleedX ?? 0))
                         .opacity(over ? 0 : 1)
-                        .accessibilityHidden(true)
+                }
+                if let onRemove = face.onRemove {
+                    if split {
+                        // The filter chip's remove half: its own full-height tap target, at least 44pt.
+                        ControlIcon(name: "close", size: HazelTheme.space["3"] ?? 12, color: (remove.color ?? root.color)?.color ?? .primary)
+                            .frame(
+                                width: HazelTheme.space[face.sizeClass == .regular ? "7" : "10"] ?? 40,
+                                height: max(0, (root.minHeight ?? 32) - 2 * (root.borderWidth ?? 0)))
+                            .overlay(alignment: .leading) {
+                                Rectangle().fill(HazelTheme.Colors.border.color).frame(width: 1)
+                            }
+                            .padding(.leading, max(0, (HazelTheme.space["1.5"] ?? 6) - (root.gap ?? 0)))
+                            .overlay { RemoveTarget(onRemove: onRemove) }
+                            .opacity(over ? 0 : 1)
+                            .accessibilityHidden(true)
+                    } else {
+                        ControlIcon(name: "close", size: remove.size ?? 16, color: (remove.color ?? root.color)?.color ?? .primary)
+                            .padding(.horizontal, -(remove.bleedX ?? 0))
+                            .opacity(over ? 0 : 1)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
             .overlay { if over { spinner } }
             .hzSize(root)
             .hzControlBox(root, face.scheme)
             .overlay(alignment: .trailing) {
-                // The remove mark takes touches from the button's whole end (its height, out to its
-                // edge, in to half the gap before the mark): as large as it can be without leaving
-                // the button, whose own press is everything before it.
-                if let onRemove = face.onRemove {
+                // The plain remove mark takes touches from the button's whole end (its height, out to its
+                // edge, in to half the gap before the mark): as large as it can be without leaving the
+                // button, whose own press is everything before it. The filter chip's half has its own.
+                if let onRemove = face.onRemove, !split {
                     let mark = (remove.size ?? 16) - (remove.bleedX ?? 0)
                     Color.clear
                         .frame(width: (root.borderWidth ?? 0) + (root.paddingX ?? 0) + mark + (root.gap ?? 0) / 2)
@@ -142,6 +180,19 @@ struct ButtonFace: ButtonStyle {
             .onHover { hovering = $0 }
             .animation(controlAnimation(root, reduceMotion: reduceMotion), value: states)
         }
+    }
+}
+
+/// A remove mark's tap target: the mark is drawn at its recipe size, the hit area is at least 44pt
+/// square around it (`CLAUDE.md`'s touch targets), centred on the mark.
+private struct RemoveTarget: View {
+    let onRemove: () -> Void
+
+    var body: some View {
+        Color.clear
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+            .highPriorityGesture(TapGesture().onEnded { onRemove() })
     }
 }
 

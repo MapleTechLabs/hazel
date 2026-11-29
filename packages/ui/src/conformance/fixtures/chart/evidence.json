@@ -56,8 +56,5 @@
 	"kit": {
 		"specimen": "chart-evidence",
 		"target": "chart"
-	},
-	"pending": {
-		"ios": "S1"
 	}
 }

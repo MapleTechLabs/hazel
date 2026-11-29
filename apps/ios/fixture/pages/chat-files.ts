@@ -2,7 +2,7 @@ import type { FixtureServer } from "../fixture-socket"
 import type { PageFixture } from "../page-fixture"
 import { adaUserId, generalChannelId, orgId, userRows } from "../snapshot"
 
-/** A flat picture as a data URL, so the offline build draws media with no network. */
+/** A flat picture as a data URL, so the app draws media with no network. */
 const picture = (fill: string, width: number, height: number) =>
 	`data:image/svg+xml,${encodeURIComponent(
 		`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${fill}"/></svg>`,

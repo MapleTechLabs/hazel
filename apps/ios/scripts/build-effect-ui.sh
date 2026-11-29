@@ -5,8 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # EFFECT_UI_BUILD=build:effect-ui:live bundles the live-data entry (G3) instead of the demo.
 bun run "${EFFECT_UI_BUILD:-build:effect-ui}" >/dev/null
-# The hybrid target's folders, which the project spec requires to exist (left empty if unbuilt).
-mkdir -p build/web build/fonts
+# The app target's folders, which the project spec requires to exist (left empty if unbuilt).
+mkdir -p build/script build/fonts
 bun scripts/export-icons.ts build/icons/Icons.xcassets >/dev/null
 python3 scripts/fonts.py >/dev/null
 xcodegen generate --quiet
