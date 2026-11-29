@@ -159,6 +159,9 @@ export class IntegrationTokenService extends Context.Service<IntegrationTokenSer
 							1,
 						)(
 							Effect.gen(function* () {
+								// Re-check the connection under the permit: it may have been suspended or
+								// revoked while this request waited, and a token is handed out only while active.
+								const liveConnection = yield* activeConnection(connectionId)
 								// Re-fetch token to check if it was already refreshed while waiting
 								const freshTokenOption = yield* tokenRepo.findByConnectionId(connectionId)
 
@@ -174,7 +177,11 @@ export class IntegrationTokenService extends Context.Service<IntegrationTokenSer
 
 								if (stillNeedsRefresh) {
 									// Still needs refresh - regenerate via JWT
-									return yield* regenerateAppToken(connectionId, connection, freshToken.id)
+									return yield* regenerateAppToken(
+										connectionId,
+										liveConnection,
+										freshToken.id,
+									)
 								}
 
 								// Token was already refreshed by another request - just decrypt and return
@@ -196,6 +203,9 @@ export class IntegrationTokenService extends Context.Service<IntegrationTokenSer
 							1,
 						)(
 							Effect.gen(function* () {
+								// Re-check the connection under the permit: it may have been suspended or
+								// revoked while this request waited, and a token is handed out only while active.
+								yield* activeConnection(connectionId)
 								// Re-fetch token to check if it was already refreshed while waiting
 								const freshTokenOption = yield* tokenRepo.findByConnectionId(connectionId)
 

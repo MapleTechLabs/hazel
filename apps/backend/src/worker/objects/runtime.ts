@@ -552,8 +552,9 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				if (presence !== undefined && (yield* runTimer("presence", run(presence.alarm), false))) {
 					yield* afterCommit
 				}
-				// OrgObject: poll the RSS feeds that are due (posts go out through the outbox).
-				if (kind === "org" && (yield* runTimer("rss", run(pollDueRssFeeds), 0)) > 0)
+				// OrgObject: poll the RSS feeds that are due (posts go out through the outbox). The
+				// fallback flushes too: a run that failed partway still committed its other feeds' posts.
+				if (kind === "org" && (yield* runTimer("rss", run(pollDueRssFeeds), 1)) > 0)
 					yield* afterCommit
 				// OrgObject: presence copies nobody renewed in time go offline.
 				if (kind === "org" && (yield* runTimer("presenceLeases", run(expirePresenceLeases), 0)) > 0) {

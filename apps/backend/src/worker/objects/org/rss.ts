@@ -32,6 +32,15 @@ export class RssFetchError extends Schema.TaggedError<RssFetchError, { readonly 
 	},
 ) {}
 
+/** Some due feeds' results could not be written: the alarm's RSS timer backs off. */
+export class RssPollWriteError extends Schema.TaggedError<
+	RssPollWriteError,
+	{ readonly brand: unique symbol }
+>()("RssPollWriteError", {
+	failed: Schema.Number,
+	polled: Schema.Number,
+}) {}
+
 /** Fetch and parse a feed with `fetch` (the Worker has no node http). */
 export const fetchFeed = (feedUrl: string) =>
 	Effect.tryPromise({
@@ -208,12 +217,17 @@ const recordFailure = Effect.fn("OrgObject.recordRssFailure")(function* (
 	}
 })
 
-/** Poll every due subscription; returns how many were polled (the caller flushes if any). */
+/**
+ * Poll every due subscription; returns how many were polled (the caller flushes if any). When a
+ * feed's result could not be written, the rest still run, then it fails with `RssPollWriteError`
+ * so the alarm backs off instead of refetching the still-due feed on every wake.
+ */
 export const pollDueRssFeeds = Effect.gen(function* () {
 	const db = yield* Database.Database
 	const nowMs = yield* Clock.currentTimeMillis
 	const due = (yield* activeSubscriptions).filter((subscription) => dueAt(subscription) <= nowMs)
 	if (due.length === 0) return 0
+	let failed = 0
 	yield* Effect.forEach(
 		due,
 		(subscription) =>
@@ -228,10 +242,16 @@ export const pollDueRssFeeds = Effect.gen(function* () {
 			}).pipe(
 				Effect.catchTags({
 					DatabaseError: (error) =>
-						Effect.logWarning("RSS poll write failed", {
-							subscriptionId: subscription.id,
-							error: error.message,
-						}),
+						Effect.sync(() => {
+							failed++
+						}).pipe(
+							Effect.andThen(
+								Effect.logWarning("RSS poll write failed", {
+									subscriptionId: subscription.id,
+									error: error.message,
+								}),
+							),
+						),
 					SchemaError: (error) =>
 						Effect.logWarning("RSS poll post failed", {
 							subscriptionId: subscription.id,
@@ -241,7 +261,8 @@ export const pollDueRssFeeds = Effect.gen(function* () {
 			),
 		{ concurrency: 4, discard: true },
 	)
-	yield* Effect.annotateCurrentSpan({ "rss.polled": due.length })
+	yield* Effect.annotateCurrentSpan({ "rss.polled": due.length, "rss.write_failed": failed })
+	if (failed > 0) return yield* new RssPollWriteError({ failed, polled: due.length })
 	return due.length
 }).pipe(
 	Effect.catchTag("DatabaseError", (error) =>

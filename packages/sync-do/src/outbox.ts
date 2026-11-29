@@ -161,13 +161,16 @@ const claimed = <A, E, R>(
 ): Effect.Effect<Option.Option<A>, E, R> =>
 	claims === undefined
 		? Effect.map(attempt, Option.some)
-		: Effect.suspend(() => {
-				if (claims.has(id)) return Effect.succeed(Option.none<A>())
-				claims.add(id)
-				return Effect.map(attempt, Option.some).pipe(
-					Effect.ensuring(Effect.sync(() => claims.delete(id))),
-				)
-			})
+		: // Claim and install the release with no interrupt between them; only the attempt is interruptible.
+			Effect.uninterruptibleMask((restore) =>
+				Effect.suspend(() => {
+					if (claims.has(id)) return Effect.succeed(Option.none<A>())
+					claims.add(id)
+					return restore(Effect.map(attempt, Option.some)).pipe(
+						Effect.ensuring(Effect.sync(() => claims.delete(id))),
+					)
+				}),
+			)
 
 /**
  * One delivery attempt of `raw`: deletes it on success, marks it `dead` on a non-retryable
