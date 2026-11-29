@@ -33,6 +33,15 @@ describe("hz:statTile", () => {
 		expect(part(node, "link")).toBeNull()
 	})
 
+	it("draws a falling delta with the arrow glyph, turned over by its trend", () => {
+		const { node } = mount({ label: "MRR", value: "$1", delta: "2%", trend: "down", deltaTone: "danger" })
+		// No `arrow-down` glyph exists: an unknown name would draw an empty box.
+		expect(part(node, "delta")?.querySelector("svg path")).not.toBeNull()
+		expect(node.dataset.trend).toBe("down")
+		const css = [...document.querySelectorAll("style")].map((style) => style.textContent).join("\n")
+		expect(css).toContain('[data-trend="down"] > [data-hz-part="footer"] > [data-hz-part="delta"] > svg')
+	})
+
 	it("draws a flat delta without an arrow", () => {
 		const { node } = mount({ label: "Seats", value: "12", delta: "0%" })
 		expect(part(node, "delta")?.querySelector("svg")).toBeNull()

@@ -4,6 +4,8 @@
  * The `ThemePreview` extension on the web (lane PS6): today's appearance cards (`cards.ts`): preset
  * mockups, radius samples and remix cards, each in its own theme's colour and radius. Presets and
  * radius are native radios in one named group (arrows move and pick); a remix card is a button.
+ *
+ * A card paints the `primary` fill its colour is applied as (`brandPrimaryCss`), not the hex it stores.
  */
 import type { Theme } from "@hazel/domain/models"
 import { RADIUS_LABELS } from "@hazel/shared-screens/lib/theme/presets"
@@ -14,6 +16,7 @@ import {
 } from "@hazel/shared-screens/my-settings/ThemePreview"
 import { registerWebExtension } from "@hazel/ui/web/extensions"
 import { twMerge } from "tailwind-merge"
+import { brandPrimaryCss } from "~/lib/helper/generate-shades"
 
 type Props = typeof ThemePreviewExtension.props.Type
 
@@ -63,13 +66,14 @@ const centred = (node: HTMLElement) => {
 /** `ThemePreview`: a navbar, sidebar and button mockup in the theme's colours. */
 const mockup = (document: Document, customization: ThemeCustomization) => {
 	const radius = presetPreviewRadius[customization.radius]
+	const primary = brandPrimaryCss(customization.primary)
 	const bar = (className: string) => el(document, "div", className)
 	const accent = bar("h-1.5 w-full")
-	accent.style.backgroundColor = customization.primary
+	accent.style.backgroundColor = primary
 	accent.style.borderRadius = radius
 	accent.style.opacity = "0.9"
 	const save = centred(el(document, "div", "h-3 w-8 font-medium text-white", "Save"))
-	save.style.backgroundColor = customization.primary
+	save.style.backgroundColor = primary
 	save.style.borderRadius = radius
 	save.style.fontSize = "4px"
 	const no = centred(el(document, "div", "h-3 w-6 border bg-secondary text-muted-fg", "No"))
@@ -195,11 +199,12 @@ const remixGrayLabel = (gray: Theme.GrayPalette) =>
 
 const remixCard = (document: Document, item: ThemePreviewItem, onSelect: () => void) => {
 	const { customization } = item
+	const primary = brandPrimaryCss(customization.primary)
 	const swatch = el(document, "div", "size-8 rounded-md shadow-sm")
-	swatch.style.backgroundColor = customization.primary
+	swatch.style.backgroundColor = primary
 	const dots = [1, 2, 3].map((i) => {
 		const dot = el(document, "div", "size-2")
-		dot.style.backgroundColor = customization.primary
+		dot.style.backgroundColor = primary
 		dot.style.borderRadius = remixDotRadius[customization.radius]
 		dot.style.opacity = String(0.3 + i * 0.2)
 		return dot

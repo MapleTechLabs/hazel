@@ -1,8 +1,9 @@
 /**
  * The modal panel `hz:dialog` and `hz:sheet` share (lane A3): a native `<dialog>` shown with
  * `showModal()` (the page goes inert, the panel joins the top layer), a header with the title, the
- * content parent, and the layer stack's focus trap and return. Escape and a press on the scrim ask
- * to close (`dismiss`); the panel closes when the view sets `open` false.
+ * content parent, and the layer stack's focus trap and return. Escape, a press on the scrim and the
+ * platform's own close request (Android's back) ask to close (`dismiss`); the panel closes when the
+ * view sets `open` false.
  */
 import { tabbables } from "../../focus/focusable.ts"
 import { definePrimitive, part, type Plain, type Primitive } from "../define.ts"
@@ -63,8 +64,14 @@ const createModal = (document: Document, tag: string, node: HTMLElement, setup: 
 		onDismiss: () => fire(primitive, "dismiss"),
 		beforeShow: () => showing.forEach((run) => run()),
 	})
-	// Escape is the layer stack's; a press on the scrim lands on the dialog outside its box.
-	panel.addEventListener("cancel", (event) => event.preventDefault())
+	// The dialog never closes by itself: a close request the platform raises (Android's back, a
+	// close gesture) asks the view, as Escape does. Escape itself is the layer stack's, which
+	// prevents the keydown, so no `cancel` follows it. A press on the scrim lands on the dialog
+	// outside its box.
+	panel.addEventListener("cancel", (event) => {
+		event.preventDefault()
+		fire(primitive, "dismiss")
+	})
 	panel.addEventListener("pointerdown", (event) => {
 		if (event.target !== panel) return
 		const box = panel.getBoundingClientRect()
@@ -90,6 +97,7 @@ const createModal = (document: Document, tag: string, node: HTMLElement, setup: 
 			}
 		},
 		events: undefined,
+		dispose: overlay.dispose,
 	}
 	return primitive
 }

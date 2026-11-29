@@ -2,7 +2,7 @@
 // link with `href`, else a button) is the row's box and holds the content parent, so slots never move.
 import { rollCount } from "../../motion.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
-import { ensureSheet, fire, listens, textOf } from "../list/runtime.ts"
+import { ensureSheet, fire, hitArea, listens, textOf } from "../list/runtime.ts"
 
 /** A touch held this long is a long press. */
 const LONG_PRESS_MS = 500
@@ -47,10 +47,11 @@ ${I} [data-hz-part="unreadLabel"] { font-size: 0; line-height: 0; clip-path: ins
 // The `actions` slot (`item-hover-trailing`, `item-hover-action`): hidden until the row is hovered or
 // holds focus, always shown without hover. A regular row lays it over its end, as today's dots trigger;
 // a large row keeps its column and shows it below today's `md`, as activity's "Mark as read".
+const WITH_ACTIONS = `${I}:not(${LARGE}):has(${SLOT("actions")} > *)`
 const actionsCss = `
 ${I} ${SLOT("actions")} {
 	display: flex; align-items: center; justify-content: flex-end; opacity: 0;
-	transition: opacity var(--hz-duration-fast) var(--hz-ease-standard);
+	transition: opacity var(--hz-duration-fast) var(--hz-ease-out);
 }
 ${I}:is(:hover, :focus-within) ${SLOT("actions")} { opacity: 1; }
 @media (hover: none) { ${I} ${SLOT("actions")} { opacity: 1; } }
@@ -63,11 +64,15 @@ ${I}:not(${LARGE}) ${SLOT("actions")} {
 ${I}:not(${LARGE}) ${CONTROL} > [data-hz-part="badge"] {
 	transition: translate var(--hz-duration-fast) var(--hz-ease-out);
 }
-${I}:is(:hover, :focus-within):not(${LARGE}):has(${SLOT("actions")} > *) ${CONTROL} > [data-hz-part="badge"] {
-	translate: calc(-1 * var(--hz-space-6)) 0;
-}
-${I}:is(:hover, :focus-within):not(${LARGE}):has(${SLOT("actions")} > *):dir(rtl) ${CONTROL} > [data-hz-part="badge"] {
-	translate: var(--hz-space-6) 0;
+${WITH_ACTIONS}:is(:hover, :focus-within) ${CONTROL} > [data-hz-part="badge"] { translate: calc(-1 * var(--hz-space-6)) 0; }
+${WITH_ACTIONS}:is(:hover, :focus-within):dir(rtl) ${CONTROL} > [data-hz-part="badge"] { translate: var(--hz-space-6) 0; }
+/* The title ends before the options too (padding inside its own box, so nothing beside it moves). */
+${WITH_ACTIONS}:is(:hover, :focus-within) ${CONTROL} > [data-hz-part="title"] { padding-inline-end: var(--hz-space-6); }
+/* Without hover the options always show, so the badge and the title always make room. */
+@media (hover: none) {
+	${WITH_ACTIONS} ${CONTROL} > [data-hz-part="badge"] { translate: calc(-1 * var(--hz-space-6)) 0; }
+	${WITH_ACTIONS}:dir(rtl) ${CONTROL} > [data-hz-part="badge"] { translate: var(--hz-space-6) 0; }
+	${WITH_ACTIONS} ${CONTROL} > [data-hz-part="title"] { padding-inline-end: var(--hz-space-6); }
 }
 /* What a row keeps in \`trailing\` (a call's faces) makes the same room, the same way. Without
    hover the actions always show, so the room is always made. */
@@ -97,8 +102,8 @@ ${I}[data-subtitle-lines="2"] ${CONTROL} > [data-hz-part="subtitle"] { ${clamp} 
 // aligned; the trailing slot on the title's line, the subtitle under both; the dot column first.
 const largeCss = `
 ${I}${LARGE} ${CONTROL} {
-	transition: color var(--hz-duration-fast) var(--hz-ease-standard),
-		background-color var(--hz-duration-fast) var(--hz-ease-standard);
+	transition: color var(--hz-duration-fast) var(--hz-ease-out),
+		background-color var(--hz-duration-fast) var(--hz-ease-out);
 	display: grid; align-items: start; column-gap: 0; row-gap: 0; border-radius: 0;
 	grid-template-columns: auto minmax(0, 1fr) auto auto;
 	grid-template-rows: auto minmax(0, 1fr);
@@ -195,8 +200,6 @@ ${I}${TRIGGER} ${SLOT("trailing")} { margin-inline-start: auto; }
 [data-hz=menu]:has(> [data-hz-part=content] > [data-hz-slot=trigger] > ${I}${TRIGGER}),
 [data-hz=menu] > [data-hz-part=content]:has(> [data-hz-slot=trigger] > ${I}${TRIGGER}),
 [data-hz=menu] > [data-hz-part=content] > [data-hz-slot=trigger]:has(> ${I}${TRIGGER}) { display: flex; width: 100%; min-width: 0; }
-/* Today's switcher name tops the logo (its span has no \`items-center\`); the chevron stays centred. */
-${I}[data-style="switcher"] ${CONTROL} > [data-hz-part="title"] { align-self: start; }
 ${I}[data-style="account"][data-subtitled] ${CONTROL} { align-items: center; row-gap: 0; }
 ${I}[data-style="account"][data-subtitled] ${SLOT("leading")} { grid-row: 1 / span 2; }
 ${I}[data-style="account"] ${CONTROL} > [data-hz-part="subtitle"] {
@@ -244,6 +247,9 @@ const css = `
 	margin-inline-start: calc(var(--hz-space-6) + var(--hz-space-0_5));
 	width: calc(100% - var(--hz-space-6) - var(--hz-space-0_5));
 }
+/* A thread's 32px rows sit 2px apart: the touch target goes under its neighbours (the section isolates
+   it), so it takes the room around the row, never another row's edge or the row's own actions. */
+${hitArea(`${I}:is([data-nested="middle"], [data-nested="last"]) ${CONTROL}`, { positioned: true, behind: true })}
 [data-hz="item"] > [data-hz-part="control"] > [data-hz-part="elbow"] {
 	position: absolute; bottom: 0; inset-inline-start: calc(-1 * var(--hz-space-3));
 	width: var(--hz-space-3); height: var(--hz-space-8); pointer-events: none;
@@ -322,14 +328,21 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 
 	// Link vs button: a new control takes the same parts, so the content parent never leaves the item
 	// and the renderer's nodes are untouched. A disabled row is a disabled button, or a link with no href.
+	// Keyboard focus and the control's other ARIA (`aria-keyshortcuts`, a menu trigger's state) move to
+	// the new one: a channel that gains its link under Enter must not drop focus to the page.
 	const swap = () => {
 		const wanted = href === undefined ? "BUTTON" : "A"
 		if (control.tagName !== wanted) {
 			const next = part(document, wanted.toLowerCase(), "control")
 			if (wanted === "BUTTON") next.setAttribute("type", "button")
+			for (const { name, value } of [...control.attributes])
+				if (name.startsWith("aria-") && name !== "aria-disabled" && name !== "aria-current")
+					next.setAttribute(name, value)
+			const focused = document.activeElement === control
 			next.append(...control.childNodes)
 			control.replaceWith(next)
 			control = next
+			if (focused) control.focus({ preventScroll: true })
 		}
 		if (control instanceof HTMLButtonElement) control.disabled = disabled
 		if (control instanceof HTMLAnchorElement) {

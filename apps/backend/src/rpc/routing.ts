@@ -31,6 +31,7 @@ import {
 	checkBotUpdateRateLimit,
 	checkImpersonationRateLimit,
 	checkMessageRateLimit,
+	checkWorkspaceSuggestionRateLimit,
 } from "../services/rate-limit-helpers"
 import type { RateLimiter } from "../services/rate-limiter"
 import {
@@ -342,6 +343,7 @@ export const routes: RouteTable = {
 	// must fan out through the outbox (or move to the org) when ported.
 	"organization.create": directory, // * creates the OrgObject's first rows
 	"organization.getBySlugPublic": directory,
+	"organization.suggestion": directory,
 	"organization.joinViaPublicInvite": directory, // * adds an org member
 	"user.me": directory,
 	"user.update": directory, // projects to each OrgObject (applied from the Worker)
@@ -399,6 +401,7 @@ export const rateLimits: Partial<
 	"bot.installById": (current) => checkBotOperationRateLimit(current.id),
 	"bot.authorizeInstall": (current) => checkBotOperationRateLimit(current.id),
 	"customers.impersonation.start": (current) => checkImpersonationRateLimit(current.id),
+	"organization.suggestion": (current) => checkWorkspaceSuggestionRateLimit(current.id),
 }
 
 /** Where `tag` runs for `payload` (decoded) and `user`. */

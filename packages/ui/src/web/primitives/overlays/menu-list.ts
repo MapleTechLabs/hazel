@@ -3,6 +3,8 @@
  * separators, check marks and one level of submenus (`menu-submenu`). Arrow keys, Home, End and
  * typeahead move between entries, Enter or Space picks one, ArrowRight opens a submenu and ArrowLeft
  * or Escape closes it. Picking an entry (a submenu's too) reports its id and closes the whole menu.
+ * A pointer on its way to an open submenu may cross other rows: the submenu waits a moment before it
+ * closes, and stays once the pointer is in it.
  */
 import type { MenuEntry, MenuGroups, MenuLeaf } from "../../../vocabulary/content.ts"
 import type { Rect } from "../../../vocabulary/Hazel.ts"
@@ -41,7 +43,12 @@ export interface MenuList {
 	readonly open: (options: OpenOptions) => void
 	readonly close: (restoreFocus?: boolean) => void
 	readonly isOpen: () => boolean
+	/** The host is removing the menu for good: it closes, stops following its anchor and frees the page. */
+	readonly dispose: () => void
 }
+
+/** How long an open submenu survives the pointer on another row: the time to cross to it diagonally. */
+export const SUBMENU_GRACE_MS = 120
 
 const isGroups = (value: unknown): value is MenuGroups => Array.isArray(value)
 
@@ -74,6 +81,9 @@ const stepFor = (key: string): 1 | -1 | "first" | "last" | undefined =>
 
 const enabled = (item: HTMLElement) => item.getAttribute("aria-disabled") !== "true"
 
+const hasIcon = (entries: ReadonlyArray<MenuEntry | MenuLeaf>) =>
+	entries.some((entry) => entry.icon !== undefined)
+
 export const createMenuList = (
 	document: Document,
 	outer: HTMLElement,
@@ -90,6 +100,7 @@ export const createMenuList = (
 	submenu.dataset.submenu = ""
 	submenu.setAttribute("role", "menu")
 	submenu.id = nextId("submenu")
+	submenu.dataset.scroll = ""
 	outer.append(panel, submenu)
 
 	let groups: MenuGroups = []
@@ -97,6 +108,7 @@ export const createMenuList = (
 	let stopPlacing: (() => void) | undefined
 	let options: OpenOptions | undefined
 	let openParent: HTMLElement | undefined
+	let submenuClosing: ReturnType<typeof setTimeout> | undefined
 	let typed = ""
 	let typedAt = 0
 	const schedule = whenConnected(outer)
@@ -107,7 +119,13 @@ export const createMenuList = (
 		if (item !== undefined) focusElement(item)
 	}
 
+	const keepSubmenu = () => {
+		if (submenuClosing !== undefined) clearTimeout(submenuClosing)
+		submenuClosing = undefined
+	}
+
 	const closeSubmenu = (focusParent: boolean) => {
+		keepSubmenu()
 		const parent = openParent
 		if (parent === undefined) return
 		openParent = undefined
@@ -117,7 +135,19 @@ export const createMenuList = (
 		if (focusParent) highlight(panel, parent)
 	}
 
+	/** The pointer is on another row: the submenu closes unless it gets there first. */
+	const closeSubmenuSoon = () => {
+		if (openParent === undefined || submenuClosing !== undefined) return
+		submenuClosing = setTimeout(() => closeSubmenu(false), SUBMENU_GRACE_MS)
+	}
+	submenu.addEventListener("pointerenter", () => {
+		keepSubmenu()
+		// The row it crossed on the way gives the highlight back to the submenu's own row.
+		for (const each of itemsOf(panel)) flag(each, "highlighted", each === openParent)
+	})
+
 	const openSubmenu = (parent: HTMLElement, entry: MenuEntry, focus: boolean) => {
+		keepSubmenu()
 		if (openParent === parent) {
 			if (focus) highlight(submenu, itemsOf(submenu).find(enabled))
 			return
@@ -126,7 +156,8 @@ export const createMenuList = (
 		openParent = parent
 		parent.setAttribute("aria-expanded", "true")
 		submenu.setAttribute("aria-label", entry.label)
-		submenu.replaceChildren(groupNode({ entries: entry.entries ?? [] }, true))
+		const entries = entry.entries ?? []
+		submenu.replaceChildren(groupNode({ entries }, true, hasIcon(entries)))
 		const inPlace = isSpecimen(outer)
 		showPanel(submenu, { modal: false, inPlace })
 		void play(submenu, "enter")
@@ -145,7 +176,8 @@ export const createMenuList = (
 		onSelect(entry.id)
 	}
 
-	const itemNode = (entry: MenuEntry | MenuLeaf, inSubmenu: boolean) => {
+	/** `iconColumn`: an entry of its menu has an icon, so one without keeps the column's room. */
+	const itemNode = (entry: MenuEntry | MenuLeaf, inSubmenu: boolean, iconColumn: boolean) => {
 		const item = part(document, "div", "item")
 		item.tabIndex = -1
 		item.dataset.id = entry.id
@@ -155,6 +187,11 @@ export const createMenuList = (
 		if (entry.disabled === true) item.setAttribute("aria-disabled", "true")
 		flag(item, "destructive", entry.destructive)
 		if (entry.icon !== undefined) item.append(icon(document, entry.icon, "itemIcon"))
+		else if (iconColumn) {
+			const spacer = part(document, "span", "itemIcon")
+			spacer.setAttribute("aria-hidden", "true")
+			item.append(spacer)
+		}
 		const label = part(document, "span", "itemLabel")
 		label.textContent = entry.label
 		item.append(label)
@@ -177,13 +214,13 @@ export const createMenuList = (
 			if (item.dataset.highlighted === undefined) highlight(menu, item)
 			if (!inSubmenu) {
 				if (nested && enabled(item)) openSubmenu(item, entry as MenuEntry, false)
-				else closeSubmenu(false)
+				else closeSubmenuSoon()
 			}
 		})
 		return item
 	}
 
-	const groupNode = (group: MenuGroups[number], inSubmenu: boolean) => {
+	const groupNode = (group: MenuGroups[number], inSubmenu: boolean, iconColumn: boolean) => {
 		const node = part(document, "div", "group")
 		node.setAttribute("role", "group")
 		if (group.title !== undefined) {
@@ -202,12 +239,14 @@ export const createMenuList = (
 				node.append(subtitle)
 			}
 		}
-		for (const entry of group.entries) node.append(itemNode(entry, inSubmenu))
+		for (const entry of group.entries) node.append(itemNode(entry, inSubmenu, iconColumn))
 		return node
 	}
 
 	const render = () => {
 		leaves.clear()
+		// The groups of a menu share the icon column.
+		const iconColumn = groups.some((group) => hasIcon(group.entries))
 		const children: Array<HTMLElement> = []
 		groups.forEach((group, index) => {
 			if (index > 0) {
@@ -215,7 +254,7 @@ export const createMenuList = (
 				separator.setAttribute("role", "separator")
 				children.push(separator)
 			}
-			children.push(groupNode(group, false))
+			children.push(groupNode(group, false, iconColumn))
 		})
 		panel.replaceChildren(...children)
 	}
@@ -339,5 +378,6 @@ export const createMenuList = (
 		},
 		close,
 		isOpen: () => options !== undefined,
+		dispose: () => close(false),
 	}
 }

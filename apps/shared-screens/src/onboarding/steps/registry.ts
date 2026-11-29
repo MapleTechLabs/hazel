@@ -8,10 +8,12 @@ import { ProfileStep } from "./ProfileStep"
 import { ThemeStep } from "./ThemeStep"
 import { TimezoneStep } from "./TimezoneStep"
 import { WelcomeStep } from "./WelcomeStep"
+import { WorkspaceStep } from "./WorkspaceStep"
 
 export const onboardingSteps: StepRegistry = {
 	welcome: WelcomeStep,
 	profileInfo: ProfileStep,
+	workspace: WorkspaceStep,
 	timezoneSelection: TimezoneStep,
 	themeSelection: ThemeStep,
 	useCases: TeamSizeStep,

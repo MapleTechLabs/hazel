@@ -20,7 +20,7 @@ import type { CurrentUser, Organization } from "../session"
 import { LINK_PREVIEW_URL } from "../chat/unfurl"
 import { assistantContextOf, column, setupHrefOf, toggleButton } from "./assistant"
 import { ShellAssistantPanel } from "./children"
-import { appError, appLoader, organizationNotFound } from "./chrome"
+import { appError, appLoader, organizationNotFound, pageNotFound } from "./chrome"
 import {
 	mobileChromeOf,
 	navRail,
@@ -361,7 +361,7 @@ const errorScreen = (h: H, title: string, description: string | undefined, onRet
 
 const body = (h: H, model: AppModel) => {
 	const { route } = model
-	if (route._tag === "NotFound") return h.div.attr("id", "app").children(`Not found: ${route.path}`)
+	if (route._tag === "NotFound") return appRoot(h, model, pageNotFound(h, route.path))
 	if (isPublicRoute(route)) return appRoot(h, model, page(h, model))
 	// `_app/layout.tsx`: a loader until the API answers for the session; signed out redirects to sign-in.
 	return Session.match(model.session, {

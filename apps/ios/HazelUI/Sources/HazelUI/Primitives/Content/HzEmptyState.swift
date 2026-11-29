@@ -68,7 +68,7 @@ struct HzEmptyState: View {
 
 /// An `emptyIllustrations` picture from HazelUI's resources (`Resources/Illustrations`, copied from the
 /// web app's `public/images` by `scripts/export-icons.ts`), over the muted fill. Square, the recipe's
-/// `size` wide, at most 384pt.
+/// `size` wide, at most 384pt, its edges dissolving through its mask as the web's do.
 private struct Illustration: View {
     let name: String
     let size: CGFloat?
@@ -88,7 +88,22 @@ private struct Illustration: View {
         HazelTheme.Colors.muted.color
             .overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }
             .aspectRatio(1, contentMode: .fit)
+            .modifier(Dissolve(mask: Self.image("\(name).mask")))
             .frame(maxWidth: min(size ?? 384, 384))
             .accessibilityLabel(name == "squirrel" ? "A squirrel gazing at the ocean" : "")
+    }
+}
+
+/// The web's `mask-size: 110% 90%; mask-position: center`: the mask's alpha stretched over the
+/// picture, a tenth wider and a tenth shorter than it. Without a mask the picture is whole.
+private struct Dissolve: ViewModifier {
+    let mask: UIImage?
+
+    func body(content: Content) -> some View {
+        if let mask {
+            content.mask { Image(uiImage: mask).resizable().scaleEffect(x: 1.1, y: 0.9) }
+        } else {
+            content
+        }
     }
 }

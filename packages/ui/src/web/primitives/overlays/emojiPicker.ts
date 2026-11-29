@@ -22,14 +22,32 @@ import { spinner } from "./spinner.ts"
 const COLUMNS = 9
 
 // Renderer-owned (C3 `rendererFeatures`): the panel's height (a phone caps it at 60% of the view),
-// the nine-column grid, sticky titles, the footer's top edge, the field's hover and focus-within.
+// its width, the nine-column grid, sticky titles, the footer's top edge, the field's hover and
+// focus-within.
+//
+// The width is the grid's: nine cells (the recipe's `emoji` size, `--hz-emoji-cell` here) and the
+// row's padding, plus the scrollbar's gutter where there is one. Every state of the grid holds that
+// width (the loading and error lines too), and the field and the footer add none of their own, so
+// the panel is one size loading, drawn and failed.
 const css = `
-[data-hz=emojiPicker] > [data-hz-part=panel] { height: var(--hz-space-105); max-height: 60dvh; overflow: hidden; }
+[data-hz=emojiPicker] > [data-hz-part=panel] {
+	--hz-emoji-cell: var(--hz-space-9);
+	height: var(--hz-space-105);
+	max-width: calc(100vw - 2 * var(--hz-space-3));
+	max-height: 60dvh;
+	overflow: hidden;
+}
+@media (width >= 40rem) { [data-hz=emojiPicker] > [data-hz-part=panel] { --hz-emoji-cell: var(--hz-space-10); } }
 @media (width >= 48rem) { [data-hz=emojiPicker] > [data-hz-part=panel] { max-height: none; } }
+[data-hz=emojiPicker] :is([data-hz-part=header], [data-hz-part=footer]) { contain: inline-size; }
 [data-hz=emojiPicker] [data-hz-part=grid] { position: relative; overscroll-behavior: contain; scrollbar-gutter: stable; outline: none; }
+[data-hz=emojiPicker] [data-hz-part=grid] > * {
+	width: calc(${COLUMNS} * var(--hz-emoji-cell) + 2 * var(--hz-space-1_5));
+	max-width: 100%;
+}
 [data-hz=emojiPicker] [data-hz-part=categoryTitle] { position: sticky; top: 0; z-index: 1; user-select: none; }
 [data-hz=emojiPicker] [data-hz-part=emojis] { display: grid; grid-template-columns: repeat(${COLUMNS}, max-content); }
-[data-hz=emojiPicker] [data-hz-part=emoji] { cursor: pointer; outline: none; }
+[data-hz=emojiPicker] [data-hz-part=emoji] { cursor: pointer; }
 [data-hz=emojiPicker] [data-hz-part=emojiImage], [data-hz=emojiPicker] [data-hz-part=footerImage] { object-fit: contain; }
 [data-hz=emojiPicker] [data-hz-part=searchBox]:is(:hover, :focus-within) { background-color: var(--hz-color-field-hover); }
 [data-hz=emojiPicker] [data-hz-part=searchBox]:focus-within { color: var(--hz-color-fg); }
@@ -280,6 +298,7 @@ export const primitive = definePrimitive("emojiPicker", ({ document, tag, outer 
 			render()
 		},
 		events: undefined,
+		dispose: overlay.dispose,
 	}
 	return primitive
 })

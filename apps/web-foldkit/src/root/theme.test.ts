@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { Schema } from "effect"
-import { describe, expect, test } from "vitest"
+import { Effect, Schema } from "effect"
+import { afterEach, describe, expect, test } from "vitest"
 import { AppRequest } from "@hazel/shared-screens/app/requests"
 import { callsOf, namesOf, shellBoot, shellBootReturn, contextOf } from "../test/root-fixtures"
 import {
+	applyTheme,
 	defaultCustomization,
 	defaultThemePreference,
 	ThemeCustomization,
@@ -76,5 +77,42 @@ describe("root theme", () => {
 
 	test("re-requesting the same theme only persists it", () => {
 		expect(namesOf(requestTheme(defaultThemePreference()).commands)).toEqual(["SaveThemePreference"])
+	})
+})
+
+describe("the browser chrome's colour", () => {
+	/** `index.html`'s two metas, one per system theme. */
+	const metas = () => {
+		document.head.innerHTML =
+			'<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />' +
+			'<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131313" />'
+		return [...document.head.querySelectorAll("meta")].map((meta) => () => meta.content)
+	}
+	const apply = (resolved: "light" | "dark") => Effect.runSync(applyTheme(resolved, defaultCustomization()))
+
+	afterEach(() => {
+		document.head.innerHTML = ""
+		document.body.removeAttribute("style")
+		document.documentElement.className = ""
+	})
+
+	test("applying a theme writes the page's colour to every theme-color meta", () => {
+		const [light, dark] = metas()
+		// The stylesheet's `body { background-color: var(--bg) }`, as the applied theme resolves it.
+		document.body.style.backgroundColor = "rgb(19, 19, 22)"
+		apply("dark")
+		expect([light?.(), dark?.()]).toEqual(["rgb(19, 19, 22)", "rgb(19, 19, 22)"])
+		expect(document.documentElement.classList.contains("dark")).toBe(true)
+
+		// The app's theme, not the system's: both follow a light pick on a dark system too.
+		document.body.style.backgroundColor = "rgb(255, 255, 255)"
+		apply("light")
+		expect([light?.(), dark?.()]).toEqual(["rgb(255, 255, 255)", "rgb(255, 255, 255)"])
+	})
+
+	test("before the styles have loaded the page has no colour, and the defaults stay", () => {
+		const [light, dark] = metas()
+		apply("dark")
+		expect([light?.(), dark?.()]).toEqual(["#ffffff", "#131313"])
 	})
 })

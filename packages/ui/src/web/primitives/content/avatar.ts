@@ -32,6 +32,9 @@ const fixedPx = {
 
 const isFixed = (size: string): size is keyof typeof fixedPx => Object.hasOwn(fixedPx, size)
 
+/** The 16 and 20pt boxes: two letters at the `micro` step overflow them, so they draw the first only. */
+const oneLetter: ReadonlySet<string> = new Set(["regular", "xxsmall", "inline"])
+
 const sizePx = (size: string, document: Document) => {
 	if (isFixed(size)) return fixedPx[size]
 	return document.defaultView?.matchMedia("(width >= 40rem)").matches ? 16 : 20
@@ -76,7 +79,8 @@ export const primitive = definePrimitive("avatar", ({ document, tag, outer }) =>
 		flag(node, "seeded", seeded)
 		dither.seed(seeded ? name : undefined, sizePx(size, document))
 		if (placeholder) glyph(initials, "user")
-		else initials.textContent = seeded ? ditherInitial(name) : initialsText
+		else if (seeded) initials.textContent = ditherInitial(name)
+		else initials.textContent = oneLetter.has(size) ? ([...initialsText][0] ?? "") : initialsText
 	}
 	// One accessible name: the person, and their presence when it shows.
 	const label = () => {

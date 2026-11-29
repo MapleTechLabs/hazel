@@ -66,8 +66,9 @@ export const dialog = defineRecipe<
 			},
 			content: { rowGap: "4" },
 			// Body to footer is the gutter less 4 (`pt-[calc(var(--gutter)---spacing(2))]` after `py-1`).
-			actions: { gap: "3", paddingTop: "1" },
-			secondaryActions: { gap: "3", paddingTop: "1" },
+			// `rowGap` too: the footer stacks on a phone (`column-reverse`), where `gap` alone is no gap.
+			actions: { gap: "3", rowGap: "3", paddingTop: "1" },
+			secondaryActions: { gap: "3", rowGap: "3", paddingTop: "1" },
 		},
 		regular: {
 			parts: {
@@ -90,7 +91,7 @@ export const dialog = defineRecipe<
 				accent: {
 					parts: {
 						header: { layout: "row", align: "center", gap: "3" },
-						icon: { size: "10", background: "primary-subtle", color: "primary" },
+						icon: { size: "10", background: "primary-subtle", color: "accent-fg" },
 					},
 				},
 				// Above it (today's delete message: `size-12 border-danger/10 bg-danger/5`, a 24px glyph).
@@ -101,7 +102,7 @@ export const dialog = defineRecipe<
 							borderWidth: "hairline",
 							borderColor: "danger-tint",
 							background: "danger-wash",
-							color: "danger",
+							color: "danger-subtle-fg",
 						},
 					},
 				},

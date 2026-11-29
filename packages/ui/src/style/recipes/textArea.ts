@@ -16,9 +16,9 @@ export const textArea = defineRecipe<
 		error: "part",
 	},
 	base: {
-		root: { layout: "column", gap: "1", fill: true },
+		root: { layout: "column", rowGap: "2", fill: true },
 		parts: {
-			label: { layout: "row", wrap: true, gap: "1", fill: true },
+			label: { layout: "row", wrap: true, gap: "1", rowGap: "2", fill: true },
 			caption: { text: "label", strong: true, color: "fg" },
 			required: { text: "label", color: "danger-subtle-fg" },
 			input: {
@@ -27,7 +27,7 @@ export const textArea = defineRecipe<
 				radius: "lg",
 				borderWidth: "hairline",
 				borderColor: "transparent",
-				background: "secondary",
+				background: "field",
 				color: "fg",
 				text: "body",
 				paddingX: { step: "3.5", lessBorder: true },
@@ -42,14 +42,23 @@ export const textArea = defineRecipe<
 				input: {
 					paddingX: { step: "3", lessBorder: true },
 					paddingY: { step: "1.5", lessBorder: true },
+					leading: "6",
 				},
 			},
 		},
-		states: { hover: { parts: { input: { background: "secondary-hover" } } } },
+		states: { hover: { parts: { input: { background: "field-hover" } } } },
 	},
 	options: {},
-	flags: { invalid: { parts: { input: { borderColor: "danger-subtle-fg" } } } },
-	states: { disabled: { parts: { input: { background: "muted", color: "muted-fg" } } } },
+	flags: { invalid: { parts: { input: { borderColor: "invalid-border" } } } },
+	states: {
+		disabled: {
+			parts: {
+				caption: { opacity: 0.5 },
+				input: { background: "muted", color: "muted-fg" },
+				description: { opacity: 0.5 },
+			},
+		},
+	},
 	inert: ["disabled"],
 	motion: {
 		enter: [{ motion: "fieldErrorIn", part: "error" }],

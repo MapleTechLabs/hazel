@@ -134,6 +134,12 @@ extension View {
             .foregroundStyle(style.color?.color ?? Color.primary)
     }
 
+    /// A presented panel's backing, edge to edge under the system's sheet or popover: the recipe
+    /// panel's own fill (`overlay`), so what it holds (a wash, a selected row) stacks as in place.
+    func hzPresentationBackground(_ style: HazelTheme.Style) -> some View {
+        presentationBackground(style.background?.color ?? .clear)
+    }
+
     /// The scrim a modal specimen sits on (token `scrim`, `overlay-tokens`), fading in with the
     /// recipe's backdrop motion for `tag`.
     func hzOverlayScrim(_ tag: String, _ sizeClass: HazelTheme.SizeClass) -> some View {
@@ -154,18 +160,26 @@ struct OverlayShadow: ViewModifier {
     }
 }
 
-/// A close or dismiss button: the recipe's `close` part around the `close` icon.
+/// A close or dismiss button: the recipe's `close` part (its box, radius and ink) around the `close`
+/// icon at the web's 16pt, washed while pressed, taking touches from 44pt.
 struct OverlayCloseButton: View {
     let style: HazelTheme.Style
     let label: String
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            OverlayPartIcon(name: "close", style: style).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        Button(action: action) { EmptyView() }
+            .buttonStyle(PressStyle { pressed in face(pressed: pressed) })
+            .accessibilityLabel(label)
+    }
+
+    /// As the web's `[data-hz-part="close"]` under a pointer: the stronger wash and full ink.
+    private func face(pressed: Bool) -> some View {
+        HazelIcon(name: "close", size: HazelTheme.space["4"])
+            .foregroundStyle(pressed ? HazelTheme.Colors.fg.color : style.color?.color ?? Color.primary)
+            .hzSize(style)
+            .background(style.shape.fill(pressed ? HazelTheme.Colors.washStrong.color : .clear))
+            .hzHitTarget()
     }
 }
 

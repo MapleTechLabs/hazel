@@ -21,6 +21,18 @@ final class AppRuntime {
 
     init(shell: ShellCommands) {
         host = TreeHost(engine: engine)
+        // The first batch on screen, and what the launch's first batches cost: the hop to the main
+        // thread waits until UIKit has finished launching.
+        host.onApplied = { batch, trace, started, done in
+            LaunchMarks.mark("applied")
+            guard batch.seq <= 3 else { return }
+            let ms = { (seconds: CFTimeInterval) in String(format: "%.1f", seconds * 1000) }
+            AppRuntime.log.log("""
+            [launch] batch \(batch.seq) \(trace.kind, privacy: .public) ops=\(batch.ops.count) bytes=\(trace.bytes) \
+            decode=\(ms(trace.decoded - trace.posted), privacy: .public) \
+            hop=\(ms(started - trace.decoded), privacy: .public) apply=\(ms(done - started), privacy: .public)
+            """)
+        }
         let engine = self.engine
         let server = AppServer.current
         let installed = self.installed
@@ -31,6 +43,8 @@ final class AppRuntime {
                 perform: { block in engine.perform("platform") { _ in block() } }
             )
             let native = context.objectForKeyedSubscript("__native")
+            let mark: @convention(block) (String) -> Void = { name in LaunchMarks.mark(name) }
+            native?.setObject(mark, forKeyedSubscript: "mark" as NSString)
             let onScript: @Sendable (@escaping @Sendable () -> Void) -> Void = { block in
                 engine.perform("shell") { _ in block() }
             }
@@ -75,14 +89,41 @@ final class AppRuntime {
         let hooks = self.hooks
         let paths = pendingPaths
         pendingPaths = []
+        LaunchMarks.mark("start")
         engine.perform("mount") { engine in
             let began = CACurrentMediaTime()
             engine.boot(ready: hooks)
+            LaunchMarks.mark("booted")
             engine.evaluate(script, url: url)
             for path in paths { _ = engine.call("openPath", with: [path]) }
             Self.log.log("[app] script eval \(String(format: "%.1f", (CACurrentMediaTime() - began) * 1000), privacy: .public)ms")
         }
     }
+}
+
+/// Cold-start milestones as `os_signpost` events (Instruments' Points of Interest, `xctrace`'s App
+/// Launch) and log lines with the time since the process started: the shell's (`start`, `booted`,
+/// `applied`) and the script's (`__native.mark`, `script/marks.ts`). Only each name's first counts.
+enum LaunchMarks {
+    private static let signposter = OSSignposter(subsystem: "sh.hazel.app", category: .pointsOfInterest)
+    private static let seen = OSAllocatedUnfairLock(initialState: Set<String>())
+
+    static func mark(_ name: String) {
+        guard seen.withLock({ $0.insert(name).inserted }) else { return }
+        signposter.emitEvent("launch", "\(name, privacy: .public)")
+        let ms = (Date().timeIntervalSince1970 - processStart) * 1000
+        AppRuntime.log.log("[launch] \(name, privacy: .public) \(String(format: "%.0f", ms), privacy: .public)ms")
+    }
+
+    /// When the kernel started this process (before `main`, so dyld and static init count).
+    private static let processStart: TimeInterval = {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var name: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&name, 4, &info, &size, nil, 0) == 0 else { return Date().timeIntervalSince1970 }
+        let start = info.kp_proc.p_un.__p_starttime
+        return TimeInterval(start.tv_sec) + TimeInterval(start.tv_usec) / 1_000_000
+    }()
 }
 
 /// Written once on the JS thread (the install hook), then read there by `stop`.

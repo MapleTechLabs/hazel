@@ -18,16 +18,17 @@ Tailwind v4 in this app: `ease-out` is `cubic-bezier(0.23, 1, 0.32, 1)` and `eas
 
 ### Overlays
 
-| Where                           | What moves                                     | How                                 | Duration            | Easing            | Exit                                   |
-| ------------------------------- | ---------------------------------------------- | ----------------------------------- | ------------------- | ----------------- | -------------------------------------- |
-| Menu, select, combo, popover    | panel opacity 0 to 1                           | `popover.styles.ts` transition      | 150ms               | ease-out          | none (removed at once)                 |
-| Context menu on a phone (sheet) | scrim opacity; panel opacity and 16px rise     | `menu-view.ts` `PHONE_SHEET_*`      | 200ms               | ease-out          | none                                   |
-| Emoji picker                    | panel opacity (a popover)                      | `popover.styles.ts`                 | 150ms               | ease-out          | none                                   |
-| Tooltip                         | opacity, 4px slide from the trigger's side     | `tooltip.styles.ts`                 | 150ms               | ease-out          | none                                   |
-| Dialog (modal), command menu    | backdrop opacity; panel opacity and 16px rise  | `modal.styles.ts`, `command-menu`   | 200ms               | ease-out          | none                                   |
-| Dialog at `sm` and up           | panel opacity and scale 0.97 to 1 (no rise)    | same                                | 200ms               | ease-out          | none                                   |
-| Sheet (side panel)              | backdrop opacity; panel opacity and 100% slide | `sheet.styles.ts`                   | 200ms               | ease-out          | none                                   |
-| Toast                           | opacity and 8px rise (8px drop from the top)   | `toast.styles.ts` + kit `Animation` | 200ms in, 150ms out | ease-out, ease-in | opacity and 8px drop; stays until done |
+| Where                           | What moves                                                                                                                                                        | How                                 | Duration                             | Easing                                                    | Exit                                   |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------ | --------------------------------------------------------- | -------------------------------------- |
+| Menu, select, combo, popover    | panel opacity 0 to 1                                                                                                                                              | `popover.styles.ts` transition      | 150ms                                | ease-out                                                  | none (removed at once)                 |
+| Context menu on a phone (sheet) | scrim opacity; panel opacity and 16px rise                                                                                                                        | `menu-view.ts` `PHONE_SHEET_*`      | 200ms                                | ease-out                                                  | none                                   |
+| Emoji picker                    | panel opacity (a popover)                                                                                                                                         | `popover.styles.ts`                 | 150ms                                | ease-out                                                  | none                                   |
+| Tooltip                         | opacity, 4px slide from the trigger's side (mirrored when the bubble flips under its trigger); for 300ms after one hides, the next shows at once with no entrance | `tooltip.styles.ts`                 | 150ms                                | ease-out                                                  | none                                   |
+| Dialog (modal), command menu    | backdrop opacity; panel opacity and 16px rise                                                                                                                     | `modal.styles.ts`, `command-menu`   | 200ms                                | ease-out                                                  | none                                   |
+| Dialog at `sm` and up           | panel opacity and scale 0.97 to 1 (no rise)                                                                                                                       | same                                | 200ms                                | ease-out                                                  | none                                   |
+| Sheet (side panel)              | backdrop opacity; panel opacity and 100% slide                                                                                                                    | `sheet.styles.ts`                   | 200ms                                | ease-out                                                  | none                                   |
+| Toast                           | opacity and 8px rise (8px drop from the top); a change of place in the stack glides                                                                               | `toast.styles.ts` + kit `Animation` | 200ms in, 150ms out; the glide 200ms | ease-out, ease-in; the glide ease-out                     | opacity and 8px drop; stays until done |
+| Composer suggestions            | panel opacity and 8px lift over the field                                                                                                                         | `autocomplete-view.ts` `animate-in` | 150ms                                | ease-out (the popovers' curve; the seed's was CSS `ease`) | none                                   |
 
 ### Content, chat and fields
 
@@ -50,18 +51,19 @@ Tailwind v4 in this app: `ease-out` is `cubic-bezier(0.23, 1, 0.32, 1)` and `eas
 
 ### Hover and press
 
-| Where                               | Properties                                | Duration | Easing      | Press                       |
-| ----------------------------------- | ----------------------------------------- | -------- | ----------- | --------------------------- |
-| Button                              | background, border, colour, shadow, scale | 150ms    | ease-out    | `active:scale-[0.98]`       |
-| Badge                               | colours                                   | 200ms    | ease-out    |                             |
-| Sidebar row (`sidebar.ts` item)     | none: hover colours switch at once        |          |             | same colours as hover       |
-| Section chevron (sidebar group)     | transform                                 | 150ms    | default     |                             |
-| Activity row, its hover action      | colours; the action's opacity             | 150ms    | default     |                             |
-| DM card row (`chat-index/cards.ts`) | colours                                   | 200ms    | default     |                             |
-| Phone rows and tabs                 | colours, opacity                          | 100ms    | default     | `active:opacity-60`         |
-| Switch                              | default property list                     | 200ms    | ease-in-out |                             |
-| Select, text field                  | background, border, shadow                | 150ms    | ease-out    |                             |
-| Toast action, dialog close          | background, scale; colours                | 150ms    | ease-out    | toast action `scale-[0.97]` |
+| Where                               | Properties                                   | Duration | Easing   | Press                                                                             |
+| ----------------------------------- | -------------------------------------------- | -------- | -------- | --------------------------------------------------------------------------------- |
+| Button                              | background, border, colour, shadow, scale    | 150ms    | ease-out | `scale: 0.98` at once on press, eased back on release; the composer's send `0.96` |
+| Badge                               | none: no state changes a badge               |          |          |                                                                                   |
+| Sidebar row (`sidebar.ts` item)     | none: hover colours switch at once           |          |          | same colours as hover                                                             |
+| Table row, composer suggestion      | none: the keyboard's highlight moves at once |          |          | a table row: same colour as hover                                                 |
+| Section chevron (sidebar group)     | transform                                    | 150ms    | default  |                                                                                   |
+| Activity row, its hover action      | colours; the action's opacity                | 150ms    | ease-out |                                                                                   |
+| DM card row (`chat-index/cards.ts`) | colours                                      | 200ms    | default  |                                                                                   |
+| Phone rows and tabs                 | colours, opacity                             | 100ms    | default  | `active:opacity-60`                                                               |
+| Switch                              | the track's colours; the thumb's slide       | 200ms    | ease-out |                                                                                   |
+| Select, text field                  | background, border, shadow                   | 150ms    | ease-out |                                                                                   |
+| Toast action, dialog close          | background, scale; colours                   | 150ms    | ease-out | toast action `scale-[0.97]`                                                       |
 
 ### Counts
 
@@ -74,16 +76,20 @@ web moves where today does not, and it is one recipe line to drop if the user pr
 
 `styles.css` collapses everything: under `prefers-reduced-motion: reduce` every animation and
 transition takes 0.01ms and plays once (`animation-iteration-count: 1`), delays stay (a skeleton still
-waits 300ms), and `blur-in-stagger` drops its delays. A looping sweep therefore rests at its start.
-The contract keeps exactly that: `reducedMotion: "instant"`. On the web codegen writes the same rule
-for `[data-hz]` subtrees and their top-layer panels; on iOS, Reduce Motion (`accessibilityReduceMotion`)
-means a motion jumps to its end pose with no animation and a loop does not run.
+waits 300ms), and `blur-in-stagger` drops its delays. The contract keeps that rule:
+`reducedMotion: "instant"`. On the web codegen writes it for `[data-hz]` subtrees and their top-layer
+panels. A one-shot motion fills both ways (`both`), so it lands on its end pose. A looping motion has
+no fill mode (`none`): after its one instant pass it rests at the element's own pose, not on its last
+keyframe (the progress segment at the track's start, a typing dot on its line, a skeleton at full
+opacity). On iOS, Reduce Motion (`accessibilityReduceMotion`) means a motion jumps to its end pose with
+no animation and a loop does not run.
 
 ## The contract
 
 - **Named motions** (`tokens.motion`): `fadeIn`, `scrimIn`, `tooltipIn`, `riseIn`, `scaleIn`,
-  `slideUpIn`, `toastIn`, `toastOut`, `messageIn`, `reactionIn`, `reactionPop`, `countUp`, `countDown`,
-  `skeletonIn`, `skeletonPulse`, `fieldErrorIn`, `progressSweep`, `bounce`, `spinnerPulse`. Each names keyframes
+  `slideUpIn`, `toastIn`, `toastOut`, `messageIn`, `suggestionsIn`, `stepIn`, `reactionIn`,
+  `reactionPop`, `countUp`, `countDown`, `skeletonIn`, `skeletonPulse`, `fieldErrorIn`, `progressSweep`,
+  `bounce`, `spinnerPulse`. Each names keyframes
   (`tokens.keyframes`, poses of opacity, translate, scale), a duration and a curve from the tokens, and
   optionally a delay and `repeat: "forever"`. Nothing else may move: a new motion is a contract change.
 - **Uses** (`recipe.motion`): a trigger (`enter`, `exit`, `countUp`, `countDown`, `pop`, `loop`), the
@@ -91,9 +97,21 @@ means a motion jumps to its end pose with no animation and a loop does not run.
   `stagger` (seconds) delays each sibling one step after the last; with `staggerAhead` the last starts
   at once and the earlier ones run ahead by those steps (the typing dots, `motion-stagger`).
 - **Transitions**: a declaration's `transition` (a duration) with `transitionEase` (a curve, `out` by
-  default) for hover and press.
+  default) for hover and press. A highlight the arrow keys move (a menu entry, a select option, a
+  table row, the composer's suggestion) has none: it moves at once. A renderer's own transitions use
+  the same tokens: the switch's thumb (`normal`, `out`), the sidebar's collapse (`splitView`'s width,
+  `normal`, `out`), a toast's place in the stack (`normal`, `out`).
+- **Press**: a button scales to 0.98 at once (no duration while it is pressed) and eases back on
+  release (`fast`, `out`); the composer's send, a smaller target, to 0.96. Renderer CSS
+  (`controls/styles.ts`, `controls/composer-styles.ts`); a disabled or loading button does not.
 - **Web**: a renderer marks the element with `data-motion="<trigger>"` (`src/web/motion.ts`); the CSS
   plays it. An exit keeps the panel shown until its animation ends; a count change re-keys its number.
+  The keyframes move `translate` and `scale`, never `transform`, so a renderer places an animated
+  element with `transform` and the two compose: the action bar's centring, the composer's suggestions
+  over the field, a toast's offset in the stack. The toast's and the tooltip's own keyframes (the
+  drop from the top, the drop under a trigger) move `translate` for the same reason.
+- **Tooltip**: the first waits 600ms; for 300ms after one hides the document is warm, and the next
+  shows at once with no entrance.
 - **iOS**: `HazelTheme.Motion` carries the same keyframes, durations, curves and uses;
   `HazelUI/Sources/HazelUI/Motion/` plays them (SwiftUI views on a paused-at-rest `TimelineView`, the
   message list and typing dots on Core Animation). System presentations (menus, context menus,
@@ -101,18 +119,21 @@ means a motion jumps to its end pose with no animation and a loop does not run.
   the recipe's motions play where HazelUI draws the panel itself (in place, toasts). An exiting toast's
   node is held (`Tree.hold`) until `toastOut` ends.
 
-| Primitive                  | enter                                                   | exit       | other                                                                                    |
-| -------------------------- | ------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------- |
-| menu, popover, emojiPicker | `fadeIn` (panel)                                        |            |                                                                                          |
-| contextMenu                | `fadeIn` (panel)                                        |            |                                                                                          |
-| tooltip                    | `tooltipIn` (bubble)                                    |            |                                                                                          |
-| dialog                     | `riseIn`, `scaleIn` at regular; `scrimIn` (backdrop)    |            |                                                                                          |
-| sheet                      | `slideUpIn`, `scaleIn` at regular; `scrimIn` (backdrop) |            |                                                                                          |
-| toast                      | `toastIn` (panel)                                       | `toastOut` |                                                                                          |
-| message                    | `messageIn` (row, `entering`)                           |            | reactions: `reactionIn`, `reactionPop`, counts                                           |
-| reactionBar                | `reactionIn` (new pill)                                 |            | `reactionPop` (emoji), `countUp`/`countDown`                                             |
-| item                       |                                                         |            | badge `countUp`/`countDown`; a hover slide on the motion tokens (renderer)               |
-| list                       | `skeletonIn` (skeleton)                                 |            | `skeletonPulse` loop (skeleton shapes); `spinnerPulse` loop (edge spinner, stagger 0.2s) |
-| textField, textArea        | `fieldErrorIn` (error)                                  |            |                                                                                          |
-| progress                   |                                                         |            | `progressSweep` loop (fill, indeterminate)                                               |
-| typingIndicator            |                                                         |            | `bounce` loop (dots, stagger 0.15s ahead)                                                |
+| Primitive                  | enter                                                                          | exit       | other                                                                                    |
+| -------------------------- | ------------------------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------------------------- |
+| menu, popover, emojiPicker | `fadeIn` (panel)                                                               |            |                                                                                          |
+| contextMenu                | `fadeIn` (panel)                                                               |            |                                                                                          |
+| tooltip                    | `tooltipIn` (bubble); mirrored when flipped under the trigger; none while warm |            |                                                                                          |
+| dialog                     | `riseIn`, `scaleIn` at regular; `scrimIn` (backdrop)                           |            |                                                                                          |
+| sheet                      | `slideUpIn`, `scaleIn` at regular; `scrimIn` (backdrop)                        |            |                                                                                          |
+| toast                      | `toastIn` (panel)                                                              | `toastOut` | its place in the stack glides (`transform`, renderer)                                    |
+| stack                      | `stepIn` (`entering`: a flow's step, once)                                     |            |                                                                                          |
+| message                    | `messageIn` (row, `entering`)                                                  |            | reactions: `reactionIn`, `reactionPop`, counts                                           |
+| reactionBar                | `reactionIn` (new pill)                                                        |            | `reactionPop` (emoji), `countUp`/`countDown`                                             |
+| item                       |                                                                                |            | badge `countUp`/`countDown`; a hover slide on the motion tokens (renderer)               |
+| list                       | `skeletonIn` (skeleton)                                                        |            | `skeletonPulse` loop (skeleton shapes); `spinnerPulse` loop (edge spinner, stagger 0.2s) |
+| textField, textArea        | `fieldErrorIn` (error)                                                         |            |                                                                                          |
+| composer                   | `suggestionsIn` (suggestions)                                                  |            | send press scale 0.96 (renderer)                                                         |
+| button                     |                                                                                |            | press scale 0.98 (renderer)                                                              |
+| progress                   |                                                                                |            | `progressSweep` loop (fill, indeterminate)                                               |
+| typingIndicator            |                                                                                |            | `bounce` loop (dots, stagger 0.15s ahead)                                                |

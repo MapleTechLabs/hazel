@@ -185,7 +185,7 @@ registerWebExtension(TimezoneGlobeExtension, (container, initial, send) => {
 	const globe = el(
 		document,
 		"div",
-		"relative mx-auto mb-6 aspect-[2/1] w-full max-w-md",
+		"relative mx-auto mb-2 aspect-[5/2] w-full max-w-sm",
 		sky,
 		el(
 			document,
@@ -217,13 +217,30 @@ registerWebExtension(TimezoneGlobeExtension, (container, initial, send) => {
 			...offsetButtons.map(({ button }) => button),
 		),
 	)
-	;(ribbon.firstElementChild as HTMLElement).style.scrollbarWidth = "none"
+	const scroller = ribbon.firstElementChild as HTMLElement
+	scroller.style.scrollbarWidth = "none"
+	/** The offset the ribbon last brought to its middle: the picked one, as it is picked. */
+	let centred: number | null | undefined
+	const centre = () => {
+		if (centred === props.selectedOffset) return
+		const isFirst = centred === undefined
+		centred = props.selectedOffset
+		const picked = offsetButtons.find(({ item }) => item.offset === props.selectedOffset)?.button
+		if (picked === undefined) return
+		// After layout: the ribbon has no width until the step is in the page.
+		requestAnimationFrame(() =>
+			scroller.scrollTo({
+				left: picked.offsetLeft - (scroller.clientWidth - picked.offsetWidth) / 2,
+				behavior: isFirst || reducedMotion() ? "auto" : "smooth",
+			}),
+		)
+	}
 
 	container.replaceChildren(
 		el(
 			document,
 			"div",
-			"relative rounded-2xl border border-border bg-gradient-to-b from-muted/50 to-transparent p-4 pb-3 sm:p-6 sm:pb-4",
+			"relative rounded-2xl border border-border bg-gradient-to-b from-muted/50 to-transparent p-4 pb-2",
 			globe,
 			ribbon,
 		),
@@ -279,6 +296,7 @@ registerWebExtension(TimezoneGlobeExtension, (container, initial, send) => {
 					: []),
 			)
 		}
+		centre()
 	}
 
 	draw()
@@ -339,7 +357,7 @@ const cityCard = (
 		document,
 		"button",
 		twMerge(
-			"relative rounded-xl p-4 text-left transition-[border-color,background-color,box-shadow,scale] active:scale-[0.98]",
+			"relative rounded-xl p-3 text-left transition-[border-color,background-color,box-shadow,scale] active:scale-[0.98]",
 			isSelected
 				? "bg-primary text-primary-fg ring-2 ring-primary/30 ring-inset"
 				: "border border-border bg-bg hover:border-primary/50 hover:bg-secondary",
@@ -348,7 +366,7 @@ const cityCard = (
 		el(
 			document,
 			"div",
-			"mb-2 flex items-start justify-between gap-2",
+			"mb-1 flex items-start justify-between gap-2",
 			el(
 				document,
 				"div",
@@ -360,7 +378,7 @@ const cityCard = (
 		el(
 			document,
 			"h3",
-			twMerge("mb-1 truncate font-semibold text-base/6", isSelected ? "text-primary-fg" : "text-fg"),
+			twMerge("truncate font-semibold text-sm", isSelected ? "text-primary-fg" : "text-fg"),
 			city.name,
 		),
 		el(
@@ -370,7 +388,7 @@ const cityCard = (
 			el(
 				document,
 				"span",
-				twMerge("font-bold text-xl tabular-nums", isSelected ? "text-primary-fg" : "text-fg"),
+				twMerge("font-semibold text-base tabular-nums", isSelected ? "text-primary-fg" : "text-fg"),
 				city.time,
 			),
 			el(
@@ -397,9 +415,9 @@ registerWebExtension(TimezoneCitiesExtension, (container, initial, send) => {
 	const grid = el(
 		document,
 		"div",
-		"-m-3 grid max-h-[250px] grid-cols-1 gap-3 overflow-y-auto p-3 pr-4 @xs:grid-cols-2 @md:grid-cols-3 @lg:grid-cols-4 sm:max-h-[400px]",
+		"-m-3 grid max-h-[208px] grid-cols-2 gap-3 overflow-y-auto p-3 pr-4 @md:grid-cols-3 @2xl:grid-cols-4",
 	)
-	container.replaceChildren(el(document, "div", "@container py-4 sm:py-6", grid))
+	container.replaceChildren(el(document, "div", "@container", grid))
 	const onCard = (event: "pick" | "hover", city: CityCard | null) => {
 		if (event === "pick" && city !== null) send("pick", { timezone: city.timezone })
 		else send("hoverOffset", { offset: city?.offset ?? null })
@@ -422,6 +440,12 @@ registerWebExtension(TimezoneCitiesExtension, (container, initial, send) => {
 			),
 		)
 		previous = props.selected
+		// The picked city starts in view (the browser's zone is rarely among the first cards).
+		if (isFirst)
+			requestAnimationFrame(() => {
+				const picked = grid.querySelector<HTMLElement>('[aria-pressed="true"]')
+				if (picked !== null) grid.scrollTop = picked.offsetTop - grid.offsetTop - 12
+			})
 	}
 
 	draw(true)

@@ -47,8 +47,8 @@ export const primitive = definePrimitive("menu", ({ document, tag, outer }) => {
 		if (label !== "" && control !== button && !control.hasAttribute("aria-label"))
 			control.setAttribute("aria-label", label)
 	}
-	if (typeof MutationObserver === "function")
-		new MutationObserver(sync).observe(content, { childList: true })
+	const slotWatch = typeof MutationObserver === "function" ? new MutationObserver(sync) : undefined
+	slotWatch?.observe(content, { childList: true })
 
 	const open = (focus: "first" | "last") => {
 		sync()
@@ -98,6 +98,10 @@ export const primitive = definePrimitive("menu", ({ document, tag, outer }) => {
 			} else if (name === "entries") list.setEntries(asGroups(value))
 		},
 		events: undefined,
+		dispose: () => {
+			slotWatch?.disconnect()
+			list.dispose()
+		},
 	}
 	return primitive
 })

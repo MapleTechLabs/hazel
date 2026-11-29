@@ -87,19 +87,39 @@ export const primitive = definePrimitive("table", ({ document, tag, outer }) => 
 	let allSelected = false
 	let someSelected = false
 
+	// Each column's head cell and sort button, so a new `sort` only re-marks them: a rebuilt button
+	// would drop the keyboard's focus.
+	let heads: ReadonlyArray<{
+		readonly key: string
+		readonly cell: HTMLElement
+		readonly button: HTMLElement | undefined
+	}> = []
+
+	const markSort = () => {
+		for (const { key, cell, button } of heads) {
+			const direction = sort?.column === key ? sort.direction : undefined
+			if (direction === undefined) {
+				cell.removeAttribute("aria-sort")
+				button?.removeAttribute("data-sorted")
+			} else {
+				cell.setAttribute("aria-sort", direction)
+				button?.setAttribute("data-sorted", direction)
+			}
+		}
+	}
+
 	const drawHead = () => {
 		for (const cell of [...headRow.children]) if (cell !== selectHead) cell.remove()
-		for (const column of columns) {
+		heads = columns.map((column) => {
 			const cell = part(document, "th", "headCell")
 			cell.setAttribute("scope", "col")
 			cell.setAttribute("role", "columnheader")
 			applyColumn(cell, column)
-			const direction = sort?.column === column.key ? sort.direction : undefined
-			if (direction !== undefined) cell.setAttribute("aria-sort", direction)
+			let sorter: HTMLElement | undefined
 			if (column.sortable) {
 				const button = part(document, "button", "sort")
 				button.setAttribute("type", "button")
-				if (direction !== undefined) button.dataset.sorted = direction
+				sorter = button
 				const mark = part(document, "span", "sortMark")
 				mark.setAttribute("aria-hidden", "true")
 				mark.innerHTML = svg("chevron-down")
@@ -110,7 +130,9 @@ export const primitive = definePrimitive("table", ({ document, tag, outer }) => 
 				cell.append(line)
 			} else cell.append(column.label)
 			headRow.append(cell)
-		}
+			return { key: column.key, cell, button: sorter }
+		})
+		markSort()
 	}
 
 	const drawSkeleton = () => {
@@ -259,7 +281,7 @@ export const primitive = definePrimitive("table", ({ document, tag, outer }) => 
 				layout()
 			} else if (name === "sort") {
 				sort = sortOf(value)
-				drawHead()
+				markSort()
 			} else if (name === "selectable") {
 				selectable = value === true
 				flag(node, "selectable", value)

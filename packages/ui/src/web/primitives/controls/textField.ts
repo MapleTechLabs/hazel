@@ -85,8 +85,9 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 		else input.removeAttribute("autocapitalize")
 		option(node, "input-kind", kind === "text" ? undefined : kind)
 	}
+	// A toggle: one fixed name, and `aria-pressed` says whether the text shows.
+	reveal.setAttribute("aria-label", "Show password")
 	const drawReveal = () => {
-		reveal.setAttribute("aria-label", revealed ? "Hide" : "Show")
 		reveal.setAttribute("aria-pressed", String(revealed))
 		glyph(reveal, revealed ? "eye-off" : "eye")
 		reveal.firstElementChild?.setAttribute("aria-hidden", "true")
@@ -139,11 +140,29 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 		describeAdornments()
 	}
 
+	// `autofocus`: once, when the field is first drawn with it. Props arrive before the field is in
+	// the page, so the focus waits for the next frame; a field the user has left is not taken back.
+	let focused = false
+	const autofocus = () => {
+		if (focused) return
+		focused = true
+		const win = document.defaultView
+		const focus = () => {
+			if (input.isConnected && !input.disabled) input.focus({ preventScroll: true })
+		}
+		if (win?.requestAnimationFrame === undefined) focus()
+		else win.requestAnimationFrame(focus)
+	}
+
 	const primitive: Primitive = {
 		tag,
 		outer: node,
 		content: node,
 		set: (name, value) => {
+			if (name === "autofocus") {
+				if (value === true) autofocus()
+				return
+			}
 			if (field.set(name, value)) {
 				if (name === "description" || name === "error") describeAdornments()
 				if (name === "disabled") reveal.disabled = copy.disabled = value === true

@@ -42,6 +42,16 @@ export interface Overlay {
 	readonly isShown: () => boolean
 	/** Re-runs placement (content or anchor changed). */
 	readonly replace: () => void
+	/**
+	 * Re-reads `layer` while shown (a hover card that was pinned): the panel stays as it is, and its
+	 * place in the stack takes the new options, so focus moves as they say.
+	 */
+	readonly relayer: () => void
+	/**
+	 * The host is removing the overlay for good (a primitive's `dispose`): it stops following its
+	 * anchor, leaves the layer stack (the page is released, focus goes back) and hides, with no exit.
+	 */
+	readonly dispose: () => void
 }
 
 export const controlledOverlay = (config: OverlayConfig): Overlay => {
@@ -69,6 +79,22 @@ export const controlledOverlay = (config: OverlayConfig): Overlay => {
 			hidePanel(config.panel)
 		})
 	}
+	const join = (): Layer =>
+		openLayer({
+			...config.layer?.(),
+			panel: config.panel,
+			modal: config.modal,
+			isolate: config.isolate === true ? config.outer : undefined,
+			onDismiss: (reason) => {
+				// A parent overlay closed: this one hides with it, then tells the view.
+				if (reason === "parent") {
+					layer = undefined
+					hide(false)
+					wanted = false
+				}
+				config.onDismiss(reason)
+			},
+		})
 	const present = () => {
 		if (wanted && !shown) {
 			const inPlace = isSpecimen(config.outer)
@@ -82,21 +108,7 @@ export const controlledOverlay = (config: OverlayConfig): Overlay => {
 			if (inPlace) return
 			stopPlacing?.()
 			stopPlacing = config.place?.()
-			layer = openLayer({
-				...config.layer?.(),
-				panel: config.panel,
-				modal: config.modal,
-				isolate: config.isolate === true ? config.outer : undefined,
-				onDismiss: (reason) => {
-					// A parent overlay closed: this one hides with it, then tells the view.
-					if (reason === "parent") {
-						layer = undefined
-						hide(false)
-						wanted = false
-					}
-					config.onDismiss(reason)
-				},
-			})
+			layer = join()
 		} else if (!wanted && shown) hide(true)
 	}
 	return {
@@ -109,6 +121,27 @@ export const controlledOverlay = (config: OverlayConfig): Overlay => {
 			if (!shown || stopPlacing === undefined) return
 			stopPlacing()
 			stopPlacing = config.place?.()
+		},
+		relayer: () => {
+			if (!shown || layer === undefined) return
+			const leaving = layer
+			layer = undefined
+			// Focus is the new layer's to move, not the old one's to give back.
+			leaving.close({ restoreFocus: false })
+			layer = join()
+		},
+		dispose: () => {
+			wanted = false
+			stopPlacing?.()
+			stopPlacing = undefined
+			const closing = layer
+			layer = undefined
+			closing?.close({ restoreFocus: true })
+			if (!shown) return
+			shown = false
+			config.onHide?.()
+			stop(config.panel, "enter")
+			hidePanel(config.panel)
 		},
 	}
 }

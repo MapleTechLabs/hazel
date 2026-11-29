@@ -24,7 +24,7 @@ export const toggle = defineRecipe<
 	base: {
 		root: { layout: "row", gap: "6", fill: true },
 		parts: {
-			text: { layout: "column", gap: "1", grow: true },
+			text: { layout: "column", rowGap: "1", grow: true },
 			label: { text: "body", strong: true, color: "fg" },
 			description: { text: "caption", color: "muted-fg" },
 			control: { layout: "row", shrink: false },
@@ -38,21 +38,23 @@ export const toggle = defineRecipe<
 					parts: {
 						control: {
 							radius: "full",
-							background: "secondary-hover",
-							paddingX: "0.5",
-							paddingY: "0.5",
-							// `switch.styles.ts`: `transition duration-200 ease-in-out`.
+							background: "toggle-track",
+							ring: "toggle-edge",
+							// 3px all round, so the thumb's inset is the same on and off.
+							paddingX: { step: "1", lessBorder: true },
+							paddingY: { step: "1", lessBorder: true },
+							// `switch.styles.ts`'s 200ms, on the contract's `out` curve.
 							transition: "normal",
-							transitionEase: "inOut",
 						},
-						thumb: { size: "4.5", radius: "full", background: "bg", shadow: "xs" },
+						thumb: { size: "4.5", radius: "full", background: "toggle-thumb", shadow: "sm" },
 					},
 					regular: { parts: { thumb: { size: "3.5" } } },
 					states: { selected: { parts: { control: { background: "primary" } } } },
 				},
 				// `checkbox.styles.ts`: `gap-x-3`, a `size-4.5 sm:size-4` box with an `inset-ring-input`.
+				// The box's cell is one label line high and sits on the first one, whatever follows it.
 				checkbox: {
-					root: { gap: "3" },
+					root: { gap: "3", align: "start" },
 					parts: {
 						control: { align: "center", minHeight: "6", radius: "sm" },
 						box: {
@@ -67,17 +69,20 @@ export const toggle = defineRecipe<
 						},
 						mark: { size: "4" },
 					},
-					regular: { parts: { box: { size: "4" }, mark: { size: "3.5" } } },
+					// The label's line is 20px at regular, so the box's cell is too.
+					regular: {
+						parts: { control: { minHeight: "5" }, box: { size: "4" }, mark: { size: "3.5" } },
+					},
 					states: {
 						// Disabled and empty is a muted well: the renderer's, it needs not-selected.
-						selected: { parts: { box: { background: "primary", ring: "ring" } } },
+						selected: { parts: { box: { background: "primary", ring: "primary" } } },
 					},
 				},
 			},
 		},
 	},
 	flags: {
-		indeterminate: { parts: { box: { background: "primary", ring: "ring" } } },
+		indeterminate: { parts: { box: { background: "primary", ring: "primary" } } },
 	},
 	states: { disabled: { root: { opacity: 0.5 } } },
 	inert: ["disabled"],

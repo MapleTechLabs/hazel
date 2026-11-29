@@ -85,8 +85,14 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 	const stage = part(document, "dialog", "stage") as HTMLDialogElement
 	stage.dataset.hzLayer = ""
 	stage.setAttribute("aria-modal", "true")
-	// Escape is the layer stack's: the dialog's own close on it would skip the exit (and the view).
-	stage.addEventListener("cancel", (event) => event.preventDefault())
+	// The dialog never closes by itself: that would skip the exit (and the view). Escape is the layer
+	// stack's, which prevents the keydown, so no `cancel` follows it; a close request the platform
+	// raises itself (Android's back) closes the image's menu when it is open, else asks to close.
+	stage.addEventListener("cancel", (event) => {
+		event.preventDefault()
+		if (menu.isOpen()) menu.close(true)
+		else fire(primitive, "dismiss")
+	})
 	const backdrop = part(document, "div", "backdrop")
 	backdrop.setAttribute("aria-hidden", "true")
 	const viewport = part(document, "div", "viewport")
@@ -695,6 +701,8 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 			}
 		},
 		events: undefined,
+		// The stage's own teardown is `release` (it watches for its removal); the menu's is here.
+		dispose: () => menu.dispose(),
 	}
 	renderTools()
 	renderItems()

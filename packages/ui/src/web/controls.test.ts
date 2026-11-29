@@ -74,6 +74,40 @@ describe("hz:button", () => {
 	})
 })
 
+describe("hz:button loading", () => {
+	it("draws a spinner in the icon's place and puts the icon back after", () => {
+		const { node, set } = mount("button", { label: "Invite", icon: "plus" })
+		const plus = part(node, "icon")
+		expect(plus.hasAttribute("data-hz-spinner")).toBe(false)
+		set("loading", true)
+		const spinner = part(node, "icon")
+		// The spinner is the `icon` part, so the recipe gives it the icon's size and the width holds.
+		expect(node.querySelectorAll("[data-hz-part=icon]").length).toBe(1)
+		expect(spinner.hasAttribute("data-hz-spinner")).toBe(true)
+		expect(spinner.hasAttribute("data-over")).toBe(false)
+		expect(spinner.getAttribute("aria-hidden")).toBe("true")
+		expect(node.firstElementChild).toBe(spinner)
+		expect(node.getAttribute("aria-busy")).toBe("true")
+		expect(part(node, "label").textContent).toBe("Invite")
+		set("loading", false)
+		expect(part(node, "icon").hasAttribute("data-hz-spinner")).toBe(false)
+		expect(node.hasAttribute("aria-busy")).toBe(false)
+	})
+
+	it("with no icon lays the spinner over the label, which stays to hold the width and the name", () => {
+		const { node, set } = mount("button", { label: "Save", loading: true })
+		const spinner = part(node, "icon")
+		expect(spinner.hasAttribute("data-hz-spinner")).toBe(true)
+		expect(spinner.hasAttribute("data-over")).toBe(true)
+		expect(part(node, "label").textContent).toBe("Save")
+		// An icon set while loading takes the spinner into its place.
+		set("icon", "plus")
+		expect(part(node, "icon").hasAttribute("data-over")).toBe(false)
+		set("loading", false)
+		expect(node.querySelector("[data-hz-spinner]")).toBeNull()
+	})
+})
+
 describe("hz:link", () => {
 	it("is an a href that cancels a plain click it handles, and a button without href", () => {
 		const { node, set } = mount("link", { label: "Learn more", href: "#docs" }, ["press"])

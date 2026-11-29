@@ -146,6 +146,23 @@ export const checkImpersonationRateLimit = makeRateLimitCheck({
 	message: "Too many impersonations. Please wait before trying again.",
 })
 
+/**
+ * Workspace suggestions (onboarding's company lookup): 5 per hour per user. Each one that finds a
+ * company spends context.dev credits, and a signup needs one.
+ */
+export const WORKSPACE_SUGGESTION_RATE_LIMIT = {
+	limit: 5,
+	windowMs: 60 * 60 * 1000,
+}
+
+export const checkWorkspaceSuggestionRateLimit = makeRateLimitCheck({
+	name: "checkWorkspaceSuggestionRateLimit",
+	label: "Workspace suggestion",
+	keyPrefix: "workspace-suggestions:",
+	config: WORKSPACE_SUGGESTION_RATE_LIMIT,
+	message: "Too many workspace suggestions. Please wait before trying again.",
+})
+
 export const checkBotUpdateRateLimit = makeRateLimitCheck({
 	name: "checkBotUpdateRateLimit",
 	label: "Bot update",

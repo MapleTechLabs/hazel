@@ -65,14 +65,40 @@ export const channelHotkeysStream = (
 		}),
 	}).pipe(Stream.filter((action): action is ChannelHotkey => action !== null))
 
-/** A field, or anything inside a dialog or menu: its keys are its own. */
+/**
+ * A field, or anything inside a dialog, a menu or a widget that reads letters itself (a native
+ * select's and a listbox's type-ahead, a grid's cells): its keys are its own.
+ */
 const isOwnedTarget = (target: EventTarget | null) =>
 	target instanceof HTMLElement &&
 	(target.tagName === "INPUT" ||
 		target.tagName === "TEXTAREA" ||
+		target.tagName === "SELECT" ||
 		target.isContentEditable ||
 		target.contentEditable === "true" ||
-		target.closest("dialog, [role=dialog], [role=menu], [data-ai-panel]") !== null)
+		target.closest("dialog, [role=dialog], [role=menu], [role=listbox], [role=grid], [data-ai-panel]") !==
+			null)
+
+/**
+ * What Space presses or toggles: the native controls, their ARIA roles, and anything in the tab
+ * order. Not every `[role]`: a focused message (an `article` in the list's `log`) still types.
+ */
+const SPACE_CONTROLS = [
+	"button",
+	"a[href]",
+	"summary",
+	"[role=button]",
+	"[role=link]",
+	"[role=checkbox]",
+	"[role=switch]",
+	"[role=radio]",
+	"[role=tab]",
+	'[tabindex]:not([tabindex="-1"])',
+].join(", ")
+
+/** Space on a focused control is that control's: taking it over would cancel its click. */
+const isSpaceOnControl = (event: KeyboardEvent) =>
+	event.key === " " && event.target instanceof Element && event.target.closest(SPACE_CONTROLS) !== null
 
 /** Printable keys typed outside inputs and editables (`useGlobalKeyboardFocus`); the key is taken over. */
 export const globalTypingStream: Stream.Stream<GlobalInput> = streamFromEventFilterMapPreventDefault({
@@ -82,6 +108,7 @@ export const globalTypingStream: Stream.Stream<GlobalInput> = streamFromEventFil
 	filterMapEvent: (event) =>
 		event.defaultPrevented ||
 		isOwnedTarget(event.target) ||
+		isSpaceOnControl(event) ||
 		event.ctrlKey ||
 		event.altKey ||
 		event.metaKey ||

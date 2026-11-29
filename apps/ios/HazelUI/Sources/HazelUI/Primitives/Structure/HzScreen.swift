@@ -18,7 +18,8 @@ struct HzScreen: View {
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
-        let root = HazelTheme.Recipes.screen.style(sizeClass: sizeClass)
+        // `surface` picks the ground and the bar: `sidebar`, a phone tab's `page`, `detail`, `panel`.
+        let root = HazelTheme.Recipes.screen.style(options: node.screenOptions, sizeClass: sizeClass)
         let title = node[prop: "title"]?.string ?? ""
         let centered = node[prop: "surface"]?.string == "centered"
         if navigationBar {
@@ -92,9 +93,10 @@ private struct ScreenHeader: View {
 
     var body: some View {
         let recipe = HazelTheme.Recipes.screen
-        let header = recipe.style(part: "header", sizeClass: sizeClass)
-        let titleStyle = recipe.style(part: "title", sizeClass: sizeClass)
-        let toolbar = recipe.style(part: "toolbar", sizeClass: sizeClass)
+        let options = node.screenOptions
+        let header = recipe.style(part: "header", options: options, sizeClass: sizeClass)
+        let titleStyle = recipe.style(part: "title", options: options, sizeClass: sizeClass)
+        let toolbar = recipe.style(part: "toolbar", options: options, sizeClass: sizeClass)
         HStack(spacing: header.gap ?? 0) {
             if back {
                 Button { tree.fire(node.id, "back") } label: { EmptyView() }
@@ -111,7 +113,7 @@ private struct ScreenHeader: View {
             // Crumbs over the title, `meta` after it, the subtitle under it.
             VStack(alignment: .leading, spacing: 0) {
                 ScreenCrumbs(tree: tree, node: node, sizeClass: sizeClass)
-                HStack(spacing: recipe.style(part: "meta", sizeClass: sizeClass).gap ?? 0) {
+                HStack(spacing: recipe.style(part: "meta", options: options, sizeClass: sizeClass).gap ?? 0) {
                     Text(title)
                         .lineLimit(1)
                         .hzText(titleStyle, sizeClass)
@@ -120,7 +122,7 @@ private struct ScreenHeader: View {
                     ScreenMeta(tree: tree, node: node, sizeClass: sizeClass)
                 }
                 if let subtitle = node[prop: "subtitle"]?.string, !subtitle.isEmpty {
-                    let style = recipe.style(part: "subtitle", sizeClass: sizeClass)
+                    let style = recipe.style(part: "subtitle", options: options, sizeClass: sizeClass)
                     Text(subtitle).lineLimit(1).hzText(style, sizeClass)
                 }
             }
@@ -129,27 +131,31 @@ private struct ScreenHeader: View {
                 .foregroundStyle(HazelTheme.Colors.fg3.color)
         }
         .padding(.horizontal, header.paddingX ?? 0)
+        // Inside the minimum height, as the web's border box: a one-line bar stays `minHeight` tall.
+        .padding(.vertical, header.paddingY ?? 0)
         .frame(minHeight: header.minHeight)
         .overlay(alignment: .bottom) {
             if let divider = header.divider { Rectangle().fill(divider.color).frame(height: 1) }
         }
     }
 
-    /// The back part: a 32pt square whose chevron bleeds into the header's padding.
+    /// The back part: a 32pt square whose chevron bleeds into the header's padding; a `detail`
+    /// page's is an arrow in a 40pt square.
     private func backFace(pressed: Bool) -> some View {
         // A recipe's interaction states are the root's; the web draws the back button's own in CSS.
-        let style = HazelTheme.Recipes.screen.style(part: "back", sizeClass: sizeClass)
+        let style = HazelTheme.Recipes.screen.style(part: "back", options: node.screenOptions, sizeClass: sizeClass)
         let active = pressed || hovering
         let shape = RoundedRectangle(cornerRadius: style.radius ?? 0, style: .continuous)
-        return StructureIcon.image("chevron-right")
+        let arrow = node.screenOptions["surface"] == "detail"
+        return StructureIcon.image(arrow ? "arrow-left" : "chevron-right")
             .resizable()
             .scaledToFit()
-            .scaleEffect(x: -1)
+            .scaleEffect(x: arrow ? 1 : -1)
             .padding(style.paddingX ?? 0)
             .hzSize(style)
             .foregroundStyle(active ? HazelTheme.Colors.fg.color : style.color?.color ?? Color.primary)
             .background(shape.fill(active ? HazelTheme.Colors.wash.color : .clear))
-            .contentShape(shape)
+            .hzHitTarget()
             .padding(.leading, -(style.bleedX ?? 0))
     }
 }
@@ -171,8 +177,7 @@ private struct ScreenContent: View {
     private var keyboardUp: Bool { KeyboardState.shared.isUp }
 
     var body: some View {
-        // Only a centred screen reads its surface here: the others keep the base's content (as before).
-        let options = heading == .card ? ["surface": "centered"] : [:]
+        let options = node.screenOptions
         let style = HazelTheme.Recipes.screen.style(part: "content", options: options, sizeClass: sizeClass)
         let root = HazelTheme.Recipes.screen.style(options: options, sizeClass: sizeClass)
         // `fill`: the content has the whole height and scrolls itself.
@@ -217,12 +222,15 @@ private struct ScreenContent: View {
                     .environment(\.hzScreenFills, fills)
             } else {
                 ScrollViewReader { proxy in
-                    ScrollView { column }.environment(\.hzScrollProxy, proxy)
+                    // Dragging the page down takes the keyboard with it, as a system form does.
+                    ScrollView { column }.scrollDismissesKeyboard(.interactively).environment(\.hzScrollProxy, proxy)
                 }
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            FloatingAction(tree: tree, node: node).padding(.bottom, style.paddingY ?? 0)
+            // The web's sticky `bottom: space-4`, the same on every surface (the reserve above clears it):
+            // a `page` has no content padding of its own to lift it by.
+            FloatingAction(tree: tree, node: node).padding(.bottom, HazelTheme.space["4"] ?? 0)
         }
     }
 
@@ -327,8 +335,8 @@ struct ScreenHeading: View {
             }
         case .lines:
             if subtitle != nil || meta != nil {
-                let style = recipe.style(part: "subtitle", sizeClass: sizeClass)
-                HStack(spacing: recipe.style(part: "meta", sizeClass: sizeClass).gap ?? 0) {
+                let style = recipe.style(part: "subtitle", options: node.screenOptions, sizeClass: sizeClass)
+                HStack(spacing: recipe.style(part: "meta", options: node.screenOptions, sizeClass: sizeClass).gap ?? 0) {
                     if let subtitle { Text(subtitle).lineLimit(2).hzText(style, sizeClass) }
                     ScreenMeta(tree: tree, node: node, sizeClass: sizeClass)
                 }
@@ -338,6 +346,11 @@ struct ScreenHeading: View {
             }
         }
     }
+}
+
+extension Node {
+    /// The screen recipe's options this node sets: its `surface` (unset is the recipe's `sidebar`).
+    fileprivate var screenOptions: [String: String] { options(["surface"]) }
 }
 
 /// The `meta` slot's badges, after the title.

@@ -42,6 +42,8 @@ export interface SyncHubConfig {
 	readonly backoff?: BackoffConfig
 	/** @default 25000 */
 	readonly heartbeatIntervalMs?: number
+	/** How long a `LoadOlder`/`LoadByIds` waits for its answer. @default 30000 */
+	readonly pageTimeoutMs?: number
 	/** How long a released connection stays open, to absorb route flips. @default 30000 */
 	readonly releaseGraceMs?: number
 	/** How long a new connection waits for its sinks' resume points before it asks for a snapshot. @default 3000 */
@@ -159,6 +161,9 @@ export class SyncHub {
 	}
 
 	acquireKey(source: SourceKey): SyncLease {
+		// A closed hub opens nothing: the lease holds a connection that is closed already, so a wait on
+		// it settles at once and an `awaitSeq` fails with `SyncConnectionClosedError`.
+		if (this.closed) return { source, connection: this.closedConnection(source), release: () => {} }
 		let entry = this.entries.get(source)
 		// A refusal answered the leases that were open. A new lease on a released source asks
 		// again: the channel may exist by now (a thread), or the user may have been let in.
@@ -216,6 +221,21 @@ export class SyncHub {
 		return lease.connection.awaitSeq(position.seq, timeoutMs).finally(() => lease.release())
 	}
 
+	/**
+	 * Every one of `sources` is open and settled ({@link SyncConnection.isSettled}: its snapshot is
+	 * in, rows kept from an earlier load show for it, or it stopped; every source of a closed hub
+	 * counts as stopped). The one readiness test the
+	 * collections and the app's org hold share.
+	 */
+	isSettled(sources: Iterable<SourceKey>): boolean {
+		// A closed hub's sources are closed, so stopped: settled, like a stopped connection.
+		if (this.closed) return true
+		for (const source of sources) {
+			if (this.entries.get(source)?.connection.isSettled !== true) return false
+		}
+		return true
+	}
+
 	connectionOf(source: SourceKey): SyncConnection | undefined {
 		return this.entries.get(source)?.connection
 	}
@@ -266,9 +286,15 @@ export class SyncHub {
 
 	// -------------------------------------------------------------------------
 
-	private open(source: SourceKey): Entry {
+	private closedConnection(source: SourceKey): SyncConnection {
+		const connection = this.connect(source)
+		connection.close()
+		return connection
+	}
+
+	private connect(source: SourceKey): SyncConnection {
 		const { kind, id } = parseSourceKey(source)
-		const connection = new SyncConnection({
+		return new SyncConnection({
 			kind,
 			id,
 			baseUrl: this.config.baseUrl,
@@ -280,8 +306,13 @@ export class SyncHub {
 			...(this.config.heartbeatIntervalMs
 				? { heartbeatIntervalMs: this.config.heartbeatIntervalMs }
 				: {}),
+			...(this.config.pageTimeoutMs === undefined ? {} : { pageTimeoutMs: this.config.pageTimeoutMs }),
 			log: this.log,
 		})
+	}
+
+	private open(source: SourceKey): Entry {
+		const connection = this.connect(source)
 		let wasError = false
 		/** The source's own stream has delivered: a kept state must not be shown over it. */
 		let hasDelivered = false
@@ -335,6 +366,9 @@ export class SyncHub {
 			if (status.state === "error" && status.terminal) {
 				this.dropSource(source)
 				kept?.forget()
+			} else if (status.state === "connecting") {
+				// Asked again in place (`reask`, a thread that may exist by now): keep it once more.
+				kept?.follow()
 			}
 			for (const listener of this.statusListeners) {
 				try {
@@ -400,12 +434,18 @@ export class SyncHub {
 			this.log("warning", `Could not ${action} a source's kept state`, { source, cause })
 		const recorder = new SourceRecorder(store.keepsTable)
 		let timer: ReturnType<typeof setTimeout> | undefined
-		let isForgotten = false
+		/**
+		 * `following`: the source's state is written as it changes. `forgotten`: the source refused this
+		 * principal, nothing of it is written until it is asked again and lets them in.
+		 */
+		let state: "following" | "forgotten" = "following"
 		const write = () => {
 			clearTimeout(timer)
 			timer = undefined
 			const snapshot = recorder.snapshot()
-			if (snapshot !== undefined && !isForgotten) store.write(source, snapshot).catch(failed("write"))
+			if (snapshot !== undefined && state === "following") {
+				store.write(source, snapshot).catch(failed("write"))
+			}
 		}
 		const unsubscribe = connection.subscribeRuns((run) => {
 			if (recorder.apply(run)) timer ??= setTimeout(write, SNAPSHOT_WRITE_DELAY_MS)
@@ -418,9 +458,15 @@ export class SyncHub {
 				}),
 			/** The source refused this principal: nothing of it may show again. */
 			forget: () => {
-				isForgotten = true
+				if (state === "forgotten") return
+				state = "forgotten"
 				clearTimeout(timer)
+				timer = undefined
 				store.remove(source).catch(failed("remove"))
+			},
+			/** The source is asked again: what it delivers from now on is kept. */
+			follow: () => {
+				state = "following"
 			},
 			close: () => {
 				unsubscribe()

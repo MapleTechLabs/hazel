@@ -24,21 +24,23 @@ const DEBOUNCE_MS = 300
 /** Today's 12 chips at most. */
 const CHIPS = 12
 
-// Today's classes (`gif-picker/view.ts`), tokens only: the panel `h-[420px] w-[400px] rounded-lg
+// Today's classes (`gif-picker/view.ts`), tokens only: the panel `h-[420px] w-[400px]
 // border-fg/15 bg-overlay shadow-lg`, chips as `toggleChip` `h-7 text-xs`, `columns-2 gap-2` tiles
-// `rounded-md bg-muted/60`, the footer `border-t px-3 py-1.5` with `text-3xs` attribution.
+// `rounded-md bg-muted/60`, the footer `border-t px-3 py-1.5` with `text-3xs` attribution. The
+// corners and the search field's place are the emoji picker's, which it swaps with in one spot;
+// the rows under the field make up the 4px its header gives up.
 const css = `
 /* The panel draws in the top layer, so its placeholder takes no room under the composer. */
 [data-hz=ext][data-ext=GifPicker] { margin: 0; }
 [data-hz-part=gifPanel] {
 	display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
 	width: min(calc(100vw - var(--hz-space-4)), calc(var(--hz-space-20) * 5)); height: min(var(--hz-space-105), 60dvh);
-	border: 1px solid var(--hz-color-overlay-border); border-radius: var(--hz-radius-lg);
+	border: 1px solid var(--hz-color-overlay-border); border-radius: var(--hz-radius-xl);
 	background: var(--hz-color-overlay); color: var(--hz-color-overlay-fg); box-shadow: var(--hz-shadow-lg);
 	font-family: var(--hz-font-sans);
 }
 @media (width >= 48rem) { [data-hz-part=gifPanel] { width: calc(var(--hz-space-20) * 5); height: var(--hz-space-105); } }
-[data-hz-part=gifPanel] [data-hz-part=gifHeader] { flex: none; padding: var(--hz-space-3) var(--hz-space-3) var(--hz-space-2); }
+[data-hz-part=gifPanel] [data-hz-part=gifHeader] { flex: none; padding: var(--hz-space-2) var(--hz-space-2) var(--hz-space-1); }
 [data-hz-part=gifPanel] [data-hz-part=gifSearchBox] {
 	display: flex; align-items: center; gap: var(--hz-space-2); min-height: var(--hz-space-9);
 	padding-inline: var(--hz-space-2_5); border-radius: var(--hz-radius-lg); background: var(--hz-color-field); color: var(--hz-color-muted-fg);
@@ -52,7 +54,7 @@ const css = `
 [data-hz-part=gifPanel] [data-hz-part=search]:is(:focus, :focus-visible) { outline: none; }
 [data-hz-part=gifPanel] [data-hz-part=search]::placeholder { color: var(--hz-color-muted-fg); opacity: 1; }
 [data-hz-part=gifPanel] [data-hz-part=search]::-webkit-search-cancel-button { display: none; }
-[data-hz-part=gifPanel] [data-hz-part=gifChips] { display: flex; flex: none; gap: var(--hz-space-1_5); overflow-x: auto; padding: 0 var(--hz-space-3) var(--hz-space-2); scrollbar-width: none; }
+[data-hz-part=gifPanel] [data-hz-part=gifChips] { display: flex; flex: none; gap: var(--hz-space-1_5); overflow-x: auto; padding: var(--hz-space-1) var(--hz-space-3); scrollbar-width: none; }
 [data-hz-part=gifPanel] [data-hz-part=gifChip] {
 	flex: none; height: var(--hz-space-7); padding-inline: var(--hz-space-2_5); border: 1px solid var(--hz-color-border);
 	border-radius: var(--hz-radius-md); background: transparent; color: var(--hz-color-muted-fg); cursor: pointer;
@@ -60,15 +62,15 @@ const css = `
 }
 [data-hz-part=gifPanel] [data-hz-part=gifChip]:hover { background: var(--hz-color-secondary); color: var(--hz-color-fg); }
 [data-hz-part=gifPanel] [data-hz-part=gifChip][data-selected] { background: var(--hz-color-chip-selected); border-color: var(--hz-color-chip-selected-border); color: var(--hz-color-fg); }
-[data-hz-part=gifPanel] [data-hz-part=gifNote] { display: flex; flex: none; align-items: center; gap: var(--hz-space-2); padding: 0 var(--hz-space-3) var(--hz-space-2); color: var(--hz-color-muted-fg); font-size: var(--hz-text-caption-size); }
-[data-hz-part=gifPanel] [data-hz-part=gifResults] { position: relative; flex: 1; overflow-x: hidden; overflow-y: auto; padding-inline: var(--hz-space-3); overscroll-behavior: contain; }
+[data-hz-part=gifPanel] [data-hz-part=gifNote] { display: flex; flex: none; align-items: center; gap: var(--hz-space-2); padding: var(--hz-space-1) var(--hz-space-3); color: var(--hz-color-muted-fg); font-size: var(--hz-text-caption-size); }
+[data-hz-part=gifPanel] [data-hz-part=gifResults] { position: relative; flex: 1; overflow-x: hidden; overflow-y: auto; padding: var(--hz-space-1) var(--hz-space-3) 0; overscroll-behavior: contain; }
 [data-hz-part=gifPanel] [data-hz-part=gifs] { columns: 2; column-gap: var(--hz-space-2); margin: 0; padding: 0; list-style: none; }
 [data-hz-part=gifPanel] [data-hz-part=gif] {
 	display: block; width: 100%; margin-bottom: var(--hz-space-2); padding: 0; border: 0; overflow: hidden; break-inside: avoid;
 	border-radius: var(--hz-radius-md); background: color-mix(in oklab, var(--hz-color-muted) 60%, transparent); cursor: pointer; outline: none;
 }
 [data-hz-part=gifPanel] [data-hz-part=gif]:hover { opacity: 0.9; }
-[data-hz-part=gifPanel] [data-hz-part=gif]:focus-visible { box-shadow: 0 0 0 2px var(--hz-color-primary); }
+[data-hz-part=gifPanel] [data-hz-part=gif]:focus-visible { box-shadow: 0 0 0 2px var(--hz-color-ring); }
 [data-hz-part=gifPanel] [data-hz-part=gif] > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 [data-hz-part=gifPanel] [data-hz-part=gifState] {
 	position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -83,6 +85,9 @@ const css = `
 	background: transparent; color: var(--hz-color-fg); cursor: pointer; font: inherit; font-weight: var(--hz-weight-strong); box-shadow: var(--hz-shadow-xs);
 }
 [data-hz-part=gifPanel] [data-hz-part=gifRetry]:hover { background: var(--hz-color-secondary); }
+[data-hz-part=gifPanel] :is([data-hz-part=gifChip], [data-hz-part=gifRetry], [data-hz-part=gifLink]):focus-visible {
+	outline: 2px solid var(--hz-color-ring); outline-offset: 1px;
+}
 [data-hz-part=gifPanel] [data-hz-part=gifLink] {
 	padding: 0; border: 0; background: none; color: var(--hz-color-fg); cursor: pointer; font: inherit; font-weight: var(--hz-weight-strong);
 }
@@ -316,7 +321,7 @@ registerWebExtension(GifPicker, (container, initial, send) => {
 		update: apply,
 		dispose: () => {
 			if (timer !== undefined) clearTimeout(timer)
-			overlay.setOpen(false)
+			overlay.dispose()
 			panel.remove()
 		},
 	}

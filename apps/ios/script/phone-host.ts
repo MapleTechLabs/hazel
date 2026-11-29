@@ -149,6 +149,7 @@ export interface PhoneContext {
 export const makePhoneHost = (context: PhoneContext, signOut: Effect.Effect<void>) =>
 	Effect.map(makePhoneSession(context.me, context.organizationId), (session) => ({
 		prefetch: session.prefetch,
+		setUser: session.setUser,
 		layer: Layer.mergeAll(
 			session.layer,
 			noImageUploads,

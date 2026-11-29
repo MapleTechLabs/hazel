@@ -150,6 +150,15 @@ final class JSCallbackPump: @unchecked Sendable {
         pending = []
         scheduled = false
         lock.unlock()
+        guard let context = due.first?.0.context else { return }
+        // One entry into JS for the whole burst (`__native.deliver`, `JSEngine`): one microtask drain,
+        // so one render flush and one batch instead of one per callback.
+        if let deliver = context.objectForKeyedSubscript("__native")?.objectForKeyedSubscript("deliver"),
+           deliver.isObject {
+            let calls = due.map { callback, arguments in [callback, arguments(context)] as [Any] }
+            deliver.call(withArguments: [calls])
+            return
+        }
         for (callback, arguments) in due {
             guard let context = callback.context else { continue }
             callback.call(withArguments: arguments(context))

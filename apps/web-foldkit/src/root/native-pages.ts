@@ -857,6 +857,7 @@ const nativePages: Registry = {
 				orgId: Option.getOrNull(route.orgId),
 				theme,
 				nowMs,
+				shareHost: shareHost(),
 			},
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),

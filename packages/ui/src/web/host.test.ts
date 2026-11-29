@@ -194,7 +194,7 @@ describe("web host", () => {
 			const general = screen.querySelector("[data-hz=item]")!
 			expect(general.querySelector("[data-hz-part=badge]")?.textContent).toBe("2")
 			expect(general.hasAttribute("data-emphasized")).toBe(true)
-			expect(screen.querySelector("[data-hz=avatar]")?.textContent).toBe("GH")
+			expect(screen.querySelector("[data-hz=avatar]")?.textContent).toBe("G")
 			const action = screen.querySelector("[data-hz=section] [data-hz=action]")!
 			expect(action.tagName).toBe("BUTTON")
 			expect(action.getAttribute("aria-label")).toBe("New in Team")

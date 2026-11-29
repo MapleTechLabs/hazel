@@ -55,18 +55,38 @@ const drawLogo = (node: HTMLElement, logo: Logo) => {
 	node.textContent = [...(logo.initials || logo.name)][0]?.toUpperCase() ?? ""
 }
 
+const PRIVATE = "Private channel"
+
+/**
+ * Names a mark for assistive tech (`role="img"` and a label, as the message's provider mark) and, with
+ * `tip`, for a pointer (`title`); an empty name makes it decoration again.
+ */
+const named = (node: HTMLElement, name: string, tip = true) => {
+	if (name === "") {
+		node.removeAttribute("role")
+		node.removeAttribute("aria-label")
+		node.setAttribute("aria-hidden", "true")
+	} else {
+		node.setAttribute("role", "img")
+		node.setAttribute("aria-label", name)
+		node.removeAttribute("aria-hidden")
+	}
+	if (tip) node.title = name
+}
+
 export const primitive = definePrimitive("channelIcon", ({ document, tag, outer }) => {
 	ensureStyles(document)
 	const node = outer("span")
 	node.style.position = "relative"
+	// Decoration for a public channel; a private one's lock is named (`draw`).
 	const icon = part(document, "span", "glyph")
-	icon.setAttribute("aria-hidden", "true")
 	const emoji = part(document, "span", "emoji")
 	const logo = part(document, "span", "logo")
 	logo.setAttribute("aria-hidden", "true")
 	// The marks are cut from the surface the icon sits on (`--hz-cutout`, `styles.ts`).
+	// Each mark is an image with a name: a `title` alone on a role-less span is not announced.
 	const lock = part(document, "span", "lock")
-	lock.title = "Private channel"
+	named(lock, PRIVATE)
 	const lockIcon = part(document, "span", "lockIcon")
 	lockIcon.setAttribute("aria-hidden", "true")
 	glyph(lockIcon, "lock")
@@ -86,6 +106,7 @@ export const primitive = definePrimitive("channelIcon", ({ document, tag, outer 
 		const glyphShown = customer === undefined && emojiText === ""
 		icon.hidden = !glyphShown
 		if (glyphShown) glyph(icon, isPrivate ? "lock" : "hashtag")
+		named(icon, glyphShown && isPrivate ? PRIVATE : "", false)
 		emoji.hidden = customer !== undefined || emojiText === ""
 		emoji.textContent = emojiText
 		logo.hidden = customer === undefined
@@ -94,8 +115,10 @@ export const primitive = definePrimitive("channelIcon", ({ document, tag, outer 
 		lock.hidden = !(customer !== undefined && isPrivate)
 		const shown = partnerList.slice(0, 2)
 		partners.hidden = shown.length === 0
-		partners.title =
-			shown.length === 0 ? "" : `Shared with ${partnerList.map((partner) => partner.name).join(", ")}`
+		named(
+			partners,
+			shown.length === 0 ? "" : `Shared with ${partnerList.map((partner) => partner.name).join(", ")}`,
+		)
 		partners.replaceChildren(
 			...shown.map((partner) => {
 				const mark = part(document, "span", "partner")
@@ -107,8 +130,10 @@ export const primitive = definePrimitive("channelIcon", ({ document, tag, outer 
 		flag(node, "partnered", shown.length > 0)
 		sync.hidden = provider !== "slack" && provider !== "discord"
 		sync.dataset.provider = provider
-		sync.title =
-			provider === "slack" ? "Synced with Slack" : provider === "discord" ? "Synced with Discord" : ""
+		named(
+			sync,
+			provider === "slack" ? "Synced with Slack" : provider === "discord" ? "Synced with Discord" : "",
+		)
 		glyph(syncLogo, sync.hidden ? undefined : provider)
 	}
 	draw()

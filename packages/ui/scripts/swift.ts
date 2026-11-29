@@ -148,11 +148,23 @@ export const generateSwift = (tokens: Tokens, recipes: ReadonlyArray<Recipe>): s
 
 	const layers = (recipe: Recipe): string[] => {
 		const out: string[] = []
+		const isInteraction = (state: string) => (interactionStates as ReadonlyArray<string>).includes(state)
+		// As the CSS's `stateSelector`: hover and pressed stop for `selected` when the same set of states
+		// (`beside`) styles it, or the later layer would draw over the selected look (a chosen chip
+		// under the finger). The recipe's `inert` states are the resolver's.
+		const stops = (state: string, beside: ReadonlyArray<string>): ReadonlyArray<string> =>
+			isInteraction(state) &&
+			state !== "focusVisible" &&
+			beside.includes("selected") &&
+			!(recipe.inert ?? []).includes("selected")
+				? ["selected"]
+				: []
 		const emit = (
 			when: {
 				options?: Record<string, string>
 				flags?: ReadonlyArray<string>
 				states?: ReadonlyArray<string>
+				unless?: ReadonlyArray<string>
 			},
 			layer: Layer<string, never>,
 		) => {
@@ -164,29 +176,33 @@ export const generateSwift = (tokens: Tokens, recipes: ReadonlyArray<Recipe>): s
 				}], flags: [${(when.flags ?? []).map(str).join(", ")}], states: [${states
 					.map((s) => `.${ident(s)}`)
 					.join(", ")}], sizeClass: ${sizeClass === null ? "nil" : `.${sizeClass}`})`
+			const unless = (states: ReadonlyArray<string>) =>
+				states.length === 0 ? "" : `, unless: [${states.map((s) => `.${ident(s)}`).join(", ")}]`
 			const parts = (
 				styles: Layer<string, never>,
 				sizeClass: string | null,
 				states: ReadonlyArray<string>,
+				stopped: ReadonlyArray<string>,
 			) => {
 				if (styles.root !== undefined)
 					out.push(
-						`Layer(when: ${condition(sizeClass, states)}, part: nil, style: ${style(styles.root)})`,
+						`Layer(when: ${condition(sizeClass, states)}, part: nil, style: ${style(styles.root)}${unless(stopped)})`,
 					)
 				for (const [part, decls] of Object.entries(styles.parts ?? {}))
 					if (decls !== undefined)
 						out.push(
-							`Layer(when: ${condition(sizeClass, states)}, part: ${str(part)}, style: ${style(decls)})`,
+							`Layer(when: ${condition(sizeClass, states)}, part: ${str(part)}, style: ${style(decls)}${unless(stopped)})`,
 						)
 			}
 			const base = when.states ?? []
-			parts(layer, null, base)
-			if (layer.regular !== undefined) parts(layer.regular, "regular", base)
+			const outer = when.unless ?? []
+			parts(layer, null, base, outer)
+			if (layer.regular !== undefined) parts(layer.regular, "regular", base, outer)
 			// A part's own states: the part, then the parts inside it, keyed by the part's state.
 			for (const [owner, ownStates] of Object.entries(layer.partStates ?? {}))
 				for (const [state, styles] of Object.entries(ownStates ?? {})) {
 					if (styles === undefined) continue
-					const tag = `partState: PartState(part: ${str(owner)}, state: .${ident(state)})`
+					const tag = `partState: PartState(part: ${str(owner)}, state: .${ident(state)})${unless(outer)}`
 					if (styles.root !== undefined)
 						out.push(
 							`Layer(when: ${condition(null, base)}, part: ${str(owner)}, style: ${style(styles.root)}, ${tag})`,
@@ -197,10 +213,12 @@ export const generateSwift = (tokens: Tokens, recipes: ReadonlyArray<Recipe>): s
 								`Layer(when: ${condition(null, base)}, part: ${str(inner)}, style: ${style(decls)}, ${tag})`,
 							)
 				}
+			const beside = Object.keys(layer.states ?? {})
 			for (const [state, styles] of Object.entries(layer.states ?? {})) {
 				if (styles === undefined) continue
-				parts(styles, null, [...base, state])
-				if (styles.regular !== undefined) parts(styles.regular, "regular", [...base, state])
+				const stopped = [...new Set([...outer, ...stops(state, beside)])]
+				parts(styles, null, [...base, state], stopped)
+				if (styles.regular !== undefined) parts(styles.regular, "regular", [...base, state], stopped)
 			}
 		}
 		emit({}, recipe.base as Layer<string, never>)
@@ -219,12 +237,13 @@ export const generateSwift = (tokens: Tokens, recipes: ReadonlyArray<Recipe>): s
 		}
 		// Data states before interaction states, as the CSS orders them.
 		const states = Object.entries(recipe.states ?? {})
-		const isInteraction = (state: string) => (interactionStates as ReadonlyArray<string>).includes(state)
+		const beside = states.map(([s]) => s)
 		for (const [state, layer] of [
 			...states.filter(([s]) => !isInteraction(s)),
 			...states.filter(([s]) => isInteraction(s)),
 		])
-			if (layer !== undefined) emit({ states: [state] }, layer as Layer<string, never>)
+			if (layer !== undefined)
+				emit({ states: [state], unless: stops(state, beside) }, layer as Layer<string, never>)
 		return out
 	}
 
@@ -431,6 +450,9 @@ ${Object.entries(tokens.shadow)
     public struct Layer: Sendable {
         public let when: When, part: String?, style: Style
         public var partState: PartState? = nil
+        /// States the layer stops for: \`selected\`, on a hover or press styled beside it, so neither
+        /// replaces the selected look. A look for selected under the finger is \`selected\`'s own.
+        public var unless: Set<State> = []
     }
 
     /// Layers in CSS order: base, options, flags, compounds, states; later matches win field by field.
@@ -459,6 +481,7 @@ ${Object.entries(tokens.shadow)
                       when.options.allSatisfy({ chosen[$0.key] == $0.value }),
                       when.flags.isSubset(of: flags),
                       when.states.isSubset(of: active),
+                      layer.unless.isDisjoint(with: states),
                       when.sizeClass == nil || when.sizeClass == sizeClass
                 else { return style }
                 return style.merged(layer.style)

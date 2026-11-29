@@ -189,6 +189,8 @@ export const makePhoneSession = (me: CurrentUser.Schema, organizationId: Organiz
 				Stream.provideService(ClientData, data),
 				Stream.runDrain,
 			),
+			/** A fresh `user.me` answer, into the session (a changed name or avatar). */
+			setUser: (fresh: CurrentUser.Schema) => SubscriptionRef.set(user, userOf(fresh)),
 			/** `user.me` again, into the session (a changed name or avatar); whether it answered. */
 			refreshUser: rpc("user.me", undefined).pipe(
 				Effect.flatMap((fresh) => SubscriptionRef.set(user, userOf(fresh))),

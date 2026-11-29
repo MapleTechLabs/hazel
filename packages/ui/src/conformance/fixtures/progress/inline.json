@@ -39,8 +39,5 @@
 			"role": "progressbar",
 			"name": "Syncing organizations"
 		}
-	],
-	"pending": {
-		"ios": "S1"
-	}
+	]
 }

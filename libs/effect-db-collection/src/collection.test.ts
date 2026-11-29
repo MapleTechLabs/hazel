@@ -1,7 +1,8 @@
 import { createLiveQueryCollection, eq, inArray } from "@tanstack/db"
+import { SyncSeq } from "@hazel/domain/sync"
 import { Effect, Exit, Schema } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { channelPartition, createEffectCollection, sourceSet } from "./collection"
+import { channelPartition, createEffectCollection, SourceMirror, sourceSet } from "./collection"
 import { SyncHub, type SyncHubConfig } from "./hub"
 import { extractPartitionValues } from "./subset"
 import { fakeSockets } from "./testing/fake-websocket"
@@ -543,5 +544,80 @@ describe("extractPartitionValues", () => {
 		).toBeUndefined()
 		expect(extractPartitionValues(func("eq", [id, val("m")]) as never, "channelId")).toBeUndefined()
 		expect(extractPartitionValues(undefined, "channelId")).toBeUndefined()
+	})
+})
+
+describe("SourceMirror", () => {
+	const decodeUser = Schema.decodeUnknownResult(User)
+	const mirror = () => {
+		const created = new SourceMirror(
+			"users",
+			"users",
+			decodeUser,
+			(row) => row.id,
+			() => {},
+			false,
+		)
+		created.concerns = () => true
+		return created
+	}
+	const table = (upserts: ReadonlyArray<unknown>) => ({ upserts, deletes: [] })
+
+	it("forgets everything of a dropped source, a lossy one included", () => {
+		const users = mirror()
+		users.applyRun(
+			"org:a",
+			true,
+			table([
+				{ id: "u1", name: "ok" },
+				{ id: "u2", name: 42 },
+			]),
+		)
+		users.onCommit("org:a", SyncSeq.make(3))
+		users.applyRun("org:b", true, table([{ id: "u3", name: "b" }]))
+		users.onCommit("org:b", SyncSeq.make(1))
+		expect(users.trackedSources).toBe(2)
+		users.dropSource("org:a")
+		users.dropSource("org:b")
+		expect(users.trackedSources).toBe(0)
+		expect(users.rows.size).toBe(0)
+	})
+})
+
+describe("hub", () => {
+	it("opens nothing once closed: a lease is a closed connection, a write wait fails", async () => {
+		const { sockets, hub } = setup()
+		hub.close()
+		const lease = hub.acquire("org", "late")
+		expect(lease.connection.status.state).toBe("closed")
+		expect(lease.connection.isSettled).toBe(true)
+		// A same-page sign-in after sign-out must not wait on a source the closed hub never opens.
+		expect(hub.isSettled(["org:late"])).toBe(true)
+		lease.release()
+		await expect(
+			hub.awaitSeq({ kind: "org", id: "late", seq: SyncSeq.make(1) }, 1000),
+		).rejects.toMatchObject({ _tag: "SyncConnectionClosedError" })
+		const retention = hub.retain(["org:x"])
+		await expect(retention.settled).resolves.toBeUndefined()
+		await new Promise((resolve) => setTimeout(resolve, 10))
+		expect(sockets.all).toHaveLength(0)
+		expect(hub.statuses().size).toBe(0)
+	})
+
+	it("isSettled holds once every named source has answered", async () => {
+		const { sockets, hub } = setup()
+		const a = hub.acquire("org", "a")
+		const b = hub.acquire("org", "b")
+		expect(hub.isSettled(["org:a", "org:b"])).toBe(false)
+		;(await socketFor(sockets, "/sync/org/a")).snapshot(1, {})
+		expect(hub.isSettled(["org:a"])).toBe(true)
+		expect(hub.isSettled(["org:a", "org:b"])).toBe(false)
+		;(await socketFor(sockets, "/sync/org/b")).serverClose(4003)
+		expect(hub.isSettled(["org:a", "org:b"])).toBe(true)
+		// A source nothing holds open has not answered.
+		expect(hub.isSettled(["org:c"])).toBe(false)
+		expect(hub.isSettled([])).toBe(true)
+		a.release()
+		b.release()
 	})
 })

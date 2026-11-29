@@ -84,7 +84,6 @@ struct KeyCap: View {
     var body: some View {
         text.lineLimit(1)
             .fixedSize()
-            .tracking(style.tracking(sizeClass))
             .hzText(style, sizeClass)
             .hzBox(style)
             .hzBorder(style)

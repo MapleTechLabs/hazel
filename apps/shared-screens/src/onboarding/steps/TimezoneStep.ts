@@ -13,7 +13,7 @@ import { Effect, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { Session } from "../../app/session"
 import { catchCommon, CommonReason, copyOf, errorToast } from "../../modals/feedback"
-import { StepHeader, StepNavigation } from "../components/StepLayout"
+import { StepFrame } from "../components/StepLayout"
 import { CITIES, cityFor, filterCities, timeIn } from "../domain/timezone"
 import { TimezoneCities, TimezoneGlobe } from "../TimezoneGlobe"
 import { OnboardingStepEvents, type StepInput } from "./OnboardingStep"
@@ -141,12 +141,20 @@ export const TimezoneFormNoDeps = TimezoneFormDef.make({
 		const selectedCity = cityFor(model.selected, nowMs)
 		const isDetectedSelected = model.detectionAttempted && browserTimezone === model.selected
 		const cities = filterCities(model.search.text, browserTimezone, nowMs)
-		return h.stack.density("relaxed").children(
-			StepHeader(h, {
-				title: "Where are you located?",
-				description:
-					"Your teammates will see your local time, making it easier to communicate across time zones",
-			}),
+		return StepFrame(
+			h,
+			{
+				key: "timezone",
+				header: {
+					title: "Where are you based?",
+					description: "Teammates see your local time, so they know when to reach you.",
+				},
+				navigation: {
+					onContinue: TimezoneFormMessage.PressedContinue(),
+					onBack: TimezoneFormMessage.PressedBack(),
+					isLoading: model.isSubmitting,
+				},
+			},
 			TimezoneGlobe(h, {
 				nowMs,
 				activeOffset: model.hoveredOffset ?? selectedCity.offset,
@@ -155,13 +163,14 @@ export const TimezoneFormNoDeps = TimezoneFormDef.make({
 				onHoverOffset: (offset) => TimezoneFormMessage.HoveredOffset({ offset }),
 			}),
 			h.stack
+				.key("find")
 				.axis("horizontal")
 				.align("center")
 				.density("cozy")
 				.children(
 					h.searchField
 						.key("search")
-						.placeholder("Search time zones...")
+						.placeholder("Search cities and time zones")
 						.value(model.search)
 						.on("change", (payload) => TimezoneFormMessage.ChangedSearch({ payload })),
 					h.button
@@ -193,11 +202,6 @@ export const TimezoneFormNoDeps = TimezoneFormDef.make({
 						onPick: (timezone) => TimezoneFormMessage.PickedCity({ timezone }),
 						onHoverOffset: (offset) => TimezoneFormMessage.HoveredOffset({ offset }),
 					}),
-			StepNavigation(h, {
-				onContinue: TimezoneFormMessage.PressedContinue(),
-				onBack: TimezoneFormMessage.PressedBack(),
-				isLoading: model.isSubmitting,
-			}),
 		)
 	},
 })

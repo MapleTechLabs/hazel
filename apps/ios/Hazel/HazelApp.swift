@@ -10,7 +10,9 @@ struct HazelApp: App {
     @State private var model: AppModel
 
     init() {
+        LaunchMarks.mark("appInit")
         Inter.register()
+        LaunchMarks.mark("fonts")
         let model = MainActor.assumeIsolated {
             KeyboardState.start()
             let model = AppModel()
@@ -37,6 +39,9 @@ final class AppModel: PathOpener {
 
     init() {
         runtime = makeRuntime()
+        // The script loads while SwiftUI builds the first frame, not after it (`.task` still starts a
+        // replaced runtime; `start` runs once).
+        runtime.start()
         FallbackPages.register()
         HtmlRenders.register()
         FallbackPages.open = { [weak self] path in self?.openPath(path) }
@@ -95,6 +100,7 @@ struct AppRoot: View {
         })
         .id(ObjectIdentifier(model.runtime))
         .task(id: ObjectIdentifier(model.runtime)) { model.runtime.start() }
+        .onAppear { LaunchMarks.mark("appear") }
     }
 }
 

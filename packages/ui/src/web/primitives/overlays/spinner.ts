@@ -13,8 +13,6 @@ const css = `
 [data-hz-spinner] { display: block; flex-shrink: 0; }
 [data-hz-spinner][hidden] { display: none; }
 [data-hz-spinner] > svg { display: block; width: 100%; height: 100%; animation: hz-spinner-turn 1s linear infinite; }
-/* Today's \`mt-0.5\`: the ring sits on the title's first line. */
-[data-hz=toast] [data-hz-spinner] { margin-top: var(--hz-space-0_5); }
 @media (prefers-reduced-motion: reduce) { [data-hz-spinner] > svg { animation: none; } }
 `
 

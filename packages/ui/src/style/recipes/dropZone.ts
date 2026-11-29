@@ -18,7 +18,7 @@ export const dropZone = defineRecipe<{}, "over", "icon" | "text" | "label" | "de
 			layout: "column",
 			align: "center",
 			fill: true,
-			gap: "2",
+			rowGap: "2",
 			paddingX: "4",
 			paddingY: "8",
 			radius: "lg",
@@ -32,7 +32,7 @@ export const dropZone = defineRecipe<{}, "over", "icon" | "text" | "label" | "de
 		},
 		parts: {
 			icon: { size: "8", color: "muted-fg", shrink: false },
-			text: { layout: "column", align: "center", gap: "0.5" },
+			text: { layout: "column", align: "center", rowGap: "0.5" },
 			label: { text: "label", strong: true, color: "fg" },
 			description: { text: "caption", color: "muted-fg" },
 		},

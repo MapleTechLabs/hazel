@@ -74,6 +74,10 @@ export const primitive = definePrimitive("contextMenu", ({ document, tag, outer 
 			if (name === "entries") list.setEntries(asGroups(value))
 		},
 		events: undefined,
+		dispose: () => {
+			cancel()
+			list.dispose()
+		},
 	}
 	return primitive
 })

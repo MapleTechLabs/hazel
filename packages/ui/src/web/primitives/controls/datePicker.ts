@@ -21,7 +21,11 @@ const calendarIcon = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBo
 
 // Renderer-owned CSS (C3 `rendererFeatures`): focus rings and the field's focus halo, per-segment and
 // per-day states the recipe cannot address (focus, selected, today's dot), the panel's width bounds,
-// icon fills and the visually hidden text. Tokens only.
+// icon fills, the month and year selects' chevrons, touch hit areas and the visually hidden text.
+// Tokens only.
+const pickers = `[data-hz=datePicker] > [data-hz-part=panel] > [data-hz-part=calendar] > [data-hz-part=header] > [data-hz-part=pickers]`
+/** A 44px hit area around a small target's centre, for touch (the schema's 44pt targets). */
+const hitArea = `content: ""; position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem);`
 const css = `
 [data-hz=datePicker] [data-hz-visually-hidden] {
 	position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
@@ -60,13 +64,20 @@ const css = `
 [data-hz=datePicker] > [data-hz-part=field] > :is([data-hz-part=clear], [data-hz-part=trigger]):focus-visible {
 	color: var(--hz-color-fg);
 }
+/* Inside the field's edge, so the ring is not cut by it. */
+[data-hz=datePicker] > [data-hz-part=field] > :is([data-hz-part=clear], [data-hz-part=trigger]):focus-visible {
+	outline: 2px solid var(--hz-color-ring); outline-offset: -2px; border-radius: var(--hz-radius-md);
+}
 [data-hz=datePicker] :is([data-hz-part=previous], [data-hz-part=next], [data-hz-part=month], [data-hz-part=year]):focus-visible {
 	outline: 2px solid var(--hz-color-ring);
 	outline-offset: 2px;
 }
 [data-hz=datePicker] :is([data-hz-part=previous], [data-hz-part=next]):disabled { opacity: 0.5; }
 [data-hz=datePicker] [data-hz-part=day] { position: relative; color: var(--hz-color-fg); }
-[data-hz=datePicker] [data-hz-part=day]:focus-visible { box-shadow: 0 0 0 2px var(--hz-color-focus-ring); }
+/* Off the day's edge, so the ring shows around a selected day's \`primary\` fill; over its neighbours. */
+[data-hz=datePicker] [data-hz-part=day]:focus-visible {
+	outline: 2px solid var(--hz-color-ring); outline-offset: 2px; z-index: 1;
+}
 [data-hz=datePicker] [data-hz-part=day][data-disabled] { color: var(--hz-color-muted-fg); }
 [data-hz=datePicker] [data-hz-part=day][data-selected] { background: var(--hz-color-primary); color: var(--hz-color-primary-fg); }
 [data-hz=datePicker] [data-hz-part=day][data-today]::after {
@@ -74,8 +85,32 @@ const css = `
 	width: 3px; height: 3px; border-radius: var(--hz-radius-full); background: var(--hz-color-primary); pointer-events: none;
 }
 [data-hz=datePicker] [data-hz-part=day][data-today]:is([data-selected], :focus-visible)::after { background: var(--hz-color-primary-fg); }
+/* The month and year selects have no native arrow (\`appearance: none\`): a chevron sits over each
+   one's end, in room the select leaves for it. It takes no room in the row and no presses. */
+${pickers} { --hz-picker-end: calc(var(--hz-space-3_5) - 1px); }
+${pickers} > select[data-hz-part] { padding-inline-end: calc(var(--hz-picker-end) + var(--hz-space-3_5) + var(--hz-space-1)); }
+/* Its start margin pulls it back over the select (the row's gap, its own width, the select's end
+   padding, which is \`--hz-picker-end\`); its end margin gives that padding back to the row. */
+${pickers} > [data-hz-chevron] {
+	flex-shrink: 0; width: var(--hz-space-3_5); height: var(--hz-space-3_5); color: var(--hz-color-muted-fg); pointer-events: none;
+	margin-inline: calc((var(--hz-space-1_5) + var(--hz-space-3_5) + var(--hz-picker-end)) * -1) var(--hz-picker-end);
+}
 @media (width >= 40rem) {
 	[data-hz=datePicker] > [data-hz-part=panel][data-open] { min-width: 16.5rem; max-width: 18rem; }
+	${pickers} { --hz-picker-end: var(--hz-space-2_5); }
+}
+/* Touch: the field's buttons take presses in a 44px area that sits under the field's own content
+   (\`z-index: -1\` in the isolated field), so the segments keep theirs; the calendar's page buttons
+   take one around their centre. */
+@media (pointer: coarse) {
+	[data-hz=datePicker] > [data-hz-part=field] { isolation: isolate; }
+	[data-hz=datePicker] :is([data-hz-part=clear], [data-hz-part=trigger], [data-hz-part=previous], [data-hz-part=next]) { position: relative; }
+	[data-hz=datePicker] > [data-hz-part=field] > :is([data-hz-part=clear], [data-hz-part=trigger])::after { ${hitArea} z-index: -1; }
+	[data-hz=datePicker] :is([data-hz-part=previous], [data-hz-part=next])::after { ${hitArea} }
+}
+/* A regular field is 36px tall: the area keeps to it. */
+@media (pointer: coarse) and (width >= 40rem) {
+	[data-hz=datePicker] > [data-hz-part=field] > :is([data-hz-part=clear], [data-hz-part=trigger])::after { height: max(100%, var(--hz-space-9)); }
 }
 `
 
@@ -419,6 +454,7 @@ export const primitive = definePrimitive("datePicker", ({ document, tag, outer }
 			render()
 		},
 		events: undefined,
+		dispose: () => overlay.dispose(),
 	}
 	build()
 	render()

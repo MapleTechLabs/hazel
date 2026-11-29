@@ -25,11 +25,13 @@ const SKELETON = `${PLACEHOLDER} > [data-hz-part="skeletons"] > [data-hz-part="s
 
 const css = `
 ${ROOT} { position: relative; display: flex; flex-direction: column; min-width: 0; }
-${ROOT}[data-linked] { transition: background-color var(--hz-duration-fast) ease-out; }
-${ROOT}[data-linked]:hover { background: var(--hz-color-wash); }
+${ROOT}[data-linked] { transition: background-color var(--hz-duration-fast) var(--hz-ease-out); }
+@media (hover: hover) {
+	${ROOT}[data-linked]:hover { background: var(--hz-color-wash); }
+}
 ${ROOT}[data-empty] { border-style: dashed; box-shadow: none; }
 ${ROOT} > [data-hz-part="link"] { position: absolute; inset: 0; border-radius: inherit; outline: none; }
-${ROOT} > [data-hz-part="link"]:focus-visible { box-shadow: 0 0 0 2px color-mix(in oklab, var(--hz-color-ring) 70%, transparent); }
+${ROOT} > [data-hz-part="link"]:focus-visible { box-shadow: 0 0 0 2px var(--hz-color-focus-ring); }
 ${LABEL} { display: inline-flex; min-width: 0; }
 ${ROOT}[data-linked] > [data-hz-part="label"] { position: relative; z-index: 10; align-self: flex-start; }
 ${LABEL}:has(> [data-hz-part="term"]) { position: relative; }
@@ -41,7 +43,7 @@ ${TERM}:is(:hover, :focus-visible) { color: var(--hz-color-fg); }
 ${DEFINITION} {
 	position: absolute; top: 100%; left: 0; z-index: 20; width: calc(var(--hz-space-16) * 4);
 	margin-top: var(--hz-space-2); pointer-events: none; visibility: hidden; opacity: 0;
-	transition: opacity var(--hz-duration-fast) ease-out;
+	transition: opacity var(--hz-duration-fast) var(--hz-ease-out);
 }
 ${LABEL}:is(:hover, :focus-within) > [data-hz-part="definition"] { visibility: visible; opacity: 1; }
 @media (width < 48rem) {
@@ -70,6 +72,8 @@ ${ROW} > [data-hz-slot="action"] { flex: 1 0 100%; position: relative; z-index: 
 ${FOOTER} { margin: 0; min-width: 0; }
 ${FOOTER}:not(:has(> :not(:empty))) { display: none; }
 ${FOOTER} > [data-hz-part="delta"] > svg { display: block; width: var(--hz-space-3_5); height: var(--hz-space-3_5); }
+/* One arrow glyph: a fall is the rise turned over. */
+${ROOT}[data-trend="down"] > [data-hz-part="footer"] > [data-hz-part="delta"] > svg { rotate: 180deg; }
 ${FOOTER} > :is([data-hz-part="delta"], [data-hz-part="comparison"]):empty { display: none; }
 ${ROOT}:is([data-empty], [data-loading]) > [data-hz-part="footer"],
 ${ROOT}:is([data-empty], [data-loading]) > [data-hz-part="row"] > :is([data-hz-part="figure"] > [data-hz-part="detail"], [data-hz-slot="chart"]) { display: none; }
@@ -77,21 +81,21 @@ ${ROOT}:not([data-empty]) > [data-hz-part="row"] > [data-hz-slot="action"] { dis
 ${ROOT}[data-loading] > [data-hz-part="row"] { display: none; }
 ${PLACEHOLDER} { display: contents; }
 ${ROOT}:not([data-loading]) > [data-hz-part="placeholder"] { display: none; }
-${PLACEHOLDER} > [data-hz-part="skeletons"] { display: flex; align-items: flex-end; justify-content: space-between; }
+${PLACEHOLDER} > [data-hz-part="skeletons"] {
+	display: flex; align-items: flex-end; justify-content: space-between; column-gap: var(--hz-space-4);
+}
 ${SKELETON}, ${PLACEHOLDER} > [data-hz-part="skeletonLine"] { display: block; height: var(--hz-space-4); }
 ${SKELETON}[data-block="value"] { height: var(--hz-space-8); width: var(--hz-space-24); }
 ${SKELETON}[data-block="trend"] { width: var(--hz-space-20); border-radius: var(--hz-radius-sm); }
-${PLACEHOLDER} > [data-hz-part="skeletonLine"] { width: calc(var(--hz-space-12) * 3); }
+/* The line stands in for the footer's 20px row, so the tile keeps its height when it loads. */
+${PLACEHOLDER} > [data-hz-part="skeletonLine"] { width: calc(var(--hz-space-12) * 3); margin-block: var(--hz-space-0_5); }
 ${ROOT} > [data-hz-part="loadingText"] {
 	position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 `
 
-/** The delta's arrow per `trend`; `none` has none (today's flat delta). */
-const arrows: ReadonlyMap<string, string> = new Map([
-	["up", "arrow-up"],
-	["down", "arrow-down"],
-])
+/** The trends that draw the delta's arrow (`down` turns it over in CSS); `none` has none (today's flat delta). */
+const arrowed: ReadonlySet<string> = new Set(["up", "down"])
 
 /** The value line's dash, today's empty tile and a tile with no value yet. */
 const DASH = String.fromCharCode(0x2014)
@@ -167,8 +171,7 @@ export const primitive = definePrimitive("statTile", ({ document, tag, outer }) 
 		value.textContent = valueText === "" ? DASH : valueText
 	}
 	const drawDelta = () => {
-		const arrow = arrows.get(trend)
-		delta.innerHTML = deltaText === "" || arrow === undefined ? "" : svg(arrow)
+		delta.innerHTML = deltaText === "" || !arrowed.has(trend) ? "" : svg("arrow-up")
 		if (deltaText !== "") delta.append(deltaText)
 	}
 	const drawLink = () => {

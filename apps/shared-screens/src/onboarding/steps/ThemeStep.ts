@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The theme step (today's `steps/theme.ts`): the brand colour swatches and the display modes, the
+ * The theme step: the brand colour swatches and the display modes, the
  * same pickers as my settings' Appearance (`my-settings/ThemePreview.ts`). The theme is the app's
  * (the `theme` prop); a pick goes to the app as `SetTheme`, so the whole app previews it at once.
  */
@@ -11,7 +11,7 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { SetTheme, ThemePreference } from "../../app/requests"
 import { BrandColorChoice, DisplayModeChoice, ThemeMode } from "../../my-settings/ThemePreview"
-import { StepHeader, StepNavigation } from "../components/StepLayout"
+import { StepFrame } from "../components/StepLayout"
 import { OnboardingStepEvents, type StepInput } from "./OnboardingStep"
 
 export const ThemeFormMessage = UiSchema.TaggedEnum({
@@ -30,13 +30,12 @@ const ThemeFormDef = Hazel.component({
 	events: OnboardingStepEvents,
 })
 
-/** A picker's section: its name, the line that says what it changes, and the picker, evenly apart. */
-const section = <Msg>(h: Hazel.H<Msg>, title: string, description: string, picker: unknown) =>
-	h.stack.children(
-		h.text.role("label").children(title),
-		h.text.role("label").tone("muted").children(description),
-		picker as never,
-	)
+/** A picker under its name. */
+const section = <Msg>(h: Hazel.H<Msg>, title: string, picker: unknown) =>
+	h.stack
+		.key(title)
+		.density("cozy")
+		.children(h.text.role("label").strong().children(title), picker as never)
 
 export const ThemeForm = ThemeFormDef.make({
 	init: () => ({}),
@@ -56,35 +55,37 @@ export const ThemeForm = ThemeFormDef.make({
 	},
 	view: (h) => {
 		const { theme } = h.props
-		return h.stack.density("relaxed").children(
-			StepHeader(h, {
-				title: "Choose your theme",
-				description: "Customize how Hazel looks and feels for you",
-			}),
+		return StepFrame(
+			h,
+			{
+				key: "theme",
+				header: {
+					title: "Make it yours",
+					description: "Pick an accent color and a look. You can change both later in settings.",
+				},
+				navigation: {
+					onContinue: ThemeFormMessage.PressedContinue(),
+					onBack: ThemeFormMessage.PressedBack(),
+				},
+			},
 			section(
 				h,
-				"Brand color",
-				"Select your preferred accent color",
+				"Accent color",
 				BrandColorChoice(h, {
 					primary: theme.customization.primary,
 					onSelect: (hex) => ThemeFormMessage.SelectedBrandColor({ hex }),
 				}),
 			),
-			h.divider,
 			// HAZEL-GAP(p4-choice-image-card): today's mode cards are the bare illustrations, three in a row.
 			section(
 				h,
-				"Display preference",
-				"Switch between light and dark modes",
+				"Appearance",
 				DisplayModeChoice(h, {
 					mode: theme.mode,
+					labels: "short",
 					onSelect: (mode) => ThemeFormMessage.SelectedMode({ mode }),
 				}),
 			),
-			StepNavigation(h, {
-				onContinue: ThemeFormMessage.PressedContinue(),
-				onBack: ThemeFormMessage.PressedBack(),
-			}),
 		)
 	},
 })

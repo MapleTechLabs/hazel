@@ -185,6 +185,16 @@ describe("hz:button removable", () => {
 		expect(node.getAttribute("aria-keyshortcuts")).toBe("Delete")
 		expect(part(node, "remove").getAttribute("aria-hidden")).toBe("true")
 	})
+
+	it("on touch a chip's own hit area sits under its remove mark's", () => {
+		mount("button", { label: "Plan: Pro", variant: "chip", removable: true })
+		const sheet = document.querySelector("style[data-hz-renderer=controls]")?.textContent ?? ""
+		const coarse = sheet.slice(sheet.indexOf("@media (pointer: coarse)"))
+		// Both are under the chip's content in its own stacking context; the mark's is the upper one.
+		expect(coarse).toMatch(/\[data-hz=button\]\[data-variant=chip\] \{ isolation: isolate; \}/)
+		expect(coarse).toMatch(/\[data-hz=button\]\[data-variant=chip\]::after \{ z-index: -2; \}/)
+		expect(coarse).toMatch(/> \[data-hz-part=remove\]::after \{[^}]*z-index: -1;/)
+	})
 })
 
 describe("hz:slider", () => {
@@ -215,6 +225,79 @@ describe("hz:slider", () => {
 			{ value: 0 },
 			{ value: 1 },
 		])
+	})
+
+	it("a press on the track jumps there and drags; a press the browser cancels restores", () => {
+		const { node, fired } = mount("slider", { label: "Volume", value: 20 }, ["change"])
+		const track = part(node, "track")
+		track.getBoundingClientRect = () => new DOMRect(0, 0, 200, 6)
+		const pointer = (type: string, clientX: number) => {
+			const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX })
+			track.dispatchEvent(event)
+			return event
+		}
+		// The press is the slider's (no text selection or focus loss); scrolling is `touch-action`'s.
+		expect(pointer("pointerdown", 100).defaultPrevented).toBe(true)
+		expect(node.hasAttribute("data-dragging")).toBe(true)
+		pointer("pointermove", 150)
+		pointer("pointerup", 150)
+		expect(node.hasAttribute("data-dragging")).toBe(false)
+		expect(fired.map(([, payload]) => payload)).toEqual([{ value: 50 }, { value: 75 }])
+
+		fired.length = 0
+		pointer("pointerdown", 180)
+		pointer("pointercancel", 180)
+		expect(fired.map(([, payload]) => payload)).toEqual([{ value: 90 }, { value: 20 }])
+		expect(node.hasAttribute("data-dragging")).toBe(false)
+		// The page scrolls from the label row and, up and down, from the track; only the thumb holds a touch.
+		const sheet = document.querySelector("style[data-hz-renderer=choices]")?.textContent ?? ""
+		expect(sheet).toMatch(/\[data-hz=slider\] > \[data-hz-part=track\] \{[^}]*touch-action: pan-y/)
+		expect(sheet).not.toMatch(/\[data-hz=slider\] \{[^}]*touch-action/)
+	})
+
+	it("a touch on the track waits: a scroll sends nothing, a move along it drags, a tap jumps", () => {
+		const { node, fired } = mount("slider", { label: "Volume", value: 20 }, ["change"])
+		const track = part(node, "track")
+		track.getBoundingClientRect = () => new DOMRect(0, 0, 200, 6)
+		const touch = (type: string, clientX: number, clientY = 0) => {
+			const event = new MouseEvent(type, {
+				bubbles: true,
+				cancelable: true,
+				button: 0,
+				clientX,
+				clientY,
+			})
+			Object.defineProperty(event, "pointerType", { value: "touch" })
+			track.dispatchEvent(event)
+		}
+		const values = () => fired.map(([, payload]) => payload)
+		// The page's scroll: the touch moves down, then the browser takes it.
+		touch("pointerdown", 180)
+		expect(node.hasAttribute("data-dragging")).toBe(false)
+		touch("pointermove", 182, 14)
+		touch("pointercancel", 182, 14)
+		expect(values()).toEqual([])
+
+		// Along the track it is a drag from its first move; cancelled, it goes back.
+		touch("pointerdown", 100)
+		touch("pointermove", 110, 2)
+		expect(node.hasAttribute("data-dragging")).toBe(true)
+		touch("pointermove", 150, 12)
+		touch("pointerup", 150, 12)
+		expect(values()).toEqual([{ value: 55 }, { value: 75 }])
+		expect(node.hasAttribute("data-dragging")).toBe(false)
+		fired.length = 0
+		touch("pointerdown", 100)
+		touch("pointermove", 120)
+		touch("pointercancel", 120)
+		expect(values()).toEqual([{ value: 60 }, { value: 20 }])
+
+		// A tap jumps to where it pressed, once, when it lifts.
+		fired.length = 0
+		touch("pointerdown", 60)
+		expect(values()).toEqual([])
+		touch("pointerup", 61, 1)
+		expect(values()).toEqual([{ value: 30 }])
 	})
 
 	it("snaps onto the step grid from min without float noise", () => {

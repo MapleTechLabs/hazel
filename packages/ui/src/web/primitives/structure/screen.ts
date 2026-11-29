@@ -3,7 +3,7 @@
 // (`crumb {index}`), a subtitle, `meta` badges after the title, and `centered` with its `aside`.
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"
-import { ensureSheet, fire, isPlainClick, listens, textOf } from "../list/runtime.ts"
+import { ensureSheet, fire, hitArea, isPlainClick, listens, textOf } from "../list/runtime.ts"
 
 interface Crumb {
 	readonly label: string
@@ -54,7 +54,7 @@ ${HEADER} > [data-hz-part="crumbs"] { grid-area: crumbs; margin-bottom: var(--hz
 ${HEADER} > [data-hz-part="subtitle"] { grid-area: subtitle; margin-top: var(--hz-space-0_5); }
 ${HEADER} > [data-hz-part="crumbs"][hidden], ${HEADER} > [data-hz-part="subtitle"]:empty, ${HEADER} > [data-hz-part="metaRoom"][hidden] { display: none; }
 ${HEADER} > [data-hz-part="crumbs"] > [data-hz-part="crumb"] { color: inherit; text-decoration: none; min-width: 0; }
-${HEADER} > [data-hz-part="crumbs"] > a[data-hz-part="crumb"]:hover { color: var(--hz-color-fg); }
+@media (hover: hover) { ${HEADER} > [data-hz-part="crumbs"] > a[data-hz-part="crumb"]:hover { color: var(--hz-color-fg); } }
 ${HEADER} > [data-hz-part="crumbs"] > a[data-hz-part="crumb"]:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: 1px; }
 ${HEADER} > [data-hz-part="crumbs"] > [aria-current="page"] { color: var(--hz-color-fg); font-weight: var(--hz-weight-strong); }
 ${HEADER} > [data-hz-part="crumbs"] > [data-hz-part="crumbSeparator"] > svg { display: block; width: 100%; height: 100%; }
@@ -91,22 +91,84 @@ ${INLINE} > [data-hz-part="crumbs"] > [data-hz-part="crumbSeparator"][data-trail
 ${INLINE} > [data-hz-part="title"] { font-size: var(--hz-text-label-size); line-height: var(--hz-text-label-leading); letter-spacing: normal; }
 `
 
-// `centered` (`auth/layout.ts` `authShell`): one column at the compact size; from the regular size
-// the `aside` panel fills the start half and the card (`max-w-sm`, 384px) centres in the end half.
+/** From this width `centered` draws its `aside` as the panel beside the card (the kit's `lg`). */
+export const CENTERED_ASIDE_FROM = "64rem"
+
+// `centered` (`auth/layout.ts` `authShell`): one column, the card (`max-w-sm`, 384px) centred in it,
+// and the `aside` as a bar at the top start corner (the extension draws its compact form there,
+// `p4-auth-compact-logo`), the card centred in what is left under it. From `CENTERED_ASIDE_FROM` the
+// `aside` panel fills the start half and the card centres in the end half: the two columns are the
+// halves less the root's gutter, so the gap between them is the gutter on both sides of the seam.
+// With no `aside` there is no seam: the card stays centred in the whole window at every width.
+// The gutters repeat the recipe's root padding (`6`, `12` from the regular size).
 const CENTERED = `${ROOT}[data-surface="centered"]`
+const ASIDE = `${CENTERED} > [data-hz-part="content"] > [data-hz-slot="aside"]`
 const centeredCss = `
-${CENTERED} { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; min-height: 100%; }
+${CENTERED} {
+	--hz-screen-gutter: var(--hz-space-6);
+	display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; min-height: 100%;
+}
 ${CENTERED} > [data-hz-part="header"], ${CENTERED} > [data-hz-part="content"] > [data-hz]:not([data-hz-slot="aside"]) {
 	grid-column: -2; width: min(100%, calc(var(--hz-space-24) * 4));
 }
 ${ROOT} > [data-hz-part="content"] > [data-hz-slot="aside"] { display: none; }
+${ASIDE} {
+	display: flex; position: absolute; inset-block-start: var(--hz-screen-gutter); inset-inline-start: var(--hz-screen-gutter);
+}
+${CENTERED}:has(> [data-hz-part="content"] > [data-hz-slot="aside"]) {
+	padding-block-start: calc(var(--hz-screen-gutter) + var(--hz-space-16));
+}
 ${CENTERED} > [data-hz-part="content"] > [data-hz-slot="leading"] { order: -1; }
 ${CENTERED} > header[data-hz-part="header"] > [data-hz-part="title"] { white-space: normal; }
 ${CENTERED} > header[data-hz-part="header"] > [data-hz-part="subtitle"] { margin-top: var(--hz-space-2); }
 @media (width >= 40rem) {
-	${CENTERED} { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-	${CENTERED} > [data-hz-part="content"] > [data-hz-slot="aside"] {
-		display: flex; flex-direction: column; position: absolute; inset-block: 0; inset-inline-start: 0; width: 50%;
+	${CENTERED} { --hz-screen-gutter: var(--hz-space-12); }
+}
+@media (width >= ${CENTERED_ASIDE_FROM}) {
+	${CENTERED}:has(> [data-hz-part="content"] > [data-hz-slot="aside"]) {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: calc(var(--hz-screen-gutter) * 2);
+		padding-block-start: var(--hz-screen-gutter);
+	}
+	${ASIDE} { flex-direction: column; inset-block: 0; inset-inline-start: 0; width: 50%; }
+}
+`
+
+// `flow` (`p4-onboarding-column`): `centered` as a flow of steps. The column is 480px, and its last
+// row (the step) stands on a stage of one height. The column starts where a stage-high step with a
+// `stepper` over it would sit centred, whatever the step's own height: a short step and a long one
+// start at the same place, and a step that ends on a `pinned` row after a `spacer` ends at the same
+// place too. A step taller than the stage grows downwards, and the page scrolls under its pinned row. On a phone the stage is the window under the logo bar, so the pinned row
+// sits at the thumb. The stage is measured against the window: a flow fills it. An untitled flow
+// has no header row (its steps carry their own headings).
+const FLOW = `${CENTERED}[data-flow]`
+const FLOW_ROW = `${FLOW} > [data-hz-part="content"] > [data-hz]:not([data-hz-slot="aside"])`
+const FLOW_STEP = `${FLOW} > [data-hz-part="content"] > :nth-last-child(1 of :not([data-hz-slot="aside"]))`
+const flowCss = `
+${FLOW} {
+	--hz-screen-stage: calc(var(--hz-space-24) * 4.5);
+	display: flex; flex-direction: column; align-items: center; justify-content: flex-start; row-gap: var(--hz-space-8);
+}
+${FLOW} > [data-hz-part="header"], ${FLOW_ROW} { width: min(100%, calc(var(--hz-space-24) * 5)); flex: 0 0 auto; }
+${FLOW}:not([data-titled]) > [data-hz-part="header"] { display: none; }
+${FLOW} > [data-hz-part="header"] { margin-bottom: 0; }
+${FLOW_STEP} { flex: 1 0 auto; }
+@media (width >= 40rem) {
+	${FLOW} {
+		--hz-screen-flow-top: calc((100svh - var(--hz-screen-stage) - var(--hz-space-16)) / 2);
+		padding-block-start: max(var(--hz-screen-gutter), var(--hz-screen-flow-top));
+	}
+	${FLOW}:has(> [data-hz-part="content"] > [data-hz-slot="aside"]) {
+		padding-block-start: max(calc(var(--hz-screen-gutter) + var(--hz-space-16)), var(--hz-screen-flow-top));
+	}
+	${FLOW_STEP} {
+		flex: 0 0 auto;
+		min-height: min(var(--hz-screen-stage), calc(100svh - var(--hz-screen-gutter) * 2 - var(--hz-space-24)));
+	}
+}
+@media (width >= ${CENTERED_ASIDE_FROM}) {
+	${FLOW}:has(> [data-hz-part="content"] > [data-hz-slot="aside"]) {
+		padding-block-start: max(var(--hz-screen-gutter), var(--hz-screen-flow-top));
+		padding-inline-start: calc(50% + var(--hz-screen-gutter));
 	}
 }
 `
@@ -127,9 +189,11 @@ ${CONTENT} > [data-hz-slot="toolbar"] > [data-hz="icon"] {
 	width: var(--hz-space-5); height: var(--hz-space-5); color: var(--hz-color-fg-3);
 }
 ${ROOT} > [data-hz-part="header"] > [data-hz-part="back"] > svg { display: block; width: 100%; height: 100%; transform: scaleX(-1); }
-${ROOT} > [data-hz-part="header"] > [data-hz-part="back"]:is(:hover, :active) {
-	background: var(--hz-color-wash); color: var(--hz-color-fg);
+${ROOT} > [data-hz-part="header"] > [data-hz-part="back"]:active { background: var(--hz-color-wash); color: var(--hz-color-fg); }
+@media (hover: hover) {
+	${ROOT} > [data-hz-part="header"] > [data-hz-part="back"]:hover { background: var(--hz-color-wash); color: var(--hz-color-fg); }
 }
+${hitArea(`${ROOT} > [data-hz-part="header"] > [data-hz-part="back"]`)}
 ${ROOT} > [data-hz-part="header"] > [data-hz-part="back"]:focus-visible {
 	outline: 2px solid var(--hz-color-ring); outline-offset: -2px;
 }
@@ -146,8 +210,11 @@ ${ROOT}[data-surface="detail"] > [data-hz-part="content"] { min-height: 0; }
 ${headingCss}
 ${inlineCss}
 ${centeredCss}
+${flowCss}
 ${floatingCss}
 `
+
+let counter = 0
 
 export const primitive = definePrimitive("screen", ({ document, tag, outer }) => {
 	ensureSheet(document, "screen", css)
@@ -162,6 +229,8 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 	crumbs.setAttribute("aria-label", "Breadcrumb")
 	crumbs.hidden = true
 	const title = part(document, "h1", "title")
+	// A page shows several screens (the shell's, a pane's, a tab's), each a `main`: its title names it.
+	title.id = `hz-screen-title-${++counter}`
 	const titleIcon = part(document, "span", "titleIcon")
 	titleIcon.setAttribute("aria-hidden", "true")
 	titleIcon.hidden = true
@@ -265,7 +334,12 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 		outer: node,
 		content,
 		set: (name, value) => {
-			if (name === "title") titleText.textContent = textOf(value)
+			if (name === "title") {
+				titleText.textContent = textOf(value)
+				flag(node, "titled", textOf(value) !== "")
+				if (textOf(value) === "") node.removeAttribute("aria-labelledby")
+				else node.setAttribute("aria-labelledby", title.id)
+			} else if (name === "flow") flag(node, "flow", value)
 			else if (name === "titleIcon") {
 				titleIcon.hidden = typeof value !== "string"
 				titleIcon.innerHTML = typeof value === "string" ? svg(value) : ""

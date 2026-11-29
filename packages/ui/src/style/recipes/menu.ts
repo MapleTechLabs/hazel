@@ -18,7 +18,7 @@ export const menuListParts = {
 export type MenuListPart = keyof typeof menuListParts
 
 /**
- * The kit's menu (`apps/web-foldkit/src/ui/menu-view.ts`): a bordered panel, padded rows with a
+ * The kit's menu (`apps/web-foldkit/src/ui/menu-view.ts`): a raised panel, padded rows with a
  * leading icon, a check or a submenu chevron at the end, group titles and hairline separators.
  * Highlight, destructive ink and placement are the renderer's.
  */
@@ -29,13 +29,13 @@ export const menuListStyles = {
 		paddingY: "1",
 		radius: "xl",
 		borderWidth: "hairline",
-		borderColor: "border",
-		background: "bg",
-		color: "fg",
-		shadow: "overlay",
+		borderColor: "overlay-border",
+		background: "overlay",
+		color: "overlay-fg",
+		shadow: "lg",
 	},
 	group: { layout: "column" },
-	groupTitle: { paddingX: "2", paddingY: "1.5", text: "caption", strong: true, color: "muted-fg" },
+	groupTitle: { paddingX: "2.5", paddingY: "1.5", text: "caption", strong: true, color: "muted-fg" },
 	// Today's menu header's email (`block truncate font-normal text-muted-fg`); the header's name and
 	// padding (`menuHeaderBase`: `px-2.5 py-2 font-medium text-base sm:text-sm`) are the renderer's.
 	groupSubtitle: { paddingX: "2.5", text: "body", color: "muted-fg", truncate: true },
@@ -45,8 +45,8 @@ export const menuListStyles = {
 		align: "center",
 		gap: "2",
 		minHeight: "9",
-		paddingX: "2",
-		radius: "md",
+		paddingX: "2.5",
+		radius: "lg",
 		text: "body",
 	},
 	itemIcon: { size: "4", shrink: false, color: "muted-fg" },
@@ -92,6 +92,14 @@ export const menu = defineRecipe<
 			buttonIcon: { size: "4", color: "muted-fg" },
 		},
 		regular: { parts: { item: { minHeight: "8", text: "label" }, button: { minHeight: "8" } } },
+		// The built-in trigger is the outline button: its look under the pointer and while pressed
+		// (and while its menu is open, the renderer's).
+		partStates: {
+			button: {
+				hover: { root: { background: "secondary", borderColor: "border-hover" } },
+				pressed: { root: { background: "secondary" } },
+			},
+		},
 	},
 	options: {},
 	motion: {

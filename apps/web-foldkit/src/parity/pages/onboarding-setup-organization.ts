@@ -7,5 +7,5 @@ export default {
 	island: '[data-hz-key="onboarding-setup-organization"]',
 	wide: true,
 	region: "viewport",
-	steps: [{ waitFor: "text=Create your workspace >> visible=true" }],
+	steps: [{ waitFor: "text=Create a workspace >> visible=true" }],
 } satisfies ComparePage

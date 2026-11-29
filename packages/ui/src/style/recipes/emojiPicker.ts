@@ -106,7 +106,7 @@ export const emojiPicker = defineRecipe<{}, never, Part>({
 				layout: "column",
 				align: "center",
 				justify: "center",
-				gap: "3",
+				rowGap: "3",
 				grow: true,
 				paddingX: "6",
 				text: "label",

@@ -13,7 +13,10 @@ const alpha = (of: ColorExpr, value: number): ColorExpr => ({ alpha: [of, value]
 const same = (value: ColorExpr): ThemedColor => ({ light: value, dark: value })
 const themed = (light: ColorExpr, dark: ColorExpr): ThemedColor => ({ light, dark })
 
-/** Tailwind 4.3 (`tailwindcss/theme.css`) and `theme.css`'s brand scale: only the steps roles use. */
+/**
+ * Tailwind 4.3 (`tailwindcss/theme.css`) and `theme.css`'s brand scale (the product's default purple,
+ * `#6938EF` at 600): only the steps roles use.
+ */
 const palette = {
 	white: "#fff",
 	black: "#000",
@@ -36,23 +39,25 @@ const palette = {
 	"amber-400": "oklch(82.8% 0.189 84.429)",
 	"amber-600": "oklch(66.6% 0.179 58.318)",
 	"amber-700": "oklch(55.5% 0.163 48.998)",
+	"amber-800": "oklch(47.3% 0.137 46.201)",
 	"amber-900": "oklch(41.4% 0.112 45.904)",
 	"amber-950": "oklch(27.9% 0.077 45.635)",
 	"emerald-400": "oklch(76.5% 0.177 163.223)",
 	"emerald-500": "oklch(69.6% 0.17 162.48)",
 	"emerald-600": "oklch(59.6% 0.145 163.225)",
 	"emerald-700": "oklch(50.8% 0.118 165.612)",
+	"emerald-800": "oklch(43.2% 0.095 166.913)",
 	"sky-300": "oklch(82.8% 0.111 230.318)",
 	"sky-500": "oklch(68.5% 0.169 237.323)",
 	"sky-700": "oklch(50% 0.134 242.749)",
-	"brand-100": "rgb(244 235 255)",
-	"brand-200": "rgb(233 215 254)",
-	"brand-300": "rgb(214 187 251)",
-	"brand-400": "rgb(182 146 246)",
-	"brand-500": "rgb(158 119 237)",
-	"brand-600": "rgb(127 86 217)",
-	"brand-700": "rgb(105 65 198)",
-	"brand-900": "rgb(66 48 125)",
+	"brand-100": "rgb(235 233 254)",
+	"brand-200": "rgb(217 214 254)",
+	"brand-300": "rgb(189 180 254)",
+	"brand-400": "rgb(155 138 251)",
+	"brand-500": "rgb(122 90 248)",
+	"brand-600": "rgb(105 56 239)",
+	"brand-700": "rgb(89 37 220)",
+	"brand-900": "rgb(62 28 150)",
 	/*
 	 * Ink: dark mode's surfaces, a ladder of near-blacks that layers by lightness, not by border:
 	 * the sidebar sits darkest, then the page, cards, insets, popovers, controls. Achromatic here; the
@@ -79,7 +84,8 @@ const color = {
 	/** The text ladder, mixed from fg into bg (styles.css `--fg-1`..`--fg-4`). */
 	"fg-4": same(ref("fg")),
 	"fg-3": same(mix(ref("fg"), 72, ref("bg"))),
-	"fg-2": same(mix(ref("fg"), 56, ref("bg"))),
+	// Dark takes more ink: 56% falls under AA on the raised surfaces (`secondary`, `overlay`).
+	"fg-2": themed(mix(ref("fg"), 56, ref("bg")), mix(ref("fg"), 62, ref("bg"))),
 	"fg-1": same(mix(ref("fg"), 28, ref("bg"))),
 	wash: themed(lit("oklch(0 0 0 / 0.035)"), lit("oklch(1 0 0 / 0.045)")),
 	"wash-strong": themed(lit("oklch(0 0 0 / 0.06)"), lit("oklch(1 0 0 / 0.08)")),
@@ -98,9 +104,10 @@ const color = {
 	/** A filled field's surface (fields have a fill, not a border). */
 	field: themed(lit("oklch(0 0 0 / 0.04)"), lit("oklch(1 0 0 / 0.05)")),
 	"field-hover": themed(lit("oklch(0 0 0 / 0.065)"), lit("oklch(1 0 0 / 0.08)")),
-	ring: same(ref("primary")),
-	/** Keyboard focus (`ring-ring/70`), the field's focused edge, and its halo (`ring-ring/20`). */
-	"focus-ring": same(alpha(ref("ring"), 0.7)),
+	/** Dark steps the brand up to 400: `primary` is under 3:1 on the ink surfaces. */
+	ring: themed(ref("primary"), p("brand-400")),
+	/** Keyboard focus and the field's focused edge, at full strength, and its halo (`ring-ring/20`). */
+	"focus-ring": same(ref("ring")),
 	"focus-ring-hover": same(alpha(ref("ring"), 0.8)),
 	"focus-halo": same(alpha(ref("ring"), 0.2)),
 	/** An invalid field (`data-invalid:border-danger-subtle-fg/70`, its focus halo at 20%). */
@@ -127,6 +134,8 @@ const color = {
 	"lightbox-chrome-hover": same(alpha(p("black"), 0.7)),
 	"lightbox-edge": same(alpha(p("white"), 0.1)),
 	"lightbox-press": same(alpha(p("white"), 0.1)),
+	/** Focus on the lightbox's black stage: the brand's light step in both themes. */
+	"lightbox-ring": same(p("brand-400")),
 	"overlay-backdrop": themed(lit("oklch(0.2 0.01 286 / 0.2)"), lit("oklch(0 0 0 / 0.5)")),
 	/** A tooltip: ink on the page colour (`bg-fg text-bg`, muted text `text-bg/60`). */
 	inverse: same(ref("fg")),
@@ -145,7 +154,7 @@ const color = {
 	"secondary-fg": themed(p("zinc-950"), p("zinc-50")),
 	success: same(p("emerald-600")),
 	"success-fg": same(p("white")),
-	"success-subtle-fg": themed(p("emerald-700"), p("emerald-400")),
+	"success-subtle-fg": themed(p("emerald-800"), p("emerald-400")),
 	// Tinted fills (styles.css `--*-subtle`): badges.
 	"primary-subtle": same(alpha(p("brand-500"), 0.15)),
 	"success-subtle": themed(alpha(p("emerald-500"), 0.15), alpha(p("emerald-500"), 0.1)),
@@ -155,12 +164,12 @@ const color = {
 	"info-subtle-fg": themed(p("sky-700"), p("sky-300")),
 	warning: same(p("amber-400")),
 	"warning-fg": same(p("amber-950")),
-	"warning-subtle-fg": themed(p("amber-700"), p("amber-400")),
+	"warning-subtle-fg": themed(p("amber-800"), p("amber-400")),
 	danger: same(p("red-600")),
-	"danger-fg": same(p("red-50")),
+	"danger-fg": same(p("white")),
 	"danger-subtle-fg": themed(p("red-700"), p("red-400")),
 	"primary-subtle-fg": themed(p("brand-700"), p("brand-300")),
-	/** The `accent` tone's ink: the brand's subtle ink (styles.css's own `--accent` is a grey, unused here). */
+	/** The `accent` tone's ink: the brand's subtle ink. */
 	"accent-fg": same(ref("primary-subtle-fg")),
 
 	// Light tints over the page, from the chat seeds (`bg-primary/10`, `bg-warning/10`...).
@@ -168,9 +177,12 @@ const color = {
 	"primary-tint": same(alpha(ref("primary"), 0.1)),
 	"primary-tint-hover": same(alpha(ref("primary"), 0.2)),
 	"primary-tint-ring": same(alpha(ref("primary"), 0.3)),
-	/** A selected filter chip (toggle-chip.ts `bg-primary-subtle/50`, `border-primary/50`). */
+	/**
+	 * A selected filter chip (toggle-chip.ts `bg-primary-subtle/50`, `border-primary/50`). Dark's edge
+	 * is `ring`: half of `primary` is under 2:1 on the ink surfaces.
+	 */
 	"chip-selected": same(alpha(ref("primary-subtle"), 0.5)),
-	"chip-selected-border": same(alpha(ref("primary"), 0.5)),
+	"chip-selected-border": themed(alpha(ref("primary"), 0.5), alpha(ref("ring"), 0.5)),
 	/** A focused message row's ring (`ring-primary/40`). */
 	"primary-focus": same(alpha(ref("primary"), 0.4)),
 	/** A band under a block (`bg-secondary/40`) and a quiet chip under the pointer (`bg-secondary/80`). */
@@ -199,15 +211,16 @@ const color = {
 	/** A chip of ink over code (`markdown-view.ts` copy button `bg-fg/10`, hover `/20`). */
 	"fg-tint": same(alpha(ref("fg"), 0.1)),
 	"fg-tint-hover": same(alpha(ref("fg"), 0.2)),
-	// Code highlighting (`core/styles/code-syntax.css`): one ink per group of Prism token types.
-	"syntax-comment": themed(lit("oklch(0.6 0.02 240)"), lit("oklch(0.55 0.02 240)")),
+	// Code highlighting (`web/primitives/content/code.ts`): one ink per group of Prism token types.
+	// Each lightness is set so the ink reads at 4.5:1 or better on the block's `muted` fill.
+	"syntax-comment": themed(lit("oklch(0.54 0.02 240)"), lit("oklch(0.61 0.02 240)")),
 	"syntax-punctuation": themed(lit("oklch(0.5 0.02 240)"), lit("oklch(0.65 0.02 240)")),
-	"syntax-constant": themed(lit("oklch(0.65 0.2 20)"), lit("oklch(0.75 0.2 20)")),
-	"syntax-string": themed(lit("oklch(0.6 0.18 150)"), lit("oklch(0.7 0.18 150)")),
-	"syntax-operator": themed(lit("oklch(0.65 0.15 200)"), lit("oklch(0.7 0.15 200)")),
-	"syntax-keyword": themed(lit("oklch(0.6 0.2 260)"), lit("oklch(0.7 0.2 280)")),
-	"syntax-function": themed(lit("oklch(0.65 0.18 40)"), lit("oklch(0.75 0.18 50)")),
-	"syntax-variable": themed(lit("oklch(0.65 0.2 30)"), lit("oklch(0.75 0.2 40)")),
+	"syntax-constant": themed(lit("oklch(0.57 0.2 20)"), lit("oklch(0.75 0.2 20)")),
+	"syntax-string": themed(lit("oklch(0.515 0.18 150)"), lit("oklch(0.7 0.18 150)")),
+	"syntax-operator": themed(lit("oklch(0.505 0.15 200)"), lit("oklch(0.7 0.15 200)")),
+	"syntax-keyword": themed(lit("oklch(0.55 0.2 260)"), lit("oklch(0.7 0.2 280)")),
+	"syntax-function": themed(lit("oklch(0.56 0.18 40)"), lit("oklch(0.75 0.18 50)")),
+	"syntax-variable": themed(lit("oklch(0.565 0.2 30)"), lit("oklch(0.75 0.2 40)")),
 	/** Search hits, starred items, the verified mark (styles.css `--highlight`, `--favorite`, `--verified`). */
 	highlight: themed(p("amber-200"), alpha(p("amber-400"), 0.2)),
 	"highlight-fg": themed(p("amber-900"), p("amber-200")),
@@ -215,11 +228,14 @@ const color = {
 	"favorite-fg": themed(p("amber-600"), p("amber-300")),
 	verified: themed(p("brand-500"), p("brand-400")),
 
-	// Presence dots (`utils/status.ts`): busy is the app's warning; offline is a hollow ring.
+	// Presence dots (`utils/status.ts`): busy is the app's warning, a darker amber in light so the dot
+	// shows on white; offline is a hollow ring.
 	"presence-online": same(ref("success")),
-	"presence-away": same(ref("warning")),
-	"presence-busy": same(ref("warning")),
+	"presence-away": themed(p("amber-600"), ref("warning")),
+	"presence-busy": themed(p("amber-600"), ref("warning")),
 	"presence-offline": same(ref("muted-fg")),
+	/** A warning mark that is not text (a dot, an icon): amber that reads at 3:1 on light surfaces. */
+	"warning-mark": themed(p("amber-600"), ref("warning")),
 	/**
 	 * Customers' chart hues (theme.css `--chart-*`): marks only, never text, always beside a label or
 	 * legend. Fixed hues, not the brand preset's.
@@ -228,7 +244,7 @@ const color = {
 	"chart-expansion": same(lit("rgb(46 144 250)")),
 	"chart-contraction": same(lit("rgb(201 133 0)")),
 	"chart-churn": same(lit("rgb(217 45 32)")),
-	"chart-neutral": themed(lit("oklch(0.552 0.016 285.938)"), lit("oklch(0.442 0.017 285.786)")),
+	"chart-neutral": same(lit("oklch(0.552 0.016 285.938)")),
 	"chart-series-1": themed(lit("rgb(89 37 220)"), lit("rgb(105 56 239)")),
 	"chart-series-2": themed(lit("rgb(122 90 248)"), lit("rgb(155 138 251)")),
 	"chart-series-3": themed(lit("rgb(189 180 254)"), lit("rgb(217 214 254)")),
@@ -236,7 +252,8 @@ const color = {
 	"chart-net": same(ref("fg")),
 	/** A signal's severity bars (theme.css `--severity-*`): lit up to the level, the rest `off`. */
 	"severity-high": same(ref("danger-subtle-fg")),
-	"severity-medium": same(ref("warning-subtle-fg")),
+	// Light is the mark's amber, not the text ink: `warning-subtle-fg` (amber-800) draws brown bars.
+	"severity-medium": themed(p("amber-600"), ref("warning-subtle-fg")),
 	"severity-low": same(ref("muted-fg")),
 	"severity-off": same(ref("secondary")),
 	/** An empty avatar's dashed ring ("Unassigned", `border-muted-fg/60`). */
@@ -254,6 +271,8 @@ const color = {
 	"thumb-edge": same(alpha(ref("fg"), 0.1)),
 	"swatch-edge": same(alpha(p("black"), 0.1)),
 	"toggle-thumb": same(p("white")),
+	/** A segmented control's chosen segment, raised off its track. */
+	"segment-selected": themed(p("white"), p("ink-7")),
 	/** Vendor marks, the same in both themes (`--color-slack`, `--color-discord`). */
 	slack: same(lit("#4a154b")),
 	discord: same(lit("#5865f2")),
@@ -263,33 +282,33 @@ const color = {
 	"sidebar-fg": themed(lit("oklch(0.141 0.005 285.823)"), lit("oklch(0.985 0 0)")),
 	"sidebar-primary": themed(alpha(p("brand-500"), 0.15), alpha(p("brand-500"), 0.2)),
 	"sidebar-primary-fg": themed(p("brand-700"), p("brand-300")),
-	"sidebar-accent": themed(lit("oklch(0.92 0.004 286.32)"), p("ink-4")),
+	// Dark is a wash over its surface: ink-4 on the sidebar (ink-0), and still a step up on a sheet's
+	// `overlay`, which is ink-4 itself.
+	"sidebar-accent": themed(lit("oklch(0.92 0.004 286.32)"), lit("oklch(1 0 0 / 0.07)")),
 	"sidebar-accent-fg": themed(lit("oklch(0.141 0.005 285.823)"), lit("oklch(0.985 0 0)")),
 	"sidebar-border": themed(lit("oklch(0.901 0.006 286.286)"), lit("oklch(1 0 0 / 0.07)")),
 	"sidebar-ring": same(p("brand-500")),
 	/** A section's title: `text-sidebar-fg/70`. */
 	"sidebar-title": same(alpha(ref("sidebar-fg"), 0.7)),
-	/** The sidebar's account card (`bg-accent/20`, hover `/50`; styles.css's grey `--accent`, `p4-sidebar-account-card`). */
-	"account-card": themed(lit("oklch(0.92 0.004 286.32 / 0.2)"), lit("oklch(0.32 0.013 285.805 / 0.2)")),
-	"account-card-hover": themed(
-		lit("oklch(0.92 0.004 286.32 / 0.5)"),
-		lit("oklch(0.32 0.013 285.805 / 0.5)"),
-	),
+	/** The sidebar's account card (`p4-sidebar-account-card`): a grey at 20%, hover 50%; in dark, the ink. */
+	"account-card": themed(lit("oklch(0.92 0.004 286.32 / 0.2)"), alpha(p("ink-7"), 0.2)),
+	"account-card-hover": themed(lit("oklch(0.92 0.004 286.32 / 0.5)"), alpha(p("ink-7"), 0.5)),
 	/** The org switcher's resting ink (`text-fg/80`, hover `fg`). */
 	"switcher-fg": same(alpha(ref("fg"), 0.8)),
 	/** A selected table row (`bg-primary-subtle/40`, `table-selected-wash`). */
 	"row-selected": same(alpha(ref("primary-subtle"), 0.4)),
 
 	// Control colours derived in button.styles.ts (`--btn-icon`, `--btn-overlay`).
-	"primary-icon": same(alpha(ref("primary-fg"), 0.6)),
-	"primary-hover": same(mix(ref("primary-fg"), 10, ref("primary"))),
+	// The primary and danger hovers darken, so their white label keeps AA under the pointer.
+	"primary-icon": same(alpha(ref("primary-fg"), 0.7)),
+	"primary-hover": same(mix(p("black"), 10, ref("primary"))),
 	"secondary-hover": same(mix(ref("secondary-fg"), 10, ref("secondary"))),
 	"warning-icon": same(alpha(ref("warning-fg"), 0.6)),
 	"warning-hover": same(mix(p("white"), 10, ref("warning"))),
-	"danger-icon": same(mix(ref("danger-fg"), 60, ref("danger"))),
-	"danger-hover": same(mix(p("white"), 10, ref("danger"))),
+	"danger-icon": same(mix(ref("danger-fg"), 80, ref("danger"))),
+	"danger-hover": same(mix(p("black"), 10, ref("danger"))),
 	// The icon under the pointer: `text-(--btn-icon-active)/90`, active being the variant's ink.
-	"primary-icon-hover": same(alpha(alpha(ref("primary-fg"), 0.8), 0.9)),
+	"primary-icon-hover": same(alpha(ref("primary-fg"), 0.9)),
 	"secondary-icon-hover": same(alpha(ref("secondary-fg"), 0.9)),
 	"warning-icon-hover": same(alpha(ref("warning-fg"), 0.9)),
 	"danger-icon-hover": same(alpha(ref("danger-fg"), 0.9)),
@@ -536,8 +555,10 @@ export const tokens = {
 		toastIn: { keyframes: "toast", duration: "normal", easing: "out" },
 		toastOut: { keyframes: "toastOut", duration: "fast", easing: "in" },
 		messageIn: { keyframes: "message", duration: "enter", easing: "enter" },
-		/** `fade-in slide-in-from-bottom-2 animate-in duration-150` (tw-animate's `ease`). */
-		suggestionsIn: { keyframes: "lift", duration: "fast", easing: "css" },
+		/** `fade-in slide-in-from-bottom-2 animate-in duration-150`, on the popovers' curve. */
+		suggestionsIn: { keyframes: "lift", duration: "fast", easing: "out" },
+		/** A flow's step as it is entered (`stack` `entering`): the same lift, at a dialog's pace. */
+		stepIn: { keyframes: "lift", duration: "normal", easing: "out" },
 		reactionIn: { keyframes: "reaction", duration: "reactionEnter", easing: "overshoot" },
 		reactionPop: { keyframes: "pop", duration: "reactionPop", easing: "overshoot" },
 		countUp: { keyframes: "countUp", duration: "enter", easing: "enter" },
