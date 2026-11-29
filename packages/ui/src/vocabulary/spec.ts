@@ -797,8 +797,9 @@ export const tags = {
 			disabled: flag,
 			// A live reading on the slider's own scale, drawn in the track in place of the fill, with the
 			// thumb as its mark (a mic's level against the level that opens it): quiet below `value`, in
-			// the success ink once it reaches it.
-			level: count,
+			// the success ink once it reaches it. A value, not a `count`: a count drops 0 from the wire,
+			// and a silent mic must empty the track.
+			level: value(Schema.Finite),
 		},
 		events: { change: Schema.Struct({ value: Schema.Finite }) },
 	}),

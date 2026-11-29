@@ -780,7 +780,9 @@ describe("push to talk", () => {
 		expect(rebound).toMatchObject({ talkKey: "Backquote", isTalking: false })
 	})
 
-	test("a session starts and comes back with the gate before the mic, so it opens behind it", () => {
+	test("a session comes back with the gate before the mic, and a key held across the drop let go", () => {
+		// The key is only heard while connected: its release during the reconnect never arrives, so
+		// the reconnect lets it go, and the session comes back with the mic closed, not still held.
 		run([
 			...armed,
 			...press,
@@ -788,7 +790,7 @@ describe("push to talk", () => {
 			event(1, { _tag: "Connected", peers: [ada] }),
 			sent(
 				{ _tag: "SetInput", input: { mode: "pushToTalk", sensitivity: null } },
-				{ _tag: "SetTalking", talking: true },
+				{ _tag: "SetTalking", talking: false },
 				{ _tag: "SetDeafened", deafened: false },
 				{ _tag: "SetMuted", muted: false },
 				NOISE,

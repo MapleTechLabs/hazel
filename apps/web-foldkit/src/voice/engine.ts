@@ -304,6 +304,9 @@ const joinRoom = async (
 	 * The input stage in `track`'s path, put there if it is not. Once in, it stays for the track's
 	 * life: with nothing to do it passes the mic through. Null when the browser will not run it.
 	 */
+	// Whether the call was told the input stage would not run: said once, not on every slider move
+	// or key press that tries again. A stage that does start later clears it.
+	let hasToldInput = false
 	const ensureStage = (track: Mic): Promise<InputStage | null> => {
 		if (stage !== null && track.getProcessor() === stage) return Promise.resolve(stage)
 		installing ??= (async () => {
@@ -314,6 +317,7 @@ const joinRoom = async (
 				// As the key and the settings are now, not as they were when it started loading.
 				next.setGate(gateNow())
 				stage = next
+				hasToldInput = false
 				return next
 			} catch {
 				stage = null
@@ -344,7 +348,10 @@ const joinRoom = async (
 		if (mustClose) await room.localParticipant.setMicrophoneEnabled(false).catch(() => undefined)
 		// Voice activity goes on without its gate, as the call now shows it.
 		else input = { ...input, sensitivity: null }
-		emit({ _tag: "InputUnavailable", isMuted: !room.localParticipant.isMicrophoneEnabled })
+		if (!hasToldInput) {
+			hasToldInput = true
+			emit({ _tag: "InputUnavailable", isMuted: !room.localParticipant.isMicrophoneEnabled })
+		}
 		changed()
 		return !mustClose
 	}

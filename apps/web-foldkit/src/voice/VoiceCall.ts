@@ -591,8 +591,10 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 						commands: arrival === null ? none : cue(arrival),
 					}
 				},
+				// The talk key is only heard while connected, so a reconnect would lose its release: it is
+				// let go here, and the `Connected` after it sends the mic closed, not still held.
 				Reconnecting: (): Next => ({
-					model: { ...model, call: { ...call, phase: "Reconnecting" } },
+					model: { ...model, isTalking: false, call: { ...call, phase: "Reconnecting" } },
 					commands: none,
 				}),
 				// Not the user's doing (leaving is `PressedLeave`): LiveKit closed it, or the network did.
