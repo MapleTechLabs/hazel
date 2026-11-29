@@ -1,8 +1,7 @@
 /**
- * Per-page fixture data for the parity harness: `./pages/<id>.ts` default-exports a `PageFixture`,
- * the file name the page's id in `apps/web-foldkit/src/parity/pages/`. The harness names the page
- * under `PAGE_FIXTURE_KEY`, and the offline build applies only that page's data, so one page's rows
- * never move another's numbers.
+ * Per-page fixture data: `./pages/<id>.ts` default-exports a `PageFixture`, the file name the page's
+ * id in `apps/web-foldkit/src/parity/pages/`. The fixture API applies a page's data on request
+ * (`scripts/fixture-backend.ts --page <id>`), so a screen that needs it shows on the simulator.
  */
 import type { FixtureServer } from "./fixture-socket"
 import type { Responder } from "./offline-backend"
@@ -18,21 +17,4 @@ export interface PageFixture {
 	readonly live?: (messageId: string) => ReadonlyArray<object> | undefined
 	/** HTTP API answers by path (`makeOfflineFetch`'s `http`). */
 	readonly http?: Readonly<Record<string, () => object>>
-}
-
-/** The localStorage key naming the page whose fixture the offline build applies. */
-export const PAGE_FIXTURE_KEY = "hazel:fixture:page"
-
-const modules = import.meta.glob<{ readonly default: PageFixture }>("./pages/*.ts")
-
-/** The fixture the harness named, if that page has one. */
-export const loadPageFixture = async (): Promise<PageFixture | undefined> => {
-	let id: string | null = null
-	try {
-		id = globalThis.localStorage?.getItem(PAGE_FIXTURE_KEY) ?? null
-	} catch {
-		return undefined
-	}
-	const load = id === null ? undefined : modules[`./pages/${id}.ts`]
-	return load === undefined ? undefined : (await load()).default
 }

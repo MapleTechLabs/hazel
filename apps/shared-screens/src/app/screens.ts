@@ -1,48 +1,19 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The app's screens, one table: each route's tab, its bar's title, and the shared screen it draws
- * from the session. A host draws a route with no `screen` as its fallback (the phone's
- * `FallbackScreen`). Bringing a screen to a host is one entry here; the tabs are one table too.
+ * The app's routes, one table for every host: each route's page (`./pages`), its instance key and
+ * props, and on the phone its tab and the bar of a page with no screen of its own. The web's frame
+ * and the phone's stacks both draw from here; a host only says how it loads each page
+ * (`PageTable`). Every route has an entry, so a new route fails to compile until it says what it
+ * draws everywhere.
  */
-import type { View } from "@effect/ui"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
 import type { IconName } from "@hazel/ui/vocabulary/options"
 import { Option, Schema } from "effect"
-import { InvitePage } from "../auth/pages/invite/InvitePage"
-import { JoinPage } from "../auth/pages/join/JoinPage"
-import { ChannelDetails } from "../channel-settings/ChannelDetails"
-import { ConnectPage } from "../channel-settings/pages/connect/ConnectPage"
-import { ChannelIntegrationsPage } from "../channel-settings/pages/integrations/IntegrationsPage"
-import { OverviewPage } from "../channel-settings/pages/overview/OverviewPage"
-import { HostedChannelSidebar } from "../channel-sidebar/hosted"
-import { HostedChannelScreen } from "../chat/hosted"
-import { FilesPage } from "../chat/pages/files/FilesPage"
-import { MediaPage } from "../chat/pages/files/media/MediaPage"
-import { HostedDms } from "../dms/hosted"
-import { HostedNotificationsPage } from "../notifications/hosted"
-import type { InboxTab } from "../notifications/pages/NotificationsPage"
-import { HostedHomePage } from "../org/hosted"
+import { agentRequestOf, installRequestOf } from "../auth/consent-requests"
+import { safeReturnTo } from "../auth/return-to"
 import { moreHrefsOf } from "../org/pages/more/hrefs"
-import { AgentsPage } from "../my-settings/pages/agents/AgentsPage"
-import { LinkedAccountsPage } from "../my-settings/pages/linked-accounts/LinkedAccountsPage"
-import { ProfilePage as MySettingsProfilePage } from "../my-settings/pages/profile/ProfilePage"
-import { MorePage } from "../org/pages/more/MorePage"
-import { ProfilePage } from "../org/pages/profile/ProfilePage"
-import { ChatSyncConnectionPage } from "../settings/pages/chat-sync/connection/ChatSyncConnectionPage"
-import { ConnectInvitesPage } from "../settings/pages/connect-invites/ConnectInvitesPage"
-import { OverviewPage as CustomersOverviewPage } from "../customers/pages/OverviewPage"
-import { CustomerDetailPage } from "../customers/pages/CustomerDetailPage"
-import { SelectOrganizationPage } from "../org/pages/select-organization/SelectOrganizationPage"
-import { GeneralPage } from "../settings/pages/general/GeneralPage"
-import { GroupsPage } from "../settings/pages/groups/GroupsPage"
-import { IntegrationPage } from "../settings/pages/integrations/detail/IntegrationPage"
-import { InstalledAppsPage } from "../settings/pages/integrations/installed/InstalledAppsPage"
-import { IntegrationsPage } from "../settings/pages/integrations/IntegrationsPage"
-import { MarketplacePage } from "../settings/pages/integrations/marketplace/MarketplacePage"
-import { YourAppsPage } from "../settings/pages/integrations/your-apps/YourAppsPage"
-import { InvitationsPage } from "../settings/pages/invitations/InvitationsPage"
-import { TeamPage } from "../settings/pages/team/TeamPage"
+import { type PageCall, pageCall } from "./pages"
+import type { SoundSettings, ThemePreference } from "./requests"
 import { AppRoute, hrefOf, type RouteOf, type RouteTag } from "./route"
 import type { Session } from "./session"
 
@@ -77,414 +48,656 @@ export const TABS = [
 export const AppTab = Schema.Literals(["home", "dms", "activity", "more"])
 export type AppTab = typeof AppTab.Type
 
-/** What a screen is drawn from: its route, the session, the install, and the clock. */
-export interface ScreenInputs<Tag extends RouteTag> {
+/**
+ * How the host shows pages: `stack` pushes each on a navigation stack (the phone, which has its
+ * own lists for a channel's settings and files); `frame` draws one at a time in the app's frame
+ * (the web and the desktop app).
+ */
+export type Shell = "stack" | "frame"
+
+/** The install the app runs against, and what the build allows. */
+export const Install = Schema.Struct({
+	cdnUrl: Schema.String,
+	linkPreviewUrl: Schema.String,
+	/** The web app's origin, where shared links point and workspaces live. */
+	appOrigin: Schema.String,
+	/** The API's origin (a source's webhook endpoint lives there). */
+	apiUrl: Schema.String,
+	/** A production build: debug pages send the visitor on. */
+	production: Schema.Boolean,
+	/** A dev build offers demo data to an empty customers org. */
+	canSeedDemo: Schema.Boolean,
+})
+export type Install = typeof Install.Type
+
+/** What a route's page is drawn from: its route, the session, the host, and the app's own state. */
+export interface PageInputs<Tag extends RouteTag = RouteTag> {
 	readonly route: RouteOf<Tag>
 	readonly session: Session
-	/** The route's href: the screen's key, so one route is one instance. */
-	readonly key: string
-	readonly cdnUrl: string
-	readonly linkPreviewUrl: string
-	/** The install's web app, where shared links point. */
-	readonly appOrigin: string
+	readonly shell: Shell
+	/** A phone-sized layout (always on the phone; the web's narrow breakpoint). */
+	readonly isMobile: boolean
 	readonly nowMs: number
+	readonly install: Install
+	/** The app's theme and notification sounds, which my settings change through the app. */
+	readonly theme: ThemePreference
+	readonly soundSettings: SoundSettings
 }
-
-/**
- * What the registry's screens need from a host, checked here: a screen that needs another service
- * fails to compile until the host's set grows with it.
- */
-export type ScreenServices = Requirement<typeof screenParts>[number]
-
-type Requirement<T> = { readonly [K in keyof T]: T[K] extends View.Child<never, infer R> ? R : never }
-declare const screenParts: readonly [
-	ReturnType<typeof HostedChannelSidebar<never>>,
-	ReturnType<typeof HostedDms<never>>,
-	ReturnType<typeof HostedNotificationsPage<never>>,
-	ReturnType<typeof HostedChannelScreen<never>>,
-	ReturnType<typeof MorePage<never>>,
-	ReturnType<typeof HostedHomePage<never>>,
-	ReturnType<typeof ProfilePage<never>>,
-	ReturnType<typeof TeamPage<never>>,
-	ReturnType<typeof InvitationsPage<never>>,
-	ReturnType<typeof GeneralPage<never>>,
-	ReturnType<typeof ChannelDetails<never>>,
-	ReturnType<typeof OverviewPage<never>>,
-	ReturnType<typeof ConnectPage<never>>,
-	ReturnType<typeof FilesPage<never>>,
-	ReturnType<typeof MediaPage<never>>,
-	ReturnType<typeof MySettingsProfilePage<never>>,
-	ReturnType<typeof AgentsPage<never>>,
-	ReturnType<typeof LinkedAccountsPage<never>>,
-	ReturnType<typeof ChannelIntegrationsPage<never>>,
-	ReturnType<typeof GroupsPage<never>>,
-	ReturnType<typeof ConnectInvitesPage<never>>,
-	ReturnType<typeof ChatSyncConnectionPage<never>>,
-	ReturnType<typeof IntegrationsPage<never>>,
-	ReturnType<typeof InstalledAppsPage<never>>,
-	ReturnType<typeof MarketplacePage<never>>,
-	ReturnType<typeof YourAppsPage<never>>,
-	ReturnType<typeof IntegrationPage<never>>,
-	ReturnType<typeof CustomersOverviewPage<never>>,
-	ReturnType<typeof SelectOrganizationPage<never>>,
-	ReturnType<typeof InvitePage<never>>,
-	ReturnType<typeof JoinPage<never>>,
-]
 
 interface Entry<Tag extends RouteTag> {
 	/** The tab whose root this route is (it selects that tab instead of pushing). */
 	readonly tab?: AppTab
-	/** The bar's title (a fallback's, or a framed page's). */
-	readonly title?: string
 	/**
-	 * A page the web frames in its shell (its root is not a `screen`): the host puts it in a screen
-	 * with `title`, so the phone's bar names it.
+	 * The bar title of a page with no screen of its own (the web frames it in its shell): the phone
+	 * puts it in a screen with this title. A page that draws its own screen titles it itself.
 	 */
-	readonly framed?: true
-	readonly screen?: <Msg>(
-		h: Hazel.H<Msg>,
-		inputs: ScreenInputs<Tag>,
-	) => View.Child<Msg, ScreenServices> | null
+	readonly frame?: string
+	/** The page, or `null` while what it needs is not known yet (the session's organization). */
+	readonly page: (inputs: PageInputs<Tag>) => PageCall | null
 }
 
-type Registry = { readonly [Tag in RouteTag]?: Entry<Tag> }
+type Registry = { readonly [Tag in RouteTag]: Entry<Tag> }
 
-/** The session's organization and user, once known (the phone draws its shell only then). */
-const ids = (session: Session) => ({
-	organizationId: session.organization?.id,
-	userId: session.user?.id,
-	orgSlug: session.orgSlug ?? "",
-})
+/** A page's inputs without its route (`RouteOf` makes `PageInputs` invariant in its tag). */
+type Base = Omit<PageInputs, "route">
 
-/** The install's sign-in, back to `route` after (a signed-out visitor's way in; the phone is signed in). */
-const signInOf = (appOrigin: string, route: AppRoute) =>
-	`${appOrigin}${hrefOf(AppRoute.SignIn({ redirectUrl: Option.some(hrefOf(route)), error: Option.none() }))}`
-
-/** The host the create-workspace form shows a workspace's URL under: the install's web app's. */
+/**
+ * The host the create-workspace form shows a workspace's URL under: the web app's as it is
+ * (`app.hazel.sh`), since a workspace lives at `<appOrigin>/<slug>` from every platform.
+ */
 export const shareHostOf = (appOrigin: string) => {
 	try {
-		return new URL(appOrigin).host.replace(/^app\./, "")
+		return new URL(appOrigin).host
 	} catch {
 		return appOrigin
 	}
 }
 
+/** Sign in, then back to `route`: in the app on the web, on the install's web app from the phone. */
+const signInOf = ({ shell, install }: Base, route: AppRoute) => {
+	const href = hrefOf(AppRoute.SignIn({ redirectUrl: Option.some(hrefOf(route)), error: Option.none() }))
+	return shell === "stack" ? `${install.appOrigin}${href}` : href
+}
+
+/** Where a signed-in visitor starts: the workspace's chat list, or their workspaces while it has no slug. */
+const homeOf = (session: Session) =>
+	hrefOf(
+		session.orgSlug === null
+			? AppRoute.SelectOrganization()
+			: AppRoute.ChatIndex({ orgSlug: session.orgSlug }),
+	)
+
+/** The phone is signed in before it draws a route: the sign-in pages send it home. */
+const home = (inputs: Base) => pageCall("Redirect", "home", { href: homeOf(inputs.session) })
+
+const signInRoute = AppRoute.SignIn({ redirectUrl: Option.none(), error: Option.none() })
+
+type InboxTag =
+	| "NotificationsMentions"
+	| "NotificationsUnreads"
+	| "NotificationsAll"
+	| "NotificationsGeneral"
+	| "NotificationsThreads"
+	| "NotificationsDms"
+
+/** The inbox's tabs share one instance per org. */
 const inbox =
-	<Tag extends RouteTag>(tab: InboxTab): Entry<Tag>["screen"] =>
-	(h, { key, session, nowMs }) =>
-		HostedNotificationsPage(h, { key, props: { session, tab, nowMs, isMobile: true } })
+	<Tag extends InboxTag>(tab: "mentions" | "unreads" | "all") =>
+	({ route, session, nowMs, isMobile }: PageInputs<Tag>) => {
+		const inboxRoute: RouteOf<InboxTag> = route
+		return pageCall("Inbox", inboxRoute.orgSlug, { session, tab, nowMs, isMobile })
+	}
+
+type ChannelTag = "ChatChannel" | "ChatFiles" | "ChatFilesMedia"
+
+/** The web's channel page, one instance per channel; its tabs keep the instance. */
+const channelPage = (
+	inputs: Base & { readonly route: RouteOf<ChannelTag> },
+	tab: "messages" | "files" | "media",
+) => {
+	const { route, session, install } = inputs
+	const { organization, user } = session
+	if (organization === null || user === null) return null
+	return pageCall("ChannelPage", route.channelId, {
+		orgSlug: route.orgSlug,
+		channelId: route.channelId,
+		tab,
+		organizationId: organization.id,
+		userId: user.id,
+		cdnUrl: install.cdnUrl,
+		linkPreviewUrl: install.linkPreviewUrl,
+		nowMs: inputs.nowMs,
+		isMobile: inputs.isMobile,
+		ready: session.auth === "SignedIn",
+	})
+}
+
+/** A page another platform has (the desktop app's), where a link to it lands on the phone. */
+const desktopOnly = (title: string, description: string) =>
+	pageCall("Unavailable", title, { title, description })
 
 export const screens: Registry = {
-	ChatIndex: {
-		tab: "home",
-		screen: (h, { key, session }) => {
-			const { organizationId, userId, orgSlug } = ids(session)
-			if (organizationId === undefined || userId === undefined) return null
-			return HostedChannelSidebar(h, {
-				key,
-				props: {
-					organizationId,
-					userId,
-					orgSlug,
-					activeChannelId: null,
-					membersActive: false,
-					hintDismissed: true,
-					paletteKey: null,
-					chrome: true,
-				},
+	Root: {
+		page: (inputs) =>
+			inputs.shell === "stack"
+				? home(inputs)
+				: pageCall("Root", "root", { session: inputs.session, isMobile: inputs.isMobile }),
+	},
+	SignIn: {
+		page: (inputs) => {
+			if (inputs.shell === "stack") return home(inputs)
+			const redirectUrl = safeReturnTo(Option.getOrNull(inputs.route.redirectUrl))
+			return pageCall("SignIn", "SignIn", {
+				mode: "SignIn",
+				redirectUrl,
+				initialError: Option.getOrNull(inputs.route.error),
+				switchHref: hrefOf(AppRoute.SignUp({ redirectUrl: Option.fromNullishOr(redirectUrl) })),
 			})
 		},
 	},
-	ChatDms: {
-		tab: "dms",
-		title: "DMs",
-		screen: (h, { key, session, nowMs }) => {
-			const { organizationId, userId, orgSlug } = ids(session)
-			if (organizationId === undefined || userId === undefined) return null
-			return HostedDms(h, { key, props: { organizationId, userId, orgSlug, nowMs } })
+	SignUp: {
+		page: (inputs) => {
+			if (inputs.shell === "stack") return home(inputs)
+			const redirectUrl = safeReturnTo(Option.getOrNull(inputs.route.redirectUrl))
+			return pageCall("SignIn", "SignUp", {
+				mode: "SignUp",
+				redirectUrl,
+				initialError: null,
+				switchHref: hrefOf(
+					AppRoute.SignIn({ redirectUrl: Option.fromNullishOr(redirectUrl), error: Option.none() }),
+				),
+			})
 		},
 	},
-	NotificationsMentions: { tab: "activity", title: "Mentions", framed: true, screen: inbox("mentions") },
-	NotificationsUnreads: { title: "Unreads", framed: true, screen: inbox("unreads") },
-	NotificationsAll: { title: "All activity", framed: true, screen: inbox("all") },
-	// The inbox's former per-source tabs: their rows are all under All now (the web's redirect).
-	NotificationsGeneral: { title: "All activity", framed: true, screen: inbox("all") },
-	NotificationsThreads: { title: "All activity", framed: true, screen: inbox("all") },
-	NotificationsDms: { title: "All activity", framed: true, screen: inbox("all") },
-	// More's "Switch workspace": the user's workspaces, listed even when there is one (from inside a
-	// workspace, the pick is the user's). Picking one moves the session, and the shell follows.
-	SelectOrganization: {
-		title: "Workspaces",
-		screen: (h, { key, session, appOrigin }) =>
-			SelectOrganizationPage(h, {
-				key,
-				props: {
-					session,
-					isMobile: true,
-					createHref: hrefOf(AppRoute.OnboardingSetupOrganization({ orgId: Option.none() })),
-					shareHost: shareHostOf(appOrigin),
-					openSingle: false,
-				},
-			}),
+	AuthRegister: {
+		page: (inputs) =>
+			inputs.shell === "stack"
+				? home(inputs)
+				: pageCall("Register", hrefOf(inputs.route), {
+						flowId: Option.getOrNull(inputs.route.flowId),
+						reference: Option.getOrNull(inputs.route.reference),
+						signInHref: hrefOf(signInRoute),
+					}),
+	},
+	AuthContinue: {
+		page: (inputs) =>
+			inputs.shell === "stack"
+				? home(inputs)
+				: pageCall("Continue", hrefOf(inputs.route), {
+						provider: Option.getOrNull(inputs.route.provider),
+						signInHref: hrefOf(signInRoute),
+					}),
+	},
+	AuthDesktop: {
+		page: (inputs) =>
+			inputs.shell === "stack"
+				? desktopOnly(
+						"Desktop sign-in",
+						"Open this link on the computer where the Hazel desktop app is signing in.",
+					)
+				: pageCall("AuthDesktop", hrefOf(inputs.route), {
+						attempt: Option.getOrNull(inputs.route.attempt),
+						session: inputs.session,
+						signInHref: signInOf(inputs, inputs.route),
+					}),
 	},
 	// An invitation email's link and a workspace's public invite link (`hazelchat:///invite/<token>`).
 	Invite: {
-		title: "Invitation",
-		screen: (h, { key, route, session, appOrigin }) =>
-			InvitePage(h, {
-				key,
-				props: { token: route.token, session, signInHref: signInOf(appOrigin, route) },
+		page: (inputs) =>
+			pageCall("Invite", inputs.route.token, {
+				token: inputs.route.token,
+				session: inputs.session,
+				signInHref: signInOf(inputs, inputs.route),
 			}),
 	},
 	Join: {
-		title: "Join",
-		screen: (h, { key, route, session, appOrigin }) =>
-			JoinPage(h, {
-				key,
-				props: { slug: route.slug, session, signInHref: signInOf(appOrigin, route) },
+		page: (inputs) =>
+			pageCall("Join", inputs.route.slug, {
+				slug: inputs.route.slug,
+				session: inputs.session,
+				signInHref: signInOf(inputs, inputs.route),
 			}),
 	},
-	ChatChannel: {
-		screen: (h, { key, route, session, cdnUrl, linkPreviewUrl, nowMs }) => {
-			const { organizationId, userId } = ids(session)
-			if (organizationId === undefined || userId === undefined) return null
-			return HostedChannelScreen(h, {
-				key,
-				props: {
-					orgSlug: route.orgSlug,
-					channelId: route.channelId,
-					organizationId,
-					userId,
-					cdnUrl,
-					linkPreviewUrl,
-					nowMs,
-				},
+	BotInstall: {
+		page: (inputs) =>
+			pageCall("BotInstall", hrefOf(inputs.route), {
+				request: installRequestOf(inputs.route),
+				session: inputs.session,
+				signInHref: signInOf(inputs, inputs.route),
+			}),
+	},
+	OAuthAuthorize: {
+		page: (inputs) =>
+			pageCall("OAuthAuthorize", hrefOf(inputs.route), {
+				request: agentRequestOf(inputs.route),
+				session: inputs.session,
+				signInHref: signInOf(inputs, inputs.route),
+			}),
+	},
+	// One instance per visit; `?step=` changes reach it as props.
+	Onboarding: {
+		page: ({ route, session, theme, nowMs, install }) =>
+			pageCall("Onboarding", route._tag, {
+				session,
+				urlStep: Option.getOrNull(route.step),
+				orgId: Option.getOrNull(route.orgId),
+				theme,
+				nowMs,
+				shareHost: shareHostOf(install.appOrigin),
+			}),
+	},
+	OnboardingSetupOrganization: {
+		page: ({ install }) =>
+			pageCall("SetupOrganization", "setup-organization", {
+				shareHost: shareHostOf(install.appOrigin),
+			}),
+	},
+	// The user's workspaces; a single one opens at once, except from inside a workspace on the phone
+	// (More's "Switch workspace"), where the pick is the user's. Picking one moves the session.
+	SelectOrganization: {
+		page: ({ session, isMobile, shell, install }) =>
+			pageCall("SelectOrganization", "select-organization", {
+				session,
+				isMobile,
+				createHref: hrefOf(AppRoute.OnboardingSetupOrganization({ orgId: Option.none() })),
+				shareHost: shareHostOf(install.appOrigin),
+				openSingle: shell === "frame" || session.organization === null || session.orgSlug === null,
+			}),
+	},
+	// Members: pushed under Home on the phone, as the web keeps it under Home.
+	OrgHome: {
+		frame: "Members",
+		page: ({ route, session, isMobile }) => pageCall("Home", route.orgSlug, { session, isMobile }),
+	},
+	// The channel list: the phone's Home tab, and the web's phone layout (its shell draws the list).
+	ChatIndex: {
+		tab: "home",
+		page: ({ route, session, isMobile }) => {
+			if (!isMobile) return pageCall("ChatIndex", route.orgSlug, { session })
+			const { organization, user } = session
+			if (organization === null || user === null) return null
+			return pageCall("ChannelList", route.orgSlug, {
+				organizationId: organization.id,
+				userId: user.id,
+				orgSlug: route.orgSlug,
+				activeChannelId: null,
+				membersActive: false,
+				hintDismissed: true,
+				paletteKey: null,
+				chrome: true,
+			})
+		},
+	},
+	// A phone's DMs list; a wide screen's cards page.
+	ChatDms: {
+		tab: "dms",
+		page: ({ route, session, isMobile, nowMs }) => {
+			if (!isMobile) return pageCall("DmsCards", route.orgSlug, { session })
+			const { organization, user } = session
+			if (organization === null || user === null) return null
+			return pageCall("DmsList", `${organization.id}:${user.id}`, {
+				organizationId: organization.id,
+				userId: user.id,
+				orgSlug: route.orgSlug,
+				nowMs,
 			})
 		},
 	},
 	OrgMore: {
 		tab: "more",
-		title: "More",
-		screen: (h, { key, route, session }) =>
-			MorePage(h, { key, props: { session, hrefs: moreHrefsOf(route.orgSlug) } }),
+		page: ({ route, session }) =>
+			pageCall("More", route.orgSlug, { session, hrefs: moreHrefsOf(route.orgSlug) }),
 	},
-	// Members (the web's `OrgHome`): pushed under Home, as the web keeps it under Home.
-	OrgHome: {
-		title: "Members",
-		framed: true,
-		screen: (h, { key, session }) => HostedHomePage(h, { key, props: { session, isMobile: true } }),
+	// The phone's channel screen, and its Files and All media as their own screens.
+	ChatChannel: {
+		page: (inputs) => {
+			if (inputs.shell === "frame") return channelPage(inputs, "messages")
+			const { route, session, install, nowMs } = inputs
+			const { organization, user } = session
+			if (organization === null || user === null) return null
+			return pageCall("ChannelScreen", route.channelId, {
+				orgSlug: route.orgSlug,
+				channelId: route.channelId,
+				organizationId: organization.id,
+				userId: user.id,
+				cdnUrl: install.cdnUrl,
+				linkPreviewUrl: install.linkPreviewUrl,
+				nowMs,
+			})
+		},
 	},
+	ChatFiles: {
+		frame: "Files",
+		page: (inputs) =>
+			inputs.shell === "frame"
+				? channelPage(inputs, "files")
+				: pageCall("Files", inputs.route.channelId, {
+						channelId: inputs.route.channelId,
+						orgSlug: inputs.route.orgSlug,
+						cdnUrl: inputs.install.cdnUrl,
+					}),
+	},
+	ChatFilesMedia: {
+		page: (inputs) =>
+			inputs.shell === "frame"
+				? channelPage(inputs, "media")
+				: pageCall("Media", inputs.route.channelId, {
+						channelId: inputs.route.channelId,
+						orgSlug: inputs.route.orgSlug,
+						cdnUrl: inputs.install.cdnUrl,
+					}),
+	},
+	NotificationsMentions: { tab: "activity", frame: "Mentions", page: inbox("mentions") },
+	NotificationsUnreads: { frame: "Unreads", page: inbox("unreads") },
+	NotificationsAll: { frame: "All activity", page: inbox("all") },
+	// The inbox's former per-source tabs: their rows are all under All now.
+	NotificationsGeneral: { frame: "All activity", page: inbox("all") },
+	NotificationsThreads: { frame: "All activity", page: inbox("all") },
+	NotificationsDms: { frame: "All activity", page: inbox("all") },
 	Profile: {
-		title: "Profile",
-		framed: true,
-		screen: (h, { key, route, session }) =>
-			ProfilePage(h, {
-				key,
-				props: {
-					userId: route.userId,
-					session,
-					editHref: hrefOf(AppRoute.MySettingsProfile({ orgSlug: route.orgSlug })),
-				},
+		frame: "Profile",
+		page: ({ route, session }) =>
+			pageCall("Profile", route.userId, {
+				userId: route.userId,
+				session,
+				editHref: hrefOf(AppRoute.MySettingsProfile({ orgSlug: route.orgSlug })),
 			}),
 	},
-	// Channel settings as a phone's details list, each page pushed (the web's tabs and header).
+	// Channel settings: the phone's details list, each page pushed; the web's tabs open on Overview.
 	ChannelSettings: {
-		title: "Details",
-		framed: true,
-		screen: (h, { key, route }) =>
-			ChannelDetails(h, { key, props: { orgSlug: route.orgSlug, channelId: route.channelId } }),
+		frame: "Details",
+		page: ({ route, shell }) =>
+			shell === "stack"
+				? pageCall("ChannelDetails", route.channelId, {
+						orgSlug: route.orgSlug,
+						channelId: route.channelId,
+					})
+				: pageCall("Redirect", route.channelId, {
+						href: hrefOf(
+							AppRoute.ChannelSettingsOverview({
+								orgSlug: route.orgSlug,
+								channelId: route.channelId,
+							}),
+						),
+					}),
 	},
 	ChannelSettingsOverview: {
-		title: "Overview",
-		framed: true,
-		screen: (h, { key, route, session }) =>
-			OverviewPage(h, {
-				key,
-				props: {
-					channelId: route.channelId,
-					session,
-					customerHrefPrefix: `${hrefOf(AppRoute.CustomersOverview({ orgSlug: route.orgSlug }))}/`,
-				},
+		frame: "Overview",
+		page: ({ route, session }) =>
+			pageCall("ChannelOverview", route.channelId, {
+				channelId: route.channelId,
+				session,
+				// The customer's page is this prefix and its account id (`CustomerDetail`).
+				customerHrefPrefix: `${hrefOf(AppRoute.CustomersOverview({ orgSlug: route.orgSlug }))}/`,
 			}),
 	},
 	ChannelSettingsIntegrations: {
-		title: "Integrations",
-		framed: true,
-		screen: (h, { key, route, session, nowMs }) =>
-			ChannelIntegrationsPage(h, { key, props: { channelId: route.channelId, session, nowMs } }),
+		frame: "Integrations",
+		page: ({ route, session, nowMs }) =>
+			pageCall("ChannelIntegrations", route.channelId, { channelId: route.channelId, session, nowMs }),
 	},
 	ChannelSettingsConnect: {
-		title: "Connect",
-		framed: true,
-		screen: (h, { key, route, session }) =>
-			ConnectPage(h, { key, props: { channelId: route.channelId, session } }),
+		frame: "Connect",
+		page: ({ route, session }) =>
+			pageCall("ChannelConnect", route.channelId, { channelId: route.channelId, session }),
 	},
-	// A channel's files (the web's Files tab), and All media with its own bar and back.
-	ChatFiles: {
-		title: "Files",
-		framed: true,
-		screen: (h, { key, route, cdnUrl }) =>
-			FilesPage(h, { key, props: { channelId: route.channelId, orgSlug: route.orgSlug, cdnUrl } }),
-	},
-	ChatFilesMedia: {
-		title: "Media",
-		screen: (h, { key, route, cdnUrl }) =>
-			MediaPage(h, { key, props: { channelId: route.channelId, orgSlug: route.orgSlug, cdnUrl } }),
-	},
-	// Customers Overview (PK1), as the web frames it; the other customers pages are desk-first.
-	CustomersOverview: {
-		title: "Overview",
-		framed: true,
-		screen: (h, { key, session, nowMs }) =>
-			CustomersOverviewPage(h, { key, props: { session, isMobile: true, nowMs } }),
-	},
-	// One customer (PK5, PK6): its own screen with crumbs; the details stack under the Overview tab.
-	CustomerDetail: {
-		title: "Customer",
-		screen: (h, { key, route, session, nowMs }) =>
-			CustomerDetailPage(h, {
-				key,
-				props: {
-					accountId: route.accountId,
-					tab: Option.getOrElse(route.tab, () => "overview" as const),
-					session,
-					isMobile: true,
-					nowMs,
-				},
-			}),
-	},
-	// Workspace settings (`settings/pages`): the app's data, the clipboard, image uploads.
+	// Workspace settings.
 	SettingsGeneral: {
-		title: "Workspace",
-		framed: true,
-		screen: (h, { key, route, session, appOrigin, nowMs }) =>
-			GeneralPage(h, { key, props: { session, orgSlug: route.orgSlug, origin: appOrigin, nowMs } }),
+		frame: "Workspace",
+		page: ({ route, session, install, nowMs }) =>
+			pageCall("SettingsGeneral", route.orgSlug, {
+				session,
+				orgSlug: route.orgSlug,
+				origin: install.appOrigin,
+				nowMs,
+			}),
 	},
 	TeamSettings: {
-		title: "Team",
-		framed: true,
-		screen: (h, { key, session }) => TeamPage(h, { key, props: { session } }),
+		frame: "Team",
+		page: ({ route, session }) => pageCall("Team", route.orgSlug, { session }),
 	},
 	SettingsInvitations: {
-		title: "Invitations",
-		framed: true,
-		screen: (h, { key, session }) => InvitationsPage(h, { key, props: { session } }),
-	},
-	// My settings (`my-settings/pages`). Appearance and Notifications need the app's theme and sounds,
-	// which the phone does not keep yet; Keybinds and Desktop are desktop only.
-	MySettingsProfile: {
-		title: "Profile",
-		framed: true,
-		// Keyed by user too: another user starts a fresh form.
-		screen: (h, { key, session }) =>
-			MySettingsProfilePage(h, { key: `${key}:${session.user?.id ?? ""}`, props: { session } }),
-	},
-	MySettingsAgents: {
-		title: "Agents",
-		framed: true,
-		screen: (h, { key, nowMs }) => AgentsPage(h, { key, props: { nowMs } }),
-	},
-	MySettingsLinkedAccounts: {
-		title: "Linked accounts",
-		framed: true,
-		// Keyed by the href, query included: the callback's entry on the phone's stack is its own screen.
-		screen: (h, { key, route, session }) =>
-			LinkedAccountsPage(h, {
-				key,
-				props: {
-					session,
-					callback: {
-						connectionStatus: Option.getOrNull(route.connectionStatus),
-						provider: Option.getOrNull(route.provider),
-						errorCode: Option.getOrNull(route.errorCode),
-					},
-					href: hrefOf(
-						AppRoute.MySettingsLinkedAccounts({
-							orgSlug: route.orgSlug,
-							connectionStatus: Option.none(),
-							provider: Option.none(),
-							errorCode: Option.none(),
-						}),
-					),
-				},
-			}),
+		frame: "Invitations",
+		page: ({ route, session }) => pageCall("Invitations", route.orgSlug, { session }),
 	},
 	SettingsGroups: {
-		title: "Groups",
-		framed: true,
-		screen: (h, { key, session }) => GroupsPage(h, { key, props: { session } }),
+		frame: "Groups",
+		page: ({ route, session }) => pageCall("Groups", route.orgSlug, { session }),
 	},
-	// Custom emojis stays the fallback: its upload needs a file picker (`EmojiFiles`), which the phone lacks.
+	SettingsCustomEmojis: {
+		frame: "Custom emojis",
+		page: ({ route, session, nowMs }) => pageCall("CustomEmojis", route.orgSlug, { session, nowMs }),
+	},
+	SettingsDebug: {
+		frame: "Debug",
+		page: ({ route, install }) =>
+			pageCall("Debug", route.orgSlug, {
+				production: install.production,
+				generalHref: hrefOf(AppRoute.SettingsGeneral({ orgSlug: route.orgSlug })),
+			}),
+	},
 	SettingsConnectInvites: {
-		title: "Connect invites",
-		framed: true,
-		screen: (h, { key, session }) => ConnectInvitesPage(h, { key, props: { session } }),
+		frame: "Connect invites",
+		page: ({ route, session }) => pageCall("ConnectInvites", route.orgSlug, { session }),
 	},
-	// Chat sync stays a titled fallback: its migration wizard sits in a `dialog`, whose children erase
-	// their requirements (`any`), so the phone's services could not be checked against the page.
-	SettingsChatSync: { title: "Chat sync" },
+	// Keyed by organization: another workspace mounts a fresh page.
+	SettingsChatSync: {
+		frame: "Chat sync",
+		page: ({ route, session }) =>
+			session.organization === null
+				? null
+				: pageCall("ChatSync", session.organization.id, {
+						organizationId: session.organization.id,
+						orgSlug: route.orgSlug,
+					}),
+	},
+	// One instance per connection; another workspace mounts a fresh page.
 	SettingsChatSyncConnection: {
-		title: "Connection",
-		framed: true,
-		screen: (h, { key, route, session }) =>
-			ChatSyncConnectionPage(h, { key, props: { connectionId: route.connectionId, session } }),
+		frame: "Connection",
+		page: ({ route, session }) =>
+			pageCall(
+				"ChatSyncConnection",
+				`${session.organization?.id ?? route.orgSlug}:${route.connectionId}`,
+				{
+					connectionId: route.connectionId,
+					session,
+				},
+			),
 	},
 	SettingsIntegrations: {
-		title: "Integrations",
-		framed: true,
-		screen: (h, { key, route, session }) =>
-			IntegrationsPage(h, { key, props: { orgSlug: route.orgSlug, session } }),
+		frame: "Integrations",
+		page: ({ route, session }) =>
+			pageCall("Integrations", route.orgSlug, { orgSlug: route.orgSlug, session }),
 	},
 	SettingsIntegrationsInstalled: {
-		title: "Installed apps",
-		framed: true,
-		screen: (h, { key, route, session }) =>
-			InstalledAppsPage(h, { key, props: { orgSlug: route.orgSlug, session } }),
+		frame: "Installed apps",
+		page: ({ route, session }) =>
+			pageCall("InstalledApps", route.orgSlug, { orgSlug: route.orgSlug, session }),
 	},
 	SettingsIntegrationsMarketplace: {
-		title: "Marketplace",
-		framed: true,
-		screen: (h, { key, session }) => MarketplacePage(h, { key, props: { session } }),
+		frame: "Marketplace",
+		page: ({ route, session }) => pageCall("Marketplace", route.orgSlug, { session }),
 	},
 	SettingsIntegrationsYourApps: {
-		title: "Your apps",
-		framed: true,
-		screen: (h, { key, session }) => YourAppsPage(h, { key, props: { session } }),
+		frame: "Your apps",
+		page: ({ route, session }) => pageCall("YourApps", route.orgSlug, { session }),
 	},
+	// Keyed by integration: the OAuth callback's search is read when it mounts.
 	SettingsIntegration: {
-		title: "Integration",
-		framed: true,
-		screen: (h, { key, route, session, nowMs }) =>
-			IntegrationPage(h, {
-				key,
-				props: {
-					integrationId: route.integrationId,
-					connectionStatus: Option.getOrNull(route.connectionStatus),
-					errorCode: Option.getOrNull(route.errorCode),
-					session,
-					nowMs,
-				},
+		frame: "Integration",
+		page: ({ route, session, nowMs }) =>
+			pageCall("Integration", `${route.orgSlug}/${route.integrationId}`, {
+				integrationId: route.integrationId,
+				connectionStatus: Option.getOrNull(route.connectionStatus),
+				errorCode: Option.getOrNull(route.errorCode),
+				session,
+				nowMs,
 			}),
+	},
+	// My settings.
+	MySettingsAppearance: {
+		frame: "Appearance",
+		page: ({ route, theme }) => pageCall("Appearance", route.orgSlug, { theme }),
+	},
+	MySettingsNotifications: {
+		frame: "Notifications",
+		page: ({ route, session, soundSettings, nowMs }) =>
+			pageCall("NotificationSettings", route.orgSlug, { session, soundSettings, nowMs }),
+	},
+	MySettingsDesktop: {
+		page: ({ route, shell }) =>
+			shell === "stack"
+				? desktopOnly(
+						"Desktop app",
+						"Launch at login and updates are settings of the Hazel desktop app.",
+					)
+				: pageCall("DesktopSettings", route.orgSlug, {}),
+	},
+	MySettingsKeybinds: {
+		page: ({ route, shell }) =>
+			shell === "stack"
+				? desktopOnly(
+						"Keyboard shortcuts",
+						"Shortcuts are set in Hazel on the web and the desktop app.",
+					)
+				: pageCall("Keybinds", route.orgSlug, {}),
+	},
+	// Keyed by user too: another user starts a fresh form.
+	MySettingsProfile: {
+		frame: "Profile",
+		page: ({ route, session }) =>
+			pageCall("MyProfile", `${route.orgSlug}:${session.user?.id ?? ""}`, { session }),
+	},
+	MySettingsAgents: {
+		frame: "Agents",
+		page: ({ route, nowMs }) => pageCall("Agents", route.orgSlug, { nowMs }),
+	},
+	// The OAuth callback's query is read once, when the page opens.
+	MySettingsLinkedAccounts: {
+		frame: "Linked accounts",
+		page: ({ route, session }) =>
+			pageCall("LinkedAccounts", route.orgSlug, {
+				session,
+				callback: {
+					connectionStatus: Option.getOrNull(route.connectionStatus),
+					provider: Option.getOrNull(route.provider),
+					errorCode: Option.getOrNull(route.errorCode),
+				},
+				href: hrefOf(
+					AppRoute.MySettingsLinkedAccounts({
+						orgSlug: route.orgSlug,
+						connectionStatus: Option.none(),
+						provider: Option.none(),
+						errorCode: Option.none(),
+					}),
+				),
+			}),
+	},
+	// Customers, one instance per org.
+	CustomersOverview: {
+		frame: "Overview",
+		page: ({ route, session, isMobile, nowMs }) =>
+			pageCall("CustomersOverview", route.orgSlug, { session, isMobile, nowMs }),
+	},
+	CustomersAttention: {
+		page: ({ route, session, nowMs }) => pageCall("Attention", route.orgSlug, { session, nowMs }),
+	},
+	CustomersInbox: {
+		page: ({ route, session, nowMs }) => pageCall("CustomersInbox", route.orgSlug, { session, nowMs }),
+	},
+	CustomersSupportReport: {
+		frame: "Support",
+		page: ({ route, session, isMobile }) =>
+			pageCall("SupportReport", route.orgSlug, { session, isMobile }),
+	},
+	// `?view=` changes reach the page as a prop.
+	CustomersList: {
+		frame: "Customers",
+		page: ({ route, session, nowMs, isMobile }) =>
+			pageCall("CustomersList", route.orgSlug, {
+				session,
+				view: Option.getOrNull(route.view),
+				nowMs,
+				isMobile,
+			}),
+	},
+	// One instance per account: a tab change keeps it.
+	CustomerDetail: {
+		page: ({ route, session, isMobile, nowMs }) =>
+			pageCall("CustomerDetail", `${route.orgSlug}:${route.accountId}`, {
+				accountId: route.accountId,
+				tab: Option.getOrElse(route.tab, () => "overview" as const),
+				session,
+				isMobile,
+				nowMs,
+			}),
+	},
+	// The rule list, and `/new` with the picker open (its own instance, so the picker opens with it).
+	CustomersSettingsSignals: {
+		page: ({ route, session, nowMs }) =>
+			pageCall("Signals", route.orgSlug, { session, pickerOpen: false, nowMs }),
+	},
+	CustomersSettingsSignalNew: {
+		page: ({ route, session, nowMs }) =>
+			Option.match(route.template, {
+				onNone: () =>
+					pageCall("Signals", `${route.orgSlug}:new`, { session, pickerOpen: true, nowMs }),
+				onSome: (template) =>
+					pageCall("SignalRule", route.orgSlug, { session, ruleId: null, template, nowMs }),
+			}),
+	},
+	CustomersSettingsSignalRule: {
+		page: ({ route, session, nowMs }) =>
+			pageCall("SignalRule", route.orgSlug, { session, ruleId: route.ruleId, template: null, nowMs }),
+	},
+	CustomersSettingsPlans: {
+		frame: "Plans",
+		page: ({ route, session }) => pageCall("Plans", route.orgSlug, { session }),
+	},
+	CustomersSettingsSla: {
+		frame: "SLA",
+		page: ({ route, session }) => pageCall("Sla", route.orgSlug, { session }),
+	},
+	CustomersSettingsFeatureFlags: {
+		frame: "Feature flags",
+		page: ({ route, session }) => pageCall("FeatureFlags", route.orgSlug, { session }),
+	},
+	CustomersSettingsSources: {
+		frame: "Sources",
+		page: ({ route, session, nowMs, install }) =>
+			pageCall("Sources", route.orgSlug, { session, nowMs, canSeedDemo: install.canSeedDemo }),
+	},
+	CustomersSourceDetail: {
+		frame: "Source",
+		page: ({ route, session, nowMs, install }) =>
+			pageCall("SourceDetail", `${route.orgSlug}:${route.provider}`, {
+				session,
+				provider: route.provider,
+				nowMs,
+				backendUrl: install.apiUrl,
+			}),
+	},
+	CustomersUnmatched: {
+		frame: "Unmatched",
+		page: ({ route, session }) => pageCall("Unmatched", route.orgSlug, { session }),
+	},
+	NotFound: {
+		page: ({ route, session }) =>
+			pageCall("NotFound", route.path, { path: route.path, homeHref: homeOf(session) }),
 	},
 }
 
 /** A route's entry. */
-const entryOf = <Tag extends RouteTag>(route: RouteOf<Tag>): Entry<Tag> | undefined =>
+const entryOf = <Tag extends RouteTag>(route: RouteOf<Tag>): Entry<Tag> =>
 	// SAFETY: `Registry` maps each tag to its own `Entry`, and `route._tag` is `Tag`.
-	screens[route._tag as Tag] as Entry<Tag> | undefined
+	screens[route._tag as Tag] as Entry<Tag>
 
-export const tabOf = (route: AppRoute): AppTab | null => entryOf(route)?.tab ?? null
-export const titleOf = (route: AppRoute): string => entryOf(route)?.title ?? ""
+export const tabOf = (route: AppRoute): AppTab | null => entryOf(route).tab ?? null
 
-/** The screen `route` draws, or `null` when it has none (the host's fallback). */
-export const screenOf = <Msg>(
-	h: Hazel.H<Msg>,
-	inputs: Omit<ScreenInputs<RouteTag>, "route" | "key">,
-	route: AppRoute,
-) => entryOf(route)?.screen?.(h, { ...inputs, route, key: hrefOf(route) }) ?? null
+/** The page `inputs.route` draws, or `null` while what it needs is not known yet. */
+export const pageOf = (inputs: PageInputs): PageCall | null =>
+	// SAFETY: `inputs.route` is the route of its own tag, the entry `entryOf` looks up takes it.
+	(entryOf(inputs.route).page as (inputs: PageInputs) => PageCall | null)(inputs)
 
-/** The title of the screen a host puts a framed page in (`Entry.framed`), or `null` for none. */
-export const frameOf = (route: AppRoute): string | null => {
-	const entry = entryOf(route)
-	return entry?.framed === true ? (entry.title ?? "") : null
-}
+/** The title of the screen a stack puts a framed page in (`Entry.frame`), or `null` for none. */
+export const frameOf = (route: AppRoute): string | null => entryOf(route).frame ?? null

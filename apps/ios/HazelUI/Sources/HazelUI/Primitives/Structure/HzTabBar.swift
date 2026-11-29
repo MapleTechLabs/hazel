@@ -1,8 +1,78 @@
 import SwiftUI
 
-// Owned by lane S4. `hz:tabBar`: the system tab bar (`TabView`) over the selected tab's content (the
-// children). A tap raises `change {id}`; the bar moves when the Model sets `selected`.
+// Owned by lane S4. `hz:tabBar`: `style: app` is the system tab bar (`TabView`) over the selected
+// tab's content (the children); `style: page` is an in-page strip of tabs (a channel's, a queue's
+// Open/Snoozed/Done) over the children, scrolling sideways when it does not fit. A tap raises
+// `change {id}`; the bar moves when the Model sets `selected`.
 struct HzTabBar: View {
+    let tree: Tree
+    let node: Node
+
+    var body: some View {
+        if node[prop: "style"]?.string == "page" {
+            PageTabs(tree: tree, node: node)
+        } else {
+            AppTabs(tree: tree, node: node)
+        }
+    }
+}
+
+/// `style: page`: the tabs as a strip, the selected one underlined in the brand colour.
+private struct PageTabs: View {
+    let tree: Tree
+    let node: Node
+
+    var body: some View {
+        let tabs = (try? node[prop: "tabs"]?.decode([TabData].self)) ?? []
+        let chosen = node[prop: "selected"]?.string
+        let current = tabs.contains { $0.id == chosen } ? chosen ?? "" : tabs.first?.id ?? ""
+        let recipe = HazelTheme.Recipes.tabBar
+        let options = ["style": "page"]
+        let root = recipe.style(options: options, sizeClass: .compact)
+        VStack(alignment: .leading, spacing: root.rowGap ?? 16) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(tabs, id: \.id) { tab in
+                        let selected = tab.id == current
+                        Button {
+                            if !selected {
+                                UISelectionFeedbackGenerator().selectionChanged()
+                                tree.fire(node.id, "change", ["id": .string(tab.id)])
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if let icon = tab.icon { StructureIcon.image(icon) }
+                                Text(tab.label).lineLimit(1)
+                                if let badge = tab.badge {
+                                    Text(String(Int(badge))).monospacedDigit()
+                                        .foregroundStyle(HazelTheme.Colors.mutedFg.color)
+                                }
+                            }
+                            .font(.subheadline.weight(selected ? .semibold : .regular))
+                            .foregroundStyle(selected ? HazelTheme.Colors.fg.color : HazelTheme.Colors.mutedFg.color)
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 44)
+                            .overlay(alignment: .bottom) {
+                                Rectangle()
+                                    .fill(selected ? HazelTheme.Colors.primary.color : .clear)
+                                    .frame(height: 2)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+                    }
+                }
+            }
+            .overlay(alignment: .bottom) { Rectangle().fill(HazelTheme.Colors.border.color).frame(height: 1) }
+            VStack(alignment: .leading, spacing: 0) { ChildrenView(tree: tree, node: node) }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+    }
+}
+
+/// `style: app`: the system tab bar.
+private struct AppTabs: View {
     let tree: Tree
     let node: Node
 
@@ -19,7 +89,7 @@ struct HzTabBar: View {
                 Tab(value: tab.id) {
                     if tab.id == current { TabPanel(tree: tree, node: node) }
                 } label: {
-                    Label { Text(tab.label) } icon: { StructureIcon.image(tab.icon) }
+                    Label { Text(tab.label) } icon: { StructureIcon.image(tab.icon ?? "") }
                 }
                 .badge(Int(tab.badge ?? 0))
             }
@@ -51,6 +121,6 @@ private struct TabPanel: View {
 private struct TabData: Decodable {
     let id: String
     let label: String
-    let icon: String
+    let icon: String?
     let badge: Double?
 }

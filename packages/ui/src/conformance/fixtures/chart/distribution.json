@@ -31,8 +31,5 @@
 	"kit": {
 		"specimen": "chart-distribution",
 		"target": "chart"
-	},
-	"pending": {
-		"ios": "S1"
 	}
 }

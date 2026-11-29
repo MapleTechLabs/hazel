@@ -1,0 +1,113 @@
+{
+	"about": "Keyless cells beside an `optional` first column: each cell takes the column at its position among all the columns, so on a phone (where the optional column is hidden) Account and Signal keep their own values.",
+	"root": {
+		"tag": "table",
+		"props": {
+			"label": "Queue",
+			"columns": [
+				{
+					"key": "rank",
+					"label": "#",
+					"width": "narrow",
+					"optional": true
+				},
+				{
+					"key": "account",
+					"label": "Account",
+					"width": "fill"
+				},
+				{
+					"key": "signal",
+					"label": "Signal",
+					"width": "wide"
+				}
+			]
+		},
+		"children": [
+			{
+				"tag": "tableRow",
+				"key": "a",
+				"children": [
+					{
+						"tag": "tableCell",
+						"children": [
+							{
+								"tag": "text",
+								"props": {
+									"role": "label"
+								},
+								"children": ["1"]
+							}
+						]
+					},
+					{
+						"tag": "tableCell",
+						"children": [
+							{
+								"tag": "text",
+								"props": {
+									"role": "label"
+								},
+								"children": ["Acme"]
+							}
+						]
+					},
+					{
+						"tag": "tableCell",
+						"children": [
+							{
+								"tag": "text",
+								"props": {
+									"role": "label"
+								},
+								"children": ["Usage drop"]
+							}
+						]
+					}
+				]
+			},
+			{
+				"tag": "tableRow",
+				"key": "b",
+				"children": [
+					{
+						"tag": "tableCell",
+						"children": [
+							{
+								"tag": "text",
+								"props": {
+									"role": "label"
+								},
+								"children": ["2"]
+							}
+						]
+					},
+					{
+						"tag": "tableCell",
+						"children": [
+							{
+								"tag": "text",
+								"props": {
+									"role": "label"
+								},
+								"children": ["Globex"]
+							}
+						]
+					},
+					{
+						"tag": "tableCell",
+						"children": [
+							{
+								"tag": "text",
+								"props": {
+									"role": "label"
+								},
+								"children": ["Renewal due"]
+							}
+						]
+					}
+				]
+			}
+		]
+	}
+}

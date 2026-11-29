@@ -1,10 +1,45 @@
 import SwiftUI
 
-// Owned by lane S4 (`docs/hazel-ui.md`, "Phase 2: lanes"). C0 stub: the lane draws `hz:stepper` here
-// from `HazelTheme` and its recipe; until then it is a `NotImplementedView`.
+// Owned by lane S4. `hz:stepper`: where a wizard is, not a number control: the label ("Step 2 of 6",
+// hidden when empty) over a track of one segment per step, the steps up to `current` (1-based) in the
+// brand colour as the web renderer's `data-done`. One progress element to VoiceOver, the label its value.
 struct HzStepper: View {
     let tree: Tree
     let node: Node
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    var body: some View { NotImplementedView(tag: node.tag, lane: "S4") }
+    var body: some View {
+        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
+        let s = HazelTheme.Recipes.stepper.styles(["label", "track", "step"], sizeClass: sizeClass)
+        let root = s[""]!, track = s["track"]!, step = s["step"]!
+        let steps = Self.count(node.props["steps"])
+        let at = min(Self.count(node.props["current"]), steps)
+        let label = node.string("label") ?? ""
+
+        return VStack(alignment: .leading, spacing: root.rowGap ?? 0) {
+            if !label.isEmpty { Text(label).hzText(s["label"]!, sizeClass) }
+            HStack(spacing: track.gap ?? 0) {
+                ForEach(0..<steps, id: \.self) { index in
+                    step.shape
+                        .fill((index < at ? HazelTheme.Colors.primary : step.background ?? HazelTheme.Colors.secondary).color)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: step.minHeight ?? 4)
+                }
+            }
+            .frame(maxWidth: track.fill == true ? .infinity : nil)
+            .animation(controlAnimation(step, reduceMotion: reduceMotion), value: at)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityRepresentation {
+            ProgressView(value: Double(max(at, 1)), total: Double(max(steps, 1))) { Text(label) }
+        }
+        .accessibilityValue(label.isEmpty ? "Step \(max(at, 1)) of \(max(steps, 1))" : label)
+    }
+
+    /// A whole, non-negative count (`countOf` on the web); anything else is 0.
+    static func count(_ value: JSONValue?) -> Int {
+        guard let n = value?.number, n.isFinite else { return 0 }
+        return max(0, Int(n.rounded(.down)))
+    }
 }

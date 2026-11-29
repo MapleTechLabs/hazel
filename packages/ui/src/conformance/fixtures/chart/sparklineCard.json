@@ -21,8 +21,5 @@
 	"kit": {
 		"specimen": "chart-sparkline-card",
 		"target": "chart"
-	},
-	"pending": {
-		"ios": "S1"
 	}
 }

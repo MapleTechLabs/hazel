@@ -100,6 +100,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
     private var accessibilityCache: [Int: [UIAccessibilityElement]] = [:]
     /// Rows waiting on a picture draw again when it arrives (`mediaArrived`); removed with the list.
     private var mediaObserver: ObserverToken?
+    private var themeObserver: ObserverToken?
     /// Rows draw in parallel; on-screen ones jump the queue, ones scrolled past are cancelled.
     private let renderQueue: OperationQueue = {
         let q = OperationQueue()
@@ -141,6 +142,13 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
             view.applyBackground()
             view.remeasureAll()
         }
+        // Another theme (brand colour, gray palette, radius): the same redraw as an appearance change.
+        themeObserver = ObserverToken(NotificationCenter.default.addObserver(forName: HazelTheme.Runtime.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.applyBackground()
+                self?.remeasureAll()
+            }
+        })
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:)") }

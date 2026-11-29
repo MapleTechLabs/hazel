@@ -3,7 +3,7 @@
 /**
  * The native app's script (`Hazel/AppRuntime.swift`, `docs/ios-native.md`): the shared `hazel`
  * screens in JavaScriptCore, drawn by HazelUI. Signs in first when the keychain holds no session,
- * then mounts the root. A route with no native screen yet opens in the shell's web fallback.
+ * then mounts the root. Every route draws its shared page natively (`shared-screens/src/app/screens.ts`).
  */
 import { shimmed } from "../effect-ui/live-globals"
 import { Renderer } from "@effect/ui"
@@ -11,11 +11,13 @@ import { ClientData, HazelRpc, HazelRpcLayer } from "@hazel/client-data"
 import type { EmptyHold } from "@hazel/client-data/live-query"
 import { KeyValue } from "@hazel/client-data/platform"
 import { SignInPage } from "@hazel/shared-screens/auth/pages/sign-in/SignInPage"
-import { FallbackScreen } from "@hazel/shared-screens/phone/FallbackScreen"
+import { shareHostOf } from "@hazel/shared-screens/app/screens"
+import { PhoneOnboarding } from "@hazel/shared-screens/phone/PhoneOnboarding"
+import { userOf } from "@hazel/shared-screens/phone/session"
 import { PhoneShell, ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
+import type { CurrentUser } from "@hazel/domain"
 import type { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
 import { and, eq } from "@tanstack/db"
-import type { CurrentUser } from "@hazel/domain"
 import { Deferred, Effect, Layer, Option, Schedule, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 import {
@@ -29,7 +31,7 @@ import { authFlowsJsc, signOutJsc } from "./auth"
 import { installDemo } from "./demo"
 import { forgetLastSession, type LastSession, readLastSession, saveLastSession } from "./last-session"
 import { mark } from "./marks"
-import { makePhoneHost, navigation } from "./phone-host"
+import { makePhoneHost, navigation, onboardingHostLayer } from "./phone-host"
 import { pushSignOut, registerSignedIn } from "./push"
 import { appShell, serverLabel } from "./shell"
 
@@ -117,8 +119,12 @@ const currentUser = (signOut: Effect.Effect<void>) =>
 		),
 	)
 
-/** The user's first organization; onboarding (the web's) shows while there is none yet. */
-const firstMembership = (userId: UserId) =>
+/**
+ * The user's first organization. While there is none yet, a new account's onboarding shows (an
+ * onboarded one's create-workspace form); finishing either reloads the script, and a workspace that
+ * syncs meanwhile ends it here.
+ */
+const firstMembership = (me: CurrentUser.Schema, signOut: Effect.Effect<void>) =>
 	Effect.gen(function* () {
 		const data = yield* ClientData
 		const { organizationMemberCollection, organizationCollection } = data.collections
@@ -130,7 +136,7 @@ const firstMembership = (userId: UserId) =>
 						.innerJoin({ organization: organizationCollection }, ({ member, organization }) =>
 							eq(organization.id, member.organizationId),
 						)
-						.where(({ member }) => eq(member.userId, userId)),
+						.where(({ member }) => eq(member.userId, me.id)),
 				(rows) => rows[0],
 			)
 			.pipe(
@@ -142,7 +148,20 @@ const firstMembership = (userId: UserId) =>
 		if (Option.isSome(early)) return early.value
 		return yield* Effect.scoped(
 			Effect.andThen(
-				Renderer.mount(FallbackScreen, { path: "/onboarding", title: "" }, native.container),
+				Renderer.mount(
+					PhoneOnboarding,
+					{
+						session: {
+							auth: "SignedIn",
+							user: userOf(me),
+							organization: null,
+							member: null,
+							orgSlug: null,
+						},
+						shareHost: shareHostOf(appShell().server.app),
+					},
+					native.container,
+				).pipe(Effect.provide(onboardingHostLayer(signOut))),
 				first,
 			),
 		)
@@ -155,7 +174,7 @@ const fromServer = (signOut: Effect.Effect<void>) =>
 		const me = yield* currentUser(signOut)
 		mark("user")
 		yield* Stream.runDrain(data.syncSession(me.id)).pipe(Effect.forkScoped)
-		const membership = yield* firstMembership(me.id)
+		const membership = yield* firstMembership(me, signOut)
 		mark("membership")
 		return { me, organizationId: membership.member.organizationId }
 	})
@@ -184,9 +203,14 @@ const root = (signOut: Effect.Effect<void>) =>
 		yield* Renderer.mount(
 			PhoneShell,
 			{
-				cdnUrl: appShell().server.cdn ?? "",
-				linkPreviewUrl: LINK_PREVIEW_URL,
-				appOrigin: appShell().server.app,
+				install: {
+					cdnUrl: appShell().server.cdn ?? "",
+					linkPreviewUrl: LINK_PREVIEW_URL,
+					appOrigin: appShell().server.app,
+					apiUrl: appShell().server.api,
+					production: true,
+					canSeedDemo: false,
+				},
 			},
 			native.container,
 		).pipe(Effect.provide(host.layer))

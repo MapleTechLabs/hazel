@@ -16,8 +16,5 @@
 	"kit": {
 		"specimen": "stat-tile",
 		"target": "statTile"
-	},
-	"pending": {
-		"ios": "S1"
 	}
 }

@@ -3,22 +3,22 @@
 /**
  * The phone app (`docs/ios-native.md`): the system tab bar over one navigation stack per tab
  * (`app/screens`' `TABS`). A route opens as a push on the current tab, except a tab's own root,
- * which selects that tab. Each route draws its screen from the registry (`app/screens`); one with
- * none yet is the web fallback (`FallbackScreen`). Every tab's screens stay alive while another
+ * which selects that tab. Each route draws its page from the registry every host shares
+ * (`app/screens`), as the phone loads it (`./pages`). Every tab's screens stay alive while another
  * shows. It follows the session as it changes (`CurrentSession`): another organization starts its
  * tabs over, with no restart. Navigation, toasts included, reaches it as `ShellIntents`.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Content, Hazel } from "@hazel/ui/vocabulary/index"
-import { Context, Duration, Effect, Layer, Match, Option, Schema, Stream } from "effect"
+import { Context, Duration, Effect, Layer, Match, Schema, Stream } from "effect"
 import { CurrentSession } from "../app/current-session"
-import { AppToast, SignOut } from "../app/requests"
+import { AppToast, SignOut, SoundSettings, ThemePreference } from "../app/requests"
 import { AppRoute, hrefOf, routeOfPath } from "../app/route"
-import { AppTab, frameOf, screenOf, shareHostOf, TABS, tabOf, titleOf } from "../app/screens"
+import { AppTab, frameOf, Install, pageOf, TABS, tabOf } from "../app/screens"
 import { Session } from "../app/session"
 import { initialsOf } from "../channel-sidebar/model"
-import { SelectOrganizationPage } from "../org/pages/select-organization/SelectOrganizationPage"
-import { FallbackScreen } from "./FallbackScreen"
+import { phonePage } from "./pages"
+import { PhonePreferences } from "./preferences"
 
 /** What the app asks of the shell: open, replace or leave a screen, or show a toast. */
 export const ShellIntent = UiSchema.TaggedEnum({
@@ -39,10 +39,8 @@ export class ShellIntents extends Context.Service<
 >()("hazel/phone/ShellIntents") {}
 
 export const PhoneShellProps = Schema.Struct({
-	/** The install's uploads and link previews (fixed for a run: another install restarts the app). */
-	cdnUrl: Schema.String,
-	linkPreviewUrl: Schema.String,
-	appOrigin: Schema.String,
+	/** The install the app runs against (fixed for a run: another install restarts the app). */
+	install: Install,
 })
 export type PhoneShellProps = typeof PhoneShellProps.Type
 
@@ -71,6 +69,9 @@ export const PhoneShellModel = Schema.Struct({
 	 * query reloading) and gets it back keeps them; only another organization starts them over.
 	 */
 	organizationId: Schema.NullOr(Schema.String),
+	/** The app's theme and notification sounds (`PhonePreferences`); null until each first arrives. */
+	theme: Schema.NullOr(ThemePreference),
+	soundSettings: Schema.NullOr(SoundSettings),
 })
 export type PhoneShellModel = typeof PhoneShellModel.Type
 
@@ -80,6 +81,8 @@ export const PhoneShellMessage = UiSchema.TaggedEnum({
 	Popped: { depth: Schema.Finite },
 	Intended: { intent: ShellIntent },
 	ReceivedSession: { session: Session },
+	ReceivedTheme: { theme: ThemePreference },
+	ReceivedSoundSettings: { settings: SoundSettings },
 	Ticked: { nowMs: Schema.Finite },
 	DismissedToast: { id: Schema.Finite },
 	/** The lightbox turned to another photo, or closed (after its closing motion). */
@@ -106,6 +109,8 @@ export const initialModel = (nowMs: number): PhoneShellModel => ({
 	media: null,
 	pendingHref: null,
 	organizationId: null,
+	theme: null,
+	soundSettings: null,
 })
 
 const withStack = (
@@ -293,6 +298,8 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				ShowMedia: ({ items, index }) => ({ ...$.model, media: { items, index } }),
 			}),
 		ReceivedSession: ($, { session }) => receiveSession($.model, session),
+		ReceivedTheme: ($, { theme }) => ({ ...$.model, theme }),
+		ReceivedSoundSettings: ($, { settings }) => ({ ...$.model, soundSettings: settings }),
 		Ticked: ($, { nowMs }) => ({ ...$.model, nowMs }),
 		Switched: ($, { ok }) =>
 			ok ? $.model : toast("You're not in that workspace", { ...$.model, pendingHref: null })($),
@@ -338,29 +345,51 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 			),
 		),
 		Subscription.make(
+			"theme",
+			Stream.unwrap(
+				PhonePreferences.useSync(({ theme }) =>
+					Stream.map(theme, (theme) => PhoneShellMessage.ReceivedTheme({ theme })),
+				),
+			),
+		),
+		Subscription.make(
+			"sounds",
+			Stream.unwrap(
+				PhonePreferences.useSync(({ sounds }) =>
+					Stream.map(sounds, (settings) => PhoneShellMessage.ReceivedSoundSettings({ settings })),
+				),
+			),
+		),
+		Subscription.make(
 			"clock",
 			Stream.tick(TICK).pipe(Stream.map(() => PhoneShellMessage.Ticked({ nowMs: Date.now() }))),
 		),
 	],
 	view: (h, model) => {
-		const session = model.session
-		if (session === null) return h.screen.surface("page").children(h.progress.style("spinner"))
-		const inputs = {
-			session,
-			nowMs: model.nowMs,
-			cdnUrl: h.props.cdnUrl,
-			linkPreviewUrl: h.props.linkPreviewUrl,
-			appOrigin: h.props.appOrigin,
-		}
-		// A route's screen from the registry, or its fallback; kept alive while it is in a stack or a
-		// tab's root, so another tab, or a screen pushed over it, finds it as it was left.
+		const { session, theme, soundSettings } = model
+		if (session === null || theme === null || soundSettings === null)
+			return h.screen.surface("page").children(h.progress.style("spinner"))
+		// A route's page from the registry; kept alive while it is in a stack or a tab's root, so
+		// another tab, or a screen pushed over it, finds it as it was left.
+		const callOf = (route: AppRoute) =>
+			pageOf({
+				route,
+				session,
+				shell: "stack",
+				isMobile: true,
+				nowMs: model.nowMs,
+				install: h.props.install,
+				theme,
+				soundSettings,
+			})
 		const screen = (href: string) => {
 			const route = routeOfPath(href)
-			const kept = h.keepAlive(
-				isLive,
-				(s) =>
-					screenOf(s, inputs, route) ??
-					FallbackScreen(s, { key: href, props: { path: href, title: titleOf(route) } }),
+			const call = callOf(route)
+			// A page waiting on the session (its organization) shows the screen's spinner meanwhile.
+			const kept = h.keepAlive(isLive, (s) =>
+				call === null
+					? s.screen.key(href).surface("page").children(s.progress.style("spinner"))
+					: phonePage(s, href, call),
 			)
 			// A page the web frames in its shell gets the phone's screen (its bar names it).
 			const frame = frameOf(route)
@@ -371,24 +400,17 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 		// No membership here any more, or an organization with no slug yet (its routes need one): the
 		// user's organizations, the only one opening at once, under what was opened from it (creating
 		// a workspace, its slug setup, an invitation); a workspace's own screens wait for it.
-		if (session.organization === null || session.orgSlug === null)
+		if (session.organization === null || session.orgSlug === null) {
+			const workspaces = AppRoute.SelectOrganization()
+			const call = callOf(workspaces)
 			return h.navigation
 				.key("no-workspace")
 				.on("pop", ({ depth }) => PhoneShellMessage.Popped({ depth }))
 				.children(
-					SelectOrganizationPage(h, {
-						key: hrefOf(AppRoute.SelectOrganization()),
-						props: {
-							session,
-							isMobile: true,
-							createHref: hrefOf(
-								AppRoute.OnboardingSetupOrganization({ orgId: Option.none() }),
-							),
-							shareHost: shareHostOf(h.props.appOrigin),
-						},
-					}),
+					call === null ? null : phonePage(h, hrefOf(workspaces), call),
 					...outsideWorkspace(model.stacks[model.tab]).map(screen),
 				)
+		}
 		const tab = TABS.find((candidate) => candidate.id === model.tab) ?? TABS[0]
 		// Slack's: the signed-in user's avatar at every tab's bar end, their settings and sign-out.
 		const me = session.user

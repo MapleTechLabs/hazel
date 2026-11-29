@@ -20,9 +20,6 @@
 			}
 		}
 	],
-	"pending": {
-		"ios": "S1"
-	},
 	"aria": [
 		{
 			"role": "button",

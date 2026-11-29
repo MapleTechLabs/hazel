@@ -21,7 +21,7 @@ export const notOnboardedRpcs: NonNullable<PageFixture["rpcs"]> = {
 }
 
 /** Shared with the other invited-flow pages (`onboarding-profile.ts`, role, theme, time zone). */
-export const notOnboarded: PageFixture = {
+const notOnboarded: PageFixture = {
 	rpcs: notOnboardedRpcs,
 	seed: (server) => {
 		const ada = organizationMemberRows.find((row) => row.userId === adaUserId)

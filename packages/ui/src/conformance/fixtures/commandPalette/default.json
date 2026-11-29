@@ -72,9 +72,6 @@
 			}
 		}
 	],
-	"pending": {
-		"ios": "S3"
-	},
 	"aria": [
 		{
 			"role": "dialog",

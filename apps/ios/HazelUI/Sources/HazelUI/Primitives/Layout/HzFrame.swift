@@ -3,6 +3,8 @@ import SwiftUI
 // Owned by lane S1 (`docs/hazel-ui.md`, "Phase 2: lanes"). A column on a surface (card, inset, muted,
 // overlay, danger, flush, none): its children stretch to its width, spaced by its recipe's row gap.
 // `flush` (`frame-flush`) packs its rows edge to edge inside the border, clipped to the corners.
+// The `footer` slot closes it: a row under a hairline, its parts spread to either end (the web's
+// `justify-between`).
 struct HzFrame: View {
     let tree: Tree
     let node: Node
@@ -17,6 +19,9 @@ struct HzFrame: View {
         let flush = surface == "flush"
         VStack(alignment: .leading, spacing: style.rowGap ?? 0) {
             ChildrenView(tree: tree, node: node).frame(maxWidth: .infinity, alignment: .leading)
+            if let footer = tree.slot("footer", of: node), !tree.content(of: footer).isEmpty {
+                FrameFooter(tree: tree, slot: footer, sizeClass: sizeClass)
+            }
         }
         .environment(\.hzInRow, false)
         .hzFillWidth(!inRow)
@@ -24,6 +29,29 @@ struct HzFrame: View {
         .hzClip(flush ? style.radius : nil)
         .hzBorder(style)
         .hzShadow(style)
+    }
+}
+
+/// The frame's `footer` slot: its parts in a row, the first at the start, the last at the end.
+private struct FrameFooter: View {
+    let tree: Tree
+    let slot: Node
+    let sizeClass: HazelTheme.SizeClass
+
+    var body: some View {
+        let style = HazelTheme.Recipes.frame.style(part: "footer", sizeClass: sizeClass)
+        let parts = tree.content(of: slot)
+        let gap = style.gap ?? 0
+        HStack(alignment: .center, spacing: gap) {
+            ForEach(Array(parts.enumerated()), id: \.element.id) { index, part in
+                if index > 0 { Spacer(minLength: 0) }
+                NodeView(tree: tree, node: part)
+            }
+        }
+        .environment(\.hzInRow, true)
+        .padding(.top, style.paddingTop ?? 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) { Rectangle().fill(HazelTheme.Colors.border.color).frame(height: 1) }
     }
 }
 

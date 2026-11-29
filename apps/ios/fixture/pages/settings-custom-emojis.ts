@@ -1,7 +1,7 @@
 import type { PageFixture } from "../page-fixture"
 import { adaUserId, orgId, userRows } from "../snapshot"
 
-/** A flat square as a data URL, so the offline build draws each emoji with no network. */
+/** A flat square as a data URL, so the app draws each emoji with no network. */
 const square = (fill: string) =>
 	`data:image/svg+xml,${encodeURIComponent(
 		`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="100%" height="100%" rx="12" fill="${fill}"/></svg>`,

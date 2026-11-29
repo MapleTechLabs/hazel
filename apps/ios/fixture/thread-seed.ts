@@ -1,6 +1,6 @@
 /**
- * A thread on #general's last message, with a few replies (the offline fixture has none): the web
- * offline build seeds it, and the fixture backend with `--thread`.
+ * A thread on #general's last message, with a few replies (the offline fixture has none): the demo
+ * build seeds it (`script/demo.ts`), and the fixture backend with `--thread`.
  */
 import type { makeFixtureServer } from "./fixture-socket"
 import * as fixture from "./snapshot"

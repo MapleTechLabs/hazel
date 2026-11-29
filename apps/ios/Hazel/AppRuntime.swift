@@ -143,7 +143,7 @@ struct AppServer: Sendable {
     static var current: AppServer {
         let info = Bundle.main.object(forInfoDictionaryKey: "HazelApiUrl") as? String
         return AppServer(
-            app: debug("HazelAppUrl", "HAZEL_APP_URL") ?? HostBridge.appOrigin.absoluteString.trimmingSuffix("/"),
+            app: debug("HazelAppUrl", "HAZEL_APP_URL") ?? AppOrigin.current.absoluteString.trimmingSuffix("/"),
             api: debug("HazelApiUrl", "HAZEL_API_URL") ?? ChosenServer.apiURL ?? info.flatMap { $0.isEmpty ? nil : $0 } ?? "https://api.hazel.sh",
             cdn: ChosenServer.cdnURL ?? "https://cdn.hazel.sh",
             isDefault: ChosenServer.document == nil
@@ -197,6 +197,34 @@ struct ShellCommands: Sendable {
         object.setObject(openUrl, forKeyedSubscript: "openUrl" as NSString)
         object.setObject(restart, forKeyedSubscript: "restart" as NSString)
         object.setObject(Self.push(in: context, onScript: onScript), forKeyedSubscript: "push" as NSString)
+        object.setObject(ThemeSettings.object(in: context), forKeyedSubscript: "theme" as NSString)
+        object.setObject(ShareFile.object(in: context), forKeyedSubscript: "shareFile" as NSString)
+        object.setObject(Self.sounds(in: context, onScript: onScript), forKeyedSubscript: "sounds" as NSString)
+        return object
+    }
+
+    /// `__native.shell.sounds` (`script/sounds.ts`): the notification sound settings and previews.
+    private static func sounds(
+        in context: JSContext,
+        onScript: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void
+    ) -> JSValue {
+        let settings: @convention(block) () -> Any = { NotificationSounds.storedJson ?? NSNull() }
+        let setSettings: @convention(block) (String) -> Void = { NotificationSounds.store($0) }
+        let testSound: @convention(block) () -> Void = {
+            Task { @MainActor in NotificationSounds.test() }
+        }
+        let testNotification: @convention(block) (JSValue) -> Void = { done in
+            let reply = ScriptValue(done)
+            Task { @MainActor in
+                let shown = await NotificationSounds.testNotification()
+                onScript { _ = reply.value.call(withArguments: [shown]) }
+            }
+        }
+        let object = JSValue(newObjectIn: context)!
+        object.setObject(settings, forKeyedSubscript: "settings" as NSString)
+        object.setObject(setSettings, forKeyedSubscript: "setSettings" as NSString)
+        object.setObject(testSound, forKeyedSubscript: "testSound" as NSString)
+        object.setObject(testNotification, forKeyedSubscript: "testNotification" as NSString)
         return object
     }
 

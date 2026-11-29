@@ -6,20 +6,13 @@
  * those colours are the user's data (iOS draws the fallback, a plain choice of the labels). The
  * brand colour and display mode pickers are `choiceGroup`s. PA4 reuses all three.
  */
-import { Theme } from "@hazel/domain/models"
+import type { Theme } from "@hazel/domain/models"
 import { extension, type H } from "@hazel/ui/vocabulary/Hazel"
 import { Schema } from "effect"
+import { ThemeCustomization, ThemeMode } from "../app/requests"
 import { COLOR_SWATCHES, RADIUS_LABELS } from "../lib/theme/presets"
 
-export const ThemeCustomization = Schema.Struct({
-	primary: Theme.HexColor,
-	grayPalette: Theme.GrayPalette,
-	radius: Theme.RadiusPreset,
-})
-export type ThemeCustomization = typeof ThemeCustomization.Type
-
-export const ThemeMode = Schema.Literals(["system", "light", "dark"])
-export type ThemeMode = typeof ThemeMode.Type
+export { ThemeCustomization, ThemeMode }
 
 /** `presets`: a preset's mockup card; `radius`: a corner sample; `remix`: a generated theme to apply. */
 export const ThemePreviewKind = Schema.Literals(["presets", "radius", "remix"])

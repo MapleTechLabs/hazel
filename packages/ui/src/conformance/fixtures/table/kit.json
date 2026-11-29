@@ -252,8 +252,5 @@
 	"kit": {
 		"specimen": "data-table",
 		"target": "table"
-	},
-	"pending": {
-		"ios": "S5"
 	}
 }

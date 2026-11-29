@@ -68,9 +68,10 @@ private struct ToggleFace: ToggleStyle {
         _ text: HazelTheme.Style, _ labelStyle: HazelTheme.Style, _ descriptionStyle: HazelTheme.Style
     ) -> some View {
         VStack(alignment: .leading, spacing: text.rowGap ?? text.gap ?? 0) {
-            Text(label).hzText(labelStyle, sizeClass)
+            Text(label).hzText(labelStyle, sizeClass).hzMinContent(label, labelStyle, sizeClass)
             if let description {
                 Text(description).hzText(descriptionStyle, sizeClass).fixedSize(horizontal: false, vertical: true)
+                    .hzMinContent(description, descriptionStyle, sizeClass)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -48,7 +48,8 @@ describe("applyGrayPalette", () => {
 
 	it("swaps light tokens for the palette's shades, and clears them going dark", () => {
 		applyGrayPalette("gray-cool", false)
-		expect(root.props.get("--sidebar")).toBe("var(--color-gray-cool-25)")
+		// gray-cool-25 (theme.css `--color-gray-cool-25`).
+		expect(root.props.get("--sidebar")).toBe("rgb(252 252 253)")
 		expect(root.props.has("--ink-h")).toBe(false)
 
 		applyGrayPalette("gray-cool", true)
