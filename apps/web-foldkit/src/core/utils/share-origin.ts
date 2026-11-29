@@ -18,4 +18,3 @@ export const shareOriginOf = (location: Pick<Location, "protocol" | "hostname" |
 		: webAppOrigin()
 
 export const shareOrigin = (): string => shareOriginOf(window.location)
-

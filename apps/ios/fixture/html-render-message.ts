@@ -25,4 +25,3 @@ export const fixtureHtmlRenderAt = (url: string) => ({
 	/** `message.htmlRenderUrl`'s answer. */
 	url: () => ({ url, expiresAt: Date.now() + HOUR }),
 })
-
