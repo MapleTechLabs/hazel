@@ -16,7 +16,12 @@ import { jsonb, randomUuid, textEnum, timestamptz, typed, uuid, varchar } from "
 export const chatSyncConnectionStatusEnum = textEnum(["active", "paused", "error", "disabled"])
 export const chatSyncDirectionEnum = textEnum(["both", "hazel_to_external", "external_to_hazel"])
 export const chatSyncReceiptSourceEnum = textEnum(["hazel", "external"])
-export const chatSyncReceiptStatusEnum = textEnum(["processed", "ignored", "failed"])
+/**
+ * `claimed`: a delivery holds the key (since `claimedAt`) and has not settled; another may take it
+ * over once the lease runs out (an attempt that died or was evicted never settles). The others are
+ * settled for good.
+ */
+export const chatSyncReceiptStatusEnum = textEnum(["claimed", "processed", "ignored", "failed"])
 
 export const chatSyncChannelLinksTable = SQLite.table("chat_sync_channel_links", {
 	columns: {
@@ -112,6 +117,8 @@ export const chatSyncEventReceiptsTable = SQLite.table("chat_sync_event_receipts
 		errorMessage: SQLite.nullable(SQLite.text),
 		processedAt: SQLite.column(timestamptz, { defaultExpr: SQLite.timestampNow }),
 		createdAt: SQLite.column(timestamptz, { defaultExpr: SQLite.timestampNow }),
+		/** When the current `claimed` lease began; null on rows written settled. */
+		claimedAt: SQLite.nullable(timestamptz),
 	},
 	primaryKey: ["id"],
 	indexes: [

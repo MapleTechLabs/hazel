@@ -49,6 +49,7 @@ import {
 	conversationOf,
 	endConversation,
 	ensureConversation,
+	leaveConversation,
 	mountsOf,
 	participantIdFor,
 	publishConversation,
@@ -193,6 +194,32 @@ const currentOrgId = Effect.map(currentObject, (object) =>
 
 const writeInvite = (row: schema.ConnectInvite) =>
 	enqueueEffect(ConnectDirectoryEffects.upsertInvite, { kind: "directory" }, toInviteWire(row))
+
+/**
+ * Move a pending invite on. Only the transition crosses (not the row): the directory applies it
+ * only while the invite is still pending, so a revoke and an accept or decline racing from two orgs
+ * cannot overwrite each other (`directory.transitionConnectInvite`).
+ */
+const transitionInvite = (
+	invite: schema.ConnectInvite,
+	to: "accepted" | "declined" | "revoked",
+	now: Date,
+	accepted?: { readonly guestOrganizationId: OrganizationId; readonly acceptedBy: UserId },
+) =>
+	enqueueEffect(
+		ConnectDirectoryEffects.transitionInvite,
+		{ kind: "directory" },
+		{
+			id: invite.id,
+			conversationId: invite.conversationId,
+			from: "pending",
+			to,
+			guestOrganizationId: accepted?.guestOrganizationId ?? null,
+			acceptedBy: accepted?.acceptedBy ?? null,
+			acceptedAt: accepted === undefined ? null : now.toISOString(),
+			updatedAt: now.toISOString(),
+		},
+	)
 
 export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 	Effect.gen(function* () {
@@ -461,13 +488,11 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 							// The mount's access: its index row names the host channel, its readers
 							// become the host's participants.
 							yield* syncChannelAccess(guestChannelId)
-							yield* writeInvite({
-								...invite,
-								status: "accepted",
+							// If a revoke reached the directory first, the directory has this org take
+							// the mount down again (`org.connectInviteAcceptLost`).
+							yield* transitionInvite(invite, "accepted", now, {
 								guestOrganizationId,
 								acceptedBy: currentUser.id,
-								acceptedAt: now,
-								updatedAt: now,
 							})
 
 							const txid = yield* generateTransactionId()
@@ -503,7 +528,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 								})
 							}
 							yield* requireAdminOrOwner(invite.guestOrganizationId)
-							yield* writeInvite({ ...invite, status: "declined", updatedAt: new Date() })
+							yield* transitionInvite(invite, "declined", new Date())
 							return { transactionId: yield* generateTransactionId() }
 						}),
 					)
@@ -526,7 +551,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 									message: "Only pending Hazel Connect invites can be revoked",
 								})
 							}
-							yield* writeInvite({ ...invite, status: "revoked", updatedAt: new Date() })
+							yield* transitionInvite(invite, "revoked", new Date())
 							return { transactionId: yield* generateTransactionId() }
 						}),
 					)
@@ -740,43 +765,7 @@ export const ConnectShareRpcLive = ConnectShareRpcs.toLayer(
 								if (organizationId !== here.value)
 									return yield* conversationNotFound(conversationId)
 								yield* requireAdminOrOwner(organizationId)
-								const now = new Date()
-								const mounts = yield* db.run(
-									SQLite.from(schema.connectConversationChannelsTable)
-										.select("channelId")
-										.where(($) => [
-											$.conversationId.eq(conversationId),
-											$.organizationId.eq(organizationId),
-											$.deletedAt.isNull(),
-										]),
-								)
-								yield* db.run(
-									SQLite.update(schema.connectConversationChannelsTable)
-										.set({ isActive: false, deletedAt: now, updatedAt: now })
-										.where(($) => [
-											$.conversationId.eq(conversationId),
-											$.organizationId.eq(organizationId),
-										]),
-								)
-								yield* enqueueEffect(
-									ConnectOrgEffects.mountRemoved,
-									orgTarget(hostOrganizationId),
-									{
-										conversationId,
-										organizationId,
-									},
-								)
-								// The mounted channel is the org's own again (its index row, its object), and
-								// the host channel's messages leave this org's search.
-								yield* Effect.forEach(
-									mounts,
-									(mount) =>
-										Effect.andThen(
-											syncChannelAccess(mount.channelId),
-											dropMountedSearch(mount.channelId),
-										),
-									{ discard: true },
-								)
+								yield* leaveConversation(conversationId, organizationId, hostOrganizationId)
 							}
 							return { transactionId: yield* generateTransactionId() }
 						}),
