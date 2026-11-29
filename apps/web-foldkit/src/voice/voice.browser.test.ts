@@ -19,6 +19,7 @@ import * as WebHost from "@hazel/ui/web/host"
 import { Effect, Fiber, Layer, Queue, Schema, Stream } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { publish } from "../root/bus"
+import { VoiceAnnouncer } from "./announce"
 import { VoiceEngine } from "./engine"
 import { voicePresenceWeb } from "./presence"
 import type { MicAccess, VoiceControl, VoiceEvent, VoicePeer, VoiceStats } from "./protocol"
@@ -90,6 +91,8 @@ interface Script {
 	/** How often a mic was opened for the picker's meter. */
 	meters: number
 	micAccess: MicAccess
+	/** What the server was told about who is in the call (`announce.ts`), in order. */
+	readonly announced: Array<string>
 }
 
 const fixtureLayer = (script: Script) =>
@@ -144,6 +147,10 @@ const fixtureLayer = (script: Script) =>
 		),
 		PlayVoiceCue.toLayer(Effect.succeed(() => Effect.succeed(Component.noop))),
 		ReportVoicePresence.layer,
+		Layer.succeed(VoiceAnnouncer, {
+			here: ({ provider }) => Effect.sync(() => void script.announced.push(`here ${provider}`)),
+			gone: () => Effect.sync(() => void script.announced.push("gone")),
+		}),
 		ShowToast.toLayer(Effect.succeed(() => Effect.succeed(Component.noop))),
 	)
 
@@ -247,6 +254,7 @@ const inCall = async (options: {
 		sessions: 0,
 		meters: 0,
 		micAccess: options.micAccess ?? "granted",
+		announced: [],
 	}
 	const container = document.createElement("div")
 	document.body.append(container)
@@ -328,6 +336,14 @@ describe.runIf(inBrowser)("the call's panel", () => {
 		script.emit({ _tag: "ChangedPlayback", isBlocked: false })
 		await settle()
 		expect(document.body.textContent).not.toContain("Sound is off")
+	})
+
+	it("tells the server who is in the call while it is connected, and when it is over", async () => {
+		const script = await inCall({ phone: false, peers: four })
+		// Not while joining: once connected, at once.
+		expect(script.announced).toEqual(["here livekit"])
+		await press("Leave call")
+		expect(script.announced).toEqual(["here livekit", "gone"])
 	})
 
 	it("takes no room once the call is over", async () => {
