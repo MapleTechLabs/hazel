@@ -33,6 +33,12 @@ export interface WebSocketLike {
 	sendFirst?(data: string): void
 }
 
+/**
+ * The reasons a connection closes a socket with when it stopped answering (no frame after a `Ping`).
+ * Over the mux this says the shared socket may be dead too (`SyncMux.closeStream`).
+ */
+export const UNANSWERED_CLOSE_REASONS: ReadonlySet<string> = new Set(["heartbeat", "verify"])
+
 export type WebSocketConstructor = new (url: string, protocols: string | Array<string>) => WebSocketLike
 
 export type SyncLogLevel = "debug" | "warning" | "error"

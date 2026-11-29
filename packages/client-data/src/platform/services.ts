@@ -36,11 +36,16 @@ export class Sockets extends Context.Service<
 	}
 >()("@hazel/client-data/Sockets") {}
 
-/** Network signals: `subscribeOnline` calls back when the network comes back (`online` on the web). */
+/**
+ * Network and lifecycle signals: `subscribeOnline` calls back when the network comes back (`online`
+ * on the web); `subscribeActive`, where the host has one, when the app returns to the foreground, so
+ * the sync sockets check themselves at once (a phone suspends them while in the background).
+ */
 export class Connectivity extends Context.Service<
 	Connectivity,
 	{
 		readonly subscribeOnline: (listener: () => void) => () => void
+		readonly subscribeActive?: (listener: () => void) => () => void
 	}
 >()("@hazel/client-data/Connectivity") {}
 

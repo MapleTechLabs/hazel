@@ -44,6 +44,7 @@ export class ClientData extends Context.Service<ClientData>()("@hazel/client-dat
 			invalidateToken: session.invalidateAccessToken,
 			WebSocket: sockets.WebSocket,
 			subscribeOnline: connectivity.subscribeOnline,
+			subscribeActive: connectivity.subscribeActive,
 			snapshots: localCache.snapshots,
 		})
 		const collections = makeCollections({ sync, persist: localCache.persist })

@@ -157,10 +157,14 @@ struct HtmlRenderView: View {
 @MainActor
 @Observable
 final class HtmlRenderPage {
+    /// Where the page's one load is. `failed`: the page itself did not load (the network, an
+    /// expired URL), shown as a failed URL is; it is final, nothing after it shows the page.
+    enum LoadState { case loading, loaded, failed }
+
     private(set) var contentHeight: CGFloat?
-    private(set) var loaded = false
-    /// The page itself did not load (the network, an expired URL): shown as a failed URL is.
-    private(set) var failed = false
+    private(set) var load: LoadState = .loading
+    var loaded: Bool { load == .loaded }
+    var failed: Bool { load == .failed }
     @ObservationIgnored private(set) var webView: WKWebView?
     @ObservationIgnored private var bridge: HtmlRenderBridge?
     /// The appearance the app has, and the one the page shows (its URL's, then each swap that landed).
@@ -235,17 +239,19 @@ final class HtmlRenderPage {
     }
 
     fileprivate func reported(height: CGFloat) {
+        guard load != .failed else { return }
         contentHeight = height
-        loaded = true
+        load = .loaded
         syncTheme()
     }
 
     fileprivate func finished() {
-        loaded = true
+        guard load != .failed else { return }
+        load = .loaded
         syncTheme()
     }
 
-    fileprivate func failedToLoad() { failed = true }
+    fileprivate func failedToLoad() { load = .failed }
 }
 
 struct HtmlRenderFrame: UIViewRepresentable {
