@@ -124,6 +124,29 @@ describe("optimisticAction", () => {
 		await vi.waitFor(() => expect(channels.get("c1")).toMatchObject({ $hasPendingWrites: false }))
 	})
 
+	it("an onPhase observer that throws changes nothing: a committed write still confirms", async () => {
+		const { channels, socket } = await setup()
+		const phases: Array<string> = []
+		const create = optimisticAction({
+			collections: { channels },
+			onMutate: () => {
+				channels.insert({ id: "c2", name: "y" })
+				return {}
+			},
+			mutate: () => Effect.succeed({ data: null, transactionId: "org:a:2" }),
+			onPhase: (phase) => {
+				phases.push(phase._tag)
+				if (phase._tag === "Sent") throw new Error("observer broke")
+			},
+		})
+		const run = Effect.runPromise(create(undefined))
+		await vi.waitFor(() => expect(phases).toContain("Sent"))
+		socket.commit(2, { channels: { upserts: [{ id: "c2", name: "y" }] } })
+		await run
+		expect(phases).toEqual(["Applied", "Sent", "Confirmed"])
+		expect(channels.get("c2")).toMatchObject({ name: "y", $hasPendingWrites: false })
+	})
+
 	it("a toggle after a lagging one reads the optimistic state, so it ends where the server does", async () => {
 		const { channels, socket } = await setup()
 		let seq = 1

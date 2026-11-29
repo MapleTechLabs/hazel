@@ -227,7 +227,16 @@ export function optimisticAction<
 			const context = yield* Effect.context<TRequires>()
 			let mutateResult!: TMutateResult
 			let mutationResult!: MutationResultWithTxId<TSuccess>
-			const enter = (phase: OptimisticPhase) => onPhase?.(phase)
+			/** An observer's error must never change the outcome (e.g. roll back a committed write). */
+			const enter = (phase: OptimisticPhase) => {
+				try {
+					onPhase?.(phase)
+				} catch (cause) {
+					Effect.runFork(
+						Effect.logError("optimisticAction: onPhase threw", { phase: phase._tag, cause }),
+					)
+				}
+			}
 			/** Why `mutationFn` rejected, so the typed failure (or defect) survives TanStack's Promise. */
 			let failure: Cause.Cause<TError | SyncError> | undefined
 			/** Settles the caller while the transaction stays pending (`Lagging`), with the timeout. */
@@ -256,11 +265,13 @@ export function optimisticAction<
 									// and hold the transaction until the stream passes it.
 									enter({ _tag: "Lagging", txid })
 									answerLagging(error)
+									// Keeps waiting across setTimeout's maximum: only the source refusing or
+									// closing ends a lagging write.
 									return syncAllCollections(
 										normalizedCollections,
 										txid,
 										LAGGING_SYNC_TIMEOUT_MS,
-									)
+									).pipe(Effect.retry({ while: isSyncTimeout }))
 								}),
 								Effect.tapCause(() => Effect.sync(() => enter({ _tag: "SyncFailed", txid }))),
 							)
