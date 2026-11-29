@@ -561,7 +561,15 @@ export const ChannelPageNoDeps = Def.make({
 								AskList.make({ channelId, command: { _tag: "MarkRead" } }),
 								AskList.make({ channelId, command: { _tag: "ScrollToEnd" } }),
 							),
-						Escaped: ({ channelId }) => $.run(ClearChannelNotifications.make({ channelId })),
+						// As the Mark-as-read hotkey: the list drops its "New" line and bar, and the clear goes
+						// through the in-flight guard.
+						Escaped: ({ channelId }) => {
+							const step = stepNotifications($.model, channelId, { _tag: "MarkedRead" })
+							return $.set(step.model).run(
+								AskList.make({ channelId, command: { _tag: "MarkRead" } }),
+								...step.commands,
+							)
+						},
 						Left: () => $.model,
 					}),
 				PinsHotkey: () => $.model,
