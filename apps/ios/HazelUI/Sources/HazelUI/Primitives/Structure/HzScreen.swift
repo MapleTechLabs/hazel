@@ -254,8 +254,13 @@ private struct FloatingAction: View {
 /// a hardware keyboard's shortcut bar, or a rotation), rather than only from show and hide.
 @MainActor
 @Observable
-final class KeyboardState {
+public final class KeyboardState {
     static let shared = KeyboardState()
+
+    /// Starts observing the keyboard. The app calls this at launch, before any screen can bring the
+    /// keyboard up, so no change goes unseen (the observers only hear changes, not the keyboard
+    /// already on screen when they are added).
+    public static func start() { _ = shared }
 
     private(set) var isUp = false
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []

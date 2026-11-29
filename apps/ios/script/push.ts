@@ -3,14 +3,12 @@
  * (`PushCenter`, `Shared/PushNotifications.swift`): the script only says who signed in and when they
  * sign out, so a push's actions never act as a user who left.
  */
+import type { UserId } from "@hazel/schema"
 import { Effect } from "effect"
 import { appShell } from "./shell"
 
-/** How long sign-out waits for the API to forget the device before going on without it. */
-const FORGET_TIMEOUT = "4 seconds"
-
 /** `userId` is signed in on the shell's install: the shell registers this device for them. */
-export const pushSignedIn = (userId: string): Effect.Effect<void> =>
+export const pushSignedIn = (userId: UserId): Effect.Effect<void> =>
 	Effect.sync(() => {
 		const shell = appShell()
 		shell.push?.signedIn(shell.server.api, userId)
@@ -18,12 +16,15 @@ export const pushSignedIn = (userId: string): Effect.Effect<void> =>
 
 /**
  * Signing out: the shell forgets the device on the API (with the session still in the keychain)
- * and forgets the account; resolves once it has, or after `FORGET_TIMEOUT`.
+ * and forgets the account; resolves once it has. There is no timeout here: ending the session
+ * while a registration can still land on the API would leave the device registered to the account
+ * with nothing left to unregister it, so the shell bounds the wait itself (a registration not yet
+ * sent is dropped, and its requests have their own timeouts).
  */
 export const pushSignOut: Effect.Effect<void> = Effect.suspend(() => {
 	const push = appShell().push
 	if (push === undefined) return Effect.void
 	return Effect.callback<void>((resume) => {
 		push.signOut(() => resume(Effect.void))
-	}).pipe(Effect.timeout(FORGET_TIMEOUT), Effect.ignore)
+	})
 })

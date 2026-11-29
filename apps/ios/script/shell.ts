@@ -2,6 +2,7 @@
  * What the native app's shell (`Hazel/AppRuntime.swift`) gives its script, on `__native.shell`:
  * the install it talks to and the way to change it.
  */
+import type { UserId } from "@hazel/schema"
 
 /** The install the app talks to (`ChosenServer`, else the build's own). */
 export interface ShellServer {
@@ -15,7 +16,7 @@ export interface ShellServer {
 /** The shell's push owner (`PushCenter`): who is signed in, and the sign-out that forgets the device. */
 export interface ShellPush {
 	/** `userId` signed in on `api`: the shell asks for permission and registers this device. */
-	readonly signedIn: (api: string, userId: string) => void
+	readonly signedIn: (api: string, userId: UserId) => void
 	/** Signing out: the API forgets the device, then the shell its account; `done` once it has. */
 	readonly signOut: (done: () => void) => void
 }

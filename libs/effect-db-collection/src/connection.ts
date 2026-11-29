@@ -274,11 +274,14 @@ export class SyncConnection {
 		if (this.socket === null || this.heartbeatTimer === undefined) return
 		if (this.verifyTimer !== undefined) return
 		const socket = this.socket
-		this.pingOutstanding = true
+		// The verification has its own deadline: re-arm the heartbeat so its next tick is a whole
+		// interval after this `Ping` (it neither expires this probe early nor leaves a heartbeat
+		// probe for this timer to judge), and the first frame back ends the check (`onFrame`).
+		this.startHeartbeat()
 		this.send({ _tag: "Ping" })
 		this.verifyTimer = setTimeout(() => {
 			this.verifyTimer = undefined
-			if (this.socket !== socket || !this.pingOutstanding) return
+			if (this.socket !== socket) return
 			this.detach(4000, "verify")
 			this.retry(
 				new SyncConnectionError({
@@ -568,8 +571,9 @@ export class SyncConnection {
 			this.log("warning", "Unknown sync frame", { source: this.source, cause: decoded.failure })
 			return
 		}
-		// Any frame proves the socket alive.
+		// Any frame proves the socket alive, and answers a verification in flight.
 		this.pingOutstanding = false
+		this.endVerify()
 		const frame = decoded.success
 
 		switch (frame._tag) {
@@ -789,6 +793,10 @@ export class SyncConnection {
 	private stopHeartbeat(): void {
 		if (this.heartbeatTimer !== undefined) clearInterval(this.heartbeatTimer)
 		this.heartbeatTimer = undefined
+		this.endVerify()
+	}
+
+	private endVerify(): void {
 		if (this.verifyTimer !== undefined) clearTimeout(this.verifyTimer)
 		this.verifyTimer = undefined
 	}

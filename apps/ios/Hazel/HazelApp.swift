@@ -12,6 +12,7 @@ struct HazelApp: App {
     init() {
         Inter.register()
         let model = MainActor.assumeIsolated {
+            KeyboardState.start()
             let model = AppModel()
             PushCenter.shared.bridge = model
             return model

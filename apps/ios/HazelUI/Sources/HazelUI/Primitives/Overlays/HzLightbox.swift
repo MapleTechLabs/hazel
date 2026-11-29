@@ -123,6 +123,9 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
     private var openFlyer: UIImageView?
     /// Whether the bar was hidden when a pull began: a pull let go of puts it back as it was.
     private var chromeHiddenBeforePull = false
+    /// A let-go pull's spring back, until it lands: a pull that starts meanwhile takes it over and
+    /// keeps the bar's state from before the first pull (the bar is hidden while the spring plays).
+    private var pullReturn: UIViewPropertyAnimator?
     private var hasAppeared = false
     /// Between pages, as in Photos.
     private let gutter: CGFloat = 20
@@ -365,7 +368,12 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
         let progress = min(1, abs(t.y) / (view.bounds.height * 0.5))
         switch gesture.state {
         case .began:
-            chromeHiddenBeforePull = chromeHidden
+            if let pending = pullReturn {
+                pending.stopAnimation(true)
+                pullReturn = nil
+            } else {
+                chromeHiddenBeforePull = chromeHidden
+            }
             setChrome(hidden: true)
             pullArmed = false
             pullTap.prepare()
@@ -388,7 +396,12 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
                     page.imageView.transform = .identity
                     self.backdrop.alpha = 1
                 }
-                spring.addCompletion { _ in self.setChrome(hidden: self.chromeHiddenBeforePull) }
+                spring.addCompletion { _ in
+                    guard self.pullReturn === spring else { return }
+                    self.pullReturn = nil
+                    self.setChrome(hidden: self.chromeHiddenBeforePull)
+                }
+                pullReturn = spring
                 spring.startAnimation()
             }
         default:
@@ -482,6 +495,9 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
         let wasOpening = phase == .opening
         phase = .closing
         if wasOpening { interruptOpening() }
+        // A pull's spring back still playing: the exit starts from where it got to.
+        pullReturn?.stopAnimation(true)
+        pullReturn = nil
         let reduce = UIAccessibility.isReduceMotionEnabled
         guard let page = current, !reduce, let tile = MediaFrames.frame(of: items[index].id),
               let image = page.imageView.image else {

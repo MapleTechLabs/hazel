@@ -83,9 +83,23 @@ final class PushCenter: NSObject {
     /// The device's registration with the API, for the signed-in user.
     enum Registration {
         case unregistered
-        case registering(userId: String, task: Task<String, any Error>)
+        case registering(userId: String, attempt: Attempt, task: Task<String, any Error>)
         case registered(token: String, userId: String)
         case unregistering(task: Task<Void, Never>)
+    }
+
+    /// One registration in flight. A sign-out retires it: one that has not sent its token yet never
+    /// does (so sign-out need not wait for permission or APNs), and one that has is waited for and
+    /// unregistered. A rotation keeps the token it replaces until it has finished with it.
+    @MainActor
+    final class Attempt {
+        /// The token registered before this one (a rotation's), still on the API until this ends.
+        let previous: String?
+        /// The token sent to `pushDevice.register`, once it has been (it may then be on the API).
+        fileprivate(set) var token: String?
+        fileprivate(set) var retired = false
+
+        init(previous: String?) { self.previous = previous }
     }
 
     private(set) var registration: Registration = .unregistered
@@ -118,7 +132,7 @@ final class PushCenter: NSObject {
         switch registration {
         case let .registered(token, current) where current == userId:
             return Self.answer(token)
-        case let .registering(current, task) where current == userId:
+        case let .registering(current, _, task) where current == userId:
             return Self.answer(try await task.value)
         case .registered, .registering:
             // Another user without a sign-out between (the page's own sign-in): forget the last one.
@@ -128,31 +142,43 @@ final class PushCenter: NSObject {
             break
         }
         guard PushAccount.save(api: api, userId: userId) else { throw PushError.refused("bad api") }
+        let attempt = Attempt(previous: nil)
         let task = Task<String, any Error> { [weak self] in
             let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
             guard granted else { throw PushError.denied }
             guard let self else { throw PushError.signedOut }
             let token = try await self.deviceToken()
-            try await PushActions.register(token)
+            try await self.commit(token, for: attempt)
             return token
         }
-        registration = .registering(userId: userId, task: task)
+        registration = .registering(userId: userId, attempt: attempt, task: task)
         do {
             let token = try await task.value
             // A sign-out meanwhile took the registration over: it forgets this token itself.
-            if case let .registering(_, current) = registration, current == task {
+            if case let .registering(_, _, current) = registration, current == task {
                 registration = .registered(token: token, userId: userId)
                 PushCenter.log.log("[push] registered \(token.prefix(8), privacy: .public)…")
+                rotateIfStale()
             }
             return Self.answer(token)
         } catch {
-            if case let .registering(_, current) = registration, current == task { registration = .unregistered }
+            if case let .registering(_, _, current) = registration, current == task { registration = .unregistered }
             throw error
         }
     }
 
+    /// Sends `token` to `pushDevice.register` for `attempt`, unless a sign-out retired it first. On
+    /// the main actor, so a sign-out sees either a retired attempt or the token it must unregister.
+    private func commit(_ token: String, for attempt: Attempt) async throws {
+        guard !attempt.retired else { throw PushError.signedOut }
+        attempt.token = token
+        try await PushActions.register(token)
+    }
+
     /// Signed out: the API forgets the token (with the session still in the keychain), then the
-    /// account is forgotten here. Never fails; an API that can't be reached drops the token itself
+    /// account is forgotten here. Never fails, and is bounded by the requests' own timeouts (a
+    /// registration still waiting for permission or APNs is retired, not waited for), so the script
+    /// waits for it before it ends the session; an API that can't be reached drops the token itself
     /// when APNs reports it gone.
     func signOut() async {
         switch registration {
@@ -161,9 +187,16 @@ final class PushCenter: NSObject {
         case .unregistered:
             PushAccount.forget()
             return
-        case let .registering(_, pending):
+        case let .registering(_, attempt, pending):
+            attempt.retired = true
             let task = Task<Void, Never> {
-                if let token = try? await pending.value { await Self.unregister(token) }
+                // Sent, so it may be on the API whether or not it answered: wait it out, then forget it.
+                if let token = attempt.token {
+                    _ = await pending.result
+                    await Self.unregister(token)
+                }
+                // A rotation's old token is on the API until the rotation unregisters it.
+                if let previous = attempt.previous, previous != attempt.token { await Self.unregister(previous) }
                 PushAccount.forget()
             }
             registration = .unregistering(task: task)
@@ -217,31 +250,39 @@ final class PushCenter: NSObject {
     }
 
     func registered(_ token: String) {
-        let previous = self.token
         self.token = token
         let resumed = waiting
         waiting = [:]
         for continuation in resumed.values { continuation.resume(returning: token) }
-        // APNs rotated the token while registered: register the new one, forget the old.
-        if let previous, previous != token, case let .registered(old, userId) = registration {
-            registration = .registering(userId: userId, task: Task {
-                try await PushActions.register(token)
-                await Self.unregister(old)
-                return token
-            })
-            Task { await self.settleRotation(userId: userId) }
-        }
+        // Mid-registration, the registration picks the latest token up once it settles.
+        rotateIfStale()
     }
 
-    private func settleRotation(userId: String) async {
-        guard case let .registering(current, task) = registration, current == userId else { return }
+    /// APNs handed a token other than the registered one: register the latest, then forget the old.
+    private func rotateIfStale() {
+        guard case let .registered(old, userId) = registration, let latest = token, latest != old else { return }
+        let attempt = Attempt(previous: old)
+        let task = Task<String, any Error> {
+            try await self.commit(latest, for: attempt)
+            await Self.unregister(old)
+            return latest
+        }
+        registration = .registering(userId: userId, attempt: attempt, task: task)
+        Task { await self.settleRotation(task, userId: userId, attempt: attempt) }
+    }
+
+    private func settleRotation(_ task: Task<String, any Error>, userId: String, attempt: Attempt) async {
         let result = await task.result
-        guard case let .registering(_, still) = registration, still == task else { return }
+        guard case let .registering(_, _, still) = registration, still == task else { return }
         switch result {
-        case let .success(token): registration = .registered(token: token, userId: userId)
+        case let .success(token):
+            registration = .registered(token: token, userId: userId)
+            // A newer token arrived while this one registered.
+            rotateIfStale()
         case let .failure(error):
+            // The old token was never unregistered: it is still this device's registration.
             PushCenter.log.error("[push] re-register failed: \(error.localizedDescription, privacy: .public)")
-            registration = .unregistered
+            registration = attempt.previous.map { .registered(token: $0, userId: userId) } ?? .unregistered
         }
     }
 
