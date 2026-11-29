@@ -28,12 +28,12 @@ import { type PeerSetting, PROVIDER_LABEL, settingOf, VoiceCall, VoiceCallMessag
 
 export const VoiceStageMessage = UiSchema.TaggedEnum({
 	Dismissed: {},
-	PressedVolume: { peerId: Schema.String },
+	PressedVolume: { session: Schema.Finite, peerId: Schema.String },
 	DismissedVolume: {},
 	ChangedVolume: { peerId: Schema.String, percent: Schema.Finite },
 	ToggledPeerMute: { peerId: Schema.String },
 	SelectedPeerEntry: { peerId: Schema.String, id: Schema.String },
-	PressedDevices: {},
+	PressedDevices: { session: Schema.Finite },
 	DismissedDevices: {},
 	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
 	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
@@ -106,7 +106,14 @@ const stateLabel = (peer: VoicePeer, setting: PeerSetting) =>
 					: "Listening"
 
 /** How loud this person plays here, from their tile. */
-const volumePopover = (h: H, peer: VoicePeer, setting: PeerSetting, isOpen: boolean, said: string) => {
+const volumePopover = (
+	h: H,
+	session: number,
+	peer: VoicePeer,
+	setting: PeerSetting,
+	isOpen: boolean,
+	said: string,
+) => {
 	const percent = volumePercent(setting.volume)
 	return h.popover
 		.key("volume")
@@ -120,7 +127,7 @@ const volumePopover = (h: H, peer: VoicePeer, setting: PeerSetting, isOpen: bool
 				.selected(isOpen)
 				.variant("ghost")
 				.size("xsmall")
-				.on("press", M.PressedVolume({ peerId: peer.id })),
+				.on("press", M.PressedVolume({ session, peerId: peer.id })),
 		)
 		.on("dismiss", M.DismissedVolume())
 		.children(
@@ -145,6 +152,8 @@ const volumePopover = (h: H, peer: VoicePeer, setting: PeerSetting, isOpen: bool
 }
 
 interface TileInput {
+	/** The call the tile is drawn for: a popover is open on the call it was opened on, and no other. */
+	readonly session: number
 	/** Three columns leave no room for the state's word: its marks stand alone. */
 	readonly isNarrow: boolean
 	readonly peer: VoicePeer
@@ -164,7 +173,7 @@ interface TileInput {
  */
 const row = (h: H, key: string) => h.stack.key(key).axis("horizontal").density("tight").align("center")
 
-const tile = (h: H, { isNarrow, peer, setting, isVolumeOpen, devices }: TileInput) => {
+const tile = (h: H, { session, isNarrow, peer, setting, isVolumeOpen, devices }: TileInput) => {
 	const state = stateLabel(peer, setting)
 	// Where the word is not drawn, the tile's button says it, so the state is never colour alone:
 	// your own tile's too, or a screen reader could not tell that you are heard.
@@ -201,12 +210,12 @@ const tile = (h: H, { isNarrow, peer, setting, isVolumeOpen, devices }: TileInpu
 							...devices,
 							label: `Audio devices${said}`,
 							size: "xsmall",
-							onPress: M.PressedDevices(),
+							onPress: M.PressedDevices({ session }),
 							onDismiss: M.DismissedDevices(),
 							onPickInput: (deviceId) => M.PickedInput({ deviceId }),
 							onPickOutput: (deviceId) => M.PickedOutput({ deviceId }),
 						})
-					: volumePopover(h, peer, setting, isVolumeOpen, volumeLabel),
+					: volumePopover(h, session, peer, setting, isVolumeOpen, volumeLabel),
 				h.spacer,
 			),
 		),
@@ -222,29 +231,36 @@ const tile = (h: H, { isNarrow, peer, setting, isVolumeOpen, devices }: TileInpu
 }
 
 /** Nothing open over the tiles. */
-const CLOSED = { volumeFor: null, isDevicesOpen: false }
+const CLOSED = { volumeFor: null, devicesFor: null }
 
 export const VoiceStage = Hazel.component({
 	name: "VoiceStage",
+	// The view is mounted once and outlives every call, so each popover is open for one call (its
+	// session): a call the provider ended leaves nothing open on the next, and no mic metered.
 	model: Schema.Struct({
-		/** The peer whose volume popover is open. */
-		volumeFor: Schema.NullOr(Schema.String),
-		isDevicesOpen: Schema.Boolean,
+		/** The peer whose volume popover is open, on which call. */
+		volumeFor: Schema.NullOr(Schema.Struct({ session: Schema.Finite, peerId: Schema.String })),
+		/** The call the devices popover is open on. */
+		devicesFor: Schema.NullOr(Schema.Finite),
 	}),
 	message: VoiceStageMessage,
 	// The call itself samples while the view is open (`VoiceCall`'s `isStageOpen`).
 	reads: { voice: { owner: VoiceCall, report: () => ({ statsFor: null }) } },
 	restore: false,
 }).make({
-	init: () => ({ volumeFor: null, isDevicesOpen: false }),
+	init: () => CLOSED,
 	update: ($, message) =>
 		VoiceStageMessage.match(message, {
 			Dismissed: () => $.set(CLOSED).send(VoiceCall, VoiceCallMessage.ClosedStage()),
 			// One popover at a time: opening one closes the other.
-			PressedVolume: ({ peerId }) =>
-				$.set({ volumeFor: $.model.volumeFor === peerId ? null : peerId, isDevicesOpen: false }),
-			PressedDevices: () => $.set({ volumeFor: null, isDevicesOpen: !$.model.isDevicesOpen }),
-			DismissedDevices: () => $.evolve({ isDevicesOpen: () => false }),
+			PressedVolume: ({ session, peerId }) => {
+				const open = $.model.volumeFor
+				const isOpen = open !== null && open.session === session && open.peerId === peerId
+				return $.set({ volumeFor: isOpen ? null : { session, peerId }, devicesFor: null })
+			},
+			PressedDevices: ({ session }) =>
+				$.set({ volumeFor: null, devicesFor: $.model.devicesFor === session ? null : session }),
+			DismissedDevices: () => $.evolve({ devicesFor: () => null }),
 			PickedInput: ({ deviceId }) => $.send(VoiceCall, VoiceCallMessage.PickedInput({ deviceId })),
 			PickedOutput: ({ deviceId }) => $.send(VoiceCall, VoiceCallMessage.PickedOutput({ deviceId })),
 			DismissedVolume: () => $.evolve({ volumeFor: () => null }),
@@ -274,14 +290,20 @@ export const VoiceStage = Hazel.component({
 			size: "regular" as const,
 			on: actions,
 		}
-		const devices = { isOpen: model.isDevicesOpen, inputId: voice.inputId, outputId: voice.outputId }
+		const devices = {
+			isOpen: model.devicesFor === call.session,
+			inputId: voice.inputId,
+			outputId: voice.outputId,
+		}
+		const volumeFor = model.volumeFor?.session === call.session ? model.volumeFor.peerId : null
 		const columns = columnsOf(call.peers.length)
 		const tiles = call.peers.map((peer) =>
 			tile(h, {
+				session: call.session,
 				isNarrow: columns === "3",
 				peer,
 				setting: settingOf(voice.peerSettings, peer.id),
-				isVolumeOpen: model.volumeFor === peer.id,
+				isVolumeOpen: volumeFor === peer.id,
 				devices,
 			}),
 		)

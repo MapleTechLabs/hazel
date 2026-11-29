@@ -80,6 +80,8 @@ interface Script {
 	readonly controls: Array<VoiceControl>
 	emit: (event: VoiceEvent) => void
 	sessions: number
+	/** How often a mic was opened for the picker's meter. */
+	meters: number
 }
 
 const fixtureLayer = (script: Script) =>
@@ -103,7 +105,10 @@ const fixtureLayer = (script: Script) =>
 				],
 				canPickOutput: true,
 			}),
-			inputLevels: () => Stream.make(0.62),
+			inputLevels: () => {
+				script.meters += 1
+				return Stream.make(0.62)
+			},
 		}),
 		FetchVoiceCredentials.toLayer(
 			Effect.succeed(({ session }) =>
@@ -212,7 +217,7 @@ const inCall = async (options: { phone: boolean; dark?: boolean; peers: Readonly
 	await browser.page.viewport(options.phone ? 390 : 1180, options.phone ? 760 : 720)
 	document.documentElement.classList.remove("light", "dark")
 	document.documentElement.classList.add(options.dark === true ? "dark" : "light")
-	const script: Script = { controls: [], emit: () => undefined, sessions: 0 }
+	const script: Script = { controls: [], emit: () => undefined, sessions: 0, meters: 0 }
 	const container = document.createElement("div")
 	document.body.append(container)
 	const fiber = Effect.runFork(
@@ -363,6 +368,26 @@ describe.runIf(inBrowser)("the call view", () => {
 		expect(slider?.getAttribute("aria-valuemax")).toBe("200")
 		expect(slider?.getAttribute("aria-valuetext")).toBe("100%")
 		await shoot("stage-volume-dark")
+	})
+
+	it("opens a popover for one call: the next call has it closed, and meters no mic", async () => {
+		const script = await inCall({ phone: false, peers: four })
+		await press("Open call view")
+		const inStage = (name: string) =>
+			Array.from(document.querySelectorAll<HTMLButtonElement>(`button[aria-label="${name}"]`)).at(-1)
+		// Your own tile's devices button: the picker under it meters the mic while it is open.
+		inStage("Audio devices")?.click()
+		await settle()
+		expect(script.meters).toBe(1)
+		// From the keyboard, so nothing was pressed outside the popover to dismiss it first. The
+		// call view stays open over the new call, and its tiles are drawn again once it connects.
+		inStage("Switch to RealtimeKit")?.click()
+		await settle()
+		expect(script.sessions).toBe(2)
+		script.emit({ _tag: "Connected", peers: four })
+		await settle()
+		expect(inStage("Audio devices")?.closest("[data-surface=tile]")).not.toBeNull()
+		expect(script.meters).toBe(1)
 	})
 
 	it("keeps eight people in even rows", async () => {
