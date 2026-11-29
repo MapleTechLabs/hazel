@@ -188,15 +188,16 @@ const joinLiveKit = async (url: string, token: string, start: VoiceStart, emit: 
 		players.clear()
 	}
 
-	await room.connect(url, token)
 	try {
+		// Inside the `try`: tracks can subscribe (and get players) before a connect that then fails.
+		await room.connect(url, token)
 		// A muted join never opens the mic: the first unmute asks for it.
 		if (!start.muted) await room.localParticipant.setMicrophoneEnabled(true)
 		// The join came from a click, so the browser lets audio start now.
 		await room.startAudio()
 		if (deafened) void tell()
 	} catch (cause) {
-		// A refused mic fails the join: leave the room it already entered.
+		// A failed connect or a refused mic fails the join: leave whatever room it entered.
 		await dispose()
 		throw cause
 	}
@@ -358,6 +359,8 @@ const joinRealtimeKit = async (authToken: string, start: VoiceStart, emit: Emit)
 		mixer.close()
 		recording.release()
 	}
+	// Set once the meeting is joined, so a failure after that leaves it.
+	let leaveJoined: (() => Promise<void>) | null = null
 	try {
 		const meeting = await RealtimeKitClient.init({
 			authToken,
@@ -474,6 +477,7 @@ const joinRealtimeKit = async (authToken: string, start: VoiceStart, emit: Emit)
 		}
 
 		await meeting.join()
+		leaveJoined = () => meeting.leave()
 		if (!start.muted) await applyPendingInput()
 		changedAudio()
 		if (deafened) void tell()
@@ -511,6 +515,8 @@ const joinRealtimeKit = async (authToken: string, start: VoiceStart, emit: Emit)
 		}
 	} catch (cause) {
 		release()
+		// A failure after the join leaves the meeting, so the mic is not left publishing.
+		if (leaveJoined !== null) await leaveJoined().catch(() => undefined)
 		throw cause
 	}
 }
@@ -610,9 +616,12 @@ const session = (
 
 			let totals: StatsTotals | null = null
 			const sample = Effect.gen(function* () {
+				// A failed read (a connection closing) skips the sample: an empty one would zero the
+				// totals, and the next rate would be measured from nothing.
 				const entries = yield* Effect.promise(() =>
-					adapter.statsEntries().catch((): ReadonlyArray<StatsEntry> => []),
+					adapter.statsEntries().catch((): ReadonlyArray<StatsEntry> | null => null),
 				)
+				if (entries === null) return
 				const reading = summarize(entries, totals, yield* Clock.currentTimeMillis)
 				totals = reading.totals
 				emit({ _tag: "SampledStats", stats: reading.stats })
