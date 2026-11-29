@@ -70,7 +70,8 @@ jobs:
 
     ios:
         runs-on: macos-26
-        timeout-minutes: 45
+        # The snapshot lanes (about 22 min with every renderer native) and the browser runner (about 22 min).
+        timeout-minutes: 60
         steps:
             - name: Checkout code
               uses: actions/checkout@v4
@@ -128,8 +129,9 @@ jobs:
                   path: packages/ui/src/conformance/__shots__
                   if-no-files-found: ignore
 
+            # Also when the job is cancelled (a timeout): the failed snapshots are what a re-record needs.
             - name: Upload failed snapshots and the log
-              if: failure()
+              if: always()
               uses: actions/upload-artifact@v4
               with:
                   name: hazel-ui-ios-${{ github.run_id }}
