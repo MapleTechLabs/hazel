@@ -466,22 +466,12 @@ export const exportTick = Effect.fn("OrgObject.exportTick")(
 		const saved = Option.getOrElse(decodeCursor(row.cursor), () => initialCursor)
 		if (saved.retryAt !== null && saved.retryAt > now) return { stepped: false }
 
-		let channelCount = row.channelCount
-		if (row.status === "pending") {
-			channelCount = yield* countChannels(organizationId)
-			yield* db.run(
-				SQLite.update(exportsTable)
-					.set({
-						status: "running",
-						channelCount,
-						cursor: encodeCursor(initialCursor),
-						updatedAt: new Date(),
-					})
-					.where(($) => [$.id.eq(row.id)]),
-			)
-		}
-
+		// `pending -> running` is written with the first step's outcome (one statement, below), so
+		// the status, cursor, counts and retry state always move together. The channel count is
+		// read inside the step: a failure there is a failed step like any other.
 		const step = Effect.gen(function* () {
+			const channelCount =
+				row.status === "pending" ? yield* countChannels(organizationId) : row.channelCount
 			const deadline = now + exportTuning.stepMs
 			const lines: Array<string> = []
 			if (row.partCount === 0 && saved.phase === "org" && saved.section === 0 && saved.after === null) {
@@ -524,6 +514,7 @@ export const exportTick = Effect.fn("OrgObject.exportTick")(
 			const wrote = body.length > 0
 			if (wrote) yield* exports.putPart(organizationId, row.id, row.partCount, body)
 			return {
+				channelCount,
 				cursor,
 				done,
 				rows,
@@ -546,7 +537,8 @@ export const exportTick = Effect.fn("OrgObject.exportTick")(
 						partCount: row.partCount + (result.wrote ? 1 : 0),
 						rowCount: row.rowCount + result.rows,
 						byteSize: row.byteSize + result.bytes,
-						channelsDone: Math.min(channelCount, row.channelsDone + result.channelsDone),
+						channelCount: result.channelCount,
+						channelsDone: Math.min(result.channelCount, row.channelsDone + result.channelsDone),
 						error: null,
 						updatedAt,
 						completedAt,
@@ -555,7 +547,8 @@ export const exportTick = Effect.fn("OrgObject.exportTick")(
 								? null
 								: new Date(completedAt.getTime() + ORG_EXPORT_RETENTION_DAYS * 86_400_000),
 					})
-					.where(($) => [$.id.eq(row.id)]),
+					// Only from the status this step started in (no other writer moved it meanwhile).
+					.where(($) => [$.id.eq(row.id), $.status.eq(row.status)]),
 			)
 			return { stepped: true }
 		}
@@ -573,11 +566,12 @@ export const exportTick = Effect.fn("OrgObject.exportTick")(
 			SQLite.update(exportsTable)
 				.set({
 					cursor: encodeCursor({ ...saved, attempts, retryAt: now + RETRY_BASE_MS * attempts }),
-					status: failed ? "failed" : "running",
+					// A first step that failed leaves it `pending` (its channel count is still unread).
+					status: failed ? "failed" : row.status,
 					error: failed ? "The export could not be completed. Try again." : null,
 					updatedAt,
 				})
-				.where(($) => [$.id.eq(row.id)]),
+				.where(($) => [$.id.eq(row.id), $.status.eq(row.status)]),
 		)
 		return { stepped: true }
 	},

@@ -116,7 +116,10 @@ export const RssSubscriptionRpcLive = RssSubscriptionRpcs.toLayer(
 					.transaction(
 						Effect.gen(function* () {
 							const subscriptionOption = yield* subscriptionRepo.findById(id)
-							if (Option.isNone(subscriptionOption)) {
+							if (
+								Option.isNone(subscriptionOption) ||
+								subscriptionOption.value.deletedAt !== null
+							) {
 								return yield* new RssSubscriptionNotFoundError({ subscriptionId: id })
 							}
 
@@ -126,6 +129,9 @@ export const RssSubscriptionRpcLive = RssSubscriptionRpcs.toLayer(
 								isEnabled: payload.isEnabled,
 								pollingIntervalMinutes: payload.pollingIntervalMinutes,
 							})
+							if (updatedSubscription === undefined) {
+								return yield* new RssSubscriptionNotFoundError({ subscriptionId: id })
+							}
 
 							const txid = yield* generateTransactionId()
 

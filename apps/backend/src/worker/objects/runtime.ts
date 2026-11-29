@@ -21,7 +21,7 @@
 import { Database, type StoreMigration, type StoreName, applyMigrations } from "@hazel/db"
 import { makeSyncedObject, type SyncObjectState, type SyncSocket, type SyncSource } from "@hazel/sync-do"
 import type { AlarmStorageLike, SqlStorageLike } from "@hazel/sync-do"
-import { Context, Effect, Exit, FiberSet, Layer, Option, Result, Schema } from "effect"
+import { Cause, Clock, Context, Effect, Exit, FiberSet, Layer, Option, Result, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { CurrentObject } from "../../lib/current-object"
 import { takeIsolateCold } from "../cold-start"
@@ -132,6 +132,20 @@ const sourceOf = (
 	}
 }
 
+/** The timers that share an object's alarm (`makeObjectRuntime`'s `alarm`). */
+type AlarmTimer =
+	| "channelTimers"
+	| "presence"
+	| "rss"
+	| "presenceLeases"
+	| "customers"
+	| "assistant"
+	| "exports"
+
+/** How long a failing alarm timer waits before its next run: 5 s doubling, capped at 10 min. */
+export const timerBackoffMs = (failures: number) =>
+	Math.min(10 * 60_000, 5_000 * 2 ** Math.min(failures - 1, 20))
+
 export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 	Effect.gen(function* () {
 		const { kind } = options
@@ -203,10 +217,66 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 			)
 		}
 
+		/**
+		 * The alarm's timers fail alone: a timer whose run failed (or died) is logged and backed off
+		 * here, and its deadlines are held until `retryAt`, so a deadline that only advances when the
+		 * timer succeeds cannot rearm the alarm every second. In memory: a new instance retries at once.
+		 */
+		const timerFailures = new Map<AlarmTimer, { readonly failures: number; readonly retryAt: number }>()
+		const withTimerBackoff = <E, R>(
+			timer: AlarmTimer,
+			deadlines: Effect.Effect<ReadonlyArray<number | null | undefined>, E, R>,
+		) =>
+			Effect.map(deadlines, (list) => {
+				const failed = timerFailures.get(timer)
+				return failed === undefined
+					? list
+					: list.map((deadline) =>
+							deadline === null || deadline === undefined
+								? deadline
+								: Math.max(deadline, failed.retryAt),
+						)
+			})
+		/**
+		 * Run one timer of the alarm; a failure or defect is logged, backed off, and answers
+		 * `fallback`. While backing off the timer is skipped (and answers `fallback`).
+		 */
+		const runTimer = <A, E>(timer: AlarmTimer, effect: Effect.Effect<A, E>, fallback: A) =>
+			Effect.flatMap(Clock.currentTimeMillis, (now) => {
+				const failed = timerFailures.get(timer)
+				return failed !== undefined && now < failed.retryAt
+					? Effect.succeed(fallback)
+					: Effect.tap(effect, () => Effect.sync(() => timerFailures.delete(timer)))
+			}).pipe(
+				Effect.catchCauseIf(
+					(cause) => !Cause.hasInterruptsOnly(cause),
+					(cause) =>
+						Effect.gen(function* () {
+							const now = yield* Clock.currentTimeMillis
+							const failures = (timerFailures.get(timer)?.failures ?? 0) + 1
+							const delayMs = timerBackoffMs(failures)
+							timerFailures.set(timer, { failures, retryAt: now + delayMs })
+							yield* Effect.logError("Object alarm timer failed; backing off", {
+								kind,
+								timer,
+								failures,
+								delayMs,
+								cause: Cause.pretty(cause).slice(0, 2_000),
+							})
+							return fallback
+						}),
+				),
+			)
+
 		// OrgObject: RSS polls, the presence copies' leases, the AI panel's followers and data exports
 		// share the alarm.
 		const orgDeadlines = Effect.map(
-			Effect.all([rssDeadlines, presenceLeaseDeadlines, assistantDeadlines, exportDeadlines]),
+			Effect.all([
+				withTimerBackoff("rss", rssDeadlines),
+				withTimerBackoff("presenceLeases", presenceLeaseDeadlines),
+				withTimerBackoff("assistant", assistantDeadlines),
+				withTimerBackoff("exports", exportDeadlines),
+			]),
 			(lists) => lists.flat(),
 		)
 
@@ -224,10 +294,12 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				),
 			},
 			deliver: deliverOutboxRowFrom(kind, identity.current),
-			...(kind === "channel" ? { deadlines: channelDeadlines } : {}),
+			...(kind === "channel" ? { deadlines: withTimerBackoff("channelTimers", channelDeadlines) } : {}),
 			...(kind === "org" ? { deadlines: orgDeadlines } : {}),
-			...(presence === undefined ? {} : { deadlines: presence.deadlines }),
-			...(kind === "customers" ? { deadlines: customersDeadlines } : {}),
+			...(presence === undefined
+				? {}
+				: { deadlines: withTimerBackoff("presence", presence.deadlines) }),
+			...(kind === "customers" ? { deadlines: withTimerBackoff("customers", customersDeadlines) } : {}),
 			// Revocations land before the org answers (versioned, so out of order is safe).
 			...(kind === "org"
 				? { urgentKinds: [ChannelEffects.setViewers.name, CustomersEffects.setMembers.name] }
@@ -453,45 +525,71 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				),
 			)
 
+		/** A tick call's failed exit fails the timer too (so it is logged and backed off). */
+		const tickExit = <A>(tick: Effect.Effect<Option.Option<Exit.Exit<A, unknown>>>) =>
+			Effect.flatMap(tick, (exit) =>
+				Option.isSome(exit) && Exit.isFailure(exit.value)
+					? Effect.failCause(exit.value.cause)
+					: Effect.succeed(
+							Option.flatMap(exit, (value) =>
+								Exit.isSuccess(value) ? Option.some(value.value) : Option.none(),
+							),
+						),
+			)
+
+		/**
+		 * Each timer runs alone (`runTimer`): one failing never skips the others nor the rearm. The
+		 * alarm is rearmed by `synced.alarm`, or by the finalizer when the run stopped before it.
+		 */
 		const alarm = Effect.gen(function* () {
 			yield* markEntry
-			if (kind === "channel") {
-				const changed = yield* run(runChannelTimers)
-				if (changed > 0) yield* afterCommit
-			}
-			if (presence !== undefined && (yield* run(presence.alarm))) yield* afterCommit
-			// OrgObject: poll the RSS feeds that are due (posts go out through the outbox).
-			if (kind === "org" && (yield* run(pollDueRssFeeds)) > 0) yield* afterCommit
-			// OrgObject: presence copies nobody renewed in time go offline.
-			if (kind === "org" && (yield* run(expirePresenceLeases)) > 0) yield* afterCommit
-			// CustomersObject: compute, snooze wake-ups and pulls that are due.
-			if (kind === "customers") {
-				yield* prepare
-				yield* ownCall(CustomersTickCall, {})
-				yield* afterCommit
-			}
-			yield* run(synced.alarm)
-			// OrgObject: the AI panel's steps last, so their waits never hold back the timers above;
-			// the commit rearms the alarm for the next step.
-			if (kind === "org") {
-				const stepped = yield* ownCall(AssistantTickCall, {})
-				if (
-					Option.isSome(stepped) &&
-					Exit.isSuccess(stepped.value) &&
-					stepped.value.value.stepped > 0
-				) {
+			let rearmed = false
+			yield* Effect.gen(function* () {
+				if (kind === "channel") {
+					const changed = yield* runTimer("channelTimers", run(runChannelTimers), 0)
+					if (changed > 0) yield* afterCommit
+				}
+				if (presence !== undefined && (yield* runTimer("presence", run(presence.alarm), false))) {
 					yield* afterCommit
 				}
-				// A data export's next step (`./org/exports.ts`); its commit rearms the alarm for the next.
-				const exported = yield* ownCall(OrgExportTickCall, {})
-				if (
-					Option.isSome(exported) &&
-					Exit.isSuccess(exported.value) &&
-					exported.value.value.stepped
-				) {
+				// OrgObject: poll the RSS feeds that are due (posts go out through the outbox).
+				if (kind === "org" && (yield* runTimer("rss", run(pollDueRssFeeds), 0)) > 0)
+					yield* afterCommit
+				// OrgObject: presence copies nobody renewed in time go offline.
+				if (kind === "org" && (yield* runTimer("presenceLeases", run(expirePresenceLeases), 0)) > 0) {
 					yield* afterCommit
 				}
-			}
+				// CustomersObject: compute, snooze wake-ups and pulls that are due.
+				if (kind === "customers") {
+					yield* runTimer(
+						"customers",
+						Effect.andThen(prepare, tickExit(ownCall(CustomersTickCall, {}))),
+						Option.none(),
+					)
+					yield* afterCommit
+				}
+				yield* run(synced.alarm)
+				rearmed = true
+				// OrgObject: the AI panel's steps last, so their waits never hold back the timers above;
+				// the commit rearms the alarm for the next step.
+				if (kind === "org") {
+					const stepped = yield* runTimer(
+						"assistant",
+						tickExit(ownCall(AssistantTickCall, {})),
+						Option.none(),
+					)
+					if (Option.isSome(stepped) && stepped.value.stepped > 0) yield* afterCommit
+					// A data export's next step (`./org/exports.ts`); its commit rearms the alarm for the next.
+					const exported = yield* runTimer(
+						"exports",
+						tickExit(ownCall(OrgExportTickCall, {})),
+						Option.none(),
+					)
+					if (Option.isSome(exported) && exported.value.stepped) yield* afterCommit
+					// A timer that failed after the rearm keeps the alarm `synced.alarm` armed (an
+					// earlier alarm is never pushed back); that wake skips it and arms for its retry.
+				}
+			}).pipe(Effect.ensuring(Effect.suspend(() => (rearmed ? Effect.void : run(synced.schedule)))))
 		}).pipe(Effect.withSpan("ObjectRpc.alarm", { attributes: { "object.kind": kind } }))
 
 		return {

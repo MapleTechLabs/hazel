@@ -285,6 +285,70 @@ describe("outbox", () => {
 		}).pipe(Effect.provide(t.layer))
 	})
 
+	it.effect(
+		"a row is attempted by one deliverer at a time: the drain and deliverNow skip each other's",
+		() => {
+			const t = setup()
+			return Effect.gen(function* () {
+				const attempts: Array<string> = []
+				const gate = yield* Deferred.make<void>()
+				const reached = yield* Deferred.make<void>()
+				const deliver = (row: OutboxRow) =>
+					Effect.suspend(() => {
+						attempts.push(row.id)
+						return Effect.andThen(Deferred.succeed(reached, undefined), Deferred.await(gate))
+					})
+				const outbox = makeOutbox(deliver)
+				yield* enqueue({ id: "u1", target: "U", kind: "urgent", payload: null })
+
+				// The drain holds u1 in flight: deliverNow leaves it alone.
+				const drain = yield* Effect.forkChild(outbox.drain)
+				yield* Deferred.await(reached)
+				const urgent = yield* outbox.deliverNow(["urgent"])
+				expect(urgent).toMatchObject({ delivered: 0, retried: 0, dead: 0 })
+				expect(attempts).toEqual(["u1"])
+				yield* Deferred.succeed(gate, undefined)
+				yield* Fiber.join(drain)
+				expect(outboxRows(t.storage)).toEqual([])
+
+				// deliverNow holds u2 in flight: the drain leaves its target alone.
+				const gate2 = yield* Deferred.make<void>()
+				const reached2 = yield* Deferred.make<void>()
+				const outbox2 = makeOutbox((row: OutboxRow) =>
+					Effect.suspend(() => {
+						attempts.push(row.id)
+						return Effect.andThen(Deferred.succeed(reached2, undefined), Deferred.await(gate2))
+					}),
+				)
+				yield* enqueue({ id: "u2", target: "U", kind: "urgent", payload: null })
+				const now = yield* Effect.forkChild(outbox2.deliverNow(["urgent"]))
+				yield* Deferred.await(reached2)
+				yield* outbox2.drain
+				expect(attempts).toEqual(["u1", "u2"])
+				yield* Deferred.succeed(gate2, undefined)
+				expect(yield* Fiber.join(now)).toMatchObject({ delivered: 1 })
+				expect(attempts).toEqual(["u1", "u2"])
+			}).pipe(Effect.provide(t.layer))
+		},
+	)
+
+	it.effect("a non-retryable failure marks the row dead, logged once and never retried", () => {
+		const t = setup()
+		return Effect.gen(function* () {
+			let calls = 0
+			const deliver = () =>
+				Effect.suspend(() => {
+					calls++
+					return Effect.fail(new OutboxDeliveryError({ message: "gone", retryable: false }))
+				})
+			yield* enqueue({ id: "x1", target: "X", kind: "k", payload: null })
+			expect(yield* drainOutbox(deliver)).toMatchObject({ dead: 1, nextAt: undefined })
+			expect(yield* drainOutbox(deliver)).toMatchObject({ dead: 0 })
+			expect(calls).toBe(1)
+			expect(outboxRows(t.storage)).toMatchObject([{ id: "x1", status: "dead", last_error: "gone" }])
+		}).pipe(Effect.provide(t.layer))
+	})
+
 	it("backoff grows exponentially with jitter, capped", () => {
 		expect(backoffDelayMs(1, 0.5)).toBe(5_000)
 		expect(backoffDelayMs(2, 0.5)).toBe(10_000)

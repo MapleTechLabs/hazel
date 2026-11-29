@@ -20,6 +20,17 @@ export class AttachmentNotFoundError extends Schema.TaggedError<
 }) {}
 
 /**
+ * The attachment is not in a state the call can move it from (e.g. completing a failed upload).
+ */
+export class AttachmentInvalidStateError extends Schema.TaggedError<
+	AttachmentInvalidStateError,
+	{ readonly brand: unique symbol }
+>()("AttachmentInvalidStateError", {
+	attachmentId: AttachmentId,
+	status: Schema.String,
+}) {}
+
+/**
  * Attachment RPC Group
  *
  * Defines RPC methods for attachment operations:
@@ -60,18 +71,25 @@ export class AttachmentRpcs extends RpcGroup.make(
 	 * AttachmentComplete
 	 *
 	 * Marks an attachment as complete after direct upload to R2.
-	 * Only the original uploader can mark as complete.
+	 * Only the original uploader can mark as complete, and only while it is `uploading`; a retry
+	 * of a completed upload answers with it.
 	 *
 	 * @param payload - Attachment ID to mark complete
 	 * @returns The completed attachment model
-	 * @throws AttachmentNotFoundError if attachment doesn't exist
+	 * @throws AttachmentNotFoundError if attachment doesn't exist (or was deleted)
+	 * @throws AttachmentInvalidStateError if the upload already failed
 	 * @throws UnauthorizedError if user is not the uploader
 	 * @throws InternalServerError for unexpected errors
 	 */
 	Rpc.make("attachment.complete", {
 		payload: Schema.Struct({ id: AttachmentId, channelId: RouteChannelId }),
 		success: Attachment.Schema,
-		error: Schema.Union([AttachmentNotFoundError, UnauthorizedError, InternalServerError]),
+		error: Schema.Union([
+			AttachmentNotFoundError,
+			AttachmentInvalidStateError,
+			UnauthorizedError,
+			InternalServerError,
+		]),
 	})
 		.annotate(RequiredScopes, ["attachments:write"])
 		.middleware(AuthMiddleware),
@@ -80,7 +98,7 @@ export class AttachmentRpcs extends RpcGroup.make(
 	 * AttachmentFail
 	 *
 	 * Marks an attachment as failed after an upload error.
-	 * Only the original uploader can mark as failed.
+	 * Only the original uploader can mark as failed. A no-op unless it is still `uploading`.
 	 *
 	 * @param payload - Attachment ID and optional failure reason
 	 * @returns void
