@@ -16,6 +16,19 @@ public final class ListSource {
     public private(set) var reads = 0
     /// Whether the last refresh rebuilt the order (a pass over every row) or patched rows in place.
     public private(set) var lastRebuilt = false
+    /// A hosted row's height as its view last reported it (`ListEntry.hosted`); nil before it has.
+    var hostedHeight: (NodeId) -> CGFloat? = { _ in nil }
+    /// A hosted row's height until its view reports one.
+    static let hostedEstimate: CGFloat = 120
+
+    /// A row the chat list hosts as a live view: an extension, alone or in a stack (an HTML render
+    /// under its message, `MessageList.ts`).
+    static func isHosted(_ node: Node, in tree: Tree) -> Bool {
+        if node.tag == "hz:ext" { return true }
+        guard node.tag == "hz:stack" else { return false }
+        let children = node.children.compactMap(tree.node).filter { $0.tag != "hz:slot" }
+        return !children.isEmpty && children.allSatisfy { $0.tag == "hz:ext" }
+    }
 
     /// `list` is the `hz:list` to read; nil finds the first one under the root (the G7 bench).
     public init(tree: Tree, list: Node? = nil) {
@@ -94,7 +107,7 @@ public final class ListSource {
                 made = .message(RowData(subtree: node, in: tree))
             }
         default:
-            made = .placeholder
+            made = Self.isHosted(node, in: tree) ? .hosted(height: hostedHeight(id) ?? Self.hostedEstimate) : .placeholder
         }
         cache[id] = made
         return made

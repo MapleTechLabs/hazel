@@ -9,6 +9,7 @@ struct HzPopover: View {
     let tree: Tree
     let node: Node
     @Environment(\.horizontalSizeClass) private var horizontal
+    @Environment(\.hzBarItem) private var barItem
     /// The anchor view's frame on screen, so a run's global frame can be made local to it.
     @State private var origin: CGRect = .zero
 
@@ -60,11 +61,33 @@ struct HzPopover: View {
     }
 
     @ViewBuilder private var anchor: some View {
-        if tree.slot("anchor", of: node) != nil {
+        if barItem, let target = pressTarget {
+            // In the bar the anchor is the item's own button (Slack's channel pill): the whole glass
+            // capsule takes the tap and gives the system's press, and the card grows out of the
+            // capsule. The row underneath only draws; its tap and hold gestures, inside a capsule
+            // larger than the row, missed taps near the capsule's edge and raced each other.
+            Button {
+                tree.fire(target.id, "press")
+            } label: {
+                SlotView(tree: tree, node: node, name: "anchor").allowsHitTesting(false)
+            }
+            .accessibilityElement(children: .combine)
+        } else if tree.slot("anchor", of: node) != nil {
             SlotView(tree: tree, node: node, name: "anchor")
         } else {
             Color.clear.frame(width: 1, height: 1)
         }
+    }
+}
+
+extension HzPopover {
+    /// The anchor slot's control that opens the popover: its first child, when it handles `press`.
+    fileprivate var pressTarget: Node? {
+        guard let slot = tree.slot("anchor", of: node),
+              let first = slot.children.first.flatMap({ tree.node($0) }),
+              tree.handles(first.id, "press")
+        else { return nil }
+        return first
     }
 }
 

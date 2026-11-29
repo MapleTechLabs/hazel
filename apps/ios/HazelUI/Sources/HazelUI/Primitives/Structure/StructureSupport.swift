@@ -16,10 +16,18 @@ extension EnvironmentValues {
     @Entry var hzScrollProxy: ScrollViewProxy? = nil
     /// Set inside `navigation` and `splitView`: a screen there uses the system navigation bar.
     @Entry var hzNavigationBar: Bool = false
+    /// Set inside one of the system bar's items (a screen's `barLeading` or `toolbar`): a popover
+    /// anchored there is the item's own button, so it takes the whole glass capsule's taps and its
+    /// card grows out of the capsule.
+    @Entry var hzBarItem: Bool = false
     /// Set on a navigation stack's root screen (a tab's own page): its title sits at the bar's start.
     @Entry var hzStackRoot: Bool = false
     /// Inside a `screen` whose `content` is `fill`: content runs edge to edge, without its margins.
     @Entry var hzScreenFills: Bool = false
+    /// Set on a composer that floats over its chat (a filled screen's last child): it draws as Liquid Glass.
+    @Entry var hzFloatingComposer: Bool = false
+    /// The height floating over a chat list's bottom edge (the composer): its newest row clears it.
+    @Entry var hzListBottomInset: CGFloat = 0
     /// Set on a collapsible section's header actions: today's round, muted "+" (`sectionPlusButton`).
     @Entry var hzRoundAction: Bool = false
     /// Set on every section header action: its icon takes the action recipe's size.

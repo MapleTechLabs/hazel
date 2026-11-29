@@ -77,6 +77,30 @@ const click = (target: Element, init: MouseEventInit = {}) => {
 }
 
 describe("lane W9 (phase 4 structure) on the web host", () => {
+	it("lays a thread's crumbs before its marked title on one row (inlineCrumbs)", () =>
+		mounted(
+			{
+				tag: "screen",
+				props: {
+					title: "Release plan",
+					inlineCrumbs: true,
+					titleIcon: "thread",
+					crumbs: [{ label: "general", href: "#general", icon: "hashtag" }] as never,
+				},
+			},
+			async (dom) => {
+				expect(dom.querySelector("[data-hz=screen]")!.hasAttribute("data-inline-crumbs")).toBe(true)
+				const nav = dom.querySelector("nav[aria-label=Breadcrumb]") as HTMLElement
+				expect(
+					nav.querySelector("[data-hz-part=crumb] > [data-hz-part=crumbIcon] svg"),
+				).not.toBeNull()
+				expect(nav.lastElementChild!.hasAttribute("data-trailing")).toBe(true)
+				const title = dom.querySelector("[data-hz-part=title]") as HTMLElement
+				expect(title.textContent).toBe("Release plan")
+				expect((title.querySelector("[data-hz-part=titleIcon]") as HTMLElement).hidden).toBe(false)
+			},
+		))
+
 	it("draws a page header's crumbs, subtitle and meta, and raises crumb for a plain click", () =>
 		mounted(
 			{
@@ -95,7 +119,9 @@ describe("lane W9 (phase 4 structure) on the web host", () => {
 				const [link, current] = [...nav.querySelectorAll("[data-hz-part=crumb]")]
 				expect(link!.getAttribute("href")).toBe("#customers")
 				expect(current!.getAttribute("aria-current")).toBe("page")
-				expect(nav.querySelectorAll("[data-hz-part=crumbSeparator]")).toHaveLength(1)
+				expect(
+					nav.querySelectorAll("[data-hz-part=crumbSeparator]:not([data-trailing])"),
+				).toHaveLength(1)
 				expect(dom.querySelector("[data-hz-part=subtitle]")!.textContent).toBe("acme.com")
 				expect((dom.querySelector("[data-hz-part=metaRoom]") as HTMLElement).hidden).toBe(false)
 				expect(click(link!, { metaKey: true }).defaultPrevented).toBe(false)

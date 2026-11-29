@@ -170,6 +170,9 @@ public enum ListEntry: Sendable, Hashable {
     case unread(String)
     /// Option B: an entry native knows exists but JS has not rendered (outside the window).
     case placeholder
+    /// A row drawn by a live view rather than a bitmap (an extension under its message, such as an
+    /// HTML render), at the height the view last reported.
+    case hosted(height: CGFloat)
 }
 
 // MARK: - Option C: the `row` prop

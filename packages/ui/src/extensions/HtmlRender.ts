@@ -2,8 +2,9 @@
 // @effect-diagnostics experimentalApiUsage:off
 /**
  * A bot's HTML render (`MessageEmbed.html`): its page in a sandboxed frame, from a short-lived
- * signed URL the screen loads. A web-only platform extension (phase 4, lane PC6); the web draws the
- * frame, sizes it to the page, themes it and offers "Show more" and fullscreen. iOS draws the fallback.
+ * signed URL the screen loads. A platform extension (phase 4, lane PC6): the web draws the frame
+ * (`web-foldkit/src/chat/html-render-extension.ts`), iOS a web view (`ios/Hazel/HtmlRender.swift`); each
+ * sizes it to the page, themes it and offers "Show more" and fullscreen.
  */
 import { Schema } from "effect"
 import { extension } from "../vocabulary/Hazel.ts"
@@ -31,5 +32,5 @@ export const HtmlRender = extension({
 		/** Escape inside the fullscreen page, which holds the keyboard while it has focus. */
 		leaveFullscreen: Schema.Struct({}),
 	},
-	platforms: ["web"],
+	platforms: ["web", "ios"],
 })
