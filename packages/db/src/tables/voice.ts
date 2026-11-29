@@ -1,23 +1,20 @@
 /**
  * Who is in a channel's voice call (`apps/backend/src/worker/objects/channel/voice.ts`). The media
- * runs on a hosted provider, so the clients say they are in the call and keep saying it.
+ * runs on LiveKit, so the clients say they are in the call and keep saying it.
  *
  * - `voice_sessions`, in the channel's `ChannelObject` (not synced): one row per user in the call,
  *   kept alive by `voice.heartbeat`; the object's alarm deletes a row nobody refreshed.
  * - `voice_participants`, in the `OrgObject`: the channel's list as the org's members see it in
  *   the sidebar, written only by the channel's outbox (and, for a Connect guest's mount, by the
- *   host org's). It changes when someone joins, leaves or switches provider, never on a heartbeat.
+ *   host org's). It changes when someone joins or leaves, never on a heartbeat.
  */
 import { ChannelId, UserId, VoiceParticipantId } from "@hazel/schema"
 import * as SQLite from "@maple-dev/effect-orm/sqlite"
-import { randomUuid, textEnum, timestamptz, uuid } from "./columns"
-
-export const voiceProviderEnum = textEnum(["livekit", "realtimekit"])
+import { randomUuid, timestamptz, uuid } from "./columns"
 
 export const voiceSessionsTable = SQLite.table("voice_sessions", {
 	columns: {
 		userId: uuid(UserId),
-		provider: voiceProviderEnum,
 		/** The client (a tab, an app) the user is in the call on: only it ends the session. */
 		clientId: SQLite.text,
 		joinedAt: timestamptz,
@@ -39,7 +36,6 @@ export const voiceParticipantsTable = SQLite.table("voice_participants", {
 		/** The channel as this org names it: a Connect guest's mount, not its host channel. */
 		channelId: uuid(ChannelId),
 		userId: uuid(UserId),
-		provider: voiceProviderEnum,
 		joinedAt: timestamptz,
 	},
 	primaryKey: ["id"],

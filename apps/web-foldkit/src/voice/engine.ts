@@ -1,19 +1,16 @@
 /**
- * A voice call on the web, on either provider `voice.join` hands out (LiveKit or Cloudflare
- * RealtimeKit), behind one shape: `session(credentials, start)` is a Stream of what the call looks
- * like (`protocol.ts`). Running it joins, interrupting it leaves. What the app asks of a running
- * call (the mic, deafen, a peer's volume, the devices, stats sampling) arrives on the bus as
+ * A voice call on the web, on LiveKit: `session(credentials, start)` is a Stream of what the call
+ * looks like (`protocol.ts`). Running it joins, interrupting it leaves. What the app asks of a
+ * running call (the mic, deafen, a peer's volume, the devices, stats sampling) arrives on the bus as
  * `VoiceControl`, so no switch ever restarts the call.
  *
- * Both SDKs are imported on the first join, so neither weighs on the app's first download. Both
- * run with the browser's echo cancellation, noise suppression and gain control; RealtimeKit also
- * gets its high-bitrate Opus, which it leaves off by default.
+ * LiveKit's SDK is imported on the first join, so it does not weigh on the app's first download. It
+ * runs with the browser's echo cancellation, noise suppression and gain control.
  *
- * Remote audio plays through plain media elements on both, one per peer (LiveKit attaches its own,
- * RealtimeKit's core SDK plays nothing on its own, so `makeMixer` does). Not Web Audio: Chrome's
- * echo cancellation only hears what elements play, so audio played through an `AudioContext` comes
- * back through the speakers into the mic and the others hear themselves. An element's volume stops
- * at 100%, so a peer's does too (`MAX_PEER_VOLUME`).
+ * Remote audio plays through plain media elements, one per track. Not Web Audio: Chrome's echo
+ * cancellation only hears what elements play, so audio played through an `AudioContext` comes back
+ * through the speakers into the mic and the others hear themselves. An element's volume stops at
+ * 100%, so a peer's does too (`MAX_PEER_VOLUME`).
  */
 import type { VoiceCredentials } from "@hazel/domain/rpc"
 import { Clock, Context, Effect, Fiber, Layer, Match, Option, Queue, Schema, Stream } from "effect"
@@ -30,8 +27,8 @@ import {
 } from "./protocol"
 import { namespaced, type StatsEntry, type StatsTotals, summarize } from "./stats"
 
-/** What an SDK adapter gives the session: its peers now, the switches, its stats, and leaving. */
-interface Adapter {
+/** What a joined room gives the session: its peers now, the switches, its stats, and leaving. */
+interface JoinedCall {
 	readonly peers: () => ReadonlyArray<VoicePeer>
 	readonly setMuted: (muted: boolean) => Promise<void>
 	readonly setDeafened: (deafened: boolean) => Promise<void>
@@ -44,9 +41,6 @@ interface Adapter {
 }
 
 type Emit = (event: VoiceEvent) => void
-
-/** How long a RealtimeKit speaker stays lit after its last `activeSpeaker` event. */
-const SPEAKING_HOLD_MS = 1200
 
 /** How often a watched connection is read. */
 export const STATS_INTERVAL_MS = 2000
@@ -66,22 +60,14 @@ const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown"] as const
 const qualityOf = (value: unknown): VoiceQuality =>
 	Option.getOrElse(Schema.decodeUnknownOption(VoiceQuality)(value), () => "unknown" as const)
 
-/** RealtimeKit scores a stream 0 to 10. */
-const qualityOfScore = (score: number): VoiceQuality =>
-	score >= 7 ? "excellent" : score >= 5 ? "good" : "poor"
-
 /**
- * What a peer tells the others about itself that neither provider carries: that it is deafened.
+ * What a peer tells the others about itself that LiveKit does not carry: that it is deafened.
  * Sent as a data message on change and to each newcomer; a client that never says is not deafened.
  */
 const STATE_TOPIC = "hazel.voice.state"
 const PeerState = Schema.fromJsonString(Schema.Struct({ deafened: Schema.Boolean }))
 const encodePeerState = Schema.encodeSync(PeerState)
 const decodePeerState = Schema.decodeUnknownOption(PeerState)
-/** RealtimeKit's broadcasts name no sender, so the message says whose state it is. */
-const decodeBroadcastState = Schema.decodeUnknownOption(
-	Schema.Struct({ peer: Schema.String, deafened: Schema.Boolean }),
-)
 
 const entriesOf = (reports: ReadonlyArray<RTCStatsReport | undefined>): ReadonlyArray<StatsEntry> =>
 	reports.flatMap((report, index) => {
@@ -90,25 +76,26 @@ const entriesOf = (reports: ReadonlyArray<RTCStatsReport | undefined>): Readonly
 		return namespaced(entries, String(index))
 	})
 
-// LIVEKIT
-
-/** The avatar `voice.join` put in a LiveKit token's metadata (`{ avatarUrl }`). */
-const decodeLiveKitMetadata = Schema.decodeUnknownOption(
+/** The avatar `voice.join` put in the token's metadata (`{ avatarUrl }`). */
+const decodeMetadata = Schema.decodeUnknownOption(
 	Schema.fromJsonString(Schema.Struct({ avatarUrl: Schema.NullOr(Schema.String) })),
 )
 const avatarOfMetadata = (metadata: string | undefined): string | null =>
-	Option.match(decodeLiveKitMetadata(metadata), {
+	Option.match(decodeMetadata(metadata), {
 		onNone: () => null,
 		onSome: ({ avatarUrl }) => avatarUrl,
 	})
 
-const joinLiveKit = async (
-	url: string,
-	token: string,
+/**
+ * Joins the room `credentials` are for. `signal` gives the join up (it timed out, or the call was
+ * left): it then stops at its next step, opens no mic and leaves whatever room it entered.
+ */
+const joinRoom = async (
+	{ url, token }: VoiceCredentials,
 	start: VoiceStart,
 	emit: Emit,
 	signal: AbortSignal,
-): Promise<Adapter> => {
+): Promise<JoinedCall> => {
 	const { ConnectionState, RemoteAudioTrack, Room, RoomEvent } = await import("livekit-client")
 	signal.throwIfAborted()
 	const room = new Room({
@@ -315,376 +302,20 @@ const joinLiveKit = async (
 	}
 }
 
-// REALTIMEKIT
-
-/**
- * RealtimeKit keeps its peer connections to itself, and stats come from nowhere else. While one of
- * its calls runs, `RTCPeerConnection` is a subclass that also notes each connection made; the last
- * call to leave puts the browser's own back. This is the one piece of module state here, and it
- * exists because the SDK looks the constructor up on the global at each call.
- */
-const recorders = new Set<Set<RTCPeerConnection>>()
-let restorePeerConnection: (() => void) | null = null
-
-const recordPeerConnections = () => {
-	const connections = new Set<RTCPeerConnection>()
-	recorders.add(connections)
-	if (restorePeerConnection === null) {
-		const Browser = globalThis.RTCPeerConnection
-		const Recording = class extends Browser {
-			// The SDK passes a second, legacy constraints argument: forward whatever it gives.
-			constructor(...args: ConstructorParameters<typeof Browser>) {
-				super(...args)
-				for (const recorder of recorders) recorder.add(this)
-			}
-		}
-		globalThis.RTCPeerConnection = Recording
-		restorePeerConnection = () => {
-			if (globalThis.RTCPeerConnection === Recording) globalThis.RTCPeerConnection = Browser
-		}
-	}
-	return {
-		connections,
-		release: () => {
-			recorders.delete(connections)
-			if (recorders.size > 0) return
-			restorePeerConnection?.()
-			restorePeerConnection = null
-		},
-	}
-}
-
-/** A media element that can play to a chosen speaker (Chromium, Safari 18.4). */
-type SinkElement = HTMLAudioElement & { readonly setSinkId: (sinkId: string) => Promise<void> }
-const canSetSink = (element: HTMLAudioElement): element is SinkElement => "setSinkId" in element
-
-/**
- * RealtimeKit's remote tracks, one plain element per peer (its core SDK plays nothing itself).
- * Elements, not Web Audio, so the browser's echo cancellation hears them (see the top). Deafen and
- * a peer's volume are the element's volume; sound the browser holds back (a `play()` it refuses)
- * starts on the next press, tap or key, and the call is told meanwhile, as on LiveKit.
- */
-/** A peer's player: a plain element holding their track. */
-const playerOf = (track: MediaStreamTrack): HTMLAudioElement => {
-	const element = new Audio()
-	element.srcObject = new MediaStream([track])
-	return element
-}
-
-export const makeMixer = (
-	start: VoiceStart,
-	emit: Emit,
-	// The element a peer's track plays through; a test gives its own.
-	createPlayer: (track: MediaStreamTrack) => HTMLAudioElement = playerOf,
-) => {
-	const lines = new Map<string, { readonly trackId: string; readonly element: HTMLAudioElement }>()
-	const volumes = startVolumes(start)
-	let deafened = start.deafened
-	let sinkId = start.outputId
-	const levelOf = (peerId: string) => (deafened ? 0 : (volumes.get(peerId) ?? 1))
-
-	let isBlocked = false
-	const resumeAll = () => {
-		for (const { element } of lines.values()) play(element)
-	}
-	const stopUnblocking = () => {
-		for (const gesture of GESTURES) document.removeEventListener(gesture, resumeAll)
-	}
-	const setBlocked = (next: boolean) => {
-		if (next === isBlocked) return
-		isBlocked = next
-		stopUnblocking()
-		// Not once: a key that is no gesture to the browser (Escape, Tab) leaves it for the next.
-		if (isBlocked) for (const gesture of GESTURES) document.addEventListener(gesture, resumeAll)
-		emit({ _tag: "ChangedPlayback", isBlocked })
-	}
-	const play = (element: HTMLAudioElement) => {
-		element.play().then(
-			() => {
-				if (Array.from(lines.values()).every((line) => !line.element.paused)) setBlocked(false)
-			},
-			(error: unknown) => {
-				if (error instanceof DOMException && error.name === "NotAllowedError") setBlocked(true)
-			},
-		)
-	}
-	const toSink = (element: HTMLAudioElement) => {
-		if (sinkId === null || !canSetSink(element)) return
-		// A speaker that is gone is the system's (the empty id), as the picker shows it.
-		void element.setSinkId(sinkId).catch(() => element.setSinkId("").catch(() => undefined))
-	}
-
-	const drop = (peerId: string) => {
-		const line = lines.get(peerId)
-		if (line === undefined) return
-		line.element.pause()
-		line.element.srcObject = null
-		lines.delete(peerId)
-	}
-
-	return {
-		/** Plays exactly `tracks`, keyed by peer; a peer whose track changed is rewired. */
-		reconcile: (tracks: ReadonlyMap<string, MediaStreamTrack>) => {
-			for (const [peerId, line] of lines) {
-				if (tracks.get(peerId)?.id !== line.trackId) drop(peerId)
-			}
-			for (const [peerId, track] of tracks) {
-				if (lines.has(peerId)) continue
-				const element = createPlayer(track)
-				element.volume = levelOf(peerId)
-				toSink(element)
-				lines.set(peerId, { trackId: track.id, element })
-				play(element)
-			}
-		},
-		setVolume: (peerId: string, volume: number) => {
-			volumes.set(peerId, volume)
-			const line = lines.get(peerId)
-			if (line !== undefined) line.element.volume = levelOf(peerId)
-		},
-		setDeafened: (next: boolean) => {
-			deafened = next
-			for (const [peerId, line] of lines) line.element.volume = levelOf(peerId)
-		},
-		setSink: async (deviceId: string | null) => {
-			sinkId = deviceId ?? ""
-			for (const { element } of lines.values()) toSink(element)
-		},
-		close: () => {
-			stopUnblocking()
-			for (const peerId of Array.from(lines.keys())) drop(peerId)
-		},
-	}
-}
-
-const joinRealtimeKit = async (
-	authToken: string,
-	start: VoiceStart,
-	emit: Emit,
-	signal: AbortSignal,
-): Promise<Adapter> => {
-	const { default: RealtimeKitClient } = await import("@cloudflare/realtimekit")
-	signal.throwIfAborted()
-	const recording = recordPeerConnections()
-	// RealtimeKit names one active speaker at a time; each stays lit for a moment after its last.
-	const speaking = new Map<string, ReturnType<typeof setTimeout>>()
-	// Set once there is a mixer: making one can fail (a browser out of audio contexts).
-	let closeMixer: (() => void) | null = null
-	const release = () => {
-		for (const timer of speaking.values()) clearTimeout(timer)
-		speaking.clear()
-		closeMixer?.()
-		recording.release()
-	}
-	// Set once there is a meeting, so any failure from then on leaves it: a `join()` that rejects
-	// too, since leaving is what stops the mic the SDK opened and takes it out of the room.
-	let leaveMeeting: (() => Promise<void>) | null = null
-	// Until the join is done, the meeting being left is the join failing, which says so itself.
-	let joined = false
-	try {
-		const mixer = makeMixer(start, emit)
-		closeMixer = mixer.close
-		const meeting = await RealtimeKitClient.init({
-			authToken,
-			defaults: {
-				// A muted join never opens the mic: the first unmute asks for it.
-				audio: !start.muted,
-				video: false,
-				mediaConfiguration: {
-					audio: {
-						echoCancellation: true,
-						noiseSupression: true,
-						autoGainControl: true,
-						enableHighBitrate: true,
-					},
-				},
-			},
-		})
-		leaveMeeting = () => meeting.leave()
-		// A join given up on meanwhile (it timed out, or the call was left) stops at each step.
-		signal.throwIfAborted()
-		const deafenedPeers = new Set<string>()
-		let deafened = start.deafened
-
-		const selfId = () => meeting.self.customParticipantId || meeting.self.userId
-		const idOf = (participant: { readonly customParticipantId?: string; readonly userId: string }) =>
-			participant.customParticipantId ?? participant.userId
-		const isSpeaking = (peerId: string) => speaking.has(peerId)
-		const peers = (): ReadonlyArray<VoicePeer> => {
-			const self = meeting.self
-			return [
-				{
-					id: selfId(),
-					name: self.name,
-					avatarUrl: self.picture || null,
-					isSelf: true,
-					isMuted: !self.audioEnabled,
-					isDeafened: deafened,
-					isSpeaking: isSpeaking(self.id),
-				},
-				...Array.from(meeting.participants.joined.values(), (participant) => ({
-					id: idOf(participant),
-					name: participant.name,
-					avatarUrl: participant.picture || null,
-					isSelf: false,
-					isMuted: !participant.audioEnabled,
-					isDeafened: deafenedPeers.has(idOf(participant)),
-					isSpeaking: isSpeaking(participant.id),
-				})),
-			]
-		}
-		const changed = () => emit({ _tag: "ChangedPeers", peers: peers() })
-		/** The unmuted peers' tracks into the mixer, then the change. */
-		const changedAudio = () => {
-			const tracks = new Map<string, MediaStreamTrack>()
-			for (const participant of meeting.participants.joined.values()) {
-				if (participant.audioEnabled && participant.audioTrack)
-					tracks.set(idOf(participant), participant.audioTrack)
-			}
-			mixer.reconcile(tracks)
-			changed()
-		}
-		const tell = () =>
-			meeting.participants
-				.broadcastMessage(STATE_TOPIC, { peer: selfId(), deafened })
-				.catch(() => undefined)
-
-		meeting.participants.joined.on("participantJoined", () => {
-			changedAudio()
-			// A newcomer has heard none of the earlier state messages.
-			if (deafened) void tell()
-		})
-		meeting.participants.joined.on("participantLeft", (participant) => {
-			deafenedPeers.delete(idOf(participant))
-			changedAudio()
-		})
-		meeting.participants.joined.on("audioUpdate", changedAudio)
-		meeting.self.on("audioUpdate", changed)
-		meeting.participants.on("activeSpeaker", ({ peerId }) => {
-			const wasSpeaking = speaking.has(peerId)
-			clearTimeout(speaking.get(peerId))
-			speaking.set(
-				peerId,
-				setTimeout(() => {
-					speaking.delete(peerId)
-					changed()
-				}, SPEAKING_HOLD_MS),
-			)
-			if (!wasSpeaking) changed()
-		})
-		meeting.participants.on("broadcastedMessage", ({ type, payload }) => {
-			if (type !== STATE_TOPIC) return
-			const state = decodeBroadcastState(payload)
-			if (Option.isNone(state)) return
-			if (state.value.deafened) deafenedPeers.add(state.value.peer)
-			else deafenedPeers.delete(state.value.peer)
-			changed()
-		})
-		meeting.self.on("mediaScoreUpdate", ({ kind, score }) => {
-			if (kind === "audio") emit({ _tag: "ChangedQuality", quality: qualityOfScore(score) })
-		})
-		meeting.self.on("roomLeft", ({ state }) => {
-			if (joined) emit({ _tag: "Ended", reason: String(state) })
-		})
-
-		const setInput = async (deviceId: string | null) => {
-			const inputs = await meeting.self.getAudioDevices()
-			const listed = (id: string) => inputs.find((input) => input.deviceId === id)
-			// A mic that is gone is the system's, as the picker shows it. A browser that lists no
-			// `default` device puts the system's first.
-			const device =
-				(deviceId === null ? undefined : listed(deviceId)) ?? listed("default") ?? inputs[0]
-			if (device !== undefined) await meeting.self.setDevice(device)
-		}
-
-		// The chosen mic, once there is a mic: while muted none is open, so a choice waits for the unmute.
-		let pendingInput: { readonly deviceId: string | null } | null =
-			start.inputId === null ? null : { deviceId: start.inputId }
-		const applyPendingInput = async () => {
-			if (pendingInput === null) return
-			const { deviceId } = pendingInput
-			pendingInput = null
-			await setInput(deviceId).catch(() => undefined)
-		}
-
-		await meeting.join()
-		signal.throwIfAborted()
-		// The mic is asked for with the join (`defaults.audio`), but the meeting does not always
-		// publish it by then: an unmuted join makes sure it is on, or nobody hears the user.
-		if (!start.muted && !meeting.self.audioEnabled) await meeting.self.enableAudio()
-		signal.throwIfAborted()
-		if (!start.muted) await applyPendingInput()
-		changedAudio()
-		if (deafened) void tell()
-		joined = true
-		return {
-			peers,
-			setMuted: async (muted) => {
-				await (muted ? meeting.self.disableAudio() : meeting.self.enableAudio())
-				if (!muted) await applyPendingInput()
-				changed()
-			},
-			setDeafened: async (next) => {
-				deafened = next
-				mixer.setDeafened(next)
-				changed()
-				await tell()
-			},
-			setPeerVolume: (peerId, volume) => mixer.setVolume(peerId, clampVolume(volume)),
-			setInput: async (deviceId) => {
-				if (meeting.self.audioEnabled) await setInput(deviceId)
-				else pendingInput = { deviceId }
-			},
-			setOutput: mixer.setSink,
-			// One connection's read failing fails the sample (the session then skips it): a partial
-			// one would count the missing connection's traffic as new when it is back. A closed
-			// connection keeps its place, so the others keep their ids.
-			statsEntries: async () =>
-				entriesOf(
-					await Promise.all(
-						Array.from(recording.connections, (connection) =>
-							connection.connectionState === "closed" ? undefined : connection.getStats(),
-						),
-					),
-				),
-			leave: async () => {
-				release()
-				await meeting.leave()
-			},
-		}
-	} catch (cause) {
-		joined = false
-		release()
-		// Whatever the meeting got to, leave it, so the mic is not left open or publishing.
-		if (leaveMeeting !== null) await leaveMeeting().catch(() => undefined)
-		throw cause
-	}
-}
-
-const join = (
-	credentials: VoiceCredentials,
-	start: VoiceStart,
-	emit: Emit,
-	signal: AbortSignal,
-): Promise<Adapter> =>
-	credentials._tag === "LiveKit"
-		? joinLiveKit(credentials.url, credentials.token, start, emit, signal)
-		: joinRealtimeKit(credentials.authToken, start, emit, signal)
-
 /** How long a join may take: a blocked mic prompt or an unreachable server never settles alone. */
 const JOIN_TIMEOUT_MS = 20_000
 
 /**
- * `join`, failed after `JOIN_TIMEOUT_MS` or once `signal` aborts (the call was left while
- * connecting). The adapter is told (`given`), so it stops at its next step and opens no mic; a join
- * that lands after either leaves at once, so no room is left joined.
+ * `joinRoom`, failed after `JOIN_TIMEOUT_MS` or once `signal` aborts (the call was left while
+ * connecting). The join is told (`given`), so it stops at its next step and opens no mic; one that
+ * lands after either leaves at once, so no room is left joined.
  */
 const joinWithin = (
 	credentials: VoiceCredentials,
 	start: VoiceStart,
 	emit: Emit,
 	signal: AbortSignal,
-): Promise<Adapter> =>
+): Promise<JoinedCall> =>
 	new Promise((resolve, reject) => {
 		const given = new AbortController()
 		let settled = false
@@ -704,13 +335,13 @@ const joinWithin = (
 			clearTimeout(timer)
 			give("The call was left while joining.")
 		})
-		join(credentials, start, emit, given.signal).then(
-			(adapter) => {
+		joinRoom(credentials, start, emit, given.signal).then(
+			(call) => {
 				clearTimeout(timer)
-				if (settled) void adapter.leave().catch(() => undefined)
+				if (settled) void call.leave().catch(() => undefined)
 				else {
 					joined = true
-					resolve(adapter)
+					resolve(call)
 				}
 			},
 			(error: unknown) => {
@@ -720,7 +351,7 @@ const joinWithin = (
 		)
 	})
 
-/** A join that failed (the mic refused, the provider unreachable, the token rejected). */
+/** A join that failed (the mic refused, LiveKit unreachable, the token rejected). */
 export class VoiceJoinError extends Schema.TaggedError<VoiceJoinError, { readonly brand: unique symbol }>()(
 	"VoiceJoinError",
 	{
@@ -751,7 +382,7 @@ const session = (
 			const emit: Emit = (event) => Queue.offerUnsafe(queue, event)
 			// The join itself stays interruptible: leaving while it connects aborts it (`joinWithin`
 			// then leaves whatever it joins), and a finished join always gets its release.
-			const adapter = yield* Effect.acquireRelease(
+			const call = yield* Effect.acquireRelease(
 				Effect.tryPromise({
 					try: (signal) => joinWithin(credentials, start, emit, signal),
 					catch: (cause) =>
@@ -773,7 +404,7 @@ const session = (
 				// A failed read (a connection closing) skips the sample: an empty one would zero the
 				// totals, and the next rate would be measured from nothing.
 				const entries = yield* Effect.promise(() =>
-					adapter.statsEntries().catch((): ReadonlyArray<StatsEntry> | null => null),
+					call.statsEntries().catch((): ReadonlyArray<StatsEntry> | null => null),
 				)
 				if (entries === null) return
 				const reading = summarize(entries, totals, yield* Clock.currentTimeMillis)
@@ -798,7 +429,7 @@ const session = (
 				})
 
 			/** This client as the SDK has it, which a switch that failed did not change. */
-			const self = () => adapter.peers().find((peer) => peer.isSelf)
+			const self = () => call.peers().find((peer) => peer.isSelf)
 			const isMicOff = () => self()?.isMuted === true
 			/**
 			 * The mic switch. A mute that failed leaves the mic live, so it is never quiet: refused
@@ -807,14 +438,14 @@ const session = (
 			 */
 			const setMuted = (muted: boolean) =>
 				Effect.promise(async () => {
-					const isDone = await adapter.setMuted(muted).then(
+					const isDone = await call.setMuted(muted).then(
 						() => isMicOff() === muted,
 						() => false,
 					)
 					if (isDone) return
 					// A mic that would not close is not deafened either: the others read that as off.
 					if (muted && self()?.isDeafened === true)
-						await adapter.setDeafened(false).catch(() => undefined)
+						await call.setDeafened(false).catch(() => undefined)
 					const now = self()
 					emit({
 						_tag: "ControlFailed",
@@ -831,16 +462,15 @@ const session = (
 					// Deafened tells the others the mic is off, so it waits for a mic that is. The
 					// call sends the mic first then: a mute that failed has already said so.
 					SetDeafened: ({ deafened }) =>
-						deafened && !isMicOff() ? Effect.void : quietly(() => adapter.setDeafened(deafened)),
-					SetPeerVolume: ({ peerId, volume }) =>
-						quietly(() => adapter.setPeerVolume(peerId, volume)),
+						deafened && !isMicOff() ? Effect.void : quietly(() => call.setDeafened(deafened)),
+					SetPeerVolume: ({ peerId, volume }) => quietly(() => call.setPeerVolume(peerId, volume)),
 					SetSampling: ({ enabled }) => setSampling(enabled),
-					SetInputDevice: ({ deviceId }) => quietly(() => adapter.setInput(deviceId)),
-					SetOutputDevice: ({ deviceId }) => quietly(() => adapter.setOutput(deviceId)),
+					SetInputDevice: ({ deviceId }) => quietly(() => call.setInput(deviceId)),
+					SetOutputDevice: ({ deviceId }) => quietly(() => call.setOutput(deviceId)),
 				})
 			yield* Stream.fromQueue(controls).pipe(Stream.runForEach(apply), Effect.forkScoped)
 
-			emit({ _tag: "Connected", peers: adapter.peers() })
+			emit({ _tag: "Connected", peers: call.peers() })
 		}),
 	)
 

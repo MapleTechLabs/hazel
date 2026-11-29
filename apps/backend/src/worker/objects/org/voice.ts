@@ -29,7 +29,7 @@ const replaceParticipants = Effect.fn("OrgObject.replaceVoiceParticipants")(func
 	const db = yield* Database.Database
 	const current = yield* db.run(
 		SQLite.from(schema.voiceParticipantsTable)
-			.select("userId", "provider", "joinedAt")
+			.select("userId", "joinedAt")
 			.where(($) => [$.channelId.eq(channelId)]),
 	)
 	const next = new Map<UserId, VoiceParticipantWire>(participants.map((row) => [row.userId, row]))
@@ -45,14 +45,14 @@ const replaceParticipants = Effect.fn("OrgObject.replaceVoiceParticipants")(func
 	const before = new Map(current.map((row) => [row.userId, row]))
 	const changed = participants.filter((row) => {
 		const was = before.get(row.userId)
-		return was === undefined || was.provider !== row.provider || was.joinedAt.getTime() !== row.joinedAt
+		return was === undefined || was.joinedAt.getTime() !== row.joinedAt
 	})
 	for (const row of changed) {
-		const values = { provider: row.provider, joinedAt: new Date(row.joinedAt) }
+		const joinedAt = new Date(row.joinedAt)
 		yield* db.run(
 			SQLite.insertInto(schema.voiceParticipantsTable)
-				.values({ channelId, userId: row.userId, ...values })
-				.onConflictDoUpdate({ target: ["channelId", "userId"], set: values }),
+				.values({ channelId, userId: row.userId, joinedAt })
+				.onConflictDoUpdate({ target: ["channelId", "userId"], set: { joinedAt } }),
 		)
 	}
 	yield* Effect.annotateCurrentSpan({

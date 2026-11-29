@@ -2,11 +2,11 @@
 // @effect-diagnostics experimentalApiUsage:off
 /**
  * The call where you can always reach it. `panel` sits over the account card in the sidebar, in two
- * rows: the status with its signal over the provider and the channel (a row that leads there)
- * beside the way to the call view, then your own avatar (ringed while you talk) and the call's
- * buttons, the connection's numbers among them. `bar`
- * is the same call in one row, for a phone and for a wide screen with no sidebar; it leaves the
- * rarer buttons to the call view. Both read the call (`VoiceCall.ts`) and draw nothing without one.
+ * rows: the status with its signal over the channel (a row that leads there) beside the way to the
+ * call view, then your own avatar (ringed while you talk) and the call's buttons, the connection's
+ * numbers among them. `bar` is the same call in one row, for a phone and for a wide screen with no
+ * sidebar; it leaves the rarer buttons to the call view. Both read the call (`VoiceCall.ts`) and
+ * draw nothing without one.
  */
 import { UiSchema } from "@effect/ui"
 import { Hazel } from "@hazel/ui/vocabulary/index"
@@ -19,12 +19,10 @@ import {
 	soundHint,
 	statsRows,
 	statusLabel,
-	switchLabel,
 	toggleButtons,
 	verdict,
-	whereLabel,
 } from "./parts"
-import { type Call, nextSessionOf, PROVIDER_LABEL, VoiceCall, VoiceCallMessage } from "./VoiceCall"
+import { type Call, VoiceCall, VoiceCallMessage } from "./VoiceCall"
 
 export const VoicePanelMessage = UiSchema.TaggedEnum({
 	PressedConnection: { session: Schema.Finite },
@@ -35,8 +33,6 @@ export const VoicePanelMessage = UiSchema.TaggedEnum({
 	PressedMute: {},
 	PressedDeafen: {},
 	PressedLeave: {},
-	/** `next`: the session the switch starts, which the connection's numbers stay open on. */
-	PressedSwitchProvider: { next: Schema.Finite },
 	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
 	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
 })
@@ -45,20 +41,15 @@ export type VoicePanelMessage = typeof VoicePanelMessage.Type
 const M = VoicePanelMessage
 type H = Hazel.H<VoicePanelMessage>
 
-const actionsOf = (call: Call): CallActions<VoicePanelMessage> => ({
+const actions: CallActions<VoicePanelMessage> = {
 	mute: M.PressedMute(),
 	deafen: M.PressedDeafen(),
 	leave: M.PressedLeave(),
-	switchProvider: M.PressedSwitchProvider({ next: nextSessionOf(call) }),
-})
+}
 
-/**
- * The connection, under its button: the provider's name, one word for how it is, its numbers, and
- * the way to the other provider, so the two are compared from one place.
- */
-const connectionPopover = (h: H, call: Call, isOpen: boolean) => {
-	const provider = PROVIDER_LABEL[call.provider]
-	return h.popover
+/** The connection, under its button: one word for how it is, then its numbers. */
+const connectionPopover = (h: H, call: Call, isOpen: boolean) =>
+	h.popover
 		.key("stats")
 		.open(isOpen)
 		.anchor(
@@ -81,7 +72,7 @@ const connectionPopover = (h: H, call: Call, isOpen: boolean) => {
 					.density("compact")
 					.align("center")
 					.children(
-						h.text.key("provider").role("title").children(provider),
+						h.text.key("title").role("title").children("Connection"),
 						h.spacer,
 						// Nothing is measured before the call has connected.
 						call.phase === "Connected"
@@ -89,16 +80,8 @@ const connectionPopover = (h: H, call: Call, isOpen: boolean) => {
 							: h.text.key("verdict").role("label").tone("muted").children(statusLabel(call)),
 					),
 				...statsRows(h, call),
-				h.button
-					.key("switch")
-					.label(switchLabel(call))
-					.icon("swap")
-					.variant("outline")
-					.size("small")
-					.on("press", M.PressedSwitchProvider({ next: nextSessionOf(call) })),
 			),
 		)
-}
 
 /**
  * The call's state over where it is, behind its signal: a row that takes what room the buttons
@@ -116,7 +99,7 @@ const where = (h: H, call: Call) => {
 					: statusLabel(call),
 			)
 			// Blocked sound is the one thing here that needs the user: it takes the place's line.
-			.subtitle(soundHint(call) ?? whereLabel(call))
+			.subtitle(soundHint(call) ?? call.name)
 			.emphasized()
 			.href(call.href)
 			.leading(h.icon.name(signal.name).tint(signal.tint))
@@ -181,12 +164,6 @@ export const VoicePanel = Hazel.component({
 			// The call ends, and with it whatever this panel had open.
 			PressedLeave: () =>
 				$.set({ statsFor: null, devicesFor: null }).send(VoiceCall, VoiceCallMessage.PressedLeave()),
-			// The numbers stay open over the switch: they are what the two providers are compared by.
-			PressedSwitchProvider: ({ next }) =>
-				$.evolve({ statsFor: (open) => (open === null ? null : next) }).send(
-					VoiceCall,
-					VoiceCallMessage.PressedSwitchProvider(),
-				),
 			PickedInput: ({ deviceId }) => $.send(VoiceCall, VoiceCallMessage.PickedInput({ deviceId })),
 			PickedOutput: ({ deviceId }) => $.send(VoiceCall, VoiceCallMessage.PickedOutput({ deviceId })),
 		}),
@@ -198,7 +175,7 @@ export const VoicePanel = Hazel.component({
 			call,
 			isMuted: voice.isMuted,
 			isDeafened: voice.isDeafened,
-			on: actionsOf(call),
+			on: actions,
 		}
 		if (h.props.layout === "bar") {
 			// One row a thumb can use: where the call is, the mic, hanging up, and the way to the rest.

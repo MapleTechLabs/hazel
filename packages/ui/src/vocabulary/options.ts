@@ -323,7 +323,6 @@ export const iconNames = [
 	"star",
 	"sun",
 	"support",
-	"swap",
 	"thread",
 	"trash",
 	"unpin",
@@ -445,7 +444,6 @@ export const iconSources = {
 	signal: "IconSignal",
 	"signal-low": "IconSignalLow",
 	"signal-medium": "IconSignalMedium",
-	swap: "IconSwap",
 } as const satisfies { readonly [K in IconName]: string }
 
 /**

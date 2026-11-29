@@ -55,7 +55,7 @@ const micPermission = async (): Promise<PermissionStatus | null> => {
 	}
 }
 
-/** Both adapters play through media elements, so a speaker is picked on the element. */
+/** The call plays through media elements (`engine.ts`), so a speaker is picked on the element. */
 const canPickOutput = () =>
 	typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype
 

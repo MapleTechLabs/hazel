@@ -48,7 +48,6 @@ const occupant = (n: number, firstName: string, overrides: Partial<Occupant> = {
 	firstName,
 	lastName: "Hopper",
 	avatarUrl: null,
-	provider: "livekit",
 	joinedAtMs: n,
 	...overrides,
 })
@@ -59,11 +58,9 @@ const margaret = occupant(4, "Margaret")
 const dennis = occupant(5, "Dennis")
 
 describe("callsOf", () => {
-	test("lists a channel's call once, the user first, then in the order people joined", () => {
-		const [call, ...rest] = callsOf([margaret, grace, self], ada).get(general) ?? []
-		expect(rest).toEqual([])
+	test("lists a channel's call, the user first, then in the order people joined", () => {
+		const call = callsOf([margaret, grace, self], ada).get(general)
 		expect(call).toMatchObject({
-			provider: "livekit",
 			title: "You, Grace, Margaret",
 			description: "In the voice call: Ada Hopper, Grace Hopper, Margaret Hopper",
 			includesSelf: true,
@@ -76,25 +73,13 @@ describe("callsOf", () => {
 	})
 
 	test("a call the user is not in names nobody You", () => {
-		expect(callsOf([grace], ada).get(general)).toMatchObject([{ title: "Grace", includesSelf: false }])
-	})
-
-	test("people on different providers do not hear each other: a row each, named for its provider", () => {
-		const calls = callsOf([grace, alan, occupant(4, "Margaret", { provider: "realtimekit" })], ada)
-		expect(calls.get(general)).toMatchObject([
-			{
-				provider: "livekit",
-				title: "LiveKit · Grace, Alan",
-				description: "In the voice call on LiveKit: Grace Hopper, Alan Hopper",
-			},
-			{ provider: "realtimekit", title: "RealtimeKit · Margaret" },
-		])
+		expect(callsOf([grace], ada).get(general)).toMatchObject({ title: "Grace", includesSelf: false })
 	})
 
 	test("keeps each channel's call apart, and has nothing for a channel without one", () => {
 		const calls = callsOf([grace, occupant(3, "Alan", { channelId: design })], ada)
-		expect(calls.get(general)).toMatchObject([{ title: "Grace" }])
-		expect(calls.get(design)).toMatchObject([{ title: "Alan" }])
+		expect(calls.get(general)).toMatchObject({ title: "Grace" })
+		expect(calls.get(design)).toMatchObject({ title: "Alan" })
 		expect(calls.get(dm)).toBeUndefined()
 	})
 
@@ -103,7 +88,7 @@ describe("callsOf", () => {
 			[occupant(2, "", { lastName: "Hopper" }), occupant(3, "", { lastName: "" })],
 			ada,
 		)
-		expect(calls.get(general)).toMatchObject([{ title: "Hopper, Someone" }])
+		expect(calls.get(general)).toMatchObject({ title: "Hopper, Someone" })
 	})
 })
 
@@ -161,13 +146,10 @@ describe("a call in the sidebar", () => {
 		expect(s.get(inside(row, "hz:avatarStack")).props?.["overflow"]).toBe(2)
 	})
 
-	test("Join enters the call on the provider its people are on", () => {
-		const s = scene({
-			entries: [entry(general, "general")],
-			voice: [occupant(2, "Grace", { provider: "realtimekit" })],
-		})
+	test("Join enters the channel's call", () => {
+		const s = scene({ entries: [entry(general, "general")], voice: [grace] })
 		s.fire(joinButton(item("Grace")), "press").expectExact(
-			JoinVoice.make({ channelId: general, provider: "realtimekit", name: "general" }),
+			JoinVoice.make({ channelId: general, name: "general" }),
 		)
 		s.resolve(JoinVoice, Component.noop)
 		// Joining is not opening the channel.
@@ -178,15 +160,19 @@ describe("a call in the sidebar", () => {
 		const s = scene({
 			entries: [entry(general, "general")],
 			voice: [self, grace],
-			ownCall: { channelId: general, provider: "livekit" },
+			ownCallChannelId: general,
 		})
 		s.expect(joinButton(item("You, Grace"))).toBeAbsent()
 	})
 
 	test("listed in a call this page is not in (a reload left it): it can be joined again", () => {
-		const s = scene({ entries: [entry(general, "general")], voice: [self, grace], ownCall: null })
+		const s = scene({
+			entries: [entry(general, "general")],
+			voice: [self, grace],
+			ownCallChannelId: null,
+		})
 		s.fire(joinButton(item("You, Grace")), "press").expectExact(
-			JoinVoice.make({ channelId: general, provider: "livekit", name: "general" }),
+			JoinVoice.make({ channelId: general, name: "general" }),
 		)
 	})
 
@@ -196,17 +182,14 @@ describe("a call in the sidebar", () => {
 		s.expect(joinButton(item("Grace"))).toBeAbsent()
 	})
 
-	test("two providers in one channel: a row each, each joining its own", () => {
+	test("a call in another channel than this page's can be joined", () => {
 		const s = scene({
-			entries: [entry(general, "general")],
-			voice: [grace, occupant(3, "Alan", { provider: "realtimekit" })],
+			entries: [entry(general, "general"), entry(design, "design")],
+			voice: [grace, occupant(3, "Alan", { channelId: design })],
+			ownCallChannelId: design,
 		})
-		expect(titlesOf(s).slice(2)).toEqual(["general", "LiveKit · Grace", "RealtimeKit · Alan"])
-		expect(s.get(item("LiveKit · Grace")).props?.["nested"]).toBe("middle")
-		expect(s.get(item("RealtimeKit · Alan")).props?.["nested"]).toBe("last")
-		s.fire(joinButton(item("RealtimeKit · Alan")), "press").expectExact(
-			JoinVoice.make({ channelId: general, provider: "realtimekit", name: "general" }),
-		)
+		s.expect(joinButton(item("Alan"))).toBeAbsent()
+		s.expect(joinButton(item("Grace"))).toExist()
 	})
 
 	test("the call sits above the channel's threads, and a thread's own call is a mark on its row", () => {
@@ -244,7 +227,7 @@ describe("a call in the sidebar", () => {
 		})
 		expect(titlesOf(s).slice(2)).toEqual(["Grace Hopper", "Grace"])
 		s.fire(joinButton(item("Grace")), "press").expectExact(
-			JoinVoice.make({ channelId: dm, provider: "livekit", name: "Grace Hopper" }),
+			JoinVoice.make({ channelId: dm, name: "Grace Hopper" }),
 		)
 	})
 

@@ -50,7 +50,7 @@ const TEST_CONFIG = {
 	API_BASE_URL: "http://localhost:3003",
 	FRONTEND_URL: "http://localhost:3100",
 	IS_DEV: "true",
-	// LiveKit configured, RealtimeKit not (`voice.join`).
+	// LiveKit's keys (`voice.join`).
 	LIVEKIT_URL: "wss://livekit.test",
 	LIVEKIT_API_KEY: "lk-key",
 	LIVEKIT_API_SECRET: "lk-secret",
@@ -140,14 +140,11 @@ export interface TestObjectsOptions {
 	readonly migrations?: Partial<Record<ObjectTarget["kind"], ReadonlyArray<StoreMigration>>>
 	/** APNs configured (default true): the fake records pushes. */
 	readonly apns?: boolean
-	/** Config over the defaults (`TEST_CONFIG`), e.g. a provider's keys. */
-	readonly config?: Readonly<Record<string, string>>
 }
 
 export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 	Effect.gen(function* () {
 		const scope = yield* Scope.Scope
-		const config = { ...TEST_CONFIG, ...options.config }
 		const directoryDatabase = yield* Layer.build(layerMemory)
 		const directory = yield* Layer.build(
 			Directory.layerDatabase.pipe(Layer.provide(Layer.succeedContext(directoryDatabase))),
@@ -271,7 +268,7 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 		})
 		const htmlRenders = HtmlRenders.layer.pipe(
 			Layer.provide(htmlRenderStore),
-			Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(config))),
+			Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(TEST_CONFIG))),
 			Layer.orDie,
 		)
 		const exportFiles = new Map<string, string>()
@@ -302,9 +299,9 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 			OrgExportStore.layerMemory(exportFiles),
 			// Logs links (IS_DEV) instead of sending.
 			InviteMailer.layerLog.pipe(
-				Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(config))),
+				Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(TEST_CONFIG))),
 			),
-			ConfigProvider.layer(ConfigProvider.fromUnknown(config)),
+			ConfigProvider.layer(ConfigProvider.fromUnknown(TEST_CONFIG)),
 		)
 
 		const create = (

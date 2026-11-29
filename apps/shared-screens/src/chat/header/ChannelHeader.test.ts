@@ -13,8 +13,8 @@ import {
 	type ChannelHeaderModel,
 	FollowThread,
 	liveCallLabel,
+	startCallHint,
 	UnhideConversation,
-	voiceEntries,
 	WriteNotificationChoice,
 } from "./ChannelHeader"
 import { bellLabelOf, dmTitleOf, type HeaderChannel, type HeaderMember, inheritedLevelOf } from "./model"
@@ -261,21 +261,21 @@ describe("header rules", () => {
 })
 
 describe("the header's voice call", () => {
-	const startCall = byProp("menu", "label", "Start voice call")
+	const startCall = button("Start voice call")
 	const inCall = (overrides: Partial<VoiceCallGlance> = {}): VoiceCallGlance => ({
 		channelId,
 		name: "general",
-		provider: "realtimekit",
 		phase: "Connected",
 		people: 3,
 		...overrides,
 	})
 
-	test("with no call, the phone button starts one on the provider picked", () => {
+	test("with no call, the phone button starts one in this channel", () => {
 		const s = start(model())
-		expect(s.get(startCall).props?.["entries"]).toEqual(voiceEntries(null))
-		s.fire(startCall, "select", { id: "realtimekit" })
-			.expectExact(JoinVoice.make({ channelId, provider: "realtimekit", name: "general" }))
+		expect(s.get(startCall).props).toMatchObject({ icon: "phone", iconOnly: true, variant: "ghost" })
+		s.expect(byProp("tooltip", "label", "Start voice call")).toExist()
+		s.fire(startCall, "press")
+			.expectExact(JoinVoice.make({ channelId, name: "general" }))
 			.resolve(JoinVoice, Component.noop)
 	})
 
@@ -286,7 +286,7 @@ describe("the header's voice call", () => {
 		expect(s.get(live).props).toMatchObject({ icon: "phone", variant: "secondary" })
 		// The same call asked for again: the host shows it instead of joining twice.
 		s.fire(live, "press")
-			.expectExact(JoinVoice.make({ channelId, provider: "realtimekit", name: "general" }))
+			.expectExact(JoinVoice.make({ channelId, name: "general" }))
 			.resolve(JoinVoice, Component.noop)
 	})
 
@@ -301,13 +301,14 @@ describe("the header's voice call", () => {
 		expect(liveCallLabel(inCall({ phase: "Reconnecting" }))).toBe("Reconnecting…")
 	})
 
-	test("a call in another channel leaves the button as it was, and the menu says what starting one does", () => {
+	test("a call in another channel leaves the button as it was, and its hint says what starting one does", () => {
 		const elsewhere = inCall({ channelId: parentId, name: "engineering" })
 		const s = start(model({ voice: elsewhere }))
-		const entries = s.get(startCall).props?.["entries"]
-		expect(entries).toEqual(voiceEntries(elsewhere))
-		expect(voiceEntries(elsewhere)[0]?.subtitle).toBe("You'll leave the call in engineering.")
-		expect(voiceEntries(null)[0]?.subtitle).toBe("Pick a provider. You can switch during the call.")
+		expect(startCallHint(elsewhere)).toBe("Start voice call. You'll leave the call in engineering.")
+		s.expect(byProp("tooltip", "label", startCallHint(elsewhere))).toExist()
+		s.fire(startCall, "press")
+			.expectExact(JoinVoice.make({ channelId, name: "general" }))
+			.resolve(JoinVoice, Component.noop)
 	})
 
 	test("the host's word on the call reaches the model", () => {

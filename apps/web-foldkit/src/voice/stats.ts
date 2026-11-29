@@ -1,7 +1,7 @@
 /**
- * A call's connection numbers out of `RTCPeerConnection.getStats()`, the same for both providers so
- * they compare: round trip, jitter, loss, audio bitrate each way, the codec and the ICE route. Pure:
- * `summarize` takes the reports' entries and the last reading's counters, and the labels are text.
+ * A call's connection numbers out of `RTCPeerConnection.getStats()`: round trip, jitter, loss, audio
+ * bitrate each way, the codec and the ICE route. Pure: `summarize` takes the reports' entries and the
+ * last reading's counters, and the labels are text.
  */
 import { Match, Option, Schema } from "effect"
 import { CandidateKind, type VoiceCodec, type VoiceRoute, type VoiceStats } from "./protocol"
@@ -224,10 +224,7 @@ export const summarize = (
 
 // RATINGS
 
-/**
- * How a number reads for speech, the same for both providers so they compare. A null is a number
- * the browser has not reported.
- */
+/** How a number reads for speech. A null is a number the browser has not reported. */
 export type Rating = "good" | "okay" | "poor"
 
 const rate = (value: number | null, okayFrom: number, poorFrom: number): Rating | null =>

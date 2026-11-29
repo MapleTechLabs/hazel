@@ -8,8 +8,8 @@
  * is centred over a line on how the others get in.
  *
  * Under the tiles is the connection in one line (a word for how it is, then its numbers), read
- * while the view is open, so the two providers can be told apart at a glance; the panel's popover
- * has every number. The call's buttons close the view; the mic has the focus when it opens.
+ * while the view is open; the panel's popover has every number. The call's buttons close the view;
+ * the mic has the focus when it opens.
  */
 import { UiSchema } from "@effect/ui"
 import type { Content } from "@hazel/ui/vocabulary/index"
@@ -22,13 +22,12 @@ import {
 	soundHint,
 	statsLine,
 	statusLabel,
-	switchButton,
 	toggleButtons,
 	verdict,
 	volumePercent,
 } from "./parts"
 import { MAX_PEER_VOLUME, type VoicePeer } from "./protocol"
-import { type PeerSetting, PROVIDER_LABEL, settingOf, VoiceCall, VoiceCallMessage } from "./VoiceCall"
+import { type PeerSetting, settingOf, VoiceCall, VoiceCallMessage } from "./VoiceCall"
 
 export const VoiceStageMessage = UiSchema.TaggedEnum({
 	Dismissed: {},
@@ -44,7 +43,6 @@ export const VoiceStageMessage = UiSchema.TaggedEnum({
 	PressedMute: {},
 	PressedDeafen: {},
 	PressedLeave: {},
-	PressedSwitchProvider: {},
 })
 export type VoiceStageMessage = typeof VoiceStageMessage.Type
 
@@ -55,7 +53,6 @@ const actions: CallActions<VoiceStageMessage> = {
 	mute: M.PressedMute(),
 	deafen: M.PressedDeafen(),
 	leave: M.PressedLeave(),
-	switchProvider: M.PressedSwitchProvider(),
 }
 
 /** The volumes a right click offers, in percent; the slider has every step between. */
@@ -258,7 +255,7 @@ const CLOSED = { volumeFor: null, devicesFor: null }
 export const VoiceStage = Hazel.component({
 	name: "VoiceStage",
 	// The view is mounted once and outlives every call, so each popover is open for one call (its
-	// session): a call the provider ended leaves nothing open on the next, and no mic metered.
+	// session): a call that ended on its own leaves nothing open on the next, and no mic metered.
 	model: Schema.Struct({
 		/** The peer whose volume popover is open, on which call. */
 		volumeFor: Schema.NullOr(Schema.Struct({ session: Schema.Finite, peerId: Schema.String })),
@@ -299,7 +296,6 @@ export const VoiceStage = Hazel.component({
 			PressedMute: () => $.send(VoiceCall, VoiceCallMessage.PressedMute()),
 			PressedDeafen: () => $.send(VoiceCall, VoiceCallMessage.PressedDeafen()),
 			PressedLeave: () => $.set(CLOSED).send(VoiceCall, VoiceCallMessage.PressedLeave()),
-			PressedSwitchProvider: () => $.send(VoiceCall, VoiceCallMessage.PressedSwitchProvider()),
 		}),
 	view: (h, model) => {
 		const voice = h.reads.voice
@@ -328,7 +324,7 @@ export const VoiceStage = Hazel.component({
 		return h.dialog
 			.open(voice.isStageOpen)
 			.title(call.name)
-			.description(soundHint(call) ?? `${PROVIDER_LABEL[call.provider]} · ${statusLabel(call)}`)
+			.description(soundHint(call) ?? statusLabel(call))
 			.size("large")
 			.on("dismiss", M.Dismissed())
 			.children(
@@ -392,7 +388,6 @@ export const VoiceStage = Hazel.component({
 							onPickInput: (deviceId) => M.PickedInput({ deviceId }),
 							onPickOutput: (deviceId) => M.PickedOutput({ deviceId }),
 						}),
-						switchButton(h, buttons),
 						leaveButton(h, buttons),
 						h.spacer,
 					),

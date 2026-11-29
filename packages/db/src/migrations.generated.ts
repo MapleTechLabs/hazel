@@ -413,7 +413,7 @@ export const generatedMigrations: Record<StoreName, ReadonlyArray<StoreMigration
 		{
 			id: "0020_voice_participants",
 			statements: [
-				'CREATE TABLE IF NOT EXISTS "voice_participants" (\n\t"id" text PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4))) || \'-\' || lower(hex(randomblob(2))) || \'-4\' || substr(lower(hex(randomblob(2))), 2) || \'-\' || substr(\'89ab\', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || \'-\' || lower(hex(randomblob(6)))),\n\t"channelId" text NOT NULL,\n\t"userId" text NOT NULL,\n\t"provider" text NOT NULL,\n\t"joinedAt" text NOT NULL\n)',
+				"CREATE TABLE IF NOT EXISTS \"voice_participants\" (\n\t\"id\" text PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6)))),\n\t\"channelId\" text NOT NULL,\n\t\"userId\" text NOT NULL,\n\t\"joinedAt\" text NOT NULL\n)",
 				'CREATE UNIQUE INDEX IF NOT EXISTS "voice_participants_channel_user_unique" ON "voice_participants" ("channelId", "userId")',
 			],
 		},
@@ -489,7 +489,7 @@ export const generatedMigrations: Record<StoreName, ReadonlyArray<StoreMigration
 		{
 			id: "0005_voice_participants",
 			statements: [
-				'CREATE TABLE IF NOT EXISTS "voice_sessions" (\n\t"userId" text PRIMARY KEY NOT NULL,\n\t"provider" text NOT NULL,\n\t"clientId" text NOT NULL,\n\t"joinedAt" text NOT NULL,\n\t"lastSeenAt" text NOT NULL\n)',
+				'CREATE TABLE IF NOT EXISTS "voice_sessions" (\n\t"userId" text PRIMARY KEY NOT NULL,\n\t"clientId" text NOT NULL,\n\t"joinedAt" text NOT NULL,\n\t"lastSeenAt" text NOT NULL\n)',
 				'CREATE INDEX IF NOT EXISTS "voice_sessions_last_seen_idx" ON "voice_sessions" ("lastSeenAt")',
 			],
 		},

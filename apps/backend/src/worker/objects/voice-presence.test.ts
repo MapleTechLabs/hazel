@@ -129,20 +129,12 @@ const makeWorld = Effect.gen(function* () {
 	return { objects, org, channel, ada: ada!, abe: abe!, outsider: outsider! }
 })
 
-const beat = (
-	channel: Channel,
-	as: UserId,
-	options: { provider?: "livekit" | "realtimekit"; clientId?: string; channelId?: ChannelId } = {},
-) =>
+const beat = (channel: Channel, as: UserId, options: { clientId?: string; channelId?: ChannelId } = {}) =>
 	call(
 		channel.object,
 		channel.id,
 		"voice.heartbeat",
-		{
-			channelId: options.channelId ?? channel.id,
-			provider: options.provider ?? "livekit",
-			clientId: options.clientId ?? "tab-1",
-		},
+		{ channelId: options.channelId ?? channel.id, clientId: options.clientId ?? "tab-1" },
 		as,
 	)
 
@@ -150,15 +142,15 @@ const leave = (channel: Channel, as: UserId, clientId = "tab-1", channelId: Chan
 	call(channel.object, channel.id, "voice.leave", { channelId, clientId }, as)
 
 const sessionsOf = (channel: Channel) =>
-	rows<{ userId: string; provider: string; clientId: string }>(
+	rows<{ userId: string; clientId: string }>(
 		channel.object,
-		`SELECT userId, provider, clientId FROM voice_sessions ORDER BY joinedAt, userId`,
+		`SELECT userId, clientId FROM voice_sessions ORDER BY joinedAt, userId`,
 	)
 
 const participantsOf = (org: Org, channelId: ChannelId) =>
-	rows<{ userId: string; provider: string }>(
+	rows<{ userId: string }>(
 		org.object,
-		`SELECT userId, provider FROM voice_participants WHERE channelId = ? ORDER BY joinedAt, userId`,
+		`SELECT userId FROM voice_participants WHERE channelId = ? ORDER BY joinedAt, userId`,
 		channelId,
 	)
 
@@ -192,8 +184,8 @@ describe("voice call presence", () => {
 				const { objects, org, channel, ada } = yield* makeWorld
 
 				ok(yield* beat(channel, ada))
-				expect(sessionsOf(channel)).toEqual([{ userId: ada, provider: "livekit", clientId: "tab-1" }])
-				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada, provider: "livekit" }])
+				expect(sessionsOf(channel)).toEqual([{ userId: ada, clientId: "tab-1" }])
+				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada }])
 				expect(publishedTo(objects, org)).toBe(1)
 				// Its expiry is armed.
 				expect(channel.object.storage.alarm()).not.toBeNull()
@@ -210,13 +202,13 @@ describe("voice call presence", () => {
 				expect(session!.lastSeenAt > "2000-01-02").toBe(true)
 				expect(publishedTo(objects, org)).toBe(1)
 
-				// The other provider: same row, the org's copy follows, `joinedAt` stays.
-				ok(yield* beat(channel, ada, { provider: "realtimekit" }))
-				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada, provider: "realtimekit" }])
+				// Another tab of theirs: the same row and `joinedAt`, now that client's, and no news for the org.
+				ok(yield* beat(channel, ada, { clientId: "tab-2" }))
+				expect(sessionsOf(channel)).toEqual([{ userId: ada, clientId: "tab-2" }])
 				expect(
 					rows<{ joinedAt: string }>(channel.object, `SELECT joinedAt FROM voice_sessions`),
 				).toEqual([{ joinedAt: session!.joinedAt }])
-				expect(publishedTo(objects, org)).toBe(2)
+				expect(publishedTo(objects, org)).toBe(1)
 			}),
 		))
 
@@ -228,7 +220,7 @@ describe("voice call presence", () => {
 				// A second tab took the call over; the first one's goodbye leaves it listed.
 				ok(yield* beat(channel, ada, { clientId: "tab-2" }))
 				ok(yield* leave(channel, ada, "tab-1"))
-				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada, provider: "livekit" }])
+				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada }])
 
 				ok(yield* leave(channel, ada, "tab-2"))
 				expect(sessionsOf(channel)).toEqual([])
@@ -284,9 +276,7 @@ describe("voice call presence", () => {
 
 				ok(yield* beat(channel, ada))
 				const joined = sentTo(adaSocket)
-				expect(joined.upserts).toMatchObject([
-					{ channelId: channel.id, userId: ada, provider: "livekit" },
-				])
+				expect(joined.upserts).toMatchObject([{ channelId: channel.id, userId: ada }])
 				expect(joined.deletes).toEqual([])
 				// Abe does not see the channel. A socket is told a changed row it may not see is gone
 				// (it cannot be told apart from one it held), by key: the row's own id, which names
@@ -341,7 +331,7 @@ describe("voice call presence", () => {
 					),
 				)
 				expect(sessionsOf(channel).map((row) => row.userId)).toEqual([ada])
-				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada, provider: "livekit" }])
+				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada }])
 			}),
 		))
 
@@ -384,26 +374,21 @@ describe("voice call presence", () => {
 
 				// Bea joins naming her org's mount: the api routes it to the host channel's object.
 				ok(yield* beat(host, bea!, { channelId: guestChannelId, clientId: "bea-tab" }))
-				ok(yield* beat(host, ada, { provider: "realtimekit" }))
-				const everyone = [
-					{ userId: bea, provider: "livekit" },
-					{ userId: ada, provider: "realtimekit" },
-				]
+
+				// Bea sees Ada join on her org's socket; Bob (in Beta, not in the mount) does not.
+				const beaSocket = yield* connected(b.object, bea!)
+				const bobSocket = yield* connected(b.object, bob!)
+				ok(yield* beat(host, ada))
+				expect(sentTo(beaSocket).upserts).toMatchObject([{ channelId: guestChannelId, userId: ada }])
+				expect(sentTo(bobSocket).upserts).toEqual([])
+
+				const everyone = [{ userId: bea }, { userId: ada }]
 				// One call: the host org lists it under the host channel, the guest org under its mount.
 				expect(participantsOf(a, host.id)).toEqual(everyone)
 				expect(participantsOf(b, guestChannelId)).toEqual(everyone)
 				expect(participantsOf(b, host.id)).toEqual([])
-
-				// Bea sees it on her org's socket; Bob (in Beta, not in the mount) does not.
-				const beaSocket = yield* connected(b.object, bea!)
-				const bobSocket = yield* connected(b.object, bob!)
-				ok(yield* beat(host, ada, { provider: "livekit" }))
-				expect(sentTo(beaSocket).upserts).toMatchObject([
-					{ channelId: guestChannelId, userId: ada, provider: "livekit" },
-				])
-				expect(sentTo(bobSocket).upserts).toEqual([])
 				ok(yield* leave(host, ada))
-				expect(participantsOf(b, guestChannelId)).toEqual([{ userId: bea, provider: "livekit" }])
+				expect(participantsOf(b, guestChannelId)).toEqual([{ userId: bea }])
 
 				// Beta leaves the conversation: its copy of the call goes with the mount.
 				const [conversation] = rows<{ id: string }>(a.object, `SELECT id FROM connect_conversations`)
@@ -469,7 +454,7 @@ describe("voice call presence", () => {
 						payload: {
 							conversationId: mount!.conversationId,
 							channelId: mount!.channelId,
-							participants: [{ userId: ada, provider: "livekit", joinedAt: 1 }],
+							participants: [{ userId: ada, joinedAt: 1 }],
 						},
 						key,
 						sender,
@@ -482,7 +467,7 @@ describe("voice call presence", () => {
 				})
 				expect(participantsOf(b, mount!.channelId)).toEqual([])
 				expect((yield* from({ kind: "org", id: a.id }, "k2"))._tag).toBe("Applied")
-				expect(participantsOf(b, mount!.channelId)).toEqual([{ userId: ada, provider: "livekit" }])
+				expect(participantsOf(b, mount!.channelId)).toEqual([{ userId: ada }])
 
 				// The mount ends; a list the host sent before it heard is taken and changes nothing.
 				ok(
@@ -504,7 +489,7 @@ describe("voice call presence", () => {
 		run(
 			Effect.gen(function* () {
 				const { org, channel, ada } = yield* makeWorld
-				const payload = { participants: [{ userId: ada, provider: "livekit", joinedAt: 1 }] }
+				const payload = { participants: [{ userId: ada, joinedAt: 1 }] }
 				const from = (sender: { kind: "channel" | "org"; id: string }, key: string) =>
 					org.object.applyEffect({
 						objectId: org.id,
@@ -524,7 +509,7 @@ describe("voice call presence", () => {
 				})
 				expect(participantsOf(org, channel.id)).toEqual([])
 				expect((yield* from({ kind: "channel", id: channel.id }, "k3"))._tag).toBe("Applied")
-				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada, provider: "livekit" }])
+				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada }])
 			}),
 		))
 })

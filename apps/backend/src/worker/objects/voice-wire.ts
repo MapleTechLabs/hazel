@@ -7,17 +7,12 @@
  * - `org.setConnectVoiceParticipants`: a Connect host org passes a host channel's list to each
  *   guest org, under the guest's mounted channel id.
  */
-import { VoiceProvider } from "@hazel/domain/rpc"
 import { ChannelId, ConnectConversationId, UserId } from "@hazel/schema"
 import { Schema } from "effect"
 import { defineEffect } from "./effects/registry"
 
-/** Someone in the call: the provider they are on and when they joined (epoch ms). */
-export const VoiceParticipantWire = Schema.Struct({
-	userId: UserId,
-	provider: VoiceProvider,
-	joinedAt: Schema.Finite,
-})
+/** Someone in the call, and when they joined (epoch ms). */
+export const VoiceParticipantWire = Schema.Struct({ userId: UserId, joinedAt: Schema.Finite })
 export type VoiceParticipantWire = typeof VoiceParticipantWire.Type
 
 /** The call of the sending channel: the org takes the channel from the sender, never the payload. */

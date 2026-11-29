@@ -9,10 +9,9 @@
  */
 import { Component, Renderer } from "@effect/ui"
 import { Html } from "@effect/ui/html"
-import { LiveKitCredentials } from "@hazel/domain/rpc"
 import { AppRequest, ShowToast } from "@hazel/shared-screens/app/requests"
 import { VoiceCallGlance, VoicePresence } from "@hazel/shared-screens/app/voice"
-import { liveCallLabel, voiceEntries } from "@hazel/shared-screens/chat/header/ChannelHeader"
+import { liveCallLabel, startCallHint } from "@hazel/shared-screens/chat/header/ChannelHeader"
 import { ChannelId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import * as WebHost from "@hazel/ui/web/host"
@@ -38,6 +37,7 @@ const inBrowser = typeof navigator !== "undefined" && /Chrome|HeadlessChrome/.te
 const shotsDir: string | undefined = import.meta.env.VITE_VOICE_SHOTS
 
 const channelId = ChannelId.make("00000000-0000-4000-8000-000000000001")
+const otherChannelId = ChannelId.make("00000000-0000-4000-8000-000000000002")
 
 const peer = (id: string, name: string, state: Partial<VoicePeer> = {}): VoicePeer => ({
 	id,
@@ -128,11 +128,7 @@ const fixtureLayer = (script: Script) =>
 				Effect.succeed(
 					VoiceCallMessage.SucceededCredentials({
 						session,
-						credentials: new LiveKitCredentials({
-							url: "wss://fixture",
-							token: "t",
-							roomName: "r",
-						}),
+						credentials: { url: "wss://fixture", token: "t", roomName: "r" },
 					}),
 				),
 			),
@@ -148,7 +144,7 @@ const fixtureLayer = (script: Script) =>
 		PlayVoiceCue.toLayer(Effect.succeed(() => Effect.succeed(Component.noop))),
 		ReportVoicePresence.layer,
 		Layer.succeed(VoiceAnnouncer, {
-			here: ({ provider }) => Effect.sync(() => void script.announced.push(`here ${provider}`)),
+			here: () => Effect.sync(() => void script.announced.push("here")),
 			gone: () => Effect.sync(() => void script.announced.push("gone")),
 		}),
 		ShowToast.toLayer(Effect.succeed(() => Effect.succeed(Component.noop))),
@@ -204,11 +200,6 @@ const Fixture = Html.component({
 
 const settle = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms))
 const button = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
-/** A button by the words on it (one that is not icon only). */
-const labelled = (text: string) =>
-	Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
-		(found) => found.textContent?.trim() === text,
-	)
 const press = async (name: string) => {
 	const found = button(name)
 	if (found === null) throw new Error(`no button "${name}"`)
@@ -269,7 +260,7 @@ const inCall = async (options: {
 	await settle()
 	publish({
 		_tag: "AppRequest",
-		request: AppRequest.JoinVoice({ channelId, provider: "livekit", name: options.name ?? "general" }),
+		request: AppRequest.JoinVoice({ channelId, name: options.name ?? "general" }),
 	})
 	await settle()
 	if (options.connect === false) return script
@@ -277,6 +268,15 @@ const inCall = async (options: {
 	script.emit({ _tag: "ChangedQuality", quality: "excellent" })
 	await settle()
 	return script
+}
+
+/** Asked to join another channel's call while in this one's. */
+const joinOther = async () => {
+	publish({
+		_tag: "AppRequest",
+		request: AppRequest.JoinVoice({ channelId: otherChannelId, name: "design" }),
+	})
+	await settle()
 }
 
 const shoot = async (name: string) => {
@@ -290,7 +290,7 @@ describe.runIf(inBrowser)("the call's panel", () => {
 	it("shows the call in the sidebar, and its toggles say what they are", async () => {
 		const script = await inCall({ phone: false, peers: four })
 		expect(document.body.textContent).toContain("Connected")
-		expect(document.body.textContent).toContain("LiveKit")
+		expect(document.body.textContent).toContain("general")
 		expect(
 			document.querySelector('a[href="/hazel/chat/00000000-0000-4000-8000-000000000001"]'),
 		).not.toBeNull()
@@ -341,9 +341,9 @@ describe.runIf(inBrowser)("the call's panel", () => {
 	it("tells the server who is in the call while it is connected, and when it is over", async () => {
 		const script = await inCall({ phone: false, peers: four })
 		// Not while joining: once connected, at once.
-		expect(script.announced).toEqual(["here livekit"])
+		expect(script.announced).toEqual(["here"])
 		await press("Leave call")
-		expect(script.announced).toEqual(["here livekit", "gone"])
+		expect(script.announced).toEqual(["here", "gone"])
 	})
 
 	it("takes no room once the call is over", async () => {
@@ -372,7 +372,8 @@ describe.runIf(inBrowser)("the call's panel", () => {
 		expect(document.body.textContent).toContain("↑ 32 kbps · ↓ 58 kbps")
 		expect(document.body.textContent).toContain("Opus · 48 kHz · mono · FEC · DTX")
 		expect(document.body.textContent).toContain("Direct (STUN) · UDP")
-		expect(document.body.textContent).toContain("LiveKit rates it")
+		// LiveKit's own rating, in words.
+		expect(document.body.textContent).toContain("SignalExcellent")
 		script.emit({ _tag: "SampledStats", stats: { ...reading, lossInPercent: 7.5 } })
 		await settle()
 		expect(document.querySelector("[data-hz=popover] [data-hz=text][data-dot]")?.textContent).toBe("Poor")
@@ -448,20 +449,15 @@ describe.runIf(inBrowser)("the call's panel", () => {
 		expect(document.body.textContent).not.toContain("Input level")
 	})
 
-	it("switches provider from the connection's numbers, which stay open, keeping the mic's state", async () => {
+	it("joins another channel's call in this one's place, keeping the mic's state", async () => {
 		const script = await inCall({ phone: false, peers: four })
 		await press("Mute")
-		await press("Connection")
-		labelled("Switch to RealtimeKit")?.click()
-		await settle()
+		await joinOther()
 		expect(script.sessions).toBe(2)
 		expect(document.body.textContent).toContain("Connecting…")
-		// Still open, on the new call: the two providers are compared from here.
-		expect(labelled("Switch to LiveKit")).toBeDefined()
-		expect(script.controls.at(-1)).not.toEqual({ _tag: "SetSampling", enabled: false })
+		expect(document.body.textContent).toContain("design")
 		script.emit({ _tag: "Connected", peers: [{ ...ada, isMuted: true }] })
 		await settle()
-		expect(script.controls.at(-1)).toEqual({ _tag: "SetSampling", enabled: true })
 		expect(button("Unmute")?.getAttribute("aria-pressed")).toBe("true")
 		expect(script.controls.filter((control) => control._tag === "SetMuted").at(-1)).toEqual({
 			_tag: "SetMuted",
@@ -547,10 +543,10 @@ describe.runIf(inBrowser)("the call view", () => {
 		inStage("Audio settings")?.click()
 		await settle()
 		expect(script.meters).toBe(1)
-		// From the keyboard, so nothing was pressed outside the popover to dismiss it first. The
-		// call view stays open over the new call, and its tiles are drawn again once it connects.
-		inStage("Switch to RealtimeKit")?.click()
-		await settle()
+		// Another channel's call takes this one's place, with nothing pressed outside the popover to
+		// dismiss it first. The call view stays open over the new call, and its tiles are drawn again
+		// once it connects.
+		await joinOther()
 		expect(script.sessions).toBe(2)
 		script.emit({ _tag: "Connected", peers: four })
 		await settle()
@@ -607,7 +603,6 @@ describe.runIf(inBrowser)("the call at a glance", () => {
 		expect(seen.at(-1)).toEqual({
 			channelId,
 			name: "general",
-			provider: "livekit",
 			phase: "Connected",
 			people: 4,
 		})
@@ -666,7 +661,7 @@ describe.runIf(inBrowser)("on a phone", () => {
 		await press("Open call")
 		expect(document.querySelector<HTMLElement>("[data-hz=grid]")?.dataset.compact).toBe("2")
 		// Everything the bar left out is here, at a thumb's size.
-		for (const name of ["Mute", "Deafen", "Audio settings", "Switch to RealtimeKit", "Leave call"]) {
+		for (const name of ["Mute", "Deafen", "Audio settings", "Leave call"]) {
 			const box = document.querySelector(`dialog button[aria-label="${name}"]`)?.getBoundingClientRect()
 			expect(box?.width, name).toBeGreaterThanOrEqual(44)
 			expect(box?.height, name).toBeGreaterThanOrEqual(44)
@@ -700,11 +695,10 @@ const HeaderFixture = Hazel.component({
 							.iconOnly(h.props.phone)
 							.variant("secondary")
 							.size("small")
-					: h.menu
+					: h.tooltip
 							.key("voice")
-							.label("Start voice call")
-							.entries(voiceEntries(live))
-							.trigger(
+							.label(startCallHint(live))
+							.children(
 								h.button
 									.label("Start voice call")
 									.icon("phone")
@@ -752,7 +746,6 @@ const header = async (dark: boolean, call: VoiceCallGlance | null, phone = false
 const inGeneral: VoiceCallGlance = {
 	channelId,
 	name: "general",
-	provider: "livekit",
 	phase: "Connected",
 	people: 3,
 }
@@ -762,8 +755,6 @@ describe.runIf(inBrowser && shotsDir !== undefined)("shots", () => {
 		it(`header ${tag(dark)}`, async () => {
 			await header(dark, null)
 			await shoot(`header-${tag(dark)}`)
-			await press("Start voice call")
-			await shoot(`header-menu-${tag(dark)}`)
 		})
 		it(`header in call ${tag(dark)}`, async () => {
 			await header(dark, inGeneral)

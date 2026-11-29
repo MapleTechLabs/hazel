@@ -1,12 +1,12 @@
 /**
- * What a voice call says and takes, whichever provider carries it (`engine.ts`): the people in it,
- * what the session reports (`VoiceEvent`), and what the app asks of the running session over the bus
- * (`VoiceControl`). Schemas only, so the call component and its tests need no SDK.
+ * What a voice call says and takes (`engine.ts`): the people in it, what the session reports
+ * (`VoiceEvent`), and what the app asks of the running session over the bus (`VoiceControl`).
+ * Schemas only, so the call component and its tests need no SDK.
  */
 import { Schema } from "effect"
 
 export const VoicePeer = Schema.Struct({
-	/** The user id (both providers carry it as the participant's identity). */
+	/** The user id (the LiveKit participant's identity). */
 	id: Schema.String,
 	name: Schema.String,
 	avatarUrl: Schema.NullOr(Schema.String),
@@ -18,7 +18,7 @@ export const VoicePeer = Schema.Struct({
 })
 export type VoicePeer = typeof VoicePeer.Type
 
-/** How the provider rates this client's connection; `unknown` until it says. */
+/** How LiveKit rates this client's connection; `unknown` until it says. */
 export const VoiceQuality = Schema.Literals(["excellent", "good", "poor", "lost", "unknown"])
 export type VoiceQuality = typeof VoiceQuality.Type
 
@@ -73,7 +73,7 @@ export const VoiceEvent = Schema.TaggedUnion({
 	ChangedPeers: { peers: Schema.Array(VoicePeer) },
 	/** The connection dropped and the SDK is getting it back. */
 	Reconnecting: {},
-	/** The call is over from the provider's side (kicked, ended, or the network gave up). */
+	/** The call is over from LiveKit's side (kicked, ended, or the network gave up). */
 	Ended: { reason: Schema.String },
 	ChangedQuality: { quality: VoiceQuality },
 	/** A reading, every `STATS_INTERVAL_MS` while `SetSampling` is on. */

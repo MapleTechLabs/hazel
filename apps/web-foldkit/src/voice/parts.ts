@@ -24,7 +24,7 @@ import {
 	rttRating,
 	worseOf,
 } from "./stats"
-import { type Call, otherProvider, PROVIDER_LABEL } from "./VoiceCall"
+import type { Call } from "./VoiceCall"
 import { VoiceDevicePicker } from "./VoiceDevicePicker"
 
 /** The call's state in a word or two; `Sound is off` while the browser holds the call's sound back. */
@@ -43,13 +43,6 @@ export const statusLabel = (call: Pick<Call, "phase" | "isAudioBlocked">): strin
 export const soundHint = (call: Pick<Call, "phase" | "isAudioBlocked">): string | null =>
 	call.phase === "Connected" && call.isAudioBlocked ? "Click anywhere to hear the call" : null
 
-/**
- * Who carries the call and where it is: `LiveKit · general`. The provider leads, so a long channel
- * name gives way and the provider being compared is still read.
- */
-export const whereLabel = (call: Pick<Call, "name" | "provider">): string =>
-	`${PROVIDER_LABEL[call.provider]} · ${call.name}`
-
 interface Signal {
 	readonly name: IconName
 	readonly tint: TabTint
@@ -63,12 +56,12 @@ const qualitySignal = (quality: VoiceQuality): Signal =>
 		Match.when("good", () => ({ name: "signal-medium", tint: "green", label: "Good" }) as const),
 		Match.when("poor", () => ({ name: "signal-low", tint: "orange", label: "Poor" }) as const),
 		Match.when("lost", () => ({ name: "signal-low", tint: "red", label: "Lost" }) as const),
-		// Connected, and the provider has not rated the connection yet.
+		// Connected, and LiveKit has not rated the connection yet.
 		Match.when("unknown", () => ({ name: "signal", tint: "gray", label: "Not rated yet" }) as const),
 		Match.exhaustive,
 	)
 
-/** The signal bars for the call's phase, tinted by how the provider rates the connection. */
+/** The signal bars for the call's phase, tinted by how LiveKit rates the connection. */
 export const signalOf = (call: Pick<Call, "phase" | "quality">): Signal =>
 	Match.value(call.phase).pipe(
 		Match.when("Joining", () => ({ name: "signal-low", tint: "muted", label: "Connecting" }) as const),
@@ -88,7 +81,6 @@ export interface CallActions<Msg> {
 	readonly mute: Msg
 	readonly deafen: Msg
 	readonly leave: Msg
-	readonly switchProvider: Msg
 }
 
 interface CallButtonsInput<Msg> {
@@ -141,19 +133,6 @@ export const toggleButtons = <Msg>(
 			.on("press", on.deafen),
 	]
 }
-
-export const switchLabel = (call: Pick<Call, "provider">) =>
-	`Switch to ${PROVIDER_LABEL[otherProvider(call.provider)]}`
-
-export const switchButton = <Msg>(h: Hazel.H<Msg>, { call, size, on }: CallButtonsInput<Msg>) =>
-	h.button
-		.key("switch")
-		.label(switchLabel(call))
-		.icon("swap")
-		.iconOnly()
-		.variant("ghost")
-		.size(size)
-		.on("press", on.switchProvider)
 
 /**
  * Hanging up. `quiet` beside the other small buttons of the sidebar's panel and a phone's bar, where
@@ -235,8 +214,8 @@ const valueTone = (rating: Rating | null): TextTone =>
 	rating === null || rating === "good" ? "default" : ratingTone(rating)
 
 /**
- * The connection in one word, before its numbers: `Good`, `Okay` or `Poor` with a dot in its tone,
- * rated the same way on both providers (`stats.ts`). Before the first reading it says so.
+ * The connection in one word, before its numbers: `Good`, `Okay` or `Poor` with a dot in its tone
+ * (`stats.ts`). Before the first reading it says so.
  */
 export const verdict = <Msg>(h: Hazel.H<Msg>, stats: VoiceStats | null) => {
 	const rating = overallRating(stats)
@@ -263,10 +242,7 @@ const bitrateBothLabel = (stats: VoiceStats | null) =>
  * The connection's numbers, a row each; `stats` null is before the first reading. A number that is
  * not fine is in its rating's ink, so the row to look at stands out.
  */
-export const statsRows = <Msg>(
-	h: Hazel.H<Msg>,
-	call: Pick<Call, "stats" | "phase" | "quality" | "provider">,
-) => {
+export const statsRows = <Msg>(h: Hazel.H<Msg>, call: Pick<Call, "stats" | "phase" | "quality">) => {
 	const stats = call.stats
 	const row = (key: string, label: string, value: string, rating: Rating | null = null) =>
 		h.property
@@ -292,13 +268,13 @@ export const statsRows = <Msg>(
 		row("bitrate", "Bitrate", bitrateBothLabel(stats)),
 		row("codec", "Codec", codecLabel(stats?.codec ?? null)),
 		row("route", "Route", routeLabel(stats?.route ?? null)),
-		// The provider's own word on the connection, which tints the signal glyph.
-		row("rated", `${PROVIDER_LABEL[call.provider]} rates it`, signalOf(call).label),
+		// LiveKit's own word on the connection, which tints the signal glyph.
+		row("signal", "Signal", signalOf(call).label),
 		note === null ? null : h.text.key("note").role("caption").tone("warning").children(note),
 	]
 }
 
-/** The numbers that tell two providers apart at a glance, after the verdict under the call view. */
+/** The connection's main numbers in one line, after the verdict under the call view. */
 export const statsLine = (stats: VoiceStats | null): string =>
 	stats === null
 		? ""

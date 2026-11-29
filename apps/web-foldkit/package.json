@@ -11,7 +11,6 @@
 		"build:desktop": "bash ./scripts/build-desktop.sh"
 	},
 	"dependencies": {
-		"@cloudflare/realtimekit": "2.1.0",
 		"@effect/platform-browser": "catalog:effect",
 		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@4d6d7ec",
 		"@fontsource/inter": "^5.3.0",

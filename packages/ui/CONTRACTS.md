@@ -43,7 +43,7 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
     `aria-pressed` while off too, whatever its variant: a call's mute and deafen); `grid` `compact`
     (`1`, `2`: its columns on the compact size class, a call's participant tiles on a phone); and the
     icons `microphone`, `microphone-off`, `headphones`, `headphones-off`, `phone-down`, `signal`,
-    `signal-medium`, `signal-low`, `swap`. Their fixtures wait on the iOS lanes (`pending`); the icons
+    `signal-medium`, `signal-low`. Their fixtures wait on the iOS lanes (`pending`); the icons
     are in HazelUI's resources. The call UI's polish pass adds to `button`: a `ghost` `toggle` that
     is `selected` keeps the pressed fill; `destructive` draws a `ghost` in danger ink on a danger
     tint (a quiet hang up; on a toggle, an on state that is a loss: a muted mic); `autoFocus` marks

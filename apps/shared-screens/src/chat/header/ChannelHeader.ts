@@ -66,7 +66,7 @@ export const ChannelHeaderMessage = UiSchema.TaggedEnum({
 	SucceededFollowThread: {},
 	FailedFollowThread: {},
 	UpdatedVoice: { call: Schema.NullOr(VoiceCallGlance) },
-	SelectedVoiceEntry: { id: Schema.String },
+	PressedStartCall: {},
 	PressedOpenCall: {},
 })
 export type ChannelHeaderMessage = typeof ChannelHeaderMessage.Type
@@ -194,26 +194,15 @@ const titleOf = (model: ChannelHeaderModel, userId: UserId): string => {
 	return isDmType(channel.type) ? dmTitleOf(othersOf(model.members ?? [], userId)) : channel.name
 }
 
-/** What the phone button is called, and its menu's heading. */
+/** What the phone button is called. */
 const START_CALL = "Start voice call"
 
 /**
- * The phone button's menu: who carries the call, one entry per provider while the two are compared.
- * Starting one while in another channel's call leaves that call, so the menu says which.
+ * What the phone button says on hover. Starting a call while in another channel's leaves that one,
+ * so it says which.
  */
-export const voiceEntries = (elsewhere: VoiceCallGlance | null) => [
-	{
-		title: START_CALL,
-		subtitle:
-			elsewhere === null
-				? "Pick a provider. You can switch during the call."
-				: `You'll leave the call in ${elsewhere.name}.`,
-		entries: [
-			{ id: "livekit", label: "LiveKit", icon: "phone" as const },
-			{ id: "realtimekit", label: "RealtimeKit", icon: "phone" as const },
-		],
-	},
-]
+export const startCallHint = (elsewhere: VoiceCallGlance | null): string =>
+	elsewhere === null ? START_CALL : `${START_CALL}. You'll leave the call in ${elsewhere.name}.`
 
 /** The header's word for the call the user is in here: its state, then how many are in it. */
 export const liveCallLabel = (call: VoiceCallGlance): string =>
@@ -319,23 +308,9 @@ export const ChannelHeader = Hazel.component({
 		PressedOpenCall: ($) =>
 			$.model.voice === null || $.model.voice.channelId !== $.props.channelId
 				? $.model
-				: $.run(
-						JoinVoice.make({
-							channelId: $.props.channelId,
-							provider: $.model.voice.provider,
-							name: $.model.voice.name,
-						}),
-					),
-		SelectedVoiceEntry: ($, { id }) =>
-			id === "livekit" || id === "realtimekit"
-				? $.run(
-						JoinVoice.make({
-							channelId: $.props.channelId,
-							provider: id,
-							name: titleOf($.model, $.props.userId),
-						}),
-					)
-				: $.model,
+				: $.run(JoinVoice.make({ channelId: $.props.channelId, name: $.model.voice.name })),
+		PressedStartCall: ($) =>
+			$.run(JoinVoice.make({ channelId: $.props.channelId, name: titleOf($.model, $.props.userId) })),
 	},
 	subscriptions: ({ props, model }) => {
 		const partner =
@@ -482,19 +457,18 @@ export const ChannelHeader = Hazel.component({
 						.variant("secondary")
 						.size("small")
 						.on("press", ChannelHeaderMessage.PressedOpenCall())
-				: h.menu
+				: h.tooltip
 						.key("voice")
-						.label(START_CALL)
-						.entries(voiceEntries(model.voice))
-						.trigger(
+						.label(startCallHint(model.voice))
+						.children(
 							h.button
 								.label(START_CALL)
 								.icon("phone")
 								.iconOnly()
 								.variant("ghost")
-								.size("small"),
+								.size("small")
+								.on("press", ChannelHeaderMessage.PressedStartCall()),
 						)
-						.on("select", ({ id }) => ChannelHeaderMessage.SelectedVoiceEntry({ id }))
 		const toolbar =
 			channel === null
 				? []

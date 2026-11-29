@@ -5,19 +5,15 @@
  * outlives every route, and what shows the call reads it from wherever it sits: the sidebar's panel
  * and a phone's bar (`VoicePanel.ts`), the call view (`VoiceStage.ts`). They send it what was pressed.
  *
- * A channel header's Voice menu sends `JoinVoice` (`shared-screens/src/app/requests.ts`); this reads
- * it off the bus, asks `voice.join` for the provider's credentials and runs `engine.session` while
- * the call lasts. Joining again (another channel, or the other provider) replaces the call and keeps
- * the mic, deafen and volume choices. What the running session is asked goes out on the bus
- * (`VoiceControl`): its adapter lives inside the session's stream, where no Command can reach it.
+ * A channel header's phone button sends `JoinVoice` (`shared-screens/src/app/requests.ts`); this
+ * reads it off the bus, asks `voice.join` for LiveKit's credentials and runs `engine.session` while
+ * the call lasts. Joining another channel's call replaces this one and keeps the mic, deafen and
+ * volume choices. What the running session is asked goes out on the bus (`VoiceControl`): the room
+ * it joined lives inside the session's stream, where no Command can reach it.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
-import {
-	type VoiceCredentials,
-	VoiceCredentials as VoiceCredentialsSchema,
-	VoiceProvider,
-} from "@hazel/domain/rpc"
+import { VoiceCredentials } from "@hazel/domain/rpc"
 import { ShowToast } from "@hazel/shared-screens/app/requests"
 import { VoiceCallGlance } from "@hazel/shared-screens/app/voice"
 import { ChannelId } from "@hazel/schema"
@@ -28,7 +24,7 @@ import { AppRoute, hrefOf } from "../route"
 import { playCue, VoiceCue } from "./cues"
 import { setVoicePresence } from "./presence"
 import { VoiceEngine } from "./engine"
-import { announce, presenceTargetOf, VoiceAnnouncer } from "./announce"
+import { announce, announcedChannelOf, VoiceAnnouncer } from "./announce"
 import {
 	MAX_PEER_VOLUME,
 	VoiceControl,
@@ -39,21 +35,8 @@ import {
 	VoiceStats,
 } from "./protocol"
 
-export const PROVIDER_LABEL = { livekit: "LiveKit", realtimekit: "RealtimeKit" } as const satisfies Record<
-	VoiceProvider,
-	string
->
-
-/** The provider a call is not on: where "Switch provider" takes it. */
-export const otherProvider = (provider: VoiceProvider): VoiceProvider =>
-	Match.value(provider).pipe(
-		Match.when("livekit", () => "realtimekit" as const),
-		Match.when("realtimekit", () => "livekit" as const),
-		Match.exhaustive,
-	)
-
 /** Why a join failed, for its toast. */
-const JoinFailure = Schema.Literals(["NotConfigured", "Unauthorized", "Provider", "Media"])
+const JoinFailure = Schema.Literals(["NotConfigured", "Unauthorized", "Server", "Media"])
 type JoinFailure = typeof JoinFailure.Type
 
 /** How one peer plays here: `volume` 0 to `MAX_PEER_VOLUME`, and silenced without losing it. */
@@ -63,22 +46,20 @@ export type PeerSetting = typeof PeerSetting.Type
 const DEFAULT_PEER_SETTING: PeerSetting = { volume: 1, isMuted: false }
 
 export const VoiceCallMessage = UiSchema.TaggedEnum({
-	RequestedJoin: { channelId: ChannelId, provider: VoiceProvider, name: Schema.String },
-	SucceededCredentials: { session: Schema.Finite, credentials: VoiceCredentialsSchema },
+	RequestedJoin: { channelId: ChannelId, name: Schema.String },
+	SucceededCredentials: { session: Schema.Finite, credentials: VoiceCredentials },
 	FailedJoin: { session: Schema.Finite, reason: JoinFailure, detail: Schema.String },
 	ReceivedEvent: { session: Schema.Finite, event: VoiceEvent },
 	PressedMute: {},
 	PressedDeafen: {},
 	PressedLeave: {},
-	PressedSwitchProvider: {},
 	OpenedStage: {},
 	ClosedStage: {},
 	ChangedPeerVolume: { peerId: Schema.String, volume: Schema.Finite },
 	ToggledPeerMute: { peerId: Schema.String },
 	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
 	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
-	/** Whether anything showing the call wants its connection read (`shares.collects`). */
-	/** The calls (by session) whose numbers a reader shows; a stale one is ignored. */
+	/** The calls (by session) whose numbers a reader shows (`shares.collects`); a stale one is ignored. */
 	ChangedDemand: { statsFor: Schema.Array(Schema.Finite) },
 })
 export type VoiceCallMessage = typeof VoiceCallMessage.Type
@@ -90,10 +71,9 @@ const Call = Schema.Struct({
 	/** The channel's title when the call was joined, and its page. */
 	name: Schema.String,
 	href: Schema.String,
-	provider: VoiceProvider,
 	phase: Schema.Literals(["Joining", "Connected", "Reconnecting"]),
 	/** Null until `voice.join` answers; then the session runs. */
-	credentials: Schema.NullOr(VoiceCredentialsSchema),
+	credentials: Schema.NullOr(VoiceCredentials),
 	quality: VoiceQuality,
 	peers: Schema.Array(VoicePeer),
 	/** The last reading while someone watches the connection; null otherwise. */
@@ -110,7 +90,7 @@ export const VoiceCallModel = Schema.Struct({
 	isMuted: Schema.Boolean,
 	isDeafened: Schema.Boolean,
 	isStageOpen: Schema.Boolean,
-	/** By user id, which both providers use as the peer's id, so a choice survives a provider switch. */
+	/** By user id (a peer's id), so a choice outlives the call it was made in. */
 	peerSettings: Schema.Record(Schema.String, PeerSetting),
 	/** Null is the system's default device. */
 	inputId: Schema.NullOr(Schema.String),
@@ -144,8 +124,10 @@ const playedVolume = (setting: PeerSetting) => (setting.isMuted ? 0 : setting.vo
 /** The mic is closed when the user muted it, and always while deafened. */
 const isMicOff = (model: Pick<VoiceCallModel, "isMuted" | "isDeafened">) => model.isMuted || model.isDeafened
 
-/** The connection is read while its numbers are on screen: a popover, or the call view. */
-/** A popover left open on an earlier call does not count: only one on this call does. */
+/**
+ * The connection is read while its numbers are on screen: a popover, or the call view. A popover
+ * left open on an earlier call does not count: only one on this call does.
+ */
 const isSampling = (model: VoiceCallModel) =>
 	model.isStageOpen || (model.call !== null && model.statsFor.includes(model.call.session))
 
@@ -153,26 +135,23 @@ const isSampling = (model: VoiceCallModel) =>
 export class FetchVoiceCredentials extends Command.Service<FetchVoiceCredentials>()(
 	"hazel/voice/FetchVoiceCredentials",
 	{
-		args: { session: Schema.Finite, channelId: ChannelId, provider: VoiceProvider },
+		args: { session: Schema.Finite, channelId: ChannelId },
 		success: VoiceCallMessage,
 	},
 ) {
 	static readonly layer = this.toLayer(
-		Effect.map(Effect.service(HazelRpc), (rpc) => ({ session, channelId, provider }) => {
+		Effect.map(Effect.service(HazelRpc), (rpc) => ({ session, channelId }) => {
 			const failed = (reason: JoinFailure, detail: string) =>
 				Effect.succeed(VoiceCallMessage.FailedJoin({ session, reason, detail }))
-			return rpc("voice.join", { channelId, provider }).pipe(
-				Effect.map((credentials: VoiceCredentials) =>
-					VoiceCallMessage.SucceededCredentials({ session, credentials }),
-				),
+			return rpc("voice.join", { channelId }).pipe(
+				Effect.map((credentials) => VoiceCallMessage.SucceededCredentials({ session, credentials })),
 				Effect.catchTags({
-					VoiceProviderNotConfiguredError: () => failed("NotConfigured", ""),
-					VoiceProviderError: (error) => failed("Provider", error.message),
+					VoiceNotConfiguredError: () => failed("NotConfigured", ""),
 					UnauthorizedError: () => failed("Unauthorized", ""),
 				}),
-				// BOUNDARY: transport and server failures read as the provider's here.
+				// BOUNDARY: transport and server failures all read as "the server could not" here.
 				Effect.tapError((error) => Effect.logWarning("voice.join failed", error)),
-				Effect.catch((error) => failed("Provider", String(error))),
+				Effect.catch((error) => failed("Server", String(error))),
 			)
 		}),
 	)
@@ -226,9 +205,9 @@ export class PlayVoiceCue extends Command.Service<PlayVoiceCue>()("hazel/voice/P
 /**
  * What a join that failed in the browser says (`VoiceJoinError`'s message is the browser's or the
  * SDK's own): a refused or missing mic gets its own words and what to do; anything else is shown as
- * it came, under the provider's name.
+ * it came.
  */
-const mediaToast = (name: string, detail: string) =>
+const mediaToast = (detail: string) =>
 	/not ?allowed|permission|denied/i.test(detail)
 		? {
 				title: "Microphone access is blocked",
@@ -240,29 +219,27 @@ const mediaToast = (name: string, detail: string) =>
 					description: "Connect one, then join again.",
 				}
 			: {
-					title: `Couldn't join on ${name}`,
+					title: "Couldn't join the call",
 					description: detail || "Check your connection, then try again.",
 				}
 
-export const failureToast = (provider: VoiceProvider, reason: JoinFailure, detail: string) => {
-	const name = PROVIDER_LABEL[provider]
-	return Match.value(reason).pipe(
+export const failureToast = (reason: JoinFailure, detail: string) =>
+	Match.value(reason).pipe(
 		Match.when("NotConfigured", () => ({
-			title: `${name} isn't set up here`,
-			description: `This workspace has no ${name} keys. Try ${PROVIDER_LABEL[otherProvider(provider)]}.`,
+			title: "Voice calls aren't set up here",
+			description: "This server has no LiveKit keys.",
 		})),
 		Match.when("Unauthorized", () => ({
 			title: "Couldn't join the call",
 			description: "You don't have access to this channel.",
 		})),
-		Match.when("Media", () => mediaToast(name, detail)),
-		Match.when("Provider", () => ({
-			title: `Couldn't join on ${name}`,
+		Match.when("Media", () => mediaToast(detail)),
+		Match.when("Server", () => ({
+			title: "Couldn't join the call",
 			description: detail || "Try again in a moment.",
 		})),
 		Match.exhaustive,
 	)
-}
 
 /** Why the mic switch failed, for its toast. */
 const controlToast = (control: "mute" | "unmute") =>
@@ -285,7 +262,6 @@ export const glanceOf = (model: Pick<VoiceCallModel, "call">): VoiceCallGlance |
 		: {
 				channelId: model.call.channelId,
 				name: model.call.name,
-				provider: model.call.provider,
 				phase: model.call.phase,
 				people: model.call.peers.length,
 			}
@@ -296,15 +272,8 @@ const sameGlance = (a: VoiceCallGlance | null, b: VoiceCallGlance | null) =>
 		b !== null &&
 		a.channelId === b.channelId &&
 		a.name === b.name &&
-		a.provider === b.provider &&
 		a.phase === b.phase &&
 		a.people === b.people)
-
-/**
- * The session a switch of provider or a rejoin starts next. Every join takes the next number and
- * the call in progress holds the last one given, so what was open on this call can follow it there.
- */
-export const nextSessionOf = (call: Pick<Call, "session">): number => call.session + 1
 
 /** How loud each peer plays, by peer: what a session starts from, before anyone is heard. */
 const peerVolumesOf = (model: VoiceCallModel): Readonly<Record<string, number>> =>
@@ -402,14 +371,8 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 			enabled || next.call === null ? next : { ...next, call: { ...next.call, stats: null } }
 		return { model: cleared, commands: send(VoiceControl.cases.SetSampling.make({ enabled })) }
 	}
-	const join = (target: { channelId: ChannelId; provider: VoiceProvider; name: string }): Next => {
+	const join = (target: { channelId: ChannelId; name: string }): Next => {
 		const next = model.sessions + 1
-		// The same channel on the other provider keeps its page: the organization on screen may be
-		// another one by now. Only another channel is linked from where it was joined.
-		const href =
-			call !== null && call.channelId === target.channelId
-				? call.href
-				: hrefOf(AppRoute.ChatChannel({ orgSlug: props.orgSlug, channelId: target.channelId }))
 		return {
 			model: {
 				...model,
@@ -418,8 +381,10 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 					session: next,
 					channelId: target.channelId,
 					name: target.name,
-					href,
-					provider: target.provider,
+					// Linked from where it was joined: the organization on screen may be another later.
+					href: hrefOf(
+						AppRoute.ChatChannel({ orgSlug: props.orgSlug, channelId: target.channelId }),
+					),
 					phase: "Joining",
 					credentials: null,
 					quality: "unknown",
@@ -428,13 +393,7 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 					isAudioBlocked: false,
 				},
 			},
-			commands: [
-				FetchVoiceCredentials.make({
-					session: next,
-					channelId: target.channelId,
-					provider: target.provider,
-				}),
-			],
+			commands: [FetchVoiceCredentials.make({ session: next, channelId: target.channelId })],
 		}
 	}
 	const left = (...commands: ReadonlyArray<VoiceCallCommand>): Next => ({
@@ -449,17 +408,9 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 	return VoiceCallMessage.match(message, {
 		RequestedJoin: (target) =>
 			// Asked for the call it is already in: show it.
-			call !== null && call.channelId === target.channelId && call.provider === target.provider
+			call !== null && call.channelId === target.channelId
 				? sampled({ ...model, isStageOpen: true })
 				: join(target),
-		PressedSwitchProvider: () =>
-			call === null
-				? unchanged
-				: join({
-						channelId: call.channelId,
-						provider: otherProvider(call.provider),
-						name: call.name,
-					}),
 		SucceededCredentials: ({ session: id, credentials }) =>
 			call?.session !== id
 				? unchanged
@@ -467,11 +418,7 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 		FailedJoin: ({ session: id, reason, detail }) =>
 			call?.session !== id
 				? unchanged
-				: left(
-						ShowToast.make({
-							toast: { intent: "error", ...failureToast(call.provider, reason, detail) },
-						}),
-					),
+				: left(ShowToast.make({ toast: { intent: "error", ...failureToast(reason, detail) } })),
 		ReceivedEvent: ({ session: id, event }) => {
 			if (call === null || call.session !== id) return unchanged
 			return Match.valueTags(event, {
@@ -489,7 +436,7 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 					return {
 						model: {
 							...model,
-							// The provider's word on the mic (a mic it could not open stays off); while
+							// The SDK's word on the mic (a mic it could not open stays off); while
 							// deafened the mic is off whatever the switch says, so the switch keeps its own.
 							isMuted: model.isDeafened || self === undefined ? model.isMuted : self.isMuted,
 							call: { ...call, peers },
@@ -501,14 +448,14 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 					model: { ...model, call: { ...call, phase: "Reconnecting" } },
 					commands: none,
 				}),
-				// Not the user's doing (leaving is `PressedLeave`): the provider closed it, or the network did.
+				// Not the user's doing (leaving is `PressedLeave`): LiveKit closed it, or the network did.
 				Ended: () =>
 					left(
 						ShowToast.make({
 							toast: {
 								intent: "info",
 								title: "The call ended",
-								description: `${PROVIDER_LABEL[call.provider]} closed the connection. Join again from the channel.`,
+								description: "The connection closed. Join again from the channel.",
 							},
 						}),
 						...cue("left"),
@@ -603,7 +550,6 @@ export const VoiceCall = Hazel.component({
 			"PressedMute",
 			"PressedDeafen",
 			"PressedLeave",
-			"PressedSwitchProvider",
 			"OpenedStage",
 			"ClosedStage",
 			"ChangedPeerVolume",
@@ -645,15 +591,13 @@ export const VoiceCall = Hazel.component({
 			outputId: model.outputId,
 			peerVolumes: peerVolumesOf(model),
 		}
-		const announced = presenceTargetOf(call)
+		const announced = announcedChannelOf(call)
 		return [
 			Subscription.make("joinRequests", [], () =>
 				eventsOf("AppRequest").pipe(
 					Stream.map(({ request }) => request),
 					Stream.filter((request) => request._tag === "JoinVoice"),
-					Stream.map(({ channelId, provider, name }) =>
-						VoiceCallMessage.RequestedJoin({ channelId, provider, name }),
-					),
+					Stream.map(({ channelId, name }) => VoiceCallMessage.RequestedJoin({ channelId, name })),
 				),
 			),
 			// Emits nothing: when the call's owner goes (signing out), what it last reported of the
@@ -687,17 +631,14 @@ export const VoiceCall = Hazel.component({
 			),
 			// Everyone's sidebar shows who is in this call (`announce.ts`): the server is told while
 			// this call is connected.
-			Subscription.make(
-				"announce",
-				[announced === null ? "" : `${announced.channelId}:${announced.provider}`],
-				() =>
-					announced === null
-						? Stream.empty
-						: Stream.unwrap(
-								Effect.map(Effect.service(VoiceAnnouncer), (sender) =>
-									announce(sender, announced),
-								),
+			Subscription.make("announce", [announced ?? ""], () =>
+				announced === null
+					? Stream.empty
+					: Stream.unwrap(
+							Effect.map(Effect.service(VoiceAnnouncer), (sender) =>
+								announce(sender, announced),
 							),
+						),
 			),
 		]
 	},

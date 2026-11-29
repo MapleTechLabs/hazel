@@ -1,7 +1,7 @@
 /**
  * The call's sounds: two soft notes when you join or leave, one when someone else does. Drawn with
- * oscillators, so there is no file to fetch and they sound the same on both providers. They follow
- * the app's sound settings (off is off; the volume scales them).
+ * oscillators, so there is no file to fetch. They follow the app's sound settings (off is off; the
+ * volume scales them).
  */
 import { Schema } from "effect"
 

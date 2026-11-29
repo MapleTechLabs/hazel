@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 import type { Command as UiCommand } from "@effect/ui"
-import { LiveKitCredentials } from "@hazel/domain/rpc"
+import type { VoiceCredentials } from "@hazel/domain/rpc"
 import { ShowToast } from "@hazel/shared-screens/app/requests"
 import { ChannelId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
@@ -12,8 +12,6 @@ import {
 	FetchVoiceCredentials,
 	glanceOf,
 	initialModel,
-	nextSessionOf,
-	otherProvider,
 	PlayVoiceCue,
 	SendVoiceControls,
 	settingOf,
@@ -29,7 +27,7 @@ import {
 const channelId = ChannelId.make("00000000-0000-4000-8000-000000000001")
 const otherChannelId = ChannelId.make("00000000-0000-4000-8000-000000000002")
 const props: VoiceCallProps = { orgSlug: "hazel", soundEnabled: true, soundVolume: 0.5 }
-const credentials = new LiveKitCredentials({ url: "wss://fixture", token: "t", roomName: "r" })
+const credentials: VoiceCredentials = { url: "wss://fixture", token: "t", roomName: "r" }
 
 /** The reducer harness's steps (`test/story.ts`), at the call's Model and Messages. */
 const on = (sent: VoiceCallMessage) => message<VoiceCallModel, VoiceCallMessage>(sent)
@@ -91,10 +89,10 @@ const SYNCED: ReadonlyArray<VoiceControl> = [
 	{ _tag: "SetSampling", enabled: false },
 ]
 
-/** Asked to join `general` on LiveKit: `voice.join` is out. */
+/** Asked to join `general`: `voice.join` is out. */
 const joining: ReadonlyArray<Step> = [
-	on(M.RequestedJoin({ channelId, provider: "livekit", name: "general" })),
-	issued(FetchVoiceCredentials.make({ session: 1, channelId, provider: "livekit" })),
+	on(M.RequestedJoin({ channelId, name: "general" })),
+	issued(FetchVoiceCredentials.make({ session: 1, channelId })),
 ]
 
 /** In the call with Grace: the session heard the call's wishes and the join sounded. */
@@ -113,12 +111,11 @@ const sent = (...asked: ReadonlyArray<VoiceControl>) => issued(controls(...asked
 const heard = done(SendVoiceControls)
 
 describe("joining", () => {
-	test("asks for the provider's credentials and waits, named for the channel and linked to its page", () => {
+	test("asks for the call's credentials and waits, named for the channel and linked to its page", () => {
 		expect(run(joining).call).toMatchObject({
 			session: 1,
 			name: "general",
 			href: `/hazel/chat/${channelId}`,
-			provider: "livekit",
 			phase: "Joining",
 			credentials: null,
 		})
@@ -137,7 +134,7 @@ describe("joining", () => {
 		])
 	})
 
-	test("a refused join ends the call with a toast naming the provider", () => {
+	test("a join where voice is not set up ends the call with a toast saying so", () => {
 		const model = run([
 			...joining,
 			answered(
@@ -148,8 +145,8 @@ describe("joining", () => {
 				ShowToast.make({
 					toast: {
 						intent: "error",
-						title: "LiveKit isn't set up here",
-						description: "This workspace has no LiveKit keys. Try RealtimeKit.",
+						title: "Voice calls aren't set up here",
+						description: "This server has no LiveKit keys.",
 					},
 				}),
 			),
@@ -161,10 +158,8 @@ describe("joining", () => {
 		const model = run([
 			...joining,
 			answered(FetchVoiceCredentials, M.SucceededCredentials({ session: 1, credentials })),
-			on(M.RequestedJoin({ channelId: otherChannelId, provider: "livekit", name: "design" })),
-			issued(
-				FetchVoiceCredentials.make({ session: 2, channelId: otherChannelId, provider: "livekit" }),
-			),
+			on(M.RequestedJoin({ channelId: otherChannelId, name: "design" })),
+			issued(FetchVoiceCredentials.make({ session: 2, channelId: otherChannelId })),
 			event(1, { _tag: "Connected", peers: [ada] }),
 		])
 		expect(model.call).toMatchObject({ session: 2, name: "design", phase: "Joining" })
@@ -173,7 +168,7 @@ describe("joining", () => {
 	test("asked for the call it is already in, it opens the call view and starts reading the connection", () => {
 		const model = run([
 			...connected,
-			on(M.RequestedJoin({ channelId, provider: "livekit", name: "general" })),
+			on(M.RequestedJoin({ channelId, name: "general" })),
 			sent({ _tag: "SetSampling", enabled: true }),
 		])
 		expect(model.isStageOpen).toBe(true)
@@ -181,11 +176,9 @@ describe("joining", () => {
 	})
 })
 
-describe("switching provider", () => {
-	test("rejoins the same channel on the other one, keeping the mic, deafen and volumes", () => {
-		expect(otherProvider("livekit")).toBe("realtimekit")
-		expect(otherProvider("realtimekit")).toBe("livekit")
-		const switched: ReadonlyArray<Step> = [
+describe("joining another channel's call", () => {
+	test("replaces this one, keeping the mic, deafen and volumes", () => {
+		const moved: ReadonlyArray<Step> = [
 			...connected,
 			on(M.PressedMute()),
 			sent({ _tag: "SetMuted", muted: true }),
@@ -193,29 +186,22 @@ describe("switching provider", () => {
 			on(M.ChangedPeerVolume({ peerId: "grace", volume: 0.5 })),
 			sent({ _tag: "SetPeerVolume", peerId: "grace", volume: 0.5 }),
 			heard,
-			on(M.PressedSwitchProvider()),
-			issued(FetchVoiceCredentials.make({ session: 2, channelId, provider: "realtimekit" })),
+			on(M.RequestedJoin({ channelId: otherChannelId, name: "design" })),
+			issued(FetchVoiceCredentials.make({ session: 2, channelId: otherChannelId })),
 		]
-		const model = run(switched)
+		const model = run(moved)
 		expect(model.call).toMatchObject({
 			session: 2,
-			name: "general",
-			provider: "realtimekit",
+			name: "design",
+			href: `/hazel/chat/${otherChannelId}`,
 			phase: "Joining",
 			peers: [],
 		})
 		expect(model.isMuted).toBe(true)
 
-		// The organization on screen changed since the join: the call's page is still its own.
-		const elsewhere = update(run(connected), M.PressedSwitchProvider(), { ...props, orgSlug: "maple" })
-		expect(elsewhere.model.call).toMatchObject({
-			provider: "realtimekit",
-			href: `/hazel/chat/${channelId}`,
-		})
-
 		// The new session starts muted, and hears the kept volume once it connects.
 		run([
-			...switched,
+			...moved,
 			answered(FetchVoiceCredentials, M.SucceededCredentials({ session: 2, credentials })),
 			event(2, { _tag: "Connected", peers: [{ ...ada, isMuted: true }] }),
 			issued(
@@ -375,7 +361,7 @@ describe("the mic and deafen", () => {
 		expect(model).toMatchObject({ isMuted: false, isDeafened: true })
 	})
 
-	test("the provider's word on the mic wins, except while deafened", () => {
+	test("the SDK's word on the mic wins, except while deafened", () => {
 		const muted = { _tag: "ChangedPeers" as const, peers: [{ ...ada, isMuted: true }, grace] }
 		expect(run([...connected, event(1, muted)]).isMuted).toBe(true)
 		const deafened = run([
@@ -551,7 +537,7 @@ describe("sounds and leaving", () => {
 		expect(model).toMatchObject({ call: null, isStageOpen: false, isMuted: true })
 	})
 
-	test("a call the provider ended says so", () => {
+	test("a call that ended on its own says so", () => {
 		const model = run([
 			...connected,
 			event(1, { _tag: "Ended", reason: "kicked" }),
@@ -560,7 +546,7 @@ describe("sounds and leaving", () => {
 					toast: {
 						intent: "info",
 						title: "The call ended",
-						description: "LiveKit closed the connection. Join again from the channel.",
+						description: "The connection closed. Join again from the channel.",
 					},
 				}),
 				cue("left"),
@@ -573,35 +559,34 @@ describe("sounds and leaving", () => {
 describe("a join that failed, in words", () => {
 	test("a refused mic says how to allow it, whatever the browser called it", () => {
 		for (const detail of ["Permission denied", "NotAllowedError: Permission dismissed"])
-			expect(failureToast("livekit", "Media", detail)).toEqual({
+			expect(failureToast("Media", detail)).toEqual({
 				title: "Microphone access is blocked",
 				description: "Allow the microphone for this site in your browser, then join again.",
 			})
 	})
 
 	test("a missing mic says to connect one", () => {
-		expect(failureToast("realtimekit", "Media", "Requested device not found").title).toBe(
-			"No microphone found",
-		)
+		expect(failureToast("Media", "Requested device not found").title).toBe("No microphone found")
 	})
 
-	test("anything else is shown as it came, under the provider's name", () => {
-		expect(failureToast("realtimekit", "Media", "Joining took too long.")).toEqual({
-			title: "Couldn't join on RealtimeKit",
+	test("anything else is shown as it came", () => {
+		expect(failureToast("Media", "Joining took too long.")).toEqual({
+			title: "Couldn't join the call",
 			description: "Joining took too long.",
 		})
-		expect(failureToast("livekit", "Provider", "").description).toBe("Try again in a moment.")
+		expect(failureToast("Server", "").description).toBe("Try again in a moment.")
 	})
 
-	test("a provider with no keys points at the other one", () => {
-		expect(failureToast("realtimekit", "NotConfigured", "").description).toBe(
-			"This workspace has no RealtimeKit keys. Try LiveKit.",
-		)
+	test("a server without LiveKit keys says voice is not set up", () => {
+		expect(failureToast("NotConfigured", "")).toEqual({
+			title: "Voice calls aren't set up here",
+			description: "This server has no LiveKit keys.",
+		})
 	})
 })
 
 describe("the call at a glance", () => {
-	test("no call, no glance; a call says where, on what, and how many are in it", () => {
+	test("no call, no glance; a call says where and how many are in it", () => {
 		expect(glanceOf(initialModel)).toBeNull()
 		const model = run([
 			...connected,
@@ -612,21 +597,8 @@ describe("the call at a glance", () => {
 		expect(glanceOf(model)).toEqual({
 			channelId,
 			name: "general",
-			provider: "livekit",
 			phase: "Connected",
 			people: 3,
 		})
-	})
-
-	test("a switch of provider starts the session `nextSessionOf` names", () => {
-		const before = run([...connected])
-		const call = before.call
-		if (call === null) throw new Error("expected a call")
-		expect(call.session).toBe(1)
-		const after = update(before, M.PressedSwitchProvider(), props).model
-		// The literal next session: a rule that kept the current one would never restart the stream.
-		expect(after.call?.session).toBe(2)
-		// And the header, which names the session it waits for, names the same one.
-		expect(nextSessionOf(call)).toBe(2)
 	})
 })

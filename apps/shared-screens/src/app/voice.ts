@@ -6,7 +6,6 @@
  * Only the user's own call is known here. Who else is in a channel's call is synced separately
  * (`voice_participants`), and the sidebar reads it (`channel-sidebar`).
  */
-import { VoiceProvider } from "@hazel/domain/rpc"
 import { ChannelId } from "@hazel/schema"
 import { Context, Schema, type Stream } from "effect"
 
@@ -14,7 +13,6 @@ export const VoiceCallGlance = Schema.Struct({
 	channelId: ChannelId,
 	/** The channel's title when the call was joined. */
 	name: Schema.String,
-	provider: VoiceProvider,
 	phase: Schema.Literals(["Joining", "Connected", "Reconnecting"]),
 	/** Everyone in the call, the user included; 0 until it has connected. */
 	people: Schema.Finite,

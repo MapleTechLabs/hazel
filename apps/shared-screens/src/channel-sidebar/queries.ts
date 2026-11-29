@@ -402,12 +402,7 @@ export const voiceStream = <M>(organizationId: OrganizationId, to: (rows: Array<
 		const c = data.collections
 		return data.liveQueryStream<
 			{
-				participant: {
-					channelId: ChannelId
-					userId: UserId
-					provider: Occupant["provider"]
-					joinedAt: Date
-				}
+				participant: { channelId: ChannelId; userId: UserId; joinedAt: Date }
 				user: { firstName: string; lastName: string; avatarUrl?: string | null }
 			},
 			M
@@ -434,7 +429,6 @@ export const voiceStream = <M>(organizationId: OrganizationId, to: (rows: Array<
 							firstName: user.firstName,
 							lastName: user.lastName,
 							avatarUrl: user.avatarUrl ?? null,
-							provider: participant.provider,
 							joinedAtMs: msOf(participant.joinedAt) ?? 0,
 						}))
 						// A stable order: a live query's rows come in no order of their own.

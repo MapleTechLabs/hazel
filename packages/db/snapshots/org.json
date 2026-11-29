@@ -3906,17 +3906,8 @@
 		{
 			"kind": "column",
 			"table": "voice_participants",
-			"name": "provider",
-			"position": 3,
-			"type": "text",
-			"notNull": true,
-			"default": null
-		},
-		{
-			"kind": "column",
-			"table": "voice_participants",
 			"name": "joinedAt",
-			"position": 4,
+			"position": 3,
 			"type": "text",
 			"notNull": true,
 			"default": null

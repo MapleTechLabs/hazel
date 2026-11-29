@@ -354,7 +354,7 @@ describe("ratings", () => {
 		...over,
 	})
 
-	test("each number is good, okay or poor at the same marks on both providers", () => {
+	test("each number is good, okay or poor at its marks", () => {
 		expect([rttRating(149), rttRating(150), rttRating(300)]).toEqual(["good", "okay", "poor"])
 		expect([jitterRating(29.9), jitterRating(30), jitterRating(60)]).toEqual(["good", "okay", "poor"])
 		expect([lossRating(1.9), lossRating(2), lossRating(6)]).toEqual(["good", "okay", "poor"])

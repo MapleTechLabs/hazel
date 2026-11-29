@@ -1,17 +1,17 @@
 /**
  * Who is in the channel's voice call, inside its `ChannelObject` (`voice_sessions`, not synced).
- * The media runs on a hosted provider, so presence comes from the clients: each says it is in the
+ * The media runs on LiveKit, so presence comes from the clients: each says it is in the
  * call (`voice.heartbeat`) every `VOICE_HEARTBEAT_MS`, and the object's alarm drops a session
  * nobody refreshed for `VOICE_PRESENCE_TTL_MS` (a closed tab, a crash).
  *
  * The call's sessions live here because this object is the call: it authorizes its readers
  * (`channel_viewers`) and serves a Connect host channel's guest mounts too, so one list covers
  * everyone in the call. Its org's sidebar reads a copy (`voice_participants`, `../org/voice.ts`),
- * sent whenever the list changes: someone joined, left, expired or switched provider. A heartbeat
- * that changes nothing writes `lastSeenAt` here and nothing anywhere else.
+ * sent whenever the list changes: someone joined, left or expired. A heartbeat that changes nothing
+ * writes `lastSeenAt` here and nothing anywhere else.
  */
 import { Database, SQLite, schema } from "@hazel/db"
-import { VOICE_PRESENCE_TTL_MS, type VoiceProvider } from "@hazel/domain/rpc"
+import { VOICE_PRESENCE_TTL_MS } from "@hazel/domain/rpc"
 import type { UserId } from "@hazel/schema"
 import { Clock, Effect, Option } from "effect"
 import { CHANNEL_ORG_KEY } from "../effects/channel-effects"
@@ -29,7 +29,7 @@ const publishParticipants = Effect.gen(function* () {
 	const db = yield* Database.Database
 	const sessions = yield* db.run(
 		SQLite.from(schema.voiceSessionsTable)
-			.select("userId", "provider", "joinedAt")
+			.select("userId", "joinedAt")
 			.orderBy(($) => [
 				[$.joinedAt, "asc"],
 				[$.userId, "asc"],
@@ -41,7 +41,6 @@ const publishParticipants = Effect.gen(function* () {
 		{
 			participants: sessions.map((session) => ({
 				userId: session.userId,
-				provider: session.provider,
 				joinedAt: session.joinedAt.getTime(),
 			})),
 		},
@@ -50,12 +49,11 @@ const publishParticipants = Effect.gen(function* () {
 })
 
 /**
- * `voice.heartbeat`: list `userId` in the call (or keep them listed) on `provider`, from
- * `clientId`. The org hears of it only when the list changed.
+ * `voice.heartbeat`: list `userId` in the call (or keep them listed), from `clientId`. The org
+ * hears of it only when the list changed.
  */
 export const beatVoiceSession = Effect.fn("ChannelObject.beatVoiceSession")(function* (
 	userId: UserId,
-	provider: VoiceProvider,
 	clientId: string,
 ) {
 	const db = yield* Database.Database
@@ -64,26 +62,26 @@ export const beatVoiceSession = Effect.fn("ChannelObject.beatVoiceSession")(func
 		Effect.gen(function* () {
 			const session = yield* db.first(
 				SQLite.from(schema.voiceSessionsTable)
-					.select("provider")
+					.select("userId")
 					.where(($) => [$.userId.eq(userId)])
 					.limit(1),
 			)
 			yield* db.run(
 				SQLite.insertInto(schema.voiceSessionsTable)
-					.values({ userId, provider, clientId, joinedAt: now, lastSeenAt: now })
+					.values({ userId, clientId, joinedAt: now, lastSeenAt: now })
 					// The newest client to say so is the one in the call; `joinedAt` stays the first's.
-					.onConflictDoUpdate({ target: ["userId"], set: { provider, clientId, lastSeenAt: now } }),
+					.onConflictDoUpdate({ target: ["userId"], set: { clientId, lastSeenAt: now } }),
 			)
-			const changed = Option.isNone(session) || session.value.provider !== provider
-			yield* Effect.annotateCurrentSpan({ "voice.changed": changed })
-			if (changed) yield* publishParticipants
+			const joined = Option.isNone(session)
+			yield* Effect.annotateCurrentSpan({ "voice.joined": joined })
+			if (joined) yield* publishParticipants
 		}),
 	)
 })
 
 /**
  * `voice.leave`: `userId` left on `clientId`. A session another client took over since stays: a tab
- * the provider dropped for a newer one of the same user says "left" after the newer one said "here".
+ * LiveKit dropped for a newer one of the same user says "left" after the newer one said "here".
  */
 export const endVoiceSession = Effect.fn("ChannelObject.endVoiceSession")(function* (
 	userId: UserId,

@@ -4,7 +4,7 @@ import { HazelRpc } from "@hazel/client-data"
 import { Duration, Effect, Fiber, Layer, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { afterEach, describe, expect, test, vi } from "vitest"
-import { announce, presenceTargetOf, VoiceAnnouncer, type VoicePresenceSender } from "./announce"
+import { announce, announcedChannelOf, VoiceAnnouncer, type VoicePresenceSender } from "./announce"
 
 const general = ChannelId.make("00000000-0000-4000-8000-000000000001")
 
@@ -12,7 +12,7 @@ const general = ChannelId.make("00000000-0000-4000-8000-000000000001")
 const recording = () => {
 	const sent: Array<string> = []
 	const sender: VoicePresenceSender = {
-		here: ({ channelId, provider }) => Effect.sync(() => void sent.push(`here ${channelId} ${provider}`)),
+		here: (channelId) => Effect.sync(() => void sent.push(`here ${channelId}`)),
 		gone: (channelId) => Effect.sync(() => void sent.push(`gone ${channelId}`)),
 	}
 	return { sent, sender }
@@ -21,19 +21,17 @@ const recording = () => {
 /** On a clock the test moves. */
 const run = <A>(effect: Effect.Effect<A>) => Effect.runPromise(effect.pipe(Effect.provide(TestClock.layer())))
 
-const beats = (count: number) => Array.from({ length: count }, () => `here ${general} livekit`)
+const beats = (count: number) => Array.from({ length: count }, () => `here ${general}`)
 
-describe("presenceTargetOf", () => {
-	const call = { channelId: general, provider: "livekit" } as const
-
+describe("announcedChannelOf", () => {
 	test("no call, or one still joining, is not announced", () => {
-		expect(presenceTargetOf(null)).toBeNull()
-		expect(presenceTargetOf({ ...call, phase: "Joining" })).toBeNull()
+		expect(announcedChannelOf(null)).toBeNull()
+		expect(announcedChannelOf({ channelId: general, phase: "Joining" })).toBeNull()
 	})
 
 	test("a connected call is, and stays so while it reconnects", () => {
-		expect(presenceTargetOf({ ...call, phase: "Connected" })).toEqual(call)
-		expect(presenceTargetOf({ ...call, phase: "Reconnecting" })).toEqual(call)
+		expect(announcedChannelOf({ channelId: general, phase: "Connected" })).toBe(general)
+		expect(announcedChannelOf({ channelId: general, phase: "Reconnecting" })).toBe(general)
 	})
 })
 
@@ -42,9 +40,7 @@ describe("announce", () => {
 		run(
 			Effect.gen(function* () {
 				const { sent, sender } = recording()
-				const fiber = yield* Effect.forkChild(
-					Stream.runDrain(announce(sender, { channelId: general, provider: "livekit" })),
-				)
+				const fiber = yield* Effect.forkChild(Stream.runDrain(announce(sender, general)))
 				yield* TestClock.adjust(Duration.zero)
 				expect(sent).toEqual(beats(1))
 
@@ -63,9 +59,7 @@ describe("announce", () => {
 		run(
 			Effect.gen(function* () {
 				const { sent, sender } = recording()
-				const fiber = yield* Effect.forkChild(
-					Stream.runDrain(announce(sender, { channelId: general, provider: "livekit" })),
-				)
+				const fiber = yield* Effect.forkChild(Stream.runDrain(announce(sender, general)))
 				yield* TestClock.adjust(Duration.zero)
 				yield* Fiber.interrupt(fiber)
 				yield* TestClock.adjust(Duration.millis(VOICE_HEARTBEAT_MS * 2))
@@ -78,17 +72,12 @@ describe("announce", () => {
 			Effect.gen(function* () {
 				const { sent, sender } = recording()
 				const fiber = yield* Effect.forkChild(
-					Stream.runDrain(
-						announce(
-							{ here: sender.here, gone: () => Effect.never },
-							{ channelId: general, provider: "realtimekit" },
-						),
-					),
+					Stream.runDrain(announce({ here: sender.here, gone: () => Effect.never }, general)),
 				)
 				yield* TestClock.adjust(Duration.zero)
 				// Returns although `gone` never answers.
 				yield* Fiber.interrupt(fiber)
-				expect(sent).toEqual([`here ${general} realtimekit`])
+				expect(sent).toEqual(beats(1))
 			}),
 		))
 
@@ -102,15 +91,15 @@ describe("announce", () => {
 						announce(
 							{
 								// As the real sender: a failure is logged and swallowed.
-								here: (target) =>
+								here: (channelId) =>
 									Effect.suspend(() =>
 										++calls === 1
 											? Effect.fail("offline").pipe(Effect.catch(() => Effect.void))
-											: sender.here(target),
+											: sender.here(channelId),
 									),
 								gone: sender.gone,
 							},
-							{ channelId: general, provider: "livekit" },
+							general,
 						),
 					),
 				)
@@ -155,9 +144,7 @@ describe("VoiceAnnouncer", () => {
 		const { calls, layer, store } = harness(null)
 		await Effect.runPromise(
 			Effect.provide(
-				Effect.flatMap(VoiceAnnouncer, (sender) =>
-					sender.here({ channelId: general, provider: "livekit" }),
-				),
+				Effect.flatMap(VoiceAnnouncer, (sender) => sender.here(general)),
 				layer,
 			),
 		)

@@ -7,7 +7,6 @@
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Theme } from "@hazel/domain/models"
-import { VoiceProvider } from "@hazel/domain/rpc"
 import { ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { Context, Effect, Layer, Match, Schema } from "effect"
 import { Overrides } from "../lib/keybindings/keymap"
@@ -89,10 +88,10 @@ const fields = {
 	CheckForUpdate: {},
 	InstallUpdate: {},
 	/**
-	 * Join `channelId`'s voice call on `provider`; a host without voice says so. `name` is what the
-	 * host calls the call while it runs: the channel's title as its header shows it.
+	 * Join `channelId`'s voice call; a host without voice says so. `name` is what the host calls the
+	 * call while it runs: the channel's title as its header shows it.
 	 */
-	JoinVoice: { channelId: ChannelId, provider: VoiceProvider, name: Schema.String },
+	JoinVoice: { channelId: ChannelId, name: Schema.String },
 } as const
 
 /** Every request, as the host receives it. */
