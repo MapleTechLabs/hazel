@@ -1,7 +1,8 @@
 import SwiftUI
 
 // Owned by lane S4. `hz:splitView` (`spec.ts`): the children are the content; the `sidebar` slot a
-// column before it, the `detail` slot a panel after it (a thread, a preview), `rail` an icon column.
+// column before it, the `detail` slot a panel after it (a thread, a preview), `rail` an icon column
+// before them at regular width (hidden on a phone, as on the web).
 // With a sidebar (not a `sidebarSheet`): a `NavigationSplitView`, collapsing on a phone. Otherwise
 // regular width puts the content beside its detail panel (`detailWidth`), and compact (a phone)
 // shows the content alone, the detail as a sheet over it (its dismissal raises `dismissDetail`),
@@ -15,6 +16,20 @@ struct HzSplitView: View {
 
     private var hasSidebar: Bool { tree.slot("sidebar", of: node) != nil }
     private var hasDetail: Bool { tree.slot("detail", of: node) != nil }
+    private var hasRail: Bool { tree.slot("rail", of: node) != nil }
+
+    /// The rail: an icon column before the sidebar at regular width (the web's `--hz-split-rail`,
+    /// `space-12 + space-1 + 1px`, on the sidebar's ground); hidden on a phone, as on the web.
+    @ViewBuilder private var rail: some View {
+        if hasRail {
+            let width = (HazelTheme.space["12"] ?? 0) + (HazelTheme.space["1"] ?? 0) + 1
+            VStack(spacing: 0) { SlotView(tree: tree, node: node, name: "rail") }
+                .frame(width: width)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(HazelTheme.Colors.sidebar.color)
+                .overlay(alignment: .trailing) { Rectangle().fill(HazelTheme.Colors.border.color).frame(width: 1) }
+        }
+    }
 
     var body: some View {
         let recipe = HazelTheme.Recipes.splitView
@@ -45,6 +60,7 @@ struct HzSplitView: View {
             splitWithSidebar(root, recipe: recipe)
         } else {
             HStack(spacing: 0) {
+                rail
                 content(root)
                 if hasDetail {
                     Divider()
@@ -84,7 +100,10 @@ struct HzSplitView: View {
         let detail = tree.content(of: node).map(\.id)
         let sidebar = recipe.style(part: "sidebar", sizeClass: .regular)
         return NavigationSplitView(preferredCompactColumn: $compactColumn) {
-            ScrollView { slot("sidebar") }
+            HStack(spacing: 0) {
+                if horizontal != .compact { rail }
+                ScrollView { slot("sidebar") }
+            }
                 .background(sidebar.background?.color ?? .clear)
                 .toolbar(.hidden, for: .navigationBar)
                 // The web's sidebar is 5 * space-12 wide.
