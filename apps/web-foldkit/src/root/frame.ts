@@ -51,22 +51,25 @@ export const sidebarProvider = <M>(h: H<M>, className: string) =>
 	)
 
 /**
- * The dock's width transitions wait for its first painted frame: it is inserted before its widths
- * resolve (0px, then 350px), and today's sidebar appears at its width. Toggles and resizes animate.
+ * The dock's transitions wait for its first toggle (`data-state` changing), so nothing ever slides
+ * while the app loads: a timer after mount (two frames) settled the dock before the live screen
+ * took over from the paint and before late layout, and the dock then slid in at load. The
+ * observer's callback runs before the next style pass, so the toggle that settles it animates.
  */
-export const SettleAfterPaint = Mount.makeStream("SettleAfterPaint", { args: {} }, (node: HTMLElement) =>
+export const SettleOnToggle = Mount.makeStream("SettleOnToggle", { args: {} }, (node: HTMLElement) =>
 	Stream.unwrap(
 		Effect.acquireRelease(
 			Effect.sync(() => {
 				const view = node.ownerDocument.defaultView
-				let frame = view?.requestAnimationFrame(() => {
-					frame = view.requestAnimationFrame(() => node.setAttribute("data-settled", ""))
+				if (view?.MutationObserver === undefined) return undefined
+				const observer = new view.MutationObserver(() => {
+					node.setAttribute("data-settled", "")
+					observer.disconnect()
 				})
-				return () => {
-					if (frame !== undefined) view?.cancelAnimationFrame(frame)
-				}
+				observer.observe(node, { attributes: true, attributeFilter: ["data-state"] })
+				return observer
 			}),
-			(cancel) => Effect.sync(cancel),
+			(observer) => Effect.sync(() => observer?.disconnect()),
 		).pipe(Effect.as(Stream.never)),
 	),
 )
@@ -87,7 +90,7 @@ export const SIDEBAR_CONTAINER_CLASS = twJoin(
 
 export const sidebarDock = <M>(h: H<M>, isCollapsed: boolean, className: string, inner: unknown) =>
 	h.div
-		.onMount(SettleAfterPaint())
+		.onMount(SettleOnToggle())
 		.attrs({
 			"data-state": isCollapsed ? "collapsed" : "expanded",
 			"data-collapsible": isCollapsed ? "dock" : "",

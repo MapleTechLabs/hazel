@@ -7,7 +7,7 @@ import { describe, expect, test } from "vitest"
 import { ada, flagsOf, owner, shellSignedIn } from "../test/root-fixtures"
 import { App, type Boot } from "./app"
 import { TrackAssistantColumn } from "./assistant"
-import { SIDEBAR_CONTAINER_CLASS, SIDEBAR_GAP_CLASS, SettleAfterPaint } from "./frame"
+import { SIDEBAR_CONTAINER_CLASS, SIDEBAR_GAP_CLASS, SettleOnToggle } from "./frame"
 import type { AppModel } from "./logic"
 
 /** The shell's frame around every page: the nav rail, the phone's tab and top bars, and the paint marks. */
@@ -52,14 +52,14 @@ describe("nav rail", () => {
 
 describe("the docked sidebar's first paint", () => {
 	// Today's sidebar appears at its width: no width (or any) transition runs while the app loads.
-	test("the first frame is static: the dock is unsettled and settles after it paints", () => {
+	test("the dock loads unsettled: it settles at its first toggle", () => {
 		const model = shellSignedIn("/hazel/settings/team")
 		frame(model)
 			.expect(Locator.attr("data-slot", "sidebar"))
 			.toExist()
 			.expect(Locator.attr("data-settled"))
 			.toBeAbsent()
-			.expectMount(SettleAfterPaint())
+			.expectMount(SettleOnToggle())
 	})
 
 	test("every transition utility on the dock waits for data-settled", () => {

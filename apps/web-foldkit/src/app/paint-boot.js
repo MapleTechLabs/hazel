@@ -72,6 +72,8 @@ export function hazelPaintBoot(win) {
 				if (
 					name.indexOf("on") === 0 ||
 					name === "id" ||
+					// Paints saved before `paint.ts` dropped it: the dock never slides in the paint.
+					name === "data-settled" ||
 					name === "srcdoc" ||
 					name === "autofocus" ||
 					name === "contenteditable" ||
