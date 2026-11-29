@@ -201,8 +201,5 @@
 			"role": "checkbox",
 			"name": "Select Globex"
 		}
-	],
-	"pending": {
-		"ios": "S5"
-	}
+	]
 }

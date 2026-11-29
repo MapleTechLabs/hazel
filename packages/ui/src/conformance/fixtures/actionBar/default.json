@@ -70,9 +70,6 @@
 		]
 	},
 	"frame": "screen",
-	"pending": {
-		"ios": "S4"
-	},
 	"aria": [
 		{
 			"role": "toolbar",
