@@ -95,6 +95,12 @@ const skyAt = (nowMs: number, offset: number): Sky => {
 	return { localHour, isDaytime, position }
 }
 
+/** The badge's clock: the hour and, for a half- or quarter-hour zone (India, Nepal), its minutes. */
+export const clockOf = (localHour: number) => {
+	const minutes = Math.round((localHour % 1) * 60)
+	return `${String(Math.floor(localHour)).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`
+}
+
 /** Twinkle at night; by day the stars fade out. Both repeat forever, as motion's `repeat: Infinity`. */
 const twinkle = (star: HTMLElement, delay: number, isVisible: boolean): Animation | undefined =>
 	reducedMotion()
@@ -240,7 +246,7 @@ registerWebExtension(TimezoneGlobeExtension, (container, initial, send) => {
 			: `background-color: ${rgb(230, 50, 30, 0.6)}; color: ${rgb(230, 20, 90)};`
 		label.replaceChildren(
 			icon(document, isDaytime ? "sun" : "moon", "size-3"),
-			`${isDaytime ? "Daytime" : "Nighttime"} • ${String(localHour).padStart(2, "0")}:00`,
+			`${isDaytime ? "Daytime" : "Nighttime"} • ${clockOf(localHour)}`,
 		)
 		if (shownDaytime !== isDaytime) {
 			const glyph = icon(document, isDaytime ? "sun" : "moon", "size-5")
