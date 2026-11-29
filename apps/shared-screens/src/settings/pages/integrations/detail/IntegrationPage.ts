@@ -60,7 +60,7 @@ export const IntegrationProps = Schema.Struct({
 export type IntegrationProps = typeof IntegrationProps.Type
 
 /** What the connection panel waits for: the callback's sync, the OAuth URL or API key, a disconnect. */
-export const Activity = Schema.Literals(["Idle", "Verifying", "Connecting", "Disconnecting"])
+export const Activity = Schema.Literals(["Idle", "Verifying", "Connecting"])
 export type Activity = typeof Activity.Type
 
 /** The link as `GET /integrations/t3code/:orgId` last returned it; refetched whenever its row syncs. */
@@ -98,9 +98,10 @@ export const IntegrationModel = Schema.Struct({
 	sharingRequestId: Schema.Finite,
 	/** Maple's bot's install in this workspace, `null` when it is not installed. */
 	mapleInstall: Schema.NullOr(MapleInstall),
-	mapleUninstalling: Schema.Boolean,
-	/** Disconnect (OAuth, API key) or Remove from workspace (Maple) was pressed once and asks to confirm. */
-	confirmingRemoval: Schema.Boolean,
+	/** Remove from workspace (Maple): asks first, then runs. */
+	uninstallMaple: Confirm.ConfirmState(Schema.Literal("maple")),
+	/** Disconnect (OAuth, API key): asks first, then runs. Separate from Maple's, so one never confirms the other. */
+	disconnect: Confirm.ConfirmState(Schema.Literal("connection")),
 	/** T3 Code's Disconnect asks first; the target is the environment label. */
 	disconnectT3Code: Confirm.ConfirmState(Schema.String),
 })
@@ -459,7 +460,8 @@ export const restoreIntegration = (model: IntegrationModel): IntegrationModel =>
 	...model,
 	activity: model.activity === "Verifying" ? model.activity : ("Idle" as const),
 	apiToken: emptyField,
-	mapleUninstalling: false,
+	uninstallMaple: Confirm.failed(model.uninstallMaple),
+	disconnect: Confirm.failed(model.disconnect),
 	sharingSave: model.sharingSave === "Saving" ? ("Idle" as const) : model.sharingSave,
 	disconnectT3Code: Confirm.failed(model.disconnectT3Code),
 })
@@ -534,8 +536,8 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 			sharingSave: "Idle",
 			sharingRequestId: 0,
 			mapleInstall: null,
-			mapleUninstalling: false,
-			confirmingRemoval: false,
+			uninstallMaple: Confirm.closed,
+			disconnect: Confirm.closed,
 			disconnectT3Code: Confirm.closed,
 		}),
 	update: {
@@ -572,25 +574,23 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 		UpdatedMapleInstall: ($, { install }) => $.evolve({ mapleInstall: () => install }),
 		// Removing Maple or disconnecting affects the whole workspace: the first press asks.
 		PressedUninstallMaple: ($) =>
-			$.model.mapleInstall === null || organizationOf($) === null || $.model.mapleUninstalling
+			$.model.mapleInstall === null || organizationOf($) === null
 				? $.model
-				: $.evolve({ confirmingRemoval: () => true }),
-		PressedCancelRemoval: ($) => $.evolve({ confirmingRemoval: () => false }),
+				: $.evolve({ uninstallMaple: (state) => Confirm.ask(state, "maple" as const) }),
+		PressedCancelRemoval: ($) => $.evolve({ uninstallMaple: Confirm.cancel, disconnect: Confirm.cancel }),
 		PressedConfirmUninstallMaple: ($) => {
 			const organizationId = organizationOf($)
 			const install = $.model.mapleInstall
-			return !$.model.confirmingRemoval ||
-				install === null ||
-				organizationId === null ||
-				$.model.mapleUninstalling
+			const confirmed = Confirm.confirm($.model.uninstallMaple)
+			return confirmed === undefined || install === null || organizationId === null
 				? $.model
-				: $.evolve({ mapleUninstalling: () => true, confirmingRemoval: () => false }).run(
+				: $.evolve({ uninstallMaple: () => confirmed[0] }).run(
 						UninstallMaple.make({ botIds: install.botIds, organizationId }),
 					)
 		},
 		// Cleared now rather than when the query catches up, and only in the workspace it was removed from.
 		SucceededUninstallMaple: ($, { botIds, organizationId }) => {
-			const settled = $.evolve({ mapleUninstalling: () => false })
+			const settled = $.evolve({ uninstallMaple: () => Confirm.closed })
 			return organizationId !== organizationOf($)
 				? settled
 				: settled
@@ -601,7 +601,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 						.run(toastOf(successToast("Maple removed from this workspace")))
 		},
 		FailedUninstallMaple: ($, { reason }) =>
-			$.evolve({ mapleUninstalling: () => false }).run(
+			$.evolve({ uninstallMaple: () => Confirm.closed }).run(
 				toastOf(
 					errorToast(
 						copyOf(reason, {
@@ -640,18 +640,17 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 		PressedDisconnect: ($) =>
 			targetOf($) === null || $.model.activity !== "Idle"
 				? $.model
-				: $.evolve({ confirmingRemoval: () => true }),
+				: $.evolve({ disconnect: (state) => Confirm.ask(state, "connection" as const) }),
 		PressedConfirmDisconnect: ($) => {
 			const request = targetOf($)
-			return !$.model.confirmingRemoval || request === null || $.model.activity !== "Idle"
+			const confirmed = Confirm.confirm($.model.disconnect)
+			return confirmed === undefined || request === null || $.model.activity !== "Idle"
 				? $.model
-				: $.evolve({ activity: () => "Disconnecting" as const, confirmingRemoval: () => false }).run(
-						Disconnect.make(request),
-					)
+				: $.evolve({ disconnect: () => confirmed[0] }).run(Disconnect.make(request))
 		},
-		SucceededDisconnect: ($) => $.evolve({ activity: () => "Idle" as const }),
+		SucceededDisconnect: ($) => $.evolve({ disconnect: () => Confirm.closed }),
 		FailedDisconnect: ($, { reason }) =>
-			$.evolve({ activity: () => "Idle" as const }).run(
+			$.evolve({ disconnect: () => Confirm.closed }).run(
 				toastOf(
 					errorToast(
 						copyOf(reason, {
@@ -1133,7 +1132,7 @@ const removalConfirm = (
 const connectedState = (h: H, integration: Integration, model: IntegrationModel, canConfigure: boolean) => {
 	const connection = model.connection
 	const isConnecting = model.activity === "Connecting"
-	const isDisconnecting = model.activity === "Disconnecting"
+	const isDisconnecting = model.disconnect._tag === "Running"
 	const action =
 		canConfigure && integration.id === "github" && connection?.hasInstallationId === true
 			? h.button
@@ -1144,7 +1143,7 @@ const connectedState = (h: H, integration: Integration, model: IntegrationModel,
 					.loading(isConnecting)
 					.disabled(isConnecting)
 					.on("press", M.PressedConnect())
-			: model.confirmingRemoval
+			: model.disconnect._tag === "Confirming"
 				? removalConfirm(h, {
 						question: `Disconnect ${integration.name} from this workspace?`,
 						confirmLabel: `Disconnect ${integration.name}`,
@@ -1570,6 +1569,7 @@ const euLink = (h: H, label: string, href: string) =>
 
 const agentPanel = (h: H, model: IntegrationModel) => {
 	const install = model.mapleInstall
+	const isUninstallingMaple = model.uninstallMaple._tag === "Running"
 	if (install === null)
 		return sectionCard(
 			h,
@@ -1617,17 +1617,17 @@ const agentPanel = (h: H, model: IntegrationModel) => {
 				.wrap()
 				.children(
 					mapleLink(h, "Manage in Maple", mapleIntegrationUrl(region ?? "us")),
-					model.confirmingRemoval
+					model.uninstallMaple._tag === "Confirming"
 						? null
 						: h.button
-								.label(model.mapleUninstalling ? "Removing..." : "Remove from workspace")
+								.label(isUninstallingMaple ? "Removing..." : "Remove from workspace")
 								.variant("outline")
 								.size("small")
-								.loading(model.mapleUninstalling)
-								.disabled(model.mapleUninstalling)
+								.loading(isUninstallingMaple)
+								.disabled(isUninstallingMaple)
 								.on("press", M.PressedUninstallMaple()),
 				),
-			model.confirmingRemoval
+			model.uninstallMaple._tag === "Confirming"
 				? removalConfirm(h, {
 						question: "Remove Maple from this workspace? @Maple stops answering in its channels.",
 						confirmLabel: "Remove Maple",

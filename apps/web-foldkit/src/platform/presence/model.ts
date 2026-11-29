@@ -22,6 +22,28 @@ export const Sent = Schema.Struct({
 })
 export type Sent = typeof Sent.Type
 
+/**
+ * The write pipeline, one `userPresenceStatus.update` at a time. Every timer and write carries the
+ * `version` it was started under, so a late one from an earlier state is ignored.
+ * - `Idle`: the server has (or is about to be told) everything.
+ * - `Debouncing`: a change waits out the 300ms debounce.
+ * - `Sending`: a write for `snapshot` is in flight; `dirty` when something changed meanwhile, which is
+ *   sent once this write lands. `failures` counts the failed writes before this one.
+ * - `Retrying`: `failures` writes failed in a row; the next runs after the backoff with the latest state.
+ */
+export const Sync = Schema.Union([
+	Schema.TaggedStruct("Idle", {}),
+	Schema.TaggedStruct("Debouncing", { version: Schema.Finite }),
+	Schema.TaggedStruct("Sending", {
+		version: Schema.Finite,
+		snapshot: Sent,
+		dirty: Schema.Boolean,
+		failures: Schema.Finite,
+	}),
+	Schema.TaggedStruct("Retrying", { version: Schema.Finite, failures: Schema.Finite }),
+])
+export type Sync = typeof Sync.Type
+
 export const Model = Schema.Struct({
 	/** The user `PresenceProvider` runs for: set inside the loaded org layout, null elsewhere. */
 	userId: Schema.NullOr(UserId),
@@ -36,11 +58,9 @@ export const Model = Schema.Struct({
 	manualStatus: Schema.NullOr(PresenceStatus),
 	/** The last write the server confirmed; null until this mount's first write lands. */
 	sent: Schema.NullOr(Sent),
-	/** Writes that failed in a row; each failure re-syncs after a growing backoff. */
-	failedSyncs: Schema.Finite,
-	/** Bumped on every change; the debounce Subscription restarts on each bump. */
+	sync: Sync,
+	/** The last version handed out to a `sync` state; the next one is one higher. */
 	syncVersion: Schema.Finite,
-	isSyncPending: Schema.Boolean,
 	isHeartbeatInFlight: Schema.Boolean,
 })
 export type Model = typeof Model.Type
@@ -53,9 +73,8 @@ export const init = (): Model => ({
 	isAfk: false,
 	manualStatus: null,
 	sent: null,
-	failedSyncs: 0,
+	sync: { _tag: "Idle" },
 	syncVersion: 0,
-	isSyncPending: false,
 	isHeartbeatInFlight: false,
 })
 
@@ -71,6 +90,10 @@ export const reportedChannelIdOf = (model: Model): ChannelId | null =>
 	model.isWindowFocused ? model.activeChannelId : null
 
 export const isAfkAt = (lastActivityMs: number, nowMs: number) => nowMs - lastActivityMs >= AFK_TIMEOUT_MS
+
+/** The version the debounce Subscription waits under, or null when nothing is debouncing. */
+export const debouncingVersionOf = (model: Model): number | null =>
+	model.sync._tag === "Debouncing" ? model.sync.version : null
 
 /** The backoff before re-syncing after `failedSyncs` failed writes in a row. */
 export const syncRetryDelayMs = (failedSyncs: number) =>

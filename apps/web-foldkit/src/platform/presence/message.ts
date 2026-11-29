@@ -22,11 +22,11 @@ export const Message = UiSchema.TaggedEnum({
 	/** The AFK deadline of the latest activity passed. */
 	ReachedAfkTimeout: { nowMs: Schema.Finite },
 	ElapsedSyncDebounce: { version: Schema.Finite },
-	/** The server confirmed the write for `userId`; it now holds `sent`. */
-	SucceededSendPresenceUpdate: { userId: UserId, sent: Sent },
-	FailedSendPresenceUpdate: { userId: UserId, reason: CommonReason },
-	/** The backoff after a failed write ran out: sync again. */
-	ElapsedSyncRetry: { userId: UserId },
+	/** The server confirmed the write `version` for `userId`; it now holds `sent`. */
+	SucceededSendPresenceUpdate: { userId: UserId, version: Schema.Finite, sent: Sent },
+	FailedSendPresenceUpdate: { userId: UserId, version: Schema.Finite, reason: CommonReason },
+	/** The backoff `version` after a failed write ran out: sync again. */
+	ElapsedSyncRetry: { userId: UserId, version: Schema.Finite },
 	TickedHeartbeat: {},
 	SucceededSendHeartbeat: {},
 	FailedSendHeartbeat: { reason: CommonReason },
