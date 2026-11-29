@@ -135,8 +135,8 @@ export const composer = defineRecipe<{}, "canSend", Part>({
 			contextPrefix: { shrink: false, color: "muted-fg" },
 			contextAuthor: { truncate: true, color: "fg", weight: "semibold" },
 			contextText: { truncate: true, color: "muted-fg" },
-			contextIcon: { layout: "row", size: "3.5", shrink: false, color: "primary" },
-			contextTitle: { color: "primary", weight: "semibold" },
+			contextIcon: { layout: "row", size: "3.5", shrink: false, color: "accent-fg" },
+			contextTitle: { color: "accent-fg", weight: "semibold" },
 			// `rounded-xl border border-fg/10 bg-overlay shadow-lg`, its list `p-2`.
 			suggestions: {
 				paddingX: "2",
@@ -164,7 +164,8 @@ export const composer = defineRecipe<{}, "canSend", Part>({
 				color: "muted-fg",
 				textAlign: "center",
 			},
-			// `flex items-center gap-2 rounded-lg px-3 py-2 text-sm`.
+			// `flex items-center gap-2 rounded-lg px-3 py-2 text-sm`; no transition, so the arrow keys'
+			// highlight moves at once, as a menu's does.
 			suggestion: {
 				layout: "row",
 				align: "center",
@@ -173,7 +174,6 @@ export const composer = defineRecipe<{}, "canSend", Part>({
 				paddingY: "2",
 				radius: "lg",
 				text: "label",
-				transition: "fast",
 			},
 			// Today's `avatar` `xs`: 24px over `bg-muted`.
 			suggestionFace: {
@@ -211,7 +211,7 @@ export const composer = defineRecipe<{}, "canSend", Part>({
 				minWidth: "0",
 			},
 			suggestionLabel: { truncate: true, strong: true },
-			// `rounded px-1.5 py-0.5 text-xs`, `bg-muted text-muted-fg` or `bg-warning/20 text-warning`.
+			// `rounded px-1.5 py-0.5 text-xs`, `bg-muted text-muted-fg` or `bg-warning/20` under the warning ink.
 			suggestionChip: {
 				paddingX: "1.5",
 				paddingY: "0.5",
@@ -224,14 +224,17 @@ export const composer = defineRecipe<{}, "canSend", Part>({
 		},
 		regular: { parts: { send: { size: "7" }, sendIcon: { size: "3" } } },
 		states: { hover: { root: { borderColor: "border-hover" } } },
-		// The active row is `bg-primary/10 text-primary`; another under the pointer `bg-muted`.
+		// The active row is `bg-primary/10` under the brand ink; another under the pointer takes the wash
+		// every overlay list does (`muted` is darker than the dark `overlay` panel, and reads as nothing).
 		partStates: {
 			suggestion: {
-				selected: { root: { background: "primary-tint", color: "primary" } },
-				hover: { root: { background: "muted" } },
+				selected: { root: { background: "primary-tint", color: "accent-fg" } },
+				hover: { root: { background: "wash-strong" } },
 			},
 			// A required argument (`<name>`) is emphasized.
-			suggestionChip: { emphasized: { root: { background: "warning-chip", color: "warning" } } },
+			suggestionChip: {
+				emphasized: { root: { background: "warning-chip", color: "warning-subtle-fg" } },
+			},
 		},
 	},
 	options: {},

@@ -55,6 +55,7 @@ struct HzComposer: View {
                                 color: (sendIcon.color ?? send.color)?.color ?? .secondary)
                         .hzSize(send)
                         .hzControlBox(send, scheme)
+                        .hzHitTarget()
                 }
                 .buttonStyle(.plain)
                 .disabled(disabled || !canSend)

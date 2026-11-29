@@ -86,9 +86,10 @@ export const lightbox = defineRecipe<{}, never, LightboxPart>({
 			backdrop: { background: "lightbox-scrim" },
 			media: { radius: "md" },
 			file: { text: "body", strong: true },
+			// As tall as the toolbar's buttons and padding, so the two share a centre line.
 			counter: {
 				paddingX: "3",
-				paddingY: "1.5",
+				paddingY: "2.5",
 				radius: "md",
 				text: "label",
 				numeric: true,
@@ -113,7 +114,8 @@ export const lightbox = defineRecipe<{}, never, LightboxPart>({
 				borderColor: "lightbox-edge",
 				background: "lightbox-chrome",
 			},
-			tool: { layout: "row", align: "center", justify: "center", size: "10", radius: "lg" },
+			// Inside the toolbar's `md` corners and 4px of padding.
+			tool: { layout: "row", align: "center", justify: "center", size: "10", radius: "sm" },
 			toolIcon: { size: "4.5", shrink: false },
 			thumbs: { layout: "row", gap: "2", radius: "md", overflow: "scrollX" },
 			thumb: { radius: "md" },
@@ -123,7 +125,7 @@ export const lightbox = defineRecipe<{}, never, LightboxPart>({
 			authorAvatar: { size: "10", radius: "xl", background: "muted", shrink: false },
 			authorLines: { layout: "column" },
 			authorName: { text: "label", color: "lightbox-fg" },
-			authorMeta: { text: "caption", color: "muted-fg" },
+			authorMeta: { text: "caption", color: "lightbox-muted" },
 			// An embed image's caption: the title `text-sm` medium, the description `text-xs` at 60%.
 			caption: { textAlign: "center" },
 			captionTitle: { text: "label", strong: true, color: "lightbox-fg" },

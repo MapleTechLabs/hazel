@@ -20,17 +20,23 @@ export const primitive = definePrimitive("typingIndicator", ({ document, outer, 
 	ensureStyles(document)
 	const node = outer("div")
 	node.setAttribute("aria-live", "polite")
+	// Built once: dots rebuilt whenever the typers change would start their bounce over.
+	const dots = part(document, "span", "dots")
+	dots.setAttribute("aria-hidden", "true")
+	for (let index = 0; index < 3; index++) {
+		const dot = part(document, "span", "dot")
+		loop(dot, true)
+		dots.append(dot)
+	}
+	const label = text(document, "span", "label", "")
+	dots.hidden = true
+	label.hidden = true
+	node.append(dots, label)
 	const draw = (names: ReadonlyArray<string>) => {
-		node.replaceChildren()
-		if (names.length === 0) return
-		const dots = part(document, "span", "dots")
-		dots.setAttribute("aria-hidden", "true")
-		for (let index = 0; index < 3; index++) {
-			const dot = part(document, "span", "dot")
-			loop(dot, true)
-			dots.append(dot)
-		}
-		node.append(dots, text(document, "span", "label", typingText(names)))
+		const none = names.length === 0
+		dots.hidden = none
+		label.hidden = none
+		label.textContent = typingText(names)
 	}
 	return self(node, (name, value) => {
 		if (name !== "names") return

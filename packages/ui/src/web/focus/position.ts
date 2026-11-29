@@ -96,26 +96,33 @@ export const applyPlacement = (panel: HTMLElement, anchor: Rect, placement: Plac
 
 /**
  * Keeps `panel` placed while it is open: on scroll anywhere and on resize, once per frame. Returns
- * the stop. `anchor` is read each time, so a moving trigger is followed.
+ * the stop. `anchor` is read each time, so a moving trigger is followed. A panel that left the page
+ * without its stop being called stops at the next scroll or resize.
  */
 export const trackPlacement = (panel: HTMLElement, anchor: () => Rect | undefined, placement: Placement) => {
 	const window = panel.ownerDocument.defaultView
 	let frame: number | undefined
-	const update = () => {
+	const stop = () => {
+		if (frame !== undefined) window?.cancelAnimationFrame(frame)
 		frame = undefined
+		window?.removeEventListener("scroll", schedule, true)
+		window?.removeEventListener("resize", schedule)
+	}
+	const update = () => {
 		const rect = anchor()
 		if (rect !== undefined) applyPlacement(panel, rect, placement)
 	}
-	const schedule = () => {
+	function schedule() {
 		if (frame !== undefined || window === null) return
-		frame = window.requestAnimationFrame(update)
+		frame = window.requestAnimationFrame(() => {
+			frame = undefined
+			// Removed from the page while open, and never stopped: nothing is left to follow.
+			if (panel.isConnected) update()
+			else stop()
+		})
 	}
 	update()
 	window?.addEventListener("scroll", schedule, true)
 	window?.addEventListener("resize", schedule)
-	return () => {
-		if (frame !== undefined) window?.cancelAnimationFrame(frame)
-		window?.removeEventListener("scroll", schedule, true)
-		window?.removeEventListener("resize", schedule)
-	}
+	return stop
 }

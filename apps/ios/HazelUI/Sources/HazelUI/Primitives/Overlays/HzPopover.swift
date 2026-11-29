@@ -45,7 +45,7 @@ struct HzPopover: View {
                         // content's ideal width: rows would truncate their titles beside a trailing value.
                         .frame(width: sizeClass == .compact ? Self.compactWidth : nil, alignment: .leading)
                         .presentationCompactAdaptation(.popover)
-                        .presentationBackground(HazelTheme.Colors.bg.color)
+                        .hzPresentationBackground(panel)
                 }
         }
     }

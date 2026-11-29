@@ -68,14 +68,18 @@ export const choiceGroup = defineRecipe<
 				transition: "fast",
 			},
 			mark: { size: "2", radius: "full" },
-			optionIcon: { size: "5", shrink: false, color: "muted-fg" },
+			// As tall as the label's line in each size class, so it sits level with it.
+			optionIcon: { size: "6", shrink: false, color: "muted-fg" },
 			optionText: { layout: "column", rowGap: "1", grow: true },
 			optionImage: { fill: true, radius: "md" },
 			optionLabel: { text: "body", color: "fg" },
 			optionDescription: { text: "body", color: "muted-fg" },
 			optionBadge: { text: "caption", numeric: true, color: "muted-fg", shrink: false },
 		},
-		regular: { parts: { box: { size: "4" } } },
+		// The label's line is 20px at regular: the dot's cell and the icon follow it.
+		regular: {
+			parts: { indicator: { minHeight: "5" }, box: { size: "4" }, optionIcon: { size: "5" } },
+		},
 		// A chosen radio fills with the brand and shows its dot (`radio.styles.ts`).
 		partStates: {
 			option: {
@@ -93,7 +97,7 @@ export const choiceGroup = defineRecipe<
 			// A checked box keeps the ring's edge and draws the check, not a dot (`checkbox.styles.ts`).
 			partStates: {
 				option: {
-					selected: { parts: { box: { ring: "ring" }, mark: { background: "transparent" } } },
+					selected: { parts: { box: { ring: "primary" }, mark: { background: "transparent" } } },
 					hover: {
 						parts: { box: { ring: "control-hover-edge" }, mark: { background: "transparent" } },
 					},
@@ -124,7 +128,7 @@ export const choiceGroup = defineRecipe<
 								root: {
 									background: "primary-subtle",
 									color: "primary-subtle-fg",
-									ring: "focus-ring",
+									ring: "primary",
 								},
 								parts: {
 									optionLabel: { color: "primary-subtle-fg" },
@@ -175,7 +179,10 @@ export const choiceGroup = defineRecipe<
 					partStates: {
 						option: {
 							hover: { parts: { optionLabel: { color: "fg" } } },
-							selected: { root: { background: "bg" }, parts: { optionLabel: { color: "fg" } } },
+							selected: {
+								root: { background: "segment-selected" },
+								parts: { optionLabel: { color: "fg" } },
+							},
 						},
 					},
 				},

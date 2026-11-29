@@ -4,7 +4,15 @@
  */
 import type { Reaction } from "../../../vocabulary/content.ts"
 import { definePrimitive, flag, type Primitive } from "../define.ts"
-import { batched, countsOf, ensureStyles, fire, type ReactionCounts, reactionPills } from "./shared.ts"
+import {
+	batched,
+	countsOf,
+	ensureStyles,
+	fire,
+	holdFocus,
+	type ReactionCounts,
+	reactionPills,
+} from "./shared.ts"
 
 const isReactions = (value: unknown): value is ReadonlyArray<Reaction> => Array.isArray(value)
 
@@ -26,7 +34,11 @@ export const primitive = definePrimitive("reactionBar", ({ document, tag, outer 
 			previous,
 		)
 		previous = countsOf(reactions)
+		// A toggled pill is rebuilt: its match takes the focus back, else the bar's last pill does.
+		const refocus = holdFocus(node)
 		node.replaceChildren(...bar.childNodes)
+		const last = node.lastElementChild
+		refocus(last instanceof HTMLElement ? last : undefined)
 	})
 	const primitive: Primitive = {
 		tag,

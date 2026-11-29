@@ -1,10 +1,12 @@
 import SwiftUI
 import UIKit
 
-// `hz:toast` on iOS (lane S3): a transient notice at the bottom edge, in its own pass-through window
-// above the app's sheets; open toasts stack upwards, newest at the bottom. VoiceOver announces it. Its
-// close button raises `dismiss` (the view's timer closes it too). In place it draws the panel. It
-// rises in and drops out (`toastIn`, `toastOut`); a closing toast, and its node, stay until the exit ends.
+// `hz:toast` on iOS (lane S3): a transient notice in its own pass-through window above the app's
+// sheets. On a phone it sits under the status bar (the bottom holds the tab bar, the composer and a
+// sheet's buttons) and open toasts stack downwards; on a wide screen at the bottom end corner, stacking
+// upwards. The newest is at the edge. VoiceOver announces it. Its close button raises `dismiss` (the
+// view's timer closes it too). In place it draws the panel. It rises in and drops out (`toastIn`,
+// `toastOut`; from and to the top on a phone); a closing toast, and its node, stay until the exit ends.
 struct HzToast: View {
     let tree: Tree
     let node: Node
@@ -39,7 +41,8 @@ struct ToastPanel: View {
         let panel = recipe.style(part: "panel", sizeClass: sizeClass)
         let body = recipe.style(part: "body", sizeClass: sizeClass)
         let content = recipe.style(part: "content", sizeClass: sizeClass)
-        HStack(alignment: .top, spacing: panel.gap ?? 0) {
+        // The action and the close button stay centred on the panel (the web's `align-items`).
+        HStack(alignment: .center, spacing: panel.gap ?? 0) {
             VStack(alignment: .leading, spacing: body.rowGap ?? 0) {
                 if let title = node.overlayText("title") {
                     Text(title).hzText(recipe.style(part: "title", options: options, sizeClass: sizeClass), sizeClass)
@@ -163,8 +166,9 @@ private final class PassThroughWindow: UIWindow {
     }
 }
 
-/// Open toasts from the bottom edge up, at the toast's width in the regular size class. Each plays
-/// the recipe's enter when it appears and its exit while closing.
+/// Open toasts from their edge inwards, newest first: down from the top on a phone, up from the
+/// bottom at the toast's width in the regular size class. Each plays the recipe's enter when it
+/// appears and its exit while closing, mirrored where the edge is the top.
 private struct ToastStack: View {
     let model: ToastWindow.Model
     @Environment(\.horizontalSizeClass) private var horizontal
@@ -175,10 +179,13 @@ private struct ToastStack: View {
     var body: some View {
         let inset = HazelTheme.space["4"] ?? 0
         let sizeClass = HazelTheme.SizeClass(horizontal)
+        // The web's compact rule (`focus/surface.ts`): 8pt under the safe area, 16pt from the sides.
+        let top = sizeClass == .compact
         VStack(spacing: HazelTheme.space["2"] ?? 0) {
-            ForEach(model.toasts) { toast in
+            ForEach(top ? model.toasts.reversed() : model.toasts) { toast in
                 let trigger: HazelTheme.Motion.Trigger = toast.exiting ? .exit : .enter
-                let spec = HazelMotion.spec("toast", trigger, part: "panel", sizeClass: sizeClass)
+                let recipe = HazelMotion.spec("toast", trigger, part: "panel", sizeClass: sizeClass)
+                let spec = top ? recipe?.flippedVertically : recipe
                 ToastPanel(tree: toast.tree, node: toast.node)
                     .modifier(MotionModifier(cue: spec.map { MotionCue(spec: $0, id: toast.generation * 2 + (toast.exiting ? 1 : 0)) }))
                     .allowsHitTesting(!toast.exiting)
@@ -186,7 +193,8 @@ private struct ToastStack: View {
         }
         .frame(maxWidth: horizontal == .regular ? Self.regularWidth : .infinity)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.frame = $0 }
-        .padding(inset)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: horizontal == .regular ? .bottomTrailing : .bottom)
+        .padding(.horizontal, inset)
+        .padding(top ? .top : .bottom, top ? HazelTheme.space["2"] ?? 0 : inset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: top ? .top : .bottomTrailing)
     }
 }

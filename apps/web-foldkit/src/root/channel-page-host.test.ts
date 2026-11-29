@@ -98,4 +98,60 @@ describe("channel hotkeys", () => {
 		dialog.remove()
 		expect(typed).toEqual([{ _tag: "Text", text: "h" }])
 	})
+
+	test("Space on a focused control is the control's: it is not typed, so its click still fires", async () => {
+		const button = document.createElement("button")
+		const label = document.createElement("span")
+		button.append(label)
+		const toggle = document.createElement("div")
+		toggle.setAttribute("role", "switch")
+		toggle.tabIndex = 0
+		// A focused message is no control: an article in the list's log, out of the tab order.
+		const list = document.createElement("div")
+		list.setAttribute("role", "log")
+		const message = document.createElement("div")
+		message.setAttribute("role", "article")
+		message.tabIndex = -1
+		list.append(message)
+		document.body.append(button, toggle, list)
+		const prevented: Array<boolean> = []
+		const typed = await collectKeyStream(globalTypingStream, (press) => {
+			prevented.push(press({ key: " " }, button).defaultPrevented)
+			prevented.push(press({ key: " " }, label).defaultPrevented)
+			prevented.push(press({ key: " " }, toggle).defaultPrevented)
+			// A letter on a button still starts a message; so does Space on a message or the page.
+			prevented.push(press({ key: "a" }, button).defaultPrevented)
+			prevented.push(press({ key: " " }, message).defaultPrevented)
+			prevented.push(press({ key: " " }).defaultPrevented)
+		})
+		button.remove()
+		toggle.remove()
+		list.remove()
+		expect(typed).toEqual([
+			{ _tag: "Text", text: "a" },
+			{ _tag: "Text", text: " " },
+			{ _tag: "Text", text: " " },
+		])
+		expect(prevented).toEqual([false, false, false, true, true, true])
+	})
+
+	test("letters on a native select or in a listbox are its type-ahead; on the page they are typed", async () => {
+		const select = document.createElement("select")
+		const listbox = document.createElement("div")
+		listbox.setAttribute("role", "listbox")
+		const option = document.createElement("div")
+		option.setAttribute("role", "option")
+		listbox.append(option)
+		document.body.append(select, listbox)
+		const prevented: Array<boolean> = []
+		const typed = await collectKeyStream(globalTypingStream, (press) => {
+			prevented.push(press({ key: "b" }, select).defaultPrevented)
+			prevented.push(press({ key: "c" }, option).defaultPrevented)
+			prevented.push(press({ key: "d" }).defaultPrevented)
+		})
+		select.remove()
+		listbox.remove()
+		expect(typed).toEqual([{ _tag: "Text", text: "d" }])
+		expect(prevented).toEqual([false, false, true])
+	})
 })

@@ -6,27 +6,56 @@
  * screens), so the frame looks the same. Pages draw with the `hazel` vocabulary instead.
  */
 import type { Html } from "@effect/ui/html"
-import { twMerge } from "tailwind-merge"
+import { twJoin, twMerge } from "tailwind-merge"
 
 type H<M> = Html.H<M>
 
 // CLASSES
 
+/**
+ * What every frame button shares: its box, the press feedback, and the vocabulary's focus ring (a
+ * 2px `ring` outline, 2px off the edge).
+ */
+const BUTTON_BASE =
+	"relative isolate inline-flex items-center justify-center whitespace-nowrap rounded-lg border font-medium transition-[background-color,border-color,color,scale] duration-150 ease-out not-disabled:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+
+/**
+ * A plain icon button: no surface until hovered or pressed, and a muted icon that takes the button's
+ * text colour under the pointer or the focus ring. A touch screen gets at least a 44px target.
+ */
+const BUTTON_PLAIN = twJoin(
+	BUTTON_BASE,
+	"border-transparent not-disabled:hover:bg-secondary not-disabled:active:bg-secondary",
+	"*:data-[slot=icon]:text-muted-fg not-disabled:hover:*:data-[slot=icon]:text-inherit focus-visible:*:data-[slot=icon]:text-inherit",
+	"pointer-coarse:min-h-11 pointer-coarse:min-w-11",
+)
+
 /** `buttonStyles({ intent: "plain", size: "sq-md" })`. */
-export const BUTTON_PLAIN_SQ_MD =
-	"[--btn-border:var(--color-fg)]/15 [--btn-icon-active:var(--btn-fg)] [--btn-radius:calc(var(--radius-lg)-1px)] bg-(--btn-bg) text-(--btn-fg) outline-(--btn-outline) ring-(--btn-ring) not-disabled:not-data-pending:hover:bg-(--btn-overlay) not-disabled:not-data-pending:active:bg-(--btn-overlay) relative isolate inline-flex items-center justify-center whitespace-nowrap border font-medium hover:no-underline transition-[background-color,border-color,color,box-shadow,scale] duration-150 ease-out not-disabled:not-data-pending:active:scale-[0.98] focus:outline-0 focus-visible:outline focus-visible:outline-offset-2 focus-visible:ring-2 focus-visible:ring-offset-3 focus-visible:ring-offset-bg *:data-[slot=icon]:-mx-0.5 *:data-[slot=icon]:shrink-0 *:data-[slot=icon]:self-center *:data-[slot=icon]:text-(--btn-icon) focus-visible:*:data-[slot=icon]:text-(--btn-icon-active)/80 not-disabled:not-data-pending:hover:*:data-[slot=icon]:text-(--btn-icon-active)/90 forced-colors:[--btn-icon:ButtonText] forced-colors:hover:[--btn-icon:ButtonText] *:data-[slot=loader]:-mx-0.5 *:data-[slot=loader]:shrink-0 *:data-[slot=loader]:self-center *:data-[slot=loader]:text-(--btn-icon) data-pending:opacity-50 data-disabled:opacity-50 data-disabled:forced-colors:text-[GrayText] *:data-[slot=color-swatch]:-mx-0.5 *:data-[slot=color-swatch]:shrink-0 *:data-[slot=color-swatch]:self-center *:data-[slot=color-swatch]:[--color-swatch-size:--spacing(5)] border-transparent [--btn-bg:transparent] [--btn-icon:var(--color-muted-fg)] [--btn-outline:var(--color-ring)] [--btn-overlay:var(--color-secondary)] [--btn-ring:var(--color-ring)]/20 touch-target size-11 sm:size-9 *:data-[slot=icon]:size-5 sm:*:data-[slot=icon]:size-4.5 *:data-[slot=loader]:size-5 sm:*:data-[slot=loader]:size-4.5 rounded-lg"
+export const BUTTON_PLAIN_SQ_MD = twJoin(
+	BUTTON_PLAIN,
+	"size-11 sm:size-9 *:data-[slot=icon]:size-5 sm:*:data-[slot=icon]:size-4.5",
+)
 
 /** `buttonStyles({ intent: "plain", size: "sq-lg" })`. */
-export const BUTTON_PLAIN_SQ_LG =
-	"[--btn-border:var(--color-fg)]/15 [--btn-icon-active:var(--btn-fg)] [--btn-radius:calc(var(--radius-lg)-1px)] bg-(--btn-bg) text-(--btn-fg) outline-(--btn-outline) ring-(--btn-ring) not-disabled:not-data-pending:hover:bg-(--btn-overlay) not-disabled:not-data-pending:active:bg-(--btn-overlay) relative isolate inline-flex items-center justify-center whitespace-nowrap border font-medium hover:no-underline transition-[background-color,border-color,color,box-shadow,scale] duration-150 ease-out not-disabled:not-data-pending:active:scale-[0.98] focus:outline-0 focus-visible:outline focus-visible:outline-offset-2 focus-visible:ring-2 focus-visible:ring-offset-3 focus-visible:ring-offset-bg *:data-[slot=icon]:-mx-0.5 *:data-[slot=icon]:shrink-0 *:data-[slot=icon]:self-center *:data-[slot=icon]:text-(--btn-icon) focus-visible:*:data-[slot=icon]:text-(--btn-icon-active)/80 not-disabled:not-data-pending:hover:*:data-[slot=icon]:text-(--btn-icon-active)/90 forced-colors:[--btn-icon:ButtonText] forced-colors:hover:[--btn-icon:ButtonText] *:data-[slot=loader]:-mx-0.5 *:data-[slot=loader]:shrink-0 *:data-[slot=loader]:self-center *:data-[slot=loader]:text-(--btn-icon) data-pending:opacity-50 data-disabled:opacity-50 data-disabled:forced-colors:text-[GrayText] *:data-[slot=color-swatch]:-mx-0.5 *:data-[slot=color-swatch]:shrink-0 *:data-[slot=color-swatch]:self-center *:data-[slot=color-swatch]:[--color-swatch-size:--spacing(5)] border-transparent [--btn-bg:transparent] [--btn-icon:var(--color-muted-fg)] [--btn-outline:var(--color-ring)] [--btn-overlay:var(--color-secondary)] [--btn-ring:var(--color-ring)]/20 touch-target size-12 sm:size-10 *:data-[slot=icon]:size-6 sm:*:data-[slot=icon]:size-5 *:data-[slot=loader]:size-6 sm:*:data-[slot=loader]:size-5 rounded-lg"
+export const BUTTON_PLAIN_SQ_LG = twJoin(
+	BUTTON_PLAIN,
+	"size-12 sm:size-10 *:data-[slot=icon]:size-6 sm:*:data-[slot=icon]:size-5",
+)
 
-/** `buttonStyles({ intent: "outline", size: "sm" })`. */
-const BUTTON_OUTLINE_SM =
-	"[--btn-border:var(--color-fg)]/15 [--btn-icon-active:var(--btn-fg)] [--btn-radius:calc(var(--radius-lg)-1px)] bg-(--btn-bg) text-(--btn-fg) outline-(--btn-outline) ring-(--btn-ring) not-disabled:not-data-pending:hover:bg-(--btn-overlay) not-disabled:not-data-pending:active:bg-(--btn-overlay) relative isolate inline-flex items-center justify-center whitespace-nowrap border font-medium hover:no-underline transition-[background-color,border-color,color,box-shadow,scale] duration-150 ease-out not-disabled:not-data-pending:active:scale-[0.98] focus:outline-0 focus-visible:outline focus-visible:outline-offset-2 focus-visible:ring-2 focus-visible:ring-offset-3 focus-visible:ring-offset-bg *:data-[slot=icon]:-mx-0.5 *:data-[slot=icon]:shrink-0 *:data-[slot=icon]:self-center *:data-[slot=icon]:text-(--btn-icon) focus-visible:*:data-[slot=icon]:text-(--btn-icon-active)/80 not-disabled:not-data-pending:hover:*:data-[slot=icon]:text-(--btn-icon-active)/90 forced-colors:[--btn-icon:ButtonText] forced-colors:hover:[--btn-icon:ButtonText] *:data-[slot=loader]:-mx-0.5 *:data-[slot=loader]:shrink-0 *:data-[slot=loader]:self-center *:data-[slot=loader]:text-(--btn-icon) data-pending:opacity-50 data-disabled:opacity-50 data-disabled:forced-colors:text-[GrayText] *:data-[slot=color-swatch]:-mx-0.5 *:data-[slot=color-swatch]:shrink-0 *:data-[slot=color-swatch]:self-center *:data-[slot=color-swatch]:[--color-swatch-size:--spacing(5)] border-border shadow-xs not-disabled:not-data-pending:hover:border-border-hover [--btn-bg:transparent] [--btn-icon:var(--color-muted-fg)] [--btn-outline:var(--color-ring)] [--btn-overlay:var(--color-secondary)] [--btn-ring:var(--color-ring)]/20 min-h-9 gap-x-1.5 px-3 py-[calc(--spacing(2)-1px)] sm:min-h-8 sm:px-[calc(--spacing(3)-1px)] sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/5 *:data-[slot=icon]:size-4.5 sm:*:data-[slot=icon]:size-4 *:data-[slot=loader]:size-4.5 sm:*:data-[slot=loader]:size-4 rounded-lg"
+/** `buttonStyles({ intent: "outline", size: "sm" })`, for a label. */
+const BUTTON_OUTLINE_SM = twJoin(
+	BUTTON_BASE,
+	"border-border shadow-xs not-disabled:hover:border-border-hover not-disabled:hover:bg-secondary not-disabled:active:bg-secondary",
+	"min-h-9 px-3 py-[calc(--spacing(2)-1px)] sm:min-h-8 sm:px-[calc(--spacing(3)-1px)] sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/5",
+)
 
-/** `buttonStyles({ intent: "primary" })`. */
-const BUTTON_PRIMARY =
-	"[--btn-outline:var(--btn-bg)] [--btn-radius:calc(var(--radius-lg)-1px)] [--btn-ring:var(--btn-bg)]/20 bg-(--btn-bg) text-(--btn-fg) outline-(--btn-outline) ring-(--btn-ring) not-disabled:not-data-pending:hover:bg-(--btn-overlay) not-disabled:not-data-pending:active:bg-(--btn-overlay) relative isolate inline-flex items-center justify-center whitespace-nowrap border border-(--btn-border) font-medium hover:no-underline transition-[background-color,border-color,color,box-shadow,scale] duration-150 ease-out not-disabled:not-data-pending:active:scale-[0.98] focus:outline-0 focus-visible:outline focus-visible:outline-offset-2 focus-visible:ring-2 focus-visible:ring-offset-3 focus-visible:ring-offset-bg *:data-[slot=icon]:-mx-0.5 *:data-[slot=icon]:shrink-0 *:data-[slot=icon]:self-center *:data-[slot=icon]:text-(--btn-icon) focus-visible:*:data-[slot=icon]:text-(--btn-icon-active)/80 not-disabled:not-data-pending:hover:*:data-[slot=icon]:text-(--btn-icon-active)/90 forced-colors:[--btn-icon:ButtonText] forced-colors:hover:[--btn-icon:ButtonText] *:data-[slot=loader]:-mx-0.5 *:data-[slot=loader]:shrink-0 *:data-[slot=loader]:self-center *:data-[slot=loader]:text-(--btn-icon) data-pending:opacity-50 data-disabled:opacity-50 data-disabled:forced-colors:text-[GrayText] *:data-[slot=color-swatch]:-mx-0.5 *:data-[slot=color-swatch]:shrink-0 *:data-[slot=color-swatch]:self-center *:data-[slot=color-swatch]:[--color-swatch-size:--spacing(5)] shadow-control [--btn-border:transparent] [--btn-bg:var(--color-primary)] [--btn-fg:var(--color-primary-fg)] [--btn-icon-active:var(--primary-fg)]/80 [--btn-icon:var(--primary-fg)]/60 [--btn-overlay:color-mix(in_oklab,var(--color-primary-fg)_10%,var(--color-primary)_90%)] min-h-10 gap-x-2 px-[calc(--spacing(3.5)-1px)] py-[calc(--spacing(2.5)-1px)] sm:min-h-9 sm:px-3 sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/6 *:data-[slot=icon]:size-5 sm:*:data-[slot=icon]:size-4 *:data-[slot=loader]:size-5 sm:*:data-[slot=loader]:size-4 rounded-lg"
+/** `buttonStyles({ intent: "primary" })`, for a label; a link may wear it too. */
+const BUTTON_PRIMARY = twJoin(
+	BUTTON_BASE,
+	"border-transparent bg-primary text-primary-fg shadow-control",
+	"[--btn-overlay:color-mix(in_oklab,var(--color-primary-fg)_10%,var(--color-primary)_90%)] not-disabled:hover:bg-(--btn-overlay) not-disabled:active:bg-(--btn-overlay)",
+	"min-h-10 px-[calc(--spacing(3.5)-1px)] py-[calc(--spacing(2.5)-1px)] sm:min-h-9 sm:px-3 sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/6",
+)
 
 /** `linkStyles({ hasHref: false })`. */
 const LINK_NO_HREF =
@@ -97,15 +126,16 @@ const emptyState = <M>(
 	h: H<M>,
 	options: { readonly title: string; readonly description: string | undefined; readonly action: unknown },
 ) =>
-	h.div
-		.class("flex flex-col items-center justify-center py-16 text-center")
-		.children(
-			h.h3.class("font-semibold text-fg").children(options.title),
-			options.description === undefined
-				? null
-				: h.p.class("mt-1 max-w-sm text-muted-fg text-sm").children(options.description),
-			h.div.class("mt-4").children(options.action as never),
-		)
+	h.div.class("flex flex-col items-center justify-center py-16 text-center").children(
+		h.h3.class("font-semibold text-fg").children(options.title),
+		options.description === undefined
+			? null
+			: h.p
+					// A URL's path has no spaces to break at.
+					.class("mt-1 max-w-sm wrap-anywhere text-muted-fg text-sm")
+					.children(options.description),
+		h.div.class("mt-4").children(options.action as never),
+	)
 
 const dots = [
 	"animate-bounce [animation-delay:0s]",
@@ -122,7 +152,7 @@ export const appLoader = <M>(h: H<M>, onReload?: M) =>
 	h.div
 		// The last screen's paint stays up while this shows (`app/paint.ts`).
 		.attr("data-paint", "loader")
-		.class("flex h-screen flex-col items-center justify-center gap-6")
+		.class("flex h-dvh flex-col items-center justify-center gap-6")
 		.children(
 			h.div.class("flex w-full max-w-sm flex-col items-center gap-4").children(
 				h.div
@@ -132,7 +162,8 @@ export const appLoader = <M>(h: H<M>, onReload?: M) =>
 					.children(
 						h.img.attrs({
 							src: "/images/squirrle_window.webp",
-							alt: "squirrel",
+							// Decorative: the progress bar under it says "Loading".
+							alt: "",
 							class: "mask-size-[110%_90%] mask-linear-to-r mask-from-black mask-to-transparent mask-center mask-no-repeat mask-[url(/images/image-mask.webp)] h-full w-full rounded-md bg-center bg-cover bg-no-repeat object-cover",
 						}),
 					),
@@ -201,7 +232,7 @@ export const appError = <M>(
 ) =>
 	h.div
 		.attr("role", "alert")
-		.class("flex h-screen items-center justify-center p-6")
+		.class("flex h-dvh items-center justify-center p-6")
 		.children(
 			emptyState(h, {
 				title: options.title,
@@ -210,17 +241,23 @@ export const appError = <M>(
 			}),
 		)
 
-/** The route names an organization the user cannot see: it does not exist or they are not a member. */
-export const organizationNotFound = <M>(h: H<M>, orgSlug: string) =>
-	h.div.class("flex h-screen items-center justify-center p-6").children(
+/** A full-page dead end: what is missing, and the way back to the user's workspace. */
+const notFound = <M>(h: H<M>, title: string, description: string) =>
+	h.div.class("flex h-dvh items-center justify-center p-6").children(
 		emptyState(h, {
-			title: "Workspace not found",
-			description: `The workspace “${orgSlug}” does not exist, or you are not a member of it.`,
-			action: h.a
-				.attrs({
-					href: "/",
-					class: "[--btn-outline:var(--btn-bg)] [--btn-radius:calc(var(--radius-lg)-1px)] [--btn-ring:var(--btn-bg)]/20 bg-(--btn-bg) text-(--btn-fg) outline-(--btn-outline) ring-(--btn-ring) not-disabled:not-data-pending:hover:bg-(--btn-overlay) not-disabled:not-data-pending:active:bg-(--btn-overlay) relative isolate inline-flex items-center justify-center whitespace-nowrap border border-(--btn-border) font-medium hover:no-underline transition-[background-color,border-color,color,box-shadow,scale] duration-150 ease-out not-disabled:not-data-pending:active:scale-[0.98] focus:outline-0 focus-visible:outline focus-visible:outline-offset-2 focus-visible:ring-2 focus-visible:ring-offset-3 focus-visible:ring-offset-bg *:data-[slot=icon]:-mx-0.5 *:data-[slot=icon]:shrink-0 *:data-[slot=icon]:self-center *:data-[slot=icon]:text-(--btn-icon) focus-visible:*:data-[slot=icon]:text-(--btn-icon-active)/80 not-disabled:not-data-pending:hover:*:data-[slot=icon]:text-(--btn-icon-active)/90 forced-colors:[--btn-icon:ButtonText] forced-colors:hover:[--btn-icon:ButtonText] *:data-[slot=loader]:-mx-0.5 *:data-[slot=loader]:shrink-0 *:data-[slot=loader]:self-center *:data-[slot=loader]:text-(--btn-icon) data-pending:opacity-50 data-disabled:opacity-50 data-disabled:forced-colors:text-[GrayText] *:data-[slot=color-swatch]:-mx-0.5 *:data-[slot=color-swatch]:shrink-0 *:data-[slot=color-swatch]:self-center *:data-[slot=color-swatch]:[--color-swatch-size:--spacing(5)] shadow-control [--btn-border:transparent] [--btn-bg:var(--color-primary)] [--btn-fg:var(--color-primary-fg)] [--btn-icon-active:var(--primary-fg)]/80 [--btn-icon:var(--primary-fg)]/60 [--btn-overlay:color-mix(in_oklab,var(--color-primary-fg)_10%,var(--color-primary)_90%)] min-h-10 gap-x-2 px-[calc(--spacing(3.5)-1px)] py-[calc(--spacing(2.5)-1px)] sm:min-h-9 sm:px-3 sm:py-[calc(--spacing(1.5)-1px)] sm:text-sm/6 *:data-[slot=icon]:size-5 sm:*:data-[slot=icon]:size-4 *:data-[slot=loader]:size-5 sm:*:data-[slot=loader]:size-4 rounded-lg",
-				})
-				.children("Go to your workspace"),
+			title,
+			description,
+			action: h.a.attrs({ href: "/", class: BUTTON_PRIMARY }).children("Go to your workspace"),
 		}),
 	)
+
+/** The route names an organization the user cannot see: it does not exist or they are not a member. */
+export const organizationNotFound = <M>(h: H<M>, orgSlug: string) =>
+	notFound(
+		h,
+		"Workspace not found",
+		`The workspace “${orgSlug}” does not exist, or you are not a member of it.`,
+	)
+
+/** No route matches the URL: the path that was asked for, so a mistyped link can be told apart. */
+export const pageNotFound = <M>(h: H<M>, path: string) => notFound(h, "Page not found", path)

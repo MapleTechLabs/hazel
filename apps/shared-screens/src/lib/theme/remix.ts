@@ -1,4 +1,5 @@
 import type { Theme } from "@hazel/domain/models"
+import { appliedPrimary, MIN_WHITE_ON_PRIMARY } from "./shades"
 
 /**
  * HSL color representation (all values 0-1)
@@ -153,12 +154,11 @@ export function getContrastRatio(color1: string, color2: string): number {
 }
 
 /**
- * Check if a color has sufficient contrast with white/black
+ * Whether white reads on the `primary` fill a colour is applied as. Every label on `primary` is
+ * white, so contrast with black does not count.
  */
-function hasGoodContrast(hex: string, minRatio: number = 4.5): boolean {
-	const whiteContrast = getContrastRatio(hex, "#FFFFFF")
-	const blackContrast = getContrastRatio(hex, "#000000")
-	return Math.max(whiteContrast, blackContrast) >= minRatio
+export function hasGoodContrast(hex: string, minRatio: number = MIN_WHITE_ON_PRIMARY): boolean {
+	return getContrastRatio(appliedPrimary(hex), "#FFFFFF") >= minRatio
 }
 
 /**
@@ -206,7 +206,10 @@ function selectRandomRadius(): Theme.RadiusPreset {
 }
 
 /**
- * Generate a random primary color with good saturation and contrast
+ * Generate a random primary color with good saturation and contrast.
+ *
+ * The result is the fill the random colour would be applied as, so a card's hex, its swatch and the
+ * theme it applies are one colour.
  */
 function generateRandomPrimaryColor(): string {
 	const maxAttempts = 20
@@ -220,9 +223,9 @@ function generateRandomPrimaryColor(): string {
 		// Lightness between 45-60% for good visibility
 		const l = 0.45 + Math.random() * 0.15
 
-		const hex = hslToHex({ h, s, l })
+		const hex = appliedPrimary(hslToHex({ h, s, l }))
 
-		if (hasGoodContrast(hex, 4.5)) {
+		if (hasGoodContrast(hex)) {
 			return hex
 		}
 

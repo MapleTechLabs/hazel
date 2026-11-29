@@ -2,8 +2,9 @@
  * What the layout and content renderers own and a recipe cannot say (C3 `rendererFeatures`): the
  * standalone icon size, the seeded dither under an initial, the kit's squircle corners, absolute
  * marks and the pair layout, outer cut-out rings and the surface they cut from, per-tile states of
- * the people strip, the grid's tracks, slot order and hover in banners and code blocks, and the
- * syntax inks. Tokens only, except the dither's white initial, which is today's literal.
+ * the people strip, the grid's tracks, slot order and hover in banners and code blocks, balanced
+ * titles, the markdown marks a recipe has no word for (underline, the quote's bar), and the syntax
+ * inks. Tokens only, except the dither's white initial, which is today's literal.
  */
 const css = `
 /* A root primitive takes the page's ink, as the app's body gives every island. */
@@ -21,6 +22,10 @@ const css = `
 	}
 }
 
+/* A centred or wrapping title never leaves one word on its last line. */
+[data-hz=heading],
+[data-hz=emptyState] > :is([data-hz-part=title], [data-hz-part=description]) { text-wrap: balance; }
+
 [data-hz=text][data-role=kbd] {
 	min-width: var(--hz-space-5_5);
 	border-bottom-color: var(--hz-color-border-hover);
@@ -34,7 +39,7 @@ const css = `
 	border-radius: var(--hz-radius-full); background: var(--hz-color-muted-fg);
 }
 [data-hz=text][data-dot][data-tone=success]::before { background: var(--hz-color-success); }
-[data-hz=text][data-dot][data-tone=warning]::before { background: var(--hz-color-warning); }
+[data-hz=text][data-dot][data-tone=warning]::before { background: var(--hz-color-warning-mark); }
 [data-hz=text][data-dot][data-tone=danger]::before { background: var(--hz-color-danger); }
 [data-hz=text][data-dot][data-tone=info]::before { background: var(--hz-color-info-subtle-fg); }
 [data-hz=text][data-dot][data-tone=accent]::before { background: var(--hz-color-primary); }
@@ -52,13 +57,19 @@ const css = `
 /* "Unassigned" (\`placeholder\`): a dashed ring around a 12px user glyph. */
 [data-hz=avatar][data-placeholder] { border-style: dashed; }
 [data-hz=avatar][data-placeholder] > [data-hz-part=initials] { width: var(--hz-space-3); height: var(--hz-space-3); }
+/* The dot's edge, and the hollow of an offline one, are cut from the surface under the avatar
+   (\`--hz-cutout\`, below); the recipe's \`bg\` is the page's. */
+[data-hz=avatar][data-presence] > [data-hz-part=presence] { border-color: var(--hz-cutout, var(--hz-color-bg)); }
+[data-hz=avatar][data-presence=offline] > [data-hz-part=presence]:not([hidden]) {
+	background-color: var(--hz-cutout, var(--hz-color-bg));
+}
 /* A 40pt row avatar's dot is today's \`presenceDot\` \`xs\`: 10px, cut out by a 2px outer ring (\`ring-2 ring-bg\`). */
 [data-hz=avatar][data-size=medium] > [data-hz-part=presence] {
 	border-width: 0;
-	box-shadow: 0 0 0 2px var(--hz-color-bg);
+	box-shadow: 0 0 0 2px var(--hz-cutout, var(--hz-color-bg));
 }
 [data-hz=avatar][data-size=medium][data-presence=offline] > [data-hz-part=presence] {
-	box-shadow: 0 0 0 2px var(--hz-color-bg), inset 0 0 0 2px var(--hz-color-presence-offline);
+	box-shadow: 0 0 0 2px var(--hz-cutout, var(--hz-color-bg)), inset 0 0 0 2px var(--hz-color-presence-offline);
 }
 /* A loaded picture covers the avatar alone (\`showsPicture\`). */
 [data-pictured] > :is([data-hz-part=dither], [data-hz-part=initials]) { visibility: hidden; }
@@ -80,6 +91,10 @@ const css = `
 	text-box: trim-both cap alphabetic;
 }
 
+/* A stacked avatar's ring, over the recipe's \`bg\`: the surface the stack sits on. */
+[data-hz=avatarStack]:not([data-layout=pair]) > [data-hz] {
+	box-shadow: inset 0 0 0 1px var(--hz-cutout, var(--hz-color-bg));
+}
 [data-hz=avatarStack][data-layout=pair] {
 	position: relative;
 	display: block;
@@ -92,7 +107,7 @@ const css = `
 	height: var(--hz-space-7);
 	margin: 0;
 	border-radius: var(--hz-radius-xl);
-	box-shadow: 0 0 0 2px var(--hz-color-bg);
+	box-shadow: 0 0 0 2px var(--hz-cutout, var(--hz-color-bg));
 }
 [data-hz=avatarStack][data-layout=pair] > [data-hz=avatar] > [data-hz-part=image] {
 	width: 100%;
@@ -110,11 +125,26 @@ const css = `
 [data-hz=banner] > [data-hz-part=content] > [data-hz-slot=actions] { order: 1; }
 [data-hz=banner] > [data-hz-part=content] > [data-hz-slot=actions]:empty { display: none; }
 [data-hz=banner] > [data-hz-part=dismiss] { cursor: pointer; }
-[data-hz=banner] > [data-hz-part=dismiss]:hover { opacity: 1; }
+@media (hover: hover) {
+	[data-hz=banner] > [data-hz-part=dismiss]:hover { opacity: 1; }
+}
 [data-hz=banner] > [data-hz-part=dismiss]:focus-visible {
 	opacity: 1;
 	outline: 2px solid var(--hz-color-ring);
 	outline-offset: 1px;
+}
+/* A bar's fill-less action takes the band's ink (a ghost button's \`fg\` is black on the accent band),
+   and washes in it where the button's own hover would paint grey. A filled one keeps its own ink. */
+[data-hz=banner][data-style=bar] [data-hz-slot=actions] [data-hz=button]:is([data-variant=ghost], [data-variant=quiet]) {
+	color: inherit;
+}
+[data-hz=banner][data-style=bar] [data-hz-slot=actions] [data-hz=button]:is([data-variant=ghost], [data-variant=quiet]):active {
+	background-color: color-mix(in oklab, currentColor 15%, transparent);
+}
+@media (hover: hover) {
+	[data-hz=banner][data-style=bar] [data-hz-slot=actions] [data-hz=button]:is([data-variant=ghost], [data-variant=quiet]):hover {
+		background-color: color-mix(in oklab, currentColor 15%, transparent);
+	}
 }
 
 /* \`hz:codeBlock\`: the code keeps the part's mono step, not the browser's; \`wrap\` breaks long lines. */
@@ -122,8 +152,10 @@ const css = `
 [data-hz=codeBlock] > [data-hz-part=code] { white-space: pre; }
 [data-hz=codeBlock][data-wrap] > [data-hz-part=code] { white-space: pre-wrap; overflow-wrap: anywhere; }
 [data-hz=codeBlock] > [data-hz-part=header] > [data-hz-part=copy] { cursor: pointer; }
-[data-hz=codeBlock] > [data-hz-part=header] > [data-hz-part=copy]:hover {
-	background-color: var(--hz-color-fg-tint-hover);
+@media (hover: hover) {
+	[data-hz=codeBlock] > [data-hz-part=header] > [data-hz-part=copy]:hover {
+		background-color: var(--hz-color-fg-tint-hover);
+	}
 }
 [data-hz=codeBlock] > [data-hz-part=header] > [data-hz-part=copy]:focus-visible {
 	outline: 2px solid var(--hz-color-ring);
@@ -131,9 +163,27 @@ const css = `
 }
 [data-hz=codeBlock] [data-hz-part=copy][data-copied] > [data-hz-part=copyIcon] { color: var(--hz-color-success); }
 
+/* \`hz:richText\` reads as a message's markdown does (\`chat/styles.ts\`): a link is underlined (its
+   ink alone is too close to the body's), a quote hangs from the accent bar, and inline code keeps the
+   part's mono step, not the browser's. */
+[data-hz=richText] [data-hz-part=mention],
+[data-hz=richText] [data-hz-part=link] { cursor: pointer; }
+[data-hz=richText] [data-hz-part=link] { text-decoration: underline; }
+[data-hz=richText] [data-hz-part=code] > code { font: inherit; }
+[data-hz=richText] > [data-hz-part=quote] { position: relative; }
+[data-hz=richText] > [data-hz-part=quote]::before {
+	content: "";
+	position: absolute;
+	inset-block: 0;
+	left: 0;
+	width: var(--hz-space-1);
+	border-radius: var(--hz-radius-xs);
+	background-color: var(--hz-color-primary);
+}
+
 /* A richText code block (\`markdown-view.ts\`): the tools over the well's corner, the copy chip shown
-   while the block is hovered or focused; a right gutter for them from regular, the code under the
-   language on compact (where no pointer hovers). */
+   while the block is hovered or focused, and always where no pointer hovers; a right gutter for them
+   from regular, the code under the language on compact. */
 [data-hz=richText] > [data-hz-part=codeFrame] { position: relative; }
 [data-hz=richText] > [data-hz-part=codeFrame] > [data-hz-part=codeTools] {
 	position: absolute;
@@ -155,13 +205,18 @@ const css = `
 [data-hz=richText] [data-hz-part=codeCopy] { cursor: pointer; transition-property: opacity, background-color; }
 [data-hz=richText] [data-hz-part=codeFrame]:hover [data-hz-part=codeCopy],
 [data-hz=richText] [data-hz-part=codeCopy]:focus-visible { opacity: 1; }
-[data-hz=richText] [data-hz-part=codeCopy]:hover { background-color: var(--hz-color-fg-tint-hover); }
+@media (hover: hover) {
+	[data-hz=richText] [data-hz-part=codeCopy]:hover { background-color: var(--hz-color-fg-tint-hover); }
+}
+@media (hover: none) {
+	[data-hz=richText] [data-hz-part=codeCopy] { opacity: 1; }
+}
 [data-hz=richText] [data-hz-part=codeCopy]:focus-visible {
 	outline: 2px solid var(--hz-color-ring);
 	outline-offset: 1px;
 }
 
-/* Prism's ink groups (\`code.ts\`), from today's \`code-syntax.css\`. */
+/* Prism's ink groups (\`code.ts\`). */
 :is([data-hz=codeBlock], [data-hz=richText]) [data-syntax=comment] { color: var(--hz-color-syntax-comment); }
 :is([data-hz=codeBlock], [data-hz=richText]) [data-syntax=punctuation] { color: var(--hz-color-syntax-punctuation); }
 :is([data-hz=codeBlock], [data-hz=richText]) [data-syntax=constant] { color: var(--hz-color-syntax-constant); }
@@ -195,14 +250,24 @@ const css = `
 [data-hz=channelIcon] > :is([data-hz-part=lock], [data-hz-part=partners], [data-hz-part=sync]) {
 	position: absolute;
 }
-/* The marks are cut from the surface they sit on (\`channel-icon-surface\`): each painted surface
-   sets \`--hz-cutout\`, so the nearest one wins; the page (\`bg\`) when none does. */
+/* The marks, presence dots and avatar rings are cut from the surface they sit on
+   (\`channel-icon-surface\`): each painted surface sets \`--hz-cutout\`, so the nearest one wins; the
+   page (\`bg\`) when none does. A floating primitive's panel is the surface, not its root, which
+   also holds the trigger or the region on the page. A popover's panel holds its anchor too, drawn in
+   place on the page, so its other children take the panel's colour; first here, so a child that
+   paints a surface of its own (a card, a tile) still names that one. */
+:where([data-hz=popover] > [data-hz-part=panel] > :not([data-hz-slot=anchor])) { --hz-cutout: var(--hz-color-overlay); }
 :where([data-hz=screen]) { --hz-cutout: var(--hz-color-sidebar); }
 :where([data-hz=screen]:is([data-surface=page], [data-surface=centered]),
-	[data-hz=frame]:is(:not([data-surface]), [data-surface=card], [data-surface=flush], [data-surface=overlay]),
-	[data-hz=dialog], [data-hz=sheet], [data-hz=popover], [data-hz=menu], [data-hz=contextMenu],
-	[data-hz=commandPalette]) { --hz-cutout: var(--hz-color-bg); }
+	[data-hz=frame]:is(:not([data-surface]), [data-surface=card], [data-surface=tile], [data-surface=flush])) {
+	--hz-cutout: var(--hz-color-bg);
+}
 :where([data-hz=frame][data-surface=muted]) { --hz-cutout: var(--hz-color-muted); }
+:where([data-hz=statTile], [data-hz=composer]) { --hz-cutout: var(--hz-color-surface); }
+:where(:is([data-hz=dialog], [data-hz=sheet], [data-hz=menu], [data-hz=contextMenu],
+		[data-hz=toast], [data-hz=commandPalette]) > [data-hz-part=panel]) {
+	--hz-cutout: var(--hz-color-overlay);
+}
 :where([data-hz=channelIcon][data-tile]) { --hz-cutout: var(--hz-color-secondary); }
 [data-hz=channelIcon] > :is([data-hz-part=lock], [data-hz-part=sync]) {
 	background-color: var(--hz-cutout, var(--hz-color-bg));
@@ -257,7 +322,7 @@ const css = `
 	right: 0;
 	bottom: 0;
 	transform: translate(25%, 25%);
-	box-shadow: 0 0 0 2.5px var(--hz-color-bg);
+	box-shadow: 0 0 0 2.5px var(--hz-cutout, var(--hz-color-bg));
 }
 [data-hz=peopleStrip] [data-hz-part=presence][data-presence=online] {
 	background-color: var(--hz-color-presence-online);
@@ -269,8 +334,8 @@ const css = `
 	background-color: var(--hz-color-presence-busy);
 }
 [data-hz=peopleStrip] [data-hz-part=presence][data-presence=offline] {
-	background-color: var(--hz-color-bg);
-	box-shadow: 0 0 0 2.5px var(--hz-color-bg), inset 0 0 0 2px var(--hz-color-presence-offline);
+	background-color: var(--hz-cutout, var(--hz-color-bg));
+	box-shadow: 0 0 0 2.5px var(--hz-cutout, var(--hz-color-bg)), inset 0 0 0 2px var(--hz-color-presence-offline);
 }
 [data-hz=peopleStrip] [data-emphasized] > [data-hz-part=label] {
 	color: var(--hz-color-fg);

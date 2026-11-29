@@ -1,6 +1,7 @@
 import { mixOklab, parseColor, type Rgba, transparent } from "./style/color.ts"
 import type { ColorExpr, Tokens } from "./style/schema.ts"
 import { tokens as hazelTokens } from "./style/tokens.ts"
+import { generateRgbShades } from "./shades"
 
 /**
  * The app's theme customization (brand colour, gray palette, radius) as the tokens it changes: the
@@ -342,94 +343,21 @@ export const RADIUS_PX = { tight: 4, normal: 8, round: 12, full: 16 } as const s
 	number
 >
 
-// Brand shades for a custom colour: the input's hue on the average lightness and saturation of every
-// Untitled UI scale, in HSL.
-
-const AVERAGE_LS_PROFILE = {
-	"25": { l: 0.9849703526730965, s: 0.9001176556291033 },
-	"50": { l: 0.9708185801085115, s: 0.8905531765476371 },
-	"100": { l: 0.9418036802151213, s: 0.8685644666585649 },
-	"200": { l: 0.8862115083306781, s: 0.8630646066188234 },
-	"300": { l: 0.7957033841890612, s: 0.8518327074161965 },
-	"400": { l: 0.6802157616091734, s: 0.8463861782888655 },
-	"500": { l: 0.5806475842162854, s: 0.8228718907538995 },
-	"600": { l: 0.4831984367669616, s: 0.8000447507957499 },
-	"700": { l: 0.3997948381935986, s: 0.7982974833950593 },
-	"800": { l: 0.3267005177428293, s: 0.7158461417930368 },
-	"900": { l: 0.2716519942240829, s: 0.6607901436969497 },
-	"950": { l: 0.17373629466082585, s: 0.6208249447015503 },
-} as const satisfies Record<ShadeKey, { readonly l: number; readonly s: number }>
-
-export interface RgbColor {
-	/** 0-255. */
-	readonly r: number
-	readonly g: number
-	readonly b: number
-}
-
-const hexToRgb = (hexColor: string): RgbColor | null => {
-	const raw = hexColor.startsWith("#") ? hexColor.slice(1) : hexColor
-	const hex = raw.length === 3 ? [...raw].map((char) => char + char).join("") : raw
-	if (hex.length !== 6) return null
-	const r = Number.parseInt(hex.substring(0, 2), 16)
-	const g = Number.parseInt(hex.substring(2, 4), 16)
-	const b = Number.parseInt(hex.substring(4, 6), 16)
-	if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null
-	return { r, g, b }
-}
-
-const hueOf = ({ r, g, b }: RgbColor): number => {
-	const rn = r / 255
-	const gn = g / 255
-	const bn = b / 255
-	const max = Math.max(rn, gn, bn)
-	const min = Math.min(rn, gn, bn)
-	if (max === min) return 0
-	const d = max - min
-	const h =
-		max === rn ? (gn - bn) / d + (gn < bn ? 6 : 0) : max === gn ? (bn - rn) / d + 2 : (rn - gn) / d + 4
-	return h / 6
-}
-
-const hslToRgb = (h: number, l: number, s: number): RgbColor => {
-	if (s === 0) {
-		const v = Math.round(l * 255)
-		return { r: v, g: v, b: v }
-	}
-	const hue2rgb = (p: number, q: number, t0: number): number => {
-		const t = t0 < 0 ? t0 + 1 : t0 > 1 ? t0 - 1 : t0
-		if (t < 1 / 6) return p + (q - p) * 6 * t
-		if (t < 1 / 2) return q
-		if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6
-		return p
-	}
-	const q = l < 0.5 ? l * (1 + s) : l + s - l * s
-	const p = 2 * l - q
-	return {
-		r: Math.round(hue2rgb(p, q, h + 1 / 3) * 255),
-		g: Math.round(hue2rgb(p, q, h) * 255),
-		b: Math.round(hue2rgb(p, q, h - 1 / 3) * 255),
-	}
-}
-
-/** The 12 shades of a custom brand colour, or `null` for a malformed hex. */
-export const generateRgbShades = (hexColor: string): Record<ShadeKey, RgbColor> | null => {
-	const input = hexToRgb(hexColor)
-	if (input === null) return null
-	const hue = hueOf(input)
-	const clamp = (v: number) => Math.max(0, Math.min(1, v))
-	const channel = (v: number) => Math.max(0, Math.min(255, v))
-	const out = {} as Record<ShadeKey, RgbColor>
-	for (const key of SHADE_KEYS) {
-		const profile = AVERAGE_LS_PROFILE[key]
-		const { r, g, b } = hslToRgb(hue, clamp(profile.l), clamp(profile.s))
-		out[key] = { r: channel(r), g: channel(g), b: channel(b) }
-	}
-	return out
-}
+export { generateRgbShades, type RgbColor } from "./shades"
 
 /** The swatch a brand colour picks, matched as the web matches it (exact hex). */
 export const swatchOf = (hexColor: string) => COLOR_SWATCHES.find((swatch) => swatch.hex === hexColor)
+
+/**
+ * The `primary` fill a brand colour is applied as: a swatch's own hex (each is step 600 of its
+ * hand-tuned scale in theme.css), or the generated step 600 of any other colour. The match is exact.
+ */
+export const appliedPrimary = (hexColor: string): string => {
+	if (swatchOf(hexColor) !== undefined) return hexColor
+	const primary = generateRgbShades(hexColor)?.["600"]
+	if (!primary) return hexColor
+	return `#${[primary.r, primary.g, primary.b].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`.toUpperCase()
+}
 
 const rgbCss = ([r, g, b]: readonly [number, number, number]) => `rgb(${r} ${g} ${b})`
 

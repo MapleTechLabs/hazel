@@ -80,11 +80,14 @@ struct FieldLayout<Control: View>: View {
 
     var body: some View {
         let root = styles[""]!, labelPart = styles["label"]!
-        VStack(alignment: .leading, spacing: root.gap ?? 0) {
+        // A column's spacing is the recipe's `rowGap` (the web's `row-gap`); `gap` spaces a row.
+        VStack(alignment: .leading, spacing: root.rowGap ?? root.gap ?? 0) {
             VStack(alignment: .leading, spacing: labelPart.rowGap ?? labelPart.gap ?? 0) {
                 if !label.isEmpty || required {
                     HStack(spacing: labelPart.gap ?? 0) {
-                        if !label.isEmpty { Text(label).hzText(styles["caption"]!, sizeClass) }
+                        if !label.isEmpty {
+                            Text(label).hzText(styles["caption"]!, sizeClass).opacity(styles["caption"]!.opacity ?? 1)
+                        }
                         if required { Text("*").hzText(styles["required"]!, sizeClass).accessibilityHidden(true) }
                     }
                 }
@@ -92,6 +95,7 @@ struct FieldLayout<Control: View>: View {
             }
             if let description {
                 Text(description).hzText(styles["description"]!, sizeClass).fixedSize(horizontal: false, vertical: true)
+                    .opacity(styles["description"]!.opacity ?? 1)
             }
             if let error {
                 Text(error).hzText(styles["error"]!, sizeClass).fixedSize(horizontal: false, vertical: true)

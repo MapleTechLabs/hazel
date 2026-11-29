@@ -88,7 +88,44 @@ export const saveThemePreference = (preference: ThemePreference) =>
 
 // DOM
 
-/** `applyThemeAtom` and `applyThemeCustomizationAtom`: the `light`/`dark` class, then the variables. */
+/**
+ * `color` as `rgb(r, g, b)`, which every reader of `theme-color` parses. The dark page is an OKLCH
+ * colour and a browser reports it as one, so anything but `rgb()` is painted on a canvas (sRGB) and
+ * read back; without a canvas the colour stays as it is.
+ */
+const toSrgb = (color: string): string => {
+	if (/^rgba?\(/.test(color)) return color
+	const canvas = document.createElement("canvas")
+	canvas.width = 1
+	canvas.height = 1
+	const context = canvas.getContext("2d")
+	if (context === null) return color
+	context.fillStyle = color
+	context.fillRect(0, 0, 1, 1)
+	const [red = 0, green = 0, blue = 0] = context.getImageData(0, 0, 1, 1).data
+	return `rgb(${red}, ${green}, ${blue})`
+}
+
+const NO_BACKGROUND = new Set(["", "transparent", "rgba(0, 0, 0, 0)"])
+
+/**
+ * The browser's own chrome (a phone's status bar, an installed app's title bar) takes the page's
+ * colour: `--bg` as the body resolves it for the theme and gray palette just applied. Every
+ * `theme-color` meta gets it, since the app's theme may not be the system's. Before the styles
+ * have loaded the body has no background, and `index.html`'s defaults stay.
+ */
+const applyThemeColor = () => {
+	const background = getComputedStyle(document.body).backgroundColor
+	if (NO_BACKGROUND.has(background)) return
+	const color = toSrgb(background)
+	for (const meta of document.querySelectorAll('meta[name="theme-color"]'))
+		meta.setAttribute("content", color)
+}
+
+/**
+ * `applyThemeAtom` and `applyThemeCustomizationAtom`: the `light`/`dark` class, then the variables,
+ * then the browser chrome's colour, which follows both.
+ */
 export const applyTheme = (resolved: ResolvedTheme, customization: ThemeCustomization) =>
 	Effect.sync(() => {
 		const root = document.documentElement
@@ -101,4 +138,5 @@ export const applyTheme = (resolved: ResolvedTheme, customization: ThemeCustomiz
 		applyBrandColor(customization.primary)
 		applyGrayPalette(customization.grayPalette, resolved === "dark")
 		applyRadius(customization.radius)
+		applyThemeColor()
 	})

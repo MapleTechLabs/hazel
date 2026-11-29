@@ -29,16 +29,15 @@ struct HzSheet: View {
         } else {
             Color.clear.frame(width: 0, height: 0)
                 .sheet(isPresented: overlayDismissBinding(tree, node, node[prop: "open"]?.bool == true)) {
+                    let panel = HazelTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
                     ScrollView {
-                        SheetBody(tree: tree, node: node, sizeClass: sizeClass).hzBox(
-                            HazelTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
-                                .merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0))
-                        )
+                        SheetBody(tree: tree, node: node, sizeClass: sizeClass)
+                            .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
                     }
                     .presentationDetents(sizeClass == .compact ? [.medium, .large] : [.large])
                     .presentationSizing(.form)
                     .presentationDragIndicator(.visible)
-                    .presentationBackground(HazelTheme.Colors.bg.color)
+                    .hzPresentationBackground(panel)
                 }
         }
     }

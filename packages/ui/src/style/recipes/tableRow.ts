@@ -17,8 +17,8 @@ export const tableRow = defineRecipe<
 		heading: "part",
 		actions: "slot",
 	},
+	// No transition: the keyboard's row moves at once, as a menu's highlight and the row's actions do.
 	base: {
-		root: { transition: "fast" },
 		parts: {
 			selectCell: { paddingStart: "4" },
 			heading: {
@@ -40,6 +40,8 @@ export const tableRow = defineRecipe<
 	},
 	states: {
 		hover: { root: { background: "wash" } },
+		// A touch has no hover: a pressable row washes while it is pressed.
+		pressed: { root: { background: "wash" } },
 		// Today's `bg-primary-subtle/40` (`table-selected-wash`).
 		selected: { root: { background: "row-selected" } },
 		disabled: { root: { opacity: 0.5 } },

@@ -3,7 +3,7 @@
 // primitive (no `primitive` export, so the glob registry skips it).
 import { primitive as toggleRenderer } from "../controls/toggle.ts"
 import type { Plain } from "../define.ts"
-import { ensureSheet } from "./runtime.ts"
+import { ensureSheet, hitArea } from "./runtime.ts"
 
 const T = '[data-hz="table"]'
 const GRID = `${T} > [data-hz-part="grid"]`
@@ -20,6 +20,30 @@ const first = (of: string) => `:nth-child(1 of ${of})`
 const last = (of: string) => `:nth-last-child(1 of ${of})`
 const hidden =
 	"position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;"
+const SORT = `${HEAD_ROW} > [data-hz-part="headCell"] > [data-hz-part="sortLine"] > [data-hz-part="sort"]`
+
+/** The body rows of the tables matching `table`. */
+const bodyRows = (table: string) => `${table} > [data-hz-part="grid"] > [data-hz-part="body"] > ${R}`
+/** The cells a row's actions take the place of: the last one, and `trailing` every one after the fill column. */
+const LAST_CELL = `${CELL}${last(CELL)}`
+const TRAILING_CELLS = `:is(${LAST_CELL}, ${CELL}[data-width="fill"] ~ ${CELL})`
+/** Not while focus is in one of `cells`: a control focused there keeps its cell, with no actions over it. */
+const focusOutside = (cells: string) => `:not(:has(> ${cells} :focus))`
+const LAST_ROW = `${bodyRows(`${T}:not([data-row-actions="trailing"])`)}${focusOutside(LAST_CELL)}`
+const TRAILING_ROW = `${bodyRows(`${T}[data-row-actions="trailing"]`)}${focusOutside(TRAILING_CELLS)}`
+
+/**
+ * `row`s in `state` show their actions, which take the place of `cells`. The cells go clear, not
+ * `visibility: hidden`: a control in one stays in Tab's order (focused, it brings its cell back), and
+ * focus moving between two of them, when the row is `:focus-within` with nothing focused, still lands.
+ */
+const swap = (row: string, state: string, cells: string) => `
+${row}${state} > ${ACTIONS} { visibility: visible; }
+${row}${state}:has(> ${ACTIONS} > *) > ${cells} > * { opacity: 0; pointer-events: none; }
+`
+/** The swap for every row in `state`, over each table's own cells. */
+const actionsIn = (state: string) =>
+	`${swap(LAST_ROW, state, LAST_CELL)}${swap(TRAILING_ROW, state, TRAILING_CELLS)}`
 
 // Today's `ui/data-table.ts` layout over a CSS grid, not table layout: an absolutely placed child of a
 // table row (the actions slot) gets an anonymous cell in some engines. The table sets its column
@@ -34,7 +58,7 @@ ${T} :is([data-hz-part="headCell"], [data-hz-part="selectCell"], [data-hz-part="
 	display: grid; grid-template-columns: 1fr; align-content: center; text-align: start;
 }
 ${HEAD_ROW} > * { min-height: var(--hz-space-9); }
-${T}[data-sticky-header] ${GRID} > [data-hz-part="head"] { position: sticky; top: 0; z-index: 10; background-color: var(--hz-color-bg); }
+${T}[data-sticky-header] ${GRID} > [data-hz-part="head"] { position: sticky; top: 0; z-index: 10; background-color: var(--hz-cutout, var(--hz-color-bg)); }
 ${ROW} > *, ${SKELETON_ROW} > * { min-height: calc(var(--hz-space-1) * 13); }
 ${ROW}[data-footer] > * { min-height: var(--hz-space-11); }
 ${ROW}[data-footer] > ${CELL} { font-weight: var(--hz-weight-strong); }
@@ -44,13 +68,8 @@ ${ROW}[data-group] > [data-hz-part="selectCell"] { display: none; }
 ${ROW}[data-group] > [data-hz-part="heading"] { grid-column: 1 / -1; min-height: 0; }
 ${ROW}:not([data-group]) > [data-hz-part="heading"] { display: none; }
 ${T} [data-hz-part="selectCell"] > [data-hz="toggle"] > [data-hz-part="text"] { ${hidden} }
-/* Today's label-less checkbox: the box \`--indicator-mt\` (3px, 4px regular) under a top-aligned label. */
-${T} [data-hz-part="selectCell"] > [data-hz="toggle"] > [data-hz-part="control"] {
-	min-height: 0; padding-top: calc(var(--hz-space-1) * 0.75);
-}
-@media (width >= 40rem) {
-	${T} [data-hz-part="selectCell"] > [data-hz="toggle"] > [data-hz-part="control"] { padding-top: var(--hz-space-1); }
-}
+/* A label-less checkbox: the box alone, centred in its cell as the row's text is. */
+${T} [data-hz-part="selectCell"] > [data-hz="toggle"] > [data-hz-part="control"] { min-height: 0; }
 
 /* Hairlines: under the head, and between body rows (\`tr+tr>td\`), the footer's too. */
 ${ROW} + ${R} > :is(${CELL}, [data-hz-part="selectCell"], [data-hz-part="heading"]),
@@ -73,13 +92,19 @@ ${T} ${COLUMN_CELL}[data-width="fill"] > * { min-width: 0; overflow: hidden; tex
 /* The sort control: the chevron on the inner side, so the label lines up with the cells. */
 /* In a line box of its own, as in today's cell: a reversed control's baseline is its chevron well's. */
 ${HEAD_ROW} > [data-hz-part="headCell"] > [data-hz-part="sortLine"] { display: block; }
-${HEAD_ROW} > [data-hz-part="headCell"] > [data-hz-part="sortLine"] > [data-hz-part="sort"] { cursor: pointer; }
+/* An end column's reversed control is a flex item, not a line box: its label stays on the heads' line. */
+${HEAD_ROW} > [data-hz-part="headCell"][data-align="end"] > [data-hz-part="sortLine"] { display: flex; justify-content: flex-end; }
+${SORT} { cursor: pointer; }
 ${HEAD_ROW} > [data-hz-part="headCell"][data-align="end"] > [data-hz-part="sortLine"] > [data-hz-part="sort"] { flex-direction: row-reverse; }
-${HEAD_ROW} > [data-hz-part="headCell"] > [data-hz-part="sortLine"] > [data-hz-part="sort"]:is(:hover, [data-sorted]) { color: var(--hz-color-fg); }
-${HEAD_ROW} > [data-hz-part="headCell"] > [data-hz-part="sortLine"] > [data-hz-part="sort"]:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: 0; }
-${HEAD_ROW} > [data-hz-part="headCell"] > [data-hz-part="sortLine"] > [data-hz-part="sort"]:not([data-sorted]) > [data-hz-part="sortMark"] { visibility: hidden; }
-${HEAD_ROW} > [data-hz-part="headCell"] > [data-hz-part="sortLine"] > [data-hz-part="sort"] > [data-hz-part="sortMark"] > svg { width: var(--hz-space-3); height: var(--hz-space-3); }
-${HEAD_ROW} > [data-hz-part="headCell"] > [data-hz-part="sortLine"] > [data-hz-part="sort"][data-sorted="ascending"] > [data-hz-part="sortMark"] > svg { rotate: 180deg; }
+${SORT}:is(:active, [data-sorted]) { color: var(--hz-color-fg); }
+@media (hover: hover) { ${SORT}:hover { color: var(--hz-color-fg); } }
+${SORT}:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: 0; }
+${SORT}:not([data-sorted]) > [data-hz-part="sortMark"] { visibility: hidden; }
+${SORT} > [data-hz-part="sortMark"] > svg { width: var(--hz-space-3); height: var(--hz-space-3); }
+${SORT}[data-sorted="ascending"] > [data-hz-part="sortMark"] > svg { rotate: 180deg; }
+${hitArea(SORT)}
+/* The touch target stays inside the head's row, so it never gives an empty table a scroll range. */
+@media (pointer: coarse) { ${HEAD_ROW} { overflow: clip; } }
 
 /* Skeleton bars: \`h-3.5 w-3/4\`, an end column's \`ml-auto w-12\`, the checkbox's \`size-4\` well. */
 ${SKELETON_ROW} > [data-hz-part="skeletonCell"] > [data-hz-part="skeletonBar"] { display: block; height: var(--hz-space-3_5); width: 75%; }
@@ -95,15 +120,16 @@ ${T}[data-loading] > [data-hz-part="grid"] > [data-hz-part="body"] { display: no
 ${ROW} { position: relative; }
 ${ROW}[data-pressable] { cursor: pointer; }
 ${ROW}[data-disabled] { pointer-events: none; }
-${ROW}[data-group]:hover { background-color: transparent; }
+${ROW}[data-group]:is(:hover, :active) { background-color: transparent; }
 ${ROW}:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: -2px; }
 
-/* Row actions over the last cell while the row is hovered, focused or current (today's \`rowActions\`). */
+/* Row actions over the last cell while the row is hovered, focused or current (today's \`rowActions\`);
+   \`trailing\` (\`pk0-queue-actions-swap\`) over every cell after the fill column. Never over a cell
+   that holds focus. Without hover they wait for the row's focus (a tap) or \`current\`: always shown,
+   they would hide a column of every row. */
 ${ROW} > ${ACTIONS} { position: absolute; inset-block: 0; inset-inline-end: var(--hz-space-2); visibility: hidden; }
-${ROW}:is(:hover, :focus-within, [data-current]) > ${ACTIONS} { visibility: visible; }
-${ROW}:is(:hover, [data-current]):has(> ${ACTIONS} > *) > ${CELL}${last(CELL)} > * { visibility: hidden; }
-/* \`rowActions\` \`trailing\` (\`pk0-queue-actions-swap\`): the actions take the place of every cell after the fill column. */
-${T}[data-row-actions="trailing"] ${ROW}:is(:hover, :focus-within, [data-current]):has(> ${ACTIONS} > *) > ${CELL}[data-width="fill"] ~ ${CELL} > * { visibility: hidden; }
+${actionsIn(":is(:focus-within, [data-current])")}
+@media (hover: hover) {${actionsIn(":hover")}}
 `
 
 export const ensureTableSheet = (document: Document) => ensureSheet(document, "table", css)

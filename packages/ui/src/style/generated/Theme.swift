@@ -160,8 +160,8 @@ public enum HazelTheme {
         public static let fg4 = ThemedColor("fg-4", light: RGBA(0.035374, 0.035359, 0.044318, 1), dark: RGBA(0.980256, 0.980256, 0.980256, 1))
         /// `fg-3`: #424245ff / #b1b1b1ff
         public static let fg3 = ThemedColor("fg-3", light: RGBA(0.260481, 0.260555, 0.268974, 1), dark: RGBA(0.694865, 0.694865, 0.694865, 1))
-        /// `fg-2`: #68686aff / #8a8a8aff
-        public static let fg2 = ThemedColor("fg-2", light: RGBA(0.408974, 0.409047, 0.416126, 1), dark: RGBA(0.540672, 0.540672, 0.540672, 1))
+        /// `fg-2`: #68686aff / #989898ff
+        public static let fg2 = ThemedColor("fg-2", light: RGBA(0.408974, 0.409047, 0.416126, 1), dark: RGBA(0.597659, 0.597659, 0.597659, 1))
         /// `fg-1`: #b1b1b2ff / #4a4a4aff
         public static let fg1 = ThemedColor("fg-1", light: RGBA(0.692594, 0.69264, 0.696536, 1), dark: RGBA(0.29007, 0.29007, 0.290069, 1))
         /// `wash`: #00000009 / #ffffff0b
@@ -186,14 +186,14 @@ public enum HazelTheme {
         public static let field = ThemedColor("field", light: RGBA(0, 0, 0, 0.04), dark: RGBA(1, 1, 1, 0.05))
         /// `field-hover`: #00000011 / #ffffff14
         public static let fieldHover = ThemedColor("field-hover", light: RGBA(0, 0, 0, 0.065), dark: RGBA(1, 1, 1, 0.08))
-        /// `ring`: #7f56d9ff / #7f56d9ff
-        public static let ring = ThemedColor("ring", light: RGBA(0.498039, 0.337255, 0.85098, 1), dark: RGBA(0.498039, 0.337255, 0.85098, 1))
-        /// `focus-ring`: #7f56d9b3 / #7f56d9b3
-        public static let focusRing = ThemedColor("focus-ring", light: RGBA(0.498039, 0.337255, 0.85098, 0.7), dark: RGBA(0.498039, 0.337255, 0.85098, 0.7))
-        /// `focus-ring-hover`: #7f56d9cc / #7f56d9cc
-        public static let focusRingHover = ThemedColor("focus-ring-hover", light: RGBA(0.498039, 0.337255, 0.85098, 0.8), dark: RGBA(0.498039, 0.337255, 0.85098, 0.8))
-        /// `focus-halo`: #7f56d933 / #7f56d933
-        public static let focusHalo = ThemedColor("focus-halo", light: RGBA(0.498039, 0.337255, 0.85098, 0.2), dark: RGBA(0.498039, 0.337255, 0.85098, 0.2))
+        /// `ring`: #6938efff / #9b8afbff
+        public static let ring = ThemedColor("ring", light: RGBA(0.411765, 0.219608, 0.937255, 1), dark: RGBA(0.607843, 0.541176, 0.984314, 1))
+        /// `focus-ring`: #6938efff / #9b8afbff
+        public static let focusRing = ThemedColor("focus-ring", light: RGBA(0.411765, 0.219608, 0.937255, 1), dark: RGBA(0.607843, 0.541176, 0.984314, 1))
+        /// `focus-ring-hover`: #6938efcc / #9b8afbcc
+        public static let focusRingHover = ThemedColor("focus-ring-hover", light: RGBA(0.411765, 0.219608, 0.937255, 0.8), dark: RGBA(0.607843, 0.541176, 0.984314, 0.8))
+        /// `focus-halo`: #6938ef33 / #9b8afb33
+        public static let focusHalo = ThemedColor("focus-halo", light: RGBA(0.411765, 0.219608, 0.937255, 0.2), dark: RGBA(0.607843, 0.541176, 0.984314, 0.2))
         /// `invalid-border`: #c10007b3 / #ff6467b3
         public static let invalidBorder = ThemedColor("invalid-border", light: RGBA(0.756885, -0.062395, 0.028754, 0.7), dark: RGBA(1.005562, 0.391153, 0.403857, 0.7))
         /// `invalid-border-hover`: #c10007cc / #ff6467cc
@@ -226,6 +226,8 @@ public enum HazelTheme {
         public static let lightboxEdge = ThemedColor("lightbox-edge", light: RGBA(1, 1, 1, 0.1), dark: RGBA(1, 1, 1, 0.1))
         /// `lightbox-press`: #ffffff1a / #ffffff1a
         public static let lightboxPress = ThemedColor("lightbox-press", light: RGBA(1, 1, 1, 0.1), dark: RGBA(1, 1, 1, 0.1))
+        /// `lightbox-ring`: #9b8afbff / #9b8afbff
+        public static let lightboxRing = ThemedColor("lightbox-ring", light: RGBA(0.607843, 0.541176, 0.984314, 1), dark: RGBA(0.607843, 0.541176, 0.984314, 1))
         /// `overlay-backdrop`: #15151a33 / #00000080
         public static let overlayBackdrop = ThemedColor("overlay-backdrop", light: RGBA(0.084263, 0.08403, 0.103791, 0.2), dark: RGBA(0, 0, 0, 0.5))
         /// `inverse`: #09090bff / #fafafaff
@@ -238,16 +240,16 @@ public enum HazelTheme {
         public static let navbar = ThemedColor("navbar", light: RGBA(0.984199, 0.984199, 0.984199, 1), dark: RGBA(0.073002, 0.073002, 0.073002, 1))
         /// `navbar-fg`: #09090bff / #fafafaff
         public static let navbarFg = ThemedColor("navbar-fg", light: RGBA(0.035374, 0.035359, 0.044318, 1), dark: RGBA(0.980256, 0.980256, 0.980256, 1))
-        /// `selection-bg`: #f4ebffff / #42307dff
-        public static let selectionBg = ThemedColor("selection-bg", light: RGBA(0.956863, 0.921569, 1, 1), dark: RGBA(0.258824, 0.188235, 0.490196, 1))
-        /// `selection-fg`: #6941c6ff / #e9d7feff
-        public static let selectionFg = ThemedColor("selection-fg", light: RGBA(0.411765, 0.254902, 0.776471, 1), dark: RGBA(0.913725, 0.843137, 0.996078, 1))
+        /// `selection-bg`: #ebe9feff / #3e1c96ff
+        public static let selectionBg = ThemedColor("selection-bg", light: RGBA(0.921569, 0.913725, 0.996078, 1), dark: RGBA(0.243137, 0.109804, 0.588235, 1))
+        /// `selection-fg`: #5925dcff / #d9d6feff
+        public static let selectionFg = ThemedColor("selection-fg", light: RGBA(0.34902, 0.145098, 0.862745, 1), dark: RGBA(0.85098, 0.839216, 0.996078, 1))
         /// `muted`: #f4f4f5ff / #1b1b1bff
         public static let muted = ThemedColor("muted", light: RGBA(0.956385, 0.956385, 0.959343, 1), dark: RGBA(0.103957, 0.103957, 0.103957, 1))
         /// `muted-fg`: #52525cff / #9f9fa9ff
         public static let mutedFg = ThemedColor("muted-fg", light: RGBA(0.321182, 0.32109, 0.362108, 1), dark: RGBA(0.622613, 0.622562, 0.66336, 1))
-        /// `primary`: #7f56d9ff / #7f56d9ff
-        public static let primary = ThemedColor("primary", light: RGBA(0.498039, 0.337255, 0.85098, 1), dark: RGBA(0.498039, 0.337255, 0.85098, 1))
+        /// `primary`: #6938efff / #6938efff
+        public static let primary = ThemedColor("primary", light: RGBA(0.411765, 0.219608, 0.937255, 1), dark: RGBA(0.411765, 0.219608, 0.937255, 1))
         /// `primary-fg`: #ffffffff / #ffffffff
         public static let primaryFg = ThemedColor("primary-fg", light: RGBA(1, 1, 1, 1), dark: RGBA(1, 1, 1, 1))
         /// `secondary`: #f4f4f5ff / #262626ff
@@ -258,10 +260,10 @@ public enum HazelTheme {
         public static let success = ThemedColor("success", light: RGBA(-0.174526, 0.598939, 0.398984, 1), dark: RGBA(-0.174526, 0.598939, 0.398984, 1))
         /// `success-fg`: #ffffffff / #ffffffff
         public static let successFg = ThemedColor("success-fg", light: RGBA(1, 1, 1, 1), dark: RGBA(1, 1, 1, 1))
-        /// `success-subtle-fg`: #007a55ff / #00d492ff
-        public static let successSubtleFg = ThemedColor("success-subtle-fg", light: RGBA(-0.123282, 0.47822, 0.333547, 1), dark: RGBA(-0.193783, 0.832592, 0.572341, 1))
-        /// `primary-subtle`: #9e77ed26 / #9e77ed26
-        public static let primarySubtle = ThemedColor("primary-subtle", light: RGBA(0.619608, 0.466667, 0.929412, 0.15), dark: RGBA(0.619608, 0.466667, 0.929412, 0.15))
+        /// `success-subtle-fg`: #006045ff / #00d492ff
+        public static let successSubtleFg = ThemedColor("success-subtle-fg", light: RGBA(-0.06536, 0.377728, 0.270577, 1), dark: RGBA(-0.193783, 0.832592, 0.572341, 1))
+        /// `primary-subtle`: #7a5af826 / #7a5af826
+        public static let primarySubtle = ThemedColor("primary-subtle", light: RGBA(0.478431, 0.352941, 0.972549, 0.15), dark: RGBA(0.478431, 0.352941, 0.972549, 0.15))
         /// `success-subtle`: #00bc7d26 / #00bc7d1a
         public static let successSubtle = ThemedColor("success-subtle", light: RGBA(-0.216679, 0.738789, 0.489281, 0.15), dark: RGBA(-0.216679, 0.738789, 0.489281, 0.1))
         /// `info-subtle`: #00a6f426 / #00a6f41a
@@ -276,30 +278,30 @@ public enum HazelTheme {
         public static let warning = ThemedColor("warning", light: RGBA(1.000316, 0.727256, -0.229846, 1), dark: RGBA(1.000316, 0.727256, -0.229846, 1))
         /// `warning-fg`: #461901ff / #461901ff
         public static let warningFg = ThemedColor("warning-fg", light: RGBA(0.274067, 0.098493, 0.004667, 1), dark: RGBA(0.274067, 0.098493, 0.004667, 1))
-        /// `warning-subtle-fg`: #bb4d00ff / #ffb900ff
-        public static let warningSubtleFg = ThemedColor("warning-subtle-fg", light: RGBA(0.731789, 0.301023, -0.103752, 1), dark: RGBA(1.000316, 0.727256, -0.229846, 1))
+        /// `warning-subtle-fg`: #973c00ff / #ffb900ff
+        public static let warningSubtleFg = ThemedColor("warning-subtle-fg", light: RGBA(0.590307, 0.233757, -0.030774, 1), dark: RGBA(1.000316, 0.727256, -0.229846, 1))
         /// `danger`: #e7000bff / #e7000bff
         public static let danger = ThemedColor("danger", light: RGBA(0.906458, -0.095944, 0.042215, 1), dark: RGBA(0.906458, -0.095944, 0.042215, 1))
-        /// `danger-fg`: #fef2f2ff / #fef2f2ff
-        public static let dangerFg = ThemedColor("danger-fg", light: RGBA(0.996841, 0.949585, 0.949586, 1), dark: RGBA(0.996841, 0.949585, 0.949586, 1))
+        /// `danger-fg`: #ffffffff / #ffffffff
+        public static let dangerFg = ThemedColor("danger-fg", light: RGBA(1, 1, 1, 1), dark: RGBA(1, 1, 1, 1))
         /// `danger-subtle-fg`: #c10007ff / #ff6467ff
         public static let dangerSubtleFg = ThemedColor("danger-subtle-fg", light: RGBA(0.756885, -0.062395, 0.028754, 1), dark: RGBA(1.005562, 0.391153, 0.403857, 1))
-        /// `primary-subtle-fg`: #6941c6ff / #d6bbfbff
-        public static let primarySubtleFg = ThemedColor("primary-subtle-fg", light: RGBA(0.411765, 0.254902, 0.776471, 1), dark: RGBA(0.839216, 0.733333, 0.984314, 1))
-        /// `accent-fg`: #6941c6ff / #d6bbfbff
-        public static let accentFg = ThemedColor("accent-fg", light: RGBA(0.411765, 0.254902, 0.776471, 1), dark: RGBA(0.839216, 0.733333, 0.984314, 1))
-        /// `primary-tint`: #7f56d91a / #7f56d91a
-        public static let primaryTint = ThemedColor("primary-tint", light: RGBA(0.498039, 0.337255, 0.85098, 0.1), dark: RGBA(0.498039, 0.337255, 0.85098, 0.1))
-        /// `primary-tint-hover`: #7f56d933 / #7f56d933
-        public static let primaryTintHover = ThemedColor("primary-tint-hover", light: RGBA(0.498039, 0.337255, 0.85098, 0.2), dark: RGBA(0.498039, 0.337255, 0.85098, 0.2))
-        /// `primary-tint-ring`: #7f56d94d / #7f56d94d
-        public static let primaryTintRing = ThemedColor("primary-tint-ring", light: RGBA(0.498039, 0.337255, 0.85098, 0.3), dark: RGBA(0.498039, 0.337255, 0.85098, 0.3))
-        /// `chip-selected`: #9e77ed13 / #9e77ed13
-        public static let chipSelected = ThemedColor("chip-selected", light: RGBA(0.619608, 0.466667, 0.929412, 0.075), dark: RGBA(0.619608, 0.466667, 0.929412, 0.075))
-        /// `chip-selected-border`: #7f56d980 / #7f56d980
-        public static let chipSelectedBorder = ThemedColor("chip-selected-border", light: RGBA(0.498039, 0.337255, 0.85098, 0.5), dark: RGBA(0.498039, 0.337255, 0.85098, 0.5))
-        /// `primary-focus`: #7f56d966 / #7f56d966
-        public static let primaryFocus = ThemedColor("primary-focus", light: RGBA(0.498039, 0.337255, 0.85098, 0.4), dark: RGBA(0.498039, 0.337255, 0.85098, 0.4))
+        /// `primary-subtle-fg`: #5925dcff / #bdb4feff
+        public static let primarySubtleFg = ThemedColor("primary-subtle-fg", light: RGBA(0.34902, 0.145098, 0.862745, 1), dark: RGBA(0.741176, 0.705882, 0.996078, 1))
+        /// `accent-fg`: #5925dcff / #bdb4feff
+        public static let accentFg = ThemedColor("accent-fg", light: RGBA(0.34902, 0.145098, 0.862745, 1), dark: RGBA(0.741176, 0.705882, 0.996078, 1))
+        /// `primary-tint`: #6938ef1a / #6938ef1a
+        public static let primaryTint = ThemedColor("primary-tint", light: RGBA(0.411765, 0.219608, 0.937255, 0.1), dark: RGBA(0.411765, 0.219608, 0.937255, 0.1))
+        /// `primary-tint-hover`: #6938ef33 / #6938ef33
+        public static let primaryTintHover = ThemedColor("primary-tint-hover", light: RGBA(0.411765, 0.219608, 0.937255, 0.2), dark: RGBA(0.411765, 0.219608, 0.937255, 0.2))
+        /// `primary-tint-ring`: #6938ef4d / #6938ef4d
+        public static let primaryTintRing = ThemedColor("primary-tint-ring", light: RGBA(0.411765, 0.219608, 0.937255, 0.3), dark: RGBA(0.411765, 0.219608, 0.937255, 0.3))
+        /// `chip-selected`: #7a5af813 / #7a5af813
+        public static let chipSelected = ThemedColor("chip-selected", light: RGBA(0.478431, 0.352941, 0.972549, 0.075), dark: RGBA(0.478431, 0.352941, 0.972549, 0.075))
+        /// `chip-selected-border`: #6938ef80 / #9b8afb80
+        public static let chipSelectedBorder = ThemedColor("chip-selected-border", light: RGBA(0.411765, 0.219608, 0.937255, 0.5), dark: RGBA(0.607843, 0.541176, 0.984314, 0.5))
+        /// `primary-focus`: #6938ef66 / #6938ef66
+        public static let primaryFocus = ThemedColor("primary-focus", light: RGBA(0.411765, 0.219608, 0.937255, 0.4), dark: RGBA(0.411765, 0.219608, 0.937255, 0.4))
         /// `secondary-band`: #f4f4f566 / #26262666
         public static let secondaryBand = ThemedColor("secondary-band", light: RGBA(0.956385, 0.956385, 0.959343, 0.4), dark: RGBA(0.150332, 0.150332, 0.150332, 0.4))
         /// `secondary-soft`: #f4f4f5cc / #262626cc
@@ -318,8 +320,8 @@ public enum HazelTheme {
         public static let warningTintHover = ThemedColor("warning-tint-hover", light: RGBA(1.000316, 0.727256, -0.229846, 0.15), dark: RGBA(1.000316, 0.727256, -0.229846, 0.15))
         /// `danger-tint`: #e7000b1a / #e7000b1a
         public static let dangerTint = ThemedColor("danger-tint", light: RGBA(0.906458, -0.095944, 0.042214, 0.1), dark: RGBA(0.906458, -0.095944, 0.042214, 0.1))
-        /// `primary-wash`: #7f56d90d / #7f56d90d
-        public static let primaryWash = ThemedColor("primary-wash", light: RGBA(0.498039, 0.337255, 0.85098, 0.05), dark: RGBA(0.498039, 0.337255, 0.85098, 0.05))
+        /// `primary-wash`: #6938ef0d / #6938ef0d
+        public static let primaryWash = ThemedColor("primary-wash", light: RGBA(0.411765, 0.219608, 0.937255, 0.05), dark: RGBA(0.411765, 0.219608, 0.937255, 0.05))
         /// `danger-wash`: #e7000b0d / #e7000b0d
         public static let dangerWash = ThemedColor("danger-wash", light: RGBA(0.906458, -0.095944, 0.042214, 0.05), dark: RGBA(0.906458, -0.095944, 0.042214, 0.05))
         /// `success-edge`: #00996633 / #00996633
@@ -334,22 +336,22 @@ public enum HazelTheme {
         public static let fgTint = ThemedColor("fg-tint", light: RGBA(0.035374, 0.035359, 0.044318, 0.1), dark: RGBA(0.980256, 0.980256, 0.980256, 0.1))
         /// `fg-tint-hover`: #09090b33 / #fafafa33
         public static let fgTintHover = ThemedColor("fg-tint-hover", light: RGBA(0.035374, 0.035359, 0.044318, 0.2), dark: RGBA(0.980256, 0.980256, 0.980256, 0.2))
-        /// `syntax-comment`: #76828bff / #67737cff
-        public static let syntaxComment = ThemedColor("syntax-comment", light: RGBA(0.46232, 0.510214, 0.545865, 1), dark: RGBA(0.405635, 0.452575, 0.487459, 1))
+        /// `syntax-comment`: #657179ff / #79858eff
+        public static let syntaxComment = ThemedColor("syntax-comment", light: RGBA(0.394454, 0.441197, 0.475922, 1), dark: RGBA(0.473809, 0.521887, 0.557686, 1))
         /// `syntax-punctuation`: #59656eff / #85919aff
         public static let syntaxPunctuation = ThemedColor("syntax-punctuation", light: RGBA(0.350281, 0.396209, 0.430272, 1), dark: RGBA(0.52025, 0.569046, 0.605419, 1))
-        /// `syntax-constant`: #f04c5aff / #ff6e78ff
-        public static let syntaxConstant = ThemedColor("syntax-constant", light: RGBA(0.942287, 0.297352, 0.352705, 1), dark: RGBA(1.086077, 0.432085, 0.468992, 1))
-        /// `syntax-string`: #009c3fff / #28bc5eff
-        public static let syntaxString = ThemedColor("syntax-string", light: RGBA(-0.142845, 0.611718, 0.246769, 1), dark: RGBA(0.157711, 0.737462, 0.367056, 1))
-        /// `syntax-operator`: #00a9b3ff / #00b9c3ff
-        public static let syntaxOperator = ThemedColor("syntax-operator", light: RGBA(-0.330243, 0.661314, 0.701803, 1), dark: RGBA(-0.316508, 0.724403, 0.764399, 1))
-        /// `syntax-keyword`: #2e79f5ff / #8a8affff
-        public static let syntaxKeyword = ThemedColor("syntax-keyword", light: RGBA(0.178811, 0.475018, 0.959965, 1), dark: RGBA(0.540495, 0.539366, 1.090371, 1))
-        /// `syntax-function`: #e65f2aff / #ff862eff
-        public static let syntaxFunction = ThemedColor("syntax-function", light: RGBA(0.901745, 0.372097, 0.163463, 1), dark: RGBA(1.023285, 0.523778, 0.181205, 1))
-        /// `syntax-variable`: #f0503dff / #ff773cff
-        public static let syntaxVariable = ThemedColor("syntax-variable", light: RGBA(0.942667, 0.3126, 0.239235, 1), dark: RGBA(1.0762, 0.468547, 0.23601, 1))
+        /// `syntax-constant`: #d32d43ff / #ff6e78ff
+        public static let syntaxConstant = ThemedColor("syntax-constant", light: RGBA(0.82861, 0.177788, 0.262313, 1), dark: RGBA(1.086077, 0.432085, 0.468992, 1))
+        /// `syntax-string`: #008124ff / #28bc5eff
+        public static let syntaxString = ThemedColor("syntax-string", light: RGBA(-0.202564, 0.507716, 0.14006, 1), dark: RGBA(0.157711, 0.737462, 0.367056, 1))
+        /// `syntax-operator`: #007b86ff / #00b9c3ff
+        public static let syntaxOperator = ThemedColor("syntax-operator", light: RGBA(-0.322592, 0.483522, 0.525919, 1), dark: RGBA(-0.316508, 0.724403, 0.764399, 1))
+        /// `syntax-keyword`: #1c69e3ff / #8a8affff
+        public static let syntaxKeyword = ThemedColor("syntax-keyword", light: RGBA(0.11053, 0.412016, 0.891574, 1), dark: RGBA(0.540495, 0.539366, 1.090371, 1))
+        /// `syntax-function`: #c64100ff / #ff862eff
+        public static let syntaxFunction = ThemedColor("syntax-function", light: RGBA(0.777341, 0.255352, -0.036475, 1), dark: RGBA(1.023285, 0.523778, 0.181205, 1))
+        /// `syntax-variable`: #d23020ff / #ff773cff
+        public static let syntaxVariable = ThemedColor("syntax-variable", light: RGBA(0.82221, 0.18814, 0.126741, 1), dark: RGBA(1.0762, 0.468547, 0.23601, 1))
         /// `highlight`: #fee685ff / #ffb90033
         public static let highlight = ThemedColor("highlight", light: RGBA(0.99573, 0.901205, 0.522189, 1), dark: RGBA(1.000316, 0.727256, -0.229846, 0.2))
         /// `highlight-fg`: #7b3306ff / #fee685ff
@@ -358,16 +360,18 @@ public enum HazelTheme {
         public static let favorite = ThemedColor("favorite", light: RGBA(1.000316, 0.727256, -0.229846, 1), dark: RGBA(1.000316, 0.727256, -0.229846, 1))
         /// `favorite-fg`: #e17100ff / #ffd230ff
         public static let favoriteFg = ThemedColor("favorite-fg", light: RGBA(0.883769, 0.443351, -0.169808, 1), dark: RGBA(1.002991, 0.82385, 0.187605, 1))
-        /// `verified`: #9e77edff / #b692f6ff
-        public static let verified = ThemedColor("verified", light: RGBA(0.619608, 0.466667, 0.929412, 1), dark: RGBA(0.713725, 0.572549, 0.964706, 1))
+        /// `verified`: #7a5af8ff / #9b8afbff
+        public static let verified = ThemedColor("verified", light: RGBA(0.478431, 0.352941, 0.972549, 1), dark: RGBA(0.607843, 0.541176, 0.984314, 1))
         /// `presence-online`: #009966ff / #009966ff
         public static let presenceOnline = ThemedColor("presence-online", light: RGBA(-0.174526, 0.598939, 0.398984, 1), dark: RGBA(-0.174526, 0.598939, 0.398984, 1))
-        /// `presence-away`: #ffb900ff / #ffb900ff
-        public static let presenceAway = ThemedColor("presence-away", light: RGBA(1.000316, 0.727256, -0.229846, 1), dark: RGBA(1.000316, 0.727256, -0.229846, 1))
-        /// `presence-busy`: #ffb900ff / #ffb900ff
-        public static let presenceBusy = ThemedColor("presence-busy", light: RGBA(1.000316, 0.727256, -0.229846, 1), dark: RGBA(1.000316, 0.727256, -0.229846, 1))
+        /// `presence-away`: #e17100ff / #ffb900ff
+        public static let presenceAway = ThemedColor("presence-away", light: RGBA(0.883769, 0.443351, -0.169808, 1), dark: RGBA(1.000316, 0.727256, -0.229846, 1))
+        /// `presence-busy`: #e17100ff / #ffb900ff
+        public static let presenceBusy = ThemedColor("presence-busy", light: RGBA(0.883769, 0.443351, -0.169808, 1), dark: RGBA(1.000316, 0.727256, -0.229846, 1))
         /// `presence-offline`: #52525cff / #9f9fa9ff
         public static let presenceOffline = ThemedColor("presence-offline", light: RGBA(0.321182, 0.32109, 0.362108, 1), dark: RGBA(0.622613, 0.622562, 0.66336, 1))
+        /// `warning-mark`: #e17100ff / #ffb900ff
+        public static let warningMark = ThemedColor("warning-mark", light: RGBA(0.883769, 0.443351, -0.169808, 1), dark: RGBA(1.000316, 0.727256, -0.229846, 1))
         /// `chart-new`: #079455ff / #079455ff
         public static let chartNew = ThemedColor("chart-new", light: RGBA(0.027451, 0.580392, 0.333333, 1), dark: RGBA(0.027451, 0.580392, 0.333333, 1))
         /// `chart-expansion`: #2e90faff / #2e90faff
@@ -376,8 +380,8 @@ public enum HazelTheme {
         public static let chartContraction = ThemedColor("chart-contraction", light: RGBA(0.788235, 0.521569, 0, 1), dark: RGBA(0.788235, 0.521569, 0, 1))
         /// `chart-churn`: #d92d20ff / #d92d20ff
         public static let chartChurn = ThemedColor("chart-churn", light: RGBA(0.85098, 0.176471, 0.12549, 1), dark: RGBA(0.85098, 0.176471, 0.12549, 1))
-        /// `chart-neutral`: #71717bff / #52525cff
-        public static let chartNeutral = ThemedColor("chart-neutral", light: RGBA(0.442995, 0.442929, 0.483804, 1), dark: RGBA(0.321182, 0.32109, 0.362108, 1))
+        /// `chart-neutral`: #71717bff / #71717bff
+        public static let chartNeutral = ThemedColor("chart-neutral", light: RGBA(0.442995, 0.442929, 0.483804, 1), dark: RGBA(0.442995, 0.442929, 0.483804, 1))
         /// `chart-series-1`: #5925dcff / #6938efff
         public static let chartSeries1 = ThemedColor("chart-series-1", light: RGBA(0.34902, 0.145098, 0.862745, 1), dark: RGBA(0.411765, 0.219608, 0.937255, 1))
         /// `chart-series-2`: #7a5af8ff / #9b8afbff
@@ -390,8 +394,8 @@ public enum HazelTheme {
         public static let chartNet = ThemedColor("chart-net", light: RGBA(0.035374, 0.035359, 0.044318, 1), dark: RGBA(0.980256, 0.980256, 0.980256, 1))
         /// `severity-high`: #c10007ff / #ff6467ff
         public static let severityHigh = ThemedColor("severity-high", light: RGBA(0.756885, -0.062395, 0.028754, 1), dark: RGBA(1.005562, 0.391153, 0.403857, 1))
-        /// `severity-medium`: #bb4d00ff / #ffb900ff
-        public static let severityMedium = ThemedColor("severity-medium", light: RGBA(0.731789, 0.301023, -0.103752, 1), dark: RGBA(1.000316, 0.727256, -0.229846, 1))
+        /// `severity-medium`: #e17100ff / #ffb900ff
+        public static let severityMedium = ThemedColor("severity-medium", light: RGBA(0.883769, 0.443351, -0.169808, 1), dark: RGBA(1.000316, 0.727256, -0.229846, 1))
         /// `severity-low`: #52525cff / #9f9fa9ff
         public static let severityLow = ThemedColor("severity-low", light: RGBA(0.321182, 0.32109, 0.362108, 1), dark: RGBA(0.622613, 0.622562, 0.66336, 1))
         /// `severity-off`: #f4f4f5ff / #262626ff
@@ -416,6 +420,8 @@ public enum HazelTheme {
         public static let swatchEdge = ThemedColor("swatch-edge", light: RGBA(0, 0, 0, 0.1), dark: RGBA(0, 0, 0, 0.1))
         /// `toggle-thumb`: #ffffffff / #ffffffff
         public static let toggleThumb = ThemedColor("toggle-thumb", light: RGBA(1, 1, 1, 1), dark: RGBA(1, 1, 1, 1))
+        /// `segment-selected`: #ffffffff / #2e2e2eff
+        public static let segmentSelected = ThemedColor("segment-selected", light: RGBA(1, 1, 1, 1), dark: RGBA(0.179236, 0.179236, 0.179236, 1))
         /// `slack`: #4a154bff / #4a154bff
         public static let slack = ThemedColor("slack", light: RGBA(0.290196, 0.082353, 0.294118, 1), dark: RGBA(0.290196, 0.082353, 0.294118, 1))
         /// `discord`: #5865f2ff / #5865f2ff
@@ -424,50 +430,50 @@ public enum HazelTheme {
         public static let sidebar = ThemedColor("sidebar", light: RGBA(0.980256, 0.980256, 0.980256, 1), dark: RGBA(0.051758, 0.051758, 0.051758, 1))
         /// `sidebar-fg`: #09090bff / #fafafaff
         public static let sidebarFg = ThemedColor("sidebar-fg", light: RGBA(0.035374, 0.035359, 0.044318, 1), dark: RGBA(0.980256, 0.980256, 0.980256, 1))
-        /// `sidebar-primary`: #9e77ed26 / #9e77ed33
-        public static let sidebarPrimary = ThemedColor("sidebar-primary", light: RGBA(0.619608, 0.466667, 0.929412, 0.15), dark: RGBA(0.619608, 0.466667, 0.929412, 0.2))
-        /// `sidebar-primary-fg`: #6941c6ff / #d6bbfbff
-        public static let sidebarPrimaryFg = ThemedColor("sidebar-primary-fg", light: RGBA(0.411765, 0.254902, 0.776471, 1), dark: RGBA(0.839216, 0.733333, 0.984314, 1))
-        /// `sidebar-accent`: #e4e4e7ff / #1e1e1eff
-        public static let sidebarAccent = ThemedColor("sidebar-accent", light: RGBA(0.894477, 0.894477, 0.906151, 1), dark: RGBA(0.117618, 0.117618, 0.117618, 1))
+        /// `sidebar-primary`: #7a5af826 / #7a5af833
+        public static let sidebarPrimary = ThemedColor("sidebar-primary", light: RGBA(0.478431, 0.352941, 0.972549, 0.15), dark: RGBA(0.478431, 0.352941, 0.972549, 0.2))
+        /// `sidebar-primary-fg`: #5925dcff / #bdb4feff
+        public static let sidebarPrimaryFg = ThemedColor("sidebar-primary-fg", light: RGBA(0.34902, 0.145098, 0.862745, 1), dark: RGBA(0.741176, 0.705882, 0.996078, 1))
+        /// `sidebar-accent`: #e4e4e7ff / #ffffff12
+        public static let sidebarAccent = ThemedColor("sidebar-accent", light: RGBA(0.894477, 0.894477, 0.906151, 1), dark: RGBA(1, 1, 1, 0.07))
         /// `sidebar-accent-fg`: #09090bff / #fafafaff
         public static let sidebarAccentFg = ThemedColor("sidebar-accent-fg", light: RGBA(0.035374, 0.035359, 0.044318, 1), dark: RGBA(0.980256, 0.980256, 0.980256, 1))
         /// `sidebar-border`: #dedee2ff / #ffffff12
         public static let sidebarBorder = ThemedColor("sidebar-border", light: RGBA(0.869456, 0.869453, 0.886862, 1), dark: RGBA(1, 1, 1, 0.07))
-        /// `sidebar-ring`: #9e77edff / #9e77edff
-        public static let sidebarRing = ThemedColor("sidebar-ring", light: RGBA(0.619608, 0.466667, 0.929412, 1), dark: RGBA(0.619608, 0.466667, 0.929412, 1))
+        /// `sidebar-ring`: #7a5af8ff / #7a5af8ff
+        public static let sidebarRing = ThemedColor("sidebar-ring", light: RGBA(0.478431, 0.352941, 0.972549, 1), dark: RGBA(0.478431, 0.352941, 0.972549, 1))
         /// `sidebar-title`: #09090bb3 / #fafafab3
         public static let sidebarTitle = ThemedColor("sidebar-title", light: RGBA(0.035374, 0.035359, 0.044318, 0.7), dark: RGBA(0.980256, 0.980256, 0.980256, 0.7))
-        /// `account-card`: #e4e4e733 / #32323933
-        public static let accountCard = ThemedColor("account-card", light: RGBA(0.894477, 0.894477, 0.906151, 0.2), dark: RGBA(0.196089, 0.195986, 0.224911, 0.2))
-        /// `account-card-hover`: #e4e4e780 / #32323980
-        public static let accountCardHover = ThemedColor("account-card-hover", light: RGBA(0.894477, 0.894477, 0.906151, 0.5), dark: RGBA(0.196089, 0.195986, 0.224911, 0.5))
+        /// `account-card`: #e4e4e733 / #2e2e2e33
+        public static let accountCard = ThemedColor("account-card", light: RGBA(0.894477, 0.894477, 0.906151, 0.2), dark: RGBA(0.179236, 0.179236, 0.179236, 0.2))
+        /// `account-card-hover`: #e4e4e780 / #2e2e2e80
+        public static let accountCardHover = ThemedColor("account-card-hover", light: RGBA(0.894477, 0.894477, 0.906151, 0.5), dark: RGBA(0.179236, 0.179236, 0.179236, 0.5))
         /// `switcher-fg`: #09090bcc / #fafafacc
         public static let switcherFg = ThemedColor("switcher-fg", light: RGBA(0.035374, 0.035359, 0.044318, 0.8), dark: RGBA(0.980256, 0.980256, 0.980256, 0.8))
-        /// `row-selected`: #9e77ed0f / #9e77ed0f
-        public static let rowSelected = ThemedColor("row-selected", light: RGBA(0.619608, 0.466667, 0.929412, 0.06), dark: RGBA(0.619608, 0.466667, 0.929412, 0.06))
-        /// `primary-icon`: #ffffff99 / #ffffff99
-        public static let primaryIcon = ThemedColor("primary-icon", light: RGBA(1, 1, 1, 0.6), dark: RGBA(1, 1, 1, 0.6))
-        /// `primary-hover`: #8a69deff / #8a69deff
-        public static let primaryHover = ThemedColor("primary-hover", light: RGBA(0.541542, 0.410139, 0.871337, 1), dark: RGBA(0.541542, 0.410139, 0.871337, 1))
+        /// `row-selected`: #7a5af80f / #7a5af80f
+        public static let rowSelected = ThemedColor("row-selected", light: RGBA(0.478431, 0.352941, 0.972549, 0.06), dark: RGBA(0.478431, 0.352941, 0.972549, 0.06))
+        /// `primary-icon`: #ffffffb3 / #ffffffb3
+        public static let primaryIcon = ThemedColor("primary-icon", light: RGBA(1, 1, 1, 0.7), dark: RGBA(1, 1, 1, 0.7))
+        /// `primary-hover`: #5a2fd0ff / #5a2fd0ff
+        public static let primaryHover = ThemedColor("primary-hover", light: RGBA(0.354168, 0.185722, 0.814814, 1), dark: RGBA(0.354168, 0.185722, 0.814814, 1))
         /// `secondary-hover`: #d9d9daff / #383838ff
         public static let secondaryHover = ThemedColor("secondary-hover", light: RGBA(0.84943, 0.849447, 0.853495, 1), dark: RGBA(0.220417, 0.220417, 0.220417, 1))
         /// `warning-icon`: #46190199 / #46190199
         public static let warningIcon = ThemedColor("warning-icon", light: RGBA(0.274067, 0.098493, 0.004667, 0.6), dark: RGBA(0.274067, 0.098493, 0.004667, 0.6))
         /// `warning-hover`: #ffc116ff / #ffc116ff
         public static let warningHover = ThemedColor("warning-hover", light: RGBA(1.001886, 0.757417, 0.086459, 1), dark: RGBA(1.001886, 0.757417, 0.086459, 1))
-        /// `danger-icon`: #ffa79dff / #ffa79dff
-        public static let dangerIcon = ThemedColor("danger-icon", light: RGBA(1.000731, 0.656051, 0.617544, 1), dark: RGBA(1.000731, 0.656051, 0.617544, 1))
-        /// `danger-hover`: #ee3531ff / #ee3531ff
-        public static let dangerHover = ThemedColor("danger-hover", light: RGBA(0.931536, 0.20651, 0.192658, 1), dark: RGBA(0.931536, 0.20651, 0.192658, 1))
-        /// `primary-icon-hover`: #ffffffb8 / #ffffffb8
-        public static let primaryIconHover = ThemedColor("primary-icon-hover", light: RGBA(1, 1, 1, 0.72), dark: RGBA(1, 1, 1, 0.72))
+        /// `danger-icon`: #ffd7d1ff / #ffd7d1ff
+        public static let dangerIcon = ThemedColor("danger-icon", light: RGBA(1.013301, 0.844933, 0.821566, 1), dark: RGBA(1.013301, 0.844933, 0.821566, 1))
+        /// `danger-hover`: #c90008ff / #c90008ff
+        public static let dangerHover = ThemedColor("danger-hover", light: RGBA(0.787817, -0.077318, 0.030813, 1), dark: RGBA(0.787817, -0.077318, 0.030813, 1))
+        /// `primary-icon-hover`: #ffffffe6 / #ffffffe6
+        public static let primaryIconHover = ThemedColor("primary-icon-hover", light: RGBA(1, 1, 1, 0.9), dark: RGBA(1, 1, 1, 0.9))
         /// `secondary-icon-hover`: #09090be6 / #fafafae6
         public static let secondaryIconHover = ThemedColor("secondary-icon-hover", light: RGBA(0.035374, 0.035359, 0.044318, 0.9), dark: RGBA(0.980256, 0.980256, 0.980256, 0.9))
         /// `warning-icon-hover`: #461901e6 / #461901e6
         public static let warningIconHover = ThemedColor("warning-icon-hover", light: RGBA(0.274067, 0.098493, 0.004667, 0.9), dark: RGBA(0.274067, 0.098493, 0.004667, 0.9))
-        /// `danger-icon-hover`: #fef2f2e6 / #fef2f2e6
-        public static let dangerIconHover = ThemedColor("danger-icon-hover", light: RGBA(0.996841, 0.949585, 0.949586, 0.9), dark: RGBA(0.996841, 0.949585, 0.949586, 0.9))
+        /// `danger-icon-hover`: #ffffffe6 / #ffffffe6
+        public static let dangerIconHover = ThemedColor("danger-icon-hover", light: RGBA(1, 1, 1, 0.9), dark: RGBA(1, 1, 1, 0.9))
         /// `tint-muted`: #52525c99 / #9f9fa999
         public static let tintMuted = ThemedColor("tint-muted", light: RGBA(0.321182, 0.32109, 0.362108, 0.6), dark: RGBA(0.622613, 0.622562, 0.66336, 0.6))
         /// `tint-gray`: #71717bff / #7f7f8aff
@@ -533,31 +539,7 @@ public enum HazelTheme {
     public static var radius: [String: CGFloat] { Runtime.radii }
     /// The default theme (`DEFAULT_THEME_CUSTOMIZATION`), resolved by `packages/ui/src/theme.ts`:
     /// the roles it changes. The app installs it until the script hands over the user's.
-    public static let defaultPalette = Palette(radiusScale: 1, colors: [
-        "ring": Palette.Pair(light: RGBA(0.411765, 0.219608, 0.937255, 1), dark: RGBA(0.411765, 0.219608, 0.937255, 1)),
-        "focus-ring": Palette.Pair(light: RGBA(0.411765, 0.219608, 0.937255, 0.7), dark: RGBA(0.411765, 0.219608, 0.937255, 0.7)),
-        "focus-ring-hover": Palette.Pair(light: RGBA(0.411765, 0.219608, 0.937255, 0.8), dark: RGBA(0.411765, 0.219608, 0.937255, 0.8)),
-        "focus-halo": Palette.Pair(light: RGBA(0.411765, 0.219608, 0.937255, 0.2), dark: RGBA(0.411765, 0.219608, 0.937255, 0.2)),
-        "selection-bg": Palette.Pair(light: RGBA(0.921569, 0.913725, 0.996078, 1), dark: RGBA(0.243137, 0.109804, 0.588235, 1)),
-        "selection-fg": Palette.Pair(light: RGBA(0.34902, 0.145098, 0.862745, 1), dark: RGBA(0.85098, 0.839216, 0.996078, 1)),
-        "primary": Palette.Pair(light: RGBA(0.411765, 0.219608, 0.937255, 1), dark: RGBA(0.411765, 0.219608, 0.937255, 1)),
-        "primary-subtle": Palette.Pair(light: RGBA(0.478431, 0.352941, 0.972549, 0.15), dark: RGBA(0.478431, 0.352941, 0.972549, 0.15)),
-        "primary-subtle-fg": Palette.Pair(light: RGBA(0.34902, 0.145098, 0.862745, 1), dark: RGBA(0.741176, 0.705882, 0.996078, 1)),
-        "accent-fg": Palette.Pair(light: RGBA(0.34902, 0.145098, 0.862745, 1), dark: RGBA(0.741176, 0.705882, 0.996078, 1)),
-        "primary-tint": Palette.Pair(light: RGBA(0.411765, 0.219608, 0.937255, 0.1), dark: RGBA(0.411765, 0.219608, 0.937255, 0.1)),
-        "primary-tint-hover": Palette.Pair(light: RGBA(0.411765, 0.219608, 0.937255, 0.2), dark: RGBA(0.411765, 0.219608, 0.937255, 0.2)),
-        "primary-tint-ring": Palette.Pair(light: RGBA(0.411765, 0.219608, 0.937255, 0.3), dark: RGBA(0.411765, 0.219608, 0.937255, 0.3)),
-        "chip-selected": Palette.Pair(light: RGBA(0.478431, 0.352941, 0.972549, 0.075), dark: RGBA(0.478431, 0.352941, 0.972549, 0.075)),
-        "chip-selected-border": Palette.Pair(light: RGBA(0.411765, 0.219608, 0.937255, 0.5), dark: RGBA(0.411765, 0.219608, 0.937255, 0.5)),
-        "primary-focus": Palette.Pair(light: RGBA(0.411765, 0.219608, 0.937255, 0.4), dark: RGBA(0.411765, 0.219608, 0.937255, 0.4)),
-        "primary-wash": Palette.Pair(light: RGBA(0.411765, 0.219608, 0.937255, 0.05), dark: RGBA(0.411765, 0.219608, 0.937255, 0.05)),
-        "verified": Palette.Pair(light: RGBA(0.478431, 0.352941, 0.972549, 1), dark: RGBA(0.607843, 0.541176, 0.984314, 1)),
-        "sidebar-primary": Palette.Pair(light: RGBA(0.478431, 0.352941, 0.972549, 0.15), dark: RGBA(0.478431, 0.352941, 0.972549, 0.2)),
-        "sidebar-primary-fg": Palette.Pair(light: RGBA(0.34902, 0.145098, 0.862745, 1), dark: RGBA(0.741176, 0.705882, 0.996078, 1)),
-        "sidebar-ring": Palette.Pair(light: RGBA(0.478431, 0.352941, 0.972549, 1), dark: RGBA(0.478431, 0.352941, 0.972549, 1)),
-        "row-selected": Palette.Pair(light: RGBA(0.478431, 0.352941, 0.972549, 0.06), dark: RGBA(0.478431, 0.352941, 0.972549, 0.06)),
-        "primary-hover": Palette.Pair(light: RGBA(0.455021, 0.327828, 0.951994, 1), dark: RGBA(0.455021, 0.327828, 0.951994, 1)),
-    ])
+    public static let defaultPalette = Palette(radiusScale: 1, colors: [:])
     /// Seconds.
     public static let duration: [String: Double] = ["micro": 0.1, "fast": 0.15, "normal": 0.2, "slow": 0.3, "enter": 0.18, "reactionEnter": 0.22, "reactionPop": 0.26, "progressSweep": 1.6, "bounce": 1, "pulse": 2, "morph": 0.32, "spinnerPulse": 1.4]
     public static let easing: [String: (Double, Double, Double, Double)] = ["out": (0.23, 1, 0.32, 1), "inOut": (0.77, 0, 0.175, 1), "outQuad": (0.25, 0.46, 0.45, 0.94), "outCubic": (0.215, 0.61, 0.355, 1), "outQuart": (0.165, 0.84, 0.44, 1), "inOutCubic": (0.645, 0.045, 0.355, 1), "enter": (0.2, 0, 0, 1), "overshoot": (0.34, 1.56, 0.64, 1), "cssOut": (0, 0, 0.58, 1), "cssIn": (0.42, 0, 1, 1), "cssInOut": (0.42, 0, 0.58, 1), "css": (0.25, 0.1, 0.25, 1), "in": (0.4, 0, 1, 1), "standard": (0.4, 0, 0.2, 1), "pulse": (0.4, 0, 0.6, 1), "fall": (0.8, 0, 1, 1), "rise": (0, 0, 0.2, 1), "linear": (0, 0, 1, 1), "morph": (0.44, 0.58, 0, 1), "morphRoot": (0.16, 1, 0.3, 1)]
@@ -664,6 +646,9 @@ public enum HazelTheme {
     public struct Layer: Sendable {
         public let when: When, part: String?, style: Style
         public var partState: PartState? = nil
+        /// States the layer stops for: `selected`, on a hover or press styled beside it, so neither
+        /// replaces the selected look. A look for selected under the finger is `selected`'s own.
+        public var unless: Set<State> = []
     }
 
     /// Layers in CSS order: base, options, flags, compounds, states; later matches win field by field.
@@ -692,6 +677,7 @@ public enum HazelTheme {
                       when.options.allSatisfy({ chosen[$0.key] == $0.value }),
                       when.flags.isSubset(of: flags),
                       when.states.isSubset(of: active),
+                      layer.unless.isDisjoint(with: states),
                       when.sizeClass == nil || when.sizeClass == sizeClass
                 else { return style }
                 return style.merged(layer.style)
@@ -731,7 +717,7 @@ public enum HazelTheme {
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, rowGap: 8)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mosaic", style: Style(gap: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "media", style: Style(background: Colors.muted, baseRadius: 8)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "media", style: Style(background: Colors.washStrong, baseRadius: 8)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "files", style: Style(layout: .column, rowGap: 8)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "file", style: Style(layout: .row, align: .center, background: Colors.bg, borderColor: Colors.border, borderWidth: 1, baseRadius: 8, paddingX: 12, paddingY: 12, gap: 12, shadow: "xs")),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "fileName", style: Style(color: Colors.fg, text: .label, strong: true, truncate: true)),
@@ -840,7 +826,7 @@ public enum HazelTheme {
             defaults: ["tone": "neutral", "style": "solid", "size": "regular", "severity": "none"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow, align: .center, baseRadius: 4, strong: true, numeric: true, nowrap: true, transition: 0.2)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow, align: .center, baseRadius: 4, strong: true, numeric: true, nowrap: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(minWidth: 0)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", style: Style(strong: false, opacity: 0.8)),
@@ -884,7 +870,6 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(paddingX: 2, paddingY: 2, bleedX: 2, size: 20, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .column, rowGap: 4, grow: true, shrink: true, minWidth: 0)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(opacity: 0.9)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(layout: .row, align: .center, paddingTop: 8, gap: 8, wrap: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dismiss", style: Style(baseRadius: 4, paddingX: 2, paddingY: 2, size: 20, opacity: 0.7, shrink: false, transition: 0.15)),
                 Layer(when: When(options: ["tone": "neutral"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.secondaryFg, borderColor: Colors.border)),
@@ -937,17 +922,21 @@ public enum HazelTheme {
                 Layer(when: When(options: ["variant": "chip"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.mutedFg, borderColor: Colors.border, baseRadius: 9999)),
                 Layer(when: When(options: ["variant": "chip"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg)),
                 Layer(when: When(options: ["variant": "chip"], flags: [], states: [.selected], sizeClass: nil), part: nil, style: Style(background: Colors.chipSelected, color: Colors.fg, borderColor: Colors.chipSelectedBorder)),
-                Layer(when: When(options: ["variant": "chip"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.fg)),
+                Layer(when: When(options: ["variant": "chip"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.fg), unless: [.selected]),
+                Layer(when: When(options: ["variant": "chip"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.fg), unless: [.selected]),
                 Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondaryHalf, color: Colors.fg, borderColor: Colors.border, baseRadius: 8, paddingY: 0, text: .label, strong: false)),
                 Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: "detail", style: Style(color: Colors.mutedFg)),
                 Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: "label", style: Style(strong: true, truncate: true)),
                 Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: "remove", style: Style(baseRadius: 0, bleedX: 0)),
+                Layer(when: When(options: ["variant": "filter"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.secondary)),
                 Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.mutedFg, baseRadius: 2, weight: 600)),
                 Layer(when: When(options: ["variant": "quiet"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg)),
                 Layer(when: When(options: ["variant": "quiet"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(color: Colors.fg)),
+                Layer(when: When(options: ["variant": "quiet"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(color: Colors.fg)),
                 Layer(when: When(options: ["variant": "tag"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.secondaryFg, baseRadius: 4, strong: false)),
                 Layer(when: When(options: ["variant": "tag"], flags: [], states: [], sizeClass: nil), part: "remove", style: Style(color: Colors.mutedFg, bleedX: 0, size: 10)),
                 Layer(when: When(options: ["variant": "tag"], flags: [], states: [.hover], sizeClass: nil), part: "remove", style: Style(color: Colors.fg)),
+                Layer(when: When(options: ["variant": "tag"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.secondaryHover)),
                 Layer(when: When(options: ["variant": "dashed"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.fg3, borderColor: Colors.border, borderStyle: .dashed)),
                 Layer(when: When(options: ["variant": "dashed"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg)),
                 Layer(when: When(options: ["variant": "dashed"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.fg)),
@@ -1015,7 +1004,7 @@ public enum HazelTheme {
                 Layer(when: When(options: ["size": "xsmall"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: nil, style: Style(size: 28)),
                 Layer(when: When(options: ["size": "xsmall"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: "icon", style: Style(size: 12)),
                 Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
-                Layer(when: When(options: [:], flags: [], states: [.loading], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
+                Layer(when: When(options: [:], flags: [], states: [.loading], sizeClass: nil), part: nil, style: Style(opacity: 0.7)),
             ]
         )
 
@@ -1080,13 +1069,15 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "indicator", style: Style(layout: .row, align: .center, minHeight: 24, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "box", style: Style(layout: .row, align: .center, justify: .center, color: Colors.primaryFg, baseRadius: 9999, ring: Colors.input, size: 18, shrink: false, transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mark", style: Style(baseRadius: 9999, size: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionIcon", style: Style(color: Colors.mutedFg, size: 20, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionIcon", style: Style(color: Colors.mutedFg, size: 24, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionText", style: Style(layout: .column, rowGap: 4, grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionImage", style: Style(baseRadius: 6, fill: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg, text: .body)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionDescription", style: Style(color: Colors.mutedFg, text: .body)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionBadge", style: Style(color: Colors.mutedFg, text: .caption, numeric: true, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "indicator", style: Style(minHeight: 20)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "box", style: Style(size: 16)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "optionIcon", style: Style(size: 20)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "box", style: Style(background: Colors.primary, ring: Colors.primary), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mark", style: Style(background: Colors.bg), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: ["style": "list"], flags: [], states: [], sizeClass: nil), part: "mark", style: Style(background: Colors.controlHoverFill), partState: PartState(part: "option", state: .hover)),
@@ -1094,7 +1085,7 @@ public enum HazelTheme {
                 Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(strong: true)),
                 Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: .regular), part: "option", style: Style(paddingX: 16, paddingY: 16)),
                 Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(ring: Colors.controlHoverEdge), partState: PartState(part: "option", state: .hover)),
-                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(background: Colors.primarySubtle, color: Colors.primarySubtleFg, ring: Colors.focusRing), partState: PartState(part: "option", state: .selected)),
+                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(background: Colors.primarySubtle, color: Colors.primarySubtleFg, ring: Colors.primary), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.primarySubtleFg), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionDescription", style: Style(color: Colors.primarySubtleFg), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionIcon", style: Style(color: Colors.primarySubtleFg), partState: PartState(part: "option", state: .selected)),
@@ -1107,7 +1098,7 @@ public enum HazelTheme {
                 Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: .regular), part: "option", style: Style(minHeight: 28, text: .caption)),
                 Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: .regular), part: "optionLabel", style: Style(text: .caption)),
                 Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg), partState: PartState(part: "option", state: .hover)),
-                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(background: Colors.bg), partState: PartState(part: "option", state: .selected)),
+                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(background: Colors.segmentSelected), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .start)),
                 Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "options", style: Style(layout: .row, gap: 8, rowGap: 8, wrap: true)),
@@ -1129,7 +1120,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "box", style: Style(baseRadius: 4)),
                 Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "mark", style: Style(baseRadius: 0, size: 16)),
                 Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: .regular), part: "mark", style: Style(size: 14)),
-                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "box", style: Style(ring: Colors.ring), partState: PartState(part: "option", state: .selected)),
+                Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "box", style: Style(ring: Colors.primary), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "mark", style: Style(background: Colors.clear), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "box", style: Style(ring: Colors.controlHoverEdge), partState: PartState(part: "option", state: .hover)),
                 Layer(when: When(options: [:], flags: ["multiple"], states: [], sizeClass: nil), part: "mark", style: Style(background: Colors.clear), partState: PartState(part: "option", state: .hover)),
@@ -1167,24 +1158,24 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "escape", style: Style(borderColor: Colors.border, borderWidth: 1, baseRadius: 4, paddingX: 6, paddingY: 2, text: .caption, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "results", style: Style(layout: .column, paddingX: 8, paddingY: 8, rowGap: 12)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", style: Style(layout: .column, rowGap: 1)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 10, marginBottom: 4, text: .caption, truncate: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 12, marginBottom: 4, text: .caption, strong: true, truncate: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", style: Style(layout: .row, align: .center, color: Colors.fg, baseRadius: 8, paddingX: 12, paddingY: 8, gap: 10, text: .body, leading: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemIcon", style: Style(color: Colors.fg2, size: 20, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemIcon", style: Style(color: Colors.fg2, size: 24, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemFace", style: Style(baseRadius: 9999, size: 24, text: .micro, strong: true, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", style: Style(truncate: true, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemDescription", style: Style(color: Colors.mutedFg, text: .label, nowrap: true, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemDescription", style: Style(color: Colors.mutedFg, text: .label, truncate: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemShortcut", style: Style(color: Colors.mutedFg, text: .tiny, leading: 24, nowrap: true, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "empty", style: Style(color: Colors.mutedFg, paddingX: 16, paddingY: 16, text: .label, textAlign: .center)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .center, divider: Colors.border, paddingX: 12, paddingY: 10, gap: 8)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .center, divider: Colors.border, paddingX: 10, paddingY: 8, gap: 8)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "back", style: Style(layout: .row, align: .center, justify: .center, color: Colors.mutedFg, baseRadius: 4, size: 24, shrink: false, transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.fg, text: .label, truncate: true, grow: true, weight: 600)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .column, paddingX: 12, paddingY: 12, rowGap: 12)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "panel", style: Style(baseRadius: 12)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", style: Style(paddingX: 8, paddingY: 6)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "groupTitle", style: Style(paddingX: 10)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "item", style: Style(paddingX: 10, paddingY: 6)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "itemIcon", style: Style(size: 16)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "itemIcon", style: Style(size: 20)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "itemFace", style: Style(size: 20)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "header", style: Style(paddingX: 10, paddingY: 8)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "content", style: Style(paddingX: 10, paddingY: 10)),
             ]
         )
@@ -1208,12 +1199,12 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextPrefix", style: Style(color: Colors.mutedFg, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextAuthor", style: Style(color: Colors.fg, truncate: true, weight: 600)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextText", style: Style(color: Colors.mutedFg, truncate: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextIcon", style: Style(layout: .row, color: Colors.primary, size: 14, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextTitle", style: Style(color: Colors.primary, weight: 600)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextIcon", style: Style(layout: .row, color: Colors.accentFg, size: 14, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "contextTitle", style: Style(color: Colors.accentFg, weight: 600)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestions", style: Style(background: Colors.overlay, color: Colors.fg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 8, paddingY: 8, shadow: "lg")),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionGroup", style: Style(color: Colors.mutedFg, paddingX: 12, paddingTop: 8, paddingBottom: 4, text: .caption, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionEmpty", style: Style(color: Colors.mutedFg, paddingX: 8, paddingY: 8, text: .label, textAlign: .center)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestion", style: Style(layout: .row, align: .center, baseRadius: 8, paddingX: 12, paddingY: 8, gap: 8, text: .label, transition: 0.15)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestion", style: Style(layout: .row, align: .center, baseRadius: 8, paddingX: 12, paddingY: 8, gap: 8, text: .label)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionFace", style: Style(layout: .row, align: .center, justify: .center, background: Colors.muted, color: Colors.mutedFg, baseRadius: 12, size: 24, text: .micro, strong: true, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionIcon", style: Style(layout: .row, align: .center, justify: .center, background: Colors.primary, color: Colors.primaryFg, baseRadius: 6, size: 24, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionEmoji", style: Style(shrink: false)),
@@ -1224,9 +1215,9 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionDescription", style: Style(color: Colors.mutedFg, text: .caption, truncate: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "send", style: Style(size: 28)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "sendIcon", style: Style(size: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestion", style: Style(background: Colors.primaryTint, color: Colors.primary), partState: PartState(part: "suggestion", state: .selected)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestion", style: Style(background: Colors.muted), partState: PartState(part: "suggestion", state: .hover)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionChip", style: Style(background: Colors.warningChip, color: Colors.warning), partState: PartState(part: "suggestionChip", state: .emphasized)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestion", style: Style(background: Colors.primaryTint, color: Colors.accentFg), partState: PartState(part: "suggestion", state: .selected)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestion", style: Style(background: Colors.washStrong), partState: PartState(part: "suggestion", state: .hover)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "suggestionChip", style: Style(background: Colors.warningChip, color: Colors.warningSubtleFg), partState: PartState(part: "suggestionChip", state: .emphasized)),
                 Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(borderColor: Colors.borderHover)),
                 Layer(when: When(options: [:], flags: ["canSend"], states: [], sizeClass: nil), part: "send", style: Style(background: Colors.primary, color: Colors.primaryFg, shadow: "control")),
                 Layer(when: When(options: [:], flags: ["canSend"], states: [], sizeClass: nil), part: "sendIcon", style: Style(color: Colors.primaryIcon)),
@@ -1240,12 +1231,12 @@ public enum HazelTheme {
             inert: [],
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.bg, color: Colors.fg, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, paddingX: 4, paddingY: 4, shadow: "overlay")),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 4, paddingY: 4, shadow: "lg")),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", style: Style(layout: .column)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 8, paddingY: 6, text: .caption, strong: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 10, paddingY: 6, text: .caption, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupSubtitle", style: Style(color: Colors.mutedFg, paddingX: 10, text: .body, truncate: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "separator", style: Style(divider: Colors.separator, paddingY: 2, marginBottom: 4, marginX: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", style: Style(layout: .row, align: .center, baseRadius: 6, paddingX: 8, gap: 8, minHeight: 36, text: .body)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", style: Style(layout: .row, align: .center, baseRadius: 8, paddingX: 10, gap: 8, minHeight: 36, text: .body)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemIcon", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", style: Style(truncate: true, grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemCheck", style: Style(size: 16, shrink: false)),
@@ -1305,10 +1296,11 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "nextIcon", style: Style(size: 16)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "weekday", style: Style(paddingTop: 2, paddingBottom: 2, minWidth: 36)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "day", style: Style(size: 36, text: .label, leading: 24)),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "field", style: Style(background: Colors.fieldHover)),
                 Layer(when: When(options: [:], flags: ["invalid"], states: [], sizeClass: nil), part: "field", style: Style(borderColor: Colors.invalidBorder)),
                 Layer(when: When(options: [:], flags: ["open"], states: [], sizeClass: nil), part: "field", style: Style(borderColor: Colors.focusRing)),
                 Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "label", style: Style(opacity: 0.5)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "field", style: Style(background: Colors.muted)),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "field", style: Style(background: Colors.muted, color: Colors.mutedFg)),
                 Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "description", style: Style(opacity: 0.5)),
                 Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "error", style: Style(opacity: 0.5)),
             ]
@@ -1328,16 +1320,16 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .modalText)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "close", style: Style(layout: .row, align: .center, justify: .center, color: Colors.fg2, baseRadius: 8, size: 32, transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(rowGap: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(paddingTop: 4, gap: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "secondaryActions", style: Style(paddingTop: 4, gap: 12)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(paddingTop: 4, gap: 12, rowGap: 12)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "secondaryActions", style: Style(paddingTop: 4, gap: 12, rowGap: 12)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "panel", style: Style(baseRadius: 12, paddingX: 32, paddingY: 32, rowGap: 24)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "close", style: Style(baseRadius: 6, size: 28)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "actions", style: Style(paddingTop: 12)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "secondaryActions", style: Style(paddingTop: 12)),
                 Layer(when: When(options: ["size": "fullscreen"], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(baseRadius: 6)),
                 Layer(when: When(options: ["iconTone": "accent"], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .center, gap: 12)),
-                Layer(when: When(options: ["iconTone": "accent"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(background: Colors.primarySubtle, color: Colors.primary, size: 40)),
-                Layer(when: When(options: ["iconTone": "danger"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(background: Colors.dangerWash, color: Colors.danger, borderColor: Colors.dangerTint, borderWidth: 1, size: 48)),
+                Layer(when: When(options: ["iconTone": "accent"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(background: Colors.primarySubtle, color: Colors.accentFg, size: 40)),
+                Layer(when: When(options: ["iconTone": "danger"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(background: Colors.dangerWash, color: Colors.dangerSubtleFg, borderColor: Colors.dangerTint, borderWidth: 1, size: 48)),
                 Layer(when: When(options: [:], flags: [], states: [.destructive], sizeClass: nil), part: "title", style: Style(color: Colors.dangerSubtleFg)),
             ]
         )
@@ -1349,13 +1341,13 @@ public enum HazelTheme {
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, gap: 8, rowGap: 8, wrap: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .center, color: Colors.mutedFg, baseRadius: 4, gap: 6, text: .caption, strong: true, shrink: true, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 14, opacity: 0.55, shrink: false, transition: 0.3)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 14, opacity: 0.55, shrink: false, transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "chevron", style: Style(size: 12, opacity: 0.55, shrink: false, transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(truncate: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "subtitle", style: Style(opacity: 0.7, truncate: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "subtitle", style: Style(opacity: 0.85, truncate: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "body", style: Style(layout: .contents)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "trailing", style: Style(layout: .row, align: .center, gap: 4)),
-                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: "header", style: Style(color: Colors.danger)),
+                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: "header", style: Style(color: Colors.dangerSubtleFg)),
                 Layer(when: When(options: [:], flags: ["open"], states: [], sizeClass: nil), part: "chevron", style: Style(opacity: 1)),
                 Layer(when: When(options: [:], flags: ["running"], states: [], sizeClass: nil), part: "icon", style: Style(opacity: 1)),
             ]
@@ -1379,9 +1371,9 @@ public enum HazelTheme {
             defaults: [:],
             inert: [.disabled, .loading],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, align: .center, background: Colors.secondaryFaint, color: Colors.fg, borderColor: Colors.border, borderWidth: 2, baseRadius: 8, paddingX: 16, paddingY: 32, gap: 8, fill: true, transition: 0.15, textAlign: .center, borderStyle: .dashed)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, align: .center, background: Colors.secondaryFaint, color: Colors.fg, borderColor: Colors.border, borderWidth: 2, baseRadius: 8, paddingX: 16, paddingY: 32, rowGap: 8, fill: true, transition: 0.15, textAlign: .center, borderStyle: .dashed)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg, size: 32, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "text", style: Style(layout: .column, align: .center, gap: 2)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "text", style: Style(layout: .column, align: .center, rowGap: 2)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.fg, text: .label, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .caption)),
                 Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondaryBand, borderColor: Colors.borderHover)),
@@ -1396,12 +1388,12 @@ public enum HazelTheme {
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "card", style: Style(background: Colors.wash, color: Colors.fg, borderColor: Colors.border, borderWidth: 1, baseRadius: 8)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "card", style: Style(background: Colors.wash, color: Colors.fg, borderColor: Colors.separator, borderWidth: 1, baseRadius: 8)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "cardText", style: Style(layout: .column, paddingX: 12, paddingY: 12)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(text: .label, truncate: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.fg3, text: .caption)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "site", style: Style(color: Colors.accentFg, text: .micro)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "card", style: Style(background: Colors.muted)),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "card", style: Style(background: Colors.washStrong)),
             ]
         )
 
@@ -1422,7 +1414,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emojis", style: Style(paddingX: 6)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emoji", style: Style(layout: .row, align: .center, justify: .center, baseRadius: 8, size: 36, text: .display, leading: 24)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emojiImage", style: Style(size: 22)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "status", style: Style(layout: .column, align: .center, justify: .center, color: Colors.mutedFg, paddingX: 24, gap: 12, text: .label, grow: true, textAlign: .center)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "status", style: Style(layout: .column, align: .center, justify: .center, color: Colors.mutedFg, paddingX: 24, rowGap: 12, text: .label, grow: true, textAlign: .center)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "statusTitle", style: Style(color: Colors.fg, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footer", style: Style(layout: .row, align: .center, paddingX: 12, gap: 10, minHeight: 48, text: .label, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "footerEmoji", style: Style(layout: .row, align: .center, justify: .center, size: 32, text: .display, leading: 24, shrink: false)),
@@ -1544,8 +1536,8 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, justify: .center, borderWidth: 1, baseRadius: 8, size: 40, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(baseRadius: 4, size: 20)),
                 Layer(when: When(options: ["tone": "neutral"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.mutedFg, borderColor: Colors.border)),
-                Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.primaryWash, color: Colors.primary, borderColor: Colors.primaryTint)),
-                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.dangerWash, color: Colors.danger, borderColor: Colors.dangerTint)),
+                Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.primaryWash, color: Colors.accentFg, borderColor: Colors.primaryTint)),
+                Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.dangerWash, color: Colors.dangerSubtleFg, borderColor: Colors.dangerTint)),
                 Layer(when: When(options: ["tone": "warning"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.warningSubtle, color: Colors.warningSubtleFg, borderColor: Colors.warningEdge)),
                 Layer(when: When(options: ["tone": "success"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.successSubtle, color: Colors.successSubtleFg, borderColor: Colors.successEdge)),
                 Layer(when: When(options: ["tone": "mark"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.mutedFg, borderWidth: 0)),
@@ -1613,7 +1605,7 @@ public enum HazelTheme {
                 Layer(when: When(options: ["style": "account"], flags: [], states: [], sizeClass: .regular), part: "leading", style: Style(size: 32)),
                 Layer(when: When(options: ["style": "account"], flags: [], states: [.hover], sizeClass: nil), part: "control", style: Style(background: Colors.accountCardHover, color: Colors.fg)),
                 Layer(when: When(options: ["style": "account"], flags: [], states: [.pressed], sizeClass: nil), part: "control", style: Style(background: Colors.accountCardHover, color: Colors.fg)),
-                Layer(when: When(options: [:], flags: ["muted"], states: [], sizeClass: nil), part: "title", style: Style(opacity: 0.6)),
+                Layer(when: When(options: [:], flags: ["muted"], states: [], sizeClass: nil), part: "title", style: Style(opacity: 0.75)),
                 Layer(when: When(options: [:], flags: ["muted"], states: [], sizeClass: nil), part: "leading", style: Style(opacity: 0.6)),
                 Layer(when: When(options: ["leadingSize": "conversation"], flags: ["muted"], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.mutedFg, opacity: 1)),
                 Layer(when: When(options: ["leadingSize": "conversation"], flags: ["muted"], states: [], sizeClass: nil), part: "leading", style: Style(opacity: 1)),
@@ -1632,12 +1624,12 @@ public enum HazelTheme {
             inert: [],
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.bg, color: Colors.fg, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, paddingX: 4, paddingY: 4, shadow: "overlay")),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 4, paddingY: 4, shadow: "lg")),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", style: Style(layout: .column)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 8, paddingY: 6, text: .caption, strong: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 10, paddingY: 6, text: .caption, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupSubtitle", style: Style(color: Colors.mutedFg, paddingX: 10, text: .body, truncate: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "separator", style: Style(divider: Colors.separator, paddingY: 2, marginBottom: 4, marginX: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", style: Style(layout: .row, align: .center, baseRadius: 6, paddingX: 8, gap: 8, minHeight: 36, text: .body)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", style: Style(layout: .row, align: .center, baseRadius: 8, paddingX: 10, gap: 8, minHeight: 36, text: .body)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemIcon", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", style: Style(truncate: true, grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemCheck", style: Style(size: 16, shrink: false)),
@@ -1646,11 +1638,11 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "backdrop", style: Style(background: Colors.lightboxScrim)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "media", style: Style(baseRadius: 6)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "file", style: Style(text: .body, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "counter", style: Style(background: Colors.lightboxChrome, baseRadius: 6, paddingX: 12, paddingY: 6, text: .label, numeric: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "counter", style: Style(background: Colors.lightboxChrome, baseRadius: 6, paddingX: 12, paddingY: 10, text: .label, numeric: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "step", style: Style(layout: .row, align: .center, justify: .center, background: Colors.lightboxChrome, baseRadius: 9999, size: 44)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "stepIcon", style: Style(size: 20)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolbar", style: Style(layout: .row, background: Colors.lightboxChrome, borderColor: Colors.lightboxEdge, borderWidth: 1, baseRadius: 6, paddingX: 4, paddingY: 4, gap: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tool", style: Style(layout: .row, align: .center, justify: .center, baseRadius: 8, size: 40)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tool", style: Style(layout: .row, align: .center, justify: .center, baseRadius: 4, size: 40)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolIcon", style: Style(size: 18, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thumbs", style: Style(layout: .row, baseRadius: 6, gap: 8, overflow: .scrollX)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thumb", style: Style(baseRadius: 6)),
@@ -1659,7 +1651,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "authorAvatar", style: Style(background: Colors.muted, baseRadius: 12, size: 40, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "authorLines", style: Style(layout: .column)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "authorName", style: Style(color: Colors.lightboxFg, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "authorMeta", style: Style(color: Colors.mutedFg, text: .caption)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "authorMeta", style: Style(color: Colors.lightboxMuted, text: .caption)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "caption", style: Style(textAlign: .center)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "captionTitle", style: Style(color: Colors.lightboxFg, text: .label, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "captionDescription", style: Style(color: Colors.lightboxMuted, text: .caption)),
@@ -1679,9 +1671,9 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", style: Style(color: Colors.accentFg, strong: true, transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 16, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "control", style: Style(color: Colors.fg)),
                 Layer(when: When(options: ["tone": "inline"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(color: Colors.fg, strong: false)),
                 Layer(when: When(options: ["tone": "muted"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(layout: .inlineRow, align: .center, color: Colors.mutedFg, gap: 8, text: .label, strong: false)),
+                Layer(when: When(options: ["tone": "muted"], flags: [], states: [.hover], sizeClass: nil), part: "control", style: Style(color: Colors.fg)),
             ]
         )
 
@@ -1722,12 +1714,12 @@ public enum HazelTheme {
             inert: [],
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow, align: .center)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.bg, color: Colors.fg, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, paddingX: 4, paddingY: 4, shadow: "overlay")),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 4, paddingY: 4, shadow: "lg")),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", style: Style(layout: .column)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 8, paddingY: 6, text: .caption, strong: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 10, paddingY: 6, text: .caption, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupSubtitle", style: Style(color: Colors.mutedFg, paddingX: 10, text: .body, truncate: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "separator", style: Style(divider: Colors.separator, paddingY: 2, marginBottom: 4, marginX: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", style: Style(layout: .row, align: .center, baseRadius: 6, paddingX: 8, gap: 8, minHeight: 36, text: .body)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "item", style: Style(layout: .row, align: .center, baseRadius: 8, paddingX: 10, gap: 8, minHeight: 36, text: .body)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemIcon", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", style: Style(truncate: true, grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemCheck", style: Style(size: 16, shrink: false)),
@@ -1737,6 +1729,8 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "buttonIcon", style: Style(color: Colors.mutedFg, size: 16)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "item", style: Style(minHeight: 32, text: .label)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "button", style: Style(minHeight: 32)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", style: Style(background: Colors.secondary, borderColor: Colors.borderHover), partState: PartState(part: "button", state: .hover)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", style: Style(background: Colors.secondary), partState: PartState(part: "button", state: .pressed)),
             ]
         )
 
@@ -1754,7 +1748,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "author", style: Style(color: Colors.fg, weight: 600)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "time", style: Style(color: Colors.mutedFg, text: .caption)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "reactions", style: Style(layout: .row, gap: 4, rowGap: 4, wrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thread", style: Style(background: Colors.secondaryBand, borderColor: Colors.border, borderWidth: 1, baseRadius: 8, paddingX: 12, text: .label)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thread", style: Style(background: Colors.wash, borderColor: Colors.separator, borderWidth: 1, baseRadius: 8, paddingX: 12, text: .label)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "failure", style: Style(color: Colors.dangerSubtleFg, gap: 6, text: .caption)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolbar", style: Style(layout: .row, align: .center, background: Colors.bg, borderColor: Colors.border, borderWidth: 1, baseRadius: 8, paddingX: 2, paddingY: 2, gap: 2, shadow: "xs")),
                 Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondary)),
@@ -1792,7 +1786,7 @@ public enum HazelTheme {
             inert: [],
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.bg, color: Colors.fg, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, paddingX: 12, paddingY: 12, rowGap: 8, shadow: "overlay")),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 12, paddingY: 12, rowGap: 8, shadow: "lg")),
             ]
         )
 
@@ -1838,8 +1832,8 @@ public enum HazelTheme {
             inert: [],
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, gap: 4, rowGap: 4, wrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "reaction", style: Style(layout: .inlineRow, align: .center, background: Colors.secondary, color: Colors.fg, baseRadius: 9999, ring: Colors.border, paddingX: 10, paddingY: 2, gap: 4, text: .label, strong: true, nowrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "addReaction", style: Style(layout: .inlineRow, align: .center, background: Colors.secondary, color: Colors.mutedFg, baseRadius: 9999, ring: Colors.border, paddingX: 8, paddingY: 2, text: .label)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "reaction", style: Style(layout: .inlineRow, align: .center, background: Colors.washStrong, color: Colors.fg, baseRadius: 9999, ring: Colors.separator, paddingX: 10, paddingY: 2, gap: 4, text: .label, strong: true, nowrap: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "addReaction", style: Style(layout: .inlineRow, align: .center, background: Colors.washStrong, color: Colors.mutedFg, baseRadius: 9999, ring: Colors.separator, paddingX: 8, paddingY: 2, text: .label)),
             ]
         )
 
@@ -1852,15 +1846,17 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "marker", style: Style(color: Colors.mutedFg, paddingX: 4)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mention", style: Style(background: Colors.primarySubtle, color: Colors.accentFg, baseRadius: 4, paddingX: 4, strong: true, transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "link", style: Style(color: Colors.accentFg, transition: 0.15)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "code", style: Style(background: Colors.muted, baseRadius: 4, paddingX: 4, text: .code)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "strong", style: Style(strong: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "code", style: Style(background: Colors.muted, baseRadius: 4, paddingX: 4, paddingY: 2, text: .code)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "strong", style: Style(weight: 700)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeFrame", style: Style(layout: .column)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeTools", style: Style(layout: .row, align: .center, gap: 8)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeLanguage", style: Style(layout: .inlineRow, align: .center, background: Colors.infoSubtle, color: Colors.infoSubtleFg, baseRadius: 8, paddingX: 8, paddingY: 2, text: .caption, leading: 20, strong: true, nowrap: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeCopy", style: Style(layout: .row, align: .center, justify: .center, background: Colors.fgTint, baseRadius: 4, paddingX: 6, paddingY: 6, opacity: 0, transition: 0.2)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeCopy", style: Style(layout: .row, align: .center, justify: .center, background: Colors.fgTint, baseRadius: 4, paddingX: 6, paddingY: 6, opacity: 0, transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeCopyIcon", style: Style(size: 14)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "codeBlock", style: Style(background: Colors.muted, baseRadius: 8, paddingX: 16, paddingY: 16, text: .code)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "quote", style: Style(color: Colors.fg2, paddingStart: 16)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mention", style: Style(background: Colors.primaryTintHover), partState: PartState(part: "mention", state: .hover)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "mention", style: Style(background: Colors.primaryTintHover), partState: PartState(part: "mention", state: .pressed)),
             ]
         )
 
@@ -1963,15 +1959,15 @@ public enum HazelTheme {
             inert: [.disabled],
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(layout: .column, gap: 4, fill: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(layout: .column, rowGap: 8, fill: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "caption", style: Style(color: Colors.fg, text: .label, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", style: Style(layout: .row, align: .center, background: Colors.field, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, paddingX: 13, gap: 8, fill: true, transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", style: Style(background: Colors.clear, color: Colors.fg, paddingY: 9, text: .body, grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", style: Style(color: Colors.mutedFg, size: 20, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, shadow: "lg")),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "listbox", style: Style(layout: .column, paddingX: 4, paddingY: 4, gap: 4, overflow: .scrollY)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", style: Style(layout: .column, gap: 4)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "listbox", style: Style(layout: .column, paddingX: 4, paddingY: 4, overflow: .scrollY)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", style: Style(layout: .column)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 12, paddingY: 8, text: .label, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "option", style: Style(layout: .row, align: .center, color: Colors.fg, baseRadius: 8, paddingX: 12, paddingY: 8, gap: 6, text: .body)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionCheck", style: Style(size: 16, shrink: false)),
@@ -1989,7 +1985,11 @@ public enum HazelTheme {
                 Layer(when: When(options: ["width": "narrow"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(grow: true, width: 144)),
                 Layer(when: When(options: ["width": "regular"], flags: [], states: [], sizeClass: .regular), part: "control", style: Style(width: 256)),
                 Layer(when: When(options: [:], flags: ["placeholder"], states: [], sizeClass: nil), part: "input", style: Style(color: Colors.mutedFg)),
-                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "caption", style: Style(opacity: 0.5)),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "control", style: Style(background: Colors.muted)),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "input", style: Style(color: Colors.mutedFg)),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "icon", style: Style(opacity: 0.5)),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "button", style: Style(opacity: 0.5)),
             ]
         )
 
@@ -1999,12 +1999,12 @@ public enum HazelTheme {
             inert: [],
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.bg, color: Colors.fg, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, paddingX: 16, paddingY: 16, rowGap: 16, shadow: "overlay")),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.sheetBorder, borderWidth: 1, baseRadius: 16, paddingX: 16, paddingY: 16, rowGap: 16, shadow: "lg")),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .row, align: .center, gap: 8)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(text: .title, truncate: true, grow: true, weight: 600)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "close", style: Style(layout: .row, align: .center, justify: .center, color: Colors.fg2, baseRadius: 8, size: 32, shrink: false, transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .column, rowGap: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "panel", style: Style(paddingX: 24, paddingY: 24)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "panel", style: Style(baseRadius: 12, paddingX: 24, paddingY: 24)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "close", style: Style(baseRadius: 6, size: 28)),
                 Layer(when: When(options: ["style": "card"], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(background: Colors.overlay, color: Colors.overlayFg, borderWidth: 0, baseRadius: 8, paddingX: 16, paddingY: 16, rowGap: 0, shadow: "sheet-card")),
                 Layer(when: When(options: ["style": "card"], flags: [], states: [], sizeClass: .regular), part: "panel", style: Style(paddingX: 16, paddingY: 16)),
@@ -2116,18 +2116,18 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, background: Colors.bg, fill: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "bar", style: Style(layout: .row, background: Colors.sidebar, paddingX: 8, paddingY: 4)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tab", style: Style(layout: .column, align: .center, justify: .center, color: Colors.fg2, baseRadius: 8, gap: 2, minHeight: 48, text: .micro, strong: true, grow: true, transition: 0.15)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tab", style: Style(layout: .column, align: .center, justify: .center, color: Colors.fg2, baseRadius: 8, rowGap: 2, minHeight: 48, text: .micro, strong: true, grow: true, transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabIcon", style: Style(size: 20)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabDot", style: Style(layout: .row, align: .center, justify: .center, size: 16, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabDotMark", style: Style(baseRadius: 9999, size: 8)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabLabel", style: Style(truncate: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabBadge", style: Style(layout: .row, align: .center, justify: .center, background: Colors.primary, color: Colors.primaryFg, baseRadius: 9999, paddingX: 4, minHeight: 16, text: .micro, strong: true, numeric: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tabBadge", style: Style(layout: .row, align: .center, justify: .center, background: Colors.primary, color: Colors.primaryFg, baseRadius: 9999, paddingX: 4, minHeight: 16, text: .micro, strong: true, numeric: true, minWidth: 16)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "tab", style: Style(text: .tiny)),
                 Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, rowGap: 16)),
                 Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: "bar", style: Style(background: Colors.clear, divider: Colors.border, paddingX: 0, paddingY: 4, gap: 4)),
                 Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: "tab", style: Style(layout: .row, color: Colors.mutedFg, paddingX: 10, paddingY: 4, gap: 6, minHeight: 0, text: .label, leading: 24, nowrap: true, grow: false, shrink: false)),
                 Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: "tabIcon", style: Style(size: 16)),
-                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: "tabBadge", style: Style(background: Colors.clear, color: Colors.mutedFg, baseRadius: 0, paddingX: 0, minHeight: 0, text: .caption, strong: false)),
+                Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: nil), part: "tabBadge", style: Style(background: Colors.clear, color: Colors.mutedFg, baseRadius: 0, paddingX: 0, minHeight: 0, text: .caption, strong: false, minWidth: 0)),
                 Layer(when: When(options: ["style": "page"], flags: [], states: [], sizeClass: .regular), part: "tab", style: Style(text: .label)),
             ]
         )
@@ -2163,7 +2163,6 @@ public enum HazelTheme {
             defaults: [:],
             inert: [.selected, .disabled],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "selectCell", style: Style(paddingStart: 16)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "heading", style: Style(background: Colors.secondaryBand, color: Colors.mutedFg, paddingX: 16, paddingY: 6, text: .caption, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(layout: .row, align: .center, gap: 4)),
@@ -2172,6 +2171,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [.selected], sizeClass: nil), part: nil, style: Style(background: Colors.rowSelected)),
                 Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
                 Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.wash)),
+                Layer(when: When(options: [:], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.wash)),
             ]
         )
 
@@ -2210,17 +2210,19 @@ public enum HazelTheme {
             defaults: [:],
             inert: [.disabled],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, gap: 4, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(layout: .row, gap: 4, wrap: true, fill: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, rowGap: 8, fill: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(layout: .row, gap: 4, rowGap: 8, wrap: true, fill: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "caption", style: Style(color: Colors.fg, text: .label, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "required", style: Style(color: Colors.dangerSubtleFg, text: .label)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", style: Style(background: Colors.secondary, color: Colors.fg, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, paddingX: 13, paddingY: 9, minHeight: 56, text: .body, fill: true, transition: 0.15)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", style: Style(background: Colors.field, color: Colors.fg, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, paddingX: 13, paddingY: 9, minHeight: 56, text: .body, fill: true, transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .caption)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "error", style: Style(color: Colors.dangerSubtleFg, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", style: Style(paddingX: 11, paddingY: 5)),
-                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "input", style: Style(background: Colors.secondaryHover)),
-                Layer(when: When(options: [:], flags: ["invalid"], states: [], sizeClass: nil), part: "input", style: Style(borderColor: Colors.dangerSubtleFg)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", style: Style(paddingX: 11, paddingY: 5, leading: 24)),
+                Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "input", style: Style(background: Colors.fieldHover)),
+                Layer(when: When(options: [:], flags: ["invalid"], states: [], sizeClass: nil), part: "input", style: Style(borderColor: Colors.invalidBorder)),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "caption", style: Style(opacity: 0.5)),
                 Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "input", style: Style(background: Colors.muted, color: Colors.mutedFg)),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "description", style: Style(opacity: 0.5)),
             ]
         )
 
@@ -2229,8 +2231,8 @@ public enum HazelTheme {
             defaults: [:],
             inert: [.disabled],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, gap: 4, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(layout: .row, gap: 4, wrap: true, fill: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, rowGap: 8, fill: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(layout: .row, gap: 4, rowGap: 8, wrap: true, fill: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "caption", style: Style(color: Colors.fg, text: .label, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "required", style: Style(color: Colors.dangerSubtleFg, text: .label)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", style: Style(layout: .row, align: .center, background: Colors.field, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, paddingX: 13, gap: 8, fill: true, transition: 0.15)),
@@ -2246,12 +2248,14 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "reveal", style: Style(size: 16)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "copy", style: Style(size: 16)),
                 Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "control", style: Style(background: Colors.fieldHover)),
-                Layer(when: When(options: [:], flags: ["readOnly"], states: [], sizeClass: nil), part: "control", style: Style(background: Colors.muted)),
+                Layer(when: When(options: [:], flags: ["readOnly"], states: [], sizeClass: nil), part: "control", style: Style(background: Colors.clear, borderColor: Colors.border)),
                 Layer(when: When(options: [:], flags: ["monospace"], states: [], sizeClass: nil), part: "input", style: Style(text: .code)),
                 Layer(when: When(options: [:], flags: ["invalid"], states: [], sizeClass: nil), part: "control", style: Style(borderColor: Colors.invalidBorder)),
                 Layer(when: When(options: [:], flags: ["copied"], states: [], sizeClass: nil), part: "copy", style: Style(color: Colors.success)),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "caption", style: Style(opacity: 0.5)),
                 Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "control", style: Style(background: Colors.muted)),
                 Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "input", style: Style(color: Colors.mutedFg)),
+                Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: "description", style: Style(opacity: 0.5)),
             ]
         )
 
@@ -2261,13 +2265,13 @@ public enum HazelTheme {
             inert: [],
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .row, background: Colors.bg, color: Colors.fg, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, paddingX: 16, paddingY: 12, gap: 12, shadow: "overlay")),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .row, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 16, paddingY: 12, gap: 12, shadow: "lg")),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "spinner", style: Style(color: Colors.fg2, size: 16, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "body", style: Style(layout: .column, rowGap: 2)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(text: .label, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .caption)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .row, align: .center, gap: 8)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "close", style: Style(layout: .row, align: .center, justify: .center, color: Colors.mutedFg, baseRadius: 6, size: 24, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "close", style: Style(layout: .row, align: .center, justify: .center, color: Colors.fg2, baseRadius: 6, size: 24, shrink: false, transition: 0.15)),
                 Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.accentFg)),
                 Layer(when: When(options: ["tone": "success"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.successSubtleFg)),
                 Layer(when: When(options: ["tone": "warning"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.warningSubtleFg)),
@@ -2282,22 +2286,23 @@ public enum HazelTheme {
             inert: [.disabled],
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, gap: 24, fill: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "text", style: Style(layout: .column, gap: 4, grow: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "text", style: Style(layout: .column, rowGap: 4, grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.fg, text: .body, strong: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, text: .caption)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "control", style: Style(layout: .row, shrink: false)),
-                Layer(when: When(options: ["style": "switch"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(background: Colors.secondaryHover, baseRadius: 9999, paddingX: 2, paddingY: 2, transition: 0.2, transitionEase: "inOut")),
-                Layer(when: When(options: ["style": "switch"], flags: [], states: [], sizeClass: nil), part: "thumb", style: Style(background: Colors.bg, baseRadius: 9999, size: 18, shadow: "xs")),
+                Layer(when: When(options: ["style": "switch"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(background: Colors.toggleTrack, baseRadius: 9999, ring: Colors.toggleEdge, paddingX: 3, paddingY: 3, transition: 0.2)),
+                Layer(when: When(options: ["style": "switch"], flags: [], states: [], sizeClass: nil), part: "thumb", style: Style(background: Colors.toggleThumb, baseRadius: 9999, size: 18, shadow: "sm")),
                 Layer(when: When(options: ["style": "switch"], flags: [], states: [], sizeClass: .regular), part: "thumb", style: Style(size: 14)),
                 Layer(when: When(options: ["style": "switch"], flags: [], states: [.selected], sizeClass: nil), part: "control", style: Style(background: Colors.primary)),
-                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 12)),
+                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .start, gap: 12)),
                 Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(align: .center, baseRadius: 4, minHeight: 24)),
                 Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: nil), part: "box", style: Style(layout: .row, align: .center, justify: .center, color: Colors.primaryFg, baseRadius: 4, ring: Colors.input, size: 18, transition: 0.15)),
                 Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: nil), part: "mark", style: Style(size: 16)),
+                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: .regular), part: "control", style: Style(minHeight: 20)),
                 Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: .regular), part: "box", style: Style(size: 16)),
                 Layer(when: When(options: ["style": "checkbox"], flags: [], states: [], sizeClass: .regular), part: "mark", style: Style(size: 14)),
-                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [.selected], sizeClass: nil), part: "box", style: Style(background: Colors.primary, ring: Colors.ring)),
-                Layer(when: When(options: [:], flags: ["indeterminate"], states: [], sizeClass: nil), part: "box", style: Style(background: Colors.primary, ring: Colors.ring)),
+                Layer(when: When(options: ["style": "checkbox"], flags: [], states: [.selected], sizeClass: nil), part: "box", style: Style(background: Colors.primary, ring: Colors.primary)),
+                Layer(when: When(options: [:], flags: ["indeterminate"], states: [], sizeClass: nil), part: "box", style: Style(background: Colors.primary, ring: Colors.primary)),
                 Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
             ]
         )
@@ -2309,7 +2314,7 @@ public enum HazelTheme {
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "bubble", style: Style(background: Colors.fg, color: Colors.bg, baseRadius: 6, paddingX: 8, paddingY: 4, text: .caption, strong: true, nowrap: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "bubble", style: Style(background: Colors.inverse, color: Colors.inverseFg, baseRadius: 8, paddingX: 10, paddingY: 4, text: .caption, leading: 20, shadow: "md")),
             ]
         )
 
@@ -2380,7 +2385,7 @@ public enum HazelTheme {
         public static let toastIn = Spec(name: "toastIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(8), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.2, curve: Curve(0.23, 1, 0.32, 1), delay: 0, repeats: false)
         public static let toastOut = Spec(name: "toastOut", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 0, x: .points(0), y: .points(8), scale: 1), curve: nil)], duration: 0.15, curve: Curve(0.4, 0, 1, 1), delay: 0, repeats: false)
         public static let messageIn = Spec(name: "messageIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(6), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.18, curve: Curve(0.2, 0, 0, 1), delay: 0, repeats: false)
-        public static let suggestionsIn = Spec(name: "suggestionsIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(8), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.15, curve: Curve(0.25, 0.1, 0.25, 1), delay: 0, repeats: false)
+        public static let suggestionsIn = Spec(name: "suggestionsIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(8), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.15, curve: Curve(0.23, 1, 0.32, 1), delay: 0, repeats: false)
         public static let stepIn = Spec(name: "stepIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(8), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.2, curve: Curve(0.23, 1, 0.32, 1), delay: 0, repeats: false)
         public static let reactionIn = Spec(name: "reactionIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(0), scale: 0.6), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.22, curve: Curve(0.34, 1.56, 0.64, 1), delay: 0, repeats: false)
         public static let reactionPop = Spec(name: "reactionPop", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil), Keyframe(at: 0.45, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1.3), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.26, curve: Curve(0.34, 1.56, 0.64, 1), delay: 0, repeats: false)

@@ -8,15 +8,16 @@ export const tooltip = defineRecipe<{}, never, "content" | "bubble">({
 		root: { layout: "contents" },
 		parts: {
 			content: { layout: "contents" },
+			// A long label wraps at the renderer's `max-width`.
 			bubble: {
-				paddingX: "2",
+				paddingX: "2.5",
 				paddingY: "1",
-				radius: "md",
-				background: "fg",
-				color: "bg",
+				radius: "lg",
+				background: "inverse",
+				color: "inverse-fg",
 				text: "caption",
-				strong: true,
-				nowrap: true,
+				leading: "5",
+				shadow: "md",
 			},
 		},
 	},

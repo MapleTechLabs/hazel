@@ -38,7 +38,7 @@ struct HzDialog: View {
                             .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
                     }
                     .presentationSizing(.form.fitted(horizontal: false, vertical: true))
-                    .presentationBackground(HazelTheme.Colors.bg.color)
+                    .hzPresentationBackground(panel)
                 }
         }
     }

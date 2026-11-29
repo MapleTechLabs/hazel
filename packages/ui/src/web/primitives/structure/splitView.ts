@@ -2,7 +2,7 @@
 // (`ui/sidebar.ts`, `shell/app-shell.ts`) and side panel (`ui/split-panel.ts`): rail, sidebar, the
 // content, then the detail panel. Slots never move: flex order places them.
 import { definePrimitive, flag, part, type Primitive } from "../define.ts"
-import { ensureSheet, fire } from "../list/runtime.ts"
+import { ensureSheet, fire, inOpenLayer } from "../list/runtime.ts"
 
 /**
  * The panel's limits when the view names none (`detailMin`, `detailMax`, `contentMin`, `p4-split-limits`):
@@ -79,13 +79,13 @@ ${R}:dir(rtl) > [data-hz-slot="detail"] { animation-name: hz-split-sheet-rtl; }
 	${SIDEBAR} {
 		flex: none; width: var(--hz-split-dock); overflow: hidden; color: var(--hz-color-sidebar-fg);
 		border-inline-end: 1px solid var(--hz-color-sidebar-border);
-		transition: width var(--hz-duration-normal) var(--hz-ease-linear);
+		transition: width var(--hz-duration-normal) var(--hz-ease-out);
 	}
 	${R}:has(> [data-hz-slot="rail"]) > [data-hz-slot="sidebar"] { width: calc(var(--hz-split-dock) - var(--hz-split-rail)); }
 	/* Collapsed: the dock keeps only its rail (today's \`collapsible="dock"\`). */
 	${R}[data-sidebar-collapsed] > [data-hz-slot="sidebar"] {
 		display: flex; width: 0; border-inline-end-width: 0; visibility: hidden;
-		transition: width var(--hz-duration-normal) var(--hz-ease-linear), visibility 0s var(--hz-duration-normal);
+		transition: width var(--hz-duration-normal) var(--hz-ease-out), visibility 0s var(--hz-duration-normal);
 	}
 	${DETAIL} {
 		position: relative; inset: auto; z-index: auto; order: 2; flex: 0 1 auto; padding-block: 0; animation: none;
@@ -102,15 +102,16 @@ ${EDGE} > [data-hz-part="handle"] {
 	cursor: col-resize; touch-action: none; background: transparent; outline: none;
 	transition: background-color var(--hz-duration-fast) var(--hz-ease-out);
 }
-${EDGE} > [data-hz-part="handle"]:hover { background: ${tint(20)}; }
-${EDGE} > [data-hz-part="handle"]:focus-visible { background: ${tint(30)}; box-shadow: inset 0 0 0 2px var(--hz-color-primary); }
+@media (hover: hover) { ${EDGE} > [data-hz-part="handle"]:hover { background: ${tint(20)}; } }
+${EDGE} > [data-hz-part="handle"]:focus-visible { background: ${tint(30)}; box-shadow: inset 0 0 0 2px var(--hz-color-ring); }
 ${EDGE} > [data-hz-part="handle"]:active, ${R}[data-resizing] ${EDGE} > [data-hz-part="handle"] { background: ${tint(40)}; }
 ${EDGE} [data-hz-part="grip"] {
 	position: absolute; top: 50%; inset-inline-start: 0; width: var(--hz-space-1); height: var(--hz-space-8);
 	transform: translateY(-50%); border-radius: var(--hz-radius-full); background: var(--hz-color-border); opacity: 0;
 	transition: opacity var(--hz-duration-fast) var(--hz-ease-out);
 }
-${EDGE} > [data-hz-part="handle"]:is(:hover, :focus-visible) > [data-hz-part="grip"] { opacity: 1; }
+${EDGE} > [data-hz-part="handle"]:focus-visible > [data-hz-part="grip"] { opacity: 1; }
+@media (hover: hover) { ${EDGE} > [data-hz-part="handle"]:hover > [data-hz-part="grip"] { opacity: 1; } }
 ${R}[data-resizing] ${EDGE} [data-hz-part="grip"] { opacity: 1; background: var(--hz-color-primary); }
 /* While the edge is dragged: no text selection, and frames never take the pointer (today's shell). */
 ${R}[data-resizing] { cursor: col-resize; user-select: none; }
@@ -152,8 +153,11 @@ export const primitive = definePrimitive("splitView", ({ document, tag, outer })
 	let sidebarOpen = false
 	const compact = () => document.defaultView?.matchMedia("(width < 48rem)").matches ?? false
 	scrim.addEventListener("click", () => fire(primitive, "dismissSidebar", {}))
+	// Not an Escape a control already took (the composer's), or one for an overlay open inside a pane:
+	// this runs before the layer stack's own handler.
 	node.addEventListener("keydown", (event) => {
 		if (event.key !== "Escape" || !compact()) return
+		if (event.defaultPrevented || inOpenLayer(node, event.target)) return
 		if (sheet && sidebarOpen) fire(primitive, "dismissSidebar", {})
 		else if (slotOf(node, "detail") !== undefined) fire(primitive, "dismissDetail", {})
 		else return

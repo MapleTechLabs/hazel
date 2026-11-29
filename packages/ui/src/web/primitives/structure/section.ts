@@ -3,7 +3,7 @@
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
 import { attachReorder, reorderCss } from "../list/reorder.ts"
-import { ensureSheet, fire, rowsOf, textOf } from "../list/runtime.ts"
+import { ensureSheet, fire, hitArea, rowsOf, textOf } from "../list/runtime.ts"
 
 const css = `
 [data-hz="section"] > [data-hz-part="title"] > [data-hz-part="disclosure"] {
@@ -30,7 +30,17 @@ const css = `
 	}
 }
 [data-hz="section"] > [data-hz-part="title"] > [data-hz-part="disclosure"]:active { color: var(--hz-color-fg); }
-[data-hz="section"] > [data-hz-part="title"] > [data-hz-part="disclosure"]:hover { color: var(--hz-color-fg); }
+@media (hover: hover) {
+	[data-hz="section"] > [data-hz-part="title"] > [data-hz-part="disclosure"]:hover { color: var(--hz-color-fg); }
+}
+${hitArea('[data-hz="section"] > [data-hz-part="title"] > [data-hz-part="disclosure"]')}
+/* Its nested rows keep their touch targets under each other (\`hitArea\` \`behind\`, \`structure/item.ts\`). */
+@media (pointer: coarse) { [data-hz="section"] { isolation: isolate; } }
+/* A header action is taller than the label: without the label's own margin under it, the two share
+   the line's centre (the line stays the action's height, so the rows do not move). */
+[data-hz="section"]:is(:not([data-style]), [data-style="sidebar"]):has(> [data-hz-part="content"] > [data-hz="action"]) > [data-hz-part="title"] {
+	margin-bottom: 0;
+}
 [data-hz="section"] > [data-hz-part="title"] > [data-hz-part="disclosure"]:focus-visible {
 	outline: 2px solid var(--hz-color-ring); outline-offset: 1px;
 }
@@ -56,7 +66,7 @@ const css = `
 /* The inbox's label stays over its group while it scrolls (\`sticky top-0 bg-bg/95 backdrop-blur-sm\`). */
 [data-hz="section"][data-style="sticky"] > [data-hz-part="title"] {
 	position: sticky; top: 0; z-index: 1; backdrop-filter: blur(4px);
-	background: color-mix(in oklab, var(--hz-color-bg) 95%, transparent);
+	background: color-mix(in oklab, var(--hz-cutout, var(--hz-color-bg)) 95%, transparent);
 }
 ${reorderCss('[data-hz="section"] > [data-hz-part="content"]')}
 `

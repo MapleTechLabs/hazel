@@ -5,7 +5,7 @@ import type { HeatmapDay } from "../../../../vocabulary/content.ts"
 import { create, type Primitive } from "../../../primitives.ts"
 import { scrollTo } from "../../list/scroll.ts"
 import type { Plain } from "../../define.ts"
-import { calendarLayout, formatDayLong, stepDay } from "./layout.ts"
+import { calendarLayout, formatDayLong, stepDay, tooltipAnchor } from "./layout.ts"
 
 const daysFrom = (start: string, count: number): ReadonlyArray<HeatmapDay> =>
 	Array.from({ length: count }, (_, index) => {
@@ -55,6 +55,19 @@ describe("heatmap layout", () => {
 			["a", 0],
 			["b", 2],
 		])
+	})
+
+	it("anchors the tooltip by the edge it has no room past, from the boxes alone", () => {
+		// A 160px tooltip in a scroller from 0 to 600.
+		expect(tooltipAnchor(300, 0, 600, 160)).toBe("centre")
+		expect(tooltipAnchor(560, 0, 600, 160)).toBe("end")
+		expect(tooltipAnchor(40, 0, 600, 160)).toBe("start")
+		// A short range's last week has the column's free room after it.
+		expect(tooltipAnchor(200, 0, 600, 160)).toBe("centre")
+		// Wider than its scroller: the edge with less room.
+		expect(tooltipAnchor(100, 0, 140, 400)).toBe("end")
+		// No layout (a detached node): centred until its first box.
+		expect(tooltipAnchor(0, 0, 0, 0)).toBe("centre")
 	})
 
 	it("steps a day up and down, a week left and right, and leaves on Escape", () => {
@@ -113,6 +126,14 @@ describe("hz:heatmap", () => {
 			["select", { date: "2026-11-10" }],
 			["select", { date: "2026-11-02" }],
 		])
+	})
+
+	it("keeps a short range at a year's cell size, and leaves a full year at full width", () => {
+		// Two week columns of the year's 53: (32 + 2 * 13 - 3) / (32 + 53 * 13 - 3).
+		const { node, primitive } = mount({ days: daysFrom("2026-11-02", 14) })
+		expect(Number(node.style.getPropertyValue("--hz-heatmap-span"))).toBeCloseTo(55 / 718, 6)
+		primitive.set("days", daysFrom("2025-11-30", 365))
+		expect(node.style.getPropertyValue("--hz-heatmap-span")).toBe("")
 	})
 
 	it("scrolls a day into view for scrollTo({key})", () => {

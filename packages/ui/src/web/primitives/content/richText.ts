@@ -65,7 +65,7 @@ const render = (document: Document, blocks: ReadonlyArray<Block>) => {
 			node.setAttribute("target", "_blank")
 			node.textContent = text
 		} else if (kind === RunKind.code) {
-			// The `code` element brings the monospace face (the part's own font is reset).
+			// The `code` element says what the run is; it takes the part's mono step (`styles.ts`).
 			node = part(document, "span", "code")
 			const code = document.createElement("code")
 			code.textContent = text

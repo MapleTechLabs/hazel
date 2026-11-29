@@ -51,7 +51,9 @@ export const yTicks = (document: Document, ticks: ReadonlyArray<Tick>) =>
 
 /**
  * X labels under the plot, centred on their x (`xAxis`). Labels at the plot's edges align inward;
- * a phone keeps the first, middle and last (`data-thin` marks the rest, `data-active` the hovered).
+ * a phone keeps the first, middle and last of more than four (`data-thin` marks the rest, `data-active`
+ * the hovered): five dates collide there ("Oct 24Oct 30"), and thinning four would leave a hole
+ * ("Q1 Q2 _ Q4").
  */
 export const xTicks = (document: Document, ticks: ReadonlyArray<Tick & { readonly index: number }>) => {
 	const last = ticks.length - 1
@@ -65,7 +67,7 @@ export const xTicks = (document: Document, ticks: ReadonlyArray<Tick & { readonl
 		else if (tick.at >= 96) node.dataset.edge = "end"
 		if (position === 0) node.dataset.first = ""
 		if (position === last && position > 0) node.dataset.last = ""
-		if (ticks.length > 3 && position !== 0 && position !== middle && position !== last)
+		if (ticks.length > 4 && position !== 0 && position !== middle && position !== last)
 			node.dataset.thin = ""
 		return node
 	})

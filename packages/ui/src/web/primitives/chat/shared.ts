@@ -47,6 +47,30 @@ export const batched = (draw: () => void): (() => void) => {
 	}
 }
 
+/**
+ * A redraw replaces every control, and focus would fall to `<body>`. Names the focused control in
+ * `root` (its part, with its emoji, action or run, and its place among those) and returns what
+ * refocuses its match once the redraw is done, else `fallback`. `apart` is a subtree no redraw touches.
+ */
+export const holdFocus = (root: HTMLElement, apart?: HTMLElement): ((fallback?: HTMLElement) => void) => {
+	const active = root.ownerDocument.activeElement
+	if (!(active instanceof HTMLElement) || active === root || !root.contains(active)) return () => {}
+	if (apart?.contains(active) === true) return () => {}
+	const { hzPart: name, emoji, action, hzRun: run } = active.dataset
+	const alike = () =>
+		name === undefined
+			? []
+			: [...root.querySelectorAll<HTMLElement>(`[data-hz-part="${name}"]`)].filter(
+					(each) =>
+						each.dataset.emoji === emoji &&
+						each.dataset.action === action &&
+						each.dataset.hzRun === run &&
+						apart?.contains(each) !== true,
+				)
+	const place = alike().indexOf(active)
+	return (fallback) => (alike()[place] ?? fallback)?.focus({ preventScroll: true })
+}
+
 export const text = (document: Document, tagName: string, name: string, content: string) => {
 	const node = part(document, tagName, name)
 	node.textContent = content
@@ -124,19 +148,20 @@ export const richText = (document: Document, blocks: ReadonlyArray<Block>, on: R
 		} else if (block[0] === BlockKind.code) {
 			const wrap = part(document, "div", "codeBlock")
 			const [, code, language] = block
-			// Today's corner (`codeBlockView`): the language pill, then the copy button on hover.
+			// Today's corner (`codeBlockView`): the copy button on hover, then the language pill, which
+			// keeps the corner while the button is hidden.
 			const controls = part(document, "div", "codeControls")
-			if (language !== "" && language !== "plaintext") {
-				const tag = badge(document, language, "info", { pill: true })
-				tag.dataset.hzPart = "language"
-				controls.append(tag)
-			}
 			const copy = on.copyCode
 			if (copy !== undefined) {
 				const press = button(document, "copyCode", "Copy code", () => copy(at))
 				press.title = "Copy code"
 				press.append(icon(document, "copy"))
 				controls.append(press)
+			}
+			if (language !== "" && language !== "plaintext") {
+				const tag = badge(document, language, "info", { pill: true })
+				tag.dataset.hzPart = "language"
+				controls.append(tag)
 			}
 			if (controls.childElementCount > 0) wrap.append(controls)
 			const pre = part(document, "pre", "code")
@@ -230,6 +255,8 @@ export const reactionPill = (
 	previous?: ReactionCounts,
 ) => {
 	const pill = button(document, "reaction", undefined, onPress)
+	// What `holdFocus` finds the pill by after a redraw.
+	pill.dataset.emoji = reaction.emoji
 	pill.setAttribute("aria-pressed", String(reaction.mine))
 	if (reaction.mine) pill.setAttribute("data-mine", "")
 	const who = reactedBy(reaction)
@@ -402,6 +429,14 @@ const picture = (document: Document, attachment: Attachment, lazy: boolean) => {
 	return video
 }
 
+/** Today's centred play badge (`playBadge`), on every video: a message's and the files page's tiles. */
+const playBadge = (document: Document) => {
+	const badge = part(document, "span", "playBadge")
+	badge.setAttribute("aria-hidden", "true")
+	badge.append(icon(document, "play"))
+	return badge
+}
+
 /** Today's mosaic caps a lone image at 400 by 300; whole pixels keep later rows on the pixel grid. */
 const LONE_WIDTH = 400
 const LONE_HEIGHT = 300
@@ -419,7 +454,7 @@ const media = (document: Document, attachment: Attachment, on: AttachmentHandler
 	}
 	const shown = picture(document, attachment, true)
 	if (shown !== undefined) tile.append(shown)
-	if (attachment.kind === "video") tile.append(text(document, "span", "play", "▶"))
+	if (attachment.kind === "video" && attachment.failed !== true) tile.append(playBadge(document))
 	if (attachment.failed === true) tile.append(failure(document, on))
 	const bar = progressBar(document, attachment.progress)
 	if (bar !== undefined) tile.append(bar)
@@ -449,14 +484,6 @@ const fileCard = (document: Document, attachment: Attachment, on: AttachmentHand
 /** The icon a file list row or a file tile leads with. */
 const kindIcon = (attachment: Attachment): IconName =>
 	attachment.kind === "image" ? "image" : attachment.kind === "video" ? "play" : "paperclip"
-
-/** Today's centred play badge (`playBadge`), for the grid and masonry tiles. */
-const playBadge = (document: Document) => {
-	const badge = part(document, "span", "playBadge")
-	badge.setAttribute("aria-hidden", "true")
-	badge.append(icon(document, "play"))
-	return badge
-}
 
 /**
  * One tile of the files page's grid (`gridItem`) or masonry (`masonryItem`): the picture cropped

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
 import { toHex } from "./style/color.ts"
+import { tokens as hazelTokens } from "./style/tokens.ts"
 import {
 	DEFAULT_THEME_CUSTOMIZATION,
 	generateRgbShades,
 	lightGrayRoles,
+	resolveColors,
 	resolveTheme,
 	themeOverrides,
 } from "./theme.ts"
@@ -26,13 +28,13 @@ describe("theme", () => {
 		)
 	})
 
-	it("resolves the default theme: the purple swatch, neutral surfaces, the normal radius", () => {
+	it("resolves the default theme: the tokens' own colours (the purple swatch), the normal radius", () => {
 		const theme = resolveTheme(DEFAULT_THEME_CUSTOMIZATION)
 		expect(theme.radiusScale).toBe(1)
-		const primary = theme.colors.primary
+		// The tokens' brand is the default purple swatch (#6938EF at 600), so the default overrides nothing.
+		expect(theme.colors).toEqual({})
+		const primary = resolveColors(hazelTokens).primary
 		expect(primary && toHex(primary.light)).toBe("#6938efff")
-		expect(theme.colors.bg).toBeUndefined()
-		expect(theme.colors["muted-fg"]).toBeUndefined()
 	})
 
 	it("tints light roles and the dark ink ladder by the gray palette, and scales radii", () => {

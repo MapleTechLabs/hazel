@@ -131,6 +131,7 @@ export const button = defineRecipe<
 							},
 						},
 						hover: { root: { background: "secondary", color: "fg" } },
+						pressed: { root: { background: "secondary", color: "fg" } },
 					},
 				},
 				// filter-bar.ts `filterChip`: `h-8 rounded-lg border bg-secondary/50 text-sm`, the
@@ -150,20 +151,25 @@ export const button = defineRecipe<
 						label: { truncate: true, strong: true },
 						remove: { bleedX: "0", radius: "none" },
 					},
+					// The seed has no hover; a press still answers, for touch.
+					states: { pressed: { root: { background: "secondary" } } },
 				},
 				// A toolbar's text action with no box (the composer's Attach, GIF and Emoji, `composer/view.ts`):
 				// `p-0 font-semibold text-muted-fg text-xs hover:text-fg`, the icon `size-4 text-muted-fg`.
 				quiet: {
 					root: { background: "transparent", color: "muted-fg", radius: "xs", weight: "semibold" },
 					parts: { icon: { color: "muted-fg" } },
-					states: { hover: { root: { color: "fg" } } },
+					states: { hover: { root: { color: "fg" } }, pressed: { root: { color: "fg" } } },
 				},
 				// A customer's tag (`pk5-tag-chip`): `rounded bg-secondary text-secondary-fg text-xs`, its
 				// remove mark `size-2.5` and muted until hovered.
 				tag: {
 					root: { background: "secondary", color: "secondary-fg", radius: "sm", strong: false },
 					parts: { remove: { size: "2.5", bleedX: "0", color: "muted-fg" } },
-					states: { hover: { parts: { remove: { color: "fg" } } } },
+					states: {
+						hover: { parts: { remove: { color: "fg" } } },
+						pressed: { root: { background: "secondary-hover" } },
+					},
 				},
 				// `+ Filter`: the plain intent with `border-border border-dashed text-fg-3 hover:text-fg`.
 				dashed: {
@@ -398,6 +404,7 @@ export const button = defineRecipe<
 			},
 		},
 	],
-	states: { disabled: { root: { opacity: 0.5 } }, loading: { root: { opacity: 0.5 } } },
+	// Loading is busy, not off: it keeps more of its ink than disabled does.
+	states: { disabled: { root: { opacity: 0.5 } }, loading: { root: { opacity: 0.7 } } },
 	inert: ["disabled", "loading"],
 })

@@ -42,6 +42,7 @@ struct HzBanner: View {
                 Button { tree.fire(node.id, "dismiss") } label: {
                     HazelIcon(name: "close", size: (dismiss.size ?? 20) - 2 * (dismiss.paddingX ?? 0))
                         .frame(width: dismiss.size ?? 20, height: dismiss.size ?? 20)
+                        .hzHitTarget()
                 }
                 .buttonStyle(.plain)
                 .opacity(dismiss.opacity ?? 1)

@@ -22,6 +22,7 @@ import {
 	ensureStyles,
 	fire,
 	handles,
+	holdFocus,
 	icon,
 	countsOf,
 	type ReactionCounts,
@@ -99,8 +100,12 @@ const moreLook = {
 	pin: { label: "Pin message", icon: "star" },
 	unpin: { label: "Unpin message", icon: "star" },
 } as const satisfies Record<MessageAction, { readonly label: string; readonly icon: IconName }>
-/** Today's toolbar tooltips wait React Aria's 1.5s. */
-const TOOL_TIP_MS = 1500
+/** The tooltip primitive's delay: a toolbar tool names itself as soon as any other control does. */
+const TOOL_TIP_MS = 600
+
+/** What a tap in a row lands on when it is not the row's own text: the browser focuses or follows it. */
+const TAPPED_CONTROL = 'a, button, input, textarea, select, [contenteditable="true"]'
+const TOOLBAR = '[data-hz-part="toolbar"]'
 
 const isAction = (id: string): id is MessageAction => Object.hasOwn(actionLook, id)
 
@@ -237,7 +242,7 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 		return card
 	}
 
-	/** A toolbar button with today's styled tooltip (React Aria's 1.5s delay). */
+	/** A toolbar button with today's styled tooltip. */
 	const tool = (name: string, label: string, onPress: (event: MouseEvent) => void) => {
 		const press = button(document, name, label, onPress)
 		return {
@@ -264,6 +269,8 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 				fire(primitive, "pressReaction", { emoji }),
 			)
 			press.textContent = emoji
+			// What `holdFocus` finds the button by after a redraw.
+			press.dataset.emoji = emoji
 			bar.append(press, tip)
 		}
 		if (quick.length > 0 && actions.length > 0) bar.append(part(document, "span", "separator"))
@@ -306,10 +313,13 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 	}
 
 	const draw = batched(() => {
+		// A press that changes the row (a pill, Retry, a tool) redraws it: the control's match takes the
+		// focus back, else the row does.
+		const refocus = holdFocus(node, menuHost)
 		// The menu host stays put: moving an open popover would close it.
 		for (const child of [...node.childNodes]) if (child !== menuHost) child.remove()
 		const data = row
-		if (data === undefined) return
+		if (data === undefined) return refocus(node)
 		// A grouped row still shows its author when it quotes another message (today's `showAvatar`).
 		const showHeader = !on.has("grouped") || data.reply !== undefined
 		node.setAttribute(
@@ -388,6 +398,7 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 		node.append(main)
 		const bar = toolbar(data)
 		if (bar !== undefined) node.append(bar)
+		refocus(node)
 	})
 
 	// The right-click menu: its host is a `contextMenu` (the overlay recipe), kept in the row across draws.
@@ -494,6 +505,41 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 		if (openContextMenu(event.clientX, event.clientY, image) || fire(primitive, "longPress"))
 			event.preventDefault()
 	})
+	// On touch the toolbar shows while focus is in the row (`styles.ts`, `(hover: none)`). iOS moves focus
+	// only where a tap clicks, which the row's text is not, so a tap there focuses the row. A control
+	// keeps its own tap, and the tap that ends a text selection is the selection's.
+	/** A tap has just shown the toolbar, and its click is still to come. */
+	let revealing = false
+	node.addEventListener(
+		"pointerdown",
+		() => {
+			revealing = false
+		},
+		true,
+	)
+	node.addEventListener("pointerup", (event) => {
+		if (event.pointerType === "mouse" || !event.isPrimary) return
+		const target = event.target
+		if (!(target instanceof Element) || menuHost.contains(target)) return
+		if (target.closest(TAPPED_CONTROL) !== null) return
+		if (node.contains(document.activeElement)) return
+		if (document.getSelection()?.isCollapsed === false) return
+		node.focus({ preventScroll: true })
+		revealing = true
+	})
+	// Chromium finds a tap's click target after `pointerup`, so under the finger that is a tool which
+	// was not there when the finger came down: that one click is dropped.
+	node.addEventListener(
+		"click",
+		(event) => {
+			if (!revealing) return
+			revealing = false
+			if (!(event.target instanceof Element) || event.target.closest(TOOLBAR) === null) return
+			event.preventDefault()
+			event.stopPropagation()
+		},
+		true,
+	)
 	node.addEventListener("keydown", (event) => {
 		if (event.target !== node) return
 		if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return
@@ -522,6 +568,8 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 			draw()
 		},
 		events: undefined,
+		// The right-click menu follows the page while open; a row removed with it open stops that.
+		dispose: () => menu.dispose(),
 	}
 	return primitive
 })

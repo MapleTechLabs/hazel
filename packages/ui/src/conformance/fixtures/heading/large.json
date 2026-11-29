@@ -8,8 +8,5 @@
 		},
 		"children": ["general"]
 	},
-	"frame": "inline",
-	"pending": {
-		"ios": "S1"
-	}
+	"frame": "inline"
 }

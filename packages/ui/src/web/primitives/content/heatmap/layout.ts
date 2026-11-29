@@ -94,3 +94,20 @@ export const stepDay = (key: string, index: number | null, count: number): numbe
 	const isStep = (name: string): name is keyof typeof steps => Object.hasOwn(steps, name)
 	return count === 0 || !isStep(key) ? undefined : steps[key]()
 }
+
+/**
+ * Which edge of a day's tooltip sits at the day, so a tooltip `width` wide stays between `left` and
+ * `right` (the scroller's box) around a day centred at `centre`: its end where less than half of it
+ * fits after the day, its start likewise before, else its middle. Without a layout it is centred.
+ */
+export const tooltipAnchor = (
+	centre: number,
+	left: number,
+	right: number,
+	width: number,
+): "start" | "centre" | "end" => {
+	const before = centre - left
+	const after = right - centre
+	if (after < width / 2 && after <= before) return "end"
+	return before < width / 2 ? "start" : "centre"
+}

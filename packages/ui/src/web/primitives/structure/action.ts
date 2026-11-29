@@ -1,8 +1,11 @@
 // Owned by lane A4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:action`: a section's header action. A
 // press, or with `entries` a menu button (`Hazel.actionMenu`) whose choice raises `select {id}`.
+import { measureNode } from "../../focus/measure.ts"
+import { type Placement, trackPlacement } from "../../focus/position.ts"
 import { svg } from "../../icons.ts"
+import { mark } from "../../motion.ts"
 import { definePrimitive, part, type Plain, type Primitive } from "../define.ts"
-import { ensureSheet, fire, textOf } from "../list/runtime.ts"
+import { ensureSheet, fire, hitArea, textOf } from "../list/runtime.ts"
 
 interface Leaf {
 	readonly id: string
@@ -23,37 +26,55 @@ interface Group {
 // SAFETY: the host only passes `entries` that decoded as `Content.MenuGroups` (`spec.ts`).
 const groupsOf = (value: Plain): ReadonlyArray<Group> => (Array.isArray(value) ? (value as never) : [])
 
+/** Where the menu opens (`web/focus/position.ts` flips and clamps it), as `hz:menu` and its submenu. */
+const BELOW: Placement = { side: "bottom", align: "start", gap: 4 }
+const BESIDE: Placement = { side: "right", align: "start", gap: 2 }
+
 // The menu is drawn in the top layer (`popover`), outside the section, so its look is renderer CSS
-// over tokens: the overlay surface of today's `ui/menu.ts`.
+// over tokens: the panel and rows of `hz:menu` (`menuListStyles`, `style/recipes/menu.ts`). It is
+// outside every `[data-hz]` tree too, so its fade names Reduce Motion itself.
 const css = `
 [data-hz-menu] {
 	position: fixed; inset: auto; margin: 0; min-width: calc(var(--hz-space-12) * 4);
-	padding: var(--hz-space-1); border: 1px solid var(--hz-color-border); border-radius: var(--hz-radius-xl);
-	background: var(--hz-color-bg); color: var(--hz-color-fg); box-shadow: var(--hz-shadow-xs);
-	font-family: var(--hz-font-sans); font-size: var(--hz-text-label-size); line-height: var(--hz-text-label-leading);
+	padding: var(--hz-space-1); border: 1px solid var(--hz-color-overlay-border); border-radius: var(--hz-radius-xl);
+	background: var(--hz-color-overlay); color: var(--hz-color-overlay-fg); box-shadow: var(--hz-shadow-lg);
+	font-family: var(--hz-font-sans); font-size: var(--hz-text-body-size); line-height: var(--hz-text-body-leading);
 }
-[data-hz-menu] [data-hz-part="group"] + [data-hz-part="group"] {
-	margin-top: var(--hz-space-1); padding-top: var(--hz-space-1); border-top: 1px solid var(--hz-color-border);
+[data-hz-menu][data-motion~="enter"] { animation: hz-fade var(--hz-duration-fast) var(--hz-ease-out) 0s 1 both; }
+@media (prefers-reduced-motion: reduce) { [data-hz-menu][data-motion~="enter"] { animation: none; } }
+/* The menu's separator (\`menuListStyles.separator\`): a hairline inset from the panel's edges. */
+[data-hz-menu] [data-hz-part="group"] + [data-hz-part="group"]::before {
+	content: ""; display: block; margin: var(--hz-space-1); border-top: 1px solid var(--hz-color-separator);
 }
 [data-hz-menu] [data-hz-part="groupTitle"] {
-	padding: var(--hz-space-1) var(--hz-space-2); color: var(--hz-color-muted-fg);
+	padding: var(--hz-space-1_5) var(--hz-space-2_5); color: var(--hz-color-muted-fg); font-weight: var(--hz-weight-strong);
 	font-size: var(--hz-text-caption-size); line-height: var(--hz-text-caption-leading);
 }
 [data-hz-menu] [data-hz-part="entry"] {
-	display: flex; align-items: center; gap: var(--hz-space-2); width: 100%;
-	padding: var(--hz-space-1_5) var(--hz-space-2); border-radius: var(--hz-radius-md);
+	display: flex; align-items: center; gap: var(--hz-space-2); width: 100%; min-height: var(--hz-space-9);
+	padding: 0 var(--hz-space-2_5); border-radius: var(--hz-radius-lg); outline: none;
 	text-align: start; background: none; border: 0; color: inherit; font: inherit; cursor: default;
 }
-[data-hz-menu] [data-hz-part="entry"]:focus-visible, [data-hz-menu] [data-hz-part="entry"]:hover,
-[data-hz-menu] [data-hz-part="entry"][aria-expanded="true"] { background: var(--hz-color-wash-strong); outline: none; }
+@media (width >= 40rem) { [data-hz-menu] [data-hz-part="entry"] { min-height: var(--hz-space-8); } }
+/* The highlight is the focused entry, as a menu's: the pointer moves focus, so there is no hover to stick. */
+[data-hz-menu] [data-hz-part="entry"]:is(:focus, [aria-expanded="true"]) { background: var(--hz-color-wash-strong); }
+@media (forced-colors: active) {
+	[data-hz-menu] [data-hz-part="entry"]:focus { outline: 2px solid Highlight; outline-offset: -2px; }
+}
 [data-hz-menu] [data-hz-part="entry"][data-destructive] { color: var(--hz-color-danger-subtle-fg); }
+[data-hz-menu] [data-hz-part="entry"][data-destructive]:is(:focus, [aria-expanded="true"]) {
+	background: var(--hz-color-danger-subtle);
+}
 [data-hz-menu] [data-hz-part="entry"][aria-disabled="true"] { opacity: 0.5; }
 [data-hz-menu] [data-hz-part="entryIcon"], [data-hz-menu] [data-hz-part="entryMark"] {
 	display: block; width: var(--hz-space-4); height: var(--hz-space-4); flex: none;
 }
-[data-hz-menu] [data-hz-part="entryIcon"] { color: var(--hz-color-fg-2); }
+[data-hz-menu] [data-hz-part="entryIcon"] { color: var(--hz-color-muted-fg); }
+/* A destructive entry's icon takes its ink, as a menu's does. */
+[data-hz-menu] [data-hz-part="entry"][data-destructive] > [data-hz-part="entryIcon"] { color: currentColor; }
 [data-hz-menu] [data-hz-part="entryLabel"] { flex: 1 1 auto; }
 [data-hz="action"]:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: -2px; }
+${hitArea('[data-hz="action"]')}
 `
 
 const iconSpan = (document: Document, name: string, icon: string | undefined) => {
@@ -69,7 +90,11 @@ export const primitive = definePrimitive("action", ({ document, outer, self }) =
 	node.setAttribute("type", "button")
 	let groups: ReadonlyArray<Group> = []
 	// Open menus, outermost first: the action's own, then at most one submenu.
-	const open: Array<{ readonly menu: HTMLElement; readonly owner: HTMLElement }> = []
+	const open: Array<{
+		readonly menu: HTMLElement
+		readonly owner: HTMLElement
+		readonly stopPlacing: () => void
+	}> = []
 
 	const items = (menu: HTMLElement) =>
 		[...menu.querySelectorAll<HTMLElement>(":scope > [data-hz-part=group] > [role^=menuitem]")].filter(
@@ -90,19 +115,11 @@ export const primitive = definePrimitive("action", ({ document, outer, self }) =
 			const top = open.pop()
 			if (top === undefined) break
 			top.owner.setAttribute("aria-expanded", "false")
+			top.stopPlacing()
 			if (top.menu.matches(":popover-open")) top.menu.hidePopover()
 			top.menu.remove()
 			if (focusOwner && open.length === depth) top.owner.focus()
 		}
-	}
-
-	const place = (menu: HTMLElement, owner: HTMLElement, side: "below" | "beside") => {
-		const box = owner.getBoundingClientRect()
-		const view = document.defaultView
-		const width = view?.innerWidth ?? 0
-		menu.style.top = `${side === "below" ? box.bottom + 4 : box.top}px`
-		const left = side === "below" ? box.left : box.right + 4
-		menu.style.left = `${Math.max(4, Math.min(left, width - menu.offsetWidth - 4))}px`
 	}
 
 	const build = (list: ReadonlyArray<Group>, depth: number, label: string): HTMLElement => {
@@ -173,10 +190,16 @@ export const primitive = definePrimitive("action", ({ document, outer, self }) =
 		const menu = build(list, depth, label)
 		document.body.append(menu)
 		if (typeof menu.showPopover === "function") menu.showPopover()
-		place(menu, owner, depth === 0 ? "below" : "beside")
+		mark(menu, "enter")
+		// Flips above (or to the other side) when it does not fit, and follows its owner on scroll.
+		const stopPlacing = trackPlacement(
+			menu,
+			() => (owner.isConnected ? measureNode(owner) : undefined),
+			depth === 0 ? BELOW : BESIDE,
+		)
 		owner.setAttribute("aria-expanded", "true")
 		if (open.length === 0) document.addEventListener("pointerdown", dismiss, true)
-		open.push({ menu, owner })
+		open.push({ menu, owner, stopPlacing })
 		if (focusFirst) items(menu)[0]?.focus()
 	}
 
@@ -192,7 +215,8 @@ export const primitive = definePrimitive("action", ({ document, outer, self }) =
 		else if (event.key === "ArrowLeft" && depth > 0) closeFrom(depth, true)
 		else if (event.key === "ArrowRight" && list[at]?.getAttribute("aria-haspopup") === "menu")
 			list[at]?.click()
-		else if (event.key === "Tab") return closeFrom(0, false)
+		// Tab closes it with focus back on the button, so the default Tab moves on from there.
+		else if (event.key === "Tab") return closeFrom(0, true)
 		else return
 		event.preventDefault()
 		event.stopPropagation()
@@ -204,10 +228,20 @@ export const primitive = definePrimitive("action", ({ document, outer, self }) =
 		if (open.length > 0) closeFrom(0, true)
 		else openMenu(groups, node, 0, node.getAttribute("aria-label") ?? "", event.detail === 0)
 	})
+	// On the button: ArrowDown enters the menu (one a pointer opened too), Escape closes it.
 	node.addEventListener("keydown", (event) => {
-		if (groups.length === 0 || event.key !== "ArrowDown") return
-		event.preventDefault()
-		openMenu(groups, node, 0, node.getAttribute("aria-label") ?? "", true)
+		if (groups.length === 0) return
+		const menu = open[0]?.menu
+		if (event.key === "ArrowDown") {
+			event.preventDefault()
+			if (menu === undefined) openMenu(groups, node, 0, node.getAttribute("aria-label") ?? "", true)
+			else items(menu)[0]?.focus()
+		} else if (event.key === "Escape" && menu !== undefined) {
+			// The menu's own Escape: a pane or dialog around the button stays open.
+			event.preventDefault()
+			event.stopPropagation()
+			closeFrom(0, true)
+		}
 	})
 
 	const primitive: Primitive = self(node, (name, value) => {
@@ -226,5 +260,6 @@ export const primitive = definePrimitive("action", ({ document, outer, self }) =
 			}
 		}
 	})
-	return primitive
+	// The menu lives on the body: removed with its button, it goes too (and stops following it).
+	return Object.assign(primitive, { dispose: () => closeFrom(0, false) })
 })

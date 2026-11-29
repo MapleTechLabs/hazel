@@ -14,7 +14,6 @@ struct HzBadge: View {
         Text(node[prop: "label"]?.string ?? "")
             .lineLimit(1)
             .fixedSize()
-            .tracking(style.tracking(sizeClass))
             .hzText(style, sizeClass)
             .hzBox(style)
             .hzBorder(style)

@@ -75,9 +75,6 @@ If you want to use the typography plugin, uncomment the line below.
 	--color-secondary: var(--secondary);
 	--color-secondary-fg: var(--secondary-fg);
 
-	--color-accent: var(--accent);
-	--color-accent-fg: var(--accent-fg);
-
 	--color-success: var(--success);
 	--color-success-fg: var(--success-fg);
 	--color-success-subtle: var(--success-subtle);
@@ -384,16 +381,13 @@ If you want to use the typography plugin, uncomment the line below.
 	--overlay: var(--color-white);
 	--overlay-fg: var(--color-zinc-950);
 
-	--accent: oklch(0.92 0.004 286.32);
-	--accent-fg: oklch(0.141 0.005 285.823);
-
 	--muted: var(--color-zinc-100);
 	--muted-fg: var(--color-zinc-600);
 
 	--success: var(--color-emerald-600);
 	--success-fg: var(--color-white);
 	--success-subtle: theme("color-emerald-500/15%");
-	--success-subtle-fg: var(--color-emerald-700);
+	--success-subtle-fg: var(--color-emerald-800);
 
 	--info-subtle: theme("color-sky-500/15%");
 	--info-subtle-fg: var(--color-sky-700);
@@ -401,10 +395,10 @@ If you want to use the typography plugin, uncomment the line below.
 	--warning: var(--color-amber-400);
 	--warning-fg: var(--color-amber-950);
 	--warning-subtle: theme("color-amber-400/20%");
-	--warning-subtle-fg: var(--color-amber-700);
+	--warning-subtle-fg: var(--color-amber-800);
 
 	--danger: var(--color-red-600);
-	--danger-fg: var(--color-red-50);
+	--danger-fg: var(--color-white);
 	--danger-subtle: theme("color-red-500/15%");
 	--danger-subtle-fg: var(--color-red-700);
 
@@ -455,6 +449,8 @@ If you want to use the typography plugin, uncomment the line below.
 	--bg: var(--color-ink-1);
 	--surface: var(--color-ink-2);
 	--fg: var(--color-zinc-50);
+	/* More ink than light's 56%, which falls under AA on the raised surfaces (secondary, overlay). */
+	--fg-2: color-mix(in oklab, var(--fg) 62%, var(--bg));
 
 	--wash: oklch(1 0 0 / 0.045);
 	--wash-strong: oklch(1 0 0 / 0.08);
@@ -483,9 +479,6 @@ If you want to use the typography plugin, uncomment the line below.
 	--secondary: var(--color-ink-6);
 	--secondary-fg: var(--color-zinc-50);
 
-	--accent: var(--color-ink-7);
-	--accent-fg: oklch(0.985 0 0);
-
 	--muted: var(--color-ink-3);
 	--muted-fg: var(--color-zinc-400);
 
@@ -506,7 +499,7 @@ If you want to use the typography plugin, uncomment the line below.
 	--warning-subtle-fg: var(--color-amber-400);
 
 	--danger: var(--color-red-600);
-	--danger-fg: var(--color-red-50);
+	--danger-fg: var(--color-white);
 	--danger-subtle: theme("color-red-500/10%");
 	--danger-subtle-fg: var(--color-red-400);
 
@@ -515,6 +508,8 @@ If you want to use the typography plugin, uncomment the line below.
 	--border: oklch(1 0 0 / 0.085);
 	--border-hover: oklch(1 0 0 / 0.14);
 	--input: oklch(1 0 0 / 0.1);
+	/* The brand one step up: --primary is under 3:1 on the ink surfaces. */
+	--ring: var(--color-brand-400);
 
 	--navbar: var(--color-ink-1);
 	--navbar-fg: var(--color-zinc-50);
@@ -523,7 +518,8 @@ If you want to use the typography plugin, uncomment the line below.
 	--sidebar-fg: oklch(0.985 0 0);
 	--sidebar-primary: rgb(from var(--color-brand-500) r g b / 20%);
 	--sidebar-primary-fg: var(--color-brand-300);
-	--sidebar-accent: var(--color-ink-4);
+	/* A wash, not a step: ink-4 on the sidebar, and still visible on an overlay (ink-4 itself). */
+	--sidebar-accent: oklch(1 0 0 / 0.07);
 	--sidebar-accent-fg: oklch(0.985 0 0);
 	--sidebar-border: oklch(1 0 0 / 0.07);
 	--sidebar-ring: var(--color-brand-500);
@@ -744,8 +740,10 @@ If you want to use the typography plugin, uncomment the line below.
 
 /* While the pointer is outside the app after leaving an HTML render frame, rows drop their hover
    background: the browser can keep the frame row's :hover until the app sees the pointer again
-   (`MarkPointerOutside`, chat/html-render.ts). Pinned rows keep their own background. */
-[data-html-render-pointer-outside] [id^="message-"]:hover:not([class*="bg-warning"]) {
+   (`MarkPointerOutside`, chat/html-render.ts). Pinned, highlighted and focused rows keep their own
+   background. */
+[data-html-render-pointer-outside]
+	[data-hz="message"]:hover:not([data-pinned], [data-highlighted], :focus-visible) {
 	background-color: transparent;
 }
 

@@ -163,13 +163,13 @@ describe("hz:popover trigger hover", () => {
 })
 
 describe("hz:toast loading", () => {
-	it("leads with a spinner and is busy", () => {
+	it("leads with a spinner, and is announced at once (not `aria-busy`)", () => {
 		const { node, set } = mount("toast", { open: true, title: "Exporting...", loading: true })
 		const panel = part(node, "panel")
-		expect(panel.getAttribute("aria-busy")).toBe("true")
+		expect(panel.hasAttribute("aria-busy")).toBe(false)
+		expect(panel.getAttribute("role")).toBe("status")
 		expect(part(node, "spinner").hidden).toBe(false)
 		set("loading", false)
-		expect(panel.hasAttribute("aria-busy")).toBe(false)
 		expect(part(node, "spinner").hidden).toBe(true)
 	})
 })

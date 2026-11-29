@@ -2,6 +2,8 @@
  * `hz:commandPalette` on the web (lane A3), today's `ui/command-menu-view.ts`: a modal `<dialog>` with a
  * query field over the screen's filtered `groups`. Arrows move a wrapping virtual highlight, Enter picks
  * it, Escape clears the query and then asks to close. With a `title` it is a form page over its children.
+ * Its close control is the "Esc" hint on a wide screen and a close button under it, where a finger has
+ * no Escape to press.
  */
 import type { PaletteGroups, PaletteItem } from "../../../vocabulary/content.ts"
 import { tabbables } from "../../focus/focusable.ts"
@@ -19,6 +21,8 @@ ${P} > [data-hz-part="panel"] {
 	width: 100%;
 	max-height: 80dvh;
 	overflow: hidden;
+	/* At the screen's foot, the last row clears the home indicator. */
+	padding-bottom: env(safe-area-inset-bottom, 0px);
 	border-bottom-left-radius: 0;
 	border-bottom-right-radius: 0;
 }
@@ -28,6 +32,7 @@ ${P} > [data-hz-part="panel"][data-open] { display: flex; }
 		inset: 10% 0 auto 0;
 		margin: 0 auto;
 		width: min(100% - 2 * var(--hz-space-4), 32rem);
+		padding-bottom: 0;
 		border-bottom-left-radius: var(--hz-radius-xl);
 		border-bottom-right-radius: var(--hz-radius-xl);
 	}
@@ -54,10 +59,19 @@ ${P} :is([data-hz-part="escape"], [data-hz-part="back"]) {
 	cursor: default;
 }
 ${P} [data-hz-part="back"] { border: 0; }
-${P} :is([data-hz-part="escape"], [data-hz-part="back"]):hover { background: var(--hz-color-muted); color: var(--hz-color-fg); }
+@media (hover: hover) {
+	${P} :is([data-hz-part="escape"], [data-hz-part="back"]):hover { background: var(--hz-color-muted); color: var(--hz-color-fg); }
+}
 ${P} [data-hz-part="back"]:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: 1px; }
-${P} :is([data-hz-part="fieldIcon"], [data-hz-part="itemIcon"]) > svg { display: block; width: 100%; height: 100%; }
+${P} [data-hz-part="fieldIcon"] > svg { display: block; width: 100%; height: 100%; }
+/* The glyph keeps its size (20px, 16px from \`sm\`), centred in a box the width of a face. */
+${P} [data-hz-part="itemIcon"] { display: grid; place-items: center; }
+${P} [data-hz-part="itemIcon"] > svg { display: block; width: var(--hz-space-5); height: var(--hz-space-5); }
+@media (width >= 40rem) {
+	${P} [data-hz-part="itemIcon"] > svg { width: var(--hz-space-4); height: var(--hz-space-4); }
+}
 ${P} [data-hz-part="back"] > svg { display: block; width: 1rem; height: 1rem; }
+${P} [data-hz-part="escape"] > svg { display: none; width: 1rem; height: 1rem; }
 ${P} [data-hz-part="itemFace"] {
 	display: grid;
 	place-items: center;
@@ -66,10 +80,39 @@ ${P} [data-hz-part="itemFace"] {
 	color: var(--hz-color-secondary-fg);
 }
 ${P} [data-hz-part="itemFace"] > img { width: 100%; height: 100%; object-fit: cover; }
-${P} [data-hz-part="itemDescription"] { margin-left: auto; }
+/* A long description gives way before the label is cut: a deficit is shared by \`flex-shrink\`, and
+   even a hundredth of it is enough to put an ellipsis on the label. */
+${P} [data-hz-part="itemDescription"] { margin-left: auto; flex-shrink: 100000; min-width: 0; }
 ${P} [data-hz-part="itemShortcut"] { margin-left: auto; padding-left: var(--hz-space-2); font-family: inherit; letter-spacing: 0.025em; }
 ${P} [data-hz-part="item"][data-highlighted] [data-hz-part="itemShortcut"] { color: var(--hz-color-fg-2); }
-@media (width < 64rem) { ${P} :is([data-hz-part="escape"], [data-hz-part="itemShortcut"]) { display: none; } }
+/* Under \`lg\` there are no key hints, and "Esc" is a close button: the glyph, 44px to a finger. */
+@media (width < 64rem) {
+	${P} [data-hz-part="itemShortcut"] { display: none; }
+	${P} > [data-hz-part="panel"] > :is([data-hz-part="field"], [data-hz-part="header"]) > button[data-hz-part="escape"] {
+		position: relative;
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: var(--hz-space-8);
+		height: var(--hz-space-8);
+		padding: 0;
+		border-color: transparent;
+		border-radius: var(--hz-radius-lg);
+		cursor: pointer;
+	}
+	${P} [data-hz-part="escape"] { color: var(--hz-color-fg-2); }
+	${P} [data-hz-part="escape"] > [data-hz-part="escapeLabel"] { display: none; }
+	${P} [data-hz-part="escape"] > svg { display: block; }
+	${P} [data-hz-part="escape"]::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 2.75rem;
+		height: 2.75rem;
+		translate: -50% -50%;
+	}
+}
 ${P}[data-specimen] {
 	display: grid;
 	place-items: start center;
@@ -130,7 +173,11 @@ const escapeButton = (document: Document) => {
 	button.setAttribute("type", "button")
 	button.setAttribute("tabindex", "-1")
 	button.setAttribute("aria-label", "Close")
-	button.textContent = "Esc"
+	// The key's name where there is a keyboard, the close glyph where there is none (the CSS picks).
+	const label = part(document, "span", "escapeLabel")
+	label.textContent = "Esc"
+	button.append(label)
+	button.insertAdjacentHTML("beforeend", svg("close"))
 	return button
 }
 
@@ -343,8 +390,13 @@ export const primitive = definePrimitive("commandPalette", ({ document, tag, out
 		onDismiss: () => fire(primitive, "dismiss"),
 		beforeShow: page,
 	})
-	// Escape is the layer stack's (after the field's own clear); a press on the scrim asks to close.
-	panel.addEventListener("cancel", (event) => event.preventDefault())
+	// Escape is the layer stack's (after the field's own clear), which prevents the keydown, so no
+	// `cancel` follows it; a close request the platform raises itself (Android's back) asks to close,
+	// as a press on the scrim does.
+	panel.addEventListener("cancel", (event) => {
+		event.preventDefault()
+		fire(primitive, "dismiss")
+	})
 	panel.addEventListener("pointerdown", (event) => {
 		if (event.target !== panel) return
 		const box = panel.getBoundingClientRect()
@@ -385,6 +437,7 @@ export const primitive = definePrimitive("commandPalette", ({ document, tag, out
 			}
 		},
 		events: undefined,
+		dispose: overlay.dispose,
 	}
 	page()
 	draw()

@@ -215,7 +215,8 @@ const yearCalendar = (h: H, model: ActivityModel) => {
 							points.map((point) => ({
 								date: point.day,
 								level: heatLevel(point.value, max),
-								label: `${formatDayLong(point.day)}: ${activeUsers(point.value)}`,
+								// The heatmap's tooltip adds the day itself.
+								label: activeUsers(point.value),
 							})),
 						)
 						.selected(model.selectedDay ?? undefined)

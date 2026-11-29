@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 /** Lane A2 (W12a): the composer's suggestions, context bar, `editLast` and `cancelContext`. */
 import { describe, expect, it } from "vitest"
+import { composer as recipe } from "../../../../style/recipes/composer.ts"
 import type { Plain, Primitive } from "../../define.ts"
 import { primitive as composer } from "../composer.ts"
 import { editorOf } from "../composer/editor.ts"
@@ -34,6 +35,14 @@ const key = (target: Element, init: KeyboardEventInit) => {
 	const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init })
 	target.dispatchEvent(event)
 	return event
+}
+
+/** The renderer's own stylesheet (`composer-styles.ts`), and one rule's body in it. */
+const rendererCss = () => document.querySelector('style[data-hz-renderer="composer"]')?.textContent ?? ""
+const rule = (selector: string) => {
+	const css = `\n${rendererCss()}`
+	const at = css.indexOf(`\n${selector} {`)
+	return at < 0 ? undefined : css.slice(at, css.indexOf(" }", at))
 }
 
 const people = [
@@ -109,6 +118,30 @@ describe("hz:composer suggestions", () => {
 		const view = editorOf(part("input")!)!
 		view.someProp("handleTextInput", (handle) => handle(view, 1, 1, "/", () => view.state.tr))
 		expect(part("suggestions")!.dataset.trigger).toBe("/")
+	})
+
+	it("fills a hovered row with a wash, and cuts dots and marks from the panel's own fill", () => {
+		// `muted` is darker than the dark `overlay` panel: a wash reads on both themes.
+		expect(recipe.base?.partStates?.suggestion?.hover?.root?.background).toBe("wash-strong")
+		mount({ suggestions: people }, [])
+		const row = '[data-hz="composer"] > [data-hz-part="suggestions"] [data-hz-part="suggestion"]'
+		expect(rule('[data-hz="composer"] > [data-hz-part="suggestions"]')).toContain(
+			"--hz-cutout: var(--hz-color-overlay);",
+		)
+		for (const name of ["suggestionPresence", "suggestionMark"])
+			expect(rule(`${row} [data-hz-part="${name}"]`)).toContain(
+				"box-shadow: 0 0 0 2px var(--hz-cutout, var(--hz-color-bg));",
+			)
+		expect(rule(`${row} [data-hz-part="suggestionPresence"][data-presence="offline"]`)).toContain(
+			"background-color: var(--hz-cutout, var(--hz-color-bg));",
+		)
+	})
+
+	it("gives inline code its own leading, so it never grows the editor's line", () => {
+		mount({}, [])
+		expect(rule('[data-hz="composer"] > [data-hz-part="input"] [data-hz-md="code"]')).toContain(
+			"line-height: normal;",
+		)
 	})
 })
 

@@ -1,7 +1,9 @@
 /**
  * `hz:slider`: a label and value text over a track whose thumb is the `role=slider` (today's
  * kit's Slider). Arrows step, Page Up and Down move ten steps, Home and End jump to the ends; a
- * press on the track jumps there and drags; Escape during a drag restores the value it started from.
+ * press on the track jumps there and drags; Escape during a drag restores the value it started from,
+ * and so does a press the browser cancels. A touch on the track may be the page's scroll (the track is
+ * `touch-action: pan-y`), so it waits: it drags once it moves along the track, and jumps when it lifts.
  * Controlled: each new value raises `change {value}` and the thumb moves when the Model sends `value`.
  * Disabled, the thumb stays focusable and says `aria-disabled`, as today.
  */
@@ -50,8 +52,15 @@ export const primitive = definePrimitive("slider", ({ document, tag, outer }) =>
 	let step = 1
 	let disabled = false
 	let valueText: string | undefined
-	// The value a drag started from (Escape puts it back) and the last value it sent.
-	let drag: { readonly origin: number; last: number } | undefined
+	// The value a drag started from (Escape puts it back) and the last value it sent. `held` is where
+	// a touch went down, while it has sent nothing: the browser may still take it for scrolling.
+	let drag:
+		| {
+				readonly origin: number
+				last: number
+				held: { readonly x: number; readonly y: number } | undefined
+		  }
+		| undefined
 
 	const draw = () => {
 		const shown = Math.min(max, Math.max(min, value))
@@ -112,17 +121,32 @@ export const primitive = definePrimitive("slider", ({ document, tag, outer }) =>
 	track.addEventListener("pointerdown", (event) => {
 		if (disabled || event.button !== 0) return
 		event.preventDefault()
-		drag = { origin: value, last: value }
-		flag(node, "dragging", true)
+		const held = event.pointerType === "touch" ? { x: event.clientX, y: event.clientY } : undefined
+		drag = { origin: value, last: value, held }
 		track.setPointerCapture?.(event.pointerId)
 		thumb.focus()
+		if (held !== undefined) return
+		flag(node, "dragging", true)
 		send(valueAt(event.clientX))
 	})
 	track.addEventListener("pointermove", (event) => {
-		if (drag !== undefined) send(valueAt(event.clientX))
+		if (drag === undefined) return
+		if (drag.held !== undefined) {
+			// Up or down is the page's scroll, which the browser is about to take.
+			const along = Math.abs(event.clientX - drag.held.x)
+			if (along <= Math.abs(event.clientY - drag.held.y)) return
+			drag.held = undefined
+			flag(node, "dragging", true)
+		}
+		send(valueAt(event.clientX))
 	})
-	track.addEventListener("pointerup", () => end(false))
-	track.addEventListener("pointercancel", () => end(false))
+	track.addEventListener("pointerup", () => {
+		// A tap never moved along the track: it jumps to where it pressed.
+		if (drag?.held !== undefined) send(valueAt(drag.held.x))
+		end(false)
+	})
+	// The browser took the press (a touch that scrolls the page): it was never a drag.
+	track.addEventListener("pointercancel", () => end(true))
 	thumb.addEventListener("keydown", (event) => {
 		if (event.key === "Escape" && drag !== undefined) {
 			event.preventDefault()

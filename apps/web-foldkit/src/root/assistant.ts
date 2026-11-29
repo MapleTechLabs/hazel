@@ -215,7 +215,8 @@ export const column = <M>(
 			.key("assistant:phone")
 			.attrs({ ...attrs, role: "dialog", "aria-modal": "true" })
 			.class(
-				"fixed inset-0 z-50 flex flex-col bg-overlay text-overlay-fg pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
+				// Out of every safe area, as the phone's shell is (`app.ts`): the sides too, held sideways.
+				"fixed inset-0 z-50 flex flex-col bg-overlay text-overlay-fg pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]",
 			)
 			.onMount(tracked)
 			.children(panel as never)

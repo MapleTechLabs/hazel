@@ -12,7 +12,12 @@ struct HzToggle: View {
 
     var body: some View {
         let checked = node.flag("checked")
-        Toggle(isOn: Binding(get: { checked }, set: { tree.fire(node.id, "change", ["checked": .bool($0)]) })) {
+        // As a system switch: a tick when the user flips it (a tap, or VoiceOver's action), not when the
+        // Model's value arrives or changes under it.
+        Toggle(isOn: Binding(get: { checked }, set: {
+            UISelectionFeedbackGenerator().selectionChanged()
+            tree.fire(node.id, "change", ["checked": .bool($0)])
+        })) {
             Text(node.string("label") ?? "")
             if let description = node.string("description") { Text(description) }
         }
@@ -62,7 +67,7 @@ private struct ToggleFace: ToggleStyle {
     private func words(
         _ text: HazelTheme.Style, _ labelStyle: HazelTheme.Style, _ descriptionStyle: HazelTheme.Style
     ) -> some View {
-        VStack(alignment: .leading, spacing: text.gap ?? 0) {
+        VStack(alignment: .leading, spacing: text.rowGap ?? text.gap ?? 0) {
             Text(label).hzText(labelStyle, sizeClass).hzMinContent(label, labelStyle, sizeClass)
             if let description {
                 Text(description).hzText(descriptionStyle, sizeClass).fixedSize(horizontal: false, vertical: true)
@@ -85,6 +90,8 @@ private struct ToggleFace: ToggleStyle {
             .padding(.horizontal, inset)
             .padding(.vertical, track.paddingY ?? 0)
             .background(track.shape.fill(track.background?.color ?? .clear))
+            // The track's edge (`ring`), inside it as the web's inset ring.
+            .overlay { if let ring = track.ring { track.shape.strokeBorder(ring.color, lineWidth: 1) } }
             .animation(controlAnimation(track, reduceMotion: reduceMotion), value: on)
     }
 }

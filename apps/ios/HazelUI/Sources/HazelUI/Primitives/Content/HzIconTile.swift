@@ -10,7 +10,7 @@ struct HzIconTile: View {
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = HazelTheme.SizeClass(horizontal)
-        let options = node.options(["tone"])
+        let options = node.options(["tone", "size"])
         let recipe = HazelTheme.Recipes.iconTile
         let root = recipe.style(options: options, sizeClass: sizeClass)
         let icon = recipe.style(part: "icon", options: options, sizeClass: sizeClass)
