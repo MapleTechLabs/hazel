@@ -13,7 +13,7 @@ import { SignInPage } from "@hazel/shared-screens/auth/pages/sign-in/SignInPage"
 import { FallbackScreen } from "@hazel/shared-screens/phone/FallbackScreen"
 import { PhoneShell, ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import type { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
-import { eq } from "@tanstack/db"
+import { and, eq } from "@tanstack/db"
 import type { CurrentUser } from "@hazel/domain"
 import { Deferred, Effect, Layer, Option, Schedule, Stream } from "effect"
 import type { HttpClient } from "effect/http"
@@ -194,9 +194,33 @@ const root = (signOut: Effect.Effect<void>) =>
 		return yield* Effect.never
 	})
 
+/** Whether `userId` is still a member of `organizationId`, once the organizations' sources answered. */
+const isMemberOf = (userId: UserId, organizationId: OrganizationId) =>
+	Effect.gen(function* () {
+		const data = yield* ClientData
+		const { organizationMemberCollection } = data.collections
+		const first = yield* data
+			.liveQueryStream<{ readonly id: OrganizationMemberId }, boolean>(
+				(q) =>
+					q
+						.from({ member: organizationMemberCollection })
+						.where(({ member }) =>
+							and(eq(member.userId, userId), eq(member.organizationId, organizationId)),
+						)
+						.select(({ member }) => ({ id: member.id })),
+				(rows) => rows.length > 0,
+				// Before the sources answer, no row is "not loaded yet", not "not a member".
+				{ holdEmptyUntil: data.orgSourcesSettled },
+			)
+			.pipe(Stream.runHead)
+		return Option.getOrElse(first, () => false)
+	})
+
 /**
- * The remembered user, confirmed by the server: its fresh profile goes into the session and the
- * record; a session the API refuses signs out (`currentUser`); a different user starts over.
+ * The remembered user and organization, confirmed by the server: the fresh profile goes into the
+ * session and the record. A session the API refuses signs out (`currentUser`); a different user,
+ * or an organization the user is no longer in, starts over (the first start's path then picks).
+ * Nothing is written once a sign-out has begun: it forgot the record and is unregistering push.
  */
 const confirmUser = (
 	start: LastSession,
@@ -206,7 +230,9 @@ const confirmUser = (
 	Effect.gen(function* () {
 		const me = yield* currentUser(signOut)
 		mark("user")
-		if (me.id !== start.me.id) {
+		const isMember = me.id === start.me.id && (yield* isMemberOf(me.id, start.organizationId))
+		if (signOutState === "SigningOut") return
+		if (!isMember) {
 			yield* forgetLastSession
 			appShell().restart()
 			return
@@ -220,7 +246,11 @@ const program = Effect.gen(function* () {
 	mark("evaluated")
 	console.log(`[hazel] shims installed: ${shimmed.join(", ") || "none"}`)
 	const controls = yield* NativeSessionControls
-	if (!controls.hasCredential()) yield* signIn
+	if (!controls.hasCredential()) {
+		// A new session may be another user's: never start it from the last one's record.
+		yield* forgetLastSession
+		yield* signIn
+	}
 	const signOut = once(
 		signOutAndRestart.pipe(
 			Effect.provide(yield* Effect.context<NativeSessionControls | HttpClient.HttpClient | KeyValue>()),

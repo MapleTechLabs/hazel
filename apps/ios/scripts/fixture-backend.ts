@@ -267,7 +267,9 @@ Bun.serve<SocketData>({
 				: new Response("no such photo\n", { status: 404 })
 		}
 		if (httpLatencyMs <= 0) return offlineFetch(request)
-		return Bun.sleep(httpLatencyMs).then(() => offlineFetch(request))
+		return new Promise<void>((resolve) => setTimeout(resolve, httpLatencyMs)).then(() =>
+			offlineFetch(request),
+		)
 	},
 	websocket: {
 		open: (ws: ServerWebSocket<SocketData>) => {

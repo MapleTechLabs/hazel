@@ -106,7 +106,11 @@ public final class JSEngine: @unchecked Sendable {
         __native.deliver = function (calls) {
           for (var i = 0; i < calls.length; i++) {
             try { calls[i][0].apply(undefined, calls[i][1]) }
-            catch (error) { console.error(error && error.stack ? error + "\\n" + error.stack : error) }
+            catch (error) {
+              // Reporting must not stop the burst either (a throwing stack getter or toString).
+              try { console.error(error && error.stack ? error + "\\n" + error.stack : error) }
+              catch (_) { console.error("a callback threw") }
+            }
           }
         }
         """)
