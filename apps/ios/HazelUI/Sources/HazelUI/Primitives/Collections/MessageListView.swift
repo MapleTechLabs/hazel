@@ -142,7 +142,18 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
 
     required init?(coder: NSCoder) { fatalError("init(coder:)") }
 
-    public var bottomInset: CGFloat = 0 { didSet { applyInsets() } }
+    /// What floats over the bottom edge (the composer). Rows on screen stay put as it changes; a list
+    /// at the bottom stays at the bottom, its newest row just above what floats.
+    public var bottomInset: CGFloat = 0 {
+        didSet {
+            guard bottomInset != oldValue else { return }
+            let atBottom = scroll.contentOffset.y <= -oldValue + 2
+            applyInsets()
+            // A start-anchored list's fill depends on the inset too.
+            applyContentSize()
+            if atBottom { scroll.contentOffset.y = -scroll.contentInset.top }
+        }
+    }
     public var topInset: CGFloat = 0 { didSet { applyInsets() } }
     /// Pushes short content of a start-anchored list to the top of the viewport.
     private var fillInset: CGFloat = 0

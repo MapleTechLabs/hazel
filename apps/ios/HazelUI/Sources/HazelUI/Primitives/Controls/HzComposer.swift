@@ -13,6 +13,7 @@ struct HzComposer: View {
     @State private var hovering = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.hzFloatingComposer) private var floating
 
     var body: some View {
         let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
@@ -60,7 +61,7 @@ struct HzComposer: View {
                 .accessibilityLabel("Send")
             }
         }
-        .hzControlBox(root, scheme)
+        .hzComposerSurface(root, scheme, glass: floating)
         .onHover { hovering = $0 }
         .onDrop(of: [.fileURL, .image, .data], isTargeted: nil) { providers in
             guard tree.handles(node.id, "files"), !providers.isEmpty else { return false }
@@ -138,5 +139,31 @@ enum ComposerDrops {
     static func take() -> [NSItemProvider] {
         defer { dropped = [] }
         return dropped
+    }
+}
+
+private extension View {
+    /// The card: the recipe's box, or, floating over its chat, Liquid Glass in the card's shape (the
+    /// rows show through as they scroll under it, as the system's own inputs float).
+    @ViewBuilder func hzComposerSurface(_ style: HazelTheme.Style, _ scheme: ColorScheme, glass: Bool) -> some View {
+        if glass {
+            hzControlBox(style.glassBare, scheme)
+                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: style.radius ?? 0, style: .continuous))
+                .opacity(style.opacity ?? 1)
+        } else {
+            hzControlBox(style, scheme)
+        }
+    }
+}
+
+private extension HazelTheme.Style {
+    /// The box's layout without its fill, border, shadow or opacity: what glass draws instead.
+    var glassBare: Self {
+        var bare = self
+        bare.background = nil
+        bare.shadow = nil
+        bare.borderColor = nil
+        bare.opacity = nil
+        return bare
     }
 }
