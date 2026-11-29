@@ -40,7 +40,7 @@ struct HzPopover: View {
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { origin = $0 }
                 .popover(isPresented: overlayDismissBinding(tree, node, open), attachmentAnchor: attachment) {
                     PopoverBody(tree: tree, node: node, style: panel)
-                        .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, radius: 0)))
+                        .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
                         // A phone's popover is a card across the screen (Slack's channel menu), not its
                         // content's ideal width: rows would truncate their titles beside a trailing value.
                         .frame(width: sizeClass == .compact ? Self.compactWidth : nil, alignment: .leading)

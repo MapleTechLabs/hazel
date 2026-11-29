@@ -72,6 +72,12 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   phone's own decisions. What the phone does not do yet shows a "not on iPhone yet" toast.
 - **Layout is vocabulary**: `screen.fill` and `navigation.pushedTabBar`. An `item` or `link` with an
   `href` and no press handler opens it, and the app routes it.
+- **Theme**: `script/theme.ts` `themeStore` holds the user's `ThemePreference`. What a customization
+  does to the tokens is derived once, in `packages/ui/src/theme.ts` (the web's CSS variables
+  come from the same tables); the script resolves it to sRGB and hands it to the shell
+  (`__native.shell.theme`, `Hazel/ThemeSettings.swift`), which keeps it in UserDefaults, installs it
+  in `HazelTheme.Runtime` (token colours and radii read it, live) and sets the display mode on every
+  window. Before any is kept, the app draws the default theme (`HazelTheme.defaultPalette`, generated).
 
 ## Phases
 

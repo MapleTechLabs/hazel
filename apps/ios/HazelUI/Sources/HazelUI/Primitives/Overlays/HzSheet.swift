@@ -32,7 +32,7 @@ struct HzSheet: View {
                     ScrollView {
                         SheetBody(tree: tree, node: node, sizeClass: sizeClass).hzBox(
                             HazelTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
-                                .merged(HazelTheme.Style(background: HazelTheme.Colors.clear, radius: 0))
+                                .merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0))
                         )
                     }
                     .presentationDetents(sizeClass == .compact ? [.medium, .large] : [.large])

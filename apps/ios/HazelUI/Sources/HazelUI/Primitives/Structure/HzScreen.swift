@@ -273,7 +273,8 @@ private struct FloatingAction: View {
     var body: some View {
         if let slot = tree.slot("floatingAction", of: node) {
             let side = HazelTheme.space["14"] ?? 0
-            let disc = HazelTheme.Style(background: HazelTheme.Colors.primary, radius: side / 2, shadow: "lg")
+            // A circle at every radius preset: the radius is set, not taken from a token.
+            let disc = { var disc = HazelTheme.Style(background: HazelTheme.Colors.primary, shadow: "lg"); disc.radius = side / 2; return disc }()
             HStack(spacing: 0) { ChildrenView(tree: tree, node: slot) }
                 .frame(width: side, height: side)
                 .background(Circle().fill(HazelTheme.Colors.primary.color))

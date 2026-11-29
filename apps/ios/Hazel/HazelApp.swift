@@ -14,6 +14,7 @@ struct HazelApp: App {
         Inter.register()
         let model = MainActor.assumeIsolated {
             KeyboardState.start()
+            ThemeSettings.restore()
             let model = AppModel()
             PushCenter.shared.bridge = model
             return model

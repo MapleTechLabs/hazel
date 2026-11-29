@@ -156,6 +156,7 @@ struct ShellCommands: Sendable {
         object.setObject(openUrl, forKeyedSubscript: "openUrl" as NSString)
         object.setObject(restart, forKeyedSubscript: "restart" as NSString)
         object.setObject(Self.push(in: context, onScript: onScript), forKeyedSubscript: "push" as NSString)
+        object.setObject(ThemeSettings.object(in: context), forKeyedSubscript: "theme" as NSString)
         object.setObject(Self.sounds(in: context, onScript: onScript), forKeyedSubscript: "sounds" as NSString)
         return object
     }

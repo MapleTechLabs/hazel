@@ -36,6 +36,20 @@ export interface ShellSounds {
 	readonly testNotification: (done: (shown: boolean) => void) => void
 }
 
+/**
+ * The shell's theme (`ThemeSettings`, `Hazel/ThemeSettings.swift`): the stored preference, and the way
+ * to apply one. The script resolves the tokens (`@hazel/ui/theme`); the shell only draws them.
+ */
+export interface ShellTheme {
+	/** The preference last applied, as JSON (`ThemePreference`); `null` before the first. */
+	readonly stored: () => string | null
+	/**
+	 * Applies and keeps a preference: its JSON, and the palette it resolves to as JSON
+	 * (`{ radiusScale, colors: { role: [lr, lg, lb, la, dr, dg, db, da] } }`, sRGB 0-1).
+	 */
+	readonly apply: (preference: string, palette: string) => void
+}
+
 export interface AppShell {
 	readonly server: ShellServer
 	/** Keeps another install's discovery JSON, or Hazel's (`null`); the shell then starts over on it. */
@@ -48,6 +62,8 @@ export interface AppShell {
 	readonly push?: ShellPush
 	/** Notification sounds (absent on a host without them, the effect-ui gallery). */
 	readonly sounds?: ShellSounds
+	/** The app's theme (absent on a host that draws only the default, the effect-ui gallery). */
+	readonly theme?: ShellTheme
 }
 
 declare const __native: { readonly shell?: AppShell } | undefined

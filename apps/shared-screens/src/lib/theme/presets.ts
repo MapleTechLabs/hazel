@@ -1,9 +1,10 @@
 import type { Theme } from "@hazel/domain/models"
+import { COLOR_SWATCHES as SWATCHES, DEFAULT_THEME_CUSTOMIZATION, RADIUS_PX } from "@hazel/ui/theme"
 
 /**
  * Default brand color for the application
  */
-export const DEFAULT_BRAND_COLOR = "#6938EF" as Theme.HexColor
+export const DEFAULT_BRAND_COLOR = DEFAULT_THEME_CUSTOMIZATION.primary as Theme.HexColor
 
 /**
  * The default preset, first of the built-in ones
@@ -13,11 +14,7 @@ const DEFAULT_PRESET: Theme.ThemePreset = {
 	name: "Default",
 	description: "The default Hazel theme, on a ladder of neutral blacks in dark mode",
 	isBuiltIn: true,
-	customization: {
-		primary: "#6938EF" as Theme.HexColor,
-		grayPalette: "gray-neutral",
-		radius: "normal",
-	},
+	customization: { ...DEFAULT_THEME_CUSTOMIZATION, primary: DEFAULT_BRAND_COLOR },
 }
 
 /**
@@ -86,10 +83,10 @@ export const BUILT_IN_PRESETS: Theme.ThemePreset[] = [
  * CSS values for each radius preset
  */
 export const RADIUS_VALUES = {
-	tight: "0.25rem",
-	normal: "0.5rem",
-	round: "0.75rem",
-	full: "1rem",
+	tight: `${RADIUS_PX.tight / 16}rem`,
+	normal: `${RADIUS_PX.normal / 16}rem`,
+	round: `${RADIUS_PX.round / 16}rem`,
+	full: `${RADIUS_PX.full / 16}rem`,
 } satisfies Record<Theme.RadiusPreset, string>
 
 /**
@@ -117,19 +114,15 @@ export const GRAY_PALETTE_LABELS = {
 	"gray-zinc": "Zinc (Classic)",
 } satisfies Record<Theme.GrayPalette, string>
 
+type BrandedSwatches<T extends ReadonlyArray<{ readonly hex: string; readonly name: string }>> = {
+	readonly [K in keyof T]: { readonly hex: Theme.HexColor; readonly name: T[K]["name"] }
+}
+
 /**
- * Quick color swatches for easy brand color selection
+ * Quick color swatches for easy brand color selection (`@hazel/ui/theme`'s, with branded hexes)
  */
-export const COLOR_SWATCHES = [
-	{ hex: "#535862" as Theme.HexColor, name: "gray" },
-	{ hex: "#099250" as Theme.HexColor, name: "green" },
-	{ hex: "#1570EF" as Theme.HexColor, name: "blue" },
-	{ hex: "#444CE7" as Theme.HexColor, name: "indigo" },
-	{ hex: "#6938EF" as Theme.HexColor, name: "purple" },
-	{ hex: "#BA24D5" as Theme.HexColor, name: "fuchsia" },
-	{ hex: "#DD2590" as Theme.HexColor, name: "pink" },
-	{ hex: "#E04F16" as Theme.HexColor, name: "orange" },
-] as const
+// SAFETY: every swatch hex in `@hazel/ui/theme` is a `#RRGGBB` literal, which is what `HexColor` checks.
+export const COLOR_SWATCHES = SWATCHES as BrandedSwatches<typeof SWATCHES>
 
 /**
  * Get a built-in preset by ID

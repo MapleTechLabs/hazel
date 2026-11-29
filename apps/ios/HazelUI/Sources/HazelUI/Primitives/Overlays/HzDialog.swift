@@ -34,7 +34,7 @@ struct HzDialog: View {
             Color.clear.frame(width: 0, height: 0)
                 .sheet(isPresented: overlayDismissBinding(tree, node, node[prop: "open"]?.bool == true)) {
                     DialogBody(tree: tree, node: node, sizeClass: sizeClass)
-                        .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, radius: 0)))
+                        .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
                         .presentationSizing(.form.fitted(horizontal: false, vertical: true))
                         .presentationBackground(HazelTheme.Colors.bg.color)
                 }
