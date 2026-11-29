@@ -9,7 +9,8 @@ struct HzDatePicker: View {
     let tree: Tree
     let node: Node
     @State private var open = false
-    /// The picker's date while no `value` is set (today, within the range), committed by Done.
+    /// The picker's date while no `value` is set (today, within the range). A pick sends at once;
+    /// Done commits the untouched default (picking the already highlighted day is no change).
     @State private var draft = Date()
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var scheme
@@ -110,10 +111,12 @@ struct HzDatePicker: View {
         open = true
     }
 
-    /// The system picker over the field, sending each change; with no value yet, Done commits the draft.
+    /// The system picker over the field, sending each change (a pick on an empty field too, so closing
+    /// the popover by tapping outside keeps it); with no value yet, Done commits the draft.
     private func panel(value: Date?, granularity: String) -> some View {
         let binding = Binding(get: { value ?? draft }, set: { next in
-            if value == nil { draft = next } else { send(next, granularity) }
+            if value == nil { draft = next }
+            send(next, granularity)
         })
         let components: DatePickerComponents = granularity == "time" ? .hourAndMinute
             : granularity == "dateTime" ? [.date, .hourAndMinute] : .date
