@@ -419,6 +419,84 @@ describe("voice call presence", () => {
 				expect(participantsOf(b, guestChannelId)).toEqual([])
 				// And Bea, no longer a reader of the host channel, is out of its call.
 				expect(participantsOf(a, host.id)).toEqual([])
+				// Nothing the host sent on the way out was refused: no delivery is left dead.
+				for (const object of [a.object, b.object, host.object]) {
+					expect(
+						rows(object, `SELECT kind, last_error FROM _outbox WHERE status = 'dead'`),
+					).toEqual([])
+				}
+			}),
+		))
+
+	it("a guest org takes its host's list for an active mount only, and only from the host", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org: a, channel: host, ada } = yield* makeWorld
+				const [bea, bob] = [uuid(), uuid()] as Array<UserId>
+				yield* directoryUser(objects, bea!, "Bea")
+				yield* directoryUser(objects, bob!, "Bob")
+				const b = yield* makeOrg(objects, "Beta", "beta", bea!, bob!)
+				const invite = ok(
+					yield* call(
+						a.object,
+						a.id,
+						"connectShare.invite.create",
+						{
+							channelId: host.id,
+							target: { kind: "slug", value: "beta" },
+							allowGuestMemberAdds: true,
+						},
+						ada,
+					),
+				)
+				ok(
+					yield* call(
+						b.object,
+						b.id,
+						"connectShare.invite.accept",
+						{ inviteId: invite.data.id, guestOrganizationId: b.id },
+						bea!,
+					),
+				)
+				const [mount] = rows<{ channelId: ChannelId; conversationId: string }>(
+					b.object,
+					`SELECT channelId, conversationId FROM connect_conversation_channels WHERE role = 'guest'`,
+				)
+				const from = (sender: { kind: "org"; id: string }, key: string) =>
+					b.object.applyEffect({
+						objectId: b.id,
+						kind: "org.setConnectVoiceParticipants",
+						payload: {
+							conversationId: mount!.conversationId,
+							channelId: mount!.channelId,
+							participants: [{ userId: ada, provider: "livekit", joinedAt: 1 }],
+						},
+						key,
+						sender,
+					})
+
+				// Not the conversation's host: refused for good.
+				expect(yield* from({ kind: "org", id: b.id }, "k1")).toMatchObject({
+					_tag: "Rejected",
+					retryable: false,
+				})
+				expect(participantsOf(b, mount!.channelId)).toEqual([])
+				expect((yield* from({ kind: "org", id: a.id }, "k2"))._tag).toBe("Applied")
+				expect(participantsOf(b, mount!.channelId)).toEqual([{ userId: ada, provider: "livekit" }])
+
+				// The mount ends; a list the host sent before it heard is taken and changes nothing.
+				ok(
+					yield* call(
+						b.object,
+						b.id,
+						"connectShare.organization.disconnect",
+						{ conversationId: mount!.conversationId, organizationId: b.id },
+						bea!,
+					),
+				)
+				expect(participantsOf(b, mount!.channelId)).toEqual([])
+				expect((yield* from({ kind: "org", id: a.id }, "k3"))._tag).toBe("Applied")
+				expect(participantsOf(b, mount!.channelId)).toEqual([])
 			}),
 		))
 

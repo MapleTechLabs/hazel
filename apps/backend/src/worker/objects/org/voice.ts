@@ -109,10 +109,28 @@ export const setVoiceParticipants = Effect.fn("OrgObject.setVoiceParticipants")(
 	yield* forwardToGuests(channelId, payload.participants)
 })
 
-/** Guest: a host channel's call, for this org's mount of it. */
+/**
+ * Guest: a host channel's call, for this org's mount of it. A list that arrives after the mount
+ * ended (the host sent it before it heard) is dropped: the channel is no longer that call's.
+ */
 export const setConnectVoiceParticipants = Effect.fn("OrgObject.setConnectVoiceParticipants")(function* (
 	payload: SetConnectVoiceParticipantsPayload,
 ) {
+	const db = yield* Database.Database
+	const mount = yield* db.first(
+		SQLite.from(schema.connectConversationChannelsTable)
+			.select("id")
+			.where(($) => [
+				$.channelId.eq(payload.channelId),
+				$.conversationId.eq(payload.conversationId),
+				$.role.eq("guest"),
+				$.isActive.eq(true),
+				$.deletedAt.isNull(),
+			])
+			.limit(1),
+	)
+	yield* Effect.annotateCurrentSpan({ "voice.mounted": Option.isSome(mount) })
+	if (Option.isNone(mount)) return
 	yield* replaceParticipants(payload.channelId, payload.participants)
 })
 
@@ -140,7 +158,8 @@ const localChannel = (channelId: string) =>
 /**
  * Who may change this org's copy: `org.setVoiceParticipants` only a channel of this org (its own
  * call), `org.setConnectVoiceParticipants` only the host org of the conversation the named mount
- * belongs to. Other kinds pass. `Some(reason)` refuses.
+ * belongs to (a mount that has ended since is the receiver's to ignore, not a sender to refuse).
+ * Other kinds pass. `Some(reason)` refuses.
  */
 export const voiceSenderRefusal = Effect.fn("OrgObject.voiceSenderRefusal")(function* (
 	kind: string,
@@ -174,8 +193,6 @@ export const voiceSenderRefusal = Effect.fn("OrgObject.voiceSenderRefusal")(func
 					$.channelId.eq(channelId),
 					$.conversationId.eq(conversationId),
 					$.role.eq("guest"),
-					$.isActive.eq(true),
-					$.deletedAt.isNull(),
 				])
 				.limit(1),
 		)
