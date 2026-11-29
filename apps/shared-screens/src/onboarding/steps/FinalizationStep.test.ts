@@ -23,12 +23,15 @@ const props: FinalizationProps = {
 	role: "designer",
 	useCases: [],
 	home: "/hazel",
+	awaitsMember: false,
 }
+
+const { awaitsMember: _, ...completion } = props
 
 describe("finalization step", () => {
 	test("finishes as it opens, then starts the app over at the workspace and drops the kept answers", () => {
 		Scene.start(FinalizationNoDeps, props)
-			.expectExact(CompleteOnboarding.make(props))
+			.expectExact(CompleteOnboarding.make(completion))
 			.expect(byProp("emptyState", "title", "Setting up your workspace"))
 			.toExist()
 			.resolve(CompleteOnboarding, FinalizationMessage.SucceededCompleteOnboarding())
@@ -46,7 +49,28 @@ describe("finalization step", () => {
 			.expect(byProp("emptyState", "description", "Something went wrong. Please try again."))
 			.toExist()
 			.fire(button("Try again"), "press")
-			.expectExact(CompleteOnboarding.make(props))
+			.expectExact(CompleteOnboarding.make(completion))
+			.resolve(CompleteOnboarding, FinalizationMessage.SucceededCompleteOnboarding())
+			.expectExact(Reload.make({ href: "/hazel" }), ClearOnboardingAnswers.make({}))
+	})
+
+	test("a workspace made in the flow: finishing waits for its member, so the answers are saved on it", () => {
+		Scene.start(FinalizationNoDeps, { ...props, member: null, awaitsMember: true })
+			.expectNone()
+			.expect(byProp("emptyState", "title", "Setting up your workspace"))
+			.toExist()
+			// The membership synced: the shell hands the member over, and the wait ends.
+			.props(() => props)
+			.subscription("memberWait:false", FinalizationMessage.EndedMemberWait())
+			.expectExact(CompleteOnboarding.make(completion))
+			.resolve(CompleteOnboarding, FinalizationMessage.SucceededCompleteOnboarding())
+			.expectExact(Reload.make({ href: "/hazel" }), ClearOnboardingAnswers.make({}))
+	})
+
+	test("a member that never arrives does not keep the user out: the wait runs out and it finishes", () => {
+		Scene.start(FinalizationNoDeps, { ...props, member: null, awaitsMember: true })
+			.subscription("memberWait:true", FinalizationMessage.EndedMemberWait())
+			.expectExact(CompleteOnboarding.make({ ...completion, member: null }))
 			.resolve(CompleteOnboarding, FinalizationMessage.SucceededCompleteOnboarding())
 			.expectExact(Reload.make({ href: "/hazel" }), ClearOnboardingAnswers.make({}))
 	})
