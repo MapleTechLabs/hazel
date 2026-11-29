@@ -69,6 +69,9 @@ const server = makeFixtureServer()
 // `--latency <ms>`: each sync frame reaches the app that much later, as on a real network (first-load layout).
 const latencyIndex = process.argv.indexOf("--latency")
 const latencyMs = latencyIndex === -1 ? 0 : Number(process.argv[latencyIndex + 1] ?? 0)
+// `--http-latency <ms>`: each API answer (RPC, HTTP) that much later, a phone network's round trip.
+const httpLatencyIndex = process.argv.indexOf("--http-latency")
+const httpLatencyMs = httpLatencyIndex === -1 ? 0 : Number(process.argv[httpLatencyIndex + 1] ?? 0)
 // With `--thread`, the thread's own source answers as an empty channel's (`thread-seed.ts`).
 const FixtureWebSocket = makeFixtureWebSocket({
 	server,
@@ -263,7 +266,8 @@ Bun.serve<SocketData>({
 				? new Response(readFileSync(`${photosDir}/${name}`))
 				: new Response("no such photo\n", { status: 404 })
 		}
-		return offlineFetch(request)
+		if (httpLatencyMs <= 0) return offlineFetch(request)
+		return Bun.sleep(httpLatencyMs).then(() => offlineFetch(request))
 	},
 	websocket: {
 		open: (ws: ServerWebSocket<SocketData>) => {
