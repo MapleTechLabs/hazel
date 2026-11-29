@@ -25,7 +25,7 @@ struct HzTable: View {
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = HazelTheme.SizeClass(horizontal)
-        let layout = TableLayout(node, sizeClass: sizeClass)
+        let layout = TableLayout(node, tree: tree, sizeClass: sizeClass)
         let options = node.options(["frame", "rowActions"])
         let root = HazelTheme.Recipes.table.style(options: options, sizeClass: sizeClass)
         let frame = options["frame"] ?? "none"
@@ -122,41 +122,51 @@ struct TableColumn: Decodable, Equatable {
 struct TableLayout: Equatable {
     /// The shown columns: all of them at regular width, the non-`optional` ones on compact.
     var columns: [TableColumn]
+    /// Every column, shown or not: a keyless cell takes the column at its position among these, so
+    /// hiding an `optional` one on compact never shifts the cells after it.
+    var all: [TableColumn]
     var selectable: Bool
+    /// Some row has actions: they take a trailing column at regular width (found once per table).
+    var hasActions: Bool
     /// Compact: each row is a list row of its cells, not a line of columns.
     var list: Bool
     var rowActions: String
     var sort: (column: String, ascending: Bool)?
 
-    init(columns: [TableColumn], selectable: Bool, list: Bool, rowActions: String = "lastCell",
-         sort: (column: String, ascending: Bool)? = nil) {
+    init(columns: [TableColumn], all: [TableColumn]? = nil, selectable: Bool, list: Bool,
+         hasActions: Bool = false, rowActions: String = "lastCell", sort: (column: String, ascending: Bool)? = nil) {
         self.columns = columns
+        self.all = all ?? columns
         self.selectable = selectable
+        self.hasActions = hasActions
         self.list = list
         self.rowActions = rowActions
         self.sort = sort
     }
 
-    @MainActor init(_ node: Node, sizeClass: HazelTheme.SizeClass) {
+    @MainActor init(_ node: Node, tree: Tree, sizeClass: HazelTheme.SizeClass) {
         let all = (try? node[prop: "columns"]?.decode([TableColumn].self)) ?? []
         let list = sizeClass == .compact
         let sort = node[prop: "sort"]?.object.flatMap { object -> (String, Bool)? in
             guard let column = object["column"]?.string else { return nil }
             return (column, object["direction"]?.string == "ascending")
         }
-        self.init(columns: list ? all.filter { $0.optional != true } : all, selectable: node.flag("selectable"),
-                  list: list, rowActions: node[prop: "rowActions"]?.string ?? "lastCell", sort: sort)
+        let hasActions = tree.content(of: node).contains { tree.slot("actions", of: $0) != nil }
+        self.init(columns: list ? all.filter { $0.optional != true } : all, all: all, selectable: node.flag("selectable"),
+                  list: list, hasActions: hasActions, rowActions: node[prop: "rowActions"]?.string ?? "lastCell", sort: sort)
     }
 
     static func == (a: TableLayout, b: TableLayout) -> Bool {
-        a.columns == b.columns && a.selectable == b.selectable && a.list == b.list && a.rowActions == b.rowActions
+        a.columns == b.columns && a.all == b.all && a.hasActions == b.hasActions && a.selectable == b.selectable && a.list == b.list && a.rowActions == b.rowActions
             && a.sort?.column == b.sort?.column && a.sort?.ascending == b.sort?.ascending
     }
 
-    /// The column a cell names (`tableCell.column`), else the one at its position.
+    /// The column a cell names (`tableCell.column`), else the one at its position among every
+    /// column; nil when that column is hidden here (an `optional` one on compact).
     func column(_ key: String?, at index: Int) -> TableColumn? {
-        if let key { return columns.first { $0.key == key } }
-        return index < columns.count ? columns[index] : nil
+        let named = key.map { key in all.first { $0.key == key } } ?? (index < all.count ? all[index] : nil)
+        guard let named else { return nil }
+        return columns.first { $0.key == named.key }
     }
 
     /// The list row's leading column: the `fill` one, else the first.
@@ -206,6 +216,8 @@ enum TableMetrics {
     static var selectWidth: CGFloat { space("10") }
     /// The smallest touch target (`docs/ios-native.md`).
     static let target: CGFloat = 44
+    /// The trailing column a row's actions take (a 44pt target and its 8pt end gutter), in the head too.
+    static var actionsWidth: CGFloat { target + space("2") }
 }
 
 // MARK: - head
@@ -245,7 +257,7 @@ private struct TableHead: View {
                             .padding(layout.padding(column))
                             .tableColumnFrame(layout.width(column), end: column.end)
                     }
-                    if hasActions { Color.clear.frame(width: TableMetrics.target) }
+                    if layout.hasActions { Color.clear.frame(width: TableMetrics.actionsWidth) }
                 }
                 .frame(minHeight: TableMetrics.headHeight)
                 .overlay(alignment: .bottom) { hairline(head) }
@@ -255,10 +267,6 @@ private struct TableHead: View {
         .background(node.flag("stickyHeader") ? HazelTheme.Colors.bg.color : .clear)
     }
 
-    /// Whether any row has actions (they take a trailing column at regular width).
-    private var hasActions: Bool {
-        tree.content(of: node).contains { tree.slot("actions", of: $0) != nil }
-    }
 
     private func hairline(_ head: HazelTheme.Style) -> some View {
         Rectangle().fill((head.divider ?? HazelTheme.Colors.border).color).frame(height: 1)

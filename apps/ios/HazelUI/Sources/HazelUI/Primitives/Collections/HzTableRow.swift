@@ -105,10 +105,8 @@ struct HzTableRow: View {
 
     private func columnRow(_ layout: TableLayout, footer: Bool, _ sizeClass: HazelTheme.SizeClass) -> some View {
         let placed = cells(layout)
-        let hasActions = tree.slot("actions", of: node) != nil
-        let tableHasActions = node.parent.flatMap(tree.node).map { table in
-            tree.content(of: table).contains { tree.slot("actions", of: $0) != nil }
-        } ?? hasActions
+        // Found once by the table (`TableLayout.hasActions`); a row outside one goes by its own.
+        let tableHasActions = layout.hasActions || tree.slot("actions", of: node) != nil
         return HStack(spacing: 0) {
             if layout.selectable {
                 Group {
@@ -127,8 +125,8 @@ struct HzTableRow: View {
                 HStack(spacing: HazelTheme.Recipes.tableRow.style(part: "actions", sizeClass: sizeClass).gap ?? 0) {
                     SlotView(tree: tree, node: node, name: "actions")
                 }
-                .frame(minWidth: TableMetrics.target, alignment: .trailing)
                 .padding(.trailing, TableMetrics.space("2"))
+                .frame(minWidth: TableMetrics.actionsWidth, alignment: .trailing)
                 .environment(\.hzInRow, true)
             }
         }
