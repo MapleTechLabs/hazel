@@ -91,23 +91,42 @@ ${INLINE} > [data-hz-part="crumbs"] > [data-hz-part="crumbSeparator"][data-trail
 ${INLINE} > [data-hz-part="title"] { font-size: var(--hz-text-label-size); line-height: var(--hz-text-label-leading); letter-spacing: normal; }
 `
 
-// `centered` (`auth/layout.ts` `authShell`): one column at the compact size; from the regular size
-// the `aside` panel fills the start half and the card (`max-w-sm`, 384px) centres in the end half.
+/** From this width `centered` draws its `aside` as the panel beside the card (the kit's `lg`). */
+export const CENTERED_ASIDE_FROM = "64rem"
+
+// `centered` (`auth/layout.ts` `authShell`): one column, the card (`max-w-sm`, 384px) centred in it,
+// and the `aside` as a bar at the top start corner (the extension draws its compact form there,
+// `p4-auth-compact-logo`), the card centred in what is left under it. From `CENTERED_ASIDE_FROM` the
+// `aside` panel fills the start half and the card centres in the end half: the two columns are the
+// halves less the root's gutter, so the gap between them is the gutter on both sides of the seam.
+// The gutters repeat the recipe's root padding (`6`, `12` from the regular size).
 const CENTERED = `${ROOT}[data-surface="centered"]`
+const ASIDE = `${CENTERED} > [data-hz-part="content"] > [data-hz-slot="aside"]`
 const centeredCss = `
-${CENTERED} { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; min-height: 100%; }
+${CENTERED} {
+	--hz-screen-gutter: var(--hz-space-6);
+	display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; min-height: 100%;
+}
 ${CENTERED} > [data-hz-part="header"], ${CENTERED} > [data-hz-part="content"] > [data-hz]:not([data-hz-slot="aside"]) {
 	grid-column: -2; width: min(100%, calc(var(--hz-space-24) * 4));
 }
 ${ROOT} > [data-hz-part="content"] > [data-hz-slot="aside"] { display: none; }
+${ASIDE} {
+	display: flex; position: absolute; inset-block-start: var(--hz-screen-gutter); inset-inline-start: var(--hz-screen-gutter);
+}
+${CENTERED}:has(> [data-hz-part="content"] > [data-hz-slot="aside"]) {
+	padding-block-start: calc(var(--hz-screen-gutter) + var(--hz-space-16));
+}
 ${CENTERED} > [data-hz-part="content"] > [data-hz-slot="leading"] { order: -1; }
 ${CENTERED} > header[data-hz-part="header"] > [data-hz-part="title"] { white-space: normal; }
 ${CENTERED} > header[data-hz-part="header"] > [data-hz-part="subtitle"] { margin-top: var(--hz-space-2); }
 @media (width >= 40rem) {
-	${CENTERED} { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-	${CENTERED} > [data-hz-part="content"] > [data-hz-slot="aside"] {
-		display: flex; flex-direction: column; position: absolute; inset-block: 0; inset-inline-start: 0; width: 50%;
-	}
+	${CENTERED} { --hz-screen-gutter: var(--hz-space-12); }
+}
+@media (width >= ${CENTERED_ASIDE_FROM}) {
+	${CENTERED} { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: calc(var(--hz-screen-gutter) * 2); }
+	${CENTERED}:has(> [data-hz-part="content"] > [data-hz-slot="aside"]) { padding-block-start: var(--hz-screen-gutter); }
+	${ASIDE} { flex-direction: column; inset-block: 0; inset-inline-start: 0; width: 50%; }
 }
 `
 

@@ -222,8 +222,7 @@ const panel = (h: H) =>
 
 /**
  * The step's column. HAZEL-GAP(p4-onboarding-column): today's column is `max-w-2xl` with `p-3 pt-6`
- * to `md:p-12` padding, and the panel shows from `lg`; `centered` is the auth card's 384px column with
- * the panel from `sm`.
+ * to `md:p-12` padding; `centered` is the auth card's 384px column.
  */
 const frame = (h: H, ...children: ReadonlyArray<unknown>) =>
 	h.screen

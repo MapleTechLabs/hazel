@@ -1366,7 +1366,11 @@ public enum HazelTheme {
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.border, minHeight: 1, fill: true, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.border, minHeight: 1, fill: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lineStart", style: Style(divider: Colors.border, grow: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "lineEnd", style: Style(divider: Colors.border, grow: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(color: Colors.mutedFg, text: .caption, nowrap: true, shrink: false)),
+                Layer(when: When(options: [:], flags: ["labelled"], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, background: Colors.clear, gap: 12)),
             ]
         )
 
