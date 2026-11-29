@@ -64,6 +64,37 @@ const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown"] as const
 /** How long LiveKit's gain takes to reach a level it is given (`setTargetAtTime`, 0.1 s constant). */
 const GAIN_SETTLE_MS = 400
 
+/** The part of an `AudioContext` `holdUntilSettled` reads: its state and its clock. */
+export interface SettleClock {
+	readonly state: AudioContextState
+	readonly currentTime: number
+	addEventListener(type: "statechange", listener: () => void): void
+	removeEventListener(type: "statechange", listener: () => void): void
+}
+
+/**
+ * Silences `source` until the context's clock has run `GAIN_SETTLE_MS`: the time LiveKit's gain
+ * takes to reach a peer's saved level. The clock stops while the context is suspended (sound held
+ * back), so a suspend before or during the wait holds the peer back until the gain had its time.
+ */
+export const holdUntilSettled = (context: SettleClock, source: { enabled: boolean }) => {
+	source.enabled = false
+	let settledAt: number | null = null
+	const settle = () => {
+		if (context.state !== "running") return
+		settledAt ??= context.currentTime + GAIN_SETTLE_MS / 1000
+		const remainingMs = (settledAt - context.currentTime) * 1000
+		if (remainingMs > 0) {
+			setTimeout(settle, remainingMs + 20)
+			return
+		}
+		context.removeEventListener("statechange", settle)
+		source.enabled = true
+	}
+	context.addEventListener("statechange", settle)
+	settle()
+}
+
 const qualityOf = (value: unknown): VoiceQuality =>
 	Option.getOrElse(Schema.decodeUnknownOption(VoiceQuality)(value), () => "unknown" as const)
 
@@ -201,17 +232,7 @@ const joinLiveKit = async (
 		// clock stands still while the context is suspended (sound held back), so the settling time
 		// only starts once it runs.
 		if (level !== 1) {
-			const source = track.mediaStreamTrack
-			source.enabled = false
-			const settle = () => {
-				if (context.state !== "running") return
-				context.removeEventListener("statechange", settle)
-				setTimeout(() => {
-					source.enabled = true
-				}, GAIN_SETTLE_MS)
-			}
-			context.addEventListener("statechange", settle)
-			settle()
+			holdUntilSettled(context, track.mediaStreamTrack)
 		}
 	})
 		.on(RoomEvent.AudioPlaybackStatusChanged, watchPlayback)
