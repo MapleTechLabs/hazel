@@ -146,7 +146,12 @@ describe.runIf(inBrowser)("the input stage", () => {
  * A noise filter as the stage runs Krisp: it turns the mic into `cleaned`, or refuses to start
  * (`works`). It has its track once it has started, which waits on `loaded` (its models).
  */
-const filter = (cleaned: MediaStreamTrack, works = true, loaded: Promise<void> = Promise.resolve()) => {
+const filter = (
+	cleaned: MediaStreamTrack,
+	works = true,
+	loaded: Promise<void> = Promise.resolve(),
+	follows = true,
+) => {
 	const log: Array<string> = []
 	let enabled = false
 	let track: MediaStreamTrack | undefined
@@ -159,7 +164,10 @@ const filter = (cleaned: MediaStreamTrack, works = true, loaded: Promise<void> =
 			log.push("init")
 			track = cleaned
 		},
-		restart: async () => void log.push("restart"),
+		restart: async () => {
+			log.push("restart")
+			if (!follows) throw new Error("The filter did not follow the mic.")
+		},
 		onPublish: async () => void log.push("publish"),
 		setEnabled: async (next) => {
 			log.push(`enable:${next}`)
@@ -221,6 +229,32 @@ describe.runIf(inBrowser)("the input stage with a noise filter", () => {
 		await expect(stage.setNoise({ make: () => refused.made, voices: false })).rejects.toThrow()
 		expect(refused.log.at(-1)).toBe("destroy")
 		expect(stage.noise).toBeNull()
+		expect(await loud(stage.processedTrack)).toBeGreaterThan(0.5)
+	})
+
+	it("follows the mic onto another device with its filter", async () => {
+		const mic = microphone(TONE)
+		const stage = await started(new InputStage({ kind: "open" }), mic.track)
+		const krisp = filter(microphone(TONE).track)
+		await stage.setNoise({ make: () => krisp.made, voices: false })
+		await stage.restart(optionsFor(microphone(TONE).track))
+		expect(krisp.log.at(-1)).toBe("restart")
+		expect(stage.noise).toBe("krisp")
+		expect(await loud(stage.processedTrack)).toBeGreaterThan(0.5)
+	})
+
+	it("a filter that will not follow the mic is dropped, said, and the mic is not left dead", async () => {
+		const mic = microphone(0.001)
+		let lost = 0
+		const stage = await started(new InputStage({ kind: "open" }, () => lost++), mic.track)
+		const krisp = filter(microphone(0.001).track, true, Promise.resolve(), false)
+		await stage.setNoise({ make: () => krisp.made, voices: false })
+		// LiveKit has let go of the old track by now: the swap has to go through.
+		await stage.restart(optionsFor(microphone(TONE).track))
+		expect(krisp.log.slice(-2)).toEqual(["restart", "destroy"])
+		expect(stage.noise).toBeNull()
+		expect(lost).toBe(1)
+		// The new mic's own sound is what the call gets.
 		expect(await loud(stage.processedTrack)).toBeGreaterThan(0.5)
 	})
 

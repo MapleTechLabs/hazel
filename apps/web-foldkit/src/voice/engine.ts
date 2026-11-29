@@ -280,12 +280,25 @@ const joinRoom = async (
 	let installing: Promise<InputStage | null> | null = null
 	/** A mic that is open and not published yet, for a call left in between. */
 	let opening: Mic | null = null
+	/** The room was left (or the join given up on): a mic the browser hands over now is not opened. */
+	let isLeft = false
 
 	const micTrack = () => {
 		const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track
 		return track instanceof LocalAudioTrack ? track : undefined
 	}
 	const gateNow = () => gateConfigOf(input, talking)
+
+	/**
+	 * Krisp stopped on its own (it would not follow the mic onto another device): not tried again on
+	 * this call, and the browser's own noise suppression takes over.
+	 */
+	const noiseLost = () => {
+		if (krispDown !== null) return
+		krispDown = "failed"
+		emit({ _tag: "NoiseUnavailable", reason: krispDown })
+		void applyNoise()
+	}
 
 	/**
 	 * The input stage in `track`'s path, put there if it is not. Once in, it stays for the track's
@@ -296,7 +309,7 @@ const joinRoom = async (
 		installing ??= (async () => {
 			try {
 				const { InputStage: Stage } = await import("./input-stage")
-				const next = new Stage(gateNow())
+				const next = new Stage(gateNow(), noiseLost)
 				await track.setProcessor(next)
 				// As the key and the settings are now, not as they were when it started loading.
 				next.setGate(gateNow())
@@ -421,7 +434,7 @@ const joinRoom = async (
 			const isGated = gateNow().kind !== "open"
 			try {
 				// The call was left while the browser asked for the mic.
-				signal.throwIfAborted()
+				if (isLeft) throw new Error("The call was left before the microphone opened.")
 				if (isGated) await track.mute()
 				await room.localParticipant.publishTrack(track, { source: Track.Source.Microphone })
 			} catch (cause) {
@@ -442,6 +455,7 @@ const joinRoom = async (
 
 	const dispose = async () => {
 		joined = false
+		isLeft = true
 		// Before the disconnect: a room that is leaving is not sound being held back.
 		room.off(RoomEvent.AudioPlaybackStatusChanged, watchPlayback)
 		stopUnblocking()

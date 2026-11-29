@@ -77,7 +77,14 @@ export class InputStage implements TrackProcessor<Track.Kind.Audio, AudioProcess
 	/** Counts `setNoise` calls: one that a later call overtook gives up instead of plugging in. */
 	private turns = 0
 
-	constructor(config: GateConfig) {
+	/**
+	 * `onNoiseLost` hears that Krisp stopped cleaning the mic on its own (it would not follow the
+	 * mic onto another device): the mic's own sound feeds the gate from then on.
+	 */
+	constructor(
+		config: GateConfig,
+		private readonly onNoiseLost: () => void = () => undefined,
+	) {
 		this.config = config
 	}
 
@@ -99,18 +106,33 @@ export class InputStage implements TrackProcessor<Track.Kind.Audio, AudioProcess
 		this.processedTrack = output.stream.getAudioTracks()[0]
 	}
 
-	/** The mic's track changed (another device, or it was reopened): the same path, from the new one. */
+	/**
+	 * The mic's track changed (another device, or it was reopened): the same path, from the new one.
+	 * It never fails for Krisp's sake: LiveKit has already let go of the old track, so a failure here
+	 * would leave the call with a dead mic. Krisp that will not follow is dropped, and the owner told.
+	 */
 	restart = async (options: AudioProcessorOptions): Promise<void> => {
-		// A stage's nodes belong to their context: on another one it is built again.
-		// Krisp does not move either: it ends here (`noise` says so), and the session puts it back.
+		const krisp = this.krisp
+		// A stage's nodes belong to their context: on another one it is built again, without Krisp,
+		// which does not move between contexts either.
 		if (this.graph !== null && options.audioContext !== this.graph.context) {
 			await this.destroy()
-			return this.init(options)
+			await this.init(options)
+			if (krisp !== null) this.onNoiseLost()
+			return
 		}
 		this.options = options
-		if (this.krisp === null) return this.feed(options.track)
-		await this.krisp.processor.restart(options)
-		this.feed(this.krisp.processor.processedTrack ?? options.track)
+		if (krisp === null) return this.feed(options.track)
+		const cleaned = await krisp.processor.restart(options).then(
+			() => krisp.processor.processedTrack,
+			() => undefined,
+		)
+		if (cleaned !== undefined) return this.feed(cleaned)
+		this.feed(options.track)
+		this.krisp = null
+		krisp.unlisten()
+		await krisp.processor.destroy().catch(() => undefined)
+		this.onNoiseLost()
 	}
 
 	onPublish = async (room: Room): Promise<void> => {
