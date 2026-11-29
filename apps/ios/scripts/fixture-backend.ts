@@ -47,6 +47,8 @@ declare const Bun: {
 	serve<T>(options: {
 		port: number
 		hostname: string
+		/** Seconds a connection may stay idle (Bun's default 10, at most 255). */
+		idleTimeout?: number
 		fetch: (
 			request: Request,
 			server: {
@@ -69,6 +71,9 @@ const server = makeFixtureServer()
 // `--latency <ms>`: each sync frame reaches the app that much later, as on a real network (first-load layout).
 const latencyIndex = process.argv.indexOf("--latency")
 const latencyMs = latencyIndex === -1 ? 0 : Number(process.argv[latencyIndex + 1] ?? 0)
+// `--http-latency <ms>`: each API answer (RPC, HTTP) that much later, a phone network's round trip.
+const httpLatencyIndex = process.argv.indexOf("--http-latency")
+const httpLatencyMs = httpLatencyIndex === -1 ? 0 : Number(process.argv[httpLatencyIndex + 1] ?? 0)
 // With `--thread`, the thread's own source answers as an empty channel's (`thread-seed.ts`).
 const FixtureWebSocket = makeFixtureWebSocket({
 	server,
@@ -241,6 +246,8 @@ type SocketData = { readonly url: string; readonly protocols: Array<string>; fix
 Bun.serve<SocketData>({
 	port,
 	hostname: "127.0.0.1",
+	// A delayed answer (`--http-latency`) must not outlast the idle timeout.
+	idleTimeout: Math.min(255, Math.max(10, Math.ceil(httpLatencyMs / 1000) + 10)),
 	fetch: (request, bun) => {
 		const url = new URL(request.url)
 		if (url.pathname.startsWith("/sync/")) {
@@ -263,7 +270,10 @@ Bun.serve<SocketData>({
 				? new Response(readFileSync(`${photosDir}/${name}`))
 				: new Response("no such photo\n", { status: 404 })
 		}
-		return offlineFetch(request)
+		if (httpLatencyMs <= 0) return offlineFetch(request)
+		return new Promise<void>((resolve) => setTimeout(resolve, httpLatencyMs)).then(() =>
+			offlineFetch(request),
+		)
 	},
 	websocket: {
 		open: (ws: ServerWebSocket<SocketData>) => {
