@@ -157,6 +157,7 @@ export class SyncConnection {
 	private pingOutstanding = false
 	private reconnectTimer: ReturnType<typeof setTimeout> | undefined
 	private heartbeatTimer: ReturnType<typeof setInterval> | undefined
+	private verifyTimer: ReturnType<typeof setTimeout> | undefined
 	private reauthTimer: ReturnType<typeof setTimeout> | undefined
 	private readonly waiters = new Set<SeqWaiter>()
 	private readonly statusListeners = new Set<(status: SyncConnectionStatus) => void>()
@@ -259,6 +260,37 @@ export class SyncConnection {
 		if (this.currentStatus.state !== "error") return
 		this.attempt = 0
 		void this.open()
+	}
+
+	/**
+	 * Checks the socket now (e.g. the app came back to the foreground): a failed connection retries
+	 * at once, and an open one sends a `Ping` and is dropped and reopened unless some frame arrives
+	 * within `timeoutMs`, rather than after up to two heartbeat intervals.
+	 */
+	verify(timeoutMs = 5_000): void {
+		if (this.stopped || !this.started) return
+		if (this.currentStatus.state === "error") return this.retryNow()
+		// Not open yet (connecting, or waiting out a backoff): the open itself answers.
+		if (this.socket === null || this.heartbeatTimer === undefined) return
+		if (this.verifyTimer !== undefined) return
+		const socket = this.socket
+		// The verification has its own deadline: re-arm the heartbeat so its next tick is a whole
+		// interval after this `Ping` (it neither expires this probe early nor leaves a heartbeat
+		// probe for this timer to judge), and the first frame back ends the check (`onFrame`).
+		this.startHeartbeat()
+		this.send({ _tag: "Ping" })
+		this.verifyTimer = setTimeout(() => {
+			this.verifyTimer = undefined
+			if (this.socket !== socket) return
+			this.detach(4000, "verify")
+			this.retry(
+				new SyncConnectionError({
+					message: "Sync socket did not answer after resuming",
+					source: this.source,
+					reason: "Heartbeat",
+				}),
+			)
+		}, timeoutMs)
 	}
 
 	/** Resolves when a `Commit` with `seq >= seq` arrives (or already did). */
@@ -539,8 +571,9 @@ export class SyncConnection {
 			this.log("warning", "Unknown sync frame", { source: this.source, cause: decoded.failure })
 			return
 		}
-		// Any frame proves the socket alive.
+		// Any frame proves the socket alive, and answers a verification in flight.
 		this.pingOutstanding = false
+		this.endVerify()
 		const frame = decoded.success
 
 		switch (frame._tag) {
@@ -760,6 +793,12 @@ export class SyncConnection {
 	private stopHeartbeat(): void {
 		if (this.heartbeatTimer !== undefined) clearInterval(this.heartbeatTimer)
 		this.heartbeatTimer = undefined
+		this.endVerify()
+	}
+
+	private endVerify(): void {
+		if (this.verifyTimer !== undefined) clearTimeout(this.verifyTimer)
+		this.verifyTimer = undefined
 	}
 
 	/**

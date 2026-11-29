@@ -18,7 +18,13 @@ import {
 	type SyncSourceKind,
 } from "@hazel/domain/sync"
 import { Result, Schema } from "effect"
-import { consoleLogger, type SyncLogger, type WebSocketConstructor, type WebSocketLike } from "./types"
+import {
+	consoleLogger,
+	type SyncLogger,
+	UNANSWERED_CLOSE_REASONS,
+	type WebSocketConstructor,
+	type WebSocketLike,
+} from "./types"
 
 const CONNECTING = 0
 const OPEN = 1
@@ -61,6 +67,8 @@ class MuxStream implements WebSocketLike {
 	/** The frame `sendFirst` gave, carried by `Open`. */
 	first: string | undefined
 	openTimer: ReturnType<typeof setTimeout> | undefined
+	/** The socket's frame count when this stream last sent: a `Ping` it closes unanswered is judged by it. */
+	framesAtSend = 0
 
 	constructor(
 		private readonly mux: SyncMux,
@@ -80,10 +88,10 @@ class MuxStream implements WebSocketLike {
 		this.first = data
 	}
 
-	close(): void {
+	close(_code?: number, reason?: string): void {
 		if (this.readyState === CLOSED) return
 		this.readyState = CLOSED
-		this.mux.closeStream(this)
+		this.mux.closeStream(this, reason)
 	}
 
 	/** `forwarded`: the Worker sent the `Open`'s first frame on (one that predates it does not). */
@@ -148,13 +156,36 @@ export class SyncMux {
 	}
 
 	sendData(id: number, frame: string): void {
+		const stream = this.streams.get(id)
+		if (stream !== undefined) stream.framesAtSend = this.framesReceived
 		this.socket?.send(encodeMuxData(id, frame))
 	}
 
-	closeStream(stream: MuxStream): void {
+	/**
+	 * A connection closed its stream. One that went unanswered (`UNANSWERED_CLOSE_REASONS`) on a
+	 * socket that has said nothing to any stream since it last sent means the socket itself is dead
+	 * (an app suspended, a network change): it is replaced, and every stream reconnects through the
+	 * next one, rather than reopening on it and waiting out the open timeout. A socket that has
+	 * carried frames since stays, and only that stream goes.
+	 */
+	closeStream(stream: MuxStream, reason?: string): void {
 		stream.clearOpenTimer()
 		if (this.streams.get(stream.id) !== stream) return
 		this.streams.delete(stream.id)
+		const ws = this.socket
+		if (
+			ws !== null &&
+			reason !== undefined &&
+			UNANSWERED_CLOSE_REASONS.has(reason) &&
+			this.framesReceived === stream.framesAtSend
+		) {
+			this.log("warning", "The sync socket stopped answering; reconnecting", {
+				source: stream.sourceId,
+			})
+			this.detach(ws, 1000, "unresponsive")
+			this.closeStreams(ABNORMAL, "unresponsive")
+			return
+		}
 		if (this.isOpen) this.sendControl({ _tag: "Close", id: stream.id })
 		if (this.streams.size === 0) this.scheduleIdleClose()
 	}

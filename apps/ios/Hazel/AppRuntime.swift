@@ -31,7 +31,13 @@ final class AppRuntime {
                 perform: { block in engine.perform("platform") { _ in block() } }
             )
             let native = context.objectForKeyedSubscript("__native")
-            native?.setObject(shell.object(in: context, server: server), forKeyedSubscript: "shell" as NSString)
+            let onScript: @Sendable (@escaping @Sendable () -> Void) -> Void = { block in
+                engine.perform("shell") { _ in block() }
+            }
+            native?.setObject(
+                shell.object(in: context, server: server, onScript: onScript),
+                forKeyedSubscript: "shell" as NSString
+            )
         }
     }
 
@@ -120,7 +126,12 @@ struct ShellCommands: Sendable {
     /// A fresh script; a path (a full load's) opens in it once it has started.
     let restart: @MainActor @Sendable (String?) -> Void
 
-    func object(in context: JSContext, server: AppServer) -> JSValue {
+    /// `onScript` runs a block on the script's thread (a reply to a call that answers later).
+    func object(
+        in context: JSContext,
+        server: AppServer,
+        onScript: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void
+    ) -> JSValue {
         let object = JSValue(newObjectIn: context)!
         let serverObject = JSValue(newObjectIn: context)!
         serverObject.setObject(server.app, forKeyedSubscript: "app" as NSString)
@@ -144,10 +155,45 @@ struct ShellCommands: Sendable {
         object.setObject(set, forKeyedSubscript: "setServer" as NSString)
         object.setObject(openUrl, forKeyedSubscript: "openUrl" as NSString)
         object.setObject(restart, forKeyedSubscript: "restart" as NSString)
+        object.setObject(Self.push(in: context, onScript: onScript), forKeyedSubscript: "push" as NSString)
+        return object
+    }
+
+    /// `__native.shell.push` (`script/push.ts`): the signed-in user for the push owner, and the
+    /// sign-out that forgets the device, answered through `done` on the JS thread.
+    private static func push(
+        in context: JSContext,
+        onScript: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void
+    ) -> JSValue {
+        let signedIn: @convention(block) (String, String) -> Void = { api, userId in
+            Task { @MainActor in
+                do {
+                    try await PushCenter.shared.signedIn(api: api, userId: userId)
+                } catch {
+                    PushCenter.log.error("[push] not registered: \(error.localizedDescription, privacy: .public)")
+                }
+            }
+        }
+        let signOut: @convention(block) (JSValue) -> Void = { done in
+            let reply = ScriptValue(done)
+            Task { @MainActor in
+                await PushCenter.shared.signOut()
+                onScript { _ = reply.value.call(withArguments: []) }
+            }
+        }
+        let object = JSValue(newObjectIn: context)!
+        object.setObject(signedIn, forKeyedSubscript: "signedIn" as NSString)
+        object.setObject(signOut, forKeyedSubscript: "signOut" as NSString)
         return object
     }
 }
 
 extension String {
     func trimmingSuffix(_ suffix: String) -> String { hasSuffix(suffix) ? String(dropLast(suffix.count)) : self }
+}
+
+/// A JS value handed back to the script's thread, the only one that touches it.
+private final class ScriptValue: @unchecked Sendable {
+    let value: JSValue
+    init(_ value: JSValue) { self.value = value }
 }
