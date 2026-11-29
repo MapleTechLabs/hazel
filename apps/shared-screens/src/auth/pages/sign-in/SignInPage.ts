@@ -308,14 +308,6 @@ const choice = (
 		.loading(pending === mine)
 		.disabled(pending !== null)
 
-// HAZEL-GAP(p4-divider-label): today's "or" sits between two hairlines; `divider` takes no label.
-const orDivider = (h: H) =>
-	h.stack
-		.axis("horizontal")
-		.align("center")
-		.density("compact")
-		.children(h.divider, h.text.role("caption").tone("muted").children("or"), h.divider)
-
 /** Only the methods the install offers; until it answers, a quiet placeholder. */
 const choices = (h: H, methods: SignInMethods | null, pending: Attempt | null) => {
 	if (methods === null) return h.progress.style("spinner").label("Loading sign-in options")
@@ -333,10 +325,13 @@ const choices = (h: H, methods: SignInMethods | null, pending: Attempt | null) =
 				),
 			]
 		: []
-	// HAZEL-GAP(p4-stack-gap-3): today's choices are 12px apart; `compact` is 8px, `regular` 16px.
 	return h.stack
-		.density("compact")
-		.children(...oauth, ...(oauth.length > 0 && passkey.length > 0 ? [orDivider(h)] : []), ...passkey)
+		.density("cozy")
+		.children(
+			...oauth,
+			...(oauth.length > 0 && passkey.length > 0 ? [h.divider.label("or")] : []),
+			...passkey,
+		)
 }
 
 // Today's one sentence with an underlined link inside it (`switchLink`).

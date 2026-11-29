@@ -29,9 +29,8 @@ export const brandPanel = <Msg>(h: Hazel.H<Msg>, tagline: string | null = DEFAUL
 	h.extension(BrandPanel, { pictures: PICTURES, homeHref: HOME_HREF, tagline })
 
 /**
- * The frame around `children`, the card's rows under its heading.
- * HAZEL-GAP(p4-auth-compact-logo): on a phone today's frame shows the logo and wordmark above the
- * card; `centered` hides the `aside` there and has no slot above the header.
+ * The frame around `children`, the card's rows under its heading. On a narrow window the panel is
+ * only its logo, in the top corner over the card.
  */
 export const authFrame = <Msg>(h: Hazel.H<Msg>, options: FrameOptions, ...children: ReadonlyArray<unknown>) =>
 	h.screen

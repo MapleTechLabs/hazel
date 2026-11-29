@@ -16,8 +16,19 @@ const css = `
 	outline: 2px solid color-mix(in oklab, var(--hz-color-ring) 70%, transparent);
 	outline-offset: 0;
 }
-/* An inline link is underlined like today's sentence links (\`underline underline-offset-2\`). */
-[data-hz=link][data-tone=inline] > [data-hz-part=control] { text-decoration: underline; text-underline-offset: 2px; }
+/* A link's focus ring follows a rounded box, as a button's does. */
+[data-hz=link] > [data-hz-part=control] { border-radius: var(--hz-radius-sm); }
+/* An inline link is underlined like today's sentence links, with a hairline that is quiet until the
+   link is hovered or focused: the sentence's ink is already \`fg\`, so the underline is what answers. */
+[data-hz=link][data-tone=inline] > [data-hz-part=control] {
+	text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+	text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+	transition-property: color, text-decoration-color;
+}
+[data-hz=link][data-tone=inline] > [data-hz-part=control]:focus-visible { text-decoration-color: currentColor; }
+@media (hover: hover) {
+	[data-hz=link][data-tone=inline] > [data-hz-part=control]:hover { text-decoration-color: currentColor; }
+}
 /* A field reads from the start whatever its parent aligns (an end-aligned stack's \`text-align: end\`). */
 :where([data-hz=textField], [data-hz=select], [data-hz=textArea], [data-hz=searchField], [data-hz=datePicker]) { text-align: start; }
 /* The field's box shows focus (the kit's \`focus:border-ring/70 focus:ring-3 ring-ring/20\`), not the input. */
