@@ -599,7 +599,7 @@ export const ChannelPageNoDeps = Def.make({
 				}),
 			),
 		ChangedTab: ($, { id }) =>
-			(id === "files" ? $.props.tab !== "messages" : id === $.props.tab)
+			id === $.props.tab
 				? $.model
 				: $.run(Navigate.make({ href: tabHref($.props, id), replace: false })),
 		ClosedThread: ($) => $.evolve({ thread: () => null }),

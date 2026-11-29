@@ -341,6 +341,16 @@ describe("the thread panel", () => {
 })
 
 describe("the tabs and the viewer", () => {
+	it.effect("from All media, Files goes back to the files list", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(ChannelPageNoDeps, { ...props, tab: "media" as const })
+			s.send(M.ChangedTab({ id: "files" })).expectExact(
+				Navigate.make({ href: `/hazel/chat/${channelId}/files`, replace: false }),
+			)
+			s.resolve(Navigate, Component.noop)
+		}),
+	)
+
 	it.effect("Files navigates to the channel's files; the current tab does nothing", () =>
 		Effect.gen(function* () {
 			const s = yield* opened()
