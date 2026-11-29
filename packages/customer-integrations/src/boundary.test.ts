@@ -20,7 +20,6 @@ const CORE_PATHS = [
 	"packages/db/src/tables/customers.ts",
 	`${PACKAGE_SOURCE}/kit`,
 	"apps/web-foldkit/src/customers",
-	"apps/web-foldkit/src/page/customers",
 	"apps/shared-screens/src/customers",
 ]
 
