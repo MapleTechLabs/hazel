@@ -69,6 +69,19 @@ ${I}:is(:hover, :focus-within):not(${LARGE}):has(${SLOT("actions")} > *) ${CONTR
 ${I}:is(:hover, :focus-within):not(${LARGE}):has(${SLOT("actions")} > *):dir(rtl) ${CONTROL} > [data-hz-part="badge"] {
 	translate: var(--hz-space-6) 0;
 }
+/* What a row keeps in \`trailing\` (a call's faces) makes the same room, the same way. Without
+   hover the actions always show, so the room is always made. */
+${I}:not(${LARGE}) ${SLOT("trailing")} { transition: translate var(--hz-duration-fast) var(--hz-ease-out); }
+${I}:is(:hover, :focus-within):not(${LARGE}):has(${SLOT("actions")} > *) ${SLOT("trailing")} {
+	translate: calc(-1 * var(--hz-space-6)) 0;
+}
+${I}:is(:hover, :focus-within):not(${LARGE}):has(${SLOT("actions")} > *):dir(rtl) ${SLOT("trailing")} {
+	translate: var(--hz-space-6) 0;
+}
+@media (hover: none) {
+	${I}:not(${LARGE}):has(${SLOT("actions")} > *) ${SLOT("trailing")} { translate: calc(-1 * var(--hz-space-6)) 0; }
+	${I}:not(${LARGE}):has(${SLOT("actions")} > *):dir(rtl) ${SLOT("trailing")} { translate: var(--hz-space-6) 0; }
+}
 ${I}:has(${SLOT("actions")} :focus-visible) ${CONTROL} { background-color: var(--hz-color-wash); }
 `
 
@@ -225,7 +238,12 @@ const css = `
 [data-hz="item"][data-subtitled] > [data-hz-part="control"] > [data-hz-part="badge"] { grid-area: badge; }
 [data-hz="item"][data-subtitled] > [data-hz-part="control"] > [data-hz-part="shortcut"] { grid-area: shortcut; }
 [data-hz="item"][data-subtitled] > [data-hz-part="control"] > [data-hz-part="content"] > [data-hz-slot="trailing"] { grid-area: trailing; }
-[data-hz="item"][data-nested] > [data-hz-part="control"] { margin-inline-start: calc(var(--hz-space-6) + var(--hz-space-0_5)); }
+/* Indented, and narrower by as much: at the row's own width it would run past the list's end, and
+   what sits at its end (a count, a call's faces) with it. */
+[data-hz="item"][data-nested] > [data-hz-part="control"] {
+	margin-inline-start: calc(var(--hz-space-6) + var(--hz-space-0_5));
+	width: calc(100% - var(--hz-space-6) - var(--hz-space-0_5));
+}
 [data-hz="item"] > [data-hz-part="control"] > [data-hz-part="elbow"] {
 	position: absolute; bottom: 0; inset-inline-start: calc(-1 * var(--hz-space-3));
 	width: var(--hz-space-3); height: var(--hz-space-8); pointer-events: none;

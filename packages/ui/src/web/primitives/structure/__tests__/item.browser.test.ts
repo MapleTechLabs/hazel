@@ -1,7 +1,8 @@
 /**
- * The item's unread badge in Chromium: at rest at the row's end, sliding 24px toward the start on
- * hover when the row has hover actions (today's `right-1.5` to `group-hover:right-8`), animated.
- * Runs in Vitest's browser mode only; `vitest run` under Node skips it.
+ * The item's row end in Chromium. Its unread badge: at rest at the row's end, sliding 24px toward
+ * the start on hover when the row has hover actions (today's `right-1.5` to `group-hover:right-8`),
+ * animated; what the row keeps in `trailing` makes the same room. A nested row ends where its list
+ * does. Runs in Vitest's browser mode only; `vitest run` under Node skips it.
  */
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import type { Primitive } from "../../define.ts"
@@ -21,6 +22,35 @@ beforeAll(async () => {
 afterEach(() => {
 	if (inBrowser) document.body.replaceChildren()
 })
+
+/** A slot as the renderer adds it: inside the control's content. */
+const addSlot = (made: Primitive, name: string, child: HTMLElement) => {
+	const slot = document.createElement("span")
+	slot.dataset.hzSlot = name
+	slot.append(child)
+	made.outer.querySelector('[data-hz-part="content"]')!.append(slot)
+	return slot
+}
+
+const create = (): Primitive =>
+	Item.primitive.create({
+		document,
+		tag: "hz:item",
+		outer: (tagName) => {
+			const node = document.createElement(tagName)
+			node.dataset.hz = "item"
+			return node
+		},
+		self: (node, set) => ({ tag: "hz:item", outer: node, content: node, set, events: undefined }),
+	})
+
+const inList = (made: Primitive) => {
+	const frame = document.createElement("div")
+	frame.style.width = "296px"
+	frame.append(made.outer)
+	document.body.append(frame)
+	return frame
+}
 
 const mount = (withActions: boolean) => {
 	const made: Primitive = Item.primitive.create({
@@ -67,5 +97,50 @@ describe.runIf(inBrowser)("item badge on hover", () => {
 		const badge = mount(false)
 		await hover(badge.closest('[data-hz="item"]')!)
 		expect(getComputedStyle(badge).translate).toBe("none")
+	})
+})
+
+describe.runIf(inBrowser)("item trailing on hover", () => {
+	const mountTrailing = (withActions: boolean) => {
+		const made = create()
+		made.set("title", "Grace, Alan")
+		const trailing = addSlot(made, "trailing", document.createElement("span"))
+		if (withActions) addSlot(made, "actions", document.createElement("button"))
+		inList(made)
+		return { item: made.outer, trailing }
+	}
+
+	it("makes room for the row's hover actions, as the badge does", async () => {
+		const { item, trailing } = mountTrailing(true)
+		expect(getComputedStyle(trailing).translate).toBe("none")
+		await hover(item)
+		await new Promise((resolve) => setTimeout(resolve, 250))
+		expect(getComputedStyle(trailing).translate).toBe("-24px")
+	})
+
+	it("stays put on a row without hover actions", async () => {
+		const { item, trailing } = mountTrailing(false)
+		await hover(item)
+		await new Promise((resolve) => setTimeout(resolve, 250))
+		expect(getComputedStyle(trailing).translate).toBe("none")
+	})
+})
+
+describe.runIf(inBrowser)("a nested item", () => {
+	it("is indented and ends where its list does, so nothing at its end is cut off", () => {
+		const made = create()
+		made.set("title", "launch plan")
+		made.set("nested", "last")
+		const frame = inList(made)
+		const control = made.outer.querySelector<HTMLElement>('[data-hz-part="control"]')!
+		// The recipe's `fill` (a class on the part): the row's box takes the list's width.
+		const sheet = document.createElement("style")
+		sheet.textContent = ".fill { display: flex; box-sizing: border-box; width: 100%; }"
+		document.body.append(sheet)
+		control.classList.add("fill")
+		const list = frame.getBoundingClientRect()
+		const row = control.getBoundingClientRect()
+		expect(row.left - list.left).toBe(26)
+		expect(row.right).toBe(list.right)
 	})
 })
