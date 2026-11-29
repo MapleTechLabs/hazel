@@ -98,6 +98,19 @@ describe("LiveKit", () => {
 		expect(TOKEN_TTL_SECONDS).toBeLessThanOrEqual(10 * 60)
 		// Nothing in a join token administers the room.
 		expect(claims.video.roomAdmin).toBeUndefined()
+		// It joins this room only, as this user, and publishes the mic only (no camera or screen):
+		// removal addresses the participant by this identity, so it must be the user's.
+		expect(claims.sub).toBe(participant.identity)
+		expect(claims.name).toBe(participant.name)
+		expect(claims.metadata).toBe(JSON.stringify({ avatarUrl: participant.avatarUrl }))
+		expect(claims.video).toEqual({
+			room: "hazel-room",
+			roomJoin: true,
+			canPublish: true,
+			canSubscribe: true,
+			canPublishData: true,
+			canPublishSources: ["microphone"],
+		})
 	})
 })
 

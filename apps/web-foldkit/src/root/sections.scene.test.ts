@@ -27,6 +27,7 @@ import {
 	NotificationsPage,
 } from "./native-pages"
 import { sectionContent } from "./sections"
+import { VoicePanel } from "../voice/VoicePanel"
 
 /** The section layouts the shell draws: its sidebars, the content column, and the page inside it. */
 
@@ -245,6 +246,14 @@ describe("the phone's section sheet", () => {
 		const s = frame(phone("/hazel/chat"))
 		expect(childOf(s, ShellChannelSidebar)).toHaveLength(1)
 		expect(childOf(s, ShellChatSidebarSheet)).toHaveLength(0)
+	})
+
+	test("the channel list has no call panel: the phone's call is its one-row bar", () => {
+		const panels = (s: ReturnType<typeof frame>) =>
+			childOf(s, VoicePanel).filter((panel) => panel.props.layout === "panel")
+		expect(panels(frame(phone("/hazel/chat")))).toHaveLength(0)
+		// A wide screen's sidebar holds it.
+		expect(panels(frame(shellSignedIn("/hazel/chat", owner)))).toHaveLength(1)
 	})
 
 	test("Mod+Shift+D toggles a phone's sheet; on a wide screen it docks the sidebar", () => {
