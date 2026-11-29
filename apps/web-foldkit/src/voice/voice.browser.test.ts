@@ -634,7 +634,7 @@ describe.runIf(inBrowser)("the audio settings: input sensitivity", () => {
 		expect(slider?.style.getPropertyValue("--hz-slider-level")).toBe("62%")
 		expect(slider?.hasAttribute("data-passing")).toBe(true)
 		expect(settings()?.querySelector("[data-hz=progress]")).toBeNull()
-		expect(settings()?.textContent).toContain("Sounds quieter than the marker aren't sent.")
+		expect(settings()?.textContent).toContain("Sounds below the marker aren't sent.")
 
 		// Moving the marker past the level: the sound no longer passes.
 		for (let step = 0; step < 3; step++) {

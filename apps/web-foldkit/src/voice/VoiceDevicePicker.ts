@@ -372,7 +372,7 @@ export const VoiceDevicePicker = Hazel.component({
 								.description(
 									sensitivity === null
 										? "Your mic sends everything it hears."
-										: "Sounds quieter than the marker aren't sent.",
+										: "Sounds below the marker aren't sent.",
 								)
 								.checked(sensitivity === null)
 								.on("change", ({ checked }) =>
