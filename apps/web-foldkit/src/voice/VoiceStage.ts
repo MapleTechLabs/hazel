@@ -115,19 +115,16 @@ const marks = (h: H, peer: VoicePeer, setting: PeerSetting, talk: Talk | null) =
 	!peer.isSelf && setting.isMuted ? h.icon.key("silenced").name("volume-mute").tint("muted") : null,
 ]
 
-const stateLabel = (peer: VoicePeer, setting: PeerSetting, talk: Talk | null) =>
-	peer.isDeafened
-		? "Deafened"
-		: peer.isMuted
-			? "Muted"
-			: setting.isMuted
-				? "Muted for you"
-				: // Your own push-to-talk mic: the key to hold, or that it is held.
-					talk !== null
-					? talk.label
-					: peer.isSpeaking
-						? "Speaking"
-						: "Listening"
+/** What they did themselves (deafened, muted), then whether you silenced them: both when both hold. */
+const stateLabel = (peer: VoicePeer, setting: PeerSetting, talk: Talk | null) => {
+	const own = peer.isDeafened ? "Deafened" : peer.isMuted ? "Muted" : null
+	const isSilenced = !peer.isSelf && setting.isMuted
+	if (own !== null) return isSilenced ? `${own} · Muted for you` : own
+	if (isSilenced) return "Muted for you"
+	// Your own push-to-talk mic: the key to hold, or that it is held.
+	if (talk !== null) return talk.label
+	return peer.isSpeaking ? "Speaking" : "Listening"
+}
 
 /** How loud this person plays here, from their tile. */
 const volumePopover = (
@@ -195,9 +192,9 @@ interface TileInput {
 const row = (h: H, key: string) => h.stack.key(key).axis("horizontal").density("tight").align("center")
 
 const tile = (h: H, { session, isNarrow, peer, setting, isVolumeOpen, talk }: TileInput) => {
+	// Drawn on every tile, narrow ones too (it truncates), so the state is never colour alone; the
+	// volume button keeps one name, for what it does, however the state changes.
 	const state = stateLabel(peer, setting, talk)
-	// Where the word is not drawn, the tile's button says it, so the state is never colour alone.
-	const said = isNarrow ? ` (${state.toLowerCase()})` : ""
 	// Your own tile is the grid's child itself, so it is as tall as the tiles beside it, which have
 	// a button yours does not. Another person's sits in its right-click menu.
 	const body = h.frame
@@ -234,25 +231,16 @@ const tile = (h: H, { session, isNarrow, peer, setting, isVolumeOpen, talk }: Ti
 				row(h, "state").children(
 					h.spacer,
 					...marks(h, peer, setting, talk),
-					isNarrow && !peer.isSelf
-						? null
-						: h.text
-								.key("label")
-								.role("caption")
-								.tone(talk?.isTalking === true ? "success" : "muted")
-								.strong(talk?.isTalking === true)
-								.truncate()
-								.children(state),
+					h.text
+						.key("label")
+						.role("caption")
+						.tone(talk?.isTalking === true ? "success" : "muted")
+						.strong(talk?.isTalking === true)
+						.truncate()
+						.children(state),
 					peer.isSelf
 						? null
-						: volumePopover(
-								h,
-								session,
-								peer,
-								setting,
-								isVolumeOpen,
-								`Volume for ${peer.name}${said}`,
-							),
+						: volumePopover(h, session, peer, setting, isVolumeOpen, `Volume for ${peer.name}`),
 					h.spacer,
 				),
 			),

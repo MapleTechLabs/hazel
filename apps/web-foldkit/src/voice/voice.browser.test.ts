@@ -1050,8 +1050,11 @@ describe.runIf(inBrowser)("the call view", () => {
 		const grid = document.querySelector<HTMLElement>("[data-hz=grid]")
 		expect(grid?.dataset.columns).toBe("3")
 		expect(grid?.querySelectorAll("[data-hz=avatar]")).toHaveLength(8)
-		// Three columns have no room for the state's word, so the tile's button says it.
-		expect(button("Volume for Linus Torvalds (muted)")).not.toBeNull()
+		// The state's word is on every tile, three columns too, and the volume button keeps one name,
+		// for what it does, however the state changes.
+		expect(button("Volume for Linus Torvalds")).not.toBeNull()
+		const linus = button("Volume for Linus Torvalds")?.closest("[data-surface=tile]")
+		expect(linus?.textContent).toContain("Muted")
 		// Your own tile has no such button, so it keeps the word.
 		expect(document.querySelector("[data-surface=tile]")?.textContent).toContain("YouListening")
 		// Nothing leaves its tile, however long the name.
