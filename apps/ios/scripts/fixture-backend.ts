@@ -47,6 +47,8 @@ declare const Bun: {
 	serve<T>(options: {
 		port: number
 		hostname: string
+		/** Seconds a connection may stay idle (Bun's default 10, at most 255). */
+		idleTimeout?: number
 		fetch: (
 			request: Request,
 			server: {
@@ -244,6 +246,8 @@ type SocketData = { readonly url: string; readonly protocols: Array<string>; fix
 Bun.serve<SocketData>({
 	port,
 	hostname: "127.0.0.1",
+	// A delayed answer (`--http-latency`) must not outlast the idle timeout.
+	idleTimeout: Math.min(255, Math.max(10, Math.ceil(httpLatencyMs / 1000) + 10)),
 	fetch: (request, bun) => {
 		const url = new URL(request.url)
 		if (url.pathname.startsWith("/sync/")) {

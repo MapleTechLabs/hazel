@@ -8,6 +8,7 @@
 import { shimmed } from "../effect-ui/live-globals"
 import { Renderer } from "@effect/ui"
 import { ClientData, HazelRpc, HazelRpcLayer } from "@hazel/client-data"
+import type { EmptyHold } from "@hazel/client-data/live-query"
 import type { KeyValue } from "@hazel/client-data/platform"
 import { SignInPage } from "@hazel/shared-screens/auth/pages/sign-in/SignInPage"
 import { FallbackScreen } from "@hazel/shared-screens/phone/FallbackScreen"
@@ -173,6 +174,8 @@ const root = (signOut: Effect.Effect<void>) =>
 			mark("remembered")
 			yield* Stream.runDrain(data.syncSession(start.me.id)).pipe(Effect.forkScoped)
 		} else {
+			// A sign-out begun while the membership synced: no record, no push registration.
+			if (signOutState === "SigningOut") return yield* Effect.never
 			yield* writeLastSession(start)
 			yield* pushSignedIn(start.me.id)
 		}
@@ -194,10 +197,26 @@ const root = (signOut: Effect.Effect<void>) =>
 		return yield* Effect.never
 	})
 
-/** Whether `userId` is still a member of `organizationId`, once the organizations' sources answered. */
+/** Resolves once `hold` has settled (the organizations' sources answered). */
+const settled = (hold: EmptyHold): Effect.Effect<void> =>
+	Effect.callback<void>((resume) => {
+		if (hold.isSettled()) return resume(Effect.void)
+		const unsubscribe = hold.subscribe(() => {
+			if (!hold.isSettled()) return
+			unsubscribe()
+			resume(Effect.void)
+		})
+		return Effect.sync(unsubscribe)
+	})
+
+/**
+ * Whether `userId` is still a member of `organizationId`, read only once the organizations' sources
+ * have answered: before that a cached row may be one the server has since removed.
+ */
 const isMemberOf = (userId: UserId, organizationId: OrganizationId) =>
 	Effect.gen(function* () {
 		const data = yield* ClientData
+		yield* settled(data.orgSourcesSettled)
 		const { organizationMemberCollection } = data.collections
 		const first = yield* data
 			.liveQueryStream<{ readonly id: OrganizationMemberId }, boolean>(
@@ -209,8 +228,6 @@ const isMemberOf = (userId: UserId, organizationId: OrganizationId) =>
 						)
 						.select(({ member }) => ({ id: member.id })),
 				(rows) => rows.length > 0,
-				// Before the sources answer, no row is "not loaded yet", not "not a member".
-				{ holdEmptyUntil: data.orgSourcesSettled },
 			)
 			.pipe(Stream.runHead)
 		return Option.getOrElse(first, () => false)
