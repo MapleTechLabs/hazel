@@ -299,6 +299,23 @@ const rowOf = (model: MessageListModel, id: MessageId): RowEntry | undefined =>
 const messageOf = (model: MessageListModel, id: MessageId) =>
 	model.messages?.find((message) => message.id === id)
 
+/** A thread's starter, when `id` is it (it is not a row of the window: it lives in the parent channel). */
+const starterOf = (model: MessageListModel, id: MessageId) =>
+	model.starter?.id === id ? model.starter : null
+
+/** The author and files of a row of the window or of the thread's starter. */
+const shownOf = (model: MessageListModel, userId: UserId, id: MessageId) => {
+	const row = rowOf(model, id)
+	if (row !== undefined) return { authorId: row.authorId, files: row.row.files ?? [] }
+	const starter = starterOf(model, id)
+	return starter === null
+		? undefined
+		: {
+				authorId: starter.authorId,
+				files: messageRow(starter, false, lookupsOf(model, userId)).files ?? [],
+			}
+}
+
 const hasUnreadLine = (model: MessageListModel) => model.entries.some((entry) => entry._tag === "Unread")
 
 /** `$.evolve` that sets every field of `next`: a derived Model with Commands to run. */
@@ -550,7 +567,8 @@ export const MessageList = Hazel.component({
 			$.run(
 				ToggleReaction.make({
 					messageId: id,
-					channelId: $.props.channelId,
+					// The starter's reactions live in the parent channel.
+					channelId: starterOf($.model, id)?.channelId ?? $.props.channelId,
 					userId: $.props.userId,
 					emoji,
 				}),
@@ -596,12 +614,12 @@ export const MessageList = Hazel.component({
 					),
 		RequestedCloseEmojiPicker: ($) => $.evolve({ picker: () => null }),
 		PressedAuthor: ($, { id }) => {
-			const row = rowOf($.model, id)
+			const shown = shownOf($.model, $.props.userId, id)
 			// Today's avatar popover; the row anchors it (`AUTHOR_RUN` matches no run).
-			return row === undefined
+			return shown === undefined
 				? $.model
 				: $.evolve({
-						profile: () => ({ id, userId: row.authorId, run: AUTHOR_RUN }),
+						profile: () => ({ id, userId: shown.authorId, run: AUTHOR_RUN }),
 						profilePresence: () => null,
 					})
 		},
@@ -644,7 +662,7 @@ export const MessageList = Hazel.component({
 		PressedLink: ($, { url }) =>
 			url === "" ? $.model : $.run(RequestHost.make({ request: { _tag: "OpenLink", url } })),
 		PressedAttachment: ($, { id, attachmentId }) => {
-			const files = rowOf($.model, id)?.row.files ?? []
+			const files = shownOf($.model, $.props.userId, id)?.files ?? []
 			const file = files.find((each) => each.id === attachmentId)
 			if (file === undefined) return $.model
 			const media = files.filter((each) => each.kind !== "file")
@@ -935,6 +953,14 @@ export const MessageList = Hazel.component({
 							.key(starter.id)
 							.row(messageRow(starter, false, lookupsOf(model, h.props.userId)))
 							.highlighted(model.highlight === starter.id)
+							// As a row's, but no thread, reply or retry: the starter is sent and opened.
+							.on("pressReaction", ({ emoji }) =>
+								MessageListMessage.PressedReaction({ id: starter.id, emoji }),
+							)
+							.on("pressAuthor", () => MessageListMessage.PressedAuthor({ id: starter.id }))
+							.on("pressAttachment", ({ id }) =>
+								MessageListMessage.PressedAttachment({ id: starter.id, attachmentId: id }),
+							)
 							.on("pressLink", ({ url }) => MessageListMessage.PressedLink({ url }))
 							.on("pressMention", ({ userId, run }) =>
 								MessageListMessage.PressedMention({ id: starter.id, userId, run }),

@@ -552,17 +552,15 @@ export const ChannelPageNoDeps = Def.make({
 					return $.run(FindThreadId.make({ messageId }))
 				},
 				OpenMedia: ({ items, index }) => $.evolve({ viewer: () => ({ items, index }) }),
-				// A send scrolls the channel's list to its end and reads the channel (the "New" line goes);
-				// Escape with nothing to cancel marks the channel read.
+				// A send scrolls the sending list (the channel's or the thread's) to its end and reads it (the
+				// "New" line goes); Escape with nothing to cancel marks the channel read.
 				Composer: ({ notice }) =>
 					Match.valueTags(notice, {
 						Sent: ({ channelId }) =>
-							channelId === $.props.channelId
-								? $.run(
-										AskList.make({ channelId, command: { _tag: "MarkRead" } }),
-										AskList.make({ channelId, command: { _tag: "ScrollToEnd" } }),
-									)
-								: $.model,
+							$.run(
+								AskList.make({ channelId, command: { _tag: "MarkRead" } }),
+								AskList.make({ channelId, command: { _tag: "ScrollToEnd" } }),
+							),
 						Escaped: ({ channelId }) => $.run(ClearChannelNotifications.make({ channelId })),
 						Left: () => $.model,
 					}),
