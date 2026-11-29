@@ -15,19 +15,9 @@ import {
 	UploadFailedError,
 	type UploadTarget,
 } from "@hazel/shared-screens/settings/shared/upload"
-import { Cause, Effect, Layer, Match, Option } from "effect"
-import { UploadTarget as FoldkitTarget, uploadFile } from "../data/upload"
+import { Cause, Effect, Layer, Option } from "effect"
+import { uploadFile } from "../data/upload"
 import { HazelApiClient, HazelApiClientLive } from "../rpc"
-
-const toFoldkit = (target: UploadTarget): FoldkitTarget =>
-	Match.value(target).pipe(
-		Match.tagsExhaustive({
-			UserAvatar: () => FoldkitTarget.UserAvatar(),
-			BotAvatar: ({ botId }) => FoldkitTarget.BotAvatar({ botId }),
-			OrganizationAvatar: ({ organizationId }) => FoldkitTarget.OrganizationAvatar({ organizationId }),
-			CustomEmoji: ({ organizationId }) => FoldkitTarget.CustomEmoji({ organizationId }),
-		}),
-	)
 
 // The picked files, by the handle the page holds; an upload takes its file, a crop replaces it.
 const held = new Map<string, File>()
@@ -88,7 +78,7 @@ export const imageUploadsLayer = Layer.effect(
 					held.delete(image.id)
 					if (file === undefined)
 						return Effect.fail(new UploadFailedError({ failure: "StorageCancelled" }))
-					return uploadFile(toFoldkit(target), file).pipe(
+					return uploadFile(target, file).pipe(
 						Effect.provideService(HazelApiClient, api),
 						Effect.catchTag("UploadFailedError", (error) =>
 							Effect.fail(new UploadFailedError({ failure: error.problem })),

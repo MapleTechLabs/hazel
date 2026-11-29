@@ -1,8 +1,8 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The converted screens as the shell's own children, each with its Layers: the app's one ClientData,
- * the RPC client, navigation on the shell's Router, and the Foldkit host for what is still there.
+ * The shell's children with their Layers: the app's one ClientData, the RPC client, navigation on
+ * the shell's Router, and the shell's own requests (the bus).
  */
 import { Component, Router } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
@@ -19,6 +19,7 @@ import { ChatSidebarSheet } from "@hazel/shared-screens/shell/ChatSidebarSheet"
 import { ChannelSettingsHeader } from "@hazel/shared-screens/shell/ChannelSettingsHeader"
 import { AccountMenu, OrgSwitcher, SwitchOrganization } from "@hazel/shared-screens/shell/Chrome"
 import { MarkAllNotificationsRead, SectionSidebar } from "@hazel/shared-screens/shell/SectionSidebar"
+import { AppRequest } from "@hazel/shared-screens/app/requests"
 import { Effect, Layer } from "effect"
 import { clientData } from "~/db/client"
 import { type AppRoute, organizationRoute } from "../route"
@@ -37,7 +38,9 @@ const withRouter = <A, E, R>(build: (push: (route: AppRoute) => void) => Layer.L
 const featureHostsWeb = Layer.mergeAll(
 	Layer.succeed(SidebarHost, { dismissHint: persistDismissedHint("create-channel") }),
 	Layer.succeed(DmsHost, {
-		compose: Effect.sync(() => publish({ _tag: "Shell", request: { _tag: "PressedComposeDm" } })),
+		compose: Effect.sync(() =>
+			publish({ _tag: "AppRequest", request: AppRequest.OpenModal({ modal: { _tag: "CreateDm" } }) }),
+		),
 	}),
 )
 
@@ -62,9 +65,7 @@ const chromeLayer = (isMobile: boolean) =>
 	Layer.mergeAll(
 		Layer.succeed(ClientData, clientData),
 		switchLayer(isMobile),
-		MarkAllNotificationsRead.layerWith(() =>
-			publish({ _tag: "Shell", request: { _tag: "PressedMarkAllRead" } }),
-		),
+		MarkAllNotificationsRead.layerWith(() => publish({ _tag: "MarkAllRead" })),
 	)
 
 /** A phone's chat sidebar sheet: the channel list with the switcher and the account card. */

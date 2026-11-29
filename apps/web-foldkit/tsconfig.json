@@ -15,8 +15,7 @@
 		"exactOptionalPropertyTypes": false,
 		"types": ["vite/client"],
 		"paths": {
-			"~/*": ["./src/core/*"],
-			"foldkit-internal/*": ["./node_modules/foldkit/dist/*"]
+			"~/*": ["./src/core/*"]
 		}
 	}
 }

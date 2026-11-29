@@ -27,11 +27,6 @@ export type ThemeCustomization = typeof ThemeCustomization.Type
 export const ThemePreference = Schema.Struct({ mode: ThemeMode, customization: ThemeCustomization })
 export type ThemePreference = typeof ThemePreference.Type
 
-/** What pages read as `Shared.theme`: the preference plus `resolvedThemeAtom`. */
-export interface ThemeState extends ThemePreference {
-	readonly resolved: ResolvedTheme
-}
-
 export const defaultCustomization = (): ThemeCustomization => {
 	const { primary, grayPalette, radius } = getDefaultThemeCustomization()
 	return { primary, grayPalette, radius }

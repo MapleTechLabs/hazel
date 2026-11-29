@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a monorepo with the following structure:
 
-- `apps/web-foldkit/` - Web frontend built with Foldkit (Effect-based Elm architecture), Vite and TailwindCSS. Also the desktop app's webview
+- `apps/web-foldkit/` - Web frontend built with Effect UI (`@effect/ui`) and the shared `hazel` vocabulary (`packages/ui`), Vite and TailwindCSS. Its pages are the shared screens in `apps/shared-screens`. Also the desktop app's webview
 - `apps/backend/` - The api Cloudflare Worker (Effect-TS): HTTP API, RPC, and the Durable Objects that hold the data (`src/worker/objects/`: `OrgObject`, `ChannelObject`, `UserObject`) over the directory D1 database
 - `apps/bot-gateway/` - Bot gateway Worker and its `BotGateway` Durable Object (one per bot)
 - `packages/db/` - Shared database package: effect-orm SQLite table definitions, the per-store table lists (`stores.ts`), the `Database` service, and the generated migrations
@@ -88,11 +88,11 @@ Local dev is `bun run alchemy:dev` (alias `bun run dev`): it runs every Worker i
 
 ### Frontend (Web App)
 
-- **Framework**: Foldkit (Model / Message / update / view on Effect) with TypeScript
+- **Framework**: Effect UI (`@effect/ui`: components with Model / Message / update / view on Effect) with TypeScript; the root is `src/entry.ts` + `src/root/*`
 - **Build Tool**: Vite
-- **Routing**: Flat route union in `src/route.ts`
-- **Styling**: TailwindCSS v4, `tailwind-variants` styles in `src/core/components/ui/*.styles.ts`
-- **UI Components**: `src/ui/` on `@foldkit/ui`
+- **Routing**: the shared route table (`apps/shared-screens/src/app/route.ts`, on Effect UI's `Route`), the Effect UI `Router` (`src/root/routes.ts`), every route's page in `src/root/native-pages.ts`
+- **Styling**: pages draw with the `hazel` vocabulary, styled by its recipes and tokens (`packages/ui/src/style`); the frame's own markup (`src/root/frame.ts`, `chrome.ts`) uses TailwindCSS v4 on the theme tokens
+- **UI Components**: the `hazel` vocabulary (`packages/ui`, `docs/hazel-ui.md`); screens in `apps/shared-screens/src`
 - **Data**: TanStack DB collections synced from the Durable Objects over WebSockets (`packages/client-data`, `libs/effect-db-collection`; the app's one instance is `src/core/db/client.ts`)
 - **Rich Text**: ProseMirror composer (`src/editor/`)
 - **Auth**: Hazel auth (`@yielded/auth`)
@@ -127,7 +127,7 @@ Run `bun run format:fix` to apply formatting and fix linting issues automaticall
 
 ### UI: build from the kit
 
-The web app enforces its design system by lint (`apps/web-foldkit/DESIGN-RULES.md`, rules in `scripts/oxlint-plugins/hazel-ui.mjs`): pages compose `src/ui` (`button`, `textField`, `heading`, ...) instead of raw `h.button`/`h.input`/`h.h2`, and classes use tokens (no unknown or palette colours, arbitrary text sizes, radii or shadows, or `transition-all`). If the kit lacks a variant, add it to the kit. Existing violations are ratcheted per file in `scripts/oxlint-plugins/ui-kit-baseline.json`; after fixing some, run `bun run lint:ui-baseline`.
+Pages are `hazel` components (`docs/hazel-ui.md`): views say what a thing is and its state, never how it looks; a pattern the vocabulary lacks becomes a primitive or a closed option in `packages/ui`, never page styling (`apps/web-foldkit/DESIGN-RULES.md`). The web app's own class strings (the frame, the core styles) use tokens, by lint (`scripts/oxlint-plugins/hazel-ui.mjs`: no unknown or palette colours, arbitrary text sizes, radii or shadows, or `transition-all`). Existing violations are ratcheted per file in `scripts/oxlint-plugins/ui-kit-baseline.json`; after fixing some, run `bun run lint:ui-baseline`.
 
 ### Package Import Guide
 
@@ -373,12 +373,12 @@ Hazel Chat serves startup teams, developer teams, and enterprise teams who need 
 - Theme tokens: `apps/web-foldkit/src/core/styles/theme.css`
 - Tailwind config & animations: `apps/web-foldkit/src/core/styles/styles.css`
 - Theme presets: `apps/web-foldkit/src/core/lib/theme/presets.ts`
-- Component library: `apps/web-foldkit/src/ui/`
+- Component library: the `hazel` vocabulary, `packages/ui/src` (recipes in `style/recipes`, web renderers in `web/primitives`)
 
 ### Design Principles
 
 1. **Clarity over cleverness** — Every element should have a clear purpose. Prefer obvious UI patterns over novel ones. Information hierarchy should be immediately readable.
 2. **Quiet confidence** — Use restraint with color, motion, and decoration. Let whitespace, typography, and alignment do the heavy lifting. The interface should feel calm, not sterile.
 3. **Speed is a feature** — Perceived and actual performance matter equally. Transitions should be fast (100-200ms). Keyboard shortcuts for power users. No unnecessary loading states or animations.
-4. **Consistency compounds** — Use the existing design token system (`theme.css`, `tailwind-variants`). Reuse component patterns from `components/ui/`. Match spacing, radius, and color scales across features.
+4. **Consistency compounds** — Use the existing design token system (`theme.css`, the `hazel` recipes and tokens). Reuse the vocabulary's primitives (`packages/ui`). Match spacing, radius, and color scales across features.
 5. **Accessible by default** — Follow React Aria patterns. Respect `prefers-reduced-motion`. Ensure keyboard navigability. WCAG AA contrast minimums. Touch targets at 44x44px minimum.

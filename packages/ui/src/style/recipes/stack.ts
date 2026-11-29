@@ -4,7 +4,8 @@ import type { StackAlign, StackAxis, StackDensity, StackInset } from "../schema.
 /**
  * `hz:stack`: a column or row whose gap is its `density` (the kit's `gap-2`, `gap-4`, `gap-6`).
  * `align` places children across the axis; `inset` pads it as a page's gutter (`p-4`) or header
- * (`px-4 py-3`); `wrap` lets a row's children wrap; `regularOnly` draws it only at the regular size class.
+ * (`px-4 py-3`); `wrap` lets a row's children wrap; `regularOnly` draws it only at the regular size class;
+ * `pinned` sticks it to its scroll area's bottom edge.
  */
 export const stack = defineRecipe<
 	{
@@ -13,7 +14,7 @@ export const stack = defineRecipe<
 		readonly align: StackAlign
 		readonly inset: StackInset
 	},
-	"wrap" | "regularOnly",
+	"wrap" | "regularOnly" | "pinned",
 	never
 >({
 	primitive: "stack",
@@ -62,6 +63,8 @@ export const stack = defineRecipe<
 	flags: {
 		wrap: { root: { wrap: true } },
 		regularOnly: { root: { hidden: true } },
+		// Its sticking is the renderer's; the recipe gives it the page's ground and room above.
+		pinned: { root: { background: "bg", paddingTop: "4", paddingBottom: "2" } },
 	},
 	compounds: [
 		// Shown again from the regular size class, in its own axis.

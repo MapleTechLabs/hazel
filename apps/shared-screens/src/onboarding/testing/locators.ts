@@ -3,6 +3,8 @@
 import type { Locator } from "@effect/ui/testing"
 import { Locator as L } from "@effect/ui/testing"
 import { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
+import type { Theme } from "@hazel/domain/models"
+import type { ThemePreference } from "../../app/requests"
 import type { Session } from "../../app/session"
 import type { Membership } from "../domain/OnboardingFlow"
 
@@ -30,6 +32,11 @@ export const signedIn: Session = {
 	organization: null,
 	member: null,
 	orgSlug: null,
+}
+
+export const theme: ThemePreference = {
+	mode: "system",
+	customization: { primary: "#6938EF" as Theme.HexColor, grayPalette: "gray-neutral", radius: "normal" },
 }
 
 export const invitedTo: Membership = {

@@ -7,6 +7,7 @@
  * the viewer of a message's pictures. The page owns the channel's shortcuts, typing outside any
  * field, and clearing the channel's notifications while it is read (`notification-clear.ts`).
  */
+import { channelContext, PageContext } from "../../../app/page-context"
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { derivedThreadChannelId } from "@hazel/domain/thread-id"
@@ -16,6 +17,7 @@ import { and, eq, isNull } from "@tanstack/db"
 import { Duration, Effect, Layer, Match, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { Navigate, ShowToast } from "../../../app/requests"
+import { catchCommon } from "../../../modals/feedback"
 import { ChannelComposer } from "../../composer/ChannelComposer"
 import { ComposerRequests, type ComposerRequest } from "../../composer/host"
 import {
@@ -45,7 +47,7 @@ import {
 } from "./host"
 import { ChannelPageOrg, PageMessageList } from "./lists"
 import * as NotificationClear from "./notification-clear"
-import { ThreadPanel } from "./ThreadPanel"
+import { nameFailureToast, ThreadPanel } from "./ThreadPanel"
 
 export const ChannelTab = Schema.Literals(["messages", "files", "media"])
 export type ChannelTab = typeof ChannelTab.Type
@@ -99,6 +101,16 @@ export const ChannelPageModel = Schema.Struct({
 	threadWidth: Schema.NullOr(Schema.Finite),
 	/** The viewer over a message's pictures and videos. */
 	viewer: Schema.NullOr(Schema.Struct({ items: Schema.Array(Content.Attachment), index: Schema.Finite })),
+	/**
+	 * The page's parts with an overlay open (`OverlaySource`): a list's reaction picker, profile card,
+	 * action sheet or render fullscreen, a composer's emoji or GIF picker. Today's `hasOpenDialog`.
+	 */
+	overlays: Schema.Array(Schema.String),
+	/**
+	 * Threads whose "Generate thread name" runs. Held here, not in the panel, so a panel closed and
+	 * reopened meanwhile still shows it running and can't start a second one.
+	 */
+	namingThreadIds: Schema.Array(ChannelId),
 })
 export type ChannelPageModel = typeof ChannelPageModel.Type
 
@@ -132,6 +144,11 @@ export const ChannelPageMessage = UiSchema.TaggedEnum({
 	FoundThreadId: { messageId: MessageId, threadChannelId: ChannelId, exists: Schema.Boolean },
 	SucceededCreateThread: { threadChannelId: ChannelId },
 	FailedCreateThread: { threadChannelId: ChannelId, reason: Schema.String },
+	/** A part of the page (`OverlaySource`) opened its overlay, or closed its last one. */
+	ChangedOverlay: { source: Schema.String, open: Schema.Boolean },
+	RequestedGenerateThreadName: { threadChannelId: ChannelId },
+	/** The thread name generated (`failure` null) or failed with that error's tag. */
+	CompletedGenerateThreadName: { threadChannelId: ChannelId, failure: Schema.NullOr(Schema.String) },
 	CompletedCommand: {},
 })
 export type ChannelPageMessage = typeof ChannelPageMessage.Type
@@ -140,6 +157,39 @@ const M = ChannelPageMessage
 const done = () => M.CompletedCommand()
 
 // COMMANDS
+
+/** "Generate thread name" (`channel.generateName`): its failure's tag, or null. */
+export class GenerateThreadName extends Command.Service<GenerateThreadName>()(
+	"hazel/chat/thread/GenerateName",
+	{ args: { channelId: ChannelId }, success: ChannelPageMessage },
+) {
+	static readonly layer = this.toLayer(
+		Effect.map(Effect.service(HazelRpc), (rpc) => ({ channelId }) => {
+			const failedWith = (error: { readonly _tag: string }) =>
+				Effect.succeed(
+					M.CompletedGenerateThreadName({ threadChannelId: channelId, failure: error._tag }),
+				)
+			return rpc("channel.generateName", { channelId }).pipe(
+				Effect.as(M.CompletedGenerateThreadName({ threadChannelId: channelId, failure: null })),
+				// Each failure by its tag; the toast words it (`nameFailureToast`).
+				Effect.catchTags({
+					ChannelNotFoundError: failedWith,
+					ThreadChannelNotFoundError: failedWith,
+					InvalidChannelRequestError: failedWith,
+					OriginalMessageNotFoundError: failedWith,
+					ThreadContextQueryError: failedWith,
+					AIProviderUnavailableError: failedWith,
+					AIRateLimitError: failedWith,
+					AIResponseParseError: failedWith,
+					ThreadNameUpdateError: failedWith,
+				}),
+				catchCommon(() =>
+					M.CompletedGenerateThreadName({ threadChannelId: channelId, failure: "Unexpected" }),
+				),
+			)
+		}),
+	)
+}
 
 /**
  * Clears the channel's notifications and resolves once the write has synced back, so the member row
@@ -166,7 +216,7 @@ export class ClearChannelNotifications extends Command.Service<ClearChannelNotif
 						Effect.succeed(M.FailedClear({ channelId, reason: "ChannelNotFound" })),
 					),
 					// BOUNDARY: best effort, like today: no toast, the machine retries after a backoff.
-					Effect.catch(() => Effect.succeed(M.FailedClear({ channelId, reason: "Other" }))),
+					catchCommon(() => M.FailedClear({ channelId, reason: "Other" })),
 				)
 		}),
 	)
@@ -264,23 +314,21 @@ export class CreateThread extends Command.Service<CreateThread>()("hazel/chat/ch
 		Effect.gen(function* () {
 			const data = yield* ClientData
 			const rpc = yield* HazelRpc
-			return (args) =>
-				data.actions.createThreadAction(args).pipe(
+			return (args) => {
+				const failed = (reason: string) =>
+					M.FailedCreateThread({ threadChannelId: args.threadChannelId, reason })
+				return data.actions.createThreadAction(args).pipe(
 					Effect.provideService(HazelRpc, rpc),
 					Effect.as(M.SucceededCreateThread({ threadChannelId: args.threadChannelId })),
-					// BOUNDARY: the optimistic thread rolls back; the toast words the failure by its tag.
-					Effect.catch((error) =>
-						Effect.succeed(
-							M.FailedCreateThread({
-								threadChannelId: args.threadChannelId,
-								reason:
-									typeof error === "object" && error !== null && "_tag" in error
-										? String(error._tag)
-										: "Unexpected",
-							}),
-						),
-					),
+					// The optimistic thread rolls back; the toast words the failure by its tag.
+					Effect.catchTags({
+						MessageNotFoundError: (error) => Effect.succeed(failed(error._tag)),
+						NestedThreadError: (error) => Effect.succeed(failed(error._tag)),
+						InvalidChannelRequestError: (error) => Effect.succeed(failed(error._tag)),
+					}),
+					catchCommon((reason) => failed(reason)),
 				)
+			}
 		}),
 	)
 }
@@ -350,6 +398,34 @@ export const ownUnread = (model: ChannelPageModel, userId: UserId) => {
 		hasNewSince(model.activity ?? null, model.readUpToMs, userId)
 	return (own?.notificationCount ?? 0) + (hasNew ? 1 : 0)
 }
+
+/** A part of the page that can hold an overlay open: the channel's list and composer, the thread's. */
+export const OverlaySource = {
+	list: "list",
+	composer: "composer",
+	threadList: "thread-list",
+	threadComposer: "thread-composer",
+} as const
+
+/**
+ * A dialog of the page holds the keyboard (today's `hasOpenDialog`): the viewer, or an overlay of
+ * the channel's list or composer, or of the open thread's. The page's keys wait, typing goes nowhere.
+ */
+export const hasOpenDialog = (model: ChannelPageModel): boolean =>
+	model.viewer !== null ||
+	model.overlays.some(
+		(source) =>
+			model.thread !== null ||
+			(source !== OverlaySource.threadList && source !== OverlaySource.threadComposer),
+	)
+
+/** `source` opened its overlay, or closed its last one. */
+export const withOverlay = (overlays: ReadonlyArray<string>, source: string, open: boolean) =>
+	open === overlays.includes(source)
+		? overlays
+		: open
+			? [...overlays, source]
+			: overlays.filter((each) => each !== source)
 
 /** The composer typing and the pickers' keys go to: the open thread's, else the channel's. */
 export const focusedComposerOf = (model: ChannelPageModel, channelId: ChannelId): ChannelId =>
@@ -460,9 +536,8 @@ const PageChannelHeader = Component.provide(ChannelHeader, (props) =>
 			const control = yield* MessageListControl
 			const events = yield* ChannelPageEvents
 			return channelHeaderLayer(data, rpc, {
-				jumpToMessage: (messageId) => {
-					Effect.runFork(control.send(props.channelId, { _tag: "JumpTo", messageId }))
-				},
+				// Run by the pins' Command, in the component's runtime.
+				jumpToMessage: (messageId) => control.send(props.channelId, { _tag: "JumpTo", messageId }),
 				pinsHotkey: events.events.pipe(
 					Stream.filter((event) => event._tag === "PinsHotkey"),
 					Stream.map(() => undefined),
@@ -488,6 +563,15 @@ const Def = Hazel.component({
 	props: ChannelPageProps,
 	model: ChannelPageModel,
 	message: ChannelPageMessage,
+	// The AI panel's "where the member is": this channel, by name once its row arrived.
+	reads: {
+		pageContext: {
+			owner: PageContext,
+			optional: true,
+			report: (model, props) =>
+				channelContext(props.orgSlug, { id: props.channelId, name: model.channel?.name ?? null }),
+		},
+	},
 })
 
 export const ChannelPageNoDeps = Def.make({
@@ -499,6 +583,8 @@ export const ChannelPageNoDeps = Def.make({
 		thread: null,
 		threadWidth: null,
 		viewer: null,
+		overlays: [],
+		namingThreadIds: [],
 	}),
 	update: {
 		UpdatedChannel: ($, { channel }) => $.evolve({ channel: () => channel }),
@@ -571,6 +657,17 @@ export const ChannelPageNoDeps = Def.make({
 							)
 						},
 						Left: () => $.model,
+						Picker: ({ channelId, open }) => {
+							const source =
+								channelId === $.props.channelId
+									? OverlaySource.composer
+									: channelId === $.model.thread?.threadChannelId
+										? OverlaySource.threadComposer
+										: null
+							return source === null
+								? $.model
+								: $.evolve({ overlays: (overlays) => withOverlay(overlays, source, open) })
+						},
 					}),
 				PinsHotkey: () => $.model,
 			}),
@@ -606,11 +703,36 @@ export const ChannelPageNoDeps = Def.make({
 							: { _tag: "AddFiles", files: input.files },
 				}),
 			),
+		// All media shows under Files, which goes back to the files list from there.
 		ChangedTab: ($, { id }) =>
 			id === $.props.tab
 				? $.model
 				: $.run(Navigate.make({ href: tabHref($.props, id), replace: false })),
-		ClosedThread: ($) => $.evolve({ thread: () => null }),
+		RequestedGenerateThreadName: ($, { threadChannelId }) =>
+			$.model.namingThreadIds.includes(threadChannelId)
+				? $.model
+				: $.evolve({ namingThreadIds: (ids) => [...ids, threadChannelId] }).run(
+						GenerateThreadName.make({ channelId: threadChannelId }),
+					),
+		CompletedGenerateThreadName: ($, { threadChannelId, failure }) => {
+			const settled = $.evolve({
+				namingThreadIds: (ids) => ids.filter((id) => id !== threadChannelId),
+			})
+			return failure === null ? settled : settled.run(nameFailureToast(failure))
+		},
+		// The thread's list and composer go with it, so do their overlays.
+		ClosedThread: ($) =>
+			$.evolve({
+				thread: () => null,
+				overlays: (overlays) =>
+					withOverlay(
+						withOverlay(overlays, OverlaySource.threadList, false),
+						OverlaySource.threadComposer,
+						false,
+					),
+			}),
+		ChangedOverlay: ($, { source, open }) =>
+			$.evolve({ overlays: (overlays) => withOverlay(overlays, source, open) }),
 		ResizedThread: ($, { width }) =>
 			$.evolve({ threadWidth: () => width }).run(SaveThreadWidth.make({ width })),
 		// A drag before the read answered wins over the stored width.
@@ -696,7 +818,7 @@ export const ChannelPageNoDeps = Def.make({
 	subscriptions: ({ props, model }) => {
 		const isMember = isMemberOf(model, props.userId)
 		const active = props.tab === "messages" && isMember !== false && !props.overlayOpen
-		const viewerOpen = model.viewer !== null
+		const dialogOpen = hasOpenDialog(model)
 		const host = <A>(use: (host: ChannelPageHost["Service"]) => Stream.Stream<A>) =>
 			Stream.unwrap(Effect.map(Effect.service(ChannelPageHost), use))
 		return [
@@ -740,7 +862,7 @@ export const ChannelPageNoDeps = Def.make({
 			),
 			Subscription.make(
 				"hotkeys",
-				[active, viewerOpen, JSON.stringify(props.keys)],
+				[active, dialogOpen, JSON.stringify(props.keys)],
 				([isActive, isDialogOpen]) =>
 					isActive
 						? host((found) =>
@@ -750,7 +872,7 @@ export const ChannelPageNoDeps = Def.make({
 							)
 						: Stream.empty,
 			),
-			Subscription.make("typing", [active && !viewerOpen], ([isActive]) =>
+			Subscription.make("typing", [active && !dialogOpen], ([isActive]) =>
 				isActive
 					? host((found) => found.typing.pipe(Stream.map((input) => M.Typed({ input }))))
 					: Stream.empty,
@@ -804,7 +926,11 @@ export const ChannelPageNoDeps = Def.make({
 										linkPreviewUrl: props.linkPreviewUrl,
 										nowMs: props.nowMs,
 									},
-									onEmit: { MarkedRead: () => M.MarkedRead() },
+									onEmit: {
+										MarkedRead: () => M.MarkedRead(),
+										ChangedOverlay: ({ open }) =>
+											M.ChangedOverlay({ source: OverlaySource.list, open }),
+									},
 								}),
 							),
 							h.stack.key("channel-composer").children(
@@ -885,8 +1011,17 @@ export const ChannelPageNoDeps = Def.make({
 								linkPreviewUrl: props.linkPreviewUrl,
 								nowMs: props.nowMs,
 								windowFocused: model.notifications.isFocused,
+								isNaming: model.namingThreadIds.includes(thread.threadChannelId),
 							},
-							onEmit: { RequestedClose: () => M.ClosedThread() },
+							onEmit: {
+								RequestedClose: () => M.ClosedThread(),
+								RequestedGenerateName: () =>
+									M.RequestedGenerateThreadName({
+										threadChannelId: thread.threadChannelId,
+									}),
+								ChangedOverlay: ({ open }) =>
+									M.ChangedOverlay({ source: OverlaySource.threadList, open }),
+							},
 						}),
 					)
 		).children(column)
@@ -907,6 +1042,7 @@ export const ChannelPage = Component.provide(ChannelPageNoDeps, (props) =>
 		PressPins.layer,
 		FindThreadId.layer,
 		CreateThread.layer,
+		GenerateThreadName.layer,
 		LoadThreadWidth.layer,
 		SaveThreadWidth.layer,
 		RunFileAction.layer,

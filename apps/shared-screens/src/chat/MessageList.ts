@@ -10,7 +10,7 @@ import { Subscription } from "@effect/ui"
 import { ChannelId, HtmlRenderId, MessageId, UserId } from "@hazel/schema"
 import { HtmlRender } from "@hazel/ui/extensions/HtmlRender"
 import { Content, Hazel, type IconName, type MessageAction } from "@hazel/ui/vocabulary/index"
-import { Match, Option, Schema } from "effect"
+import { Match, Option, Schema, Stream } from "effect"
 import { ShowToast } from "../app/requests"
 import { ProfileCard, type ProfilePerson, ProfilePresence } from "./components/ProfileCard"
 import { initialsOf, sinceLabel } from "./format"
@@ -66,6 +66,7 @@ import {
 	newCountOf,
 	type RowEntry,
 	rowWithCards,
+	rowWithoutThread,
 	toEntries,
 	displayNameOf,
 	messageRow,
@@ -107,6 +108,8 @@ export const MessageListProps = Schema.Struct({
 	nowMs: Schema.Finite,
 	/** A thread's list: its starter message (in the parent channel), drawn first with the reply count. */
 	starterId: Schema.optionalKey(Schema.NullOr(MessageId)),
+	/** Rows offer "Reply in thread" (the default); false in a thread, where no thread starts. */
+	threads: Schema.optionalKey(Schema.Boolean),
 })
 export type MessageListProps = typeof MessageListProps.Type
 
@@ -139,9 +142,14 @@ export const MessageListModel = Schema.Struct({
 	activity: Schema.optional(Schema.NullOr(Activity)),
 	/** The read position, once its query answered (`undefined` before). */
 	readUpToMs: Schema.optional(Schema.NullOr(Schema.Finite)),
-	/** The read position when the list opened, if anything was new: the "New" line and bar sit after it. */
-	sinceMs: Schema.NullOr(Schema.Finite),
-	sinceCaptured: Schema.Boolean,
+	/**
+	 * The "New" line: `Waiting` until the activity and read position answered, then `Captured` once
+	 * for the visit, with the read position it sits after (null when nothing was new or it was read).
+	 */
+	newLine: Schema.Union([
+		Schema.TaggedStruct("Waiting", {}),
+		Schema.TaggedStruct("Captured", { sinceMs: Schema.NullOr(Schema.Finite) }),
+	]),
 	/** "Jump" asked for the "New" line before it was loaded. */
 	jumpPending: Schema.Boolean,
 	entries: Schema.Array(EntrySchema),
@@ -159,10 +167,17 @@ export const MessageListModel = Schema.Struct({
 	/** The HTML render shown fullscreen. */
 	fullscreen: Schema.NullOr(Schema.Struct({ messageId: MessageId, renderId: HtmlRenderId })),
 	/**
-	 * A jump to a message outside the window (a pin, a reply's quote): first the history is paged back
-	 * to it (`located` false), then the window grows over it and the list scrolls once its row is in.
+	 * A jump to a message outside the window (a pin, a reply's quote): `Locating` while the history is
+	 * paged back to it, then `Located` while the window grows over it; the list centers the row once
+	 * it is in. Null when no jump is on its way; a later jump or a send replaces it, and an answer for
+	 * a replaced one moves nothing.
 	 */
-	jump: Schema.NullOr(Schema.Struct({ messageId: MessageId, located: Schema.Boolean })),
+	jump: Schema.NullOr(
+		Schema.Union([
+			Schema.TaggedStruct("Locating", { messageId: MessageId }),
+			Schema.TaggedStruct("Located", { messageId: MessageId }),
+		]),
+	),
 	/** The row a jump landed on, highlighted for a moment. */
 	highlight: Schema.NullOr(MessageId),
 	/** A thread's starter message (`starterId`), once its query answered. */
@@ -251,18 +266,29 @@ export const lookupsOf = (model: MessageListModel, userId: UserId): Lookups => (
 /** The window's entries again, after any of their inputs changed. */
 export const derive = (model: MessageListModel, userId: UserId): MessageListModel => {
 	if (model.messages === null) return model
-	const firstNewId = firstNewIdOf(model.messages, model.sinceMs, userId)
+	const firstNewId = firstNewIdOf(model.messages, sinceMsOf(model), userId)
 	const entries = toEntries(model.messages, lookupsOf(model, userId), model.entries, firstNewId)
 	const loadingOlder = model.loadingOlder && model.messages.length < model.limit && model.hasMore
 	return { ...model, entries, loadingOlder }
 }
+
+/** The read position the "New" line sits after, or null when there is none (yet). */
+export const sinceMsOf = (model: Pick<MessageListModel, "newLine">): number | null =>
+	model.newLine._tag === "Captured" ? model.newLine.sinceMs : null
+
+/** The "New" line read: it stays captured (a later activity doesn't bring it back), with no line. */
+const read = (model: MessageListModel): MessageListModel => ({
+	...model,
+	newLine: { _tag: "Captured", sinceMs: null },
+})
 
 /**
  * The read position the visit started from, once both its queries answered (today's
  * `new-messages.ts` `capture`): kept only when someone else wrote after it.
  */
 export const capture = (model: MessageListModel, userId: UserId): MessageListModel => {
-	if (model.sinceCaptured || model.activity === undefined || model.readUpToMs === undefined) return model
+	if (model.newLine._tag === "Captured" || model.activity === undefined || model.readUpToMs === undefined)
+		return model
 	const since = model.readUpToMs
 	const activity = model.activity
 	const isNew =
@@ -270,7 +296,7 @@ export const capture = (model: MessageListModel, userId: UserId): MessageListMod
 		activity !== null &&
 		activity.lastMessageAuthorId !== userId &&
 		activity.lastMessageAtMs > since
-	return { ...model, sinceCaptured: true, sinceMs: isNew ? since : null }
+	return { ...model, newLine: { _tag: "Captured", sinceMs: isNew ? since : null } }
 }
 
 /** A change set over the window: rows in `order`, upserts replacing, the rest kept. */
@@ -470,6 +496,10 @@ const notFoundToast = ShowToast.make({
 export const limitAround = (limit: number, newerCount: number): number =>
 	Math.max(limit, Math.ceil((newerCount + 1 + JUMP_MARGIN) / PAGE_SIZE) * PAGE_SIZE)
 
+/** One of the list's overlays is open: the reaction picker, a profile card, the action sheet, a render fullscreen. */
+export const overlayOpenOf = (model: MessageListModel): boolean =>
+	model.picker !== null || model.profile !== null || model.menu !== null || model.fullscreen !== null
+
 /** Whether the list shows `id` (a row of the window, or the thread's starter). */
 const shows = (model: MessageListModel, id: MessageId) =>
 	rowOf(model, id) !== undefined || model.starter?.id === id
@@ -485,7 +515,7 @@ const jumping = (model: MessageListModel, channelId: ChannelId, id: MessageId) =
 	shows(model, id)
 		? landing(model, id)
 		: {
-				model: { ...model, jump: { messageId: id, located: false } },
+				model: { ...model, jump: { _tag: "Locating" as const, messageId: id } },
 				commands: [LocateMessage.make({ channelId, messageId: id })] as const,
 			}
 
@@ -523,8 +553,7 @@ export const MessageList = Hazel.component({
 		threadNames: [],
 		threadMessages: [],
 		replyTargets: [],
-		sinceMs: null,
-		sinceCaptured: false,
+		newLine: { _tag: "Waiting" },
 		jumpPending: false,
 		entries: [],
 		nowMs: props.nowMs,
@@ -548,7 +577,7 @@ export const MessageList = Hazel.component({
 				$.props.userId,
 			)
 			// A located jump lands once its row is in.
-			if (next.jump !== null && next.jump.located && shows(next, next.jump.messageId)) {
+			if (next.jump?._tag === "Located" && shows(next, next.jump.messageId)) {
 				const landed = landing(next, next.jump.messageId)
 				return $.evolve(all(landed.model)).run(...landed.commands)
 			}
@@ -734,9 +763,7 @@ export const MessageList = Hazel.component({
 					)
 		},
 		PressedMarkRead: ($) =>
-			$.evolve(all(derive({ ...$.model, sinceMs: null }, $.props.userId))).emit(
-				MessageListEvents.MarkedRead(),
-			),
+			$.evolve(all(derive(read($.model), $.props.userId))).emit(MessageListEvents.MarkedRead()),
 		ReceivedControl: ($, { command }) =>
 			Match.valueTags(command, {
 				JumpTo: ({ messageId }) => {
@@ -744,18 +771,25 @@ export const MessageList = Hazel.component({
 					return $.evolve(all(jump.model)).run(...jump.commands)
 				},
 				Page: ({ direction }) => $.run(ScrollList.make({ to: direction })),
-				MarkRead: () => derive({ ...$.model, sinceMs: null }, $.props.userId),
-				ScrollToEnd: () => $.run(ScrollList.make({ to: "end" })),
+				MarkRead: () => derive(read($.model), $.props.userId),
+				// A send: the end is where the user is now, so a jump still on its way is dropped.
+				ScrollToEnd: () =>
+					$.evolve({ jump: () => null, jumpPending: () => false }).run(
+						ScrollList.make({ to: "end" }),
+					),
 			}),
 		LocatedJump: ($, { messageId, newerCount }) => {
-			if ($.model.jump?.messageId !== messageId) return $.model
+			if ($.model.jump?._tag !== "Locating" || $.model.jump.messageId !== messageId) return $.model
 			if (newerCount === null) return $.evolve({ jump: () => null }).run(notFoundToast)
 			if (shows($.model, messageId)) {
 				const landed = landing($.model, messageId)
 				return $.evolve(all(landed.model)).run(...landed.commands)
 			}
 			const limit = limitAround($.model.limit, newerCount)
-			const located = $.evolve({ jump: () => ({ messageId, located: true }), limit: () => limit })
+			const located = $.evolve({
+				jump: () => ({ _tag: "Located" as const, messageId }),
+				limit: () => limit,
+			})
 			return limit === $.model.limit
 				? located
 				: located.run(MoveWindow.make({ channelId: $.props.channelId, limit }))
@@ -780,6 +814,7 @@ export const MessageList = Hazel.component({
 		PressedRenderFullscreen: ($, { messageId, renderId }) =>
 			$.evolve({ fullscreen: () => ({ messageId, renderId }) }),
 		DismissedRenderFullscreen: ($) => $.evolve({ fullscreen: () => null }),
+		ChangedOverlay: ($, { open }) => $.emit(MessageListEvents.ChangedOverlay({ open })),
 		CompletedCommand: ($) => $.model,
 	},
 	subscriptions: ({ props, model }) => {
@@ -821,6 +856,9 @@ export const MessageList = Hazel.component({
 				activityStream(ChannelId.make(channelId)),
 			),
 			Subscription.make("clock", [], () => clockStream),
+			Subscription.make("overlay", [overlayOpenOf(model)], ([open]) =>
+				Stream.make(MessageListMessage.ChangedOverlay({ open })),
+			),
 			Subscription.make("control", [props.channelId], ([channelId]) =>
 				controlStream(ChannelId.make(channelId)),
 			),
@@ -862,9 +900,10 @@ export const MessageList = Hazel.component({
 		]
 	},
 	view: (h, model) => {
+		const offered = (row: Content.MessageRow) => (h.props.threads === false ? rowWithoutThread(row) : row)
 		/** The row with its unfurled links' cards before its own, as today's URL embeds come first. */
 		const rowData = (entry: RowEntry): Content.MessageRow => {
-			if (entry.previews.length === 0) return entry.row
+			if (entry.previews.length === 0) return offered(entry.row)
 			const origin = h.props.linkPreviewUrl
 			const cards = entry.previews.flatMap((request) => {
 				const result =
@@ -876,7 +915,7 @@ export const MessageList = Hazel.component({
 				const card = unfurlCardOf(request, result)
 				return card === undefined ? [] : [card]
 			})
-			return rowWithCards(entry, cards)
+			return offered(rowWithCards(entry, cards))
 		}
 
 		/** One HTML render's frame: its signed URL as the query has it. */
@@ -944,13 +983,14 @@ export const MessageList = Hazel.component({
 		const children = (item: Entry): ReadonlyArray<Child> =>
 			item._tag === "Row" ? [entry(item), ...renders(item)] : [entry(item)]
 
+		const sinceMs = sinceMsOf(model)
 		const fresh =
 			model.messages === null
 				? null
-				: newCountOf(model.messages, model.sinceMs, h.props.userId, hasOlder(model))
+				: newCountOf(model.messages, sinceMs, h.props.userId, hasOlder(model))
 		// HAZEL-GAP(list-new-messages-bar): today's bar is a primary band with two halves; nearest is a muted frame.
 		const bar =
-			fresh === null || model.sinceMs === null
+			fresh === null || sinceMs === null
 				? null
 				: h.frame.surface("muted").children(
 						h.stack
@@ -960,7 +1000,7 @@ export const MessageList = Hazel.component({
 								h.text
 									.role("label")
 									.children(
-										`${fresh.count}${fresh.isAtLeast ? "+" : ""} ${fresh.count === 1 && !fresh.isAtLeast ? "new message" : "new messages"} since ${sinceLabel(model.sinceMs, model.nowMs)}`,
+										`${fresh.count}${fresh.isAtLeast ? "+" : ""} ${fresh.count === 1 && !fresh.isAtLeast ? "new message" : "new messages"} since ${sinceLabel(sinceMs, model.nowMs)}`,
 									),
 								h.spacer,
 								h.button
@@ -985,7 +1025,7 @@ export const MessageList = Hazel.component({
 				: [
 						h.message
 							.key(starter.id)
-							.row(messageRow(starter, false, starterLookupsOf(model, h.props.userId)))
+							.row(offered(messageRow(starter, false, starterLookupsOf(model, h.props.userId))))
 							.highlighted(model.highlight === starter.id)
 							// As a row's, but no thread, reply or retry: the starter is sent and opened.
 							.on("pressReaction", ({ emoji }) =>
@@ -1047,7 +1087,7 @@ export const MessageList = Hazel.component({
 					h.frame
 						.surface("flush")
 						.children(
-							...(menuRow?.row.actions ?? [])
+							...((menuRow === undefined ? undefined : offered(menuRow.row).actions) ?? [])
 								.filter((action) => !SHEET_SKIPS.includes(action))
 								.map((action) =>
 									h.item

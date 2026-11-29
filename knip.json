@@ -42,15 +42,11 @@
 			// build scripts.
 			"entry": ["effect-ui/entry.ts", "effect-ui/live-entry.ts", "script/entry.ts", "scripts/**/*.ts"],
 			// `export-icons.ts` rasterizes through Xcode's `swift`, a system tool, not a package.
-			"ignoreBinaries": ["swift"],
-			// web-foldkit's Vite config (which this package's spreads) imports these, resolved here.
-			"ignoreDependencies": ["foldkit", "@foldkit/vite-plugin"]
+			"ignoreBinaries": ["swift"]
 		},
 		"packages/ui": {
 			// Codegen and stub scripts run by hand or from package scripts.
-			"entry": ["scripts/**/*.ts"],
-			// The parity gallery draws today's kit through web-foldkit's own foldkit (tsconfig paths).
-			"ignoreDependencies": ["foldkit"]
+			"entry": ["scripts/**/*.ts"]
 		},
 		"apps/raycast": {
 			// Raycast provides React to extensions at runtime.
@@ -58,16 +54,7 @@
 		},
 		"apps/web-foldkit": {
 			// `src/parity/pages/*.ts`: the parity harness's registry, loaded by `compare-pages.ts` from disk.
-			"entry": [
-				"alchemy.run.ts",
-				"src/main.ts",
-				"public/sw.js",
-				"scripts/*.ts",
-				"src/parity/pages/*.ts"
-			],
-			// @foldkit/devtools is loaded by @foldkit/vite-plugin's dev overlay; the oxlint plugin by
-			// path from the root .oxlintrc.json.
-			"ignoreDependencies": ["@foldkit/devtools", "@foldkit/oxlint-plugin"]
+			"entry": ["alchemy.run.ts", "public/sw.js", "scripts/*.ts", "src/parity/pages/*.ts"]
 		},
 		"bots/*": {
 			"entry": ["alchemy.run.ts"]

@@ -23,7 +23,14 @@ import { Effect, Layer, Match, Record, Redacted, Schema, Stream } from "effect"
 import { Navigate, OpenModal, ShowToast } from "../../../../app/requests"
 import { withData } from "../../../../app/live"
 import { Session } from "../../../../app/session"
-import { CommonReason, copyOf, errorToast, reasonOf, successToast } from "../../../../modals/feedback"
+import {
+	catchCommon,
+	CommonReason,
+	copyOf,
+	errorToast,
+	reasonOf,
+	successToast,
+} from "../../../../modals/feedback"
 import { modalServices } from "../../../../modals/services"
 import { makeCustomerActions } from "../../../data/actions"
 import { formatCount, formatDate, formatDateTime, formatRelative } from "../../../data/format"
@@ -147,7 +154,6 @@ export const SourceDetailMessage = UiSchema.TaggedEnum({
 
 	PressedDataSources: {},
 	PressedOpenDashboard: {},
-	PressedDocs: {},
 	PressedSyncNow: { connectionId: CustomerConnectionId },
 	SucceededSyncNow: { connectionId: CustomerConnectionId },
 	FailedSyncNow: { connectionId: CustomerConnectionId, reason: SyncFailure },
@@ -303,9 +309,7 @@ export class SyncNow extends Command.Service<SyncNow>()("hazel/sourceDetail/Sync
 								Effect.succeed(M.FailedSyncNow({ connectionId, reason: "ComingSoon" })),
 						}),
 						// BOUNDARY: the rest reads as its common reason.
-						Effect.catchCause((cause) =>
-							Effect.succeed(M.FailedSyncNow({ connectionId, reason: reasonOf(cause) })),
-						),
+						catchCommon((reason) => M.FailedSyncNow({ connectionId, reason })),
 					),
 		),
 	)
@@ -335,9 +339,7 @@ export class Disconnect extends Command.Service<Disconnect>()("hazel/sourceDetai
 							Effect.succeed(M.FailedDisconnect({ reason: "NotFound" })),
 						),
 						// BOUNDARY: the rest reads as its common reason.
-						Effect.catchCause((cause) =>
-							Effect.succeed(M.FailedDisconnect({ reason: reasonOf(cause) })),
-						),
+						catchCommon((reason) => M.FailedDisconnect({ reason })),
 					),
 		),
 	)
@@ -406,9 +408,7 @@ export class SaveMetricUnit extends Command.Service<SaveMetricUnit>()("hazel/sou
 						Effect.succeed(M.FailedSaveUnit({ reason: "NotFound" })),
 					),
 					// BOUNDARY: the rest reads as its common reason.
-					Effect.catchCause((cause) =>
-						Effect.succeed(M.FailedSaveUnit({ reason: reasonOf(cause) })),
-					),
+					catchCommon((reason) => M.FailedSaveUnit({ reason })),
 				)
 		}),
 	)
@@ -433,11 +433,7 @@ export class GrantImpersonator extends Command.Service<GrantImpersonator>()(
 						),
 					),
 					// BOUNDARY: the rest reads as its common reason.
-					Effect.catchCause((cause) =>
-						Effect.succeed(
-							M.FailedImpersonatorAction({ userId: args.userId, reason: reasonOf(cause) }),
-						),
-					),
+					catchCommon((reason) => M.FailedImpersonatorAction({ userId: args.userId, reason })),
 				)
 		}),
 	)
@@ -457,11 +453,7 @@ export class RevokeImpersonator extends Command.Service<RevokeImpersonator>()(
 				run(revokeImpersonatorAction(args)).pipe(
 					Effect.as(M.SucceededImpersonatorAction({ userId: args.userId })),
 					// BOUNDARY: every failure reads as its common reason.
-					Effect.catchCause((cause) =>
-						Effect.succeed(
-							M.FailedImpersonatorAction({ userId: args.userId, reason: reasonOf(cause) }),
-						),
-					),
+					catchCommon((reason) => M.FailedImpersonatorAction({ userId: args.userId, reason })),
 				)
 		}),
 	)
@@ -469,11 +461,25 @@ export class RevokeImpersonator extends Command.Service<RevokeImpersonator>()(
 
 // UPDATE
 
+/**
+ * What history saves. The "Update keys" dialog goes: the keys typed in it never reach
+ * `history.state`. After Back no request is running any more.
+ */
+export const restoreSourceDetail = (model: SourceDetailModel): SourceDetailModel => ({
+	...model,
+	keysForm: null,
+	syncing: [],
+	isDisconnecting: false,
+	isSavingSettings: false,
+	pendingGrants: [],
+})
+
 const SourceDetailDef = Hazel.component({
 	name: "SourceDetailPage",
 	props: SourceDetailProps,
 	model: SourceDetailModel,
 	message: SourceDetailMessage,
+	restore: restoreSourceDetail,
 })
 
 type H = Parameters<Parameters<typeof SourceDetailDef.make>[0]["view"]>[0]
@@ -566,7 +572,6 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 				? $.model
 				: navigateOut($, `/${$.props.session.orgSlug}/customers/settings/sources`),
 		PressedOpenDashboard: ($) => navigateOut($, providerOf($.props.provider).dashboardHref),
-		PressedDocs: ($) => navigateOut($, providerOf($.props.provider).docsHref),
 		PressedSyncNow: ($, { connectionId }) => {
 			const organizationId = $.props.session.organization?.id
 			if (organizationId === undefined || $.model.syncing.includes(connectionId)) return $.model
@@ -1630,10 +1635,8 @@ const notConnectedCard = (h: H, connection: ConnectionRow | undefined, isAdmin: 
 			.density("cozy")
 			.children(
 				isAdmin ? connectButton(h, provider, connection, M.PressedConnect()) : null,
-				h.link
-					.label(`${descriptor.name} docs`)
-					.href(descriptor.docsHref)
-					.on("press", M.PressedDocs()),
+				// Another origin: the link opens it in a new tab, leaving Hazel's (and its settings) alone.
+				h.link.label(`${descriptor.name} docs`).href(descriptor.docsHref),
 			),
 	)
 }

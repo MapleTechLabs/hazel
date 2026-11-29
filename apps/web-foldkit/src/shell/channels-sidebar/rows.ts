@@ -117,16 +117,6 @@ export const SyncedChannel = Schema.Struct({
 	provider: Schema.Literals(["discord", "slack"]),
 })
 export type SyncedChannel = typeof SyncedChannel.Type
-export type SyncProvider = SyncedChannel["provider"]
-
-/** The first provider each channel syncs to (a channel linked to both shows one mark). */
-export const syncProviderByChannel = (
-	synced: ReadonlyArray<SyncedChannel>,
-): ReadonlyMap<string, SyncProvider> => {
-	const result = new Map<string, SyncProvider>()
-	for (const row of synced) if (!result.has(row.channelId)) result.set(row.channelId, row.provider)
-	return result
-}
 
 export const DiscoverableChannel = Schema.Struct({
 	id: ChannelId,
@@ -144,36 +134,6 @@ export const UnreadChannel = Schema.Struct({
 	mutedUntilMs: Schema.NullOr(Schema.Finite),
 })
 export type UnreadChannel = typeof UnreadChannel.Type
-
-/** `useSharedChannels`: partner orgs per channel that is mounted in an active Connect conversation. */
-export const partnerOrgsByChannel = (
-	mounts: ReadonlyArray<ConnectMount>,
-	orgs: ReadonlyArray<PartnerOrg>,
-	currentOrgId: OrganizationId | null,
-): ReadonlyMap<string, ReadonlyArray<PartnerOrg>> => {
-	const result = new Map<string, Array<PartnerOrg>>()
-	if (currentOrgId === null) return result
-	const sharedChannelIds = getSharedChannelIds(
-		mounts.map((mount) => ({ ...mount, deletedAt: mount.isDeleted ? new Date(0) : null })),
-	)
-	const orgById = new Map(orgs.map((org) => [org.id, org]))
-	const byConversation = new Map<string, Array<ConnectMount>>()
-	for (const mount of mounts) {
-		if (!sharedChannelIds.has(mount.channelId)) continue
-		byConversation.set(mount.conversationId, [...(byConversation.get(mount.conversationId) ?? []), mount])
-	}
-	for (const mount of mounts) {
-		if (!sharedChannelIds.has(mount.channelId) || mount.organizationId !== currentOrgId) continue
-		const partners: Array<PartnerOrg> = []
-		for (const other of byConversation.get(mount.conversationId) ?? []) {
-			if (other.organizationId === currentOrgId) continue
-			const org = orgById.get(other.organizationId)
-			if (org && !partners.some((partner) => partner.id === org.id)) partners.push(org)
-		}
-		if (partners.length > 0) result.set(mount.channelId, partners)
-	}
-	return result
-}
 
 /** The user's own notification settings for a section (`notification_overrides`). */
 export const SectionSetting = Schema.Struct({

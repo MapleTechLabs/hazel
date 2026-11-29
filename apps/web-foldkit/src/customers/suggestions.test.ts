@@ -8,7 +8,7 @@ import {
 	SUGGESTIONS,
 	UNSEEN_SUGGESTION,
 } from "../test/fixtures/customers-suggestions"
-import { originOf } from "./channels"
+import { originOf } from "@hazel/shared-screens/customers/data/channels"
 import {
 	EMPTY_SUGGESTIONS,
 	hideSuggestion,

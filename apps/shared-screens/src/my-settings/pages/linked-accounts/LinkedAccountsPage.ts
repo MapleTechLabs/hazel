@@ -67,6 +67,12 @@ export const UnlinkFailure = Schema.Union([
 export type UnlinkFailure = typeof UnlinkFailure.Type
 
 export const LinkedAccountsMessage = UiSchema.TaggedEnum({
+	/** Back from the provider's OAuth with its callback's query (`OAuthCallback`). */
+	ReturnedFromOAuth: {
+		connectionStatus: Schema.String,
+		provider: Schema.String,
+		errorCode: Schema.NullOr(Schema.String),
+	},
 	UpdatedConnections: { connections: AccountConnections },
 	PressedLink: { provider: LinkedProvider },
 	SucceededGetOAuthUrl: { url: Schema.String },
@@ -316,12 +322,13 @@ const failure = ($: Dollar, title: string, copy: ErrorCopy) =>
 	$.set(idle($)).run(ShowToast.make({ toast: errorToast({ title, description: copy.description }) }))
 
 export const LinkedAccountsPageNoDeps = LinkedAccountsDef.make({
-	init: ($) => {
-		const model: LinkedAccountsModel = { connections: { discord: null, slack: null }, link: Link.Idle() }
-		const navigation = callbackNavigation($.props.callback, $.props.href)
-		return navigation === null ? model : $.set(model).run(navigation)
-	},
+	init: () => ({ connections: { discord: null, slack: null }, link: Link.Idle() }),
 	update: {
+		// At mount, or a later redirect onto the open page (only its query changed).
+		ReturnedFromOAuth: ($, callback) => {
+			const navigation = callbackNavigation(callback, $.props.href)
+			return navigation === null ? $.model : $.run(navigation)
+		},
 		UpdatedConnections: ($, { connections }) => $.evolve({ connections }),
 		PressedLink: ($, { provider }) => {
 			const orgId = $.props.session.organization?.id
@@ -374,7 +381,22 @@ export const LinkedAccountsPageNoDeps = LinkedAccountsDef.make({
 	subscriptions: ({ props }) => {
 		const organizationId = props.session.organization?.id ?? null
 		const userId = props.session.user?.id ?? null
+		const { connectionStatus, provider, errorCode } = props.callback
 		return [
+			connectionStatus === null || provider === null
+				? null
+				: Subscription.make(
+						"oauthCallback",
+						[connectionStatus, provider, errorCode],
+						([status, from, code]) =>
+							Stream.make(
+								M.ReturnedFromOAuth({
+									connectionStatus: status,
+									provider: from,
+									errorCode: code,
+								}),
+							),
+					),
 			Subscription.make("accountConnections", [organizationId, userId], ([orgId, id]) =>
 				orgId === null || id === null ? Stream.empty : accountConnectionsOf(orgId, id),
 			),

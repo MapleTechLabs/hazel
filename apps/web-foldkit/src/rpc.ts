@@ -30,19 +30,3 @@ export class HazelApiClient extends Context.Service<HazelApiClient, Effect.Succe
 export const HazelApiClientLive = Layer.effect(HazelApiClient, makeApiClient).pipe(
 	Layer.provide(CustomFetchLive),
 )
-
-/** The app's `resources`: what every Command and Subscription may use. */
-export type Resources =
-	| HazelRpc
-	| HazelApiClient
-	| MessageWindows
-	| HazelAuthClient
-	// Provided by `entry.ts`: building the sinks touches audio, which tests importing this module lack.
-	| NotificationSinks
-
-export const ResourcesLive = Layer.mergeAll(
-	HazelRpcLive,
-	HazelApiClientLive,
-	MessageWindowsLive,
-	HazelAuthClientLive,
-)

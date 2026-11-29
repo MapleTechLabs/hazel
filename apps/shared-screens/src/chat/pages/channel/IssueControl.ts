@@ -15,6 +15,7 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
+import { catchCommon } from "../../../modals/feedback"
 import {
 	isFiltered,
 	type IssueChange,
@@ -68,16 +69,6 @@ export const IssueControlModel = Schema.Struct({
 })
 export type IssueControlModel = typeof IssueControlModel.Type
 
-const failureOf = (tag: string | undefined): IssueFailure =>
-	tag === "CustomersNotFoundError"
-		? "NotFound"
-		: tag === "CustomersInvalidRequestError"
-			? "InvalidRequest"
-			: "Other"
-
-const tagOf = (error: unknown) =>
-	typeof error === "object" && error !== null && "_tag" in error ? String(error._tag) : undefined
-
 /** A status or assignee change: the synced row changes at once, then the RPC. */
 export class UpdateThreadIssue extends Command.Service<UpdateThreadIssue>()("hazel/chat/thread/UpdateIssue", {
 	args: {
@@ -101,10 +92,14 @@ export class UpdateThreadIssue extends Command.Service<UpdateThreadIssue>()("haz
 				return issues.updateIssueAction({ organizationId, issueId, actor, change }).pipe(
 					Effect.provideService(HazelRpc, rpc),
 					Effect.as(IssueControlMessage.SucceededUpdate()),
-					// BOUNDARY: the optimistic row rolls back; the toast says which of three it was.
-					Effect.catch((error) =>
-						Effect.succeed(IssueControlMessage.FailedUpdate({ reason: failureOf(tagOf(error)) })),
-					),
+					// The optimistic row rolls back; the toast says which of three it was.
+					Effect.catchTags({
+						CustomersNotFoundError: () =>
+							Effect.succeed(IssueControlMessage.FailedUpdate({ reason: "NotFound" })),
+						CustomersInvalidRequestError: () =>
+							Effect.succeed(IssueControlMessage.FailedUpdate({ reason: "InvalidRequest" })),
+					}),
+					catchCommon(() => IssueControlMessage.FailedUpdate({ reason: "Other" })),
 				)
 			}
 		}),
@@ -125,10 +120,14 @@ export class CreateThreadIssue extends Command.Service<CreateThreadIssue>()("haz
 				issues.createIssueFromMessageAction(args).pipe(
 					Effect.provideService(HazelRpc, rpc),
 					Effect.as(IssueControlMessage.SucceededCreate()),
-					// BOUNDARY: nothing changed locally; the toast says why.
-					Effect.catch((error) =>
-						Effect.succeed(IssueControlMessage.FailedCreate({ reason: failureOf(tagOf(error)) })),
-					),
+					// Nothing changed locally; the toast says why.
+					Effect.catchTags({
+						CustomersNotFoundError: () =>
+							Effect.succeed(IssueControlMessage.FailedCreate({ reason: "NotFound" })),
+						CustomersInvalidRequestError: () =>
+							Effect.succeed(IssueControlMessage.FailedCreate({ reason: "InvalidRequest" })),
+					}),
+					catchCommon(() => IssueControlMessage.FailedCreate({ reason: "Other" })),
 				)
 		}),
 	)

@@ -1,5 +1,5 @@
 // Owned by lane A1 (`docs/hazel-ui.md`, "Phase 2: lanes").
-import { ditherInitial } from "../../../../../../apps/web-foldkit/src/ui/dither-avatar.ts"
+import { ditherInitial } from "../../dither-seed.ts"
 import type { AvatarPresence, AvatarSize } from "../../../vocabulary/options.ts"
 import { glyph } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"

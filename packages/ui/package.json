@@ -16,7 +16,6 @@
 		"test:channel-shift": "bun scripts/test-channel-shift.ts",
 		"ui:generate": "bun scripts/generate.ts",
 		"ui:check": "bun scripts/generate.ts --check",
-		"gallery:shots": "bun scripts/shoot.ts",
 		"gallery:dev": "vite --config src/gallery/vite.config.ts",
 		"test:web": "bun scripts/test-web.ts",
 		"verify:A1": "bun run typecheck && vitest run src/web src/conformance && bun scripts/test-web.ts --lane A1",

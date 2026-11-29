@@ -20,6 +20,8 @@ import { rememberLastOrganization } from "../data/last-organization"
 import { saveKeybindingOverrides } from "../keybindings"
 import { saveSoundSettings, SoundSettings } from "../notification-sound"
 import { applyBadge, Badge } from "../platform/badge"
+import { SendHeartbeat, SendPresenceUpdate } from "../platform/presence/update"
+import { MarkNotificationRead, MarkOrganizationRead } from "../shell/notifications"
 import { HazelAuthClient } from "../auth/client"
 import { HazelRpc } from "../rpc"
 import type { CurrentUser } from "../session"
@@ -98,6 +100,11 @@ export const Reload = Command.make("Reload", { args: {} }, () =>
 /** A full page load of `href`, as after sign-out so every cache starts over. */
 export const LoadExternal = Command.make("LoadExternal", { args: { href: Schema.String } }, ({ href }) =>
 	silent(Effect.sync(() => window.location.assign(href))),
+)
+
+/** Another site, in a new tab, so the app (and any unsaved form) stays where it is. */
+export const OpenExternal = Command.make("OpenExternal", { args: { href: Schema.String } }, ({ href }) =>
+	silent(Effect.sync(() => void window.open(href, "_blank", "noopener"))),
 )
 
 /**
@@ -200,6 +207,61 @@ export class FetchCurrentUser extends Command.Service<FetchCurrentUser>()("shell
 	)
 }
 
+const CREATE_DM_TIMEOUT = Duration.seconds(20)
+
+/** `channel.createDm` for a single DM with `userId`. */
+export class CreateDm extends Command.Service<CreateDm>()("shell/CreateDm", {
+	args: { organizationId: OrganizationId, orgSlug: Schema.String, userId: UserId, name: Schema.String },
+	success: AppMessage,
+}) {
+	static readonly layer = this.toLayer(
+		Effect.map(
+			Effect.service(HazelRpc),
+			(rpc) =>
+				({ organizationId, orgSlug, userId, name }) =>
+					rpc("channel.createDm", {
+						organizationId,
+						participantIds: [userId],
+						type: "single",
+					}).pipe(
+						// The loading toast and one-at-a-time guard wait on this: a hung request must end.
+						Effect.timeout(CREATE_DM_TIMEOUT),
+						Effect.map((result) =>
+							AppMessage.SucceededCreateDm({
+								organizationId,
+								orgSlug,
+								userId,
+								channelId: result.data.id,
+								name,
+							}),
+						),
+						Effect.catchTags({
+							DmChannelAlreadyExistsError: () =>
+								Effect.succeed(
+									AppMessage.FailedCreateDm({
+										organizationId,
+										userId,
+										reason: "AlreadyExists",
+									}),
+								),
+							// Only single DMs with one member are asked for; a rejected shape is a bug here.
+							InvalidChannelRequestError: () =>
+								Effect.succeed(
+									AppMessage.FailedCreateDm({
+										organizationId,
+										userId,
+										reason: "Unexpected",
+									}),
+								),
+						}),
+						catchCommon((reason) =>
+							AppMessage.FailedCreateDm({ organizationId, userId, reason }),
+						),
+					),
+		),
+	)
+}
+
 /** Native pages' requests, each sent on the bus to the shell's `ReceivedAppRequest`. */
 const appRequests = appRequestsLayer((request) => publish({ _tag: "AppRequest", request }))
 
@@ -208,5 +270,10 @@ export const commandsLayer = Layer.mergeAll(
 	CheckSession.layer,
 	SignOut.layer,
 	FetchCurrentUser.layer,
+	CreateDm.layer,
+	MarkNotificationRead.layer,
+	MarkOrganizationRead.layer,
+	SendPresenceUpdate.layer,
+	SendHeartbeat.layer,
 	appRequests,
 )

@@ -1,18 +1,8 @@
 {
-	"no-arbitrary-radius": {
-		"apps/web-foldkit/src/core/components/ui/choice-box.styles.ts": 2,
-		"apps/web-foldkit/src/core/components/ui/dropdown.styles.ts": 1
-	},
+	"no-arbitrary-radius": {},
 	"no-arbitrary-text-size": {},
-	"no-kit-styles-in-pages": {
-		"apps/web-foldkit/src/overlay/toaster.ts": 1
-	},
-	"no-palette-color": {
-		"apps/web-foldkit/src/page/onboarding/timezone/globe.ts": 2
-	},
+	"no-palette-color": {},
 	"no-raw-color": {},
-	"no-raw-control": {},
-	"no-raw-heading": {},
 	"no-raw-shadow": {},
 	"no-transition-all": {},
 	"no-unknown-color": {}

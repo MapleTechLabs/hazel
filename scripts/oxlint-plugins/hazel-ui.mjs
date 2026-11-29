@@ -1,7 +1,7 @@
 /**
- * Kit-first and token rules for the web app (`apps/web-foldkit/src`), after Maple's `ui-kit-rules`
- * and `design-rules`. Pages compose the kit (`src/ui`) instead of rebuilding controls from raw
- * elements or the kit's style exports, and every value comes from a token. See
+ * Token rules for the web app's own class strings (`apps/web-foldkit/src`: the frame, the core
+ * styles), after Maple's `design-rules`: every colour, type size, radius and shadow comes from a
+ * token. Pages draw with the `hazel` vocabulary, whose styles are the recipes in `packages/ui`. See
  * `apps/web-foldkit/DESIGN-RULES.md`.
  *
  * Every rule is ratcheted by `ui-kit-baseline.json`: a file listed there may keep the count it had
@@ -101,70 +101,6 @@ const ratcheted = (name, { description, message, collect }) => ({
 			},
 		}
 	},
-})
-
-// ---------------------------------------------------------------------------------------------
-// Build from the kit
-// ---------------------------------------------------------------------------------------------
-
-/** Raw element → the kit call that replaces it. */
-const CONTROLS = {
-	button: "`button` (ui/button) for an action, `link` (ui/link) for navigation, or `ariaButton` (ui/button) for a target that draws its own look",
-	input: "`textField` / `input` (ui/text-field, ui/input), `searchField`, `checkbox`, `switchControl` or `radioGroup`",
-	textarea: "`textarea` (ui/textarea)",
-	select: "the `Select` component (ui/select)",
-	label: "`label` (ui/field), or `textField`, which labels its own input",
-	dialog: "the `Modal` component with `dialog` (ui/modal, ui/dialog)",
-}
-
-const HEADINGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"])
-
-/** `h.button(...)`: the Foldkit builder is always `h`. */
-const builderElement = (node) =>
-	node.callee.type === "MemberExpression" &&
-	!node.callee.computed &&
-	node.callee.object.type === "Identifier" &&
-	node.callee.object.name === "h" &&
-	node.callee.property.type === "Identifier"
-		? node.callee.property.name
-		: undefined
-
-const noRawControl = ratcheted("no-raw-control", {
-	description: "Pages build controls from the kit, not raw elements.",
-	message:
-		"`h.{{element}}` rebuilds a kit control. Use {{replacement}}. If the kit lacks the variant you need, add it to the kit component and use it here.",
-	collect: (_context, push) => ({
-		CallExpression(node) {
-			const element = builderElement(node)
-			if (element !== undefined && Object.hasOwn(CONTROLS, element))
-				push(node, { element, replacement: CONTROLS[element] })
-		},
-	}),
-})
-
-const noRawHeading = ratcheted("no-raw-heading", {
-	description: "Headings come from the kit's heading components.",
-	message:
-		"`h.{{element}}` is a hand-styled heading. Use `heading` (ui/heading: display, title, section, subsection), `cardTitle`, `dialogTitle` or `sectionHeaderHeading`; a new heading style is a new `heading` variant.",
-	collect: (_context, push) => ({
-		CallExpression(node) {
-			const element = builderElement(node)
-			if (element !== undefined && HEADINGS.has(element)) push(node, { element })
-		},
-	}),
-})
-
-const noKitStylesInPages = ratcheted("no-kit-styles-in-pages", {
-	description: "Pages call kit components instead of rebuilding them from their styles.",
-	message:
-		"`{{source}}` is a kit component's styling. Call its wrapper in src/ui instead; if the wrapper lacks an option you need, add it there.",
-	collect: (_context, push) => ({
-		ImportDeclaration(node) {
-			const source = node.source.value
-			if (typeof source === "string" && /(^~|\/core)\/components\/ui\/.+\.styles$/.test(source))
-				push(node, { source })
-		},
-	}),
 })
 
 // ---------------------------------------------------------------------------------------------
@@ -281,11 +217,8 @@ const noTransitionAll = ratcheted("no-transition-all", {
 export const RULES = {
 	"no-arbitrary-radius": noArbitraryRadius,
 	"no-arbitrary-text-size": noArbitraryTextSize,
-	"no-kit-styles-in-pages": noKitStylesInPages,
 	"no-palette-color": noPaletteColor,
 	"no-raw-color": noRawColor,
-	"no-raw-control": noRawControl,
-	"no-raw-heading": noRawHeading,
 	"no-raw-shadow": noRawShadow,
 	"no-transition-all": noTransitionAll,
 	"no-unknown-color": noUnknownColor,

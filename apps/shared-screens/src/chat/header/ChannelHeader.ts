@@ -432,7 +432,7 @@ export const channelHeaderLayer = (
 	data: ClientData["Service"],
 	rpc: HazelRpc["Service"],
 	page: {
-		readonly jumpToMessage: (messageId: MessageId) => void
+		readonly jumpToMessage: (messageId: MessageId) => Effect.Effect<void>
 		readonly pinsHotkey: Stream.Stream<void>
 	},
 ) =>

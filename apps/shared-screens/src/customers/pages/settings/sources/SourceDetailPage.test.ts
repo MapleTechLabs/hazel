@@ -5,12 +5,14 @@ import { Scene } from "@effect/ui/testing"
 import { DEFAULT_CONNECTION_CONFIG } from "@hazel/customer-integrations"
 import { EMPTY_SYNC_STATS } from "@hazel/domain/customers"
 import { CustomerConnectionId } from "@hazel/schema"
-import { describe, test } from "vitest"
+import { TextField } from "@hazel/ui/vocabulary/index"
+import { describe, expect, test } from "vitest"
 import { OpenModal, ShowToast } from "../../../../app/requests"
 import { ada, byProp, organizationId, session, subscriptionKey } from "../../../../modals/test-support"
 import type { ConnectionRow } from "../../../settings/sources/rows"
 import {
 	Disconnect,
+	restoreSourceDetail,
 	SaveSettings,
 	SourceDetailMessage as M,
 	SourceDetailPageNoDeps,
@@ -155,5 +157,48 @@ describe("Source detail", () => {
 					},
 				}),
 			)
+	})
+})
+
+describe("Source detail, leaving it", () => {
+	test("the docs link carries its href, so it opens in a new tab, not in Hazel's", () => {
+		const s = open("stripe")
+		const docs = s.get(byProp("link", "label", "Stripe docs"))
+		expect(docs.props?.["href"]).toBe("https://docs.stripe.com/keys#limit-access")
+		expect("handlers" in docs ? docs.handlers : {}).not.toHaveProperty("press")
+	})
+
+	test("history never keeps the keys typed in Update keys", () => {
+		const typedKey = TextField.set(TextField.empty, "rk_live_secret")
+		const saved = {
+			connections: [clerk],
+			syncRuns: null,
+			members: [],
+			syncing: [clerk.id],
+			historyFilter: "all" as const,
+			keysForm: {
+				connectionId: clerk.id,
+				apiKey: typedKey,
+				webhookSecret: typedKey,
+				isPending: true,
+				failure: null,
+			},
+			isDisconnectOpen: false,
+			isDisconnecting: true,
+			settingsDraft: null,
+			settingsListInputs: {},
+			isSavingSettings: true,
+			unitMetrics: null,
+			unitDrafts: {},
+			impersonators: [],
+			impersonations: [],
+			pendingGrants: [],
+		}
+		expect(restoreSourceDetail(saved)).toMatchObject({
+			keysForm: null,
+			syncing: [],
+			isDisconnecting: false,
+			isSavingSettings: false,
+		})
 	})
 })

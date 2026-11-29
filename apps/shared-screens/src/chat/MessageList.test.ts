@@ -18,7 +18,14 @@ import {
 } from "./live"
 import { ShowToast } from "../app/requests"
 import { Component } from "@effect/ui"
-import { limitAround, MessageList, MessageListEvents, MessageListMessage } from "./MessageList"
+import {
+	limitAround,
+	MessageList,
+	MessageListEvents,
+	MessageListMessage,
+	overlayOpenOf,
+	sinceMsOf,
+} from "./MessageList"
 import { EmojiPicker, EmojiPickerEvents } from "./pickers/EmojiPicker"
 import { answerRowLookups } from "./row-lookups.testing"
 import { noRichParts } from "./rich/embeds"
@@ -324,17 +331,17 @@ describe("MessageList", () => {
 			s.send(MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page })).send(
 				MessageListMessage.UpdatedReadPosition({ readUpToMs: NOW - 2.5 * MINUTE }),
 			)
-			assert.isNull(s.model.sinceMs)
+			assert.isNull(sinceMsOf(s.model))
 			s.send(
 				MessageListMessage.UpdatedActivity({
 					activity: { lastMessageAtMs: NOW, lastMessageAuthorId: grace },
 				}),
 			)
-			assert.strictEqual(s.model.sinceMs, NOW - 2.5 * MINUTE)
+			assert.strictEqual(sinceMsOf(s.model), NOW - 2.5 * MINUTE)
 			assert.isTrue(s.model.entries.some((entry) => entry._tag === "Unread"))
 			// Reading moves the position; the line stays for the visit.
 			s.send(MessageListMessage.UpdatedReadPosition({ readUpToMs: NOW }))
-			assert.strictEqual(s.model.sinceMs, NOW - 2.5 * MINUTE)
+			assert.strictEqual(sinceMsOf(s.model), NOW - 2.5 * MINUTE)
 			s.send(MessageListMessage.PressedJumpToUnread()).expectExact(ScrollToRow)
 			assert.deepStrictEqual(s.pending[0]?.command.args, { key: "unread" })
 			s.resolve(ScrollToRow, MessageListMessage.CompletedCommand())
@@ -351,7 +358,7 @@ describe("MessageList", () => {
 					activity: { lastMessageAtMs: NOW, lastMessageAuthorId: ada },
 				}),
 			)
-			assert.isNull(s.model.sinceMs)
+			assert.isNull(sinceMsOf(s.model))
 		}),
 	)
 
@@ -590,4 +597,102 @@ describe("MessageList", () => {
 			s.send(MessageListMessage.PressedMarkRead()).emitted(MessageListEvents.MarkedRead())
 		}),
 	)
+
+	it.effect("a send drops a jump still on its way, so its late answer scrolls nowhere", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(MessageList, props)
+			const page = window(PAGE_SIZE)
+			s.send(MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }))
+			const target = id(500)
+			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "JumpTo", messageId: target } }))
+			s.expectExact(LocateMessage.make({ channelId, messageId: target })).keepPending(LocateMessage)
+			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "ScrollToEnd" } }))
+			s.expectHas(ScrollList.make({ to: "end" }))
+			assert.isNull(s.model.jump)
+			s.resolve(ScrollList, MessageListMessage.CompletedCommand())
+			s.resolve(LocateMessage, MessageListMessage.LocatedJump({ messageId: target, newerCount: 120 }))
+			s.expectNone()
+			// No window move, no scroll: the list stays at its end.
+			assert.strictEqual(s.model.limit, PAGE_SIZE)
+		}),
+	)
+
+	it.effect("a later jump replaces one still on its way; the first's answer moves nothing", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(MessageList, props)
+			const page = window(PAGE_SIZE)
+			s.send(MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }))
+			const first = id(500)
+			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "JumpTo", messageId: first } }))
+			s.expectExact(LocateMessage.make({ channelId, messageId: first })).keepPending(LocateMessage)
+			// The user picks a shown message meanwhile: it lands at once.
+			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "JumpTo", messageId: id(3) } }))
+			s.expectHas(ScrollToRow.make({ key: id(3), center: true }))
+			assert.isNull(s.model.jump)
+			s.resolve(ScrollToRow, MessageListMessage.CompletedCommand())
+			s.resolve(EndHighlight, MessageListMessage.EndedHighlight({ messageId: id(3) }))
+			s.resolve(LocateMessage, MessageListMessage.LocatedJump({ messageId: first, newerCount: 120 }))
+			s.expectNone()
+			assert.strictEqual(s.model.limit, PAGE_SIZE)
+			// Its row arriving later (the window moved for another reason) scrolls nowhere either.
+			const grown = [...page, message(500, grace, NOW - 200 * MINUTE)]
+			s.send(MessageListMessage.UpdatedMessages({ order: grown.map((m) => m.id), upserts: grown }))
+			s.expectNone()
+			assert.isNull(s.model.highlight)
+		}),
+	)
+
+	it.effect("a located answer that arrives twice locates once", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(MessageList, props)
+			const page = window(PAGE_SIZE)
+			s.send(MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }))
+			const target = id(500)
+			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "JumpTo", messageId: target } }))
+			s.resolve(LocateMessage, MessageListMessage.LocatedJump({ messageId: target, newerCount: 120 }))
+			assert.deepStrictEqual(s.model.jump, { _tag: "Located", messageId: target })
+			s.resolve(MoveWindow, MessageListMessage.CompletedCommand())
+			s.send(MessageListMessage.LocatedJump({ messageId: target, newerCount: 400 }))
+			s.expectNone()
+			assert.strictEqual(s.model.limit, limitAround(PAGE_SIZE, 120))
+		}),
+	)
+
+	it.effect("an overlay opening or closing tells the page", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(MessageList, props)
+			const page = window(1)
+			s.send(MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }))
+			assert.isFalse(overlayOpenOf(s.model))
+			s.send(MessageListMessage.LongPressedMessage({ id: id(1) }))
+			assert.isTrue(overlayOpenOf(s.model))
+			s.send(MessageListMessage.DismissedMenu())
+			s.send(MessageListMessage.PressedMention({ id: id(1), userId: grace, run: 0 }))
+			assert.isTrue(overlayOpenOf(s.model))
+			s.send(MessageListMessage.ChangedOverlay({ open: true })).emitted(
+				MessageListEvents.ChangedOverlay({ open: true }),
+			)
+		}),
+	)
+
+	it('a thread\'s list offers no "Reply in thread", on its rows nor in their sheet', () => {
+		const page = window(1)
+		const start = (threads: boolean) =>
+			answerRowLookups(Scene.start(MessageList, { ...props, threads }))
+				.subscription(
+					`messages:"${channelId}"`,
+					MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }),
+				)
+				.fire(Locator.tag("hz:message"), "longPress", {})
+		const actions = (s: ReturnType<typeof start>) =>
+			(s.get(Locator.tag("hz:message")).props?.["row"] as { actions?: ReadonlyArray<string> })
+				.actions ?? []
+		const sheet = (s: ReturnType<typeof start>) =>
+			s.all(Locator.tag("hz:item")).map((item) => item.props?.["title"])
+		assert.include(actions(start(true)), "thread")
+		assert.include(sheet(start(true)), "Reply in thread")
+		assert.notInclude(actions(start(false)), "thread")
+		assert.notInclude(sheet(start(false)), "Reply in thread")
+		assert.include(actions(start(false)), "reply")
+	})
 })

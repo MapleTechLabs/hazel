@@ -1,0 +1,40 @@
+{
+	"about": "A flow's Back and Continue row pinned to its scroll area's bottom edge (`pinned`, `p4-onboarding-sticky-nav`).",
+	"root": {
+		"tag": "stack",
+		"children": [
+			{
+				"tag": "text",
+				"children": ["The step's content"]
+			},
+			{
+				"tag": "stack",
+				"props": {
+					"axis": "horizontal",
+					"align": "center",
+					"pinned": true
+				},
+				"children": [
+					{
+						"tag": "button",
+						"props": {
+							"label": "← Back",
+							"variant": "secondary"
+						}
+					},
+					{ "tag": "spacer" },
+					{
+						"tag": "button",
+						"props": {
+							"label": "Continue →"
+						}
+					}
+				]
+			}
+		]
+	},
+	"frame": "sidebar",
+	"pending": {
+		"ios": "S1"
+	}
+}

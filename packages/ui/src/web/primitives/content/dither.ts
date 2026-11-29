@@ -2,7 +2,7 @@
  * Today's seeded fallback (`avatar-seed-tint`): `ui/dither-avatar.ts`'s Bayer-dithered ramp between two
  * tones of a hue picked from the name, drawn behind the initial. The hue, path and grain are the app's.
  */
-import { ditherHue, ditherPath } from "../../../../../../apps/web-foldkit/src/ui/dither-avatar.ts"
+import { ditherHue, ditherPath } from "../../dither-seed.ts"
 import { flag } from "../define.ts"
 
 /**

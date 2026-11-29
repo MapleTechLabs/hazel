@@ -37,12 +37,16 @@ export interface NavigationOptions<Msg> {
 	readonly isLoading?: boolean
 }
 
-/** Back at the start, Continue at the end; both wait while the step's request runs. */
+/**
+ * Back at the start, Continue at the end; both wait while the step's request runs. On a long step
+ * the row stays at the window's bottom (`pinned`).
+ */
 export const StepNavigation = <Msg>(h: Hazel.H<Msg>, options: NavigationOptions<Msg>) => {
 	const isLoading = options.isLoading ?? false
 	return h.stack
 		.axis("horizontal")
 		.align("center")
+		.pinned()
 		.children(
 			options.onBack === null
 				? null

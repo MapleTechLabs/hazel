@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { Schema } from "effect"
 import { describe, expect, test } from "vitest"
-import { PageOutMessage } from "../page/out-message"
-import { callsOf, namesOf, shellBoot, shellBootReturn } from "../test/root-fixtures"
+import { AppRequest } from "@hazel/shared-screens/app/requests"
+import { callsOf, namesOf, shellBoot, shellBootReturn, contextOf } from "../test/root-fixtures"
 import {
 	defaultCustomization,
 	defaultThemePreference,
 	ThemeCustomization,
 	type ThemePreference,
 } from "../theme"
-import { hostContextOf, update } from "./logic"
+import { update } from "./logic"
 import { AppMessage } from "./message"
 
 /** The shell owns the theme: it applies it at boot, follows the system, and persists a choice. */
@@ -23,13 +23,11 @@ const ocean = Schema.decodeSync(ThemeCustomization)({
 const boot = (themePreference: ThemePreference = defaultThemePreference()) =>
 	shellBootReturn("/sign-in", { themePreference })
 
-/** A page or the palette asked for `preference` (through the Foldkit host). */
+/** A page or the palette asked for `preference`. */
 const requestTheme = (preference: ThemePreference) =>
 	update(
 		shellBoot("/sign-in"),
-		AppMessage.ReceivedHostOut({
-			out: { _tag: "Page", outMessage: PageOutMessage.RequestedTheme({ preference }) },
-		}),
+		AppMessage.ReceivedAppRequest({ request: AppRequest.SetTheme({ preference }) }),
 	)
 
 describe("root theme", () => {
@@ -39,7 +37,7 @@ describe("root theme", () => {
 			name: "ApplyTheme",
 			args: { resolved: "dark", customization: ocean },
 		})
-		const context = hostContextOf(booted.model)
+		const context = contextOf(booted.model)
 		expect({ ...context.themePreference, resolved: context.resolvedTheme }).toEqual({
 			mode: "dark",
 			customization: ocean,
@@ -52,14 +50,14 @@ describe("root theme", () => {
 		expect(callsOf(following.commands)).toEqual([
 			{ name: "ApplyTheme", args: { resolved: "dark", customization: defaultCustomization() } },
 		])
-		expect(hostContextOf(following.model).resolvedTheme).toBe("dark")
+		expect(contextOf(following.model).resolvedTheme).toBe("dark")
 
 		const fixed = update(
 			boot({ mode: "light", customization: ocean }).model,
 			AppMessage.ChangedSystemTheme({ theme: "dark" }),
 		)
 		expect(fixed.commands).toEqual([])
-		expect(hostContextOf(fixed.model).resolvedTheme).toBe("light")
+		expect(contextOf(fixed.model).resolvedTheme).toBe("light")
 	})
 
 	test("RequestedTheme applies, persists and shares the choice", () => {
@@ -69,7 +67,7 @@ describe("root theme", () => {
 			{ name: "ApplyTheme", args: { resolved: "dark", customization: ocean } },
 			{ name: "SaveThemePreference", args: { preference } },
 		])
-		const context = hostContextOf(result.model)
+		const context = contextOf(result.model)
 		expect({ ...context.themePreference, resolved: context.resolvedTheme }).toEqual({
 			...preference,
 			resolved: "dark",

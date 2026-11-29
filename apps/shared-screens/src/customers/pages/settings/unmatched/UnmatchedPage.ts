@@ -17,16 +17,16 @@ import {
 	OrganizationId,
 } from "@hazel/schema"
 import { type BadgeTone, type Content, Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Layer, Match, Result, Schema, Stream } from "effect"
+import { Effect, Layer, Match, Predicate, Result, Schema, Stream } from "effect"
 import { Navigate, ShowToast } from "../../../../app/requests"
 import { withData } from "../../../../app/live"
 import { Session } from "../../../../app/session"
 import {
+	catchCommon,
 	CommonReason,
 	commonCopy,
 	copyOf,
 	errorToast,
-	reasonOf,
 	successToast,
 } from "../../../../modals/feedback"
 import { modalServices } from "../../../../modals/services"
@@ -89,7 +89,12 @@ export const UnmatchedModel = Schema.Struct({
 	rules: Rules,
 	/** Open records on the server, less the ones resolved here since. */
 	openCount: Schema.Int,
-	/** The list a "Load more" is fetching. */
+	/**
+	 * Bumped by every full (re)load; each records request carries the one it was asked under, so an
+	 * answer from before a Retry never lands on the lists that Retry reset.
+	 */
+	generation: Schema.Int,
+	/** The list a "Load more" is fetching, in the current generation. */
 	loadingMore: Schema.NullOr(RecordStatus),
 	/** Live accounts: suggestions and the link search; null until the query answers. */
 	accounts: Schema.NullOr(Schema.Array(AccountRow)),
@@ -121,6 +126,7 @@ export const UnmatchedMessage = UiSchema.TaggedEnum({
 	UpdatedAccounts: { accounts: Schema.Array(AccountRow) },
 
 	SucceededFetchRecords: {
+		generation: Schema.Int,
 		status: RecordStatus,
 		/** A "Load more" page, appended; otherwise the first page. */
 		isMore: Schema.Boolean,
@@ -128,7 +134,12 @@ export const UnmatchedMessage = UiSchema.TaggedEnum({
 		nextCursor: Schema.NullOr(Schema.String),
 		openCount: Schema.Int,
 	},
-	FailedFetchRecords: { status: RecordStatus, isMore: Schema.Boolean, reason: CommonReason },
+	FailedFetchRecords: {
+		generation: Schema.Int,
+		status: RecordStatus,
+		isMore: Schema.Boolean,
+		reason: CommonReason,
+	},
 	SucceededFetchIgnoreRules: { rules: Schema.Array(IgnoreRuleRow) },
 	FailedFetchIgnoreRules: { reason: CommonReason },
 	PressedRetry: {},
@@ -188,19 +199,17 @@ const resultOf = <A, E, R>(
 	effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<Result.Result<A, RecordActionFailure>, never, R> =>
 	effect.pipe(
-		Effect.map((answer) => Result.succeed(answer)),
-		Effect.catchCause((cause) => {
-			const tag = Cause.squash(cause)
-			const failure = Match.value(
-				typeof tag === "object" && tag !== null && "_tag" in tag ? String(tag._tag) : undefined,
-			).pipe(
-				Match.when("CustomersNotFoundError", (): RecordActionFailure => "NotFound"),
-				Match.when("CustomersInvalidRequestError", (): RecordActionFailure => "Invalid"),
-				// BOUNDARY: the rest reads as its common reason.
-				Match.orElse(() => reasonOf(cause)),
-			)
-			return Effect.succeed(Result.fail(failure))
-		}),
+		Effect.map((answer): Result.Result<A, RecordActionFailure> => Result.succeed(answer)),
+		Effect.catchIf(
+			(error) => Predicate.isTagged(error, "CustomersNotFoundError"),
+			() => Effect.succeed(Result.fail<RecordActionFailure>("NotFound")),
+		),
+		Effect.catchIf(
+			(error) => Predicate.isTagged(error, "CustomersInvalidRequestError"),
+			() => Effect.succeed(Result.fail<RecordActionFailure>("Invalid")),
+		),
+		// The rest reads as its common reason; a defect is logged.
+		catchCommon((reason) => Result.fail<RecordActionFailure>(reason)),
 	)
 
 const rpcCall = <A, E>(call: (rpc: HazelRpc["Service"]) => Effect.Effect<A, E, never>) =>
@@ -208,11 +217,16 @@ const rpcCall = <A, E>(call: (rpc: HazelRpc["Service"]) => Effect.Effect<A, E, n
 
 /** A page of open or ignored records; `cursor` null is the first page. */
 export class FetchRecords extends Command.Service<FetchRecords>()("hazel/unmatched/FetchRecords", {
-	args: { organizationId: OrganizationId, status: RecordStatus, cursor: Schema.NullOr(Schema.String) },
+	args: {
+		organizationId: OrganizationId,
+		generation: Schema.Int,
+		status: RecordStatus,
+		cursor: Schema.NullOr(Schema.String),
+	},
 	success: UnmatchedMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(modalServices, ({ run }) => ({ organizationId, status, cursor }) => {
+		Effect.map(modalServices, ({ run }) => ({ organizationId, generation, status, cursor }) => {
 			const request = { organizationId, status, limit: PAGE_SIZE }
 			return run(
 				rpcCall((rpc) =>
@@ -221,6 +235,7 @@ export class FetchRecords extends Command.Service<FetchRecords>()("hazel/unmatch
 			).pipe(
 				Effect.map((page) =>
 					M.SucceededFetchRecords({
+						generation,
 						status,
 						isMore: cursor !== null,
 						items: page.items.map(toRecordRow),
@@ -229,10 +244,8 @@ export class FetchRecords extends Command.Service<FetchRecords>()("hazel/unmatch
 					}),
 				),
 				// BOUNDARY: a failed page reads as its common reason.
-				Effect.catchCause((cause) =>
-					Effect.succeed(
-						M.FailedFetchRecords({ status, isMore: cursor !== null, reason: reasonOf(cause) }),
-					),
+				catchCommon((reason) =>
+					M.FailedFetchRecords({ generation, status, isMore: cursor !== null, reason }),
 				),
 			)
 		}),
@@ -256,9 +269,7 @@ export class FetchIgnoreRules extends Command.Service<FetchIgnoreRules>()(
 							M.SucceededFetchIgnoreRules({ rules: items.map(toIgnoreRuleRow) }),
 						),
 						// BOUNDARY: a failed list reads as its common reason.
-						Effect.catchCause((cause) =>
-							Effect.succeed(M.FailedFetchIgnoreRules({ reason: reasonOf(cause) })),
-						),
+						catchCommon((reason) => M.FailedFetchIgnoreRules({ reason })),
 					),
 		),
 	)
@@ -461,9 +472,7 @@ export class DeleteIgnoreRule extends Command.Service<DeleteIgnoreRule>()(
 							Effect.succeed(M.SucceededDeleteRule({ ruleId })),
 						),
 						// BOUNDARY: the rest reads as its common reason.
-						Effect.catchCause((cause) =>
-							Effect.succeed(M.FailedDeleteRule({ ruleId, reason: reasonOf(cause) })),
-						),
+						catchCommon((reason) => M.FailedDeleteRule({ ruleId, reason })),
 					),
 		),
 	)
@@ -500,6 +509,7 @@ const init = (): UnmatchedModel => ({
 	ignored: idle,
 	rules: idle,
 	openCount: 0,
+	generation: 0,
 	loadingMore: null,
 	accounts: null,
 	selected: [],
@@ -509,19 +519,21 @@ const init = (): UnmatchedModel => ({
 	linkSearch: null,
 })
 
-const fetchAll = ($: Update, organizationId: OrganizationId | null): Step =>
-	organizationId === null
-		? $.model
-		: $.evolve({
-				open: () => loading,
-				ignored: () => loading,
-				rules: () => loading,
-				loadingMore: () => null,
-				resolvedSincePage: () => 0,
-			})
-				.run(FetchRecords.make({ organizationId, status: "open", cursor: null }))
-				.run(FetchRecords.make({ organizationId, status: "ignored", cursor: null }))
-				.run(FetchIgnoreRules.make({ organizationId }))
+const fetchAll = ($: Update, organizationId: OrganizationId | null): Step => {
+	if (organizationId === null) return $.model
+	const generation = $.model.generation + 1
+	return $.evolve({
+		open: () => loading,
+		ignored: () => loading,
+		rules: () => loading,
+		generation: () => generation,
+		loadingMore: () => null,
+		resolvedSincePage: () => 0,
+	})
+		.run(FetchRecords.make({ organizationId, generation, status: "open", cursor: null }))
+		.run(FetchRecords.make({ organizationId, generation, status: "ignored", cursor: null }))
+		.run(FetchIgnoreRules.make({ organizationId }))
+}
 
 const listOf = (model: UnmatchedModel, status: RecordStatus): Records =>
 	status === "open" ? model.open : model.ignored
@@ -560,6 +572,19 @@ const receivedPage = (
 	}
 }
 
+/**
+ * An answer the page still waits for: asked in this generation, and, for "Load more", while that
+ * list's "Load more" runs (a first page only while the list loads).
+ */
+const isCurrentFetch = (
+	model: UnmatchedModel,
+	fetch: Readonly<{ generation: number; status: RecordStatus; isMore: boolean }>,
+): boolean =>
+	fetch.generation === model.generation &&
+	(fetch.isMore
+		? model.loadingMore === fetch.status && listOf(model, fetch.status)._tag === "Loaded"
+		: listOf(model, fetch.status)._tag === "Loading")
+
 const loadMore = ($: Update, status: RecordStatus): Step => {
 	const { model } = $
 	const organizationId = adminOrganizationOf($.props.session)
@@ -573,7 +598,14 @@ const loadMore = ($: Update, status: RecordStatus): Step => {
 	return $.evolve({
 		loadingMore: () => status,
 		resolvedSincePage: (count) => (status === "open" ? 0 : count),
-	}).run(FetchRecords.make({ organizationId, status, cursor: String(Math.max(0, Number(cursor) - shift)) }))
+	}).run(
+		FetchRecords.make({
+			organizationId,
+			generation: model.generation,
+			status,
+			cursor: String(Math.max(0, Number(cursor) - shift)),
+		}),
+	)
 }
 
 /** Takes a record off the open list at once (an ignored one moves to the ignored list). */
@@ -718,18 +750,26 @@ export const UnmatchedPageNoDeps = UnmatchedDef.make({
 			$.model.open._tag === "Idle" && isAdmin ? fetchAll($, organizationId) : $.model,
 		UpdatedAccounts: ($, { accounts }) => $.evolve({ accounts }),
 
-		SucceededFetchRecords: ($, { status, isMore, items, nextCursor, openCount }) =>
-			$.set({
-				...withList($.model, status, receivedPage($.model, status, { isMore, items, nextCursor })),
-				openCount: Math.max(0, openCount - $.model.inFlight.length),
-				loadingMore: isMore && $.model.loadingMore === status ? null : $.model.loadingMore,
-			}),
-		FailedFetchRecords: ($, { status, isMore, reason }) =>
-			isMore
-				? $.evolve({ loadingMore: () => null }).run(
-						ShowToast.make({ toast: errorToast(commonCopy(reason)) }),
-					)
-				: $.set(withList($.model, status, { _tag: "Failed", reason })),
+		SucceededFetchRecords: ($, { generation, status, isMore, items, nextCursor, openCount }) =>
+			isCurrentFetch($.model, { generation, status, isMore })
+				? $.set({
+						...withList(
+							$.model,
+							status,
+							receivedPage($.model, status, { isMore, items, nextCursor }),
+						),
+						openCount: Math.max(0, openCount - $.model.inFlight.length),
+						loadingMore: isMore ? null : $.model.loadingMore,
+					})
+				: $.model,
+		FailedFetchRecords: ($, { generation, status, isMore, reason }) =>
+			!isCurrentFetch($.model, { generation, status, isMore })
+				? $.model
+				: isMore
+					? $.evolve({ loadingMore: () => null }).run(
+							ShowToast.make({ toast: errorToast(commonCopy(reason)) }),
+						)
+					: $.set(withList($.model, status, { _tag: "Failed", reason })),
 		SucceededFetchIgnoreRules: ($, { rules }) =>
 			$.evolve({ rules: () => ({ _tag: "Loaded", data: rules }) }),
 		FailedFetchIgnoreRules: ($, { reason }) => $.evolve({ rules: () => ({ _tag: "Failed", reason }) }),

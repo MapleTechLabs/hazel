@@ -23,7 +23,7 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
 8. Motion (2026-11-26): C3 gains a motion layer (`MOTION.md`): named keyframes and motions as tokens,
    `recipe.motion` uses per trigger (enter, exit, counts, pop, loop), transition curves, and Reduce
    Motion as today's instant rule. Codegen writes the web CSS and `HazelTheme.Motion`; renderers only
-   mark when (`src/web/motion.ts`). Checked against today by `bun scripts/test-motion.ts`.
+   mark when (`src/web/motion.ts`). (It was checked against the Foldkit kit's motion until the kit left the repo.)
 9. Phase 4 contract wave (proposed 2026-11-27, awaiting the user): the patterns the remaining web
    pages need (`docs/hazel-ui-phase4.md`, "Pattern gaps"), written into `spec.ts`, `options.ts`,
    `content.ts` and `src/style/schema.ts` with declared recipes, stubs and `pending` fixtures. 19 new

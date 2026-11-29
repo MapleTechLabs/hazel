@@ -1,5 +1,5 @@
 import { Effect, Option, Queue, Schema, Stream } from "effect"
-import { Dom } from "foldkit"
+import { streamFromEvent, streamFromEventFilterMap } from "~/lib/dom-streams"
 import { ACTIVITY_THROTTLE_MS } from "./model"
 
 /**
@@ -10,7 +10,6 @@ import { ACTIVITY_THROTTLE_MS } from "./model"
 const CHANNEL_NAME = "hazel:presence-activity"
 const STORAGE_KEY = "hazel:presence-activity:last"
 // One id per tab for the page lifetime; module evaluation runs once per tab, outside any update.
-// oxlint-disable-next-line foldkit/no-impure-call-at-decision-time
 const tabId = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}`
 
 const ActivityEnvelope = Schema.Struct({
@@ -54,14 +53,14 @@ const ACTIVITY_EVENTS = ["mousemove", "keydown", "scroll", "click", "touchstart"
 export const localActivity: Stream.Stream<number> = Stream.suspend(() => {
 	let lastEmittedMs = Number.NEGATIVE_INFINITY
 	const inputs = ACTIVITY_EVENTS.map((type) =>
-		Dom.streamFromEvent({
+		streamFromEvent({
 			target: window,
 			type,
 			mapEvent: () => undefined,
 			options: { passive: true },
 		}),
 	)
-	const visible = Dom.streamFromEventFilterMap({
+	const visible = streamFromEventFilterMap({
 		target: document,
 		type: "visibilitychange",
 		filterMapEvent: () =>
@@ -94,7 +93,7 @@ export const remoteActivity: Stream.Stream<number> = Stream.suspend(() =>
 					(channel) => Effect.sync(() => channel.close()),
 				).pipe(Effect.flatMap(() => Effect.never)),
 			)
-		: Dom.streamFromEventFilterMap({
+		: streamFromEventFilterMap({
 				target: window,
 				type: "storage",
 				filterMapEvent: (event) =>

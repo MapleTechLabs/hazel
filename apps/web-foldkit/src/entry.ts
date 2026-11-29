@@ -24,7 +24,6 @@ import { installChannelPrefetch } from "./core/db/channel-prefetch"
 import { localCacheHost } from "./core/db/local-cache-host"
 import { loadKeybindingOverrides } from "./keybindings"
 import { loadSoundSettings } from "./notification-sound"
-import { loadPages } from "./page/registry"
 import { HazelRpcLive } from "./rpc"
 import { HazelAuthClientLive } from "./auth/client"
 import { App, type Boot } from "./root/app"
@@ -32,7 +31,7 @@ import { commandsLayer } from "./root/commands"
 import { AppRoutes } from "./root/routes"
 import { loadIsCreateChannelHintDismissed } from "./root/hints"
 import { loadThemePreference, resolveSystemTheme } from "./theme"
-import { MOBILE_QUERY } from "./ui/viewport"
+import { MOBILE_QUERY } from "./root/viewport"
 
 /** Read before the first render, so a stored theme, the viewport or a dismissed hint never flash. */
 const boot: Effect.Effect<Boot> = Effect.all({
@@ -78,20 +77,14 @@ const start = () => {
 		),
 		Layer.provide(services),
 	)
-	// The kit visuals converted from Foldkit widen the view's requirements to `any`; every service
+	// The pages' lazy chunks widen the view's requirements to `any` (`Component.lazy`); every service
 	// the tree needs is provided above.
 	Layer.launch(main as Layer.Layer<never>).pipe(Effect.runFork)
 }
 
 // The desktop app has no API cookie: its requests carry its own session as a bearer.
 if (desktopAuthClient !== null) setSessionBearerProvider(desktopSessionBearer)
-// The dev server loads every page area first, so a page's own chunk never shows its placeholder.
-if (import.meta.env.DEV)
-	loadPages().then(start, (error: unknown) => {
-		console.error("[dev] a page area did not load; reload to try again", error)
-		document.getElementById("app")!.textContent = "A page area did not load. Reload to try again."
-	})
-else start()
+start()
 // The last screen, drawn by `index.html` before this script loaded, until the app draws its own;
 // and this screen, for the next load. The native apps draw no `index.html`.
 if (localCacheHost() === undefined) {

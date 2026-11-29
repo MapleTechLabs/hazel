@@ -91,6 +91,17 @@ describe("hz:link", () => {
 		expect(button.tagName).toBe("BUTTON")
 		expect(button.textContent).toBe("Learn more")
 	})
+
+	it("opens another origin's href in a new tab; the app's own stay in it", () => {
+		const { node, set } = mount("link", { label: "Stripe docs", href: "https://docs.stripe.com" })
+		const external = part<HTMLAnchorElement>(node, "control")
+		expect(external.getAttribute("target")).toBe("_blank")
+		expect(external.getAttribute("rel")).toBe("noopener noreferrer")
+		set("href", "/hazel/customers/settings/sources")
+		const own = part<HTMLAnchorElement>(node, "control")
+		expect(own.hasAttribute("target")).toBe(false)
+		expect(own.hasAttribute("rel")).toBe(false)
+	})
 })
 
 describe("hz:toggle", () => {

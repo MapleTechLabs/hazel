@@ -117,6 +117,9 @@ export const tags = {
 			// class (a desk's key hint bar, `pk0-web-only`).
 			wrap: flag,
 			regularOnly: flag,
+			// Phase 4 (`p4-onboarding-sticky-nav`): the row sticks to its scroll area's bottom edge while
+			// the content scrolls under it, on the page's ground (a flow's Back and Continue).
+			pinned: flag,
 			// Phase 4 (`p4-page-gutter`): a page's gutter inside the stack.
 			inset: option(O.StackInset, "none"),
 		},

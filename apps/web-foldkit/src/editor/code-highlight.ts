@@ -55,7 +55,3 @@ export const codeLeaves = (code: string, language: string | null): ReadonlyArray
 	if (!grammar || code === "") return [{ text: code, tokenTypes: null }]
 	return Prism.tokenize(code, grammar).flatMap((token) => flatten(token, []))
 }
-
-/** The legacy leaf class: `token` plus each token type once, in nesting order. */
-export const codeLeafClassName = (leaf: CodeLeaf): string =>
-	leaf.tokenTypes === null ? "" : ["token", ...new Set(leaf.tokenTypes)].join(" ")

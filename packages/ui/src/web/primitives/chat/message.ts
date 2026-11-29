@@ -6,7 +6,7 @@
  */
 import type { MenuGroups, MessageRow } from "../../../vocabulary/content.ts"
 import type { IconName, MessageAction } from "../../../vocabulary/options.ts"
-import { ditherInitial } from "../../../../../../apps/web-foldkit/src/ui/dither-avatar.ts"
+import { ditherInitial } from "../../dither-seed.ts"
 import { mark } from "../../motion.ts"
 import { ditherLayer } from "../content/dither.ts"
 import { ensureStyles as ensureContentStyles } from "../content/styles.ts"

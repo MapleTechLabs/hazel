@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Rewrites scripts/oxlint-plugins/ui-kit-baseline.json: the per-file counts the kit-first and token
+ * Rewrites scripts/oxlint-plugins/ui-kit-baseline.json: the per-file counts the token
  * lint rules (scripts/oxlint-plugins/hazel-ui.mjs) still tolerate. Run it after fixing violations;
  * lint reports a file whose count dropped until the baseline follows.
  *
@@ -18,11 +18,8 @@ const allowIncrease = process.argv.includes("--allow-increase")
 const RULES = [
 	"no-arbitrary-radius",
 	"no-arbitrary-text-size",
-	"no-kit-styles-in-pages",
 	"no-palette-color",
 	"no-raw-color",
-	"no-raw-control",
-	"no-raw-heading",
 	"no-raw-shadow",
 	"no-transition-all",
 	"no-unknown-color",

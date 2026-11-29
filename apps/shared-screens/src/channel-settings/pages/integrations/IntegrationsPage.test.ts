@@ -3,6 +3,7 @@
 import { Component } from "@effect/ui"
 import { Locator, Scene } from "@effect/ui/testing"
 import { ChannelWebhookId, RssSubscriptionId } from "@hazel/schema"
+import { TextField } from "@hazel/ui/vocabulary/index"
 import { describe, expect, test } from "vitest"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { byProp, channelId, orgId, session } from "../../test-support"
@@ -15,6 +16,7 @@ import {
 	ListRss,
 	ListWebhooks,
 	ReadApiUrl,
+	restoreChannelIntegrations,
 	RunProviderAction,
 	RunRowAction,
 	WaitForConfirmReset,
@@ -212,5 +214,37 @@ describe("channel settings integrations", () => {
 				M.SucceededRowAction({ kind: "webhook", rowId: deploys.id, title: "Webhook deleted" }),
 			)
 			.expectExact(toast("success", "Webhook deleted"), ListWebhooks.make({ channelId, version: 2 }))
+	})
+})
+
+describe("history", () => {
+	test("Back lists again at init's versions, reloads GitHub, and never keeps a created token", () => {
+		const idle = { action: "Idle" as const, confirmVersion: 0, createdToken: null }
+		const saved = {
+			apiUrl: API,
+			isGitHubConnected: true,
+			webhooks: { version: 4, rows: [deploys], failure: null },
+			rss: { version: 3, rows: [], failure: null },
+			github: { version: 2, rows: [], failure: null },
+			togglingRowIds: [],
+			remove: { _tag: "Closed" as const },
+			providers: { openstatus: { ...idle, createdToken: "tok_open" }, railway: idle },
+			createForm: {
+				isExpanded: true,
+				name: TextField.empty,
+				nameTouched: false,
+				description: TextField.empty,
+				avatarUrl: TextField.empty,
+				phase: { _tag: "Created" as const, token: "whk_secret", webhookUrl: `${API}/webhooks/1` },
+			},
+		}
+		const restored = restoreChannelIntegrations(saved)
+		// `init` asks for both lists at version 1, and GitHub's once its connection is known again.
+		expect(restored.webhooks).toEqual({ version: 1, rows: [deploys], failure: null })
+		expect(restored.rss.version).toBe(1)
+		expect(restored.isGitHubConnected).toBe(false)
+		expect(restored.github.version).toBe(0)
+		expect(restored.createForm.phase).toEqual({ _tag: "Editing" })
+		expect(restored.providers.openstatus.createdToken).toBeNull()
 	})
 })

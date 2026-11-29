@@ -144,6 +144,8 @@ export const ChannelComposerMessage = UiSchema.TaggedEnum({
 	RequestedCloseEmojiPicker: {},
 	PickedGifPickerGif: { url: Schema.String },
 	RequestedCloseGifPicker: {},
+	/** Whether the emoji or GIF picker is open, on each change: the page's keys wait meanwhile. */
+	ChangedPickerOpen: { open: Schema.Boolean },
 	ChangedCommandField: { name: Schema.String, payload: TextField.ChangePayload },
 	PressedExecuteCommand: {},
 	PressedCancelCommand: {},
@@ -866,6 +868,8 @@ export const ChannelComposerNoDeps = Hazel.component({
 		RequestedCloseEmojiPicker: ($) => $.evolve({ picker: "none" }),
 		PickedGifPickerGif: ($, { url }) => sendGif($.evolve({ picker: "none" }), $.props, url),
 		RequestedCloseGifPicker: ($) => $.evolve({ picker: "none" }),
+		ChangedPickerOpen: ($, { open }) =>
+			$.run(NotifyHost.make({ notice: { _tag: "Picker", channelId: $.props.channelId, open } })),
 		ChangedCommandField: ($, { name, payload }) =>
 			$.evolve({
 				fields: (fields) => ({
@@ -1003,6 +1007,9 @@ export const ChannelComposerNoDeps = Hazel.component({
 				),
 			),
 			Subscription.make("mounted", [], () => Stream.succeed(M.Mounted())),
+			Subscription.make("picker", [model.picker !== "none"], ([open]) =>
+				Stream.succeed(M.ChangedPickerOpen({ open })),
+			),
 			Subscription.make("requests", [props.channelId], ([channelId]) =>
 				Stream.unwrap(
 					Effect.map(Effect.service(ComposerHost), (host) =>

@@ -1,36 +1,26 @@
 import type { Overrides } from "~/lib/keybindings/keymap"
 import { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
-import { Option, Schema } from "effect"
-import { fromString, type Url } from "foldkit/url"
-import { expect } from "vitest"
-import { emit } from "../app/command"
-import type { HostContext } from "../app/context"
-import { Message } from "../app/message"
-import type { Model } from "../app/model"
-import { init, update } from "../app/update"
+import { Schema } from "effect"
 import { DEFAULT_SOUND_SETTINGS } from "../notification-sound"
-import { PageOutMessage } from "../page/out-message"
-import { loadPages } from "../page/registry"
-import { type AppRoute, hrefOf, urlToAppRoute } from "../route"
+import { type AppRoute, hrefOf, routeOfPath } from "../route"
 import {
 	type AppCommand,
 	type AppFlags,
 	type AppModel,
-	hostContextOf,
+	currentUserOf,
+	isShellReady,
+	memberOf,
+	organizationOf,
+	resolvedThemeOf,
 	init as shellInit,
 	update as shellUpdate,
 } from "../root/logic"
+import { authOf } from "../root/state"
 import { AppMessage } from "../root/message"
 import type { CurrentUser, Member, Organization } from "../session"
 import { defaultThemePreference, type ThemePreference } from "../theme"
 
-/**
- * Root fixtures for both sides: the Effect UI shell (`root/logic.ts`, the `shell*` helpers) and the
- * Foldkit host (`app/update.ts`), which gets the shell's state as a `HostContext`.
- */
-
-// Every page area is loaded, so a route of any of them opens its page at once (`page/lazy.ts`).
-await loadPages()
+/** Root fixtures: the shell (`root/logic.ts`) booted at a path, signed in, and its Commands as data. */
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
 
@@ -53,15 +43,8 @@ export const hazelOrg: Organization = {
 export const owner: Member = { id: Schema.decodeSync(OrganizationMemberId)(uuid(3)), role: "owner" }
 export const plainMember: Member = { ...owner, role: "member" }
 
-/** A URL on the app's origin; fails the test for an unparsable path. */
-export const urlOf = (path: string): Url =>
-	Option.match(fromString(`http://localhost${path}`), {
-		onNone: () => expect.unreachable(`unparsable test URL: ${path}`),
-		onSome: (url) => url,
-	})
-
 /** The route the Router reports for `path`. */
-export const routeOf = (path: string): AppRoute => urlToAppRoute(urlOf(path))
+export const routeOf = (path: string): AppRoute => routeOfPath(path)
 
 /** The shell reads `pathname + search` from the browser, as the Router left it. */
 const goTo = (path: string) => {
@@ -146,44 +129,19 @@ export const navigationsOf = (commands: ReadonlyArray<AppCommand> | undefined): 
 		return [`${kind} ${hrefOf(route)}`]
 	})
 
-/** What the shell published to the Foldkit host (`ToHost`). */
-export const hostRequestsOf = (commands: ReadonlyArray<AppCommand> | undefined) =>
-	(commands ?? [])
-		.filter((command) => command.name === "ToHost")
-		.map((command) => (callOf(command).args as { readonly request: unknown }).request)
+/** What the shell's state means to its parts: the session, the organization, the theme, the overlays. */
+export const contextOf = (model: AppModel) => ({
+	route: model.route,
+	auth: authOf(model.session),
+	currentUser: currentUserOf(model),
+	organization: organizationOf(model),
+	member: memberOf(model),
+	isShellReady: isShellReady(model),
+	themePreference: model.themePreference,
+	resolvedTheme: resolvedThemeOf(model),
+	isNativeModalOpen: model.modal !== null,
+	isPaletteOpen: model.palette?.isOpen === true,
+})
 
-// HOST
-
-/** The Foldkit host started from the shell's `context`. */
-export const hostBootReturn = (context: HostContext) => init(context)
-
-/** Folds Messages through the host's update, dropping their Commands. */
-export const after = (model: Model, messages: ReadonlyArray<Message>): Model =>
-	messages.reduce((current, message) => update(current, message).model, model)
-
-/** The host at `path` once the shell's session has loaded (the org shell renders). */
-export const signedIn = (path: string, member: Member | null = owner, options: BootOptions = {}): Model =>
-	hostBootReturn(hostContextOf(shellSignedIn(path, member, options))).model
-
-/** The shell's context changed: `path` (signed in as Ada in `hazel`), or `change` to the current one. */
-export const changedContext = (model: Model, change: Partial<HostContext>): Message =>
-	Message.ChangedContext({ context: { ...model.context, ...change } })
-
-/** The Router moved to `path`: the context the shell sends next, entering a new route. */
-export const navigated = (model: Model, path: string): Message => {
-	const shell = shellNavigate(shellSignedIn("/hazel"), path).model
-	return Message.ChangedContext({
-		context: { ...hostContextOf(shell), navigation: model.context.navigation + 1 },
-	})
-}
-
-/** A hotkey the shell heard and handed to the host. */
-export const hotkey = (actionId: Parameters<typeof AppMessage.PressedHotkey>[0]["actionId"]): Message =>
-	Message.ReceivedShellRequest({ request: { _tag: "PressedHotkey", actionId } })
-
-/** The host's report of a page's request to the shell (`Emit`). */
-export const toShell = (outMessage: PageOutMessage) => emit({ _tag: "Page", outMessage })
-
-/** The host asking the shell to navigate to `path`. */
-export const navigation = (path: string, options: { readonly replace?: boolean } = {}) =>
-	toShell(PageOutMessage.RequestedNavigation({ route: routeOf(path), replace: options.replace ?? false }))
+/** The toasts on screen, as they were asked for. */
+export const toastsOf = (model: AppModel) => model.toasts.entries.map((entry) => entry.toast)

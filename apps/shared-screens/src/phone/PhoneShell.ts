@@ -66,6 +66,11 @@ export const PhoneShellModel = Schema.Struct({
 	media: Schema.NullOr(ShownMedia),
 	/** A link into another organization, opened once the session has moved there. */
 	pendingHref: Schema.NullOr(Schema.String),
+	/**
+	 * The organization the stacks belong to. A session that loses its membership for a moment (the
+	 * query reloading) and gets it back keeps them; only another organization starts them over.
+	 */
+	organizationId: Schema.NullOr(Schema.String),
 })
 export type PhoneShellModel = typeof PhoneShellModel.Type
 
@@ -100,6 +105,7 @@ export const initialModel = (nowMs: number): PhoneShellModel => ({
 	nextToastId: 1,
 	media: null,
 	pendingHref: null,
+	organizationId: null,
 })
 
 const withStack = (
@@ -145,11 +151,23 @@ export const pop = (model: PhoneShellModel, depth: number): PhoneShellModel => (
 export const replace = (model: PhoneShellModel, href: string): PhoneShellModel =>
 	model.stacks[model.tab].length === 0 ? open(model, href) : open(pop(model, 1), href)
 
-/** The session now: another organization starts the tabs over at their roots (by its id). */
+/**
+ * The session now: another organization starts the tabs over at their roots (by its id). One with
+ * no membership keeps them (the workspace list shows meanwhile, with what was opened from it), so
+ * the same organization coming back finds its screens where they were.
+ */
 export const receiveSession = (model: PhoneShellModel, session: Session): PhoneShellModel => {
-	if (model.session !== null && model.session.organization?.id === session.organization?.id)
+	const organizationId = session.organization?.id ?? null
+	if (model.session !== null && (organizationId === null || organizationId === model.organizationId))
 		return { ...model, session }
-	const moved: PhoneShellModel = { ...model, session, tab: "home", stacks: emptyStacks, pendingHref: null }
+	const moved: PhoneShellModel = {
+		...model,
+		session,
+		tab: "home",
+		stacks: emptyStacks,
+		pendingHref: null,
+		organizationId,
+	}
 	// The link that asked for this organization opens in it now.
 	return model.pendingHref === null ? moved : open(moved, model.pendingHref)
 }
@@ -210,6 +228,10 @@ const isLive = ({ key, model }: { readonly key: string; readonly model: PhoneShe
 	const isOwnRoot = tabOf(route) !== null && "orgSlug" in route && route.orgSlug === model.session?.orgSlug
 	return isOwnRoot || TABS.some((tab) => model.stacks[tab.id].includes(key))
 }
+
+/** The screens of `stack` that belong to no workspace (onboarding, an invitation), shown without one. */
+export const outsideWorkspace = (stack: ReadonlyArray<string>): ReadonlyArray<string> =>
+	stack.filter((href) => !("orgSlug" in routeOfPath(href)))
 
 /** How often relative times move on. */
 const TICK = Duration.seconds(30)
@@ -323,18 +345,6 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 	view: (h, model) => {
 		const session = model.session
 		if (session === null) return h.screen.surface("page").children(h.progress.style("spinner"))
-		// No membership here any more, or an organization with no slug yet (its routes need one): the
-		// user's organizations, the only one opening at once.
-		if (session.organization === null || session.orgSlug === null)
-			return SelectOrganizationPage(h, {
-				key: hrefOf(AppRoute.SelectOrganization()),
-				props: {
-					session,
-					isMobile: true,
-					createHref: hrefOf(AppRoute.OnboardingSetupOrganization({ orgId: Option.none() })),
-					shareHost: shareHostOf(h.props.appOrigin),
-				},
-			})
 		const inputs = {
 			session,
 			nowMs: model.nowMs,
@@ -358,6 +368,27 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				? kept
 				: h.screen.key(`${href}:frame`).title(frame).surface("page").children(kept)
 		}
+		// No membership here any more, or an organization with no slug yet (its routes need one): the
+		// user's organizations, the only one opening at once, under what was opened from it (creating
+		// a workspace, its slug setup, an invitation); a workspace's own screens wait for it.
+		if (session.organization === null || session.orgSlug === null)
+			return h.navigation
+				.key("no-workspace")
+				.on("pop", ({ depth }) => PhoneShellMessage.Popped({ depth }))
+				.children(
+					SelectOrganizationPage(h, {
+						key: hrefOf(AppRoute.SelectOrganization()),
+						props: {
+							session,
+							isMobile: true,
+							createHref: hrefOf(
+								AppRoute.OnboardingSetupOrganization({ orgId: Option.none() }),
+							),
+							shareHost: shareHostOf(h.props.appOrigin),
+						},
+					}),
+					...outsideWorkspace(model.stacks[model.tab]).map(screen),
+				)
 		const tab = TABS.find((candidate) => candidate.id === model.tab) ?? TABS[0]
 		// Slack's: the signed-in user's avatar at every tab's bar end, their settings and sign-out.
 		const me = session.user

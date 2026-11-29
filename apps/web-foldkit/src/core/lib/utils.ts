@@ -1,8 +1,4 @@
 import { DateTime } from "effect"
-import { cx } from "../utils/cx"
-
-/** Joins class names, dropping falsy ones, with later Tailwind classes winning conflicts. */
-export const cn = cx
 
 /**
  * Convert a `Date | DateTime.Utc` to epoch milliseconds.

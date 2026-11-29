@@ -5,7 +5,7 @@
  * thread while it shows, following it, naming it, and the support issue strip's chips.
  */
 import { Component } from "@effect/ui"
-import { Story } from "@effect/ui/testing"
+import { Locator, Scene, Story } from "@effect/ui/testing"
 import {
 	ChannelId,
 	ChannelMemberId,
@@ -28,7 +28,6 @@ import {
 	UpdateThreadIssue,
 } from "./IssueControl"
 import {
-	GenerateThreadName,
 	nameFailureToast,
 	ReadThread,
 	readStep,
@@ -60,10 +59,11 @@ const props = {
 	linkPreviewUrl: "https://link-preview.test",
 	nowMs: NOW,
 	windowFocused: true,
+	isNaming: false,
 }
 
 describe("reading a thread", () => {
-	const base = { name: "Benchmarks", activity: null, isNaming: false, readUpToMs: 0 }
+	const base = { name: "Benchmarks", activity: null, readUpToMs: 0 }
 
 	it("someone else's reply is read while the window is focused and the user follows the thread", () => {
 		const activity = { lastMessageAtMs: NOW, lastMessageAuthorId: grace }
@@ -119,19 +119,12 @@ describe("the panel's actions", () => {
 		}),
 	)
 
-	it.effect("Generate thread name runs once at a time; its failure says why", () =>
+	it.effect("Generate thread name asks the page, unless one runs for this thread", () =>
 		Effect.gen(function* () {
 			const s = yield* Story.make(ThreadPanelNoDeps, props)
-			s.send(M.PressedGenerateName()).expectExact(
-				GenerateThreadName.make({ channelId: threadChannelId }),
-			)
-			assert.isTrue(s.model.isNaming)
-			s.keepPending(GenerateThreadName)
-			s.send(M.PressedGenerateName()).expectExact(GenerateThreadName)
-			s.resolve(GenerateThreadName, M.CompletedGenerateName({ failure: "AIRateLimitError" }))
-			assert.isFalse(s.model.isNaming)
-			s.expectExact(nameFailureToast("AIRateLimitError"))
-			s.resolve(ShowToast, Component.noop)
+			s.send(M.PressedGenerateName()).emitted(ThreadPanelEvents.RequestedGenerateName())
+			const naming = yield* Story.make(ThreadPanelNoDeps, { ...props, isNaming: true })
+			naming.send(M.PressedGenerateName()).expectNone()
 		}),
 	)
 
@@ -147,6 +140,36 @@ describe("the panel's actions", () => {
 			)
 			s.resolve(Navigate, Component.noop)
 			s.send(M.PressedClose()).emitted(ThreadPanelEvents.RequestedClose())
+		}),
+	)
+})
+
+describe("a thread being created", () => {
+	/** What the panel draws in its list's place: the thread's list, or nothing yet. */
+	const lists = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
+		s
+			.all(Locator.tag("hz:stack"))
+			.filter((node) => "elementKey" in node && node.elementKey === "thread-list")
+			.flatMap((node) => node.children ?? []).length
+	const creating = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
+		s.all(Locator.tag("hz:progress")).filter((node) => node.props?.["label"] === "Creating thread...")
+			.length
+
+	it("draws no list until the thread exists, and says it is being created", () => {
+		const s = Scene.start(ThreadPanelNoDeps, { ...props, ready: false })
+		assert.strictEqual(creating(s), 1)
+		assert.strictEqual(lists(s), 0)
+		const ready = Scene.start(ThreadPanelNoDeps, props)
+		assert.strictEqual(creating(ready), 0)
+		assert.strictEqual(lists(ready), 1)
+	})
+
+	it.effect("the list's overlays reach the page", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(ThreadPanelNoDeps, props)
+			s.send(M.ChangedListOverlay({ open: true })).emitted(
+				ThreadPanelEvents.ChangedOverlay({ open: true }),
+			)
 		}),
 	)
 })

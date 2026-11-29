@@ -1,9 +1,8 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Routes whose page is an Effect UI component (a native page): the shell draws it where the frame
- * shows the page, and the Foldkit host has no page for it. Converting a page is one entry here and
- * deleting its Foldkit page. Each page is `Component.lazy`, so it loads as its own chunk.
+ * Every route's page, an Effect UI component: the shell draws it where the frame shows the page.
+ * A new page is one entry here. Each page is `Component.lazy`, so it loads as its own chunk.
  */
 import { Component, Router, type View } from "@effect/ui"
 import type { Html } from "@effect/ui/html"
@@ -31,7 +30,6 @@ import {
 } from "../route"
 import { ShellDms } from "./children"
 import { pickersWebLayer } from "./pickers"
-import { AdoptRegion } from "./foldkit"
 import { moreHrefsOf as moreHrefsOfShared } from "@hazel/shared-screens/org/pages/more/hrefs"
 import type { AppMessage } from "./message"
 import type { ThemePreference } from "../theme"
@@ -378,11 +376,14 @@ export const BotInstallPage = Component.lazy("BotInstallPage", () =>
 	),
 )
 
-// Onboarding (PA3): the flow and its first steps; the later steps are still the Foldkit page's.
+// Onboarding (PA3, PA4): the flow and its steps, with the time zone step's globe and cities drawn
+// for the web, and the API client the import step's migration wizard calls.
 export const OnboardingPage = Component.lazy("OnboardingPage", () =>
-	import("@hazel/shared-screens/onboarding/pages/onboarding/OnboardingPage").then((module) =>
-		withClientData(module.OnboardingPage),
-	),
+	Promise.all([
+		import("@hazel/shared-screens/onboarding/pages/onboarding/OnboardingPage"),
+		apiPageServices(),
+		import("../onboarding/timezone-extension"),
+	]).then(([module, services]) => withClientData(module.OnboardingPage.pipe(Component.provide(services)))),
 )
 
 // Onboarding's setup step for a new workspace: the shared create form, centered.
@@ -391,13 +392,6 @@ export const OnboardingSetupOrganizationPage = Component.lazy("OnboardingSetupOr
 		(module) => module.SetupOrganizationPage,
 	),
 )
-
-/** The Foldkit onboarding page's region, moved into the shell's `legacyStep` slot (until PA4). */
-const legacyOnboardingStep = (h: Html.H<AppMessage>) =>
-	h.div
-		.class("contents")
-		.attr("data-foldkit-slot", "page")
-		.onMount(AdoptRegion({ region: "page" }))
 
 /** A push of `route` on the shell's Router, from a page's host callback. */
 const withPush = <A, E, R>(build: (push: (route: AppRoute) => void) => Layer.Layer<A, E, R>) =>
@@ -542,7 +536,7 @@ export interface NativeInputs<Tag extends AppRoute["_tag"]> {
 	/** The app's theme and notification sounds, which my settings change through the app (PS6). */
 	readonly theme: ThemePreference
 	readonly soundSettings: SoundSettings
-	/** The desktop app's update state, as the Foldkit host reports it (PS6). */
+	/** The desktop app's update state (`platform/updates.ts`, PS6). */
 	readonly desktopUpdate: DesktopUpdate
 	/** The user's keys for the channel page's shortcuts. */
 	readonly channelKeys: ChannelKeys
@@ -668,7 +662,7 @@ const inbox =
 			fallback: (result) => fallback(result._tag === "Failure"),
 		})
 
-/** Keyed by what makes a new instance (Foldkit's page `key`): a new token mounts a fresh page. */
+/** Keyed by what makes a new instance: a new token mounts a fresh page. */
 const nativePages: Registry = {
 	ChatChannel: channel<"ChatChannel">("messages"),
 	ChatFiles: channel<"ChatFiles">("files"),
@@ -854,15 +848,16 @@ const nativePages: Registry = {
 		}),
 	),
 	// One instance per visit; `?step=` changes reach it as props.
-	Onboarding: fillWindow<"Onboarding">((h, { route, session, fallback }) =>
+	Onboarding: fillWindow<"Onboarding">((h, { route, session, theme, nowMs, fallback }) =>
 		OnboardingPage(h, {
 			key: route._tag,
 			props: {
 				session,
 				urlStep: Option.getOrNull(route.step),
 				orgId: Option.getOrNull(route.orgId),
+				theme,
+				nowMs,
 			},
-			slots: { legacyStep: legacyOnboardingStep(h) },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
 	),
@@ -1183,7 +1178,7 @@ const nativePages: Registry = {
 	),
 }
 
-/** The parity flag of a route's native page: `"0"` draws today's Foldkit page instead (`compare-pages.ts`). */
+/** The parity flag of a route's page: `"0"` leaves the page out (`compare-pages.ts` sets `"1"`). */
 export const parityFlag = (tag: AppRoute["_tag"]) => `hazel:native:${tag}`
 
 // The parity runner sets the flag before the app loads.
@@ -1193,7 +1188,7 @@ const forcedOff = (tag: AppRoute["_tag"]): boolean =>
 export const isNativeRoute = (route: AppRoute): boolean =>
 	nativePages[route._tag] !== undefined && !forcedOff(route._tag)
 
-/** The route's native page, or null when the Foldkit host still draws it (also at a size a page leaves to it). */
+/** The route's page, or null when its flag leaves it out. */
 export const nativePageOf = <Tag extends AppRoute["_tag"]>(
 	h: Html.H<AppMessage>,
 	inputs: NativeInputs<Tag>,

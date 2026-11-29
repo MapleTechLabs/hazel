@@ -10,7 +10,7 @@
  * (Shift+Tab), and the host's `select` and `dispose` reaching the editor.
  */
 // Owned by lane A2.
-import { ditherInitial } from "../../../../../../apps/web-foldkit/src/ui/dither-avatar.ts"
+import { ditherInitial } from "../../dither-seed.ts"
 import type { ComposerContext, Face, MentionName, Suggestion } from "../../../vocabulary/content.ts"
 import { glyph, svg } from "../../icons.ts"
 import { play } from "../../motion.ts"

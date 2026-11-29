@@ -21,15 +21,19 @@ import {
 	CreateThread,
 	FindThreadId,
 	focusedComposerOf,
+	GenerateThreadName,
 	hasNewSince,
+	hasOpenDialog,
 	isMemberOf,
 	LoadThreadWidth,
+	OverlaySource,
 	ownUnread,
 	PressPins,
 	SaveThreadWidth,
 	WaitClearRetry,
 } from "./ChannelPage"
 import { channelKeysOf } from "./host"
+import { nameFailureToast } from "./ThreadPanel"
 
 const NOW = Date.parse("2026-11-26T12:00:00.000Z")
 const channelId = ChannelId.make("00000005-0000-4000-8000-000000000001")
@@ -195,6 +199,8 @@ describe("the read state", () => {
 			thread: null,
 			threadWidth: null,
 			viewer: null,
+			overlays: [],
+			namingThreadIds: [],
 		}
 		assert.isTrue(isMemberOf(model, ada))
 		assert.isNull(isMemberOf({ ...model, channel: { type: "public", name: "g" } }, ada))
@@ -269,6 +275,77 @@ describe("the keys and typing", () => {
 	)
 })
 
+describe("the page's overlays", () => {
+	it.effect("a list's or composer's overlay holds the keyboard until it closes", () =>
+		Effect.gen(function* () {
+			const s = yield* opened()
+			assert.isFalse(hasOpenDialog(s.model))
+			s.send(M.ChangedOverlay({ source: OverlaySource.list, open: true }))
+			assert.isTrue(hasOpenDialog(s.model))
+			s.send(
+				M.ReceivedEvent({
+					event: { _tag: "Composer", notice: { _tag: "Picker", channelId, open: true } },
+				}),
+			)
+			s.send(M.ChangedOverlay({ source: OverlaySource.list, open: false }))
+			assert.isTrue(hasOpenDialog(s.model))
+			s.send(
+				M.ReceivedEvent({
+					event: { _tag: "Composer", notice: { _tag: "Picker", channelId, open: false } },
+				}),
+			)
+			assert.isFalse(hasOpenDialog(s.model))
+		}),
+	)
+
+	it.effect("the thread's overlays go with the thread", () =>
+		Effect.gen(function* () {
+			const s = yield* opened()
+			s.send(
+				M.ReceivedEvent({
+					event: { _tag: "OpenThread", channelId, messageId, threadChannelId: threadId },
+				}),
+			)
+			s.resolve(LoadThreadWidth, M.LoadedThreadWidth({ width: null }))
+			s.send(
+				M.ReceivedEvent({
+					event: {
+						_tag: "Composer",
+						notice: { _tag: "Picker", channelId: threadId, open: true },
+					},
+				}),
+			)
+			s.send(M.ChangedOverlay({ source: OverlaySource.threadList, open: true }))
+			assert.isTrue(hasOpenDialog(s.model))
+			s.send(M.ClosedThread())
+			assert.isFalse(hasOpenDialog(s.model))
+			assert.deepStrictEqual(s.model.overlays, [])
+		}),
+	)
+
+	it("the viewer is a dialog too", () => {
+		const model = {
+			channel: null,
+			members: null,
+			linked: false,
+			notifications: {
+				phase: { _tag: "Owed" as const },
+				failures: 0,
+				isReady: false,
+				isCaptured: false,
+				isFocused: true,
+				unread: 0,
+			},
+			thread: null,
+			threadWidth: null,
+			viewer: { items: [], index: 0 },
+			overlays: [],
+			namingThreadIds: [],
+		}
+		assert.isTrue(hasOpenDialog(model))
+	})
+})
+
 describe("the thread panel", () => {
 	it.effect("a message without a thread creates one: the panel opens at once, and waits for it", () =>
 		Effect.gen(function* () {
@@ -300,6 +377,40 @@ describe("the thread panel", () => {
 			assert.strictEqual(s.model.threadWidth, 1200)
 			s.resolve(CreateThread, M.SucceededCreateThread({ threadChannelId: threadId }))
 			assert.strictEqual(s.model.thread?.creation, "Created")
+		}),
+	)
+
+	// The panel is keyed by thread and remounts on reopen: naming lives here so it isn't forgotten.
+	it.effect("thread naming runs once per thread, across the panel closing and reopening", () =>
+		Effect.gen(function* () {
+			const other = ChannelId.make("00000005-0000-4000-8000-0000000000bb")
+			const s = yield* opened()
+			s.send(M.RequestedGenerateThreadName({ threadChannelId: threadId })).expectExact(
+				GenerateThreadName.make({ channelId: threadId }),
+			)
+			s.keepPending(GenerateThreadName)
+			s.send(M.ClosedThread())
+			s.send(M.RequestedGenerateThreadName({ threadChannelId: threadId })).expectExact(
+				GenerateThreadName,
+			)
+			assert.deepStrictEqual(s.model.namingThreadIds, [threadId])
+			// Another thread names on its own.
+			s.send(M.RequestedGenerateThreadName({ threadChannelId: other })).expectExact(
+				GenerateThreadName,
+				GenerateThreadName.make({ channelId: other }),
+			)
+			s.resolve(
+				GenerateThreadName.make({ channelId: threadId }),
+				M.CompletedGenerateThreadName({ threadChannelId: threadId, failure: "AIRateLimitError" }),
+			)
+			assert.deepStrictEqual(s.model.namingThreadIds, [other])
+			s.expectExact(GenerateThreadName, nameFailureToast("AIRateLimitError"))
+			s.resolve(ShowToast, Component.noop)
+			s.resolve(
+				GenerateThreadName,
+				M.CompletedGenerateThreadName({ threadChannelId: other, failure: null }),
+			)
+			assert.deepStrictEqual(s.model.namingThreadIds, [])
 		}),
 	)
 
@@ -364,9 +475,10 @@ describe("the thread panel", () => {
 })
 
 describe("the tabs and the viewer", () => {
-	it.effect("from All media, Files goes back to the files list", () =>
+	it.effect("Files navigates to the channel's files; the current tab does nothing", () =>
 		Effect.gen(function* () {
-			const s = yield* Story.make(ChannelPageNoDeps, { ...props, tab: "media" as const })
+			const s = yield* opened()
+			s.send(M.ChangedTab({ id: "messages" })).expectNone()
 			s.send(M.ChangedTab({ id: "files" })).expectExact(
 				Navigate.make({ href: `/hazel/chat/${channelId}/files`, replace: false }),
 			)
@@ -374,10 +486,9 @@ describe("the tabs and the viewer", () => {
 		}),
 	)
 
-	it.effect("Files navigates to the channel's files; the current tab does nothing", () =>
+	it.effect("from All media, Files goes back to the files list", () =>
 		Effect.gen(function* () {
-			const s = yield* opened()
-			s.send(M.ChangedTab({ id: "messages" })).expectNone()
+			const s = yield* Story.make(ChannelPageNoDeps, { ...props, tab: "media" as const })
 			s.send(M.ChangedTab({ id: "files" })).expectExact(
 				Navigate.make({ href: `/hazel/chat/${channelId}/files`, replace: false }),
 			)
