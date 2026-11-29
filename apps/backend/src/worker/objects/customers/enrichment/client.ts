@@ -195,8 +195,7 @@ export const makeContextDev = (
 			const name = found.brand?.title?.trim() ?? ""
 			// The company Brand found may live at another domain than the one asked (a redirect).
 			const canonical = normalizeDomain(found.brand?.domain?.trim() || normal)
-			const extra =
-				name === "" || quick ? { result: null, credits: 0 } : yield* search(canonical, name)
+			const extra = name === "" || quick ? { result: null, credits: 0 } : yield* search(canonical, name)
 			const profile = toCompanyProfile(normal, found.brand, extra.result)
 			const creditsUsed = found.credits + extra.credits
 			yield* Effect.annotateCurrentSpan({
