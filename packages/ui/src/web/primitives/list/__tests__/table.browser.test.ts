@@ -134,7 +134,7 @@ describe.runIf(inBrowser)("table column widths", () => {
 				{ key: "email", label: "Email", width: "fill" },
 				{ key: "status", label: "Status", width: "regular" },
 				{ key: "sent", label: "Sent", width: "regular" },
-				{ key: "actions", label: "Actions", width: "narrow", align: "end" },
+				{ key: "actions", label: "Actions", width: "wide", align: "end" },
 			],
 		})
 		const row = make("tableRow")
@@ -161,9 +161,11 @@ describe.runIf(inBrowser)("table column widths", () => {
 		await new Promise((resolve) => requestAnimationFrame(resolve))
 		const statusCell = badge.outer.parentElement!.getBoundingClientRect()
 		expect(badge.outer.getBoundingClientRect().width).toBeLessThan(statusCell.width / 1.5)
-		// The end column's control sits at the row's end, under its right-aligned header.
+		// The end column's control keeps its own width, at the row's end under its right-aligned header.
 		const actionsCell = action.outer.parentElement!.getBoundingClientRect()
-		expect(action.outer.getBoundingClientRect().right).toBeGreaterThan(actionsCell.right - 20)
+		const actionBox = action.outer.getBoundingClientRect()
+		expect(actionBox.width).toBeLessThan(actionsCell.width / 1.5)
+		expect(actionBox.right).toBeGreaterThan(actionsCell.right - 20)
 		const lineHeight = parseFloat(getComputedStyle(sent.outer).lineHeight)
 		expect(sent.outer.getBoundingClientRect().height).toBeLessThan(lineHeight * 1.5)
 	})
