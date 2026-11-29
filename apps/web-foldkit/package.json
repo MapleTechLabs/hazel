@@ -24,6 +24,7 @@
 		"@hazel/ui": "workspace:*",
 		"@journeyapps/wa-sqlite": "^1.4.1",
 		"@livekit/krisp-noise-filter": "0.4.6",
+		"@sapphi-red/web-noise-suppressor": "0.4.1",
 		"@simplewebauthn/browser": "^14.0.0",
 		"@tanstack/browser-db-sqlite-persistence": "1.0.0-rc.1.5",
 		"@tanstack/db": "1.0.0-rc.1.5",

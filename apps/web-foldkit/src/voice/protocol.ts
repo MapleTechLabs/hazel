@@ -68,18 +68,69 @@ export const VoiceStats = Schema.Struct({
 export type VoiceStats = typeof VoiceStats.Type
 
 /**
- * What cleans the mic's sound. `krisp` is LiveKit's Krisp filter; `krispVoices` its model that also
- * takes out other people talking nearby (background voice cancellation); `standard` the browser's own
- * WebRTC noise suppression; `off` none. Echo cancellation stays on with all four.
+ * What cleans the mic's sound. `hazel` is Hazel's own filter, an open model run in this browser
+ * (`noise-filter.ts`), which needs no server and so works on any LiveKit. `krisp` is LiveKit's Krisp
+ * filter, and `krispVoices` its model that also takes out other people talking nearby (background
+ * voice cancellation): both run only against LiveKit Cloud. `standard` is the browser's own WebRTC
+ * noise suppression; `off` none. Echo cancellation stays on with all five.
  */
-export const NoiseMode = Schema.Literals(["krisp", "krispVoices", "standard", "off"])
+export const NoiseMode = Schema.Literals(["hazel", "krisp", "krispVoices", "standard", "off"])
 export type NoiseMode = typeof NoiseMode.Type
 
-export const isKrisp = (mode: NoiseMode) => mode === "krisp" || mode === "krispVoices"
+export const isKrisp = (mode: NoiseMode): mode is "krisp" | "krispVoices" =>
+	mode === "krisp" || mode === "krispVoices"
 
-/** Why Krisp is not running: this browser cannot run it, or it would not load or start. */
+/** The modes a filter in the mic's path runs for (`input-stage.ts`), as against the browser's own. */
+export const isFilter = (mode: NoiseMode): mode is "hazel" | "krisp" | "krispVoices" =>
+	mode === "hazel" || isKrisp(mode)
+
+/**
+ * Whether `url` (a call's server, `wss://…`) is a LiveKit Cloud project's. Krisp runs only against
+ * one: it signs in to the project and is billed there, so a self-hosted LiveKit refuses it.
+ */
+export const isLiveKitCloud = (url: string): boolean => {
+	try {
+		return new URL(url).hostname.toLowerCase().endsWith(".livekit.cloud")
+	} catch {
+		return false
+	}
+}
+
+/**
+ * What is asked to clean the mic where Krisp can run or not (`canKrisp`: the server is LiveKit
+ * Cloud, and this browser runs it). A Krisp choice kept from elsewhere is Hazel's own filter where
+ * Krisp cannot run: the nearest thing to what was asked for, and it runs everywhere.
+ */
+export const noiseWanted = (chosen: NoiseMode, canKrisp: boolean): NoiseMode =>
+	isKrisp(chosen) && !canKrisp ? "hazel" : chosen
+
+/** The two filters that can fail to run: Hazel's own, and Krisp (either of its models). */
+export const NoiseFilterName = Schema.Literals(["hazel", "krisp"])
+export type NoiseFilterName = typeof NoiseFilterName.Type
+
+/** The filter a mode runs under: both of Krisp's models are Krisp. */
+export const filterNameOf = (mode: "hazel" | "krisp" | "krispVoices"): NoiseFilterName =>
+	mode === "hazel" ? "hazel" : "krisp"
+
+/** Why a filter is not running: this browser cannot run it, or it would not load or start. */
 export const NoiseFallback = Schema.Literals(["unsupported", "failed"])
 export type NoiseFallback = typeof NoiseFallback.Type
+
+/**
+ * How a call cleans its mic for a choice: the filter to put in the mic's path (null: none), and
+ * whether the browser's own noise suppression is on. Never both, so the two do not stack. A filter
+ * that already failed on this call (`failed`) is not tried again: the browser's own stands in for
+ * it. Echo cancellation is no part of this: it is always on.
+ */
+export const noisePlan = (
+	chosen: NoiseMode,
+	canKrisp: boolean,
+	failed: ReadonlySet<NoiseFilterName>,
+): { readonly filter: "hazel" | "krisp" | "krispVoices" | null; readonly browser: boolean } => {
+	const wanted = noiseWanted(chosen, canKrisp)
+	const filter = isFilter(wanted) && !failed.has(filterNameOf(wanted)) ? wanted : null
+	return { filter, browser: filter === null && wanted !== "off" }
+}
 
 /** When the mic sends: whenever it hears enough (`voice`), or only while a key is held. */
 export const InputMode = Schema.Literals(["voice", "pushToTalk"])
@@ -115,8 +166,11 @@ export const VoiceEvent = Schema.TaggedUnion({
 	},
 	/** The browser is holding the call's sound back until the next press or key, or no longer is. */
 	ChangedPlayback: { isBlocked: Schema.Boolean },
-	/** Krisp is chosen and is not running: the session has put the browser's noise suppression on. */
-	NoiseUnavailable: { reason: NoiseFallback },
+	/**
+	 * The filter that was asked for (`filter`) is not running: it would not start, or it stopped. The
+	 * session has put the browser's noise suppression on in its place.
+	 */
+	NoiseUnavailable: { filter: NoiseFilterName, reason: NoiseFallback },
 	/**
 	 * The gate could not be put in the mic's path, so nothing holds its sound back. A push-to-talk mic
 	 * must not be left open: the session muted it, and `isMuted` is the mic as the SDK has it.
@@ -147,8 +201,9 @@ export const VoiceControl = Schema.TaggedUnion({
 	SetInputDevice: { deviceId: Schema.NullOr(Schema.String) },
 	SetOutputDevice: { deviceId: Schema.NullOr(Schema.String) },
 	/**
-	 * What cleans the mic, on the running call. `retry` asks for Krisp again though it failed on this
-	 * call (the user picked it again); what a reconnected session is told again does not.
+	 * What cleans the mic, on the running call: the choice as it is kept, which the session reads for
+	 * its server (`noiseWanted`). `retry` asks for a filter again though it failed on this call (the
+	 * user picked it again); what a reconnected session is told again does not.
 	 */
 	SetNoise: { mode: NoiseMode, retry: Schema.Boolean },
 	SetInput: { input: VoiceInput },
@@ -172,7 +227,10 @@ export interface VoiceStart {
 
 /** What this browser can do for the mic, which the settings offer or explain. */
 export const VoiceCapabilities = Schema.Struct({
-	/** Krisp runs here (not Safari before 17.4, nor a browser without audio worklets). */
+	/**
+	 * Krisp runs in this browser (not Safari before 17.4, nor a browser without audio worklets).
+	 * Whether it may run on a call is also its server's to say (`isLiveKitCloud`).
+	 */
 	krisp: Schema.Boolean,
 	/** There is a keyboard to hold a key on: not a phone or a tablet. */
 	pushToTalk: Schema.Boolean,

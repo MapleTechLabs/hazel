@@ -9,7 +9,7 @@
 import type { AudioProcessorOptions } from "livekit-client"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { levelOf, RELEASE_MS, TALK_RELEASE_MS, VOICE_HOLD_MS } from "./gate"
-import { InputStage, type NoiseFilter } from "./input-stage"
+import { InputStage, type NoiseFilter, type NoiseFilterKind } from "./input-stage"
 
 const inBrowser = typeof navigator !== "undefined" && /Chrome|HeadlessChrome/.test(navigator.userAgent)
 
@@ -183,6 +183,17 @@ const filter = (
 	return { made, log }
 }
 
+/** `made` without Krisp's switch, as Hazel's own filter is: it runs once it is started. */
+const switchless = (made: NoiseFilter): NoiseFilter => ({
+	get processedTrack() {
+		return made.processedTrack
+	},
+	init: made.init,
+	restart: made.restart,
+	onPublish: made.onPublish,
+	destroy: made.destroy,
+})
+
 describe.runIf(inBrowser)("the input stage with a noise filter", () => {
 	it("puts the filter before the gate, so the gate hears the cleaned sound", async () => {
 		const mic = microphone(TONE)
@@ -194,7 +205,7 @@ describe.runIf(inBrowser)("the input stage with a noise filter", () => {
 		expect(stage.noise).toBeNull()
 
 		const krisp = filter(cleaned.track)
-		await stage.setNoise({ make: () => krisp.made, voices: false })
+		await stage.setNoise({ kind: "krisp", make: () => krisp.made })
 		expect(krisp.log).toEqual(["init", "enable:true"])
 		expect(stage.noise).toBe("krisp")
 		expect(stage.processedTrack).toBe(sent)
@@ -215,7 +226,7 @@ describe.runIf(inBrowser)("the input stage with a noise filter", () => {
 		const said: Array<string> = []
 		for (const name of ["enable-lk-krisp-noise-filter", "disable-lk-krisp-noise-filter"])
 			stage.processedTrack?.addEventListener(name, (event) => said.push(event.type))
-		await stage.setNoise({ make: () => filter(microphone(TONE).track).made, voices: true })
+		await stage.setNoise({ kind: "krispVoices", make: () => filter(microphone(TONE).track).made })
 		expect(stage.noise).toBe("krispVoices")
 		expect(said).toEqual(["enable-lk-krisp-noise-filter"])
 		await stage.setNoise(null)
@@ -226,7 +237,7 @@ describe.runIf(inBrowser)("the input stage with a noise filter", () => {
 		const mic = microphone(TONE)
 		const stage = await started(new InputStage({ kind: "open" }), mic.track)
 		const refused = filter(microphone(0.001).track, false)
-		await expect(stage.setNoise({ make: () => refused.made, voices: false })).rejects.toThrow()
+		await expect(stage.setNoise({ kind: "krisp", make: () => refused.made })).rejects.toThrow()
 		expect(refused.log.at(-1)).toBe("destroy")
 		expect(stage.noise).toBeNull()
 		expect(await loud(stage.processedTrack)).toBeGreaterThan(0.5)
@@ -236,7 +247,7 @@ describe.runIf(inBrowser)("the input stage with a noise filter", () => {
 		const mic = microphone(TONE)
 		const stage = await started(new InputStage({ kind: "open" }), mic.track)
 		const krisp = filter(microphone(TONE).track)
-		await stage.setNoise({ make: () => krisp.made, voices: false })
+		await stage.setNoise({ kind: "krisp", make: () => krisp.made })
 		await stage.restart(optionsFor(microphone(TONE).track))
 		expect(krisp.log.at(-1)).toBe("restart")
 		expect(stage.noise).toBe("krisp")
@@ -245,15 +256,15 @@ describe.runIf(inBrowser)("the input stage with a noise filter", () => {
 
 	it("a filter that will not follow the mic is dropped, said, and the mic is not left dead", async () => {
 		const mic = microphone(0.001)
-		let lost = 0
-		const stage = await started(new InputStage({ kind: "open" }, () => lost++), mic.track)
+		const lost: Array<NoiseFilterKind> = []
+		const stage = await started(new InputStage({ kind: "open" }, (kind) => lost.push(kind)), mic.track)
 		const krisp = filter(microphone(0.001).track, true, Promise.resolve(), false)
-		await stage.setNoise({ make: () => krisp.made, voices: false })
+		await stage.setNoise({ kind: "krisp", make: () => krisp.made })
 		// LiveKit has let go of the old track by now: the swap has to go through.
 		await stage.restart(optionsFor(microphone(TONE).track))
 		expect(krisp.log.slice(-2)).toEqual(["restart", "destroy"])
 		expect(stage.noise).toBeNull()
-		expect(lost).toBe(1)
+		expect(lost).toEqual(["krisp"])
 		// The new mic's own sound is what the call gets.
 		expect(await loud(stage.processedTrack)).toBeGreaterThan(0.5)
 	})
@@ -264,7 +275,7 @@ describe.runIf(inBrowser)("the input stage with a noise filter", () => {
 		let load: () => void = () => undefined
 		const loading = new Promise<void>((resolve) => (load = resolve))
 		const slow = filter(microphone(0.001).track, true, loading)
-		const first = stage.setNoise({ make: () => slow.made, voices: false })
+		const first = stage.setNoise({ kind: "krisp", make: () => slow.made })
 		// The user picks Standard while Krisp's models are still coming.
 		await stage.setNoise(null)
 		load()
@@ -273,5 +284,133 @@ describe.runIf(inBrowser)("the input stage with a noise filter", () => {
 		expect(slow.log).toEqual(["init", "enable:true", "destroy"])
 		expect(stage.noise).toBeNull()
 		expect(await loud(stage.processedTrack)).toBeGreaterThan(0.5)
+	})
+
+	it("a filter that is not Krisp's is not said to LiveKit as Krisp", async () => {
+		const mic = microphone(TONE)
+		const stage = await started(new InputStage({ kind: "open" }), mic.track)
+		const said: Array<string> = []
+		for (const name of ["enable-lk-krisp-noise-filter", "disable-lk-krisp-noise-filter"])
+			stage.processedTrack?.addEventListener(name, (event) => said.push(event.type))
+		// A filter with no switch of its own (Hazel's) runs once it is started.
+		const { made, log } = filter(microphone(TONE).track)
+		await stage.setNoise({ kind: "hazel", make: () => switchless(made) })
+		expect(log).toEqual(["init"])
+		expect(stage.noise).toBe("hazel")
+		await stage.setNoise(null)
+		expect(said).toEqual([])
+	})
+
+	it("a filter that stops on its own is taken out at once, and the stage says which it lost", async () => {
+		const mic = microphone(TONE)
+		const lost: Array<NoiseFilterKind> = []
+		const stage = await started(new InputStage({ kind: "open" }, (kind) => lost.push(kind)), mic.track)
+		// A filter whose track has gone silent, as a crashed model's does.
+		const crashed = filter(microphone(0).track)
+		let crash: () => void = () => undefined
+		await stage.setNoise({
+			kind: "hazel",
+			make: (onCrash) => {
+				crash = onCrash
+				return crashed.made
+			},
+		})
+		await wait(200)
+		expect(await heard(stage.processedTrack)).toBe(0)
+		crash()
+		// The mic's own sound goes on to the gate, and the dead filter is torn down.
+		expect(await loud(stage.processedTrack)).toBeGreaterThan(0.5)
+		expect(stage.noise).toBeNull()
+		expect(crashed.log.at(-1)).toBe("destroy")
+		expect(lost).toEqual(["hazel"])
+		// A filter that was already replaced has nothing to lose.
+		crash()
+		await wait(50)
+		expect(lost).toEqual(["hazel"])
+	})
+
+	it("a running filter stays in the path until the one replacing it is ready", async () => {
+		const mic = microphone(TONE)
+		const stage = await started(new InputStage({ kind: "open" }), mic.track)
+		// The first filter turns the mic into silence, so it is heard for as long as it is in the path.
+		const first = filter(microphone(0).track)
+		await stage.setNoise({ kind: "hazel", make: () => switchless(first.made) })
+		await wait(200)
+		expect(await heard(stage.processedTrack)).toBe(0)
+
+		let load: () => void = () => undefined
+		const loading = new Promise<void>((resolve) => (load = resolve))
+		const second = filter(microphone(TONE).track, true, loading)
+		const swapping = stage.setNoise({ kind: "krisp", make: () => second.made })
+		await wait(300)
+		// Krisp's models are still coming: the mic is not sent as it is, the first filter cleans it.
+		expect(first.log).toEqual(["init"])
+		expect(await heard(stage.processedTrack)).toBe(0)
+		expect(stage.noise).toBe("hazel")
+		load()
+		await swapping
+		expect(stage.noise).toBe("krisp")
+		expect(first.log.at(-1)).toBe("destroy")
+		expect(await loud(stage.processedTrack)).toBeGreaterThan(0.5)
+	})
+
+	it("a replacement that will not start leaves the running filter where it was", async () => {
+		const mic = microphone(TONE)
+		const stage = await started(new InputStage({ kind: "open" }), mic.track)
+		const running = filter(microphone(0).track)
+		await stage.setNoise({ kind: "hazel", make: () => switchless(running.made) })
+		const refused = filter(microphone(TONE).track, false)
+		await expect(stage.setNoise({ kind: "krisp", make: () => refused.made })).rejects.toThrow()
+		expect(refused.log.at(-1)).toBe("destroy")
+		expect(running.log).toEqual(["init"])
+		expect(stage.noise).toBe("hazel")
+		await wait(200)
+		expect(await heard(stage.processedTrack)).toBe(0)
+	})
+
+	it("one of Krisp's models is stopped before its other one starts", async () => {
+		const mic = microphone(TONE)
+		const stage = await started(new InputStage({ kind: "open" }), mic.track)
+		const log: Array<string> = []
+		const named = (name: string) => {
+			const made = filter(microphone(TONE).track)
+			return (): NoiseFilter => ({
+				get processedTrack() {
+					return made.made.processedTrack
+				},
+				init: async (options) => {
+					log.push(`${name}:init`)
+					await made.made.init(options)
+				},
+				restart: made.made.restart,
+				onPublish: made.made.onPublish,
+				setEnabled: made.made.setEnabled,
+				isEnabled: made.made.isEnabled,
+				destroy: async () => {
+					log.push(`${name}:destroy`)
+					await made.made.destroy()
+				},
+			})
+		}
+		await stage.setNoise({ kind: "krisp", make: named("noise") })
+		await stage.setNoise({ kind: "krispVoices", make: named("voices") })
+		expect(log).toEqual(["noise:init", "noise:destroy", "voices:init"])
+		expect(stage.noise).toBe("krispVoices")
+	})
+
+	it("a filter that starts while the mic changes device follows it", async () => {
+		const first = microphone(TONE)
+		const stage = await started(new InputStage({ kind: "open" }), first.track)
+		let load: () => void = () => undefined
+		const loading = new Promise<void>((resolve) => (load = resolve))
+		const slow = filter(microphone(TONE).track, true, loading)
+		const starting = stage.setNoise({ kind: "hazel", make: () => switchless(slow.made) })
+		// Another device, while the model is still loading.
+		await wait(50)
+		await stage.restart(optionsFor(microphone(TONE).track))
+		load()
+		await starting
+		expect(slow.log).toEqual(["init", "restart"])
+		expect(stage.noise).toBe("hazel")
 	})
 })

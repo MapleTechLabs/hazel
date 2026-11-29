@@ -87,12 +87,15 @@ const controls = (...asked: ReadonlyArray<VoiceControl>) => SendVoiceControls.ma
 const cue = (name: Parameters<typeof PlayVoiceCue.make>[0]["cue"]) =>
 	PlayVoiceCue.make({ cue: name, volume: props.soundVolume })
 
-/** The gate as a fresh call sets it (voice activity, automatic: open), and Krisp, not asked for again. */
+/**
+ * The gate as a fresh call sets it (voice activity, automatic: open), and Hazel's own noise filter,
+ * not asked for again.
+ */
 const GATE: ReadonlyArray<VoiceControl> = [
 	{ _tag: "SetInput", input: { mode: "voice", sensitivity: null } },
 	{ _tag: "SetTalking", talking: false },
 ]
-const NOISE: VoiceControl = { _tag: "SetNoise", mode: "krisp", retry: false }
+const NOISE: VoiceControl = { _tag: "SetNoise", mode: "hazel", retry: false }
 
 /** What a fresh call tells the session once it connects: nothing off, nothing watched. */
 const SYNCED: ReadonlyArray<VoiceControl> = [
@@ -569,10 +572,52 @@ describe("noise suppression", () => {
 		])
 	})
 
-	test("Krisp that would not start is said once, and the choice stays Krisp", () => {
+	test("a fresh call asks for Hazel's own filter: it needs no server", () => {
+		expect(initialModel.noise).toBe("hazel")
+		expect(noiseInUse(initialModel, false)).toBe("hazel")
+	})
+
+	test("Hazel's filter that would not start is said once, and the choice stays", () => {
 		const failed: ReadonlyArray<Step> = [
 			...connected,
-			event(1, { _tag: "NoiseUnavailable", reason: "failed" }),
+			event(1, { _tag: "NoiseUnavailable", filter: "hazel", reason: "failed" }),
+			issued(
+				ShowToast.make({
+					toast: {
+						intent: "info",
+						title: "Noise suppression couldn't start",
+						description: "Your browser's standard noise suppression is on instead.",
+					},
+				}),
+			),
+			done(ShowToast),
+		]
+		const model = run(failed)
+		// The next call tries it again; this one runs the browser's own.
+		expect(model).toMatchObject({ noise: "hazel", noiseFallback: "failed", hasToldNoise: true })
+		expect(noiseInUse(model, false)).toBe("standard")
+
+		// Another call where it fails says nothing more: the settings show it.
+		const again = run([
+			...failed,
+			on(M.RequestedJoin({ channelId: otherChannelId, name: "design" })),
+			issued(FetchVoiceCredentials.make({ session: 2, channelId: otherChannelId })),
+			model_((joined) => expect(joined.noiseFallback).toBeNull()),
+			answered(FetchVoiceCredentials, M.SucceededCredentials({ session: 2, credentials })),
+			event(2, { _tag: "NoiseUnavailable", filter: "hazel", reason: "failed" }),
+			quiet,
+		])
+		expect(again.noiseFallback).toBe("failed")
+	})
+
+	test("Krisp that would not start is said as Krisp's, and the choice stays Krisp", () => {
+		const model = run([
+			...connected,
+			on(M.PickedNoise({ mode: "krisp" })),
+			issued(controls({ _tag: "SetNoise", mode: "krisp", retry: true }), saved({ noise: "krisp" })),
+			heard,
+			kept,
+			event(1, { _tag: "NoiseUnavailable", filter: "krisp", reason: "failed" }),
 			issued(
 				ShowToast.make({
 					toast: {
@@ -583,49 +628,49 @@ describe("noise suppression", () => {
 				}),
 			),
 			done(ShowToast),
-		]
-		const model = run(failed)
-		// The next call tries Krisp again; this one runs the browser's own.
+		])
 		expect(model).toMatchObject({ noise: "krisp", noiseFallback: "failed", hasToldNoise: true })
 		expect(noiseInUse(model, true)).toBe("standard")
-
-		// Another call where it fails says nothing more: the settings show it.
-		const again = run([
-			...failed,
-			on(M.RequestedJoin({ channelId: otherChannelId, name: "design" })),
-			issued(FetchVoiceCredentials.make({ session: 2, channelId: otherChannelId })),
-			model_((joined) => expect(joined.noiseFallback).toBeNull()),
-			answered(FetchVoiceCredentials, M.SucceededCredentials({ session: 2, credentials })),
-			event(2, { _tag: "NoiseUnavailable", reason: "failed" }),
-			quiet,
-		])
-		expect(again.noiseFallback).toBe("failed")
 	})
 
-	test("a browser that cannot run Krisp is no news: nothing is said", () => {
+	test("a browser that cannot run the filter is no news: nothing is said", () => {
 		const model = run([
 			...connected,
-			event(1, { _tag: "NoiseUnavailable", reason: "unsupported" }),
+			event(1, { _tag: "NoiseUnavailable", filter: "hazel", reason: "unsupported" }),
 			quiet,
 		])
 		expect(model).toMatchObject({ noiseFallback: "unsupported", hasToldNoise: false })
 	})
 
-	test("picking Krisp again after it failed asks the session to try again", () => {
+	test("picking the filter again after it failed asks the session to try again", () => {
 		const model = run([
 			...connected,
-			event(1, { _tag: "NoiseUnavailable", reason: "failed" }),
+			event(1, { _tag: "NoiseUnavailable", filter: "hazel", reason: "failed" }),
 			done(ShowToast),
-			on(M.PickedNoise({ mode: "krisp" })),
-			issued(controls({ _tag: "SetNoise", mode: "krisp", retry: true }), saved()),
+			on(M.PickedNoise({ mode: "hazel" })),
+			issued(controls({ _tag: "SetNoise", mode: "hazel", retry: true }), saved()),
 		])
 		expect(model.noiseFallback).toBeNull()
 	})
 
-	test("what runs is the choice, or Standard while Krisp is chosen and cannot run", () => {
+	test("what runs is the choice where it can run", () => {
+		expect(noiseInUse({ noise: "hazel", noiseFallback: null }, false)).toBe("hazel")
+		expect(noiseInUse({ noise: "hazel", noiseFallback: null }, true)).toBe("hazel")
 		expect(noiseInUse({ noise: "krisp", noiseFallback: null }, true)).toBe("krisp")
-		expect(noiseInUse({ noise: "krispVoices", noiseFallback: null }, false)).toBe("standard")
+		expect(noiseInUse({ noise: "krispVoices", noiseFallback: null }, true)).toBe("krispVoices")
+	})
+
+	test("a Krisp choice is Hazel's own filter where Krisp cannot run: a self-hosted server, or this browser", () => {
+		expect(noiseInUse({ noise: "krisp", noiseFallback: null }, false)).toBe("hazel")
+		expect(noiseInUse({ noise: "krispVoices", noiseFallback: null }, false)).toBe("hazel")
+	})
+
+	test("the browser's own runs while the filter asked for does not", () => {
+		expect(noiseInUse({ noise: "hazel", noiseFallback: "failed" }, false)).toBe("standard")
+		expect(noiseInUse({ noise: "hazel", noiseFallback: "unsupported" }, true)).toBe("standard")
 		expect(noiseInUse({ noise: "krisp", noiseFallback: "failed" }, true)).toBe("standard")
+		// A Krisp choice read as Hazel's filter, which then failed.
+		expect(noiseInUse({ noise: "krisp", noiseFallback: "failed" }, false)).toBe("standard")
 		// Off and Standard are never replaced.
 		expect(noiseInUse({ noise: "off", noiseFallback: "failed" }, false)).toBe("off")
 		expect(noiseInUse({ noise: "standard", noiseFallback: null }, false)).toBe("standard")

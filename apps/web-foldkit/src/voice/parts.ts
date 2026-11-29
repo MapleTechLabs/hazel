@@ -8,7 +8,7 @@ import type { IconName, TabTint, TextTone } from "@hazel/ui/vocabulary/options"
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 import { detectPlatform } from "@hazel/shared-screens/lib/keybindings/key-combo"
 import { Match } from "effect"
-import type { VoiceQuality, VoiceStats } from "./protocol"
+import { isLiveKitCloud, type VoiceQuality, type VoiceStats } from "./protocol"
 import {
 	bitrateLabel,
 	codecLabel,
@@ -222,6 +222,8 @@ export const devicesPopover = <Msg>(h: Hazel.H<Msg>, input: DevicesPopoverInput<
 							outputId: input.voice.outputId,
 							noise: input.voice.noise,
 							noiseFallback: input.voice.noiseFallback,
+							// Not before the call has its server: Krisp is offered once it is known.
+							isCloud: isLiveKitCloud(input.voice.call?.credentials?.url ?? ""),
 							inputMode: input.voice.inputMode,
 							sensitivity: input.voice.sensitivity,
 							talkKey: input.voice.talkKey,

@@ -30,10 +30,12 @@ import { VoiceEngine } from "./engine"
 import { announce, announcedChannelOf, VoiceAnnouncer } from "./announce"
 import {
 	InputMode,
-	isKrisp,
+	isFilter,
 	MAX_PEER_VOLUME,
 	NoiseFallback,
+	type NoiseFilterName,
 	NoiseMode,
+	noiseWanted,
 	VoiceControl,
 	VoiceEvent,
 	type VoiceInput,
@@ -113,11 +115,14 @@ export const VoiceCallModel = Schema.Struct({
 	/** Null is the system's default device. */
 	inputId: Schema.NullOr(Schema.String),
 	outputId: Schema.NullOr(Schema.String),
-	/** What cleans the mic, as chosen. What runs can differ: `noiseFallback`. */
+	/** What cleans the mic, as chosen. What runs can differ: `noiseInUse`. */
 	noise: NoiseMode,
-	/** Why Krisp is not running on this call though it is chosen; null while it is, or is not chosen. */
+	/**
+	 * Why the filter asked for (Hazel's own, or Krisp) is not running on this call; null while it
+	 * is, or none is asked for.
+	 */
 	noiseFallback: Schema.NullOr(NoiseFallback),
-	/** Krisp failing was said once; a second call that fails only shows it in the settings. */
+	/** A filter failing was said once; a second call that fails only shows it in the settings. */
 	hasToldNoise: Schema.Boolean,
 	/** Whether the user was told the input stage (sensitivity, push to talk) would not run: once. */
 	hasToldInput: Schema.Boolean,
@@ -331,11 +336,15 @@ const controlToast = (control: "mute" | "unmute") =>
 		Match.exhaustive,
 	)
 
-/** Krisp would not load or start: said once, calmly, with what runs in its place. */
-const NOISE_TOAST = {
-	title: "Krisp noise suppression couldn't start",
+/** A noise filter would not load or start: said once, calmly, with what runs in its place. */
+const noiseToast = (filter: NoiseFilterName) => ({
+	title: Match.value(filter).pipe(
+		Match.when("hazel", () => "Noise suppression couldn't start"),
+		Match.when("krisp", () => "Krisp noise suppression couldn't start"),
+		Match.exhaustive,
+	),
 	description: "Your browser's standard noise suppression is on instead.",
-}
+})
 
 /** The gate would not run, by the mode it was for. */
 const inputToast = (mode: InputMode) =>
@@ -403,14 +412,17 @@ const settingsOf = (model: VoiceCallModel): VoiceSettings => ({
 })
 
 /**
- * What cleans the mic on this call: the choice, or the browser's own while Krisp is chosen and not
- * running. `canKrisp` is whether this browser runs it at all (the settings know before a call tries).
+ * What cleans the mic on this call: the choice as this call's server takes it (`noiseWanted`: Krisp
+ * is Hazel's own filter where Krisp cannot run), or the browser's own while the filter asked for is
+ * not running.
  */
 export const noiseInUse = (
 	model: Pick<VoiceCallShared, "noise" | "noiseFallback">,
 	canKrisp: boolean,
-): NoiseMode =>
-	isKrisp(model.noise) && (model.noiseFallback !== null || !canKrisp) ? "standard" : model.noise
+): NoiseMode => {
+	const wanted = noiseWanted(model.noise, canKrisp)
+	return isFilter(wanted) && model.noiseFallback !== null ? "standard" : wanted
+}
 
 /** Everything a session that connected (or is back after a reconnect) is told again. */
 const syncControls = (model: VoiceCallModel): ReadonlyArray<VoiceControl> => [
@@ -469,7 +481,7 @@ export const initialModel: VoiceCallModel = {
 	peerSettings: {},
 	inputId: null,
 	outputId: null,
-	noise: "krisp",
+	noise: "hazel",
 	noiseFallback: null,
 	hasToldNoise: false,
 	hasToldInput: false,
@@ -512,7 +524,7 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 			model: {
 				...model,
 				sessions: next,
-				// A new call tries Krisp again, and starts with no key down.
+				// A new call tries its noise filter again, and starts with no key down.
 				noiseFallback: null,
 				isTalking: false,
 				call: {
@@ -631,14 +643,14 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 					model: { ...model, call: { ...call, isAudioBlocked: isBlocked } },
 					commands: none,
 				}),
-				// The choice stays Krisp (the next call tries again); the settings show what runs. A
-				// browser that cannot run it is no news: the settings say so. A failure is said once.
-				NoiseUnavailable: ({ reason }): Next => {
+				// The choice stays (the next call tries again); the settings show what runs. A browser
+				// that cannot run the filter is no news: the settings say so. A failure is said once.
+				NoiseUnavailable: ({ filter, reason }): Next => {
 					const tells = reason === "failed" && !model.hasToldNoise
 					return {
 						model: { ...model, noiseFallback: reason, hasToldNoise: model.hasToldNoise || tells },
 						commands: tells
-							? [ShowToast.make({ toast: { intent: "info", ...NOISE_TOAST } })]
+							? [ShowToast.make({ toast: { intent: "info", ...noiseToast(filter) } })]
 							: none,
 					}
 				},
@@ -710,7 +722,7 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 			model: { ...model, outputId: deviceId },
 			commands: send(VoiceControl.cases.SetOutputDevice.make({ deviceId })),
 		}),
-		// Picking Krisp again after it failed asks the session to try again.
+		// Picking a filter again after it failed asks the session to try again.
 		PickedNoise: ({ mode }) =>
 			configured(
 				{ ...model, noise: mode, noiseFallback: null },

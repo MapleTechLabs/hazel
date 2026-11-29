@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
-import { devicesOf, krispRunsOn, micAccessOf } from "./devices"
+import { devicesOf, krispRunsOn, meterProcessing, micAccessOf } from "./devices"
 import { levelOf } from "./gate"
-import { micProblemOf } from "./VoiceDevicePicker"
+import { micProblemOf, noiseHint, noiseOptions } from "./VoiceDevicePicker"
 
 describe("devicesOf", () => {
 	const listed = [
@@ -138,5 +138,87 @@ describe("krispRunsOn", () => {
 				"Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0 Mobile/15E148 Safari/604.1",
 			),
 		).toBe(true)
+	})
+})
+
+describe("the meter's capture", () => {
+	test("leaves the browser's noise suppression off for Hazel's filter, which the meter runs itself", () => {
+		expect(meterProcessing("hazel")).toEqual({
+			echoCancellation: true,
+			noiseSuppression: false,
+			autoGainControl: true,
+		})
+	})
+
+	test("is cleaned by the browser where the call's mic is, and for Krisp, which needs a call", () => {
+		expect(meterProcessing("standard").noiseSuppression).toBe(true)
+		expect(meterProcessing("krisp").noiseSuppression).toBe(true)
+		expect(meterProcessing("krispVoices").noiseSuppression).toBe(true)
+	})
+
+	test("is as the mic gives it with noise suppression off, and keeps echo cancellation", () => {
+		expect(meterProcessing("off")).toEqual({
+			echoCancellation: true,
+			noiseSuppression: false,
+			autoGainControl: true,
+		})
+	})
+})
+
+describe("the noise suppression choices", () => {
+	const values = (canKrisp: boolean) => noiseOptions(canKrisp).map((choice) => choice.value)
+
+	test("are Hazel's own first, then Krisp's two, the browser's and none, where Krisp can run", () => {
+		expect(values(true)).toEqual(["hazel", "krisp", "krispVoices", "standard", "off"])
+		expect(noiseOptions(true)[0]?.label).toBe("Hazel (on-device)")
+	})
+
+	test("leave Krisp out where it cannot run: a self-hosted server has no use for the choice", () => {
+		expect(values(false)).toEqual(["hazel", "standard", "off"])
+	})
+})
+
+describe("the line under the noise suppression choice", () => {
+	test("says what the filter in use does", () => {
+		expect(noiseHint("hazel", null, false)).toEqual({
+			text: "Removes background noise, on this device.",
+			isWarning: false,
+		})
+		expect(noiseHint("krisp", null, true).text).toBe("Removes background noise around you.")
+		expect(noiseHint("krispVoices", null, true).text).toBe("Also removes other people talking near you.")
+		expect(noiseHint("standard", null, true).text).toBe("Your browser's own noise suppression.")
+		expect(noiseHint("off", null, true).text).toBe("Your microphone is sent as it is.")
+	})
+
+	test("is Hazel's for a Krisp choice where Krisp cannot run: that is what runs", () => {
+		expect(noiseHint("krisp", null, false).text).toBe("Removes background noise, on this device.")
+		expect(noiseHint("krispVoices", null, false).text).toBe("Removes background noise, on this device.")
+	})
+
+	test("says why Standard is on when the filter would not start, as something to act on", () => {
+		expect(noiseHint("hazel", "failed", false)).toEqual({
+			text: "Hazel's noise suppression couldn't start on this call, so Standard is on. Pick Hazel to try again.",
+			isWarning: true,
+		})
+		expect(noiseHint("krisp", "failed", true)).toEqual({
+			text: "Krisp couldn't start on this call, so Standard is on. Pick Krisp to try again.",
+			isWarning: true,
+		})
+	})
+
+	test("says a browser cannot run the filter, calmly: there is nothing to retry", () => {
+		expect(noiseHint("hazel", "unsupported", false)).toEqual({
+			text: "Hazel's noise suppression doesn't run in this browser, so Standard is on.",
+			isWarning: false,
+		})
+		expect(noiseHint("krisp", "unsupported", true)).toEqual({
+			text: "Krisp doesn't run in this browser, so Standard is on.",
+			isWarning: false,
+		})
+	})
+
+	test("says nothing of a failure for a choice that needs no filter", () => {
+		expect(noiseHint("standard", "failed", true).isWarning).toBe(false)
+		expect(noiseHint("off", "failed", false).text).toBe("Your microphone is sent as it is.")
 	})
 })

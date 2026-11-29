@@ -4,7 +4,8 @@
  * The call's audio settings, top to bottom: which microphone, which speaker, what cleans the mic's
  * sound (noise suppression), and when the mic sends (its input: voice activity with a sensitivity,
  * or a key held to talk). The mic's level is drawn where it decides something: under the input, as a
- * plain meter, or as the sensitivity's own track with its marker.
+ * plain meter, or as the sensitivity's own track with its marker. It is the level after noise
+ * suppression: what the call sends, and what the sensitivity is measured against.
  *
  * Drawn only while its popover is open: mounting it starts the device list and the meter's own
  * capture (`devices.ts`), unmounting it stops both.
@@ -19,6 +20,7 @@ import {
 	isKrisp,
 	NoiseFallback,
 	NoiseMode,
+	noiseWanted,
 	VoiceCapabilities,
 	type VoiceDevice,
 	VoiceDevices,
@@ -98,6 +100,7 @@ export const micProblemOf = (
 
 /** The noise suppression choices in the order they are offered, by what each is called. */
 const NOISE_CHOICES = [
+	{ value: "hazel", label: "Hazel (on-device)" },
 	{ value: "krisp", label: "Krisp" },
 	{ value: "krispVoices", label: "Krisp + background voices" },
 	{ value: "standard", label: "Standard" },
@@ -106,28 +109,40 @@ const NOISE_CHOICES = [
 const decodeNoise = Schema.decodeUnknownOption(NoiseMode)
 const decodeInputMode = Schema.decodeUnknownOption(InputMode)
 
-/** The noise suppression choices; Krisp's cannot be picked where it does not run. */
+/**
+ * The noise suppression choices. Krisp's are offered only where Krisp can run (`canKrisp`: the
+ * call's server is LiveKit Cloud, and this browser runs it): a choice that can never be taken is
+ * left out, so a self-hosted server shows what it has.
+ */
 export const noiseOptions = (canKrisp: boolean) =>
-	NOISE_CHOICES.map((choice) => ({ ...choice, disabled: isKrisp(choice.value) && !canKrisp }))
+	NOISE_CHOICES.filter((choice) => canKrisp || !isKrisp(choice.value))
 
 /**
- * The line under the noise suppression choice: what the filter in use does, or why Krisp is not the
- * one in use though it is chosen.
+ * The line under the noise suppression choice: what the filter in use does, or why the filter that
+ * was asked for is not the one in use.
  */
 export const noiseHint = (
 	chosen: NoiseMode,
 	fallback: NoiseFallback | null,
 	canKrisp: boolean,
 ): { readonly text: string; readonly isWarning: boolean } => {
-	if (isKrisp(chosen) && !canKrisp)
-		return { text: "Krisp doesn't run in this browser, so Standard is on.", isWarning: false }
-	if (isKrisp(chosen) && fallback !== null)
-		return {
-			text: "Krisp couldn't start on this call, so Standard is on. Pick Krisp to try again.",
-			isWarning: true,
-		}
+	const wanted = noiseWanted(chosen, canKrisp)
+	const failed = (text: string) => ({ text, isWarning: fallback === "failed" })
+	if (fallback !== null && wanted === "hazel")
+		return failed(
+			fallback === "unsupported"
+				? "Hazel's noise suppression doesn't run in this browser, so Standard is on."
+				: "Hazel's noise suppression couldn't start on this call, so Standard is on. Pick Hazel to try again.",
+		)
+	if (fallback !== null && isKrisp(wanted))
+		return failed(
+			fallback === "unsupported"
+				? "Krisp doesn't run in this browser, so Standard is on."
+				: "Krisp couldn't start on this call, so Standard is on. Pick Krisp to try again.",
+		)
 	return {
-		text: Match.value(chosen).pipe(
+		text: Match.value(wanted).pipe(
+			Match.when("hazel", () => "Removes background noise, on this device."),
 			Match.when("krisp", () => "Removes background noise around you."),
 			Match.when("krispVoices", () => "Also removes other people talking near you."),
 			Match.when("standard", () => "Your browser's own noise suppression."),
@@ -145,6 +160,15 @@ const INPUT_MODES = [
 
 const percentOf = (level: number) => Math.round(Math.min(1, Math.max(0, level)) * 100)
 
+/**
+ * Whether Krisp can run on this call: on LiveKit Cloud, in a browser that runs it. A browser that
+ * has not said yet is taken to.
+ */
+const canKrispOf = (
+	props: { readonly isCloud: boolean },
+	model: { readonly capabilities: VoiceCapabilities | null },
+): boolean => props.isCloud && (model.capabilities?.krisp ?? true)
+
 export const VoiceDevicePicker = Hazel.component({
 	name: "VoiceDevicePicker",
 	props: Schema.Struct({
@@ -152,6 +176,8 @@ export const VoiceDevicePicker = Hazel.component({
 		outputId: Schema.NullOr(Schema.String),
 		noise: NoiseMode,
 		noiseFallback: Schema.NullOr(NoiseFallback),
+		/** The call's server is LiveKit Cloud: the only place Krisp may run. */
+		isCloud: Schema.Boolean,
 		inputMode: InputMode,
 		sensitivity: Schema.NullOr(Schema.Finite),
 		talkKey: Schema.String,
@@ -160,7 +186,7 @@ export const VoiceDevicePicker = Hazel.component({
 	model: Schema.Struct({
 		/** Null until the browser has listed them. */
 		devices: Schema.NullOr(VoiceDevices),
-		/** Null until asked; everything is offered meanwhile. */
+		/** Null until asked; everything the server allows is offered meanwhile. */
 		capabilities: Schema.NullOr(VoiceCapabilities),
 		/** The chosen mic's level, 0 to 1. */
 		level: Schema.Finite,
@@ -234,11 +260,14 @@ export const VoiceDevicePicker = Hazel.component({
 				Stream.map((capabilities) => VoiceDevicePickerMessage.LearnedCapabilities({ capabilities })),
 			),
 		),
-		// The meter follows the chosen mic: a new choice ends the old capture.
-		Subscription.make("level", [props.inputId], ([inputId]) =>
-			Stream.unwrap(
-				Effect.map(Effect.service(VoiceEngine), (engine) => engine.inputLevels(inputId)),
-			).pipe(Stream.map((level) => VoiceDevicePickerMessage.MeasuredLevel({ level }))),
+		// The meter follows the chosen mic and what cleans it: a new choice ends the old capture.
+		Subscription.make(
+			"level",
+			[props.inputId, noiseInUse(props, canKrispOf(props, model))],
+			([inputId, noise]) =>
+				Stream.unwrap(
+					Effect.map(Effect.service(VoiceEngine), (engine) => engine.inputLevels(inputId, noise)),
+				).pipe(Stream.map((level) => VoiceDevicePickerMessage.MeasuredLevel({ level }))),
 		),
 		Subscription.make("recording", [model.isRecording], ([isRecording]) =>
 			isRecording
@@ -258,7 +287,7 @@ export const VoiceDevicePicker = Hazel.component({
 		const inputs = model.devices?.inputs ?? []
 		const outputs = model.devices?.outputs ?? []
 		const canPickOutput = model.devices?.canPickOutput ?? true
-		const canKrisp = model.capabilities?.krisp ?? true
+		const canKrisp = canKrispOf(h.props, model)
 		const canPushToTalk = model.capabilities?.pushToTalk ?? true
 		const problem = micProblemOf(model.devices)
 		const hint = noiseHint(noise, noiseFallback, canKrisp)
@@ -317,7 +346,8 @@ export const VoiceDevicePicker = Hazel.component({
 				.key("noise")
 				.density("tight")
 				.children(
-					// What runs, not only what was chosen: Standard while Krisp is not running.
+					// What runs, not only what was chosen: Hazel's where Krisp cannot run, Standard
+					// while the filter asked for is not running.
 					h.select
 						.key("mode")
 						.label("Noise suppression")

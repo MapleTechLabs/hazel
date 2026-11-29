@@ -5,11 +5,13 @@
  * `VoiceControl`, so no switch ever restarts the call.
  *
  * LiveKit's SDK is imported on the first join, so it does not weigh on the app's first download. It
- * runs with the browser's echo cancellation and gain control. Noise is Krisp's to remove where it
- * runs (LiveKit's filter, downloaded when a call first wants it), with the browser's own noise
- * suppression off so the two do not stack; without Krisp the browser's is on, or none at all
- * (`NoiseMode`). Between the mic and the call sits the input stage (`input-stage.ts`): Krisp, then
- * the gate that holds back what is too quiet, or everything until the push-to-talk key is down.
+ * runs with the browser's echo cancellation and gain control. Noise is a filter's to remove: Hazel's
+ * own (`noise-filter.ts`, an open model run in this browser, on any LiveKit), or Krisp where the
+ * server is LiveKit Cloud and the user chose it. Either is downloaded when a call first wants it, and
+ * runs with the browser's own noise suppression off so the two do not stack; without a filter the
+ * browser's is on, or none at all (`NoiseMode`). Between the mic and the call sits the input stage
+ * (`input-stage.ts`): the filter, then the gate that holds back what is too quiet, or everything
+ * until the push-to-talk key is down.
  *
  * Remote audio plays through plain media elements, one per track. Not Web Audio: Chrome's echo
  * cancellation only hears what elements play, so audio played through an `AudioContext` comes back
@@ -19,14 +21,24 @@
 import type { VoiceCredentials } from "@hazel/domain/rpc"
 import { Clock, Context, Effect, Fiber, Layer, Match, Option, Queue, Schema, Stream } from "effect"
 import { listen } from "../root/bus"
-import { AUDIO_PROCESSING, capabilities, devices, inputLevels } from "./devices"
-import { gateConfigOf } from "./gate"
-import type { InputStage } from "./input-stage"
 import {
-	isKrisp,
+	AUDIO_PROCESSING,
+	capabilities,
+	devices,
+	inputLevels,
+	krispRunsHere,
+	runsNoiseFilters,
+} from "./devices"
+import { gateConfigOf } from "./gate"
+import type { InputStage, NoiseFilterKind } from "./input-stage"
+import {
+	filterNameOf,
+	isLiveKitCloud,
 	MAX_PEER_VOLUME,
 	type NoiseFallback,
+	type NoiseFilterName,
 	type NoiseMode,
+	noisePlan,
 	type VoiceCapabilities,
 	type VoiceControl,
 	type VoiceDevices,
@@ -63,11 +75,11 @@ type Emit = (event: VoiceEvent) => void
 /** How often a watched connection is read. */
 export const STATS_INTERVAL_MS = 2000
 
-/** How long Krisp may take to load its models and start, before the browser's own filter is used. */
-const KRISP_TIMEOUT_MS = 15_000
+/** How long a filter may take to load its model and start, before the browser's own is used. */
+const FILTER_TIMEOUT_MS = 15_000
 
-/** Krisp does not run in this browser, as against one it would not load or start in. */
-class KrispUnsupported extends Error {}
+/** The filter does not run in this browser, as against one it would not load or start in. */
+class FilterUnsupported extends Error {}
 
 /** `work`, given up on after `ms`. What it was doing goes on: its owner cancels it. */
 const within = <A>(work: Promise<A>, ms: number): Promise<A> =>
@@ -274,8 +286,10 @@ const joinRoom = async (
 	// A push-to-talk mic starts closed: no key is down yet.
 	let talking = false
 	let micDeviceId = start.inputId
-	/** Why Krisp is not tried again on this call; null while it has not failed. */
-	let krispDown: NoiseFallback | null = null
+	/** Krisp may run on this call: its server is LiveKit Cloud, and this browser runs it. */
+	const canKrisp = isLiveKitCloud(url) && krispRunsHere()
+	/** Why a filter is not tried again on this call, by filter; absent while it has not failed. */
+	const down = new Map<NoiseFilterName, NoiseFallback>()
 	let stage: InputStage | null = null
 	let installing: Promise<InputStage | null> | null = null
 	/** A mic that is open and not published yet, for a call left in between. */
@@ -290,13 +304,13 @@ const joinRoom = async (
 	const gateNow = () => gateConfigOf(input, talking)
 
 	/**
-	 * Krisp stopped on its own (it would not follow the mic onto another device): not tried again on
-	 * this call, and the browser's own noise suppression takes over.
+	 * The stage's filter stopped on its own and is out of the path: its model crashed, or it would
+	 * not follow the mic onto another device. Not tried again on this call; the browser's own noise
+	 * suppression, which was turned off for it, takes over, and the call is told.
 	 */
-	const noiseLost = () => {
-		if (krispDown !== null) return
-		krispDown = "failed"
-		emit({ _tag: "NoiseUnavailable", reason: krispDown })
+	const noiseLost = (kind: NoiseFilterKind): void => {
+		if (down.has(filterNameOf(kind))) return
+		fellBack(kind, "failed")
 		void applyNoise()
 	}
 
@@ -371,42 +385,58 @@ const joinRoom = async (
 		await track.restartTrack({ ...processing, deviceId: settings.deviceId })
 	}
 
-	/** Krisp before the gate, or out of the path; rejects when it will not run. */
-	const setKrisp = async (track: Mic, mode: "krisp" | "krispVoices") => {
+	/** What makes the filter `kind`, once its code is here; rejects where it cannot run. */
+	const filterOf = async (kind: NoiseFilterKind) => {
+		if (kind === "hazel") {
+			if (!runsNoiseFilters()) throw new FilterUnsupported()
+			const { HazelNoiseFilter } = await import("./noise-filter")
+			return (onCrash: () => void) => new HazelNoiseFilter(onCrash)
+		}
 		const { isKrispNoiseFilterSupported, KrispNoiseFilter } = await import("@livekit/krisp-noise-filter")
-		if (!isKrispNoiseFilterSupported()) throw new KrispUnsupported()
+		if (!isKrispNoiseFilterSupported()) throw new FilterUnsupported()
+		return () => KrispNoiseFilter({ useBVC: kind === "krispVoices" })
+	}
+
+	/** The filter `kind` before the gate; rejects when it will not run. */
+	const setFilter = async (track: Mic, kind: NoiseFilterKind) => {
+		const make = await filterOf(kind)
 		const installed = await ensureStage(track)
 		if (installed === null) throw new Error("The mic's input stage did not start.")
-		if (installed.noise === mode) return
-		const voices = mode === "krispVoices"
-		await within(
-			installed.setNoise({ make: () => KrispNoiseFilter({ useBVC: voices }), voices }),
-			KRISP_TIMEOUT_MS,
-		)
+		if (installed.noise === kind) return
+		await within(installed.setNoise({ kind, make }), FILTER_TIMEOUT_MS)
+	}
+
+	/** `kind` is not running, and why: the call is told, and it is not tried again on this call. */
+	const fellBack = (kind: NoiseFilterKind, reason: NoiseFallback) => {
+		const filter = filterNameOf(kind)
+		down.set(filter, reason)
+		emit({ _tag: "NoiseUnavailable", filter, reason })
 	}
 
 	const cleanNoise = async () => {
 		const track = micTrack()
 		if (track === undefined) return
-		const krisp = isKrisp(noise) && krispDown === null ? noise : null
+		const { filter: kind } = noisePlan(noise, canKrisp, new Set(down.keys()))
 		try {
-			if (krisp !== null) {
-				await setKrisp(track, krisp)
-				// Krisp asks the browser to turn its own off as it starts, which not every browser
-				// does on a live capture: this makes sure of it, so the two do not stack, and a mic
-				// opened again later (another device) stays without it.
+			if (kind !== null) {
+				await setFilter(track, kind)
+				// The filter cleans the mic from here: the browser's own is turned off so the two do
+				// not stack (Krisp asks for that itself as it starts, which not every browser does on
+				// a live capture), and a mic opened again later (another device) stays without it.
 				return await setCaptureNoise(track, false)
 			}
 		} catch (cause) {
 			// The mic was closed, or the call left, while it loaded: nothing failed.
-			if (micTrack() !== track) return
-			krispDown = cause instanceof KrispUnsupported ? "unsupported" : "failed"
-			emit({ _tag: "NoiseUnavailable", reason: krispDown })
+			if (kind === null || micTrack() !== track) return
+			fellBack(kind, cause instanceof FilterUnsupported ? "unsupported" : "failed")
 		}
-		// Without Krisp (not chosen, or not running): out of the path, and the browser's own on,
-		// unless the user wants none.
+		// Without a filter (not chosen, or not running): the browser's own on, unless the user wants
+		// none, and then the filter out of the path. In that order, so the mic is not sent uncleaned
+		// in between. Planned again: the filter may just have failed.
+		await setCaptureNoise(track, noisePlan(noise, canKrisp, new Set(down.keys())).browser).catch(
+			() => undefined,
+		)
 		await stage?.setNoise(null).catch(() => undefined)
-		await setCaptureNoise(track, noise !== "off").catch(() => undefined)
 	}
 	/** One change of filter at a time: a second choice waits for the first to land. */
 	let noiseJobs: Promise<void> = Promise.resolve()
@@ -415,17 +445,16 @@ const joinRoom = async (
 		noiseJobs = noiseJobs.then(run, run)
 		return noiseJobs
 	}
-
 	/**
 	 * The mic, open and sending. The first time, it is captured and published here, not by the SDK's
 	 * switch: a gated mic (a sensitivity, push to talk) is published muted and unmuted once the gate
-	 * is in its path, so not a sound leaves before it. Krisp follows on its own: its models take a
-	 * moment, and until it runs the browser's noise suppression does. False when the mic was left
+	 * is in its path, so not a sound leaves before it. The noise filter follows on its own: its model
+	 * takes a moment, and until it runs the browser's noise suppression does. False when the mic was left
 	 * closed: push to talk with no gate to hold it (`applyGate` said so).
 	 */
 	const openMic = async (): Promise<boolean> => {
 		if (micTrack() === undefined) {
-			// The browser's own noise suppression until Krisp runs, unless the user wants none.
+			// The browser's own noise suppression until the filter runs, unless the user wants none.
 			const track = await createLocalAudioTrack({
 				...AUDIO_PROCESSING,
 				noiseSuppression: noise !== "off",
@@ -541,8 +570,8 @@ const joinRoom = async (
 		setInput: (deviceId) => useDevice("audioinput", deviceId),
 		setOutput: (deviceId) => useDevice("audiooutput", deviceId),
 		setNoise: (mode, retry) => {
-			// Krisp chosen again is tried again; what a reconnect repeats is not.
-			if (retry) krispDown = null
+			// A filter chosen again is tried again; what a reconnect repeats is not.
+			if (retry) down.clear()
 			noise = mode
 			return applyNoise()
 		},
@@ -731,7 +760,7 @@ const session = (
 					SetSampling: ({ enabled }) => setSampling(enabled),
 					SetInputDevice: ({ deviceId }) => quietly(() => call.setInput(deviceId)),
 					SetOutputDevice: ({ deviceId }) => quietly(() => call.setOutput(deviceId)),
-					// Not waited for: Krisp's models take a moment, and the key must not wait on them.
+					// Not waited for: a filter's model takes a moment, and the key must not wait on it.
 					SetNoise: ({ mode, retry }) =>
 						Effect.sync(() => void call.setNoise(mode, retry).catch(() => undefined)),
 					SetInput: ({ input }) => quietly(() => call.setGate(input)),
@@ -757,9 +786,12 @@ export class VoiceEngine extends Context.Service<
 		) => Stream.Stream<VoiceEvent, VoiceJoinError>
 		/** The microphones and speakers now, and again whenever one comes or goes. */
 		readonly devices: Stream.Stream<VoiceDevices>
-		/** Microphone `deviceId`'s level (null: the system's), 0 to 1, while the stream runs. */
-		readonly inputLevels: (deviceId: string | null) => Stream.Stream<number>
-		/** Whether Krisp runs here, and whether there is a key to hold. */
+		/**
+		 * Microphone `deviceId`'s level (null: the system's), 0 to 1, while the stream runs, cleaned
+		 * as `noise` cleans the call's mic.
+		 */
+		readonly inputLevels: (deviceId: string | null, noise: NoiseMode) => Stream.Stream<number>
+		/** Whether Krisp runs in this browser, and whether there is a key to hold. */
 		readonly capabilities: Effect.Effect<VoiceCapabilities>
 	}
 >()("hazel/voice/VoiceEngine", {

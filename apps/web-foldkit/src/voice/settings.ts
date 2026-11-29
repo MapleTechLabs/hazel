@@ -3,6 +3,10 @@
  * Kept per browser in `localStorage`: a laptop's mic and a desk's want different things, and a key
  * is a keyboard's. Storage that is blocked or full (private mode) leaves the defaults, for this
  * page only.
+ *
+ * The noise choice is kept as it was made. A Krisp choice is read for the call's server when a call
+ * starts (`noiseWanted`): where Krisp cannot run it is Hazel's own filter, and the choice is not
+ * rewritten, so it is Krisp again on a server that has it.
  */
 import { detectPlatform } from "@hazel/shared-screens/lib/keybindings/key-combo"
 import { Option, Schema } from "effect"
@@ -35,9 +39,9 @@ const encode = Schema.encodeSync(Schema.fromJsonString(VoiceSettings))
 const noiseOf = Schema.decodeUnknownOption(NoiseMode)
 const inputModeOf = Schema.decodeUnknownOption(InputMode)
 
-/** Krisp where it runs (the session falls back where it does not), an open mic, no gate. */
+/** Hazel's own noise suppression (it runs on any server), an open mic, no gate. */
 export const defaultVoiceSettings = (): VoiceSettings => ({
-	noise: "krisp",
+	noise: "hazel",
 	inputMode: "voice",
 	sensitivity: null,
 	talkKey: defaultTalkKey(detectPlatform()),

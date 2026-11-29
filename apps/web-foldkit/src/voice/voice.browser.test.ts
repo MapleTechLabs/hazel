@@ -24,6 +24,7 @@ import { VoiceEngine } from "./engine"
 import { voicePresenceWeb } from "./presence"
 import type {
 	MicAccess,
+	NoiseMode,
 	VoiceCapabilities,
 	VoiceControl,
 	VoiceEvent,
@@ -101,6 +102,10 @@ interface Script {
 	sessions: number
 	/** How often a mic was opened for the picker's meter. */
 	meters: number
+	/** What cleaned each of those captures, as the meter was asked. */
+	readonly metered: Array<NoiseMode>
+	/** The call's server, as `voice.join` gives it. */
+	url: string
 	micAccess: MicAccess
 	/** What this browser can do for the mic, as the settings are told. */
 	capabilities: VoiceCapabilities
@@ -133,8 +138,9 @@ const fixtureLayer = (script: Script) =>
 				micAccess: script.micAccess,
 				hasMic: true,
 			}),
-			inputLevels: () => {
+			inputLevels: (_deviceId, noise) => {
 				script.meters += 1
+				script.metered.push(noise)
 				return Stream.make(0.62)
 			},
 			capabilities: Effect.sync(() => script.capabilities),
@@ -144,7 +150,7 @@ const fixtureLayer = (script: Script) =>
 				Effect.succeed(
 					VoiceCallMessage.SucceededCredentials({
 						session,
-						credentials: { url: "wss://fixture", token: "t", roomName: "r" },
+						credentials: { url: script.url, token: "t", roomName: "r" },
 					}),
 				),
 			),
@@ -264,6 +270,8 @@ const inCall = async (options: {
 	connect?: boolean
 	micAccess?: MicAccess
 	capabilities?: Partial<VoiceCapabilities>
+	/** The call's server is LiveKit Cloud (where Krisp may run), not a self-hosted LiveKit. */
+	cloud?: boolean
 	/** The channel's title, as the header gave it. */
 	name?: string
 }) => {
@@ -275,6 +283,8 @@ const inCall = async (options: {
 		emit: () => undefined,
 		sessions: 0,
 		meters: 0,
+		metered: [],
+		url: options.cloud === true ? "wss://fixture-abc123.livekit.cloud" : "wss://livekit.fixture.test",
 		micAccess: options.micAccess ?? "granted",
 		capabilities: { krisp: true, pushToTalk: true, ...options.capabilities },
 		saved: null,
@@ -553,61 +563,129 @@ const lastOf = <Tag extends VoiceControl["_tag"]>(script: Script, tag: Tag) =>
 		.at(-1)
 
 describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
-	it("offers Krisp, its background voices model, the browser's own, and none", async () => {
+	it("on a self-hosted server, offers Hazel's own, the browser's and none: Krisp is not there to pick", async () => {
 		const script = await inCall({ phone: false, peers: four })
 		await press("Audio settings")
 		const select = selectOf("Noise suppression")
 		expect(Array.from(select.options, (option) => option.textContent)).toEqual([
+			"Hazel (on-device)",
+			"Standard",
+			"Off",
+		])
+		// Hazel's own, with nothing chosen yet: it is what the session was told.
+		expect(select.value).toBe("hazel")
+		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "hazel", retry: false })
+		expect(Array.from(select.options).some((option) => option.disabled)).toBe(false)
+		expect(settings()?.textContent).toContain("Removes background noise, on this device.")
+
+		// A pick reaches the running call at once, and is kept for the next page.
+		await choose("Noise suppression", "standard")
+		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "standard", retry: true })
+		expect(script.saved?.noise).toBe("standard")
+		expect(settings()?.textContent).toContain("Your browser's own noise suppression.")
+		await choose("Noise suppression", "off")
+		expect(settings()?.textContent).toContain("Your microphone is sent as it is.")
+		await choose("Noise suppression", "hazel")
+		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "hazel", retry: true })
+		// The call was never joined again for any of it.
+		expect(script.sessions).toBe(1)
+	})
+
+	it("on LiveKit Cloud, offers Krisp and its background voices model too, with Hazel's still the default", async () => {
+		const script = await inCall({ phone: false, peers: four, cloud: true })
+		await press("Audio settings")
+		const select = selectOf("Noise suppression")
+		expect(Array.from(select.options, (option) => option.textContent)).toEqual([
+			"Hazel (on-device)",
 			"Krisp",
 			"Krisp + background voices",
 			"Standard",
 			"Off",
 		])
-		// Krisp where it runs, with nothing chosen yet.
-		expect(select.value).toBe("krisp")
-		expect(Array.from(select.options).some((option) => option.disabled)).toBe(false)
+		expect(select.value).toBe("hazel")
+		await choose("Noise suppression", "krisp")
+		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "krisp", retry: true })
+		expect(script.saved?.noise).toBe("krisp")
 		expect(settings()?.textContent).toContain("Removes background noise around you.")
-
-		// A pick reaches the running call at once, and is kept for the next page.
 		await choose("Noise suppression", "krispVoices")
 		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "krispVoices", retry: true })
 		expect(settings()?.textContent).toContain("Also removes other people talking near you.")
-		await choose("Noise suppression", "standard")
-		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "standard", retry: true })
-		expect(script.saved?.noise).toBe("standard")
-		await choose("Noise suppression", "off")
-		expect(settings()?.textContent).toContain("Your microphone is sent as it is.")
-		// The call was never joined again for any of it.
 		expect(script.sessions).toBe(1)
 	})
 
-	it("where Krisp does not run, its choices are disabled with the reason, and Standard is on", async () => {
-		await inCall({ phone: false, peers: four, capabilities: { krisp: false } })
+	it("on LiveKit Cloud in a browser Krisp does not run in, Krisp is not offered either", async () => {
+		await inCall({ phone: false, peers: four, cloud: true, capabilities: { krisp: false } })
 		await press("Audio settings")
 		const select = selectOf("Noise suppression")
-		expect(Array.from(select.options, (option) => [option.value, option.disabled])).toEqual([
-			["krisp", true],
-			["krispVoices", true],
-			["standard", false],
-			["off", false],
-		])
-		expect(select.value).toBe("standard")
-		expect(settings()?.textContent).toContain("Krisp doesn't run in this browser, so Standard is on.")
+		expect(Array.from(select.options, (option) => option.value)).toEqual(["hazel", "standard", "off"])
+		expect(select.value).toBe("hazel")
+	})
+
+	it("a Krisp choice kept from a Cloud server is Hazel's own on a self-hosted one, and stays kept", async () => {
+		localStorage.setItem(STORED_SETTINGS, JSON.stringify({ noise: "krispVoices" }))
+		const script = await inCall({ phone: false, peers: four })
+		// The session is told the choice as it is kept; it reads it for its server.
+		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "krispVoices", retry: false })
+		await press("Audio settings")
+		const select = selectOf("Noise suppression")
+		expect(Array.from(select.options, (option) => option.value)).toEqual(["hazel", "standard", "off"])
+		// What runs, and what the meter is cleaned by.
+		expect(select.value).toBe("hazel")
+		expect(settings()?.textContent).toContain("Removes background noise, on this device.")
+		expect(script.metered).toEqual(["hazel"])
+		// Nothing was rewritten: on a Cloud server it is Krisp again.
+		expect(script.saved).toBeNull()
+	})
+
+	it("a Krisp choice is Krisp on LiveKit Cloud", async () => {
+		localStorage.setItem(STORED_SETTINGS, JSON.stringify({ noise: "krisp" }))
+		await inCall({ phone: false, peers: four, cloud: true })
+		await press("Audio settings")
+		expect(selectOf("Noise suppression").value).toBe("krisp")
+	})
+
+	it("Hazel's filter that would not start on this call shows Standard and why; picking it tries again", async () => {
+		const script = await inCall({ phone: false, peers: four })
+		script.emit({ _tag: "NoiseUnavailable", filter: "hazel", reason: "failed" })
+		await settle()
+		// (Its one calm notice is the call's to give: `VoiceCall.test.ts`.)
+		await press("Audio settings")
+		expect(selectOf("Noise suppression").value).toBe("standard")
+		expect(settings()?.textContent).toContain(
+			"Hazel's noise suppression couldn't start on this call, so Standard is on.",
+		)
+		// The meter shows what the call sends now: the browser's own.
+		expect(script.metered).toEqual(["standard"])
+		await choose("Noise suppression", "hazel")
+		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "hazel", retry: true })
+		expect(selectOf("Noise suppression").value).toBe("hazel")
+		expect(settings()?.textContent).not.toContain("couldn't start")
+		expect(script.metered).toEqual(["standard", "hazel"])
 	})
 
 	it("Krisp that would not start on this call shows Standard and why; picking it tries again", async () => {
-		const script = await inCall({ phone: false, peers: four })
-		script.emit({ _tag: "NoiseUnavailable", reason: "failed" })
+		localStorage.setItem(STORED_SETTINGS, JSON.stringify({ noise: "krisp" }))
+		const script = await inCall({ phone: false, peers: four, cloud: true })
+		script.emit({ _tag: "NoiseUnavailable", filter: "krisp", reason: "failed" })
 		await settle()
 		await press("Audio settings")
 		expect(selectOf("Noise suppression").value).toBe("standard")
 		expect(settings()?.textContent).toContain("Krisp couldn't start on this call, so Standard is on.")
 		// Still offered: the failure is this call's, not the browser's.
-		expect(selectOf("Noise suppression").options[0]?.disabled).toBe(false)
 		await choose("Noise suppression", "krisp")
 		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "krisp", retry: true })
 		expect(selectOf("Noise suppression").value).toBe("krisp")
 		expect(settings()?.textContent).not.toContain("couldn't start")
+	})
+
+	it("the meter is cleaned as the call's mic is, and follows the choice", async () => {
+		const script = await inCall({ phone: false, peers: four })
+		await press("Audio settings")
+		expect(script.metered).toEqual(["hazel"])
+		await choose("Noise suppression", "off")
+		expect(script.metered).toEqual(["hazel", "off"])
+		await choose("Noise suppression", "standard")
+		expect(script.metered).toEqual(["hazel", "off", "standard"])
 	})
 })
 
@@ -1252,25 +1330,21 @@ describe.runIf(inBrowser && shotsDir !== undefined)("shots", () => {
 			await shoot(`input-voice-gated-${tag(dark)}`)
 		})
 		it(`input: noise suppression ${tag(dark)}`, async () => {
-			const script = await inCall({ phone: false, dark, peers: four })
+			const script = await inCall({ phone: false, dark, peers: four, cloud: true })
 			await press("Audio settings")
+			unfocus()
+			await shoot(`input-noise-hazel-${tag(dark)}`)
 			await choose("Noise suppression", "krispVoices")
 			unfocus()
 			await shoot(`input-noise-voices-${tag(dark)}`)
 			await choose("Noise suppression", "off")
 			unfocus()
 			await shoot(`input-noise-off-${tag(dark)}`)
-			await choose("Noise suppression", "krisp")
-			script.emit({ _tag: "NoiseUnavailable", reason: "failed" })
+			await choose("Noise suppression", "hazel")
+			script.emit({ _tag: "NoiseUnavailable", filter: "hazel", reason: "failed" })
 			await settle()
 			unfocus()
 			await shoot(`input-noise-failed-${tag(dark)}`)
-		})
-		it(`input: Krisp unsupported ${tag(dark)}`, async () => {
-			await inCall({ phone: false, dark, peers: four, capabilities: { krisp: false } })
-			await press("Audio settings")
-			unfocus()
-			await shoot(`input-krisp-unsupported-${tag(dark)}`)
 		})
 		it(`input: push to talk ${tag(dark)}`, async () => {
 			await inCall({ phone: false, dark, peers: four })
