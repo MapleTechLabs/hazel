@@ -364,7 +364,19 @@ const canSetSink = (element: HTMLAudioElement): element is SinkElement => "setSi
  * a peer's volume are the element's volume; sound the browser holds back (a `play()` it refuses)
  * starts on the next press, tap or key, and the call is told meanwhile, as on LiveKit.
  */
-const makeMixer = (start: VoiceStart, emit: Emit) => {
+/** A peer's player: a plain element holding their track. */
+const playerOf = (track: MediaStreamTrack): HTMLAudioElement => {
+	const element = new Audio()
+	element.srcObject = new MediaStream([track])
+	return element
+}
+
+export const makeMixer = (
+	start: VoiceStart,
+	emit: Emit,
+	// The element a peer's track plays through; a test gives its own.
+	createPlayer: (track: MediaStreamTrack) => HTMLAudioElement = playerOf,
+) => {
 	const lines = new Map<string, { readonly trackId: string; readonly element: HTMLAudioElement }>()
 	const volumes = startVolumes(start)
 	let deafened = start.deafened
@@ -418,9 +430,8 @@ const makeMixer = (start: VoiceStart, emit: Emit) => {
 			}
 			for (const [peerId, track] of tracks) {
 				if (lines.has(peerId)) continue
-				const element = new Audio()
+				const element = createPlayer(track)
 				element.volume = levelOf(peerId)
-				element.srcObject = new MediaStream([track])
 				toSink(element)
 				lines.set(peerId, { trackId: track.id, element })
 				play(element)
