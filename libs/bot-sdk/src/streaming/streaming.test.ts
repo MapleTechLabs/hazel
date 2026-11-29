@@ -145,6 +145,23 @@ describe("AI stream sessions", () => {
 			}).pipe(Effect.provide(layer)),
 		)
 
+		it.effect("a later fail replaces an earlier failure's message", () =>
+			Effect.gen(function* () {
+				server.use(live())
+				const client = yield* LiveStateClient
+				const session = yield* createAIStreamSessionInternal(createMessage, client, CHANNEL_ID)
+				yield* session.fail("Failed to read from async iterable")
+				yield* session.fail("Something went wrong, try again")
+				yield* session.complete()
+
+				expect(writes.map((write) => write.action)).toEqual([
+					expect.objectContaining({ _tag: "Start" }),
+					{ _tag: "Fail", error: "Failed to read from async iterable" },
+					{ _tag: "Fail", error: "Something went wrong, try again" },
+				])
+			}).pipe(Effect.provide(layer)),
+		)
+
 		it.effect("rejects writes after fail", () =>
 			Effect.gen(function* () {
 				server.use(live())

@@ -162,6 +162,11 @@ export interface HazelBotRuntimeConfig<Commands extends CommandGroup<any> = Comm
 	readonly resumeOffset: string
 	readonly maxConcurrentPartitions: number
 	readonly heartbeatIntervalMs?: number
+	/**
+	 * How long a closed connection waits for its in-flight batch before reconnecting anyway
+	 * (default 30s). An abandoned batch is not ACKed, so the server redelivers it.
+	 */
+	readonly dispatchDrainTimeoutMs?: number
 }
 
 export class HazelBotRuntimeConfigTag extends Context.Service<
@@ -770,6 +775,9 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 							let heartbeatTimer: ReturnType<typeof setInterval> | null = null
 							// Batches run one after another; the next connection waits for the last.
 							let inFlight: Promise<void> = Promise.resolve()
+							// Set when `finish` stops waiting for a hung batch: its late result must not
+							// move the cursor the next connection already owns.
+							let abandoned = false
 
 							const isLive = () => currentSocket === socket && phase._tag !== "Closed"
 
@@ -799,9 +807,31 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 								) {
 									socket.close(outcome.close.code, outcome.close.reason)
 								}
-								void Promise.allSettled([inFlight, outcome.settle]).then(() =>
-									outcome.error === undefined ? resolve() : reject(outcome.error),
+								const drainMs = runtimeConfig.dispatchDrainTimeoutMs ?? 30_000
+								let drainTimer: ReturnType<typeof setTimeout> | undefined
+								const drained = Promise.allSettled([inFlight, outcome.settle]).then(
+									() => true,
 								)
+								const timedOut = new Promise<false>((resolveTimeout) => {
+									drainTimer = setTimeout(() => resolveTimeout(false), drainMs)
+								})
+								void Promise.race([drained, timedOut]).then((finished) => {
+									clearTimeout(drainTimer)
+									if (!finished) {
+										abandoned = true
+										Effect.runForkWith(services)(
+											Effect.logWarning(
+												"Gateway batch still running after the connection closed; reconnecting without it",
+												{ botId: authContext.botId, drainTimeoutMs: drainMs },
+											),
+										)
+									}
+									if (outcome.error === undefined) {
+										resolve()
+									} else {
+										reject(outcome.error)
+									}
+								})
 							}
 
 							signal.addEventListener("abort", () =>
@@ -837,12 +867,18 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 								Effect.runPromiseWith(services)(
 									Effect.gen(function* () {
 										yield* processGatewayBatch(yield* readableEnvelopes(frame.events))
+										if (abandoned) {
+											return
+										}
 										yield* gatewaySessionStore.save(
 											authContext.botId as BotId,
 											frame.nextOffset,
 										)
 									}),
 								).then(() => {
+									if (abandoned) {
+										return
+									}
 									// The handlers ran: even if this socket died meanwhile, the next
 									// connection must not replay this batch.
 									updateCursor((cursor) => ({ ...cursor, resumeOffset: frame.nextOffset }))
@@ -2007,6 +2043,12 @@ export interface HazelBotConfig<Commands extends CommandGroup<any> = EmptyComman
 	readonly heartbeatIntervalMs?: number
 
 	/**
+	 * How long a closed connection waits for its in-flight batch before reconnecting anyway.
+	 * @default 30000
+	 */
+	readonly dispatchDrainTimeoutMs?: number
+
+	/**
 	 * Service name for tracing (optional)
 	 * @default "hazel-bot"
 	 */
@@ -2163,6 +2205,7 @@ export const makeHazelBotLayer = <Commands extends CommandGroup<any> = EmptyComm
 		resumeOffset: config.resumeOffset ?? "now",
 		maxConcurrentPartitions: config.maxConcurrentPartitions ?? 8,
 		heartbeatIntervalMs: config.heartbeatIntervalMs,
+		dispatchDrainTimeoutMs: config.dispatchDrainTimeoutMs,
 	})
 
 	const GatewaySessionStoreLayer = config.sessionStore

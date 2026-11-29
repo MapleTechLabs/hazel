@@ -55,7 +55,8 @@ export type MessageCreateFn = (
 
 /**
  * Where a stream session is. `Starting` until the live object accepts `Start`; `Completed` and
- * `Failed` are terminal: later writes are rejected, and a second `complete`/`fail` is a no-op.
+ * `Failed` are terminal: later writes are rejected and a second `complete` is a no-op; a
+ * `fail` may replace an earlier failure's message.
  */
 export type StreamLifecycle =
 	| { readonly _tag: "Starting" }
@@ -94,23 +95,31 @@ const createSession = (
 			),
 		)
 	/**
-	 * Claims the terminal state, then writes it. A failed write hands the session back to
-	 * `Streaming`, so the caller can still retry or `fail` it.
+	 * Claims the terminal state, then writes it. A failed write hands the session back to the state
+	 * it was in, so the caller can still retry or `fail` it. `Completed` is final; a `fail` may
+	 * replace an earlier failure, so a caller's user-facing message wins over the SDK's raw one.
 	 */
 	const finish = (
 		terminal: Exclude<StreamLifecycle, { _tag: "Starting" | "Streaming" }>,
 		action: LiveAction,
 	) =>
-		Ref.modify(lifecycle, (current): readonly [boolean, StreamLifecycle] =>
-			isTerminal(current) ? [false, current] : [true, terminal],
+		Ref.modify(lifecycle, (current): readonly [StreamLifecycle | null, StreamLifecycle] =>
+			current._tag === "Completed" || (current._tag === "Failed" && terminal._tag === "Completed")
+				? [null, current]
+				: [current, terminal],
 		).pipe(
-			Effect.flatMap((claimed) =>
-				claimed
-					? send(action).pipe(
+			Effect.flatMap((previous) =>
+				previous === null
+					? Effect.void
+					: send(action).pipe(
 							Effect.asVoid,
-							Effect.onError(() => Ref.set(lifecycle, { _tag: "Streaming" })),
-						)
-					: Effect.void,
+							Effect.onError(() =>
+								Ref.set(
+									lifecycle,
+									isTerminal(previous) ? previous : ({ _tag: "Streaming" } as const),
+								),
+							),
+						),
 			),
 		)
 	const stepIdOf = (action: LiveAction) =>

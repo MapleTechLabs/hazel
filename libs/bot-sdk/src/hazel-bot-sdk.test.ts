@@ -130,6 +130,7 @@ class FakeWebSocket {
 const makeHazelBotLayer = (options: {
 	sessionStore: any
 	commands?: CommandGroup<any>
+	dispatchDrainTimeoutMs?: number
 	stateStore?: {
 		get: (botId: string, key: string) => Effect.Effect<string | null, any>
 		set: (botId: string, key: string, value: string) => Effect.Effect<void, any>
@@ -162,6 +163,9 @@ const makeHazelBotLayer = (options: {
 				mentionable: false,
 				resumeOffset: "now",
 				maxConcurrentPartitions: 2,
+				...(options.dispatchDrainTimeoutMs === undefined
+					? {}
+					: { dispatchDrainTimeoutMs: options.dispatchDrainTimeoutMs }),
 			}),
 		),
 		Layer.provide(Layer.succeed(GatewaySessionStoreTag, options.sessionStore)),
@@ -655,6 +659,7 @@ describe("HazelBotClient durable gateway", () => {
 			readonly onSend: (socket: FakeWebSocket, index: number, frame: ClientFrame) => void
 			readonly savedSessionId?: string
 			readonly waitMs: number
+			readonly dispatchDrainTimeoutMs?: number
 		}) =>
 			Effect.gen(function* () {
 				const handled: Array<string> = []
@@ -684,6 +689,9 @@ describe("HazelBotClient durable gateway", () => {
 
 				const TestLayer = makeHazelBotLayer({
 					commands: CommandGroup.make(EchoCommand),
+					...(options.dispatchDrainTimeoutMs === undefined
+						? {}
+						: { dispatchDrainTimeoutMs: options.dispatchDrainTimeoutMs }),
 					sessionStore: {
 						load: () => Effect.succeed(null),
 						save: (_botId: string, offset: string) =>
@@ -711,7 +719,11 @@ describe("HazelBotClient durable gateway", () => {
 					yield* bot.onCommand(EchoCommand, (ctx) =>
 						Effect.sync(() => handled.push(ctx.args.text)).pipe(
 							Effect.andThen(
-								ctx.args.text === "fail" ? Effect.fail(new Error("boom")) : Effect.void,
+								ctx.args.text === "fail"
+									? Effect.fail(new Error("boom"))
+									: ctx.args.text === "hang"
+										? Effect.never
+										: Effect.void,
 							),
 						),
 					)
@@ -803,6 +815,42 @@ describe("HazelBotClient durable gateway", () => {
 						op: "RESUME",
 						sessionId: "session-1",
 						resumeOffset: "1",
+					})
+				}),
+			))
+
+		it("reconnects after the drain timeout when a handler hangs, without moving the cursor", () =>
+			Effect.runPromise(
+				Effect.gen(function* () {
+					const result = yield* runGateway({
+						waitMs: 2_500,
+						dispatchDrainTimeoutMs: 100,
+						onSend: (socket, index, frame) => {
+							if (index === 0 && frame.op === "IDENTIFY") {
+								socket.emitServerFrame({
+									op: "READY",
+									sessionId: "session-1",
+									resumed: false,
+									resumeOffset: "now",
+								})
+								socket.emitServerFrame({
+									op: "DISPATCH",
+									sessionId: "session-1",
+									events: [echoEnvelope("hang", "d1")],
+									nextOffset: "1",
+								})
+								// Fail once the handler is running, so `finish` has a hung batch to wait on.
+								setTimeout(() => socket.emitError(), 50)
+							}
+						},
+					})
+
+					expect(result.handled).toEqual(["hang"])
+					expect(result.savedOffsets).toEqual([])
+					expect(handshakeOf(result.framesBySocket[1] ?? [])).toMatchObject({
+						op: "RESUME",
+						sessionId: "session-1",
+						resumeOffset: "now",
 					})
 				}),
 			))
