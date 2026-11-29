@@ -7,7 +7,7 @@ import { describe, expect, test } from "vitest"
 import { ada, flagsOf, owner, shellSignedIn } from "../test/root-fixtures"
 import { App, type Boot } from "./app"
 import { TrackAssistantColumn } from "./assistant"
-import { SIDEBAR_CONTAINER_CLASS, SIDEBAR_GAP_CLASS, SettleOnToggle } from "./frame"
+import { SIDEBAR_CONTAINER_CLASS, SIDEBAR_GAP_CLASS, SettleOnToggle, settleOnToggle } from "./frame"
 import type { AppModel } from "./logic"
 
 /** The shell's frame around every page: the nav rail, the phone's tab and top bars, and the paint marks. */
@@ -60,6 +60,33 @@ describe("the docked sidebar's first paint", () => {
 			.expect(Locator.attr("data-settled"))
 			.toBeAbsent()
 			.expectMount(SettleOnToggle())
+	})
+
+	test("the dock settles at its first toggle, in time for that toggle to animate", async () => {
+		const dock = document.createElement("div")
+		dock.setAttribute("data-state", "expanded")
+		document.body.append(dock)
+		const stop = settleOnToggle(dock)
+		// Anything else changing on the dock while the app loads leaves it unsettled.
+		dock.setAttribute("data-collapsible", "")
+		await Promise.resolve()
+		expect(dock.hasAttribute("data-settled")).toBe(false)
+		dock.setAttribute("data-state", "collapsed")
+		// A microtask: before the next style pass, so the toggle's own change transitions.
+		await Promise.resolve()
+		expect(dock.hasAttribute("data-settled")).toBe(true)
+		stop()
+		dock.remove()
+	})
+
+	test("a dock unmounted before any toggle never settles", async () => {
+		const dock = document.createElement("div")
+		dock.setAttribute("data-state", "expanded")
+		const stop = settleOnToggle(dock)
+		stop()
+		dock.setAttribute("data-state", "collapsed")
+		await Promise.resolve()
+		expect(dock.hasAttribute("data-settled")).toBe(false)
 	})
 
 	test("every transition utility on the dock waits for data-settled", () => {

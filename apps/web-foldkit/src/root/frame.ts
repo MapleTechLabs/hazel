@@ -55,21 +55,25 @@ export const sidebarProvider = <M>(h: H<M>, className: string) =>
  * while the app loads: a timer after mount (two frames) settled the dock before the live screen
  * took over from the paint and before late layout, and the dock then slid in at load. The
  * observer's callback runs before the next style pass, so the toggle that settles it animates.
+ * Returns what stops watching.
  */
+export const settleOnToggle = (node: HTMLElement): (() => void) => {
+	const view = node.ownerDocument.defaultView
+	if (view?.MutationObserver === undefined) return () => {}
+	const observer = new view.MutationObserver(() => {
+		node.setAttribute("data-settled", "")
+		observer.disconnect()
+	})
+	observer.observe(node, { attributes: true, attributeFilter: ["data-state"] })
+	return () => observer.disconnect()
+}
+
+/** `settleOnToggle` on the dock while it is mounted. */
 export const SettleOnToggle = Mount.makeStream("SettleOnToggle", { args: {} }, (node: HTMLElement) =>
 	Stream.unwrap(
 		Effect.acquireRelease(
-			Effect.sync(() => {
-				const view = node.ownerDocument.defaultView
-				if (view?.MutationObserver === undefined) return undefined
-				const observer = new view.MutationObserver(() => {
-					node.setAttribute("data-settled", "")
-					observer.disconnect()
-				})
-				observer.observe(node, { attributes: true, attributeFilter: ["data-state"] })
-				return observer
-			}),
-			(observer) => Effect.sync(() => observer?.disconnect()),
+			Effect.sync(() => settleOnToggle(node)),
+			(stop) => Effect.sync(stop),
 		).pipe(Effect.as(Stream.never)),
 	),
 )

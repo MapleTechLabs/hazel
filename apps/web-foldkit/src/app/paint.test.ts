@@ -18,7 +18,7 @@ let media = { mobile: false, dark: false }
 
 const shell = (page: string) => `
 	<div id="app" data-paint="shell" data-paint-user="${USER.id}">
-		<aside><a href="/acme/chat/x" id="general">general</a></aside>
+		<aside data-state="expanded" data-settled><a href="/acme/chat/x" id="general">general</a></aside>
 		<main><div class="flex overflow-y-auto" style="height:10px">${page}</div></main>
 		<div role="dialog">a menu that was open</div>
 	</div>`
@@ -60,6 +60,9 @@ describe("taking the paint", () => {
 		expect(paint).toMatchObject({ userId: USER.id, path: PATH, theme: "dark", isMobile: false })
 		expect(paint.html).toContain("hello from the cache")
 		expect(paint.html).not.toContain("a menu that was open")
+		// The dock's transitions stay off in the paint (`root/frame.ts`, `SettleOnToggle`).
+		expect(paint.html).not.toContain("data-settled")
+		expect(paint.html).toContain('data-state="expanded"')
 		expect(paint.html).toContain('data-paint-scroll="120 4"')
 	})
 
@@ -193,10 +196,13 @@ describe("drawing the paint on the next load", () => {
 			<a href="/acme/chat">safe</a>
 			<script>alert(1)</script>
 			<iframe srcdoc="<script>alert(1)</script>"></iframe>
-			<div contenteditable="true" autofocus id="x">draft</div>`
+			<div contenteditable="true" autofocus id="x">draft</div>
+			<div data-slot="sidebar" data-settled>dock</div>`
 		hazelPaintBoot(window).sanitize(root)
 		const html = root.innerHTML
-		expect(html).not.toMatch(/onerror|javascript:|<script|<iframe|contenteditable|autofocus|id=/)
+		expect(html).not.toMatch(
+			/onerror|javascript:|<script|<iframe|contenteditable|autofocus|id=|data-settled/,
+		)
 		expect(html).toContain('href="/acme/chat"')
 		expect(html).toContain("draft")
 	})
