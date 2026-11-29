@@ -706,6 +706,53 @@ export const controlStream = (channelId: ChannelId) =>
 	)
 
 /** A thread's starter message, which lives in the parent channel (the thread panel's first row). */
+/** A thread starter's reactions (in the parent channel, which the thread's own query leaves out). */
+export const starterReactionsStream = (messageId: MessageId) =>
+	withData((data) =>
+		data.liveQueryStream<{ messageId: MessageId; userId: UserId; emoji: string }, MessageListMessage>(
+			(q) =>
+				q
+					.from({ reaction: data.collections.messageReactionCollection })
+					.where(({ reaction }) => eq(reaction.messageId, messageId))
+					.orderBy(({ reaction }) => reaction.createdAt, "asc"),
+			(rows) =>
+				MessageListMessage.UpdatedStarterReactions({
+					reactions: rows.map(({ messageId, userId, emoji }) => ({ messageId, userId, emoji })),
+				}),
+		),
+	)
+
+/** A thread starter's files (in the parent channel). */
+export const starterAttachmentsStream = (messageId: MessageId, cdnUrl: string) =>
+	withData((data) =>
+		data.liveQueryStream<
+			{
+				id: string
+				messageId?: MessageId | null
+				fileName: string
+				fileSize: number
+				externalUrl?: string | null
+			},
+			MessageListMessage
+		>(
+			(q) =>
+				q
+					.from({ attachment: data.collections.attachmentCollection })
+					.where(({ attachment }) => eq(attachment.messageId, messageId))
+					.orderBy(({ attachment }) => attachment.uploadedAt, "asc"),
+			(rows) =>
+				MessageListMessage.UpdatedStarterAttachments({
+					attachments: rows.map((row) => ({
+						id: row.id,
+						messageId: row.messageId ?? null,
+						fileName: row.fileName,
+						fileSize: row.fileSize,
+						url: row.externalUrl?.trim() || `${cdnUrl}/${row.id}`,
+					})),
+				}),
+		),
+	)
+
 export const starterStream = (messageId: MessageId) =>
 	withData((data) =>
 		data.liveQueryStream<MessageRow, MessageListMessage>(

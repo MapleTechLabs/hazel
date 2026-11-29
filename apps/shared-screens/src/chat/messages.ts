@@ -188,6 +188,9 @@ export const MessageListMessage = UiSchema.TaggedEnum({
 	UpdatedStarter: { message: Schema.NullOr(ChatMessage) },
 	/** Whether any of the list's overlays is open (`overlayOpenOf`), on each change. */
 	ChangedOverlay: { open: Schema.Boolean },
+	/** The starter's reactions and files, which live in the parent channel too. */
+	UpdatedStarterReactions: { reactions: Schema.Array(ChatReaction) },
+	UpdatedStarterAttachments: { attachments: Schema.Array(ChatAttachment) },
 	CompletedCommand: {},
 })
 export type MessageListMessage = typeof MessageListMessage.Type

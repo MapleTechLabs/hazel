@@ -37,6 +37,8 @@ import {
 	ScrollList,
 	ScrollToRow,
 	SelectRowText,
+	starterAttachmentsStream,
+	starterReactionsStream,
 	starterStream,
 	threadMessagesStream,
 	threadNamesStream,
@@ -168,6 +170,9 @@ export const MessageListModel = Schema.Struct({
 	highlight: Schema.NullOr(MessageId),
 	/** A thread's starter message (`starterId`), once its query answered. */
 	starter: Schema.NullOr(ChatMessage),
+	/** The starter's reactions and files, from the parent channel. */
+	starterReactions: Schema.Array(ChatReaction),
+	starterAttachments: Schema.Array(ChatAttachment),
 })
 export type MessageListModel = typeof MessageListModel.Type
 
@@ -203,6 +208,12 @@ const reactionsIndex = indexOnce((reactions: MessageListModel["reactions"]) =>
 	byKey(reactions, (reaction) => reaction.messageId),
 )
 const attachmentsIndex = indexOnce((attachments: MessageListModel["attachments"]) =>
+	byKey(attachments, (attachment) => attachment.messageId),
+)
+const starterReactionsIndex = indexOnce((reactions: MessageListModel["reactions"]) =>
+	byKey(reactions, (reaction) => reaction.messageId),
+)
+const starterAttachmentsIndex = indexOnce((attachments: MessageListModel["attachments"]) =>
 	byKey(attachments, (attachment) => attachment.messageId),
 )
 const threadsIndex = indexOnce((names: MessageListModel["threadNames"]) =>
@@ -302,6 +313,13 @@ const rowOf = (model: MessageListModel, id: MessageId): RowEntry | undefined =>
 const messageOf = (model: MessageListModel, id: MessageId) =>
 	model.messages?.find((message) => message.id === id)
 
+/** The starter's lookups: its own reactions and files, from the parent channel. */
+const starterLookupsOf = (model: MessageListModel, userId: UserId): Lookups => ({
+	...lookupsOf(model, userId),
+	reactions: starterReactionsIndex(model.starterReactions),
+	attachments: starterAttachmentsIndex(model.starterAttachments),
+})
+
 /** A thread's starter, when `id` is it (it is not a row of the window: it lives in the parent channel). */
 const starterOf = (model: MessageListModel, id: MessageId) =>
 	model.starter?.id === id ? model.starter : null
@@ -315,7 +333,7 @@ const shownOf = (model: MessageListModel, userId: UserId, id: MessageId) => {
 		? undefined
 		: {
 				authorId: starter.authorId,
-				files: messageRow(starter, false, lookupsOf(model, userId)).files ?? [],
+				files: messageRow(starter, false, starterLookupsOf(model, userId)).files ?? [],
 			}
 }
 
@@ -524,6 +542,8 @@ export const MessageList = Hazel.component({
 		jump: null,
 		highlight: null,
 		starter: null,
+		starterReactions: [],
+		starterAttachments: [],
 	}),
 	update: {
 		UpdatedMessages: ($, { order, upserts }) => {
@@ -751,6 +771,9 @@ export const MessageList = Hazel.component({
 		EndedHighlight: ($, { messageId }) =>
 			$.model.highlight === messageId ? $.evolve({ highlight: () => null }) : $.model,
 		UpdatedStarter: ($, { message }) => $.evolve({ starter: () => message }),
+		UpdatedStarterReactions: ($, { reactions }) => $.evolve({ starterReactions: () => reactions }),
+		UpdatedStarterAttachments: ($, { attachments }) =>
+			$.evolve({ starterAttachments: () => attachments }),
 		ReceivedLiveEvent: ($, { messageId, event }) =>
 			derive(
 				{
@@ -818,6 +841,14 @@ export const MessageList = Hazel.component({
 				: [
 						Subscription.make("starter", [props.starterId], ([id]) =>
 							starterStream(MessageId.make(id)),
+						),
+						Subscription.make("starterReactions", [props.starterId], ([id]) =>
+							starterReactionsStream(MessageId.make(id)),
+						),
+						Subscription.make(
+							"starterAttachments",
+							[props.starterId, props.cdnUrl],
+							([id, cdnUrl]) => starterAttachmentsStream(MessageId.make(id), cdnUrl),
 						),
 					]),
 			// Only while a profile card is open, for whoever it shows.
@@ -967,7 +998,7 @@ export const MessageList = Hazel.component({
 				: [
 						h.message
 							.key(starter.id)
-							.row(offered(messageRow(starter, false, lookupsOf(model, h.props.userId))))
+							.row(offered(messageRow(starter, false, starterLookupsOf(model, h.props.userId))))
 							.highlighted(model.highlight === starter.id)
 							// As a row's, but no thread, reply or retry: the starter is sent and opened.
 							.on("pressReaction", ({ emoji }) =>
