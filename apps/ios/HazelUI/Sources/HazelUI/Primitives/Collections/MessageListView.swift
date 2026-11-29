@@ -498,8 +498,11 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
             op.cancel()
             rendering[key] = nil
         }
-        if hi >= keys.count - 20, lastReach != keys.count {
-            lastReach = keys.count
+        // Counted in real rows (not the spinners), and never while older rows are already loading:
+        // the spinner row coming and going would otherwise ask again during and after each load.
+        let rows = given.keys.count
+        if !loadingStart, hi >= keys.count - 20, lastReach != rows {
+            lastReach = rows
             onReachStart?()
         }
         let near = max(64, bounds.height / 2)

@@ -119,8 +119,9 @@ describe("SyncMux", () => {
 		first.open()
 		snapshot(first, 0, 4)
 
-		// Asleep, or a network change the browser has not noticed: the next stream never opens.
-		await vi.advanceTimersByTimeAsync(60_000)
+		// Asleep, or a network change the browser has not noticed: the next stream never opens (inside
+		// the user's heartbeat window, which would find the dead socket on its own).
+		await vi.advanceTimersByTimeAsync(20_000)
 		const org = hub.acquire("org", "o")
 		await flush()
 		await vi.advanceTimersByTimeAsync(15_000)
@@ -184,6 +185,56 @@ describe("SyncMux", () => {
 		expect(socket.isClosed).toBe(false)
 		await vi.advanceTimersByTimeAsync(10_000)
 		expect(socket.closedWith).toEqual({ code: 1000, reason: "idle" })
+	})
+
+	it("replaces a shared socket that leaves a verification unanswered", async () => {
+		const { sockets, hub } = setup()
+		const user = hub.acquire("user", "u")
+		const org = hub.acquire("org", "o")
+		await flush()
+		const first = sockets.all[0]!
+		first.open()
+		snapshot(first, 0, 4)
+		snapshot(first, 1, 9)
+
+		// Back from a suspension: the socket is dead and says nothing to anyone.
+		user.connection.verify(5_000)
+		await vi.advanceTimersByTimeAsync(5_000)
+		expect(first.closedWith).toEqual({ code: 1000, reason: "unresponsive" })
+		expect(org.connection.status.state).toBe("error")
+		await vi.advanceTimersByTimeAsync(1000)
+		// Both reconnect through a new socket, not the dead one.
+		expect(sockets.all).toHaveLength(2)
+		const second = sockets.all[1]!
+		second.open()
+		expect(
+			opens(second)
+				.map((frame) => frame.sourceId)
+				.sort(),
+		).toEqual(["o", "u"])
+	})
+
+	it("keeps a shared socket that carries other streams' frames when one verification fails", async () => {
+		const { sockets, hub } = setup()
+		const user = hub.acquire("user", "u")
+		const org = hub.acquire("org", "o")
+		await flush()
+		const socket = sockets.all[0]!
+		socket.open()
+		snapshot(socket, 0, 4)
+		snapshot(socket, 1, 9)
+
+		user.connection.verify(5_000)
+		// The socket lives: the org's source answers, only the user's does not.
+		send(socket, 1, { _tag: "Pong" })
+		await vi.advanceTimersByTimeAsync(5_000)
+		expect(socket.isClosed).toBe(false)
+		expect(socket.sent.at(-1)).toEqual({ _tag: "Close", id: 0 })
+		expect(org.connection.status.state).toBe("ready")
+		await vi.advanceTimersByTimeAsync(1000)
+		// The user's source reopens on the same socket.
+		expect(sockets.all).toHaveLength(1)
+		expect(opens(socket).at(-1)).toMatchObject({ id: 2, kind: "user", sourceId: "u" })
 	})
 
 	it("passes a refused socket token to every stream, which exchange a fresh one", async () => {

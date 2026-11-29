@@ -32,9 +32,9 @@ final class FallbackPage: NSObject, WKScriptMessageHandler, Identifiable {
         webView.navigationDelegate = navigation
         webView.uiDelegate = navigation
         host.webView = webView
-        navigation.load = { [weak webView] url in webView.map { PageNavigation.loadBundledPage($0, at: url) } }
+        navigation.webView = webView
         let url = URL(string: path, relativeTo: HostBridge.pageOrigin)?.absoluteURL ?? HostBridge.pageOrigin
-        PageNavigation.loadBundledPage(webView, at: url)
+        navigation.loadBundledPage(at: url)
     }
 
     nonisolated func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -59,7 +59,7 @@ final class FallbackPage: NSObject, WKScriptMessageHandler, Identifiable {
         // Under the screen just pushed, this page loads its own route again (the web app's router
         // keeps no history the web view can step back through).
         let own = URL(string: path, relativeTo: HostBridge.pageOrigin)?.absoluteURL ?? HostBridge.pageOrigin
-        PageNavigation.loadBundledPage(webView, at: own)
+        navigation.loadBundledPage(at: own)
     }
 }
 
