@@ -2,7 +2,6 @@
 	"extends": "../../tsconfig.base.json",
 	"include": [
 		"fixture/**/*.ts",
-		"web/big-channel.ts",
 		"effect-ui/**/*.ts",
 		"script/**/*.ts",
 		"scripts/**/*.ts",

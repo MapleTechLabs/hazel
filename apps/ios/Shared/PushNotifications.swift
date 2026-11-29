@@ -11,11 +11,10 @@ protocol PathOpener: AnyObject {
 /// Push notifications, as in Discord:
 ///
 /// - **Registration** has one owner, `PushCenter`, driven by the session: the native script tells it
-///   who signed in (`__native.shell.push.signedIn`, `script/push.ts`) and a fallback page does the
-///   same (`push_register`, `web/push.ts`). It asks for permission, gets this device's APNs token,
+///   who signed in (`__native.shell.push.signedIn`, `script/push.ts`). It asks for permission, gets this device's APNs token,
 ///   registers it with the API itself (`pushDevice.register`) and keeps the API's address and the
 ///   user's id for the actions below (`PushAccount`). A new token from APNs is registered again.
-/// - **Sign-out** (`__native.shell.push.signOut`, `push_forget`) forgets the token on the API while
+/// - **Sign-out** (`__native.shell.push.signOut`) forgets the token on the API while
 ///   the session can still say whose it is (`pushDevice.unregister`), then forgets the account, so an
 ///   action never acts as the user who left. Every token sent to the API is kept on disk
 ///   (`PushTokens`) until it is unregistered, so a sign-out after a relaunch still forgets it. An
@@ -418,13 +417,17 @@ final class PushCenter: NSObject {
 }
 
 extension PushCenter: UNUserNotificationCenterDelegate {
-    /// In the app: shown as on the lock screen (the API holds a push back while a client is in use).
+    /// In the app: shown as on the lock screen (the API holds a push back while a client is in use),
+    /// with the user's own sound rather than the push's (`NotificationSounds`: on or off, which, how
+    /// loud, and not again within the cooldown).
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         // Signed out: a push still on its way for the account that left is not shown.
-        PushAccount.current == nil ? [] : [.banner, .list, .sound]
+        guard PushAccount.current != nil else { return [] }
+        await MainActor.run { _ = NotificationSounds.playForMessage() }
+        return [.banner, .list]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

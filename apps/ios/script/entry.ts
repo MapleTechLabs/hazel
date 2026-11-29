@@ -3,15 +3,17 @@
 /**
  * The native app's script (`Hazel/AppRuntime.swift`, `docs/ios-native.md`): the shared `hazel`
  * screens in JavaScriptCore, drawn by HazelUI. Signs in first when the keychain holds no session,
- * then mounts the root. A route with no native screen yet opens in the shell's web fallback.
+ * then mounts the root. Every route draws its shared page natively (`shared-screens/src/app/screens.ts`).
  */
 import { shimmed } from "../effect-ui/live-globals"
 import { Renderer } from "@effect/ui"
 import { ClientData, HazelRpc, HazelRpcLayer } from "@hazel/client-data"
 import { SignInPage } from "@hazel/shared-screens/auth/pages/sign-in/SignInPage"
-import { FallbackScreen } from "@hazel/shared-screens/phone/FallbackScreen"
+import { PhoneOnboarding } from "@hazel/shared-screens/phone/PhoneOnboarding"
+import { userOf } from "@hazel/shared-screens/phone/session"
 import { PhoneShell, ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
-import type { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
+import type { CurrentUser } from "@hazel/domain"
+import type { OrganizationId, OrganizationMemberId } from "@hazel/schema"
 import { eq } from "@tanstack/db"
 import { Deferred, Effect, Layer, Option, Schedule, Stream } from "effect"
 import type { HttpClient } from "effect/http"
@@ -24,7 +26,7 @@ import { makeNativeHost } from "../../../packages/ui/src/native/host.ts"
 import { type Json, WIRE_VERSION } from "../../../packages/ui/src/native/wire.ts"
 import { authFlowsJsc, signOutJsc } from "./auth"
 import { installDemo } from "./demo"
-import { makePhoneHost, navigation } from "./phone-host"
+import { makePhoneHost, navigation, onboardingHostLayer } from "./phone-host"
 import { pushSignedIn, pushSignOut } from "./push"
 import { appShell, serverLabel } from "./shell"
 
@@ -111,8 +113,8 @@ const currentUser = (signOut: Effect.Effect<void>) =>
 		),
 	)
 
-/** The user's first organization; onboarding (the web's) shows while there is none yet. */
-const firstMembership = (userId: UserId) =>
+/** The user's first organization; onboarding shows while there is none yet. */
+const firstMembership = (me: CurrentUser.Schema, signOut: Effect.Effect<void>) =>
 	Effect.gen(function* () {
 		const data = yield* ClientData
 		const { organizationMemberCollection, organizationCollection } = data.collections
@@ -124,7 +126,7 @@ const firstMembership = (userId: UserId) =>
 						.innerJoin({ organization: organizationCollection }, ({ member, organization }) =>
 							eq(organization.id, member.organizationId),
 						)
-						.where(({ member }) => eq(member.userId, userId)),
+						.where(({ member }) => eq(member.userId, me.id)),
 				(rows) => rows[0],
 			)
 			.pipe(
@@ -136,7 +138,19 @@ const firstMembership = (userId: UserId) =>
 		if (Option.isSome(early)) return early.value
 		return yield* Effect.scoped(
 			Effect.andThen(
-				Renderer.mount(FallbackScreen, { path: "/onboarding", title: "" }, native.container),
+				Renderer.mount(
+					PhoneOnboarding,
+					{
+						session: {
+							auth: "SignedIn",
+							user: userOf(me),
+							organization: null,
+							member: null,
+							orgSlug: null,
+						},
+					},
+					native.container,
+				).pipe(Effect.provide(onboardingHostLayer(signOut))),
 				first,
 			),
 		)
@@ -149,16 +163,21 @@ const root = (signOut: Effect.Effect<void>) =>
 		const me = yield* currentUser(signOut)
 		yield* pushSignedIn(me.id)
 		yield* Stream.runDrain(data.syncSession(me.id)).pipe(Effect.forkScoped)
-		const membership = yield* firstMembership(me.id)
+		const membership = yield* firstMembership(me, signOut)
 		const host = yield* makePhoneHost({ me, organizationId: membership.member.organizationId }, signOut)
 		// The unread channels sync in the background, so opening one finds its messages in.
 		yield* Effect.forkScoped(host.prefetch)
 		yield* Renderer.mount(
 			PhoneShell,
 			{
-				cdnUrl: appShell().server.cdn ?? "",
-				linkPreviewUrl: LINK_PREVIEW_URL,
-				appOrigin: appShell().server.app,
+				install: {
+					cdnUrl: appShell().server.cdn ?? "",
+					linkPreviewUrl: LINK_PREVIEW_URL,
+					appOrigin: appShell().server.app,
+					apiUrl: appShell().server.api,
+					production: true,
+					canSeedDemo: false,
+				},
 			},
 			native.container,
 		).pipe(Effect.provide(host.layer))

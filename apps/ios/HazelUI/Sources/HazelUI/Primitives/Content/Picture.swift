@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 
 /// A picture from a `src`: `data:` URLs decode at once (SVG through `SVGView`, others through UIKit),
-/// anything else loads with `AsyncImage`. Fills its frame and crops (the web's `object-fit: cover`).
+/// a `file://` URL (an image the app holds, `NativeImages.swift`) decodes from disk, anything else
+/// loads with `AsyncImage`. Fills its frame and crops (the web's `object-fit: cover`).
 struct Picture: View {
     let src: String
 
@@ -26,7 +27,16 @@ struct Picture: View {
         case remote
     }
 
+    /// Held files by URL: a body re-evaluated does not read the file again.
+    @MainActor private static let files = NSCache<NSString, UIImage>()
+
     @MainActor static func decode(_ src: String) -> Decoded {
+        if src.hasPrefix("file://") {
+            if let image = files.object(forKey: src as NSString) { return .bitmap(image) }
+            guard let url = URL(string: src), let image = UIImage(contentsOfFile: url.path) else { return .remote }
+            files.setObject(image, forKey: src as NSString)
+            return .bitmap(image)
+        }
         guard src.hasPrefix("data:"), let comma = src.firstIndex(of: ",") else { return .remote }
         let header = src[src.index(src.startIndex, offsetBy: 5)..<comma]
         let payload = String(src[src.index(after: comma)...])

@@ -1,13 +1,13 @@
 /**
  * The consent links' parameters (OAuth consent and bot install), read from their routes for the
- * native pages (`root/native-pages.ts`). `null` is a link that cannot be honoured.
+ * native pages (`app/screens.ts`). `null` is a link that cannot be honoured.
  */
 import { parseAgentScopes } from "@hazel/domain/http"
 import { AgentClientId, BotId } from "@hazel/schema"
-import type { AgentRequest } from "@hazel/shared-screens/auth/pages/oauth/authorize/OAuthAuthorizePage"
-import type { InstallRequest } from "@hazel/shared-screens/auth/pages/oauth/bot-install/BotInstallPage"
+import type { AgentRequest } from "./pages/oauth/authorize/OAuthAuthorizePage"
+import type { InstallRequest } from "./pages/oauth/bot-install/BotInstallPage"
 import { Option, Schema } from "effect"
-import type { RouteOf } from "../route"
+import type { RouteOf } from "../app/route"
 
 const decodeClientId = Schema.decodeUnknownOption(AgentClientId)
 const decodeBotId = Schema.decodeUnknownOption(BotId)

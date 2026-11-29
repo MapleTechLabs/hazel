@@ -25,7 +25,7 @@ import type { PageFixture } from "../fixture/page-fixture"
 import { seedDms } from "../fixture/dm-seed"
 import { seedGeneralThread, snapshotWithThread } from "../fixture/thread-seed"
 import { makeFixtureHtmlRender } from "../fixture/html-render"
-import { bigChannel } from "../web/big-channel"
+import { bigChannel } from "../fixture/big-channel"
 import {
 	snapshotFor,
 	adaUserId,
@@ -112,7 +112,7 @@ if (process.argv.includes("--dms")) {
 }
 // `--thread`: the Benchmarks thread on #general's last message, as the web offline build has it.
 if (process.argv.includes("--thread")) seedGeneralThread(server)
-// `--big`: #engineering with 3,000 messages (`web/big-channel.ts`), the performance bar's channel.
+// `--big`: #engineering with 3,000 messages (`fixture/big-channel.ts`), the performance bar's channel.
 if (process.argv.includes("--big")) {
 	const big = bigChannel(3000)
 	server.write("channel", big.channelId, "messages", big.messages)

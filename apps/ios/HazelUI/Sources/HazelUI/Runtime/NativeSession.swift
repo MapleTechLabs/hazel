@@ -5,7 +5,7 @@ import Security
 import UIKit
 
 /// The session's one keychain record (`@hazel/auth/desktop`'s vault JSON), the same item the hybrid
-/// app's `HostBridge.Vault` keeps, so a session signed in there carries over. JS reads the credential
+/// app's `Vault` keeps (`Shared/Install.swift`), so a session signed in there carries over. JS reads the credential
 /// from it (`packages/client-data/src/platform/jsc/session.ts`).
 ///
 /// A session the API refuses (a 401 on the token exchange) is the script's to act on: its

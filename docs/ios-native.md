@@ -1,7 +1,8 @@
 # iOS fully native
 
 Status: plan v1 (2026-11-27), decided with the user. 2026-11-28: the hybrid app (`HazelHybrid`, its
-capture code and its half of the page bridge) is deleted; `Hazel` ships to TestFlight (3186.6 on). Builds on `docs/hazel-ui.md` (goal 2: iOS
+capture code and its half of the page bridge) is deleted; 2026-11-29: the web fallback is deleted,
+every route is native from the one registry; `Hazel` ships to TestFlight (3186.6 on). Builds on `docs/hazel-ui.md` (goal 2: iOS
 screens fully native) and `docs/hazel-ui-phase4.md`.
 
 ## Why
@@ -42,18 +43,21 @@ shell never pushes (`ShellView.swift` `follow`), and everything is the web view 
 
 ## Running it
 
-`bash apps/ios/scripts/build-hazel.sh` builds `Hazel.app` (`OFFLINE=1` for the fallback's
-offline web build). Against the local fixture (`bun apps/ios/scripts/fixture-backend.ts`),
+`bash apps/ios/scripts/build-hazel.sh` builds `Hazel.app`. Against the local fixture (`bun apps/ios/scripts/fixture-backend.ts`),
 launch with `-HazelApiUrl http://127.0.0.1:4320 -HazelToken fixture`; without them it signs in to
 Hazel's install through the system sheet. The script is `apps/ios/script/entry.ts`.
 
 ### How the app is put together (one codebase, a host per platform)
 
-- **Screens** are shared `hazel` components (`apps/shared-screens`). One registry, `app/screens.ts`,
-  holds each route's tab, title and screen (drawn from the `Session`, the install and the clock);
-  the tabs are one table there (`TABS`). Bringing a screen to the phone is one entry. A route with
-  no screen is the web fallback (`phone/FallbackScreen`); a page the web frames in its shell is
-  `framed` (the phone puts it in a titled screen).
+- **Screens** are shared `hazel` components (`apps/shared-screens`). One registry for every host,
+  `app/screens.ts`, says which page each route draws and its props (from the `Session`, the
+  install, the clock, the theme and sounds), and on the phone its tab and title; the tabs are one
+  table there (`TABS`). Every route has an entry, so a new route does not compile until it says
+  what it draws everywhere. Each host only says how it loads a page (`app/pages.ts`'s `PageTable`):
+  the phone's `phone/pages.ts` (all in the bundle), the web's `web-foldkit/src/root/native-pages.ts`
+  (lazy chunks with browser Layers). A page the web frames in its shell is `framed` (the phone puts
+  it in a titled screen). There is no web fallback: the only web view is a bot's HTML page
+  (`HtmlRender`).
 - **Wiring** belongs to each feature (`channel-sidebar/hosted.ts`, `chat/hosted.ts`,
   `dms/hosted.ts`, `activity/hosted.ts`, `notifications/hosted.ts`, `org/hosted.ts`): screens get
   `Navigator` (`app/navigator.ts`: open, replace, back), the data, and only what truly differs per

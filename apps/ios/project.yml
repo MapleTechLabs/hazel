@@ -25,8 +25,8 @@ targets:
             - path: build/script
               type: folder
               buildPhase: resources
-            # The web build for the fallback (`bun run build:web`), as the hybrid serves it.
-            - path: build/web
+            # The web's notification sounds, as `sounds/` (`NotificationSounds`).
+            - path: ../web-foldkit/public/sounds
               type: folder
               buildPhase: resources
             # The web's own icons (`scripts/export-icons.ts`) and Inter (`scripts/fonts.py`).
@@ -41,7 +41,6 @@ targets:
                 CFBundleShortVersionString: $(MARKETING_VERSION)
                 CFBundleVersion: $(CURRENT_PROJECT_VERSION)
                 ITSAppUsesNonExemptEncryption: false
-                HazelPageOrigin: $(HAZEL_PAGE_ORIGIN)
                 HazelApiUrl: $(HAZEL_API_URL)
                 # Deep links: `hazelchat:///<org>/chat/<channel>` opens that page (`AppLinks`).
                 CFBundleURLTypes:
@@ -60,7 +59,6 @@ targets:
         settings:
             base:
                 PRODUCT_BUNDLE_IDENTIFIER: sh.hazel.native
-                HAZEL_PAGE_ORIGIN: "https://app.hazel.sh"
                 HAZEL_API_URL: "https://api.hazel.sh"
                 MARKETING_VERSION: "0.1.0"
                 CURRENT_PROJECT_VERSION: "1"

@@ -33,9 +33,9 @@ public final class NativeFiles: @unchecked Sendable {
         }
     }
 
-    private let pump: JSCallbackPump
-    private let lock = NSLock()
-    private var held: [String: Held] = [:]
+    let pump: JSCallbackPump
+    let lock = NSLock()
+    var held: [String: Held] = [:]
     private var uploads: [Int: URLSessionUploadTask] = [:]
     private var nextUpload = 1
     private let session = URLSession(configuration: .ephemeral)
@@ -104,10 +104,11 @@ public final class NativeFiles: @unchecked Sendable {
         object.setObject(upload, forKeyedSubscript: "upload" as NSString)
         object.setObject(cancel, forKeyedSubscript: "cancel" as NSString)
         object.setObject(release, forKeyedSubscript: "release" as NSString)
+        installImages(on: object)
         return object
     }
 
-    private func keep(_ files: [Held]) {
+    func keep(_ files: [Held]) {
         lock.lock()
         for file in files { held[file.handle] = file }
         lock.unlock()

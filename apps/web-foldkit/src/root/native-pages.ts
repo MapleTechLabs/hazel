@@ -1,39 +1,34 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Every route's page, an Effect UI component: the shell draws it where the frame shows the page.
- * A new page is one entry here. Each page is `Component.lazy`, so it loads as its own chunk.
+ * How the web loads and frames each page: the shared registry (`@hazel/shared-screens/app/screens`)
+ * says which page a route draws and its props, on the web and the phone alike; this file is the
+ * web's `PageTable`. Each page is `Component.lazy`, so it loads as its own chunk with its browser
+ * Layers.
  */
 import { Component, Router, type View } from "@effect/ui"
 import type { Html } from "@effect/ui/html"
-import { ClientData, HazelApiClientLayer, HazelRpc } from "@hazel/client-data"
+import { ClientData, HazelApiClientLayer } from "@hazel/client-data"
 import { Clipboard, ClipboardError } from "@hazel/client-data/platform"
+import { NotFoundPage } from "@hazel/shared-screens/app/NotFoundPage"
+import { drawPage, type PageTable } from "@hazel/shared-screens/app/pages"
+import { RedirectPage } from "@hazel/shared-screens/app/RedirectPage"
+import type { SoundSettings, ThemePreference } from "@hazel/shared-screens/app/requests"
+import { type Install, pageOf } from "@hazel/shared-screens/app/screens"
 import type { Session } from "@hazel/shared-screens/app/session"
-import type { ChannelId } from "@hazel/schema"
+import { UnavailablePage } from "@hazel/shared-screens/app/UnavailablePage"
 import { Effect, Layer, Option } from "effect"
 import { apiUrl, canChooseServer, currentServer, isBuildServer, serverLabel } from "~/config/server"
 import { clientData } from "~/db/client"
-import { shareHost, shareOrigin } from "~/utils/share-origin"
-import { agentRequestOf, installRequestOf } from "../auth/consent-requests"
-import { forgetReturnTo, readReturnTo, safeReturnTo } from "../auth/return-to"
+import { shareOrigin } from "~/utils/share-origin"
+import { forgetReturnTo, readReturnTo } from "../auth/return-to"
 import { readLastOrganization } from "../data/last-organization"
 import { hasUpdater, isDesktop } from "../platform/desktop"
 import { rootRedirect } from "../redirect"
-import {
-	AppRoute,
-	hrefOf,
-	linkedAccountsRoute,
-	organizationRoute,
-	type RouteOf,
-	routeOfPath,
-	signInHref,
-} from "../route"
+import { AppRoute, organizationRoute, routeOfPath } from "../route"
 import { ShellDms } from "./children"
 import { pickersWebLayer } from "./pickers"
-import { moreHrefsOf as moreHrefsOfShared } from "@hazel/shared-screens/org/pages/more/hrefs"
 import type { AppMessage } from "./message"
-import type { ThemePreference } from "../theme"
-import type { SoundSettings } from "../notification-sound"
 import type { DesktopUpdate } from "@hazel/shared-screens/my-settings/platform"
 import type { ChannelKeys } from "@hazel/shared-screens/chat/pages/channel/host"
 import type { Platform as KeyboardPlatform } from "~/lib/keybindings/key-combo"
@@ -45,9 +40,6 @@ export const InvitePage = Component.lazy("InvitePage", () =>
 )
 
 // The channel settings tabs (PS8); the section layout around them is `sections.ts`'s.
-export const ChannelSettingsRedirectPage = Component.lazy("ChannelSettingsRedirectPage", () =>
-	import("@hazel/shared-screens/channel-settings/pages/RedirectPage").then((module) => module.RedirectPage),
-)
 export const ChannelSettingsOverviewPage = Component.lazy("ChannelSettingsOverviewPage", () =>
 	// The icon's emoji picker reads the web's storage and emoji CDN (`pickers.ts`).
 	import("@hazel/shared-screens/channel-settings/pages/overview/OverviewPage").then((module) =>
@@ -277,23 +269,6 @@ export const SupportReportPage = Component.lazy("SupportReportPage", () =>
 	),
 )
 
-/**
- * A Customers page's column, as today's page drew it (`h-full overflow-y-auto`, then a centred
- * `max-w-*` column with `px-4 py-6 lg:px-8`): the frame's markup until a screen surface says it.
- */
-// HAZEL-GAP(p4-screen-page-column): no primitive scrolls a page under a centred, padded column.
-const customersColumn =
-	<Tag extends AppRoute["_tag"]>(
-		id: string,
-		width: "max-w-6xl" | "max-w-7xl",
-		page: NativePage<Tag>,
-	): NativePage<Tag> =>
-	(h, inputs) =>
-		h.div
-			.attr("data-native-page", id)
-			.class("h-full overflow-y-auto")
-			.children(h.div.class(`mx-auto w-full ${width} px-4 py-6 lg:px-8`).children(page(h, inputs)))
-
 // Needs attention (PK2), with the web's queue keyboard and clipboard.
 const customersQueueLayers = () =>
 	Promise.all([import("../customers/queue-keyboard"), import("@hazel/client-data/web")]).then(
@@ -497,8 +472,6 @@ export const HomePage = Component.lazy("HomePage", () =>
 const initialServer = () =>
 	canChooseServer() ? { label: serverLabel(currentServer()), isDefault: isBuildServer(), form: null } : null
 
-const signInRoute = AppRoute.SignIn({ redirectUrl: Option.none(), error: Option.none() })
-
 // The Customers settings pages (PK8), each on the app's data.
 export const CustomersSettingsPlansPage = Component.lazy("CustomersSettingsPlansPage", () =>
 	import("@hazel/shared-screens/customers/pages/settings/plans/PlansPage").then((module) =>
@@ -526,9 +499,9 @@ export const CustomersSettingsSlaPage = Component.lazy("CustomersSettingsSlaPage
 	),
 )
 
-/** What a native page reads: its route and the session, from the shell's Model. */
-export interface NativeInputs<Tag extends AppRoute["_tag"]> {
-	readonly route: RouteOf<Tag>
+/** What a route's page reads: the shared inputs (`app/screens`), and the web's own state. */
+export interface NativeInputs {
+	readonly route: AppRoute
 	readonly session: Session
 	/** The shell's phone layout (`(max-width: 767px)`), and its clock. */
 	readonly isMobile: boolean
@@ -552,48 +525,40 @@ export interface NativeInputs<Tag extends AppRoute["_tag"]> {
 	readonly fallback: (failed: boolean) => View.Content<AppMessage, any>
 }
 
-type NativePage<Tag extends AppRoute["_tag"]> = (
-	h: Html.H<AppMessage>,
-	inputs: NativeInputs<Tag>,
-) => View.Content<AppMessage, any> | null
-
-type Registry = { readonly [Tag in AppRoute["_tag"]]?: NativePage<Tag> }
+type H = Html.H<AppMessage>
+type Content = View.Content<AppMessage, any>
 
 /** An auth-framed page fills the window, as today's `h-dvh` frame did (`centered` is `min-height: 100%`). */
-const fillWindow =
-	<Tag extends AppRoute["_tag"]>(page: NativePage<Tag>): NativePage<Tag> =>
-	(h, inputs) =>
-		h.div.class("h-dvh").children(page(h, inputs))
+const fillWindow = (h: H, page: Content) => h.div.class("h-dvh").children(page)
 
 /**
  * A settings page's column (today's `pageLayout`): the cards 24px apart in the app's side gutter,
  * as `sections.ts` draws it for the integration pages.
  */
 // HAZEL-GAP(p4-section-scroll-column): the gutter is the frame's own markup, no primitive pads only the sides.
-const settingsColumn =
-	<Tag extends AppRoute["_tag"]>(page: NativePage<Tag>): NativePage<Tag> =>
-	(h, inputs) =>
-		h.div.class("flex flex-col gap-6 px-4 lg:px-8").children(page(h, inputs))
+const settingsColumn = (h: H, page: Content) => h.div.class("flex flex-col gap-6 px-4 lg:px-8").children(page)
 
 // HAZEL-GAP(p4-section-scroll-column): a section page's side gutter (today's `pageLayout`,
 // `px-4 lg:px-8`) is the frame's markup, as the channel settings header's in `sections.ts`.
-const sectionGutter =
-	<Tag extends AppRoute["_tag"]>(page: NativePage<Tag>): NativePage<Tag> =>
-	(h, inputs) =>
-		h.div.class("px-4 lg:px-8").children(page(h, inputs))
+const sectionGutter = (h: H, page: Content) => h.div.class("px-4 lg:px-8").children(page)
 
 // HAZEL-GAP(p4-section-scroll-column): today's customers settings page scrolls itself in a centred
 // `max-w-6xl` column (`settingsPage`); PH2's customers layout takes this over.
-const customersSettingsColumn =
-	<Tag extends AppRoute["_tag"]>(page: NativePage<Tag>): NativePage<Tag> =>
-	(h, inputs) =>
-		h.div
-			.class("h-full overflow-y-auto")
-			.children(
-				h.div
-					.class("mx-auto flex w-full max-w-6xl flex-col px-4 py-6 lg:px-8")
-					.children(page(h, inputs)),
-			)
+const customersSettingsColumn = (h: H, page: Content) =>
+	h.div
+		.class("h-full overflow-y-auto")
+		.children(h.div.class("mx-auto flex w-full max-w-6xl flex-col px-4 py-6 lg:px-8").children(page))
+
+/**
+ * A Customers page's column, as today's page drew it (`h-full overflow-y-auto`, then a centred
+ * `max-w-*` column with `px-4 py-6 lg:px-8`): the frame's markup until a screen surface says it.
+ */
+// HAZEL-GAP(p4-screen-page-column): no primitive scrolls a page under a centred, padded column.
+const customersColumn = (h: H, id: string, width: "max-w-6xl" | "max-w-7xl", page: Content) =>
+	h.div
+		.attr("data-native-page", id)
+		.class("h-full overflow-y-auto")
+		.children(h.div.class(`mx-auto w-full ${width} px-4 py-6 lg:px-8`).children(page))
 
 // HAZEL-GAP(p4-channel-column): the channel page fills the window as today's page and its holes did:
 // its column (the header, the tabs, the list over the composer) and the thread panel's list over its
@@ -621,561 +586,143 @@ const CHANNEL_FRAME = [
 	"[&_[data-hz-key=thread-composer]]:relative [&_[data-hz-key=thread-composer]]:shrink-0 [&_[data-hz-key=thread-composer]]:px-4! [&_[data-hz-key=thread-composer]]:pt-2.5! [&_[data-hz-key=thread-composer]]:pb-4!",
 ].join(" ")
 
-/** The channel route's page, one instance per channel; its tabs keep the instance. */
-type ChannelTag = "ChatChannel" | "ChatFiles" | "ChatFilesMedia"
-const channel =
-	<Tag extends ChannelTag>(tab: "messages" | "files" | "media"): NativePage<Tag> =>
-	(h, inputs) => {
-		const route: RouteOf<ChannelTag> = inputs.route
-		const { session, fallback } = inputs
-		const { organization, user } = session
-		if (organization === null || user === null) return fallback(false)
-		return h.div.class(CHANNEL_FRAME).children(
-			ChannelPage(h, {
-				key: route.channelId,
-				props: {
-					orgSlug: route.orgSlug,
-					channelId: route.channelId,
-					tab,
-					organizationId: organization.id,
-					userId: user.id,
-					cdnUrl: inputs.cdnUrl,
-					linkPreviewUrl: inputs.linkPreviewUrl,
-					nowMs: inputs.nowMs,
-					isMobile: inputs.isMobile,
-					keys: inputs.channelKeys,
-					overlayOpen: inputs.isOverlayOpen,
-					ready: session.auth === "SignedIn",
-				},
-				fallback: (result) => fallback(result._tag === "Failure"),
+/** The install as the shared registry reads it: this origin's web app, and the build's flags. */
+const installOf = (inputs: NativeInputs): Install => ({
+	cdnUrl: inputs.cdnUrl,
+	linkPreviewUrl: inputs.linkPreviewUrl,
+	appOrigin: shareOrigin(),
+	apiUrl: apiUrl(),
+	production: import.meta.env.PROD,
+	canSeedDemo: import.meta.env.DEV,
+})
+
+/**
+ * How the web draws each page the shared registry names: a lazy chunk with its browser Layers, in
+ * the frame's markup, with the web's own props (`HostProps`). The phone's pages (`stack`) are never
+ * named here; a route that would draw one draws nothing.
+ */
+const webPages = (h: H, inputs: NativeInputs): PageTable<Content | null> => {
+	const fallback = (result: { readonly _tag: string }) => inputs.fallback(result._tag === "Failure")
+	const stackOnly = () => null
+	return {
+		Redirect: ({ key, props }) => RedirectPage(h, { key, props }),
+		NotFound: ({ key, props }) => NotFoundPage(h, { key, props }),
+		Unavailable: ({ key, props }) => UnavailablePage(h, { key, props }),
+		Root: ({ key, props }) => RootPage(h, { key, props, fallback }),
+		SignIn: ({ key, props }) =>
+			fillWindow(
+				h,
+				SignInPage(h, { key, props: { ...props, initialServer: initialServer() }, fallback }),
+			),
+		Register: ({ key, props }) => fillWindow(h, RegisterPage(h, { key, props, fallback })),
+		Continue: ({ key, props }) => fillWindow(h, ContinuePage(h, { key, props, fallback })),
+		AuthDesktop: ({ key, props }) => fillWindow(h, DesktopPage(h, { key, props, fallback })),
+		Invite: ({ key, props }) => fillWindow(h, InvitePage(h, { key, props, fallback })),
+		Join: ({ key, props }) => fillWindow(h, JoinPage(h, { key, props, fallback })),
+		OAuthAuthorize: ({ key, props }) => fillWindow(h, OAuthAuthorizePage(h, { key, props, fallback })),
+		BotInstall: ({ key, props }) => fillWindow(h, BotInstallPage(h, { key, props, fallback })),
+		Onboarding: ({ key, props }) => fillWindow(h, OnboardingPage(h, { key, props, fallback })),
+		SetupOrganization: ({ key, props }) =>
+			fillWindow(h, OnboardingSetupOrganizationPage(h, { key, props, fallback })),
+		SelectOrganization: ({ key, props }) =>
+			fillWindow(h, SelectOrganizationPage(h, { key, props, fallback })),
+		// A phone-sized frame shows the shell's own channel list (`app/view.ts`).
+		ChannelList: () => null,
+		ChatIndex: ({ key, props }) => ChatIndexPage(h, { key, props, fallback }),
+		// As today's hole: the screen keeps its content's height, so compose follows the last row.
+		DmsList: ({ key, props }) => h.div.children(ShellDms(h, { key, props })),
+		DmsCards: ({ key, props }) => ChatDmsPage(h, { key, props, fallback }),
+		ChannelScreen: stackOnly,
+		ChannelPage: ({ key, props }) =>
+			h.div.class(CHANNEL_FRAME).children(
+				ChannelPage(h, {
+					key,
+					props: { ...props, keys: inputs.channelKeys, overlayOpen: inputs.isOverlayOpen },
+					fallback,
+				}),
+			),
+		Files: stackOnly,
+		Media: stackOnly,
+		Inbox: ({ key, props }) => NotificationsPage(h, { key, props, fallback }),
+		Home: ({ key, props }) => HomePage(h, { key, props, fallback }),
+		More: ({ key, props }) => MorePage(h, { key, props, fallback }),
+		Profile: ({ key, props }) => ProfilePage(h, { key, props, fallback }),
+		ChannelDetails: stackOnly,
+		ChannelOverview: ({ key, props }) =>
+			sectionGutter(h, ChannelSettingsOverviewPage(h, { key, props, fallback })),
+		ChannelIntegrations: ({ key, props }) =>
+			sectionGutter(h, ChannelSettingsIntegrationsPage(h, { key, props, fallback })),
+		ChannelConnect: ({ key, props }) =>
+			sectionGutter(h, ChannelSettingsConnectPage(h, { key, props, fallback })),
+		SettingsGeneral: ({ key, props }) =>
+			settingsColumn(h, SettingsGeneralPage(h, { key, props, fallback })),
+		Team: ({ key, props }) => settingsColumn(h, SettingsTeamPage(h, { key, props, fallback })),
+		Invitations: ({ key, props }) =>
+			settingsColumn(h, SettingsInvitationsPage(h, { key, props, fallback })),
+		Debug: ({ key, props }) => SettingsDebugPage(h, { key, props, fallback }),
+		Groups: ({ key, props }) => SettingsGroupsPage(h, { key, props, fallback }),
+		CustomEmojis: ({ key, props }) => SettingsCustomEmojisPage(h, { key, props, fallback }),
+		ConnectInvites: ({ key, props }) => SettingsConnectInvitesPage(h, { key, props, fallback }),
+		ChatSync: ({ key, props }) => ChatSyncPage(h, { key, props, fallback }),
+		ChatSyncConnection: ({ key, props }) => ChatSyncConnectionPage(h, { key, props, fallback }),
+		Integrations: ({ key, props }) => IntegrationsPage(h, { key, props, fallback }),
+		InstalledApps: ({ key, props }) => InstalledAppsPage(h, { key, props, fallback }),
+		Marketplace: ({ key, props }) => MarketplacePage(h, { key, props, fallback }),
+		YourApps: ({ key, props }) => YourAppsPage(h, { key, props, fallback }),
+		Integration: ({ key, props }) => IntegrationPage(h, { key, props, fallback }),
+		Appearance: ({ key, props }) => MySettingsAppearancePage(h, { key, props, fallback }),
+		NotificationSettings: ({ key, props }) => MySettingsNotificationsPage(h, { key, props, fallback }),
+		DesktopSettings: ({ key }) =>
+			MySettingsDesktopPage(h, {
+				key,
+				props: { hasAutostart: isDesktop, hasUpdates: hasUpdater, update: inputs.desktopUpdate },
+				fallback,
 			}),
-		)
+		Keybinds: ({ key }) =>
+			sectionGutter(
+				h,
+				MySettingsKeybindsPage(h, {
+					key,
+					props: { overrides: inputs.keybindingOverrides, platform: inputs.keyboardPlatform },
+					fallback,
+				}),
+			),
+		MyProfile: ({ key, props }) => sectionGutter(h, MySettingsProfilePage(h, { key, props, fallback })),
+		Agents: ({ key, props }) => sectionGutter(h, MySettingsAgentsPage(h, { key, props, fallback })),
+		LinkedAccounts: ({ key, props }) =>
+			sectionGutter(h, MySettingsLinkedAccountsPage(h, { key, props, fallback })),
+		CustomersOverview: ({ key, props }) =>
+			customersColumn(
+				h,
+				"customers-overview",
+				"max-w-6xl",
+				CustomersOverviewPage(h, { key, props, fallback }),
+			),
+		CustomerDetail: ({ key, props }) => CustomerDetailPage(h, { key, props, fallback }),
+		SupportReport: ({ key, props }) =>
+			customersColumn(
+				h,
+				"customers-support",
+				"max-w-7xl",
+				SupportReportPage(h, { key, props, fallback }),
+			),
+		Attention: ({ key, props }) => AttentionPage(h, { key, props, fallback }),
+		CustomersList: ({ key, props }) => CustomersListPage(h, { key, props, fallback }),
+		CustomersInbox: ({ key, props }) => CustomersInboxPage(h, { key, props, fallback }),
+		Signals: ({ key, props }) => SignalsPage(h, { key, props, fallback }),
+		SignalRule: ({ key, props }) => SignalRulePage(h, { key, props, fallback }),
+		Plans: ({ key, props }) =>
+			customersSettingsColumn(h, CustomersSettingsPlansPage(h, { key, props, fallback })),
+		FeatureFlags: ({ key, props }) =>
+			customersSettingsColumn(h, CustomersSettingsFeatureFlagsPage(h, { key, props, fallback })),
+		Sources: ({ key, props }) => CustomersSourcesPage(h, { key, props, fallback }),
+		SourceDetail: ({ key, props }) =>
+			customersSettingsColumn(h, CustomersSourceDetailPage(h, { key, props, fallback })),
+		Unmatched: ({ key, props }) =>
+			customersSettingsColumn(h, CustomersUnmatchedPage(h, { key, props, fallback })),
+		Sla: ({ key, props }) =>
+			customersSettingsColumn(h, CustomersSettingsSlaPage(h, { key, props, fallback })),
 	}
-
-/** The inbox's tabs share one instance per org; the former per-source tabs show All until redirected. */
-const inbox =
-	<Tag extends AppRoute["_tag"]>(tab: "mentions" | "unreads" | "all"): NativePage<Tag> =>
-	(h, { route, session, isMobile, nowMs, fallback }) =>
-		NotificationsPage(h, {
-			key: "orgSlug" in route ? String(route.orgSlug) : route._tag,
-			props: { session, tab, nowMs, isMobile },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		})
-
-/** Keyed by what makes a new instance: a new token mounts a fresh page. */
-const nativePages: Registry = {
-	ChatChannel: channel<"ChatChannel">("messages"),
-	ChatFiles: channel<"ChatFiles">("files"),
-	ChatFilesMedia: channel<"ChatFilesMedia">("media"),
-	ChannelSettings: (h, { route }) =>
-		ChannelSettingsRedirectPage(h, {
-			key: route.channelId,
-			props: {
-				overviewHref: hrefOf(
-					AppRoute.ChannelSettingsOverview({ orgSlug: route.orgSlug, channelId: route.channelId }),
-				),
-			},
-		}),
-	ChannelSettingsOverview: sectionGutter<"ChannelSettingsOverview">((h, { route, session, fallback }) =>
-		ChannelSettingsOverviewPage(h, {
-			key: route.channelId,
-			props: {
-				channelId: route.channelId,
-				session,
-				// The customer's page is this prefix and its account id (`CustomerDetail`).
-				customerHrefPrefix: `${hrefOf(AppRoute.CustomersOverview({ orgSlug: route.orgSlug }))}/`,
-			},
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	OrgHome: (h, { route, session, isMobile, fallback }) =>
-		HomePage(h, {
-			key: route.orgSlug,
-			props: { session, isMobile },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	SelectOrganization: fillWindow<"SelectOrganization">((h, { session, isMobile, fallback }) =>
-		SelectOrganizationPage(h, {
-			key: "select-organization",
-			props: {
-				session,
-				isMobile,
-				createHref: hrefOf(AppRoute.OnboardingSetupOrganization({ orgId: Option.none() })),
-				shareHost: shareHost(),
-			},
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	ChannelSettingsConnect: sectionGutter<"ChannelSettingsConnect">((h, { route, session, fallback }) =>
-		ChannelSettingsConnectPage(h, {
-			key: route.channelId,
-			props: { channelId: route.channelId, session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	Profile: (h, { route, session, fallback }) =>
-		ProfilePage(h, {
-			key: route.userId,
-			props: {
-				userId: route.userId,
-				session,
-				editHref: hrefOf(AppRoute.MySettingsProfile({ orgSlug: route.orgSlug })),
-			},
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	OrgMore: (h, { route, session, fallback }) =>
-		MorePage(h, {
-			key: route.orgSlug,
-			props: { session, hrefs: moreHrefsOfShared(route.orgSlug) },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	Root: (h, { session, isMobile, fallback }) =>
-		RootPage(h, {
-			key: "root",
-			props: { session, isMobile },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	NotificationsMentions: inbox("mentions"),
-	NotificationsUnreads: inbox("unreads"),
-	NotificationsAll: inbox("all"),
-	NotificationsGeneral: inbox("all"),
-	NotificationsThreads: inbox("all"),
-	NotificationsDms: inbox("all"),
-	Invite: fillWindow<"Invite">((h, { route, session, fallback }) =>
-		InvitePage(h, {
-			key: route.token,
-			props: { token: route.token, session, signInHref: signInHref(hrefOf(route)) },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	// A phone shows the shell's channel list here (`app/view.ts`), so only a wide screen is native.
-	ChatIndex: (h, { route, session, isMobile, fallback }) =>
-		isMobile
-			? null
-			: ChatIndexPage(h, {
-					key: route.orgSlug,
-					props: { session },
-					fallback: (result) => fallback(result._tag === "Failure"),
-				}),
-	// The phone's DMs tab is the shared DMs screen; a wide screen the cards page.
-	ChatDms: (h, { route, session, isMobile, nowMs, fallback }) => {
-		const { organization, user } = session
-		if (!isMobile)
-			return ChatDmsPage(h, {
-				key: route.orgSlug,
-				props: { session },
-				fallback: (result) => fallback(result._tag === "Failure"),
-			})
-		return organization === null || user === null
-			? fallback(false)
-			: // As today's hole: the screen keeps its content's height, so compose follows the last row.
-				h.div.children(
-					ShellDms(h, {
-						key: `${organization.id}:${user.id}`,
-						props: {
-							organizationId: organization.id,
-							userId: user.id,
-							orgSlug: route.orgSlug,
-							nowMs,
-						},
-					}),
-				)
-	},
-	// The list, and `/new` with the picker open (its own instance, so the picker opens with it).
-	CustomersSettingsSignals: (h, { route, session, nowMs, fallback }) =>
-		SignalsPage(h, {
-			key: route.orgSlug,
-			props: { session, pickerOpen: false, nowMs },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	CustomersSettingsSignalNew: (h, { route, session, nowMs, fallback }) =>
-		Option.match(route.template, {
-			onNone: () =>
-				SignalsPage(h, {
-					key: `${route.orgSlug}:new`,
-					props: { session, pickerOpen: true, nowMs },
-					fallback: (result) => fallback(result._tag === "Failure"),
-				}),
-			onSome: (template) =>
-				SignalRulePage(h, {
-					key: route.orgSlug,
-					props: { session, ruleId: null, template, nowMs },
-					fallback: (result) => fallback(result._tag === "Failure"),
-				}),
-		}),
-	CustomersSettingsSignalRule: (h, { route, session, nowMs, fallback }) =>
-		SignalRulePage(h, {
-			key: route.orgSlug,
-			props: { session, ruleId: route.ruleId, template: null, nowMs },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	CustomersSettingsPlans: customersSettingsColumn<"CustomersSettingsPlans">(
-		(h, { route, session, fallback }) =>
-			CustomersSettingsPlansPage(h, {
-				key: route.orgSlug,
-				props: { session },
-				fallback: (result) => fallback(result._tag === "Failure"),
-			}),
-	),
-	CustomersSettingsFeatureFlags: customersSettingsColumn<"CustomersSettingsFeatureFlags">(
-		(h, { route, session, fallback }) =>
-			CustomersSettingsFeatureFlagsPage(h, {
-				key: route.orgSlug,
-				props: { session },
-				fallback: (result) => fallback(result._tag === "Failure"),
-			}),
-	),
-	CustomersSourceDetail: customersSettingsColumn<"CustomersSourceDetail">(
-		(h, { route, session, nowMs, fallback }) =>
-			CustomersSourceDetailPage(h, {
-				key: `${route.orgSlug}:${route.provider}`,
-				props: { session, provider: route.provider, nowMs, backendUrl: apiUrl() },
-				fallback: (result) => fallback(result._tag === "Failure"),
-			}),
-	),
-	CustomersUnmatched: customersSettingsColumn<"CustomersUnmatched">((h, { route, session, fallback }) =>
-		CustomersUnmatchedPage(h, {
-			key: route.orgSlug,
-			props: { session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	CustomersSettingsSla: customersSettingsColumn<"CustomersSettingsSla">((h, { route, session, fallback }) =>
-		CustomersSettingsSlaPage(h, {
-			key: route.orgSlug,
-			props: { session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	// One instance per visit; `?step=` changes reach it as props.
-	Onboarding: fillWindow<"Onboarding">((h, { route, session, theme, nowMs, fallback }) =>
-		OnboardingPage(h, {
-			key: route._tag,
-			props: {
-				session,
-				urlStep: Option.getOrNull(route.step),
-				orgId: Option.getOrNull(route.orgId),
-				theme,
-				nowMs,
-			},
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	OnboardingSetupOrganization: fillWindow<"OnboardingSetupOrganization">((h, { fallback }) =>
-		OnboardingSetupOrganizationPage(h, {
-			key: "setup-organization",
-			props: { shareHost: shareHost() },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	// One instance per mode, as today's page keyed by route tag.
-	SignIn: fillWindow<"SignIn">((h, { route, fallback }) => {
-		const redirectUrl = safeReturnTo(Option.getOrNull(route.redirectUrl))
-		return SignInPage(h, {
-			key: route._tag,
-			props: {
-				mode: "SignIn",
-				redirectUrl,
-				initialError: Option.getOrNull(route.error),
-				switchHref: hrefOf(AppRoute.SignUp({ redirectUrl: Option.fromNullishOr(redirectUrl) })),
-				initialServer: initialServer(),
-			},
-			fallback: (result) => fallback(result._tag === "Failure"),
-		})
-	}),
-	SignUp: fillWindow<"SignUp">((h, { route, fallback }) => {
-		const redirectUrl = safeReturnTo(Option.getOrNull(route.redirectUrl))
-		return SignInPage(h, {
-			key: route._tag,
-			props: {
-				mode: "SignUp",
-				redirectUrl,
-				initialError: null,
-				switchHref: hrefOf(
-					AppRoute.SignIn({ redirectUrl: Option.fromNullishOr(redirectUrl), error: Option.none() }),
-				),
-				initialServer: initialServer(),
-			},
-			fallback: (result) => fallback(result._tag === "Failure"),
-		})
-	}),
-	AuthRegister: fillWindow<"AuthRegister">((h, { route, fallback }) =>
-		RegisterPage(h, {
-			key: hrefOf(route),
-			props: {
-				flowId: Option.getOrNull(route.flowId),
-				reference: Option.getOrNull(route.reference),
-				signInHref: hrefOf(signInRoute),
-			},
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	AuthContinue: fillWindow<"AuthContinue">((h, { route, fallback }) =>
-		ContinuePage(h, {
-			key: hrefOf(route),
-			props: { provider: Option.getOrNull(route.provider), signInHref: hrefOf(signInRoute) },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	TeamSettings: settingsColumn<"TeamSettings">((h, { route, session, fallback }) =>
-		SettingsTeamPage(h, {
-			key: route.orgSlug,
-			props: { session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	SettingsInvitations: settingsColumn<"SettingsInvitations">((h, { route, session, fallback }) =>
-		SettingsInvitationsPage(h, {
-			key: route.orgSlug,
-			props: { session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	SettingsGeneral: settingsColumn<"SettingsGeneral">((h, { route, session, nowMs, fallback }) =>
-		SettingsGeneralPage(h, {
-			key: route.orgSlug,
-			props: { session, orgSlug: route.orgSlug, origin: shareOrigin(), nowMs },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	SettingsDebug: (h, { route, fallback }) =>
-		SettingsDebugPage(h, {
-			key: route.orgSlug,
-			props: {
-				production: import.meta.env.PROD,
-				generalHref: hrefOf(AppRoute.SettingsGeneral({ orgSlug: route.orgSlug })),
-			},
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	// One instance per org, as today's page keyed by its whole route.
-	CustomersAttention: (h, { route, session, nowMs, fallback }) =>
-		AttentionPage(h, {
-			key: route.orgSlug,
-			props: { session, nowMs },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	// One instance per org; `?view=` changes reach it as a prop.
-	CustomersList: (h, { route, session, nowMs, isMobile, fallback }) =>
-		CustomersListPage(h, {
-			key: route.orgSlug,
-			props: { session, view: Option.getOrNull(route.view), nowMs, isMobile },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	CustomersInbox: (h, { route, session, nowMs, fallback }) =>
-		CustomersInboxPage(h, {
-			key: route.orgSlug,
-			props: { session, nowMs },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	// One instance per account: a tab change keeps it.
-	CustomerDetail: (h, { route, session, isMobile, nowMs, fallback }) =>
-		CustomerDetailPage(h, {
-			key: `${route.orgSlug}:${route.accountId}`,
-			props: {
-				accountId: route.accountId,
-				tab: Option.getOrElse(route.tab, () => "overview" as const),
-				session,
-				isMobile,
-				nowMs,
-			},
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	AuthDesktop: fillWindow<"AuthDesktop">((h, { route, session, fallback }) =>
-		DesktopPage(h, {
-			key: hrefOf(route),
-			props: {
-				attempt: Option.getOrNull(route.attempt),
-				session,
-				signInHref: signInHref(hrefOf(route)),
-			},
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	// Keyed by organization: another workspace mounts a fresh page.
-	SettingsChatSync: (h, { route, session, fallback }) =>
-		session.organization === null
-			? fallback(false)
-			: ChatSyncPage(h, {
-					key: session.organization.id,
-					props: { organizationId: session.organization.id, orgSlug: route.orgSlug },
-					fallback: (result) => fallback(result._tag === "Failure"),
-				}),
-	// One instance per connection; another workspace mounts a fresh page.
-	SettingsChatSyncConnection: (h, { route, session, fallback }) =>
-		ChatSyncConnectionPage(h, {
-			key: `${session.organization?.id ?? route.orgSlug}:${route.connectionId}`,
-			props: { connectionId: route.connectionId, session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	// Keyed by integration, as today's page: the OAuth callback's search is read when it mounts.
-	SettingsIntegration: (h, { route, session, nowMs, fallback }) =>
-		IntegrationPage(h, {
-			key: `${route.orgSlug}/${route.integrationId}`,
-			props: {
-				integrationId: route.integrationId,
-				connectionStatus: Option.getOrNull(route.connectionStatus),
-				errorCode: Option.getOrNull(route.errorCode),
-				session,
-				nowMs,
-			},
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	ChannelSettingsIntegrations: sectionGutter<"ChannelSettingsIntegrations">(
-		(h, { route, session, nowMs, fallback }) =>
-			ChannelSettingsIntegrationsPage(h, {
-				key: route.channelId,
-				props: { channelId: route.channelId, session, nowMs },
-				fallback: (result) => fallback(result._tag === "Failure"),
-			}),
-	),
-	SettingsGroups: (h, { route, session, fallback }) =>
-		SettingsGroupsPage(h, {
-			key: route.orgSlug,
-			props: { session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	SettingsIntegrations: (h, { route, session, fallback }) =>
-		IntegrationsPage(h, {
-			key: route.orgSlug,
-			props: { orgSlug: route.orgSlug, session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	SettingsIntegrationsInstalled: (h, { route, session, fallback }) =>
-		InstalledAppsPage(h, {
-			key: route.orgSlug,
-			props: { orgSlug: route.orgSlug, session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	SettingsIntegrationsMarketplace: (h, { route, session, fallback }) =>
-		MarketplacePage(h, {
-			key: route.orgSlug,
-			props: { session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	SettingsCustomEmojis: (h, { route, session, nowMs, fallback }) =>
-		SettingsCustomEmojisPage(h, {
-			key: route.orgSlug,
-			props: { session, nowMs },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	SettingsConnectInvites: (h, { route, session, fallback }) =>
-		SettingsConnectInvitesPage(h, {
-			key: route.orgSlug,
-			props: { session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	SettingsIntegrationsYourApps: (h, { route, session, fallback }) =>
-		YourAppsPage(h, {
-			key: route.orgSlug,
-			props: { session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	MySettingsAppearance: (h, { route, theme, fallback }) =>
-		MySettingsAppearancePage(h, {
-			key: route.orgSlug,
-			props: { theme },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	MySettingsNotifications: (h, { route, session, soundSettings, nowMs, fallback }) =>
-		MySettingsNotificationsPage(h, {
-			key: route.orgSlug,
-			props: { session, soundSettings, nowMs },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	MySettingsDesktop: (h, { route, desktopUpdate, fallback }) =>
-		MySettingsDesktopPage(h, {
-			key: route.orgSlug,
-			props: { hasAutostart: isDesktop, hasUpdates: hasUpdater, update: desktopUpdate },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	// Keyed by user too: another user starts a fresh form.
-	MySettingsProfile: sectionGutter<"MySettingsProfile">((h, { route, session, fallback }) =>
-		MySettingsProfilePage(h, {
-			key: `${route.orgSlug}:${session.user?.id ?? ""}`,
-			props: { session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	MySettingsAgents: sectionGutter<"MySettingsAgents">((h, { route, nowMs, fallback }) =>
-		MySettingsAgentsPage(h, {
-			key: route.orgSlug,
-			props: { nowMs },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	MySettingsKeybinds: sectionGutter<"MySettingsKeybinds">(
-		(h, { route, keybindingOverrides, keyboardPlatform, fallback }) =>
-			MySettingsKeybindsPage(h, {
-				key: route.orgSlug,
-				props: { overrides: keybindingOverrides, platform: keyboardPlatform },
-				fallback: (result) => fallback(result._tag === "Failure"),
-			}),
-	),
-	// The OAuth callback's query is read once, when the page opens.
-	MySettingsLinkedAccounts: sectionGutter<"MySettingsLinkedAccounts">((h, { route, session, fallback }) =>
-		MySettingsLinkedAccountsPage(h, {
-			key: route.orgSlug,
-			props: {
-				session,
-				callback: {
-					connectionStatus: Option.getOrNull(route.connectionStatus),
-					provider: Option.getOrNull(route.provider),
-					errorCode: Option.getOrNull(route.errorCode),
-				},
-				href: hrefOf(linkedAccountsRoute(route.orgSlug)),
-			},
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	// Customers (PK1): one instance per org, inside the Customers layout's page region.
-	CustomersOverview: customersColumn<"CustomersOverview">(
-		"customers-overview",
-		"max-w-6xl",
-		(h, { route, session, isMobile, nowMs, fallback }) =>
-			CustomersOverviewPage(h, {
-				key: route.orgSlug,
-				props: { session, isMobile, nowMs },
-				fallback: (result) => fallback(result._tag === "Failure"),
-			}),
-	),
-	CustomersSupportReport: customersColumn<"CustomersSupportReport">(
-		"customers-support",
-		"max-w-7xl",
-		(h, { route, session, isMobile, fallback }) =>
-			SupportReportPage(h, {
-				key: route.orgSlug,
-				props: { session, isMobile },
-				fallback: (result) => fallback(result._tag === "Failure"),
-			}),
-	),
-	// Customers settings: drawn in the customers frame (its sidebar is the host's, PH2).
-	CustomersSettingsSources: (h, { route, session, nowMs, fallback }) =>
-		CustomersSourcesPage(h, {
-			key: route.orgSlug,
-			props: { session, nowMs, canSeedDemo: import.meta.env.DEV },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	Join: fillWindow<"Join">((h, { route, session, fallback }) =>
-		JoinPage(h, {
-			key: route.slug,
-			props: { slug: route.slug, session, signInHref: signInHref(hrefOf(route)) },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	OAuthAuthorize: fillWindow<"OAuthAuthorize">((h, { route, session, fallback }) =>
-		OAuthAuthorizePage(h, {
-			key: hrefOf(route),
-			props: { request: agentRequestOf(route), session, signInHref: signInHref(hrefOf(route)) },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
-	BotInstall: fillWindow<"BotInstall">((h, { route, session, fallback }) =>
-		BotInstallPage(h, {
-			key: hrefOf(route),
-			props: { request: installRequestOf(route), session, signInHref: signInHref(hrefOf(route)) },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
-	),
 }
 
 /** The parity flag of a route's page: `"0"` leaves the page out (`compare-pages.ts` sets `"1"`). */
@@ -1185,14 +732,22 @@ export const parityFlag = (tag: AppRoute["_tag"]) => `hazel:native:${tag}`
 const forcedOff = (tag: AppRoute["_tag"]): boolean =>
 	typeof localStorage !== "undefined" && localStorage.getItem(parityFlag(tag)) === "0"
 
-export const isNativeRoute = (route: AppRoute): boolean =>
-	nativePages[route._tag] !== undefined && !forcedOff(route._tag)
+/** Every route has a page in the shared registry; only a parity run leaves one out. */
+export const isNativeRoute = (route: AppRoute): boolean => !forcedOff(route._tag)
 
-/** The route's page, or null when its flag leaves it out. */
-export const nativePageOf = <Tag extends AppRoute["_tag"]>(
-	h: Html.H<AppMessage>,
-	inputs: NativeInputs<Tag>,
-): View.Content<AppMessage, any> | null => {
-	const page = nativePages[inputs.route._tag] as NativePage<Tag> | undefined
-	return page === undefined || forcedOff(inputs.route._tag) ? null : page(h, inputs)
+/** The route's page (`app/screens`), drawn the web's way; null when its parity flag leaves it out. */
+export const nativePageOf = (h: H, inputs: NativeInputs): Content | null => {
+	if (forcedOff(inputs.route._tag)) return null
+	const call = pageOf({
+		route: inputs.route,
+		session: inputs.session,
+		shell: "frame",
+		isMobile: inputs.isMobile,
+		nowMs: inputs.nowMs,
+		install: installOf(inputs),
+		theme: inputs.theme,
+		soundSettings: inputs.soundSettings,
+	})
+	// What the page needs is not known yet (the session's organization): the loader meanwhile.
+	return call === null ? inputs.fallback(false) : drawPage(webPages(h, inputs), call)
 }

@@ -23,7 +23,8 @@ interface MembershipRow {
 	readonly organization: SessionOrganization
 }
 
-const userOf = (me: CurrentUser.Schema): SessionUser => ({
+/** The session's user, from `user.me`. */
+export const userOf = (me: CurrentUser.Schema): SessionUser => ({
 	id: me.id,
 	firstName: me.firstName ?? "",
 	lastName: me.lastName ?? "",

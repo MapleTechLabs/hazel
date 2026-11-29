@@ -2,7 +2,8 @@ import HazelUI
 import SwiftUI
 
 /// The native Hazel app (`docs/ios-native.md`): the shared `hazel` screens drawn by HazelUI, the
-/// script in JavaScriptCore, a web view only for a route with no native screen yet.
+/// script in JavaScriptCore. Every route is a native screen; a web view draws only a bot's HTML
+/// page under its message (`HtmlRender.swift`).
 @main
 struct HazelApp: App {
     /// Push notifications: the delegate that hears the APNs token, taps and actions.
@@ -37,9 +38,7 @@ final class AppModel: PathOpener {
 
     init() {
         runtime = makeRuntime()
-        FallbackPages.register()
         HtmlRenders.register()
-        FallbackPages.open = { [weak self] path in self?.openPath(path) }
     }
 
     /// Each runtime's shell commands name it, so a command from a runtime already replaced (a
@@ -68,10 +67,9 @@ final class AppModel: PathOpener {
         runtime.openPath(path)
     }
 
-    /// Starts over on another install (or Hazel's again): a fresh script, no pages kept. `path`
+    /// Starts over on another install (or Hazel's again): a fresh script. `path`
     /// waits in the new runtime until its script has started.
     func restart(opening path: String? = nil) {
-        FallbackPages.forget()
         runtime.stop()
         runtime = makeRuntime()
         if let path { openPath(path) }
@@ -106,7 +104,7 @@ enum AppLinks {
     static func path(of url: URL) -> String? {
         let isRelative = url.scheme == nil && url.host == nil
         let isDeepLink = url.scheme == scheme
-        let isOwn = url.host == HostBridge.appOrigin.host && url.scheme == "https"
+        let isOwn = url.host == AppOrigin.current.host && url.scheme == "https"
         guard isRelative || isDeepLink || isOwn else { return nil }
         guard let components = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return nil }
         let path = components.percentEncodedPath.isEmpty ? "/" : components.percentEncodedPath
