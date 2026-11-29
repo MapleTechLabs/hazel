@@ -654,6 +654,11 @@ export const VoiceCall = Hazel.component({
 					),
 				),
 			),
+			// Emits nothing: when the call's owner goes (signing out), what it last reported of the
+			// call goes with it, so no header is left saying "In call".
+			Subscription.make("presence", [], () =>
+				Stream.never.pipe(Stream.ensuring(Effect.sync(() => setVoicePresence(null)))),
+			),
 			// Runs while the call has credentials; a new session (or none) ends the old one.
 			Subscription.make(
 				"session",

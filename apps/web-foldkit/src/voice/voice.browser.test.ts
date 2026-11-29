@@ -11,7 +11,7 @@ import { Component, Renderer } from "@effect/ui"
 import { Html } from "@effect/ui/html"
 import { LiveKitCredentials } from "@hazel/domain/rpc"
 import { AppRequest, ShowToast } from "@hazel/shared-screens/app/requests"
-import { VoiceCallGlance } from "@hazel/shared-screens/app/voice"
+import { VoiceCallGlance, VoicePresence } from "@hazel/shared-screens/app/voice"
 import { liveCallLabel, voiceEntries } from "@hazel/shared-screens/chat/header/ChannelHeader"
 import { ChannelId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
@@ -20,6 +20,7 @@ import { Effect, Fiber, Layer, Queue, Schema, Stream } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { publish } from "../root/bus"
 import { VoiceEngine } from "./engine"
+import { voicePresenceWeb } from "./presence"
 import type { MicAccess, VoiceControl, VoiceEvent, VoicePeer, VoiceStats } from "./protocol"
 import {
 	FetchVoiceCredentials,
@@ -62,6 +63,8 @@ const eight = [
 	peer("donald", "Donald Knuth", { isMuted: true }),
 	peer("katherine", "Katherine Johnson"),
 ]
+const three = four.slice(0, 3)
+const six = [...four, ...eight.slice(4, 6)]
 
 const reading: VoiceStats = {
 	rttMs: 23.4,
@@ -517,6 +520,55 @@ describe.runIf(inBrowser)("the call view", () => {
 	})
 })
 
+describe.runIf(inBrowser)("the call at a glance", () => {
+	const glances = () => {
+		const seen: Array<VoiceCallGlance | null> = []
+		const fiber = Effect.runFork(
+			Effect.flatMap(Effect.service(VoicePresence), (presence) =>
+				Stream.runForEach(presence.call, (call) => Effect.sync(() => seen.push(call))),
+			).pipe(Effect.provide(voicePresenceWeb)),
+		)
+		return { seen, end: () => void Effect.runFork(Fiber.interrupt(fiber)) }
+	}
+
+	it("is what a channel's header hears: the call, its people, and its end", async () => {
+		const script = await inCall({ phone: false, peers: four })
+		// A reader that starts mid-call gets the call as it is.
+		const { seen, end } = glances()
+		await settle()
+		expect(seen.at(-1)).toEqual({
+			channelId,
+			name: "general",
+			provider: "livekit",
+			phase: "Connected",
+			people: 4,
+		})
+		script.emit({ _tag: "ChangedPeers", peers: three })
+		await settle()
+		expect(seen.at(-1)?.people).toBe(3)
+		// Someone talking changes nothing a header shows: no new glance.
+		const count = seen.length
+		script.emit({ _tag: "ChangedPeers", peers: [{ ...ada, isSpeaking: true }, ...three.slice(1)] })
+		await settle()
+		expect(seen).toHaveLength(count)
+		await press("Leave call")
+		expect(seen.at(-1)).toBeNull()
+		end()
+	})
+
+	it('ends with the call\'s owner, so nothing is left saying "In call"', async () => {
+		await inCall({ phone: false, peers: four })
+		const { seen, end } = glances()
+		await settle()
+		expect(seen.at(-1)).not.toBeNull()
+		stop?.()
+		stop = undefined
+		await settle(150)
+		expect(seen.at(-1)).toBeNull()
+		end()
+	})
+})
+
 describe.runIf(inBrowser)("a long channel name", () => {
 	const name = "customer-acme-enterprise-support-escalations"
 
@@ -606,8 +658,6 @@ const HeaderFixture = Hazel.component({
 
 const themes = [false, true] as const
 const tag = (dark: boolean) => (dark ? "dark" : "light")
-const three = [ada, four[1]!, four[2]!]
-const six = [...four, eight[4]!, eight[5]!]
 const unfocus = () => {
 	const focused = document.activeElement
 	if (focused instanceof HTMLElement) focused.blur()
