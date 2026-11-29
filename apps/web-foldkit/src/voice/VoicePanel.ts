@@ -109,7 +109,12 @@ const where = (h: H, call: Call) => {
 	return (
 		h.item
 			.key("where")
-			.title(statusLabel(call))
+			// The rating in words too: its bars and colour say nothing to a screen reader.
+			.title(
+				call.phase === "Connected" && !call.isAudioBlocked && call.quality !== "unknown"
+					? `${statusLabel(call)} · ${signal.label}`
+					: statusLabel(call),
+			)
 			// Blocked sound is the one thing here that needs the user: it takes the place's line.
 			.subtitle(soundHint(call) ?? whereLabel(call))
 			.emphasized()

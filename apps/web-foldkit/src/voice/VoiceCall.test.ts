@@ -622,7 +622,11 @@ describe("the call at a glance", () => {
 		const before = run([...connected])
 		const call = before.call
 		if (call === null) throw new Error("expected a call")
+		expect(call.session).toBe(1)
 		const after = update(before, M.PressedSwitchProvider(), props).model
-		expect(after.call?.session).toBe(nextSessionOf(call))
+		// The literal next session: a rule that kept the current one would never restart the stream.
+		expect(after.call?.session).toBe(2)
+		// And the header, which names the session it waits for, names the same one.
+		expect(nextSessionOf(call)).toBe(2)
 	})
 })

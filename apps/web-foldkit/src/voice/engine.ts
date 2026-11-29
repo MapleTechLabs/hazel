@@ -416,7 +416,7 @@ type SinkContext = AudioContext & { readonly setSinkId: (sinkId: string) => Prom
 const canSetSink = (context: AudioContext): context is SinkContext => "setSinkId" in context
 
 /** Remote tracks through Web Audio: a gain per peer into one master gain, which deafen closes. */
-const makeMixer = (start: VoiceStart) => {
+const makeMixer = (start: VoiceStart, emit: Emit) => {
 	const context = new AudioContext()
 	const master = context.createGain()
 	master.gain.value = start.deafened ? 0 : 1
@@ -424,12 +424,26 @@ const makeMixer = (start: VoiceStart) => {
 	const lines = new Map<string, Line>()
 	const volumes = startVolumes(start)
 
-	// Created in the join's click, so it normally runs; if the browser held it, the next press starts it.
+	// Created in the join's click, so it normally runs. Sound the browser holds back (now or later)
+	// starts on the next press, tap or key, and the call is told meanwhile, so it can show why nobody
+	// is heard: as the LiveKit path does (`watchPlayback`).
 	const resume = () => void context.resume().catch(() => undefined)
-	if (context.state === "suspended") {
-		resume()
-		document.addEventListener("pointerdown", resume, { once: true })
+	let isBlocked = false
+	const stopUnblocking = () => {
+		for (const gesture of GESTURES) document.removeEventListener(gesture, resume)
 	}
+	const watchPlayback = () => {
+		const next = context.state !== "running"
+		if (next === isBlocked) return
+		isBlocked = next
+		stopUnblocking()
+		// Not once: a key that is no gesture to the browser (Escape, Tab) leaves it for the next.
+		if (isBlocked) for (const gesture of GESTURES) document.addEventListener(gesture, resume)
+		emit({ _tag: "ChangedPlayback", isBlocked })
+	}
+	context.addEventListener("statechange", watchPlayback)
+	resume()
+	watchPlayback()
 
 	const drop = (peerId: string) => {
 		const line = lines.get(peerId)
@@ -474,7 +488,9 @@ const makeMixer = (start: VoiceStart) => {
 			master.gain.setTargetAtTime(deafened ? 0 : 1, context.currentTime, 0.03),
 		setSink,
 		close: () => {
-			document.removeEventListener("pointerdown", resume)
+			// Before the close: a context that is closing is not sound being held back.
+			context.removeEventListener("statechange", watchPlayback)
+			stopUnblocking()
 			for (const peerId of Array.from(lines.keys())) drop(peerId)
 			void context.close().catch(() => undefined)
 		},
@@ -506,7 +522,7 @@ const joinRealtimeKit = async (
 	// Until the join is done, the meeting being left is the join failing, which says so itself.
 	let joined = false
 	try {
-		const mixer = makeMixer(start)
+		const mixer = makeMixer(start, emit)
 		closeMixer = mixer.close
 		const meeting = await RealtimeKitClient.init({
 			authToken,
