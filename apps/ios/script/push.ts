@@ -7,12 +7,14 @@ import type { UserId } from "@hazel/schema"
 import { Effect } from "effect"
 import { appShell } from "./shell"
 
-/** `userId` is signed in on the shell's install: the shell registers this device for them. */
-export const pushSignedIn = (userId: UserId): Effect.Effect<void> =>
-	Effect.sync(() => {
-		const shell = appShell()
-		shell.push?.signedIn(shell.server.api, userId)
-	})
+/**
+ * `userId` is signed in on the shell's install: the shell registers this device for them. Plain, not
+ * an Effect: the caller does it in the same synchronous step as its sign-out check.
+ */
+export const registerSignedIn = (userId: UserId): void => {
+	const shell = appShell()
+	shell.push?.signedIn(shell.server.api, userId)
+}
 
 /**
  * Signing out: the shell forgets the device on the API (with the session still in the keychain)

@@ -9,7 +9,7 @@ import { shimmed } from "../effect-ui/live-globals"
 import { Renderer } from "@effect/ui"
 import { ClientData, HazelRpc, HazelRpcLayer } from "@hazel/client-data"
 import type { EmptyHold } from "@hazel/client-data/live-query"
-import type { KeyValue } from "@hazel/client-data/platform"
+import { KeyValue } from "@hazel/client-data/platform"
 import { SignInPage } from "@hazel/shared-screens/auth/pages/sign-in/SignInPage"
 import { FallbackScreen } from "@hazel/shared-screens/phone/FallbackScreen"
 import { PhoneShell, ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
@@ -27,10 +27,10 @@ import { makeNativeHost } from "../../../packages/ui/src/native/host.ts"
 import { type Json, WIRE_VERSION } from "../../../packages/ui/src/native/wire.ts"
 import { authFlowsJsc, signOutJsc } from "./auth"
 import { installDemo } from "./demo"
-import { forgetLastSession, type LastSession, readLastSession, writeLastSession } from "./last-session"
+import { forgetLastSession, type LastSession, readLastSession, saveLastSession } from "./last-session"
 import { mark } from "./marks"
 import { makePhoneHost, navigation } from "./phone-host"
-import { pushSignedIn, pushSignOut } from "./push"
+import { pushSignOut, registerSignedIn } from "./push"
 import { appShell, serverLabel } from "./shell"
 
 declare const __native: { post: (json: string) => void }
@@ -174,10 +174,8 @@ const root = (signOut: Effect.Effect<void>) =>
 			mark("remembered")
 			yield* Stream.runDrain(data.syncSession(start.me.id)).pipe(Effect.forkScoped)
 		} else {
-			// A sign-out begun while the membership synced: no record, no push registration.
-			if (signOutState === "SigningOut") return yield* Effect.never
-			yield* writeLastSession(start)
-			yield* pushSignedIn(start.me.id)
+			// A sign-out begun while the membership synced: no record, no push, no shell.
+			if (!(yield* commitSignedIn(start))) return yield* Effect.never
 		}
 		const host = yield* makePhoneHost(start, signOut)
 		// The unread channels sync in the background, so opening one finds its messages in.
@@ -196,6 +194,21 @@ const root = (signOut: Effect.Effect<void>) =>
 		console.log(`[hazel] root mounted for ${start.me.id}`)
 		return yield* Effect.never
 	})
+
+/**
+ * Remembers `session` and registers push for its user, unless a sign-out has begun: the check and
+ * both side effects run in one synchronous step, so no sign-out can start between them (a fiber
+ * yields only between effects). Whether it did.
+ */
+const commitSignedIn = (session: LastSession): Effect.Effect<boolean, never, KeyValue> =>
+	Effect.flatMap(Effect.service(KeyValue), (kv) =>
+		Effect.sync(() => {
+			if (signOutState === "SigningOut") return false
+			saveLastSession(kv, session)
+			registerSignedIn(session.me.id)
+			return true
+		}),
+	)
 
 /** Resolves once `hold` has settled (the organizations' sources answered). */
 const settled = (hold: EmptyHold): Effect.Effect<void> =>
@@ -254,9 +267,8 @@ const confirmUser = (
 			appShell().restart()
 			return
 		}
-		yield* writeLastSession({ me, organizationId: start.organizationId })
+		if (!(yield* commitSignedIn({ me, organizationId: start.organizationId }))) return
 		yield* setUser(me)
-		yield* pushSignedIn(me.id)
 	})
 
 const program = Effect.gen(function* () {

@@ -25,8 +25,9 @@ export const readLastSession: Effect.Effect<Option.Option<LastSession>, never, K
 	(kv) => Option.flatMap(Option.fromNullishOr(kv.get(keyOf())), (json) => decode(json)),
 )
 
-export const writeLastSession = (session: LastSession): Effect.Effect<void, never, KeyValue> =>
-	Effect.map(Effect.service(KeyValue), (kv) => kv.set(keyOf(), encode(session)))
+/** Saves `session` right away, for a caller that must do it in the same synchronous step as a check. */
+export const saveLastSession = (kv: KeyValue["Service"], session: LastSession): void =>
+	kv.set(keyOf(), encode(session))
 
 export const forgetLastSession: Effect.Effect<void, never, KeyValue> = Effect.map(
 	Effect.service(KeyValue),
