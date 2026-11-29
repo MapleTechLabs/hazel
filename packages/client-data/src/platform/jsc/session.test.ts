@@ -9,7 +9,14 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 const record = (credential: string, expiresAtMillis: number) =>
 	JSON.stringify({ credentials: { session: { credential, expiresAtMillis } }, attempt: undefined })
 
-const setup = (options: { vault?: string | null; token?: string | null; now?: () => number } = {}) => {
+const setup = (
+	options: {
+		vault?: string | null
+		token?: string | null
+		now?: () => number
+		exchangeTimeoutMs?: number
+	} = {},
+) => {
 	let vault = options.vault ?? null
 	const rejected = vi.fn()
 	const fake = makeFakeBridge({ config: { apiUrl: "http://api.test", token: options.token ?? null } })
@@ -30,6 +37,7 @@ const setup = (options: { vault?: string | null; token?: string | null; now?: ()
 		http: makeNativeHttpClient(() => bridge),
 		apiUrl: "http://api.test",
 		now: options.now ?? Date.now,
+		...(options.exchangeTimeoutMs === undefined ? {} : { exchangeTimeoutMs: options.exchangeTimeoutMs }),
 	})
 	return { ...made, fake, rejected, vault: () => vault }
 }
@@ -103,6 +111,15 @@ describe("native Session", () => {
 			respond(fake.http[attempt]!, 503, "")
 		}
 		expect(await token).toBe("unavailable")
+	})
+
+	test("an exchange that never answers is abandoned and asked again", async () => {
+		const { service, fake } = setup({ vault: record("sess", Date.now() + 60_000), exchangeTimeoutMs: 50 })
+		const token = service.getAccessToken()
+		// The first request is never answered; the retry is.
+		await vi.waitFor(() => expect(fake.http).toHaveLength(2), { timeout: 3_000 })
+		respond(fake.http[1]!, 200, JSON.stringify({ token: "after-hang", expiresIn: 300 }))
+		expect(await token).toBe("after-hang")
 	})
 
 	test("sign-in keeps the record; sign-out forgets it and drops a pending exchange", async () => {

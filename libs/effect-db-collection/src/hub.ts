@@ -44,6 +44,8 @@ export interface SyncHubConfig {
 	readonly heartbeatIntervalMs?: number
 	/** How long a `LoadOlder`/`LoadByIds` waits for its answer. @default 30000 */
 	readonly pageTimeoutMs?: number
+	/** How long a connection waits for a token before it backs off and asks again. @default 15000 */
+	readonly tokenTimeoutMs?: number
 	/** How long a released connection stays open, to absorb route flips. @default 30000 */
 	readonly releaseGraceMs?: number
 	/** How long a new connection waits for its sinks' resume points before it asks for a snapshot. @default 3000 */
@@ -307,6 +309,9 @@ export class SyncHub {
 				? { heartbeatIntervalMs: this.config.heartbeatIntervalMs }
 				: {}),
 			...(this.config.pageTimeoutMs === undefined ? {} : { pageTimeoutMs: this.config.pageTimeoutMs }),
+			...(this.config.tokenTimeoutMs === undefined
+				? {}
+				: { tokenTimeoutMs: this.config.tokenTimeoutMs }),
 			log: this.log,
 		})
 	}
