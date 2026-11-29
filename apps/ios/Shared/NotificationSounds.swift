@@ -52,8 +52,9 @@ enum NotificationSounds {
         guard settings.enabled else { return false }
         let now = Date()
         if let lastPlayed, now.timeIntervalSince(lastPlayed) * 1000 < settings.cooldownMs { return false }
+        // The cooldown starts only once a sound really played: a failed attempt leaves the next one free.
+        guard play(settings) else { return false }
         lastPlayed = now
-        play(settings)
         return true
     }
 
@@ -62,21 +63,24 @@ enum NotificationSounds {
         play(settings)
     }
 
-    private static func play(_ settings: SoundSettings) {
+    /// Whether the sound started.
+    @discardableResult
+    private static func play(_ settings: SoundSettings) -> Bool {
         let name = sounds.contains(settings.soundFile) ? settings.soundFile : SoundSettings.defaults.soundFile
         guard let url = Bundle.main.url(forResource: name, withExtension: "mp3", subdirectory: "sounds") else {
             log.error("[sounds] \(name, privacy: .public).mp3 is not in the bundle")
-            return
+            return false
         }
         do {
             try AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
             try AVAudioSession.sharedInstance().setActive(true)
             let player = try AVAudioPlayer(contentsOf: url)
             player.volume = Float(min(max(settings.volume, 0), 1))
-            player.play()
             self.player = player
+            return player.play()
         } catch {
             log.error("[sounds] not played: \(error.localizedDescription, privacy: .public)")
+            return false
         }
     }
 

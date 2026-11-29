@@ -108,6 +108,8 @@ private struct PaletteBody: View {
         .onChange(of: node.props["query"], initial: true) { _, value in
             input.attach(tree, node)
             input.receive(value)
+            // The screen answered the query: its results are this draw's, so the first one is live.
+            if highlighted == nil, !input.text.isEmpty { highlighted = groups.flatMap(\.items).first?.id }
         }
         .onChange(of: groups.flatMap(\.items).map(\.id)) { _, ids in
             // The same item while it is still there; else the first one when there is a query.
@@ -158,7 +160,9 @@ private struct PaletteBody: View {
             .frame(width: icon.size ?? 20, height: icon.size ?? 20)
             TextField(text: Binding(get: { input.text }, set: { next in
                 input.type(next)
-                highlighted = next.isEmpty ? nil : items.first?.id
+                // Nothing to run until the screen answers this query: Return would pick the last
+                // query's first hit. The answer's draw highlights its own first (`onChange` of `query`).
+                highlighted = nil
             }), prompt: Text(placeholder).foregroundStyle(HazelTheme.Colors.mutedFg.color)) {
                 Text("Quick search")
             }

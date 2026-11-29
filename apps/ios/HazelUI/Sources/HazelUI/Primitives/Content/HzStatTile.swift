@@ -102,8 +102,12 @@ struct HzStatTile: View {
                 .layoutPriority(1)
                 if !empty, let chart = tree.slot("chart", of: node), !chart.children.isEmpty {
                     Spacer(minLength: 0)
+                    // The chart takes what the value leaves, never more: it shrinks (and clips) rather
+                    // than push past the tile's edge beside a long value.
                     HStack(spacing: 0) { SlotView(tree: tree, node: node, name: "chart") }
                         .environment(\.hzInRow, true)
+                        .frame(minWidth: 0, alignment: .trailing)
+                        .clipped()
                         .accessibilityHidden(true)
                 }
             }
