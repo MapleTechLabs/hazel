@@ -387,9 +387,10 @@ export const screens: Registry = {
 	MySettingsLinkedAccounts: {
 		title: "Linked accounts",
 		framed: true,
-		screen: (h, { route, session }) =>
+		// Keyed by the href, query included: the callback's entry on the phone's stack is its own screen.
+		screen: (h, { key, route, session }) =>
 			LinkedAccountsPage(h, {
-				key: route.orgSlug,
+				key,
 				props: {
 					session,
 					callback: {
