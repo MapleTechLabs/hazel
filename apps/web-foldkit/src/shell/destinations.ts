@@ -1,37 +1,5 @@
 import { suggestedBillingIntegration } from "@hazel/customer-integrations"
-import type { Html, HtmlBuilder } from "foldkit/html"
-import {
-	IconArrowPath,
-	IconBell,
-	IconChartBar,
-	IconChatBubble,
-	IconClock,
-	IconCode,
-	IconCube,
-	IconDashboard,
-	IconEmojiAdd,
-	IconEnvelope,
-	IconGear,
-	IconGridCirclePlus,
-	IconIntegratio,
-	IconKeyboard,
-	IconLightbulb,
-	IconMsgs,
-	IconOffice,
-	IconPaintbrush,
-	IconPresentationChart,
-	IconProfiles2,
-	IconRocket,
-	IconServers,
-	IconShop,
-	IconSparkles,
-	IconSupport,
-	IconUser,
-	IconUsers,
-	IconUsersPlus,
-	IconWarning,
-	type IconOptions,
-} from "../icons"
+import type { IconName } from "@hazel/ui/vocabulary/options"
 import { hasUpdater, isDesktop } from "../platform/desktop"
 import { AppRoute, customersListRoute, hrefOf, linkedAccountsRoute } from "../route"
 
@@ -41,13 +9,11 @@ import { AppRoute, customersListRoute, hrefOf, linkedAccountsRoute } from "../ro
  * wherever it shows up, and a new page reaches ⌘K by being added here.
  */
 
-type IconView = <Message>(h: HtmlBuilder<Message>, options?: IconOptions) => Html
-
 export interface Destination {
 	readonly label: string
 	/** The name in its own sidebar, under that area's header, where the label would repeat it. */
 	readonly sidebarLabel?: string
-	readonly icon: IconView
+	readonly icon: IconName
 	readonly to: (orgSlug: string) => AppRoute
 	/** Extra words the palette matches besides the label and its group. */
 	readonly keywords?: string
@@ -61,43 +27,43 @@ const DESTINATIONS = define({
 	// Areas (the nav rail)
 	home: {
 		label: "Home",
-		icon: IconDashboard,
+		icon: "dashboard",
 		to: (orgSlug) => AppRoute.OrgHome({ orgSlug }),
 		keywords: "dashboard",
 	},
 	chat: {
 		label: "Chat",
-		icon: IconMsgs,
+		icon: "messages",
 		to: (orgSlug) => AppRoute.ChatIndex({ orgSlug }),
 		keywords: "messages channels",
 	},
 	customers: {
 		label: "Customers",
-		icon: IconOffice,
+		icon: "office",
 		to: (orgSlug) => AppRoute.CustomersOverview({ orgSlug }),
 		keywords: "accounts crm",
 	},
 	notifications: {
 		label: "Notifications",
 		sidebarLabel: "Mentions",
-		icon: IconBell,
+		icon: "bell",
 		to: (orgSlug) => AppRoute.NotificationsMentions({ orgSlug }),
 		keywords: "activity inbox mentions replies",
 	},
-	settings: { label: "Settings", icon: IconGear, to: (orgSlug) => AppRoute.SettingsGeneral({ orgSlug }) },
+	settings: { label: "Settings", icon: "gear", to: (orgSlug) => AppRoute.SettingsGeneral({ orgSlug }) },
 
 	// Notifications
 	notificationsUnreads: {
 		label: "Unread channels",
 		sidebarLabel: "Unreads",
-		icon: IconChatBubble,
+		icon: "chat",
 		to: (orgSlug) => AppRoute.NotificationsUnreads({ orgSlug }),
 		keywords: "inbox unread new messages",
 	},
 	notificationsAll: {
 		label: "All notifications",
 		sidebarLabel: "All activity",
-		icon: IconEnvelope,
+		icon: "envelope",
 		to: (orgSlug) => AppRoute.NotificationsAll({ orgSlug }),
 		keywords: "inbox activity",
 	},
@@ -105,61 +71,61 @@ const DESTINATIONS = define({
 	// Customers
 	customersOverview: {
 		label: "Overview",
-		icon: IconPresentationChart,
+		icon: "presentation",
 		to: (orgSlug) => AppRoute.CustomersOverview({ orgSlug }),
 		keywords: "dashboard metrics",
 	},
 	customersAttention: {
 		label: "Needs attention",
-		icon: IconWarning,
+		icon: "warning",
 		to: (orgSlug) => AppRoute.CustomersAttention({ orgSlug }),
 		keywords: "signals risk alerts",
 	},
 	customersInbox: {
 		label: "Support inbox",
-		icon: IconSupport,
+		icon: "support",
 		to: (orgSlug) => AppRoute.CustomersInbox({ orgSlug }),
 		keywords: "issues tickets waiting reply",
 	},
 	customersSupportReport: {
 		label: "Support report",
-		icon: IconChartBar,
+		icon: "chart",
 		to: (orgSlug) => AppRoute.CustomersSupportReport({ orgSlug }),
 		keywords: "response times stats",
 	},
 	customersList: {
 		label: "Customer list",
 		sidebarLabel: "Customers",
-		icon: IconOffice,
+		icon: "office",
 		to: (orgSlug) => customersListRoute(orgSlug),
 		keywords: "list accounts all",
 	},
 	customersSignals: {
 		label: "Signals",
-		icon: IconLightbulb,
+		icon: "lightbulb",
 		to: (orgSlug) => AppRoute.CustomersSettingsSignals({ orgSlug }),
 		keywords: "rules",
 	},
 	customersSla: {
 		label: "Support SLAs",
-		icon: IconClock,
+		icon: "clock",
 		to: (orgSlug) => AppRoute.CustomersSettingsSla({ orgSlug }),
 		keywords: "response targets",
 	},
 	customersPlans: {
 		label: "Plans",
-		icon: IconCube,
+		icon: "cube",
 		to: (orgSlug) => AppRoute.CustomersSettingsPlans({ orgSlug }),
 		keywords: "pricing tiers",
 	},
 	customersFeatureFlags: {
 		label: "Feature flags",
-		icon: IconRocket,
+		icon: "rocket",
 		to: (orgSlug) => AppRoute.CustomersSettingsFeatureFlags({ orgSlug }),
 	},
 	customersSources: {
 		label: "Data sources",
-		icon: IconServers,
+		icon: "servers",
 		to: (orgSlug) => AppRoute.CustomersSettingsSources({ orgSlug }),
 		keywords: `${suggestedBillingIntegration.id} providers sync`,
 	},
@@ -167,115 +133,115 @@ const DESTINATIONS = define({
 	// Workspace settings
 	settingsGeneral: {
 		label: "General",
-		icon: IconGear,
+		icon: "gear",
 		to: (orgSlug) => AppRoute.SettingsGeneral({ orgSlug }),
 	},
 	settingsTeam: {
 		label: "Team",
-		icon: IconUsers,
+		icon: "users",
 		to: (orgSlug) => AppRoute.TeamSettings({ orgSlug }),
 		keywords: "members people",
 	},
 	settingsGroups: {
 		label: "Groups",
-		icon: IconProfiles2,
+		icon: "profiles",
 		to: (orgSlug) => AppRoute.SettingsGroups({ orgSlug }),
 		keywords: "user groups roles mentions",
 	},
 	settingsInvitations: {
 		label: "Invitations",
-		icon: IconUsersPlus,
+		icon: "user-plus",
 		to: (orgSlug) => AppRoute.SettingsInvitations({ orgSlug }),
 		keywords: "invite",
 	},
 	settingsCustomEmojis: {
 		label: "Custom emoji",
-		icon: IconEmojiAdd,
+		icon: "emoji-add",
 		to: (orgSlug) => AppRoute.SettingsCustomEmojis({ orgSlug }),
 		keywords: "emojis",
 	},
 	settingsIntegrations: {
 		label: "Integrations",
-		icon: IconIntegratio,
+		icon: "integration",
 		to: (orgSlug) => AppRoute.SettingsIntegrations({ orgSlug }),
 	},
 	settingsMarketplace: {
 		label: "Marketplace",
-		icon: IconShop,
+		icon: "shop",
 		to: (orgSlug) => AppRoute.SettingsIntegrationsMarketplace({ orgSlug }),
 		keywords: "apps bots",
 	},
 	settingsInstalledApps: {
 		label: "Installed apps",
-		icon: IconGridCirclePlus,
+		icon: "apps",
 		to: (orgSlug) => AppRoute.SettingsIntegrationsInstalled({ orgSlug }),
 		keywords: "bots",
 	},
 	settingsYourApps: {
 		label: "Your apps",
-		icon: IconCode,
+		icon: "code",
 		to: (orgSlug) => AppRoute.SettingsIntegrationsYourApps({ orgSlug }),
 		keywords: "bots developer api",
 	},
 	settingsConnectInvites: {
 		label: "Connect invites",
-		icon: IconArrowPath,
+		icon: "refresh",
 		to: (orgSlug) => AppRoute.SettingsConnectInvites({ orgSlug }),
 		keywords: "hazel connect shared channels",
 	},
 	settingsChatSync: {
 		label: "Chat sync",
-		icon: IconArrowPath,
+		icon: "refresh",
 		to: (orgSlug) => AppRoute.SettingsChatSync({ orgSlug }),
 		keywords: "slack discord connections bridge",
 	},
 	settingsDebug: {
 		label: "Debug",
-		icon: IconServers,
+		icon: "servers",
 		to: (orgSlug) => AppRoute.SettingsDebug({ orgSlug }),
 	},
 
 	// Account settings
 	myAppearance: {
 		label: "Appearance",
-		icon: IconPaintbrush,
+		icon: "paintbrush",
 		to: (orgSlug) => AppRoute.MySettingsAppearance({ orgSlug }),
 		keywords: "theme dark light accent",
 	},
 	myProfile: {
 		label: "Profile",
-		icon: IconUser,
+		icon: "user",
 		to: (orgSlug) => AppRoute.MySettingsProfile({ orgSlug }),
 		keywords: "my account name avatar me",
 	},
 	myLinkedAccounts: {
 		label: "Linked accounts",
-		icon: IconArrowPath,
+		icon: "refresh",
 		to: (orgSlug) => linkedAccountsRoute(orgSlug),
 		keywords: "github google slack discord",
 	},
 	myAgents: {
 		label: "Agents",
-		icon: IconSparkles,
+		icon: "sparkles",
 		to: (orgSlug) => AppRoute.MySettingsAgents({ orgSlug }),
 		keywords: "ai mcp claude",
 	},
 	myNotifications: {
 		label: "Notification settings",
 		sidebarLabel: "Notifications",
-		icon: IconBell,
+		icon: "bell",
 		to: (orgSlug) => AppRoute.MySettingsNotifications({ orgSlug }),
 		keywords: "sound email push",
 	},
 	myKeybinds: {
 		label: "Keybinds",
-		icon: IconKeyboard,
+		icon: "keyboard",
 		to: (orgSlug) => AppRoute.MySettingsKeybinds({ orgSlug }),
 		keywords: "keyboard shortcuts hotkeys",
 	},
 	myDesktop: {
 		label: "Desktop",
-		icon: IconCube,
+		icon: "cube",
 		to: (orgSlug) => AppRoute.MySettingsDesktop({ orgSlug }),
 		keywords: "app updates",
 		isAvailable: isDesktop || hasUpdater,

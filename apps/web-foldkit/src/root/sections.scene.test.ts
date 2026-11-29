@@ -7,7 +7,7 @@ import { HtmlScene } from "@effect/ui/html/testing"
 import { Locator } from "@effect/ui/testing"
 import { Schema } from "effect"
 import { describe, expect, test } from "vitest"
-import { flagsOf, hostRequestsOf, owner, shellSignedIn } from "../test/root-fixtures"
+import { flagsOf, owner, shellSignedIn } from "../test/root-fixtures"
 import { App, type Boot } from "./app"
 import {
 	ShellAccountMenu,
@@ -201,7 +201,7 @@ const NativeInLayout = Html.component({
 })
 
 describe("a native page in a section layout", () => {
-	test("sits in the content column where the Foldkit region would", () => {
+	test("sits in the content column", () => {
 		const s = HtmlScene.start(NativeInLayout, { path: "/hazel/settings" })
 			.expect(layout("settings"))
 			.toExist()
@@ -217,7 +217,7 @@ describe("the phone's section sheet", () => {
 	test("settings' top bar opens the shell's sheet, and a route change closes it", () => {
 		const opened = update(phone("/hazel/settings"), AppMessage.PressedMobileMenu())
 		expect(opened.model.isSectionSheetOpen).toBe(true)
-		expect(hostRequestsOf(opened.commands)).toEqual([])
+		expect(opened.commands).toEqual([])
 		const dismissed = update(opened.model, AppMessage.DismissedSectionSheet())
 		expect(dismissed.model.isSectionSheetOpen).toBe(false)
 	})
@@ -226,7 +226,7 @@ describe("the phone's section sheet", () => {
 		for (const path of ["/hazel/chat/00000005-0000-4000-8000-000000000001", "/hazel/customers"]) {
 			const result = update(phone(path), AppMessage.PressedMobileMenu())
 			expect(result.model.isSectionSheetOpen).toBe(true)
-			expect(hostRequestsOf(result.commands)).toEqual([])
+			expect(result.commands).toEqual([])
 		}
 	})
 
@@ -247,14 +247,15 @@ describe("the phone's section sheet", () => {
 		expect(childOf(s, ShellChatSidebarSheet)).toHaveLength(0)
 	})
 
-	test("Mod+Shift+D toggles a phone's sheet; a wide screen's dock is still the host's", () => {
+	test("Mod+Shift+D toggles a phone's sheet; on a wide screen it docks the sidebar", () => {
 		const opened = update(phone("/hazel/chat"), AppMessage.PressedHotkey({ actionId: "sidebar.toggle" }))
 		expect(opened.model.isSectionSheetOpen).toBe(true)
-		expect(hostRequestsOf(opened.commands)).toEqual([])
+		expect(opened.commands).toEqual([])
 		const wide = update(
 			shellSignedIn("/hazel/chat"),
 			AppMessage.PressedHotkey({ actionId: "sidebar.toggle" }),
 		)
-		expect(hostRequestsOf(wide.commands)).toEqual([{ _tag: "PressedHotkey", actionId: "sidebar.toggle" }])
+		expect(wide.model.isSidebarCollapsed).toBe(true)
+		expect(wide.model.isSectionSheetOpen).toBe(false)
 	})
 })

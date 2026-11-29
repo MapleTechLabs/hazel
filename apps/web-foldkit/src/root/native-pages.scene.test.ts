@@ -9,13 +9,13 @@ import {
 	ada,
 	callsOf,
 	flagsOf,
-	hostRequestsOf,
 	namesOf,
 	navigationsOf,
 	sessionMessages,
 	shellAfter,
 	shellBoot,
 	shellSignedIn,
+	toastsOf,
 } from "../test/root-fixtures"
 import { App, type Boot } from "./app"
 import { update } from "./logic"
@@ -23,7 +23,7 @@ import { AppMessage } from "./message"
 import { BotInstallPage, InvitePage, isNativeRoute, JoinPage, OAuthAuthorizePage } from "./native-pages"
 import { AppRoute } from "./routes"
 
-/** A route with a native page: the shell draws it, and the Foldkit host's page region stays out. */
+/** A route's page: the shell draws it as its own child. */
 
 const boot: Boot = {
 	...flagsOf(),
@@ -56,7 +56,7 @@ const invitePagesIn = (s: ReturnType<typeof shell>) =>
 	childrenOf(s.current.root).filter((child) => child.component === InvitePage)
 
 describe("a native page", () => {
-	test("is the shell's own child where the page goes, with no Foldkit page region", () => {
+	test("is the shell's own child where the page goes", () => {
 		const s = shell(`/invite/${TOKEN}`).expect(pageSlot).toBeAbsent()
 		expect(invitePagesIn(s)).toMatchObject([
 			{
@@ -111,15 +111,13 @@ describe("a native page's requests", () => {
 			{ name: "LoadExternal", args: { href: "/hazel" } },
 		])
 		const away = request(AppRequest.Navigate({ href: "https://example.com", replace: false, toast }))
-		expect(hostRequestsOf(away.commands)).toEqual([{ _tag: "RequestedToast", toast }])
+		expect(toastsOf(away.model)).toEqual([toast])
 		expect(namesOf(away.commands)).toContain("LoadExternal")
 	})
 
-	test("sign out, toast and history act as a Foldkit page's would", () => {
+	test("sign out, toast and history", () => {
 		expect(namesOf(request(AppRequest.SignOut()).commands)).toEqual(["shell/SignOut"])
-		expect(hostRequestsOf(request(AppRequest.ShowToast({ toast })).commands)).toEqual([
-			{ _tag: "RequestedToast", toast },
-		])
+		expect(toastsOf(request(AppRequest.ShowToast({ toast })).model)).toEqual([toast])
 		expect(namesOf(request(AppRequest.History({ direction: "Back" })).commands)).toEqual([
 			"@effect/ui/Router/Back",
 		])
@@ -127,7 +125,7 @@ describe("a native page's requests", () => {
 
 	test("a modal opens in the root; an unknown modal opens nothing", () => {
 		const feedback = request(AppRequest.OpenModal({ modal: { _tag: "Feedback" } }))
-		expect(hostRequestsOf(feedback.commands)).toEqual([])
+		expect(feedback.commands).toEqual([])
 		expect(feedback.model.modal?.request).toEqual({ _tag: "Feedback" })
 		expect(request(AppRequest.OpenModal({ modal: { _tag: "NoSuchModal" } })).commands).toEqual([])
 		// The palette is the shell's own child (`palette.ts`).

@@ -1,7 +1,6 @@
 /**
  * The onboarding flow (today's `atoms/onboarding-atoms.ts`): the step order of the creator and invited
- * flows, the "Step N of M" numbers, and what the finished steps collect. Shared with the Foldkit page
- * that still draws the later steps (`web-foldkit/src/page/onboarding/flow.ts` re-exports it).
+ * flows, the "Step N of M" numbers, and what the finished steps collect.
  */
 import { OrganizationId, OrganizationMemberId } from "@hazel/schema"
 import { Schema } from "effect"
@@ -52,6 +51,10 @@ export const Flow = Schema.Struct({
 	browserTimezone: Schema.String,
 })
 export type Flow = typeof Flow.Type
+
+/** The web's `onboardingHref`: the step in the URL, with the organization it was opened for. */
+export const onboardingHref = (orgId: OrganizationId | null, step: Step) =>
+	orgId === null ? `/onboarding?step=${step}` : `/onboarding?orgId=${orgId}&step=${step}`
 
 export const userTypeOf = (membership: Membership | null): UserType =>
 	membership?.slug ? "invited" : "creator"

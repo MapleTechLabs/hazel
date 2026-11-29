@@ -4,7 +4,6 @@
  */
 import type { ChannelId, CustomerAccountId, OrganizationId } from "@hazel/schema"
 import { Match, Option } from "effect"
-import type { Url } from "foldkit/url"
 import { AppRoute, type CustomerTab, hrefOf, orgSlugOf, routeOfPath } from "@hazel/shared-screens/app/route"
 
 export {
@@ -17,15 +16,6 @@ export {
 	type RouteOf,
 	type RouteTag,
 } from "@hazel/shared-screens/app/route"
-
-/** The route of a parsed URL (Foldkit's `Url`, the web's navigation). */
-export const urlToAppRoute = (url: Url): AppRoute =>
-	routeOfPath(
-		`${url.pathname}${Option.match(url.search, {
-			onNone: () => "",
-			onSome: (search) => (search === "" || search.startsWith("?") ? search : `?${search}`),
-		})}`,
-	)
 
 /** Routes outside `/_app`, which legacy renders without the signed-in gate. */
 export const isPublicRoute = AppRoute.isAnyOf([
@@ -180,10 +170,6 @@ export const titleOf = (route: AppRoute): string => {
 	)
 	return section === undefined ? "Hazel" : `${section} · Hazel`
 }
-
-/** `/onboarding` with its search in legacy order: `navigate({ search: (prev) => ({ ...prev, step }) })`. */
-export const onboardingHref = (orgId: OrganizationId | null, step: string): string =>
-	hrefOf(AppRoute.Onboarding({ orgId: Option.fromNullishOr(orgId), step: Option.some(step) }))
 
 /** `/sign-in?redirect_url=`: where a signed-out visitor goes, coming back to `returnTo` afterwards. */
 export const signInHref = (returnTo: string): string =>

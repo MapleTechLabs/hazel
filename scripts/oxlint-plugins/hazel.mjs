@@ -16,7 +16,6 @@ const RAW_METHODS = new Set(["attr", "attrs", "prop"])
 const BANNED_IMPORTS = [
 	[/^@effect\/ui\/html(\/|$)/, "`Html` draws only on the web: use `hazel` tags, or a web extension"],
 	[/^@effect\/ui\/View$/, "`View` has `el` and raw builders: use `Hazel.component` and `h`"],
-	[/^foldkit(\/|$)/, "Foldkit is the web app's: a shared screen is a `hazel` component"],
 	[/^@hazel\/ui\/web(\/|$)/, "a host's own modules belong to the host, not to a shared screen"],
 	[/^@hazel\/ui\/native(\/|$)/, "a host's own modules belong to the host, not to a shared screen"],
 	[/^@hazel\/ui\/style(\/|$)/, "style is the primitives': pick options from the closed sets"],

@@ -2,7 +2,7 @@
  * Opening one of the app's own paths from outside the page's links: a system notification the user
  * clicked (the desktop app's, `core/lib/native-notifications.ts`; an iOS push, the shell's
  * `__hazelOpenPath`). The path goes on the history as a link click's would, and the router hears
- * it as it hears its own navigation (`foldkit:urlchange`).
+ * it as it hears Back and forward (`popstate`; `BrowserRouter` reads the URL it finds).
  */
 
 /**
@@ -19,6 +19,6 @@ export const isAppPath = (path: string, base: string): boolean => {
 export const openAppPath = (path: string): boolean => {
 	if (typeof window === "undefined" || !isAppPath(path, window.location.href)) return false
 	window.history.pushState(null, "", path)
-	window.dispatchEvent(new Event("foldkit:urlchange"))
+	window.dispatchEvent(new PopStateEvent("popstate", { state: null }))
 	return true
 }

@@ -1,4 +1,4 @@
-import { IconHashtag, IconPlus } from "../../../../apps/web-foldkit/src/icons/index.ts"
+import { iconSvgs } from "../web/icons.generated.ts"
 import { applyTheme } from "./page.ts"
 import {
 	type BadgeSpec,
@@ -15,33 +15,12 @@ import {
  * `data-hz-part`, `data-hz-slot`, option and state attributes), styled only by the generated `tokens.css`.
  */
 
-const SVG = "http://www.w3.org/2000/svg"
-
-type Attr = readonly ["attr", string, string]
-
-/** The web's own icon, drawn through a stub of Foldkit's builder (as `export-icons.ts` does). */
-const iconBuilder = new Proxy(
-	{},
-	{
-		get: (_, key: string) => {
-			if (key === "Attribute") return (name: string, value: string): Attr => ["attr", name, value]
-			if (key === "Class") return (value: string): Attr => ["attr", "class", value]
-			return (attrs: ReadonlyArray<Attr> = [], children: ReadonlyArray<Element | string> = []) => {
-				const element = document.createElementNS(SVG, key)
-				for (const [, name, value] of attrs)
-					if (name !== "data-slot") element.setAttribute(name, value)
-				element.append(...children)
-				return element
-			}
-		},
-	},
-)
-
+/** The web's own icon, from the generated markup (`src/web/icons.generated.ts`). */
 const icon = (name: IconName, attributes: Readonly<Record<string, string>>): Element => {
-	const make = name === "hashtag" ? IconHashtag : IconPlus
-	// SAFETY: the stub stands in for Foldkit's builder; an icon only calls its element and attribute functions.
-	const element: unknown = make(iconBuilder as never)
-	if (!(element instanceof Element)) throw new Error(`The ${name} icon did not build an element`)
+	const holder = document.createElement("div")
+	holder.innerHTML = iconSvgs[name]
+	const element = holder.firstElementChild
+	if (element === null) throw new Error(`The ${name} icon has no element`)
 	for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value)
 	return element
 }

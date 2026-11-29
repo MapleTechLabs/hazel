@@ -22,17 +22,11 @@ describe("the AI panel", () => {
 		expect(namesOf(closed.commands)).toContain("FocusAssistantToggle")
 	})
 
-	test("Mod+J (a toggle) and the palette (an open) come from the host", () => {
+	test("Mod+J toggles it; the palette's ask only opens it", () => {
 		const signed = shellSignedIn("/hazel/chat")
-		const toggled = update(
-			signed,
-			AppMessage.ReceivedHostOut({ out: { _tag: "Assistant", request: "Toggle" } }),
-		)
+		const toggled = update(signed, AppMessage.PressedHotkey({ actionId: "aiPanel.toggle" }))
 		expect(toggled.model.assistant.isOpen).toBe(true)
-		const again = update(
-			toggled.model,
-			AppMessage.ReceivedHostOut({ out: { _tag: "Assistant", request: "Open" } }),
-		)
+		const again = update(toggled.model, AppMessage.RequestedAiPanelFromPalette())
 		expect(again.model.assistant.isOpen).toBe(true)
 		expect(again.commands).toEqual([])
 	})

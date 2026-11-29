@@ -3,9 +3,9 @@
 /**
  * The section layouts in the frame (`settings/layout.tsx` and friends): a native sidebar beside the
  * nav rail (the channel list, customers, settings, activity), a sheet on a phone, and the content
- * column around the route's page, which is a native page or the Foldkit host's page region. A
- * section's page lane only registers its page in `native-pages.ts`; the layout stays.
+ * column around the route's page (`native-pages.ts`).
  */
+import * as Notifications from "../shell/notifications"
 import type { View } from "@effect/ui"
 import type { Html } from "@effect/ui/html"
 import type { ChannelSidebarProps } from "@hazel/shared-screens/channel-sidebar/ChannelSidebar"
@@ -135,8 +135,8 @@ const sectionSidebarOf = (h: H, model: AppModel, layout: "settings" | "activity"
 				layout === "settings"
 					? settingsGroups(data.orgSlug, model.route)
 					: activityGroups(data.orgSlug, model.route),
-			unreadCount: model.report?.unreadNotificationCount ?? 0,
-			isMarkingAllRead: model.report?.isMarkingAllRead ?? false,
+			unreadCount: Notifications.unreadIdsOf(model.notifications).length,
+			isMarkingAllRead: Notifications.isMarkingAllRead(model.notifications),
 			switcher: switcherOf(model, data),
 			account: accountOf(data),
 			sheet: model.isMobile ? { open: model.isSectionSheetOpen } : null,
@@ -312,7 +312,7 @@ export const sectionContent = (h: H, model: AppModel, layout: SectionLayout, pag
 			h,
 			layout,
 			"pt-6",
-			// The inbox (PA5) sits in the content column too, as its Foldkit page drew its own.
+			// The inbox (PA5) sits in the content column too.
 			hasContentColumn(route) || layout === "activity"
 				? h.div.class("flex flex-col gap-6 px-4 lg:px-8").children(page)
 				: page,

@@ -74,13 +74,15 @@ const toChannels = () =>
 		)
 
 describe("chat migration wizard", () => {
-	test("starts on the platform step and can be skipped", () => {
+	test("starts on the platform step and can be skipped, or left back to the step before", () => {
 		start()
 			.expect(heading("Coming from Slack or Discord?"))
 			.toExist()
-			.fire(button("Skip for now"), "press")
+			.fire(button("Skip for now →"), "press")
 			.emitted(ChatMigrationEvents.Skipped())
-		start({ canSkip: false }).expect(button("Skip for now")).toBeAbsent()
+		start().fire(button("← Back"), "press").emitted(ChatMigrationEvents.Left())
+		start({ canSkip: false }).expect(button("Skip for now →")).toBeAbsent()
+		start({ canSkip: false }).expect(button("← Back")).toBeAbsent()
 	})
 
 	test("Slack walks to the progress step: every channel picked, 30 days, then Continue", () => {

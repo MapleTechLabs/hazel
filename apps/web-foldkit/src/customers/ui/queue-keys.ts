@@ -1,4 +1,4 @@
-import { isInAssistantPanel } from "../../page/assistant-context"
+import { isInAssistantPanel } from "../../root/assistant-context"
 
 /**
  * The keyboard of the Customers worklists (Needs attention, the Support inbox): which keydown is

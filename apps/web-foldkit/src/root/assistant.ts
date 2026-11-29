@@ -10,12 +10,10 @@ import type { Html } from "@effect/ui/html"
 import type { Assistant } from "@hazel/domain/models"
 import { Effect, Option, Queue, Schema, Stream } from "effect"
 import { readStored, writeStored } from "../data/storage"
-import { IconSparkles } from "../icons"
-import { PANEL_MARK, routeContextOf } from "../page/assistant-context"
+import { PANEL_MARK, routeContextOf } from "./assistant-context"
 import { type AppRoute, hrefOf, integrationRoute } from "../route"
-import { button } from "../ui/button"
-import { resizeEdge, splitPanelClassName } from "../ui/split-panel"
-import { fromKit, kit } from "./kit"
+import { BUTTON_PLAIN_SQ_MD, kitButton } from "./chrome"
+import { icon } from "./icons"
 
 /** What the shell keeps across loads: open on a wide screen, and its width. */
 export const Stored = Schema.Struct({ isOpen: Schema.Boolean, width: Schema.NullOr(Schema.Finite) })
@@ -41,7 +39,7 @@ export const initialStored = (stored: Stored, isMobile: boolean): Stored => ({
 	width: stored.width === null ? null : clampWidth(stored.width, MAX_KEYBOARD_WIDTH),
 })
 
-/** What the panel sends as "where the member is": the Foldkit page's own, else the route's. */
+/** What the panel sends as "where the member is": the page's own (`PageContext`), else the route's. */
 export const assistantContextOf = (
 	route: AppRoute,
 	pageContext: Assistant.Context | null | undefined,
@@ -224,7 +222,7 @@ export const column = <M>(
 	return h.aside
 		.key("assistant:wide")
 		.attrs(attrs)
-		.class(splitPanelClassName("right", "sticky top-0 h-dvh"))
+		.class("flex flex-shrink-0 flex-col overflow-hidden border-border bg-bg border-l sticky top-0 h-dvh")
 		.style({
 			width: `${width}px`,
 			minWidth: `${MIN_WIDTH}px`,
@@ -232,41 +230,44 @@ export const column = <M>(
 		})
 		.onMount(tracked)
 		.children(
-			fromKit(
-				h,
-				resizeEdge(kit, {
-					label: "Resize assistant panel",
-					position: "right",
-					width,
-					minWidth: MIN_WIDTH,
-					maxWidth: MAX_KEYBOARD_WIDTH,
-					isDragging: false,
-					onPress: () => "",
-					onNudge: () => "",
-				}),
-			),
+			// The edge (`ui/split-panel`'s `resizeEdge`); `TrackAssistantColumn` handles its drag and keys.
+			h.div
+				.attrs({
+					role: "separator",
+					"aria-label": "Resize assistant panel",
+					"aria-orientation": "vertical",
+					"aria-valuemin": String(MIN_WIDTH),
+					"aria-valuemax": String(MAX_KEYBOARD_WIDTH),
+					"aria-valuenow": String(width),
+					tabindex: "0",
+					"data-dragging": "false",
+				})
+				.class(
+					"absolute top-0 z-10 h-full cursor-col-resize bg-transparent transition-colors duration-150 hover:bg-primary/20 focus:outline-none focus-visible:bg-primary/30 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset active:bg-primary/40 left-0 -translate-x-1/2 group w-1.5 touch-none",
+				)
+				.children(
+					h.div.class(
+						"absolute top-1/2 h-8 w-1 -translate-y-1/2 rounded-full bg-border opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 left-0",
+					),
+				),
 			h.div.class("flex h-full min-h-0 flex-1 flex-col overflow-hidden").children(panel as never),
 		)
 }
 
 /** The nav rail's toggle (today's `toggleButton`); `shortcut` is its key's label ("⌘J"). */
 export const toggleButton = <M>(h: Html.H<M>, isOpen: boolean, shortcut: string | null, onPress: M) =>
-	fromKit(
+	kitButton(
 		h,
-		button(
-			kit,
-			{
-				intent: "plain",
-				size: "sq-md",
-				className: isOpen ? "bg-sidebar-accent text-sidebar-accent-fg" : undefined,
-				attributes: [
-					kit.Id(TOGGLE_ID),
-					kit.AriaLabel("AI assistant"),
-					kit.Attribute("title", shortcut === null ? "AI assistant" : `AI assistant (${shortcut})`),
-					kit.AriaPressed(isOpen ? "true" : "false"),
-				],
+		{
+			base: BUTTON_PLAIN_SQ_MD,
+			className: isOpen ? "bg-sidebar-accent text-sidebar-accent-fg" : undefined,
+			attrs: {
+				id: TOGGLE_ID,
+				"aria-label": "AI assistant",
+				title: shortcut === null ? "AI assistant" : `AI assistant (${shortcut})`,
+				"aria-pressed": isOpen ? "true" : "false",
 			},
-			[IconSparkles(kit, { className: "size-5" })],
-		),
-		{ press: onPress },
+			onPress,
+		},
+		icon(h, "sparkles", "size-5"),
 	)

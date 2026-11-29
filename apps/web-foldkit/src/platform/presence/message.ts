@@ -1,10 +1,12 @@
+// Effect UI is a public preview: every API is experimental by design here.
+// @effect-diagnostics experimentalApiUsage:off
+import { UiSchema } from "@effect/ui"
 import { ChannelId, UserId } from "@hazel/schema"
 import { Schema } from "effect"
-import { defineMessageUnion } from "foldkit/message"
 import { CommonReason } from "~/lib/error-messages"
 import { Sent } from "./model"
 
-export const Message = defineMessageUnion({
+export const Message = UiSchema.TaggedEnum({
 	/** The org layout's user and route channel, as of `nowMs` (null user: outside the layout). */
 	ChangedContext: {
 		userId: Schema.NullOr(UserId),
@@ -28,6 +30,5 @@ export const Message = defineMessageUnion({
 	TickedHeartbeat: {},
 	SucceededSendHeartbeat: {},
 	FailedSendHeartbeat: { reason: CommonReason },
-	CompletedBroadcastActivity: {},
 })
 export type Message = typeof Message.Type

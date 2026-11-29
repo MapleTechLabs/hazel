@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { Dom } from "foldkit"
+import { streamFromKeyBindings } from "~/lib/dom-streams"
 import { type AppKeys, appKeymap } from "~/lib/keybindings/app-keymap"
 import { KeyCombo } from "~/lib/keybindings/key-combo"
 
@@ -85,7 +85,7 @@ export const layoutHotkeys = <Message>(
 		readonly isOverlayOpen: boolean
 	} = { isChannelNavigationEnabled: true, isOverlayOpen: false },
 ) =>
-	Dom.streamFromKeyBindings<Message>({
+	streamFromKeyBindings<Message>({
 		bindings: appKeymap.bindings(keys, LAYOUT_ACTIONS, (actionId) => ({
 			whileTyping: NOT_WHILE_TYPING.has(actionId) ? "Suppress" : "Allow",
 			isEnabled:

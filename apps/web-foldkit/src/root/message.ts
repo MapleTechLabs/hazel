@@ -3,17 +3,34 @@
 import { UiSchema } from "@effect/ui"
 import { AppRequest } from "@hazel/shared-screens/app/requests"
 import { PresenceStatus } from "@hazel/shared-screens/palette/CommandPalette"
-import { NotificationId, OrganizationId } from "@hazel/schema"
+import { Assistant } from "@hazel/domain/models"
+import { ChannelId, NotificationId, OrganizationId, UserId } from "@hazel/schema"
 import { Schema } from "effect"
 import { CommonReason } from "~/lib/error-messages"
 import { SessionAnswer } from "../app/auth"
-import { HostOutSchema } from "../app/context"
 import { LayoutHotkeyActionId } from "../overlay/hotkeys"
-import { ToastRequest } from "../overlay/toasts"
 import { DesktopMenuItem } from "../platform/desktop-menu"
+import * as PresenceMessage from "../platform/presence/message"
+import * as Updates from "../platform/updates"
+import * as ChannelData from "../shell/channels-sidebar/model"
+import * as Notifications from "../shell/notifications"
+import * as Toasts from "./toasts"
 import { CurrentUser, Member, Organization } from "../session"
 import { ResolvedTheme } from "../theme"
 import { AppRoute } from "./routes"
+
+/** Why `channel.createDm` failed. `AlreadyExists`: the server has a DM the synced rows don't show yet. */
+export const CreateDmFailure = Schema.Union([Schema.Literals(["AlreadyExists"]), CommonReason])
+export type CreateDmFailure = typeof CreateDmFailure.Type
+
+/** An organization in the switcher (`SwitchServerMenu`): the next and previous organization keys. */
+export const SwitcherOrg = Schema.Struct({
+	id: OrganizationId,
+	name: Schema.String,
+	slug: Schema.NullOr(Schema.String),
+	logoUrl: Schema.NullOr(Schema.String),
+})
+export type SwitcherOrg = typeof SwitcherOrg.Type
 
 /** The shell's messages: the session, the organization, the route, the theme, the keys and the toasts. */
 export const AppMessage = UiSchema.TaggedEnum({
@@ -47,14 +64,10 @@ export const AppMessage = UiSchema.TaggedEnum({
 	/** The user's row in `organizationId` (null when they have none). */
 	UpdatedMember: { organizationId: OrganizationId, member: Schema.NullOr(Member) },
 	TickedClock: { nowMs: Schema.Finite },
-	/** A toast a Foldkit part asked for. */
-	ReceivedToast: { toast: ToastRequest },
 	/** A desktop app menu item (`menu-*` events from the Tauri host). */
 	PressedDesktopMenuItem: { item: DesktopMenuItem },
 	/** A `$orgSlug/layout.tsx` binding fired. */
 	PressedHotkey: { actionId: LayoutHotkeyActionId },
-	/** What the Foldkit host asked for, or its state for the frame. */
-	ReceivedHostOut: { out: HostOutSchema },
 	/** A native page asked the app for something (`native-pages.ts`). */
 	ReceivedAppRequest: { request: AppRequest },
 	/** The open native modal asked to close (`modals.ts`); a stale opening's ask is ignored. */
@@ -75,5 +88,26 @@ export const AppMessage = UiSchema.TaggedEnum({
 	RequestedClosePalette: {},
 	RequestedAiPanelFromPalette: {},
 	PickedPaletteStatus: { status: PresenceStatus },
+	/** A toast's close button, its timer, or its action button (`toasts.ts`). */
+	GotToastsMessage: { message: Toasts.Message },
+	/** The organization's channel data (`shell/channels-sidebar`). */
+	GotChannelDataMessage: { message: ChannelData.Message },
+	UpdatedUserOrganizations: { organizations: Schema.Array(SwitcherOrg) },
+	/** The member's unread notifications and the "Mark all as read" calls (`shell/notifications.ts`). */
+	GotNotificationsMessage: { message: Notifications.Message },
+	/** Activity's "Mark all as read". */
+	PressedMarkAllRead: {},
+	GotPresenceMessage: { message: PresenceMessage.Message },
+	GotUpdatesMessage: { message: Updates.Message },
+	SucceededCreateDm: {
+		organizationId: OrganizationId,
+		orgSlug: Schema.String,
+		userId: UserId,
+		channelId: ChannelId,
+		name: Schema.String,
+	},
+	FailedCreateDm: { organizationId: OrganizationId, userId: UserId, reason: CreateDmFailure },
+	/** What the routed page says the member is looking at (`PageContext`). */
+	ChangedPageContext: { context: Schema.NullOr(Assistant.Context) },
 })
 export type AppMessage = typeof AppMessage.Type

@@ -16,13 +16,12 @@ import {
 	SignInMethodsError,
 } from "@hazel/shared-screens/auth/services/AuthFlows"
 import { Effect, Layer, Match } from "effect"
-import { load } from "foldkit/navigation"
 import { currentServer, discoverServer, sameServer } from "~/config/server"
 import { type DesktopAuthUnavailableError, runDesktopAuth } from "../platform/desktop-auth"
 import { switchServer } from "../platform/server-switch"
 import { fetchSignInMethods, HazelAuthClient } from "./client"
 import { authorizeAttempt, describeAttempt } from "./desktop-handoff"
-import { register, signInWithPasskey, startOAuthSignIn } from "./flows"
+import { loadHref, register, signInWithPasskey, startOAuthSignIn } from "./flows"
 import { browserSignInReasons } from "@hazel/shared-screens/auth/domain/classify"
 
 type BrowserError = Effect.Error<DesktopAuth["signIn"]> | DesktopAuthUnavailableError
@@ -56,7 +55,7 @@ export const AuthFlowsLive = Layer.effect(
 			// Opens the browser at `/auth/desktop`, waits for its link back, then reloads signed in.
 			signInWithBrowser: runDesktopAuth((auth) => auth.signIn).pipe(
 				Effect.mapError((error) => new BrowserSignInError({ reason: browserSignInReason(error) })),
-				Effect.andThen(load("/")),
+				Effect.andThen(loadHref("/")),
 			),
 			// Best effort: an attempt that can't be retired expires on its own.
 			retireBrowserSignIn: runDesktopAuth((auth) => auth.cancel).pipe(Effect.ignore),
@@ -67,7 +66,7 @@ export const AuthFlowsLive = Layer.effect(
 				),
 			authorizeAttempt: (attemptId) =>
 				authorizeAttempt(attemptId).pipe(
-					Effect.tap(load),
+					Effect.tap(loadHref),
 					Effect.mapError(asHandoffError),
 					withClient,
 				),

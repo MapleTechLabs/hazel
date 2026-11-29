@@ -32,11 +32,9 @@
 		"@hazel/shared-screens": "workspace:*",
 		"@tanstack/db": "1.0.0-rc.1.5",
 		"@yielded/auth": "0.1.0-beta.47",
-		"effect": "catalog:effect",
-		"foldkit": "0.171.0"
+		"effect": "catalog:effect"
 	},
 	"devDependencies": {
-		"@foldkit/vite-plugin": "0.29.1",
 		"@types/node": "^24.19.2",
 		"vite": "8.3.8",
 		"vitest": "^5.1.1"

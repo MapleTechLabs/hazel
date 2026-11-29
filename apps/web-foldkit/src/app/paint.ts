@@ -114,7 +114,6 @@ export const takePaint = (doc: Document, storage: Storage, nowMs: number): Store
 export const savePaint = (doc: Document, storage: Storage): void => {
 	try {
 		// A page event (hidden, left), outside any update.
-		// oxlint-disable-next-line foldkit/no-impure-call-at-decision-time
 		const paint = takePaint(doc, storage, Date.now())
 		// Another screen (signed out, an error) is not the last screen to resume.
 		if (paint === null) {

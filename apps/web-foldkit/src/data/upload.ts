@@ -1,11 +1,10 @@
-import { BotId, OrganizationId } from "@hazel/schema"
-import { Effect, Schema } from "effect"
-import { defineTaggedUnion } from "foldkit/schema"
+import { Effect, Match, Schema } from "effect"
 import { type UploadErrorType, uploadToStorage } from "~/lib/upload-to-storage"
 import type { CommonError } from "~/lib/error-messages"
 import {
-	type UploadKind,
+	kindOf,
 	UploadProblem,
+	type UploadTarget,
 	validateUploadFile,
 } from "@hazel/shared-screens/settings/shared/upload"
 import { HazelApiClient } from "../rpc"
@@ -17,16 +16,7 @@ import { currentServer } from "~/config/server"
  */
 export { uploadProblemMessage, validateUploadFile } from "@hazel/shared-screens/settings/shared/upload"
 
-/** What the file is for; the presign request's `type` and its organization. */
-export const UploadTarget = defineTaggedUnion({
-	UserAvatar: {},
-	BotAvatar: { botId: BotId },
-	OrganizationAvatar: { organizationId: OrganizationId },
-	CustomEmoji: { organizationId: OrganizationId },
-})
-export type UploadTarget = typeof UploadTarget.Type
-
-const kindOf = (target: UploadTarget): UploadKind => (target._tag === "CustomEmoji" ? "emoji" : "avatar")
+export type { UploadTarget }
 
 export class UploadFailedError extends Schema.TaggedError<
 	UploadFailedError,
@@ -43,7 +33,7 @@ const storageProblem: { readonly [T in UploadErrorType]: UploadProblem } = {
 }
 
 const presignPayload = (target: UploadTarget) =>
-	UploadTarget.match(target, {
+	Match.valueTags(target, {
 		UserAvatar: () => ({ type: "user-avatar" as const }),
 		BotAvatar: ({ botId }) => ({ type: "bot-avatar" as const, botId }),
 		OrganizationAvatar: ({ organizationId }) => ({

@@ -3,7 +3,7 @@
 /**
  * The command palette as one of the shell's children (`shared-screens/src/palette`): the app's pages
  * it jumps to, where its recents live on the web, and its Layers. The shell opens it (keys, the tab
- * bar, native pages, and the Foldkit host's requests) and stops drawing it when it asks to close.
+ * bar, pages' requests) and stops drawing it when it asks to close.
  */
 import { Component } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
@@ -23,46 +23,6 @@ import {
 	destinationHref,
 } from "../shell/destinations"
 
-/** Each page's icon in the hazel set (the same glyphs as `destinations.ts`'s Foldkit icons). */
-const ICONS = {
-	home: "dashboard",
-	chat: "messages",
-	customers: "office",
-	notifications: "bell",
-	settings: "gear",
-	notificationsUnreads: "chat",
-	notificationsAll: "envelope",
-	customersOverview: "presentation",
-	customersAttention: "warning",
-	customersInbox: "support",
-	customersSupportReport: "chart",
-	customersList: "office",
-	customersSignals: "lightbulb",
-	customersSla: "clock",
-	customersPlans: "cube",
-	customersFeatureFlags: "rocket",
-	customersSources: "servers",
-	settingsGeneral: "gear",
-	settingsTeam: "users",
-	settingsGroups: "profiles",
-	settingsInvitations: "user-plus",
-	settingsCustomEmojis: "emoji-add",
-	settingsIntegrations: "integration",
-	settingsMarketplace: "shop",
-	settingsInstalledApps: "apps",
-	settingsYourApps: "code",
-	settingsConnectInvites: "refresh",
-	settingsChatSync: "refresh",
-	settingsDebug: "servers",
-	myAppearance: "paintbrush",
-	myProfile: "user",
-	myLinkedAccounts: "refresh",
-	myAgents: "sparkles",
-	myNotifications: "bell",
-	myKeybinds: "keyboard",
-	myDesktop: "cube",
-} as const satisfies { readonly [Id in DestinationId]: IconName }
-
 /** The pages of this build in `orgSlug`, by palette group; the pinned group shows before typing. */
 export const paletteDestinations = (orgSlug: string): ReadonlyArray<PaletteDestination> =>
 	DESTINATION_GROUPS.flatMap((group) =>
@@ -71,7 +31,7 @@ export const paletteDestinations = (orgSlug: string): ReadonlyArray<PaletteDesti
 			label: page.label,
 			group: group.title,
 			keywords: [page.sidebarLabel ?? "", page.keywords ?? ""].join(" ").trim(),
-			icon: ICONS[page.id],
+			icon: page.icon,
 			href: destinationHref(page.id, orgSlug),
 			pinned: group.isPinned === true,
 		})),

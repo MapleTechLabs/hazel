@@ -1,7 +1,9 @@
 # Hazel UI phase 4: the whole web app on Effect UI
 
-Status: plan v1 (2026-11-27), from branch `t3/hazel-ui-phase4-plan` (based on the spike tip
-`9847a07f6`). Builds on `docs/hazel-ui.md` and the contracts in `packages/ui/CONTRACTS.md`.
+Status: done through Z2 (2026-11-29, branch `t3/eui-drop-foldkit`): every page is an Effect UI
+component, the Effect UI root owns everything the Foldkit host did, and Foldkit has left the repo
+(see "Z1 and Z2, as landed"). Plan v1 (2026-11-27) from branch `t3/hazel-ui-phase4-plan` (based on
+the spike tip `9847a07f6`). Builds on `docs/hazel-ui.md` and the contracts in `packages/ui/CONTRACTS.md`.
 
 ## Decision (made by the user)
 
@@ -413,6 +415,26 @@ bun packages/ui/scripts/compare-pages.ts --only <id>`, plus `bun run lint`.
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | Z1   | The Effect UI root: `AppRoute` on `Route` and the router (from X0), `SessionProvider`, `ThemeProvider`, `ToastProvider`, `ModalProvider`, `CommandPaletteProvider`, the `Shortcuts` service, the shell and every page mounted directly; `X1`'s layers switch from the Foldkit bridge to the providers; `entry.ts` mounts it; islands and `PageOutMessage` go | every page lane, X0               | both typechecks, every page's tests, `compare-pages.ts` in baseline mode for every page, a manual smoke of sign-in, chat, customers |
 | Z2   | Delete Foldkit: `foldkit`, `@foldkit/ui`, `@foldkit/devtools`, `@foldkit/vite-plugin`, `@foldkit/oxlint-plugin`, `patches/foldkit@0.171.0.patch`, the Foldkit chunk in `vite.config.ts`, knip ignores, `core/components/ui/*.styles.ts`, the kit parity gallery in `packages/ui/src/gallery` (its kit diffs become stored baselines first), any shim from X3 | Z1, the shell lane's lab deletion | `rg -l "foldkit" apps packages` finds nothing; root `bun run typecheck`, `lint`, `knip`, `format:check`; the offline build          |
+
+### Z1 and Z2, as landed (2026-11-29)
+
+- **Z1.** The embedded Foldkit host (`main.ts`, `app/*`, `root/foldkit.ts`, the `page` and `overlays`
+  regions, the `dms` hole) is gone. The root (`src/root`) owns what it did: the toasts
+  (`root/toasts.ts`, drawn as hazel `toast`s, a `ToastRequest` with a shown `id` replaces it in place),
+  the channel data the badge and Alt+Arrow read (`shell/channels-sidebar`), the user's organizations,
+  the member's unread notifications and "Mark all as read" (`shell/notifications.ts`), the docked
+  sidebar, presence (`platform/presence`), desktop updates (`platform/updates.ts`), DM creation, the
+  layout keys and the desktop menu. Pages' requests are one path (`AppRequest`, `root/logic.ts`
+  `appRequest`); `PageOutMessage`, `ShellRequest` and `HostOut` are gone. A page states what the AI
+  panel should know with a report to `PageContext` (`shared-screens/src/app/page-context.ts`; the
+  channel and the customer pages do). Foldkit's `Dom` stream helpers and `AsyncData` live on as small
+  local modules (`core/lib/dom-streams.ts`, `core/lib/async-data.ts`).
+- **Z2.** `foldkit`, `@foldkit/*`, the patch, the Vite plugin and chunk, the Foldkit lint plugin, the
+  kit (`src/ui`, `core/components/ui`, `src/icons`) and the Foldkit-only views in `chat`, `customers`
+  and `editor` are deleted. The frame draws its icons from `packages/ui/src/web/icons.generated.ts`
+  (now hand-kept data) and its few controls from `root/chrome.ts`. `packages/ui`'s kit side of the
+  gallery, `test-motion.ts` and the kit diffs in `test-web.ts` went with the kit; `apps/web-foldkit`
+  keeps its name for now.
 
 67 lanes in all: 6 foundations, 14 primitive lanes, 45 page lanes, 2 swap lanes. Page lanes carry a
 `P` prefix (`PS` settings, `PK` customers, `PC` chat, `PA` auth and org, `PO` overlays, `PH` shell) so

@@ -6,7 +6,7 @@ const keymap = defineKeymap({
 	inbox: { label: "Inbox", description: "", category: "A", defaultKey: "Mod+I" },
 })
 
-describe("defineKeymap (Foldkit bindings)", () => {
+describe("defineKeymap (key bindings)", () => {
 	test("bindings skip unbound actions", () => {
 		const keys = keymap.resolve({ inbox: null }, "linux")
 		const bindings = keymap.bindings(keys, ["open", "inbox"], (id) => ({ mapEvent: () => id }))

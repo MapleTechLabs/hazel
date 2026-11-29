@@ -5,6 +5,7 @@
  * and prev and next, the header with its menus, the tabs and the details panel, and the dialogs the
  * More menu opens, and the selected tab (`detail/*Tab.ts`).
  */
+import { customerContext, PageContext } from "../../app/page-context"
 import { Component, Subscription } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
 import type * as Customers from "@hazel/domain/customers"
@@ -72,6 +73,24 @@ const CustomerDetailDef = Hazel.component({
 	props: CustomerDetailProps,
 	model: CustomerDetailModel,
 	message: CustomerDetailMessage,
+	// The AI panel's "where the member is": this customer, by name once its row arrived, and the tab.
+	reads: {
+		pageContext: {
+			owner: PageContext,
+			optional: true,
+			report: (model, props) =>
+				props.session.orgSlug === null
+					? null
+					: customerContext(
+							props.session.orgSlug,
+							{
+								id: props.accountId,
+								name: accountOf({ model, accountId: props.accountId })?.name ?? null,
+							},
+							props.tab,
+						),
+		},
+	},
 	queries: {
 		detail: {
 			query: GetCustomerDetail,

@@ -5,8 +5,8 @@ import { pathToFileURL } from "node:url"
 import type { InlineConfig, Plugin } from "vite"
 
 /**
- * The parity gallery's dev server. The kit side compiles today's Foldkit components with the app's
- * Tailwind, both resolved from `apps/web-foldkit`, so `@hazel/ui` declares neither as a dependency.
+ * The gallery's dev server, with the app's Tailwind, fonts and images resolved from
+ * `apps/web-foldkit`, so `@hazel/ui` declares none of them as a dependency.
  */
 const webFoldkit = resolve(import.meta.dirname, "../../../../apps/web-foldkit")
 const fromWeb = createRequire(resolve(webFoldkit, "package.json"))
@@ -23,18 +23,9 @@ export const galleryConfig = (): InlineConfig => ({
 	resolve: {
 		alias: [
 			{ find: "~", replacement: resolve(webFoldkit, "src/core") },
-			{ find: /^foldkit$/, replacement: resolve(packageDir("foldkit"), "dist/index.js") },
-			// The one subpath whose file is not `<name>/public.js` (`@foldkit/ui` imports it).
-			{
-				find: /^foldkit\/devtools-host$/,
-				replacement: `${packageDir("foldkit")}/dist/devTools/host.js`,
-			},
-			{ find: /^foldkit\/(.*)$/, replacement: `${packageDir("foldkit")}/dist/$1/public.js` },
 			{ find: "@fontsource/inter", replacement: packageDir("@fontsource/inter") },
 		],
 	},
-	// One copy of foldkit's modules, as the app's own gallery config does.
-	optimizeDeps: { exclude: ["foldkit"] },
 	define: { __APP_VERSION__: JSON.stringify("gallery") },
 	// The app's own images (`/images/...`), as kit specimens reference them.
 	publicDir: resolve(webFoldkit, "public"),

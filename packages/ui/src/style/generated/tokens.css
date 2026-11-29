@@ -6819,6 +6819,7 @@
 	color: var(--hz-color-fg);
 	padding-inline-start: var(--hz-space-px);
 	padding-block: calc(var(--hz-space-2_5) - 1px);
+	min-width: var(--hz-space-0);
 	font-size: var(--hz-text-body-size);
 	line-height: var(--hz-text-body-leading);
 	flex-grow: 1;

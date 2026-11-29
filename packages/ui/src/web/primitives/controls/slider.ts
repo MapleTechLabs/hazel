@@ -1,6 +1,6 @@
 /**
  * `hz:slider`: a label and value text over a track whose thumb is the `role=slider` (today's
- * `@foldkit/ui` Slider). Arrows step, Page Up and Down move ten steps, Home and End jump to the ends; a
+ * kit's Slider). Arrows step, Page Up and Down move ten steps, Home and End jump to the ends; a
  * press on the track jumps there and drags; Escape during a drag restores the value it started from.
  * Controlled: each new value raises `change {value}` and the thumb moves when the Model sends `value`.
  * Disabled, the thumb stays focusable and says `aria-disabled`, as today.

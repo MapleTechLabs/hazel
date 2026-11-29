@@ -37,7 +37,10 @@ export interface NavigationOptions<Msg> {
 	readonly isLoading?: boolean
 }
 
-/** Back at the start, Continue at the end; both wait while the step's request runs. */
+/**
+ * Back at the start, Continue at the end; both wait while the step's request runs.
+ * HAZEL-GAP(p4-onboarding-sticky-nav): today's row sticks to the window's bottom on a long step.
+ */
 export const StepNavigation = <Msg>(h: Hazel.H<Msg>, options: NavigationOptions<Msg>) => {
 	const isLoading = options.isLoading ?? false
 	return h.stack

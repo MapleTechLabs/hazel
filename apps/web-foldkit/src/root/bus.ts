@@ -1,16 +1,16 @@
 /**
- * Requests the Effect UI shell's children make of the Foldkit parts that still own their effect
- * (the DM modal, the customers list), and native pages' requests of the shell. Part of the adapter.
+ * What the shell's children ask of the shell from outside its view: native pages' requests
+ * (`shared-screens/src/app/requests.ts`, sent by `commands.ts`'s Layer) and Activity's "Mark all as
+ * read" (`children.ts`). The shell's `appRequests` Subscription receives them.
  */
 import type { AppRequest } from "@hazel/shared-screens/app/requests"
 import { Effect, Queue, Stream } from "effect"
-import type { ShellRequest } from "../app/message"
 
 export type BusEvent =
-	/** A key, menu item or frame button whose work is still the Foldkit host's. */
-	| { readonly _tag: "Shell"; readonly request: ShellRequest }
-	/** What a native page asks the app for (`shared-screens/src/app/requests.ts`); the shell acts on it. */
+	/** What a page asks the app for; the shell acts on it. */
 	| { readonly _tag: "AppRequest"; readonly request: AppRequest }
+	/** Activity's sidebar: every unread notification read. */
+	| { readonly _tag: "MarkAllRead" }
 
 const listeners = new Set<(event: BusEvent) => void>()
 
@@ -29,9 +29,3 @@ export const events: Stream.Stream<BusEvent> = Stream.callback<BusEvent>((queue)
 		(listener) => Effect.sync(() => listeners.delete(listener)),
 	),
 )
-
-/** The events of one kind, as their payloads. */
-export const eventsOf = <Tag extends BusEvent["_tag"]>(
-	tag: Tag,
-): Stream.Stream<Extract<BusEvent, { _tag: Tag }>> =>
-	events.pipe(Stream.filter((event): event is Extract<BusEvent, { _tag: Tag }> => event._tag === tag))

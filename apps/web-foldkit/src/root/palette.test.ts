@@ -3,10 +3,10 @@ import { channelHref, customerHref, messageHref } from "@hazel/shared-screens/pa
 import { ChannelId, CustomerAccountId } from "@hazel/schema"
 import { Option } from "effect"
 import { describe, expect, test } from "vitest"
-import { PageOutMessage } from "../page/out-message"
+import { AppRequest } from "@hazel/shared-screens/app/requests"
 import { AppRoute, chatMessageHref, hrefOf } from "../route"
-import { hostRequestsOf, shellSignedIn } from "../test/root-fixtures"
-import { hostContextOf, update } from "./logic"
+import { contextOf, shellSignedIn } from "../test/root-fixtures"
+import { update } from "./logic"
 import { AppMessage } from "./message"
 import { paletteDestinations, paletteShortcuts } from "./palette"
 
@@ -16,17 +16,15 @@ const signed = shellSignedIn("/hazel/chat")
 const opened = (message: AppMessage) => update(signed, message).model.palette
 
 describe("opening", () => {
-	test("the keys, the tab bar and the host's requests open a fresh palette on their page", () => {
+	test("the keys, the tab bar and the pages' requests open a fresh palette on their page", () => {
 		expect(opened(AppMessage.PressedHotkey({ actionId: "commandPalette.open" }))).toMatchObject({
 			page: "home",
 			isOpen: true,
 		})
 		expect(opened(AppMessage.PressedHotkey({ actionId: "search.open" }))?.page).toBe("search")
 		expect(opened(AppMessage.PressedMobileSearch())?.page).toBe("search")
-		const browse = PageOutMessage.RequestedCommandPalette({ page: "home" })
-		expect(opened(AppMessage.ReceivedHostOut({ out: { _tag: "Page", outMessage: browse } }))?.page).toBe(
-			"home",
-		)
+		const browse = AppRequest.OpenCommandPalette({ page: "home" })
+		expect(opened(AppMessage.ReceivedAppRequest({ request: browse }))?.page).toBe("home")
 	})
 
 	test("opening again mounts a new palette (a new key); closing keeps it mounted, shut", () => {
@@ -36,19 +34,17 @@ describe("opening", () => {
 		expect(second.palette?.opened).toBe((first.palette?.opened ?? 0) + 1)
 		const closed = update(second, AppMessage.RequestedClosePalette()).model
 		expect(closed.palette).toMatchObject({ opened: second.palette?.opened, isOpen: false })
-		expect(hostContextOf(second).isPaletteOpen).toBe(true)
-		expect(hostContextOf(closed).isPaletteOpen).toBe(false)
+		expect(contextOf(second).isPaletteOpen).toBe(true)
+		expect(contextOf(closed).isPaletteOpen).toBe(false)
 	})
 })
 
-describe("what the palette hands the host", () => {
-	test("the AI panel and a picked status", () => {
-		expect(hostRequestsOf(update(signed, AppMessage.RequestedAiPanelFromPalette()).commands)).toEqual([
-			{ _tag: "RequestedAiPanel" },
-		])
+describe("what the palette asks of the shell", () => {
+	test("the AI panel opens, and a picked status goes to presence", () => {
+		expect(update(signed, AppMessage.RequestedAiPanelFromPalette()).model.assistant.isOpen).toBe(true)
 		expect(
-			hostRequestsOf(update(signed, AppMessage.PickedPaletteStatus({ status: "dnd" })).commands),
-		).toEqual([{ _tag: "PickedPresenceStatus", status: "dnd" }])
+			update(signed, AppMessage.PickedPaletteStatus({ status: "dnd" })).model.presence.manualStatus,
+		).toBe("dnd")
 	})
 })
 

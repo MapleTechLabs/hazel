@@ -1,4 +1,4 @@
-import type { Dom } from "foldkit"
+import type { KeyBinding, WhileTyping } from "../dom-streams"
 import {
 	defineKeymap as defineSharedKeymap,
 	type ActionSpec,
@@ -11,11 +11,11 @@ export * from "@hazel/shared-screens/lib/keybindings/keymap"
 export interface BindingOptions<Output> {
 	readonly mapEvent: (event: KeyboardEvent) => Output
 	readonly isEnabled?: boolean
-	readonly whileTyping?: Dom.WhileTyping
+	readonly whileTyping?: WhileTyping
 	readonly preventDefault?: boolean
 }
 
-/** The shared keymap plus `bindings`, the Foldkit `KeyBinding`s for the ids one subscription owns. */
+/** The shared keymap plus `bindings`, the `KeyBinding`s for the ids one subscription owns. */
 export const defineKeymap = <const Specs extends Readonly<Record<string, ActionSpec>>>(specs: Specs) => {
 	type Id = Extract<keyof Specs, string>
 	const keymap = defineSharedKeymap(specs)
@@ -25,7 +25,7 @@ export const defineKeymap = <const Specs extends Readonly<Record<string, ActionS
 		keys: Keys<Owned>,
 		owned: ReadonlyArray<Owned>,
 		options: (id: Owned) => BindingOptions<Output>,
-	): ReadonlyArray<Dom.KeyBinding<Output>> =>
+	): ReadonlyArray<KeyBinding<Output>> =>
 		owned.flatMap((id) => {
 			const key = keys[id]
 			if (key === null) return []

@@ -1,10 +1,12 @@
 import * as PasskeyBrowser from "@yielded/auth-simplewebauthn/Browser"
 import { type Context, Effect, Match, Redacted, Schema } from "effect"
-import { load } from "foldkit/navigation"
 import { CommonReason } from "~/lib/error-messages"
 import { HazelAuthClient, type Provider } from "./client"
 import { rememberReturnTo, takeReturnTo } from "./return-to"
 import { operationReasons } from "@hazel/shared-screens/auth/domain/classify"
+
+/** A full load of `href`: the browser leaves the app (an OAuth redirect, a fresh start). */
+export const loadHref = (href: string) => Effect.sync(() => window.location.assign(href))
 
 export { operationHttpReason } from "@hazel/shared-screens/auth/domain/classify"
 
@@ -98,7 +100,7 @@ const enterApp = (returnTo: string | null) =>
 	Effect.gen(function* () {
 		// Taken either way: a path left by an earlier attempt must not apply to a later `/`.
 		const remembered = yield* takeReturnTo
-		yield* load(returnTo ?? remembered ?? "/")
+		yield* loadHref(returnTo ?? remembered ?? "/")
 	})
 
 /** Starts OAuth with `provider` and leaves for its consent screen. */
@@ -109,7 +111,7 @@ export const startOAuthSignIn = (provider: Provider, returnTo: string | null) =>
 		const started = yield* client.auth
 			.signIn({ provider, returnTarget: "/" })
 			.pipe(Effect.mapError(failed))
-		yield* load(Redacted.value(started.authorizationUrl))
+		yield* loadHref(Redacted.value(started.authorizationUrl))
 	})
 
 /** Begin, the browser's passkey prompt, complete; then into the app. */

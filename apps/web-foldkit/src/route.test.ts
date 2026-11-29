@@ -6,8 +6,8 @@ import {
 	SyncConnectionId,
 	UserId,
 } from "@hazel/schema"
+import { onboardingHref } from "@hazel/shared-screens/onboarding/domain/OnboardingFlow"
 import { Option, Schema } from "effect"
-import { fromString } from "foldkit/url"
 import { describe, expect, it } from "vitest"
 import { authRedirect, rootRedirect, routeRedirect } from "./redirect"
 import {
@@ -17,12 +17,11 @@ import {
 	customersListRoute,
 	hrefOf,
 	isCustomersRoute,
-	onboardingHref,
 	organizationHref,
 	orgSectionOf,
 	type RouteTag,
 	signInHref,
-	urlToAppRoute,
+	routeOfPath,
 } from "./route"
 import type { CurrentUser } from "./session"
 
@@ -33,11 +32,7 @@ const orgId = "7c9e6679-7425-50de-944b-e07fc1f90ae7"
 const accountId = "3d6f0a8e-9b1c-4e2d-8f3a-1c2b3d4e5f60"
 const ruleId = "9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d"
 
-const parse = (path: string): AppRoute =>
-	Option.match(fromString(`http://localhost${path}`), {
-		onNone: () => expect.unreachable(`unparseable ${path}`),
-		onSome: (url) => urlToAppRoute(url),
-	})
+const parse = (path: string): AppRoute => routeOfPath(path)
 
 /** Every legacy route and the Foldkit route it must resolve to. */
 const legacyRoutes: ReadonlyArray<readonly [string, AppRoute["_tag"]]> = [
@@ -82,7 +77,7 @@ const legacyRoutes: ReadonlyArray<readonly [string, AppRoute["_tag"]]> = [
 	[`/hazel/chat/${channelId}/files`, "ChatFiles"],
 ]
 
-describe("urlToAppRoute", () => {
+describe("routeOfPath", () => {
 	it("covers all 39 legacy routes", () => {
 		expect(new Set(legacyRoutes.map(([path]) => path)).size).toBe(39)
 	})
@@ -138,10 +133,16 @@ describe("urlToAppRoute", () => {
 		)
 	})
 
-	it("prints the onboarding step URL in legacy search order", () => {
+	it("prints the onboarding step URL in legacy search order, as the shared flow writes it", () => {
 		const id = Schema.decodeSync(OrganizationId)(orgId)
-		expect(onboardingHref(id, "role")).toBe(`/onboarding?orgId=${orgId}&step=role`)
-		expect(onboardingHref(null, "welcome")).toBe("/onboarding?step=welcome")
+		const printed = (organizationId: OrganizationId | null, step: string) =>
+			hrefOf(
+				AppRoute.Onboarding({ orgId: Option.fromNullishOr(organizationId), step: Option.some(step) }),
+			)
+		expect(printed(id, "role")).toBe(`/onboarding?orgId=${orgId}&step=role`)
+		expect(printed(null, "welcome")).toBe("/onboarding?step=welcome")
+		expect(onboardingHref(id, "role")).toBe(printed(id, "role"))
+		expect(onboardingHref(null, "welcome")).toBe(printed(null, "welcome"))
 	})
 
 	it("falls back to NotFound", () => {
