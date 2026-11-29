@@ -47,6 +47,8 @@ targets:
                     - CFBundleURLName: sh.hazel.native.links
                       CFBundleURLSchemes:
                           - hazelchat
+                # Plain http to this machine only: the fixture API (`scripts/fixture-backend.ts`,
+                # `-HazelApiUrl http://127.0.0.1:4320`) and a served HTML render (`serve-fixture-html`).
                 NSAppTransportSecurity:
                     NSAllowsLocalNetworking: true
                 UILaunchScreen:

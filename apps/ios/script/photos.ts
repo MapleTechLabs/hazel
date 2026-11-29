@@ -27,7 +27,7 @@ import {
 	type UploadTarget,
 	validateUploadFile,
 } from "@hazel/shared-screens/settings/shared/upload"
-import { Duration, Effect, Layer, Match } from "effect"
+import { Duration, Effect, Layer, Match, Schema } from "effect"
 import { appShell } from "./shell"
 
 /** An image Swift holds: its handle, what it is, and where it shows. */
@@ -112,16 +112,45 @@ const pickOptions = (kind: UploadKind) =>
 				offerFiles: false,
 			}
 
-/** The picker; `null` when cancelled, or on a host without one. A file that would not read fails. */
-const pickNative = (kind: UploadKind): Effect.Effect<NativeImage | null, "Unreadable"> =>
+/** The picked photo or file would not read (or re-encode). */
+class ImageUnreadableError extends Schema.TaggedError<
+	ImageUnreadableError,
+	{ readonly brand: unique symbol }
+>()("ImageUnreadableError", { reason: Schema.String }) {}
+
+/**
+ * A Swift call that answers once with a newly held image (or `null`). Interrupted before it answers
+ * (the page went away while the picker was open, or mid-crop), its late image is let go at once:
+ * nothing else would ever release it.
+ */
+const heldImage = <E>(
+	files: NativeImageFiles,
+	call: (done: (image: NativeImage | null, error: string | null) => void) => void,
+	failure: (error: string) => E,
+): Effect.Effect<NativeImage | null, E> =>
+	Effect.callback<NativeImage | null, E>((resume) => {
+		let interrupted = false
+		call((image, error) => {
+			if (!interrupted)
+				return resume(error === null ? Effect.succeed(image) : Effect.fail(failure(error)))
+			if (image !== null) files.release(image.handle)
+		})
+		return Effect.sync(() => {
+			interrupted = true
+		})
+	})
+
+/** The picker; `null` when cancelled. A file that would not read fails. */
+const pickNative = (kind: UploadKind): Effect.Effect<NativeImage | null, ImageUnreadableError> =>
 	Effect.suspend(() => {
 		const files = nativeFiles()
-		if (files === null) return Effect.succeed(null)
+		// The shell ships with this script, so it always has the picker; say so if it ever does not.
+		if (files === null) return Effect.as(Effect.logWarning("[photos] the host has no image picker"), null)
 		const { accept, fallback, maxSide, offerFiles } = pickOptions(kind)
-		return Effect.callback<NativeImage | null, "Unreadable">((resume) =>
-			files.pickImage(accept, fallback, maxSide, offerFiles, (image, error) =>
-				resume(error === null ? Effect.succeed(image) : Effect.fail("Unreadable" as const)),
-			),
+		return heldImage(
+			files,
+			(done) => files.pickImage(accept, fallback, maxSide, offerFiles, done),
+			(reason) => new ImageUnreadableError({ reason }),
 		)
 	})
 
@@ -215,7 +244,12 @@ export const imageUploadsLayer: Layer.Layer<ImageUploads, never, HazelApiClient>
 			pick: (kind) =>
 				pickNative(kind).pipe(
 					// The page has no failure to show for a pick: an unreadable photo picks nothing.
-					Effect.orElseSucceed(() => null),
+					Effect.catchTag("ImageUnreadableError", ({ reason }) =>
+						Effect.as(
+							Effect.logWarning(`[photos] the picked image is unreadable: ${reason}`),
+							null,
+						),
+					),
 					Effect.map((image) => {
 						if (image === null) return null
 						picked.set(image.handle, image)
@@ -250,19 +284,16 @@ export const avatarCropperLayer: Layer.Layer<AvatarCropper> = Layer.succeed(Avat
 		Effect.suspend(() => {
 			const files = nativeFiles()
 			if (files === null) return Effect.fail(new CropFailedError({ reason: "Unsupported" }))
-			return Effect.callback<NativeImage, CropFailedError>((resume) =>
-				files.cropSquare(image.id, rect.x, rect.y, rect.size, AVATAR_SIZE, (cropped, error) =>
-					resume(
-						cropped === null
-							? Effect.fail(
-									new CropFailedError({
-										reason: error === "load" ? "LoadFailed" : "EncodeFailed",
-									}),
-								)
-							: Effect.succeed(cropped),
-					),
-				),
+			return heldImage(
+				files,
+				(done) => files.cropSquare(image.id, rect.x, rect.y, rect.size, AVATAR_SIZE, done),
+				(error) => new CropFailedError({ reason: error === "load" ? "LoadFailed" : "EncodeFailed" }),
 			).pipe(
+				Effect.flatMap((cropped) =>
+					cropped === null
+						? Effect.fail(new CropFailedError({ reason: "EncodeFailed" }))
+						: Effect.succeed(cropped),
+				),
 				Effect.map((cropped) => {
 					picked.delete(image.id)
 					files.release(image.id)
@@ -305,7 +336,9 @@ export const emojiFilesLayer: Layer.Layer<EmojiFiles, never, HazelApiClient> = L
 	Effect.map(Effect.service(HazelApiClient), (api) =>
 		EmojiFiles.of({
 			pick: pickNative("emoji").pipe(
-				Effect.mapError(() => new EmojiFileError({ reason: "InvalidType" })),
+				Effect.catchTag("ImageUnreadableError", () =>
+					Effect.fail(new EmojiFileError({ reason: "InvalidType" })),
+				),
 				Effect.flatMap(holdEmoji),
 			),
 			dropped: Effect.succeed(null),

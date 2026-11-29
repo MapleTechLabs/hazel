@@ -16,7 +16,7 @@ struct HazelApp: App {
             KeyboardState.start()
             ThemeSettings.restore()
             let model = AppModel()
-            PushCenter.shared.bridge = model
+            PushCenter.shared.opener = model
             return model
         }
         _model = State(initialValue: model)

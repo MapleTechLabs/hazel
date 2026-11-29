@@ -21,7 +21,8 @@ shell never pushes (`ShellView.swift` `follow`), and everything is the web view 
    by HazelUI's SwiftUI renderers, the script in JavaScriptCore. No more DOM capture.
 2. **A new app target, `Hazel`**, built on HazelUI from the start. It reuses the hybrid's sign-in
    (`HostBridge.swift`), push (`PushNotifications.swift`) and keychain record, ships as `hazel.app`,
-   and keeps a web view only as the fallback for a route with no native screen. `HazelHybrid` and its
+   and keeps a web view only as the fallback for a route with no native screen (deleted 2026-11-29:
+   every route is native; the keychain record is HazelUI's `NativeVault`). `HazelHybrid` and its
    capture code (`web/list-capture.ts`, `semantic-tree.ts`, `look.ts`, `NativeList`, `NativeScreen`,
    `FramePool`) are deleted once `Hazel` covers the phone's flows.
 3. **No stopgap** for the hybrid: TestFlight is not in use yet.

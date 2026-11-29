@@ -12,6 +12,7 @@ import { getDefaultThemeCustomization } from "@hazel/shared-screens/lib/theme/pr
 import { resolveTheme } from "@hazel/ui/theme"
 import { Effect, Option, Schema, Stream, SubscriptionRef } from "effect"
 import { appShell, type ShellTheme } from "./shell"
+import type { PreferenceStore } from "@hazel/shared-screens/phone/preferences"
 
 /** The web's default: the system's appearance, the default preset. */
 export const defaultThemePreference = (): ThemePreference => ({
@@ -66,13 +67,7 @@ const preferenceRef: Effect.Effect<SubscriptionRef.SubscriptionRef<ThemePreferen
 	)
 })
 
-/** The preference: `changes` emits the current one, then each set; `set` draws it, keeps it and emits. */
-export interface ThemeStore {
-	readonly changes: Stream.Stream<ThemePreference>
-	readonly set: (preference: ThemePreference) => Effect.Effect<void>
-}
-
-export const themeStore: ThemeStore = {
+export const themeStore: PreferenceStore<ThemePreference> = {
 	changes: Stream.unwrap(Effect.map(preferenceRef, SubscriptionRef.changes)),
 	set: (preference) =>
 		Effect.flatMap(preferenceRef, (ref) =>

@@ -62,6 +62,8 @@ export interface AppShell {
 	readonly push?: ShellPush
 	/** Notification sounds (absent on a host without them, the effect-ui gallery). */
 	readonly sounds?: ShellSounds
+	/** Hands a file the script made (`filename`, its text) to the system share sheet. */
+	readonly shareFile: (filename: string, text: string) => void
 	/** The app's theme (absent on a host that draws only the default, the effect-ui gallery). */
 	readonly theme?: ShellTheme
 }

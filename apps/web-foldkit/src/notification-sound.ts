@@ -1,25 +1,13 @@
+import { DEFAULT_SOUND_SETTINGS, SoundFile, SoundSettings } from "@hazel/shared-screens/app/requests"
 import { Effect, Option, Schema } from "effect"
 import { readStored, writeStored } from "./data/storage"
 
-/** The notification sound settings the root owns (`Shared.soundSettings`); the sinks are in `app/`. */
+/**
+ * The notification sound settings the root owns (`Shared.soundSettings`); the sinks are in `app/`.
+ * The settings' schema and defaults are the app's, shared with the phone (`app/requests`).
+ */
 
-export const SoundFile = Schema.Literals(["notification01", "notification03"])
-export type SoundFile = typeof SoundFile.Type
-
-export const SoundSettings = Schema.Struct({
-	enabled: Schema.Boolean,
-	volume: Schema.Finite,
-	soundFile: SoundFile,
-	cooldownMs: Schema.Finite,
-})
-export type SoundSettings = typeof SoundSettings.Type
-
-export const DEFAULT_SOUND_SETTINGS: SoundSettings = {
-	enabled: true,
-	volume: 0.5,
-	soundFile: "notification01",
-	cooldownMs: 1000,
-}
+export { DEFAULT_SOUND_SETTINGS, SoundFile, SoundSettings }
 
 /** The legacy app's key and codec, so saved settings carry over. */
 const SOUND_SETTINGS_KEY = "notification-sound-settings"

@@ -1,9 +1,10 @@
-import { HazelApiClient } from "@hazel/client-data"
+import { ClientDataConfig, HazelApiClientLayer, Session } from "@hazel/client-data"
 import { OrganizationId } from "@hazel/schema"
 import { AvatarCropper } from "@hazel/shared-screens/my-settings/platform"
 import { EmojiFiles } from "@hazel/shared-screens/settings/pages/custom-emojis/emoji-files"
 import { ImageUploads } from "@hazel/shared-screens/settings/shared/upload"
-import { Effect, Exit, Layer } from "effect"
+import { Effect, Exit, Fiber, Layer } from "effect"
+import { HttpClient, HttpClientResponse } from "effect/http"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { avatarCropperLayer, emojiFilesLayer, imageUploadsLayer } from "./photos"
 
@@ -17,6 +18,8 @@ interface FakeImage {
 	height?: number
 }
 
+type Done = (image: FakeImage | null, error: string | null) => void
+
 const image = (handle: string, type: string, size = 1000): FakeImage => ({
 	handle,
 	name: `${handle}.${type.split("/")[1]}`,
@@ -28,6 +31,10 @@ const image = (handle: string, type: string, size = 1000): FakeImage => ({
 })
 
 let next: FakeImage | null = null
+let pickError: string | null = null
+/** A pick left open (the picker still up): the test answers it later. */
+let holdPick = false
+let heldPick: Done | null = null
 let putStatus = 200
 const log: Array<string> = []
 
@@ -37,19 +44,13 @@ const files = {
 		fallback: string,
 		maxSide: number,
 		offerFiles: boolean,
-		done: (image: FakeImage | null, error: string | null) => void,
+		done: Done,
 	) => {
 		log.push(`pick ${accept.join(",")} ${fallback} ${maxSide} ${offerFiles}`)
-		done(next, null)
+		if (holdPick) heldPick = done
+		else done(next, pickError)
 	},
-	cropSquare: (
-		handle: string,
-		x: number,
-		y: number,
-		size: number,
-		side: number,
-		done: (image: FakeImage | null, error: string | null) => void,
-	) => {
+	cropSquare: (handle: string, x: number, y: number, size: number, side: number, done: Done) => {
 		log.push(`crop ${handle} ${x} ${y} ${size} ${side}`)
 		done(image("cropped", "image/jpeg"), null)
 	},
@@ -67,16 +68,35 @@ const files = {
 	release: (handle: string) => log.push(`release ${handle}`),
 }
 
+/** The presign requests' bodies, and the API's answer to the next one. */
 const presigned: Array<unknown> = []
-// SAFETY: the uploads only call `uploads.presign`, which this fake answers as the API does.
-const api = Layer.succeed(HazelApiClient, {
-	uploads: {
-		presign: ({ payload }: { payload: unknown }) => {
-			presigned.push(payload)
-			return Effect.succeed({ uploadUrl: "https://bucket/put", key: "k/1", publicUrl: "" })
-		},
-	},
-} as unknown as HazelApiClient["Service"])
+let presignAnswer: () => Response = () =>
+	Response.json({ uploadUrl: "https://bucket/put", key: "k/1", publicUrl: "" })
+
+/** The real API client over a fake transport: the presign is encoded and decoded as in the app. */
+const http = Layer.succeed(
+	HttpClient.HttpClient,
+	HttpClient.make((request) =>
+		Effect.sync(() => {
+			const body = request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : ""
+			presigned.push({ method: request.method, url: request.url, body: JSON.parse(body) as unknown })
+			return HttpClientResponse.fromWeb(request, presignAnswer())
+		}),
+	),
+)
+const api = HazelApiClientLayer.pipe(
+	Layer.provide(
+		Layer.mergeAll(
+			http,
+			Layer.succeed(ClientDataConfig, { apiUrl: "https://api.test", isRetryableError: () => false }),
+			Layer.succeed(Session, {
+				getAccessToken: () => Promise.reject(new Error("the uploads ask for no sync token")),
+				invalidateAccessToken: () => {},
+				authorization: Effect.succeed("Bearer session"),
+			}),
+		),
+	),
+)
 
 const services = Layer.mergeAll(imageUploadsLayer, avatarCropperLayer, emojiFilesLayer).pipe(
 	Layer.provide(api),
@@ -89,7 +109,11 @@ const global = globalThis as { __native?: unknown }
 
 beforeEach(() => {
 	next = null
+	pickError = null
+	holdPick = false
+	heldPick = null
 	putStatus = 200
+	presignAnswer = () => Response.json({ uploadUrl: "https://bucket/put", key: "k/1", publicUrl: "" })
 	log.length = 0
 	presigned.length = 0
 	global.__native = { files, shell: { server: { cdn: "https://cdn.test" } } }
@@ -125,7 +149,13 @@ describe("photos", () => {
 			"put cropped https://bucket/put image/jpeg",
 			"release cropped",
 		])
-		expect(presigned).toEqual([{ type: "user-avatar", contentType: "image/jpeg", fileSize: 1000 }])
+		expect(presigned).toEqual([
+			{
+				method: "POST",
+				url: "https://api.test/uploads/presign",
+				body: { type: "user-avatar", contentType: "image/jpeg", fileSize: 1000 },
+			},
+		])
 	})
 
 	it("a cancelled pick picks nothing", async () => {
@@ -133,6 +163,30 @@ describe("photos", () => {
 			Effect.flatMap(Effect.service(ImageUploads), (uploads) => uploads.pick("avatar")),
 		)
 		expect(exit).toEqual(Exit.succeed(null))
+	})
+
+	it("an unreadable photo picks nothing", async () => {
+		pickError = "unreadable"
+		const exit = await run(
+			Effect.flatMap(Effect.service(ImageUploads), (uploads) => uploads.pick("avatar")),
+		)
+		expect(exit).toEqual(Exit.succeed(null))
+	})
+
+	it("lets go of a photo picked after the page stopped waiting for it", async () => {
+		holdPick = true
+		const exit = await run(
+			Effect.gen(function* () {
+				const uploads = yield* ImageUploads
+				const fiber = yield* Effect.forkChild(uploads.pick("avatar"))
+				yield* Effect.yieldNow
+				yield* Fiber.interrupt(fiber)
+				// The picker answers after the page has gone.
+				heldPick?.(image("late", "image/png"), null)
+			}),
+		)
+		expect(Exit.isSuccess(exit)).toBe(true)
+		expect(log.at(-1)).toBe("release late")
 	})
 
 	it("a failed PUT is a storage failure", async () => {
@@ -147,6 +201,23 @@ describe("photos", () => {
 			}).pipe(Effect.mapError((error) => error.failure)),
 		)
 		expect(exit).toEqual(Exit.fail("StorageError"))
+		expect(log.at(-1)).toBe("release logo")
+	})
+
+	it("a presign the API refuses is rejected, and nothing is PUT", async () => {
+		next = image("logo", "image/png")
+		presignAnswer = () => Response.json({ _tag: "UploadError", message: "no bucket" }, { status: 500 })
+		const exit = await run(
+			Effect.gen(function* () {
+				const uploads = yield* ImageUploads
+				const picked = yield* uploads.pick("avatar")
+				if (picked === null) return null
+				return yield* uploads.upload({ _tag: "OrganizationAvatar", organizationId: ORG }, picked)
+			}).pipe(Effect.mapError((error) => error.failure)),
+		)
+		expect(exit).toEqual(Exit.fail("PresignRejected"))
+		expect(log.some((line) => line.startsWith("put"))).toBe(false)
+		expect(log.at(-1)).toBe("release logo")
 	})
 
 	it("holds an emoji under its file URL and uploads it", async () => {
@@ -180,5 +251,15 @@ describe("photos", () => {
 		)
 		expect(exit).toEqual(Exit.fail("TooLarge"))
 		expect(log.at(-1)).toBe("release big")
+	})
+
+	it("an unreadable emoji file is an invalid type", async () => {
+		pickError = "unreadable"
+		const exit = await run(
+			Effect.flatMap(Effect.service(EmojiFiles), (emojis) => emojis.pick).pipe(
+				Effect.mapError((error) => error.reason),
+			),
+		)
+		expect(exit).toEqual(Exit.fail("InvalidType"))
 	})
 })

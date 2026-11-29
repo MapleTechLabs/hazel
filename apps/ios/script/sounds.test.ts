@@ -20,7 +20,8 @@ afterAll(() => {
 	delete globals.__native
 })
 
-const { DEFAULT_SOUND_SETTINGS, notificationPreviewsLayer, soundStore } = await import("./sounds")
+const { notificationPreviewsLayer, soundStore } = await import("./sounds")
+const { DEFAULT_SOUND_SETTINGS } = await import("@hazel/shared-screens/app/requests")
 
 describe("soundStore", () => {
 	it("starts on the web's defaults, then emits and persists each change", async () => {

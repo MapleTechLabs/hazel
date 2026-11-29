@@ -340,10 +340,16 @@ export const JoinPage = Component.lazy("JoinPage", () =>
 	import("@hazel/shared-screens/auth/pages/join/JoinPage").then((module) => module.JoinPage),
 )
 export const OAuthAuthorizePage = Component.lazy("OAuthAuthorizePage", () =>
+	// The consent API (`agentAccessLayer`, shared with the phone) on the app's HTTP API client.
 	Promise.all([
 		import("@hazel/shared-screens/auth/pages/oauth/authorize/OAuthAuthorizePage"),
-		import("../auth/agent-access-layer"),
-	]).then(([module, access]) => module.OAuthAuthorizePage.pipe(Component.provide(access.AgentAccessLive))),
+		import("@hazel/shared-screens/auth/pages/oauth/authorize/agent-access"),
+		apiPageServices(),
+	]).then(([module, access, services]) =>
+		module.OAuthAuthorizePage.pipe(
+			Component.provide(access.agentAccessLayer.pipe(Layer.provideMerge(services))),
+		),
+	),
 )
 export const BotInstallPage = Component.lazy("BotInstallPage", () =>
 	import("@hazel/shared-screens/auth/pages/oauth/bot-install/BotInstallPage").then((module) =>
@@ -725,15 +731,12 @@ const webPages = (h: H, inputs: NativeInputs): PageTable<Content | null> => {
 	}
 }
 
-/** The parity flag of a route's page: `"0"` leaves the page out (`compare-pages.ts` sets `"1"`). */
-export const parityFlag = (tag: AppRoute["_tag"]) => `hazel:native:${tag}`
-
-// The parity runner sets the flag before the app loads.
+/**
+ * A route's page left out by its parity flag (`hazel:native:<tag>` set to `"0"`; `compare-pages.ts`
+ * sets `"1"`), read before the app loads.
+ */
 const forcedOff = (tag: AppRoute["_tag"]): boolean =>
-	typeof localStorage !== "undefined" && localStorage.getItem(parityFlag(tag)) === "0"
-
-/** Every route has a page in the shared registry; only a parity run leaves one out. */
-export const isNativeRoute = (route: AppRoute): boolean => !forcedOff(route._tag)
+	typeof localStorage !== "undefined" && localStorage.getItem(`hazel:native:${tag}`) === "0"
 
 /** The route's page (`app/screens`), drawn the web's way; null when its parity flag leaves it out. */
 export const nativePageOf = (h: H, inputs: NativeInputs): Content | null => {

@@ -1,9 +1,7 @@
 import * as CurrentUser from "../../../packages/domain/src/current-user"
-import { adaUserId, generalChannelId } from "./snapshot"
+import { adaUserId } from "./snapshot"
 
-/** Where the offline app opens: the fixture org's #general, signed in as Ada. */
-export const startPath = `/hazel/chat/${generalChannelId}`
-
+/** The fixture's signed-in user: Ada, the fixture org's owner. */
 export const currentUser = new CurrentUser.Schema({
 	id: adaUserId,
 	role: "owner",

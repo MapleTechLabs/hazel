@@ -286,7 +286,13 @@ const InboxDef = Hazel.component({
 
 type H = Parameters<Parameters<typeof InboxDef.make>[0]["view"]>[0]
 type Update = Component.Update<InboxModel, InboxMessage, never, InboxProps>
-type Step = InboxModel | Component.Step<InboxModel, InboxMessage, never, any>
+/** The Commands the update helpers below run. */
+type HelperCommand =
+	| ReturnType<typeof UpdateIssue.make>
+	| ReturnType<typeof FocusSearch.make>
+	| ReturnType<typeof Navigate.make>
+	| ReturnType<typeof ShowToast.make>
+type Step = InboxModel | Component.Step<InboxModel, InboxMessage, never, Command.Requirements<HelperCommand>>
 
 const init = (): InboxModel => ({
 	tab: "open",

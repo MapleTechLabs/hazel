@@ -42,6 +42,7 @@ public final class NativePlatform: @unchecked Sendable {
     public func shutdown() {
         sockets.shutdown()
         http.shutdown()
+        files.shutdown()
         Self.installed.removeAll { $0 === self }
     }
 

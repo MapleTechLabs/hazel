@@ -110,7 +110,7 @@ if (process.argv.includes("--dms")) {
 	for (const row of seeded.channels) channels.set(row.id, row)
 	for (const row of seeded.members) members.set(row.id, row)
 }
-// `--thread`: the Benchmarks thread on #general's last message, as the web offline build has it.
+// `--thread`: the Benchmarks thread on #general's last message, as the demo build has it.
 if (process.argv.includes("--thread")) seedGeneralThread(server)
 // `--big`: #engineering with 3,000 messages (`fixture/big-channel.ts`), the performance bar's channel.
 if (process.argv.includes("--big")) {

@@ -506,7 +506,16 @@ const ListDef = Hazel.component({
 
 type H = Parameters<Parameters<typeof ListDef.make>[0]["view"]>[0]
 type Update = Component.Update<ListModel, ListMessage, never, ListProps>
-type Step = ListModel | Component.Step<ListModel, ListMessage, never, any>
+/** The Commands the update helpers below run. */
+type HelperCommand =
+	| ReturnType<typeof FetchSparklines.make>
+	| ReturnType<typeof SaveLayout.make>
+	| ReturnType<typeof CreateView.make>
+	| ReturnType<typeof UpdateView.make>
+	| ReturnType<typeof BulkUpdate.make>
+	| ReturnType<typeof ExportCsv.make>
+	| ReturnType<typeof Navigate.make>
+type Step = ListModel | Component.Step<ListModel, ListMessage, never, Command.Requirements<HelperCommand>>
 
 const toast = (copy: Parameters<typeof errorToast>[0]) => ShowToast.make({ toast: errorToast(copy) })
 

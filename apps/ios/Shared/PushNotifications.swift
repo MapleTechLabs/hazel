@@ -1,8 +1,9 @@
+import HazelUI
 import os
 import UIKit
 import UserNotifications
 
-/// Opens one of the app's paths (`/<org>/chat/<channel>`): the hybrid's page, the native router.
+/// Opens one of the app's paths (`/<org>/chat/<channel>`) in the native router (`AppModel`).
 @MainActor
 protocol PathOpener: AnyObject {
     func openPath(_ path: String)
@@ -81,7 +82,7 @@ final class PushCenter: NSObject {
     #endif
 
     /// Whatever shows the app's screens, for a tap's path.
-    weak var bridge: (any PathOpener)?
+    weak var opener: (any PathOpener)?
 
     /// The device's registration with the API, for the signed-in user.
     enum Registration {
@@ -141,7 +142,7 @@ final class PushCenter: NSObject {
         case let .registering(current, _, task) where current == userId:
             return Self.answer(try await task.value)
         case .registered, .registering:
-            // Another user without a sign-out between (the page's own sign-in): forget the last one.
+            // Another user without a sign-out between (a sign-in on another install): forget the last one.
             await signOut()
             return try await signedIn(api: api, userId: userId)
         case .unregistered, .unregistering:
@@ -355,7 +356,7 @@ final class PushCenter: NSObject {
 
     fileprivate func open(_ push: PushRef) {
         guard let path = push.path else { return }
-        bridge?.openPath(path)
+        opener?.openPath(path)
     }
 
     fileprivate func perform(_ action: String, on push: PushRef, text: String?) async {
@@ -463,7 +464,7 @@ struct PushRef: Sendable {
     }
 }
 
-/// The API and the user the page registered this device for: who the actions act as.
+/// The API and the user the script registered this device for: who the actions act as.
 enum PushAccount {
     private static let apiKey = "sh.hazel.push.api"
     private static let userKey = "sh.hazel.push.user"
@@ -515,7 +516,7 @@ enum PushTokens {
     }
 }
 
-/// The API calls the actions make: one RPC each over `POST /rpc` (NDJSON, as the page's own client
+/// The API calls the actions make: one RPC each over `POST /rpc` (NDJSON, as the script's own client
 /// sends them), with the session as a bearer, so the API authorizes them as any other call.
 enum PushActions {
     private static let session: URLSession = {
@@ -561,7 +562,7 @@ enum PushActions {
     }
 
     nonisolated private static func call(_ tag: String, _ payload: [String: Any]) async throws {
-        guard let account = PushAccount.current, let credential = Vault.sessionCredential() else {
+        guard let account = PushAccount.current, let credential = NativeVault.sessionCredential() else {
             throw PushError.signedOut
         }
         var request = URLRequest(url: account.api.appendingPathComponent("rpc"))
@@ -593,7 +594,7 @@ enum PushActions {
     }
 }
 
-extension Vault {
+extension NativeVault {
     /// The session credential in the vault's record (`@yielded/auth`'s `VaultRecord`:
     /// `credentials.session.{credential, expiresAtMillis}`), while it has not expired.
     nonisolated static func sessionCredential() -> String? {

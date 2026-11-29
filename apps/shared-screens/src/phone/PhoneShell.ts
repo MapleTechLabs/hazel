@@ -10,14 +10,13 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Content, Hazel } from "@hazel/ui/vocabulary/index"
-import { Context, Duration, Effect, Layer, Match, Option, Schema, Stream } from "effect"
+import { Context, Duration, Effect, Layer, Match, Schema, Stream } from "effect"
 import { CurrentSession } from "../app/current-session"
 import { AppToast, SignOut, SoundSettings, ThemePreference } from "../app/requests"
 import { AppRoute, hrefOf, routeOfPath } from "../app/route"
-import { AppTab, frameOf, Install, pageOf, shareHostOf, TABS, tabOf } from "../app/screens"
+import { AppTab, frameOf, Install, pageOf, TABS, tabOf } from "../app/screens"
 import { Session } from "../app/session"
 import { initialsOf } from "../channel-sidebar/model"
-import { SelectOrganizationPage } from "../org/pages/select-organization/SelectOrganizationPage"
 import { phonePage } from "./pages"
 import { PhonePreferences } from "./preferences"
 
@@ -372,9 +371,8 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 			return h.screen.surface("page").children(h.progress.style("spinner"))
 		// A route's page from the registry; kept alive while it is in a stack or a tab's root, so
 		// another tab, or a screen pushed over it, finds it as it was left.
-		const screen = (href: string) => {
-			const route = routeOfPath(href)
-			const call = pageOf({
+		const callOf = (route: AppRoute) =>
+			pageOf({
 				route,
 				session,
 				shell: "stack",
@@ -384,6 +382,9 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				theme,
 				soundSettings,
 			})
+		const screen = (href: string) => {
+			const route = routeOfPath(href)
+			const call = callOf(route)
 			// A page waiting on the session (its organization) shows the screen's spinner meanwhile.
 			const kept = h.keepAlive(isLive, (s) =>
 				call === null
@@ -399,24 +400,17 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 		// No membership here any more, or an organization with no slug yet (its routes need one): the
 		// user's organizations, the only one opening at once, under what was opened from it (creating
 		// a workspace, its slug setup, an invitation); a workspace's own screens wait for it.
-		if (session.organization === null || session.orgSlug === null)
+		if (session.organization === null || session.orgSlug === null) {
+			const workspaces = AppRoute.SelectOrganization()
+			const call = callOf(workspaces)
 			return h.navigation
 				.key("no-workspace")
 				.on("pop", ({ depth }) => PhoneShellMessage.Popped({ depth }))
 				.children(
-					SelectOrganizationPage(h, {
-						key: hrefOf(AppRoute.SelectOrganization()),
-						props: {
-							session,
-							isMobile: true,
-							createHref: hrefOf(
-								AppRoute.OnboardingSetupOrganization({ orgId: Option.none() }),
-							),
-							shareHost: shareHostOf(h.props.install.appOrigin),
-						},
-					}),
+					call === null ? null : phonePage(h, hrefOf(workspaces), call),
 					...outsideWorkspace(model.stacks[model.tab]).map(screen),
 				)
+		}
 		const tab = TABS.find((candidate) => candidate.id === model.tab) ?? TABS[0]
 		// Slack's: the signed-in user's avatar at every tab's bar end, their settings and sign-out.
 		const me = session.user

@@ -5,18 +5,11 @@
  * Defaults and codec are the web's (`web-foldkit/src/notification-sound.ts`).
  */
 import type { SoundSettings } from "@hazel/shared-screens/app/requests"
-import { SoundSettings as SoundSettingsSchema } from "@hazel/shared-screens/app/requests"
+import { DEFAULT_SOUND_SETTINGS, SoundSettings as SoundSettingsSchema } from "@hazel/shared-screens/app/requests"
 import { NotificationPreviews } from "@hazel/shared-screens/my-settings/platform"
 import { Effect, Layer, Option, Schema, Stream, SubscriptionRef } from "effect"
 import type { PreferenceStore } from "@hazel/shared-screens/phone/preferences"
 import { appShell, type ShellSounds } from "./shell"
-
-export const DEFAULT_SOUND_SETTINGS: SoundSettings = {
-	enabled: true,
-	volume: 0.5,
-	soundFile: "notification01",
-	cooldownMs: 1000,
-}
 
 const SoundSettingsJson = Schema.fromJsonString(SoundSettingsSchema)
 const decode = Schema.decodeUnknownOption(SoundSettingsJson)

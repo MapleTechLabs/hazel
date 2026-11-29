@@ -1,5 +1,4 @@
 import Foundation
-import Security
 
 /// The web app of the install the app talks to: the chosen one (`ChosenServer`), else Hazel's. Its
 /// links open in the app (`HazelApp.openURL`), and the script's install is read from it (`AppRuntime`).
@@ -54,51 +53,5 @@ enum ChosenServer {
         origin.host = host
         origin.port = app.port
         return origin.url
-    }
-}
-
-/// The session's one keychain record (`@hazel/auth/desktop`'s vault): JSON the shell only reads for
-/// a push's actions, which call the API as the signed-in user (`Vault.sessionCredential`).
-enum Vault {
-    private static var query: [CFString: Any] { [
-        kSecClass: kSecClassGenericPassword,
-        kSecAttrService: "sh.hazel.auth",
-        kSecAttrAccount: "session",
-    ] }
-
-    static func read() -> String? {
-        #if targetEnvironment(simulator)
-        // The simulator's keychain refuses an app signed without entitlements (`run.sh` signs none).
-        return UserDefaults.standard.string(forKey: "sh.hazel.auth.session")
-        #endif
-        var lookup = query
-        lookup[kSecReturnData] = true
-        lookup[kSecMatchLimit] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        guard SecItemCopyMatching(lookup as CFDictionary, &result) == errSecSuccess, let data = result as? Data else {
-            return nil
-        }
-        return String(decoding: data, as: UTF8.self)
-    }
-
-    static func write(_ record: String) -> Bool {
-        #if targetEnvironment(simulator)
-        UserDefaults.standard.set(record, forKey: "sh.hazel.auth.session")
-        return true
-        #endif
-        let data = Data(record.utf8)
-        let update: [CFString: Any] = [kSecValueData: data]
-        let status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
-        if status == errSecSuccess { return true }
-        guard status == errSecItemNotFound else {
-            NSLog("[host] vault write failed: %d", status)
-            return false
-        }
-        var add = query
-        add[kSecValueData] = data
-        add[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let added = SecItemAdd(add as CFDictionary, nil)
-        if added != errSecSuccess { NSLog("[host] vault write failed: %d (update %d)", added, status) }
-        return added == errSecSuccess
     }
 }

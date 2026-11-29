@@ -3,7 +3,7 @@ import { generalMessageRows, orgId } from "../snapshot"
 
 /**
  * `#general` with photos on its last message (the lightbox's morph, `docs/hazel-ui-screens/phase4/
- * lightbox-morph/`): three pictures as data URLs, so the offline build draws them with no network,
+ * lightbox-morph/`): three pictures as data URLs, so the app draws them with no network,
  * each with a band and a mark so the frames of a morph show where its crop and corners are.
  */
 const picture = (from: string, to: string, label: string, width: number, height: number) =>

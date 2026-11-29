@@ -1,10 +1,11 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The app's routes, one table for every host: each route's page (`./pages`) and its props, and on
- * the phone its tab and bar title. The web's frame and the phone's stacks both draw from here; a
- * host only says how it loads each page (`PageTable`). Every route has an entry, so a new route
- * fails to compile until it says what it draws everywhere.
+ * The app's routes, one table for every host: each route's page (`./pages`), its instance key and
+ * props, and on the phone its tab and the bar of a page with no screen of its own. The web's frame
+ * and the phone's stacks both draw from here; a host only says how it loads each page
+ * (`PageTable`). Every route has an entry, so a new route fails to compile until it says what it
+ * draws everywhere.
  */
 import type { IconName } from "@hazel/ui/vocabulary/options"
 import { Option, Schema } from "effect"
@@ -86,13 +87,11 @@ export interface PageInputs<Tag extends RouteTag = RouteTag> {
 interface Entry<Tag extends RouteTag> {
 	/** The tab whose root this route is (it selects that tab instead of pushing). */
 	readonly tab?: AppTab
-	/** The phone's bar title for the route. */
-	readonly title?: string
 	/**
-	 * A page with no bar of its own (the web frames it in its shell): the phone puts it in a screen
-	 * titled `title`, so the bar names it.
+	 * The bar title of a page with no screen of its own (the web frames it in its shell): the phone
+	 * puts it in a screen with this title. A page that draws its own screen titles it itself.
 	 */
-	readonly framed?: true
+	readonly frame?: string
 	/** The page, or `null` while what it needs is not known yet (the session's organization). */
 	readonly page: (inputs: PageInputs<Tag>) => PageCall | null
 }
@@ -102,7 +101,10 @@ type Registry = { readonly [Tag in RouteTag]: Entry<Tag> }
 /** A page's inputs without its route (`RouteOf` makes `PageInputs` invariant in its tag). */
 type Base = Omit<PageInputs, "route">
 
-/** The host the create-workspace form shows a workspace's URL under: the web app's. */
+/**
+ * The host the create-workspace form shows a workspace's URL under: the web app's as it is
+ * (`app.hazel.sh`), since a workspace lives at `<appOrigin>/<slug>` from every platform.
+ */
 export const shareHostOf = (appOrigin: string) => {
 	try {
 		return new URL(appOrigin).host
@@ -130,15 +132,21 @@ const home = (inputs: Base) => pageCall("Redirect", "home", { href: homeOf(input
 
 const signInRoute = AppRoute.SignIn({ redirectUrl: Option.none(), error: Option.none() })
 
+type InboxTag =
+	| "NotificationsMentions"
+	| "NotificationsUnreads"
+	| "NotificationsAll"
+	| "NotificationsGeneral"
+	| "NotificationsThreads"
+	| "NotificationsDms"
+
+/** The inbox's tabs share one instance per org. */
 const inbox =
-	<Tag extends RouteTag>(tab: "mentions" | "unreads" | "all") =>
-	({ route, session, nowMs, isMobile }: PageInputs<Tag>) =>
-		pageCall("Inbox", "orgSlug" in route ? String(route.orgSlug) : route._tag, {
-			session,
-			tab,
-			nowMs,
-			isMobile,
-		})
+	<Tag extends InboxTag>(tab: "mentions" | "unreads" | "all") =>
+	({ route, session, nowMs, isMobile }: PageInputs<Tag>) => {
+		const inboxRoute: RouteOf<InboxTag> = route
+		return pageCall("Inbox", inboxRoute.orgSlug, { session, tab, nowMs, isMobile })
+	}
 
 type ChannelTag = "ChatChannel" | "ChatFiles" | "ChatFilesMedia"
 
@@ -221,7 +229,6 @@ export const screens: Registry = {
 					}),
 	},
 	AuthDesktop: {
-		title: "Desktop sign-in",
 		page: (inputs) =>
 			inputs.shell === "stack"
 				? desktopOnly(
@@ -236,7 +243,6 @@ export const screens: Registry = {
 	},
 	// An invitation email's link and a workspace's public invite link (`hazelchat:///invite/<token>`).
 	Invite: {
-		title: "Invitation",
 		page: (inputs) =>
 			pageCall("Invite", inputs.route.token, {
 				token: inputs.route.token,
@@ -245,7 +251,6 @@ export const screens: Registry = {
 			}),
 	},
 	Join: {
-		title: "Join",
 		page: (inputs) =>
 			pageCall("Join", inputs.route.slug, {
 				slug: inputs.route.slug,
@@ -254,7 +259,6 @@ export const screens: Registry = {
 			}),
 	},
 	BotInstall: {
-		title: "Install bot",
 		page: (inputs) =>
 			pageCall("BotInstall", hrefOf(inputs.route), {
 				request: installRequestOf(inputs.route),
@@ -263,7 +267,6 @@ export const screens: Registry = {
 			}),
 	},
 	OAuthAuthorize: {
-		title: "Authorize",
 		page: (inputs) =>
 			pageCall("OAuthAuthorize", hrefOf(inputs.route), {
 				request: agentRequestOf(inputs.route),
@@ -288,23 +291,21 @@ export const screens: Registry = {
 				shareHost: shareHostOf(install.appOrigin),
 			}),
 	},
-	// More's "Switch workspace": the user's workspaces, listed even when there is one on the phone
-	// (from inside a workspace, the pick is the user's). Picking one moves the session.
+	// The user's workspaces; a single one opens at once, except from inside a workspace on the phone
+	// (More's "Switch workspace"), where the pick is the user's. Picking one moves the session.
 	SelectOrganization: {
-		title: "Workspaces",
 		page: ({ session, isMobile, shell, install }) =>
 			pageCall("SelectOrganization", "select-organization", {
 				session,
 				isMobile,
 				createHref: hrefOf(AppRoute.OnboardingSetupOrganization({ orgId: Option.none() })),
 				shareHost: shareHostOf(install.appOrigin),
-				openSingle: shell === "frame",
+				openSingle: shell === "frame" || session.organization === null || session.orgSlug === null,
 			}),
 	},
 	// Members: pushed under Home on the phone, as the web keeps it under Home.
 	OrgHome: {
-		title: "Members",
-		framed: true,
+		frame: "Members",
 		page: ({ route, session, isMobile }) => pageCall("Home", route.orgSlug, { session, isMobile }),
 	},
 	// The channel list: the phone's Home tab, and the web's phone layout (its shell draws the list).
@@ -329,7 +330,6 @@ export const screens: Registry = {
 	// A phone's DMs list; a wide screen's cards page.
 	ChatDms: {
 		tab: "dms",
-		title: "DMs",
 		page: ({ route, session, isMobile, nowMs }) => {
 			if (!isMobile) return pageCall("DmsCards", route.orgSlug, { session })
 			const { organization, user } = session
@@ -344,7 +344,6 @@ export const screens: Registry = {
 	},
 	OrgMore: {
 		tab: "more",
-		title: "More",
 		page: ({ route, session }) =>
 			pageCall("More", route.orgSlug, { session, hrefs: moreHrefsOf(route.orgSlug) }),
 	},
@@ -367,8 +366,7 @@ export const screens: Registry = {
 		},
 	},
 	ChatFiles: {
-		title: "Files",
-		framed: true,
+		frame: "Files",
 		page: (inputs) =>
 			inputs.shell === "frame"
 				? channelPage(inputs, "files")
@@ -379,7 +377,6 @@ export const screens: Registry = {
 					}),
 	},
 	ChatFilesMedia: {
-		title: "Media",
 		page: (inputs) =>
 			inputs.shell === "frame"
 				? channelPage(inputs, "media")
@@ -389,17 +386,15 @@ export const screens: Registry = {
 						cdnUrl: inputs.install.cdnUrl,
 					}),
 	},
-	// The inbox's tabs share one instance per org.
-	NotificationsMentions: { tab: "activity", title: "Mentions", framed: true, page: inbox("mentions") },
-	NotificationsUnreads: { title: "Unreads", framed: true, page: inbox("unreads") },
-	NotificationsAll: { title: "All activity", framed: true, page: inbox("all") },
+	NotificationsMentions: { tab: "activity", frame: "Mentions", page: inbox("mentions") },
+	NotificationsUnreads: { frame: "Unreads", page: inbox("unreads") },
+	NotificationsAll: { frame: "All activity", page: inbox("all") },
 	// The inbox's former per-source tabs: their rows are all under All now.
-	NotificationsGeneral: { title: "All activity", framed: true, page: inbox("all") },
-	NotificationsThreads: { title: "All activity", framed: true, page: inbox("all") },
-	NotificationsDms: { title: "All activity", framed: true, page: inbox("all") },
+	NotificationsGeneral: { frame: "All activity", page: inbox("all") },
+	NotificationsThreads: { frame: "All activity", page: inbox("all") },
+	NotificationsDms: { frame: "All activity", page: inbox("all") },
 	Profile: {
-		title: "Profile",
-		framed: true,
+		frame: "Profile",
 		page: ({ route, session }) =>
 			pageCall("Profile", route.userId, {
 				userId: route.userId,
@@ -409,8 +404,7 @@ export const screens: Registry = {
 	},
 	// Channel settings: the phone's details list, each page pushed; the web's tabs open on Overview.
 	ChannelSettings: {
-		title: "Details",
-		framed: true,
+		frame: "Details",
 		page: ({ route, shell }) =>
 			shell === "stack"
 				? pageCall("ChannelDetails", route.channelId, {
@@ -427,8 +421,7 @@ export const screens: Registry = {
 					}),
 	},
 	ChannelSettingsOverview: {
-		title: "Overview",
-		framed: true,
+		frame: "Overview",
 		page: ({ route, session }) =>
 			pageCall("ChannelOverview", route.channelId, {
 				channelId: route.channelId,
@@ -438,21 +431,18 @@ export const screens: Registry = {
 			}),
 	},
 	ChannelSettingsIntegrations: {
-		title: "Integrations",
-		framed: true,
+		frame: "Integrations",
 		page: ({ route, session, nowMs }) =>
 			pageCall("ChannelIntegrations", route.channelId, { channelId: route.channelId, session, nowMs }),
 	},
 	ChannelSettingsConnect: {
-		title: "Connect",
-		framed: true,
+		frame: "Connect",
 		page: ({ route, session }) =>
 			pageCall("ChannelConnect", route.channelId, { channelId: route.channelId, session }),
 	},
 	// Workspace settings.
 	SettingsGeneral: {
-		title: "Workspace",
-		framed: true,
+		frame: "Workspace",
 		page: ({ route, session, install, nowMs }) =>
 			pageCall("SettingsGeneral", route.orgSlug, {
 				session,
@@ -462,28 +452,23 @@ export const screens: Registry = {
 			}),
 	},
 	TeamSettings: {
-		title: "Team",
-		framed: true,
+		frame: "Team",
 		page: ({ route, session }) => pageCall("Team", route.orgSlug, { session }),
 	},
 	SettingsInvitations: {
-		title: "Invitations",
-		framed: true,
+		frame: "Invitations",
 		page: ({ route, session }) => pageCall("Invitations", route.orgSlug, { session }),
 	},
 	SettingsGroups: {
-		title: "Groups",
-		framed: true,
+		frame: "Groups",
 		page: ({ route, session }) => pageCall("Groups", route.orgSlug, { session }),
 	},
 	SettingsCustomEmojis: {
-		title: "Custom emojis",
-		framed: true,
+		frame: "Custom emojis",
 		page: ({ route, session, nowMs }) => pageCall("CustomEmojis", route.orgSlug, { session, nowMs }),
 	},
 	SettingsDebug: {
-		title: "Debug",
-		framed: true,
+		frame: "Debug",
 		page: ({ route, install }) =>
 			pageCall("Debug", route.orgSlug, {
 				production: install.production,
@@ -491,14 +476,12 @@ export const screens: Registry = {
 			}),
 	},
 	SettingsConnectInvites: {
-		title: "Connect invites",
-		framed: true,
+		frame: "Connect invites",
 		page: ({ route, session }) => pageCall("ConnectInvites", route.orgSlug, { session }),
 	},
 	// Keyed by organization: another workspace mounts a fresh page.
 	SettingsChatSync: {
-		title: "Chat sync",
-		framed: true,
+		frame: "Chat sync",
 		page: ({ route, session }) =>
 			session.organization === null
 				? null
@@ -509,8 +492,7 @@ export const screens: Registry = {
 	},
 	// One instance per connection; another workspace mounts a fresh page.
 	SettingsChatSyncConnection: {
-		title: "Connection",
-		framed: true,
+		frame: "Connection",
 		page: ({ route, session }) =>
 			pageCall(
 				"ChatSyncConnection",
@@ -522,31 +504,26 @@ export const screens: Registry = {
 			),
 	},
 	SettingsIntegrations: {
-		title: "Integrations",
-		framed: true,
+		frame: "Integrations",
 		page: ({ route, session }) =>
 			pageCall("Integrations", route.orgSlug, { orgSlug: route.orgSlug, session }),
 	},
 	SettingsIntegrationsInstalled: {
-		title: "Installed apps",
-		framed: true,
+		frame: "Installed apps",
 		page: ({ route, session }) =>
 			pageCall("InstalledApps", route.orgSlug, { orgSlug: route.orgSlug, session }),
 	},
 	SettingsIntegrationsMarketplace: {
-		title: "Marketplace",
-		framed: true,
+		frame: "Marketplace",
 		page: ({ route, session }) => pageCall("Marketplace", route.orgSlug, { session }),
 	},
 	SettingsIntegrationsYourApps: {
-		title: "Your apps",
-		framed: true,
+		frame: "Your apps",
 		page: ({ route, session }) => pageCall("YourApps", route.orgSlug, { session }),
 	},
 	// Keyed by integration: the OAuth callback's search is read when it mounts.
 	SettingsIntegration: {
-		title: "Integration",
-		framed: true,
+		frame: "Integration",
 		page: ({ route, session, nowMs }) =>
 			pageCall("Integration", `${route.orgSlug}/${route.integrationId}`, {
 				integrationId: route.integrationId,
@@ -558,18 +535,15 @@ export const screens: Registry = {
 	},
 	// My settings.
 	MySettingsAppearance: {
-		title: "Appearance",
-		framed: true,
+		frame: "Appearance",
 		page: ({ route, theme }) => pageCall("Appearance", route.orgSlug, { theme }),
 	},
 	MySettingsNotifications: {
-		title: "Notifications",
-		framed: true,
+		frame: "Notifications",
 		page: ({ route, session, soundSettings, nowMs }) =>
 			pageCall("NotificationSettings", route.orgSlug, { session, soundSettings, nowMs }),
 	},
 	MySettingsDesktop: {
-		title: "Desktop",
 		page: ({ route, shell }) =>
 			shell === "stack"
 				? desktopOnly(
@@ -579,7 +553,6 @@ export const screens: Registry = {
 				: pageCall("DesktopSettings", route.orgSlug, {}),
 	},
 	MySettingsKeybinds: {
-		title: "Keyboard shortcuts",
 		page: ({ route, shell }) =>
 			shell === "stack"
 				? desktopOnly(
@@ -590,20 +563,17 @@ export const screens: Registry = {
 	},
 	// Keyed by user too: another user starts a fresh form.
 	MySettingsProfile: {
-		title: "Profile",
-		framed: true,
+		frame: "Profile",
 		page: ({ route, session }) =>
 			pageCall("MyProfile", `${route.orgSlug}:${session.user?.id ?? ""}`, { session }),
 	},
 	MySettingsAgents: {
-		title: "Agents",
-		framed: true,
+		frame: "Agents",
 		page: ({ route, nowMs }) => pageCall("Agents", route.orgSlug, { nowMs }),
 	},
 	// The OAuth callback's query is read once, when the page opens.
 	MySettingsLinkedAccounts: {
-		title: "Linked accounts",
-		framed: true,
+		frame: "Linked accounts",
 		page: ({ route, session }) =>
 			pageCall("LinkedAccounts", route.orgSlug, {
 				session,
@@ -624,29 +594,24 @@ export const screens: Registry = {
 	},
 	// Customers, one instance per org.
 	CustomersOverview: {
-		title: "Overview",
-		framed: true,
+		frame: "Overview",
 		page: ({ route, session, isMobile, nowMs }) =>
 			pageCall("CustomersOverview", route.orgSlug, { session, isMobile, nowMs }),
 	},
 	CustomersAttention: {
-		title: "Needs attention",
 		page: ({ route, session, nowMs }) => pageCall("Attention", route.orgSlug, { session, nowMs }),
 	},
 	CustomersInbox: {
-		title: "Support inbox",
 		page: ({ route, session, nowMs }) => pageCall("CustomersInbox", route.orgSlug, { session, nowMs }),
 	},
 	CustomersSupportReport: {
-		title: "Support",
-		framed: true,
+		frame: "Support",
 		page: ({ route, session, isMobile }) =>
 			pageCall("SupportReport", route.orgSlug, { session, isMobile }),
 	},
 	// `?view=` changes reach the page as a prop.
 	CustomersList: {
-		title: "Customers",
-		framed: true,
+		frame: "Customers",
 		page: ({ route, session, nowMs, isMobile }) =>
 			pageCall("CustomersList", route.orgSlug, {
 				session,
@@ -657,7 +622,6 @@ export const screens: Registry = {
 	},
 	// One instance per account: a tab change keeps it.
 	CustomerDetail: {
-		title: "Customer",
 		page: ({ route, session, isMobile, nowMs }) =>
 			pageCall("CustomerDetail", `${route.orgSlug}:${route.accountId}`, {
 				accountId: route.accountId,
@@ -669,12 +633,10 @@ export const screens: Registry = {
 	},
 	// The rule list, and `/new` with the picker open (its own instance, so the picker opens with it).
 	CustomersSettingsSignals: {
-		title: "Signals",
 		page: ({ route, session, nowMs }) =>
 			pageCall("Signals", route.orgSlug, { session, pickerOpen: false, nowMs }),
 	},
 	CustomersSettingsSignalNew: {
-		title: "New signal",
 		page: ({ route, session, nowMs }) =>
 			Option.match(route.template, {
 				onNone: () =>
@@ -684,34 +646,28 @@ export const screens: Registry = {
 			}),
 	},
 	CustomersSettingsSignalRule: {
-		title: "Signal",
 		page: ({ route, session, nowMs }) =>
 			pageCall("SignalRule", route.orgSlug, { session, ruleId: route.ruleId, template: null, nowMs }),
 	},
 	CustomersSettingsPlans: {
-		title: "Plans",
-		framed: true,
+		frame: "Plans",
 		page: ({ route, session }) => pageCall("Plans", route.orgSlug, { session }),
 	},
 	CustomersSettingsSla: {
-		title: "SLA",
-		framed: true,
+		frame: "SLA",
 		page: ({ route, session }) => pageCall("Sla", route.orgSlug, { session }),
 	},
 	CustomersSettingsFeatureFlags: {
-		title: "Feature flags",
-		framed: true,
+		frame: "Feature flags",
 		page: ({ route, session }) => pageCall("FeatureFlags", route.orgSlug, { session }),
 	},
 	CustomersSettingsSources: {
-		title: "Sources",
-		framed: true,
+		frame: "Sources",
 		page: ({ route, session, nowMs, install }) =>
 			pageCall("Sources", route.orgSlug, { session, nowMs, canSeedDemo: install.canSeedDemo }),
 	},
 	CustomersSourceDetail: {
-		title: "Source",
-		framed: true,
+		frame: "Source",
 		page: ({ route, session, nowMs, install }) =>
 			pageCall("SourceDetail", `${route.orgSlug}:${route.provider}`, {
 				session,
@@ -721,12 +677,10 @@ export const screens: Registry = {
 			}),
 	},
 	CustomersUnmatched: {
-		title: "Unmatched",
-		framed: true,
+		frame: "Unmatched",
 		page: ({ route, session }) => pageCall("Unmatched", route.orgSlug, { session }),
 	},
 	NotFound: {
-		title: "Not found",
 		page: ({ route, session }) =>
 			pageCall("NotFound", route.path, { path: route.path, homeHref: homeOf(session) }),
 	},
@@ -738,15 +692,11 @@ const entryOf = <Tag extends RouteTag>(route: RouteOf<Tag>): Entry<Tag> =>
 	screens[route._tag as Tag] as Entry<Tag>
 
 export const tabOf = (route: AppRoute): AppTab | null => entryOf(route).tab ?? null
-export const titleOf = (route: AppRoute): string => entryOf(route).title ?? ""
 
 /** The page `inputs.route` draws, or `null` while what it needs is not known yet. */
 export const pageOf = (inputs: PageInputs): PageCall | null =>
 	// SAFETY: `inputs.route` is the route of its own tag, the entry `entryOf` looks up takes it.
 	(entryOf(inputs.route).page as (inputs: PageInputs) => PageCall | null)(inputs)
 
-/** The title of the screen a stack puts a framed page in (`Entry.framed`), or `null` for none. */
-export const frameOf = (route: AppRoute): string | null => {
-	const entry = entryOf(route)
-	return entry.framed === true ? (entry.title ?? "") : null
-}
+/** The title of the screen a stack puts a framed page in (`Entry.frame`), or `null` for none. */
+export const frameOf = (route: AppRoute): string | null => entryOf(route).frame ?? null

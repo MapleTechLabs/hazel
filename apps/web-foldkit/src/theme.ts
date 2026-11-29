@@ -1,4 +1,5 @@
 import { Theme } from "@hazel/domain/models"
+import { ThemeCustomization, ThemeMode, ThemePreference } from "@hazel/shared-screens/app/requests"
 import { Effect, Option, Schema } from "effect"
 import { applyBrandColor, applyGrayPalette, applyRadius } from "~/lib/theme/apply"
 import { DEFAULT_BRAND_COLOR, getDefaultThemeCustomization } from "~/lib/theme/presets"
@@ -7,25 +8,13 @@ import { readStored, writeStored } from "./data/storage"
 /**
  * The legacy ThemeProvider (`components/theme-provider.tsx`), owned by the root: the stored mode and
  * customization (same keys and codecs as its atoms), the resolved theme, and the same DOM effects.
+ * The preference's schemas are the app's, shared with the phone (`app/requests`).
  */
+
+export { ThemeCustomization, ThemeMode, ThemePreference }
 
 export const ResolvedTheme = Schema.Literals(["light", "dark"])
 export type ResolvedTheme = typeof ResolvedTheme.Type
-
-/** `themeAtom`: what the user picked. */
-export const ThemeMode = Schema.Literals(["system", "light", "dark"])
-export type ThemeMode = typeof ThemeMode.Type
-
-/** `themeCustomizationAtom`: brand color, gray palette and radius. */
-export const ThemeCustomization = Schema.Struct({
-	primary: Theme.HexColor,
-	grayPalette: Theme.GrayPalette,
-	radius: Theme.RadiusPreset,
-})
-export type ThemeCustomization = typeof ThemeCustomization.Type
-
-export const ThemePreference = Schema.Struct({ mode: ThemeMode, customization: ThemeCustomization })
-export type ThemePreference = typeof ThemePreference.Type
 
 export const defaultCustomization = (): ThemeCustomization => {
 	const { primary, grayPalette, radius } = getDefaultThemeCustomization()

@@ -108,6 +108,20 @@ public final class NativeFiles: @unchecked Sendable {
         return object
     }
 
+    /// The runtime ends (`NativePlatform.shutdown`): its uploads stop, and the files it still holds
+    /// (a photo picked and never uploaded, a crop left behind) are deleted, as no script can release
+    /// them any more.
+    func shutdown() {
+        lock.lock()
+        let tasks = Array(uploads.values)
+        let files = Array(held.values)
+        uploads = [:]
+        held = [:]
+        lock.unlock()
+        for task in tasks { task.cancel() }
+        for file in files { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
+    }
+
     func keep(_ files: [Held]) {
         lock.lock()
         for file in files { held[file.handle] = file }

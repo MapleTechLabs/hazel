@@ -2,17 +2,14 @@
 // @effect-diagnostics experimentalApiUsage:off
 /**
  * The OAuth consent page's HTTP API (`agentAccess`): `GetAgentClient` and `AuthorizeAgent` on the
- * app's `HazelApiClient`. Provided with the page in `root/native-pages.ts`.
+ * host's `HazelApiClient`, the same on every host (the web's `root/native-pages.ts`, the phone's
+ * `apps/ios/script/phone-host.ts`).
  */
 import { AuthorizeAgentRequest } from "@hazel/domain/http"
-import {
-	AuthorizeAgent,
-	GetAgentClient,
-	OAuthAuthorizeMessage,
-} from "@hazel/shared-screens/auth/pages/oauth/authorize/OAuthAuthorizePage"
+import { HazelApiClient } from "@hazel/client-data"
 import { Effect, Layer } from "effect"
-import { commonReasonOf } from "~/lib/error-messages"
-import { HazelApiClient, HazelApiClientLive } from "../rpc"
+import { reasonOf } from "../../../../modals/feedback"
+import { AuthorizeAgent, GetAgentClient, OAuthAuthorizeMessage } from "./OAuthAuthorizePage"
 
 const getAgentClient = GetAgentClient.toLayer(
 	Effect.map(
@@ -30,7 +27,7 @@ const getAgentClient = GetAgentClient.toLayer(
 							redirectHost: agent.redirectHost,
 						})),
 						Effect.catchTags({ AgentClientInvalidError: () => Effect.fail("Invalid" as const) }),
-						Effect.mapError((error) => (error === "Invalid" ? error : commonReasonOf(error))),
+						Effect.mapError((error) => (error === "Invalid" ? error : reasonOf(error))),
 					),
 	),
 )
@@ -55,12 +52,10 @@ const authorizeAgent = AuthorizeAgent.toLayer(
 					Effect.succeed(OAuthAuthorizeMessage.FailedAuthorize({ reason: "Invalid" })),
 			}),
 			Effect.catch((error) =>
-				Effect.succeed(OAuthAuthorizeMessage.FailedAuthorize({ reason: commonReasonOf(error) })),
+				Effect.succeed(OAuthAuthorizeMessage.FailedAuthorize({ reason: reasonOf(error) })),
 			),
 		)
 	}),
 )
 
-export const AgentAccessLive = Layer.mergeAll(getAgentClient, authorizeAgent).pipe(
-	Layer.provide(HazelApiClientLive),
-)
+export const agentAccessLayer = Layer.mergeAll(getAgentClient, authorizeAgent)

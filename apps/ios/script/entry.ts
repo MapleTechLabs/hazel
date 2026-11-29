@@ -9,6 +9,7 @@ import { shimmed } from "../effect-ui/live-globals"
 import { Renderer } from "@effect/ui"
 import { ClientData, HazelRpc, HazelRpcLayer } from "@hazel/client-data"
 import { SignInPage } from "@hazel/shared-screens/auth/pages/sign-in/SignInPage"
+import { shareHostOf } from "@hazel/shared-screens/app/screens"
 import { PhoneOnboarding } from "@hazel/shared-screens/phone/PhoneOnboarding"
 import { userOf } from "@hazel/shared-screens/phone/session"
 import { PhoneShell, ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
@@ -113,7 +114,11 @@ const currentUser = (signOut: Effect.Effect<void>) =>
 		),
 	)
 
-/** The user's first organization; onboarding shows while there is none yet. */
+/**
+ * The user's first organization. While there is none yet, a new account's onboarding shows (an
+ * onboarded one's create-workspace form); finishing either reloads the script, and a workspace that
+ * syncs meanwhile ends it here.
+ */
 const firstMembership = (me: CurrentUser.Schema, signOut: Effect.Effect<void>) =>
 	Effect.gen(function* () {
 		const data = yield* ClientData
@@ -148,6 +153,7 @@ const firstMembership = (me: CurrentUser.Schema, signOut: Effect.Effect<void>) =
 							member: null,
 							orgSlug: null,
 						},
+						shareHost: shareHostOf(appShell().server.app),
 					},
 					native.container,
 				).pipe(Effect.provide(onboardingHostLayer(signOut))),

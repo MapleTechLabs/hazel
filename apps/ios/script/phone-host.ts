@@ -10,6 +10,7 @@ import { Clipboard } from "@hazel/client-data/platform"
 import type { CurrentUser } from "@hazel/domain"
 import type { OrganizationId } from "@hazel/schema"
 import { isAppHref, Navigator } from "@hazel/shared-screens/app/navigator"
+import { agentAccessLayer } from "@hazel/shared-screens/auth/pages/oauth/authorize/agent-access"
 import { type AppRequestHandlers, appRequestsOn } from "@hazel/shared-screens/app/requests"
 import { SidebarHost } from "@hazel/shared-screens/channel-sidebar/hosted"
 import { MessageListHost } from "@hazel/shared-screens/chat/hosted"
@@ -24,6 +25,7 @@ import { makePhoneSession } from "@hazel/shared-screens/phone/session"
 import { PhonePreferences } from "@hazel/shared-screens/phone/preferences"
 import { Effect, Layer, Stream } from "effect"
 import { ClipboardJsc } from "../../../packages/client-data/src/platform/jsc/index.ts"
+import { customersLayer } from "./customers"
 import { avatarCropperLayer, emojiFilesLayer, imageUploadsLayer } from "./photos"
 import { appShell } from "./shell"
 import { notificationPreviewsLayer, soundStore } from "./sounds"
@@ -149,35 +151,39 @@ export const makePhoneHost = (context: PhoneContext, signOut: Effect.Effect<void
 		layer: Layer.mergeAll(
 			session.layer,
 			// The system photo picker and Files, a 512px avatar crop, and the presigned upload.
-			Layer.mergeAll(imageUploadsLayer, emojiFilesLayer).pipe(Layer.provide(HazelApiClientLayer)),
+			imageUploadsLayer,
+			emojiFilesLayer,
 			avatarCropperLayer,
 			notificationPreviewsLayer,
 			preferences,
+			// The Customers queues' keys (none on a phone) and the list's CSV export (the share sheet).
+			customersLayer,
+			// OAuth consent (an agent asking for access): the same API layer as the web's.
+			agentAccessLayer.pipe(Layer.provide(HazelApiClientLayer)),
 			appRequestsOn(requests(signOut, session.refreshUser)),
-			featureHosts.pipe(Layer.provide(ClipboardJsc)),
-			ClipboardJsc,
+			featureHosts,
 			ComposerRequests.layer,
 			// The workspace list's create form (a user whose last workspace is gone).
 			CreateOrganization.layer,
 			Drafts.layer,
 			noFiles,
-			HazelApiClientLayer,
-		).pipe(Layer.provideMerge(navigation.layer((url) => Effect.sync(() => appShell().openUrl(url))))),
+		).pipe(
+			// The API client and the clipboard, for the services above and for the pages.
+			Layer.provideMerge(Layer.mergeAll(HazelApiClientLayer, ClipboardJsc)),
+			Layer.provideMerge(navigation.layer((url) => Effect.sync(() => appShell().openUrl(url)))),
+		),
 	}))
 
 /**
- * The services a new account's onboarding needs before it has a workspace (`PhoneOnboarding`): the
- * app's requests, the theme, the API and the pickers. Its in-app navigation (each step's URL, and
- * `/` once done) goes nowhere: the flow keeps its step, and the script mounts the shell once the
- * first workspace syncs.
+ * The services an account with no workspace needs (`PhoneOnboarding`): the app's requests, the
+ * theme, the API (the import step's migration wizard) and the create-workspace form. Its in-app
+ * navigation (each step's URL) goes nowhere: the flow keeps its step in its Model. Finishing
+ * onboarding, or creating a workspace, reloads the app (`Reload`), which then finds the workspace.
  */
 export const onboardingHostLayer = (signOut: Effect.Effect<void>) =>
 	Layer.mergeAll(
 		appRequestsOn(requests(signOut, Effect.succeed(true))),
 		preferences,
-		Layer.mergeAll(imageUploadsLayer, emojiFilesLayer).pipe(Layer.provide(HazelApiClientLayer)),
-		avatarCropperLayer,
-		ClipboardJsc,
 		CreateOrganization.layer,
 		HazelApiClientLayer,
 	).pipe(
