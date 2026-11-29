@@ -20,6 +20,9 @@ struct HzProgress: View {
         let indeterminate = node[prop: "indeterminate"]?.bool == true
         let value = node[prop: "value"]?.number ?? 0
         let spinning = look == "spinner" || look == "inline"
+        // What assistive technology hears: a bar's share of the whole, as the web clamps it; a meter may
+        // pass 100%, but stays a number an `Int` holds.
+        let percent = Int((min(look == "meter" ? 100 : 1, max(0, value)) * 100).rounded())
         Group {
             if spinning {
                 HStack(alignment: .center, spacing: root.gap ?? 0) {
@@ -43,7 +46,7 @@ struct HzProgress: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
-        .accessibilityValue(spinning || indeterminate ? "" : "\(Int((value * 100).rounded()))%")
+        .accessibilityValue(spinning || indeterminate ? "" : "\(percent)%")
         .accessibilityAddTraits(spinning ? .updatesFrequently : [])
         // An unnamed inline ring is decoration beside the words that say it.
         .accessibilityHidden(look == "inline" && label.isEmpty)

@@ -228,7 +228,9 @@ private struct ScreenContent: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            FloatingAction(tree: tree, node: node).padding(.bottom, style.paddingY ?? 0)
+            // The web's sticky `bottom: space-4`, the same on every surface (the reserve above clears it):
+            // a `page` has no content padding of its own to lift it by.
+            FloatingAction(tree: tree, node: node).padding(.bottom, HazelTheme.space["4"] ?? 0)
         }
     }
 

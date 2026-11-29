@@ -12,7 +12,12 @@ struct HzToggle: View {
 
     var body: some View {
         let checked = node.flag("checked")
-        Toggle(isOn: Binding(get: { checked }, set: { tree.fire(node.id, "change", ["checked": .bool($0)]) })) {
+        // As a system switch: a tick when the user flips it (a tap, or VoiceOver's action), not when the
+        // Model's value arrives or changes under it.
+        Toggle(isOn: Binding(get: { checked }, set: {
+            UISelectionFeedbackGenerator().selectionChanged()
+            tree.fire(node.id, "change", ["checked": .bool($0)])
+        })) {
             Text(node.string("label") ?? "")
             if let description = node.string("description") { Text(description) }
         }
@@ -20,8 +25,6 @@ struct HzToggle: View {
             label: node.string("label") ?? "", description: node.string("description"),
             sizeClass: HazelTheme.SizeClass(horizontalSizeClass), scheme: scheme, reduceMotion: reduceMotion))
         .disabled(node.flag("disabled"))
-        // As a system switch: a tick when it flips, whoever flipped it.
-        .sensoryFeedback(.selection, trigger: checked)
     }
 }
 
