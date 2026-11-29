@@ -12,7 +12,10 @@ import { QueueKeyboard } from "@hazel/shared-screens/customers/queue/keys"
 import { Effect, Layer, Stream } from "effect"
 import { appShell } from "./shell"
 
-export const queueKeyboardLayer = Layer.succeed(QueueKeyboard, QueueKeyboard.of({ listen: () => Stream.never }))
+export const queueKeyboardLayer = Layer.succeed(
+	QueueKeyboard,
+	QueueKeyboard.of({ listen: () => Stream.never }),
+)
 
 export const saveTextFileLayer = Layer.succeed(
 	SaveTextFile,
