@@ -728,7 +728,10 @@ describe("invitation.accept racing a revoke", () => {
 				)
 				yield* slow.reached
 				expect(yield* statusOf(objects, id)).toBe("accepting")
-				ok(yield* call(org, s.orgId, "invitation.revoke", { id }, s.owner))
+				// Refused (not silently ignored): the admin learns it is being accepted.
+				expect(errorTag(yield* call(org, s.orgId, "invitation.revoke", { id }, s.owner))).toBe(
+					"InvitationUnavailableError",
+				)
 				expect(yield* statusOf(objects, id)).toBe("accepting")
 
 				yield* slow.release
@@ -779,7 +782,10 @@ describe("invitation.accept racing a revoke", () => {
 					)
 					.pipe(Effect.orDie)
 				// Not revocable meanwhile.
-				ok(yield* call(org, s.orgId, "invitation.revoke", { id }, s.owner))
+				// Refused (not silently ignored): the admin learns it is being accepted.
+				expect(errorTag(yield* call(org, s.orgId, "invitation.revoke", { id }, s.owner))).toBe(
+					"InvitationUnavailableError",
+				)
 				expect(yield* statusOf(objects, id)).toBe("accepting")
 
 				ok(
