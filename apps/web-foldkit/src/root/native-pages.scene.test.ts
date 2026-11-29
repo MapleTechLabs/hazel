@@ -103,7 +103,7 @@ describe("a native page's requests", () => {
 		update(shellSignedIn("/hazel/chat"), AppMessage.ReceivedAppRequest({ request: appRequest }))
 	const toast = { intent: "success", title: "Joined", description: null } as const
 
-	test("navigate in the app, or load another URL in full", () => {
+	test("navigate in the app; another site opens in a new tab, or replaces the page", () => {
 		expect(
 			navigationsOf(request(AppRequest.Navigate({ href: "/hazel/settings", replace: true })).commands),
 		).toEqual(["replace /hazel/settings"])
@@ -112,7 +112,9 @@ describe("a native page's requests", () => {
 		])
 		const away = request(AppRequest.Navigate({ href: "https://example.com", replace: false, toast }))
 		expect(toastsOf(away.model)).toEqual([toast])
-		expect(namesOf(away.commands)).toContain("LoadExternal")
+		expect(namesOf(away.commands)).toContain("OpenExternal")
+		const leave = request(AppRequest.Navigate({ href: "https://example.com", replace: true }))
+		expect(namesOf(leave.commands)).toContain("LoadExternal")
 	})
 
 	test("sign out, toast and history", () => {

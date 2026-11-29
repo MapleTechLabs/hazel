@@ -2008,6 +2008,7 @@ public enum HazelTheme {
                 Layer(when: When(options: ["inset": "bar"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 16, paddingY: 12)),
                 Layer(when: When(options: [:], flags: ["wrap"], states: [], sizeClass: nil), part: nil, style: Style(wrap: true)),
                 Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: nil), part: nil, style: Style(hidden: true)),
+                Layer(when: When(options: [:], flags: ["pinned"], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.bg, paddingTop: 16, paddingBottom: 8)),
                 Layer(when: When(options: ["axis": "vertical"], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .column)),
                 Layer(when: When(options: ["axis": "horizontal"], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .row)),
             ]

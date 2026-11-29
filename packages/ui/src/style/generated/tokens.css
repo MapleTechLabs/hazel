@@ -7492,6 +7492,12 @@
 	display: none;
 }
 
+[data-hz="stack"][data-pinned] {
+	background-color: var(--hz-color-bg);
+	padding-top: var(--hz-space-4);
+	padding-bottom: var(--hz-space-2);
+}
+
 @media (width >= 40rem) {
 	[data-hz="stack"]:is([data-axis="vertical"], :not([data-axis]))[data-regular-only] {
 		display: flex;

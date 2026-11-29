@@ -102,6 +102,11 @@ export const LoadExternal = Command.make("LoadExternal", { args: { href: Schema.
 	silent(Effect.sync(() => window.location.assign(href))),
 )
 
+/** Another site, in a new tab, so the app (and any unsaved form) stays where it is. */
+export const OpenExternal = Command.make("OpenExternal", { args: { href: Schema.String } }, ({ href }) =>
+	silent(Effect.sync(() => void window.open(href, "_blank", "noopener"))),
+)
+
 /**
  * Exchanges the sync token at boot, beside the session check, so the sync sockets need not wait
  * for it once `user.me` answers. A refused exchange is reported by `readAccessToken` itself.

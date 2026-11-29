@@ -7,6 +7,7 @@
  */
 import { Command, Component, Router } from "@effect/ui"
 import { AppRequest, PalettePage } from "@hazel/shared-screens/app/requests"
+import { isAppHref } from "@hazel/shared-screens/app/navigator"
 import { Assistant } from "@hazel/domain/models"
 import { canPerform, RPC_SCOPE_MAP } from "@hazel/domain/scopes"
 import { type ChannelId, NotificationId, OrganizationId, UserId } from "@hazel/schema"
@@ -447,9 +448,15 @@ const openModal =
 
 const decodeModal = Schema.decodeUnknownOption(ModalRequest)
 
+/** An app route is a navigation; another site opens in a new tab unless it replaces the page. */
 const navigateHref = (href: string, replace = false): Step =>
 	Option.match(routeOfHref(href), {
-		onNone: () => command(Commands.LoadExternal.make({ href })),
+		onNone: () =>
+			command(
+				replace || isAppHref(href)
+					? Commands.LoadExternal.make({ href })
+					: Commands.OpenExternal.make({ href }),
+			),
 		onSome: (route) => navigateTo(route, { replace }),
 	})
 

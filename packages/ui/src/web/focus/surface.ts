@@ -245,6 +245,17 @@ dialog[data-hz-layer]::backdrop { background: var(--hz-color-scrim); }
 @media (width >= 40rem) {
 	[data-hz=toast] > [data-hz-part="panel"] { left: auto; width: 22rem; }
 }
+/* A phone's toast drops from the top, under the status bar: the bottom holds the tab bar, the
+   composer and a sheet's buttons. Open toasts stack downwards. */
+@media (width < 40rem) {
+	[data-hz=toast] > [data-hz-part="panel"] {
+		inset: calc(env(safe-area-inset-top) + var(--hz-space-2) + var(--hz-toast-offset, 0px)) var(--hz-space-4) auto;
+	}
+	[data-hz=toast] > [data-hz-part="panel"][data-motion~="enter"] { animation-name: hz-toast-drop; }
+	[data-hz=toast] > [data-hz-part="panel"][data-motion~="exit"] { animation-name: hz-toast-lift; }
+}
+@keyframes hz-toast-drop { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes hz-toast-lift { to { opacity: 0; transform: translateY(-8px); } }
 [data-hz=toast] [data-hz-part="body"] { flex: 1; min-width: 0; }
 [data-hz=tooltip], [data-hz=tooltip] > [data-hz-part="content"] { display: contents; }
 [data-hz=tooltip] > [data-hz-part="bubble"] { pointer-events: none; white-space: nowrap; }

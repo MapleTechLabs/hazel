@@ -38,14 +38,15 @@ export interface NavigationOptions<Msg> {
 }
 
 /**
- * Back at the start, Continue at the end; both wait while the step's request runs.
- * HAZEL-GAP(p4-onboarding-sticky-nav): today's row sticks to the window's bottom on a long step.
+ * Back at the start, Continue at the end; both wait while the step's request runs. On a long step
+ * the row stays at the window's bottom (`pinned`).
  */
 export const StepNavigation = <Msg>(h: Hazel.H<Msg>, options: NavigationOptions<Msg>) => {
 	const isLoading = options.isLoading ?? false
 	return h.stack
 		.axis("horizontal")
 		.align("center")
+		.pinned()
 		.children(
 			options.onBack === null
 				? null

@@ -39,11 +39,11 @@ describe("links a page asks for", () => {
 	const href = (path: string) =>
 		AppMessage.ReceivedAppRequest({ request: AppRequest.Navigate({ href: path, replace: false }) })
 
-	test("an internal href pushes its route and an external one loads the page", () => {
+	test("an internal href pushes its route and another site opens in a new tab", () => {
 		const signed = shellSignedIn("/hazel/settings/team")
 		expect(navigationsOf(update(signed, href("/hazel/chat")).commands)).toEqual(["push /hazel/chat"])
 		expect(callsOf(update(signed, href("https://hazel.sh")).commands)).toEqual([
-			{ name: "LoadExternal", args: { href: "https://hazel.sh" } },
+			{ name: "OpenExternal", args: { href: "https://hazel.sh" } },
 		])
 	})
 })
