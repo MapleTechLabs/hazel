@@ -75,7 +75,8 @@ export const VoiceCallMessage = UiSchema.TaggedEnum({
 	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
 	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
 	/** Whether anything showing the call wants its connection read (`shares.collects`). */
-	ChangedDemand: { stats: Schema.Boolean },
+	/** The calls (by session) whose numbers a reader shows; a stale one is ignored. */
+	ChangedDemand: { statsFor: Schema.Array(Schema.Finite) },
 })
 export type VoiceCallMessage = typeof VoiceCallMessage.Type
 
@@ -109,8 +110,8 @@ export const VoiceCallModel = Schema.Struct({
 	/** Null is the system's default device. */
 	inputId: Schema.NullOr(Schema.String),
 	outputId: Schema.NullOr(Schema.String),
-	/** A reader has the connection's numbers on screen. */
-	wantsStats: Schema.Boolean,
+	/** The calls (by session) whose connection numbers a reader has on screen. */
+	statsFor: Schema.Array(Schema.Finite),
 })
 export type VoiceCallModel = typeof VoiceCallModel.Type
 
@@ -126,8 +127,8 @@ export const VoiceCallShared = Schema.Struct({
 })
 export type VoiceCallShared = typeof VoiceCallShared.Type
 
-/** What a reader tells the call: whether it shows the connection's numbers. */
-export const VoiceCallReport = Schema.Struct({ stats: Schema.Boolean })
+/** What a reader tells the call: which call's connection numbers it shows, if any. */
+export const VoiceCallReport = Schema.Struct({ statsFor: Schema.NullOr(Schema.Finite) })
 
 export const settingOf = (settings: Readonly<Record<string, PeerSetting>>, peerId: string): PeerSetting =>
 	settings[peerId] ?? DEFAULT_PEER_SETTING
@@ -139,7 +140,9 @@ const playedVolume = (setting: PeerSetting) => (setting.isMuted ? 0 : setting.vo
 const isMicOff = (model: Pick<VoiceCallModel, "isMuted" | "isDeafened">) => model.isMuted || model.isDeafened
 
 /** The connection is read while its numbers are on screen: a popover, or the call view. */
-const isSampling = (model: VoiceCallModel) => model.wantsStats || model.isStageOpen
+/** A popover left open on an earlier call does not count: only one on this call does. */
+const isSampling = (model: VoiceCallModel) =>
+	model.isStageOpen || (model.call !== null && model.statsFor.includes(model.call.session))
 
 /** `voice.join`, settled into the call's next Message. */
 export class FetchVoiceCredentials extends Command.Service<FetchVoiceCredentials>()(
@@ -227,6 +230,9 @@ const failureToast = (provider: VoiceProvider, reason: JoinFailure, detail: stri
 const syncControls = (model: VoiceCallModel): ReadonlyArray<VoiceControl> => [
 	VoiceControl.cases.SetDeafened.make({ deafened: model.isDeafened }),
 	VoiceControl.cases.SetMuted.make({ muted: isMicOff(model) }),
+	// Devices picked while joining or reconnecting reach the session once it runs.
+	VoiceControl.cases.SetInputDevice.make({ deviceId: model.inputId }),
+	VoiceControl.cases.SetOutputDevice.make({ deviceId: model.outputId }),
 	...Object.entries(model.peerSettings).map(([peerId, setting]) =>
 		VoiceControl.cases.SetPeerVolume.make({ peerId, volume: playedVolume(setting) }),
 	),
@@ -274,7 +280,7 @@ export const initialModel: VoiceCallModel = {
 	peerSettings: {},
 	inputId: null,
 	outputId: null,
-	wantsStats: false,
+	statsFor: [],
 }
 
 const none: ReadonlyArray<VoiceCallCommand> = []
@@ -439,7 +445,7 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 		PressedLeave: () => (call === null ? unchanged : left(...cue("left"))),
 		OpenedStage: () => (call === null ? unchanged : sampled({ ...model, isStageOpen: true })),
 		ClosedStage: () => sampled({ ...model, isStageOpen: false }),
-		ChangedDemand: ({ stats }) => sampled({ ...model, wantsStats: stats }),
+		ChangedDemand: ({ statsFor }) => sampled({ ...model, statsFor }),
 		ChangedPeerVolume: ({ peerId, volume }) =>
 			// Moving the slider is asking to hear them: it lifts a mute.
 			withPeerSetting(peerId, {
@@ -492,7 +498,11 @@ export const VoiceCall = Hazel.component({
 		collects: {
 			schema: VoiceCallReport,
 			onChange: (reports) =>
-				VoiceCallMessage.ChangedDemand({ stats: reports.some((report) => report.stats) }),
+				VoiceCallMessage.ChangedDemand({
+					statsFor: reports.flatMap((report) =>
+						report.statsFor === null ? [] : [report.statsFor],
+					),
+				}),
 		},
 	},
 	// A reload cannot bring a call back: its session is gone with the page.

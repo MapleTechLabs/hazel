@@ -1,14 +1,28 @@
 import { CurrentUser, withRemapDbErrors } from "@hazel/domain"
 import { LiveKitCredentials, RealtimeKitCredentials, VoiceRpcs } from "@hazel/domain/rpc"
-import type { ChannelId } from "@hazel/schema"
+import { ChannelId } from "@hazel/schema"
 import { Effect, Layer, Match, Option } from "effect"
+import { currentObject } from "../../lib/current-object"
 import { withAnnotatedScope, withPolicyUnauthorized } from "../../lib/policy-utils"
 import { ChannelViewers } from "../../services/channel-viewers"
 import { type VoiceParticipant, VoiceProviders } from "../../services/voice-providers"
 import { claimObjectMeta, readObjectMeta } from "../../worker/objects/meta"
 
-/** `_object_meta` key holding the channel's RealtimeKit meeting, created on its first join. */
+/** `_object_meta` key holding the conversation's RealtimeKit meeting, created on its first join. */
 const REALTIMEKIT_MEETING = "voice.realtimekitMeetingId"
+
+/**
+ * The channel whose call a join enters: the object's own channel. A Connect guest mount is the
+ * host channel seen from another org (same messages, same object), so its readers share the host's
+ * call on both providers, as they share its messages. Outside an object: the payload's channel.
+ */
+const callChannelOf = (channelId: ChannelId) =>
+	Effect.map(currentObject, (object) =>
+		Option.match(object, {
+			onNone: () => channelId,
+			onSome: ({ kind, id }) => (kind === "channel" ? ChannelId.make(id) : channelId),
+		}),
+	)
 
 /** The LiveKit room of a channel: one per channel, a thread its own. */
 const liveKitRoomOf = (channelId: ChannelId) => `hazel-${channelId}`
@@ -53,21 +67,22 @@ export const VoiceRpcLive = VoiceRpcs.toLayer(
 						),
 					)
 					const participant = participantOf(yield* CurrentUser.Context)
+					const callChannelId = yield* callChannelOf(channelId)
 					return yield* Match.value(provider).pipe(
 						Match.when("livekit", () =>
 							Effect.map(
-								providers.liveKitToken(liveKitRoomOf(channelId), participant),
+								providers.liveKitToken(liveKitRoomOf(callChannelId), participant),
 								({ url, token }) =>
 									new LiveKitCredentials({
 										url,
 										token,
-										roomName: liveKitRoomOf(channelId),
+										roomName: liveKitRoomOf(callChannelId),
 									}),
 							),
 						),
 						Match.when("realtimekit", () =>
 							Effect.gen(function* () {
-								const meetingId = yield* realtimeKitMeeting(channelId)
+								const meetingId = yield* realtimeKitMeeting(callChannelId)
 								const authToken = yield* providers.realtimeKitToken(meetingId, participant)
 								return new RealtimeKitCredentials({ authToken, meetingId })
 							}),

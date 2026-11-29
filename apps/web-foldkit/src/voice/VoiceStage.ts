@@ -232,7 +232,7 @@ export const VoiceStage = Hazel.component({
 	}),
 	message: VoiceStageMessage,
 	// The call itself samples while the view is open (`VoiceCall`'s `isStageOpen`).
-	reads: { voice: { owner: VoiceCall, report: () => ({ stats: false }) } },
+	reads: { voice: { owner: VoiceCall, report: () => ({ statsFor: null }) } },
 	restore: false,
 }).make({
 	init: () => ({ volumeFor: null, isDevicesOpen: false }),

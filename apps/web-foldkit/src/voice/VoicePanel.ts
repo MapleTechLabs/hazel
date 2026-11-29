@@ -23,9 +23,9 @@ import {
 import { type Call, PROVIDER_LABEL, VoiceCall, VoiceCallMessage } from "./VoiceCall"
 
 export const VoicePanelMessage = UiSchema.TaggedEnum({
-	PressedStatus: {},
+	PressedStatus: { session: Schema.Finite },
 	DismissedStats: {},
-	PressedDevices: {},
+	PressedDevices: { session: Schema.Finite },
 	DismissedDevices: {},
 	PressedStage: {},
 	PressedMute: {},
@@ -63,7 +63,7 @@ const statusPopover = (h: H, call: Call, isOpen: boolean) => {
 				.subtitle(signal.label)
 				.leading(h.icon.name(signal.name).tint(signal.tint))
 				.trailing(providerBadge(h, call))
-				.on("press", M.PressedStatus()),
+				.on("press", M.PressedStatus({ session: call.session })),
 		)
 		.on("dismiss", M.DismissedStats())
 		.children(
@@ -118,28 +118,31 @@ const VoicePanelProps = Schema.Struct({ layout: Schema.Literals(["panel", "bar"]
 export const VoicePanel = Hazel.component({
 	name: "VoicePanel",
 	props: VoicePanelProps,
-	model: Schema.Struct({ isStatsOpen: Schema.Boolean, isDevicesOpen: Schema.Boolean }),
+	// Each popover is open for one call (its session): when that call ends, it is closed for the next.
+	model: Schema.Struct({
+		statsFor: Schema.NullOr(Schema.Finite),
+		devicesFor: Schema.NullOr(Schema.Finite),
+	}),
 	message: VoicePanelMessage,
 	// The connection is read only while this panel shows its numbers.
-	reads: { voice: { owner: VoiceCall, report: (model) => ({ stats: model.isStatsOpen }) } },
+	reads: { voice: { owner: VoiceCall, report: (model) => ({ statsFor: model.statsFor }) } },
 	restore: false,
 }).make({
-	init: () => ({ isStatsOpen: false, isDevicesOpen: false }),
+	init: () => ({ statsFor: null, devicesFor: null }),
 	update: ($, message) =>
 		VoicePanelMessage.match(message, {
-			PressedStatus: () => $.evolve({ isStatsOpen: (isOpen) => !isOpen }),
-			DismissedStats: () => $.evolve({ isStatsOpen: () => false }),
-			PressedDevices: () => $.evolve({ isDevicesOpen: (isOpen) => !isOpen }),
-			DismissedDevices: () => $.evolve({ isDevicesOpen: () => false }),
+			PressedStatus: ({ session }) =>
+				$.evolve({ statsFor: (open) => (open === session ? null : session) }),
+			DismissedStats: () => $.evolve({ statsFor: () => null }),
+			PressedDevices: ({ session }) =>
+				$.evolve({ devicesFor: (open) => (open === session ? null : session) }),
+			DismissedDevices: () => $.evolve({ devicesFor: () => null }),
 			PressedStage: () => $.send(VoiceCall, VoiceCallMessage.OpenedStage()),
 			PressedMute: () => $.send(VoiceCall, VoiceCallMessage.PressedMute()),
 			PressedDeafen: () => $.send(VoiceCall, VoiceCallMessage.PressedDeafen()),
 			// The call ends, and with it whatever this panel had open.
 			PressedLeave: () =>
-				$.set({ isStatsOpen: false, isDevicesOpen: false }).send(
-					VoiceCall,
-					VoiceCallMessage.PressedLeave(),
-				),
+				$.set({ statsFor: null, devicesFor: null }).send(VoiceCall, VoiceCallMessage.PressedLeave()),
 			PressedSwitchProvider: () => $.send(VoiceCall, VoiceCallMessage.PressedSwitchProvider()),
 			PickedInput: ({ deviceId }) => $.send(VoiceCall, VoiceCallMessage.PickedInput({ deviceId })),
 			PickedOutput: ({ deviceId }) => $.send(VoiceCall, VoiceCallMessage.PickedOutput({ deviceId })),
@@ -182,7 +185,7 @@ export const VoicePanel = Hazel.component({
 		}
 		const pointer = { ...buttons, size: "small" as const }
 		return h.frame.surface("inset").children(
-			statusPopover(h, call, model.isStatsOpen),
+			statusPopover(h, call, model.statsFor === call.session),
 			h.stack
 				.key("channel")
 				.axis("horizontal")
@@ -203,11 +206,11 @@ export const VoicePanel = Hazel.component({
 					h.spacer,
 					...toggleButtons(h, pointer),
 					devicesPopover(h, {
-						isOpen: model.isDevicesOpen,
+						isOpen: model.devicesFor === call.session,
 						inputId: voice.inputId,
 						outputId: voice.outputId,
 						size: "small",
-						onPress: M.PressedDevices(),
+						onPress: M.PressedDevices({ session: call.session }),
 						onDismiss: M.DismissedDevices(),
 						onPickInput: (deviceId) => M.PickedInput({ deviceId }),
 						onPickOutput: (deviceId) => M.PickedOutput({ deviceId }),

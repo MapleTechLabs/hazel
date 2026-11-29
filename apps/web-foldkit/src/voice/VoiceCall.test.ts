@@ -83,6 +83,8 @@ const cue = (name: Parameters<typeof PlayVoiceCue.make>[0]["cue"]) =>
 const SYNCED: ReadonlyArray<VoiceControl> = [
 	{ _tag: "SetDeafened", deafened: false },
 	{ _tag: "SetMuted", muted: false },
+	{ _tag: "SetInputDevice", deviceId: null },
+	{ _tag: "SetOutputDevice", deviceId: null },
 	{ _tag: "SetSampling", enabled: false },
 ]
 
@@ -210,6 +212,8 @@ describe("switching provider", () => {
 				controls(
 					{ _tag: "SetDeafened", deafened: false },
 					{ _tag: "SetMuted", muted: true },
+					{ _tag: "SetInputDevice", deviceId: null },
+					{ _tag: "SetOutputDevice", deviceId: null },
 					{ _tag: "SetPeerVolume", peerId: "grace", volume: 1.5 },
 					{ _tag: "SetSampling", enabled: false },
 				),
@@ -330,7 +334,7 @@ describe("the connection's numbers", () => {
 	test("are read only while someone shows them, and forgotten after", () => {
 		const watching: ReadonlyArray<Step> = [
 			...connected,
-			on(M.ChangedDemand({ stats: true })),
+			on(M.ChangedDemand({ statsFor: [1] })),
 			sent({ _tag: "SetSampling", enabled: true }),
 			heard,
 			event(1, { _tag: "SampledStats", stats: reading }),
@@ -338,7 +342,7 @@ describe("the connection's numbers", () => {
 		expect(run(watching).call?.stats).toEqual(reading)
 		const closed = run([
 			...watching,
-			on(M.ChangedDemand({ stats: false })),
+			on(M.ChangedDemand({ statsFor: [] })),
 			sent({ _tag: "SetSampling", enabled: false }),
 		])
 		expect(closed.call?.stats).toBeNull()
@@ -350,12 +354,17 @@ describe("the connection's numbers", () => {
 			on(M.OpenedStage()),
 			sent({ _tag: "SetSampling", enabled: true }),
 			heard,
-			on(M.ChangedDemand({ stats: true })),
+			on(M.ChangedDemand({ statsFor: [1] })),
 			on(M.ClosedStage()),
 			quiet,
-			on(M.ChangedDemand({ stats: false })),
+			on(M.ChangedDemand({ statsFor: [] })),
 			sent({ _tag: "SetSampling", enabled: false }),
 		])
+	})
+
+	test("a popover left open on an earlier call does not sample the next one", () => {
+		const model = run([...connected, on(M.ChangedDemand({ statsFor: [0] })), quiet])
+		expect(model.call?.stats).toBeNull()
 	})
 
 	test("a reading that lands after the last watcher left is dropped", () => {
@@ -374,6 +383,25 @@ describe("devices", () => {
 			sent({ _tag: "SetOutputDevice", deviceId: null }),
 		])
 		expect(model).toMatchObject({ inputId: "mic-2", outputId: null })
+	})
+	test("a pick made while joining reaches the session once it connects", () => {
+		run([
+			...joining,
+			// Not sent: no session runs yet.
+			on(M.PickedInput({ deviceId: "mic-2" })),
+			answered(FetchVoiceCredentials, M.SucceededCredentials({ session: 1, credentials })),
+			on(M.ReceivedEvent({ session: 1, event: { _tag: "Connected", peers: [ada, grace] } })),
+			issued(
+				controls(
+					{ _tag: "SetDeafened", deafened: false },
+					{ _tag: "SetMuted", muted: false },
+					{ _tag: "SetInputDevice", deviceId: "mic-2" },
+					{ _tag: "SetOutputDevice", deviceId: null },
+					{ _tag: "SetSampling", enabled: false },
+				),
+				cue("joined"),
+			),
+		])
 	})
 })
 
