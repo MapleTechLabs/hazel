@@ -68,7 +68,7 @@ export const orgSourcesSettled = (
 	deps: Pick<SyncManagerDeps, "userOrganizations" | "connectConversations" | "orgSources"> & {
 		/** The user's organizations again, for their status (an empty one becomes ready silently). */
 		readonly userOrganizationsStatus: Pick<Collection<any, any>, "on">
-		readonly hub: Pick<SyncHub, "connectionOf" | "subscribeStatus">
+		readonly hub: Pick<SyncHub, "isSettled" | "subscribeStatus">
 	},
 ): EmptyHold => ({
 	isSettled: () => {
@@ -78,7 +78,7 @@ export const orgSourcesSettled = (
 			expected !== undefined &&
 			current !== undefined &&
 			sameSources(current, expected) &&
-			current.every((source) => deps.hub.connectionOf(source)?.isSettled === true)
+			deps.hub.isSettled(current)
 		)
 	},
 	subscribe: (onChange) => {

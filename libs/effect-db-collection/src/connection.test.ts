@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SyncConnection, type SyncConnectionOptions } from "./connection"
-import { SyncSourceForbiddenError, TxIdTimeoutError } from "./errors"
+import {
+	SyncConnectionClosedError,
+	SyncSourceForbiddenError,
+	SyncSourceNotFoundError,
+	TxIdTimeoutError,
+} from "./errors"
 import { fakeSockets } from "./testing/fake-websocket"
 
 const silent = () => {}
@@ -341,5 +346,114 @@ describe("SyncConnection", () => {
 		next.snapshot(3, { channels: [{ id: "c1" }] })
 		expect(runs).toHaveLength(1)
 		expect(runs[0]).toMatchObject({ source: "org:a", reset: true, seq: 3 })
+	})
+
+	it("moves through one phase at a time: Idle, AwaitingToken, Open, Backoff, Open, Refused, Released", async () => {
+		const sockets = fakeSockets()
+		let releaseToken: (token: string) => void = () => {}
+		const connection = new SyncConnection({
+			kind: "org",
+			id: "a",
+			baseUrl: "https://sync.test",
+			getToken: () => new Promise((resolve) => void (releaseToken = resolve)),
+			WebSocket: sockets.WebSocket,
+			backoff: { initialDelayMs: 1000, maxDelayMs: 30_000, multiplier: 2, jitter: false },
+			log: silent,
+		})
+		expect(connection.phaseTag).toBe("Idle")
+		connection.start()
+		expect(connection.phaseTag).toBe("AwaitingToken")
+		releaseToken("t1")
+		await flush()
+		expect(connection.phaseTag).toBe("Open")
+		sockets.latest("/sync/org/a")!.serverClose(1006)
+		expect(connection.phaseTag).toBe("Backoff")
+		await vi.advanceTimersByTimeAsync(1000)
+		releaseToken("t2")
+		await flush()
+		expect(connection.phaseTag).toBe("Open")
+		sockets.latest("/sync/org/a")!.serverClose(4003)
+		expect(connection.phaseTag).toBe("Refused")
+		connection.close()
+		expect(connection.phaseTag).toBe("Released")
+	})
+
+	it("drops a token read the connection moved on from (resync while awaiting it)", async () => {
+		const sockets = fakeSockets()
+		const reads: Array<(token: string) => void> = []
+		const connection = new SyncConnection({
+			kind: "org",
+			id: "a",
+			baseUrl: "https://sync.test",
+			getToken: () => new Promise((resolve) => void reads.push(resolve)),
+			WebSocket: sockets.WebSocket,
+			log: silent,
+		})
+		connection.start()
+		connection.resync()
+		expect(reads).toHaveLength(2)
+		reads[0]!("stale")
+		await flush()
+		expect(sockets.count("/sync/org/a")).toBe(0)
+		reads[1]!("fresh")
+		await flush()
+		expect(sockets.count("/sync/org/a")).toBe(1)
+		expect(sockets.latest("/sync/org/a")!.protocols).toEqual(["hazel.v1", "fresh"])
+	})
+
+	it("tells refused from released: a refusal keeps its error and can be asked again, a release cannot", async () => {
+		const { sockets, connection } = setup()
+		await flush()
+		sockets.latest("/sync/org/a")!.serverClose(4004)
+		expect(connection.phaseTag).toBe("Refused")
+		await expect(connection.awaitSeq(3, 1000)).rejects.toBeInstanceOf(SyncSourceNotFoundError)
+
+		// Asked again in place: it reopens.
+		connection.reask()
+		await flush()
+		expect(sockets.count("/sync/org/a")).toBe(2)
+		expect(connection.error).toBeUndefined()
+		sockets.latest("/sync/org/a")!.snapshot(1, {})
+		expect(connection.status.state).toBe("ready")
+
+		// Released: nothing reopens it, and waits fail as closed, not refused.
+		connection.close()
+		expect(connection.phaseTag).toBe("Released")
+		expect(connection.status.state).toBe("closed")
+		connection.reask()
+		connection.retryNow()
+		connection.resync()
+		connection.start()
+		await vi.advanceTimersByTimeAsync(60_000)
+		expect(sockets.count("/sync/org/a")).toBe(2)
+		await expect(connection.awaitSeq(9, 1000)).rejects.toBeInstanceOf(SyncConnectionClosedError)
+	})
+
+	it("closing a refused connection keeps its terminal status and error", async () => {
+		const { sockets, connection } = setup()
+		await flush()
+		sockets.latest("/sync/org/a")!.serverClose(4003)
+		connection.close()
+		expect(connection.phaseTag).toBe("Released")
+		expect(connection.status).toMatchObject({ state: "error", terminal: true })
+		expect(connection.error).toBeInstanceOf(SyncSourceForbiddenError)
+		expect(connection.isSettled).toBe(true)
+		await expect(connection.whenDelivered()).resolves.toBeInstanceOf(SyncSourceForbiddenError)
+	})
+
+	it("retryNow skips only a backoff wait", async () => {
+		const { sockets, connection } = setup()
+		await flush()
+		sockets.latest("/sync/org/a")!.open()
+		connection.retryNow()
+		await flush()
+		expect(sockets.count("/sync/org/a")).toBe(1)
+		sockets.latest("/sync/org/a")!.serverClose(1006)
+		connection.retryNow()
+		await flush()
+		expect(sockets.count("/sync/org/a")).toBe(2)
+		// The skipped backoff timer does not open a third socket.
+		await vi.advanceTimersByTimeAsync(5000)
+		expect(sockets.count("/sync/org/a")).toBe(2)
 	})
 })
