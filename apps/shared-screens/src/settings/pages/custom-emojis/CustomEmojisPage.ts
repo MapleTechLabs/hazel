@@ -14,7 +14,7 @@ import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import * as Confirm from "../../../components/ConfirmAction"
-import { formatDistanceToNow } from "../../../lib/format-distance"
+import { relativeTimeText } from "../../../lib/relative-time"
 import {
 	CommonReason,
 	copyOf,
@@ -456,15 +456,7 @@ const emojiRow = (h: H, emoji: Emoji, isAdmin: boolean, nowMs: number) =>
 			.children(h.image.src(emoji.imageUrl).alt(emoji.name).width(32).height(32)),
 		h.tableCell.column("shortcode").children(h.text.strong().children(`:${emoji.name}:`)),
 		h.tableCell.column("creator").children(h.text.tone("muted").children(emoji.creatorName)),
-		h.tableCell
-			.column("added")
-			.children(
-				h.text
-					.tone("muted")
-					.children(
-						emoji.createdAtMs === null ? "—" : formatDistanceToNow(emoji.createdAtMs, nowMs),
-					),
-			),
+		h.tableCell.column("added").children(relativeTimeText(h, emoji.createdAtMs, nowMs)),
 		h.tableCell.column("actions").children(
 			isAdmin
 				? h.button

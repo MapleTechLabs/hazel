@@ -316,8 +316,8 @@ export const screens: Registry = {
 	ChannelSettingsConnect: {
 		title: "Connect",
 		framed: true,
-		screen: (h, { key, route, session }) =>
-			ConnectPage(h, { key, props: { channelId: route.channelId, session } }),
+		screen: (h, { key, route, session, nowMs }) =>
+			ConnectPage(h, { key, props: { channelId: route.channelId, session, nowMs } }),
 	},
 	// A channel's files (the web's Files tab), and All media with its own bar and back.
 	ChatFiles: {
@@ -368,7 +368,7 @@ export const screens: Registry = {
 	SettingsInvitations: {
 		title: "Invitations",
 		framed: true,
-		screen: (h, { key, session }) => InvitationsPage(h, { key, props: { session } }),
+		screen: (h, { key, session, nowMs }) => InvitationsPage(h, { key, props: { session, nowMs } }),
 	},
 	// My settings (`my-settings/pages`). Appearance and Notifications need the app's theme and sounds,
 	// which the phone does not keep yet; Keybinds and Desktop are desktop only.
@@ -418,7 +418,7 @@ export const screens: Registry = {
 	SettingsConnectInvites: {
 		title: "Connect invites",
 		framed: true,
-		screen: (h, { key, session }) => ConnectInvitesPage(h, { key, props: { session } }),
+		screen: (h, { key, session, nowMs }) => ConnectInvitesPage(h, { key, props: { session, nowMs } }),
 	},
 	// Chat sync stays a titled fallback: its migration wizard sits in a `dialog`, whose children erase
 	// their requirements (`any`), so the phone's services could not be checked against the page.

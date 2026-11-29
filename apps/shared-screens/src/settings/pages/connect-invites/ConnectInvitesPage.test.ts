@@ -63,11 +63,12 @@ const byProp = (tag: string, name: string, value: unknown): Locator.Locator => (
 const button = (label: string) => byProp("button", "label", label)
 const listKey = (version: number) => `list:"${organizationId}","${version}"`
 
-const start = () => Scene.start(ConnectInvitesPageNoDeps, { session }).subscription(listKey(0), listed(0))
+const start = () =>
+	Scene.start(ConnectInvitesPageNoDeps, { session, nowMs: 0 }).subscription(listKey(0), listed(0))
 
 describe("connect invites settings page", () => {
 	test("loads, then lists pending invites first with a count", () => {
-		Scene.start(ConnectInvitesPageNoDeps, { session })
+		Scene.start(ConnectInvitesPageNoDeps, { session, nowMs: 0 })
 			.expect(byProp("progress", "label", "Loading invitations..."))
 			.toExist()
 		const s = start()
@@ -78,7 +79,7 @@ describe("connect invites settings page", () => {
 	})
 
 	test("a failed first load says why and retries", () => {
-		Scene.start(ConnectInvitesPageNoDeps, { session })
+		Scene.start(ConnectInvitesPageNoDeps, { session, nowMs: 0 })
 			.subscription(
 				listKey(0),
 				ConnectInvitesMessage.FailedListInvites({ version: 0, reason: "Offline" }),

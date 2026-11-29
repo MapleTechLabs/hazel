@@ -26,7 +26,7 @@ const invitation = (n: number, emailAddress: string): Invitation => ({
 
 const INVITATIONS = [invitation(1, "linus@hazel.test"), invitation(2, "barbara@hazel.test")]
 
-const start = () => Scene.start(InvitationsPageNoDeps, { session: sessionAs("owner") })
+const start = () => Scene.start(InvitationsPageNoDeps, { session: sessionAs("owner"), nowMs: 0 })
 const row = (email: string) => byProp("tableRow", "title", email)
 
 describe("invitations settings", () => {

@@ -195,10 +195,10 @@ describe("lane W8 (table) on the web host", () => {
 			expect(mrr!.dataset.align).toBe("end")
 			const root = dom.querySelector<HTMLElement>('[data-hz="table"]')!
 			expect(root.style.getPropertyValue("--hz-table-columns")).toBe(
-				"min-content minmax(calc(var(--hz-space-10) * 4), 1fr) min-content min-content",
+				"min-content minmax(calc(var(--hz-space-10) * 4), 1fr) minmax(min-content, var(--hz-space-24)) minmax(min-content, calc(var(--hz-space-8) * 4))",
 			)
 			expect(root.style.getPropertyValue("--hz-table-columns-compact")).toBe(
-				"min-content minmax(calc(var(--hz-space-10) * 4), 1fr) min-content",
+				"min-content minmax(calc(var(--hz-space-10) * 4), 1fr) minmax(min-content, calc(var(--hz-space-8) * 4))",
 			)
 		}))
 

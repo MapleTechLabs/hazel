@@ -39,7 +39,7 @@ const invite = (n: number, status: string): Invite => ({
 	createdAtMs: 0,
 })
 
-const start = () => Scene.start(ConnectPageNoDeps, { channelId, session: session() })
+const start = () => Scene.start(ConnectPageNoDeps, { channelId, session: session(), nowMs: 0 })
 
 describe("channel settings connect", () => {
 	test("with nothing shared and no invitations it offers to share", () => {

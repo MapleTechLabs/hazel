@@ -12,6 +12,7 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { DateTime, Effect, Layer, Schema } from "effect"
 import { OpenModal, ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
+import { relativeTimeText } from "../../../lib/relative-time"
 import { CommonReason, copyOf, errorToast, reasonOf, successToast } from "../../../modals/feedback"
 import { asyncListBody } from "../../shared/async-list"
 import { settingsCard, settingsColumn } from "../../shared/card"
@@ -37,7 +38,7 @@ export const InvitationsMessage = UiSchema.TaggedEnum({
 })
 export type InvitationsMessage = typeof InvitationsMessage.Type
 
-export const InvitationsProps = Schema.Struct({ session: Session })
+export const InvitationsProps = Schema.Struct({ session: Session, nowMs: Schema.Finite })
 export type InvitationsProps = typeof InvitationsProps.Type
 
 export const InvitationsModel = Schema.Struct({ revokingId: Schema.NullOr(InvitationId) })
@@ -106,9 +107,6 @@ export class RevokeInvitation extends Command.Service<RevokeInvitation>()("hazel
 		}),
 	)
 }
-
-const formatSent = (createdAtMs: number) =>
-	new Date(createdAtMs).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
 
 const roleLabel = (role: InvitationRole) => (role === "admin" ? "Admin" : "Member")
 
@@ -183,7 +181,7 @@ const invitationRow = (h: H, invitation: Invitation, revokingId: InvitationId | 
 			cell("role", h.text.role("label").tone("muted").children(roleLabel(invitation.role))),
 			// HAZEL-GAP(p4-badge-dot): today's Pending badge leads with a warning dot.
 			cell("status", h.stack.axis("horizontal").children(h.badge.label("Pending").tone("warning"))),
-			cell("sent", h.text.role("label").tone("muted").children(formatSent(invitation.createdAtMs))),
+			cell("sent", relativeTimeText(h, invitation.createdAtMs, h.props.nowMs)),
 			cell("actions", rowActions(h, invitation, revokingId === invitation.id)),
 		)
 }

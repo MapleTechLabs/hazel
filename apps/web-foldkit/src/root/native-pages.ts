@@ -706,12 +706,13 @@ const nativePages: Registry = {
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
 	),
-	ChannelSettingsConnect: sectionGutter<"ChannelSettingsConnect">((h, { route, session, fallback }) =>
-		ChannelSettingsConnectPage(h, {
-			key: route.channelId,
-			props: { channelId: route.channelId, session },
-			fallback: (result) => fallback(result._tag === "Failure"),
-		}),
+	ChannelSettingsConnect: sectionGutter<"ChannelSettingsConnect">(
+		(h, { route, session, nowMs, fallback }) =>
+			ChannelSettingsConnectPage(h, {
+				key: route.channelId,
+				props: { channelId: route.channelId, session, nowMs },
+				fallback: (result) => fallback(result._tag === "Failure"),
+			}),
 	),
 	Profile: (h, { route, session, fallback }) =>
 		ProfilePage(h, {
@@ -925,10 +926,10 @@ const nativePages: Registry = {
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
 	),
-	SettingsInvitations: settingsColumn<"SettingsInvitations">((h, { route, session, fallback }) =>
+	SettingsInvitations: settingsColumn<"SettingsInvitations">((h, { route, session, nowMs, fallback }) =>
 		SettingsInvitationsPage(h, {
 			key: route.orgSlug,
-			props: { session },
+			props: { session, nowMs },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
 	),
@@ -1059,10 +1060,10 @@ const nativePages: Registry = {
 			props: { session, nowMs },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
-	SettingsConnectInvites: (h, { route, session, fallback }) =>
+	SettingsConnectInvites: (h, { route, session, nowMs, fallback }) =>
 		SettingsConnectInvitesPage(h, {
 			key: route.orgSlug,
-			props: { session },
+			props: { session, nowMs },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
 	SettingsIntegrationsYourApps: (h, { route, session, fallback }) =>
