@@ -735,6 +735,8 @@ const COLUMNS = (tab: Tab): ReadonlyArray<Content.TableColumn> => [
 		label: tab === "closed" ? "Closed" : tab === "filtered" ? "Filed" : "Waiting",
 		align: "end",
 		width: "auto",
+		// On a phone the SLA chip under the title says how long it has waited.
+		optional: true,
 	},
 	{ key: "assignee", label: "", width: "auto" },
 ]

@@ -992,16 +992,24 @@ const emailSection = (h: H, inboxes: ReadonlyArray<EmailInbox>, channels: Readon
 				.align("start")
 				.density("regular")
 				.inset("page")
+				// On a phone, Add inbox drops under the description.
+				.wrap()
 				.children(
-					h.iconTile.name("envelope"),
 					h.stack
-						.density("tight")
+						.axis("horizontal")
+						.align("start")
+						.density("regular")
 						.children(
-							h.heading.level("2").children("Email"),
-							h.text
-								.tone("muted")
+							h.iconTile.name("envelope"),
+							h.stack
+								.density("tight")
 								.children(
-									"Forward your support address to a Hazel channel. Each email becomes a thread; replies in the thread go back as email.",
+									h.heading.level("2").children("Email"),
+									h.text
+										.tone("muted")
+										.children(
+											"Forward your support address to a Hazel channel. Each email becomes a thread; replies in the thread go back as email.",
+										),
 								),
 						),
 					h.spacer,

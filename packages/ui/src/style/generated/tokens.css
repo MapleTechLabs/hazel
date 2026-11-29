@@ -7036,12 +7036,22 @@
 	display: contents;
 }
 
+[data-hz="section"][data-style="tree"] {
+	padding-block: var(--hz-space-2);
+}
+
 [data-hz="section"][data-style="tree"] > [data-hz-part="title"] {
 	color: var(--hz-color-muted-fg);
 	padding-inline: var(--hz-space-0);
 	padding-inline-start: var(--hz-space-2_5);
 	margin-bottom: var(--hz-space-0);
 	line-height: var(--hz-space-5);
+}
+
+@media (width >= 40rem) {
+	[data-hz="section"][data-style="tree"] {
+		padding-block: var(--hz-space-4);
+	}
 }
 
 [data-hz="section"][data-style="list"] {

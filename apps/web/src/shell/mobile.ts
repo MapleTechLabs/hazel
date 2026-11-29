@@ -57,6 +57,12 @@ export const mobileChromeOf = (route: AppRoute): MobileChrome => {
 			hasTabBar: true,
 			topBar: { _tag: "Back", title: "Members", href: hrefOf(AppRoute.ChatIndex({ orgSlug })) },
 		}
+	// A member's profile has no bar of its own: it leads back to Members, the list that opens it.
+	if (route._tag === "Profile")
+		return {
+			hasTabBar: true,
+			topBar: { _tag: "Back", title: "Profile", href: hrefOf(AppRoute.OrgHome({ orgSlug })) },
+		}
 	if (section === "Chat") return { hasTabBar: true, topBar: null }
 	return { hasTabBar: true, topBar: { _tag: "Section", title: sectionTitleOf(route, section) } }
 }

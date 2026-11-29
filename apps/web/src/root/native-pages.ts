@@ -676,14 +676,19 @@ const webPages = (h: H, inputs: NativeInputs): PageTable<Content | null> => {
 		Marketplace: ({ key, props }) => MarketplacePage(h, { key, props, fallback }),
 		YourApps: ({ key, props }) => YourAppsPage(h, { key, props, fallback }),
 		Integration: ({ key, props }) => IntegrationPage(h, { key, props, fallback }),
-		Appearance: ({ key, props }) => MySettingsAppearancePage(h, { key, props, fallback }),
-		NotificationSettings: ({ key, props }) => MySettingsNotificationsPage(h, { key, props, fallback }),
+		Appearance: ({ key, props }) =>
+			sectionGutter(h, MySettingsAppearancePage(h, { key, props, fallback })),
+		NotificationSettings: ({ key, props }) =>
+			sectionGutter(h, MySettingsNotificationsPage(h, { key, props, fallback })),
 		DesktopSettings: ({ key }) =>
-			MySettingsDesktopPage(h, {
-				key,
-				props: { hasAutostart: isDesktop, hasUpdates: hasUpdater, update: inputs.desktopUpdate },
-				fallback,
-			}),
+			sectionGutter(
+				h,
+				MySettingsDesktopPage(h, {
+					key,
+					props: { hasAutostart: isDesktop, hasUpdates: hasUpdater, update: inputs.desktopUpdate },
+					fallback,
+				}),
+			),
 		Keybinds: ({ key }) =>
 			sectionGutter(
 				h,

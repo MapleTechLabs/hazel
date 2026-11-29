@@ -92,7 +92,7 @@ export const SIGNAL_COLUMNS: ReadonlyArray<Content.TableColumn> = [
 	{ key: "account", label: "Account", width: "wide", sortable: true },
 	{ key: "signal", label: "Signal and reason", width: "fill", sortable: true },
 	{ key: "evidence", label: "Evidence", align: "end", width: "regular", optional: true },
-	{ key: "severity", label: "Severity", width: "narrow", sortable: true },
+	{ key: "severity", label: "Severity", width: "narrow", sortable: true, optional: true },
 	{ key: "age", label: "Age", align: "end", width: "auto", sortable: true, optional: true },
 	{ key: "assignee", label: "", width: "auto", optional: true },
 ]

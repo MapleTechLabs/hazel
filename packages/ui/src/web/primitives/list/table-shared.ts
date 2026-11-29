@@ -88,7 +88,8 @@ ${T} ${CELL}:not([data-align="end"]) > [data-hz="badge"] { justify-self: start; 
 /* Not stretched, a child still stays inside its cell: a long value truncates rather than spills over. */
 ${T} ${COLUMN_CELL}[data-align="end"] > *, ${T} ${CELL} > [data-hz="badge"] { max-inline-size: 100%; }
 /* \`frame\` (\`table-frame\`): a card clips its rows to its corners; a band keeps only the hairlines above and below. */
-${T}[data-frame="card"] { overflow: hidden; }
+/* It still scrolls sideways: a row wider than a phone is reached, not cut off at the card's edge. */
+${T}[data-frame="card"] { overflow-x: auto; overflow-y: hidden; }
 ${T}[data-frame="band"] { border-block: 1px solid var(--hz-color-border); }
 ${T} ${COLUMN_CELL}[data-width="fill"] { grid-template-columns: minmax(0, 1fr); }
 ${T} ${COLUMN_CELL}[data-width="fill"] > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -163,7 +164,7 @@ const fixedOrContent = (width: string) => {
 }
 
 /**
- * The grid's column tracks. With a `fill` column (the rest, down to w-40) a `narrow`, `regular` or
+ * The grid's column tracks. With a `fill` column (the rest, down to w-40, w-24 on compact) a `narrow`, `regular` or
  * `wide` column grows to its width (w-24, w-32, w-44) when the row has room and gives way to its
  * content's narrowest only when it has not, so a short value ("3 hours ago", "Nov 29, 2026") stays on
  * one line instead of wrapping word by word; on compact, where the `fill` column needs every pixel,
@@ -176,7 +177,9 @@ export const columnTracks = (columns: ReadonlyArray<ColumnLayout>, selectable: b
 	const fills = shown.some((column) => column.width === "fill")
 	const tracks = shown.map((column) =>
 		column.width === "fill"
-			? "minmax(calc(var(--hz-space-10) * 4), 1fr)"
+			? compact
+				? "minmax(var(--hz-space-24), 1fr)"
+				: "minmax(calc(var(--hz-space-10) * 4), 1fr)"
 			: fills
 				? compact
 					? "min-content"
