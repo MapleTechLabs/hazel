@@ -21,8 +21,18 @@ final class AppRuntime {
 
     init(shell: ShellCommands) {
         host = TreeHost(engine: engine)
-        // The first batch on screen: the shell's first drawn frame follows it.
-        host.onApplied = { _, _, _, _ in LaunchMarks.mark("applied") }
+        // The first batch on screen, and what the launch's first batches cost: the hop to the main
+        // thread waits until UIKit has finished launching.
+        host.onApplied = { batch, trace, started, done in
+            LaunchMarks.mark("applied")
+            guard batch.seq <= 3 else { return }
+            let ms = { (seconds: CFTimeInterval) in String(format: "%.1f", seconds * 1000) }
+            AppRuntime.log.log("""
+            [launch] batch \(batch.seq) \(trace.kind, privacy: .public) ops=\(batch.ops.count) bytes=\(trace.bytes) \
+            decode=\(ms(trace.decoded - trace.posted), privacy: .public) \
+            hop=\(ms(started - trace.decoded), privacy: .public) apply=\(ms(done - started), privacy: .public)
+            """)
+        }
         let engine = self.engine
         let server = AppServer.current
         let installed = self.installed

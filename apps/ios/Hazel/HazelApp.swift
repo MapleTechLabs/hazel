@@ -10,7 +10,9 @@ struct HazelApp: App {
     @State private var model: AppModel
 
     init() {
+        LaunchMarks.mark("appInit")
         Inter.register()
+        LaunchMarks.mark("fonts")
         let model = MainActor.assumeIsolated {
             KeyboardState.start()
             let model = AppModel()
@@ -98,6 +100,7 @@ struct AppRoot: View {
         })
         .id(ObjectIdentifier(model.runtime))
         .task(id: ObjectIdentifier(model.runtime)) { model.runtime.start() }
+        .onAppear { LaunchMarks.mark("appear") }
     }
 }
 
