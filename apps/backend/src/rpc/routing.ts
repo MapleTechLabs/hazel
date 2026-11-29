@@ -210,6 +210,7 @@ export const routes: RouteTable = {
 	"messageReaction.update": channelHint("messageReaction.update"),
 	"messageReaction.delete": channelHint("messageReaction.delete"),
 	"typingIndicator.create": byChannel,
+	"voice.join": byChannel,
 	"typingIndicator.update": channelHint("typingIndicator.update"),
 	"typingIndicator.delete": channelHint("typingIndicator.delete"),
 	"pinnedMessage.create": byChannel,

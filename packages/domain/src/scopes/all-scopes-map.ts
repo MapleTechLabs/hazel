@@ -27,6 +27,7 @@ import {
 	UserGroupRpcs,
 	UserPresenceStatusRpcs,
 	UserRpcs,
+	VoiceRpcs,
 } from "../rpc"
 import { mergeScopeMaps, scopeMapFromRpcGroup } from "./scope-map"
 import type { ScopeMap } from "./scope-map"
@@ -64,4 +65,5 @@ export const RPC_SCOPE_MAP: ScopeMap = mergeScopeMaps(
 	scopeMapFromRpcGroup(IntegrationRequestRpcs.requests),
 	scopeMapFromRpcGroup(ChatSyncRpcs.requests),
 	scopeMapFromRpcGroup(AssistantRpcs.requests),
+	scopeMapFromRpcGroup(VoiceRpcs.requests),
 )

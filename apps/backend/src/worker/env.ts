@@ -130,6 +130,15 @@ export const apiEnv = (stack: HazelStackContext) => {
 		// Thread naming (services/thread-namer.ts) and support triage (services/decisions.ts); unset
 		// disables both.
 		optionalSecret("OPENROUTER_API_KEY"),
+		// Voice calls (services/voice-providers.ts): LiveKit and Cloudflare RealtimeKit, side by side
+		// while their quality is compared; a provider with a key unset answers "not configured".
+		optionalPlain("LIVEKIT_URL"),
+		optionalPlain("LIVEKIT_API_KEY"),
+		optionalSecret("LIVEKIT_API_SECRET"),
+		optionalPlain("REALTIMEKIT_ACCOUNT_ID"),
+		optionalPlain("REALTIMEKIT_APP_ID"),
+		optionalSecret("REALTIMEKIT_API_TOKEN"),
+		optionalPlain("REALTIMEKIT_PRESET"),
 		// iOS push (services/apns.ts): an APNs auth key (.p8); any one unset disables push.
 		optionalSecret("APNS_KEY_ID"),
 		optionalSecret("APNS_TEAM_ID"),

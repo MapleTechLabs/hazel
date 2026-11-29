@@ -25,6 +25,7 @@ import { clientData } from "~/db/client"
 import { type AppRoute, organizationRoute } from "../route"
 import { publish } from "./bus"
 import { persistDismissedHint } from "./hints"
+import { VoiceCall, voiceCallLayer } from "../voice/VoiceCall"
 
 /** A push of `route` on the shell's Router, from a screen's host callback. */
 const pushOn = (router: Router.Router) => (route: AppRoute) => {
@@ -93,3 +94,6 @@ export const ShellChannelSettingsHeader = Component.provide(
 	ChannelSettingsHeader,
 	Layer.succeed(ClientData, clientData),
 )
+
+/** The voice call's bar (`voice/VoiceCall.ts`), on the app's RPC client. */
+export const ShellVoiceCall = Component.provide(VoiceCall, voiceCallLayer)

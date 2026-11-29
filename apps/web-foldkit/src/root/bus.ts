@@ -11,6 +11,8 @@ export type BusEvent =
 	| { readonly _tag: "AppRequest"; readonly request: AppRequest }
 	/** Activity's sidebar: every unread notification read. */
 	| { readonly _tag: "MarkAllRead" }
+	/** The voice bar's mic switch, for the connected call (`voice/engine.ts`). */
+	| { readonly _tag: "VoiceControl"; readonly muted: boolean }
 
 const listeners = new Set<(event: BusEvent) => void>()
 

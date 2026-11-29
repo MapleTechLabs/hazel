@@ -11,7 +11,7 @@ import { ClientData, HazelRpc } from "@hazel/client-data"
 import { ChannelId, ChannelMemberId, type MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Clock, Effect, Layer, Match, Option, Schema, Stream } from "effect"
-import { Navigate, ShowToast } from "../../app/requests"
+import { JoinVoice, Navigate, ShowToast } from "../../app/requests"
 import { isDmType } from "../../channel-sidebar/model"
 import { PinnedMessages, pinnedMessagesLayer } from "../pins/PinnedMessages"
 import { CustomerCard, CustomerGlance } from "./CustomerCard"
@@ -63,6 +63,7 @@ export const ChannelHeaderMessage = UiSchema.TaggedEnum({
 	PressedFollowThread: {},
 	SucceededFollowThread: {},
 	FailedFollowThread: {},
+	SelectedVoiceEntry: { id: Schema.String },
 })
 export type ChannelHeaderMessage = typeof ChannelHeaderMessage.Type
 
@@ -180,6 +181,17 @@ export class FollowThread extends Command.Service<FollowThread>()("hazel/chat/he
 	)
 }
 
+/** The Voice menu: one entry per provider while the two are compared. */
+const VOICE_ENTRIES = [
+	{
+		title: "Join voice",
+		entries: [
+			{ id: "livekit", label: "Join with LiveKit", icon: "phone" as const },
+			{ id: "realtimekit", label: "Join with RealtimeKit", icon: "phone" as const },
+		],
+	},
+]
+
 const toast = (intent: "success" | "error", title: string, description: string | null = null) =>
 	ShowToast.make({ toast: { intent, title, description } })
 
@@ -268,6 +280,10 @@ export const ChannelHeader = Hazel.component({
 				: $.model,
 		SucceededFollowThread: ($) => $.run(toast("success", "Following thread")),
 		FailedFollowThread: ($) => $.run(toast("error", "Couldn't follow the thread")),
+		SelectedVoiceEntry: ($, { id }) =>
+			id === "livekit" || id === "realtimekit"
+				? $.run(JoinVoice.make({ channelId: $.props.channelId, provider: id }))
+				: $.model,
 	},
 	subscriptions: ({ props, model }) => {
 		const partner =
@@ -386,12 +402,19 @@ export const ChannelHeader = Hazel.component({
 						.size("small")
 						.on("press", ChannelHeaderMessage.PressedFollowThread())
 				: undefined
+		const voice = h.menu
+			.key("voice")
+			.label("Voice")
+			.entries(VOICE_ENTRIES)
+			.trigger(h.button.label("Voice").icon("phone").iconOnly().variant("ghost").size("small"))
+			.on("select", ({ id }) => ChannelHeaderMessage.SelectedVoiceEntry({ id }))
 		const toolbar =
 			channel === null
 				? []
 				: !isMember
 					? [follow]
 					: [
+							voice,
 							unhide,
 							bell(current, channel.type),
 							PinnedMessages(h, { key: channel.id, props: { channelId: channel.id } }),

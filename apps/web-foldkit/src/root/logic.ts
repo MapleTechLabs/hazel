@@ -500,6 +500,8 @@ export const appRequest = (request: AppRequest): Step =>
 		RefreshCurrentUser: ({ toast }) => combine([showToastIf(toast), refreshCurrentUser]),
 		CheckForUpdate: () => stepUpdates(Updates.check),
 		InstallUpdate: () => stepUpdates(Updates.install),
+		// The voice call (`voice/VoiceCall.ts`) reads this request off the bus itself.
+		JoinVoice: () => unchanged,
 	})
 
 // TOASTS

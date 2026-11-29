@@ -652,6 +652,61 @@ describe("ChannelObject messages", () => {
 			}),
 		))
 
+	it("voice.join: a LiveKit token for the channel's room, for viewers only", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const channel = yield* world.channel("public")
+				const join = (provider: "livekit" | "realtimekit", as: UserId) =>
+					call(channel.object, channel.id, "voice.join", { channelId: channel.id, provider }, as)
+
+				const credentials = ok(yield* join("livekit", world.alice))
+				expect(credentials._tag).toBe("LiveKit")
+				expect(credentials.url).toBe("wss://livekit.test")
+				expect(credentials.roomName).toBe(`hazel-${channel.id}`)
+
+				// Signed with the api secret, as LiveKit verifies it, and scoped to the room.
+				const [header, body, signature] = credentials.token.split(".")
+				const key = yield* Effect.promise(() =>
+					crypto.subtle.importKey(
+						"raw",
+						new TextEncoder().encode("lk-secret"),
+						{ name: "HMAC", hash: "SHA-256" },
+						false,
+						["verify"],
+					),
+				)
+				const verified = yield* Effect.promise(() =>
+					crypto.subtle.verify(
+						"HMAC",
+						key,
+						Buffer.from(signature, "base64url"),
+						new TextEncoder().encode(`${header}.${body}`),
+					),
+				)
+				expect(verified).toBe(true)
+				const claims = JSON.parse(Buffer.from(body, "base64url").toString())
+				expect(claims).toMatchObject({
+					iss: "lk-key",
+					sub: world.alice,
+					video: { room: `hazel-${channel.id}`, roomJoin: true, canPublish: true },
+				})
+				expect(claims.exp).toBeGreaterThan(claims.nbf)
+
+				const unconfigured = yield* join("realtimekit", world.alice)
+				expect(
+					Exit.isFailure(unconfigured) &&
+						Option.match(Cause.findErrorOption(unconfigured.cause), {
+							onNone: () => false,
+							onSome: (error) =>
+								(error as { _tag: string })._tag === "VoiceProviderNotConfiguredError",
+						}),
+				).toBe(true)
+
+				expect(unauthorized(yield* join("livekit", world.outsider))).toBe(true)
+			}),
+		))
+
 	it("typing indicators expire on the alarm", () =>
 		run(
 			Effect.gen(function* () {

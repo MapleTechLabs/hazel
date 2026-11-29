@@ -19,7 +19,7 @@ import { isPublicRoute, orgSlugOf, titleOf } from "../route"
 import type { CurrentUser, Organization } from "../session"
 import { LINK_PREVIEW_URL } from "../chat/unfurl"
 import { assistantContextOf, column, setupHrefOf, toggleButton } from "./assistant"
-import { ShellAssistantPanel } from "./children"
+import { ShellAssistantPanel, ShellVoiceCall } from "./children"
 import { appError, appLoader, organizationNotFound } from "./chrome"
 import {
 	mobileChromeOf,
@@ -190,6 +190,13 @@ const children = (h: H, model: AppModel, data: ShellData) => {
 						PickedStatus: ({ status }) => AppMessage.PickedPaletteStatus({ status }),
 					},
 				}),
+		// The voice call's bar, over the app while a call runs; kept across routes, so the call is.
+		h.div
+			.key("voice-call")
+			.class(
+				"pointer-events-none fixed inset-x-0 bottom-20 z-40 flex justify-center px-4 *:pointer-events-auto",
+			)
+			.children(ShellVoiceCall(h, { key: "voice", props: {} })),
 	]
 }
 

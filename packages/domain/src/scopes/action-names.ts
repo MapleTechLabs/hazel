@@ -24,6 +24,7 @@ import type {
 	UserGroupRpcs,
 	UserPresenceStatusRpcs,
 	UserRpcs,
+	VoiceRpcs,
 } from "../rpc"
 
 // Extract the Rpc union from a group via structural matching on its `requests` property,
@@ -61,6 +62,7 @@ export type RpcActionName =
 	| ActionOf<UserGroupRpcs>
 	| ActionOf<UserPresenceStatusRpcs>
 	| ActionOf<UserRpcs>
+	| ActionOf<VoiceRpcs>
 
 // Compile-time assertion: fails the build if RpcActionName ever regresses to `never`
 type _AssertNotNever<T> = [T] extends [never] ? { ERROR: "RpcActionName resolved to never" } : true

@@ -50,6 +50,10 @@ const TEST_CONFIG = {
 	API_BASE_URL: "http://localhost:3003",
 	FRONTEND_URL: "http://localhost:3100",
 	IS_DEV: "true",
+	// LiveKit configured, RealtimeKit not (`voice.join`).
+	LIVEKIT_URL: "wss://livekit.test",
+	LIVEKIT_API_KEY: "lk-key",
+	LIVEKIT_API_SECRET: "lk-secret",
 	GITHUB_APP_PRIVATE_KEY: "test",
 	GITHUB_APP_SLUG: "test",
 	GITHUB_APP_ID: "test",
