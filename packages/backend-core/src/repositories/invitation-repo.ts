@@ -70,16 +70,38 @@ export class InvitationRepo extends Context.Service<InvitationRepo>()("Invitatio
 					])
 					.returning(),
 			)
-		const markAccepted = (id: InvitationId, userId: UserId, expectedTokenHash: string) =>
+		/**
+		 * `pending` → `accepting` for `userId`, one statement: a revoke (only from `pending`) can no
+		 * longer land while they join. Idempotent: their own unsettled claim is theirs again.
+		 */
+		const claimAcceptance = (id: InvitationId, userId: UserId, expectedTokenHash: string, now: Date) =>
 			db.first(
 				SQLite.update(table)
-					.set({
-						status: "accepted",
-						acceptedBy: userId,
-						acceptedAt: new Date(),
-						updatedAt: new Date(),
-					})
-					.where(($) => [$.id.eq(id), $.status.eq("pending"), $.tokenHash.eq(expectedTokenHash)])
+					.set({ status: "accepting", acceptedBy: userId, updatedAt: now })
+					.where(($) => [
+						$.id.eq(id),
+						$.tokenHash.eq(expectedTokenHash),
+						SQLite.or(
+							SQLite.and($.status.eq("pending"), $.expiresAt.gt(now)),
+							SQLite.and($.status.eq("accepting"), $.acceptedBy.eq(userId)),
+						),
+					])
+					.returning(),
+			)
+		/** `userId`'s claim → `accepted`, once they joined. */
+		const markAccepted = (id: InvitationId, userId: UserId) =>
+			db.first(
+				SQLite.update(table)
+					.set({ status: "accepted", acceptedAt: new Date(), updatedAt: new Date() })
+					.where(($) => [$.id.eq(id), $.status.eq("accepting"), $.acceptedBy.eq(userId)])
+					.returning(),
+			)
+		/** `userId`'s claim → `pending` again: the join failed, so the invitation can be retried. */
+		const releaseAcceptance = (id: InvitationId, userId: UserId) =>
+			db.first(
+				SQLite.update(table)
+					.set({ status: "pending", acceptedBy: null, updatedAt: new Date() })
+					.where(($) => [$.id.eq(id), $.status.eq("accepting"), $.acceptedBy.eq(userId)])
 					.returning(),
 			)
 		const findMemberEmails = (organizationId: OrganizationId, emails: ReadonlyArray<string>) =>
@@ -103,7 +125,9 @@ export class InvitationRepo extends Context.Service<InvitationRepo>()("Invitatio
 			findById,
 			findByTokenHash,
 			revoke,
+			claimAcceptance,
 			markAccepted,
+			releaseAcceptance,
 			findMemberEmails,
 		}
 	}),

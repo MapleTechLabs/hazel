@@ -141,7 +141,7 @@ describe("invitations", () => {
 				const first = yield* repo.upsertPending({ ...data, tokenHash: "first-token" })
 				const replacement = yield* repo.upsertPending({ ...data, tokenHash: "replacement-token" })
 				const revoked = yield* repo.revoke(first.id, first.tokenHash)
-				const accepted = yield* repo.markAccepted(first.id, invitee, first.tokenHash)
+				const accepted = yield* repo.claimAcceptance(first.id, invitee, first.tokenHash, new Date())
 				const pending = yield* repo.findById(replacement.id)
 				return { revoked, accepted, pending }
 			}).pipe(Effect.provide(InvitationRepo.layer)),

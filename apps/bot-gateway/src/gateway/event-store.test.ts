@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest"
 import * as Store from "./event-store.ts"
 import {
 	DEFAULT_BATCH_LIMITS,
+	DEFAULT_RETENTION,
 	evaluateAck,
 	formatOffset,
+	Idle,
+	InFlight,
 	parseResumeOffset,
 	resolveCursor,
 	selectBatch,
@@ -99,18 +102,17 @@ describe("delivery: offsets, replay and acks", () => {
 		let session: SessionCursor = {
 			sessionId: "s1",
 			cursor: resolveCursor(parseResumeOffset("-1"), Store.bounds(sql)),
-			pending: null,
-			pendingDeadline: null,
+			delivery: Idle,
 		}
 		const first = nextBatch(sql, session)
 		expect(first.map((e) => e.seq)).toEqual([1, 2])
-		session = { ...session, pending: 2 }
+		session = { ...session, delivery: InFlight(2, 1) }
 
 		const ack = evaluateAck(session, { sessionId: "s1", nextOffset: formatOffset(2) })
 		expect(ack._tag).toBe("Accepted")
 		if (ack._tag !== "Accepted") return
 		Store.trimThrough(sql, ack.cursor)
-		session = { ...session, cursor: ack.cursor, pending: null }
+		session = { ...session, cursor: ack.cursor, delivery: Idle }
 		expect(Store.bounds(sql)).toEqual({ head: 5, firstRetained: 3 })
 
 		// Second batch goes out but the bot drops before acknowledging it.
@@ -120,8 +122,7 @@ describe("delivery: offsets, replay and acks", () => {
 		const resumed: SessionCursor = {
 			sessionId: "s1",
 			cursor: resolveCursor(parseResumeOffset(formatOffset(2)), Store.bounds(sql)),
-			pending: null,
-			pendingDeadline: null,
+			delivery: Idle,
 		}
 		expect(nextBatch(sql, resumed).map((e) => e.seq)).toEqual([3, 4])
 	})
@@ -132,12 +133,50 @@ describe("delivery: offsets, replay and acks", () => {
 		const session: SessionCursor = {
 			sessionId: "s1",
 			cursor: resolveCursor(parseResumeOffset("now"), Store.bounds(sql)),
-			pending: null,
-			pendingDeadline: null,
+			delivery: Idle,
 		}
 		expect(nextBatch(sql, session)).toEqual([])
 		Store.append(sql, body(4), 1_000)
 		expect(nextBatch(sql, session).map((e) => e.seq)).toEqual([4])
+	})
+
+	it("appends a delivery id once, even after its event was acknowledged and trimmed", () => {
+		const sql = freshStore()
+		expect(Store.appendOnce(sql, body(1), 1_000, "", "d-1")).toEqual({ seq: 1, duplicate: false })
+		expect(Store.appendOnce(sql, body(2), 1_000, "", "d-2")).toEqual({ seq: 2, duplicate: false })
+		// The publisher retried the row that carried d-1 (another bot's append had failed).
+		expect(Store.appendOnce(sql, body(1), 2_000, "", "d-1")).toEqual({ seq: 1, duplicate: true })
+		expect(Store.readAfter(sql, 0, 10).map((e) => e.seq)).toEqual([1, 2])
+
+		// Acknowledged and trimmed: a late retry still finds it delivered.
+		Store.trimThrough(sql, 2)
+		expect(Store.appendOnce(sql, body(2), 3_000, "", "d-2")).toEqual({ seq: 2, duplicate: true })
+		expect(Store.readAfter(sql, 0, 10)).toEqual([])
+
+		// Past the dedupe window the id is forgotten.
+		Store.enforceRetention(sql, 3_000 + Store.DEDUPE_WINDOW_MS, DEFAULT_RETENTION)
+		expect(Store.appendOnce(sql, body(1), 4_000, "", "d-1")).toEqual({ seq: 3, duplicate: false })
+	})
+
+	it("upgrades a log from before delivery ids without touching its events", () => {
+		const sql = memorySql()
+		sql.exec(
+			`CREATE TABLE bot_gateway_events (seq INTEGER PRIMARY KEY, body TEXT NOT NULL, appended_at INTEGER NOT NULL, region TEXT NOT NULL DEFAULT '', rseq INTEGER NOT NULL DEFAULT 0)`,
+		)
+		sql.exec(`CREATE TABLE bot_gateway_meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL)`)
+		sql.exec(
+			`INSERT INTO bot_gateway_events (seq, body, appended_at, rseq) VALUES (1, ?, 1000, 1)`,
+			body(1),
+		)
+		sql.exec(
+			`INSERT INTO bot_gateway_meta (key, value) VALUES ('head', 1), ('region_head:', 1), ('schema', 2)`,
+		)
+
+		Store.migrate(sql)
+		Store.migrate(sql)
+
+		expect(Store.readAfter(sql, 0, 10)).toEqual([{ seq: 1, body: body(1) }])
+		expect(Store.appendOnce(sql, body(2), 1_000, "", "d-2")).toEqual({ seq: 2, duplicate: false })
 	})
 
 	it("upgrades a log created before regions, keeping its events in the default region", () => {

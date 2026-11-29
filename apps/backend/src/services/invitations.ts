@@ -14,7 +14,7 @@ import {
 	OrganizationNotFoundError,
 } from "@hazel/domain/rpc"
 import type { InvitationId, OrganizationId } from "@hazel/schema"
-import { Config, Context, DateTime, Effect, Layer, Option } from "effect"
+import { Config, Context, DateTime, Effect, Layer, Match, Option } from "effect"
 import { Base64Url, Hex } from "effect/encoding"
 import { InvitationPolicy } from "../policies/invitation-policy"
 import { DirectoryWireOrgEffects } from "../worker/objects/directory-wire"
@@ -48,8 +48,9 @@ const toInvitation = (row: InvitationRow) =>
 		expiresAt: DateTime.fromDateUnsafe(row.expiresAt),
 	})
 
+/** As the invitee sees it: an invitation someone is accepting is as good as accepted. */
 const statusOf = (row: InvitationRow, now: Date) =>
-	row.status === "accepted"
+	row.status === "accepted" || row.status === "accepting"
 		? ("Accepted" as const)
 		: row.status === "revoked"
 			? ("Revoked" as const)
@@ -206,8 +207,13 @@ export class Invitations extends Context.Service<Invitations>()("Invitations", {
 				function* ({ token }: { readonly token: string }) {
 					const currentUser = yield* CurrentUser.Context
 					const invitation = yield* findByToken(token)
-					const status = statusOf(invitation, new Date())
-					if (status !== "Pending") return yield* new InvitationUnavailableError({ status })
+					const now = new Date()
+					// Their own unsettled claim (a retry after a failed join) may go on.
+					const ownClaim =
+						invitation.status === "accepting" && invitation.acceptedBy === currentUser.id
+					const status = statusOf(invitation, now)
+					if (status !== "Pending" && !ownClaim)
+						return yield* new InvitationUnavailableError({ status })
 					if (currentUser.email.toLowerCase() !== invitation.email)
 						return yield* new InvitationEmailMismatchError({ invitedEmail: invitation.email })
 					const organization = yield* findIndexedOrganization(invitation.organizationId)
@@ -220,7 +226,31 @@ export class Invitations extends Context.Service<Invitations>()("Invitations", {
 					)
 					if (Option.isNone(user)) return yield* new InvitationNotFoundError()
 
-					// Join first: a failure leaves the invitation pending for a retry.
+					// Claim it before joining: a revoke from here on finds it no longer pending, so nobody
+					// joins on a revoked invitation. Lost to a revoke (or another accept, or expiry) since
+					// the read: report what it is now.
+					const repo = yield* invitationRepo
+					const claimed = yield* repo.claimAcceptance(
+						invitation.id,
+						currentUser.id,
+						invitation.tokenHash,
+						now,
+					)
+					if (Option.isNone(claimed)) {
+						const current = yield* repo.findById(invitation.id)
+						// Gone, or (unclaimable while pending) expired since the read.
+						const lost = Option.isSome(current) ? statusOf(current.value, now) : "Revoked"
+						return yield* new InvitationUnavailableError({
+							status: Match.value(lost).pipe(
+								Match.when("Pending", () => "Expired" as const),
+								Match.orElse((settled) => settled),
+							),
+						})
+					}
+
+					// Then join. Any failure (an error, a defect, an interrupt) hands the claim back, so
+					// the invitation is pending again for a retry; the join is keyed by the invitation,
+					// so one that did land is applied once.
 					yield* applyNow(
 						DirectoryWireOrgEffects.acceptInvitation,
 						orgTarget(organization.id),
@@ -249,16 +279,17 @@ export class Invitations extends Context.Service<Invitations>()("Invitations", {
 									}),
 								),
 						}),
+						Effect.onError(() =>
+							repo.releaseAcceptance(invitation.id, currentUser.id).pipe(Effect.ignore),
+						),
 					)
 
-					const repo = yield* invitationRepo
-					const accepted = yield* repo.markAccepted(
-						invitation.id,
-						currentUser.id,
-						invitation.tokenHash,
-					)
+					const accepted = yield* repo.markAccepted(invitation.id, currentUser.id)
+					// Only their own claim settles it, so this misses only if it already settled.
 					if (Option.isNone(accepted))
-						return yield* new InvitationUnavailableError({ status: "Accepted" })
+						yield* Effect.logWarning("[invite] accepted claim was already settled", {
+							invitationId: invitation.id,
+						})
 
 					return new InvitationAccepted({
 						organizationId: organization.id,

@@ -475,6 +475,10 @@ export const generatedMigrations: Record<StoreName, ReadonlyArray<StoreMigration
 				'CREATE INDEX IF NOT EXISTS "message_agent_marks_channel_idx" ON "message_agent_marks" ("channelId")',
 			],
 		},
+		{
+			id: "0004_chat_sync_receipt_claims",
+			statements: ['ALTER TABLE "chat_sync_event_receipts" ADD COLUMN "claimedAt" text'],
+		},
 	],
 	user: [
 		{

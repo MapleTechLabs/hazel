@@ -24,7 +24,13 @@ import { ConnectIntegrationCall, DisconnectIntegrationCall } from "../../worker/
 import { ObjectStubs } from "../../worker/objects/protocol"
 import type { TestObject } from "../../worker/objects/testing"
 import { Directory } from "../directory"
-import { readChatSyncLinks, writeChatSyncLinks } from "./chat-sync-channel"
+import {
+	claimReceipt,
+	RECEIPT_CLAIM_LEASE_MS,
+	readChatSyncLinks,
+	settleReceipt,
+	writeChatSyncLinks,
+} from "./chat-sync-channel"
 import type { ChatSyncInbound } from "./chat-sync-inbound"
 import { createDiscordGatewayDispatchHandlers } from "./providers/discord/gateway-dispatch"
 import { callRpc, makeChatSyncWorld, ok, rows, runScoped } from "./testing-world"
@@ -80,6 +86,9 @@ const discordCreate = (
 		attachments: [],
 	},
 })
+
+/** SQLite timestamp text, as the tables store it. */
+const stamp = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 23)
 
 const chatSyncOutbox = (object: TestObject) =>
 	rows<{ n: number }>(object, `SELECT count(*) AS n FROM _outbox WHERE target = 'chat-sync'`)[0]!.n
@@ -712,6 +721,77 @@ describe("chat sync on the objects", () => {
 				yield* world.channel.alarm
 				expect(chatSyncOutbox(world.channel)).toBe(0)
 				expect(world.objects.chatSyncCalls.map((c) => c.op)).toEqual(["createMessage"])
+			}),
+		))
+
+	it("a delivery that dies releases its claim, and the retry posts instead of deduping", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				world.objects.setChatSyncDefect(true)
+				yield* ok(
+					yield* call(
+						world.channel,
+						world.channelId,
+						"message.create",
+						{
+							channelId: world.channelId,
+							content: "dies once",
+							embeds: null,
+							replyToMessageId: null,
+							threadChannelId: null,
+							authorId: world.owner,
+							deletedAt: null,
+						},
+						world.owner,
+					),
+				)
+				expect(chatSyncOutbox(world.channel)).toBe(1)
+				// Released, not left standing as if the message were mirrored.
+				expect(rows(world.channel, `SELECT id FROM chat_sync_event_receipts`)).toEqual([])
+				world.objects.setChatSyncDefect(false)
+				world.channel.storage.db.exec(`UPDATE _outbox SET next_at = 0`)
+				yield* world.channel.alarm
+				expect(chatSyncOutbox(world.channel)).toBe(0)
+				expect(world.objects.chatSyncCalls.map((c) => c.op)).toEqual(["createMessage"])
+				expect(
+					rows<{ status: string; claimedAt: unknown }>(
+						world.channel,
+						`SELECT status, claimedAt FROM chat_sync_event_receipts`,
+					),
+				).toEqual([{ status: "processed", claimedAt: null }])
+			}),
+		))
+
+	it("a claim holds its key for its lease; one past it is taken over", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const receipt = {
+					syncConnectionId: world.syncConnectionId,
+					channelLinkId: world.channelLinkId,
+					source: "hazel" as const,
+					dedupeKey: "hazel:message:create:lease",
+				}
+				expect(yield* world.channel.run(claimReceipt(receipt))).toBe(true)
+				// A live claim (an attempt still running) dedupes a concurrent one.
+				expect(yield* world.channel.run(claimReceipt(receipt))).toBe(false)
+				// The attempt was evicted: no one settled it, and its lease ran out.
+				world.channel.storage.db
+					.prepare(`UPDATE chat_sync_event_receipts SET claimedAt = ? WHERE dedupeKey = ?`)
+					.run(stamp(Date.now() - RECEIPT_CLAIM_LEASE_MS - 1000), receipt.dedupeKey)
+				expect(yield* world.channel.run(claimReceipt(receipt))).toBe(true)
+				expect(yield* world.channel.run(claimReceipt(receipt))).toBe(false)
+				// Settled for good: never reclaimed, and a late release leaves it standing.
+				yield* world.channel.run(settleReceipt(receipt, { status: "processed" }))
+				yield* world.channel.run(settleReceipt(receipt, "release"))
+				world.channel.storage.db
+					.prepare(`UPDATE chat_sync_event_receipts SET processedAt = ? WHERE dedupeKey = ?`)
+					.run(stamp(0), receipt.dedupeKey)
+				expect(yield* world.channel.run(claimReceipt(receipt))).toBe(false)
+				expect(
+					rows<{ status: string }>(world.channel, `SELECT status FROM chat_sync_event_receipts`),
+				).toEqual([{ status: "processed" }])
 			}),
 		))
 
