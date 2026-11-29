@@ -126,6 +126,10 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
     /// A let-go pull's spring back, until it lands: a pull that starts meanwhile takes it over and
     /// keeps the bar's state from before the first pull (the bar is hidden while the spring plays).
     private var pullReturn: UIViewPropertyAnimator?
+    /// The page `pullReturn` is putting back. Stopping the spring skips its completion and leaves
+    /// that page where it got to, so whoever stops it puts the page back unless it is the one the
+    /// new pull (or the exit) takes over.
+    private weak var pullReturnPage: LightboxPage?
     private var hasAppeared = false
     /// Between pages, as in Photos.
     private let gutter: CGFloat = 20
@@ -371,6 +375,9 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
             if let pending = pullReturn {
                 pending.stopAnimation(true)
                 pullReturn = nil
+                // Paged away during the spring: the page it was putting back lands now.
+                if let left = pullReturnPage, left !== page { left.imageView.transform = .identity }
+                pullReturnPage = nil
             } else {
                 chromeHiddenBeforePull = chromeHidden
             }
@@ -399,9 +406,11 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
                 spring.addCompletion { _ in
                     guard self.pullReturn === spring else { return }
                     self.pullReturn = nil
+                    self.pullReturnPage = nil
                     self.setChrome(hidden: self.chromeHiddenBeforePull)
                 }
                 pullReturn = spring
+                pullReturnPage = page
                 spring.startAnimation()
             }
         default:
@@ -498,6 +507,8 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
         // A pull's spring back still playing: the exit starts from where it got to.
         pullReturn?.stopAnimation(true)
         pullReturn = nil
+        if let left = pullReturnPage, left !== current { left.imageView.transform = .identity }
+        pullReturnPage = nil
         let reduce = UIAccessibility.isReduceMotionEnabled
         guard let page = current, !reduce, let tile = MediaFrames.frame(of: items[index].id),
               let image = page.imageView.image else {
