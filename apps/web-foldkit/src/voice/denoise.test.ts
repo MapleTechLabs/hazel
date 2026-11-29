@@ -283,6 +283,9 @@ describe("the frame pipeline at another rate", () => {
 			const lag = lagOf(click, through(new FramePipeline(rate, untouched().clean), click), 2000)
 			expect(Math.abs(lag - expected)).toBeLessThanOrEqual(1)
 		},
+		// Its work grows with the rate (192 kHz is a quarter of a second here, over 5 s on a busy CI
+		// runner running every suite at once): time for the slowest machine, not a fast one.
+		30_000,
 	)
 
 	it("runs the model once per 10 ms, whatever the rate", () => {
