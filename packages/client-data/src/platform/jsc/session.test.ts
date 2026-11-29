@@ -37,7 +37,7 @@ const setup = (
 		http: makeNativeHttpClient(() => bridge),
 		apiUrl: "http://api.test",
 		now: options.now ?? Date.now,
-		...(options.exchangeTimeoutMs === undefined ? {} : { exchangeTimeoutMs: options.exchangeTimeoutMs }),
+		exchangeTimeoutMs: options.exchangeTimeoutMs,
 	})
 	return { ...made, fake, rejected, vault: () => vault }
 }

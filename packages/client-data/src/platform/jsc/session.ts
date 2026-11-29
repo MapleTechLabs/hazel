@@ -61,7 +61,7 @@ export interface NativeSessionOptions {
 	readonly apiUrl: string
 	readonly now?: () => number
 	/** How long one exchange attempt may take. @default 8000 */
-	readonly exchangeTimeoutMs?: number
+	readonly exchangeTimeoutMs?: number | undefined
 }
 
 /** The service, and the controls a sign-in screen needs on iOS. */
