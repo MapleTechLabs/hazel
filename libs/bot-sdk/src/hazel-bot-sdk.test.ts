@@ -729,7 +729,9 @@ describe("HazelBotClient durable gateway", () => {
 									? Effect.fail(new Error("boom"))
 									: ctx.args.text === "hang"
 										? Effect.never
-										: Effect.void,
+										: ctx.args.text === "slow"
+											? Effect.sleep(Duration.millis(300))
+											: Effect.void,
 							),
 						),
 					)
@@ -873,6 +875,51 @@ describe("HazelBotClient durable gateway", () => {
 						op: "RESUME",
 						sessionId: "session-1",
 						resumeOffset: "now",
+					})
+				}),
+			))
+
+		it("a late INVALID_SESSION reset after the drain gave up does not rewind the cursor", () =>
+			Effect.runPromise(
+				Effect.gen(function* () {
+					const result = yield* runGateway({
+						waitMs: 2_500,
+						untilHandshakeOn: 1,
+						dispatchDrainTimeoutMs: 100,
+						savedSessionId: "session-1",
+						onSend: (socket, index, frame) => {
+							if (index === 0 && frame.op === "RESUME") {
+								socket.emitServerFrame({
+									op: "READY",
+									sessionId: "session-1",
+									resumed: true,
+									resumeOffset: frame.resumeOffset,
+								})
+								socket.emitServerFrame({
+									op: "DISPATCH",
+									sessionId: "session-1",
+									events: [echoEnvelope("slow", "d1")],
+									nextOffset: "1",
+								})
+								// The reset waits on the slow batch; the drain gives up first, then the
+								// batch and the reset finish before the next connection opens.
+								setTimeout(
+									() =>
+										socket.emitServerFrame({
+											op: "INVALID_SESSION",
+											reason: "session expired",
+										}),
+									50,
+								)
+							}
+						},
+					})
+
+					expect(result.handled).toEqual(["slow"])
+					expect(result.deletedKeys).toEqual([])
+					expect(handshakeOf(result.framesBySocket[1] ?? [])).toMatchObject({
+						op: "RESUME",
+						sessionId: "session-1",
 					})
 				}),
 			))

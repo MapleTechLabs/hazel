@@ -1038,6 +1038,11 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 											.then(() =>
 												Effect.runPromiseWith(services)(
 													Effect.gen(function* () {
+														// The drain gave up and the next connection owns the
+														// cursor: a late reset must not rewind it to "now".
+														if (abandoned) {
+															return
+														}
 														yield* gatewaySessionStore.save(
 															authContext.botId as BotId,
 															runtimeConfig.resumeOffset,
@@ -1059,12 +1064,15 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 												),
 											)
 											.catch(() => undefined)
-											.then(() =>
+											.then(() => {
+												if (abandoned) {
+													return
+												}
 												updateCursor(() => ({
 													resumeOffset: runtimeConfig.resumeOffset,
 													sessionId: null,
-												})),
-											)
+												}))
+											})
 										finish({
 											settle: reset,
 											close: {

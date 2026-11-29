@@ -53,6 +53,9 @@ export type MessageCreateFn = (
 	},
 ) => Effect.Effect<{ id: string; channelId?: string }, unknown, unknown>
 
+/** What a message shows when its response stream broke and the caller set no message of its own. */
+export const STREAM_FAILED_MESSAGE = "The response stopped unexpectedly. Please try again."
+
 /**
  * Where a stream session is. `Starting` until the live object accepts `Start`; `Completed` and
  * `Failed` are terminal: later writes are rejected and a second `complete` is a no-op; a
@@ -379,9 +382,10 @@ export const createAIStreamSessionInternal = Effect.fn("AIStreamSession.create")
 			// Process each chunk as an Effect using Stream.runForEach
 			yield* Stream.runForEach(stream, (chunk) => processChunk(chunk))
 		}).pipe(
-			// The message shows the failure instead of streaming forever; the caller still sees it.
-			Effect.tapError((error) =>
-				baseSession.fail(error.message).pipe(
+			// The message shows a failure users can read instead of streaming forever; the caller still
+			// gets the detailed error, and may replace this text with its own `fail`.
+			Effect.tapError(() =>
+				baseSession.fail(STREAM_FAILED_MESSAGE).pipe(
 					Effect.catchTag("ActorOperationError", (failError) =>
 						Effect.logWarning("Failed to mark the stream message failed", {
 							messageId: baseSession.messageId,

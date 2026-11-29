@@ -5,7 +5,11 @@ import { Effect, Exit } from "effect"
 import { http, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
 import { LiveStateClient } from "./live-state-client.ts"
-import { createAIStreamSessionInternal, type MessageCreateFn } from "./streaming-service.ts"
+import {
+	createAIStreamSessionInternal,
+	type MessageCreateFn,
+	STREAM_FAILED_MESSAGE,
+} from "./streaming-service.ts"
 import type { AIContentChunk } from "./types.ts"
 
 const BACKEND_URL = "http://localhost:3071"
@@ -201,6 +205,8 @@ describe("AI stream sessions", () => {
 
 				expect(Exit.isFailure(exit)).toBe(true)
 				expect(writes.map((write) => write.action._tag)).toEqual(["Start", "AppendText", "Fail"])
+				// Users see readable text, not the SDK's internal error message.
+				expect(writes[2]?.action).toEqual({ _tag: "Fail", error: STREAM_FAILED_MESSAGE })
 				// The session is terminal now: the caller's usual `complete` afterwards changes nothing.
 				yield* session.complete()
 				expect(writes).toHaveLength(3)
