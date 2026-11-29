@@ -87,6 +87,8 @@ export const takePaint = (doc: Document, storage: Storage, nowMs: number): Store
 			copies[index]?.setAttribute("data-paint-scroll", `${element.scrollTop} ${element.scrollLeft}`)
 	})
 	for (const element of copy.querySelectorAll(TRANSIENT)) element.remove()
+	// The dock's transitions stay off in the paint: it never slides (`root/frame.ts`, `SettleOnToggle`).
+	for (const element of copy.querySelectorAll("[data-settled]")) element.removeAttribute("data-settled")
 	// Inside the paint, so they go with it; without ids, which the kit checks before adding its own.
 	for (const style of Array.from(doc.querySelectorAll(RUNTIME_STYLES)).reverse()) {
 		const sheet = doc.createElement("style")
