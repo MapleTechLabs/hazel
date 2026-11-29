@@ -53,7 +53,16 @@ describe("ChannelSidebar", () => {
 	it.effect("subscribes to its queries, keyed by org and user", () =>
 		Effect.gen(function* () {
 			const s = yield* Story.make(ChannelSidebar, props)
-			for (const key of ["clock", "sections", "memberships", "role", "unread", "customers", "discover"])
+			for (const key of [
+				"clock",
+				"sections",
+				"memberships",
+				"role",
+				"unread",
+				"customers",
+				"voice",
+				"discover",
+			])
 				assert.isTrue(
 					s.subscriptions.some((sub) => sub.startsWith(key)),
 					`${key} in ${s.subscriptions.join(", ")}`,

@@ -3,6 +3,7 @@
  * today's sidebar applies to them (`web-foldkit/src/shell/channels-sidebar/`): which rows show, in
  * which section, muted or unread, and each row's and section's menu entries with today's keys.
  */
+import { VoiceProvider } from "@hazel/domain/rpc"
 import { ChannelId, ChannelMemberId, ChannelSectionId, OrganizationId, UserId } from "@hazel/schema"
 import type { Content } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
@@ -59,6 +60,18 @@ export const Customer = Schema.Struct({
 	accountLogoUrl: Schema.NullOr(Schema.String),
 })
 export type Customer = typeof Customer.Type
+
+/** Someone in a channel's voice call (`voice_participants`), with their name and face. */
+export const Occupant = Schema.Struct({
+	channelId: ChannelId,
+	userId: UserId,
+	firstName: Schema.String,
+	lastName: Schema.String,
+	avatarUrl: Schema.NullOr(Schema.String),
+	provider: VoiceProvider,
+	joinedAtMs: Schema.Finite,
+})
+export type Occupant = typeof Occupant.Type
 
 export const Synced = Schema.Struct({ channelId: ChannelId, provider: Schema.Literals(["slack", "discord"]) })
 export type Synced = typeof Synced.Type
@@ -356,3 +369,75 @@ export const presenceOf = (status: string | null | undefined): "online" | "away"
 /** `MAX_DISCOVERABLE`, and the membership count under which Discover shows. */
 export const MAX_DISCOVERABLE = 5
 export const DISCOVER_BELOW = 3
+
+export const providerLabels = {
+	livekit: "LiveKit",
+	realtimekit: "RealtimeKit",
+} as const satisfies { readonly [P in VoiceProvider]: string }
+
+/** Faces a call's row draws before it counts the rest. */
+export const MAX_CALL_FACES = 3
+
+/** A voice call as the sidebar lists it under its channel: who is in it, on one provider. */
+export interface CallRow {
+	readonly provider: VoiceProvider
+	/** The user first, then in the order they joined. */
+	readonly occupants: ReadonlyArray<Occupant>
+	/** The user is in it: nothing to join. */
+	readonly includesSelf: boolean
+	/** Who is in it, by first name ("You" for the user); with the provider when the channel has two calls. */
+	readonly title: string
+	/** Everyone's full name, for a hover and a screen reader. */
+	readonly description: string
+}
+
+const fullNameOf = (person: { readonly firstName: string; readonly lastName: string }) =>
+	`${person.firstName} ${person.lastName}`.trim()
+
+/**
+ * Each channel's calls. A channel has one call per provider: people on different providers are in
+ * different rooms and do not hear each other, so they are listed apart, each row naming its
+ * provider. With one provider (the usual case) the row names nobody's.
+ */
+export const callsOf = (
+	occupants: ReadonlyArray<Occupant>,
+	userId: UserId,
+): ReadonlyMap<string, ReadonlyArray<CallRow>> => {
+	const byChannel = new Map<string, Map<VoiceProvider, Array<Occupant>>>()
+	const selfFirst = (occupant: Occupant) => (occupant.userId === userId ? 0 : 1)
+	for (const occupant of [...occupants].sort(
+		(a, b) =>
+			selfFirst(a) - selfFirst(b) || a.joinedAtMs - b.joinedAtMs || a.userId.localeCompare(b.userId),
+	)) {
+		const calls = byChannel.get(occupant.channelId) ?? new Map<VoiceProvider, Array<Occupant>>()
+		byChannel.set(occupant.channelId, calls)
+		calls.set(occupant.provider, [...(calls.get(occupant.provider) ?? []), occupant])
+	}
+	const result = new Map<string, ReadonlyArray<CallRow>>()
+	for (const [channelId, calls] of byChannel) {
+		const isSplit = calls.size > 1
+		result.set(
+			channelId,
+			[...calls].map(([provider, people]) => {
+				const names = people
+					.map((person) =>
+						person.userId === userId
+							? "You"
+							: person.firstName || fullNameOf(person) || "Someone",
+					)
+					.join(", ")
+				const fullNames = people.map((person) => fullNameOf(person) || "Someone").join(", ")
+				return {
+					provider,
+					occupants: people,
+					includesSelf: people.some((person) => person.userId === userId),
+					title: isSplit ? `${providerLabels[provider]} · ${names}` : names,
+					description: isSplit
+						? `In the voice call on ${providerLabels[provider]}: ${fullNames}`
+						: `In the voice call: ${fullNames}`,
+				}
+			}),
+		)
+	}
+	return result
+}

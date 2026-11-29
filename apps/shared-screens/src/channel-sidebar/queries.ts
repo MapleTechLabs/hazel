@@ -11,6 +11,7 @@ import type {
 	Discoverable,
 	Entry,
 	NotificationLevel,
+	Occupant,
 	Org,
 	Person,
 	Presence,
@@ -394,6 +395,58 @@ export const customersStream = <M>(organizationId: OrganizationId, to: (rows: Ar
 				),
 		),
 	)
+
+/** Who is in a voice call in each of the org's channels the user sees, with their names. */
+export const voiceStream = <M>(organizationId: OrganizationId, to: (rows: Array<Occupant>) => M) =>
+	withData((data) => {
+		const c = data.collections
+		return data.liveQueryStream<
+			{
+				participant: {
+					channelId: ChannelId
+					userId: UserId
+					provider: Occupant["provider"]
+					joinedAt: Date
+				}
+				user: { firstName: string; lastName: string; avatarUrl?: string | null }
+			},
+			M
+		>(
+			(q) =>
+				q
+					.from({ participant: c.voiceParticipantCollection })
+					.innerJoin({ channel: c.channelCollection }, ({ participant, channel }) =>
+						eq(channel.id, participant.channelId),
+					)
+					.innerJoin({ user: c.userCollection }, ({ participant, user }) =>
+						eq(user.id, participant.userId),
+					)
+					.where(({ channel }) =>
+						and(eq(channel.organizationId, organizationId), isNull(channel.deletedAt)),
+					)
+					.select(({ participant, user }) => ({ participant, user })),
+			(rows) =>
+				to(
+					rows
+						.map(({ participant, user }) => ({
+							channelId: participant.channelId,
+							userId: participant.userId,
+							firstName: user.firstName,
+							lastName: user.lastName,
+							avatarUrl: user.avatarUrl ?? null,
+							provider: participant.provider,
+							joinedAtMs: msOf(participant.joinedAt) ?? 0,
+						}))
+						// A stable order: a live query's rows come in no order of their own.
+						.sort(
+							(a, b) =>
+								a.channelId.localeCompare(b.channelId) ||
+								a.joinedAtMs - b.joinedAtMs ||
+								a.userId.localeCompare(b.userId),
+						),
+				),
+		)
+	})
 
 /** Channels with an active chat sync link on a live connection (`syncedChannelsStream`). */
 export const syncedStream = <M>(to: (rows: Array<Synced>) => M) =>
