@@ -1,9 +1,10 @@
 import { VOICE_HEARTBEAT_MS } from "@hazel/domain/rpc"
 import { ChannelId } from "@hazel/schema"
-import { Duration, Effect, Fiber, Stream } from "effect"
+import { HazelRpc } from "@hazel/client-data"
+import { Duration, Effect, Fiber, Layer, Stream } from "effect"
 import { TestClock } from "effect/testing"
-import { describe, expect, test } from "vitest"
-import { announce, presenceTargetOf, type VoicePresenceSender } from "./announce"
+import { afterEach, describe, expect, test, vi } from "vitest"
+import { announce, presenceTargetOf, VoiceAnnouncer, type VoicePresenceSender } from "./announce"
 
 const general = ChannelId.make("00000000-0000-4000-8000-000000000001")
 
@@ -118,4 +119,49 @@ describe("announce", () => {
 				yield* Fiber.interrupt(fiber)
 			}),
 		))
+})
+
+describe("VoiceAnnouncer", () => {
+	/** A session store and an RPC client that record what they are given. */
+	const harness = (stored: string | null) => {
+		const store = new Map<string, string>(stored === null ? [] : [["hazel.voice.presence", stored]])
+		vi.stubGlobal("sessionStorage", {
+			getItem: (key: string) => store.get(key) ?? null,
+			setItem: (key: string, value: string) => void store.set(key, value),
+		})
+		const calls: Array<{ readonly tag: string; readonly payload: unknown }> = []
+		// SAFETY: the announcer only calls the client as a function of (tag, payload).
+		const rpc = ((tag: string, payload: unknown) =>
+			Effect.sync(() => void calls.push({ tag, payload }))) as unknown as HazelRpc["Service"]
+		const layer = VoiceAnnouncer.layer.pipe(Layer.provide(Layer.succeed(HazelRpc, rpc)))
+		return { store, calls, layer }
+	}
+
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
+	test("after a reload in a call, takes back the entry the last page left, under the same id", async () => {
+		const { calls, layer, store } = harness(JSON.stringify({ clientId: "tab-1", channelId: general }))
+		await Effect.runPromise(Effect.provide(Effect.andThen(VoiceAnnouncer, Effect.yieldNow), layer))
+		expect(calls).toEqual([{ tag: "voice.leave", payload: { channelId: general, clientId: "tab-1" } }])
+		expect(JSON.parse(store.get("hazel.voice.presence") ?? "null")).toEqual({
+			clientId: "tab-1",
+			channelId: null,
+		})
+	})
+
+	test("a fresh tab says nothing on start, and remembers the call it announces", async () => {
+		const { calls, layer, store } = harness(null)
+		await Effect.runPromise(
+			Effect.provide(
+				Effect.flatMap(VoiceAnnouncer, (sender) =>
+					sender.here({ channelId: general, provider: "livekit" }),
+				),
+				layer,
+			),
+		)
+		expect(calls.map((call) => call.tag)).toEqual(["voice.heartbeat"])
+		expect(JSON.parse(store.get("hazel.voice.presence") ?? "null")).toMatchObject({ channelId: general })
+	})
 })

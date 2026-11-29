@@ -7,8 +7,8 @@
  */
 import { HazelRpc } from "@hazel/client-data"
 import { VOICE_HEARTBEAT_MS, type VoiceProvider } from "@hazel/domain/rpc"
-import type { ChannelId } from "@hazel/schema"
-import { Context, Duration, Effect, Layer, Stream } from "effect"
+import { ChannelId } from "@hazel/schema"
+import { Context, Duration, Effect, Layer, Option, Schema, Stream } from "effect"
 
 /** The call the user is connected to: the channel and the provider they are on. */
 export interface VoicePresenceTarget {
@@ -47,7 +47,44 @@ export const announce = (sender: VoicePresenceSender, target: VoicePresenceTarge
 		Stream.drain,
 	)
 
-/** The sender on the app's RPC client, as one client: every call of this page load shares its id. */
+/** Where a tab keeps its presence id and the call it last said "here" for, across reloads. */
+const STORAGE_KEY = "hazel.voice.presence"
+
+/** What a tab remembers of its presence: its id, and the call it is announced in (null: none). */
+interface StoredPresence {
+	readonly clientId: string
+	readonly channelId: ChannelId | null
+}
+
+const readStored = (): StoredPresence | null => {
+	try {
+		const raw = globalThis.sessionStorage?.getItem(STORAGE_KEY)
+		if (raw === null || raw === undefined) return null
+		const parsed: unknown = JSON.parse(raw)
+		return Option.getOrNull(decodeStored(parsed))
+	} catch {
+		return null
+	}
+}
+
+const decodeStored = Schema.decodeUnknownOption(
+	Schema.Struct({ clientId: Schema.String, channelId: Schema.NullOr(ChannelId) }),
+)
+
+const writeStored = (stored: StoredPresence) =>
+	Effect.sync(() => {
+		try {
+			globalThis.sessionStorage?.setItem(STORAGE_KEY, JSON.stringify(stored))
+		} catch {
+			// Storage off (a private window, a full quota): the server's expiry clears the entry instead.
+		}
+	})
+
+/**
+ * The sender on the app's RPC client, as one client per tab. The tab keeps its id across a reload
+ * (`sessionStorage`): a reload drops the call, so on start the entry the last page left behind is
+ * taken back at once, instead of showing the user in a call they left until it expires.
+ */
 export class VoiceAnnouncer extends Context.Service<VoiceAnnouncer, VoicePresenceSender>()(
 	"hazel/voice/VoiceAnnouncer",
 ) {
@@ -55,18 +92,27 @@ export class VoiceAnnouncer extends Context.Service<VoiceAnnouncer, VoicePresenc
 		this,
 		Effect.gen(function* () {
 			const rpc = yield* HazelRpc
-			const clientId = crypto.randomUUID()
+			const stored = readStored()
+			const clientId = stored?.clientId ?? crypto.randomUUID()
+			const leave = (channelId: ChannelId) =>
+				rpc("voice.leave", { channelId, clientId }).pipe(
+					// BOUNDARY: a goodbye that did not land is made up by the server's expiry.
+					Effect.catch((error) => Effect.logWarning("voice.leave failed", error)),
+				)
+			// The last page load was in a call: this one is not (a call does not survive a reload).
+			if (stored?.channelId != null) yield* Effect.forkDetach(leave(stored.channelId))
+			yield* writeStored({ clientId, channelId: null })
 			return {
 				here: ({ channelId, provider }) =>
-					rpc("voice.heartbeat", { channelId, provider, clientId }).pipe(
+					Effect.andThen(
+						writeStored({ clientId, channelId }),
+						rpc("voice.heartbeat", { channelId, provider, clientId }),
+					).pipe(
 						// BOUNDARY: a beat that did not land is made up by the next one.
 						Effect.catch((error) => Effect.logWarning("voice.heartbeat failed", error)),
 					),
 				gone: (channelId) =>
-					rpc("voice.leave", { channelId, clientId }).pipe(
-						// BOUNDARY: a goodbye that did not land is made up by the server's expiry.
-						Effect.catch((error) => Effect.logWarning("voice.leave failed", error)),
-					),
+					Effect.andThen(writeStored({ clientId, channelId: null }), leave(channelId)),
 			}
 		}),
 	)

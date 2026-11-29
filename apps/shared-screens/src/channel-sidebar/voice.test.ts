@@ -174,9 +174,20 @@ describe("a call in the sidebar", () => {
 		expect(s.get(item("general")).props?.["selected"] ?? false).toBe(false)
 	})
 
-	test("a call the user is in has nothing to join", () => {
-		const s = scene({ entries: [entry(general, "general")], voice: [self, grace] })
+	test("a call this page is in has nothing to join", () => {
+		const s = scene({
+			entries: [entry(general, "general")],
+			voice: [self, grace],
+			ownCall: { channelId: general, provider: "livekit" },
+		})
 		s.expect(joinButton(item("You, Grace"))).toBeAbsent()
+	})
+
+	test("listed in a call this page is not in (a reload left it): it can be joined again", () => {
+		const s = scene({ entries: [entry(general, "general")], voice: [self, grace], ownCall: null })
+		s.fire(joinButton(item("You, Grace")), "press").expectExact(
+			JoinVoice.make({ channelId: general, provider: "livekit", name: "general" }),
+		)
 	})
 
 	test("a phone shows the call and opens the channel: its hosts do not call yet", () => {

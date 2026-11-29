@@ -11,10 +11,11 @@ import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
 import { ChannelId, ChannelSectionId, OrganizationId, UserId } from "@hazel/schema"
 import { type Content, Hazel } from "@hazel/ui/vocabulary/index"
-import { Clock, Effect, Layer, Match, Schema, Stream } from "effect"
+import { Clock, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { VoiceProvider } from "@hazel/domain/rpc"
 import { AppToast, JoinVoice, Navigate, OpenCommandPalette, OpenModal, ShowToast } from "../app/requests"
 import { AppRoute, hrefOf } from "../app/route"
+import { VoicePresence } from "../app/voice"
 import { SwitchOrganization } from "../shell/Chrome"
 import { type MenuOutcome, rowOutcome, sectionOutcome, WriteSidebar } from "./actions"
 import {
@@ -53,6 +54,9 @@ import {
 } from "./model"
 import * as Q from "./queries"
 
+/** The call this page is in: its channel and provider. */
+const OwnCall = Schema.Struct({ channelId: ChannelId, provider: VoiceProvider })
+
 /** Where a press asks the host to go; the host owns routing and answers with `ChangedRoute`. */
 export const NavTarget = UiSchema.TaggedEnum({
 	Channel: { channelId: ChannelId },
@@ -79,6 +83,7 @@ export const SidebarMessage = UiSchema.TaggedEnum({
 	UpdatedCustomers: { customers: Schema.Array(Customer) },
 	UpdatedSynced: { synced: Schema.Array(Synced) },
 	UpdatedVoice: { occupants: Schema.Array(Occupant) },
+	UpdatedOwnCall: { call: Schema.NullOr(OwnCall) },
 	UpdatedDiscover: { channels: Schema.Array(Discoverable), memberCount: Schema.Finite },
 	UpdatedChrome: { orgs: Schema.Array(Org) },
 	Ticked: { nowMs: Schema.Finite },
@@ -161,6 +166,11 @@ export const Model = Schema.Struct({
 	synced: Schema.Array(Synced),
 	/** Who is in a voice call, in any of the org's channels the user sees. */
 	voice: Schema.Array(Occupant),
+	/**
+	 * The call this page is in (the host's `VoicePresence`), not who the server lists: an entry a
+	 * reload left behind for a few seconds must not hide "Join".
+	 */
+	ownCall: Schema.NullOr(OwnCall),
 	discover: Schema.Array(Discoverable),
 	memberCount: Schema.Finite,
 	orgs: Schema.Array(Org),
@@ -188,6 +198,7 @@ export const initModel = (props: ChannelSidebarProps): Model => ({
 	customers: [],
 	synced: [],
 	voice: [],
+	ownCall: null,
 	discover: [],
 	memberCount: 0,
 	orgs: [],
@@ -249,6 +260,7 @@ export const ChannelSidebar = Hazel.component({
 		UpdatedCustomers: ($, { customers }) => $.evolve({ customers: () => customers }),
 		UpdatedSynced: ($, { synced }) => $.evolve({ synced: () => synced }),
 		UpdatedVoice: ($, { occupants }) => $.evolve({ voice: () => occupants }),
+		UpdatedOwnCall: ($, { call }) => $.evolve({ ownCall: () => call }),
 		UpdatedDiscover: ($, { channels, memberCount }) =>
 			$.evolve({ discover: () => channels, memberCount: () => memberCount }),
 		UpdatedChrome: ($, { orgs }) => $.evolve({ orgs: () => orgs }),
@@ -391,6 +403,28 @@ export const ChannelSidebar = Hazel.component({
 			Subscription.make("voice", [org], ([o]) =>
 				Q.voiceStream(o, (occupants) => SidebarMessage.UpdatedVoice({ occupants })),
 			),
+			// A host without calls provides no `VoicePresence`: then this page is in no call.
+			Subscription.make("ownCall", [], () =>
+				Stream.unwrap(
+					Effect.map(
+						Effect.serviceOption(VoicePresence),
+						Option.match({
+							onNone: () => Stream.empty,
+							onSome: (presence) =>
+								presence.call.pipe(
+									Stream.map((call) =>
+										SidebarMessage.UpdatedOwnCall({
+											call:
+												call === null
+													? null
+													: { channelId: call.channelId, provider: call.provider },
+										}),
+									),
+								),
+						}),
+					),
+				),
+			),
 			// Today's two queries in one: the joined count and the open public channels.
 			Subscription.make("discover", [org, user], ([o, u]) =>
 				Q.discoverStream(o, u, (channels, memberCount) =>
@@ -495,7 +529,13 @@ export const ChannelSidebar = Hazel.component({
 		) => {
 			const selected = model.activeChannelId === channel.id
 			// A phone opens the channel and joins from there; its hosts do not call yet.
-			const canJoin = !h.props.chrome && !call.includesSelf
+			// "Join" unless this page is in this very call: the server's list may still hold the user
+			// for a moment after a reload, and that must not leave them unable to get back in.
+			const isInThisCall =
+				model.ownCall !== null &&
+				model.ownCall.channelId === channel.id &&
+				model.ownCall.provider === call.provider
+			const canJoin = !h.props.chrome && !isInThisCall
 			return h.tooltip
 				.key(`call:${channel.id}:${call.provider}`)
 				.label(call.description)
