@@ -54,6 +54,7 @@ struct HzHeatmap: View {
             legend(part, sizeClass)
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
+        .modifier(EmptyHeatmapLabel(isEmpty: plan.weeks == 0, label: label))
         // The view's own selection wins once it arrives.
         .onChange(of: node.string("selected")) { cursor = nil }
     }
@@ -291,5 +292,20 @@ struct HeatmapPlan {
     /// What VoiceOver reads for a day: its label and date.
     func spoken(_ index: Int) -> String {
         "\(cells[index].label), \(Self.dayLong(cells[index].date))"
+    }
+}
+
+/// No days: the heatmap stays one element with its name for VoiceOver (the calendar, which carries
+/// it otherwise, is not drawn), rather than an unnamed legend.
+private struct EmptyHeatmapLabel: ViewModifier {
+    let isEmpty: Bool
+    let label: String
+
+    func body(content: Content) -> some View {
+        if isEmpty {
+            content.accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityValue("No days")
+        } else {
+            content
+        }
     }
 }

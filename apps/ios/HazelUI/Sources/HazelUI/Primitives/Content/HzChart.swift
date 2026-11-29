@@ -239,6 +239,8 @@ struct ChartTooltipStyle {
 private struct AxisPlan {
     struct Segment: Identifiable {
         let id: String
+        /// The series this segment belongs to (a grouped bar's slot); keys may contain dashes.
+        let seriesKey: String
         let index: Int
         let tone: String
         let from: Double, to: Double
@@ -317,7 +319,7 @@ private struct AxisPlan {
                     for series in input.series {
                         guard let v = value(series, index), v != 0 else { continue }
                         segments.append(Segment(
-                            id: "\(series.key)-\(index)", index: index, tone: series.tone, from: 0, to: v,
+                            id: "\(series.key)-\(index)", seriesKey: series.key, index: index, tone: series.tone, from: 0, to: v,
                             cap: v > 0 ? .top : .bottom, seriesLabel: series.label, value: v
                         ))
                     }
@@ -328,17 +330,17 @@ private struct AxisPlan {
                 for series in input.series {
                     let v = value(series, index) ?? 0
                     if v > 0 {
-                        stacked.append(Segment(id: "\(series.key)-\(index)", index: index, tone: series.tone, from: up, to: up + v, cap: nil, seriesLabel: series.label, value: v))
+                        stacked.append(Segment(id: "\(series.key)-\(index)", seriesKey: series.key, index: index, tone: series.tone, from: up, to: up + v, cap: nil, seriesLabel: series.label, value: v))
                         up += v
                     } else if v < 0 {
-                        stacked.append(Segment(id: "\(series.key)-\(index)", index: index, tone: series.tone, from: down, to: down + v, cap: nil, seriesLabel: series.label, value: v))
+                        stacked.append(Segment(id: "\(series.key)-\(index)", seriesKey: series.key, index: index, tone: series.tone, from: down, to: down + v, cap: nil, seriesLabel: series.label, value: v))
                         down += v
                     }
                 }
                 let lastUp = stacked.lastIndex { $0.to > 0 }, lastDown = stacked.lastIndex { $0.to < 0 }
                 for (position, s) in stacked.enumerated() {
                     let cap: Edge? = position == lastUp ? .top : position == lastDown ? .bottom : nil
-                    segments.append(Segment(id: s.id, index: s.index, tone: s.tone, from: s.from, to: s.to, cap: cap, seriesLabel: s.seriesLabel, value: s.value))
+                    segments.append(Segment(id: s.id, seriesKey: s.seriesKey, index: s.index, tone: s.tone, from: s.from, to: s.to, cap: cap, seriesLabel: s.seriesLabel, value: s.value))
                 }
             }
         }
@@ -536,7 +538,7 @@ private struct AxisChart: View {
             .accessibilityLabel(plan.label(segment.index))
             .accessibilityValue("\(segment.seriesLabel): \(plan.formatter.value(segment.value))")
             if plan.grouped {
-                mark.position(by: .value("Series", segment.id.components(separatedBy: "-").first ?? ""), axis: .horizontal, span: .ratio(plan.groupRatio))
+                mark.position(by: .value("Series", segment.seriesKey), axis: .horizontal, span: .ratio(plan.groupRatio))
             } else {
                 mark
             }
