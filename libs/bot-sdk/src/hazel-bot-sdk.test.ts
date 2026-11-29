@@ -130,13 +130,22 @@ class FakeWebSocket {
 const makeHazelBotLayer = (options: {
 	sessionStore: any
 	commands?: CommandGroup<any>
-	dispatchDrainTimeoutMs?: number
+	dispatchDrainTimeoutMs?: number | undefined
 	stateStore?: {
 		get: (botId: string, key: string) => Effect.Effect<string | null, any>
 		set: (botId: string, key: string, value: string) => Effect.Effect<void, any>
 		delete: (botId: string, key: string) => Effect.Effect<void, any>
 	}
 }) => {
+	const runtimeConfig = {
+		backendUrl: BACKEND_URL,
+		gatewayUrl: GATEWAY_URL,
+		botToken: BOT_TOKEN,
+		commands: options.commands ?? EmptyCommandGroup,
+		mentionable: false,
+		resumeOffset: "now",
+		maxConcurrentPartitions: 2,
+	}
 	return HazelBotClient.layer.pipe(
 		Layer.provide(
 			BotAuth.layer({
@@ -155,18 +164,12 @@ const makeHazelBotLayer = (options: {
 			}),
 		),
 		Layer.provide(
-			Layer.succeed(HazelBotRuntimeConfigTag, {
-				backendUrl: BACKEND_URL,
-				gatewayUrl: GATEWAY_URL,
-				botToken: BOT_TOKEN,
-				commands: options.commands ?? EmptyCommandGroup,
-				mentionable: false,
-				resumeOffset: "now",
-				maxConcurrentPartitions: 2,
-				...(options.dispatchDrainTimeoutMs === undefined
-					? {}
-					: { dispatchDrainTimeoutMs: options.dispatchDrainTimeoutMs }),
-			}),
+			Layer.succeed(
+				HazelBotRuntimeConfigTag,
+				options.dispatchDrainTimeoutMs === undefined
+					? runtimeConfig
+					: { ...runtimeConfig, dispatchDrainTimeoutMs: options.dispatchDrainTimeoutMs },
+			),
 		),
 		Layer.provide(Layer.succeed(GatewaySessionStoreTag, options.sessionStore)),
 		Layer.provide(
@@ -694,9 +697,7 @@ describe("HazelBotClient durable gateway", () => {
 
 				const TestLayer = makeHazelBotLayer({
 					commands: CommandGroup.make(EchoCommand),
-					...(options.dispatchDrainTimeoutMs === undefined
-						? {}
-						: { dispatchDrainTimeoutMs: options.dispatchDrainTimeoutMs }),
+					dispatchDrainTimeoutMs: options.dispatchDrainTimeoutMs,
 					sessionStore: {
 						load: () => Effect.succeed(null),
 						save: (_botId: string, offset: string) =>
