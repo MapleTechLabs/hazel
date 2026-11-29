@@ -108,7 +108,10 @@ const withStack = (
 	f: (stack: ReadonlyArray<string>) => ReadonlyArray<string>,
 ): Stacks => ({ ...stacks, [tab]: f(stacks[tab]) })
 
-/** Opens `href`: a tab's root selects that tab at its root; anything else is pushed on this tab. */
+/**
+ * Opens `href`: a tab's root selects that tab at its root; a screen already on this tab's stack is gone
+ * back to (Media's "Files" returns to the Files under it, not a second copy); anything else is pushed.
+ */
 export const open = (model: PhoneShellModel, href: string): PhoneShellModel => {
 	const route = routeOfPath(href)
 	if (route._tag === "NotFound") return model
@@ -123,7 +126,13 @@ export const open = (model: PhoneShellModel, href: string): PhoneShellModel => {
 	const path = hrefOf(route)
 	const stack = model.stacks[model.tab]
 	if (stack[stack.length - 1] === path) return model
-	return { ...model, stacks: withStack(model.stacks, model.tab, (pushed) => [...pushed, path]) }
+	const below = stack.lastIndexOf(path)
+	return {
+		...model,
+		stacks: withStack(model.stacks, model.tab, (pushed) =>
+			below === -1 ? [...pushed, path] : pushed.slice(0, below + 1),
+		),
+	}
 }
 
 /** Drops the top `depth` screens of the current tab. */
