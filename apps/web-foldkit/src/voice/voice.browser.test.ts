@@ -254,6 +254,8 @@ describe.runIf(inBrowser)("the call's panel", () => {
 		expect(script.controls.map((control) => control._tag)).toEqual([
 			"SetDeafened",
 			"SetMuted",
+			"SetInputDevice",
+			"SetOutputDevice",
 			"SetSampling",
 		])
 		expect(button("Mute microphone")?.getAttribute("aria-pressed")).toBe("false")
@@ -371,6 +373,8 @@ describe.runIf(inBrowser)("the call view", () => {
 		expect(grid?.querySelectorAll("[data-hz=avatar]")).toHaveLength(8)
 		// Three columns have no room for the state's word, so the tile's button says it.
 		expect(button("Volume for Linus Torvalds (muted)")).not.toBeNull()
+		// Your own tile has no such button: its devices button says whether you are heard.
+		expect(button("Audio devices (listening)")).not.toBeNull()
 		// Nothing leaves its tile, however long the name.
 		for (const tile of Array.from(
 			document.querySelectorAll<HTMLElement>("[data-hz=frame][data-surface=tile]"),

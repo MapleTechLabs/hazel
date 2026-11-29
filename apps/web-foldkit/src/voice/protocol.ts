@@ -78,6 +78,17 @@ export const VoiceEvent = Schema.TaggedUnion({
 	ChangedQuality: { quality: VoiceQuality },
 	/** A reading, every `STATS_INTERVAL_MS` while `SetSampling` is on. */
 	SampledStats: { stats: VoiceStats },
+	/**
+	 * The mic switch did not take: the SDK refused it, or left the mic as it was. With it, this
+	 * client's state as the SDK has it, which is what the call then shows.
+	 */
+	ControlFailed: {
+		control: Schema.Literals(["mute", "unmute"]),
+		isMuted: Schema.Boolean,
+		isDeafened: Schema.Boolean,
+	},
+	/** The browser is holding the call's sound back until the next press or key, or no longer is. */
+	ChangedPlayback: { isBlocked: Schema.Boolean },
 })
 export type VoiceEvent = typeof VoiceEvent.Type
 
@@ -87,7 +98,10 @@ export const MAX_PEER_VOLUME = 2
 
 export const VoiceControl = Schema.TaggedUnion({
 	SetMuted: { muted: Schema.Boolean },
-	/** No incoming audio. The mic is `SetMuted`'s; the call sends both. */
+	/**
+	 * No incoming audio. The mic is `SetMuted`'s; the call sends both. To deafen, the mic goes
+	 * first: a deafen is told to the others, so it waits for a mic that is really off.
+	 */
 	SetDeafened: { deafened: Schema.Boolean },
 	/** How loud `peerId` plays here; nobody else hears a difference. */
 	SetPeerVolume: { peerId: Schema.String, volume: PeerVolume },
@@ -105,6 +119,8 @@ export interface VoiceStart {
 	readonly deafened: boolean
 	readonly inputId: string | null
 	readonly outputId: string | null
+	/** How loud each peer plays from their first sound, by peer id (0: silenced here); 1 without one. */
+	readonly peerVolumes: Readonly<Record<string, number>>
 }
 
 export const VoiceDevice = Schema.Struct({ id: Schema.String, label: Schema.String })

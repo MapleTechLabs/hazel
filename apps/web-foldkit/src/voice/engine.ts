@@ -51,6 +51,13 @@ export const STATS_INTERVAL_MS = 2000
 
 const clampVolume = (volume: number) => Math.min(MAX_PEER_VOLUME, Math.max(0, volume))
 
+/** The volumes a session starts with (`VoiceStart.peerVolumes`), by peer. */
+const startVolumes = (start: VoiceStart) =>
+	new Map(Object.entries(start.peerVolumes).map(([peerId, volume]) => [peerId, clampVolume(volume)]))
+
+/** What starts sound a browser held back until the user did something. */
+const GESTURES = ["pointerdown", "keydown"] as const
+
 const qualityOf = (value: unknown): VoiceQuality =>
 	Option.getOrElse(Schema.decodeUnknownOption(VoiceQuality)(value), () => "unknown" as const)
 
@@ -90,22 +97,34 @@ const avatarOfMetadata = (metadata: string | undefined): string | null =>
 		onSome: ({ avatarUrl }) => avatarUrl,
 	})
 
-const joinLiveKit = async (url: string, token: string, start: VoiceStart, emit: Emit): Promise<Adapter> => {
-	const { Room, RoomEvent, Track } = await import("livekit-client")
+const joinLiveKit = async (
+	url: string,
+	token: string,
+	start: VoiceStart,
+	emit: Emit,
+	signal: AbortSignal,
+): Promise<Adapter> => {
+	const { RemoteAudioTrack, Room, RoomEvent } = await import("livekit-client")
+	signal.throwIfAborted()
+	// The room's audio context is ours, so whether it runs is ours to read: the room says its sound
+	// plays once its (silent) elements do, though a context the browser holds back plays nothing.
+	const context = new AudioContext({ latencyHint: "interactive" })
 	const room = new Room({
 		adaptiveStream: true,
 		dynacast: true,
 		// An undefined device is the system's, as leaving the key out is.
 		audioCaptureDefaults: { ...AUDIO_PROCESSING, deviceId: start.inputId ?? undefined },
 		audioOutput: { deviceId: start.outputId ?? undefined },
-		// Each remote track through a gain node of the room's audio context: volumes past 100%.
-		webAudioMix: true,
+		// Each remote track through a gain node of that context: volumes past 100%.
+		webAudioMix: { audioContext: context },
 	})
 	// Remote audio plays through elements of our own, off screen; each goes with its track.
 	const players = new Set<HTMLMediaElement>()
-	const volumes = new Map<string, number>()
+	const volumes = startVolumes(start)
 	const deafenedPeers = new Set<string>()
 	let deafened = start.deafened
+	// Until the join is done, the room disconnecting is the join failing, which says so itself.
+	let joined = false
 
 	const peers = (): ReadonlyArray<VoicePeer> =>
 		[room.localParticipant, ...room.remoteParticipants.values()].map((participant) => {
@@ -123,8 +142,13 @@ const joinLiveKit = async (url: string, token: string, start: VoiceStart, emit: 
 	const changed = () => emit({ _tag: "ChangedPeers", peers: peers() })
 
 	/** A peer's volume as it should play now: nothing while deafened. */
-	const play = (identity: string) =>
-		room.remoteParticipants.get(identity)?.setVolume(deafened ? 0 : (volumes.get(identity) ?? 1))
+	const levelOf = (identity: string) => (deafened ? 0 : (volumes.get(identity) ?? 1))
+	/** Every audio track of theirs, whatever its source: the token grants the mic, but none is assumed. */
+	const play = (identity: string) => {
+		const level = levelOf(identity)
+		for (const { track } of room.remoteParticipants.get(identity)?.audioTrackPublications.values() ?? [])
+			if (track instanceof RemoteAudioTrack) track.setVolume(level)
+	}
 	const playAll = () => {
 		for (const identity of room.remoteParticipants.keys()) play(identity)
 	}
@@ -136,14 +160,38 @@ const joinLiveKit = async (url: string, token: string, start: VoiceStart, emit: 
 			})
 			.catch(() => undefined)
 
+	// Sound the browser holds back until a gesture starts on the next press or key, and the call is
+	// told meanwhile, so it can show why nobody is heard.
+	let isBlocked = false
+	const unblock = () => {
+		// The context in the gesture itself, where a browser accepts it; the room's elements after.
+		void context.resume().catch(() => undefined)
+		void room.startAudio().catch(() => undefined)
+	}
+	const stopUnblocking = () => {
+		for (const gesture of GESTURES) document.removeEventListener(gesture, unblock)
+	}
+	const watchPlayback = () => {
+		const next = context.state !== "running" || !room.canPlaybackAudio
+		if (next === isBlocked) return
+		isBlocked = next
+		stopUnblocking()
+		// Not once: a key that is no gesture to the browser (Escape, Tab) leaves it for the next.
+		if (isBlocked) for (const gesture of GESTURES) document.addEventListener(gesture, unblock)
+		emit({ _tag: "ChangedPlayback", isBlocked })
+	}
+	context.addEventListener("statechange", watchPlayback)
+
 	room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
-		if (track.kind !== Track.Kind.Audio) return
+		if (!(track instanceof RemoteAudioTrack)) return
+		// Its level before its element: the first sound is already at this peer's volume.
+		track.setVolume(levelOf(participant.identity))
 		const element = track.attach()
 		element.hidden = true
 		document.body.appendChild(element)
 		players.add(element)
-		play(participant.identity)
 	})
+		.on(RoomEvent.AudioPlaybackStatusChanged, watchPlayback)
 		.on(RoomEvent.TrackUnsubscribed, (track) => {
 			for (const element of track.detach()) {
 				element.remove()
@@ -178,29 +226,69 @@ const joinLiveKit = async (url: string, token: string, start: VoiceStart, emit: 
 		})
 		.on(RoomEvent.Reconnecting, () => emit({ _tag: "Reconnecting" }))
 		.on(RoomEvent.Reconnected, () => emit({ _tag: "Connected", peers: peers() }))
-		.on(RoomEvent.Disconnected, (reason) =>
-			emit({ _tag: "Ended", reason: String(reason ?? "disconnected") }),
-		)
+		.on(RoomEvent.Disconnected, (reason) => {
+			if (joined) emit({ _tag: "Ended", reason: String(reason ?? "disconnected") })
+		})
 
 	const dispose = async () => {
-		await room.disconnect()
-		for (const element of players) element.remove()
-		players.clear()
+		joined = false
+		// Before the disconnect: a context that is closing is not sound being held back.
+		context.removeEventListener("statechange", watchPlayback)
+		room.off(RoomEvent.AudioPlaybackStatusChanged, watchPlayback)
+		stopUnblocking()
+		try {
+			await room.disconnect()
+		} finally {
+			// A mic that opened after the room was left (its prompt answered late) is closed too.
+			for (const publication of room.localParticipant.trackPublications.values())
+				publication.track?.stop()
+			for (const element of players) element.remove()
+			players.clear()
+			// The room leaves a context it was given open.
+			await context.close().catch(() => undefined)
+		}
 	}
 
+	/**
+	 * `deviceId` (null: the system's) for `kind`. A device that is gone is the system's, as the
+	 * picker shows it: a mic is asked for as a preference, not `exact`, so the browser falls back by
+	 * itself (when the mic next opens, too); a speaker it refuses is asked for again as the default.
+	 */
+	const useDevice = async (kind: "audioinput" | "audiooutput", deviceId: string | null) => {
+		const isSet =
+			deviceId !== null &&
+			(await room.switchActiveDevice(kind, deviceId, false).then(
+				() => true,
+				() => false,
+			))
+		if (!isSet) await room.switchActiveDevice(kind, "default", false)
+	}
+
+	// A join given up on (it timed out, or the call was left) leaves the room at once, whatever it
+	// is waiting on: a connect, or a mic prompt nobody answers.
+	const giveUp = () => void dispose().catch(() => undefined)
+	signal.addEventListener("abort", giveUp, { once: true })
 	try {
 		// Inside the `try`: tracks can subscribe (and get players) before a connect that then fails.
 		await room.connect(url, token)
+		// And it stops at each step: before the mic opens, and before any sound.
+		signal.throwIfAborted()
 		// A muted join never opens the mic: the first unmute asks for it.
 		if (!start.muted) await room.localParticipant.setMicrophoneEnabled(true)
-		// The join came from a click, so the browser lets audio start now.
-		await room.startAudio()
+		signal.throwIfAborted()
+		// The join came from a click, so the browser normally lets audio start now. Where it does
+		// not, the call is joined all the same, and `watchPlayback` starts the sound later.
+		await room.startAudio().catch(() => undefined)
+		watchPlayback()
 		if (deafened) void tell()
 	} catch (cause) {
-		// A failed connect or a refused mic fails the join: leave whatever room it entered.
-		await dispose()
+		// A failed connect, a refused mic or a join given up on: leave whatever room it entered.
+		await dispose().catch(() => undefined)
 		throw cause
+	} finally {
+		signal.removeEventListener("abort", giveUp)
 	}
+	joined = true
 	return {
 		peers,
 		setMuted: async (muted) => {
@@ -217,12 +305,8 @@ const joinLiveKit = async (url: string, token: string, start: VoiceStart, emit: 
 			volumes.set(peerId, clampVolume(volume))
 			play(peerId)
 		},
-		setInput: async (deviceId) => {
-			await room.switchActiveDevice("audioinput", deviceId ?? "default")
-		},
-		setOutput: async (deviceId) => {
-			await room.switchActiveDevice("audiooutput", deviceId ?? "default")
-		},
+		setInput: (deviceId) => useDevice("audioinput", deviceId),
+		setOutput: (deviceId) => useDevice("audiooutput", deviceId),
 		statsEntries: async () => {
 			const transports = room.engine.pcManager
 			return entriesOf(
@@ -290,7 +374,7 @@ const makeMixer = (start: VoiceStart) => {
 	master.gain.value = start.deafened ? 0 : 1
 	master.connect(context.destination)
 	const lines = new Map<string, Line>()
-	const volumes = new Map<string, number>()
+	const volumes = startVolumes(start)
 
 	// Created in the join's click, so it normally runs; if the browser held it, the next press starts it.
 	const resume = () => void context.resume().catch(() => undefined)
@@ -308,7 +392,9 @@ const makeMixer = (start: VoiceStart) => {
 		lines.delete(peerId)
 	}
 	const setSink = async (deviceId: string | null) => {
-		if (canSetSink(context)) await context.setSinkId(deviceId ?? "")
+		if (!canSetSink(context)) return
+		// A speaker that is gone is the system's (the empty id), as the picker shows it.
+		await context.setSinkId(deviceId ?? "").catch(() => context.setSinkId(""))
 	}
 	if (start.outputId !== null) void setSink(start.outputId).catch(() => undefined)
 
@@ -347,21 +433,33 @@ const makeMixer = (start: VoiceStart) => {
 	}
 }
 
-const joinRealtimeKit = async (authToken: string, start: VoiceStart, emit: Emit): Promise<Adapter> => {
+const joinRealtimeKit = async (
+	authToken: string,
+	start: VoiceStart,
+	emit: Emit,
+	signal: AbortSignal,
+): Promise<Adapter> => {
 	const { default: RealtimeKitClient } = await import("@cloudflare/realtimekit")
+	signal.throwIfAborted()
 	const recording = recordPeerConnections()
-	const mixer = makeMixer(start)
 	// RealtimeKit names one active speaker at a time; each stays lit for a moment after its last.
 	const speaking = new Map<string, ReturnType<typeof setTimeout>>()
+	// Set once there is a mixer: making one can fail (a browser out of audio contexts).
+	let closeMixer: (() => void) | null = null
 	const release = () => {
 		for (const timer of speaking.values()) clearTimeout(timer)
 		speaking.clear()
-		mixer.close()
+		closeMixer?.()
 		recording.release()
 	}
-	// Set once the meeting is joined, so a failure after that leaves it.
-	let leaveJoined: (() => Promise<void>) | null = null
+	// Set once there is a meeting, so any failure from then on leaves it: a `join()` that rejects
+	// too, since leaving is what stops the mic the SDK opened and takes it out of the room.
+	let leaveMeeting: (() => Promise<void>) | null = null
+	// Until the join is done, the meeting being left is the join failing, which says so itself.
+	let joined = false
 	try {
+		const mixer = makeMixer(start)
+		closeMixer = mixer.close
 		const meeting = await RealtimeKitClient.init({
 			authToken,
 			defaults: {
@@ -378,6 +476,9 @@ const joinRealtimeKit = async (authToken: string, start: VoiceStart, emit: Emit)
 				},
 			},
 		})
+		leaveMeeting = () => meeting.leave()
+		// A join given up on meanwhile (it timed out, or the call was left) stops at each step.
+		signal.throwIfAborted()
 		const deafenedPeers = new Set<string>()
 		let deafened = start.deafened
 
@@ -458,11 +559,17 @@ const joinRealtimeKit = async (authToken: string, start: VoiceStart, emit: Emit)
 		meeting.self.on("mediaScoreUpdate", ({ kind, score }) => {
 			if (kind === "audio") emit({ _tag: "ChangedQuality", quality: qualityOfScore(score) })
 		})
-		meeting.self.on("roomLeft", ({ state }) => emit({ _tag: "Ended", reason: String(state) }))
+		meeting.self.on("roomLeft", ({ state }) => {
+			if (joined) emit({ _tag: "Ended", reason: String(state) })
+		})
 
 		const setInput = async (deviceId: string | null) => {
 			const inputs = await meeting.self.getAudioDevices()
-			const device = inputs.find((input) => input.deviceId === (deviceId ?? "default")) ?? inputs[0]
+			const listed = (id: string) => inputs.find((input) => input.deviceId === id)
+			// A mic that is gone is the system's, as the picker shows it. A browser that lists no
+			// `default` device puts the system's first.
+			const device =
+				(deviceId === null ? undefined : listed(deviceId)) ?? listed("default") ?? inputs[0]
 			if (device !== undefined) await meeting.self.setDevice(device)
 		}
 
@@ -477,10 +584,11 @@ const joinRealtimeKit = async (authToken: string, start: VoiceStart, emit: Emit)
 		}
 
 		await meeting.join()
-		leaveJoined = () => meeting.leave()
+		signal.throwIfAborted()
 		if (!start.muted) await applyPendingInput()
 		changedAudio()
 		if (deafened) void tell()
+		joined = true
 		return {
 			peers,
 			setMuted: async (muted) => {
@@ -500,12 +608,15 @@ const joinRealtimeKit = async (authToken: string, start: VoiceStart, emit: Emit)
 				else pendingInput = { deviceId }
 			},
 			setOutput: mixer.setSink,
+			// One connection's read failing fails the sample (the session then skips it): a partial
+			// one would count the missing connection's traffic as new when it is back. A closed
+			// connection keeps its place, so the others keep their ids.
 			statsEntries: async () =>
 				entriesOf(
 					await Promise.all(
-						Array.from(recording.connections)
-							.filter((connection) => connection.connectionState !== "closed")
-							.map((connection) => connection.getStats().catch(() => undefined)),
+						Array.from(recording.connections, (connection) =>
+							connection.connectionState === "closed" ? undefined : connection.getStats(),
+						),
 					),
 				),
 			leave: async () => {
@@ -514,24 +625,31 @@ const joinRealtimeKit = async (authToken: string, start: VoiceStart, emit: Emit)
 			},
 		}
 	} catch (cause) {
+		joined = false
 		release()
-		// A failure after the join leaves the meeting, so the mic is not left publishing.
-		if (leaveJoined !== null) await leaveJoined().catch(() => undefined)
+		// Whatever the meeting got to, leave it, so the mic is not left open or publishing.
+		if (leaveMeeting !== null) await leaveMeeting().catch(() => undefined)
 		throw cause
 	}
 }
 
-const join = (credentials: VoiceCredentials, start: VoiceStart, emit: Emit): Promise<Adapter> =>
+const join = (
+	credentials: VoiceCredentials,
+	start: VoiceStart,
+	emit: Emit,
+	signal: AbortSignal,
+): Promise<Adapter> =>
 	credentials._tag === "LiveKit"
-		? joinLiveKit(credentials.url, credentials.token, start, emit)
-		: joinRealtimeKit(credentials.authToken, start, emit)
+		? joinLiveKit(credentials.url, credentials.token, start, emit, signal)
+		: joinRealtimeKit(credentials.authToken, start, emit, signal)
 
 /** How long a join may take: a blocked mic prompt or an unreachable server never settles alone. */
 const JOIN_TIMEOUT_MS = 20_000
 
 /**
  * `join`, failed after `JOIN_TIMEOUT_MS` or once `signal` aborts (the call was left while
- * connecting); a join that lands after either leaves at once, so no room is left joined.
+ * connecting). The adapter is told (`given`), so it stops at its next step and opens no mic; a join
+ * that lands after either leaves at once, so no room is left joined.
  */
 const joinWithin = (
 	credentials: VoiceCredentials,
@@ -540,9 +658,14 @@ const joinWithin = (
 	signal: AbortSignal,
 ): Promise<Adapter> =>
 	new Promise((resolve, reject) => {
+		const given = new AbortController()
 		let settled = false
+		let joined = false
 		const give = (reason: string) => {
+			// A join that is done is the session's to leave.
+			if (joined || settled) return
 			settled = true
+			given.abort()
 			reject(new Error(reason))
 		}
 		const timer = setTimeout(
@@ -553,11 +676,14 @@ const joinWithin = (
 			clearTimeout(timer)
 			give("The call was left while joining.")
 		})
-		join(credentials, start, emit).then(
+		join(credentials, start, emit, given.signal).then(
 			(adapter) => {
 				clearTimeout(timer)
 				if (settled) void adapter.leave().catch(() => undefined)
-				else resolve(adapter)
+				else {
+					joined = true
+					resolve(adapter)
+				}
 			},
 			(error: unknown) => {
 				clearTimeout(timer)
@@ -643,10 +769,41 @@ const session = (
 					)
 				})
 
+			/** This client as the SDK has it, which a switch that failed did not change. */
+			const self = () => adapter.peers().find((peer) => peer.isSelf)
+			const isMicOff = () => self()?.isMuted === true
+			/**
+			 * The mic switch. A mute that failed leaves the mic live, so it is never quiet: refused
+			 * by the SDK, or taken and not done, the call is told (`ControlFailed`) and shows the mic
+			 * as it is.
+			 */
+			const setMuted = (muted: boolean) =>
+				Effect.promise(async () => {
+					const isDone = await adapter.setMuted(muted).then(
+						() => isMicOff() === muted,
+						() => false,
+					)
+					if (isDone) return
+					// A mic that would not close is not deafened either: the others read that as off.
+					if (muted && self()?.isDeafened === true)
+						await adapter.setDeafened(false).catch(() => undefined)
+					const now = self()
+					emit({
+						_tag: "ControlFailed",
+						control: muted ? "mute" : "unmute",
+						// Unknown reads as live: the one wrong answer is a mic shown off that is on.
+						isMuted: now?.isMuted ?? false,
+						isDeafened: now?.isDeafened ?? false,
+					})
+				})
+
 			const apply = (control: VoiceControl) =>
 				Match.valueTags(control, {
-					SetMuted: ({ muted }) => quietly(() => adapter.setMuted(muted)),
-					SetDeafened: ({ deafened }) => quietly(() => adapter.setDeafened(deafened)),
+					SetMuted: ({ muted }) => setMuted(muted),
+					// Deafened tells the others the mic is off, so it waits for a mic that is. The
+					// call sends the mic first then: a mute that failed has already said so.
+					SetDeafened: ({ deafened }) =>
+						deafened && !isMicOff() ? Effect.void : quietly(() => adapter.setDeafened(deafened)),
 					SetPeerVolume: ({ peerId, volume }) =>
 						quietly(() => adapter.setPeerVolume(peerId, volume)),
 					SetSampling: ({ enabled }) => setSampling(enabled),

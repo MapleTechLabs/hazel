@@ -203,6 +203,13 @@ describe("switching provider", () => {
 		})
 		expect(model.isMuted).toBe(true)
 
+		// The organization on screen changed since the join: the call's page is still its own.
+		const elsewhere = update(run(connected), M.PressedSwitchProvider(), { ...props, orgSlug: "maple" })
+		expect(elsewhere.model.call).toMatchObject({
+			provider: "realtimekit",
+			href: `/hazel/chat/${channelId}`,
+		})
+
 		// The new session starts muted, and hears the kept volume once it connects.
 		run([
 			...switched,
@@ -223,6 +230,24 @@ describe("switching provider", () => {
 	})
 })
 
+describe("blocked playback", () => {
+	test("is shown while the browser holds the sound back, and cleared once it plays", () => {
+		const blocked = [...connected, event(1, { _tag: "ChangedPlayback", isBlocked: true }), quiet]
+		expect(run(blocked).call?.isAudioBlocked).toBe(true)
+		expect(
+			run([...blocked, event(1, { _tag: "ChangedPlayback", isBlocked: false })]).call?.isAudioBlocked,
+		).toBe(false)
+	})
+})
+
+const MUTE_FAILED = {
+	title: "Couldn't mute your microphone",
+	description: "It is still on. Try again, or leave the call.",
+}
+const UNMUTE_FAILED = { title: "Couldn't turn on your microphone", description: "Check microphone access." }
+const failed = (said: { readonly title: string; readonly description: string }) =>
+	ShowToast.make({ toast: { intent: "error", ...said } })
+
 describe("the mic and deafen", () => {
 	test("nothing is pressed while the call is still connecting", () => {
 		expect(run([...joining, on(M.PressedMute()), on(M.PressedDeafen())])).toMatchObject({
@@ -235,7 +260,7 @@ describe("the mic and deafen", () => {
 		const deafened: ReadonlyArray<Step> = [
 			...connected,
 			on(M.PressedDeafen()),
-			sent({ _tag: "SetDeafened", deafened: true }, { _tag: "SetMuted", muted: true }),
+			sent({ _tag: "SetMuted", muted: true }, { _tag: "SetDeafened", deafened: true }),
 			heard,
 		]
 		// The user's own mic switch is untouched: it is the deafen that holds the mic off.
@@ -254,7 +279,7 @@ describe("the mic and deafen", () => {
 			sent({ _tag: "SetMuted", muted: true }),
 			heard,
 			on(M.PressedDeafen()),
-			sent({ _tag: "SetDeafened", deafened: true }, { _tag: "SetMuted", muted: true }),
+			sent({ _tag: "SetMuted", muted: true }, { _tag: "SetDeafened", deafened: true }),
 			heard,
 			on(M.PressedDeafen()),
 			sent({ _tag: "SetDeafened", deafened: false }, { _tag: "SetMuted", muted: true }),
@@ -266,12 +291,82 @@ describe("the mic and deafen", () => {
 		const model = run([
 			...connected,
 			on(M.PressedDeafen()),
-			sent({ _tag: "SetDeafened", deafened: true }, { _tag: "SetMuted", muted: true }),
+			sent({ _tag: "SetMuted", muted: true }, { _tag: "SetDeafened", deafened: true }),
 			heard,
 			on(M.PressedMute()),
 			sent({ _tag: "SetDeafened", deafened: false }, { _tag: "SetMuted", muted: false }),
 		])
 		expect(model).toMatchObject({ isMuted: false, isDeafened: false })
+	})
+
+	test("back from a reconnect while deafened, the session hears the mic before the deafen", () => {
+		run([
+			...connected,
+			on(M.PressedDeafen()),
+			sent({ _tag: "SetMuted", muted: true }, { _tag: "SetDeafened", deafened: true }),
+			heard,
+			event(1, { _tag: "Reconnecting" }),
+			event(1, { _tag: "Connected", peers: [ada] }),
+			sent(
+				{ _tag: "SetMuted", muted: true },
+				{ _tag: "SetDeafened", deafened: true },
+				{ _tag: "SetInputDevice", deviceId: null },
+				{ _tag: "SetOutputDevice", deviceId: null },
+				{ _tag: "SetSampling", enabled: false },
+			),
+		])
+	})
+
+	test("a mute the SDK refused is not shown as muted: the switch goes back and says so", () => {
+		const model = run([
+			...connected,
+			on(M.PressedMute()),
+			sent({ _tag: "SetMuted", muted: true }),
+			heard,
+			event(1, { _tag: "ControlFailed", control: "mute", isMuted: false, isDeafened: false }),
+			issued(failed(MUTE_FAILED)),
+		])
+		expect(model).toMatchObject({ isMuted: false, isDeafened: false })
+	})
+
+	test("a deafen whose mute failed is taken back with it: the mic is sent first, and is still on", () => {
+		const model = run([
+			...connected,
+			on(M.PressedDeafen()),
+			sent({ _tag: "SetMuted", muted: true }, { _tag: "SetDeafened", deafened: true }),
+			heard,
+			event(1, { _tag: "ControlFailed", control: "mute", isMuted: false, isDeafened: false }),
+			issued(failed(MUTE_FAILED)),
+		])
+		expect(model).toMatchObject({ isMuted: false, isDeafened: false })
+	})
+
+	test("a mic that would not open stays shown as off", () => {
+		const model = run([
+			...connected,
+			on(M.PressedMute()),
+			sent({ _tag: "SetMuted", muted: true }),
+			heard,
+			event(1, { _tag: "ChangedPeers", peers: [{ ...ada, isMuted: true }, grace] }),
+			on(M.PressedMute()),
+			sent({ _tag: "SetMuted", muted: false }),
+			heard,
+			event(1, { _tag: "ControlFailed", control: "unmute", isMuted: true, isDeafened: false }),
+			issued(failed(UNMUTE_FAILED)),
+		])
+		expect(model).toMatchObject({ isMuted: true, isDeafened: false })
+	})
+
+	test("a failure while the SDK is deafened keeps the user's own mic switch", () => {
+		const model = run([
+			...connected,
+			on(M.PressedDeafen()),
+			sent({ _tag: "SetMuted", muted: true }, { _tag: "SetDeafened", deafened: true }),
+			heard,
+			event(1, { _tag: "ControlFailed", control: "unmute", isMuted: true, isDeafened: true }),
+			issued(failed(UNMUTE_FAILED)),
+		])
+		expect(model).toMatchObject({ isMuted: false, isDeafened: true })
 	})
 
 	test("the provider's word on the mic wins, except while deafened", () => {
@@ -280,7 +375,7 @@ describe("the mic and deafen", () => {
 		const deafened = run([
 			...connected,
 			on(M.PressedDeafen()),
-			sent({ _tag: "SetDeafened", deafened: true }, { _tag: "SetMuted", muted: true }),
+			sent({ _tag: "SetMuted", muted: true }, { _tag: "SetDeafened", deafened: true }),
 			heard,
 			event(1, muted),
 		])

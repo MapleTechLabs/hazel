@@ -43,11 +43,17 @@ export const devices: Stream.Stream<VoiceDevices> = Stream.callback<VoiceDevices
 	Effect.gen(function* () {
 		const media = globalThis.navigator?.mediaDevices
 		if (media === undefined) return
-		const read = () =>
+		// Two reads can overlap (the first, and a `devicechange`): only the newest one's list counts.
+		let requests = 0
+		const read = () => {
+			const request = ++requests
 			void media.enumerateDevices().then(
-				(list) => Queue.offerUnsafe(queue, devicesOf(list, canPickOutput())),
+				(list) => {
+					if (request === requests) Queue.offerUnsafe(queue, devicesOf(list, canPickOutput()))
+				},
 				() => undefined,
 			)
+		}
 		yield* Effect.acquireRelease(
 			Effect.sync(() => {
 				media.addEventListener("devicechange", read)
@@ -81,19 +87,28 @@ interface Meter {
 	readonly analyser: AnalyserNode
 }
 
+const closeMeter = (meter: Partial<Pick<Meter, "stream" | "context">>) => {
+	for (const track of meter.stream?.getTracks() ?? []) track.stop()
+	void meter.context?.close().catch(() => undefined)
+}
+
 const openMeter = async (deviceId: string | null): Promise<Meter | null> => {
+	let stream: MediaStream | undefined
+	let context: AudioContext | undefined
 	try {
 		// An undefined device is the system's, as leaving the key out is.
-		const stream = await navigator.mediaDevices.getUserMedia({
+		stream = await navigator.mediaDevices.getUserMedia({
 			audio: { ...AUDIO_PROCESSING, deviceId: deviceId === null ? undefined : { exact: deviceId } },
 		})
-		const context = new AudioContext()
+		context = new AudioContext()
 		const analyser = context.createAnalyser()
 		analyser.fftSize = 1024
 		context.createMediaStreamSource(stream).connect(analyser)
 		return { stream, context, analyser }
 	} catch {
-		// No mic, or it was refused: the meter stays empty.
+		// No mic, or it was refused: the meter stays empty. A mic that did open (the browser then
+		// refused the audio context) is closed again, so it is never left capturing.
+		closeMeter({ stream, context })
 		return null
 	}
 }
@@ -106,11 +121,7 @@ export const inputLevels = (deviceId: string | null): Stream.Stream<number> =>
 		Effect.gen(function* () {
 			const meter = yield* Effect.acquireRelease(
 				Effect.promise(() => openMeter(deviceId)),
-				(opened) =>
-					Effect.sync(() => {
-						for (const track of opened?.stream.getTracks() ?? []) track.stop()
-						void opened?.context.close().catch(() => undefined)
-					}),
+				(opened) => Effect.sync(() => (opened === null ? undefined : closeMeter(opened))),
 			)
 			if (meter === null) return
 			const samples = new Float32Array(meter.analyser.fftSize)

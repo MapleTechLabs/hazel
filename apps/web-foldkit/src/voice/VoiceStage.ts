@@ -166,10 +166,10 @@ const row = (h: H, key: string) => h.stack.key(key).axis("horizontal").density("
 
 const tile = (h: H, { isNarrow, peer, setting, isVolumeOpen, devices }: TileInput) => {
 	const state = stateLabel(peer, setting)
-	// Where the word is not drawn, the tile's button says it, so the state is never colour alone.
-	const volumeLabel = isNarrow
-		? `Volume for ${peer.name} (${state.toLowerCase()})`
-		: `Volume for ${peer.name}`
+	// Where the word is not drawn, the tile's button says it, so the state is never colour alone:
+	// your own tile's too, or a screen reader could not tell that you are heard.
+	const said = isNarrow ? ` (${state.toLowerCase()})` : ""
+	const volumeLabel = `Volume for ${peer.name}${said}`
 	const body = h.frame.surface("tile").children(
 		h.stack.density("compact").children(
 			row(h, "avatar").children(
@@ -199,6 +199,7 @@ const tile = (h: H, { isNarrow, peer, setting, isVolumeOpen, devices }: TileInpu
 				peer.isSelf
 					? devicesPopover(h, {
 							...devices,
+							label: `Audio devices${said}`,
 							size: "xsmall",
 							onPress: M.PressedDevices(),
 							onDismiss: M.DismissedDevices(),
@@ -287,16 +288,12 @@ export const VoiceStage = Hazel.component({
 		return h.dialog
 			.open(voice.isStageOpen)
 			.title(call.name)
-			.description(`${statusLabel(call.phase)} · ${PROVIDER_LABEL[call.provider]}`)
+			.description(`${statusLabel(call)} · ${PROVIDER_LABEL[call.provider]}`)
 			.size("large")
 			.on("dismiss", M.Dismissed())
 			.children(
 				call.peers.length === 0
-					? h.progress
-							.key("joining")
-							.style("spinner")
-							.indeterminate()
-							.label(statusLabel(call.phase))
+					? h.progress.key("joining").style("spinner").indeterminate().label(statusLabel(call))
 					: h.grid
 							.key("tiles")
 							.columns(columns)

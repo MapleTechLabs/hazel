@@ -12,11 +12,13 @@ import { bitrateLabel, codecLabel, millisecondsLabel, percentLabel, routeLabel, 
 import { type Call, otherProvider, PROVIDER_LABEL } from "./VoiceCall"
 import { VoiceDevicePicker } from "./VoiceDevicePicker"
 
-export const statusLabel = (phase: Call["phase"]): string =>
-	Match.value(phase).pipe(
+/** The call's state in a few words; in a call whose sound the browser holds back, how to get it. */
+export const statusLabel = (call: Pick<Call, "phase" | "isAudioBlocked">): string =>
+	Match.value(call.phase).pipe(
 		Match.when("Joining", () => "Connecting…"),
 		Match.when("Reconnecting", () => "Reconnecting…"),
-		Match.when("Connected", () => "Voice connected"),
+		// Any press or key starts it (`engine.ts`), this row included.
+		Match.when("Connected", () => (call.isAudioBlocked ? "Click to enable audio" : "Voice connected")),
 		Match.exhaustive,
 	)
 
@@ -139,6 +141,8 @@ export const leaveButton = <Msg>(
 		.on("press", on.leave)
 
 interface DevicesPopoverInput<Msg> {
+	/** What its button is called; "Audio devices" unless the button also has to say a state. */
+	readonly label?: string
 	readonly isOpen: boolean
 	readonly inputId: string | null
 	readonly outputId: string | null
@@ -157,7 +161,7 @@ export const devicesPopover = <Msg>(h: Hazel.H<Msg>, input: DevicesPopoverInput<
 		.anchor(
 			h.button
 				.key("devices")
-				.label("Audio devices")
+				.label(input.label ?? "Audio devices")
 				.icon("gear")
 				.iconOnly()
 				.selected(input.isOpen)

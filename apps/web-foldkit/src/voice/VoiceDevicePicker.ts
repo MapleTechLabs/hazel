@@ -38,6 +38,13 @@ const selected = (list: ReadonlyArray<VoiceDevice>, deviceId: string | null) =>
 
 const deviceIdOf = (value: string) => (value === SYSTEM ? null : value)
 
+/**
+ * Whether a chosen device was unplugged. An empty list is not that: a browser lists nothing it can
+ * name until the page has had the mic.
+ */
+const isGone = (list: ReadonlyArray<VoiceDevice>, deviceId: string | null) =>
+	deviceId !== null && list.length > 0 && !list.some((device) => device.id === deviceId)
+
 export const VoiceDevicePicker = Hazel.component({
 	name: "VoiceDevicePicker",
 	props: Schema.Struct({
@@ -58,7 +65,17 @@ export const VoiceDevicePicker = Hazel.component({
 	init: () => ({ devices: null, level: 0 }),
 	update: ($, message) =>
 		VoiceDevicePickerMessage.match(message, {
-			UpdatedDevices: ({ devices: listed }) => $.evolve({ devices: () => listed }),
+			// A chosen device that was unplugged shows as "System default" (`selected`), which is
+			// what the call falls back to: the choice is given up, so the two stay the same.
+			UpdatedDevices: ({ devices: listed }) =>
+				$.evolve({ devices: () => listed }).emit(
+					...(isGone(listed.inputs, $.props.inputId)
+						? [VoiceDevicePickerEvents.PickedInput({ deviceId: null })]
+						: []),
+					...(isGone(listed.outputs, $.props.outputId)
+						? [VoiceDevicePickerEvents.PickedOutput({ deviceId: null })]
+						: []),
+				),
 			MeasuredLevel: ({ level }) => $.evolve({ level: () => level }),
 			ChangedInput: ({ value }) =>
 				$.emit(VoiceDevicePickerEvents.PickedInput({ deviceId: deviceIdOf(value) })),

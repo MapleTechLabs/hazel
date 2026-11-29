@@ -95,6 +95,8 @@ const Call = Schema.Struct({
 	peers: Schema.Array(VoicePeer),
 	/** The last reading while someone watches the connection; null otherwise. */
 	stats: Schema.NullOr(VoiceStats),
+	/** The browser holds the call's sound back until the next press or key. */
+	isAudioBlocked: Schema.Boolean,
 })
 export type Call = typeof Call.Type
 
@@ -226,15 +228,45 @@ const failureToast = (provider: VoiceProvider, reason: JoinFailure, detail: stri
 	)
 }
 
-/** Everything a session that just connected has not heard: it started from the mic and deafen alone. */
+/** Why the mic switch failed, for its toast. */
+const controlToast = (control: "mute" | "unmute") =>
+	Match.value(control).pipe(
+		Match.when("mute", () => ({
+			title: "Couldn't mute your microphone",
+			description: "It is still on. Try again, or leave the call.",
+		})),
+		Match.when("unmute", () => ({
+			title: "Couldn't turn on your microphone",
+			description: "Check microphone access.",
+		})),
+		Match.exhaustive,
+	)
+
+/** How loud each peer plays, by peer: what a session starts from, before anyone is heard. */
+const peerVolumesOf = (model: VoiceCallModel): Readonly<Record<string, number>> =>
+	Object.fromEntries(
+		Object.entries(model.peerSettings).map(([peerId, setting]) => [peerId, playedVolume(setting)]),
+	)
+
+/**
+ * The mic and the deafen, in the order the session takes them. Deafening, the mic goes first: the
+ * deafen waits for a mic that is off (`protocol.ts`). Undeafening, the deafen goes first, so a mic
+ * that then fails to open is reported by a session that is no longer deafened.
+ */
+const micControls = (model: VoiceCallModel): ReadonlyArray<VoiceControl> => {
+	const mic = VoiceControl.cases.SetMuted.make({ muted: isMicOff(model) })
+	const deafen = VoiceControl.cases.SetDeafened.make({ deafened: model.isDeafened })
+	return model.isDeafened ? [mic, deafen] : [deafen, mic]
+}
+
+/** Everything a session that connected (or is back after a reconnect) is told again. */
 const syncControls = (model: VoiceCallModel): ReadonlyArray<VoiceControl> => [
-	VoiceControl.cases.SetDeafened.make({ deafened: model.isDeafened }),
-	VoiceControl.cases.SetMuted.make({ muted: isMicOff(model) }),
+	...micControls(model),
 	// Devices picked while joining or reconnecting reach the session once it runs.
 	VoiceControl.cases.SetInputDevice.make({ deviceId: model.inputId }),
 	VoiceControl.cases.SetOutputDevice.make({ deviceId: model.outputId }),
-	...Object.entries(model.peerSettings).map(([peerId, setting]) =>
-		VoiceControl.cases.SetPeerVolume.make({ peerId, volume: playedVolume(setting) }),
+	...Object.entries(peerVolumesOf(model)).map(([peerId, volume]) =>
+		VoiceControl.cases.SetPeerVolume.make({ peerId, volume }),
 	),
 	VoiceControl.cases.SetSampling.make({ enabled: isSampling(model) }),
 ]
@@ -308,6 +340,12 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 	}
 	const join = (target: { channelId: ChannelId; provider: VoiceProvider; name: string }): Next => {
 		const next = model.sessions + 1
+		// The same channel on the other provider keeps its page: the organization on screen may be
+		// another one by now. Only another channel is linked from where it was joined.
+		const href =
+			call !== null && call.channelId === target.channelId
+				? call.href
+				: hrefOf(AppRoute.ChatChannel({ orgSlug: props.orgSlug, channelId: target.channelId }))
 		return {
 			model: {
 				...model,
@@ -316,15 +354,14 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 					session: next,
 					channelId: target.channelId,
 					name: target.name,
-					href: hrefOf(
-						AppRoute.ChatChannel({ orgSlug: props.orgSlug, channelId: target.channelId }),
-					),
+					href,
 					provider: target.provider,
 					phase: "Joining",
 					credentials: null,
 					quality: "unknown",
 					peers: [],
 					stats: null,
+					isAudioBlocked: false,
 				},
 			},
 			commands: [
@@ -415,6 +452,17 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 					isSampling(model)
 						? { model: { ...model, call: { ...call, stats } }, commands: none }
 						: unchanged,
+				// The switches go back to what the SDK has: a mic that did not close is shown open,
+				// and the deafen that went with it is off. As with `ChangedPeers`, the user's own
+				// mic switch is kept while the SDK is deafened.
+				ControlFailed: ({ control, isMuted, isDeafened }): Next => ({
+					model: { ...model, isMuted: isDeafened ? model.isMuted : isMuted, isDeafened },
+					commands: [ShowToast.make({ toast: { intent: "error", ...controlToast(control) } })],
+				}),
+				ChangedPlayback: ({ isBlocked }): Next => ({
+					model: { ...model, call: { ...call, isAudioBlocked: isBlocked } },
+					commands: none,
+				}),
 			})
 		},
 		PressedMute: () => {
@@ -425,9 +473,11 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 				: { ...model, isMuted: !model.isMuted }
 			return {
 				model: next,
+				// Just the mic, unless a deafen ends with it.
 				commands: send(
-					...(model.isDeafened ? [VoiceControl.cases.SetDeafened.make({ deafened: false })] : []),
-					VoiceControl.cases.SetMuted.make({ muted: isMicOff(next) }),
+					...(model.isDeafened
+						? micControls(next)
+						: [VoiceControl.cases.SetMuted.make({ muted: isMicOff(next) })]),
 				),
 			}
 		},
@@ -436,10 +486,7 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 			const next = { ...model, isDeafened: !model.isDeafened }
 			return {
 				model: next,
-				commands: send(
-					VoiceControl.cases.SetDeafened.make({ deafened: next.isDeafened }),
-					VoiceControl.cases.SetMuted.make({ muted: isMicOff(next) }),
-				),
+				commands: send(...micControls(next)),
 			}
 		},
 		PressedLeave: () => (call === null ? unchanged : left(...cue("left"))),
@@ -524,6 +571,7 @@ export const VoiceCall = Hazel.component({
 			deafened: model.isDeafened,
 			inputId: model.inputId,
 			outputId: model.outputId,
+			peerVolumes: peerVolumesOf(model),
 		}
 		return [
 			Subscription.make("joinRequests", [], () =>

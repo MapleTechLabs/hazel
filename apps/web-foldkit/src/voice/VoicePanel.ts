@@ -59,7 +59,7 @@ const statusPopover = (h: H, call: Call, isOpen: boolean) => {
 		.anchor(
 			h.item
 				.key("status")
-				.title(statusLabel(call.phase))
+				.title(statusLabel(call))
 				.subtitle(signal.label)
 				.leading(h.icon.name(signal.name).tint(signal.tint))
 				.trailing(providerBadge(h, call))
@@ -169,7 +169,7 @@ export const VoicePanel = Hazel.component({
 							.key("where")
 							.density("none")
 							.children(
-								h.text.role("label").strong().truncate().children(statusLabel(call.phase)),
+								h.text.role("label").strong().truncate().children(statusLabel(call)),
 								h.text
 									.role("caption")
 									.tone("muted")

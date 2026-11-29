@@ -67,7 +67,7 @@ const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boole
 	// The App Store updates the app.
 	CheckForUpdate: () => Effect.void,
 	InstallUpdate: () => Effect.void,
-	JoinVoice: () => notYet("Voice calls"),
+	JoinVoice: () => notYet("Voice calling"),
 })
 
 /** No image uploads until the photo picker (N4): a pick says so and picks nothing. */
