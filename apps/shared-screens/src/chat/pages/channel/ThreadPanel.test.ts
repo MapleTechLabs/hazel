@@ -28,7 +28,6 @@ import {
 	UpdateThreadIssue,
 } from "./IssueControl"
 import {
-	GenerateThreadName,
 	nameFailureToast,
 	ReadThread,
 	readStep,
@@ -60,10 +59,11 @@ const props = {
 	linkPreviewUrl: "https://link-preview.test",
 	nowMs: NOW,
 	windowFocused: true,
+	isNaming: false,
 }
 
 describe("reading a thread", () => {
-	const base = { name: "Benchmarks", activity: null, isNaming: false, readUpToMs: 0 }
+	const base = { name: "Benchmarks", activity: null, readUpToMs: 0 }
 
 	it("someone else's reply is read while the window is focused and the user follows the thread", () => {
 		const activity = { lastMessageAtMs: NOW, lastMessageAuthorId: grace }
@@ -119,19 +119,12 @@ describe("the panel's actions", () => {
 		}),
 	)
 
-	it.effect("Generate thread name runs once at a time; its failure says why", () =>
+	it.effect("Generate thread name asks the page, unless one runs for this thread", () =>
 		Effect.gen(function* () {
 			const s = yield* Story.make(ThreadPanelNoDeps, props)
-			s.send(M.PressedGenerateName()).expectExact(
-				GenerateThreadName.make({ channelId: threadChannelId }),
-			)
-			assert.isTrue(s.model.isNaming)
-			s.keepPending(GenerateThreadName)
-			s.send(M.PressedGenerateName()).expectExact(GenerateThreadName)
-			s.resolve(GenerateThreadName, M.CompletedGenerateName({ failure: "AIRateLimitError" }))
-			assert.isFalse(s.model.isNaming)
-			s.expectExact(nameFailureToast("AIRateLimitError"))
-			s.resolve(ShowToast, Component.noop)
+			s.send(M.PressedGenerateName()).emitted(ThreadPanelEvents.RequestedGenerateName())
+			const naming = yield* Story.make(ThreadPanelNoDeps, { ...props, isNaming: true })
+			naming.send(M.PressedGenerateName()).expectNone()
 		}),
 	)
 

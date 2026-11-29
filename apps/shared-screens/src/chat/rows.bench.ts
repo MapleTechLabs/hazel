@@ -124,8 +124,7 @@ const modelOf = (count: number): MessageListModel => {
 					? []
 					: [{ id: message.replyToMessageId, authorId: userId(1), content: "earlier" }],
 			),
-			sinceMs: null,
-			sinceCaptured: true,
+			newLine: { _tag: "Captured", sinceMs: null },
 			jumpPending: false,
 			entries: [],
 			nowMs: NOW,

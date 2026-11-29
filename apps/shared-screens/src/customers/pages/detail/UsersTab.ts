@@ -12,7 +12,7 @@ import * as Customers from "@hazel/domain/customers"
 import { CustomerAccountId, CustomerContactId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import type { Content } from "@hazel/ui/vocabulary/index"
-import { Effect, Layer, Predicate, Schema } from "effect"
+import { Effect, Layer, Match, Predicate, Schema } from "effect"
 import { withData } from "../../../app/live"
 import { CommonReason, commonCopy, type ErrorCopy, reasonOf } from "../../../modals/feedback"
 import { formatCount, formatDate, formatRelative } from "../../data/format"
@@ -40,14 +40,21 @@ export const ImpersonationFailure = Schema.Union([
 ])
 export type ImpersonationFailure = typeof ImpersonationFailure.Type
 
-/** The "Sign in as" dialog: asking (no url, no failure), then the one-time link or why not. */
+/** Where the "Sign in as" request is: asking for the link, the one-time link, or why not. */
+export const ImpersonationState = Schema.Union([
+	Schema.TaggedStruct("Asking", {}),
+	Schema.TaggedStruct("Ready", { url: Schema.String }),
+	Schema.TaggedStruct("Failed", { reason: ImpersonationFailure }),
+])
+export type ImpersonationState = typeof ImpersonationState.Type
+
+/** The "Sign in as" dialog. */
 export const Impersonation = Schema.Struct({
 	/** Which press this dialog is for: an answer to an earlier one (closed since) is dropped. */
 	attempt: Schema.Int,
 	contactId: CustomerContactId,
 	name: Schema.String,
-	url: Schema.NullOr(Schema.String),
-	failure: Schema.NullOr(ImpersonationFailure),
+	state: ImpersonationState,
 })
 export type Impersonation = typeof Impersonation.Type
 
@@ -548,8 +555,7 @@ const failureCopy = (failure: ImpersonationFailure, name: string): ErrorCopy =>
 				: commonCopy(failure)
 
 const impersonateDialog = (h: H, impersonation: Impersonation) => {
-	const failure =
-		impersonation.failure === null ? null : failureCopy(impersonation.failure, impersonation.name)
+	const { state } = impersonation
 	return h.dialog
 		.key("impersonate")
 		.open(true)
@@ -560,20 +566,40 @@ const impersonateDialog = (h: H, impersonation: Impersonation) => {
 		.on("dismiss", M.DismissedImpersonation())
 		.actions(
 			h.button.label("Close").variant("outline").on("press", M.DismissedImpersonation()),
-			impersonation.url === null ? null : h.link.label("Open their app").href(impersonation.url),
+			state._tag === "Ready" ? h.link.label("Open their app").href(state.url) : null,
 		)
 		.children(
-			failure !== null
-				? h.banner.tone("danger").title(failure.title).description(failure.description)
-				: impersonation.url === null
-					? h.progress
+			Match.value(state).pipe(
+				Match.tagsExhaustive({
+					Asking: () =>
+						h.progress
 							.style("spinner")
-							.label(`Asking ${impersonationSource.name} for a sign-in link…`)
-					: h.text.role("label").tone("muted").children("Each sign-in is logged for your admins."),
+							.label(`Asking ${impersonationSource.name} for a sign-in link…`),
+					Ready: () =>
+						h.text
+							.role("label")
+							.tone("muted")
+							.children("Each sign-in is logged for your admins."),
+					Failed: ({ reason }) => {
+						const copy = failureCopy(reason, impersonation.name)
+						return h.banner.tone("danger").title(copy.title).description(copy.description)
+					},
+				}),
+			),
 		)
 }
 
 // UPDATE
+
+/** The dialog with press `attempt`'s answer, unless it was closed (or pressed again) since. */
+const answered = (
+	impersonation: Impersonation | null,
+	attempt: number,
+	state: ImpersonationState,
+): Impersonation | null =>
+	impersonation !== null && impersonation.attempt === attempt && impersonation.state._tag === "Asking"
+		? { ...impersonation, state }
+		: impersonation
 
 const fetchMore = (props: TabProps, cursor: string | null) =>
 	FetchContacts.make({ organizationId: props.organizationId, accountId: props.account.id, cursor })
@@ -616,18 +642,16 @@ export const UsersTabNoDeps = UsersTabDef.make({
 			const attempt = $.model.impersonationAttempts + 1
 			return $.evolve({
 				impersonationAttempts: attempt,
-				impersonation: { attempt, contactId, name, url: null, failure: null },
+				impersonation: { attempt, contactId, name, state: { _tag: "Asking" } },
 			}).run(StartImpersonation.make({ organizationId: $.props.organizationId, contactId, attempt }))
 		},
 		DismissedImpersonation: ($) => $.evolve({ impersonation: null }),
 		SucceededImpersonation: ($, { attempt, url }) =>
-			$.model.impersonation?.attempt === attempt
-				? $.evolve({ impersonation: (open) => (open === null ? null : { ...open, url }) })
-				: $.model,
+			$.evolve({ impersonation: (open) => answered(open, attempt, { _tag: "Ready", url }) }),
 		FailedImpersonation: ($, { attempt, failure }) =>
-			$.model.impersonation?.attempt === attempt
-				? $.evolve({ impersonation: (open) => (open === null ? null : { ...open, failure }) })
-				: $.model,
+			$.evolve({
+				impersonation: (open) => answered(open, attempt, { _tag: "Failed", reason: failure }),
+			}),
 	},
 	subscriptions: ({ props }) => [
 		Subscription.make(

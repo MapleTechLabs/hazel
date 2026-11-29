@@ -47,7 +47,7 @@ import {
 } from "./host"
 import { ChannelPageOrg, PageMessageList } from "./lists"
 import * as NotificationClear from "./notification-clear"
-import { ThreadPanel } from "./ThreadPanel"
+import { nameFailureToast, ThreadPanel } from "./ThreadPanel"
 
 export const ChannelTab = Schema.Literals(["messages", "files", "media"])
 export type ChannelTab = typeof ChannelTab.Type
@@ -106,6 +106,11 @@ export const ChannelPageModel = Schema.Struct({
 	 * action sheet or render fullscreen, a composer's emoji or GIF picker. Today's `hasOpenDialog`.
 	 */
 	overlays: Schema.Array(Schema.String),
+	/**
+	 * Threads whose "Generate thread name" runs. Held here, not in the panel, so a panel closed and
+	 * reopened meanwhile still shows it running and can't start a second one.
+	 */
+	namingThreadIds: Schema.Array(ChannelId),
 })
 export type ChannelPageModel = typeof ChannelPageModel.Type
 
@@ -141,6 +146,9 @@ export const ChannelPageMessage = UiSchema.TaggedEnum({
 	FailedCreateThread: { threadChannelId: ChannelId, reason: Schema.String },
 	/** A part of the page (`OverlaySource`) opened its overlay, or closed its last one. */
 	ChangedOverlay: { source: Schema.String, open: Schema.Boolean },
+	RequestedGenerateThreadName: { threadChannelId: ChannelId },
+	/** The thread name generated (`failure` null) or failed with that error's tag. */
+	CompletedGenerateThreadName: { threadChannelId: ChannelId, failure: Schema.NullOr(Schema.String) },
 	CompletedCommand: {},
 })
 export type ChannelPageMessage = typeof ChannelPageMessage.Type
@@ -149,6 +157,39 @@ const M = ChannelPageMessage
 const done = () => M.CompletedCommand()
 
 // COMMANDS
+
+/** "Generate thread name" (`channel.generateName`): its failure's tag, or null. */
+export class GenerateThreadName extends Command.Service<GenerateThreadName>()(
+	"hazel/chat/thread/GenerateName",
+	{ args: { channelId: ChannelId }, success: ChannelPageMessage },
+) {
+	static readonly layer = this.toLayer(
+		Effect.map(Effect.service(HazelRpc), (rpc) => ({ channelId }) => {
+			const failedWith = (error: { readonly _tag: string }) =>
+				Effect.succeed(
+					M.CompletedGenerateThreadName({ threadChannelId: channelId, failure: error._tag }),
+				)
+			return rpc("channel.generateName", { channelId }).pipe(
+				Effect.as(M.CompletedGenerateThreadName({ threadChannelId: channelId, failure: null })),
+				// Each failure by its tag; the toast words it (`nameFailureToast`).
+				Effect.catchTags({
+					ChannelNotFoundError: failedWith,
+					ThreadChannelNotFoundError: failedWith,
+					InvalidChannelRequestError: failedWith,
+					OriginalMessageNotFoundError: failedWith,
+					ThreadContextQueryError: failedWith,
+					AIProviderUnavailableError: failedWith,
+					AIRateLimitError: failedWith,
+					AIResponseParseError: failedWith,
+					ThreadNameUpdateError: failedWith,
+				}),
+				catchCommon(() =>
+					M.CompletedGenerateThreadName({ threadChannelId: channelId, failure: "Unexpected" }),
+				),
+			)
+		}),
+	)
+}
 
 /**
  * Clears the channel's notifications and resolves once the write has synced back, so the member row
@@ -543,6 +584,7 @@ export const ChannelPageNoDeps = Def.make({
 		threadWidth: null,
 		viewer: null,
 		overlays: [],
+		namingThreadIds: [],
 	}),
 	update: {
 		UpdatedChannel: ($, { channel }) => $.evolve({ channel: () => channel }),
@@ -658,6 +700,18 @@ export const ChannelPageNoDeps = Def.make({
 			id === $.props.tab
 				? $.model
 				: $.run(Navigate.make({ href: tabHref($.props, id), replace: false })),
+		RequestedGenerateThreadName: ($, { threadChannelId }) =>
+			$.model.namingThreadIds.includes(threadChannelId)
+				? $.model
+				: $.evolve({ namingThreadIds: (ids) => [...ids, threadChannelId] }).run(
+						GenerateThreadName.make({ channelId: threadChannelId }),
+					),
+		CompletedGenerateThreadName: ($, { threadChannelId, failure }) => {
+			const settled = $.evolve({
+				namingThreadIds: (ids) => ids.filter((id) => id !== threadChannelId),
+			})
+			return failure === null ? settled : settled.run(nameFailureToast(failure))
+		},
 		// The thread's list and composer go with it, so do their overlays.
 		ClosedThread: ($) =>
 			$.evolve({
@@ -949,9 +1003,14 @@ export const ChannelPageNoDeps = Def.make({
 								linkPreviewUrl: props.linkPreviewUrl,
 								nowMs: props.nowMs,
 								windowFocused: model.notifications.isFocused,
+								isNaming: model.namingThreadIds.includes(thread.threadChannelId),
 							},
 							onEmit: {
 								RequestedClose: () => M.ClosedThread(),
+								RequestedGenerateName: () =>
+									M.RequestedGenerateThreadName({
+										threadChannelId: thread.threadChannelId,
+									}),
 								ChangedOverlay: ({ open }) =>
 									M.ChangedOverlay({ source: OverlaySource.threadList, open }),
 							},
@@ -975,6 +1034,7 @@ export const ChannelPage = Component.provide(ChannelPageNoDeps, (props) =>
 		PressPins.layer,
 		FindThreadId.layer,
 		CreateThread.layer,
+		GenerateThreadName.layer,
 		LoadThreadWidth.layer,
 		SaveThreadWidth.layer,
 		RunFileAction.layer,
