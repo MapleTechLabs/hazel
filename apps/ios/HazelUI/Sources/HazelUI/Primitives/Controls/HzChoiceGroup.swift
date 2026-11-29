@@ -97,7 +97,7 @@ private struct ChoiceOptions: View {
                     .padding(.vertical, container.paddingY ?? 0)
                     .background(container.shape.fill(container.background?.color ?? .clear))
             case "chips", "swatches":
-                Flow(spacing: container.gap ?? 0, lineSpacing: container.rowGap ?? 0) {
+                HzFlow(spacing: container.gap ?? 0, lineSpacing: container.rowGap ?? 0) {
                     ForEach(choices, id: \.value) { option($0) }
                 }
             case "cards" where columns > 1 && sizeClass == .regular:
@@ -340,50 +340,6 @@ private struct OptionFace: ButtonStyle {
     }
 }
 
-/// Rows that wrap: each child at its own size, left to right, a new line when the next would overflow.
-private struct Flow: Layout {
-    let spacing: CGFloat
-    let lineSpacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = arrange(width: proposal.width ?? .infinity, subviews)
-        let width = rows.map(\.width).max() ?? 0
-        let height = rows.map(\.height).reduce(0, +) + lineSpacing * CGFloat(max(0, rows.count - 1))
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in arrange(width: bounds.width, subviews) {
-            var x = bounds.minX
-            for index in row.items {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: .init(size))
-                x += size.width + spacing
-            }
-            y += row.height + lineSpacing
-        }
-    }
-
-    private struct Row { var items: [Int] = [], width: CGFloat = 0, height: CGFloat = 0 }
-
-    private func arrange(width: CGFloat, _ subviews: Subviews) -> [Row] {
-        var rows: [Row] = [], row = Row()
-        for (index, subview) in subviews.enumerated() {
-            let size = subview.sizeThatFits(.unspecified)
-            let next = row.items.isEmpty ? size.width : row.width + spacing + size.width
-            if !row.items.isEmpty, next > width {
-                rows.append(row)
-                row = Row()
-            }
-            row.width = row.items.isEmpty ? size.width : row.width + spacing + size.width
-            row.height = max(row.height, size.height)
-            row.items.append(index)
-        }
-        if !row.items.isEmpty { rows.append(row) }
-        return rows
-    }
-}
 
 private extension Color {
     /// `#rrggbb` (a swatch's colour, data the user chose), nil for anything else.

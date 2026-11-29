@@ -412,7 +412,7 @@ private struct AxisChart: View {
 
     // The legend: a wrapping row, centred, a swatch and a label per entry.
     private func legendView(_ plan: AxisPlan) -> some View {
-        ChartFlow(spacing: legendStyle.gap ?? 16, rowSpacing: legendStyle.rowGap ?? 4) {
+        HzFlow(spacing: legendStyle.gap ?? 16, lineSpacing: legendStyle.rowGap ?? 4, centered: true) {
             ForEach(Array(plan.legend.enumerated()), id: \.offset) { _, entry in
                 HStack(spacing: legendItem.gap ?? 6) {
                     ChartSwatch(tone: entry.tone, mark: entry.mark)
@@ -679,47 +679,6 @@ private struct ChartSwatch: View {
     }
 }
 
-/// Lays children in rows that wrap, each row centred (the legend's `flex-wrap justify-center`).
-private struct ChartFlow: Layout {
-    let spacing: CGFloat
-    let rowSpacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = rows(proposal.width ?? .infinity, subviews)
-        let width = rows.map(\.width).max() ?? 0
-        let height = rows.map(\.height).reduce(0, +) + rowSpacing * CGFloat(max(0, rows.count - 1))
-        return CGSize(width: proposal.width ?? width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in rows(bounds.width, subviews) {
-            var x = bounds.minX + (bounds.width - row.width) / 2
-            for index in row.items {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: .unspecified)
-                x += size.width + spacing
-            }
-            y += row.height + rowSpacing
-        }
-    }
-
-    private func rows(_ width: CGFloat, _ subviews: Subviews) -> [(items: [Int], width: CGFloat, height: CGFloat)] {
-        var rows: [(items: [Int], width: CGFloat, height: CGFloat)] = []
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            if var last = rows.last, last.width + spacing + size.width <= width {
-                last.items.append(index)
-                last.width += spacing + size.width
-                last.height = max(last.height, size.height)
-                rows[rows.count - 1] = last
-            } else {
-                rows.append(([index], size.width, size.height))
-            }
-        }
-        return rows
-    }
-}
 
 // MARK: small kinds
 

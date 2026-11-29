@@ -84,7 +84,7 @@ private struct ActionBarPanel: View {
                 }
                 Group {
                     if wrap {
-                        ActionsFlow(spacing: actions.gap ?? 0) { SlotView(tree: tree, node: node, name: "actions") }
+                        HzFlow(spacing: actions.gap ?? 0, lineSpacing: actions.gap ?? 0) { SlotView(tree: tree, node: node, name: "actions") }
                     } else {
                         HStack(spacing: actions.gap ?? 0) { SlotView(tree: tree, node: node, name: "actions") }
                     }
@@ -117,46 +117,3 @@ private struct ActionBarPanel: View {
     }
 }
 
-/// The actions laid out left to right, onto further lines when the bar is narrower than them.
-private struct ActionsFlow: Layout {
-    let spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = arrange(proposal.width ?? .infinity, subviews)
-        let width = rows.map { $0.width }.max() ?? 0
-        let height = rows.reduce(0) { $0 + $1.height } + spacing * CGFloat(max(0, rows.count - 1))
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in arrange(bounds.width, subviews) {
-            var x = bounds.minX
-            for index in row.items {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: .unspecified)
-                x += size.width + spacing
-            }
-            y += row.height + spacing
-        }
-    }
-
-    private struct Row { var items: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
-
-    private func arrange(_ limit: CGFloat, _ subviews: Subviews) -> [Row] {
-        var rows: [Row] = [Row()]
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            let next = rows[rows.count - 1].items.isEmpty ? size.width : rows[rows.count - 1].width + spacing + size.width
-            if next > limit, !rows[rows.count - 1].items.isEmpty {
-                rows.append(Row())
-            }
-            var row = rows[rows.count - 1]
-            row.width = row.items.isEmpty ? size.width : row.width + spacing + size.width
-            row.height = max(row.height, size.height)
-            row.items.append(index)
-            rows[rows.count - 1] = row
-        }
-        return rows
-    }
-}

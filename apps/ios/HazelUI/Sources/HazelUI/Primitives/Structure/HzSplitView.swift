@@ -20,7 +20,9 @@ struct HzSplitView: View {
         let recipe = HazelTheme.Recipes.splitView
         let root = recipe.style(sizeClass: horizontal == .compact ? .compact : .regular)
         if horizontal == .compact {
-            content(root)
+            // The content is the screen itself (its own bar and scroll), as with no split view.
+            ChildrenView(tree: tree, node: node)
+                .hzScreenIdealHeight()
                 .sheet(isPresented: dismissBinding(hasDetail, event: "dismissDetail")) {
                     ScrollView { slot("detail") }
                         .presentationDetents([.medium, .large])

@@ -43,6 +43,53 @@ extension View {
     }
 }
 
+/// Rows that wrap (CSS `flex-wrap`): each child at its own size, left to right, onto a new line when
+/// the next would overflow; `centered` centres each line (a chart legend's `justify-center`). The
+/// one flow every renderer uses (a wrapping `hz:stack`, choice chips, a legend, an action bar).
+struct HzFlow: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
+    var centered = false
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(proposal.width ?? .infinity, subviews)
+        let width = rows.map(\.width).max() ?? 0
+        let height = rows.map(\.height).reduce(0, +) + lineSpacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: centered ? (proposal.width ?? width) : width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(bounds.width, subviews) {
+            var x = bounds.minX + (centered ? (bounds.width - row.width) / 2 : 0)
+            for index in row.items {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: .init(size))
+                x += size.width + spacing
+            }
+            y += row.height + lineSpacing
+        }
+    }
+
+    private struct Row { var items: [Int] = [], width: CGFloat = 0, height: CGFloat = 0 }
+
+    private func arrange(_ limit: CGFloat, _ subviews: Subviews) -> [Row] {
+        var rows: [Row] = [], row = Row()
+        for (index, subview) in subviews.enumerated() {
+            let size = subview.sizeThatFits(.unspecified)
+            if !row.items.isEmpty, row.width + spacing + size.width > limit {
+                rows.append(row)
+                row = Row()
+            }
+            row.width = row.items.isEmpty ? size.width : row.width + spacing + size.width
+            row.height = max(row.height, size.height)
+            row.items.append(index)
+        }
+        if !row.items.isEmpty { rows.append(row) }
+        return rows
+    }
+}
+
 private struct ShadowModifier: ViewModifier {
     let name: String?
     let radius: CGFloat
