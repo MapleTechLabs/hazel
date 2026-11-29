@@ -423,6 +423,25 @@ describe("MessageList", () => {
 		}),
 	)
 
+	it("a thread with no replies waits for its starter instead of showing an empty channel", () => {
+		const starter = message(99, grace, NOW - 60 * MINUTE)
+		const empty = MessageListMessage.UpdatedMessages({ order: [], upserts: [] })
+		const s = answerRowLookups(
+			Scene.start(MessageList, { ...props, starterId: starter.id }),
+		).subscription(`messages:"${channelId}"`, empty)
+		assert.isTrue(s.all(Locator.tag("hz:list")).some((list) => list.props?.["loading"] === true))
+		assert.strictEqual(s.all(Locator.tag("hz:emptyState")).length, 0)
+		const answered = s.subscription(
+			`starter:"${starter.id}"`,
+			MessageListMessage.UpdatedStarter({ message: starter }),
+		)
+		assert.isTrue(
+			answered
+				.all(Locator.tag("hz:listDivider"))
+				.some((divider) => divider.props?.["label"] === "No replies yet"),
+		)
+	})
+
 	it("a thread's starter shows its own reactions, from the parent channel", () => {
 		const parentId = ChannelId.make("00000005-0000-4000-8000-000000000002")
 		const starter = message(99, grace, NOW - 60 * MINUTE, { channelId: parentId })

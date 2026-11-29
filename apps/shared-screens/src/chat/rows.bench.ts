@@ -138,6 +138,7 @@ const modelOf = (count: number): MessageListModel => {
 			jump: null,
 			highlight: null,
 			starter: null,
+			starterAnswered: false,
 			starterReactions: [],
 			starterAttachments: [],
 		},

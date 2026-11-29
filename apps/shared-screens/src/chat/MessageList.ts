@@ -170,6 +170,8 @@ export const MessageListModel = Schema.Struct({
 	highlight: Schema.NullOr(MessageId),
 	/** A thread's starter message (`starterId`), once its query answered. */
 	starter: Schema.NullOr(ChatMessage),
+	/** The starter's query answered (a deleted starter answers null). */
+	starterAnswered: Schema.Boolean,
 	/** The starter's reactions and files, from the parent channel. */
 	starterReactions: Schema.Array(ChatReaction),
 	starterAttachments: Schema.Array(ChatAttachment),
@@ -542,6 +544,7 @@ export const MessageList = Hazel.component({
 		jump: null,
 		highlight: null,
 		starter: null,
+		starterAnswered: false,
 		starterReactions: [],
 		starterAttachments: [],
 	}),
@@ -770,7 +773,7 @@ export const MessageList = Hazel.component({
 		},
 		EndedHighlight: ($, { messageId }) =>
 			$.model.highlight === messageId ? $.evolve({ highlight: () => null }) : $.model,
-		UpdatedStarter: ($, { message }) => $.evolve({ starter: () => message }),
+		UpdatedStarter: ($, { message }) => $.evolve({ starter: () => message, starterAnswered: () => true }),
 		UpdatedStarterReactions: ($, { reactions }) => $.evolve({ starterReactions: () => reactions }),
 		UpdatedStarterAttachments: ($, { attachments }) =>
 			$.evolve({ starterAttachments: () => attachments }),
@@ -1022,7 +1025,10 @@ export const MessageList = Hazel.component({
 					]
 
 		const list =
-			model.messages === null || (model.messages.length > 0 && !windowReady(model))
+			// A thread waits for its starter too: it is the list's first row, not an empty channel.
+			model.messages === null ||
+			(model.messages.length > 0 && !windowReady(model)) ||
+			(h.props.starterId != null && !model.starterAnswered)
 				? h.list.loading()
 				: model.messages.length === 0 && lead.length === 0
 					? h.emptyState.illustration("squirrel").title("Quiet as an ocean gazing squirrel...")
