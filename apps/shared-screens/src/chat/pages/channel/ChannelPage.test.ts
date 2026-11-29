@@ -163,6 +163,29 @@ describe("the read state", () => {
 			}),
 	)
 
+	it.effect("Escape in the thread's composer clears the thread, and leaves the channel's clear free", () =>
+		Effect.gen(function* () {
+			const s = yield* opened()
+			s.send(
+				M.ReceivedEvent({
+					event: { _tag: "Composer", notice: { _tag: "Escaped", channelId: threadId } },
+				}),
+			).expectExact(
+				AskList.make({ channelId: threadId, command: { _tag: "MarkRead" } }),
+				ClearChannelNotifications.make({ channelId: threadId }),
+			)
+			s.resolve(AskList, M.CompletedCommand())
+			s.resolve(ClearChannelNotifications, M.SucceededClear({ channelId: threadId }))
+			// The channel's own Mark-as-read still clears it.
+			s.send(M.PressedHotkey({ action: "MarkRead" })).expectExact(
+				AskList.make({ channelId, command: { _tag: "MarkRead" } }),
+				ClearChannelNotifications.make({ channelId }),
+			)
+			s.resolve(AskList, M.CompletedCommand())
+			s.resolve(ClearChannelNotifications, M.SucceededClear({ channelId }))
+		}),
+	)
+
 	it.effect("Escape marks the channel read: the list's New line goes and the channel is cleared", () =>
 		Effect.gen(function* () {
 			const s = yield* opened()

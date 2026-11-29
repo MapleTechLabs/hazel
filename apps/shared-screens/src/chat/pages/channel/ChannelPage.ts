@@ -647,14 +647,15 @@ export const ChannelPageNoDeps = Def.make({
 								AskList.make({ channelId, command: { _tag: "MarkRead" } }),
 								AskList.make({ channelId, command: { _tag: "ScrollToEnd" } }),
 							),
-						// As the Mark-as-read hotkey: the list drops its "New" line and bar, and the clear goes
-						// through the in-flight guard.
+						// As the Mark-as-read hotkey: the list drops its "New" line and bar. The clear machine is
+						// the page channel's, so only its Escape goes through it (and its in-flight guard); the
+						// thread's composer clears the thread itself.
 						Escaped: ({ channelId }) => {
+							const markRead = AskList.make({ channelId, command: { _tag: "MarkRead" } })
+							if (channelId !== $.props.channelId)
+								return $.run(markRead, ClearChannelNotifications.make({ channelId }))
 							const step = stepNotifications($.model, channelId, { _tag: "MarkedRead" })
-							return $.set(step.model).run(
-								AskList.make({ channelId, command: { _tag: "MarkRead" } }),
-								...step.commands,
-							)
+							return $.set(step.model).run(markRead, ...step.commands)
 						},
 						Left: () => $.model,
 						Picker: ({ channelId, open }) => {
