@@ -112,14 +112,18 @@ registerWebExtension(ImageCropExtension, (container, initial, send) => {
 	const stopListening = () => {
 		window?.removeEventListener("pointermove", onMove)
 		window?.removeEventListener("pointerup", onUp)
+		window?.removeEventListener("pointercancel", onUp)
 	}
 	const press = (mode: DragMode) => (event: PointerEvent) => {
 		if (event.button !== 0) return
 		event.preventDefault()
 		event.stopPropagation()
 		drag = { mode, startX: event.clientX, startY: event.clientY, startCrop: crop }
+		// Captured, the release reaches us even past the window's edge; a cancel ends the drag too.
+		if (event.currentTarget instanceof Element) event.currentTarget.setPointerCapture(event.pointerId)
 		window?.addEventListener("pointermove", onMove)
 		window?.addEventListener("pointerup", onUp)
+		window?.addEventListener("pointercancel", onUp)
 		draw()
 	}
 	box.addEventListener("pointerdown", press("move"))

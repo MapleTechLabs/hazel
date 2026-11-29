@@ -31,6 +31,9 @@ describe("PhoneShell navigation", () => {
 		expect(open(once, `/hazel/chat/${C}`)).toBe(once)
 		const files = open(once, `/hazel/chat/${C}/files`)
 		expect(files.stacks.home).toEqual([`/hazel/chat/${C}`, `/hazel/chat/${C}/files`])
+		// Media's "Files" goes back to the Files under it instead of pushing a second one.
+		const media = open(files, `/hazel/chat/${C}/files/media`)
+		expect(open(media, `/hazel/chat/${C}/files`).stacks.home).toEqual(files.stacks.home)
 	})
 
 	it("selects a tab at its root for that tab's own route", () => {

@@ -261,6 +261,11 @@ describe("billing", () => {
 			subscriptions: [{ status: "past_due" as const }],
 		}
 		expect(paymentIssue(detail, NOW)?.daysOverdue).toBe(3)
+		// Due a few hours ago reads one day overdue, not zero.
+		expect(
+			paymentIssue({ ...detail, openInvoices: [{ dueAt: new Date(NOW - 3_600_000) }] }, NOW)
+				?.daysOverdue,
+		).toBe(1)
 		expect(
 			paymentIssue({ openInvoices: [], subscriptions: [{ status: "active" as const }] }, NOW),
 		).toBeNull()

@@ -138,8 +138,13 @@ export const paymentIssue = <
 	const subscription =
 		detail.subscriptions.find((entry) => entry.status === "past_due" || entry.status === "unpaid") ?? null
 	if (invoice === null && subscription === null) return null
+	// Due earlier today is a day overdue, not "0 days".
 	const due = invoice === null ? null : msOrNull(invoice.dueAt)
-	return { invoice, subscription, daysOverdue: due === null ? 0 : Math.floor((nowMs - due) / DAY_MS) }
+	return {
+		invoice,
+		subscription,
+		daysOverdue: due === null ? 0 : Math.max(1, Math.floor((nowMs - due) / DAY_MS)),
+	}
 }
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`
