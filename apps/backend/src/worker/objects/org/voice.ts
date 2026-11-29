@@ -1,0 +1,188 @@
+/**
+ * The org's copy of who is in each channel's voice call (`voice_participants`), which its members'
+ * sidebars read. The calls themselves are the channels' (`../channel/voice.ts`): this table is
+ * written only here, from their deliveries.
+ *
+ * - `org.setVoiceParticipants`: one of this org's channels sends its call's whole list; the copy
+ *   takes it, changing only the rows that differ so an unchanged participant is not sent again.
+ * - Connect: a host channel's call is also its guest mounts' (their readers join the same room), so
+ *   the host org passes the list to each guest org (`org.setConnectVoiceParticipants`), stored there
+ *   under the guest's mounted channel. A guest that mounts mid-call sees it from the next change.
+ */
+import { Database, SQLite, schema } from "@hazel/db"
+import { ChannelId, type UserId } from "@hazel/schema"
+import { Effect, Option } from "effect"
+import { CurrentEffectSender, enqueueEffect, type EffectSender } from "../effects/registry"
+import { orgTarget } from "../kinds"
+import {
+	type SetConnectVoiceParticipantsPayload,
+	type SetVoiceParticipantsPayload,
+	VoiceOrgEffects,
+	type VoiceParticipantWire,
+} from "../voice-wire"
+
+/** Make `channelId`'s rows `participants`, writing only what differs. */
+const replaceParticipants = Effect.fn("OrgObject.replaceVoiceParticipants")(function* (
+	channelId: ChannelId,
+	participants: ReadonlyArray<VoiceParticipantWire>,
+) {
+	const db = yield* Database.Database
+	const current = yield* db.run(
+		SQLite.from(schema.voiceParticipantsTable)
+			.select("userId", "provider", "joinedAt")
+			.where(($) => [$.channelId.eq(channelId)]),
+	)
+	const next = new Map<UserId, VoiceParticipantWire>(participants.map((row) => [row.userId, row]))
+	const gone = current.filter((row) => !next.has(row.userId)).map((row) => row.userId)
+	if (gone.length > 0) {
+		yield* db.run(
+			SQLite.deleteFrom(schema.voiceParticipantsTable).where(($) => [
+				$.channelId.eq(channelId),
+				$.userId.in_(...gone),
+			]),
+		)
+	}
+	const before = new Map(current.map((row) => [row.userId, row]))
+	const changed = participants.filter((row) => {
+		const was = before.get(row.userId)
+		return was === undefined || was.provider !== row.provider || was.joinedAt.getTime() !== row.joinedAt
+	})
+	for (const row of changed) {
+		const values = { provider: row.provider, joinedAt: new Date(row.joinedAt) }
+		yield* db.run(
+			SQLite.insertInto(schema.voiceParticipantsTable)
+				.values({ channelId, userId: row.userId, ...values })
+				.onConflictDoUpdate({ target: ["channelId", "userId"], set: values }),
+		)
+	}
+	yield* Effect.annotateCurrentSpan({
+		"voice.participants": participants.length,
+		"voice.removed": gone.length,
+		"voice.written": changed.length,
+	})
+})
+
+/** Host: pass a host channel's list to each guest org, under its mount. */
+const forwardToGuests = Effect.fn("OrgObject.forwardVoiceToGuests")(function* (
+	channelId: ChannelId,
+	participants: ReadonlyArray<VoiceParticipantWire>,
+) {
+	const db = yield* Database.Database
+	const mount = yield* db.first(
+		SQLite.from(schema.connectConversationChannelsTable)
+			.select("conversationId", "role")
+			.where(($) => [$.channelId.eq(channelId), $.isActive.eq(true), $.deletedAt.isNull()])
+			.limit(1),
+	)
+	if (Option.isNone(mount) || mount.value.role !== "host") return
+	const conversationId = mount.value.conversationId
+	const guests = yield* db.run(
+		SQLite.from(schema.connectConversationChannelsTable)
+			.select("organizationId", "channelId")
+			.where(($) => [
+				$.conversationId.eq(conversationId),
+				$.role.eq("guest"),
+				$.isActive.eq(true),
+				$.deletedAt.isNull(),
+			]),
+	)
+	yield* Effect.forEach(
+		guests,
+		(guest) =>
+			enqueueEffect(
+				VoiceOrgEffects.setConnectVoiceParticipants,
+				orgTarget(guest.organizationId) as { kind: "org"; id: string },
+				{ conversationId, channelId: guest.channelId, participants },
+			),
+		{ discard: true },
+	)
+})
+
+/** `org.setVoiceParticipants` from one of this org's channels: the channel is the sender. */
+export const setVoiceParticipants = Effect.fn("OrgObject.setVoiceParticipants")(function* (
+	payload: SetVoiceParticipantsPayload,
+) {
+	const sender = yield* Effect.serviceOption(CurrentEffectSender)
+	if (Option.isNone(sender) || sender.value.kind !== "channel") return
+	const channelId = ChannelId.make(sender.value.id)
+	yield* replaceParticipants(channelId, payload.participants)
+	yield* forwardToGuests(channelId, payload.participants)
+})
+
+/** Guest: a host channel's call, for this org's mount of it. */
+export const setConnectVoiceParticipants = Effect.fn("OrgObject.setConnectVoiceParticipants")(function* (
+	payload: SetConnectVoiceParticipantsPayload,
+) {
+	yield* replaceParticipants(payload.channelId, payload.participants)
+})
+
+/** Guest: the mount ended; the host channel's call is no longer this channel's. */
+export const dropMountedVoice = Effect.fn("OrgObject.dropMountedVoice")(function* (channelId: ChannelId) {
+	const db = yield* Database.Database
+	yield* db.run(SQLite.deleteFrom(schema.voiceParticipantsTable).where(($) => [$.channelId.eq(channelId)]))
+})
+
+export const voiceOrgReceivers = {
+	"org.setVoiceParticipants": setVoiceParticipants,
+	"org.setConnectVoiceParticipants": setConnectVoiceParticipants,
+}
+
+const localChannel = (channelId: string) =>
+	Effect.flatMap(Database.Database, (db) =>
+		db.first(
+			SQLite.from(schema.channelsTable)
+				.select("id")
+				.where(($) => [$.id.eq(ChannelId.make(channelId))])
+				.limit(1),
+		),
+	)
+
+/**
+ * Who may change this org's copy: `org.setVoiceParticipants` only a channel of this org (its own
+ * call), `org.setConnectVoiceParticipants` only the host org of the conversation the named mount
+ * belongs to. Other kinds pass. `Some(reason)` refuses.
+ */
+export const voiceSenderRefusal = Effect.fn("OrgObject.voiceSenderRefusal")(function* (
+	kind: string,
+	payload: unknown,
+	sender: EffectSender,
+) {
+	if (kind === VoiceOrgEffects.setVoiceParticipants.name) {
+		if (sender.kind !== "channel") return Option.some(`${kind} must come from a channel`)
+		const channel = yield* localChannel(sender.id)
+		return Option.isSome(channel)
+			? Option.none<string>()
+			: Option.some(`Channel ${sender.id} is not this org's`)
+	}
+	if (kind === VoiceOrgEffects.setConnectVoiceParticipants.name) {
+		if (sender.kind !== "org") return Option.some(`${kind} must come from the host org`)
+		const { conversationId, channelId } = payload as SetConnectVoiceParticipantsPayload
+		const db = yield* Database.Database
+		const conversation = yield* db.first(
+			SQLite.from(schema.connectConversationsTable)
+				.select("hostOrganizationId")
+				.where(($) => [$.id.eq(conversationId), $.deletedAt.isNull()])
+				.limit(1),
+		)
+		if (Option.isNone(conversation) || conversation.value.hostOrganizationId !== sender.id) {
+			return Option.some(`Conversation ${conversationId} is not hosted by org ${sender.id}`)
+		}
+		const mount = yield* db.first(
+			SQLite.from(schema.connectConversationChannelsTable)
+				.select("id")
+				.where(($) => [
+					$.channelId.eq(channelId),
+					$.conversationId.eq(conversationId),
+					$.role.eq("guest"),
+					$.isActive.eq(true),
+					$.deletedAt.isNull(),
+				])
+				.limit(1),
+		)
+		const channel = yield* localChannel(channelId)
+		return Option.isSome(mount) && Option.isSome(channel)
+			? Option.none<string>()
+			: Option.some(`Channel ${channelId} is not this org's mount of ${conversationId}`)
+	}
+	return Option.none<string>()
+})

@@ -32,6 +32,7 @@ import { channelCustomersSenderRefusal } from "../org/channel-customers"
 import { chatAuthorsSenderRefusal } from "../org/customer-chat"
 import { connectSenderRefusal } from "../org/connect"
 import { searchSenderRefusal } from "../org/message-search"
+import { voiceSenderRefusal } from "../org/voice"
 import { notificationCountSenderRefusal } from "../org/notification-count"
 import { customerNotificationSenderRefusal } from "../user/customer-notifications"
 import { orgReceivers, OrgEffects } from "./org-effects"
@@ -126,6 +127,7 @@ const senderGuards: Partial<Record<ObjectKind, SenderGuard>> = {
 			),
 			Effect.filterOrElse(Option.isSome, () => channelCustomersSenderRefusal(kind, payload, sender)),
 			Effect.filterOrElse(Option.isSome, () => chatAuthorsSenderRefusal(kind, payload, sender)),
+			Effect.filterOrElse(Option.isSome, () => voiceSenderRefusal(kind, payload, sender)),
 		),
 }
 

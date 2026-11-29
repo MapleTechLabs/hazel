@@ -33,6 +33,7 @@ import { type EffectSender, enqueueEffect, isOrgSender } from "../effects/regist
 import { orgTarget } from "../kinds"
 import { syncChannelAccess } from "./channel-access"
 import { dropMountedSearch, exportToGuest } from "./message-search"
+import { dropMountedVoice } from "./voice"
 import { removeUserProjection, upsertUserProjection } from "./projections"
 
 /** The participant row id for `userId` in `conversationId`: the same on every side that names it. */
@@ -380,7 +381,11 @@ export const leaveConversation = Effect.fn("OrgObject.connectLeaveConversation")
 	})
 	yield* Effect.forEach(
 		mounts,
-		(mount) => Effect.andThen(syncChannelAccess(mount.channelId), dropMountedSearch(mount.channelId)),
+		(mount) =>
+			syncChannelAccess(mount.channelId).pipe(
+				Effect.andThen(dropMountedSearch(mount.channelId)),
+				Effect.andThen(dropMountedVoice(mount.channelId)),
+			),
 		{ discard: true },
 	)
 })
@@ -470,7 +475,10 @@ export const conversationSnapshot = Effect.fn("OrgObject.connectConversationSnap
 	const activeNow = own.isActive && own.deletedAt === null && payload.conversation.deletedAt === null
 	if (retyped || Option.isSome(before) !== activeNow) yield* syncHostChannel(own.channelId)
 	// Removed by the host (or the conversation ended): the host channel's messages leave search.
-	if (Option.isSome(before) && !activeNow) yield* dropMountedSearch(own.channelId)
+	if (Option.isSome(before) && !activeNow) {
+		yield* dropMountedSearch(own.channelId)
+		yield* dropMountedVoice(own.channelId)
+	}
 })
 
 /** Host: the host channel's name, icon or type changed; guests' mounts mirror it. */

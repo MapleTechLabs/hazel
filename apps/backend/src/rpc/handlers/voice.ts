@@ -6,6 +6,7 @@ import { currentObject } from "../../lib/current-object"
 import { withAnnotatedScope, withPolicyUnauthorized } from "../../lib/policy-utils"
 import { ChannelViewers } from "../../services/channel-viewers"
 import { type VoiceParticipant, VoiceProviders } from "../../services/voice-providers"
+import { beatVoiceSession, endVoiceSession } from "../../worker/objects/channel/voice"
 import { claimObjectMeta, readObjectMeta } from "../../worker/objects/meta"
 
 /** `_object_meta` key holding the conversation's RealtimeKit meeting, created on its first join. */
@@ -37,10 +38,15 @@ const participantOf = (user: CurrentUser.Schema): VoiceParticipant => {
 }
 
 /**
- * `voice.join`, in the channel's `ChannelObject` (`rpc/routing.ts`): a reader of the channel gets
- * credentials for the channel's room on the provider it picked. RealtimeKit needs a meeting made
- * through its API first; the object keeps the channel's in `_object_meta`, and a race between two
- * first joins keeps the first one stored (the loser's meeting is left unused).
+ * In the channel's `ChannelObject` (`rpc/routing.ts`), for a reader of the channel.
+ *
+ * `voice.join`: credentials for the channel's room on the provider it picked. RealtimeKit needs a
+ * meeting made through its API first; the object keeps the channel's in `_object_meta`, and a race
+ * between two first joins keeps the first one stored (the loser's meeting is left unused).
+ *
+ * `voice.heartbeat` and `voice.leave`: who is in the call, as the clients say
+ * (`worker/objects/channel/voice.ts`). The object's sessions are its own channel's, so a Connect
+ * guest mount's readers are listed in their host's call, as `callChannelOf` joins them to it.
  */
 export const VoiceRpcLive = VoiceRpcs.toLayer(
 	Effect.gen(function* () {
@@ -56,16 +62,18 @@ export const VoiceRpcLive = VoiceRpcs.toLayer(
 				return Option.getOrElse(yield* readObjectMeta(REALTIMEKIT_MEETING), () => created)
 			})
 
+		/** The caller reads `channelId` here (its own object, or its Connect host's). */
+		const requireReader = (action: "join" | "heartbeat" | "leave", channelId: ChannelId) =>
+			withPolicyUnauthorized(
+				"Voice",
+				action,
+				withAnnotatedScope((scope) => Effect.asVoid(channelViewers.require(channelId, scope))),
+			)
+
 		return {
 			"voice.join": ({ channelId, provider }) =>
 				Effect.gen(function* () {
-					yield* withPolicyUnauthorized(
-						"Voice",
-						"join",
-						withAnnotatedScope((scope) =>
-							Effect.asVoid(channelViewers.require(channelId, scope)),
-						),
-					)
+					yield* requireReader("join", channelId)
 					const participant = participantOf(yield* CurrentUser.Context)
 					const callChannelId = yield* callChannelOf(channelId)
 					return yield* Match.value(provider).pipe(
@@ -94,6 +102,26 @@ export const VoiceRpcLive = VoiceRpcs.toLayer(
 					Effect.withSpan("Voice.join", {
 						attributes: { "channel.id": channelId, "voice.provider": provider },
 					}),
+				),
+			"voice.heartbeat": ({ channelId, provider, clientId }) =>
+				Effect.gen(function* () {
+					yield* requireReader("heartbeat", channelId)
+					const user = yield* CurrentUser.Context
+					yield* beatVoiceSession(user.id, provider, clientId)
+				}).pipe(
+					withRemapDbErrors("Voice", "update"),
+					Effect.withSpan("Voice.heartbeat", {
+						attributes: { "channel.id": channelId, "voice.provider": provider },
+					}),
+				),
+			"voice.leave": ({ channelId, clientId }) =>
+				Effect.gen(function* () {
+					yield* requireReader("leave", channelId)
+					const user = yield* CurrentUser.Context
+					yield* endVoiceSession(user.id, clientId)
+				}).pipe(
+					withRemapDbErrors("Voice", "delete"),
+					Effect.withSpan("Voice.leave", { attributes: { "channel.id": channelId } }),
 				),
 		}
 	}),

@@ -11,7 +11,9 @@
  * - message search: index changes from the org's channels, and from a Connect host org
  *   (`../org/message-search.ts`);
  * - from its `CustomersObject`: which customer each linked channel belongs to
- *   (`../org/channel-customers.ts`).
+ *   (`../org/channel-customers.ts`);
+ * - from its channels (and, for a Connect mount, the host org): who is in each channel's voice
+ *   call (`../org/voice.ts`).
  */
 import type { Database } from "@hazel/db"
 import { Effect } from "effect"
@@ -40,6 +42,8 @@ import { SearchOrgEffects } from "../search-wire"
 import { channelCustomerOrgReceivers, ChannelCustomerOrgEffects } from "../org/channel-customers"
 import { CustomerChatOrgEffects } from "../customer-chat-wire"
 import { chatAuthorsReported } from "../org/customer-chat"
+import { voiceOrgReceivers } from "../org/voice"
+import { VoiceOrgEffects } from "../voice-wire"
 import { defineEffect, type EffectReceivers } from "./registry"
 
 export const OrgEffects = {
@@ -63,6 +67,8 @@ export const OrgEffects = {
 	...ChannelCustomerOrgEffects,
 	/** A linked channel's past authors (`../org/customer-chat.ts`). */
 	...CustomerChatOrgEffects,
+	/** Who is in each channel's voice call (`../org/voice.ts`). */
+	...VoiceOrgEffects,
 }
 
 export const orgReceivers = {
@@ -74,6 +80,7 @@ export const orgReceivers = {
 	...channelRenameReceivers,
 	...channelCustomerOrgReceivers,
 	"org.chatAuthorsReported": chatAuthorsReported,
+	...voiceOrgReceivers,
 	// Called lazily: these modules import the effect registries back.
 	"org.upsertBotProjection": (payload) => upsertBotProjection(payload),
 	"org.acceptInvitation": (payload) =>

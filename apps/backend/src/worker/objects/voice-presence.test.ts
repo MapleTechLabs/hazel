@@ -1,0 +1,452 @@
+/**
+ * Who is in a channel's voice call, on the objects (node SQLite): the clients' heartbeats keep
+ * sessions in the channel's `ChannelObject`, its alarm drops the stale ones, and the org's copy
+ * (`voice_participants`) reaches the members who see the channel, a Connect guest org included.
+ */
+import { SQLite, schema } from "@hazel/db"
+import { CurrentUser, UnauthorizedError } from "@hazel/domain"
+import { VOICE_PRESENCE_TTL_MS } from "@hazel/domain/rpc"
+import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
+import { makeFakeSocket, type FakeSocket } from "@hazel/sync-do/testing"
+import { Cause, Effect, Exit, Option, type Scope } from "effect"
+import { describe, expect, it } from "vitest"
+import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/dispatch"
+import { Directory } from "../../services/directory"
+import { channelTarget, orgTarget } from "./kinds"
+import { encodeInvokePrincipal } from "./principal"
+import { makeTestObjects, type TestObject, type TestObjects } from "./testing"
+
+const uuid = () => crypto.randomUUID()
+
+const userOf = (id: string) =>
+	new CurrentUser.Schema({
+		id: id as UserId,
+		role: "member",
+		email: `${id}@example.com`,
+		isOnboarded: true,
+		timezone: null,
+		settings: null,
+	})
+
+const call = (object: TestObject, objectId: string, tag: HazelRpcTag, payload: unknown, user: string) =>
+	Effect.gen(function* () {
+		const rpc = yield* rpcFor(tag)
+		const response = yield* object.invoke({
+			objectId,
+			tag,
+			payload: yield* encodePayload(rpc, payload),
+			principal: yield* encodeInvokePrincipal({ user: userOf(user), botScopes: null }),
+		})
+		return yield* decodeExit(rpc, structuredClone(response).exit)
+	})
+
+const ok = <A>(exit: Exit.Exit<A, unknown>) => {
+	if (Exit.isFailure(exit)) throw new Error(Cause.pretty(exit.cause))
+	return exit.value as any
+}
+
+const unauthorized = (exit: Exit.Exit<unknown, unknown>) =>
+	Exit.isFailure(exit) &&
+	Option.match(Cause.findErrorOption(exit.cause), {
+		onNone: () => false,
+		onSome: (error) => error instanceof UnauthorizedError,
+	})
+
+const run = <A, E>(effect: Effect.Effect<A, E, Scope.Scope>) =>
+	Effect.runPromise(Effect.scoped(effect) as Effect.Effect<A, E>)
+
+const rows = <T>(object: TestObject, query: string, ...params: Array<string>) =>
+	object.storage.db.prepare(query).all(...params) as Array<T>
+
+const directoryUser = (objects: TestObjects, id: UserId, firstName: string) =>
+	Effect.flatMap(Directory, (directory) =>
+		directory.db.run(
+			SQLite.insertInto(schema.usersTable).values({
+				id,
+				externalId: `ext-${id}`,
+				email: `${id}@example.com`,
+				firstName,
+				lastName: "Last",
+			}),
+		),
+	).pipe(Effect.provideContext(objects.directory), Effect.orDie)
+
+/** An org created by `owner`, public, joined by `member`. */
+const makeOrg = (objects: TestObjects, name: string, slug: string, owner: UserId, member: UserId) =>
+	Effect.gen(function* () {
+		const id = uuid() as OrganizationId
+		const object = yield* objects.get(orgTarget(id))
+		ok(
+			yield* call(
+				object,
+				id,
+				"organization.create",
+				{ name, slug, logoUrl: null, settings: null, isPublic: false },
+				owner,
+			),
+		)
+		ok(yield* call(object, id, "organization.setPublicMode", { id, isPublic: true }, owner))
+		ok(yield* call(object, id, "organization.joinViaPublicInvite", { slug }, member))
+		return { id, object }
+	})
+
+type Org = Effect.Success<ReturnType<typeof makeOrg>>
+
+/** A channel made by `as` (its only member when private). */
+const makeChannel = (objects: TestObjects, org: Org, type: "public" | "private", name: string, as: UserId) =>
+	Effect.gen(function* () {
+		const id = uuid() as ChannelId
+		ok(
+			yield* call(
+				org.object,
+				org.id,
+				"channel.create",
+				{
+					id,
+					name,
+					icon: null,
+					type,
+					organizationId: org.id,
+					parentChannelId: null,
+					sectionId: null,
+				},
+				as,
+			),
+		)
+		return { id, object: yield* objects.get(channelTarget(id)) }
+	})
+
+type Channel = Effect.Success<ReturnType<typeof makeChannel>>
+
+/** Acme: Ada (owner) and Abe (member); `private` is Ada's alone. */
+const makeWorld = Effect.gen(function* () {
+	const objects = yield* makeTestObjects
+	const [ada, abe, outsider] = [uuid(), uuid(), uuid()] as Array<UserId>
+	yield* directoryUser(objects, ada!, "Ada")
+	yield* directoryUser(objects, abe!, "Abe")
+	const org = yield* makeOrg(objects, "Acme", "acme", ada!, abe!)
+	const channel = yield* makeChannel(objects, org, "private", "standup", ada!)
+	return { objects, org, channel, ada: ada!, abe: abe!, outsider: outsider! }
+})
+
+const beat = (
+	channel: Channel,
+	as: UserId,
+	options: { provider?: "livekit" | "realtimekit"; clientId?: string; channelId?: ChannelId } = {},
+) =>
+	call(
+		channel.object,
+		channel.id,
+		"voice.heartbeat",
+		{
+			channelId: options.channelId ?? channel.id,
+			provider: options.provider ?? "livekit",
+			clientId: options.clientId ?? "tab-1",
+		},
+		as,
+	)
+
+const leave = (channel: Channel, as: UserId, clientId = "tab-1", channelId: ChannelId = channel.id) =>
+	call(channel.object, channel.id, "voice.leave", { channelId, clientId }, as)
+
+const sessionsOf = (channel: Channel) =>
+	rows<{ userId: string; provider: string; clientId: string }>(
+		channel.object,
+		`SELECT userId, provider, clientId FROM voice_sessions ORDER BY joinedAt, userId`,
+	)
+
+const participantsOf = (org: Org, channelId: ChannelId) =>
+	rows<{ userId: string; provider: string }>(
+		org.object,
+		`SELECT userId, provider FROM voice_participants WHERE channelId = ? ORDER BY joinedAt, userId`,
+		channelId,
+	)
+
+/** Deliveries of the list to an org, so far. */
+const publishedTo = (objects: TestObjects, org: Org) =>
+	objects.deliveries.filter((delivery) => delivery.startsWith(`org:${org.id} org.setVoiceParticipants`))
+		.length
+
+const connected = (object: TestObject, userId: UserId) =>
+	Effect.gen(function* () {
+		const socket = makeFakeSocket()
+		expect(yield* object.adopt(socket, { userId, expiresAt: null })).toBe("accepted")
+		yield* object.onMessage(socket, JSON.stringify({ _tag: "Hello", since: null }))
+		socket.clear()
+		return socket
+	})
+
+const voiceFrames = (socket: FakeSocket) =>
+	socket.frames().filter((frame) => frame._tag === "Rows" && frame.table === "voice_participants")
+
+/** The participants `socket` was sent, and the row keys it was told are gone. */
+const sentTo = (socket: FakeSocket) => ({
+	upserts: voiceFrames(socket).flatMap((frame) => frame.upserts as Array<Record<string, unknown>>),
+	deletes: voiceFrames(socket).flatMap((frame) => frame.deletes as Array<string>),
+})
+
+describe("voice call presence", () => {
+	it("a heartbeat lists the caller, and only a change is told to the org", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, channel, ada } = yield* makeWorld
+
+				ok(yield* beat(channel, ada))
+				expect(sessionsOf(channel)).toEqual([{ userId: ada, provider: "livekit", clientId: "tab-1" }])
+				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada, provider: "livekit" }])
+				expect(publishedTo(objects, org)).toBe(1)
+				// Its expiry is armed.
+				expect(channel.object.storage.alarm()).not.toBeNull()
+
+				// Kept alive: `lastSeenAt` moves, the org hears nothing.
+				channel.object.storage.db.exec(
+					`UPDATE voice_sessions SET lastSeenAt = '2000-01-01 00:00:00.000'`,
+				)
+				ok(yield* beat(channel, ada))
+				const [session] = rows<{ lastSeenAt: string; joinedAt: string }>(
+					channel.object,
+					`SELECT lastSeenAt, joinedAt FROM voice_sessions`,
+				)
+				expect(session!.lastSeenAt > "2000-01-02").toBe(true)
+				expect(publishedTo(objects, org)).toBe(1)
+
+				// The other provider: same row, the org's copy follows, `joinedAt` stays.
+				ok(yield* beat(channel, ada, { provider: "realtimekit" }))
+				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada, provider: "realtimekit" }])
+				expect(
+					rows<{ joinedAt: string }>(channel.object, `SELECT joinedAt FROM voice_sessions`),
+				).toEqual([{ joinedAt: session!.joinedAt }])
+				expect(publishedTo(objects, org)).toBe(2)
+			}),
+		))
+
+	it("leave removes the caller, from the client it is in the call on", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, channel, ada } = yield* makeWorld
+				ok(yield* beat(channel, ada, { clientId: "tab-1" }))
+				// A second tab took the call over; the first one's goodbye leaves it listed.
+				ok(yield* beat(channel, ada, { clientId: "tab-2" }))
+				ok(yield* leave(channel, ada, "tab-1"))
+				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada, provider: "livekit" }])
+
+				ok(yield* leave(channel, ada, "tab-2"))
+				expect(sessionsOf(channel)).toEqual([])
+				expect(participantsOf(org, channel.id)).toEqual([])
+				// Leaving twice is fine.
+				ok(yield* leave(channel, ada, "tab-2"))
+			}),
+		))
+
+	it("the alarm drops sessions nobody refreshed, and tells the org", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, channel, ada } = yield* makeWorld
+				ok(yield* beat(channel, ada))
+
+				// Not due yet: the alarm leaves a live session alone.
+				yield* channel.object.alarm
+				expect(sessionsOf(channel)).toHaveLength(1)
+
+				const stale = new Date(Date.now() - VOICE_PRESENCE_TTL_MS - 1_000)
+					.toISOString()
+					.replace("T", " ")
+					.slice(0, 23)
+				channel.object.storage.db.prepare(`UPDATE voice_sessions SET lastSeenAt = ?`).run(stale)
+				yield* channel.object.alarm
+				expect(sessionsOf(channel)).toEqual([])
+				expect(participantsOf(org, channel.id)).toEqual([])
+			}),
+		))
+
+	it("refuses someone who cannot read the channel", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, channel, ada, abe, outsider } = yield* makeWorld
+				// Abe is in the org, not in the private channel; the outsider is in neither.
+				for (const user of [abe, outsider]) {
+					expect(unauthorized(yield* beat(channel, user))).toBe(true)
+					expect(unauthorized(yield* leave(channel, user))).toBe(true)
+				}
+				// Nor a channel this object does not serve.
+				expect(unauthorized(yield* beat(channel, ada, { channelId: uuid() as ChannelId }))).toBe(true)
+				expect(sessionsOf(channel)).toEqual([])
+				expect(participantsOf(org, channel.id)).toEqual([])
+			}),
+		))
+
+	it("streams the call to the org's members who see the channel, and to nobody else", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, channel, ada, abe } = yield* makeWorld
+				const adaSocket = yield* connected(org.object, ada)
+				const abeSocket = yield* connected(org.object, abe)
+
+				ok(yield* beat(channel, ada))
+				const joined = sentTo(adaSocket)
+				expect(joined.upserts).toMatchObject([
+					{ channelId: channel.id, userId: ada, provider: "livekit" },
+				])
+				expect(joined.deletes).toEqual([])
+				// Abe does not see the channel. A socket is told a changed row it may not see is gone
+				// (it cannot be told apart from one it held), by key: the row's own id, which names
+				// neither the channel nor who is in its call.
+				const rowId = joined.upserts[0]!.id as string
+				expect(sentTo(abeSocket)).toEqual({ upserts: [], deletes: [rowId] })
+				expect(rowId).not.toContain(channel.id)
+				expect(rowId).not.toContain(ada)
+
+				adaSocket.clear()
+				abeSocket.clear()
+				ok(yield* leave(channel, ada))
+				expect(sentTo(adaSocket)).toEqual({ upserts: [], deletes: [rowId] })
+				expect(sentTo(abeSocket)).toEqual({ upserts: [], deletes: [rowId] })
+
+				// A fresh snapshot carries a call already running.
+				ok(yield* beat(channel, ada))
+				const late = makeFakeSocket()
+				expect(yield* org.object.adopt(late, { userId: ada, expiresAt: null })).toBe("accepted")
+				yield* org.object.onMessage(late, JSON.stringify({ _tag: "Hello", since: null }))
+				expect(voiceFrames(late).flatMap((frame) => frame.upserts)).toMatchObject([
+					{ channelId: channel.id, userId: ada },
+				])
+			}),
+		))
+
+	it("someone who loses the channel leaves its call's list at once", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				// A public channel: every member of the org reads it.
+				const channel = yield* makeChannel(objects, org, "public", "lobby", ada)
+				ok(yield* beat(channel, ada))
+				ok(yield* beat(channel, abe, { clientId: "abe-tab" }))
+				expect(participantsOf(org, channel.id).map((row) => row.userId)).toEqual(
+					expect.arrayContaining([ada, abe]),
+				)
+
+				// Abe leaves the org: the channel's viewers lose him, and so does its call.
+				const [membership] = rows<{ id: string }>(
+					org.object,
+					`SELECT id FROM organization_members WHERE userId = ?`,
+					abe,
+				)
+				ok(
+					yield* call(
+						org.object,
+						org.id,
+						"organizationMember.delete",
+						{ id: membership!.id, organizationId: org.id },
+						abe,
+					),
+				)
+				expect(sessionsOf(channel).map((row) => row.userId)).toEqual([ada])
+				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada, provider: "livekit" }])
+			}),
+		))
+
+	it("a Connect guest mount shows its host channel's call, until the guest leaves", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org: a, channel: host, ada } = yield* makeWorld
+				const [bea, bob] = [uuid(), uuid()] as Array<UserId>
+				yield* directoryUser(objects, bea!, "Bea")
+				yield* directoryUser(objects, bob!, "Bob")
+				const b = yield* makeOrg(objects, "Beta", "beta", bea!, bob!)
+
+				const invite = ok(
+					yield* call(
+						a.object,
+						a.id,
+						"connectShare.invite.create",
+						{
+							channelId: host.id,
+							target: { kind: "slug", value: "beta" },
+							allowGuestMemberAdds: true,
+						},
+						ada,
+					),
+				)
+				ok(
+					yield* call(
+						b.object,
+						b.id,
+						"connectShare.invite.accept",
+						{ inviteId: invite.data.id, guestOrganizationId: b.id },
+						bea!,
+					),
+				)
+				const [mount] = rows<{ id: ChannelId }>(
+					b.object,
+					`SELECT channelId AS id FROM connect_conversation_channels WHERE role = 'guest'`,
+				)
+				const guestChannelId = mount!.id
+
+				// Bea joins naming her org's mount: the api routes it to the host channel's object.
+				ok(yield* beat(host, bea!, { channelId: guestChannelId, clientId: "bea-tab" }))
+				ok(yield* beat(host, ada, { provider: "realtimekit" }))
+				const everyone = [
+					{ userId: bea, provider: "livekit" },
+					{ userId: ada, provider: "realtimekit" },
+				]
+				// One call: the host org lists it under the host channel, the guest org under its mount.
+				expect(participantsOf(a, host.id)).toEqual(everyone)
+				expect(participantsOf(b, guestChannelId)).toEqual(everyone)
+				expect(participantsOf(b, host.id)).toEqual([])
+
+				// Bea sees it on her org's socket; Bob (in Beta, not in the mount) does not.
+				const beaSocket = yield* connected(b.object, bea!)
+				const bobSocket = yield* connected(b.object, bob!)
+				ok(yield* beat(host, ada, { provider: "livekit" }))
+				expect(sentTo(beaSocket).upserts).toMatchObject([
+					{ channelId: guestChannelId, userId: ada, provider: "livekit" },
+				])
+				expect(sentTo(bobSocket).upserts).toEqual([])
+				ok(yield* leave(host, ada))
+				expect(participantsOf(b, guestChannelId)).toEqual([{ userId: bea, provider: "livekit" }])
+
+				// Beta leaves the conversation: its copy of the call goes with the mount.
+				const [conversation] = rows<{ id: string }>(a.object, `SELECT id FROM connect_conversations`)
+				ok(
+					yield* call(
+						b.object,
+						b.id,
+						"connectShare.organization.disconnect",
+						{ conversationId: conversation!.id, organizationId: b.id },
+						bea!,
+					),
+				)
+				expect(participantsOf(b, guestChannelId)).toEqual([])
+				// And Bea, no longer a reader of the host channel, is out of its call.
+				expect(participantsOf(a, host.id)).toEqual([])
+			}),
+		))
+
+	it("the org takes the list only from its own channels", () =>
+		run(
+			Effect.gen(function* () {
+				const { org, channel, ada } = yield* makeWorld
+				const payload = { participants: [{ userId: ada, provider: "livekit", joinedAt: 1 }] }
+				const from = (sender: { kind: "channel" | "org"; id: string }, key: string) =>
+					org.object.applyEffect({
+						objectId: org.id,
+						kind: "org.setVoiceParticipants",
+						payload,
+						key,
+						sender,
+					})
+				// Another org's channel, and an org, are refused for good.
+				expect(yield* from({ kind: "channel", id: uuid() }, "k1")).toMatchObject({
+					_tag: "Rejected",
+					retryable: false,
+				})
+				expect(yield* from({ kind: "org", id: org.id }, "k2")).toMatchObject({
+					_tag: "Rejected",
+					retryable: false,
+				})
+				expect(participantsOf(org, channel.id)).toEqual([])
+				expect((yield* from({ kind: "channel", id: channel.id }, "k3"))._tag).toBe("Applied")
+				expect(participantsOf(org, channel.id)).toEqual([{ userId: ada, provider: "livekit" }])
+			}),
+		))
+})
