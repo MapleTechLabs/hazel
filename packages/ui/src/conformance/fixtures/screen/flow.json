@@ -1,0 +1,73 @@
+{
+	"about": "`centered` as a flow of steps (`flow`, `p4-onboarding-column`): the wider column on a stage of one height, a stepper over the step, the step's last row pinned to the stage's end.",
+	"root": {
+		"tag": "screen",
+		"props": {
+			"surface": "centered",
+			"flow": true
+		},
+		"children": [
+			{
+				"tag": "stepper",
+				"props": {
+					"steps": 5,
+					"current": 2,
+					"label": "Step 2 of 5"
+				}
+			},
+			{
+				"tag": "stack",
+				"children": [
+					{
+						"tag": "stack",
+						"props": {
+							"entering": true
+						},
+						"children": [
+							{
+								"tag": "heading",
+								"children": ["Set up your profile"]
+							},
+							{
+								"tag": "textField",
+								"props": {
+									"label": "First name",
+									"autofocus": true
+								}
+							}
+						]
+					},
+					{ "tag": "spacer" },
+					{
+						"tag": "stack",
+						"props": {
+							"axis": "horizontal",
+							"align": "center",
+							"pinned": true
+						},
+						"children": [
+							{
+								"tag": "button",
+								"props": {
+									"label": "Back",
+									"variant": "ghost"
+								}
+							},
+							{ "tag": "spacer" },
+							{
+								"tag": "button",
+								"props": {
+									"label": "Continue"
+								}
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	"frame": "screen",
+	"pending": {
+		"ios": "S4"
+	}
+}

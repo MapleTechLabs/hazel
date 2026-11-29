@@ -1,0 +1,15 @@
+{
+	"about": "A form's first field (`autofocus`, `p4-field-autofocus`): it takes focus when it is first drawn.",
+	"root": {
+		"tag": "textField",
+		"props": {
+			"label": "Workspace name",
+			"placeholder": "Acme",
+			"autofocus": true
+		}
+	},
+	"frame": "sidebar",
+	"pending": {
+		"ios": "S2"
+	}
+}

@@ -7,5 +7,5 @@ export default {
 	island: '[data-hz="screen"][data-surface="centered"]',
 	wide: true,
 	region: "viewport",
-	steps: [{ waitFor: 'text="Set up your profile" >> visible=true' }],
+	steps: [{ waitFor: "text=/your name/ >> visible=true" }],
 } satisfies ComparePage

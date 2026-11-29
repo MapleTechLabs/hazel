@@ -1,54 +1,72 @@
 /**
- * The welcome step (today's `steps/welcome.ts`): who the workspace is for, what the next steps ask,
+ * The welcome step: who the flow is for, what it will ask (one line per chapter, not per step),
  * and "Get started".
  */
+import type { IconName } from "@hazel/ui/vocabulary/options"
 import type { Hazel } from "@hazel/ui/vocabulary/index"
-import { StepHeader, StepNavigation } from "../components/StepLayout"
+import { StepFrame } from "../components/StepLayout"
+import type { Flow } from "../domain/OnboardingFlow"
 import type { StepInput } from "./OnboardingStep"
 
-/** One line per step of the flow (`OnboardingFlow.ts`), in its order. */
-const CREATOR_ITEMS = [
-	"Set up your profile",
-	"Pick your time zone",
-	"Choose your theme",
-	"Tell us your team size",
-	"Share your role",
-	"Bring channels from Slack or Discord (optional)",
-	"Invite your team (optional)",
-]
-const INVITED_ITEMS = ["Set up your profile", "Pick your time zone", "Choose your theme", "Share your role"]
+interface Chapter {
+	readonly icon: IconName
+	readonly title: string
+	readonly detail: string
+}
 
-const checkLine = <Msg>(h: Hazel.H<Msg>, item: string) =>
-	h.stack
-		.key(item)
-		.axis("horizontal")
-		.density("compact")
-		.align("start")
-		.children(
-			h.text.role("label").tone("accent").children("✓"),
-			h.text.role("label").tone("muted").children(item),
-		)
+const PROFILE: Chapter = { icon: "user", title: "Introduce yourself", detail: "Your name and what you do" }
+/** A creator is also asked how big the team is (`useCases`). */
+const CREATOR_PROFILE: Chapter = { ...PROFILE, detail: "Your name, your team's size and what you do" }
+const WORKSPACE: Chapter = {
+	icon: "office",
+	title: "Create your workspace",
+	detail: "A name and a URL for your team's home",
+}
+const PREFERENCES: Chapter = {
+	icon: "paintbrush",
+	title: "Make it yours",
+	detail: "Your time zone, accent color and theme",
+}
+const TEAM: Chapter = {
+	icon: "user-plus",
+	title: "Bring your team",
+	detail: "Import from Slack or Discord and invite teammates, or skip for now",
+}
+
+/** The flow's chapters, in its order (`OnboardingFlow.ts`). */
+export const chaptersOf = (flow: Pick<Flow, "userType" | "createsWorkspace">): ReadonlyArray<Chapter> =>
+	flow.userType === "invited"
+		? [PROFILE, PREFERENCES]
+		: flow.createsWorkspace
+			? [CREATOR_PROFILE, WORKSPACE, PREFERENCES, TEAM]
+			: [CREATOR_PROFILE, PREFERENCES, TEAM]
+
+const chapterRow = <Msg>(h: Hazel.H<Msg>, chapter: Chapter) =>
+	h.item
+		.key(chapter.title)
+		.title(chapter.title)
+		.subtitle(chapter.detail)
+		.subtitleLines("2")
+		.leadingSize("large")
+		.leading(h.iconTile.name(chapter.icon))
 
 export const WelcomeStep = <Msg>(h: Hazel.H<Msg>, { flow, continued }: StepInput<Msg>) => {
 	const isCreator = flow.userType === "creator"
-	return h.stack.density("relaxed").children(
-		StepHeader(h, {
-			title: isCreator ? "Welcome to Hazel!" : `Welcome to ${flow.membership?.name ?? "Hazel"}!`,
-			description: isCreator
-				? "Let's set up your workspace in just a few quick steps. This will only take a minute."
-				: "Let's get you set up with your workspace. We just need a few details to personalize your experience.",
-			isWelcome: true,
-		}),
-		h.frame.children(
-			h.stack.children(
-				h.heading.level("2").children("What's next:"),
-				h.stack
-					.density("compact")
-					.children(
-						...(isCreator ? CREATOR_ITEMS : INVITED_ITEMS).map((item) => checkLine(h, item)),
-					),
-			),
-		),
-		StepNavigation(h, { onContinue: continued({}), onBack: null, continueLabel: "Get started" }),
+	return StepFrame(
+		h,
+		{
+			key: "welcome",
+			header: {
+				title: isCreator ? "Welcome to Hazel" : `Welcome to ${flow.membership?.name ?? "Hazel"}`,
+				description: isCreator
+					? "Let's get your team's workspace ready. It takes about two minutes."
+					: "A few details about you and you're in. It takes about a minute.",
+			},
+			navigation: { onContinue: continued({}), onBack: null, continueLabel: "Get started" },
+		},
+		h.frame
+			.key("chapters")
+			.surface("flush")
+			.children(...chaptersOf(flow).map((chapter) => chapterRow(h, chapter))),
 	)
 }

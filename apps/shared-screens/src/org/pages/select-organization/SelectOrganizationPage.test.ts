@@ -3,17 +3,15 @@
 import { Component } from "@effect/ui"
 import { Locator, Scene } from "@effect/ui/testing"
 import { OrganizationId, UserId } from "@hazel/schema"
-import { TextField } from "@hazel/ui/vocabulary/index"
 import { describe, expect, test } from "vitest"
 import { Reload, Navigate } from "../../../app/requests"
 import type { Session } from "../../../app/session"
 import { SwitchOrganization } from "../../../shell/Chrome"
 import type { UserOrganization } from "../../../shell/queries"
 import {
-	CreateOrganization,
+	type CreatedWorkspace,
 	CreateWorkspace,
-	CreateWorkspaceMessage,
-	slugify,
+	CreateWorkspaceEvents,
 } from "../../components/CreateWorkspace"
 import { SelectOrganizationMessage, SelectOrganizationPage } from "./SelectOrganizationPage"
 
@@ -33,6 +31,14 @@ const session: Session = {
 	organization: null,
 	member: null,
 	orgSlug: null,
+}
+
+/** What `organization.create` answers the form with. */
+const ACME: CreatedWorkspace = {
+	organizationId: OrganizationId.make("00000001-0000-4000-8000-0000000000a1"),
+	name: "Acme",
+	slug: "acme",
+	logoUrl: null,
 }
 
 const hazel: UserOrganization = {
@@ -127,44 +133,12 @@ describe("select organization page", () => {
 			.expect(byProp("screen", "title", "Create your workspace"))
 			.toExist()
 	})
-})
 
-describe("create workspace form", () => {
-	const typed = (value: string) => ({ value, rev: 1, edit: 0 })
-	const field = (label: string) => byProp("textField", "label", label)
-
-	test("the URL follows the name until edited, and a blocked submit shows the field errors", () => {
-		const s = Scene.start(CreateWorkspace, { shareHost: "hazel.sh" })
-		s.fire(button("Create workspace"), "press").expectNone()
-		expect(s.get(field("Workspace name")).props?.["error"]).toBe(
-			"Enter a name with at least 2 characters",
-		)
-		s.fire(field("Workspace name"), "change", typed("Acme Corp!"))
-		expect(s.get(field("Workspace URL")).props).toMatchObject({ description: "hazel.sh/acme-corp" })
-		expect(s.get(field("Workspace name")).props?.["error"]).toBeUndefined()
-	})
-
-	test("creates the workspace and loads the app; a taken URL says so on the field", () => {
-		const s = Scene.start(CreateWorkspace, { shareHost: "hazel.sh" })
-			.fire(field("Workspace name"), "change", typed("Acme"))
-			.fire(button("Create workspace"), "press")
-			.expectExact(CreateOrganization.make({ name: "Acme", slug: "acme" }))
-			.resolve(CreateOrganization, CreateWorkspaceMessage.FailedCreate({ reason: "SlugTaken" }))
-		expect(s.get(field("Workspace URL")).props?.["error"]).toBe(
-			"That workspace URL is taken. Pick another.",
-		)
-		s.fire(button("Create workspace"), "press")
-			.expectExact(CreateOrganization.make({ name: "Acme", slug: "acme" }))
-			.resolve(CreateOrganization, CreateWorkspaceMessage.SucceededCreate())
-			.expectExact(Reload.make({ href: "/" }))
+	test("the empty picker loads the workspace its form made", () => {
+		start()
+			.subscription(ORGS, SelectOrganizationMessage.UpdatedOrganizations({ organizations: [] }))
+			.childEmit(CreateWorkspace, "create", CreateWorkspaceEvents.Created({ workspace: ACME }))
+			.expectExact(Reload.make({ href: "/acme" }))
 			.resolve(Reload, Component.noop)
-			.expect(button("Creating workspace..."))
-			.toExist()
-	})
-
-	test("slugify", () => {
-		expect(slugify("Acme Corp!")).toBe("acme-corp")
-		expect(slugify("  Café  Déjà ")).toBe("cafe-deja")
-		expect(TextField.empty.text).toBe("")
 	})
 })

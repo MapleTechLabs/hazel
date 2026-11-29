@@ -24,18 +24,18 @@ const nth = (index: number): Locator.Locator => ({
 describe("invite step", () => {
 	test("with no address, Continue skips", () => {
 		start()
-			.expect(button("Skip for now →"))
+			.expect(button("Skip for now"))
 			.toExist()
-			.fire(button("Skip for now →"), "press")
+			.fire(button("Skip for now"), "press")
 			.emitted(OnboardingStepEvents.Continued({ patch: {} }))
 	})
 
 	test("a field that is not an address stops the send and says so until edited", () => {
 		const s = start()
 			.fire(nth(0), "change", edit("not-an-address"))
-			.fire(button("Skip for now →"), "press")
+			.fire(button("Skip for now"), "press")
 			.expectNone()
-		expect(s.get(nth(0)).props?.["error"]).toBe("Please enter a valid email address")
+		expect(s.get(nth(0)).props?.["error"]).toBe("Enter a valid email address")
 		s.fire(nth(0), "change", edit("ada@hazel.test", 2))
 		expect(s.get(nth(0)).props?.["error"]).toBeUndefined()
 	})
@@ -43,8 +43,8 @@ describe("invite step", () => {
 	test("sends the filled addresses as members, toasts the result and moves on", () => {
 		start()
 			.fire(nth(0), "change", edit(" ada@hazel.test "))
-			.fire(button("Add another email"), "press")
-			.fire(button("Send invites →"), "press")
+			.fire(button("Add another"), "press")
+			.fire(button("Send invites"), "press")
 			.expectExact(SendInvites.make({ organizationId: org, emails: ["ada@hazel.test"] }))
 			.resolve(SendInvites, InviteFormMessage.SucceededSendInvites({ sent: 1, failed: 0 }))
 			.expectExact(
@@ -59,7 +59,7 @@ describe("invite step", () => {
 	test("when every invitation fails, the step stays and says so", () => {
 		start()
 			.fire(nth(0), "change", edit("ada@hazel.test"))
-			.fire(button("Send invites →"), "press")
+			.fire(button("Send invites"), "press")
 			.resolve(SendInvites, InviteFormMessage.FailedSendInvites())
 			.expectExact(
 				ShowToast.make({
@@ -70,8 +70,8 @@ describe("invite step", () => {
 
 	test("at ten fields, Add is off and says why", () => {
 		let s = start()
-		for (let i = 1; i < 10; i++) s = s.fire(button("Add another email"), "press")
-		expect(s.get(button("Add another email")).props?.["disabled"]).toBe(true)
-		s.expect(Locator.text("Maximum of 10 invites at a time. You can invite more later.")).toExist()
+		for (let i = 1; i < 10; i++) s = s.fire(button("Add another"), "press")
+		expect(s.get(button("Add another")).props?.["disabled"]).toBe(true)
+		s.expect(Locator.text("That's 10, the most at once. Invite more later.")).toExist()
 	})
 })

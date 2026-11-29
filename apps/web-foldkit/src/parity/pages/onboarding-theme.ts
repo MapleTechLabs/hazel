@@ -7,5 +7,5 @@ export default {
 	island: '[data-hz="screen"][data-surface="centered"]',
 	wide: true,
 	region: "viewport",
-	steps: [{ waitFor: 'text="Choose your theme" >> visible=true' }],
+	steps: [{ waitFor: 'text="Make it yours" >> visible=true' }],
 } satisfies ComparePage

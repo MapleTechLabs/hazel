@@ -82,7 +82,7 @@ means a motion jumps to its end pose with no animation and a loop does not run.
 ## The contract
 
 - **Named motions** (`tokens.motion`): `fadeIn`, `scrimIn`, `tooltipIn`, `riseIn`, `scaleIn`,
-  `slideUpIn`, `toastIn`, `toastOut`, `messageIn`, `reactionIn`, `reactionPop`, `countUp`, `countDown`,
+  `slideUpIn`, `toastIn`, `toastOut`, `messageIn`, `stepIn`, `reactionIn`, `reactionPop`, `countUp`, `countDown`,
   `skeletonIn`, `skeletonPulse`, `fieldErrorIn`, `progressSweep`, `bounce`, `spinnerPulse`. Each names keyframes
   (`tokens.keyframes`, poses of opacity, translate, scale), a duration and a curve from the tokens, and
   optionally a delay and `repeat: "forever"`. Nothing else may move: a new motion is a contract change.
@@ -109,6 +109,7 @@ means a motion jumps to its end pose with no animation and a loop does not run.
 | dialog                     | `riseIn`, `scaleIn` at regular; `scrimIn` (backdrop)    |            |                                                                                          |
 | sheet                      | `slideUpIn`, `scaleIn` at regular; `scrimIn` (backdrop) |            |                                                                                          |
 | toast                      | `toastIn` (panel)                                       | `toastOut` |                                                                                          |
+| stack                      | `stepIn` (`entering`: a flow's step, once)              |            |                                                                                          |
 | message                    | `messageIn` (row, `entering`)                           |            | reactions: `reactionIn`, `reactionPop`, counts                                           |
 | reactionBar                | `reactionIn` (new pill)                                 |            | `reactionPop` (emoji), `countUp`/`countDown`                                             |
 | item                       |                                                         |            | badge `countUp`/`countDown`; a hover slide on the motion tokens (renderer)               |
