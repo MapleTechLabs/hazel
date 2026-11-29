@@ -85,6 +85,8 @@ ${T} :is(${HEAD_ROW}, ${ROW}, ${SKELETON_ROW}) > ${COLUMN_CELL}${last(COLUMN_CEL
 ${T} ${COLUMN_CELL}[data-align="end"] { text-align: end; justify-items: end; }
 /* A badge keeps its own width in a column wider than it. */
 ${T} ${CELL}:not([data-align="end"]) > [data-hz="badge"] { justify-self: start; }
+/* Not stretched, a child still stays inside its cell: a long value truncates rather than spills over. */
+${T} ${COLUMN_CELL}[data-align="end"] > *, ${T} ${CELL} > [data-hz="badge"] { max-inline-size: 100%; }
 /* \`frame\` (\`table-frame\`): a card clips its rows to its corners; a band keeps only the hairlines above and below. */
 ${T}[data-frame="card"] { overflow: hidden; }
 ${T}[data-frame="band"] { border-block: 1px solid var(--hz-color-border); }
