@@ -106,7 +106,8 @@ describe("hazel-ui token rules", () => {
 		)
 		try {
 			const result = lint(path)
-			expect(result.stdout).toBe("")
+			// A clean run may still print its summary line (it does on CI), so look for reports, not for silence.
+			expect(hitsOf(result.stdout, "hazel-ui(")).toHaveLength(0)
 			expect(result.status).toBe(0)
 		} finally {
 			rmSync(path)
