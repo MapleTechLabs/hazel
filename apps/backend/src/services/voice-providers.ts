@@ -103,6 +103,8 @@ export class VoiceProviders extends Context.Service<VoiceProviders>()("@hazel/ba
 						room: roomName,
 						roomJoin: true,
 						canPublish: true,
+						// A voice call: nothing but the mic, so no client publishes a screen or its sound.
+						canPublishSources: ["microphone"],
 						canSubscribe: true,
 						canPublishData: true,
 					},

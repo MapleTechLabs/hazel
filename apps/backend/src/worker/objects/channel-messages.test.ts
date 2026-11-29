@@ -759,7 +759,12 @@ describe("ChannelObject messages", () => {
 				expect(claims).toMatchObject({
 					iss: "lk-key",
 					sub: world.alice,
-					video: { room: `hazel-${channel.id}`, roomJoin: true, canPublish: true },
+					video: {
+						room: `hazel-${channel.id}`,
+						roomJoin: true,
+						canPublish: true,
+						canPublishSources: ["microphone"],
+					},
 				})
 				expect(claims.exp).toBeGreaterThan(claims.nbf)
 
