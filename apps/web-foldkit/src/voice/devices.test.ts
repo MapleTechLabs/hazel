@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
-import { devicesOf, levelOf } from "./devices"
+import { devicesOf, levelOf, micAccessOf } from "./devices"
+import { micProblemOf } from "./VoiceDevicePicker"
 
 describe("devicesOf", () => {
 	const listed = [
@@ -19,6 +20,7 @@ describe("devicesOf", () => {
 			],
 			outputs: [{ id: "out-1", label: "MacBook Pro Speakers" }],
 			canPickOutput: true,
+			micAccess: "unknown",
 		})
 	})
 
@@ -35,6 +37,38 @@ describe("devicesOf", () => {
 			{ id: "a", label: "Microphone 1" },
 			{ id: "b", label: "Microphone 2" },
 		])
+	})
+})
+
+describe("micAccessOf", () => {
+	test("a permission's state is the mic's access; a browser that has none to ask is unknown", () => {
+		expect(micAccessOf("granted")).toBe("granted")
+		expect(micAccessOf("denied")).toBe("denied")
+		expect(micAccessOf("prompt")).toBe("prompt")
+		expect(micAccessOf(undefined)).toBe("unknown")
+		expect(devicesOf([], true, "denied").micAccess).toBe("denied")
+	})
+})
+
+describe("micProblemOf", () => {
+	const none = { inputs: [], outputs: [], canPickOutput: true }
+
+	test("a blocked mic says so, and how to allow it", () => {
+		expect(micProblemOf({ ...none, micAccess: "denied" })?.title).toBe("Microphone access is blocked")
+	})
+
+	test("no mic at all is said only once the page may list them", () => {
+		expect(micProblemOf({ ...none, micAccess: "granted" })?.title).toBe("No microphone found")
+		// Before the mic was allowed a browser lists nothing: that is not a missing mic.
+		expect(micProblemOf({ ...none, micAccess: "prompt" })).toBeNull()
+		expect(micProblemOf({ ...none, micAccess: "unknown" })).toBeNull()
+	})
+
+	test("nothing is wrong with a mic to test, or before the browser has answered", () => {
+		expect(
+			micProblemOf({ ...none, inputs: [{ id: "mic-1", label: "Mic" }], micAccess: "granted" }),
+		).toBeNull()
+		expect(micProblemOf(null)).toBeNull()
 	})
 })
 

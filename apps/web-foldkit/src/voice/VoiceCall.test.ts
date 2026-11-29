@@ -8,8 +8,11 @@ import { describe, expect, test } from "vitest"
 import { Command, given, message, story } from "../test/story"
 import type { VoiceControl, VoiceEvent, VoicePeer, VoiceStats } from "./protocol"
 import {
+	failureToast,
 	FetchVoiceCredentials,
+	glanceOf,
 	initialModel,
+	nextSessionOf,
 	otherProvider,
 	PlayVoiceCue,
 	SendVoiceControls,
@@ -145,8 +148,8 @@ describe("joining", () => {
 				ShowToast.make({
 					toast: {
 						intent: "error",
-						title: "LiveKit isn't set up",
-						description: "Add its keys to the api's env.",
+						title: "LiveKit isn't set up here",
+						description: "This workspace has no LiveKit keys. Try RealtimeKit.",
 					},
 				}),
 			),
@@ -241,10 +244,13 @@ describe("blocked playback", () => {
 })
 
 const MUTE_FAILED = {
-	title: "Couldn't mute your microphone",
-	description: "It is still on. Try again, or leave the call.",
+	title: "Couldn't mute",
+	description: "Your microphone is still on. Try again, or leave the call.",
 }
-const UNMUTE_FAILED = { title: "Couldn't turn on your microphone", description: "Check microphone access." }
+const UNMUTE_FAILED = {
+	title: "Couldn't unmute",
+	description: "Check that this site may use your microphone.",
+}
 const failed = (said: { readonly title: string; readonly description: string }) =>
 	ShowToast.make({ toast: { intent: "error", ...said } })
 
@@ -551,11 +557,72 @@ describe("sounds and leaving", () => {
 			event(1, { _tag: "Ended", reason: "kicked" }),
 			issued(
 				ShowToast.make({
-					toast: { intent: "info", title: "Left the voice call", description: null },
+					toast: {
+						intent: "info",
+						title: "The call ended",
+						description: "LiveKit closed the connection. Join again from the channel.",
+					},
 				}),
 				cue("left"),
 			),
 		])
 		expect(model.call).toBeNull()
+	})
+})
+
+describe("a join that failed, in words", () => {
+	test("a refused mic says how to allow it, whatever the browser called it", () => {
+		for (const detail of ["Permission denied", "NotAllowedError: Permission dismissed"])
+			expect(failureToast("livekit", "Media", detail)).toEqual({
+				title: "Microphone access is blocked",
+				description: "Allow the microphone for this site in your browser, then join again.",
+			})
+	})
+
+	test("a missing mic says to connect one", () => {
+		expect(failureToast("realtimekit", "Media", "Requested device not found").title).toBe(
+			"No microphone found",
+		)
+	})
+
+	test("anything else is shown as it came, under the provider's name", () => {
+		expect(failureToast("realtimekit", "Media", "Joining took too long.")).toEqual({
+			title: "Couldn't join on RealtimeKit",
+			description: "Joining took too long.",
+		})
+		expect(failureToast("livekit", "Provider", "").description).toBe("Try again in a moment.")
+	})
+
+	test("a provider with no keys points at the other one", () => {
+		expect(failureToast("realtimekit", "NotConfigured", "").description).toBe(
+			"This workspace has no RealtimeKit keys. Try LiveKit.",
+		)
+	})
+})
+
+describe("the call at a glance", () => {
+	test("no call, no glance; a call says where, on what, and how many are in it", () => {
+		expect(glanceOf(initialModel)).toBeNull()
+		const model = run([
+			...connected,
+			event(1, { _tag: "ChangedPeers", peers: [ada, grace, peer("linus")] }),
+			issued(cue("peerJoined")),
+			done(PlayVoiceCue),
+		])
+		expect(glanceOf(model)).toEqual({
+			channelId,
+			name: "general",
+			provider: "livekit",
+			phase: "Connected",
+			people: 3,
+		})
+	})
+
+	test("a switch of provider starts the session `nextSessionOf` names", () => {
+		const before = run([...connected])
+		const call = before.call
+		if (call === null) throw new Error("expected a call")
+		const after = update(before, M.PressedSwitchProvider(), props).model
+		expect(after.call?.session).toBe(nextSessionOf(call))
 	})
 })

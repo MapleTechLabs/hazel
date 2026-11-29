@@ -1,11 +1,12 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The call where you can always reach it. `panel` sits over the account card in the sidebar: the
- * status with its signal, the channel, the provider, your own avatar (ringed while you talk) and the
- * call's buttons. `bar` is the same call in one row, for a phone and for a wide screen with no
- * sidebar; it leaves the rarer buttons to the call view. Both read the call (`VoiceCall.ts`) and
- * draw nothing without one.
+ * The call where you can always reach it. `panel` sits over the account card in the sidebar, in two
+ * rows: the status with its signal over the provider and the channel (a row that leads there)
+ * beside the way to the call view, then your own avatar (ringed while you talk) and the call's
+ * buttons, the connection's numbers among them. `bar`
+ * is the same call in one row, for a phone and for a wide screen with no sidebar; it leaves the
+ * rarer buttons to the call view. Both read the call (`VoiceCall.ts`) and draw nothing without one.
  */
 import { UiSchema } from "@effect/ui"
 import { Hazel } from "@hazel/ui/vocabulary/index"
@@ -15,15 +16,18 @@ import {
 	devicesPopover,
 	leaveButton,
 	signalOf,
+	soundHint,
 	statsRows,
 	statusLabel,
-	switchButton,
+	switchLabel,
 	toggleButtons,
+	verdict,
+	whereLabel,
 } from "./parts"
-import { type Call, PROVIDER_LABEL, VoiceCall, VoiceCallMessage } from "./VoiceCall"
+import { type Call, nextSessionOf, PROVIDER_LABEL, VoiceCall, VoiceCallMessage } from "./VoiceCall"
 
 export const VoicePanelMessage = UiSchema.TaggedEnum({
-	PressedStatus: { session: Schema.Finite },
+	PressedConnection: { session: Schema.Finite },
 	DismissedStats: {},
 	PressedDevices: { session: Schema.Finite },
 	DismissedDevices: {},
@@ -31,7 +35,8 @@ export const VoicePanelMessage = UiSchema.TaggedEnum({
 	PressedMute: {},
 	PressedDeafen: {},
 	PressedLeave: {},
-	PressedSwitchProvider: {},
+	/** `next`: the session the switch starts, which the connection's numbers stay open on. */
+	PressedSwitchProvider: { next: Schema.Finite },
 	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
 	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
 })
@@ -40,55 +45,83 @@ export type VoicePanelMessage = typeof VoicePanelMessage.Type
 const M = VoicePanelMessage
 type H = Hazel.H<VoicePanelMessage>
 
-const actions: CallActions<VoicePanelMessage> = {
+const actionsOf = (call: Call): CallActions<VoicePanelMessage> => ({
 	mute: M.PressedMute(),
 	deafen: M.PressedDeafen(),
 	leave: M.PressedLeave(),
-	switchProvider: M.PressedSwitchProvider(),
-}
+	switchProvider: M.PressedSwitchProvider({ next: nextSessionOf(call) }),
+})
 
-const providerBadge = (h: H, call: Call) =>
-	h.badge.key("provider").label(PROVIDER_LABEL[call.provider]).style("quiet").size("small")
-
-/** The status row; pressing it opens the connection's numbers under it. */
-const statusPopover = (h: H, call: Call, isOpen: boolean) => {
-	const signal = signalOf(call)
+/**
+ * The connection, under its button: the provider's name, one word for how it is, its numbers, and
+ * the way to the other provider, so the two are compared from one place.
+ */
+const connectionPopover = (h: H, call: Call, isOpen: boolean) => {
+	const provider = PROVIDER_LABEL[call.provider]
 	return h.popover
 		.key("stats")
 		.open(isOpen)
 		.anchor(
-			h.item
-				.key("status")
-				.title(statusLabel(call))
-				.subtitle(signal.label)
-				.leading(h.icon.name(signal.name).tint(signal.tint))
-				.trailing(providerBadge(h, call))
-				.on("press", M.PressedStatus({ session: call.session })),
+			h.button
+				.key("connection")
+				.label("Connection")
+				.icon("chart")
+				.iconOnly()
+				.selected(isOpen)
+				.variant("ghost")
+				.size("small")
+				.on("press", M.PressedConnection({ session: call.session })),
 		)
 		.on("dismiss", M.DismissedStats())
 		.children(
-			h.frame
-				.surface("overlay")
-				.children(
-					h.stack
-						.key("heading")
-						.axis("horizontal")
-						.density("compact")
-						.align("center")
-						.children(
-							h.text.role("label").strong().children("Connection"),
-							h.spacer,
-							providerBadge(h, call),
-						),
-					...statsRows(h, call.stats),
-				),
+			h.frame.surface("overlay").children(
+				h.stack
+					.key("heading")
+					.axis("horizontal")
+					.density("compact")
+					.align("center")
+					.children(
+						h.text.key("provider").role("title").children(provider),
+						h.spacer,
+						// Nothing is measured before the call has connected.
+						call.phase === "Connected"
+							? verdict(h, call.stats)
+							: h.text.key("verdict").role("label").tone("muted").children(statusLabel(call)),
+					),
+				...statsRows(h, call),
+				h.button
+					.key("switch")
+					.label(switchLabel(call))
+					.icon("swap")
+					.variant("outline")
+					.size("small")
+					.on("press", M.PressedSwitchProvider({ next: nextSessionOf(call) })),
+			),
 		)
+}
+
+/**
+ * The call's state over where it is, behind its signal: a row that takes what room the buttons
+ * leave (a long channel name gives way) and leads to the call's channel.
+ */
+const where = (h: H, call: Call) => {
+	const signal = signalOf(call)
+	return (
+		h.item
+			.key("where")
+			.title(statusLabel(call))
+			// Blocked sound is the one thing here that needs the user: it takes the place's line.
+			.subtitle(soundHint(call) ?? whereLabel(call))
+			.emphasized()
+			.href(call.href)
+			.leading(h.icon.name(signal.name).tint(signal.tint))
+	)
 }
 
 const stageButton = (h: H, size: "small" | "regular") =>
 	h.button
 		.key("stage")
-		.label("Open call view")
+		.label("Open call")
 		.icon("maximize")
 		.iconOnly()
 		.variant("ghost")
@@ -131,7 +164,7 @@ export const VoicePanel = Hazel.component({
 	init: () => ({ statsFor: null, devicesFor: null }),
 	update: ($, message) =>
 		VoicePanelMessage.match(message, {
-			PressedStatus: ({ session }) =>
+			PressedConnection: ({ session }) =>
 				$.evolve({ statsFor: (open) => (open === session ? null : session) }),
 			DismissedStats: () => $.evolve({ statsFor: () => null }),
 			PressedDevices: ({ session }) =>
@@ -143,7 +176,12 @@ export const VoicePanel = Hazel.component({
 			// The call ends, and with it whatever this panel had open.
 			PressedLeave: () =>
 				$.set({ statsFor: null, devicesFor: null }).send(VoiceCall, VoiceCallMessage.PressedLeave()),
-			PressedSwitchProvider: () => $.send(VoiceCall, VoiceCallMessage.PressedSwitchProvider()),
+			// The numbers stay open over the switch: they are what the two providers are compared by.
+			PressedSwitchProvider: ({ next }) =>
+				$.evolve({ statsFor: (open) => (open === null ? null : next) }).send(
+					VoiceCall,
+					VoiceCallMessage.PressedSwitchProvider(),
+				),
 			PickedInput: ({ deviceId }) => $.send(VoiceCall, VoiceCallMessage.PickedInput({ deviceId })),
 			PickedOutput: ({ deviceId }) => $.send(VoiceCall, VoiceCallMessage.PickedOutput({ deviceId })),
 		}),
@@ -151,11 +189,16 @@ export const VoicePanel = Hazel.component({
 		const voice = h.reads.voice
 		const call = voice.call
 		if (call === null) return h.stack
-		const buttons = { call, isMuted: voice.isMuted, isDeafened: voice.isDeafened, on: actions }
+		const buttons = {
+			call,
+			isMuted: voice.isMuted,
+			isDeafened: voice.isDeafened,
+			on: actionsOf(call),
+		}
 		if (h.props.layout === "bar") {
 			// One row a thumb can use: where the call is, the mic, hanging up, and the way to the rest.
+			// No avatar here: three thumb-sized buttons leave the status just enough room to be read.
 			const touch = { ...buttons, size: "regular" as const }
-			const signal = signalOf(call)
 			const [mute] = toggleButtons(h, touch)
 			return h.frame.surface("inset").children(
 				h.stack
@@ -163,39 +206,21 @@ export const VoicePanel = Hazel.component({
 					.density("compact")
 					.align("center")
 					.children(
-						selfAvatar(h, call),
-						h.icon.key("signal").name(signal.name).tint(signal.tint),
-						h.stack
-							.key("where")
-							.density("none")
-							.children(
-								h.text.role("label").strong().truncate().children(statusLabel(call)),
-								h.text
-									.role("caption")
-									.tone("muted")
-									.truncate()
-									.children(`${call.name} · ${PROVIDER_LABEL[call.provider]}`),
-							),
-						h.spacer,
+						where(h, call),
 						mute,
 						stageButton(h, "regular"),
-						leaveButton(h, touch),
+						leaveButton(h, touch, "quiet"),
 					),
 			)
 		}
 		const pointer = { ...buttons, size: "small" as const }
 		return h.frame.surface("inset").children(
-			statusPopover(h, call, model.statsFor === call.session),
 			h.stack
-				.key("channel")
+				.key("status")
 				.axis("horizontal")
 				.density("compact")
 				.align("center")
-				.children(
-					h.link.key("link").label(call.name).href(call.href).tone("muted"),
-					h.spacer,
-					stageButton(h, "small"),
-				),
+				.children(where(h, call), stageButton(h, "small")),
 			h.stack
 				.key("controls")
 				.axis("horizontal")
@@ -215,7 +240,7 @@ export const VoicePanel = Hazel.component({
 						onPickInput: (deviceId) => M.PickedInput({ deviceId }),
 						onPickOutput: (deviceId) => M.PickedOutput({ deviceId }),
 					}),
-					switchButton(h, pointer),
+					connectionPopover(h, call, model.statsFor === call.session),
 					leaveButton(h, pointer, "quiet"),
 				),
 		)

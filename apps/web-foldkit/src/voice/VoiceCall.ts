@@ -19,12 +19,14 @@ import {
 	VoiceProvider,
 } from "@hazel/domain/rpc"
 import { ShowToast } from "@hazel/shared-screens/app/requests"
+import { VoiceCallGlance } from "@hazel/shared-screens/app/voice"
 import { ChannelId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { eventsOf, publish } from "../root/bus"
 import { AppRoute, hrefOf } from "../route"
 import { playCue, VoiceCue } from "./cues"
+import { setVoicePresence } from "./presence"
 import { VoiceEngine } from "./engine"
 import {
 	MAX_PEER_VOLUME,
@@ -190,6 +192,21 @@ export class SendVoiceControls extends Command.Service<SendVoiceControls>()("haz
 	)
 }
 
+/** The call at a glance, to whatever shows it outside the call (`presence.ts`). */
+export class ReportVoicePresence extends Command.Service<ReportVoicePresence>()(
+	"hazel/voice/ReportVoicePresence",
+	{ args: { call: Schema.NullOr(VoiceCallGlance) }, success: Component.Noop },
+) {
+	static readonly layer = this.toLayer(
+		Effect.succeed(({ call }) =>
+			Effect.sync(() => {
+				setVoicePresence(call)
+				return Component.noop
+			}),
+		),
+	)
+}
+
 /** A call's sound (`cues.ts`), at the app's sound volume. */
 export class PlayVoiceCue extends Command.Service<PlayVoiceCue>()("hazel/voice/PlayVoiceCue", {
 	args: { cue: VoiceCue, volume: Schema.Finite },
@@ -205,24 +222,42 @@ export class PlayVoiceCue extends Command.Service<PlayVoiceCue>()("hazel/voice/P
 	)
 }
 
-const failureToast = (provider: VoiceProvider, reason: JoinFailure, detail: string) => {
+/**
+ * What a join that failed in the browser says (`VoiceJoinError`'s message is the browser's or the
+ * SDK's own): a refused or missing mic gets its own words and what to do; anything else is shown as
+ * it came, under the provider's name.
+ */
+const mediaToast = (name: string, detail: string) =>
+	/not ?allowed|permission|denied/i.test(detail)
+		? {
+				title: "Microphone access is blocked",
+				description: "Allow the microphone for this site in your browser, then join again.",
+			}
+		: /not ?found|no (audio|input|microphone)/i.test(detail)
+			? {
+					title: "No microphone found",
+					description: "Connect one, then join again.",
+				}
+			: {
+					title: `Couldn't join on ${name}`,
+					description: detail || "Check your connection, then try again.",
+				}
+
+export const failureToast = (provider: VoiceProvider, reason: JoinFailure, detail: string) => {
 	const name = PROVIDER_LABEL[provider]
 	return Match.value(reason).pipe(
 		Match.when("NotConfigured", () => ({
-			title: `${name} isn't set up`,
-			description: "Add its keys to the api's env.",
+			title: `${name} isn't set up here`,
+			description: `This workspace has no ${name} keys. Try ${PROVIDER_LABEL[otherProvider(provider)]}.`,
 		})),
 		Match.when("Unauthorized", () => ({
-			title: "Couldn't join voice",
+			title: "Couldn't join the call",
 			description: "You don't have access to this channel.",
 		})),
-		Match.when("Media", () => ({
-			title: `Couldn't join on ${name}`,
-			description: detail || "Check microphone access.",
-		})),
+		Match.when("Media", () => mediaToast(name, detail)),
 		Match.when("Provider", () => ({
 			title: `Couldn't join on ${name}`,
-			description: detail || "Please try again.",
+			description: detail || "Try again in a moment.",
 		})),
 		Match.exhaustive,
 	)
@@ -232,15 +267,43 @@ const failureToast = (provider: VoiceProvider, reason: JoinFailure, detail: stri
 const controlToast = (control: "mute" | "unmute") =>
 	Match.value(control).pipe(
 		Match.when("mute", () => ({
-			title: "Couldn't mute your microphone",
-			description: "It is still on. Try again, or leave the call.",
+			title: "Couldn't mute",
+			description: "Your microphone is still on. Try again, or leave the call.",
 		})),
 		Match.when("unmute", () => ({
-			title: "Couldn't turn on your microphone",
-			description: "Check microphone access.",
+			title: "Couldn't unmute",
+			description: "Check that this site may use your microphone.",
 		})),
 		Match.exhaustive,
 	)
+
+/** The call as a page outside it shows it; null without one. */
+export const glanceOf = (model: Pick<VoiceCallModel, "call">): VoiceCallGlance | null =>
+	model.call === null
+		? null
+		: {
+				channelId: model.call.channelId,
+				name: model.call.name,
+				provider: model.call.provider,
+				phase: model.call.phase,
+				people: model.call.peers.length,
+			}
+
+const sameGlance = (a: VoiceCallGlance | null, b: VoiceCallGlance | null) =>
+	a === b ||
+	(a !== null &&
+		b !== null &&
+		a.channelId === b.channelId &&
+		a.name === b.name &&
+		a.provider === b.provider &&
+		a.phase === b.phase &&
+		a.people === b.people)
+
+/**
+ * The session a switch of provider or a rejoin starts next. Every join takes the next number and
+ * the call in progress holds the last one given, so what was open on this call can follow it there.
+ */
+export const nextSessionOf = (call: Pick<Call, "session">): number => call.session + 1
 
 /** How loud each peer plays, by peer: what a session starts from, before anyone is heard. */
 const peerVolumesOf = (model: VoiceCallModel): Readonly<Record<string, number>> =>
@@ -437,10 +500,15 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 					model: { ...model, call: { ...call, phase: "Reconnecting" } },
 					commands: none,
 				}),
+				// Not the user's doing (leaving is `PressedLeave`): the provider closed it, or the network did.
 				Ended: () =>
 					left(
 						ShowToast.make({
-							toast: { intent: "info", title: "Left the voice call", description: null },
+							toast: {
+								intent: "info",
+								title: "The call ended",
+								description: `${PROVIDER_LABEL[call.provider]} closed the connection. Join again from the channel.`,
+							},
 						}),
 						...cue("left"),
 					),
@@ -558,9 +626,12 @@ export const VoiceCall = Hazel.component({
 	init: () => initialModel,
 	update: ($, message) => {
 		const next = update($.model, message, $.props)
-		return next.model === $.model && next.commands.length === 0
-			? $.model
-			: $.set(next.model).run(...next.commands)
+		if (next.model === $.model && next.commands.length === 0) return $.model
+		// What a page outside the call shows of it (a header's "In call") follows every change.
+		const glance = glanceOf(next.model)
+		return sameGlance(glance, glanceOf($.model))
+			? $.set(next.model).run(...next.commands)
+			: $.set(next.model).run(...next.commands, ReportVoicePresence.make({ call: glance }))
 	},
 	subscriptions: ({ model }) => {
 		const call = model.call
@@ -618,4 +689,5 @@ export const voiceCallLayer = Layer.mergeAll(
 	FetchVoiceCredentials.layer,
 	SendVoiceControls.layer,
 	PlayVoiceCue.layer,
+	ReportVoicePresence.layer,
 )

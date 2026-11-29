@@ -1,16 +1,22 @@
 import { describe, expect, test } from "vitest"
-import type { VoiceRoute } from "./protocol"
+import type { VoiceRoute, VoiceStats } from "./protocol"
 import {
 	bitrateLabel,
 	codecLabel,
+	jitterRating,
+	lossRating,
 	millisecondsLabel,
 	namespaced,
 	NO_VALUE,
+	overallRating,
 	percentLabel,
+	ratingLabel,
 	routeLabel,
 	routeNote,
+	rttRating,
 	type StatsEntry,
 	summarize,
+	worseOf,
 } from "./stats"
 
 /** A call's numbers out of `getStats()` entries, and how they read. */
@@ -318,5 +324,51 @@ describe("labels", () => {
 		const iceTcp: VoiceRoute = { local: "srflx", remote: "host", protocol: "tcp", relayProtocol: null }
 		expect(routeLabel(iceTcp)).toBe("Direct (STUN) · TCP")
 		expect(routeNote(iceTcp)).toBe("ICE over TCP: expect added delay.")
+	})
+})
+
+describe("ratings", () => {
+	const reading = (over: Partial<VoiceStats>): VoiceStats => ({
+		rttMs: 20,
+		jitterMs: 2,
+		lossInPercent: 0,
+		lossOutPercent: 0,
+		bitrateOutKbps: 32,
+		bitrateInKbps: 32,
+		codec: null,
+		route: null,
+		...over,
+	})
+
+	test("each number is good, okay or poor at the same marks on both providers", () => {
+		expect([rttRating(149), rttRating(150), rttRating(300)]).toEqual(["good", "okay", "poor"])
+		expect([jitterRating(29.9), jitterRating(30), jitterRating(60)]).toEqual(["good", "okay", "poor"])
+		expect([lossRating(1.9), lossRating(2), lossRating(6)]).toEqual(["good", "okay", "poor"])
+		expect(rttRating(null)).toBeNull()
+	})
+
+	test("the connection is as good as its worst number", () => {
+		expect(overallRating(reading({}))).toBe("good")
+		expect(overallRating(reading({ jitterMs: 45 }))).toBe("okay")
+		expect(overallRating(reading({ jitterMs: 45, lossOutPercent: 9 }))).toBe("poor")
+	})
+
+	test("a number not reported does not count, and nothing measured is no rating", () => {
+		expect(overallRating(reading({ rttMs: null, jitterMs: null, lossInPercent: 3 }))).toBe("okay")
+		expect(
+			overallRating(
+				reading({ rttMs: null, jitterMs: null, lossInPercent: null, lossOutPercent: null }),
+			),
+		).toBeNull()
+		expect(overallRating(null)).toBeNull()
+		expect(worseOf(null, "good")).toBe("good")
+	})
+
+	test("the words", () => {
+		expect([ratingLabel("good"), ratingLabel("okay"), ratingLabel("poor")]).toEqual([
+			"Good",
+			"Okay",
+			"Poor",
+		])
 	})
 })

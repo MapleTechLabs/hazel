@@ -1,13 +1,15 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The call view: a tile per person in the call, opened from the panel, a phone's bar, or by joining
- * from the header again. A tile shows who it is, a ring while they talk, and whether their mic or
- * their sound is off. Another person's tile also sets how loud they play here (0 to 200%) or
- * silences them, from its button or a right click; nobody else hears a difference.
+ * The call view: a tile per person in the call, opened from the panel, a phone's bar, or the
+ * channel header's "In call". A tile shows who it is, a ring while they talk, and whether their mic
+ * or their sound is off. Another person's tile also sets how loud they play here (0 to 200%) or
+ * silences them, from its button or a right click; nobody else hears a difference. Alone, your tile
+ * is centred over a line on how the others get in.
  *
- * Under the tiles is the connection in one line, read while the view is open, so the two providers
- * can be told apart at a glance; the panel's popover has every number.
+ * Under the tiles is the connection in one line (a word for how it is, then its numbers), read
+ * while the view is open, so the two providers can be told apart at a glance; the panel's popover
+ * has every number. The call's buttons close the view; the mic has the focus when it opens.
  */
 import { UiSchema } from "@effect/ui"
 import type { Content } from "@hazel/ui/vocabulary/index"
@@ -17,10 +19,12 @@ import {
 	type CallActions,
 	devicesPopover,
 	leaveButton,
+	soundHint,
 	statsLine,
 	statusLabel,
 	switchButton,
 	toggleButtons,
+	verdict,
 	volumePercent,
 } from "./parts"
 import { MAX_PEER_VOLUME, type VoicePeer } from "./protocol"
@@ -78,20 +82,29 @@ const peerMenu = (setting: PeerSetting): Content.MenuGroups => [
 	},
 	{
 		title: "Volume",
-		entries: VOLUME_PRESETS.map((percent) => ({ id: presetEntry(percent), label: `${percent}%` })),
+		entries: VOLUME_PRESETS.map((percent) => ({
+			id: presetEntry(percent),
+			label: `${percent}%`,
+			checked: !setting.isMuted && volumePercent(setting.volume) === percent,
+		})),
 	},
 ]
 
-/** Two roomy columns up to four people (2 by 2), three narrower ones from five (3 by 3 holds eight). */
-const columnsOf = (count: number): "2" | "3" => (count <= 4 ? "2" : "3")
+/**
+ * The tiles' columns: two people side by side, three in one row, four as 2 by 2, and three columns
+ * from five on (3 by 3 holds eight). Alone there is no grid (`alone`).
+ */
+const columnsOf = (count: number): "2" | "3" => (count === 3 || count > 4 ? "3" : "2")
 
 /** A peer's own state: the mic, and the headphones when their sound is off too. */
-const marks = (h: H, peer: VoicePeer) => [
+const marks = (h: H, peer: VoicePeer, setting: PeerSetting) => [
 	h.icon
 		.key("mic")
 		.name(peer.isMuted ? "microphone-off" : "microphone")
 		.tint(peer.isSpeaking ? "green" : "muted"),
 	peer.isDeafened ? h.icon.key("deafened").name("headphones-off").tint("muted") : null,
+	// Silenced here only: they talk, you do not hear it.
+	!peer.isSelf && setting.isMuted ? h.icon.key("silenced").name("volume-mute").tint("muted") : null,
 ]
 
 const stateLabel = (peer: VoicePeer, setting: PeerSetting) =>
@@ -126,7 +139,8 @@ const volumePopover = (
 				.iconOnly()
 				.selected(isOpen)
 				.variant("ghost")
-				.size("xsmall")
+				// 40pt on a phone, where it is pressed with a thumb.
+				.size("small")
 				.on("press", M.PressedVolume({ session, peerId: peer.id })),
 		)
 		.on("dismiss", M.DismissedVolume())
@@ -159,12 +173,6 @@ interface TileInput {
 	readonly peer: VoicePeer
 	readonly setting: PeerSetting
 	readonly isVolumeOpen: boolean
-	/** Your own tile's button: the devices you talk and listen through. */
-	readonly devices: {
-		readonly isOpen: boolean
-		readonly inputId: string | null
-		readonly outputId: string | null
-	}
 }
 
 /**
@@ -173,62 +181,76 @@ interface TileInput {
  */
 const row = (h: H, key: string) => h.stack.key(key).axis("horizontal").density("tight").align("center")
 
-const tile = (h: H, { session, isNarrow, peer, setting, isVolumeOpen, devices }: TileInput) => {
+const tile = (h: H, { session, isNarrow, peer, setting, isVolumeOpen }: TileInput) => {
 	const state = stateLabel(peer, setting)
-	// Where the word is not drawn, the tile's button says it, so the state is never colour alone:
-	// your own tile's too, or a screen reader could not tell that you are heard.
+	// Where the word is not drawn, the tile's button says it, so the state is never colour alone.
 	const said = isNarrow ? ` (${state.toLowerCase()})` : ""
-	const volumeLabel = `Volume for ${peer.name}${said}`
-	const body = h.frame.surface("tile").children(
-		h.stack.density("compact").children(
-			row(h, "avatar").children(
-				h.spacer,
-				h.avatar
-					.key("avatar")
-					.name(peer.name)
-					.src(peer.avatarUrl ?? undefined)
-					.size(isNarrow ? "large" : "xlarge")
-					.speaking(peer.isSpeaking),
-				h.spacer,
+	// Your own tile is the grid's child itself, so it is as tall as the tiles beside it, which have
+	// a button yours does not. Another person's sits in its right-click menu.
+	const body = h.frame
+		.key(peer.isSelf ? peer.id : "tile")
+		.surface("tile")
+		.children(
+			h.stack.density("compact").children(
+				row(h, "avatar").children(
+					h.spacer,
+					h.avatar
+						.key("avatar")
+						.name(peer.name)
+						.src(peer.avatarUrl ?? undefined)
+						.size(isNarrow ? "large" : "xlarge")
+						.speaking(peer.isSpeaking),
+					h.spacer,
+				),
+				row(h, "name").children(
+					h.spacer,
+					// Three columns have no room for your name beside the mark that it is you.
+					h.text
+						.key("name")
+						.role("label")
+						.strong()
+						.truncate()
+						.children(peer.isSelf && isNarrow ? "You" : peer.name),
+					peer.isSelf && !isNarrow
+						? h.badge.key("you").label("You").style("quiet").size("small")
+						: null,
+					h.spacer,
+				),
+				// One row for every tile, so they line up whoever they show: the marks, their word where
+				// there is room, and on another person's tile how loud they play here.
+				row(h, "state").children(
+					h.spacer,
+					...marks(h, peer, setting),
+					isNarrow && !peer.isSelf
+						? null
+						: h.text.key("label").role("caption").tone("muted").truncate().children(state),
+					peer.isSelf
+						? null
+						: volumePopover(
+								h,
+								session,
+								peer,
+								setting,
+								isVolumeOpen,
+								`Volume for ${peer.name}${said}`,
+							),
+					h.spacer,
+				),
 			),
-			row(h, "name").children(
-				h.spacer,
-				h.text.key("name").role("label").strong().truncate().children(peer.name),
-				peer.isSelf ? h.text.key("you").role("label").tone("muted").children("(you)") : null,
-				h.spacer,
-			),
-			// One row for every tile, ending in one small button, so a tile is the same height
-			// whoever it shows: how loud this person plays here, or on your own the devices you use.
-			row(h, "state").children(
-				h.spacer,
-				...marks(h, peer),
-				isNarrow
-					? null
-					: h.text.key("label").role("caption").tone("muted").truncate().children(state),
-				peer.isSelf
-					? devicesPopover(h, {
-							...devices,
-							label: `Audio devices${said}`,
-							size: "xsmall",
-							onPress: M.PressedDevices({ session }),
-							onDismiss: M.DismissedDevices(),
-							onPickInput: (deviceId) => M.PickedInput({ deviceId }),
-							onPickOutput: (deviceId) => M.PickedOutput({ deviceId }),
-						})
-					: volumePopover(h, session, peer, setting, isVolumeOpen, volumeLabel),
-				h.spacer,
-			),
-		),
-	)
+		)
 	// Your own tile has no volume to set: how loud you are is the others' to choose.
 	return peer.isSelf
-		? h.stack.key(peer.id).children(body)
+		? body
 		: h.contextMenu
 				.key(peer.id)
 				.entries(peerMenu(setting))
 				.on("select", ({ id }) => M.SelectedPeerEntry({ peerId: peer.id, id }))
 				.children(body)
 }
+
+/** How the others get in, said while nobody else is here (a channel or a DM: it names neither). */
+const ALONE_HINT =
+	"You're the only one here. Others can join from the phone button at the top of the conversation."
 
 /** Nothing open over the tiles. */
 const CLOSED = { volumeFor: null, devicesFor: null }
@@ -289,11 +311,7 @@ export const VoiceStage = Hazel.component({
 			isDeafened: voice.isDeafened,
 			size: "regular" as const,
 			on: actions,
-		}
-		const devices = {
-			isOpen: model.devicesFor === call.session,
-			inputId: voice.inputId,
-			outputId: voice.outputId,
+			autoFocus: true,
 		}
 		const volumeFor = model.volumeFor?.session === call.session ? model.volumeFor.peerId : null
 		const columns = columnsOf(call.peers.length)
@@ -304,25 +322,56 @@ export const VoiceStage = Hazel.component({
 				peer,
 				setting: settingOf(voice.peerSettings, peer.id),
 				isVolumeOpen: volumeFor === peer.id,
-				devices,
 			}),
 		)
+		const line = statsLine(call.stats)
 		return h.dialog
 			.open(voice.isStageOpen)
 			.title(call.name)
-			.description(`${statusLabel(call)} · ${PROVIDER_LABEL[call.provider]}`)
+			.description(soundHint(call) ?? `${PROVIDER_LABEL[call.provider]} · ${statusLabel(call)}`)
 			.size("large")
 			.on("dismiss", M.Dismissed())
 			.children(
 				call.peers.length === 0
 					? h.progress.key("joining").style("spinner").indeterminate().label(statusLabel(call))
-					: h.grid
-							.key("tiles")
-							.columns(columns)
-							.compact("2")
-							.density("cozy")
-							.children(...tiles),
-				h.text.key("stats").role("caption").tone("muted").numeric().children(statsLine(call.stats)),
+					: call.peers.length === 1
+						? // Alone: your tile at its own width in the middle, over how the others get in.
+							h.stack
+								.key("alone")
+								.density("cozy")
+								.align("center")
+								.children(
+									...tiles,
+									h.text.key("hint").role("label").tone("muted").children(ALONE_HINT),
+								)
+						: h.grid
+								.key("tiles")
+								.columns(columns)
+								.compact("2")
+								.density("cozy")
+								.children(...tiles),
+				// The connection in one centred line: a word for how it is, then the numbers behind it.
+				call.phase === "Connected"
+					? h.stack
+							.key("stats")
+							.axis("horizontal")
+							.density("compact")
+							.align("center")
+							.children(
+								h.spacer,
+								verdict(h, call.stats),
+								line === ""
+									? null
+									: h.text
+											.key("numbers")
+											.role("caption")
+											.tone("muted")
+											.numeric()
+											.truncate()
+											.children(line),
+								h.spacer,
+							)
+					: null,
 				// The call's buttons in one centred row under the tiles, at a thumb's size on a phone
 				// (a dialog's own `actions` stack full width there, which icon buttons should not).
 				h.stack
@@ -333,6 +382,16 @@ export const VoiceStage = Hazel.component({
 					.children(
 						h.spacer,
 						...toggleButtons(h, buttons),
+						devicesPopover(h, {
+							isOpen: model.devicesFor === call.session,
+							inputId: voice.inputId,
+							outputId: voice.outputId,
+							size: "regular",
+							onPress: M.PressedDevices({ session: call.session }),
+							onDismiss: M.DismissedDevices(),
+							onPickInput: (deviceId) => M.PickedInput({ deviceId }),
+							onPickOutput: (deviceId) => M.PickedOutput({ deviceId }),
+						}),
 						switchButton(h, buttons),
 						leaveButton(h, buttons),
 						h.spacer,

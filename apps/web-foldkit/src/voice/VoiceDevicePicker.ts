@@ -45,6 +45,25 @@ const deviceIdOf = (value: string) => (value === SYSTEM ? null : value)
 const isGone = (list: ReadonlyArray<VoiceDevice>, deviceId: string | null) =>
 	deviceId !== null && list.length > 0 && !list.some((device) => device.id === deviceId)
 
+/**
+ * Why there is no mic to test, in the picker's words: the page may not use it, or none is plugged
+ * in. Null while there is one, and before the browser has listed any.
+ */
+export const micProblemOf = (
+	devices: VoiceDevices | null,
+): { readonly title: string; readonly description: string } | null =>
+	devices === null
+		? null
+		: devices.micAccess === "denied"
+			? {
+					title: "Microphone access is blocked",
+					description: "Allow the microphone for this site in your browser's settings.",
+				}
+			: // A browser lists no microphones before it was allowed any: only an allowed page knows.
+				devices.micAccess === "granted" && devices.inputs.length === 0
+				? { title: "No microphone found", description: "Connect one and it will show up here." }
+				: null
+
 export const VoiceDevicePicker = Hazel.component({
 	name: "VoiceDevicePicker",
 	props: Schema.Struct({
@@ -100,14 +119,35 @@ export const VoiceDevicePicker = Hazel.component({
 		const inputs = model.devices?.inputs ?? []
 		const outputs = model.devices?.outputs ?? []
 		const canPickOutput = model.devices?.canPickOutput ?? true
+		const problem = micProblemOf(model.devices)
 		return h.frame.surface("overlay").children(
+			h.text.key("title").role("label").strong().children("Audio settings"),
 			h.select
 				.key("input")
 				.label("Microphone")
 				.options(optionsOf(inputs))
 				.value(selected(inputs, inputId))
+				.disabled(problem !== null)
 				.on("change", ({ value }) => VoiceDevicePickerMessage.ChangedInput({ value })),
-			h.progress.key("level").label("Input level").value(model.level),
+			// The mic's test: its level on a capture of its own, so it moves while the call's mic is
+			// muted. With no mic to hear, what is wrong and what to do stand in its place.
+			problem === null
+				? h.stack
+						.key("test")
+						.density("tight")
+						.children(
+							h.progress.key("level").label("Input level").value(model.level),
+							h.text
+								.key("hint")
+								.role("caption")
+								.tone("muted")
+								.children("Say something: the bar moves when your mic hears you."),
+						)
+				: h.banner
+						.key("problem")
+						.tone("warning")
+						.title(problem.title)
+						.description(problem.description),
 			canPickOutput
 				? h.select
 						.key("output")
@@ -119,7 +159,7 @@ export const VoiceDevicePicker = Hazel.component({
 						.key("output")
 						.role("caption")
 						.tone("muted")
-						.children("This browser plays the call through the system's speaker."),
+						.children("This browser plays the call through your system's speaker."),
 		)
 	},
 })

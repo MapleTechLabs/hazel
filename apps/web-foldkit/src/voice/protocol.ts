@@ -126,11 +126,19 @@ export interface VoiceStart {
 export const VoiceDevice = Schema.Struct({ id: Schema.String, label: Schema.String })
 export type VoiceDevice = typeof VoiceDevice.Type
 
+/**
+ * Whether the page may use the microphone: allowed, refused, not asked yet (`prompt`), or `unknown`
+ * where the browser does not say (Firefox and older Safari have no `microphone` permission to query).
+ */
+export const MicAccess = Schema.Literals(["granted", "denied", "prompt", "unknown"])
+export type MicAccess = typeof MicAccess.Type
+
 /** The microphones and speakers the browser lists now. */
 export const VoiceDevices = Schema.Struct({
 	inputs: Schema.Array(VoiceDevice),
 	outputs: Schema.Array(VoiceDevice),
 	/** Whether this browser can send the call's audio to a chosen speaker (`setSinkId`). */
 	canPickOutput: Schema.Boolean,
+	micAccess: MicAccess,
 })
 export type VoiceDevices = typeof VoiceDevices.Type

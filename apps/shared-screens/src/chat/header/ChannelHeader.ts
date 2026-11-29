@@ -4,7 +4,8 @@
  * The channel header (today's `page/chat/header.ts`, `ChatHeader`): the channel's name, a thread's
  * parent, a DM's people and the partner's presence; the bell (`notifications.ts`), the pins
  * (`../pins/PinnedMessages.ts`), the linked customer's chip and card (`CustomerCard.ts`), "Unhide
- * conversation" on a hidden DM and "Follow thread" on a thread the user does not follow.
+ * conversation" on a hidden DM and "Follow thread" on a thread the user does not follow; and the
+ * voice call: a phone button that starts one, or "In call" with its people while the user is in it.
  */
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
@@ -12,6 +13,7 @@ import { ChannelId, ChannelMemberId, type MessageId, OrganizationId, UserId } fr
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Clock, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { JoinVoice, Navigate, ShowToast } from "../../app/requests"
+import { VoiceCallGlance, VoicePresence } from "../../app/voice"
 import { isDmType } from "../../channel-sidebar/model"
 import { PinnedMessages, pinnedMessagesLayer } from "../pins/PinnedMessages"
 import { CustomerCard, CustomerGlance } from "./CustomerCard"
@@ -63,7 +65,9 @@ export const ChannelHeaderMessage = UiSchema.TaggedEnum({
 	PressedFollowThread: {},
 	SucceededFollowThread: {},
 	FailedFollowThread: {},
+	UpdatedVoice: { call: Schema.NullOr(VoiceCallGlance) },
 	SelectedVoiceEntry: { id: Schema.String },
+	PressedOpenCall: {},
 })
 export type ChannelHeaderMessage = typeof ChannelHeaderMessage.Type
 
@@ -89,6 +93,8 @@ export const ChannelHeaderModel = Schema.Struct({
 	customer: Schema.NullOr(CustomerGlance),
 	ownerName: Schema.NullOr(Schema.String),
 	sync: SyncProvider,
+	/** The user's own voice call, wherever it is; null without one (or on a host without calls). */
+	voice: Schema.NullOr(VoiceCallGlance),
 })
 export type ChannelHeaderModel = typeof ChannelHeaderModel.Type
 
@@ -188,16 +194,36 @@ const titleOf = (model: ChannelHeaderModel, userId: UserId): string => {
 	return isDmType(channel.type) ? dmTitleOf(othersOf(model.members ?? [], userId)) : channel.name
 }
 
-/** The Voice menu: one entry per provider while the two are compared. */
-const VOICE_ENTRIES = [
+/** What the phone button is called, and its menu's heading. */
+const START_CALL = "Start voice call"
+
+/**
+ * The phone button's menu: who carries the call, one entry per provider while the two are compared.
+ * Starting one while in another channel's call leaves that call, so the menu says which.
+ */
+export const voiceEntries = (elsewhere: VoiceCallGlance | null) => [
 	{
-		title: "Join voice",
+		title: START_CALL,
+		subtitle:
+			elsewhere === null
+				? "Pick a provider. You can switch during the call."
+				: `You'll leave the call in ${elsewhere.name}.`,
 		entries: [
-			{ id: "livekit", label: "Join with LiveKit", icon: "phone" as const },
-			{ id: "realtimekit", label: "Join with RealtimeKit", icon: "phone" as const },
+			{ id: "livekit", label: "LiveKit", icon: "phone" as const },
+			{ id: "realtimekit", label: "RealtimeKit", icon: "phone" as const },
 		],
 	},
 ]
+
+/** The header's word for the call the user is in here: its state, then how many are in it. */
+export const liveCallLabel = (call: VoiceCallGlance): string =>
+	Match.value(call.phase).pipe(
+		Match.when("Joining", () => "Connecting…"),
+		Match.when("Reconnecting", () => "Reconnecting…"),
+		// Alone there is nobody to count.
+		Match.when("Connected", () => (call.people > 1 ? `In call · ${call.people}` : "In call")),
+		Match.exhaustive,
+	)
 
 const toast = (intent: "success" | "error", title: string, description: string | null = null) =>
 	ShowToast.make({ toast: { intent, title, description } })
@@ -227,6 +253,7 @@ export const ChannelHeader = Hazel.component({
 		customer: null,
 		ownerName: null,
 		sync: "none" as const,
+		voice: null,
 	}),
 	update: {
 		UpdatedChannel: ($, { channel }) => $.evolve({ channel: () => channel }),
@@ -287,6 +314,18 @@ export const ChannelHeader = Hazel.component({
 				: $.model,
 		SucceededFollowThread: ($) => $.run(toast("success", "Following thread")),
 		FailedFollowThread: ($) => $.run(toast("error", "Couldn't follow the thread")),
+		UpdatedVoice: ($, { call }) => $.evolve({ voice: () => call }),
+		// The call the user is already in here: asking for it again shows its call view.
+		PressedOpenCall: ($) =>
+			$.model.voice === null || $.model.voice.channelId !== $.props.channelId
+				? $.model
+				: $.run(
+						JoinVoice.make({
+							channelId: $.props.channelId,
+							provider: $.model.voice.provider,
+							name: $.model.voice.name,
+						}),
+					),
 		SelectedVoiceEntry: ($, { id }) =>
 			id === "livekit" || id === "realtimekit"
 				? $.run(
@@ -343,6 +382,21 @@ export const ChannelHeader = Hazel.component({
 			),
 			Subscription.make("sync", [props.channelId], ([channelId]) =>
 				syncStream(channelId, (provider) => ChannelHeaderMessage.UpdatedSync({ provider })),
+			),
+			// A host without voice calls provides no `VoicePresence`: the header then never shows one.
+			Subscription.make("voice", [], () =>
+				Stream.unwrap(
+					Effect.map(
+						Effect.serviceOption(VoicePresence),
+						Option.match({
+							onNone: () => Stream.empty,
+							onSome: (presence) =>
+								presence.call.pipe(
+									Stream.map((call) => ChannelHeaderMessage.UpdatedVoice({ call })),
+								),
+						}),
+					),
+				),
 			),
 		]
 	},
@@ -415,12 +469,32 @@ export const ChannelHeader = Hazel.component({
 						.size("small")
 						.on("press", ChannelHeaderMessage.PressedFollowThread())
 				: undefined
-		const voice = h.menu
-			.key("voice")
-			.label("Voice")
-			.entries(VOICE_ENTRIES)
-			.trigger(h.button.label("Voice").icon("phone").iconOnly().variant("ghost").size("small"))
-			.on("select", ({ id }) => ChannelHeaderMessage.SelectedVoiceEntry({ id }))
+		// In this channel's call the button says so and opens the call view; otherwise it starts one.
+		const live = model.voice !== null && model.voice.channelId === props.channelId ? model.voice : null
+		const voice =
+			live !== null
+				? h.button
+						.key("voice-live")
+						.label(liveCallLabel(live))
+						.icon("phone")
+						// A phone's bar has no room for the words: the filled button alone marks the call.
+						.iconOnly(props.isMobile)
+						.variant("secondary")
+						.size("small")
+						.on("press", ChannelHeaderMessage.PressedOpenCall())
+				: h.menu
+						.key("voice")
+						.label(START_CALL)
+						.entries(voiceEntries(model.voice))
+						.trigger(
+							h.button
+								.label(START_CALL)
+								.icon("phone")
+								.iconOnly()
+								.variant("ghost")
+								.size("small"),
+						)
+						.on("select", ({ id }) => ChannelHeaderMessage.SelectedVoiceEntry({ id }))
 		const toolbar =
 			channel === null
 				? []

@@ -4,7 +4,7 @@
  * shows while the call's mic is muted and nothing of the test is sent to anyone.
  */
 import { Effect, Queue, Schedule, Stream } from "effect"
-import type { VoiceDevice, VoiceDevices } from "./protocol"
+import type { MicAccess, VoiceDevice, VoiceDevices } from "./protocol"
 
 /** The browser's processing, on every capture of the mic (the call's and the meter's). */
 export const AUDIO_PROCESSING = {
@@ -29,11 +29,30 @@ const ofKind = (list: ReadonlyArray<ListedDevice>, kind: string, noun: string): 
 		// Labels are empty until the page has had the mic once.
 		.map((device, index) => ({ id: device.deviceId, label: device.label || `${noun} ${index + 1}` }))
 
-export const devicesOf = (list: ReadonlyArray<ListedDevice>, canPickOutput: boolean): VoiceDevices => ({
+export const devicesOf = (
+	list: ReadonlyArray<ListedDevice>,
+	canPickOutput: boolean,
+	micAccess: MicAccess = "unknown",
+): VoiceDevices => ({
 	inputs: ofKind(list, "audioinput", "Microphone"),
 	outputs: canPickOutput ? ofKind(list, "audiooutput", "Speaker") : [],
 	canPickOutput,
+	micAccess,
 })
+
+/** What a permission's state says of the mic; anything else reads as not known. */
+export const micAccessOf = (state: string | undefined): MicAccess =>
+	state === "granted" || state === "denied" || state === "prompt" ? state : "unknown"
+
+/** The `microphone` permission, where the browser has one to ask about. */
+const micPermission = async (): Promise<PermissionStatus | null> => {
+	try {
+		// SAFETY: `microphone` is a permission name Chromium and Safari 16 know; the DOM's list lags.
+		return await navigator.permissions.query({ name: "microphone" as PermissionName })
+	} catch {
+		return null
+	}
+}
 
 /** Both adapters play through Web Audio, so a speaker is picked on the audio context. */
 const canPickOutput = () => typeof AudioContext !== "undefined" && "setSinkId" in AudioContext.prototype
@@ -43,13 +62,19 @@ export const devices: Stream.Stream<VoiceDevices> = Stream.callback<VoiceDevices
 	Effect.gen(function* () {
 		const media = globalThis.navigator?.mediaDevices
 		if (media === undefined) return
+		// Asked once; its `change` (the user allowed or blocked the mic) reads the devices again.
+		const permission = yield* Effect.promise(micPermission)
 		// Two reads can overlap (the first, and a `devicechange`): only the newest one's list counts.
 		let requests = 0
 		const read = () => {
 			const request = ++requests
 			void media.enumerateDevices().then(
 				(list) => {
-					if (request === requests) Queue.offerUnsafe(queue, devicesOf(list, canPickOutput()))
+					if (request === requests)
+						Queue.offerUnsafe(
+							queue,
+							devicesOf(list, canPickOutput(), micAccessOf(permission?.state)),
+						)
 				},
 				() => undefined,
 			)
@@ -57,9 +82,14 @@ export const devices: Stream.Stream<VoiceDevices> = Stream.callback<VoiceDevices
 		yield* Effect.acquireRelease(
 			Effect.sync(() => {
 				media.addEventListener("devicechange", read)
+				permission?.addEventListener("change", read)
 				read()
 			}),
-			() => Effect.sync(() => media.removeEventListener("devicechange", read)),
+			() =>
+				Effect.sync(() => {
+					media.removeEventListener("devicechange", read)
+					permission?.removeEventListener("change", read)
+				}),
 		)
 	}),
 )

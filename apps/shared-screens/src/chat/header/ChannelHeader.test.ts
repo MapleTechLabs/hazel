@@ -5,13 +5,16 @@ import { Locator, Scene } from "@effect/ui/testing"
 import { ChannelId, ChannelMemberId, OrganizationId, UserId } from "@hazel/schema"
 import { Option } from "effect"
 import { describe, expect, test } from "vitest"
-import { Navigate, ShowToast } from "../../app/requests"
+import { JoinVoice, Navigate, ShowToast } from "../../app/requests"
+import type { VoiceCallGlance } from "../../app/voice"
 import {
 	ChannelHeader,
 	ChannelHeaderMessage,
 	type ChannelHeaderModel,
 	FollowThread,
+	liveCallLabel,
 	UnhideConversation,
+	voiceEntries,
 	WriteNotificationChoice,
 } from "./ChannelHeader"
 import { bellLabelOf, dmTitleOf, type HeaderChannel, type HeaderMember, inheritedLevelOf } from "./model"
@@ -57,6 +60,7 @@ const model = (overrides: Partial<ChannelHeaderModel> = {}): ChannelHeaderModel 
 	customer: null,
 	ownerName: null,
 	sync: "none",
+	voice: null,
 	...overrides,
 })
 
@@ -253,5 +257,64 @@ describe("header rules", () => {
 			Option.some({ _tag: "SetLevel", level: "nothing" }),
 		)
 		expect(choiceOfKey("notifications", false)).toEqual(Option.none())
+	})
+})
+
+describe("the header's voice call", () => {
+	const startCall = byProp("menu", "label", "Start voice call")
+	const inCall = (overrides: Partial<VoiceCallGlance> = {}): VoiceCallGlance => ({
+		channelId,
+		name: "general",
+		provider: "realtimekit",
+		phase: "Connected",
+		people: 3,
+		...overrides,
+	})
+
+	test("with no call, the phone button starts one on the provider picked", () => {
+		const s = start(model())
+		expect(s.get(startCall).props?.["entries"]).toEqual(voiceEntries(null))
+		s.fire(startCall, "select", { id: "realtimekit" })
+			.expectExact(JoinVoice.make({ channelId, provider: "realtimekit", name: "general" }))
+			.resolve(JoinVoice, Component.noop)
+	})
+
+	test("in this channel's call it says so with its people, and opens the call view", () => {
+		const s = start(model({ voice: inCall() }))
+		s.expect(startCall).toBeAbsent()
+		const live = button("In call · 3")
+		expect(s.get(live).props).toMatchObject({ icon: "phone", variant: "secondary" })
+		// The same call asked for again: the host shows it instead of joining twice.
+		s.fire(live, "press")
+			.expectExact(JoinVoice.make({ channelId, provider: "realtimekit", name: "general" }))
+			.resolve(JoinVoice, Component.noop)
+	})
+
+	test("a phone keeps the filled button and drops the words", () => {
+		const s = start(model({ voice: inCall() }), true)
+		expect(s.get(button("In call · 3")).props).toMatchObject({ iconOnly: true })
+	})
+
+	test("the button follows the call: connecting, alone, back after a drop", () => {
+		expect(liveCallLabel(inCall({ phase: "Joining", people: 0 }))).toBe("Connecting…")
+		expect(liveCallLabel(inCall({ people: 1 }))).toBe("In call")
+		expect(liveCallLabel(inCall({ phase: "Reconnecting" }))).toBe("Reconnecting…")
+	})
+
+	test("a call in another channel leaves the button as it was, and the menu says what starting one does", () => {
+		const elsewhere = inCall({ channelId: parentId, name: "engineering" })
+		const s = start(model({ voice: elsewhere }))
+		const entries = s.get(startCall).props?.["entries"]
+		expect(entries).toEqual(voiceEntries(elsewhere))
+		expect(voiceEntries(elsewhere)[0]?.subtitle).toBe("You'll leave the call in engineering.")
+		expect(voiceEntries(null)[0]?.subtitle).toBe("Pick a provider. You can switch during the call.")
+	})
+
+	test("the host's word on the call reaches the model", () => {
+		const s = start(model())
+		s.subscription("voice:", ChannelHeaderMessage.UpdatedVoice({ call: inCall() }))
+		s.expect(button("In call · 3")).toExist()
+		s.subscription("voice:", ChannelHeaderMessage.UpdatedVoice({ call: null }))
+		s.expect(startCall).toExist()
 	})
 })

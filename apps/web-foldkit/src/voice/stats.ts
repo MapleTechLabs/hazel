@@ -218,6 +218,49 @@ export const summarize = (
 	}
 }
 
+// RATINGS
+
+/**
+ * How a number reads for speech, the same for both providers so they compare. A null is a number
+ * the browser has not reported.
+ */
+export type Rating = "good" | "okay" | "poor"
+
+const rate = (value: number | null, okayFrom: number, poorFrom: number): Rating | null =>
+	value === null ? null : value < okayFrom ? "good" : value < poorFrom ? "okay" : "poor"
+
+/** Round trip: under 150 ms a conversation flows; from 300 ms people talk over each other. */
+export const rttRating = (rttMs: number | null) => rate(rttMs, 150, 300)
+/** Jitter: under 30 ms the buffer hides it; from 60 ms words drop out. */
+export const jitterRating = (jitterMs: number | null) => rate(jitterMs, 30, 60)
+/** Loss: Opus conceals up to about 2%; from 6% speech breaks up. */
+export const lossRating = (lossPercent: number | null) => rate(lossPercent, 2, 6)
+
+const RANK = { good: 0, okay: 1, poor: 2 } as const satisfies Record<Rating, number>
+
+/** The worse of two ratings; one that is missing does not count. */
+export const worseOf = (a: Rating | null, b: Rating | null): Rating | null =>
+	a === null ? b : b === null ? a : RANK[a] >= RANK[b] ? a : b
+
+/** The connection in one word: its worst number. Null before anything was measured. */
+export const overallRating = (stats: VoiceStats | null): Rating | null =>
+	stats === null
+		? null
+		: [
+				rttRating(stats.rttMs),
+				jitterRating(stats.jitterMs),
+				lossRating(stats.lossInPercent),
+				lossRating(stats.lossOutPercent),
+			].reduce<Rating | null>(worseOf, null)
+
+export const ratingLabel = (rating: Rating): string =>
+	Match.value(rating).pipe(
+		Match.when("good", () => "Good"),
+		Match.when("okay", () => "Okay"),
+		Match.when("poor", () => "Poor"),
+		Match.exhaustive,
+	)
+
 // LABELS
 
 /** What a number not reported yet shows. */

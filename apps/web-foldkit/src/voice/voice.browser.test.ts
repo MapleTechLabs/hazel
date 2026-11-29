@@ -11,16 +11,20 @@ import { Component, Renderer } from "@effect/ui"
 import { Html } from "@effect/ui/html"
 import { LiveKitCredentials } from "@hazel/domain/rpc"
 import { AppRequest, ShowToast } from "@hazel/shared-screens/app/requests"
+import { VoiceCallGlance } from "@hazel/shared-screens/app/voice"
+import { liveCallLabel, voiceEntries } from "@hazel/shared-screens/chat/header/ChannelHeader"
 import { ChannelId } from "@hazel/schema"
+import { Hazel } from "@hazel/ui/vocabulary/index"
 import * as WebHost from "@hazel/ui/web/host"
 import { Effect, Fiber, Layer, Queue, Schema, Stream } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { publish } from "../root/bus"
 import { VoiceEngine } from "./engine"
-import type { VoiceControl, VoiceEvent, VoicePeer, VoiceStats } from "./protocol"
+import type { MicAccess, VoiceControl, VoiceEvent, VoicePeer, VoiceStats } from "./protocol"
 import {
 	FetchVoiceCredentials,
 	PlayVoiceCue,
+	ReportVoicePresence,
 	SendVoiceControls,
 	VoiceCall,
 	VoiceCallMessage,
@@ -82,6 +86,7 @@ interface Script {
 	sessions: number
 	/** How often a mic was opened for the picker's meter. */
 	meters: number
+	micAccess: MicAccess
 }
 
 const fixtureLayer = (script: Script) =>
@@ -104,6 +109,7 @@ const fixtureLayer = (script: Script) =>
 					{ id: "out-2", label: "AirPods Pro" },
 				],
 				canPickOutput: true,
+				micAccess: script.micAccess,
 			}),
 			inputLevels: () => {
 				script.meters += 1
@@ -133,6 +139,7 @@ const fixtureLayer = (script: Script) =>
 			),
 		),
 		PlayVoiceCue.toLayer(Effect.succeed(() => Effect.succeed(Component.noop))),
+		ReportVoicePresence.layer,
 		ShowToast.toLayer(Effect.succeed(() => Effect.succeed(Component.noop))),
 	)
 
@@ -186,6 +193,11 @@ const Fixture = Html.component({
 
 const settle = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms))
 const button = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
+/** A button by the words on it (one that is not icon only). */
+const labelled = (text: string) =>
+	Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
+		(found) => found.textContent?.trim() === text,
+	)
 const press = async (name: string) => {
 	const found = button(name)
 	if (found === null) throw new Error(`no button "${name}"`)
@@ -213,11 +225,25 @@ afterEach(() => {
 })
 
 /** The fixture mounted and in a connected call with `peers`. */
-const inCall = async (options: { phone: boolean; dark?: boolean; peers: ReadonlyArray<VoicePeer> }) => {
+const inCall = async (options: {
+	phone: boolean
+	dark?: boolean
+	peers: ReadonlyArray<VoicePeer>
+	connect?: boolean
+	micAccess?: MicAccess
+	/** The channel's title, as the header gave it. */
+	name?: string
+}) => {
 	await browser.page.viewport(options.phone ? 390 : 1180, options.phone ? 760 : 720)
 	document.documentElement.classList.remove("light", "dark")
 	document.documentElement.classList.add(options.dark === true ? "dark" : "light")
-	const script: Script = { controls: [], emit: () => undefined, sessions: 0, meters: 0 }
+	const script: Script = {
+		controls: [],
+		emit: () => undefined,
+		sessions: 0,
+		meters: 0,
+		micAccess: options.micAccess ?? "granted",
+	}
 	const container = document.createElement("div")
 	document.body.append(container)
 	const fiber = Effect.runFork(
@@ -231,9 +257,10 @@ const inCall = async (options: { phone: boolean; dark?: boolean; peers: Readonly
 	await settle()
 	publish({
 		_tag: "AppRequest",
-		request: AppRequest.JoinVoice({ channelId, provider: "livekit", name: "general" }),
+		request: AppRequest.JoinVoice({ channelId, provider: "livekit", name: options.name ?? "general" }),
 	})
 	await settle()
+	if (options.connect === false) return script
 	script.emit({ _tag: "Connected", peers: options.peers })
 	script.emit({ _tag: "ChangedQuality", quality: "excellent" })
 	await settle()
@@ -250,7 +277,7 @@ const shoot = async (name: string) => {
 describe.runIf(inBrowser)("the call's panel", () => {
 	it("shows the call in the sidebar, and its toggles say what they are", async () => {
 		const script = await inCall({ phone: false, peers: four })
-		expect(document.body.textContent).toContain("Voice connected")
+		expect(document.body.textContent).toContain("Connected")
 		expect(document.body.textContent).toContain("LiveKit")
 		expect(
 			document.querySelector('a[href="/hazel/chat/00000000-0000-4000-8000-000000000001"]'),
@@ -263,19 +290,24 @@ describe.runIf(inBrowser)("the call's panel", () => {
 			"SetOutputDevice",
 			"SetSampling",
 		])
-		expect(button("Mute microphone")?.getAttribute("aria-pressed")).toBe("false")
-		await shoot("panel-light")
+		expect(button("Mute")?.getAttribute("aria-pressed")).toBe("false")
+		// A mic that is on is drawn like its neighbours.
+		const idle = getComputedStyle(button("Mute") ?? document.body).backgroundColor
 
-		await press("Mute microphone")
-		expect(button("Unmute microphone")?.getAttribute("aria-pressed")).toBe("true")
+		await press("Mute")
+		const muted = button("Unmute")
+		expect(muted?.getAttribute("aria-pressed")).toBe("true")
+		// Off is seen without reading the glyph: the pressed fill, in the danger tint.
+		expect(muted?.dataset.destructive).toBe("")
+		expect(getComputedStyle(muted ?? document.body).backgroundColor).not.toBe(idle)
 		expect(script.controls.at(-1)).toEqual({ _tag: "SetMuted", muted: true })
 
 		// Deafen closes the mic with the sound; unmuting brings both back.
-		await press("Unmute microphone")
+		await press("Unmute")
 		await press("Deafen")
 		expect(button("Undeafen")?.getAttribute("aria-pressed")).toBe("true")
-		expect(button("Unmute microphone")?.getAttribute("aria-pressed")).toBe("true")
-		await press("Unmute microphone")
+		expect(button("Unmute")?.getAttribute("aria-pressed")).toBe("true")
+		await press("Unmute")
 		expect(button("Deafen")?.getAttribute("aria-pressed")).toBe("false")
 		expect(script.controls.slice(-2)).toEqual([
 			{ _tag: "SetDeafened", deafened: false },
@@ -283,31 +315,47 @@ describe.runIf(inBrowser)("the call's panel", () => {
 		])
 	})
 
+	it("says how to get sound the browser holds back", async () => {
+		const script = await inCall({ phone: false, peers: four })
+		script.emit({ _tag: "ChangedPlayback", isBlocked: true })
+		await settle()
+		expect(document.body.textContent).toContain("Sound is off")
+		expect(document.body.textContent).toContain("Click anywhere to hear the call")
+		script.emit({ _tag: "ChangedPlayback", isBlocked: false })
+		await settle()
+		expect(document.body.textContent).not.toContain("Sound is off")
+	})
+
 	it("takes no room once the call is over", async () => {
 		await inCall({ phone: false, peers: four })
 		const slot = document.querySelector<HTMLElement>("[data-slot=sidebar-voice]")
 		expect(slot === null ? "" : getComputedStyle(slot).display).toBe("block")
-		await press("Disconnect")
-		expect(document.body.textContent).not.toContain("Voice connected")
+		// Hanging up is quiet here (a red glyph, no red block), and still the row's last button.
+		expect(button("Leave call")?.dataset.destructive).toBe("")
+		await press("Leave call")
+		expect(document.body.textContent).not.toContain("Connected")
 		// The slot's own padding goes with the panel (`VOICE_SLOT_EMPTY`).
 		expect(slot === null ? "" : getComputedStyle(slot).display).toBe("none")
 	})
 
 	it("reads the connection only while its numbers show", async () => {
 		const script = await inCall({ phone: false, peers: four })
-		const status = Array.from(document.querySelectorAll<HTMLElement>("[data-hz=item]")).find((item) =>
-			item.textContent?.includes("Voice connected"),
-		)
-		const pressable = status?.querySelector<HTMLElement>("button, a, [role=button]") ?? status
-		pressable?.click()
-		await settle()
+		await press("Connection")
 		expect(script.controls.at(-1)).toEqual({ _tag: "SetSampling", enabled: true })
+		// Before the first reading it says so, and rates nothing.
+		expect(document.body.textContent).toContain("Measuring…")
 		script.emit({ _tag: "SampledStats", stats: reading })
 		await settle()
+		// One word first, then the numbers behind it.
+		expect(document.querySelector("[data-hz=popover] [data-hz=text][data-dot]")?.textContent).toBe("Good")
 		expect(document.body.textContent).toContain("23 ms")
+		expect(document.body.textContent).toContain("↑ 32 kbps · ↓ 58 kbps")
 		expect(document.body.textContent).toContain("Opus · 48 kHz · mono · FEC · DTX")
 		expect(document.body.textContent).toContain("Direct (STUN) · UDP")
-		await shoot("stats-light")
+		expect(document.body.textContent).toContain("LiveKit rates it")
+		script.emit({ _tag: "SampledStats", stats: { ...reading, lossInPercent: 7.5 } })
+		await settle()
+		expect(document.querySelector("[data-hz=popover] [data-hz=text][data-dot]")?.textContent).toBe("Poor")
 
 		document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
 		await settle()
@@ -316,23 +364,35 @@ describe.runIf(inBrowser)("the call's panel", () => {
 
 	it("picks devices and meters the mic", async () => {
 		const script = await inCall({ phone: false, dark: true, peers: four })
-		await press("Audio devices")
+		await press("Audio settings")
 		expect(document.body.textContent).toContain("Microphone")
 		expect(document.body.textContent).toContain("Input level")
-		await shoot("devices-dark")
+		expect(document.body.textContent).toContain("Say something")
 		expect(script.sessions).toBe(1)
 	})
 
-	it("rejoins the same channel on the other provider, keeping the mic's state", async () => {
+	it("says why there is no mic to test when the browser blocks it", async () => {
+		await inCall({ phone: false, peers: four, micAccess: "denied" })
+		await press("Audio settings")
+		expect(document.body.textContent).toContain("Microphone access is blocked")
+		expect(document.body.textContent).not.toContain("Input level")
+	})
+
+	it("switches provider from the connection's numbers, which stay open, keeping the mic's state", async () => {
 		const script = await inCall({ phone: false, peers: four })
-		await press("Mute microphone")
-		await press("Switch to RealtimeKit")
+		await press("Mute")
+		await press("Connection")
+		labelled("Switch to RealtimeKit")?.click()
+		await settle()
 		expect(script.sessions).toBe(2)
 		expect(document.body.textContent).toContain("Connecting…")
-		expect(document.body.textContent).toContain("RealtimeKit")
+		// Still open, on the new call: the two providers are compared from here.
+		expect(labelled("Switch to LiveKit")).toBeDefined()
+		expect(script.controls.at(-1)).not.toEqual({ _tag: "SetSampling", enabled: false })
 		script.emit({ _tag: "Connected", peers: [{ ...ada, isMuted: true }] })
 		await settle()
-		expect(button("Unmute microphone")?.getAttribute("aria-pressed")).toBe("true")
+		expect(script.controls.at(-1)).toEqual({ _tag: "SetSampling", enabled: true })
+		expect(button("Unmute")?.getAttribute("aria-pressed")).toBe("true")
 		expect(script.controls.filter((control) => control._tag === "SetMuted").at(-1)).toEqual({
 			_tag: "SetMuted",
 			muted: true,
@@ -343,40 +403,77 @@ describe.runIf(inBrowser)("the call's panel", () => {
 describe.runIf(inBrowser)("the call view", () => {
 	it("draws a tile per person with their state", async () => {
 		await inCall({ phone: false, peers: four })
-		await press("Open call view")
+		await press("Open call")
 		const speaking = Array.from(document.querySelectorAll("[data-hz=avatar][data-speaking]"))
 		// Grace, on her tile (the panel's own avatar is Ada's, who is quiet).
 		expect(speaking).toHaveLength(1)
-		expect(document.body.textContent).toContain("(you)")
+		expect(document.querySelector("[data-surface=tile] [data-hz=badge]")?.textContent).toBe("You")
 		expect(document.body.textContent).toContain("Deafened")
-		// Your own tile sets your devices; another's sets how loud they play here.
+		// Another person's tile sets how loud they play here; your own has nothing to set.
 		expect(button("Volume for Ada Lovelace")).toBeNull()
 		expect(button("Volume for Grace Hopper")).not.toBeNull()
 		const heights = Array.from(document.querySelectorAll("[data-hz=frame][data-surface=tile]"), (tile) =>
 			Math.round(tile.getBoundingClientRect().height),
 		)
 		expect(new Set(heights).size).toBe(1)
-		await shoot("stage-light")
+	})
+
+	it("opens with the mic focused, and gives the focus back when it closes", async () => {
+		await inCall({ phone: false, peers: four })
+		const opener = button("Open call")
+		opener?.focus()
+		await press("Open call")
+		await settle(200)
+		// The call's first control, not the first tile's button or the dialog's close.
+		const inDialog = Array.from(document.querySelectorAll<HTMLElement>("dialog button[aria-label=Mute]"))
+		expect(inDialog).toHaveLength(1)
+		expect(document.activeElement).toBe(inDialog[0])
+		document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+		await settle(200)
+		expect(document.querySelector("dialog[open]")).toBeNull()
+		expect(document.activeElement).toBe(opener)
+	})
+
+	it("alone, says how the others get in", async () => {
+		const script = await inCall({ phone: false, peers: [ada] })
+		await press("Open call")
+		expect(document.querySelector("[data-hz=grid]")).toBeNull()
+		expect(document.querySelectorAll("[data-hz=frame][data-surface=tile]")).toHaveLength(1)
+		expect(document.body.textContent).toContain("You're the only one here.")
+		// Someone joins: the tiles are a grid, and the hint is gone.
+		script.emit({ _tag: "ChangedPeers", peers: [ada, four[1] ?? ada] })
+		await settle()
+		expect(document.querySelector<HTMLElement>("[data-hz=grid]")?.dataset.columns).toBe("2")
+		expect(document.body.textContent).not.toContain("You're the only one here.")
+	})
+
+	it("says the connection in one word under the tiles", async () => {
+		const script = await inCall({ phone: false, peers: four })
+		await press("Open call")
+		expect(document.querySelector("dialog")?.textContent).toContain("Measuring…")
+		script.emit({ _tag: "SampledStats", stats: reading })
+		await settle()
+		expect(document.querySelector("dialog [data-hz=text][data-dot]")?.textContent).toBe("Good")
+		expect(document.querySelector("dialog")?.textContent).toContain("23 ms round trip · 2.1 ms jitter")
 	})
 
 	it("sets one person's volume from their tile", async () => {
 		const script = await inCall({ phone: false, dark: true, peers: four })
-		await press("Open call view")
+		await press("Open call")
 		script.emit({ _tag: "SampledStats", stats: reading })
 		await press("Volume for Grace Hopper")
 		const slider = document.querySelector("[data-hz=slider] [role=slider]")
 		expect(slider?.getAttribute("aria-valuemax")).toBe("200")
 		expect(slider?.getAttribute("aria-valuetext")).toBe("100%")
-		await shoot("stage-volume-dark")
 	})
 
 	it("opens a popover for one call: the next call has it closed, and meters no mic", async () => {
 		const script = await inCall({ phone: false, peers: four })
-		await press("Open call view")
+		await press("Open call")
 		const inStage = (name: string) =>
 			Array.from(document.querySelectorAll<HTMLButtonElement>(`button[aria-label="${name}"]`)).at(-1)
-		// Your own tile's devices button: the picker under it meters the mic while it is open.
-		inStage("Audio devices")?.click()
+		// The call view's own settings button: the picker under it meters the mic while it is open.
+		inStage("Audio settings")?.click()
 		await settle()
 		expect(script.meters).toBe(1)
 		// From the keyboard, so nothing was pressed outside the popover to dismiss it first. The
@@ -386,40 +483,263 @@ describe.runIf(inBrowser)("the call view", () => {
 		expect(script.sessions).toBe(2)
 		script.emit({ _tag: "Connected", peers: four })
 		await settle()
-		expect(inStage("Audio devices")?.closest("[data-surface=tile]")).not.toBeNull()
+		expect(inStage("Audio settings")?.closest("dialog")).not.toBeNull()
+		expect(document.body.textContent).not.toContain("Input level")
 		expect(script.meters).toBe(1)
 	})
 
 	it("keeps eight people in even rows", async () => {
 		await inCall({ phone: false, peers: eight })
-		await press("Open call view")
+		await press("Open call")
 		const grid = document.querySelector<HTMLElement>("[data-hz=grid]")
 		expect(grid?.dataset.columns).toBe("3")
 		expect(grid?.querySelectorAll("[data-hz=avatar]")).toHaveLength(8)
 		// Three columns have no room for the state's word, so the tile's button says it.
 		expect(button("Volume for Linus Torvalds (muted)")).not.toBeNull()
-		// Your own tile has no such button: its devices button says whether you are heard.
-		expect(button("Audio devices (listening)")).not.toBeNull()
+		// Your own tile has no such button, so it keeps the word.
+		expect(document.querySelector("[data-surface=tile]")?.textContent).toContain("YouListening")
 		// Nothing leaves its tile, however long the name.
 		for (const tile of Array.from(
 			document.querySelectorAll<HTMLElement>("[data-hz=frame][data-surface=tile]"),
 		))
 			expect(tile.scrollWidth, tile.textContent ?? "").toBeLessThanOrEqual(tile.clientWidth)
-		await shoot("stage-eight-light")
+	})
+
+	it("puts three people in one row", async () => {
+		await inCall({ phone: false, peers: [ada, four[1] ?? ada, four[2] ?? ada] })
+		await press("Open call")
+		const tiles = Array.from(document.querySelectorAll("[data-hz=frame][data-surface=tile]"), (tile) =>
+			tile.getBoundingClientRect(),
+		)
+		expect(new Set(tiles.map((box) => Math.round(box.top))).size).toBe(1)
+		// Yours has no button, and is still as tall as the two beside it.
+		expect(new Set(tiles.map((box) => Math.round(box.height))).size).toBe(1)
+	})
+})
+
+describe.runIf(inBrowser)("a long channel name", () => {
+	const name = "customer-acme-enterprise-support-escalations"
+
+	it("gives way in the panel and on a phone, so every button stays in reach", async () => {
+		for (const phone of [false, true]) {
+			await inCall({ phone, peers: four, name })
+			const row = button("Leave call")?.closest<HTMLElement>("[data-hz=frame]")
+			const edge = row?.getBoundingClientRect().right ?? 0
+			for (const label of ["Mute", "Open call", "Leave call"])
+				expect(button(label)?.getBoundingClientRect().right, label).toBeLessThanOrEqual(edge)
+			expect(row?.scrollWidth).toBeLessThanOrEqual(row?.clientWidth ?? 0)
+			stop?.()
+			document.body.replaceChildren()
+			await settle()
+		}
 	})
 })
 
 describe.runIf(inBrowser)("on a phone", () => {
 	it("is one row with thumb-sized buttons, and the call view has the rest", async () => {
 		await inCall({ phone: true, peers: four })
-		for (const name of ["Mute microphone", "Open call view", "Disconnect"]) {
+		for (const name of ["Mute", "Open call", "Leave call"]) {
 			const box = button(name)?.getBoundingClientRect()
 			expect(box?.width, name).toBeGreaterThanOrEqual(44)
 			expect(box?.height, name).toBeGreaterThanOrEqual(44)
 		}
-		await shoot("phone-bar-light")
-		await press("Open call view")
+		await press("Open call")
 		expect(document.querySelector<HTMLElement>("[data-hz=grid]")?.dataset.compact).toBe("2")
-		await shoot("phone-stage-light")
+		// Everything the bar left out is here, at a thumb's size.
+		for (const name of ["Mute", "Deafen", "Audio settings", "Switch to RealtimeKit", "Leave call"]) {
+			const box = document.querySelector(`dialog button[aria-label="${name}"]`)?.getBoundingClientRect()
+			expect(box?.width, name).toBeGreaterThanOrEqual(44)
+			expect(box?.height, name).toBeGreaterThanOrEqual(44)
+		}
 	})
+})
+
+// SHOTS: what a PR shows of the call, in both themes (`VITE_VOICE_SHOTS=<dir>`).
+
+/** The channel header's phone button as `ChannelHeader` draws it, beside its neighbours. */
+const HeaderFixture = Hazel.component({
+	name: "HeaderFixture",
+	props: Schema.Struct({ call: Schema.NullOr(VoiceCallGlance), phone: Schema.Boolean }),
+	model: Schema.Null,
+	message: Schema.Never,
+}).make({
+	init: () => null,
+	update: ($) => $.model,
+	view: (h) => {
+		const live = h.props.call
+		return h.screen
+			.title("general")
+			.surface("page")
+			.back(h.props.phone)
+			.toolbar(
+				live !== null && live.channelId === channelId
+					? h.button
+							.key("voice-live")
+							.label(liveCallLabel(live))
+							.icon("phone")
+							.iconOnly(h.props.phone)
+							.variant("secondary")
+							.size("small")
+					: h.menu
+							.key("voice")
+							.label("Start voice call")
+							.entries(voiceEntries(live))
+							.trigger(
+								h.button
+									.label("Start voice call")
+									.icon("phone")
+									.iconOnly()
+									.variant("ghost")
+									.size("small"),
+							),
+				h.button
+					.key("bell")
+					.label("Notifications")
+					.icon("bell")
+					.iconOnly()
+					.variant("ghost")
+					.size("small"),
+				h.button.key("pin").label("Pins").icon("pin").iconOnly().variant("ghost").size("small"),
+			)
+	},
+})
+
+const themes = [false, true] as const
+const tag = (dark: boolean) => (dark ? "dark" : "light")
+const three = [ada, four[1]!, four[2]!]
+const six = [...four, eight[4]!, eight[5]!]
+const unfocus = () => {
+	const focused = document.activeElement
+	if (focused instanceof HTMLElement) focused.blur()
+}
+
+const header = async (dark: boolean, call: VoiceCallGlance | null, phone = false) => {
+	await browser.page.viewport(phone ? 390 : 760, 260)
+	document.documentElement.classList.remove("light", "dark")
+	document.documentElement.classList.add(dark ? "dark" : "light")
+	const container = document.createElement("div")
+	container.className = "bg-bg text-fg h-dvh"
+	document.body.append(container)
+	const fiber = Effect.runFork(
+		Layer.launch(
+			Layer.effectDiscard(
+				Renderer.mount(HeaderFixture, { call, phone }, container) as Effect.Effect<unknown>,
+			).pipe(Layer.provide(WebHost.layer())),
+		),
+	)
+	stop = () => void Effect.runFork(Fiber.interrupt(fiber))
+	await settle()
+}
+
+const inGeneral: VoiceCallGlance = {
+	channelId,
+	name: "general",
+	provider: "livekit",
+	phase: "Connected",
+	people: 3,
+}
+
+describe.runIf(inBrowser && shotsDir !== undefined)("shots", () => {
+	for (const dark of themes) {
+		it(`header ${tag(dark)}`, async () => {
+			await header(dark, null)
+			await shoot(`header-${tag(dark)}`)
+			await press("Start voice call")
+			await shoot(`header-menu-${tag(dark)}`)
+		})
+		it(`header in call ${tag(dark)}`, async () => {
+			await header(dark, inGeneral)
+			await shoot(`header-live-${tag(dark)}`)
+		})
+		it(`panel ${tag(dark)}`, async () => {
+			const script = await inCall({ phone: false, dark, peers: four })
+			await shoot(`panel-connected-${tag(dark)}`)
+			await press("Mute")
+			unfocus()
+			await shoot(`panel-muted-${tag(dark)}`)
+			await press("Deafen")
+			unfocus()
+			await shoot(`panel-deafened-${tag(dark)}`)
+			script.emit({ _tag: "Reconnecting" })
+			await settle()
+			await shoot(`panel-reconnecting-${tag(dark)}`)
+		})
+		it(`panel edge cases ${tag(dark)}`, async () => {
+			const script = await inCall({
+				phone: false,
+				dark,
+				peers: four,
+				name: "customer-acme-enterprise-support-escalations",
+			})
+			script.emit({ _tag: "ChangedPlayback", isBlocked: true })
+			script.emit({ _tag: "ChangedQuality", quality: "poor" })
+			script.emit({ _tag: "ChangedPeers", peers: [{ ...ada, isSpeaking: true }, ...four.slice(1)] })
+			await settle()
+			await shoot(`panel-edge-${tag(dark)}`)
+		})
+		it(`phone edge cases ${tag(dark)}`, async () => {
+			const script = await inCall({
+				phone: true,
+				dark,
+				peers: four,
+				name: "customer-acme-enterprise-support-escalations",
+			})
+			script.emit({ _tag: "ChangedPlayback", isBlocked: true })
+			await settle()
+			await press("Mute")
+			unfocus()
+			await shoot(`phone-edge-${tag(dark)}`)
+		})
+		it(`panel connecting ${tag(dark)}`, async () => {
+			await inCall({ phone: false, dark, peers: four, connect: false })
+			await shoot(`panel-connecting-${tag(dark)}`)
+		})
+		it(`stats ${tag(dark)}`, async () => {
+			const script = await inCall({ phone: false, dark, peers: four })
+			await press("Connection")
+			unfocus()
+			await shoot(`stats-empty-${tag(dark)}`)
+			script.emit({ _tag: "SampledStats", stats: reading })
+			await settle()
+			await shoot(`stats-${tag(dark)}`)
+			script.emit({ _tag: "SampledStats", stats: { ...reading, rttMs: 212, lossInPercent: 7.5 } })
+			await settle()
+			await shoot(`stats-poor-${tag(dark)}`)
+		})
+		it(`devices ${tag(dark)}`, async () => {
+			await inCall({ phone: false, dark, peers: four })
+			await press("Audio settings")
+			unfocus()
+			await shoot(`devices-${tag(dark)}`)
+		})
+		it(`devices blocked ${tag(dark)}`, async () => {
+			await inCall({ phone: false, dark, peers: four, micAccess: "denied" })
+			await press("Audio settings")
+			unfocus()
+			await shoot(`devices-blocked-${tag(dark)}`)
+		})
+		for (const [name, peers] of [
+			["1", [ada]],
+			["3", three],
+			["6", six],
+			["8", eight],
+		] as const)
+			it(`stage ${name} ${tag(dark)}`, async () => {
+				const script = await inCall({ phone: false, dark, peers })
+				await press("Open call")
+				script.emit({ _tag: "SampledStats", stats: reading })
+				await settle()
+				unfocus()
+				await shoot(`stage-${name}-${tag(dark)}`)
+			})
+		it(`phone ${tag(dark)}`, async () => {
+			const script = await inCall({ phone: true, dark, peers: three })
+			await shoot(`phone-bar-${tag(dark)}`)
+			await press("Open call")
+			script.emit({ _tag: "SampledStats", stats: reading })
+			await settle()
+			unfocus()
+			await shoot(`phone-stage-${tag(dark)}`)
+		})
+	}
 })
