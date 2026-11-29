@@ -18,6 +18,7 @@ export interface SyncDeps {
 	readonly invalidateToken: (token: string) => void
 	readonly WebSocket: WebSocketConstructor
 	readonly subscribeOnline: (listener: () => void) => () => void
+	readonly subscribeActive?: ((listener: () => void) => () => void) | undefined
 	readonly snapshots: SourceSnapshotStore | undefined
 }
 
@@ -41,7 +42,7 @@ export const unionSources = (...sets: ReadonlyArray<SourceSet>): SourceSet => ({
 })
 
 export const makeSync = (deps: SyncDeps) => {
-	const hubConfig: SyncHubConfig = {
+	const baseConfig: SyncHubConfig = {
 		baseUrl: deps.baseUrl,
 		getToken: deps.getToken,
 		invalidateToken: deps.invalidateToken,
@@ -53,6 +54,10 @@ export const makeSync = (deps: SyncDeps) => {
 		// Going back to a channel within this keeps its rows and live stream: no new snapshot.
 		releaseGraceMs: 3 * 60_000,
 	}
+	const hubConfig: SyncHubConfig =
+		deps.subscribeActive === undefined
+			? baseConfig
+			: { ...baseConfig, subscribeActive: deps.subscribeActive }
 
 	// A channel opened again later shows its last state while its source answers.
 	const syncHub = new SyncHub(

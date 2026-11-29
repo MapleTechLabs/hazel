@@ -12,6 +12,7 @@ export interface BotConfig {
 	readonly stateStore?: BotStateStore
 	readonly maxConcurrentPartitions?: number
 	readonly heartbeatIntervalMs?: number
+	readonly dispatchDrainTimeoutMs?: number
 	/** Service name for tracing (defaults to "bot") */
 	readonly serviceName?: string
 }

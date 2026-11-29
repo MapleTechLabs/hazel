@@ -742,6 +742,100 @@ describe("ChannelObject messages", () => {
 			}),
 		))
 
+	it("attachments: complete and fail only from uploading; a message links a finished, unlinked one", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const channel = yield* world.channel("public")
+				const db = channel.object.storage.db
+				const create = (id: string) =>
+					channel.object.applyEffect({
+						objectId: channel.id,
+						kind: "channel.createAttachment",
+						payload: {
+							id,
+							organizationId: world.orgId,
+							channelId: channel.id,
+							uploadedBy: world.author,
+							fileName: "a.png",
+							fileSize: 10,
+						},
+						key: `attachment:${id}`,
+						sender: { kind: "worker" },
+					})
+				const rowOf = (id: string) =>
+					db.prepare(`SELECT status, messageId FROM attachments WHERE id = ?`).get(id) as {
+						status: string
+						messageId: string | null
+					}
+				const attachmentCall = (tag: HazelRpcTag, id: string) =>
+					call(channel.object, channel.id, tag, { id, channelId: channel.id }, world.author)
+				const errorTag = (exit: Exit.Exit<unknown, unknown>) =>
+					Exit.isFailure(exit)
+						? Option.match(Cause.findErrorOption(exit.cause), {
+								onNone: () => "defect",
+								onSome: (error) => (error as { _tag: string })._tag,
+							})
+						: "success"
+
+				const [done, failed, pending, gone] = [uuid(), uuid(), uuid(), uuid()]
+				for (const id of [done, failed, pending, gone])
+					expect((yield* create(id))._tag).toBe("Applied")
+
+				// uploading -> complete; a retried complete answers with it; a late fail leaves it.
+				ok(yield* attachmentCall("attachment.complete", done))
+				ok(yield* attachmentCall("attachment.complete", done))
+				ok(yield* attachmentCall("attachment.fail", done))
+				expect(rowOf(done).status).toBe("complete")
+
+				// uploading -> failed; failed never completes.
+				ok(yield* attachmentCall("attachment.fail", failed))
+				expect(errorTag(yield* attachmentCall("attachment.complete", failed))).toBe(
+					"AttachmentInvalidStateError",
+				)
+				expect(rowOf(failed).status).toBe("failed")
+
+				// A deleted upload does not complete.
+				ok(yield* attachmentCall("attachment.delete", gone))
+				expect(errorTag(yield* attachmentCall("attachment.complete", gone))).not.toBe("success")
+
+				// Only the complete one is linked; a second message cannot take it over.
+				const first = ok(
+					yield* call(
+						channel.object,
+						channel.id,
+						"message.create",
+						{
+							...message(channel.id, world.author, "files"),
+							attachmentIds: [done, failed, pending],
+						},
+						world.author,
+					),
+				).data as { id: MessageId }
+				expect(rowOf(done).messageId).toBe(first.id)
+				expect(rowOf(failed).messageId).toBeNull()
+				expect(rowOf(pending).messageId).toBeNull()
+				ok(
+					yield* call(
+						channel.object,
+						channel.id,
+						"message.create",
+						{ ...message(channel.id, world.author, "again"), attachmentIds: [done] },
+						world.author,
+					),
+				)
+				expect(rowOf(done).messageId).toBe(first.id)
+
+				// The stale sweep fails unlinked uploads only.
+				db.prepare(
+					`UPDATE attachments SET status = 'uploading', uploadedAt = '2000-01-01 00:00:00.000'`,
+				).run()
+				yield* channel.object.alarm
+				expect(rowOf(done)).toEqual({ status: "uploading", messageId: first.id })
+				expect(rowOf(pending).status).toBe("failed")
+			}),
+		))
+
 	it("threads: linked from the parent, named once past 3 replies, renamed in the OrgObject", () =>
 		run(
 			Effect.gen(function* () {

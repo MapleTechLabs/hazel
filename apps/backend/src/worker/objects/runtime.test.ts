@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { decodeExit, rpcFor } from "../../rpc/dispatch"
 import { orgTarget, userTarget } from "./kinds"
 import { encodeInvokePrincipal, encodeSyncPrincipal, OBJECT_ID_HEADER, PRINCIPAL_HEADER } from "./principal"
+import { timerBackoffMs } from "./runtime"
 import { makeTestObjects, type TestObject } from "./testing"
 
 const uuid = () => crypto.randomUUID()
@@ -207,6 +208,57 @@ describe("object runtime", () => {
 				expect(org.storage.alarm()).not.toBeNull()
 			}),
 		))
+
+	it("one failing alarm timer neither skips the others nor the rearm, and backs off", () =>
+		run(
+			Effect.gen(function* () {
+				const objects = yield* makeTestObjects
+				const orgId = uuid() as OrganizationId
+				const org = yield* objects.get(orgTarget(orgId))
+				yield* org.run(org.identity.remember(orgId).pipe(Effect.orDie))
+				// A pending export whose progress cannot be saved: its timer dies on every run, and its
+				// deadline (now) never advances.
+				org.storage.db
+					.prepare(
+						`INSERT INTO organization_exports (id, organizationId, requestedBy) VALUES (?, ?, ?)`,
+					)
+					.run(uuid(), orgId, uuid())
+				org.storage.db.exec(
+					`CREATE TRIGGER export_stuck BEFORE UPDATE ON organization_exports BEGIN SELECT RAISE(ABORT, 'stuck'); END`,
+				)
+				const stored = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 23)
+				const ghost = uuid()
+				const longAgo = stored(Date.now() - 60 * 60_000)
+				org.storage.db
+					.prepare(
+						`INSERT INTO user_presence_status (id, userId, status, updatedAt, lastSeenAt) VALUES (?, ?, 'online', ?, ?)`,
+					)
+					.run(uuid(), ghost, longAgo, longAgo)
+				yield* Effect.promise(() => org.storage.deleteAlarm())
+
+				yield* org.alarm
+				// The other timers still ran.
+				expect(
+					org.storage.db
+						.prepare(`SELECT status FROM user_presence_status WHERE userId = ?`)
+						.get(ghost),
+				).toEqual({ status: "offline" })
+				expect(org.storage.alarm()).not.toBeNull()
+				// The next wake (workerd clears a fired alarm) skips the failing timer and arms for its
+				// retry, not a second from now.
+				yield* Effect.promise(() => org.storage.deleteAlarm())
+				yield* org.alarm
+				const armed = org.storage.alarm()
+				expect(armed).not.toBeNull()
+				expect(armed! - Date.now()).toBeGreaterThan(3_000)
+			}),
+		))
+
+	it("timer backoff doubles from 5 s up to 10 min", () => {
+		expect(timerBackoffMs(1)).toBe(5_000)
+		expect(timerBackoffMs(2)).toBe(10_000)
+		expect(timerBackoffMs(50)).toBe(10 * 60_000)
+	})
 
 	it("an undecodable invoke dies with the decode error", () =>
 		run(

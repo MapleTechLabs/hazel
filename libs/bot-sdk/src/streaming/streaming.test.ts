@@ -5,7 +5,12 @@ import { Effect, Exit } from "effect"
 import { http, HttpResponse } from "msw"
 import { setupServer } from "msw/node"
 import { LiveStateClient } from "./live-state-client.ts"
-import { createAIStreamSessionInternal, type MessageCreateFn } from "./streaming-service.ts"
+import {
+	createAIStreamSessionInternal,
+	type MessageCreateFn,
+	STREAM_FAILED_MESSAGE,
+} from "./streaming-service.ts"
+import type { AIContentChunk } from "./types.ts"
 
 const BACKEND_URL = "http://localhost:3071"
 const BOT_TOKEN = "hzl_bot_test"
@@ -110,4 +115,116 @@ describe("AI stream sessions", () => {
 			}
 		}).pipe(Effect.provide(layer)),
 	)
+
+	describe("lifecycle", () => {
+		/** Accepts every write except the given actions, which it refuses. */
+		const liveRefusing = (refused: ReadonlyArray<string>) =>
+			http.post(`${BACKEND_URL}/api/v1/messages/:id/live`, async ({ request }) => {
+				const body = (await request.json()) as (typeof writes)[number]
+				writes.push(body)
+				if (refused.includes(body.action._tag)) {
+					return HttpResponse.json(
+						{ _tag: "UnauthorizedError", message: "refused", detail: "x" },
+						{ status: 401 },
+					)
+				}
+				return HttpResponse.json({ data: { stepId: null } })
+			})
+
+		it.effect("rejects writes after complete, and a later fail is a no-op", () =>
+			Effect.gen(function* () {
+				server.use(live())
+				const client = yield* LiveStateClient
+				const session = yield* createAIStreamSessionInternal(createMessage, client, CHANNEL_ID)
+				yield* session.complete()
+				const exit = yield* Effect.exit(session.appendText("late"))
+				yield* session.fail("too late")
+				yield* session.complete()
+
+				expect(Exit.isFailure(exit)).toBe(true)
+				if (Exit.isFailure(exit)) {
+					expect(String(exit.cause)).toContain("completed")
+				}
+				expect(writes.map((write) => write.action._tag)).toEqual(["Start", "Complete"])
+			}).pipe(Effect.provide(layer)),
+		)
+
+		it.effect("a later fail replaces an earlier failure's message", () =>
+			Effect.gen(function* () {
+				server.use(live())
+				const client = yield* LiveStateClient
+				const session = yield* createAIStreamSessionInternal(createMessage, client, CHANNEL_ID)
+				yield* session.fail("Failed to read from async iterable")
+				yield* session.fail("Something went wrong, try again")
+				yield* session.complete()
+
+				expect(writes.map((write) => write.action)).toEqual([
+					expect.objectContaining({ _tag: "Start" }),
+					{ _tag: "Fail", error: "Failed to read from async iterable" },
+					{ _tag: "Fail", error: "Something went wrong, try again" },
+				])
+			}).pipe(Effect.provide(layer)),
+		)
+
+		it.effect("rejects writes after fail", () =>
+			Effect.gen(function* () {
+				server.use(live())
+				const client = yield* LiveStateClient
+				const session = yield* createAIStreamSessionInternal(createMessage, client, CHANNEL_ID)
+				yield* session.fail("nope")
+				const exit = yield* Effect.exit(session.processChunk({ type: "text", text: "late" }))
+
+				expect(Exit.isFailure(exit)).toBe(true)
+				expect(writes.map((write) => write.action._tag)).toEqual(["Start", "Fail"])
+			}).pipe(Effect.provide(layer)),
+		)
+
+		it.effect("marks the message failed when Start is refused", () =>
+			Effect.gen(function* () {
+				server.use(liveRefusing(["Start"]))
+				const client = yield* LiveStateClient
+				const exit = yield* Effect.exit(
+					createAIStreamSessionInternal(createMessage, client, CHANNEL_ID),
+				)
+
+				expect(Exit.isFailure(exit)).toBe(true)
+				expect(writes.map((write) => write.action._tag)).toEqual(["Start", "Fail"])
+				expect(writes[1]?.action).toEqual({ _tag: "Fail", error: STREAM_FAILED_MESSAGE })
+			}).pipe(Effect.provide(layer)),
+		)
+
+		it.effect("marks the message failed when the chunk stream throws, and still fails", () =>
+			Effect.gen(function* () {
+				server.use(live())
+				const client = yield* LiveStateClient
+				const session = yield* createAIStreamSessionInternal(createMessage, client, CHANNEL_ID)
+				async function* chunks(): AsyncGenerator<AIContentChunk> {
+					yield { type: "text", text: "Hel" }
+					throw new Error("model went away")
+				}
+				const exit = yield* Effect.exit(session.processStream(chunks()))
+
+				expect(Exit.isFailure(exit)).toBe(true)
+				expect(writes.map((write) => write.action._tag)).toEqual(["Start", "AppendText", "Fail"])
+				// Users see readable text, not the SDK's internal error message.
+				expect(writes[2]?.action).toEqual({ _tag: "Fail", error: STREAM_FAILED_MESSAGE })
+				// The session is terminal now: the caller's usual `complete` afterwards changes nothing.
+				yield* session.complete()
+				expect(writes).toHaveLength(3)
+			}).pipe(Effect.provide(layer)),
+		)
+
+		it.effect("a refused complete leaves the session open, so it can still fail", () =>
+			Effect.gen(function* () {
+				server.use(liveRefusing(["Complete"]))
+				const client = yield* LiveStateClient
+				const session = yield* createAIStreamSessionInternal(createMessage, client, CHANNEL_ID)
+				const exit = yield* Effect.exit(session.complete())
+				yield* session.fail("could not complete")
+
+				expect(Exit.isFailure(exit)).toBe(true)
+				expect(writes.map((write) => write.action._tag)).toEqual(["Start", "Complete", "Fail"])
+			}).pipe(Effect.provide(layer)),
+		)
+	})
 })

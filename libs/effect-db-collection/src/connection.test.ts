@@ -227,6 +227,71 @@ describe("SyncConnection", () => {
 		expect(sockets.count("/sync/org/a")).toBe(2)
 	})
 
+	it("verify pings at once and reopens a socket that does not answer in time", async () => {
+		const { sockets, connection } = setup()
+		await flush()
+		const socket = sockets.latest("/sync/org/a")!
+		socket.snapshot(1, {})
+		// Answered: the socket stays.
+		connection.verify(5_000)
+		expect(socket.sent.at(-1)).toEqual({ _tag: "Ping" })
+		socket.receive({ _tag: "Pong" })
+		await vi.advanceTimersByTimeAsync(5_000)
+		expect(socket.isClosed).toBe(false)
+		// Not answered (the app was suspended and the socket died): reopened well before the heartbeat.
+		connection.verify(5_000)
+		await vi.advanceTimersByTimeAsync(5_000)
+		expect(socket.isClosed).toBe(true)
+		expect(connection.status).toMatchObject({ state: "error" })
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(sockets.count("/sync/org/a")).toBe(2)
+	})
+
+	it("a heartbeat tick inside verify's window does not expire the verification Ping", async () => {
+		const { sockets, connection } = setup()
+		await flush()
+		const socket = sockets.latest("/sync/org/a")!
+		socket.snapshot(1, {})
+		// One second before the heartbeat would tick, the app comes back.
+		await vi.advanceTimersByTimeAsync(24_000)
+		connection.verify(5_000)
+		await vi.advanceTimersByTimeAsync(2_000)
+		expect(socket.isClosed).toBe(false)
+		socket.receive({ _tag: "Pong" })
+		// The heartbeat restarted at verify: its next Ping is a whole interval later, and is judged a
+		// whole interval after that, not by verify's timer.
+		await vi.advanceTimersByTimeAsync(23_000)
+		expect(socket.sent.at(-1)).toEqual({ _tag: "Ping" })
+		await vi.advanceTimersByTimeAsync(5_000)
+		expect(socket.isClosed).toBe(false)
+	})
+
+	it("a verification answered once lets a later activation check again", async () => {
+		const { sockets, connection } = setup()
+		await flush()
+		const socket = sockets.latest("/sync/org/a")!
+		socket.snapshot(1, {})
+		connection.verify(5_000)
+		socket.receive({ _tag: "Pong" })
+		await vi.advanceTimersByTimeAsync(1_000)
+		const sent = socket.sent.length
+		connection.verify(5_000)
+		expect(socket.sent.length).toBe(sent + 1)
+		await vi.advanceTimersByTimeAsync(5_000)
+		expect(socket.isClosed).toBe(true)
+	})
+
+	it("verify retries a failed connection at once", async () => {
+		const { sockets, connection } = setup()
+		await flush()
+		sockets.latest("/sync/org/a")!.serverClose(1006, "gone")
+		await flush()
+		expect(connection.status).toMatchObject({ state: "error" })
+		connection.verify()
+		await flush()
+		expect(sockets.count("/sync/org/a")).toBe(2)
+	})
+
 	it("awaitSeq resolves on a Commit at or past the seq, across resets", async () => {
 		const { sockets, connection } = setup()
 		await flush()

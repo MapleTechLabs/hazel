@@ -155,6 +155,7 @@ const resolveBotConfig = <Commands extends CommandGroup<any>>(options: RunBotCon
 			stateStore: options.config?.stateStore,
 			maxConcurrentPartitions: options.config?.maxConcurrentPartitions,
 			heartbeatIntervalMs: options.config?.heartbeatIntervalMs,
+			dispatchDrainTimeoutMs: options.config?.dispatchDrainTimeoutMs,
 		} satisfies HazelBotConfig<Commands>
 	})
 

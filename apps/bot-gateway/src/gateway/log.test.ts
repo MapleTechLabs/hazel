@@ -2,10 +2,14 @@ import { BotGatewayServerFrame } from "@hazel/domain"
 import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import {
+	deadlineOf,
 	decideAdmission,
+	deliveryFromLegacy,
 	encodeDispatchFrame,
 	evaluateAck,
 	formatOffset,
+	Idle,
+	InFlight,
 	nextAlarmAt,
 	parseOffset,
 	parseResumeOffset,
@@ -116,7 +120,7 @@ describe("encodeDispatchFrame", () => {
 })
 
 describe("evaluateAck", () => {
-	const session: SessionCursor = { sessionId: "s1", cursor: 4, pending: 9, pendingDeadline: 1 }
+	const session: SessionCursor = { sessionId: "s1", cursor: 4, delivery: InFlight(9, 1) }
 
 	it("accepts exactly the in-flight batch on its session", () => {
 		expect(evaluateAck(session, { sessionId: "s1", nextOffset: formatOffset(9) })).toEqual({
@@ -133,8 +137,25 @@ describe("evaluateAck", () => {
 			reason: "session_mismatch",
 		})
 		expect(
-			evaluateAck({ ...session, pending: null }, { sessionId: "s1", nextOffset: formatOffset(9) }),
+			evaluateAck({ ...session, delivery: Idle }, { sessionId: "s1", nextOffset: formatOffset(9) }),
 		).toMatchObject({ reason: "no_pending_batch" })
+	})
+})
+
+describe("Delivery", () => {
+	it("has a deadline only while a batch is in flight", () => {
+		expect(deadlineOf(Idle)).toBeUndefined()
+		expect(deadlineOf(InFlight(9, 1_234))).toBe(1_234)
+	})
+
+	it("reads the nullable pair a session stored before it", () => {
+		expect(deliveryFromLegacy({ pending: null, pendingDeadline: null })).toEqual(Idle)
+		expect(deliveryFromLegacy({})).toEqual(Idle)
+		expect(deliveryFromLegacy({ pending: 9, pendingDeadline: 1_234 })).toEqual(InFlight(9, 1_234))
+		// In flight with no deadline: overdue at once, so the alarm ends the session and the bot resumes.
+		expect(deliveryFromLegacy({ pending: 9, pendingDeadline: null })).toEqual(InFlight(9, 0))
+		// A deadline with no batch is no batch: idle.
+		expect(deliveryFromLegacy({ pending: null, pendingDeadline: 1_234 })).toEqual(Idle)
 	})
 })
 

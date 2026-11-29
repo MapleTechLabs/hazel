@@ -198,9 +198,12 @@ public final class NativeFiles: @unchecked Sendable {
     }
 }
 
-/// The pickers' delegate, kept alive by the picker it serves until it answers once.
+/// The pickers' delegate, kept alive by the picker it serves until it answers once. A picker swiped
+/// away answers as a cancel (`presentationControllerDidDismiss`), so the script never waits on it.
 @MainActor
-private final class PickerDelegate: NSObject, PHPickerViewControllerDelegate, UIDocumentPickerDelegate {
+private final class PickerDelegate: NSObject, PHPickerViewControllerDelegate, UIDocumentPickerDelegate,
+    UIAdaptivePresentationControllerDelegate
+{
     private let finish: @Sendable ([NativeFiles.Held]?) -> Void
     private var picker: UIViewController?
     private var answered = false
@@ -209,6 +212,7 @@ private final class PickerDelegate: NSObject, PHPickerViewControllerDelegate, UI
 
     func retain(_ picker: UIViewController) {
         self.picker = picker
+        picker.presentationController?.delegate = self
         objc_setAssociatedObject(picker, &PickerDelegate.key, self, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
     }
 
@@ -255,6 +259,12 @@ private final class PickerDelegate: NSObject, PHPickerViewControllerDelegate, UI
     }
 
     func documentPickerWasCancelled(_: UIDocumentPickerViewController) {
+        answer([])
+    }
+
+    /// Swiped down without picking: only the user's dismissal calls this, never the picker's own
+    /// `dismiss` after a pick, so a pick still loading is not cut short.
+    func presentationControllerDidDismiss(_: UIPresentationController) {
         answer([])
     }
 }

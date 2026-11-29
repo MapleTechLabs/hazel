@@ -25,6 +25,7 @@ import { type Json, WIRE_VERSION } from "../../../packages/ui/src/native/wire.ts
 import { authFlowsJsc, signOutJsc } from "./auth"
 import { installDemo } from "./demo"
 import { makePhoneHost, navigation } from "./phone-host"
+import { pushSignedIn, pushSignOut } from "./push"
 import { appShell, serverLabel } from "./shell"
 
 declare const __native: { post: (json: string) => void }
@@ -71,15 +72,32 @@ const LINK_PREVIEW_URL = "https://link-preview.hazel.sh"
 const NO_ORGANIZATION_AFTER = "10 seconds"
 
 /**
- * Ends the session (on the API, best effort, and in the keychain) and starts the script over, at
- * the sign-in screen.
+ * Ends the session and starts the script over, at the sign-in screen: the device's push
+ * registration first (while the session can still say whose it is), then the session on the API
+ * (best effort) and in the keychain.
  */
 const signOutAndRestart = Effect.gen(function* () {
 	const controls = yield* NativeSessionControls
+	yield* pushSignOut
 	yield* signOutJsc(appShell().server).pipe(Effect.ignore)
 	controls.signOut()
 	appShell().restart()
 })
+
+/**
+ * Whether this run of the script is signing out. A sign-out ends the run (`restart`), so it is never
+ * reset: the settings' sign-out, a 401 on `user.me` and a refused sync token can all ask at once,
+ * and only the first does it.
+ */
+type SignOutState = "SignedIn" | "SigningOut"
+let signOutState: SignOutState = "SignedIn"
+
+const once = (signOut: Effect.Effect<void>): Effect.Effect<void> =>
+	Effect.suspend(() => {
+		if (signOutState === "SigningOut") return Effect.void
+		signOutState = "SigningOut"
+		return signOut
+	})
 
 /** The signed-in user, retried while offline; a session the API refuses signs out. */
 const currentUser = (signOut: Effect.Effect<void>) =>
@@ -129,6 +147,7 @@ const root = (signOut: Effect.Effect<void>) =>
 	Effect.gen(function* () {
 		const data = yield* ClientData
 		const me = yield* currentUser(signOut)
+		yield* pushSignedIn(me.id)
 		yield* Stream.runDrain(data.syncSession(me.id)).pipe(Effect.forkScoped)
 		const membership = yield* firstMembership(me.id)
 		const host = yield* makePhoneHost({ me, organizationId: membership.member.organizationId }, signOut)
@@ -151,8 +170,10 @@ const program = Effect.gen(function* () {
 	console.log(`[hazel] shims installed: ${shimmed.join(", ") || "none"}`)
 	const controls = yield* NativeSessionControls
 	if (!controls.hasCredential()) yield* signIn
-	const signOut = signOutAndRestart.pipe(
-		Effect.provide(yield* Effect.context<NativeSessionControls | HttpClient.HttpClient>()),
+	const signOut = once(
+		signOutAndRestart.pipe(
+			Effect.provide(yield* Effect.context<NativeSessionControls | HttpClient.HttpClient>()),
+		),
 	)
 	// The API refused the session (a 401 on the sync token): back to sign-in.
 	onSessionRejected(() => Effect.runFork(signOut))

@@ -148,6 +148,8 @@ type Phase =
 			/** A request was refused for good (`bad_frame`, ...): no paging on this socket. */
 			pagingRefused: boolean
 			heartbeat: ReturnType<typeof setInterval> | undefined
+			/** A `verify` waiting for any frame back (its own deadline, apart from the heartbeat). */
+			verifyTimer: ReturnType<typeof setTimeout> | undefined
 			reauthTimer: ReturnType<typeof setTimeout> | undefined
 	  }
 	| { readonly _tag: "Backoff"; readonly timer: ReturnType<typeof setTimeout> }
@@ -315,6 +317,35 @@ export class SyncConnection {
 		void this.connect()
 	}
 
+	/**
+	 * Checks the socket now (e.g. the app came back to the foreground): a failed connection retries
+	 * at once, and an open one sends a `Ping` and is dropped and reopened unless some frame arrives
+	 * within `timeoutMs`, rather than after up to two heartbeat intervals.
+	 */
+	verify(timeoutMs = 5_000): void {
+		if (this.currentStatus.state === "error") return this.retryNow()
+		const open = this.phase
+		// Not open yet (connecting, or waiting out a backoff): the open itself answers.
+		if (open._tag !== "Open" || open.heartbeat === undefined || open.verifyTimer !== undefined) return
+		// The verification has its own deadline: re-arm the heartbeat so its next tick is a whole
+		// interval after this `Ping` (it neither expires this probe early nor leaves a heartbeat
+		// probe for this timer to judge), and the first frame back ends the check (`onFrame`).
+		this.startHeartbeat(open)
+		this.send({ _tag: "Ping" })
+		open.verifyTimer = setTimeout(() => {
+			open.verifyTimer = undefined
+			if (this.phase !== open) return
+			this.retry(
+				new SyncConnectionError({
+					message: "Sync socket did not answer after resuming",
+					source: this.source,
+					reason: "Heartbeat",
+				}),
+				{ code: 4000, reason: "verify" },
+			)
+		}, timeoutMs)
+	}
+
 	/** Resolves when a `Commit` with `seq >= seq` arrives (or already did). */
 	awaitSeq(seq: number, timeoutMs: number): Promise<void> {
 		if (this.lastSeq !== null && this.lastSeq >= seq) return Promise.resolve()
@@ -442,6 +473,7 @@ export class SyncConnection {
 			case "Open": {
 				const ws = previous.socket
 				if (previous.heartbeat !== undefined) clearInterval(previous.heartbeat)
+				if (previous.verifyTimer !== undefined) clearTimeout(previous.verifyTimer)
 				if (previous.reauthTimer !== undefined) clearTimeout(previous.reauthTimer)
 				ws.onopen = null
 				ws.onmessage = null
@@ -530,6 +562,7 @@ export class SyncConnection {
 			pingOutstanding: false,
 			pagingRefused: false,
 			heartbeat: undefined,
+			verifyTimer: undefined,
 			reauthTimer: undefined,
 		})
 
@@ -645,8 +678,10 @@ export class SyncConnection {
 			this.log("warning", "Unknown sync frame", { source: this.source, cause: decoded.failure })
 			return
 		}
-		// Any frame proves the socket alive.
+		// Any frame proves the socket alive, and answers a verification in flight.
 		open.pingOutstanding = false
+		if (open.verifyTimer !== undefined) clearTimeout(open.verifyTimer)
+		open.verifyTimer = undefined
 		const frame = decoded.success
 
 		switch (frame._tag) {

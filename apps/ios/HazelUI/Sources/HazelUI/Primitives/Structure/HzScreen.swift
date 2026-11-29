@@ -142,8 +142,9 @@ private struct ScreenContent: View {
 
     /// The floating composer's height, which the chat list under it insets its bottom by.
     @State private var composerHeight: CGFloat = 0
-    /// The software keyboard is up: the floating composer keeps a gap above it.
-    @State private var keyboardUp = false
+    /// The software keyboard is up: the floating composer keeps a gap above it. App-wide, so a
+    /// screen that appears with the keyboard already up knows it.
+    private var keyboardUp: Bool { KeyboardState.shared.isUp }
 
     var body: some View {
         let style = HazelTheme.Recipes.screen.style(part: "content", sizeClass: sizeClass)
@@ -182,12 +183,6 @@ private struct ScreenContent: View {
                         }
                     }
                     .environment(\.hzScreenFills, fills)
-                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-                        keyboardUp = true
-                    }
-                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-                        keyboardUp = false
-                    }
             } else {
                 ScrollViewReader { proxy in
                     ScrollView { column }.environment(\.hzScrollProxy, proxy)
@@ -251,5 +246,44 @@ private struct FloatingAction: View {
                 .hzShadow(disc)
                 .padding(.trailing, HazelTheme.space["4"] ?? 0)
         }
+    }
+}
+
+/// Whether the keyboard covers the bottom of the screen, from its frame as each change reports it
+/// (`keyboardWillChangeFrame`, which also fires for a keyboard already up when a screen appears,
+/// a hardware keyboard's shortcut bar, or a rotation), rather than only from show and hide.
+@MainActor
+@Observable
+public final class KeyboardState {
+    static let shared = KeyboardState()
+
+    /// Starts observing the keyboard. The app calls this at launch, before any screen can bring the
+    /// keyboard up, so no change goes unseen (the observers only hear changes, not the keyboard
+    /// already on screen when they are added).
+    public static func start() { _ = shared }
+
+    private(set) var isUp = false
+    @ObservationIgnored private var observers: [any NSObjectProtocol] = []
+
+    private init() {
+        let center = NotificationCenter.default
+        for name in [UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidChangeFrameNotification] {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { note in
+                let frame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
+                let screen = SendableBox(note.object as? UIScreen)
+                MainActor.assumeIsolated { KeyboardState.shared.update(frame: frame, screen: screen.value?.bounds) }
+            })
+        }
+        observers.append(center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { KeyboardState.shared.isUp = false }
+        })
+    }
+
+    private func update(frame: CGRect?, screen: CGRect?) {
+        guard let frame else { return }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let bounds = screen ?? scenes.first?.screen.bounds else { return }
+        let up = frame.height > 0 && frame.minY < bounds.maxY
+        if up != isUp { isUp = up }
     }
 }

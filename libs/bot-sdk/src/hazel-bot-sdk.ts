@@ -127,10 +127,42 @@ const LenientServerFrame = Schema.Union([
 	BotGatewayInvalidSessionFrame,
 ])
 const decodeServerFrame = Schema.decodeUnknownSync(LenientServerFrame)
+type LenientDispatchFrame = Extract<
+	Schema.Schema.Type<typeof LenientServerFrame>,
+	{ readonly op: "DISPATCH" }
+>
+
+/**
+ * One gateway socket's phase. Frames are handled only while its socket is the current one and
+ * before it reaches `Closed`; anything that arrives later is dropped.
+ */
+type GatewayConnectionPhase =
+	| { readonly _tag: "Connecting" }
+	| { readonly _tag: "AwaitingHello" }
+	| { readonly _tag: "Handshaking"; readonly resume: boolean }
+	| { readonly _tag: "Ready"; readonly sessionId: string }
+	| { readonly _tag: "Closed" }
+
+/** Where the next connection resumes from. */
+interface GatewayCursor {
+	readonly resumeOffset: string
+	readonly sessionId: string | null
+}
 const decodeEnvelope = Schema.decodeUnknownOption(BotGatewayEnvelope)
 const decodeEventType = Schema.decodeUnknownOption(Schema.Struct({ eventType: Schema.String }))
 const eventTypeOf = (event: unknown): string =>
 	Option.match(decodeEventType(event), { onNone: () => "unknown", onSome: (decoded) => decoded.eventType })
+
+/**
+ * Close codes the client sends. `WebSocket.close()` only accepts 1000 or 3000-4999 (it throws for
+ * protocol codes like 1011), so application reasons use the 4000 range.
+ */
+const GatewayCloseCode = {
+	InvalidFrame: 4000,
+	DispatchFailed: 4001,
+	Reconnect: 4002,
+	InvalidSession: 4003,
+} as const
 
 export interface HazelBotRuntimeConfig<Commands extends CommandGroup<any> = CommandGroup<any>> {
 	readonly backendUrl: string
@@ -141,6 +173,11 @@ export interface HazelBotRuntimeConfig<Commands extends CommandGroup<any> = Comm
 	readonly resumeOffset: string
 	readonly maxConcurrentPartitions: number
 	readonly heartbeatIntervalMs?: number
+	/**
+	 * How long a closed connection waits for its in-flight batch before reconnecting anyway
+	 * (default 30s). An abandoned batch is not ACKed, so the server redelivers it.
+	 */
+	readonly dispatchDrainTimeoutMs?: number
 }
 
 export class HazelBotRuntimeConfigTag extends Context.Service<
@@ -725,38 +762,102 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 		const startWebSocketGatewayLoop = (runtimeConfig: HazelBotRuntimeConfig) =>
 			Effect.gen(function* () {
 				const services = yield* Effect.context<any>()
-				let nextResumeOffset = yield* loadResumeOffset(runtimeConfig)
-				let nextSessionId = yield* loadGatewaySessionId()
+				// The one place the resume point lives: every ACK advances it, and every way a
+				// connection ends (close, error, handler failure, RECONNECT) reconnects from it.
+				const cursorRef = yield* Ref.make<GatewayCursor>({
+					resumeOffset: yield* loadResumeOffset(runtimeConfig),
+					sessionId: yield* loadGatewaySessionId(),
+				})
+				const readCursor = () => Ref.getUnsafe(cursorRef)
+				const updateCursor = (f: (cursor: GatewayCursor) => GatewayCursor) =>
+					Effect.runSyncWith(services)(Ref.update(cursorRef, f))
 				let hasConnected = false
+				// Only this socket's frames are handled; a replaced one's late frames are dropped.
+				let currentSocket: WebSocket | null = null
 
 				const connectOnce = Effect.tryPromise({
-					try: () =>
-						new Promise<{ resumeOffset: string; sessionId: string | null }>((resolve, reject) => {
+					try: (signal) =>
+						new Promise<void>((resolve, reject) => {
 							const socket = new WebSocket(
 								createGatewayWebSocketUrl(runtimeConfig.gatewayUrl).toString(),
 							)
-							let finished = false
-							let sessionId: string | null = nextSessionId
-							let currentResumeOffset = nextResumeOffset
+							currentSocket = socket
+							let phase: GatewayConnectionPhase = { _tag: "Connecting" }
 							let heartbeatTimer: ReturnType<typeof setInterval> | null = null
+							// Batches run one after another; the next connection waits for the last.
+							let inFlight: Promise<void> = Promise.resolve()
+							// Set when `finish` stops waiting for a hung batch: its late result must not
+							// move the cursor the next connection already owns.
+							let abandoned = false
 
-							const finish = (
-								state: { resumeOffset: string; sessionId: string | null },
-								error?: unknown,
-							) => {
-								if (finished) {
+							const isLive = () => currentSocket === socket && phase._tag !== "Closed"
+
+							/**
+							 * Ends this connection once: drops every later frame, then settles after the
+							 * batch in flight (and `settle`) so the cursor is final when the loop reads it.
+							 */
+							const finish = (outcome: {
+								readonly error?: unknown
+								readonly settle?: Promise<void>
+								readonly close?: { readonly code: number; readonly reason: string }
+							}) => {
+								if (phase._tag === "Closed") {
 									return
 								}
-								finished = true
+								phase = { _tag: "Closed" }
+								if (currentSocket === socket) {
+									currentSocket = null
+								}
 								if (heartbeatTimer) {
 									clearInterval(heartbeatTimer)
 								}
-								if (error) {
-									reject(error)
-									return
+								if (
+									outcome.close &&
+									socket.readyState !== WebSocket.CLOSING &&
+									socket.readyState !== WebSocket.CLOSED
+								) {
+									// A throwing close() must not skip settling, or the loop never retries.
+									try {
+										socket.close(outcome.close.code, outcome.close.reason)
+									} catch (error) {
+										Effect.runForkWith(services)(
+											Effect.logWarning("Failed to close the gateway websocket", {
+												error,
+												code: outcome.close.code,
+											}),
+										)
+									}
 								}
-								resolve(state)
+								const drainMs = runtimeConfig.dispatchDrainTimeoutMs ?? 30_000
+								let drainTimer: ReturnType<typeof setTimeout> | undefined
+								const drained = Promise.allSettled([inFlight, outcome.settle]).then(
+									() => true,
+								)
+								const timedOut = new Promise<false>((resolveTimeout) => {
+									drainTimer = setTimeout(() => resolveTimeout(false), drainMs)
+								})
+								void Promise.race([drained, timedOut]).then((finished) => {
+									clearTimeout(drainTimer)
+									if (!finished) {
+										abandoned = true
+										Effect.runForkWith(services)(
+											Effect.logWarning(
+												"Gateway batch still running after the connection closed; reconnecting without it",
+												{ botId: authContext.botId, drainTimeoutMs: drainMs },
+											),
+										)
+									}
+									if (outcome.error === undefined) {
+										resolve()
+									} else {
+										reject(outcome.error)
+									}
+								})
 							}
+
+							signal.addEventListener("abort", () =>
+								finish({ close: { code: 1000, reason: "bot_stopped" } }),
+							)
 
 							const sendFrame = (frame: BotGatewayClientFrame) => {
 								if (socket.readyState === WebSocket.OPEN) {
@@ -775,51 +876,100 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 								heartbeatTimer = setInterval(() => {
 									sendFrame({
 										op: "HEARTBEAT",
-										sessionId: sessionId ?? undefined,
+										sessionId:
+											(phase._tag === "Ready"
+												? phase.sessionId
+												: readCursor().sessionId) ?? undefined,
 									} satisfies Schema.Schema.Type<typeof BotGatewayHeartbeatFrame>)
 								}, intervalMs)
 							}
 
+							const handleDispatch = (frame: LenientDispatchFrame) =>
+								Effect.runPromiseWith(services)(
+									Effect.gen(function* () {
+										yield* processGatewayBatch(yield* readableEnvelopes(frame.events))
+										if (abandoned) {
+											return
+										}
+										yield* gatewaySessionStore.save(
+											authContext.botId as BotId,
+											frame.nextOffset,
+										)
+									}),
+								).then(() => {
+									if (abandoned) {
+										return
+									}
+									// The handlers ran: even if this socket died meanwhile, the next
+									// connection must not replay this batch.
+									updateCursor((cursor) => ({ ...cursor, resumeOffset: frame.nextOffset }))
+									if (isLive()) {
+										sendFrame({
+											op: "ACK",
+											sessionId: frame.sessionId,
+											nextOffset: frame.nextOffset,
+										} satisfies Schema.Schema.Type<typeof BotGatewayAckFrame>)
+									}
+								})
+
+							socket.addEventListener("open", () => {
+								if (isLive() && phase._tag === "Connecting") {
+									phase = { _tag: "AwaitingHello" }
+								}
+							})
+
 							socket.addEventListener("message", (event) => {
+								if (!isLive()) {
+									return
+								}
 								const payload = normalizeSocketPayload(event.data)
 								let frame: Schema.Schema.Type<typeof LenientServerFrame>
 								try {
 									frame = decodeServerFrame(JSON.parse(payload))
 								} catch (error) {
-									socket.close(1011, "invalid_gateway_frame")
-									finish(
-										{
-											resumeOffset: currentResumeOffset,
-											sessionId,
-										},
+									finish({
 										error,
-									)
+										close: {
+											code: GatewayCloseCode.InvalidFrame,
+											reason: "invalid_gateway_frame",
+										},
+									})
 									return
 								}
 
 								switch (frame.op) {
 									case "HELLO": {
+										if (phase._tag !== "Connecting" && phase._tag !== "AwaitingHello") {
+											return
+										}
 										startHeartbeat(frame)
+										const cursor = readCursor()
+										// Before sending: the reply may arrive before `send` returns.
+										phase = { _tag: "Handshaking", resume: cursor.sessionId !== null }
 										sendFrame(
-											sessionId
+											cursor.sessionId
 												? ({
 														op: "RESUME",
 														botToken: runtimeConfig.botToken,
-														sessionId,
-														resumeOffset: currentResumeOffset,
+														sessionId: cursor.sessionId,
+														resumeOffset: cursor.resumeOffset,
 													} satisfies Schema.Schema.Type<
 														typeof BotGatewayResumeFrame
 													>)
 												: {
 														op: "IDENTIFY",
 														botToken: runtimeConfig.botToken,
-														resumeOffset: currentResumeOffset,
+														resumeOffset: cursor.resumeOffset,
 													},
 										)
 										return
 									}
 									case "READY": {
-										sessionId = frame.sessionId
+										if (phase._tag !== "Handshaking") {
+											return
+										}
+										phase = { _tag: "Ready", sessionId: frame.sessionId }
+										updateCursor((cursor) => ({ ...cursor, sessionId: frame.sessionId }))
 										Effect.runPromiseWith(services)(
 											setBotState(
 												GATEWAY_SESSION_ID_STATE_KEY,
@@ -846,7 +996,7 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 															botId: authContext.botId,
 															sessionId: frame.sessionId,
 															resumed: frame.resumed,
-															offset: currentResumeOffset,
+															offset: readCursor().resumeOffset,
 														},
 													),
 												),
@@ -856,100 +1006,91 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 										return
 									}
 									case "DISPATCH": {
-										Effect.runPromiseWith(services)(
-											Effect.gen(function* () {
-												yield* processGatewayBatch(
-													yield* readableEnvelopes(frame.events),
-												)
-												yield* gatewaySessionStore.save(
-													authContext.botId as BotId,
-													frame.nextOffset,
-												)
-											}),
-										)
-											.then(() => {
-												currentResumeOffset = frame.nextOffset
-												sendFrame({
-													op: "ACK",
-													sessionId: frame.sessionId,
-													nextOffset: frame.nextOffset,
-												} satisfies Schema.Schema.Type<typeof BotGatewayAckFrame>)
-											})
-											.catch((error) => {
-												socket.close(1011, "dispatch_failed")
-												finish(
-													{
-														resumeOffset: currentResumeOffset,
-														sessionId,
-													},
+										if (phase._tag !== "Ready") {
+											return
+										}
+										inFlight = inFlight
+											.then(() => (isLive() ? handleDispatch(frame) : undefined))
+											.catch((error) =>
+												finish({
 													error,
-												)
-											})
+													close: {
+														code: GatewayCloseCode.DispatchFailed,
+														reason: "dispatch_failed",
+													},
+												}),
+											)
 										return
 									}
 									case "HEARTBEAT_ACK": {
 										return
 									}
 									case "RECONNECT": {
-										socket.close(1012, frame.reason)
 										finish({
-											resumeOffset: currentResumeOffset,
-											sessionId,
+											close: { code: GatewayCloseCode.Reconnect, reason: "reconnect" },
 										})
 										return
 									}
 									case "INVALID_SESSION": {
-										Effect.runPromiseWith(services)(
-											Effect.gen(function* () {
-												yield* gatewaySessionStore.save(
-													authContext.botId as BotId,
-													runtimeConfig.resumeOffset,
-												)
-												yield* deleteBotState(GATEWAY_SESSION_ID_STATE_KEY)
-											}).pipe(
-												Effect.catchTags({
-													GatewaySessionStoreError: (error) =>
-														Effect.logWarning(
-															"Failed to clear saved gateway session after invalidation",
-															{
-																error,
-																botId: authContext.botId,
-																sessionId,
-															},
-														),
-												}),
-											),
-										)
+										// Reached only by the live socket: a replaced one is already
+										// Closed, so it cannot wipe the session that replaced it.
+										const reset = inFlight
+											.then(() =>
+												Effect.runPromiseWith(services)(
+													Effect.gen(function* () {
+														// The drain gave up and the next connection owns the
+														// cursor: a late reset must not rewind it to "now".
+														if (abandoned) {
+															return
+														}
+														yield* gatewaySessionStore.save(
+															authContext.botId as BotId,
+															runtimeConfig.resumeOffset,
+														)
+														yield* deleteBotState(GATEWAY_SESSION_ID_STATE_KEY)
+													}).pipe(
+														Effect.catchTags({
+															GatewaySessionStoreError: (error) =>
+																Effect.logWarning(
+																	"Failed to clear saved gateway session after invalidation",
+																	{
+																		error,
+																		botId: authContext.botId,
+																		sessionId: readCursor().sessionId,
+																	},
+																),
+														}),
+													),
+												),
+											)
 											.catch(() => undefined)
-											.finally(() => {
-												currentResumeOffset = runtimeConfig.resumeOffset
-												sessionId = null
-												socket.close(1008, frame.reason)
-												finish({
-													resumeOffset: currentResumeOffset,
-													sessionId,
-												})
+											.then(() => {
+												if (abandoned) {
+													return
+												}
+												updateCursor(() => ({
+													resumeOffset: runtimeConfig.resumeOffset,
+													sessionId: null,
+												}))
 											})
+										finish({
+											settle: reset,
+											close: {
+												code: GatewayCloseCode.InvalidSession,
+												reason: "invalid_session",
+											},
+										})
 										return
 									}
 								}
 							})
 
 							socket.addEventListener("error", () => {
-								finish(
-									{
-										resumeOffset: currentResumeOffset,
-										sessionId,
-									},
-									new Error("Gateway websocket connection failed"),
-								)
+								finish({ error: new Error("Gateway websocket connection failed") })
 							})
 
 							socket.addEventListener("close", () => {
-								finish({
-									resumeOffset: currentResumeOffset,
-									sessionId,
-								})
+								finish({})
 							})
 						}),
 					catch: (cause) =>
@@ -960,26 +1101,22 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 				})
 
 				yield* Effect.forever(
-					Effect.gen(function* () {
-						const nextState = yield* connectOnce.pipe(
-							Effect.catch((error) =>
-								Effect.logWarning("Bot gateway websocket failed, retrying", {
-									error,
-									botId: authContext.botId,
-									offset: nextResumeOffset,
-									sessionId: nextSessionId,
-								}).pipe(
-									Effect.andThen(Effect.sleep(Duration.seconds(1))),
-									Effect.as({
-										resumeOffset: nextResumeOffset,
-										sessionId: nextSessionId,
+					connectOnce.pipe(
+						Effect.catch((error) =>
+							Ref.get(cursorRef).pipe(
+								Effect.flatMap((cursor) =>
+									Effect.logWarning("Bot gateway websocket failed, retrying", {
+										error,
+										botId: authContext.botId,
+										offset: cursor.resumeOffset,
+										sessionId: cursor.sessionId,
 									}),
 								),
+								Effect.andThen(Effect.sleep(Duration.seconds(1))),
 							),
-						)
-						nextResumeOffset = nextState.resumeOffset
-						nextSessionId = nextState.sessionId
-					}).pipe(Effect.andThen(Effect.sleep(Duration.millis(250)))),
+						),
+						Effect.andThen(Effect.sleep(Duration.millis(250))),
+					),
 				).pipe(Effect.forkScoped)
 			})
 
@@ -1952,6 +2089,12 @@ export interface HazelBotConfig<Commands extends CommandGroup<any> = EmptyComman
 	readonly heartbeatIntervalMs?: number
 
 	/**
+	 * How long a closed connection waits for its in-flight batch before reconnecting anyway.
+	 * @default 30000
+	 */
+	readonly dispatchDrainTimeoutMs?: number
+
+	/**
 	 * Service name for tracing (optional)
 	 * @default "hazel-bot"
 	 */
@@ -2108,6 +2251,7 @@ export const makeHazelBotLayer = <Commands extends CommandGroup<any> = EmptyComm
 		resumeOffset: config.resumeOffset ?? "now",
 		maxConcurrentPartitions: config.maxConcurrentPartitions ?? 8,
 		heartbeatIntervalMs: config.heartbeatIntervalMs,
+		dispatchDrainTimeoutMs: config.dispatchDrainTimeoutMs,
 	})
 
 	const GatewaySessionStoreLayer = config.sessionStore

@@ -164,7 +164,11 @@ export const makeNativeSession = (options: NativeSessionOptions) => {
 		service,
 		/** Whether there is a session to use (the keychain's, or a fixture's stand-in); no API call. */
 		hasCredential: (): boolean => credential() !== null,
-		/** Keeps a sign-in's vault record (the desktop sign-in's JSON); whether the keychain took it. */
+		/**
+		 * Keeps a sign-in's vault record (the desktop sign-in's JSON); whether the keychain took it.
+		 * The one way the record is written (the sign-in screen's vault goes through it), so the token
+		 * cached for the last session, and an exchange still running for it, are dropped.
+		 */
 		signIn: (record: string): boolean => {
 			generation++
 			cached = null

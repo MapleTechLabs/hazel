@@ -94,17 +94,17 @@ final class HostBridge: NSObject, WKScriptMessageHandlerWithReply {
                 // origin. The page has already signed out and emptied the vault (`server-switch.ts`).
                 ChosenServer.set(args["server"] as? String)
                 replyHandler(["value": NSNull()], nil)
-                (webView?.navigationDelegate as? PageNavigation)?.load?(Self.pageOrigin)
+                (webView?.navigationDelegate as? PageNavigation)?.loadBundledPage(at: Self.pageOrigin)
             case "push_register":
-                // Permission and this device's token, for the page to register (`web/push.ts`).
+                // The page's user signed in: the one push owner registers the device (`web/push.ts`).
                 guard let api, let userId else { return replyHandler(["error": "no api or user"], nil) }
                 do {
-                    replyHandler(["value": try await PushCenter.shared.register(api: api, userId: userId)], nil)
+                    replyHandler(["value": try await PushCenter.shared.signedIn(api: api, userId: userId)], nil)
                 } catch {
                     replyHandler(["error": error.localizedDescription], nil)
                 }
             case "push_forget":
-                PushCenter.shared.forget()
+                await PushCenter.shared.signOut()
                 replyHandler(["value": NSNull()], nil)
             case "open_url":
                 guard let url, let target = URL(string: url) else { return replyHandler(["error": "bad url"], nil) }
@@ -265,14 +265,17 @@ enum Vault {
 /// the browser.
 @MainActor
 final class PageNavigation: NSObject, WKNavigationDelegate, WKUIDelegate {
-    /// The next navigation is the bundled page itself (`loadBundledPage`).
-    static var isLoadingPage = false
-    var load: ((URL) -> Void)?
+    /// The web view this delegate steers (each page has its own delegate).
+    weak var webView: WKWebView?
+    /// This web view's next navigation is the bundled page itself (`loadBundledPage`). Per view:
+    /// several pages load at once, and one's flag must not let another's navigation through.
+    private var isLoadingPage = false
 
     /// The bundled page at `url` on the web app's origin: its own origin is the web app's, so the
     /// API's CORS and the sign-in flow take it, while every file comes from the bundle (`hazel://`).
     /// A chosen install (`ChosenServer`) is handed to the page before its scripts run.
-    static func loadBundledPage(_ webView: WKWebView, at url: URL) {
+    func loadBundledPage(at url: URL) {
+        guard let webView else { return }
         let index = Bundle.main.resourceURL!.appendingPathComponent("web/index.html")
         guard var html = try? String(contentsOf: index, encoding: .utf8) else { return }
         if let server = ChosenServer.document, let head = html.range(of: "<head>") {
@@ -280,7 +283,7 @@ final class PageNavigation: NSObject, WKNavigationDelegate, WKUIDelegate {
             let literal = server.replacingOccurrences(of: "<", with: "\\u003c")
             html.insert(contentsOf: "<script>window.__hazelServer=\(literal)</script>", at: head.upperBound)
         }
-        PageNavigation.isLoadingPage = true
+        isLoadingPage = true
         webView.loadHTMLString(html, baseURL: url)
     }
 
@@ -292,14 +295,14 @@ final class PageNavigation: NSObject, WKNavigationDelegate, WKUIDelegate {
         guard action.targetFrame?.isMainFrame == true, let url = action.request.url else {
             return decisionHandler(.allow)
         }
-        if Self.isLoadingPage {
-            Self.isLoadingPage = false
+        if isLoadingPage {
+            isLoadingPage = false
             return decisionHandler(.allow)
         }
         switch url.scheme {
         case "http", "https":
             decisionHandler(.cancel)
-            if url.host == HostBridge.pageOrigin.host { load?(url) } else { UIApplication.shared.open(url) }
+            if url.host == HostBridge.pageOrigin.host { loadBundledPage(at: url) } else { UIApplication.shared.open(url) }
         case SchemeHandler.scheme, "about", "data", "blob":
             decisionHandler(.allow)
         default:

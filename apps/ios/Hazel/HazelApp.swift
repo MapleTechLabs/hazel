@@ -12,6 +12,7 @@ struct HazelApp: App {
     init() {
         Inter.register()
         let model = MainActor.assumeIsolated {
+            KeyboardState.start()
             let model = AppModel()
             PushCenter.shared.bridge = model
             return model
@@ -41,15 +42,25 @@ final class AppModel: PathOpener {
         FallbackPages.open = { [weak self] path in self?.openPath(path) }
     }
 
+    /// Each runtime's shell commands name it, so a command from a runtime already replaced (a
+    /// second sign-out still in flight in the old script) does not start the new one over.
     private func makeRuntime() -> AppRuntime {
-        AppRuntime(shell: ShellCommands(
+        let generation = UUID()
+        runtimeGeneration = generation
+        return AppRuntime(shell: ShellCommands(
             setServer: { [weak self] document in
+                guard let self, self.runtimeGeneration == generation else { return }
                 ChosenServer.set(document)
-                self?.restart()
+                self.restart()
             },
-            restart: { [weak self] path in self?.restart(opening: path) }
+            restart: { [weak self] path in
+                guard let self, self.runtimeGeneration == generation else { return }
+                self.restart(opening: path)
+            }
         ))
     }
+
+    @ObservationIgnored private var runtimeGeneration = UUID()
 
     /// An in-app path (a push's, a link's): the shell opens it (`PhoneShell`'s `ShellIntents`).
     func openPath(_ path: String) {

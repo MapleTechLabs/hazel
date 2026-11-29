@@ -20,7 +20,7 @@ export interface SqlStorageLike {
 /** The session region of an install nobody routed elsewhere (`BotGatewayRegion` omitted). */
 export const DEFAULT_REGION = ""
 
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 3
 
 const SCHEMA_V1 = [
 	`CREATE TABLE IF NOT EXISTS bot_gateway_events (
@@ -53,6 +53,24 @@ const SCHEMA_V2 = [
 	`CREATE INDEX IF NOT EXISTS bot_gateway_events_region_rseq ON bot_gateway_events (region, rseq)`,
 ]
 
+/**
+ * v3: the delivery ids already appended, so a publisher's retry of an event the log already holds
+ * (one outbox row fanned out to several bots, retried after some got it) is not appended twice.
+ * Kept apart from the events, which trimming drops as soon as the session acknowledges them, and
+ * pruned by age ({@link DEDUPE_WINDOW_MS}).
+ */
+const SCHEMA_V3 = [
+	`CREATE TABLE IF NOT EXISTS bot_gateway_deliveries (
+		delivery_id TEXT PRIMARY KEY,
+		seq INTEGER NOT NULL,
+		seen_at INTEGER NOT NULL
+	)`,
+	`CREATE INDEX IF NOT EXISTS bot_gateway_deliveries_seen_at ON bot_gateway_deliveries (seen_at)`,
+]
+
+/** How long an appended delivery id dedupes a retry: longer than a publisher keeps retrying one. */
+export const DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000
+
 const REGION_HEAD_PREFIX = "region_head:"
 
 // Query schemas of the tables above (their DDL is `SCHEMA_V1` / `SCHEMA_V2`).
@@ -64,6 +82,15 @@ const eventsTable = SQLite.table("bot_gateway_events", {
 		appendedAt: SQLite.column(SQLite.integer, { name: "appended_at" }),
 		region: SQLite.text,
 		rseq: SQLite.integer,
+	},
+})
+
+const deliveriesTable = SQLite.table("bot_gateway_deliveries", {
+	external: true,
+	columns: {
+		deliveryId: SQLite.column(SQLite.text, { name: "delivery_id" }),
+		seq: SQLite.integer,
+		seenAt: SQLite.column(SQLite.integer, { name: "seen_at" }),
 	},
 })
 
@@ -83,7 +110,8 @@ export const migrate = (sql: SqlStorageLike): void => {
 	for (const statement of SCHEMA_V1) sql.exec(statement)
 	const version = SQLite.runSync(sql, metaValue("schema"))[0]?.value ?? 1
 	if (version >= SCHEMA_VERSION) return
-	for (const statement of SCHEMA_V2) sql.exec(statement)
+	if (version < 2) for (const statement of SCHEMA_V2) sql.exec(statement)
+	for (const statement of SCHEMA_V3) sql.exec(statement)
 	writeMeta(sql, "schema", SCHEMA_VERSION)
 }
 
@@ -131,6 +159,30 @@ export const append = (
 	writeMeta(sql, "head", seq)
 	writeMeta(sql, regionKey, rseq)
 	return seq
+}
+
+/**
+ * Append one event unless `deliveryId` was already appended (within {@link DEDUPE_WINDOW_MS}):
+ * `{ seq, duplicate }`, `seq` the event's first append when it is a duplicate. Synchronous, so
+ * atomic inside the object.
+ */
+export const appendOnce = (
+	sql: SqlStorageLike,
+	body: string,
+	appendedAt: number,
+	region: string,
+	deliveryId: string,
+): { readonly seq: Seq; readonly duplicate: boolean } => {
+	const seen = SQLite.runSync(
+		sql,
+		SQLite.from(deliveriesTable)
+			.select("seq")
+			.where(($) => [$.deliveryId.eq(deliveryId)]),
+	)[0]
+	if (seen !== undefined) return { seq: seen.seq, duplicate: true }
+	const seq = append(sql, body, appendedAt, region)
+	SQLite.runSync(sql, SQLite.insertInto(deliveriesTable).values({ deliveryId, seq, seenAt: appendedAt }))
+	return { seq, duplicate: false }
 }
 
 /** Up to `limit` of `region`'s events after `cursor`, in log order. */
@@ -183,6 +235,10 @@ export const enforceRetention = (sql: SqlStorageLike, now: number, policy: Reten
 	SQLite.runSync(
 		sql,
 		SQLite.deleteFrom(eventsTable).where(($) => [$.appendedAt.lte(now - policy.maxAgeMs)]),
+	)
+	SQLite.runSync(
+		sql,
+		SQLite.deleteFrom(deliveriesTable).where(($) => [$.seenAt.lte(now - DEDUPE_WINDOW_MS)]),
 	)
 }
 

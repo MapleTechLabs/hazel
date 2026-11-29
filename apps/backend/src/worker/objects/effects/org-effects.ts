@@ -95,6 +95,10 @@ export const orgReceivers = {
 		connectOrgReceivers["org.connectMountRemoved"](payload).pipe(
 			Effect.provide(ChannelAccessSyncService.layer),
 		),
+	"org.connectInviteAcceptLost": (payload) =>
+		connectOrgReceivers["org.connectInviteAcceptLost"](payload).pipe(
+			Effect.provide(ChannelAccessSyncService.layer),
+		),
 	"org.indexMessages": (payload) => messageSearchOrgReceivers["org.indexMessages"](payload),
 	"org.indexConnectMessages": (payload) => messageSearchOrgReceivers["org.indexConnectMessages"](payload),
 	"org.connectConversationSnapshot": (payload) =>
