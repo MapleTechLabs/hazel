@@ -1,7 +1,7 @@
 /**
  * The custom emoji page's files: the host picks or receives an image, checks it, holds it under its
  * preview URL, and uploads it on save. Files never cross into the page as data, only their preview.
- * The web implements it in `web-foldkit/src/root/emoji-files.ts`.
+ * The web implements it in `web/src/root/emoji-files.ts`.
  */
 import type { OrganizationId } from "@hazel/schema"
 import { Context, type Effect, Schema } from "effect"

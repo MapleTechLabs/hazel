@@ -1,7 +1,7 @@
 /**
- * The editing state behind `hz:datePicker`'s segments (lane A2): today's `ui/date-segments.ts` (React
- * Aria's IncompleteDate, useDateFieldState and useDateSegment typing rules) without Foldkit, plus the
- * `dateTime` granularity. Pure: the renderer owns the DOM and focus. No `primitive` export.
+ * The editing state behind `hz:datePicker`'s segments (lane A2): React Aria's IncompleteDate,
+ * useDateFieldState and useDateSegment typing rules, plus the `dateTime` granularity. Pure: the renderer
+ * owns the DOM and focus. No `primitive` export.
  */
 
 export type Granularity = "date" | "time" | "dateTime"

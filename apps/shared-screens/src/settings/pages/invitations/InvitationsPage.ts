@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/invitations` (`web-foldkit/src/page/settings/invitations`, now deleted): the
+ * `/:org/settings/invitations` (`web/src/page/settings/invitations`, now deleted): the
  * workspace's pending email invitations, each revocable, and a way to invite more.
  */
 import { Command, Component, Query, UiSchema } from "@effect/ui"

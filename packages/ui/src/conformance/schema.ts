@@ -77,7 +77,7 @@ export const AriaExpectation = Schema.Struct({ role: Schema.String, name: Schema
 export type AriaExpectation = typeof AriaExpectation.Type
 
 /**
- * Today's Foldkit kit counterpart in the parity gallery (`gallery/specimens.ts`), for the base case:
+ * The base case's counterpart in the parity gallery (`gallery/specimens.ts`):
  * `specimen` is its `data-specimen` id; `target` is what to shoot on the hazel side (`frame` for the
  * whole frame, or a tag key for its first element).
  */

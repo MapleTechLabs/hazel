@@ -2,7 +2,7 @@
  * Notification sounds on the phone: the settings My settings > Notifications edits, kept by the
  * shell (`NotificationSounds`, `Shared/NotificationSounds.swift`, in UserDefaults) so they outlive a
  * relaunch and the shell's foreground push presentation plays by them, and the page's previews.
- * Defaults and codec are the web's (`web-foldkit/src/notification-sound.ts`).
+ * Defaults and codec are the web's (`web/src/notification-sound.ts`).
  */
 import type { SoundSettings } from "@hazel/shared-screens/app/requests"
 import {

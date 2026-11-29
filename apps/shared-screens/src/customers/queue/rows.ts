@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The queue's rows per tab (today's `web-foldkit/src/page/customers/attention/rows.ts`) on W8's
+ * The queue's rows per tab (today's `web/src/page/customers/attention/rows.ts`) on W8's
  * `tableRow`: open signals (PK0's `queueRow`), account groups, the compact rows beside the preview,
  * snoozed and done. Each cell's key names its column in the tab's `columns`.
  */

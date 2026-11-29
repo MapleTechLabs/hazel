@@ -1,5 +1,5 @@
 /**
- * The shell chrome's live queries over `ClientData` (`web-foldkit/src/shell/subscription.ts`): the
+ * The shell chrome's live queries over `ClientData` (`web/src/shell/subscription.ts`): the
  * user's organizations for the switcher, their status for the account card, and the channel a
  * channel settings page is about.
  */

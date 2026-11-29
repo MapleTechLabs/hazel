@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The Needs-attention queue (today's `web-foldkit/src/customers/ui/queue-row.ts`) on W8's `table`:
+ * The Needs-attention queue (today's `web/src/customers/ui/queue-row.ts`) on W8's `table`:
  * rank, account, signal and its reason, evidence, severity, age, assignee. Hovering, focusing or the
  * j/k row shows the inline actions; `current` is the keyboard row.
  */

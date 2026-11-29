@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The Customers area's sidebar beside the nav rail (once `web-foldkit/src/shell/customers-sidebar.ts`):
+ * The Customers area's sidebar beside the nav rail (once `web/src/shell/customers-sidebar.ts`):
  * Overview, Needs attention with the open signals on my accounts, the Support inbox with the issues
  * waiting on a reply that are mine or nobody's, the views in my own order (drag or Alt+Arrow to
  * reorder, the list's tabs follow; hide one but never the last), and the settings pages.

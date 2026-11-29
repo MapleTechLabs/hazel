@@ -1,6 +1,6 @@
 /**
  * The Groups page's live data over the app's `ClientData`: the organization's user groups with who
- * is in each (today's `web-foldkit/src/data/user-groups.ts`), and the people who can join one.
+ * is in each (today's `web/src/data/user-groups.ts`), and the people who can join one.
  */
 import { ClientData } from "@hazel/client-data"
 import type { UserGroup } from "@hazel/domain/models"

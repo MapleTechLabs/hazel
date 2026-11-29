@@ -1,9 +1,9 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Migrating from Slack or Discord (the deleted Foldkit `page/shared/chat-migration`): pick the
- * platform, connect it, pick the server, pick channels and history, go, and the progress step.
- * A parent renders it to start it (keyed by organization), and stops on `Finished` or `Skipped`.
+ * Migrating from Slack or Discord: pick the platform, connect it, pick the server, pick channels and history,
+ * go, and the progress step. A parent renders it to start it (keyed by organization), and stops on `Finished`
+ * or `Skipped`.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ExternalChannelId, OrganizationId, SyncConnectionId } from "@hazel/schema"

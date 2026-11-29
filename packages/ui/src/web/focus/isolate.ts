@@ -24,7 +24,7 @@ const isIOS = (view: Window) => {
 	return /iPhone/i.test(platform) || (/Mac/i.test(platform) && maxTouchPoints > 0)
 }
 
-/** Locks the page's scroll (Foldkit's `Dom.lockScroll`): `overflow: hidden` with the scrollbar's width kept. */
+/** Locks the page's scroll: `overflow: hidden` with the scrollbar's width kept. */
 export const lockScroll = (document: Document): (() => void) => {
 	const existing = scrollLocks.get(document)
 	if (existing !== undefined) existing.count += 1
@@ -112,7 +112,7 @@ const outside = (keep: Element): ReadonlyArray<HTMLElement> => {
 	return found
 }
 
-/** Makes everything outside `keep` inert and hidden from assistive technology (Foldkit's `Dom.inertOthers`). */
+/** Makes everything outside `keep` inert and hidden from assistive technology. */
 export const inertOthers = (keep: Element): (() => void) => {
 	const marked = outside(keep)
 	for (const element of marked) mark(element)

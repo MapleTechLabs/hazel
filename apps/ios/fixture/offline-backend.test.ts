@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { LINK_PREVIEW_URL } from "../../web-foldkit/src/chat/unfurl"
+import { LINK_PREVIEW_URL } from "../../web/src/chat/unfurl"
 import { makeFixtureServer } from "./fixture-socket"
 import { designChannelId, orgId, snapshotFor } from "./snapshot"
 import { makeOfflineFetch } from "./offline-backend"

@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Delete channel (the deleted Foldkit `overlay/modal/delete-channel.ts`, legacy `delete-channel-modal.tsx`):
- * confirm, delete optimistically, and leave the channel's pages for the chat index.
+ * Delete channel: confirm, delete optimistically, and leave the channel's pages for the chat index.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"

@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/auth/desktop?attempt=` (`web-foldkit/src/page/auth/desktop`, now deleted): the desktop app opened
+ * `/auth/desktop?attempt=` (`web/src/page/auth/desktop`, now deleted): the desktop app opened
  * this page to sign in. A signed-in browser confirms the account; Hazel then hands the desktop app its
  * own session through its link.
  */

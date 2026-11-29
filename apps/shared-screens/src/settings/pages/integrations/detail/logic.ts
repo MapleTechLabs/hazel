@@ -1,7 +1,6 @@
 /**
- * The integration page's pure parts (from the deleted Foldkit `page/settings/integrations/detail`):
- * the OAuth callback's copy, the API key and T3 Code field rules, T3 Code's link status, and Maple's
- * regions and links.
+ * The integration page's pure parts: the OAuth callback's copy, the API key and T3 Code field rules, T3
+ * Code's link status, and Maple's regions and links.
  */
 import { T3CodeSharing } from "@hazel/domain/http"
 import { IntegrationConnection } from "@hazel/domain/models"

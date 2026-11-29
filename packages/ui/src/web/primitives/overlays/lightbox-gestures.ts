@@ -3,7 +3,7 @@ import * as M from "./lightbox-math.ts"
 /**
  * `hz:lightbox`'s gestures on its drawn parts (lane A3): the scroll-snap track, zoom and pan, pull to
  * dismiss. Frames are written straight to the elements; the view only hears what changes it. Today's
- * viewer gestures (`apps/web-foldkit/src/chat/viewer/gestures.ts`) on the `data-hz-part` names; they
+ * viewer gestures (`apps/web/src/chat/viewer/gestures.ts`) on the `data-hz-part` names; they
  * follow ramka's React lightbox (MIT, Copyright (c) 2026 Artur Bień): see ./LICENSE-ramka.
  */
 

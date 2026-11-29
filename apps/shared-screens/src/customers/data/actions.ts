@@ -2,7 +2,7 @@
  * The Customers area's optimistic actions: each applies the change to the synced collections at
  * once, runs the `customers.*` RPC, awaits its `customers:<org>` transactionId, and rolls back on
  * failure (`src/core/db/actions.ts` has the pattern). Run them from a Command and settle with
- * `Effect.catchTags` for the RPC's own errors, then `catchCommon` (`docs/foldkit-decisions/s6-errors.md`).
+ * `Effect.catchTags` for the RPC's own errors, then `catchCommon` (`docs/decisions/error-convention.md`).
  *
  * An RPC's optional fields are left out of its payload when not given: the schema takes an
  * optional key as absent, never as `undefined`.

@@ -3,7 +3,7 @@
 /**
  * What the Files and All media pages ask of the platform: save, copy or open a file, and the
  * viewport's breakpoint for the media strip. The host provides `FilesHost` (the web's is
- * `web-foldkit/src/root/files-host.ts`); both pages run `RunFileAction` and map its outcome.
+ * `web/src/root/files-host.ts`); both pages run `RunFileAction` and map its outcome.
  */
 import { Command } from "@effect/ui"
 import type { MenuGroups } from "@hazel/ui/vocabulary/content"

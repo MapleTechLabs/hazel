@@ -1,5 +1,5 @@
 /**
- * What a source shows, as data (today's `web-foldkit/.../settings/sources/{model,parts}.ts`): its
+ * What a source shows, as data (today's `web/.../settings/sources/{model,parts}.ts`): its
  * state, its record counts, the copy for a failed sync or connect. No views.
  */
 import type * as Customers from "@hazel/domain/customers"

@@ -1,6 +1,6 @@
 /**
  * Markdown to and from the composer's document (W12b), ported from
- * `apps/web-foldkit/src/editor/markdown.ts`: the same grammar and output. Mentions are
+ * `apps/web/src/editor/markdown.ts`: the same grammar and output. Mentions are
  * `@[userId:id]`, `@[group:id]` or `@[directive:id]`; custom emoji `![custom-emoji:name](url)`.
  */
 import type { Node as ProseMirrorNode } from "prosemirror-model"

@@ -1,8 +1,8 @@
 /**
- * The Support inbox's state as data (the deleted Foldkit `page/customers/inbox/model.ts`,
- * `docs/customers/issues.md`): every support issue across the linked channels, the sibling of Needs
- * attention. Replies happen in chat; the inbox triages (assign, status, priority) and opens the
- * thread. Conversations filed as not support sit under Filtered, out of every other tab.
+ * The Support inbox's state as data (`docs/customers/issues.md`): every support issue across the linked
+ * channels, the sibling of Needs attention. Replies happen in chat; the inbox triages (assign, status,
+ * priority) and opens the thread. Conversations filed as not support sit under Filtered, out of every other
+ * tab.
  */
 import * as Customers from "@hazel/domain/customers"
 import { CustomerAccountId, type CustomerIssueId, type UserId } from "@hazel/schema"

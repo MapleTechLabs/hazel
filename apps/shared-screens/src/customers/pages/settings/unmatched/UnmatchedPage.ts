@@ -1,11 +1,10 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/customers/settings/sources/unmatched`, Unmatched records (the deleted Foldkit
- * `page/customers/settings/unmatched`): source records no account claims, by source tab and grouped
- * by source and kind, each linked to its suggestion or a searched account, made into an account, or
- * ignored (once, or by a pattern for every future sync); bulk link and ignore; the ignore rules.
- * Records are RPC pages, not synced: actions take a row off at once and put it back on failure.
+ * `/:org/customers/settings/sources/unmatched`, Unmatched records: source records no account claims, by
+ * source tab and grouped by source and kind, each linked to its suggestion or a searched account, made into
+ * an account, or ignored (once, or by a pattern for every future sync); bulk link and ignore; the ignore
+ * rules. Records are RPC pages, not synced: actions take a row off at once and put it back on failure.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

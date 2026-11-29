@@ -1,4 +1,4 @@
-/** URL detection and classification for message embeds. Framework-free so the Foldkit app shares it. */
+/** URL detection and classification for message embeds. Framework-free, so any host can share it. */
 
 /**
  * The URLs a message's text links to: `https://…`, `www.…`, and bare domains (`hazel.sh/docs`).

@@ -66,7 +66,7 @@ const results = [
 	await eventually("web app serves /.well-known/hazel.json for this install", async () => {
 		const response = await get(`${app}/.well-known/hazel.json`)
 		if (!response.ok) return `HTTP ${response.status}`
-		// The fields the native apps require (`DiscoveryDocument`, apps/web-foldkit/src/core/config/server.ts).
+		// The fields the native apps require (`DiscoveryDocument`, apps/web/src/core/config/server.ts).
 		const body = (await response.json()) as { app?: unknown; api?: unknown }
 		const host = (value: unknown) =>
 			typeof value === "string" && URL.canParse(value) ? new URL(value).host : undefined

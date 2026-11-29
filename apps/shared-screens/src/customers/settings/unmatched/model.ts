@@ -1,8 +1,7 @@
 /**
- * The unmatched records resolver's state as data (the deleted Foldkit
- * `page/customers/settings/unmatched/model.ts`, `docs/customers/spec.md`, Data sources › Unmatched):
- * source records no account claims, grouped by source, linked to a suggested or searched account,
- * made into an account, or ignored (once, or by a pattern for every future sync).
+ * The unmatched records resolver's state as data (`docs/customers/spec.md`, Data sources › Unmatched): source
+ * records no account claims, grouped by source, linked to a suggested or searched account, made into an
+ * account, or ignored (once, or by a pattern for every future sync).
  */
 import * as Customers from "@hazel/domain/customers"
 import { CustomerAccountId, CustomerIgnoreRuleId, CustomerUnmatchedRecordId } from "@hazel/schema"

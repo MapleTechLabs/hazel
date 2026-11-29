@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Create section (the deleted Foldkit `overlay/modal/create-section.ts`, legacy `create-section-modal.tsx`):
- * a name of two characters or more, created optimistically in the organization.
+ * Create section: a name of two characters or more, created optimistically in the organization.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { OrganizationId } from "@hazel/schema"

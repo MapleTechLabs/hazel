@@ -26,7 +26,7 @@ targets:
               type: folder
               buildPhase: resources
             # The web's notification sounds, as `sounds/` (`NotificationSounds`).
-            - path: ../web-foldkit/public/sounds
+            - path: ../web/public/sounds
               type: folder
               buildPhase: resources
             # The web's own icons (`scripts/export-icons.ts`) and Inter (`scripts/fonts.py`).

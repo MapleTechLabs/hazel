@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * A signal's evidence by its `_tag` (today's `web-foldkit/src/customers/ui/evidence.ts`): the queue
+ * A signal's evidence by its `_tag` (today's `web/src/customers/ui/evidence.ts`): the queue
  * row's mini-viz (`evidenceViz`) and the side panel's facts with a chart (`evidenceDetail`).
  */
 import {

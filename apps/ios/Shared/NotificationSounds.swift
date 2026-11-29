@@ -3,7 +3,7 @@ import os
 import UserNotifications
 
 /// The notification sound settings (My settings > Notifications, `script/sounds.ts`), as the web
-/// keeps them (`web-foldkit/src/notification-sound.ts`): on, volume 0...1, which sound, and the
+/// keeps them (`web/src/notification-sound.ts`): on, volume 0...1, which sound, and the
 /// least time between two sounds.
 struct SoundSettings: Codable, Equatable, Sendable {
     var enabled: Bool
@@ -17,7 +17,7 @@ struct SoundSettings: Codable, Equatable, Sendable {
 /// The app's notification sounds: the settings the script keeps here (UserDefaults, so they outlive
 /// a relaunch and are read without the script), the sound a push shown in the app plays by them
 /// (`PushCenter`'s foreground presentation), and the settings page's previews. The sounds are the
-/// web's own (`web-foldkit/public/sounds`, bundled as `sounds/`), played in the ambient session so
+/// web's own (`web/public/sounds`, bundled as `sounds/`), played in the ambient session so
 /// the user's music keeps playing and the ring/silent switch mutes them.
 @MainActor
 enum NotificationSounds {

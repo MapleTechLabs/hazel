@@ -23,7 +23,7 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
 8. Motion (2026-11-26): C3 gains a motion layer (`MOTION.md`): named keyframes and motions as tokens,
    `recipe.motion` uses per trigger (enter, exit, counts, pop, loop), transition curves, and Reduce
    Motion as today's instant rule. Codegen writes the web CSS and `HazelTheme.Motion`; renderers only
-   mark when (`src/web/motion.ts`). (It was checked against the Foldkit kit's motion until the kit left the repo.)
+   mark when (`src/web/motion.ts`).
 9. Phase 4 contract wave (proposed 2026-11-27, awaiting the user): the patterns the remaining web
    pages need (`docs/hazel-ui-phase4.md`, "Pattern gaps"), written into `spec.ts`, `options.ts`,
    `content.ts` and `src/style/schema.ts` with declared recipes, stubs and `pending` fixtures. 19 new
@@ -268,7 +268,7 @@ compile to. Structured props (`row`, `blocks`, `entries`, `reactions`, `attachme
 `status`, `badges`, `reply`, `files`, `embeds`, `thread` (with an optional `name`), `actions`. Rich text runs and blocks stay
 compact tuples. `MenuEntry.entries` is a one-level submenu.
 
-Extensions: `GifPicker` (`src/extensions/GifPicker.ts`, web only, lane A3); `HtmlRender` (`src/extensions/HtmlRender.ts`, web only, lane PC6: a bot's sandboxed page from a signed URL, drawn by the app in `apps/web-foldkit/src/chat/html-render-extension.ts` because it speaks the domain's frame protocol); `BrandPanel`
+Extensions: `GifPicker` (`src/extensions/GifPicker.ts`, web only, lane A3); `HtmlRender` (`src/extensions/HtmlRender.ts`, web only, lane PC6: a bot's sandboxed page from a signed URL, drawn by the app in `apps/web/src/chat/html-render-extension.ts` because it speaks the domain's frame protocol); `BrandPanel`
 (`src/extensions/BrandPanel.ts`, web only, lane PA1: the auth frame's picture, logo and tagline in
 `screen`'s `aside`). Services (interfaces in
 Extensions: `GifPicker` (`src/extensions/GifPicker.ts`, web only, lane A3); G3 gave it the screen's

@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The inbox's notification list (Mentions and All, `web-foldkit/src/page/notifications/inbox`) as a
+ * The inbox's notification list (Mentions and All, `web/src/page/notifications/inbox`) as a
  * shared `hazel` screen over `@hazel/client-data`. The host provides `ClientData`, `HazelRpc` (the
  * mark-read RPC) and `RequestActivityNavigation`; the tab comes in as props, then as `ChangedTab`.
  */

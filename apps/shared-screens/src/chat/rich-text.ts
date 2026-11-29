@@ -1,6 +1,6 @@
 /**
  * A message's markdown as `richText` blocks (`content.ts`), the subset today's viewer draws
- * (`web-foldkit/src/chat/markdown`): paragraphs, fenced code, list items, quotes; mentions, links,
+ * (`web/src/chat/markdown`): paragraphs, fenced code, list items, quotes; mentions, links,
  * inline code, bold, italic and strikethrough. Marks do not nest: the outermost one wins.
  */
 import { BlockKind, type Block, type Run, RunKind } from "@hazel/ui/vocabulary/content"

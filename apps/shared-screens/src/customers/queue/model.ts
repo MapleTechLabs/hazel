@@ -1,6 +1,6 @@
 /**
  * The ranked signal queue (`docs/customers/spec.md` §2): tabs, filters, sort, grouping and what each
- * shows, as pure functions over the live rows (today's `web-foldkit/src/page/customers/attention/model.ts`).
+ * shows, as pure functions over the live rows (today's `web/src/page/customers/attention/model.ts`).
  * Needs attention draws it; the Support inbox (PK3) builds on the same pieces.
  */
 import * as Customers from "@hazel/domain/customers"

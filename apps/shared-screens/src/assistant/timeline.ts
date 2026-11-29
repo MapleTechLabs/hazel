@@ -1,5 +1,5 @@
 /**
- * The assistant panel's rows and how its thread reads (`web-foldkit/src/assistant/timeline.ts`, now
+ * The assistant panel's rows and how its thread reads (`web/src/assistant/timeline.ts`, now
  * deleted): items in order, the agent's tool calls between replies folded into a work log, its
  * thinking left where it happened.
  */

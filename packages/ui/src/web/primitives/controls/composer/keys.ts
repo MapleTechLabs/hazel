@@ -1,5 +1,5 @@
 /**
- * The composer editor's keys and typed text (W12b), ported from `apps/web-foldkit/src/editor/behavior.ts`
+ * The composer editor's keys and typed text (W12b), ported from `apps/web/src/editor/behavior.ts`
  * in the same order: block autoformat, trigger opening, formatting shortcuts, Enter and Shift+Enter.
  */
 import { joinBackward, joinForward } from "prosemirror-commands"

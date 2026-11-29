@@ -1,10 +1,9 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/customers/inbox`, the Support inbox (the deleted Foldkit `page/customers/inbox`): one row
- * per support issue across the linked channels, by tab (open, on hold, closed, filtered), filtered
- * and searched; the selected row's triage actions (assign, status, priority, not support, open in
- * chat) on the keyboard too. Replies happen in chat.
+ * `/:org/customers/inbox`, the Support inbox: one row per support issue across the linked channels, by tab
+ * (open, on hold, closed, filtered), filtered and searched; the selected row's triage actions (assign,
+ * status, priority, not support, open in chat) on the keyboard too. Replies happen in chat.
  */
 import { Command, Component, Renderer, Subscription, UiSchema } from "@effect/ui"
 import * as Customers from "@hazel/domain/customers"

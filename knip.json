@@ -59,7 +59,7 @@
 			// Raycast provides React to extensions at runtime.
 			"ignoreDependencies": ["react"]
 		},
-		"apps/web-foldkit": {
+		"apps/web": {
 			// `src/parity/pages/*.ts`: the parity harness's registry, loaded by `compare-pages.ts` from disk.
 			"entry": ["alchemy.run.ts", "public/sw.js", "scripts/*.ts", "src/parity/pages/*.ts"]
 		},

@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings` (`web-foldkit/src/page/settings/general`, now deleted): the workspace's name,
+ * `/:org/settings` (`web/src/page/settings/general`, now deleted): the workspace's name,
  * logo and URL, its public invite link, data exports (owners and admins) and the danger zone.
  */
 import { Component, Subscription } from "@effect/ui"

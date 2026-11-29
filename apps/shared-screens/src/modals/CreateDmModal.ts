@@ -1,8 +1,8 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Start a conversation (the deleted Foldkit `overlay/modal/create-dm*.ts`, legacy `create-dm-modal.tsx`): pick
- * one or more people; an existing DM with exactly them opens, else one is created and opened.
+ * Start a conversation: pick one or more people; an existing DM with exactly them opens, else one is created
+ * and opened.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"

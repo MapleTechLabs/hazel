@@ -6,11 +6,11 @@ import type { InlineConfig, Plugin } from "vite"
 
 /**
  * The gallery's dev server, with the app's Tailwind, fonts and images resolved from
- * `apps/web-foldkit`, so `@hazel/ui` declares none of them as a dependency.
+ * `apps/web`, so `@hazel/ui` declares none of them as a dependency.
  */
-const webFoldkit = resolve(import.meta.dirname, "../../../../apps/web-foldkit")
-const fromWeb = createRequire(resolve(webFoldkit, "package.json"))
-const packageDir = (name: string) => realpathSync(resolve(webFoldkit, "node_modules", name))
+const webApp = resolve(import.meta.dirname, "../../../../apps/web")
+const fromWeb = createRequire(resolve(webApp, "package.json"))
+const packageDir = (name: string) => realpathSync(resolve(webApp, "node_modules", name))
 
 const tailwind: () => Array<Plugin> = (await import(pathToFileURL(fromWeb.resolve("@tailwindcss/vite")).href))
 	.default
@@ -22,13 +22,13 @@ export const galleryConfig = (): InlineConfig => ({
 	plugins: [tailwind()],
 	resolve: {
 		alias: [
-			{ find: "~", replacement: resolve(webFoldkit, "src/core") },
+			{ find: "~", replacement: resolve(webApp, "src/core") },
 			{ find: "@fontsource/inter", replacement: packageDir("@fontsource/inter") },
 		],
 	},
 	define: { __APP_VERSION__: JSON.stringify("gallery") },
 	// The app's own images (`/images/...`), as kit specimens reference them.
-	publicDir: resolve(webFoldkit, "public"),
+	publicDir: resolve(webApp, "public"),
 	// One address family: on `localhost` a parallel run on [::1] shadows this one's 127.0.0.1 port.
 	server: {
 		host: "127.0.0.1",

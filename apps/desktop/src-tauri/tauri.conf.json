@@ -18,7 +18,7 @@
 		}
 	},
 	"build": {
-		"frontendDist": "../../web-foldkit/dist",
+		"frontendDist": "../../web/dist",
 		"devUrl": "http://localhost:3100",
 		"beforeBuildCommand": "bun run build:web"
 	},

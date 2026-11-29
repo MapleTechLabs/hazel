@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Send feedback (the deleted Foldkit `overlay/modal/feedback.ts`, legacy `feedback-modal.tsx`). Legacy
- * submits to posthog only, which is skipped: a valid message closes with the thank-you toast.
+ * Send feedback. Nothing is submitted yet: a valid message closes with the thank-you toast.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"

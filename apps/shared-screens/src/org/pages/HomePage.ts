@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org` (`web-foldkit/src/page/home`, now deleted): the organization's member directory, searched
+ * `/:org` (`web/src/page/home`, now deleted): the organization's member directory, searched
  * by name or email, each member with Message and a menu (Message, View profile, Copy email).
  */
 import { Command, Subscription, UiSchema } from "@effect/ui"

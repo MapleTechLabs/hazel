@@ -5,7 +5,7 @@
  * those with unread notifications (mentions, DMs), then those with unread messages. Opening one then
  * finds its messages already in (in the collections and the local cache), instead of waking its
  * object and loading its snapshot after the tap. The web gets the same from hovering a link
- * (`web-foldkit/src/core/db/channel-prefetch.ts`); a phone has no hover.
+ * (`web/src/core/db/channel-prefetch.ts`); a phone has no hover.
  */
 import { ClientData } from "@hazel/client-data"
 import { ChannelId, type OrganizationId, type UserId } from "@hazel/schema"

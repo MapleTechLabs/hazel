@@ -1,5 +1,5 @@
 /**
- * Organization email invitations (`invitation.create`, as `web-foldkit/src/data/invitations.ts`): one
+ * Organization email invitations (`invitation.create`, as `web/src/data/invitations.ts`): one
  * call per role; an address the schema refuses or the server skips counts as a failure.
  */
 import { HazelRpc } from "@hazel/client-data"

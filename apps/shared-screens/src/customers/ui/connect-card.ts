@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * A data source card (today's `web-foldkit/src/customers/ui/connect-card.ts`): what the source
+ * A data source card (today's `web/src/customers/ui/connect-card.ts`): what the source
  * brings, then its state: not connected, syncing with progress, connected, or failing with the way out.
  */
 import type { CustomerProvider } from "@hazel/domain/customers"

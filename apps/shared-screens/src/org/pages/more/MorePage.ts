@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/more` (`web-foldkit/src/page/more`, now deleted), a phone's More tab as Slack's: who you
+ * `/:org/more` (`web/src/page/more`, now deleted), a phone's More tab as Slack's: who you
  * are at the top, then the workspace's other sections and your own settings, each a row that opens
  * its page. Every row is a link, so the page sends nothing.
  */

@@ -3,7 +3,7 @@
 /**
  * What the composer asks of the app that mounts it: the channel page's requests (reply, edit, focus,
  * typing from outside the field), the files it holds and uploads, the bot command endpoint, and the
- * drafts kept per channel. The web's implementations are `web-foldkit/src/root/composer.ts`.
+ * drafts kept per channel. The web's implementations are `web/src/root/composer.ts`.
  */
 import { AttachmentId, BotId, ChannelId, MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { Context, Effect, Layer, PubSub, Schema, Stream } from "effect"

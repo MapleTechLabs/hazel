@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The chat's GIF picker (today's `web-foldkit/src/gif-picker/`): the `GifPicker` extension (web only)
+ * The chat's GIF picker (today's `web/src/gif-picker/`): the `GifPicker` extension (web only)
  * over the provider's queries (KLIPY on the web, implemented by the host). The screen owns the search:
  * trending and the category chips on open, the typed text or a chip's query, a page more when the
  * list nears its end, and a retry after a failure. The parent owns `open`; a pick reports `Picked`.

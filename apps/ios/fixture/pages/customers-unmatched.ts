@@ -1,4 +1,4 @@
-import { ACCOUNTS_BY_KEY } from "../../../web-foldkit/src/test/fixtures/customers"
+import { ACCOUNTS_BY_KEY } from "../../../web/src/test/fixtures/customers"
 import { customersRpcs, seedCustomers } from "../customers-seed"
 import type { PageFixture } from "../page-fixture"
 import { adaUserId } from "../snapshot"

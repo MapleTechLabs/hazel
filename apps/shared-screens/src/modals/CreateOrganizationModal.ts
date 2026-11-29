@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Create a server (the deleted Foldkit `overlay/modal/create-organization.ts`, legacy
- * `create-organization-modal.tsx`): a name and a URL slug, then the new server opens.
+ * Create a server: a name and a URL slug, then the new server opens.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

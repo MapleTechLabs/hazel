@@ -1,5 +1,5 @@
 /**
- * The account menu and the org switcher as data (`web-foldkit/src/shell/menus.ts`, now deleted):
+ * The account menu and the org switcher as data (`web/src/shell/menus.ts`, now deleted):
  * their entries, and what choosing one asks the app for.
  */
 import type { Content } from "@hazel/ui/vocabulary/index"

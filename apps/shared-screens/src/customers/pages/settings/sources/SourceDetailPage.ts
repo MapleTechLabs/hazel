@@ -1,10 +1,9 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/customers/settings/sources/:provider`, one data source (the deleted Foldkit
- * `page/customers/settings/sources`): its state and sync now, the sync history, the provider settings
- * and usage units, who may impersonate, the field mapping, the connection with its webhook and keys,
- * and the way out. Connecting opens the app's `CustomerSourceConnect` modal.
+ * `/:org/customers/settings/sources/:provider`, one data source: its state and sync now, the sync history,
+ * the provider settings and usage units, who may impersonate, the field mapping, the connection with its
+ * webhook and keys, and the way out. Connecting opens the app's `CustomerSourceConnect` modal.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"

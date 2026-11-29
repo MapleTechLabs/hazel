@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/integrations/installed` (`web-foldkit/src/page/settings/integrations/installed`,
+ * `/:org/settings/integrations/installed` (`web/src/page/settings/integrations/installed`,
  * now deleted): the bots installed in the workspace, each uninstalled after a confirm on its card;
  * "Install by ID" opens its modal. An integration's own bot (Maple) is managed on its page instead.
  */

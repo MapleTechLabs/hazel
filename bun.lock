@@ -209,8 +209,8 @@
         "happy-dom": "^20.0.0",
       },
     },
-    "apps/web-foldkit": {
-      "name": "web-foldkit",
+    "apps/web": {
+      "name": "web",
       "dependencies": {
         "@effect/platform-browser": "catalog:effect",
         "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@4d6d7ec",
@@ -2955,7 +2955,7 @@
 
     "walk-up-path": ["walk-up-path@4.0.0", "", {}, "sha512-3hu+tD8YzSLGuFYtPRb48vdhKMi0KQV5sn+uWr8+7dMEq/2G/dtLrdDinkLjqq5TIbIBjYJ4Ax/n3YiaW7QM8A=="],
 
-    "web-foldkit": ["web-foldkit@workspace:apps/web-foldkit"],
+    "web": ["web@workspace:apps/web"],
 
     "webidl-conversions": ["webidl-conversions@8.0.1", "", {}, "sha512-BMhLD/Sw+GbJC21C/UgyaZX41nPt8bUTg+jWyDeg7e7YN4xOM05YPSIXceACnXVtqyEw/LMClUQMtMZ+PGGpqQ=="],
 

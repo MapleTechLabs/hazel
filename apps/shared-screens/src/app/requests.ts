@@ -2,7 +2,7 @@
 // @effect-diagnostics experimentalApiUsage:off
 /**
  * What a page asks the app for, one Command each (today's `PageOutMessage`,
- * `web-foldkit/src/page/out-message.ts`). Each is silent to the page: the host decides what it
+ * `web/src/page/out-message.ts`). Each is silent to the page: the host decides what it
  * means, through the `send` it gives `appRequestsLayer`.
  */
 import { Command, Component, UiSchema } from "@effect/ui"

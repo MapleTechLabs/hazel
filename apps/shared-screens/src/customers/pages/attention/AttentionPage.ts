@@ -1,10 +1,10 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/customers/attention`, Needs attention (the deleted Foldkit `page/customers/attention`): the
- * ranked signal queue by tab (open, snoozed, done), filtered, sorted and grouped, a preview of the
- * selected signal beside it, and the row actions (assign, snooze, mute, mark done, reopen) on the
- * keyboard too. The done and pick-date dialogs open through the app's modal layer.
+ * `/:org/customers/attention`, Needs attention: the ranked signal queue by tab (open, snoozed, done),
+ * filtered, sorted and grouped, a preview of the selected signal beside it, and the row actions (assign,
+ * snooze, mute, mark done, reopen) on the keyboard too. The done and pick-date dialogs open through the app's
+ * modal layer.
  */
 import { Command, Component, Renderer, Subscription, UiSchema } from "@effect/ui"
 import { Clipboard } from "@hazel/client-data/platform"

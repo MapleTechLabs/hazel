@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The AI assistant panel (`web-foldkit/src/assistant`, now deleted): a member talks to an agent on
+ * The AI assistant panel (`web/src/assistant`, now deleted): a member talks to an agent on
  * their own T3 Code about the page they are on. The root owns whether it is open and its column;
  * this draws the header, the thread (messages, thinking, work logs, questions) and the composer.
  */

@@ -1,5 +1,5 @@
 {
-	"about": "hz:message with an author, the time and one paragraph (today's Foldkit row, its kit counterpart, is deleted with the channel page).",
+	"about": "hz:message with an author, the time and one paragraph.",
 	"root": {
 		"tag": "message",
 		"props": {

@@ -2,7 +2,7 @@
 // @effect-diagnostics experimentalApiUsage:off
 /**
  * The chat index's data and rows, shared by `/:org/chat` and `/:org/chat/dms` (today's
- * `web-foldkit/src/page/chat-index/{group,cards}.ts`): the user's visible channels split by type,
+ * `web/src/page/chat-index/{group,cards}.ts`): the user's visible channels split by type,
  * and one card per channel or DM.
  */
 import { ChannelId, OrganizationId, UserId } from "@hazel/schema"

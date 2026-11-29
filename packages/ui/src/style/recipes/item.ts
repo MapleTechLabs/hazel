@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * A sidebar row: `sidebarItem` + `sidebarLabel` (`apps/web-foldkit/src/ui/sidebar.ts`), the channel
+ * A sidebar row: `sidebarItem` + `sidebarLabel` (`apps/web/src/ui/sidebar.ts`), the channel
  * row's emphasized label and its active link (`CHANNEL_ACTIVE`, `shell/channels-sidebar/items.ts`).
  * The host builds `control` (the link or button that is the row's box) with `content` (the renderer's
  * children, so its slots), `title`, `subtitle`, `badge` and `shortcut` inside it. Slot order, the

@@ -1,5 +1,5 @@
 /**
- * The channel composer's data and pure rules (today's `web-foldkit/src/composer/{draft,options}.ts`):
+ * The channel composer's data and pure rules (today's `web/src/composer/{draft,options}.ts`):
  * what Send does (a message, a reply or an edit), the upload queue, the `@ / :` suggestions and what
  * a picked one writes into the text. No effects here; `ChannelComposer.ts` runs them.
  */

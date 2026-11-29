@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Delete message (the deleted Foldkit `overlay/modal/delete-message.ts`, legacy `delete-message-modal.tsx`):
- * confirming closes at once; the optimistic delete runs on, and a failure still toasts.
+ * Delete message: confirming closes at once; the optimistic delete runs on, and a failure still toasts.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { MessageId } from "@hazel/schema"
