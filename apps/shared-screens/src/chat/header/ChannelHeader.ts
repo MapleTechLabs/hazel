@@ -181,6 +181,13 @@ export class FollowThread extends Command.Service<FollowThread>()("hazel/chat/he
 	)
 }
 
+/** The header's title: the channel's name, or who a DM is with. Empty until the channel syncs. */
+const titleOf = (model: ChannelHeaderModel, userId: UserId): string => {
+	const { channel } = model
+	if (channel === null) return ""
+	return isDmType(channel.type) ? dmTitleOf(othersOf(model.members ?? [], userId)) : channel.name
+}
+
 /** The Voice menu: one entry per provider while the two are compared. */
 const VOICE_ENTRIES = [
 	{
@@ -282,7 +289,13 @@ export const ChannelHeader = Hazel.component({
 		FailedFollowThread: ($) => $.run(toast("error", "Couldn't follow the thread")),
 		SelectedVoiceEntry: ($, { id }) =>
 			id === "livekit" || id === "realtimekit"
-				? $.run(JoinVoice.make({ channelId: $.props.channelId, provider: id }))
+				? $.run(
+						JoinVoice.make({
+							channelId: $.props.channelId,
+							provider: id,
+							name: titleOf($.model, $.props.userId),
+						}),
+					)
 				: $.model,
 	},
 	subscriptions: ({ props, model }) => {
@@ -343,7 +356,7 @@ export const ChannelHeader = Hazel.component({
 		const isDm = channel !== null && isDmType(channel.type)
 		const others = othersOf(members, props.userId)
 
-		const title = channel === null ? "" : isDm ? dmTitleOf(others) : channel.name
+		const title = titleOf(model, props.userId)
 		// HAZEL-GAP(p4-screen-leading, p4-screen-chat-header): today's title leads with the channel icon (with its customer
 		// and sync marks) or a DM partner's avatar and presence; a thread has its mark (`titleIcon`).
 		// A thread's parent leads its title on the one row, `# general › Thread` (the phone's back is it).

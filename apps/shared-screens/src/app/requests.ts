@@ -88,8 +88,11 @@ const fields = {
 	RefreshCurrentUser: { toast: Schema.optionalKey(AppToast) },
 	CheckForUpdate: {},
 	InstallUpdate: {},
-	/** Join `channelId`'s voice call on `provider`; a host without voice says so. */
-	JoinVoice: { channelId: ChannelId, provider: VoiceProvider },
+	/**
+	 * Join `channelId`'s voice call on `provider`; a host without voice says so. `name` is what the
+	 * host calls the call while it runs: the channel's title as its header shows it.
+	 */
+	JoinVoice: { channelId: ChannelId, provider: VoiceProvider, name: Schema.String },
 } as const
 
 /** Every request, as the host receives it. */

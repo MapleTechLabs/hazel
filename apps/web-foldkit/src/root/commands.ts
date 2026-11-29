@@ -27,6 +27,7 @@ import { HazelRpc } from "../rpc"
 import type { CurrentUser } from "../session"
 import { applyTheme, ResolvedTheme, saveThemePreference, ThemeCustomization, ThemePreference } from "../theme"
 import { publish } from "./bus"
+import { voiceCallLayer } from "../voice/VoiceCall"
 import { AppMessage } from "./message"
 
 /** How long the app waits before asking again after the API did not answer. */
@@ -265,7 +266,10 @@ export class CreateDm extends Command.Service<CreateDm>()("shell/CreateDm", {
 /** Native pages' requests, each sent on the bus to the shell's `ReceivedAppRequest`. */
 const appRequests = appRequestsLayer((request) => publish({ _tag: "AppRequest", request }))
 
-/** The Layers the shell's Commands and native pages need, on the app's RPC and auth clients. */
+/**
+ * The Layers the shell's Commands and native pages need, on the app's RPC and auth clients. The voice
+ * call's are here too: it wraps the shell (`app.ts`), so it takes them from the root like the shell.
+ */
 export const commandsLayer = Layer.mergeAll(
 	CheckSession.layer,
 	SignOut.layer,
@@ -276,4 +280,5 @@ export const commandsLayer = Layer.mergeAll(
 	SendPresenceUpdate.layer,
 	SendHeartbeat.layer,
 	appRequests,
+	voiceCallLayer,
 )

@@ -1,12 +1,15 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The web's voice call: the bar over the app while a call runs, and the call itself. It lives in
- * the root (`root/app.ts`), so moving between channels keeps the call.
+ * The web's voice call. It draws nothing: the root (`root/app.ts`) wraps the shell in it, so the call
+ * outlives every route, and what shows the call reads it from wherever it sits: the sidebar's panel
+ * and a phone's bar (`VoicePanel.ts`), the call view (`VoiceStage.ts`). They send it what was pressed.
  *
  * A channel header's Voice menu sends `JoinVoice` (`shared-screens/src/app/requests.ts`); this reads
  * it off the bus, asks `voice.join` for the provider's credentials and runs `engine.session` while
- * the call lasts. Joining again (another channel, or the other provider) replaces the call.
+ * the call lasts. Joining again (another channel, or the other provider) replaces the call and keeps
+ * the mic, deafen and volume choices. What the running session is asked goes out on the bus
+ * (`VoiceControl`): its adapter lives inside the session's stream, where no Command can reach it.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
@@ -20,24 +23,59 @@ import { ChannelId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { eventsOf, publish } from "../root/bus"
-import { session, VoiceEvent, VoicePeer } from "./engine"
+import { AppRoute, hrefOf } from "../route"
+import { playCue, VoiceCue } from "./cues"
+import { VoiceEngine } from "./engine"
+import {
+	MAX_PEER_VOLUME,
+	VoiceControl,
+	VoiceEvent,
+	VoicePeer,
+	VoiceQuality,
+	type VoiceStart,
+	VoiceStats,
+} from "./protocol"
 
-const PROVIDER_LABEL = { livekit: "LiveKit", realtimekit: "RealtimeKit" } as const satisfies Record<
+export const PROVIDER_LABEL = { livekit: "LiveKit", realtimekit: "RealtimeKit" } as const satisfies Record<
 	VoiceProvider,
 	string
 >
+
+/** The provider a call is not on: where "Switch provider" takes it. */
+export const otherProvider = (provider: VoiceProvider): VoiceProvider =>
+	Match.value(provider).pipe(
+		Match.when("livekit", () => "realtimekit" as const),
+		Match.when("realtimekit", () => "livekit" as const),
+		Match.exhaustive,
+	)
 
 /** Why a join failed, for its toast. */
 const JoinFailure = Schema.Literals(["NotConfigured", "Unauthorized", "Provider", "Media"])
 type JoinFailure = typeof JoinFailure.Type
 
+/** How one peer plays here: `volume` 0 to `MAX_PEER_VOLUME`, and silenced without losing it. */
+export const PeerSetting = Schema.Struct({ volume: Schema.Finite, isMuted: Schema.Boolean })
+export type PeerSetting = typeof PeerSetting.Type
+
+const DEFAULT_PEER_SETTING: PeerSetting = { volume: 1, isMuted: false }
+
 export const VoiceCallMessage = UiSchema.TaggedEnum({
-	RequestedJoin: { channelId: ChannelId, provider: VoiceProvider },
+	RequestedJoin: { channelId: ChannelId, provider: VoiceProvider, name: Schema.String },
 	SucceededCredentials: { session: Schema.Finite, credentials: VoiceCredentialsSchema },
 	FailedJoin: { session: Schema.Finite, reason: JoinFailure, detail: Schema.String },
 	ReceivedEvent: { session: Schema.Finite, event: VoiceEvent },
 	PressedMute: {},
+	PressedDeafen: {},
 	PressedLeave: {},
+	PressedSwitchProvider: {},
+	OpenedStage: {},
+	ClosedStage: {},
+	ChangedPeerVolume: { peerId: Schema.String, volume: Schema.Finite },
+	ToggledPeerMute: { peerId: Schema.String },
+	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
+	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
+	/** Whether anything showing the call wants its connection read (`shares.collects`). */
+	ChangedDemand: { stats: Schema.Boolean },
 })
 export type VoiceCallMessage = typeof VoiceCallMessage.Type
 
@@ -45,17 +83,63 @@ const Call = Schema.Struct({
 	/** Bumped by every join, so answers and events of a replaced call are dropped. */
 	session: Schema.Finite,
 	channelId: ChannelId,
+	/** The channel's title when the call was joined, and its page. */
+	name: Schema.String,
+	href: Schema.String,
 	provider: VoiceProvider,
 	phase: Schema.Literals(["Joining", "Connected", "Reconnecting"]),
 	/** Null until `voice.join` answers; then the session runs. */
 	credentials: Schema.NullOr(VoiceCredentialsSchema),
-	isMuted: Schema.Boolean,
+	quality: VoiceQuality,
 	peers: Schema.Array(VoicePeer),
+	/** The last reading while someone watches the connection; null otherwise. */
+	stats: Schema.NullOr(VoiceStats),
 })
-type Call = typeof Call.Type
+export type Call = typeof Call.Type
 
-export const VoiceCallModel = Schema.Struct({ call: Schema.NullOr(Call), sessions: Schema.Finite })
+export const VoiceCallModel = Schema.Struct({
+	call: Schema.NullOr(Call),
+	sessions: Schema.Finite,
+	/** The user's mic switch. The mic is also off while deafened, whatever this says. */
+	isMuted: Schema.Boolean,
+	isDeafened: Schema.Boolean,
+	isStageOpen: Schema.Boolean,
+	/** By user id, which both providers use as the peer's id, so a choice survives a provider switch. */
+	peerSettings: Schema.Record(Schema.String, PeerSetting),
+	/** Null is the system's default device. */
+	inputId: Schema.NullOr(Schema.String),
+	outputId: Schema.NullOr(Schema.String),
+	/** A reader has the connection's numbers on screen. */
+	wantsStats: Schema.Boolean,
+})
 export type VoiceCallModel = typeof VoiceCallModel.Type
+
+/** What the call's readers see. */
+export const VoiceCallShared = Schema.Struct({
+	call: Schema.NullOr(Call),
+	isMuted: Schema.Boolean,
+	isDeafened: Schema.Boolean,
+	isStageOpen: Schema.Boolean,
+	peerSettings: Schema.Record(Schema.String, PeerSetting),
+	inputId: Schema.NullOr(Schema.String),
+	outputId: Schema.NullOr(Schema.String),
+})
+export type VoiceCallShared = typeof VoiceCallShared.Type
+
+/** What a reader tells the call: whether it shows the connection's numbers. */
+export const VoiceCallReport = Schema.Struct({ stats: Schema.Boolean })
+
+export const settingOf = (settings: Readonly<Record<string, PeerSetting>>, peerId: string): PeerSetting =>
+	settings[peerId] ?? DEFAULT_PEER_SETTING
+
+/** What a peer's setting plays at: nothing while silenced. */
+const playedVolume = (setting: PeerSetting) => (setting.isMuted ? 0 : setting.volume)
+
+/** The mic is closed when the user muted it, and always while deafened. */
+const isMicOff = (model: Pick<VoiceCallModel, "isMuted" | "isDeafened">) => model.isMuted || model.isDeafened
+
+/** The connection is read while its numbers are on screen: a popover, or the call view. */
+const isSampling = (model: VoiceCallModel) => model.wantsStats || model.isStageOpen
 
 /** `voice.join`, settled into the call's next Message. */
 export class FetchVoiceCredentials extends Command.Service<FetchVoiceCredentials>()(
@@ -86,15 +170,30 @@ export class FetchVoiceCredentials extends Command.Service<FetchVoiceCredentials
 	)
 }
 
-/** The mic switch, to the running session (`engine.ts` reads it off the bus). */
-export class SetVoiceMuted extends Command.Service<SetVoiceMuted>()("hazel/voice/SetVoiceMuted", {
-	args: { muted: Schema.Boolean },
+/** What the running session is asked, in order (`engine.ts` hears it on the bus). */
+export class SendVoiceControls extends Command.Service<SendVoiceControls>()("hazel/voice/SendVoiceControls", {
+	args: { controls: Schema.Array(VoiceControl) },
 	success: Component.Noop,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.succeed(({ muted }) =>
+		Effect.succeed(({ controls }) =>
 			Effect.sync(() => {
-				publish({ _tag: "VoiceControl", muted })
+				for (const control of controls) publish({ _tag: "VoiceControl", control })
+				return Component.noop
+			}),
+		),
+	)
+}
+
+/** A call's sound (`cues.ts`), at the app's sound volume. */
+export class PlayVoiceCue extends Command.Service<PlayVoiceCue>()("hazel/voice/PlayVoiceCue", {
+	args: { cue: VoiceCue, volume: Schema.Finite },
+	success: Component.Noop,
+}) {
+	static readonly layer = this.toLayer(
+		Effect.succeed(({ cue, volume }) =>
+			Effect.sync(() => {
+				playCue(cue, volume)
 				return Component.noop
 			}),
 		),
@@ -124,108 +223,305 @@ const failureToast = (provider: VoiceProvider, reason: JoinFailure, detail: stri
 	)
 }
 
-const peerRow = (h: Hazel.H<VoiceCallMessage>, peer: VoicePeer) =>
-	h.stack
-		.key(peer.id)
-		.axis("horizontal")
-		.density("tight")
-		.align("center")
-		.children(
-			h.avatar
-				.name(peer.name)
-				.src(peer.avatarUrl ?? undefined)
-				.size("xsmall")
-				.presence(peer.isSpeaking ? "online" : "none"),
-			h.text
-				.role("caption")
-				.tone(peer.isSpeaking ? "success" : peer.isMuted ? "subtle" : "default")
-				.truncate()
-				.children(peer.isSelf ? `${peer.name} (you)` : peer.name),
-			peer.isMuted ? h.icon.name("volume-mute") : null,
-		)
+/** Everything a session that just connected has not heard: it started from the mic and deafen alone. */
+const syncControls = (model: VoiceCallModel): ReadonlyArray<VoiceControl> => [
+	VoiceControl.cases.SetDeafened.make({ deafened: model.isDeafened }),
+	VoiceControl.cases.SetMuted.make({ muted: isMicOff(model) }),
+	...Object.entries(model.peerSettings).map(([peerId, setting]) =>
+		VoiceControl.cases.SetPeerVolume.make({ peerId, volume: playedVolume(setting) }),
+	),
+	VoiceControl.cases.SetSampling.make({ enabled: isSampling(model) }),
+]
 
-export const VoiceCall = Hazel.component({
-	name: "VoiceCall",
-	props: Schema.Struct({}),
-	model: VoiceCallModel,
-	message: VoiceCallMessage,
-}).make({
-	init: () => ({ call: null, sessions: 0 }),
-	update: {
-		RequestedJoin: ($, { channelId, provider }) => {
-			const current = $.model.call
-			if (current !== null && current.channelId === channelId && current.provider === provider) {
-				return $.model
-			}
-			const next = $.model.sessions + 1
-			return $.set({
+/** Who came and who went between two readings of the call, other than the user. */
+const arrivalCue = (before: ReadonlyArray<VoicePeer>, after: ReadonlyArray<VoicePeer>): VoiceCue | null => {
+	const others = (peers: ReadonlyArray<VoicePeer>) =>
+		new Set(peers.filter((peer) => !peer.isSelf).map((peer) => peer.id))
+	const was = others(before)
+	const now = others(after)
+	if (Array.from(now).some((id) => !was.has(id))) return "peerJoined"
+	if (Array.from(was).some((id) => !now.has(id))) return "peerLeft"
+	return null
+}
+
+export const VoiceCallProps = Schema.Struct({
+	/** The organization on screen: a joined channel's page is under it. */
+	orgSlug: Schema.String,
+	/** The app's sound settings: off plays no cue, the volume scales them. */
+	soundEnabled: Schema.Boolean,
+	soundVolume: Schema.Finite,
+})
+export type VoiceCallProps = typeof VoiceCallProps.Type
+
+/** The Commands the call issues: each settles into one of its Messages, or into nothing. */
+export type VoiceCallCommand = Command.Command<
+	VoiceCallMessage | Component.Noop,
+	FetchVoiceCredentials | SendVoiceControls | PlayVoiceCue | ShowToast
+>
+
+/** A Message's result: the next Model and the Commands to run. */
+export interface Next {
+	readonly model: VoiceCallModel
+	readonly commands: ReadonlyArray<VoiceCallCommand>
+}
+
+export const initialModel: VoiceCallModel = {
+	call: null,
+	sessions: 0,
+	isMuted: false,
+	isDeafened: false,
+	isStageOpen: false,
+	peerSettings: {},
+	inputId: null,
+	outputId: null,
+	wantsStats: false,
+}
+
+const none: ReadonlyArray<VoiceCallCommand> = []
+
+/**
+ * The call's decisions: what a Message makes of the Model, and what the running session is told.
+ * Plain data in and out, so they are tested without a component (`VoiceCall.test.ts`).
+ */
+export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: VoiceCallProps): Next => {
+	const call = model.call
+	const unchanged: Next = { model, commands: none }
+	const cue = (name: VoiceCue): ReadonlyArray<VoiceCallCommand> =>
+		props.soundEnabled ? [PlayVoiceCue.make({ cue: name, volume: props.soundVolume })] : none
+	/** To the session, which hears nothing until it has connected (it is told everything then). */
+	const send = (...controls: ReadonlyArray<VoiceControl>): ReadonlyArray<VoiceCallCommand> =>
+		call?.phase === "Connected" && controls.length > 0 ? [SendVoiceControls.make({ controls })] : none
+	/** `next`, telling the session when what it should sample changed. */
+	const sampled = (next: VoiceCallModel): Next => {
+		const enabled = isSampling(next)
+		if (enabled === isSampling(model)) return { model: next, commands: none }
+		// A reading nobody watches goes stale: the next watcher starts from none.
+		const cleared =
+			enabled || next.call === null ? next : { ...next, call: { ...next.call, stats: null } }
+		return { model: cleared, commands: send(VoiceControl.cases.SetSampling.make({ enabled })) }
+	}
+	const join = (target: { channelId: ChannelId; provider: VoiceProvider; name: string }): Next => {
+		const next = model.sessions + 1
+		return {
+			model: {
+				...model,
 				sessions: next,
 				call: {
 					session: next,
-					channelId,
-					provider,
+					channelId: target.channelId,
+					name: target.name,
+					href: hrefOf(
+						AppRoute.ChatChannel({ orgSlug: props.orgSlug, channelId: target.channelId }),
+					),
+					provider: target.provider,
 					phase: "Joining",
 					credentials: null,
-					isMuted: false,
+					quality: "unknown",
 					peers: [],
+					stats: null,
 				},
-			}).run(FetchVoiceCredentials.make({ session: next, channelId, provider }))
-		},
-		SucceededCredentials: ($, { session: id, credentials }) =>
-			$.model.call?.session !== id
-				? $.model
-				: $.evolve({ call: (call) => (call === null ? null : { ...call, credentials }) }),
-		FailedJoin: ($, { session: id, reason, detail }) => {
-			const call = $.model.call
-			if (call?.session !== id) return $.model
-			return $.evolve({ call: () => null }).run(
-				ShowToast.make({
-					toast: { intent: "error", ...failureToast(call.provider, reason, detail) },
+			},
+			commands: [
+				FetchVoiceCredentials.make({
+					session: next,
+					channelId: target.channelId,
+					provider: target.provider,
 				}),
-			)
-		},
-		ReceivedEvent: ($, { session: id, event }) => {
-			const call = $.model.call
-			if (call === null || call.session !== id) return $.model
-			return Match.valueTags(event, {
-				Connected: ({ peers }) =>
-					$.evolve({ call: () => ({ ...call, phase: "Connected" as const, peers }) }),
-				ChangedPeers: ({ peers }) =>
-					$.evolve({
-						call: () => ({
-							...call,
-							peers,
-							isMuted: peers.find((peer) => peer.isSelf)?.isMuted ?? call.isMuted,
-						}),
+			],
+		}
+	}
+	const left = (...commands: ReadonlyArray<VoiceCallCommand>): Next => ({
+		model: { ...model, call: null, isStageOpen: false },
+		commands,
+	})
+	const withPeerSetting = (peerId: string, setting: PeerSetting): Next => ({
+		model: { ...model, peerSettings: { ...model.peerSettings, [peerId]: setting } },
+		commands: send(VoiceControl.cases.SetPeerVolume.make({ peerId, volume: playedVolume(setting) })),
+	})
+
+	return VoiceCallMessage.match(message, {
+		RequestedJoin: (target) =>
+			// Asked for the call it is already in: show it.
+			call !== null && call.channelId === target.channelId && call.provider === target.provider
+				? sampled({ ...model, isStageOpen: true })
+				: join(target),
+		PressedSwitchProvider: () =>
+			call === null
+				? unchanged
+				: join({
+						channelId: call.channelId,
+						provider: otherProvider(call.provider),
+						name: call.name,
 					}),
-				Reconnecting: () => $.evolve({ call: () => ({ ...call, phase: "Reconnecting" as const }) }),
+		SucceededCredentials: ({ session: id, credentials }) =>
+			call?.session !== id
+				? unchanged
+				: { model: { ...model, call: { ...call, credentials } }, commands: none },
+		FailedJoin: ({ session: id, reason, detail }) =>
+			call?.session !== id
+				? unchanged
+				: left(
+						ShowToast.make({
+							toast: { intent: "error", ...failureToast(call.provider, reason, detail) },
+						}),
+					),
+		ReceivedEvent: ({ session: id, event }) => {
+			if (call === null || call.session !== id) return unchanged
+			return Match.valueTags(event, {
+				Connected: ({ peers }): Next => ({
+					model: { ...model, call: { ...call, phase: "Connected", peers } },
+					commands: [
+						SendVoiceControls.make({ controls: syncControls(model) }),
+						// Back after a reconnect is no arrival.
+						...(call.phase === "Joining" ? cue("joined") : none),
+					],
+				}),
+				ChangedPeers: ({ peers }): Next => {
+					const self = peers.find((peer) => peer.isSelf)
+					const arrival = arrivalCue(call.peers, peers)
+					return {
+						model: {
+							...model,
+							// The provider's word on the mic (a mic it could not open stays off); while
+							// deafened the mic is off whatever the switch says, so the switch keeps its own.
+							isMuted: model.isDeafened || self === undefined ? model.isMuted : self.isMuted,
+							call: { ...call, peers },
+						},
+						commands: arrival === null ? none : cue(arrival),
+					}
+				},
+				Reconnecting: (): Next => ({
+					model: { ...model, call: { ...call, phase: "Reconnecting" } },
+					commands: none,
+				}),
 				Ended: () =>
-					$.evolve({ call: () => null }).run(
+					left(
 						ShowToast.make({
 							toast: { intent: "info", title: "Left the voice call", description: null },
 						}),
+						...cue("left"),
 					),
+				ChangedQuality: ({ quality }): Next => ({
+					model: { ...model, call: { ...call, quality } },
+					commands: none,
+				}),
+				SampledStats: ({ stats }): Next =>
+					isSampling(model)
+						? { model: { ...model, call: { ...call, stats } }, commands: none }
+						: unchanged,
 			})
 		},
-		PressedMute: ($) => {
-			const call = $.model.call
-			if (call === null || call.phase !== "Connected") return $.model
-			return $.evolve({ call: () => ({ ...call, isMuted: !call.isMuted }) }).run(
-				SetVoiceMuted.make({ muted: !call.isMuted }),
-			)
+		PressedMute: () => {
+			if (call?.phase !== "Connected") return unchanged
+			// Unmuting while deafened means "I want to talk": it ends the deafen too.
+			const next = model.isDeafened
+				? { ...model, isMuted: false, isDeafened: false }
+				: { ...model, isMuted: !model.isMuted }
+			return {
+				model: next,
+				commands: send(
+					...(model.isDeafened ? [VoiceControl.cases.SetDeafened.make({ deafened: false })] : []),
+					VoiceControl.cases.SetMuted.make({ muted: isMicOff(next) }),
+				),
+			}
 		},
-		PressedLeave: ($) => $.evolve({ call: () => null }),
+		PressedDeafen: () => {
+			if (call?.phase !== "Connected") return unchanged
+			const next = { ...model, isDeafened: !model.isDeafened }
+			return {
+				model: next,
+				commands: send(
+					VoiceControl.cases.SetDeafened.make({ deafened: next.isDeafened }),
+					VoiceControl.cases.SetMuted.make({ muted: isMicOff(next) }),
+				),
+			}
+		},
+		PressedLeave: () => (call === null ? unchanged : left(...cue("left"))),
+		OpenedStage: () => (call === null ? unchanged : sampled({ ...model, isStageOpen: true })),
+		ClosedStage: () => sampled({ ...model, isStageOpen: false }),
+		ChangedDemand: ({ stats }) => sampled({ ...model, wantsStats: stats }),
+		ChangedPeerVolume: ({ peerId, volume }) =>
+			// Moving the slider is asking to hear them: it lifts a mute.
+			withPeerSetting(peerId, {
+				volume: Math.min(MAX_PEER_VOLUME, Math.max(0, volume)),
+				isMuted: false,
+			}),
+		ToggledPeerMute: ({ peerId }) => {
+			const current = settingOf(model.peerSettings, peerId)
+			return withPeerSetting(peerId, { ...current, isMuted: !current.isMuted })
+		},
+		PickedInput: ({ deviceId }) => ({
+			model: { ...model, inputId: deviceId },
+			commands: send(VoiceControl.cases.SetInputDevice.make({ deviceId })),
+		}),
+		PickedOutput: ({ deviceId }) => ({
+			model: { ...model, outputId: deviceId },
+			commands: send(VoiceControl.cases.SetOutputDevice.make({ deviceId })),
+		}),
+	})
+}
+
+export const VoiceCall = Hazel.component({
+	name: "VoiceCall",
+	props: VoiceCallProps,
+	model: VoiceCallModel,
+	message: VoiceCallMessage,
+	shares: {
+		value: ({ model }): VoiceCallShared => ({
+			call: model.call,
+			isMuted: model.isMuted,
+			isDeafened: model.isDeafened,
+			isStageOpen: model.isStageOpen,
+			peerSettings: model.peerSettings,
+			inputId: model.inputId,
+			outputId: model.outputId,
+		}),
+		schema: VoiceCallShared,
+		receives: [
+			"PressedMute",
+			"PressedDeafen",
+			"PressedLeave",
+			"PressedSwitchProvider",
+			"OpenedStage",
+			"ClosedStage",
+			"ChangedPeerVolume",
+			"ToggledPeerMute",
+			"PickedInput",
+			"PickedOutput",
+		],
+		collects: {
+			schema: VoiceCallReport,
+			onChange: (reports) =>
+				VoiceCallMessage.ChangedDemand({ stats: reports.some((report) => report.stats) }),
+		},
+	},
+	// A reload cannot bring a call back: its session is gone with the page.
+	restore: false,
+}).make({
+	init: () => initialModel,
+	update: ($, message) => {
+		const next = update($.model, message, $.props)
+		return next.model === $.model && next.commands.length === 0
+			? $.model
+			: $.set(next.model).run(...next.commands)
 	},
 	subscriptions: ({ model }) => {
 		const call = model.call
 		const credentials = call?.credentials ?? null
+		// How the session starts, read when it does: a muted or deafened join never opens up first.
+		const start: VoiceStart = {
+			muted: isMicOff(model),
+			deafened: model.isDeafened,
+			inputId: model.inputId,
+			outputId: model.outputId,
+		}
 		return [
 			Subscription.make("joinRequests", [], () =>
 				eventsOf("AppRequest").pipe(
 					Stream.map(({ request }) => request),
 					Stream.filter((request) => request._tag === "JoinVoice"),
-					Stream.map(({ channelId, provider }) =>
-						VoiceCallMessage.RequestedJoin({ channelId, provider }),
+					Stream.map(({ channelId, provider, name }) =>
+						VoiceCallMessage.RequestedJoin({ channelId, provider, name }),
 					),
 				),
 			),
@@ -236,7 +532,11 @@ export const VoiceCall = Hazel.component({
 				([id]) =>
 					id === -1 || credentials === null
 						? Stream.empty
-						: session(credentials).pipe(
+						: Stream.unwrap(
+								Effect.map(Effect.service(VoiceEngine), (engine) =>
+									engine.session(credentials, start),
+								),
+							).pipe(
 								Stream.map((event) => VoiceCallMessage.ReceivedEvent({ session: id, event })),
 								Stream.catchTag("VoiceJoinError", (error) =>
 									Stream.make(
@@ -251,57 +551,13 @@ export const VoiceCall = Hazel.component({
 			),
 		]
 	},
-	view: (h, model) => {
-		const call = model.call
-		if (call === null) return h.stack
-		const status =
-			call.phase === "Joining"
-				? "Connecting…"
-				: call.phase === "Reconnecting"
-					? "Reconnecting…"
-					: `${call.peers.length} in call`
-		return h.frame.surface("overlay").children(
-			h.stack
-				.axis("horizontal")
-				.density("cozy")
-				.align("center")
-				.children(
-					h.stack
-						.density("none")
-						.children(
-							h.text
-								.role("label")
-								.strong()
-								.children(`Voice · ${PROVIDER_LABEL[call.provider]}`),
-							h.text.role("caption").tone("muted").children(status),
-						),
-					h.stack
-						.axis("horizontal")
-						.density("compact")
-						.align("center")
-						.children(...call.peers.map((peer) => peerRow(h, peer))),
-					h.button
-						.key("mute")
-						.label(call.isMuted ? "Unmute" : "Mute")
-						.icon(call.isMuted ? "volume-mute" : "volume")
-						.iconOnly()
-						.selected(call.isMuted)
-						.disabled(call.phase !== "Connected")
-						.variant("secondary")
-						.size("small")
-						.on("press", VoiceCallMessage.PressedMute()),
-					h.button
-						.key("leave")
-						.label("Leave call")
-						.icon("leave")
-						.iconOnly()
-						.variant("danger")
-						.size("small")
-						.on("press", VoiceCallMessage.PressedLeave()),
-				),
-		)
-	},
+	parts: () => ({}),
 })
 
-/** The bar's Commands, on the app's RPC client. */
-export const voiceCallLayer = Layer.mergeAll(FetchVoiceCredentials.layer, SetVoiceMuted.layer)
+/** The call's Commands, on the app's RPC client, and the engine its surfaces run on. */
+export const voiceCallLayer = Layer.mergeAll(
+	VoiceEngine.layer,
+	FetchVoiceCredentials.layer,
+	SendVoiceControls.layer,
+	PlayVoiceCue.layer,
+)

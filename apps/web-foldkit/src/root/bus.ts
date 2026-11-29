@@ -4,15 +4,16 @@
  * read" (`children.ts`). The shell's `appRequests` Subscription receives them.
  */
 import type { AppRequest } from "@hazel/shared-screens/app/requests"
-import { Effect, Queue, Stream } from "effect"
+import { Effect, Queue, type Scope, Stream } from "effect"
+import type { VoiceControl } from "../voice/protocol"
 
 export type BusEvent =
 	/** What a page asks the app for; the shell acts on it. */
 	| { readonly _tag: "AppRequest"; readonly request: AppRequest }
 	/** Activity's sidebar: every unread notification read. */
 	| { readonly _tag: "MarkAllRead" }
-	/** The voice bar's mic switch, for the connected call (`voice/engine.ts`). */
-	| { readonly _tag: "VoiceControl"; readonly muted: boolean }
+	/** What the call asks of its running session: the mic, deafen, volumes, devices (`voice/engine.ts`). */
+	| { readonly _tag: "VoiceControl"; readonly control: VoiceControl }
 
 const listeners = new Set<(event: BusEvent) => void>()
 
@@ -20,16 +21,18 @@ export const publish = (event: BusEvent): void => {
 	for (const listener of listeners) listener(event)
 }
 
-/** Every event published while the stream runs. */
-export const events: Stream.Stream<BusEvent> = Stream.callback<BusEvent>((queue) =>
+/** `listener` hears every event from now until the scope closes; it is listening once this returns. */
+export const listen = (listener: (event: BusEvent) => void): Effect.Effect<void, never, Scope.Scope> =>
 	Effect.acquireRelease(
 		Effect.sync(() => {
-			const listener = (event: BusEvent) => Queue.offerUnsafe(queue, event)
 			listeners.add(listener)
-			return listener
 		}),
-		(listener) => Effect.sync(() => listeners.delete(listener)),
-	),
+		() => Effect.sync(() => listeners.delete(listener)),
+	)
+
+/** Every event published while the stream runs. */
+export const events: Stream.Stream<BusEvent> = Stream.callback<BusEvent>((queue) =>
+	listen((event) => Queue.offerUnsafe(queue, event)),
 )
 
 /** The events of one kind, as their payloads. */

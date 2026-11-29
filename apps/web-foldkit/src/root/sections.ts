@@ -43,6 +43,7 @@ import {
 	ShellSectionSidebar,
 } from "./children"
 import { isDismissedNow } from "./hints"
+import { VOICE_SLOT_EMPTY, VoicePanel } from "../voice/VoicePanel"
 import { sidebarHeaderHeightClass } from "../platform/desktop"
 import { AppMessage } from "./message"
 import { type AppModel, keysOf } from "./logic"
@@ -178,6 +179,13 @@ const column = (
 				.attr("data-slot", "sidebar-content")
 				.class("flex min-h-0 flex-1 flex-col overflow-auto overscroll-none mask-b-from-95%")
 				.children(body),
+			// The voice call's panel while one runs (`voice/VoicePanel.ts`), over the account card as the
+			// call's place in every sidebar; with no call it draws an empty stack and takes no room.
+			h.div
+				.key("voice")
+				.attr("data-slot", "sidebar-voice")
+				.class(`shrink-0 px-4 pt-3 ${VOICE_SLOT_EMPTY}`)
+				.children(VoicePanel(h, { key: "voice-panel", props: { layout: "panel" } })),
 			h.div
 				.key("footer")
 				.attr("data-slot", "sidebar-footer")
