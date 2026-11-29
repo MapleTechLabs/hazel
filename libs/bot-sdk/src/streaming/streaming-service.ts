@@ -54,6 +54,19 @@ export type MessageCreateFn = (
 ) => Effect.Effect<{ id: string; channelId?: string }, unknown, unknown>
 
 /**
+ * Where a stream session is. `Starting` until the live object accepts `Start`; `Completed` and
+ * `Failed` are terminal: later writes are rejected, and a second `complete`/`fail` is a no-op.
+ */
+export type StreamLifecycle =
+	| { readonly _tag: "Starting" }
+	| { readonly _tag: "Streaming" }
+	| { readonly _tag: "Completed" }
+	| { readonly _tag: "Failed"; readonly error: string }
+
+const isTerminal = (lifecycle: StreamLifecycle): boolean =>
+	lifecycle._tag === "Completed" || lifecycle._tag === "Failed"
+
+/**
  * A StreamSession over one message's live state. `complete` and `fail` also make the live object
  * save the final snapshot into the message (unless `persistOnComplete: false`).
  */
@@ -61,9 +74,45 @@ const createSession = (
 	messageId: MessageId,
 	channelId: ChannelId,
 	live: LiveStateClientService,
+	lifecycle: Ref.Ref<StreamLifecycle>,
 	options: { readonly persistOnComplete?: boolean } = {},
 ): StreamSession => {
-	const write = (action: LiveAction) => live.write(messageId, channelId, action)
+	const send = (action: LiveAction) => live.write(messageId, channelId, action)
+	/** A non-terminal write: rejected once the session has completed or failed. */
+	const write = (action: LiveAction) =>
+		Ref.get(lifecycle).pipe(
+			Effect.flatMap((current) =>
+				current._tag === "Streaming"
+					? send(action)
+					: Effect.fail(
+							new ActorOperationError({
+								operation: action._tag,
+								message: `Stream session is ${current._tag.toLowerCase()}; ${action._tag} rejected`,
+								cause: null,
+							}),
+						),
+			),
+		)
+	/**
+	 * Claims the terminal state, then writes it. A failed write hands the session back to
+	 * `Streaming`, so the caller can still retry or `fail` it.
+	 */
+	const finish = (
+		terminal: Exclude<StreamLifecycle, { _tag: "Starting" | "Streaming" }>,
+		action: LiveAction,
+	) =>
+		Ref.modify(lifecycle, (current): readonly [boolean, StreamLifecycle] =>
+			isTerminal(current) ? [false, current] : [true, terminal],
+		).pipe(
+			Effect.flatMap((claimed) =>
+				claimed
+					? send(action).pipe(
+							Effect.asVoid,
+							Effect.onError(() => Ref.set(lifecycle, { _tag: "Streaming" })),
+						)
+					: Effect.void,
+			),
+		)
 	const stepIdOf = (action: LiveAction) =>
 		write(action).pipe(
 			Effect.flatMap((result) =>
@@ -98,15 +147,16 @@ const createSession = (
 				}),
 			),
 		complete: (finalData) =>
-			Effect.asVoid(
-				write({
+			finish(
+				{ _tag: "Completed" },
+				{
 					_tag: "Complete",
 					...(finalData === undefined ? {} : { data: finalData }),
 					...(options.persistOnComplete === false ? { persist: false } : {}),
-				}),
+				},
 			),
 		// A failure is always saved, so it survives a page refresh.
-		fail: (error) => Effect.asVoid(write({ _tag: "Fail", error })),
+		fail: (error) => finish({ _tag: "Failed", error }, { _tag: "Fail", error }),
 	}
 }
 
@@ -145,8 +195,27 @@ export const createStreamSessionInternal = Effect.fn("StreamSession.create")(fun
 	// The live object checks the message against the channel it was created in.
 	const messageId = message.id as MessageId
 	const messageChannelId = (message.channelId ?? channelId) as ChannelId
-	yield* live.write(messageId, messageChannelId, { _tag: "Start", data: options.initialData ?? {} })
-	return createSession(messageId, messageChannelId, live, { persistOnComplete: options.persistOnComplete })
+	const lifecycle = yield* Ref.make<StreamLifecycle>({ _tag: "Starting" })
+	yield* live.write(messageId, messageChannelId, { _tag: "Start", data: options.initialData ?? {} }).pipe(
+		// Without this the message would sit in its loading state forever.
+		Effect.tapError((error) =>
+			Ref.set(lifecycle, { _tag: "Failed", error: error.message }).pipe(
+				Effect.andThen(
+					live.write(messageId, messageChannelId, { _tag: "Fail", error: error.message }),
+				),
+				Effect.catchTag("ActorOperationError", (failError) =>
+					Effect.logWarning("Failed to mark the stream message failed after Start failed", {
+						messageId,
+						error: failError,
+					}),
+				),
+			),
+		),
+	)
+	yield* Ref.set(lifecycle, { _tag: "Streaming" })
+	return createSession(messageId, messageChannelId, live, lifecycle, {
+		persistOnComplete: options.persistOnComplete,
+	})
 })
 
 /**
@@ -300,7 +369,20 @@ export const createAIStreamSessionInternal = Effect.fn("AIStreamSession.create")
 
 			// Process each chunk as an Effect using Stream.runForEach
 			yield* Stream.runForEach(stream, (chunk) => processChunk(chunk))
-		}).pipe(Effect.withSpan("AIStreamSession.processStream"))
+		}).pipe(
+			// The message shows the failure instead of streaming forever; the caller still sees it.
+			Effect.tapError((error) =>
+				baseSession.fail(error.message).pipe(
+					Effect.catchTag("ActorOperationError", (failError) =>
+						Effect.logWarning("Failed to mark the stream message failed", {
+							messageId: baseSession.messageId,
+							error: failError,
+						}),
+					),
+				),
+			),
+			Effect.withSpan("AIStreamSession.processStream"),
+		)
 
 	return {
 		...baseSession,

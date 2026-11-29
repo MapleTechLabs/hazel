@@ -9,6 +9,7 @@ import {
 	BotGatewayHelloFrame,
 	BotGatewayInvalidSessionFrame,
 	BotGatewayReadyFrame,
+	BotGatewayReconnectFrame,
 } from "@hazel/domain"
 import { BotAuth } from "./auth.ts"
 import { Command, CommandGroup, EmptyCommandGroup } from "./command.ts"
@@ -87,11 +88,15 @@ class FakeWebSocket {
 	}
 
 	close(code = 1000, reason = "") {
-		if (this.readyState === FakeWebSocket.CLOSED) {
+		if (this.readyState === FakeWebSocket.CLOSING || this.readyState === FakeWebSocket.CLOSED) {
 			return
 		}
-		this.readyState = FakeWebSocket.CLOSED
-		this.emit("close", { code, reason })
+		// Like a real socket, "close" fires later, not inside close().
+		this.readyState = FakeWebSocket.CLOSING
+		queueMicrotask(() => {
+			this.readyState = FakeWebSocket.CLOSED
+			this.emit("close", { code, reason })
+		})
 	}
 
 	emitServerFrame(
@@ -99,9 +104,14 @@ class FakeWebSocket {
 			| Schema.Schema.Type<typeof BotGatewayHelloFrame>
 			| Schema.Schema.Type<typeof BotGatewayReadyFrame>
 			| Schema.Schema.Type<typeof BotGatewayDispatchFrame>
-			| Schema.Schema.Type<typeof BotGatewayInvalidSessionFrame>,
+			| Schema.Schema.Type<typeof BotGatewayInvalidSessionFrame>
+			| Schema.Schema.Type<typeof BotGatewayReconnectFrame>,
 	) {
 		this.emit("message", { data: JSON.stringify(frame) })
+	}
+
+	emitError() {
+		this.emit("error", {})
 	}
 
 	private emit(type: string, event: any) {
@@ -624,4 +634,248 @@ describe("HazelBotClient durable gateway", () => {
 				)
 			}),
 		))
+
+	describe("reconnects", () => {
+		type ClientFrame = Schema.Schema.Type<typeof BotGatewayClientFrame>
+
+		const handshakeOf = (frames: ReadonlyArray<ClientFrame>) =>
+			frames.find((frame) => frame.op === "IDENTIFY" || frame.op === "RESUME")
+
+		const echoEnvelope = (text: string, deliveryId: string) => ({
+			...commandEnvelope,
+			deliveryId,
+			payload: { ...commandEnvelope.payload, arguments: { text } },
+		})
+
+		/**
+		 * Runs a bot against FakeWebSocket. `onSend` gets the socket's index (0 for the first
+		 * connection) and the frames sent on it so far.
+		 */
+		const runGateway = (options: {
+			readonly onSend: (socket: FakeWebSocket, index: number, frame: ClientFrame) => void
+			readonly savedSessionId?: string
+			readonly waitMs: number
+		}) =>
+			Effect.gen(function* () {
+				const handled: Array<string> = []
+				const savedOffsets: Array<string> = []
+				const deletedKeys: Array<string> = []
+				const framesBySocket: Array<Array<ClientFrame>> = []
+				const originalWebSocket = globalThis.WebSocket
+
+				server.use(
+					http.post(`${BACKEND_URL}/bot-commands/sync`, async () =>
+						HttpResponse.json({ syncedCount: 1 }),
+					),
+					http.patch(`${BACKEND_URL}/bot-commands/settings`, async () =>
+						HttpResponse.json({ success: true }),
+					),
+				)
+
+				globalThis.WebSocket = FakeWebSocket as any
+				FakeWebSocket.onCreate = (socket) => {
+					socket.emitServerFrame({ op: "HELLO", heartbeatIntervalMs: 60_000 })
+				}
+				FakeWebSocket.onSend = (socket, frame) => {
+					const index = FakeWebSocket.instances.indexOf(socket)
+					;(framesBySocket[index] ??= []).push(frame)
+					options.onSend(socket, index, frame)
+				}
+
+				const TestLayer = makeHazelBotLayer({
+					commands: CommandGroup.make(EchoCommand),
+					sessionStore: {
+						load: () => Effect.succeed(null),
+						save: (_botId: string, offset: string) =>
+							Effect.sync(() => {
+								savedOffsets.push(offset)
+							}),
+					},
+					stateStore: {
+						get: (_botId, key) =>
+							Effect.succeed(
+								key === "gateway_session_id" && options.savedSessionId
+									? JSON.stringify(options.savedSessionId)
+									: null,
+							),
+						set: () => Effect.void,
+						delete: (_botId, key) =>
+							Effect.sync(() => {
+								deletedKeys.push(key)
+							}),
+					},
+				})
+
+				yield* Effect.gen(function* () {
+					const bot = yield* HazelBotClient
+					yield* bot.onCommand(EchoCommand, (ctx) =>
+						Effect.sync(() => handled.push(ctx.args.text)).pipe(
+							Effect.andThen(
+								ctx.args.text === "fail" ? Effect.fail(new Error("boom")) : Effect.void,
+							),
+						),
+					)
+					yield* bot.start
+					yield* Effect.sleep(Duration.millis(options.waitMs))
+				}).pipe(
+					Effect.scoped,
+					Effect.provide(TestLayer),
+					Effect.ensuring(
+						Effect.sync(() => {
+							globalThis.WebSocket = originalWebSocket
+						}),
+					),
+				)
+
+				return { handled, savedOffsets, deletedKeys, framesBySocket }
+			})
+
+		it("resumes from the last ACK after a socket error, without replaying the batch", () =>
+			Effect.runPromise(
+				Effect.gen(function* () {
+					const result = yield* runGateway({
+						waitMs: 1_500,
+						onSend: (socket, index, frame) => {
+							if (index === 0 && frame.op === "IDENTIFY") {
+								socket.emitServerFrame({
+									op: "READY",
+									sessionId: "session-1",
+									resumed: false,
+									resumeOffset: "now",
+								})
+								socket.emitServerFrame({
+									op: "DISPATCH",
+									sessionId: "session-1",
+									events: [echoEnvelope("hello", "d1")],
+									nextOffset: "1",
+								})
+							}
+							if (index === 0 && frame.op === "ACK") {
+								socket.emitError()
+							}
+						},
+					})
+
+					expect(result.handled).toEqual(["hello"])
+					expect(handshakeOf(result.framesBySocket[1] ?? [])).toEqual({
+						op: "RESUME",
+						botToken: BOT_TOKEN,
+						sessionId: "session-1",
+						resumeOffset: "1",
+					})
+				}),
+			))
+
+		it("resumes from the last ACK after a handler fails", () =>
+			Effect.runPromise(
+				Effect.gen(function* () {
+					const result = yield* runGateway({
+						waitMs: 1_500,
+						onSend: (socket, index, frame) => {
+							if (index === 0 && frame.op === "IDENTIFY") {
+								socket.emitServerFrame({
+									op: "READY",
+									sessionId: "session-1",
+									resumed: false,
+									resumeOffset: "now",
+								})
+								socket.emitServerFrame({
+									op: "DISPATCH",
+									sessionId: "session-1",
+									events: [echoEnvelope("hello", "d1")],
+									nextOffset: "1",
+								})
+							}
+							if (index === 0 && frame.op === "ACK" && frame.nextOffset === "1") {
+								socket.emitServerFrame({
+									op: "DISPATCH",
+									sessionId: "session-1",
+									events: [echoEnvelope("fail", "d2")],
+									nextOffset: "2",
+								})
+							}
+						},
+					})
+
+					expect(result.handled).toEqual(["hello", "fail"])
+					expect(result.savedOffsets).toEqual(["1"])
+					expect(handshakeOf(result.framesBySocket[1] ?? [])).toMatchObject({
+						op: "RESUME",
+						sessionId: "session-1",
+						resumeOffset: "1",
+					})
+				}),
+			))
+
+		it("drops frames a socket receives after it failed", () =>
+			Effect.runPromise(
+				Effect.gen(function* () {
+					const result = yield* runGateway({
+						waitMs: 200,
+						onSend: (socket, index, frame) => {
+							if (index === 0 && frame.op === "IDENTIFY") {
+								socket.emitServerFrame({
+									op: "READY",
+									sessionId: "session-1",
+									resumed: false,
+									resumeOffset: "now",
+								})
+								socket.emitError()
+								socket.emitServerFrame({
+									op: "DISPATCH",
+									sessionId: "session-1",
+									events: [echoEnvelope("late", "d1")],
+									nextOffset: "1",
+								})
+							}
+						},
+					})
+
+					expect(result.handled).toEqual([])
+					expect(result.savedOffsets).toEqual([])
+					expect(result.framesBySocket[0]?.map((frame) => frame.op)).toEqual(["IDENTIFY"])
+				}),
+			))
+
+		it("ignores INVALID_SESSION sent to a socket the new connection replaced", () =>
+			Effect.runPromise(
+				Effect.gen(function* () {
+					const result = yield* runGateway({
+						waitMs: 1_800,
+						savedSessionId: "session-1",
+						onSend: (socket, index, frame) => {
+							if (frame.op === "RESUME") {
+								socket.emitServerFrame({
+									op: "READY",
+									sessionId: "session-1",
+									resumed: true,
+									resumeOffset: frame.resumeOffset,
+								})
+								if (index === 0) {
+									socket.emitError()
+								}
+								if (index === 1) {
+									// The server replaces the old session and tells the old socket.
+									FakeWebSocket.instances[0]?.emitServerFrame({
+										op: "INVALID_SESSION",
+										reason: "session resumed by another connection",
+									})
+									setTimeout(
+										() => socket.emitServerFrame({ op: "RECONNECT", reason: "x" }),
+										20,
+									)
+								}
+							}
+						},
+					})
+
+					expect(result.deletedKeys).toEqual([])
+					expect(result.savedOffsets).toEqual([])
+					expect(handshakeOf(result.framesBySocket[2] ?? [])).toMatchObject({
+						op: "RESUME",
+						sessionId: "session-1",
+					})
+				}),
+			))
+	})
 })
