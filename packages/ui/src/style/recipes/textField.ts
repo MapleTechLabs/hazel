@@ -36,9 +36,10 @@ export const textField = defineRecipe<
 		error: "part",
 	},
 	base: {
-		root: { layout: "column", gap: "1", fill: true },
+		root: { layout: "column", rowGap: "2", fill: true },
 		parts: {
-			label: { layout: "row", wrap: true, gap: "1", fill: true },
+			// The caption and its asterisk share a row; the box wraps under them, `rowGap` below.
+			label: { layout: "row", wrap: true, gap: "1", rowGap: "2", fill: true },
 			caption: { text: "label", strong: true, color: "fg" },
 			required: { text: "label", color: "danger-subtle-fg" },
 			control: {
@@ -79,14 +80,24 @@ export const textField = defineRecipe<
 	},
 	options: {},
 	flags: {
-		readOnly: { parts: { control: { background: "muted" } } },
+		// Not editable: an outlined box with no fill, and no hover (the renderer's, `styles.ts`).
+		readOnly: { parts: { control: { background: "transparent", borderColor: "border" } } },
 		required: {},
 		monospace: { parts: { input: { text: "code" } } },
 		invalid: { parts: { control: { borderColor: "invalid-border" } } },
 		// The copy button's check while the copy reads as done (the kit's `text-success`).
 		copied: { parts: { copy: { color: "success" } } },
 	},
-	states: { disabled: { parts: { control: { background: "muted" }, input: { color: "muted-fg" } } } },
+	states: {
+		disabled: {
+			parts: {
+				caption: { opacity: 0.5 },
+				control: { background: "muted" },
+				input: { color: "muted-fg" },
+				description: { opacity: 0.5 },
+			},
+		},
+	},
 	inert: ["disabled"],
 	motion: {
 		enter: [{ motion: "fieldErrorIn", part: "error" }],

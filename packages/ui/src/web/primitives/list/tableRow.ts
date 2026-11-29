@@ -11,8 +11,9 @@ export const primitive = definePrimitive("tableRow", ({ document, tag, outer }) 
 	node.setAttribute("role", "row")
 	const selectCell = part(document, "td", "selectCell")
 	const heading = part(document, "th", "heading")
-	heading.setAttribute("scope", "colgroup")
-	heading.setAttribute("role", "columnheader")
+	// It heads the rows under it (a column header belongs in the head).
+	heading.setAttribute("scope", "rowgroup")
+	heading.setAttribute("role", "rowheader")
 
 	let selected = false
 	let disabled = false

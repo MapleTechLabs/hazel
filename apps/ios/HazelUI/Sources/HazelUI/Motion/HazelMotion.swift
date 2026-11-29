@@ -49,6 +49,26 @@ extension HazelTheme.Motion.Offset {
     }
 }
 
+extension HazelTheme.Motion.Spec {
+    /// The same motion with its vertical travel reversed, for a view at the opposite edge (a phone's
+    /// toast drops from the top where the recipe's rises from the bottom, as the web's `hz-toast-drop`).
+    var flippedVertically: Self {
+        let flip = { (offset: HazelTheme.Motion.Offset) -> HazelTheme.Motion.Offset in
+            switch offset {
+            case let .points(value): .points(-value)
+            case let .fraction(value): .fraction(-value)
+            }
+        }
+        let frames = keyframes.map { frame in
+            HazelTheme.Motion.Keyframe(
+                at: frame.at,
+                pose: .init(opacity: frame.pose.opacity, x: frame.pose.x, y: flip(frame.pose.y), scale: frame.pose.scale),
+                curve: frame.curve)
+        }
+        return Self(name: name, keyframes: frames, duration: duration, curve: curve, delay: delay, repeats: repeats)
+    }
+}
+
 extension HazelTheme.Motion.Curve {
     func animation(duration: Double) -> Animation { .timingCurve(x1, y1, x2, y2, duration: duration) }
     var mediaTiming: CAMediaTimingFunction {

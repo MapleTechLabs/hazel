@@ -25,6 +25,12 @@ const cards = (name: string) => inChat(["message", "embed"], name)
 const G = '[data-hz="attachmentGrid"]'
 /** A token colour at `percent` over transparent (today's `bg-secondary/30`, `bg-black/60`). */
 const tint = (token: string, percent: number) => `color-mix(in oklab, ${token} ${percent}%, transparent)`
+/** Keyboard focus on the row or inside it; never the focus a click leaves on a button. */
+const KEYBOARD = ":focus-visible, :has(:focus-visible)"
+/** Where nothing hovers, or on a phone: what a hover reveals is always shown. */
+const TOUCH = "(hover: none), (width < 48rem)"
+/** Where nothing hovers and a tap is the only pointer: the focus it leaves stands in for the hover. */
+const NO_HOVER = "(hover: none)"
 const BLACK = "var(--hz-palette-black)"
 const WHITE = "var(--hz-palette-white)"
 
@@ -47,8 +53,12 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	// is 14/20 at regular, so a regular row takes `title`'s metrics (16/24) until a role says so.
 	["@media (width >= 40rem)", `${M} { ${type("title")} }`],
 	[`${M}[data-grouped]`, "margin-top: 0;"],
-	[`${M}:hover, ${M}:focus-visible`, `background-color: ${color("secondary")};`],
-	[`${M}:focus-visible`, `box-shadow: 0 0 0 2px ${color("ring")};`],
+	// The pointer's fill is the recipe's `hover`; keyboard focus takes the same fill and an outline,
+	// which no state's `box-shadow` (the pinned row's) can replace.
+	[
+		`${M}:focus-visible`,
+		`background-color: ${color("secondary")}; outline: 2px solid ${color("ring")}; outline-offset: -2px;`,
+	],
 	[`${M}[data-highlighted]`, `background-color: ${color("primary-subtle")};`],
 	// Today's pinned row: `bg-warning/10`, `/15` under the pointer (`chat-tints`).
 	[
@@ -56,7 +66,10 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`border-left: ${space("1")} solid ${color("warning")}; border-radius: 0 ${radius("lg")} ${radius("lg")} 0;
 		padding-left: ${space("2")}; background-color: ${color("warning-tint")}; box-shadow: var(--hz-shadow-xs);`,
 	],
-	[`${M}[data-pinned]:is(:hover, :focus-visible)`, `background-color: ${color("warning-tint-hover")};`],
+	[
+		`${M}[data-pinned]:hover, ${M}[data-pinned]:focus-visible`,
+		`background-color: ${color("warning-tint-hover")};`,
+	],
 	[`${M}[data-pending] > ${p("main")}`, "opacity: 0.6;"],
 
 	// Avatar column and content (`relative flex gap-4`).
@@ -75,7 +88,10 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${M} :is(${p("replyAvatar")}, ${p("threadAvatar")})`,
 		`width: ${space("4")}; height: ${space("4")}; border-radius: ${radius("sm")}; ${type("micro")}`,
 	],
-	[`${M} ${p("avatarImage")} > img`, "width: 100%; height: 100%; object-fit: cover;"],
+	[
+		`${M} :is(${p("avatarImage")}, ${p("replyAvatar")}, ${p("threadAvatar")}) > img`,
+		"width: 100%; height: 100%; object-fit: cover;",
+	],
 	// A seeded avatar: today's dither under one white initial, sized to the box (`avatar-seed-tint`).
 	[
 		`${M} [data-seeded]:is(${p("avatarImage")}, ${p("replyAvatar")}, ${p("threadAvatar")})`,
@@ -86,12 +102,17 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${M} [data-seeded] > ${p("initials")}`,
 		`position: relative; color: white; font-weight: var(--hz-weight-semibold); font-size: 46cqw; line-height: 1; text-box: trim-both cap alphabetic;`,
 	],
+	// One reading line tall at the row's top, so the time sits beside the first line of a long message.
 	[
 		`${M} ${p("gutterTime")}`,
-		`display: flex; flex-shrink: 0; align-items: center; justify-content: flex-end; width: ${space("10")};
-		padding-right: ${space("1")}; color: ${color("muted-fg")}; ${type("micro")} opacity: 0;`,
+		`display: flex; flex-shrink: 0; align-self: flex-start; align-items: center; justify-content: flex-end;
+		width: ${space("10")}; height: var(--hz-text-reading-leading); padding-right: ${space("1")};
+		color: ${color("muted-fg")}; ${type("micro")} opacity: 0;`,
 	],
-	[`${M}:is(:hover, :focus-within) ${p("gutterTime")}`, "opacity: 1;"],
+	// Keyboard focus only: a clicked button keeps `:focus-within`, and the time would stay.
+	[`${M}:hover ${p("gutterTime")}, ${M}:is(${KEYBOARD}) ${p("gutterTime")}`, "opacity: 1;"],
+	// Touch has neither: there a tap's focus shows it, with the toolbar (below).
+	[`@media ${NO_HOVER}`, `${M}:focus-within ${p("gutterTime")} { opacity: 1; }`],
 	[`${M} ${p("body")}`, "min-width: 0; flex: 1 1 0%;"],
 	// Discord's spine from the avatar into the thread card's middle.
 	[
@@ -115,24 +136,30 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[`${M} ${p("time")}`, `color: ${color("muted-fg")}; ${type("caption")}`],
 	[
 		`${M} ${p("pinnedLabel")}`,
-		`display: flex; align-items: center; column-gap: ${space("1")}; color: ${color("warning")}; ${type("caption")}`,
+		`display: flex; align-items: center; column-gap: ${space("1")}; color: ${color("warning-subtle-fg")};
+		${type("caption")}`,
 	],
 	[`${M} ${p("pinnedLabel")} > ${p("icon")}`, `width: ${space("3")}; height: ${space("3")};`],
 
 	// Rich text (`markdownView`).
 	[`${M} ${p("text")}`, "white-space: pre-wrap; overflow-wrap: break-word;"],
 	[`${M} ${p("text")}[data-emoji-only]`, type("display")],
+	// The chip never grows its line: no block padding, and since a button is an inline-block whatever
+	// its `display`, `normal` leading gives it an inline run's box.
 	[
 		`${M} ${p("mention")}`,
-		`display: inline-block; padding: ${space("0.5")} ${space("1")}; border-radius: ${radius("sm")};
-		background-color: ${color("primary-tint")}; color: ${color("primary")}; ${STRONG} cursor: pointer;`,
+		`display: inline; padding: 0 ${space("1")}; border-radius: ${radius("sm")}; line-height: normal;
+		-webkit-box-decoration-break: clone; box-decoration-break: clone;
+		background-color: ${color("primary-tint")}; color: ${color("accent-fg")}; ${STRONG} cursor: pointer;`,
 	],
 	[`${M} ${p("mention")}:hover`, `background-color: ${color("primary-tint-hover")};`],
-	[`${M} ${p("link")}`, `color: ${color("primary")}; text-decoration: underline; cursor: pointer;`],
+	[`${M} ${p("link")}`, `color: ${color("accent-fg")}; text-decoration: underline; cursor: pointer;`],
+	// Fills inside a row are washes: they stack on the row's hover, pinned and highlighted fills. The
+	// mono run takes `normal` leading as the mention does: at the row's it overhangs the line by a pixel.
 	[
 		`${M} ${p("inlineCode")}`,
-		`padding: ${space("0.5")} ${space("1")}; border-radius: ${radius("sm")}; background-color: ${color("muted")};
-		font-family: var(--hz-font-mono); font-size: var(--hz-text-code-size);`,
+		`padding: ${space("0.5")} ${space("1")}; border-radius: ${radius("sm")}; line-height: normal;
+		background-color: ${color("wash-strong")}; font-family: var(--hz-font-mono); font-size: var(--hz-text-code-size);`,
 	],
 	[`${M} ${p("strong")}`, BOLD],
 	[`${M} ${p("emphasis")}`, "font-style: italic;"],
@@ -152,20 +179,21 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[
 		`${M} ${p("code")}`,
 		`overflow-x: auto; white-space: pre-wrap; padding: ${space("4")}; border-radius: ${radius("lg")};
-		background-color: ${color("muted")}; font-family: var(--hz-font-mono); ${type("code")}`,
+		background-color: ${color("wash-strong")}; font-family: var(--hz-font-mono); ${type("code")}`,
 	],
 	[`${M} ${p("codeBlock")}:has(${p("language")}) > ${p("code")}`, `padding-right: ${space("14")};`],
 	// Today's corner: `absolute top-2 right-2 z-10 flex items-center gap-2`, the copy button `pr-24`.
+	// The language pill keeps the corner; the copy button is to its left.
 	[
 		`${M} ${p("codeControls")}`,
 		`position: absolute; z-index: 1; top: ${space("2")}; right: ${space("2")}; display: flex;
 		align-items: center; column-gap: ${space("2")};`,
 	],
 	[`${M} ${p("codeBlock")}:has(${p("copyCode")}) > ${p("code")}`, `padding-right: ${space("24")};`],
+	// On a phone the corner is a band over the code, whose copy button always shows.
 	[
 		"@media (width < 48rem)",
-		`${M} ${p("codeBlock")}:has(${p("copyCode")}) > ${p("code")} { padding-right: ${space("4")}; }
-		${M} ${p("codeBlock")}:has(${p("copyCode")}):has(${p("language")}) > ${p("code")} { padding-top: ${space("10")}; }`,
+		`${M} ${p("codeBlock")}:has(${p("copyCode")}) > ${p("code")} { padding-right: ${space("4")}; padding-top: ${space("10")}; }`,
 	],
 	[
 		`${M} ${p("copyCode")}`,
@@ -175,9 +203,18 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	],
 	[`${M} ${p("copyCode")}:hover`, `background-color: ${tint(color("fg"), 20)};`],
 	[`${M} ${p("codeBlock")}:hover ${p("copyCode")}, ${M} ${p("copyCode")}:focus-visible`, "opacity: 1;"],
+	// Nothing hovers on touch: the button is always there, as the file rows' download is.
+	[`@media ${TOUCH}`, `${M} ${p("copyCode")} { opacity: 1; }`],
 	[`${M} ${p("copyCode")} > ${p("icon")}`, `width: ${space("3.5")}; height: ${space("3.5")};`],
+	// A finger's target: the 26px button is hit 10px beyond each edge.
+	[
+		"@media (pointer: coarse)",
+		`${M} ${p("copyCode")} { position: relative; }
+		${M} ${p("copyCode")}::before { content: ""; position: absolute; inset: calc(${space("2.5")} * -1); }`,
+	],
 
-	// Reactions (`reactionButton`).
+	// Reactions (`reactionButton`). A wash's edge is an alpha one too (`separator`, as the thread and link
+	// cards'): the opaque `border` is no darker than the wash on a pinned or highlighted row.
 	[
 		`${M} > ${p("main")} ${p("reactions")}, [data-hz="reactionBar"]`,
 		`display: flex; flex-wrap: wrap; gap: ${space("1")};`,
@@ -187,18 +224,18 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${reactions("reaction")}, ${reactions("addReaction")}`,
 		`display: inline-flex; align-items: center; column-gap: ${space("1")}; white-space: nowrap; cursor: pointer;
 		padding: ${space("0.5")} ${space("2.5")}; border-radius: ${radius("full")}; ${type("label")} ${STRONG}
-		background-color: ${color("secondary")}; color: ${color("fg")}; box-shadow: inset 0 0 0 1px ${color("border")};
+		background-color: ${color("wash-strong")}; color: ${color("fg")}; box-shadow: inset 0 0 0 1px ${color("separator")};
 		user-select: none; transition: background-color var(--hz-duration-fast) var(--hz-ease-out),
 		scale var(--hz-duration-fast) var(--hz-ease-out);`,
 	],
 	[
 		`${reactions("reaction")}:hover, ${reactions("addReaction")}:hover`,
-		`background-color: ${color("muted")};`,
+		`background-color: ${color("wash-stacked")};`,
 	],
 	[`${reactions("reaction")}:active, ${reactions("addReaction")}:active`, "scale: 0.95;"],
 	[
 		`${reactions("reaction")}[data-mine]`,
-		`background-color: ${color("primary-tint")}; color: ${color("primary")};
+		`background-color: ${color("primary-tint")}; color: ${color("accent-fg")};
 		box-shadow: inset 0 0 0 1px ${color("primary-tint-ring")};`,
 	],
 	[`${reactions("reaction")}[data-mine]:hover`, `background-color: ${color("primary-tint-hover")};`],
@@ -210,6 +247,13 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[`${reactions("emojiImage")}`, `width: ${space("5")}; height: ${space("5")}; object-fit: contain;`],
 	[`${reactions("addReaction")}`, `color: ${color("muted-fg")}; padding-inline: ${space("2")};`],
 	[`${reactions("addReaction")} > ${p("icon")}`, `width: ${space("4")}; height: ${space("4")};`],
+	// A finger's target: each 24px pill is hit 4px above and below it, and wrapped rows part to fit.
+	[
+		"@media (pointer: coarse)",
+		`${M} > ${p("main")} ${p("reactions")}, [data-hz="reactionBar"] { row-gap: ${space("2")}; }
+		${reactions("reaction")}, ${reactions("addReaction")} { position: relative; }
+		:is(${reactions("reaction")}, ${reactions("addReaction")})::before { content: ""; position: absolute; inset: calc(${space("1")} * -1) 0; }`,
+	],
 
 	// Attachments (`attachmentsView`): a mosaic, then a column of file cards.
 	[
@@ -229,16 +273,11 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[
 		files("media"),
 		`position: relative; display: block; overflow: hidden; width: 100%; height: 100%; max-width: 100%;
-		border-radius: ${radius("lg")}; background-color: ${color("muted")}; cursor: pointer;`,
+		border-radius: ${radius("lg")}; background-color: ${color("wash-strong")}; cursor: pointer;`,
 	],
 	[`${files("mosaic")}[data-count="1"] ${p("media")}:not([style])`, `height: ${TILE};`],
 	[`${files("mosaic")}[data-count="1"] ${p("cell")}`, "flex: 0 1 auto;"],
 	[`${files("media")} > ${p("image")}`, "display: block; width: 100%; height: 100%; object-fit: cover;"],
-	[
-		files("play"),
-		`position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-		color: ${color("primary-fg")}; ${type("title")}`,
-	],
 	[
 		`${files("files")}`,
 		`display: flex; flex-direction: column; row-gap: ${space("2")}; max-width: ${COLUMN};`,
@@ -250,7 +289,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		background-color: ${color("bg")}; box-shadow: var(--hz-shadow-xs); cursor: pointer;
 		transition: background-color var(--hz-duration-fast) var(--hz-ease-out);`,
 	],
-	[`${files("file")}[data-hz-part]:hover`, `background-color: ${color("muted")};`],
+	[`${files("file")}[data-hz-part]:hover`, `background-color: ${color("wash-strong")};`],
 	[
 		`${files("fileIcon")}`,
 		`flex-shrink: 0; width: ${space("8")}; height: ${space("8")}; color: ${color("muted-fg")};`,
@@ -265,7 +304,10 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		files("fileAction"),
 		`flex-shrink: 0; width: ${space("4")}; height: ${space("4")}; color: ${color("muted-fg")}; opacity: 0;`,
 	],
-	[`${files("file")}:is(:hover, :focus-visible) ${p("fileAction")}`, "opacity: 1;"],
+	[
+		`${files("file")}:hover ${p("fileAction")}, ${files("file")}:focus-visible ${p("fileAction")}`,
+		"opacity: 1;",
+	],
 	[
 		files("progress"),
 		`position: absolute; left: 0; right: 0; bottom: 0; height: ${space("1")}; background-color: ${color("wash-strong")};`,
@@ -278,6 +320,11 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		background-color: ${color("bg")}; color: ${color("fg")}; box-shadow: var(--hz-shadow-xs); cursor: pointer;`,
 	],
 	[`${files("remove")} > ${p("icon")}`, `width: ${space("3.5")}; height: ${space("3.5")};`],
+	// A finger's target: the 24px button is hit 10px beyond each edge.
+	[
+		"@media (pointer: coarse)",
+		`${files("remove")}::before { content: ""; position: absolute; inset: calc(${space("2.5")} * -1); }`,
+	],
 	// A failed upload (phase 4): the tile tints and says so; with `retry` a press retries it.
 	[`${files("media")}[data-failed]`, `background-color: ${color("warning-tint")};`],
 	[
@@ -287,15 +334,16 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	],
 	[
 		files("failure"),
-		`display: flex; align-items: center; column-gap: ${space("1")}; color: ${color("warning")}; ${type("caption")}`,
+		`display: flex; align-items: center; column-gap: ${space("1")}; color: ${color("warning-subtle-fg")};
+		${type("caption")}`,
 	],
 	[
 		`${files("failure")} > ${p("icon")}`,
 		`flex-shrink: 0; width: ${space("3.5")}; height: ${space("3.5")};`,
 	],
-	[files("retryLabel"), `${STRONG} color: ${color("primary")};`],
+	[files("retryLabel"), `${STRONG} color: ${color("accent-fg")};`],
 	[`:is(${files("file")}, ${G} ${p("row")})[data-failed]`, `border-color: ${color("warning")};`],
-	[`${files("file")}[data-failed] ${p("fileIcon")}`, `color: ${color("warning")};`],
+	[`${files("file")}[data-failed] ${p("fileIcon")}`, `color: ${color("warning-subtle-fg")};`],
 
 	// The files page (phase 4, `media-view.ts`): a square grid, masonry columns, a list of rows.
 	[
@@ -348,17 +396,17 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: ${color("fg")};
 		${type("caption")}`,
 	],
-	// Today's `size-12 rounded-full bg-black/60` badge round a white `size-6` play icon.
+	// Today's `size-12 rounded-full bg-black/60` badge round a white play triangle, on a message's video
+	// too. The `play` glyph is a small triangle in its own 40% disc: the badge is the disc, so the glyph's
+	// is hidden and the icon is sized for a 14px triangle, which the glyph centres optically itself.
 	[
-		`${G} ${p("playBadge")}`,
+		files("playBadge"),
 		`position: absolute; top: 50%; left: 50%; display: flex; align-items: center; justify-content: center;
 		width: ${space("12")}; height: ${space("12")}; border-radius: ${radius("full")}; transform: translate(-50%, -50%);
 		background-color: ${tint(BLACK, 60)}; color: ${WHITE}; pointer-events: none;`,
 	],
-	[
-		`${G} ${p("playBadge")} > ${p("icon")}`,
-		`width: ${space("6")}; height: ${space("6")}; margin-left: ${space("0.5")};`,
-	],
+	[`${files("playBadge")} > ${p("icon")}`, `width: ${space("10")}; height: ${space("10")};`],
+	[`${files("playBadge")} > ${p("icon")} path[opacity]`, "display: none;"],
 	[
 		`${G} ${p("duration")}`,
 		`position: absolute; left: ${space("2")}; bottom: ${space("2")}; padding: ${space("0.5")} ${space("1.5")};
@@ -378,9 +426,12 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${G} ${p("rowIcon")}`,
 		`flex-shrink: 0; width: ${space("10")}; height: ${space("10")}; color: ${color("muted-fg")};`,
 	],
-	[`${G} ${p("row")}[data-failed] ${p("rowIcon")}`, `color: ${color("warning")};`],
-	[`${G} ${p("row")}:is(:hover, :focus-visible) ${p("fileAction")}`, "opacity: 1;"],
-	["@media (width < 48rem)", `${G} ${p("row")} ${p("fileAction")} { opacity: 1; }`],
+	[`${G} ${p("row")}[data-failed] ${p("rowIcon")}`, `color: ${color("warning-subtle-fg")};`],
+	[
+		`${G} ${p("row")}:hover ${p("fileAction")}, ${G} ${p("row")}:focus-visible ${p("fileAction")}`,
+		"opacity: 1;",
+	],
+	[`@media ${TOUCH}`, `${G} ${p("row")} ${p("fileAction")} { opacity: 1; }`],
 	[`${G} ${p("rowIcon")}[data-file-type] > svg`, "display: block; width: 100%; height: 100%;"],
 	// The size and time (`flex items-center gap-2 text-muted-fg text-xs`).
 	[`${G} ${p("row")} ${p("fileSize")}`, `display: flex; align-items: center; column-gap: ${space("2")};`],
@@ -405,7 +456,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`position: relative; color: ${WHITE}; ${SEMIBOLD} font-size: 46cqw; line-height: 1; text-box: trim-both cap alphabetic;`,
 	],
 	["@media (width < 40rem)", `${G} ${p("uploaderName")} { display: none; }`],
-	// The row's own download (`plain sq-sm`), shown on hover or focus, always on a phone.
+	// The row's own download (`plain sq-sm`), shown on hover or focus, always on a phone or touch.
 	[
 		`${G} ${p("download")}`,
 		`display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: ${space("8")};
@@ -418,10 +469,11 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`background-color: ${color("secondary")}; color: ${color("fg")};`,
 	],
 	[
-		`${G} :is(${p("row")}:hover, ${p("row")}:focus-within, ${p("tile")}:hover, ${p("tile")}:focus-within) ${p("download")}`,
+		`${G} :is(${p("row")}, ${p("tile")}):hover ${p("download")},
+		${G} :is(${p("row")}, ${p("tile")}):focus-within ${p("download")}`,
 		"opacity: 1;",
 	],
-	["@media (width < 48rem)", `${G} ${p("row")} ${p("download")} { opacity: 1; }`],
+	[`@media ${TOUCH}`, `${G} ${p("row")} ${p("download")} { opacity: 1; }`],
 	// A tile's download (`downloadOverlay`): a gradient from the bottom, the `secondary` button at the end.
 	[
 		`${G} ${p("tileActions")}`,
@@ -429,7 +481,12 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		padding: ${space("2")}; background-image: linear-gradient(to top, ${tint(BLACK, 40)}, transparent);
 		opacity: 0; pointer-events: none; transition: opacity var(--hz-duration-fast) var(--hz-ease-out);`,
 	],
-	[`${G} ${p("tile")}:is(:hover, :focus-within) > ${p("tileActions")}`, "opacity: 1;"],
+	[
+		`${G} ${p("tile")}:hover > ${p("tileActions")}, ${G} ${p("tile")}:focus-within > ${p("tileActions")}`,
+		"opacity: 1;",
+	],
+	// A tap opens the tile, so on touch the button is always there (as a row's is), without the scrim.
+	[`@media ${TOUCH}`, `${G} ${p("tileActions")} { opacity: 1; background-image: none; }`],
 	[
 		`${G} ${p("tileActions")} > ${p("download")}`,
 		`opacity: 1; pointer-events: auto; border: 1px solid ${color("border")}; color: ${color("fg")};
@@ -448,10 +505,10 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[`${M} ${p("card")}`, `margin-top: ${space("2")};`],
 	[
 		cards("card"),
-		`display: block; overflow: hidden; max-width: ${COLUMN}; border: 1px solid ${color("border")};
+		`display: block; overflow: hidden; max-width: ${COLUMN}; border: 1px solid ${color("separator")};
 		border-radius: ${radius("lg")}; background-color: ${color("wash")}; color: ${color("fg")}; cursor: pointer;`,
 	],
-	[`${cards("card")}:hover`, `background-color: ${color("muted")};`],
+	[`${cards("card")}:hover`, `background-color: ${color("wash-strong")};`],
 	[cards("cardText"), `display: flex; flex-direction: column; min-width: 0; padding: ${space("3")};`],
 	[
 		cards("title"),
@@ -474,12 +531,15 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${M} ${p("thread")}`,
 		`display: flex; flex-direction: column; justify-content: center; row-gap: ${space("0.5")}; width: 100%;
 		max-width: ${THREAD_COLUMN}; height: 58px; margin-top: ${space("2")}; padding-inline: ${space("3")};
-		border: 1px solid ${color("border")}; border-radius: ${radius("lg")}; background-color: ${color("secondary-band")};
+		border: 1px solid ${color("separator")}; border-radius: ${radius("lg")}; background-color: ${color("wash")};
 		${type("label")} cursor: pointer; user-select: none;
 		transition: background-color var(--hz-duration-fast) var(--hz-ease-out);`,
 	],
 	// Out-ranks the recipe's part chain (`message > main > body > thread`) once it is generated.
-	[`${M} > ${p("main")} > ${p("body")} > ${p("thread")}:hover`, `background-color: ${color("secondary")};`],
+	[
+		`${M} > ${p("main")} > ${p("body")} > ${p("thread")}:hover`,
+		`background-color: ${color("wash-strong")};`,
+	],
 	[
 		`${M} :is(${p("threadTop")}, ${p("threadLast")})`,
 		`display: flex; align-items: center; min-width: 0; column-gap: ${space("1.5")};`,
@@ -491,12 +551,13 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	],
 	[
 		`${M} ${p("threadCount")}`,
-		`display: flex; flex-shrink: 0; align-items: center; column-gap: ${space("0.5")}; ${STRONG} color: ${color("primary")};`,
+		`display: flex; flex-shrink: 0; align-items: center; column-gap: ${space("0.5")}; ${STRONG}
+		color: ${color("accent-fg")};`,
 	],
 	[`${M} ${p("thread")}:hover ${p("threadCount")}`, "text-decoration: underline;"],
 	[
 		`${M} ${p("threadCount")} > ${p("icon")}`,
-		`width: ${space("3.5")}; height: ${space("3.5")}; color: ${color("primary")};`,
+		`width: ${space("3.5")}; height: ${space("3.5")}; color: ${color("accent-fg")};`,
 	],
 	// Today's `text-fg/85`: the default ink a little quieter than the card's name.
 	[
@@ -534,26 +595,30 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 
 	// A failed send.
 	[
-		`${M} ${p("failure")}`,
+		`${M} ${p("body")} > ${p("failure")}`,
 		`display: flex; align-items: center; column-gap: ${space("1.5")}; margin-top: ${space("1")};
 		color: ${color("danger-subtle-fg")}; ${type("caption")}`,
 	],
 	[`${M} ${p("failure")} > ${p("icon")}`, `width: ${space("3.5")}; height: ${space("3.5")};`],
 	[`${M} ${p("retry")}`, `${STRONG} text-decoration: underline; cursor: pointer;`],
 
-	// The hover toolbar (`toolbar.ts`), shown on hover or keyboard focus inside the row.
+	// The hover toolbar (`toolbar.ts`), shown on hover or keyboard focus on or inside the row: a clicked
+	// tool keeps `:focus-within`, and the bar would stay after the pointer left.
 	[
 		`${M} > ${p("toolbar")}`,
 		`position: absolute; z-index: 1; top: calc(${space("4")} * -1); right: ${space("4")}; display: flex;
 		align-items: center; column-gap: ${space("0.5")}; padding: ${space("0.5")};
 		border: 1px solid ${color("border")}; border-radius: ${radius("lg")}; background-color: ${color("bg")};
 		box-shadow: var(--hz-shadow-xs); opacity: 0; pointer-events: none;
-		transition: opacity var(--hz-duration-micro) var(--hz-ease-out);`,
+		transition: opacity var(--hz-duration-fast) var(--hz-ease-out);`,
 	],
 	[
-		`${M}:is(:hover, :focus-within, [data-more-open]) > ${p("toolbar")}`,
+		`${M}:hover > ${p("toolbar")}, ${M}:is(${KEYBOARD}, [data-more-open]) > ${p("toolbar")}`,
 		"opacity: 1; pointer-events: auto;",
 	],
+	// Touch has no hover and a tap is not keyboard focus: there the focus a tap leaves on the row or on a
+	// control in it (`message.ts` focuses the row) shows the bar, until a tap elsewhere takes it.
+	[`@media ${NO_HOVER}`, `${M}:focus-within > ${p("toolbar")} { opacity: 1; pointer-events: auto; }`],
 	[`${M}[data-more-open] ${p("tool")}[data-action="more"]`, `background-color: ${color("secondary")};`],
 	[
 		`${M} :is(${p("quick")}, ${p("tool")})`,
@@ -608,7 +673,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		font-size: calc(var(--hz-text-title-size) * 1.125);`,
 	],
 	[
-		`${M} ${p("menuQuick")} > ${p("item")}:is(:hover, [data-highlighted])`,
+		`${M} ${p("menuQuick")} > ${p("item")}:hover, ${M} ${p("menuQuick")} > ${p("item")}[data-highlighted]`,
 		`background-color: ${color("secondary")};`,
 	],
 
@@ -632,6 +697,34 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	],
 ]
 
-export const chatCss = rules
-	.map(([selector, body]) => `${selector} {\n\t${body.replace(/\s+/g, " ")}\n}`)
-	.join("\n")
+/** A selector list's selectors: a comma inside `:is()` or `:has()` stays with its selector. */
+const selectorsOf = (list: string): ReadonlyArray<string> => {
+	const found: Array<string> = []
+	let depth = 0
+	let from = 0
+	for (let at = 0; at < list.length; at++) {
+		const char = list[at]
+		if (char === "(") depth++
+		else if (char === ")") depth--
+		else if (char === "," && depth === 0) {
+			found.push(list.slice(from, at).trim())
+			from = at + 1
+		}
+	}
+	return [...found, list.slice(from).trim()]
+}
+
+/** A `:hover` selector applies only where the pointer hovers, so a tap never leaves it lit. */
+const ruleOf = ([selector, body]: readonly [string, string]): string => {
+	const block = `{\n\t${body.replace(/\s+/g, " ")}\n}`
+	if (selector.startsWith("@")) return `${selector} ${block}`
+	const selectors = selectorsOf(selector)
+	const hover = selectors.filter((each) => each.includes(":hover"))
+	const rest = selectors.filter((each) => !each.includes(":hover"))
+	return [
+		...(rest.length > 0 ? [`${rest.join(", ")} ${block}`] : []),
+		...(hover.length > 0 ? [`@media (hover: hover) {\n${hover.join(", ")} ${block}\n}`] : []),
+	].join("\n")
+}
+
+export const chatCss = rules.map(ruleOf).join("\n")

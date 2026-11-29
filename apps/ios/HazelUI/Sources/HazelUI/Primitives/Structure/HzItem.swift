@@ -22,14 +22,13 @@ struct HzItem: View {
         let _ = RenderCounter.record(node.id)
         let disabled = node[prop: "disabled"]?.bool == true
         ItemRow(tree: tree, node: node, sizeClass: HazelTheme.SizeClass(horizontalSizeClass),
-                interaction: interactionStates(pressed: pressing, hovering: hovering), press: press)
+                interaction: interactionStates(pressed: pressing, hovering: hovering), press: press,
+                // VoiceOver cannot hold a row: the menu is one of the row's actions.
+                more: node.events.contains("longPress") && !disabled ? { longPress(false) } : nil)
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
             .onTapGesture { if !disabled { press() } }
-            .onLongPressGesture(minimumDuration: 0.5) {
-                guard node.events.contains("longPress"), !disabled else { return }
-                tree.fire(node.id, "longPress")
-            } onPressingChanged: { pressing = $0 && !disabled }
+            .onLongPressGesture(minimumDuration: 0.5) { longPress(disabled) } onPressingChanged: { pressing = $0 && !disabled }
             .disabled(disabled)
             .accessibilityElement(children: .contain)
             .id(node.id)
@@ -44,6 +43,13 @@ struct HzItem: View {
                 withAnimation { scrollProxy.scrollTo(node.id, anchor: anchor) }
                 return .null
             }
+    }
+
+    /// A hold opens the row's menu, with the medium impact the message rows play.
+    private func longPress(_ disabled: Bool) {
+        guard node.events.contains("longPress"), !disabled else { return }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        tree.fire(node.id, "longPress")
     }
 
     /// A press the view handles goes to the Model; with none, an `href` opens (as `hz:link`), which
@@ -68,6 +74,8 @@ private struct ItemRow: View {
     let sizeClass: HazelTheme.SizeClass
     let interaction: Set<HazelTheme.State>
     let press: () -> Void
+    /// What a hold does (the row's menu), nil when the view handles none.
+    let more: (() -> Void)?
 
     private var recipe: HazelTheme.Recipe { HazelTheme.Recipes.item }
     private var nested: String { node[prop: "nested"]?.string ?? "none" }
@@ -80,7 +88,8 @@ private struct ItemRow: View {
     private func style(_ part: String) -> HazelTheme.Style {
         let options = ["nested": nested, "leadingSize": leadingSize,
                        "titleLines": node[prop: "titleLines"]?.string ?? "1",
-                       "subtitleLines": node[prop: "subtitleLines"]?.string ?? "1"]
+                       "subtitleLines": node[prop: "subtitleLines"]?.string ?? "1",
+                       "style": node[prop: "style"]?.string ?? "row"]
         let flags: Set<String> = node[prop: "muted"]?.bool == true ? ["muted"] : []
         return recipe.style(part: part, options: options, flags: flags, states: interaction.union(viewStates),
                             sizeClass: sizeClass)
@@ -92,6 +101,7 @@ private struct ItemRow: View {
             if large { largeRow(control) } else { regularRow(control) }
         }
         .hzBox(control)
+        .hzBorder(control)
         .overlay(alignment: .leading) { if unread == "pip" { UnreadPip() } }
         .overlay(alignment: .bottomLeading) { if nested != "none" { ThreadElbow(last: nested == "last") } }
         .padding(.leading, nested == "none" ? 0 : ThreadElbow.indent)
@@ -111,7 +121,7 @@ private struct ItemRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 badge
             }
-            .modifier(RowLabel(node: node, unread: unread, press: press))
+            .modifier(RowLabel(node: node, unread: unread, press: press, more: more))
             ItemSlot(tree: tree, node: node, name: "trailing", style: style("trailing"))
             ItemSlot(tree: tree, node: node, name: "actions", style: style("trailing"))
         }
@@ -125,7 +135,7 @@ private struct ItemRow: View {
         let hasActions = tree.slot("actions", of: node) != nil
         // The row's text is one element; a control in `trailing` stays its own, so then only the title is.
         let ownTrailing = tree.slot("trailing", of: node).map { hasControl($0) } ?? false
-        let label = RowLabel(node: node, unread: unread, press: press)
+        let label = RowLabel(node: node, unread: unread, press: press, more: more)
         return HStack(alignment: .center, spacing: 0) {
             HStack(alignment: .top, spacing: 0) {
                 if dotColumn {
@@ -233,6 +243,7 @@ private struct RowLabel: ViewModifier {
     let node: Node
     let unread: String
     let press: () -> Void
+    let more: (() -> Void)?
 
     func body(content: Content) -> some View {
         let title = node[prop: "title"]?.string ?? ""
@@ -247,6 +258,20 @@ private struct RowLabel: ViewModifier {
             .accessibilityValue(node[prop: "subtitle"]?.string ?? "")
             .accessibilityAddTraits(node[prop: "selected"]?.bool == true ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { press() }
+            .modifier(MoreAction(action: more))
+    }
+}
+
+/// The row's hold as a named accessibility action, when it has one.
+private struct MoreAction: ViewModifier {
+    let action: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let action {
+            content.accessibilityAction(named: "More actions", action)
+        } else {
+            content
+        }
     }
 }
 

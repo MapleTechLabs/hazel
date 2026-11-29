@@ -154,9 +154,13 @@ const layout = `
 	-webkit-tap-highlight-color: transparent;
 }
 [data-hz=lightbox] [data-hz-part="tool"] { background: transparent; color: inherit; }
-[data-hz=lightbox] [data-hz-part="tool"]:is(:hover, :active):not([aria-disabled="true"]) { background: var(--hz-color-lightbox-press); }
+[data-hz=lightbox] [data-hz-part="tool"]:active:not([aria-disabled="true"]) { background: var(--hz-color-lightbox-press); }
+@media (hover: hover) {
+	[data-hz=lightbox] [data-hz-part="tool"]:hover:not([aria-disabled="true"]) { background: var(--hz-color-lightbox-press); }
+}
+/* The stage is black in both themes, where the light theme's \`ring\` is too dark to see. */
 [data-hz=lightbox] :is([data-hz-part="tool"], [data-hz-part="step"]):focus-visible {
-	outline: 2px solid var(--hz-color-ring);
+	outline: 2px solid var(--hz-color-lightbox-ring);
 	outline-offset: 1px;
 }
 [data-hz=lightbox] [data-hz-part="tool"][aria-disabled="true"] { opacity: 0.4; cursor: default; }
@@ -224,7 +228,7 @@ const layout = `
 	pointer-events: none;
 }
 [data-hz=lightbox] [data-hz-part="thumb"][aria-current="true"]::after { box-shadow: inset 0 0 0 2px var(--hz-color-lightbox-fg); }
-[data-hz=lightbox] [data-hz-part="thumb"]:focus-visible::after { box-shadow: inset 0 0 0 2px var(--hz-color-ring); }
+[data-hz=lightbox] [data-hz-part="thumb"]:focus-visible::after { box-shadow: inset 0 0 0 2px var(--hz-color-lightbox-ring); }
 [data-hz=lightbox] [data-hz-part="thumbMedia"] {
 	display: block;
 	width: 5rem;

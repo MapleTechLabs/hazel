@@ -83,10 +83,11 @@ CI: `.github/workflows/hazel-ui.yml` (a Linux web job and a macOS simulator job)
 
 ## Page parity (phase 4)
 
-`bun packages/ui/scripts/compare-pages.ts` diffs each hazel page against the Foldkit screen it
-replaces, over the offline web build (`apps/ios/build/web`), 390 and 1180 wide, light and
-dark, with a pinned clock and reduced motion. It only needs a URL, a flag and steps, so it works the
-same whichever side is the app's root.
+`bun packages/ui/scripts/compare-pages.ts --baseline` diffs each hazel page against its committed
+strip (`docs/hazel-ui-screens/phase4/<id>/`), over the offline web build (`apps/ios/build/web`), 390
+and 1180 wide, light and dark, with a pinned clock and reduced motion. It only needs a URL and steps.
+Always pass `--baseline`: without it the script runs the old live mode, which is obsolete (see the
+table).
 
 1. Register the page: `apps/web-foldkit/src/parity/pages/<id>.ts` default-exports a `ComparePage`
    (`parity/compare-entry.ts`), data only:
@@ -95,6 +96,7 @@ same whichever side is the app's root.
     import type { ComparePage } from "../compare-entry"
 
     export default {
+    	// Obsolete, still required by the type and the loader: nothing in the app reads it.
     	flag: "hazel:page:settings-profile",
     	href: "/hazel/settings/profile",
     	island: '[data-page="settings-profile"]',
@@ -113,24 +115,26 @@ same whichever side is the app's root.
    `apps/ios/fixture/pages/<id>.ts` default-exports a `PageFixture` (`fixture/page-fixture.ts`):
    `seed(server)` writes rows (`server.write(kind, sourceId, table, rows)`), `rpcs` answers RPCs by
    tag. Only the page under test gets its fixture (the harness names it under `hazel:fixture:page`),
-   on both sides, so pages never move each other's numbers. The fixture is in the build: rebuild
-   after changing it.
+   so pages never move each other's numbers. The fixture is in the build: rebuild after changing it.
 
 3. Run it (from the repo root):
 
-    | Command                                                        | What it does                                                                                                                                                                                               |
-    | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-    | `bun packages/ui/scripts/compare-pages.ts --build --only <id>` | rebuilds the offline app, then shoots flag off (today) and on (hazel); strips (today, hazel, diff) to `docs/hazel-ui-screens/phase4/<id>/`                                                                 |
-    | `... --only <id> --probe`                                      | also pairs both sides' text runs and prints each that moved or changed type                                                                                                                                |
-    | `... --only <id> --strict`                                     | exits 1 when a shot has residue past a channel delta of 5 (the tolerance), as well as when the page did not mount                                                                                          |
-    | `... --baseline --only <id>`                                   | today is the left panel of the committed strip in `docs/hazel-ui-screens/phase4/<id>/` (`--from <dir>` for another); only the hazel side runs; strips go to `node_modules/.cache/compare-pages/` (`--out`) |
+    | Command                                                           | What it does                                                                                                                                                                                                                                                                                        |
+    | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | `bun packages/ui/scripts/compare-pages.ts --baseline --only <id>` | today is the left panel of the committed strip in `docs/hazel-ui-screens/phase4/<id>/` (`--from <dir>` for another); only the hazel side runs; strips (today, hazel, diff) go to `node_modules/.cache/compare-pages/` (`--out <dir>` for another)                                                   |
+    | `... --baseline --only <id> --build`                              | runs `build:web:offline` (`apps/ios`) first, then the same                                                                                                                                                                                                                                          |
+    | `... --baseline --only <id> --strict`                             | also exits 1 when a shot has residue past a channel delta of 5 (the tolerance); it always exits 1 when the page did not mount or a stored strip is missing or of another size                                                                                                                       |
+    | `... --only <id>` (no `--baseline`)                               | **obsolete, do not run.** Live mode: shoots the page with the flag `"0"` (once today's Foldkit page) and `"1"`. Nothing reads the flag now, so both shots are the hazel page, and the strips are written over the committed baselines in `docs/hazel-ui-screens/phase4/<id>/` unless `--out` is set |
+    | `... --only <id> --build` (no `--baseline`)                       | **obsolete**: rebuilds the offline app, then live mode as above (overwrites the baselines)                                                                                                                                                                                                          |
+    | `... --only <id> --probe`                                         | **obsolete**: live mode only (overwrites the baselines); pairs both shots' text runs and prints each that moved or changed type. With `--baseline` it does nothing                                                                                                                                  |
 
     `--only` takes a comma list; without it every registered page runs. Each line prints the share of
     pixels past a channel delta of 2, the count and the max delta; `OVER TOLERANCE` past 5,
     `PAGE DID NOT MOUNT` when the hazel container is missing at a width the entry covers (exit 1).
 
-4. Before deleting the Foldkit page, commit its strips under `docs/hazel-ui-screens/phase4/<id>/`:
-   they are its baseline from then on, and `Z1` runs `--baseline` for every page.
+4. The strips committed under `docs/hazel-ui-screens/phase4/<id>/` are each page's baseline (shot
+   before its Foldkit page was deleted); `Z1` runs `--baseline` for every page. The old step here
+   (commit a page's strips before deleting its Foldkit page) is obsolete: no Foldkit page is left.
 
 The phase 3 islands are registered too (`channel-sidebar`, `dms`, `activity`, `channel`). On
 2026-11-27: sidebar 0.002 to 0.003% (max delta 4), DMs 0.000% (390 only), activity 0.000 to 0.001%

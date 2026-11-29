@@ -81,10 +81,12 @@ export const commandPalette = defineRecipe<{}, never, Part>({
 			results: { layout: "column", rowGap: "3", paddingX: "2", paddingY: "2" },
 			// `gap-y-[calc(var(--spacing)*0.25)]`: a pixel between rows.
 			group: { layout: "column", rowGap: "px" },
+			// Padded as the rows are, so the title sits over their labels' column.
 			groupTitle: {
-				paddingX: "2.5",
+				paddingX: "3",
 				marginBottom: "1",
 				text: "caption",
+				strong: true,
 				color: "muted-fg",
 				truncate: true,
 			},
@@ -99,18 +101,23 @@ export const commandPalette = defineRecipe<{}, never, Part>({
 				leading: "6",
 				color: "fg",
 			},
-			itemIcon: { size: "5", shrink: false, color: "fg-2" },
+			// The icon's box is the face's, so both kinds of row start their label on one column; the
+			// renderer centres the glyph in it (20px, 16px from `sm`).
+			itemIcon: { size: "6", shrink: false, color: "fg-2" },
 			itemFace: { size: "6", shrink: false, radius: "full", text: "micro", strong: true },
 			itemLabel: { grow: true, truncate: true },
-			itemDescription: { text: "label", color: "muted-fg", shrink: false, nowrap: true },
+			// Gives way before the label does (the renderer's `flex-shrink`).
+			itemDescription: { text: "label", color: "muted-fg", truncate: true },
 			itemShortcut: { text: "tiny", leading: "6", color: "muted-fg", shrink: false, nowrap: true },
 			empty: { paddingX: "4", paddingY: "4", text: "label", color: "muted-fg", textAlign: "center" },
+			// As tall as the field over the results, with the close button on the field's spot: on a
+			// phone both hold a 32px button (8 + 32 + 8 here, 4 + 40 + 4 there).
 			header: {
 				layout: "row",
 				align: "center",
 				gap: "2",
-				paddingX: "3",
-				paddingY: "2.5",
+				paddingX: "2.5",
+				paddingY: "2",
 				divider: "border",
 			},
 			back: {
@@ -130,10 +137,10 @@ export const commandPalette = defineRecipe<{}, never, Part>({
 			parts: {
 				panel: { radius: "xl" },
 				input: { paddingX: "2", paddingY: "1.5" },
+				groupTitle: { paddingX: "2.5" },
 				item: { paddingX: "2.5", paddingY: "1.5" },
-				itemIcon: { size: "4" },
+				itemIcon: { size: "5" },
 				itemFace: { size: "5" },
-				header: { paddingX: "2.5", paddingY: "2" },
 				content: { paddingX: "2.5", paddingY: "2.5" },
 			},
 		},

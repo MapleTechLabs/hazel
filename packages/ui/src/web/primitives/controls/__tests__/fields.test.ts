@@ -78,7 +78,7 @@ describe("hz:textField kinds and adornments", () => {
 		expect(part(node, "prefix").hidden).toBe(true)
 	})
 
-	it("masks a secret until Show, which keeps the text and flips to Hide", () => {
+	it("masks a secret until its Show password toggle is pressed, which keeps the text and its name", () => {
 		const { node, set } = mount("textField", {
 			label: "API key",
 			secret: true,
@@ -89,15 +89,16 @@ describe("hz:textField kinds and adornments", () => {
 		expect(input.type).toBe("password")
 		expect(reveal.hidden).toBe(false)
 		expect([reveal.getAttribute("aria-label"), reveal.getAttribute("aria-pressed")]).toEqual([
-			"Show",
+			"Show password",
 			"false",
 		])
 		expect(reveal.getAttribute("aria-controls")).toBe(input.id)
 		reveal.click()
 		expect(input.type).toBe("text")
 		expect(input.value).toBe("sk_live_123")
+		// One name, so it never reads "Hide, pressed": `aria-pressed` alone says the text shows.
 		expect([reveal.getAttribute("aria-label"), reveal.getAttribute("aria-pressed")]).toEqual([
-			"Hide",
+			"Show password",
 			"true",
 		])
 		set("secret", false)
@@ -138,6 +139,25 @@ const combobox = (props: Readonly<Record<string, Plain>> = {}) => {
 	const active = () => document.getElementById(input.getAttribute("aria-activedescendant") ?? "")
 	return { ...mounted, input, shown, active }
 }
+
+describe("a field with no label", () => {
+	it("draws no caption line until it has one, and still names the control by it", () => {
+		for (const tag of ["textField", "textArea", "select"]) {
+			const { node, set } = mount(tag, { placeholder: "Search" })
+			const caption = part(node, "caption")
+			// `hidden` is `display: none` on every part (`tokens.css`), so the label's row gap goes too.
+			expect([tag, caption.hidden]).toEqual([tag, true])
+			set("label", "Name")
+			expect([tag, caption.hidden, caption.textContent]).toEqual([tag, false, "Name"])
+			if (tag !== "textArea")
+				expect(part(node, "input").getAttribute("aria-labelledby") ?? caption.id).toBe(caption.id)
+			set("label", "")
+			expect([tag, caption.hidden]).toEqual([tag, true])
+			set("label", null)
+			expect([tag, caption.hidden]).toEqual([tag, true])
+		}
+	})
+})
 
 describe("hz:select searchable (the combo box)", () => {
 	it("is a combobox input over a listbox, named by its label", () => {
@@ -244,6 +264,67 @@ describe("hz:select searchable (the combo box)", () => {
 		create.click()
 		expect(input.getAttribute("aria-expanded")).toBe("false")
 		expect(input.value).toBe("Berlin")
+	})
+
+	it("a moving pointer takes the one highlight from the keyboard, without scrolling the list", () => {
+		const { node, input, active } = combobox()
+		key(input, "ArrowDown")
+		const highlighted = () =>
+			[...node.querySelectorAll<HTMLElement>("[data-highlighted]")].map((row) => row.dataset.value)
+		expect(highlighted()).toEqual(["Europe/Berlin"])
+		const lisbon = node.querySelector<HTMLElement>("[data-value='Europe/Lisbon']") as HTMLElement
+		let scrolled = 0
+		lisbon.scrollIntoView = () => scrolled++
+		part(lisbon, "optionLabel").dispatchEvent(new Event("pointermove", { bubbles: true }))
+		expect(highlighted()).toEqual(["Europe/Lisbon"])
+		expect(active()).toBe(lisbon)
+		expect(scrolled).toBe(0)
+		// A disabled row is never highlighted; the keyboard goes on from the pointer's row.
+		node.querySelector("[data-value='Europe/Zurich']")?.dispatchEvent(
+			new Event("pointermove", { bubbles: true }),
+		)
+		expect(highlighted()).toEqual(["Europe/Lisbon"])
+		key(input, "ArrowDown")
+		expect(highlighted()).toEqual(["America/New_York"])
+		// Only the highlight draws a row's wash: no `:hover` look beside it.
+		const sheet = document.querySelector("style[data-hz-renderer=controls]")?.textContent ?? ""
+		expect(sheet).toContain("[data-hz-part=option][data-highlighted]:not([data-disabled])")
+		expect(sheet).not.toMatch(/\[data-hz-part=option\]:is\([^)]*:hover/)
+	})
+
+	it("reaches the footer with Tab or ArrowDown past the last option; ArrowUp and Escape come back", () => {
+		const { node, content, input, active } = combobox()
+		const create = document.createElement("button")
+		create.textContent = "Create #mars"
+		content.append(create)
+		const expanded = () => input.getAttribute("aria-expanded")
+		// Tab: the input's blur names the footer button, so the list stays for focus to land in it.
+		typeInto(input, "new")
+		input.dispatchEvent(new FocusEvent("blur", { relatedTarget: create }))
+		expect([expanded(), input.value]).toEqual(["true", "new"])
+		// Focus leaving the footer for somewhere outside the field closes it and puts the label back.
+		create.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: document.body }))
+		expect([expanded(), input.value]).toEqual(["false", "Berlin"])
+
+		input.focus()
+		key(input, "ArrowDown")
+		key(input, "ArrowDown")
+		key(input, "ArrowDown")
+		expect(active()?.dataset.value).toBe("America/New_York")
+		key(input, "ArrowDown")
+		expect(document.activeElement).toBe(create)
+		expect(expanded()).toBe("true")
+		expect(input.hasAttribute("aria-activedescendant")).toBe(false)
+		expect(node.querySelector("[data-highlighted]")).toBeNull()
+		const up = key(create, "ArrowUp")
+		expect(up.defaultPrevented).toBe(true)
+		expect(document.activeElement).toBe(input)
+		expect(active()?.dataset.value).toBe("America/New_York")
+		key(input, "ArrowDown")
+		expect(document.activeElement).toBe(create)
+		key(create, "Escape")
+		expect(document.activeElement).toBe(input)
+		expect([expanded(), input.value]).toEqual(["false", "Berlin"])
 	})
 
 	it("announces how many options show", () => {

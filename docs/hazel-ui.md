@@ -124,7 +124,7 @@ Foldkit or `Html`.
 | `packages/ui` (`@hazel/ui`)                   | the vocabulary (`src/vocabulary/`), tokens (`src/style/tokens.ts`) and one recipe file per primitive (`src/style/recipes/<primitive>.ts`), codegen (`scripts/`), the web host (`src/web/`), the native host and wire (`src/native/`), conformance fixtures and the gallery (`src/conformance/`) |
 | `packages/client-data` (`@hazel/client-data`) | collections, live queries, the sync client and RPC, moved out of `apps/web-foldkit/src/core/db` and `src/data`, with every browser API behind a platform service                                                                                                                                |
 | `apps/ios/HazelUI/`                           | Swift package: wire decoding, `Tree`, one view per primitive, generated `Theme.swift`, the JavaScriptCore runtime, platform services, the extension registry                                                                                                                                    |
-| `apps/web-foldkit/src/root/`                  | the web app's Effect UI root: the shell, the frame and the Foldkit adapter                                                                                                                                                                                                                      |
+| `apps/web-foldkit/src/root/`                  | the web app's Effect UI root: the shell, the frame and the route's pages                                                                                                                                                                                                                        |
 | `apps/shared-screens`                         | the screens, with their queries and Commands                                                                                                                                                                                                                                                    |
 | `packages/ui/src/custom/`                     | governed `h.custom` composites, capped by `hazel/custom-cap`                                                                                                                                                                                                                                    |
 
@@ -300,9 +300,9 @@ they are stale. Only the integrator commits regenerated files.
 
 **Parity is against today's kit, not against the recipes.** Seeds come from `styles.css`, the
 `*.styles.ts` files and what the hybrid shell measured on the live page (`web/look.ts`). The gallery
-renders each `hazel` primitive beside the existing Foldkit component with the same content, and a
-pixel diff with a stated tolerance must pass in both themes. Comparing rendered CSS with the recipe
-that produced it would prove nothing.
+renders each `hazel` primitive; page parity is `compare-pages.ts --baseline` against committed strips
+(`docs/hazel-ui-screens/phase4/<id>/`). Comparing rendered CSS with the recipe that produced it would
+prove nothing.
 
 ## Hosts and the wire
 
@@ -404,7 +404,7 @@ Still browser-bound: the lib's `events.ts` sends session-rejected events with `w
 (guarded); iOS needs another path. Haptics, clipboard and share are UI platform services (extensions
 or Commands), not data-layer ones.
 
-## The web shell and the Foldkit adapter (phase 4)
+## The web shell
 
 The web app's root is an Effect UI component (`apps/web-foldkit/src/root/app.ts`), mounted on the
 web host with Effect UI's `BrowserRouter` (`entry.ts`). It owns the boot, the session and its gate,
@@ -414,29 +414,15 @@ notification sinks and the page frame (`root/frame.ts`: nav rail, dock and main 
 the column, top bar and tab bar, with today's markup and classes). Its decisions are pure functions
 in `root/logic.ts`, ported from the Foldkit root.
 
-Everything not yet on Effect UI runs in one adapter: the Foldkit "host" (`src/main.ts`, `src/app/`),
-an embedded Foldkit program with the page registry, the modal, the command palette, the AI panel,
-the toaster, the desktop updates and the Foldkit sidebars. The shell starts it with the
-`RunFoldkitHost` mount (`root/foldkit.ts`), sends it a `HostContext` (route, session, organization,
-theme, clock) on every change, and hears its `HostOut` (navigation, sign-out, theme, sound and key
-settings, user refresh, and a report for the frame: dock, bell, badge, AI panel). The host draws
-fixed regions (`sidebar`, `page`, `ai-toggle`, `ai-panel`, `overlays`); each `AdoptRegion` slot in
-the frame moves its region in. The shell's own requests of the host (keys, desktop menu, toasts,
-the phone's menu and search buttons) go over `root/bus.ts`.
+Every page is an Effect UI component (`root/native-pages.ts`): the shell draws the route's page where
+the frame shows it, and a new page is one entry there. Foldkit left the repo on 2026-11-29; there is
+no adapter, embedded host or page registry any more.
 
-The converted screens (the channel sidebar, the message list, Activity, DMs) are ordinary children
-of the shell (`root/children.ts`), with their Layers on the shell's Router and the app's ClientData.
-Where a Foldkit page still draws around one, the page leaves an empty hole (`app/holes.ts`) and
-`Hole`/`PlaceInHole` (`root/portal.ts`) move the child's element in; it stays the shell's child.
-Static kit visuals the frame shows (icons, loader, empty states) are today's kit views converted to
-Effect UI elements (`root/kit.ts`).
-
-**Moving a page:** render its Effect UI page in `root/app.ts` for its routes, in the `page` slot's
-place (or inside the section layout it needs), and remove its entry from `src/page/registry.ts`.
-The host then renders nothing for those routes. A page that a Foldkit sidebar or overlay still talks
-to keeps doing so through the bus. When the registry is empty and the overlays and sidebars have
-moved, delete `src/main.ts`, `src/app/` (host), `root/foldkit.ts`, `root/portal.ts`, `root/kit.ts`,
-`root/bus.ts` and Foldkit.
+The sidebars, the DMs list, the modal, the command palette, the toasts and the assistant panel are
+children of the shell, with their Layers on the shell's Router and the app's ClientData
+(`root/children.ts`, `root/modals.ts`, `root/palette.ts`, `root/toasts.ts`, `root/assistant.ts`).
+What a child or a page asks of the shell from outside its view (a page's `AppRequest`, Activity's
+"Mark all as read") goes over `root/bus.ts`.
 
 `apps/web-foldkit/scripts/compare-shell.ts` shoots the frame before and after a change
 (`docs/hazel-ui-screens/phase4/shell/`).
@@ -645,7 +631,8 @@ Still open before Phase 3 screens ship:
 - **No physical-device run yet:** G4 (no-JIT cost) and G7 (120 Hz) are simulator numbers.
 - **The CI workflow has never run on GitHub;** macOS snapshots may need re-recording on the runner.
 - **Untested by automation:** real keyboard typing and IME, opening touch-only menus, dismissing a sheet.
-- **Gaps:** none open. The parity pass (2026-11-26) resolved the 48 that the lanes and the phase 3
-  screens raised (`GAPS.md`, with the lane implementing each); its fixtures wait on those lanes with
-  `pending`. Recipes gained `weight` (semibold, bold), `uppercase`, `textAlign`, `lineClamp`,
-  `overflow` and `align: "end"`; keys reach the hosts as the wire prop `key`.
+- **Gaps:** the open ones are under "Open" in `packages/ui/GAPS.md`. The parity pass (2026-11-26)
+  resolved the 48 that the lanes and the phase 3 screens raised (`GAPS.md`, with the lane implementing
+  each); its fixtures wait on those lanes with `pending`. Recipes gained `weight` (semibold, bold),
+  `uppercase`, `textAlign`, `lineClamp`, `overflow` and `align: "end"`; keys reach the hosts as the
+  wire prop `key`.

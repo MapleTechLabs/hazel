@@ -29,26 +29,37 @@ struct HzSelect: View {
             if next != value { tree.fire(node.id, "change", ["value": .string(next)]) }
         })
 
-        return VStack(alignment: .leading, spacing: labelPart.gap ?? 0) {
-            if !label.isEmpty { Text(label).hzText(s["caption"]!, sizeClass) }
-            Menu {
-                Picker(label, selection: selection) {
-                    ForEach(choices, id: \.self) { Text($0.label).tag($0.value) }
+        let face = HStack(spacing: control.gap ?? 0) {
+            Text(chosen?.label ?? node.string("placeholder") ?? "")
+                .hzText(input, sizeClass)
+                .lineLimit(1)
+                .padding(.vertical, input.paddingY ?? 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ControlIcon(name: "chevron-down", size: icon.size ?? 16, color: icon.color?.color ?? .secondary)
+                .opacity(icon.opacity ?? 1)
+        }
+        .hzControlBox(control, scheme)
+
+        return VStack(alignment: .leading, spacing: labelPart.rowGap ?? labelPart.gap ?? 0) {
+            if !label.isEmpty { Text(label).hzText(s["caption"]!, sizeClass).opacity(s["caption"]!.opacity ?? 1) }
+            Group {
+                if disabled {
+                    // Outside the menu: the system dims a disabled menu's label, over the recipe's own
+                    // disabled look (the `muted` fill and ink).
+                    face.accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
+                } else {
+                    Menu {
+                        Picker(label, selection: selection) {
+                            ForEach(choices, id: \.self) { Text($0.label).tag($0.value) }
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        face
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { hovering = $0 }
                 }
-                .pickerStyle(.inline)
-            } label: {
-                HStack(spacing: control.gap ?? 0) {
-                    Text(chosen?.label ?? node.string("placeholder") ?? "")
-                        .hzText(input, sizeClass)
-                        .lineLimit(1)
-                        .padding(.vertical, input.paddingY ?? 0)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    ControlIcon(name: "chevron-down", size: icon.size ?? 16, color: icon.color?.color ?? .secondary)
-                }
-                .hzControlBox(control, scheme)
             }
-            .buttonStyle(.plain)
-            .onHover { hovering = $0 }
             .disabled(disabled)
             .accessibilityLabel(label)
             .accessibilityValue(chosen?.label ?? "")

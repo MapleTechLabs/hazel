@@ -85,8 +85,9 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 		else input.removeAttribute("autocapitalize")
 		option(node, "input-kind", kind === "text" ? undefined : kind)
 	}
+	// A toggle: one fixed name, and `aria-pressed` says whether the text shows.
+	reveal.setAttribute("aria-label", "Show password")
 	const drawReveal = () => {
-		reveal.setAttribute("aria-label", revealed ? "Hide" : "Show")
 		reveal.setAttribute("aria-pressed", String(revealed))
 		glyph(reveal, revealed ? "eye-off" : "eye")
 		reveal.firstElementChild?.setAttribute("aria-hidden", "true")

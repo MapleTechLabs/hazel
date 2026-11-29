@@ -36,6 +36,39 @@ export const ensureSheet = (document: Document, id: string, css: string) => {
 }
 
 /**
+ * A 44pt hit area for a control drawn smaller (C3 `rendererFeatures`, the kit's touch target): on a
+ * coarse pointer a centred, undrawn pseudo-element at least `space-11` square takes the press. The
+ * control must be positioned: pass `positioned` when it already is, and `before` when `::after` is taken.
+ * `behind` puts it under the control's neighbours, for controls packed closer than the target: it then
+ * takes only the room between them (their container must be a stacking context, `isolation: isolate`).
+ */
+export const hitArea = (
+	selector: string,
+	options: {
+		readonly pseudo?: "before" | "after"
+		readonly positioned?: boolean
+		readonly behind?: boolean
+	} = {},
+) => `
+@media (pointer: coarse) {${options.positioned === true ? "" : `\n\t${selector} { position: relative; }`}
+	${selector}::${options.pseudo ?? "after"} {
+		content: ""; position: absolute; top: 50%; left: 50%; translate: -50% -50%;
+		width: max(100%, var(--hz-space-11)); height: max(100%, var(--hz-space-11));${options.behind === true ? " z-index: -1;" : ""}
+	}
+}
+`
+
+/**
+ * Whether `target` sits in an overlay open inside `host` (a menu, popover or dialog: `web/focus` marks
+ * its panel `data-hz-layer`, and `data-open` while shown). A keydown handler on `host` runs before the
+ * layer stack's document one, so it leaves that overlay's Escape alone.
+ */
+export const inOpenLayer = (host: Element, target: EventTarget | null): boolean => {
+	const layer = target instanceof Element ? target.closest("[data-hz-layer][data-open]") : null
+	return layer !== null && layer !== host && host.contains(layer)
+}
+
+/**
  * A row's id for `move` and `scrollTo({key})`.
  * HAZEL-GAP(row-key): a row's `.key()` never reaches a host (Effect UI keeps keys in the kernel and
  * wire v2 has no key), so the id is the row's position unless a host sets `data-hz-key`.

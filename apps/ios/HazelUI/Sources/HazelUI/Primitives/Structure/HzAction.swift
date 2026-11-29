@@ -65,7 +65,10 @@ struct HzAction: View {
             .hzSize(root)
             .foregroundStyle(root.color?.color ?? Color.primary)
             .background(shape.fill(root.background?.color ?? .clear))
-            .contentShape(shape)
+            // In a section's header the actions sit flush in a row after its title: each grows
+            // only up, down and towards the row's end, where the next one (drawn over it) or the
+            // section's own padding is.
+            .hzHitTarget(inSection ? [.top, .bottom, .trailing] : .all)
             .animation(controlAnimation(root, reduceMotion: reduceMotion), value: states)
     }
 

@@ -20,6 +20,8 @@ struct HzToggle: View {
             label: node.string("label") ?? "", description: node.string("description"),
             sizeClass: HazelTheme.SizeClass(horizontalSizeClass), scheme: scheme, reduceMotion: reduceMotion))
         .disabled(node.flag("disabled"))
+        // As a system switch: a tick when it flips, whoever flipped it.
+        .sensoryFeedback(.selection, trigger: checked)
     }
 }
 
@@ -62,7 +64,7 @@ private struct ToggleFace: ToggleStyle {
     private func words(
         _ text: HazelTheme.Style, _ labelStyle: HazelTheme.Style, _ descriptionStyle: HazelTheme.Style
     ) -> some View {
-        VStack(alignment: .leading, spacing: text.gap ?? 0) {
+        VStack(alignment: .leading, spacing: text.rowGap ?? text.gap ?? 0) {
             Text(label).hzText(labelStyle, sizeClass)
             if let description {
                 Text(description).hzText(descriptionStyle, sizeClass).fixedSize(horizontal: false, vertical: true)
@@ -84,6 +86,8 @@ private struct ToggleFace: ToggleStyle {
             .padding(.horizontal, inset)
             .padding(.vertical, track.paddingY ?? 0)
             .background(track.shape.fill(track.background?.color ?? .clear))
+            // The track's edge (`ring`), inside it as the web's inset ring.
+            .overlay { if let ring = track.ring { track.shape.strokeBorder(ring.color, lineWidth: 1) } }
             .animation(controlAnimation(track, reduceMotion: reduceMotion), value: on)
     }
 }

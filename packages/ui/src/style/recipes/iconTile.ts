@@ -3,9 +3,10 @@ import type { IconTileSize, IconTileTone } from "../schema.ts"
 
 /**
  * `hz:iconTile` (`ui/icon-tile.ts`, size `md`): a glyph on a tinted square, `size-10 rounded-lg border`,
- * the glyph `size-5`. Tones are the kit's intents (`accent` is its `primary`). Phase 4: `mark` and the
- * smaller sizes are customers' `sourceMark` (`rounded-lg bg-secondary`, `xsmall` `rounded-md`), whose
- * `image` (`rounded-sm object-contain`) takes the glyph's place at 24, 20 and 16pt.
+ * the glyph `size-5`. Tones are the kit's intents (`accent` is its `primary`); the glyph's ink is each
+ * tone's readable `*-fg` role, not its fill (`primary` and `danger` are under 4:1 on the tint in dark).
+ * Phase 4: `mark` and the smaller sizes are customers' `sourceMark` (`rounded-lg bg-secondary`, `xsmall`
+ * `rounded-md`), whose `image` (`rounded-sm object-contain`) takes the glyph's place at 24, 20 and 16pt.
  */
 export const iconTile = defineRecipe<
 	{ readonly tone: IconTileTone; readonly size: IconTileSize },
@@ -32,9 +33,15 @@ export const iconTile = defineRecipe<
 			values: {
 				neutral: { root: { borderColor: "border", background: "secondary", color: "muted-fg" } },
 				accent: {
-					root: { borderColor: "primary-tint", background: "primary-wash", color: "primary" },
+					root: { borderColor: "primary-tint", background: "primary-wash", color: "accent-fg" },
 				},
-				danger: { root: { borderColor: "danger-tint", background: "danger-wash", color: "danger" } },
+				danger: {
+					root: {
+						borderColor: "danger-tint",
+						background: "danger-wash",
+						color: "danger-subtle-fg",
+					},
+				},
 				warning: {
 					root: {
 						borderColor: "warning-edge",

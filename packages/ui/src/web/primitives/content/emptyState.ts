@@ -5,6 +5,7 @@ import mask from "../../../../../../apps/web-foldkit/public/images/image-mask.we
 import type { EmptyIllustration } from "../../../vocabulary/options.ts"
 import { glyph } from "../../icons.ts"
 import { definePrimitive, option, part, type Primitive } from "../define.ts"
+import { ensureStyles } from "./styles.ts"
 
 /**
  * Each `emptyIllustrations` value's asset and the mask its edges dissolve through (renderer-owned, as
@@ -23,6 +24,8 @@ const illustrationOf = (name: string | undefined) =>
 		: undefined
 
 export const primitive = definePrimitive("emptyState", ({ document, tag, outer }) => {
+	// The title's and description's balanced wrap is the stylesheet's (`styles.ts`).
+	ensureStyles(document)
 	const node = outer("div")
 	const illustration = part(document, "img", "illustration")
 	illustration.hidden = true

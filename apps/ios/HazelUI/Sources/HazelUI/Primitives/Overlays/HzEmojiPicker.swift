@@ -30,7 +30,7 @@ struct HzEmojiPicker: View {
                         .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, radius: 0)))
                         .presentationDetents([.medium, .large])
                         .presentationDragIndicator(.visible)
-                        .presentationBackground(HazelTheme.Colors.bg.color)
+                        .hzPresentationBackground(panel)
                 }
         }
     }

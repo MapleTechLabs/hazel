@@ -308,6 +308,7 @@ private struct StackList: View {
             }
             .padding(.vertical, content.paddingY ?? 0)
         }
+        .scrollDismissesKeyboard(.interactively)
         .scrollPosition($position)
         .defaultScrollAnchor(end ? .bottom : .top)
         .onScrollGeometryChange(for: [Bool].self) { geo in

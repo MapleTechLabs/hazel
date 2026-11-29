@@ -26,12 +26,13 @@ export const sheet = defineRecipe<
 				rowGap: "4",
 				paddingX: "4",
 				paddingY: "4",
-				radius: "xl",
+				// The open edge's corners are a dialog's and the palette's (`2xl` on a phone, `xl` from `sm`).
+				radius: "2xl",
 				borderWidth: "hairline",
-				borderColor: "border",
-				background: "bg",
-				color: "fg",
-				shadow: "overlay",
+				borderColor: "sheet-border",
+				background: "overlay",
+				color: "overlay-fg",
+				shadow: "lg",
 			},
 			header: { layout: "row", align: "center", gap: "2" },
 			title: { grow: true, truncate: true, text: "title", weight: "semibold" },
@@ -47,7 +48,12 @@ export const sheet = defineRecipe<
 			},
 			content: { layout: "column", rowGap: "4" },
 		},
-		regular: { parts: { panel: { paddingX: "6", paddingY: "6" }, close: { size: "7", radius: "md" } } },
+		regular: {
+			parts: {
+				panel: { paddingX: "6", paddingY: "6", radius: "xl" },
+				close: { size: "7", radius: "md" },
+			},
+		},
 	},
 	options: {
 		style: {

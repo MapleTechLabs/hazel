@@ -3,8 +3,9 @@
  * in `Resources/Icons` (the web's own SVG, `packages/ui/src/web/icons.generated.ts`, drawn by CoreSVG
  * through `rasterize-icons.swift`; `currentColor` becomes black, its opacities stay; an icon with no
  * `currentColor`, the Slack mark, keeps its colours as `<name>.original.png`), and the empty state's
- * illustrations in `Resources/Illustrations`. Plain files, not an asset catalog: the catalog's packed
- * renditions drew nothing on a device (TestFlight 3186.6).
+ * illustrations, with the masks their edges dissolve through, in `Resources/Illustrations`. Plain
+ * files, not an asset catalog: the catalog's packed renditions drew nothing on a device (TestFlight
+ * 3186.6).
  *   bun scripts/export-icons.ts            rewrite the resources
  *   bun scripts/export-icons.ts --check    fail when they are stale
  *   bun scripts/export-icons.ts <out>      the spike app's catalog (`hazel.<name>`, `build-effect-ui.sh`)
@@ -25,6 +26,8 @@ const images = join(here, "../../web-foldkit/public/images")
 const isOriginal = (name: IconName) => !iconSvgs[name].includes("currentColor")
 /** `emptyIllustrations` (`style/schema.ts`) and the web picture each one is. */
 const illustrations = { squirrel: "squirrle_ocean.webp" } as const
+/** The mask each one's edges dissolve through on the web (`web/primitives/content/emptyState.ts`). */
+const masks = { squirrel: "image-mask.webp" } as const
 
 /** The web's markup as a catalog SVG: black ink, and the view box as its size (the natural size). */
 const catalogSvg = (name: IconName) => {
@@ -131,6 +134,8 @@ const resourceFiles = () => {
 	for (const [file, content] of iconPngs()) files.set(`Icons/${file}`, content)
 	for (const [name, source] of Object.entries(illustrations))
 		files.set(`Illustrations/${name}.webp`, readFileSync(join(images, source)))
+	for (const [name, source] of Object.entries(masks))
+		files.set(`Illustrations/${name}.mask.webp`, readFileSync(join(images, source)))
 	return files
 }
 

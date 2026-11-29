@@ -2,7 +2,9 @@
  * `hz:tooltip` on the web (lane A3): its children are the trigger; `label` shows above it after a
  * hover delay, at once on keyboard focus, and hides on leave, blur, a press or Escape. The trigger's
  * control is described by it (`aria-describedby`). Only one shows per document, as the app's
- * tooltip host keeps one (`apps/web-foldkit/src/chat/tooltip-host.ts`). In a gallery frame it shows.
+ * tooltip host keeps one (`apps/web-foldkit/src/chat/tooltip-host.ts`). For a moment after one hides
+ * the document is warm: the next shows at once and without its entrance, so sweeping a toolbar reads
+ * each label as it goes. In a gallery frame it shows.
  */
 import { tabbables } from "../../focus/focusable.ts"
 import { measureNode } from "../../focus/measure.ts"
@@ -15,12 +17,37 @@ import {
 	showPanel,
 	whenConnected,
 } from "../../focus/surface.ts"
-import { play } from "../../motion.ts"
+import { play, stop } from "../../motion.ts"
 import { definePrimitive, part, type Primitive } from "../define.ts"
 import { nextId, textOf } from "./overlay.ts"
 
 const DELAY_MS = 600
+/** How long after a tooltip hides the next one skips its delay and its entrance. */
+const WARM_MS = 300
 const showing = new WeakMap<Document, () => void>()
+const warmUntil = new WeakMap<Document, number>()
+
+/** Whether a tooltip of `document` hid within the last `WARM_MS`. */
+const isWarm = (document: Document) => Date.now() < (warmUntil.get(document) ?? 0)
+
+/** Hides an open `bubble` and starts the warm spell. */
+const hideBubble = (document: Document, bubble: HTMLElement) => {
+	if (bubble.dataset.open === undefined) return
+	hidePanel(bubble)
+	warmUntil.set(document, Date.now() + WARM_MS)
+}
+
+/**
+ * Shows `bubble` above `anchor` (below when it does not fit). It is placed before its entrance
+ * starts, so the entrance knows the side it landed on; a warm show has no entrance.
+ */
+const showBubble = (bubble: HTMLElement, anchor: Element, warm: boolean) => {
+	const wasOpen = bubble.dataset.open !== undefined
+	showPanel(bubble, { modal: false, inPlace: false })
+	applyPlacement(bubble, measureNode(anchor), { side: "top", align: "center", gap: 6 })
+	if (warm) stop(bubble, "enter")
+	else if (!wasOpen) void play(bubble, "enter")
+}
 
 export const primitive = definePrimitive("tooltip", ({ document, tag, outer }) => {
 	const node = outer("span")
@@ -46,21 +73,21 @@ export const primitive = definePrimitive("tooltip", ({ document, tag, outer }) =
 		if (timer !== undefined) clearTimeout(timer)
 		timer = undefined
 		if (inPlace) return
-		hidePanel(bubble)
+		hideBubble(document, bubble)
 		if (showing.get(document) === hide) showing.delete(document)
 	}
 	const show = () => {
 		timer = undefined
 		if (label === "") return
-		showing.get(document)?.()
-		const wasOpen = bubble.dataset.open !== undefined
-		showPanel(bubble, { modal: false, inPlace })
-		if (!wasOpen) void play(bubble, "enter")
+		if (showing.get(document) !== hide) showing.get(document)?.()
+		if (inPlace) showPanel(bubble, { modal: false, inPlace })
+		else showBubble(bubble, content, isWarm(document))
 		showing.set(document, hide)
-		if (!inPlace) applyPlacement(bubble, measureNode(content), { side: "top", align: "center", gap: 6 })
 	}
 	const later = () => {
-		if (timer === undefined && bubble.dataset.open === undefined) timer = setTimeout(show, DELAY_MS)
+		if (timer !== undefined || bubble.dataset.open !== undefined) return
+		if (isWarm(document)) show()
+		else timer = setTimeout(show, DELAY_MS)
 	}
 
 	content.addEventListener("pointerenter", (event) => {
@@ -100,6 +127,7 @@ export const primitive = definePrimitive("tooltip", ({ document, tag, outer }) =
 			if (label === "") hide()
 		},
 		events: undefined,
+		dispose: hide,
 	}
 	return primitive
 })
@@ -127,22 +155,21 @@ export const attachTip = (
 	const hide = () => {
 		if (timer !== undefined) clearTimeout(timer)
 		timer = undefined
-		if (bubble.dataset.open === undefined) return
-		hidePanel(bubble)
+		hideBubble(document, bubble)
 		if (showing.get(document) === hide) showing.delete(document)
 	}
 	const show = () => {
 		timer = undefined
 		if (!trigger.isConnected) return
-		showing.get(document)?.()
+		if (showing.get(document) !== hide) showing.get(document)?.()
 		bubble.replaceChildren(...content())
-		showPanel(bubble, { modal: false, inPlace: false })
-		void play(bubble, "enter")
+		showBubble(bubble, trigger, isWarm(document))
 		showing.set(document, hide)
-		applyPlacement(bubble, measureNode(trigger), { side: "top", align: "center", gap: 6 })
 	}
 	trigger.addEventListener("pointerenter", (event) => {
-		if (event.pointerType !== "touch" && timer === undefined) timer = setTimeout(show, options.delay)
+		if (event.pointerType === "touch" || timer !== undefined) return
+		if (isWarm(document)) show()
+		else timer = setTimeout(show, options.delay)
 	})
 	trigger.addEventListener("pointerleave", hide)
 	trigger.addEventListener("pointerdown", hide)

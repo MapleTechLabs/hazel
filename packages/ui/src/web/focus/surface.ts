@@ -92,6 +92,13 @@ export const makePopoverPanel = (panel: HTMLElement) => {
 	return panel
 }
 
+/** A toast that draws its description under its title. */
+const describedToast =
+	'[data-hz=toast] > [data-hz-part="panel"]:has(> [data-hz-part="body"] > [data-hz-part="description"]:not([hidden]))'
+
+/** A dialog's own content parent, not a `content` part of something inside it (a banner, a composer). */
+const dialogContent = '[data-hz=dialog] > [data-hz-part="panel"] > [data-hz-part="content"]'
+
 // Renderer-owned CSS (C3 `rendererFeatures`): the top layer's reset, placement, the scrim,
 // highlight and focus rings, and the in-place specimen layout. Looks (colour, type, radius, padding)
 // and motion (`recipe.motion`, played by `motion.ts`) are the recipes'.
@@ -117,8 +124,32 @@ dialog[data-hz-layer]::backdrop { background: var(--hz-color-scrim); }
 [data-hz-part="item"][data-highlighted] { background: var(--hz-color-wash-strong); }
 [data-hz-part="item"][aria-disabled="true"] { opacity: 0.5; }
 [data-hz-part="item"][data-destructive] { color: var(--hz-color-danger-subtle-fg); }
+[data-hz-part="item"][data-destructive][data-highlighted] { background: var(--hz-color-danger-subtle); }
+/* A destructive entry's icon takes its ink: the recipe's own icon rule, with the state on it. */
+:is([data-hz=menu], [data-hz=contextMenu]) > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"][data-destructive] > [data-hz-part="itemIcon"],
+[data-hz=lightbox] > [data-hz-part="stage"] > [data-hz-part="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"][data-destructive] > [data-hz-part="itemIcon"] {
+	color: currentColor;
+}
 [data-hz-part="close"] { cursor: pointer; }
-[data-hz-part="close"]:hover { background: var(--hz-color-wash-strong); }
+@media (hover: hover) {
+	[data-hz-part="close"]:hover { background: var(--hz-color-wash-strong); }
+	[data-hz=dialog] > [data-hz-part="panel"] > [data-hz-part="close"]:hover,
+	[data-hz=sheet] > [data-hz-part="panel"] > [data-hz-part="header"] > [data-hz-part="close"]:hover,
+	[data-hz=toast] > [data-hz-part="panel"] > [data-hz-part="close"]:hover { color: var(--hz-color-fg); }
+}
+/* A finger gets 44px around a close button, whatever size it draws at. */
+@media (pointer: coarse) {
+	:where([data-hz-part="close"]) { position: relative; }
+	[data-hz-part="close"]::after {
+		content: "";
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 2.75rem;
+		height: 2.75rem;
+		translate: -50% -50%;
+	}
+}
 :is([data-hz=menu], [data-hz=contextMenu], [data-hz=sheet], [data-hz=toast]) [data-hz-part] > svg {
 	display: block;
 	width: 100%;
@@ -136,18 +167,24 @@ dialog[data-hz-layer]::backdrop { background: var(--hz-color-scrim); }
 	outline-offset: 1px;
 }
 /* The kit's modal layout: a bottom card on phones; from \`sm\` a column a quarter of the way down
-   (\`grid-rows-[1fr_auto_3fr]\`, \`md:p-4\`), so its top is 25% of the room less a quarter of its height. */
+   (\`grid-rows-[1fr_auto_3fr]\`, \`md:p-4\`), so its top is 25% of the room less a quarter of its height.
+   \`--hz-modal-pad\` and \`--hz-modal-foot\` restate the recipe's padding for the scrolling body below;
+   on a phone the foot clears the home indicator. */
 [data-hz=dialog] > [data-hz-part="panel"] {
+	--hz-modal-pad: var(--hz-space-6);
+	--hz-modal-foot: max(var(--hz-modal-pad), env(safe-area-inset-bottom, 0px));
 	inset: auto 0 0 0;
 	width: 100%;
 	max-height: calc(100dvh - var(--hz-space-4));
-	overflow: auto;
+	overflow: hidden;
 	border-bottom-left-radius: 0;
 	border-bottom-right-radius: 0;
 }
 @media (width >= 40rem) {
 	[data-hz=dialog] > [data-hz-part="panel"] {
 		--hz-dialog-pad: 0px;
+		--hz-modal-pad: var(--hz-space-8);
+		--hz-modal-foot: var(--hz-modal-pad);
 		inset: calc(25dvh + var(--hz-dialog-pad) / 2) 0 auto 0;
 		margin: 0 auto;
 		transform: translateY(-25%);
@@ -179,25 +216,42 @@ dialog[data-hz-layer]::backdrop { background: var(--hz-color-scrim); }
 }
 @media (width >= 40rem) { [data-hz=dialog] [data-hz-part="close"] { top: var(--hz-space-2); right: var(--hz-space-2); } }
 [data-hz=dialog] [data-hz-part="close"] > svg { display: block; width: 1rem; height: 1rem; }
-[data-hz=dialog] [data-hz-part="close"]:hover { color: var(--hz-color-fg); }
 [data-hz=dialog] [data-hz-part="icon"] > svg { display: block; width: 1.25rem; height: 1.25rem; }
 [data-hz=dialog][data-icon-tone="danger"] [data-hz-part="icon"] > svg { width: 1.5rem; height: 1.5rem; }
 [data-hz=dialog] [data-hz-part="heading"] { min-width: 0; }
 [data-hz=sheet] > [data-hz-part="panel"] {
+	--hz-modal-pad: var(--hz-space-4);
+	--hz-modal-foot: max(var(--hz-modal-pad), env(safe-area-inset-bottom, 0px));
 	inset: auto 0 0 0;
 	width: 100%;
 	max-height: 90%;
-	overflow: auto;
+	overflow: hidden;
+}
+/* A bottom sheet meets the screen's edge as a dialog and the palette do: square, with no hairline there. */
+@media (width < 40rem) {
+	[data-hz=sheet]:not([data-style="card"]) > [data-hz-part="panel"] {
+		border-width: 1px 0 0;
+		border-bottom-left-radius: 0;
+		border-bottom-right-radius: 0;
+	}
 }
 @media (width >= 40rem) {
-	[data-hz=sheet] > [data-hz-part="panel"] { inset: 0; margin: auto; width: min(100% - 2 * var(--hz-space-8), 34rem); max-height: 80%; }
+	[data-hz=sheet] > [data-hz-part="panel"] {
+		--hz-modal-pad: var(--hz-space-6);
+		--hz-modal-foot: var(--hz-modal-pad);
+		inset: 0;
+		margin: auto;
+		width: min(100% - 2 * var(--hz-space-8), 34rem);
+		max-height: 80%;
+	}
 }
 [data-hz=sheet] [data-hz-part="close"] { appearance: none; border: 0; background: transparent; padding: 0; }
-[data-hz=sheet] [data-hz-part="close"]:hover { color: var(--hz-color-fg); }
 [data-hz=sheet] [data-hz-part="close"] > svg { width: 1rem; height: 1rem; }
 /* \`card\`: today's floating sheet (\`inset-x-2\`, \`bottom-[max(0.5rem,env(safe-area-inset-bottom))]\`,
    \`max-h-[85dvh]\`), its close button at \`top-2.5 right-2.5\`, its title for assistive tech only. */
 [data-hz=sheet][data-style="card"] > [data-hz-part="panel"] {
+	--hz-modal-pad: var(--hz-space-4);
+	--hz-modal-foot: var(--hz-modal-pad);
 	inset: auto var(--hz-space-2) max(var(--hz-space-2), env(safe-area-inset-bottom)) var(--hz-space-2);
 	width: auto;
 	max-height: 85dvh;
@@ -211,36 +265,77 @@ dialog[data-hz-layer]::backdrop { background: var(--hz-color-scrim); }
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
-[data-hz=sheet] [data-hz-part="content"] { display: flex; flex-direction: column; }
+/* A long body scrolls under the title and the close button, which stay: the content is the scroller.
+   It reaches the panel's sides and foot (and a focus ring's width up), so a ring at its edge is never
+   clipped and a short dialog keeps its size. */
+:is([data-hz=dialog], [data-hz=sheet]) > dialog[data-hz-part="panel"] { padding-bottom: var(--hz-modal-foot); }
+:is([data-hz=dialog], [data-hz=sheet]) > [data-hz-part="panel"] > [data-hz-part="content"] {
+	min-height: 0;
+	margin: calc(-1 * var(--hz-space-1)) calc(-1 * var(--hz-modal-pad)) calc(-1 * var(--hz-modal-foot));
+	padding: var(--hz-space-1) var(--hz-modal-pad) var(--hz-modal-foot);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+[data-hz=sheet] > [data-hz-part="panel"] > [data-hz-part="content"] { display: flex; flex-direction: column; }
 /* The footer (\`dialogFooterBase\`): stacked, primary first, on phones; from \`sm\` one row, the
-   secondary actions at the start and the actions at the end. */
-[data-hz=dialog] [data-hz-part="content"] { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--hz-space-3); }
-[data-hz=dialog] [data-hz-part="content"] > * { grid-column: 1 / -1; min-width: 0; }
-[data-hz=dialog] [data-hz-part="content"] > :is([data-hz-slot="actions"], [data-hz-slot="secondaryActions"]) {
+   secondary actions at the start and the actions at the end. It holds the scroller's foot while the
+   body scrolls under it, on the panel's colour down to the panel's edge: a sticky inset is measured
+   inside the scroller's padding, which is the foot already, and the shadow paints that strip. These
+   are the dialog's own content and slots: a banner's \`content\` and \`actions\` inside it are not. */
+${dialogContent} { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--hz-space-3); }
+${dialogContent} > * { grid-column: 1 / -1; min-width: 0; }
+${dialogContent} > :is([data-hz-slot="actions"], [data-hz-slot="secondaryActions"]) {
 	order: 1;
 	display: flex;
 	flex-direction: column-reverse;
+	position: sticky;
+	bottom: 0;
+	z-index: 1;
+	background: var(--hz-color-overlay);
+	box-shadow: 0 var(--hz-modal-foot) 0 var(--hz-color-overlay);
 }
-[data-hz=dialog] [data-hz-part="content"] > [data-hz-slot="secondaryActions"] { order: 2; }
+${dialogContent} > [data-hz-slot="secondaryActions"] { order: 2; }
+/* Two stacked footers cannot both hold the foot: on a phone they scroll with the body. */
+@media (width < 40rem) {
+	${dialogContent}:has(> [data-hz-slot="secondaryActions"]) > :is([data-hz-slot="actions"], [data-hz-slot="secondaryActions"]) {
+		position: static;
+		box-shadow: none;
+	}
+}
 @media (width >= 40rem) {
-	[data-hz=dialog] [data-hz-part="content"] > :is([data-hz-slot="actions"], [data-hz-slot="secondaryActions"]) {
+	${dialogContent} > :is([data-hz-slot="actions"], [data-hz-slot="secondaryActions"]) {
 		flex-direction: row;
 		flex-wrap: wrap;
 		align-items: center;
 	}
-	[data-hz=dialog] [data-hz-part="content"] > [data-hz-slot="secondaryActions"] { order: 1; grid-column: 1; }
-	[data-hz=dialog] [data-hz-part="content"] > [data-hz-slot="actions"] { order: 2; grid-column: 2; justify-content: flex-end; }
-	[data-hz=dialog] [data-hz-part="content"]:not(:has(> [data-hz-slot="secondaryActions"])) > [data-hz-slot="actions"] { grid-column: 1 / -1; }
+	${dialogContent} > [data-hz-slot="secondaryActions"] { order: 1; grid-column: 1; }
+	/* Out over the column gap, so the body does not show between the two. */
+	${dialogContent} > [data-hz-slot="actions"] {
+		order: 2;
+		grid-column: 2;
+		justify-content: flex-end;
+		margin-left: calc(-1 * var(--hz-space-3));
+		padding-left: var(--hz-space-3);
+	}
+	${dialogContent}:not(:has(> [data-hz-slot="secondaryActions"])) > [data-hz-slot="actions"] {
+		grid-column: 1 / -1;
+		margin-left: 0;
+		padding-left: 0;
+	}
 }
 [data-hz=popover] > [data-hz-part="panel"]:not([data-open]) { display: contents; }
 [data-hz=popover] > [data-hz-part="panel"]:not([data-open]) > :not([data-hz-slot="anchor"]) { display: none; }
 [data-hz=popover] > [data-hz-part="placeholder"] { display: inline-block; vertical-align: middle; }
 [data-hz=popover] [data-hz-slot="anchor"][data-pinned] { position: fixed; display: block; }
 [data-hz=popover] > [data-hz-part="panel"][data-open] { max-width: min(100vw - 2 * var(--hz-space-3), 24rem); }
+/* A toast's place in the stack is a \`transform\`, so it glides when the stack changes; its enter and
+   exit move \`translate\`, and the two compose. */
 [data-hz=toast] > [data-hz-part="panel"] {
-	inset: auto var(--hz-space-4) calc(var(--hz-space-4) + var(--hz-toast-offset, 0px)) var(--hz-space-4);
+	inset: auto var(--hz-space-4) var(--hz-space-4) var(--hz-space-4);
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
+	transform: translateY(calc(-1 * var(--hz-toast-offset, 0px)));
+	transition: transform var(--hz-duration-normal) var(--hz-ease-out);
 }
 @media (width >= 40rem) {
 	[data-hz=toast] > [data-hz-part="panel"] { left: auto; width: 22rem; }
@@ -249,20 +344,42 @@ dialog[data-hz-layer]::backdrop { background: var(--hz-color-scrim); }
    composer and a sheet's buttons. Open toasts stack downwards. */
 @media (width < 40rem) {
 	[data-hz=toast] > [data-hz-part="panel"] {
-		inset: calc(env(safe-area-inset-top) + var(--hz-space-2) + var(--hz-toast-offset, 0px)) var(--hz-space-4) auto;
+		inset: calc(env(safe-area-inset-top) + var(--hz-space-2)) var(--hz-space-4) auto;
+		transform: translateY(var(--hz-toast-offset, 0px));
 	}
 	[data-hz=toast] > [data-hz-part="panel"][data-motion~="enter"] { animation-name: hz-toast-drop; }
 	[data-hz=toast] > [data-hz-part="panel"][data-motion~="exit"] { animation-name: hz-toast-lift; }
 }
-@keyframes hz-toast-drop { from { opacity: 0; transform: translateY(-8px); } }
-@keyframes hz-toast-lift { to { opacity: 0; transform: translateY(-8px); } }
+@keyframes hz-toast-drop { from { opacity: 0; translate: 0 -8px; } }
+@keyframes hz-toast-lift { to { opacity: 0; translate: 0 -8px; } }
 [data-hz=toast] [data-hz-part="body"] { flex: 1; min-width: 0; }
+[data-hz=toast] [data-hz-part="close"] > svg { width: 1rem; height: 1rem; }
+/* Over a description the title is the first of two lines: the spinner leads that line, not the gap
+   between the two. The action and the close button stay centred on the panel, on one line. */
+${describedToast} > [data-hz-part="spinner"] {
+	align-self: flex-start;
+	margin-top: calc((var(--hz-text-label-leading) - var(--hz-space-4)) / 2);
+}
 [data-hz=tooltip], [data-hz=tooltip] > [data-hz-part="content"] { display: contents; }
-[data-hz=tooltip] > [data-hz-part="bubble"] { pointer-events: none; white-space: nowrap; }
+/* A long label wraps; the width does not depend on where the bubble sits before it is placed. */
+[data-hz=tooltip] > [data-hz-part="bubble"] {
+	pointer-events: none;
+	width: max-content;
+	max-width: min(20rem, 100vw - 2 * var(--hz-space-3));
+}
+/* Flipped under its trigger, it drops in from above (the recipe's \`tooltipIn\`, mirrored). */
+[data-hz=tooltip] > [data-hz-part="bubble"][data-side="bottom"][data-motion~="enter"] { animation-name: hz-tooltip-drop; }
+@keyframes hz-tooltip-drop { from { opacity: 0; translate: 0 -4px; } }
 [data-hz=emojiPicker] [data-hz-part="grid"] { min-height: 0; }
 [data-hz=menu] > [data-hz-part="panel"], [data-hz=contextMenu] > [data-hz-part="panel"] {
 	min-width: 12rem;
 	max-height: min(100vh - 2 * var(--hz-space-3), 28rem);
+}
+/* The built-in trigger: a pointer's cursor, and the outline button's hover look while its menu is open. */
+[data-hz=menu] > [data-hz-part="button"] { cursor: pointer; }
+[data-hz=menu] > [data-hz-part="button"][aria-expanded="true"] {
+	background: var(--hz-color-secondary);
+	border-color: var(--hz-color-border-hover);
 }
 /* A header group (\`p4-menu-header\`, \`menuHeaderBase\`): the name \`px-2.5 pt-2 font-medium\` in full ink, the email under it. */
 :is([data-hz=menu], [data-hz=contextMenu]) [data-hz-part="group"][data-header] > [data-hz-part="groupTitle"] {

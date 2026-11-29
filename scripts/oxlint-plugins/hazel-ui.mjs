@@ -1,8 +1,8 @@
 /**
- * Token rules for the web app's own class strings (`apps/web-foldkit/src`: the frame, the core
- * styles), after Maple's `design-rules`: every colour, type size, radius and shadow comes from a
- * token. Pages draw with the `hazel` vocabulary, whose styles are the recipes in `packages/ui`. See
- * `apps/web-foldkit/DESIGN-RULES.md`.
+ * Token rules for the web app's own class strings (the string literals in `apps/web-foldkit/src`'s
+ * TypeScript: the frame; CSS files are not linted), after Maple's `design-rules`: every colour, type
+ * size, radius and shadow comes from a token. Pages draw with the `hazel` vocabulary, whose styles
+ * are the recipes in `packages/ui`. See `apps/web-foldkit/DESIGN-RULES.md`.
  *
  * Every rule is ratcheted by `ui-kit-baseline.json`: a file listed there may keep the count it had
  * when the rule landed, never more. Dropping below the count is also reported, so the baseline only
@@ -108,12 +108,15 @@ const ratcheted = (name, { description, message, collect }) => ({
 // ---------------------------------------------------------------------------------------------
 
 const RAW_COLOR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(/
+/** An arbitrary property (`[color:#fff]`) or custom property (`[--x:#fff]`) class. */
+const ARBITRARY_PROPERTY = /^\[-{0,2}[a-zA-Z][\w-]*:.+\]$/
 
 const noRawColor = ratcheted("no-raw-color", {
 	description: "Colours come from the colour tokens.",
 	message:
 		"`{{token}}` is a hand-picked colour. Use a colour token; a new colour (a vendor's brand colour too) gets a token in core/styles/styles.css.",
 	collect: eachUtility(({ utility }) => {
+		if (ARBITRARY_PROPERTY.test(utility)) return RAW_COLOR.test(utility)
 		const bracket = utility.indexOf("-[")
 		return bracket !== -1 && RAW_COLOR.test(utility.slice(bracket))
 	}),
@@ -159,6 +162,7 @@ const NOT_COLOR = {
 	to: /^\d+%$/,
 	decoration: /^(\d+|solid|double|dotted|dashed|wavy|auto|from-font|clone|slice)$/,
 	accent: /^auto$/,
+	// Sizes, not colours. `2xs`, `2xl` and `inner` have no elevation token: `no-raw-shadow` reports them.
 	shadow: /^(2xs|xs|sm|md|lg|xl|2xl|none|inner|control)$/,
 	bg: /^(fixed|local|scroll|clip-.+|origin-.+|repeat.*|no-repeat|cover|contain|auto|none|center|top|bottom|left|right|left-.+|right-.+|linear-.+|gradient-.+|radial.*|conic.*|blend-.+)$/,
 	caret: /^$/,
@@ -203,8 +207,12 @@ const noArbitraryRadius = ratcheted("no-arbitrary-radius", {
 const noRawShadow = ratcheted("no-raw-shadow", {
 	description: "Depth comes from the elevation tokens.",
 	message:
-		"`{{token}}` is a hand-built shadow. Use the elevation scale (`shadow-xs` … `shadow-xl`, `shadow-control`), which is tuned per theme; a new depth gets an `--elevation-*` token.",
-	collect: eachUtility(({ utility }) => /^(inset-)?shadow-\[/.test(utility)),
+		"`{{token}}` is a hand-built or off-scale shadow. Use the elevation scale (`shadow-xs` … `shadow-xl`, `shadow-control`), which is tuned per theme; a new depth gets an `--elevation-*` token.",
+	// Tailwind's own `shadow-2xs`, `shadow-2xl` and `shadow-inner` have no `--shadow-*` token in the
+	// theme (core/styles/styles.css), so they bypass the elevation scale as a bracket does.
+	collect: eachUtility(
+		({ utility }) => /^(inset-)?shadow-\[/.test(utility) || /^shadow-(2xs|2xl|inner)$/.test(utility),
+	),
 })
 
 const noTransitionAll = ratcheted("no-transition-all", {

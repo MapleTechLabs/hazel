@@ -1,11 +1,12 @@
 /**
- * Prism highlighting for `codeBlock` and `richText` code blocks, through the web app's own tokenizer
- * (`editor/code-highlight.ts`, every grammar registered up front). Each run is a span marked with the
- * ink group today's `code-syntax.css` gives its token types; `styles.ts` colours the groups.
+ * Prism highlighting for `codeBlock` and `richText` code blocks, through the web app's tokenizer
+ * (`editor/code-highlight.ts`, every grammar registered up front). Each run is a span marked with its
+ * token types' ink group (`data-syntax`); `styles.ts` colours the groups from `--hz-color-syntax-*`.
  */
+// The tokenizer stays in the app until `prismjs` is this package's dependency: it resolves from there.
 import { codeLeaves } from "../../../../../../apps/web-foldkit/src/editor/code-highlight.ts"
 
-/** `code-syntax.css`'s rules in file order: when a run has several types, the later rule wins. */
+/** The ink groups in rule order: when a run has several types, the later group wins. */
 const groups: ReadonlyArray<readonly [group: string, types: ReadonlyArray<string>]> = [
 	["comment", ["comment", "prolog", "doctype", "cdata"]],
 	["punctuation", ["punctuation"]],

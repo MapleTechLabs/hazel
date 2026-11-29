@@ -51,7 +51,7 @@ export const select = defineRecipe<{ readonly width: FieldWidth }, "placeholder"
 	base: {
 		root: { layout: "column", fill: true },
 		parts: {
-			label: { layout: "column", gap: "1", fill: true },
+			label: { layout: "column", rowGap: "2", fill: true },
 			caption: { text: "label", strong: true, color: "fg" },
 			control: {
 				layout: "row",
@@ -83,8 +83,8 @@ export const select = defineRecipe<{ readonly width: FieldWidth }, "placeholder"
 				color: "overlay-fg",
 				shadow: "lg",
 			},
-			listbox: { layout: "column", gap: "1", paddingX: "1", paddingY: "1", overflow: "scrollY" },
-			group: { layout: "column", gap: "1" },
+			listbox: { layout: "column", paddingX: "1", paddingY: "1", overflow: "scrollY" },
+			group: { layout: "column" },
 			groupTitle: { paddingX: "3", paddingY: "2", text: "label", strong: true, color: "muted-fg" },
 			option: {
 				layout: "row",
@@ -130,7 +130,18 @@ export const select = defineRecipe<{ readonly width: FieldWidth }, "placeholder"
 		},
 	},
 	flags: { placeholder: { parts: { input: { color: "muted-fg" } } } },
-	states: { disabled: { root: { opacity: 0.5 } } },
+	// A field's disabled look: the `muted` fill, its caption and chevron at half strength.
+	states: {
+		disabled: {
+			parts: {
+				caption: { opacity: 0.5 },
+				control: { background: "muted" },
+				input: { color: "muted-fg" },
+				icon: { opacity: 0.5 },
+				button: { opacity: 0.5 },
+			},
+		},
+	},
 	inert: ["disabled"],
 	motion: {
 		enter: [{ motion: "fadeIn", part: "panel" }],

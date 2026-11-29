@@ -9,9 +9,6 @@
 		}
 	},
 	"frame": "inline",
-	"pending": {
-		"ios": "S1"
-	},
 	"aria": [
 		{
 			"role": "progressbar",

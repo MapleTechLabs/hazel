@@ -61,6 +61,8 @@ const describe = (control: Control, lines: ReadonlyArray<HTMLElement>) => {
 export const labelledField = (document: Document, outer: HTMLElement, control: Control) => {
 	const label = part(document, "label", "label")
 	const caption = part(document, "span", "caption")
+	// No label, no line: an empty caption would still take a row and its gap above the box.
+	caption.hidden = true
 	const marker = part(document, "span", "required")
 	marker.textContent = "*"
 	marker.setAttribute("aria-hidden", "true")
@@ -82,8 +84,10 @@ export const labelledField = (document: Document, outer: HTMLElement, control: C
 		describe(control, [description, error])
 	}
 	const set = (name: string, value: Plain): boolean => {
-		if (name === "label") caption.textContent = textOf(value)
-		else if (name === "placeholder") control.placeholder = textOf(value)
+		if (name === "label") {
+			caption.textContent = textOf(value)
+			caption.hidden = textOf(value) === ""
+		} else if (name === "placeholder") control.placeholder = textOf(value)
 		else if (name === "description") line(description, value)
 		else if (name === "error") {
 			line(error, value)

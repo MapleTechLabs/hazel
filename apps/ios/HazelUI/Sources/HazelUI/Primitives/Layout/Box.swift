@@ -20,12 +20,19 @@ extension Node {
 }
 
 extension View {
-    /// A style's border (`borderColor`, `borderWidth`) inside its corner radius, as CSS draws it.
+    /// A style's border (`borderColor`, `borderWidth`, dashed for `borderStyle`) inside its corner
+    /// radius (`radiusTop` on the top two), as CSS draws it.
     @ViewBuilder func hzBorder(_ style: HazelTheme.Style) -> some View {
         if let color = style.borderColor, let width = style.borderWidth, width > 0 {
             overlay {
-                RoundedRectangle(cornerRadius: min(style.radius ?? 0, 1000), style: .continuous)
-                    .strokeBorder(color.color, lineWidth: width)
+                let even = RoundedRectangle(cornerRadius: min(style.radius ?? 0, 1000), style: .continuous)
+                if let uneven = style.unevenShape {
+                    uneven.strokeBorder(color.color, style: style.borderStroke(width))
+                } else if style.borderStyle == .dashed {
+                    even.strokeBorder(color.color, style: style.borderStroke(width))
+                } else {
+                    even.strokeBorder(color.color, lineWidth: width)
+                }
             }
         } else {
             self

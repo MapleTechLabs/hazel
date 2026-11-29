@@ -34,9 +34,18 @@ const css = `
 	content-visibility: auto; contain-intrinsic-size: auto var(--hz-row-size, var(--hz-space-11));
 }
 [data-hz="list"][data-loading] > [data-hz-part="viewport"] > [data-hz-part="content"] > :not([data-hz="slot"]) { display: none; }
+/* Over the rows and a stuck day (\`z-index: 1\`). The renderer measures it (\`--hz-list-overlay\`: its
+   height and the gap under it), and whichever block comes first in the viewport starts below it: the
+   skeleton, else the top spinner, else the rows. A margin, not the viewport's padding: a day then
+   rests at scroll top exactly where it sticks (\`listDivider.ts\`), so it never slides onto the first row. */
 [data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="content"] > [data-hz-slot="overlay"] {
-	position: absolute; inset-inline: 0; top: var(--hz-space-2); z-index: 1;
+	position: absolute; inset-inline: 0; top: var(--hz-space-2); z-index: 2;
 	display: flex; justify-content: center; pointer-events: none;
+}
+[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="skeleton"],
+[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="skeleton"][hidden] + [data-hz-part="loadingStart"],
+[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="skeleton"][hidden] + [data-hz-part="loadingStart"][hidden] + [data-hz-part="content"] {
+	margin-top: var(--hz-list-overlay, 0px);
 }
 [data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="content"] > [data-hz-slot="overlay"] > * { pointer-events: auto; }
 [data-hz="list"] [data-hz-part="skeleton"] {
@@ -119,6 +128,9 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 		reorderable: false,
 	}
 	const rows = () => rowsOf(content)
+	// A divider can be stuck to the viewport's top (a day): its box then follows the viewport, not the
+	// rows, so it says nothing about where they went. Anchoring reads the rows between them.
+	const anchorRows = () => rows().filter((row) => row.dataset.hz !== "listDivider")
 
 	// What anchoring keeps still: the first row showing, and how far its top sits below the viewport's.
 	let anchorRow: HTMLElement | undefined
@@ -159,7 +171,7 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 	/** Reads the anchor, whether the list rests at its end, and raises reach events. */
 	const record = () => {
 		const top = viewport.getBoundingClientRect().top
-		anchorRow = firstVisible(rows(), top)
+		anchorRow = firstVisible(anchorRows(), top)
 		anchorOffset = anchorRow === undefined ? 0 : anchorRow.getBoundingClientRect().top - top
 		const remaining = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight
 		if (remaining <= END_SLOP) atEnd = true
@@ -260,11 +272,37 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 		move: (id, before) => fire(primitive, "move", { id, before }),
 	})
 
+	// The overlay slot's room (`--hz-list-overlay`): its height plus the gap under it, none while empty.
+	const resizes =
+		win?.ResizeObserver === undefined
+			? undefined
+			: new win.ResizeObserver(() => {
+					clearance()
+					adjust()
+				})
+	let overlay: HTMLElement | null = null
+	let room = ""
+	const clearance = () => {
+		const slot = content.querySelector<HTMLElement>(':scope > [data-hz-slot="overlay"]')
+		if (slot !== overlay) {
+			if (overlay !== null) resizes?.unobserve(overlay)
+			if (slot !== null) resizes?.observe(slot)
+			overlay = slot
+		}
+		const height = slot === null || slot.childElementCount === 0 ? 0 : slot.getBoundingClientRect().height
+		const next = height > 0 ? `calc(${Math.round(height)}px + var(--hz-space-2))` : "0px"
+		if (next === room) return
+		room = next
+		node.style.setProperty("--hz-list-overlay", next)
+	}
+
 	viewport.addEventListener("scroll", record, { passive: true })
 	if (win?.MutationObserver !== undefined)
-		new win.MutationObserver(adjust).observe(content, { childList: true })
-	if (win?.ResizeObserver !== undefined) {
-		const resizes = new win.ResizeObserver(adjust)
+		new win.MutationObserver(() => {
+			clearance()
+			adjust()
+		}).observe(content, { childList: true })
+	if (resizes !== undefined) {
 		resizes.observe(content)
 		resizes.observe(viewport)
 		resizes.observe(start)

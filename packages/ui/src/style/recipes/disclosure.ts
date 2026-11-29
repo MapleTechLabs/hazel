@@ -37,10 +37,10 @@ export const disclosure = defineRecipe<
 				transition: "fast",
 				shrink: true,
 			},
-			icon: { size: "3.5", shrink: false, opacity: 0.55, transition: "slow" },
+			icon: { size: "3.5", shrink: false, opacity: 0.55, transition: "fast" },
 			chevron: { size: "3", shrink: false, opacity: 0.55, transition: "fast" },
 			title: { truncate: true },
-			subtitle: { truncate: true, opacity: 0.7 },
+			subtitle: { truncate: true, opacity: 0.85 },
 			body: { layout: "contents" },
 			trailing: { layout: "row", align: "center", gap: "1" },
 		},
@@ -48,7 +48,7 @@ export const disclosure = defineRecipe<
 	options: {
 		tone: {
 			default: "default",
-			values: { default: {}, danger: { parts: { header: { color: "danger" } } } },
+			values: { default: {}, danger: { parts: { header: { color: "danger-subtle-fg" } } } },
 		},
 	},
 	flags: {

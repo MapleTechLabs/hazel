@@ -16,14 +16,19 @@ const option = `${panel} ${p("suggestion")}`
 const bar = `${C} > ${p("context")}`
 
 const input = `${C} > ${p("input")}`
+const send = `${C}[data-can-send] > ${p("send")}`
+const EASE = "var(--hz-duration-fast) var(--hz-ease-out)"
+/** What a dot or mark on a face is cut out with: the surface under it (the panel sets `overlay`). */
+const CUTOUT = `var(--hz-cutout, ${color("bg")})`
 const md = (style: string) => `${input} [data-hz-md="${style}"]`
 
 /** The editor (W12b): today's `EDITABLE_CLASS`, the blocks' `toDOM` classes and `leafClassName`. */
 const editorRules: ReadonlyArray<readonly [string, string]> = [
-	// ProseMirror's own required styles, then today's `whitespace-pre-wrap break-all caret-primary`.
+	// ProseMirror's own required styles, then today's `whitespace-pre-wrap caret-primary`. Words wrap
+	// as they will in the sent message; only a run with no break in it is split.
 	[
 		input,
-		`position: relative; white-space: pre-wrap; word-break: break-all; font-variant-ligatures: none;
+		`position: relative; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none;
 		font-feature-settings: "liga" 0; caret-color: ${color("primary")}; outline: none; cursor: text;`,
 	],
 	[`${input}[contenteditable="false"]`, "cursor: default;"],
@@ -43,20 +48,24 @@ const editorRules: ReadonlyArray<readonly [string, string]> = [
 	],
 	// `my-2 overflow-x-auto whitespace-pre-wrap rounded-lg bg-muted p-4 font-mono text-sm`.
 	[`${input} ${p("codeBlock")}`, `margin-block: ${space("2")}; overflow-x: auto; white-space: pre-wrap;`],
+	// The block is `pre > code`: the inner `code` takes the part's mono face, not the browser's.
+	[`${input} ${p("codeBlock")} > code`, "font: inherit;"],
 	// `my-0.5 ml-4`; an ordered item shows its own number.
 	[`${input} ${p("listItem")}`, `margin-block: ${space("0.5")}; margin-left: ${space("4")};`],
 	[`${input} ${p("listItem")}[data-number]::marker`, `content: attr(data-number) ". ";`],
-	// A mention: `inline-block rounded bg-primary/10 px-1 py-0.5 font-medium text-primary`.
+	// A mention: `rounded bg-primary/10 px-1 font-medium` under the brand ink, inline with no block
+	// padding, so the chip never grows its line.
 	[
 		`${input} ${p("mention")}`,
-		`display: inline-block; padding: ${space("0.5")} ${space("1")}; border-radius: ${radius("sm")};
-		background-color: ${color("primary-tint")}; color: ${color("primary")};
+		`display: inline; padding: 0 ${space("1")}; border-radius: ${radius("sm")};
+		-webkit-box-decoration-break: clone; box-decoration-break: clone;
+		background-color: ${color("primary-tint")}; color: ${color("accent-fg")};
 		font-weight: var(--hz-weight-strong); white-space: nowrap; cursor: default;
-		transition: background-color var(--hz-duration-fast) var(--hz-ease-standard);`,
+		transition: background-color ${EASE};`,
 	],
 	[
-		`${input} ${p("mention")}:not([data-kind="directive"]):hover`,
-		`background-color: ${color("primary-tint-hover")};`,
+		"@media (hover: hover)",
+		`${input} ${p("mention")}:not([data-kind="directive"]):hover { background-color: ${color("primary-tint-hover")}; }`,
 	],
 	// `size-5 align-text-bottom`.
 	[
@@ -77,10 +86,11 @@ const editorRules: ReadonlyArray<readonly [string, string]> = [
 	[`${md("italic")}`, "font-style: italic;"],
 	[`${md("strikethrough")}`, "text-decoration: line-through;"],
 	[`${md("underline")}`, "text-decoration: underline;"],
-	// `bg-accent/50 rounded px-1 py-0.5 font-mono text-sm`.
+	// `bg-accent/50 rounded px-1 py-0.5 font-mono text-sm`; `normal` leading, so the mono run never grows
+	// its line (as a sent message's inline code).
 	[
 		`${md("code")}`,
-		`padding: ${space("0.5")} ${space("1")}; border-radius: ${radius("sm")};
+		`padding: ${space("0.5")} ${space("1")}; border-radius: ${radius("sm")}; line-height: normal;
 		background-color: ${color("muted")}; font-family: var(--hz-font-mono); font-size: var(--hz-text-code-size);`,
 	],
 	[
@@ -90,11 +100,10 @@ const editorRules: ReadonlyArray<readonly [string, string]> = [
 	// `bg-muted blur-sm hover:blur-none`.
 	[
 		`${md("spoiler")}`,
-		`background-color: ${color("muted")}; filter: blur(4px);
-		transition: filter var(--hz-duration-fast) var(--hz-ease-standard);`,
+		`background-color: ${color("muted")}; filter: blur(4px); transition: filter ${EASE};`,
 	],
-	[`${md("spoiler")}:hover`, "filter: none;"],
-	[`:is(${md("link")}, ${md("url")})`, `color: ${color("primary")}; text-decoration: underline;`],
+	["@media (hover: hover)", `${md("spoiler")}:hover { filter: none; }`],
+	[`:is(${md("link")}, ${md("url")})`, `color: ${color("accent-fg")}; text-decoration: underline;`],
 	[
 		`@media (prefers-reduced-motion: reduce)`,
 		`${input} ${p("mention")}, ${md("spoiler")} { transition: none; }`,
@@ -102,34 +111,56 @@ const editorRules: ReadonlyArray<readonly [string, string]> = [
 ]
 
 const rules: ReadonlyArray<readonly [string, string]> = [
-	[C, "position: relative;"],
-	// The context bar takes the card's first row; the card's top corners are the bar's (`rounded-t-lg`).
+	[C, `position: relative; transition: border-color ${EASE};`],
+	// The card is focused most of the time, so its focus is quiet: the hover edge, no ring and no halo.
+	[`${C}:has(> ${p("input")}:focus)`, `border-color: ${color("border-hover")};`],
+	// Send answers the pointer as a primary button does; a press is instant, its release eased.
+	[
+		send,
+		`cursor: pointer; transition-property: color, background-color, border-color, box-shadow, opacity, scale;`,
+	],
+	[
+		"@media (hover: hover)",
+		`${send}:enabled:hover { background-color: ${color("primary-hover")}; }
+		${send}:enabled:hover > ${p("sendIcon")} { color: ${color("primary-icon-hover")}; }`,
+	],
+	[`${send}:enabled:active`, "scale: 0.96; transition-duration: 0s;"],
+	// A finger's target: the 32px button is hit 6px beyond each edge.
+	[
+		"@media (pointer: coarse)",
+		`${C} > ${p("send")} { position: relative; }
+		${C} > ${p("send")}::before { content: ""; position: absolute; inset: calc(${space("1.5")} * -1); }`,
+	],
+	// The context bar takes the card's first row.
 	[
 		`${C}[data-context]`,
-		`grid-template-areas: "context context" "above above" "input input" "actions send";
-		border-top-left-radius: ${radius("lg")}; border-top-right-radius: ${radius("lg")};`,
+		`grid-template-areas: "context context" "above above" "input input" "actions send";`,
 	],
 	// `flex items-center justify-between gap-2 border bg-secondary px-3 py-2` above the card's top border;
-	// it bleeds over the card's padding (`space-2`), and the card's border is its bottom line.
-	// It bleeds over the card's padding (`space-2` above, `space-3` at the sides); its top corners are the card's.
+	// it bleeds over the card's padding (`space-2` above, `space-3` at the sides), the card's border is
+	// its bottom line, and its top corners follow the card's inside its border.
 	[
 		bar,
 		`grid-area: context; margin: calc(-1 * ${space("2")}) calc(-1 * ${space("3")}) ${space("1")};
-		border-top-left-radius: calc(${radius("lg")} - 1px); border-top-right-radius: calc(${radius("lg")} - 1px);`,
+		border-top-left-radius: calc(${radius("xl")} - 1px); border-top-right-radius: calc(${radius("xl")} - 1px);`,
 	],
-	// `max-w-xs`.
-	[`${bar} ${p("contextText")}`, `max-width: calc(${space("20")} * 4);`],
+	// The author keeps its name (to half the bar) and the quote gives way first; the quote is `max-w-xs`.
+	[`${bar} ${p("contextAuthor")}`, "flex: 0 0 auto; max-width: 50%;"],
+	[`${bar} ${p("contextText")}`, `flex: 1 1 0; max-width: calc(${space("20")} * 4);`],
 	[`${bar} ${p("contextIcon")} > svg`, "width: 100%; height: 100%;"],
 	// The close button is today's `sq-xs` with a 14px icon at every size (`!p-1`, `size-3.5`).
 	[`${bar} > [data-hz="button"]`, "flex-shrink: 0;"],
 	[`${bar} > [data-hz="button"] > ${p("icon")}`, `width: ${space("3.5")}; height: ${space("3.5")};`],
 
 	// The panel: `absolute inset-x-0 bottom-full mb-2 z-50 overflow-y-auto`, anchored over the field's
-	// top (the renderer sets `top`); its look is the recipe's.
+	// top (the renderer sets `top`); its look is the recipe's. Placed by `transform`, so the enter
+	// motion's `translate` (an 8px lift) adds to it. Its dots and marks are cut from its own `overlay`
+	// fill, not the composer's surface (`--hz-cutout`, `content/styles.ts`).
 	[
 		panel,
-		`position: absolute; left: 0; right: 0; z-index: 50; translate: 0 calc(-100% - ${space("2")});
-		overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; text-align: left;`,
+		`position: absolute; left: 0; right: 0; z-index: 50; transform: translateY(calc(-100% - ${space("2")}));
+		overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; text-align: left;
+		--hz-cutout: ${color("overlay")};`,
 	],
 	[`${panel} ${p("suggestionGroup")}:first-child`, `padding-top: ${space("1")};`],
 	// The empty line is `p-4` with no list padding around it.
@@ -149,11 +180,12 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		line-height: 1; text-box: trim-both cap alphabetic;`,
 	],
 	[`${option} ${p("suggestionFace")} > ${p("dither")}`, "corner-shape: squircle;"],
-	// `presenceDot` `xs`: 10px, a quarter outside, cut out by `ring-2 ring-bg`; offline is a hollow ring.
+	// `presenceDot` `xs`: 10px, a quarter outside, cut out by a 2px ring of the panel's fill; offline is a
+	// hollow ring.
 	[
 		`${option} ${p("suggestionPresence")}`,
 		`position: absolute; right: 0; bottom: 0; width: ${space("2.5")}; height: ${space("2.5")};
-		border-radius: ${radius("full")}; transform: translate(25%, 25%); box-shadow: 0 0 0 2px ${color("bg")};`,
+		border-radius: ${radius("full")}; transform: translate(25%, 25%); box-shadow: 0 0 0 2px ${CUTOUT};`,
 	],
 	...(["online", "away", "busy"] as const).map(
 		(status) =>
@@ -164,15 +196,15 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	),
 	[
 		`${option} ${p("suggestionPresence")}[data-presence="offline"]`,
-		`background-color: ${color("bg")};
-		box-shadow: 0 0 0 2px ${color("bg")}, inset 0 0 0 2px ${color("presence-offline")};`,
+		`background-color: ${CUTOUT};
+		box-shadow: 0 0 0 2px ${CUTOUT}, inset 0 0 0 2px ${color("presence-offline")};`,
 	],
-	// The provider mark: `size-3 rounded-full ring-2 ring-bg`, Discord on its blurple with a white glyph.
+	// The provider mark: `size-3 rounded-full` in the same ring, Discord on its blurple with a white glyph.
 	[
 		`${option} ${p("suggestionMark")}`,
 		`position: absolute; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center;
 		width: ${space("3")}; height: ${space("3")}; border-radius: ${radius("full")};
-		transform: translate(25%, 25%); box-shadow: 0 0 0 2px ${color("bg")}; background-color: ${color("bg")};`,
+		transform: translate(25%, 25%); box-shadow: 0 0 0 2px ${CUTOUT}; background-color: ${CUTOUT};`,
 	],
 	[
 		`${option} ${p("suggestionMark")}[data-mark="discord"]`,

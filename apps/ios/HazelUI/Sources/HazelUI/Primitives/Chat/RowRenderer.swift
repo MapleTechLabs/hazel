@@ -214,7 +214,8 @@ public enum RowRenderer {
         let timeFont = timeStyle.font()
         pieces.append(.text(RowText.string(row.edited ? "\(row.time) (edited)" : row.time, timeStyle, wrap: false), timeFont, timeStyle.lineHeight, nil))
         if pinned {
-            let warning = HazelTheme.Colors.warning.ui(b.c.dark)
+            // `pinnedLabel` is `warning-subtle-fg`: readable ink on the tint, where the edge's `warning` is not.
+            let warning = HazelTheme.Colors.warningSubtleFg.ui(b.c.dark)
             let text = RowText.string("Pinned", timeStyle, color: warning, wrap: false)
             let s = RowText.measure(text)
             let icon = Token.space("3"), iconGap = Token.space("1")
@@ -301,13 +302,14 @@ public enum RowRenderer {
         let padX = style.style.paddingX ?? Token.space("3")
         let line = style.lineHeight
         let gap = Token.space("1.5")
-        let primary = HazelTheme.Colors.primary.ui(b.c.dark)
+        // `threadCount` and its chevron are `accent-fg`: the brand as ink.
+        let accent = HazelTheme.Colors.accentFg.ui(b.c.dark)
         let muted = HazelTheme.Colors.mutedFg.ui(b.c.dark)
         let fg = HazelTheme.Colors.fg.ui(b.c.dark)
         let top = rect.minY + (rect.height - line * 2 - Token.space("0.5")) / 2
         var px = rect.minX + padX
         let chevron = Token.space("3.5")
-        let count = RowText.string("\(thread.count) \(thread.count == 1 ? "Message" : "Messages")", style, weight: HazelTheme.Font.weightStrong, color: primary, wrap: false)
+        let count = RowText.string("\(thread.count) \(thread.count == 1 ? "Message" : "Messages")", style, weight: HazelTheme.Font.weightStrong, color: accent, wrap: false)
         let cw = RowText.measure(count).width
         // The thread's name leads (`thread-name`), semibold and truncated; the count and chevron follow.
         if let name = thread.name, !name.isEmpty {
@@ -319,7 +321,7 @@ public enum RowRenderer {
         }
         b.items.append(.text(count, CGRect(x: px, y: top, width: cw + 1, height: line)))
         px += cw + Token.space("0.5")
-        if let image = RowIcon.image("chevron-right", size: chevron, color: primary) {
+        if let image = RowIcon.image("chevron-right", size: chevron, color: accent) {
             b.items.append(.image(image, CGRect(x: px, y: top + (line - chevron) / 2, width: chevron, height: chevron)))
         }
         let second = top + line + Token.space("0.5")
@@ -431,7 +433,8 @@ public enum RowRenderer {
         let c = b.c
         let line = base.lineHeight
         let size = base.metrics.size
-        let primary = HazelTheme.Colors.primary.ui(c.dark)
+        // Mentions and links are `accent-fg`; a chip's fill is a wash, so it stacks on a tinted row.
+        let accent = HazelTheme.Colors.accentFg.ui(c.dark)
         let chipPad = Token.space("1")
         let text = NSMutableAttributedString()
         var chips: [(NSRange, UIColor)] = []
@@ -448,13 +451,13 @@ public enum RowRenderer {
             case .strike: extra[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
             case .code:
                 font = RowFont.mono(HazelTheme.text(HazelTheme.TextStep.code, c.sizeClass).size)
-                chip = HazelTheme.Colors.muted.ui(c.dark)
+                chip = HazelTheme.Colors.washStrong.ui(c.dark)
             case .mention:
                 font = RowFont.inter(size, weight: HazelTheme.Font.weightStrong, italic: italic)
-                color = primary
+                color = accent
                 chip = HazelTheme.Colors.primaryTint.ui(c.dark)
             case .link:
-                color = primary
+                color = accent
                 extra[.underlineStyle] = NSUnderlineStyle.single.rawValue
             }
             var attrs = RowText.attrs(font, color, lineHeight: line)
@@ -510,7 +513,7 @@ public enum RowRenderer {
         let inner = max(20, width - pad - right)
         let s = RowText.measure(text, width: inner)
         let box = CGRect(x: x, y: y, width: width, height: s.height + pad * 2)
-        b.items.append(.fill(box, radius: Token.radius("lg"), color: HazelTheme.Colors.muted.ui(c.dark)))
+        b.items.append(.fill(box, radius: Token.radius("lg"), color: HazelTheme.Colors.washStrong.ui(c.dark)))
         let rect = CGRect(x: x + pad, y: y + pad, width: inner, height: s.height)
         b.items.append(.text(text, rect))
         b.selectable.append(.init(text: text, rect: rect))
@@ -547,8 +550,8 @@ public enum RowRenderer {
         for reaction in list {
             let style = PartStyle(recipe, "reaction", b.c)
             let mine = reaction.mine
-            // A pill of mine (`data-mine`): the primary tint, ring and ink, renderer-owned on the web too.
-            let ink = mine ? HazelTheme.Colors.primary.ui(b.c.dark) : style.ink ?? .label
+            // A pill of mine (`data-mine`): the primary tint and ring under `accent-fg`, renderer-owned on the web too.
+            let ink = mine ? HazelTheme.Colors.accentFg.ui(b.c.dark) : style.ink ?? .label
             let fill = mine ? HazelTheme.Colors.primaryTint.ui(b.c.dark) : style.fill ?? .clear
             let ring = mine ? HazelTheme.Colors.primaryTintRing.ui(b.c.dark) : style.ring ?? .separator
             let emoji = RowText.string(reaction.emoji, style, color: ink, wrap: false)
@@ -653,12 +656,7 @@ public enum RowRenderer {
                         b.pendingMedia.insert(url)
                     }
                 }
-                if a.kind == .video {
-                    let title = HazelTheme.text(HazelTheme.TextStep.title, c.sizeClass)
-                    let play = RowText.string("▶", RowFont.inter(title.size, weight: HazelTheme.Font.weightRegular), HazelTheme.Colors.primaryFg.ui(c.dark), lineHeight: title.lineHeight, wrap: false)
-                    let s = RowText.measure(play)
-                    b.items.append(.text(play, CGRect(x: rect.midX - s.width / 2, y: rect.midY - title.lineHeight / 2, width: s.width + 1, height: title.lineHeight)))
-                }
+                if a.kind == .video { playBadge(in: rect, &b) }
                 if let p = a.progress { progressBar(p, in: rect, radius: radius, &b) }
                 b.targets.append(.init(rect: rect, event: press, payload: ["id": .string(a.id)], label: "Open \(a.name)", role: .image))
                 if removable { removeButton(a, in: rect, &b) }
@@ -702,6 +700,26 @@ public enum RowRenderer {
             }
         }
         return y
+    }
+
+    /// A video's play badge (`playBadge`): a dark disc under a white triangle, on the tile's middle.
+    static func playBadge(in rect: CGRect, _ b: inout Builder) {
+        let side = min(Token.space("12"), rect.width, rect.height)
+        let disc = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
+        // The lightbox's chrome over a picture and its ink: the web's badge is its palette's black at
+        // 60% under white, which no colour role names.
+        b.items.append(.fill(disc, radius: side / 2, color: HazelTheme.Colors.lightboxChrome.ui(b.c.dark)))
+        // The web's 14pt triangle in its 48pt disc, a third in from its base so its centroid is the disc's.
+        let height = Token.space("3.5") * side / Token.space("12"), width = height * 0.866
+        let left = disc.midX - width / 3, top = disc.midY - height / 2
+        let corners = [CGPoint(x: left, y: top), CGPoint(x: left + width, y: disc.midY), CGPoint(x: left, y: top + height)]
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: left, y: disc.midY))
+        for (i, corner) in corners.enumerated() {
+            path.addArc(tangent1End: corner, tangent2End: corners[(i + 1) % corners.count], radius: Token.radius("xs") / 2)
+        }
+        path.closeSubpath()
+        b.items.append(.path(UIBezierPath(cgPath: path), color: HazelTheme.Colors.lightboxFg.ui(b.c.dark)))
     }
 
     /// Upload progress along a tile's bottom edge, clipped to its corners.

@@ -4,7 +4,9 @@
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 		<link rel="icon" href="/icon.svg" />
-		<meta name="theme-color" content="#000000" />
+		<!-- The page's colour per system theme until the app writes its own (`applyTheme`, `src/theme.ts`). -->
+		<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+		<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131313" />
 		<meta name="description" content="Slack alternative for modern teams." />
 		<title>Hazel</title>
 		<!-- hazel:paint-read (the last screen's paint, `src/app/paint-boot.js`; a production build only) -->

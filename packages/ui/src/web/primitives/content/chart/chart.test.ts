@@ -6,6 +6,7 @@ import type { Plain } from "../../define.ts"
 import { create, type Primitive } from "../../../primitives.ts"
 import { indexAt, layout } from "./axes.ts"
 import { chartFormatter } from "./format.ts"
+import { xTicks } from "./frame.ts"
 
 const mrr: ReadonlyArray<ChartSeries> = [
 	{ key: "new", label: "New", tone: "new", values: [940000, 1210000, 870000] },
@@ -142,6 +143,38 @@ describe("hz:chart", () => {
 		expect(parts(node, "segment")).toHaveLength(5)
 		expect(node.querySelectorAll("[data-axis=x] > [data-hz-part=tick]")).toHaveLength(3)
 		expect(node.querySelector("[data-hz-part=line][data-net]")).not.toBeNull()
+	})
+
+	it("thins a phone's x labels only past four, so a short axis keeps every label", () => {
+		const ticks = (count: number) =>
+			xTicks(
+				document,
+				Array.from({ length: count }, (_, index) => ({
+					at: (index / (count - 1)) * 100,
+					label: `Q${index + 1}`,
+					index,
+				})),
+			)
+		const thinned = (count: number) =>
+			ticks(count)
+				.filter((tick) => tick.hasAttribute("data-thin"))
+				.map((tick) => tick.textContent)
+		expect(thinned(4)).toEqual([])
+		// First, middle and last stay: five dates would run into each other.
+		expect(thinned(5)).toEqual(["Q2", "Q4"])
+		expect(thinned(6)).toEqual(["Q2", "Q4", "Q5"])
+	})
+
+	it("labels a line's end with its name and its value as separate parts", () => {
+		const { node } = mount({
+			label: "Active users",
+			series: [{ key: "dau", label: "Daily active users", tone: "series1", values: [3, 4, 5] }],
+			labels: ["Oct 1", "Oct 2", "Oct 3"],
+		})
+		const tick = node.querySelector("[data-axis=end] > [data-hz-part=tick]")!
+		// The name may truncate; the value is its own part, which never shrinks.
+		expect(tick.querySelector("[data-hz-part=tickLabel]")?.textContent).toBe("Daily active users")
+		expect(tick.querySelector("[data-hz-part=tickValue]")?.textContent).toBe("5")
 	})
 
 	it("hovers the index under the pointer: crosshair, dots and tooltip, then clears on leave", () => {

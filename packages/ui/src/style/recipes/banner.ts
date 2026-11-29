@@ -4,7 +4,8 @@ import type { BadgeTone, BannerStyle } from "../schema.ts"
 /**
  * `hz:banner` (phase 4). `callout` is the kit's callout (`ui/callout.ts`): `flex gap-3 rounded-lg
  * border p-3 text-sm` in the tone's tint, the glyph `mt-0.5 size-4`, then a `gap-1` column of the
- * title (`font-medium`), the description (`opacity-90`), the children and the actions (`mt-2 gap-2`).
+ * title (`font-medium`), the description (full ink: the kit's `opacity-90` fails AA on the light
+ * tints, and the title's weight already sets them apart), the children and the actions (`mt-2 gap-2`).
  * `bar` is the chat's new-messages band (`channel/view.ts`): `mx-3 h-7 rounded-b-lg text-xs
  * shadow-sm`, solid `bg-primary` in `accent`, the title `px-3 font-medium` filling the row.
  */
@@ -29,7 +30,6 @@ export const banner = defineRecipe<
 			icon: { size: "5", paddingX: "0.5", paddingY: "0.5", bleedX: "0.5", shrink: false },
 			content: { layout: "column", rowGap: "1", grow: true, shrink: true, minWidth: "0" },
 			title: { strong: true },
-			description: { opacity: 0.9 },
 			actions: { layout: "row", wrap: true, align: "center", gap: "2", paddingTop: "2" },
 			dismiss: {
 				size: "5",

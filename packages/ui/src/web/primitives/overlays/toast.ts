@@ -2,7 +2,8 @@
  * `hz:toast` on the web (lane A3): a notice at the bottom edge, in the top layer so it shows over
  * the app's overlays too. Open toasts stack upwards, newest at the bottom. It takes no focus and no
  * Escape (it is not a layer); its close button and the view's timer close it (`dismiss`). A danger or
- * warning tone is an `alert`, the rest a polite `status`. `loading` leads with today's spinner.
+ * warning tone is an `alert`, the rest a polite `status`. `loading` leads with today's spinner (and
+ * is not `aria-busy`: that would hold the announcement until the work ends).
  */
 import {
 	hidePanel,
@@ -21,15 +22,21 @@ import { spinner } from "./spinner.ts"
 const GAP = 8
 const open = new WeakMap<Document, Array<HTMLElement>>()
 
-/** Places every open toast of `document` from the bottom up. */
+/**
+ * Places every open toast of `document` from the edge inwards, newest first. The offset is the
+ * panel's `transform` (`surface.ts`), so a toast glides to its new place when the stack changes.
+ */
 const stack = (document: Document) => {
 	const panels = (open.get(document) ?? []).filter((panel) => panel.isConnected)
 	open.set(document, panels)
+	const newestFirst = [...panels].reverse()
+	// Every height is read before the first write, so the stack costs one layout.
+	const heights = newestFirst.map((panel) => panel.getBoundingClientRect().height)
 	let offset = 0
-	for (const panel of [...panels].reverse()) {
+	newestFirst.forEach((panel, at) => {
 		panel.style.setProperty("--hz-toast-offset", `${offset}px`)
-		offset += panel.getBoundingClientRect().height + GAP
-	}
+		offset += (heights[at] ?? 0) + GAP
+	})
 }
 
 export const primitive = definePrimitive("toast", ({ document, tag, outer }) => {
@@ -79,10 +86,13 @@ export const primitive = definePrimitive("toast", ({ document, tag, outer }) => 
 			flag(node, "specimen", inPlace)
 			flag(node, "open", true)
 			stop(panel, "exit")
+			const stacked = (open.get(document) ?? []).includes(panel)
+			// A toast joining the stack is at the edge: set before it draws, or it would glide in
+			// from the place it last held.
+			if (!stacked) panel.style.setProperty("--hz-toast-offset", "0px")
 			showPanel(panel, { modal: false, inPlace })
 			void play(panel, "enter")
-			if (!inPlace && !(open.get(document) ?? []).includes(panel))
-				open.set(document, [...(open.get(document) ?? []), panel])
+			if (!inPlace && !stacked) open.set(document, [...(open.get(document) ?? []), panel])
 		} else {
 			flag(node, "open", false)
 			// It keeps its place in the stack until its exit motion (`toastOut`) ends.
@@ -122,8 +132,6 @@ export const primitive = definePrimitive("toast", ({ document, tag, outer }) => 
 			} else if (name === "loading") {
 				flag(node, "loading", value)
 				busy.hidden = value !== true
-				if (value === true) panel.setAttribute("aria-busy", "true")
-				else panel.removeAttribute("aria-busy")
 			} else if (name === "title") title.textContent = textOf(value)
 			else if (name === "description") {
 				description.textContent = textOf(value)

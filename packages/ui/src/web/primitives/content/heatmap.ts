@@ -6,31 +6,43 @@ import { definePrimitive, part, type Primitive } from "../define.ts"
 import { ensureSheet, fire, textOf } from "../list/runtime.ts"
 import { registerScroller } from "../list/scroll.ts"
 import { toneOf } from "./chart/styles.ts"
-import { type CalendarLayout, calendarLayout, formatDayLong, stepDay } from "./heatmap/layout.ts"
+import {
+	type CalendarLayout,
+	calendarLayout,
+	formatDayLong,
+	stepDay,
+	tooltipAnchor,
+} from "./heatmap/layout.ts"
 
 const ROOT = '[data-hz="heatmap"]'
 const level = (alpha: number) => `color-mix(in oklab, ${toneOf("series-1")} ${alpha}%, transparent)`
 
 /**
  * What the recipe cannot say: positions in the calendar's own space (percent of its box), the level
- * fills (mixes of `chart-series-1`), the phone's scrolling year (`min-w-160` below `sm`, opened on the
- * latest weeks by `rtl`), the focus ring and the tooltip's placement.
+ * fills (an empty day in `wash-strong`, which `muted` is too close to a dark page for, and mixes of
+ * `chart-series-1`, strong enough that the first level still reads in dark), the phone's
+ * scrolling year (`min-w-160` below `sm`, opened on the latest weeks by `rtl`), the width a short
+ * range keeps (`--hz-heatmap-span`, its share of a year's), the focus ring and the tooltip's placement.
  */
 const css = `
 ${ROOT} { display: flex; flex-direction: column; gap: var(--hz-space-4); min-width: 0; }
 ${ROOT} > [data-hz-part="scroller"] { min-width: 0; }
-${ROOT} [data-hz-part="grid"] { position: relative; outline: none; border-radius: var(--hz-radius-md); }
-${ROOT} [data-hz-part="grid"]:focus-visible { box-shadow: 0 0 0 2px color-mix(in oklab, var(--hz-color-ring) 70%, transparent); }
+/* A short range keeps a year's cell size: it starts at the left (the scroller is \`rtl\`), the legend under its end. */
+${ROOT} [data-hz-part="grid"] {
+	position: relative; outline: none; border-radius: var(--hz-radius-md);
+	max-width: calc(100% * var(--hz-heatmap-span, 1)); margin-inline-end: auto;
+}
+${ROOT} [data-hz-part="grid"]:focus-visible { box-shadow: 0 0 0 2px var(--hz-color-focus-ring); }
 @media (width < 40rem) {
 	${ROOT} > [data-hz-part="scroller"] { overflow-x: auto; }
-	${ROOT} [data-hz-part="grid"] { min-width: calc(var(--hz-space-16) * 10); }
+	${ROOT} [data-hz-part="grid"] { min-width: calc(var(--hz-space-16) * 10 * var(--hz-heatmap-span, 1)); }
 }
 ${ROOT} :is([data-hz-part="days"], [data-hz-part="months"], [data-hz-part="weekdays"]) { position: absolute; inset: 0; }
 ${ROOT} :is([data-hz-part="months"], [data-hz-part="weekdays"]) { pointer-events: none; }
-${ROOT} [data-hz-part="day"] { position: absolute; border-radius: 20%; background: var(--hz-color-secondary); }
-${ROOT} [data-hz-part="day"][data-level="1"] { background: ${level(35)}; }
-${ROOT} [data-hz-part="day"][data-level="2"] { background: ${level(60)}; }
-${ROOT} [data-hz-part="day"][data-level="3"] { background: ${level(80)}; }
+${ROOT} [data-hz-part="day"] { position: absolute; border-radius: 20%; background: var(--hz-color-wash-strong); }
+${ROOT} [data-hz-part="day"][data-level="1"] { background: ${level(45)}; }
+${ROOT} [data-hz-part="day"][data-level="2"] { background: ${level(65)}; }
+${ROOT} [data-hz-part="day"][data-level="3"] { background: ${level(82)}; }
 ${ROOT} [data-hz-part="day"][data-level="4"] { background: ${level(100)}; }
 ${ROOT} [data-hz-part="day"][data-active] {
 	box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--hz-color-fg) 70%, transparent),
@@ -41,13 +53,16 @@ ${ROOT} [data-hz-part="weekday"] { left: 0; translate: 0 -50%; }
 ${ROOT} [data-hz-part="month"] { top: 0; }
 ${ROOT} [data-hz-part="tooltip"] { position: absolute; z-index: 10; pointer-events: none; white-space: nowrap; }
 ${ROOT} [data-hz-part="tooltip"][hidden] { display: none; }
-${ROOT} [data-hz-part="legend"] { align-self: flex-end; }
+${ROOT} [data-hz-part="legend"] {
+	align-self: flex-start; justify-content: flex-end;
+	width: calc(100% * var(--hz-heatmap-span, 1)); min-width: max-content; max-width: 100%;
+}
 ${ROOT} [data-hz-part="legendLabel"]:first-child { margin-inline-end: var(--hz-space-1_5); }
 ${ROOT} [data-hz-part="legendLabel"]:last-child { margin-inline-start: var(--hz-space-1_5); }
-${ROOT} [data-hz-part="swatch"][data-level="0"] { background: var(--hz-color-secondary); }
-${ROOT} [data-hz-part="swatch"][data-level="1"] { background: ${level(35)}; }
-${ROOT} [data-hz-part="swatch"][data-level="2"] { background: ${level(60)}; }
-${ROOT} [data-hz-part="swatch"][data-level="3"] { background: ${level(80)}; }
+${ROOT} [data-hz-part="swatch"][data-level="0"] { background: var(--hz-color-wash-strong); }
+${ROOT} [data-hz-part="swatch"][data-level="1"] { background: ${level(45)}; }
+${ROOT} [data-hz-part="swatch"][data-level="2"] { background: ${level(65)}; }
+${ROOT} [data-hz-part="swatch"][data-level="3"] { background: ${level(82)}; }
 ${ROOT} [data-hz-part="swatch"][data-level="4"] { background: ${level(100)}; }
 ${ROOT} [data-hz-part="live"] {
 	position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
@@ -60,6 +75,8 @@ const GAP = 3
 const STEP = CELL + GAP
 const LEFT = 32
 const TOP = 20
+/** A year's width (53 week columns): a shorter range takes its share of it, so its cells are no larger. */
+const YEAR = LEFT + 53 * STEP - GAP
 
 const WEEKDAYS = [
 	[0, "Mon"],
@@ -130,6 +147,8 @@ export const primitive = definePrimitive("heatmap", ({ document, tag, outer }) =
 	let cursor: number | null = null
 
 	const width = () => LEFT + plan.weeks * STEP - GAP
+	/** The calendar's share of a year's width: under 1 for a short range, which is drawn that much narrower. */
+	const span = () => Math.min(1, width() / YEAR)
 	const height = TOP + 7 * STEP - GAP
 	const selectedIndex = () => {
 		const index = plan.cells.findIndex((cell) => cell.day.date === selected)
@@ -152,16 +171,38 @@ export const primitive = definePrimitive("heatmap", ({ document, tag, outer }) =
 		tooltipValue.textContent = cell.day.label
 		tooltipDate.textContent = ` · ${formatDayLong(cell.day.date)}`
 		live.textContent = `${cell.day.label}, ${formatDayLong(cell.day.date)}`
-		// Kept inside the calendar: anchored by its near edge at the ends, under the top rows rather
-		// than over the month labels.
-		const x = ((LEFT + cell.week * STEP + CELL / 2) / width()) * 100
+		tooltip.hidden = false
+		place()
+	}
+
+	/**
+	 * Puts the tooltip at the active day: under the top rows rather than over the month labels, and
+	 * inside the scroller's box, which is the column at a desk and the visible weeks of a phone's
+	 * scrolled year. Read from the boxes, so it is right for a year, a short range and a scrolled one.
+	 */
+	const place = () => {
+		const index = active()
+		const cell = index === null ? undefined : plan.cells[index]
+		const day = index === null ? undefined : cells[index]
+		if (cell === undefined || day === undefined || tooltip.hidden) return
+		const box = day.getBoundingClientRect()
+		const bounds = scroller.getBoundingClientRect()
+		const centre = box.left + box.width / 2
+		const anchor = tooltipAnchor(centre, bounds.left, bounds.right, tooltip.getBoundingClientRect().width)
+		// Anchored by an edge, it reaches a little past the day, but never past the scroller's edge.
+		const reach = (room: number) => `min(var(--hz-space-3), ${Math.max(0, Math.floor(room))}px)`
+		const across =
+			anchor === "end"
+				? `calc(-100% + ${reach(bounds.right - centre)})`
+				: anchor === "start"
+					? `calc(-1 * ${reach(centre - bounds.left)})`
+					: "-50%"
 		const below = cell.weekday < 3
-		tooltip.style.left = `${x}%`
-		tooltip.style.translate = `${x < 25 ? "calc(-1 * var(--hz-space-3))" : x > 75 ? "calc(-100% + var(--hz-space-3))" : "-50%"} ${below ? "0" : "-100%"}`
+		tooltip.style.left = `${((LEFT + cell.week * STEP + CELL / 2) / width()) * 100}%`
+		tooltip.style.translate = `${across} ${below ? "0" : "-100%"}`
 		tooltip.style.top = below
 			? `calc(${((TOP + (cell.weekday + 1) * STEP) / height) * 100}% + var(--hz-space-1))`
 			: `calc(${((TOP + cell.weekday * STEP) / height) * 100}% - var(--hz-space-1_5))`
-		tooltip.hidden = false
 	}
 
 	const percent = (value: number, of: number) => `${(value / of) * 100}%`
@@ -169,6 +210,8 @@ export const primitive = definePrimitive("heatmap", ({ document, tag, outer }) =
 	const draw = () => {
 		const w = width()
 		grid.style.aspectRatio = plan.weeks === 0 ? "" : `${w} / ${height}`
+		if (plan.weeks === 0 || span() === 1) node.style.removeProperty("--hz-heatmap-span")
+		else node.style.setProperty("--hz-heatmap-span", String(span()))
 		grid.setAttribute(
 			"aria-label",
 			label === ""
@@ -250,6 +293,11 @@ export const primitive = definePrimitive("heatmap", ({ document, tag, outer }) =
 			choose(next)
 		}
 	})
+
+	// The boxes `place` reads change when the column does (its first layout too) and as a phone's year scrolls.
+	const view = document.defaultView
+	if (view?.ResizeObserver !== undefined) new view.ResizeObserver(place).observe(scroller)
+	scroller.addEventListener("scroll", place, { passive: true })
 
 	registerScroller(node, {
 		toEdge: (edge) => {

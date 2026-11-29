@@ -102,9 +102,11 @@ export const primitive = definePrimitive("chart", ({ document, tag, outer }) => 
 				? plan.endTicks.map((tick) => {
 						const label = part(document, "span", "tick")
 						label.style.top = `${tick.at}%`
+						const name = part(document, "span", "tickLabel")
+						name.textContent = tick.label
 						const value = part(document, "span", "tickValue")
 						value.textContent = tick.value
-						label.append(`${tick.label} `, value)
+						label.append(name, value)
 						return label
 					})
 				: []),

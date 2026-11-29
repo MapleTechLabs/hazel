@@ -119,6 +119,9 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         scroll.transform = CGAffineTransform(scaleX: 1, y: -1)
         scroll.showsVerticalScrollIndicator = false
         scroll.alwaysBounceVertical = true
+        // Dragging into the keyboard takes it down with the finger, as Messages does. UIKit follows
+        // the touch on screen, so the flip does not turn it round.
+        scroll.keyboardDismissMode = .interactive
         scroll.contentInsetAdjustmentBehavior = .never
         addSubview(scroll)
         applyBackground()

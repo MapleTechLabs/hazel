@@ -162,7 +162,7 @@
 			"name": "Unmatched"
 		},
 		{
-			"role": "columnheader",
+			"role": "rowheader",
 			"name": "Stripe customers · 2"
 		},
 		{

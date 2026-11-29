@@ -48,9 +48,7 @@ extension View {
         let width = style.borderWidth ?? 0
         return padding(width)
             .hzBox(inner)
-            .overlay {
-                if width > 0, let color = style.borderColor { style.shape.strokeBorder(color.color, lineWidth: width) }
-            }
+            .hzBorder(style)
             .hzShadow(style.shadow, style.shape, scheme)
             .opacity(style.opacity ?? 1)
     }
