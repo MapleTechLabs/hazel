@@ -131,17 +131,21 @@ export const BrandColorChoice = <Msg>(h: H<Msg>, options: BrandColorOptions<Msg>
 export const THEME_MODES: ReadonlyArray<{
 	readonly value: ThemeMode
 	readonly label: string
+	/** One word, for three cards in a narrow column (onboarding's theme step). */
+	readonly short: string
 	readonly image: string
 }> = [
-	{ value: "system", label: "System preference", image: "/images/appearance/system.svg" },
-	{ value: "light", label: "Light mode", image: "/images/appearance/light.svg" },
-	{ value: "dark", label: "Dark mode", image: "/images/appearance/dark.svg" },
+	{ value: "system", label: "System preference", short: "System", image: "/images/appearance/system.svg" },
+	{ value: "light", label: "Light mode", short: "Light", image: "/images/appearance/light.svg" },
+	{ value: "dark", label: "Dark mode", short: "Dark", image: "/images/appearance/dark.svg" },
 ]
 
 const isThemeMode = Schema.is(ThemeMode)
 
 export interface DisplayModeOptions<Msg> {
 	readonly mode: ThemeMode
+	/** `short`: the one-word labels (`System`, `Light`, `Dark`). */
+	readonly labels?: "full" | "short"
 	readonly onSelect: (mode: ThemeMode) => Msg
 }
 
@@ -156,7 +160,13 @@ export const DisplayModeChoice = <Msg>(h: H<Msg>, options: DisplayModeOptions<Ms
 		.labelHidden()
 		.style("cards")
 		.columns("3")
-		.options(THEME_MODES.map((mode) => ({ value: mode.value, label: mode.label, image: mode.image })))
+		.options(
+			THEME_MODES.map((mode) => ({
+				value: mode.value,
+				label: options.labels === "short" ? mode.short : mode.label,
+				image: mode.image,
+			})),
+		)
 		.selected([options.mode])
 		.on("change", ({ selected }) => {
 			const mode = selected[0]

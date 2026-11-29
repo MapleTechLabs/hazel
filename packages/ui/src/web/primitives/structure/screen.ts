@@ -99,6 +99,7 @@ export const CENTERED_ASIDE_FROM = "64rem"
 // `p4-auth-compact-logo`), the card centred in what is left under it. From `CENTERED_ASIDE_FROM` the
 // `aside` panel fills the start half and the card centres in the end half: the two columns are the
 // halves less the root's gutter, so the gap between them is the gutter on both sides of the seam.
+// With no `aside` there is no seam: the card stays centred in the whole window at every width.
 // The gutters repeat the recipe's root padding (`6`, `12` from the regular size).
 const CENTERED = `${ROOT}[data-surface="centered"]`
 const ASIDE = `${CENTERED} > [data-hz-part="content"] > [data-hz-slot="aside"]`
@@ -124,9 +125,51 @@ ${CENTERED} > header[data-hz-part="header"] > [data-hz-part="subtitle"] { margin
 	${CENTERED} { --hz-screen-gutter: var(--hz-space-12); }
 }
 @media (width >= ${CENTERED_ASIDE_FROM}) {
-	${CENTERED} { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: calc(var(--hz-screen-gutter) * 2); }
-	${CENTERED}:has(> [data-hz-part="content"] > [data-hz-slot="aside"]) { padding-block-start: var(--hz-screen-gutter); }
+	${CENTERED}:has(> [data-hz-part="content"] > [data-hz-slot="aside"]) {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: calc(var(--hz-screen-gutter) * 2);
+		padding-block-start: var(--hz-screen-gutter);
+	}
 	${ASIDE} { flex-direction: column; inset-block: 0; inset-inline-start: 0; width: 50%; }
+}
+`
+
+// `flow` (`p4-onboarding-column`): `centered` as a flow of steps. The column is 480px, and its last
+// row (the step) stands on a stage of one height. The column starts where a stage-high step with a
+// `stepper` over it would sit centred, whatever the step's own height: a short step and a long one
+// start at the same place, and a step that ends on a `pinned` row after a `spacer` ends at the same
+// place too. A step taller than the stage grows downwards, and the page scrolls under its pinned row. On a phone the stage is the window under the logo bar, so the pinned row
+// sits at the thumb. The stage is measured against the window: a flow fills it. An untitled flow
+// has no header row (its steps carry their own headings).
+const FLOW = `${CENTERED}[data-flow]`
+const FLOW_ROW = `${FLOW} > [data-hz-part="content"] > [data-hz]:not([data-hz-slot="aside"])`
+const FLOW_STEP = `${FLOW} > [data-hz-part="content"] > :nth-last-child(1 of :not([data-hz-slot="aside"]))`
+const flowCss = `
+${FLOW} {
+	--hz-screen-stage: calc(var(--hz-space-24) * 4.5);
+	display: flex; flex-direction: column; align-items: center; justify-content: flex-start; row-gap: var(--hz-space-8);
+}
+${FLOW} > [data-hz-part="header"], ${FLOW_ROW} { width: min(100%, calc(var(--hz-space-24) * 5)); flex: 0 0 auto; }
+${FLOW}:not([data-titled]) > [data-hz-part="header"] { display: none; }
+${FLOW} > [data-hz-part="header"] { margin-bottom: 0; }
+${FLOW_STEP} { flex: 1 0 auto; }
+@media (width >= 40rem) {
+	${FLOW} {
+		--hz-screen-flow-top: calc((100svh - var(--hz-screen-stage) - var(--hz-space-16)) / 2);
+		padding-block-start: max(var(--hz-screen-gutter), var(--hz-screen-flow-top));
+	}
+	${FLOW}:has(> [data-hz-part="content"] > [data-hz-slot="aside"]) {
+		padding-block-start: max(calc(var(--hz-screen-gutter) + var(--hz-space-16)), var(--hz-screen-flow-top));
+	}
+	${FLOW_STEP} {
+		flex: 0 0 auto;
+		min-height: min(var(--hz-screen-stage), calc(100svh - var(--hz-screen-gutter) * 2 - var(--hz-space-24)));
+	}
+}
+@media (width >= ${CENTERED_ASIDE_FROM}) {
+	${FLOW}:has(> [data-hz-part="content"] > [data-hz-slot="aside"]) {
+		padding-block-start: max(var(--hz-screen-gutter), var(--hz-screen-flow-top));
+		padding-inline-start: calc(50% + var(--hz-screen-gutter));
+	}
 }
 `
 
@@ -165,6 +208,7 @@ ${ROOT}[data-surface="detail"] > [data-hz-part="content"] { min-height: 0; }
 ${headingCss}
 ${inlineCss}
 ${centeredCss}
+${flowCss}
 ${floatingCss}
 `
 
@@ -284,7 +328,10 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 		outer: node,
 		content,
 		set: (name, value) => {
-			if (name === "title") titleText.textContent = textOf(value)
+			if (name === "title") {
+				titleText.textContent = textOf(value)
+				flag(node, "titled", textOf(value) !== "")
+			} else if (name === "flow") flag(node, "flow", value)
 			else if (name === "titleIcon") {
 				titleIcon.hidden = typeof value !== "string"
 				titleIcon.innerHTML = typeof value === "string" ? svg(value) : ""

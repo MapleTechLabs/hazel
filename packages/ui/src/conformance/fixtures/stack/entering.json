@@ -1,0 +1,26 @@
+{
+	"about": "A flow's step as it is entered (`entering`, `p4-onboarding-step-motion`): the stack plays `stepIn` once, a lift at a dialog's pace; at rest it is a plain stack.",
+	"root": {
+		"tag": "stack",
+		"props": {
+			"entering": true
+		},
+		"children": [
+			{
+				"tag": "heading",
+				"children": ["Set up your profile"]
+			},
+			{
+				"tag": "text",
+				"props": {
+					"tone": "muted"
+				},
+				"children": ["Your name is how teammates find and mention you."]
+			}
+		]
+	},
+	"frame": "sidebar",
+	"pending": {
+		"ios": "S1"
+	}
+}

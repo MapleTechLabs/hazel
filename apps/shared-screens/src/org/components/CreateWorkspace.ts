@@ -1,24 +1,41 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The "create your workspace" form (`web-foldkit/src/page/create-workspace.ts`) for a user with no
- * organization: the empty organization picker, and onboarding's setup step once it is native.
- * Creating it makes the user its owner; the app then loads `/` in full, which carries on to
- * onboarding or the new workspace.
+ * The "create your workspace" form: a name and the URL it lives at, which follows the name until it
+ * is edited by hand. Creating it makes the user its owner. The form says what it made (`Created`)
+ * and its host decides what follows: the pages load the new workspace in full, onboarding's
+ * `workspace` step moves on with it. Inside a flow (`inFlow`) it draws as a step, with Back.
  */
 import { Command, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
+import { OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Match, Schema } from "effect"
-import { Reload } from "../../app/requests"
+import { StepFrame } from "../../onboarding/components/StepLayout"
 
 /** Why `organization.create` failed: the URL is taken, or anything else. */
 export const CreateWorkspaceFailure = Schema.Literals(["SlugTaken", "Other"])
 export type CreateWorkspaceFailure = typeof CreateWorkspaceFailure.Type
 
+/** The workspace the form made. */
+export const CreatedWorkspace = Schema.Struct({
+	organizationId: OrganizationId,
+	name: Schema.String,
+	slug: Schema.String,
+})
+export type CreatedWorkspace = typeof CreatedWorkspace.Type
+
+/** What the form tells its host. */
+export const CreateWorkspaceEvents = UiSchema.TaggedEnum({
+	Created: { workspace: CreatedWorkspace },
+	/** Back was pressed (`inFlow`). */
+	RequestedBack: {},
+})
+export type CreateWorkspaceEvents = typeof CreateWorkspaceEvents.Type
+
 /**
  * `Invalid`: a submit was blocked by the fields, so their errors show from then on. `Submitting`
- * stays until the browser loads the new workspace.
+ * stays until the host has moved on with the new workspace.
  */
 export const Submission = UiSchema.TaggedEnum({
 	NotSubmitted: {},
@@ -32,7 +49,8 @@ export const CreateWorkspaceMessage = UiSchema.TaggedEnum({
 	ChangedName: { payload: TextField.ChangePayload },
 	ChangedSlug: { payload: TextField.ChangePayload },
 	PressedCreate: {},
-	SucceededCreate: {},
+	PressedBack: {},
+	SucceededCreate: { workspace: CreatedWorkspace },
 	FailedCreate: { reason: CreateWorkspaceFailure },
 })
 export type CreateWorkspaceMessage = typeof CreateWorkspaceMessage.Type
@@ -40,6 +58,8 @@ export type CreateWorkspaceMessage = typeof CreateWorkspaceMessage.Type
 export const CreateWorkspaceProps = Schema.Struct({
 	/** The host the workspace URL is shown under (`hazel.sh`). */
 	shareHost: Schema.String,
+	/** A step of onboarding's flow: its heading, the fields, then Back and "Create workspace". */
+	inFlow: Schema.optionalKey(Schema.Boolean),
 })
 export type CreateWorkspaceProps = typeof CreateWorkspaceProps.Type
 
@@ -71,7 +91,11 @@ export class CreateOrganization extends Command.Service<CreateOrganization>()(
 					settings: null,
 					isPublic: false,
 				}).pipe(
-					Effect.as(CreateWorkspaceMessage.SucceededCreate()),
+					Effect.map(({ data }) =>
+						CreateWorkspaceMessage.SucceededCreate({
+							workspace: { organizationId: data.id, name: data.name, slug: data.slug ?? slug },
+						}),
+					),
 					Effect.catchTags({
 						OrganizationSlugAlreadyExistsError: () =>
 							Effect.succeed(CreateWorkspaceMessage.FailedCreate({ reason: "SlugTaken" })),
@@ -106,6 +130,9 @@ export const slugError = (slug: string) =>
 		? null
 		: "Use at least 3 lowercase letters, numbers or hyphens"
 
+/** Where a workspace lives, as the form and onboarding show it: `hazel.sh/acme`. */
+export const workspaceUrl = (shareHost: string, slug: string) => `${shareHost}/${slug}`
+
 const isSlugTaken = (submission: Submission) =>
 	submission._tag === "Failed" && submission.reason === "SlugTaken"
 
@@ -115,8 +142,8 @@ const afterSlugChange = (model: CreateWorkspaceModel, slug: string): Submission 
 
 const failureText = (reason: CreateWorkspaceFailure) =>
 	Match.value(reason).pipe(
-		Match.when("SlugTaken", () => "That workspace URL is taken. Pick another."),
-		Match.orElse(() => "Something went wrong. Please try again."),
+		Match.when("SlugTaken", () => "That URL is taken. Try another."),
+		Match.orElse(() => "We couldn't create the workspace. Check your connection and try again."),
 	)
 
 export const CreateWorkspace = Hazel.component({
@@ -124,6 +151,10 @@ export const CreateWorkspace = Hazel.component({
 	props: CreateWorkspaceProps,
 	model: CreateWorkspaceModel,
 	message: CreateWorkspaceMessage,
+	events: CreateWorkspaceEvents,
+	// Back in the flow after a create that was in flight: it is not running any more.
+	restore: (model) =>
+		model.submission._tag === "Submitting" ? { ...model, submission: Submission.NotSubmitted() } : model,
 }).make({
 	init: () => ({
 		name: TextField.empty,
@@ -157,8 +188,11 @@ export const CreateWorkspace = Hazel.component({
 				CreateOrganization.make({ name: name.text.trim(), slug: slug.text }),
 			)
 		},
-		// A full load, so `user.me` and the membership queries start from the new workspace.
-		SucceededCreate: ($) => $.run(Reload.make({ href: "/" })),
+		PressedBack: ($) =>
+			$.model.submission._tag === "Submitting"
+				? $.model
+				: $.emit(CreateWorkspaceEvents.RequestedBack()),
+		SucceededCreate: ($, { workspace }) => $.emit(CreateWorkspaceEvents.Created({ workspace })),
 		FailedCreate: ($, { reason }) => $.evolve({ submission: () => Submission.Failed({ reason }) }),
 	},
 	view: (h, model) => {
@@ -173,31 +207,55 @@ export const CreateWorkspace = Hazel.component({
 			model.submission._tag === "Failed" && model.submission.reason !== "SlugTaken"
 				? model.submission.reason
 				: null
-		// HAZEL-GAP(p4-field-autofocus): today's name field takes focus on arrival.
-		return h.stack.key("create-workspace").children(
+		const fields = h.stack.key("create-workspace").children(
 			h.textField
 				.label("Workspace name")
-				.placeholder("Acme Corp")
-				.required()
+				.placeholder("Acme")
+				.description("Your company or team's name.")
+				.autofocus()
 				.value(model.name)
 				.error(nameInvalid ?? undefined)
 				.on("change", (payload) => CreateWorkspaceMessage.ChangedName({ payload }))
 				.on("submit", () => CreateWorkspaceMessage.PressedCreate()),
 			h.textField
 				.label("Workspace URL")
-				.placeholder("acme-corp")
-				.required()
+				.prefix(`${h.props.shareHost}/`)
+				.placeholder("acme")
+				.description("Lowercase letters, numbers and hyphens. You can change it later.")
 				.value(model.slug)
-				.description(`${h.props.shareHost}/${model.slug.text || "acme-corp"}`)
 				.error(slugInvalid ?? undefined)
 				.on("change", (payload) => CreateWorkspaceMessage.ChangedSlug({ payload }))
 				.on("submit", () => CreateWorkspaceMessage.PressedCreate()),
 			failure === null ? null : h.text.role("label").tone("danger").children(failureText(failure)),
-			h.button
-				.label(isSubmitting ? "Creating workspace..." : "Create workspace")
-				.loading(isSubmitting)
-				.disabled(isSubmitting)
-				.on("press", CreateWorkspaceMessage.PressedCreate()),
 		)
+		if (h.props.inFlow === true)
+			return StepFrame(
+				h,
+				{
+					key: "workspace",
+					header: {
+						title: "Create your workspace",
+						description: "Your team's home in Hazel: its channels, people and history.",
+					},
+					navigation: {
+						onContinue: CreateWorkspaceMessage.PressedCreate(),
+						onBack: CreateWorkspaceMessage.PressedBack(),
+						continueLabel: "Create workspace",
+						isLoading: isSubmitting,
+					},
+				},
+				fields,
+			)
+		return h.stack
+			.key("create")
+			.density("relaxed")
+			.children(
+				fields,
+				h.button
+					.label("Create workspace")
+					.loading(isSubmitting)
+					.disabled(isSubmitting)
+					.on("press", CreateWorkspaceMessage.PressedCreate()),
+			)
 	},
 })

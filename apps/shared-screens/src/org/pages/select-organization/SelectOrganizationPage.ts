@@ -10,16 +10,20 @@ import { OrganizationId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { initialsOf } from "../../../activity/format"
-import { Navigate } from "../../../app/requests"
+import { Navigate, Reload } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import { SwitchOrganization } from "../../../shell/Chrome"
 import { organizationsStream, UserOrganization } from "../../../shell/queries"
-import { CreateWorkspace } from "../../components/CreateWorkspace"
+import { CreatedWorkspace, CreateWorkspace } from "../../components/CreateWorkspace"
 
 export const SelectOrganizationMessage = UiSchema.TaggedEnum({
 	UpdatedOrganizations: { organizations: Schema.Array(UserOrganization) },
 	PressedOrganization: { id: Schema.String },
 	PressedCreateNew: {},
+	/** The empty picker's form made the user's first workspace. */
+	CreatedWorkspace: { workspace: CreatedWorkspace },
+	/** The form's Back, which only a flow draws. */
+	Ignored: {},
 })
 export type SelectOrganizationMessage = typeof SelectOrganizationMessage.Type
 
@@ -133,7 +137,16 @@ const create = (h: H) =>
 		.surface("centered")
 		.title("Create your workspace")
 		.subtitle("Create a workspace for your team, or ask a teammate to invite you.")
-		.children(CreateWorkspace(h, { key: "create", props: { shareHost: h.props.shareHost } }))
+		.children(
+			CreateWorkspace(h, {
+				key: "create",
+				props: { shareHost: h.props.shareHost },
+				onEmit: {
+					Created: ({ workspace }) => SelectOrganizationMessage.CreatedWorkspace({ workspace }),
+					RequestedBack: () => SelectOrganizationMessage.Ignored(),
+				},
+			}),
+		)
 
 export const SelectOrganizationPage = SelectOrganizationDef.make({
 	init: () => ({ organizations: null, hasRedirected: false }),
@@ -152,6 +165,9 @@ export const SelectOrganizationPage = SelectOrganizationDef.make({
 			return organization === undefined ? $.model : $.run(switchTo(organization))
 		},
 		PressedCreateNew: ($) => $.run(Navigate.make({ href: $.props.createHref, replace: false })),
+		// A full load at the new workspace, so `user.me` and every query start from it.
+		CreatedWorkspace: ($, { workspace }) => $.run(Reload.make({ href: `/${workspace.slug}` })),
+		Ignored: ($) => $.model,
 	},
 	subscriptions: ({ props }) => {
 		const userId = props.session.user?.id ?? null

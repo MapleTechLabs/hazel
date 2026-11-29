@@ -1,5 +1,5 @@
 import type { PageFixture } from "../page-fixture"
-import { notOnboarded } from "./onboarding"
+import { notOnboardedRpcs } from "./onboarding"
 
 /**
  * `/onboarding?step=finalization` when `user.finalizeOnboarding` fails: a responder with no answer
@@ -7,7 +7,7 @@ import { notOnboarded } from "./onboarding"
  */
 const fixture: PageFixture = {
 	rpcs: {
-		...notOnboarded.rpcs,
+		...notOnboardedRpcs,
 		// SAFETY: `answerRpc` turns an `undefined` answer into the RPC's InternalServerError.
 		"user.finalizeOnboarding": () => undefined as unknown as object,
 	},

@@ -1,11 +1,13 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/onboarding` (the deleted Foldkit `page/onboarding`): the flow beside the brand panel.
- * It waits for the user's first membership (creator or invited flow) and the browser's time zone,
- * starts on the URL's `?step=` when it belongs to the flow, and keeps the URL on the step shown.
- * Steps come from `steps/registry.ts`. The answers given so far are kept while the import step
- * leaves for a provider's OAuth (`answers.ts`), and read back when the flow opens on that step.
+ * `/onboarding`: the flow beside the brand panel, a `stepper` over the step. It waits for the user's
+ * first membership (creator or invited flow) and the browser's time zone, starts on the URL's
+ * `?step=` when it belongs to the flow, and keeps the URL on the step shown. A creator with no
+ * workspace makes it in the flow (the `workspace` step): the flow carries it from the moment it is
+ * made, before its membership has synced. Steps come from `steps/registry.ts`. The answers given so
+ * far are kept while the import step leaves for a provider's OAuth (`answers.ts`), and read back
+ * when the flow opens on that step.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import type { ClientData } from "@hazel/client-data"
@@ -17,6 +19,7 @@ import { Effect, Layer, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { Navigate, ThemePreference } from "../../../app/requests"
 import { Session } from "../../../app/session"
+import { CreatedWorkspace } from "../../../org/components/CreateWorkspace"
 import { chatMigrationBackendLayer } from "../../../settings/chat-sync/backend-live"
 import { OnboardingAnswers, onboardingAnswersLayer } from "../../answers"
 import {
@@ -29,9 +32,11 @@ import {
 	OnboardingData,
 	onboardingHref,
 	previousStep,
+	progressOf,
+	flowKindOf,
+	stepCountOf,
 	Step,
 	stepFromUrl,
-	userTypeOf,
 } from "../../domain/OnboardingFlow"
 import { DataPatch, type StepInput } from "../../steps/OnboardingStep"
 import { onboardingSteps } from "../../steps/registry"
@@ -46,6 +51,8 @@ export const OnboardingProps = Schema.Struct({
 	theme: ThemePreference,
 	/** The app's clock (the time zone step). */
 	nowMs: Schema.Finite,
+	/** The host a workspace's URL is shown under (`hazel.sh`). */
+	shareHost: Schema.String,
 })
 export type OnboardingProps = typeof OnboardingProps.Type
 
@@ -84,6 +91,8 @@ export const OnboardingMessage = UiSchema.TaggedEnum({
 	FoundOnboardedUser: {},
 	ContinuedStep: { patch: DataPatch },
 	RequestedBackStep: {},
+	/** The `workspace` step made the user's workspace: the flow moves on with it. */
+	CreatedWorkspace: { workspace: CreatedWorkspace },
 	/** The answers kept across the import step's OAuth (`null`: none kept). */
 	RestoredAnswers: { data: Schema.NullOr(OnboardingData) },
 })
@@ -135,7 +144,7 @@ export class StoreOnboardingAnswers extends Command.Service<StoreOnboardingAnswe
 }
 
 interface MembershipRow {
-	readonly member: { readonly id: Membership["memberId"] }
+	readonly member: { readonly id: NonNullable<Membership["memberId"]>; readonly role: string }
 	readonly org: { readonly id: OrganizationId; readonly name: string; readonly slug?: string | null }
 }
 
@@ -163,6 +172,7 @@ const membershipStream = (userId: UserId): Stream.Stream<OnboardingMessage, neve
 									memberId: row.member.id,
 									name: row.org.name,
 									slug: row.org.slug ?? null,
+									isOwner: row.member.role === "owner",
 								},
 				})
 			},
@@ -189,10 +199,10 @@ const startWhenReady = (
 ): OnboardingPhase => {
 	const { membership, browserTimezone } = starting
 	if (membership === undefined || browserTimezone === null) return starting
-	const userType = userTypeOf(membership)
+	const kind = flowKindOf(membership)
 	return OnboardingPhase.Running({
-		flow: { userType, membership, browserTimezone },
-		step: stepFromUrl(urlStep, userType) ?? "welcome",
+		flow: { ...kind, membership, browserTimezone },
+		step: stepFromUrl(urlStep, kind) ?? "welcome",
 		direction: "forward",
 		data: restored ?? emptyData,
 	})
@@ -211,27 +221,67 @@ const enter = (running: Running, step: Step, direction: Direction, data = runnin
 	data,
 })
 
-/**
- * The panel's card. HAZEL-GAP(p4-brand-panel-progress): today's card also has a mono "Step N of M"
- * line under the tagline (white/80, its number sliding in); `BrandPanel` has only the tagline.
- */
-const TAGLINE = "Welcome to your new workspace. Let's get you set up in just a few steps."
+/** The panel's card: a line for where the flow is. */
+const TAGLINES = {
+	welcome: "A calm, fast home for your team's conversations.",
+	profileInfo: "Real names keep conversations human, and make people easy to find.",
+	workspace: "One workspace holds your team's channels, people and history.",
+	useCases: "From a team of one to a thousand: the same quiet, focused space.",
+	role: "Everyone works differently. Hazel stays out of the way for all of them.",
+	timezoneSelection: "Spread across the map? Everyone's local time is one glance away.",
+	themeSelection: "Light, dark, and an accent of your own.",
+	import: "Moving from Slack or Discord? Your channels and their history come along.",
+	teamInvitation: "It's better together. Bring the people you work with.",
+	finalization: "Almost there.",
+	completed: "Almost there.",
+} as const satisfies Readonly<Record<Step, string>>
 
-const panel = (h: H) =>
-	h.extension(BrandPanel, { pictures: "/images/onboarding", homeHref: "/", tagline: TAGLINE })
+const panel = (h: H, tagline: string) =>
+	h.extension(BrandPanel, { pictures: "/images/onboarding", homeHref: "/", tagline })
 
 /**
- * The step's column. HAZEL-GAP(p4-onboarding-column): today's column is `max-w-2xl` with `p-3 pt-6`
- * to `md:p-12` padding; `centered` is the auth card's 384px column.
+ * The flow's frame: the brand panel beside a `flow` column, whose stage keeps every step's
+ * heading and its Back and Continue row in place. `rows` end on the step.
  */
-const frame = (h: H, ...children: ReadonlyArray<unknown>) =>
+const frame = (h: H, tagline: string, ...rows: ReadonlyArray<unknown>) =>
 	h.screen
 		.surface("centered")
-		.aside(panel(h))
-		.children(...(children as Array<never>))
+		.flow()
+		.aside(panel(h, tagline))
+		.children(...(rows as Array<never>))
 
-const waiting = (h: H) => frame(h, h.progress.style("spinner").label("Loading..."))
+/** Alone on the stage, between two spacers. */
+const waiting = (h: H) =>
+	frame(
+		h,
+		TAGLINES.welcome,
+		h.stack
+			.key("waiting")
+			.align("center")
+			.children(h.spacer, h.progress.style("spinner").label("Loading..."), h.spacer),
+	)
 
+/**
+ * "Step 2 of 8" over its segments, for the steps that ask something. The welcome draws the same
+ * bar empty, saying how many there are, so the first step's heading starts where the welcome's did.
+ */
+const progress = (h: H, running: Running) => {
+	const at = progressOf(running.step, running.flow)
+	if (at !== null)
+		return h.stepper
+			.key("progress")
+			.steps(at.total)
+			.current(at.current)
+			.label(`Step ${at.current} of ${at.total}`)
+	if (running.step !== "welcome") return null
+	const total = stepCountOf(running.flow)
+	return h.stepper.key("progress").steps(total).current(0).label(`${total} short steps`)
+}
+
+/**
+ * The step, drawn straight into the frame (its last row, the stage). Each step's root has its own
+ * key, so a step entered is a new element and plays its enter motion.
+ */
 const stepView = (h: H, running: Running) => {
 	const input: StepInput<OnboardingMessage> = {
 		flow: running.flow,
@@ -240,12 +290,12 @@ const stepView = (h: H, running: Running) => {
 		theme: h.props.theme,
 		nowMs: h.props.nowMs,
 		orgId: h.props.orgId,
+		shareHost: h.props.shareHost,
 		continued: (patch) => OnboardingMessage.ContinuedStep({ patch }),
 		back: OnboardingMessage.RequestedBackStep(),
+		createdWorkspace: (workspace) => OnboardingMessage.CreatedWorkspace({ workspace }),
 	}
-	// HAZEL-GAP(p4-onboarding-step-motion): today's step slides and unblurs in (300ms, by direction).
-	// A step is typed as plain view content; the stack takes it as one of its hazel children.
-	return h.stack.key(`step-${running.step}`).children(onboardingSteps[running.step](h, input) as never)
+	return onboardingSteps[running.step](h, input)
 }
 
 /**
@@ -289,16 +339,20 @@ export const OnboardingPageNoDeps = OnboardingDef.make({
 						),
 				})
 			if (phase._tag === "Leaving") return $.model
+			// The workspace made in this flow stays the flow's until its membership has synced.
+			const made = phase.flow.membership
+			if (made !== null && made.memberId === null && membership?.organizationId !== made.organizationId)
+				return $.model
 			return $.evolve({ phase: () => ({ ...phase, flow: { ...phase.flow, membership } }) })
 		},
 		// The URL moved the flow (the browser's back and forward): follow it.
 		ChangedUrlStep: ($, { step: value }) => {
 			const { phase } = $.model
 			if (phase._tag !== "Running") return $.model
-			const step = stepFromUrl(value, phase.flow.userType)
+			const step = stepFromUrl(value, phase.flow)
 			if (step === null || step === phase.step) return $.model
 			return $.evolve({
-				phase: () => enter(phase, step, directionOf(phase.step, step, phase.flow.userType)),
+				phase: () => enter(phase, step, directionOf(phase.step, step, phase.flow)),
 			})
 		},
 		FoundOnboardedUser: ($) =>
@@ -310,16 +364,30 @@ export const OnboardingPageNoDeps = OnboardingDef.make({
 		ContinuedStep: ($, { patch }) => {
 			const { phase } = $.model
 			if (phase._tag !== "Running") return $.model
-			const step = nextStep(phase.step, phase.flow.userType)
+			const step = nextStep(phase.step, phase.flow)
 			const data = { ...phase.data, ...patch }
 			return $.evolve({ phase: () => enter(phase, step, "forward", data) }).run(
 				...commandsFor($.props.orgId, step, data),
 			)
 		},
+		CreatedWorkspace: ($, { workspace }) => {
+			const { phase } = $.model
+			if (phase._tag !== "Running") return $.model
+			const synced = phase.flow.membership
+			// Its membership may have synced first: that one already has the member's id.
+			const membership: Membership =
+				synced !== null && synced.organizationId === workspace.organizationId
+					? synced
+					: { ...workspace, memberId: null, isOwner: true }
+			const step = nextStep(phase.step, phase.flow)
+			return $.evolve({
+				phase: () => ({ ...enter(phase, step, "forward"), flow: { ...phase.flow, membership } }),
+			}).run(...commandsFor($.props.orgId, step, phase.data))
+		},
 		RequestedBackStep: ($) => {
 			const { phase } = $.model
 			if (phase._tag !== "Running") return $.model
-			const step = previousStep(phase.step, phase.flow.userType)
+			const step = previousStep(phase.step, phase.flow)
 			return step === null
 				? $.model
 				: $.evolve({ phase: () => enter(phase, step, "backward") }).run(
@@ -352,7 +420,7 @@ export const OnboardingPageNoDeps = OnboardingDef.make({
 	view: (h, model) =>
 		h.props.session.user === null || model.phase._tag !== "Running"
 			? waiting(h)
-			: frame(h, stepView(h, model.phase)),
+			: frame(h, TAGLINES[model.phase.step], progress(h, model.phase), stepView(h, model.phase)),
 })
 
 /**

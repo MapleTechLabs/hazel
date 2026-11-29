@@ -11,16 +11,16 @@ import { OnboardingStepEvents } from "./OnboardingStep"
 describe("choice steps", () => {
 	test("Continue waits for a pick; the team size goes on as the use cases", () => {
 		const s = Scene.start(ChoiceForm, { kind: "teamSize", initial: null })
-		expect(s.get(button("Continue →")).props?.["disabled"]).toBe(true)
+		expect(s.get(button("Continue")).props?.["disabled"]).toBe(true)
 		s.fire(byProp("choiceGroup", "label", "Team size"), "change", { selected: ["small"] })
-			.fire(button("Continue →"), "press")
+			.fire(button("Continue"), "press")
 			.emitted(OnboardingStepEvents.Continued({ patch: { useCases: ["small"] } }))
 	})
 
 	test("the role starts on the earlier answer and goes on as the role", () => {
 		const s = Scene.start(ChoiceForm, { kind: "role", initial: "designer" })
 		expect(s.get(byProp("choiceGroup", "label", "Role")).props?.["selected"]).toEqual(["designer"])
-		s.fire(button("Continue →"), "press").emitted(
+		s.fire(button("Continue"), "press").emitted(
 			OnboardingStepEvents.Continued({ patch: { role: "designer" } }),
 		)
 	})

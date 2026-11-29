@@ -7,5 +7,5 @@ export default {
 	island: '[data-hz="screen"][data-surface="centered"]',
 	wide: true,
 	region: "viewport",
-	steps: [{ waitFor: 'text="Where are you located?" >> visible=true' }],
+	steps: [{ waitFor: 'text="Where are you based?" >> visible=true' }],
 } satisfies ComparePage

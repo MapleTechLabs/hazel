@@ -10,8 +10,10 @@ import type { Session } from "../../../app/session"
 import { SwitchOrganization } from "../../../shell/Chrome"
 import type { UserOrganization } from "../../../shell/queries"
 import {
+	type CreatedWorkspace,
 	CreateOrganization,
 	CreateWorkspace,
+	CreateWorkspaceEvents,
 	CreateWorkspaceMessage,
 	slugify,
 } from "../../components/CreateWorkspace"
@@ -33,6 +35,13 @@ const session: Session = {
 	organization: null,
 	member: null,
 	orgSlug: null,
+}
+
+/** What `organization.create` answers the form with. */
+const ACME: CreatedWorkspace = {
+	organizationId: OrganizationId.make("00000001-0000-4000-8000-0000000000a1"),
+	name: "Acme",
+	slug: "acme",
 }
 
 const hazel: UserOrganization = {
@@ -140,26 +149,41 @@ describe("create workspace form", () => {
 			"Enter a name with at least 2 characters",
 		)
 		s.fire(field("Workspace name"), "change", typed("Acme Corp!"))
-		expect(s.get(field("Workspace URL")).props).toMatchObject({ description: "hazel.sh/acme-corp" })
+		expect(s.get(field("Workspace URL")).props).toMatchObject({
+			prefix: "hazel.sh/",
+			value: { text: "acme-corp" },
+		})
 		expect(s.get(field("Workspace name")).props?.["error"]).toBeUndefined()
 	})
 
-	test("creates the workspace and loads the app; a taken URL says so on the field", () => {
+	test("creates the workspace and says what it made; a taken URL says so on the field", () => {
 		const s = Scene.start(CreateWorkspace, { shareHost: "hazel.sh" })
 			.fire(field("Workspace name"), "change", typed("Acme"))
 			.fire(button("Create workspace"), "press")
 			.expectExact(CreateOrganization.make({ name: "Acme", slug: "acme" }))
 			.resolve(CreateOrganization, CreateWorkspaceMessage.FailedCreate({ reason: "SlugTaken" }))
-		expect(s.get(field("Workspace URL")).props?.["error"]).toBe(
-			"That workspace URL is taken. Pick another.",
-		)
+		expect(s.get(field("Workspace URL")).props?.["error"]).toBe("That URL is taken. Try another.")
 		s.fire(button("Create workspace"), "press")
 			.expectExact(CreateOrganization.make({ name: "Acme", slug: "acme" }))
-			.resolve(CreateOrganization, CreateWorkspaceMessage.SucceededCreate())
-			.expectExact(Reload.make({ href: "/" }))
-			.resolve(Reload, Component.noop)
-			.expect(button("Creating workspace..."))
+			.resolve(CreateOrganization, CreateWorkspaceMessage.SucceededCreate({ workspace: ACME }))
+			.emitted(CreateWorkspaceEvents.Created({ workspace: ACME }))
+		expect(s.get(button("Create workspace")).props?.["loading"]).toBe(true)
+	})
+
+	test("in a flow it draws as a step: Back asks the host, and the create row is the step's", () => {
+		Scene.start(CreateWorkspace, { shareHost: "hazel.sh", inFlow: true })
+			.expect(Locator.text("Create your workspace"))
 			.toExist()
+			.fire(button("Back"), "press")
+			.emitted(CreateWorkspaceEvents.RequestedBack())
+	})
+
+	test("the empty picker loads the workspace its form made", () => {
+		start()
+			.subscription(ORGS, SelectOrganizationMessage.UpdatedOrganizations({ organizations: [] }))
+			.childEmit(CreateWorkspace, "create", CreateWorkspaceEvents.Created({ workspace: ACME }))
+			.expectExact(Reload.make({ href: "/acme" }))
+			.resolve(Reload, Component.noop)
 	})
 
 	test("slugify", () => {

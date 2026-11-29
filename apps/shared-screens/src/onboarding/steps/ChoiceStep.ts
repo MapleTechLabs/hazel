@@ -1,68 +1,43 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The team size and role steps (today's `steps/choice.ts`, from `use-case-step.tsx` and
- * `role-step.tsx`): one pick among two-column cards; Continue waits for a pick and hands it to the
- * shell (`useCases: [size]` or `role`). A step visited again starts on its earlier answer.
+ * The team size and role steps: one pick among short cards, three to a row; Continue waits for a
+ * pick and hands it to the shell (`useCases: [size]` or `role`). A step visited again starts on its
+ * earlier answer.
  */
 import { UiSchema } from "@effect/ui"
 import type { IconName } from "@hazel/ui/vocabulary/options"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
-import { StepHeader, StepNavigation } from "../components/StepLayout"
+import { StepFrame } from "../components/StepLayout"
 import { type DataPatch, OnboardingStepEvents, type StepInput } from "./OnboardingStep"
 
 export interface Choice {
 	readonly id: string
 	readonly label: string
-	readonly description: string
-	readonly icon: IconName
+	readonly icon?: IconName
 }
 
+/** The ids are what the member's metadata keeps (`useCases`), so they stay as they were. */
 export const TEAM_SIZES: ReadonlyArray<Choice> = [
-	{ id: "solo", label: "Just me", description: "Solo user or personal workspace", icon: "user-pending" },
-	{ id: "small", label: "2-10 people", description: "Small team or startup", icon: "users" },
-	{ id: "medium", label: "11-50 people", description: "Growing team", icon: "user-plus" },
-	{ id: "large", label: "51-200 people", description: "Medium-sized company", icon: "office" },
-	{ id: "xlarge", label: "201-1000 people", description: "Large organization", icon: "office" },
-	{ id: "enterprise", label: "1000+ people", description: "Enterprise", icon: "office" },
+	{ id: "solo", label: "Just me" },
+	{ id: "small", label: "2–10" },
+	{ id: "medium", label: "11–50" },
+	{ id: "large", label: "51–200" },
+	{ id: "xlarge", label: "201–1,000" },
+	{ id: "enterprise", label: "1,000+" },
 ]
 
 export const ROLES: ReadonlyArray<Choice> = [
-	{
-		id: "developer",
-		label: "Developer / Engineer",
-		description: "Write code and build features",
-		icon: "code",
-	},
-	{
-		id: "designer",
-		label: "Designer",
-		description: "Create interfaces and experiences",
-		icon: "paintbrush",
-	},
-	{ id: "pm", label: "Product Manager", description: "Define roadmap and requirements", icon: "cube" },
-	{ id: "marketing", label: "Marketing", description: "Growth, campaigns, and content", icon: "megaphone" },
-	{
-		id: "sales",
-		label: "Sales / Business Development",
-		description: "Revenue and customer relationships",
-		icon: "presentation",
-	},
-	{ id: "data", label: "Data / Analytics", description: "Insights, metrics, and analysis", icon: "chart" },
-	{
-		id: "leadership",
-		label: "Leadership / Executive",
-		description: "Strategy and decision making",
-		icon: "rocket",
-	},
-	{
-		id: "founder",
-		label: "Founder / Entrepreneur",
-		description: "Building and growing a business",
-		icon: "lightbulb",
-	},
-	{ id: "other", label: "Other", description: "A different role or multiple roles", icon: "user" },
+	{ id: "developer", label: "Engineering", icon: "code" },
+	{ id: "designer", label: "Design", icon: "paintbrush" },
+	{ id: "pm", label: "Product", icon: "cube" },
+	{ id: "marketing", label: "Marketing", icon: "megaphone" },
+	{ id: "sales", label: "Sales", icon: "presentation" },
+	{ id: "data", label: "Data", icon: "chart" },
+	{ id: "leadership", label: "Leadership", icon: "rocket" },
+	{ id: "founder", label: "Founder", icon: "lightbulb" },
+	{ id: "other", label: "Other", icon: "user" },
 ]
 
 export const ChoiceKind = Schema.Literals(["teamSize", "role"])
@@ -71,14 +46,14 @@ export type ChoiceKind = typeof ChoiceKind.Type
 const KINDS = {
 	teamSize: {
 		title: "How big is your team?",
-		description: "This helps us optimize Hazel for your team size.",
+		description: "Count everyone who will use the workspace. A rough number is fine.",
 		label: "Team size",
 		choices: TEAM_SIZES,
 		patch: (id: string): DataPatch => ({ useCases: [id] }),
 	},
 	role: {
-		title: "What's your role?",
-		description: "Help us tailor Hazel to your needs by selecting your primary role.",
+		title: "What do you do?",
+		description: "Pick the one closest to your work. It helps us tailor Hazel to you.",
 		label: "Role",
 		choices: ROLES,
 		patch: (id: string): DataPatch => ({ role: id }),
@@ -119,29 +94,32 @@ export const ChoiceForm = ChoiceFormDef.make({
 	},
 	view: (h, model) => {
 		const kind = KINDS[h.props.kind]
-		return h.stack.density("relaxed").children(
-			StepHeader(h, { title: kind.title, description: kind.description }),
-			// HAZEL-GAP(p4-choice-card-padding): today's cards pad `p-4`, the icon over the text.
+		return StepFrame(
+			h,
+			{
+				key: h.props.kind,
+				header: { title: kind.title, description: kind.description },
+				navigation: {
+					onContinue: ChoiceFormMessage.PressedContinue(),
+					onBack: ChoiceFormMessage.PressedBack(),
+					canContinue: model.selected !== null,
+				},
+			},
 			h.choiceGroup
+				.key("choices")
 				.label(kind.label)
 				.labelHidden()
 				.style("cards")
-				.columns("2")
+				.columns("3")
 				.options(
-					kind.choices.map((choice) => ({
-						value: choice.id,
-						label: choice.label,
-						description: choice.description,
-						icon: choice.icon,
-					})),
+					kind.choices.map((choice) =>
+						choice.icon === undefined
+							? { value: choice.id, label: choice.label }
+							: { value: choice.id, label: choice.label, icon: choice.icon },
+					),
 				)
 				.selected(model.selected === null ? [] : [model.selected])
 				.on("change", ({ selected }) => ChoiceFormMessage.Picked({ selected })),
-			StepNavigation(h, {
-				onContinue: ChoiceFormMessage.PressedContinue(),
-				onBack: ChoiceFormMessage.PressedBack(),
-				canContinue: model.selected !== null,
-			}),
 		)
 	},
 })

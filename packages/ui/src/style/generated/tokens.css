@@ -7538,6 +7538,10 @@
 	}
 }
 
+[data-hz="stack"][data-motion~="enter"] {
+	animation: hz-lift var(--hz-duration-normal) var(--hz-ease-out) 0s 1 both;
+}
+
 /* statTile */
 [data-hz="statTile"] {
 	background-color: var(--hz-color-surface);

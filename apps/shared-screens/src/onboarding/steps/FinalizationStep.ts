@@ -22,7 +22,7 @@ export const FinalizationProps = Schema.Struct({
 	member: Schema.NullOr(Schema.Struct({ id: OrganizationMemberId, organizationId: OrganizationId })),
 	role: Schema.NullOr(Schema.String),
 	useCases: Schema.Array(Schema.String),
-	/** Where the app starts over: the invited workspace's home, else the root. */
+	/** Where the app starts over: the workspace's home, else the root. */
 	home: Schema.String,
 })
 export type FinalizationProps = typeof FinalizationProps.Type
@@ -109,25 +109,41 @@ export const FinalizationNoDeps = FinalizationDef.make({
 			$.model.failure === null ? $.model : $.evolve({ failure: () => null }).run(complete($.props)),
 	},
 	// Setting up, or (after a failure) why it stopped and a way to try again: no spinner while failed.
+	// Either stands in the middle of the flow's stage, between two spacers.
 	view: (h, model) =>
-		model.failure === null
-			? h.stack
-					.key("finishing")
-					.align("center")
-					.children(
-						h.progress.style("spinner").label("Setting up your workspace..."),
-						h.emptyState
-							.title("Setting up your workspace...")
-							.description("This will just take a moment"),
-					)
-			: h.stack
-					.key("failed")
-					.align("center")
-					.children(
-						h.heading.level("2").children("Couldn't finish setting up your workspace"),
-						h.text.tone("danger").children(failureLine(model.failure)),
-						h.button.label("Try again").on("press", FinalizationMessage.PressedRetry()),
-					),
+		h.stack.key("finalization").children(
+			h.spacer,
+			model.failure === null
+				? h.stack
+						.key("finishing")
+						.align("center")
+						.entering()
+						.children(
+							h.progress.style("spinner").label("Finishing setup"),
+							h.emptyState
+								.title(
+									h.props.member === null
+										? "Getting things ready"
+										: "Setting up your workspace",
+								)
+								.description("This only takes a moment."),
+						)
+				: h.stack
+						.key("failed")
+						.align("center")
+						.children(
+							h.emptyState
+								.icon("warning")
+								.title("We couldn't finish setting up")
+								.description(failureLine(model.failure))
+								.action(
+									h.button
+										.label("Try again")
+										.on("press", FinalizationMessage.PressedRetry()),
+								),
+						),
+			h.spacer,
+		),
 })
 
 export const Finalization = FinalizationNoDeps.pipe(
@@ -140,8 +156,9 @@ export const FinalizationStep = <Msg>(h: Hazel.H<Msg>, { flow, data }: StepInput
 	return Finalization(h, {
 		key: "finalization",
 		props: {
+			// A workspace made in the flow whose membership has not synced yet has no member to save on.
 			member:
-				membership === null
+				membership === null || membership.memberId === null
 					? null
 					: { id: membership.memberId, organizationId: membership.organizationId },
 			role: data.role,
