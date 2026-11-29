@@ -660,6 +660,11 @@ describe("HazelBotClient durable gateway", () => {
 			readonly savedSessionId?: string
 			readonly waitMs: number
 			readonly dispatchDrainTimeoutMs?: number
+			/**
+			 * Ends the run as soon as socket `index` has sent its handshake. `waitMs` is then only a
+			 * deadline, so a slow reconnect fails the assertion instead of racing the teardown.
+			 */
+			readonly untilHandshakeOn?: number
 		}) =>
 			Effect.gen(function* () {
 				const handled: Array<string> = []
@@ -728,7 +733,20 @@ describe("HazelBotClient durable gateway", () => {
 						),
 					)
 					yield* bot.start
-					yield* Effect.sleep(Duration.millis(options.waitMs))
+					const until = options.untilHandshakeOn
+					if (until === undefined) {
+						yield* Effect.sleep(Duration.millis(options.waitMs))
+					} else {
+						const deadline = Date.now() + options.waitMs * 3
+						while (
+							!framesBySocket[until]?.some(
+								(frame) => frame.op === "IDENTIFY" || frame.op === "RESUME",
+							) &&
+							Date.now() < deadline
+						) {
+							yield* Effect.sleep(Duration.millis(20))
+						}
+					}
 				}).pipe(
 					Effect.scoped,
 					Effect.provide(TestLayer),
@@ -747,6 +765,7 @@ describe("HazelBotClient durable gateway", () => {
 				Effect.gen(function* () {
 					const result = yield* runGateway({
 						waitMs: 1_500,
+						untilHandshakeOn: 1,
 						onSend: (socket, index, frame) => {
 							if (index === 0 && frame.op === "IDENTIFY") {
 								socket.emitServerFrame({
@@ -783,6 +802,7 @@ describe("HazelBotClient durable gateway", () => {
 				Effect.gen(function* () {
 					const result = yield* runGateway({
 						waitMs: 1_500,
+						untilHandshakeOn: 1,
 						onSend: (socket, index, frame) => {
 							if (index === 0 && frame.op === "IDENTIFY") {
 								socket.emitServerFrame({
@@ -824,6 +844,7 @@ describe("HazelBotClient durable gateway", () => {
 				Effect.gen(function* () {
 					const result = yield* runGateway({
 						waitMs: 2_500,
+						untilHandshakeOn: 1,
 						dispatchDrainTimeoutMs: 100,
 						onSend: (socket, index, frame) => {
 							if (index === 0 && frame.op === "IDENTIFY") {
@@ -890,6 +911,7 @@ describe("HazelBotClient durable gateway", () => {
 				Effect.gen(function* () {
 					const result = yield* runGateway({
 						waitMs: 1_800,
+						untilHandshakeOn: 2,
 						savedSessionId: "session-1",
 						onSend: (socket, index, frame) => {
 							if (frame.op === "RESUME") {

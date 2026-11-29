@@ -153,6 +153,17 @@ const decodeEventType = Schema.decodeUnknownOption(Schema.Struct({ eventType: Sc
 const eventTypeOf = (event: unknown): string =>
 	Option.match(decodeEventType(event), { onNone: () => "unknown", onSome: (decoded) => decoded.eventType })
 
+/**
+ * Close codes the client sends. `WebSocket.close()` only accepts 1000 or 3000-4999 (it throws for
+ * protocol codes like 1011), so application reasons use the 4000 range.
+ */
+const GatewayCloseCode = {
+	InvalidFrame: 4000,
+	DispatchFailed: 4001,
+	Reconnect: 4002,
+	InvalidSession: 4003,
+} as const
+
 export interface HazelBotRuntimeConfig<Commands extends CommandGroup<any> = CommandGroup<any>> {
 	readonly backendUrl: string
 	readonly gatewayUrl: string
@@ -805,7 +816,17 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 									socket.readyState !== WebSocket.CLOSING &&
 									socket.readyState !== WebSocket.CLOSED
 								) {
-									socket.close(outcome.close.code, outcome.close.reason)
+									// A throwing close() must not skip settling, or the loop never retries.
+									try {
+										socket.close(outcome.close.code, outcome.close.reason)
+									} catch (error) {
+										Effect.runForkWith(services)(
+											Effect.logWarning("Failed to close the gateway websocket", {
+												error,
+												code: outcome.close.code,
+											}),
+										)
+									}
 								}
 								const drainMs = runtimeConfig.dispatchDrainTimeoutMs ?? 30_000
 								let drainTimer: ReturnType<typeof setTimeout> | undefined
@@ -906,7 +927,13 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 								try {
 									frame = decodeServerFrame(JSON.parse(payload))
 								} catch (error) {
-									finish({ error, close: { code: 1011, reason: "invalid_gateway_frame" } })
+									finish({
+										error,
+										close: {
+											code: GatewayCloseCode.InvalidFrame,
+											reason: "invalid_gateway_frame",
+										},
+									})
 									return
 								}
 
@@ -987,7 +1014,10 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 											.catch((error) =>
 												finish({
 													error,
-													close: { code: 1011, reason: "dispatch_failed" },
+													close: {
+														code: GatewayCloseCode.DispatchFailed,
+														reason: "dispatch_failed",
+													},
 												}),
 											)
 										return
@@ -996,7 +1026,9 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 										return
 									}
 									case "RECONNECT": {
-										finish({ close: { code: 1012, reason: frame.reason } })
+										finish({
+											close: { code: GatewayCloseCode.Reconnect, reason: "reconnect" },
+										})
 										return
 									}
 									case "INVALID_SESSION": {
@@ -1033,7 +1065,13 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 													sessionId: null,
 												})),
 											)
-										finish({ settle: reset, close: { code: 1008, reason: frame.reason } })
+										finish({
+											settle: reset,
+											close: {
+												code: GatewayCloseCode.InvalidSession,
+												reason: "invalid_session",
+											},
+										})
 										return
 									}
 								}
