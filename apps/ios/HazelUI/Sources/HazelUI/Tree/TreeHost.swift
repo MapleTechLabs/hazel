@@ -38,19 +38,38 @@ public final class TreeHost {
         }
     }
 
-    /// Sends one message to JS as a JS turn traced as `kind` (`press` for a press, as G4 counts it).
+    /// Messages waiting for the JS thread, sent in one JS turn (`__hazel.receiveMany`): a burst of
+    /// events (fast typing, a scroll's) is one entry into JS, one microtask drain, one render batch,
+    /// not one each (G4: 100 separate turns cost about 45 ms).
+    @ObservationIgnored private let outbox = Outbox()
+
+    /// Sends one message to JS, in the next JS turn with any others sent before it runs; the turn is
+    /// traced as the first one's `kind` (`press` for a press, as G4 counts it).
     public func send(_ message: Inbound, kind: String) {
         let json = String(decoding: WireEncoder.encode(message), as: UTF8.self)
-        engine.perform(kind) { engine in TreeHost.deliver(message, json: json, engine: engine) }
+        guard outbox.add(message, json) else { return }
+        let outbox = self.outbox
+        engine.perform(kind) { engine in TreeHost.deliver(outbox.take(), outbox: outbox, engine: engine) }
     }
 
-    /// `__hazel.receive(json)`; a bundle from before it (`__hazel.fire(id, event, payloadJson)`) still
-    /// gets its events, and its replies are dropped with a log line.
-    nonisolated private static func deliver(_ message: Inbound, json: String, engine: JSEngine) {
-        if hasReceive(engine) {
-            engine.call("receive", with: [json])
-            return
+    /// `__hazel.receiveMany(jsonArray)`; a bundle without it gets `receive(json)` per message, and
+    /// one from before that (`__hazel.fire(id, event, payloadJson)`) its events, its replies dropped
+    /// with a log line.
+    nonisolated private static func deliver(_ due: [(Inbound, String)], outbox: Outbox, engine: JSEngine) {
+        // Once the script has `receiveMany` it keeps it: asked again only until then.
+        let receiver = outbox.hasMany ? .many : Receiver.of(engine)
+        if receiver == .many { outbox.hasMany = true }
+        switch receiver {
+        case .many:
+            engine.call("receiveMany", with: ["[" + due.map(\.1).joined(separator: ",") + "]"])
+        case .one:
+            for (_, json) in due { engine.call("receive", with: [json]) }
+        case .legacy:
+            for (message, _) in due { legacy(message, engine: engine) }
         }
+    }
+
+    nonisolated private static func legacy(_ message: Inbound, engine: JSEngine) {
         switch message {
         case let .fire(id, event, payload, _):
             let data = try? JSONSerialization.data(withJSONObject: WireEncoder.any(payload), options: [.fragmentsAllowed])
@@ -60,8 +79,18 @@ public final class TreeHost {
         }
     }
 
-    nonisolated private static func hasReceive(_ engine: JSEngine) -> Bool {
-        engine.evaluate("typeof __hazel === 'object' && typeof __hazel.receive === 'function'", url: nil)?.toBool() ?? false
+    /// What the bundle's `__hazel` takes. `__hazel` is assigned at the end of the script, so only a
+    /// `receiveMany` answer is kept (`Outbox.hasMany`): an earlier message must not fix a lesser one.
+    private enum Receiver {
+        case many, one, legacy
+
+        static func of(_ engine: JSEngine) -> Receiver {
+            let kind = engine.evaluate(
+                "typeof __hazel !== 'object' ? 0 : typeof __hazel.receiveMany === 'function' ? 2 : typeof __hazel.receive === 'function' ? 1 : 0",
+                url: nil
+            )?.toInt32() ?? 0
+            return kind == 2 ? .many : kind == 1 ? .one : .legacy
+        }
     }
 
     private func apply(_ batch: Batch, _ trace: BatchTrace) {
@@ -79,5 +108,30 @@ public final class TreeHost {
         lastBytes = trace.bytes
         lastApplyMs = (done - started) * 1000
         onApplied?(batch, trace, started, done)
+    }
+}
+
+/// `TreeHost`'s messages on their way to the JS thread: the first one added schedules the turn that
+/// takes them all.
+private final class Outbox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var pending: [(Inbound, String)] = []
+    /// Read and written on the JS thread only.
+    var hasMany = false
+
+    /// Whether the caller must schedule the turn (the outbox was empty).
+    func add(_ message: Inbound, _ json: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        pending.append((message, json))
+        return pending.count == 1
+    }
+
+    func take() -> [(Inbound, String)] {
+        lock.lock()
+        defer { lock.unlock() }
+        let due = pending
+        pending = []
+        return due
     }
 }

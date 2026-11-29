@@ -63,6 +63,7 @@ public final class JSEngine: @unchecked Sendable {
         let native = JSValue(newObjectIn: context)!
         native.setObject(post, forKeyedSubscript: "post" as NSString)
         context.setObject(native, forKeyedSubscript: "__native" as NSString)
+        installDeliver(context)
         for hook in ready { hook(context) }
     }
 
@@ -94,6 +95,21 @@ public final class JSEngine: @unchecked Sendable {
         } catch {
             JSEngine.log.error("[shell] undecodable batch: \(error, privacy: .public)")
         }
+    }
+
+    /// `__native.deliver(calls)`: runs `[[fn, args], ...]` in one entry into JS, so JavaScriptCore
+    /// drains the microtasks once for all of them (it drains when its outermost call returns), and a
+    /// burst of callbacks makes one render flush and one batch (`JSCallbackPump`). A callback that
+    /// throws is reported and the rest still run.
+    private func installDeliver(_ context: JSContext) {
+        context.evaluateScript("""
+        __native.deliver = function (calls) {
+          for (var i = 0; i < calls.length; i++) {
+            try { calls[i][0].apply(undefined, calls[i][1]) }
+            catch (error) { console.error(error && error.stack ? error + "\\n" + error.stack : error) }
+          }
+        }
+        """)
     }
 
     private func installConsole(_ context: JSContext) {

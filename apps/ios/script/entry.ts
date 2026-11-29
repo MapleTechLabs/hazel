@@ -8,11 +8,13 @@
 import { shimmed } from "../effect-ui/live-globals"
 import { Renderer } from "@effect/ui"
 import { ClientData, HazelRpc, HazelRpcLayer } from "@hazel/client-data"
+import type { KeyValue } from "@hazel/client-data/platform"
 import { SignInPage } from "@hazel/shared-screens/auth/pages/sign-in/SignInPage"
 import { FallbackScreen } from "@hazel/shared-screens/phone/FallbackScreen"
 import { PhoneShell, ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import type { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
 import { eq } from "@tanstack/db"
+import type { CurrentUser } from "@hazel/domain"
 import { Deferred, Effect, Layer, Option, Schedule, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 import {
@@ -24,6 +26,8 @@ import { makeNativeHost } from "../../../packages/ui/src/native/host.ts"
 import { type Json, WIRE_VERSION } from "../../../packages/ui/src/native/wire.ts"
 import { authFlowsJsc, signOutJsc } from "./auth"
 import { installDemo } from "./demo"
+import { forgetLastSession, type LastSession, readLastSession, writeLastSession } from "./last-session"
+import { mark } from "./marks"
 import { makePhoneHost, navigation } from "./phone-host"
 import { pushSignedIn, pushSignOut } from "./push"
 import { appShell, serverLabel } from "./shell"
@@ -78,6 +82,7 @@ const NO_ORGANIZATION_AFTER = "10 seconds"
  */
 const signOutAndRestart = Effect.gen(function* () {
 	const controls = yield* NativeSessionControls
+	yield* forgetLastSession
 	yield* pushSignOut
 	yield* signOutJsc(appShell().server).pipe(Effect.ignore)
 	controls.signOut()
@@ -142,17 +147,39 @@ const firstMembership = (userId: UserId) =>
 		)
 	})
 
-/** The phone shell for the user's first organization, on the phone's host services. */
-const root = (signOut: Effect.Effect<void>) =>
+/** The user and their first organization, from the server: a first start, or a sign-in. */
+const fromServer = (signOut: Effect.Effect<void>) =>
 	Effect.gen(function* () {
 		const data = yield* ClientData
 		const me = yield* currentUser(signOut)
-		yield* pushSignedIn(me.id)
+		mark("user")
 		yield* Stream.runDrain(data.syncSession(me.id)).pipe(Effect.forkScoped)
 		const membership = yield* firstMembership(me.id)
-		const host = yield* makePhoneHost({ me, organizationId: membership.member.organizationId }, signOut)
+		mark("membership")
+		return { me, organizationId: membership.member.organizationId }
+	})
+
+/**
+ * The phone shell. A cold start of a signed-in user mounts it straight from the local cache, with
+ * the user and organization it last mounted with (`./last-session.ts`), and the server confirms the
+ * user after: a 401 signs out, another user starts over. Without one it waits on the server.
+ */
+const root = (signOut: Effect.Effect<void>) =>
+	Effect.gen(function* () {
+		const data = yield* ClientData
+		const remembered = yield* readLastSession
+		const start = Option.isSome(remembered) ? remembered.value : yield* fromServer(signOut)
+		if (Option.isSome(remembered)) {
+			mark("remembered")
+			yield* Stream.runDrain(data.syncSession(start.me.id)).pipe(Effect.forkScoped)
+		} else {
+			yield* writeLastSession(start)
+			yield* pushSignedIn(start.me.id)
+		}
+		const host = yield* makePhoneHost(start, signOut)
 		// The unread channels sync in the background, so opening one finds its messages in.
 		yield* Effect.forkScoped(host.prefetch)
+		if (Option.isSome(remembered)) yield* Effect.forkScoped(confirmUser(start, host.setUser, signOut))
 		yield* Renderer.mount(
 			PhoneShell,
 			{
@@ -162,17 +189,41 @@ const root = (signOut: Effect.Effect<void>) =>
 			},
 			native.container,
 		).pipe(Effect.provide(host.layer))
-		console.log(`[hazel] root mounted for ${me.id}`)
+		mark("mounted")
+		console.log(`[hazel] root mounted for ${start.me.id}`)
 		return yield* Effect.never
 	})
 
+/**
+ * The remembered user, confirmed by the server: its fresh profile goes into the session and the
+ * record; a session the API refuses signs out (`currentUser`); a different user starts over.
+ */
+const confirmUser = (
+	start: LastSession,
+	setUser: (me: CurrentUser.Schema) => Effect.Effect<void>,
+	signOut: Effect.Effect<void>,
+) =>
+	Effect.gen(function* () {
+		const me = yield* currentUser(signOut)
+		mark("user")
+		if (me.id !== start.me.id) {
+			yield* forgetLastSession
+			appShell().restart()
+			return
+		}
+		yield* writeLastSession({ me, organizationId: start.organizationId })
+		yield* setUser(me)
+		yield* pushSignedIn(me.id)
+	})
+
 const program = Effect.gen(function* () {
+	mark("evaluated")
 	console.log(`[hazel] shims installed: ${shimmed.join(", ") || "none"}`)
 	const controls = yield* NativeSessionControls
 	if (!controls.hasCredential()) yield* signIn
 	const signOut = once(
 		signOutAndRestart.pipe(
-			Effect.provide(yield* Effect.context<NativeSessionControls | HttpClient.HttpClient>()),
+			Effect.provide(yield* Effect.context<NativeSessionControls | HttpClient.HttpClient | KeyValue>()),
 		),
 	)
 	// The API refused the session (a 401 on the sync token): back to sign-in.
