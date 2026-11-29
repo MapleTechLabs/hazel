@@ -28,6 +28,7 @@ import { AppRoute, hrefOf } from "../route"
 import { playCue, VoiceCue } from "./cues"
 import { setVoicePresence } from "./presence"
 import { VoiceEngine } from "./engine"
+import { announce, presenceTargetOf, VoiceAnnouncer } from "./announce"
 import {
 	MAX_PEER_VOLUME,
 	VoiceControl,
@@ -644,6 +645,7 @@ export const VoiceCall = Hazel.component({
 			outputId: model.outputId,
 			peerVolumes: peerVolumesOf(model),
 		}
+		const announced = presenceTargetOf(call)
 		return [
 			Subscription.make("joinRequests", [], () =>
 				eventsOf("AppRequest").pipe(
@@ -683,6 +685,20 @@ export const VoiceCall = Hazel.component({
 								),
 							),
 			),
+			// Everyone's sidebar shows who is in this call (`announce.ts`): the server is told while
+			// this call is connected.
+			Subscription.make(
+				"announce",
+				[announced === null ? "" : `${announced.channelId}:${announced.provider}`],
+				() =>
+					announced === null
+						? Stream.empty
+						: Stream.unwrap(
+								Effect.map(Effect.service(VoiceAnnouncer), (sender) =>
+									announce(sender, announced),
+								),
+							),
+			),
 		]
 	},
 	parts: () => ({}),
@@ -691,6 +707,7 @@ export const VoiceCall = Hazel.component({
 /** The call's Commands, on the app's RPC client, and the engine its surfaces run on. */
 export const voiceCallLayer = Layer.mergeAll(
 	VoiceEngine.layer,
+	VoiceAnnouncer.layer,
 	FetchVoiceCredentials.layer,
 	SendVoiceControls.layer,
 	PlayVoiceCue.layer,

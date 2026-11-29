@@ -31,6 +31,7 @@ import {
 	User,
 	UserGroup,
 	UserPresenceStatus,
+	VoiceParticipant,
 } from "@hazel/domain/models"
 import { OrganizationId } from "@hazel/schema"
 import { Schema } from "effect"
@@ -275,6 +276,11 @@ export const makeCollections = (deps: CollectionDeps) => {
 		},
 		persist(CustomerChatAuthor.Schema),
 	)
+	/**
+	 * Who is in each channel's voice call (`voice_participants`, each `ChannelObject`'s projection
+	 * into the org): what the sidebar shows on a channel's row. Members who see the channel only.
+	 */
+	const voiceParticipantCollection = orgCollection("voice_participants", VoiceParticipant.Schema)
 	const botCollection = orgCollection("bots", Bot.Schema)
 	const botCommandCollection = orgCollection("bot_commands", BotCommand.Schema)
 	const botInstallationCollection = orgCollection("bot_installations", BotInstallation.Schema)
@@ -382,6 +388,7 @@ export const makeCollections = (deps: CollectionDeps) => {
 		notificationOverrideCollection,
 		channelCustomerCollection,
 		customerChatAuthorCollection,
+		voiceParticipantCollection,
 		botCollection,
 		botCommandCollection,
 		botInstallationCollection,
