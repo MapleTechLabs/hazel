@@ -233,8 +233,11 @@ describe.runIf(inBrowser)("hz:lightbox in a real browser", () => {
 		const copy = flights()[0]
 		expect(copy?.getAnimations()).toHaveLength(1)
 		expect(activeMedia()?.style.opacity).toBe("0")
-		// Midway it is on its way down to the plate, already smaller than the open image.
-		expect(copy!.getBoundingClientRect().width).toBeLessThan(activeMedia()!.getBoundingClientRect().width)
+		// Midway it is on its way down to the plate, smaller than the open image. A slow runner may
+		// not have drawn a frame of the flight yet at 60ms, so wait for one (still before the hide).
+		const media = activeMedia()!
+		await waitFor(() => copy!.getBoundingClientRect().width < media.getBoundingClientRect().width)
+		expect(isOpen()).toBe(true)
 		await waitFor(() => !isOpen())
 		expect(flights()).toHaveLength(0)
 		expect(getComputedStyle(plate(0)).visibility).toBe("visible")
