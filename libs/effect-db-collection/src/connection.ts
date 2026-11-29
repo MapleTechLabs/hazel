@@ -157,6 +157,7 @@ export class SyncConnection {
 	private pingOutstanding = false
 	private reconnectTimer: ReturnType<typeof setTimeout> | undefined
 	private heartbeatTimer: ReturnType<typeof setInterval> | undefined
+	private verifyTimer: ReturnType<typeof setTimeout> | undefined
 	private reauthTimer: ReturnType<typeof setTimeout> | undefined
 	private readonly waiters = new Set<SeqWaiter>()
 	private readonly statusListeners = new Set<(status: SyncConnectionStatus) => void>()
@@ -259,6 +260,34 @@ export class SyncConnection {
 		if (this.currentStatus.state !== "error") return
 		this.attempt = 0
 		void this.open()
+	}
+
+	/**
+	 * Checks the socket now (e.g. the app came back to the foreground): a failed connection retries
+	 * at once, and an open one sends a `Ping` and is dropped and reopened unless some frame arrives
+	 * within `timeoutMs`, rather than after up to two heartbeat intervals.
+	 */
+	verify(timeoutMs = 5_000): void {
+		if (this.stopped || !this.started) return
+		if (this.currentStatus.state === "error") return this.retryNow()
+		// Not open yet (connecting, or waiting out a backoff): the open itself answers.
+		if (this.socket === null || this.heartbeatTimer === undefined) return
+		if (this.verifyTimer !== undefined) return
+		const socket = this.socket
+		this.pingOutstanding = true
+		this.send({ _tag: "Ping" })
+		this.verifyTimer = setTimeout(() => {
+			this.verifyTimer = undefined
+			if (this.socket !== socket || !this.pingOutstanding) return
+			this.detach(4000, "verify")
+			this.retry(
+				new SyncConnectionError({
+					message: "Sync socket did not answer after resuming",
+					source: this.source,
+					reason: "Heartbeat",
+				}),
+			)
+		}, timeoutMs)
 	}
 
 	/** Resolves when a `Commit` with `seq >= seq` arrives (or already did). */
@@ -760,6 +789,8 @@ export class SyncConnection {
 	private stopHeartbeat(): void {
 		if (this.heartbeatTimer !== undefined) clearInterval(this.heartbeatTimer)
 		this.heartbeatTimer = undefined
+		if (this.verifyTimer !== undefined) clearTimeout(this.verifyTimer)
+		this.verifyTimer = undefined
 	}
 
 	/**

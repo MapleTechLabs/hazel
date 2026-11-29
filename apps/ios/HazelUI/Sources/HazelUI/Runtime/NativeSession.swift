@@ -7,18 +7,16 @@ import UIKit
 /// The session's one keychain record (`@hazel/auth/desktop`'s vault JSON), the same item the hybrid
 /// app's `HostBridge.Vault` keeps, so a session signed in there carries over. JS reads the credential
 /// from it (`packages/client-data/src/platform/jsc/session.ts`).
+///
+/// A session the API refuses (a 401 on the token exchange) is the script's to act on: its
+/// `onSessionRejected` listener signs out (`apps/ios/script/entry.ts`); `rejected` only logs it.
 public final class NativeSession: @unchecked Sendable {
-    /// Posted on the main queue when the API refuses the session (a 401 on the token exchange), as
-    /// the web dispatches `hazel:session-rejected`; the shell decides what follows (sign-in).
-    public static let rejectedNotification = Notification.Name("sh.hazel.session-rejected")
-
     func object(in context: JSContext) -> JSValue {
         let read: @convention(block) () -> Any = { NativeVault.read() ?? NSNull() }
         let write: @convention(block) (String) -> Bool = { record in NativeVault.write(record) }
         let clear: @convention(block) () -> Void = { NativeVault.clear() }
         let rejected: @convention(block) () -> Void = {
             NativePlatform.log.log("[session] the API refused the session")
-            DispatchQueue.main.async { NotificationCenter.default.post(name: Self.rejectedNotification, object: nil) }
         }
         let object = JSValue(newObjectIn: context)!
         object.setObject(read, forKeyedSubscript: "read" as NSString)
@@ -87,32 +85,50 @@ public enum NativeVault {
     }
 }
 
-/// `Connectivity` over `NWPathMonitor`: listeners hear each return to a satisfied path, as the
-/// web's `online` event.
+/// `Connectivity` over `NWPathMonitor`: `onOnline` listeners hear each return to a satisfied path, as
+/// the web's `online` event; `onActive` listeners hear each return to the foreground
+/// (`didBecomeActiveNotification`), where the sync sockets check themselves at once, since iOS may
+/// have closed them while the app was suspended without them noticing.
 final class NativeConnectivity: @unchecked Sendable {
+    private enum Signal { case online, active }
+
     private let pump: JSCallbackPump
     private let monitor = NWPathMonitor()
     private let lock = NSLock()
-    private var listeners: [Int: JSCallback] = [:]
+    private var listeners: [Int: (signal: Signal, callback: JSCallback)] = [:]
     private var nextId = 1
     private var satisfied: Bool?
+    private var activeObserver: (any NSObjectProtocol)?
 
     init(pump: JSCallbackPump) {
         self.pump = pump
         monitor.pathUpdateHandler = { [weak self] path in self?.update(path.status == .satisfied) }
         monitor.start(queue: DispatchQueue(label: "sh.hazel.platform.connectivity"))
+        activeObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in self?.becameActive() }
     }
 
-    deinit { monitor.cancel() }
+    deinit {
+        monitor.cancel()
+        if let activeObserver { NotificationCenter.default.removeObserver(activeObserver) }
+    }
 
     func object(in context: JSContext) -> JSValue {
         let on: @convention(block) (JSValue) -> Int = { [weak self] listener in
             guard let self else { return 0 }
-            return self.add(JSCallback(listener, pump: self.pump))
+            return self.add(.online, JSCallback(listener, pump: self.pump))
+        }
+        let onActive: @convention(block) (JSValue) -> Int = { [weak self] listener in
+            guard let self else { return 0 }
+            return self.add(.active, JSCallback(listener, pump: self.pump))
         }
         let off: @convention(block) (Int) -> Void = { [weak self] id in self?.remove(id) }
         let object = JSValue(newObjectIn: context)!
         object.setObject(on, forKeyedSubscript: "onOnline" as NSString)
+        object.setObject(onActive, forKeyedSubscript: "onActive" as NSString)
         object.setObject(off, forKeyedSubscript: "off" as NSString)
         return object
     }
@@ -121,18 +137,31 @@ final class NativeConnectivity: @unchecked Sendable {
         lock.lock()
         let wasOffline = satisfied == false
         satisfied = now
-        let toCall = now && wasOffline ? Array(listeners.values) : []
+        let toCall = now && wasOffline ? callbacks(.online) : []
         lock.unlock()
         if !toCall.isEmpty { NativePlatform.log.log("[platform] network back, \(toCall.count) listeners") }
         for listener in toCall { listener.call([]) }
     }
 
-    private func add(_ listener: JSCallback) -> Int {
+    private func becameActive() {
+        lock.lock()
+        let toCall = callbacks(.active)
+        lock.unlock()
+        if !toCall.isEmpty { NativePlatform.log.log("[platform] app active, \(toCall.count) listeners") }
+        for listener in toCall { listener.call([]) }
+    }
+
+    /// Under `lock`.
+    private func callbacks(_ signal: Signal) -> [JSCallback] {
+        listeners.values.filter { $0.signal == signal }.map(\.callback)
+    }
+
+    private func add(_ signal: Signal, _ listener: JSCallback) -> Int {
         lock.lock()
         defer { lock.unlock() }
         let id = nextId
         nextId += 1
-        listeners[id] = listener
+        listeners[id] = (signal, listener)
         return id
     }
 

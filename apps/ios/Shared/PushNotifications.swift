@@ -10,11 +10,15 @@ protocol PathOpener: AnyObject {
 
 /// Push notifications, as in Discord:
 ///
-/// - **Registration**: the page asks for it once the user is signed in (`push_register`,
-///   `web/push.ts`): the system asks for permission, APNs hands this device's token, and the page
-///   registers it with the API (`pushDevice.register`). The page also hands over the API's address
-///   and the user's id, kept for the actions below (`PushAccount`).
-/// - **A tap** opens the message's channel (`hazel.path`) in the page.
+/// - **Registration** has one owner, `PushCenter`, driven by the session: the native script tells it
+///   who signed in (`__native.shell.push.signedIn`, `script/push.ts`) and a fallback page does the
+///   same (`push_register`, `web/push.ts`). It asks for permission, gets this device's APNs token,
+///   registers it with the API itself (`pushDevice.register`) and keeps the API's address and the
+///   user's id for the actions below (`PushAccount`). A new token from APNs is registered again.
+/// - **Sign-out** (`__native.shell.push.signOut`, `push_forget`) forgets the token on the API while
+///   the session can still say whose it is (`pushDevice.unregister`), then forgets the account, so an
+///   action never acts as the user who left.
+/// - **A tap** opens the message's channel (`hazel.path`).
 /// - **A message's actions** (the `MESSAGE` category the API sends, `apps/backend/src/worker/objects/user/push.ts`):
 ///   Reply posts the typed text in the channel (a thread's push is the thread's own channel, so the
 ///   reply lands in the thread), and Mark as read reads the channel. Both run in the background,
@@ -68,15 +72,27 @@ final class PushCenter: NSObject {
 
     /// The APNs host this build's token belongs to (`pushDevice.register`'s `environment`).
     #if DEBUG
-    static let environment = "development"
+    nonisolated static let environment = "development"
     #else
-    static let environment = "production"
+    nonisolated static let environment = "production"
     #endif
 
     /// Whatever shows the app's screens, for a tap's path.
     weak var bridge: (any PathOpener)?
+
+    /// The device's registration with the API, for the signed-in user.
+    enum Registration {
+        case unregistered
+        case registering(userId: String, task: Task<String, any Error>)
+        case registered(token: String, userId: String)
+        case unregistering(task: Task<Void, Never>)
+    }
+
+    private(set) var registration: Registration = .unregistered
+    /// The last token APNs handed; a fresh one replaces it (`registered(_:)`).
     private var token: String?
-    private var waiting: [CheckedContinuation<String, any Error>] = []
+    /// Each `deviceToken()` call's continuation, with its own timeout.
+    private var waiting: [UUID: CheckedContinuation<String, any Error>] = [:]
 
     func start() {
         let center = UNUserNotificationCenter.current()
@@ -94,45 +110,150 @@ final class PushCenter: NSObject {
         ])
     }
 
-    /// `push_register`: permission, then this device's token, for the page to register.
-    func register(api: String, userId: String) async throws -> [String: Any] {
+    /// `userId` signed in on `api`: permission, this device's token, and its registration with the
+    /// API. One registration at a time; a sign-out still forgetting the last user finishes first.
+    @discardableResult
+    func signedIn(api: String, userId: String) async throws -> [String: Any] {
+        while case let .unregistering(task) = registration { await task.value }
+        switch registration {
+        case let .registered(token, current) where current == userId:
+            return Self.answer(token)
+        case let .registering(current, task) where current == userId:
+            return Self.answer(try await task.value)
+        case .registered, .registering:
+            // Another user without a sign-out between (the page's own sign-in): forget the last one.
+            await signOut()
+            return try await signedIn(api: api, userId: userId)
+        case .unregistered, .unregistering:
+            break
+        }
         guard PushAccount.save(api: api, userId: userId) else { throw PushError.refused("bad api") }
-        let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
-        guard granted else { throw PushError.denied }
-        let token = try await deviceToken()
-        return ["token": token, "bundleId": Bundle.main.bundleIdentifier ?? "", "environment": Self.environment]
+        let task = Task<String, any Error> { [weak self] in
+            let granted = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
+            guard granted else { throw PushError.denied }
+            guard let self else { throw PushError.signedOut }
+            let token = try await self.deviceToken()
+            try await PushActions.register(token)
+            return token
+        }
+        registration = .registering(userId: userId, task: task)
+        do {
+            let token = try await task.value
+            // A sign-out meanwhile took the registration over: it forgets this token itself.
+            if case let .registering(_, current) = registration, current == task {
+                registration = .registered(token: token, userId: userId)
+                PushCenter.log.log("[push] registered \(token.prefix(8), privacy: .public)…")
+            }
+            return Self.answer(token)
+        } catch {
+            if case let .registering(_, current) = registration, current == task { registration = .unregistered }
+            throw error
+        }
     }
 
-    /// The page signed out: the actions have no one to act as.
-    func forget() {
-        PushAccount.forget()
+    /// Signed out: the API forgets the token (with the session still in the keychain), then the
+    /// account is forgotten here. Never fails; an API that can't be reached drops the token itself
+    /// when APNs reports it gone.
+    func signOut() async {
+        switch registration {
+        case let .unregistering(task):
+            return await task.value
+        case .unregistered:
+            PushAccount.forget()
+            return
+        case let .registering(_, pending):
+            let task = Task<Void, Never> {
+                if let token = try? await pending.value { await Self.unregister(token) }
+                PushAccount.forget()
+            }
+            registration = .unregistering(task: task)
+            await finish(task)
+        case let .registered(token, _):
+            let task = Task<Void, Never> {
+                await Self.unregister(token)
+                PushAccount.forget()
+            }
+            registration = .unregistering(task: task)
+            await finish(task)
+        }
     }
 
+    private func finish(_ task: Task<Void, Never>) async {
+        await task.value
+        if case let .unregistering(current) = registration, current == task { registration = .unregistered }
+    }
+
+    private static func unregister(_ token: String) async {
+        do {
+            try await PushActions.unregister(token)
+            PushCenter.log.log("[push] unregistered \(token.prefix(8), privacy: .public)…")
+        } catch {
+            PushCenter.log.error("[push] unregister failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private static func answer(_ token: String) -> [String: Any] {
+        ["token": token, "bundleId": Bundle.main.bundleIdentifier ?? "", "environment": environment]
+    }
+
+    /// This device's token: asks APNs each time (iOS answers at once, and with a new token after a
+    /// restore or reinstall), each caller with its own timeout. Past it, the last token, if any.
     private func deviceToken() async throws -> String {
-        if let token { return token }
-        UIApplication.shared.registerForRemoteNotifications()
+        let id = UUID()
         let timeout = Task { [weak self] in
             try await Task.sleep(for: .seconds(20))
-            self?.finish(.failure(PushError.timedOut))
+            self?.resume(id, with: .failure(PushError.timedOut))
         }
         defer { timeout.cancel() }
-        return try await withCheckedThrowingContinuation { waiting.append($0) }
+        do {
+            return try await withCheckedThrowingContinuation { continuation in
+                waiting[id] = continuation
+                UIApplication.shared.registerForRemoteNotifications()
+            }
+        } catch PushError.timedOut {
+            guard let token else { throw PushError.timedOut }
+            return token
+        }
     }
 
     func registered(_ token: String) {
+        let previous = self.token
         self.token = token
-        finish(.success(token))
+        let resumed = waiting
+        waiting = [:]
+        for continuation in resumed.values { continuation.resume(returning: token) }
+        // APNs rotated the token while registered: register the new one, forget the old.
+        if let previous, previous != token, case let .registered(old, userId) = registration {
+            registration = .registering(userId: userId, task: Task {
+                try await PushActions.register(token)
+                await Self.unregister(old)
+                return token
+            })
+            Task { await self.settleRotation(userId: userId) }
+        }
+    }
+
+    private func settleRotation(userId: String) async {
+        guard case let .registering(current, task) = registration, current == userId else { return }
+        let result = await task.result
+        guard case let .registering(_, still) = registration, still == task else { return }
+        switch result {
+        case let .success(token): registration = .registered(token: token, userId: userId)
+        case let .failure(error):
+            PushCenter.log.error("[push] re-register failed: \(error.localizedDescription, privacy: .public)")
+            registration = .unregistered
+        }
     }
 
     func registrationFailed(_ error: any Error) {
         PushCenter.log.error("[push] no APNs token: \(error.localizedDescription, privacy: .public)")
-        finish(.failure(error))
+        let resumed = waiting
+        waiting = [:]
+        for continuation in resumed.values { continuation.resume(throwing: error) }
     }
 
-    private func finish(_ result: Result<String, any Error>) {
-        let resumed = waiting
-        waiting = []
-        for continuation in resumed { continuation.resume(with: result) }
+    private func resume(_ id: UUID, with result: Result<String, any Error>) {
+        waiting.removeValue(forKey: id)?.resume(with: result)
     }
 
     fileprivate func open(_ push: PushRef) {
@@ -284,6 +405,20 @@ enum PushActions {
         configuration.timeoutIntervalForRequest = 20
         return URLSession(configuration: configuration)
     }()
+
+    /// `pushDevice.register`: this device's token for the signed-in user (idempotent).
+    nonisolated static func register(_ token: String) async throws {
+        try await call("pushDevice.register", [
+            "token": token,
+            "environment": PushCenter.environment,
+            "bundleId": Bundle.main.bundleIdentifier ?? "",
+        ])
+    }
+
+    /// `pushDevice.unregister`: the API forgets this device's token.
+    nonisolated static func unregister(_ token: String) async throws {
+        try await call("pushDevice.unregister", ["token": token])
+    }
 
     /// `channelMember.clearNotifications`: the channel read, its notifications gone.
     nonisolated static func markRead(_ push: PushRef) async throws {

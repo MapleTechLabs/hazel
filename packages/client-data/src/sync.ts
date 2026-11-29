@@ -18,6 +18,7 @@ export interface SyncDeps {
 	readonly invalidateToken: (token: string) => void
 	readonly WebSocket: WebSocketConstructor
 	readonly subscribeOnline: (listener: () => void) => () => void
+	readonly subscribeActive?: ((listener: () => void) => () => void) | undefined
 	readonly snapshots: SourceSnapshotStore | undefined
 }
 
@@ -47,6 +48,7 @@ export const makeSync = (deps: SyncDeps) => {
 		invalidateToken: deps.invalidateToken,
 		WebSocket: deps.WebSocket,
 		subscribeOnline: deps.subscribeOnline,
+		...(deps.subscribeActive === undefined ? {} : { subscribeActive: deps.subscribeActive }),
 		// One socket for every source: a browser opens WebSockets to a host one handshake at a time,
 		// so a socket per org made a load wait one handshake per org, in turn.
 		multiplex: true,

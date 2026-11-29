@@ -51,6 +51,14 @@ export interface SyncHubConfig {
 	readonly log?: SyncLogger
 	/** Calls back when the network comes back; returns the unsubscribe. Defaults to `window`'s `online`. */
 	readonly subscribeOnline?: (listener: () => void) => () => void
+	/**
+	 * Calls back when the app returns to the foreground (a phone's `didBecomeActive`); returns the
+	 * unsubscribe. Each open source then checks its socket at once (`SyncConnection.verify`) instead
+	 * of waiting out the heartbeat: a socket the system closed while suspended can look connected.
+	 */
+	readonly subscribeActive?: (listener: () => void) => () => void
+	/** How long `verify` waits for any frame before it calls the socket dead. @default 5000 */
+	readonly verifyTimeoutMs?: number
 }
 
 const windowOnline = (listener: () => void): (() => void) => {
@@ -124,8 +132,12 @@ export class SyncHub {
 	private readonly onOnline = () => {
 		for (const entry of this.entries.values()) entry.connection.retryNow()
 	}
+	private readonly onActive = () => {
+		for (const entry of this.entries.values()) entry.connection.verify(this.config.verifyTimeoutMs)
+	}
 	private closed = false
 	private readonly unsubscribeOnline: () => void
+	private readonly unsubscribeActive: () => void
 
 	constructor(config: SyncHubConfig) {
 		this.config = config
@@ -138,6 +150,7 @@ export class SyncHub {
 				})
 			: undefined
 		this.unsubscribeOnline = (config.subscribeOnline ?? windowOnline)(this.onOnline)
+		this.unsubscribeActive = config.subscribeActive?.(this.onActive) ?? (() => {})
 	}
 
 	/** Takes a lease on `<kind>:<id>`, opening its connection if none is open. */
@@ -245,6 +258,7 @@ export class SyncHub {
 		if (this.closed) return
 		this.closed = true
 		this.unsubscribeOnline()
+		this.unsubscribeActive()
 		for (const [source, entry] of this.entries) this.evict(source, entry)
 		this.mux?.close()
 		this.statusListeners.clear()

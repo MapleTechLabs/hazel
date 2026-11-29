@@ -114,7 +114,15 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
     private let closeButton = UIButton(type: .system)
     private let strip = LightboxThumbStrip()
     private var chromeHidden = false
-    private var isClosing = false
+    /// Where the viewer is in its life. A close while opening stops the opening motion and flies
+    /// back from where the photo got to; nothing changes the pages once it is closing.
+    private enum Phase { case opening, open, closing, closed }
+    private var phase: Phase = .opening
+    /// The opening motion's animators and flying copy, for a close that interrupts them.
+    private var opening: [UIViewPropertyAnimator] = []
+    private var openFlyer: UIImageView?
+    /// Whether the bar was hidden when a pull began: a pull let go of puts it back as it was.
+    private var chromeHiddenBeforePull = false
     private var hasAppeared = false
     /// Between pages, as in Photos.
     private let gutter: CGFloat = 20
@@ -255,6 +263,8 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
 
     /// The node's items or page changed while open (another message's media, or its echo of a swipe).
     func show(items: [LightboxItem], index: Int) {
+        // Closing: the viewer is on its way out, its pages stay as they are.
+        guard phase == .opening || phase == .open else { return }
         let target = min(max(index, 0), items.count - 1)
         if items != self.items {
             self.items = items
@@ -298,7 +308,7 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
     // MARK: paging
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        guard scrollView === pager, pager.bounds.width > 0, !isClosing else { return }
+        guard scrollView === pager, pager.bounds.width > 0, phase == .opening || phase == .open else { return }
         let i = Int((pager.contentOffset.x / pager.bounds.width).rounded())
         guard i != index, i >= 0, i < items.count else { return }
         pages[index].resetZoom()
@@ -344,7 +354,7 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
         guard gesture === pull, let page = current else { return true }
         if !strip.isHidden, strip.frame.contains(pull.location(in: view)) { return false }
         // A zoomed photo pans; at rest, a mostly vertical drag pulls.
-        guard !page.isZoomed, !isClosing else { return false }
+        guard !page.isZoomed, phase == .open else { return false }
         let v = pull.velocity(in: view)
         return abs(v.y) > abs(v.x) * 1.2
     }
@@ -355,6 +365,7 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
         let progress = min(1, abs(t.y) / (view.bounds.height * 0.5))
         switch gesture.state {
         case .began:
+            chromeHiddenBeforePull = chromeHidden
             setChrome(hidden: true)
             pullArmed = false
             pullTap.prepare()
@@ -377,7 +388,7 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
                     page.imageView.transform = .identity
                     self.backdrop.alpha = 1
                 }
-                spring.addCompletion { _ in self.setChrome(hidden: false) }
+                spring.addCompletion { _ in self.setChrome(hidden: self.chromeHiddenBeforePull) }
                 spring.startAnimation()
             }
         default:
@@ -404,49 +415,90 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
         guard let page = current, !reduce, let tile = MediaFrames.frame(of: items[index].id),
               let image = page.imageView.image else {
             pager.alpha = 1
-            UIView.animate(withDuration: reduce ? 0.2 : 0.25) {
+            let fade = UIViewPropertyAnimator(duration: reduce ? 0.2 : 0.25, curve: .easeInOut) {
                 self.backdrop.alpha = 1
                 self.bar.alpha = 1
                 self.strip.alpha = 1
             }
+            var animators = [fade]
             if !reduce {
                 pager.transform = CGAffineTransform(scaleX: 0.94, y: 0.94)
-                UIView.animate(withDuration: 0.3, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0) {
+                animators.append(UIViewPropertyAnimator(duration: 0.3, dampingRatio: 0.9) {
                     self.pager.transform = .identity
-                }
+                })
             }
+            play(opening: animators)
             return
         }
         let target = page.convert(page.imageView.frame, to: view)
         let flyer = makeFlyer(image, frame: view.convert(tile, from: nil), radius: Self.tileRadius)
-        let animator = UIViewPropertyAnimator(duration: Self.open.duration, dampingRatio: Self.open.damping) {
+        openFlyer = flyer
+        let morph = UIViewPropertyAnimator(duration: Self.open.duration, dampingRatio: Self.open.damping) {
             flyer.frame = target
             flyer.layer.cornerRadius = 0
             self.backdrop.alpha = 1
         }
-        animator.addCompletion { _ in
+        morph.addCompletion { _ in
             self.pager.alpha = 1
             flyer.removeFromSuperview()
+            self.openFlyer = nil
         }
-        animator.startAnimation()
-        UIView.animate(withDuration: 0.2, delay: Self.open.duration * 0.45) {
+        let chrome = UIViewPropertyAnimator(duration: 0.2, curve: .easeInOut) {
             self.bar.alpha = 1
             self.strip.alpha = 1
         }
+        play(opening: [morph], delayed: [(chrome, Self.open.duration * 0.45)])
+    }
+
+    /// Starts the opening motion; the viewer is open once all of it has played.
+    private func play(opening animators: [UIViewPropertyAnimator], delayed: [(UIViewPropertyAnimator, TimeInterval)] = []) {
+        let all = animators + delayed.map(\.0)
+        opening = all
+        var left = all.count
+        for animator in all {
+            animator.addCompletion { position in
+                left -= 1
+                guard left == 0, position == .end, self.phase == .opening else { return }
+                self.phase = .open
+                self.opening = []
+            }
+        }
+        for animator in animators { animator.startAnimation() }
+        for (animator, delay) in delayed { animator.startAnimation(afterDelay: delay) }
+    }
+
+    /// A close while opening: the opening motion stops where it is (its views keep what they show
+    /// now), so the exit starts from there instead of fighting it.
+    private func interruptOpening() {
+        for animator in opening where animator.state == .active {
+            animator.stopAnimation(true)
+        }
+        opening = []
     }
 
     /// Plays the exit from wherever the photo is (zoomed, or pulled away), then reports the close.
     func close(velocity: CGPoint = .zero) {
-        guard !isClosing else { return }
-        isClosing = true
+        guard phase == .opening || phase == .open else { return }
+        let wasOpening = phase == .opening
+        phase = .closing
+        if wasOpening { interruptOpening() }
         let reduce = UIAccessibility.isReduceMotionEnabled
         guard let page = current, !reduce, let tile = MediaFrames.frame(of: items[index].id),
               let image = page.imageView.image else {
-            UIView.animate(withDuration: 0.2, animations: { self.view.alpha = 0 }) { _ in self.onClosed?() }
+            openFlyer?.removeFromSuperview()
+            openFlyer = nil
+            UIView.animate(withDuration: 0.2, animations: { self.view.alpha = 0 }) { _ in self.closed() }
             return
         }
-        let from = page.imageView.convert(page.imageView.bounds, to: view)
-        let flyer = makeFlyer(image, frame: from, radius: 0)
+        // Mid-open, the photo is the opening's flying copy: the exit flies that one back.
+        let flyer: UIImageView
+        if let openFlyer {
+            flyer = openFlyer
+            self.openFlyer = nil
+        } else {
+            flyer = makeFlyer(image, frame: page.imageView.convert(page.imageView.bounds, to: view), radius: 0)
+        }
+        let from = flyer.frame
         page.imageView.isHidden = true
         let to = view.convert(tile, from: nil)
         // The finger's speed carries into the flight, so a flick lands without a jolt.
@@ -461,8 +513,14 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
             self.bar.alpha = 0
             self.strip.alpha = 0
         }
-        animator.addCompletion { _ in self.onClosed?() }
+        animator.addCompletion { _ in self.closed() }
         animator.startAnimation()
+    }
+
+    private func closed() {
+        guard phase == .closing else { return }
+        phase = .closed
+        onClosed?()
     }
 }
 

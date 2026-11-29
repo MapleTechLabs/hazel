@@ -23,6 +23,7 @@ import { Effect, Layer, Match } from "effect"
 import { HttpClient } from "effect/http"
 import { CryptoJsc, openSignInSheet } from "../../../packages/client-data/src/platform/jsc/auth.ts"
 import { nativeBridge } from "../../../packages/client-data/src/platform/jsc/bridge.ts"
+import { NativeSessionControls } from "../../../packages/client-data/src/platform/jsc/session.ts"
 import { discoveryDocumentOf, discoverServer, sameServer } from "../../web-foldkit/src/core/config/server.ts"
 import type { ShellServer } from "./shell"
 import { appShell } from "./shell"
@@ -31,14 +32,16 @@ const callbackScheme = new URL(nativeClient.returnUrl).protocol.slice(0, -1)
 
 const storage = () => BrowserLogin.PlatformError.make({ reason: "storage" })
 
-/** The keychain's one record (`HazelUI/Runtime/NativeSession.swift`), as `@hazel/auth/desktop` keeps it. */
-const KeychainStore = {
+/**
+ * The keychain's one record (`HazelUI/Runtime/NativeSession.swift`), as `@hazel/auth/desktop` keeps
+ * it. Every write goes through the session (`NativeSessionControls.signIn`), so a new session drops
+ * the sync token cached for the last one and any exchange still running for it.
+ */
+const keychainStore = (controls: NativeSessionControls["Service"]) => ({
 	read: Effect.sync(() => nativeBridge().session?.read() ?? null),
 	write: (record: string) =>
-		Effect.suspend(() =>
-			nativeBridge().session?.write(record) === true ? Effect.void : Effect.fail(storage()),
-		),
-}
+		Effect.suspend(() => (controls.signIn(record) ? Effect.void : Effect.fail(storage()))),
+})
 
 /** The sign-in sheet: the library checks the callback's code, state and return URL itself. */
 const BrowserJsc = Layer.succeed(
@@ -67,11 +70,13 @@ const fetchOver = (http: HttpClient.HttpClient) => (url: string) =>
 
 /** `@hazel/auth/desktop` for the native client on `server`, its session in the keychain record. */
 const desktopAuthOn = (server: ShellServer) =>
-	makeDesktopAuth({
-		apiOrigin: server.api,
-		hostedUrl: `${server.app}/auth/desktop`,
-		client: nativeClient,
-	}).pipe(Effect.provide(Layer.mergeAll(BrowserJsc, layerVault(KeychainStore), CryptoJsc)))
+	Effect.flatMap(Effect.service(NativeSessionControls), (controls) =>
+		makeDesktopAuth({
+			apiOrigin: server.api,
+			hostedUrl: `${server.app}/auth/desktop`,
+			client: nativeClient,
+		}).pipe(Effect.provide(Layer.mergeAll(BrowserJsc, layerVault(keychainStore(controls)), CryptoJsc))),
+	)
 
 /** Ends the session on the API and forgets it in the keychain (the vault's own sign-out). */
 export const signOutJsc = (server: ShellServer) =>

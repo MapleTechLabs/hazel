@@ -39,14 +39,26 @@ export const KeyValueJsc = Layer.sync(KeyValue, () => {
 /** `URLSessionWebSocketTask`. */
 export const SocketsJsc = Layer.succeed(Sockets, { WebSocket: NativeWebSocket })
 
-/** `NWPathMonitor`: calls back when the path becomes satisfied again. */
+/**
+ * `NWPathMonitor`: calls back when the path becomes satisfied again; and `didBecomeActive`, when
+ * the app returns to the foreground (a host without `onActive` has no such signal).
+ */
 export const ConnectivityJsc = Layer.sync(Connectivity, () => {
 	const { connectivity } = nativeBridge()
+	const onActive = connectivity.onActive
 	return {
 		subscribeOnline: (listener) => {
 			const id = connectivity.onOnline(listener)
 			return () => connectivity.off(id)
 		},
+		...(onActive === undefined
+			? {}
+			: {
+					subscribeActive: (listener: () => void) => {
+						const id = onActive(listener)
+						return () => connectivity.off(id)
+					},
+				}),
 	}
 })
 

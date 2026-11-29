@@ -97,6 +97,8 @@ export interface NativeBridge {
 	readonly connectivity: {
 		/** Calls `listener` each time the network becomes reachable again; returns an id for `off`. */
 		readonly onOnline: (listener: () => void) => number
+		/** Calls `listener` each time the app becomes active again (`didBecomeActive`); an id for `off`. */
+		readonly onActive?: (listener: () => void) => number
 		readonly off: (id: number) => void
 	}
 	/** The keychain's one session record (`@hazel/auth/desktop`'s vault JSON), as the hybrid keeps it. */
