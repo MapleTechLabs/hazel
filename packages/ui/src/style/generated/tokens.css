@@ -6802,6 +6802,7 @@
 	border-radius: var(--hz-radius-lg);
 	padding-inline: calc(var(--hz-space-3) - 1px);
 	column-gap: var(--hz-space-2);
+	min-width: var(--hz-space-0);
 	transition-property: color, background-color, border-color, box-shadow, opacity;
 	transition-duration: var(--hz-duration-fast);
 	transition-timing-function: var(--hz-ease-out);

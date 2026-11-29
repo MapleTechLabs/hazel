@@ -85,7 +85,9 @@ interface Sky {
 }
 
 const skyAt = (nowMs: number, offset: number): Sky => {
-	const localHour = (new Date(nowMs).getUTCHours() + offset + 24) % 24
+	const now = new Date(nowMs)
+	// With the minutes, so the badge reads the real local time (14:26, or 19:56 in India).
+	const localHour = (now.getUTCHours() + now.getUTCMinutes() / 60 + offset + 24) % 24
 	const isDaytime = localHour >= 6 && localHour < 18
 	const position = isDaytime
 		? ((localHour - 6) / 12) * 100
@@ -95,10 +97,10 @@ const skyAt = (nowMs: number, offset: number): Sky => {
 	return { localHour, isDaytime, position }
 }
 
-/** The badge's clock: the hour and, for a half- or quarter-hour zone (India, Nepal), its minutes. */
+/** The badge's clock, from the fractional local hour: 14.5 is 14:30. */
 export const clockOf = (localHour: number) => {
-	const minutes = Math.round((localHour % 1) * 60)
-	return `${String(Math.floor(localHour)).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`
+	const total = Math.floor(localHour * 60 + 1e-6)
+	return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`
 }
 
 /** Twinkle at night; by day the stars fade out. Both repeat forever, as motion's `repeat: Infinity`. */
@@ -173,7 +175,7 @@ registerWebExtension(TimezoneGlobeExtension, (container, initial, send) => {
 	const label = el(
 		document,
 		"div",
-		"absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1 font-medium text-xs",
+		"absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 font-medium text-xs",
 	)
 	const stars = STARS.map((star) => {
 		const node = el(document, "div", "absolute rounded-full")
