@@ -149,7 +149,8 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
             guard bottomInset != oldValue else { return }
             let atBottom = scroll.contentOffset.y <= -oldValue + 2
             applyInsets()
-            scroll.verticalScrollIndicatorInsets.top = bottomInset
+            // A start-anchored list's fill depends on the inset too.
+            applyContentSize()
             if atBottom { scroll.contentOffset.y = -scroll.contentInset.top }
         }
     }
