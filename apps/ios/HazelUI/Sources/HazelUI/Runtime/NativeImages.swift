@@ -73,6 +73,9 @@ extension NativeFiles {
                 popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 0, height: 0)
                 popover.permittedArrowDirections = []
             }
+            // A tap outside (or the iPad popover's dismissal) answers as Cancel does; a chosen action
+            // dismisses the sheet itself, which is not a user dismissal, so it never pre-empts that pick.
+            sheet.presentationController?.delegate = delegate
             presenter.present(sheet, animated: true)
         }
     }

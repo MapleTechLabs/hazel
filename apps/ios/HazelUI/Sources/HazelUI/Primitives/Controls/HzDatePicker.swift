@@ -82,6 +82,12 @@ struct HzDatePicker: View {
                     .accessibilityValue(shown ?? node.string("placeholder") ?? "")
                     .accessibilityHint(error ?? "")
                     .disabled(disabled)
+                    // The clear mark is drawn only for touch; VoiceOver reaches it as an action.
+                    .accessibilityActions {
+                        if clearable {
+                            Button("Clear") { tree.fire(node.id, "change", ["value": .null]) }
+                        }
+                    }
             }
             .popover(isPresented: $open) {
                 panel(value: value, granularity: granularity)
@@ -217,12 +223,20 @@ struct HzDatePicker: View {
         }
     }
 
-    /// The empty field's text when the page gives no `placeholder`: the format, as the web's segments.
+    /// The empty field's text when the page gives no `placeholder`: the format the value will show in
+    /// (the device's locale, as `display`), drawn as the web's segments (`dd/mm/yyyy`, `––:–– ––`).
     private static func placeholder(_ granularity: String) -> String {
+        let locale = Locale.current
+        let day = (DateFormatter.dateFormat(fromTemplate: "yyyyMMdd", options: 0, locale: locale) ?? "MM/dd/yyyy")
+            .replacingOccurrences(of: "y+", with: "yyyy", options: .regularExpression)
+            .replacingOccurrences(of: "M+", with: "mm", options: .regularExpression)
+            .replacingOccurrences(of: "d+", with: "dd", options: .regularExpression)
+        let twelveHour = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale)?.contains("a") ?? false
+        let time = twelveHour ? "––:–– ––" : "––:––"
         switch granularity {
-        case "time": "––:–– ––"
-        case "dateTime": "mm/dd/yyyy, ––:––"
-        default: "mm/dd/yyyy"
+        case "time": return time
+        case "dateTime": return "\(day), \(time)"
+        default: return day
         }
     }
 }

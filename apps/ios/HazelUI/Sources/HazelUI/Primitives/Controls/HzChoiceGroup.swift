@@ -144,7 +144,8 @@ private struct ChoiceOptions: View {
                 choice: choice, on: on, off: off, multiple: multiple, style: style, options: options,
                 flags: flags, states: states, invalid: invalid, joined: joined, sizeClass: sizeClass))
             .disabled(off)
-            .accessibilityLabel(choice.label)
+            // The badge it shows is part of its name, as the segmented face's text is ("Slack 12").
+            .accessibilityLabel(choice.badge.map { "\(choice.label) \(HzSlider.format($0))" } ?? choice.label)
             .accessibilityHint(style == "segmented" || style == "chips" ? "" : choice.description ?? "")
             .accessibilityAddTraits(on ? [.isSelected] : [])
             .accessibilityAddTraits(multiple ? [.isToggle] : [])

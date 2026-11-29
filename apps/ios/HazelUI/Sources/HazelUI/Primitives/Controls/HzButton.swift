@@ -133,14 +133,12 @@ struct ButtonFace: ButtonStyle {
                                 Rectangle().fill(HazelTheme.Colors.border.color).frame(width: 1)
                             }
                             .padding(.leading, max(0, (HazelTheme.space["1.5"] ?? 6) - (root.gap ?? 0)))
-                            .contentShape(Rectangle())
-                            .highPriorityGesture(TapGesture().onEnded { onRemove() })
+                            .overlay { RemoveTarget(onRemove: onRemove) }
                             .accessibilityHidden(true)
                     } else {
                         ControlIcon(name: "close", size: remove.size ?? 16, color: (remove.color ?? root.color)?.color ?? .primary)
                             .padding(.horizontal, -(remove.bleedX ?? 0))
-                            .contentShape(Rectangle())
-                            .highPriorityGesture(TapGesture().onEnded { onRemove() })
+                            .overlay { RemoveTarget(onRemove: onRemove) }
                             .accessibilityHidden(true)
                     }
                 }
@@ -150,5 +148,18 @@ struct ButtonFace: ButtonStyle {
             .onHover { hovering = $0 }
             .animation(controlAnimation(root, reduceMotion: reduceMotion), value: states)
         }
+    }
+}
+
+/// A remove mark's tap target: the mark is drawn at its recipe size, the hit area is at least 44pt
+/// square around it (`CLAUDE.md`'s touch targets), centred on the mark.
+private struct RemoveTarget: View {
+    let onRemove: () -> Void
+
+    var body: some View {
+        Color.clear
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+            .highPriorityGesture(TapGesture().onEnded { onRemove() })
     }
 }
