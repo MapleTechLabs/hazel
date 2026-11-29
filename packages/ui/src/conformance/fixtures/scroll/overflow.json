@@ -21,7 +21,9 @@
 					},
 					{
 						"tag": "text",
-						"children": ["How fast the team should answer and resolve a customer's support issue."]
+						"children": [
+							"How fast the team should answer and resolve a customer's support issue."
+						]
 					},
 					{
 						"tag": "stack",
