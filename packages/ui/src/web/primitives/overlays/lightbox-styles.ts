@@ -1,36 +1,18 @@
 /**
  * `hz:lightbox`'s renderer-owned CSS (lane A3, C3 `rendererFeatures`): the full-screen placement, the
- * native scroll-snap track, the pull and zoom states, the step buttons' breakpoints, the morph's View
- * Transition and the in-place specimen. Spacing, type and the menu are the recipe's (`lightbox.ts`).
+ * native scroll-snap track, the pull and zoom states, the step buttons' breakpoints, the morph's states
+ * and the in-place specimen. Spacing, type and the menu are the recipe's (`lightbox.ts`).
  */
 
-// The morph's timings are motion tokens (`duration.morph`, `easing.morph` and `morphRoot`); the View
-// Transition's pseudo-elements stay renderer CSS.
+// The morph runs on the stage's show and hide (`lightbox-morph.ts`, its timings the motion tokens
+// `duration.morph` and `easing.morph`); these rules hold its states.
 const morph = `
-:root[data-hz-lightbox-morph]::view-transition-old(root),
-:root[data-hz-lightbox-morph]::view-transition-new(root) {
-	animation-duration: var(--hz-duration-slow);
-	animation-timing-function: var(--hz-ease-morphRoot);
-}
-:root[data-hz-lightbox-morph]::view-transition-group(hz-lightbox-media) {
-	overflow: hidden;
-	border-radius: var(--hz-radius-md);
-	animation-duration: var(--hz-duration-morph);
-	animation-timing-function: var(--hz-ease-morph);
-}
-/* No crossfade: only the viewer's image is drawn, stretched between the two boxes. */
-:root[data-hz-lightbox-morph]::view-transition-old(hz-lightbox-media),
-:root[data-hz-lightbox-morph]::view-transition-new(hz-lightbox-media) {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	animation: none;
-	mix-blend-mode: normal;
-}
-:root[data-hz-lightbox-morph="open"]::view-transition-old(hz-lightbox-media) { opacity: 0; }
-:root[data-hz-lightbox-morph="close"]::view-transition-new(hz-lightbox-media) { opacity: 0; }
-/* The image on the page that the viewer shows is in the viewer while it is open. */
-:root:has([data-hz=lightbox][data-open]:not([data-specimen])) [data-hz-lightbox-plate] { opacity: 0; }
+/* Transparent until the entrance takes over, so the frame before it never shows the viewer open. */
+[data-hz=lightbox]:not([data-specimen]) > [data-hz-part="stage"][data-open]:not([data-shown]) { opacity: 0; }
+/* The image on the page that the viewer shows: the picture is never on screen twice. */
+[data-hz-lightbox-hidden] { visibility: hidden; }
+/* The copy of the image that flies back into the page on close. */
+[data-hz=lightbox] [data-hz-part="flight"] { display: block; object-fit: cover; user-select: none; }
 `
 
 const layout = `
