@@ -36,6 +36,7 @@ import type { ApnsClient } from "../../services/apns"
 import type { BotGatewayTransport } from "../../services/bot-gateway-transport"
 import type { Directory } from "../../services/directory"
 import type { HtmlRenders } from "../../services/html-renders"
+import type { LiveKitRooms } from "../../services/livekit"
 import type { ThreadNamer } from "../../services/thread-namer"
 import type { Decisions } from "../../services/decisions"
 import type { ChatSyncProviders } from "../../services/chat-sync/chat-sync-providers"
@@ -86,6 +87,7 @@ export type ObjectPlatform =
 	| Decisions
 	| ChatSyncProviders
 	| HtmlRenders
+	| LiveKitRooms
 	| ApnsClient
 
 export interface ObjectRuntimeOptions {

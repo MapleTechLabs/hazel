@@ -1,8 +1,8 @@
 /**
  * Objects on node SQLite, for tests: every object an in-memory `ObjectRuntime` over
  * `@hazel/sync-do/testing`'s fake storage, wired to each other through `ObjectStubs` (so outbox
- * deliveries really cross objects), one shared directory database, and a bot gateway that
- * records what it was sent.
+ * deliveries really cross objects), one shared directory database, a bot gateway that records
+ * what it was sent, and a LiveKit server API that records what it was asked.
  */
 import type { BotGatewayEnvelope } from "@hazel/domain"
 import type { StoreMigration } from "@hazel/db"
@@ -10,6 +10,7 @@ import { layerMemory } from "@hazel/db/node"
 import type { BotId } from "@hazel/schema"
 import { type FakeStorage, makeFakeState, makeFakeStorage, sqliteClientLayer } from "@hazel/sync-do/testing"
 import { ConfigProvider, Context, Data, Deferred, Effect, type Exit, Layer, Option, Scope } from "effect"
+import { HttpClient, HttpClientResponse } from "effect/http"
 import { SqlClient } from "effect/sql/SqlClient"
 import { Persistence } from "effect/persistence"
 import { ApnsClient, type ApnsNotification, type ApnsResult } from "../../services/apns"
@@ -17,6 +18,7 @@ import { BotGatewayTransport } from "../../services/bot-gateway-transport"
 import { Directory } from "../../services/directory"
 import { HtmlRenderStore, HtmlRenders } from "../../services/html-renders"
 import { InviteMailer } from "../../services/invite-mailer"
+import { LiveKitRooms } from "../../services/livekit"
 import { OrgExportStore } from "../../services/org-exports"
 import { ThreadNamer, type ThreadNamingContext } from "../../services/thread-namer"
 import {
@@ -50,13 +52,21 @@ const TEST_CONFIG = {
 	API_BASE_URL: "http://localhost:3003",
 	FRONTEND_URL: "http://localhost:3100",
 	IS_DEV: "true",
-	// LiveKit's keys (`voice.join`).
+	// LiveKit's keys (`voice.join`, and removing someone from a call).
 	LIVEKIT_URL: "wss://livekit.test",
 	LIVEKIT_API_KEY: "lk-key",
 	LIVEKIT_API_SECRET: "lk-secret",
 	GITHUB_APP_PRIVATE_KEY: "test",
 	GITHUB_APP_SLUG: "test",
 	GITHUB_APP_ID: "test",
+}
+
+/** A request the objects sent LiveKit's server API. */
+export interface LiveKitRequest {
+	readonly url: string
+	/** The `Authorization` header: `Bearer <server token>`. */
+	readonly authorization: string
+	readonly body: Record<string, unknown>
 }
 
 export type TestObject = ObjectRuntime & {
@@ -126,6 +136,10 @@ export interface TestObjects {
 	readonly pushes: Array<ApnsNotification>
 	/** APNs's answer to the next pushes (default 200). */
 	readonly setApnsResult: (result: ApnsResult) => void
+	/** What the objects asked LiveKit's server API, in order. */
+	readonly liveKitRequests: Array<LiveKitRequest>
+	/** LiveKit's answer to the next requests (default: 200 `{}`). */
+	readonly setLiveKitAnswer: (answer: (request: LiveKitRequest) => Response) => void
 
 	/** Run `tag` (decoded payload) on the directory path, as the api Worker does for D1 methods. */
 	readonly invokeDirectory: (
@@ -140,6 +154,8 @@ export interface TestObjectsOptions {
 	readonly migrations?: Partial<Record<ObjectTarget["kind"], ReadonlyArray<StoreMigration>>>
 	/** APNs configured (default true): the fake records pushes. */
 	readonly apns?: boolean
+	/** LiveKit configured (default true): its server API calls are recorded. */
+	readonly liveKit?: boolean
 }
 
 export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
@@ -282,8 +298,44 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 					return apnsResult
 				}),
 		})
+		// The real service, signing with the test keys, over an HTTP client that records.
+		const liveKitRequests: Array<LiveKitRequest> = []
+		let liveKitAnswer: (request: LiveKitRequest) => Response = () => Response.json({})
+		const {
+			LIVEKIT_URL: _url,
+			LIVEKIT_API_KEY: _key,
+			LIVEKIT_API_SECRET: _secret,
+			...noLiveKit
+		} = TEST_CONFIG
+		const liveKitRooms = LiveKitRooms.layer.pipe(
+			Layer.provide(
+				Layer.succeed(
+					HttpClient.HttpClient,
+					HttpClient.make((sent, url) =>
+						Effect.sync(() => {
+							const request: LiveKitRequest = {
+								url: url.toString(),
+								authorization: sent.headers["authorization"] ?? "",
+								body:
+									sent.body._tag === "Uint8Array"
+										? JSON.parse(new TextDecoder().decode(sent.body.body))
+										: {},
+							}
+							liveKitRequests.push(request)
+							return HttpClientResponse.fromWeb(sent, liveKitAnswer(request))
+						}),
+					),
+				),
+			),
+			Layer.provide(
+				ConfigProvider.layer(
+					ConfigProvider.fromUnknown((options.liveKit ?? true) ? TEST_CONFIG : noLiveKit),
+				),
+			),
+		)
 		const platform = Layer.mergeAll(
 			apns,
+			liveKitRooms,
 			Layer.succeedContext(directory),
 			Layer.succeed(ObjectStubs, stubs),
 			transport,
@@ -390,6 +442,10 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 			pushes,
 			setApnsResult: (result) => {
 				apnsResult = result
+			},
+			liveKitRequests,
+			setLiveKitAnswer: (answer) => {
+				liveKitAnswer = answer
 			},
 			invokeDirectory: (tag, payload, principal) =>
 				isolated(

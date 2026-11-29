@@ -18,6 +18,7 @@ import { ApnsClient } from "../../services/apns"
 import { BotGatewayTransport } from "../../services/bot-gateway-transport"
 import { Directory } from "../../services/directory"
 import { HtmlRenders } from "../../services/html-renders"
+import { LiveKitRooms } from "../../services/livekit"
 import { ThreadNamer } from "../../services/thread-namer"
 import { Decisions } from "../../services/decisions"
 import { ChatSyncProviders } from "../../services/chat-sync/chat-sync-providers"
@@ -98,6 +99,9 @@ export const activateObject = (kind: ObjectKind) =>
 						Layer.orDie,
 					),
 					ApnsClient.layer.pipe(
+						Layer.provide(Layer.mergeAll(FetchHttpClient.layer, workerEnvLayer(env))),
+					),
+					LiveKitRooms.layer.pipe(
 						Layer.provide(Layer.mergeAll(FetchHttpClient.layer, workerEnvLayer(env))),
 					),
 				),

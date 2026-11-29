@@ -7,7 +7,7 @@
  * receiver runs it once per outbox row id (`withInbox`).
  *
  * Kinds live one module per receiving side (`channel-effects.ts`, `org-effects.ts`,
- * `user-effects.ts`, `directory-effects.ts`, `bot-gateway-effects.ts`). To add one:
+ * `user-effects.ts`, `directory-effects.ts`, `bot-gateway-effects.ts`, `voice-effects.ts`). To add one:
  *
  *   1. `defineEffect("channel.somethingHappened", "channel", PayloadSchema)` in the receiver's module.
  *   2. Add a receiver for it to that module's handler map (`satisfies EffectReceivers<...>`).
@@ -24,7 +24,8 @@ import type { ObjectKind } from "../kinds"
  * Where an effect is applied: an object, the directory (D1), the bot gateway, `ai` (a model
  * call made by the sending object itself, `ai-effects.ts`), `chat-sync` (a provider API call
  * made by the sending `ChannelObject`, `services/chat-sync/chat-sync-outbound.ts`), `storage`
- * (HTML render bucket cleanup by the sender, `storage-effects.ts`), or `push` (an APNs request
+ * (HTML render bucket cleanup by the sender, `storage-effects.ts`), `voice` (a LiveKit server
+ * API call made by the sending `ChannelObject`, `voice-effects.ts`), or `push` (an APNs request
  * made by the sending `UserObject`, `../user/push.ts`; its id only names its own outbox queue).
  */
 export type EffectTargetKind =
@@ -34,6 +35,7 @@ export type EffectTargetKind =
 	| "ai"
 	| "chat-sync"
 	| "storage"
+	| "voice"
 	| "push"
 
 export interface EffectKind<Name extends string, Target extends EffectTargetKind, S extends Schema.Top> {
@@ -70,7 +72,8 @@ export const parseEffectTarget = (
 		value === "bot-gateway" ||
 		value === "ai" ||
 		value === "chat-sync" ||
-		value === "storage"
+		value === "storage" ||
+		value === "voice"
 	) {
 		return { kind: value }
 	}

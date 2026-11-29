@@ -8,7 +8,7 @@ import { StoredBotId } from "../wire-ids"
 import { Effect, Option, Schema } from "effect"
 import type { SqlClient } from "effect/sql/SqlClient"
 import { postSystemMessage, PostSystemMessagePayload } from "../channel/system-messages"
-import { dropVoiceSessions } from "../channel/voice"
+import { dropVoiceSessions, revokeVoiceAccess } from "../channel/voice"
 import { setThreadChannel, SetThreadChannelPayload, threadReceivers, ThreadEffects } from "../channel/thread"
 import { AttachmentEffects, attachmentReceivers } from "../channel/attachments"
 import { deleteObjectMeta, readObjectMeta, writeObjectMeta } from "../meta"
@@ -165,8 +165,10 @@ const setViewers = Effect.fn("ChannelEffects.setViewers")(function* (payload: Se
 	const mounts = payload.mountChannelIds ?? []
 	if (mounts.length === 0) yield* deleteObjectMeta(CHANNEL_MOUNTS_KEY)
 	else yield* writeObjectMeta(CHANNEL_MOUNTS_KEY, JSON.stringify(mounts))
-	// Someone who may no longer read the channel is not shown in its call (`../channel/voice.ts`).
+	// Someone who may no longer read the channel is not shown in its call, and is taken out of
+	// its room (`../channel/voice.ts`).
 	yield* dropVoiceSessions(removed)
+	yield* revokeVoiceAccess(removed)
 	yield* Effect.annotateCurrentSpan({
 		"channel.viewers": payload.viewers.length,
 		"channel.viewers_removed": removed.length,

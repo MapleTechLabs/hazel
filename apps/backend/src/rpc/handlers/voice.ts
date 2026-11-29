@@ -5,13 +5,16 @@ import { Effect, Layer, Option } from "effect"
 import { currentObject } from "../../lib/current-object"
 import { withAnnotatedScope, withPolicyUnauthorized } from "../../lib/policy-utils"
 import { ChannelViewers } from "../../services/channel-viewers"
-import { LiveKit, type VoiceParticipant } from "../../services/livekit"
+import { LiveKit, type VoiceParticipant, voiceRoomOf } from "../../services/livekit"
 import { beatVoiceSession, endVoiceSession } from "../../worker/objects/channel/voice"
 
 /**
  * The channel whose call a join enters: the object's own channel. A Connect guest mount is the
  * host channel seen from another org (same messages, same object), so its readers share the host's
  * call, as they share its messages. Outside an object: the payload's channel.
+ *
+ * The same channel names the room someone who loses access is removed from
+ * (`worker/objects/effects/voice-effects.ts`).
  */
 const callChannelOf = (channelId: ChannelId) =>
 	Effect.map(currentObject, (object) =>
@@ -20,9 +23,6 @@ const callChannelOf = (channelId: ChannelId) =>
 			onSome: ({ kind, id }) => (kind === "channel" ? ChannelId.make(id) : channelId),
 		}),
 	)
-
-/** The LiveKit room of a channel: one per channel, a thread its own. */
-const roomOf = (channelId: ChannelId) => `hazel-${channelId}`
 
 const participantOf = (user: CurrentUser.Schema): VoiceParticipant => {
 	const name = [user.firstName, user.lastName].filter((part) => part !== undefined && part !== "").join(" ")
@@ -36,7 +36,9 @@ const participantOf = (user: CurrentUser.Schema): VoiceParticipant => {
 /**
  * In the channel's `ChannelObject` (`rpc/routing.ts`), for a reader of the channel.
  *
- * `voice.join`: LiveKit's URL and an access token for the channel's room.
+ * `voice.join`: LiveKit's URL and an access token for the channel's room. The token opens a
+ * connection for 10 minutes; once the caller stops being a reader, the object takes them out of the
+ * room (`revokeVoiceAccess`, `worker/objects/channel/voice.ts`).
  *
  * `voice.heartbeat` and `voice.leave`: who is in the call, as the clients say
  * (`worker/objects/channel/voice.ts`). The object's sessions are its own channel's, so a Connect
@@ -60,7 +62,7 @@ export const VoiceRpcLive = VoiceRpcs.toLayer(
 				Effect.gen(function* () {
 					yield* requireReader("join", channelId)
 					const participant = participantOf(yield* CurrentUser.Context)
-					const roomName = roomOf(yield* callChannelOf(channelId))
+					const roomName = voiceRoomOf(yield* callChannelOf(channelId))
 					const { url, token } = yield* liveKit.accessToken(roomName, participant)
 					return { url, token, roomName }
 				}).pipe(

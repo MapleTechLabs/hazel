@@ -9,6 +9,10 @@
  * everyone in the call. Its org's sidebar reads a copy (`voice_participants`, `../org/voice.ts`),
  * sent whenever the list changes: someone joined, left or expired. A heartbeat that changes nothing
  * writes `lastSeenAt` here and nothing anywhere else.
+ *
+ * The list is what the clients say, so it decides nothing about access: who may be in the room is
+ * LiveKit's to enforce, with the token `voice.join` signs and, once someone loses the channel,
+ * `revokeVoiceAccess`.
  */
 import { Database, SQLite, schema } from "@hazel/db"
 import { VOICE_PRESENCE_TTL_MS } from "@hazel/domain/rpc"
@@ -16,6 +20,7 @@ import type { UserId } from "@hazel/schema"
 import { Clock, Effect, Option } from "effect"
 import { CHANNEL_ORG_KEY } from "../effects/channel-effects"
 import { enqueueEffect } from "../effects/registry"
+import { REMOVE_PARTICIPANTS_BATCH, VoiceEffects } from "../effects/voice-effects"
 import { readObjectMeta } from "../meta"
 import { VoiceOrgEffects } from "../voice-wire"
 
@@ -116,6 +121,26 @@ export const dropVoiceSessions = Effect.fn("ChannelObject.dropVoiceSessions")(fu
 			.returning("userId"),
 	)
 	if (dropped.length > 0) yield* publishParticipants
+})
+
+/**
+ * `channel.setViewers` took these users' access away: LiveKit disconnects them from the call's room
+ * and refuses the tokens they hold (`../effects/voice-effects.ts`), right after the caller's
+ * transaction commits, which this joins.
+ *
+ * Every one of them, in the list or not: the list is the clients' word (`voice.heartbeat`), and a
+ * client that never said it joined, or that holds a token it has not used yet, is in none.
+ */
+export const revokeVoiceAccess = Effect.fn("ChannelObject.revokeVoiceAccess")(function* (
+	userIds: ReadonlyArray<UserId>,
+) {
+	for (let start = 0; start < userIds.length; start += REMOVE_PARTICIPANTS_BATCH) {
+		yield* enqueueEffect(
+			VoiceEffects.removeParticipants,
+			{ kind: "voice" },
+			{ userIds: userIds.slice(start, start + REMOVE_PARTICIPANTS_BATCH) },
+		)
+	}
 })
 
 /** When the session heard from longest ago expires, for the object's one alarm (`./timers.ts`). */

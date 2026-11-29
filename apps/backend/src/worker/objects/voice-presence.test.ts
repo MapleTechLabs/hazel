@@ -2,6 +2,9 @@
  * Who is in a channel's voice call, on the objects (node SQLite): the clients' heartbeats keep
  * sessions in the channel's `ChannelObject`, its alarm drops the stale ones, and the org's copy
  * (`voice_participants`) reaches the members who see the channel, a Connect guest org included.
+ *
+ * And who is in LiveKit's room: someone who loses the channel is removed from it by LiveKit's
+ * server API, from the channel's outbox (`effects/voice-effects.ts`).
  */
 import { SQLite, schema } from "@hazel/db"
 import { CurrentUser, UnauthorizedError } from "@hazel/domain"
@@ -14,7 +17,14 @@ import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/d
 import { Directory } from "../../services/directory"
 import { channelTarget, orgTarget } from "./kinds"
 import { encodeInvokePrincipal } from "./principal"
-import { makeTestObjects, type TestObject, type TestObjects } from "./testing"
+import {
+	type LiveKitRequest,
+	makeTestObjects,
+	makeTestObjectsWith,
+	type TestObject,
+	type TestObjects,
+	type TestObjectsOptions,
+} from "./testing"
 
 const uuid = () => crypto.randomUUID()
 
@@ -119,8 +129,13 @@ const makeChannel = (objects: TestObjects, org: Org, type: "public" | "private",
 type Channel = Effect.Success<ReturnType<typeof makeChannel>>
 
 /** Acme: Ada (owner) and Abe (member); `private` is Ada's alone. */
-const makeWorld = Effect.gen(function* () {
-	const objects = yield* makeTestObjects
+const makeWorldWith = (options?: TestObjectsOptions) =>
+	Effect.gen(function* () {
+		const objects = yield* options === undefined ? makeTestObjects : makeTestObjectsWith(options)
+		return yield* worldOf(objects)
+	})
+
+const worldOf = Effect.fnUntraced(function* (objects: TestObjects) {
 	const [ada, abe, outsider] = [uuid(), uuid(), uuid()] as Array<UserId>
 	yield* directoryUser(objects, ada!, "Ada")
 	yield* directoryUser(objects, abe!, "Abe")
@@ -128,6 +143,8 @@ const makeWorld = Effect.gen(function* () {
 	const channel = yield* makeChannel(objects, org, "private", "standup", ada!)
 	return { objects, org, channel, ada: ada!, abe: abe!, outsider: outsider! }
 })
+
+const makeWorld = makeWorldWith()
 
 const beat = (channel: Channel, as: UserId, options: { clientId?: string; channelId?: ChannelId } = {}) =>
 	call(
@@ -158,6 +175,52 @@ const participantsOf = (org: Org, channelId: ChannelId) =>
 const publishedTo = (objects: TestObjects, org: Org) =>
 	objects.deliveries.filter((delivery) => delivery.startsWith(`org:${org.id} org.setVoiceParticipants`))
 		.length
+
+/** `userId` leaves `org`: every channel they read there loses them. */
+const leaveOrg = (org: Org, userId: UserId) =>
+	Effect.gen(function* () {
+		const [membership] = rows<{ id: string }>(
+			org.object,
+			`SELECT id FROM organization_members WHERE userId = ? AND deletedAt IS NULL`,
+			userId,
+		)
+		ok(
+			yield* call(
+				org.object,
+				org.id,
+				"organizationMember.delete",
+				{ id: membership!.id, organizationId: org.id },
+				userId,
+			),
+		)
+	})
+
+/** Who LiveKit was asked to remove from `channelId`'s room, in order. */
+const removedFrom = (objects: TestObjects, channelId: ChannelId) =>
+	objects.liveKitRequests
+		.filter((request) => request.body["room"] === `hazel-${channelId}`)
+		.map((request) => request.body["identity"])
+
+/** The claims of the server token a request was authorized with. */
+const claimsOf = (request: LiveKitRequest) =>
+	JSON.parse(Buffer.from(request.authorization.split(".")[1]!, "base64url").toString())
+
+/** The removals `object` has not delivered yet (or gave up on). */
+const pendingRemovals = (object: TestObject) =>
+	rows<{ status: string; attempts: number }>(
+		object,
+		`SELECT status, attempts FROM _outbox WHERE kind = 'voice.removeParticipants'`,
+	)
+
+/** The alarm, with every pending outbox row due now (as after its backoff). */
+const retryOutbox = (object: TestObject) =>
+	Effect.suspend(() => {
+		object.storage.db.exec(`UPDATE _outbox SET next_at = 0 WHERE status = 'pending'`)
+		return object.alarm
+	})
+
+const twirpNotFound = () =>
+	Response.json({ code: "not_found", msg: "participant does not exist" }, { status: 404 })
 
 const connected = (object: TestObject, userId: UserId) =>
 	Effect.gen(function* () {
@@ -335,6 +398,179 @@ describe("voice call presence", () => {
 			}),
 		))
 
+	it("someone who loses the channel is removed from its LiveKit room", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, channel: standup, ada, abe } = yield* makeWorld
+				const lobby = yield* makeChannel(objects, org, "public", "lobby", ada)
+				ok(yield* beat(lobby, ada))
+				ok(yield* beat(lobby, abe, { clientId: "abe-tab" }))
+				// Nobody lost anything yet: LiveKit's server API was not called.
+				expect(objects.liveKitRequests).toEqual([])
+
+				yield* leaveOrg(org, abe)
+
+				// Abe, by his identity (the user id `voice.join` signed), from the room it named.
+				expect(removedFrom(objects, lobby.id)).toEqual([abe])
+				const request = objects.liveKitRequests.find(
+					(sent) => sent.body["room"] === `hazel-${lobby.id}`,
+				)!
+				expect(request.url).toBe("https://livekit.test/twirp/livekit.RoomService/RemoveParticipant")
+				expect(request.authorization).toMatch(/^Bearer /)
+				expect(claimsOf(request)).toMatchObject({
+					iss: "lk-key",
+					video: { roomAdmin: true, room: `hazel-${lobby.id}` },
+				})
+				// Ada stays, and nobody is removed from a channel Abe never read.
+				expect(objects.liveKitRequests.map((sent) => sent.body["identity"])).not.toContain(ada)
+				expect(removedFrom(objects, standup.id)).toEqual([])
+				expect(pendingRemovals(lobby.object)).toEqual([])
+			}),
+		))
+
+	it("removes someone the call's list never held: the list is the clients' word", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				const lobby = yield* makeChannel(objects, org, "public", "lobby", ada)
+				// Abe takes a token and connects to LiveKit without ever saying so (no heartbeat).
+				ok(yield* call(lobby.object, lobby.id, "voice.join", { channelId: lobby.id }, abe))
+				expect(sessionsOf(lobby)).toEqual([])
+
+				yield* leaveOrg(org, abe)
+				expect(removedFrom(objects, lobby.id)).toEqual([abe])
+			}),
+		))
+
+	it("someone who had already left the room counts as removed", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				const lobby = yield* makeChannel(objects, org, "public", "lobby", ada)
+				objects.setLiveKitAnswer(twirpNotFound)
+
+				yield* leaveOrg(org, abe)
+				// Asked once, answered "not found", and done: nothing is left to retry.
+				expect(removedFrom(objects, lobby.id)).toEqual([abe])
+				expect(pendingRemovals(lobby.object)).toEqual([])
+				yield* retryOutbox(lobby.object)
+				expect(removedFrom(objects, lobby.id)).toEqual([abe])
+			}),
+		))
+
+	it("a removal LiveKit did not take is retried from the outbox", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				const lobby = yield* makeChannel(objects, org, "public", "lobby", ada)
+				ok(yield* beat(lobby, abe, { clientId: "abe-tab" }))
+				objects.setLiveKitAnswer(() =>
+					Response.json({ code: "unavailable", msg: "try again" }, { status: 503 }),
+				)
+
+				yield* leaveOrg(org, abe)
+				// The channel's own write went through: Abe is out of its viewers and its list.
+				expect(sessionsOf(lobby)).toEqual([])
+				expect(removedFrom(objects, lobby.id)).toEqual([abe])
+				expect(pendingRemovals(lobby.object)).toEqual([{ status: "pending", attempts: 1 }])
+
+				// Still failing: it stays pending, never dead.
+				yield* retryOutbox(lobby.object)
+				expect(pendingRemovals(lobby.object)).toEqual([{ status: "pending", attempts: 2 }])
+
+				objects.setLiveKitAnswer(() => Response.json({}))
+				yield* retryOutbox(lobby.object)
+				expect(removedFrom(objects, lobby.id)).toEqual([abe, abe, abe])
+				expect(pendingRemovals(lobby.object)).toEqual([])
+			}),
+		))
+
+	it("a retry leaves someone who was given the channel back in the call", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				const lobby = yield* makeChannel(objects, org, "public", "lobby", ada)
+				objects.setLiveKitAnswer(() => new Response("bad gateway", { status: 502 }))
+				yield* leaveOrg(org, abe)
+				expect(removedFrom(objects, lobby.id)).toEqual([abe])
+				expect(pendingRemovals(lobby.object)).toHaveLength(1)
+
+				// Abe joins the org again, and the call, before LiveKit took the removal.
+				ok(yield* call(org.object, org.id, "organization.joinViaPublicInvite", { slug: "acme" }, abe))
+				ok(yield* beat(lobby, abe, { clientId: "abe-tab" }))
+
+				objects.setLiveKitAnswer(() => Response.json({}))
+				yield* retryOutbox(lobby.object)
+				// The retry found him a reader: no second request, and the removal is done with.
+				expect(removedFrom(objects, lobby.id)).toEqual([abe])
+				expect(pendingRemovals(lobby.object)).toEqual([])
+				expect(sessionsOf(lobby)).toEqual([{ userId: abe, clientId: "abe-tab" }])
+			}),
+		))
+
+	it("removes everyone when the channel loses all its viewers, a few per outbox row", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, channel, ada } = yield* makeWorld
+				const crowd = Array.from({ length: 19 }, () => uuid() as UserId)
+				const setViewers = (viewers: ReadonlyArray<UserId>, version: number) =>
+					channel.object.applyEffect({
+						objectId: channel.id,
+						kind: "channel.setViewers",
+						payload: {
+							organizationId: org.id,
+							conversationId: null,
+							viewers: viewers.map((userId) => ({
+								userId,
+								organizationId: org.id,
+								role: "member",
+							})),
+							bots: [],
+							version,
+						},
+						key: uuid(),
+						sender: { kind: "org", id: org.id },
+					})
+				// Newer than the org's own (`viewersVersion`): an older one is dropped.
+				const [applied] = rows<{ value: string }>(
+					channel.object,
+					`SELECT value FROM _object_meta WHERE key = 'viewersVersion'`,
+				)
+				const version = Number(applied!.value)
+				expect((yield* setViewers([ada, ...crowd], version + 1))._tag).toBe("Applied")
+				objects.setLiveKitAnswer(() => new Response("bad gateway", { status: 502 }))
+				// Deleted (or nobody may read it): no viewers at all.
+				expect((yield* setViewers([], version + 2))._tag).toBe("Applied")
+				// Whatever the write's own delivery has not sent yet, the alarm does.
+				yield* channel.object.alarm
+				// 20 people, 8 to a row: each row's requests fit one delivery.
+				expect(pendingRemovals(channel.object)).toHaveLength(3)
+				// One refusal does not stop the row's other requests.
+				expect(removedFrom(objects, channel.id)).toHaveLength(8)
+
+				objects.setLiveKitAnswer(() => Response.json({}))
+				yield* retryOutbox(channel.object)
+				expect(pendingRemovals(channel.object)).toEqual([])
+				const asked = removedFrom(objects, channel.id).slice(8)
+				expect([...asked].sort()).toEqual([ada, ...crowd].sort())
+			}),
+		))
+
+	it("does nothing when LiveKit is not configured", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorldWith({ liveKit: false })
+				const lobby = yield* makeChannel(objects, org, "public", "lobby", ada)
+				ok(yield* beat(lobby, abe, { clientId: "abe-tab" }))
+
+				yield* leaveOrg(org, abe)
+				expect(sessionsOf(lobby)).toEqual([])
+				expect(objects.liveKitRequests).toEqual([])
+				// Delivered as a no-op: nothing waits for keys that may never come.
+				expect(pendingRemovals(lobby.object)).toEqual([])
+			}),
+		))
+
 	it("a Connect guest mount shows its host channel's call, until the guest leaves", () =>
 		run(
 			Effect.gen(function* () {
@@ -404,6 +640,10 @@ describe("voice call presence", () => {
 				expect(participantsOf(b, guestChannelId)).toEqual([])
 				// And Bea, no longer a reader of the host channel, is out of its call.
 				expect(participantsOf(a, host.id)).toEqual([])
+				// Out of its room too: the host's, which she joined through her org's mount. The
+				// mount has no room of its own.
+				expect(removedFrom(objects, host.id)).toEqual([bea])
+				expect(removedFrom(objects, guestChannelId)).toEqual([])
 				// Nothing the host sent on the way out was refused: no delivery is left dead.
 				for (const object of [a.object, b.object, host.object]) {
 					expect(
