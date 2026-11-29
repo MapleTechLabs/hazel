@@ -23,15 +23,20 @@
 				if (/^\/(sign-in|sign-up|auth|join|invite)(\/|$)/.test(path)) return
 				var api = "%VITE_BACKEND_URL%"
 				if (api === "" || api.charAt(0) === "%") api = "http://localhost:3003"
+				var controller = typeof AbortController === "function" ? new AbortController() : null
 				window.__hazelEarlyToken = {
 					response: fetch(api + "/auth/token", {
 						method: "POST",
 						credentials: "include",
 						headers: { "x-effect-auth-csrf": "1" },
+						signal: controller ? controller.signal : undefined,
 					}).catch(function () {
 						return null
 					}),
 					startedAtMs: Date.now(),
+					abort: function () {
+						if (controller) controller.abort()
+					},
 				}
 				var query = []
 				var channel = /^\/[^/]+\/chat\/([0-9a-f-]{36})(\/|$)/i.exec(path)

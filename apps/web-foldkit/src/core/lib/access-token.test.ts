@@ -53,6 +53,25 @@ describe("session token exchange", () => {
 		expect(await getAccessToken()).toBe("new")
 	})
 
+	it("aborts an early exchange that never answers and asks again", async () => {
+		vi.useFakeTimers()
+		const abort = vi.fn()
+		window.__hazelEarlyToken = {
+			response: new Promise<Response | null>(() => {}),
+			startedAtMs: Date.now(),
+			abort,
+		}
+		const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+			Response.json({ token: "after-early", expiresIn: 300 }),
+		)
+		vi.stubGlobal("fetch", fetch)
+		const token = getAccessToken()
+		await vi.runAllTimersAsync()
+		expect(await token).toBe("after-early")
+		expect(abort).toHaveBeenCalledTimes(1)
+		expect(fetch).toHaveBeenCalledTimes(1)
+	})
+
 	it("aborts an exchange that never answers and asks again", async () => {
 		vi.useFakeTimers()
 		const signals: Array<AbortSignal | null | undefined> = []

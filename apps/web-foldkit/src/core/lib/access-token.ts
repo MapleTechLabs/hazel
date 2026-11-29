@@ -55,6 +55,8 @@ const backendUrl = apiUrl
 interface EarlyToken {
 	readonly response: Promise<Response | null>
 	readonly startedAtMs: number
+	/** Aborts the early request (absent from a page cached before it existed). */
+	readonly abort?: () => void
 }
 
 declare global {
@@ -70,13 +72,16 @@ const EARLY_TOKEN_MAX_AGE_MS = 30_000
  * The early exchange's response, taken once. Only a token is reused: a refused or failed early
  * exchange is asked again here, so it never reports a session that ended in between.
  */
-const takeEarlyToken = (): Promise<Response | null> => {
+const takeEarlyToken: Effect.Effect<Response | null> = Effect.suspend(() => {
 	const early = typeof window === "undefined" ? undefined : window.__hazelEarlyToken
-	if (early === undefined) return Promise.resolve(null)
+	if (early === undefined) return Effect.succeed(null)
 	window.__hazelEarlyToken = undefined
-	if (Date.now() - early.startedAtMs > EARLY_TOKEN_MAX_AGE_MS) return Promise.resolve(null)
-	return early.response.then((response) => (response?.ok ? response : null))
-}
+	if (Date.now() - early.startedAtMs > EARLY_TOKEN_MAX_AGE_MS) return Effect.succeed(null)
+	return Effect.promise(() => early.response.then((response) => (response?.ok ? response : null))).pipe(
+		// An attempt that timed out waiting on it takes the request down with it.
+		Effect.onInterrupt(() => Effect.sync(() => early.abort?.())),
+	)
+})
 
 /** Attempts per exchange: a network error or 5xx right after sign-in is usually momentary. */
 const EXCHANGE_ATTEMPTS = 3
@@ -93,7 +98,7 @@ const unreachable = (cause: unknown) => new TokenExchangeError({ reason: "Unreac
 /** A token, or `null` when the API answered and there is no session (or sign-out superseded this exchange). */
 const exchangeOnce = (startedGeneration: number): Effect.Effect<string | null, TokenExchangeError> =>
 	Effect.gen(function* () {
-		const early = yield* Effect.promise(takeEarlyToken)
+		const early = yield* takeEarlyToken
 		const authorization = yield* sessionAuthorizationEffect.pipe(Effect.mapError(unreachable))
 		const response =
 			early ??
