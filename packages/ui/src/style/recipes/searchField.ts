@@ -3,7 +3,8 @@ import type { FieldWidth } from "../schema.ts"
 
 /**
  * `searchField` (`search-field.styles.ts`): a leading search icon in the field's fill; while empty,
- * a `shortcut` key cap at its end (the kit's `kbd`, `pk0-search-hint`).
+ * a `shortcut` key cap at its end (the kit's `kbd`, `pk0-search-hint`). The focus edge and halo on
+ * the field are the renderer's (`controls/styles.ts`), as the text field's.
  */
 export const searchField = defineRecipe<{ readonly width: FieldWidth }, never, "icon" | "input" | "shortcut">(
 	{

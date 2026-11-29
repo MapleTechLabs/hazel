@@ -82,13 +82,13 @@ export const SettleOnToggle = Mount.makeStream("SettleOnToggle", { args: {} }, (
 export const SIDEBAR_GAP_CLASS = twMerge([
 	"w-(--sidebar-width) group-data-[collapsible=hidden]:w-0",
 	"group-data-[side=right]:rotate-180",
-	"relative h-svh bg-transparent group-data-settled:transition-[width] group-data-settled:duration-200 group-data-settled:ease-linear",
+	"relative h-svh bg-transparent group-data-settled:transition-[width] group-data-settled:duration-200 group-data-settled:ease-out",
 	"group-data-[collapsible=dock]:w-(--sidebar-width-dock)",
 ])
 export const SIDEBAR_CONTAINER_CLASS = twJoin(
 	"fixed inset-y-0 z-10 hidden w-(--sidebar-width) bg-sidebar",
 	"not-has-data-[slot=sidebar-footer]:pb-2",
-	"group-data-settled:transition-[left,right,width] group-data-settled:duration-200 group-data-settled:ease-linear",
+	"group-data-settled:transition-[left,right,width] group-data-settled:duration-200 group-data-settled:ease-out",
 	"md:flex",
 )
 
@@ -147,7 +147,8 @@ const itemClass = linkClassName({
 	className: twMerge([
 		"cursor-default",
 		"w-full min-w-0 items-center rounded-lg text-left font-normal text-base/6 text-fg-3",
-		"group/sidebar-item relative col-span-full overflow-hidden focus-visible:outline-hidden",
+		// Not clipped: the link's focus ring draws outside the tile.
+		"group/sidebar-item relative col-span-full",
 		"**:data-[slot=menu-trigger]:rounded-none **:data-[slot=menu-trigger]:focus-visible:outline-0 **:data-[slot=menu-trigger]:focus-visible:ring-0 **:data-[slot=menu-trigger]:focus-visible:ring-offset-0 **:data-[slot=menu-trigger]:focus-visible:text-fg **:data-[slot=menu-trigger]:data-pressed:text-fg **:data-[slot=menu-trigger]:hover:text-fg has-[[data-slot=menu-trigger]:focus-visible]:bg-wash has-[[data-slot=menu-trigger][data-pressed]]:bg-wash",
 		"**:data-[slot=menu-trigger]:absolute **:data-[slot=menu-trigger]:right-0 **:data-[slot=menu-trigger]:flex **:data-[slot=menu-trigger]:h-full **:data-[slot=menu-trigger]:w-auto **:data-[slot=menu-trigger]:items-center **:data-[slot=menu-trigger]:justify-end **:data-[slot=menu-trigger]:px-2.5 **:data-[slot=menu-trigger]:opacity-0 **:data-[slot=menu-trigger]:data-pressed:opacity-100 **:data-[slot=menu-trigger]:has-data-focus:opacity-100 **:data-[slot=menu-trigger]:focus-visible:opacity-100 hover:**:data-[slot=menu-trigger]:opacity-100",
 		"**:data-[slot=icon]:size-5 **:data-[slot=icon]:shrink-0 **:data-[slot=icon]:text-fg-2 sm:**:data-[slot=icon]:size-4",
@@ -165,7 +166,8 @@ const linkClass = (isActive: boolean) =>
 	linkClassName({
 		hasHref: true,
 		className: twMerge(
-			"col-span-full min-w-0 shrink-0 items-center p-2 focus:outline-hidden",
+			// Rounded as the tile is, so the focus ring and the current item's fill follow it.
+			"col-span-full min-w-0 shrink-0 items-center rounded-lg p-2",
 			"grid grid-cols-[auto_1fr_1.5rem_0.5rem_auto] supports-[grid-template-columns:subgrid]:grid-cols-subgrid",
 			isActive ? NAV_ACTIVE : undefined,
 		),
@@ -202,28 +204,21 @@ const navItem = <M>(
 ) => {
 	if (!isAvailable(id)) return null
 	const page = destination(id)
-	return h.span
-		.attrs({
-			"data-slot": "sidebar-item",
-			class: itemClass,
-			"aria-label": ariaLabel ?? page.label,
-			tabindex: "0",
-			role: "link",
-			"data-react-aria-pressable": "true",
-		})
-		.children(
-			h.a
-				.attrs({
-					"data-status": isActive ? "active" : undefined,
-					class: linkClass(isActive),
-					href: destinationHref(id, orgSlug),
-					tabindex: "0",
-					"data-react-aria-pressable": "true",
-					"aria-current": isActive ? "page" : undefined,
-					"data-current": isActive ? "true" : undefined,
-				})
-				.children((glyph as never) ?? icon(h, page.icon, "size-5")),
-		)
+	// The link is the one tab stop, and carries the name: its only content is the icon.
+	return h.span.attrs({ "data-slot": "sidebar-item", class: itemClass }).children(
+		h.a
+			.attrs({
+				"data-status": isActive ? "active" : undefined,
+				class: linkClass(isActive),
+				href: destinationHref(id, orgSlug),
+				"aria-label": ariaLabel ?? page.label,
+				tabindex: "0",
+				"data-react-aria-pressable": "true",
+				"aria-current": isActive ? "page" : undefined,
+				"data-current": isActive ? "true" : undefined,
+			})
+			.children((glyph as never) ?? icon(h, page.icon, "size-5")),
+	)
 }
 
 /** `NavSidebar`; `assistantToggle` is the AI panel's button (`assistant.ts`). */
@@ -256,6 +251,7 @@ export const navRail = <M>(h: H<M>, inputs: RailInputs, assistantToggle: unknown
 								className: "flex items-center justify-center",
 							}),
 							href: hrefOf(AppRoute.Root()),
+							"aria-label": "Hazel home",
 							tabindex: "0",
 							"data-react-aria-pressable": "true",
 						})
@@ -368,7 +364,7 @@ export const tabBar = <M>(h: H<M>, inputs: RailInputs, onSearch: M) => {
 				...nativeItemAttrs({ id: label, symbol, isSelected: isActive, badge: badge?.count }),
 				class: twMerge(
 					NAV_ITEM,
-					isActive ? "bg-primary-subtle/60 text-primary" : "text-muted-fg",
+					isActive ? "bg-primary-subtle/60 text-primary-subtle-fg" : "text-muted-fg",
 					isActive && "active",
 				),
 				href,
@@ -472,7 +468,7 @@ export const topBar = <M>(h: H<M>, bar: MobileTopBar, onMenu: M) => {
 		const link = h.a.key(`back:${href}`).attrs({
 			href,
 			"aria-label": "Back to Chats",
-			class: "-ml-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-primary transition-opacity duration-100 active:opacity-60 md:hidden",
+			class: "-ml-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-primary-subtle-fg transition-opacity duration-100 active:opacity-60 md:hidden",
 		})
 		// Only a shell with the swipe (installed before the app starts) gets the Mount.
 		return (systemUi() === undefined ? link : link.onMount(SwipeBack({ href }))).children(

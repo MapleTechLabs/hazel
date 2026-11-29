@@ -4,7 +4,9 @@ import { defineRecipe } from "../recipe.ts"
  * `hz:richText` (`chat/markdown/markdown-view.ts`): each paragraph and list item is a `line` holding
  * its runs; a mention is the kit's chip (`bg-primary/10 text-primary font-medium rounded px-1`),
  * inline code a muted chip, a code block a `bg-muted rounded-lg p-4` well, a quote an indented,
- * muted block. Italic, strike and monospace come from the semantic elements the renderer uses.
+ * muted block. Weights and chip metrics are the message body's (`chat/styles.ts`), so the same
+ * markdown reads the same in both. Italic and strike come from the semantic elements the renderer
+ * uses; the link's underline and the quote's bar are its too.
  * A code block's corner holds its language (the `info` pill badge) and a copy chip (`bg-fg/10
  * p-1.5`, the glyph `size-3.5`); the renderer places them and shows the chip on hover.
  */
@@ -54,8 +56,8 @@ export const richText = defineRecipe<
 				transition: "fast",
 			},
 			link: { color: "accent-fg", transition: "fast" },
-			code: { paddingX: "1", radius: "sm", background: "muted", text: "code" },
-			strong: { strong: true },
+			code: { paddingX: "1", paddingY: "0.5", radius: "sm", background: "muted", text: "code" },
+			strong: { weight: "bold" },
 			codeFrame: { layout: "column" },
 			codeTools: { layout: "row", align: "center", gap: "2" },
 			codeLanguage: {
@@ -80,11 +82,18 @@ export const richText = defineRecipe<
 				radius: "sm",
 				background: "fg-tint",
 				opacity: 0,
-				transition: "normal",
+				transition: "fast",
 			},
 			codeCopyIcon: { size: "3.5" },
 			codeBlock: { paddingX: "4", paddingY: "4", radius: "lg", background: "muted", text: "code" },
 			quote: { paddingStart: "4", color: "fg-2" },
+		},
+		// Pressed as hovered: a touch has no hover.
+		partStates: {
+			mention: {
+				hover: { root: { background: "primary-tint-hover" } },
+				pressed: { root: { background: "primary-tint-hover" } },
+			},
 		},
 	},
 	options: {},

@@ -25,28 +25,40 @@ const onPhone = (path: string) => shellSignedIn(path, owner, { isMobile: true })
 const navItem = (name: string) => HtmlLocator.role("link", { name })
 const tabs = HtmlLocator.role("navigation", { name: "Tabs" })
 const inTabs = (locator: Locator.Locator) => Locator.inside(tabs, locator)
-// A rail item is a `role="link"` around the anchor that carries `aria-current`.
-const currentIn = (name: string) => Locator.inside(navItem(name), Locator.attr("aria-current", "page"))
 
 describe("nav rail", () => {
 	test("marks the section of the current route", () => {
 		frame(shellSignedIn("/hazel/settings/team"))
+			.expect(navItem("Settings"))
+			.toHaveAttribute("aria-current", "page")
 			.expect(navItem("Chat"))
-			.toExist()
-			.expect(currentIn("Settings"))
-			.toExist()
-			.expect(currentIn("Chat"))
-			.toBeAbsent()
-			.expect(currentIn("Home"))
-			.toBeAbsent()
+			.toHaveAttribute("aria-current", false)
+			.expect(navItem("Home"))
+			.toHaveAttribute("aria-current", false)
 	})
 
 	test("an account settings page is in Settings too", () => {
 		frame(shellSignedIn("/hazel/my-settings/keybinds"))
-			.expect(currentIn("Settings"))
-			.toExist()
-			.expect(currentIn("Chat"))
-			.toBeAbsent()
+			.expect(navItem("Settings"))
+			.toHaveAttribute("aria-current", "page")
+			.expect(navItem("Chat"))
+			.toHaveAttribute("aria-current", false)
+	})
+
+	// One tab stop per destination: the anchor is the link and carries the name, its tile is not one.
+	test("each destination is one named link, and the logo says where it goes", () => {
+		const tiles = Locator.attr("data-slot", "sidebar-item")
+		frame(shellSignedIn("/hazel/chat"))
+			.expect(navItem("Chat"))
+			.toHaveAttribute("href", "/hazel/chat")
+			.expect(tiles)
+			.toHaveCount(5)
+			.expect(
+				Locator.inside(Locator.attr("data-slot", "sidebar-section-inner"), HtmlLocator.role("link")),
+			)
+			.toHaveCount(5)
+			.expect(navItem("Hazel home"))
+			.toHaveAttribute("href", "/")
 	})
 })
 

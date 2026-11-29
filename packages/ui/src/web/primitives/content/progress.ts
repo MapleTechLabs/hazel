@@ -72,6 +72,8 @@ export const primitive = definePrimitive("progress", ({ document, tag, outer }) 
 			node.removeAttribute("aria-valuenow")
 			if (spinning) return
 			fill.style.transition = "none"
+			// Also where Reduce Motion rests: the loop has no fill mode, so its one instant pass leaves
+			// this segment at the track's start, a visible bar.
 			fill.style.width = "40%"
 			return
 		}

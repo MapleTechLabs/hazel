@@ -129,6 +129,6 @@ export const reorderCss = (scope: string, axis: "vertical" | "horizontal" = "ver
 ${scope} > [draggable="true"] { cursor: grab; }
 ${scope} > [data-dragging] { opacity: 0.5; }
 ${scope} > [data-drop-before] { box-shadow: ${before} 0 0 var(--hz-color-ring); }
-${scope}[data-drop-end] > [draggable="true"]:last-of-type { box-shadow: ${after} 0 0 var(--hz-color-ring); }
+${scope}[data-drop-end] > :nth-last-child(1 of [draggable="true"]) { box-shadow: ${after} 0 0 var(--hz-color-ring); }
 `
 }

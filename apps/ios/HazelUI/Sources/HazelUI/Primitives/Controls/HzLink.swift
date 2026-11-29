@@ -1,7 +1,8 @@
 import SwiftUI
 
-// Owned by lane S2. `hz:link`: link-styled text. A press the view handles goes to the Model (only the
-// Model navigates, as on the web); with no `press` handler an `href` opens with the system.
+// Owned by lane S2. `hz:link`: link-styled text in its `tone` (`accent`, `inline`, `muted`). A press
+// the view handles goes to the Model (only the Model navigates, as on the web); with no `press`
+// handler an `href` opens with the system.
 struct HzLink: View {
     let tree: Tree
     let node: Node
@@ -11,7 +12,9 @@ struct HzLink: View {
 
     var body: some View {
         let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
-        let control = HazelTheme.Recipes.link.style(part: "control", states: hovering ? [.hover] : [], sizeClass: sizeClass)
+        let tone = node.string("tone")
+        let control = HazelTheme.Recipes.link.style(
+            part: "control", options: tone.map { ["tone": $0] } ?? [:], states: hovering ? [.hover] : [], sizeClass: sizeClass)
         let href = node.string("href")
         Button {
             if tree.handles(node.id, "press") {
@@ -20,7 +23,8 @@ struct HzLink: View {
                 openURL(url)
             }
         } label: {
-            Text(node.string("label") ?? "").hzText(control, sizeClass)
+            // An `inline` link has its sentence's ink: the underline is what says it is one (the web's).
+            Text(node.string("label") ?? "").underline(tone == "inline").hzText(control, sizeClass)
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }

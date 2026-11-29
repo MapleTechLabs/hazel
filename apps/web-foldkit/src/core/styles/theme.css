@@ -1,16 +1,17 @@
 :root {
-	--color-brand-25: rgb(252 250 255);
-	--color-brand-50: rgb(249 245 255);
-	--color-brand-100: rgb(244 235 255);
-	--color-brand-200: rgb(233 215 254);
-	--color-brand-300: rgb(214 187 251);
-	--color-brand-400: rgb(182 146 246);
-	--color-brand-500: rgb(158 119 237);
-	--color-brand-600: rgb(127 86 217);
-	--color-brand-700: rgb(105 65 198);
-	--color-brand-800: rgb(83 56 158);
-	--color-brand-900: rgb(66 48 125);
-	--color-brand-950: rgb(44 28 95);
+	/* The default brand, #6938EF at 600: the purple scale below. */
+	--color-brand-25: rgb(250 250 255);
+	--color-brand-50: rgb(244 243 255);
+	--color-brand-100: rgb(235 233 254);
+	--color-brand-200: rgb(217 214 254);
+	--color-brand-300: rgb(189 180 254);
+	--color-brand-400: rgb(155 138 251);
+	--color-brand-500: rgb(122 90 248);
+	--color-brand-600: rgb(105 56 239);
+	--color-brand-700: rgb(89 37 220);
+	--color-brand-800: rgb(74 31 184);
+	--color-brand-900: rgb(62 28 150);
+	--color-brand-950: rgb(39 17 95);
 
 	--color-error-25: rgb(255 251 250);
 	--color-error-50: rgb(254 243 242);
@@ -446,7 +447,8 @@
 	--chart-net: var(--fg);
 
 	--severity-high: var(--danger-subtle-fg);
-	--severity-medium: var(--warning-subtle-fg);
+	/* The mark's amber, not the text ink (amber-800 draws brown bars). */
+	--severity-medium: var(--color-amber-600);
 	--severity-low: var(--muted-fg);
 	--severity-off: var(--secondary);
 
@@ -466,10 +468,12 @@
 	--chart-expansion: rgb(46 144 250);
 	--chart-contraction: rgb(201 133 0);
 	--chart-churn: rgb(217 45 32);
-	--chart-neutral: oklch(0.442 0.017 285.786);
+	--chart-neutral: oklch(0.552 0.016 285.938);
 	--chart-series-1: rgb(105 56 239);
 	--chart-series-2: rgb(155 138 251);
 	--chart-series-3: rgb(217 214 254);
+
+	--severity-medium: var(--warning-subtle-fg);
 
 	--view-gray: oklch(0.6 0.016 285.9);
 	--view-red: var(--color-error-400);

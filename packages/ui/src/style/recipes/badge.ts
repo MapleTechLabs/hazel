@@ -29,7 +29,6 @@ export const badge = defineRecipe<
 			strong: true,
 			numeric: true,
 			radius: "sm",
-			transition: "normal",
 		},
 		parts: {
 			icon: { shrink: false },

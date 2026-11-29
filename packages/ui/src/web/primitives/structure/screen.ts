@@ -3,7 +3,7 @@
 // (`crumb {index}`), a subtitle, `meta` badges after the title, and `centered` with its `aside`.
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"
-import { ensureSheet, fire, isPlainClick, listens, textOf } from "../list/runtime.ts"
+import { ensureSheet, fire, hitArea, isPlainClick, listens, textOf } from "../list/runtime.ts"
 
 interface Crumb {
 	readonly label: string
@@ -54,7 +54,7 @@ ${HEADER} > [data-hz-part="crumbs"] { grid-area: crumbs; margin-bottom: var(--hz
 ${HEADER} > [data-hz-part="subtitle"] { grid-area: subtitle; margin-top: var(--hz-space-0_5); }
 ${HEADER} > [data-hz-part="crumbs"][hidden], ${HEADER} > [data-hz-part="subtitle"]:empty, ${HEADER} > [data-hz-part="metaRoom"][hidden] { display: none; }
 ${HEADER} > [data-hz-part="crumbs"] > [data-hz-part="crumb"] { color: inherit; text-decoration: none; min-width: 0; }
-${HEADER} > [data-hz-part="crumbs"] > a[data-hz-part="crumb"]:hover { color: var(--hz-color-fg); }
+@media (hover: hover) { ${HEADER} > [data-hz-part="crumbs"] > a[data-hz-part="crumb"]:hover { color: var(--hz-color-fg); } }
 ${HEADER} > [data-hz-part="crumbs"] > a[data-hz-part="crumb"]:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: 1px; }
 ${HEADER} > [data-hz-part="crumbs"] > [aria-current="page"] { color: var(--hz-color-fg); font-weight: var(--hz-weight-strong); }
 ${HEADER} > [data-hz-part="crumbs"] > [data-hz-part="crumbSeparator"] > svg { display: block; width: 100%; height: 100%; }
@@ -189,9 +189,11 @@ ${CONTENT} > [data-hz-slot="toolbar"] > [data-hz="icon"] {
 	width: var(--hz-space-5); height: var(--hz-space-5); color: var(--hz-color-fg-3);
 }
 ${ROOT} > [data-hz-part="header"] > [data-hz-part="back"] > svg { display: block; width: 100%; height: 100%; transform: scaleX(-1); }
-${ROOT} > [data-hz-part="header"] > [data-hz-part="back"]:is(:hover, :active) {
-	background: var(--hz-color-wash); color: var(--hz-color-fg);
+${ROOT} > [data-hz-part="header"] > [data-hz-part="back"]:active { background: var(--hz-color-wash); color: var(--hz-color-fg); }
+@media (hover: hover) {
+	${ROOT} > [data-hz-part="header"] > [data-hz-part="back"]:hover { background: var(--hz-color-wash); color: var(--hz-color-fg); }
 }
+${hitArea(`${ROOT} > [data-hz-part="header"] > [data-hz-part="back"]`)}
 ${ROOT} > [data-hz-part="header"] > [data-hz-part="back"]:focus-visible {
 	outline: 2px solid var(--hz-color-ring); outline-offset: -2px;
 }
@@ -212,6 +214,8 @@ ${flowCss}
 ${floatingCss}
 `
 
+let counter = 0
+
 export const primitive = definePrimitive("screen", ({ document, tag, outer }) => {
 	ensureSheet(document, "screen", css)
 	const node = outer("main")
@@ -225,6 +229,8 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 	crumbs.setAttribute("aria-label", "Breadcrumb")
 	crumbs.hidden = true
 	const title = part(document, "h1", "title")
+	// A page shows several screens (the shell's, a pane's, a tab's), each a `main`: its title names it.
+	title.id = `hz-screen-title-${++counter}`
 	const titleIcon = part(document, "span", "titleIcon")
 	titleIcon.setAttribute("aria-hidden", "true")
 	titleIcon.hidden = true
@@ -331,6 +337,8 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 			if (name === "title") {
 				titleText.textContent = textOf(value)
 				flag(node, "titled", textOf(value) !== "")
+				if (textOf(value) === "") node.removeAttribute("aria-labelledby")
+				else node.setAttribute("aria-labelledby", title.id)
 			} else if (name === "flow") flag(node, "flow", value)
 			else if (name === "titleIcon") {
 				titleIcon.hidden = typeof value !== "string"

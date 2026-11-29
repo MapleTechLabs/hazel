@@ -28,7 +28,9 @@ final class FallbackPage: NSObject, WKScriptMessageHandler, Identifiable {
         configuration.userContentController.add(WeakMessages(self), name: "hazel")
         webView.isInspectable = true
         webView.isOpaque = false
-        webView.backgroundColor = .systemBackground
+        // The theme's page ground until the page draws its own: the system's is pure black in dark.
+        let ground = HazelTheme.Colors.bg
+        webView.backgroundColor = UIColor { $0.userInterfaceStyle == .dark ? ground.dark.uiColor : ground.light.uiColor }
         webView.navigationDelegate = navigation
         webView.uiDelegate = navigation
         host.webView = webView

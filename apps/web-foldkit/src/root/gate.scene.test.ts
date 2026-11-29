@@ -28,11 +28,17 @@ const tryAgain = HtmlLocator.role("button", { name: "Try again" })
 const [signedIn, user, organization, member] = sessionMessages()
 
 describe("session states", () => {
-	test("an unknown path renders the not-found screen without the shell", () => {
+	test("an unknown path renders the not-found screen without the shell: the path, and a way back", () => {
 		gate(shellBoot("/hazel/settings/team/nope/deeper"))
-			.expect(Locator.text("Not found: /hazel/settings/team/nope/deeper"))
+			.expect(Locator.text("Page not found"))
 			.toExist()
+			.expect(Locator.text("/hazel/settings/team/nope/deeper"))
+			.toExist()
+			.expect(HtmlLocator.role("link", { name: "Go to your workspace" }))
+			.toHaveAttribute("href", "/")
 			.expect(loader)
+			.toBeAbsent()
+			.expect(settingsNav)
 			.toBeAbsent()
 	})
 

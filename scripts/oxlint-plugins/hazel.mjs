@@ -2,8 +2,8 @@
  * Parity rules for shared `hazel` screens (`docs/hazel-ui.md`, "Rules"; contract C1). The vocabulary
  * types close the escape hatches where they can; these rules close the rest at lint time:
  *
- * - `no-raw-escape` (shared screens): no `attr`/`attrs`/`prop`/`el`, no `Html`, Foldkit or a host's
- *   own modules, no style tokens, and no extension or composite defined outside `packages/ui`.
+ * - `no-raw-escape` (shared screens): no `attr`/`attrs`/`prop`/`el`, no `Html` or a host's own
+ *   modules, no style tokens, and no extension or composite defined outside `packages/ui`.
  * - `custom-cap` (`packages/ui/src/custom/`): the number of governed `h.custom` composites stays at or
  *   under the cap in `.oxlintrc.json`. Only the user raises it.
  */

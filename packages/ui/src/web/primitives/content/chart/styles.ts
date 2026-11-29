@@ -42,6 +42,8 @@ const css = `
 	min-width: 0;
 }
 [data-hz="chart"]:is([data-kind="bar"], [data-kind="stackedBar"]) { --hz-chart-height: calc(var(--hz-space-14) * 4); }
+/* No legend above: room for the top y tick, which is centred on the plot's top edge. */
+[data-hz="chart"]:not([data-legend]):not(${SMALL}) { padding-top: var(--hz-space-2); }
 /* small h-32, medium h-44 (billing's MRR), large h-72. */
 [data-hz="chart"][data-size="small"] { --hz-chart-height: calc(var(--hz-space-16) * 2); }
 [data-hz="chart"][data-size="medium"] { --hz-chart-height: calc(var(--hz-space-11) * 4); }
@@ -64,18 +66,22 @@ const css = `
 [data-hz="chart"] > [data-hz-part="axis"] { position: relative; }
 [data-hz="chart"] > [data-hz-part="axis"][data-axis="y"] { grid-area: y; }
 [data-hz="chart"] > [data-hz-part="axis"][data-axis="x"] { grid-area: x; height: var(--hz-space-6); }
-[data-hz="chart"] > [data-hz-part="axis"][data-axis="end"] { grid-area: end; width: var(--hz-space-24); }
+[data-hz="chart"] > [data-hz-part="axis"][data-axis="end"] { grid-area: end; width: calc(var(--hz-space-16) * 2); }
 [data-hz="chart"] > [data-hz-part="axis"][data-axis="end"]:empty { display: none; }
 [data-hz="chart"] [data-hz-part="tick"] { position: absolute; white-space: nowrap; }
 [data-hz="chart"] [data-axis="y"] > [data-hz-part="tick"] { right: var(--hz-space-2); translate: 0 -50%; }
-[data-hz="chart"] [data-axis="end"] > [data-hz-part="tick"] { left: var(--hz-space-2); translate: 0 -50%; }
-[data-hz="chart"] [data-axis="end"] [data-hz-part="tickValue"] { color: var(--hz-color-fg); }
+/* An end label fills its column: a long name gives way with an ellipsis, the number never does. */
+[data-hz="chart"] [data-axis="end"] > [data-hz-part="tick"] {
+	left: var(--hz-space-2); right: 0; display: flex; gap: var(--hz-space-1); translate: 0 -50%;
+}
+[data-hz="chart"] [data-axis="end"] [data-hz-part="tickLabel"] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+[data-hz="chart"] [data-axis="end"] [data-hz-part="tickValue"] { flex: none; color: var(--hz-color-fg); }
 [data-hz="chart"] [data-axis="x"] > [data-hz-part="tick"] { top: var(--hz-space-1_5); translate: -50% 0; }
 [data-hz="chart"] [data-axis="x"] > [data-hz-part="tick"][data-edge="start"] { translate: 0 0; }
 [data-hz="chart"] [data-axis="x"] > [data-hz-part="tick"][data-edge="end"] { translate: -100% 0; }
 [data-hz="chart"] [data-axis="x"] > [data-hz-part="tick"][data-active] { color: var(--hz-color-fg); font-weight: var(--hz-weight-strong); }
 @media (width < 48rem) {
-	/* A phone keeps the first, middle and last dates (and the hovered one), and gives the plot the end labels' room. */
+	/* A phone keeps the first, middle and last of a long axis (and the hovered one), and gives the plot the end labels' room. */
 	[data-hz="chart"] [data-axis="x"] > [data-hz-part="tick"][data-thin]:not([data-active]) { display: none; }
 	[data-hz="chart"] [data-axis="x"] > [data-hz-part="tick"][data-first] { translate: 0 0; }
 	[data-hz="chart"] [data-axis="x"] > [data-hz-part="tick"][data-last] { translate: -100% 0; }
@@ -100,7 +106,7 @@ const css = `
 [data-hz="chart"] [data-hz-part="dot"] {
 	position: absolute; z-index: 2; pointer-events: none; translate: -50% -50%;
 	width: var(--hz-space-2_5); height: var(--hz-space-2_5); border-radius: var(--hz-radius-full);
-	background: var(--hz-chart-tone); box-shadow: 0 0 0 2px var(--hz-color-bg);
+	background: var(--hz-chart-tone); box-shadow: 0 0 0 2px var(--hz-cutout, var(--hz-color-bg));
 }
 [data-hz="chart"] [data-hz-part="dot"][data-net] {
 	width: var(--hz-space-2); height: var(--hz-space-2); background: var(--hz-chart-net); box-shadow: none;

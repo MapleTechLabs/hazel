@@ -24,8 +24,5 @@
 	"kit": {
 		"specimen": "meter-over",
 		"target": "progress"
-	},
-	"pending": {
-		"ios": "S1"
 	}
 }

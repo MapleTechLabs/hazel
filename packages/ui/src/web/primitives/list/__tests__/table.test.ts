@@ -11,6 +11,7 @@ import type { FixtureNode } from "../../../../conformance/schema.ts"
 import { component, HzBuilder, textParents } from "../../../../vocabulary/Hazel.ts"
 import { type TagKey, tagName, tags } from "../../../../vocabulary/spec.ts"
 import * as WebHost from "../../../host.ts"
+import { create } from "../../../primitives.ts"
 
 const Msg = UiSchema.TaggedEnum({ Fired: { event: Schema.String, payload: Schema.String } })
 type Msg = typeof Msg.Type
@@ -213,6 +214,23 @@ describe("lane W8 (table) on the web host", () => {
 			expect(fired()).toEqual(['table sort {"column":"name"}'])
 		}))
 
+	it("re-marks the heads in place when the sort changes, so a focused sort button keeps focus", () => {
+		const table = create(document, tagName("table"))!
+		document.body.replaceChildren(table.outer)
+		table.set("columns", columns as never)
+		table.set("sort", { column: "mrr", direction: "descending" })
+		const [name, mrr] = [...table.outer.querySelectorAll<HTMLElement>('[data-hz-part="sort"]')]
+		name!.focus()
+		table.set("sort", { column: "name", direction: "ascending" })
+		expect(document.activeElement).toBe(name)
+		expect(name!.dataset.sorted).toBe("ascending")
+		expect(name!.closest("th")!.getAttribute("aria-sort")).toBe("ascending")
+		expect(mrr!.hasAttribute("data-sorted")).toBe(false)
+		expect(mrr!.closest("th")!.hasAttribute("aria-sort")).toBe(false)
+		table.set("sort", null)
+		expect(table.outer.querySelector("[aria-sort], [data-sorted]")).toBeNull()
+	})
+
 	it("selects all from the header checkbox, and clears it once every row is selected", () =>
 		mounted(
 			customers([row("acme", "Acme", { selected: true }), row("b", "Beta")]),
@@ -304,6 +322,9 @@ describe("lane W8 (table) on the web host", () => {
 				const heading = rows(dom)[0]!.querySelector('[data-hz-part="heading"]')!
 				expect(heading.textContent).toBe("Stripe")
 				expect(heading.getAttribute("colspan")).toBe("4")
+				// It heads the rows under it, not a column.
+				expect(heading.getAttribute("role")).toBe("rowheader")
+				expect(heading.getAttribute("scope")).toBe("rowgroup")
 				expect(rows(dom)[0]!.getAttribute("tabindex")).toBeNull()
 				expect(grid(dom).getAttribute("aria-busy")).toBe("true")
 				const skeleton = dom.querySelector<HTMLElement>('[data-hz-part="skeleton"]')!
@@ -312,4 +333,25 @@ describe("lane W8 (table) on the web host", () => {
 				expect(skeleton.querySelectorAll('[data-hz-part="skeletonRow"]')).toHaveLength(6)
 			},
 		))
+
+	it("owns a sheet with no always-on actions on touch, and a sticky head in its surface's colour", () => {
+		create(document, tagName("table"))
+		const css = document.head.querySelector('style[data-hz-sheet="table"]')?.textContent ?? ""
+		// Always shown, the actions would hide the last column of every row of a touch table.
+		expect(css).not.toContain("(hover: none)")
+		// Outside a hovering pointer's block, the actions show for focus or `current` alone.
+		const outside = css.replace(/@media \([^)]*\) \{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "")
+		const shows = outside.match(/[^{}]*\{ visibility: visible; \}/g) ?? []
+		expect(shows).toHaveLength(2)
+		for (const rule of shows) expect(rule).toContain(":is(:focus-within, [data-current]) >")
+		// A cell that holds focus is never swapped; the swapped ones stay focusable (clear, not hidden).
+		expect(css).toContain(
+			':not(:has(> [data-hz="tableCell"]:nth-last-child(1 of [data-hz="tableCell"]) :focus))',
+		)
+		expect(css).not.toMatch(/> \* \{ visibility: hidden; \}/)
+		expect(css).toMatch(/> \* \{ opacity: 0; pointer-events: none; \}/)
+		expect(css).toMatch(
+			/\[data-sticky-header\][^{]*\[data-hz-part="head"\] \{[^}]*background-color: var\(--hz-cutout, var\(--hz-color-bg\)\); \}/,
+		)
+	})
 })

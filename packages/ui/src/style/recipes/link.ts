@@ -3,7 +3,9 @@ import type { LinkTone } from "../schema.ts"
 
 /**
  * `link` (`link.styles.ts`): medium weight in the accent ink; the control is an `a` or a `button`.
- * `inline` sits inside a line of text. `muted` is channel settings' way back (`text-muted-fg text-sm hover:text-fg`, a 16px arrow, `gap-2`).
+ * Hover is the renderer's underline (`controls/styles.ts`); only `muted` changes ink. `inline` sits
+ * inside a line of text. `muted` is channel settings' way back (`text-muted-fg text-sm hover:text-fg`,
+ * a 16px arrow, `gap-2`).
  */
 export const link = defineRecipe<{ readonly tone: LinkTone }, never, "control" | "icon">({
 	primitive: "link",
@@ -14,7 +16,6 @@ export const link = defineRecipe<{ readonly tone: LinkTone }, never, "control" |
 			control: { color: "accent-fg", strong: true, transition: "fast" },
 			icon: { size: "4", shrink: false },
 		},
-		states: { hover: { parts: { control: { color: "fg" } } } },
 	},
 	options: {
 		tone: {
@@ -35,6 +36,7 @@ export const link = defineRecipe<{ readonly tone: LinkTone }, never, "control" |
 							text: "label",
 						},
 					},
+					states: { hover: { parts: { control: { color: "fg" } } } },
 				},
 			},
 		},

@@ -59,6 +59,7 @@ struct HtmlRenderView: View {
     let props: HtmlRenderProps
     let send: HazelExtensions.Send
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var page = HtmlRenderPage()
     @State private var expanded = false
 
@@ -68,6 +69,13 @@ struct HtmlRenderView: View {
 
     /// No URL could be had, or the page at it did not load.
     private var failed: Bool { props.failed || page.failed }
+
+    /// The frame's own words (its status, its controls): the theme's muted caption.
+    private func caption(strong: Bool = false) -> HazelTheme.Style {
+        HazelTheme.Recipes.text.style(
+            options: ["role": "caption", "tone": "muted"], flags: strong ? ["strong"] : [],
+            sizeClass: HazelTheme.SizeClass(horizontalSizeClass))
+    }
 
     private var inline: some View {
         // A page that could not load takes only the room its "Unable to load" needs.
@@ -101,7 +109,7 @@ struct HtmlRenderView: View {
                     if tall { control(expanded ? "Show less" : "Show more") { expanded.toggle() } }
                     control("Full screen") { send("fullscreen", .object([:])) }
                 }
-                .padding(.leading, 8)
+                .padding(.leading, HazelTheme.space["2"] ?? 0)
             }
         }
         .padding(.bottom, (HazelTheme.space["2"] ?? 0))
@@ -116,8 +124,7 @@ struct HtmlRenderView: View {
             }
             if failed || !page.loaded {
                 Text(failed ? "Unable to load \(props.title)" : "Loading…")
-                    .font(.footnote)
-                    .foregroundStyle(HazelTheme.Colors.mutedFg.color)
+                    .hzText(caption(), HazelTheme.SizeClass(horizontalSizeClass))
             }
         }
         .frame(maxWidth: .infinity, minHeight: 320, maxHeight: .infinity)
@@ -127,8 +134,7 @@ struct HtmlRenderView: View {
     @ViewBuilder private var status: some View {
         if failed {
             Text("Unable to load \(props.title)")
-                .font(.footnote)
-                .foregroundStyle(HazelTheme.Colors.mutedFg.color)
+                .hzText(caption(), HazelTheme.SizeClass(horizontalSizeClass))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(HazelTheme.Colors.muted.color, in: RoundedRectangle(cornerRadius: (HazelTheme.radius["lg"] ?? 0), style: .continuous))
         } else if !page.loaded {
@@ -141,10 +147,9 @@ struct HtmlRenderView: View {
     private func control(_ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(HazelTheme.Colors.mutedFg.color)
-                .frame(minHeight: 32)
-                .contentShape(Rectangle())
+                .hzText(caption(strong: true), HazelTheme.SizeClass(horizontalSizeClass))
+                .frame(minHeight: HazelTheme.space["8"])
+                .hzHitTarget()
         }
         .buttonStyle(.plain)
     }

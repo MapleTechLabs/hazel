@@ -3,7 +3,7 @@
  * Aria's Calendar) as DOM. A grid of day buttons with one tab stop, arrow, Page and Home/End keys,
  * month and year selects, page buttons, `min`/`max` disabling, and the live announcements. No `primitive` export.
  */
-import { svg } from "../../icons.ts"
+import { glyph, svg } from "../../icons.ts"
 import { part } from "../define.ts"
 
 /** A plain calendar day, `YYYY-MM-DD` (Gregorian, formatted in UTC as the kit does). */
@@ -137,7 +137,15 @@ export const makeCalendar = (config: CalendarConfig) => {
 	month.setAttribute("aria-label", "Month")
 	const year = part(document, "select", "year") as HTMLSelectElement
 	year.setAttribute("aria-label", "Year")
-	pickers.append(month, year)
+	// Each select's chevron (`datePicker.ts` lays it over the select's end); decorative.
+	const chevron = () => {
+		const mark = document.createElement("span")
+		mark.dataset.hzChevron = ""
+		mark.setAttribute("aria-hidden", "true")
+		glyph(mark, "chevron-down")
+		return mark
+	}
+	pickers.append(month, chevron(), year, chevron())
 	const pages = part(document, "div", "pages")
 	const pageButton = (name: "previous" | "next", label: string, icon: "chevron-left" | "chevron-right") => {
 		const button = part(document, "button", name) as HTMLButtonElement

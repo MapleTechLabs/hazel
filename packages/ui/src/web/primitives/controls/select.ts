@@ -3,8 +3,10 @@
  * with it), options under `optgroup`s by `group`. With `searchable` it is today's combo box
  * (`ui/combo-box.ts`): focus stays in a text input, the list below it uses virtual focus
  * (`aria-activedescendant`), typing filters and raises `query`, and the `footer` slot sits under the list.
+ * Tab, or ArrowDown past the last option, moves focus into the footer; ArrowUp or Escape there comes back.
  */
 // Owned by lane A2.
+import { focusElement, tabbables } from "../../focus/focusable.ts"
 import { trackPlacement } from "../../focus/position.ts"
 import {
 	hidePanel,
@@ -91,6 +93,8 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 	const label = part(document, "label", "label") as HTMLLabelElement
 	const caption = part(document, "span", "caption")
 	caption.id = uniqueId("select-label")
+	// No label, no line: an empty caption would still take a row and its gap above the box.
+	caption.hidden = true
 	const control = part(document, "span", "control")
 	const select = part(document, "select", "input") as HTMLSelectElement
 	select.dataset.hzFocus = ""
@@ -234,14 +238,15 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 		if (focused !== undefined && !optionIds.has(focused)) focused = undefined
 		drawFocus()
 	}
-	const drawFocus = () => {
+	/** Draws the one highlighted row; `reveal` scrolls it into view (the keyboard's, not the pointer's). */
+	const drawFocus = (reveal = true) => {
 		for (const row of listbox.querySelectorAll<HTMLElement>("[data-hz-part=option]"))
 			flag(row, "highlighted", row.dataset.value === focused)
 		const id = focused === undefined ? undefined : optionIds.get(focused)
 		if (id === undefined) input.removeAttribute("aria-activedescendant")
 		else {
 			input.setAttribute("aria-activedescendant", id)
-			document.getElementById(id)?.scrollIntoView?.({ block: "nearest" })
+			if (reveal) document.getElementById(id)?.scrollIntoView?.({ block: "nearest" })
 		}
 	}
 	const announce = (text: string) => {
@@ -316,7 +321,15 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 		fire(primitive.events, "query", { text: input.value })
 		show(false, undefined)
 	})
-	input.addEventListener("blur", revert)
+	const inside = (parent: Node, target: EventTarget | null) =>
+		target instanceof Node && parent.contains(target)
+	// Focus may go on into the footer (`Create #name`): the list stays until focus leaves the field.
+	input.addEventListener("blur", (event) => {
+		if (!inside(panel, event.relatedTarget)) revert()
+	})
+	node.addEventListener("focusout", (event) => {
+		if (inside(panel, event.target) && !inside(node, event.relatedTarget)) revert()
+	})
 	input.addEventListener("keydown", (event) => {
 		if (event.isComposing) return
 		const key = event.key
@@ -335,7 +348,27 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 			if (focused === undefined) revert()
 			else choose(focused)
 		} else {
-			focused = step(visible(), focused, key === "ArrowDown" ? 1 : -1)
+			const next = step(visible(), focused, key === "ArrowDown" ? 1 : -1)
+			// Past the last option, ArrowDown goes on into the footer.
+			if (key === "ArrowDown" && next === focused && focusElement(tabbables(content)[0])) {
+				focused = undefined
+				drawFocus()
+				return
+			}
+			focused = next
+			drawFocus()
+		}
+	})
+	// From the footer, ArrowUp goes back to the last option and Escape closes the list; both return
+	// focus to the input.
+	content.addEventListener("keydown", (event) => {
+		if (event.key !== "ArrowUp" && event.key !== "Escape") return
+		event.preventDefault()
+		event.stopPropagation()
+		input.focus({ preventScroll: true })
+		if (event.key === "Escape") revert()
+		else {
+			focused = step(visible(), undefined, -1)
 			drawFocus()
 		}
 	})
@@ -355,13 +388,25 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 		else show(true, value)
 		input.focus({ preventScroll: true })
 	})
+	const rowOf = (target: EventTarget | null) =>
+		target instanceof Element ? target.closest<HTMLElement>("[role=option]") : null
 	listbox.addEventListener("click", (event) => {
-		const row =
-			event.target instanceof Element ? event.target.closest<HTMLElement>("[role=option]") : null
+		const row = rowOf(event.target)
 		if (row?.dataset.value !== undefined) choose(row.dataset.value)
 	})
-	// A press in the footer (`Create #name`) is the screen's; the list closes after it.
+	// One highlight for the keyboard and the pointer: a moving pointer takes it, and the list does not
+	// scroll under it. A still pointer never does, so arrow keys keep theirs while the list scrolls.
+	listbox.addEventListener("pointermove", (event) => {
+		const row = rowOf(event.target)
+		const key = row?.dataset.value
+		if (key === undefined || key === focused || row?.hasAttribute("data-disabled")) return
+		focused = key
+		drawFocus(false)
+	})
+	// A press in the footer (`Create #name`) is the screen's; the list closes after it, and focus that
+	// the keyboard took into the footer goes back to the input.
 	content.addEventListener("click", () => {
+		if (content.contains(document.activeElement)) input.focus({ preventScroll: true })
 		close()
 		input.value = labelOf(value)
 	})
@@ -392,7 +437,9 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 		// The input's own placeholder shows while it is empty; the flag would mute typed text.
 		flag(node, "placeholder", false)
 		input.placeholder = placeholder ?? ""
-		if (document.activeElement !== input) input.value = labelOf(value)
+		// Focus in the open list's footer is still an edit: the typed text stays.
+		const editing = document.activeElement === input || (open && panel.contains(document.activeElement))
+		if (!editing) input.value = labelOf(value)
 		// Options the screen loaded for the typed text (`query`) open the list or redraw it.
 		else if (open || input.value !== labelOf(value)) show(open && showingAll, focused)
 	}
@@ -402,8 +449,10 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 		outer: node,
 		content,
 		set: (name, next) => {
-			if (name === "label") caption.textContent = typeof next === "string" ? next : ""
-			else if (name === "disabled") {
+			if (name === "label") {
+				caption.textContent = typeof next === "string" ? next : ""
+				caption.hidden = typeof next !== "string" || next === ""
+			} else if (name === "disabled") {
 				select.disabled = input.disabled = button.disabled = next === true
 				if (next === true) revert()
 				flag(node, "disabled", next)
@@ -421,6 +470,8 @@ export const primitive = definePrimitive("select", ({ document, tag, outer }) =>
 			}
 		},
 		events: undefined,
+		// A combobox removed with its list open stops following the page.
+		dispose: () => close(),
 	}
 	drawNative()
 	return primitive

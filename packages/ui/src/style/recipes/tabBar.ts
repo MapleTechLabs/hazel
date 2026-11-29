@@ -3,7 +3,8 @@ import type { TabBarStyle } from "../schema.ts"
 
 /**
  * `hz:tabBar`: the selected tab's panel over a bar of tabs, icon above label as on iOS. The bar's top
- * hairline and the badge's place over the icon are the web renderer's (`structure/tabBar.ts`).
+ * hairline, the selected tab's ink and the badge's place over the icon are the web renderer's
+ * (`structure/tabBar.ts`).
  * Phase 4 `page`: in-page tabs over the panel (`components/ui/tabs.styles.ts` horizontal, with
  * `customers/ui/filter-bar.ts`'s counts); the selected tab's colour and underline, the hover and the
  * drop line are the renderer's (per-tab states).
@@ -33,7 +34,8 @@ export const tabBar = defineRecipe<
 				layout: "column",
 				align: "center",
 				justify: "center",
-				gap: "0.5",
+				// The icon over the label: a column's own gap is `rowGap` (`gap` is the row axis's).
+				rowGap: "0.5",
 				grow: true,
 				minHeight: "12",
 				radius: "lg",
@@ -48,11 +50,13 @@ export const tabBar = defineRecipe<
 			tabDot: { layout: "row", align: "center", justify: "center", size: "4", shrink: false },
 			tabDotMark: { size: "2", radius: "full" },
 			tabLabel: { truncate: true },
+			// Round at one digit (`minWidth`), a pill from two.
 			tabBadge: {
 				layout: "row",
 				align: "center",
 				justify: "center",
 				minHeight: "4",
+				minWidth: "4",
 				paddingX: "1",
 				radius: "full",
 				background: "primary",
@@ -97,6 +101,7 @@ export const tabBar = defineRecipe<
 						tabIcon: { size: "4" },
 						tabBadge: {
 							minHeight: "0",
+							minWidth: "0",
 							paddingX: "0",
 							radius: "none",
 							background: "transparent",

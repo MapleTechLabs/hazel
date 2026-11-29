@@ -15,7 +15,8 @@ export const embed = defineRecipe<{}, never, "card" | "cardText" | "title" | "de
 			card: {
 				radius: "lg",
 				borderWidth: "hairline",
-				borderColor: "border",
+				// A wash under an alpha edge: the opaque `border` is no darker than a pinned or highlighted row.
+				borderColor: "separator",
 				background: "wash",
 				color: "fg",
 			},
@@ -25,7 +26,7 @@ export const embed = defineRecipe<{}, never, "card" | "cardText" | "title" | "de
 			description: { color: "fg-3", text: "caption" },
 			site: { color: "accent-fg", text: "micro" },
 		},
-		states: { hover: { parts: { card: { background: "muted" } } } },
+		states: { hover: { parts: { card: { background: "wash-strong" } } } },
 	},
 	options: {},
 })

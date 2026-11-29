@@ -1,7 +1,8 @@
 /**
  * `hz:button`: a native `button` (Enter and Space press it) holding an icon part and a label part, the
  * structure `tokens.css` and the parity gallery (`gallery/hazel.ts`) style. `iconOnly` drops the label
- * part and names the button with `aria-label`; `loading` keeps it focusable but swallows presses.
+ * part and names the button with `aria-label`; `loading` keeps it focusable but swallows presses, and
+ * draws a spinner as its icon: in the icon's place, or with no icon over the label, which keeps its room.
  * `selected` is a toggle's on state (`aria-pressed`); a `chip` is always a toggle, so it says `false` too.
  * `removable` adds a trailing remove mark: a press on it, or Delete or Backspace, raises `remove`.
  * `detail` is a quieter run before the label; `trailingIcon` follows the label.
@@ -9,6 +10,7 @@
 // Owned by lane A2.
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part } from "../define.ts"
+import { spinner } from "../overlays/spinner.ts"
 import { ensureChoiceStyles } from "./choice-styles.ts"
 import { fire } from "./field.ts"
 import { ensureStyles } from "./styles.ts"
@@ -37,6 +39,8 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 	let iconName: string | undefined
 	let iconOnly = false
 	let loading = false
+	// The `icon` part while loading (the recipe sizes and inks it as the icon), built on first use.
+	let busy: HTMLElement | undefined
 	let chip = false
 	let selected = false
 
@@ -48,8 +52,15 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 		found.setAttribute("aria-hidden", "true")
 		return found
 	}
+	const spin = () => {
+		busy ??= spinner(document, "icon")
+		busy.setAttribute("aria-hidden", "true")
+		// With no icon to stand in for it sits over the label (`styles.ts`), so the width holds.
+		flag(busy, "over", iconName === undefined)
+		return busy
+	}
 	const draw = () => {
-		const wanted = iconName === undefined ? undefined : iconOf(iconName)
+		const wanted = loading ? spin() : iconName === undefined ? undefined : iconOf(iconName)
 		icon?.remove()
 		icon = wanted
 		trailing = trailingName === undefined ? undefined : iconOf(trailingName)
@@ -143,6 +154,7 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 				node.removeAttribute("aria-disabled")
 				node.removeAttribute("aria-busy")
 			}
+			draw()
 		}
 	})
 	return primitive

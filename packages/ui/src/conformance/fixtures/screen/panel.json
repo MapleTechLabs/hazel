@@ -11,6 +11,5 @@
 			}
 		]
 	},
-	"aria": [{ "role": "heading", "name": "Summarize #general" }],
-	"pending": { "ios": "S4" }
+	"aria": [{ "role": "heading", "name": "Summarize #general" }]
 }

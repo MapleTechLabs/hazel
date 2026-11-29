@@ -22,7 +22,8 @@ export const attachmentGrid = defineRecipe<
 		root: { layout: "column", rowGap: "2" },
 		parts: {
 			mosaic: { gap: "1" },
-			media: { radius: "lg", background: "muted" },
+			// A wash, so the placeholder reads on a hovered, pinned or highlighted row too.
+			media: { radius: "lg", background: "wash-strong" },
 			files: { layout: "column", rowGap: "2" },
 			file: {
 				layout: "row",

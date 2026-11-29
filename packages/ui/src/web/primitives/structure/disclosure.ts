@@ -3,10 +3,11 @@
 import { glyph, svg } from "../../icons.ts"
 import { loop } from "../../motion.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
-import { ensureSheet, fire, textOf } from "../list/runtime.ts"
+import { ensureSheet, fire, hitArea, textOf } from "../list/runtime.ts"
 
 const ROOT = '[data-hz="disclosure"]'
 const BODY = `${ROOT} > [data-hz-part="body"]`
+const HEADER = `${ROOT} > [data-hz-part="header"]`
 
 // The body is `contents`: the trailing slot ends the header's line, every other child takes a line
 // of its own and is hidden while closed. The chevron turns a quarter when open.
@@ -15,9 +16,13 @@ ${BODY} > [data-hz]:not([data-hz-slot]) { flex: 1 0 100%; min-width: 0; }
 ${ROOT}:not([data-open]) > [data-hz-part="body"] > [data-hz]:not([data-hz-slot]) { display: none; }
 ${BODY} > [data-hz-slot="trailing"] { margin-inline-start: auto; }
 ${BODY} > [data-hz-slot="trailing"]:empty { display: none; }
-${ROOT} > [data-hz-part="header"] { min-width: 0; cursor: pointer; }
-${ROOT} > [data-hz-part="header"]:hover { color: var(--hz-color-fg); }
-${ROOT} > [data-hz-part="header"]:hover > [data-hz-part="chevron"] { opacity: 1; }
+${HEADER} { min-width: 0; cursor: pointer; }
+${HEADER}:active { color: var(--hz-color-fg); }
+${HEADER}:active > [data-hz-part="chevron"] { opacity: 1; }
+@media (hover: hover) {
+	${HEADER}:hover { color: var(--hz-color-fg); }
+	${HEADER}:hover > [data-hz-part="chevron"] { opacity: 1; }
+}
 ${ROOT} > [data-hz-part="header"]:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: 2px; }
 ${ROOT} > [data-hz-part="header"] > [data-hz-part="chevron"] > svg { display: block; width: 100%; height: 100%; }
 ${ROOT} > [data-hz-part="header"] > [data-hz-part="chevron"] { transition-property: transform, opacity; }
@@ -26,7 +31,11 @@ ${ROOT} > [data-hz-part="header"] > [data-hz-part="subtitle"]:empty { display: n
 ${ROOT} > [data-hz-part="header"] > [data-hz-part="icon"]:empty { display: none; }
 /* With a glyph (the thought line), the chevron trails the title. */
 ${ROOT}[data-icon] > [data-hz-part="header"] > [data-hz-part="chevron"] { order: 1; }
-${ROOT}[data-tone="danger"] > [data-hz-part="header"]:hover { color: var(--hz-color-danger); }
+${ROOT}[data-tone="danger"] > [data-hz-part="header"]:active { color: var(--hz-color-danger-subtle-fg); }
+@media (hover: hover) {
+	${ROOT}[data-tone="danger"] > [data-hz-part="header"]:hover { color: var(--hz-color-danger-subtle-fg); }
+}
+${hitArea(HEADER)}
 `
 
 let counter = 0
@@ -70,7 +79,8 @@ export const primitive = definePrimitive("disclosure", ({ document, tag, outer }
 				header.setAttribute("aria-expanded", String(open))
 			} else if (name === "running") {
 				flag(node, "running", value)
-				loop(node, value === true)
+				// The recipe's loop plays on the title.
+				loop(title, value === true)
 				if (value === true) header.setAttribute("aria-busy", "true")
 				else header.removeAttribute("aria-busy")
 			}

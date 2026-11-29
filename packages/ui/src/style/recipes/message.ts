@@ -73,8 +73,10 @@ export const message = defineRecipe<
 				paddingX: "3",
 				radius: "lg",
 				borderWidth: "hairline",
-				borderColor: "border",
-				background: "secondary-band",
+				// A wash, as every fill inside a row: it stacks on the row's hover, pinned and highlighted
+				// fills. Its edge is an alpha one too: the opaque `border` is no darker than a tinted row.
+				borderColor: "separator",
+				background: "wash",
 				text: "label",
 			},
 			failure: { gap: "1.5", color: "danger-subtle-fg", text: "caption" },

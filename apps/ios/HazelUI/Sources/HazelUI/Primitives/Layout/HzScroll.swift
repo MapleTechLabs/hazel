@@ -18,6 +18,7 @@ struct HzScroll: View {
             ViewThatFits(in: row ? .horizontal : .vertical) {
                 content(row, style)
                 ScrollView(row ? .horizontal : .vertical) { content(row, style) }
+                    .scrollDismissesKeyboard(.interactively)
             }
             .hazelCommands(tree, node) { name, args in
                 guard name == .scrollTo else { throw CommandError("scroll does not handle \(name.rawValue)") }

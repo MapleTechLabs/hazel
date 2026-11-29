@@ -208,8 +208,8 @@ export const item = defineRecipe<
 			},
 		},
 	},
-	// A muted channel steps back (`opacity-60` on the label), still pressable.
-	flags: { muted: { parts: { title: { opacity: 0.6 }, leading: { opacity: 0.6 } } } },
+	// A muted channel steps back, still pressable: its label at 75%, the least that keeps it at AA.
+	flags: { muted: { parts: { title: { opacity: 0.75 }, leading: { opacity: 0.6 } } } },
 	states: {
 		// The active channel row (a `sidebarLink`, medium, with `CHANNEL_ACTIVE`): the stronger wash,
 		// faux-medium's stroke, full ink.

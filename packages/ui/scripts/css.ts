@@ -32,7 +32,9 @@ export const colorCss = (expr: ColorExpr): string => {
 	if ("ref" in expr) return colorVar(expr.ref)
 	if ("mix" in expr)
 		return `color-mix(in oklab, ${colorCss(expr.mix[0])} ${expr.mix[1]}%, ${colorCss(expr.mix[2])})`
-	return `color-mix(in oklab, ${colorCss(expr.alpha[0])} ${expr.alpha[1] * 100}%, transparent)`
+	// Rounded: `0.07 * 100` is `7.000000000000001` in floating point.
+	const percent = Math.round(expr.alpha[1] * 1_000_000) / 10_000
+	return `color-mix(in oklab, ${colorCss(expr.alpha[0])} ${percent}%, transparent)`
 }
 
 /** A palette step the host may set at runtime (brand preset, ink tint) reads the host's variable first. */
@@ -247,11 +249,24 @@ const interactionSelector = {
 const isInteraction = (state: State): state is InteractionState =>
 	interactionStates.some((interaction) => interaction === state)
 
-/** The condition a layer adds to the root selector. */
-const stateSelector = (recipe: Recipe, state: State) =>
-	isInteraction(state)
-		? `${interactionSelector[state]}${(recipe.inert ?? []).length === 0 ? "" : `:not(${(recipe.inert ?? []).map((s) => `[data-${kebab(s)}]`).join(", ")})`}`
-		: `[data-${kebab(state)}]`
+/** Hover only where the pointer can hover, so touch never sticks on it. */
+const HOVER_MEDIA = "(hover: hover)"
+
+/**
+ * The condition a layer adds to the root selector. An interaction stops for the recipe's inert states;
+ * hover and pressed also stop for `selected` when the same set of states (`beside`) styles it: their
+ * rule is the later and more specific one, so it would replace the selected look (a chosen chip under
+ * the pointer). A look for selected under the pointer is `selected`'s own nested `hover`.
+ */
+const stateSelector = (recipe: Recipe, state: State, beside: ReadonlyArray<string>) => {
+	if (!isInteraction(state)) return `[data-${kebab(state)}]`
+	const inert: ReadonlyArray<string> = recipe.inert ?? []
+	const keepsSelected =
+		state !== "focusVisible" && beside.includes("selected") && !inert.includes("selected")
+	const stops = keepsSelected ? [...inert, "selected"] : inert
+	const not = stops.length === 0 ? "" : `:not(${stops.map((s) => `[data-${kebab(s)}]`).join(", ")})`
+	return `${interactionSelector[state]}${not}`
+}
 
 const optionSelector = (recipe: Recipe, option: string, value: string) => {
 	const attribute = `data-${kebab(option)}`
@@ -328,7 +343,7 @@ const partStateRules = (
 		return ordered.flatMap(([state, styles]) => {
 			if (styles === undefined) return []
 			const at = `${root}${own}${partStateSelector(state as State)}`
-			const media = state === "hover" ? ["(hover: hover)"] : []
+			const media = state === "hover" ? [HOVER_MEDIA] : []
 			const rules: Rule[] = []
 			if (styles.root !== undefined)
 				rules.push({ media, selector: at, lines: declarations(styles.root, tracked) })
@@ -347,12 +362,16 @@ const partStateRules = (
 		})
 	})
 
-/** A layer's rules: compact, then its `regular` overrides, then its states (interactions last). */
+/**
+ * A layer's rules: compact, then its `regular` overrides, then its states (interactions last). `media`
+ * conditions the layer's own rules only: what it nests (a state, a part's state) carries its own.
+ */
 const layerRules = (
 	tracked: ReadonlySet<string>,
 	recipe: Recipe,
 	root: string,
 	layer: Layer<string, never>,
+	media: ReadonlyArray<string> = [],
 ): ReadonlyArray<Rule> => {
 	const states = Object.entries(layer.states ?? {}) as ReadonlyArray<
 		[State, NonNullable<Layer<string, never>["states"]>[State]]
@@ -361,16 +380,17 @@ const layerRules = (
 		...states.filter(([s]) => !isInteraction(s)),
 		...states.filter(([s]) => isInteraction(s)),
 	]
+	const names = states.map(([s]) => s)
 	return [
-		...partRules(tracked, recipe, root, layer, []),
+		...partRules(tracked, recipe, root, layer, media),
 		...(layer.regular === undefined
 			? []
-			: partRules(tracked, recipe, root, layer.regular, [REGULAR_MEDIA])),
+			: partRules(tracked, recipe, root, layer.regular, [...media, REGULAR_MEDIA])),
 		...(layer.partStates === undefined ? [] : partStateRules(tracked, recipe, root, layer.partStates)),
 		...ordered.flatMap(([state, styles]) => {
 			if (styles === undefined) return []
-			const selector = `${root}${stateSelector(recipe, state)}`
-			const media = state === "hover" ? ["(hover: hover)"] : []
+			const selector = `${root}${stateSelector(recipe, state, names)}`
+			const media = state === "hover" ? [HOVER_MEDIA] : []
 			return [
 				...partRules(tracked, recipe, selector, styles, media),
 				...(styles.regular === undefined
@@ -414,9 +434,11 @@ export const recipeRules = (recipe: Recipe, tracked: ReadonlySet<string>): Reado
 		}),
 		...ordered.flatMap((state) => {
 			const layer = states[state]
-			return layer === undefined
-				? []
-				: layerRules(tracked, recipe, `${root}${stateSelector(recipe, state as State)}`, layer)
+			if (layer === undefined) return []
+			const selector = `${root}${stateSelector(recipe, state as State, ordered)}`
+			// As a layer's own `hover` is: the hover look under the hover media. A press or a part's
+			// state nested in it is not one, and a touch, which holds `:hover` while down, keeps it.
+			return layerRules(tracked, recipe, selector, layer, state === "hover" ? [HOVER_MEDIA] : [])
 		}),
 	]
 }
@@ -467,7 +489,11 @@ const keyframesCss = (name: string, frames: ReadonlyArray<Keyframe>) =>
 		)
 		.join("\n")}\n}`
 
-/** `animation` for a named motion, every value a token. */
+/**
+ * `animation` for a named motion, every value a token. A one-shot holds its poses before and after
+ * (`both`); a loop has no fill, so when Reduce Motion ends it after one instant iteration it rests at
+ * its own pose, not on its last keyframe (a sweep past its track, a typing dot raised).
+ */
 export const motionAnimation = (tokens: Tokens, name: string): string => {
 	const motion = tokens.motion[name]
 	if (motion === undefined) throw new Error(`Unknown motion ${name}`)
@@ -485,7 +511,7 @@ export const motionAnimation = (tokens: Tokens, name: string): string => {
 		`var(--hz-ease-${motion.easing})`,
 		motion.delay === undefined ? "0s" : `var(--hz-duration-${motion.delay})`,
 		motion.repeat === "forever" ? "infinite" : "1",
-		"both",
+		motion.repeat === "forever" ? "none" : "both",
 	].join(" ")
 }
 

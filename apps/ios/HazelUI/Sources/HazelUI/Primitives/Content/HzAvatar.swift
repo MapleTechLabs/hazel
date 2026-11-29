@@ -21,7 +21,7 @@ struct HzAvatar: View {
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let options = node.options(["size", "presence", "mark"])
+        let options = node.options(["size", "presence", "mark", "corners"])
         let name = node[prop: "name"]?.string ?? ""
         let presence = options["presence"] ?? "none"
         let pressable = node.events.contains("press")
@@ -81,7 +81,6 @@ struct AvatarFace: View {
                 Text(initials)
                     .lineLimit(1)
                     .fixedSize()
-                    .tracking(root.tracking(sizeClass))
                     .hzText(root, sizeClass)
             } else {
                 DitherFill(seed: seed, side: side).clipShape(shape)

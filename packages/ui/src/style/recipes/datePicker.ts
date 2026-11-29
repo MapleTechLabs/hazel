@@ -236,6 +236,7 @@ export const datePicker = defineRecipe<
 				day: { size: "9", text: "label", leading: "6" },
 			},
 		},
+		states: { hover: { parts: { field: { background: "field-hover" } } } },
 	},
 	options: {
 		granularity: {
@@ -251,7 +252,7 @@ export const datePicker = defineRecipe<
 		disabled: {
 			parts: {
 				label: { opacity: 0.5 },
-				field: { background: "muted" },
+				field: { background: "muted", color: "muted-fg" },
 				description: { opacity: 0.5 },
 				error: { opacity: 0.5 },
 			},
