@@ -3,7 +3,7 @@
 /**
  * The call view: a tile per person in the call, opened from the panel, a phone's bar, or the
  * channel header's "In call". A tile shows who it is, a ring while they talk, and whether their mic
- * or their sound is off. Another person's tile also sets how loud they play here (0 to 200%) or
+ * or their sound is off. Another person's tile also sets how loud they play here (0 to 100%) or
  * silences them, from its button or a right click; nobody else hears a difference. Alone, your tile
  * is centred over a line on how the others get in.
  *
@@ -59,7 +59,7 @@ const actions: CallActions<VoiceStageMessage> = {
 }
 
 /** The volumes a right click offers, in percent; the slider has every step between. */
-const VOLUME_PRESETS = [50, 100, 150, 200] as const
+const VOLUME_PRESETS = [25, 50, 75, 100] as const
 const VOLUME_STEP = 5
 const MAX_PERCENT = MAX_PEER_VOLUME * 100
 

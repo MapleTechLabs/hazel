@@ -55,8 +55,9 @@ const micPermission = async (): Promise<PermissionStatus | null> => {
 	}
 }
 
-/** Both adapters play through Web Audio, so a speaker is picked on the audio context. */
-const canPickOutput = () => typeof AudioContext !== "undefined" && "setSinkId" in AudioContext.prototype
+/** Both adapters play through media elements, so a speaker is picked on the element. */
+const canPickOutput = () =>
+	typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype
 
 /** The devices now, and again whenever one is plugged in or removed. */
 export const devices: Stream.Stream<VoiceDevices> = Stream.callback<VoiceDevices>((queue) =>

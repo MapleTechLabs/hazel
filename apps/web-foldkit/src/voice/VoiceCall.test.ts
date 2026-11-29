@@ -190,8 +190,8 @@ describe("switching provider", () => {
 			on(M.PressedMute()),
 			sent({ _tag: "SetMuted", muted: true }),
 			heard,
-			on(M.ChangedPeerVolume({ peerId: "grace", volume: 1.5 })),
-			sent({ _tag: "SetPeerVolume", peerId: "grace", volume: 1.5 }),
+			on(M.ChangedPeerVolume({ peerId: "grace", volume: 0.5 })),
+			sent({ _tag: "SetPeerVolume", peerId: "grace", volume: 0.5 }),
 			heard,
 			on(M.PressedSwitchProvider()),
 			issued(FetchVoiceCredentials.make({ session: 2, channelId, provider: "realtimekit" })),
@@ -224,7 +224,7 @@ describe("switching provider", () => {
 					{ _tag: "SetMuted", muted: true },
 					{ _tag: "SetInputDevice", deviceId: null },
 					{ _tag: "SetOutputDevice", deviceId: null },
-					{ _tag: "SetPeerVolume", peerId: "grace", volume: 1.5 },
+					{ _tag: "SetPeerVolume", peerId: "grace", volume: 0.5 },
 					{ _tag: "SetSampling", enabled: false },
 				),
 				cue("joined"),
@@ -390,13 +390,13 @@ describe("the mic and deafen", () => {
 })
 
 describe("a peer's volume", () => {
-	test("is clamped to 0 to 200%, kept by user id, and sent to the session", () => {
+	test("is clamped to 0 to 100%, kept by user id, and sent to the session", () => {
 		const model = run([
 			...connected,
 			on(M.ChangedPeerVolume({ peerId: "grace", volume: 3 })),
-			sent({ _tag: "SetPeerVolume", peerId: "grace", volume: 2 }),
+			sent({ _tag: "SetPeerVolume", peerId: "grace", volume: 1 }),
 		])
-		expect(settingOf(model.peerSettings, "grace")).toEqual({ volume: 2, isMuted: false })
+		expect(settingOf(model.peerSettings, "grace")).toEqual({ volume: 1, isMuted: false })
 		expect(settingOf(model.peerSettings, "linus")).toEqual({ volume: 1, isMuted: false })
 	})
 
@@ -426,8 +426,8 @@ describe("a peer's volume", () => {
 	})
 
 	test("set with no call running, it is kept for the next one and nothing is sent", () => {
-		const model = run([on(M.ChangedPeerVolume({ peerId: "grace", volume: 1.2 })), quiet])
-		expect(settingOf(model.peerSettings, "grace").volume).toBe(1.2)
+		const model = run([on(M.ChangedPeerVolume({ peerId: "grace", volume: 0.6 })), quiet])
+		expect(settingOf(model.peerSettings, "grace").volume).toBe(0.6)
 	})
 })
 

@@ -92,9 +92,12 @@ export const VoiceEvent = Schema.TaggedUnion({
 })
 export type VoiceEvent = typeof VoiceEvent.Type
 
-/** A peer's local volume: 0 is silent, 1 as sent, 2 twice as loud. */
+/**
+ * A peer's local volume: 0 is silent, 1 as sent. No louder: remote audio plays through media
+ * elements (so echo cancellation hears it, `engine.ts`), and an element's volume stops at 1.
+ */
 export const PeerVolume = Schema.Finite
-export const MAX_PEER_VOLUME = 2
+export const MAX_PEER_VOLUME = 1
 
 export const VoiceControl = Schema.TaggedUnion({
 	SetMuted: { muted: Schema.Boolean },

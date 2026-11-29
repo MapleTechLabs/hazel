@@ -533,7 +533,8 @@ describe.runIf(inBrowser)("the call view", () => {
 		script.emit({ _tag: "SampledStats", stats: reading })
 		await press("Volume for Grace Hopper")
 		const slider = document.querySelector("[data-hz=slider] [role=slider]")
-		expect(slider?.getAttribute("aria-valuemax")).toBe("200")
+		// No louder than as sent: remote audio plays through elements, so echo cancellation hears it.
+		expect(slider?.getAttribute("aria-valuemax")).toBe("100")
 		expect(slider?.getAttribute("aria-valuetext")).toBe("100%")
 	})
 

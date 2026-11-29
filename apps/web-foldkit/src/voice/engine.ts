@@ -9,9 +9,11 @@
  * run with the browser's echo cancellation, noise suppression and gain control; RealtimeKit also
  * gets its high-bitrate Opus, which it leaves off by default.
  *
- * Remote audio plays through Web Audio on both, one gain per peer, so a peer's volume goes past
- * 100%: LiveKit mixes it itself (`webAudioMix`), RealtimeKit's core SDK plays nothing on its own, so
- * `makeMixer` does.
+ * Remote audio plays through plain media elements on both, one per peer (LiveKit attaches its own,
+ * RealtimeKit's core SDK plays nothing on its own, so `makeMixer` does). Not Web Audio: Chrome's
+ * echo cancellation only hears what elements play, so audio played through an `AudioContext` comes
+ * back through the speakers into the mic and the others hear themselves. An element's volume stops
+ * at 100%, so a peer's does too (`MAX_PEER_VOLUME`).
  */
 import type { VoiceCredentials } from "@hazel/domain/rpc"
 import { Clock, Context, Effect, Fiber, Layer, Match, Option, Queue, Schema, Stream } from "effect"
@@ -61,40 +63,6 @@ const startVolumes = (start: VoiceStart) =>
  */
 const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown"] as const
 
-/** How long LiveKit's gain takes to reach a level it is given (`setTargetAtTime`, 0.1 s constant). */
-const GAIN_SETTLE_MS = 400
-
-/** The part of an `AudioContext` `holdUntilSettled` reads: its state and its clock. */
-export interface SettleClock {
-	readonly state: AudioContextState
-	readonly currentTime: number
-	addEventListener(type: "statechange", listener: () => void): void
-	removeEventListener(type: "statechange", listener: () => void): void
-}
-
-/**
- * Silences `source` until the context's clock has run `GAIN_SETTLE_MS`: the time LiveKit's gain
- * takes to reach a peer's saved level. The clock stops while the context is suspended (sound held
- * back), so a suspend before or during the wait holds the peer back until the gain had its time.
- */
-export const holdUntilSettled = (context: SettleClock, source: { enabled: boolean }) => {
-	source.enabled = false
-	let settledAt: number | null = null
-	const settle = () => {
-		if (context.state !== "running") return
-		settledAt ??= context.currentTime + GAIN_SETTLE_MS / 1000
-		const remainingMs = (settledAt - context.currentTime) * 1000
-		if (remainingMs > 0) {
-			setTimeout(settle, remainingMs + 20)
-			return
-		}
-		context.removeEventListener("statechange", settle)
-		source.enabled = true
-	}
-	context.addEventListener("statechange", settle)
-	settle()
-}
-
 const qualityOf = (value: unknown): VoiceQuality =>
 	Option.getOrElse(Schema.decodeUnknownOption(VoiceQuality)(value), () => "unknown" as const)
 
@@ -143,17 +111,14 @@ const joinLiveKit = async (
 ): Promise<Adapter> => {
 	const { ConnectionState, RemoteAudioTrack, Room, RoomEvent } = await import("livekit-client")
 	signal.throwIfAborted()
-	// The room's audio context is ours, so whether it runs is ours to read: the room says its sound
-	// plays once its (silent) elements do, though a context the browser holds back plays nothing.
-	const context = new AudioContext({ latencyHint: "interactive" })
 	const room = new Room({
 		adaptiveStream: true,
 		dynacast: true,
 		// An undefined device is the system's, as leaving the key out is.
 		audioCaptureDefaults: { ...AUDIO_PROCESSING, deviceId: start.inputId ?? undefined },
 		audioOutput: { deviceId: start.outputId ?? undefined },
-		// Each remote track through a gain node of that context: volumes past 100%.
-		webAudioMix: { audioContext: context },
+		// Elements, not Web Audio: echo cancellation only hears what elements play (see the top).
+		webAudioMix: false,
 	})
 	// Remote audio plays through elements of our own, off screen; each goes with its track.
 	const players = new Set<HTMLMediaElement>()
@@ -200,16 +165,12 @@ const joinLiveKit = async (
 	// Sound the browser holds back until a gesture starts on the next press or key, and the call is
 	// told meanwhile, so it can show why nobody is heard.
 	let isBlocked = false
-	const unblock = () => {
-		// The context in the gesture itself, where a browser accepts it; the room's elements after.
-		void context.resume().catch(() => undefined)
-		void room.startAudio().catch(() => undefined)
-	}
+	const unblock = () => void room.startAudio().catch(() => undefined)
 	const stopUnblocking = () => {
 		for (const gesture of GESTURES) document.removeEventListener(gesture, unblock)
 	}
 	const watchPlayback = () => {
-		const next = context.state !== "running" || !room.canPlaybackAudio
+		const next = !room.canPlaybackAudio
 		if (next === isBlocked) return
 		isBlocked = next
 		stopUnblocking()
@@ -217,23 +178,15 @@ const joinLiveKit = async (
 		if (isBlocked) for (const gesture of GESTURES) document.addEventListener(gesture, unblock)
 		emit({ _tag: "ChangedPlayback", isBlocked })
 	}
-	context.addEventListener("statechange", watchPlayback)
-
 	room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
 		if (!(track instanceof RemoteAudioTrack)) return
-		const level = levelOf(participant.identity)
-		track.setVolume(level)
+		// Its level before its element: `attach` gives the element that volume, so the first sound is
+		// already at this peer's volume.
+		track.setVolume(levelOf(participant.identity))
 		const element = track.attach()
 		element.hidden = true
 		document.body.appendChild(element)
 		players.add(element)
-		// LiveKit's gain starts at 1 and eases to `level` on the audio context's clock: a peer saved
-		// quieter (or muted) stays silent until it got there, so its first sound is at its volume. The
-		// clock stands still while the context is suspended (sound held back), so the settling time
-		// only starts once it runs.
-		if (level !== 1) {
-			holdUntilSettled(context, track.mediaStreamTrack)
-		}
 	})
 		.on(RoomEvent.AudioPlaybackStatusChanged, watchPlayback)
 		.on(RoomEvent.TrackUnsubscribed, (track) => {
@@ -276,8 +229,7 @@ const joinLiveKit = async (
 
 	const dispose = async () => {
 		joined = false
-		// Before the disconnect: a context that is closing is not sound being held back.
-		context.removeEventListener("statechange", watchPlayback)
+		// Before the disconnect: a room that is leaving is not sound being held back.
 		room.off(RoomEvent.AudioPlaybackStatusChanged, watchPlayback)
 		stopUnblocking()
 		try {
@@ -288,8 +240,6 @@ const joinLiveKit = async (
 				publication.track?.stop()
 			for (const element of players) element.remove()
 			players.clear()
-			// The room leaves a context it was given open.
-			await context.close().catch(() => undefined)
 		}
 	}
 
@@ -404,61 +354,61 @@ const recordPeerConnections = () => {
 	}
 }
 
-interface Line {
-	readonly trackId: string
-	readonly source: MediaStreamAudioSourceNode
-	readonly gain: GainNode
-	/** Chrome only pulls a remote track into Web Audio while a media element also holds it. */
-	readonly element: HTMLAudioElement
-}
+/** A media element that can play to a chosen speaker (Chromium, Safari 18.4). */
+type SinkElement = HTMLAudioElement & { readonly setSinkId: (sinkId: string) => Promise<void> }
+const canSetSink = (element: HTMLAudioElement): element is SinkElement => "setSinkId" in element
 
-type SinkContext = AudioContext & { readonly setSinkId: (sinkId: string) => Promise<void> }
-const canSetSink = (context: AudioContext): context is SinkContext => "setSinkId" in context
-
-/** Remote tracks through Web Audio: a gain per peer into one master gain, which deafen closes. */
+/**
+ * RealtimeKit's remote tracks, one plain element per peer (its core SDK plays nothing itself).
+ * Elements, not Web Audio, so the browser's echo cancellation hears them (see the top). Deafen and
+ * a peer's volume are the element's volume; sound the browser holds back (a `play()` it refuses)
+ * starts on the next press, tap or key, and the call is told meanwhile, as on LiveKit.
+ */
 const makeMixer = (start: VoiceStart, emit: Emit) => {
-	const context = new AudioContext()
-	const master = context.createGain()
-	master.gain.value = start.deafened ? 0 : 1
-	master.connect(context.destination)
-	const lines = new Map<string, Line>()
+	const lines = new Map<string, { readonly trackId: string; readonly element: HTMLAudioElement }>()
 	const volumes = startVolumes(start)
+	let deafened = start.deafened
+	let sinkId = start.outputId
+	const levelOf = (peerId: string) => (deafened ? 0 : (volumes.get(peerId) ?? 1))
 
-	// Created in the join's click, so it normally runs. Sound the browser holds back (now or later)
-	// starts on the next press, tap or key, and the call is told meanwhile, so it can show why nobody
-	// is heard: as the LiveKit path does (`watchPlayback`).
-	const resume = () => void context.resume().catch(() => undefined)
 	let isBlocked = false
-	const stopUnblocking = () => {
-		for (const gesture of GESTURES) document.removeEventListener(gesture, resume)
+	const resumeAll = () => {
+		for (const { element } of lines.values()) play(element)
 	}
-	const watchPlayback = () => {
-		const next = context.state !== "running"
+	const stopUnblocking = () => {
+		for (const gesture of GESTURES) document.removeEventListener(gesture, resumeAll)
+	}
+	const setBlocked = (next: boolean) => {
 		if (next === isBlocked) return
 		isBlocked = next
 		stopUnblocking()
 		// Not once: a key that is no gesture to the browser (Escape, Tab) leaves it for the next.
-		if (isBlocked) for (const gesture of GESTURES) document.addEventListener(gesture, resume)
+		if (isBlocked) for (const gesture of GESTURES) document.addEventListener(gesture, resumeAll)
 		emit({ _tag: "ChangedPlayback", isBlocked })
 	}
-	context.addEventListener("statechange", watchPlayback)
-	resume()
-	watchPlayback()
+	const play = (element: HTMLAudioElement) => {
+		element.play().then(
+			() => {
+				if (Array.from(lines.values()).every((line) => !line.element.paused)) setBlocked(false)
+			},
+			(error: unknown) => {
+				if (error instanceof DOMException && error.name === "NotAllowedError") setBlocked(true)
+			},
+		)
+	}
+	const toSink = (element: HTMLAudioElement) => {
+		if (sinkId === null || !canSetSink(element)) return
+		// A speaker that is gone is the system's (the empty id), as the picker shows it.
+		void element.setSinkId(sinkId).catch(() => element.setSinkId("").catch(() => undefined))
+	}
 
 	const drop = (peerId: string) => {
 		const line = lines.get(peerId)
 		if (line === undefined) return
-		line.source.disconnect()
-		line.gain.disconnect()
+		line.element.pause()
 		line.element.srcObject = null
 		lines.delete(peerId)
 	}
-	const setSink = async (deviceId: string | null) => {
-		if (!canSetSink(context)) return
-		// A speaker that is gone is the system's (the empty id), as the picker shows it.
-		await context.setSinkId(deviceId ?? "").catch(() => context.setSinkId(""))
-	}
-	if (start.outputId !== null) void setSink(start.outputId).catch(() => undefined)
 
 	return {
 		/** Plays exactly `tracks`, keyed by peer; a peer whose track changed is rewired. */
@@ -468,31 +418,30 @@ const makeMixer = (start: VoiceStart, emit: Emit) => {
 			}
 			for (const [peerId, track] of tracks) {
 				if (lines.has(peerId)) continue
-				const stream = new MediaStream([track])
 				const element = new Audio()
-				element.muted = true
-				element.srcObject = stream
-				void element.play().catch(() => undefined)
-				const source = context.createMediaStreamSource(stream)
-				const gain = context.createGain()
-				gain.gain.value = volumes.get(peerId) ?? 1
-				source.connect(gain).connect(master)
-				lines.set(peerId, { trackId: track.id, source, gain, element })
+				element.volume = levelOf(peerId)
+				element.srcObject = new MediaStream([track])
+				toSink(element)
+				lines.set(peerId, { trackId: track.id, element })
+				play(element)
 			}
 		},
 		setVolume: (peerId: string, volume: number) => {
 			volumes.set(peerId, volume)
-			lines.get(peerId)?.gain.gain.setTargetAtTime(volume, context.currentTime, 0.03)
+			const line = lines.get(peerId)
+			if (line !== undefined) line.element.volume = levelOf(peerId)
 		},
-		setDeafened: (deafened: boolean) =>
-			master.gain.setTargetAtTime(deafened ? 0 : 1, context.currentTime, 0.03),
-		setSink,
+		setDeafened: (next: boolean) => {
+			deafened = next
+			for (const [peerId, line] of lines) line.element.volume = levelOf(peerId)
+		},
+		setSink: async (deviceId: string | null) => {
+			sinkId = deviceId ?? ""
+			for (const { element } of lines.values()) toSink(element)
+		},
 		close: () => {
-			// Before the close: a context that is closing is not sound being held back.
-			context.removeEventListener("statechange", watchPlayback)
 			stopUnblocking()
 			for (const peerId of Array.from(lines.keys())) drop(peerId)
-			void context.close().catch(() => undefined)
 		},
 	}
 }
@@ -648,6 +597,10 @@ const joinRealtimeKit = async (
 		}
 
 		await meeting.join()
+		signal.throwIfAborted()
+		// The mic is asked for with the join (`defaults.audio`), but the meeting does not always
+		// publish it by then: an unmuted join makes sure it is on, or nobody hears the user.
+		if (!start.muted && !meeting.self.audioEnabled) await meeting.self.enableAudio()
 		signal.throwIfAborted()
 		if (!start.muted) await applyPendingInput()
 		changedAudio()
