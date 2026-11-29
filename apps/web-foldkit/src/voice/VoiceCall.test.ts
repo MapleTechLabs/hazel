@@ -95,7 +95,7 @@ const GATE: ReadonlyArray<VoiceControl> = [
 	{ _tag: "SetInput", input: { mode: "voice", sensitivity: null } },
 	{ _tag: "SetTalking", talking: false },
 ]
-const NOISE: VoiceControl = { _tag: "SetNoise", mode: "hazel", retry: false }
+const NOISE: VoiceControl = { _tag: "SetNoise", mode: "krisp", retry: false }
 
 /** What a fresh call tells the session once it connects: nothing off, nothing watched. */
 const SYNCED: ReadonlyArray<VoiceControl> = [
@@ -572,8 +572,9 @@ describe("noise suppression", () => {
 		])
 	})
 
-	test("a fresh call asks for Hazel's own filter: it needs no server", () => {
-		expect(initialModel.noise).toBe("hazel")
+	test("a fresh call asks for Krisp: it runs on LiveKit Cloud, and Hazel's own filter elsewhere", () => {
+		expect(initialModel.noise).toBe("krisp")
+		expect(noiseInUse(initialModel, true)).toBe("krisp")
 		expect(noiseInUse(initialModel, false)).toBe("hazel")
 	})
 
@@ -594,7 +595,8 @@ describe("noise suppression", () => {
 		]
 		const model = run(failed)
 		// The next call tries it again; this one runs the browser's own.
-		expect(model).toMatchObject({ noise: "hazel", noiseFallback: "failed", hasToldNoise: true })
+		// The choice (Krisp, run here as Hazel's own filter) stays as it was made.
+		expect(model).toMatchObject({ noise: "krisp", noiseFallback: "failed", hasToldNoise: true })
 		expect(noiseInUse(model, false)).toBe("standard")
 
 		// Another call where it fails says nothing more: the settings show it.
@@ -647,8 +649,9 @@ describe("noise suppression", () => {
 			...connected,
 			event(1, { _tag: "NoiseUnavailable", filter: "hazel", reason: "failed" }),
 			done(ShowToast),
-			on(M.PickedNoise({ mode: "hazel" })),
-			issued(controls({ _tag: "SetNoise", mode: "hazel", retry: true }), saved()),
+			// The same choice again (the default, Krisp, run here as Hazel's own filter).
+			on(M.PickedNoise({ mode: "krisp" })),
+			issued(controls({ _tag: "SetNoise", mode: "krisp", retry: true }), saved()),
 		])
 		expect(model.noiseFallback).toBeNull()
 	})

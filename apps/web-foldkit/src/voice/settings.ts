@@ -39,9 +39,12 @@ const encode = Schema.encodeSync(Schema.fromJsonString(VoiceSettings))
 const noiseOf = Schema.decodeUnknownOption(NoiseMode)
 const inputModeOf = Schema.decodeUnknownOption(InputMode)
 
-/** Hazel's own noise suppression (it runs on any server), an open mic, no gate. */
+/**
+ * Krisp, an open mic, no gate. Krisp runs on LiveKit Cloud in a browser that can; elsewhere the
+ * choice runs Hazel's own filter (`noiseWanted`), so the default is the best each place has.
+ */
 export const defaultVoiceSettings = (): VoiceSettings => ({
-	noise: "hazel",
+	noise: "krisp",
 	inputMode: "voice",
 	sensitivity: null,
 	talkKey: defaultTalkKey(detectPlatform()),

@@ -572,9 +572,10 @@ describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
 			"Standard",
 			"Off",
 		])
-		// Hazel's own, with nothing chosen yet: it is what the session was told.
+		// Nothing chosen yet: the default is Krisp, which here (no LiveKit Cloud) runs as Hazel's own,
+		// and the settings show what runs.
 		expect(select.value).toBe("hazel")
-		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "hazel", retry: false })
+		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "krisp", retry: false })
 		expect(Array.from(select.options).some((option) => option.disabled)).toBe(false)
 		expect(settings()?.textContent).toContain("Removes background noise, on this device.")
 
@@ -591,7 +592,7 @@ describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
 		expect(script.sessions).toBe(1)
 	})
 
-	it("on LiveKit Cloud, offers Krisp and its background voices model too, with Hazel's still the default", async () => {
+	it("on LiveKit Cloud, offers Krisp and its background voices model too, with Krisp the default", async () => {
 		const script = await inCall({ phone: false, peers: four, cloud: true })
 		await press("Audio settings")
 		const select = selectOf("Noise suppression")
@@ -602,7 +603,10 @@ describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
 			"Standard",
 			"Off",
 		])
-		expect(select.value).toBe("hazel")
+		expect(select.value).toBe("krisp")
+		await choose("Noise suppression", "hazel")
+		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "hazel", retry: true })
+		expect(script.saved?.noise).toBe("hazel")
 		await choose("Noise suppression", "krisp")
 		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "krisp", retry: true })
 		expect(script.saved?.noise).toBe("krisp")

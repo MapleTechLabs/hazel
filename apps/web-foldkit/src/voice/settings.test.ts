@@ -51,8 +51,11 @@ describe("the stored mic settings", () => {
 		expect(settingsOf(JSON.stringify({ talkKey: "Escape" }), defaults).talkKey).toBe("ControlRight")
 	})
 
-	it("start on Hazel's own noise suppression, which needs no server", () => {
-		expect(defaultVoiceSettings().noise).toBe("hazel")
+	it("start on Krisp, which runs Hazel's own filter where Krisp cannot", () => {
+		expect(defaultVoiceSettings().noise).toBe("krisp")
+		// Off LiveKit Cloud, or in a browser Krisp does not run in, the same default is Hazel's.
+		expect(noiseWanted(defaultVoiceSettings().noise, false)).toBe("hazel")
+		expect(noiseWanted(defaultVoiceSettings().noise, true)).toBe("krisp")
 	})
 
 	it("keep a Krisp choice as it was made, whatever server reads it next", () => {

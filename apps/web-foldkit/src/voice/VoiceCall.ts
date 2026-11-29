@@ -481,7 +481,8 @@ export const initialModel: VoiceCallModel = {
 	peerSettings: {},
 	inputId: null,
 	outputId: null,
-	noise: "hazel",
+	// The best each place has: Krisp on LiveKit Cloud, Hazel's own filter elsewhere (`noiseWanted`).
+	noise: "krisp",
 	noiseFallback: null,
 	hasToldNoise: false,
 	hasToldInput: false,
