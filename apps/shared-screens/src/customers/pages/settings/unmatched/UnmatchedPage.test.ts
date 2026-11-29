@@ -85,13 +85,14 @@ const loaded = () =>
 	Scene.start(UnmatchedPageNoDeps, { session })
 		.subscription(LOAD, M.RequestedLoad({ organizationId, isAdmin: true }))
 		.expectExact(
-			FetchRecords.make({ organizationId, status: "open", cursor: null }),
-			FetchRecords.make({ organizationId, status: "ignored", cursor: null }),
+			FetchRecords.make({ organizationId, generation: 1, status: "open", cursor: null }),
+			FetchRecords.make({ organizationId, generation: 1, status: "ignored", cursor: null }),
 			FetchIgnoreRules.make({ organizationId }),
 		)
 		.resolve(
 			FetchRecords,
 			M.SucceededFetchRecords({
+				generation: 1,
 				status: "open",
 				isMore: false,
 				items: open,
@@ -102,6 +103,7 @@ const loaded = () =>
 		.resolve(
 			FetchRecords,
 			M.SucceededFetchRecords({
+				generation: 1,
 				status: "ignored",
 				isMore: false,
 				items: [],
@@ -208,5 +210,102 @@ describe("Unmatched records", () => {
 		s.fire(nth(byProp("menu", "label", "More actions"), 0), "select", { id: "ignore" }).expectExact(
 			IgnoreRecord.make({ organizationId, recordId: billing.id, rule: null }),
 		)
+	})
+
+	// A "Load more" asked before a Retry must neither land on the lists the Retry reset, nor end a
+	// newer "Load more" when it fails.
+	describe("answers from before a Retry", () => {
+		const page2 = record(4, { provider: "stripe", label: "late@page2.io" })
+		const first = (generation: number, status: "open" | "ignored") =>
+			FetchRecords.make({ organizationId, generation, status, cursor: null })
+		const more = (generation: number) =>
+			FetchRecords.make({ organizationId, generation, status: "open", cursor: "100" })
+		const openPage = (generation: number) =>
+			M.SucceededFetchRecords({
+				generation,
+				status: "open",
+				isMore: false,
+				items: open,
+				nextCursor: "100",
+				openCount: 4,
+			})
+		const isLoadingMore = (s: { get: (l: Locator.Locator) => Locator.Node }) =>
+			s.get(button("Load more")).props?.["loading"] === true
+
+		/** Loaded once with the ignored list failed; a Load more (generation 1) runs; then Retry. */
+		const retriedDuringLoadMore = () =>
+			Scene.start(UnmatchedPageNoDeps, { session })
+				.subscription(LOAD, M.RequestedLoad({ organizationId, isAdmin: true }))
+				.resolve(first(1, "open"), openPage(1))
+				.resolve(
+					first(1, "ignored"),
+					M.FailedFetchRecords({
+						generation: 1,
+						status: "ignored",
+						isMore: false,
+						reason: "Offline",
+					}),
+				)
+				.resolve(FetchIgnoreRules, M.SucceededFetchIgnoreRules({ rules: [] }))
+				.subscription(ACCOUNTS, M.UpdatedAccounts({ accounts: [northwind, acme] }))
+				.fire(button("Load more"), "press")
+				.expectExact(more(1))
+				.keepPending(more(1))
+				.fire(Locator.tag("hz:tabBar"), "change", { id: "ignored" })
+				.fire(button("Try again"), "press")
+				.expectHas(first(2, "open"))
+				.expectHas(first(2, "ignored"))
+				.expectHas(FetchIgnoreRules.make({ organizationId }))
+
+		test("a page that answers after the Retry is dropped; the Retry's pages show", () => {
+			retriedDuringLoadMore()
+				.resolve(
+					more(1),
+					M.SucceededFetchRecords({
+						generation: 1,
+						status: "open",
+						isMore: true,
+						items: [page2],
+						nextCursor: null,
+						openCount: 4,
+					}),
+				)
+				.resolve(first(2, "open"), openPage(2))
+				.resolve(
+					first(2, "ignored"),
+					M.SucceededFetchRecords({
+						generation: 2,
+						status: "ignored",
+						isMore: false,
+						items: [],
+						nextCursor: null,
+						openCount: 4,
+					}),
+				)
+				.resolve(FetchIgnoreRules, M.SucceededFetchIgnoreRules({ rules: [] }))
+				.fire(Locator.tag("hz:tabBar"), "change", { id: "all" })
+				.expect(row("billing@northwind.io"))
+				.toExist()
+				.expect(row("late@page2.io"))
+				.toBeAbsent()
+		})
+
+		test("its failure leaves the newer Load more running", () => {
+			const s = retriedDuringLoadMore()
+				.resolve(first(2, "open"), openPage(2))
+				.keepPending(first(2, "ignored"))
+				.keepPending(FetchIgnoreRules)
+				.fire(Locator.tag("hz:tabBar"), "change", { id: "all" })
+				.fire(button("Load more"), "press")
+				.expectHas(more(2))
+				.keepPending(more(2))
+				.resolve(
+					more(1),
+					M.FailedFetchRecords({ generation: 1, status: "open", isMore: true, reason: "Offline" }),
+				)
+			// No error toast, and the newer Load more still shows its spinner.
+			expect(s.current.pending.map((entry) => JSON.stringify(entry)).join()).not.toContain("ShowToast")
+			expect(isLoadingMore(s.current)).toBe(true)
+		})
 	})
 })

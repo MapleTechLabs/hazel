@@ -110,8 +110,15 @@ export const CreateForm = Schema.Struct({
 	nameTouched: Schema.Boolean,
 	description: TextField.State,
 	avatarUrl: TextField.State,
-	isSubmitting: Schema.Boolean,
-	created: Schema.NullOr(Schema.Struct({ token: Schema.String, webhookUrl: Schema.String })),
+	/**
+	 * Filling the form in, creating the webhook (Cancel waits for it, so the one-time token it
+	 * answers with never lands on a form the user closed), or showing that token.
+	 */
+	phase: Schema.Union([
+		Schema.TaggedStruct("Editing", {}),
+		Schema.TaggedStruct("Submitting", {}),
+		Schema.TaggedStruct("Created", { token: Schema.String, webhookUrl: Schema.String }),
+	]),
 })
 export type CreateForm = typeof CreateForm.Type
 
@@ -121,8 +128,7 @@ const emptyCreateForm: CreateForm = {
 	nameTouched: false,
 	description: TextField.empty,
 	avatarUrl: TextField.empty,
-	isSubmitting: false,
-	created: null,
+	phase: { _tag: "Editing" },
 }
 
 /** The row a delete confirmation is about. */
@@ -664,7 +670,7 @@ export const restoreChannelIntegrations = (model: ChannelIntegrationsModel): Cha
 	togglingRowIds: [],
 	remove: Confirm.failed(model.remove),
 	providers: { openstatus: idleCard, railway: idleCard },
-	createForm: { ...model.createForm, isSubmitting: false, created: null },
+	createForm: { ...model.createForm, phase: { _tag: "Editing" } },
 })
 
 const ChannelIntegrationsDef = Hazel.component({
@@ -914,7 +920,10 @@ export const ChannelIntegrationsPageNoDeps = ChannelIntegrationsDef.make({
 		PressedDismissProviderToken: ($, { provider }) =>
 			$.combine(withCard(provider, (card) => ({ ...card, createdToken: null }))),
 		PressedExpandCreateForm: ($) => $.combine(withForm((form) => ({ ...form, isExpanded: true }))),
-		PressedCancelCreateForm: ($) => $.combine(withForm((form) => ({ ...form, isExpanded: false }))),
+		PressedCancelCreateForm: ($) =>
+			$.model.createForm.phase._tag === "Submitting"
+				? $.model
+				: $.combine(withForm((form) => ({ ...form, isExpanded: false }))),
 		ChangedCreateName: ($, { payload }) =>
 			$.combine(
 				withForm((form) => ({
@@ -933,11 +942,13 @@ export const ChannelIntegrationsPageNoDeps = ChannelIntegrationsDef.make({
 			),
 		PressedCreateWebhook: ($) => {
 			const form = $.model.createForm
-			if (form.isSubmitting) return $.model
+			if (form.phase._tag !== "Editing") return $.model
 			// Submitting an untouched name shows its rule's message instead of sending.
 			if (webhookNameError(form.name.text) !== null)
 				return $.evolve({ createForm: () => ({ ...form, nameTouched: true }) })
-			return $.evolve({ createForm: () => ({ ...form, nameTouched: true, isSubmitting: true }) }).run(
+			return $.evolve({
+				createForm: () => ({ ...form, nameTouched: true, phase: { _tag: "Submitting" as const } }),
+			}).run(
 				CreateWebhook.make({
 					channelId: $.props.channelId,
 					name: form.name.text,
@@ -948,13 +959,13 @@ export const ChannelIntegrationsPageNoDeps = ChannelIntegrationsDef.make({
 		},
 		SucceededCreateWebhook: ($, { token, webhookUrl }) =>
 			$.combine(
-				withForm((form) => ({ ...form, isSubmitting: false, created: { token, webhookUrl } })),
+				withForm((form) => ({ ...form, phase: { _tag: "Created" as const, token, webhookUrl } })),
 				(s) => s.run(toastOf(successToast("Webhook created successfully"))),
 				reload("webhook"),
 			),
 		FailedCreateWebhook: ($, { reason }) =>
 			$.combine(
-				withForm((form) => ({ ...form, isSubmitting: false })),
+				withForm((form) => ({ ...form, phase: { _tag: "Editing" as const } })),
 				(s) => s.run(toastOf(errorToast(channelRequestCopy(reason)))),
 			),
 		PressedDismissToken: ($) => $.evolve({ createForm: () => emptyCreateForm }),
@@ -1549,7 +1560,7 @@ const tokenDisplay = (h: H, created: { readonly token: string; readonly webhookU
 		)
 
 const createForm = (h: H, form: CreateForm) => {
-	if (form.created !== null) return tokenDisplay(h, form.created)
+	if (form.phase._tag === "Created") return tokenDisplay(h, form.phase)
 	if (!form.isExpanded)
 		return h.stack
 			.key("create")
@@ -1562,6 +1573,7 @@ const createForm = (h: H, form: CreateForm) => {
 					.on("press", M.PressedExpandCreateForm()),
 			)
 	const nameError = form.nameTouched ? webhookNameError(form.name.text) : null
+	const isSubmitting = form.phase._tag === "Submitting"
 	return h.frame
 		.key("create-form")
 		.surface("inset")
@@ -1595,10 +1607,14 @@ const createForm = (h: H, form: CreateForm) => {
 					.axis("horizontal")
 					.density("compact")
 					.children(
-						h.button.label("Cancel").variant("outline").on("press", M.PressedCancelCreateForm()),
 						h.button
-							.label(form.isSubmitting ? "Creating..." : "Create webhook")
-							.disabled(form.isSubmitting || nameError !== null)
+							.label("Cancel")
+							.variant("outline")
+							.disabled(isSubmitting)
+							.on("press", M.PressedCancelCreateForm()),
+						h.button
+							.label(isSubmitting ? "Creating..." : "Create webhook")
+							.disabled(isSubmitting || nameError !== null)
 							.on("press", M.PressedCreateWebhook()),
 					),
 			),

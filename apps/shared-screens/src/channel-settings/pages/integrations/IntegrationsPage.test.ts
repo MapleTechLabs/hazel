@@ -235,8 +235,7 @@ describe("history", () => {
 				nameTouched: false,
 				description: TextField.empty,
 				avatarUrl: TextField.empty,
-				isSubmitting: false,
-				created: { token: "whk_secret", webhookUrl: `${API}/webhooks/1` },
+				phase: { _tag: "Created" as const, token: "whk_secret", webhookUrl: `${API}/webhooks/1` },
 			},
 		}
 		const restored = restoreChannelIntegrations(saved)
@@ -245,7 +244,7 @@ describe("history", () => {
 		expect(restored.rss.version).toBe(1)
 		expect(restored.isGitHubConnected).toBe(false)
 		expect(restored.github.version).toBe(0)
-		expect(restored.createForm.created).toBeNull()
+		expect(restored.createForm.phase).toEqual({ _tag: "Editing" })
 		expect(restored.providers.openstatus.createdToken).toBeNull()
 	})
 })

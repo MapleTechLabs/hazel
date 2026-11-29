@@ -38,6 +38,11 @@ export const ThreadPanelProps = Schema.Struct({
 	nowMs: Schema.Finite,
 	/** The window is focused: replies shown are read. */
 	windowFocused: Schema.Boolean,
+	/**
+	 * A "Generate thread name" for this thread runs. The page holds it per thread, so closing and
+	 * reopening the panel while the name generates neither forgets it nor allows a second one.
+	 */
+	isNaming: Schema.Boolean,
 })
 export type ThreadPanelProps = typeof ThreadPanelProps.Type
 
@@ -49,7 +54,6 @@ export const ThreadPanelMessage = UiSchema.TaggedEnum({
 	Focused: {},
 	PressedClose: {},
 	PressedGenerateName: {},
-	CompletedGenerateName: { failure: Schema.NullOr(Schema.String) },
 	PressedRename: {},
 	PressedFullView: {},
 	PressedFollow: {},
@@ -62,6 +66,8 @@ export type ThreadPanelMessage = typeof ThreadPanelMessage.Type
 
 export const ThreadPanelEvents = UiSchema.TaggedEnum({
 	RequestedClose: {},
+	/** "Generate thread name"; the page runs it unless one runs for this thread. */
+	RequestedGenerateName: {},
 	/** The thread's list opened an overlay, or closed its last one (the page's keys wait). */
 	ChangedOverlay: { open: Schema.Boolean },
 })
@@ -71,46 +77,10 @@ export const ThreadPanelModel = Schema.Struct({
 	/** Undefined until the membership query answers. */
 	memberId: Schema.optional(Schema.NullOr(ChannelMemberId)),
 	activity: Schema.NullOr(Activity),
-	isNaming: Schema.Boolean,
 	/** The newest reply the panel has marked read; 0 before the first. */
 	readUpToMs: Schema.Finite,
 })
 export type ThreadPanelModel = typeof ThreadPanelModel.Type
-
-const failedWith = (error: { readonly _tag: string }) =>
-	Effect.succeed(ThreadPanelMessage.CompletedGenerateName({ failure: error._tag }))
-
-/** "Generate thread name" (`channel.generateName`): its failure's tag, or null. */
-export class GenerateThreadName extends Command.Service<GenerateThreadName>()(
-	"hazel/chat/thread/GenerateName",
-	{ args: { channelId: ChannelId }, success: ThreadPanelMessage },
-) {
-	static readonly layer = this.toLayer(
-		Effect.map(
-			Effect.service(HazelRpc),
-			(rpc) =>
-				({ channelId }) =>
-					rpc("channel.generateName", { channelId }).pipe(
-						Effect.as(ThreadPanelMessage.CompletedGenerateName({ failure: null })),
-						// Each failure by its tag; the toast words it (`nameFailureToast`).
-						Effect.catchTags({
-							ChannelNotFoundError: failedWith,
-							ThreadChannelNotFoundError: failedWith,
-							InvalidChannelRequestError: failedWith,
-							OriginalMessageNotFoundError: failedWith,
-							ThreadContextQueryError: failedWith,
-							AIProviderUnavailableError: failedWith,
-							AIRateLimitError: failedWith,
-							AIResponseParseError: failedWith,
-							ThreadNameUpdateError: failedWith,
-						}),
-						catchCommon(() =>
-							ThreadPanelMessage.CompletedGenerateName({ failure: "Unexpected" }),
-						),
-					),
-		),
-	)
-}
 
 /** Follow (join) or unfollow (leave) the thread; the membership query shows the result. */
 export class ToggleFollowThread extends Command.Service<ToggleFollowThread>()(
@@ -286,7 +256,7 @@ const reading = Def.update(($) => {
 })
 
 export const ThreadPanelNoDeps = Def.make({
-	init: () => ({ name: null, activity: null, isNaming: false, readUpToMs: 0 }),
+	init: () => ({ name: null, activity: null, readUpToMs: 0 }),
 	update: {
 		UpdatedName: ($, { name }) => $.evolve({ name: () => name }),
 		UpdatedMember: ($, { memberId }) => {
@@ -302,15 +272,7 @@ export const ThreadPanelNoDeps = Def.make({
 		Focused: reading,
 		PressedClose: ($) => $.emit(ThreadPanelEvents.RequestedClose()),
 		PressedGenerateName: ($) =>
-			$.model.isNaming
-				? $.model
-				: $.evolve({ isNaming: () => true }).run(
-						GenerateThreadName.make({ channelId: $.props.threadChannelId }),
-					),
-		CompletedGenerateName: ($, { failure }) => {
-			const done = $.evolve({ isNaming: () => false })
-			return failure === null ? done : done.run(nameFailureToast(failure))
-		},
+			$.props.isNaming ? $.model : $.emit(ThreadPanelEvents.RequestedGenerateName()),
 		PressedRename: ($) =>
 			$.run(OpenModal.make({ modal: { _tag: "RenameThread", threadId: $.props.threadChannelId } })),
 		PressedFullView: ($) =>
@@ -400,8 +362,8 @@ export const ThreadPanelNoDeps = Def.make({
 					.iconOnly()
 					.variant("ghost")
 					.size("small")
-					.loading(model.isNaming)
-					.disabled(model.isNaming)
+					.loading(props.isNaming)
+					.disabled(props.isNaming)
 					.on("press", ThreadPanelMessage.PressedGenerateName()),
 				tool("rename", "Rename thread", "edit", ThreadPanelMessage.PressedRename()),
 				following === null
@@ -478,5 +440,5 @@ export const ThreadPanelNoDeps = Def.make({
 
 /** The panel with its Commands; the page provides the data, the RPC and the lists' and composers' hosts. */
 export const ThreadPanel = ThreadPanelNoDeps.pipe(
-	Component.provide(Layer.mergeAll(GenerateThreadName.layer, ToggleFollowThread.layer, ReadThread.layer)),
+	Component.provide(Layer.mergeAll(ToggleFollowThread.layer, ReadThread.layer)),
 )

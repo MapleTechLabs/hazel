@@ -351,7 +351,7 @@ describe("presence", () => {
 		])
 		const picked = update(mounted, AppMessage.PickedPaletteStatus({ status: "dnd" })).model
 		expect(picked.presence.manualStatus).toBe("dnd")
-		expect(picked.presence.isSyncPending).toBe(true)
+		expect(picked.presence.sync._tag).toBe("Debouncing")
 	})
 })
 

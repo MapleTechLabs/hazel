@@ -5,7 +5,7 @@ import { ChannelId, UserId } from "@hazel/schema"
 import { Clock, Duration, Effect, Stream } from "effect"
 import { localActivity, remoteActivity, windowFocus } from "./activity"
 import { Message } from "./message"
-import { AFK_TIMEOUT_MS, HEARTBEAT_INTERVAL, type Model, SYNC_DEBOUNCE } from "./model"
+import { AFK_TIMEOUT_MS, debouncingVersionOf, HEARTBEAT_INTERVAL, type Model, SYNC_DEBOUNCE } from "./model"
 
 /** What the root hands presence: the org layout's user (null outside it) and the route channel. */
 export interface Input {
@@ -72,17 +72,12 @@ export const subscriptions = (input: Input): ReadonlyArray<Subscription.Subscrip
 					),
 		),
 		// The 300ms debounce before each `userPresenceStatus.update`; a new version restarts it.
-		Subscription.make(
-			"presenceSyncDebounce",
-			[input.model.isSyncPending ? input.model.syncVersion : null],
-			([version]) =>
-				version === null
-					? Stream.empty
-					: Stream.fromEffect(
-							Effect.sleep(SYNC_DEBOUNCE).pipe(
-								Effect.as(Message.ElapsedSyncDebounce({ version })),
-							),
-						),
+		Subscription.make("presenceSyncDebounce", [debouncingVersionOf(input.model)], ([version]) =>
+			version === null
+				? Stream.empty
+				: Stream.fromEffect(
+						Effect.sleep(SYNC_DEBOUNCE).pipe(Effect.as(Message.ElapsedSyncDebounce({ version }))),
+					),
 		),
 		// `heartbeatAtom`: every 15s while running.
 		Subscription.make("presenceHeartbeat", [isRunning], ([running]) =>
