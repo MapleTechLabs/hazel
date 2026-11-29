@@ -92,9 +92,13 @@ export interface OptimisticActionConfig<
 	) => Effect.Effect<MutationResultWithTxId<TSuccess>, TError, TRequires>
 
 	/**
-	 * Timeout for sync in milliseconds (default 30000ms)
+	 * How long to wait for the sync before answering the caller with a `SyncError` (default 30000ms).
+	 * The optimistic change stays past it: see {@link OptimisticPhase}.
 	 */
 	syncTimeout?: number
+
+	/** Observes each run's {@link OptimisticPhase} as it moves (diagnostics, tests). */
+	onPhase?: (phase: OptimisticPhase) => void
 }
 
 /**
@@ -145,10 +149,36 @@ function syncAllCollections(
 }
 
 /**
+ * Where one run of an optimistic action is. The optimistic change is `Applied` locally, then `Sent`
+ * once the server committed it (its write position in hand), then `Confirmed` once every
+ * collection's source stream passed that position. Only a refusal before the server committed
+ * (`RpcFailed`), or a sync failure other than a timeout (`SyncFailed`: the source refused or closed,
+ * so its rows go anyway), rolls the change back. A `Sent` whose sync times out is `Lagging`: the
+ * server has the write, so the optimistic row stays until the stream catches up and confirms it.
+ */
+export type OptimisticPhase =
+	| { readonly _tag: "Applied" }
+	| { readonly _tag: "Sent"; readonly txid: string }
+	| { readonly _tag: "Lagging"; readonly txid: string }
+	| { readonly _tag: "Confirmed"; readonly txid: string }
+	| { readonly _tag: "RpcFailed" }
+	| { readonly _tag: "SyncFailed"; readonly txid: string }
+
+/** How long a `Lagging` write waits for its stream before it gives up (setTimeout's maximum). */
+const LAGGING_SYNC_TIMEOUT_MS = 2 ** 31 - 1
+
+const isSyncTimeout = (error: SyncError): boolean =>
+	(error.cause as { readonly _tag?: unknown } | undefined)?._tag === "TxIdTimeoutError"
+
+/**
  * Creates an optimistic action with automatic collection sync: a function from variables to an Effect that
- * applies `onMutate` to the collections at once, runs `mutate` against the server, waits until every
- * collection's source stream has passed the returned write position (`awaitSeqEffect`), and rolls the
- * optimistic change back if any step fails (a sync timeout included).
+ * applies `onMutate` to the collections at once, runs `mutate` against the server, and waits until every
+ * collection's source stream has passed the returned write position (`awaitSeqEffect`).
+ *
+ * The optimistic change rolls back when `mutate` fails, or when the sync fails for a reason other than a
+ * timeout. When the server committed the write but the stream does not pass it within `syncTimeout` (the
+ * socket is reconnecting), the Effect fails with a `SyncError` (its cause a `TxIdTimeoutError`: delivered,
+ * the sync lags) while the optimistic change stays until the stream catches up; see {@link OptimisticPhase}.
  *
  * The Effect requires what `mutate` requires (e.g. an RPC client), so the caller's runtime provides it.
  * A typed failure of `mutate` or of the sync is kept as is; a defect stays a defect.
@@ -189,7 +219,7 @@ export function optimisticAction<
 	TError | SyncError | OptimisticActionError,
 	TRequires
 > {
-	const { collections, onMutate, mutate, syncTimeout = 30000 } = config
+	const { collections, onMutate, mutate, syncTimeout = 30000, onPhase } = config
 	const normalizedCollections = normalizeCollections(collections)
 
 	return (variables) =>
@@ -197,8 +227,15 @@ export function optimisticAction<
 			const context = yield* Effect.context<TRequires>()
 			let mutateResult!: TMutateResult
 			let mutationResult!: MutationResultWithTxId<TSuccess>
+			const enter = (phase: OptimisticPhase) => onPhase?.(phase)
+			enter({ _tag: "Applied" })
 			/** Why `mutationFn` rejected, so the typed failure (or defect) survives TanStack's Promise. */
 			let failure: Cause.Cause<TError | SyncError> | undefined
+			/** Settles the caller while the transaction stays pending (`Lagging`), with the timeout. */
+			let answerLagging: (error: SyncError) => void = () => {}
+			const lagging = new Promise<SyncError>((resolve) => {
+				answerLagging = resolve
+			})
 
 			const transaction = createTransaction({
 				autoCommit: true,
@@ -208,12 +245,25 @@ export function optimisticAction<
 							mutationResult = yield* mutate(variables, {
 								mutateResult,
 								transaction: params.transaction,
-							})
-							yield* syncAllCollections(
-								normalizedCollections,
-								mutationResult.transactionId,
-								syncTimeout,
+							}).pipe(Effect.tapCause(() => Effect.sync(() => enter({ _tag: "RpcFailed" }))))
+							const txid = mutationResult.transactionId
+							enter({ _tag: "Sent", txid })
+							yield* syncAllCollections(normalizedCollections, txid, syncTimeout).pipe(
+								Effect.catchTag("SyncError", (error) => {
+									if (!isSyncTimeout(error)) return Effect.fail(error)
+									// The server has the write: keep the optimistic change, answer the caller,
+									// and hold the transaction until the stream passes it.
+									enter({ _tag: "Lagging", txid })
+									answerLagging(error)
+									return syncAllCollections(
+										normalizedCollections,
+										txid,
+										LAGGING_SYNC_TIMEOUT_MS,
+									)
+								}),
+								Effect.tapCause(() => Effect.sync(() => enter({ _tag: "SyncFailed", txid }))),
 							)
+							enter({ _tag: "Confirmed", txid })
 							return mutationResult.data
 						}),
 					)
@@ -241,11 +291,16 @@ export function optimisticAction<
 
 			const persisted = yield* Effect.exit(
 				Effect.tryPromise({
-					try: () => transaction.when("settled"),
+					try: () => Promise.race([transaction.when("settled").then(() => undefined), lagging]),
 					catch: (cause) =>
 						new OptimisticActionError({ message: "Optimistic action failed", cause }),
 				}),
 			)
+
+			if (Exit.isSuccess(persisted) && persisted.value !== undefined) {
+				// `Lagging`: delivered, not yet streamed back. The optimistic change stays.
+				return yield* persisted.value
+			}
 
 			if (Exit.isFailure(persisted)) {
 				// TanStack rolls back a transaction whose `mutationFn` rejected; this covers any other rejection.

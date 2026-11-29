@@ -2,7 +2,7 @@ import { createLiveQueryCollection, eq } from "@tanstack/db"
 import { Schema } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { channelPartition, createEffectCollection } from "./collection"
-import { SyncHub } from "./hub"
+import { SyncHub, type SyncHubConfig } from "./hub"
 import { type FakeSocket, fakeSockets } from "./testing/fake-websocket"
 
 const Message = Schema.Struct({
@@ -30,7 +30,7 @@ const message = (n: number, content = `m${n}`): Message => ({
 
 const cursorOf = (row: Message) => ({ createdAt: row.createdAt, id: row.id })
 
-const setup = () => {
+const setup = (config: Partial<SyncHubConfig> = {}) => {
 	const sockets = fakeSockets()
 	const hub = new SyncHub({
 		baseUrl: "https://sync.test",
@@ -39,6 +39,7 @@ const setup = () => {
 		backoff: { initialDelayMs: 5, maxDelayMs: 20, jitter: false },
 		releaseGraceMs: 0,
 		log: vi.fn(),
+		...config,
 	})
 	hubs.push(hub)
 	const messages = createEffectCollection({
@@ -352,6 +353,78 @@ describe("rows by id", () => {
 		expect(loadByIdsFrames(socket)[1]!.ids).toEqual([message(2).id])
 		history.release()
 		byIds.release()
+		await live.cleanup()
+	})
+
+	it("a request refused for good is not sent again on that socket (no hot loop), only on the next", async () => {
+		const { sockets, messages } = setup()
+		const live = channelQuery(messages)
+		const ready = live.preload()
+		const socket = await socketFor(sockets)
+		snapshot(socket, 5, range(20, 18), true)
+		await ready
+
+		const history = messages.utils.retainHistory("c1", 5)
+		const byIds = messages.utils.loadByIds("c1", [message(2).id])
+		const refuse = (frame: { readonly [key: string]: unknown }) =>
+			socket.receive({ _tag: "Error", code: "bad_frame", message: "no", request: frame.requestId })
+		refuse(loadOlderFrames(socket)[0]!)
+		refuse(loadByIdsFrames(socket)[0]!)
+		await Promise.all([history.settled, byIds.settled])
+		// Later runs pump the demands again: still nothing asked on this socket.
+		socket.commit(6, {})
+		await new Promise((resolve) => setTimeout(resolve, 40))
+		expect(loadOlderFrames(socket)).toHaveLength(1)
+		expect(loadByIdsFrames(socket)).toHaveLength(1)
+
+		// A new socket may be asked again.
+		socket.serverClose(1006)
+		const next = await socketFor(sockets, 2)
+		snapshot(next, 7, range(20, 18), true)
+		await vi.waitFor(() => expect(loadOlderFrames(next)).toHaveLength(1))
+		history.release()
+		byIds.release()
+		await live.cleanup()
+	})
+
+	it("an internal error backs requests off instead of re-sending at once", async () => {
+		const { sockets, messages } = setup()
+		const live = channelQuery(messages)
+		const ready = live.preload()
+		const socket = await socketFor(sockets)
+		snapshot(socket, 5, range(20, 18), true)
+		await ready
+
+		const history = messages.utils.retainHistory("c1", 5)
+		socket.receive({
+			_tag: "Error",
+			code: "internal",
+			message: "boom",
+			request: loadOlderFrames(socket)[0]!.requestId,
+		})
+		await history.settled
+		expect(loadOlderFrames(socket)).toHaveLength(1)
+		expect(messages.utils.hub.connectionOf("channel:c1")!.canPage).toBe(false)
+		// Retried after the backoff (5ms here).
+		await vi.waitFor(() => expect(loadOlderFrames(socket)).toHaveLength(2))
+		history.release()
+		await live.cleanup()
+	})
+
+	it("a request with no answer (an Error naming no request) times out and settles", async () => {
+		const { sockets, messages } = setup({ pageTimeoutMs: 30 })
+		const live = channelQuery(messages)
+		const ready = live.preload()
+		const socket = await socketFor(sockets)
+		snapshot(socket, 5, range(20, 18), true)
+		await ready
+
+		const loaded = messages.utils.loadOlder("c1")
+		socket.receive({ _tag: "Error", code: "bad_frame", message: "Failed to decode sync frame" })
+		await expect(loaded).resolves.toBe(true)
+		// The late answer is dropped, not applied as a gap.
+		answerPage(socket, 6, range(17, 15), true)
+		expect(messages.utils.historyOf("c1")).toEqual({ loaded: 3, hasMore: true })
 		await live.cleanup()
 	})
 })

@@ -169,7 +169,9 @@ afterEach(() => {
 	vi.useRealTimers()
 })
 
-const setup = (store: SourceSnapshotStore, releaseGraceMs = 0) => {
+const setup = (store: SourceSnapshotStore, releaseGraceMs = 0) => setupWithSockets(store, releaseGraceMs)
+
+const setupWithSockets = (store: SourceSnapshotStore, releaseGraceMs = 0) => {
 	const sockets = fakeSockets()
 	const hub = new SyncHub({
 		baseUrl: "https://sync.test",
@@ -196,7 +198,7 @@ const setup = (store: SourceSnapshotStore, releaseGraceMs = 0) => {
 		await vi.waitFor(() => expect(sockets.count(path)).toBeGreaterThanOrEqual(1))
 		return sockets.latest(path)!
 	}
-	return { hub, messages, live, socket }
+	return { hub, messages, live, socket, sockets }
 }
 
 /** A windowed snapshot of `rows` (newest first) from the source itself. */
@@ -296,6 +298,26 @@ describe("kept source states", () => {
 		;(await socket()).serverClose(4003)
 		await vi.waitFor(() => expect(contents(live)).toEqual([]))
 		await vi.waitFor(() => expect(kept.has(SOURCE)).toBe(false))
+	})
+
+	it("keeps a not-found source again once it is asked in place and lets the user in (a thread)", async () => {
+		const { store, kept } = memoryStore()
+		const { hub, live, sockets } = setupWithSockets(store)
+		void live.preload()
+		await vi.waitFor(() => expect(sockets.count("/sync/channel/c1")).toBe(1))
+		sockets.latest("/sync/channel/c1")!.serverClose(4004)
+		await vi.waitFor(() => expect(live.status).toBe("ready"))
+		await vi.waitFor(() => expect(hub.connectionOf(SOURCE)?.error?._tag).toBe("SyncSourceNotFoundError"))
+
+		// The thread exists now: a new lease asks again while the query still holds the refusal.
+		vi.useFakeTimers()
+		const lease = hub.acquireKey(SOURCE)
+		await vi.advanceTimersByTimeAsync(0)
+		expect(sockets.count("/sync/channel/c1")).toBe(2)
+		deliver(sockets.latest("/sync/channel/c1")!, 9, [message(4)])
+		await vi.advanceTimersByTimeAsync(SNAPSHOT_WRITE_DELAY_MS)
+		expect(contentsOf(kept.get(SOURCE))).toEqual(["m4"])
+		lease.release()
 	})
 
 	it("does not show a kept state read after the source refused the user", async () => {

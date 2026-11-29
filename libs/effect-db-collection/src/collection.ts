@@ -116,17 +116,50 @@ const SEQ_PREFIX = "seq:"
 /** How long a persisted collection batches the seqs it stores (rows always land before them). */
 const SEQ_FLUSH_MS = 1000
 
-class SourceMirror<T extends object, TKey extends string | number> implements SyncTableSink {
+/** What a mirror knows of one source; `freshSourceState` when it knows nothing. */
+interface SourceState {
+	/**
+	 * Where its rows come from: a persisted collection's storage, until the source's snapshot
+	 * replaces them (`restored`: last session's rows); its snapshot this session (`delivered`: a
+	 * stored copy is stale); or nothing yet (`none`).
+	 */
+	origin: "none" | "restored" | "delivered"
+	/**
+	 * A run of it did not fully reach the collection (a row the schema cannot decode, a rejected
+	 * write or commit): its seq is not stored, so the next load asks for a snapshot instead of
+	 * resuming past the missing rows. A clean snapshot of the source clears it.
+	 */
+	lossy: boolean
+	/** The seq its rows reflect: every run up to it applied, or restored. */
+	seq: SyncSeq | undefined
+	/** `seq` was restored with the rows stored with it: they are whole up to it. */
+	seqRestored: boolean
+	/** The stored seq is behind `seq`: the next flush writes (or deletes) it. */
+	seqDirty: boolean
+}
+
+const freshSourceState = (): SourceState => ({
+	origin: "none",
+	lossy: false,
+	seq: undefined,
+	seqRestored: false,
+	seqDirty: false,
+})
+
+const isFresh = (state: SourceState): boolean =>
+	state.origin === "none" &&
+	!state.lossy &&
+	state.seq === undefined &&
+	!state.seqRestored &&
+	!state.seqDirty
+
+/** @internal Exported for tests. */
+export class SourceMirror<T extends object, TKey extends string | number> implements SyncTableSink {
 	readonly rows = new Map<TKey, MirrorRow<T>>()
 	/** Each source's history window of this table, when the source pages it. */
 	readonly windows = new Map<SourceKey, SyncWindow>()
-	/**
-	 * Sources whose rows came from a persisted collection's storage and that have not delivered a
-	 * snapshot yet: their rows are last session's, until the snapshot replaces them.
-	 */
-	readonly restoredSources = new Set<SourceKey>()
-	/** Sources that delivered a snapshot this session: a stored copy of their rows is stale. */
-	private readonly delivered = new Set<SourceKey>()
+	/** Each source's {@link SourceState}; a source back to a fresh state is dropped from it. */
+	private readonly sources = new Map<SourceKey, SourceState>()
 	/** Called after every run a source applied. */
 	onRun: ((source: SourceKey, reset: boolean) => void) | undefined
 	private target: SyncParams<T, TKey> | null = null
@@ -135,18 +168,6 @@ class SourceMirror<T extends object, TKey extends string | number> implements Sy
 	/** Bumped on detach, so a restore that finishes after it does nothing. */
 	private attachment = 0
 	private pendingReceipt: Promise<void> | undefined
-	/** The seq each source's rows reflect: every run up to it applied, or restored. */
-	private readonly seqs = new Map<SourceKey, SyncSeq>()
-	/**
-	 * Sources a run of which did not fully reach the collection (a row the schema cannot decode, a
-	 * rejected write or commit): their seq is not stored, so the next load asks for a snapshot
-	 * instead of resuming past the missing rows. A clean snapshot of the source clears it.
-	 */
-	private readonly lossy = new Set<SourceKey>()
-	/** Sources restored with the seq their stored rows reflect. */
-	private readonly restoredSeqs = new Set<SourceKey>()
-	/** Sources whose stored seq is behind `seqs`. */
-	private readonly dirtySeqs = new Set<SourceKey>()
 	private seqFlush: ReturnType<typeof setTimeout> | undefined
 	/** Settles once the first attach restored the stored rows (persisted collections). */
 	private readonly restored: Promise<void>
@@ -168,6 +189,36 @@ class SourceMirror<T extends object, TKey extends string | number> implements Sy
 		})
 	}
 
+	private stateOf(source: SourceKey): SourceState {
+		let state = this.sources.get(source)
+		if (state === undefined) {
+			state = freshSourceState()
+			this.sources.set(source, state)
+		}
+		return state
+	}
+
+	/** Forgets `source` once nothing about it is left (nor a stored seq to delete). */
+	private prune(source: SourceKey): void {
+		const state = this.sources.get(source)
+		if (state !== undefined && isFresh(state)) this.sources.delete(source)
+	}
+
+	/** How many sources the mirror tracks (tests: nothing leaks past `dropSource`). */
+	get trackedSources(): number {
+		return this.sources.size
+	}
+
+	/**
+	 * Sources whose rows came from a persisted collection's storage and that have not delivered a
+	 * snapshot yet: their rows are last session's, until the snapshot replaces them.
+	 */
+	restoredSources(): ReadonlyArray<SourceKey> {
+		const restored: Array<SourceKey> = []
+		for (const [source, state] of this.sources) if (state.origin === "restored") restored.push(source)
+		return restored
+	}
+
 	/**
 	 * A persisted collection resumes `source` after the seq it stored with its rows; anything else
 	 * needs a snapshot. Waits for the restore, so the collection must start before its sources open.
@@ -175,7 +226,7 @@ class SourceMirror<T extends object, TKey extends string | number> implements Sy
 	resumePoint(source: SourceKey): Promise<SyncSeq | null> | null | undefined {
 		if (!this.concerns(source)) return undefined
 		if (!this.expectsRestore) return null
-		return this.restored.then(() => (this.persistent ? (this.seqs.get(source) ?? null) : null))
+		return this.restored.then(() => (this.persistent ? (this.sources.get(source)?.seq ?? null) : null))
 	}
 
 	/**
@@ -183,28 +234,33 @@ class SourceMirror<T extends object, TKey extends string | number> implements Sy
 	 * last session's truth, no rows included.
 	 */
 	isRestoredWhole(source: SourceKey): boolean {
-		return this.persistent && this.restoredSeqs.has(source)
+		return this.persistent && this.sources.get(source)?.seqRestored === true
 	}
 
 	onCommit(source: SourceKey, seq: SyncSeq): void {
 		if (!this.concerns(source)) return
-		if (this.lossy.has(source)) this.seqs.delete(source)
-		else this.seqs.set(source, seq)
-		this.markSeqDirty(source)
+		const state = this.stateOf(source)
+		state.seq = state.lossy ? undefined : seq
+		this.markSeqDirty(state)
+		this.prune(source)
 	}
 
 	/** Rows of `sources` did not reach the collection: stop storing where they resume. */
 	private markLossy(sources: Iterable<SourceKey>): void {
 		for (const source of sources) {
-			this.lossy.add(source)
-			this.restoredSeqs.delete(source)
-			if (this.seqs.delete(source)) this.markSeqDirty(source)
+			const state = this.stateOf(source)
+			state.lossy = true
+			state.seqRestored = false
+			if (state.seq !== undefined) {
+				state.seq = undefined
+				this.markSeqDirty(state)
+			}
 		}
 	}
 
-	private markSeqDirty(source: SourceKey): void {
+	private markSeqDirty(state: SourceState): void {
 		if (!this.persistent) return
-		this.dirtySeqs.add(source)
+		state.seqDirty = true
 		if (this.seqFlush === undefined && this.target !== null) {
 			this.seqFlush = setTimeout(() => this.flushSeqs(), SEQ_FLUSH_MS)
 		}
@@ -215,14 +271,15 @@ class SourceMirror<T extends object, TKey extends string | number> implements Sy
 		this.seqFlush = undefined
 		const target = this.target
 		const metadata = target?.metadata
-		if (target === null || metadata === undefined || this.dirtySeqs.size === 0) return
+		const dirty = [...this.sources].filter(([, state]) => state.seqDirty)
+		if (target === null || metadata === undefined || dirty.length === 0) return
 		target.begin()
-		for (const source of this.dirtySeqs) {
-			const seq = this.seqs.get(source)
-			if (seq === undefined) metadata.collection.delete(SEQ_PREFIX + source)
-			else metadata.collection.set(SEQ_PREFIX + source, seq)
+		for (const [source, state] of dirty) {
+			if (state.seq === undefined) metadata.collection.delete(SEQ_PREFIX + source)
+			else metadata.collection.set(SEQ_PREFIX + source, state.seq)
+			state.seqDirty = false
+			this.prune(source)
 		}
-		this.dirtySeqs.clear()
 		const receipt = target.commit()
 		if (receipt !== true) {
 			receipt.catch((cause: unknown) =>
@@ -250,9 +307,9 @@ class SourceMirror<T extends object, TKey extends string | number> implements Sy
 			// Older than the stream: a persisted collection must not resume past what replaced its rows.
 			this.markLossy([source])
 		} else if (reset) {
-			this.delivered.add(source)
-			this.restoredSources.delete(source)
-			this.lossy.delete(source)
+			const state = this.stateOf(source)
+			state.origin = "delivered"
+			state.lossy = false
 		}
 		this.applyRows(source, reset, rows, info)
 		this.onRun?.(source, reset)
@@ -351,11 +408,13 @@ class SourceMirror<T extends object, TKey extends string | number> implements Sy
 	}
 
 	dropSource(source: SourceKey): void {
-		this.delivered.delete(source)
-		this.restoredSources.delete(source)
-		this.restoredSeqs.delete(source)
+		const state = this.sources.get(source)
+		const hadSeq = state?.seq !== undefined
+		// Back to knowing nothing of it, but a stored seq still to delete.
+		if (state !== undefined) Object.assign(state, freshSourceState(), { seqDirty: state.seqDirty })
 		this.applyRows(source, true, undefined, undefined)
-		if (this.seqs.delete(source)) this.markSeqDirty(source)
+		if (state !== undefined && hadSeq) this.markSeqDirty(state)
+		this.prune(source)
 	}
 
 	/**
@@ -401,9 +460,15 @@ class SourceMirror<T extends object, TKey extends string | number> implements Sy
 				const keptAll = this.restore(rows, (key) => hydrated.get(key))
 				for (const { key, value } of storedSeqs) {
 					const source = key.slice(SEQ_PREFIX.length) as SourceKey
-					if (typeof value === "number" && !this.delivered.has(source) && !this.seqs.has(source)) {
-						this.seqs.set(source, value as SyncSeq)
-						this.restoredSeqs.add(source)
+					const state = this.sources.get(source)
+					if (
+						typeof value === "number" &&
+						state?.origin !== "delivered" &&
+						state?.seq === undefined
+					) {
+						const restored = this.stateOf(source)
+						restored.seq = value as SyncSeq
+						restored.seqRestored = true
 					}
 				}
 				this.target = params
@@ -417,8 +482,12 @@ class SourceMirror<T extends object, TKey extends string | number> implements Sy
 					)
 				}
 				// The stored seqs follow what the mirror holds now (a source dropped since loses its own).
-				for (const { key } of storedSeqs) this.markSeqDirty(key.slice(SEQ_PREFIX.length) as SourceKey)
-				for (const source of this.seqs.keys()) this.markSeqDirty(source)
+				for (const { key } of storedSeqs) {
+					const source = key.slice(SEQ_PREFIX.length) as SourceKey
+					this.markSeqDirty(this.stateOf(source))
+				}
+				for (const [source, state] of this.sources)
+					if (state.seq !== undefined) this.markSeqDirty(state)
 				this.settleRestored()
 				return this.rows.size > 0
 			})
@@ -433,7 +502,7 @@ class SourceMirror<T extends object, TKey extends string | number> implements Sy
 		let keptAll = true
 		for (const { key, metadata } of rows) {
 			const stored = sourcesOfMetadata(metadata)
-			const sources = stored.filter((source) => !this.delivered.has(source))
+			const sources = stored.filter((source) => this.sources.get(source)?.origin !== "delivered")
 			const value = valueOf(key)
 			if (sources.length < stored.length || value === undefined) keptAll = false
 			if (sources.length === 0 || value === undefined) continue
@@ -444,7 +513,7 @@ class SourceMirror<T extends object, TKey extends string | number> implements Sy
 				keptAll = false
 				for (const source of sources) row.sources.add(source)
 			}
-			for (const source of sources) this.restoredSources.add(source)
+			for (const source of sources) this.stateOf(source).origin = "restored"
 		}
 		return keptAll
 	}
@@ -469,7 +538,13 @@ class SourceMirror<T extends object, TKey extends string | number> implements Sy
 		snapshot = false,
 		sources?: ReadonlyArray<SourceKey>,
 	): void {
-		const lost = () => this.markLossy(sources ?? [...this.seqs.keys(), ...this.restoredSources])
+		const lost = () =>
+			this.markLossy(
+				sources ??
+					[...this.sources]
+						.filter(([, state]) => state.seq !== undefined || state.origin === "restored")
+						.map(([source]) => source),
+			)
 		const target = this.target
 		if (target === null) return
 		if (!this.persistent) moved = []
@@ -719,16 +794,19 @@ function syncSourced<T extends object, TKey extends string | number>(
 	let active = true
 	let isRestored = false
 
-	/** A source counts once it answered, or once storage gave back all it held of it. */
+	/**
+	 * A source counts once it answered, or once storage gave back all it held of it. TanStack's
+	 * `markReady` is one-way, so a source added later (an org the user just joined) does not make
+	 * the collection loading again; what must know the current set answered asks
+	 * `hub.isSettled(set.get())` (the app's `orgSourcesSettled`).
+	 */
 	const checkReady = () => {
 		if (ready || !active) return
 		const current = set.get()
 		if (current === undefined) return
 		if (
 			current.every(
-				(source) =>
-					(hub.connectionOf(source)?.isSettled ?? false) ||
-					(isRestored && mirror.isRestoredWhole(source)),
+				(source) => hub.isSettled([source]) || (isRestored && mirror.isRestoredWhole(source)),
 			)
 		) {
 			ready = true
@@ -740,7 +818,7 @@ function syncSourced<T extends object, TKey extends string | number>(
 		const current = set.get()
 		if (current === undefined) return
 		const wanted = new Set(current)
-		for (const source of [...mirror.restoredSources]) {
+		for (const source of mirror.restoredSources()) {
 			if (!wanted.has(source)) mirror.dropSource(source)
 		}
 	}
