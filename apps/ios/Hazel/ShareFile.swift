@@ -26,7 +26,12 @@ enum ShareFile {
         guard let root = UIApplication.shared.connectedScenes
             .compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController })
             .first
-        else { return }
+        else {
+            // No window to present from: the file goes, and the miss is logged rather than silent.
+            try? FileManager.default.removeItem(at: url)
+            NSLog("[share] no window to present the share sheet for %@", name)
+            return
+        }
         var top = root
         while let presented = top.presentedViewController { top = presented }
         let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)

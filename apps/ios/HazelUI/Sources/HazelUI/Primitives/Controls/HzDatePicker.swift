@@ -186,7 +186,11 @@ struct HzDatePicker: View {
         let trimmed = text.replacingOccurrences(of: " ", with: "T")
         if granularity == "time" {
             let time = trimmed.split(separator: "T").last.map(String.init) ?? trimmed
-            return formatter("HH:mm").date(from: String(time.prefix(5)))
+            // On today, as the picker's draft is: a time on the formatter's own day (2000-01-01)
+            // would sit outside every bound measured against today.
+            guard let parsed = formatter("HH:mm").date(from: String(time.prefix(5))) else { return nil }
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: parsed)
+            return Calendar.current.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0, second: 0, of: Date())
         }
         if trimmed.count >= 16, let both = formatter("yyyy-MM-dd'T'HH:mm").date(from: String(trimmed.prefix(16))) {
             return granularity == "date" ? Calendar.current.startOfDay(for: both) : both
