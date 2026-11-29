@@ -183,7 +183,18 @@ export class Invitations extends Context.Service<Invitations>()("Invitations", {
 					const invitation = yield* repo.findById(id)
 					if (Option.isNone(invitation)) return yield* new InvitationNotFoundError()
 					yield* policy.canManage(invitation.value.organizationId, "delete")
-					yield* repo.revoke(id)
+					const revoked = yield* repo.revoke(id)
+					// Only a pending invitation can be revoked. One being accepted right now (or already
+					// settled) is reported, not silently left as it is.
+					if (Option.isNone(revoked)) {
+						const current = yield* repo.findById(id)
+						const status = Option.isNone(current)
+							? "Revoked"
+							: statusOf(current.value, new Date())
+						return yield* new InvitationUnavailableError({
+							status: status === "Pending" ? "Expired" : status,
+						})
+					}
 				}).pipe(withRemapDbErrors("Invitation", "delete")),
 
 			preview: ({ token }: { readonly token: string }) =>
@@ -280,7 +291,30 @@ export class Invitations extends Context.Service<Invitations>()("Invitations", {
 								),
 						}),
 						Effect.onError(() =>
-							repo.releaseAcceptance(invitation.id, currentUser.id).pipe(Effect.ignore),
+							repo.releaseAcceptance(invitation.id, currentUser.id).pipe(
+								Effect.flatMap((released) =>
+									Option.match(released, {
+										onNone: () =>
+											Effect.logWarning(
+												"[invite] failed join: claim was already settled",
+												{
+													invitationId: invitation.id,
+												},
+											),
+										onSome: (outcome) =>
+											Effect.logInfo("[invite] failed join: claim released", {
+												invitationId: invitation.id,
+												outcome,
+											}),
+									}),
+								),
+								Effect.catchTag("DatabaseError", (error) =>
+									Effect.logError("[invite] failed join: could not release the claim", {
+										invitationId: invitation.id,
+										error: error.message,
+									}),
+								),
+							),
 						),
 					)
 

@@ -1,8 +1,10 @@
 import { Database, SQLite, schema } from "@hazel/db"
 import type { InvitationId, OrganizationId, UserId } from "@hazel/schema"
-import { Context, Effect, Layer } from "effect"
+import { Context, Effect, Layer, Option } from "effect"
 
 const table = schema.organizationInvitationsTable
+/** How a failed join's claim was given back: retryable again, or superseded by a newer invite. */
+export type ReleaseOutcome = "released" | "superseded"
 export interface NewInvitation {
 	readonly organizationId: OrganizationId
 	readonly email: string
@@ -96,14 +98,42 @@ export class InvitationRepo extends Context.Service<InvitationRepo>()("Invitatio
 					.where(($) => [$.id.eq(id), $.status.eq("accepting"), $.acceptedBy.eq(userId)])
 					.returning(),
 			)
-		/** `userId`'s claim → `pending` again: the join failed, so the invitation can be retried. */
+		/**
+		 * `userId`'s claim → `pending` again: the join failed, so the invitation can be retried. An
+		 * `accepting` row is outside the pending-email unique index, so an admin may have re-invited
+		 * the address meanwhile; then this one is superseded (`revoked`) instead, never left claimed.
+		 */
 		const releaseAcceptance = (id: InvitationId, userId: UserId) =>
-			db.first(
-				SQLite.update(table)
-					.set({ status: "pending", acceptedBy: null, updatedAt: new Date() })
-					.where(($) => [$.id.eq(id), $.status.eq("accepting"), $.acceptedBy.eq(userId)])
-					.returning(),
-			)
+			db
+				.first(
+					SQLite.update(table)
+						.set({ status: "pending", acceptedBy: null, updatedAt: new Date() })
+						.where(($) => [$.id.eq(id), $.status.eq("accepting"), $.acceptedBy.eq(userId)])
+						.returning(),
+				)
+				.pipe(
+					Effect.map(Option.as<ReleaseOutcome>("released")),
+					Effect.catchTag("DatabaseError", (error) =>
+						error.type === "unique_violation"
+							? db
+									.first(
+										SQLite.update(table)
+											.set({
+												status: "revoked",
+												acceptedBy: null,
+												updatedAt: new Date(),
+											})
+											.where(($) => [
+												$.id.eq(id),
+												$.status.eq("accepting"),
+												$.acceptedBy.eq(userId),
+											])
+											.returning(),
+									)
+									.pipe(Effect.map(Option.as<ReleaseOutcome>("superseded")))
+							: Effect.fail(error),
+					),
+				)
 		const findMemberEmails = (organizationId: OrganizationId, emails: ReadonlyArray<string>) =>
 			db
 				.run(

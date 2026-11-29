@@ -151,6 +151,56 @@ describe("invitations", () => {
 		expect(Option.getOrNull(result.pending)?.status).toBe("pending")
 	})
 
+	it("revoking an invitation that is being accepted is refused, not silently ignored", async () => {
+		const claimed = await harness.run(
+			Effect.gen(function* () {
+				const repo = yield* InvitationRepo
+				const invite = yield* repo.upsertPending({
+					organizationId: orgId,
+					email: "midaccept@hazel.test",
+					role: "member",
+					tokenHash: "midaccept-token",
+					invitedBy: owner,
+					expiresAt: new Date(Date.now() + 60000),
+				})
+				yield* repo.claimAcceptance(invite.id, invitee, invite.tokenHash, new Date())
+				return invite
+			}).pipe(Effect.provide(InvitationRepo.layer)),
+		)
+		const exit = await run(owner, "organization-members:write", (invitations) =>
+			invitations.revoke({ id: claimed.id }),
+		)
+		expect(failureTag(exit)).toEqual(["InvitationUnavailableError"])
+	})
+
+	it("a failed join's claim is superseded, not stuck, when the address was re-invited meanwhile", async () => {
+		const result = await harness.run(
+			Effect.gen(function* () {
+				const repo = yield* InvitationRepo
+				const data = {
+					organizationId: orgId,
+					email: "reinvite@hazel.test",
+					role: "member" as const,
+					invitedBy: owner,
+					expiresAt: new Date(Date.now() + 60000),
+				}
+				const first = yield* repo.upsertPending({ ...data, tokenHash: "reinvite-first" })
+				yield* repo.claimAcceptance(first.id, invitee, first.tokenHash, new Date())
+				// `accepting` is outside the pending-email index: the re-invite inserts a second row.
+				const second = yield* repo.upsertPending({ ...data, tokenHash: "reinvite-second" })
+				const released = yield* repo.releaseAcceptance(first.id, invitee)
+				return {
+					released,
+					first: yield* repo.findById(first.id),
+					second: yield* repo.findById(second.id),
+				}
+			}).pipe(Effect.provide(InvitationRepo.layer)),
+		)
+		expect(Option.getOrNull(result.released)).toBe("superseded")
+		expect(Option.getOrNull(result.first)?.status).toBe("revoked")
+		expect(Option.getOrNull(result.second)?.status).toBe("pending")
+	})
+
 	it("inviting into a deleted organization fails with OrganizationNotFoundError, not a 500", async () => {
 		const deletedOrgId = Schema.decodeSync(OrganizationId)(id(2))
 		await harness.run(
