@@ -102,9 +102,17 @@ const joinLiveKit = async (url: string, token: string, emit: Emit): Promise<Adap
 		)
 
 	await room.connect(url, token)
-	await room.localParticipant.setMicrophoneEnabled(true)
-	// The join came from a click, so the browser lets audio start now.
-	await room.startAudio()
+	try {
+		await room.localParticipant.setMicrophoneEnabled(true)
+		// The join came from a click, so the browser lets audio start now.
+		await room.startAudio()
+	} catch (cause) {
+		// A refused mic fails the join: leave the room it already entered.
+		await room.disconnect()
+		for (const element of players) element.remove()
+		players.clear()
+		throw cause
+	}
 	return {
 		peers,
 		setMuted: async (muted) => {
@@ -204,18 +212,29 @@ const join = (credentials: VoiceCredentials, emit: Emit): Promise<Adapter> =>
 /** How long a join may take: a blocked mic prompt or an unreachable server never settles alone. */
 const JOIN_TIMEOUT_MS = 20_000
 
-/** `join`, failed after `JOIN_TIMEOUT_MS`; a join that lands later leaves at once. */
-const joinWithin = (credentials: VoiceCredentials, emit: Emit): Promise<Adapter> =>
+/**
+ * `join`, failed after `JOIN_TIMEOUT_MS` or once `signal` aborts (the call was left while
+ * connecting); a join that lands after either leaves at once, so no room is left joined.
+ */
+const joinWithin = (credentials: VoiceCredentials, emit: Emit, signal: AbortSignal): Promise<Adapter> =>
 	new Promise((resolve, reject) => {
-		let timedOut = false
-		const timer = setTimeout(() => {
-			timedOut = true
-			reject(new Error("Joining took too long. Check microphone access and your connection."))
-		}, JOIN_TIMEOUT_MS)
+		let settled = false
+		const give = (reason: string) => {
+			settled = true
+			reject(new Error(reason))
+		}
+		const timer = setTimeout(
+			() => give("Joining took too long. Check microphone access and your connection."),
+			JOIN_TIMEOUT_MS,
+		)
+		signal.addEventListener("abort", () => {
+			clearTimeout(timer)
+			give("The call was left while joining.")
+		})
 		join(credentials, emit).then(
 			(adapter) => {
 				clearTimeout(timer)
-				if (timedOut) void adapter.leave().catch(() => undefined)
+				if (settled) void adapter.leave().catch(() => undefined)
 				else resolve(adapter)
 			},
 			(error: unknown) => {
@@ -241,14 +260,16 @@ export const session = (credentials: VoiceCredentials): Stream.Stream<VoiceEvent
 	Stream.callback<VoiceEvent, VoiceJoinError>((queue) =>
 		Effect.gen(function* () {
 			const emit: Emit = (event) => Queue.offerUnsafe(queue, event)
+			// The join itself stays interruptible: leaving while it connects aborts it (`joinWithin`
+			// then leaves whatever it joins), and a finished join always gets its release.
 			const adapter = yield* Effect.acquireRelease(
 				Effect.tryPromise({
-					try: () => joinWithin(credentials, emit),
+					try: (signal) => joinWithin(credentials, emit, signal),
 					catch: (cause) =>
 						new VoiceJoinError({
 							message: cause instanceof Error ? cause.message : String(cause),
 						}),
-				}),
+				}).pipe(Effect.interruptible),
 				(joined) => Effect.promise(() => joined.leave().catch(() => undefined)),
 			)
 			emit({ _tag: "Connected", peers: adapter.peers() })

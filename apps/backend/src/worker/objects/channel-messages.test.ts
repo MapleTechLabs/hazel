@@ -8,11 +8,11 @@ import { Message } from "@hazel/domain/models"
 import { CreateTypingIndicatorPayload } from "@hazel/domain/rpc"
 import type { ChannelId, ChannelMemberId, MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { Cause, Effect, Exit, Option, type Scope } from "effect"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/dispatch"
 import { channelTarget, orgTarget, userTarget } from "./kinds"
 import { encodeInvokePrincipal } from "./principal"
-import { makeTestObjects, type TestObject, type TestObjects } from "./testing"
+import { makeTestObjectsWith, type TestObject, type TestObjects, type TestObjectsOptions } from "./testing"
 
 const uuid = () => crypto.randomUUID()
 
@@ -75,71 +75,70 @@ interface World {
  * An org with an author, alice and a muted member (channel members of every channel made with
  * `channel`), its rows written straight into the `OrgObject`, and viewers delivered to the channel.
  */
-const makeWorld = Effect.gen(function* () {
-	const objects = yield* makeTestObjects
-	const orgId = uuid() as OrganizationId
-	const org = yield* objects.get(orgTarget(orgId))
-	const [author, alice, muted, outsider] = [uuid(), uuid(), uuid(), uuid()] as Array<UserId>
-	const memberIds = new Map<UserId, string>()
-	const db = org.storage.db
-	db.prepare(`INSERT INTO organizations (id, name, slug) VALUES (?, 'Acme', 'acme')`).run(orgId)
-	for (const userId of [author!, alice!, muted!]) {
-		const id = uuid()
-		memberIds.set(userId, id)
-		db.prepare(
-			`INSERT INTO organization_members (id, organizationId, userId, role) VALUES (?, ?, ?, 'member')`,
-		).run(id, orgId, userId)
-	}
+const makeWorldWith = (options: TestObjectsOptions = {}) =>
+	Effect.gen(function* () {
+		const objects = yield* makeTestObjectsWith(options)
+		const orgId = uuid() as OrganizationId
+		const org = yield* objects.get(orgTarget(orgId))
+		const [author, alice, muted, outsider] = [uuid(), uuid(), uuid(), uuid()] as Array<UserId>
+		const memberIds = new Map<UserId, string>()
+		const db = org.storage.db
+		db.prepare(`INSERT INTO organizations (id, name, slug) VALUES (?, 'Acme', 'acme')`).run(orgId)
+		for (const userId of [author!, alice!, muted!]) {
+			const id = uuid()
+			memberIds.set(userId, id)
+			db.prepare(
+				`INSERT INTO organization_members (id, organizationId, userId, role) VALUES (?, ?, ?, 'member')`,
+			).run(id, orgId, userId)
+		}
 
-	const channel = (type: ChannelType, name = `${type}-channel`) =>
-		Effect.gen(function* () {
-			const id = uuid() as ChannelId
-			db.prepare(`INSERT INTO channels (id, name, type, organizationId) VALUES (?, ?, ?, ?)`).run(
-				id,
-				name,
-				type,
-				orgId,
-			)
-			for (const userId of [author!, alice!, muted!]) {
-				db.prepare(`INSERT INTO channel_members (channelId, userId, isMuted) VALUES (?, ?, ?)`).run(
+		const channel = (type: ChannelType, name = `${type}-channel`) =>
+			Effect.gen(function* () {
+				const id = uuid() as ChannelId
+				db.prepare(`INSERT INTO channels (id, name, type, organizationId) VALUES (?, ?, ?, ?)`).run(
 					id,
-					userId,
-					userId === muted ? 1 : 0,
+					name,
+					type,
+					orgId,
 				)
-			}
-			const object = yield* objects.get(channelTarget(id))
-			const applied = yield* object.applyEffect({
-				objectId: id,
-				kind: "channel.setViewers",
-				payload: {
-					organizationId: orgId,
-					conversationId: null,
-					viewers: [author!, alice!, muted!].map((userId) => ({
-						userId,
+				for (const userId of [author!, alice!, muted!]) {
+					db.prepare(
+						`INSERT INTO channel_members (channelId, userId, isMuted) VALUES (?, ?, ?)`,
+					).run(id, userId, userId === muted ? 1 : 0)
+				}
+				const object = yield* objects.get(channelTarget(id))
+				const applied = yield* object.applyEffect({
+					objectId: id,
+					kind: "channel.setViewers",
+					payload: {
 						organizationId: orgId,
-						role: "member",
-					})),
-					bots: [],
-				},
-				key: `viewers:${id}`,
-				sender: { kind: "org", id: orgId },
+						conversationId: null,
+						viewers: [author!, alice!, muted!].map((userId) => ({
+							userId,
+							organizationId: orgId,
+							role: "member",
+						})),
+						bots: [],
+					},
+					key: `viewers:${id}`,
+					sender: { kind: "org", id: orgId },
+				})
+				expect(applied._tag).toBe("Applied")
+				return { id, object }
 			})
-			expect(applied._tag).toBe("Applied")
-			return { id, object }
-		})
 
-	return {
-		objects,
-		org,
-		orgId,
-		author: author!,
-		alice: alice!,
-		muted: muted!,
-		outsider: outsider!,
-		memberIds,
-		channel,
-	} satisfies World
-})
+		return {
+			objects,
+			org,
+			orgId,
+			author: author!,
+			alice: alice!,
+			muted: muted!,
+			outsider: outsider!,
+			memberIds,
+			channel,
+		} satisfies World
+	})
 
 const message = (
 	channelId: ChannelId,
@@ -201,7 +200,34 @@ const runAlarm = (object: TestObject) =>
 		yield* object.alarm
 	})
 
+const makeWorld = makeWorldWith()
+
+/** RealtimeKit's REST API, faked at `fetch`: one meeting per create, a token per participant. */
+const fakeRealtimeKit = () => {
+	const requests: Array<{ readonly url: string; readonly body: any }> = []
+	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+		const request = new Request(input, init)
+		const body = (await request.json()) as { readonly custom_participant_id?: string }
+		requests.push({ url: request.url, body })
+		const json = request.url.endsWith("/meetings")
+			? { success: true, data: { id: `meeting-${requests.length}` } }
+			: { success: true, data: { id: "p", token: `token-${body.custom_participant_id}` } }
+		return Response.json(json)
+	})
+	return requests
+}
+
+const REALTIMEKIT_CONFIG = {
+	REALTIMEKIT_ACCOUNT_ID: "acct",
+	REALTIMEKIT_APP_ID: "app",
+	REALTIMEKIT_API_TOKEN: "rtk-token",
+}
+
 describe("ChannelObject messages", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
 	it("answers a send before its side effects land; they follow without another write", () =>
 		run(
 			Effect.gen(function* () {
@@ -649,6 +675,50 @@ describe("ChannelObject messages", () => {
 				const pinned = ok(yield* pin(world.alice))
 				expect(pinned.data.pinnedBy).toBe(world.alice)
 				expect(unauthorized(yield* pin(world.outsider))).toBe(true)
+			}),
+		))
+
+	it("voice.join: RealtimeKit makes the channel's meeting once and reuses it", () =>
+		run(
+			Effect.gen(function* () {
+				const requests = fakeRealtimeKit()
+				const world = yield* makeWorldWith({ config: REALTIMEKIT_CONFIG })
+				const channel = yield* world.channel("public")
+				const join = (as: UserId) =>
+					call(
+						channel.object,
+						channel.id,
+						"voice.join",
+						{ channelId: channel.id, provider: "realtimekit" },
+						as,
+					)
+
+				const first = ok(yield* join(world.alice))
+				const second = ok(yield* join(world.author))
+				expect(first).toMatchObject({
+					_tag: "RealtimeKit",
+					meetingId: "meeting-1",
+					authToken: `token-${world.alice}`,
+				})
+				expect(second).toMatchObject({ meetingId: "meeting-1", authToken: `token-${world.author}` })
+
+				const base = "https://api.cloudflare.com/client/v4/accounts/acct/realtime/kit/app"
+				expect(requests.map((request) => request.url)).toEqual([
+					`${base}/meetings`,
+					`${base}/meetings/meeting-1/participants`,
+					`${base}/meetings/meeting-1/participants`,
+				])
+				const participant = requests[1]!.body
+				expect(participant).toMatchObject({
+					custom_participant_id: world.alice,
+					preset_name: "group_call_participant",
+				})
+				expect(Date.parse(participant.token.expires_on)).toBeGreaterThan(
+					Date.parse(participant.token.not_before),
+				)
+				// An outsider is refused before any provider call.
+				expect(unauthorized(yield* join(world.outsider))).toBe(true)
+				expect(requests).toHaveLength(3)
 			}),
 		))
 
