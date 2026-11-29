@@ -36,7 +36,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         // Before launch ends: a tap or an action that launched the app is handed to the delegate.
+        LaunchMarks.mark("didFinishLaunching")
         PushCenter.shared.start()
+        // When the main queue runs again: batches from the script wait for it during launch.
+        DispatchQueue.main.async { LaunchMarks.mark("mainQueue") }
         return true
     }
 
