@@ -38,6 +38,13 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
     `property.style`; `disclosure` `icon` and `tone`; `chart` `headings`, `baseline`, size `medium`. C3
     gains `mono`, `radiusTop`, `textAlign` `start` and `end`, text steps `headline`, `hero`, `stat`, and
     the `chart-*`, `severity-*` and `placeholder-edge` colours.
+11. Voice calls (2026-11-29, proposed with the web's call UI, `apps/web-foldkit/src/voice`): `avatar`
+    `speaking` (a talking ring outside the box, the web renderer's); `button` `toggle` (it says
+    `aria-pressed` while off too, whatever its variant: a call's mute and deafen); `grid` `compact`
+    (`1`, `2`: its columns on the compact size class, a call's participant tiles on a phone); and the
+    icons `microphone`, `microphone-off`, `headphones`, `headphones-off`, `phone-down`, `signal`,
+    `signal-medium`, `signal-low`, `swap`. Their fixtures wait on the iOS lanes (`pending`); the icons
+    are in HazelUI's resources.
 
 | Contract      | Source of truth                                                                                                                                        |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

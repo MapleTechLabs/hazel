@@ -51,6 +51,13 @@ const css = `
 }
 /* "Unassigned" (\`placeholder\`): a dashed ring around a 12px user glyph. */
 [data-hz=avatar][data-placeholder] { border-style: dashed; }
+/* \`speaking\`: a ring off the avatar's edge that takes no space, in and out over \`fast\`. */
+[data-hz=avatar] {
+	outline: 2px solid transparent;
+	outline-offset: 2px;
+	transition: outline-color var(--hz-duration-fast) ease-out;
+}
+[data-hz=avatar][data-speaking] { outline-color: var(--hz-color-success); }
 [data-hz=avatar][data-placeholder] > [data-hz-part=initials] { width: var(--hz-space-3); height: var(--hz-space-3); }
 /* A 40pt row avatar's dot is today's \`presenceDot\` \`xs\`: 10px, cut out by a 2px outer ring (\`ring-2 ring-bg\`). */
 [data-hz=avatar][data-size=medium] > [data-hz-part=presence] {
@@ -185,6 +192,10 @@ const css = `
 	[data-hz=grid][data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	[data-hz=grid][data-columns="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 	[data-hz=grid][data-columns=aside] { grid-template-columns: minmax(0, 1fr); }
+}
+/* \`compact\` \`2\`: two columns below the regular size class, where \`columns\` does not apply. */
+@media (width < 40rem) {
+	[data-hz=grid][data-compact="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* \`aside\`: the main column and a 20rem side column from \`lg\`, the side column at its content's height. */
 @media (width >= 64rem) {

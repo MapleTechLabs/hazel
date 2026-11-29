@@ -1,0 +1,21 @@
+{
+	"about": "`speaking`: a voice call's talking ring, outside the avatar's box so it takes no space.",
+	"root": {
+		"tag": "avatar",
+		"props": {
+			"name": "Ada Lovelace",
+			"size": "large",
+			"speaking": true
+		}
+	},
+	"frame": "inline",
+	"axes": [
+		{
+			"prop": "size",
+			"values": ["xsmall", "medium", "xlarge"]
+		}
+	],
+	"pending": {
+		"ios": "S1"
+	}
+}

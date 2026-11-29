@@ -150,7 +150,12 @@ export const tags = {
 		web: "A1",
 		ios: "S1",
 		content: "elements",
-		props: { columns: option(O.GridColumns, "auto"), density: option(O.StackDensity, "regular") },
+		props: {
+			columns: option(O.GridColumns, "auto"),
+			density: option(O.StackDensity, "regular"),
+			// The columns on the compact size class (`2`: a call's participant tiles on a phone).
+			compact: option(O.GridCompactColumns, "1"),
+		},
 	}),
 
 	// Collections
@@ -287,6 +292,8 @@ export const tags = {
 			corners: option(O.AvatarCorners, "auto"),
 			tint: option(O.AvatarTint, "none"),
 			placeholder: flag,
+			// Talking right now (a voice call): a ring around the avatar that takes no space.
+			speaking: flag,
 		},
 		events: { press: none },
 	}),
@@ -575,6 +582,9 @@ export const tags = {
 			circle: flag,
 			// A toggle that is on (`aria-pressed`): a `chip` draws filled (`filter-chip`).
 			selected: flag,
+			// It is a toggle whatever its variant, so it says it is off too (`aria-pressed="false"`): a
+			// call's mute. Without it only a `chip`, or a button that is `selected`, says anything.
+			toggle: flag,
 			disabled: flag,
 			loading: flag,
 			// A filter chip's trailing remove mark (phase 4), raising `remove`.

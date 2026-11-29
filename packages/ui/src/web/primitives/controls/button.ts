@@ -2,7 +2,8 @@
  * `hz:button`: a native `button` (Enter and Space press it) holding an icon part and a label part, the
  * structure `tokens.css` and the parity gallery (`gallery/hazel.ts`) style. `iconOnly` drops the label
  * part and names the button with `aria-label`; `loading` keeps it focusable but swallows presses.
- * `selected` is a toggle's on state (`aria-pressed`); a `chip` is always a toggle, so it says `false` too.
+ * `selected` is a toggle's on state (`aria-pressed`); a `chip` or a `toggle` is always one, so it says
+ * `false` too.
  * `removable` adds a trailing remove mark: a press on it, or Delete or Backspace, raises `remove`.
  * `detail` is a quieter run before the label; `trailingIcon` follows the label.
  */
@@ -38,6 +39,7 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 	let iconOnly = false
 	let loading = false
 	let chip = false
+	let toggle = false
 	let selected = false
 
 	const iconOf = (name: string) => {
@@ -68,7 +70,7 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 		else node.removeAttribute("aria-label")
 	}
 	const pressed = () => {
-		if (chip || selected) node.setAttribute("aria-pressed", selected ? "true" : "false")
+		if (chip || toggle || selected) node.setAttribute("aria-pressed", selected ? "true" : "false")
 		else node.removeAttribute("aria-pressed")
 	}
 	// A loading button stays in the tab order (React Aria's pending) but presses do nothing.
@@ -116,6 +118,9 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 		} else if (name === "selected") {
 			selected = value === true
 			flag(node, "selected", value)
+			pressed()
+		} else if (name === "toggle") {
+			toggle = value === true
 			pressed()
 		} else if (name === "removable") {
 			removable = value === true

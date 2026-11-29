@@ -1431,7 +1431,7 @@ public enum HazelTheme {
 
         public static let grid = Recipe(
             primitive: "grid",
-            defaults: ["columns": "auto", "density": "regular"],
+            defaults: ["columns": "auto", "compact": "1", "density": "regular"],
             inert: [],
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(fill: true)),

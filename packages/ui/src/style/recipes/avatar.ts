@@ -8,6 +8,8 @@ import type { AvatarPresence, AvatarCorners, AvatarSize, AvatarTint, ProviderMar
  * provider's logo, both at the bottom-right corner (placed by the web renderer). Phase 4 (PK0):
  * the kit's other steps, `corners` (`square` takes today's logo radius per size), initials on a
  * `tint` (semibold, as `identity.ts`), and `placeholder`, a dashed ring around a user glyph.
+ * `speaking` is a voice call's talking ring: an offset ring in the success colour that fades in and
+ * out, the web renderer's (a recipe's `ring` is an inset hairline).
  */
 export const avatar = defineRecipe<
 	{
@@ -17,7 +19,7 @@ export const avatar = defineRecipe<
 		readonly corners: AvatarCorners
 		readonly tint: AvatarTint
 	},
-	"placeholder",
+	"placeholder" | "speaking",
 	"initials" | "image" | "presence" | "mark"
 >({
 	primitive: "avatar",
@@ -159,6 +161,8 @@ export const avatar = defineRecipe<
 				color: "muted-fg",
 			},
 		},
+		// Drawn by the renderer: an outline outside the box, so a talking avatar never moves its row.
+		speaking: {},
 	},
 	// Today's logo radii (`LOGO_SIZE`): 16 and 20 `sm`, 28 `md`, 40 `lg`, 48 and 56 `xl`.
 	compounds: [
