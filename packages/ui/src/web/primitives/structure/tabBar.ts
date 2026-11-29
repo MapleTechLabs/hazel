@@ -125,7 +125,8 @@ export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) =>
 		if (current !== undefined) select.value = current
 	}
 
-	// A tab with `href` is a link (middle click, copy link); a plain click still raises `change`.
+	// A tab with `href` is a link (middle click, copy link); a plain click still raises `change`, even
+	// on the selected tab.
 	const tabNode = (tab: Tab) => {
 		if (tab.href === undefined) {
 			const button = part(document, "button", "tab")
@@ -179,11 +180,12 @@ export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) =>
 					button.append(badge)
 				}
 				button.addEventListener("click", (event) => {
-					if (tab.href !== undefined) {
-						if (!isPlainClick(event)) return
-						event.preventDefault()
-					}
-					choose(tab.id)
+					if (tab.href === undefined) return choose(tab.id)
+					if (!isPlainClick(event)) return
+					event.preventDefault()
+					// A link tab is pressable while selected too: the page may be under it (a channel's
+					// All media under Files) and its link goes back up.
+					fire(primitive, "change", { id: tab.id })
 				})
 				return button
 			}),

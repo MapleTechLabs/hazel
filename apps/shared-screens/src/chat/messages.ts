@@ -181,6 +181,9 @@ export const MessageListMessage = UiSchema.TaggedEnum({
 	EndedHighlight: { messageId: MessageId },
 	/** The thread's starter message (`starterId`), from the parent channel. */
 	UpdatedStarter: { message: Schema.NullOr(ChatMessage) },
+	/** The starter's reactions and files, which live in the parent channel too. */
+	UpdatedStarterReactions: { reactions: Schema.Array(ChatReaction) },
+	UpdatedStarterAttachments: { attachments: Schema.Array(ChatAttachment) },
 	CompletedCommand: {},
 })
 export type MessageListMessage = typeof MessageListMessage.Type

@@ -834,7 +834,7 @@ export const ChannelPageNoDeps = Def.make({
 				h.tabBar
 					.key("channel-tabs")
 					.style("page")
-					.tabs(TABS)
+					.tabs(TABS.map((tab) => ({ ...tab, href: tabHref(props, tab.id) })))
 					.selected(props.tab === "messages" ? "messages" : "files")
 					.on("change", ({ id }) => M.ChangedTab({ id })),
 				...content,
