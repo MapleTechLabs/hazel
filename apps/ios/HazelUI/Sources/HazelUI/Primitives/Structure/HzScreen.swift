@@ -168,10 +168,12 @@ private struct ScreenContent: View {
                     .environment(\.hzListBottomInset, composer == nil ? 0 : composerHeight)
                     .overlay(alignment: .bottom) {
                         if let composer {
-                            // Closer to the edges than the rows (8pt), and 8pt clear of the keyboard.
+                            // Closer to the edges than the rows (8pt), 8pt clear of the keyboard, and
+                            // without it 8pt into the home indicator's inset (the full inset reads as a gap).
+                            let lift = HazelTheme.space["2"] ?? 0
                             NodeView(tree: tree, node: composer)
-                                .padding(.horizontal, ScreenChildren.bleeds(composer) ? 0 : HazelTheme.space["2"] ?? 0)
-                                .padding(.bottom, keyboardUp ? HazelTheme.space["2"] ?? 0 : 0)
+                                .padding(.horizontal, ScreenChildren.bleeds(composer) ? 0 : lift)
+                                .padding(.bottom, keyboardUp ? lift : -lift)
                                 .environment(\.hzFloatingComposer, true)
                                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { composerHeight = $0 }
                         }
