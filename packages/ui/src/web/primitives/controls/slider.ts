@@ -6,6 +6,10 @@
  * `touch-action: pan-y`), so it waits: it drags once it moves along the track, and jumps when it lifts.
  * Controlled: each new value raises `change {value}` and the thumb moves when the Model sends `value`.
  * Disabled, the thumb stays focusable and says `aria-disabled`, as today.
+ *
+ * With a `level` (a live reading on the slider's scale) the track draws the reading in place of the
+ * fill and the thumb is its mark: `data-metered`, and `data-passing` while the reading has reached
+ * the value. The reading is decoration for assistive tech: the thumb still says only the value.
  */
 // Owned by lane A2.
 import { definePrimitive, flag, part, type Plain, type Primitive } from "../define.ts"
@@ -37,13 +41,15 @@ export const primitive = definePrimitive("slider", ({ document, tag, outer }) =>
 	header.append(label, output)
 	const track = part(document, "div", "track")
 	const fill = part(document, "div", "fill")
+	const level = part(document, "div", "level")
+	level.hidden = true
 	const thumb = part(document, "div", "thumb")
 	thumb.dataset.hzFocus = ""
 	thumb.setAttribute("role", "slider")
 	thumb.setAttribute("aria-orientation", "horizontal")
 	thumb.setAttribute("aria-labelledby", label.id)
 	thumb.tabIndex = 0
-	track.append(fill, thumb)
+	track.append(fill, level, thumb)
 	node.append(header, track)
 
 	let value = 0
@@ -52,6 +58,7 @@ export const primitive = definePrimitive("slider", ({ document, tag, outer }) =>
 	let step = 1
 	let disabled = false
 	let valueText: string | undefined
+	let reading: number | undefined
 	// The value a drag started from (Escape puts it back) and the last value it sent. `held` is where
 	// a touch went down, while it has sent nothing: the browser may still take it for scrolling.
 	let drag:
@@ -72,6 +79,17 @@ export const primitive = definePrimitive("slider", ({ document, tag, outer }) =>
 		if (valueText === undefined) thumb.removeAttribute("aria-valuetext")
 		else thumb.setAttribute("aria-valuetext", valueText)
 		output.textContent = valueText ?? String(shown)
+		level.hidden = reading === undefined
+		flag(node, "metered", reading !== undefined)
+		if (reading === undefined) {
+			node.style.removeProperty("--hz-slider-level")
+			flag(node, "passing", false)
+			return
+		}
+		const heard = Math.min(max, Math.max(min, reading))
+		node.style.setProperty("--hz-slider-level", `${(max > min ? (heard - min) / (max - min) : 0) * 100}%`)
+		// Silence passes nothing, wherever the thumb is.
+		flag(node, "passing", heard > min && heard >= shown)
 	}
 
 	const send = (next: number) => {
@@ -172,6 +190,8 @@ export const primitive = definePrimitive("slider", ({ document, tag, outer }) =>
 				else if (name === "max") max = numberOf(next, 100)
 				else if (name === "step") step = numberOf(next, 1)
 				else if (name === "valueText") valueText = typeof next === "string" ? next : undefined
+				else if (name === "level")
+					reading = typeof next === "number" && Number.isFinite(next) ? next : undefined
 				else return
 				draw()
 			}

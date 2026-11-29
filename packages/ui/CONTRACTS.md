@@ -49,6 +49,11 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
     tint (a quiet hang up; on a toggle, an on state that is a loss: a muted mic); `autoFocus` marks
     where focus lands when the dialog or sheet it is in opens (the web's modal; iOS ignores it).
     The speaking ring comes in at once and leaves after a hold, without a fade under Reduce Motion.
+    The call's input settings add `slider` `level` (a live reading on the slider's scale, drawn in
+    the track in place of the fill with the thumb as its mark: a mic's level against the level that
+    opens it; its fixture waits on S2) and `popover` `width` (`regular`: one width whatever its lines
+    say, for a panel of settings whose hints change with each choice), and a press `popover` taller
+    than the window now scrolls inside it (the web renderer's).
 
 | Contract      | Source of truth                                                                                                                                        |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

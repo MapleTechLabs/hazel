@@ -12,6 +12,9 @@
  * focus and no presses (its controls are `inert`), and hides on leave, blur or Escape with a `dismiss`.
  * The anchor's control is described by the card (`aria-describedby`). Set to `press` while it shows (the
  * view pins it), it becomes a press popover where it stands.
+ *
+ * `width` `regular` is one width whatever the panel holds (`data-width`); a press popover taller than
+ * the window scrolls inside it. Both are the surface's CSS (`focus/surface.ts`).
  */
 import type { Rect } from "../../../vocabulary/Hazel.ts"
 import { isLeafAnchor, resolveLeafAnchor } from "../../focus/anchors.ts"
@@ -19,7 +22,7 @@ import { tabbables } from "../../focus/focusable.ts"
 import { measureNode } from "../../focus/measure.ts"
 import { trackPlacement } from "../../focus/position.ts"
 import { isSpecimen, makePopoverPanel, whenConnected } from "../../focus/surface.ts"
-import { definePrimitive, flag, part, type Plain, type Primitive } from "../define.ts"
+import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"
 import { controlledOverlay, fire, nextId } from "./overlay.ts"
 
 const hasBox = (rect: Rect) => rect.width > 0 || rect.height > 0
@@ -278,6 +281,10 @@ export const primitive = definePrimitive("popover", ({ document, tag, outer }) =
 			} else if (name === "anchorTo") {
 				anchorTo = value
 				flag(node, "leaf-anchor", isLeafAnchor(value))
+				overlay.replace()
+			} else if (name === "width") {
+				// `regular` is one width, the surface's (`focus/surface.ts`); placed again at that size.
+				option(node, "width", value === "regular" ? value : undefined)
 				overlay.replace()
 			}
 		},

@@ -795,6 +795,10 @@ export const tags = {
 			step: count,
 			valueText: text,
 			disabled: flag,
+			// A live reading on the slider's own scale, drawn in the track in place of the fill, with the
+			// thumb as its mark (a mic's level against the level that opens it): quiet below `value`, in
+			// the success ink once it reaches it.
+			level: count,
 		},
 		events: { change: Schema.Struct({ value: Schema.Finite }) },
 	}),
@@ -899,6 +903,9 @@ export const tags = {
 			// Phase 4: `hover` opens after a delay over the anchor (a hover card) and asks to close on
 			// leave through `dismiss`; the renderer owns the delay.
 			trigger: option(O.PopoverTrigger, "press"),
+			// `regular`: one width (20rem, less on a narrow screen) whatever the panel's lines say; they
+			// wrap inside it (a call's audio settings, whose hints change with each choice).
+			width: option(O.PopoverWidth, "auto"),
 		},
 		slots: ["anchor"],
 		events: { dismiss: none },

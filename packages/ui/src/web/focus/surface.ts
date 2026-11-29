@@ -328,6 +328,12 @@ ${dialogContent} > [data-hz-slot="secondaryActions"] { order: 2; }
 [data-hz=popover] > [data-hz-part="placeholder"] { display: inline-block; vertical-align: middle; }
 [data-hz=popover] [data-hz-slot="anchor"][data-pinned] { position: fixed; display: block; }
 [data-hz=popover] > [data-hz-part="panel"][data-open] { max-width: min(100vw - 2 * var(--hz-space-3), 24rem); }
+[data-hz=popover][data-width=regular] > [data-hz-part="panel"][data-open] { width: min(100vw - 2 * var(--hz-space-3), 20rem); }
+/* A press popover taller than the window (settings on a phone) scrolls inside the placement's own
+   margins; the pinned anchor is fixed, so it stays where it is. A hover card is never that tall. */
+[data-hz=popover]:not([data-hover]) > [data-hz-part="panel"][data-open] {
+	max-height: calc(100dvh - 2 * var(--hz-space-3)); overflow-y: auto; overscroll-behavior: contain;
+}
 /* A toast's place in the stack is a \`transform\`, so it glides when the stack changes; its enter and
    exit move \`translate\`, and the two compose. */
 [data-hz=toast] > [data-hz-part="panel"] {

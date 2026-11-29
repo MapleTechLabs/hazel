@@ -105,6 +105,13 @@ ${checkbox} > [data-hz-part=control]:focus-visible > [data-hz-part=box] {
 [data-hz=slider] > [data-hz-part=track] > [data-hz-part=fill] {
 	position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--hz-slider-at); pointer-events: none;
 }
+/* A live reading (\`level\`) takes the fill's place: quiet until it reaches the thumb, then the success ink. */
+[data-hz=slider][data-metered] > [data-hz-part=track] > [data-hz-part=fill] { display: none; }
+[data-hz=slider] > [data-hz-part=track] > [data-hz-part=level] {
+	position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--hz-slider-level, 0%); pointer-events: none;
+	opacity: 0.5; transition: inline-size var(--hz-duration-micro) linear, background-color var(--hz-duration-micro) var(--hz-ease-out);
+}
+[data-hz=slider][data-passing] > [data-hz-part=track] > [data-hz-part=level] { background-color: var(--hz-color-success); opacity: 1; }
 [data-hz=slider] > [data-hz-part=track] > [data-hz-part=thumb] {
 	position: absolute; top: 50%; inset-inline-start: var(--hz-slider-at); translate: -50% -50%;
 	cursor: grab; outline: none; touch-action: none;
@@ -117,11 +124,11 @@ ${checkbox} > [data-hz-part=control]:focus-visible > [data-hz-part=box] {
 [data-hz=slider][data-dragging] > [data-hz-part=track] > [data-hz-part=thumb] { scale: 1.1; cursor: grabbing; box-shadow: var(--hz-shadow-md); }
 [data-hz=slider][data-disabled] > [data-hz-part=track] > [data-hz-part=thumb] { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
-	[data-hz=slider] > [data-hz-part=track] > [data-hz-part=thumb] { transition: none; }
+	[data-hz=slider] > [data-hz-part=track] > :is([data-hz-part=thumb], [data-hz-part=level]) { transition: none; }
 }
 @media (forced-colors: active) {
 	[data-hz=slider] > [data-hz-part=track] { border: 1px solid ButtonText; }
-	[data-hz=slider] > [data-hz-part=track] > [data-hz-part=fill] { background-color: Highlight; }
+	[data-hz=slider] > [data-hz-part=track] > :is([data-hz-part=fill], [data-hz-part=level]) { background-color: Highlight; opacity: 1; }
 	[data-hz=slider] > [data-hz-part=track] > [data-hz-part=thumb] { background-color: ButtonText; border-color: ButtonText; }
 }
 /* Touch: a chip, a swatch and the slider's thumb take presses in a 44px area. Inside the isolated

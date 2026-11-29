@@ -215,6 +215,13 @@ export type DateGranularity = typeof DateGranularity.Type
 export const PopoverTrigger = Schema.Literals(["press", "hover"])
 export type PopoverTrigger = typeof PopoverTrigger.Type
 
+/**
+ * How wide a popover's panel is: as wide as what it holds (`auto`), or one width whatever its lines
+ * say (`regular`: a panel of settings, which must not change size as its choices do).
+ */
+export const PopoverWidth = Schema.Literals(["auto", "regular"])
+export type PopoverWidth = typeof PopoverWidth.Type
+
 export const SheetStyle = Schema.Literals(Sets.sheetStyles)
 export type SheetStyle = typeof SheetStyle.Type
 

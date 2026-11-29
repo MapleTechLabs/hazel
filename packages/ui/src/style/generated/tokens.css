@@ -7521,6 +7521,11 @@
 	border-radius: var(--hz-radius-full);
 }
 
+[data-hz="slider"] > [data-hz-part="track"] > [data-hz-part="level"] {
+	background-color: var(--hz-color-muted-fg);
+	border-radius: var(--hz-radius-full);
+}
+
 [data-hz="slider"] > [data-hz-part="track"] > [data-hz-part="thumb"] {
 	background-color: var(--hz-color-toggle-thumb);
 	border-style: solid;
