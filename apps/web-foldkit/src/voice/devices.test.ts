@@ -21,6 +21,7 @@ describe("devicesOf", () => {
 			outputs: [{ id: "out-1", label: "MacBook Pro Speakers" }],
 			canPickOutput: true,
 			micAccess: "unknown",
+			hasMic: true,
 		})
 	})
 
@@ -51,7 +52,7 @@ describe("micAccessOf", () => {
 })
 
 describe("micProblemOf", () => {
-	const none = { inputs: [], outputs: [], canPickOutput: true }
+	const none = { inputs: [], outputs: [], canPickOutput: true, hasMic: false }
 
 	test("a blocked mic says so, and how to allow it", () => {
 		expect(micProblemOf({ ...none, micAccess: "denied" })?.title).toBe("Microphone access is blocked")
@@ -64,9 +65,22 @@ describe("micProblemOf", () => {
 		expect(micProblemOf({ ...none, micAccess: "unknown" })).toBeNull()
 	})
 
+	test("a mic the browser has not identified yet is no missing mic", () => {
+		expect(micProblemOf({ ...none, micAccess: "granted", hasMic: true })).toBeNull()
+		expect(devicesOf([{ deviceId: "", kind: "audioinput", label: "" }], true)).toMatchObject({
+			inputs: [],
+			hasMic: true,
+		})
+	})
+
 	test("nothing is wrong with a mic to test, or before the browser has answered", () => {
 		expect(
-			micProblemOf({ ...none, inputs: [{ id: "mic-1", label: "Mic" }], micAccess: "granted" }),
+			micProblemOf({
+				...none,
+				inputs: [{ id: "mic-1", label: "Mic" }],
+				micAccess: "granted",
+				hasMic: true,
+			}),
 		).toBeNull()
 		expect(micProblemOf(null)).toBeNull()
 	})

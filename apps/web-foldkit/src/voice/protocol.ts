@@ -140,5 +140,10 @@ export const VoiceDevices = Schema.Struct({
 	/** Whether this browser can send the call's audio to a chosen speaker (`setSinkId`). */
 	canPickOutput: Schema.Boolean,
 	micAccess: MicAccess,
+	/**
+	 * Whether the browser lists any microphone, `inputs` or not: a mic it has not identified yet (its
+	 * id is empty until the page captured audio once) is no choice to offer, but it is there.
+	 */
+	hasMic: Schema.Boolean,
 })
 export type VoiceDevices = typeof VoiceDevices.Type

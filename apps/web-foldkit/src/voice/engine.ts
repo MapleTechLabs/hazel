@@ -55,8 +55,14 @@ const clampVolume = (volume: number) => Math.min(MAX_PEER_VOLUME, Math.max(0, vo
 const startVolumes = (start: VoiceStart) =>
 	new Map(Object.entries(start.peerVolumes).map(([peerId, volume]) => [peerId, clampVolume(volume)]))
 
-/** What starts sound a browser held back until the user did something. */
-const GESTURES = ["pointerdown", "keydown"] as const
+/**
+ * What starts sound a browser held back until the user did something. A touch grants that on
+ * release, not on press, so `pointerup` and `touchend` count as well as a mouse's `pointerdown`.
+ */
+const GESTURES = ["pointerdown", "pointerup", "touchend", "keydown"] as const
+
+/** How long LiveKit's gain takes to reach a level it is given (`setTargetAtTime`, 0.1 s constant). */
+const GAIN_SETTLE_MS = 400
 
 const qualityOf = (value: unknown): VoiceQuality =>
 	Option.getOrElse(Schema.decodeUnknownOption(VoiceQuality)(value), () => "unknown" as const)
@@ -104,7 +110,7 @@ const joinLiveKit = async (
 	emit: Emit,
 	signal: AbortSignal,
 ): Promise<Adapter> => {
-	const { RemoteAudioTrack, Room, RoomEvent } = await import("livekit-client")
+	const { ConnectionState, RemoteAudioTrack, Room, RoomEvent } = await import("livekit-client")
 	signal.throwIfAborted()
 	// The room's audio context is ours, so whether it runs is ours to read: the room says its sound
 	// plays once its (silent) elements do, though a context the browser holds back plays nothing.
@@ -184,12 +190,21 @@ const joinLiveKit = async (
 
 	room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
 		if (!(track instanceof RemoteAudioTrack)) return
-		// Its level before its element: the first sound is already at this peer's volume.
-		track.setVolume(levelOf(participant.identity))
+		const level = levelOf(participant.identity)
+		track.setVolume(level)
 		const element = track.attach()
 		element.hidden = true
 		document.body.appendChild(element)
 		players.add(element)
+		// LiveKit's gain starts at 1 and eases to `level`: a peer saved quieter (or muted) stays
+		// silent until it got there, so its first sound is already at its volume.
+		if (level !== 1) {
+			const source = track.mediaStreamTrack
+			source.enabled = false
+			setTimeout(() => {
+				source.enabled = true
+			}, GAIN_SETTLE_MS)
+		}
 	})
 		.on(RoomEvent.AudioPlaybackStatusChanged, watchPlayback)
 		.on(RoomEvent.TrackUnsubscribed, (track) => {
@@ -257,8 +272,9 @@ const joinLiveKit = async (
 	const useDevice = async (kind: "audioinput" | "audiooutput", deviceId: string | null) => {
 		const isSet =
 			deviceId !== null &&
+			// `false` is a device other than the one asked for: the system's is used instead.
 			(await room.switchActiveDevice(kind, deviceId, false).then(
-				() => true,
+				(isSwitched) => isSwitched,
 				() => false,
 			))
 		if (!isSet) await room.switchActiveDevice(kind, "default", false)
@@ -281,6 +297,9 @@ const joinLiveKit = async (
 		await room.startAudio().catch(() => undefined)
 		watchPlayback()
 		if (deafened) void tell()
+		// After the last await: a disconnect during the mic or audio step (its `Ended` dropped, as the
+		// call was not joined yet) fails the join instead of reporting a room that is gone.
+		if (room.state !== ConnectionState.Connected) throw new Error("The call disconnected while joining.")
 	} catch (cause) {
 		// A failed connect, a refused mic or a join given up on: leave whatever room it entered.
 		await dispose().catch(() => undefined)

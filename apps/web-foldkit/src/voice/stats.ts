@@ -162,8 +162,12 @@ const since = (now: Streams, before: Streams | undefined): StreamTotals | null =
 	return {
 		bytes: totalOf(now, "bytes") - totalOf(before, "bytes"),
 		packets: totalOf(now, "packets") - totalOf(before, "packets"),
-		// A late packet is taken back off the count, so it can step down: that is no loss.
-		lost: Math.max(0, totalOf(now, "lost") - totalOf(before, "lost")),
+		// A late packet is taken back off its stream's count, so a stream's can step down: that is no
+		// loss, and it must not cancel another stream's real loss, so each is floored before the sum.
+		lost: Object.entries(now).reduce(
+			(sum, [id, is]) => sum + Math.max(0, is.lost - (before[id]?.lost ?? 0)),
+			0,
+		),
 	}
 }
 

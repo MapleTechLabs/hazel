@@ -59,8 +59,9 @@ export const micProblemOf = (
 					title: "Microphone access is blocked",
 					description: "Allow the microphone for this site in your browser's settings.",
 				}
-			: // A browser lists no microphones before it was allowed any: only an allowed page knows.
-				devices.micAccess === "granted" && devices.inputs.length === 0
+			: // A browser lists no microphones before it was allowed any: only an allowed page knows. And a
+				// listed mic it has not identified yet is still a mic, though it is no choice to offer.
+				devices.micAccess === "granted" && !devices.hasMic
 				? { title: "No microphone found", description: "Connect one and it will show up here." }
 				: null
 

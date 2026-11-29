@@ -38,6 +38,7 @@ export const devicesOf = (
 	outputs: canPickOutput ? ofKind(list, "audiooutput", "Speaker") : [],
 	canPickOutput,
 	micAccess,
+	hasMic: list.some((device) => device.kind === "audioinput"),
 })
 
 /** What a permission's state says of the mic; anything else reads as not known. */

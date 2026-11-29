@@ -113,6 +113,7 @@ const fixtureLayer = (script: Script) =>
 				],
 				canPickOutput: true,
 				micAccess: script.micAccess,
+				hasMic: true,
 			}),
 			inputLevels: () => {
 				script.meters += 1

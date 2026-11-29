@@ -152,6 +152,20 @@ describe("summarize", () => {
 		expect(summarize(next, totals, 2000).stats).toMatchObject({ bitrateInKbps: 12, lossInPercent: 10 })
 	})
 
+	test("late packets on one stream do not cancel another stream's loss", () => {
+		const first = [
+			inbound("I1", { bytesReceived: 1000, packetsReceived: 100, packetsLost: 10, jitter: 0.002 }),
+			inbound("I2", { bytesReceived: 1000, packetsReceived: 100, packetsLost: 0, jitter: 0.002 }),
+		]
+		// I1's 10 late packets come in (its lost count steps back), while I2 loses 10 new ones.
+		const next = [
+			inbound("I1", { bytesReceived: 2000, packetsReceived: 200, packetsLost: 0, jitter: 0.002 }),
+			inbound("I2", { bytesReceived: 2000, packetsReceived: 190, packetsLost: 10, jitter: 0.002 }),
+		]
+		// 190 received and 10 lost: 5% of the 200 expected, not 0% from summing -10 and +10.
+		expect(summarize(next, summarize(first, null, 0).totals, 2000).stats.lossInPercent).toBe(5)
+	})
+
 	test("a stream that went away leaves no interval to measure: unknown, then from the new baseline", () => {
 		const both = [
 			inbound("I1", { bytesReceived: 10_000, packetsReceived: 100, packetsLost: 0, jitter: 0.002 }),
