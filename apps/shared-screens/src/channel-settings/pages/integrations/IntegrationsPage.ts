@@ -6,6 +6,7 @@
  * resumed or removed from its menu), OpenStatus and Railway (a webhook each, its URL shown once), and
  * the channel's own webhooks with the form that creates one.
  */
+import { getBrandfetchIcon } from "../../../settings/integrations/catalog"
 import { RssSubscription } from "@hazel/domain/models"
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
@@ -221,7 +222,7 @@ export const INTEGRATION_CONFIG = {
 
 /** `getProviderIconUrl(provider)`: Brandfetch at 64 px, dark theme. */
 export const providerLogoUrl = (provider: Provider) =>
-	`https://cdn.brandfetch.io/${INTEGRATION_CONFIG[provider].logoDomain}/w/64/h/64/theme/dark/icon?token=1id0IQ-4i8Z46-n-DfQ`
+	getBrandfetchIcon(INTEGRATION_CONFIG[provider].logoDomain, { size: 64, type: "icon" })
 
 // COMMANDS
 
