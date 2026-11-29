@@ -438,8 +438,8 @@ export const screens: Registry = {
 	},
 	ChannelSettingsConnect: {
 		frame: "Connect",
-		page: ({ route, session }) =>
-			pageCall("ChannelConnect", route.channelId, { channelId: route.channelId, session }),
+		page: ({ route, session, nowMs }) =>
+			pageCall("ChannelConnect", route.channelId, { channelId: route.channelId, session, nowMs }),
 	},
 	// Workspace settings.
 	SettingsGeneral: {
@@ -458,7 +458,7 @@ export const screens: Registry = {
 	},
 	SettingsInvitations: {
 		frame: "Invitations",
-		page: ({ route, session }) => pageCall("Invitations", route.orgSlug, { session }),
+		page: ({ route, session, nowMs }) => pageCall("Invitations", route.orgSlug, { session, nowMs }),
 	},
 	SettingsGroups: {
 		frame: "Groups",
@@ -478,7 +478,7 @@ export const screens: Registry = {
 	},
 	SettingsConnectInvites: {
 		frame: "Connect invites",
-		page: ({ route, session }) => pageCall("ConnectInvites", route.orgSlug, { session }),
+		page: ({ route, session, nowMs }) => pageCall("ConnectInvites", route.orgSlug, { session, nowMs }),
 	},
 	// Keyed by organization: another workspace mounts a fresh page.
 	SettingsChatSync: {

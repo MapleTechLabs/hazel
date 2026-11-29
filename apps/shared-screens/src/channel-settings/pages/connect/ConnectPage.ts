@@ -27,6 +27,7 @@ import {
 	successToast,
 	toast,
 } from "../../../modals/feedback"
+import { relativeTimeText } from "../../../lib/relative-time"
 import { channelStream } from "../../../shell/queries"
 import { isRetryable, pageHeader } from "../../ui"
 import { ShareChannelModal } from "./ShareChannelModal"
@@ -54,7 +55,7 @@ export const Invite = Schema.Struct({
 })
 export type Invite = typeof Invite.Type
 
-export const ConnectProps = Schema.Struct({ channelId: ChannelId, session: Session })
+export const ConnectProps = Schema.Struct({ channelId: ChannelId, session: Session, nowMs: Schema.Finite })
 export type ConnectProps = typeof ConnectProps.Type
 
 export const ConnectModel = Schema.Struct({
@@ -436,11 +437,7 @@ const invitations = (h: H, model: ConnectModel, invites: ReadonlyArray<Invite>) 
 							),
 							h.tableCell
 								.column("sent")
-								.children(
-									h.text
-										.tone("muted")
-										.children(new Date(invite.createdAtMs).toLocaleDateString()),
-								),
+								.children(relativeTimeText(h, invite.createdAtMs, h.props.nowMs)),
 							h.tableCell.column("actions").children(
 								invite.status !== "pending"
 									? null
