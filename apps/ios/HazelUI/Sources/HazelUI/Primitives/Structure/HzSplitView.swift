@@ -2,10 +2,10 @@ import SwiftUI
 
 // Owned by lane S4. `hz:splitView` (`spec.ts`): the children are the content; the `sidebar` slot a
 // column before it, the `detail` slot a panel after it (a thread, a preview), `rail` an icon column.
-// Regular width: a `NavigationSplitView` when there is a sidebar, else the content beside its
-// detail panel (`detailWidth`). Compact (a phone): the content alone, the detail as a sheet over
-// it (its dismissal raises `dismissDetail`), and a `sidebarSheet` sidebar as a sheet while
-// `sidebarOpen` (`dismissSidebar`).
+// With a sidebar (not a `sidebarSheet`): a `NavigationSplitView`, collapsing on a phone. Otherwise
+// regular width puts the content beside its detail panel (`detailWidth`), and compact (a phone)
+// shows the content alone, the detail as a sheet over it (its dismissal raises `dismissDetail`),
+// and a `sidebarSheet` sidebar as a sheet while `sidebarOpen` (`dismissSidebar`).
 struct HzSplitView: View {
     let tree: Tree
     let node: Node
@@ -19,7 +19,10 @@ struct HzSplitView: View {
     var body: some View {
         let recipe = HazelTheme.Recipes.splitView
         let root = recipe.style(sizeClass: horizontal == .compact ? .compact : .regular)
-        if horizontal == .compact {
+        // A sidebar that is not a sheet keeps the system's collapsing split view (the sidebar first,
+        // the content pushed over it); otherwise a phone shows the content itself.
+        let sheetSidebar = node[prop: "sidebarSheet"]?.bool == true
+        if horizontal == .compact, !hasSidebar || sheetSidebar {
             // The content is the screen itself (its own bar and scroll), as with no split view.
             ChildrenView(tree: tree, node: node)
                 .hzScreenIdealHeight()
