@@ -228,7 +228,6 @@ export function optimisticAction<
 			let mutateResult!: TMutateResult
 			let mutationResult!: MutationResultWithTxId<TSuccess>
 			const enter = (phase: OptimisticPhase) => onPhase?.(phase)
-			enter({ _tag: "Applied" })
 			/** Why `mutationFn` rejected, so the typed failure (or defect) survives TanStack's Promise. */
 			let failure: Cause.Cause<TError | SyncError> | undefined
 			/** Settles the caller while the transaction stays pending (`Lagging`), with the timeout. */
@@ -240,6 +239,8 @@ export function optimisticAction<
 			const transaction = createTransaction({
 				autoCommit: true,
 				mutationFn: async (params) => {
+					// TanStack commits (and calls this) once the optimistic change is in the collections.
+					enter({ _tag: "Applied" })
 					const exit = await Effect.runPromiseExitWith(context)(
 						Effect.gen(function* () {
 							mutationResult = yield* mutate(variables, {

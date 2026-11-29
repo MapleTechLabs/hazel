@@ -591,6 +591,8 @@ describe("hub", () => {
 		const lease = hub.acquire("org", "late")
 		expect(lease.connection.status.state).toBe("closed")
 		expect(lease.connection.isSettled).toBe(true)
+		// A same-page sign-in after sign-out must not wait on a source the closed hub never opens.
+		expect(hub.isSettled(["org:late"])).toBe(true)
 		lease.release()
 		await expect(
 			hub.awaitSeq({ kind: "org", id: "late", seq: SyncSeq.make(1) }, 1000),

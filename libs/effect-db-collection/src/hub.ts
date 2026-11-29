@@ -210,10 +210,13 @@ export class SyncHub {
 
 	/**
 	 * Every one of `sources` is open and settled ({@link SyncConnection.isSettled}: its snapshot is
-	 * in, rows kept from an earlier load show for it, or it stopped). The one readiness test the
+	 * in, rows kept from an earlier load show for it, or it stopped; every source of a closed hub
+	 * counts as stopped). The one readiness test the
 	 * collections and the app's org hold share.
 	 */
 	isSettled(sources: Iterable<SourceKey>): boolean {
+		// A closed hub's sources are closed, so stopped: settled, like a stopped connection.
+		if (this.closed) return true
 		for (const source of sources) {
 			if (this.entries.get(source)?.connection.isSettled !== true) return false
 		}
@@ -289,7 +292,7 @@ export class SyncHub {
 			...(this.config.heartbeatIntervalMs
 				? { heartbeatIntervalMs: this.config.heartbeatIntervalMs }
 				: {}),
-			...(this.config.pageTimeoutMs ? { pageTimeoutMs: this.config.pageTimeoutMs } : {}),
+			...(this.config.pageTimeoutMs === undefined ? {} : { pageTimeoutMs: this.config.pageTimeoutMs }),
 			log: this.log,
 		})
 	}

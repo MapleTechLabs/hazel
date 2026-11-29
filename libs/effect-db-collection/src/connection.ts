@@ -697,7 +697,8 @@ export class SyncConnection {
 				open.run = null
 				this.lastSeq = frame.seq
 				open.synced = true
-				const stale = run.stale
+				// A request that timed out between Begin and Commit already answered its caller.
+				const stale = run.stale || (run.request !== undefined && !this.pageRequests.has(run.request))
 				if (!stale) for (const table of run.tables.keys()) this.tablesSeen.add(table)
 				const committed: SyncRun = {
 					source: this.source,
@@ -736,6 +737,8 @@ export class SyncConnection {
 				this.delivery = "delivered"
 				this.serverPages = frame.paging === true
 				this.setStatus({ state: "ready" })
+				// A status listener may have closed or resynced the connection: no timer on a dead phase.
+				if (this.phase !== open) return
 				this.scheduleReauth(open, frame.expiresInMs)
 				return
 			}
@@ -755,17 +758,18 @@ export class SyncConnection {
 					message: frame.message,
 				})
 				// A refused request gets no run: settle it, and hold requests off before the next one.
-				if (frame.request !== undefined) {
-					const pending = this.takeRequest(frame.request)
+				// A request that already timed out was settled then: its late answer is stale.
+				const pending = frame.request === undefined ? undefined : this.takeRequest(frame.request)
+				if (pending !== undefined) {
 					if (frame.code === "rate_limited") {
-						this.pagingBlockedUntil = Date.now() + (frame.retryInMs ?? 1_000)
+						this.holdPagingUntil(Date.now() + (frame.retryInMs ?? 1_000))
 					} else if (isRetryableRequestError(frame.code)) {
 						this.pagingFailed()
 					} else {
 						// Asking again would get the same answer: no more requests on this socket.
 						open.pagingRefused = true
 					}
-					pending?.resolve(undefined)
+					pending.resolve(undefined)
 				}
 				if (frame.code === "forbidden") {
 					this.fail(new SyncSourceForbiddenError({ message: frame.message, source: this.source }), {
@@ -811,7 +815,12 @@ export class SyncConnection {
 	/** A request failed in a way worth retrying: hold requests off for a growing delay. */
 	private pagingFailed(): void {
 		this.pagingFailures++
-		this.pagingBlockedUntil = Date.now() + backoffDelay(this.backoff, this.pagingFailures)
+		this.holdPagingUntil(Date.now() + backoffDelay(this.backoff, this.pagingFailures))
+	}
+
+	/** Holds requests off until `until`, never shortening a longer pause already in force. */
+	private holdPagingUntil(until: number): void {
+		this.pagingBlockedUntil = Math.max(this.pagingBlockedUntil, until)
 	}
 
 	/** Settles page requests (all, or those `which` picks) with `undefined`. */
