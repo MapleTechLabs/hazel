@@ -25,9 +25,6 @@
 			}
 		}
 	],
-	"pending": {
-		"ios": "S2"
-	},
 	"aria": [
 		{
 			"role": "button",

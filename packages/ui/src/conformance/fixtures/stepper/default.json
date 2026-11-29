@@ -9,9 +9,6 @@
 		}
 	},
 	"frame": "inline",
-	"pending": {
-		"ios": "S4"
-	},
 	"cases": [
 		{
 			"name": "last",
