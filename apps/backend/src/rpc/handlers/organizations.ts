@@ -24,7 +24,6 @@ import { generateTransactionId } from "../../lib/create-transactionId"
 import { currentObject } from "../../lib/current-object"
 import { OrganizationPolicy } from "../../policies/organization-policy"
 import { Directory } from "../../services/directory"
-import { checkWorkspaceSuggestionRateLimit } from "../../services/rate-limit-helpers"
 import { ContextDev, type ContextDevApi } from "../../worker/objects/customers/enrichment/client"
 import { forwardRpc } from "../../worker/objects/forward"
 import { orgTarget } from "../../worker/objects/kinds"
@@ -252,14 +251,11 @@ export const OrganizationRpcLive = OrganizationRpcs.toLayer(
 					)
 				}).pipe(withRemapDbErrors("Organization", "create")),
 
+			// Rate limited in the api Worker (`rateLimits` in `rpc/routing.ts`): each lookup that
+			// finds a company costs credits.
 			"organization.suggestion": Effect.fn("Organization.suggestion")(function* () {
 				const currentUser = yield* CurrentUser.Context
-				// Each lookup that finds a company costs credits: past the limit there is no suggestion.
-				const allowed = yield* checkWorkspaceSuggestionRateLimit(currentUser.id).pipe(
-					Effect.as(true),
-					Effect.catchTag("RateLimitExceededError", () => Effect.succeed(false)),
-				)
-				return allowed ? yield* suggestWorkspaceFor(contextDev, currentUser.email) : null
+				return yield* suggestWorkspaceFor(contextDev, currentUser.email)
 			}),
 
 			"organization.update": ({ id, ...payload }) =>

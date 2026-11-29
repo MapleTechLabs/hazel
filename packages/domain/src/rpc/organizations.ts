@@ -4,6 +4,7 @@ import { InternalServerError, UnauthorizedError } from "../errors"
 import { OrganizationId } from "@hazel/schema"
 import { EmployeeRange } from "../customers/company"
 import { Organization } from "../models"
+import { RateLimitExceededError } from "../rate-limit-errors"
 import { TransactionId } from "@hazel/schema"
 import { AuthMiddleware } from "./middleware"
 import { RequiredScopes } from "../scopes/required-scopes"
@@ -103,13 +104,14 @@ export class OrganizationRpcs extends RpcGroup.make(
 
 	/**
 	 * A workspace suggested from the company at the user's email domain. `null` when there is none
-	 * to suggest: a mail provider's domain, no company known there, the lookup off or failing. It
-	 * never fails onboarding.
+	 * to suggest: a mail provider's domain, no company known there, the lookup off or failing.
+	 * Limited per user (each lookup costs): past the limit it is `RateLimitExceededError`, which
+	 * onboarding reads as no suggestion.
 	 */
 	Rpc.make("organization.suggestion", {
 		payload: Schema.Void,
 		success: Schema.NullOr(WorkspaceSuggestion),
-		error: Schema.Union([UnauthorizedError, InternalServerError]),
+		error: Schema.Union([UnauthorizedError, InternalServerError, RateLimitExceededError]),
 	})
 		.annotate(RequiredScopes, ["organizations:write"])
 		.middleware(AuthMiddleware),

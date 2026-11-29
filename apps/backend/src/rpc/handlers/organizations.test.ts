@@ -7,6 +7,8 @@ import {
 	makeFakeContextDev,
 	northwindBrand,
 } from "../../worker/objects/customers/enrichment/fixtures"
+import { RateLimiter } from "../../services/rate-limiter"
+import { rateLimits } from "../routing"
 import { requireOrgCreationAllowed, suggestWorkspaceFor } from "./organizations"
 
 const user = (email: string) =>
@@ -67,7 +69,8 @@ describe("the workspace suggested from an email's domain", () => {
 		email: string,
 		fake = makeFakeContextDev(),
 		contextDev: ReturnType<typeof makeFakeContextDev>["contextDev"] = fake.contextDev,
-	) => Effect.runPromise(suggestWorkspaceFor(contextDev, email)).then((suggestion) => ({ suggestion, fake }))
+	) =>
+		Effect.runPromise(suggestWorkspaceFor(contextDev, email)).then((suggestion) => ({ suggestion, fake }))
 
 	const northwind = () => {
 		const fake = makeFakeContextDev()
@@ -116,5 +119,47 @@ describe("the workspace suggested from an email's domain", () => {
 		const off = northwind()
 		expect((await suggest("ada@northwind.dev", off, off.disabled)).suggestion).toBeNull()
 		expect(off.state.requests).toHaveLength(0)
+	})
+})
+
+describe("the workspace suggestion's limit", () => {
+	// Handlers run with a limiter that allows everything, so the limit is the api Worker's table.
+	const limited = (allowed: boolean) => {
+		const consumed: Array<{ readonly key: string; readonly limit: number; readonly windowMs: number }> =
+			[]
+		const limiter = RateLimiter.of({
+			consume: (key, limit, windowMs) =>
+				Effect.sync(() => {
+					consumed.push({ key, limit, windowMs })
+					return { allowed, remaining: allowed ? limit - 1 : 0, resetAfterMs: windowMs, limit }
+				}),
+		})
+		const limit = rateLimits["organization.suggestion"]
+		const exit = Effect.runSync(
+			(limit?.(user("ada@northwind.dev")) ?? Effect.void).pipe(
+				Effect.provideService(RateLimiter, limiter),
+				Effect.exit,
+			),
+		)
+		return { consumed, exit }
+	}
+
+	it("counts each user's lookups: five an hour", () => {
+		const { consumed, exit } = limited(true)
+		expect(Exit.isSuccess(exit)).toBe(true)
+		expect(consumed).toEqual([
+			{
+				key: "workspace-suggestions:00000000-0000-4000-8000-000000000001",
+				limit: 5,
+				windowMs: 3_600_000,
+			},
+		])
+	})
+
+	it("refuses past the limit, before anything is looked up", () => {
+		expect(limited(false).exit).toMatchObject({
+			_tag: "Failure",
+			cause: { reasons: [{ error: { _tag: "RateLimitExceededError", remaining: 0 } }] },
+		})
 	})
 })
