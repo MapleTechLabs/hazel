@@ -19,7 +19,7 @@ import { IntegrationConnection } from "@hazel/domain/models"
 import { BotId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { and, eq, not } from "@tanstack/db"
-import { Cause, DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Cause, DateTime, Effect, Layer, Option, Schema, Stream } from "effect"
 import { liveQuery } from "../../../../app/live"
 import { type AppToast, Leave, Navigate, ShowToast } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
@@ -124,6 +124,11 @@ export const UninstallMapleFailure = Schema.Union([
 export type UninstallMapleFailure = typeof UninstallMapleFailure.Type
 
 export const IntegrationMessage = UiSchema.TaggedEnum({
+	/** Back from the provider's OAuth: the callback's `connection_status` and `error_code`. */
+	ReturnedFromOAuth: {
+		status: Schema.Literals(["success", "error"]),
+		errorCode: Schema.NullOr(Schema.String),
+	},
 	UpdatedConnection: { connection: Schema.NullOr(Connection) },
 	UpdatedMapleInstall: { install: Schema.NullOr(MapleInstall) },
 	PressedUninstallMaple: {},
@@ -446,19 +451,30 @@ const touched = (field: Field, payload: TextField.ChangePayload): Field => ({
 
 const isSharingMode = Schema.is(T3CodeSharingMode)
 
+/**
+ * What history saves. After Back, requests that were in flight are not running any more, and the
+ * API token typed for Craft never reaches `history.state`.
+ */
+export const restoreIntegration = (model: IntegrationModel): IntegrationModel => ({
+	...model,
+	activity: model.activity === "Verifying" ? model.activity : ("Idle" as const),
+	apiToken: emptyField,
+	mapleUninstalling: false,
+	sharingSave: model.sharingSave === "Saving" ? ("Idle" as const) : model.sharingSave,
+	disconnectT3Code: Confirm.failed(model.disconnectT3Code),
+})
+
+/** The OAuth callback's status, when the URL carries one. */
+const callbackStatusOf = (status: string | null) =>
+	status === "success" || status === "error" ? status : null
+
 const IntegrationDef = Hazel.component({
 	name: "IntegrationPage",
 	props: IntegrationProps,
 	model: IntegrationModel,
 	message: IntegrationMessage,
 	// After Back, requests that were in flight are not running any more.
-	restore: (model) => ({
-		...model,
-		activity: model.activity === "Verifying" ? model.activity : ("Idle" as const),
-		mapleUninstalling: false,
-		sharingSave: model.sharingSave === "Saving" ? ("Idle" as const) : model.sharingSave,
-		disconnectT3Code: Confirm.failed(model.disconnectT3Code),
-	}),
+	restore: (model) => restoreIntegration(model),
 })
 
 const organizationOf = ($: { readonly props: IntegrationProps }) => $.props.session.organization?.id ?? null
@@ -503,8 +519,8 @@ const refetchT3CodeLink = IntegrationDef.update(($) => {
 })
 
 export const IntegrationPageNoDeps = IntegrationDef.make({
-	init: ($) => {
-		const started = $.set({
+	init: ($) =>
+		$.set({
 			connection: null,
 			activity: "Idle",
 			apiToken: emptyField,
@@ -521,30 +537,31 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 			mapleUninstalling: false,
 			confirmingRemoval: false,
 			disconnectT3Code: Confirm.closed,
-		})
-		// The OAuth callback's redirect: say how it went and clean the URL.
-		const { connectionStatus, errorCode, integrationId, session } = $.props
-		const integration = getIntegrationById(integrationId)
-		if (integration === undefined || (connectionStatus !== "success" && connectionStatus !== "error"))
-			return started
-		const isSuccess = connectionStatus === "success"
-		return (isSuccess ? started.evolve({ activity: () => "Verifying" as const }) : started).run(
-			Navigate.make({
-				href: `/${session.orgSlug ?? ""}/settings/integrations/${integrationId}`,
-				replace: true,
-				toast: isSuccess
-					? successToast(
-							`Connected to ${integration.name}`,
-							"Your account has been successfully connected.",
-						)
-					: errorToast({
-							title: `Failed to connect to ${integration.name}`,
-							description: errorMessageFromCode(errorCode),
-						}),
-			}),
-		)
-	},
+		}),
 	update: {
+		// The OAuth callback's redirect (at mount, or a later one on this page): say how it went and
+		// clean the URL.
+		ReturnedFromOAuth: ($, { status, errorCode }) => {
+			const { integrationId, session } = $.props
+			const integration = getIntegrationById(integrationId)
+			if (integration === undefined) return $.model
+			const isSuccess = status === "success"
+			return (isSuccess ? $.evolve({ activity: () => "Verifying" as const }) : $).run(
+				Navigate.make({
+					href: `/${session.orgSlug ?? ""}/settings/integrations/${integrationId}`,
+					replace: true,
+					toast: isSuccess
+						? successToast(
+								`Connected to ${integration.name}`,
+								"Your account has been successfully connected.",
+							)
+						: errorToast({
+								title: `Failed to connect to ${integration.name}`,
+								description: errorMessageFromCode(errorCode),
+							}),
+				}),
+			)
+		},
 		UpdatedConnection: ($, { connection }) =>
 			$.evolve({
 				connection: () => connection,
@@ -818,8 +835,19 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 		const organizationId = props.session.organization?.id ?? null
 		const userId = props.session.user?.id ?? null
 		const id = props.integrationId
-		if (organizationId === null) return []
+		// The callback's query is not part of the page's key: a later redirect changes only these props.
+		const callbackStatus = callbackStatusOf(props.connectionStatus)
+		const callback =
+			callbackStatus === null
+				? null
+				: Subscription.make(
+						"oauthCallback",
+						[callbackStatus, props.errorCode],
+						([status, errorCode]) => Stream.make(M.ReturnedFromOAuth({ status, errorCode })),
+					)
+		if (organizationId === null) return [callback]
 		return [
+			callback,
 			// The org-level connection for this provider (the first row, as today).
 			isProvider(id)
 				? Subscription.make("connection", [organizationId, id], ([org, provider]) =>
@@ -854,7 +882,8 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 			// T3 Code links are the member's own; the row carries no environment or sharing, so each change refetches.
 			id === "t3code" && userId !== null
 				? Subscription.make("t3CodeLink", [organizationId, userId], ([org, member]) =>
-						connectionsStream(org, member, () => M.ChangedT3CodeRow()),
+						// Only the T3 Code link's row: another provider's change refetches nothing.
+						connectionsStream(org, member, () => M.ChangedT3CodeRow(), "t3code"),
 					)
 				: null,
 			id === "t3code" && userId !== null

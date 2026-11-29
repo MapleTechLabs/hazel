@@ -14,7 +14,15 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema } from "effect"
 import { Navigate, OpenModal } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
-import { CommonReason, copyOf, errorToast, reasonOf, successToast, toast } from "../../../../modals/feedback"
+import {
+	catchCommonWith,
+	CommonReason,
+	copyOf,
+	errorToast,
+	reasonOf,
+	successToast,
+	toast,
+} from "../../../../modals/feedback"
 import { modalServices } from "../../../../modals/services"
 import { formatCount, formatDate, formatRelative } from "../../../data/format"
 import { PROVIDER_ORDER, providerOf } from "../../../data/providers"
@@ -143,7 +151,7 @@ export class SyncCustomerSource extends Command.Service<SyncCustomerSource>()("h
 						CustomerProviderUnavailableError: () => failed("ComingSoon"),
 					}),
 					// BOUNDARY: the rest reads as its common reason.
-					Effect.catchCause((cause) => failed(reasonOf(cause))),
+					catchCommonWith(failed),
 				),
 			)
 		}),
@@ -182,7 +190,7 @@ export class SeedCustomersDemo extends Command.Service<SeedCustomersDemo>()("haz
 					Effect.as(settled),
 					Effect.catchTag("CustomersInvalidRequestError", () => failed("Refused")),
 					// BOUNDARY: the rest reads as its common reason.
-					Effect.catchCause((cause) => failed(reasonOf(cause))),
+					catchCommonWith(failed),
 				),
 			)
 		}),

@@ -200,6 +200,8 @@ export const ChannelScreen = Hazel.component({
 							cdnUrl: props.cdnUrl,
 							linkPreviewUrl: props.linkPreviewUrl,
 							nowMs: props.nowMs,
+							// A thread's own conversation starts no thread.
+							threads: model.kind !== "thread",
 						},
 					}),
 					ChannelComposer(h, {

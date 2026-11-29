@@ -16,7 +16,7 @@ import { CustomerConnectionId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Redacted, Schema } from "effect"
 import { Session } from "../../../app/session"
-import { errorToast, ModalEvents, reasonOf, successToast, toast } from "../../../modals/feedback"
+import { catchCommon, errorToast, ModalEvents, successToast, toast } from "../../../modals/feedback"
 import { modalServices } from "../../../modals/services"
 import { providerOf, webhookUrlOf } from "../../data/providers"
 import { sourceMark } from "../../ui/identity"
@@ -84,7 +84,7 @@ const credentialsFailure = (error: CustomerConnectionCredentialsError): ConnectF
 /** The common reasons, for whatever a connect or update names no case of its own. */
 const common = (failed: (reason: ConnectFailure) => ConnectSourceMessage) =>
 	// BOUNDARY: everything else reads as its common reason.
-	Effect.catchCause((cause) => Effect.succeed(failed(reasonOf(cause))))
+	catchCommon((reason) => failed(reason))
 
 /** Validates the key, stores it and starts the backfill; with `reconnectId` it rotates that key. */
 export class ConnectSource extends Command.Service<ConnectSource>()("hazel/customers/ConnectSource", {

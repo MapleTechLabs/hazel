@@ -123,6 +123,11 @@ export type ListCommand = typeof ListCommand.Type
 export const MessageListEvents = UiSchema.TaggedEnum({
 	/** The bar's "Mark as read": the page clears the channel's notifications. */
 	MarkedRead: {},
+	/**
+	 * One of the list's overlays (the reaction picker, a profile card, the action sheet, an HTML
+	 * render fullscreen) opened, or the last one closed: the page's keys and typing wait meanwhile.
+	 */
+	ChangedOverlay: { open: Schema.Boolean },
 })
 export type MessageListEvents = typeof MessageListEvents.Type
 
@@ -181,6 +186,8 @@ export const MessageListMessage = UiSchema.TaggedEnum({
 	EndedHighlight: { messageId: MessageId },
 	/** The thread's starter message (`starterId`), from the parent channel. */
 	UpdatedStarter: { message: Schema.NullOr(ChatMessage) },
+	/** Whether any of the list's overlays is open (`overlayOpenOf`), on each change. */
+	ChangedOverlay: { open: Schema.Boolean },
 	CompletedCommand: {},
 })
 export type MessageListMessage = typeof MessageListMessage.Type

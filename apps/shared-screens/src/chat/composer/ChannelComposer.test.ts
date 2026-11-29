@@ -106,6 +106,19 @@ const make = (overrides: Partial<typeof props> = {}) =>
 	})
 
 describe("ChannelComposer", () => {
+	it.effect(
+		"an emoji or GIF picker opening or closing tells the page, which holds its keys meanwhile",
+		() =>
+			Effect.gen(function* () {
+				const { ran, send } = yield* make()
+				send(M.ChangedPickerOpen({ open: true }))
+				assert.deepStrictEqual(ran.at(-1), {
+					name: NotifyHost.key,
+					args: { notice: { _tag: "Picker", channelId, open: true } },
+				})
+			}),
+	)
+
 	it.effect("Enter sends the text and clears the field", () =>
 		Effect.gen(function* () {
 			const { s, ran, send } = yield* make()

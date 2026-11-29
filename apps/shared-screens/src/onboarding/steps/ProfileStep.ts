@@ -12,7 +12,7 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { Session } from "../../app/session"
-import { CommonReason, copyOf, errorToast, reasonOf } from "../../modals/feedback"
+import { catchCommon, CommonReason, copyOf, errorToast } from "../../modals/feedback"
 import { StepHeader, StepNavigation } from "../components/StepLayout"
 import { OnboardingStepEvents, type StepInput } from "./OnboardingStep"
 
@@ -59,9 +59,7 @@ export class UpdateProfile extends Command.Service<UpdateProfile>()("hazel/onboa
 							),
 					}),
 					// BOUNDARY: every other failure reads as its common reason, never the server's text.
-					Effect.catchCause((cause) =>
-						Effect.succeed(ProfileFormMessage.FailedUpdateProfile({ reason: reasonOf(cause) })),
-					),
+					catchCommon((reason) => ProfileFormMessage.FailedUpdateProfile({ reason })),
 				)
 		}),
 	)

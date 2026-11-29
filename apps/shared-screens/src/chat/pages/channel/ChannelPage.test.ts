@@ -22,8 +22,10 @@ import {
 	FindThreadId,
 	focusedComposerOf,
 	hasNewSince,
+	hasOpenDialog,
 	isMemberOf,
 	LoadThreadWidth,
+	OverlaySource,
 	ownUnread,
 	PressPins,
 	SaveThreadWidth,
@@ -172,6 +174,7 @@ describe("the read state", () => {
 			thread: null,
 			threadWidth: null,
 			viewer: null,
+			overlays: [],
 		}
 		assert.isTrue(isMemberOf(model, ada))
 		assert.isNull(isMemberOf({ ...model, channel: { type: "public", name: "g" } }, ada))
@@ -229,6 +232,76 @@ describe("the keys and typing", () => {
 			s.resolve(AskList, M.CompletedCommand()).resolve(AskList, M.CompletedCommand())
 		}),
 	)
+})
+
+describe("the page's overlays", () => {
+	it.effect("a list's or composer's overlay holds the keyboard until it closes", () =>
+		Effect.gen(function* () {
+			const s = yield* opened()
+			assert.isFalse(hasOpenDialog(s.model))
+			s.send(M.ChangedOverlay({ source: OverlaySource.list, open: true }))
+			assert.isTrue(hasOpenDialog(s.model))
+			s.send(
+				M.ReceivedEvent({
+					event: { _tag: "Composer", notice: { _tag: "Picker", channelId, open: true } },
+				}),
+			)
+			s.send(M.ChangedOverlay({ source: OverlaySource.list, open: false }))
+			assert.isTrue(hasOpenDialog(s.model))
+			s.send(
+				M.ReceivedEvent({
+					event: { _tag: "Composer", notice: { _tag: "Picker", channelId, open: false } },
+				}),
+			)
+			assert.isFalse(hasOpenDialog(s.model))
+		}),
+	)
+
+	it.effect("the thread's overlays go with the thread", () =>
+		Effect.gen(function* () {
+			const s = yield* opened()
+			s.send(
+				M.ReceivedEvent({
+					event: { _tag: "OpenThread", channelId, messageId, threadChannelId: threadId },
+				}),
+			)
+			s.resolve(LoadThreadWidth, M.LoadedThreadWidth({ width: null }))
+			s.send(
+				M.ReceivedEvent({
+					event: {
+						_tag: "Composer",
+						notice: { _tag: "Picker", channelId: threadId, open: true },
+					},
+				}),
+			)
+			s.send(M.ChangedOverlay({ source: OverlaySource.threadList, open: true }))
+			assert.isTrue(hasOpenDialog(s.model))
+			s.send(M.ClosedThread())
+			assert.isFalse(hasOpenDialog(s.model))
+			assert.deepStrictEqual(s.model.overlays, [])
+		}),
+	)
+
+	it("the viewer is a dialog too", () => {
+		const model = {
+			channel: null,
+			members: null,
+			linked: false,
+			notifications: {
+				phase: { _tag: "Owed" as const },
+				failures: 0,
+				isReady: false,
+				isCaptured: false,
+				isFocused: true,
+				unread: 0,
+			},
+			thread: null,
+			threadWidth: null,
+			viewer: { items: [], index: 0 },
+			overlays: [],
+		}
+		assert.isTrue(hasOpenDialog(model))
+	})
 })
 
 describe("the thread panel", () => {
@@ -330,6 +403,16 @@ describe("the tabs and the viewer", () => {
 		Effect.gen(function* () {
 			const s = yield* opened()
 			s.send(M.ChangedTab({ id: "messages" })).expectNone()
+			s.send(M.ChangedTab({ id: "files" })).expectExact(
+				Navigate.make({ href: `/hazel/chat/${channelId}/files`, replace: false }),
+			)
+			s.resolve(Navigate, Component.noop)
+		}),
+	)
+
+	it.effect("from All media, Files goes back to the files list", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(ChannelPageNoDeps, { ...props, tab: "media" as const })
 			s.send(M.ChangedTab({ id: "files" })).expectExact(
 				Navigate.make({ href: `/hazel/chat/${channelId}/files`, replace: false }),
 			)

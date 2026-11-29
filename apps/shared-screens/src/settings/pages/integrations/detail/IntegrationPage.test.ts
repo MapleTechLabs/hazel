@@ -1,8 +1,10 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 import { Component } from "@effect/ui"
-import { Locator, Scene } from "@effect/ui/testing"
+import { Locator, Scene, Story } from "@effect/ui/testing"
+import { Effect } from "effect"
 import { BotId, UserId } from "@hazel/schema"
+import { TextField } from "@hazel/ui/vocabulary/index"
 import { describe, expect, test } from "vitest"
 import { Leave, Navigate, ShowToast } from "../../../../app/requests"
 import { adaId, button, byProp, orgId, session } from "../../../integrations/test-support"
@@ -13,6 +15,7 @@ import {
 	GetT3CodeLink,
 	IntegrationMessage as M,
 	IntegrationPageNoDeps,
+	restoreIntegration,
 	StartT3CodeConnect,
 	UninstallMaple,
 	UpdateT3CodeSharing,
@@ -54,6 +57,10 @@ const link: T3CodeLink = {
 describe("integration page", () => {
 	test("back from the provider's OAuth: says it connected and cleans the URL", () => {
 		Scene.start(IntegrationPageNoDeps, props("linear", "success"))
+			.subscription(
+				`oauthCallback:"success",null`,
+				M.ReturnedFromOAuth({ status: "success", errorCode: null }),
+			)
 			.expectExact(
 				Navigate.make({
 					href: "/hazel/settings/integrations/linear",
@@ -72,6 +79,10 @@ describe("integration page", () => {
 
 	test("a refused OAuth says why", () => {
 		Scene.start(IntegrationPageNoDeps, props("linear", "error", "denied"))
+			.subscription(
+				`oauthCallback:"error","denied"`,
+				M.ReturnedFromOAuth({ status: "error", errorCode: "denied" }),
+			)
 			.expectExact(
 				Navigate.make({
 					href: "/hazel/settings/integrations/linear",
@@ -84,6 +95,31 @@ describe("integration page", () => {
 				}),
 			)
 			.resolve(Navigate, Component.noop)
+	})
+
+	test("a later callback on the open page (only its query changed) is handled too", () => {
+		Scene.start(IntegrationPageNoDeps, props("linear"))
+			.expectNone()
+			.props(props("linear", "success"))
+			.subscription(
+				`oauthCallback:"success",null`,
+				M.ReturnedFromOAuth({ status: "success", errorCode: null }),
+			)
+			.expectExact(Navigate)
+			.resolve(Navigate, Component.noop)
+			.expect(byProp("progress", "label", "Verifying connection..."))
+			.toExist()
+	})
+
+	test("history never keeps the typed API token", () => {
+		const model = Effect.runSync(
+			Effect.scoped(Effect.map(Story.make(IntegrationPageNoDeps, props("craft")), (s) => s.model)),
+		)
+		const typed = {
+			...model,
+			apiToken: { value: TextField.set(TextField.empty, "secret"), touched: true },
+		}
+		expect(restoreIntegration(typed).apiToken.value.text).toBe("")
 	})
 
 	test("connects through the provider's consent page", () => {

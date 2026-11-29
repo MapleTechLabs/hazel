@@ -17,16 +17,16 @@ import {
 	OrganizationId,
 } from "@hazel/schema"
 import { type BadgeTone, type Content, Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Layer, Match, Result, Schema, Stream } from "effect"
+import { Effect, Layer, Match, Predicate, Result, Schema, Stream } from "effect"
 import { Navigate, ShowToast } from "../../../../app/requests"
 import { withData } from "../../../../app/live"
 import { Session } from "../../../../app/session"
 import {
+	catchCommon,
 	CommonReason,
 	commonCopy,
 	copyOf,
 	errorToast,
-	reasonOf,
 	successToast,
 } from "../../../../modals/feedback"
 import { modalServices } from "../../../../modals/services"
@@ -188,19 +188,17 @@ const resultOf = <A, E, R>(
 	effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<Result.Result<A, RecordActionFailure>, never, R> =>
 	effect.pipe(
-		Effect.map((answer) => Result.succeed(answer)),
-		Effect.catchCause((cause) => {
-			const tag = Cause.squash(cause)
-			const failure = Match.value(
-				typeof tag === "object" && tag !== null && "_tag" in tag ? String(tag._tag) : undefined,
-			).pipe(
-				Match.when("CustomersNotFoundError", (): RecordActionFailure => "NotFound"),
-				Match.when("CustomersInvalidRequestError", (): RecordActionFailure => "Invalid"),
-				// BOUNDARY: the rest reads as its common reason.
-				Match.orElse(() => reasonOf(cause)),
-			)
-			return Effect.succeed(Result.fail(failure))
-		}),
+		Effect.map((answer): Result.Result<A, RecordActionFailure> => Result.succeed(answer)),
+		Effect.catchIf(
+			(error) => Predicate.isTagged(error, "CustomersNotFoundError"),
+			() => Effect.succeed(Result.fail<RecordActionFailure>("NotFound")),
+		),
+		Effect.catchIf(
+			(error) => Predicate.isTagged(error, "CustomersInvalidRequestError"),
+			() => Effect.succeed(Result.fail<RecordActionFailure>("Invalid")),
+		),
+		// The rest reads as its common reason; a defect is logged.
+		catchCommon((reason) => Result.fail<RecordActionFailure>(reason)),
 	)
 
 const rpcCall = <A, E>(call: (rpc: HazelRpc["Service"]) => Effect.Effect<A, E, never>) =>
@@ -229,11 +227,7 @@ export class FetchRecords extends Command.Service<FetchRecords>()("hazel/unmatch
 					}),
 				),
 				// BOUNDARY: a failed page reads as its common reason.
-				Effect.catchCause((cause) =>
-					Effect.succeed(
-						M.FailedFetchRecords({ status, isMore: cursor !== null, reason: reasonOf(cause) }),
-					),
-				),
+				catchCommon((reason) => M.FailedFetchRecords({ status, isMore: cursor !== null, reason })),
 			)
 		}),
 	)
@@ -256,9 +250,7 @@ export class FetchIgnoreRules extends Command.Service<FetchIgnoreRules>()(
 							M.SucceededFetchIgnoreRules({ rules: items.map(toIgnoreRuleRow) }),
 						),
 						// BOUNDARY: a failed list reads as its common reason.
-						Effect.catchCause((cause) =>
-							Effect.succeed(M.FailedFetchIgnoreRules({ reason: reasonOf(cause) })),
-						),
+						catchCommon((reason) => M.FailedFetchIgnoreRules({ reason })),
 					),
 		),
 	)
@@ -461,9 +453,7 @@ export class DeleteIgnoreRule extends Command.Service<DeleteIgnoreRule>()(
 							Effect.succeed(M.SucceededDeleteRule({ ruleId })),
 						),
 						// BOUNDARY: the rest reads as its common reason.
-						Effect.catchCause((cause) =>
-							Effect.succeed(M.FailedDeleteRule({ ruleId, reason: reasonOf(cause) })),
-						),
+						catchCommon((reason) => M.FailedDeleteRule({ ruleId, reason })),
 					),
 		),
 	)

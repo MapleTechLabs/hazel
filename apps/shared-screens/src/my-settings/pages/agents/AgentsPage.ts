@@ -215,6 +215,14 @@ export type AgentsModel = typeof AgentsModel.Type
 export const canCreateToken = (model: AgentsModel) =>
 	!model.isCreating && model.createdToken === null && model.tokenName.text.trim().length > 0
 
+/** What history saves: no request left running, and never the created token. */
+export const restoreAgents = (model: AgentsModel): AgentsModel => ({
+	...model,
+	isCreating: false,
+	revoking: null,
+	createdToken: null,
+})
+
 export const AgentsProps = Schema.Struct({ nowMs: Schema.Finite })
 export type AgentsProps = typeof AgentsProps.Type
 
@@ -224,7 +232,8 @@ const AgentsDef = Hazel.component({
 	model: AgentsModel,
 	message: AgentsMessage,
 	// After Back, nothing is in flight; the list loads again.
-	restore: (model) => ({ ...model, isCreating: false, revoking: null }),
+	// After Back the create and revoke requests are not running; the token is shown once, never saved.
+	restore: (model) => restoreAgents(model),
 })
 
 type H = Parameters<Parameters<typeof AgentsDef.make>[0]["view"]>[0]

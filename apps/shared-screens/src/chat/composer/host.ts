@@ -34,6 +34,8 @@ export const ComposerNotice = Schema.Union([
 	Schema.TaggedStruct("Escaped", { channelId: ChannelId }),
 	/** Shift+Tab out of the field: the focus goes to the messages. */
 	Schema.TaggedStruct("Left", { channelId: ChannelId }),
+	/** The emoji or GIF picker opened or closed: the page's keys and typing wait while it is open. */
+	Schema.TaggedStruct("Picker", { channelId: ChannelId, open: Schema.Boolean }),
 ])
 export type ComposerNotice = typeof ComposerNotice.Type
 

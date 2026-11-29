@@ -13,7 +13,7 @@ import { OrganizationId, OrganizationMemberId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { Reload } from "../../app/requests"
-import { CommonReason, commonCopy, reasonOf } from "../../modals/feedback"
+import { catchCommon, CommonReason, commonCopy } from "../../modals/feedback"
 import { OnboardingAnswers } from "../answers"
 import type { StepInput } from "./OnboardingStep"
 
@@ -65,11 +65,7 @@ export class CompleteOnboarding extends Command.Service<CompleteOnboarding>()(
 					),
 					Effect.as(FinalizationMessage.SucceededCompleteOnboarding()),
 					// BOUNDARY: a failure reads as its common reason, never the server's text.
-					Effect.catchCause((cause) =>
-						Effect.succeed(
-							FinalizationMessage.FailedCompleteOnboarding({ reason: reasonOf(cause) }),
-						),
-					),
+					catchCommon((reason) => FinalizationMessage.FailedCompleteOnboarding({ reason })),
 				)
 		}),
 	)

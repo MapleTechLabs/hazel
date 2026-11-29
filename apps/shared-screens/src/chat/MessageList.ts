@@ -10,7 +10,7 @@ import { Subscription } from "@effect/ui"
 import { ChannelId, HtmlRenderId, MessageId, UserId } from "@hazel/schema"
 import { HtmlRender } from "@hazel/ui/extensions/HtmlRender"
 import { Content, Hazel, type IconName, type MessageAction } from "@hazel/ui/vocabulary/index"
-import { Match, Option, Schema } from "effect"
+import { Match, Option, Schema, Stream } from "effect"
 import { ShowToast } from "../app/requests"
 import { ProfileCard, type ProfilePerson, ProfilePresence } from "./components/ProfileCard"
 import { initialsOf, sinceLabel } from "./format"
@@ -64,6 +64,7 @@ import {
 	newCountOf,
 	type RowEntry,
 	rowWithCards,
+	rowWithoutThread,
 	toEntries,
 	displayNameOf,
 	messageRow,
@@ -105,6 +106,8 @@ export const MessageListProps = Schema.Struct({
 	nowMs: Schema.Finite,
 	/** A thread's list: its starter message (in the parent channel), drawn first with the reply count. */
 	starterId: Schema.optionalKey(Schema.NullOr(MessageId)),
+	/** Rows offer "Reply in thread" (the default); false in a thread, where no thread starts. */
+	threads: Schema.optionalKey(Schema.Boolean),
 })
 export type MessageListProps = typeof MessageListProps.Type
 
@@ -433,6 +436,10 @@ const notFoundToast = ShowToast.make({
 export const limitAround = (limit: number, newerCount: number): number =>
 	Math.max(limit, Math.ceil((newerCount + 1 + JUMP_MARGIN) / PAGE_SIZE) * PAGE_SIZE)
 
+/** One of the list's overlays is open: the reaction picker, a profile card, the action sheet, a render fullscreen. */
+export const overlayOpenOf = (model: MessageListModel): boolean =>
+	model.picker !== null || model.profile !== null || model.menu !== null || model.fullscreen !== null
+
 /** Whether the list shows `id` (a row of the window, or the thread's starter). */
 const shows = (model: MessageListModel, id: MessageId) =>
 	rowOf(model, id) !== undefined || model.starter?.id === id
@@ -704,7 +711,11 @@ export const MessageList = Hazel.component({
 				},
 				Page: ({ direction }) => $.run(ScrollList.make({ to: direction })),
 				MarkRead: () => derive({ ...$.model, sinceMs: null }, $.props.userId),
-				ScrollToEnd: () => $.run(ScrollList.make({ to: "end" })),
+				// A send: the end is where the user is now, so a jump still on its way is dropped.
+				ScrollToEnd: () =>
+					$.evolve({ jump: () => null, jumpPending: () => false }).run(
+						ScrollList.make({ to: "end" }),
+					),
 			}),
 		LocatedJump: ($, { messageId, newerCount }) => {
 			if ($.model.jump?.messageId !== messageId) return $.model
@@ -736,6 +747,7 @@ export const MessageList = Hazel.component({
 		PressedRenderFullscreen: ($, { messageId, renderId }) =>
 			$.evolve({ fullscreen: () => ({ messageId, renderId }) }),
 		DismissedRenderFullscreen: ($) => $.evolve({ fullscreen: () => null }),
+		ChangedOverlay: ($, { open }) => $.emit(MessageListEvents.ChangedOverlay({ open })),
 		CompletedCommand: ($) => $.model,
 	},
 	subscriptions: ({ props, model }) => {
@@ -777,6 +789,9 @@ export const MessageList = Hazel.component({
 				activityStream(ChannelId.make(channelId)),
 			),
 			Subscription.make("clock", [], () => clockStream),
+			Subscription.make("overlay", [overlayOpenOf(model)], ([open]) =>
+				Stream.make(MessageListMessage.ChangedOverlay({ open })),
+			),
 			Subscription.make("control", [props.channelId], ([channelId]) =>
 				controlStream(ChannelId.make(channelId)),
 			),
@@ -810,9 +825,10 @@ export const MessageList = Hazel.component({
 		]
 	},
 	view: (h, model) => {
+		const offered = (row: Content.MessageRow) => (h.props.threads === false ? rowWithoutThread(row) : row)
 		/** The row with its unfurled links' cards before its own, as today's URL embeds come first. */
 		const rowData = (entry: RowEntry): Content.MessageRow => {
-			if (entry.previews.length === 0) return entry.row
+			if (entry.previews.length === 0) return offered(entry.row)
 			const origin = h.props.linkPreviewUrl
 			const cards = entry.previews.flatMap((request) => {
 				const result =
@@ -824,7 +840,7 @@ export const MessageList = Hazel.component({
 				const card = unfurlCardOf(request, result)
 				return card === undefined ? [] : [card]
 			})
-			return rowWithCards(entry, cards)
+			return offered(rowWithCards(entry, cards))
 		}
 
 		/** One HTML render's frame: its signed URL as the query has it. */
@@ -933,7 +949,7 @@ export const MessageList = Hazel.component({
 				: [
 						h.message
 							.key(starter.id)
-							.row(messageRow(starter, false, lookupsOf(model, h.props.userId)))
+							.row(offered(messageRow(starter, false, lookupsOf(model, h.props.userId))))
 							.highlighted(model.highlight === starter.id)
 							.on("pressLink", ({ url }) => MessageListMessage.PressedLink({ url }))
 							.on("pressMention", ({ userId, run }) =>
@@ -984,7 +1000,7 @@ export const MessageList = Hazel.component({
 					h.frame
 						.surface("flush")
 						.children(
-							...(menuRow?.row.actions ?? [])
+							...((menuRow === undefined ? undefined : offered(menuRow.row).actions) ?? [])
 								.filter((action) => !SHEET_SKIPS.includes(action))
 								.map((action) =>
 									h.item

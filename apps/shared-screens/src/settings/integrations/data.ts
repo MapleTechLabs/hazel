@@ -191,33 +191,36 @@ export const installedBotIdsStream = <M>(
 
 /**
  * `useIntegrationConnections`: the workspace's connections, or with `userId` the member's own (T3 Code
- * links are per member).
+ * links are per member); with `provider`, only that provider's, so another's change answers nothing.
  */
 export const connectionsStream = <M>(
 	organizationId: OrganizationId,
 	userId: UserId | null,
 	toMessage: (connections: ReadonlyArray<Connection>) => M,
+	provider?: IntegrationConnection.IntegrationProvider,
 ): Live<M> =>
 	withData((data) =>
 		data.liveQueryStream<ConnectionRow, M>(
 			(q) =>
 				q
 					.from({ connection: data.collections.integrationConnectionCollection })
-					.where(({ connection }) =>
-						userId === null
-							? and(
-									eq(connection.organizationId, organizationId),
-									eq(connection.level, "organization"),
-									isNull(connection.userId),
-									isNull(connection.deletedAt),
-								)
-							: and(
-									eq(connection.organizationId, organizationId),
-									eq(connection.level, "user"),
-									eq(connection.userId, userId),
-									isNull(connection.deletedAt),
-								),
-					),
+					.where(({ connection }) => {
+						const own =
+							userId === null
+								? and(
+										eq(connection.organizationId, organizationId),
+										eq(connection.level, "organization"),
+										isNull(connection.userId),
+										isNull(connection.deletedAt),
+									)
+								: and(
+										eq(connection.organizationId, organizationId),
+										eq(connection.level, "user"),
+										eq(connection.userId, userId),
+										isNull(connection.deletedAt),
+									)
+						return provider === undefined ? own : and(own, eq(connection.provider, provider))
+					}),
 			(rows) => toMessage(rows.map(toConnection)),
 		),
 	)

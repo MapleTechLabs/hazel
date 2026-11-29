@@ -14,6 +14,7 @@ import { and, eq, isNull } from "@tanstack/db"
 import { Effect, Layer, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { Navigate, OpenModal, ShowToast } from "../../../app/requests"
+import { catchCommon } from "../../../modals/feedback"
 import { ChannelComposer } from "../../composer/ChannelComposer"
 import { channelStream } from "../../header/queries"
 import { Activity } from "../../messages"
@@ -54,10 +55,16 @@ export const ThreadPanelMessage = UiSchema.TaggedEnum({
 	PressedFollow: {},
 	CompletedFollow: { isFollowing: Schema.Boolean, isSuccess: Schema.Boolean },
 	CompletedRead: {},
+	/** The thread's list opened an overlay, or closed its last one. */
+	ChangedListOverlay: { open: Schema.Boolean },
 })
 export type ThreadPanelMessage = typeof ThreadPanelMessage.Type
 
-export const ThreadPanelEvents = UiSchema.TaggedEnum({ RequestedClose: {} })
+export const ThreadPanelEvents = UiSchema.TaggedEnum({
+	RequestedClose: {},
+	/** The thread's list opened an overlay, or closed its last one (the page's keys wait). */
+	ChangedOverlay: { open: Schema.Boolean },
+})
 
 export const ThreadPanelModel = Schema.Struct({
 	name: Schema.NullOr(Schema.String),
@@ -69,6 +76,9 @@ export const ThreadPanelModel = Schema.Struct({
 	readUpToMs: Schema.Finite,
 })
 export type ThreadPanelModel = typeof ThreadPanelModel.Type
+
+const failedWith = (error: { readonly _tag: string }) =>
+	Effect.succeed(ThreadPanelMessage.CompletedGenerateName({ failure: error._tag }))
 
 /** "Generate thread name" (`channel.generateName`): its failure's tag, or null. */
 export class GenerateThreadName extends Command.Service<GenerateThreadName>()(
@@ -82,16 +92,20 @@ export class GenerateThreadName extends Command.Service<GenerateThreadName>()(
 				({ channelId }) =>
 					rpc("channel.generateName", { channelId }).pipe(
 						Effect.as(ThreadPanelMessage.CompletedGenerateName({ failure: null })),
-						// BOUNDARY: each failure by its tag; the toast words it (`nameFailureToast`).
-						Effect.catch((error) =>
-							Effect.succeed(
-								ThreadPanelMessage.CompletedGenerateName({
-									failure:
-										typeof error === "object" && error !== null && "_tag" in error
-											? String(error._tag)
-											: "Unexpected",
-								}),
-							),
+						// Each failure by its tag; the toast words it (`nameFailureToast`).
+						Effect.catchTags({
+							ChannelNotFoundError: failedWith,
+							ThreadChannelNotFoundError: failedWith,
+							InvalidChannelRequestError: failedWith,
+							OriginalMessageNotFoundError: failedWith,
+							ThreadContextQueryError: failedWith,
+							AIProviderUnavailableError: failedWith,
+							AIRateLimitError: failedWith,
+							AIResponseParseError: failedWith,
+							ThreadNameUpdateError: failedWith,
+						}),
+						catchCommon(() =>
+							ThreadPanelMessage.CompletedGenerateName({ failure: "Unexpected" }),
 						),
 					),
 		),
@@ -334,6 +348,7 @@ export const ThreadPanelNoDeps = Def.make({
 				}),
 			),
 		CompletedRead: ($) => $.model,
+		ChangedListOverlay: ($, { open }) => $.emit(ThreadPanelEvents.ChangedOverlay({ open })),
 	},
 	subscriptions: ({ props }) => [
 		Subscription.make("name", [props.threadChannelId], ([id]) =>
@@ -416,20 +431,35 @@ export const ThreadPanelNoDeps = Def.make({
 							},
 						})
 					: null,
+				// Only once the thread exists: before, its object refuses the list's reads, and a refused
+				// read stays refused for as long as the list holds it (replies would never show).
 				h.stack.key("thread-list").children(
-					PageMessageList(h, {
-						key: props.threadChannelId,
-						props: {
-							channelId: props.threadChannelId,
-							userId: props.userId,
-							cdnUrl: props.cdnUrl,
-							linkPreviewUrl: props.linkPreviewUrl,
-							nowMs: props.nowMs,
-							starterId: props.messageId,
-						},
-					}),
+					props.ready
+						? PageMessageList(h, {
+								key: props.threadChannelId,
+								props: {
+									channelId: props.threadChannelId,
+									userId: props.userId,
+									cdnUrl: props.cdnUrl,
+									linkPreviewUrl: props.linkPreviewUrl,
+									nowMs: props.nowMs,
+									starterId: props.messageId,
+									threads: false,
+								},
+								onEmit: {
+									// The thread's read state is the panel's own (`readStep`).
+									MarkedRead: () => undefined,
+									ChangedOverlay: ({ open }) =>
+										ThreadPanelMessage.ChangedListOverlay({ open }),
+								},
+							})
+						: null,
 				),
 				h.stack.key("thread-composer").children(
+					// Typing starts at once; a send or a file waits for the thread to exist.
+					props.ready
+						? null
+						: h.progress.key("creating").style("inline").label("Creating thread..."),
 					ChannelComposer(h, {
 						key: props.threadChannelId,
 						props: {

@@ -5,7 +5,7 @@
  * thread while it shows, following it, naming it, and the support issue strip's chips.
  */
 import { Component } from "@effect/ui"
-import { Story } from "@effect/ui/testing"
+import { Locator, Scene, Story } from "@effect/ui/testing"
 import {
 	ChannelId,
 	ChannelMemberId,
@@ -147,6 +147,36 @@ describe("the panel's actions", () => {
 			)
 			s.resolve(Navigate, Component.noop)
 			s.send(M.PressedClose()).emitted(ThreadPanelEvents.RequestedClose())
+		}),
+	)
+})
+
+describe("a thread being created", () => {
+	/** What the panel draws in its list's place: the thread's list, or nothing yet. */
+	const lists = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
+		s
+			.all(Locator.tag("hz:stack"))
+			.filter((node) => "elementKey" in node && node.elementKey === "thread-list")
+			.flatMap((node) => node.children ?? []).length
+	const creating = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
+		s.all(Locator.tag("hz:progress")).filter((node) => node.props?.["label"] === "Creating thread...")
+			.length
+
+	it("draws no list until the thread exists, and says it is being created", () => {
+		const s = Scene.start(ThreadPanelNoDeps, { ...props, ready: false })
+		assert.strictEqual(creating(s), 1)
+		assert.strictEqual(lists(s), 0)
+		const ready = Scene.start(ThreadPanelNoDeps, props)
+		assert.strictEqual(creating(ready), 0)
+		assert.strictEqual(lists(ready), 1)
+	})
+
+	it.effect("the list's overlays reach the page", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(ThreadPanelNoDeps, props)
+			s.send(M.ChangedListOverlay({ open: true })).emitted(
+				ThreadPanelEvents.ChangedOverlay({ open: true }),
+			)
 		}),
 	)
 })
