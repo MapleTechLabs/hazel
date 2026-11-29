@@ -125,6 +125,9 @@ describe.runIf(inBrowser)("table row actions", () => {
 
 describe.runIf(inBrowser)("table column widths", () => {
 	it("keeps a badge its own width in a column wider than it, and a short time on one line", async () => {
+		// A desk's width: on compact the columns take their content's width.
+		const { page } = await import("vitest/browser")
+		await page.viewport(1100, 800)
 		const table = make("table", {
 			label: "Invitations",
 			columns: [
@@ -148,7 +151,8 @@ describe.runIf(inBrowser)("table column widths", () => {
 		const sent = make("text", { role: "label" })
 		sent.content.append("Nov 29, 2026")
 		cell("sent", sent)
-		cell("actions", make("badge", { label: "Revoke" }))
+		const action = make("badge", { label: "Revoke" })
+		cell("actions", action)
 		table.content.append(row.outer)
 		const frame = document.createElement("div")
 		frame.style.width = "640px"
@@ -157,6 +161,9 @@ describe.runIf(inBrowser)("table column widths", () => {
 		await new Promise((resolve) => requestAnimationFrame(resolve))
 		const statusCell = badge.outer.parentElement!.getBoundingClientRect()
 		expect(badge.outer.getBoundingClientRect().width).toBeLessThan(statusCell.width / 1.5)
+		// The end column's control sits at the row's end, under its right-aligned header.
+		const actionsCell = action.outer.parentElement!.getBoundingClientRect()
+		expect(action.outer.getBoundingClientRect().right).toBeGreaterThan(actionsCell.right - 20)
 		const lineHeight = parseFloat(getComputedStyle(sent.outer).lineHeight)
 		expect(sent.outer.getBoundingClientRect().height).toBeLessThan(lineHeight * 1.5)
 	})

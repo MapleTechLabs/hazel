@@ -81,10 +81,10 @@ ${T}:not([data-selectable]) :is(${HEAD_ROW}, ${ROW}, ${SKELETON_ROW}) > ${COLUMN
 }
 ${T} :is(${HEAD_ROW}, ${ROW}, ${SKELETON_ROW}) > ${COLUMN_CELL}${last(COLUMN_CELL)} { padding-inline-end: var(--hz-space-4); }
 
-${T} ${COLUMN_CELL}[data-align="end"] { text-align: end; }
-/* A badge keeps its own width in a column wider than it, at the cell's start (or end). */
-${T} ${CELL} > [data-hz="badge"] { justify-self: start; }
-${T} ${CELL}[data-align="end"] > [data-hz="badge"] { justify-self: end; }
+/* An end column puts its content at the end, a control or a badge narrower than the column too. */
+${T} ${COLUMN_CELL}[data-align="end"] { text-align: end; justify-items: end; }
+/* A badge keeps its own width in a column wider than it. */
+${T} ${CELL}:not([data-align="end"]) > [data-hz="badge"] { justify-self: start; }
 /* \`frame\` (\`table-frame\`): a card clips its rows to its corners; a band keeps only the hairlines above and below. */
 ${T}[data-frame="card"] { overflow: hidden; }
 ${T}[data-frame="band"] { border-block: 1px solid var(--hz-color-border); }
@@ -164,7 +164,8 @@ const fixedOrContent = (width: string) => {
  * The grid's column tracks. With a `fill` column (the rest, down to w-40) a `narrow`, `regular` or
  * `wide` column grows to its width (w-24, w-32, w-44) when the row has room and gives way to its
  * content's narrowest only when it has not, so a short value ("3 hours ago", "Nov 29, 2026") stays on
- * one line instead of wrapping word by word; `auto` columns take their content's width. Without one,
+ * one line instead of wrapping word by word; on compact, where the `fill` column needs every pixel,
+ * they take their content's width, as `auto` columns always do. Without one,
  * the widths are fixed, the select column is w-10, and `auto` columns share the rest. On compact the
  * `optional` columns go.
  */
@@ -175,7 +176,9 @@ export const columnTracks = (columns: ReadonlyArray<ColumnLayout>, selectable: b
 		column.width === "fill"
 			? "minmax(calc(var(--hz-space-10) * 4), 1fr)"
 			: fills
-				? fixedOrContent(column.width)
+				? compact
+					? "min-content"
+					: fixedOrContent(column.width)
 				: (fixedTrack(column.width) ?? "minmax(max-content, 1fr)"),
 	)
 	const select = fills ? "min-content" : "var(--hz-space-10)"
