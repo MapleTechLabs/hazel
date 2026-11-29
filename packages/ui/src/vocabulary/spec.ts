@@ -585,6 +585,11 @@ export const tags = {
 			// It is a toggle whatever its variant, so it says it is off too (`aria-pressed="false"`): a
 			// call's mute. Without it only a `chip`, or a button that is `selected`, says anything.
 			toggle: flag,
+			// A quiet action that ends or removes something (a `ghost` hang up): danger ink. On a `toggle`
+			// it says the on state is a loss (a muted mic).
+			destructive: flag,
+			// Where focus lands when the dialog or sheet it is in opens, in place of the first stop.
+			autoFocus: flag,
 			disabled: flag,
 			loading: flag,
 			// A filter chip's trailing remove mark (phase 4), raising `remove`.

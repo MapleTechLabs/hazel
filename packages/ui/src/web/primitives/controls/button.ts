@@ -3,7 +3,8 @@
  * structure `tokens.css` and the parity gallery (`gallery/hazel.ts`) style. `iconOnly` drops the label
  * part and names the button with `aria-label`; `loading` keeps it focusable but swallows presses.
  * `selected` is a toggle's on state (`aria-pressed`); a `chip` or a `toggle` is always one, so it says
- * `false` too.
+ * `false` too. `destructive` is the danger ink of a quiet action; `autoFocus` marks where a dialog's
+ * focus lands when it opens.
  * `removable` adds a trailing remove mark: a press on it, or Delete or Backspace, raises `remove`.
  * `detail` is a quieter run before the label; `trailingIcon` follows the label.
  */
@@ -121,7 +122,13 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 			pressed()
 		} else if (name === "toggle") {
 			toggle = value === true
+			flag(node, "toggle", value)
 			pressed()
+		} else if (name === "destructive") {
+			flag(node, "destructive", value)
+		} else if (name === "autoFocus") {
+			// Read by the modal it is in when that opens (`overlays/modal.ts`).
+			flag(node, "autofocus", value)
 		} else if (name === "removable") {
 			removable = value === true
 			flag(node, "removable", value)

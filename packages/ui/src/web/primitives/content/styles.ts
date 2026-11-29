@@ -51,13 +51,21 @@ const css = `
 }
 /* "Unassigned" (\`placeholder\`): a dashed ring around a 12px user glyph. */
 [data-hz=avatar][data-placeholder] { border-style: dashed; }
-/* \`speaking\`: a ring off the avatar's edge that takes no space, in and out over \`fast\`. */
+/* \`speaking\`: a ring off the avatar's edge that takes no space. It comes in at once and leaves
+   slowly after a short hold, so the gaps between words do not make it flicker. */
 [data-hz=avatar] {
 	outline: 2px solid transparent;
 	outline-offset: 2px;
+	transition: outline-color var(--hz-duration-slow) ease-out var(--hz-duration-fast);
+}
+[data-hz=avatar][data-speaking] {
+	outline-color: var(--hz-color-success);
 	transition: outline-color var(--hz-duration-fast) ease-out;
 }
-[data-hz=avatar][data-speaking] { outline-color: var(--hz-color-success); }
+/* Reduced motion: no fade, the hold stays (it is what stops the flicker). */
+@media (prefers-reduced-motion: reduce) {
+	[data-hz=avatar], [data-hz=avatar][data-speaking] { transition-duration: 0s; }
+}
 [data-hz=avatar][data-placeholder] > [data-hz-part=initials] { width: var(--hz-space-3); height: var(--hz-space-3); }
 /* A 40pt row avatar's dot is today's \`presenceDot\` \`xs\`: 10px, cut out by a 2px outer ring (\`ring-2 ring-bg\`). */
 [data-hz=avatar][data-size=medium] > [data-hz-part=presence] {

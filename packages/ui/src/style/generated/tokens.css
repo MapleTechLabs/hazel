@@ -2055,10 +2055,51 @@
 [data-hz="button"][data-icon-only] {
 	padding-inline: var(--hz-space-0);
 	padding-block: var(--hz-space-0);
+	flex-shrink: 0;
 }
 
 [data-hz="button"][data-circle] {
 	border-radius: var(--hz-radius-full);
+}
+
+[data-hz="button"][data-variant="ghost"][data-toggle][data-selected] {
+	background-color: var(--hz-color-secondary);
+}
+
+[data-hz="button"][data-variant="ghost"][data-toggle][data-selected] > [data-hz-part="icon"] {
+	color: var(--hz-color-fg);
+}
+
+[data-hz="button"][data-variant="ghost"][data-destructive] {
+	color: var(--hz-color-danger-subtle-fg);
+}
+
+[data-hz="button"][data-variant="ghost"][data-destructive] > [data-hz-part="icon"] {
+	color: var(--hz-color-danger-subtle-fg);
+}
+
+[data-hz="button"][data-variant="ghost"][data-destructive][data-selected] {
+	background-color: var(--hz-color-danger-tint);
+}
+
+[data-hz="button"][data-variant="ghost"][data-destructive][data-selected] > [data-hz-part="icon"] {
+	color: var(--hz-color-danger-subtle-fg);
+}
+
+@media (hover: hover) {
+	[data-hz="button"][data-variant="ghost"][data-destructive]:hover:not([data-disabled], [data-loading]) {
+		background-color: var(--hz-color-danger-tint);
+	}
+}
+
+@media (hover: hover) {
+	[data-hz="button"][data-variant="ghost"][data-destructive]:hover:not([data-disabled], [data-loading]) > [data-hz-part="icon"] {
+		color: var(--hz-color-danger-subtle-fg);
+	}
+}
+
+[data-hz="button"][data-variant="ghost"][data-destructive]:active:not([data-disabled], [data-loading]) {
+	background-color: var(--hz-color-danger-tint);
 }
 
 [data-hz="button"][data-variant="chip"] {

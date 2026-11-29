@@ -1,0 +1,18 @@
+{
+	"about": "`autoFocus`: where focus lands when the dialog or sheet the button is in opens (the web's modal reads it; a call view's mute). On its own it draws like any button.",
+	"root": {
+		"tag": "button",
+		"props": {
+			"label": "Mute",
+			"icon": "microphone",
+			"variant": "ghost",
+			"iconOnly": true,
+			"toggle": true,
+			"autoFocus": true
+		}
+	},
+	"frame": "inline",
+	"pending": {
+		"ios": "S2"
+	}
+}
