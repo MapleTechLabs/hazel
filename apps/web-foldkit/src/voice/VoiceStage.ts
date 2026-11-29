@@ -22,12 +22,21 @@ import {
 	soundHint,
 	statsLine,
 	statusLabel,
+	type Talk,
+	talkOf,
 	toggleButtons,
 	verdict,
 	volumePercent,
 } from "./parts"
 import { MAX_PEER_VOLUME, type VoicePeer } from "./protocol"
-import { type PeerSetting, settingOf, VoiceCall, VoiceCallMessage } from "./VoiceCall"
+import {
+	AudioSetting,
+	type PeerSetting,
+	settingMessage,
+	settingOf,
+	VoiceCall,
+	VoiceCallMessage,
+} from "./VoiceCall"
 
 export const VoiceStageMessage = UiSchema.TaggedEnum({
 	Dismissed: {},
@@ -38,8 +47,7 @@ export const VoiceStageMessage = UiSchema.TaggedEnum({
 	SelectedPeerEntry: { peerId: Schema.String, id: Schema.String },
 	PressedDevices: { session: Schema.Finite },
 	DismissedDevices: {},
-	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
-	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
+	ChangedSetting: { setting: AudioSetting },
 	PressedMute: {},
 	PressedDeafen: {},
 	PressedLeave: {},
@@ -93,27 +101,33 @@ const peerMenu = (setting: PeerSetting): Content.MenuGroups => [
  */
 const columnsOf = (count: number): "2" | "3" => (count === 3 || count > 4 ? "3" : "2")
 
-/** A peer's own state: the mic, and the headphones when their sound is off too. */
-const marks = (h: H, peer: VoicePeer, setting: PeerSetting) => [
+/**
+ * A peer's own state: the mic, and the headphones when their sound is off too. Your own push-to-talk
+ * mic (`talk`) is closed until the key is held, and green while it is.
+ */
+const marks = (h: H, peer: VoicePeer, setting: PeerSetting, talk: Talk | null) => [
 	h.icon
 		.key("mic")
-		.name(peer.isMuted ? "microphone-off" : "microphone")
-		.tint(peer.isSpeaking ? "green" : "muted"),
+		.name(peer.isMuted || talk?.isTalking === false ? "microphone-off" : "microphone")
+		.tint(peer.isSpeaking || talk?.isTalking === true ? "green" : "muted"),
 	peer.isDeafened ? h.icon.key("deafened").name("headphones-off").tint("muted") : null,
 	// Silenced here only: they talk, you do not hear it.
 	!peer.isSelf && setting.isMuted ? h.icon.key("silenced").name("volume-mute").tint("muted") : null,
 ]
 
-const stateLabel = (peer: VoicePeer, setting: PeerSetting) =>
+const stateLabel = (peer: VoicePeer, setting: PeerSetting, talk: Talk | null) =>
 	peer.isDeafened
 		? "Deafened"
 		: peer.isMuted
 			? "Muted"
 			: setting.isMuted
 				? "Muted for you"
-				: peer.isSpeaking
-					? "Speaking"
-					: "Listening"
+				: // Your own push-to-talk mic: the key to hold, or that it is held.
+					talk !== null
+					? talk.label
+					: peer.isSpeaking
+						? "Speaking"
+						: "Listening"
 
 /** How loud this person plays here, from their tile. */
 const volumePopover = (
@@ -170,6 +184,8 @@ interface TileInput {
 	readonly peer: VoicePeer
 	readonly setting: PeerSetting
 	readonly isVolumeOpen: boolean
+	/** Your own tile, with a push-to-talk mic. */
+	readonly talk: Talk | null
 }
 
 /**
@@ -178,8 +194,8 @@ interface TileInput {
  */
 const row = (h: H, key: string) => h.stack.key(key).axis("horizontal").density("tight").align("center")
 
-const tile = (h: H, { session, isNarrow, peer, setting, isVolumeOpen }: TileInput) => {
-	const state = stateLabel(peer, setting)
+const tile = (h: H, { session, isNarrow, peer, setting, isVolumeOpen, talk }: TileInput) => {
+	const state = stateLabel(peer, setting, talk)
 	// Where the word is not drawn, the tile's button says it, so the state is never colour alone.
 	const said = isNarrow ? ` (${state.toLowerCase()})` : ""
 	// Your own tile is the grid's child itself, so it is as tall as the tiles beside it, which have
@@ -217,10 +233,16 @@ const tile = (h: H, { session, isNarrow, peer, setting, isVolumeOpen }: TileInpu
 				// there is room, and on another person's tile how loud they play here.
 				row(h, "state").children(
 					h.spacer,
-					...marks(h, peer, setting),
+					...marks(h, peer, setting, talk),
 					isNarrow && !peer.isSelf
 						? null
-						: h.text.key("label").role("caption").tone("muted").truncate().children(state),
+						: h.text
+								.key("label")
+								.role("caption")
+								.tone(talk?.isTalking === true ? "success" : "muted")
+								.strong(talk?.isTalking === true)
+								.truncate()
+								.children(state),
 					peer.isSelf
 						? null
 						: volumePopover(
@@ -280,8 +302,7 @@ export const VoiceStage = Hazel.component({
 			PressedDevices: ({ session }) =>
 				$.set({ volumeFor: null, devicesFor: $.model.devicesFor === session ? null : session }),
 			DismissedDevices: () => $.evolve({ devicesFor: () => null }),
-			PickedInput: ({ deviceId }) => $.send(VoiceCall, VoiceCallMessage.PickedInput({ deviceId })),
-			PickedOutput: ({ deviceId }) => $.send(VoiceCall, VoiceCallMessage.PickedOutput({ deviceId })),
+			ChangedSetting: ({ setting }) => $.send(VoiceCall, settingMessage(setting)),
 			DismissedVolume: () => $.evolve({ volumeFor: () => null }),
 			ChangedVolume: ({ peerId, percent }) =>
 				$.send(VoiceCall, VoiceCallMessage.ChangedPeerVolume({ peerId, volume: percent / 100 })),
@@ -301,6 +322,8 @@ export const VoiceStage = Hazel.component({
 		const voice = h.reads.voice
 		const call = voice.call
 		if (call === null) return h.stack
+		// Nothing is held before the call has connected: the key is not listened for.
+		const talk = call.phase === "Connected" ? talkOf(voice) : null
 		const buttons = {
 			call,
 			isMuted: voice.isMuted,
@@ -308,6 +331,7 @@ export const VoiceStage = Hazel.component({
 			size: "regular" as const,
 			on: actions,
 			autoFocus: true,
+			talk,
 		}
 		const volumeFor = model.volumeFor?.session === call.session ? model.volumeFor.peerId : null
 		const columns = columnsOf(call.peers.length)
@@ -318,6 +342,7 @@ export const VoiceStage = Hazel.component({
 				peer,
 				setting: settingOf(voice.peerSettings, peer.id),
 				isVolumeOpen: volumeFor === peer.id,
+				talk: peer.isSelf ? talk : null,
 			}),
 		)
 		const line = statsLine(call.stats)
@@ -380,13 +405,11 @@ export const VoiceStage = Hazel.component({
 						...toggleButtons(h, buttons),
 						devicesPopover(h, {
 							isOpen: model.devicesFor === call.session,
-							inputId: voice.inputId,
-							outputId: voice.outputId,
+							voice,
 							size: "regular",
 							onPress: M.PressedDevices({ session: call.session }),
 							onDismiss: M.DismissedDevices(),
-							onPickInput: (deviceId) => M.PickedInput({ deviceId }),
-							onPickOutput: (deviceId) => M.PickedOutput({ deviceId }),
+							onChange: (setting) => M.ChangedSetting({ setting }),
 						}),
 						leaveButton(h, buttons),
 						h.spacer,

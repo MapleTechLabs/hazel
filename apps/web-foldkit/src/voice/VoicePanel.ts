@@ -19,10 +19,12 @@ import {
 	soundHint,
 	statsRows,
 	statusLabel,
+	type Talk,
+	talkOf,
 	toggleButtons,
 	verdict,
 } from "./parts"
-import { type Call, VoiceCall, VoiceCallMessage } from "./VoiceCall"
+import { AudioSetting, type Call, settingMessage, VoiceCall, VoiceCallMessage } from "./VoiceCall"
 
 export const VoicePanelMessage = UiSchema.TaggedEnum({
 	PressedConnection: { session: Schema.Finite },
@@ -33,8 +35,7 @@ export const VoicePanelMessage = UiSchema.TaggedEnum({
 	PressedMute: {},
 	PressedDeafen: {},
 	PressedLeave: {},
-	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
-	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
+	ChangedSetting: { setting: AudioSetting },
 })
 export type VoicePanelMessage = typeof VoicePanelMessage.Type
 
@@ -116,6 +117,20 @@ const stageButton = (h: H, size: "small" | "regular") =>
 		.size(size)
 		.on("press", M.PressedStage())
 
+/**
+ * A push-to-talk mic's state, on a line of its own over the buttons (they leave it no room beside
+ * them): the key to hold, quietly, or that it is held.
+ */
+const talkLine = (h: H, talk: Talk) =>
+	h.text
+		.key("talk")
+		.role("caption")
+		.tone(talk.isTalking ? "success" : "muted")
+		.strong(talk.isTalking)
+		.dot(talk.isTalking)
+		.truncate()
+		.children(talk.label)
+
 /** You in the call: the ring is your own voice reaching the others. */
 const selfAvatar = (h: H, call: Call) => {
 	const self = call.peers.find((peer) => peer.isSelf)
@@ -164,18 +179,20 @@ export const VoicePanel = Hazel.component({
 			// The call ends, and with it whatever this panel had open.
 			PressedLeave: () =>
 				$.set({ statsFor: null, devicesFor: null }).send(VoiceCall, VoiceCallMessage.PressedLeave()),
-			PickedInput: ({ deviceId }) => $.send(VoiceCall, VoiceCallMessage.PickedInput({ deviceId })),
-			PickedOutput: ({ deviceId }) => $.send(VoiceCall, VoiceCallMessage.PickedOutput({ deviceId })),
+			ChangedSetting: ({ setting }) => $.send(VoiceCall, settingMessage(setting)),
 		}),
 	view: (h, model) => {
 		const voice = h.reads.voice
 		const call = voice.call
 		if (call === null) return h.stack
+		// Nothing is held before the call has connected: the key is not listened for.
+		const talk = call.phase === "Connected" ? talkOf(voice) : null
 		const buttons = {
 			call,
 			isMuted: voice.isMuted,
 			isDeafened: voice.isDeafened,
 			on: actions,
+			talk,
 		}
 		if (h.props.layout === "bar") {
 			// One row a thumb can use: where the call is, the mic, hanging up, and the way to the rest.
@@ -203,6 +220,7 @@ export const VoicePanel = Hazel.component({
 				.density("compact")
 				.align("center")
 				.children(where(h, call), stageButton(h, "small")),
+			talk === null ? null : talkLine(h, talk),
 			h.stack
 				.key("controls")
 				.axis("horizontal")
@@ -214,13 +232,11 @@ export const VoicePanel = Hazel.component({
 					...toggleButtons(h, pointer),
 					devicesPopover(h, {
 						isOpen: model.devicesFor === call.session,
-						inputId: voice.inputId,
-						outputId: voice.outputId,
+						voice,
 						size: "small",
 						onPress: M.PressedDevices({ session: call.session }),
 						onDismiss: M.DismissedDevices(),
-						onPickInput: (deviceId) => M.PickedInput({ deviceId }),
-						onPickOutput: (deviceId) => M.PickedOutput({ deviceId }),
+						onChange: (setting) => M.ChangedSetting({ setting }),
 					}),
 					connectionPopover(h, call, model.statsFor === call.session),
 					leaveButton(h, pointer, "quiet"),

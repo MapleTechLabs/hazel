@@ -10,6 +10,9 @@
  * the call lasts. Joining another channel's call replaces this one and keeps the mic, deafen and
  * volume choices. What the running session is asked goes out on the bus (`VoiceControl`): the room
  * it joined lives inside the session's stream, where no Command can reach it.
+ *
+ * It also holds how the mic is cleaned and when it sends (`settings.ts`, kept per browser), and
+ * listens for the push-to-talk key while a call in that mode is connected (`talk-key.ts`).
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
@@ -26,14 +29,21 @@ import { setVoicePresence } from "./presence"
 import { VoiceEngine } from "./engine"
 import { announce, announcedChannelOf, VoiceAnnouncer } from "./announce"
 import {
+	InputMode,
+	isKrisp,
 	MAX_PEER_VOLUME,
+	NoiseFallback,
+	NoiseMode,
 	VoiceControl,
 	VoiceEvent,
+	type VoiceInput,
 	VoicePeer,
 	VoiceQuality,
 	type VoiceStart,
 	VoiceStats,
 } from "./protocol"
+import { loadVoiceSettings, saveVoiceSettings, VoiceSettings } from "./settings"
+import { talkSignals } from "./talk-key"
 
 /** Why a join failed, for its toast. */
 const JoinFailure = Schema.Literals(["NotConfigured", "Unauthorized", "Server", "Media"])
@@ -59,6 +69,14 @@ export const VoiceCallMessage = UiSchema.TaggedEnum({
 	ToggledPeerMute: { peerId: Schema.String },
 	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
 	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
+	PickedNoise: { mode: NoiseMode },
+	PickedInputMode: { mode: InputMode },
+	/** 0 to 1 on the meter's scale; null is automatic. */
+	ChangedSensitivity: { sensitivity: Schema.NullOr(Schema.Finite) },
+	PickedTalkKey: { code: Schema.String },
+	/** The push-to-talk key went down, and up again (or the window lost the focus). */
+	PressedTalk: {},
+	ReleasedTalk: {},
 	/** The calls (by session) whose numbers a reader shows (`shares.collects`); a stale one is ignored. */
 	ChangedDemand: { statsFor: Schema.Array(Schema.Finite) },
 })
@@ -95,6 +113,19 @@ export const VoiceCallModel = Schema.Struct({
 	/** Null is the system's default device. */
 	inputId: Schema.NullOr(Schema.String),
 	outputId: Schema.NullOr(Schema.String),
+	/** What cleans the mic, as chosen. What runs can differ: `noiseFallback`. */
+	noise: NoiseMode,
+	/** Why Krisp is not running on this call though it is chosen; null while it is, or is not chosen. */
+	noiseFallback: Schema.NullOr(NoiseFallback),
+	/** Krisp failing was said once; a second call that fails only shows it in the settings. */
+	hasToldNoise: Schema.Boolean,
+	inputMode: InputMode,
+	/** The level a sound must reach to be sent, 0 to 1 on the meter's scale; null is automatic. */
+	sensitivity: Schema.NullOr(Schema.Finite),
+	/** The push-to-talk key, a `KeyboardEvent.code`. */
+	talkKey: Schema.String,
+	/** The push-to-talk key is down. */
+	isTalking: Schema.Boolean,
 	/** The calls (by session) whose connection numbers a reader has on screen. */
 	statsFor: Schema.Array(Schema.Finite),
 })
@@ -109,8 +140,36 @@ export const VoiceCallShared = Schema.Struct({
 	peerSettings: Schema.Record(Schema.String, PeerSetting),
 	inputId: Schema.NullOr(Schema.String),
 	outputId: Schema.NullOr(Schema.String),
+	noise: NoiseMode,
+	noiseFallback: Schema.NullOr(NoiseFallback),
+	inputMode: InputMode,
+	sensitivity: Schema.NullOr(Schema.Finite),
+	talkKey: Schema.String,
+	isTalking: Schema.Boolean,
 })
 export type VoiceCallShared = typeof VoiceCallShared.Type
+
+/** One change made in the audio settings, as the surface holding them passes it on to the call. */
+export const AudioSetting = Schema.TaggedUnion({
+	Input: { deviceId: Schema.NullOr(Schema.String) },
+	Output: { deviceId: Schema.NullOr(Schema.String) },
+	Noise: { mode: NoiseMode },
+	InputMode: { mode: InputMode },
+	Sensitivity: { sensitivity: Schema.NullOr(Schema.Finite) },
+	TalkKey: { code: Schema.String },
+})
+export type AudioSetting = typeof AudioSetting.Type
+
+/** What the call is sent for a change made in the audio settings. */
+export const settingMessage = (setting: AudioSetting) =>
+	Match.valueTags(setting, {
+		Input: ({ deviceId }) => VoiceCallMessage.PickedInput({ deviceId }),
+		Output: ({ deviceId }) => VoiceCallMessage.PickedOutput({ deviceId }),
+		Noise: ({ mode }) => VoiceCallMessage.PickedNoise({ mode }),
+		InputMode: ({ mode }) => VoiceCallMessage.PickedInputMode({ mode }),
+		Sensitivity: ({ sensitivity }) => VoiceCallMessage.ChangedSensitivity({ sensitivity }),
+		TalkKey: ({ code }) => VoiceCallMessage.PickedTalkKey({ code }),
+	})
 
 /** What a reader tells the call: which call's connection numbers it shows, if any. */
 export const VoiceCallReport = Schema.Struct({ statsFor: Schema.NullOr(Schema.Finite) })
@@ -166,6 +225,21 @@ export class SendVoiceControls extends Command.Service<SendVoiceControls>()("haz
 		Effect.succeed(({ controls }) =>
 			Effect.sync(() => {
 				for (const control of controls) publish({ _tag: "VoiceControl", control })
+				return Component.noop
+			}),
+		),
+	)
+}
+
+/** The mic's settings, kept for the next page (`settings.ts`). */
+export class SaveVoiceSettings extends Command.Service<SaveVoiceSettings>()("hazel/voice/SaveVoiceSettings", {
+	args: { settings: VoiceSettings },
+	success: Component.Noop,
+}) {
+	static readonly layer = this.toLayer(
+		Effect.succeed(({ settings }) =>
+			Effect.sync(() => {
+				saveVoiceSettings(settings)
 				return Component.noop
 			}),
 		),
@@ -255,6 +329,26 @@ const controlToast = (control: "mute" | "unmute") =>
 		Match.exhaustive,
 	)
 
+/** Krisp would not load or start: said once, calmly, with what runs in its place. */
+const NOISE_TOAST = {
+	title: "Krisp noise suppression couldn't start",
+	description: "Your browser's standard noise suppression is on instead.",
+}
+
+/** The gate would not run, by the mode it was for. */
+const inputToast = (mode: InputMode) =>
+	Match.value(mode).pipe(
+		Match.when("pushToTalk", () => ({
+			title: "Push to talk couldn't start",
+			description: "Your microphone is muted. Switch to voice activity to talk.",
+		})),
+		Match.when("voice", () => ({
+			title: "Input sensitivity couldn't start",
+			description: "Your microphone sends everything, as with automatic sensitivity.",
+		})),
+		Match.exhaustive,
+	)
+
 /** The call as a page outside it shows it; null without one. */
 export const glanceOf = (model: Pick<VoiceCallModel, "call">): VoiceCallGlance | null =>
 	model.call === null
@@ -292,9 +386,37 @@ const micControls = (model: VoiceCallModel): ReadonlyArray<VoiceControl> => {
 	return model.isDeafened ? [mic, deafen] : [deafen, mic]
 }
 
+/** When the open mic sends, as the session takes it. */
+const inputOf = (model: Pick<VoiceCallModel, "inputMode" | "sensitivity">): VoiceInput => ({
+	mode: model.inputMode,
+	sensitivity: model.sensitivity,
+})
+
+/** What is kept for the next page. */
+const settingsOf = (model: VoiceCallModel): VoiceSettings => ({
+	noise: model.noise,
+	inputMode: model.inputMode,
+	sensitivity: model.sensitivity,
+	talkKey: model.talkKey,
+})
+
+/**
+ * What cleans the mic on this call: the choice, or the browser's own while Krisp is chosen and not
+ * running. `canKrisp` is whether this browser runs it at all (the settings know before a call tries).
+ */
+export const noiseInUse = (
+	model: Pick<VoiceCallShared, "noise" | "noiseFallback">,
+	canKrisp: boolean,
+): NoiseMode =>
+	isKrisp(model.noise) && (model.noiseFallback !== null || !canKrisp) ? "standard" : model.noise
+
 /** Everything a session that connected (or is back after a reconnect) is told again. */
 const syncControls = (model: VoiceCallModel): ReadonlyArray<VoiceControl> => [
+	// The gate before the mic: a mic that opens now opens behind it.
+	VoiceControl.cases.SetInput.make({ input: inputOf(model) }),
+	VoiceControl.cases.SetTalking.make({ talking: model.isTalking }),
 	...micControls(model),
+	VoiceControl.cases.SetNoise.make({ mode: model.noise, retry: false }),
 	// Devices picked while joining or reconnecting reach the session once it runs.
 	VoiceControl.cases.SetInputDevice.make({ deviceId: model.inputId }),
 	VoiceControl.cases.SetOutputDevice.make({ deviceId: model.outputId }),
@@ -327,7 +449,7 @@ export type VoiceCallProps = typeof VoiceCallProps.Type
 /** The Commands the call issues: each settles into one of its Messages, or into nothing. */
 export type VoiceCallCommand = Command.Command<
 	VoiceCallMessage | Component.Noop,
-	FetchVoiceCredentials | SendVoiceControls | PlayVoiceCue | ShowToast
+	FetchVoiceCredentials | SendVoiceControls | PlayVoiceCue | SaveVoiceSettings | ShowToast
 >
 
 /** A Message's result: the next Model and the Commands to run. */
@@ -345,8 +467,18 @@ export const initialModel: VoiceCallModel = {
 	peerSettings: {},
 	inputId: null,
 	outputId: null,
+	noise: "krisp",
+	noiseFallback: null,
+	hasToldNoise: false,
+	inputMode: "voice",
+	sensitivity: null,
+	talkKey: "ControlRight",
+	isTalking: false,
 	statsFor: [],
 }
+
+/** The sensitivity a mic gets when automatic is turned off: above a quiet room, below a voice. */
+export const DEFAULT_SENSITIVITY = 0.4
 
 const none: ReadonlyArray<VoiceCallCommand> = []
 
@@ -377,6 +509,9 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 			model: {
 				...model,
 				sessions: next,
+				// A new call tries Krisp again, and starts with no key down.
+				noiseFallback: null,
+				isTalking: false,
 				call: {
 					session: next,
 					channelId: target.channelId,
@@ -397,9 +532,21 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 		}
 	}
 	const left = (...commands: ReadonlyArray<VoiceCallCommand>): Next => ({
-		model: { ...model, call: null, isStageOpen: false },
+		model: { ...model, call: null, isStageOpen: false, noiseFallback: null, isTalking: false },
 		commands,
 	})
+	/** `next`, a setting changed: kept for the next page, and the session is told `controls`. */
+	const configured = (next: VoiceCallModel, ...controls: ReadonlyArray<VoiceControl>): Next => ({
+		model: next,
+		commands: [...send(...controls), SaveVoiceSettings.make({ settings: settingsOf(next) })],
+	})
+	/** `next` with the key up once its mic is off: a muted mic is not talking. */
+	const quieted = (next: VoiceCallModel): VoiceCallModel =>
+		next.isTalking && isMicOff(next) ? { ...next, isTalking: false } : next
+	const talkControl = (next: VoiceCallModel): ReadonlyArray<VoiceControl> =>
+		next.isTalking === model.isTalking
+			? []
+			: [VoiceControl.cases.SetTalking.make({ talking: next.isTalking })]
 	const withPeerSetting = (peerId: string, setting: PeerSetting): Next => ({
 		model: { ...model, peerSettings: { ...model.peerSettings, [peerId]: setting } },
 		commands: send(VoiceControl.cases.SetPeerVolume.make({ peerId, volume: playedVolume(setting) })),
@@ -479,18 +626,47 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 					model: { ...model, call: { ...call, isAudioBlocked: isBlocked } },
 					commands: none,
 				}),
+				// The choice stays Krisp (the next call tries again); the settings show what runs. A
+				// browser that cannot run it is no news: the settings say so. A failure is said once.
+				NoiseUnavailable: ({ reason }): Next => {
+					const tells = reason === "failed" && !model.hasToldNoise
+					return {
+						model: { ...model, noiseFallback: reason, hasToldNoise: model.hasToldNoise || tells },
+						commands: tells
+							? [ShowToast.make({ toast: { intent: "info", ...NOISE_TOAST } })]
+							: none,
+					}
+				},
+				// Nothing holds the mic's sound back. Push to talk was muted by the session, so it is
+				// shown muted; voice activity sends everything, which is automatic sensitivity.
+				InputUnavailable: ({ isMuted }): Next => ({
+					model:
+						model.inputMode === "pushToTalk"
+							? {
+									...model,
+									isMuted: model.isDeafened ? model.isMuted : isMuted,
+									isTalking: false,
+								}
+							: { ...model, sensitivity: null },
+					commands: [
+						ShowToast.make({ toast: { intent: "error", ...inputToast(model.inputMode) } }),
+					],
+				}),
 			})
 		},
 		PressedMute: () => {
 			if (call?.phase !== "Connected") return unchanged
 			// Unmuting while deafened means "I want to talk": it ends the deafen too.
-			const next = model.isDeafened
-				? { ...model, isMuted: false, isDeafened: false }
-				: { ...model, isMuted: !model.isMuted }
+			const next = quieted(
+				model.isDeafened
+					? { ...model, isMuted: false, isDeafened: false }
+					: { ...model, isMuted: !model.isMuted },
+			)
 			return {
 				model: next,
 				// Just the mic, unless a deafen ends with it.
 				commands: send(
+					...talkControl(next),
 					...(model.isDeafened
 						? micControls(next)
 						: [VoiceControl.cases.SetMuted.make({ muted: isMicOff(next) })]),
@@ -499,10 +675,10 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 		},
 		PressedDeafen: () => {
 			if (call?.phase !== "Connected") return unchanged
-			const next = { ...model, isDeafened: !model.isDeafened }
+			const next = quieted({ ...model, isDeafened: !model.isDeafened })
 			return {
 				model: next,
-				commands: send(...micControls(next)),
+				commands: send(...talkControl(next), ...micControls(next)),
 			}
 		},
 		PressedLeave: () => (call === null ? unchanged : left(...cue("left"))),
@@ -527,6 +703,50 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 			model: { ...model, outputId: deviceId },
 			commands: send(VoiceControl.cases.SetOutputDevice.make({ deviceId })),
 		}),
+		// Picking Krisp again after it failed asks the session to try again.
+		PickedNoise: ({ mode }) =>
+			configured(
+				{ ...model, noise: mode, noiseFallback: null },
+				VoiceControl.cases.SetNoise.make({ mode, retry: true }),
+			),
+		PickedInputMode: ({ mode }) => {
+			if (mode === model.inputMode) return unchanged
+			// Another mode starts with no key down.
+			const next = { ...model, inputMode: mode, isTalking: false }
+			return configured(
+				next,
+				VoiceControl.cases.SetInput.make({ input: inputOf(next) }),
+				VoiceControl.cases.SetTalking.make({ talking: false }),
+			)
+		},
+		ChangedSensitivity: ({ sensitivity }) => {
+			const next = {
+				...model,
+				sensitivity: sensitivity === null ? null : Math.min(1, Math.max(0, sensitivity)),
+			}
+			return configured(next, VoiceControl.cases.SetInput.make({ input: inputOf(next) }))
+		},
+		// The old key may be down: with another key bound, its release would never be heard.
+		PickedTalkKey: ({ code }) => {
+			const next = { ...model, talkKey: code, isTalking: false }
+			return configured(next, ...talkControl(next))
+		},
+		// The key opens a mic that is on, in a call that is connected: muted is muted.
+		PressedTalk: () => {
+			if (call?.phase !== "Connected" || model.inputMode !== "pushToTalk") return unchanged
+			if (model.isTalking || isMicOff(model)) return unchanged
+			return {
+				model: { ...model, isTalking: true },
+				commands: send(VoiceControl.cases.SetTalking.make({ talking: true })),
+			}
+		},
+		ReleasedTalk: () =>
+			model.isTalking
+				? {
+						model: { ...model, isTalking: false },
+						commands: send(VoiceControl.cases.SetTalking.make({ talking: false })),
+					}
+				: unchanged,
 	})
 }
 
@@ -544,6 +764,12 @@ export const VoiceCall = Hazel.component({
 			peerSettings: model.peerSettings,
 			inputId: model.inputId,
 			outputId: model.outputId,
+			noise: model.noise,
+			noiseFallback: model.noiseFallback,
+			inputMode: model.inputMode,
+			sensitivity: model.sensitivity,
+			talkKey: model.talkKey,
+			isTalking: model.isTalking,
 		}),
 		schema: VoiceCallShared,
 		receives: [
@@ -556,6 +782,10 @@ export const VoiceCall = Hazel.component({
 			"ToggledPeerMute",
 			"PickedInput",
 			"PickedOutput",
+			"PickedNoise",
+			"PickedInputMode",
+			"ChangedSensitivity",
+			"PickedTalkKey",
 		],
 		collects: {
 			schema: VoiceCallReport,
@@ -570,7 +800,8 @@ export const VoiceCall = Hazel.component({
 	// A reload cannot bring a call back: its session is gone with the page.
 	restore: false,
 }).make({
-	init: () => initialModel,
+	// The mic's settings are this browser's, from the last page.
+	init: () => ({ ...initialModel, ...loadVoiceSettings() }),
 	update: ($, message) => {
 		const next = update($.model, message, $.props)
 		if (next.model === $.model && next.commands.length === 0) return $.model
@@ -590,8 +821,13 @@ export const VoiceCall = Hazel.component({
 			inputId: model.inputId,
 			outputId: model.outputId,
 			peerVolumes: peerVolumesOf(model),
+			noise: model.noise,
+			input: inputOf(model),
 		}
 		const announced = announcedChannelOf(call)
+		// The key is listened for only while it can open a mic: a connected call, in push to talk.
+		const talkKey = call?.phase === "Connected" && model.inputMode === "pushToTalk" ? model.talkKey : ""
+
 		return [
 			Subscription.make("joinRequests", [], () =>
 				eventsOf("AppRequest").pipe(
@@ -629,6 +865,17 @@ export const VoiceCall = Hazel.component({
 								),
 							),
 			),
+			Subscription.make("pushToTalk", [talkKey], ([key]) =>
+				key === ""
+					? Stream.empty
+					: talkSignals(key).pipe(
+							Stream.map((signal) =>
+								signal === "press"
+									? VoiceCallMessage.PressedTalk()
+									: VoiceCallMessage.ReleasedTalk(),
+							),
+						),
+			),
 			// Everyone's sidebar shows who is in this call (`announce.ts`): the server is told while
 			// this call is connected.
 			Subscription.make("announce", [announced ?? ""], () =>
@@ -651,6 +898,7 @@ export const voiceCallLayer = Layer.mergeAll(
 	VoiceAnnouncer.layer,
 	FetchVoiceCredentials.layer,
 	SendVoiceControls.layer,
+	SaveVoiceSettings.layer,
 	PlayVoiceCue.layer,
 	ReportVoicePresence.layer,
 )

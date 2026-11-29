@@ -1,6 +1,7 @@
 /**
  * What a voice call says and takes (`engine.ts`): the people in it, what the session reports
- * (`VoiceEvent`), and what the app asks of the running session over the bus (`VoiceControl`).
+ * (`VoiceEvent`), what the app asks of the running session over the bus (`VoiceControl`), and how the
+ * mic is cleaned and gated (`NoiseMode`, `VoiceInput`).
  * Schemas only, so the call component and its tests need no SDK.
  */
 import { Schema } from "effect"
@@ -66,6 +67,31 @@ export const VoiceStats = Schema.Struct({
 })
 export type VoiceStats = typeof VoiceStats.Type
 
+/**
+ * What cleans the mic's sound. `krisp` is LiveKit's Krisp filter; `krispVoices` its model that also
+ * takes out other people talking nearby (background voice cancellation); `standard` the browser's own
+ * WebRTC noise suppression; `off` none. Echo cancellation stays on with all four.
+ */
+export const NoiseMode = Schema.Literals(["krisp", "krispVoices", "standard", "off"])
+export type NoiseMode = typeof NoiseMode.Type
+
+export const isKrisp = (mode: NoiseMode) => mode === "krisp" || mode === "krispVoices"
+
+/** Why Krisp is not running: this browser cannot run it, or it would not load or start. */
+export const NoiseFallback = Schema.Literals(["unsupported", "failed"])
+export type NoiseFallback = typeof NoiseFallback.Type
+
+/** When the mic sends: whenever it hears enough (`voice`), or only while a key is held. */
+export const InputMode = Schema.Literals(["voice", "pushToTalk"])
+export type InputMode = typeof InputMode.Type
+
+/**
+ * How the open mic decides what to send (`gate.ts`). `sensitivity` is the level a sound must reach
+ * in `voice` mode, 0 to 1 on the meter's scale; null is automatic: everything is sent.
+ */
+export const VoiceInput = Schema.Struct({ mode: InputMode, sensitivity: Schema.NullOr(Schema.Finite) })
+export type VoiceInput = typeof VoiceInput.Type
+
 export const VoiceEvent = Schema.TaggedUnion({
 	/** Joined, or back after a reconnect: the people in the call. */
 	Connected: { peers: Schema.Array(VoicePeer) },
@@ -89,6 +115,13 @@ export const VoiceEvent = Schema.TaggedUnion({
 	},
 	/** The browser is holding the call's sound back until the next press or key, or no longer is. */
 	ChangedPlayback: { isBlocked: Schema.Boolean },
+	/** Krisp is chosen and is not running: the session has put the browser's noise suppression on. */
+	NoiseUnavailable: { reason: NoiseFallback },
+	/**
+	 * The gate could not be put in the mic's path, so nothing holds its sound back. A push-to-talk mic
+	 * must not be left open: the session muted it, and `isMuted` is the mic as the SDK has it.
+	 */
+	InputUnavailable: { isMuted: Schema.Boolean },
 })
 export type VoiceEvent = typeof VoiceEvent.Type
 
@@ -113,6 +146,14 @@ export const VoiceControl = Schema.TaggedUnion({
 	/** Null is the system default. */
 	SetInputDevice: { deviceId: Schema.NullOr(Schema.String) },
 	SetOutputDevice: { deviceId: Schema.NullOr(Schema.String) },
+	/**
+	 * What cleans the mic, on the running call. `retry` asks for Krisp again though it failed on this
+	 * call (the user picked it again); what a reconnected session is told again does not.
+	 */
+	SetNoise: { mode: NoiseMode, retry: Schema.Boolean },
+	SetInput: { input: VoiceInput },
+	/** The push-to-talk key is down, or up again. Nothing in `voice` mode. */
+	SetTalking: { talking: Schema.Boolean },
 })
 export type VoiceControl = typeof VoiceControl.Type
 
@@ -124,7 +165,19 @@ export interface VoiceStart {
 	readonly outputId: string | null
 	/** How loud each peer plays from their first sound, by peer id (0: silenced here); 1 without one. */
 	readonly peerVolumes: Readonly<Record<string, number>>
+	readonly noise: NoiseMode
+	/** A push-to-talk mic starts closed: no key is down yet. */
+	readonly input: VoiceInput
 }
+
+/** What this browser can do for the mic, which the settings offer or explain. */
+export const VoiceCapabilities = Schema.Struct({
+	/** Krisp runs here (not Safari before 17.4, nor a browser without audio worklets). */
+	krisp: Schema.Boolean,
+	/** There is a keyboard to hold a key on: not a phone or a tablet. */
+	pushToTalk: Schema.Boolean,
+})
+export type VoiceCapabilities = typeof VoiceCapabilities.Type
 
 export const VoiceDevice = Schema.Struct({ id: Schema.String, label: Schema.String })
 export type VoiceDevice = typeof VoiceDevice.Type

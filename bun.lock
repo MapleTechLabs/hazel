@@ -223,6 +223,7 @@
         "@hazel/shared-screens": "workspace:*",
         "@hazel/ui": "workspace:*",
         "@journeyapps/wa-sqlite": "^1.4.1",
+        "@livekit/krisp-noise-filter": "0.4.6",
         "@simplewebauthn/browser": "^14.0.0",
         "@tanstack/browser-db-sqlite-persistence": "1.0.0-rc.1.5",
         "@tanstack/db": "1.0.0-rc.1.5",
@@ -1028,6 +1029,8 @@
     "@levischuck/tiny-cbor": ["@levischuck/tiny-cbor@0.2.11", "", {}, "sha512-llBRm4dT4Z89aRsm6u2oEZ8tfwL/2l6BwpZ7JcyieouniDECM5AqNgr/y08zalEIvW3RSK4upYyybDcmjXqAow=="],
 
     "@linear/sdk": ["@linear/sdk@100.0.0", "", { "dependencies": { "@graphql-typed-document-node/core": "^3.2.0" } }, "sha512-7+n+Xqo6yYtexeDfaFnmT9j7bapkKyjB5cV63STuG8N1Wnjb9vyhpwOpn+t0VE3emGE7ZNEu2Rz1FHSWD84raw=="],
+
+    "@livekit/krisp-noise-filter": ["@livekit/krisp-noise-filter@0.4.6", "", { "dependencies": { "@livekit/mutex": "^1.1.1", "@livekit/protocol": "^1.50.4" }, "peerDependencies": { "livekit-client": "^2.18.7" } }, "sha512-NbmbeUff7m8rfQUP/VKpzqV/X0bgC+So5u1NFiPVrjkAUTvq9fS8E/WJTdpk8m2LkKkqO7CkmkfvAmNY8nZxUw=="],
 
     "@livekit/mutex": ["@livekit/mutex@1.1.1", "", {}, "sha512-EsshAucklmpuUAfkABPxJNhzj9v2sG7JuzFDL4ML1oJQSV14sqrpTYnsaOudMAw9yOaW53NU3QQTlUQoRs4czw=="],
 

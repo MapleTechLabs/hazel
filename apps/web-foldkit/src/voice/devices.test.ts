@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
-import { devicesOf, levelOf, micAccessOf } from "./devices"
+import { devicesOf, krispRunsOn, micAccessOf } from "./devices"
+import { levelOf } from "./gate"
 import { micProblemOf } from "./VoiceDevicePicker"
 
 describe("devicesOf", () => {
@@ -106,5 +107,36 @@ describe("levelOf", () => {
 
 	test("anything under the floor reads as nothing", () => {
 		expect(levelOf(tone(0.0001))).toBe(0)
+	})
+})
+
+describe("krispRunsOn", () => {
+	const safari = (version: string) =>
+		`Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Safari/605.1.15`
+
+	test("is Safari from 17.4 on, as the filter itself says", () => {
+		expect(krispRunsOn(safari("17.3"))).toBe(false)
+		expect(krispRunsOn(safari("16.6"))).toBe(false)
+		expect(krispRunsOn(safari("17.4"))).toBe(true)
+		expect(krispRunsOn(safari("18.1"))).toBe(true)
+	})
+
+	test("is every other browser, whose user agents also say Safari", () => {
+		expect(
+			krispRunsOn(
+				"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+			),
+		).toBe(true)
+		expect(krispRunsOn("Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0")).toBe(
+			true,
+		)
+	})
+
+	test("takes a WebKit browser that hides its version at its word: the session asks the filter", () => {
+		expect(
+			krispRunsOn(
+				"Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/120.0 Mobile/15E148 Safari/604.1",
+			),
+		).toBe(true)
 	})
 })

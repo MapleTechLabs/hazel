@@ -6,6 +6,7 @@
  */
 import type { IconName, TabTint, TextTone } from "@hazel/ui/vocabulary/options"
 import type { Hazel } from "@hazel/ui/vocabulary/index"
+import { detectPlatform } from "@hazel/shared-screens/lib/keybindings/key-combo"
 import { Match } from "effect"
 import type { VoiceQuality, VoiceStats } from "./protocol"
 import {
@@ -24,7 +25,8 @@ import {
 	rttRating,
 	worseOf,
 } from "./stats"
-import type { Call } from "./VoiceCall"
+import { talkKeyLabel } from "./talk-key"
+import type { AudioSetting, Call, VoiceCallShared } from "./VoiceCall"
 import { VoiceDevicePicker } from "./VoiceDevicePicker"
 
 /** The call's state in a word or two; `Sound is off` while the browser holds the call's sound back. */
@@ -76,6 +78,28 @@ export const signalOf = (call: Pick<Call, "phase" | "quality">): Signal =>
 /** A peer's volume as the slider says it: `120%`. */
 export const volumePercent = (volume: number) => Math.round(volume * 100)
 
+/**
+ * A push-to-talk mic, as the call's surfaces say it: null in voice activity, and while the mic is
+ * off (muted is muted, whatever the key does). `label` is the state in a few words: the key to hold,
+ * or that it is held.
+ */
+export interface Talk {
+	readonly isTalking: boolean
+	readonly label: string
+}
+
+export const talkOf = (
+	voice: Pick<VoiceCallShared, "inputMode" | "isTalking" | "talkKey" | "isMuted" | "isDeafened">,
+): Talk | null =>
+	voice.inputMode !== "pushToTalk" || voice.isMuted || voice.isDeafened
+		? null
+		: {
+				isTalking: voice.isTalking,
+				label: voice.isTalking
+					? "Talking"
+					: `Hold ${talkKeyLabel(voice.talkKey, detectPlatform())} to talk`,
+			}
+
 /** What the call's buttons report; each surface maps them to its own Messages. */
 export interface CallActions<Msg> {
 	readonly mute: Msg
@@ -92,24 +116,29 @@ interface CallButtonsInput<Msg> {
 	readonly on: CallActions<Msg>
 	/** The mic takes the focus when the dialog these buttons are in opens. */
 	readonly autoFocus?: boolean
+	/** Push to talk (`talkOf`): the mic's glyph is closed until the key is held. */
+	readonly talk?: Talk | null
 }
 
 /**
  * The mic and deafen toggles. Pressed means off, as their glyphs and names say, and off is drawn as
- * a loss (danger ink on its tint), so a muted mic is seen without reading the glyph.
+ * a loss (danger ink on its tint), so a muted mic is seen without reading the glyph. A push-to-talk
+ * mic that waits for its key has the closed glyph without the loss: it is not muted, and the button
+ * still mutes it.
  */
 export const toggleButtons = <Msg>(
 	h: Hazel.H<Msg>,
-	{ call, isMuted, isDeafened, size, on, autoFocus }: CallButtonsInput<Msg>,
+	{ call, isMuted, isDeafened, size, on, autoFocus, talk }: CallButtonsInput<Msg>,
 ) => {
 	const isConnected = call.phase === "Connected"
 	// Deafened, the mic is off too: its button shows that, and pressing it brings both back.
 	const isMicOff = isMuted || isDeafened
+	const isClosed = isMicOff || (talk != null && !talk.isTalking)
 	return [
 		h.button
 			.key("mute")
 			.label(isMicOff ? "Unmute" : "Mute")
-			.icon(isMicOff ? "microphone-off" : "microphone")
+			.icon(isClosed ? "microphone-off" : "microphone")
 			.iconOnly()
 			.toggle()
 			.selected(isMicOff)
@@ -156,20 +185,21 @@ export const leaveButton = <Msg>(
 
 interface DevicesPopoverInput<Msg> {
 	readonly isOpen: boolean
-	readonly inputId: string | null
-	readonly outputId: string | null
+	/** The call's settings, as its readers have them. */
+	readonly voice: VoiceCallShared
 	readonly size: "small" | "regular"
 	readonly onPress: Msg
 	readonly onDismiss: Msg
-	readonly onPickInput: (deviceId: string | null) => Msg
-	readonly onPickOutput: (deviceId: string | null) => Msg
+	readonly onChange: (setting: AudioSetting) => Msg
 }
 
-/** The gear and, under it while open, the microphone, its level and the speaker. */
+/** The gear and, under it while open, the call's audio settings (`VoiceDevicePicker.ts`). */
 export const devicesPopover = <Msg>(h: Hazel.H<Msg>, input: DevicesPopoverInput<Msg>) =>
 	h.popover
 		.key("devices")
 		.open(input.isOpen)
+		// One width: its hints change with each choice, and the panel must not move under the pointer.
+		.width("regular")
 		.anchor(
 			h.button
 				.key("devices")
@@ -187,10 +217,24 @@ export const devicesPopover = <Msg>(h: Hazel.H<Msg>, input: DevicesPopoverInput<
 			input.isOpen
 				? VoiceDevicePicker(h, {
 						key: "picker",
-						props: { inputId: input.inputId, outputId: input.outputId },
+						props: {
+							inputId: input.voice.inputId,
+							outputId: input.voice.outputId,
+							noise: input.voice.noise,
+							noiseFallback: input.voice.noiseFallback,
+							inputMode: input.voice.inputMode,
+							sensitivity: input.voice.sensitivity,
+							talkKey: input.voice.talkKey,
+							isTalking: input.voice.isTalking,
+						},
 						onEmit: {
-							PickedInput: ({ deviceId }) => input.onPickInput(deviceId),
-							PickedOutput: ({ deviceId }) => input.onPickOutput(deviceId),
+							PickedInput: ({ deviceId }) => input.onChange({ _tag: "Input", deviceId }),
+							PickedOutput: ({ deviceId }) => input.onChange({ _tag: "Output", deviceId }),
+							PickedNoise: ({ mode }) => input.onChange({ _tag: "Noise", mode }),
+							PickedInputMode: ({ mode }) => input.onChange({ _tag: "InputMode", mode }),
+							ChangedSensitivity: ({ sensitivity }) =>
+								input.onChange({ _tag: "Sensitivity", sensitivity }),
+							PickedTalkKey: ({ code }) => input.onChange({ _tag: "TalkKey", code }),
 							Closed: () => input.onDismiss,
 						},
 					})

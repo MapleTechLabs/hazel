@@ -5,7 +5,11 @@
  * `VoiceControl`, so no switch ever restarts the call.
  *
  * LiveKit's SDK is imported on the first join, so it does not weigh on the app's first download. It
- * runs with the browser's echo cancellation, noise suppression and gain control.
+ * runs with the browser's echo cancellation and gain control. Noise is Krisp's to remove where it
+ * runs (LiveKit's filter, downloaded when a call first wants it), with the browser's own noise
+ * suppression off so the two do not stack; without Krisp the browser's is on, or none at all
+ * (`NoiseMode`). Between the mic and the call sits the input stage (`input-stage.ts`): Krisp, then
+ * the gate that holds back what is too quiet, or everything until the push-to-talk key is down.
  *
  * Remote audio plays through plain media elements, one per track. Not Web Audio: Chrome's echo
  * cancellation only hears what elements play, so audio played through an `AudioContext` comes back
@@ -15,12 +19,19 @@
 import type { VoiceCredentials } from "@hazel/domain/rpc"
 import { Clock, Context, Effect, Fiber, Layer, Match, Option, Queue, Schema, Stream } from "effect"
 import { listen } from "../root/bus"
-import { AUDIO_PROCESSING, devices, inputLevels } from "./devices"
+import { AUDIO_PROCESSING, capabilities, devices, inputLevels } from "./devices"
+import { gateConfigOf } from "./gate"
+import type { InputStage } from "./input-stage"
 import {
+	isKrisp,
 	MAX_PEER_VOLUME,
+	type NoiseFallback,
+	type NoiseMode,
+	type VoiceCapabilities,
 	type VoiceControl,
 	type VoiceDevices,
 	type VoiceEvent,
+	type VoiceInput,
 	type VoicePeer,
 	VoiceQuality,
 	type VoiceStart,
@@ -30,11 +41,18 @@ import { namespaced, type StatsEntry, type StatsTotals, summarize } from "./stat
 /** What a joined room gives the session: its peers now, the switches, its stats, and leaving. */
 interface JoinedCall {
 	readonly peers: () => ReadonlyArray<VoicePeer>
-	readonly setMuted: (muted: boolean) => Promise<void>
+	/**
+	 * The mic's switch. True when the mic was left closed on purpose and the call was already told
+	 * why (`InputUnavailable`): that is no failed unmute to report again.
+	 */
+	readonly setMuted: (muted: boolean) => Promise<boolean>
 	readonly setDeafened: (deafened: boolean) => Promise<void>
 	readonly setPeerVolume: (peerId: string, volume: number) => void
 	readonly setInput: (deviceId: string | null) => Promise<void>
 	readonly setOutput: (deviceId: string | null) => Promise<void>
+	readonly setNoise: (mode: NoiseMode, retry: boolean) => Promise<void>
+	readonly setGate: (input: VoiceInput) => Promise<void>
+	readonly setTalking: (talking: boolean) => Promise<void>
 	/** Every entry of every peer connection's `getStats()`, ids kept apart per connection. */
 	readonly statsEntries: () => Promise<ReadonlyArray<StatsEntry>>
 	readonly leave: () => Promise<void>
@@ -44,6 +62,28 @@ type Emit = (event: VoiceEvent) => void
 
 /** How often a watched connection is read. */
 export const STATS_INTERVAL_MS = 2000
+
+/** How long Krisp may take to load its models and start, before the browser's own filter is used. */
+const KRISP_TIMEOUT_MS = 15_000
+
+/** Krisp does not run in this browser, as against one it would not load or start in. */
+class KrispUnsupported extends Error {}
+
+/** `work`, given up on after `ms`. What it was doing goes on: its owner cancels it. */
+const within = <A>(work: Promise<A>, ms: number): Promise<A> =>
+	new Promise((resolve, reject) => {
+		const timer = setTimeout(() => reject(new Error("Timed out.")), ms)
+		work.then(
+			(value) => {
+				clearTimeout(timer)
+				resolve(value)
+			},
+			(cause: unknown) => {
+				clearTimeout(timer)
+				reject(cause)
+			},
+		)
+	})
 
 const clampVolume = (volume: number) => Math.min(MAX_PEER_VOLUME, Math.max(0, volume))
 
@@ -96,13 +136,25 @@ const joinRoom = async (
 	emit: Emit,
 	signal: AbortSignal,
 ): Promise<JoinedCall> => {
-	const { ConnectionState, RemoteAudioTrack, Room, RoomEvent } = await import("livekit-client")
+	const {
+		ConnectionState,
+		createLocalAudioTrack,
+		LocalAudioTrack,
+		RemoteAudioTrack,
+		Room,
+		RoomEvent,
+		Track,
+	} = await import("livekit-client")
 	signal.throwIfAborted()
 	const room = new Room({
 		adaptiveStream: true,
 		dynacast: true,
 		// An undefined device is the system's, as leaving the key out is.
-		audioCaptureDefaults: { ...AUDIO_PROCESSING, deviceId: start.inputId ?? undefined },
+		audioCaptureDefaults: {
+			...AUDIO_PROCESSING,
+			noiseSuppression: start.noise !== "off",
+			deviceId: start.inputId ?? undefined,
+		},
 		audioOutput: { deviceId: start.outputId ?? undefined },
 		// Elements, not Web Audio: echo cancellation only hears what elements play (see the top).
 		webAudioMix: false,
@@ -214,6 +266,180 @@ const joinRoom = async (
 			if (joined) emit({ _tag: "Ended", reason: String(reason ?? "disconnected") })
 		})
 
+	// THE MIC
+
+	type Mic = InstanceType<typeof LocalAudioTrack>
+	let noise = start.noise
+	let input = start.input
+	// A push-to-talk mic starts closed: no key is down yet.
+	let talking = false
+	let micDeviceId = start.inputId
+	/** Why Krisp is not tried again on this call; null while it has not failed. */
+	let krispDown: NoiseFallback | null = null
+	let stage: InputStage | null = null
+	let installing: Promise<InputStage | null> | null = null
+	/** A mic that is open and not published yet, for a call left in between. */
+	let opening: Mic | null = null
+
+	const micTrack = () => {
+		const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track
+		return track instanceof LocalAudioTrack ? track : undefined
+	}
+	const gateNow = () => gateConfigOf(input, talking)
+
+	/**
+	 * The input stage in `track`'s path, put there if it is not. Once in, it stays for the track's
+	 * life: with nothing to do it passes the mic through. Null when the browser will not run it.
+	 */
+	const ensureStage = (track: Mic): Promise<InputStage | null> => {
+		if (stage !== null && track.getProcessor() === stage) return Promise.resolve(stage)
+		installing ??= (async () => {
+			try {
+				const { InputStage: Stage } = await import("./input-stage")
+				const next = new Stage(gateNow())
+				await track.setProcessor(next)
+				// As the key and the settings are now, not as they were when it started loading.
+				next.setGate(gateNow())
+				stage = next
+				return next
+			} catch {
+				stage = null
+				return null
+			} finally {
+				installing = null
+			}
+		})()
+		return installing
+	}
+
+	/**
+	 * The gate as the settings and the key want it; true while the mic may be open. A gate the
+	 * browser will not run holds nothing back: voice activity then sends everything, and a
+	 * push-to-talk mic is muted, because it must never be open with no key down. The call is told.
+	 */
+	const applyGate = async (): Promise<boolean> => {
+		const track = micTrack()
+		if (track === undefined) return true
+		if (stage !== null && track.getProcessor() === stage) {
+			stage.setGate(gateNow())
+			return true
+		}
+		if (gateNow().kind === "open") return true
+		const installed = await ensureStage(track)
+		if (installed !== null) return true
+		const mustClose = input.mode === "pushToTalk"
+		if (mustClose) await room.localParticipant.setMicrophoneEnabled(false).catch(() => undefined)
+		// Voice activity goes on without its gate, as the call now shows it.
+		else input = { ...input, sensitivity: null }
+		emit({ _tag: "InputUnavailable", isMuted: !room.localParticipant.isMicrophoneEnabled })
+		changed()
+		return !mustClose
+	}
+
+	/**
+	 * The browser's own noise suppression on the mic's capture, `on` or off (its voice isolation
+	 * with it, where a browser has one). Changed on the live capture where the browser does that.
+	 * Chromium does not: the setting reads back unchanged, and the mic is then opened again with it,
+	 * which the stage follows (`InputStage.restart`). Echo cancellation and gain control stay on.
+	 */
+	const setCaptureNoise = async (track: Mic, on: boolean) => {
+		const processing = {
+			echoCancellation: true,
+			autoGainControl: true,
+			noiseSuppression: on,
+			voiceIsolation: on,
+		}
+		await track.applyConstraints(processing).catch(() => undefined)
+		const settings = track.getSourceTrackSettings()
+		// A browser that does not report the setting is taken at its word.
+		if (settings.noiseSuppression === undefined || settings.noiseSuppression === on) return
+		await track.restartTrack({ ...processing, deviceId: settings.deviceId })
+	}
+
+	/** Krisp before the gate, or out of the path; rejects when it will not run. */
+	const setKrisp = async (track: Mic, mode: "krisp" | "krispVoices") => {
+		const { isKrispNoiseFilterSupported, KrispNoiseFilter } = await import("@livekit/krisp-noise-filter")
+		if (!isKrispNoiseFilterSupported()) throw new KrispUnsupported()
+		const installed = await ensureStage(track)
+		if (installed === null) throw new Error("The mic's input stage did not start.")
+		if (installed.noise === mode) return
+		const voices = mode === "krispVoices"
+		await within(
+			installed.setNoise({ make: () => KrispNoiseFilter({ useBVC: voices }), voices }),
+			KRISP_TIMEOUT_MS,
+		)
+	}
+
+	const cleanNoise = async () => {
+		const track = micTrack()
+		if (track === undefined) return
+		const krisp = isKrisp(noise) && krispDown === null ? noise : null
+		try {
+			if (krisp !== null) {
+				await setKrisp(track, krisp)
+				// Krisp asks the browser to turn its own off as it starts, which not every browser
+				// does on a live capture: this makes sure of it, so the two do not stack, and a mic
+				// opened again later (another device) stays without it.
+				return await setCaptureNoise(track, false)
+			}
+		} catch (cause) {
+			// The mic was closed, or the call left, while it loaded: nothing failed.
+			if (micTrack() !== track) return
+			krispDown = cause instanceof KrispUnsupported ? "unsupported" : "failed"
+			emit({ _tag: "NoiseUnavailable", reason: krispDown })
+		}
+		// Without Krisp (not chosen, or not running): out of the path, and the browser's own on,
+		// unless the user wants none.
+		await stage?.setNoise(null).catch(() => undefined)
+		await setCaptureNoise(track, noise !== "off").catch(() => undefined)
+	}
+	/** One change of filter at a time: a second choice waits for the first to land. */
+	let noiseJobs: Promise<void> = Promise.resolve()
+	const applyNoise = (): Promise<void> => {
+		const run = () => cleanNoise().catch(() => undefined)
+		noiseJobs = noiseJobs.then(run, run)
+		return noiseJobs
+	}
+
+	/**
+	 * The mic, open and sending. The first time, it is captured and published here, not by the SDK's
+	 * switch: a gated mic (a sensitivity, push to talk) is published muted and unmuted once the gate
+	 * is in its path, so not a sound leaves before it. Krisp follows on its own: its models take a
+	 * moment, and until it runs the browser's noise suppression does. False when the mic was left
+	 * closed: push to talk with no gate to hold it (`applyGate` said so).
+	 */
+	const openMic = async (): Promise<boolean> => {
+		if (micTrack() === undefined) {
+			// The browser's own noise suppression until Krisp runs, unless the user wants none.
+			const track = await createLocalAudioTrack({
+				...AUDIO_PROCESSING,
+				noiseSuppression: noise !== "off",
+				voiceIsolation: noise !== "off",
+				deviceId: micDeviceId ?? undefined,
+			})
+			opening = track
+			const isGated = gateNow().kind !== "open"
+			try {
+				// The call was left while the browser asked for the mic.
+				signal.throwIfAborted()
+				if (isGated) await track.mute()
+				await room.localParticipant.publishTrack(track, { source: Track.Source.Microphone })
+			} catch (cause) {
+				track.stop()
+				throw cause
+			} finally {
+				opening = null
+			}
+			const mayOpen = !isGated || (await applyGate())
+			void applyNoise()
+			if (!isGated || !mayOpen) return mayOpen
+		}
+		// A mic published earlier opens behind its gate too, or not at all.
+		else if (!(await applyGate())) return false
+		await room.localParticipant.setMicrophoneEnabled(true)
+		return true
+	}
+
 	const dispose = async () => {
 		joined = false
 		// Before the disconnect: a room that is leaving is not sound being held back.
@@ -225,6 +451,8 @@ const joinRoom = async (
 			// A mic that opened after the room was left (its prompt answered late) is closed too.
 			for (const publication of room.localParticipant.trackPublications.values())
 				publication.track?.stop()
+			opening?.stop()
+			stage = null
 			for (const element of players) element.remove()
 			players.clear()
 		}
@@ -244,6 +472,8 @@ const joinRoom = async (
 				() => false,
 			))
 		if (!isSet) await room.switchActiveDevice(kind, "default", false)
+		// A mic that is not open yet is opened on this one.
+		if (kind === "audioinput") micDeviceId = isSet ? deviceId : null
 	}
 
 	// A join given up on (it timed out, or the call was left) leaves the room at once, whatever it
@@ -256,7 +486,7 @@ const joinRoom = async (
 		// And it stops at each step: before the mic opens, and before any sound.
 		signal.throwIfAborted()
 		// A muted join never opens the mic: the first unmute asks for it.
-		if (!start.muted) await room.localParticipant.setMicrophoneEnabled(true)
+		if (!start.muted) await openMic()
 		signal.throwIfAborted()
 		// The join came from a click, so the browser normally lets audio start now. Where it does
 		// not, the call is joined all the same, and `watchPlayback` starts the sound later.
@@ -277,8 +507,10 @@ const joinRoom = async (
 	return {
 		peers,
 		setMuted: async (muted) => {
-			await room.localParticipant.setMicrophoneEnabled(!muted)
+			if (muted) await room.localParticipant.setMicrophoneEnabled(false)
+			const isHeldClosed = !muted && !(await openMic())
 			changed()
+			return isHeldClosed
 		},
 		setDeafened: async (next) => {
 			deafened = next
@@ -292,6 +524,22 @@ const joinRoom = async (
 		},
 		setInput: (deviceId) => useDevice("audioinput", deviceId),
 		setOutput: (deviceId) => useDevice("audiooutput", deviceId),
+		setNoise: (mode, retry) => {
+			// Krisp chosen again is tried again; what a reconnect repeats is not.
+			if (retry) krispDown = null
+			noise = mode
+			return applyNoise()
+		},
+		setGate: async (next) => {
+			input = next
+			// Another mode starts with no key down.
+			if (next.mode !== "pushToTalk") talking = false
+			await applyGate()
+		},
+		setTalking: async (next) => {
+			talking = next
+			await applyGate()
+		},
 		statsEntries: async () => {
 			const transports = room.engine.pcManager
 			return entriesOf(
@@ -439,7 +687,7 @@ const session = (
 			const setMuted = (muted: boolean) =>
 				Effect.promise(async () => {
 					const isDone = await call.setMuted(muted).then(
-						() => isMicOff() === muted,
+						(isExplained) => isExplained || isMicOff() === muted,
 						() => false,
 					)
 					if (isDone) return
@@ -467,6 +715,11 @@ const session = (
 					SetSampling: ({ enabled }) => setSampling(enabled),
 					SetInputDevice: ({ deviceId }) => quietly(() => call.setInput(deviceId)),
 					SetOutputDevice: ({ deviceId }) => quietly(() => call.setOutput(deviceId)),
+					// Not waited for: Krisp's models take a moment, and the key must not wait on them.
+					SetNoise: ({ mode, retry }) =>
+						Effect.sync(() => void call.setNoise(mode, retry).catch(() => undefined)),
+					SetInput: ({ input }) => quietly(() => call.setGate(input)),
+					SetTalking: ({ talking }) => quietly(() => call.setTalking(talking)),
 				})
 			yield* Stream.fromQueue(controls).pipe(Stream.runForEach(apply), Effect.forkScoped)
 
@@ -476,7 +729,7 @@ const session = (
 
 /**
  * Everything the call's components take from the machine: the call itself, the devices plugged in,
- * and a microphone's level. A service, so a test or a fixture page runs the same components on a
+ * a microphone's level, and what this browser can do for the mic. A service, so a test or a fixture page runs the same components on a
  * call that is scripted.
  */
 export class VoiceEngine extends Context.Service<
@@ -490,9 +743,11 @@ export class VoiceEngine extends Context.Service<
 		readonly devices: Stream.Stream<VoiceDevices>
 		/** Microphone `deviceId`'s level (null: the system's), 0 to 1, while the stream runs. */
 		readonly inputLevels: (deviceId: string | null) => Stream.Stream<number>
+		/** Whether Krisp runs here, and whether there is a key to hold. */
+		readonly capabilities: Effect.Effect<VoiceCapabilities>
 	}
 >()("hazel/voice/VoiceEngine", {
-	make: Effect.succeed({ session, devices, inputLevels }),
+	make: Effect.succeed({ session, devices, inputLevels, capabilities }),
 }) {
 	static readonly layer = Layer.effect(this, this.make)
 }

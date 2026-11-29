@@ -5,15 +5,19 @@ import type { VoiceCredentials } from "@hazel/domain/rpc"
 import { ShowToast } from "@hazel/shared-screens/app/requests"
 import { ChannelId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
-import { Command, given, message, story } from "../test/story"
+import { Command, given, message, model as inspect, story } from "../test/story"
 import type { VoiceControl, VoiceEvent, VoicePeer, VoiceStats } from "./protocol"
+import type { VoiceSettings } from "./settings"
 import {
 	failureToast,
 	FetchVoiceCredentials,
 	glanceOf,
 	initialModel,
+	noiseInUse,
 	PlayVoiceCue,
+	SaveVoiceSettings,
 	SendVoiceControls,
+	settingMessage,
 	settingOf,
 	update,
 	VoiceCallMessage as M,
@@ -40,6 +44,9 @@ interface Issued {
 type Definition = Parameters<typeof UiCommand.nameOf>[0]
 const issued = (...commands: ReadonlyArray<Issued>): Step => Command.expectExact(...commands)
 const quiet: Step = Command.expectNone()
+/** A look at the Model between two steps. */
+const model_ = (check: (model: VoiceCallModel) => void): Step =>
+	inspect<VoiceCallModel, VoiceCallMessage>(check)
 const answered = (definition: Definition, result: VoiceCallMessage): Step =>
 	Command.resolve(definition, result)
 const done = (definition: Definition): Step => Command.complete(definition)
@@ -80,10 +87,19 @@ const controls = (...asked: ReadonlyArray<VoiceControl>) => SendVoiceControls.ma
 const cue = (name: Parameters<typeof PlayVoiceCue.make>[0]["cue"]) =>
 	PlayVoiceCue.make({ cue: name, volume: props.soundVolume })
 
+/** The gate as a fresh call sets it (voice activity, automatic: open), and Krisp, not asked for again. */
+const GATE: ReadonlyArray<VoiceControl> = [
+	{ _tag: "SetInput", input: { mode: "voice", sensitivity: null } },
+	{ _tag: "SetTalking", talking: false },
+]
+const NOISE: VoiceControl = { _tag: "SetNoise", mode: "krisp", retry: false }
+
 /** What a fresh call tells the session once it connects: nothing off, nothing watched. */
 const SYNCED: ReadonlyArray<VoiceControl> = [
+	...GATE,
 	{ _tag: "SetDeafened", deafened: false },
 	{ _tag: "SetMuted", muted: false },
+	NOISE,
 	{ _tag: "SetInputDevice", deviceId: null },
 	{ _tag: "SetOutputDevice", deviceId: null },
 	{ _tag: "SetSampling", enabled: false },
@@ -206,8 +222,10 @@ describe("joining another channel's call", () => {
 			event(2, { _tag: "Connected", peers: [{ ...ada, isMuted: true }] }),
 			issued(
 				controls(
+					...GATE,
 					{ _tag: "SetDeafened", deafened: false },
 					{ _tag: "SetMuted", muted: true },
+					NOISE,
 					{ _tag: "SetInputDevice", deviceId: null },
 					{ _tag: "SetOutputDevice", deviceId: null },
 					{ _tag: "SetPeerVolume", peerId: "grace", volume: 0.5 },
@@ -300,8 +318,10 @@ describe("the mic and deafen", () => {
 			event(1, { _tag: "Reconnecting" }),
 			event(1, { _tag: "Connected", peers: [ada] }),
 			sent(
+				...GATE,
 				{ _tag: "SetMuted", muted: true },
 				{ _tag: "SetDeafened", deafened: true },
+				NOISE,
 				{ _tag: "SetInputDevice", deviceId: null },
 				{ _tag: "SetOutputDevice", deviceId: null },
 				{ _tag: "SetSampling", enabled: false },
@@ -480,8 +500,10 @@ describe("devices", () => {
 			on(M.ReceivedEvent({ session: 1, event: { _tag: "Connected", peers: [ada, grace] } })),
 			issued(
 				controls(
+					...GATE,
 					{ _tag: "SetDeafened", deafened: false },
 					{ _tag: "SetMuted", muted: false },
+					NOISE,
 					{ _tag: "SetInputDevice", deviceId: "mic-2" },
 					{ _tag: "SetOutputDevice", deviceId: null },
 					{ _tag: "SetSampling", enabled: false },
@@ -489,6 +511,334 @@ describe("devices", () => {
 				cue("joined"),
 			),
 		])
+	})
+})
+
+/** The settings as a fresh call has them, with `changed` on top: what is kept for the next page. */
+const saved = (changed: Partial<VoiceSettings> = {}) =>
+	SaveVoiceSettings.make({
+		settings: {
+			noise: initialModel.noise,
+			inputMode: initialModel.inputMode,
+			sensitivity: initialModel.sensitivity,
+			talkKey: initialModel.talkKey,
+			...changed,
+		},
+	})
+const kept = done(SaveVoiceSettings)
+
+describe("noise suppression", () => {
+	test("a session starts with the choice, and a pick reaches the running one and is kept", () => {
+		const model = run([
+			...connected,
+			on(M.PickedNoise({ mode: "krispVoices" })),
+			// Asked for by the user: tried even if it failed before on this call.
+			issued(
+				controls({ _tag: "SetNoise", mode: "krispVoices", retry: true }),
+				saved({ noise: "krispVoices" }),
+			),
+			heard,
+			kept,
+			on(M.PickedNoise({ mode: "off" })),
+			issued(controls({ _tag: "SetNoise", mode: "off", retry: true }), saved({ noise: "off" })),
+		])
+		expect(model.noise).toBe("off")
+	})
+
+	test("a pick made outside a connected call is kept, and reaches the next session", () => {
+		run([
+			given(initialModel),
+			on(M.PickedNoise({ mode: "standard" })),
+			issued(saved({ noise: "standard" })),
+			kept,
+			...joining,
+			answered(FetchVoiceCredentials, M.SucceededCredentials({ session: 1, credentials })),
+			event(1, { _tag: "Connected", peers: [ada] }),
+			issued(
+				controls(
+					...GATE,
+					{ _tag: "SetDeafened", deafened: false },
+					{ _tag: "SetMuted", muted: false },
+					{ _tag: "SetNoise", mode: "standard", retry: false },
+					{ _tag: "SetInputDevice", deviceId: null },
+					{ _tag: "SetOutputDevice", deviceId: null },
+					{ _tag: "SetSampling", enabled: false },
+				),
+				cue("joined"),
+			),
+		])
+	})
+
+	test("Krisp that would not start is said once, and the choice stays Krisp", () => {
+		const failed: ReadonlyArray<Step> = [
+			...connected,
+			event(1, { _tag: "NoiseUnavailable", reason: "failed" }),
+			issued(
+				ShowToast.make({
+					toast: {
+						intent: "info",
+						title: "Krisp noise suppression couldn't start",
+						description: "Your browser's standard noise suppression is on instead.",
+					},
+				}),
+			),
+			done(ShowToast),
+		]
+		const model = run(failed)
+		// The next call tries Krisp again; this one runs the browser's own.
+		expect(model).toMatchObject({ noise: "krisp", noiseFallback: "failed", hasToldNoise: true })
+		expect(noiseInUse(model, true)).toBe("standard")
+
+		// Another call where it fails says nothing more: the settings show it.
+		const again = run([
+			...failed,
+			on(M.RequestedJoin({ channelId: otherChannelId, name: "design" })),
+			issued(FetchVoiceCredentials.make({ session: 2, channelId: otherChannelId })),
+			model_((joined) => expect(joined.noiseFallback).toBeNull()),
+			answered(FetchVoiceCredentials, M.SucceededCredentials({ session: 2, credentials })),
+			event(2, { _tag: "NoiseUnavailable", reason: "failed" }),
+			quiet,
+		])
+		expect(again.noiseFallback).toBe("failed")
+	})
+
+	test("a browser that cannot run Krisp is no news: nothing is said", () => {
+		const model = run([
+			...connected,
+			event(1, { _tag: "NoiseUnavailable", reason: "unsupported" }),
+			quiet,
+		])
+		expect(model).toMatchObject({ noiseFallback: "unsupported", hasToldNoise: false })
+	})
+
+	test("picking Krisp again after it failed asks the session to try again", () => {
+		const model = run([
+			...connected,
+			event(1, { _tag: "NoiseUnavailable", reason: "failed" }),
+			done(ShowToast),
+			on(M.PickedNoise({ mode: "krisp" })),
+			issued(controls({ _tag: "SetNoise", mode: "krisp", retry: true }), saved()),
+		])
+		expect(model.noiseFallback).toBeNull()
+	})
+
+	test("what runs is the choice, or Standard while Krisp is chosen and cannot run", () => {
+		expect(noiseInUse({ noise: "krisp", noiseFallback: null }, true)).toBe("krisp")
+		expect(noiseInUse({ noise: "krispVoices", noiseFallback: null }, false)).toBe("standard")
+		expect(noiseInUse({ noise: "krisp", noiseFallback: "failed" }, true)).toBe("standard")
+		// Off and Standard are never replaced.
+		expect(noiseInUse({ noise: "off", noiseFallback: "failed" }, false)).toBe("off")
+		expect(noiseInUse({ noise: "standard", noiseFallback: null }, false)).toBe("standard")
+	})
+})
+
+describe("input sensitivity", () => {
+	test("a sensitivity gates the running session's mic and is kept; automatic opens it again", () => {
+		const model = run([
+			...connected,
+			on(M.ChangedSensitivity({ sensitivity: 0.4 })),
+			issued(
+				controls({ _tag: "SetInput", input: { mode: "voice", sensitivity: 0.4 } }),
+				saved({ sensitivity: 0.4 }),
+			),
+			heard,
+			kept,
+			on(M.ChangedSensitivity({ sensitivity: null })),
+			issued(controls({ _tag: "SetInput", input: { mode: "voice", sensitivity: null } }), saved()),
+		])
+		expect(model.sensitivity).toBeNull()
+	})
+
+	test("stays on the meter's scale", () => {
+		expect(run([...connected, on(M.ChangedSensitivity({ sensitivity: 4 }))]).sensitivity).toBe(1)
+		expect(run([...connected, on(M.ChangedSensitivity({ sensitivity: -1 }))]).sensitivity).toBe(0)
+	})
+
+	test("a gate the browser will not run is automatic again, and says so", () => {
+		const model = run([
+			...connected,
+			on(M.ChangedSensitivity({ sensitivity: 0.4 })),
+			heard,
+			kept,
+			event(1, { _tag: "InputUnavailable", isMuted: false }),
+			issued(
+				ShowToast.make({
+					toast: {
+						intent: "error",
+						title: "Input sensitivity couldn't start",
+						description: "Your microphone sends everything, as with automatic sensitivity.",
+					},
+				}),
+			),
+		])
+		expect(model).toMatchObject({ sensitivity: null, isMuted: false })
+	})
+})
+
+describe("push to talk", () => {
+	/** In a connected call with push to talk on: the session's gate waits for the key. */
+	const armed: ReadonlyArray<Step> = [
+		...connected,
+		on(M.PickedInputMode({ mode: "pushToTalk" })),
+		issued(
+			controls(
+				{ _tag: "SetInput", input: { mode: "pushToTalk", sensitivity: null } },
+				{ _tag: "SetTalking", talking: false },
+			),
+			saved({ inputMode: "pushToTalk" }),
+		),
+		heard,
+		kept,
+	]
+	const press = [on(M.PressedTalk()), sent({ _tag: "SetTalking", talking: true }), heard]
+
+	test("the key opens the mic while it is held, and closes it when it is let go", () => {
+		expect(run([...armed, ...press]).isTalking).toBe(true)
+		const model = run([
+			...armed,
+			...press,
+			on(M.ReleasedTalk()),
+			sent({ _tag: "SetTalking", talking: false }),
+		])
+		expect(model).toMatchObject({ isTalking: false, isMuted: false })
+	})
+
+	test("a key already held, or let go twice (the window lost the focus too), asks nothing more", () => {
+		run([
+			...armed,
+			...press,
+			on(M.PressedTalk()),
+			quiet,
+			on(M.ReleasedTalk()),
+			heard,
+			on(M.ReleasedTalk()),
+			quiet,
+		])
+	})
+
+	test("does nothing in voice activity, or before the call has connected", () => {
+		expect(run([...connected, on(M.PressedTalk()), quiet]).isTalking).toBe(false)
+		expect(
+			run([
+				given<VoiceCallModel, VoiceCallMessage>({ ...initialModel, inputMode: "pushToTalk" }),
+				...joining,
+				on(M.PressedTalk()),
+				issued(FetchVoiceCredentials.make({ session: 1, channelId })),
+			]).isTalking,
+		).toBe(false)
+	})
+
+	test("muted is muted: the key does not open a mic that is off", () => {
+		const muted = [...armed, on(M.PressedMute()), sent({ _tag: "SetMuted", muted: true }), heard]
+		expect(run([...muted, on(M.PressedTalk()), quiet]).isTalking).toBe(false)
+	})
+
+	test("muting or deafening while the key is held lets it go", () => {
+		const muted = run([
+			...armed,
+			...press,
+			on(M.PressedMute()),
+			sent({ _tag: "SetTalking", talking: false }, { _tag: "SetMuted", muted: true }),
+		])
+		expect(muted).toMatchObject({ isTalking: false, isMuted: true })
+		const deafened = run([
+			...armed,
+			...press,
+			on(M.PressedDeafen()),
+			sent(
+				{ _tag: "SetTalking", talking: false },
+				{ _tag: "SetMuted", muted: true },
+				{ _tag: "SetDeafened", deafened: true },
+			),
+		])
+		expect(deafened).toMatchObject({ isTalking: false, isDeafened: true })
+	})
+
+	test("back to voice activity, or onto another key, lets a held key go", () => {
+		const voice = run([
+			...armed,
+			...press,
+			on(M.PickedInputMode({ mode: "voice" })),
+			issued(
+				controls(
+					{ _tag: "SetInput", input: { mode: "voice", sensitivity: null } },
+					{ _tag: "SetTalking", talking: false },
+				),
+				saved(),
+			),
+		])
+		expect(voice).toMatchObject({ inputMode: "voice", isTalking: false })
+		const rebound = run([
+			...armed,
+			...press,
+			on(M.PickedTalkKey({ code: "Backquote" })),
+			issued(
+				controls({ _tag: "SetTalking", talking: false }),
+				saved({ inputMode: "pushToTalk", talkKey: "Backquote" }),
+			),
+		])
+		expect(rebound).toMatchObject({ talkKey: "Backquote", isTalking: false })
+	})
+
+	test("a session starts and comes back with the gate before the mic, so it opens behind it", () => {
+		run([
+			...armed,
+			...press,
+			event(1, { _tag: "Reconnecting" }),
+			event(1, { _tag: "Connected", peers: [ada] }),
+			sent(
+				{ _tag: "SetInput", input: { mode: "pushToTalk", sensitivity: null } },
+				{ _tag: "SetTalking", talking: true },
+				{ _tag: "SetDeafened", deafened: false },
+				{ _tag: "SetMuted", muted: false },
+				NOISE,
+				{ _tag: "SetInputDevice", deviceId: null },
+				{ _tag: "SetOutputDevice", deviceId: null },
+				{ _tag: "SetSampling", enabled: false },
+			),
+		])
+	})
+
+	test("leaving, or joining another call, lets the key go: the next call starts closed", () => {
+		expect(run([...armed, ...press, on(M.PressedLeave())]).isTalking).toBe(false)
+		expect(
+			run([...armed, ...press, on(M.RequestedJoin({ channelId: otherChannelId, name: "design" }))])
+				.isTalking,
+		).toBe(false)
+	})
+
+	test("a gate the browser will not run leaves the mic muted, not open, and says so", () => {
+		const model = run([
+			...armed,
+			event(1, { _tag: "InputUnavailable", isMuted: true }),
+			issued(
+				ShowToast.make({
+					toast: {
+						intent: "error",
+						title: "Push to talk couldn't start",
+						description: "Your microphone is muted. Switch to voice activity to talk.",
+					},
+				}),
+			),
+		])
+		expect(model).toMatchObject({ inputMode: "pushToTalk", isMuted: true, isTalking: false })
+	})
+})
+
+describe("the audio settings' changes", () => {
+	test("each becomes the call's own message", () => {
+		expect(settingMessage({ _tag: "Input", deviceId: "mic-2" })).toEqual(
+			M.PickedInput({ deviceId: "mic-2" }),
+		)
+		expect(settingMessage({ _tag: "Output", deviceId: null })).toEqual(M.PickedOutput({ deviceId: null }))
+		expect(settingMessage({ _tag: "Noise", mode: "off" })).toEqual(M.PickedNoise({ mode: "off" }))
+		expect(settingMessage({ _tag: "InputMode", mode: "pushToTalk" })).toEqual(
+			M.PickedInputMode({ mode: "pushToTalk" }),
+		)
+		expect(settingMessage({ _tag: "Sensitivity", sensitivity: 0.3 })).toEqual(
+			M.ChangedSensitivity({ sensitivity: 0.3 }),
+		)
+		expect(settingMessage({ _tag: "TalkKey", code: "F8" })).toEqual(M.PickedTalkKey({ code: "F8" }))
 	})
 })
 

@@ -12,6 +12,7 @@ import { Html } from "@effect/ui/html"
 import { AppRequest, ShowToast } from "@hazel/shared-screens/app/requests"
 import { VoiceCallGlance, VoicePresence } from "@hazel/shared-screens/app/voice"
 import { liveCallLabel, startCallHint } from "@hazel/shared-screens/chat/header/ChannelHeader"
+import { detectPlatform } from "@hazel/shared-screens/lib/keybindings/key-combo"
 import { ChannelId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import * as WebHost from "@hazel/ui/web/host"
@@ -21,15 +22,25 @@ import { publish } from "../root/bus"
 import { VoiceAnnouncer } from "./announce"
 import { VoiceEngine } from "./engine"
 import { voicePresenceWeb } from "./presence"
-import type { MicAccess, VoiceControl, VoiceEvent, VoicePeer, VoiceStats } from "./protocol"
+import type {
+	MicAccess,
+	VoiceCapabilities,
+	VoiceControl,
+	VoiceEvent,
+	VoicePeer,
+	VoiceStats,
+} from "./protocol"
+import type { VoiceSettings } from "./settings"
 import {
 	FetchVoiceCredentials,
 	PlayVoiceCue,
 	ReportVoicePresence,
+	SaveVoiceSettings,
 	SendVoiceControls,
 	VoiceCall,
 	VoiceCallMessage,
 } from "./VoiceCall"
+import { defaultTalkKey, talkKeyLabel } from "./talk-key"
 import { VOICE_SLOT_EMPTY, VoicePanel } from "./VoicePanel"
 import { VoiceStage } from "./VoiceStage"
 
@@ -91,6 +102,10 @@ interface Script {
 	/** How often a mic was opened for the picker's meter. */
 	meters: number
 	micAccess: MicAccess
+	/** What this browser can do for the mic, as the settings are told. */
+	capabilities: VoiceCapabilities
+	/** The mic's settings as last kept for the next page. */
+	saved: VoiceSettings | null
 	/** What the server was told about who is in the call (`announce.ts`), in order. */
 	readonly announced: Array<string>
 }
@@ -122,6 +137,7 @@ const fixtureLayer = (script: Script) =>
 				script.meters += 1
 				return Stream.make(0.62)
 			},
+			capabilities: Effect.sync(() => script.capabilities),
 		}),
 		FetchVoiceCredentials.toLayer(
 			Effect.succeed(({ session }) =>
@@ -137,6 +153,15 @@ const fixtureLayer = (script: Script) =>
 			Effect.succeed(({ controls }) =>
 				Effect.sync(() => {
 					script.controls.push(...controls)
+					return Component.noop
+				}),
+			),
+		),
+		// Kept on the script, not in the browser: one test's settings are not the next one's.
+		SaveVoiceSettings.toLayer(
+			Effect.succeed(({ settings }) =>
+				Effect.sync(() => {
+					script.saved = settings
 					return Component.noop
 				}),
 			),
@@ -207,6 +232,9 @@ const press = async (name: string) => {
 	await settle()
 }
 
+/** Where the mic's settings are kept between pages (`settings.ts`). */
+const STORED_SETTINGS = "hazel.voice.settings"
+
 let browser: typeof import("vitest/browser")
 let stop: (() => void) | undefined
 
@@ -223,7 +251,9 @@ beforeAll(async () => {
 afterEach(() => {
 	stop?.()
 	stop = undefined
-	if (inBrowser) document.body.replaceChildren()
+	if (!inBrowser) return
+	document.body.replaceChildren()
+	localStorage.removeItem(STORED_SETTINGS)
 })
 
 /** The fixture mounted and in a connected call with `peers`. */
@@ -233,6 +263,7 @@ const inCall = async (options: {
 	peers: ReadonlyArray<VoicePeer>
 	connect?: boolean
 	micAccess?: MicAccess
+	capabilities?: Partial<VoiceCapabilities>
 	/** The channel's title, as the header gave it. */
 	name?: string
 }) => {
@@ -245,6 +276,8 @@ const inCall = async (options: {
 		sessions: 0,
 		meters: 0,
 		micAccess: options.micAccess ?? "granted",
+		capabilities: { krisp: true, pushToTalk: true, ...options.capabilities },
+		saved: null,
 		announced: [],
 	}
 	const container = document.createElement("div")
@@ -296,8 +329,11 @@ describe.runIf(inBrowser)("the call's panel", () => {
 		).not.toBeNull()
 		// The session heard the call's wishes once it connected.
 		expect(script.controls.map((control) => control._tag)).toEqual([
+			"SetInput",
+			"SetTalking",
 			"SetDeafened",
 			"SetMuted",
+			"SetNoise",
 			"SetInputDevice",
 			"SetOutputDevice",
 			"SetSampling",
@@ -386,9 +422,13 @@ describe.runIf(inBrowser)("the call's panel", () => {
 	it("picks devices and meters the mic", async () => {
 		const script = await inCall({ phone: false, dark: true, peers: four })
 		await press("Audio settings")
-		expect(document.body.textContent).toContain("Microphone")
-		expect(document.body.textContent).toContain("Input level")
-		expect(document.body.textContent).toContain("Say something")
+		// Top to bottom: the mic, the speaker, what cleans the mic, when it sends.
+		const text = document.body.textContent ?? ""
+		const places = ["Microphone", "Speaker", "Noise suppression", "Input", "Input level"].map((label) =>
+			text.indexOf(label),
+		)
+		expect(places.every((place) => place >= 0)).toBe(true)
+		expect(places).toEqual([...places].sort((a, b) => a - b))
 		expect(script.sessions).toBe(1)
 	})
 
@@ -463,6 +503,377 @@ describe.runIf(inBrowser)("the call's panel", () => {
 			_tag: "SetMuted",
 			muted: true,
 		})
+	})
+})
+
+// THE AUDIO SETTINGS
+
+/** The settings' select under `label`. */
+const selectOf = (label: string) => {
+	const found = Array.from(document.querySelectorAll<HTMLElement>("[data-hz=select]")).find((each) =>
+		each.textContent?.startsWith(label),
+	)
+	const select = found?.querySelector("select")
+	if (select === null || select === undefined) throw new Error(`no select "${label}"`)
+	return select
+}
+const choose = async (label: string, value: string) => {
+	const select = selectOf(label)
+	select.value = value
+	select.dispatchEvent(new Event("change", { bubbles: true }))
+	await settle()
+}
+/** A segmented control's option, by what it says. */
+const segment = (label: string) =>
+	Array.from(document.querySelectorAll<HTMLButtonElement>("[data-hz=choiceGroup] [role=radio]")).find(
+		(each) => each.textContent === label,
+	)
+/** The switch named `label`. */
+const toggleOf = (label: string) =>
+	Array.from(document.querySelectorAll<HTMLElement>("[data-hz=toggle]"))
+		.find((each) => each.textContent?.startsWith(label))
+		?.querySelector<HTMLButtonElement>("[role=switch]")
+const settings = () =>
+	document.querySelector<HTMLElement>("[data-hz=popover] > [data-hz-part=panel][data-open]")
+
+/** The push-to-talk key a fresh browser has, and how its cap reads here. */
+const platform = detectPlatform()
+const talkKey = defaultTalkKey(platform)
+const talkKeyName = talkKeyLabel(talkKey, platform)
+
+/** A key going down or up, as the page hears it; where it lands is `target`. */
+const key = (type: "keydown" | "keyup", code: string, target: EventTarget = document.body) => {
+	const event = new KeyboardEvent(type, { code, key: code, bubbles: true, cancelable: true })
+	target.dispatchEvent(event)
+	return event
+}
+const lastOf = <Tag extends VoiceControl["_tag"]>(script: Script, tag: Tag) =>
+	script.controls
+		.filter((control): control is Extract<VoiceControl, { _tag: Tag }> => control._tag === tag)
+		.at(-1)
+
+describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
+	it("offers Krisp, its background voices model, the browser's own, and none", async () => {
+		const script = await inCall({ phone: false, peers: four })
+		await press("Audio settings")
+		const select = selectOf("Noise suppression")
+		expect(Array.from(select.options, (option) => option.textContent)).toEqual([
+			"Krisp",
+			"Krisp + background voices",
+			"Standard",
+			"Off",
+		])
+		// Krisp where it runs, with nothing chosen yet.
+		expect(select.value).toBe("krisp")
+		expect(Array.from(select.options).some((option) => option.disabled)).toBe(false)
+		expect(settings()?.textContent).toContain("Removes background noise around you.")
+
+		// A pick reaches the running call at once, and is kept for the next page.
+		await choose("Noise suppression", "krispVoices")
+		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "krispVoices", retry: true })
+		expect(settings()?.textContent).toContain("Also removes other people talking near you.")
+		await choose("Noise suppression", "standard")
+		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "standard", retry: true })
+		expect(script.saved?.noise).toBe("standard")
+		await choose("Noise suppression", "off")
+		expect(settings()?.textContent).toContain("Your microphone is sent as it is.")
+		// The call was never joined again for any of it.
+		expect(script.sessions).toBe(1)
+	})
+
+	it("where Krisp does not run, its choices are disabled with the reason, and Standard is on", async () => {
+		await inCall({ phone: false, peers: four, capabilities: { krisp: false } })
+		await press("Audio settings")
+		const select = selectOf("Noise suppression")
+		expect(Array.from(select.options, (option) => [option.value, option.disabled])).toEqual([
+			["krisp", true],
+			["krispVoices", true],
+			["standard", false],
+			["off", false],
+		])
+		expect(select.value).toBe("standard")
+		expect(settings()?.textContent).toContain("Krisp doesn't run in this browser, so Standard is on.")
+	})
+
+	it("Krisp that would not start on this call shows Standard and why; picking it tries again", async () => {
+		const script = await inCall({ phone: false, peers: four })
+		script.emit({ _tag: "NoiseUnavailable", reason: "failed" })
+		await settle()
+		await press("Audio settings")
+		expect(selectOf("Noise suppression").value).toBe("standard")
+		expect(settings()?.textContent).toContain("Krisp couldn't start on this call, so Standard is on.")
+		// Still offered: the failure is this call's, not the browser's.
+		expect(selectOf("Noise suppression").options[0]?.disabled).toBe(false)
+		await choose("Noise suppression", "krisp")
+		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "krisp", retry: true })
+		expect(selectOf("Noise suppression").value).toBe("krisp")
+		expect(settings()?.textContent).not.toContain("couldn't start")
+	})
+})
+
+describe.runIf(inBrowser)("the audio settings: input sensitivity", () => {
+	it("is automatic until switched off; then the meter is a slider with its marker", async () => {
+		const script = await inCall({ phone: false, peers: four })
+		await press("Audio settings")
+		// Automatic: the plain meter, and no gate.
+		expect(toggleOf("Automatic sensitivity")?.getAttribute("aria-checked")).toBe("true")
+		expect(settings()?.querySelector("[data-hz=slider]")).toBeNull()
+		expect(settings()?.querySelector("[data-hz=progress]")).not.toBeNull()
+
+		toggleOf("Automatic sensitivity")?.click()
+		await settle()
+		expect(lastOf(script, "SetInput")).toEqual({
+			_tag: "SetInput",
+			input: { mode: "voice", sensitivity: 0.4 },
+		})
+		const slider = settings()?.querySelector<HTMLElement>("[data-hz=slider]")
+		const thumb = slider?.querySelector<HTMLElement>("[role=slider]")
+		expect(thumb?.getAttribute("aria-valuenow")).toBe("40")
+		expect(thumb?.getAttribute("aria-valuetext")).toBe("40%")
+		// The mic's level (62% in this fixture) is drawn in the slider's own track, past the marker.
+		expect(slider?.style.getPropertyValue("--hz-slider-level")).toBe("62%")
+		expect(slider?.hasAttribute("data-passing")).toBe(true)
+		expect(settings()?.querySelector("[data-hz=progress]")).toBeNull()
+		expect(settings()?.textContent).toContain("Sounds quieter than the marker aren't sent.")
+
+		// Moving the marker past the level: the sound no longer passes.
+		for (let step = 0; step < 3; step++) {
+			thumb?.dispatchEvent(new KeyboardEvent("keydown", { key: "PageUp", bubbles: true }))
+			await settle(20)
+		}
+		expect(lastOf(script, "SetInput")).toEqual({
+			_tag: "SetInput",
+			input: { mode: "voice", sensitivity: 0.7 },
+		})
+		expect(settings()?.querySelector("[data-hz=slider]")?.hasAttribute("data-passing")).toBe(false)
+		expect(script.saved?.sensitivity).toBe(0.7)
+
+		// Back to automatic: no gate, the plain meter again.
+		toggleOf("Automatic sensitivity")?.click()
+		await settle()
+		expect(lastOf(script, "SetInput")).toEqual({
+			_tag: "SetInput",
+			input: { mode: "voice", sensitivity: null },
+		})
+		expect(settings()?.querySelector("[data-hz=slider]")).toBeNull()
+	})
+})
+
+describe.runIf(inBrowser)("the audio settings: push to talk", () => {
+	/** In a call with push to talk chosen in the settings, which stay open. */
+	const armed = async (options: Parameters<typeof inCall>[0] = { phone: false, peers: four }) => {
+		const script = await inCall(options)
+		await press("Audio settings")
+		segment("Push to talk")?.click()
+		await settle()
+		return script
+	}
+	const panel = () => document.querySelector<HTMLElement>("[data-slot=sidebar-voice]")
+
+	it("holding the key opens the mic, letting go closes it, and the panel says which", async () => {
+		const script = await armed()
+		expect(lastOf(script, "SetInput")).toEqual({
+			_tag: "SetInput",
+			input: { mode: "pushToTalk", sensitivity: null },
+		})
+		expect(script.saved?.inputMode).toBe("pushToTalk")
+		expect(segment("Push to talk")?.getAttribute("aria-checked")).toBe("true")
+		// The key up: the mic is closed, not muted, and the panel says what to hold.
+		expect(panel()?.textContent).toContain(`Hold ${talkKeyName} to talk`)
+		expect(button("Mute")?.getAttribute("aria-pressed")).toBe("false")
+		const closedGlyph = button("Mute")?.querySelector("svg")?.innerHTML
+
+		key("keydown", talkKey)
+		await settle()
+		expect(lastOf(script, "SetTalking")).toEqual({ _tag: "SetTalking", talking: true })
+		expect(panel()?.textContent).toContain("Talking")
+		expect(settings()?.textContent).toContain("Talking")
+		// The mic's glyph opens with it.
+		expect(button("Mute")?.querySelector("svg")?.innerHTML).not.toBe(closedGlyph)
+		// A held key repeats: it is still one press.
+		const asked = script.controls.length
+		key("keydown", talkKey)
+		await settle()
+		expect(script.controls).toHaveLength(asked)
+
+		key("keyup", talkKey)
+		await settle()
+		expect(lastOf(script, "SetTalking")).toEqual({ _tag: "SetTalking", talking: false })
+		expect(panel()?.textContent).toContain(`Hold ${talkKeyName} to talk`)
+		expect(button("Mute")?.querySelector("svg")?.innerHTML).toBe(closedGlyph)
+	})
+
+	it("the window losing the focus lets the key go", async () => {
+		const script = await armed()
+		key("keydown", talkKey)
+		await settle()
+		expect(lastOf(script, "SetTalking")).toEqual({ _tag: "SetTalking", talking: true })
+		window.dispatchEvent(new Event("blur"))
+		await settle()
+		expect(lastOf(script, "SetTalking")).toEqual({ _tag: "SetTalking", talking: false })
+		expect(panel()?.textContent).not.toContain("Talking")
+	})
+
+	it("a muted mic stays muted, whatever the key does", async () => {
+		const script = await armed()
+		await press("Mute")
+		const asked = script.controls.length
+		key("keydown", talkKey)
+		await settle()
+		expect(script.controls).toHaveLength(asked)
+		expect(panel()?.textContent).not.toContain("Talking")
+		// Muted is said by the mic's button; the key's line gives way to it.
+		expect(panel()?.textContent).not.toContain(`Hold ${talkKeyName} to talk`)
+	})
+
+	it("binds another key: one that types talks only outside a field, and is not typed there", async () => {
+		const script = await armed()
+		const record = Array.from(settings()?.querySelectorAll("button") ?? []).find(
+			(each) => each.textContent === talkKeyName,
+		)
+		record?.click()
+		await settle()
+		expect(settings()?.textContent).toContain("Press a key…")
+		// Escape keeps the key, and the settings stay open.
+		key("keydown", "Escape")
+		await settle()
+		expect(settings()?.textContent).toContain(talkKeyName)
+		expect(settings()?.textContent).not.toContain("Press a key…")
+
+		Array.from(settings()?.querySelectorAll("button") ?? [])
+			.find((each) => each.textContent === talkKeyName)
+			?.click()
+		await settle()
+		const recorded = key("keydown", "Backquote")
+		await settle()
+		// The press that bound it was the recorder's alone.
+		expect(recorded.defaultPrevented).toBe(true)
+		expect(script.saved?.talkKey).toBe("Backquote")
+		expect(lastOf(script, "SetTalking")?.talking).toBe(false)
+		expect(panel()?.textContent).toContain("Hold ` to talk")
+		expect(settings()?.textContent).toContain("Not while you type in a field.")
+		key("keyup", "Backquote")
+
+		// In a field the key types, and the mic stays closed.
+		const field = document.createElement("input")
+		document.body.append(field)
+		field.focus()
+		const typed = key("keydown", "Backquote", field)
+		await settle()
+		expect(typed.defaultPrevented).toBe(false)
+		expect(lastOf(script, "SetTalking")?.talking).toBe(false)
+		key("keyup", "Backquote", field)
+
+		// Anywhere else it is the mic's, and does not reach the composer as typing.
+		field.blur()
+		const held = key("keydown", "Backquote")
+		await settle()
+		expect(held.defaultPrevented).toBe(true)
+		expect(lastOf(script, "SetTalking")).toEqual({ _tag: "SetTalking", talking: true })
+		// Let go over a field (the focus moved while it was down): still a release.
+		key("keyup", "Backquote", field)
+		await settle()
+		expect(lastOf(script, "SetTalking")).toEqual({ _tag: "SetTalking", talking: false })
+	})
+
+	it("the default key is a lone modifier, so it talks while typing in a field", async () => {
+		const script = await armed()
+		expect(settings()?.textContent).toContain("Works while you type, too.")
+		const field = document.createElement("textarea")
+		document.body.append(field)
+		field.focus()
+		key("keydown", talkKey, field)
+		await settle()
+		expect(lastOf(script, "SetTalking")).toEqual({ _tag: "SetTalking", talking: true })
+		key("keyup", talkKey, field)
+		await settle()
+		expect(lastOf(script, "SetTalking")).toEqual({ _tag: "SetTalking", talking: false })
+	})
+
+	it("is said on your tile in the call view", async () => {
+		await armed()
+		await press("Close audio settings")
+		await press("Open call")
+		const mine = () => document.querySelector<HTMLElement>("dialog [data-surface=tile]")
+		expect(mine()?.textContent).toContain(`Hold ${talkKeyName} to talk`)
+		key("keydown", talkKey)
+		await settle()
+		expect(mine()?.textContent).toContain("Talking")
+		key("keyup", talkKey)
+		await settle()
+		expect(mine()?.textContent).not.toContain("Talking")
+	})
+
+	it("is not offered where there is no key to hold; the mic is voice activity there", async () => {
+		await inCall({ phone: true, peers: three, capabilities: { pushToTalk: false } })
+		await press("Open call")
+		await press("Audio settings")
+		expect(settings()?.textContent).not.toContain("Push to talk")
+		expect(settings()?.textContent).toContain("Automatic sensitivity")
+	})
+})
+
+describe.runIf(inBrowser)("the mic's settings from the last page", () => {
+	const stored = { noise: "standard", inputMode: "pushToTalk", sensitivity: 0.3, talkKey: "F8" }
+
+	it("are what the next call starts with and is told", async () => {
+		localStorage.setItem(STORED_SETTINGS, JSON.stringify(stored))
+		const script = await inCall({ phone: false, peers: four })
+		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "standard", retry: false })
+		expect(lastOf(script, "SetInput")).toEqual({
+			_tag: "SetInput",
+			input: { mode: "pushToTalk", sensitivity: 0.3 },
+		})
+		expect(document.querySelector("[data-slot=sidebar-voice]")?.textContent).toContain("Hold F8 to talk")
+		await press("Audio settings")
+		expect(selectOf("Noise suppression").value).toBe("standard")
+		expect(segment("Push to talk")?.getAttribute("aria-checked")).toBe("true")
+		// The stored key is the one listened for.
+		key("keydown", "F8")
+		await settle()
+		expect(lastOf(script, "SetTalking")).toEqual({ _tag: "SetTalking", talking: true })
+		key("keyup", "F8")
+	})
+
+	it("push to talk kept from a keyboard still shows the way back where there is no key now", async () => {
+		localStorage.setItem(STORED_SETTINGS, JSON.stringify(stored))
+		const script = await inCall({ phone: false, peers: four, capabilities: { pushToTalk: false } })
+		await press("Audio settings")
+		segment("Voice activity")?.click()
+		await settle()
+		expect(lastOf(script, "SetInput")?.input.mode).toBe("voice")
+		// Back in voice activity, the mode it cannot use is no longer offered.
+		expect(segment("Push to talk")).toBeUndefined()
+	})
+})
+
+describe.runIf(inBrowser)("the audio settings on a phone", () => {
+	it("fit a 390px screen, and scroll inside it when they are taller than it", async () => {
+		await inCall({ phone: true, peers: three })
+		await press("Open call")
+		await press("Audio settings")
+		segment("Push to talk")?.click()
+		await settle(250)
+		const fits = () => {
+			const box = settings()?.getBoundingClientRect()
+			expect(box?.left).toBeGreaterThanOrEqual(0)
+			expect(box?.right).toBeLessThanOrEqual(window.innerWidth)
+			expect(box?.top).toBeGreaterThanOrEqual(0)
+			expect(box?.bottom).toBeLessThanOrEqual(window.innerHeight)
+		}
+		fits()
+		// Nothing spills sideways.
+		expect(settings()?.scrollWidth).toBeLessThanOrEqual(settings()?.clientWidth ?? 0)
+
+		// A short screen (a phone on its side): the settings stay inside it and scroll.
+		await browser.page.viewport(390, 360)
+		await settle(250)
+		fits()
+		const panel = settings()
+		expect(panel?.scrollHeight).toBeGreaterThan(panel?.clientHeight ?? 0)
+		panel?.scrollTo({ top: panel.scrollHeight })
+		await settle()
+		expect(panel?.scrollTop).toBeGreaterThan(0)
 	})
 })
 
@@ -820,6 +1231,84 @@ describe.runIf(inBrowser && shotsDir !== undefined)("shots", () => {
 			await press("Audio settings")
 			unfocus()
 			await shoot(`devices-${tag(dark)}`)
+		})
+		// The audio settings' input controls, for `voice-calls/input/`.
+		it(`input: voice activity ${tag(dark)}`, async () => {
+			await inCall({ phone: false, dark, peers: four })
+			await press("Audio settings")
+			unfocus()
+			await shoot(`input-voice-automatic-${tag(dark)}`)
+			toggleOf("Automatic sensitivity")?.click()
+			await settle()
+			unfocus()
+			await shoot(`input-voice-sensitivity-${tag(dark)}`)
+			// The marker above the level: the sound is held back.
+			const thumb = settings()?.querySelector<HTMLElement>("[role=slider]")
+			for (let step = 0; step < 4; step++) {
+				thumb?.dispatchEvent(new KeyboardEvent("keydown", { key: "PageUp", bubbles: true }))
+				await settle(20)
+			}
+			unfocus()
+			await shoot(`input-voice-gated-${tag(dark)}`)
+		})
+		it(`input: noise suppression ${tag(dark)}`, async () => {
+			const script = await inCall({ phone: false, dark, peers: four })
+			await press("Audio settings")
+			await choose("Noise suppression", "krispVoices")
+			unfocus()
+			await shoot(`input-noise-voices-${tag(dark)}`)
+			await choose("Noise suppression", "off")
+			unfocus()
+			await shoot(`input-noise-off-${tag(dark)}`)
+			await choose("Noise suppression", "krisp")
+			script.emit({ _tag: "NoiseUnavailable", reason: "failed" })
+			await settle()
+			unfocus()
+			await shoot(`input-noise-failed-${tag(dark)}`)
+		})
+		it(`input: Krisp unsupported ${tag(dark)}`, async () => {
+			await inCall({ phone: false, dark, peers: four, capabilities: { krisp: false } })
+			await press("Audio settings")
+			unfocus()
+			await shoot(`input-krisp-unsupported-${tag(dark)}`)
+		})
+		it(`input: push to talk ${tag(dark)}`, async () => {
+			await inCall({ phone: false, dark, peers: four })
+			await press("Audio settings")
+			segment("Push to talk")?.click()
+			await settle()
+			unfocus()
+			await shoot(`input-push-to-talk-${tag(dark)}`)
+			key("keydown", talkKey)
+			await settle()
+			await shoot(`input-push-to-talk-held-${tag(dark)}`)
+			key("keyup", talkKey)
+			await settle()
+			Array.from(settings()?.querySelectorAll("button") ?? [])
+				.find((each) => each.textContent === talkKeyName)
+				?.click()
+			await settle()
+			await shoot(`input-push-to-talk-recording-${tag(dark)}`)
+			key("keydown", "Escape")
+			await press("Close audio settings")
+			await press("Open call")
+			unfocus()
+			await shoot(`input-push-to-talk-stage-${tag(dark)}`)
+			key("keydown", talkKey)
+			await settle()
+			await shoot(`input-push-to-talk-stage-held-${tag(dark)}`)
+			key("keyup", talkKey)
+		})
+		it(`input: phone ${tag(dark)}`, async () => {
+			await inCall({ phone: true, dark, peers: three })
+			await press("Open call")
+			await press("Audio settings")
+			unfocus()
+			await shoot(`input-phone-${tag(dark)}`)
+			segment("Push to talk")?.click()
+			await settle()
+			unfocus()
+			await shoot(`input-phone-push-to-talk-${tag(dark)}`)
 		})
 		it(`devices blocked ${tag(dark)}`, async () => {
 			await inCall({ phone: false, dark, peers: four, micAccess: "denied" })

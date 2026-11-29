@@ -4,9 +4,13 @@
  * shows while the call's mic is muted and nothing of the test is sent to anyone.
  */
 import { Effect, Queue, Schedule, Stream } from "effect"
-import type { MicAccess, VoiceDevice, VoiceDevices } from "./protocol"
+import { levelOf } from "./gate"
+import type { MicAccess, VoiceCapabilities, VoiceDevice, VoiceDevices } from "./protocol"
 
-/** The browser's processing, on every capture of the mic (the call's and the meter's). */
+/**
+ * The browser's processing, on every capture of the mic (the call's and the meter's). The call turns
+ * its noise suppression off while Krisp does that job, or the user wants none (`engine.ts`).
+ */
 export const AUDIO_PROCESSING = {
 	echoCancellation: true,
 	noiseSuppression: true,
@@ -55,6 +59,29 @@ const micPermission = async (): Promise<PermissionStatus | null> => {
 	}
 }
 
+/**
+ * Whether Krisp runs in the browser `userAgent` names, by the filter's own rule (not Safari before
+ * 17.4), asked here so the settings need not download the filter to say so. A WebKit browser that
+ * does not say its version is taken at its word: the session asks the filter itself and falls back.
+ */
+export const krispRunsOn = (userAgent: string): boolean => {
+	if (!/safari/i.test(userAgent) || /chrome|chromium|android|edg\//i.test(userAgent)) return true
+	const version = /version\/(\d+)(?:\.(\d+))?/i.exec(userAgent)
+	if (version === null) return true
+	const major = Number(version[1])
+	return major > 17 || (major === 17 && Number(version[2] ?? 0) >= 4)
+}
+
+/** What this browser can do for the mic (`VoiceCapabilities`). */
+export const capabilities: Effect.Effect<VoiceCapabilities> = Effect.sync(() => ({
+	krisp:
+		typeof AudioWorkletNode !== "undefined" &&
+		typeof WebAssembly !== "undefined" &&
+		krispRunsOn(globalThis.navigator?.userAgent ?? ""),
+	// A key is held on a keyboard: a mouse or trackpad says there is one, a phone's touch does not.
+	pushToTalk: globalThis.matchMedia?.("(any-hover: hover) and (any-pointer: fine)").matches === true,
+}))
+
 /** The call plays through media elements (`engine.ts`), so a speaker is picked on the element. */
 const canPickOutput = () =>
 	typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype
@@ -95,23 +122,6 @@ export const devices: Stream.Stream<VoiceDevices> = Stream.callback<VoiceDevices
 		)
 	}),
 )
-
-/** The quietest level the meter shows anything for, in dBFS. */
-const FLOOR_DB = -60
-
-/** 0 to 1 from a block of samples: its RMS in decibels, from `FLOOR_DB` (0) to full scale (1). */
-export const levelOf = (samples: ArrayLike<number>): number => {
-	if (samples.length === 0) return 0
-	let squares = 0
-	for (let index = 0; index < samples.length; index++) {
-		const sample = samples[index] ?? 0
-		squares += sample * sample
-	}
-	const rms = Math.sqrt(squares / samples.length)
-	if (rms <= 0) return 0
-	const decibels = 20 * Math.log10(rms)
-	return Math.min(1, Math.max(0, 1 - decibels / FLOOR_DB))
-}
 
 interface Meter {
 	readonly stream: MediaStream
