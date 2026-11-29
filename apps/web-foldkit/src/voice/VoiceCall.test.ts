@@ -673,6 +673,24 @@ describe("input sensitivity", () => {
 		])
 		expect(model).toMatchObject({ sensitivity: null, isMuted: false })
 	})
+
+	test("set again after that, it falls back again, without a second toast", () => {
+		const model = run([
+			...connected,
+			on(M.ChangedSensitivity({ sensitivity: 0.4 })),
+			heard,
+			kept,
+			event(1, { _tag: "InputUnavailable", isMuted: false }),
+			done(ShowToast),
+			on(M.ChangedSensitivity({ sensitivity: 0.6 })),
+			heard,
+			kept,
+			event(1, { _tag: "InputUnavailable", isMuted: false }),
+			quiet,
+		])
+		// The settings show automatic again, as the mic sends everything.
+		expect(model).toMatchObject({ sensitivity: null, hasToldInput: true })
+	})
 })
 
 describe("push to talk", () => {

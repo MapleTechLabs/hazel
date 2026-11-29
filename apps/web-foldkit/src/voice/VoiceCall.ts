@@ -119,6 +119,8 @@ export const VoiceCallModel = Schema.Struct({
 	noiseFallback: Schema.NullOr(NoiseFallback),
 	/** Krisp failing was said once; a second call that fails only shows it in the settings. */
 	hasToldNoise: Schema.Boolean,
+	/** Whether the user was told the input stage (sensitivity, push to talk) would not run: once. */
+	hasToldInput: Schema.Boolean,
 	inputMode: InputMode,
 	/** The level a sound must reach to be sent, 0 to 1 on the meter's scale; null is automatic. */
 	sensitivity: Schema.NullOr(Schema.Finite),
@@ -470,6 +472,7 @@ export const initialModel: VoiceCallModel = {
 	noise: "krisp",
 	noiseFallback: null,
 	hasToldNoise: false,
+	hasToldInput: false,
 	inputMode: "voice",
 	sensitivity: null,
 	talkKey: "ControlRight",
@@ -646,13 +649,15 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 						model.inputMode === "pushToTalk"
 							? {
 									...model,
+									hasToldInput: true,
 									isMuted: model.isDeafened ? model.isMuted : isMuted,
 									isTalking: false,
 								}
-							: { ...model, sensitivity: null },
-					commands: [
-						ShowToast.make({ toast: { intent: "error", ...inputToast(model.inputMode) } }),
-					],
+							: { ...model, sensitivity: null, hasToldInput: true },
+					// Followed every time (the settings fall back to automatic), said once.
+					commands: model.hasToldInput
+						? none
+						: [ShowToast.make({ toast: { intent: "error", ...inputToast(model.inputMode) } })],
 				}),
 			})
 		},
