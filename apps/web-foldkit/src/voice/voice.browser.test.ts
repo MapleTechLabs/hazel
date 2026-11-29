@@ -391,6 +391,56 @@ describe.runIf(inBrowser)("the call's panel", () => {
 		expect(script.sessions).toBe(1)
 	})
 
+	it("audio settings close: their button again, a press outside, Escape (panel and call view)", async () => {
+		await inCall({ phone: false, peers: four })
+		const isOpen = () => document.body.textContent?.includes("Input level") === true
+		const outside = (target: Element) => {
+			target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }))
+			target.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, composed: true }))
+			;(target as HTMLElement).click?.()
+		}
+		// The sidebar panel.
+		await press("Audio settings")
+		expect(isOpen()).toBe(true)
+		await press("Audio settings")
+		expect(isOpen(), "panel: its button again").toBe(false)
+		await press("Audio settings")
+		outside(document.body)
+		await settle()
+		expect(isOpen(), "panel: a press outside").toBe(false)
+		await press("Audio settings")
+		document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+		await settle()
+		expect(isOpen(), "panel: Escape").toBe(false)
+		await press("Audio settings")
+		await press("Close audio settings")
+		expect(isOpen(), "panel: its close button").toBe(false)
+
+		// The call view's.
+		await press("Open call")
+		const inStage = (name: string) =>
+			Array.from(document.querySelectorAll<HTMLButtonElement>(`button[aria-label="${name}"]`)).at(-1)!
+		inStage("Audio settings").click()
+		await settle()
+		expect(isOpen()).toBe(true)
+		inStage("Audio settings").click()
+		await settle()
+		expect(isOpen(), "call view: its button again").toBe(false)
+		inStage("Audio settings").click()
+		await settle()
+		const tile =
+			inStage("Audio settings").closest("dialog")!.querySelector("h2, [role=heading]") ??
+			inStage("Mute")
+		outside(tile)
+		await settle()
+		expect(isOpen(), "call view: a press outside, inside the call view").toBe(false)
+		inStage("Audio settings").click()
+		await settle()
+		document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+		await settle()
+		expect(isOpen(), "call view: Escape").toBe(false)
+	})
+
 	it("says why there is no mic to test when the browser blocks it", async () => {
 		await inCall({ phone: false, peers: four, micAccess: "denied" })
 		await press("Audio settings")

@@ -19,12 +19,15 @@ const VoiceDevicePickerMessage = UiSchema.TaggedEnum({
 	MeasuredLevel: { level: Schema.Finite },
 	ChangedInput: { value: Schema.String },
 	ChangedOutput: { value: Schema.String },
+	PressedClose: {},
 })
 type VoiceDevicePickerMessage = typeof VoiceDevicePickerMessage.Type
 
 export const VoiceDevicePickerEvents = UiSchema.TaggedEnum({
 	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
 	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
+	/** The close button: the popover holding the picker closes it. */
+	Closed: {},
 })
 
 const optionsOf = (list: ReadonlyArray<VoiceDevice>) => [
@@ -101,6 +104,7 @@ export const VoiceDevicePicker = Hazel.component({
 				$.emit(VoiceDevicePickerEvents.PickedInput({ deviceId: deviceIdOf(value) })),
 			ChangedOutput: ({ value }) =>
 				$.emit(VoiceDevicePickerEvents.PickedOutput({ deviceId: deviceIdOf(value) })),
+			PressedClose: () => $.emit(VoiceDevicePickerEvents.Closed()),
 		}),
 	subscriptions: ({ props }) => [
 		Subscription.make("devices", [], () =>
@@ -122,7 +126,24 @@ export const VoiceDevicePicker = Hazel.component({
 		const canPickOutput = model.devices?.canPickOutput ?? true
 		const problem = micProblemOf(model.devices)
 		return h.frame.surface("overlay").children(
-			h.text.key("title").role("label").strong().children("Audio settings"),
+			// A close button beside the title: a press outside or Escape closes it too, but a native
+			// select's open list swallows the first outside press, so the way out is always in view.
+			h.stack
+				.key("title")
+				.axis("horizontal")
+				.align("center")
+				.children(
+					h.text.role("label").strong().children("Audio settings"),
+					h.spacer,
+					h.button
+						.key("close")
+						.label("Close audio settings")
+						.icon("close")
+						.iconOnly()
+						.variant("ghost")
+						.size("small")
+						.on("press", VoiceDevicePickerMessage.PressedClose()),
+				),
 			h.select
 				.key("input")
 				.label("Microphone")

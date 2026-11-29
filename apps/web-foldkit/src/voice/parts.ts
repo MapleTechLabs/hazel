@@ -212,6 +212,7 @@ export const devicesPopover = <Msg>(h: Hazel.H<Msg>, input: DevicesPopoverInput<
 						onEmit: {
 							PickedInput: ({ deviceId }) => input.onPickInput(deviceId),
 							PickedOutput: ({ deviceId }) => input.onPickOutput(deviceId),
+							Closed: () => input.onDismiss,
 						},
 					})
 				: null,
