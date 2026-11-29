@@ -19,6 +19,3 @@ export const shareOriginOf = (location: Pick<Location, "protocol" | "hostname" |
 
 export const shareOrigin = (): string => shareOriginOf(window.location)
 
-/** The host of {@link shareOrigin} (`app.acme.com`), for showing where a workspace lives. */
-export const shareHost = (): string =>
-	new URL(typeof window === "undefined" ? webAppOrigin() : shareOrigin()).host

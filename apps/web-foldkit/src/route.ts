@@ -13,7 +13,6 @@ export {
 	orgSlugOf,
 	pathOf,
 	routeOfPath,
-	type RouteOf,
 	type RouteTag,
 } from "@hazel/shared-screens/app/route"
 

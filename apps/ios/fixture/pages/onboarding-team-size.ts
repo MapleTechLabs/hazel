@@ -1,6 +1,6 @@
 import type { PageFixture } from "../page-fixture"
 import { organizationRows, orgId } from "../snapshot"
-import { notOnboarded } from "./onboarding"
+import notOnboarded from "./onboarding"
 
 /**
  * The creator flow's steps (team size, import, invite): Ada, not onboarded, in a workspace with no

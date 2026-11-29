@@ -7,7 +7,7 @@ import { readStored, writeStored } from "./data/storage"
  * The settings' schema and defaults are the app's, shared with the phone (`app/requests`).
  */
 
-export { DEFAULT_SOUND_SETTINGS, SoundFile, SoundSettings }
+export { DEFAULT_SOUND_SETTINGS, SoundSettings }
 
 /** The legacy app's key and codec, so saved settings carry over. */
 const SOUND_SETTINGS_KEY = "notification-sound-settings"

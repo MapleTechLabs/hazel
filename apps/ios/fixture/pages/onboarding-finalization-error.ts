@@ -1,5 +1,5 @@
 import type { PageFixture } from "../page-fixture"
-import { notOnboarded } from "./onboarding"
+import notOnboarded from "./onboarding"
 
 /**
  * `/onboarding?step=finalization` when `user.finalizeOnboarding` fails: a responder with no answer

@@ -11,7 +11,7 @@ import type { PageFixture } from "../page-fixture"
 const encode = Schema.encodeSync(Schema.toCodecJson(CurrentUser.Schema))
 
 /** Shared with `onboarding-profile.ts`: her `user.me`, not onboarded yet. */
-export const notOnboarded: PageFixture = {
+const notOnboarded: PageFixture = {
 	rpcs: {
 		"user.me": () => encode(new CurrentUser.Schema({ ...currentUser, isOnboarded: false })),
 		// The profile and time zone steps save through `user.update`: Ada's row with the change.
