@@ -501,6 +501,39 @@ describe("synced object", () => {
 		}).pipe(Effect.provide(sqliteClientLayer(storage)))
 	})
 
+	it.effect("afterCommit's urgent path skips an urgent row the drain is attempting", () => {
+		const storage = makeFakeStorage()
+		storage.db.exec(TOY_DDL)
+		return Effect.gen(function* () {
+			const attempts: Array<string> = []
+			const gate = yield* Deferred.make<void>()
+			const reached = yield* Deferred.make<void>()
+			const object = makeSyncedObject({
+				storage,
+				state: makeFakeState(),
+				source: makeToySource(makeToyControls()),
+				deliver: (row) =>
+					Effect.sync(() => attempts.push(row.id)).pipe(
+						Effect.andThen(
+							row.id === "u1"
+								? Effect.andThen(Deferred.succeed(reached, undefined), Deferred.await(gate))
+								: Effect.void,
+						),
+					),
+				urgentKinds: ["urgent"],
+			})
+			yield* enqueue({ id: "u1", target: "A", kind: "urgent", payload: null })
+			const drain = yield* Effect.forkChild(object.outbox.drain)
+			yield* Deferred.await(reached)
+			// The drain holds u1 in flight; the urgent path must not attempt it a second time.
+			yield* object.afterCommit
+			expect(attempts).toEqual(["u1"])
+			yield* Deferred.succeed(gate, undefined)
+			yield* Fiber.join(drain)
+			expect(attempts).toEqual(["u1"])
+		}).pipe(Effect.provide(sqliteClientLayer(storage)))
+	})
+
 	it.effect(
 		"commit answers after the urgent kinds; deliverSoon delivers the rest, a backstop armed",
 		() => {
