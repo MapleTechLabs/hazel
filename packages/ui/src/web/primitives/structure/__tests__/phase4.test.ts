@@ -155,11 +155,17 @@ describe("lane W9 (phase 4 structure) on the web host", () => {
 				expect(tabs.every((tab) => tab.getAttribute("draggable") === "true")).toBe(true)
 				expect(click(tabs[1]!, { ctrlKey: true }).defaultPrevented).toBe(false)
 				expect(click(tabs[1]!).defaultPrevented).toBe(true)
+				// A selected link tab still raises `change` (a page under it goes back up); a button doesn't.
+				click(tabs[0]!)
 				tabs[0]!.dispatchEvent(
 					new KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, bubbles: true }),
 				)
 				await settle()
-				expect(fired()).toEqual(['change {"id":"done"}', 'move {"id":"open","before":"all"}'])
+				expect(fired()).toEqual([
+					'change {"id":"done"}',
+					'change {"id":"open"}',
+					'move {"id":"open","before":"all"}',
+				])
 			},
 		))
 

@@ -6,14 +6,15 @@
 import { SQLite, schema } from "@hazel/db"
 import { CurrentUser } from "@hazel/domain"
 import { SyncCloseCode } from "@hazel/domain/sync"
-import type { ChannelId, ConnectInviteId, OrganizationId, UserId } from "@hazel/schema"
+import type { ChannelId, ConnectConversationId, ConnectInviteId, OrganizationId, UserId } from "@hazel/schema"
 import { makeFakeSocket, type FakeSocket } from "@hazel/sync-do/testing"
-import { Cause, Effect, Exit, Option, type Scope } from "effect"
+import { Cause, Context, Effect, Exit, Option, type Scope } from "effect"
 import { describe, expect, it } from "vitest"
 import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/dispatch"
 import { resolveTarget } from "../../rpc/routing"
 import { Directory } from "../../services/directory"
 import { syncObjectId } from "../sync-route"
+import { connectDirectoryReceivers } from "./connect-wire"
 import { channelTarget, formatTarget, orgTarget } from "./kinds"
 import { encodeInvokePrincipal } from "./principal"
 import { makeTestObjects, type TestObject, type TestObjects } from "./testing"
@@ -637,6 +638,128 @@ describe("Hazel Connect", () => {
 					),
 				)
 				expect(outgoing.data.map((row: { status: string }) => row.status)).toEqual(["declined"])
+			}),
+		))
+})
+
+describe("Hazel Connect: invite transitions racing across orgs", () => {
+	/** The invite's directory status. */
+	const statusOf = (objects: TestObjects, inviteId: ConnectInviteId) =>
+		inDirectory(
+			objects,
+			Effect.flatMap(Directory, (directory) =>
+				directory.db.first(
+					SQLite.from(schema.connectInvitesTable)
+						.select("status")
+						.where(($) => [$.id.eq(inviteId)]),
+				),
+			),
+		).pipe(
+			Effect.orDie,
+			Effect.map((row) => Option.getOrNull(Option.map(row, (value) => value.status))),
+		)
+
+	/** Set the invite's directory status, as another org's transition landing first would. */
+	const landFirst = (objects: TestObjects, inviteId: ConnectInviteId, status: "revoked" | "declined") =>
+		inDirectory(
+			objects,
+			Effect.flatMap(Directory, (directory) =>
+				directory.db.run(
+					SQLite.update(schema.connectInvitesTable)
+						.set({ status })
+						.where(($) => [$.id.eq(inviteId)]),
+				),
+			),
+		).pipe(Effect.orDie)
+
+	/** Deliver `payload` to the directory from `object`'s outbox, as its drain would. */
+	const deliverTransition = (
+		objects: TestObjects,
+		object: TestObject,
+		payload: Parameters<(typeof connectDirectoryReceivers)["directory.transitionConnectInvite"]>[0],
+	) =>
+		object
+			.run(
+				connectDirectoryReceivers["directory.transitionConnectInvite"](payload).pipe(
+					Effect.provideService(Directory, Context.get(objects.directory, Directory)),
+				),
+			)
+			.pipe(Effect.orDie)
+
+	const acceptOf = (world: World, inviteId: ConnectInviteId, conversationId: ConnectConversationId) => {
+		const now = new Date().toISOString()
+		return {
+			id: inviteId,
+			conversationId,
+			from: "pending" as const,
+			to: "accepted" as const,
+			guestOrganizationId: world.b.id,
+			acceptedBy: world.b1,
+			acceptedAt: now,
+			updatedAt: now,
+		}
+	}
+
+	const guestMounts = (object: TestObject) =>
+		rows<{ isActive: number }>(
+			object,
+			`SELECT isActive FROM connect_conversation_channels WHERE role = 'guest'`,
+		)
+
+	it("an accept that reaches the directory after a revoke takes its mount down on both sides", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const { objects, a, b } = world
+				const { inviteId } = yield* share(world)
+				const conversationId = rows<{ id: ConnectConversationId }>(
+					a.object,
+					`SELECT id FROM connect_conversations`,
+				)[0]!.id
+				expect(guestMounts(b.object)).toEqual([{ isActive: 1 }])
+				expect(guestMounts(a.object)).toEqual([{ isActive: 1 }])
+
+				// The host's revoke landed first; B's accept (checked pending in B) arrives after it.
+				yield* landFirst(objects, inviteId, "revoked")
+				yield* deliverTransition(objects, b.object, acceptOf(world, inviteId, conversationId))
+				expect(yield* statusOf(objects, inviteId)).toBe("revoked")
+
+				// B takes its mount down (its own outbox), and tells the host.
+				yield* b.object.alarm
+				expect(guestMounts(b.object)).toEqual([{ isActive: 0 }])
+				expect(guestMounts(a.object)).toEqual([{ isActive: 0 }])
+			}),
+		))
+
+	it("a retried accept is a no-op, and a revoke or decline that lost changes nothing", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const { objects, a, b } = world
+				const { inviteId } = yield* share(world)
+				const conversationId = rows<{ id: ConnectConversationId }>(
+					a.object,
+					`SELECT id FROM connect_conversations`,
+				)[0]!.id
+				const accept = acceptOf(world, inviteId, conversationId)
+
+				// The accept again (an outbox retry after it applied): still accepted, still mounted.
+				yield* deliverTransition(objects, b.object, accept)
+				// A revoke and a decline that reached the directory after the accept.
+				for (const to of ["revoked", "declined"] as const) {
+					yield* deliverTransition(objects, a.object, {
+						...accept,
+						to,
+						guestOrganizationId: null,
+						acceptedBy: null,
+						acceptedAt: null,
+					})
+				}
+				yield* b.object.alarm
+				yield* a.object.alarm
+				expect(yield* statusOf(objects, inviteId)).toBe("accepted")
+				expect(guestMounts(b.object)).toEqual([{ isActive: 1 }])
+				expect(guestMounts(a.object)).toEqual([{ isActive: 1 }])
 			}),
 		))
 })

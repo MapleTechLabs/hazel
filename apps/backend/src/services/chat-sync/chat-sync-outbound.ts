@@ -19,7 +19,7 @@ import {
 	SyncChannelLinkId,
 	type UserId,
 } from "@hazel/schema"
-import { Effect, Option, Schema } from "effect"
+import { Cause, Effect, Match, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import type { MessageEventHook } from "../../worker/objects/channel/message-events"
 import { enqueueEffect, type EffectReceivers } from "../../worker/objects/effects/registry"
@@ -500,9 +500,20 @@ export const deliverChatSyncOutbound = Effect.fn("ChatSync.deliverOutbound")(fun
 						return ignored("failed")
 					}),
 		),
+		// An attempt the outbox times out (an interrupt) or that dies leaves the claim to be retried,
+		// not deduped. One evicted mid-flight never gets here: its claim's lease runs out instead.
+		Effect.onError((cause) =>
+			Cause.hasFails(cause) ? Effect.void : settleReceipt(receipt, "release").pipe(Effect.ignore),
+		),
 	)
-	if (outcome.status === "ignored")
-		yield* settleReceipt(receipt, { status: "ignored", reason: outcome.reason })
+	yield* settleReceipt(
+		receipt,
+		Match.value(outcome).pipe(
+			Match.when({ status: "ignored" }, ({ reason }) => ({ status: "ignored" as const, reason })),
+			Match.when({ status: "synced" }, () => ({ status: "processed" as const })),
+			Match.exhaustive,
+		),
+	)
 	yield* Effect.annotateCurrentSpan({
 		"chat_sync.outcome": outcome.status === "ignored" ? outcome.reason : "synced",
 	})

@@ -430,6 +430,31 @@ describe("MessageList", () => {
 		}),
 	)
 
+	it("a thread's starter shows its own reactions, from the parent channel", () => {
+		const parentId = ChannelId.make("00000005-0000-4000-8000-000000000002")
+		const starter = message(99, grace, NOW - 60 * MINUTE, { channelId: parentId })
+		const s = answerRowLookups(Scene.start(MessageList, { ...props, starterId: starter.id }))
+			.subscription(
+				`messages:"${channelId}"`,
+				MessageListMessage.UpdatedMessages({ order: [], upserts: [] }),
+			)
+			.subscription(`starter:"${starter.id}"`, MessageListMessage.UpdatedStarter({ message: starter }))
+			.subscription(
+				`starterReactions:"${starter.id}"`,
+				MessageListMessage.UpdatedStarterReactions({
+					reactions: [{ messageId: starter.id, userId: ada, emoji: "👍" }],
+				}),
+			)
+		const row = s.all(Locator.tag("hz:message")).find((node) => node.props?.["key"] === starter.id)
+		const reactions = (
+			row?.props?.["row"] as { readonly reactions?: ReadonlyArray<{ readonly emoji: string }> }
+		)?.reactions
+		assert.deepStrictEqual(
+			reactions?.map((reaction) => reaction.emoji),
+			["👍"],
+		)
+	})
+
 	it("the first window waits for the lookups that size its rows, in whichever order they answer", () => {
 		const page = window(3)
 		const messages = MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page })

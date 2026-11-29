@@ -108,7 +108,12 @@ export class InvitationRpcs extends RpcGroup.make(
 	Rpc.make("invitation.revoke", {
 		payload: Schema.Struct({ id: InvitationId }),
 		success: Schema.Void,
-		error: Schema.Union([InvitationNotFoundError, UnauthorizedError, InternalServerError]),
+		error: Schema.Union([
+			InvitationNotFoundError,
+			InvitationUnavailableError,
+			UnauthorizedError,
+			InternalServerError,
+		]),
 	})
 		.annotate(RequiredScopes, ["organization-members:write"])
 		.middleware(AuthMiddleware),

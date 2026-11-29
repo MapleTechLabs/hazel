@@ -14,6 +14,8 @@ export const searchField = defineRecipe<{ readonly width: FieldWidth }, never, "
 				layout: "row",
 				align: "center",
 				fill: true,
+				// Its input's intrinsic width must not hold the field itself wider than the row either.
+				minWidth: "0",
 				gap: "2",
 				radius: "lg",
 				// The kit input's transparent hairline: the paddings below are less it.

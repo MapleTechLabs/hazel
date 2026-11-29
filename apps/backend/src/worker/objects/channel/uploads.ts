@@ -1,6 +1,9 @@
 /**
  * Abandoned uploads fail inside their `ChannelObject`: an attachment still `uploading` `UPLOAD_TTL_MS` after it was presigned is
- * marked `failed` by the object's alarm, which this deadline wakes.
+ * marked `failed` by the object's alarm, which this deadline wakes. Only unlinked rows: an
+ * attachment a message already holds is never failed under it (rows linked before linking
+ * required `complete` may still say `uploading`), and the deadline skips them too, so they never
+ * hold the alarm overdue.
  */
 import { Database, SQLite, schema } from "@hazel/db"
 import { Clock, Effect } from "effect"
@@ -13,7 +16,7 @@ export const uploadDeadlines = Effect.gen(function* () {
 	const oldest = yield* db.first(
 		SQLite.from(schema.attachmentsTable)
 			.select("uploadedAt")
-			.where(($) => [$.status.eq("uploading"), $.deletedAt.isNull()])
+			.where(($) => [$.status.eq("uploading"), $.messageId.isNull(), $.deletedAt.isNull()])
 			.orderBy(($) => [[$.uploadedAt, "asc"]])
 			.limit(1),
 	)
@@ -34,6 +37,7 @@ export const failStaleUploads = Effect.gen(function* () {
 			.where(($) => [
 				$.status.eq("uploading"),
 				$.uploadedAt.lte(new Date(now - UPLOAD_TTL_MS)),
+				$.messageId.isNull(),
 				$.deletedAt.isNull(),
 			])
 			.returning("id"),

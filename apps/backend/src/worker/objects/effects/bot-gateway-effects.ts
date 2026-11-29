@@ -2,12 +2,16 @@
  * Bot gateway publishes, delivered by the sending `ChannelObject` itself after its commit: one
  * envelope per bot in the channel's `channel_bots` (projected by the `OrgObject`), appended to the
  * bot's `BotGateway` object (`bindBotGateways`). Replaces the global message outbox for these.
+ *
+ * One outbox row reaches several bots, and a retry (some appends failed) appends to all of them
+ * again: each append's `deliveryId` is derived from the row and the bot (`withRowDeliveryIds`), and
+ * the `BotGateway` appends a delivery id once.
  */
 import { Database, SQLite, schema } from "@hazel/db"
 import { BotGatewayInteractionCreatePayload, createBotGatewayPartitionKey } from "@hazel/domain"
 import { Message } from "@hazel/domain/models"
 import { BotId, OrganizationId } from "@hazel/schema"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 import { messageEventEnvelope } from "../../../services/bot-gateway-service"
 import { BotGatewayTransport } from "../../../services/bot-gateway-transport"
 import { Directory } from "../../../services/directory"
@@ -62,6 +66,40 @@ const authorOf = (userId: typeof Message.Schema.Type.authorId) =>
 			isBot: row.userType === "machine",
 		}))
 	})
+
+/** A UUID-shaped id from SHA-256 of `key`: the same for the same key. */
+const stableUuid = (key: string) =>
+	Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))).pipe(
+		Effect.map((digest) => {
+			const hex = [...new Uint8Array(digest).slice(0, 16)]
+				.map((byte) => byte.toString(16).padStart(2, "0"))
+				.join("")
+			// RFC 9562 version 8 (custom), variant 10.
+			const variant = ((parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16)
+			return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+		}),
+	)
+
+/** The `deliveryId` of outbox row `rowId`'s append to `botId`: the same on every retry of the row. */
+export const rowDeliveryId = (rowId: string, botId: BotId) => stableUuid(`bot-gateway:${rowId}:${botId}`)
+
+/**
+ * The transport for delivering outbox row `rowId`: every append carries the row's delivery id for
+ * its bot, so the `BotGateway` drops the appends a retry repeats. A receiver appends to a bot once
+ * per row.
+ */
+export const withRowDeliveryIds = (rowId: string) =>
+	Layer.effect(
+		BotGatewayTransport,
+		Effect.map(BotGatewayTransport, (transport) =>
+			BotGatewayTransport.of({
+				append: (botId, envelope, region) =>
+					Effect.flatMap(rowDeliveryId(rowId, botId), (deliveryId) =>
+						transport.append(botId, { ...envelope, deliveryId }, region),
+					),
+			}),
+		),
+	)
 
 export const botGatewayReceivers = {
 	"botGateway.messageEvent": (payload) =>

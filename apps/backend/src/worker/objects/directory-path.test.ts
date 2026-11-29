@@ -7,7 +7,7 @@
 import { CurrentUser } from "@hazel/domain"
 import type { BotId, ChannelId, NotificationId, OrganizationId, UserId } from "@hazel/schema"
 import { makeFakeSocket } from "@hazel/sync-do/testing"
-import { Cause, Effect, Exit, Option, type Scope } from "effect"
+import { Cause, Effect, Exit, Fiber, Option, type Scope } from "effect"
 import { Hex } from "effect/encoding"
 import { describe, expect, it } from "vitest"
 import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/dispatch"
@@ -668,6 +668,135 @@ describe("directory path", () => {
 					principalOf(invitee, "invitee@example.com"),
 				)
 				expect(errorTag(again)).toBe("InvitationUnavailableError")
+			}),
+		))
+})
+
+describe("invitation.accept racing a revoke", () => {
+	/** A pending invitation for `email` with a known token; returns its id and token. */
+	const invite = (objects: TestObjects, s: Seed, email: string) =>
+		Effect.gen(function* () {
+			const id = uuid()
+			const token = `invite-token-${id}`
+			const hash = Hex.encode(
+				new Uint8Array(
+					yield* Effect.promise(() =>
+						crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)),
+					),
+				),
+			)
+			yield* objects.directorySql
+				.unsafe(
+					`INSERT INTO organization_invitations (id, "organizationId", email, role, "tokenHash", "invitedBy", "expiresAt")
+					VALUES ('${id}', '${s.orgId}', '${email}', 'member', '${hash}', '${s.owner}', '${new Date(Date.now() + 60_000).toISOString()}')`,
+				)
+				.pipe(Effect.orDie)
+			return { id, token }
+		})
+
+	const statusOf = (objects: TestObjects, id: string) =>
+		Effect.map(
+			directoryRows<{ status: string }>(
+				objects,
+				`SELECT status FROM organization_invitations WHERE id = '${id}'`,
+			),
+			(rows) => rows[0]?.status,
+		)
+
+	const isMember = (org: TestObject, userId: UserId) =>
+		org.storage.db
+			.prepare(`SELECT count(*) AS n FROM organization_members WHERE userId = ? AND deletedAt IS NULL`)
+			.get(userId)
+
+	it("a revoke while the invitee joins finds it claimed: they join and it ends accepted", () =>
+		run(
+			Effect.gen(function* () {
+				const objects = yield* makeTestObjects
+				const { seed: s, org } = yield* seed(objects)
+				const invitee = uuid() as UserId
+				yield* insertDirectoryUser(objects, invitee, "invitee@example.com").pipe(Effect.orDie)
+				const { id, token } = yield* invite(objects, s, "invitee@example.com")
+
+				// The join is in flight (the org is slow) when an admin revokes.
+				const slow = objects.hold(orgTarget(s.orgId))
+				const accept = yield* Effect.forkChild(
+					objects.invokeDirectory(
+						"invitation.accept",
+						{ token },
+						principalOf(invitee, "invitee@example.com"),
+					),
+				)
+				yield* slow.reached
+				expect(yield* statusOf(objects, id)).toBe("accepting")
+				// Refused (not silently ignored): the admin learns it is being accepted.
+				expect(errorTag(yield* call(org, s.orgId, "invitation.revoke", { id }, s.owner))).toBe(
+					"InvitationUnavailableError",
+				)
+				expect(yield* statusOf(objects, id)).toBe("accepting")
+
+				yield* slow.release
+				ok(yield* Fiber.join(accept))
+				expect(yield* statusOf(objects, id)).toBe("accepted")
+				expect(isMember(org, invitee)).toEqual({ n: 1 })
+			}),
+		))
+
+	it("a join that fails hands the claim back: pending again, and a retry joins", () =>
+		run(
+			Effect.gen(function* () {
+				const objects = yield* makeTestObjects
+				const { seed: s, org } = yield* seed(objects)
+				const invitee = uuid() as UserId
+				yield* insertDirectoryUser(objects, invitee, "invitee@example.com").pipe(Effect.orDie)
+				const { id, token } = yield* invite(objects, s, "invitee@example.com")
+				const accept = objects.invokeDirectory(
+					"invitation.accept",
+					{ token },
+					principalOf(invitee, "invitee@example.com"),
+				)
+
+				objects.setUnreachable(orgTarget(s.orgId), true)
+				expect(errorTag(yield* accept)).toBe("InternalServerError")
+				expect(yield* statusOf(objects, id)).toBe("pending")
+				expect(isMember(org, invitee)).toEqual({ n: 0 })
+
+				objects.setUnreachable(orgTarget(s.orgId), false)
+				ok(yield* accept)
+				expect(yield* statusOf(objects, id)).toBe("accepted")
+				expect(isMember(org, invitee)).toEqual({ n: 1 })
+			}),
+		))
+
+	it("a claim left by a join that never settled is the invitee's to retry, and nobody else's", () =>
+		run(
+			Effect.gen(function* () {
+				const objects = yield* makeTestObjects
+				const { seed: s, org } = yield* seed(objects)
+				const invitee = uuid() as UserId
+				yield* insertDirectoryUser(objects, invitee, "invitee@example.com").pipe(Effect.orDie)
+				const { id, token } = yield* invite(objects, s, "invitee@example.com")
+				// The Worker died mid-join: claimed, never settled.
+				yield* objects.directorySql
+					.unsafe(
+						`UPDATE organization_invitations SET status = 'accepting', "acceptedBy" = '${invitee}' WHERE id = '${id}'`,
+					)
+					.pipe(Effect.orDie)
+				// Not revocable meanwhile.
+				// Refused (not silently ignored): the admin learns it is being accepted.
+				expect(errorTag(yield* call(org, s.orgId, "invitation.revoke", { id }, s.owner))).toBe(
+					"InvitationUnavailableError",
+				)
+				expect(yield* statusOf(objects, id)).toBe("accepting")
+
+				ok(
+					yield* objects.invokeDirectory(
+						"invitation.accept",
+						{ token },
+						principalOf(invitee, "invitee@example.com"),
+					),
+				)
+				expect(yield* statusOf(objects, id)).toBe("accepted")
+				expect(isMember(org, invitee)).toEqual({ n: 1 })
 			}),
 		))
 })

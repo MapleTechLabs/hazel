@@ -1861,7 +1861,7 @@ public enum HazelTheme {
             defaults: ["width": "auto"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, background: Colors.field, borderColor: Colors.clear, borderWidth: 1, radius: 8, paddingX: 11, gap: 8, fill: true, transition: 0.15)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, background: Colors.field, borderColor: Colors.clear, borderWidth: 1, radius: 8, paddingX: 11, gap: 8, fill: true, transition: 0.15, minWidth: 0)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg, size: 20, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", style: Style(background: Colors.clear, color: Colors.fg, paddingY: 9, paddingStart: 1, text: .body, grow: true, minWidth: 0)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "shortcut", style: Style(align: .center, justify: .center, background: Colors.bg, color: Colors.fg3, borderColor: Colors.border, borderWidth: 1, radius: 4, paddingX: 4, minHeight: 18, text: .micro, strong: true, shadow: "xs", nowrap: true, minWidth: 18, hidden: true)),
