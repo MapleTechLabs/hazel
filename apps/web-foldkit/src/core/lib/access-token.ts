@@ -55,6 +55,8 @@ const backendUrl = apiUrl
 interface EarlyToken {
 	readonly response: Promise<Response | null>
 	readonly startedAtMs: number
+	/** Aborts the early request (absent from a page cached before it existed). */
+	readonly abort?: () => void
 }
 
 declare global {
@@ -70,30 +72,41 @@ const EARLY_TOKEN_MAX_AGE_MS = 30_000
  * The early exchange's response, taken once. Only a token is reused: a refused or failed early
  * exchange is asked again here, so it never reports a session that ended in between.
  */
-const takeEarlyToken = (): Promise<Response | null> => {
+const takeEarlyToken: Effect.Effect<Response | null> = Effect.suspend(() => {
 	const early = typeof window === "undefined" ? undefined : window.__hazelEarlyToken
-	if (early === undefined) return Promise.resolve(null)
+	if (early === undefined) return Effect.succeed(null)
 	window.__hazelEarlyToken = undefined
-	if (Date.now() - early.startedAtMs > EARLY_TOKEN_MAX_AGE_MS) return Promise.resolve(null)
-	return early.response.then((response) => (response?.ok ? response : null))
-}
+	if (Date.now() - early.startedAtMs > EARLY_TOKEN_MAX_AGE_MS) return Effect.succeed(null)
+	return Effect.promise(() => early.response.then((response) => (response?.ok ? response : null))).pipe(
+		// An attempt that timed out waiting on it takes the request down with it.
+		Effect.onInterrupt(() => Effect.sync(() => early.abort?.())),
+	)
+})
 
 /** Attempts per exchange: a network error or 5xx right after sign-in is usually momentary. */
 const EXCHANGE_ATTEMPTS = 3
+
+/**
+ * One attempt that has not answered by then is abandoned (its request aborted) and retried. A
+ * request the network dropped without a word (a laptop back from sleep, a dead keep-alive
+ * connection) never settles on its own, and every sync socket waits on this exchange.
+ */
+const EXCHANGE_TIMEOUT = Duration.seconds(8)
 
 const unreachable = (cause: unknown) => new TokenExchangeError({ reason: "Unreachable", cause })
 
 /** A token, or `null` when the API answered and there is no session (or sign-out superseded this exchange). */
 const exchangeOnce = (startedGeneration: number): Effect.Effect<string | null, TokenExchangeError> =>
 	Effect.gen(function* () {
-		const early = yield* Effect.promise(takeEarlyToken)
+		const early = yield* takeEarlyToken
 		const authorization = yield* sessionAuthorizationEffect.pipe(Effect.mapError(unreachable))
 		const response =
 			early ??
 			(yield* Effect.tryPromise({
-				try: () =>
+				try: (signal) =>
 					fetch(`${backendUrl()}/auth/token`, {
 						method: "POST",
+						signal,
 						// The desktop app's session is a bearer; a browser's is the API's cookie.
 						...(authorization === null
 							? { credentials: "include" as const, headers: { "x-effect-auth-csrf": "1" } }
@@ -120,7 +133,12 @@ const exchangeOnce = (startedGeneration: number): Effect.Effect<string | null, T
 		if (startedGeneration !== generation) return null
 		cached = { token: body.token, expiresAtMs: Date.now() + body.expiresIn * 1000 }
 		return body.token
-	})
+	}).pipe(
+		Effect.timeoutOrElse({
+			duration: EXCHANGE_TIMEOUT,
+			orElse: () => Effect.fail(new TokenExchangeError({ reason: "Unreachable" })),
+		}),
+	)
 
 /** Retries an exchange the API did not answer (500ms, then 1s), unless sign-out superseded it. */
 const exchange = (startedGeneration: number): Effect.Effect<AccessTokenResult> =>

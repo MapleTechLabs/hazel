@@ -378,6 +378,36 @@ describe("SyncConnection", () => {
 		expect(connection.phaseTag).toBe("Released")
 	})
 
+	it("backs off and asks again when a token read never settles", async () => {
+		const sockets = fakeSockets()
+		const reads: Array<(token: string) => void> = []
+		const connection = new SyncConnection({
+			kind: "org",
+			id: "a",
+			baseUrl: "https://sync.test",
+			getToken: () => new Promise((resolve) => void reads.push(resolve)),
+			WebSocket: sockets.WebSocket,
+			backoff: { initialDelayMs: 1000, maxDelayMs: 30_000, multiplier: 2, jitter: false },
+			tokenTimeoutMs: 15_000,
+			log: silent,
+		})
+		connection.start()
+		expect(connection.phaseTag).toBe("AwaitingToken")
+		await vi.advanceTimersByTimeAsync(15_000)
+		expect(connection.phaseTag).toBe("Backoff")
+		expect(connection.status).toMatchObject({ state: "error", terminal: false })
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(reads).toHaveLength(2)
+		// The hung read answering late changes nothing; the fresh one opens the socket.
+		reads[0]!("late")
+		await flush()
+		expect(sockets.count("/sync/org/a")).toBe(0)
+		reads[1]!("fresh")
+		await flush()
+		expect(sockets.count("/sync/org/a")).toBe(1)
+		connection.close()
+	})
+
 	it("drops a token read the connection moved on from (resync while awaiting it)", async () => {
 		const sockets = fakeSockets()
 		const reads: Array<(token: string) => void> = []

@@ -86,6 +86,12 @@ export interface SyncConnectionOptions {
 	readonly reauthLeadMs?: number
 	/** How long a `LoadOlder`/`LoadByIds` waits for its answer before it counts as failed. @default 30000 */
 	readonly pageTimeoutMs?: number
+	/**
+	 * How long a token read may take before the attempt counts as failed and backs off. A read
+	 * that never settles (a token request the network dropped) would otherwise leave the source
+	 * connecting forever, and every query on it loading. @default 15000
+	 */
+	readonly tokenTimeoutMs?: number
 	readonly log?: SyncLogger
 }
 
@@ -510,11 +516,22 @@ export class SyncConnection {
 		this.setStatus({ state: "connecting", attempt: this.attempt })
 
 		let token: SyncTokenResult
+		let tokenTimer: ReturnType<typeof setTimeout> | undefined
 		try {
-			token = await this.options.getToken()
+			token = await Promise.race([
+				this.options.getToken(),
+				new Promise<"unavailable">((resolve) => {
+					tokenTimer = setTimeout(
+						() => resolve("unavailable"),
+						this.options.tokenTimeoutMs ?? 15_000,
+					)
+				}),
+			])
 		} catch (cause) {
 			this.log("warning", "Sync token read failed", { source: this.source, cause })
 			token = "unavailable"
+		} finally {
+			clearTimeout(tokenTimer)
 		}
 		if (this.phase._tag !== "AwaitingToken" || this.phase.generation !== generation) return
 

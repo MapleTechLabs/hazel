@@ -34,6 +34,11 @@ const decodeToken = Schema.decodeUnknownEffect(TokenResponse)
 const RENEW_BEFORE_MS = 60_000
 /** Attempts per exchange: a network error or 5xx right after sign-in is usually momentary. */
 const EXCHANGE_ATTEMPTS = 3
+/**
+ * One attempt that has not answered by then is abandoned (its request interrupted) and retried, as
+ * the web's: a request the network dropped never settles, and every sync socket waits on `pending`.
+ */
+const EXCHANGE_TIMEOUT_MS = 8_000
 /** The shell hears a rejected session at most this often (the web's subscriber throttles the same). */
 const REJECTED_EVERY_MS = 30_000
 
@@ -55,12 +60,15 @@ export interface NativeSessionOptions {
 	readonly http: HttpClient.HttpClient
 	readonly apiUrl: string
 	readonly now?: () => number
+	/** How long one exchange attempt may take. @default 8000 */
+	readonly exchangeTimeoutMs?: number | undefined
 }
 
 /** The service, and the controls a sign-in screen needs on iOS. */
 export const makeNativeSession = (options: NativeSessionOptions) => {
 	const { bridge, http, apiUrl } = options
 	const now = options.now ?? Date.now
+	const exchangeTimeout = Duration.millis(options.exchangeTimeoutMs ?? EXCHANGE_TIMEOUT_MS)
 	let generation = 0
 	let cached: { readonly token: string; readonly expiresAtMs: number } | null = null
 	let pending: Promise<SyncTokenResult> | null = null
@@ -114,7 +122,13 @@ export const makeNativeSession = (options: NativeSessionOptions) => {
 			if (started !== generation) return null
 			cached = { token: body.token, expiresAtMs: now() + body.expiresIn * 1000 }
 			return body.token
-		}).pipe(Effect.scoped)
+		}).pipe(
+			Effect.scoped,
+			Effect.timeoutOrElse({
+				duration: exchangeTimeout,
+				orElse: () => Effect.fail(new ExchangeUnavailable({ cause: "timed out" })),
+			}),
+		)
 
 	const exchange = (started: number, bearer: string): Effect.Effect<SyncTokenResult> =>
 		exchangeOnce(started, bearer).pipe(
