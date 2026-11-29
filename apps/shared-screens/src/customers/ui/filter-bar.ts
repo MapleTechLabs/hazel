@@ -184,6 +184,7 @@ export const shortcutBar = <Msg>(h: Hazel.H<Msg>, shortcuts: ReadonlyArray<Short
 	h.stack
 		.axis("horizontal")
 		.align("center")
+		.wrap()
 		.regularOnly()
 		.children(
 			...shortcuts.map((shortcut) =>
