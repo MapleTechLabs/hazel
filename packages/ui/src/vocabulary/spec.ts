@@ -120,6 +120,9 @@ export const tags = {
 			// Phase 4 (`p4-onboarding-sticky-nav`): the row sticks to its scroll area's bottom edge while
 			// the content scrolls under it, on the page's ground (a flow's Back and Continue).
 			pinned: flag,
+			// A flow's step as it is entered (`p4-onboarding-step-motion`): the stack plays its enter
+			// motion once, when it is first drawn with the flag.
+			entering: flag,
 			// Phase 4 (`p4-page-gutter`): a page's gutter inside the stack.
 			inset: option(O.StackInset, "none"),
 		},
@@ -620,6 +623,8 @@ export const tags = {
 			copyable: flag,
 			prefix: text,
 			suffix: text,
+			// The field takes focus when it is first drawn (`p4-field-autofocus`): a form's first field.
+			autofocus: flag,
 		},
 		events: { ...textFieldEvents, copy: none },
 		commands: ["focus", "blur", "select"],
@@ -979,6 +984,10 @@ export const tags = {
 			// with crumbs stays one row tall; `titleIcon` is a mark before the title (a thread's).
 			inlineCrumbs: flag,
 			titleIcon: value(O.IconName),
+			// `centered` as a flow of steps (`p4-onboarding-column`): a wider column on a stage of one
+			// height, so each step's heading starts at the same place and its last row (a `pinned`
+			// stack, Back and Continue) ends at the same place.
+			flow: flag,
 		},
 		// `floatingAction`: the screen's primary action, a round button over the content's end corner.
 		// Phase 4: `aside` is `centered`'s brand panel beside the card (regular size class only);

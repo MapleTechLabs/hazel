@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The invite step (today's `steps/invite.ts`, from `invite-team-step.tsx`): up to ten addresses,
+ * The invite step: up to ten addresses,
  * invited to the workspace as members. It is optional: with no address Continue reads "Skip for
  * now" and moves on; with some, every filled field must be an address, and the send's result shows
  * as a toast as the flow moves on.
@@ -13,7 +13,7 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { sendInvitations } from "../../modals/invitations"
-import { StepHeader, StepNavigation } from "../components/StepLayout"
+import { StepFrame } from "../components/StepLayout"
 import { filledEmails, hasSendableEmails, isInvalidEmail, MAX_INVITES, sentToast } from "../domain/invites"
 import { OnboardingStepEvents, type StepInput } from "./OnboardingStep"
 
@@ -148,28 +148,37 @@ export const InviteFormNoDeps = InviteFormDef.make({
 	view: (h, model) => {
 		const isFull = model.rows.length >= MAX_INVITES
 		const canRemove = model.rows.length > 1
-		return h.stack.density("relaxed").children(
-			StepHeader(h, {
-				title: "Invite your team",
-				description:
-					"Collaboration is better together. Invite teammates to join your workspace (you can also do this later).",
-			}),
-			h.stack.children(
+		return StepFrame(
+			h,
+			{
+				key: "invite",
+				header: {
+					title: "Invite your team",
+					description: "Add the people you work with. You can always invite more later.",
+				},
+				navigation: {
+					onContinue: InviteFormMessage.PressedContinue(),
+					onBack: InviteFormMessage.PressedBack(),
+					isLoading: model.isSending,
+					continueLabel: hasSendableEmails(textsOf(model.rows)) ? "Send invites" : "Skip for now",
+				},
+			},
+			h.stack.key("emails").children(
 				// HAZEL-GAP(p4-field-label-hidden): today's field is named "Email N" for assistive tech only;
-				// `textField` names a field only with a visible label, so these go by their placeholder.
-				// HAZEL-GAP(p4-field-autofocus): today's first field takes focus when the step opens.
-				...model.rows.map((row) =>
+				// `textField` names a field only with a visible label, so the first row carries the
+				// group's label and the rest go by their placeholder.
+				...model.rows.map((row, index) =>
 					h.stack
 						.key(`invite-${row.id}`)
 						.axis("horizontal")
-						.align("start")
+						.align(index === 0 ? "end" : "start")
 						.density("compact")
 						.children(
-							h.textField
-								.placeholder("colleague@example.com")
+							(index === 0 ? h.textField.label("Email addresses").autofocus() : h.textField)
+								.placeholder("teammate@company.com")
 								.inputKind("email")
 								.value(row.email)
-								.error(row.invalid ? "Please enter a valid email address" : undefined)
+								.error(row.invalid ? "Enter a valid email address" : undefined)
 								.on("change", (payload) =>
 									InviteFormMessage.ChangedEmail({ rowId: row.id, payload }),
 								)
@@ -179,35 +188,34 @@ export const InviteFormNoDeps = InviteFormDef.make({
 										.label("Remove email")
 										.icon("close")
 										.iconOnly()
-										.variant("secondary")
-										.size("small")
+										.variant("ghost")
 										.on("press", InviteFormMessage.PressedRemove({ rowId: row.id }))
 								: null,
 						),
 				),
-				h.button
-					.key("add")
-					.label("Add another email")
-					.icon("plus")
-					.variant("secondary")
-					.disabled(isFull)
-					.on("press", InviteFormMessage.PressedAdd()),
-				isFull
-					? h.text
-							.key("full")
-							.role("caption")
-							.tone("muted")
-							.children(
-								`Maximum of ${MAX_INVITES} invites at a time. You can invite more later.`,
-							)
-					: null,
+				h.stack
+					.key("more")
+					.axis("horizontal")
+					.align("center")
+					.density("cozy")
+					.children(
+						h.button
+							.key("add")
+							.label("Add another")
+							.icon("plus")
+							.variant("outline")
+							.size("small")
+							.disabled(isFull)
+							.on("press", InviteFormMessage.PressedAdd()),
+						isFull
+							? h.text
+									.key("full")
+									.role("caption")
+									.tone("muted")
+									.children(`That's ${MAX_INVITES}, the most at once. Invite more later.`)
+							: null,
+					),
 			),
-			StepNavigation(h, {
-				onContinue: InviteFormMessage.PressedContinue(),
-				onBack: InviteFormMessage.PressedBack(),
-				isLoading: model.isSending,
-				continueLabel: hasSendableEmails(textsOf(model.rows)) ? "Send invites" : "Skip for now",
-			}),
 		)
 	},
 })

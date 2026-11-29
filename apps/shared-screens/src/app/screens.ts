@@ -276,13 +276,14 @@ export const screens: Registry = {
 	},
 	// One instance per visit; `?step=` changes reach it as props.
 	Onboarding: {
-		page: ({ route, session, theme, nowMs }) =>
+		page: ({ route, session, theme, nowMs, install }) =>
 			pageCall("Onboarding", route._tag, {
 				session,
 				urlStep: Option.getOrNull(route.step),
 				orgId: Option.getOrNull(route.orgId),
 				theme,
 				nowMs,
+				shareHost: shareHostOf(install.appOrigin),
 			}),
 	},
 	OnboardingSetupOrganization: {

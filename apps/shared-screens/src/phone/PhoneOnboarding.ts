@@ -123,6 +123,7 @@ export const PhoneOnboarding = Hazel.component({
 						orgId: null,
 						theme: model.theme,
 						nowMs: model.nowMs,
+						shareHost: h.props.shareHost,
 					},
 				})
 	},

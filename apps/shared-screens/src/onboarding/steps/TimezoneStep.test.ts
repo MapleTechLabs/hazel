@@ -43,7 +43,7 @@ describe("time zone step", () => {
 		expect(args.selected).toBe("America/Phoenix")
 		expect(args.cities[0]?.timezone).toBe("America/Phoenix")
 		s.fire(cities, "pick", { timezone: "Asia/Tokyo" })
-			.fire(button("Continue →"), "press")
+			.fire(button("Continue"), "press")
 			.expectExact(UpdateTimezone.make({ userId: signedIn.user!.id, timezone: "Asia/Tokyo" }))
 			.resolve(UpdateTimezone, TimezoneFormMessage.SucceededUpdateTimezone({ timezone: "Asia/Tokyo" }))
 			.emitted(OnboardingStepEvents.Continued({ patch: { timezone: "Asia/Tokyo" } }))
@@ -57,7 +57,7 @@ describe("time zone step", () => {
 
 	test("a failed save says why and lets the user try again", () => {
 		const s = start()
-			.fire(button("Continue →"), "press")
+			.fire(button("Continue"), "press")
 			.resolve(UpdateTimezone, TimezoneFormMessage.FailedUpdateTimezone({ reason: "UserNotFound" }))
 			.expectExact(
 				ShowToast.make({
@@ -69,6 +69,6 @@ describe("time zone step", () => {
 				}),
 			)
 			.resolve(ShowToast, Component.noop)
-		expect(s.get(button("Continue →")).props?.["loading"]).toBeUndefined()
+		expect(s.get(button("Continue")).props?.["loading"]).toBeUndefined()
 	})
 })

@@ -1,6 +1,6 @@
 import type { ComparePage } from "../compare-entry"
 
-/** `?step=useCases` in the creator flow: the team size cards with "2-10 people" picked. */
+/** `?step=useCases` in the creator flow: the team size cards with "2–10" picked. */
 export default {
 	flag: "hazel:native:Onboarding",
 	href: "/onboarding?step=useCases",
@@ -9,6 +9,6 @@ export default {
 	region: "viewport",
 	steps: [
 		{ waitFor: 'text="How big is your team?" >> visible=true' },
-		{ click: 'text="2-10 people" >> visible=true' },
+		{ click: 'text="2–10" >> visible=true' },
 	],
 } satisfies ComparePage

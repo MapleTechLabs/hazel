@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The profile step (today's `steps/profile.ts`): the user's first and last name, saved through
+ * The profile step: the user's first and last name, side by side, saved through
  * `user.update`. The names start as `user.me`'s, which may arrive after the step opens; the form
  * shows a missing name only after an edit, as today's validates on change.
  */
@@ -13,7 +13,7 @@ import { Effect, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { Session } from "../../app/session"
 import { catchCommon, CommonReason, copyOf, errorToast } from "../../modals/feedback"
-import { StepHeader, StepNavigation } from "../components/StepLayout"
+import { StepFrame } from "../components/StepLayout"
 import { OnboardingStepEvents, type StepInput } from "./OnboardingStep"
 
 /** Why `user.update` failed, beyond the shared reasons. */
@@ -134,36 +134,41 @@ export const ProfileFormNoDeps = ProfileFormDef.make({
 			edited !== null && isMissing(edited) ? `${label} is required` : undefined
 		const firstError = errorOf(model.firstName, "First name")
 		const lastError = errorOf(model.lastName, "Last name")
-		return h.stack.density("relaxed").children(
-			StepHeader(h, {
-				title: "Set up your profile",
-				description: "Tell us a bit about yourself to personalize your experience",
-			}),
-			// HAZEL-GAP(p4-field-autofocus): today's first name field takes focus when the step opens.
-			h.stack.children(
-				h.textField
-					.label("First name")
-					.placeholder("John")
-					.description("Your first name as you'd like it to appear")
-					.value(names.firstName)
-					.error(firstError)
-					.on("change", (payload) => ProfileFormMessage.ChangedFirstName({ payload }))
-					.on("submit", () => ProfileFormMessage.SubmittedProfile()),
-				h.textField
-					.label("Last name")
-					.placeholder("Doe")
-					.description("Your last name as you'd like it to appear")
-					.value(names.lastName)
-					.error(lastError)
-					.on("change", (payload) => ProfileFormMessage.ChangedLastName({ payload }))
-					.on("submit", () => ProfileFormMessage.SubmittedProfile()),
-			),
-			StepNavigation(h, {
-				onContinue: ProfileFormMessage.SubmittedProfile(),
-				onBack: ProfileFormMessage.PressedBack(),
-				canContinue: firstError === undefined && lastError === undefined,
-				isLoading: model.isSubmitting,
-			}),
+		return StepFrame(
+			h,
+			{
+				key: "profile",
+				header: {
+					title: "What's your name?",
+					description: "It's how teammates will see, find and mention you.",
+				},
+				navigation: {
+					onContinue: ProfileFormMessage.SubmittedProfile(),
+					onBack: ProfileFormMessage.PressedBack(),
+					canContinue: firstError === undefined && lastError === undefined,
+					isLoading: model.isSubmitting,
+				},
+			},
+			h.grid
+				.key("names")
+				.columns("2")
+				.children(
+					h.textField
+						.label("First name")
+						.placeholder("Ada")
+						.autofocus()
+						.value(names.firstName)
+						.error(firstError)
+						.on("change", (payload) => ProfileFormMessage.ChangedFirstName({ payload }))
+						.on("submit", () => ProfileFormMessage.SubmittedProfile()),
+					h.textField
+						.label("Last name")
+						.placeholder("Lovelace")
+						.value(names.lastName)
+						.error(lastError)
+						.on("change", (payload) => ProfileFormMessage.ChangedLastName({ payload }))
+						.on("submit", () => ProfileFormMessage.SubmittedProfile()),
+				),
 		)
 	},
 })

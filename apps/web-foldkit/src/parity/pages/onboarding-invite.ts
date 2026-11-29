@@ -9,9 +9,9 @@ export default {
 	region: "viewport",
 	steps: [
 		{ waitFor: 'text="Invite your team" >> visible=true' },
-		{ fill: 'input[placeholder="colleague@example.com"]', text: "not-an-address" },
+		{ fill: 'input[placeholder="teammate@company.com"]', text: "not-an-address" },
 		// Not an address, so Continue still reads "Skip for now"; pressing it checks the row.
 		{ click: "text=/Skip for now/ >> visible=true" },
-		{ waitFor: 'text="Please enter a valid email address" >> visible=true' },
+		{ waitFor: 'text="Enter a valid email address" >> visible=true' },
 	],
 } satisfies ComparePage

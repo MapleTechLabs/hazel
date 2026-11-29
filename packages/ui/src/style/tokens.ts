@@ -538,6 +538,8 @@ export const tokens = {
 		messageIn: { keyframes: "message", duration: "enter", easing: "enter" },
 		/** `fade-in slide-in-from-bottom-2 animate-in duration-150` (tw-animate's `ease`). */
 		suggestionsIn: { keyframes: "lift", duration: "fast", easing: "css" },
+		/** A flow's step as it is entered (`stack` `entering`): the same lift, at a dialog's pace. */
+		stepIn: { keyframes: "lift", duration: "normal", easing: "out" },
 		reactionIn: { keyframes: "reaction", duration: "reactionEnter", easing: "overshoot" },
 		reactionPop: { keyframes: "pop", duration: "reactionPop", easing: "overshoot" },
 		countUp: { keyframes: "countUp", duration: "enter", easing: "enter" },

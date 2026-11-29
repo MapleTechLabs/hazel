@@ -44,4 +44,8 @@ export const invitedTo: Membership = {
 	memberId: OrganizationMemberId.make("00000003-0000-4000-8000-000000000001"),
 	name: "Hazel Labs",
 	slug: "hazel",
+	isOwner: false,
 }
+
+/** The workspace Ada made herself: the creator flow, with no `workspace` step left to do. */
+export const ownerOf: Membership = { ...invitedTo, isOwner: true }

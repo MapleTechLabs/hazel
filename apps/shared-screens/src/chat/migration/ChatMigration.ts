@@ -29,6 +29,7 @@ import {
 	Workspace,
 } from "./model"
 import { PROVIDER_ORDER, PROVIDERS } from "./providers"
+import { StepHeader } from "../../onboarding/components/StepLayout"
 
 export const ChatMigrationProps = Schema.Struct({
 	/** Null until the page knows it; a provider the OAuth return names waits for it. */
@@ -425,8 +426,9 @@ const choosingProvider = (h: H, phase: Phase): Step => ({
 		? [
 				h.button
 					.key("leave")
-					.label("← Back")
-					.variant("secondary")
+					.label("Back")
+					.icon("arrow-left")
+					.variant("ghost")
 					.disabled(isBusy(phase))
 					.on("press", ChatMigrationMessage.PressedLeave()),
 			]
@@ -435,7 +437,7 @@ const choosingProvider = (h: H, phase: Phase): Step => ({
 		? [
 				h.button
 					.key("skip")
-					.label("Skip for now →")
+					.label("Skip for now")
 					.disabled(isBusy(phase))
 					.on("press", ChatMigrationMessage.PressedSkip()),
 			]
@@ -1024,6 +1026,20 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 							h.spacer,
 							...(step.actions as Array<never>),
 						)
+		// Onboarding's step (`canSkip`): the flow's frame, its heading, and the row pinned to the stage's end.
+		if (h.props.canSkip)
+			return h.stack.key("chat-migration").children(
+				h.stack
+					.key("rows")
+					.density("relaxed")
+					.entering()
+					.children(
+						StepHeader(h, { title: step.title, description: step.description }),
+						...(step.body as Array<never>),
+					),
+				h.spacer,
+				footer?.pinned() ?? null,
+			)
 		return h.stack
 			.key("chat-migration")
 			.density("relaxed")
