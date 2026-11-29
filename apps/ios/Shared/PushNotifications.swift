@@ -103,6 +103,9 @@ final class PushCenter: NSObject {
     }
 
     private(set) var registration: Registration = .unregistered
+    /// Tokens sent to `pushDevice.register` whose request failed: the server may still have stored
+    /// one (a lost response), so sign-out unregisters them too before the session goes.
+    private var sentUnconfirmed: Set<String> = []
     /// The last token APNs handed; a fresh one replaces it (`registered(_:)`).
     private var token: String?
     /// Each `deviceToken()` call's continuation, with its own timeout.
@@ -156,13 +159,17 @@ final class PushCenter: NSObject {
             let token = try await task.value
             // A sign-out meanwhile took the registration over: it forgets this token itself.
             if case let .registering(_, _, current) = registration, current == task {
+                sentUnconfirmed.remove(token)
                 registration = .registered(token: token, userId: userId)
                 PushCenter.log.log("[push] registered \(token.prefix(8), privacy: .public)…")
                 rotateIfStale()
             }
             return Self.answer(token)
         } catch {
-            if case let .registering(_, _, current) = registration, current == task { registration = .unregistered }
+            if case let .registering(_, _, current) = registration, current == task {
+                if let sent = attempt.token { sentUnconfirmed.insert(sent) }
+                registration = .unregistered
+            }
             throw error
         }
     }
@@ -181,15 +188,26 @@ final class PushCenter: NSObject {
     /// waits for it before it ends the session; an API that can't be reached drops the token itself
     /// when APNs reports it gone.
     func signOut() async {
+        let strays = sentUnconfirmed
+        sentUnconfirmed = []
         switch registration {
         case let .unregistering(task):
             return await task.value
         case .unregistered:
-            PushAccount.forget()
-            return
+            guard !strays.isEmpty else {
+                PushAccount.forget()
+                return
+            }
+            let task = Task<Void, Never> {
+                for token in strays { await Self.unregister(token) }
+                PushAccount.forget()
+            }
+            registration = .unregistering(task: task)
+            await finish(task)
         case let .registering(_, attempt, pending):
             attempt.retired = true
             let task = Task<Void, Never> {
+                for token in strays where token != attempt.token { await Self.unregister(token) }
                 // Sent, so it may be on the API whether or not it answered: wait it out, then forget it.
                 if let token = attempt.token {
                     _ = await pending.result
@@ -204,6 +222,7 @@ final class PushCenter: NSObject {
         case let .registered(token, _):
             let task = Task<Void, Never> {
                 await Self.unregister(token)
+                for stray in strays where stray != token { await Self.unregister(stray) }
                 PushAccount.forget()
             }
             registration = .unregistering(task: task)
@@ -276,12 +295,14 @@ final class PushCenter: NSObject {
         guard case let .registering(_, _, still) = registration, still == task else { return }
         switch result {
         case let .success(token):
+            sentUnconfirmed.remove(token)
             registration = .registered(token: token, userId: userId)
             // A newer token arrived while this one registered.
             rotateIfStale()
         case let .failure(error):
             // The old token was never unregistered: it is still this device's registration.
             PushCenter.log.error("[push] re-register failed: \(error.localizedDescription, privacy: .public)")
+            if let sent = attempt.token, sent != attempt.previous { sentUnconfirmed.insert(sent) }
             registration = attempt.previous.map { .registered(token: $0, userId: userId) } ?? .unregistered
         }
     }
