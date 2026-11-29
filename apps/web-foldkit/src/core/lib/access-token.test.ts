@@ -53,6 +53,24 @@ describe("session token exchange", () => {
 		expect(await getAccessToken()).toBe("new")
 	})
 
+	it("aborts an exchange that never answers and asks again", async () => {
+		vi.useFakeTimers()
+		const signals: Array<AbortSignal | null | undefined> = []
+		const fetch = vi
+			.fn<typeof globalThis.fetch>()
+			.mockImplementationOnce((_url, init) => {
+				signals.push(init?.signal)
+				return new Promise<Response>(() => {})
+			})
+			.mockResolvedValue(Response.json({ token: "after-hang", expiresIn: 300 }))
+		vi.stubGlobal("fetch", fetch)
+		const token = getAccessToken()
+		await vi.runAllTimersAsync()
+		expect(await token).toBe("after-hang")
+		expect(fetch).toHaveBeenCalledTimes(2)
+		expect(signals[0]?.aborted).toBe(true)
+	})
+
 	it("retries an API that did not answer, then hands out the token", async () => {
 		vi.useFakeTimers()
 		const fetch = vi
