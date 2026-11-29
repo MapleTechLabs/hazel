@@ -1,36 +1,102 @@
 import SwiftUI
 
-// Owned by lane S4. `hz:splitView`: a `NavigationSplitView`, the `sidebar` slot in its sidebar column
-// and the children as its detail. Compact, it collapses to a stack that shows the detail on change.
+// Owned by lane S4. `hz:splitView` (`spec.ts`): the children are the content; the `sidebar` slot a
+// column before it, the `detail` slot a panel after it (a thread, a preview), `rail` an icon column.
+// Regular width: a `NavigationSplitView` when there is a sidebar, else the content beside its
+// detail panel (`detailWidth`). Compact (a phone): the content alone, the detail as a sheet over
+// it (its dismissal raises `dismissDetail`), and a `sidebarSheet` sidebar as a sheet while
+// `sidebarOpen` (`dismissSidebar`).
 struct HzSplitView: View {
     let tree: Tree
     let node: Node
 
+    @Environment(\.horizontalSizeClass) private var horizontal
     @State private var compactColumn: NavigationSplitViewColumn = .sidebar
 
+    private var hasSidebar: Bool { tree.slot("sidebar", of: node) != nil }
+    private var hasDetail: Bool { tree.slot("detail", of: node) != nil }
+
     var body: some View {
-        let detail = tree.content(of: node).map(\.id)
         let recipe = HazelTheme.Recipes.splitView
-        let root = recipe.style(sizeClass: .regular)
-        let sidebar = recipe.style(part: "sidebar", sizeClass: .regular)
-        NavigationSplitView(preferredCompactColumn: $compactColumn) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) { SlotView(tree: tree, node: node, name: "sidebar") }
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
+        let root = recipe.style(sizeClass: horizontal == .compact ? .compact : .regular)
+        if horizontal == .compact {
+            content(root)
+                .sheet(isPresented: dismissBinding(hasDetail, event: "dismissDetail")) {
+                    ScrollView { slot("detail") }
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                        .presentationBackground(HazelTheme.Colors.bg.color)
+                }
+                .sheet(isPresented: dismissBinding(
+                    hasSidebar && node[prop: "sidebarSheet"]?.bool == true && node[prop: "sidebarOpen"]?.bool == true,
+                    event: "dismissSidebar"
+                )) {
+                    ScrollView { slot("sidebar") }
+                        .presentationDetents([.large])
+                        .presentationDragIndicator(.visible)
+                        .presentationBackground(HazelTheme.Colors.bg.color)
+                }
+        } else if hasSidebar {
+            splitWithSidebar(root, recipe: recipe)
+        } else {
+            HStack(spacing: 0) {
+                content(root)
+                if hasDetail {
+                    Divider()
+                    ScrollView { slot("detail") }
+                        .frame(width: detailWidth)
+                }
             }
-            .background(sidebar.background?.color ?? .clear)
-            .toolbar(.hidden, for: .navigationBar)
-            // The web's sidebar is 5 * space-12 wide.
-            .navigationSplitViewColumnWidth((HazelTheme.space["12"] ?? 0) * 5)
+            .hzScreenIdealHeight()
+        }
+    }
+
+    /// The panel's width: `detailWidth`, else the renderer's 400, within `detailMin`/`detailMax`.
+    private var detailWidth: CGFloat {
+        let width = node[prop: "detailWidth"]?.number.map { CGFloat($0) } ?? 400
+        let low = node[prop: "detailMin"]?.number.map { CGFloat($0) } ?? 320
+        let high = node[prop: "detailMax"]?.number.map { CGFloat($0) } ?? 1200
+        return min(max(width == 0 ? 400 : width, low == 0 ? 320 : low), high == 0 ? 1200 : high)
+    }
+
+    private func content(_ root: HazelTheme.Style) -> some View {
+        VStack(alignment: .leading, spacing: 0) { ChildrenView(tree: tree, node: node) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(root.background?.color ?? .clear)
+    }
+
+    private func slot(_ name: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) { SlotView(tree: tree, node: node, name: name) }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    /// Shown while `shown`; the system's dismissal (a swipe, a tap outside) raises `event`.
+    private func dismissBinding(_ shown: Bool, event: String) -> Binding<Bool> {
+        Binding(get: { shown }, set: { open in if !open && shown { tree.fire(node.id, event) } })
+    }
+
+    private func splitWithSidebar(_ root: HazelTheme.Style, recipe: HazelTheme.Recipe) -> some View {
+        let detail = tree.content(of: node).map(\.id)
+        let sidebar = recipe.style(part: "sidebar", sizeClass: .regular)
+        return NavigationSplitView(preferredCompactColumn: $compactColumn) {
+            ScrollView { slot("sidebar") }
+                .background(sidebar.background?.color ?? .clear)
+                .toolbar(.hidden, for: .navigationBar)
+                // The web's sidebar is 5 * space-12 wide.
+                .navigationSplitViewColumnWidth((HazelTheme.space["12"] ?? 0) * 5)
         } detail: {
-            VStack(alignment: .leading, spacing: 0) { ChildrenView(tree: tree, node: node) }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(root.background?.color ?? .clear)
-                .environment(\.hzNavigationBar, true)
+            HStack(spacing: 0) {
+                content(root)
+                if hasDetail {
+                    Divider()
+                    ScrollView { slot("detail") }.frame(width: detailWidth)
+                }
+            }
+            .environment(\.hzNavigationBar, true)
         }
         .navigationSplitViewStyle(.balanced)
         .hzScreenIdealHeight()
-        // The Model chose new detail (a channel): a compact split view shows it.
+        // The Model chose new content (a channel): a compact split view shows it.
         .onChange(of: detail) { _, next in if !next.isEmpty { compactColumn = .detail } }
     }
 }
