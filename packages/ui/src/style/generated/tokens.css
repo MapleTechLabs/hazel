@@ -4322,7 +4322,32 @@
 	width: 100%;
 	background-color: var(--hz-color-border);
 	min-height: var(--hz-space-px);
+}
+
+[data-hz="divider"] > [data-hz-part="lineStart"] {
+	border-bottom: 1px solid var(--hz-color-border);
+	flex-grow: 1;
+}
+
+[data-hz="divider"] > [data-hz-part="lineEnd"] {
+	border-bottom: 1px solid var(--hz-color-border);
+	flex-grow: 1;
+}
+
+[data-hz="divider"] > [data-hz-part="label"] {
+	color: var(--hz-color-muted-fg);
+	font-size: var(--hz-text-caption-size);
+	line-height: var(--hz-text-caption-leading);
+	white-space: nowrap;
 	flex-shrink: 0;
+}
+
+[data-hz="divider"][data-labelled] {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	background-color: transparent;
+	column-gap: var(--hz-space-3);
 }
 
 /* dropZone */

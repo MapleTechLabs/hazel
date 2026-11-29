@@ -1,0 +1,27 @@
+{
+	"about": "A hairline in a row: it takes the room its neighbours leave, never the row's whole width on top of theirs (the sign-in `or` row that ran off the card).",
+	"root": {
+		"tag": "stack",
+		"props": { "axis": "horizontal", "align": "center", "density": "compact" },
+		"children": [
+			{
+				"tag": "text",
+				"props": { "role": "caption", "tone": "muted" },
+				"children": ["Before"]
+			},
+			{
+				"tag": "divider"
+			},
+			{
+				"tag": "text",
+				"props": { "role": "caption", "tone": "muted" },
+				"children": ["After"]
+			}
+		]
+	},
+	"aria": [
+		{
+			"role": "separator"
+		}
+	]
+}

@@ -1,0 +1,27 @@
+{
+	"about": "A labelled divider (`p4-divider-label`): sign-in's `or` between the provider buttons and the passkey button, the label between two hairlines that share the row.",
+	"root": {
+		"tag": "stack",
+		"props": { "density": "cozy" },
+		"children": [
+			{
+				"tag": "button",
+				"props": { "label": "Continue with GitHub", "icon": "github", "variant": "outline" }
+			},
+			{
+				"tag": "divider",
+				"props": { "label": "or" }
+			},
+			{
+				"tag": "button",
+				"props": { "label": "Sign in with a passkey", "icon": "lock", "variant": "outline" }
+			}
+		]
+	},
+	"aria": [
+		{
+			"role": "separator",
+			"name": "or"
+		}
+	]
+}

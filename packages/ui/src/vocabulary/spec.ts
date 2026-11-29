@@ -142,7 +142,8 @@ export const tags = {
 		// Phase 4 (`pk0-card-footer`): a row under a hairline at the frame's end, its parts at either end.
 		slots: ["footer"],
 	}),
-	divider: tag({ group: "layout", web: "A1", ios: "S1", content: "none" }),
+	// `label` (`p4-divider-label`, sign-in's `or`): text between the hairline's two halves.
+	divider: tag({ group: "layout", web: "A1", ios: "S1", content: "none", props: { label: text } }),
 	// Phase 4: children in equal columns (KPI tiles, integration cards, settings cards); one column
 	// on the compact size class. `density` is its gap, as a stack's.
 	grid: tag({
