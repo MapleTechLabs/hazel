@@ -102,6 +102,8 @@ export interface TestObjects {
 	readonly chatSyncForeign: Set<string>
 	/** Make provider calls fail with `status` (retryable for 429/5xx), or succeed again (undefined). */
 	readonly setChatSyncFailure: (status: number | undefined) => void
+	/** Make every provider call die (a defect, not a typed failure) until cleared. */
+	readonly setChatSyncDefect: (value: boolean) => void
 	/** What `ThreadNamer` was asked to name, in order. */
 	readonly namingRequests: Array<ThreadNamingContext>
 	/** The name `ThreadNamer` answers (default `"Generated name"`). */
@@ -417,6 +419,9 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 			chatSyncForeign: chatSync.foreign,
 			setChatSyncFailure: (status) => {
 				chatSync.control.fail = status
+			},
+			setChatSyncDefect: (value) => {
+				chatSync.control.defect = value
 			},
 			namingRequests,
 			setThreadName: (name) => {

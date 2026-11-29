@@ -50,7 +50,11 @@ export const GitHubSubscriptionRpcLive = GitHubSubscriptionRpcs.toLayer(
 								channel.organizationId,
 								"github",
 							)
-							if (Option.isNone(githubConnection)) {
+							// A suspended, expired or revoked installation is not connected either.
+							if (
+								Option.isNone(githubConnection) ||
+								githubConnection.value.status !== "active"
+							) {
 								return yield* new GitHubNotConnectedError()
 							}
 

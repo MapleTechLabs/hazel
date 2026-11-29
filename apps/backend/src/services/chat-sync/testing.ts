@@ -22,7 +22,7 @@ export interface ChatSyncCall {
 
 /**
  * Every provider's client records each call and answers with fresh external ids. Set `fail` to
- * make calls fail (with that status) until it is cleared.
+ * make calls fail (with that status), or `defect` to make them die, until it is cleared.
  */
 export const makeRecordingChatSyncProviders = (options?: { readonly attachmentPublicUrlBase?: string }) => {
 	const calls: Array<ChatSyncCall> = []
@@ -35,13 +35,14 @@ export const makeRecordingChatSyncProviders = (options?: { readonly attachmentPu
 	const prepared: Array<string> = []
 	/** External channels outside their connection's workspace: `prepareLink` refuses them. */
 	const foreign = new Set<string>()
-	const control: { fail: number | undefined } = { fail: undefined }
+	const control: { fail: number | undefined; defect: boolean } = { fail: undefined, defect: false }
 	let counter = 0
 	const nextId = () => `${900000000000000000 + ++counter}`
 
 	const recordingClient = (provider: string): ChatSyncClient => {
 		const record = <A>(call: ChatSyncCall, value: () => A) =>
 			Effect.suspend(() => {
+				if (control.defect) return Effect.die(new Error(`${call.op} died`))
 				if (control.fail !== undefined) {
 					return Effect.fail(
 						new ChatSyncProviderApiError({

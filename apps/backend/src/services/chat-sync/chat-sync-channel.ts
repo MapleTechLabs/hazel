@@ -133,13 +133,18 @@ const setChatSyncLinks = Effect.fn("ChannelObject.setChatSyncLinks")(function* (
 	yield* Effect.annotateCurrentSpan({ "chat_sync.links": payload.links.length })
 })
 
-/** Claim `dedupeKey` for `source`; false when another delivery already did. */
-export const claimReceipt = (params: {
+type ReceiptKey = {
 	readonly syncConnectionId: SyncConnectionId
-	readonly channelLinkId: SyncChannelLinkId
 	readonly source: "hazel" | "external"
 	readonly dedupeKey: string
-}) =>
+}
+
+/**
+ * Record `dedupeKey` for `source` as processed, in the caller's transaction; false when it already
+ * was. For a delivery whose effects commit with the receipt (an inbound ingest): if it fails, the
+ * receipt rolls back with it.
+ */
+export const recordReceipt = (params: ReceiptKey & { readonly channelLinkId: SyncChannelLinkId }) =>
 	Effect.flatMap(Database.Database, (db) =>
 		db.run(
 			SQLite.insertInto(schema.chatSyncEventReceiptsTable)
@@ -149,20 +154,67 @@ export const claimReceipt = (params: {
 					payloadHash: null,
 					status: "processed",
 					errorMessage: null,
+					claimedAt: null,
 				})
 				.onConflictDoNothing({ target: ["syncConnectionId", "source", "dedupeKey"] })
 				.returning("id"),
 		),
 	).pipe(Effect.map((rows) => rows.length > 0))
 
-/** Mark a claimed receipt (ignored, failed), or drop it so a retry can claim it again. */
+/**
+ * How long a `claimed` receipt holds its key. Longer than an outbox attempt may run (its timeout
+ * interrupts the attempt, which releases the claim): a claim older than this belongs to an attempt
+ * that died without settling (eviction, crash).
+ */
+export const RECEIPT_CLAIM_LEASE_MS = 2 * 60 * 1000
+
+/**
+ * Claim `dedupeKey` for `source` for a delivery that talks to a provider outside any transaction:
+ * the receipt starts `claimed` and must be settled (`settleReceipt`). False while another delivery
+ * holds a live claim or settled the key; a claim past its lease is taken over.
+ */
+export const claimReceipt = (params: ReceiptKey & { readonly channelLinkId: SyncChannelLinkId }) =>
+	Effect.gen(function* () {
+		const db = yield* Database.Database
+		const now = new Date(yield* Clock.currentTimeMillis)
+		const inserted = yield* db.run(
+			SQLite.insertInto(schema.chatSyncEventReceiptsTable)
+				.values({
+					...params,
+					externalEventId: null,
+					payloadHash: null,
+					status: "claimed",
+					errorMessage: null,
+					claimedAt: now,
+				})
+				.onConflictDoNothing({ target: ["syncConnectionId", "source", "dedupeKey"] })
+				.returning("id"),
+		)
+		if (inserted.length > 0) return true
+		// One statement: of two deliveries finding the same stale claim, one takes it over.
+		const expired = new Date(now.getTime() - RECEIPT_CLAIM_LEASE_MS)
+		const takenOver = yield* db.run(
+			SQLite.update(schema.chatSyncEventReceiptsTable)
+				.set({ claimedAt: now })
+				.where(($) => [
+					$.syncConnectionId.eq(params.syncConnectionId),
+					$.source.eq(params.source),
+					$.dedupeKey.eq(params.dedupeKey),
+					$.status.eq("claimed"),
+					SQLite.or($.claimedAt.isNull(), $.claimedAt.lt(expired)),
+				])
+				.returning("id"),
+		)
+		return takenOver.length > 0
+	})
+
+/**
+ * Settle a receipt (processed, ignored, failed), or drop a still-`claimed` one so a retry can claim
+ * it again (a settled receipt is never dropped).
+ */
 export const settleReceipt = (
-	params: {
-		readonly syncConnectionId: SyncConnectionId
-		readonly source: "hazel" | "external"
-		readonly dedupeKey: string
-	},
-	outcome: { readonly status: "ignored" | "failed"; readonly reason?: string } | "release",
+	params: ReceiptKey,
+	outcome: { readonly status: "processed" | "ignored" | "failed"; readonly reason?: string } | "release",
 ) =>
 	Effect.flatMap(Database.Database, (db) =>
 		outcome === "release"
@@ -171,6 +223,7 @@ export const settleReceipt = (
 						$.syncConnectionId.eq(params.syncConnectionId),
 						$.source.eq(params.source),
 						$.dedupeKey.eq(params.dedupeKey),
+						$.status.eq("claimed"),
 					]),
 				)
 			: db.run(
@@ -179,6 +232,7 @@ export const settleReceipt = (
 							status: outcome.status,
 							errorMessage: outcome.reason ?? null,
 							processedAt: new Date(),
+							claimedAt: null,
 						})
 						.where(($) => [
 							$.syncConnectionId.eq(params.syncConnectionId),
@@ -239,7 +293,8 @@ const ingest = Effect.fn("ChannelObject.chatSyncIngest")(function* (payload: Cha
 		"chat_sync.link_id": channelLinkId,
 		"chat_sync.dedupe_key": payload.dedupeKey,
 	})
-	if (!(yield* claimReceipt({ ...receipt, channelLinkId }))) {
+	// The whole ingest is the receiving object's transaction: the receipt commits with it.
+	if (!(yield* recordReceipt({ ...receipt, channelLinkId }))) {
 		yield* Effect.annotateCurrentSpan({ "chat_sync.outcome": "deduped" })
 		return
 	}

@@ -12,7 +12,11 @@ export const organizationInvitationsTable = SQLite.table("organization_invitatio
 		role: SQLite.column(organizationRoleEnum, { default: "member" }),
 		tokenHash: SQLite.text,
 		invitedBy: uuid(UserId),
-		status: SQLite.column(typed<"pending" | "accepted" | "revoked">()(varchar(16)), {
+		/**
+		 * `accepting`: `acceptedBy` claimed it and is joining the org; it settles to `accepted`, or back
+		 * to `pending` if the join fails. Only a `pending` invitation can be revoked or claimed.
+		 */
+		status: SQLite.column(typed<"pending" | "accepting" | "accepted" | "revoked">()(varchar(16)), {
 			default: "pending",
 		}),
 		expiresAt: timestamptz,

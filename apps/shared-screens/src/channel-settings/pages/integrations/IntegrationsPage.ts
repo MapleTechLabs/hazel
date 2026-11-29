@@ -6,6 +6,7 @@
  * resumed or removed from its menu), OpenStatus and Railway (a webhook each, its URL shown once), and
  * the channel's own webhooks with the form that creates one.
  */
+import { RssSubscription } from "@hazel/domain/models"
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { ClientDataConfig, Clipboard } from "@hazel/client-data/platform"
@@ -1265,7 +1266,10 @@ const rssRow = (h: H, model: ChannelIntegrationsModel, feed: RssFeed) => {
 								feed.consecutiveErrors > 0
 									? h.badge
 											.label(
-												`${feed.consecutiveErrors} ${feed.consecutiveErrors === 1 ? "error" : "errors"}`,
+												// Polling stopped on its own (#699): pausing and resuming restarts it.
+												RssSubscription.isAutoDisabled(feed)
+													? `Stopped after ${feed.consecutiveErrors} errors`
+													: `${feed.consecutiveErrors} ${feed.consecutiveErrors === 1 ? "error" : "errors"}`,
 											)
 											.tone("danger")
 											.size("small")

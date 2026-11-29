@@ -24,7 +24,7 @@ import {
 import { chatSyncHistoryReceivers } from "../../../services/chat-sync/chat-sync-history"
 import type { ChatSyncProviders } from "../../../services/chat-sync/chat-sync-providers"
 import { aiReceivers, AiEffects } from "./ai-effects"
-import { botGatewayReceivers, BotGatewayEffects } from "./bot-gateway-effects"
+import { botGatewayReceivers, BotGatewayEffects, withRowDeliveryIds } from "./bot-gateway-effects"
 import { channelReceivers, ChannelEffects, channelSenderRefusal } from "./channel-effects"
 import { customersReceivers, CustomersEffects, customersSenderRefusal } from "./customers-effects"
 import { directoryReceivers, DirectoryEffects } from "./directory-effects"
@@ -186,7 +186,10 @@ export const deliverOutboxRow = (
 		const target = parseEffectTarget(row.target)
 		if (target === undefined) return yield* failure(`Unknown outbox target ${row.target}`, false)
 		if (target.kind === "directory") return yield* runLocal(directorySide, row, sender)
-		if (target.kind === "bot-gateway") return yield* runLocal(botGatewaySide, row, sender)
+		if (target.kind === "bot-gateway")
+			return yield* runLocal(botGatewaySide, row, sender).pipe(
+				Effect.provide(withRowDeliveryIds(row.id)),
+			)
 		if (target.kind === "ai") return yield* runLocal(aiSide, row, sender)
 		if (target.kind === "chat-sync") return yield* runLocal(chatSyncSide, row, sender)
 		if (target.kind === "storage") return yield* runLocal(storageSide, row, sender)
