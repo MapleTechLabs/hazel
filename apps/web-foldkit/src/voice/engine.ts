@@ -156,8 +156,8 @@ const joinLiveKit = async (url: string, token: string, start: VoiceStart, emit: 
 			if (deafened) void tell()
 		})
 		.on(RoomEvent.ParticipantDisconnected, (participant) => {
+			// Their volume stays: the call still shows it, and it is theirs again if they come back.
 			deafenedPeers.delete(participant.identity)
-			volumes.delete(participant.identity)
 			changed()
 		})
 		.on(RoomEvent.ActiveSpeakersChanged, changed)
@@ -463,14 +463,25 @@ const joinRealtimeKit = async (authToken: string, start: VoiceStart, emit: Emit)
 			if (device !== undefined) await meeting.self.setDevice(device)
 		}
 
+		// The chosen mic, once there is a mic: while muted none is open, so a choice waits for the unmute.
+		let pendingInput: { readonly deviceId: string | null } | null =
+			start.inputId === null ? null : { deviceId: start.inputId }
+		const applyPendingInput = async () => {
+			if (pendingInput === null) return
+			const { deviceId } = pendingInput
+			pendingInput = null
+			await setInput(deviceId).catch(() => undefined)
+		}
+
 		await meeting.join()
-		if (start.inputId !== null && !start.muted) await setInput(start.inputId).catch(() => undefined)
+		if (!start.muted) await applyPendingInput()
 		changedAudio()
 		if (deafened) void tell()
 		return {
 			peers,
 			setMuted: async (muted) => {
 				await (muted ? meeting.self.disableAudio() : meeting.self.enableAudio())
+				if (!muted) await applyPendingInput()
 				changed()
 			},
 			setDeafened: async (next) => {
@@ -480,7 +491,10 @@ const joinRealtimeKit = async (authToken: string, start: VoiceStart, emit: Emit)
 				await tell()
 			},
 			setPeerVolume: (peerId, volume) => mixer.setVolume(peerId, clampVolume(volume)),
-			setInput,
+			setInput: async (deviceId) => {
+				if (meeting.self.audioEnabled) await setInput(deviceId)
+				else pendingInput = { deviceId }
+			},
 			setOutput: mixer.setSink,
 			statsEntries: async () =>
 				entriesOf(
