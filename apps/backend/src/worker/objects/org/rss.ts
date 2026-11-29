@@ -4,9 +4,12 @@
  * transaction), then in one transaction per feed records the new items in `rss_posted_items` and
  * posts each as a `channel.postSystemMessage` to the subscribed channel's `ChannelObject`, authored
  * by the shared RSS bot user. A failing feed counts `consecutiveErrors`; at `MAX_ERRORS` it stops
- * being polled until its subscription is updated.
+ * being polled until its subscription is updated (`RssSubscriptionRepo.updateSettings` resets it).
+ * The row read before the fetch may be stale by the time it lands: both writes recheck that the
+ * subscription is still live and enabled, and drop the result when it is not.
  */
 import { Database, SQLite, schema } from "@hazel/db"
+import { RssSubscription } from "@hazel/domain/models"
 import { Rss } from "@hazel/integrations"
 import { MessageId } from "@hazel/schema"
 import { Clock, Effect, Option, Schema } from "effect"
@@ -14,7 +17,7 @@ import { ChannelEffects } from "../effects/channel-effects"
 import { enqueueEffect } from "../effects/registry"
 import { channelTarget } from "../kinds"
 
-export const MAX_ERRORS = 10
+export const MAX_ERRORS = RssSubscription.MAX_CONSECUTIVE_ERRORS
 /** Flood protection: new items posted per poll. */
 export const MAX_ITEMS_PER_POLL = 5
 const FETCH_TIMEOUT_MS = 10_000
@@ -28,6 +31,15 @@ export class RssFetchError extends Schema.TaggedError<RssFetchError, { readonly 
 		message: Schema.String,
 	},
 ) {}
+
+/** Some due feeds' results could not be written: the alarm's RSS timer backs off. */
+export class RssPollWriteError extends Schema.TaggedError<
+	RssPollWriteError,
+	{ readonly brand: unique symbol }
+>()("RssPollWriteError", {
+	failed: Schema.Number,
+	polled: Schema.Number,
+}) {}
 
 /** Fetch and parse a feed with `fetch` (the Worker has no node http). */
 export const fetchFeed = (feedUrl: string) =>
@@ -48,6 +60,7 @@ export const fetchFeed = (feedUrl: string) =>
 			}),
 	}).pipe(Effect.withSpan("OrgObject.fetchRssFeed", { attributes: { "rss.feed_url": feedUrl } }))
 
+/** Subscriptions the poller works on: live, enabled, not stopped by errors. */
 const activeSubscriptions = Effect.flatMap(Database.Database, (db) =>
 	db.run(
 		SQLite.from(schema.rssSubscriptionsTable)
@@ -55,6 +68,22 @@ const activeSubscriptions = Effect.flatMap(Database.Database, (db) =>
 			.where(($) => [$.isEnabled.eq(true), $.deletedAt.isNull(), $.consecutiveErrors.lt(MAX_ERRORS)]),
 	),
 )
+
+/** The subscription re-read inside the write's transaction; `None` once it is no longer pollable. */
+const stillPollable = (subscription: schema.RssSubscription) =>
+	Effect.flatMap(Database.Database, (db) =>
+		db.first(
+			SQLite.from(schema.rssSubscriptionsTable)
+				.select()
+				.where(($) => [
+					$.id.eq(subscription.id),
+					$.isEnabled.eq(true),
+					$.deletedAt.isNull(),
+					$.consecutiveErrors.lt(MAX_ERRORS),
+				])
+				.limit(1),
+		),
+	)
 
 const dueAt = (subscription: schema.RssSubscription) =>
 	subscription.lastFetchedAt === null
@@ -78,6 +107,12 @@ const applyFeed = Effect.fn("OrgObject.applyRssFeed")(function* (
 	now: Date,
 ) {
 	const db = yield* Database.Database
+	// Deleted, paused or edited while the feed was fetched: post nothing.
+	const live = yield* stillPollable(subscription)
+	if (Option.isNone(live)) {
+		yield* Effect.annotateCurrentSpan({ "rss.skipped": "not_pollable" })
+		return
+	}
 	const bot = yield* db.first(
 		SQLite.from(schema.usersTable)
 			.select("id")
@@ -153,7 +188,7 @@ const recordFailure = Effect.fn("OrgObject.recordRssFailure")(function* (
 	now: Date,
 ) {
 	const db = yield* Database.Database
-	yield* db.run(
+	const updated = yield* db.run(
 		SQLite.update(schema.rssSubscriptionsTable)
 			.set(($) => ({
 				consecutiveErrors: $.consecutiveErrors.add(1),
@@ -162,16 +197,37 @@ const recordFailure = Effect.fn("OrgObject.recordRssFailure")(function* (
 				lastFetchedAt: now,
 				updatedAt: now,
 			}))
-			.where(($) => [$.id.eq(subscription.id)]),
+			// Only a still-pollable row: a failure must not count against a feed paused, deleted or
+			// already stopped while it was fetched.
+			.where(($) => [
+				$.id.eq(subscription.id),
+				$.isEnabled.eq(true),
+				$.deletedAt.isNull(),
+				$.consecutiveErrors.lt(MAX_ERRORS),
+			])
+			.returning("consecutiveErrors"),
 	)
+	const errors = updated[0]?.consecutiveErrors
+	if (errors !== undefined && errors >= MAX_ERRORS) {
+		yield* Effect.logWarning("RSS feed stopped after repeated failures", {
+			subscriptionId: subscription.id,
+			consecutiveErrors: errors,
+			error: error.message,
+		})
+	}
 })
 
-/** Poll every due subscription; returns how many were polled (the caller flushes if any). */
+/**
+ * Poll every due subscription; returns how many were polled (the caller flushes if any). When a
+ * feed's result could not be written, the rest still run, then it fails with `RssPollWriteError`
+ * so the alarm backs off instead of refetching the still-due feed on every wake.
+ */
 export const pollDueRssFeeds = Effect.gen(function* () {
 	const db = yield* Database.Database
 	const nowMs = yield* Clock.currentTimeMillis
 	const due = (yield* activeSubscriptions).filter((subscription) => dueAt(subscription) <= nowMs)
 	if (due.length === 0) return 0
+	let failed = 0
 	yield* Effect.forEach(
 		due,
 		(subscription) =>
@@ -186,10 +242,16 @@ export const pollDueRssFeeds = Effect.gen(function* () {
 			}).pipe(
 				Effect.catchTags({
 					DatabaseError: (error) =>
-						Effect.logWarning("RSS poll write failed", {
-							subscriptionId: subscription.id,
-							error: error.message,
-						}),
+						Effect.sync(() => {
+							failed++
+						}).pipe(
+							Effect.andThen(
+								Effect.logWarning("RSS poll write failed", {
+									subscriptionId: subscription.id,
+									error: error.message,
+								}),
+							),
+						),
 					SchemaError: (error) =>
 						Effect.logWarning("RSS poll post failed", {
 							subscriptionId: subscription.id,
@@ -199,7 +261,8 @@ export const pollDueRssFeeds = Effect.gen(function* () {
 			),
 		{ concurrency: 4, discard: true },
 	)
-	yield* Effect.annotateCurrentSpan({ "rss.polled": due.length })
+	yield* Effect.annotateCurrentSpan({ "rss.polled": due.length, "rss.write_failed": failed })
+	if (failed > 0) return yield* new RssPollWriteError({ failed, polled: due.length })
 	return due.length
 }).pipe(
 	Effect.catchTag("DatabaseError", (error) =>

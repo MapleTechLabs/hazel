@@ -8,7 +8,11 @@ import { describe, expect, it } from "vitest"
 import type { Directory } from "../../services/directory"
 import { callObject } from "./calls"
 import { orgTarget } from "./kinds"
-import { ConnectIntegrationCall, DisconnectIntegrationCall } from "./org/integrations"
+import {
+	ConnectIntegrationCall,
+	DisconnectIntegrationCall,
+	IntegrationAccessTokenCall,
+} from "./org/integrations"
 import {
 	MarkT3CodeExpiredCall,
 	T3CodeAccessCall,
@@ -216,6 +220,43 @@ describe("T3 Code links", () => {
 					n: number
 				}
 				expect(tokens.n).toBe(0)
+			}),
+		))
+})
+
+describe("integration tokens", () => {
+	it("hands out a token only while its connection is active", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				yield* world.worker(
+					callObject(ConnectIntegrationCall, orgTarget(world.orgId), {
+						provider: "linear",
+						userId: null,
+						connectedBy: world.alice,
+						externalAccountId: "ws-1",
+						externalAccountName: "Acme",
+						settings: null,
+						metadata: null,
+						tokens: {
+							accessToken: "lin_secret",
+							refreshToken: null,
+							expiresAt: null,
+							scope: null,
+						},
+					}),
+				)
+				const token = () =>
+					world.worker(
+						callObject(IntegrationAccessTokenCall, orgTarget(world.orgId), {
+							provider: "linear",
+						}),
+					)
+				expect((yield* token())?.accessToken).toBe("lin_secret")
+				for (const status of ["suspended", "expired", "error"]) {
+					world.org.storage.db.prepare(`UPDATE integration_connections SET status = ?`).run(status)
+					expect(yield* token()).toBeNull()
+				}
 			}),
 		))
 })

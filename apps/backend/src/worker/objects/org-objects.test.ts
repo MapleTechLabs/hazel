@@ -822,4 +822,91 @@ describe("OrgObject: RSS", () => {
 				expect(rows(org, `SELECT id FROM rss_posted_items`)).toEqual([])
 			}),
 		))
+
+	it("a feed stopped by errors stays quiet until an update restarts it; a deleted one cannot be updated", () =>
+		run(
+			Effect.gen(function* () {
+				const fetchFeed = vi.fn(async () => new Response(FEED, { status: 200 }))
+				vi.stubGlobal("fetch", fetchFeed)
+				const { objects, org, orgId, owner, general } = yield* makeWorld
+				const created = ok(
+					yield* call(
+						org,
+						orgId,
+						"rssSubscription.create",
+						{ channelId: general, feedUrl: "https://news.example.com/feed" },
+						owner,
+					),
+				)
+				const id = created.data.id as string
+				org.storage.db.exec(
+					`UPDATE rss_subscriptions SET consecutiveErrors = 10, lastFetchedAt = '2000-01-01 00:00:00.000'`,
+				)
+				fetchFeed.mockClear()
+				yield* org.alarm
+				expect(fetchFeed).not.toHaveBeenCalled()
+
+				const updated = ok(
+					yield* call(
+						org,
+						orgId,
+						"rssSubscription.update",
+						{ id, organizationId: orgId, pollingIntervalMinutes: 30 },
+						owner,
+					),
+				)
+				expect(updated.data.consecutiveErrors).toBe(0)
+				org.storage.db.exec(`UPDATE rss_subscriptions SET lastFetchedAt = '2000-01-01 00:00:00.000'`)
+				yield* org.alarm
+				expect(fetchFeed).toHaveBeenCalled()
+				const channel = yield* objects.get(channelTarget(general))
+				expect(rows(channel, `SELECT id FROM messages`)).toHaveLength(2)
+
+				ok(yield* call(org, orgId, "rssSubscription.delete", { id, organizationId: orgId }, owner))
+				const exit = yield* call(
+					org,
+					orgId,
+					"rssSubscription.update",
+					{ id, organizationId: orgId, isEnabled: true },
+					owner,
+				)
+				expect(Exit.isFailure(exit)).toBe(true)
+				expect(rows(org, `SELECT isEnabled, consecutiveErrors FROM rss_subscriptions`)).toEqual([
+					{ isEnabled: 1, consecutiveErrors: 0 },
+				])
+			}),
+		))
+
+	it("a subscription deleted while its feed was fetched posts nothing", () =>
+		run(
+			Effect.gen(function* () {
+				vi.stubGlobal(
+					"fetch",
+					vi.fn(async () => new Response(FEED, { status: 200 })),
+				)
+				const { objects, org, orgId, owner, general } = yield* makeWorld
+				ok(
+					yield* call(
+						org,
+						orgId,
+						"rssSubscription.create",
+						{ channelId: general, feedUrl: "https://news.example.com/feed" },
+						owner,
+					),
+				)
+				vi.stubGlobal(
+					"fetch",
+					vi.fn(async () => {
+						org.storage.db.exec(
+							`UPDATE rss_subscriptions SET deletedAt = '2001-01-01 00:00:00.000'`,
+						)
+						return new Response(FEED, { status: 200 })
+					}),
+				)
+				yield* org.alarm
+				expect(rows(org, `SELECT id FROM rss_posted_items`)).toEqual([])
+				const channel = yield* objects.get(channelTarget(general))
+				expect(rows(channel, `SELECT id FROM messages`)).toEqual([])
+			}),
+		))
 })

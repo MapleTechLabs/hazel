@@ -41,7 +41,8 @@ export class RssSubscriptionRepo extends Context.Service<RssSubscriptionRepo>()(
 					.limit(1),
 			)
 
-		// Update subscription settings
+		// Update a live subscription's settings. Any update restarts a feed that stopped after
+		// too many failed polls (`consecutiveErrors` back to 0), as the poller promises.
 		const updateSettings = (
 			id: RssSubscriptionId,
 			settings: {
@@ -56,9 +57,12 @@ export class RssSubscriptionRepo extends Context.Service<RssSubscriptionRepo>()(
 						...(settings.pollingIntervalMinutes !== undefined && {
 							pollingIntervalMinutes: settings.pollingIntervalMinutes,
 						}),
+						consecutiveErrors: 0,
+						lastErrorMessage: null,
+						lastErrorAt: null,
 						updatedAt: new Date(),
 					})
-					.where(($) => [$.id.eq(id)])
+					.where(($) => [$.id.eq(id), $.deletedAt.isNull()])
 					.returning(),
 			)
 

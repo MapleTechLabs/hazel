@@ -1,8 +1,8 @@
 import { AttachmentRepo } from "@hazel/backend-core"
-import { Database } from "@hazel/db"
+import { Database, SQLite, schema } from "@hazel/db"
 import { withRemapDbErrors } from "@hazel/domain"
-import { AttachmentRpcs } from "@hazel/domain/rpc"
-import { Effect } from "effect"
+import { AttachmentInvalidStateError, AttachmentNotFoundError, AttachmentRpcs } from "@hazel/domain/rpc"
+import { Effect, Option } from "effect"
 import { generateTransactionId } from "../../lib/create-transactionId"
 import { AttachmentPolicy } from "../../policies/attachment-policy"
 
@@ -10,6 +10,10 @@ import { AttachmentPolicy } from "../../policies/attachment-policy"
  * Attachment RPC handlers. Run in the attachment's `ChannelObject` (routed by the payload's
  * `channelId`), where the upload route created the row (`channel.createAttachment`). Uploads left
  * `uploading` fail on the object's alarm (`worker/objects/channel/uploads.ts`).
+ *
+ * Lifecycle: `uploading -> complete | failed`, only from `uploading` and only while not deleted
+ * (conditional updates, so a late `fail` never undoes a `complete`). `message.create` then links a
+ * `complete`, unlinked attachment to its message, once.
  */
 export const AttachmentRpcLive = AttachmentRpcs.toLayer(
 	Effect.gen(function* () {
@@ -37,9 +41,28 @@ export const AttachmentRpcLive = AttachmentRpcs.toLayer(
 					.transaction(
 						Effect.gen(function* () {
 							yield* attachmentPolicy.canUpdate(id)
-							const attachment = yield* attachmentRepo.update({ id, status: "complete" })
-
-							return attachment
+							const [completed] = yield* db.run(
+								SQLite.update(schema.attachmentsTable)
+									.set({ status: "complete" })
+									.where(($) => [
+										$.id.eq(id),
+										$.status.eq("uploading"),
+										$.deletedAt.isNull(),
+									])
+									.returning(),
+							)
+							if (completed !== undefined) return completed
+							// Not uploading: a retried `complete` answers with the row; anything else is
+							// a transition the lifecycle does not allow.
+							const current = yield* attachmentRepo.findById(id)
+							if (Option.isNone(current) || current.value.deletedAt !== null) {
+								return yield* new AttachmentNotFoundError({ attachmentId: id })
+							}
+							if (current.value.status === "complete") return current.value
+							return yield* new AttachmentInvalidStateError({
+								attachmentId: id,
+								status: current.value.status,
+							})
 						}),
 					)
 					.pipe(withRemapDbErrors("Attachment", "update")),
@@ -53,7 +76,21 @@ export const AttachmentRpcLive = AttachmentRpcs.toLayer(
 							)
 
 							yield* attachmentPolicy.canUpdate(id)
-							yield* attachmentRepo.update({ id, status: "failed" })
+							// Only an upload still in flight fails: a `fail` sent after a `complete`
+							// whose answer was lost must not undo it.
+							const failed = yield* db.run(
+								SQLite.update(schema.attachmentsTable)
+									.set({ status: "failed" })
+									.where(($) => [
+										$.id.eq(id),
+										$.status.eq("uploading"),
+										$.deletedAt.isNull(),
+									])
+									.returning("id"),
+							)
+							if (failed.length === 0) {
+								yield* Effect.logInfo(`Attachment ${id} is no longer uploading; fail ignored`)
+							}
 						}),
 					)
 					.pipe(withRemapDbErrors("Attachment", "update")),

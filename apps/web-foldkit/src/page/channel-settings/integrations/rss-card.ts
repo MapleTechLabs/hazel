@@ -1,3 +1,4 @@
+import { RssSubscription } from "@hazel/domain/models"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { IconPlus } from "../../../icons"
 import { badge } from "../../../ui/badge"
@@ -70,11 +71,18 @@ const rssItem = (h: HtmlBuilder<Message>, model: Model, feed: RssFeed): Html => 
 							...(feed.isEnabled ? [] : [badge(h, { intent: "secondary" }, ["Paused"])]),
 							...(feed.consecutiveErrors > 0
 								? [
-										badge(h, { intent: "danger" }, [
-											`${feed.consecutiveErrors}`,
-											" ",
-											feed.consecutiveErrors === 1 ? "error" : "errors",
-										]),
+										badge(
+											h,
+											{ intent: "danger" },
+											// Polling stopped on its own: pausing and resuming restarts it.
+											RssSubscription.isAutoDisabled(feed)
+												? [`Stopped after ${feed.consecutiveErrors} errors`]
+												: [
+														`${feed.consecutiveErrors}`,
+														" ",
+														feed.consecutiveErrors === 1 ? "error" : "errors",
+													],
+										),
 									]
 								: []),
 						],
