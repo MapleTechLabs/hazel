@@ -15,6 +15,8 @@ interface Chapter {
 }
 
 const PROFILE: Chapter = { icon: "user", title: "Introduce yourself", detail: "Your name and what you do" }
+/** A creator is also asked how big the team is (`useCases`). */
+const CREATOR_PROFILE: Chapter = { ...PROFILE, detail: "Your name, your team's size and what you do" }
 const WORKSPACE: Chapter = {
 	icon: "office",
 	title: "Create your workspace",
@@ -36,8 +38,8 @@ export const chaptersOf = (flow: Pick<Flow, "userType" | "createsWorkspace">): R
 	flow.userType === "invited"
 		? [PROFILE, PREFERENCES]
 		: flow.createsWorkspace
-			? [PROFILE, WORKSPACE, PREFERENCES, TEAM]
-			: [PROFILE, PREFERENCES, TEAM]
+			? [CREATOR_PROFILE, WORKSPACE, PREFERENCES, TEAM]
+			: [CREATOR_PROFILE, PREFERENCES, TEAM]
 
 const chapterRow = <Msg>(h: Hazel.H<Msg>, chapter: Chapter) =>
 	h.item

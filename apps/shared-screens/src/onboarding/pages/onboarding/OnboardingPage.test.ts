@@ -90,6 +90,14 @@ describe("onboarding shell", () => {
 		expect(owner.get(stepper).props).toMatchObject({ steps: 7, current: 2, label: "Step 2 of 7" })
 	})
 
+	test("the welcome names what the flow asks: a creator's team size too", () => {
+		const asked = byProp("item", "title", "Introduce yourself")
+		const invited = start().subscription(membershipKey, membership(invitedTo))
+		expect(invited.get(asked).props?.["subtitle"]).toBe("Your name and what you do")
+		const creator = start().subscription(membershipKey, membership(null))
+		expect(creator.get(asked).props?.["subtitle"]).toBe("Your name, your team's size and what you do")
+	})
+
 	test("an invited user's profile goes on to their role", () => {
 		start("profileInfo")
 			.subscription(membershipKey, membership(invitedTo))
