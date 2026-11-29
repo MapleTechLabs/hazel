@@ -189,6 +189,7 @@ describe("AI stream sessions", () => {
 
 				expect(Exit.isFailure(exit)).toBe(true)
 				expect(writes.map((write) => write.action._tag)).toEqual(["Start", "Fail"])
+				expect(writes[1]?.action).toEqual({ _tag: "Fail", error: STREAM_FAILED_MESSAGE })
 			}).pipe(Effect.provide(layer)),
 		)
 

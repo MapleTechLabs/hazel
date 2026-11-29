@@ -213,7 +213,8 @@ export const createStreamSessionInternal = Effect.fn("StreamSession.create")(fun
 		Effect.tapError((error) =>
 			Ref.set(lifecycle, { _tag: "Failed", error: error.message }).pipe(
 				Effect.andThen(
-					live.write(messageId, messageChannelId, { _tag: "Fail", error: error.message }),
+					// Users see readable text; the caller still gets the detailed error.
+					live.write(messageId, messageChannelId, { _tag: "Fail", error: STREAM_FAILED_MESSAGE }),
 				),
 				Effect.catchTag("ActorOperationError", (failError) =>
 					Effect.logWarning("Failed to mark the stream message failed after Start failed", {
