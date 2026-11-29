@@ -2,8 +2,7 @@ import { tv } from "tailwind-variants"
 
 /**
  * A key cap: one key of a shortcut, drawn as a small raised key (a hairline edge, heavier at the
- * bottom, seated by the resting shadow). `keyboard.styles.ts` is the other thing: the quiet shortcut
- * text at the end of a menu item.
+ * bottom, seated by the resting shadow).
  */
 export const kbdStyles = tv({
 	base: "inline-flex select-none items-center justify-center whitespace-nowrap rounded-sm border border-border border-b-border-hover bg-bg font-medium font-sans text-fg-3 shadow-xs",

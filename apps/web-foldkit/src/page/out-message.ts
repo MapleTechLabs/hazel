@@ -50,17 +50,3 @@ export const PageOutMessage = defineMessageUnion({
 })
 export type PageOutMessage = typeof PageOutMessage.Type
 export type RequestedDmCreation = Extract<PageOutMessage, { readonly _tag: "RequestedDmCreation" }>
-
-/** `RequestedNavigation` to an org route; nothing outside an org, where org pages never update. */
-export const requestedOrgNavigation = (
-	orgSlug: string | null,
-	toRoute: (orgSlug: string) => AppRoute,
-	options: { readonly replace?: boolean; readonly toast?: ToastRequest } = {},
-): PageOutMessage | undefined =>
-	orgSlug === null
-		? undefined
-		: PageOutMessage.RequestedNavigation({
-				route: toRoute(orgSlug),
-				replace: options.replace ?? false,
-				...(options.toast === undefined ? {} : { toast: options.toast }),
-			})

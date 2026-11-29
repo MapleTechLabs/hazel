@@ -1,0 +1,178 @@
+// Effect UI is a public preview: every API is experimental by design here.
+// @effect-diagnostics experimentalApiUsage:off
+/**
+ * What the channel page (`ChannelPage.ts`) asks of its platform, and how its children reach it.
+ * `ChannelPageHost` is the platform's: the channel shortcuts on the user's keys, typing and pasting
+ * outside any field, the window's focus, files dragged over the page and the thread panel's stored
+ * width (the web's is `web-foldkit/src/root/channel-page-host.ts`). `ChannelPageEvents` carries what
+ * the page's lists and composers tell it (a thread, an attachment, a send) back to it.
+ */
+import { ChannelId, MessageId } from "@hazel/schema"
+import { Content } from "@hazel/ui/vocabulary/index"
+import { Context, Effect, Layer, PubSub, Schema, Stream } from "effect"
+import { KeyCombo } from "../../../lib/keybindings/key-combo"
+import { ComposerHost, ComposerNotice, ComposerRequests } from "../../composer/host"
+import { HeldFile } from "../../composer/model"
+import { MessageListHost } from "../../hosted"
+import { MessageListControl } from "../../live"
+import { Navigator } from "../../../app/navigator"
+import { AppRequest, AppRequests } from "../../../app/requests"
+
+/** Discord's channel shortcuts the page owns (today's `page/chat/channel/hotkeys.ts`). */
+export const ChannelHotkey = Schema.Literals([
+	"EmojiPicker",
+	"GifPicker",
+	"Upload",
+	"Pins",
+	"ScrollUp",
+	"ScrollDown",
+	"MarkRead",
+])
+export type ChannelHotkey = typeof ChannelHotkey.Type
+
+/** The keymap actions the page binds (`appKeymap`'s ids), each on the user's key or none. */
+export const CHANNEL_ACTIONS = [
+	"channel.emojiPicker",
+	"channel.gifPicker",
+	"channel.upload",
+	"channel.pins",
+	"channel.scrollUp",
+	"channel.scrollDown",
+	"channel.markRead",
+] as const
+export type ChannelActionId = (typeof CHANNEL_ACTIONS)[number]
+
+export const ChannelKeys = Schema.Struct({
+	"channel.emojiPicker": Schema.NullOr(KeyCombo),
+	"channel.gifPicker": Schema.NullOr(KeyCombo),
+	"channel.upload": Schema.NullOr(KeyCombo),
+	"channel.pins": Schema.NullOr(KeyCombo),
+	"channel.scrollUp": Schema.NullOr(KeyCombo),
+	"channel.scrollDown": Schema.NullOr(KeyCombo),
+	"channel.markRead": Schema.NullOr(KeyCombo),
+})
+export type ChannelKeys = typeof ChannelKeys.Type
+
+/** The page's keys out of the app's (`AppKeys`). */
+export const channelKeysOf = (keys: { readonly [K in ChannelActionId]: KeyCombo | null }): ChannelKeys => ({
+	"channel.emojiPicker": keys["channel.emojiPicker"],
+	"channel.gifPicker": keys["channel.gifPicker"],
+	"channel.upload": keys["channel.upload"],
+	"channel.pins": keys["channel.pins"],
+	"channel.scrollUp": keys["channel.scrollUp"],
+	"channel.scrollDown": keys["channel.scrollDown"],
+	"channel.markRead": keys["channel.markRead"],
+})
+
+/** Typing or a paste outside any field (`useGlobalKeyboardFocus`): it goes to the focused composer. */
+export const GlobalInput = Schema.Union([
+	Schema.TaggedStruct("Text", { text: Schema.String }),
+	Schema.TaggedStruct("Files", { files: Schema.Array(HeldFile) }),
+])
+export type GlobalInput = typeof GlobalInput.Type
+
+export class ChannelPageHost extends Context.Service<
+	ChannelPageHost,
+	{
+		/** The page's shortcuts on `keys`; while one of its dialogs is open only the ones that work there. */
+		readonly hotkeys: (keys: ChannelKeys, isDialogOpen: boolean) => Stream.Stream<ChannelHotkey>
+		/** Printable keys typed and pastes made outside any field or dialog. */
+		readonly typing: Stream.Stream<GlobalInput>
+		/** The window's focus, then each change. */
+		readonly windowFocus: Stream.Stream<boolean>
+		/** Whether files are being dragged over the page (the composer's drop zone). */
+		readonly dragging: Stream.Stream<boolean>
+		/** The thread panel's stored width, the same for every thread; null before one is stored. */
+		readonly readThreadWidth: Effect.Effect<number | null>
+		readonly saveThreadWidth: (width: number) => Effect.Effect<void>
+	}
+>()("hazel/chat/ChannelPageHost") {}
+
+/** What the page's lists and composers tell it. */
+export const PageEvent = Schema.Union([
+	/** A row's thread: open it beside the channel, creating it when it has none. */
+	Schema.TaggedStruct("OpenThread", {
+		channelId: ChannelId,
+		messageId: MessageId,
+		threadChannelId: Schema.NullOr(ChannelId),
+	}),
+	/** A row's picture or video: the viewer over the message's media. */
+	Schema.TaggedStruct("OpenMedia", { items: Schema.Array(Content.Attachment), index: Schema.Finite }),
+	Schema.TaggedStruct("Composer", { notice: ComposerNotice }),
+	/** The pins shortcut, which the header's pins answer. */
+	Schema.TaggedStruct("PinsHotkey", {}),
+])
+export type PageEvent = typeof PageEvent.Type
+
+/** One hub per app: the page hears its children, the header hears the pins shortcut. */
+export class ChannelPageEvents extends Context.Service<
+	ChannelPageEvents,
+	{
+		readonly publish: (event: PageEvent) => Effect.Effect<void>
+		readonly events: Stream.Stream<PageEvent>
+	}
+>()("hazel/chat/ChannelPageEvents") {
+	static readonly layer = Layer.effect(
+		this,
+		Effect.map(PubSub.unbounded<PageEvent>(), (hub) => ({
+			publish: (event: PageEvent) => Effect.asVoid(PubSub.publish(hub, event)),
+			events: Stream.fromPubSub(hub),
+		})),
+	)
+}
+
+/** The page's own requests to its lists and composers, and its events: one of each per app. */
+export const channelPageHubsLayer = Layer.mergeAll(
+	ChannelPageEvents.layer,
+	MessageListControl.layer,
+	ComposerRequests.layer,
+)
+
+/** The composers' host on the page: its requests, its notices, the page's drag state. */
+export const pageComposerHostLayer = Layer.effect(
+	ComposerHost,
+	Effect.gen(function* () {
+		const requests = yield* ComposerRequests
+		const events = yield* ChannelPageEvents
+		const host = yield* ChannelPageHost
+		return ComposerHost.of({
+			requests: requests.of,
+			notify: (notice) => events.publish({ _tag: "Composer", notice }),
+			dragging: host.dragging,
+			// The page draws the thread's composer itself, keyed by the thread.
+			thread: Stream.make(null),
+		})
+	}),
+)
+
+/** What the page's lists leave to it: the thread panel, the viewer, delete's dialog, a reply's jump. */
+export const pageListHostLayer = Layer.effect(
+	MessageListHost,
+	Effect.gen(function* () {
+		const events = yield* ChannelPageEvents
+		const control = yield* MessageListControl
+		const requests = yield* AppRequests
+		const navigator = yield* Navigator
+		return MessageListHost.of({
+			deleteMessage: (_channelId, messageId) =>
+				requests.send(AppRequest.OpenModal({ modal: { _tag: "DeleteMessage", messageId } })),
+			// No list row offers it on the web today (`actionsOf`); the thread panel's control does.
+			createIssue: () => Effect.void,
+			openAttachment: ({ media, index, url }) => {
+				// A file opens in a new tab; a picture or a video in the viewer over the message's media.
+				const items = (media ?? []).filter((each) => each.kind !== "file" && (each.url ?? "") !== "")
+				const at = items.findIndex((each) => each === media?.[index])
+				return at >= 0
+					? events.publish({ _tag: "OpenMedia", items, index: at })
+					: url === ""
+						? Effect.void
+						: navigator.open(url)
+			},
+			retry: () => Effect.void,
+			jumpToReply: (channelId, messageId) => control.send(channelId, { _tag: "JumpTo", messageId }),
+			openThread: (channelId, messageId, threadChannelId) =>
+				events.publish({ _tag: "OpenThread", channelId, messageId, threadChannelId }),
+			copyToasts: true,
+		})
+	}),
+)

@@ -1,0 +1,452 @@
+// Effect UI is a public preview: every API is experimental by design here.
+// @effect-diagnostics experimentalApiUsage:off
+/**
+ * Discord's thread sidebar (today's `page/chat/thread-panel.ts`): the thread's name with its actions
+ * (generate a name, rename, follow, open in full view, close), the support issue strip in a linked
+ * channel, the thread's own list (its starter message first) and its composer. Keyed by the thread,
+ * so another thread starts fresh. Reading it marks it read while the window is focused.
+ */
+import { Command, Component, Subscription, UiSchema } from "@effect/ui"
+import { ClientData, HazelRpc } from "@hazel/client-data"
+import { ChannelId, ChannelMemberId, MessageId, OrganizationId, UserId } from "@hazel/schema"
+import { Hazel } from "@hazel/ui/vocabulary/index"
+import { and, eq, isNull } from "@tanstack/db"
+import { Effect, Layer, Schema, Stream } from "effect"
+import { withData } from "../../../app/live"
+import { Navigate, OpenModal, ShowToast } from "../../../app/requests"
+import { ChannelComposer } from "../../composer/ChannelComposer"
+import { channelStream } from "../../header/queries"
+import { Activity } from "../../messages"
+import { IssueControl } from "./IssueControl"
+import { PageMessageList } from "./lists"
+
+export const ThreadPanelProps = Schema.Struct({
+	threadChannelId: ChannelId,
+	/** The message the thread hangs off (its starter, in the parent channel). */
+	messageId: MessageId,
+	parentChannelId: ChannelId,
+	organizationId: OrganizationId,
+	userId: UserId,
+	orgSlug: Schema.String,
+	/** False while `channel.createThread` runs: the composer's sends wait, and there is nothing to follow. */
+	ready: Schema.Boolean,
+	/** The channel is linked to a customer: the starter is a support issue. */
+	linked: Schema.Boolean,
+	cdnUrl: Schema.String,
+	linkPreviewUrl: Schema.String,
+	nowMs: Schema.Finite,
+	/** The window is focused: replies shown are read. */
+	windowFocused: Schema.Boolean,
+})
+export type ThreadPanelProps = typeof ThreadPanelProps.Type
+
+export const ThreadPanelMessage = UiSchema.TaggedEnum({
+	UpdatedName: { name: Schema.NullOr(Schema.String) },
+	/** The user's membership of the thread (following it); null when none. */
+	UpdatedMember: { memberId: Schema.NullOr(ChannelMemberId) },
+	UpdatedActivity: { activity: Schema.NullOr(Activity) },
+	Focused: {},
+	PressedClose: {},
+	PressedGenerateName: {},
+	CompletedGenerateName: { failure: Schema.NullOr(Schema.String) },
+	PressedRename: {},
+	PressedFullView: {},
+	PressedFollow: {},
+	CompletedFollow: { isFollowing: Schema.Boolean, isSuccess: Schema.Boolean },
+	CompletedRead: {},
+})
+export type ThreadPanelMessage = typeof ThreadPanelMessage.Type
+
+export const ThreadPanelEvents = UiSchema.TaggedEnum({ RequestedClose: {} })
+
+export const ThreadPanelModel = Schema.Struct({
+	name: Schema.NullOr(Schema.String),
+	/** Undefined until the membership query answers. */
+	memberId: Schema.optional(Schema.NullOr(ChannelMemberId)),
+	activity: Schema.NullOr(Activity),
+	isNaming: Schema.Boolean,
+	/** The newest reply the panel has marked read; 0 before the first. */
+	readUpToMs: Schema.Finite,
+})
+export type ThreadPanelModel = typeof ThreadPanelModel.Type
+
+/** "Generate thread name" (`channel.generateName`): its failure's tag, or null. */
+export class GenerateThreadName extends Command.Service<GenerateThreadName>()(
+	"hazel/chat/thread/GenerateName",
+	{ args: { channelId: ChannelId }, success: ThreadPanelMessage },
+) {
+	static readonly layer = this.toLayer(
+		Effect.map(
+			Effect.service(HazelRpc),
+			(rpc) =>
+				({ channelId }) =>
+					rpc("channel.generateName", { channelId }).pipe(
+						Effect.as(ThreadPanelMessage.CompletedGenerateName({ failure: null })),
+						// BOUNDARY: each failure by its tag; the toast words it (`nameFailureToast`).
+						Effect.catch((error) =>
+							Effect.succeed(
+								ThreadPanelMessage.CompletedGenerateName({
+									failure:
+										typeof error === "object" && error !== null && "_tag" in error
+											? String(error._tag)
+											: "Unexpected",
+								}),
+							),
+						),
+					),
+		),
+	)
+}
+
+/** Follow (join) or unfollow (leave) the thread; the membership query shows the result. */
+export class ToggleFollowThread extends Command.Service<ToggleFollowThread>()(
+	"hazel/chat/thread/ToggleFollow",
+	{ args: { channelId: ChannelId, memberId: Schema.NullOr(ChannelMemberId) }, success: ThreadPanelMessage },
+) {
+	static readonly layer = this.toLayer(
+		Effect.gen(function* () {
+			const rpc = yield* HazelRpc
+			const data = yield* ClientData
+			return ({ channelId, memberId }) =>
+				Effect.suspend((): Effect.Effect<unknown, unknown> =>
+					memberId === null
+						? rpc("channelMember.create", { channelId })
+						: rpc("channelMember.delete", {
+								id: memberId,
+								organizationId: data.hints.orgOfChannelMember(memberId),
+							}),
+				).pipe(
+					Effect.as(
+						ThreadPanelMessage.CompletedFollow({
+							isFollowing: memberId === null,
+							isSuccess: true,
+						}),
+					),
+					Effect.tapError((error) => Effect.logWarning("follow thread failed", error)),
+					Effect.orElseSucceed(() =>
+						ThreadPanelMessage.CompletedFollow({
+							isFollowing: memberId === null,
+							isSuccess: false,
+						}),
+					),
+				)
+		}),
+	)
+}
+
+/** The thread read (Discord reads a thread you have open). Best effort: a failure leaves it unread. */
+export class ReadThread extends Command.Service<ReadThread>()("hazel/chat/thread/Read", {
+	args: { channelId: ChannelId },
+	success: ThreadPanelMessage,
+}) {
+	static readonly layer = this.toLayer(
+		Effect.map(
+			Effect.service(HazelRpc),
+			(rpc) =>
+				({ channelId }) =>
+					rpc("channelMember.clearNotifications", { channelId }).pipe(
+						Effect.tapError((error) => Effect.logWarning("read thread failed", error)),
+						Effect.ignore,
+						Effect.as(ThreadPanelMessage.CompletedRead()),
+					),
+		),
+	)
+}
+
+/** Each failure of "Generate thread name", in today's words. */
+const NAME_FAILURES = new Map<string, readonly [string, string]>([
+	["ChannelNotFoundError", ["Thread not found", "This thread may have been deleted."]],
+	["ThreadChannelNotFoundError", ["Thread not found", "This thread may have been deleted."]],
+	[
+		"InvalidChannelRequestError",
+		["Cannot name this thread", "This channel is not a thread, or its original message is gone."],
+	],
+	[
+		"OriginalMessageNotFoundError",
+		["Original message not found", "The message that started this thread could not be found."],
+	],
+	["ThreadContextQueryError", ["Database error", "Failed to load thread data. Please try again."]],
+	[
+		"AIProviderUnavailableError",
+		["AI service unavailable", "The AI service is temporarily unavailable. Please try again later."],
+	],
+	["AIRateLimitError", ["AI rate limited", "Please wait a moment and try again."]],
+	[
+		"AIResponseParseError",
+		["AI response error", "The AI returned an unexpected response. Please try again."],
+	],
+	["ThreadNameUpdateError", ["Update failed", "Failed to save the thread name. Please try again."]],
+])
+
+export const nameFailureToast = (failure: string) => {
+	const [title, description] = NAME_FAILURES.get(failure) ?? ["Something went wrong", "Please try again."]
+	return ShowToast.make({ toast: { intent: "error", title, description } })
+}
+
+/**
+ * The read step after a change (new replies, the membership, focus back): while the window is
+ * focused and someone else wrote after what the panel last marked read, the thread is read now.
+ * Only a thread the user follows has a read state: the server refuses the clear for anyone else.
+ */
+export const readStep = (
+	model: ThreadPanelModel,
+	props: Pick<ThreadPanelProps, "ready" | "windowFocused" | "userId">,
+): { readonly model: ThreadPanelModel; readonly read: boolean } => {
+	const newest = model.activity
+	if (
+		!props.ready ||
+		model.memberId == null ||
+		!props.windowFocused ||
+		newest === null ||
+		newest.lastMessageAtMs <= model.readUpToMs
+	)
+		return { model, read: false }
+	return {
+		model: { ...model, readUpToMs: newest.lastMessageAtMs },
+		read: newest.lastMessageAuthorId !== props.userId,
+	}
+}
+
+const ownMembershipStream = (channelId: ChannelId, userId: UserId) =>
+	withData((data) =>
+		data.liveQueryStream<{ id: ChannelMemberId }, ThreadPanelMessage>(
+			(q) =>
+				q
+					.from({ member: data.collections.channelMemberCollection })
+					.where(({ member }) =>
+						and(
+							eq(member.channelId, channelId),
+							eq(member.userId, userId),
+							isNull(member.deletedAt),
+						),
+					)
+					.select(({ member }) => ({ id: member.id })),
+			(rows) => ThreadPanelMessage.UpdatedMember({ memberId: rows[0]?.id ?? null }),
+		),
+	)
+
+const threadActivityStream = (channelId: ChannelId) =>
+	withData((data) =>
+		data.liveQueryStream<{ lastMessageAt: Date; lastMessageAuthorId: UserId }, ThreadPanelMessage>(
+			(q) =>
+				q
+					.from({ activity: data.collections.channelActivityCollection })
+					.where(({ activity }) => eq(activity.channelId, channelId))
+					.select(({ activity }) => ({
+						lastMessageAt: activity.lastMessageAt,
+						lastMessageAuthorId: activity.lastMessageAuthorId,
+					})),
+			(rows) => {
+				const row = rows[0]
+				return ThreadPanelMessage.UpdatedActivity({
+					activity:
+						row === undefined
+							? null
+							: {
+									lastMessageAtMs: new Date(row.lastMessageAt).getTime(),
+									lastMessageAuthorId: row.lastMessageAuthorId,
+								},
+				})
+			},
+		),
+	)
+
+const Def = Hazel.component({
+	name: "ThreadPanel",
+	props: ThreadPanelProps,
+	model: ThreadPanelModel,
+	message: ThreadPanelMessage,
+	events: ThreadPanelEvents,
+})
+
+/** The model after a change, marked read when that is due, with the read to run. */
+const reading = Def.update(($) => {
+	const step = readStep($.model, $.props)
+	return step.read
+		? $.evolve({ readUpToMs: () => step.model.readUpToMs }).run(
+				ReadThread.make({ channelId: $.props.threadChannelId }),
+			)
+		: step.model === $.model
+			? $.model
+			: $.evolve({ readUpToMs: () => step.model.readUpToMs })
+})
+
+export const ThreadPanelNoDeps = Def.make({
+	init: () => ({ name: null, activity: null, isNaming: false, readUpToMs: 0 }),
+	update: {
+		UpdatedName: ($, { name }) => $.evolve({ name: () => name }),
+		UpdatedMember: ($, { memberId }) => {
+			const step = readStep({ ...$.model, memberId }, $.props)
+			const next = $.evolve({ memberId: () => memberId, readUpToMs: () => step.model.readUpToMs })
+			return step.read ? next.run(ReadThread.make({ channelId: $.props.threadChannelId })) : next
+		},
+		UpdatedActivity: ($, { activity }) => {
+			const step = readStep({ ...$.model, activity }, $.props)
+			const next = $.evolve({ activity: () => activity, readUpToMs: () => step.model.readUpToMs })
+			return step.read ? next.run(ReadThread.make({ channelId: $.props.threadChannelId })) : next
+		},
+		Focused: reading,
+		PressedClose: ($) => $.emit(ThreadPanelEvents.RequestedClose()),
+		PressedGenerateName: ($) =>
+			$.model.isNaming
+				? $.model
+				: $.evolve({ isNaming: () => true }).run(
+						GenerateThreadName.make({ channelId: $.props.threadChannelId }),
+					),
+		CompletedGenerateName: ($, { failure }) => {
+			const done = $.evolve({ isNaming: () => false })
+			return failure === null ? done : done.run(nameFailureToast(failure))
+		},
+		PressedRename: ($) =>
+			$.run(OpenModal.make({ modal: { _tag: "RenameThread", threadId: $.props.threadChannelId } })),
+		PressedFullView: ($) =>
+			$.run(
+				Navigate.make({
+					href: `/${$.props.orgSlug}/chat/${$.props.threadChannelId}`,
+					replace: false,
+				}),
+			),
+		PressedFollow: ($) =>
+			!$.props.ready || $.model.memberId === undefined
+				? $.model
+				: $.run(
+						ToggleFollowThread.make({
+							channelId: $.props.threadChannelId,
+							memberId: $.model.memberId,
+						}),
+					),
+		CompletedFollow: ($, { isFollowing, isSuccess }) =>
+			$.run(
+				ShowToast.make({
+					toast: isSuccess
+						? {
+								intent: "success",
+								title: isFollowing ? "Following thread" : "Unfollowed thread",
+								description: null,
+							}
+						: {
+								intent: "error",
+								title: isFollowing
+									? "Couldn't follow the thread"
+									: "Couldn't unfollow the thread",
+								description: null,
+							},
+				}),
+			),
+		CompletedRead: ($) => $.model,
+	},
+	subscriptions: ({ props }) => [
+		Subscription.make("name", [props.threadChannelId], ([id]) =>
+			channelStream(ChannelId.make(id), (channel) =>
+				ThreadPanelMessage.UpdatedName({ name: channel?.name ?? null }),
+			),
+		),
+		// Before `channel.createThread` answered, its object refuses the reads.
+		...(props.ready
+			? [
+					Subscription.make("member", [props.threadChannelId, props.userId], ([id, userId]) =>
+						ownMembershipStream(ChannelId.make(id), UserId.make(userId)),
+					),
+					Subscription.make("activity", [props.threadChannelId], ([id]) =>
+						threadActivityStream(ChannelId.make(id)),
+					),
+				]
+			: []),
+		Subscription.make("focus", [props.windowFocused], ([focused]) =>
+			focused ? Stream.make(ThreadPanelMessage.Focused()) : Stream.empty,
+		),
+	],
+	view: (h, model) => {
+		const { props } = h
+		const following = props.ready && model.memberId !== undefined ? model.memberId !== null : null
+		const tool = (
+			key: string,
+			label: string,
+			icon: Parameters<typeof h.button.icon>[0],
+			message: ThreadPanelMessage,
+		) =>
+			h.button
+				.key(key)
+				.label(label)
+				.icon(icon)
+				.iconOnly()
+				.variant("ghost")
+				.size("small")
+				.on("press", message)
+		return h.screen
+			.key("thread-panel")
+			.surface("panel")
+			.title(model.name || "Thread")
+			.toolbar(
+				h.button
+					.key("name")
+					.label("Generate thread name")
+					.icon("pen-sparkle")
+					.iconOnly()
+					.variant("ghost")
+					.size("small")
+					.loading(model.isNaming)
+					.disabled(model.isNaming)
+					.on("press", ThreadPanelMessage.PressedGenerateName()),
+				tool("rename", "Rename thread", "edit", ThreadPanelMessage.PressedRename()),
+				following === null
+					? null
+					: tool(
+							"follow",
+							following ? "Unfollow thread" : "Follow thread",
+							following ? "bell" : "bell-off",
+							ThreadPanelMessage.PressedFollow(),
+						),
+				props.ready
+					? tool("full", "Open in full view", "maximize", ThreadPanelMessage.PressedFullView())
+					: null,
+				tool("close", "Close thread", "close", ThreadPanelMessage.PressedClose()),
+			)
+			.children(
+				props.linked
+					? IssueControl(h, {
+							key: props.messageId,
+							props: {
+								organizationId: props.organizationId,
+								channelId: props.parentChannelId,
+								rootMessageId: props.messageId,
+								userId: props.userId,
+								inboxHref: `/${props.orgSlug}/customers/inbox`,
+								nowMs: props.nowMs,
+							},
+						})
+					: null,
+				h.stack.key("thread-list").children(
+					PageMessageList(h, {
+						key: props.threadChannelId,
+						props: {
+							channelId: props.threadChannelId,
+							userId: props.userId,
+							cdnUrl: props.cdnUrl,
+							linkPreviewUrl: props.linkPreviewUrl,
+							nowMs: props.nowMs,
+							starterId: props.messageId,
+						},
+					}),
+				),
+				h.stack.key("thread-composer").children(
+					ChannelComposer(h, {
+						key: props.threadChannelId,
+						props: {
+							channelId: props.threadChannelId,
+							organizationId: props.organizationId,
+							userId: props.userId,
+							placeholder: "Reply in thread...",
+							ready: props.ready,
+							autoFocus: true,
+						},
+					}),
+				),
+			)
+	},
+})
+
+/** The panel with its Commands; the page provides the data, the RPC and the lists' and composers' hosts. */
+export const ThreadPanel = ThreadPanelNoDeps.pipe(
+	Component.provide(Layer.mergeAll(GenerateThreadName.layer, ToggleFollowThread.layer, ReadThread.layer)),
+)

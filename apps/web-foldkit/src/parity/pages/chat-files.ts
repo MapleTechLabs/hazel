@@ -4,7 +4,7 @@ import type { ComparePage } from "../compare-entry"
 export default {
 	flag: "hazel:native:ChatFiles",
 	href: "/hazel/chat/00000005-0000-4000-8000-000000000001/files",
-	island: '[data-hazel-hole="channel-files"] > div',
+	island: '[data-hz-key="channel-files"] > *',
 	wide: true,
 	steps: [{ waitFor: "text=roadmap-q1.pdf" }],
 } satisfies ComparePage

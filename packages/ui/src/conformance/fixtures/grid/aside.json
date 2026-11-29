@@ -1,0 +1,42 @@
+{
+	"about": "`columns` `aside` (`p4-main-aside`): the main column and a 20rem side column from a wide window, one column on the compact size class (a chat sync connection's cards beside its About card).",
+	"root": {
+		"tag": "grid",
+		"props": {
+			"columns": "aside",
+			"density": "relaxed"
+		},
+		"children": [
+			{
+				"tag": "frame",
+				"children": [
+					{
+						"tag": "heading",
+						"props": { "level": "3" },
+						"children": ["Connection"]
+					},
+					{
+						"tag": "text",
+						"props": { "role": "caption", "tone": "muted" },
+						"children": ["Last synced Nov 26, 3:30 PM"]
+					}
+				]
+			},
+			{
+				"tag": "frame",
+				"children": [
+					{
+						"tag": "heading",
+						"props": { "level": "3" },
+						"children": ["About chat sync"]
+					},
+					{
+						"tag": "text",
+						"props": { "tone": "muted" },
+						"children": ["Chat sync keeps messages in sync between Hazel and Slack."]
+					}
+				]
+			}
+		]
+	}
+}

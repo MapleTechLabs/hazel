@@ -18,7 +18,7 @@ import {
 import { CustomerDetailMessage, type CustomerTab, ownerKeyOf } from "../detail/model"
 import { CustomerDetailPageNoDeps } from "./CustomerDetailPage"
 
-/** The customer page's native shell: header, menus, details panel; the tab is the host's slot. */
+/** The customer page: header, menus, details panel; each tab is its own component (`detail/*.test.ts`). */
 
 const NOW = Date.parse("2026-11-26T15:00:00Z")
 const orgId = OrganizationId.make("00000001-0000-4000-8000-000000000001")

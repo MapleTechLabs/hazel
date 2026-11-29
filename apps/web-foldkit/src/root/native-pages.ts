@@ -7,12 +7,12 @@
  */
 import { Component, Router, type View } from "@effect/ui"
 import type { Html } from "@effect/ui/html"
-import { ClientData, HazelRpc } from "@hazel/client-data"
+import { ClientData, HazelApiClientLayer, HazelRpc } from "@hazel/client-data"
 import { Clipboard, ClipboardError } from "@hazel/client-data/platform"
 import type { Session } from "@hazel/shared-screens/app/session"
 import type { ChannelId } from "@hazel/schema"
 import { Effect, Layer, Option } from "effect"
-import { canChooseServer, currentServer, isBuildServer, serverLabel } from "~/config/server"
+import { apiUrl, canChooseServer, currentServer, isBuildServer, serverLabel } from "~/config/server"
 import { clientData } from "~/db/client"
 import { shareHost, shareOrigin } from "~/utils/share-origin"
 import { agentRequestOf, installRequestOf } from "../auth/consent-requests"
@@ -20,7 +20,15 @@ import { forgetReturnTo, readReturnTo, safeReturnTo } from "../auth/return-to"
 import { readLastOrganization } from "../data/last-organization"
 import { hasUpdater, isDesktop } from "../platform/desktop"
 import { rootRedirect } from "../redirect"
-import { AppRoute, hrefOf, organizationRoute, type RouteOf, routeOfPath, signInHref } from "../route"
+import {
+	AppRoute,
+	hrefOf,
+	linkedAccountsRoute,
+	organizationRoute,
+	type RouteOf,
+	routeOfPath,
+	signInHref,
+} from "../route"
 import { ShellDms } from "./children"
 import { pickersWebLayer } from "./pickers"
 import { AdoptRegion } from "./foldkit"
@@ -29,6 +37,9 @@ import type { AppMessage } from "./message"
 import type { ThemePreference } from "../theme"
 import type { SoundSettings } from "../notification-sound"
 import type { DesktopUpdate } from "@hazel/shared-screens/my-settings/platform"
+import type { ChannelKeys } from "@hazel/shared-screens/chat/pages/channel/host"
+import type { Platform as KeyboardPlatform } from "~/lib/keybindings/key-combo"
+import type { Overrides } from "~/lib/keybindings/keymap"
 
 // The `import()`s are the only references to the pages' modules: a static import undoes the split.
 export const InvitePage = Component.lazy("InvitePage", () =>
@@ -54,6 +65,11 @@ export const ChannelSettingsConnectPage = Component.lazy("ChannelSettingsConnect
 /** The app's one data instance, for pages that run live queries. */
 const withClientData = <C extends Component.Any>(component: C) =>
 	Component.provide(component, Layer.succeed(ClientData, clientData))
+
+// The channel page (PC4, PC7 to PC10), with its Files and All media tabs, loaded with its browser Layers.
+export const ChannelPage = Component.lazy("ChannelPage", () =>
+	import("./channel-page").then((module) => module.WebChannelPage),
+)
 
 export const ChatIndexPage = Component.lazy("ChatIndexPage", () =>
 	import("@hazel/shared-screens/chat/pages/ChatIndexPage").then((module) =>
@@ -102,13 +118,52 @@ export const DesktopPage = Component.lazy("DesktopPage", () =>
 	),
 )
 
-// Chat sync (PS3): its page and the migration wizard over the web's chat sync hosts.
+/**
+ * The HTTP API client (`@hazel/client-data`), its config and the clipboard, for the pages that call
+ * the API beside the RPCs (chat sync, an integration's page, channel integrations).
+ */
+const apiPageServices = () =>
+	Promise.all([import("@hazel/client-data/web"), import("~/db/platform")]).then(([web, platform]) =>
+		Layer.mergeAll(
+			HazelApiClientLayer.pipe(
+				Layer.provide(
+					Layer.mergeAll(web.HttpClientWeb, platform.ClientDataConfigWeb, platform.SessionWeb),
+				),
+			),
+			platform.ClientDataConfigWeb,
+			web.ClipboardWeb,
+		),
+	)
+
+// Chat sync (PS3, PS4): the list with the migration wizard, and a connection's page.
 export const ChatSyncPage = Component.lazy("ChatSyncPage", () =>
 	Promise.all([
 		import("@hazel/shared-screens/settings/pages/chat-sync/ChatSyncPage"),
-		import("../chat-sync/backend"),
-	]).then(([module, backend]) =>
-		withClientData(module.ChatSyncPage.pipe(Component.provide(backend.chatSyncWebLayer))),
+		apiPageServices(),
+	]).then(([module, services]) => withClientData(module.ChatSyncPage.pipe(Component.provide(services)))),
+)
+export const ChatSyncConnectionPage = Component.lazy("ChatSyncConnectionPage", () =>
+	Promise.all([
+		import("@hazel/shared-screens/settings/pages/chat-sync/connection/ChatSyncConnectionPage"),
+		apiPageServices(),
+	]).then(([module, services]) =>
+		withClientData(module.ChatSyncConnectionPage.pipe(Component.provide(services))),
+	),
+)
+
+// An integration's page (PS5b) and channel settings' Integrations tab (PS9).
+export const IntegrationPage = Component.lazy("IntegrationPage", () =>
+	Promise.all([
+		import("@hazel/shared-screens/settings/pages/integrations/detail/IntegrationPage"),
+		apiPageServices(),
+	]).then(([module, services]) => withClientData(module.IntegrationPage.pipe(Component.provide(services)))),
+)
+export const ChannelSettingsIntegrationsPage = Component.lazy("ChannelSettingsIntegrationsPage", () =>
+	Promise.all([
+		import("@hazel/shared-screens/channel-settings/pages/integrations/IntegrationsPage"),
+		apiPageServices(),
+	]).then(([module, services]) =>
+		withClientData(module.ChannelIntegrationsPage.pipe(Component.provide(services))),
 	),
 )
 
@@ -197,6 +252,21 @@ export const MySettingsDesktopPage = Component.lazy("MySettingsDesktopPage", () 
 	),
 )
 
+// My settings (PS7), loaded together with their browser Layers and extensions.
+const mySettingsPages = () => import("./my-settings-pages")
+export const MySettingsProfilePage = Component.lazy("MySettingsProfilePage", () =>
+	mySettingsPages().then((module) => module.MySettingsProfile),
+)
+export const MySettingsAgentsPage = Component.lazy("MySettingsAgentsPage", () =>
+	mySettingsPages().then((module) => module.MySettingsAgents),
+)
+export const MySettingsKeybindsPage = Component.lazy("MySettingsKeybindsPage", () =>
+	mySettingsPages().then((module) => module.MySettingsKeybinds),
+)
+export const MySettingsLinkedAccountsPage = Component.lazy("MySettingsLinkedAccountsPage", () =>
+	mySettingsPages().then((module) => module.MySettingsLinkedAccounts),
+)
+
 // The Customers pages (PK1), each on the app's data instance.
 export const CustomersOverviewPage = Component.lazy("CustomersOverviewPage", () =>
 	import("@hazel/shared-screens/customers/pages/OverviewPage").then((module) =>
@@ -236,6 +306,39 @@ export const AttentionPage = Component.lazy("AttentionPage", () =>
 		import("@hazel/shared-screens/customers/pages/attention/AttentionPage"),
 		customersQueueLayers(),
 	]).then(([module, layers]) => withClientData(module.AttentionPage).pipe(Component.provide(layers))),
+)
+
+// The customers list (PK4b): the queue keyboard, and the CSV export as a browser download.
+export const CustomersListPage = Component.lazy("CustomersListPage", () =>
+	Promise.all([import("@hazel/shared-screens/customers/pages/list/ListPage"), customersQueueLayers()]).then(
+		([module, layers]) =>
+			withClientData(module.ListPage).pipe(
+				Component.provide(
+					Layer.mergeAll(
+						layers,
+						Layer.succeed(module.SaveTextFile, {
+							save: ({ filename, text, type }) =>
+								Effect.sync(() => {
+									const url = URL.createObjectURL(new Blob([text], { type }))
+									const link = document.createElement("a")
+									link.href = url
+									link.download = filename
+									link.click()
+									URL.revokeObjectURL(url)
+								}),
+						}),
+					),
+				),
+			),
+	),
+)
+
+// The Support inbox (PK3), on the same queue keyboard.
+export const CustomersInboxPage = Component.lazy("CustomersInboxPage", () =>
+	Promise.all([
+		import("@hazel/shared-screens/customers/pages/inbox/InboxPage"),
+		customersQueueLayers(),
+	]).then(([module, layers]) => withClientData(module.InboxPage).pipe(Component.provide(layers))),
 )
 
 /** The browser's clipboard, for pages that copy (PK5's customer page). */
@@ -279,6 +382,13 @@ export const BotInstallPage = Component.lazy("BotInstallPage", () =>
 export const OnboardingPage = Component.lazy("OnboardingPage", () =>
 	import("@hazel/shared-screens/onboarding/pages/onboarding/OnboardingPage").then((module) =>
 		withClientData(module.OnboardingPage),
+	),
+)
+
+// Onboarding's setup step for a new workspace: the shared create form, centered.
+export const OnboardingSetupOrganizationPage = Component.lazy("OnboardingSetupOrganizationPage", () =>
+	import("@hazel/shared-screens/onboarding/pages/setup-organization/SetupOrganizationPage").then(
+		(module) => module.SetupOrganizationPage,
 	),
 )
 
@@ -406,6 +516,16 @@ export const CustomersSettingsFeatureFlagsPage = Component.lazy("CustomersSettin
 		withClientData(module.FeatureFlagsPage),
 	),
 )
+export const CustomersSourceDetailPage = Component.lazy("CustomersSourceDetailPage", () =>
+	import("@hazel/shared-screens/customers/pages/settings/sources/SourceDetailPage").then((module) =>
+		withClientData(module.SourceDetailPage).pipe(Component.provide(webClipboard)),
+	),
+)
+export const CustomersUnmatchedPage = Component.lazy("CustomersUnmatchedPage", () =>
+	import("@hazel/shared-screens/customers/pages/settings/unmatched/UnmatchedPage").then((module) =>
+		withClientData(module.UnmatchedPage),
+	),
+)
 export const CustomersSettingsSlaPage = Component.lazy("CustomersSettingsSlaPage", () =>
 	import("@hazel/shared-screens/customers/pages/settings/sla/SlaPage").then((module) =>
 		withClientData(module.SlaPage),
@@ -424,6 +544,16 @@ export interface NativeInputs<Tag extends AppRoute["_tag"]> {
 	readonly soundSettings: SoundSettings
 	/** The desktop app's update state, as the Foldkit host reports it (PS6). */
 	readonly desktopUpdate: DesktopUpdate
+	/** The user's keys for the channel page's shortcuts. */
+	readonly channelKeys: ChannelKeys
+	/** A modal or the command palette holds the keyboard. */
+	readonly isOverlayOpen: boolean
+	/** The app's install: its CDN and link preview worker. */
+	readonly cdnUrl: string
+	readonly linkPreviewUrl: string
+	/** The user's keybinding overrides and the keyboard's platform, which Keybinds changes (PS7). */
+	readonly keybindingOverrides: Overrides
+	readonly keyboardPlatform: KeyboardPlatform
 	/** Shown while the page's chunk loads, and if the load fails. */
 	readonly fallback: (failed: boolean) => View.Content<AppMessage, any>
 }
@@ -471,6 +601,63 @@ const customersSettingsColumn =
 					.children(page(h, inputs)),
 			)
 
+// HAZEL-GAP(p4-channel-column): the channel page fills the window as today's page and its holes did:
+// its column (the header, the tabs, the list over the composer) and the thread panel's list over its
+// composer take the height that is left; no primitive fills a column. Parts by their `data-hz-key`.
+// Tailwind reads the classes from the source: each is written out in full.
+const CHANNEL_FRAME = [
+	// A phone's shell sizes the page; the desktop's is the window.
+	"relative flex h-full min-h-0 flex-col md:h-dvh [&>[data-hz]]:min-h-0 [&>[data-hz]]:flex-1",
+	"[&_[data-hz-key=channel-header]]:min-h-14 [&_[data-hz-key=channel-header]]:shrink-0",
+	// Today's tab strip: the list's own `px-4` gutter, no room for a panel under it.
+	"[&_[data-hz-key=channel-tabs]]:shrink-0 [&_[data-hz-key=channel-tabs]]:gap-0! [&_[data-hz-key=channel-tabs]>[data-hz-part=bar]]:px-4! [&_[data-hz-key=channel-tabs]>[data-hz-part=bar]]:pb-1! [&_[data-hz-key=channel-tabs]_[data-hz-part=tab]]:gap-2! md:[&_[data-hz-key=channel-tabs]_[data-hz-part=tabLabel]]:leading-6!",
+	"[&_[data-hz-key=channel-list]]:relative [&_[data-hz-key=channel-list]]:min-h-0 [&_[data-hz-key=channel-list]]:flex-1 [&_[data-hz-key=channel-list]]:overflow-hidden",
+	"[&_[data-hz-key=channel-list]>[data-hz]]:min-h-0 [&_[data-hz-key=channel-list]>[data-hz]]:flex-1",
+	"[&_[data-hz-key=channel-composer]]:relative [&_[data-hz-key=channel-composer]]:shrink-0 [&_[data-hz-key=channel-composer]]:px-4! [&_[data-hz-key=channel-composer]]:pt-2.5! [&_[data-hz-key=channel-composer]]:pb-4!",
+	"[&_[data-hz-key=channel-files]]:min-h-0 [&_[data-hz-key=channel-files]]:flex-1",
+	"[&_[data-hz-key=channel-files]>[data-hz]]:min-h-0 [&_[data-hz-key=channel-files]>[data-hz]]:flex-1",
+	"[&_[data-hz-key=channel-join]]:min-h-0 [&_[data-hz-key=channel-join]]:flex-1 [&_[data-hz-key=channel-join]]:items-center [&_[data-hz-key=channel-join]]:justify-center [&_[data-hz-key=channel-join]]:p-8!",
+	// The thread panel keeps its width, the channel keeps its 400px (today's `max-width: calc(100% - 400px)`).
+	"md:[&_[data-hz-key=channel-split]>[data-hz-slot=detail]]:shrink-0! md:[&_[data-hz-key=channel-split]>[data-hz-slot=detail]]:max-w-[calc(100%-400px)]!",
+	// The thread panel: its screen's content is the list over the composer.
+	"[&_[data-hz-key=thread-panel]]:h-full [&_[data-hz-key=thread-panel]]:min-h-0",
+	"[&_[data-hz-key=thread-panel]>[data-hz-part=content]]:flex [&_[data-hz-key=thread-panel]>[data-hz-part=content]]:min-h-0 [&_[data-hz-key=thread-panel]>[data-hz-part=content]]:flex-1 [&_[data-hz-key=thread-panel]>[data-hz-part=content]]:flex-col",
+	"[&_[data-hz-key=thread-list]]:min-h-0 [&_[data-hz-key=thread-list]]:flex-1 [&_[data-hz-key=thread-list]]:overflow-hidden",
+	"[&_[data-hz-key=thread-list]>[data-hz]]:min-h-0 [&_[data-hz-key=thread-list]>[data-hz]]:flex-1",
+	"[&_[data-hz-key=thread-composer]]:relative [&_[data-hz-key=thread-composer]]:shrink-0 [&_[data-hz-key=thread-composer]]:px-4! [&_[data-hz-key=thread-composer]]:pt-2.5! [&_[data-hz-key=thread-composer]]:pb-4!",
+].join(" ")
+
+/** The channel route's page, one instance per channel; its tabs keep the instance. */
+type ChannelTag = "ChatChannel" | "ChatFiles" | "ChatFilesMedia"
+const channel =
+	<Tag extends ChannelTag>(tab: "messages" | "files" | "media"): NativePage<Tag> =>
+	(h, inputs) => {
+		const route: RouteOf<ChannelTag> = inputs.route
+		const { session, fallback } = inputs
+		const { organization, user } = session
+		if (organization === null || user === null) return fallback(false)
+		return h.div.class(CHANNEL_FRAME).children(
+			ChannelPage(h, {
+				key: route.channelId,
+				props: {
+					orgSlug: route.orgSlug,
+					channelId: route.channelId,
+					tab,
+					organizationId: organization.id,
+					userId: user.id,
+					cdnUrl: inputs.cdnUrl,
+					linkPreviewUrl: inputs.linkPreviewUrl,
+					nowMs: inputs.nowMs,
+					isMobile: inputs.isMobile,
+					keys: inputs.channelKeys,
+					overlayOpen: inputs.isOverlayOpen,
+					ready: session.auth === "SignedIn",
+				},
+				fallback: (result) => fallback(result._tag === "Failure"),
+			}),
+		)
+	}
+
 /** The inbox's tabs share one instance per org; the former per-source tabs show All until redirected. */
 const inbox =
 	<Tag extends AppRoute["_tag"]>(tab: "mentions" | "unreads" | "all"): NativePage<Tag> =>
@@ -483,6 +670,9 @@ const inbox =
 
 /** Keyed by what makes a new instance (Foldkit's page `key`): a new token mounts a fresh page. */
 const nativePages: Registry = {
+	ChatChannel: channel<"ChatChannel">("messages"),
+	ChatFiles: channel<"ChatFiles">("files"),
+	ChatFilesMedia: channel<"ChatFilesMedia">("media"),
 	ChannelSettings: (h, { route }) =>
 		ChannelSettingsRedirectPage(h, {
 			key: route.channelId,
@@ -641,6 +831,21 @@ const nativePages: Registry = {
 				fallback: (result) => fallback(result._tag === "Failure"),
 			}),
 	),
+	CustomersSourceDetail: customersSettingsColumn<"CustomersSourceDetail">(
+		(h, { route, session, nowMs, fallback }) =>
+			CustomersSourceDetailPage(h, {
+				key: `${route.orgSlug}:${route.provider}`,
+				props: { session, provider: route.provider, nowMs, backendUrl: apiUrl() },
+				fallback: (result) => fallback(result._tag === "Failure"),
+			}),
+	),
+	CustomersUnmatched: customersSettingsColumn<"CustomersUnmatched">((h, { route, session, fallback }) =>
+		CustomersUnmatchedPage(h, {
+			key: route.orgSlug,
+			props: { session },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	),
 	CustomersSettingsSla: customersSettingsColumn<"CustomersSettingsSla">((h, { route, session, fallback }) =>
 		CustomersSettingsSlaPage(h, {
 			key: route.orgSlug,
@@ -658,6 +863,13 @@ const nativePages: Registry = {
 				orgId: Option.getOrNull(route.orgId),
 			},
 			slots: { legacyStep: legacyOnboardingStep(h) },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	),
+	OnboardingSetupOrganization: fillWindow<"OnboardingSetupOrganization">((h, { fallback }) =>
+		OnboardingSetupOrganizationPage(h, {
+			key: "setup-organization",
+			props: { shareHost: shareHost() },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
 	),
@@ -747,8 +959,20 @@ const nativePages: Registry = {
 			props: { session, nowMs },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
-	// The shell is native; until PK6a and PK6b the tab's content is the Foldkit page's, adopted
-	// into the page's `tab` slot. One instance per account: a tab change keeps it.
+	// One instance per org; `?view=` changes reach it as a prop.
+	CustomersList: (h, { route, session, nowMs, isMobile, fallback }) =>
+		CustomersListPage(h, {
+			key: route.orgSlug,
+			props: { session, view: Option.getOrNull(route.view), nowMs, isMobile },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	CustomersInbox: (h, { route, session, nowMs, fallback }) =>
+		CustomersInboxPage(h, {
+			key: route.orgSlug,
+			props: { session, nowMs },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	// One instance per account: a tab change keeps it.
 	CustomerDetail: (h, { route, session, isMobile, nowMs, fallback }) =>
 		CustomerDetailPage(h, {
 			key: `${route.orgSlug}:${route.accountId}`,
@@ -759,7 +983,6 @@ const nativePages: Registry = {
 				isMobile,
 				nowMs,
 			},
-			slots: { tab: h.div.class("contents").onMount(AdoptRegion({ region: "page" })) },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
 	AuthDesktop: fillWindow<"AuthDesktop">((h, { route, session, fallback }) =>
@@ -782,6 +1005,34 @@ const nativePages: Registry = {
 					props: { organizationId: session.organization.id, orgSlug: route.orgSlug },
 					fallback: (result) => fallback(result._tag === "Failure"),
 				}),
+	// One instance per connection; another workspace mounts a fresh page.
+	SettingsChatSyncConnection: (h, { route, session, fallback }) =>
+		ChatSyncConnectionPage(h, {
+			key: `${session.organization?.id ?? route.orgSlug}:${route.connectionId}`,
+			props: { connectionId: route.connectionId, session },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	// Keyed by integration, as today's page: the OAuth callback's search is read when it mounts.
+	SettingsIntegration: (h, { route, session, nowMs, fallback }) =>
+		IntegrationPage(h, {
+			key: `${route.orgSlug}/${route.integrationId}`,
+			props: {
+				integrationId: route.integrationId,
+				connectionStatus: Option.getOrNull(route.connectionStatus),
+				errorCode: Option.getOrNull(route.errorCode),
+				session,
+				nowMs,
+			},
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	ChannelSettingsIntegrations: sectionGutter<"ChannelSettingsIntegrations">(
+		(h, { route, session, nowMs, fallback }) =>
+			ChannelSettingsIntegrationsPage(h, {
+				key: route.channelId,
+				props: { channelId: route.channelId, session, nowMs },
+				fallback: (result) => fallback(result._tag === "Failure"),
+			}),
+	),
 	SettingsGroups: (h, { route, session, fallback }) =>
 		SettingsGroupsPage(h, {
 			key: route.orgSlug,
@@ -842,6 +1093,45 @@ const nativePages: Registry = {
 			props: { hasAutostart: isDesktop, hasUpdates: hasUpdater, update: desktopUpdate },
 			fallback: (result) => fallback(result._tag === "Failure"),
 		}),
+	// Keyed by user too: another user starts a fresh form.
+	MySettingsProfile: sectionGutter<"MySettingsProfile">((h, { route, session, fallback }) =>
+		MySettingsProfilePage(h, {
+			key: `${route.orgSlug}:${session.user?.id ?? ""}`,
+			props: { session },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	),
+	MySettingsAgents: sectionGutter<"MySettingsAgents">((h, { route, nowMs, fallback }) =>
+		MySettingsAgentsPage(h, {
+			key: route.orgSlug,
+			props: { nowMs },
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	),
+	MySettingsKeybinds: sectionGutter<"MySettingsKeybinds">(
+		(h, { route, keybindingOverrides, keyboardPlatform, fallback }) =>
+			MySettingsKeybindsPage(h, {
+				key: route.orgSlug,
+				props: { overrides: keybindingOverrides, platform: keyboardPlatform },
+				fallback: (result) => fallback(result._tag === "Failure"),
+			}),
+	),
+	// The OAuth callback's query is read once, when the page opens.
+	MySettingsLinkedAccounts: sectionGutter<"MySettingsLinkedAccounts">((h, { route, session, fallback }) =>
+		MySettingsLinkedAccountsPage(h, {
+			key: route.orgSlug,
+			props: {
+				session,
+				callback: {
+					connectionStatus: Option.getOrNull(route.connectionStatus),
+					provider: Option.getOrNull(route.provider),
+					errorCode: Option.getOrNull(route.errorCode),
+				},
+				href: hrefOf(linkedAccountsRoute(route.orgSlug)),
+			},
+			fallback: (result) => fallback(result._tag === "Failure"),
+		}),
+	),
 	// Customers (PK1): one instance per org, inside the Customers layout's page region.
 	CustomersOverview: customersColumn<"CustomersOverview">(
 		"customers-overview",

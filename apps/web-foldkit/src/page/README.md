@@ -19,8 +19,8 @@ A page owns only its own state.
     | `index.ts`        | `export const page = definePage("<Id>", { Model, Message }, { routes, ... })`. |
 
 3. Register it, the only shared file you touch:
-    - A page of an area that is its own chunk (Customers, settings, my settings, channel settings,
-      onboarding): append `X.page` to the area's `pages.ts` (`page/customers/pages.ts`, ...). A new
+    - A page of an area that is its own chunk (onboarding): append `X.page` to the area's `pages.ts`
+      (`page/onboarding/pages.ts`). A new
       route tag also goes into the area's routes in `page/registry.ts` (`registry.test.ts` fails
       while it is missing).
     - A page the first screen needs (chat, sign-in): import the module in `page/registry.ts` and
@@ -63,7 +63,7 @@ hook.
 - **Optimistic mutations.** The `db/actions` actions are functions returning Effects
   (`updateChannelAction({ channelId, name })`); they need `HazelRpc`.
 - **Toast helpers.** `src/data/actions.ts` is the only toast module (pages, modals, palette, shell):
-  `successToast` / `errorToast` / `warningToast` / `infoToast` / `loadingToast` build a `ToastRequest`, and
+  `successToast` / `errorToast` / `warningToast` / `loadingToast` build a `ToastRequest`, and
   `errorToastOf(failureMessage(reason, {...}))` turns a failure reason into one in `update`.
   Legacy, being migrated: `failureToast(cause, fallback, handlers?)` and `Failed*{ toast }`
   Messages. Handlers are keyed by the failure's own tags; unhandled errors get the shared copy and never
@@ -89,8 +89,7 @@ hook.
   dropped once the user leaves the page (or its instance: another key, e.g. another org, or the same
   key left and come back to), so an answer never needs an org check of its own, and nothing would ever
   replace the toast. Hand work whose feedback must outlive the page to the root as an OutMessage
-  (`RequestedDmCreation`, `RequestedSignOut`), or have the Command show its own toast
-  (`showBackgroundToast`, `overlay/background-toasts.ts`).
+  (`RequestedDmCreation`, `RequestedSignOut`).
 - **Layout.** Render only what the legacy route's own component renders (its `<Outlet />` content). The
   Effect UI root wraps it in the org shell and the route's section layout (`src/root/sections.ts`, the
   sidebars and header from `shared-screens/src/shell/`): the scroll column for settings, my-settings

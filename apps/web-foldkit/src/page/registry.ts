@@ -4,8 +4,7 @@ import { Subscription } from "foldkit"
 import type { Command } from "foldkit"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import type { Resources } from "../rpc"
-import { AppRoute, isCustomersRoute, isMySettingsRoute, isSettingsRoute } from "../route"
-import * as ChatChannel from "./chat/channel"
+import { AppRoute } from "../route"
 import type { PageHost, PageMessageBase, PageSlotBase, PageStep, PageViewInputs, Shared } from "./contract"
 import * as Lazy from "./lazy"
 import type { PageOutMessage } from "./out-message"
@@ -17,17 +16,12 @@ import type { PageOutMessage } from "./out-message"
  * `pages` are in the app's first chunk: what a signed-in user's first screen (the chat) and a
  * signed-out one's (sign-in) can show. Adding one: import its module and append `X.page`.
  */
-export const pages = [
-	// Root, inbox, home, more, profile and the organization picker are native (`root/native-pages.ts`).
-	ChatChannel.page,
+export const pages: ReadonlyArray<AreaPage> = [
+	// Root, inbox, home, more, profile, the organization picker and the channel page are native
+	// (`root/native-pages.ts`).
 ]
 
-type AreaPage =
-	| (typeof import("./customers/pages"))["pages"][number]
-	| (typeof import("./settings/pages"))["pages"][number]
-	| (typeof import("./my-settings/pages"))["pages"][number]
-	| (typeof import("./channel-settings/pages"))["pages"][number]
-	| (typeof import("./onboarding/pages"))["pages"][number]
+type AreaPage = (typeof import("./onboarding/pages"))["pages"][number]
 
 /**
  * The other pages, by area: each area is a chunk fetched when one of its routes is first entered
@@ -36,19 +30,7 @@ type AreaPage =
  * the first chunk.
  */
 export const areas: ReadonlyArray<Lazy.LazyArea<AreaPage>> = [
-	Lazy.lazyArea("Customers", isCustomersRoute, () => import("./customers/pages")),
-	Lazy.lazyArea("Settings", isSettingsRoute, () => import("./settings/pages")),
-	Lazy.lazyArea("MySettings", isMySettingsRoute, () => import("./my-settings/pages")),
-	Lazy.lazyArea(
-		"ChannelSettings",
-		AppRoute.isAnyOf(["ChannelSettingsIntegrations"]),
-		() => import("./channel-settings/pages"),
-	),
-	Lazy.lazyArea(
-		"Onboarding",
-		AppRoute.isAnyOf(["Onboarding", "OnboardingSetupOrganization"]),
-		() => import("./onboarding/pages"),
-	),
+	Lazy.lazyArea("Onboarding", AppRoute.isAnyOf(["Onboarding"]), () => import("./onboarding/pages")),
 ]
 
 type Page = (typeof pages)[number]

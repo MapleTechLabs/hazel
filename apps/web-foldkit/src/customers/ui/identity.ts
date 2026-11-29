@@ -1,9 +1,7 @@
 import type { CustomerSource } from "@hazel/domain/customers"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { twMerge } from "tailwind-merge"
-import { getBrandfetchIcon } from "~/lib/integrations/__data"
-import { IconUser } from "../../icons"
-import { avatar } from "../../ui/avatar"
+import { getBrandfetchIcon } from "@hazel/shared-screens/settings/integrations/catalog"
 import { initialsOf as wordInitials } from "../../ui/semantic"
 import { providerOf, sourceLabel } from "../providers"
 
@@ -27,10 +25,6 @@ const logoImage = <M>(h: HtmlBuilder<M>, source: CustomerSource, className: stri
 		h.Attribute("loading", "lazy"),
 		h.Class(twMerge("shrink-0 rounded-sm object-contain", className)),
 	])
-
-/** The bare mark, sized by `className` (default 16px). */
-export const sourceLogo = <M>(h: HtmlBuilder<M>, source: CustomerSource, className = "size-4"): Html =>
-	logoImage(h, source, className)
 
 /** A mark on a tile (timelines, cards): `sm` 32px, `md` 40px. */
 export const sourceMark = <M>(
@@ -170,120 +164,3 @@ export const companyLogo = <M>(
 				[options.size === "2xs" ? initialsOf(options.name).slice(0, 1) : initialsOf(options.name)],
 			)
 }
-
-// PEOPLE
-
-export type AvatarSize = "sm" | "md"
-
-/** 24 · 32px. */
-const AVATAR_SIZE = {
-	sm: "size-6 text-3xs",
-	md: "size-8 text-xs",
-} as const satisfies Record<AvatarSize, string>
-
-/**
- * The kit `avatar` (its shape, picture and fill), round, inside a box that carries the size, the
- * hover name and the stack's ring; the kit has no title or ring of its own.
- */
-const avatarBox = <M>(
-	h: HtmlBuilder<M>,
-	options: Readonly<{
-		title: string
-		size: AvatarSize
-		className?: string
-		ring?: boolean
-		/** The picture, or what stands in for it (initials, a glyph). */
-		placeholder: Html
-		/** The kit avatar's own fill and text, e.g. an initials tint. */
-		avatarClassName?: string
-	}>,
-): Html =>
-	h.span(
-		[
-			h.Title(options.title),
-			h.Class(
-				twMerge(
-					"inline-flex shrink-0 rounded-full",
-					AVATAR_SIZE[options.size],
-					options.ring === true && "ring-2 ring-bg",
-					options.className,
-				),
-			),
-		],
-		[
-			avatar(h, {
-				size: options.size === "md" ? "sm" : "xs",
-				isSquare: false,
-				placeholder: options.placeholder,
-				className: twMerge("size-full select-none font-semibold", options.avatarClassName),
-			}),
-		],
-	)
-
-/** An owner or assignee: their picture, else initials on a tint; `null` is the dashed "Unassigned". */
-export const personAvatar = <M>(
-	h: HtmlBuilder<M>,
-	person: Readonly<{ name: string; avatarUrl?: string | null }> | null,
-	options: Readonly<{ size?: AvatarSize; className?: string; ring?: boolean }> = {},
-): Html => {
-	const size = options.size ?? "sm"
-	if (person === null)
-		return avatarBox(h, {
-			title: "Unassigned",
-			size,
-			className: options.className,
-			placeholder: IconUser(h, { className: "size-3" }),
-			avatarClassName: "border border-muted-fg/60 border-dashed bg-transparent text-muted-fg",
-		})
-	const avatarUrl = safeLogoUrl(person.avatarUrl)
-	return avatarBox(h, {
-		title: person.name,
-		size,
-		className: options.className,
-		ring: options.ring,
-		// The kit's `src` sends the referrer; a third-party picture must not learn which page showed it.
-		placeholder:
-			avatarUrl !== null
-				? h.img([
-						h.Src(avatarUrl),
-						h.Alt(""),
-						h.Attribute("referrerpolicy", "no-referrer"),
-						h.Class("size-full rounded-full object-cover"),
-					])
-				: h.span(
-						[],
-						[
-							h.span([h.AriaHidden(true)], [initialsOf(person.name)]),
-							h.span([h.Class("sr-only")], [person.name]),
-						],
-					),
-		avatarClassName: avatarUrl !== null ? undefined : TINTS[tintIndex(person.name)],
-	})
-}
-
-/** `personAvatar` leading a menu item: the dropdown's `avatar` slot sizes it (an `icon` slot is too small). */
-export const menuAvatar = <M>(
-	h: HtmlBuilder<M>,
-	person: Readonly<{ name: string; avatarUrl?: string | null }> | null,
-): Html =>
-	h.span(
-		[h.DataAttribute("slot", "avatar"), h.Class("inline-flex size-(--avatar-size)")],
-		[personAvatar(h, person, { className: "size-full" })],
-	)
-
-/** Avatar plus name; `null` reads "Unassigned". */
-export const personLabel = <M>(
-	h: HtmlBuilder<M>,
-	person: Readonly<{ name: string; avatarUrl?: string | null }> | null,
-	options: Readonly<{ className?: string }> = {},
-): Html =>
-	h.span(
-		[h.Class(twMerge("inline-flex min-w-0 items-center gap-2 text-sm", options.className))],
-		[
-			personAvatar(h, person),
-			h.span(
-				[h.Class(twMerge("truncate", person === null ? "text-muted-fg" : "text-fg"))],
-				[person?.name ?? "Unassigned"],
-			),
-		],
-	)

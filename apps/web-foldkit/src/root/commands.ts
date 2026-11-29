@@ -19,7 +19,6 @@ import { catchCommon } from "../data/actions"
 import { rememberLastOrganization } from "../data/last-organization"
 import { saveKeybindingOverrides } from "../keybindings"
 import { saveSoundSettings, SoundSettings } from "../notification-sound"
-import { clearNoteDrafts } from "../page/customers/detail/note-drafts"
 import { applyBadge, Badge } from "../platform/badge"
 import { HazelAuthClient } from "../auth/client"
 import { HazelRpc } from "../rpc"
@@ -90,9 +89,6 @@ export const DeliverNotifications = Command.make(
 	{ args: { ids: Schema.Array(NotificationId) } },
 	({ ids }) => silent(deliverNotifications(ids)),
 )
-
-/** A new sign-in: the previous user's unsent customer notes go. */
-export const ClearNoteDrafts = Command.make("ClearNoteDrafts", { args: {} }, () => silent(clearNoteDrafts))
 
 /** A full page load: every query, sync and token starts over. */
 export const Reload = Command.make("Reload", { args: {} }, () =>

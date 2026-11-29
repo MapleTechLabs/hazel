@@ -84,11 +84,6 @@ export const update = (model: Model, message: Message): UpdateReturn =>
 			? close(model)
 			: Dialog.update(model, message)
 
-/** A `foldOutMessage` for a parent that reads `isOpen` rather than reacting to Opened or Closed. */
-export const ignoreOutMessage =
-	(_outMessage: OutMessage) =>
-	<ParentModel>(model: ParentModel) => ({ model })
-
 // VIEW
 
 export type Role = "dialog" | "alertdialog"
@@ -191,13 +186,3 @@ const modalParts = (size: ModalSize): Parts => ({
 export const view = Submodel.defineView<Model, Message, ViewInputs>((model, viewInputs, h) =>
 	dialogView(h, model, viewInputs, modalParts(viewInputs.size ?? "lg"), (message) => message),
 )
-
-/** The modal rendered straight from the parent's view, its Messages wrapped by `toParentMessage`. */
-export const controlledModal = <ParentMessage>(
-	h: HtmlBuilder<ParentMessage>,
-	options: ViewInputs &
-		Readonly<{
-			model: Model
-			toParentMessage: (message: Message) => ParentMessage
-		}>,
-): Html => dialogView(h, options.model, options, modalParts(options.size ?? "lg"), options.toParentMessage)

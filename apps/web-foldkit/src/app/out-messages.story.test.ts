@@ -175,37 +175,6 @@ describe("RequestedDmCreation", () => {
 	})
 })
 
-describe("RequestedKeybindings", () => {
-	test("the Keybinds page's new key goes to the shell, whose context rebinds the hotkeys", () => {
-		const overrides = { "inbox.open": combo("Mod+Shift+J") }
-		const signed = signedIn("/hazel/my-settings/keybinds")
-		story(
-			update,
-			given(signed),
-			message(
-				Message.GotPageMessage({
-					message: {
-						_tag: "MySettingsKeybinds",
-						message: { _tag: "ClickedRecord", actionId: "inbox.open" },
-					},
-				}),
-			),
-			message(
-				Message.GotPageMessage({
-					message: {
-						_tag: "MySettingsKeybinds",
-						message: { _tag: "PressedCombo", combo: combo("Mod+Shift+J") },
-					},
-				}),
-			),
-			Command.expectHas(toShell(PageOutMessage.RequestedKeybindings({ overrides }))),
-			emitted,
-			message(changedContext(signed, { keybindingOverrides: overrides })),
-			model((m) => expect(sharedOf(m).keys["inbox.open"]).toBe("Mod+Shift+J")),
-		)
-	})
-})
-
 describe("hotkeys", () => {
 	test("create channel needs the channel.create permission", () => {
 		story(

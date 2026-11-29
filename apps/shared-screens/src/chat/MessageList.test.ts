@@ -6,8 +6,19 @@ import { BlockKind, RunKind } from "@hazel/ui/vocabulary/content"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { distanceStrict, initialsOf } from "./format"
-import { MoveWindow, PAGE_SIZE, RequestHost, ScrollToRow, ToggleReaction } from "./live"
-import { MessageList, MessageListMessage } from "./MessageList"
+import {
+	EndHighlight,
+	LocateMessage,
+	MoveWindow,
+	PAGE_SIZE,
+	RequestHost,
+	ScrollList,
+	ScrollToRow,
+	ToggleReaction,
+} from "./live"
+import { ShowToast } from "../app/requests"
+import { Component } from "@effect/ui"
+import { limitAround, MessageList, MessageListEvents, MessageListMessage } from "./MessageList"
 import { EmojiPicker, EmojiPickerEvents } from "./pickers/EmojiPicker"
 import { answerRowLookups } from "./row-lookups.testing"
 import { noRichParts } from "./rich/embeds"
@@ -327,7 +338,7 @@ describe("MessageList", () => {
 			s.send(MessageListMessage.PressedJumpToUnread()).expectExact(ScrollToRow)
 			assert.deepStrictEqual(s.pending[0]?.command.args, { key: "unread" })
 			s.resolve(ScrollToRow, MessageListMessage.CompletedCommand())
-			s.send(MessageListMessage.PressedMarkRead())
+			s.send(MessageListMessage.PressedMarkRead()).emitted(MessageListEvents.MarkedRead())
 			assert.isFalse(s.model.entries.some((entry) => entry._tag === "Unread"))
 		}),
 	)
@@ -358,6 +369,7 @@ describe("MessageList", () => {
 			// Every loaded message is new, so the line sits above the oldest loaded.
 			assert.isTrue(s.model.entries.some((entry) => entry._tag === "Unread"))
 			s.send(MessageListMessage.PressedMarkRead())
+				.emitted(MessageListEvents.MarkedRead())
 				.send(MessageListMessage.UpdatedReadPosition({ readUpToMs: NOW - 2 * PAGE_SIZE * MINUTE }))
 				.send(MessageListMessage.PressedJumpToUnread())
 				.expectExact(MoveWindow)
@@ -388,6 +400,72 @@ describe("MessageList", () => {
 			s.resolve(RequestHost, MessageListMessage.CompletedCommand())
 		}),
 	)
+
+	it.effect("a thread's starter reacts in its parent channel and opens its author's card", () =>
+		Effect.gen(function* () {
+			const parentId = ChannelId.make("00000005-0000-4000-8000-000000000002")
+			const starter = message(99, grace, NOW - 60 * MINUTE, { channelId: parentId })
+			const s = yield* Story.make(MessageList, { ...props, starterId: starter.id })
+			s.send(MessageListMessage.UpdatedStarter({ message: starter }))
+				.send(MessageListMessage.PressedReaction({ id: starter.id, emoji: "👍" }))
+				.expectExact(
+					ToggleReaction.make({
+						messageId: starter.id,
+						channelId: parentId,
+						userId: ada,
+						emoji: "👍",
+					}),
+				)
+			s.resolve(ToggleReaction, MessageListMessage.CompletedCommand()).send(
+				MessageListMessage.PressedAuthor({ id: starter.id }),
+			)
+			assert.strictEqual(s.model.profile?.userId, grace)
+		}),
+	)
+
+	it("a thread with no replies waits for its starter instead of showing an empty channel", () => {
+		const starter = message(99, grace, NOW - 60 * MINUTE)
+		const empty = MessageListMessage.UpdatedMessages({ order: [], upserts: [] })
+		const s = answerRowLookups(
+			Scene.start(MessageList, { ...props, starterId: starter.id }),
+		).subscription(`messages:"${channelId}"`, empty)
+		assert.isTrue(s.all(Locator.tag("hz:list")).some((list) => list.props?.["loading"] === true))
+		assert.strictEqual(s.all(Locator.tag("hz:emptyState")).length, 0)
+		const answered = s.subscription(
+			`starter:"${starter.id}"`,
+			MessageListMessage.UpdatedStarter({ message: starter }),
+		)
+		assert.isTrue(
+			answered
+				.all(Locator.tag("hz:listDivider"))
+				.some((divider) => divider.props?.["label"] === "No replies yet"),
+		)
+	})
+
+	it("a thread's starter shows its own reactions, from the parent channel", () => {
+		const parentId = ChannelId.make("00000005-0000-4000-8000-000000000002")
+		const starter = message(99, grace, NOW - 60 * MINUTE, { channelId: parentId })
+		const s = answerRowLookups(Scene.start(MessageList, { ...props, starterId: starter.id }))
+			.subscription(
+				`messages:"${channelId}"`,
+				MessageListMessage.UpdatedMessages({ order: [], upserts: [] }),
+			)
+			.subscription(`starter:"${starter.id}"`, MessageListMessage.UpdatedStarter({ message: starter }))
+			.subscription(
+				`starterReactions:"${starter.id}"`,
+				MessageListMessage.UpdatedStarterReactions({
+					reactions: [{ messageId: starter.id, userId: ada, emoji: "👍" }],
+				}),
+			)
+		const row = s.all(Locator.tag("hz:message")).find((node) => node.props?.["key"] === starter.id)
+		const reactions = (
+			row?.props?.["row"] as { readonly reactions?: ReadonlyArray<{ readonly emoji: string }> }
+		)?.reactions
+		assert.deepStrictEqual(
+			reactions?.map((reaction) => reaction.emoji),
+			["👍"],
+		)
+	})
 
 	it("the first window waits for the lookups that size its rows, in whichever order they answer", () => {
 		const page = window(3)
@@ -442,6 +520,74 @@ describe("MessageList", () => {
 				.send(MessageListMessage.PressedMenuAction({ action: "react" }))
 				.expectNone()
 			assert.strictEqual(s.model.picker, id(1))
+		}),
+	)
+
+	it.effect("a jump to a shown message centers and highlights it for a moment", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(MessageList, props)
+			const page = window(5)
+			s.send(MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }))
+			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "JumpTo", messageId: id(3) } }))
+			s.expectExact(
+				ScrollToRow.make({ key: id(3), center: true }),
+				EndHighlight.make({ messageId: id(3) }),
+			)
+			assert.strictEqual(s.model.highlight, id(3))
+			s.resolve(ScrollToRow, MessageListMessage.CompletedCommand())
+			s.resolve(EndHighlight, MessageListMessage.EndedHighlight({ messageId: id(3) }))
+			assert.isNull(s.model.highlight)
+		}),
+	)
+
+	it.effect("a jump past the window pages the history back to it, grows the window, then lands", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(MessageList, props)
+			const page = window(PAGE_SIZE)
+			s.send(MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }))
+			const target = id(500)
+			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "JumpTo", messageId: target } }))
+			s.expectExact(LocateMessage.make({ channelId, messageId: target }))
+			s.resolve(LocateMessage, MessageListMessage.LocatedJump({ messageId: target, newerCount: 120 }))
+			assert.strictEqual(s.model.limit, limitAround(PAGE_SIZE, 120))
+			s.expectExact(MoveWindow)
+			s.resolve(MoveWindow, MessageListMessage.CompletedCommand())
+			const grown = [...page, message(500, grace, NOW - 200 * MINUTE)]
+			s.send(MessageListMessage.UpdatedMessages({ order: grown.map((m) => m.id), upserts: grown }))
+			s.expectExact(ScrollToRow.make({ key: target, center: true }), EndHighlight)
+			s.resolve(ScrollToRow, MessageListMessage.CompletedCommand())
+			s.resolve(EndHighlight, MessageListMessage.CompletedCommand())
+		}),
+	)
+
+	it.effect("a jump to a message that is gone says so", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(MessageList, props)
+			const page = window(3)
+			s.send(MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }))
+			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "JumpTo", messageId: id(99) } }))
+			s.resolve(LocateMessage, MessageListMessage.LocatedJump({ messageId: id(99), newerCount: null }))
+			s.expectExact(
+				ShowToast.make({
+					toast: {
+						intent: "error",
+						title: "Message not found",
+						description: "This message may have been deleted.",
+					},
+				}),
+			)
+			s.resolve(ShowToast, Component.noop)
+			assert.isNull(s.model.jump)
+		}),
+	)
+
+	it.effect("the page's keys page the list; Mark as read tells the page", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(MessageList, props)
+			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "Page", direction: "down" } }))
+			s.expectExact(ScrollList.make({ to: "down" }))
+			s.resolve(ScrollList, MessageListMessage.CompletedCommand())
+			s.send(MessageListMessage.PressedMarkRead()).emitted(MessageListEvents.MarkedRead())
 		}),
 	)
 })

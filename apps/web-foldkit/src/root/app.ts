@@ -14,20 +14,12 @@ import { comboLabel } from "~/lib/keybindings/key-combo"
 import { commonMessage } from "~/lib/error-messages"
 import type { Region } from "../app/view"
 import { badgedTitle } from "../platform/badge"
-import { chatChannelIdOf, isPublicRoute, orgSlugOf, titleOf } from "../route"
+import { isPublicRoute, orgSlugOf, titleOf } from "../route"
 import type { CurrentUser, Organization } from "../session"
 import { appError, appLoader, organizationNotFound } from "../shell/layouts"
 import { LINK_PREVIEW_URL } from "../chat/unfurl"
 import { assistantContextOf, column, setupHrefOf, toggleButton } from "./assistant"
-import {
-	ShellAssistantPanel,
-	ShellChannelHeader,
-	ShellChannelComposer,
-	ShellJoinBanner,
-	ShellMessageList,
-	ShellThreadComposer,
-} from "./children"
-import { ShellFilesPage, ShellMediaPage } from "./children"
+import { ShellAssistantPanel } from "./children"
 import { AdoptRegion, RunFoldkitHost } from "./foldkit"
 import {
 	mobileChromeOf,
@@ -55,9 +47,8 @@ import {
 import { AppMessage } from "./message"
 import { modalOf } from "./modals"
 import { nativePageOf } from "./native-pages"
+import { channelKeysOf } from "@hazel/shared-screens/chat/pages/channel/host"
 import { paletteDestinations, paletteShortcuts, ShellCommandPalette } from "./palette"
-import { customersListHoles } from "./customers-list-holes"
-import { Hole } from "./portal"
 import {
 	type ChromeData,
 	dockSidebar,
@@ -100,6 +91,10 @@ const slot = (h: H, region: Region) =>
 const loader = (h: H, isStalled: boolean) =>
 	fromKit(h, appLoader(kit, isStalled ? "reload" : undefined), { press: AppMessage.PressedReload() })
 
+/** A modal, the command palette or a Foldkit overlay holds the keyboard. */
+const isOverlayOpenOf = (model: AppModel) =>
+	(model.report?.isOverlayOpen ?? false) || model.modal !== null || model.palette?.isOpen === true
+
 /** The session a native page reads (`shared-screens/src/app/session.ts`). */
 const sessionOf = (model: AppModel) => ({
 	auth: authOf(model.session),
@@ -120,6 +115,12 @@ const page = (h: H, model: AppModel, chrome?: ChromeData) =>
 		theme: model.themePreference,
 		soundSettings: model.soundSettings,
 		desktopUpdate: model.report?.desktopUpdate ?? { _tag: "Idle" },
+		channelKeys: channelKeysOf(keysOf(model)),
+		isOverlayOpen: isOverlayOpenOf(model),
+		cdnUrl: currentServer().cdn ?? "https://cdn.hazel.sh",
+		linkPreviewUrl: LINK_PREVIEW_URL,
+		keybindingOverrides: model.keybindingOverrides,
+		keyboardPlatform: model.keyboardPlatform,
 		// A failed chunk offers a reload, as a lazy area's pending page does.
 		fallback: (failed) => loader(h, failed),
 	}) ??
@@ -162,95 +163,7 @@ const sectionPage = (h: H, model: AppModel, data: ShellData) => {
 const children = (h: H, model: AppModel, data: ShellData) => {
 	const { route } = model
 	const keys = keysOf(model)
-	const channelId = chatChannelIdOf(route)
 	return [
-		route._tag === "ChatChannel" && channelId !== null
-			? Hole(
-					h,
-					{
-						hole: "message-list",
-						key: channelId,
-						matchKey: true,
-						className: "flex min-h-0 flex-1 flex-col [&>[data-hz]]:min-h-0 [&>[data-hz]]:flex-1",
-					},
-					[
-						ShellMessageList(h, {
-							key: channelId,
-							props: {
-								channelId,
-								userId: data.user.id,
-								cdnUrl: currentServer().cdn ?? "https://cdn.hazel.sh",
-								linkPreviewUrl: LINK_PREVIEW_URL,
-								nowMs: model.nowMs,
-							},
-						}),
-					],
-				)
-			: null,
-		// The channel's Files and All media tabs, under the Foldkit channel page's header and tab bar.
-		(route._tag === "ChatFiles" || route._tag === "ChatFilesMedia") && channelId !== null
-			? Hole(h, { hole: "channel-files", key: `${route._tag}:${channelId}`, className: FILES_HOLE }, [
-					(route._tag === "ChatFiles" ? ShellFilesPage : ShellMediaPage)(h, {
-						key: channelId,
-						props: {
-							channelId,
-							orgSlug: data.orgSlug,
-							cdnUrl: currentServer().cdn ?? "https://cdn.hazel.sh",
-						},
-					}),
-				])
-			: null,
-		route._tag === "ChatChannel" && channelId !== null
-			? Hole(
-					h,
-					{
-						hole: "join-banner",
-						key: channelId,
-						matchKey: true,
-						className: "flex flex-1 flex-col items-center justify-center p-8",
-					},
-					[ShellJoinBanner(h, { key: channelId, props: { channelId, userId: data.user.id } })],
-				)
-			: null,
-		route._tag === "ChatChannel" && channelId !== null
-			? Hole(h, { hole: "composer", key: channelId, matchKey: true }, [
-					ShellChannelComposer(h, {
-						key: channelId,
-						props: {
-							channelId,
-							organizationId: data.organization.id,
-							userId: data.user.id,
-							placeholder: "Type a message...",
-							ready: true,
-							autoFocus: false,
-						},
-					}),
-				])
-			: null,
-		// The open thread panel's composer; it follows the panel's thread itself.
-		route._tag === "ChatChannel"
-			? Hole(h, { hole: "thread-composer", key: "" }, [
-					ShellThreadComposer(h, {
-						props: { organizationId: data.organization.id, userId: data.user.id },
-					}),
-				])
-			: null,
-		route._tag === "ChatChannel" && channelId !== null
-			? Hole(h, { hole: "channel-header", key: channelId, matchKey: true }, [
-					ShellChannelHeader(h, {
-						key: channelId,
-						props: {
-							channelId,
-							organizationId: data.organization.id,
-							userId: data.user.id,
-							orgSlug: data.orgSlug,
-							isMobile: model.isMobile,
-							nowMs: model.nowMs,
-						},
-					}),
-				])
-			: null,
-		...customersListHoles(h, route, data.organization.id, data.user.id),
 		model.palette === null
 			? null
 			: ShellCommandPalette(h, {
@@ -274,9 +187,6 @@ const children = (h: H, model: AppModel, data: ShellData) => {
 				}),
 	]
 }
-
-/** The files pages fill the channel page's content column, as its list does. */
-const FILES_HOLE = "flex min-h-0 flex-1 flex-col [&>[data-hz]]:min-h-0 [&>[data-hz]]:flex-1"
 
 /** The AI panel in its column (`assistant.ts`), drawn closed too so it keeps its chat. */
 const assistant = (h: H, model: AppModel, data: ShellData) =>

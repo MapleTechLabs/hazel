@@ -6,7 +6,6 @@ import { pageSubscriptions } from "../page/registry"
 import * as Platform from "../platform"
 import * as Updates from "../platform/updates"
 import { chatChannelIdOf } from "../route"
-import { backgroundToasts } from "../overlay/background-toasts"
 import * as Bus from "../root/bus"
 import * as ShellSubscription from "../shell/subscription"
 import { HostContextSchema } from "./context"
@@ -21,17 +20,6 @@ const shellSubscriptions = Subscription.make<Model, Message>()(() => ({
 	// The keys, menu items and frame buttons whose work is still the host's.
 	shellRequests: Subscription.persistentEntry(
 		Bus.eventsOf("Shell").pipe(Stream.map(({ request }) => Message.ReceivedShellRequest({ request }))),
-	),
-}))
-
-/** Toasts raised outside any page (`overlay/background-toasts.ts`). */
-const backgroundToastSubscriptions = Subscription.make<Model, Message>()(() => ({
-	backgroundToasts: Subscription.persistentEntry(
-		backgroundToasts.pipe(
-			Stream.map((toast) =>
-				Message.ReceivedShellRequest({ request: { _tag: "RequestedToast", toast } }),
-			),
-		),
 	),
 }))
 
@@ -72,7 +60,6 @@ const pages = Subscription.lift(pageSubscriptions)<Model, Message>({
 
 export const subscriptions = Subscription.aggregate(
 	shellSubscriptions,
-	backgroundToastSubscriptions,
 	toastSubscriptions,
 	sidebarSubscriptions,
 	pages,

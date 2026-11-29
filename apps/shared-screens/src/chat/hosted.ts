@@ -37,10 +37,22 @@ export class MessageListHost extends Context.Service<
 		) => Effect.Effect<void>
 		readonly retry: (channelId: ChannelId, messageId: MessageId) => Effect.Effect<void>
 		readonly jumpToReply: (channelId: ChannelId, messageId: MessageId) => Effect.Effect<void>
+		/**
+		 * A thread opened from a row: beside the channel (the web's thread panel), or, without this,
+		 * as a conversation of its own (the phone).
+		 */
+		readonly openThread?: (
+			channelId: ChannelId,
+			messageId: MessageId,
+			threadChannelId: ChannelId | null,
+		) => Effect.Effect<void>
+		/** Copies say so in a toast (the web's "Copied!"); without this only a failure does. */
+		readonly copyToasts?: boolean
 	}
 >()("hazel/chat/MessageListHost") {}
 
-const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
+/** The list's requests over `MessageListHost`, the composer, the clipboard and `Navigator`. */
+export const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
 	Layer.unwrap(
 		Effect.gen(function* () {
 			const data = yield* ClientData
@@ -64,10 +76,11 @@ const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
 						),
 					),
 				)
-			const toast = (title: string) =>
-				requests.send(
-					AppRequest.ShowToast({ toast: { intent: "success", title, description: null } }),
-				)
+			const toast = (title: string, description: string | null = null) =>
+				requests.send(AppRequest.ShowToast({ toast: { intent: "success", title, description } }))
+			/** A copy's own toast, on a host that confirms copies (`copyToasts`). */
+			const copied = (title: string, description: string) =>
+				host.copyToasts === true ? toast(title, description) : Effect.void
 			/** The viewer's DM with `userId`: open it, or have the app create it (its toast and link). */
 			const messageUser = (userId: UserId, viewerId: UserId, name: string) => {
 				const organizationId = data.collections.channelCollection.state.get(channelId)?.organizationId
@@ -92,29 +105,67 @@ const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
 							Match.when("edit", () =>
 								composer.send(channelId, { _tag: "Edit", messageId, content }),
 							),
-							Match.when("copy", () => copy(content)),
-							Match.when("copyId", () => copy(messageId)),
-							Match.whenOr("copyImage", "copyImageUrl", () => copy(image ?? "")),
+							Match.when("copy", () =>
+								copy(
+									content,
+									copied("Copied!", "Message content has been copied to your clipboard."),
+								),
+							),
+							Match.when("copyId", () =>
+								copy(
+									messageId,
+									copied("Copied!", "Message ID has been copied to your clipboard."),
+								),
+							),
+							Match.when("copyImage", () =>
+								copy(
+									image ?? "",
+									copied("Image copied", "The image has been copied to your clipboard."),
+								),
+							),
+							Match.when("copyImageUrl", () =>
+								copy(
+									image ?? "",
+									copied("URL copied", "Image URL has been copied to clipboard."),
+								),
+							),
 							Match.when("delete", () => host.deleteMessage(channelId, messageId)),
 							Match.when("issue", () => host.createIssue(channelId, messageId)),
 							// The list runs the rest itself (react, pin, thread, select text).
 							Match.orElse(() => Effect.void),
 						),
-					// A thread is a channel of its own.
-					OpenThread: ({ threadChannelId }) =>
-						threadChannelId === null
-							? Effect.void
-							: openRoute(
-									navigator,
-									AppRoute.ChatChannel({ orgSlug, channelId: threadChannelId }),
-								),
+					// Beside the channel where the host has a panel, else a channel of its own.
+					OpenThread: ({ messageId, threadChannelId }) =>
+						host.openThread !== undefined
+							? host.openThread(channelId, messageId, threadChannelId)
+							: threadChannelId === null
+								? Effect.void
+								: openRoute(
+										navigator,
+										AppRoute.ChatChannel({ orgSlug, channelId: threadChannelId }),
+									),
 					OpenLink: ({ url }) => navigator.open(url),
 					EditProfile: () => openRoute(navigator, AppRoute.MySettingsProfile({ orgSlug })),
 					MessageUser: ({ userId, viewerId, name }) => messageUser(userId, viewerId, name),
 					ViewProfile: ({ userId }) => openRoute(navigator, AppRoute.Profile({ orgSlug, userId })),
 					MentionUser: ({ userId }) => composer.send(channelId, { _tag: "InsertMention", userId }),
 					CopyProfileField: ({ field, text }) =>
-						copy(text, toast(field === "email" ? "Email copied" : "User ID copied")),
+						copy(
+							text,
+							field === "email"
+								? toast(
+										"Email copied",
+										host.copyToasts === true
+											? "The email has been copied to your clipboard."
+											: null,
+									)
+								: toast(
+										"User ID copied",
+										host.copyToasts === true
+											? "The user ID has been copied to your clipboard."
+											: null,
+									),
+						),
 					OpenAttachment: (open) => host.openAttachment(open),
 					JumpToReply: ({ messageId }) => host.jumpToReply(channelId, messageId),
 					Retry: ({ messageId }) => host.retry(channelId, messageId),

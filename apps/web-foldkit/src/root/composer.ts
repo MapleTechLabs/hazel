@@ -1,10 +1,10 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The web's side of the shared composer (`@hazel/shared-screens/chat/composer`): the channel page's
- * requests and notices over the bus, the files it holds (an input pick, a drop or paste, a page-wide
- * paste) and uploads with progress (presign, an XHR PUT, `attachment.complete`), the page-wide drag
- * state, and the bot command endpoint. Part of the adapter until the channel page is native (PC8).
+ * The web's side of the shared composer (`@hazel/shared-screens/chat/composer`): the files it holds
+ * (an input pick, a drop or paste, a page-wide paste) and uploads with progress (presign, an XHR PUT,
+ * `attachment.complete`), the bot command endpoint and the drafts. The channel page gives it its host
+ * (`pageComposerHostLayer`).
  */
 import { ExecuteBotCommandRequest, isActiveContentType, MAX_ATTACHMENT_SIZE } from "@hazel/domain/http"
 import { AttachmentId, type ChannelId, type OrganizationId } from "@hazel/schema"
@@ -12,12 +12,8 @@ import {
 	type BotCommandFailure,
 	BotCommands,
 	ComposerFiles,
-	ComposerHost,
-	type ComposerNotice,
-	type ComposerRequest,
 	makeDrafts,
 	Drafts,
-	type ThreadTarget,
 	type UploadEvent,
 } from "@hazel/shared-screens/chat/composer/host"
 import type { HeldFile } from "@hazel/shared-screens/chat/composer/model"
@@ -29,7 +25,6 @@ import { Duration, Effect, Layer, Queue, Stream } from "effect"
 import { currentServer } from "~/config/server"
 import { isAcceptedFile } from "../editor/file-types"
 import { HazelApiClient, HazelApiClientLive, HazelRpc } from "../rpc"
-import { eventsOf, publish } from "./bus"
 
 // ---------------------------------------------------------------------------
 // the files the composer holds
@@ -187,85 +182,6 @@ const filesLayer = Layer.effect(
 	}),
 )
 
-// ---------------------------------------------------------------------------
-// the page around it
-// ---------------------------------------------------------------------------
-
-/** Files dragged anywhere over the page, as today's `useDragDetection` counts them. */
-const dragging = Stream.callback<boolean>((queue) =>
-	Effect.acquireRelease(
-		Effect.sync(() => {
-			let depth = 0
-			const report = () => Queue.offerUnsafe(queue, depth > 0)
-			const carriesFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false
-			const enter = (event: DragEvent) => {
-				if (!carriesFiles(event)) return
-				depth++
-				report()
-			}
-			const leave = () => {
-				depth = Math.max(0, depth - 1)
-				report()
-			}
-			const reset = () => {
-				depth = 0
-				report()
-			}
-			document.addEventListener("dragenter", enter)
-			document.addEventListener("dragleave", leave)
-			document.addEventListener("drop", reset)
-			document.addEventListener("dragend", reset)
-			return () => {
-				document.removeEventListener("dragenter", enter)
-				document.removeEventListener("dragleave", leave)
-				document.removeEventListener("drop", reset)
-				document.removeEventListener("dragend", reset)
-			}
-		}),
-		(stop) => Effect.sync(stop),
-	).pipe(Effect.andThen(Effect.never)),
-)
-
-const appDrafts = makeDrafts()
-
-/** The open thread panel's thread, kept so a composer mounted later starts from it. */
-interface ThreadCell {
-	current: ThreadTarget | null
-}
-const thread: ThreadCell = { current: null }
-
-/** The channel page reports its thread panel (opened, created, closed). */
-export const reportThread = (target: ThreadTarget | null) => {
-	thread.current = target
-	publish({ _tag: "ComposerThread", thread: target })
-}
-
-/** The panel that reported `thread` closed or moved on: nothing open, unless another took its place. */
-export const clearThread = (target: ThreadTarget | null) => {
-	if (target !== null && thread.current?.threadChannelId === target.threadChannelId) reportThread(null)
-}
-
-/** What the channel page asks of a composer, over the bus. */
-export const requestComposer = (channelId: ChannelId, request: ComposerRequest) =>
-	publish({ _tag: "ComposerRequest", channelId, request })
-
-const hostLayer = Layer.succeed(
-	ComposerHost,
-	ComposerHost.of({
-		requests: (channelId) =>
-			eventsOf("ComposerRequest").pipe(
-				Stream.filter((event) => event.channelId === channelId),
-				Stream.map((event) => event.request),
-			),
-		notify: (notice: ComposerNotice) => Effect.sync(() => publish({ _tag: "ComposerNotice", notice })),
-		dragging,
-		thread: Stream.concat(
-			Stream.suspend(() => Stream.succeed(thread.current)),
-			eventsOf("ComposerThread").pipe(Stream.map((event) => event.thread)),
-		),
-	}),
-)
-
 const failureOf = (tag: string): BotCommandFailure =>
 	tag === "BotNotFoundError"
 		? "BotNotFound"
@@ -302,9 +218,10 @@ const botCommandsLayer = Layer.effect(
 	),
 ).pipe(Layer.provide(HazelApiClientLive))
 
+const appDrafts = makeDrafts()
+
 /** What the shared composer needs from the web, over the app's RPC client and API. */
 export const composerWebLayer = Layer.mergeAll(
-	hostLayer,
 	filesLayer.pipe(Layer.provide(HazelApiClientLive)),
 	botCommandsLayer,
 	// One store for the app, so a channel keeps its draft across composer mounts.

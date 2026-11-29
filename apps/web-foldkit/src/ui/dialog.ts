@@ -20,31 +20,6 @@ import { button } from "./button"
 type Children = ReadonlyArray<Html | string>
 type Attributes<Message> = ReadonlyArray<Attribute<Message> | ChildAttribute>
 
-/** `Dialog`: the element with role dialog (or alertdialog) that holds the content. */
-export const dialog = <Message>(
-	h: HtmlBuilder<Message>,
-	options: Readonly<{
-		id: string
-		role: string
-		labelledBy?: string
-		ariaLabel?: string
-		className?: string
-	}>,
-	children: Children,
-): Html =>
-	h.section(
-		[
-			...(options.labelledBy ? [h.Attribute("aria-labelledby", options.labelledBy)] : []),
-			...(options.ariaLabel ? [h.Attribute("aria-label", options.ariaLabel)] : []),
-			h.Class(twMerge(dialogBase, options.className)),
-			h.Attribute("data-slot", "dialog"),
-			h.Id(options.id),
-			h.Role(options.role),
-			h.Attribute("tabindex", "-1"),
-		],
-		children,
-	)
-
 /** The content wrapper inside a Modal or Sheet panel; the `<dialog>` around it carries the role. */
 export const dialogSection = <Message>(
 	h: HtmlBuilder<Message>,
@@ -103,10 +78,6 @@ export const dialogHeader = <Message>(
 			...children,
 		],
 	)
-
-/** `DialogBody`. */
-export const dialogBody = <Message>(h: HtmlBuilder<Message>, children: Children, className?: string): Html =>
-	h.div([h.Attribute("data-slot", "dialog-body"), h.Class(twMerge(...dialogBodyBase, className))], children)
 
 /** `DialogFooter`. */
 export const dialogFooter = <Message>(

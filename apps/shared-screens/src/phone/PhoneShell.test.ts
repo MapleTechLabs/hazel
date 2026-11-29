@@ -30,6 +30,9 @@ describe("PhoneShell navigation", () => {
 		expect(open(once, `/hazel/chat/${C}`)).toBe(once)
 		const files = open(once, `/hazel/chat/${C}/files`)
 		expect(files.stacks.home).toEqual([`/hazel/chat/${C}`, `/hazel/chat/${C}/files`])
+		// Media's "Files" goes back to the Files under it instead of pushing a second one.
+		const media = open(files, `/hazel/chat/${C}/files/media`)
+		expect(open(media, `/hazel/chat/${C}/files`).stacks.home).toEqual(files.stacks.home)
 	})
 
 	it("selects a tab at its root for that tab's own route", () => {
@@ -43,6 +46,24 @@ describe("PhoneShell navigation", () => {
 	it("pushes Unreads and All over Activity's Mentions, and Members under Home", () => {
 		expect(open(empty, "/hazel/notifications/all").stacks.home).toEqual(["/hazel/notifications/all"])
 		expect(open(empty, "/hazel").stacks.home).toEqual(["/hazel"])
+	})
+
+	it("opens `/` as the workspace's Home tab at its root (nothing before the session)", () => {
+		expect(open(empty, "/")).toBe(empty)
+		const deep = open({ ...receiveSession(empty, sessionOf("hazel")), tab: "dms" }, `/hazel/chat/${C}`)
+		expect(open(deep, "/")).toMatchObject({
+			tab: "home",
+			stacks: { home: [], dms: [`/hazel/chat/${C}`] },
+		})
+	})
+
+	it("pushes the workspace list, invitations and the inbox's former tabs", () => {
+		expect(open(empty, "/select-organization").stacks.home).toEqual(["/select-organization"])
+		expect(open(empty, "/invite/abc").stacks.home).toEqual(["/invite/abc"])
+		expect(open(empty, "/join/acme").stacks.home).toEqual(["/join/acme"])
+		expect(open(empty, "/hazel/notifications/threads").stacks.home).toEqual([
+			"/hazel/notifications/threads",
+		])
 	})
 
 	it("ignores a path the table does not know", () => {

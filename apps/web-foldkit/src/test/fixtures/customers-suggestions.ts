@@ -119,12 +119,3 @@ export const SUGGESTIONS: ReadonlyArray<SuggestionRow> = [
 	CONTACT_SUGGESTION,
 	UNSEEN_SUGGESTION,
 ]
-
-/** The same suggestion for another channel (a page's own channel id). */
-export const suggestionFor = (
-	channel: ChannelId,
-	base: SuggestionRow = STRONG_SUGGESTION,
-): SuggestionRow => ({
-	...base,
-	channelId: channel,
-})

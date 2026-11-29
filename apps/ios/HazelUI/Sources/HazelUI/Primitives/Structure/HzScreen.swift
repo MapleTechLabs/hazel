@@ -3,6 +3,10 @@ import SwiftUI
 // Owned by lane S4. `hz:screen`: a title bar over its content, a back button (`back` raises `back`)
 // and a `toolbar` slot at the bar's end, `barLeading` at its start. Inside `navigation` or `splitView`
 // the bar is the system one, each slot one of its (glass) items.
+// Phase 4: `subtitle` under the title, `meta` badges after it, `crumbs` over it (the plain bar only:
+// in a stack the back button is the trail). `centered` (an auth card, an invitation) has no bar title:
+// its heading opens the content, the `leading` mark over a display title and the subtitle, as the
+// web's card; the `aside` brand panel is the regular width's only, and a phone has none.
 struct HzScreen: View {
     let tree: Tree
     let node: Node
@@ -16,13 +20,15 @@ struct HzScreen: View {
         let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
         let root = HazelTheme.Recipes.screen.style(sizeClass: sizeClass)
         let title = node[prop: "title"]?.string ?? ""
+        let centered = node[prop: "surface"]?.string == "centered"
         if navigationBar {
             let lead = tree.slot("barLeading", of: node).flatMap { $0.children.isEmpty ? nil : $0 }
             // A tab's own page names itself at the bar's start (Slack's), unless its start is taken.
-            let leadingTitle = stackRoot && !title.isEmpty && lead == nil
+            // A centred screen's heading is in its content, so its bar shows none.
+            let leadingTitle = stackRoot && !title.isEmpty && lead == nil && !centered
             let titleStyle = HazelTheme.Recipes.screen.style(part: "title", options: ["surface": "page"], sizeClass: sizeClass)
             // The system bar keeps the swipe back; its back button belongs to the stack (`pop`).
-            ScreenContent(tree: tree, node: node, sizeClass: sizeClass)
+            ScreenContent(tree: tree, node: node, sizeClass: sizeClass, heading: centered ? .card : .lines)
                 // A screen inside this one (a framed page's own) is not the stack's root.
                 .environment(\.hzStackRoot, false)
                 .background(root.background?.color ?? .clear)
@@ -31,8 +37,9 @@ struct HzScreen: View {
                 // The web's header: the screen's own fill under the bar, not glass.
                 .toolbarBackground(root.background?.color ?? .clear, for: .navigationBar)
                 .toolbarBackground(.visible, for: .navigationBar)
-                // The start's own title (a bubble, the root's name) replaces the centred one.
-                .toolbar(removing: leadingTitle || lead != nil ? .title : nil)
+                // The start's own title (a bubble, the root's name) replaces the centred one, and a
+                // centred screen's heading is its content's.
+                .toolbar(removing: leadingTitle || lead != nil || centered ? .title : nil)
                 .toolbar {
                     if leadingTitle {
                         ToolbarItem(placement: .topBarLeading) {
@@ -61,9 +68,12 @@ struct HzScreen: View {
                 }
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                ScreenHeader(tree: tree, node: node, title: title, back: node[prop: "back"]?.bool == true,
-                             sizeClass: sizeClass)
-                ScreenContent(tree: tree, node: node, sizeClass: sizeClass)
+                // A centred screen's heading is its content's; a back button still gets its bar.
+                if !centered || node[prop: "back"]?.bool == true {
+                    ScreenHeader(tree: tree, node: node, title: centered ? "" : title,
+                                 back: node[prop: "back"]?.bool == true, sizeClass: sizeClass)
+                }
+                ScreenContent(tree: tree, node: node, sizeClass: sizeClass, heading: centered ? .card : .none)
             }
             .background(root.background?.color ?? .clear)
         }
@@ -98,12 +108,23 @@ private struct ScreenHeader: View {
                     .fixedSize(horizontal: true, vertical: false)
                     .environment(\.hzInRow, true)
             }
-            Text(title)
-                .lineLimit(1)
-                .hzText(titleStyle, sizeClass)
-                .opacity(titleStyle.opacity ?? 1)
-                .accessibilityAddTraits(.isHeader)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // Crumbs over the title, `meta` after it, the subtitle under it.
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenCrumbs(tree: tree, node: node, sizeClass: sizeClass)
+                HStack(spacing: recipe.style(part: "meta", sizeClass: sizeClass).gap ?? 0) {
+                    Text(title)
+                        .lineLimit(1)
+                        .hzText(titleStyle, sizeClass)
+                        .opacity(titleStyle.opacity ?? 1)
+                        .accessibilityAddTraits(.isHeader)
+                    ScreenMeta(tree: tree, node: node, sizeClass: sizeClass)
+                }
+                if let subtitle = node[prop: "subtitle"]?.string, !subtitle.isEmpty {
+                    let style = recipe.style(part: "subtitle", sizeClass: sizeClass)
+                    Text(subtitle).lineLimit(1).hzText(style, sizeClass)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: toolbar.gap ?? 0) { SlotView(tree: tree, node: node, name: "toolbar") }
                 .foregroundStyle(HazelTheme.Colors.fg3.color)
         }
@@ -139,6 +160,9 @@ private struct ScreenContent: View {
     let tree: Tree
     let node: Node
     let sizeClass: HazelTheme.SizeClass
+    /// The heading the content opens with: none (the plain bar has it), the subtitle and `meta` under
+    /// the system bar's title, or a centred screen's card heading.
+    var heading: ScreenHeading.Kind = .none
 
     /// The floating composer's height, which the chat list under it insets its bottom by.
     @State private var composerHeight: CGFloat = 0
@@ -147,7 +171,10 @@ private struct ScreenContent: View {
     private var keyboardUp: Bool { KeyboardState.shared.isUp }
 
     var body: some View {
-        let style = HazelTheme.Recipes.screen.style(part: "content", sizeClass: sizeClass)
+        // Only a centred screen reads its surface here: the others keep the base's content (as before).
+        let options = heading == .card ? ["surface": "centered"] : [:]
+        let style = HazelTheme.Recipes.screen.style(part: "content", options: options, sizeClass: sizeClass)
+        let root = HazelTheme.Recipes.screen.style(options: options, sizeClass: sizeClass)
         // `fill`: the content has the whole height and scrolls itself.
         let fills = node[prop: "fill"]?.bool == true
         let content = tree.content(of: node)
@@ -160,9 +187,14 @@ private struct ScreenContent: View {
         // As the web's sticky slot after the last row: 16pt, the 56pt action, then the content's padding.
         let floating = tree.slot("floatingAction", of: node) != nil
         let reserve = floating ? (HazelTheme.space["4"] ?? 0) + (HazelTheme.space["14"] ?? 0) : 0
+        // A centred screen pads itself (the card's page: 24pt, 48pt wide) and its rows run in that.
+        let centered = heading == .card
         let column = VStack(alignment: .leading, spacing: 0) {
-            ScreenChildren(tree: tree, node: node, except: composer?.id)
+            ScreenHeading(tree: tree, node: node, sizeClass: sizeClass, kind: heading)
+            ScreenChildren(tree: tree, node: node, margin: centered ? 0 : nil, except: composer?.id)
         }
+            .padding(.horizontal, centered ? root.paddingX ?? 0 : 0)
+            .padding(.vertical, centered ? root.paddingY ?? 0 : 0)
             .padding(.vertical, fills ? 0 : style.paddingY ?? 0)
             .padding(.bottom, reserve)
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -206,6 +238,8 @@ private struct ScreenContent: View {
 private struct ScreenChildren: View {
     let tree: Tree
     let node: Node
+    /// The side margin of a child that does not bleed; nil is the screen's (`screen-margins`).
+    var margin: CGFloat? = nil
     /// A child drawn elsewhere (a chat's floating composer).
     var except: NodeId? = nil
 
@@ -219,7 +253,7 @@ private struct ScreenChildren: View {
 
     var body: some View {
         let _ = RenderCounter.recordList(node.id)
-        let margin = HazelTheme.space["4"] ?? 0
+        let margin = margin ?? HazelTheme.space["4"] ?? 0
         ForEach(node.children, id: \.self) { id in
             if id != except, let child = tree.node(id), child.tag != "hz:slot" {
                 NodeView(tree: tree, node: child)
@@ -245,6 +279,119 @@ private struct FloatingAction: View {
                 .background(Circle().fill(HazelTheme.Colors.primary.color))
                 .hzShadow(disc)
                 .padding(.trailing, HazelTheme.space["4"] ?? 0)
+        }
+    }
+}
+
+/// What the content opens with, beyond the bar: a centred screen's card heading (the `leading` mark,
+/// the display title, the subtitle), or under a system bar the subtitle and `meta` its title has no
+/// room for. Nothing when there is nothing to show.
+struct ScreenHeading: View {
+    enum Kind { case none, lines, card }
+
+    let tree: Tree
+    let node: Node
+    let sizeClass: HazelTheme.SizeClass
+    let kind: Kind
+
+    var body: some View {
+        let recipe = HazelTheme.Recipes.screen
+        let subtitle = node[prop: "subtitle"]?.string.flatMap { $0.isEmpty ? nil : $0 }
+        let meta = tree.slot("meta", of: node).flatMap { $0.children.isEmpty ? nil : $0 }
+        switch kind {
+        case .none:
+            EmptyView()
+        case .card:
+            let options = ["surface": "centered"]
+            let header = recipe.style(part: "header", options: options, sizeClass: sizeClass)
+            let title = node[prop: "title"]?.string ?? ""
+            let leading = tree.slot("leading", of: node).flatMap { $0.children.isEmpty ? nil : $0 }
+            if !title.isEmpty || subtitle != nil || leading != nil {
+                VStack(alignment: .leading, spacing: HazelTheme.space["2"] ?? 0) {
+                    if let leading {
+                        ChildrenView(tree: tree, node: leading)
+                            .padding(.bottom, recipe.style(part: "leading", options: options, sizeClass: sizeClass).marginBottom ?? 0)
+                    }
+                    if !title.isEmpty {
+                        let style = recipe.style(part: "title", options: options, sizeClass: sizeClass)
+                        Text(title).hzText(style, sizeClass).accessibilityAddTraits(.isHeader)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let subtitle {
+                        Text(subtitle).hzText(recipe.style(part: "subtitle", options: options, sizeClass: sizeClass), sizeClass)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, header.marginBottom ?? 0)
+            }
+        case .lines:
+            if subtitle != nil || meta != nil {
+                let style = recipe.style(part: "subtitle", sizeClass: sizeClass)
+                HStack(spacing: recipe.style(part: "meta", sizeClass: sizeClass).gap ?? 0) {
+                    if let subtitle { Text(subtitle).lineLimit(2).hzText(style, sizeClass) }
+                    ScreenMeta(tree: tree, node: node, sizeClass: sizeClass)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, HazelTheme.space["4"] ?? 0)
+                .padding(.vertical, HazelTheme.space["2"] ?? 0)
+            }
+        }
+    }
+}
+
+/// The `meta` slot's badges, after the title.
+private struct ScreenMeta: View {
+    let tree: Tree
+    let node: Node
+    let sizeClass: HazelTheme.SizeClass
+
+    var body: some View {
+        if let meta = tree.slot("meta", of: node), !meta.children.isEmpty {
+            HStack(spacing: HazelTheme.Recipes.screen.style(part: "meta", sizeClass: sizeClass).gap ?? 0) {
+                ChildrenView(tree: tree, node: meta)
+            }
+            .fixedSize()
+            .environment(\.hzInRow, true)
+        }
+    }
+}
+
+/// `crumbs` over the title: each a button that raises `crumb` with its index, the last the current
+/// page's (plain text), chevrons between.
+private struct ScreenCrumbs: View {
+    let tree: Tree
+    let node: Node
+    let sizeClass: HazelTheme.SizeClass
+
+    var body: some View {
+        let crumbs = (node[prop: "crumbs"]?.array ?? []).compactMap { $0.object?["label"]?.string }
+        if !crumbs.isEmpty {
+            let recipe = HazelTheme.Recipes.screen
+            let row = recipe.style(part: "crumbs", sizeClass: sizeClass)
+            let separator = recipe.style(part: "crumbSeparator", sizeClass: sizeClass)
+            HStack(spacing: row.gap ?? 0) {
+                ForEach(Array(crumbs.enumerated()), id: \.offset) { index, label in
+                    if index > 0 {
+                        StructureIcon.image("chevron-right").resizable().scaledToFit().hzSize(separator)
+                            .foregroundStyle(row.color?.color ?? Color.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    if index == crumbs.count - 1 {
+                        Text(label).lineLimit(1).font(row.font(sizeClass).weight(.medium))
+                            .foregroundStyle(HazelTheme.Colors.fg.color)
+                    } else {
+                        Button {
+                            _ = tree.fire(node.id, "crumb", .object(["index": .number(Double(index))]))
+                        } label: {
+                            Text(label).lineLimit(1).hzText(row, sizeClass)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Breadcrumb")
         }
     }
 }

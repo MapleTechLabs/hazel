@@ -1,5 +1,5 @@
 {
-	"about": "Today's row (`chat/message/row.ts`) beside hz:message: an author, the time and one paragraph.",
+	"about": "hz:message with an author, the time and one paragraph (today's Foldkit row, its kit counterpart, is deleted with the channel page).",
 	"root": {
 		"tag": "message",
 		"props": {
@@ -9,9 +9,5 @@
 				"body": [[0, ["Shipping the new composer today, notes in the doc."]]]
 			}
 		}
-	},
-	"kit": {
-		"specimen": "message-default",
-		"target": "message"
 	}
 }

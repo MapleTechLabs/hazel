@@ -246,9 +246,9 @@ const RENEWAL_RANK = {
 	canceled: 3,
 } as const satisfies Record<Customers.SubscriptionStatus, number>
 
-export const renewingSubscriptionOf = (
-	subscriptions: ReadonlyArray<Customers.Subscription>,
-): Customers.Subscription | undefined =>
+export const renewingSubscriptionOf = <S extends Pick<Customers.Subscription, "status">>(
+	subscriptions: ReadonlyArray<S>,
+): S | undefined =>
 	subscriptions
 		.filter((entry) => entry.status !== "canceled")
 		.toSorted((left, right) => RENEWAL_RANK[left.status] - RENEWAL_RANK[right.status])[0]

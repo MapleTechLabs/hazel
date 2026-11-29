@@ -184,6 +184,12 @@ const css = `
 	[data-hz=grid][data-columns="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	[data-hz=grid][data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	[data-hz=grid][data-columns="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	[data-hz=grid][data-columns=aside] { grid-template-columns: minmax(0, 1fr); }
+}
+/* \`aside\`: the main column and a 20rem side column from \`lg\`, the side column at its content's height. */
+@media (width >= 64rem) {
+	[data-hz=grid][data-columns=aside] { grid-template-columns: minmax(0, 1fr) calc(5 * var(--hz-space-16)); }
+	[data-hz=grid][data-columns=aside] > :nth-child(2) { align-self: start; }
 }
 
 [data-hz=channelIcon] > :is([data-hz-part=lock], [data-hz-part=partners], [data-hz-part=sync]) {

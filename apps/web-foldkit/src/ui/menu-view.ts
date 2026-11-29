@@ -13,12 +13,10 @@ import {
 	dropdownCheckIndicatorClassName,
 	dropdownDescriptionBase,
 	dropdownItemStyles,
-	dropdownKeyboardBase,
 	dropdownLabelBase,
 	dropdownSectionStyles,
 	dropdownSeparatorBase,
 } from "~/components/ui/dropdown.styles"
-import { keyboardStyles } from "~/components/ui/keyboard.styles"
 import {
 	menuChevronClassName,
 	menuContentStyles,
@@ -225,23 +223,6 @@ export const menuLabel = <M>(
 		],
 		typeof text === "string" ? [text] : [...text],
 	)
-
-/** `MenuKeyboard` (DropdownKeyboard): the item's shortcut, as quiet text at its end. */
-export const menuKeyboard = <M>(h: HtmlBuilder<M>, text: string, className?: string): Html =>
-	h.kbd(
-		[
-			h.Class(twMerge(keyboardStyles, dropdownKeyboardBase, className)),
-			h.Attribute("data-slot", "keyboard"),
-			h.Attribute("dir", "ltr"),
-		],
-		[text],
-	)
-
-/** A menu header's classes, for a header with its own content (a row of quick reactions). */
-export const menuHeaderClassName = (className?: string) => twMerge(menuHeaderBase, className)
-
-/** `MenuTrigger`'s classes, for an icon trigger that is not a `Button`. */
-export const menuTriggerClassName = (className?: string) => twMerge(twMerge(...menuTriggerBase), className)
 
 // VIEW
 

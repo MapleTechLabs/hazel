@@ -321,8 +321,12 @@ export type ListAnchor = (typeof listAnchors)[number]
 
 // Phase 4 (`docs/hazel-ui-phase4.md`, "Contract wave"): the sets the web pages need.
 
-/** A grid's columns: `auto` fills the row with as many as fit; the compact size class drops to one. */
-export const gridColumns = ["auto", "2", "3", "4"] as const
+/**
+ * A grid's columns: `auto` fills the row with as many as fit; the compact size class drops to one.
+ * `aside` is a main column and a 20rem side column from a wide window (`p4-main-aside`): a settings
+ * page's features or about card beside its cards.
+ */
+export const gridColumns = ["auto", "2", "3", "4", "aside"] as const
 export type GridColumns = (typeof gridColumns)[number]
 
 /** `cards` is the kit's choice box; `segmented` the segmented control; `swatches` a colour picker. */

@@ -258,6 +258,7 @@ export const primitive = definePrimitive("heatmap", ({ document, tag, outer }) =
 			scroller.scrollTo({ left: edge === "end" ? 0 : -end })
 		},
 		rows: () => cells,
+		viewport: () => scroller,
 	})
 
 	const primitive: Primitive = {

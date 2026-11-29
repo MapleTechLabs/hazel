@@ -1,7 +1,7 @@
 /** Re-exports `@hazel/client-data` (and the app's instance, `./client.ts`) at its old path. */
 import { clientData } from "./client"
 
-export { cacheVersionOf, parseTimestamps, UserOrganization } from "@hazel/client-data"
+export { cacheVersionOf, UserOrganization } from "@hazel/client-data"
 
 export const {
 	userOrganizationCollection,

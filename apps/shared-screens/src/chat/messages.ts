@@ -103,6 +103,29 @@ export const HostRequest = Schema.Union([
 ])
 export type HostRequest = typeof HostRequest.Type
 
+/**
+ * What the page around a list asks of it (`MessageListControl`, by channel): a stream, so a list
+ * mounted later never replays an old request.
+ */
+export const ListCommand = Schema.Union([
+	/** Scroll to a message and highlight it, paging the history back to it first if needed. */
+	Schema.TaggedStruct("JumpTo", { messageId: MessageId }),
+	/** A page up or down (PageUp, PageDown). */
+	Schema.TaggedStruct("Page", { direction: Schema.Literals(["up", "down"]) }),
+	/** The channel is read (Escape, a send): the "New" line and the bar go. */
+	Schema.TaggedStruct("MarkRead", {}),
+	/** A message went out: the list follows its end again. */
+	Schema.TaggedStruct("ScrollToEnd", {}),
+])
+export type ListCommand = typeof ListCommand.Type
+
+/** What a list tells the page around it. */
+export const MessageListEvents = UiSchema.TaggedEnum({
+	/** The bar's "Mark as read": the page clears the channel's notifications. */
+	MarkedRead: {},
+})
+export type MessageListEvents = typeof MessageListEvents.Type
+
 export const MessageListMessage = UiSchema.TaggedEnum({
 	/** A change set of the window: every id in order, and the rows that changed. */
 	UpdatedMessages: { order: Schema.Array(MessageId), upserts: Schema.Array(ChatMessage) },
@@ -151,6 +174,16 @@ export const MessageListMessage = UiSchema.TaggedEnum({
 	/** An HTML render's fullscreen button, and the dialog closing (Escape in the page too). */
 	PressedRenderFullscreen: { messageId: MessageId, renderId: HtmlRenderId },
 	DismissedRenderFullscreen: {},
+	/** A request of the page around the list (`ListCommand`). */
+	ReceivedControl: { command: ListCommand },
+	/** The history reaches the jump's target, which has `newerCount` newer messages; null when it cannot. */
+	LocatedJump: { messageId: MessageId, newerCount: Schema.NullOr(Schema.Finite) },
+	EndedHighlight: { messageId: MessageId },
+	/** The thread's starter message (`starterId`), from the parent channel. */
+	UpdatedStarter: { message: Schema.NullOr(ChatMessage) },
+	/** The starter's reactions and files, which live in the parent channel too. */
+	UpdatedStarterReactions: { reactions: Schema.Array(ChatReaction) },
+	UpdatedStarterAttachments: { attachments: Schema.Array(ChatAttachment) },
 	CompletedCommand: {},
 })
 export type MessageListMessage = typeof MessageListMessage.Type

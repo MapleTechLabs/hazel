@@ -3,7 +3,7 @@ import type { Html, HtmlBuilder } from "foldkit/html"
 import { twMerge } from "tailwind-merge"
 import { companyLogo } from "../customers/ui/identity"
 import { IconHashtag, IconLock } from "../icons"
-import { discordLogo, slackLogo } from "../page/settings/chat-sync/brand-icons"
+import { discordLogo, slackLogo } from "./brand-icons"
 
 /**
  * A channel's icon, the one way every surface draws a channel: its emoji or `#`, or the logo of the

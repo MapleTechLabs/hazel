@@ -11,6 +11,7 @@ import { ChannelId, HtmlRenderId, MessageId, UserId } from "@hazel/schema"
 import { HtmlRender } from "@hazel/ui/extensions/HtmlRender"
 import { Content, Hazel, type IconName, type MessageAction } from "@hazel/ui/vocabulary/index"
 import { Match, Option, Schema } from "effect"
+import { ShowToast } from "../app/requests"
 import { ProfileCard, type ProfilePerson, ProfilePresence } from "./components/ProfileCard"
 import { initialsOf, sinceLabel } from "./format"
 import { EmojiPicker } from "./pickers/EmojiPicker"
@@ -19,9 +20,12 @@ import {
 	attachmentsStream,
 	botsStream,
 	clockStream,
+	controlStream,
+	EndHighlight,
 	historyStream,
 	ListRef,
 	liveStream,
+	LocateMessage,
 	messagesStream,
 	MoveWindow,
 	PAGE_SIZE,
@@ -30,8 +34,12 @@ import {
 	readPositionStream,
 	replyTargetsStream,
 	RequestHost,
+	ScrollList,
 	ScrollToRow,
 	SelectRowText,
+	starterAttachmentsStream,
+	starterReactionsStream,
+	starterStream,
 	threadMessagesStream,
 	threadNamesStream,
 	ToggleReaction,
@@ -45,6 +53,7 @@ import {
 	ChatUser,
 	Activity,
 	type HostRequest,
+	MessageListEvents,
 	MessageListMessage,
 	Named,
 	ReplyTarget,
@@ -59,6 +68,7 @@ import {
 	rowWithCards,
 	toEntries,
 	displayNameOf,
+	messageRow,
 	providerOf,
 } from "./rows"
 
@@ -67,7 +77,7 @@ import { GetHtmlRenderUrl } from "./rich/html-renders"
 import { initialLiveState, LiveActorState, reduceLive } from "./rich/live-replies"
 import { GetLinkPreview, GetTweet, unfurlArgs, unfurlCardOf } from "./rich/unfurls"
 
-export { MessageListMessage } from "./messages"
+export { MessageListEvents, MessageListMessage } from "./messages"
 
 const EntrySchema = Schema.Union([
 	Schema.TaggedStruct("Date", { key: Schema.String, label: Schema.String }),
@@ -95,6 +105,8 @@ export const MessageListProps = Schema.Struct({
 	linkPreviewUrl: Schema.String,
 	/** The clock at mount; `Ticked` moves it on. */
 	nowMs: Schema.Finite,
+	/** A thread's list: its starter message (in the parent channel), drawn first with the reply count. */
+	starterId: Schema.optionalKey(Schema.NullOr(MessageId)),
 })
 export type MessageListProps = typeof MessageListProps.Type
 
@@ -146,6 +158,20 @@ export const MessageListModel = Schema.Struct({
 	live: Schema.Record(Schema.String, LiveActorState),
 	/** The HTML render shown fullscreen. */
 	fullscreen: Schema.NullOr(Schema.Struct({ messageId: MessageId, renderId: HtmlRenderId })),
+	/**
+	 * A jump to a message outside the window (a pin, a reply's quote): first the history is paged back
+	 * to it (`located` false), then the window grows over it and the list scrolls once its row is in.
+	 */
+	jump: Schema.NullOr(Schema.Struct({ messageId: MessageId, located: Schema.Boolean })),
+	/** The row a jump landed on, highlighted for a moment. */
+	highlight: Schema.NullOr(MessageId),
+	/** A thread's starter message (`starterId`), once its query answered. */
+	starter: Schema.NullOr(ChatMessage),
+	/** The starter's query answered (a deleted starter answers null). */
+	starterAnswered: Schema.Boolean,
+	/** The starter's reactions and files, from the parent channel. */
+	starterReactions: Schema.Array(ChatReaction),
+	starterAttachments: Schema.Array(ChatAttachment),
 })
 export type MessageListModel = typeof MessageListModel.Type
 
@@ -181,6 +207,12 @@ const reactionsIndex = indexOnce((reactions: MessageListModel["reactions"]) =>
 	byKey(reactions, (reaction) => reaction.messageId),
 )
 const attachmentsIndex = indexOnce((attachments: MessageListModel["attachments"]) =>
+	byKey(attachments, (attachment) => attachment.messageId),
+)
+const starterReactionsIndex = indexOnce((reactions: MessageListModel["reactions"]) =>
+	byKey(reactions, (reaction) => reaction.messageId),
+)
+const starterAttachmentsIndex = indexOnce((attachments: MessageListModel["attachments"]) =>
 	byKey(attachments, (attachment) => attachment.messageId),
 )
 const threadsIndex = indexOnce((names: MessageListModel["threadNames"]) =>
@@ -279,6 +311,30 @@ const rowOf = (model: MessageListModel, id: MessageId): RowEntry | undefined =>
 
 const messageOf = (model: MessageListModel, id: MessageId) =>
 	model.messages?.find((message) => message.id === id)
+
+/** The starter's lookups: its own reactions and files, from the parent channel. */
+const starterLookupsOf = (model: MessageListModel, userId: UserId): Lookups => ({
+	...lookupsOf(model, userId),
+	reactions: starterReactionsIndex(model.starterReactions),
+	attachments: starterAttachmentsIndex(model.starterAttachments),
+})
+
+/** A thread's starter, when `id` is it (it is not a row of the window: it lives in the parent channel). */
+const starterOf = (model: MessageListModel, id: MessageId) =>
+	model.starter?.id === id ? model.starter : null
+
+/** The author and files of a row of the window or of the thread's starter. */
+const shownOf = (model: MessageListModel, userId: UserId, id: MessageId) => {
+	const row = rowOf(model, id)
+	if (row !== undefined) return { authorId: row.authorId, files: row.row.files ?? [] }
+	const starter = starterOf(model, id)
+	return starter === null
+		? undefined
+		: {
+				authorId: starter.authorId,
+				files: messageRow(starter, false, starterLookupsOf(model, userId)).files ?? [],
+			}
+}
 
 const hasUnreadLine = (model: MessageListModel) => model.entries.some((entry) => entry._tag === "Unread")
 
@@ -399,11 +455,46 @@ const liveRepliesOf = (model: MessageListModel) =>
 			: [],
 	)
 
+/** How many messages a jump's window holds past its target, so the target sits mid-window. */
+const JUMP_MARGIN = PAGE_SIZE / 2
+
+const notFoundToast = ShowToast.make({
+	toast: {
+		intent: "error",
+		title: "Message not found",
+		description: "This message may have been deleted.",
+	},
+})
+
+/** The window that reaches the message with `newerCount` newer ones, with half a page older than it. */
+export const limitAround = (limit: number, newerCount: number): number =>
+	Math.max(limit, Math.ceil((newerCount + 1 + JUMP_MARGIN) / PAGE_SIZE) * PAGE_SIZE)
+
+/** Whether the list shows `id` (a row of the window, or the thread's starter). */
+const shows = (model: MessageListModel, id: MessageId) =>
+	rowOf(model, id) !== undefined || model.starter?.id === id
+
+/** A jump lands on `id`: the list centers its row, which shows highlighted for a moment. */
+const landing = (model: MessageListModel, id: MessageId) => ({
+	model: { ...model, jump: null, highlight: id },
+	commands: [ScrollToRow.make({ key: id, center: true }), EndHighlight.make({ messageId: id })] as const,
+})
+
+/** A jump to `id`: at once when its row is shown, else after the history is paged back to it. */
+const jumping = (model: MessageListModel, channelId: ChannelId, id: MessageId) =>
+	shows(model, id)
+		? landing(model, id)
+		: {
+				model: { ...model, jump: { messageId: id, located: false } },
+				commands: [LocateMessage.make({ channelId, messageId: id })] as const,
+			}
+
 export const MessageList = Hazel.component({
 	name: "MessageList",
 	props: MessageListProps,
 	model: MessageListModel,
 	message: MessageListMessage,
+	events: MessageListEvents,
 	queries: {
 		previews: {
 			queryMany: GetLinkPreview,
@@ -443,6 +534,12 @@ export const MessageList = Hazel.component({
 		menu: null,
 		live: {},
 		fullscreen: null,
+		jump: null,
+		highlight: null,
+		starter: null,
+		starterAnswered: false,
+		starterReactions: [],
+		starterAttachments: [],
 	}),
 	update: {
 		UpdatedMessages: ($, { order, upserts }) => {
@@ -450,6 +547,11 @@ export const MessageList = Hazel.component({
 				{ ...$.model, messages: applyChanges($.model.messages, order, upserts) },
 				$.props.userId,
 			)
+			// A located jump lands once its row is in.
+			if (next.jump !== null && next.jump.located && shows(next, next.jump.messageId)) {
+				const landed = landing(next, next.jump.messageId)
+				return $.evolve(all(landed.model)).run(...landed.commands)
+			}
 			if (!next.jumpPending || !hasUnreadLine(next)) return next
 			return $.evolve(all({ ...next, jumpPending: false })).run(ScrollToRow.make({ key: "unread" }))
 		},
@@ -488,7 +590,8 @@ export const MessageList = Hazel.component({
 			$.run(
 				ToggleReaction.make({
 					messageId: id,
-					channelId: $.props.channelId,
+					// The starter's reactions live in the parent channel.
+					channelId: starterOf($.model, id)?.channelId ?? $.props.channelId,
 					userId: $.props.userId,
 					emoji,
 				}),
@@ -534,12 +637,12 @@ export const MessageList = Hazel.component({
 					),
 		RequestedCloseEmojiPicker: ($) => $.evolve({ picker: () => null }),
 		PressedAuthor: ($, { id }) => {
-			const row = rowOf($.model, id)
+			const shown = shownOf($.model, $.props.userId, id)
 			// Today's avatar popover; the row anchors it (`AUTHOR_RUN` matches no run).
-			return row === undefined
+			return shown === undefined
 				? $.model
 				: $.evolve({
-						profile: () => ({ id, userId: row.authorId, run: AUTHOR_RUN }),
+						profile: () => ({ id, userId: shown.authorId, run: AUTHOR_RUN }),
 						profilePresence: () => null,
 					})
 		},
@@ -582,7 +685,7 @@ export const MessageList = Hazel.component({
 		PressedLink: ($, { url }) =>
 			url === "" ? $.model : $.run(RequestHost.make({ request: { _tag: "OpenLink", url } })),
 		PressedAttachment: ($, { id, attachmentId }) => {
-			const files = rowOf($.model, id)?.row.files ?? []
+			const files = shownOf($.model, $.props.userId, id)?.files ?? []
 			const file = files.find((each) => each.id === attachmentId)
 			if (file === undefined) return $.model
 			const media = files.filter((each) => each.kind !== "file")
@@ -630,7 +733,39 @@ export const MessageList = Hazel.component({
 						MoveWindow.make({ channelId: $.props.channelId, limit }),
 					)
 		},
-		PressedMarkRead: ($) => derive({ ...$.model, sinceMs: null }, $.props.userId),
+		PressedMarkRead: ($) =>
+			$.evolve(all(derive({ ...$.model, sinceMs: null }, $.props.userId))).emit(
+				MessageListEvents.MarkedRead(),
+			),
+		ReceivedControl: ($, { command }) =>
+			Match.valueTags(command, {
+				JumpTo: ({ messageId }) => {
+					const jump = jumping($.model, $.props.channelId, messageId)
+					return $.evolve(all(jump.model)).run(...jump.commands)
+				},
+				Page: ({ direction }) => $.run(ScrollList.make({ to: direction })),
+				MarkRead: () => derive({ ...$.model, sinceMs: null }, $.props.userId),
+				ScrollToEnd: () => $.run(ScrollList.make({ to: "end" })),
+			}),
+		LocatedJump: ($, { messageId, newerCount }) => {
+			if ($.model.jump?.messageId !== messageId) return $.model
+			if (newerCount === null) return $.evolve({ jump: () => null }).run(notFoundToast)
+			if (shows($.model, messageId)) {
+				const landed = landing($.model, messageId)
+				return $.evolve(all(landed.model)).run(...landed.commands)
+			}
+			const limit = limitAround($.model.limit, newerCount)
+			const located = $.evolve({ jump: () => ({ messageId, located: true }), limit: () => limit })
+			return limit === $.model.limit
+				? located
+				: located.run(MoveWindow.make({ channelId: $.props.channelId, limit }))
+		},
+		EndedHighlight: ($, { messageId }) =>
+			$.model.highlight === messageId ? $.evolve({ highlight: () => null }) : $.model,
+		UpdatedStarter: ($, { message }) => $.evolve({ starter: () => message, starterAnswered: () => true }),
+		UpdatedStarterReactions: ($, { reactions }) => $.evolve({ starterReactions: () => reactions }),
+		UpdatedStarterAttachments: ($, { attachments }) =>
+			$.evolve({ starterAttachments: () => attachments }),
 		ReceivedLiveEvent: ($, { messageId, event }) =>
 			derive(
 				{
@@ -686,6 +821,24 @@ export const MessageList = Hazel.component({
 				activityStream(ChannelId.make(channelId)),
 			),
 			Subscription.make("clock", [], () => clockStream),
+			Subscription.make("control", [props.channelId], ([channelId]) =>
+				controlStream(ChannelId.make(channelId)),
+			),
+			...(props.starterId == null
+				? []
+				: [
+						Subscription.make("starter", [props.starterId], ([id]) =>
+							starterStream(MessageId.make(id)),
+						),
+						Subscription.make("starterReactions", [props.starterId], ([id]) =>
+							starterReactionsStream(MessageId.make(id)),
+						),
+						Subscription.make(
+							"starterAttachments",
+							[props.starterId, props.cdnUrl],
+							([id, cdnUrl]) => starterAttachmentsStream(MessageId.make(id), cdnUrl),
+						),
+					]),
 			// Only while a profile card is open, for whoever it shows.
 			...(model.profile === null
 				? []
@@ -760,6 +913,7 @@ export const MessageList = Hazel.component({
 				.row(rowData(entry))
 				.grouped(entry.grouped)
 				.pinned(entry.isPinned)
+				.highlighted(model.highlight === entry.key)
 				.entering(entry.entering)
 				.on("action", (payload) => MessageListMessage.PressedAction({ id: entry.key, ...payload }))
 				.on("pressReaction", ({ emoji }) =>
@@ -822,10 +976,45 @@ export const MessageList = Hazel.component({
 							),
 					)
 
+		// A thread's starter opens its list, with the reply count under it (today's thread panel).
+		const starter = model.starter
+		const replies = model.messages?.length ?? 0
+		const lead =
+			starter === null
+				? []
+				: [
+						h.message
+							.key(starter.id)
+							.row(messageRow(starter, false, starterLookupsOf(model, h.props.userId)))
+							.highlighted(model.highlight === starter.id)
+							// As a row's, but no thread, reply or retry: the starter is sent and opened.
+							.on("pressReaction", ({ emoji }) =>
+								MessageListMessage.PressedReaction({ id: starter.id, emoji }),
+							)
+							.on("pressAuthor", () => MessageListMessage.PressedAuthor({ id: starter.id }))
+							.on("pressAttachment", ({ id }) =>
+								MessageListMessage.PressedAttachment({ id: starter.id, attachmentId: id }),
+							)
+							.on("pressLink", ({ url }) => MessageListMessage.PressedLink({ url }))
+							.on("pressMention", ({ userId, run }) =>
+								MessageListMessage.PressedMention({ id: starter.id, userId, run }),
+							),
+						h.listDivider
+							.key("replies")
+							.label(
+								replies === 0
+									? "No replies yet"
+									: `${replies}${hasOlder(model) ? "+" : ""} ${replies === 1 ? "reply" : "replies"}`,
+							),
+					]
+
 		const list =
-			model.messages === null || (model.messages.length > 0 && !windowReady(model))
+			// A thread waits for its starter too: it is the list's first row, not an empty channel.
+			model.messages === null ||
+			(model.messages.length > 0 && !windowReady(model)) ||
+			(h.props.starterId != null && !model.starterAnswered)
 				? h.list.loading()
-				: model.messages.length === 0
+				: model.messages.length === 0 && lead.length === 0
 					? h.emptyState.illustration("squirrel").title("Quiet as an ocean gazing squirrel...")
 					: h.list
 							.ref(ListRef)
@@ -835,7 +1024,7 @@ export const MessageList = Hazel.component({
 							.on("reachStart", MessageListMessage.ReachedStart())
 							.on("reachEnd", MessageListMessage.ReachedEnd())
 							.overlay(bar)
-							.children(...model.entries.flatMap(children))
+							.children(...lead, ...model.entries.flatMap(children))
 
 		const menuRow = model.menu === null ? undefined : rowOf(model, model.menu)
 		const menuSheet = () =>

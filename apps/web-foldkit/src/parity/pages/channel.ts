@@ -1,11 +1,11 @@
 import type { ComparePage } from "../compare-entry"
 
-/** The phase 3 message list screen in the offline fixture's #general (no flag since the shell, so compare it in baseline mode). */
+/** The channel page's message list (PC8) in the offline fixture's #general; compare it in baseline mode. */
 export default {
-	flag: "hazel:island:channel",
+	flag: "hazel:native:ChatChannel",
 	// `generalChannelId` in `apps/ios/fixture/snapshot.ts`.
 	href: "/hazel/chat/00000005-0000-4000-8000-000000000001",
-	island: '[data-hazel-hole="message-list"]',
+	island: '[data-hz-key="channel-list"] > *',
 	wide: true,
 	steps: [],
 } satisfies ComparePage

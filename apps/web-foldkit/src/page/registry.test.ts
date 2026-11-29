@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Option } from "effect"
 import { beforeAll, describe, expect, test } from "vitest"
 import { AppRoute } from "../route"
 import { makeShared } from "../test/pages-fixtures"
@@ -8,28 +9,29 @@ import { areas, enterRoute, loadPages, pages, updatePage } from "./registry"
 /** The page areas outside the first chunk (`lazy.ts`): what each owns, and how a route of one opens. */
 
 const shared = makeShared()
-const overview = AppRoute.CustomersUnmatched({ orgSlug: "hazel" })
+// Onboarding's later steps are still the Onboarding area's Foldkit page.
+const overview = AppRoute.Onboarding({ orgId: Option.none(), step: Option.none() })
 
 // In order: the first test needs the areas not loaded yet.
 describe("a route of an area", () => {
 	test("waits in the pending slot until the area's chunk is here, then opens its page", async () => {
 		const entered = enterRoute(null, overview, shared, 4)
-		expect(entered.slot).toMatchObject({ _tag: "PagePending", key: "Customers", instance: 4 })
+		expect(entered.slot).toMatchObject({ _tag: "PagePending", key: "Onboarding", instance: 4 })
 		expect(entered.commands?.map((command) => command.name)).toEqual(["LoadPages"])
 
 		await loadPages()
 		const loadedPages: Lazy.Wrapped = {
 			_tag: "PagePending",
-			key: "Customers#4",
+			key: "Onboarding#4",
 			message: Lazy.Message.LoadedPages(),
 		}
 		const opened = updatePage(entered.slot, loadedPages, shared)
-		expect(opened.slot).toMatchObject({ _tag: "CustomersUnmatched", instance: 4 })
+		expect(opened.slot).toMatchObject({ _tag: "Onboarding", instance: 4 })
 	})
 
 	test("opens at once when the area is loaded", async () => {
 		await loadPages()
-		expect(enterRoute(null, overview, shared, 5).slot?._tag).toBe("CustomersUnmatched")
+		expect(enterRoute(null, overview, shared, 5).slot?._tag).toBe("Onboarding")
 	})
 })
 

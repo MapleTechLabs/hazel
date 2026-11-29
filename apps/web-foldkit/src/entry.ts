@@ -20,7 +20,6 @@ import { NotificationSinks } from "./app/notification-sinks"
 import { handOffPaint, installPaintCapture, paintStorage } from "./app/paint"
 import { loadRememberedUser } from "./app/remembered-user"
 import * as AssistantPanel from "./root/assistant"
-import { installImageViewerMorph } from "./chat/viewer/morph"
 import { installChannelPrefetch } from "./core/db/channel-prefetch"
 import { localCacheHost } from "./core/db/local-cache-host"
 import { loadKeybindingOverrides } from "./keybindings"
@@ -86,7 +85,6 @@ const start = () => {
 
 // The desktop app has no API cookie: its requests carry its own session as a bearer.
 if (desktopAuthClient !== null) setSessionBearerProvider(desktopSessionBearer)
-installImageViewerMorph()
 // The dev server loads every page area first, so a page's own chunk never shows its placeholder.
 if (import.meta.env.DEV)
 	loadPages().then(start, (error: unknown) => {
