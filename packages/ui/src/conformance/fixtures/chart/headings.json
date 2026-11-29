@@ -80,8 +80,5 @@
 			"prop": "size",
 			"values": ["medium"]
 		}
-	],
-	"pending": {
-		"ios": "S1"
-	}
+	]
 }
