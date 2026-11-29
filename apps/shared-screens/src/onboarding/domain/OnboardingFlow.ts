@@ -38,6 +38,7 @@ export const Membership = Schema.Struct({
 	slug: Schema.NullOr(Schema.String),
 	/** Whether the user owns it: they made it (the creator flow), else they were invited. */
 	isOwner: Schema.Boolean,
+	logoUrl: Schema.optionalKey(Schema.NullOr(Schema.String)),
 })
 export type Membership = typeof Membership.Type
 

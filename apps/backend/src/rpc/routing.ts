@@ -339,6 +339,7 @@ export const routes: RouteTable = {
 	// must fan out through the outbox (or move to the org) when ported.
 	"organization.create": directory, // * creates the OrgObject's first rows
 	"organization.getBySlugPublic": directory,
+	"organization.suggestion": directory,
 	"organization.joinViaPublicInvite": directory, // * adds an org member
 	"user.me": directory,
 	"user.update": directory, // projects to each OrgObject (applied from the Worker)

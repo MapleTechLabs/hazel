@@ -2,6 +2,7 @@ import { Rpc, RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
 import { InternalServerError, UnauthorizedError } from "../errors"
 import { OrganizationId } from "@hazel/schema"
+import { EmployeeRange } from "../customers/company"
 import { Organization } from "../models"
 import { TransactionId } from "@hazel/schema"
 import { AuthMiddleware } from "./middleware"
@@ -77,11 +78,38 @@ export class PublicOrganizationInfo extends Schema.Class<
 	memberCount: Schema.Finite,
 }) {}
 
+/**
+ * What is publicly known of the company at the signed-in user's email domain, for onboarding to
+ * prefill a new workspace with: suggestions the user confirms or changes, never facts about them.
+ */
+export const WorkspaceSuggestion = Schema.Struct({
+	/** The company's domain (the lookup may resolve to its main one). */
+	domain: Schema.String,
+	name: Schema.String,
+	/** A square icon, else the logo; `https:`. */
+	logoUrl: Schema.NullOr(Schema.String),
+	employeeRange: Schema.NullOr(EmployeeRange),
+})
+export type WorkspaceSuggestion = typeof WorkspaceSuggestion.Type
+
 export class OrganizationRpcs extends RpcGroup.make(
 	Rpc.make("organization.create", {
 		payload: Organization.Create,
 		success: OrganizationResponse,
 		error: Schema.Union([OrganizationSlugAlreadyExistsError, UnauthorizedError, InternalServerError]),
+	})
+		.annotate(RequiredScopes, ["organizations:write"])
+		.middleware(AuthMiddleware),
+
+	/**
+	 * A workspace suggested from the company at the user's email domain. `null` when there is none
+	 * to suggest: a mail provider's domain, no company known there, the lookup off or failing. It
+	 * never fails onboarding.
+	 */
+	Rpc.make("organization.suggestion", {
+		payload: Schema.Void,
+		success: Schema.NullOr(WorkspaceSuggestion),
+		error: Schema.Union([UnauthorizedError, InternalServerError]),
 	})
 		.annotate(RequiredScopes, ["organizations:write"])
 		.middleware(AuthMiddleware),

@@ -5,12 +5,17 @@
  * is edited by hand. Creating it makes the user its owner. The form says what it made (`Created`)
  * and its host decides what follows: the pages load the new workspace in full, onboarding's
  * `workspace` step moves on with it. Inside a flow (`inFlow`) it draws as a step, with Back.
+ *
+ * A `suggestion` (the company at the user's email domain) fills the name while it is still blank,
+ * and offers the company's logo as the workspace's, which the user can decline.
  */
-import { Command, UiSchema } from "@effect/ui"
+import { Command, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
+import { WorkspaceSuggestion } from "@hazel/domain/rpc"
 import { OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Effect, Match, Schema } from "effect"
+import { Effect, Match, Schema, Stream } from "effect"
+import { initialsOf } from "../../activity/format"
 import { StepFrame } from "../../onboarding/components/StepLayout"
 
 /** Why `organization.create` failed: the URL is taken, or anything else. */
@@ -22,6 +27,7 @@ export const CreatedWorkspace = Schema.Struct({
 	organizationId: OrganizationId,
 	name: Schema.String,
 	slug: Schema.String,
+	logoUrl: Schema.NullOr(Schema.String),
 })
 export type CreatedWorkspace = typeof CreatedWorkspace.Type
 
@@ -50,6 +56,9 @@ export const CreateWorkspaceMessage = UiSchema.TaggedEnum({
 	ChangedSlug: { payload: TextField.ChangePayload },
 	PressedCreate: {},
 	PressedBack: {},
+	/** The suggestion is here (it may arrive after the form opened). */
+	ArrivedSuggestion: { name: Schema.String },
+	PressedRemoveLogo: {},
 	SucceededCreate: { workspace: CreatedWorkspace },
 	FailedCreate: { reason: CreateWorkspaceFailure },
 })
@@ -60,6 +69,8 @@ export const CreateWorkspaceProps = Schema.Struct({
 	shareHost: Schema.String,
 	/** A step of onboarding's flow: its heading, the fields, then Back and "Create workspace". */
 	inFlow: Schema.optionalKey(Schema.Boolean),
+	/** The company at the user's email domain, to start the form from; none on most pages. */
+	suggestion: Schema.optionalKey(Schema.NullOr(WorkspaceSuggestion)),
 })
 export type CreateWorkspaceProps = typeof CreateWorkspaceProps.Type
 
@@ -68,6 +79,8 @@ export const CreateWorkspaceModel = Schema.Struct({
 	slug: TextField.State,
 	/** Once the slug is edited by hand it stops following the name. */
 	isSlugEdited: Schema.Boolean,
+	/** The suggestion's logo becomes the workspace's, until the user removes it. */
+	usesSuggestedLogo: Schema.Boolean,
 	submission: Submission,
 })
 export type CreateWorkspaceModel = typeof CreateWorkspaceModel.Type
@@ -76,24 +89,29 @@ export type CreateWorkspaceModel = typeof CreateWorkspaceModel.Type
 export class CreateOrganization extends Command.Service<CreateOrganization>()(
 	"hazel/org/CreateOrganization",
 	{
-		args: { name: Schema.String, slug: Schema.String },
+		args: { name: Schema.String, slug: Schema.String, logoUrl: Schema.NullOr(Schema.String) },
 		success: CreateWorkspaceMessage,
 	},
 ) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
 			const rpc = yield* HazelRpc
-			return ({ name, slug }) =>
+			return ({ name, slug, logoUrl }) =>
 				rpc("organization.create", {
 					name,
 					slug,
-					logoUrl: null,
+					logoUrl,
 					settings: null,
 					isPublic: false,
 				}).pipe(
 					Effect.map(({ data }) =>
 						CreateWorkspaceMessage.SucceededCreate({
-							workspace: { organizationId: data.id, name: data.name, slug: data.slug ?? slug },
+							workspace: {
+								organizationId: data.id,
+								name: data.name,
+								slug: data.slug ?? slug,
+								logoUrl: data.logoUrl,
+							},
 						}),
 					),
 					Effect.catchTags({
@@ -140,6 +158,10 @@ const isSlugTaken = (submission: Submission) =>
 const afterSlugChange = (model: CreateWorkspaceModel, slug: string): Submission =>
 	isSlugTaken(model.submission) && slug !== model.slug.text ? Submission.Invalid() : model.submission
 
+/** The suggestion's logo, while the user keeps it. */
+const suggestedLogoOf = (model: CreateWorkspaceModel, props: CreateWorkspaceProps): string | null =>
+	model.usesSuggestedLogo ? (props.suggestion?.logoUrl ?? null) : null
+
 const failureText = (reason: CreateWorkspaceFailure) =>
 	Match.value(reason).pipe(
 		Match.when("SlugTaken", () => "That URL is taken. Try another."),
@@ -160,6 +182,7 @@ export const CreateWorkspace = Hazel.component({
 		name: TextField.empty,
 		slug: TextField.empty,
 		isSlugEdited: false,
+		usesSuggestedLogo: true,
 		submission: Submission.NotSubmitted(),
 	}),
 	update: {
@@ -179,13 +202,25 @@ export const CreateWorkspace = Hazel.component({
 				submission: afterSlugChange($.model, lower),
 			})
 		},
+		// Only into a blank name: a suggestion never replaces what the user typed.
+		ArrivedSuggestion: ($, { name: suggested }) => {
+			if ($.model.name.text.trim() !== "") return $.model
+			const name = TextField.set($.model.name, suggested)
+			const slug = $.model.isSlugEdited ? $.model.slug : TextField.set($.model.slug, slugify(suggested))
+			return $.set({ ...$.model, name, slug, submission: afterSlugChange($.model, slug.text) })
+		},
+		PressedRemoveLogo: ($) => $.evolve({ usesSuggestedLogo: () => false }),
 		PressedCreate: ($) => {
 			const { name, slug, submission } = $.model
 			if (submission._tag === "Submitting") return $.model
 			if (nameError(name.text) !== null || slugError(slug.text) !== null)
 				return $.evolve({ submission: () => Submission.Invalid() })
 			return $.evolve({ submission: () => Submission.Submitting() }).run(
-				CreateOrganization.make({ name: name.text.trim(), slug: slug.text }),
+				CreateOrganization.make({
+					name: name.text.trim(),
+					slug: slug.text,
+					logoUrl: suggestedLogoOf($.model, $.props),
+				}),
 			)
 		},
 		PressedBack: ($) =>
@@ -195,7 +230,20 @@ export const CreateWorkspace = Hazel.component({
 		SucceededCreate: ($, { workspace }) => $.emit(CreateWorkspaceEvents.Created({ workspace })),
 		FailedCreate: ($, { reason }) => $.evolve({ submission: () => Submission.Failed({ reason }) }),
 	},
+	subscriptions: ({ props }) => {
+		const name = props.suggestion?.name ?? null
+		return name === null
+			? []
+			: [
+					Subscription.make("suggestion", [name], ([suggested]) =>
+						Stream.make(CreateWorkspaceMessage.ArrivedSuggestion({ name: suggested })),
+					),
+				]
+	},
 	view: (h, model) => {
+		const suggestion = h.props.suggestion ?? null
+		const logo = suggestedLogoOf(model, h.props)
+		const isSuggestedName = suggestion !== null && model.name.text.trim() === suggestion.name
 		const showsErrors = model.submission._tag !== "NotSubmitted"
 		const isSubmitting = model.submission._tag === "Submitting"
 		const nameInvalid = showsErrors ? nameError(model.name.text) : null
@@ -208,10 +256,41 @@ export const CreateWorkspace = Hazel.component({
 				? model.submission.reason
 				: null
 		const fields = h.stack.key("create-workspace").children(
+			// The company found at the user's email domain: its logo will be the workspace's.
+			suggestion === null || logo === null
+				? null
+				: h.frame
+						.key("suggestion")
+						.surface("flush")
+						.children(
+							h.item
+								.title(suggestion.name)
+								.subtitle(`Found from ${suggestion.domain}. We'll use this logo.`)
+								.subtitleLines("2")
+								.leadingSize("large")
+								.leading(
+									h.avatar
+										.name(suggestion.name)
+										.initials(initialsOf(suggestion.name))
+										.src(logo)
+										.size("medium"),
+								)
+								.trailing(
+									h.button
+										.label("Remove logo")
+										.variant("ghost")
+										.size("xsmall")
+										.on("press", CreateWorkspaceMessage.PressedRemoveLogo()),
+								),
+						),
 			h.textField
 				.label("Workspace name")
 				.placeholder("Acme")
-				.description("Your company or team's name.")
+				.description(
+					isSuggestedName
+						? `Suggested from ${suggestion.domain}. Change it if it's not right.`
+						: "Your company or team's name.",
+				)
 				.autofocus()
 				.value(model.name)
 				.error(nameInvalid ?? undefined)

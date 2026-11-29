@@ -42,6 +42,7 @@ const ACME: CreatedWorkspace = {
 	organizationId: OrganizationId.make("00000001-0000-4000-8000-0000000000a1"),
 	name: "Acme",
 	slug: "acme",
+	logoUrl: null,
 }
 
 const hazel: UserOrganization = {
@@ -160,11 +161,11 @@ describe("create workspace form", () => {
 		const s = Scene.start(CreateWorkspace, { shareHost: "hazel.sh" })
 			.fire(field("Workspace name"), "change", typed("Acme"))
 			.fire(button("Create workspace"), "press")
-			.expectExact(CreateOrganization.make({ name: "Acme", slug: "acme" }))
+			.expectExact(CreateOrganization.make({ name: "Acme", slug: "acme", logoUrl: null }))
 			.resolve(CreateOrganization, CreateWorkspaceMessage.FailedCreate({ reason: "SlugTaken" }))
 		expect(s.get(field("Workspace URL")).props?.["error"]).toBe("That URL is taken. Try another.")
 		s.fire(button("Create workspace"), "press")
-			.expectExact(CreateOrganization.make({ name: "Acme", slug: "acme" }))
+			.expectExact(CreateOrganization.make({ name: "Acme", slug: "acme", logoUrl: null }))
 			.resolve(CreateOrganization, CreateWorkspaceMessage.SucceededCreate({ workspace: ACME }))
 			.emitted(CreateWorkspaceEvents.Created({ workspace: ACME }))
 		expect(s.get(button("Create workspace")).props?.["loading"]).toBe(true)
@@ -176,6 +177,62 @@ describe("create workspace form", () => {
 			.toExist()
 			.fire(button("Back"), "press")
 			.emitted(CreateWorkspaceEvents.RequestedBack())
+	})
+
+	test("a suggestion fills the blank name and URL, and offers the company's logo", () => {
+		const northwind = {
+			domain: "northwind.dev",
+			name: "Northwind Labs",
+			logoUrl: "https://media.context.dev/northwind/icon.png",
+			employeeRange: null,
+		}
+		const s = Scene.start(CreateWorkspace, { shareHost: "hazel.sh", suggestion: northwind })
+			.subscription(
+				'suggestion:"Northwind Labs"',
+				CreateWorkspaceMessage.ArrivedSuggestion({ name: "Northwind Labs" }),
+			)
+			.expect(byProp("item", "title", "Northwind Labs"))
+			.toExist()
+		expect(s.get(field("Workspace name")).props).toMatchObject({
+			value: { text: "Northwind Labs" },
+			description: "Suggested from northwind.dev. Change it if it's not right.",
+		})
+		expect(s.get(field("Workspace URL")).props).toMatchObject({ value: { text: "northwind-labs" } })
+		s.fire(button("Create workspace"), "press").expectExact(
+			CreateOrganization.make({
+				name: "Northwind Labs",
+				slug: "northwind-labs",
+				logoUrl: northwind.logoUrl,
+			}),
+		)
+	})
+
+	test("a suggestion never replaces a typed name, and its logo can be removed", () => {
+		const northwind = {
+			domain: "northwind.dev",
+			name: "Northwind Labs",
+			logoUrl: "https://media.context.dev/northwind/icon.png",
+			employeeRange: null,
+		}
+		// The suggestion arrives after the user has typed.
+		const s = Scene.start(CreateWorkspace, { shareHost: "hazel.sh" })
+			.fire(field("Workspace name"), "change", typed("Side project"))
+			.props((props) => ({ ...props, suggestion: northwind }))
+			.subscription(
+				'suggestion:"Northwind Labs"',
+				CreateWorkspaceMessage.ArrivedSuggestion({ name: "Northwind Labs" }),
+			)
+		expect(s.get(field("Workspace name")).props).toMatchObject({
+			value: { text: "Side project" },
+			description: "Your company or team's name.",
+		})
+		s.fire(button("Remove logo"), "press")
+			.expect(byProp("item", "title", "Northwind Labs"))
+			.toBeAbsent()
+			.fire(button("Create workspace"), "press")
+			.expectExact(
+				CreateOrganization.make({ name: "Side project", slug: "side-project", logoUrl: null }),
+			)
 	})
 
 	test("the empty picker loads the workspace its form made", () => {

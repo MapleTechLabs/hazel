@@ -5,12 +5,14 @@
  * first membership (creator or invited flow) and the browser's time zone, starts on the URL's
  * `?step=` when it belongs to the flow, and keeps the URL on the step shown. A creator with no
  * workspace makes it in the flow (the `workspace` step): the flow carries it from the moment it is
- * made, before its membership has synced. Steps come from `steps/registry.ts`. The answers given so
+ * made, before its membership has synced, and the step starts from the company at the user's email
+ * domain when the server knows one (`SuggestWorkspace`). Steps come from `steps/registry.ts`. The answers given so
  * far are kept while the import step leaves for a provider's OAuth (`answers.ts`), and read back
  * when the flow opens on that step.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
-import type { ClientData } from "@hazel/client-data"
+import { type ClientData, HazelRpc } from "@hazel/client-data"
+import { WorkspaceSuggestion } from "@hazel/domain/rpc"
 import { OrganizationId, UserId } from "@hazel/schema"
 import { BrandPanel } from "@hazel/ui/extensions/BrandPanel"
 import { Hazel } from "@hazel/ui/vocabulary/index"
@@ -81,6 +83,8 @@ export const OnboardingModel = Schema.Struct({
 	phase: OnboardingPhase,
 	/** Answers kept across the import step's OAuth, read back before the flow starts. */
 	restored: Schema.NullOr(OnboardingData),
+	/** The company at the user's email domain, once looked up; `null`: none, or not known yet. */
+	suggestion: Schema.NullOr(WorkspaceSuggestion),
 })
 export type OnboardingModel = typeof OnboardingModel.Type
 
@@ -91,6 +95,7 @@ export const OnboardingMessage = UiSchema.TaggedEnum({
 	FoundOnboardedUser: {},
 	ContinuedStep: { patch: DataPatch },
 	RequestedBackStep: {},
+	SuggestedWorkspace: { suggestion: Schema.NullOr(WorkspaceSuggestion) },
 	/** The `workspace` step made the user's workspace: the flow moves on with it. */
 	CreatedWorkspace: { workspace: CreatedWorkspace },
 	/** The answers kept across the import step's OAuth (`null`: none kept). */
@@ -111,6 +116,29 @@ export class ReadBrowserTimezone extends Command.Service<ReadBrowserTimezone>()(
 				}),
 			),
 		),
+	)
+}
+
+/**
+ * The company at the user's email domain (`organization.suggestion`), to start the workspace step
+ * from. It can take a while for a domain the server has not seen, so it is asked as the flow starts.
+ */
+export class SuggestWorkspace extends Command.Service<SuggestWorkspace>()(
+	"hazel/onboarding/SuggestWorkspace",
+	{ args: {}, success: OnboardingMessage },
+) {
+	static readonly layer = this.toLayer(
+		Effect.gen(function* () {
+			const rpc = yield* HazelRpc
+			return () =>
+				rpc("organization.suggestion", undefined).pipe(
+					Effect.map((suggestion) => OnboardingMessage.SuggestedWorkspace({ suggestion })),
+					// BOUNDARY: a suggestion is a convenience; any failure reads as none.
+					Effect.catchCause(() =>
+						Effect.succeed(OnboardingMessage.SuggestedWorkspace({ suggestion: null })),
+					),
+				)
+		}),
 	)
 }
 
@@ -145,7 +173,12 @@ export class StoreOnboardingAnswers extends Command.Service<StoreOnboardingAnswe
 
 interface MembershipRow {
 	readonly member: { readonly id: NonNullable<Membership["memberId"]>; readonly role: string }
-	readonly org: { readonly id: OrganizationId; readonly name: string; readonly slug?: string | null }
+	readonly org: {
+		readonly id: OrganizationId
+		readonly name: string
+		readonly slug?: string | null
+		readonly logoUrl?: string | null
+	}
 }
 
 /** The oldest membership decides the flow (today's `routes/_app/onboarding/index.tsx` query). */
@@ -173,6 +206,7 @@ const membershipStream = (userId: UserId): Stream.Stream<OnboardingMessage, neve
 									name: row.org.name,
 									slug: row.org.slug ?? null,
 									isOwner: row.member.role === "owner",
+									logoUrl: row.org.logoUrl ?? null,
 								},
 				})
 			},
@@ -207,6 +241,10 @@ const startWhenReady = (
 		data: restored ?? emptyData,
 	})
 }
+
+/** As the flow starts for a creator with no workspace: the one to suggest is looked up. */
+const commandsOnStart = (phase: OnboardingPhase) =>
+	phase._tag === "Running" && phase.flow.createsWorkspace ? [SuggestWorkspace.make({})] : []
 
 /** Before the flow runs, or while it still can: finishing it must not race a redirect. */
 const canRedirect = (phase: OnboardingPhase): boolean =>
@@ -282,7 +320,7 @@ const progress = (h: H, running: Running) => {
  * The step, drawn straight into the frame (its last row, the stage). Each step's root has its own
  * key, so a step entered is a new element and plays its enter motion.
  */
-const stepView = (h: H, running: Running) => {
+const stepView = (h: H, running: Running, suggestion: WorkspaceSuggestion | null) => {
 	const input: StepInput<OnboardingMessage> = {
 		flow: running.flow,
 		data: running.data,
@@ -291,6 +329,7 @@ const stepView = (h: H, running: Running) => {
 		nowMs: h.props.nowMs,
 		orgId: h.props.orgId,
 		shareHost: h.props.shareHost,
+		suggestion,
 		continued: (patch) => OnboardingMessage.ContinuedStep({ patch }),
 		back: OnboardingMessage.RequestedBackStep(),
 		createdWorkspace: (workspace) => OnboardingMessage.CreatedWorkspace({ workspace }),
@@ -310,34 +349,36 @@ const commandsFor = (orgId: OrganizationId | null, step: Step, data: OnboardingD
 export const OnboardingPageNoDeps = OnboardingDef.make({
 	// Back on the import step from a provider's OAuth: the answers given before it come back.
 	init: ($) =>
-		$.set({ phase: OnboardingPhase.Starting({ browserTimezone: null }), restored: null }).run(
+		$.set({
+			phase: OnboardingPhase.Starting({ browserTimezone: null }),
+			restored: null,
+			suggestion: null,
+		}).run(
 			ReadBrowserTimezone.make({}),
 			...($.props.urlStep === "import" ? [ReadOnboardingAnswers.make({})] : []),
 		),
 	update: {
-		CompletedReadBrowserTimezone: ($, { browserTimezone }) =>
-			$.model.phase._tag === "Starting"
-				? $.evolve({
-						phase: () =>
-							startWhenReady(
-								OnboardingPhase.Starting({ ...$.model.phase, browserTimezone }),
-								$.props.urlStep,
-								$.model.restored,
-							),
-					})
-				: $.model,
+		CompletedReadBrowserTimezone: ($, { browserTimezone }) => {
+			const { phase } = $.model
+			if (phase._tag !== "Starting") return $.model
+			const next = startWhenReady(
+				OnboardingPhase.Starting({ ...phase, browserTimezone }),
+				$.props.urlStep,
+				$.model.restored,
+			)
+			return $.evolve({ phase: () => next }).run(...commandsOnStart(next))
+		},
 		// A running flow keeps its user type; the membership itself stays current.
 		UpdatedMembership: ($, { membership }) => {
 			const { phase } = $.model
-			if (phase._tag === "Starting")
-				return $.evolve({
-					phase: () =>
-						startWhenReady(
-							OnboardingPhase.Starting({ ...phase, membership }),
-							$.props.urlStep,
-							$.model.restored,
-						),
-				})
+			if (phase._tag === "Starting") {
+				const next = startWhenReady(
+					OnboardingPhase.Starting({ ...phase, membership }),
+					$.props.urlStep,
+					$.model.restored,
+				)
+				return $.evolve({ phase: () => next }).run(...commandsOnStart(next))
+			}
 			if (phase._tag === "Leaving") return $.model
 			// The workspace made in this flow stays the flow's until its membership has synced.
 			const made = phase.flow.membership
@@ -384,6 +425,7 @@ export const OnboardingPageNoDeps = OnboardingDef.make({
 				phase: () => ({ ...enter(phase, step, "forward"), flow: { ...phase.flow, membership } }),
 			}).run(...commandsFor($.props.orgId, step, phase.data))
 		},
+		SuggestedWorkspace: ($, { suggestion }) => $.evolve({ suggestion: () => suggestion }),
 		RequestedBackStep: ($) => {
 			const { phase } = $.model
 			if (phase._tag !== "Running") return $.model
@@ -420,7 +462,12 @@ export const OnboardingPageNoDeps = OnboardingDef.make({
 	view: (h, model) =>
 		h.props.session.user === null || model.phase._tag !== "Running"
 			? waiting(h)
-			: frame(h, TAGLINES[model.phase.step], progress(h, model.phase), stepView(h, model.phase)),
+			: frame(
+					h,
+					TAGLINES[model.phase.step],
+					progress(h, model.phase),
+					stepView(h, model.phase, model.suggestion),
+				),
 })
 
 /**
@@ -433,6 +480,7 @@ export const OnboardingPage = OnboardingPageNoDeps.pipe(
 			ReadBrowserTimezone.layer,
 			ReadOnboardingAnswers.layer,
 			StoreOnboardingAnswers.layer,
+			SuggestWorkspace.layer,
 			chatMigrationBackendLayer,
 		).pipe(Layer.provideMerge(onboardingAnswersLayer)),
 	),

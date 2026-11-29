@@ -2,7 +2,12 @@ import { CurrentUser } from "@hazel/domain"
 import { UserId } from "@hazel/schema"
 import { ConfigProvider, Effect, Exit } from "effect"
 import { describe, expect, it } from "vitest"
-import { requireOrgCreationAllowed } from "./organizations"
+import {
+	FakeStatus,
+	makeFakeContextDev,
+	northwindBrand,
+} from "../../worker/objects/customers/enrichment/fixtures"
+import { requireOrgCreationAllowed, suggestWorkspaceFor } from "./organizations"
 
 const user = (email: string) =>
 	new CurrentUser.Schema({
@@ -54,5 +59,62 @@ describe("organization.create under ORG_CREATION", () => {
 
 	it("refuses everyone with `admins` and no admins listed", () => {
 		expect(Exit.isFailure(check({ ORG_CREATION: "admins" }, "admin@acme.com"))).toBe(true)
+	})
+})
+
+describe("the workspace suggested from an email's domain", () => {
+	const suggest = (
+		email: string,
+		fake = makeFakeContextDev(),
+		contextDev: ReturnType<typeof makeFakeContextDev>["contextDev"] = fake.contextDev,
+	) => Effect.runPromise(suggestWorkspaceFor(contextDev, email)).then((suggestion) => ({ suggestion, fake }))
+
+	const northwind = () => {
+		const fake = makeFakeContextDev()
+		fake.state.brands.set("northwind.dev", northwindBrand)
+		return fake
+	}
+
+	it("is the company at the domain: its name, logo and size, from one quick Brand lookup", async () => {
+		const { suggestion, fake } = await suggest("Ada@Northwind.dev", northwind())
+		expect(suggestion).toEqual({
+			domain: "northwind.dev",
+			name: "Northwind Labs",
+			logoUrl: "https://media.context.dev/northwind/icon.png",
+			employeeRange: "201-500",
+		})
+		// Only the domain is sent, on the short deadline, and no company search follows.
+		expect(fake.state.requests).toHaveLength(1)
+		expect(fake.state.requests[0]).toMatchObject({
+			path: "/brand/retrieve",
+			body: {
+				type: "by_domain",
+				domain: "northwind.dev",
+				timeoutOpts: { milliseconds: 20_000, behavior: "fail" },
+			},
+		})
+		expect(JSON.stringify(fake.state.requests[0]?.body)).not.toContain("Ada")
+	})
+
+	it("is nothing for a mail provider's address, and nothing is looked up", async () => {
+		const { suggestion, fake } = await suggest("ada@gmail.com")
+		expect(suggestion).toBeNull()
+		expect(fake.state.requests).toHaveLength(0)
+	})
+
+	it("is nothing when no company is known at the domain, or it has no name", async () => {
+		expect((await suggest("ada@unknown.example")).suggestion).toBeNull()
+		const nameless = makeFakeContextDev()
+		nameless.state.brands.set("northwind.dev", { brand: { ...northwindBrand.brand, title: " " } })
+		expect((await suggest("ada@northwind.dev", nameless)).suggestion).toBeNull()
+	})
+
+	it("is nothing, not a failure, when the lookup fails or is off", async () => {
+		const failing = makeFakeContextDev()
+		failing.state.brands.set("northwind.dev", new FakeStatus(500, "INTERNAL"))
+		expect((await suggest("ada@northwind.dev", failing)).suggestion).toBeNull()
+		const off = northwind()
+		expect((await suggest("ada@northwind.dev", off, off.disabled)).suggestion).toBeNull()
+		expect(off.state.requests).toHaveLength(0)
 	})
 })

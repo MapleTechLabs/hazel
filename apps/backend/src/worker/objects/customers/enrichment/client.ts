@@ -2,7 +2,9 @@
  * Company lookups against context.dev (https://docs.context.dev) with Hazel's own key
  * (`CONTEXT_DEV_API_KEY`; unset: enrichment is off). One lookup is a Brand retrieve by domain
  * (10 credits; a miss is free) and, when it found a company, a fast Company Search for what Brand
- * lacks (2 credits; empty pages are free), taken only when a result is the same domain.
+ * lacks (2 credits; empty pages are free), taken only when a result is the same domain. A `quick`
+ * lookup is for a person who is waiting (a signup's prefill): Brand alone, on a short deadline, with
+ * no retry in place.
  *
  * Failures (`EnrichmentLookupError`):
  * - A Brand 400 whose `error_code` says there is no company there (`NO_COMPANY`: no brand, or no
@@ -47,6 +49,12 @@ const BRAND_TIMEOUT_MS = 60_000
 /** A cached Brand profile up to this old will do (context.dev's own default: 3 months). */
 const MAX_CACHE_AGE_MS = 90 * 86_400_000
 const REQUESTS = { inlineRetries: 1, timeoutMs: 75_000 }
+/**
+ * A quick lookup's deadline. context.dev refuses less than 10 s for a domain it has not seen
+ * (`COLD_DOMAIN_TIMEOUT_TOO_LOW`); a domain it knows answers in well under a second.
+ */
+const QUICK_BRAND_TIMEOUT_MS = 20_000
+const QUICK_REQUESTS = { inlineRetries: 0, timeoutMs: 25_000 }
 
 type ContextDevPath = "/brand/retrieve" | "/company/search"
 
@@ -80,10 +88,13 @@ export interface CompanyLookup {
 export interface ContextDevApi {
 	/** False without a key: nothing is looked up, and refreshes are refused. */
 	readonly enabled: boolean
-	/** `fresh`: skip context.dev's cache (a person asked for a refresh). */
+	/**
+	 * `fresh`: skip context.dev's cache (a person asked for a refresh). `quick`: Brand alone on a
+	 * short deadline, for a person who is waiting.
+	 */
 	readonly lookup: (
 		domain: string,
-		options: { readonly fresh: boolean },
+		options: { readonly fresh: boolean; readonly quick?: boolean },
 	) => Effect.Effect<CompanyLookup, EnrichmentLookupError>
 }
 
@@ -121,16 +132,20 @@ export const makeContextDev = (
 		}
 	}
 	const post = makeProviderPost(CONTEXT_DEV, client, apiKey.value, REQUESTS)
+	const quickPost = makeProviderPost(CONTEXT_DEV, client, apiKey.value, QUICK_REQUESTS)
 
-	const brand = (domain: string, fresh: boolean) =>
-		post(
+	const brand = (domain: string, fresh: boolean, quick: boolean) =>
+		(quick ? quickPost : post)(
 			"/brand/retrieve",
 			{
 				type: "by_domain",
 				domain,
 				// Fresh: context.dev's cache skipped; else as old as the refresh interval.
 				maxAgeMs: fresh ? 0 : MAX_CACHE_AGE_MS,
-				timeoutOpts: { milliseconds: BRAND_TIMEOUT_MS, behavior: "fail" },
+				timeoutOpts: {
+					milliseconds: quick ? QUICK_BRAND_TIMEOUT_MS : BRAND_TIMEOUT_MS,
+					behavior: "fail",
+				},
 			},
 			BrandResponse,
 		).pipe(
@@ -167,18 +182,21 @@ export const makeContextDev = (
 		enabled: true,
 		lookup: Effect.fn("ContextDev.lookup")(function* (
 			domain: string,
-			options: { readonly fresh: boolean },
+			options: { readonly fresh: boolean; readonly quick?: boolean },
 		) {
 			const normal = normalizeDomain(domain)
+			const quick = options.quick === true
 			yield* Effect.annotateCurrentSpan({
 				"enrichment.domain": normal,
 				"enrichment.fresh": options.fresh,
+				"enrichment.quick": quick,
 			})
-			const found = yield* brand(normal, options.fresh)
+			const found = yield* brand(normal, options.fresh, quick)
 			const name = found.brand?.title?.trim() ?? ""
 			// The company Brand found may live at another domain than the one asked (a redirect).
 			const canonical = normalizeDomain(found.brand?.domain?.trim() || normal)
-			const extra = name === "" ? { result: null, credits: 0 } : yield* search(canonical, name)
+			const extra =
+				name === "" || quick ? { result: null, credits: 0 } : yield* search(canonical, name)
 			const profile = toCompanyProfile(normal, found.brand, extra.result)
 			const creditsUsed = found.credits + extra.credits
 			yield* Effect.annotateCurrentSpan({

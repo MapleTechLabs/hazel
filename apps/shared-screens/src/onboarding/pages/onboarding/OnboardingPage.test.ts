@@ -21,6 +21,7 @@ import {
 	ReadBrowserTimezone,
 	ReadOnboardingAnswers,
 	StoreOnboardingAnswers,
+	SuggestWorkspace,
 } from "./OnboardingPage"
 
 /** The flow shell: it picks the flow, draws the step, keeps the URL and the answers. */
@@ -111,9 +112,13 @@ describe("onboarding shell", () => {
 			organizationId: invitedTo.organizationId,
 			name: "Acme",
 			slug: "acme",
+			logoUrl: null,
 		}
 		const s = start("profileInfo")
 			.subscription(membershipKey, membership(null))
+			// As the flow starts, the company at their email's domain is looked up (none here).
+			.expectExact(SuggestWorkspace.make({}))
+			.resolve(SuggestWorkspace, OnboardingMessage.SuggestedWorkspace({ suggestion: null }))
 			.childEmit(ProfileForm, "profile", OnboardingStepEvents.Continued({ patch: {} }))
 			.expectExact(Navigate.make({ href: "/onboarding?step=workspace", replace: true }))
 			.resolve(Navigate, Component.noop)
@@ -137,6 +142,29 @@ describe("onboarding shell", () => {
 		// Back on the step, it shows what was made: a workspace is created once.
 		s.expect(heading("Your workspace is ready")).toExist()
 		expect(s.get(byProp("item", "title", "Acme")).props).toMatchObject({ subtitle: "hazel.sh/acme" })
+	})
+
+	test("a user with no workspace has the company at their email's domain looked up as the flow starts", () => {
+		start("workspace")
+			.subscription(membershipKey, membership(null))
+			.expectExact(SuggestWorkspace.make({}))
+			.resolve(
+				SuggestWorkspace,
+				OnboardingMessage.SuggestedWorkspace({
+					suggestion: {
+						domain: "northwind.dev",
+						name: "Northwind Labs",
+						logoUrl: null,
+						employeeRange: "11-50",
+					},
+				}),
+			)
+			.expectNone()
+	})
+
+	test("an invited user, or one who owns a workspace, is not looked up", () => {
+		start().subscription(membershipKey, membership(invitedTo)).expectNone()
+		start().subscription(membershipKey, membership(ownerOf)).expectNone()
 	})
 
 	test("a user who owns a workspace gets the creator flow without the workspace step", () => {

@@ -6,6 +6,8 @@
  * earlier answer.
  */
 import { UiSchema } from "@effect/ui"
+import type { EmployeeRange } from "@hazel/domain/customers"
+import type { WorkspaceSuggestion } from "@hazel/domain/rpc"
 import type { IconName } from "@hazel/ui/vocabulary/options"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
@@ -27,6 +29,18 @@ export const TEAM_SIZES: ReadonlyArray<Choice> = [
 	{ id: "xlarge", label: "201–1,000" },
 	{ id: "enterprise", label: "1,000+" },
 ]
+
+/** The team size a company's headcount suggests. */
+const SIZE_OF_RANGE = {
+	"1-10": "small",
+	"11-50": "medium",
+	"51-200": "large",
+	"201-500": "xlarge",
+	"501-1000": "xlarge",
+	"1001-5000": "enterprise",
+	"5001-10000": "enterprise",
+	"10001+": "enterprise",
+} as const satisfies Record<EmployeeRange, string>
 
 export const ROLES: ReadonlyArray<Choice> = [
 	{ id: "developer", label: "Engineering", icon: "code" },
@@ -69,7 +83,12 @@ export type ChoiceFormMessage = typeof ChoiceFormMessage.Type
 
 const ChoiceFormDef = Hazel.component({
 	name: "ChoiceForm",
-	props: Schema.Struct({ kind: ChoiceKind, initial: Schema.NullOr(Schema.String) }),
+	props: Schema.Struct({
+		kind: ChoiceKind,
+		initial: Schema.NullOr(Schema.String),
+		/** The domain `initial` was guessed from (the company's headcount); none when the user answered. */
+		guessedFrom: Schema.optionalKey(Schema.NullOr(Schema.String)),
+	}),
 	model: Schema.Struct({ selected: Schema.NullOr(Schema.String) }),
 	message: ChoiceFormMessage,
 	events: OnboardingStepEvents,
@@ -94,11 +113,19 @@ export const ChoiceForm = ChoiceFormDef.make({
 	},
 	view: (h, model) => {
 		const kind = KINDS[h.props.kind]
+		const guessedFrom = h.props.guessedFrom ?? null
 		return StepFrame(
 			h,
 			{
 				key: h.props.kind,
-				header: { title: kind.title, description: kind.description },
+				header: {
+					title: kind.title,
+					// A guess is said to be one while it is still the pick.
+					description:
+						guessedFrom !== null && model.selected === h.props.initial
+							? `We guessed from ${guessedFrom}. Change it if it's off.`
+							: kind.description,
+				},
 				navigation: {
 					onContinue: ChoiceFormMessage.PressedContinue(),
 					onBack: ChoiceFormMessage.PressedBack(),
@@ -124,12 +151,29 @@ export const ChoiceForm = ChoiceFormDef.make({
 	},
 })
 
+/**
+ * Where the team size starts: the earlier answer, else the size the company's headcount suggests
+ * (`guessedFrom` its domain, so the step can say it is a guess).
+ */
+export const teamSizeStart = (
+	answered: string | null,
+	suggestion: Pick<WorkspaceSuggestion, "domain" | "employeeRange"> | null,
+): { readonly initial: string | null; readonly guessedFrom: string | null } => {
+	const range = answered === null ? (suggestion?.employeeRange ?? null) : null
+	return range === null || suggestion === null
+		? { initial: answered, guessedFrom: null }
+		: { initial: SIZE_OF_RANGE[range], guessedFrom: suggestion.domain }
+}
+
 const choiceStep =
 	(kind: ChoiceKind) =>
-	<Msg>(h: Hazel.H<Msg>, { data, continued, back }: StepInput<Msg>) =>
+	<Msg>(h: Hazel.H<Msg>, { data, suggestion, continued, back }: StepInput<Msg>) =>
 		ChoiceForm(h, {
 			key: kind,
-			props: { kind, initial: kind === "teamSize" ? (data.useCases[0] ?? null) : data.role },
+			props:
+				kind === "teamSize"
+					? { kind, ...teamSizeStart(data.useCases[0] ?? null, suggestion) }
+					: { kind, initial: data.role },
 			onEmit: {
 				Continued: ({ patch }) => continued(patch),
 				RequestedBack: () => back,

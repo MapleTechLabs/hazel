@@ -7,6 +7,7 @@ import {
 import { ChannelMemberRepo, ChannelRepo, OrganizationMemberRepo, OrganizationRepo } from "@hazel/backend-core"
 import { Database, SQLite, schema } from "@hazel/db"
 import { CurrentUser, InternalServerError, UnauthorizedError, withRemapDbErrors } from "@hazel/domain"
+import { normalizeDomain } from "@hazel/domain/customers"
 import {
 	AlreadyMemberError,
 	OrganizationNotFoundError,
@@ -15,13 +16,16 @@ import {
 	OrganizationSlugAlreadyExistsError,
 	PublicInviteDisabledError,
 	PublicOrganizationInfo,
+	type WorkspaceSuggestion,
 } from "@hazel/domain/rpc"
 import { OrganizationId } from "@hazel/schema"
-import { Effect, Match, Option } from "effect"
+import { Effect, Layer, Match, Option } from "effect"
 import { generateTransactionId } from "../../lib/create-transactionId"
 import { currentObject } from "../../lib/current-object"
 import { OrganizationPolicy } from "../../policies/organization-policy"
 import { Directory } from "../../services/directory"
+import { checkWorkspaceSuggestionRateLimit } from "../../services/rate-limit-helpers"
+import { ContextDev, type ContextDevApi } from "../../worker/objects/customers/enrichment/client"
 import { forwardRpc } from "../../worker/objects/forward"
 import { orgTarget } from "../../worker/objects/kinds"
 import { publishOrgChannelsRemoval, syncMemberAccess } from "../../worker/objects/org/channel-access"
@@ -82,6 +86,37 @@ export const requireOrgCreationAllowed = Effect.gen(function* () {
 	})
 })
 
+/**
+ * The workspace to suggest to whoever signed in as `email`: the company context.dev knows at the
+ * address's domain. Only the domain leaves Hazel, never the address. `null` (nothing to suggest)
+ * when the domain is a mail provider's or not a hostname, context.dev knows no company with a name
+ * there, or the lookup is off or fails: a suggestion is a convenience, and onboarding goes on
+ * without it.
+ */
+export const suggestWorkspaceFor = Effect.fn("Organization.suggestWorkspaceFor")(function* (
+	contextDev: ContextDevApi,
+	email: string,
+) {
+	const domain = normalizeDomain(email.slice(email.lastIndexOf("@") + 1))
+	if (!contextDev.enabled || domain === null) return null
+	const found = yield* contextDev.lookup(domain, { fresh: false, quick: true }).pipe(
+		Effect.catchTag("EnrichmentLookupError", (error) =>
+			Effect.logInfo("[organization] no workspace suggestion: the lookup failed", {
+				reason: error.reason,
+			}).pipe(Effect.as(null)),
+		),
+	)
+	const profile = found?.profile ?? null
+	if (profile === null || profile.name === null) return null
+	const suggestion: WorkspaceSuggestion = {
+		domain: profile.domain,
+		name: profile.name,
+		logoUrl: profile.logoUrl,
+		employeeRange: profile.employeeRange,
+	}
+	return suggestion
+})
+
 /** The object's own organization id; `None` on the directory path. */
 const objectOrganizationId = Effect.map(currentObject, (object) =>
 	Option.isSome(object) && object.value.kind === "org"
@@ -111,6 +146,7 @@ export const OrganizationRpcLive = OrganizationRpcs.toLayer(
 		const channelRepo = yield* ChannelRepo
 		const channelMemberRepo = yield* ChannelMemberRepo
 		const organizationMemberRepo = yield* OrganizationMemberRepo
+		const contextDev = yield* ContextDev
 
 		/** `slug` belongs to another live organization than `self`. */
 		const requireFreeSlug = (slug: string | null | undefined, self?: OrganizationId) =>
@@ -215,6 +251,16 @@ export const OrganizationRpcLive = OrganizationRpcs.toLayer(
 						}),
 					)
 				}).pipe(withRemapDbErrors("Organization", "create")),
+
+			"organization.suggestion": Effect.fn("Organization.suggestion")(function* () {
+				const currentUser = yield* CurrentUser.Context
+				// Each lookup that finds a company costs credits: past the limit there is no suggestion.
+				const allowed = yield* checkWorkspaceSuggestionRateLimit(currentUser.id).pipe(
+					Effect.as(true),
+					Effect.catchTag("RateLimitExceededError", () => Effect.succeed(false)),
+				)
+				return allowed ? yield* suggestWorkspaceFor(contextDev, currentUser.email) : null
+			}),
 
 			"organization.update": ({ id, ...payload }) =>
 				update(id, { id, ...payload }, requireFreeSlug(payload.slug, id)).pipe(
@@ -325,4 +371,4 @@ export const OrganizationRpcLive = OrganizationRpcs.toLayer(
 				}).pipe(withRemapDbErrors("Organization", "update")),
 		}
 	}),
-)
+).pipe(Layer.provide(ContextDev.layer))
