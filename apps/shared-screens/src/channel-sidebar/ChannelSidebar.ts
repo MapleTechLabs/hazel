@@ -434,8 +434,15 @@ export const ChannelSidebar = Hazel.component({
 		)
 		const customerOf = new Map(model.customers.map((row) => [row.channelId as string, row]))
 		const syncedOf = new Map(model.synced.map((row) => [row.channelId as string, row.provider]))
-		const threadsOf = listedThreads(model.threads, model.activeChannelId, now, unreadIds)
 		const callsIn = callsOf(model.voice, h.props.userId)
+		// A thread with a call in it is listed, however old, so the call shows.
+		const threadsOf = listedThreads(
+			model.threads,
+			model.activeChannelId,
+			now,
+			unreadIds,
+			new Set(callsIn.keys()),
+		)
 		const presenceOfUser = new Map(model.presence.map((row) => [row.userId as string, row]))
 		const canDelete = canManageChannels(model.role)
 		const hrefOf = (id: ChannelId) => `/${orgSlug}/chat/${id}`

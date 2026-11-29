@@ -215,6 +215,12 @@ describe("sidebar rules", () => {
 			listed.get(general)?.map((t) => t.name),
 			["t1", "t3", "t4"],
 		)
+		// An old thread with a call in it is listed too, so its call shows.
+		const withCall = listedThreads(threads, null, now, new Set(), new Set([threads[1]!.id]))
+		assert.deepStrictEqual(
+			withCall.get(general)?.map((t) => t.name),
+			["t1", "t2", "t3"],
+		)
 	})
 
 	it("unread: a timed mute still ahead hides it", () => {

@@ -3,7 +3,8 @@
  * it is in and counts its people. The host that runs calls says so (`VoicePresence`); a host
  * without calls provides nothing, and a page then shows no call.
  *
- * Only the user's own call is known here: who else is in a channel's call is not synced yet.
+ * Only the user's own call is known here. Who else is in a channel's call is synced separately
+ * (`voice_participants`), and the sidebar reads it (`channel-sidebar`).
  */
 import { VoiceProvider } from "@hazel/domain/rpc"
 import { ChannelId } from "@hazel/schema"

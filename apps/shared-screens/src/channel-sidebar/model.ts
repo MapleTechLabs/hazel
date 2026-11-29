@@ -311,12 +311,16 @@ export const inheritedLevelOf = (
 const RECENT_THREAD_MS = 7 * 24 * 60 * 60 * 1000
 const HOUR_MS = 60 * 60 * 1000
 
-/** Listed threads: recent (by the hour), unread, or the one the route shows (`threadsByParentOf`). */
+/**
+ * Listed threads: recent (by the hour), unread, in a voice call (`inCall`, so its call shows), or the
+ * one the route shows (`threadsByParentOf`).
+ */
 export const listedThreads = (
 	threads: ReadonlyArray<Thread>,
 	activeChannelId: ChannelId | null,
 	nowMs: number,
 	unread: ReadonlySet<string>,
+	inCall: ReadonlySet<string> = new Set(),
 ): ReadonlyMap<string, ReadonlyArray<Thread>> => {
 	const cutoffMs = Math.floor(nowMs / HOUR_MS) * HOUR_MS - RECENT_THREAD_MS
 	const result = new Map<string, Array<Thread>>()
@@ -325,6 +329,7 @@ export const listedThreads = (
 			thread.id === activeChannelId ||
 			thread.notificationCount > 0 ||
 			unread.has(thread.id) ||
+			inCall.has(thread.id) ||
 			thread.createdAtMs >= cutoffMs
 		if (!isListed) continue
 		const siblings = result.get(thread.parentChannelId)
