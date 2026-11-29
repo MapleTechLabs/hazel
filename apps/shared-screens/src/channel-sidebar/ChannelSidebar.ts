@@ -528,7 +528,9 @@ export const ChannelSidebar = Hazel.component({
 				.label(call.description)
 				.children(
 					h.item
-						.title(call.title)
+						// It says it is a call in its own name, not only in its icon and tooltip, so a screen
+						// reader hears it whether or not there is a "Join" for the tooltip to sit on.
+						.title(`${call.title} · in a call`)
 						.leading(h.icon.name("volume").tint("green"))
 						.nested(nesting)
 						.trailing(

@@ -118,8 +118,8 @@ describe("a call in the sidebar", () => {
 
 	test("one person: a row under the channel with a live mark, their name and face, and Join", () => {
 		const s = scene({ entries: [entry(general, "general")], voice: [grace] })
-		expect(titlesOf(s)).toEqual(["Browse channels", "Members", "general", "Grace"])
-		const row = item("Grace")
+		expect(titlesOf(s)).toEqual(["Browse channels", "Members", "general", "Grace · in a call"])
+		const row = item("Grace · in a call")
 		// Under its channel like a thread, and it opens the channel like the row above it.
 		expect(s.get(row).props).toMatchObject({ nested: "last", href: `/hazel/chat/${general}` })
 		expect(s.get(inside(row, "hz:icon")).props).toMatchObject({ name: "volume", tint: "green" })
@@ -139,7 +139,7 @@ describe("a call in the sidebar", () => {
 			entries: [entry(general, "general")],
 			voice: [grace, alan, margaret, dennis, self],
 		})
-		const row = item("You, Grace, Alan, Margaret, Dennis")
+		const row = item("You, Grace, Alan, Margaret, Dennis · in a call")
 		expect(s.all(inside(row, "hz:avatar")).map((node) => node.props?.["name"])).toEqual(
 			["Ada Hopper", "Grace Hopper", "Alan Hopper"].slice(0, MAX_CALL_FACES),
 		)
@@ -148,7 +148,7 @@ describe("a call in the sidebar", () => {
 
 	test("Join enters the channel's call", () => {
 		const s = scene({ entries: [entry(general, "general")], voice: [grace] })
-		s.fire(joinButton(item("Grace")), "press").expectExact(
+		s.fire(joinButton(item("Grace · in a call")), "press").expectExact(
 			JoinVoice.make({ channelId: general, name: "general" }),
 		)
 		s.resolve(JoinVoice, Component.noop)
@@ -162,7 +162,7 @@ describe("a call in the sidebar", () => {
 			voice: [self, grace],
 			ownCallChannelId: general,
 		})
-		s.expect(joinButton(item("You, Grace"))).toBeAbsent()
+		s.expect(joinButton(item("You, Grace · in a call"))).toBeAbsent()
 	})
 
 	test("listed in a call this page is not in (a reload left it): it can be joined again", () => {
@@ -171,15 +171,15 @@ describe("a call in the sidebar", () => {
 			voice: [self, grace],
 			ownCallChannelId: null,
 		})
-		s.fire(joinButton(item("You, Grace")), "press").expectExact(
+		s.fire(joinButton(item("You, Grace · in a call")), "press").expectExact(
 			JoinVoice.make({ channelId: general, name: "general" }),
 		)
 	})
 
 	test("a phone shows the call and opens the channel: its hosts do not call yet", () => {
 		const s = scene({ entries: [entry(general, "general")], voice: [grace] }, { ...props, chrome: true })
-		s.expect(item("Grace")).toExist()
-		s.expect(joinButton(item("Grace"))).toBeAbsent()
+		s.expect(item("Grace · in a call")).toExist()
+		s.expect(joinButton(item("Grace · in a call"))).toBeAbsent()
 	})
 
 	test("a call in another channel than this page's can be joined", () => {
@@ -188,8 +188,8 @@ describe("a call in the sidebar", () => {
 			voice: [grace, occupant(3, "Alan", { channelId: design })],
 			ownCallChannelId: design,
 		})
-		s.expect(joinButton(item("Alan"))).toBeAbsent()
-		s.expect(joinButton(item("Grace"))).toExist()
+		s.expect(joinButton(item("Alan · in a call"))).toBeAbsent()
+		s.expect(joinButton(item("Grace · in a call"))).toExist()
 	})
 
 	test("the call sits above the channel's threads, and a thread's own call is a mark on its row", () => {
@@ -207,9 +207,9 @@ describe("a call in the sidebar", () => {
 			threads,
 			voice: [grace, occupant(3, "Alan", { channelId: thread })],
 		})
-		expect(titlesOf(s).slice(2)).toEqual(["general", "Grace", "launch plan"])
+		expect(titlesOf(s).slice(2)).toEqual(["general", "Grace · in a call", "launch plan"])
 		// The call row is no longer the last of the channel's nested rows.
-		expect(s.get(item("Grace")).props?.["nested"]).toBe("middle")
+		expect(s.get(item("Grace · in a call")).props?.["nested"]).toBe("middle")
 		expect(s.get(inside(item("launch plan"), "hz:icon")).props).toMatchObject({
 			name: "volume",
 			tint: "green",
@@ -225,14 +225,14 @@ describe("a call in the sidebar", () => {
 			},
 			voice: [occupant(2, "Grace", { channelId: dm })],
 		})
-		expect(titlesOf(s).slice(2)).toEqual(["Grace Hopper", "Grace"])
-		s.fire(joinButton(item("Grace")), "press").expectExact(
+		expect(titlesOf(s).slice(2)).toEqual(["Grace Hopper", "Grace · in a call"])
+		s.fire(joinButton(item("Grace · in a call")), "press").expectExact(
 			JoinVoice.make({ channelId: dm, name: "Grace Hopper" }),
 		)
 	})
 
 	test("a folded section hides its channels' calls with them", () => {
 		const s = scene({ entries: [entry(general, "general")], voice: [grace], collapsed: ["default"] })
-		s.expect(item("Grace")).toBeAbsent()
+		s.expect(item("Grace · in a call")).toBeAbsent()
 	})
 })
