@@ -20,6 +20,10 @@ extension EnvironmentValues {
     @Entry var hzStackRoot: Bool = false
     /// Inside a `screen` whose `content` is `fill`: content runs edge to edge, without its margins.
     @Entry var hzScreenFills: Bool = false
+    /// Set on a composer that floats over its chat (a filled screen's last child): it draws as Liquid Glass.
+    @Entry var hzFloatingComposer: Bool = false
+    /// The height floating over a chat list's bottom edge (the composer): its newest row clears it.
+    @Entry var hzListBottomInset: CGFloat = 0
     /// Set on a collapsible section's header actions: today's round, muted "+" (`sectionPlusButton`).
     @Entry var hzRoundAction: Bool = false
     /// Set on every section header action: its icon takes the action recipe's size.

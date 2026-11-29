@@ -71,6 +71,7 @@ private struct ChatList: UIViewRepresentable {
     let node: Node
     @Environment(\.colorScheme) private var scheme
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.hzListBottomInset) private var bottomInset
 
     func makeCoordinator() -> ListBridge { ListBridge(tree: tree, node: node) }
 
@@ -83,6 +84,7 @@ private struct ChatList: UIViewRepresentable {
     func updateUIView(_ view: MessageListView, context: Context) {
         view.dark = scheme == .dark
         view.sizeClass = HazelTheme.SizeClass(sizeClass)
+        view.bottomInset = bottomInset
         context.coordinator.apply(props: node.props)
     }
 
