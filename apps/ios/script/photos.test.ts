@@ -189,6 +189,20 @@ describe("photos", () => {
 		expect(log.at(-1)).toBe("release late")
 	})
 
+	it("a new pick lets go of an abandoned one", async () => {
+		await run(
+			Effect.gen(function* () {
+				const uploads = yield* ImageUploads
+				next = image("first", "image/png")
+				yield* uploads.pick("avatar")
+				next = image("second", "image/png")
+				yield* uploads.pick("avatar")
+			}),
+		)
+		expect(log).toContain("release first")
+		expect(log).not.toContain("release second")
+	})
+
 	it("a failed PUT is a storage failure", async () => {
 		next = image("logo", "image/png")
 		putStatus = 500

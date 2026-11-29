@@ -229,6 +229,17 @@ const store = (
 // crop replaces it. `ImageUploads` and `AvatarCropper` share them.
 const picked = new Map<string, NativeImage>()
 
+/**
+ * Lets go of every held pick: a new pick supersedes them. The phone shows one page at a time, so a
+ * pick still held then was abandoned (a logo picked, then cancelled or picked again), and
+ * `ImageUploads` gives its callers nothing to release one with.
+ */
+const releaseAbandoned = Effect.suspend(() => {
+	const handles = [...picked.keys()]
+	picked.clear()
+	return Effect.forEach(handles, releaseNative, { discard: true })
+})
+
 const pickedOf = (image: NativeImage): PickedImage => ({
 	id: image.handle,
 	name: image.name,
@@ -250,11 +261,17 @@ export const imageUploadsLayer: Layer.Layer<ImageUploads, never, HazelApiClient>
 							null,
 						),
 					),
-					Effect.map((image) => {
-						if (image === null) return null
-						picked.set(image.handle, image)
-						return pickedOf(image)
-					}),
+					Effect.flatMap((image) =>
+						image === null
+							? Effect.succeed(null)
+							: Effect.andThen(
+									releaseAbandoned,
+									Effect.sync(() => {
+										picked.set(image.handle, image)
+										return pickedOf(image)
+									}),
+								),
+					),
 				),
 			upload: (target, handle) =>
 				Effect.suspend(() => {
