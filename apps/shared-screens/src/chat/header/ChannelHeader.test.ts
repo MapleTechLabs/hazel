@@ -296,9 +296,9 @@ describe("the header's voice call", () => {
 	})
 
 	test("the button follows the call: connecting, alone, back after a drop", () => {
-		expect(liveCallLabel(inCall({ phase: "Joining", people: 0 }))).toBe("Connecting…")
+		expect(liveCallLabel(inCall({ phase: "Joining", people: 0 }))).toBe("Connecting call…")
 		expect(liveCallLabel(inCall({ people: 1 }))).toBe("In call")
-		expect(liveCallLabel(inCall({ phase: "Reconnecting" }))).toBe("Reconnecting…")
+		expect(liveCallLabel(inCall({ phase: "Reconnecting" }))).toBe("Reconnecting call…")
 	})
 
 	test("a call in another channel leaves the button as it was, and its hint says what starting one does", () => {

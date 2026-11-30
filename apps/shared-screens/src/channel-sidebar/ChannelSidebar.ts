@@ -575,7 +575,8 @@ export const ChannelSidebar = Hazel.component({
 				return (
 					h.item
 						.key(`thread:${thread.id}`)
-						.title(thread.name)
+						// A call in it is said in its name too: the mark below is hidden from screen readers.
+						.title(callsIn.has(thread.id) ? `${thread.name} · in a call` : thread.name)
 						.nested(index === threads.length - 1 ? "last" : "middle")
 						// A thread nests no further: a call in it is a mark on its row.
 						.trailing(callsIn.has(thread.id) ? h.icon.name("volume").tint("green") : null)

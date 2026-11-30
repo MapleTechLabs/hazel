@@ -207,14 +207,14 @@ describe("a call in the sidebar", () => {
 			threads,
 			voice: [grace, occupant(3, "Alan", { channelId: thread })],
 		})
-		expect(titlesOf(s).slice(2)).toEqual(["general", "Grace · in a call", "launch plan"])
+		expect(titlesOf(s).slice(2)).toEqual(["general", "Grace · in a call", "launch plan · in a call"])
 		// The call row is no longer the last of the channel's nested rows.
 		expect(s.get(item("Grace · in a call")).props?.["nested"]).toBe("middle")
-		expect(s.get(inside(item("launch plan"), "hz:icon")).props).toMatchObject({
+		expect(s.get(inside(item("launch plan · in a call"), "hz:icon")).props).toMatchObject({
 			name: "volume",
 			tint: "green",
 		})
-		s.expect(inside(item("launch plan"), "hz:avatarStack")).toBeAbsent()
+		s.expect(inside(item("launch plan · in a call"), "hz:avatarStack")).toBeAbsent()
 	})
 
 	test("a DM's call is under its row, named for the person when joined", () => {

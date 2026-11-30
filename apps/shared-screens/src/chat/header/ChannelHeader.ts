@@ -207,8 +207,9 @@ export const startCallHint = (elsewhere: VoiceCallGlance | null): string =>
 /** The header's word for the call the user is in here: its state, then how many are in it. */
 export const liveCallLabel = (call: VoiceCallGlance): string =>
 	Match.value(call.phase).pipe(
-		Match.when("Joining", () => "Connecting…"),
-		Match.when("Reconnecting", () => "Reconnecting…"),
+		// It names the call: on a phone this is the whole name of an icon-only button.
+		Match.when("Joining", () => "Connecting call…"),
+		Match.when("Reconnecting", () => "Reconnecting call…"),
 		// Alone there is nobody to count.
 		Match.when("Connected", () => (call.people > 1 ? `In call · ${call.people}` : "In call")),
 		Match.exhaustive,

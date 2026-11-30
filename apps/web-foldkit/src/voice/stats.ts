@@ -132,13 +132,18 @@ const round = (value: number, digits: number) => {
 	return Math.round(value * scale) / scale
 }
 
-const streamsOf = (entries: ReadonlyArray<StatsEntry>, bytesField: string): Streams =>
+/** Each stream's counters: inbound ones count bytes and packets received, outbound ones sent. */
+const streamsOf = (
+	entries: ReadonlyArray<StatsEntry>,
+	bytesField: "bytesReceived" | "bytesSent",
+	packetsField: "packetsReceived" | "packetsSent",
+): Streams =>
 	Object.fromEntries(
 		entries.map((entry, index) => [
 			textOf(entry, "id") ?? String(index),
 			{
 				bytes: numberOf(entry, bytesField) ?? 0,
-				packets: numberOf(entry, "packetsReceived") ?? 0,
+				packets: numberOf(entry, packetsField) ?? 0,
 				lost: numberOf(entry, "packetsLost") ?? 0,
 			},
 		]),
@@ -193,8 +198,8 @@ export const summarize = (
 
 	const totals: StatsTotals = {
 		atMs: nowMs,
-		outbound: streamsOf(outbound, "bytesSent"),
-		inbound: streamsOf(inbound, "bytesReceived"),
+		outbound: streamsOf(outbound, "bytesSent", "packetsSent"),
+		inbound: streamsOf(inbound, "bytesReceived", "packetsReceived"),
 	}
 	const elapsedMs = previous === null ? 0 : nowMs - previous.atMs
 	const sent = since(totals.outbound, previous?.outbound)

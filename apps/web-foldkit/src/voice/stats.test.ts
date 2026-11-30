@@ -50,12 +50,13 @@ const opus: StatsEntry = {
 	channels: 2,
 	sdpFmtpLine: "minptime=10;useinbandfec=1",
 }
-const outbound = (bytesSent: number): StatsEntry => ({
+const outbound = (bytesSent: number, packetsSent?: number): StatsEntry => ({
 	type: "outbound-rtp",
 	id: "O1",
 	kind: "audio",
 	codecId: "C1",
 	bytesSent,
+	...(packetsSent === undefined ? {} : { packetsSent }),
 })
 const inbound = (
 	id: string,
@@ -256,6 +257,18 @@ describe("summarize", () => {
 			codec: null,
 			route: null,
 		})
+	})
+})
+
+describe("what is sent", () => {
+	test("a stream replaced under its id (its packets sent start over) leaves no rate to measure", () => {
+		const first = summarize([outbound(10_000, 500)], null, 0)
+		// More bytes, but fewer packets: not the same stream counting on.
+		const replaced = summarize([outbound(12_000, 20)], first.totals, 2000)
+		expect(replaced.stats.bitrateOutKbps).toBeNull()
+		// The same stream counting on measures as before.
+		const going = summarize([outbound(12_000, 600)], first.totals, 2000)
+		expect(going.stats.bitrateOutKbps).toBe(8)
 	})
 })
 
