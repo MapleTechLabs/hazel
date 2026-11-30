@@ -3,19 +3,22 @@ import UIKit
 
 /// A picture from a `src`: `data:` URLs decode at once (SVG through `SVGView`, others through UIKit),
 /// a `file://` URL (an image the app holds, `NativeImages.swift`) decodes from disk, anything else
-/// loads with `AsyncImage`. Fills its frame and crops (the web's `object-fit: cover`).
+/// loads with `AsyncImage`. Fills its frame and crops (the web's `object-fit: cover`), or with `fit`
+/// fits inside it whole (`object-fit: contain`: a custom emoji on its tile).
 struct Picture: View {
     let src: String
+    var fit = false
 
     var body: some View {
+        let mode: ContentMode = fit ? .fit : .fill
         switch Self.decode(src) {
         case let .svg(image):
-            SVGView(image: image, fill: true)
+            SVGView(image: image, fill: !fit)
         case let .bitmap(image):
-            Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
+            Color.clear.overlay { Image(uiImage: image).resizable().aspectRatio(contentMode: mode) }.clipped()
         case .remote:
             AsyncImage(url: URL(string: src)) { phase in
-                if let image = phase.image { image.resizable().scaledToFill() } else { Color.clear }
+                if let image = phase.image { image.resizable().aspectRatio(contentMode: mode) } else { Color.clear }
             }
             .clipped()
         }

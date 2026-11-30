@@ -270,9 +270,10 @@ const css = `
 	[data-hz=grid][data-columns="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 	[data-hz=grid][data-columns=aside] { grid-template-columns: minmax(0, 1fr); }
 }
-/* \`compact\` \`2\`: two columns below the regular size class, where \`columns\` does not apply. */
+/* \`compact\` \`2\` or \`4\`: that many columns below the regular size class, where \`columns\` does not apply. */
 @media (width < 48rem) {
 	[data-hz=grid][data-compact="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	[data-hz=grid][data-compact="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 /* \`aside\`: the main column and a 20rem side column from \`lg\`, the side column at its content's height. */
 @media (width >= 64rem) {

@@ -1,0 +1,20 @@
+{
+	"about": "Size `fill`: a square as wide as its container, the picture 40pt and whole; with `press` a button named by `label` (a custom emoji in a phone's grid, `grid/emoji-tiles`).",
+	"root": {
+		"tag": "iconTile",
+		"props": {
+			"tone": "mark",
+			"size": "fill",
+			"image": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23f5b301'/%3E%3Ccircle cx='5.5' cy='6.5' r='1' fill='%23332'/%3E%3Ccircle cx='10.5' cy='6.5' r='1' fill='%23332'/%3E%3Cpath d='M5 10q3 3 6 0' stroke='%23332' fill='none'/%3E%3C/svg%3E",
+			"label": ":grin:"
+		},
+		"events": ["press"]
+	},
+	"frame": "sidebar",
+	"aria": [
+		{
+			"role": "button",
+			"name": ":grin:"
+		}
+	]
+}

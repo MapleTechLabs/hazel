@@ -58,6 +58,12 @@ private final class Reader: NSObject, XMLParserDelegate {
                 attributes a: [String: String] = [:]) {
         var shape = inherited(stack.last ?? SVGImage.Shape(), a)
         let n = { (key: String) in CGFloat(Double(a[key] ?? "") ?? 0) }
+        // A length in percent of the viewport's width or height (`<rect width="100%">`), as a browser's.
+        let box = viewBox ?? .zero
+        let length = { (key: String, side: CGFloat) -> CGFloat in
+            guard let text = a[key], text.hasSuffix("%"), let percent = Double(text.dropLast()) else { return n(key) }
+            return side * CGFloat(percent) / 100
+        }
         switch name {
         case "svg":
             let numbers = PathData.numbers(a["viewBox"] ?? "")
@@ -75,7 +81,8 @@ private final class Reader: NSObject, XMLParserDelegate {
             shapes.append(shape)
         case "rect":
             // A rect without a width or height draws nothing, as in a browser.
-            let rect = CGRect(x: n("x"), y: n("y"), width: n("width"), height: n("height"))
+            let rect = CGRect(x: length("x", box.width), y: length("y", box.height),
+                              width: length("width", box.width), height: length("height", box.height))
             if rect.width > 0, rect.height > 0 {
                 let rx = n("rx")
                 shape.path = Path(roundedRect: rect, cornerRadius: rx)

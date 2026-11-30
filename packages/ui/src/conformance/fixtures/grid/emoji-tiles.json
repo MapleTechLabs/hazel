@@ -1,0 +1,163 @@
+{
+	"about": "`compact` `4` with `iconTile` size `fill`: a phone's grid of custom emojis, each square as wide as its column and a button named by its `label`, the add tile first.",
+	"root": {
+		"tag": "grid",
+		"props": {
+			"columns": "4",
+			"compact": "4",
+			"density": "compact"
+		},
+		"children": [
+			{
+				"tag": "stack",
+				"props": {
+					"density": "snug",
+					"align": "center"
+				},
+				"children": [
+					{
+						"tag": "iconTile",
+						"props": {
+							"name": "plus",
+							"tone": "accent",
+							"size": "fill",
+							"label": "Add emoji"
+						},
+						"events": ["press"]
+					},
+					{
+						"tag": "text",
+						"props": {
+							"role": "caption",
+							"tone": "muted"
+						},
+						"children": ["Add"]
+					}
+				]
+			},
+			{
+				"tag": "stack",
+				"props": {
+					"density": "snug",
+					"align": "center"
+				},
+				"children": [
+					{
+						"tag": "iconTile",
+						"props": {
+							"tone": "mark",
+							"size": "fill",
+							"image": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23f5b301'/%3E%3Ccircle cx='5.5' cy='6.5' r='1' fill='%23332'/%3E%3Ccircle cx='10.5' cy='6.5' r='1' fill='%23332'/%3E%3Cpath d='M5 10q3 3 6 0' stroke='%23332' fill='none'/%3E%3C/svg%3E",
+							"label": ":grin:"
+						},
+						"events": ["press"]
+					},
+					{
+						"tag": "text",
+						"props": {
+							"role": "caption",
+							"tone": "muted",
+							"truncate": true
+						},
+						"children": ["grin"]
+					}
+				]
+			},
+			{
+				"tag": "stack",
+				"props": {
+					"density": "snug",
+					"align": "center"
+				},
+				"children": [
+					{
+						"tag": "iconTile",
+						"props": {
+							"tone": "mark",
+							"size": "fill",
+							"image": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='2' width='12' height='12' rx='3' fill='%237f56d9'/%3E%3C/svg%3E",
+							"label": ":party_parrot_with_a_long_name:"
+						},
+						"events": ["press"]
+					},
+					{
+						"tag": "text",
+						"props": {
+							"role": "caption",
+							"tone": "muted",
+							"truncate": true
+						},
+						"children": ["party_parrot_with_a_long_name"]
+					}
+				]
+			},
+			{
+				"tag": "stack",
+				"props": {
+					"density": "snug",
+					"align": "center"
+				},
+				"children": [
+					{
+						"tag": "iconTile",
+						"props": {
+							"tone": "mark",
+							"size": "fill",
+							"image": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23f5b301'/%3E%3Ccircle cx='5.5' cy='6.5' r='1' fill='%23332'/%3E%3Ccircle cx='10.5' cy='6.5' r='1' fill='%23332'/%3E%3Cpath d='M5 10q3 3 6 0' stroke='%23332' fill='none'/%3E%3C/svg%3E",
+							"label": ":lgtm:"
+						},
+						"events": ["press"]
+					},
+					{
+						"tag": "text",
+						"props": {
+							"role": "caption",
+							"tone": "muted",
+							"truncate": true
+						},
+						"children": ["lgtm"]
+					}
+				]
+			},
+			{
+				"tag": "stack",
+				"props": {
+					"density": "snug",
+					"align": "center"
+				},
+				"children": [
+					{
+						"tag": "iconTile",
+						"props": {
+							"tone": "mark",
+							"size": "fill",
+							"image": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='2' width='12' height='12' rx='3' fill='%237f56d9'/%3E%3C/svg%3E",
+							"label": ":shipit:"
+						},
+						"events": ["press"]
+					},
+					{
+						"tag": "text",
+						"props": {
+							"role": "caption",
+							"tone": "muted",
+							"truncate": true
+						},
+						"children": ["shipit"]
+					}
+				]
+			}
+		]
+	},
+	"frame": "screen",
+	"aria": [
+		{
+			"role": "button",
+			"name": "Add emoji"
+		},
+		{
+			"role": "button",
+			"name": ":grin:"
+		}
+	]
+}

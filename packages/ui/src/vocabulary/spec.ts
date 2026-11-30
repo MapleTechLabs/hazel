@@ -160,7 +160,7 @@ export const tags = {
 		props: {
 			columns: option(O.GridColumns, "auto"),
 			density: option(O.StackDensity, "regular"),
-			// The columns on the compact size class (`2`: a call's participant tiles on a phone).
+			// The columns on the compact size class (`2`: a call's participant tiles on a phone; `4`: custom emojis).
 			compact: option(O.GridCompactColumns, "1"),
 		},
 	}),
@@ -332,7 +332,8 @@ export const tags = {
 		// `pair`: a group DM's two avatars, offset diagonally in one avatar's box (`dm-group-avatar`).
 		props: { overflow: count, layout: option(O.AvatarStackLayout, "row") },
 	}),
-	// The kit's `iconTile` (size `md`, 40pt): a glyph on a tinted square leading a row.
+	// The kit's `iconTile` (size `md`, 40pt): a glyph on a tinted square leading a row, or with size
+	// `fill` a pressable grid cell.
 	iconTile: tag({
 		group: "content",
 		web: "A1",
@@ -344,7 +345,11 @@ export const tags = {
 			tone: option(O.IconTileTone, "neutral"),
 			image: text,
 			size: option(O.IconTileSize, "regular"),
+			// With `press` the tile is a button named by `label` (a grid of custom emojis); without,
+			// decoration hidden from assistive technology.
+			label: text,
 		},
+		events: { press: none },
 	}),
 	// A channel's icon with its marks, as today's `channelIcon`: the emoji, `#` or a lock; a customer's
 	// logo (a lock mark when private); up to two Connect partners' logos; the sync provider's mark.
