@@ -43,6 +43,17 @@ const sectionTitleOf = (route: AppRoute, section: Exclude<OrgSection, "Chat">): 
 	)
 
 /**
+ * The bar title of a settings page the registry does not frame: on the phone (iOS) these draw their
+ * own "Unavailable" screen, which must not be framed again, but the web phone draws the page itself.
+ */
+const unframedTitleOf = (route: AppRoute): string | null =>
+	AppRoute.matchOrElse(
+		route,
+		{ MySettingsDesktop: () => "Desktop app", MySettingsKeybinds: () => "Keyboard shortcuts" },
+		() => null,
+	)
+
+/**
  * The chrome a route gets on a phone. The chat list draws its own header (the org switcher); a
  * conversation and a channel's settings draw a header that leads back; Members is a page the chat
  * list opens; the other sections have a secondary sidebar, which their top bar's menu opens.
@@ -72,7 +83,7 @@ export const mobileChromeOf = (route: AppRoute): MobileChrome => {
 			hasTabBar: true,
 			topBar: {
 				_tag: "Back",
-				title: frameOf(route) ?? SECTION_TITLES[section],
+				title: frameOf(route) ?? unframedTitleOf(route) ?? SECTION_TITLES[section],
 				href: hrefOf(AppRoute.OrgMore({ orgSlug })),
 			},
 		}
