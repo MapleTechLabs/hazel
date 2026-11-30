@@ -322,14 +322,8 @@ export const ChannelSidebar = Hazel.component({
 								Command.map(() => SidebarMessage.CompletedRequest()),
 							),
 						)
-			return entry === "org-settings"
-				? $.run(
-						...runOutcome({
-							_tag: "Navigate",
-							href: hrefOf(AppRoute.SettingsGeneral({ orgSlug: $.props.orgSlug })),
-						}),
-					)
-				: $.model
+			const href = orgMenuHrefOf(entry, $.props.orgSlug)
+			return href === null ? $.model : $.run(...runOutcome({ _tag: "Navigate", href }))
 		},
 		CompletedRequest: ($) => $.model,
 		CompletedWrite: ($, { toast }) =>
@@ -922,16 +916,7 @@ export const ChannelSidebar = Hazel.component({
 		const orgSwitcher = h.menu
 			.key("org-switcher")
 			.label("Switch organization")
-			.entries([
-				{
-					entries: model.orgs.map((candidate) => ({
-						id: `org:${candidate.id}`,
-						label: candidate.name,
-						checked: candidate.id === h.props.organizationId,
-					})),
-				},
-				{ entries: [{ id: "org-settings", label: "Organization settings", icon: "gear" }] },
-			])
+			.entries(orgMenuOf(model.orgs, h.props.organizationId))
 			.on("select", ({ id }) => SidebarMessage.SelectedOrgMenu({ entry: id }))
 			.trigger(
 				h.stack
@@ -952,6 +937,46 @@ export const ChannelSidebar = Hazel.component({
 		return h.screen.barLeading(orgSwitcher).children(...body)
 	},
 })
+
+/**
+ * The workspace menu (a phone's Home bar start): the user's workspaces to switch between and the
+ * list of them all, the workspace's people, then its settings.
+ */
+export const orgMenuOf = (
+	orgs: ReadonlyArray<{ readonly id: string; readonly name: string }>,
+	organizationId: string,
+): Content.MenuGroups => [
+	{
+		title: "Workspaces",
+		entries: [
+			...orgs.map((candidate) => ({
+				id: `org:${candidate.id}`,
+				label: candidate.name,
+				checked: candidate.id === organizationId,
+			})),
+			{ id: "all-workspaces", label: "All workspaces", icon: "servers" },
+		],
+	},
+	{
+		entries: [
+			{ id: "members", label: "Members", icon: "users" },
+			{ id: "invite-people", label: "Invite people", icon: "user-plus" },
+			{ id: "groups", label: "Groups", icon: "profiles" },
+		],
+	},
+	{ entries: [{ id: "org-settings", label: "Organization settings", icon: "gear" }] },
+]
+
+/** The page a workspace menu entry opens, or null for one that opens none (a workspace). */
+export const orgMenuHrefOf = (entry: string, orgSlug: string): string | null =>
+	Match.value(entry).pipe(
+		Match.when("all-workspaces", () => hrefOf(AppRoute.SelectOrganization())),
+		Match.when("members", () => hrefOf(AppRoute.OrgHome({ orgSlug }))),
+		Match.when("invite-people", () => hrefOf(AppRoute.SettingsInvitations({ orgSlug }))),
+		Match.when("groups", () => hrefOf(AppRoute.SettingsGroups({ orgSlug }))),
+		Match.when("org-settings", () => hrefOf(AppRoute.SettingsGeneral({ orgSlug }))),
+		Match.orElse(() => null),
+	)
 
 /** What a host provides: the data instance, its navigation and its sidebar actions. */
 export const channelSidebarLayer = (

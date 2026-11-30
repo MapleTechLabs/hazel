@@ -6,7 +6,7 @@
  * which selects that tab. Each route draws its page from the registry every host shares
  * (`app/screens`), as the phone loads it (`./pages`). Every tab's screens stay alive while another
  * shows. It follows the session as it changes (`CurrentSession`): another organization starts its
- * tabs over, with no restart. Navigation, toasts included, reaches it as `ShellIntents`.
+ * tabs over, with no restart. Navigation, toasts and modals included, reaches it as `ShellIntents`.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Content, Hazel } from "@hazel/ui/vocabulary/index"
@@ -17,6 +17,10 @@ import { AppRoute, hrefOf, routeOfPath } from "../app/route"
 import { AppTab, frameOf, Install, pageOf, TABS, tabOf } from "../app/screens"
 import { Session } from "../app/session"
 import { initialsOf } from "../channel-sidebar/model"
+import { FeedbackModal } from "../modals/FeedbackModal"
+import { ClearStatus, SetStatusModal } from "../modals/SetStatusModal"
+import { moreHrefsOf } from "../org/pages/more/hrefs"
+import { statusStream, UserStatus } from "../shell/queries"
 import { phonePage } from "./pages"
 import { PhonePreferences } from "./preferences"
 
@@ -29,6 +33,8 @@ export const ShellIntent = UiSchema.TaggedEnum({
 	Toast: { toast: AppToast },
 	/** A message's photos, over everything, on the one at `index` (the lightbox). */
 	ShowMedia: { items: Schema.Array(Content.Attachment), index: Schema.Finite },
+	/** One of the modals the phone draws (`PhoneModal`), over the current screen. */
+	OpenModal: { modal: Schema.String },
 })
 export type ShellIntent = typeof ShellIntent.Type
 
@@ -52,6 +58,14 @@ const ShownToast = Schema.Struct({ id: Schema.Finite, toast: AppToast })
 
 const ShownMedia = Schema.Struct({ items: Schema.Array(Content.Attachment), index: Schema.Finite })
 
+/** The modals the phone draws, by their `ModalRequest` tag; the host says "not yet" for the rest. */
+export const PhoneModal = Schema.Literals(["SetStatus", "Feedback"])
+export type PhoneModal = typeof PhoneModal.Type
+export const isPhoneModal = Schema.is(PhoneModal)
+
+/** The open modal, and the opening it is (each opening mounts fresh). */
+const ShownModal = Schema.Struct({ modal: PhoneModal, instance: Schema.Finite })
+
 export const PhoneShellModel = Schema.Struct({
 	tab: AppTab,
 	stacks: Stacks,
@@ -72,6 +86,11 @@ export const PhoneShellModel = Schema.Struct({
 	/** The app's theme and notification sounds (`PhonePreferences`); null until each first arrives. */
 	theme: Schema.NullOr(ThemePreference),
 	soundSettings: Schema.NullOr(SoundSettings),
+	/** The modal over the screens, while one is open. */
+	modal: Schema.NullOr(ShownModal),
+	nextModalId: Schema.Finite,
+	/** The signed-in user's status, for the account menu; null when none is set. */
+	status: Schema.NullOr(UserStatus),
 })
 export type PhoneShellModel = typeof PhoneShellModel.Type
 
@@ -93,6 +112,11 @@ export const PhoneShellMessage = UiSchema.TaggedEnum({
 	/** A choice in the account menu (the avatar at every tab's bar end). */
 	SelectedAccount: { entry: Schema.String },
 	CompletedSignOut: {},
+	/** The open modal asked to close (saved, cancelled, swiped away). */
+	ClosedModal: { instance: Schema.Finite },
+	UpdatedStatus: { status: Schema.NullOr(UserStatus) },
+	/** `ClearStatus` from the account menu finished (its toast says how). */
+	CompletedClearStatus: {},
 })
 export type PhoneShellMessage = typeof PhoneShellMessage.Type
 
@@ -111,7 +135,62 @@ export const initialModel = (nowMs: number): PhoneShellModel => ({
 	organizationId: null,
 	theme: null,
 	soundSettings: null,
+	modal: null,
+	nextModalId: 1,
+	status: null,
 })
+
+/** Opens `modal` over the screens, a fresh instance of it. */
+export const openModal = (model: PhoneShellModel, modal: PhoneModal): PhoneShellModel => ({
+	...model,
+	modal: { modal, instance: model.nextModalId },
+	nextModalId: model.nextModalId + 1,
+})
+
+/** Closes the modal opened as `instance`; a later one stays. */
+export const closeModal = (model: PhoneShellModel, instance: number): PhoneShellModel =>
+	model.modal?.instance === instance ? { ...model, modal: null } : model
+
+/** A status as one line: its emoji and message, or null when none is set. */
+export const statusLine = (status: UserStatus | null): string | null => {
+	const line = [status?.emoji, status?.message].filter((part) => !!part).join(" ")
+	return line === "" ? null : line
+}
+
+/**
+ * The account menu (the avatar at every tab's bar end), as Slack's: who you are and your status on
+ * top, your status's actions, your own settings, then feedback and signing out. Switching
+ * workspace is the organization switcher's, at the bar's other end.
+ */
+export const accountMenuOf = (options: {
+	readonly name: string
+	readonly email: string
+	readonly status: UserStatus | null
+}): Content.MenuGroups => {
+	const line = statusLine(options.status)
+	return [
+		{
+			// A phone's menu header shows only its title: the status's emoji goes there, as a desk's card.
+			title: options.status?.emoji ? `${options.name} ${options.status.emoji}` : options.name,
+			subtitle: line ?? options.email,
+			entries: [
+				{ id: "status", label: line === null ? "Set a status" : "Edit status", icon: "emoji" },
+				...(line === null
+					? []
+					: [{ id: "clear-status", label: "Clear status", icon: "close" } as const]),
+			],
+		},
+		{
+			entries: [
+				{ id: "profile", label: "Profile", icon: "profiles" },
+				{ id: "notifications", label: "Notifications", icon: "bell" },
+				{ id: "appearance", label: "Appearance", icon: "paintbrush" },
+			],
+		},
+		{ entries: [{ id: "feedback", label: "Feedback", icon: "support" }] },
+		{ entries: [{ id: "sign-out", label: "Sign out", icon: "leave", destructive: true }] },
+	]
+}
 
 const withStack = (
 	stacks: Stacks,
@@ -296,6 +375,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				Back: () => pop($.model, 1),
 				Toast: ({ toast: shown }) => show(shown)($),
 				ShowMedia: ({ items, index }) => ({ ...$.model, media: { items, index } }),
+				OpenModal: ({ modal }) => (isPhoneModal(modal) ? openModal($.model, modal) : $.model),
 			}),
 		ReceivedSession: ($, { session }) => receiveSession($.model, session),
 		ReceivedTheme: ($, { theme }) => ({ ...$.model, theme }),
@@ -303,22 +383,33 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 		Ticked: ($, { nowMs }) => ({ ...$.model, nowMs }),
 		Switched: ($, { ok }) =>
 			ok ? $.model : toast("You're not in that workspace", { ...$.model, pendingHref: null })($),
-		SelectedAccount: ($, { entry }) =>
-			Match.value(entry).pipe(
-				Match.when("settings", () =>
-					$.model.session?.orgSlug == null
-						? $.model
-						: open(
-								$.model,
-								hrefOf(AppRoute.MySettingsProfile({ orgSlug: $.model.session.orgSlug })),
-							),
+		SelectedAccount: ($, { entry }) => {
+			const orgSlug = $.model.session?.orgSlug ?? null
+			const link = (pick: (hrefs: ReturnType<typeof moreHrefsOf>) => string) =>
+				orgSlug === null ? $.model : open($.model, pick(moreHrefsOf(orgSlug)))
+			return Match.value(entry).pipe(
+				Match.when("status", () => openModal($.model, "SetStatus")),
+				Match.when("clear-status", () =>
+					$.run(
+						ClearStatus.make({}).pipe(
+							Command.map(() => PhoneShellMessage.CompletedClearStatus()),
+						),
+					),
 				),
+				Match.when("profile", () => link((hrefs) => hrefs.profile)),
+				Match.when("notifications", () => link((hrefs) => hrefs.notifications)),
+				Match.when("appearance", () => link((hrefs) => hrefs.appearance)),
+				Match.when("feedback", () => openModal($.model, "Feedback")),
 				Match.when("sign-out", () =>
 					$.run(SignOut.make({}).pipe(Command.map(() => PhoneShellMessage.CompletedSignOut()))),
 				),
 				Match.orElse(() => $.model),
-			),
+			)
+		},
 		CompletedSignOut: ($) => $.model,
+		ClosedModal: ($, { instance }) => closeModal($.model, instance),
+		UpdatedStatus: ($, { status }) => ({ ...$.model, status }),
+		CompletedClearStatus: ($) => $.model,
 		ChangedMedia: ($, { index }) =>
 			$.model.media === null ? $.model : { ...$.model, media: { ...$.model.media, index } },
 		ClosedMedia: ($) => ({ ...$.model, media: null }),
@@ -327,7 +418,12 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 			toasts: $.model.toasts.filter((shown) => shown.id !== id),
 		}),
 	},
-	subscriptions: () => [
+	subscriptions: ({ model }) => [
+		Subscription.make("status", [model.session?.user?.id ?? null], ([userId]) =>
+			userId === null
+				? Stream.empty
+				: statusStream(userId, (status) => PhoneShellMessage.UpdatedStatus({ status })),
+		),
 		Subscription.make(
 			"intents",
 			Stream.unwrap(
@@ -421,14 +517,13 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				: h.menu
 						.key("account")
 						.label("Account")
-						.entries([
-							{ entries: [{ id: "settings", label: "Settings", icon: "gear" }] },
-							{
-								entries: [
-									{ id: "sign-out", label: "Sign out", icon: "leave", destructive: true },
-								],
-							},
-						])
+						.entries(
+							accountMenuOf({
+								name: myName || me.email,
+								email: me.email,
+								status: model.status,
+							}),
+						)
 						.on("select", ({ id }) => PhoneShellMessage.SelectedAccount({ entry: id }))
 						.trigger(
 							h.avatar
@@ -437,6 +532,36 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 								.src(me.avatarUrl ?? undefined)
 								.size("small"),
 						)
+		// The open modal, over the current screen; it closes itself (`RequestedClose`).
+		const shown = model.modal
+		const modal =
+			shown === null
+				? []
+				: [
+						Match.value(shown.modal).pipe(
+							Match.when("SetStatus", () =>
+								SetStatusModal(h, {
+									key: `modal:${shown.instance}`,
+									props: { session, nowMs: model.nowMs },
+									onEmit: {
+										RequestedClose: () =>
+											PhoneShellMessage.ClosedModal({ instance: shown.instance }),
+									},
+								}),
+							),
+							Match.when("Feedback", () =>
+								FeedbackModal(h, {
+									key: `modal:${shown.instance}`,
+									props: {},
+									onEmit: {
+										RequestedClose: () =>
+											PhoneShellMessage.ClosedModal({ instance: shown.instance }),
+									},
+								}),
+							),
+							Match.exhaustive,
+						),
+					]
 		const toasts = model.toasts.map(({ id, toast }) =>
 			h.toast
 				.key(`toast:${id}`)
@@ -473,6 +598,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 						screen(hrefOf(tab.root(session.orgSlug))),
 						...model.stacks[model.tab].map(screen),
 					),
+				...modal,
 				...media,
 				...toasts,
 			)
@@ -480,5 +606,5 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 })
 
 export const PhoneShell = PhoneShellNoDeps.pipe(
-	Component.provide(Layer.mergeAll(SwitchToOrganization.layer, ExpireToast.layer)),
+	Component.provide(Layer.mergeAll(SwitchToOrganization.layer, ExpireToast.layer, ClearStatus.layer)),
 )

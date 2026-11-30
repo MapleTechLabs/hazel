@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest"
 import type { Session } from "../app/session"
 import type { OrganizationId } from "@hazel/schema"
 import {
+	accountMenuOf,
+	closeModal,
 	initialModel,
+	openModal,
 	open,
 	otherOrganizationOf,
 	outsideWorkspace,
@@ -11,6 +14,7 @@ import {
 	receiveSession,
 	replace,
 	showToast,
+	statusLine,
 } from "./PhoneShell"
 
 const C = "00000003-0000-4000-8000-000000000001"
@@ -132,5 +136,36 @@ describe("PhoneShell navigation", () => {
 		const replaced = showToast(one, { ...toast, intent: "success", title: "Sent" })
 		expect(replaced.toasts.map((shown) => shown.toast.title)).toEqual(["Sent"])
 		expect(showToast(replaced, { intent: "info", title: "Hi", description: null }).toasts).toHaveLength(2)
+	})
+})
+
+describe("PhoneShell account menu and modals", () => {
+	it("opens a fresh modal each time and closes only the one that asked", () => {
+		const first = openModal(empty, "SetStatus")
+		expect(first.modal).toEqual({ modal: "SetStatus", instance: 1 })
+		const second = openModal(first, "Feedback")
+		expect(second.modal).toEqual({ modal: "Feedback", instance: 2 })
+		expect(closeModal(second, 1)).toBe(second)
+		expect(closeModal(second, 2).modal).toBeNull()
+	})
+
+	it("shows the status under the name, and offers to clear it only while one is set", () => {
+		const none = accountMenuOf({ name: "Ada", email: "ada@hazel.sh", status: null })
+		expect(none[0]).toMatchObject({ title: "Ada", subtitle: "ada@hazel.sh" })
+		expect(none[0]?.entries.map((entry) => entry.id)).toEqual(["status"])
+		const set = accountMenuOf({
+			name: "Ada",
+			email: "ada@hazel.sh",
+			status: { emoji: "🌴", message: "Vacationing", expiresAtMs: null },
+		})
+		expect(set[0]).toMatchObject({ title: "Ada 🌴", subtitle: "🌴 Vacationing" })
+		expect(set[0]?.entries.map((entry) => entry.label)).toEqual(["Edit status", "Clear status"])
+		expect(set.flatMap((group) => group.entries.map((entry) => entry.id))).toContain("sign-out")
+	})
+
+	it("reads an emoji-only or message-only status as one line", () => {
+		expect(statusLine({ emoji: "🤒", message: null, expiresAtMs: null })).toBe("🤒")
+		expect(statusLine({ emoji: null, message: "Heads down", expiresAtMs: null })).toBe("Heads down")
+		expect(statusLine({ emoji: null, message: null, expiresAtMs: null })).toBeNull()
 	})
 })

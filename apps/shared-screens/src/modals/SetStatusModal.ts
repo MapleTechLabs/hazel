@@ -345,10 +345,14 @@ export const SetStatusModalNoDeps = Hazel.component({
 							.on("change", (payload) => SetStatusMessage.ChangedMessage({ payload })),
 					),
 				// HAZEL-GAP(p4-emoji-picker-custom): today's picker also lists the organization's custom emojis.
-				h.emojiPicker
-					.open(model.emojiPickerOpen)
-					.on("select", ({ emoji }) => SetStatusMessage.PickedEmoji({ emoji }))
-					.on("dismiss", SetStatusMessage.DismissedEmojiPicker()),
+				// Drawn only while open: on iOS a closed picker's sheet still sets the dialog's sheet sizes, so
+				// the dialog filled the screen instead of fitting its form.
+				model.emojiPickerOpen
+					? h.emojiPicker
+							.open(model.emojiPickerOpen)
+							.on("select", ({ emoji }) => SetStatusMessage.PickedEmoji({ emoji }))
+							.on("dismiss", SetStatusMessage.DismissedEmojiPicker())
+					: null,
 				h.select
 					.label("Clear after")
 					.options(

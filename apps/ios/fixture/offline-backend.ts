@@ -137,10 +137,38 @@ export const makeOfflineFetch = (options: {
 		],
 		[
 			"userPresenceStatus.update",
-			(payload) => ({
-				data: { ...presence, ...payload, updatedAt: new Date().toISOString() },
-				transactionId: crypto.randomUUID(),
-			}),
+			(payload) => {
+				const expiresAt = payload.statusExpiresAt
+				const row = {
+					...presence,
+					...payload,
+					statusExpiresAt:
+						expiresAt instanceof Date ? expiresAt.toISOString() : (expiresAt ?? null),
+					updatedAt: new Date().toISOString(),
+				}
+				// Synced back, so the app's status (the account menu) follows a save.
+				const transactionId =
+					options.server?.write("user", options.user.id, "user_presence_status", [row]) ??
+					crypto.randomUUID()
+				return { data: row, transactionId }
+			},
+		],
+		[
+			"userPresenceStatus.clearStatus",
+			() => {
+				const row = {
+					...presence,
+					statusEmoji: null,
+					customMessage: null,
+					statusExpiresAt: null,
+					suppressNotifications: false,
+					updatedAt: new Date().toISOString(),
+				}
+				const transactionId =
+					options.server?.write("user", options.user.id, "user_presence_status", [row]) ??
+					crypto.randomUUID()
+				return { data: row, transactionId }
+			},
 		],
 	])
 	const { htmlRenderUrl } = options
