@@ -20,7 +20,7 @@ import { LiveConnection, noLiveConnection } from "@hazel/shared-screens/chat/ric
 import { DmsHost } from "@hazel/shared-screens/dms/hosted"
 import { CreateOrganization } from "@hazel/shared-screens/org/components/CreateWorkspace"
 import { makePhoneNavigation } from "@hazel/shared-screens/phone/navigation"
-import { ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
+import { isPhoneModal, ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import { makePhoneSession } from "@hazel/shared-screens/phone/session"
 import { PhonePreferences } from "@hazel/shared-screens/phone/preferences"
 import { Effect, Layer, Stream } from "effect"
@@ -54,7 +54,11 @@ const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boole
 	Reload: ({ href }) => Effect.sync(() => appShell().restart(href)),
 	// Another page (a download, an OAuth redirect): the system opens it.
 	Leave: ({ href }) => Effect.sync(() => appShell().openUrl(href)),
-	OpenModal: ({ modal }) => notYet(modal._tag),
+	// The modals the shell draws (Set status, Feedback) open over the screen; the rest are not here yet.
+	OpenModal: ({ modal }) =>
+		isPhoneModal(modal._tag)
+			? Effect.sync(() => navigation.intend(ShellIntent.OpenModal({ modal: modal._tag })))
+			: notYet(modal._tag),
 	OpenCommandPalette: () => notYet("Search"),
 	SignOut: () => signOut,
 	CreateDm: () => notYet("Starting a conversation"),
