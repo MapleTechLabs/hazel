@@ -610,9 +610,9 @@ const emojiSheet = (h: H, model: CustomEmojisModel, isAdmin: boolean, nowMs: num
 							.key("picture")
 							.align("center")
 							.children(h.image.src(emoji.imageUrl).alt(emoji.name).width(96).height(96)),
-						h.frame
+						h.stack
 							.key("facts")
-							.surface("flush")
+							.density("compact")
 							.children(
 								h.property
 									.key("creator")
