@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The web's default avatar (`web-foldkit/src/ui/dither-avatar.ts`, `avatar-seed-tint`): a Bayer
+// The web's default avatar (`web/src/ui/dither-avatar.ts`, `avatar-seed-tint`): a Bayer
 // dithered diagonal ramp between two tones of a hue picked by hashing the name.
 enum Dither {
     /// OKLCH hues the seed picks from, brand purple first (the web's `HUES`).

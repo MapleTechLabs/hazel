@@ -1,5 +1,5 @@
 /**
- * The composer's live data over `@hazel/client-data` (today's `web-foldkit/src/composer/data.ts` and
+ * The composer's live data over `@hazel/client-data` (today's `web/src/composer/data.ts` and
  * the channel page's presence, custom emoji, user group and typing queries): each a stream of one
  * message per change, which `ChannelComposer` runs in a Subscription keyed on its inputs.
  */

@@ -1,8 +1,7 @@
 /**
- * AI and bot replies that grow while they stream (`MessageLiveObject`, `/live/:messageId`): one
- * socket Stream per reply and a reducer over its events. The host opens the socket and holds the
- * access token (`LiveConnection`); everything else is here, shared by the hazel list and the
- * Foldkit thread panel until it converts.
+ * AI and bot replies that grow while they stream (`MessageLiveObject`, `/live/:messageId`): one socket Stream
+ * per reply and a reducer over its events. The host opens the socket and holds the access token
+ * (`LiveConnection`); everything else is here, shared by the channel's message list and the thread panel's.
  */
 import { ACTOR_SERVICE_ERROR_UI_MESSAGE, isTemporaryActorServiceError } from "@hazel/domain"
 import { decodeLiveServerFrame, LiveServerFrame } from "@hazel/domain/live"

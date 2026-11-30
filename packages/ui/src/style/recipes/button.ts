@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { ButtonSize, ButtonVariant } from "../schema.ts"
 
 /**
- * `button` (`apps/web-foldkit/src/core/components/ui/button.styles.ts`): intent `plain` is `ghost`;
+ * `button` (`apps/web/src/core/components/ui/button.styles.ts`): intent `plain` is `ghost`;
  * sizes `lg`, `md`, `sm`, `xs` are `large`, `regular`, `small`, `xsmall`; `sq-*` are those with
  * `iconOnly`; `isCircle` is `circle`.
  */

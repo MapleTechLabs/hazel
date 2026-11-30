@@ -1,8 +1,8 @@
 /**
- * Token rules for the web app's own class strings (the string literals in `apps/web-foldkit/src`'s
+ * Token rules for the web app's own class strings (the string literals in `apps/web/src`'s
  * TypeScript: the frame; CSS files are not linted), after Maple's `design-rules`: every colour, type
  * size, radius and shadow comes from a token. Pages draw with the `hazel` vocabulary, whose styles
- * are the recipes in `packages/ui`. See `apps/web-foldkit/DESIGN-RULES.md`.
+ * are the recipes in `packages/ui`. See `apps/web/DESIGN-RULES.md`.
  *
  * Every rule is ratcheted by `ui-kit-baseline.json`: a file listed there may keep the count it had
  * when the rule landed, never more. Dropping below the count is also reported, so the baseline only
@@ -139,7 +139,7 @@ const noPaletteColor = ratcheted("no-palette-color", {
 const themeColors = (() => {
 	const names = new Set(["inherit", "current", "transparent", "black", "white"])
 	for (const file of ["core/styles/styles.css", "core/styles/theme.css"]) {
-		const css = readFileSync(resolve(ROOT, "apps/web-foldkit/src", file), "utf8")
+		const css = readFileSync(resolve(ROOT, "apps/web/src", file), "utf8")
 		for (const block of css.matchAll(/@theme[^{]*\{([\s\S]*?)\n\}/g))
 			for (const [, name] of block[1].matchAll(/--color-([a-z0-9-]+)\s*:/g)) names.add(name)
 	}

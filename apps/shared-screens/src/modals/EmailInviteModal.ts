@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Invite team members by email (the deleted Foldkit `overlay/modal/email-invite.ts`, legacy
- * `email-invite-modal.tsx`): up to ten rows of address and role; blank rows are skipped.
+ * Invite team members by email: up to ten rows of address and role; blank rows are skipped.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { InvitationRole } from "@hazel/domain/rpc"

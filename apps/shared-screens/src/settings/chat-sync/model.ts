@@ -3,7 +3,7 @@
 /**
  * Chat sync's data, shared by its pages (`/settings/chat-sync` and a connection's page): Slack and
  * Discord connections, the email support inboxes (`docs/customers/email.md`), and what differs
- * between the providers (today's `web-foldkit/src/page/settings/chat-sync/{model,providers}.ts`).
+ * between the providers (today's `web/src/page/settings/chat-sync/{model,providers}.ts`).
  */
 import { EmailMailboxDisplayName, SupportEmailAddress } from "@hazel/domain/rpc"
 import { ChannelId, SyncChannelLinkId, SyncConnectionId } from "@hazel/schema"

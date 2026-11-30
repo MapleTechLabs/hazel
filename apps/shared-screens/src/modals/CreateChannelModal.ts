@@ -1,8 +1,8 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Create channel (the deleted Foldkit `overlay/modal/new-channel.ts`, legacy `create-channel-modal.tsx`): a
- * name of three characters or more, public or private, optionally with every member; then it opens.
+ * Create channel: a name of three characters or more, public or private, optionally with every member; then
+ * it opens.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { OrganizationId, UserId } from "@hazel/schema"

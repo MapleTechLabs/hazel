@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * An issue's SLA chip (today's `web-foldkit/src/customers/ui/sla-chip.ts`, `docs/customers/sla.md`
+ * An issue's SLA chip (today's `web/src/customers/ui/sla-chip.ts`, `docs/customers/sla.md`
  * §3): "Reply due in 3h 10m", "Reply overdue by 1h", "Paused · waiting on customer". Quiet while on
  * time, warning when due soon, danger once breached; nothing without a policy.
  */

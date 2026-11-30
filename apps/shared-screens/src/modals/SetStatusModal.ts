@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Set a status (the deleted Foldkit `overlay/modal/set-status*.ts`, legacy `set-status-modal.tsx`): an emoji
- * and a message, when it clears, whether notifications pause, and presets. The same
+ * Set a status: an emoji and a message, when it clears, whether notifications pause, and presets. The same
  * `userPresenceStatus.update` / `clearStatus` RPCs as today; the presence row decides "Clear status".
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"

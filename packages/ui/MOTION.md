@@ -8,7 +8,7 @@ theme (`HazelTheme.Motion`: keyframes, durations, curves, per-primitive uses).
 
 ## Today's motion (audit, 2026-11-26)
 
-Sources: `apps/web-foldkit/src/core/styles/styles.css` (`--animate-*`, `@keyframes`, the reduced-motion
+Sources: `apps/web/src/core/styles/styles.css` (`--animate-*`, `@keyframes`, the reduced-motion
 rule), `core/components/ui/*.styles.ts`, `src/ui/*.ts`, the sidebar, rail and notification code.
 Tailwind v4 in this app: `ease-out` is `cubic-bezier(0.23, 1, 0.32, 1)` and `ease-in-out`
 `cubic-bezier(0.77, 0, 0.175, 1)` (overridden in `@theme`); `ease-in` is Tailwind's

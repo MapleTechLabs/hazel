@@ -1,7 +1,6 @@
 /**
- * A data source's detail as data (the deleted Foldkit `page/customers/settings/sources/model.ts`,
- * `docs/customers/spec.md` §5): its settings fields read and edited, what a save sends, the rows
- * it shows (metrics for their units, recent impersonations) and their live queries.
+ * A data source's detail as data (`docs/customers/spec.md` §5): its settings fields read and edited, what a
+ * save sends, the rows it shows (metrics for their units, recent impersonations) and their live queries.
  */
 import {
 	type IntegrationConfig,

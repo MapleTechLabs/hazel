@@ -1,13 +1,13 @@
 # Hazel Chat
 
-A modern, real-time collaborative chat platform built with Effect-TS, Foldkit, TanStack DB and Cloudflare Durable Objects.
+A modern, real-time collaborative chat platform built with Effect-TS, Effect UI, TanStack DB and Cloudflare Durable Objects.
 
 ## Overview
 
 Hazel Chat is a full-stack chat application featuring:
 
 - **Effect-TS** for type-safe, functional backend programming
-- **Foldkit** for an Elm-style frontend on Effect
+- **Effect UI** (`@effect/ui`) for an Elm-style frontend on Effect, drawn with the shared `hazel` vocabulary
 - **Type-safe RPC** for seamless client-server communication
 - **Real-time sync** from Durable Objects (one per organization, channel and user) into TanStack DB
 - **Background work** (notifications, RSS, webhooks, thread naming) inside those objects
@@ -28,12 +28,12 @@ Hazel Chat is a full-stack chat application featuring:
 
 ### Frontend
 
-- **Foldkit** (Model / Message / update / view on Effect) with TypeScript
+- **Effect UI** (`@effect/ui`: Model / Message / update / view on Effect) with TypeScript
 - **Vite** for fast development and builds
-- **Routing** with a flat route union in `src/route.ts`
+- **Routing** with the shared route table in `apps/shared-screens/src/app/route.ts`
 - **TanStack DB** collections
-- **TailwindCSS v4** with `tailwind-variants`
-- **`@foldkit/ui`** components
+- **TailwindCSS v4** with `tailwind-variants` for the app frame
+- **`hazel` vocabulary** (`packages/ui`) components; screens in `apps/shared-screens`
 - **ProseMirror** for the message composer
 - **Durable Object sync** over WebSockets (`libs/effect-db-collection`)
 
@@ -55,7 +55,8 @@ Hazel Chat is a full-stack chat application featuring:
 
 ```
 ├── apps/
-│   ├── web-foldkit/         # Foldkit frontend (port 3100)
+│   ├── web/                 # Effect UI web app, also the desktop webview (port 3100)
+│   ├── shared-screens/      # The app's pages, built from the hazel vocabulary
 │   ├── backend/             # api Worker: HTTP API, RPC and the Durable Objects holding the data
 │   ├── bot-gateway/         # Bot gateway Worker and its per-bot Durable Object
 │   └── link-preview-worker/ # Link preview generation

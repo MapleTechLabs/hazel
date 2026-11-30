@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Today's `pageHeader` (`web-foldkit/src/ui/page-header.ts`) for a wide page: the display title over
+ * Today's `pageHeader` (`web/src/ui/page-header.ts`) for a wide page: the display title over
  * a muted subtitle, the actions at the row's end. `screen` `page` is the phone's 56pt bar, so a wide
  * page composes it (`p4-screen-page-column`).
  */

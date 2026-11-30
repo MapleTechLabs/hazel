@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/profile/:userId` (`web-foldkit/src/page/profile`, now deleted): a member's name, avatar,
+ * `/:org/profile/:userId` (`web/src/page/profile`, now deleted): a member's name, avatar,
  * presence and email; your own has "Edit profile".
  */
 import { Subscription, UiSchema } from "@effect/ui"

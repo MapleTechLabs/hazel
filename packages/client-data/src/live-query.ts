@@ -35,7 +35,7 @@ export interface EmptyHold {
 }
 
 /**
- * Bridges a TanStack DB live query into a Foldkit Subscription stream: emits the
+ * Bridges a TanStack DB live query into a Stream of messages: emits the
  * full result set once the query is ready and again after every change.
  *
  * This is the `useLiveQuery` equivalent. The query builder is the same one the

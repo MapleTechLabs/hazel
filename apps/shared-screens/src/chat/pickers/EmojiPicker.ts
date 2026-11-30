@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The chat's emoji picker (today's `web-foldkit/src/emoji-picker/`): `hz:emojiPicker` over the full
+ * The chat's emoji picker (today's `web/src/emoji-picker/`): `hz:emojiPicker` over the full
  * emojibase set, the recently used emojis first, then the organization's custom ones. The parent
  * owns `open` and the custom emojis; a pick reports `Picked` and is remembered, Escape or a press
  * outside reports `RequestedClose`. A spinner shows while the set loads; a failure says so with a retry.

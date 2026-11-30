@@ -33,7 +33,7 @@ const lint = Bun.spawnSync(
 		".oxlintrc.json",
 		"--format",
 		"json",
-		"apps/web-foldkit/src",
+		"apps/web/src",
 	],
 	{ cwd: root, env: { ...process.env, HAZEL_UI_BASELINE: "off" }, stdout: "pipe", stderr: "inherit" },
 )

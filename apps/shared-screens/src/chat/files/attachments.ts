@@ -1,5 +1,5 @@
 /**
- * The channel's files as the Files and All media pages show them (`web-foldkit/src/page/chat/files`,
+ * The channel's files as the Files and All media pages show them (`web/src/page/chat/files`,
  * now deleted): the live query, the search and type filter, and the mapping to hazel `Attachment`s.
  */
 import { AttachmentId, type ChannelId } from "@hazel/schema"

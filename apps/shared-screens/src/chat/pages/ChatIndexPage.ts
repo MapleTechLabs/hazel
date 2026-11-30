@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/chat` on a wide screen (`web-foldkit/src/page/chat-index`, now deleted): every channel
+ * `/:org/chat` on a wide screen (`web/src/page/chat-index`, now deleted): every channel
  * the user is in, by tab (public, private, direct messages), each a card that opens it. A phone
  * shows the shell's channel list here instead.
  */

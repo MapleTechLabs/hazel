@@ -2,7 +2,7 @@
 // @effect-diagnostics experimentalApiUsage:off
 /**
  * The message list's data over `@hazel/client-data` (the queries of today's channel page,
- * `web-foldkit/src/page/chat/{data,lookup-data}.ts`) and its Commands. One messages query per
+ * `web/src/page/chat/{data,lookup-data}.ts`) and its Commands. One messages query per
  * channel follows a window (`MessageWindows`), so paging moves rows instead of rebuilding it.
  */
 import { Command, Renderer } from "@effect/ui"

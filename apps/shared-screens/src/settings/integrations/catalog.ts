@@ -1,4 +1,4 @@
-/** The integrations the settings pages list (moved from `web-foldkit/src/core/lib/integrations/__data.ts`). */
+/** The integrations the settings pages list (moved from `web/src/core/lib/integrations/__data.ts`). */
 
 export type ConfigOption = {
 	id: string

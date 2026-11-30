@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Delete an application (the deleted Foldkit `overlay/modal/delete-bot.ts`, the confirm of legacy
- * `bot-card.tsx`). The apps list is a live query, so nothing refreshes it by hand.
+ * Delete an application. The apps list is a live query, so nothing refreshes it by hand.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

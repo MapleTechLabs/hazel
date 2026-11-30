@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Request an integration (the deleted Foldkit `overlay/modal/request-integration.ts`, legacy
- * `request-integration-modal.tsx`, `integrationRequest.create`): a name, an optional URL and why.
+ * Request an integration (`integrationRequest.create`): a name, an optional URL and why.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

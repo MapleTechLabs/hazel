@@ -1,4 +1,4 @@
-/** The file types a message can carry (W12b), ported from `apps/web-foldkit/src/editor/file-types.ts`. */
+/** The file types a message can carry (W12b), ported from `apps/web/src/editor/file-types.ts`. */
 
 const MIME_TYPES: ReadonlyArray<string> = [
 	"image/*",

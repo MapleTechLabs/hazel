@@ -3,7 +3,7 @@
 /**
  * What my settings ask of the platform the app runs in: the desktop app's launch at login and
  * version, the notification previews, and the avatar cropper. The web app implements them over
- * Tauri, its sound manager and a canvas (`web-foldkit/src/my-settings/platform.ts`,
+ * Tauri, its sound manager and a canvas (`web/src/my-settings/platform.ts`,
  * `root/image-uploads.ts`); a platform without them leaves them out.
  */
 import { UiSchema } from "@effect/ui"

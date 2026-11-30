@@ -4,26 +4,27 @@ import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { basename, resolve } from "node:path"
 import { type Browser, chromium, type Page } from "playwright"
-import type { ComparePage, CompareStep } from "../../../apps/web-foldkit/src/parity/compare-entry.ts"
+import type { ComparePage, CompareStep } from "../../../apps/web/src/parity/compare-entry.ts"
 import { CHANNEL_TOLERANCE, diffInPage } from "./shoot.ts"
 
 /**
  * `bun packages/ui/scripts/compare-pages.ts [--build] [--only <id,...>] [--out <dir>] [--probe] [--strict]
- * [--baseline [--from <dir>]]`: each hazel page against the Foldkit screen it replaces, over the offline
+ * [--baseline [--from <dir>]]`: each hazel page against its stored baseline, over the offline
  * web build (`apps/ios/build/web`; `--build` runs `build:web:offline` first). Pages come from
- * `apps/web-foldkit/src/parity/pages/<id>.ts` (a `ComparePage`); a page's own fixture data from
+ * `apps/web/src/parity/pages/<id>.ts` (a `ComparePage`); a page's own fixture data from
  * `apps/ios/fixture/pages/<id>.ts` (`page-fixture.ts`), applied on both sides.
  *
- * Live: opens `href` with the flag off (today) and on (hazel), runs the steps, and writes
- * `<out>/<id>/<theme>-<width>.png` strips (today | hazel | diff), 390 and 1180 wide, light and dark.
- * `--baseline`: today is the left panel of the stored strip in `<from>/<id>/` (so a page can still be
- * checked once its Foldkit original is gone); only the hazel side runs, and strips go to `<out>`.
+ * Live (obsolete): opens `href` with the flag off (the page's slot left empty) and on (the page), runs
+ * the steps, and writes `<out>/<id>/<theme>-<width>.png` strips (today | hazel | diff), 390 and 1180
+ * wide, light and dark; without `--out` it writes over the stored baselines.
+ * `--baseline`: today is the left panel of the stored strip in `<from>/<id>/` (shot against the old
+ * page the hazel one replaced); only the hazel side runs, and strips go to `<out>`.
  * The clock is pinned and motion reduced, so both runs draw the same rows at the same times.
  */
 
 const repo = resolve(import.meta.dirname, "../../..")
 const webRoot = resolve(repo, "apps/ios/build/web")
-const pagesDir = resolve(repo, "apps/web-foldkit/src/parity/pages")
+const pagesDir = resolve(repo, "apps/web/src/parity/pages")
 const fixturePagesDir = resolve(repo, "apps/ios/fixture/pages")
 const storedDir = resolve(repo, "docs/hazel-ui-screens/phase4")
 const FIXED_NOW = new Date("2026-11-26T15:00:00Z")
@@ -134,7 +135,7 @@ const shoot = async (
 		({ flag, hazel, theme, id, key }) => {
 			localStorage.setItem("hazel-ui-theme", JSON.stringify(theme))
 			localStorage.setItem(key, id)
-			// A native page's flag: "1" draws it, "0" draws today's Foldkit page (`root/native-pages.ts`).
+			// A native page's flag: "1" draws it, "0" leaves its slot empty (`root/native-pages.ts`).
 			localStorage.setItem(flag, hazel ? "1" : "0")
 		},
 		{ flag: entry.flag, hazel, theme, id: entry.id, key: PAGE_FIXTURE_KEY },

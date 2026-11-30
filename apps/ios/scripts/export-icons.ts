@@ -20,7 +20,7 @@ import { iconSvgs } from "../../../packages/ui/src/web/icons.generated.ts"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const resources = join(here, "../HazelUI/Sources/HazelUI/Resources")
-const images = join(here, "../../web-foldkit/public/images")
+const images = join(here, "../../web/public/images")
 
 /** An icon drawn in its own colours: its markup never uses the ink (the web's Discord icon does). */
 const isOriginal = (name: IconName) => !iconSvgs[name].includes("currentColor")

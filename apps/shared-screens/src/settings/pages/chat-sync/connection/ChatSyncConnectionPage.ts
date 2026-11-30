@@ -1,10 +1,10 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/chat-sync/:connectionId` (the deleted Foldkit `page/settings/chat-sync-connection`):
- * one Slack or Discord connection, its channel links (pause, resume, direction, remove), the link
- * dialog (an external channel, an existing or a new Hazel channel, the direction and history), and
- * Disconnect. After a link, the customer suggestion for the newly mirrored channel.
+ * `/:org/settings/chat-sync/:connectionId`: one Slack or Discord connection, its channel links (pause,
+ * resume, direction, remove), the link dialog (an external channel, an existing or a new Hazel channel, the
+ * direction and history), and Disconnect. After a link, the customer suggestion for the newly mirrored
+ * channel.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"

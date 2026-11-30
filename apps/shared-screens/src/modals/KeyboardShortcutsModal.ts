@@ -1,8 +1,8 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Keyboard shortcuts (the deleted Foldkit `overlay/modal/keyboard-shortcuts.ts`, Discord's Mod+/
- * "Keyboard Combos"): every action on the user's keys, by category, in the platform's notation.
+ * Keyboard shortcuts (Discord's Mod+/ "Keyboard Combos"): every action on the user's keys, by category, in
+ * the platform's notation.
  */
 import { UiSchema } from "@effect/ui"
 import { Hazel } from "@hazel/ui/vocabulary/index"

@@ -1,8 +1,8 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * A new bot token, shown once (the deleted Foldkit `overlay/modal/bot-token-display.ts`): the warning,
- * the masked token with its reveal and copy buttons, and where to use it. Create and regenerate share it.
+ * A new bot token, shown once: the warning, the masked token with its reveal and copy buttons, and where to
+ * use it. Create and regenerate share it.
  */
 import { Command, Component } from "@effect/ui"
 import { Clipboard } from "@hazel/client-data/platform"

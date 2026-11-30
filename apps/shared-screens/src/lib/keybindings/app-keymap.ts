@@ -16,7 +16,7 @@ const composer = "Composer" satisfies KeymapCategory
 const message = "Message" satisfies KeymapCategory
 const help = "Help" satisfies KeymapCategory
 
-/** The specs, for a host that builds its own keymap from them (the web app adds Foldkit bindings). */
+/** The specs, for a host that builds its own keymap from them (the web app adds its hotkey bindings). */
 export const appKeymapSpecs = {
 	// Navigation
 	"commandPalette.open": {

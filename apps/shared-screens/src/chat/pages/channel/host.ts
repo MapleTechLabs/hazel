@@ -4,7 +4,7 @@
  * What the channel page (`ChannelPage.ts`) asks of its platform, and how its children reach it.
  * `ChannelPageHost` is the platform's: the channel shortcuts on the user's keys, typing and pasting
  * outside any field, the window's focus, files dragged over the page and the thread panel's stored
- * width (the web's is `web-foldkit/src/root/channel-page-host.ts`). `ChannelPageEvents` carries what
+ * width (the web's is `web/src/root/channel-page-host.ts`). `ChannelPageEvents` carries what
  * the page's lists and composers tell it (a thread, an attachment, a send) back to it.
  */
 import { ChannelId, MessageId } from "@hazel/schema"

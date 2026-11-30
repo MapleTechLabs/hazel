@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Change a member's role (the deleted Foldkit `overlay/modal/change-role.ts`, legacy
- * `change-role-modal.tsx`). Only an owner may make an owner; the write is optimistic.
+ * Change a member's role. Only an owner may make an owner; the write is optimistic.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { OrganizationMemberId, UserId } from "@hazel/schema"

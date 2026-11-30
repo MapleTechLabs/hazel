@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The Data sources views' shared pieces (today's `web-foldkit/.../settings/sources/parts.ts` and the
+ * The Data sources views' shared pieces (today's `web/.../settings/sources/parts.ts` and the
  * helpers the source detail reads from its overview): status badges, eyebrows, chips, what a source
  * adds, the failing source's banner and its connect button.
  */

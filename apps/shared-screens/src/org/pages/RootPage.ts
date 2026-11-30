@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/` (`web-foldkit/src/page/root`, now deleted): a loader that forwards to where sign-in started,
+ * `/` (`web/src/page/root`, now deleted): a loader that forwards to where sign-in started,
  * onboarding, the organization last opened on this device, any of the user's, or the picker. The
  * page decides when it knows enough; the host knows the routes (`RedirectFromRoot`).
  */

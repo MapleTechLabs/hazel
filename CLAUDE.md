@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a monorepo with the following structure:
 
-- `apps/web-foldkit/` - Web frontend built with Effect UI (`@effect/ui`) and the shared `hazel` vocabulary (`packages/ui`), Vite and TailwindCSS. Its pages are the shared screens in `apps/shared-screens`. Also the desktop app's webview
+- `apps/web/` - Web frontend built with Effect UI (`@effect/ui`) and the shared `hazel` vocabulary (`packages/ui`), Vite and TailwindCSS. Its pages are the shared screens in `apps/shared-screens`. Also the desktop app's webview
 - `apps/backend/` - The api Cloudflare Worker (Effect-TS): HTTP API, RPC, and the Durable Objects that hold the data (`src/worker/objects/`: `OrgObject`, `ChannelObject`, `UserObject`) over the directory D1 database
 - `apps/bot-gateway/` - Bot gateway Worker and its `BotGateway` Durable Object (one per bot)
 - `packages/db/` - Shared database package: effect-orm SQLite table definitions, the per-store table lists (`stores.ts`), the `Database` service, and the generated migrations
@@ -67,7 +67,7 @@ Local dev is `bun run alchemy:dev` (alias `bun run dev`): it runs every Worker i
 - `bun run test:once` - Run all tests once
 - `bun run test:coverage` - Run tests with coverage report
 
-### Web App (apps/web-foldkit)
+### Web App (apps/web)
 
 - `bun run dev` - Start Vite dev server on port 3100 (DO NOT USE - already running)
 - `bun run build` - Build for production
@@ -94,7 +94,7 @@ Local dev is `bun run alchemy:dev` (alias `bun run dev`): it runs every Worker i
 - **Styling**: pages draw with the `hazel` vocabulary, styled by its recipes and tokens (`packages/ui/src/style`); the frame's own markup (`src/root/frame.ts`, `chrome.ts`) uses TailwindCSS v4 on the theme tokens
 - **UI Components**: the `hazel` vocabulary (`packages/ui`, `docs/hazel-ui.md`); screens in `apps/shared-screens/src`
 - **Data**: TanStack DB collections synced from the Durable Objects over WebSockets (`packages/client-data`, `libs/effect-db-collection`; the app's one instance is `src/core/db/client.ts`)
-- **Rich Text**: ProseMirror composer (`src/editor/`)
+- **Rich Text**: the `hazel` `composer` primitive, whose web renderer runs ProseMirror (`packages/ui/src/web/primitives/controls/composer.ts`)
 - **Auth**: Hazel auth (`@yielded/auth`)
 
 ### Backend
@@ -127,7 +127,7 @@ Run `bun run format:fix` to apply formatting and fix linting issues automaticall
 
 ### UI: build from the kit
 
-Pages are `hazel` components (`docs/hazel-ui.md`): views say what a thing is and its state, never how it looks; a pattern the vocabulary lacks becomes a primitive or a closed option in `packages/ui`, never page styling (`apps/web-foldkit/DESIGN-RULES.md`). The web app's own class strings (the frame, the core styles) use tokens, by lint (`scripts/oxlint-plugins/hazel-ui.mjs`: no unknown or palette colours, arbitrary text sizes, radii or shadows, or `transition-all`). Existing violations are ratcheted per file in `scripts/oxlint-plugins/ui-kit-baseline.json`; after fixing some, run `bun run lint:ui-baseline`.
+Pages are `hazel` components (`docs/hazel-ui.md`): views say what a thing is and its state, never how it looks; a pattern the vocabulary lacks becomes a primitive or a closed option in `packages/ui`, never page styling (`apps/web/DESIGN-RULES.md`). The web app's own class strings (the frame, the core styles) use tokens, by lint (`scripts/oxlint-plugins/hazel-ui.mjs`: no unknown or palette colours, arbitrary text sizes, radii or shadows, or `transition-all`). Existing violations are ratcheted per file in `scripts/oxlint-plugins/ui-kit-baseline.json`; after fixing some, run `bun run lint:ui-baseline`.
 
 ### Package Import Guide
 
@@ -332,7 +332,7 @@ yield *
 
 ## Brand Icons
 
-Use Brandfetch CDN for integration brand logos/icons. See `apps/web-foldkit/src/core/lib/integrations/__data.ts` for the helper function.
+Use Brandfetch CDN for integration brand logos/icons. See `getBrandfetchIcon` in `apps/shared-screens/src/settings/integrations/catalog.ts` for the helper function.
 
 **URL Pattern**: `https://cdn.brandfetch.io/{domain}/w/{size}/h/{size}/theme/{theme}/{type}`
 
@@ -344,8 +344,9 @@ Use Brandfetch CDN for integration brand logos/icons. See `apps/web-foldkit/src/
 **Example**:
 
 ```typescript
-// For small inline icons, use type="icon"
-<img src="https://cdn.brandfetch.io/linear.app/w/64/h/64/theme/dark/icon" alt="Linear" className="size-4" />
+// For small inline icons, use type: "icon"
+const url = getBrandfetchIcon("linear.app", { size: 64, theme: "dark", type: "icon" })
+// https://cdn.brandfetch.io/linear.app/w/64/h/64/theme/dark/icon?token=...
 ```
 
 ## Design Context
@@ -370,9 +371,9 @@ Hazel Chat serves startup teams, developer teams, and enterprise teams who need 
 
 **Key design files:**
 
-- Theme tokens: `apps/web-foldkit/src/core/styles/theme.css`
-- Tailwind config & animations: `apps/web-foldkit/src/core/styles/styles.css`
-- Theme presets: `apps/web-foldkit/src/core/lib/theme/presets.ts`
+- Theme tokens: `apps/web/src/core/styles/theme.css`
+- Tailwind config & animations: `apps/web/src/core/styles/styles.css`
+- Theme presets: `apps/web/src/core/lib/theme/presets.ts`
 - Component library: the `hazel` vocabulary, `packages/ui/src` (recipes in `style/recipes`, web renderers in `web/primitives`)
 
 ### Design Principles

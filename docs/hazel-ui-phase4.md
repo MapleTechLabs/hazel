@@ -1,16 +1,17 @@
 # Hazel UI phase 4: the whole web app on Effect UI
 
-Status: done through Z2 (2026-11-29, branch `t3/eui-drop-foldkit`): every page is an Effect UI
-component, the Effect UI root owns everything the Foldkit host did, and Foldkit has left the repo
-(see "Z1 and Z2, as landed"). Plan v1 (2026-11-27) from branch `t3/hazel-ui-phase4-plan` (based on
+Status: done through Z2 (2026-11-29): every page is an Effect UI component, the Effect UI root owns
+everything the old framework's host did, and the old framework has left the repo (see "Z1 and Z2, as
+landed"). "The old framework", "the old app" and "the old kit" below mean the Elm-style framework the
+web app ran on before phase 4, its app shell and its UI kit; "today" means the time of the plan. Plan v1 (2026-11-27) from branch `t3/hazel-ui-phase4-plan` (based on
 the spike tip `9847a07f6`). Builds on `docs/hazel-ui.md` and the contracts in `packages/ui/CONTRACTS.md`.
 
 ## Decision (made by the user)
 
-The web app ships fully on Effect UI with no Foldkit left, and no screen exists twice. Every page
+The web app ships fully on Effect UI with none of the old framework left, and no screen exists twice. Every page
 is rebuilt from the shared `hazel` vocabulary (semantic primitives, closed options, styles as data),
 not ported to Effect UI's HTML builder. A pattern the vocabulary lacks becomes a primitive or a closed
-option in the contract, never page styling. The lab (`apps/web-foldkit/src/lab`) and the Foldkit
+option in the contract, never page styling. The lab (`apps/web/src/lab`) and the old
 design gallery (`design.gallery.ts`) are deleted by a separate shell lane, not ported. iOS is not live:
 the web is the product, but the vocabulary stays platform-neutral so iOS can follow (every new tag has
 an iOS lane and a pending iOS fixture).
@@ -38,34 +39,34 @@ Three waves, then the swap:
 2. **Foundations and primitives** (parallel): the web renderers of the new tags (lanes `W*`), and the
    app services, island page adapter, parity harness and logic moves the pages stand on (lanes `X*`).
 3. **Pages** (parallel, after their dependencies): each lane rebuilds one area as Effect UI components
-   in `hazel` under `apps/shared-screens/src/<area>/`, mounts it as an island page in the Foldkit app,
+   in `hazel` under `apps/shared-screens/src/<area>/`, mounts it as an island page in the old app,
    proves pixel parity against today's page on the offline fixture, makes it the default, and deletes
-   the Foldkit page. A screen exists twice only inside its own lane.
-4. **Swap** (serial): an Effect UI root replaces Foldkit's runtime and router (`Z1`), then Foldkit
-   and its dependencies leave the repo (`Z2`).
+   the old page. A screen exists twice only inside its own lane.
+4. **Swap** (serial): an Effect UI root replaces the old framework's runtime and router (`Z1`), then
+   the old framework and its dependencies leave the repo (`Z2`).
 
-Why islands first, not a new root first: the Foldkit app keeps shipping every day of the move; each
-page lane can measure parity against the live Foldkit page with a flag; and the risky root questions
+Why islands first, not a new root first: the old app keeps shipping every day of the move; each
+page lane can measure parity against the live old page with a flag; and the risky root questions
 (router, history restore, hot reload, code splitting) are proven by a gate (`X0`) early but only bet
 on at the end, when every page is already a component.
 
 ### Page code that does not change at the swap
 
-A page never talks to Foldkit or to its host directly. It reads its route and the session through
+A page never talks to the old framework or to its host directly. It reads its route and the session through
 props, and asks the app for things through `Command.Service`s (`X1`):
 
 | Today (`PageOutMessage`, `page/out-message.ts`)                                                                                                   | Phase 4 page                                                   | Island phase layer                                             | After `Z1`                                   |
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------- |
 | `RequestedNavigation` (21 `requestedOrgNavigation`)                                                                                               | `app/Navigate` Command (route, replace, toast)                 | dispatches `ClickedLink` into the root                         | `Router.push`/`replace`                      |
-| `RequestedToast` (232 uses in settings, 31 in customers)                                                                                          | `app/ShowToast`                                                | Foldkit toaster                                                | `ToastProvider` (`receives`)                 |
-| `RequestedModal` (19 sites, 20 modal kinds)                                                                                                       | `app/OpenModal`                                                | Foldkit modal registry                                         | `ModalProvider`                              |
+| `RequestedToast` (232 uses in settings, 31 in customers)                                                                                          | `app/ShowToast`                                                | the old toaster                                                | `ToastProvider` (`receives`)                 |
+| `RequestedModal` (19 sites, 20 modal kinds)                                                                                                       | `app/OpenModal`                                                | the old modal registry                                         | `ModalProvider`                              |
 | `RequestedCommandPalette`, `RequestedTheme`, `SignOut`, `SoundSettings`, `Keybindings`, `CurrentUserRefresh`, `UpdateCheck/Install`, `DmCreation` | one Command each, in `apps/shared-screens/src/app/requests.ts` | the matching root message                                      | the matching provider or service             |
 | `Shared` (`page/contract.ts:24`, 15 fields)                                                                                                       | props: the page's own subset (`orgSlug`, `member`, `nowMs`...) | read from the root Model at mount, changes through `Root.send` | `SessionProvider` `shares`, pages `reads` it |
 
 ## Inventory
 
-Measured with `wc -l` over non-test, non-gallery files (`apps/web-foldkit/src`). Tests are counted
-separately: 287 test files, 74 on `foldkit/story` and 85 on `foldkit/scene`; each lane rewrites its
+Measured with `wc -l` over non-test, non-gallery files (`apps/web/src`). Tests are counted
+separately: 287 test files, 74 on the old framework's `story` and 85 on its `scene`; each lane rewrites its
 page's tests on Effect UI's `Story` and `Scene` (close in concept, not a drop-in; see "Effect UI
 gaps"). Primitives in **bold** are phase 4 additions.
 
@@ -110,7 +111,7 @@ gaps"). Primitives in **bold** are phase 4 additions.
 
 | Subsystem                                                                                                                                                                        | Lines  | What it is                                                                                                     | Becomes                                                                                                                                                                                                  |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kit `ui/` (stateful: calendar, date-picker, date-segments, date-field, combo-box, command-menu, choice-box, select, menu, popover, tooltip, modal, toast, tabs, slider, toolbar) | 6,000  | Foldkit components with Models and Mounts                                                                      | hazel renderers own the behaviour: **`datePicker`**, `select` **searchable**, **`commandPalette`**, **`choiceGroup`**, `select`, `menu`, `popover`, `tooltip`, `dialog`, `toast`, `tabBar`, **`slider`** |
+| Kit `ui/` (stateful: calendar, date-picker, date-segments, date-field, combo-box, command-menu, choice-box, select, menu, popover, tooltip, modal, toast, tabs, slider, toolbar) | 6,000  | old-kit components with Models and Mounts                                                                      | hazel renderers own the behaviour: **`datePicker`**, `select` **searchable**, **`commandPalette`**, **`choiceGroup`**, `select`, `menu`, `popover`, `tooltip`, `dialog`, `toast`, `tabBar`, **`slider`** |
 | Kit `ui/` (stateless views and `ui/aria/*`)                                                                                                                                      | 6,200  | buttons, fields, data table, cards, callout, badges, headings, page header, sidebar, split panel, ARIA helpers | the matching primitives; `data-table.ts` is **`table`**, `callout.ts` **`banner`**, `page-header.ts` `screen` **crumbs**, `split-panel.ts` `splitView` **resizable**; `aria/*` is renderer internals     |
 | Overlays: modal stack (`overlay/modal*`, 20 modals)                                                                                                                              | 6,000  | one open modal, opened from anywhere through `RequestedModal`                                                  | `app/OpenModal` + `ModalProvider`; each modal a component on `dialog` (lanes `PO1`, `PO2`)                                                                                                               |
 | Overlays: command palette                                                                                                                                                        | 3,100  | six pages, local and server search, filter-chip query editor, recent items                                     | **`commandPalette`** + `CommandPaletteProvider` (lane `PO3`)                                                                                                                                             |
@@ -124,9 +125,9 @@ gaps"). Primitives in **bold** are phase 4 additions.
 | Assistant (`assistant/`)                                                                                                                                                         | 2,448  | AI side panel: history, streaming replies, reasoning, tool work log, questions, approvals                      | `splitView` **detail**, `message`, **`disclosure`** (reasoning, work log), `item`, **`choiceGroup`**, `composer` (lane `PC11`)                                                                           |
 | Uploads (`composer/upload.ts`, `settings/upload.ts`, `core/lib/upload-to-storage`)                                                                                               | 400    | presigned uploads with progress                                                                                | the `Files` service (lane F, done) plus an upload Command; `Attachment.progress`, **`failed`**                                                                                                           |
 | `core/` (db, config, lib, utils, components, styles)                                                                                                                             | 7,402  | data layer, pure logic, tailwind-variants styles                                                               | data stays (`@hazel/client-data`); pure logic moves (`X3a`); `*.styles.ts` die with the kit (`Z2`)                                                                                                       |
-| `icons/` (94 Foldkit icon functions)                                                                                                                                             | 4,170  | the web's icons                                                                                                | SVG data in `packages/ui` (`X5`); `IconName` already lists all 94                                                                                                                                        |
+| `icons/` (94 old-kit icon functions)                                                                                                                                             | 4,170  | the web's icons                                                                                                | SVG data in `packages/ui` (`X5`); `IconName` already lists all 94                                                                                                                                        |
 | `app/`, `platform/`, `mount/`, `main.ts`, `entry.ts`, `islands/`                                                                                                                 | 5,600  | root Model and update, presence, desktop updates, Tauri glue, the old virtual list, islands                    | the Effect UI root and providers (`Z1`); `mount/message-list.ts` already replaced by `list`                                                                                                              |
-| Lab (`lab/`, 10k) and galleries                                                                                                                                                  | 10,800 | Foldkit gallery and lab                                                                                        | deleted by the separate shell lane, not ported                                                                                                                                                           |
+| Lab (`lab/`, 10k) and galleries                                                                                                                                                  | 10,800 | the old gallery and lab                                                                                        | deleted by the separate shell lane, not ported                                                                                                                                                           |
 
 ## Pattern gaps and the contract additions
 
@@ -215,15 +216,15 @@ iframe, `chat/html-render.ts`) and `GifPicker` (exists). Each falls back on iOS 
 `GAPS.md` "Open": web-relevant ones are fixed by the lanes that touch them (`divider-*` in `PC8`,
 `icon-tile-tints` and `channel-icon-surface` in `W1`).
 
-## Effect UI gaps (Foldkit patterns that do not map)
+## Effect UI gaps (old-framework patterns that do not map)
 
-Effect UI has no parent-to-child message: Foldkit's `informOf*` become props and `request*` have no
+Effect UI has no parent-to-child message: the old framework's `informOf*` become props and `request*` have no
 equivalent (`@effect/ui` `CLAUDE.md`, "Who owns the state"). The audit found about 150 sites in the
-groups below (paths under `apps/web-foldkit/src`).
+groups below (paths under `apps/web/src`).
 
 | Group                                  | Sites                                                                                                                                                                                                                                                                                                   | Redesign                                                                                                                                                                                                                                                                                                                                                                                                        |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shared state pushed into pages         | `informShared` (`page/registry.ts:192`, 22 pages with `sharedChanged`), `routeChanged` (7 pages), `Shell.informContext` (`main.ts:297`), `ChannelsSidebar.setContext`, `CustomersSidebar.setOrganization` (`shell/update.ts:265,272`)                                                                   | props in the island phase; `SessionProvider` `shares` after `Z1`, pages `reads` it and key queries on its org id; the route is a prop, and a page keyed by `page/contract.ts`'s `key` remounts where Foldkit re-inited                                                                                                                                                                                          |
+| Shared state pushed into pages         | `informShared` (`page/registry.ts:192`, 22 pages with `sharedChanged`), `routeChanged` (7 pages), `Shell.informContext` (`main.ts:297`), `ChannelsSidebar.setContext`, `CustomersSidebar.setOrganization` (`shell/update.ts:265,272`)                                                                   | props in the island phase; `SessionProvider` `shares` after `Z1`, pages `reads` it and key queries on its org id; the route is a prop, and a page keyed by `page/contract.ts`'s `key` remounts where the old framework re-inited                                                                                                                                                                                |
 | Data pushed into a child               | `Write.forwardComposerData` (`page/chat/channel/page.ts:608-624`), `MessageList.setKeys` (`:306`), `setCommandSubmission` (`composer/draft-update.ts:168`), `Calendar.showValue` (`ui/date-picker.ts:152`)                                                                                              | props (the child reads them; for work on change, `Subscription.make(name, [prop], ...)`)                                                                                                                                                                                                                                                                                                                        |
 | Page-local `request*` fetches          | `requestSuggestions` (`customers/detail/update.ts:223`), `requestWebhooksOnce`, `requestInvites`, `requestFor`, `requestList`, `requestWorkspaces`, `requestConnections`, `requestExternalChannels`, `requestUnfurls`, `requestDm`                                                                      | not parent-to-child: each is a `Query` keyed on the org id; the forced refetches become `invalidates` tags on the mutating `Command.Service`; version counters go away; unfurls are `queryMany` per URL                                                                                                                                                                                                         |
 | Opening or closing a child's popup     | `Modal.open/close` (38 calls, 12 files), `PopoverControl.open/close` (10), `ConfirmAction.ask` (35 calls, 7 files), `Menu` opened by key (`customers/detail/update.ts:393`), `CommandMenu.open` (`command-palette/update.ts:58`), toolbar buttons opening pickers (`page/chat/channel/page.ts:413-430`) | the hazel overlay tags are controlled already (`open` + `dismiss`): the page keeps `open` in its Model; a confirm renders only while the Model holds its target and emits confirmed or cancelled                                                                                                                                                                                                                |
@@ -232,40 +233,40 @@ groups below (paths under `apps/web-foldkit/src`).
 | Focus, scroll, DOM work inside a child | `MessageList.scrollToEnd`, `revealRow`, `centerRow`, `scrollByPage` (`write.ts:142`, `jump.ts:100`), `Write.focusComposer` and global typing into the composer (`page.ts:526-532,861-863`)                                                                                                              | `Hazel.Host` commands resolve only inside the issuing instance, so the parent becomes a shared-state owner: it `shares` a request (`{target, id}`) and the child `reads` it with `onChange`, running its own `scrollTo` or `focus`. `onChange` fires on change, not on mount, so a remount never replays it. The composer takes global typing itself (`HtmlSubscription.onDocument`, gated on a `focused` prop) |
 | Content put into a child               | `DraftUpdate.setReply`, `startEditing` (`write.ts:525-539`), `ComposerUpdate.setDraft`, `Overlays.openReactionModal`                                                                                                                                                                                    | lifted: `composer.context` and the draft are the page's; the draft component is keyed by the edit id                                                                                                                                                                                                                                                                                                            |
 | Wrapper plumbing                       | 222 `Got*Message` constructors, 68 `Update.foldChild`, `h.submodel` (102)                                                                                                                                                                                                                               | gone: children are components with `events` mapped in `onEmit`                                                                                                                                                                                                                                                                                                                                                  |
-| Global singletons                      | modals, toasts, palette, theme, session, hotkeys (`overlay/*`, `theme.ts`, `session.ts`), module state (`customers/detail/note-drafts.ts:11`, `chat/tooltip-host.ts:57`)                                                                                                                                | `X1` Command.Services in the island phase; providers with `receives` after `Z1`; a modal's late Command results (Foldkit's retired instances, `overlay/modal.ts:72`) report through `ToastProvider`, because an unmounted child loses them                                                                                                                                                                      |
+| Global singletons                      | modals, toasts, palette, theme, session, hotkeys (`overlay/*`, `theme.ts`, `session.ts`), module state (`customers/detail/note-drafts.ts:11`, `chat/tooltip-host.ts:57`)                                                                                                                                | `X1` Command.Services in the island phase; providers with `receives` after `Z1`; a modal's late Command results (the old framework's retired instances, `overlay/modal.ts:72`) report through `ToastProvider`, because an unmounted child loses them                                                                                                                                                            |
 | Files in the Model                     | `File` in Models (`composer/draft.ts:46`, `custom-emojis/model.ts:22`)                                                                                                                                                                                                                                  | handles stay in the `Files` service; the Model keeps ids (history restore cannot encode a `File`)                                                                                                                                                                                                                                                                                                               |
 | Live queries                           | `liveQueryStream` (54 importers)                                                                                                                                                                                                                                                                        | Effect UI has no live-query primitive; the islands' pattern (`apps/shared-screens/src/activity/Activity.ts:296`, `Subscription.make` over `liveQueryStream`) becomes one helper (`X1`)                                                                                                                                                                                                                          |
 | DOM helpers Effect UI lacks            | `lockScroll`, `inertOthers`, `restoreInert` (`ui/aria/overlay.ts:72-75`)                                                                                                                                                                                                                                | owned by the overlay renderers in `packages/ui/src/web` (lane A3 did focus trapping; `W6`, `W7` add scroll lock and inert)                                                                                                                                                                                                                                                                                      |
-| Module mapping                         | `foldkit/mount` 34 files, `foldkit/dom` 37, `foldkit/file` 13, `fieldValidation` 14, `asyncData` 60, `navigation` 15, `route` 1, `render` 9                                                                                                                                                             | `Mount`, `HtmlCommand`/`HtmlSubscription`, `HtmlFiles` (through `Files`), `Validation`, `Query` results, `Router`, `Route`, `HtmlCommand.waitForPaint`                                                                                                                                                                                                                                                          |
+| Module mapping                         | the old framework's `mount` 34 files, `dom` 37, `file` 13, `fieldValidation` 14, `asyncData` 60, `navigation` 15, `route` 1, `render` 9                                                                                                                                                                 | `Mount`, `HtmlCommand`/`HtmlSubscription`, `HtmlFiles` (through `Files`), `Validation`, `Query` results, `Router`, `Route`, `HtmlCommand.waitForPaint`                                                                                                                                                                                                                                                          |
 
 ## Lane plan
 
-Sizes are the Foldkit lines a lane replaces (or the primitive work). Each lane is sized for about an
+Sizes are the old-framework lines a lane replaces (or the primitive work). Each lane is sized for about an
 hour. Every lane follows `docs/hazel-ui.md` "Rules for implementing agents" and `packages/ui/LANES.md`
 "How a lane works": owned paths only, no `bun.lock`, `package.json`, CI, generated files or lint
 baselines (the integrator), no em dashes, `HAZEL-GAP` markers instead of inventing options.
 
 ### Wave 1a: foundations (start at once)
 
-| Lane | Work                                                                                                                                                                                                                                                                                                                                                                     | Size       | Depends on | Verify                                                                                                                   |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------ |
-| X0   | Root gate: `AppRoute` as an Effect UI `Route`, a hazel root on `Renderer.mount` with the router, history restore, one `Component.lazy` page, the head, in a throwaway entry of the offline build; records what hot reload and devtools lose app-wide                                                                                                                     | spike      | none       | the offline build switches routes, Back restores a page's Model, the lazy chunk loads; a written verdict                 |
-| X1   | App services and the island page adapter: `apps/shared-screens/src/app/` (`requests.ts` Command.Services for every `PageOutMessage`, session props, the live-query helper); `apps/web-foldkit/src/islands/page.ts` (`islandPage(id, component, toProps)` behind `hazel:page:<id>`, layers bridging to the Foldkit root); a `test` script for shared-screens (integrator) | about 1.5k | none       | `bun run --cwd apps/shared-screens typecheck`, `bun run --cwd apps/web-foldkit typecheck`, a scene test of a sample page |
-| X2   | Parity harness: `packages/ui/scripts/compare-pages.ts` (from `compare-islands.ts`) over a glob registry `apps/web-foldkit/src/parity/pages/<id>.ts` (`{flag, href, island, wide, steps}`; steps open menus and dialogs), per-page fixture data by glob `apps/ios/fixture/pages/<id>.ts`, a baseline mode against stored strips                                           | about 0.8k | none       | it reproduces today's island numbers for the three existing islands                                                      |
-| X3a  | Pure logic out of the app: `core/lib` (search filter parser, format, emoji, unread, theme presets and remix, keybindings minus Foldkit's `Dom`), `core/utils`, `ui/calendar-date.ts` into `apps/shared-screens/src/lib/`, re-export shims left behind                                                                                                                    | about 3.5k | none       | both typechecks; the moved modules' own tests                                                                            |
-| X3b  | `customers/*.ts` (queries, actions, format, SLA, suggestions, groups, providers) into `apps/shared-screens/src/customers/data/`, shims left behind                                                                                                                                                                                                                       | about 4.1k | none       | both typechecks; the moved tests                                                                                         |
-| X5   | Icons as data: the 94 icons as generated SVG strings in `packages/ui/src/web/icons.generated.ts` (and `export-icons.ts` reads them), so nothing in `packages/ui` imports `web-foldkit/src/icons`                                                                                                                                                                         | about 0.3k | none       | `bun run --cwd packages/ui verify:A1`; icon pixel diffs unchanged                                                        |
+| Lane | Work                                                                                                                                                                                                                                                                                                                                                         | Size       | Depends on | Verify                                                                                                           |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| X0   | Root gate: `AppRoute` as an Effect UI `Route`, a hazel root on `Renderer.mount` with the router, history restore, one `Component.lazy` page, the head, in a throwaway entry of the offline build; records what hot reload and devtools lose app-wide                                                                                                         | spike      | none       | the offline build switches routes, Back restores a page's Model, the lazy chunk loads; a written verdict         |
+| X1   | App services and the island page adapter: `apps/shared-screens/src/app/` (`requests.ts` Command.Services for every `PageOutMessage`, session props, the live-query helper); `apps/web/src/islands/page.ts` (`islandPage(id, component, toProps)` behind `hazel:page:<id>`, layers bridging to the old root); a `test` script for shared-screens (integrator) | about 1.5k | none       | `bun run --cwd apps/shared-screens typecheck`, `bun run --cwd apps/web typecheck`, a scene test of a sample page |
+| X2   | Parity harness: `packages/ui/scripts/compare-pages.ts` (from `compare-islands.ts`) over a glob registry `apps/web/src/parity/pages/<id>.ts` (`{flag, href, island, wide, steps}`; steps open menus and dialogs), per-page fixture data by glob `apps/ios/fixture/pages/<id>.ts`, a baseline mode against stored strips                                       | about 0.8k | none       | it reproduces today's island numbers for the three existing islands                                              |
+| X3a  | Pure logic out of the app: `core/lib` (search filter parser, format, emoji, unread, theme presets and remix, keybindings minus the old framework's `Dom`), `core/utils`, `ui/calendar-date.ts` into `apps/shared-screens/src/lib/`, re-export shims left behind                                                                                              | about 3.5k | none       | both typechecks; the moved modules' own tests                                                                    |
+| X3b  | `customers/*.ts` (queries, actions, format, SLA, suggestions, groups, providers) into `apps/shared-screens/src/customers/data/`, shims left behind                                                                                                                                                                                                           | about 4.1k | none       | both typechecks; the moved tests                                                                                 |
+| X5   | Icons as data: the 94 icons as generated SVG strings in `packages/ui/src/web/icons.generated.ts` (and `export-icons.ts` reads them), so nothing in `packages/ui` imports `web/src/icons`                                                                                                                                                                     | about 0.3k | none       | `bun run --cwd packages/ui verify:A1`; icon pixel diffs unchanged                                                |
 
 ### X0 verdict (lane X0 + X1, 2026-11-27)
 
-X0 and X1 ran on the root a shell lane had already built (`apps/web-foldkit/src/root`: `Renderer.mount`
-with `BrowserRouter`, one Foldkit host for the unconverted pages, converted screens placed in holes).
+X0 and X1 ran on the root a shell lane had already built (`apps/web/src/root`: `Renderer.mount`
+with `BrowserRouter`, one old-framework host for the unconverted pages, converted screens placed in holes).
 Islands are gone, so the island adapter became a **native page registry**:
 
 - `src/root/native-pages.ts` maps a route tag to an Effect UI page (`Component.lazy`) and its props
   (the route, the `Session` from the root's Model, a loader fallback). For a registered route the root
-  draws the page where the frame shows the page (`app.ts` `page`), and the Foldkit host's `page` region
-  is never adopted. A page lane adds one entry and deletes its Foldkit page from `page/registry.ts`;
+  draws the page where the frame shows the page (`app.ts` `page`), and the old host's `page` region
+  is never adopted. A page lane adds one entry and deletes its old page from `page/registry.ts`;
   the host then builds no page Model for the route.
 - `apps/shared-screens/src/app/`: `requests.ts` (one `Command.Service` per `PageOutMessage`, silent to
   the page, plus `LoadPage` for a full load), `session.ts` (the `Session` prop), `live.ts` (`withData`,
@@ -274,7 +275,7 @@ Islands are gone, so the island adapter became a **native page registry**:
   `PageOutMessage` handling; what the host still owns (modals, palette, DM creation, updates) goes to it
   as `ShellRequest.RequestedPageOut`.
 - The proof page is `invite` (`apps/shared-screens/src/auth/pages/invite/InvitePage.ts`, a `Query` for
-  the preview, `AcceptInvitation`, `LoadPage` and `SignOut` requests), with its scene test; the Foldkit
+  the preview, `AcceptInvitation`, `LoadPage` and `SignOut` requests), with its scene test; the old
   page is deleted.
 
 **The gate, measured** on the offline build with code splitting on (the shipping offline build sets
@@ -282,23 +283,23 @@ Islands are gone, so the island adapter became a **native page registry**:
 Rolldown's default splitting back on; the web config's chunk groups hang on the hybrid entry's
 top-level await), served from `dist`, driven by Playwright:
 
-| Check                            | Result                                                                                                                                                                                                                          |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lazy chunk                       | `InvitePage-*.js` 58.0 kB (19.6 kB gzip), not fetched on `/hazel/chat` (0 loads), fetched once on the push to `/invite/<token>` (page shown 33 to 35 ms after the push, two runs), not fetched again after Back (1 load in all) |
-| Native and Foldkit routes switch | `/hazel/chat` (Foldkit, page region present) to `/invite/<token>` (native, page region absent) to `/hazel/chat` (region back, invite gone)                                                                                      |
-| Back restores the Model          | the refused accept leaves `acceptance: Failed`; after the push away and Back the failure banner shows again (7 to 10 ms), which `init` (`Idle`) never draws; `history.state` holds `@effect/ui`                                 |
-| Head                             | `(6) Chat · Hazel`, `(6) Invitation · Hazel`, `(6) Chat · Hazel`, and `(6) Invitation · Hazel` after Back (the root's `head`)                                                                                                   |
+| Check                        | Result                                                                                                                                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lazy chunk                   | `InvitePage-*.js` 58.0 kB (19.6 kB gzip), not fetched on `/hazel/chat` (0 loads), fetched once on the push to `/invite/<token>` (page shown 33 to 35 ms after the push, two runs), not fetched again after Back (1 load in all) |
+| Native and old routes switch | `/hazel/chat` (old app, page region present) to `/invite/<token>` (native, page region absent) to `/hazel/chat` (region back, invite gone)                                                                                      |
+| Back restores the Model      | the refused accept leaves `acceptance: Failed`; after the push away and Back the failure banner shows again (7 to 10 ms), which `init` (`Idle`) never draws; `history.state` holds `@effect/ui`                                 |
+| Head                         | `(6) Chat · Hazel`, `(6) Invitation · Hazel`, `(6) Chat · Hazel`, and `(6) Invitation · Hazel` after Back (the root's `head`)                                                                                                   |
 
 **Hot reload and devtools, measured.** A jsdom script with a devtools hook installed mounted one
 component each way: `Renderer.mount` registered no hot hook, logged 0 entries and offered 0 roots to
 the devtools; `BrowserHost.mount` registered the hook (`Symbol.for("@effect/ui/hot")`), logged 2 entries
 and offered 1 root. What that means today in `vite dev`:
 
-- No module in `apps/web-foldkit/src` and nothing in `@effect/ui@4d6d7ec` calls `import.meta.hot`, so an
-  edit to the root or a native page is a full reload. The Foldkit host keeps its Model across it (the
-  Foldkit Vite plugin, keyed on `#foldkit-host`); the root, the native pages and the converted screens
+- No module in `apps/web/src` and nothing in `@effect/ui@4d6d7ec` calls `import.meta.hot`, so an
+  edit to the root or a native page is a full reload. The old host keeps its Model across it (the old
+  framework's Vite plugin, keyed on its host element); the root, the native pages and the converted screens
   start from `init` (boot flags come back from storage; the session and queries refetch).
-- Foldkit DevTools shows the host's messages only. The Effect UI root is invisible to any devtools:
+- The old framework's DevTools shows the host's messages only. The Effect UI root is invisible to any devtools:
   `Renderer.mount` never reads the devtools hook, and no Effect UI devtools client is installed.
 
 **What Z1 needs** (the user's answer 3: both must work before Z1 lands):
@@ -315,8 +316,8 @@ and offered 1 root. What that means today in `vite dev`:
    Vite's full reload (the saved state goes to `sessionStorage` and the next mount adopts it), and accept
    component modules for the swap hook. Upstream ask: the Effect UI Vite plugin (not in this snapshot);
    local fallback: `import.meta.hot?.on("vite:beforeFullReload", ...)` in `entry.ts`, state only, no swap.
-3. **A devtools client** that installs `Symbol.for("@effect/ui/devtools")` before the mount (Foldkit's
-   overlay goes with Foldkit at Z2).
+3. **A devtools client** that installs `Symbol.for("@effect/ui/devtools")` before the mount (the old
+   framework's overlay goes with it at Z2).
 
 Also found: the offline fixture's session check fails (`[auth] session check failed Unavailable`), so a
 cold load of a public route (`/invite/<token>`) waits on the session forever offline; the gate starts on
@@ -353,11 +354,11 @@ The iOS halves (S1 to S5) wait until iOS is live.
 
 Every page lane: rebuilds its area as components in `apps/shared-screens/src/<area>/` (pages under
 `pages/` mirroring the URL, per Effect UI's "Organizing an app"), registers each page in
-`apps/web-foldkit/src/root/native-pages.ts` (X0+X1; invite is the worked example) and adds its parity
-entry under `src/parity/pages/` with `flag: parityFlag("<RouteTag>")` (`"0"` draws today's Foldkit page),
+`apps/web/src/root/native-pages.ts` (X0+X1; invite is the worked example) and adds its parity
+entry under `src/parity/pages/` with `flag: parityFlag("<RouteTag>")` (`"0"` draws today's old page),
 seeds the offline fixture, rewrites its tests on Effect UI `Story`/`Scene`, reaches parity live, commits
-the "today" strips as the baseline, then deletes the Foldkit page and its tests in the same branch.
-Verify: `bun run --cwd apps/shared-screens typecheck && bun run --cwd apps/web-foldkit typecheck &&
+the "today" strips as the baseline, then deletes the old page and its tests in the same branch.
+Verify: `bun run --cwd apps/shared-screens typecheck && bun run --cwd apps/web typecheck &&
 bun run --cwd apps/shared-screens test <area> && bun run --cwd apps/ios build:web:offline &&
 bun packages/ui/scripts/compare-pages.ts --only <id>`, plus `bun run lint`.
 
@@ -393,7 +394,7 @@ bun packages/ui/scripts/compare-pages.ts --only <id>`, plus `bun run lint`.
 | PC4  | chat: message overlays (toolbar, More, profile popover, reactions)                                                                         | 3.0k | W11                             |
 | PC6  | chat: rich content (embeds, unfurls as queries, `HtmlRender` extension, streaming replies)                                                 | 3.3k | W1                              |
 | PC7  | chat: header, pins, notification control, banners, customer card, issue control                                                            | 1.9k | W9                              |
-| PC8  | chat: channel shell, new-messages bar, jump, hotkeys; deletes the Foldkit list data (2.5k)                                                 | 3.5k | PC3, PC4, PC6, PC7              |
+| PC8  | chat: channel shell, new-messages bar, jump, hotkeys; deletes the old list data (2.5k)                                                     | 3.5k | PC3, PC4, PC6, PC7              |
 | PC9  | chat: thread panel                                                                                                                         | 0.9k | PC8, W10                        |
 | PC10 | chat: Files and Media pages                                                                                                                | 1.0k | W7, W11                         |
 | PC11 | assistant panel                                                                                                                            | 2.4k | W10, W12a                       |
@@ -411,15 +412,15 @@ bun packages/ui/scripts/compare-pages.ts --only <id>`, plus `bun run lint`.
 
 ### Wave 3: the swap (serial)
 
-| Lane | Work                                                                                                                                                                                                                                                                                                                                                         | Depends on                        | Verify                                                                                                                              |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Z1   | The Effect UI root: `AppRoute` on `Route` and the router (from X0), `SessionProvider`, `ThemeProvider`, `ToastProvider`, `ModalProvider`, `CommandPaletteProvider`, the `Shortcuts` service, the shell and every page mounted directly; `X1`'s layers switch from the Foldkit bridge to the providers; `entry.ts` mounts it; islands and `PageOutMessage` go | every page lane, X0               | both typechecks, every page's tests, `compare-pages.ts` in baseline mode for every page, a manual smoke of sign-in, chat, customers |
-| Z2   | Delete Foldkit: `foldkit`, `@foldkit/ui`, `@foldkit/devtools`, `@foldkit/vite-plugin`, `@foldkit/oxlint-plugin`, `patches/foldkit@0.171.0.patch`, the Foldkit chunk in `vite.config.ts`, knip ignores, `core/components/ui/*.styles.ts`, the kit parity gallery in `packages/ui/src/gallery` (its kit diffs become stored baselines first), any shim from X3 | Z1, the shell lane's lab deletion | `rg -l "foldkit" apps packages` finds nothing; root `bun run typecheck`, `lint`, `knip`, `format:check`; the offline build          |
+| Lane | Work                                                                                                                                                                                                                                                                                                                                                     | Depends on                        | Verify                                                                                                                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Z1   | The Effect UI root: `AppRoute` on `Route` and the router (from X0), `SessionProvider`, `ThemeProvider`, `ToastProvider`, `ModalProvider`, `CommandPaletteProvider`, the `Shortcuts` service, the shell and every page mounted directly; `X1`'s layers switch from the old bridge to the providers; `entry.ts` mounts it; islands and `PageOutMessage` go | every page lane, X0               | both typechecks, every page's tests, `compare-pages.ts` in baseline mode for every page, a manual smoke of sign-in, chat, customers                       |
+| Z2   | Delete the old framework: its core, UI kit, devtools, Vite plugin and oxlint plugin packages, its `patches/` entry, its chunk in `vite.config.ts`, knip ignores, `core/components/ui/*.styles.ts`, the kit parity gallery in `packages/ui/src/gallery` (its kit diffs become stored baselines first), any shim from X3                                   | Z1, the shell lane's lab deletion | a search for the old framework's name in `apps` and `packages` finds nothing; root `bun run typecheck`, `lint`, `knip`, `format:check`; the offline build |
 
 ### Z1 and Z2, as landed (2026-11-29)
 
-- **Z1.** The embedded Foldkit host (`main.ts`, `app/*`, `root/foldkit.ts`, the `page` and `overlays`
-  regions, the `dms` hole) is gone. The root (`src/root`) owns what it did: the toasts
+- **Z1.** The embedded old-framework host (`main.ts`, `app/*`, the root's bridge module, the `page` and
+  `overlays` regions, the `dms` hole) is gone. The root (`src/root`) owns what it did: the toasts
   (`root/toasts.ts`, drawn as hazel `toast`s, a `ToastRequest` with a shown `id` replaces it in place),
   the channel data the badge and Alt+Arrow read (`shell/channels-sidebar`), the user's organizations,
   the member's unread notifications and "Mark all as read" (`shell/notifications.ts`), the docked
@@ -427,14 +428,14 @@ bun packages/ui/scripts/compare-pages.ts --only <id>`, plus `bun run lint`.
   layout keys and the desktop menu. Pages' requests are one path (`AppRequest`, `root/logic.ts`
   `appRequest`); `PageOutMessage`, `ShellRequest` and `HostOut` are gone. A page states what the AI
   panel should know with a report to `PageContext` (`shared-screens/src/app/page-context.ts`; the
-  channel and the customer pages do). Foldkit's `Dom` stream helpers and `AsyncData` live on as small
+  channel and the customer pages do). The old framework's `Dom` stream helpers and `AsyncData` live on as small
   local modules (`core/lib/dom-streams.ts`, `core/lib/async-data.ts`).
-- **Z2.** `foldkit`, `@foldkit/*`, the patch, the Vite plugin and chunk, the Foldkit lint plugin, the
-  kit (`src/ui`, `core/components/ui`, `src/icons`) and the Foldkit-only views in `chat`, `customers`
-  and `editor` are deleted. The frame draws its icons from `packages/ui/src/web/icons.generated.ts`
+- **Z2.** The old framework's packages, the patch, the Vite plugin and chunk, its lint plugin, the
+  kit (`src/ui`, `core/components/ui`, `src/icons`) and the old-framework-only views in `chat`,
+  `customers` and `editor` are deleted. The frame draws its icons from `packages/ui/src/web/icons.generated.ts`
   (now hand-kept data) and its few controls from `root/chrome.ts`. `packages/ui`'s kit side of the
-  gallery, `test-motion.ts` and the kit diffs in `test-web.ts` went with the kit; `apps/web-foldkit`
-  keeps its name for now.
+  gallery, `test-motion.ts` and the kit diffs in `test-web.ts` went with the kit. The web app was
+  later renamed to `apps/web`.
 
 67 lanes in all: 6 foundations, 14 primitive lanes, 45 page lanes, 2 swap lanes. Page lanes carry a
 `P` prefix (`PS` settings, `PK` customers, `PC` chat, `PA` auth and org, `PO` overlays, `PH` shell) so
@@ -449,7 +450,7 @@ they never read as the phase 2 web (`A1` to `A5`) or iOS (`S0` to `S5`) lanes.
   (today | hazel | diff) to `docs/hazel-ui-screens/phase4/<id>/`.
 - **Tolerance:** the islands' bar (`compare-pages.ts` prints `OVER TOLERANCE` past it): every residue a channel delta of 5 or less
   (antialiasing); anything else is a bug or a listed known diff with a reason, reviewed by the user.
-- **Before deleting the Foldkit page:** the lane commits the "today" strips as the baseline; from then
+- **Before deleting the old page:** the lane commits the "today" strips as the baseline; from then
   on `compare-pages.ts --baseline` diffs the hazel page against them (this is what `Z1` runs).
 - **Per primitive:** the `W*` lanes keep the G6 kit diffs (`known-diffs.json`) as today.
 
@@ -461,10 +462,10 @@ they never read as the phase 2 web (`A1` to `A5`) or iOS (`S0` to `S5`) lanes.
 | One `effect` for both frameworks                                                                          | Effect UI peers `effect ^4.1.4`; the repo pins 4.1.5 in the catalog. Pin the catalog until Z2, then follow Effect UI's peer range                                                                                                                                                                                                                                                                                                                                                                                           |
 | No hot reload or devtools for a hazel root                                                                | Today only islands lose them; after `Z1` the whole app does (`Renderer.mount` instead of `BrowserHost.mount`). `X0` measures it; ask upstream for custom roots in `BrowserHost.mount` before `Z1`, or accept the loss (open question 3)                                                                                                                                                                                                                                                                                     |
 | `@effect/ui-kit` is not installed                                                                         | Nothing here needs it: the hazel web renderers own keyboard, focus and ARIA (as lanes A2 and A3 did). Do not add it                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Tests are not a drop-in                                                                                   | 287 test files; Foldkit `story`/`scene` asserts on `expectOutMessage` (118 uses) become `emitted` or `sent(Owner)`. Each page lane rewrites its tests; budgeted in the lane sizes                                                                                                                                                                                                                                                                                                                                           |
-| Vendor chunk                                                                                              | `vite.config.ts:171` puts Foldkit in a vendor chunk; Effect UI warns that putting `@effect/ui` in one undoes code splitting. `Z1` drops it                                                                                                                                                                                                                                                                                                                                                                                  |
+| Tests are not a drop-in                                                                                   | 287 test files; the old framework's `story`/`scene` asserts on `expectOutMessage` (118 uses) become `emitted` or `sent(Owner)`. Each page lane rewrites its tests; budgeted in the lane sizes                                                                                                                                                                                                                                                                                                                               |
+| Vendor chunk                                                                                              | `vite.config.ts:171` puts the old framework in a vendor chunk; Effect UI warns that putting `@effect/ui` in one undoes code splitting. `Z1` drops it                                                                                                                                                                                                                                                                                                                                                                        |
 | Contract churn while 46 page lanes run                                                                    | The contract wave lands first and is reviewed as one set; lanes then follow the `HAZEL-GAP` rule (nearest option, a marker, a row in `GAPS.md` "Open"); the integrator batches gap resolutions between waves                                                                                                                                                                                                                                                                                                                |
-| Shared files across page lanes                                                                            | `apps/web-foldkit/src/page/registry.ts`, `route.ts`, the offline fixture: registries by glob (`X1`, `X2`) so a lane adds files; `route.ts` is touched only by `Z1`                                                                                                                                                                                                                                                                                                                                                          |
+| Shared files across page lanes                                                                            | `apps/web/src/page/registry.ts`, `route.ts`, the offline fixture: registries by glob (`X1`, `X2`) so a lane adds files; `route.ts` is touched only by `Z1`                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## Open questions only the user can answer
 
@@ -472,17 +473,17 @@ they never read as the phase 2 web (`A1` to `A5`) or iOS (`S0` to `S5`) lanes.
    two design exceptions: `ChoiceOption.swatch` carries a raw hex colour as data (the user's brand
    colour they are choosing), and `ChartTone` names business kinds (`new`, `expansion`, `contraction`,
    `churn`) from today's `--chart-*` tokens.
-2. **Delete each Foldkit page when its hazel page passes parity** (this plan), or keep both behind the
+2. **Delete each old page when its hazel page passes parity** (this plan), or keep both behind the
    flag until `Z1` (an easy rollback, but every screen exists twice for weeks)?
 3. **The root swap without hot reload and devtools:** accept the loss app-wide at `Z1`, or hold `Z1`
    until Effect UI supports custom roots in `BrowserHost.mount`?
 4. **Effect UI distribution:** vendor the `4d6d7ec` tarball in the repo, or keep the pkg.pr.new URL?
-5. **The app's name after Z2:** keep `apps/web-foldkit`, or rename it `apps/web` in Z2?
+5. **The app's name after Z2:** keep the web app's old directory name, or rename it `apps/web` in Z2?
 
 ## Answers (2026-11-27)
 
 1. The contract set is approved, both exceptions included (`ChoiceOption.swatch` raw hex, business-named `ChartTone`).
-2. A Foldkit page is deleted in its own lane once its hazel page passes parity; no screen ships twice.
+2. An old page is deleted in its own lane once its hazel page passes parity; no screen ships twice.
 3. Proceed; hot reload and devtools must work again before `Z1` lands (root support upstream in Effect UI or a small local patch).
 4. Effect UI stays on the pkg.pr.new URL (`4d6d7ec`); no vendoring.
-5. `Z2` renames `apps/web-foldkit` to `apps/web`, with every path, script, CI and doc reference.
+5. The web app's directory is renamed to `apps/web` (done after Z2), with every path, script, CI and doc reference.

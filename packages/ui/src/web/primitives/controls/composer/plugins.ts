@@ -1,5 +1,5 @@
 /**
- * The composer editor's plugins (W12b), ported from `apps/web-foldkit/src/editor/plugins.ts`: the
+ * The composer editor's plugins (W12b), ported from `apps/web/src/editor/plugins.ts`: the
  * trigger at the caret (`@ # / :`), the placeholder, and markdown-in-text highlighting.
  */
 import type { Node as ProseMirrorNode } from "prosemirror-model"

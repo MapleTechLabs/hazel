@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The channel composer (today's `web-foldkit/src/composer/`): the hazel `composer` with its draft
+ * The channel composer (today's `web/src/composer/`): the hazel `composer` with its draft
  * kept per channel, reply and edit context, Up to edit the last message, `@ / :` suggestions, a `/`
  * command's arguments, attachments uploaded one after another with progress and retry, the drop
  * zone while files are dragged over the page, the typing heartbeat and who else is typing, and the

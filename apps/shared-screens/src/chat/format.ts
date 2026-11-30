@@ -1,5 +1,5 @@
 /**
- * The message list's labels, as today's chat writes them (`web-foldkit/src/chat/message/parts.ts`,
+ * The message list's labels, as today's chat writes them (`web/src/chat/message/parts.ts`,
  * `core/lib/format-distance.ts`): the row clock, the date divider and the thread card's age.
  */
 

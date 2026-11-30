@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The emoji picker's dataset (today's `web-foldkit/src/emoji-picker/data.ts`, frimousse's): emojibase
+ * The emoji picker's dataset (today's `web/src/emoji-picker/data.ts`, frimousse's): emojibase
  * from the CDN, cached under frimousse's keys, filtered to what this device draws, then grouped into
  * the categories `hz:emojiPicker` shows, with the recently used ones first.
  */

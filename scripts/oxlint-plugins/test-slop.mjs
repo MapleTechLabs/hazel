@@ -447,7 +447,7 @@ const noClassnameAssertions = {
 const EXACT_NAME_LIST_MESSAGE =
 	"Do not pin the exact list of command or message names. It breaks whenever an unrelated command is added or reordered. Pin the one command that matters with `toContain`, or assert its effect."
 
-/** A Foldkit command, message or tag name: `FetchClerkOrganization`, `ChangedTimeZonePreference`. */
+/** A command, message or tag name: `FetchClerkOrganization`, `ChangedTimeZonePreference`. */
 const PASCAL_NAME = /^[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*$/
 
 /** `"FetchX"` or `FetchX.name`, the two spellings scene tests use for a command name. */

@@ -216,7 +216,7 @@ pub fn run() {
             }
 
             // A click on one of the app's notifications brings the window to the front; the page
-            // opens the message itself (`web-foldkit/src/core/lib/native-notifications.ts`).
+            // opens the message itself (`web/src/core/lib/native-notifications.ts`).
             #[cfg(desktop)]
             {
                 use tauri_plugin_notification::NotificationExt;

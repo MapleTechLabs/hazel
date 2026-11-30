@@ -3,7 +3,7 @@
 // Query results are `AsyncResult`s (effect/reactivity), as Effect UI's guide reads them.
 // @effect-diagnostics unstableApiUsage:off
 /**
- * The command palette (`web-foldkit/src/overlay/command-palette`, now deleted): home with recent
+ * The command palette (`web/src/overlay/command-palette`, now deleted): home with recent
  * channels, actions, channels, people, customers and pages; message search with filters, local and
  * server results and recent searches; status, appearance, create and join channel. The host mounts
  * one per open (keyed) and sets `open` false on `RequestedClose`.

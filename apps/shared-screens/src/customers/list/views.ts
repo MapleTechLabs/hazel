@@ -1,7 +1,6 @@
 /**
- * The customers list's saved views as data (the deleted Foldkit `page/customers/list/{model,data,csv}.ts`):
- * the view rows and their tabs, what a tab applies (its draft), who may change a view, the live
- * query and the saved-view actions, and the CSV export.
+ * The customers list's saved views as data: the view rows and their tabs, what a tab applies (its draft), who
+ * may change a view, the live query and the saved-view actions, and the CSV export.
  */
 import { HazelRpc, liveQueryStream } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"

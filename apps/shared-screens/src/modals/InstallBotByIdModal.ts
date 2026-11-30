@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Install an application by its ID (the deleted Foldkit `overlay/modal/install-bot-by-id.ts`, the
- * modal of legacy `settings/integrations/installed.tsx`). A known refusal also shows under the field.
+ * Install an application by its ID. A known refusal also shows under the field.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

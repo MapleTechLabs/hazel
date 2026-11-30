@@ -1,6 +1,6 @@
 /**
  * Why a sign-in step did not finish, as the auth pages show it. The literals are the web app's
- * (`web-foldkit/src/auth/flows.ts`, `desktop-handoff.ts`, `core/lib/error-messages.ts`), so its
+ * (`web/src/auth/flows.ts`, `desktop-handoff.ts`, `core/lib/error-messages.ts`), so its
  * classified failures pass through `AuthFlows` unchanged.
  */
 import { Match, Schema } from "effect"

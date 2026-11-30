@@ -1,5 +1,5 @@
 /**
- * A saved view's look in the sidebar and its tab (today's `web-foldkit/src/customers/ui/view-look.ts`):
+ * A saved view's look in the sidebar and its tab (today's `web/src/customers/ui/view-look.ts`):
  * its icon, or a dot, tinted by its colour. The built-ins and the two fixed views ship one; a view
  * that sets neither shows a muted dot.
  */

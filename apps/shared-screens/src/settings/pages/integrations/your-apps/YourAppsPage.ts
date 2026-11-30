@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/integrations/your-apps` (`web-foldkit/src/page/settings/integrations/your-apps`,
+ * `/:org/settings/integrations/your-apps` (`web/src/page/settings/integrations/your-apps`,
  * now deleted): the bots the user made, each with a menu to edit it, regenerate its token or delete
  * it (each a modal of the app's); "Create application" opens the create modal.
  */

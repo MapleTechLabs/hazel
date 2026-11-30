@@ -33,7 +33,7 @@ struct HtmlRenderProps: Decodable, Equatable {
     var fullscreen: Bool { mode == "fullscreen" }
 }
 
-// MARK: - the frame's heights (`@hazel/domain/html-render`, `web-foldkit/src/chat/html-render.ts`)
+// MARK: - the frame's heights (`@hazel/domain/html-render`, `web/src/chat/html-render.ts`)
 
 enum HtmlRenderSize {
     static let minHeight: CGFloat = 80

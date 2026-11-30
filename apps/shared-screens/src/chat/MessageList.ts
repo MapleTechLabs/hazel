@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The channel's message list (Phase 3), today's `web-foldkit/src/page/chat/channel/view.ts` list in
+ * The channel's message list (Phase 3), today's `web/src/page/chat/channel/view.ts` list in
  * `hazel`. Each message is one `message` leaf whose row is data (G7 option C); the list anchors at
  * its end, sticks to the bottom and pages older messages in from its top. The host provides the data
  * (`messageListLayer`) and handles what a row asks of it (`RequestHost`).

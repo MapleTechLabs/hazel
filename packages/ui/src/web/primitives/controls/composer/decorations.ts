@@ -1,5 +1,5 @@
 /**
- * Markdown-in-text highlighting (W12b), ported from `apps/web-foldkit/src/editor/decorations.ts`
+ * Markdown-in-text highlighting (W12b), ported from `apps/web/src/editor/decorations.ts`
  * (composer mode): the markers stay in the text, dimmed, and the content between them is styled.
  * Text in, leaves out; `plugins.ts` turns each leaf into an inline decoration.
  */

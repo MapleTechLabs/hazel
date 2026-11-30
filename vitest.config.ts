@@ -6,7 +6,7 @@ export default defineConfig({
 			"packages/*",
 			"apps/backend",
 			"apps/link-preview-worker",
-			"apps/web-foldkit",
+			"apps/web",
 			"apps/shared-screens",
 			"apps/ios",
 			"libs/*",

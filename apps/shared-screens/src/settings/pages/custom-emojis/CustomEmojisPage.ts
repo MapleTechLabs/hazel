@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/custom-emojis` (the deleted `web-foldkit/src/page/settings/custom-emojis`): the
+ * `/:org/settings/custom-emojis` (the deleted `web/src/page/settings/custom-emojis`): the
  * workspace's custom emojis. Owners and admins upload one (drop or pick an image, name it, save) and
  * delete them; a name a deleted emoji held offers to restore it with the new image.
  */
