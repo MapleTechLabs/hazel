@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /** Lane A2: `hz:datePicker`'s segments, calendar popover and events (today's DatePicker and TimeField). */
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import * as Segments from "./primitives/controls/date-segments.ts"
 import type { Plain } from "./primitives/define.ts"
 import { create, type Primitive } from "./primitives.ts"
@@ -197,6 +197,13 @@ describe("hz:datePicker", () => {
 	})
 
 	it("opens the calendar on the value's month, moves with the keyboard, and picks a day", async () => {
+		// Today is not a day the test picks: the calendar names today "Today, ...", which would change
+		// the labels below on the day the run happens to fall on (it failed on Nov 30, 2026).
+		vi.useFakeTimers({ toFake: ["Date"] })
+		vi.setSystemTime(new Date("2026-11-10T12:00:00"))
+		onTestFinished(() => {
+			vi.useRealTimers()
+		})
 		const { node, changes } = mount({ label: "Snooze until", value: "2026-11-30", min: "2026-11-26" })
 		const trigger = partOf<HTMLButtonElement>(node, "trigger")
 		trigger.click()
