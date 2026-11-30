@@ -137,6 +137,13 @@ extension View {
     func hzTextControl(
         _ tree: Tree, _ node: Node, _ input: RevisionedText, focused: FocusState<Bool>.Binding, select: Bool = true
     ) -> some View {
+        hzTextControl(tree, node, input, focus: Binding(get: { focused.wrappedValue }, set: { focused.wrappedValue = $0 }), select: select)
+    }
+
+    /// As above, for a field whose focus is a plain binding (the composer's UIKit text view).
+    func hzTextControl(
+        _ tree: Tree, _ node: Node, _ input: RevisionedText, focus focused: Binding<Bool>, select: Bool = true
+    ) -> some View {
         onAppear { input.attach(tree, node) }
             .onChange(of: node.props["value"], initial: true) { _, value in
                 input.attach(tree, node)

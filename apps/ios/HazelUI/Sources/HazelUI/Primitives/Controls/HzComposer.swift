@@ -1,15 +1,16 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-// Owned by lane S2. `hz:composer` (phase 2 leaf): the `above` slot, a growing multi-line `TextField`
-// with the revision pair, then the `actions` slot and a send button. The software keyboard's Return is
+// Owned by lane S2. `hz:composer` (phase 2 leaf): the `above` slot, a growing multi-line text view
+// (`ComposerTextView`: custom emoji and mentions drawn as one piece each) with the revision pair, then
+// the `actions` slot and a send button. The software keyboard's Return is
 // a new line (send with the button); on a hardware keyboard Return sends and Shift+Return breaks.
 struct HzComposer: View {
     let tree: Tree
     let node: Node
     @State private var input = RevisionedText()
     @State private var trigger: ComposerTrigger?
-    @FocusState private var focused: Bool
+    @State private var focused = false
     @State private var hovering = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var scheme
@@ -23,26 +24,51 @@ struct HzComposer: View {
         let s = HazelTheme.Recipes.composer.styles(
             ["input", "send", "sendIcon", "above", "actions"], flags: canSend ? ["canSend"] : [], states: states,
             sizeClass: sizeClass)
-        let root = s[""]!, field = s["input"]!, send = s["send"]!, sendIcon = s["sendIcon"]!
         let placeholder = node.string("placeholder") ?? ""
+        let mention = HazelTheme.Recipes.richText.style(part: "mention", sizeClass: sizeClass)
 
+        // The open trigger's suggestions, a card of their own just above the composer's (in its
+        // layout, so they take taps and the list keeps its rows clear of them).
+        return VStack(spacing: HazelTheme.space["2"] ?? 8) {
+            ComposerSuggestions(tree: tree, node: node, sizeClass: sizeClass)
+            card(s: s, sizeClass: sizeClass, disabled: disabled, canSend: canSend, placeholder: placeholder, mention: mention)
+        }
+        .animation(.snappy(duration: 0.15), value: node[prop: "suggestions"]?.array?.isEmpty == false || node.string("emptyText") != nil)
+        .onChange(of: input.text) { syncTrigger() }
+        .onChange(of: input.selection) { syncTrigger() }
+        .hzTextControl(tree, node, input, focus: $focused)
+    }
+
+    private func card(
+        s: [String: HazelTheme.Style], sizeClass: HazelTheme.SizeClass, disabled: Bool, canSend: Bool,
+        placeholder: String, mention: HazelTheme.Style
+    ) -> some View {
+        let root = s[""]!, field = s["input"]!, send = s["send"]!, sendIcon = s["sendIcon"]!
         // Three rows always, as the web's grid keeps its row gaps when a slot is empty.
         return VStack(alignment: .leading, spacing: root.gap ?? 0) {
             HStack(spacing: s["above"]!.gap ?? 0) { SlotView(tree: tree, node: node, name: "above") }
-            TextField(text: input.binding, selection: $input.selection,
-                      prompt: Text(placeholder).foregroundStyle(HazelTheme.Colors.mutedFg.color), axis: .vertical) {
-                Text(placeholder.isEmpty ? "Message" : placeholder)
-            }
-            .font(field.controlFont(sizeClass))
-            .lineSpacing(field.lineSpacing(sizeClass))
-            .foregroundStyle(field.color?.color ?? .primary)
-            .lineLimit(1 ... 8)
+            ComposerTextView(
+                input: input, focused: $focused,
+                style: ComposerMarkup.Style(
+                    font: field.uiFont(sizeClass), color: field.color?.uiColor ?? .label,
+                    lineSpacing: field.lineSpacing(sizeClass),
+                    mentionColor: mention.color?.uiColor ?? .tintColor,
+                    mentionBackground: mention.background?.uiColor ?? .clear),
+                names: mentionNames, lineHeight: field.lineHeight(sizeClass), maxLines: 8,
+                disabled: disabled, suggesting: trigger != nil
+            ) { key in handleKey(key, canSend: canSend && !disabled) }
             .frame(minHeight: field.lineHeight(sizeClass))
-            .focused($focused)
-            .disabled(disabled)
-            .onKeyPress(keys: [.upArrow, .downArrow, .return, .tab, .escape], phases: .down) { press in
-                handleKey(press, canSend: canSend && !disabled)
+            .overlay(alignment: .topLeading) {
+                if input.text.isEmpty {
+                    Text(placeholder.isEmpty ? "Message" : placeholder)
+                        .font(field.controlFont(sizeClass))
+                        .foregroundStyle(HazelTheme.Colors.mutedFg.color)
+                        .frame(minHeight: field.lineHeight(sizeClass))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
+            .accessibilityLabel(placeholder.isEmpty ? "Message" : placeholder)
             .hzBox(field)
             HStack(spacing: s["actions"]!.gap ?? 0) {
                 SlotView(tree: tree, node: node, name: "actions")
@@ -77,33 +103,37 @@ struct HzComposer: View {
             tree.fire(node.id, "files", ["count": .number(Double(providers.count))])
             return true
         }
-        .onChange(of: input.text) { syncTrigger() }
-        .onChange(of: input.selection) { syncTrigger() }
-        .hzTextControl(tree, node, input, focused: $focused)
     }
 
-    private func handleKey(_ press: KeyPress, canSend: Bool) -> KeyPress.Result {
-        let key: String? = switch press.key {
-        case .upArrow: "up"
-        case .downArrow: "down"
-        case .return: "enter"
-        case .tab: "tab"
-        case .escape: "escape"
-        default: nil
-        }
-        if trigger != nil, let key, !press.modifiers.contains(.shift), tree.handles(node.id, "key") {
+    /// A hardware key (`ComposerUITextView`): while suggestions are open the arrows, Return, Tab and
+    /// Escape are theirs; otherwise Return sends (Shift+Return, never asked for, breaks the line).
+    private func handleKey(_ key: String, canSend: Bool) -> Bool {
+        if trigger != nil, tree.handles(node.id, "key") {
             tree.fire(node.id, "key", ["key": .string(key)])
             if key == "escape" { trigger = nil }
-            return .handled
+            return true
         }
-        guard press.key == .return, !press.modifiers.contains(.shift) else { return .ignored }
+        guard key == "enter" else { return false }
         if canSend { input.submit() }
-        return .handled
+        return true
+    }
+
+    /// The members, groups and bots a mention token names (`mentions`), by id.
+    private var mentionNames: [String: String] {
+        var names: [String: String] = [:]
+        for each in node[prop: "mentions"]?.array ?? [] {
+            if let id = each.object?["id"]?.string, let name = each.object?["name"]?.string { names[id] = name }
+        }
+        return names
     }
 
     /// Raises `trigger` when the caret enters or leaves `@ # / :` at a word start (`query` null on close).
     private func syncTrigger() {
-        let next = input.caret.flatMap { ComposerTrigger.at(input.text, caret: $0) }
+        // Tokens read as one character, so a mention's `@` or an emoji's `:` opens nothing.
+        let next = input.caret.flatMap { caret in
+            let (text, moved) = ComposerMarkup.collapsed(input.text, caret: caret)
+            return ComposerTrigger.at(text, caret: moved)
+        }
         guard next != trigger else { return }
         let closed = trigger
         trigger = next
