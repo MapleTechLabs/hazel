@@ -251,9 +251,14 @@ describe("the phone's section sheet", () => {
 	test("the call's full view is mounted once on either shell, and told where the app is", () => {
 		const routeOf = (s: ReturnType<typeof frame>) =>
 			childOf(s, VoiceStage).map((stage) => stage.props.routeKey)
-		const [home] = routeOf(frame(shellSignedIn("/hazel/chat", owner)))
-		const [settings] = routeOf(frame(shellSignedIn("/hazel/settings", owner)))
+		const wide = routeOf(frame(shellSignedIn("/hazel/chat", owner)))
+		const settingsRoutes = routeOf(frame(shellSignedIn("/hazel/settings", owner)))
+		expect(wide).toHaveLength(1)
+		expect(settingsRoutes).toHaveLength(1)
+		const [home] = wide
+		const [settings] = settingsRoutes
 		expect(home).toBeDefined()
+		expect(settings).toBeDefined()
 		// Another page is another key: the view steps aside when it changes (`VoiceStage.ts`).
 		expect(settings).not.toBe(home)
 		expect(routeOf(frame(phone("/hazel/chat")))).toHaveLength(1)

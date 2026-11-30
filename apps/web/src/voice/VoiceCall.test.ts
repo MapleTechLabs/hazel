@@ -1058,7 +1058,9 @@ describe("the camera and a shared screen", () => {
 	})
 
 	test("neither is asked of a call that has not connected", () => {
-		run([...joining, on(M.PressedCamera()), on(M.PressedScreenShare())])
+		// While joining, only the join's own credential fetch is out: neither press adds a control.
+		const fetching = issued(FetchVoiceCredentials.make({ session: 1, channelId }))
+		run([...joining, on(M.PressedCamera()), fetching, on(M.PressedScreenShare()), fetching])
 		run([
 			...connected,
 			event(1, { _tag: "Reconnecting" }),
