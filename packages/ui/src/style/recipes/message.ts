@@ -67,7 +67,8 @@ export const message = defineRecipe<
 			header: { gap: "2" },
 			// Today's author is semibold (`chat-weights`).
 			author: { color: "fg", weight: "semibold" },
-			time: { color: "muted-fg", text: "caption" },
+			// Tabular figures, so a column of times lines up and an edit does not shift its row.
+			time: { color: "muted-fg", text: "caption", numeric: true },
 			reactions: { layout: "row", wrap: true, gap: "1", rowGap: "1" },
 			thread: {
 				paddingX: "3",
