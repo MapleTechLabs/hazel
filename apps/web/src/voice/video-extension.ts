@@ -12,7 +12,7 @@
 import { extension } from "@hazel/ui/vocabulary/Hazel"
 import { registerWebExtension } from "@hazel/ui/web/extensions"
 import { Schema } from "effect"
-import { videoOf, watchVideos } from "./media"
+import { type VideoSource, videoOf, watchVideos } from "./media"
 
 export const CallVideoFit = Schema.Literals(["cover", "contain"])
 export type CallVideoFit = typeof CallVideoFit.Type
@@ -45,19 +45,20 @@ registerWebExtension(CallVideo, (container, initial) => {
 	video.style.borderRadius = "inherit"
 	container.append(video)
 
-	let playing: string | null = null
+	// The source itself, not only its id: a picture that stopped (a share ended) is out of the keep
+	// before this tile hears of it, and it must still be let go of this element.
+	let playing: { readonly id: string; readonly source: VideoSource } | null = null
 	const stop = () => {
-		if (playing === null) return
-		videoOf(playing)?.detach(video)
+		playing?.source.detach(video)
 		playing = null
 	}
 	const play = (id: string) => {
-		if (playing === id) return
+		if (playing?.id === id) return
 		stop()
 		const source = videoOf(id)
 		if (source === undefined) return
 		source.attach(video)
-		playing = id
+		playing = { id, source }
 	}
 	let props = initial
 	const draw = (next: Props) => {

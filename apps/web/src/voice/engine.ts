@@ -34,6 +34,8 @@ import {
 	krispRunsHere,
 	runsNoiseFilters,
 } from "./devices"
+import { makeCamera } from "./camera"
+import { runControls } from "./control-lanes"
 import { gateConfigOf } from "./gate"
 import { keepVideo } from "./media"
 import type { InputStage, NoiseFilterKind } from "./input-stage"
@@ -359,7 +361,6 @@ const joinRoom = async (
 	// A push-to-talk mic starts closed: no key is down yet.
 	let talking = false
 	let micDeviceId = start.inputId
-	let cameraDeviceId = start.cameraId
 	/** Krisp may run on this call: its server is LiveKit Cloud, and this browser runs it. */
 	const canKrisp = isLiveKitCloud(url) && krispRunsHere()
 	/** Why a filter is not tried again on this call, by filter; absent while it has not failed. */
@@ -598,19 +599,28 @@ const joinRoom = async (
 		if (kind === "audioinput") micDeviceId = isSet ? deviceId : null
 	}
 
-	/**
-	 * The camera that is on, moved to `deviceId` (null: the system's, the first the browser lists:
-	 * cameras have no `default` alias). Exactly that one: asked for as a preference, the browser
-	 * keeps the camera it has. A camera that is gone leaves the one that is on as it was.
-	 */
-	const useCamera = async (deviceId: string | null) => {
-		const target =
-			deviceId ??
-			(await navigator.mediaDevices.enumerateDevices()).find((device) => device.kind === "videoinput")
-				?.deviceId
-		if (target === undefined || target === "") return
-		await room.switchActiveDevice("videoinput", target, true).catch(() => false)
-	}
+	/** Which camera the call's camera is (`camera.ts`), on LiveKit's publication of it. */
+	const camera = makeCamera(
+		{
+			track: () => {
+				const track = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track
+				return track instanceof LocalVideoTrack
+					? { setDevice: (deviceId) => track.setDeviceId({ exact: deviceId }) }
+					: undefined
+			},
+			setEnabled: async (enabled, deviceId) => {
+				await room.localParticipant.setCameraEnabled(
+					enabled,
+					deviceId === null ? undefined : { deviceId: { exact: deviceId } },
+				)
+			},
+			firstCamera: async () =>
+				(await navigator.mediaDevices.enumerateDevices()).find(
+					(device) => device.kind === "videoinput" && device.deviceId !== "",
+				)?.deviceId ?? null,
+		},
+		start.cameraId,
+	)
 
 	// A join given up on (it timed out, or the call was left) leaves the room at once, whatever it
 	// is waiting on: a connect, or a mic prompt nobody answers.
@@ -677,27 +687,11 @@ const joinRoom = async (
 			await applyGate()
 		},
 		setCamera: async (enabled) => {
-			const chosen = enabled ? cameraDeviceId : null
-			try {
-				// The chosen camera exactly: asked for as a preference, a browser opens its first.
-				await room.localParticipant.setCameraEnabled(
-					enabled,
-					chosen === null ? undefined : { deviceId: { exact: chosen } },
-				)
-			} catch (cause) {
-				// It is gone (unplugged since it was picked): the system's, as the picker now shows.
-				const isGone =
-					chosen !== null && cause instanceof Error && mediaFailureOf(cause.name) === "missing"
-				if (!isGone) throw cause
-				await room.localParticipant.setCameraEnabled(true)
-			}
+			await camera.setEnabled(enabled)
 			changed()
 		},
 		setCameraDevice: async (deviceId) => {
-			cameraDeviceId = deviceId
-			// A camera that is on moves to it now; one that is off opens on it when it is turned on.
-			if (!room.localParticipant.isCameraEnabled) return
-			await useCamera(deviceId)
+			await camera.setDevice(deviceId)
 			changed()
 		},
 		setScreenShare: async (enabled) => {
@@ -878,7 +872,6 @@ const session = (
 			 */
 			const setMedia = (media: VoiceMedia, run: () => Promise<void>) =>
 				Effect.promise(async () => {
-					const started = Date.now()
 					try {
 						await run()
 					} catch (cause) {
@@ -888,7 +881,6 @@ const session = (
 								? screenFailureOf({
 										name,
 										message: cause instanceof Error ? cause.message : "",
-										elapsedMs: Date.now() - started,
 									})
 								: mediaFailureOf(name)
 						if (reason !== null) emit({ _tag: "MediaFailed", media, reason })
@@ -915,7 +907,9 @@ const session = (
 					SetCamera: ({ enabled }) => setMedia("camera", () => call.setCamera(enabled)),
 					SetScreenShare: ({ enabled }) => setMedia("screen", () => call.setScreenShare(enabled)),
 				})
-			yield* Stream.fromQueue(controls).pipe(Stream.runForEach(apply), Effect.forkScoped)
+			// The camera and a screen share in lanes of their own: a prompt or a picker left open
+			// holds back no mute (`control-lanes.ts`).
+			yield* runControls(controls, apply)
 
 			emit({ _tag: "Connected", peers: call.peers() })
 		}),

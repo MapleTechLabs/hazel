@@ -169,30 +169,22 @@ export const mediaFailureOf = (errorName: string): MediaFailure =>
 			: "failed"
 
 /**
- * Nobody closes a screen picker this fast: a capture refused sooner never showed one to close (the
- * system or a policy refused it for the page).
- */
-export const PICKER_REFUSED_WITHIN_MS = 500
-
-/**
  * Why a screen capture did not start, or null when the user just closed the browser's picker,
  * which is an answer and no failure. A browser rejects both that and a block the same way
- * (`NotAllowedError`), so they are told apart as LiveKit's own components and others do: Chromium
- * says "by system" in the message when the operating system refused it (macOS's Screen Recording
- * permission), and a refusal that came back before anyone could have closed a picker
- * (`PICKER_REFUSED_WITHIN_MS`) was not the user's. What is left reads as a cancel: a block the
- * browser reports slowly and in the same words as a cancel (Firefox and Safari on macOS do) stays
- * silent, which is the one case this cannot see.
+ * (`NotAllowedError`), so only what it says besides tells them apart: Chromium's message names
+ * the system when the operating system refused the capture (macOS's Screen Recording permission).
+ *
+ * Nothing else is taken as a block. How fast the refusal came back is no evidence: a person can
+ * close a picker at once, and a toast saying "blocked" for a cancel is worse than no toast for a
+ * block. So a block a browser reports in a cancel's own words (Firefox and Safari do) is silent.
  */
 export const screenFailureOf = (error: {
 	readonly name: string
 	readonly message: string
-	readonly elapsedMs: number
 }): MediaFailure | null => {
 	const reason = mediaFailureOf(error.name)
 	if (reason !== "denied") return reason
-	// An `AbortError` is no refusal; it lands on `failed` above.
-	return /\bsystem\b/i.test(error.message) || error.elapsedMs < PICKER_REFUSED_WITHIN_MS ? "denied" : null
+	return /\bsystem\b/i.test(error.message) ? "denied" : null
 }
 
 export const VoiceEvent = Schema.TaggedUnion({

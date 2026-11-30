@@ -112,11 +112,13 @@ Mic, deafen, camera, share screen, call settings, leave: one centred row, 44pt o
   person, and not at all while you are deafened.
 - A camera that will not start says why (blocked, none found, in use).
 - Closing the browser's screen picker says nothing: that was an answer. A browser rejects that and
-  a block the same way, so the two are told apart by what else it says (`screenFailureOf`):
-  Chromium names the system when macOS's Screen Recording permission refused it, and a refusal
-  faster than anyone closes a picker (under half a second) never showed one. Both say "Screen
-  sharing is blocked" and where to allow it. What that cannot see: a browser that reports an
-  operating system block slowly and in a cancel's own words (Firefox and Safari do) stays silent.
+  a block the same way, so only what else it says tells them apart (`screenFailureOf`): Chromium
+  names the system when macOS's Screen Recording permission refused it, and that says "Screen
+  sharing is blocked" and where to allow it. How fast the refusal came is not read: a person can
+  close a picker at once, and "blocked" said of a cancel is worse than silence about a block. So a
+  browser that reports a system block in a cancel's own words (Firefox and Safari do) is silent.
+- The camera and a share wait on the browser (a prompt, a picker left open) in lanes of their own
+  (`control-lanes.ts`): a mute or a push-to-talk key let go never waits behind them.
 - The call's settings (the gear) list the cameras under the speaker. A camera that is on moves to
   the one picked; one that is off opens on it. The pick is asked of the browser exactly: asked as
   a preference, Chromium keeps the camera it has. One that is gone is the system's.
