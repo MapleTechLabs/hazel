@@ -169,6 +169,8 @@ export const attachRowActions = (options: {
 				readonly y: number
 				readonly from: number
 				swiping: boolean
+				/** New actions reset it mid-swipe: it slides no more and its release only swallows the click. */
+				cancelled?: boolean
 		  }
 		| undefined
 	const rtl = () => document.defaultView?.getComputedStyle(node).direction === "rtl"
@@ -222,7 +224,7 @@ export const attachRowActions = (options: {
 	}
 	const onMove = (event: PointerEvent) => {
 		const at = gesture
-		if (at === undefined || event.pointerId !== at.id) return
+		if (at === undefined || event.pointerId !== at.id || at.cancelled === true) return
 		const dx = event.clientX - at.x
 		const dy = event.clientY - at.y
 		if (!at.swiping) {
@@ -244,6 +246,11 @@ export const attachRowActions = (options: {
 		const at = gesture
 		if (at === undefined || event.pointerId !== at.id) return
 		gesture = undefined
+		if (at.cancelled === true) {
+			// Whenever the finger lifts, the click it makes ends the cancelled swipe, not a press.
+			if (event.type === "pointerup") swallowClick()
+			return
+		}
 		if (!at.swiping) {
 			if (open && event.type === "pointerup") {
 				swallowClick()
@@ -285,9 +292,10 @@ export const attachRowActions = (options: {
 		else node.style.removeProperty("--hz-actions-count")
 		const edges = JSON.stringify([edge("leading"), edge("trailing")])
 		if (edges !== drawnEdges && (open || offset !== 0 || gesture !== undefined)) {
-			// A swipe in progress still owns the click its release makes: that click is no press.
-			if (gesture?.swiping === true) swallowClick()
-			gesture = undefined
+			// A swipe in progress keeps its pointer until release, so that release's click is no press
+			// however late it comes; a touch still under the slop is a tap and keeps its press.
+			if (gesture?.swiping === true) gesture.cancelled = true
+			else gesture = undefined
 			flag(node, "swiping", false)
 			close()
 		}

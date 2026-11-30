@@ -216,6 +216,38 @@ describe("item.rowActions", () => {
 		expect(node.style.getPropertyValue("--hz-swipe")).toBe("")
 	})
 
+	it("swallows a reset swipe's click however late the finger lifts, but keeps a tap's", async () => {
+		const { node, set } = mount("item", { title: "Maya Chen", rowActions }, ["action"])
+		node.getBoundingClientRect = () => ({ width: 300, height: 48 }) as DOMRect
+		const at = (type: string, id: number, x: number) =>
+			node.dispatchEvent(
+				new PointerEvent(type, {
+					pointerType: "touch",
+					pointerId: id,
+					clientX: x,
+					clientY: 20,
+					bubbles: true,
+				}),
+			)
+		const click = () => {
+			const event = new MouseEvent("click", { bubbles: true, cancelable: true })
+			node.dispatchEvent(event)
+			return event.defaultPrevented
+		}
+		at("pointerdown", 7, 280)
+		at("pointermove", 7, 200)
+		set("rowActions", [{ id: "archive", label: "Archive", edge: "trailing" }])
+		// Long after the reset (past the old 800 ms window), the release's click is still no press.
+		await settle(900)
+		at("pointerup", 7, 200)
+		expect(click()).toBe(true)
+		// A tap under the slop when the actions change keeps its press.
+		at("pointerdown", 8, 100)
+		set("rowActions", rowActions)
+		at("pointerup", 8, 100)
+		expect(click()).toBe(false)
+	})
+
 	it("puts an open swipe back when its edges' actions change", () => {
 		const { node, set } = mount("item", { title: "Maya Chen", rowActions }, ["action"])
 		node.getBoundingClientRect = () => ({ width: 300, height: 48 }) as DOMRect
