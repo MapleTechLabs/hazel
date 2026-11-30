@@ -802,6 +802,15 @@ export const CustomEmojisPageNoDeps = EmojisDef.make({
 			$.evolve({
 				emojis: () => emojis,
 				selected: (id) => (id !== null && emojis.some((emoji) => emoji.id === id) ? id : null),
+				// Nor does its Delete question survive it as the table's dialog.
+				deleteConfirm: (state) => {
+					const target = Confirm.targetOf(state)
+					return state._tag === "Confirming" &&
+						target !== undefined &&
+						!emojis.some((emoji) => emoji.id === target.id)
+						? Confirm.closed
+						: state
+				},
 			}),
 		// A file picked while a save runs would replace the draft being saved.
 		PressedBrowse: ($) => (isBusy($.model) ? $.model : $.run(PickEmojiFile.make({}))),

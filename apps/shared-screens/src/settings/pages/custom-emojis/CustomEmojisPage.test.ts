@@ -143,8 +143,11 @@ describe("custom emojis settings page", () => {
 		const key = `emojis:"${organizationId}"`
 		const s = start()
 			.fire(byProp("iconTile", "label", ":shipit:"), "press")
+			.fire(button("Delete"), "press")
 			.subscription(key, CustomEmojisMessage.UpdatedEmojis({ emojis: [] }))
-			.subscription(key, emojis)
+		// Its Delete question does not come back as the table's dialog.
+		expect(s.get(byProp("dialog", "key", "delete-emoji")).props?.["open"]).toBeUndefined()
+		s.subscription(key, emojis)
 		expect(s.get(sheet).props?.["open"]).toBeUndefined()
 	})
 
