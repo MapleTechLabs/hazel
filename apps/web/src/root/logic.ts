@@ -66,7 +66,7 @@ export const AppModel = Schema.Struct({
 	currentUrl: Schema.String,
 	session: Session,
 	org: OrgState,
-	/** `useSidebar().isMobile`: the `(max-width: 767px)` viewport. */
+	/** `useSidebar().isMobile`: the `(max-width: 47.999rem)` viewport. */
 	isMobile: Schema.Boolean,
 	/** Wall clock for presence and status expiry, ticking while the signed-in shell shows. */
 	nowMs: Schema.Finite,

@@ -509,7 +509,7 @@ export const CustomersSettingsSlaPage = Component.lazy("CustomersSettingsSlaPage
 export interface NativeInputs {
 	readonly route: AppRoute
 	readonly session: Session
-	/** The shell's layout (stacked under `(max-width: 767px)`), and its clock. */
+	/** The shell's layout (stacked under `(max-width: 47.999rem)`), and its clock. */
 	readonly layout: Layout
 	readonly nowMs: number
 	/** The app's theme and notification sounds, which my settings change through the app (PS6). */

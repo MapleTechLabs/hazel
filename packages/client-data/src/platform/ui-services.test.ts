@@ -4,7 +4,7 @@ import { Effect, Exit, Layer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { HazelRpc } from "../rpc"
-import type { NativeBridge, NativeFile } from "./jsc/bridge"
+import type { NativeBridge, NativeFile, ShareFailure } from "./jsc/bridge"
 import { makeFakeBridge } from "./jsc/fake-bridge"
 import { ClipboardJsc, HapticsJsc, makeFilesJsc, ShareJsc } from "./jsc/ui-services"
 import { ClientDataConfig, Session } from "./services"
@@ -380,13 +380,17 @@ describe("Haptics and Share on iOS", () => {
 
 	test("Share answers what the sheet reports", async () => {
 		const calls: Array<[string, string | null]> = []
-		const answer = (outcome: "shared" | "cancelled" | null, copies = false, error = "no presenter") =>
+		const answer = (
+			outcome: "shared" | "cancelled" | null,
+			copies = false,
+			failure: ShareFailure = "noPresenter",
+		) =>
 			makeFakeBridge({
 				clipboard: { write: () => copies },
 				share: {
 					share: (url, title, done) => {
 						calls.push([url, title])
-						setTimeout(() => done(outcome, outcome === null ? error : null), 0)
+						setTimeout(() => done(outcome, outcome === null ? failure : null), 0)
 					},
 				},
 			}).bridge
@@ -400,7 +404,7 @@ describe("Haptics and Share on iOS", () => {
 		vi.stubGlobal("__native", answer(null, true))
 		expect(await share(ShareJsc)).toEqual(Exit.succeed({ outcome: "copied" }))
 		// A link the host cannot parse fails rather than landing on the clipboard.
-		vi.stubGlobal("__native", answer(null, true, "Not a URL"))
+		vi.stubGlobal("__native", answer(null, true, "invalidUrl"))
 		expect(JSON.stringify(await share(ShareJsc))).toContain("unavailable")
 		expect(calls).toEqual([
 			["https://app.hazel.sh/acme", "Acme"],

@@ -50,19 +50,19 @@ final class NativeShare: @unchecked Sendable {
 
     @MainActor
     private static func present(url: String, title: String?, done: JSCallback) {
-        guard let link = URL(string: url) else { return done.call([NSNull(), "Not a URL"]) }
-        guard let presenter = NativeFiles.presenter() else { return done.call([NSNull(), "No presenter"]) }
+        guard let link = URL(string: url) else { return done.call([NSNull(), "invalidUrl"]) }
+        guard let presenter = NativeFiles.presenter() else { return done.call([NSNull(), "noPresenter"]) }
         // A presenter on its way out, or an alert, refuses a new sheet without a word: answer at once.
         if presenter.isBeingDismissed || presenter is UIAlertController {
-            return done.call([NSNull(), "Already presenting"])
+            return done.call([NSNull(), "presenting"])
         }
         let sheet = UIActivityViewController(activityItems: [ShareItem(url: link, title: title)], applicationActivities: nil)
         // Exactly one answer, whichever path ends the share.
         let once = Once(done)
         let answer = once.answer
         sheet.completionWithItemsHandler = { _, completed, _, error in
-            if let error {
-                answer([NSNull(), error.localizedDescription])
+            if error != nil {
+                answer([NSNull(), "failed"])
             } else {
                 answer([completed ? "shared" : "cancelled", NSNull()])
             }
@@ -77,7 +77,7 @@ final class NativeShare: @unchecked Sendable {
         // UIKit drops a presentation it refuses (another one under way) with only a log line.
         DispatchQueue.main.async {
             if sheet.presentingViewController == nil && !sheet.isBeingPresented {
-                answer([NSNull(), "Already presenting"])
+                answer([NSNull(), "presenting"])
             }
         }
     }
