@@ -21,7 +21,7 @@ export const actionBar = defineRecipe<{}, never, "label" | "actions" | "dismiss"
 			paddingY: "1.5",
 			radius: "xl",
 			borderWidth: "hairline",
-			borderColor: "border",
+			borderColor: "overlay-border",
 			background: "overlay",
 			color: "overlay-fg",
 			text: "label",
