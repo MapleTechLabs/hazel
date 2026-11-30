@@ -248,6 +248,30 @@ describe("item.rowActions", () => {
 		expect(click()).toBe(false)
 	})
 
+	it("starts over on a new primary press when a swipe's release was lost", () => {
+		const { node, fired } = mount("item", { title: "Maya Chen", rowActions }, ["action"])
+		node.getBoundingClientRect = () => ({ width: 300, height: 48 }) as DOMRect
+		const at = (type: string, id: number, x: number, isPrimary: boolean) =>
+			node.dispatchEvent(
+				new PointerEvent(type, {
+					pointerType: "touch",
+					pointerId: id,
+					clientX: x,
+					clientY: 20,
+					bubbles: true,
+					isPrimary,
+				}),
+			)
+		at("pointerdown", 9, 280, true)
+		at("pointermove", 9, 200, true)
+		// Its pointerup never arrives; the next touch is primary and swipes as usual.
+		at("pointerdown", 10, 280, true)
+		at("pointermove", 10, 150, true)
+		at("pointermove", 10, 20, true)
+		at("pointerup", 10, 20, true)
+		expect(fired).toEqual(['action {"id":"delete"}'])
+	})
+
 	it("puts an open swipe back when its edges' actions change", () => {
 		const { node, set } = mount("item", { title: "Maya Chen", rowActions }, ["action"])
 		node.getBoundingClientRect = () => ({ width: 300, height: 48 }) as DOMRect

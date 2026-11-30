@@ -216,8 +216,14 @@ export const attachRowActions = (options: {
 	const inPane = (target: EventTarget | null) =>
 		target instanceof Node && (leading.contains(target) || trailing.contains(target))
 	const onDown = (event: PointerEvent) => {
-		// One finger swipes: a second press while a swipe is tracked leaves it to the first.
-		if (gesture !== undefined) return
+		// One finger swipes: a second finger (never primary while the first is down) leaves it to the
+		// first. A new primary press means the tracked pointer is gone (its release was lost): it starts over.
+		if (gesture !== undefined && !event.isPrimary) return
+		if (gesture !== undefined) {
+			gesture = undefined
+			flag(node, "swiping", false)
+			if (offset !== 0 && !open) close()
+		}
 		if (event.pointerType === "mouse" || options.disabled() || inPane(event.target)) return
 		if (edge("leading").length === 0 && edge("trailing").length === 0) return
 		gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, from: offset, swiping: false }
