@@ -29,6 +29,7 @@ import {
 	toConversationWire,
 	toMountWire,
 } from "../connect-wire"
+import { byIdBatch } from "../../../lib/sql-limits"
 import { type EffectSender, enqueueEffect, isOrgSender } from "../effects/registry"
 import { orgTarget } from "../kinds"
 import { syncChannelAccess } from "./channel-access"
@@ -138,10 +139,14 @@ const removeParticipants = Effect.fn("OrgObject.connectRemoveParticipants")(func
 	if (rows.length === 0) return
 	const db = yield* Database.Database
 	const now = new Date()
-	yield* db.run(
-		SQLite.update(schema.connectParticipantsTable)
-			.set({ deletedAt: now, updatedAt: now })
-			.where(($) => [$.id.in_(...rows.map((row) => row.id))]),
+	yield* byIdBatch(
+		rows.map((row) => row.id),
+		(ids) =>
+			db.run(
+				SQLite.update(schema.connectParticipantsTable)
+					.set({ deletedAt: now, updatedAt: now })
+					.where(($) => [$.id.in_(...ids)]),
+			),
 	)
 	yield* Effect.forEach(rows, (row) => removeUserProjection({ userId: row.userId }), { discard: true })
 })

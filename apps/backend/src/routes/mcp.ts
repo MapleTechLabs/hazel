@@ -66,6 +66,7 @@ import { AgentChannelsCall } from "../worker/objects/org/agent"
 import { providePrincipal } from "../worker/objects/principal"
 import { AgentNotificationsCall } from "../worker/objects/user/agent"
 import { agentOAuthConfig, protectedResourceMetadataUrl } from "./agent-oauth"
+import { ID_BATCH } from "../lib/sql-limits"
 
 const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"]
 const MAX_CONTENT_LENGTH = 8000
@@ -235,7 +236,8 @@ const channelInfo = (channelId: ChannelId) =>
 /** Display names for user ids, from the directory. */
 const namesOf = (ids: Iterable<string>) =>
 	Effect.gen(function* () {
-		const unique = [...new Set(ids)].slice(0, 100)
+		// One statement binds at most 100 parameters (`lib/sql-limits.ts`).
+		const unique = [...new Set(ids)].slice(0, ID_BATCH)
 		if (unique.length === 0) return new Map<string, string>()
 		const rows = yield* (yield* Directory).db
 			.run(

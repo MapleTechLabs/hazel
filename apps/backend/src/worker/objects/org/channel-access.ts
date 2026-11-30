@@ -18,6 +18,7 @@
 import { Database, SQLite, schema } from "@hazel/db"
 import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { Clock, Effect, Option } from "effect"
+import { byIdBatch } from "../../../lib/sql-limits"
 import { ChannelAccessSyncService } from "../../../services/channel-access-sync"
 import { ChannelEffects, type SetViewersPayload } from "../effects/channel-effects"
 import { DirectoryEffects } from "../effects/directory-effects"
@@ -92,14 +93,15 @@ export const channelViewersPayload = Effect.fn("OrgObject.channelViewersPayload"
 			.where(($) => [$.organizationId.eq(organizationId)]),
 	)
 	const regionOf = new Map(installed.map((row) => [row.botId, row.region]))
-	const bots =
-		installed.length === 0
-			? []
-			: yield* db.run(
-					SQLite.from(schema.botsTable)
-						.select("id", "userId")
-						.where(($) => [$.id.in_(...installed.map((row) => row.botId)), $.deletedAt.isNull()]),
-				)
+	const bots = yield* byIdBatch(
+		installed.map((row) => row.botId),
+		(ids) =>
+			db.run(
+				SQLite.from(schema.botsTable)
+					.select("id", "userId")
+					.where(($) => [$.id.in_(...ids), $.deletedAt.isNull()]),
+			),
+	)
 
 	const deleted = deletedAt !== null
 	const payload: SetViewersPayload = {
@@ -188,14 +190,13 @@ const publishGuestMount = Effect.fn("OrgObject.publishGuestMount")(function* (
 	const conversation = yield* conversationOf(payload.conversationId)
 	if (Option.isNone(conversation)) return null
 	const userIds = payload.viewers.map((viewer) => viewer.userId)
-	const users =
-		userIds.length === 0
-			? []
-			: yield* db.run(
-					SQLite.from(schema.usersTable)
-						.select()
-						.where(($) => [$.id.in_(...userIds), $.userType.eq("user")]),
-				)
+	const users = yield* byIdBatch(userIds, (ids) =>
+		db.run(
+			SQLite.from(schema.usersTable)
+				.select()
+				.where(($) => [$.id.in_(...ids), $.userType.eq("user")]),
+		),
+	)
 	yield* enqueueEffect(
 		ConnectOrgEffects.setParticipants,
 		orgTarget(conversation.value.hostOrganizationId),

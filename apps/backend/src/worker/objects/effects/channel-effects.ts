@@ -12,6 +12,7 @@ import { dropVoiceSessions, revokeVoiceAccess } from "../channel/voice"
 import { setThreadChannel, SetThreadChannelPayload, threadReceivers, ThreadEffects } from "../channel/thread"
 import { AttachmentEffects, attachmentReceivers } from "../channel/attachments"
 import { deleteObjectMeta, readObjectMeta, writeObjectMeta } from "../meta"
+import { byIdBatch, inBatches, rowsPerInsert } from "../../../lib/sql-limits"
 import { chatSyncChannelReceivers } from "../../../services/chat-sync/chat-sync-channel"
 import { ChatSyncChannelEffects } from "../../../services/chat-sync/chat-sync-effects"
 import { exportSearchMessages } from "../channel/search-index"
@@ -114,9 +115,10 @@ const setViewers = Effect.fn("ChannelEffects.setViewers")(function* (payload: Se
 	const current = yield* db.run(SQLite.from(schema.channelViewersTable).select())
 	const next = new Map(payload.viewers.map((viewer) => [viewer.userId, viewer]))
 	const removed = current.filter((viewer) => !next.has(viewer.userId)).map((viewer) => viewer.userId)
-	if (removed.length > 0) {
-		yield* db.run(SQLite.deleteFrom(schema.channelViewersTable).where(($) => [$.userId.in_(...removed)]))
-	}
+	// A public channel's viewers are the whole org: every list here is written in bounded batches.
+	yield* byIdBatch(removed, (ids) =>
+		db.run(SQLite.deleteFrom(schema.channelViewersTable).where(($) => [$.userId.in_(...ids)])),
+	)
 	const byUser = new Map(current.map((viewer) => [viewer.userId, viewer]))
 	const added = payload.viewers.filter((viewer) => !byUser.has(viewer.userId))
 	const changed = payload.viewers.filter((viewer) => {
@@ -126,11 +128,9 @@ const setViewers = Effect.fn("ChannelEffects.setViewers")(function* (payload: Se
 			(before.role !== viewer.role || before.organizationId !== viewer.organizationId)
 		)
 	})
-	if (added.length > 0) {
-		yield* db.run(
-			SQLite.insertInto(schema.channelViewersTable).values(added.map((viewer) => ({ ...viewer }))),
-		)
-	}
+	yield* inBatches(added, rowsPerInsert(3), (batch) =>
+		db.run(SQLite.insertInto(schema.channelViewersTable).values(batch.map((viewer) => ({ ...viewer })))),
+	)
 	for (const viewer of changed) {
 		yield* db.run(
 			SQLite.update(schema.channelViewersTable)
@@ -140,17 +140,17 @@ const setViewers = Effect.fn("ChannelEffects.setViewers")(function* (payload: Se
 	}
 
 	yield* db.run(SQLite.deleteFrom(schema.channelBotsTable).allRows())
-	if (payload.bots.length > 0) {
-		yield* db.run(
+	yield* inBatches(payload.bots, rowsPerInsert(3), (batch) =>
+		db.run(
 			SQLite.insertInto(schema.channelBotsTable).values(
-				payload.bots.map((bot) => ({
+				batch.map((bot) => ({
 					botId: bot.botId,
 					botUserId: bot.botUserId,
 					region: bot.region ?? null,
 				})),
 			),
-		)
-	}
+		),
+	)
 
 	yield* writeObjectMeta(CHANNEL_ORG_KEY, payload.organizationId)
 	if (payload.conversationId === null) yield* deleteObjectMeta(CHANNEL_CONVERSATION_KEY)

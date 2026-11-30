@@ -38,6 +38,7 @@ import { syncChannelAccess, syncMemberAccess } from "../../worker/objects/org/ch
 import { renameChannel } from "../../worker/objects/org/channel-rename"
 import { upsertUserProjection } from "../../worker/objects/org/projections"
 import { noteExternalWorkspace } from "../../worker/objects/org/customer-chat"
+import { byIdBatch } from "../../lib/sql-limits"
 import { ChannelAccessSyncService } from "../channel-access-sync"
 import {
 	type ChannelIngestEvent,
@@ -579,22 +580,27 @@ const toHazelContent = Effect.fn("OrgObject.chatSyncContent")(function* (
 	const externalIds = [...new Set([...content.matchAll(pattern)].map((match) => match[1]!))]
 	if (externalIds.length === 0) return content
 	const db = yield* Database.Database
-	const linked = yield* db.run(
-		SQLite.from(schema.integrationConnectionsTable)
-			.select("userId", "externalAccountId")
-			.where(($) => [
-				$.provider.eq(definition.id as never),
-				$.level.eq("user"),
-				$.status.eq("active"),
-				$.deletedAt.isNull(),
-				$.externalAccountId.in_(...externalIds),
-			]),
+	// Anyone in the provider channel decides how many people a message mentions.
+	const linked = yield* byIdBatch(externalIds, (ids) =>
+		db.run(
+			SQLite.from(schema.integrationConnectionsTable)
+				.select("userId", "externalAccountId")
+				.where(($) => [
+					$.provider.eq(definition.id as never),
+					$.level.eq("user"),
+					$.status.eq("active"),
+					$.deletedAt.isNull(),
+					$.externalAccountId.in_(...ids),
+				]),
+		),
 	)
 	const shadowIdOf = (externalId: string) => `${definition.id}-user-${externalId}`
-	const shadows = yield* db.run(
-		SQLite.from(schema.usersTable)
-			.select("id", "externalId")
-			.where(($) => [$.externalId.in_(...externalIds.map(shadowIdOf))]),
+	const shadows = yield* byIdBatch(externalIds.map(shadowIdOf), (ids) =>
+		db.run(
+			SQLite.from(schema.usersTable)
+				.select("id", "externalId")
+				.where(($) => [$.externalId.in_(...ids)]),
+		),
 	)
 	const users = new Map<string, UserId>()
 	for (const row of shadows) users.set(row.externalId.slice(shadowIdOf("").length), row.id)

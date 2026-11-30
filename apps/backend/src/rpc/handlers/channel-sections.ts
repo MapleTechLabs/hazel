@@ -9,6 +9,10 @@ import {
 } from "@hazel/domain/rpc"
 import { Effect, Option } from "effect"
 import { generateTransactionId } from "../../lib/create-transactionId"
+import { inBatches } from "../../lib/sql-limits"
+
+/** Sections per reorder statement: each binds twice (its CASE arm and the IN list), plus the org id. */
+const REORDER_BATCH = 45
 import { withAnnotatedScope } from "../../lib/policy-utils"
 import { ChannelSectionPolicy } from "../../policies/channel-section-policy"
 import { OrgResolver } from "../../services/org-resolver"
@@ -115,20 +119,25 @@ export const ChannelSectionRpcLive = ChannelSectionRpcs.toLayer(
 					.transaction(
 						Effect.gen(function* () {
 							yield* channelSectionPolicy.canReorder(organizationId)
-							yield* db.run(
-								SQLite.update(schema.channelSectionsTable)
-									.set(($) => ({
-										order: SQLite.caseWhen(
-											sectionIds.map(
-												(id, index) => [$.id.eq(id), SQLite.lit(index)] as const,
+							const positioned = sectionIds.map((id, index) => ({ id, index }))
+							yield* inBatches(positioned, REORDER_BATCH, (batch) =>
+								db.run(
+									SQLite.update(schema.channelSectionsTable)
+										.set(($) => ({
+											order: SQLite.caseWhen(
+												batch.map(
+													({ id, index }) =>
+														[$.id.eq(id), SQLite.lit(index)] as const,
+												),
+												$.order,
 											),
-											$.order,
-										),
-									}))
-									.where(($) => [
-										$.id.in_(...sectionIds),
-										$.organizationId.eq(organizationId),
-									]),
+										}))
+										.where(($) => [
+											$.id.in_(...batch.map(({ id }) => id)),
+											$.organizationId.eq(organizationId),
+										])
+										.returning("id"),
+								),
 							)
 
 							const txid = yield* generateTransactionId()

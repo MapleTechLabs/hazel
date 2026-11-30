@@ -8,13 +8,10 @@
 import { Database, SQLite, schema } from "@hazel/db"
 import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { Array, Context, Effect, Layer } from "effect"
+import { ID_BATCH, rowsPerInsert } from "../lib/sql-limits"
 
-/**
- * Durable Object SQLite binds at most 100 parameters per statement. A `channel_access` row binds 3
- * and the upsert's `set` 2 more, so 30 rows a statement fits; a delete binds its ids 90 at a time.
- */
-const ROW_BATCH = 30
-const ID_BATCH = 90
+/** A `channel_access` row binds 3 parameters, and the upsert's `set` 2 more. */
+const ROW_BATCH = rowsPerInsert(3, 2)
 
 export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncService>()(
 	"ChannelAccessSyncService",

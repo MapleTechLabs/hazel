@@ -22,6 +22,7 @@ import { CHANNEL_ORG_KEY } from "../effects/channel-effects"
 import { enqueueEffect } from "../effects/registry"
 import { REMOVE_PARTICIPANTS_BATCH, VoiceEffects } from "../effects/voice-effects"
 import { readObjectMeta } from "../meta"
+import { byIdBatch } from "../../../lib/sql-limits"
 import { VoiceOrgEffects } from "../voice-wire"
 
 /**
@@ -115,10 +116,12 @@ export const dropVoiceSessions = Effect.fn("ChannelObject.dropVoiceSessions")(fu
 ) {
 	if (userIds.length === 0) return
 	const db = yield* Database.Database
-	const dropped = yield* db.run(
-		SQLite.deleteFrom(schema.voiceSessionsTable)
-			.where(($) => [$.userId.in_(...userIds)])
-			.returning("userId"),
+	const dropped = yield* byIdBatch(userIds, (ids) =>
+		db.run(
+			SQLite.deleteFrom(schema.voiceSessionsTable)
+				.where(($) => [$.userId.in_(...ids)])
+				.returning("userId"),
+		),
 	)
 	if (dropped.length > 0) yield* publishParticipants
 })
