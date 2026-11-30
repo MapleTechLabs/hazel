@@ -102,7 +102,8 @@ private struct RowSwipe: ViewModifier {
     func body(content: Content) -> some View {
         Group { swiped(content) }
             // An open tray whose edge has no enabled action left closes, rather than leaving a blank.
-            .onChange(of: leading.map(\.id) + ["|"] + trailing.map(\.id)) {
+            // Each edge's ids as their own list: no separator an id could forge.
+            .onChange(of: [leading.map(\.id), trailing.map(\.id)]) {
                 if (rest > 0 && leading.isEmpty) || (rest < 0 && trailing.isEmpty) { settle(0) }
                 // A full swipe runs only the action it armed: new actions under it disarm it, and the
                 // drag must move again to arm the new first one.
