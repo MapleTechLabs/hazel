@@ -22,8 +22,36 @@ describe("mobileChromeOf", () => {
 		})
 	})
 
+	test("the settings pages the registry does not frame still get a bar title on the web phone", () => {
+		expect(chromeAt("/hazel/my-settings/desktop").topBar).toEqual({
+			_tag: "Back",
+			title: "Desktop app",
+			href: "/hazel/more",
+		})
+		expect(chromeAt("/hazel/my-settings/keybinds").topBar).toMatchObject({ title: "Keyboard shortcuts" })
+	})
+
+	test("a member's profile leads back to Members, the list that opens it", () => {
+		expect(chromeAt("/hazel/profile/00000002-0000-4000-8000-000000000001")).toEqual({
+			hasTabBar: true,
+			topBar: { _tag: "Back", title: "Profile", href: "/hazel" },
+		})
+	})
+
+	test("a settings page leads back to More, which lists them all, under its own title", () => {
+		expect(chromeAt("/hazel/settings/team").topBar).toEqual({
+			_tag: "Back",
+			title: "Team",
+			href: "/hazel/more",
+		})
+		expect(chromeAt("/hazel/my-settings").topBar).toEqual({
+			_tag: "Back",
+			title: "Appearance",
+			href: "/hazel/more",
+		})
+	})
+
 	test("a section with a secondary sidebar gets a top bar whose menu opens it", () => {
-		expect(chromeAt("/hazel/settings/team").topBar).toEqual({ _tag: "Section", title: "Settings" })
 		expect(chromeAt("/hazel/notifications").topBar).toEqual({ _tag: "Section", title: "Mentions" })
 		expect(chromeAt("/hazel/notifications/unreads").topBar).toEqual({ _tag: "Section", title: "Unreads" })
 		expect(chromeAt("/hazel/customers").topBar).toEqual({ _tag: "Section", title: "Customers" })

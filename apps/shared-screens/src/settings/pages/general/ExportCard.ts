@@ -146,11 +146,12 @@ export const exportCard = (h: H, model: GeneralModel, now: number) => {
 		},
 		cardBody(
 			h,
-			// HAZEL-GAP(p4-wrap-on-compact): today this row stacks its note over the button below `sm`.
+			// A narrow card (a phone) puts the button under its note, as today's row does below `sm`.
 			h.stack
 				.axis("horizontal")
 				.align("center")
 				.density("cozy")
+				.wrap()
 				.children(
 					h.text
 						.role("label")

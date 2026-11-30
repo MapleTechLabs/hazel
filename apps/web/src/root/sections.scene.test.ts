@@ -230,6 +230,14 @@ describe("the phone's section sheet", () => {
 		expect(childOf(s, ShellChatSidebarSheet)).toHaveLength(0)
 	})
 
+	test("the phone Home is the list's phone form (chrome), as iOS draws it, with no account card", () => {
+		const s = frame(phone("/hazel/chat"))
+		const [list] = childOf(s, ShellChannelSidebar)
+		expect(list?.props.chrome).toBe(true)
+		expect(childOf(s, ShellAccountMenu)).toHaveLength(0)
+		expect(childOf(s, ShellOrgSwitcher)).toHaveLength(0)
+	})
+
 	test("Mod+Shift+D toggles a phone's sheet; on a wide screen it docks the sidebar", () => {
 		const opened = update(phone("/hazel/chat"), AppMessage.PressedHotkey({ actionId: "sidebar.toggle" }))
 		expect(opened.model.isSectionSheetOpen).toBe(true)

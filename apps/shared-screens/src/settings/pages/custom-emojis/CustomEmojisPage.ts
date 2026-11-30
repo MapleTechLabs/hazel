@@ -463,7 +463,7 @@ const emojiRow = (h: H, emoji: Emoji, isAdmin: boolean, nowMs: number) =>
 						.label(`Delete :${emoji.name}:`)
 						.icon("trash")
 						.iconOnly()
-						.variant("danger")
+						.variant("ghost")
 						.size("small")
 						.on(
 							"press",

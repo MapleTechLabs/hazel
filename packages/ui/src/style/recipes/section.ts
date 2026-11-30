@@ -55,6 +55,9 @@ export const section = defineRecipe<
 				// The channel sidebar's (`shell/channels-sidebar/tree.ts`): `pl-2.5 text-muted-fg text-xs/5`, the
 				// name medium, its rows 2px under it. A collapsible section draws this look whatever its style.
 				tree: {
+					// A phone's Home list: 8px above and below, so sections read as one list (16px from
+					// the regular size, the desktop sidebar's).
+					root: { paddingY: "2" },
 					parts: {
 						title: {
 							paddingX: "0",
@@ -64,6 +67,7 @@ export const section = defineRecipe<
 							color: "muted-fg",
 						},
 					},
+					regular: { root: { paddingY: "4" } },
 				},
 				// The DMs tab's (`mobile-dms.ts`): `pt-3` (`pb-1` as its filters), a `heading` `label` inset
 				// `px-4` over its rows, which run edge to edge (the renderer bleeds them).
