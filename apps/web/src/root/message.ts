@@ -36,7 +36,7 @@ export type SwitcherOrg = typeof SwitcherOrg.Type
 export const AppMessage = UiSchema.TaggedEnum({
 	ChangedRoute: { route: AppRoute },
 	ChangedSystemTheme: { theme: ResolvedTheme },
-	/** `useSidebar().isMobile`: the `(max-width: 767px)` media query changed. */
+	/** `useSidebar().isMobile`: the `(max-width: 47.999rem)` media query changed. */
 	ChangedViewport: { isMobile: Schema.Boolean },
 	FailedSaveThemePreference: {},
 	FailedSaveSoundSettings: {},

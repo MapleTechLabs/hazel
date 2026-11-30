@@ -117,6 +117,9 @@ export const tags = {
 			// class (a desk's key hint bar, `pk0-web-only`).
 			wrap: flag,
 			regularOnly: flag,
+			// Drawn only at the compact size class (`p5-adaptive`): what a phone shows in place of a
+			// `regularOnly` part (a list's action row where a wide screen has a page header).
+			compactOnly: flag,
 			// Phase 4 (`p4-onboarding-sticky-nav`): the row sticks to its scroll area's bottom edge while
 			// the content scrolls under it, on the page's ground (a flow's Back and Continue).
 			pinned: flag,
@@ -133,7 +136,7 @@ export const tags = {
 		web: "A1",
 		ios: "S1",
 		content: "elements",
-		props: { axis: option(O.StackAxis, "vertical"), inset: option(O.StackInset, "none") },
+		props: { axis: option(O.ScrollAxis, "vertical"), inset: option(O.StackInset, "none") },
 		commands: ["scrollTo"],
 	}),
 	frame: tag({
@@ -176,10 +179,15 @@ export const tags = {
 			loadingStart: flag,
 			loadingEnd: flag,
 			reorderable: flag,
+			// `p5-refresh`: pull to refresh on touch, which raises `refresh`; the spinner shows while
+			// `refreshing`, so the page sets it until its reload lands. A pointer host draws nothing:
+			// a page that wants a refresh button there puts one in its screen's toolbar.
+			refreshable: flag,
+			refreshing: flag,
 		},
 		// `overlay`: a bar floating over the list's top edge ("N new messages").
 		slots: ["overlay"],
-		events: { reachStart: none, reachEnd: none, move },
+		events: { reachStart: none, reachEnd: none, move, refresh: none },
 		commands: ["scrollTo"],
 	}),
 	listDivider: tag({
@@ -252,6 +260,8 @@ export const tags = {
 			clamp: flag,
 			// Phase 4 (`pk0-status-dot`): the kit's 6pt status dot before the text, in its tone.
 			dot: flag,
+			// Drawn only at the regular size class (`p5-adaptive`): a hint a phone has no room for.
+			regularOnly: flag,
 		},
 	}),
 	heading: tag({
@@ -370,6 +380,8 @@ export const tags = {
 			detail: text,
 			title: text,
 			truncate: flag,
+			// Drawn only at the regular size class (`p5-adaptive`).
+			regularOnly: flag,
 		},
 	}),
 	progress: tag({
@@ -603,6 +615,10 @@ export const tags = {
 			trailingIcon: value(O.IconName),
 			// A key cap after the label (`pk0-action-shortcut`, a queue action's key); web only.
 			shortcut: text,
+			// `p5-adaptive`: drawn only at the regular size class (a secondary action a phone drops),
+			// or as its icon alone at the compact size class (the label stays its accessible name).
+			regularOnly: flag,
+			compactIconOnly: flag,
 		},
 		events: { press: none, remove: none },
 		commands: ["focus"],
@@ -640,6 +656,8 @@ export const tags = {
 			suffix: text,
 			// The field takes focus when it is first drawn (`p4-field-autofocus`): a form's first field.
 			autofocus: flag,
+			// The keyboard's return key and what it does (`p5-submit-label`).
+			submitLabel: option(O.SubmitLabel, "default"),
 		},
 		events: { ...textFieldEvents, copy: none },
 		commands: ["focus", "blur", "select"],
@@ -710,6 +728,8 @@ export const tags = {
 			// Phase 4: its width in a row, and a key cap shown while empty (`/`, web only).
 			width: option(O.FieldWidth, "auto"),
 			shortcut: text,
+			// The keyboard's return key (`p5-submit-label`); a search field submits on `search`.
+			submitLabel: option(O.SubmitLabel, "search"),
 		},
 		events: { change: TextField.ChangePayload, submit: TextField.ChangePayload },
 		commands: ["focus", "blur"],
@@ -870,7 +890,16 @@ export const tags = {
 		ios: "S3",
 		content: "elements",
 		// Phase 4: `style` `card` is today's floating phone sheet (the customer card).
-		props: { open: flag, title: text, style: option(O.SheetStyle, "panel") },
+		// `p5-sheet-detents`: `detent` is its height on a phone; `persistent` keeps a drag, a scrim tap
+		// and Escape from dismissing it (a form with unsaved edits asks through `dismiss` only from its
+		// own buttons).
+		props: {
+			open: flag,
+			title: text,
+			style: option(O.SheetStyle, "panel"),
+			detent: option(O.SheetDetent, "fit"),
+			persistent: flag,
+		},
 		events: { dismiss: none },
 	}),
 	dialog: tag({
@@ -907,6 +936,10 @@ export const tags = {
 			// `regular`: one width (20rem, less on a narrow screen) whatever the panel's lines say; they
 			// wrap inside it (a call's audio settings, whose hints change with each choice).
 			width: option(O.PopoverWidth, "auto"),
+			// `p5-adaptive`: at the compact size class the panel is a `card` sheet titled `title`
+			// (a hover card on a phone), dismissed as a sheet is; `trigger` `hover` opens on a press there.
+			compactSheet: flag,
+			title: text,
 		},
 		slots: ["anchor"],
 		events: { dismiss: none },
@@ -1011,6 +1044,13 @@ export const tags = {
 			// height, so each step's heading starts at the same place and its last row (a `pinned`
 			// stack, Back and Continue) ends at the same place.
 			flow: flag,
+			// `p5-adaptive`: the back button shows only at the compact size class, where screens stack
+			// (a channel pushed over the channel list on a phone, beside it on a wide screen).
+			// At the compact size class `inlineCrumbs` and `titleIcon` are dropped: the back button
+			// and the title say where the screen is.
+			compactBack: flag,
+			// A large title that shrinks into the bar as the content scrolls (a phone tab's root).
+			largeTitle: flag,
 		},
 		// `floatingAction`: the screen's primary action, a round button over the content's end corner.
 		// Phase 4: `aside` is `centered`'s brand panel beside the card (regular size class only);
@@ -1119,11 +1159,15 @@ export const tags = {
 			// A keyboard shortcut hint at the row's end; web only, iOS ignores it.
 			shortcut: text,
 			href: text,
+			// `p5-row-actions`: what the row lets the user do, declared once (`Content.RowAction`):
+			// swipes and a long-press menu on touch, hover buttons and a right-click menu with a pointer.
+			// Each raises `action` with its id.
+			rowActions: value(Schema.Array(Content.RowAction)),
 		},
 		// `actions`: controls shown on hover or focus within (always on touch), after `trailing`; they
-		// never grow the row (`item-hover-trailing`, `item-hover-action`).
+		// never grow the row (`item-hover-trailing`, `item-hover-action`). Prefer `rowActions`.
 		slots: ["leading", "trailing", "actions"],
-		events: { press: none, longPress: none },
+		events: { press: none, longPress: none, action: ids },
 		commands: ["scrollTo"],
 	}),
 

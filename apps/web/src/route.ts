@@ -5,6 +5,7 @@
 import type { ChannelId, CustomerAccountId, OrganizationId } from "@hazel/schema"
 import { Match, Option } from "effect"
 import { AppRoute, type CustomerTab, hrefOf, orgSlugOf, routeOfPath } from "@hazel/shared-screens/app/route"
+import { type Layout, organizationEntryOf } from "@hazel/shared-screens/app/screens"
 
 export {
 	AppRoute,
@@ -175,23 +176,18 @@ export const signInHref = (returnTo: string): string =>
 	hrefOf(AppRoute.SignIn({ redirectUrl: Option.some(returnTo), error: Option.none() }))
 
 /**
- * Where entering an organization lands, or its slug setup step while it has no slug yet. On a phone
- * that is the channel list (the Chats tab; the tab bar has no Home), elsewhere the org home.
+ * Where entering an organization lands in `layout` (the registry's `organizationEntryOf`): the
+ * channel list where screens stack, the org home beside it, or its slug setup step without a slug.
  */
 export const organizationRoute = (
 	organization: { readonly id: OrganizationId; readonly slug: string | null },
-	options: { readonly isMobile: boolean } = { isMobile: false },
-): AppRoute =>
-	organization.slug
-		? options.isMobile
-			? AppRoute.ChatIndex({ orgSlug: organization.slug })
-			: AppRoute.OrgHome({ orgSlug: organization.slug })
-		: AppRoute.OnboardingSetupOrganization({ orgId: Option.some(organization.id) })
+	layout: Layout = "split",
+): AppRoute => organizationEntryOf(organization, layout)
 
 export const organizationHref = (
 	organization: { readonly id: OrganizationId; readonly slug: string | null },
-	options?: { readonly isMobile: boolean },
-): string => hrefOf(organizationRoute(organization, options))
+	layout: Layout = "split",
+): string => hrefOf(organizationRoute(organization, layout))
 
 /** A channel scrolled to one message (`?messageId=`, read by the channel page, not the route). */
 export const chatMessageHref = (orgSlug: string, channelId: ChannelId, messageId: string): string =>

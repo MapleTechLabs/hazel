@@ -1,0 +1,18 @@
+{
+	"about": "`p5-submit-label`: a search field's return key, `search` unless it says otherwise (`default` leaves it to the platform).",
+	"root": {
+		"tag": "searchField",
+		"props": {
+			"placeholder": "Search channels",
+			"submitLabel": "go"
+		},
+		"events": ["change", "submit"]
+	},
+	"frame": "sidebar",
+	"axes": [
+		{
+			"prop": "submitLabel",
+			"values": ["default", "send", "next", "done"]
+		}
+	]
+}

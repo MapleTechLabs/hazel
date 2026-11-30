@@ -9,7 +9,7 @@ import type { ButtonSize, ButtonVariant } from "../schema.ts"
  */
 export const button = defineRecipe<
 	{ readonly variant: ButtonVariant; readonly size: ButtonSize },
-	"iconOnly" | "circle" | "toggle" | "destructive",
+	"iconOnly" | "circle" | "toggle" | "destructive" | "regularOnly" | "compactIconOnly",
 	"icon" | "detail" | "label" | "trailingIcon" | "remove" | "shortcut"
 >({
 	primitive: "button",
@@ -320,6 +320,14 @@ export const button = defineRecipe<
 		// Both only change a `ghost` (the compounds below).
 		toggle: {},
 		destructive: {},
+		// `p5-adaptive`: drawn only from the regular size class, shown there in its own row.
+		regularOnly: {
+			root: { hidden: true },
+			regular: { root: { hidden: false, layout: "inline-row" } },
+		},
+		// Its icon alone, square, at the compact size class only: a size class cannot take back a
+		// square's width, so the web's square is the renderer's (`controls/styles.ts`).
+		compactIconOnly: {},
 	},
 	compounds: [
 		// A ghost toggle that is on (a call's mute and deafen) keeps the pressed fill, so on reads at a

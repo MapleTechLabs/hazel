@@ -52,6 +52,13 @@ export interface NativeFile {
 /** A SQLite value: `Uint8Array` is a BLOB. Rows come back as JSON (BLOBs as base64 strings). */
 export type NativeSqlValue = string | number | boolean | null | Uint8Array
 
+/**
+ * Why the host's share sheet did not share (`NativeShare.swift` answers exactly these): `invalidUrl`, a
+ * link it cannot parse; `noPresenter` and `presenting`, nowhere to show the sheet; `failed`, the sheet's
+ * own error.
+ */
+export type ShareFailure = "invalidUrl" | "noPresenter" | "presenting" | "failed"
+
 export interface NativeBridge {
 	readonly uuid: () => string
 	/** `count` bytes from the system's secure random (`crypto.getRandomValues`, `./runtime-shims.ts`). */
@@ -146,6 +153,21 @@ export interface NativeBridge {
 	readonly clipboard?: {
 		/** Whether the pasteboard took it. */
 		readonly write: (text: string) => boolean
+	}
+	/** `UIFeedbackGenerator`: notification (success, warning, error), selection, or a medium impact. */
+	readonly haptics?: {
+		readonly play: (kind: "success" | "warning" | "error" | "selection" | "impact") => void
+	}
+	/**
+	 * `UIActivityViewController` for a link; answers whether the user shared it or dismissed the sheet, or
+	 * why it could not (`ShareFailure`, the codes `NativeShare.swift` answers).
+	 */
+	readonly share?: {
+		readonly share: (
+			url: string,
+			title: string | null,
+			done: (outcome: "shared" | "cancelled" | null, failure: ShareFailure | null) => void,
+		) => void
 	}
 	/** Browser sign-in's host half (`HazelUI/Runtime/NativeAuth.swift`, `./auth.ts`). */
 	readonly auth?: {

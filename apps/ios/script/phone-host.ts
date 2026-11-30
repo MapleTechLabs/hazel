@@ -24,7 +24,7 @@ import { ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import { makePhoneSession } from "@hazel/shared-screens/phone/session"
 import { PhonePreferences } from "@hazel/shared-screens/phone/preferences"
 import { Effect, Layer, Stream } from "effect"
-import { ClipboardJsc } from "../../../packages/client-data/src/platform/jsc/index.ts"
+import { ClipboardJsc, HapticsJsc, ShareJsc } from "../../../packages/client-data/src/platform/jsc/index.ts"
 import { customersLayer } from "./customers"
 import { avatarCropperLayer, emojiFilesLayer, imageUploadsLayer } from "./photos"
 import { appShell } from "./shell"
@@ -170,8 +170,8 @@ export const makePhoneHost = (context: PhoneContext, signOut: Effect.Effect<void
 			Drafts.layer,
 			noFiles,
 		).pipe(
-			// The API client and the clipboard, for the services above and for the pages.
-			Layer.provideMerge(Layer.mergeAll(HazelApiClientLayer, ClipboardJsc)),
+			// The API client, the clipboard, haptics and the share sheet, for the services above and the pages.
+			Layer.provideMerge(Layer.mergeAll(HazelApiClientLayer, ClipboardJsc, HapticsJsc, ShareJsc)),
 			Layer.provideMerge(navigation.layer((url) => Effect.sync(() => appShell().openUrl(url)))),
 		),
 	}))

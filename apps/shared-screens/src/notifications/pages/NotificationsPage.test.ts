@@ -40,7 +40,6 @@ const props = (overrides: Partial<NotificationsProps> = {}): NotificationsProps 
 	session,
 	tab: "unreads",
 	nowMs: NOW,
-	isMobile: false,
 	...overrides,
 })
 
@@ -99,13 +98,30 @@ describe("notifications page", () => {
 			.toBeAbsent()
 	})
 
-	test("a phone draws no header; the action sits over the list", () => {
-		Scene.start(NotificationsPage, props({ isMobile: true }))
-			.subscription(UNREADS, NotificationsMessage.UpdatedUnreadChannels({ channels: [channel(1)] }))
-			.expect(byProp("heading", "level", "1"))
-			.toBeAbsent()
+	test("the header's heading is the regular size class's; its action stays for compact", () => {
+		const s = Scene.start(NotificationsPage, props()).subscription(
+			UNREADS,
+			NotificationsMessage.UpdatedUnreadChannels({ channels: [channel(1)] }),
+		)
+		s.expect(Locator.inside(byProp("stack", "regularOnly", true), byProp("heading", "level", "1")))
+			.toExist()
 			.expect(button("Mark all as read"))
 			.toExist()
+	})
+
+	test("a row's action marks it read", () => {
+		const row = channel(1)
+		const s = Scene.start(NotificationsPage, props()).subscription(
+			UNREADS,
+			NotificationsMessage.UpdatedUnreadChannels({ channels: [row] }),
+		)
+		expect(s.get(item("#channel-1")).props?.["rowActions"]).toEqual([
+			{ id: "mark-read", label: "Mark as read", icon: "check", primary: true, edge: "leading" },
+		])
+		s.fire(item("#channel-1"), "action", { id: "mark-read" })
+			.expectExact(MarkChannelRead.make({ channelId: row.channelId }))
+			.expect(item("#channel-1"))
+			.toBeAbsent()
 	})
 
 	test("a row opens its channel", () => {

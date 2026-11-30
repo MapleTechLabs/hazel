@@ -25,12 +25,11 @@ export const pageHeader = <Msg>(
 			h.heading.level("2").size("large").children(options.title),
 			h.text.role("label").tone("muted").children(options.subtitle),
 		)
-	// HAZEL-GAP(p4-page-header-actions): today's titles grow (`flex-1 basis-72`), so on a phone the
-	// actions wrap under them at the start; here they wrap at the end.
+	// Compact puts the actions under the titles, at the start, as today's growing titles wrap them.
 	return options.actions === undefined
 		? titles
 		: h.stack
-				.axis("horizontal")
+				.axis("reflow")
 				.density("regular")
 				.align("start")
 				.wrap()

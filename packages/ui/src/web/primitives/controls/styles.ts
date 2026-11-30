@@ -8,6 +8,21 @@ const css = `
 /* A button's key cap (\`pk0-action-shortcut\`) sits close to the label's end and leaves on phones, as \`max-md:hidden\`. */
 [data-hz=button] > [data-hz-part=shortcut] { margin-inline-end: calc(var(--hz-space-0_5) * -1); font-family: inherit; }
 @media (width < 48rem) { [data-hz=button] > [data-hz-part=shortcut] { display: none; } }
+/* \`compactIconOnly\` (\`p5-adaptive\`): on a phone the icon alone, square at \`iconOnly\`'s size; the label
+   stays in the button, out of sight, as its accessible name. From the regular size class a labelled button. */
+@media (width < 48rem) {
+	[data-hz=button][data-compact-icon-only][data-compact-icon-only] {
+		position: relative; width: var(--hz-space-11); height: var(--hz-space-11); min-height: 0; padding: 0; gap: 0;
+		flex-shrink: 0;
+	}
+	[data-hz=button][data-compact-icon-only][data-size=large] { width: var(--hz-space-12); height: var(--hz-space-12); }
+	[data-hz=button][data-compact-icon-only][data-size=small] { width: var(--hz-space-10); height: var(--hz-space-10); }
+	[data-hz=button][data-compact-icon-only]:is([data-size=xsmall], [data-size=toolbar]) { width: var(--hz-space-8); height: var(--hz-space-8); }
+	[data-hz=button][data-compact-icon-only] > [data-hz-part=label] {
+		position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+	}
+	[data-hz=button][data-compact-icon-only] > :is([data-hz-part=detail], [data-hz-part=trailingIcon], [data-hz-part=shortcut]) { display: none; }
+}
 :where([data-hz=button], [data-hz=link] > [data-hz-part=control], [data-hz=toggle] > [data-hz-part=control],
 	[data-hz=composer] > [data-hz-part=send]):focus-visible {
 	outline: 2px solid var(--hz-color-ring);
@@ -84,7 +99,7 @@ const css = `
 [data-hz=select]:not([data-searchable]) [data-hz-part=control] > [data-hz-part=icon] { pointer-events: none; }
 /* The browser fades a disabled select's value; the recipe's disabled ink is the whole look. */
 [data-hz=select] [data-hz-part=control] > select:disabled { opacity: 1; }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	[data-hz=select]:not([data-searchable]) [data-hz-part=control] { --hz-select-pad: calc(var(--hz-space-3) - 1px); }
 }
 [data-hz=textField] [data-hz-part=input]::-ms-reveal { display: none; }
@@ -100,7 +115,7 @@ const css = `
 /* A placeholder longer than the field ends in an ellipsis; it stops short of the key cap, which shows
    from the regular size class. */
 [data-hz=searchField] > input { text-overflow: ellipsis; }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	[data-hz=searchField]:has(> [data-hz-part=shortcut]:not([hidden])) > input { padding-inline-end: var(--hz-space-7); }
 }
 [data-hz=select][data-searchable] [data-hz-part=button] {
@@ -139,7 +154,7 @@ const css = `
 	transition: translate var(--hz-duration-normal) var(--hz-ease-out);
 }
 [data-hz=toggle][data-selected] > [data-hz-part=control] > [data-hz-part=thumb] { translate: var(--hz-space-4) 0; }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	[data-hz=toggle]:not([data-style=checkbox]) > [data-hz-part=control] { inline-size: var(--hz-space-8); }
 	[data-hz=toggle][data-selected] > [data-hz-part=control] > [data-hz-part=thumb] { translate: var(--hz-space-3) 0; }
 }
@@ -171,9 +186,9 @@ const css = `
    Inside a field's box it sits under the box's own content (\`z-index: -1\` in the isolated box), so it
    takes only the room around the button, never a press on the input, and it stays inside the box. */
 @media (pointer: coarse) {
-	[data-hz=button]:is([data-variant=chip], [data-icon-only]:is([data-size=xsmall], [data-size=small])),
+	[data-hz=button]:is([data-variant=chip], :is([data-icon-only], [data-compact-icon-only]):is([data-size=xsmall], [data-size=small])),
 	[data-hz=select][data-searchable] [data-hz-part=button] { position: relative; }
-	[data-hz=button]:is([data-variant=chip], [data-icon-only]:is([data-size=xsmall], [data-size=small]))::after,
+	[data-hz=button]:is([data-variant=chip], :is([data-icon-only], [data-compact-icon-only]):is([data-size=xsmall], [data-size=small]))::after,
 	[data-hz=textField] :is([data-hz-part=reveal], [data-hz-part=copy])::after,
 	[data-hz=select][data-searchable] [data-hz-part=button]::after {
 		content: ""; position: absolute; top: 50%; left: 50%; translate: -50% -50%;
@@ -195,7 +210,7 @@ const css = `
 	}
 }
 /* A regular field's box is 36px tall: the area keeps to it. */
-@media (pointer: coarse) and (width >= 40rem) {
+@media (pointer: coarse) and (width >= 48rem) {
 	[data-hz=textField] :is([data-hz-part=reveal], [data-hz-part=copy])::after,
 	[data-hz=select][data-searchable] [data-hz-part=button]::after { height: max(100%, var(--hz-space-9)); }
 }

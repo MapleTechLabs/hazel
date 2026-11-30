@@ -34,8 +34,6 @@ export const ListControlsProps = Schema.Struct({
 	currency: Schema.String,
 	userId: Schema.NullOr(UserId),
 	nowMs: Schema.Finite,
-	/** The phone layout: the builder stacks its fields above the editor. */
-	compact: Schema.Boolean,
 })
 export type ListControlsProps = typeof ListControlsProps.Type
 
@@ -257,7 +255,6 @@ export const ListControls = ListControlsDef.make({
 							search: props.search,
 							currency: props.currency,
 							viewer,
-							compact: props.compact,
 							onPickField: (field) => M.PickedField({ field }),
 							onChange: (filters) => M.ChangedPending({ filters }),
 							onChangeMin: (payload) => M.ChangedMin({ payload }),

@@ -256,7 +256,7 @@ const copyButton = (h: H, text: string, label: string, target: string) =>
 // SUMMARY
 
 const summary = (h: H, rows: ReadonlyArray<ContactRow>) => {
-	const { account, isMobile } = h.props
+	const { account } = h.props
 	const counts = contactCounts(rows)
 	const count = h.stack
 		.key("count")
@@ -282,8 +282,8 @@ const summary = (h: H, rows: ReadonlyArray<ContactRow>) => {
 				)
 				.labels(["Users"]),
 			h.stack
-				.axis(isMobile ? "vertical" : "horizontal")
-				.density(isMobile ? "tight" : "cozy")
+				.axis("reflow")
+				.density("cozy")
 				.wrap()
 				.children(
 					...STATUSES.map((status) =>
@@ -311,11 +311,11 @@ const summary = (h: H, rows: ReadonlyArray<ContactRow>) => {
 			: h.stack
 					.key("seats")
 					.density("none")
-					.align(isMobile ? "stretch" : "end")
+					.align("end")
 					.children(
 						h.text.role("caption").tone("muted").children("Seats"),
 						h.text
-							.role(isMobile ? "title" : "label")
+							.role("label")
 							.strong()
 							.numeric()
 							.children(
@@ -324,19 +324,17 @@ const summary = (h: H, rows: ReadonlyArray<ContactRow>) => {
 									: `${formatCount(account.seatsUsed)} of ${formatCount(account.seatsLimit)} used`,
 							),
 					)
-	// A phone puts the seats under the count and the split; wider, they sit at the row's end.
-	const row = (...children: ReadonlyArray<Hazel.NoTextInput<UsersMessage> | null>) =>
-		h.stack
-			.axis("horizontal")
-			.align("center")
-			.density("relaxed")
-			.children(...children)
+	// Compact puts the seats under the count and the split; wider, they sit at the row's end.
 	return h.frame
 		.key("summary")
 		.children(
-			isMobile
-				? h.stack.density("relaxed").children(row(count, split), seats)
-				: row(count, split, seats),
+			h.stack
+				.axis("reflow")
+				.density("relaxed")
+				.children(
+					h.stack.axis("horizontal").align("center").density("relaxed").children(count, split),
+					seats,
+				),
 		)
 }
 
@@ -458,19 +456,22 @@ const lastSeen = (h: H, contact: Customers.Contact) => {
 		)
 }
 
-/** The title and email under the name; a phone keeps the email only. */
+/** The title and email under the name; compact keeps the email only. */
 const subtitle = (h: H, contact: Customers.Contact) => {
 	const { title, email } = contact
 	if (title === null && email === null) return null
-	const line = [h.props.isMobile && email !== null ? null : title, email]
-		.filter((part) => part !== null)
-		.join(" · ")
+	const caption = (text: string) => h.text.role("caption").tone("muted").truncate().children(text)
 	return h.stack
 		.axis("horizontal")
 		.align("center")
 		.density("tight")
 		.children(
-			h.text.role("caption").tone("muted").truncate().children(line),
+			title === null
+				? null
+				: email === null
+					? caption(title)
+					: h.text.role("caption").tone("muted").truncate().regularOnly().children(`${title} ·`),
+			email === null ? null : caption(email),
 			email === null ? null : copyButton(h, email, "Email", email),
 		)
 }
@@ -495,10 +496,16 @@ const userRow = (
 					.align("center")
 					.density("cozy")
 					.children(
-						// A phone gives the name the avatar's width.
-						h.props.isMobile
-							? null
-							: personAvatar(h, { name: nameOf(contact), avatarUrl: contact.avatarUrl }, "md"),
+						// Compact gives the name the avatar's width.
+						h.stack
+							.regularOnly()
+							.children(
+								personAvatar(
+									h,
+									{ name: nameOf(contact), avatarUrl: contact.avatarUrl },
+									"md",
+								),
+							),
 						h.stack.density("none").children(
 							h.stack
 								.axis("horizontal")

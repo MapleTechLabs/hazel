@@ -2,6 +2,7 @@ import SwiftUI
 
 // Owned by lane S2. `hz:searchField`: a leading search icon and a `TextField` with the revision pair.
 // Return submits; Escape (hardware keyboard) clears through the same `change` path as typing.
+// `submitLabel` (`p5-submit-label`) names the return key, `search` when unset.
 struct HzSearchField: View {
     let tree: Tree
     let node: Node
@@ -30,11 +31,10 @@ struct HzSearchField: View {
             .padding(.vertical, field.paddingY ?? 0)
             .frame(maxWidth: .infinity)
             .textInputAutocapitalization(.never)
-            .submitLabel(.search)
+            .submitLabel(FieldSubmit.label(node, default: "search"))
             .focused($focused)
             .onSubmit {
-                input.submit()
-                focused = true
+                FieldSubmit.run(tree, node, default: "search", submit: input.submit, focused: $focused)
             }
             .onKeyPress(.escape) {
                 guard !input.text.isEmpty else { return .ignored }

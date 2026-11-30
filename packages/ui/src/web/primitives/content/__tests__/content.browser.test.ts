@@ -14,7 +14,7 @@ let create: typeof import("../../../primitives.ts").create
 
 beforeAll(async () => {
 	if (!inBrowser) return
-	// A desk's width: below 40rem the year scrolls, below 48rem a chart has no end labels.
+	// A desk's width: below 48rem the year scrolls, below 48rem a chart has no end labels.
 	const { page } = await import("vitest/browser")
 	await page.viewport(1100, 800)
 	await import("../../../../style/generated/tokens.css")

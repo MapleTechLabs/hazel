@@ -93,9 +93,12 @@ export {
 	ClipboardWeb,
 	FilesWeb,
 	type FilesWebOptions,
+	HapticsWeb,
 	holdDroppedFiles,
 	pickWithInput,
 	putFile,
+	ShareWeb,
+	UiServicesWeb,
 } from "./ui-services"
 export { bindLocalCache, channelSnapshots, forgetLocalCache, localCachePersistence } from "./local-cache"
 export * as ChannelSnapshotsWeb from "./channel-snapshots"

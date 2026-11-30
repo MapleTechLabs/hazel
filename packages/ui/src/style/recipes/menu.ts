@@ -13,6 +13,8 @@ export const menuListParts = {
 	itemLabel: { kind: "part", in: "item" },
 	itemCheck: { kind: "part", in: "item" },
 	itemChevron: { kind: "part", in: "item" },
+	// A row action's key hint (`p5-row-actions`), at the entry's end.
+	itemShortcut: { kind: "part", in: "item" },
 } as const
 
 export type MenuListPart = keyof typeof menuListParts
@@ -53,6 +55,7 @@ export const menuListStyles = {
 	itemLabel: { grow: true, truncate: true },
 	itemCheck: { size: "4", shrink: false },
 	itemChevron: { size: "4", shrink: false, color: "muted-fg" },
+	itemShortcut: { text: "caption", color: "muted-fg", shrink: false },
 } as const
 
 export const menu = defineRecipe<

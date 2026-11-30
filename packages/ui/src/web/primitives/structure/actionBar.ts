@@ -21,7 +21,7 @@ ${ROOT} > [data-hz-part="dismiss"]:active { background: var(--hz-color-wash); co
 	${ROOT} > [data-hz-part="dismiss"]:hover { background: var(--hz-color-wash); color: var(--hz-color-fg); }
 }
 ${ROOT} > [data-hz-part="dismiss"]:focus-visible { outline: 2px solid var(--hz-color-ring); outline-offset: -2px; }
-@media (width < 40rem) {
+@media (width < 48rem) {
 	${ROOT} { left: var(--hz-space-2); right: var(--hz-space-2); bottom: var(--hz-space-4); transform: none; max-width: none; flex-wrap: wrap; justify-content: center; }
 }
 ${hitArea(`${ROOT} > [data-hz-part="dismiss"]`)}

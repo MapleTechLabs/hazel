@@ -849,6 +849,8 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: ["pill"], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 9999)),
                 Layer(when: When(options: [:], flags: ["truncate"], states: [], sizeClass: nil), part: nil, style: Style(shrink: true, minWidth: 0)),
                 Layer(when: When(options: [:], flags: ["truncate"], states: [], sizeClass: nil), part: "label", style: Style(truncate: true)),
+                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: nil), part: nil, style: Style(hidden: true)),
+                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .inlineRow, hidden: false)),
                 Layer(when: When(options: ["size": "regular"], flags: ["pill"], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 8)),
                 Layer(when: When(options: ["size": "small"], flags: ["pill"], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 6)),
                 Layer(when: When(options: ["style": "plain"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 0, paddingX: 0, paddingY: 0, gap: 4, text: .label, leading: 20, strong: false)),
@@ -976,6 +978,8 @@ public enum HazelTheme {
                 Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: .regular), part: "trailingIcon", style: Style(size: 12)),
                 Layer(when: When(options: [:], flags: ["iconOnly"], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 0, paddingY: 0, shrink: false)),
                 Layer(when: When(options: [:], flags: ["circle"], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 9999)),
+                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: nil), part: nil, style: Style(hidden: true)),
+                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .inlineRow, hidden: false)),
                 Layer(when: When(options: ["variant": "ghost"], flags: ["toggle"], states: [.selected], sizeClass: nil), part: nil, style: Style(background: Colors.secondary)),
                 Layer(when: When(options: ["variant": "ghost"], flags: ["toggle"], states: [.selected], sizeClass: nil), part: "icon", style: Style(color: Colors.fg)),
                 Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.dangerSubtleFg)),
@@ -1250,6 +1254,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", style: Style(truncate: true, grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemCheck", style: Style(size: 16, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemChevron", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemShortcut", style: Style(color: Colors.mutedFg, text: .caption, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .contents)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "item", style: Style(minHeight: 32, text: .label)),
             ]
@@ -1643,6 +1648,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", style: Style(truncate: true, grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemCheck", style: Style(size: 16, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemChevron", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemShortcut", style: Style(color: Colors.mutedFg, text: .caption, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "stage", style: Style(color: Colors.lightboxFg)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "backdrop", style: Style(background: Colors.lightboxScrim)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "media", style: Style(baseRadius: 6)),
@@ -1733,6 +1739,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemLabel", style: Style(truncate: true, grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemCheck", style: Style(size: 16, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemChevron", style: Style(color: Colors.mutedFg, size: 16, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "itemShortcut", style: Style(color: Colors.mutedFg, text: .caption, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .contents)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "button", style: Style(layout: .inlineRow, align: .center, background: Colors.bg, color: Colors.fg, borderColor: Colors.border, borderWidth: 1, baseRadius: 8, paddingX: 12, gap: 6, minHeight: 36, text: .label, strong: true, shadow: "xs", transition: 0.15)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "buttonIcon", style: Style(color: Colors.mutedFg, size: 16)),
@@ -1885,6 +1892,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.fg, text: .label, strong: true, opacity: 0.8, truncate: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "metaRoom", style: Style(shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "subtitle", style: Style(color: Colors.mutedFg, text: .label)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "largeTitle", style: Style(color: Colors.fg, paddingX: 16, paddingTop: 8, paddingBottom: 4, text: .display, weight: 700, hidden: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .column, paddingY: 12)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolbar", style: Style(gap: 4)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "meta", style: Style(layout: .row, align: .center, gap: 8)),
@@ -1908,6 +1916,8 @@ public enum HazelTheme {
                 Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .contents, paddingY: 0)),
                 Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: nil), part: "leading", style: Style(marginBottom: 24)),
                 Layer(when: When(options: ["surface": "centered"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 48, paddingY: 48)),
+                Layer(when: When(options: [:], flags: ["largeTitle"], states: [], sizeClass: nil), part: "largeTitle", style: Style(layout: .column, hidden: false)),
+                Layer(when: When(options: [:], flags: ["largeTitle"], states: [], sizeClass: .regular), part: "largeTitle", style: Style(hidden: true)),
             ]
         )
 
@@ -2068,6 +2078,8 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column)),
                 Layer(when: When(options: ["axis": "vertical"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column)),
                 Layer(when: When(options: ["axis": "horizontal"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row)),
+                Layer(when: When(options: ["axis": "reflow"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column)),
+                Layer(when: When(options: ["axis": "reflow"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(layout: .row, align: .center)),
                 Layer(when: When(options: ["density": "tight"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 2, rowGap: 2)),
                 Layer(when: When(options: ["density": "snug"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 6, rowGap: 6)),
                 Layer(when: When(options: ["density": "compact"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 8, rowGap: 8)),
@@ -2083,9 +2095,11 @@ public enum HazelTheme {
                 Layer(when: When(options: ["inset": "bar"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 16, paddingY: 12)),
                 Layer(when: When(options: [:], flags: ["wrap"], states: [], sizeClass: nil), part: nil, style: Style(wrap: true)),
                 Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: nil), part: nil, style: Style(hidden: true)),
+                Layer(when: When(options: [:], flags: ["compactOnly"], states: [], sizeClass: .regular), part: nil, style: Style(hidden: true)),
                 Layer(when: When(options: [:], flags: ["pinned"], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.bg, paddingTop: 16, paddingBottom: 8)),
                 Layer(when: When(options: ["axis": "vertical"], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .column)),
                 Layer(when: When(options: ["axis": "horizontal"], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .row)),
+                Layer(when: When(options: ["axis": "reflow"], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .row, align: .center)),
             ]
         )
 
@@ -2215,6 +2229,8 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: ["numeric"], states: [], sizeClass: nil), part: nil, style: Style(numeric: true)),
                 Layer(when: When(options: [:], flags: ["truncate"], states: [], sizeClass: nil), part: nil, style: Style(truncate: true)),
                 Layer(when: When(options: [:], flags: ["clamp"], states: [], sizeClass: nil), part: nil, style: Style(lineClamp: 3)),
+                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: nil), part: nil, style: Style(hidden: true)),
+                Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(hidden: false)),
                 Layer(when: When(options: ["role": "kbd", "tone": "default"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.fg3)),
             ]
         )

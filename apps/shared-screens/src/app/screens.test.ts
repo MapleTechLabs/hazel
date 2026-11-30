@@ -1,12 +1,12 @@
 // @effect-diagnostics experimentalApiUsage:off
 import { describe, expect, it } from "vitest"
-import { routeOfPath } from "./route"
+import { hrefOf, routeOfPath } from "./route"
 import parity from "./route.parity.json"
-import type { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
+import { OrganizationId, type OrganizationMemberId, type UserId } from "@hazel/schema"
 import type { Theme } from "@hazel/domain/models"
 import type { PageName } from "./pages"
 import { DEFAULT_SOUND_SETTINGS } from "./requests"
-import { frameOf, type PageInputs, pageOf, TABS, tabOf } from "./screens"
+import { frameOf, type Layout, organizationEntryOf, type PageInputs, pageOf, TABS, tabOf } from "./screens"
 
 /** The pages only a framed host draws (the phone's table says "not on iPhone" for them). */
 const FRAME_ONLY: ReadonlyArray<PageName> = [
@@ -120,13 +120,17 @@ const inputs = {
 	soundSettings: DEFAULT_SOUND_SETTINGS,
 }
 
-type Base = Omit<PageInputs, "route" | "shell" | "isMobile">
+type Base = Omit<PageInputs, "route" | "shell" | "layout">
 
-const call = (path: string, shell: PageInputs["shell"], isMobile = shell === "stack", base: Base = inputs) =>
-	pageOf({ ...base, route: routeOfPath(path), shell, isMobile })
+const LAYOUTS: ReadonlyArray<Layout> = ["stacked", "split"]
+
+const stackedOf = (shell: PageInputs["shell"]): Layout => (shell === "stack" ? "stacked" : "split")
+
+const call = (path: string, shell: PageInputs["shell"], layout = stackedOf(shell), base: Base = inputs) =>
+	pageOf({ ...base, route: routeOfPath(path), shell, layout })
 
 const propsOf = (path: string, shell: PageInputs["shell"], base: Base = inputs) => {
-	const props: object = call(path, shell, shell === "stack", base)?.props ?? {}
+	const props: object = call(path, shell, stackedOf(shell), base)?.props ?? {}
 	return new Map(Object.entries(props))
 }
 
@@ -147,8 +151,8 @@ describe("the screen registry", () => {
 	it("gives every route a page on every host, and the phone only pages it draws", () => {
 		for (const row of parity) {
 			for (const shell of ["stack", "frame"] as const) {
-				for (const isMobile of shell === "stack" ? [true] : [true, false]) {
-					const drawn = call(row.path, shell, isMobile)
+				for (const layout of shell === "stack" ? LAYOUTS.slice(0, 1) : LAYOUTS) {
+					const drawn = call(row.path, shell, layout)
 					expect(drawn, `${shell} ${row.path}`).not.toBeNull()
 					if (shell === "stack") expect(FRAME_ONLY, row.path).not.toContain(drawn?.page)
 				}
@@ -158,8 +162,8 @@ describe("the screen registry", () => {
 
 	it("never gives the web one of the phone's own pages", () => {
 		for (const row of parity) {
-			for (const isMobile of [true, false])
-				expect(STACK_ONLY, row.path).not.toContain(call(row.path, "frame", isMobile)?.page)
+			for (const layout of LAYOUTS)
+				expect(STACK_ONLY, row.path).not.toContain(call(row.path, "frame", layout)?.page)
 		}
 	})
 
@@ -179,7 +183,7 @@ const CHANNEL = "/hazel/chat/00000003-0000-4000-8000-000000000001"
 describe("what a route draws", () => {
 	it("keeps one channel page across its tabs on the web; the phone pushes its own screens", () => {
 		const paths = [CHANNEL, `${CHANNEL}/files`, `${CHANNEL}/files/media`]
-		const web = paths.map((path) => call(path, "frame", false))
+		const web = paths.map((path) => call(path, "frame", "split"))
 		expect(web.map((each) => each?.page)).toEqual(["ChannelPage", "ChannelPage", "ChannelPage"])
 		expect(new Set(web.map((each) => each?.key)).size).toBe(1)
 		expect(paths.map((path) => call(path, "stack")?.page)).toEqual(["ChannelScreen", "Files", "Media"])
@@ -191,17 +195,26 @@ describe("what a route draws", () => {
 	})
 
 	it("draws the phone's lists at phone width, and the wide pages on a wide web", () => {
-		expect(call("/hazel/chat", "frame", true)?.page).toBe("ChannelList")
-		expect(call("/hazel/chat", "frame", false)?.page).toBe("ChatIndex")
-		expect(call("/hazel/chat/dms", "frame", true)?.page).toBe("DmsList")
-		expect(call("/hazel/chat/dms", "frame", false)?.page).toBe("DmsCards")
+		expect(call("/hazel/chat", "frame", "stacked")?.page).toBe("ChannelList")
+		expect(call("/hazel/chat", "frame", "split")?.page).toBe("ChatIndex")
+		expect(call("/hazel/chat/dms", "frame", "stacked")?.page).toBe("DmsList")
+		expect(call("/hazel/chat/dms", "frame", "split")?.page).toBe("DmsCards")
+	})
+
+	it("enters a workspace at its channel list where screens stack, its home beside it", () => {
+		const id = OrganizationId.make("00000002-0000-4000-8000-000000000009")
+		expect(hrefOf(organizationEntryOf({ id, slug: "acme" }, "stacked"))).toBe("/acme/chat")
+		expect(hrefOf(organizationEntryOf({ id, slug: "acme" }, "split"))).toBe("/acme")
+		expect(hrefOf(organizationEntryOf({ id, slug: null }, "split"))).toBe(
+			`/onboarding/setup-organization?orgId=${id}`,
+		)
 	})
 
 	it("waits for the session's workspace before a page that needs it", () => {
 		const noWorkspace = { ...inputs, session: { ...inputs.session, organization: null, user: null } }
-		expect(call(CHANNEL, "frame", false, noWorkspace)).toBeNull()
-		expect(call(CHANNEL, "stack", true, noWorkspace)).toBeNull()
-		expect(call("/hazel/settings/chat-sync", "frame", false, noWorkspace)).toBeNull()
+		expect(call(CHANNEL, "frame", "split", noWorkspace)).toBeNull()
+		expect(call(CHANNEL, "stack", "stacked", noWorkspace)).toBeNull()
+		expect(call("/hazel/settings/chat-sync", "frame", "split", noWorkspace)).toBeNull()
 	})
 
 	it("sends channel settings to Overview on the web, and lists them on the phone", () => {

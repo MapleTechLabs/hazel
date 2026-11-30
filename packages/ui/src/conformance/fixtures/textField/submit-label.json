@@ -1,0 +1,19 @@
+{
+	"about": "`p5-submit-label`: the keyboard's return key (`enterkeyhint` on the web); `next` moves Enter to the next field.",
+	"root": {
+		"tag": "textField",
+		"props": {
+			"label": "Message",
+			"placeholder": "Say something",
+			"submitLabel": "send"
+		},
+		"events": ["change", "submit"]
+	},
+	"frame": "sidebar",
+	"axes": [
+		{
+			"prop": "submitLabel",
+			"values": ["search", "go", "next", "done"]
+		}
+	]
+}

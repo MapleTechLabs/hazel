@@ -1,15 +1,15 @@
-/** Files and Clipboard on both hosts, over a fake API (presign over HTTP, complete and fail over RPC). */
+/** Files, Clipboard, Haptics and Share on both hosts, over a fake API (presign over HTTP, complete and fail over RPC). */
 import { AttachmentId, ChannelId, OrganizationId } from "@hazel/schema"
 import { Effect, Exit, Layer } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { HazelRpc } from "../rpc"
-import type { NativeBridge, NativeFile } from "./jsc/bridge"
+import type { NativeBridge, NativeFile, ShareFailure } from "./jsc/bridge"
 import { makeFakeBridge } from "./jsc/fake-bridge"
-import { ClipboardJsc, makeFilesJsc } from "./jsc/ui-services"
+import { ClipboardJsc, HapticsJsc, makeFilesJsc, ShareJsc } from "./jsc/ui-services"
 import { ClientDataConfig, Session } from "./services"
-import { Clipboard, Files } from "./ui-services"
-import { ClipboardWeb, FilesWeb, holdDroppedFiles } from "./web/ui-services"
+import { Clipboard, Files, type HapticKind, Haptics, Share } from "./ui-services"
+import { ClipboardWeb, FilesWeb, HapticsWeb, holdDroppedFiles, ShareWeb } from "./web/ui-services"
 
 const attachmentId = AttachmentId.make("00000000-0000-4000-8000-0000000000a1")
 const target = {
@@ -269,5 +269,156 @@ describe("Files and Clipboard on the web", () => {
 		expect(JSON.stringify(await write("refuse"))).toContain("denied")
 		vi.stubGlobal("navigator", {})
 		expect(JSON.stringify(await write("hi"))).toContain("unavailable")
+	})
+})
+
+const play = (kind: HapticKind, layer: Layer.Layer<Haptics>) =>
+	Effect.runPromiseExit(
+		Effect.provide(
+			Haptics.use((h) => h.play(kind)),
+			layer,
+		),
+	)
+
+const share = (layer: Layer.Layer<Share>, title?: string) =>
+	Effect.runPromiseExit(
+		Effect.provide(
+			Share.use((s) => s.share({ url: "https://app.hazel.sh/acme", title })),
+			layer,
+		),
+	)
+
+describe("Haptics and Share on the web", () => {
+	const touch = (coarse: boolean) =>
+		vi.stubGlobal("matchMedia", (query: string) => ({ matches: coarse, media: query }))
+
+	test("Haptics vibrates a short pattern on a touch screen", async () => {
+		const vibrate = vi.fn(() => true)
+		vi.stubGlobal("navigator", { vibrate })
+		touch(true)
+		expect(await play("selection", HapticsWeb)).toEqual(Exit.void)
+		expect(await play("error", HapticsWeb)).toEqual(Exit.void)
+		expect(vibrate.mock.calls).toEqual([[8], [[30, 50, 30, 50, 30]]])
+	})
+
+	test("Haptics does nothing with a mouse, without vibrate, or when the browser refuses", async () => {
+		const vibrate = vi.fn(() => true)
+		vi.stubGlobal("navigator", { vibrate })
+		touch(false)
+		expect(await play("success", HapticsWeb)).toEqual(Exit.void)
+		expect(vibrate).not.toHaveBeenCalled()
+		touch(true)
+		vi.stubGlobal("navigator", {})
+		expect(await play("success", HapticsWeb)).toEqual(Exit.void)
+		vi.stubGlobal("navigator", {
+			vibrate: () => {
+				throw new Error("no gesture")
+			},
+		})
+		expect(await play("impact", HapticsWeb)).toEqual(Exit.void)
+	})
+
+	test("Share opens the share sheet; a dismissed sheet is cancelled", async () => {
+		const sheet = vi.fn(async (_data: ShareData) => {})
+		vi.stubGlobal("navigator", { share: sheet })
+		expect(await share(ShareWeb, "Acme")).toEqual(Exit.succeed({ outcome: "shared" }))
+		expect(sheet).toHaveBeenCalledWith({ url: "https://app.hazel.sh/acme", title: "Acme" })
+		vi.stubGlobal("navigator", {
+			share: async () => {
+				throw new DOMException("dismissed", "AbortError")
+			},
+		})
+		expect(await share(ShareWeb)).toEqual(Exit.succeed({ outcome: "cancelled" }))
+	})
+
+	test("Share copies the link without a sheet, or when the sheet refuses", async () => {
+		const writeText = vi.fn(async (_text: string) => {})
+		vi.stubGlobal("navigator", { clipboard: { writeText } })
+		expect(await share(ShareWeb)).toEqual(Exit.succeed({ outcome: "copied" }))
+		vi.stubGlobal("navigator", {
+			clipboard: { writeText },
+			share: async () => {
+				throw new DOMException("no gesture", "NotAllowedError")
+			},
+		})
+		expect(await share(ShareWeb)).toEqual(Exit.succeed({ outcome: "copied" }))
+		vi.stubGlobal("navigator", { clipboard: { writeText }, share: vi.fn(), canShare: () => false })
+		expect(await share(ShareWeb)).toEqual(Exit.succeed({ outcome: "copied" }))
+		expect(writeText.mock.calls).toEqual([
+			["https://app.hazel.sh/acme"],
+			["https://app.hazel.sh/acme"],
+			["https://app.hazel.sh/acme"],
+		])
+	})
+
+	test("Share with neither a sheet nor a clipboard is unavailable", async () => {
+		vi.stubGlobal("navigator", {})
+		expect(JSON.stringify(await share(ShareWeb))).toContain("unavailable")
+		vi.stubGlobal("navigator", {
+			clipboard: {
+				writeText: async () => {
+					throw new DOMException("no", "NotAllowedError")
+				},
+			},
+		})
+		expect(JSON.stringify(await share(ShareWeb))).toContain("ShareError")
+	})
+})
+
+describe("Haptics and Share on iOS", () => {
+	test("Haptics plays the generator; a host without one plays nothing", async () => {
+		const played: Array<string> = []
+		vi.stubGlobal(
+			"__native",
+			makeFakeBridge({ haptics: { play: (kind) => void played.push(kind) } }).bridge,
+		)
+		expect(await play("warning", HapticsJsc)).toEqual(Exit.void)
+		expect(played).toEqual(["warning"])
+		vi.stubGlobal("__native", makeFakeBridge().bridge)
+		expect(await play("warning", HapticsJsc)).toEqual(Exit.void)
+	})
+
+	test("Share answers what the sheet reports", async () => {
+		const calls: Array<[string, string | null]> = []
+		const answer = (
+			outcome: "shared" | "cancelled" | null,
+			copies = false,
+			failure: ShareFailure = "noPresenter",
+		) =>
+			makeFakeBridge({
+				clipboard: { write: () => copies },
+				share: {
+					share: (url, title, done) => {
+						calls.push([url, title])
+						setTimeout(() => done(outcome, outcome === null ? failure : null), 0)
+					},
+				},
+			}).bridge
+		vi.stubGlobal("__native", answer("shared"))
+		expect(await share(ShareJsc, "Acme")).toEqual(Exit.succeed({ outcome: "shared" }))
+		vi.stubGlobal("__native", answer("cancelled"))
+		expect(await share(ShareJsc)).toEqual(Exit.succeed({ outcome: "cancelled" }))
+		vi.stubGlobal("__native", answer(null))
+		expect(JSON.stringify(await share(ShareJsc))).toContain("unavailable")
+		// A sheet that refuses copies the link where the host has a clipboard, as the web does.
+		vi.stubGlobal("__native", answer(null, true))
+		expect(await share(ShareJsc)).toEqual(Exit.succeed({ outcome: "copied" }))
+		// A link the host cannot parse fails rather than landing on the clipboard.
+		vi.stubGlobal("__native", answer(null, true, "invalidUrl"))
+		expect(JSON.stringify(await share(ShareJsc))).toContain("unavailable")
+		expect(calls).toEqual([
+			["https://app.hazel.sh/acme", "Acme"],
+			["https://app.hazel.sh/acme", null],
+			["https://app.hazel.sh/acme", null],
+			["https://app.hazel.sh/acme", null],
+			["https://app.hazel.sh/acme", null],
+		])
+	})
+
+	test("Share without a sheet copies the link, or is unavailable", async () => {
+		vi.stubGlobal("__native", makeFakeBridge({ clipboard: { write: () => true } }).bridge)
+		expect(await share(ShareJsc)).toEqual(Exit.succeed({ outcome: "copied" }))
+		vi.stubGlobal("__native", makeFakeBridge().bridge)
+		expect(JSON.stringify(await share(ShareJsc))).toContain("unavailable")
 	})
 })

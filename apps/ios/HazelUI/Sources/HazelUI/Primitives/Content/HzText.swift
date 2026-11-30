@@ -3,6 +3,7 @@ import SwiftUI
 // Owned by lane S1 (`docs/hazel-ui.md`, "Phase 2: lanes"). Copy in a role and tone. Its text is its
 // own text op and its `#text` children; a nested `hz:text` is an inline run in that run's own style,
 // except a `kbd` one, which is a key cap in the line. `overline` is uppercase and tracked (Style).
+// `regularOnly` (`p5-adaptive`): not drawn at the compact size class, nor is such a nested run.
 struct HzText: View {
     let tree: Tree
     let node: Node
@@ -12,7 +13,9 @@ struct HzText: View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = HazelTheme.SizeClass(horizontal)
         let style = Self.style(node, sizeClass)
-        if Self.isKeyCap(node) {
+        if node.adaptiveHidden(sizeClass) {
+            EmptyView()
+        } else if Self.isKeyCap(node) {
             KeyCap(text: Self.runs(tree, node, sizeClass), style: style, sizeClass: sizeClass)
         } else if node.children.contains(where: { tree.node($0).map(Self.isKeyCap) == true }) {
             segments(style, sizeClass)
@@ -35,7 +38,7 @@ struct HzText: View {
     private func segments(_ style: HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass) -> some View {
         var parts: [(id: Int, cap: Node?, text: Text)] = [(0, nil, Text(node.text))]
         for id in node.children {
-            guard let child = tree.node(id) else { continue }
+            guard let child = tree.node(id), !child.adaptiveHidden(sizeClass) else { continue }
             if Self.isKeyCap(child) {
                 parts.append((parts.count, child, Self.runs(tree, child, sizeClass)))
                 parts.append((parts.count, nil, Text(verbatim: "")))
@@ -60,7 +63,7 @@ struct HzText: View {
     static func runs(_ tree: Tree, _ node: Node, _ sizeClass: HazelTheme.SizeClass) -> Text {
         var out = Text(node.text)
         for id in node.children {
-            guard let child = tree.node(id) else { continue }
+            guard let child = tree.node(id), !child.adaptiveHidden(sizeClass) else { continue }
             out = Text("\(out)\(run(tree, child, sizeClass))")
         }
         return out

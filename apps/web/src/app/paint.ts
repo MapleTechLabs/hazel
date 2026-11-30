@@ -106,7 +106,7 @@ export const takePaint = (doc: Document, storage: Storage, nowMs: number): Store
 		html,
 		theme: root.classList.contains("dark") ? "dark" : root.classList.contains("light") ? "light" : null,
 		rootStyle: root.style.cssText,
-		isMobile: view?.matchMedia("(max-width: 767px)").matches ?? false,
+		isMobile: view?.matchMedia("(max-width: 47.999rem)").matches ?? false,
 		isSystemDark: view?.matchMedia("(prefers-color-scheme: dark)").matches ?? false,
 		savedAtMs: nowMs,
 	}

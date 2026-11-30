@@ -52,7 +52,7 @@ const css = `
 ${T} { display: block; overflow-x: auto; }
 ${T}[data-sticky-header] { overflow: visible; }
 ${GRID} { display: grid; grid-template-columns: var(--hz-table-columns); }
-@media (width < 40rem) { ${GRID} { grid-template-columns: var(--hz-table-columns-compact); } }
+@media (width < 48rem) { ${GRID} { grid-template-columns: var(--hz-table-columns-compact); } }
 ${GRID} > *, ${GRID} > * > * { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 ${T} :is([data-hz-part="headCell"], [data-hz-part="selectCell"], [data-hz-part="heading"], [data-hz-part="skeletonCell"], ${CELL}) {
 	display: grid; grid-template-columns: 1fr; align-content: center; text-align: start;
@@ -93,7 +93,7 @@ ${T}[data-frame="card"] { overflow-x: auto; overflow-y: hidden; }
 ${T}[data-frame="band"] { border-block: 1px solid var(--hz-color-border); }
 ${T} ${COLUMN_CELL}[data-width="fill"] { grid-template-columns: minmax(0, 1fr); }
 ${T} ${COLUMN_CELL}[data-width="fill"] > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (width < 40rem) { ${T} ${COLUMN_CELL}[data-optional] { display: none; } }
+@media (width < 48rem) { ${T} ${COLUMN_CELL}[data-optional] { display: none; } }
 
 /* The sort control: the chevron on the inner side, so the label lines up with the cells. */
 /* In a line box of its own, as in today's cell: a reversed control's baseline is its chevron well's. */

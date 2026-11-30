@@ -51,7 +51,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	],
 	// HAZEL-GAP(message-text-size): today's row is `text-base` (16/24) at every size class; `body`
 	// is 14/20 at regular, so a regular row takes `title`'s metrics (16/24) until a role says so.
-	["@media (width >= 40rem)", `${M} { ${type("title")} }`],
+	["@media (width >= 48rem)", `${M} { ${type("title")} }`],
 	[`${M}[data-grouped]`, "margin-top: 0;"],
 	// The pointer's fill is the recipe's `hover`; keyboard focus takes the same fill and an outline,
 	// which no state's `box-shadow` (the pinned row's) can replace.
@@ -354,7 +354,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[`${G} > ${p("masonry")} > *`, `break-inside: avoid; margin-bottom: ${space("2")};`],
 	[`${G} > ${p("rows")}`, `display: flex; flex-direction: column; row-gap: ${space("2")};`],
 	[
-		"@media (width >= 40rem)",
+		"@media (width >= 48rem)",
 		`${G} > ${p("tiles")} { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 		${G} > ${p("masonry")} { columns: 2; }`,
 	],
@@ -455,7 +455,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${G} ${p("uploaderAvatar")} > ${p("initials")}`,
 		`position: relative; color: ${WHITE}; ${SEMIBOLD} font-size: 46cqw; line-height: 1; text-box: trim-both cap alphabetic;`,
 	],
-	["@media (width < 40rem)", `${G} ${p("uploaderName")} { display: none; }`],
+	["@media (width < 48rem)", `${G} ${p("uploaderName")} { display: none; }`],
 	// The row's own download (`plain sq-sm`), shown on hover or focus, always on a phone or touch.
 	[
 		`${G} ${p("download")}`,

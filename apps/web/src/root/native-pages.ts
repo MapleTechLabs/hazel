@@ -9,12 +9,11 @@
 import { Component, Router, type View } from "@effect/ui"
 import type { Html } from "@effect/ui/html"
 import { ClientData, HazelApiClientLayer } from "@hazel/client-data"
-import { Clipboard, ClipboardError } from "@hazel/client-data/platform"
 import { NotFoundPage } from "@hazel/shared-screens/app/NotFoundPage"
 import { drawPage, type PageTable } from "@hazel/shared-screens/app/pages"
 import { RedirectPage } from "@hazel/shared-screens/app/RedirectPage"
 import type { SoundSettings, ThemePreference } from "@hazel/shared-screens/app/requests"
-import { type Install, pageOf } from "@hazel/shared-screens/app/screens"
+import { type Install, type Layout, pageOf } from "@hazel/shared-screens/app/screens"
 import type { Session } from "@hazel/shared-screens/app/session"
 import { UnavailablePage } from "@hazel/shared-screens/app/UnavailablePage"
 import { Effect, Layer, Option } from "effect"
@@ -28,6 +27,7 @@ import { rootRedirect } from "../redirect"
 import { AppRoute, organizationRoute, routeOfPath } from "../route"
 import { ShellDms } from "./children"
 import { pickersWebLayer } from "./pickers"
+import { currentLayout } from "./viewport"
 import type { AppMessage } from "./message"
 import type { DesktopUpdate } from "@hazel/shared-screens/my-settings/platform"
 import type { ChannelKeys } from "@hazel/shared-screens/chat/pages/channel/host"
@@ -121,7 +121,7 @@ const apiPageServices = () =>
 				),
 			),
 			platform.ClientDataConfigWeb,
-			web.ClipboardWeb,
+			web.UiServicesWeb,
 		),
 	)
 
@@ -272,7 +272,7 @@ export const SupportReportPage = Component.lazy("SupportReportPage", () =>
 // Needs attention (PK2), with the web's queue keyboard and clipboard.
 const customersQueueLayers = () =>
 	Promise.all([import("../customers/queue-keyboard"), import("@hazel/client-data/web")]).then(
-		([keyboard, web]) => Layer.mergeAll(keyboard.QueueKeyboardWeb, web.ClipboardWeb),
+		([keyboard, web]) => Layer.mergeAll(keyboard.QueueKeyboardWeb, web.UiServicesWeb),
 	)
 export const AttentionPage = Component.lazy("AttentionPage", () =>
 	Promise.all([
@@ -314,18 +314,12 @@ export const CustomersInboxPage = Component.lazy("CustomersInboxPage", () =>
 	]).then(([module, layers]) => withClientData(module.InboxPage).pipe(Component.provide(layers))),
 )
 
-/** The browser's clipboard, for pages that copy (PK5's customer page). */
-const webClipboard = Layer.succeed(Clipboard, {
-	write: (text) =>
-		Effect.tryPromise({
-			try: () => navigator.clipboard.writeText(text),
-			catch: () => new ClipboardError({ reason: "denied" }),
-		}),
-})
+/** The browser's clipboard, haptics and share sheet, for pages that copy (PK5's customer page). */
+const webUiServices = () => import("@hazel/client-data/web/ui-services").then((web) => web.UiServicesWeb)
 
 export const CustomerDetailPage = Component.lazy("CustomerDetailPage", () =>
-	import("@hazel/shared-screens/customers/pages/CustomerDetailPage").then((module) =>
-		withClientData(module.CustomerDetailPage).pipe(Component.provide(webClipboard)),
+	Promise.all([import("@hazel/shared-screens/customers/pages/CustomerDetailPage"), webUiServices()]).then(
+		([module, services]) => withClientData(module.CustomerDetailPage).pipe(Component.provide(services)),
 	),
 )
 
@@ -408,13 +402,15 @@ export const RootPage = Component.lazy("RootPage", () =>
 				Layer.unwrap(
 					Effect.map(Effect.service(Router.Router), (router) =>
 						page.RedirectFromRoot.toLayer(
-							Effect.succeed(({ returnTo, isOnboarded, membership, isMobile }) => {
+							Effect.succeed(({ returnTo, isOnboarded, membership }) => {
 								const isReturn = returnTo !== null && isOnboarded
 								const route = isReturn
 									? routeOfPath(returnTo)
-									: rootRedirect({ isOnboarded }, Option.fromNullishOr(membership), {
-											isMobile,
-										})
+									: rootRedirect(
+											{ isOnboarded },
+											Option.fromNullishOr(membership),
+											currentLayout(),
+										)
 								return (isReturn ? forgetReturnTo : Effect.void).pipe(
 									Effect.andThen(router.replace(route)),
 									Effect.as(Component.noop),
@@ -445,13 +441,14 @@ export const SelectOrganizationPage = Component.lazy("SelectOrganizationPage", (
 		import("@hazel/shared-screens/org/components/CreateWorkspace"),
 		import("@hazel/shared-screens/shell/Chrome"),
 	]).then(([page, create, chrome]) =>
-		Component.provide(page.SelectOrganizationPage, (props) =>
+		Component.provide(
+			page.SelectOrganizationPage,
 			Layer.mergeAll(
 				Layer.succeed(ClientData, clientData),
 				create.CreateOrganization.layer,
 				withPush((push) =>
 					chrome.SwitchOrganization.layerWith((id, slug) =>
-						push(organizationRoute({ id, slug }, { isMobile: props.isMobile })),
+						push(organizationRoute({ id, slug }, currentLayout())),
 					),
 				),
 			),
@@ -468,7 +465,7 @@ export const HomePage = Component.lazy("HomePage", () =>
 		Component.provide(
 			page.HomePage,
 			Layer.mergeAll(page.FindMemberDm.layer, page.CopyEmail.layer).pipe(
-				Layer.provideMerge(Layer.mergeAll(Layer.succeed(ClientData, clientData), web.ClipboardWeb)),
+				Layer.provideMerge(Layer.mergeAll(Layer.succeed(ClientData, clientData), web.UiServicesWeb)),
 			),
 		),
 	),
@@ -490,8 +487,11 @@ export const CustomersSettingsFeatureFlagsPage = Component.lazy("CustomersSettin
 	),
 )
 export const CustomersSourceDetailPage = Component.lazy("CustomersSourceDetailPage", () =>
-	import("@hazel/shared-screens/customers/pages/settings/sources/SourceDetailPage").then((module) =>
-		withClientData(module.SourceDetailPage).pipe(Component.provide(webClipboard)),
+	Promise.all([
+		import("@hazel/shared-screens/customers/pages/settings/sources/SourceDetailPage"),
+		webUiServices(),
+	]).then(([module, services]) =>
+		withClientData(module.SourceDetailPage).pipe(Component.provide(services)),
 	),
 )
 export const CustomersUnmatchedPage = Component.lazy("CustomersUnmatchedPage", () =>
@@ -509,8 +509,8 @@ export const CustomersSettingsSlaPage = Component.lazy("CustomersSettingsSlaPage
 export interface NativeInputs {
 	readonly route: AppRoute
 	readonly session: Session
-	/** The shell's phone layout (`(max-width: 767px)`), and its clock. */
-	readonly isMobile: boolean
+	/** The shell's layout (stacked under `(max-width: 47.999rem)`), and its clock. */
+	readonly layout: Layout
 	readonly nowMs: number
 	/** The app's theme and notification sounds, which my settings change through the app (PS6). */
 	readonly theme: ThemePreference
@@ -750,7 +750,7 @@ export const nativePageOf = (h: H, inputs: NativeInputs): Content | null => {
 		route: inputs.route,
 		session: inputs.session,
 		shell: "frame",
-		isMobile: inputs.isMobile,
+		layout: inputs.layout,
 		nowMs: inputs.nowMs,
 		install: installOf(inputs),
 		theme: inputs.theme,

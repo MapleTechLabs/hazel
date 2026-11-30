@@ -86,7 +86,7 @@ export const subscriptions = ({ model }: { readonly model: AppModel }) => {
 				Stream.map((isDark) => AppMessage.ChangedSystemTheme({ theme: isDark ? "dark" : "light" })),
 			),
 		),
-		// `useMediaQuery("(max-width: 767px)")` in `SidebarProvider`.
+		// The phone layout's viewport (`MOBILE_QUERY`, in rem as the size class).
 		Subscription.make("viewport", [], () =>
 			mediaQuery(MOBILE_QUERY).pipe(Stream.map((isMobile) => AppMessage.ChangedViewport({ isMobile }))),
 		),

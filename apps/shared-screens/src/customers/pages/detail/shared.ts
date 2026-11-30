@@ -33,7 +33,6 @@ export const TabProps = Schema.Struct({
 	members: Schema.Array(MemberRow),
 	connectedProviders: Schema.Array(Customers.CustomerProvider),
 	nowMs: Schema.Finite,
-	isMobile: Schema.Boolean,
 })
 export type TabProps = typeof TabProps.Type
 

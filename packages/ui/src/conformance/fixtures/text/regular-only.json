@@ -1,0 +1,25 @@
+{
+	"about": "`p5-adaptive`: a hint drawn only from the regular size class (`regularOnly`), after a line that always shows.",
+	"root": {
+		"tag": "stack",
+		"props": {
+			"density": "compact"
+		},
+		"children": [
+			{
+				"tag": "text",
+				"children": ["Always shown"]
+			},
+			{
+				"tag": "text",
+				"props": {
+					"role": "caption",
+					"tone": "muted",
+					"regularOnly": true
+				},
+				"children": ["Press / to search"]
+			}
+		]
+	},
+	"frame": "sidebar"
+}

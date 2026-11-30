@@ -111,7 +111,6 @@ export const ListProps = Schema.Struct({
 	/** `?view=`: a built-in key, a saved view's id or `all`; null is "Current customers". */
 	view: Schema.NullOr(Schema.String),
 	nowMs: Schema.Finite,
-	isMobile: Schema.Boolean,
 })
 export type ListProps = typeof ListProps.Type
 
@@ -1511,7 +1510,6 @@ const view = (h: H, model: ListModel) => {
 						currency: model.reportingCurrency,
 						userId: viewer.userId,
 						nowMs: viewer.nowMs,
-						compact: h.props.isMobile,
 					},
 					onEmit: {
 						ChangedSearch: (event) =>

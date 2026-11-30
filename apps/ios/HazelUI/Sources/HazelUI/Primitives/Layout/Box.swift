@@ -17,6 +17,16 @@ extension Node {
             if let value = self[prop: key]?.string { out[key] = value }
         }
     }
+
+    /// `p5-adaptive`: a `regularOnly` node is not drawn at the compact size class, a `compactOnly` one
+    /// not at the regular. Decided here rather than by the recipe's `hidden` layer, which a later layer
+    /// (the regular size class's own) cannot set back to shown.
+    func adaptiveHidden(_ sizeClass: HazelTheme.SizeClass) -> Bool {
+        switch sizeClass {
+        case .compact: self[prop: "regularOnly"]?.bool == true
+        case .regular: self[prop: "compactOnly"]?.bool == true
+        }
+    }
 }
 
 extension View {

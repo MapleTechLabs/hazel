@@ -87,7 +87,6 @@ const props: TabProps = {
 	members: [{ id: ada, name: "Ada Lovelace", email: "ada@hazel.test", avatarUrl: null }],
 	connectedProviders: [],
 	nowMs: NOW,
-	isMobile: false,
 }
 
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator => ({

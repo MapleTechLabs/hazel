@@ -76,8 +76,6 @@ export const ChannelHeaderProps = Schema.Struct({
 	organizationId: OrganizationId,
 	userId: UserId,
 	orgSlug: Schema.String,
-	/** The shell's `(max-width: 767px)`: a back button, the card in a sheet, no thread parent. */
-	isMobile: Schema.Boolean,
 	/** The shell's clock, so a timed mute ends on time. */
 	nowMs: Schema.Finite,
 })
@@ -389,9 +387,10 @@ export const ChannelHeader = Hazel.component({
 		const title = titleOf(model, props.userId)
 		// HAZEL-GAP(p4-screen-leading, p4-screen-chat-header): today's title leads with the channel icon (with its customer
 		// and sync marks) or a DM partner's avatar and presence; a thread has its mark (`titleIcon`).
-		// A thread's parent leads its title on the one row, `# general › Thread` (the phone's back is it).
+		// A thread's parent leads its title on the one row, `# general › Thread`; where screens stack
+		// the screen drops it, as the back button leads there.
 		const crumbs =
-			isThread && !props.isMobile && model.parent !== null && channel?.parentChannelId != null
+			isThread && model.parent !== null && channel?.parentChannelId != null
 				? [
 						{
 							label: model.parent.name,
@@ -454,7 +453,7 @@ export const ChannelHeader = Hazel.component({
 						.label(liveCallLabel(live))
 						.icon("phone")
 						// A phone's bar has no room for the words: the filled button alone marks the call.
-						.iconOnly(props.isMobile)
+						.compactIconOnly()
 						.variant("secondary")
 						.size("small")
 						.on("press", ChannelHeaderMessage.PressedOpenCall())
@@ -494,17 +493,16 @@ export const ChannelHeader = Hazel.component({
 							customerHref: `/${props.orgSlug}/customers/${customer.accountId}`,
 							queueHref: `/${props.orgSlug}/customers/attention`,
 							nowMs: props.nowMs,
-							isMobile: props.isMobile,
 						},
 					})
 
 		return h.screen
 			.title(title)
 			.surface("page")
-			.back(props.isMobile)
+			.compactBack()
 			.crumbs(crumbs)
-			.inlineCrumbs(isThread && !props.isMobile)
-			.titleIcon(isThread && !props.isMobile ? "thread" : undefined)
+			.inlineCrumbs(isThread)
+			.titleIcon(isThread ? "thread" : undefined)
 			.toolbar(...toolbar)
 			.meta(chip)
 			.on("back", ChannelHeaderMessage.PressedBack())

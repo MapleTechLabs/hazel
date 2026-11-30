@@ -18,7 +18,7 @@ export { CryptoJsc, DigestJsc, openSignInSheet, SecureRandomJsc, type SignInShee
 export { installRuntimeShims } from "./runtime-shims"
 export { makeNativeSession, NativeSessionControls, onSessionRejected, SessionJsc } from "./session"
 export { makeNativeWebSocket, NativeWebSocket } from "./sockets"
-export { ClipboardJsc, makeFilesJsc } from "./ui-services"
+export { ClipboardJsc, HapticsJsc, makeFilesJsc, ShareJsc } from "./ui-services"
 
 /** `UUID()`. */
 export const IdsJsc = Layer.sync(Ids, () => {
@@ -66,7 +66,10 @@ export const ClientDataConfigJsc = Layer.sync(ClientDataConfig, () => ({
 	isRetryableError: () => false,
 }))
 
-/** Every data-layer service, Swift-backed. The UI services take a target: `makeFilesJsc`, `ClipboardJsc`. */
+/**
+ * Every data-layer service, Swift-backed. The UI services are apart: `makeFilesJsc` (it takes a
+ * target), `ClipboardJsc`, `HapticsJsc` and `ShareJsc`.
+ */
 export const PlatformJsc = Layer.mergeAll(
 	SessionJsc.pipe(Layer.provide(Layer.merge(HttpClientJsc, ClientDataConfigJsc))),
 	IdsJsc,

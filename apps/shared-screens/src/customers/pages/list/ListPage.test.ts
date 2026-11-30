@@ -29,7 +29,7 @@ const titles = (s: { readonly all: (locator: Locator.Locator) => ReadonlyArray<L
 		.map((node) => node.props?.["title"])
 
 const loaded = (view: string | null = null) =>
-	Scene.start(ListPageNoDeps, { session, view, nowMs: NOW, isMobile: false })
+	Scene.start(ListPageNoDeps, { session, view, nowMs: NOW })
 		.subscription(ACCOUNTS, M.UpdatedAccounts({ accounts }))
 		.expectExact(FetchSparklines.make({ organizationId, accountIds: [accounts[1]!.id, accounts[0]!.id] }))
 		.resolve(FetchSparklines, M.SucceededFetchSparklines({ sparklines: [] }))

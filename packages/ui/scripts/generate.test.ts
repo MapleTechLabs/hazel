@@ -207,7 +207,7 @@ describe("ui:generate", () => {
 		)
 		expect(rules.map((rule) => [rule.media.join(" and "), rule.selector])).toEqual([
 			["(hover: hover)", '[data-hz="item"]:hover'],
-			["(hover: hover) and (width >= 40rem)", '[data-hz="item"]:hover'],
+			["(hover: hover) and (width >= 48rem)", '[data-hz="item"]:hover'],
 			["", '[data-hz="item"]:hover > [data-hz-part="control"][data-selected]'],
 			["", '[data-hz="item"]:hover:active'],
 		])

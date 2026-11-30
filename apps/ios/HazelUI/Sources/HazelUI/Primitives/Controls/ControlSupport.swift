@@ -98,6 +98,37 @@ struct ControlIcon: View {
     }
 }
 
+/// A field's `submitLabel` (`p5-submit-label`): the return key's name, and what Return does. `next`
+/// moves focus to the next field on screen (and submits when there is none); `done` submits and
+/// closes the keyboard; the rest submit and keep the keyboard up, as Return always has.
+@MainActor
+enum FieldSubmit {
+    static func label(_ node: Node, default fallback: String) -> SubmitLabel {
+        switch node.string("submitLabel") ?? fallback {
+        case "send": .send
+        case "search": .search
+        case "go": .go
+        case "next": .next
+        case "done": .done
+        default: .return
+        }
+    }
+
+    static func run(_ tree: Tree, _ node: Node, default fallback: String, submit: () -> Void,
+                    focused: FocusState<Bool>.Binding) {
+        switch node.string("submitLabel") ?? fallback {
+        case "next" where tree.focusNextField(after: node.id):
+            break
+        case "done":
+            submit()
+            focused.wrappedValue = false
+        default:
+            submit()
+            focused.wrappedValue = true
+        }
+    }
+}
+
 extension Node {
     func string(_ key: String) -> String? { props[key]?.string }
     func flag(_ key: String) -> Bool { props[key]?.bool == true }

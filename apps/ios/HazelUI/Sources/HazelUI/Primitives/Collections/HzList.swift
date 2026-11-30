@@ -269,6 +269,8 @@ struct HostedRow: View {
 
 /// Rows that are not chat rows (items, text): a lazy stack in a scroll view, anchored at the end for
 /// `anchor: end`, with reach events, drag to reorder when `reorderable`, and `scrollTo`.
+/// `refreshable` (`p5-refresh`): pull to refresh raises `refresh`, and the system spinner stays until
+/// the page's `refreshing` goes back to false (the chat list, anchored at its end, has none).
 private struct StackList: View {
     let tree: Tree
     let node: Node
@@ -309,6 +311,7 @@ private struct StackList: View {
             .padding(.vertical, content.paddingY ?? 0)
         }
         .scrollDismissesKeyboard(.interactively)
+        .modifier(PullToRefresh(tree: tree, node: node))
         .scrollPosition($position)
         .defaultScrollAnchor(end ? .bottom : .top)
         .onScrollGeometryChange(for: [Bool].self) { geo in
@@ -339,6 +342,41 @@ private struct StackList: View {
             }
         }
         .onDisappear { if let commands { tree.removeCommandHandler(node.id, token: commands) } }
+    }
+}
+
+/// `refreshable`: the system's pull to refresh, which raises `refresh` and holds its spinner while the
+/// page reloads: until `refreshing` has gone true and back to false, or 1 s if it never goes true (a
+/// page that reloads without saying so), and never past 15 s.
+private struct PullToRefresh: ViewModifier {
+    let tree: Tree
+    let node: Node
+
+    private static let poll: Duration = .milliseconds(100)
+    private static let unseen: Duration = .seconds(1)
+    private static let limit: Duration = .seconds(15)
+
+    func body(content: Content) -> some View {
+        if node[prop: "refreshable"]?.bool == true {
+            content.refreshable { await refresh() }
+        } else {
+            content
+        }
+    }
+
+    @MainActor private func refresh() async {
+        tree.fire(node.id, "refresh")
+        let clock = ContinuousClock(), start = clock.now
+        var seen = false
+        while !Task.isCancelled {
+            let refreshing = node[prop: "refreshing"]?.bool == true
+            if refreshing { seen = true }
+            let elapsed = clock.now - start
+            if seen && !refreshing { return }
+            if !seen && elapsed >= Self.unseen { return }
+            if elapsed >= Self.limit { return }
+            try? await Task.sleep(for: Self.poll)
+        }
     }
 }
 

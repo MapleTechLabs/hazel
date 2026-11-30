@@ -376,7 +376,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				route,
 				session,
 				shell: "stack",
-				isMobile: true,
+				layout: "stacked",
 				nowMs: model.nowMs,
 				install: h.props.install,
 				theme,

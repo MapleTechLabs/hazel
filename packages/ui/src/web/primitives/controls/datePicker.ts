@@ -95,7 +95,7 @@ ${pickers} > [data-hz-chevron] {
 	flex-shrink: 0; width: var(--hz-space-3_5); height: var(--hz-space-3_5); color: var(--hz-color-muted-fg); pointer-events: none;
 	margin-inline: calc((var(--hz-space-1_5) + var(--hz-space-3_5) + var(--hz-picker-end)) * -1) var(--hz-picker-end);
 }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	[data-hz=datePicker] > [data-hz-part=panel][data-open] { min-width: 16.5rem; max-width: 18rem; }
 	${pickers} { --hz-picker-end: var(--hz-space-2_5); }
 }
@@ -109,7 +109,7 @@ ${pickers} > [data-hz-chevron] {
 	[data-hz=datePicker] :is([data-hz-part=previous], [data-hz-part=next])::after { ${hitArea} }
 }
 /* A regular field is 36px tall: the area keeps to it. */
-@media (pointer: coarse) and (width >= 40rem) {
+@media (pointer: coarse) and (width >= 48rem) {
 	[data-hz=datePicker] > [data-hz-part=field] > :is([data-hz-part=clear], [data-hz-part=trigger])::after { height: max(100%, var(--hz-space-9)); }
 }
 `

@@ -600,3 +600,22 @@ lane starts.
 | `p4-copy-code`        | message and rich text code blocks                                                  | event `copyCode {block}` on `richText` and `message`                                                                                             | prop      | A1, A5     |
 | `p4-composer`         | chat composer                                                                      | `composer.suggestions`, `activeSuggestion`, `context` (reply, edit); events `pressSuggestion`, `editLast`, `cancelContext`                       | prop      | A2, S2     |
 | `p4-icons`            | every page                                                                         | `IconName` gains the 57 web icons it lacked (94 in all), so no page draws its own SVG                                                            | option    | A1, S1     |
+
+## Phase 5: adaptive layout and touch behaviour (approved by the user 2026-11-30)
+
+Pages no longer know which device they are on: a page says what matters and what the user can do,
+and each size class and platform decides how it is drawn and which gesture reaches it. Shared screens
+take no `isMobile` (lint `hazel/no-device-branch`); only the route registry picks a different page
+for a stacked (phone) layout.
+
+| Id                 | Contract addition                                                                                                                                                                                                | Kind    |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `p5-adaptive`      | `stack.axis` `reflow` (row on regular, stretched column on compact); `stack.compactOnly`; `regularOnly` on `text`, `badge`, `button`; `button.compactIconOnly`                                                   | option  |
+| `p5-adaptive`      | `popover.compactSheet` + `title`: a `card` sheet on compact; `screen.compactBack` (back only where screens stack); `inlineCrumbs` and `titleIcon` drop on compact                                                | option  |
+| `p5-row-actions`   | `item.rowActions` (`Content.RowAction`: id, label, icon, primary, edge, destructive, disabled, shortcut), event `action`: swipes and long-press menu on touch, hover buttons and right-click menu with a pointer | prop    |
+| `p5-refresh`       | `list.refreshable`, `list.refreshing`, event `refresh`: pull to refresh on touch; nothing with a pointer                                                                                                         | prop    |
+| `p5-sheet-detents` | `sheet.detent` (`fit`, `medium`, `large`) and `sheet.persistent`                                                                                                                                                 | option  |
+| `p5-submit-label`  | `textField.submitLabel` and `searchField.submitLabel` (`default`, `send`, `search`, `go`, `next`, `done`)                                                                                                        | option  |
+| `p5-large-title`   | `screen.largeTitle`                                                                                                                                                                                              | flag    |
+| `p5-haptics`       | service `Haptics.play(kind)` (`ui-services.ts`); renderers play control feedback themselves                                                                                                                      | service |
+| `p5-share`         | service `Share.share({url, title})`                                                                                                                                                                              | service |

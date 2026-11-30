@@ -1,0 +1,58 @@
+{
+	"about": "`p5-sheet-detents`: on a phone the sheet's height follows `detent` (`medium` half the screen, `large` all of it under the status bar); `persistent` ignores the scrim, Escape and a pull down. The regular size class draws it as before.",
+	"frame": "screen",
+	"root": {
+		"tag": "sheet",
+		"props": {
+			"open": true,
+			"title": "Filters",
+			"detent": "medium"
+		},
+		"events": ["dismiss"],
+		"children": [
+			{
+				"tag": "stack",
+				"children": [
+					{
+						"tag": "text",
+						"props": {
+							"strong": true
+						},
+						"children": ["Filters"]
+					},
+					{
+						"tag": "text",
+						"props": {
+							"tone": "muted"
+						},
+						"children": ["Pick what the list shows."]
+					}
+				]
+			}
+		]
+	},
+	"axes": [
+		{
+			"prop": "detent",
+			"values": ["large"]
+		}
+	],
+	"cases": [
+		{
+			"name": "persistent",
+			"props": {
+				"persistent": true
+			}
+		}
+	],
+	"aria": [
+		{
+			"role": "dialog",
+			"name": "Filters"
+		},
+		{
+			"role": "button",
+			"name": "Close"
+		}
+	]
+}

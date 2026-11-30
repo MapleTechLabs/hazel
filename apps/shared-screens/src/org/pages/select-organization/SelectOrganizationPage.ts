@@ -29,8 +29,6 @@ export type SelectOrganizationMessage = typeof SelectOrganizationMessage.Type
 
 export const SelectOrganizationProps = Schema.Struct({
 	session: Session,
-	/** Where a workspace opens is the host's: a phone's chat list, a wide screen's home. */
-	isMobile: Schema.Boolean,
 	/** Onboarding's setup step for a new workspace (not `/onboarding`, which sends an onboarded user back). */
 	createHref: Schema.String,
 	/** The host the create form shows the workspace URL under. */

@@ -59,7 +59,16 @@
 			// Shared hazel screens (docs/hazel-ui.md, "Rules"): typed props only, no raw escape hatches.
 			"files": ["apps/shared-screens/src/**"],
 			"rules": {
-				"hazel/no-raw-escape": "error"
+				"hazel/no-raw-escape": "error",
+				// Phase 5 (`p5-adaptive`): pages never know the device; the size class draws them.
+				"hazel/no-device-branch": "error"
+			}
+		},
+		{
+			// A test may name the layouts it checks.
+			"files": ["apps/shared-screens/src/**/*.test.ts"],
+			"rules": {
+				"hazel/no-device-branch": "off"
 			}
 		},
 		{

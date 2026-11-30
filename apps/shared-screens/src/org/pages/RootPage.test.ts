@@ -31,7 +31,7 @@ const session = (isOnboarded = true): Session => ({
 
 const start = (isOnboarded = true) =>
 	Effect.gen(function* () {
-		const s = yield* Story.make(RootPage, { session: session(isOnboarded), isMobile: false })
+		const s = yield* Story.make(RootPage, { session: session(isOnboarded) })
 		s.expectExact(ReadRootRemembered)
 		return s
 	})
@@ -44,7 +44,6 @@ const redirect = (overrides: Partial<Parameters<typeof RedirectFromRoot.make>[0]
 		returnTo: null,
 		isOnboarded: true,
 		membership: hazel,
-		isMobile: false,
 		...overrides,
 	})
 

@@ -3,12 +3,21 @@
  * `input`, an optional suffix, the reveal and copy buttons), a description and an error line. The
  * input owns its text while editing; Model `value`s go through the same revision rule as Swift
  * (`revisions.ts`). Enter submits (not while composing); `focus`, `blur` and `select` reach the input.
+ * `submitLabel` is the keyboard's return key (`enterkeyhint`); `next` moves Enter to the next field.
  */
 // Owned by lane A2.
 import type { InputKind } from "../../../vocabulary/options.ts"
 import { glyph } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
-import { fire, focusEvents, labelledField, revisioned, uniqueId } from "./field.ts"
+import {
+	enterKeyHint,
+	fire,
+	focusEvents,
+	focusNextField,
+	labelledField,
+	revisioned,
+	uniqueId,
+} from "./field.ts"
 import { ensureStyles } from "./styles.ts"
 
 /**
@@ -62,9 +71,11 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 	const events = () => primitive.events
 	const text = revisioned(input, (change) => fire(events(), "change", { ...change }))
 	focusEvents(input, events)
+	let submitLabel = "default"
 	input.addEventListener("keydown", (event) => {
 		if (event.key !== "Enter" || event.isComposing) return
 		event.preventDefault()
+		if (submitLabel === "next" && focusNextField(input)) return
 		fire(events(), "submit", { ...text.current() })
 	})
 
@@ -169,6 +180,7 @@ export const primitive = definePrimitive("textField", ({ document, tag, outer })
 				return
 			}
 			if (name === "value") text.receive(value)
+			else if (name === "submitLabel") submitLabel = enterKeyHint(input, value, "default")
 			else if (name === "readOnly") {
 				input.readOnly = value === true
 				flag(node, "read-only", value)

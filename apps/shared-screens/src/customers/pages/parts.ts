@@ -13,8 +13,8 @@ type Child<Msg> = Hazel.NoTextInput<Msg>
 export const customersHref = (session: Session, path: string) => `/${session.orgSlug ?? ""}/customers${path}`
 
 /**
- * The page's title row: the display title over a muted subtitle, the actions at the end; on a phone
- * (`stacked`) the actions sit under the title, as today's row wraps them.
+ * The page's title row: the display title over a muted subtitle, the actions at the end; at the
+ * compact size class the actions sit under the title, as today's row wraps them.
  */
 // HAZEL-GAP(p4-screen-page-column): today's `pageHeader` (a `basis-72` title that wraps its subtitle beside the actions).
 export const pageHeader = <Msg>(
@@ -23,7 +23,6 @@ export const pageHeader = <Msg>(
 		title: string
 		subtitle: string
 		actions: ReadonlyArray<Child<Msg>>
-		stacked: boolean
 		/** The actions' gap: the overview's `gap-4`, else the kit's `gap-2`. */
 		actionsDensity?: "compact" | "regular"
 	}>,
@@ -43,10 +42,9 @@ export const pageHeader = <Msg>(
 					.align("center")
 					.wrap()
 					.children(...options.actions)
-	if (options.stacked) return h.stack.key("header").density("cozy").align("start").children(title, actions)
 	return h.stack
 		.key("header")
-		.axis("horizontal")
+		.axis("reflow")
 		.density("regular")
 		.align("start")
 		.children(title, actions === null ? null : h.spacer, actions)

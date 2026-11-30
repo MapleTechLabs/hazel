@@ -1,0 +1,43 @@
+{
+	"about": "`p5-adaptive` and `p5-large-title`: a channel whose back button shows only where screens stack (`compactBack`), its crumbs and title icon dropped on a phone; and a phone tab's root with a large title that gives way to the bar's (`largeTitle`).",
+	"root": {
+		"tag": "screen",
+		"props": {
+			"title": "design",
+			"surface": "page",
+			"compactBack": true,
+			"inlineCrumbs": true,
+			"titleIcon": "hashtag",
+			"crumbs": [
+				{
+					"label": "Acme",
+					"href": "#acme"
+				}
+			]
+		},
+		"events": ["back", "crumb"],
+		"children": [
+			{
+				"tag": "text",
+				"props": {
+					"tone": "muted"
+				},
+				"children": ["Messages"]
+			}
+		]
+	},
+	"frame": "screen",
+	"cases": [
+		{
+			"name": "large-title",
+			"props": {
+				"compactBack": null,
+				"inlineCrumbs": null,
+				"titleIcon": null,
+				"crumbs": null,
+				"title": "Inbox",
+				"largeTitle": true
+			}
+		}
+	]
+}

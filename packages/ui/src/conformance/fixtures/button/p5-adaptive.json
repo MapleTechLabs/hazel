@@ -1,0 +1,29 @@
+{
+	"about": "`p5-adaptive`: a secondary action drawn only from the regular size class (`regularOnly`), and one that is its icon alone on a phone (`compactIconOnly`), still named by its label.",
+	"root": {
+		"tag": "button",
+		"props": {
+			"label": "Export",
+			"icon": "download",
+			"variant": "outline",
+			"compactIconOnly": true
+		},
+		"events": ["press"]
+	},
+	"frame": "inline",
+	"aria": [
+		{
+			"role": "button",
+			"name": "Export"
+		}
+	],
+	"cases": [
+		{
+			"name": "regular-only",
+			"props": {
+				"compactIconOnly": null,
+				"regularOnly": true
+			}
+		}
+	]
+}

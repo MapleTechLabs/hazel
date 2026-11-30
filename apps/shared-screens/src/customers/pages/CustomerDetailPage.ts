@@ -610,7 +610,7 @@ export const CustomerDetailPageNoDeps = CustomerDetailDef.make({
 			account?.ownerUserId == null
 				? null
 				: (model.members.find((member) => member.id === account.ownerUserId) ?? null)
-		const hasSidebar = model.isSidebarOpen && props.tab !== "users" && !props.isMobile
+		const hasSidebar = model.isSidebarOpen && props.tab !== "users"
 		const inputs: HeaderInputs = {
 			model,
 			accountId: props.accountId,
@@ -619,7 +619,6 @@ export const CustomerDetailPageNoDeps = CustomerDetailDef.make({
 			account,
 			owner,
 			isAdmin: isAdminOf(props),
-			isMobile: props.isMobile,
 			hasSidebar,
 		}
 		const bar = topBar(h, inputs)
@@ -651,16 +650,18 @@ export const CustomerDetailPageNoDeps = CustomerDetailDef.make({
 							)
 					: h.progress.style("spinner").label("Loading customer..."),
 			)
-		const panel = sidebar(h, {
-			model,
-			account,
-			detail,
-			suggestions: h.queries.suggestions._tag === "Success" ? h.queries.suggestions.value : null,
-			owner,
-			orgSlug,
-			nowMs: props.nowMs,
-			isAdmin: isAdminOf(props),
-		})
+		// Drawn in one of two places by size class, so each place builds its own.
+		const panel = () =>
+			sidebar(h, {
+				model,
+				account,
+				detail,
+				suggestions: h.queries.suggestions._tag === "Success" ? h.queries.suggestions.value : null,
+				owner,
+				orgSlug,
+				nowMs: props.nowMs,
+				isAdmin: isAdminOf(props),
+			})
 		const page = h.stack
 			.inset("page")
 			.density("relaxed")
@@ -686,21 +687,21 @@ export const CustomerDetailPageNoDeps = CustomerDetailDef.make({
 					connectedProviders: model.connectedProviders,
 					primary: primaryOf(state),
 				}),
-				props.isMobile && props.tab === "overview" ? h.frame.key("stacked").children(panel) : null,
+				// Compact has no side panel: the overview stacks it under the tab, and both scroll as one.
+				props.tab === "overview"
+					? h.stack.key("stacked").compactOnly().children(h.frame.children(panel()))
+					: null,
 			)
-		// A phone's page scrolls as a whole (the frame's column), so nothing in it is squeezed. Each
-		// branch calls its own `children`: one call on the union of the two builders can't infer its
-		// inputs, so their requirements would come out `any`.
-		const main = props.isMobile ? h.stack.key("main").children(page) : h.scroll.key("main").children(page)
+		const main = h.scroll.key("main").children(page)
 		// HAZEL-GAP(pk5-detail-stack-tablet): below lg today the panel stacks under the tab and both
-		// scroll as one; `splitView`'s detail turns into a sheet below md instead.
+		// scroll as one; here that starts at the compact size class.
 		return screen.children(
 			hasSidebar
 				? h.splitView
 						.key("split")
 						.detailWidth(320)
 						.children(main)
-						.detail(h.scroll.key("panel").children(panel))
+						.detail(h.stack.key("panel").regularOnly().children(h.scroll.children(panel())))
 				: main,
 		)
 	},
@@ -730,7 +731,6 @@ const tabContent = (h: PageH, props: CustomerDetailProps, inputs: TabInputs) => 
 		organizationName: organization.name,
 		userId: props.session.user?.id ?? null,
 		nowMs: props.nowMs,
-		isMobile: props.isMobile,
 	}
 	return Match.value(props.tab).pipe(
 		Match.when("overview", () => OverviewTab(h, { key: "overview", props: tabProps })),

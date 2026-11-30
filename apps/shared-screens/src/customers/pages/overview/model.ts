@@ -32,8 +32,6 @@ export type OverviewMessage = typeof OverviewMessage.Type
 
 export const OverviewProps = Schema.Struct({
 	session: Session,
-	/** The shell's phone layout: the header gives way to the top bar with nothing connected. */
-	isMobile: Schema.Boolean,
 	nowMs: Schema.Finite,
 })
 export type OverviewProps = typeof OverviewProps.Type

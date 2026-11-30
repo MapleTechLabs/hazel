@@ -1,8 +1,13 @@
 // Owned by lane A4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:item`: a sidebar row. The control (a
 // link with `href`, else a button) is the row's box and holds the content parent, so slots never move.
+// `rowActions` (`p5-row-actions`, `row-actions.ts`): hover buttons, a right-click and long-press menu,
+// and swipes, each raising `action {id}`.
+import { measureNode } from "../../focus/measure.ts"
 import { rollCount } from "../../motion.ts"
+import { ariaKeys } from "../aria-keys.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
 import { ensureSheet, fire, hitArea, listens, textOf } from "../list/runtime.ts"
+import { attachRowActions, rowActionsCss, rowActionsOf } from "./row-actions.ts"
 
 /** A touch held this long is a long press. */
 const LONG_PRESS_MS = 500
@@ -21,6 +26,9 @@ const LARGE = ':is([data-leading-size="large"], [data-leading-size="conversation
 const CONTROL = '> [data-hz-part="control"]'
 const SLOT = (name: string) =>
 	`> [data-hz-part="control"] > [data-hz-part="content"] > [data-hz-slot="${name}"]`
+/** The `actions` slot and the `rowActions` buttons, which show and make room alike. */
+const ACTIONS =
+	'> [data-hz-part="control"] > [data-hz-part="content"] > :is([data-hz-slot="actions"], [data-hz-part="rowActions"])'
 
 // Unread marks (`item-unread-pip`, `item-unread-dot`): the sidebar's edge pip (`sidebarUnreadPip`) and
 // activity's brand dot in its own 8px column. Large rows beside a dotted row keep that column empty.
@@ -47,16 +55,22 @@ ${I} [data-hz-part="unreadLabel"] { font-size: 0; line-height: 0; clip-path: ins
 // The `actions` slot (`item-hover-trailing`, `item-hover-action`): hidden until the row is hovered or
 // holds focus, always shown without hover. A regular row lays it over its end, as today's dots trigger;
 // a large row keeps its column and shows it below today's `md`, as activity's "Mark as read".
-const WITH_ACTIONS = `${I}:not(${LARGE}):has(${SLOT("actions")} > *)`
+const WITH_ACTIONS = `${I}:not(${LARGE}):has(${ACTIONS} > *)`
 const actionsCss = `
-${I} ${SLOT("actions")} {
+/* The room the actions take at the row's end: one 24px trigger with a pointer, a 32px one and a gap
+   without hover, and more for each further row-action button (\`--hz-actions-count\`, \`row-actions.ts\`). */
+${I} { --hz-actions-room: calc(var(--hz-space-6) * var(--hz-actions-count, 1)); }
+@media (hover: none) {
+	${I} { --hz-actions-room: calc(var(--hz-space-9) + var(--hz-space-8) * (var(--hz-actions-count, 1) - 1)); }
+}
+${I} ${ACTIONS} {
 	display: flex; align-items: center; justify-content: flex-end; opacity: 0;
 	transition: opacity var(--hz-duration-fast) var(--hz-ease-out);
 }
-${I}:is(:hover, :focus-within) ${SLOT("actions")} { opacity: 1; }
-@media (hover: none) { ${I} ${SLOT("actions")} { opacity: 1; } }
-@media (width < 48rem) { ${I}${LARGE} ${SLOT("actions")} { opacity: 1; } }
-${I}:not(${LARGE}) ${SLOT("actions")} {
+${I}:is(:hover, :focus-within) ${ACTIONS} { opacity: 1; }
+@media (hover: none) { ${I} ${ACTIONS} { opacity: 1; } }
+@media (width < 48rem) { ${I}${LARGE} ${ACTIONS} { opacity: 1; } }
+${I}:not(${LARGE}) ${ACTIONS} {
 	position: absolute; inset-block: 0; inset-inline-end: 0; padding-inline-end: var(--hz-space-1_5);
 }
 /* Today's badge (\`right-1.5\`, \`group-hover:right-8\`) makes room for the row's options: it slides
@@ -64,31 +78,31 @@ ${I}:not(${LARGE}) ${SLOT("actions")} {
 ${I}:not(${LARGE}) ${CONTROL} > [data-hz-part="badge"] {
 	transition: translate var(--hz-duration-fast) var(--hz-ease-out);
 }
-${WITH_ACTIONS}:is(:hover, :focus-within) ${CONTROL} > [data-hz-part="badge"] { translate: calc(-1 * var(--hz-space-6)) 0; }
-${WITH_ACTIONS}:is(:hover, :focus-within):dir(rtl) ${CONTROL} > [data-hz-part="badge"] { translate: var(--hz-space-6) 0; }
+${WITH_ACTIONS}:is(:hover, :focus-within) ${CONTROL} > [data-hz-part="badge"] { translate: calc(-1 * var(--hz-actions-room)) 0; }
+${WITH_ACTIONS}:is(:hover, :focus-within):dir(rtl) ${CONTROL} > [data-hz-part="badge"] { translate: var(--hz-actions-room) 0; }
 /* The title ends before the options too (padding inside its own box, so nothing beside it moves). */
-${WITH_ACTIONS}:is(:hover, :focus-within) ${CONTROL} > [data-hz-part="title"] { padding-inline-end: var(--hz-space-6); }
+${WITH_ACTIONS}:is(:hover, :focus-within) ${CONTROL} > [data-hz-part="title"] { padding-inline-end: var(--hz-actions-room); }
 /* Without hover the options always show, so the badge and the title always make room: the touch
    trigger is 32px (not the pointer's 24px), so they clear its width and a 4px gap. */
 @media (hover: none) {
-	${WITH_ACTIONS} ${CONTROL} > [data-hz-part="badge"] { translate: calc(-1 * var(--hz-space-9)) 0; }
-	${WITH_ACTIONS}:dir(rtl) ${CONTROL} > [data-hz-part="badge"] { translate: var(--hz-space-9) 0; }
-	${WITH_ACTIONS} ${CONTROL} > [data-hz-part="title"] { padding-inline-end: var(--hz-space-9); }
+	${WITH_ACTIONS} ${CONTROL} > [data-hz-part="badge"] { translate: calc(-1 * var(--hz-actions-room)) 0; }
+	${WITH_ACTIONS}:dir(rtl) ${CONTROL} > [data-hz-part="badge"] { translate: var(--hz-actions-room) 0; }
+	${WITH_ACTIONS} ${CONTROL} > [data-hz-part="title"] { padding-inline-end: var(--hz-actions-room); }
 }
 /* What a row keeps in \`trailing\` (a call's faces) makes the same room, the same way. Without
    hover the actions always show, so the room is always made. */
 ${I}:not(${LARGE}) ${SLOT("trailing")} { transition: translate var(--hz-duration-fast) var(--hz-ease-out); }
-${I}:is(:hover, :focus-within):not(${LARGE}):has(${SLOT("actions")} > *) ${SLOT("trailing")} {
-	translate: calc(-1 * var(--hz-space-6)) 0;
+${I}:is(:hover, :focus-within):not(${LARGE}):has(${ACTIONS} > *) ${SLOT("trailing")} {
+	translate: calc(-1 * var(--hz-actions-room)) 0;
 }
-${I}:is(:hover, :focus-within):not(${LARGE}):has(${SLOT("actions")} > *):dir(rtl) ${SLOT("trailing")} {
-	translate: var(--hz-space-6) 0;
+${I}:is(:hover, :focus-within):not(${LARGE}):has(${ACTIONS} > *):dir(rtl) ${SLOT("trailing")} {
+	translate: var(--hz-actions-room) 0;
 }
 @media (hover: none) {
-	${I}:not(${LARGE}):has(${SLOT("actions")} > *) ${SLOT("trailing")} { translate: calc(-1 * var(--hz-space-6)) 0; }
-	${I}:not(${LARGE}):has(${SLOT("actions")} > *):dir(rtl) ${SLOT("trailing")} { translate: var(--hz-space-6) 0; }
+	${I}:not(${LARGE}):has(${ACTIONS} > *) ${SLOT("trailing")} { translate: calc(-1 * var(--hz-actions-room)) 0; }
+	${I}:not(${LARGE}):has(${ACTIONS} > *):dir(rtl) ${SLOT("trailing")} { translate: var(--hz-actions-room) 0; }
 }
-${I}:has(${SLOT("actions")} :focus-visible) ${CONTROL} { background-color: var(--hz-color-wash); }
+${I}:has(${ACTIONS} :focus-visible) ${CONTROL} { background-color: var(--hz-color-wash); }
 `
 
 // `titleLines` and `subtitleLines` `2`: the text wraps and clamps at two lines.
@@ -145,10 +159,10 @@ ${I}[data-leading-size="large"] ${CONTROL} > [data-hz-part="subtitle"] { color: 
 ${I}${LARGE} ${CONTROL} > [data-hz-part="badge"] {
 	grid-area: badge; align-self: start; justify-self: end; margin: var(--hz-space-0_5) 0 0 var(--hz-space-2);
 }
-${I}${LARGE} ${SLOT("actions")} {
+${I}${LARGE} ${ACTIONS} {
 	grid-area: actions; align-self: center; margin-inline-start: var(--hz-space-4);
 }
-${I}${LARGE}:has(${SLOT("actions")} > *) ${CONTROL} { padding-inline-end: var(--hz-space-3); }
+${I}${LARGE}:has(${ACTIONS} > *) ${CONTROL} { padding-inline-end: var(--hz-space-3); }
 /* A web-only hint for sidebar rows; a large row has no place for it. */
 ${I}${LARGE} ${CONTROL} > [data-hz-part="shortcut"] { display: none; }
 `
@@ -183,7 +197,7 @@ ${I}[data-leading-size="conversation"]:not([data-unread="dot"])[data-badged] ${C
 // compact, 16px regular (the account card's chevron, `size-5 sm:size-4`); the switcher's stays 16px.
 const trailingIconCss = `
 ${I} ${SLOT("trailing")} > [data-hz=icon] { width: var(--hz-space-5); height: var(--hz-space-5); flex-shrink: 0; }
-@media (width >= 40rem) { ${I} ${SLOT("trailing")} > [data-hz=icon] { width: var(--hz-space-4); height: var(--hz-space-4); } }
+@media (width >= 48rem) { ${I} ${SLOT("trailing")} > [data-hz=icon] { width: var(--hz-space-4); height: var(--hz-space-4); } }
 ${I}[data-style="switcher"] ${SLOT("trailing")} > [data-hz=icon] { width: var(--hz-space-4); height: var(--hz-space-4); }
 `
 
@@ -270,6 +284,7 @@ ${largeCss}
 ${conversationCss}
 ${trailingIconCss}
 ${styleCss}
+${rowActionsCss(I)}
 `
 
 const elbowOf = (document: Document) => {
@@ -318,7 +333,10 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 	node.append(control)
 	// A control in `actions` sits inside the row's link: its click must not follow the link.
 	node.addEventListener("click", (event) => {
-		if (event.target instanceof Element && event.target.closest('[data-hz-slot="actions"]') !== null)
+		if (
+			event.target instanceof Element &&
+			event.target.closest('[data-hz-slot="actions"], [data-hz-inner]') !== null
+		)
 			event.preventDefault()
 	})
 
@@ -326,6 +344,13 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 	let selected = false
 	let disabled = false
 	let badgeCount = 0
+	const actions = attachRowActions({
+		document,
+		node,
+		content,
+		run: (id) => fire(primitive, "action", { id }),
+		disabled: () => disabled,
+	})
 
 	// Link vs button: a new control takes the same parts, so the content parent never leaves the item
 	// and the renderer's nodes are untouched. A disabled row is a disabled button, or a link with no href.
@@ -366,17 +391,25 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 	// A touch held still is a long press; the click that ends it is not a press.
 	let hold: ReturnType<typeof setTimeout> | undefined
 	let origin = { x: 0, y: 0 }
+	// When the last long press opened the actions' menu: the `contextmenu` a touch raises after it is the same.
+	let heldAt = 0
 	const cancelHold = () => {
 		if (hold !== undefined) clearTimeout(hold)
 		hold = undefined
 	}
 	node.addEventListener("pointerdown", (event) => {
-		if (event.pointerType === "mouse" || !listens(primitive, "longPress")) return
+		if (event.pointerType === "mouse" || actions.owns(event.target)) return
+		// A row with actions opens their menu on a long press; else it raises `longPress`.
+		if (!actions.has() && !listens(primitive, "longPress")) return
 		origin = { x: event.clientX, y: event.clientY }
 		cancelHold()
 		hold = setTimeout(() => {
 			hold = undefined
-			if (!fire(primitive, "longPress")) return
+			if (actions.swiping()) return
+			if (actions.has()) {
+				heldAt = Date.now()
+				actions.openMenu({ x: origin.x, y: origin.y, width: 0, height: 0 })
+			} else if (!fire(primitive, "longPress")) return
 			// Window capture runs before Effect UI's document delegation, so the press never fires.
 			const view = document.defaultView
 			const swallow = (click: Event) => {
@@ -397,6 +430,16 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 	node.addEventListener("contextmenu", (event) => {
 		// The long press is the row's; the browser's touch callout would fight it.
 		if (hold !== undefined) event.preventDefault()
+		if (!actions.has() || actions.owns(event.target)) return
+		event.preventDefault()
+		if (Date.now() - heldAt < 1000) return
+		actions.openMenu({ x: event.clientX, y: event.clientY, width: 0, height: 0 })
+	})
+	node.addEventListener("keydown", (event) => {
+		if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return
+		if (!actions.has() || actions.owns(event.target)) return
+		event.preventDefault()
+		actions.openMenu(measureNode(control))
 	})
 
 	const primitive: Primitive = {
@@ -420,8 +463,10 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 				shortcut.textContent = textOf(value)
 				shortcut.hidden = textOf(value) === ""
 				shortcut.setAttribute("aria-hidden", "true")
-				if (textOf(value) === "") control.removeAttribute("aria-keyshortcuts")
-				else control.setAttribute("aria-keyshortcuts", textOf(value))
+				// ARIA key names (`Meta+K`), never the shown glyphs; a hint with no name sets none.
+				const aria = ariaKeys(textOf(value))
+				if (aria === undefined) control.removeAttribute("aria-keyshortcuts")
+				else control.setAttribute("aria-keyshortcuts", aria)
 			} else if (name === "href") {
 				href = typeof value === "string" ? value : undefined
 				swap()
@@ -433,7 +478,8 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 				disabled = value === true
 				flag(node, "disabled", value)
 				swap()
-			} else if (name === "emphasized") flag(node, "emphasized", value)
+			} else if (name === "rowActions") actions.set(rowActionsOf(value))
+			else if (name === "emphasized") flag(node, "emphasized", value)
 			else if (name === "muted") flag(node, "muted", value)
 			else if (name === "unread") {
 				option(node, "unread", value)
@@ -458,6 +504,7 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 			}
 		},
 		events: undefined,
+		dispose: actions.dispose,
 	}
 	return primitive
 })

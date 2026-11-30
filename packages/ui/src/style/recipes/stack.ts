@@ -14,7 +14,7 @@ export const stack = defineRecipe<
 		readonly align: StackAlign
 		readonly inset: StackInset
 	},
-	"wrap" | "regularOnly" | "pinned",
+	"wrap" | "regularOnly" | "compactOnly" | "pinned",
 	never
 >({
 	primitive: "stack",
@@ -26,6 +26,8 @@ export const stack = defineRecipe<
 			values: {
 				vertical: { root: { layout: "column" } },
 				horizontal: { root: { layout: "row" } },
+				// `p5-adaptive`: a stretched column on a phone, a centred row from the regular size class.
+				reflow: { root: { layout: "column" }, regular: { root: { layout: "row", align: "center" } } },
 			},
 		},
 		density: {
@@ -63,6 +65,8 @@ export const stack = defineRecipe<
 	flags: {
 		wrap: { root: { wrap: true } },
 		regularOnly: { root: { hidden: true } },
+		// Hidden again from the regular size class (`p5-adaptive`).
+		compactOnly: { regular: { root: { hidden: true } } },
 		// Its sticking is the renderer's; the recipe gives it the page's ground and room above.
 		pinned: { root: { background: "bg", paddingTop: "4", paddingBottom: "2" } },
 	},
@@ -72,5 +76,9 @@ export const stack = defineRecipe<
 		// Shown again from the regular size class, in its own axis.
 		{ when: { axis: "vertical", regularOnly: true }, style: { regular: { root: { layout: "column" } } } },
 		{ when: { axis: "horizontal", regularOnly: true }, style: { regular: { root: { layout: "row" } } } },
+		{
+			when: { axis: "reflow", regularOnly: true },
+			style: { regular: { root: { layout: "row", align: "center" } } },
+		},
 	],
 })

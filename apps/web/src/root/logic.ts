@@ -56,6 +56,7 @@ import {
 	Session,
 } from "./state"
 import * as Toasts from "./toasts"
+import { layoutOf } from "./viewport"
 
 // MODEL
 
@@ -65,7 +66,7 @@ export const AppModel = Schema.Struct({
 	currentUrl: Schema.String,
 	session: Session,
 	org: OrgState,
-	/** `useSidebar().isMobile`: the `(max-width: 767px)` viewport. */
+	/** `useSidebar().isMobile`: the `(max-width: 47.999rem)` viewport. */
 	isMobile: Schema.Boolean,
 	/** Wall clock for presence and status expiry, ticking while the signed-in shell shows. */
 	nowMs: Schema.Finite,
@@ -781,7 +782,7 @@ const goToAdjacentOrganization =
 				: organizations.at((index + step) % organizations.length)
 		return next === undefined
 			? unchanged(model)
-			: navigateTo(organizationRoute(next, { isMobile: model.isMobile }))(model)
+			: navigateTo(organizationRoute(next, layoutOf(model.isMobile)))(model)
 	}
 
 /** Discord's Shift+Escape: every channel of this organization read, and the member's notifications. */

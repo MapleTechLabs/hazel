@@ -8,9 +8,12 @@
  * focus lands when it opens.
  * `removable` adds a trailing remove mark: a press on it, or Delete or Backspace, raises `remove`.
  * `detail` is a quieter run before the label; `trailingIcon` follows the label.
+ * `p5-adaptive`: `regularOnly` hides it on a phone (the recipe's); `compactIconOnly` draws only its
+ * icon there, square, the label kept out of sight as its name (`styles.ts`).
  */
 // Owned by lane A2.
 import { svg } from "../../icons.ts"
+import { ariaKeys } from "../aria-keys.ts"
 import { definePrimitive, flag, option, part } from "../define.ts"
 import { spinner } from "../overlays/spinner.ts"
 import { ensureChoiceStyles } from "./choice-styles.ts"
@@ -40,6 +43,9 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 	let text = ""
 	let iconName: string | undefined
 	let iconOnly = false
+	let compactIconOnly = false
+	// Icon alone on a phone only when there is an icon to show; without one the label stays (as iOS).
+	const compactIcon = () => flag(node, "compact-icon-only", compactIconOnly && iconName !== undefined)
 	let loading = false
 	// The `icon` part while loading (the recipe sizes and inks it as the icon), built on first use.
 	let busy: HTMLElement | undefined
@@ -109,6 +115,7 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 			draw()
 		} else if (name === "icon") {
 			iconName = typeof value === "string" ? value : undefined
+			compactIcon()
 			draw()
 		} else if (name === "detail") {
 			detailText = typeof value === "string" ? value : ""
@@ -137,6 +144,11 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 			pressed()
 		} else if (name === "destructive") {
 			flag(node, "destructive", value)
+		} else if (name === "regularOnly") {
+			flag(node, "regular-only", value)
+		} else if (name === "compactIconOnly") {
+			compactIconOnly = value === true
+			compactIcon()
 		} else if (name === "autoFocus") {
 			// Read by the modal it is in when that opens (`overlays/modal.ts`).
 			flag(node, "autofocus", value)
@@ -149,8 +161,9 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 		} else if (name === "shortcut") {
 			keys = typeof value === "string" ? value : ""
 			shortcut.textContent = keys
-			if (keys === "") node.removeAttribute("aria-keyshortcuts")
-			else node.setAttribute("aria-keyshortcuts", keys)
+			const aria = ariaKeys(keys)
+			if (aria === undefined) node.removeAttribute("aria-keyshortcuts")
+			else node.setAttribute("aria-keyshortcuts", aria)
 			draw()
 		} else if (name === "circle") flag(node, "circle", value)
 		else if (name === "disabled") {

@@ -41,7 +41,7 @@ ${PAGE_TAB}[data-selected]::after {
 	content: ""; position: absolute; inset-inline: var(--hz-space-2_5); bottom: calc(-1 * (var(--hz-space-1) + 1px));
 	height: 2px; border-radius: var(--hz-radius-full); background: var(--hz-color-primary-subtle-fg);
 }
-@media (width < 40rem) {
+@media (width < 48rem) {
 	/* A phone scrolls the tabs sideways, never down (a tab's touch target is taller than the bar); the
 	   extra pixel keeps the underline inside the scroller. */
 	${PAGE} > [data-hz-part="bar"] {

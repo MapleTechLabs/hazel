@@ -61,7 +61,6 @@ const ORGS = `organizations:"${ada}"`
 const start = () =>
 	Scene.start(SelectOrganizationPage, {
 		session,
-		isMobile: false,
 		createHref: CREATE,
 		shareHost: "hazel.sh",
 	})
@@ -105,7 +104,6 @@ describe("select organization page", () => {
 	test("from inside a workspace (`openSingle: false`) a single one is listed, not opened", () => {
 		Scene.start(SelectOrganizationPage, {
 			session,
-			isMobile: true,
 			createHref: CREATE,
 			shareHost: "hazel.sh",
 			openSingle: false,

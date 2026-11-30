@@ -16,7 +16,7 @@ export const badge = defineRecipe<
 		readonly size: BadgeSize
 		readonly severity: BadgeSeverity
 	},
-	"pill" | "truncate",
+	"pill" | "truncate" | "regularOnly",
 	"icon" | "label" | "detail"
 >({
 	primitive: "badge",
@@ -89,6 +89,11 @@ export const badge = defineRecipe<
 	flags: {
 		pill: { root: { radius: "full" } },
 		truncate: { root: { shrink: true, minWidth: "0" }, parts: { label: { truncate: true } } },
+		// Drawn only from the regular size class (`p5-adaptive`), shown there in its own row.
+		regularOnly: {
+			root: { hidden: true },
+			regular: { root: { hidden: false, layout: "inline-row" } },
+		},
 	},
 	compounds: [
 		{ when: { pill: true, size: "regular" }, style: { root: { paddingX: "2" } } },

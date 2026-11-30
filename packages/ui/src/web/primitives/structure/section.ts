@@ -21,7 +21,7 @@ const css = `
 	border-radius: var(--hz-radius-full); color: var(--hz-color-muted-fg);
 }
 [data-hz="section"] [data-hz-part="chevron"] > svg { display: block; width: 100%; height: 100%; }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	[data-hz="section"][data-collapsible] > [data-hz-part="content"] > [data-hz="action"] {
 		width: var(--hz-space-7); height: var(--hz-space-7);
 	}

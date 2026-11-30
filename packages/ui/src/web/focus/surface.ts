@@ -125,6 +125,9 @@ dialog[data-hz-layer]::backdrop { background: var(--hz-color-scrim); }
 [data-hz-part="item"][aria-disabled="true"] { opacity: 0.5; }
 [data-hz-part="item"][data-destructive] { color: var(--hz-color-danger-subtle-fg); }
 [data-hz-part="item"][data-destructive][data-highlighted] { background: var(--hz-color-danger-subtle); }
+/* A row action's key hint (\`p5-row-actions\`) sits at the entry's end; a touch screen has no keys to hint. */
+[data-hz-part="item"] > [data-hz-part="itemShortcut"] { margin-inline-start: auto; padding-inline-start: var(--hz-space-4); font-family: inherit; }
+@media (pointer: coarse) { [data-hz-part="item"] > [data-hz-part="itemShortcut"] { display: none; } }
 /* A destructive entry's icon takes its ink: the recipe's own icon rule, with the state on it. */
 :is([data-hz=menu], [data-hz=contextMenu]) > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"][data-destructive] > [data-hz-part="itemIcon"],
 [data-hz=lightbox] > [data-hz-part="stage"] > [data-hz-part="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"][data-destructive] > [data-hz-part="itemIcon"] {
@@ -180,7 +183,7 @@ dialog[data-hz-layer]::backdrop { background: var(--hz-color-scrim); }
 	border-bottom-left-radius: 0;
 	border-bottom-right-radius: 0;
 }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	[data-hz=dialog] > [data-hz-part="panel"] {
 		--hz-dialog-pad: 0px;
 		--hz-modal-pad: var(--hz-space-8);
@@ -214,7 +217,7 @@ dialog[data-hz-layer]::backdrop { background: var(--hz-color-scrim); }
 	background: transparent;
 	padding: 0;
 }
-@media (width >= 40rem) { [data-hz=dialog] [data-hz-part="close"] { top: var(--hz-space-2); right: var(--hz-space-2); } }
+@media (width >= 48rem) { [data-hz=dialog] [data-hz-part="close"] { top: var(--hz-space-2); right: var(--hz-space-2); } }
 [data-hz=dialog] [data-hz-part="close"] > svg { display: block; width: 1rem; height: 1rem; }
 [data-hz=dialog] [data-hz-part="icon"] > svg { display: block; width: 1.25rem; height: 1.25rem; }
 [data-hz=dialog][data-icon-tone="danger"] [data-hz-part="icon"] > svg { width: 1.5rem; height: 1.5rem; }
@@ -228,14 +231,14 @@ dialog[data-hz-layer]::backdrop { background: var(--hz-color-scrim); }
 	overflow: hidden;
 }
 /* A bottom sheet meets the screen's edge as a dialog and the palette do: square, with no hairline there. */
-@media (width < 40rem) {
+@media (width < 48rem) {
 	[data-hz=sheet]:not([data-style="card"]) > [data-hz-part="panel"] {
 		border-width: 1px 0 0;
 		border-bottom-left-radius: 0;
 		border-bottom-right-radius: 0;
 	}
 }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	[data-hz=sheet] > [data-hz-part="panel"] {
 		--hz-modal-pad: var(--hz-space-6);
 		--hz-modal-foot: var(--hz-modal-pad);
@@ -296,13 +299,13 @@ ${dialogContent} > :is([data-hz-slot="actions"], [data-hz-slot="secondaryActions
 }
 ${dialogContent} > [data-hz-slot="secondaryActions"] { order: 2; }
 /* Two stacked footers cannot both hold the foot: on a phone they scroll with the body. */
-@media (width < 40rem) {
+@media (width < 48rem) {
 	${dialogContent}:has(> [data-hz-slot="secondaryActions"]) > :is([data-hz-slot="actions"], [data-hz-slot="secondaryActions"]) {
 		position: static;
 		box-shadow: none;
 	}
 }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	${dialogContent} > :is([data-hz-slot="actions"], [data-hz-slot="secondaryActions"]) {
 		flex-direction: row;
 		flex-wrap: wrap;
@@ -343,12 +346,12 @@ ${dialogContent} > [data-hz-slot="secondaryActions"] { order: 2; }
 	transform: translateY(calc(-1 * var(--hz-toast-offset, 0px)));
 	transition: transform var(--hz-duration-normal) var(--hz-ease-out);
 }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	[data-hz=toast] > [data-hz-part="panel"] { left: auto; width: 22rem; }
 }
 /* A phone's toast drops from the top, under the status bar: the bottom holds the tab bar, the
    composer and a sheet's buttons. Open toasts stack downwards. */
-@media (width < 40rem) {
+@media (width < 48rem) {
 	[data-hz=toast] > [data-hz-part="panel"] {
 		inset: calc(env(safe-area-inset-top) + var(--hz-space-2)) var(--hz-space-4) auto;
 		transform: translateY(var(--hz-toast-offset, 0px));

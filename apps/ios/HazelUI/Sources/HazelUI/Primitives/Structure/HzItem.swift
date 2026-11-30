@@ -7,7 +7,10 @@ import SwiftUI
 // The row is not a `Button`: controls in `trailing` and `actions` stay their own buttons and their own
 // accessibility elements (`item-trailing-control-ios`), and the row's text is one element that presses.
 // iOS has no hover, so `actions` always shows (`item-hover-trailing`): after `trailing` on a regular
-// row, in its own column centred on a large one; no swipe, the long press already opens the row's menu.
+// row, in its own column centred on a large one.
+// `rowActions` (`p5-row-actions`, `RowActions.swift`): swipes from an action's `edge`, a system menu on
+// a long press (in place of `longPress`), VoiceOver actions, and a `primary` action with no edge as a
+// button at the row's end (its icon, else its label); each raises `action {id}`.
 struct HzItem: View {
     let tree: Tree
     let node: Node
@@ -21,14 +24,17 @@ struct HzItem: View {
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let disabled = node[prop: "disabled"]?.bool == true
+        let actions = disabled ? [] : RowAction.of(node)
         ItemRow(tree: tree, node: node, sizeClass: HazelTheme.SizeClass(horizontalSizeClass),
                 interaction: interactionStates(pressed: pressing, hovering: hovering), press: press,
                 // VoiceOver cannot hold a row: the menu is one of the row's actions.
-                more: node.events.contains("longPress") && !disabled ? { longPress(false) } : nil)
+                more: node.events.contains("longPress") && !disabled && actions.isEmpty ? { longPress(false) } : nil,
+                primary: actions.filter { $0.primary && $0.edge == nil }, run: run)
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
             .onTapGesture { if !disabled { press() } }
-            .onLongPressGesture(minimumDuration: 0.5) { longPress(disabled) } onPressingChanged: { pressing = $0 && !disabled }
+            .modifier(HoldGesture(on: actions.isEmpty) { longPress(disabled) } pressing: { pressing = $0 && !disabled })
+            .hzRowActions(actions, run: run)
             .disabled(disabled)
             .accessibilityElement(children: .contain)
             .id(node.id)
@@ -43,6 +49,12 @@ struct HzItem: View {
                 withAnimation { scrollProxy.scrollTo(node.id, anchor: anchor) }
                 return .null
             }
+    }
+
+    /// A row action: `action {id}`.
+    private func run(_ action: RowAction) {
+        guard !action.disabled else { return }
+        tree.fire(node.id, "action", .object(["id": .string(action.id)]))
     }
 
     /// A hold opens the row's menu, with the medium impact the message rows play.
@@ -76,6 +88,10 @@ private struct ItemRow: View {
     let press: () -> Void
     /// What a hold does (the row's menu), nil when the view handles none.
     let more: (() -> Void)?
+    /// `primary` row actions shown at rest, as icon buttons after the slots.
+    var primary: [RowAction] = []
+    var run: (RowAction) -> Void = { _ in }
+    @Environment(\.colorScheme) private var scheme
 
     private var recipe: HazelTheme.Recipe { HazelTheme.Recipes.item }
     private var nested: String { node[prop: "nested"]?.string ?? "none" }
@@ -124,6 +140,28 @@ private struct ItemRow: View {
             .modifier(RowLabel(node: node, unread: unread, press: press, more: more))
             ItemSlot(tree: tree, node: node, name: "trailing", style: style("trailing"))
             ItemSlot(tree: tree, node: node, name: "actions", style: style("trailing"))
+            primaryButtons
+        }
+    }
+
+    /// The `primary` row actions at rest: the kit's small ghost buttons (icon only when they have one),
+    /// named by their labels.
+    @ViewBuilder private var primaryButtons: some View {
+        if !primary.isEmpty {
+            HStack(spacing: style("trailing").gap ?? 0) {
+                ForEach(primary) { action in
+                    // With no icon the button draws its label, as the web's does.
+                    let shape: Set<String> = action.icon == nil ? [] : ["iconOnly"]
+                    let flags = action.destructive ? shape.union(["destructive"]) : shape
+                    Button { run(action) } label: { EmptyView() }
+                        .buttonStyle(ButtonFace(
+                            label: action.label, icon: action.icon, options: ["variant": "ghost", "size": "small"],
+                            flags: flags, states: action.disabled ? [.disabled] : [], sizeClass: sizeClass,
+                            scheme: scheme))
+                        .disabled(action.disabled)
+                        .accessibilityLabel(action.label)
+                }
+            }
         }
     }
 
@@ -171,6 +209,7 @@ private struct ItemRow: View {
             ItemSlot(tree: tree, node: node, name: "actions", style: style("trailing"))
                 .padding(.leading, space("4"))
                 .padding(.trailing, hasActions ? space("3") - space("4") : 0)
+            if !primary.isEmpty { primaryButtons.padding(.leading, space("2")) }
         }
     }
 
@@ -269,6 +308,21 @@ private struct MoreAction: ViewModifier {
     func body(content: Content) -> some View {
         if let action {
             content.accessibilityAction(named: "More actions", action)
+        } else {
+            content
+        }
+    }
+}
+
+/// The row's hold (`longPress`), unless its `rowActions` menu takes the long press.
+private struct HoldGesture: ViewModifier {
+    let on: Bool
+    let action: () -> Void
+    let pressing: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        if on {
+            content.onLongPressGesture(minimumDuration: 0.5, perform: action, onPressingChanged: pressing)
         } else {
             content
         }

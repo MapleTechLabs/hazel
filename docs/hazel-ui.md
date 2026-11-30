@@ -282,6 +282,32 @@ Rules:
   in every option and state, in both themes and size classes. It is the reference for what the system
   can say.
 
+### Adaptive layout and touch behaviour (phase 5)
+
+A page never knows which device it is on: shared screens take no `isMobile`, and
+`hazel/no-device-branch` fails a page that asks. A page says what matters and what the user can do;
+the size class and the platform decide how it is drawn and which gesture reaches it.
+
+- **What matters:** `regularOnly` (a hint, a secondary button, a page header a phone's bar replaces)
+  and `compactOnly` (what a phone shows in its place); `button.compactIconOnly`; `stack.axis("reflow")`
+  for a row that stacks on a phone. Recipes resolve them per size class.
+- **What changes shape:** `popover.compactSheet` is a sheet on a phone; `screen.compactBack` shows
+  back only where screens stack, and the screen drops inline crumbs on a phone by itself; `splitView`'s
+  `detail` is a sheet on compact.
+- **What the user can do:** `item.rowActions` lists a row's actions once. Touch hosts give swipes
+  (`edge`) and a long-press menu; pointer hosts give hover buttons (`primary`) and a right-click menu
+  with key hints. `list.refreshable` is pull to refresh on touch and nothing with a pointer.
+  `sheet.detent` and `persistent`, `textField.submitLabel` and `screen.largeTitle` are the phone's
+  idioms; a host without the idea ignores them.
+- **Feedback and system actions** are services (`Haptics`, `Share`, `Clipboard`, `Files`): each host
+  implements them, a host without one does nothing or falls back (share copies the link). Controls
+  play their own haptics from their renderers.
+- **Structure:** only the route registry (`app/screens.ts`) picks a different page for a stacked
+  layout (`PageInputs.layout`: the phone app, the web's narrow layout), as the channel list is the
+  phone's Home and the cards page a wide screen's.
+
+A behaviour a page needs that no option covers is a gap (`HAZEL-GAP`), as any other.
+
 ## Style layer
 
 - **Tokens** (`src/style/tokens.ts`): colours by role with light and dark values, the type scale,

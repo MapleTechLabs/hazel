@@ -6,10 +6,11 @@ import { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
 import { Navigate } from "../app/requests"
 import { ChangeRoleModalNoDeps, UpdateRole } from "./ChangeRoleModal"
+import { SwitchOrganization } from "../shell/Chrome"
 import {
 	CreateOrganization,
+	CreateOrganizationMessage,
 	CreateOrganizationModalNoDeps,
-	organizationHref,
 } from "./CreateOrganizationModal"
 import { EmailInviteMessage, EmailInviteModalNoDeps, SendInvites } from "./EmailInviteModal"
 import { ModalEvents } from "./feedback"
@@ -58,29 +59,25 @@ describe("create organization modal", () => {
 	const slug = field("Server slug")
 
 	test("a short name shows both fields' errors and blocks the submit", () => {
-		const s = Scene.start(CreateOrganizationModalNoDeps, { isMobile: false }).fire(
-			name,
-			"change",
-			typed("ab"),
-		)
+		const s = Scene.start(CreateOrganizationModalNoDeps, {}).fire(name, "change", typed("ab"))
 		expect(s.get(name).props?.["error"]).toBe("Server name must be at least 3 characters")
 		expect(s.get(slug).props?.["error"]).toBe("Server slug must be at least 3 characters")
 		expect(s.get(button("Create server")).props?.["disabled"]).toBe(true)
 	})
 
-	test("creates the server", () => {
-		Scene.start(CreateOrganizationModalNoDeps, { isMobile: true })
+	test("creates the server, then opens it where the host enters one, and closes", () => {
+		const id = OrganizationId.make("00000002-0000-4000-8000-000000000009")
+		Scene.start(CreateOrganizationModalNoDeps, {})
 			.fire(name, "change", typed("Acme Corp"))
 			.fire(slug, "change", typed("acme-corp"))
 			.fire(button("Create server"), "press")
-			.expectExact(CreateOrganization.make({ name: "Acme Corp", slug: "acme-corp", isMobile: true }))
-	})
-
-	test("the new server opens at its home, chat on a phone, or its setup without a slug", () => {
-		const id = OrganizationId.make("00000002-0000-4000-8000-000000000009")
-		expect(organizationHref({ id, slug: "acme" }, false)).toBe("/acme")
-		expect(organizationHref({ id, slug: "acme" }, true)).toBe("/acme/chat")
-		expect(organizationHref({ id, slug: null }, false)).toBe(`/onboarding/setup-organization?orgId=${id}`)
+			.expectExact(CreateOrganization.make({ name: "Acme Corp", slug: "acme-corp" }))
+			.resolve(
+				CreateOrganization,
+				CreateOrganizationMessage.SucceededCreateOrganization({ id, slug: "acme-corp" }),
+			)
+			.expectExact(SwitchOrganization.make({ organizationId: id, slug: "acme-corp" }))
+			.emitted(close)
 	})
 })
 

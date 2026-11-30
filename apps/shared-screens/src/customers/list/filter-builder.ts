@@ -97,8 +97,6 @@ export type BuilderOptions<Msg> = Readonly<{
 	search: string
 	currency: string
 	viewer: Viewer
-	/** A phone: the fields wrap as chips above the editor, so it and Apply stay on screen. */
-	compact: boolean
 	onPickField: (field: FilterField) => Msg
 	onChange: (filters: Customers.ViewFilters) => Msg
 	onChangeMin: (payload: TextField.ChangePayload) => Msg
@@ -404,7 +402,7 @@ const fieldList = <Msg>(h: H<Msg>, options: BuilderOptions<Msg>) =>
 		),
 	)
 
-/** A phone's field picker: every field as a chip, the picked one pressed. */
+/** The compact field picker: every field as a chip, the picked one pressed. */
 const fieldChips = <Msg>(h: H<Msg>, options: BuilderOptions<Msg>) => {
 	const byValue = new Map<string, FilterField>(
 		FIELD_GROUPS.flatMap(([, fields]) => fields.map((field) => [field, field])),
@@ -426,11 +424,13 @@ const fieldChips = <Msg>(h: H<Msg>, options: BuilderOptions<Msg>) => {
 
 export const filterBuilder = <Msg>(h: H<Msg>, options: BuilderOptions<Msg>) => {
 	const preview = previewOf(options)
+	// At the compact size class the fields wrap as chips above the editor, so it and Apply stay on screen.
 	return h.stack
-		.axis(options.compact ? "vertical" : "horizontal")
-		.align(options.compact ? "stretch" : "start")
+		.axis("reflow")
+		.align("stretch")
 		.children(
-			options.compact ? fieldChips(h, options) : fieldList(h, options),
+			h.stack.key("chips").compactOnly().children(fieldChips(h, options)),
+			h.stack.key("fields").regularOnly().children(fieldList(h, options)),
 			h.stack.children(
 				h.stack
 					.density("tight")

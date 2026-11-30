@@ -61,7 +61,6 @@ export const ChannelPageProps = Schema.Struct({
 	cdnUrl: Schema.String,
 	linkPreviewUrl: Schema.String,
 	nowMs: Schema.Finite,
-	isMobile: Schema.Boolean,
 	/** The user's keys for the page's shortcuts. */
 	keys: ChannelKeys,
 	/** A modal or the command palette holds the keyboard. */
@@ -961,7 +960,6 @@ export const ChannelPageNoDeps = Def.make({
 							organizationId: props.organizationId,
 							userId: props.userId,
 							orgSlug: props.orgSlug,
-							isMobile: props.isMobile,
 							nowMs: props.nowMs,
 						},
 					}),

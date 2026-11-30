@@ -3,6 +3,7 @@
  * Model `value`s through the G5 revision rule (`native/revisions.ts`), and the parts a labelled field
  * draws. No `primitive` export, so the registry glob skips this file.
  */
+import { tabbables } from "../../focus/focusable.ts"
 import { onShow } from "../../motion.ts"
 import * as Revisions from "../../../native/revisions.ts"
 import { type Events, flag, part, type Plain } from "../define.ts"
@@ -107,4 +108,30 @@ export const labelledField = (document: Document, outer: HTMLElement, control: C
 export const focusEvents = (control: Control, events: () => Events | undefined) => {
 	control.addEventListener("focus", () => fire(events(), "focus", {}))
 	control.addEventListener("blur", () => fire(events(), "blur", {}))
+}
+
+/**
+ * `submitLabel` (`p5-submit-label`) as the input's `enterkeyhint`, the virtual keyboard's return key;
+ * `default` leaves it to the browser. Returns the label in force.
+ */
+export const enterKeyHint = (control: Control, value: Plain, fallback: string): string => {
+	const label = typeof value === "string" ? value : fallback
+	if (label === "default") control.removeAttribute("enterkeyhint")
+	else control.setAttribute("enterkeyhint", label)
+	return label
+}
+
+const FIELDS = "input, textarea, select, [contenteditable=''], [contenteditable='true']"
+
+/**
+ * `next`: focuses the field after `control` (in its overlay when it is in one, else the page);
+ * false when it is the last, so Enter submits as before.
+ */
+export const focusNextField = (control: Control): boolean => {
+	const scope = control.closest("[data-hz-layer]") ?? control.ownerDocument.body
+	const fields = tabbables(scope).filter((each) => each.matches(FIELDS))
+	const next = fields[fields.indexOf(control) + 1]
+	if (next === undefined) return false
+	next.focus()
+	return true
 }

@@ -52,3 +52,38 @@ export class Clipboard extends Context.Service<
 		readonly write: (text: string) => Effect.Effect<void, ClipboardError>
 	}
 >()("@hazel/client-data/Clipboard") {}
+
+/**
+ * Touch feedback (`p5-haptics`). Controls play their own (a toggle, a full swipe, a reorder) from
+ * their renderers; a screen plays one only for an outcome it alone knows (a send that failed). A host
+ * without haptics does nothing.
+ */
+export const HapticKind = Schema.Literals(["success", "warning", "error", "selection", "impact"])
+export type HapticKind = typeof HapticKind.Type
+
+export class Haptics extends Context.Service<
+	Haptics,
+	{
+		readonly play: (kind: HapticKind) => Effect.Effect<void>
+	}
+>()("@hazel/client-data/Haptics") {}
+
+export class ShareError extends Schema.TaggedError<ShareError>()("ShareError", {
+	reason: Schema.Literals(["unavailable"]),
+}) {}
+
+/**
+ * Shares a link through the platform (`p5-share`): the share sheet on iOS, `navigator.share` where the
+ * browser has it. With no sheet, or one that refuses, the link is copied and the result says so
+ * (`copied`), on every host; only when that fails too is it `ShareError`. A cancelled share succeeds
+ * with `cancelled`.
+ */
+export class Share extends Context.Service<
+	Share,
+	{
+		readonly share: (input: {
+			readonly url: string
+			readonly title?: string
+		}) => Effect.Effect<{ readonly outcome: "shared" | "copied" | "cancelled" }, ShareError>
+	}
+>()("@hazel/client-data/Share") {}
