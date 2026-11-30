@@ -1751,7 +1751,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.fg, baseRadius: 8, paddingX: 2, paddingY: 4, text: .reading)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "main", style: Style(layout: .row, gap: 16)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "avatarImage", style: Style(layout: .row, align: .center, justify: .center, background: Colors.muted, color: Colors.mutedFg, baseRadius: 12, size: 40, text: .caption, strong: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gutterTime", style: Style(color: Colors.mutedFg, text: .micro, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gutterTime", style: Style(color: Colors.mutedFg, text: .micro, numeric: true, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "body", style: Style(grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(gap: 8)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "author", style: Style(color: Colors.fg, weight: 600)),

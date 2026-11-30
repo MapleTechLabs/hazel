@@ -6272,6 +6272,7 @@
 	color: var(--hz-color-muted-fg);
 	font-size: var(--hz-text-micro-size);
 	line-height: var(--hz-text-micro-leading);
+	font-variant-numeric: tabular-nums;
 	flex-shrink: 0;
 }
 

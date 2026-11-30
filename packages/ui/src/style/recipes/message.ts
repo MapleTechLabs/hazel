@@ -62,7 +62,8 @@ export const message = defineRecipe<
 				strong: true,
 				shrink: false,
 			},
-			gutterTime: { color: "muted-fg", text: "micro", shrink: false },
+			// A grouped row's time in the gutter: tabular, as the header's.
+			gutterTime: { color: "muted-fg", text: "micro", shrink: false, numeric: true },
 			body: { grow: true },
 			header: { gap: "2" },
 			// Today's author is semibold (`chat-weights`).
