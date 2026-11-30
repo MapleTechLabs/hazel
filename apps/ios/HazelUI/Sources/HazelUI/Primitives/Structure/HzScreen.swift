@@ -40,8 +40,11 @@ struct HzScreen: View {
                 .background(root.background?.color ?? .clear)
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(large ? .large : .inline)
-                // `compactBack`: the stack's back button only at the compact size class, as the header's.
-                .navigationBarBackButtonHidden(node[prop: "compactBack"]?.bool == true && sizeClass != .compact)
+                // `compactBack` alone: the stack's back button only at the compact size class, as the
+                // header's; an explicit `back` keeps it at every size.
+                .navigationBarBackButtonHidden(
+                    node[prop: "compactBack"]?.bool == true && node[prop: "back"]?.bool != true
+                        && sizeClass != .compact)
                 // The web's header: the screen's own fill under the bar, not glass.
                 .toolbarBackground(root.background?.color ?? .clear, for: .navigationBar)
                 .toolbarBackground(.visible, for: .navigationBar)
@@ -80,9 +83,9 @@ struct HzScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 // A centred screen's heading is its content's; a back button still gets its bar.
                 // `compactBack` alone asks for one, only where screens stack (the compact size class).
+                // An explicit `back` shows at every size.
                 let compactBack = node[prop: "compactBack"]?.bool == true
-                let back = (node[prop: "back"]?.bool == true || compactBack)
-                    && (!compactBack || sizeClass == .compact)
+                let back = node[prop: "back"]?.bool == true || (compactBack && sizeClass == .compact)
                 if !centered || back {
                     ScreenHeader(tree: tree, node: node, title: centered ? "" : title, back: back, sizeClass: sizeClass)
                 }

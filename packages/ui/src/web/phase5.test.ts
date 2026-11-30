@@ -193,6 +193,29 @@ describe("item.rowActions", () => {
 		expect(fired).toEqual([])
 	})
 
+	it("keeps a swipe with its first finger when a second one presses the row", () => {
+		const { node, fired } = mount("item", { title: "Maya Chen", rowActions }, ["action"])
+		node.getBoundingClientRect = () => ({ width: 300, height: 48 }) as DOMRect
+		const at = (type: string, id: number, x: number) =>
+			node.dispatchEvent(
+				new PointerEvent(type, {
+					pointerType: "touch",
+					pointerId: id,
+					clientX: x,
+					clientY: 20,
+					bubbles: true,
+				}),
+			)
+		at("pointerdown", 5, 280)
+		at("pointermove", 5, 150)
+		at("pointerdown", 6, 100)
+		at("pointerup", 6, 100)
+		at("pointermove", 5, 20)
+		at("pointerup", 5, 20)
+		expect(fired).toEqual(['action {"id":"delete"}'])
+		expect(node.style.getPropertyValue("--hz-swipe")).toBe("")
+	})
+
 	it("puts an open swipe back when its edges' actions change", () => {
 		const { node, set } = mount("item", { title: "Maya Chen", rowActions }, ["action"])
 		node.getBoundingClientRect = () => ({ width: 300, height: 48 }) as DOMRect

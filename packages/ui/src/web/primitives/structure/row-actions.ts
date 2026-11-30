@@ -214,6 +214,8 @@ export const attachRowActions = (options: {
 	const inPane = (target: EventTarget | null) =>
 		target instanceof Node && (leading.contains(target) || trailing.contains(target))
 	const onDown = (event: PointerEvent) => {
+		// One finger swipes: a second press while a swipe is tracked leaves it to the first.
+		if (gesture !== undefined) return
 		if (event.pointerType === "mouse" || options.disabled() || inPane(event.target)) return
 		if (edge("leading").length === 0 && edge("trailing").length === 0) return
 		gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, from: offset, swiping: false }

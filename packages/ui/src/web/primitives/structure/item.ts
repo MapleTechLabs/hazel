@@ -99,12 +99,8 @@ ${I}:is(:hover, :focus-within):not(${LARGE}):has(${ACTIONS} > *):dir(rtl) ${SLOT
 	translate: var(--hz-actions-room) 0;
 }
 @media (hover: none) {
-	${I}:not(${LARGE}):has(${ACTIONS} > *) ${SLOT("trailing")} {
-		translate: calc(-1 * var(--hz-space-6) * var(--hz-actions-count, 1)) 0;
-	}
-	${I}:not(${LARGE}):has(${ACTIONS} > *):dir(rtl) ${SLOT("trailing")} {
-		translate: calc(var(--hz-space-6) * var(--hz-actions-count, 1)) 0;
-	}
+	${I}:not(${LARGE}):has(${ACTIONS} > *) ${SLOT("trailing")} { translate: calc(-1 * var(--hz-actions-room)) 0; }
+	${I}:not(${LARGE}):has(${ACTIONS} > *):dir(rtl) ${SLOT("trailing")} { translate: var(--hz-actions-room) 0; }
 }
 ${I}:has(${ACTIONS} :focus-visible) ${CONTROL} { background-color: var(--hz-color-wash); }
 `

@@ -104,6 +104,9 @@ private struct RowSwipe: ViewModifier {
             // An open tray whose edge has no enabled action left closes, rather than leaving a blank.
             .onChange(of: leading.map(\.id) + ["|"] + trailing.map(\.id)) {
                 if (rest > 0 && leading.isEmpty) || (rest < 0 && trailing.isEmpty) { settle(0) }
+                // A full swipe runs only the action it armed: new actions under it disarm it, and the
+                // drag must move again to arm the new first one.
+                armed = false
             }
     }
 
