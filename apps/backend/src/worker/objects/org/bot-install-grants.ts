@@ -19,6 +19,7 @@ import {
 import { BotId, OrganizationId, UserId } from "@hazel/schema"
 import { Effect, Option, Schema } from "effect"
 import { Hex } from "effect/encoding"
+import { byIdBatch } from "../../../lib/sql-limits"
 import { defineCall } from "../calls"
 import { requireOrganizationId } from "./integrations"
 
@@ -188,10 +189,12 @@ export const organizationUsers = Effect.fn("OrgObject.botUsers")(
 		yield* requireBotMember(payload)
 		const db = yield* Database.Database
 		if (payload.ids.length === 0) return []
-		const users = yield* db.run(
-			SQLite.from(schema.usersTable)
-				.select("id", "firstName", "lastName", "avatarUrl", "userType")
-				.where(($) => [$.id.in_(...payload.ids), $.deletedAt.isNull()]),
+		const users = yield* byIdBatch(payload.ids, (ids) =>
+			db.run(
+				SQLite.from(schema.usersTable)
+					.select("id", "firstName", "lastName", "avatarUrl", "userType")
+					.where(($) => [$.id.in_(...ids), $.deletedAt.isNull()]),
+			),
 		)
 		return users.map((user) => ({
 			id: user.id,

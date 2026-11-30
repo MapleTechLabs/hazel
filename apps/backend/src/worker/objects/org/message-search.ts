@@ -21,6 +21,7 @@ import { type MessageSearchHit, type MessageSearchPayload, MessageSearchResponse
 import { ChannelId, MessageId, UserId } from "@hazel/schema"
 import { Clock, Effect, Option } from "effect"
 import { currentObject } from "../../../lib/current-object"
+import { byIdBatch } from "../../../lib/sql-limits"
 import { CurrentEffectSender, enqueueEffect, type EffectSender } from "../effects/registry"
 import { channelTarget, orgTarget } from "../kinds"
 import { readObjectMeta, writeObjectMeta } from "../meta"
@@ -104,10 +105,13 @@ const namesFor = Effect.fn("OrgObject.searchMentionNames")(function* (
 	const ids = mentionedUserIds(messages)
 	if (ids.length === 0) return new Map<string, string>()
 	const db = yield* Database.Database
-	const users = yield* db.run(
-		SQLite.from(schema.usersTable)
-			.select("id", "firstName", "lastName")
-			.where(($) => [$.id.in_(...ids)]),
+	// A backfill page is 200 messages, which can mention more people than one statement binds.
+	const users = yield* byIdBatch(ids, (batch) =>
+		db.run(
+			SQLite.from(schema.usersTable)
+				.select("id", "firstName", "lastName")
+				.where(($) => [$.id.in_(...batch)]),
+		),
 	)
 	return new Map<string, string>(
 		users.map((user) => [user.id, `${user.firstName} ${user.lastName}`.trim()]),

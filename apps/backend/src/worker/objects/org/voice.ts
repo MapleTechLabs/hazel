@@ -12,6 +12,7 @@
 import { Database, SQLite, schema } from "@hazel/db"
 import { ChannelId, type UserId } from "@hazel/schema"
 import { Effect, Option } from "effect"
+import { byIdBatch } from "../../../lib/sql-limits"
 import { CurrentEffectSender, enqueueEffect, type EffectSender } from "../effects/registry"
 import { orgTarget } from "../kinds"
 import {
@@ -34,14 +35,14 @@ const replaceParticipants = Effect.fn("OrgObject.replaceVoiceParticipants")(func
 	)
 	const next = new Map<UserId, VoiceParticipantWire>(participants.map((row) => [row.userId, row]))
 	const gone = current.filter((row) => !next.has(row.userId)).map((row) => row.userId)
-	if (gone.length > 0) {
-		yield* db.run(
+	yield* byIdBatch(gone, (ids) =>
+		db.run(
 			SQLite.deleteFrom(schema.voiceParticipantsTable).where(($) => [
 				$.channelId.eq(channelId),
-				$.userId.in_(...gone),
+				$.userId.in_(...ids),
 			]),
-		)
-	}
+		),
+	)
 	const before = new Map(current.map((row) => [row.userId, row]))
 	const changed = participants.filter((row) => {
 		const was = before.get(row.userId)

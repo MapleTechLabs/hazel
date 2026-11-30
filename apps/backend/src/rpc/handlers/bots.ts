@@ -33,6 +33,7 @@ import { Effect, Option } from "effect"
 import { Hex } from "effect/encoding"
 import { generateTransactionId } from "../../lib/create-transactionId"
 import { currentObject } from "../../lib/current-object"
+import { byIdBatch } from "../../lib/sql-limits"
 import { BotPolicy } from "../../policies/bot-policy"
 import { Directory } from "../../services/directory"
 import {
@@ -324,14 +325,19 @@ export const BotRpcLive = BotRpcs.toLayer(
 					// Installed here = the bot user is an active member (`membership_index`).
 					const installed = new Set<string>()
 					if (organizationId !== undefined && publicBots.length > 0) {
-						const rows = yield* directory.db.run(
-							SQLite.from(schema.membershipIndexTable)
-								.select("userId")
-								.where(($) => [
-									$.organizationId.eq(organizationId),
-									$.deletedAt.isNull(),
-									$.userId.in_(...publicBots.map((bot) => bot.userId)),
-								]),
+						// Every public bot in the marketplace: past 90, one statement could not bind them.
+						const rows = yield* byIdBatch(
+							publicBots.map((bot) => bot.userId),
+							(ids) =>
+								directory.db.run(
+									SQLite.from(schema.membershipIndexTable)
+										.select("userId")
+										.where(($) => [
+											$.organizationId.eq(organizationId),
+											$.deletedAt.isNull(),
+											$.userId.in_(...ids),
+										]),
+								),
 						)
 						for (const row of rows) installed.add(row.userId)
 					}
@@ -370,17 +376,15 @@ export const BotRpcLive = BotRpcs.toLayer(
 							.select("botId")
 							.where(($) => [$.organizationId.eq(resolved.value)]),
 					)
-					const bots =
-						installations.length === 0
-							? []
-							: yield* db.run(
-									SQLite.from(schema.botsTable)
-										.select()
-										.where(($) => [
-											$.id.in_(...installations.map((row) => row.botId)),
-											$.deletedAt.isNull(),
-										]),
-								)
+					const bots = yield* byIdBatch(
+						installations.map((row) => row.botId),
+						(ids) =>
+							db.run(
+								SQLite.from(schema.botsTable)
+									.select()
+									.where(($) => [$.id.in_(...ids), $.deletedAt.isNull()]),
+							),
+					)
 					return new BotListResponse({ data: bots })
 				}).pipe(withRemapDbErrors("Bot", "select")),
 

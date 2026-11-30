@@ -25,4 +25,4 @@ export const isActive = <P>($: {
 }) => $.eventCount.gt(0).or($.sessionCount.gt(0)).or($.signedIn.eq(true))
 
 /** Rows per multi-row insert of a table with `columns` columns. */
-export const rowsPerInsert = (columns: number) => Math.max(1, Math.floor(100 / columns))
+export { rowsPerInsert } from "../../../lib/sql-limits"

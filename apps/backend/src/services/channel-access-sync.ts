@@ -7,7 +7,11 @@
  */
 import { Database, SQLite, schema } from "@hazel/db"
 import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
-import { Context, Effect, Layer } from "effect"
+import { Array, Context, Effect, Layer } from "effect"
+import { ID_BATCH, rowsPerInsert } from "../lib/sql-limits"
+
+/** A `channel_access` row binds 3 parameters, and the upsert's `set` 2 more. */
+const ROW_BATCH = rowsPerInsert(3, 2)
 
 export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncService>()(
 	"ChannelAccessSyncService",
@@ -15,45 +19,49 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 		make: Effect.gen(function* () {
 			const db = yield* Database.Database
 
+			/** Upserts the rows, in statements that fit the parameter limit. */
+			const upsertRows = Effect.fn("ChannelAccessSyncService.upsertRows")(function* (
+				organizationId: OrganizationId,
+				rows: ReadonlyArray<{ readonly userId: UserId; readonly channelId: ChannelId }>,
+			) {
+				const updatedAt = new Date()
+				for (const batch of Array.chunksOf(rows, ROW_BATCH)) {
+					yield* db.run(
+						SQLite.insertInto(schema.channelAccessTable)
+							.values(batch.map((row) => ({ ...row, organizationId })))
+							.onConflictDoUpdate({
+								target: ["userId", "channelId"],
+								set: { organizationId, updatedAt },
+							}),
+					)
+				}
+			})
+
 			const upsertChannelUsers = Effect.fn("ChannelAccessSyncService.upsertChannelUsers")(function* (
 				channelId: ChannelId,
 				organizationId: OrganizationId,
 				userIds: readonly UserId[],
 			) {
-				const dedupedUserIds = [...new Set(userIds)].sort()
-				if (dedupedUserIds.length === 0) {
+				const desired = new Set(userIds)
+				const current = yield* db.run(
+					SQLite.from(schema.channelAccessTable)
+						.select("userId")
+						.where(($) => [$.channelId.eq(channelId)]),
+				)
+				yield* upsertRows(
+					organizationId,
+					[...desired].sort().map((userId) => ({ userId, channelId })),
+				)
+				// Stale rows are found here, not by a `NOT IN` of every id, to stay under the limit.
+				const stale = current.map((row) => row.userId).filter((userId) => !desired.has(userId))
+				for (const ids of Array.chunksOf(stale, ID_BATCH)) {
 					yield* db.run(
 						SQLite.deleteFrom(schema.channelAccessTable).where(($) => [
 							$.channelId.eq(channelId),
+							$.userId.in_(...ids),
 						]),
 					)
-					return
 				}
-
-				yield* db.run(
-					SQLite.insertInto(schema.channelAccessTable)
-						.values(
-							dedupedUserIds.map((userId) => ({
-								userId,
-								channelId,
-								organizationId,
-							})),
-						)
-						.onConflictDoUpdate({
-							target: ["userId", "channelId"],
-							set: {
-								organizationId,
-								updatedAt: new Date(),
-							},
-						}),
-				)
-
-				yield* db.run(
-					SQLite.deleteFrom(schema.channelAccessTable).where(($) => [
-						$.channelId.eq(channelId),
-						$.userId.notIn(...dedupedUserIds),
-					]),
-				)
 			})
 
 			const removeChannel = Effect.fn("ChannelAccessSyncService.removeChannel")(function* (
@@ -230,43 +238,28 @@ export class ChannelAccessSyncService extends Context.Service<ChannelAccessSyncS
 						)
 						.map((channel) => channel.id)
 
-					const desiredChannelIds = [...new Set([...baseChannelIds, ...threadChannelIds])].sort()
-
-					if (desiredChannelIds.length === 0) {
+					const desired = new Set<ChannelId>([...baseChannelIds, ...threadChannelIds])
+					const current = yield* db.run(
+						SQLite.from(schema.channelAccessTable)
+							.select("channelId")
+							.where(($) => [$.userId.eq(userId), $.organizationId.eq(organizationId)]),
+					)
+					yield* upsertRows(
+						organizationId,
+						[...desired].sort().map((channelId) => ({ userId, channelId })),
+					)
+					const stale = current
+						.map((row) => row.channelId)
+						.filter((channelId) => !desired.has(channelId))
+					for (const ids of Array.chunksOf(stale, ID_BATCH)) {
 						yield* db.run(
 							SQLite.deleteFrom(schema.channelAccessTable).where(($) => [
 								$.userId.eq(userId),
 								$.organizationId.eq(organizationId),
+								$.channelId.in_(...ids),
 							]),
 						)
-						return
 					}
-
-					yield* db.run(
-						SQLite.insertInto(schema.channelAccessTable)
-							.values(
-								desiredChannelIds.map((channelId) => ({
-									userId,
-									channelId,
-									organizationId,
-								})),
-							)
-							.onConflictDoUpdate({
-								target: ["userId", "channelId"],
-								set: {
-									organizationId,
-									updatedAt: new Date(),
-								},
-							}),
-					)
-
-					yield* db.run(
-						SQLite.deleteFrom(schema.channelAccessTable).where(($) => [
-							$.userId.eq(userId),
-							$.organizationId.eq(organizationId),
-							$.channelId.notIn(...desiredChannelIds),
-						]),
-					)
 				},
 			)
 

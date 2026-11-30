@@ -13,6 +13,7 @@ import {
 	DirectoryWireEffects,
 	fromBotWire,
 } from "../directory-wire"
+import { inBatches, rowsPerInsert } from "../../../lib/sql-limits"
 import { enqueueEffect } from "../effects/registry"
 import { publishChannelAccess, syncMemberAccess } from "./channel-access"
 import { projectUsers, removeUserProjection } from "./projections"
@@ -31,10 +32,11 @@ export const upsertBotProjection = Effect.fn("OrgObject.upsertBotProjection")(fu
 	)
 	if (payload.commands !== null) {
 		yield* db.run(SQLite.deleteFrom(schema.botCommandsTable).where(($) => [$.botId.eq(payload.bot.id)]))
-		if (payload.commands.length > 0) {
-			yield* db.run(
+		// 9 columns a row: a bot with a dozen commands would not fit one statement.
+		yield* inBatches(payload.commands, rowsPerInsert(9), (batch) =>
+			db.run(
 				SQLite.insertInto(schema.botCommandsTable).values(
-					payload.commands.map((command) => ({
+					batch.map((command) => ({
 						...command,
 						// The wire's optional nulls are the stored shape (`BotCommandArgument`).
 						arguments: command.arguments as schema.BotCommandArgument[] | null,
@@ -42,8 +44,8 @@ export const upsertBotProjection = Effect.fn("OrgObject.upsertBotProjection")(fu
 						updatedAt: new Date(command.updatedAt),
 					})),
 				),
-			)
-		}
+			),
+		)
 	}
 	// A deleted bot leaves every channel's `channel_bots`.
 	if (row.deletedAt !== null) yield* publishAllChannels

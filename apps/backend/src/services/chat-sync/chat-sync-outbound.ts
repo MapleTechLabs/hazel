@@ -24,6 +24,7 @@ import { SqlClient } from "effect/sql/SqlClient"
 import type { MessageEventHook } from "../../worker/objects/channel/message-events"
 import { enqueueEffect, type EffectReceivers } from "../../worker/objects/effects/registry"
 import { orgTarget } from "../../worker/objects/kinds"
+import { byIdBatch } from "../../lib/sql-limits"
 import { Directory } from "../directory"
 import {
 	claimReceipt,
@@ -176,10 +177,12 @@ const displayNames = (userIds: ReadonlyArray<UserId>) =>
 		if (userIds.length === 0)
 			return new Map<UserId, { name: string; avatarUrl: string | null; externalId: string }>()
 		const directory = yield* Directory
-		const rows = yield* directory.db.run(
-			SQLite.from(schema.usersTable)
-				.select("id", "externalId", "firstName", "lastName", "avatarUrl")
-				.where(($) => [$.id.in_(...new Set(userIds))]),
+		const rows = yield* byIdBatch([...new Set(userIds)], (ids) =>
+			directory.db.run(
+				SQLite.from(schema.usersTable)
+					.select("id", "externalId", "firstName", "lastName", "avatarUrl")
+					.where(($) => [$.id.in_(...ids)]),
+			),
 		)
 		return new Map(
 			rows.map((row) => [

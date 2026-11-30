@@ -9,6 +9,7 @@ import { withRemapDbErrors } from "@hazel/domain"
 import { NotificationResponse, NotificationRpcs } from "@hazel/domain/rpc"
 import { DateTime, Effect } from "effect"
 import { generateTransactionId } from "../../lib/create-transactionId"
+import { byIdBatch } from "../../lib/sql-limits"
 import { NotificationPolicy } from "../../policies/notification-policy"
 
 const toDate = (value: Date | DateTime.Utc | null | undefined) =>
@@ -72,17 +73,17 @@ export const NotificationRpcLive = NotificationRpcs.toLayer(
 					.transaction(
 						Effect.gen(function* () {
 							yield* notificationPolicy.canMarkAllAsRead
-							const deleted =
-								messageIds.length === 0
-									? []
-									: yield* db.run(
-											SQLite.deleteFrom(schema.notificationsTable)
-												.where(($) => [
-													$.resourceId.in_(...messageIds),
-													$.resourceType.eq("message"),
-												])
-												.returning("id"),
-										)
+							// The payload is uncapped: deleted in batches the statement limit allows.
+							const deleted = yield* byIdBatch(messageIds, (ids) =>
+								db.run(
+									SQLite.deleteFrom(schema.notificationsTable)
+										.where(($) => [
+											$.resourceId.in_(...ids),
+											$.resourceType.eq("message"),
+										])
+										.returning("id"),
+								),
+							)
 							const txid = yield* generateTransactionId()
 							return { deletedCount: deleted.length, transactionId: txid }
 						}),
