@@ -226,6 +226,26 @@ export const MenuGroups = Schema.Array(
 )
 export type MenuGroups = typeof MenuGroups.Type
 
+/**
+ * One thing a row lets the user do (`p5-row-actions`), declared once; each platform picks the
+ * gesture. `primary` actions show at rest on touch and on hover or focus with a pointer, as icon
+ * buttons at the row's end; every action is in the row's menu (long press on touch, right click
+ * with a pointer). `edge` also puts it under a swipe from that edge on touch (the first action on an
+ * edge runs on a full swipe); a pointer host ignores `edge`. `shortcut` is a key hint in the menu
+ * (pointer hosts only). A `destructive` action draws in danger ink.
+ */
+export const RowAction = Schema.Struct({
+	id: Schema.String,
+	label: Schema.String,
+	icon: Schema.optional(IconName),
+	primary: Schema.optional(Schema.Boolean),
+	edge: Schema.optional(Schema.Literals(["leading", "trailing"])),
+	destructive: Schema.optional(Schema.Boolean),
+	disabled: Schema.optional(Schema.Boolean),
+	shortcut: Schema.optional(Schema.String),
+})
+export type RowAction = typeof RowAction.Type
+
 export const SelectOption = Schema.Struct({
 	value: Schema.String,
 	label: Schema.String,

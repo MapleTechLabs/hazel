@@ -119,8 +119,13 @@ export type BadgeSeverity = (typeof badgeSeverities)[number]
 
 // C1: the sets the doc names for layout, content and chat tags (values fixed in phase 1).
 
-export const stackAxes = ["vertical", "horizontal"] as const
+/** `reflow`: a row at the regular size class, a stretched column on compact (a header's title and actions). */
+export const stackAxes = ["vertical", "horizontal", "reflow"] as const
 export type StackAxis = (typeof stackAxes)[number]
+
+/** A scroll area's direction. */
+export const scrollAxes = ["vertical", "horizontal"] as const
+export type ScrollAxis = (typeof scrollAxes)[number]
 
 /**
  * `tight` is a sidebar's section group (`gap-y-0.5`, `stack-tight`); phase 4: `none` sets a title on
@@ -275,6 +280,14 @@ export type IconTileSize = (typeof iconTileSizes)[number]
  */
 export const sheetStyles = ["panel", "card"] as const
 export type SheetStyle = (typeof sheetStyles)[number]
+
+/**
+ * How tall a sheet stands on a phone (`p5-sheet-detents`): `fit` its content, `medium` half the
+ * screen (draggable to `large`), `large` the whole height under the status bar. A dialog or a side
+ * panel at the regular size class ignores it.
+ */
+export const sheetDetents = ["fit", "medium", "large"] as const
+export type SheetDetent = (typeof sheetDetents)[number]
 
 /** A dialog's width (the kit's modal sizes): `regular` 28rem, `large` 32rem, `fullscreen` the window. */
 export const dialogSizes = ["regular", "large", "fullscreen"] as const

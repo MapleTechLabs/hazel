@@ -2066,6 +2066,8 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column)),
                 Layer(when: When(options: ["axis": "vertical"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column)),
                 Layer(when: When(options: ["axis": "horizontal"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row)),
+                Layer(when: When(options: ["axis": "reflow"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column)),
+                Layer(when: When(options: ["axis": "reflow"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(layout: .row, align: .center)),
                 Layer(when: When(options: ["density": "tight"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 2, rowGap: 2)),
                 Layer(when: When(options: ["density": "snug"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 6, rowGap: 6)),
                 Layer(when: When(options: ["density": "compact"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(gap: 8, rowGap: 8)),
@@ -2081,9 +2083,11 @@ public enum HazelTheme {
                 Layer(when: When(options: ["inset": "bar"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 16, paddingY: 12)),
                 Layer(when: When(options: [:], flags: ["wrap"], states: [], sizeClass: nil), part: nil, style: Style(wrap: true)),
                 Layer(when: When(options: [:], flags: ["regularOnly"], states: [], sizeClass: nil), part: nil, style: Style(hidden: true)),
+                Layer(when: When(options: [:], flags: ["compactOnly"], states: [], sizeClass: .regular), part: nil, style: Style(hidden: true)),
                 Layer(when: When(options: [:], flags: ["pinned"], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.bg, paddingTop: 16, paddingBottom: 8)),
                 Layer(when: When(options: ["axis": "vertical"], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .column)),
                 Layer(when: When(options: ["axis": "horizontal"], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .row)),
+                Layer(when: When(options: ["axis": "reflow"], flags: ["regularOnly"], states: [], sizeClass: .regular), part: nil, style: Style(layout: .row, align: .center)),
             ]
         )
 

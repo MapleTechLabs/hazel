@@ -34,6 +34,8 @@ export type BadgeSeverity = typeof BadgeSeverity.Type
 
 export const StackAxis = Schema.Literals(Sets.stackAxes)
 export type StackAxis = typeof StackAxis.Type
+export const ScrollAxis = Schema.Literals(Sets.scrollAxes)
+export type ScrollAxis = typeof ScrollAxis.Type
 
 export const StackDensity = Schema.Literals(Sets.stackDensities)
 export type StackDensity = typeof StackDensity.Type
@@ -224,6 +226,17 @@ export type PopoverWidth = typeof PopoverWidth.Type
 
 export const SheetStyle = Schema.Literals(Sets.sheetStyles)
 export type SheetStyle = typeof SheetStyle.Type
+
+export const SheetDetent = Schema.Literals(Sets.sheetDetents)
+export type SheetDetent = typeof SheetDetent.Type
+
+/**
+ * The return key of a field's keyboard and what it does (`p5-submit-label`): `send` and `search`
+ * submit, `next` moves to the next field, `done` closes the keyboard (and submits a lone field).
+ * Hardware keyboards ignore the label; Enter submits as before.
+ */
+export const SubmitLabel = Schema.Literals(["default", "send", "search", "go", "next", "done"])
+export type SubmitLabel = typeof SubmitLabel.Type
 
 export const DialogSize = Schema.Literals(Sets.dialogSizes)
 export type DialogSize = typeof DialogSize.Type
