@@ -72,6 +72,7 @@ const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boole
 	// The App Store updates the app.
 	CheckForUpdate: () => Effect.void,
 	InstallUpdate: () => Effect.void,
+	JoinVoice: () => notYet("Voice calling"),
 })
 
 /** The app's theme and sounds, kept by the shell across launches (`./theme`, `./sounds`). */

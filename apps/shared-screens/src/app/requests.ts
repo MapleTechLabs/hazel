@@ -7,7 +7,7 @@
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Theme } from "@hazel/domain/models"
-import { OrganizationId, UserId } from "@hazel/schema"
+import { ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { Context, Effect, Layer, Match, Schema } from "effect"
 import { Overrides } from "../lib/keybindings/keymap"
 import { Navigator } from "./navigator"
@@ -105,6 +105,11 @@ const fields = {
 	RefreshCurrentUser: { toast: Schema.optionalKey(AppToast) },
 	CheckForUpdate: {},
 	InstallUpdate: {},
+	/**
+	 * Join `channelId`'s voice call; a host without voice says so. `name` is what the host calls the
+	 * call while it runs: the channel's title as its header shows it.
+	 */
+	JoinVoice: { channelId: ChannelId, name: Schema.String },
 } as const
 
 /** Every request, as the host receives it. */
@@ -192,6 +197,11 @@ export class InstallUpdate extends Command.Service<InstallUpdate>()("hazel/app/I
 	success: Component.Noop,
 }) {}
 
+export class JoinVoice extends Command.Service<JoinVoice>()("hazel/app/JoinVoice", {
+	args: fields.JoinVoice,
+	success: Component.Noop,
+}) {}
+
 /**
  * The same requests from inside a Command body, for feedback that must outlive the component that
  * ran it (a modal that closed before its write answered still toasts).
@@ -230,6 +240,7 @@ export const appRequestsLayer = (send: (request: AppRequest) => void) => {
 		RefreshCurrentUser.toLayer(Effect.succeed(to(AppRequest.RefreshCurrentUser))),
 		CheckForUpdate.toLayer(Effect.succeed(to(() => AppRequest.CheckForUpdate()))),
 		InstallUpdate.toLayer(Effect.succeed(to(() => AppRequest.InstallUpdate()))),
+		JoinVoice.toLayer(Effect.succeed(to(AppRequest.JoinVoice))),
 		Layer.succeed(AppRequests, { send: (request) => Effect.sync(() => send(request)) }),
 	)
 }

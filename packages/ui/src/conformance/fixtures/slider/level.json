@@ -1,0 +1,41 @@
+{
+	"about": "`level`: a live reading on the slider's scale, drawn in the track in place of the fill with the thumb as its mark (a mic's level against the level that opens it). Quiet below the value, the success ink once it reaches it.",
+	"root": {
+		"tag": "slider",
+		"props": {
+			"label": "Input sensitivity",
+			"value": 40,
+			"max": 100,
+			"step": 1,
+			"valueText": "40%",
+			"level": 25
+		},
+		"events": ["change"]
+	},
+	"frame": "sidebar",
+	"cases": [
+		{
+			"name": "passing",
+			"props": {
+				"level": 70
+			}
+		},
+		{
+			"name": "silent",
+			"props": {
+				"value": 0,
+				"valueText": "0%",
+				"level": 0
+			}
+		}
+	],
+	"pending": {
+		"ios": "S2"
+	},
+	"aria": [
+		{
+			"role": "slider",
+			"name": "Input sensitivity"
+		}
+	]
+}

@@ -60,6 +60,17 @@ export const Customer = Schema.Struct({
 })
 export type Customer = typeof Customer.Type
 
+/** Someone in a channel's voice call (`voice_participants`), with their name and face. */
+export const Occupant = Schema.Struct({
+	channelId: ChannelId,
+	userId: UserId,
+	firstName: Schema.String,
+	lastName: Schema.String,
+	avatarUrl: Schema.NullOr(Schema.String),
+	joinedAtMs: Schema.Finite,
+})
+export type Occupant = typeof Occupant.Type
+
 export const Synced = Schema.Struct({ channelId: ChannelId, provider: Schema.Literals(["slack", "discord"]) })
 export type Synced = typeof Synced.Type
 
@@ -298,12 +309,16 @@ export const inheritedLevelOf = (
 const RECENT_THREAD_MS = 7 * 24 * 60 * 60 * 1000
 const HOUR_MS = 60 * 60 * 1000
 
-/** Listed threads: recent (by the hour), unread, or the one the route shows (`threadsByParentOf`). */
+/**
+ * Listed threads: recent (by the hour), unread, in a voice call (`inCall`, so its call shows), or the
+ * one the route shows (`threadsByParentOf`).
+ */
 export const listedThreads = (
 	threads: ReadonlyArray<Thread>,
 	activeChannelId: ChannelId | null,
 	nowMs: number,
 	unread: ReadonlySet<string>,
+	inCall: ReadonlySet<string> = new Set(),
 ): ReadonlyMap<string, ReadonlyArray<Thread>> => {
 	const cutoffMs = Math.floor(nowMs / HOUR_MS) * HOUR_MS - RECENT_THREAD_MS
 	const result = new Map<string, Array<Thread>>()
@@ -312,6 +327,7 @@ export const listedThreads = (
 			thread.id === activeChannelId ||
 			thread.notificationCount > 0 ||
 			unread.has(thread.id) ||
+			inCall.has(thread.id) ||
 			thread.createdAtMs >= cutoffMs
 		if (!isListed) continue
 		const siblings = result.get(thread.parentChannelId)
@@ -356,3 +372,49 @@ export const presenceOf = (status: string | null | undefined): "online" | "away"
 /** `MAX_DISCOVERABLE`, and the membership count under which Discover shows. */
 export const MAX_DISCOVERABLE = 5
 export const DISCOVER_BELOW = 3
+
+/** Faces a call's row draws before it counts the rest. */
+export const MAX_CALL_FACES = 3
+
+/** A voice call as the sidebar lists it under its channel: who is in it. */
+export interface CallRow {
+	/** The user first, then in the order they joined. */
+	readonly occupants: ReadonlyArray<Occupant>
+	/** The user is in it: nothing to join. */
+	readonly includesSelf: boolean
+	/** Who is in it, by first name ("You" for the user). */
+	readonly title: string
+	/** Everyone's full name, for a hover and a screen reader. */
+	readonly description: string
+}
+
+const fullNameOf = (person: { readonly firstName: string; readonly lastName: string }) =>
+	`${person.firstName} ${person.lastName}`.trim()
+
+/** The call in each channel that has one, by channel. */
+export const callsOf = (occupants: ReadonlyArray<Occupant>, userId: UserId): ReadonlyMap<string, CallRow> => {
+	const byChannel = new Map<string, Array<Occupant>>()
+	const selfFirst = (occupant: Occupant) => (occupant.userId === userId ? 0 : 1)
+	for (const occupant of [...occupants].sort(
+		(a, b) =>
+			selfFirst(a) - selfFirst(b) || a.joinedAtMs - b.joinedAtMs || a.userId.localeCompare(b.userId),
+	)) {
+		byChannel.set(occupant.channelId, [...(byChannel.get(occupant.channelId) ?? []), occupant])
+	}
+	const result = new Map<string, CallRow>()
+	for (const [channelId, people] of byChannel) {
+		const names = people
+			.map((person) =>
+				person.userId === userId ? "You" : person.firstName || fullNameOf(person) || "Someone",
+			)
+			.join(", ")
+		const fullNames = people.map((person) => fullNameOf(person) || "Someone").join(", ")
+		result.set(channelId, {
+			occupants: people,
+			includesSelf: people.some((person) => person.userId === userId),
+			title: names,
+			description: `In the voice call: ${fullNames}`,
+		})
+	}
+	return result
+}

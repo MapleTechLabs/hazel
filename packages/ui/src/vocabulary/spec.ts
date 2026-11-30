@@ -154,7 +154,12 @@ export const tags = {
 		web: "A1",
 		ios: "S1",
 		content: "elements",
-		props: { columns: option(O.GridColumns, "auto"), density: option(O.StackDensity, "regular") },
+		props: {
+			columns: option(O.GridColumns, "auto"),
+			density: option(O.StackDensity, "regular"),
+			// The columns on the compact size class (`2`: a call's participant tiles on a phone).
+			compact: option(O.GridCompactColumns, "1"),
+		},
 	}),
 
 	// Collections
@@ -291,6 +296,8 @@ export const tags = {
 			corners: option(O.AvatarCorners, "auto"),
 			tint: option(O.AvatarTint, "none"),
 			placeholder: flag,
+			// Talking right now (a voice call): a ring around the avatar that takes no space.
+			speaking: flag,
 		},
 		events: { press: none },
 	}),
@@ -579,6 +586,14 @@ export const tags = {
 			circle: flag,
 			// A toggle that is on (`aria-pressed`): a `chip` draws filled (`filter-chip`).
 			selected: flag,
+			// It is a toggle whatever its variant, so it says it is off too (`aria-pressed="false"`): a
+			// call's mute. Without it only a `chip`, or a button that is `selected`, says anything.
+			toggle: flag,
+			// A quiet action that ends or removes something (a `ghost` hang up): danger ink. On a `toggle`
+			// it says the on state is a loss (a muted mic).
+			destructive: flag,
+			// Where focus lands when the dialog or sheet it is in opens, in place of the first stop.
+			autoFocus: flag,
 			disabled: flag,
 			loading: flag,
 			// A filter chip's trailing remove mark (phase 4), raising `remove`.
@@ -780,6 +795,11 @@ export const tags = {
 			step: count,
 			valueText: text,
 			disabled: flag,
+			// A live reading on the slider's own scale, drawn in the track in place of the fill, with the
+			// thumb as its mark (a mic's level against the level that opens it): quiet below `value`, in
+			// the success ink once it reaches it. A value, not a `count`: a count drops 0 from the wire,
+			// and a silent mic must empty the track.
+			level: value(Schema.Finite),
 		},
 		events: { change: Schema.Struct({ value: Schema.Finite }) },
 	}),
@@ -884,6 +904,9 @@ export const tags = {
 			// Phase 4: `hover` opens after a delay over the anchor (a hover card) and asks to close on
 			// leave through `dismiss`; the renderer owns the delay.
 			trigger: option(O.PopoverTrigger, "press"),
+			// `regular`: one width (20rem, less on a narrow screen) whatever the panel's lines say; they
+			// wrap inside it (a call's audio settings, whose hints change with each choice).
+			width: option(O.PopoverWidth, "auto"),
 		},
 		slots: ["anchor"],
 		events: { dismiss: none },

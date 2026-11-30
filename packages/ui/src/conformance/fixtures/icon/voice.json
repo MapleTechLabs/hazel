@@ -1,0 +1,27 @@
+{
+	"about": "A voice call's glyphs: the mic and headphones with their off states, hanging up, and the signal's three levels.",
+	"root": {
+		"tag": "icon",
+		"props": {
+			"name": "microphone"
+		}
+	},
+	"frame": "inline",
+	"axes": [
+		{
+			"prop": "name",
+			"values": [
+				"microphone-off",
+				"headphones",
+				"headphones-off",
+				"phone-down",
+				"signal",
+				"signal-medium",
+				"signal-low"
+			]
+		}
+	],
+	"pending": {
+		"ios": "S1"
+	}
+}

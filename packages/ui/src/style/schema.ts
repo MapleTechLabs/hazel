@@ -329,6 +329,10 @@ export type ListAnchor = (typeof listAnchors)[number]
 export const gridColumns = ["auto", "2", "3", "4", "aside"] as const
 export type GridColumns = (typeof gridColumns)[number]
 
+/** A grid's columns on the compact size class, where `columns` does not apply. */
+export const gridCompactColumns = ["1", "2"] as const
+export type GridCompactColumns = (typeof gridCompactColumns)[number]
+
 /** `cards` is the kit's choice box; `segmented` the segmented control; `swatches` a colour picker. */
 export const choiceStyles = ["list", "cards", "segmented", "chips", "swatches"] as const
 export type ChoiceStyle = (typeof choiceStyles)[number]

@@ -122,6 +122,8 @@ export const primitive = definePrimitive("avatar", ({ document, tag, outer }) =>
 				presence.hidden = text === undefined || text === "none"
 			} else if (prop === "corners" || prop === "tint") {
 				option(node, prop, text === "auto" || text === "none" ? undefined : value)
+			} else if (prop === "speaking") {
+				flag(node, "speaking", value)
 			} else if (prop === "placeholder") {
 				placeholder = value === true
 				flag(node, "placeholder", value)

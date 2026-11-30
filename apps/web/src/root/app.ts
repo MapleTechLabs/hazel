@@ -57,7 +57,10 @@ import {
 	phoneSheet,
 	sectionContent,
 } from "./sections"
-import { sectionLayoutOf } from "../shell/sections"
+import { dockSidebarOf, sectionLayoutOf } from "../shell/sections"
+import { VoiceCall } from "../voice/VoiceCall"
+import { VOICE_SLOT_EMPTY, VoicePanel } from "../voice/VoicePanel"
+import { VoiceStage } from "../voice/VoiceStage"
 import { subscriptions as subscriptionsOf } from "./subscriptions"
 import { AppRoute } from "./routes"
 import { authOf, OrgState, Session } from "./state"
@@ -164,7 +167,15 @@ const sectionPage = (h: H, model: AppModel, data: ShellData) => {
 	return layout === null ? routed : sectionContent(h, model, layout, routed)
 }
 
-/** The command palette, over the frame. */
+/**
+ * Whether the sidebar's panel holds the call. Without one (a phone, or a wide screen whose sidebar
+ * is collapsed or absent) the call's one-row bar is drawn instead: in a phone's column
+ * (`phoneShell`), or floating over the page's corner.
+ */
+const hasSidebarPanel = (model: AppModel) =>
+	!model.isMobile && !model.isSidebarCollapsed && dockSidebarOf(model.route) !== null
+
+/** The command palette and the call's own surfaces, over the frame. */
 const children = (h: H, model: AppModel, data: ShellData) => {
 	const { route } = model
 	const keys = keysOf(model)
@@ -190,6 +201,17 @@ const children = (h: H, model: AppModel, data: ShellData) => {
 						PickedStatus: ({ status }) => AppMessage.PickedPaletteStatus({ status }),
 					},
 				}),
+		// The call view, opened from the panel, the bar, or by joining the same call again.
+		VoiceStage(h, { key: "voice-stage", props: {} }),
+		// A wide screen with no sidebar on it: the call's bar floats over the page's corner instead.
+		model.isMobile || hasSidebarPanel(model)
+			? null
+			: h.div
+					.key("voice-bar")
+					.class(
+						`fixed bottom-4 left-20 z-40 w-88 rounded-xl border border-border bg-overlay shadow-lg ${VOICE_SLOT_EMPTY}`,
+					)
+					.children(VoicePanel(h, { key: "voice-bar", props: { layout: "bar" } })),
 	]
 }
 
@@ -243,10 +265,24 @@ const railInputsOf = (model: AppModel, data: ShellData): RailInputs => ({
 })
 
 /** `$orgSlug/layout.tsx` + `AppSidebar` + `SidebarInset` (`shell/app-shell.ts`). */
-const orgShell = (h: H, model: AppModel, data: ShellData) => {
-	const rail = railInputsOf(model, data)
-	if (model.isMobile) return phoneShell(h, model, data, rail)
-	return h.div
+const orgShell = (h: H, model: AppModel, data: ShellData) =>
+	// The voice call around the shell (`voice/VoiceCall.ts`). It draws nothing itself; kept at the
+	// shell's root it outlives every route, and its panel, bar and call view read it from below.
+	VoiceCall(h, {
+		key: "voice",
+		props: {
+			orgSlug: data.orgSlug,
+			soundEnabled: model.soundSettings.enabled,
+			soundVolume: model.soundSettings.volume,
+		},
+		view: () => {
+			const rail = railInputsOf(model, data)
+			return model.isMobile ? phoneShell(h, model, data, rail) : wideShell(h, model, data, rail)
+		},
+	})
+
+const wideShell = (h: H, model: AppModel, data: ShellData, rail: RailInputs) =>
+	h.div
 		.attr("id", "app")
 		.attrs(paintAttrs(data))
 		.children(
@@ -268,7 +304,6 @@ const orgShell = (h: H, model: AppModel, data: ShellData) => {
 			modal(h, model),
 			...children(h, model, data),
 		)
-}
 
 /**
  * A phone's shell: one screen-high column with an optional top bar, the page (which scrolls inside
@@ -288,6 +323,11 @@ const phoneShell = (h: H, model: AppModel, data: ShellData, rail: RailInputs) =>
 					h,
 					chrome.hasTabBar ? "min-h-0" : "min-h-0 pb-[env(safe-area-inset-bottom)]",
 				).children(
+					// The call, wherever the phone is: one row over the page, under the status bar.
+					h.div
+						.key("voice-bar")
+						.class(`shrink-0 px-3 pt-2 ${VOICE_SLOT_EMPTY}`)
+						.children(VoicePanel(h, { key: "voice-bar", props: { layout: "bar" } })),
 					chrome.topBar === null ? null : topBar(h, chrome.topBar, AppMessage.PressedMobileMenu()),
 					// Pages that fill the screen (`h-full`) scroll inside themselves; the rest scroll here.
 					h.div

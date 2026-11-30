@@ -279,6 +279,8 @@ const orgSyncTables: ReadonlyArray<(affected: Affected) => Spec> = [
 	// The AI panel: the owner's threads and items, and those they shared with the org; members only.
 	byOwnerOrShared(schema.assistantThreadsTable),
 	byOwnerOrShared(schema.assistantItemsTable),
+	// Who is in each channel's voice call: the org's members who see the channel.
+	byChannel(schema.voiceParticipantsTable, "channelId", false),
 	// Data exports and their progress: owners and admins only (`../org/exports.ts`).
 	(affected) => ({
 		table: schema.organizationExportsTable,

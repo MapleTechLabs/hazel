@@ -974,8 +974,17 @@ public enum HazelTheme {
                 Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 8, paddingY: 5, minHeight: 32, text: .caption)),
                 Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: .regular), part: "icon", style: Style(size: 12)),
                 Layer(when: When(options: ["size": "toolbar"], flags: [], states: [], sizeClass: .regular), part: "trailingIcon", style: Style(size: 12)),
-                Layer(when: When(options: [:], flags: ["iconOnly"], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 0, paddingY: 0)),
+                Layer(when: When(options: [:], flags: ["iconOnly"], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 0, paddingY: 0, shrink: false)),
                 Layer(when: When(options: [:], flags: ["circle"], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 9999)),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["toggle"], states: [.selected], sizeClass: nil), part: nil, style: Style(background: Colors.secondary)),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["toggle"], states: [.selected], sizeClass: nil), part: "icon", style: Style(color: Colors.fg)),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.dangerSubtleFg)),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.dangerSubtleFg)),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.selected], sizeClass: nil), part: nil, style: Style(background: Colors.dangerTint)),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.selected], sizeClass: nil), part: "icon", style: Style(color: Colors.dangerSubtleFg)),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.dangerTint), unless: [.selected]),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.hover], sizeClass: nil), part: "icon", style: Style(color: Colors.dangerSubtleFg), unless: [.selected]),
+                Layer(when: When(options: ["variant": "ghost"], flags: ["destructive"], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.dangerTint), unless: [.selected]),
                 Layer(when: When(options: ["variant": "chip"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 14, paddingY: 0, gap: 6, minHeight: 32, text: .label)),
                 Layer(when: When(options: ["variant": "chip"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 14, paddingY: 0, minHeight: 28, text: .label)),
                 Layer(when: When(options: ["variant": "filter"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 0, paddingStart: 10, gap: 4, text: .label)),
@@ -1484,7 +1493,7 @@ public enum HazelTheme {
 
         public static let grid = Recipe(
             primitive: "grid",
-            defaults: ["columns": "auto", "density": "regular"],
+            defaults: ["columns": "auto", "compact": "1", "density": "regular"],
             inert: [],
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(fill: true)),
@@ -2024,6 +2033,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "value", style: Style(color: Colors.mutedFg, text: .label, strong: true, numeric: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "track", style: Style(background: Colors.secondary, baseRadius: 9999, minHeight: 6, fill: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "fill", style: Style(background: Colors.primary, baseRadius: 9999)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "level", style: Style(background: Colors.mutedFg, baseRadius: 9999)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thumb", style: Style(background: Colors.toggleThumb, borderColor: Colors.thumbEdge, borderWidth: 1, baseRadius: 9999, size: 20, shadow: "sm")),
                 Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
             ]

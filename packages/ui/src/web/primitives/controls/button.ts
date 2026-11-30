@@ -3,7 +3,9 @@
  * structure `tokens.css` and the parity gallery (`gallery/hazel.ts`) style. `iconOnly` drops the label
  * part and names the button with `aria-label`; `loading` keeps it focusable but swallows presses, and
  * draws a spinner as its icon: in the icon's place, or with no icon over the label, which keeps its room.
- * `selected` is a toggle's on state (`aria-pressed`); a `chip` is always a toggle, so it says `false` too.
+ * `selected` is a toggle's on state (`aria-pressed`); a `chip` or a `toggle` is always one, so it says
+ * `false` too. `destructive` is the danger ink of a quiet action; `autoFocus` marks where a dialog's
+ * focus lands when it opens.
  * `removable` adds a trailing remove mark: a press on it, or Delete or Backspace, raises `remove`.
  * `detail` is a quieter run before the label; `trailingIcon` follows the label.
  */
@@ -42,6 +44,7 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 	// The `icon` part while loading (the recipe sizes and inks it as the icon), built on first use.
 	let busy: HTMLElement | undefined
 	let chip = false
+	let toggle = false
 	let selected = false
 
 	const iconOf = (name: string) => {
@@ -79,7 +82,7 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 		else node.removeAttribute("aria-label")
 	}
 	const pressed = () => {
-		if (chip || selected) node.setAttribute("aria-pressed", selected ? "true" : "false")
+		if (chip || toggle || selected) node.setAttribute("aria-pressed", selected ? "true" : "false")
 		else node.removeAttribute("aria-pressed")
 	}
 	// A loading button stays in the tab order (React Aria's pending) but presses do nothing.
@@ -128,6 +131,15 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 			selected = value === true
 			flag(node, "selected", value)
 			pressed()
+		} else if (name === "toggle") {
+			toggle = value === true
+			flag(node, "toggle", value)
+			pressed()
+		} else if (name === "destructive") {
+			flag(node, "destructive", value)
+		} else if (name === "autoFocus") {
+			// Read by the modal it is in when that opens (`overlays/modal.ts`).
+			flag(node, "autofocus", value)
 		} else if (name === "removable") {
 			removable = value === true
 			flag(node, "removable", value)

@@ -75,6 +75,19 @@ ${WITH_ACTIONS}:is(:hover, :focus-within) ${CONTROL} > [data-hz-part="title"] { 
 	${WITH_ACTIONS}:dir(rtl) ${CONTROL} > [data-hz-part="badge"] { translate: var(--hz-space-9) 0; }
 	${WITH_ACTIONS} ${CONTROL} > [data-hz-part="title"] { padding-inline-end: var(--hz-space-9); }
 }
+/* What a row keeps in \`trailing\` (a call's faces) makes the same room, the same way. Without
+   hover the actions always show, so the room is always made. */
+${I}:not(${LARGE}) ${SLOT("trailing")} { transition: translate var(--hz-duration-fast) var(--hz-ease-out); }
+${I}:is(:hover, :focus-within):not(${LARGE}):has(${SLOT("actions")} > *) ${SLOT("trailing")} {
+	translate: calc(-1 * var(--hz-space-6)) 0;
+}
+${I}:is(:hover, :focus-within):not(${LARGE}):has(${SLOT("actions")} > *):dir(rtl) ${SLOT("trailing")} {
+	translate: var(--hz-space-6) 0;
+}
+@media (hover: none) {
+	${I}:not(${LARGE}):has(${SLOT("actions")} > *) ${SLOT("trailing")} { translate: calc(-1 * var(--hz-space-6)) 0; }
+	${I}:not(${LARGE}):has(${SLOT("actions")} > *):dir(rtl) ${SLOT("trailing")} { translate: var(--hz-space-6) 0; }
+}
 ${I}:has(${SLOT("actions")} :focus-visible) ${CONTROL} { background-color: var(--hz-color-wash); }
 `
 
@@ -229,7 +242,12 @@ const css = `
 [data-hz="item"][data-subtitled] > [data-hz-part="control"] > [data-hz-part="badge"] { grid-area: badge; }
 [data-hz="item"][data-subtitled] > [data-hz-part="control"] > [data-hz-part="shortcut"] { grid-area: shortcut; }
 [data-hz="item"][data-subtitled] > [data-hz-part="control"] > [data-hz-part="content"] > [data-hz-slot="trailing"] { grid-area: trailing; }
-[data-hz="item"][data-nested] > [data-hz-part="control"] { margin-inline-start: calc(var(--hz-space-6) + var(--hz-space-0_5)); }
+/* Indented, and narrower by as much: at the row's own width it would run past the list's end, and
+   what sits at its end (a count, a call's faces) with it. */
+[data-hz="item"][data-nested] > [data-hz-part="control"] {
+	margin-inline-start: calc(var(--hz-space-6) + var(--hz-space-0_5));
+	width: calc(100% - var(--hz-space-6) - var(--hz-space-0_5));
+}
 /* A thread's 32px rows sit 2px apart: the touch target goes under its neighbours (the section isolates
    it), so it takes the room around the row, never another row's edge or the row's own actions. */
 ${hitArea(`${I}:is([data-nested="middle"], [data-nested="last"]) ${CONTROL}`, { positioned: true, behind: true })}

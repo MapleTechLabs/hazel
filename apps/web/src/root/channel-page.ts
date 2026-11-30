@@ -17,6 +17,7 @@ import { clientData } from "~/db/client"
 // The list's HTML renders draw through this web extension.
 import "../chat/html-render-extension"
 import { liveConnection } from "../chat/live-state"
+import { voicePresenceWeb } from "../voice/presence"
 import { channelPageHostWeb } from "./channel-page-host"
 import { composerWebLayer } from "./composer"
 import { filesHostLayer } from "./files-host"
@@ -31,6 +32,8 @@ const layer = Layer.mergeAll(
 	filesHostLayer,
 	ClipboardWeb,
 	navigatorWeb,
+	// The header marks the call the user is in (`voice/VoiceCall.ts` reports it).
+	voicePresenceWeb,
 	Layer.succeed(ClientData, clientData),
 	Layer.succeed(LiveConnection, liveConnection),
 )

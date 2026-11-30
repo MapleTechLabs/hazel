@@ -32,6 +32,7 @@ import {
 	UserGroupRpcs,
 	UserPresenceStatusRpcs,
 	UserRpcs,
+	VoiceRpcs,
 } from "@hazel/domain/rpc"
 import { Context, Effect, Layer } from "effect"
 import { Headers } from "effect/http"
@@ -60,7 +61,7 @@ export const AllRpcs = MessageRpcs.merge(
 	ConnectShareRpcs,
 	InvitationRpcs,
 	OrganizationExportRpcs,
-).merge(ChatSyncRpcs, CustomerRpcs, CustomerChatRpcs, PushDeviceRpcs, AssistantRpcs, UserGroupRpcs)
+).merge(ChatSyncRpcs, CustomerRpcs, CustomerChatRpcs, PushDeviceRpcs, AssistantRpcs, UserGroupRpcs, VoiceRpcs)
 
 const makeClient = RpcClient.make(AllRpcs, { flatten: true })
 

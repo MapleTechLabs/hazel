@@ -3,20 +3,23 @@
 /**
  * The chat sidebar (`web/src/shell/channels-sidebar/`) as one shared `hazel` screen over
  * `@hazel/client-data`: goto rows, favorites, the default and user sections, discover, customers and
- * DMs, threads under their channel, each row's and section's menu, and (with `chrome`) the org
- * switcher. Navigation goes to the host; each menu choice runs its own write
+ * DMs, threads under their channel, a channel's voice call under it, each row's and section's menu,
+ * and (with `chrome`) the org switcher. Navigation goes to the host; each menu choice runs its own write
  * (`actions.ts`), modal or toast through the app's requests.
  */
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
 import { ChannelId, ChannelSectionId, OrganizationId, UserId } from "@hazel/schema"
 import { type Content, Hazel } from "@hazel/ui/vocabulary/index"
-import { Clock, Effect, Layer, Match, Schema, Stream } from "effect"
-import { AppToast, Navigate, OpenCommandPalette, OpenModal, ShowToast } from "../app/requests"
+import { Clock, Effect, Layer, Match, Option, Schema, Stream } from "effect"
+import { AppToast, JoinVoice, Navigate, OpenCommandPalette, OpenModal, ShowToast } from "../app/requests"
 import { AppRoute, hrefOf } from "../app/route"
+import { VoicePresence } from "../app/voice"
 import { SwitchOrganization } from "../shell/Chrome"
 import { type MenuOutcome, rowOutcome, sectionOutcome, WriteSidebar } from "./actions"
 import {
+	type CallRow,
+	callsOf,
 	channelMenu,
 	Customer,
 	Discoverable,
@@ -29,7 +32,9 @@ import {
 	isDmType,
 	isMutedNow,
 	listedThreads,
+	MAX_CALL_FACES,
 	MAX_DISCOVERABLE,
+	Occupant,
 	Org,
 	Person,
 	Presence,
@@ -73,11 +78,15 @@ export const SidebarMessage = UiSchema.TaggedEnum({
 	UpdatedScopeSettings: { settings: Schema.Array(ScopeSetting) },
 	UpdatedCustomers: { customers: Schema.Array(Customer) },
 	UpdatedSynced: { synced: Schema.Array(Synced) },
+	UpdatedVoice: { occupants: Schema.Array(Occupant) },
+	UpdatedOwnCall: { channelId: Schema.NullOr(ChannelId) },
 	UpdatedDiscover: { channels: Schema.Array(Discoverable), memberCount: Schema.Finite },
 	UpdatedChrome: { orgs: Schema.Array(Org) },
 	Ticked: { nowMs: Schema.Finite },
 	ChangedRoute: { activeChannelId: Schema.NullOr(ChannelId), membersActive: Schema.Boolean },
 	PressedRow: { id: ChannelId },
+	/** A call row's "Join": the channel's call. */
+	PressedJoinCall: { id: ChannelId, name: Schema.String },
 	PressedMembers: {},
 	PressedBrowse: {},
 	ToggledSection: { key: Schema.String, collapsed: Schema.Boolean },
@@ -151,6 +160,13 @@ export const Model = Schema.Struct({
 	scopeSettings: Schema.Array(ScopeSetting),
 	customers: Schema.Array(Customer),
 	synced: Schema.Array(Synced),
+	/** Who is in a voice call, in any of the org's channels the user sees. */
+	voice: Schema.Array(Occupant),
+	/**
+	 * The channel whose call this page is in (the host's `VoicePresence`), not who the server lists:
+	 * an entry a reload left behind for a few seconds must not hide "Join".
+	 */
+	ownCallChannelId: Schema.NullOr(ChannelId),
 	discover: Schema.Array(Discoverable),
 	memberCount: Schema.Finite,
 	orgs: Schema.Array(Org),
@@ -177,6 +193,8 @@ export const initModel = (props: ChannelSidebarProps): Model => ({
 	scopeSettings: [],
 	customers: [],
 	synced: [],
+	voice: [],
+	ownCallChannelId: null,
 	discover: [],
 	memberCount: 0,
 	orgs: [],
@@ -237,6 +255,8 @@ export const ChannelSidebar = Hazel.component({
 		UpdatedScopeSettings: ($, { settings }) => $.evolve({ scopeSettings: () => settings }),
 		UpdatedCustomers: ($, { customers }) => $.evolve({ customers: () => customers }),
 		UpdatedSynced: ($, { synced }) => $.evolve({ synced: () => synced }),
+		UpdatedVoice: ($, { occupants }) => $.evolve({ voice: () => occupants }),
+		UpdatedOwnCall: ($, { channelId }) => $.evolve({ ownCallChannelId: () => channelId }),
 		UpdatedDiscover: ($, { channels, memberCount }) =>
 			$.evolve({ discover: () => channels, memberCount: () => memberCount }),
 		UpdatedChrome: ($, { orgs }) => $.evolve({ orgs: () => orgs }),
@@ -247,6 +267,12 @@ export const ChannelSidebar = Hazel.component({
 		PressedRow: ($, { id }) =>
 			$.evolve({ activeChannelId: () => id, membersActive: () => false }).run(
 				RequestNavigation.make({ to: NavTarget.Channel({ channelId: id }) }),
+			),
+		PressedJoinCall: ($, { id, name }) =>
+			$.run(
+				JoinVoice.make({ channelId: id, name }).pipe(
+					Command.map(() => SidebarMessage.CompletedRequest()),
+				),
 			),
 		PressedMembers: ($) =>
 			$.evolve({ activeChannelId: () => null, membersActive: () => true }).run(
@@ -370,6 +396,26 @@ export const ChannelSidebar = Hazel.component({
 				"synced",
 				Q.syncedStream((synced) => SidebarMessage.UpdatedSynced({ synced })),
 			),
+			Subscription.make("voice", [org], ([o]) =>
+				Q.voiceStream(o, (occupants) => SidebarMessage.UpdatedVoice({ occupants })),
+			),
+			// A host without calls provides no `VoicePresence`: then this page is in no call.
+			Subscription.make("ownCall", [], () =>
+				Stream.unwrap(
+					Effect.map(
+						Effect.serviceOption(VoicePresence),
+						Option.match({
+							onNone: () => Stream.empty,
+							onSome: (presence) =>
+								presence.call.pipe(
+									Stream.map((call) =>
+										SidebarMessage.UpdatedOwnCall({ channelId: call?.channelId ?? null }),
+									),
+								),
+						}),
+					),
+				),
+			),
 			// Today's two queries in one: the joined count and the open public channels.
 			Subscription.make("discover", [org, user], ([o, u]) =>
 				Q.discoverStream(o, u, (channels, memberCount) =>
@@ -413,7 +459,15 @@ export const ChannelSidebar = Hazel.component({
 		)
 		const customerOf = new Map(model.customers.map((row) => [row.channelId as string, row]))
 		const syncedOf = new Map(model.synced.map((row) => [row.channelId as string, row.provider]))
-		const threadsOf = listedThreads(model.threads, model.activeChannelId, now, unreadIds)
+		const callsIn = callsOf(model.voice, h.props.userId)
+		// A thread with a call in it is listed, however old, so the call shows.
+		const threadsOf = listedThreads(
+			model.threads,
+			model.activeChannelId,
+			now,
+			unreadIds,
+			new Set(callsIn.keys()),
+		)
 		const presenceOfUser = new Map(model.presence.map((row) => [row.userId as string, row]))
 		const canDelete = canManageChannels(model.role)
 		const hrefOf = (id: ChannelId) => `/${orgSlug}/chat/${id}`
@@ -444,21 +498,94 @@ export const ChannelSidebar = Hazel.component({
 		const countOf = (entry: Entry) =>
 			model.unreadCounts[entry.id] ?? (isDmType(entry.type) ? 0 : entry.notificationCount)
 
+		const faceOf = (person: Occupant) => {
+			const name = `${person.firstName} ${person.lastName}`.trim()
+			return h.avatar
+				.key(person.userId)
+				.name(name)
+				.initials(initialsOf(name))
+				.src(person.avatarUrl ?? undefined)
+				.size("xxsmall")
+		}
+
+		/**
+		 * A channel's voice call, under its row as a thread is: a quiet live mark, who is in it, their
+		 * faces. It opens the channel like the row above it; "Join" (on hover, where the app can
+		 * call) enters the call.
+		 */
+		const callRow = (
+			channel: { readonly id: ChannelId; readonly name: string },
+			call: CallRow,
+			nesting: "middle" | "last",
+		) => {
+			const selected = model.activeChannelId === channel.id
+			// A phone opens the channel and joins from there; its hosts do not call yet.
+			// "Join" unless this page is in this very call: the server's list may still hold the user
+			// for a moment after a reload, and that must not leave them unable to get back in.
+			const canJoin = !h.props.chrome && model.ownCallChannelId !== channel.id
+			return h.tooltip
+				.key(`call:${channel.id}`)
+				.label(call.description)
+				.children(
+					h.item
+						// It says it is a call in its own name, not only in its icon and tooltip, so a screen
+						// reader hears it whether or not there is a "Join" for the tooltip to sit on.
+						.title(`${call.title} · in a call`)
+						.leading(h.icon.name("volume").tint("green"))
+						.nested(nesting)
+						.trailing(
+							h.avatarStack
+								.overflow(Math.max(0, call.occupants.length - MAX_CALL_FACES))
+								.children(...call.occupants.slice(0, MAX_CALL_FACES).map(faceOf)),
+						)
+						.actions(
+							canJoin
+								? h.button
+										.icon("phone")
+										.iconOnly()
+										.variant("ghost")
+										.size("xsmall")
+										.label("Join call")
+										.on(
+											"press",
+											SidebarMessage.PressedJoinCall({
+												id: channel.id,
+												name: channel.name,
+											}),
+										)
+								: null,
+						)
+						.href(selected ? undefined : hrefOf(channel.id))
+						.on("press", SidebarMessage.PressedRow({ id: channel.id })),
+				)
+		}
+
+		/** The channel's call, if it has one, above `following` nested rows (its threads). */
+		const callRows = (channel: { readonly id: ChannelId; readonly name: string }, following: number) => {
+			const call = callsIn.get(channel.id)
+			return call === undefined ? [] : [callRow(channel, call, following === 0 ? "last" : "middle")]
+		}
+
 		const threadRows = (parent: Entry, scopeMuted: boolean) => {
 			const threads = threadsOf.get(parent.id) ?? []
 			return threads.map((thread, index) => {
 				const count = model.unreadCounts[thread.id] ?? thread.notificationCount
 				const isUnread = !scopeMuted && unreadIds.has(thread.id)
 				const selected = model.activeChannelId === thread.id
-				return h.item
-					.key(`thread:${thread.id}`)
-					.title(thread.name)
-					.nested(index === threads.length - 1 ? "last" : "middle")
-					.badge(count)
-					.emphasized(count > 0 || isUnread)
-					.selected(selected)
-					.href(selected ? undefined : hrefOf(thread.id))
-					.on("press", SidebarMessage.PressedRow({ id: thread.id }))
+				return (
+					h.item
+						.key(`thread:${thread.id}`)
+						// A call in it is said in its name too: the mark below is hidden from screen readers.
+						.title(callsIn.has(thread.id) ? `${thread.name} · in a call` : thread.name)
+						.nested(index === threads.length - 1 ? "last" : "middle")
+						// A thread nests no further: a call in it is a mark on its row.
+						.trailing(callsIn.has(thread.id) ? h.icon.name("volume").tint("green") : null)
+						.badge(count)
+						.emphasized(count > 0 || isUnread)
+						.selected(selected)
+						.href(selected ? undefined : hrefOf(thread.id))
+						.on("press", SidebarMessage.PressedRow({ id: thread.id }))
+				)
 			})
 		}
 
@@ -515,9 +642,11 @@ export const ChannelSidebar = Hazel.component({
 				.muted((ownMuted || scopeMuted) && !emphasized)
 				.href(selected ? undefined : hrefOf(entry.id))
 				.on("press", SidebarMessage.PressedRow({ id: entry.id }))
+			const threads = threadRows(entry, scopeMuted)
 			return [
 				withMenu(`${keyPrefix}:${entry.id}`, entry.id, menu, row),
-				...threadRows(entry, scopeMuted),
+				...callRows(entry, threads.length),
+				...threads,
 			]
 		}
 
@@ -558,7 +687,10 @@ export const ChannelSidebar = Hazel.component({
 					presence?.statusEmoji ? h.text.role("caption").children(presence.statusEmoji) : null,
 				)
 				.on("press", SidebarMessage.PressedRow({ id: entry.id }))
-			return [withMenu(`${keyPrefix}:${entry.id}`, entry.id, menu, row)]
+			return [
+				withMenu(`${keyPrefix}:${entry.id}`, entry.id, menu, row),
+				...callRows({ id: entry.id, name: title }, 0),
+			]
 		}
 
 		const isCollapsed = (key: string) => model.collapsed.includes(key)

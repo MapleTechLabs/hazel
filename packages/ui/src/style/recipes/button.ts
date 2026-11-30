@@ -4,11 +4,12 @@ import type { ButtonSize, ButtonVariant } from "../schema.ts"
 /**
  * `button` (`apps/web/src/core/components/ui/button.styles.ts`): intent `plain` is `ghost`;
  * sizes `lg`, `md`, `sm`, `xs` are `large`, `regular`, `small`, `xsmall`; `sq-*` are those with
- * `iconOnly`; `isCircle` is `circle`.
+ * `iconOnly`; `isCircle` is `circle`. A `ghost` `toggle` that is `selected` keeps the pressed fill;
+ * a `ghost` that is `destructive` is drawn in danger ink (a call's hang up, its muted mic).
  */
 export const button = defineRecipe<
 	{ readonly variant: ButtonVariant; readonly size: ButtonSize },
-	"iconOnly" | "circle",
+	"iconOnly" | "circle" | "toggle" | "destructive",
 	"icon" | "detail" | "label" | "trailingIcon" | "remove" | "shortcut"
 >({
 	primitive: "button",
@@ -312,8 +313,43 @@ export const button = defineRecipe<
 			},
 		},
 	},
-	flags: { iconOnly: { root: { paddingX: "0", paddingY: "0" } }, circle: { root: { radius: "full" } } },
+	flags: {
+		// Square at its size: a row that runs out of room squeezes its text, never this.
+		iconOnly: { root: { paddingX: "0", paddingY: "0", shrink: false } },
+		circle: { root: { radius: "full" } },
+		// Both only change a `ghost` (the compounds below).
+		toggle: {},
+		destructive: {},
+	},
 	compounds: [
+		// A ghost toggle that is on (a call's mute and deafen) keeps the pressed fill, so on reads at a
+		// glance without its glyph.
+		{
+			when: { variant: "ghost", toggle: true },
+			style: {
+				states: { selected: { root: { background: "secondary" }, parts: { icon: { color: "fg" } } } },
+			},
+		},
+		// A quiet destructive action (hang up): danger ink on a danger tint under the pointer. On a
+		// toggle the tint stays while it is on (a muted mic).
+		{
+			when: { variant: "ghost", destructive: true },
+			style: {
+				root: { color: "danger-subtle-fg" },
+				parts: { icon: { color: "danger-subtle-fg" } },
+				states: {
+					selected: {
+						root: { background: "danger-tint" },
+						parts: { icon: { color: "danger-subtle-fg" } },
+					},
+					hover: {
+						root: { background: "danger-tint" },
+						parts: { icon: { color: "danger-subtle-fg" } },
+					},
+					pressed: { root: { background: "danger-tint" } },
+				},
+			},
+		},
 		// A chip has one size (`h-8 sm:h-7 px-3.5 text-sm`), so it overrides every `size`.
 		{
 			when: { variant: "chip" },

@@ -652,6 +652,55 @@ describe("ChannelObject messages", () => {
 			}),
 		))
 
+	it("voice.join: a LiveKit token for the channel's room, for viewers only", () =>
+		run(
+			Effect.gen(function* () {
+				const world = yield* makeWorld
+				const channel = yield* world.channel("public")
+				const join = (as: UserId) =>
+					call(channel.object, channel.id, "voice.join", { channelId: channel.id }, as)
+
+				const credentials = ok(yield* join(world.alice))
+				expect(credentials.url).toBe("wss://livekit.test")
+				expect(credentials.roomName).toBe(`hazel-${channel.id}`)
+
+				// Signed with the api secret, as LiveKit verifies it, and scoped to the room.
+				const [header, body, signature] = credentials.token.split(".")
+				const key = yield* Effect.promise(() =>
+					crypto.subtle.importKey(
+						"raw",
+						new TextEncoder().encode("lk-secret"),
+						{ name: "HMAC", hash: "SHA-256" },
+						false,
+						["verify"],
+					),
+				)
+				const verified = yield* Effect.promise(() =>
+					crypto.subtle.verify(
+						"HMAC",
+						key,
+						Buffer.from(signature, "base64url"),
+						new TextEncoder().encode(`${header}.${body}`),
+					),
+				)
+				expect(verified).toBe(true)
+				const claims = JSON.parse(Buffer.from(body, "base64url").toString())
+				expect(claims).toMatchObject({
+					iss: "lk-key",
+					sub: world.alice,
+					video: {
+						room: `hazel-${channel.id}`,
+						roomJoin: true,
+						canPublish: true,
+						canPublishSources: ["microphone"],
+					},
+				})
+				expect(claims.exp).toBeGreaterThan(claims.nbf)
+
+				expect(unauthorized(yield* join(world.outsider))).toBe(true)
+			}),
+		))
+
 	it("typing indicators expire on the alarm", () =>
 		run(
 			Effect.gen(function* () {

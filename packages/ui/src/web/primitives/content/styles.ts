@@ -56,6 +56,21 @@ const css = `
 }
 /* "Unassigned" (\`placeholder\`): a dashed ring around a 12px user glyph. */
 [data-hz=avatar][data-placeholder] { border-style: dashed; }
+/* \`speaking\`: a ring off the avatar's edge that takes no space. It comes in at once and leaves
+   slowly after a short hold, so the gaps between words do not make it flicker. */
+[data-hz=avatar] {
+	outline: 2px solid transparent;
+	outline-offset: 2px;
+	transition: outline-color var(--hz-duration-slow) ease-out var(--hz-duration-fast);
+}
+[data-hz=avatar][data-speaking] {
+	outline-color: var(--hz-color-success);
+	transition: outline-color var(--hz-duration-fast) ease-out;
+}
+/* Reduced motion: no fade, the hold stays (it is what stops the flicker). */
+@media (prefers-reduced-motion: reduce) {
+	[data-hz=avatar], [data-hz=avatar][data-speaking] { transition-duration: 0s; }
+}
 [data-hz=avatar][data-placeholder] > [data-hz-part=initials] { width: var(--hz-space-3); height: var(--hz-space-3); }
 /* The dot's edge, and the hollow of an offline one, are cut from the surface under the avatar
    (\`--hz-cutout\`, below); the recipe's \`bg\` is the page's. */
@@ -240,6 +255,10 @@ const css = `
 	[data-hz=grid][data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	[data-hz=grid][data-columns="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 	[data-hz=grid][data-columns=aside] { grid-template-columns: minmax(0, 1fr); }
+}
+/* \`compact\` \`2\`: two columns below the regular size class, where \`columns\` does not apply. */
+@media (width < 40rem) {
+	[data-hz=grid][data-compact="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* \`aside\`: the main column and a 20rem side column from \`lg\`, the side column at its content's height. */
 @media (width >= 64rem) {

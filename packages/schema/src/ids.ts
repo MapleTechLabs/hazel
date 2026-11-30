@@ -132,6 +132,14 @@ export const TypingIndicatorId = Schema.String.check(Schema.isUUID())
 	})
 export type TypingIndicatorId = Schema.Schema.Type<typeof TypingIndicatorId>
 
+export const VoiceParticipantId = Schema.String.check(Schema.isUUID())
+	.pipe(Schema.brand("@HazelChat/VoiceParticipantId"))
+	.annotate({
+		description: "The ID of someone's place in a channel's voice call",
+		title: "Voice Participant ID",
+	})
+export type VoiceParticipantId = Schema.Schema.Type<typeof VoiceParticipantId>
+
 export const UserPresenceStatusId = Schema.String.check(Schema.isUUID())
 	.pipe(Schema.brand("@HazelChat/UserPresenceStatusId"))
 	.annotate({

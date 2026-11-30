@@ -1,0 +1,28 @@
+{
+	"about": "`destructive` on a `ghost`: a quiet action that ends something (a call's hang up) in danger ink; on a `toggle` that is `selected` the tint stays (a muted mic).",
+	"root": {
+		"tag": "button",
+		"props": {
+			"label": "Leave call",
+			"icon": "phone-down",
+			"variant": "ghost",
+			"iconOnly": true,
+			"destructive": true
+		}
+	},
+	"frame": "inline",
+	"cases": [
+		{
+			"name": "toggle-on",
+			"props": {
+				"label": "Unmute",
+				"icon": "microphone-off",
+				"toggle": true,
+				"selected": true
+			}
+		}
+	],
+	"pending": {
+		"ios": "S2"
+	}
+}

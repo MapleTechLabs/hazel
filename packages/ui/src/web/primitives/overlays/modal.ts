@@ -54,8 +54,12 @@ const createModal = (document: Document, tag: string, node: HTMLElement, setup: 
 		modal: true,
 		isolate: true,
 		layer: () => ({
-			// The first stop in the content (its actions come first), not the header's close button.
-			initialFocus: () => tabbables(content)[0] ?? null,
+			// The control the view marked (`button.autoFocus`), else the first stop in the content (its
+			// actions come first), not the header's close button.
+			initialFocus: () =>
+				content.querySelector<HTMLElement>("[data-autofocus]:not([disabled])") ??
+				tabbables(content)[0] ??
+				null,
 		}),
 		onDismiss: () => fire(primitive, "dismiss"),
 		beforeShow: () => showing.forEach((run) => run()),

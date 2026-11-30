@@ -1,7 +1,7 @@
 /**
  * Outbox delivery and receipt. `deliverOutboxRow` is every object's `deliver`: object targets get
- * a DO RPC `applyEffect`; directory, bot-gateway, ai, chat-sync, storage and push effects run right
- * here, in the sender.
+ * a DO RPC `applyEffect`; directory, bot-gateway, ai, chat-sync, storage, voice and push effects run
+ * right here, in the sender.
  * `applyReceivedEffect` is the receiving object's side: decode, run once per key, report.
  */
 import { Database } from "@hazel/db"
@@ -14,6 +14,7 @@ import type { Directory } from "../../../services/directory"
 import type { ObjectKind } from "../kinds"
 import { ObjectStubs } from "../protocol"
 import type { HtmlRenders } from "../../../services/html-renders"
+import type { LiveKitRooms } from "../../../services/livekit"
 import type { ThreadNamer } from "../../../services/thread-namer"
 import type { Decisions } from "../../../services/decisions"
 import { chatSyncDeliveryReceivers } from "../../../services/chat-sync/chat-sync-outbound"
@@ -32,6 +33,7 @@ import { channelCustomersSenderRefusal } from "../org/channel-customers"
 import { chatAuthorsSenderRefusal } from "../org/customer-chat"
 import { connectSenderRefusal } from "../org/connect"
 import { searchSenderRefusal } from "../org/message-search"
+import { voiceSenderRefusal } from "../org/voice"
 import { notificationCountSenderRefusal } from "../org/notification-count"
 import { customerNotificationSenderRefusal } from "../user/customer-notifications"
 import { orgReceivers, OrgEffects } from "./org-effects"
@@ -48,6 +50,7 @@ import { pushReceivers, PushEffects } from "../user/push"
 import { PushOwnershipUserEffects } from "../user/push-ownership"
 import { storageReceivers, StorageEffects } from "./storage-effects"
 import { userReceivers, UserEffects } from "./user-effects"
+import { voiceReceivers, VoiceEffects } from "./voice-effects"
 
 type Receiver<R> = (payload: any) => Effect.Effect<void, unknown, R>
 
@@ -84,6 +87,8 @@ const chatSyncSide = side<Database.Database | SqlClient | ChatSyncProviders | Di
 )
 
 const storageSide = side<Database.Database | HtmlRenders>(StorageEffects, storageReceivers)
+
+const voiceSide = side<Database.Database | LiveKitRooms | CurrentEffectSender>(VoiceEffects, voiceReceivers)
 
 const pushSide = side<Database.Database | ApnsClient | Directory | CurrentEffectSender>(
 	PushEffects,
@@ -126,6 +131,7 @@ const senderGuards: Partial<Record<ObjectKind, SenderGuard>> = {
 			),
 			Effect.filterOrElse(Option.isSome, () => channelCustomersSenderRefusal(kind, payload, sender)),
 			Effect.filterOrElse(Option.isSome, () => chatAuthorsSenderRefusal(kind, payload, sender)),
+			Effect.filterOrElse(Option.isSome, () => voiceSenderRefusal(kind, payload, sender)),
 		),
 }
 
@@ -180,6 +186,7 @@ export const deliverOutboxRow = (
 	| Decisions
 	| ChatSyncProviders
 	| HtmlRenders
+	| LiveKitRooms
 	| ApnsClient
 > =>
 	Effect.gen(function* () {
@@ -193,6 +200,7 @@ export const deliverOutboxRow = (
 		if (target.kind === "ai") return yield* runLocal(aiSide, row, sender)
 		if (target.kind === "chat-sync") return yield* runLocal(chatSyncSide, row, sender)
 		if (target.kind === "storage") return yield* runLocal(storageSide, row, sender)
+		if (target.kind === "voice") return yield* runLocal(voiceSide, row, sender)
 		if (target.kind === "push") return yield* runLocal(pushSide, row, sender)
 		const stubs = yield* ObjectStubs
 		const result = yield* stubs

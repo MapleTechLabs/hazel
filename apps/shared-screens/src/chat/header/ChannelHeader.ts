@@ -4,14 +4,16 @@
  * The channel header (today's `page/chat/header.ts`, `ChatHeader`): the channel's name, a thread's
  * parent, a DM's people and the partner's presence; the bell (`notifications.ts`), the pins
  * (`../pins/PinnedMessages.ts`), the linked customer's chip and card (`CustomerCard.ts`), "Unhide
- * conversation" on a hidden DM and "Follow thread" on a thread the user does not follow.
+ * conversation" on a hidden DM and "Follow thread" on a thread the user does not follow; and the
+ * voice call: a phone button that starts one, or "In call" with its people while the user is in it.
  */
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { ChannelId, ChannelMemberId, type MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Clock, Effect, Layer, Match, Option, Schema, Stream } from "effect"
-import { Navigate, ShowToast } from "../../app/requests"
+import { JoinVoice, Navigate, ShowToast } from "../../app/requests"
+import { VoiceCallGlance, VoicePresence } from "../../app/voice"
 import { isDmType } from "../../channel-sidebar/model"
 import { PinnedMessages, pinnedMessagesLayer } from "../pins/PinnedMessages"
 import { CustomerCard, CustomerGlance } from "./CustomerCard"
@@ -63,6 +65,9 @@ export const ChannelHeaderMessage = UiSchema.TaggedEnum({
 	PressedFollowThread: {},
 	SucceededFollowThread: {},
 	FailedFollowThread: {},
+	UpdatedVoice: { call: Schema.NullOr(VoiceCallGlance) },
+	PressedStartCall: {},
+	PressedOpenCall: {},
 })
 export type ChannelHeaderMessage = typeof ChannelHeaderMessage.Type
 
@@ -88,6 +93,8 @@ export const ChannelHeaderModel = Schema.Struct({
 	customer: Schema.NullOr(CustomerGlance),
 	ownerName: Schema.NullOr(Schema.String),
 	sync: SyncProvider,
+	/** The user's own voice call, wherever it is; null without one (or on a host without calls). */
+	voice: Schema.NullOr(VoiceCallGlance),
 })
 export type ChannelHeaderModel = typeof ChannelHeaderModel.Type
 
@@ -180,6 +187,34 @@ export class FollowThread extends Command.Service<FollowThread>()("hazel/chat/he
 	)
 }
 
+/** The header's title: the channel's name, or who a DM is with. Empty until the channel syncs. */
+const titleOf = (model: ChannelHeaderModel, userId: UserId): string => {
+	const { channel } = model
+	if (channel === null) return ""
+	return isDmType(channel.type) ? dmTitleOf(othersOf(model.members ?? [], userId)) : channel.name
+}
+
+/** What the phone button is called. */
+const START_CALL = "Start voice call"
+
+/**
+ * What the phone button says on hover. Starting a call while in another channel's leaves that one,
+ * so it says which.
+ */
+export const startCallHint = (elsewhere: VoiceCallGlance | null): string =>
+	elsewhere === null ? START_CALL : `${START_CALL}. You'll leave the call in ${elsewhere.name}.`
+
+/** The header's word for the call the user is in here: its state, then how many are in it. */
+export const liveCallLabel = (call: VoiceCallGlance): string =>
+	Match.value(call.phase).pipe(
+		// It names the call: on a phone this is the whole name of an icon-only button.
+		Match.when("Joining", () => "Connecting call…"),
+		Match.when("Reconnecting", () => "Reconnecting call…"),
+		// Alone there is nobody to count.
+		Match.when("Connected", () => (call.people > 1 ? `In call · ${call.people}` : "In call")),
+		Match.exhaustive,
+	)
+
 const toast = (intent: "success" | "error", title: string, description: string | null = null) =>
 	ShowToast.make({ toast: { intent, title, description } })
 
@@ -208,6 +243,7 @@ export const ChannelHeader = Hazel.component({
 		customer: null,
 		ownerName: null,
 		sync: "none" as const,
+		voice: null,
 	}),
 	update: {
 		UpdatedChannel: ($, { channel }) => $.evolve({ channel: () => channel }),
@@ -268,6 +304,14 @@ export const ChannelHeader = Hazel.component({
 				: $.model,
 		SucceededFollowThread: ($) => $.run(toast("success", "Following thread")),
 		FailedFollowThread: ($) => $.run(toast("error", "Couldn't follow the thread")),
+		UpdatedVoice: ($, { call }) => $.evolve({ voice: () => call }),
+		// The call the user is already in here: asking for it again shows its call view.
+		PressedOpenCall: ($) =>
+			$.model.voice === null || $.model.voice.channelId !== $.props.channelId
+				? $.model
+				: $.run(JoinVoice.make({ channelId: $.props.channelId, name: $.model.voice.name })),
+		PressedStartCall: ($) =>
+			$.run(JoinVoice.make({ channelId: $.props.channelId, name: titleOf($.model, $.props.userId) })),
 	},
 	subscriptions: ({ props, model }) => {
 		const partner =
@@ -315,6 +359,21 @@ export const ChannelHeader = Hazel.component({
 			Subscription.make("sync", [props.channelId], ([channelId]) =>
 				syncStream(channelId, (provider) => ChannelHeaderMessage.UpdatedSync({ provider })),
 			),
+			// A host without voice calls provides no `VoicePresence`: the header then never shows one.
+			Subscription.make("voice", [], () =>
+				Stream.unwrap(
+					Effect.map(
+						Effect.serviceOption(VoicePresence),
+						Option.match({
+							onNone: () => Stream.empty,
+							onSome: (presence) =>
+								presence.call.pipe(
+									Stream.map((call) => ChannelHeaderMessage.UpdatedVoice({ call })),
+								),
+						}),
+					),
+				),
+			),
 		]
 	},
 	view: (h, model) => {
@@ -327,7 +386,7 @@ export const ChannelHeader = Hazel.component({
 		const isDm = channel !== null && isDmType(channel.type)
 		const others = othersOf(members, props.userId)
 
-		const title = channel === null ? "" : isDm ? dmTitleOf(others) : channel.name
+		const title = titleOf(model, props.userId)
 		// HAZEL-GAP(p4-screen-leading, p4-screen-chat-header): today's title leads with the channel icon (with its customer
 		// and sync marks) or a DM partner's avatar and presence; a thread has its mark (`titleIcon`).
 		// A thread's parent leads its title on the one row, `# general › Thread` (the phone's back is it).
@@ -386,12 +445,38 @@ export const ChannelHeader = Hazel.component({
 						.size("small")
 						.on("press", ChannelHeaderMessage.PressedFollowThread())
 				: undefined
+		// In this channel's call the button says so and opens the call view; otherwise it starts one.
+		const live = model.voice !== null && model.voice.channelId === props.channelId ? model.voice : null
+		const voice =
+			live !== null
+				? h.button
+						.key("voice-live")
+						.label(liveCallLabel(live))
+						.icon("phone")
+						// A phone's bar has no room for the words: the filled button alone marks the call.
+						.iconOnly(props.isMobile)
+						.variant("secondary")
+						.size("small")
+						.on("press", ChannelHeaderMessage.PressedOpenCall())
+				: h.tooltip
+						.key("voice")
+						.label(startCallHint(model.voice))
+						.children(
+							h.button
+								.label(START_CALL)
+								.icon("phone")
+								.iconOnly()
+								.variant("ghost")
+								.size("small")
+								.on("press", ChannelHeaderMessage.PressedStartCall()),
+						)
 		const toolbar =
 			channel === null
 				? []
 				: !isMember
 					? [follow]
 					: [
+							voice,
 							unhide,
 							bell(current, channel.type),
 							PinnedMessages(h, { key: channel.id, props: { channelId: channel.id } }),

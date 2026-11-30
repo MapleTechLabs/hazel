@@ -1,0 +1,77 @@
+{
+	"about": "`compact` `2`: two columns below the regular size class (a call's participant tiles on a phone); from regular, `columns` decides.",
+	"root": {
+		"tag": "grid",
+		"props": {
+			"columns": "3",
+			"compact": "2",
+			"density": "cozy"
+		},
+		"children": [
+			{
+				"tag": "frame",
+				"props": {
+					"surface": "tile"
+				},
+				"children": [
+					{
+						"tag": "text",
+						"props": {
+							"strong": true
+						},
+						"children": ["Ada"]
+					}
+				]
+			},
+			{
+				"tag": "frame",
+				"props": {
+					"surface": "tile"
+				},
+				"children": [
+					{
+						"tag": "text",
+						"props": {
+							"strong": true
+						},
+						"children": ["Grace"]
+					}
+				]
+			},
+			{
+				"tag": "frame",
+				"props": {
+					"surface": "tile"
+				},
+				"children": [
+					{
+						"tag": "text",
+						"props": {
+							"strong": true
+						},
+						"children": ["Linus"]
+					}
+				]
+			},
+			{
+				"tag": "frame",
+				"props": {
+					"surface": "tile"
+				},
+				"children": [
+					{
+						"tag": "text",
+						"props": {
+							"strong": true
+						},
+						"children": ["Margaret"]
+					}
+				]
+			}
+		]
+	},
+	"frame": "screen",
+	"pending": {
+		"ios": "S1"
+	}
+}

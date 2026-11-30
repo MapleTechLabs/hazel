@@ -621,6 +621,8 @@ export const SOURCE_TABLES = {
 		// Unread state (`org-source.ts`); empty here, a page fixture seeds it (`pages/notifications-unreads.ts`).
 		"channel_activity",
 		"channel_read_state",
+		// Who is in each channel's voice call; empty here, a page fixture seeds it (`pages/sidebar-call.ts`).
+		"voice_participants",
 	],
 	channel: [
 		"messages",

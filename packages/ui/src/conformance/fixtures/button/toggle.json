@@ -1,0 +1,27 @@
+{
+	"about": "`toggle`: a button that is a toggle whatever its variant (a call's mute), so it says `aria-pressed` while off too; `selected` is on.",
+	"root": {
+		"tag": "button",
+		"props": {
+			"label": "Mute microphone",
+			"icon": "microphone",
+			"variant": "ghost",
+			"iconOnly": true,
+			"toggle": true
+		}
+	},
+	"frame": "inline",
+	"cases": [
+		{
+			"name": "on",
+			"props": {
+				"label": "Unmute microphone",
+				"icon": "microphone-off",
+				"selected": true
+			}
+		}
+	],
+	"pending": {
+		"ios": "S2"
+	}
+}

@@ -43,6 +43,7 @@ import {
 	ShellSectionSidebar,
 } from "./children"
 import { isDismissedNow } from "./hints"
+import { VOICE_SLOT_EMPTY, VoicePanel } from "../voice/VoicePanel"
 import { sidebarHeaderHeightClass } from "../platform/desktop"
 import { AppMessage } from "./message"
 import { type AppModel, keysOf } from "./logic"
@@ -156,6 +157,8 @@ const column = (
 		readonly waiting: boolean
 		/** The chat and customers cards sat in a full-width hole; settings' sits in the footer itself. */
 		readonly wrapAccount: boolean
+		/** The call's panel; not on a phone, whose shell draws the call's one-row bar instead. */
+		readonly showsVoice: boolean
 	},
 	body: Content,
 	data: ChromeData,
@@ -178,6 +181,15 @@ const column = (
 				.attr("data-slot", "sidebar-content")
 				.class("flex min-h-0 flex-1 flex-col overflow-auto overscroll-none mask-b-from-95%")
 				.children(body),
+			// The voice call's panel while one runs (`voice/VoicePanel.ts`), over the account card as the
+			// call's place in every sidebar; with no call it draws an empty stack and takes no room.
+			options.showsVoice
+				? h.div
+						.key("voice")
+						.attr("data-slot", "sidebar-voice")
+						.class(`shrink-0 px-4 pt-3 ${VOICE_SLOT_EMPTY}`)
+						.children(VoicePanel(h, { key: "voice-panel", props: { layout: "panel" } }))
+				: null,
 			h.div
 				.key("footer")
 				.attr("data-slot", "sidebar-footer")
@@ -203,6 +215,7 @@ const chatColumn = (h: H, model: AppModel, data: ChromeData, className?: string)
 			headerClass: "",
 			waiting: model.channelListLoaded !== channelListKeyOf(data),
 			wrapAccount: true,
+			showsVoice: !model.isMobile,
 		},
 		channelSidebar(h, model, data),
 		data,
@@ -221,7 +234,13 @@ const dockColumns = {
 	customers: (h, model, data) =>
 		column(
 			h,
-			{ header: sectionLabel(h, "Customers"), headerClass: "py-4 ", waiting: false, wrapAccount: true },
+			{
+				header: sectionLabel(h, "Customers"),
+				headerClass: "py-4 ",
+				waiting: false,
+				wrapAccount: true,
+				showsVoice: !model.isMobile,
+			},
 			customersSidebar(h, model, data, null),
 			data,
 		),
@@ -233,6 +252,7 @@ const dockColumns = {
 				headerClass: "",
 				waiting: false,
 				wrapAccount: false,
+				showsVoice: !model.isMobile,
 			},
 			sectionSidebarOf(h, model, "settings", data),
 			data,
@@ -240,7 +260,13 @@ const dockColumns = {
 	activity: (h, model, data) =>
 		column(
 			h,
-			{ header: sectionLabel(h, "Activity"), headerClass: "py-4 ", waiting: false, wrapAccount: false },
+			{
+				header: sectionLabel(h, "Activity"),
+				headerClass: "py-4 ",
+				waiting: false,
+				wrapAccount: false,
+				showsVoice: !model.isMobile,
+			},
 			sectionSidebarOf(h, model, "activity", data),
 			data,
 		),

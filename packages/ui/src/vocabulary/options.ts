@@ -129,6 +129,9 @@ export type ListAnchor = typeof ListAnchor.Type
 export const GridColumns = Schema.Literals(Sets.gridColumns)
 export type GridColumns = typeof GridColumns.Type
 
+export const GridCompactColumns = Schema.Literals(Sets.gridCompactColumns)
+export type GridCompactColumns = typeof GridCompactColumns.Type
+
 export const ChoiceStyle = Schema.Literals(Sets.choiceStyles)
 export type ChoiceStyle = typeof ChoiceStyle.Type
 
@@ -212,6 +215,13 @@ export type DateGranularity = typeof DateGranularity.Type
 export const PopoverTrigger = Schema.Literals(["press", "hover"])
 export type PopoverTrigger = typeof PopoverTrigger.Type
 
+/**
+ * How wide a popover's panel is: as wide as what it holds (`auto`), or one width whatever its lines
+ * say (`regular`: a panel of settings, which must not change size as its choices do).
+ */
+export const PopoverWidth = Schema.Literals(["auto", "regular"])
+export type PopoverWidth = typeof PopoverWidth.Type
+
 export const SheetStyle = Schema.Literals(Sets.sheetStyles)
 export type SheetStyle = typeof SheetStyle.Type
 
@@ -265,6 +275,8 @@ export const iconNames = [
 	"github",
 	"google",
 	"hashtag",
+	"headphones",
+	"headphones-off",
 	"heart",
 	"image",
 	"integration",
@@ -282,6 +294,8 @@ export const iconNames = [
 	"message-pen",
 	"message-user",
 	"messages",
+	"microphone",
+	"microphone-off",
 	"minus",
 	"moon",
 	"office",
@@ -291,6 +305,7 @@ export const iconNames = [
 	"pause",
 	"pen-sparkle",
 	"phone",
+	"phone-down",
 	"pin",
 	"play",
 	"plus",
@@ -307,6 +322,9 @@ export const iconNames = [
 	"share",
 	"shop",
 	"sidebar-right",
+	"signal",
+	"signal-low",
+	"signal-medium",
 	"slack",
 	"sparkles",
 	"star",
@@ -425,6 +443,14 @@ export const iconSources = {
 	"volume-mute": "IconVolumeMute",
 	warning: "IconWarning",
 	webhook: "IconWebhook",
+	headphones: "IconHeadphones",
+	"headphones-off": "IconHeadphonesSlash",
+	microphone: "IconMicrophone",
+	"microphone-off": "IconMicrophoneSlash",
+	"phone-down": "IconPhoneDown",
+	signal: "IconSignal",
+	"signal-low": "IconSignalLow",
+	"signal-medium": "IconSignalMedium",
 } as const satisfies { readonly [K in IconName]: string }
 
 /**

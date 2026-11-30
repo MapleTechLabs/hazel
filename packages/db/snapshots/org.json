@@ -1,5 +1,5 @@
 {
-	"migration": "0019_user_groups",
+	"migration": "0020_voice_participants",
 	"entities": [
 		{
 			"kind": "table",
@@ -256,6 +256,13 @@
 		{
 			"kind": "table",
 			"name": "users",
+			"primaryKey": {
+				"columns": ["id"]
+			}
+		},
+		{
+			"kind": "table",
+			"name": "voice_participants",
 			"primaryKey": {
 				"columns": ["id"]
 			}
@@ -3870,6 +3877,42 @@
 			"default": null
 		},
 		{
+			"kind": "column",
+			"table": "voice_participants",
+			"name": "id",
+			"position": 0,
+			"type": "text",
+			"notNull": true,
+			"default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+		},
+		{
+			"kind": "column",
+			"table": "voice_participants",
+			"name": "channelId",
+			"position": 1,
+			"type": "text",
+			"notNull": true,
+			"default": null
+		},
+		{
+			"kind": "column",
+			"table": "voice_participants",
+			"name": "userId",
+			"position": 2,
+			"type": "text",
+			"notNull": true,
+			"default": null
+		},
+		{
+			"kind": "column",
+			"table": "voice_participants",
+			"name": "joinedAt",
+			"position": 3,
+			"type": "text",
+			"notNull": true,
+			"default": null
+		},
+		{
 			"kind": "index",
 			"table": "assistant_followers",
 			"name": "assistant_followers_next_step_idx",
@@ -4596,6 +4639,13 @@
 			"name": "users_user_type_idx",
 			"unique": false,
 			"columns": ["\"userType\""]
+		},
+		{
+			"kind": "index",
+			"table": "voice_participants",
+			"name": "voice_participants_channel_user_unique",
+			"unique": true,
+			"columns": ["\"channelId\"", "\"userId\""]
 		}
 	],
 	"extraIndexes": [

@@ -211,6 +211,27 @@ describe("hz:slider", () => {
 		expect(part(node, "value").textContent).toBe("60%")
 	})
 
+	it("draws a live reading in the track, and marks it once it reaches the thumb", () => {
+		const { node, set } = mount("slider", { label: "Sensitivity", value: 40, level: 25 })
+		const reading = part(node, "level")
+		expect(reading.hidden).toBe(false)
+		expect(node.hasAttribute("data-metered")).toBe(true)
+		expect(node.style.getPropertyValue("--hz-slider-level")).toBe("25%")
+		expect(node.hasAttribute("data-passing")).toBe(false)
+		set("level", 70)
+		expect(node.hasAttribute("data-passing")).toBe(true)
+		// The thumb says the value, never the reading.
+		expect(part(node, "thumb").getAttribute("aria-valuenow")).toBe("40")
+		// Silence passes nothing, even with the thumb at the start.
+		set("value", 0)
+		set("level", 0)
+		expect(node.hasAttribute("data-passing")).toBe(false)
+		// Without a reading it is the plain slider again.
+		set("level", null)
+		expect(reading.hidden).toBe(true)
+		expect(node.hasAttribute("data-metered")).toBe(false)
+	})
+
 	it("steps with arrows, pages by ten, jumps with Home and End, within the range", () => {
 		const { node, fired } = mount("slider", { label: "Volume", value: 0.6, max: 1, step: 0.1 }, [
 			"change",

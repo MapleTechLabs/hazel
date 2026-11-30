@@ -91,6 +91,8 @@ export const orgTables = [
 	schema.assistantFollowersTable,
 	// Data exports and where each build stands (`worker/objects/org/exports.ts`).
 	schema.organizationExportsTable,
+	// Projection from each `ChannelObject`: who is in the channel's voice call.
+	schema.voiceParticipantsTable,
 ] as const
 
 /** `ChannelObject`, one per channel (threads too). */
@@ -103,6 +105,8 @@ export const channelTables = [
 	schema.chatSyncEventReceiptsTable,
 	schema.typingIndicatorsTable,
 	schema.messageAgentMarksTable,
+	// Not synced: who is in the channel's voice call (`worker/objects/channel/voice.ts`).
+	schema.voiceSessionsTable,
 	// Projections from the `OrgObject`.
 	schema.channelViewersTable,
 	schema.channelBotsTable,

@@ -38,6 +38,22 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
     `property.style`; `disclosure` `icon` and `tone`; `chart` `headings`, `baseline`, size `medium`. C3
     gains `mono`, `radiusTop`, `textAlign` `start` and `end`, text steps `headline`, `hero`, `stat`, and
     the `chart-*`, `severity-*` and `placeholder-edge` colours.
+11. Voice calls (2026-11-29, proposed with the web's call UI, `apps/web/src/voice`): `avatar`
+    `speaking` (a talking ring outside the box, the web renderer's); `button` `toggle` (it says
+    `aria-pressed` while off too, whatever its variant: a call's mute and deafen); `grid` `compact`
+    (`1`, `2`: its columns on the compact size class, a call's participant tiles on a phone); and the
+    icons `microphone`, `microphone-off`, `headphones`, `headphones-off`, `phone-down`, `signal`,
+    `signal-medium`, `signal-low`. Their fixtures wait on the iOS lanes (`pending`); the icons
+    are in HazelUI's resources. The call UI's polish pass adds to `button`: a `ghost` `toggle` that
+    is `selected` keeps the pressed fill; `destructive` draws a `ghost` in danger ink on a danger
+    tint (a quiet hang up; on a toggle, an on state that is a loss: a muted mic); `autoFocus` marks
+    where focus lands when the dialog or sheet it is in opens (the web's modal; iOS ignores it).
+    The speaking ring comes in at once and leaves after a hold, without a fade under Reduce Motion.
+    The call's input settings add `slider` `level` (a live reading on the slider's scale, drawn in
+    the track in place of the fill with the thumb as its mark: a mic's level against the level that
+    opens it; its fixture waits on S2) and `popover` `width` (`regular`: one width whatever its lines
+    say, for a panel of settings whose hints change with each choice), and a press `popover` taller
+    than the window now scrolls inside it (the web renderer's).
 
 | Contract      | Source of truth                                                                                                                                        |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

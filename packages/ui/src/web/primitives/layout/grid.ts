@@ -7,6 +7,6 @@ export const primitive = definePrimitive("grid", ({ document, outer, self }) => 
 	ensureStyles(document)
 	const node = outer("div")
 	return self(node, (name, value) => {
-		if (name === "columns" || name === "density") option(node, name, value)
+		if (name === "columns" || name === "density" || name === "compact") option(node, name, value)
 	})
 })

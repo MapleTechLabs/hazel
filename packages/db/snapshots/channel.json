@@ -1,5 +1,5 @@
 {
-	"migration": "0004_chat_sync_receipt_claims",
+	"migration": "0005_voice_participants",
 	"entities": [
 		{
 			"kind": "table",
@@ -69,6 +69,13 @@
 			"name": "typing_indicators",
 			"primaryKey": {
 				"columns": ["id"]
+			}
+		},
+		{
+			"kind": "table",
+			"name": "voice_sessions",
+			"primaryKey": {
+				"columns": ["userId"]
 			}
 		},
 		{
@@ -765,6 +772,42 @@
 			"default": null
 		},
 		{
+			"kind": "column",
+			"table": "voice_sessions",
+			"name": "userId",
+			"position": 0,
+			"type": "text",
+			"notNull": true,
+			"default": null
+		},
+		{
+			"kind": "column",
+			"table": "voice_sessions",
+			"name": "clientId",
+			"position": 1,
+			"type": "text",
+			"notNull": true,
+			"default": null
+		},
+		{
+			"kind": "column",
+			"table": "voice_sessions",
+			"name": "joinedAt",
+			"position": 2,
+			"type": "text",
+			"notNull": true,
+			"default": null
+		},
+		{
+			"kind": "column",
+			"table": "voice_sessions",
+			"name": "lastSeenAt",
+			"position": 3,
+			"type": "text",
+			"notNull": true,
+			"default": null
+		},
+		{
 			"kind": "index",
 			"table": "attachments",
 			"name": "attachments_channel_id_idx",
@@ -1022,6 +1065,13 @@
 			"name": "typing_indicators_timestamp_idx",
 			"unique": false,
 			"columns": ["\"lastTyped\""]
+		},
+		{
+			"kind": "index",
+			"table": "voice_sessions",
+			"name": "voice_sessions_last_seen_idx",
+			"unique": false,
+			"columns": ["\"lastSeenAt\""]
 		}
 	],
 	"extraIndexes": [

@@ -53,7 +53,16 @@ describe("ChannelSidebar", () => {
 	it.effect("subscribes to its queries, keyed by org and user", () =>
 		Effect.gen(function* () {
 			const s = yield* Story.make(ChannelSidebar, props)
-			for (const key of ["clock", "sections", "memberships", "role", "unread", "customers", "discover"])
+			for (const key of [
+				"clock",
+				"sections",
+				"memberships",
+				"role",
+				"unread",
+				"customers",
+				"voice",
+				"discover",
+			])
 				assert.isTrue(
 					s.subscriptions.some((sub) => sub.startsWith(key)),
 					`${key} in ${s.subscriptions.join(", ")}`,
@@ -205,6 +214,12 @@ describe("sidebar rules", () => {
 		assert.deepStrictEqual(
 			listed.get(general)?.map((t) => t.name),
 			["t1", "t3", "t4"],
+		)
+		// An old thread with a call in it is listed too, so its call shows.
+		const withCall = listedThreads(threads, null, now, new Set(), new Set([threads[1]!.id]))
+		assert.deepStrictEqual(
+			withCall.get(general)?.map((t) => t.name),
+			["t1", "t2", "t3"],
 		)
 	})
 

@@ -31,6 +31,7 @@ import {
 	TypingIndicatorRpcs,
 	UserPresenceStatusRpcs,
 	UserRpcs,
+	VoiceRpcs,
 } from "@hazel/domain/rpc"
 import { validateRpcGroupScopes } from "@hazel/domain/scopes"
 import { Layer } from "effect"
@@ -64,6 +65,7 @@ import { PushDeviceRpcLive } from "./handlers/push-devices"
 import { TypingIndicatorRpcLive } from "./handlers/typing-indicators"
 import { UserPresenceStatusRpcLive } from "./handlers/user-presence-status"
 import { UserRpcLive } from "./handlers/users"
+import { VoiceRpcLive } from "./handlers/voice"
 import { ScopeInjectionMiddleware } from "@hazel/domain/rpc"
 
 /**
@@ -104,6 +106,7 @@ const BaseRpcs = MessageRpcs.merge(
 	CustomEmojiRpcs,
 	InvitationRpcs,
 	OrganizationExportRpcs,
+	VoiceRpcs,
 )
 
 export const AllRpcs = BaseRpcs.merge(
@@ -151,6 +154,7 @@ const rpcGroups = [
 	["CustomerDirectoryRpcs", CustomerDirectoryRpcs],
 	["CustomerChatRpcs", CustomerChatRpcs],
 	["AssistantRpcs", AssistantRpcs],
+	["VoiceRpcs", VoiceRpcs],
 ] as const
 
 for (const [name, group] of rpcGroups) {
@@ -181,6 +185,7 @@ export const RpcHandlersLive = Layer.empty
 		Layer.provideMerge(UserRpcLive),
 		Layer.provideMerge(UserPresenceStatusRpcLive),
 		Layer.provideMerge(PushDeviceRpcLive),
+		Layer.provideMerge(VoiceRpcLive),
 	)
 	.pipe(
 		Layer.provideMerge(ChannelRpcLive),

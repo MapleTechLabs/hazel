@@ -1,0 +1,47 @@
+{
+	"about": "`width` `regular`: one width whatever the panel's lines say, which wrap inside it (a panel of settings whose hints change with each choice).",
+	"frame": "inline",
+	"root": {
+		"tag": "popover",
+		"props": { "open": true, "width": "regular" },
+		"events": ["dismiss"],
+		"slots": [
+			{
+				"name": "anchor",
+				"children": [
+					{
+						"tag": "button",
+						"props": {
+							"label": "Audio settings",
+							"icon": "gear",
+							"iconOnly": true,
+							"variant": "ghost"
+						}
+					}
+				]
+			}
+		],
+		"children": [
+			{
+				"tag": "stack",
+				"props": { "density": "compact" },
+				"children": [
+					{
+						"tag": "text",
+						"props": { "strong": true, "role": "label" },
+						"children": ["Noise suppression"]
+					},
+					{
+						"tag": "text",
+						"props": { "tone": "muted", "role": "caption" },
+						"children": [
+							"Krisp couldn't start on this call, so Standard is on. Pick Krisp to try again."
+						]
+					}
+				]
+			}
+		]
+	},
+	"pending": { "ios": "S3" },
+	"aria": [{ "role": "dialog" }]
+}

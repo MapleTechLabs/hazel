@@ -25,6 +25,7 @@ import { clientData } from "~/db/client"
 import { type AppRoute, organizationRoute } from "../route"
 import { publish } from "./bus"
 import { persistDismissedHint } from "./hints"
+import { voicePresenceWeb } from "../voice/presence"
 
 /** A push of `route` on the shell's Router, from a screen's host callback. */
 const pushOn = (router: Router.Router) => (route: AppRoute) => {
@@ -45,7 +46,13 @@ const featureHostsWeb = Layer.mergeAll(
 )
 
 /** What the hosted chat screens (`app/hosted`) take from the web: its data, Router and host. */
-const hostedWebLayer = Layer.mergeAll(navigatorWeb, featureHostsWeb, Layer.succeed(ClientData, clientData))
+/** The sidebar reads this page's own call too, so a call it is in shows no "Join". */
+const hostedWebLayer = Layer.mergeAll(
+	navigatorWeb,
+	featureHostsWeb,
+	voicePresenceWeb,
+	Layer.succeed(ClientData, clientData),
+)
 
 export const ShellChannelSidebar = Component.provide(HostedChannelSidebar, hostedWebLayer)
 

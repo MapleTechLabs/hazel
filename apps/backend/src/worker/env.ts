@@ -130,6 +130,10 @@ export const apiEnv = (stack: HazelStackContext) => {
 		// Thread naming (services/thread-namer.ts) and support triage (services/decisions.ts); unset
 		// disables both.
 		optionalSecret("OPENROUTER_API_KEY"),
+		// Voice calls on LiveKit (services/livekit.ts); any one unset and a join answers "not configured".
+		optionalPlain("LIVEKIT_URL"),
+		optionalPlain("LIVEKIT_API_KEY"),
+		optionalSecret("LIVEKIT_API_SECRET"),
 		// iOS push (services/apns.ts): an APNs auth key (.p8); any one unset disables push.
 		optionalSecret("APNS_KEY_ID"),
 		optionalSecret("APNS_TEAM_ID"),
