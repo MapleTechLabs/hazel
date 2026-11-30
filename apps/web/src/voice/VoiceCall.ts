@@ -3,12 +3,14 @@
 /**
  * The web's voice call. It draws nothing: the root (`root/app.ts`) wraps the shell in it, so the call
  * outlives every route, and what shows the call reads it from wherever it sits: the sidebar's panel
- * and a phone's bar (`VoicePanel.ts`), the call view (`VoiceStage.ts`). They send it what was pressed.
+ * and a phone's bar (`VoicePanel.ts`), the call's full view (`VoiceStage.ts`). They send it what was
+ * pressed.
  *
  * A channel header's phone button sends `JoinVoice` (`shared-screens/src/app/requests.ts`); this
  * reads it off the bus, asks `voice.join` for LiveKit's credentials and runs `engine.session` while
  * the call lasts. Joining another channel's call replaces this one and keeps the mic, deafen and
- * volume choices. What the running session is asked goes out on the bus (`VoiceControl`): the room
+ * volume choices; the camera and a screen share start off on every call. The sidebar's row for this
+ * call sends `ShowVoiceCall`, which opens the full view. What the running session is asked goes out on the bus (`VoiceControl`): the room
  * it joined lives inside the session's stream, where no Command can reach it.
  *
  * It also holds how the mic is cleaned and when it sends (`settings.ts`, kept per browser), and
@@ -32,6 +34,7 @@ import {
 	InputMode,
 	isFilter,
 	MAX_PEER_VOLUME,
+	type MediaFailure,
 	NoiseFallback,
 	type NoiseFilterName,
 	NoiseMode,
@@ -39,6 +42,7 @@ import {
 	VoiceControl,
 	VoiceEvent,
 	type VoiceInput,
+	type VoiceMedia,
 	VoicePeer,
 	VoiceQuality,
 	type VoiceStart,
@@ -59,18 +63,24 @@ const DEFAULT_PEER_SETTING: PeerSetting = { volume: 1, isMuted: false }
 
 export const VoiceCallMessage = UiSchema.TaggedEnum({
 	RequestedJoin: { channelId: ChannelId, name: Schema.String },
+	/** Asked to show `channelId`'s call in full (`ShowVoiceCall`): done when the call is that one. */
+	RequestedStage: { channelId: ChannelId },
 	SucceededCredentials: { session: Schema.Finite, credentials: VoiceCredentials },
 	FailedJoin: { session: Schema.Finite, reason: JoinFailure, detail: Schema.String },
 	ReceivedEvent: { session: Schema.Finite, event: VoiceEvent },
 	PressedMute: {},
 	PressedDeafen: {},
 	PressedLeave: {},
+	/** The camera, and sharing a screen: each press turns it the other way from what the call shows. */
+	PressedCamera: {},
+	PressedScreenShare: {},
 	OpenedStage: {},
 	ClosedStage: {},
 	ChangedPeerVolume: { peerId: Schema.String, volume: Schema.Finite },
 	ToggledPeerMute: { peerId: Schema.String },
 	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
 	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
+	PickedCamera: { deviceId: Schema.NullOr(Schema.String) },
 	PickedNoise: { mode: NoiseMode },
 	PickedInputMode: { mode: InputMode },
 	/** 0 to 1 on the meter's scale; null is automatic. */
@@ -115,6 +125,7 @@ export const VoiceCallModel = Schema.Struct({
 	/** Null is the system's default device. */
 	inputId: Schema.NullOr(Schema.String),
 	outputId: Schema.NullOr(Schema.String),
+	cameraId: Schema.NullOr(Schema.String),
 	/** What cleans the mic, as chosen. What runs can differ: `noiseInUse`. */
 	noise: NoiseMode,
 	/**
@@ -147,6 +158,7 @@ export const VoiceCallShared = Schema.Struct({
 	peerSettings: Schema.Record(Schema.String, PeerSetting),
 	inputId: Schema.NullOr(Schema.String),
 	outputId: Schema.NullOr(Schema.String),
+	cameraId: Schema.NullOr(Schema.String),
 	noise: NoiseMode,
 	noiseFallback: Schema.NullOr(NoiseFallback),
 	inputMode: InputMode,
@@ -160,6 +172,7 @@ export type VoiceCallShared = typeof VoiceCallShared.Type
 export const AudioSetting = Schema.TaggedUnion({
 	Input: { deviceId: Schema.NullOr(Schema.String) },
 	Output: { deviceId: Schema.NullOr(Schema.String) },
+	Camera: { deviceId: Schema.NullOr(Schema.String) },
 	Noise: { mode: NoiseMode },
 	InputMode: { mode: InputMode },
 	Sensitivity: { sensitivity: Schema.NullOr(Schema.Finite) },
@@ -172,6 +185,7 @@ export const settingMessage = (setting: AudioSetting) =>
 	Match.valueTags(setting, {
 		Input: ({ deviceId }) => VoiceCallMessage.PickedInput({ deviceId }),
 		Output: ({ deviceId }) => VoiceCallMessage.PickedOutput({ deviceId }),
+		Camera: ({ deviceId }) => VoiceCallMessage.PickedCamera({ deviceId }),
 		Noise: ({ mode }) => VoiceCallMessage.PickedNoise({ mode }),
 		InputMode: ({ mode }) => VoiceCallMessage.PickedInputMode({ mode }),
 		Sensitivity: ({ sensitivity }) => VoiceCallMessage.ChangedSensitivity({ sensitivity }),
@@ -346,6 +360,48 @@ const noiseToast = (filter: NoiseFilterName) => ({
 	description: "Your browser's standard noise suppression is on instead.",
 })
 
+/** A camera or a screen share that did not start: what happened, and what to do about it. */
+const mediaFailedToast = (media: VoiceMedia, reason: MediaFailure) =>
+	Match.value(media).pipe(
+		Match.when("camera", () =>
+			Match.value(reason).pipe(
+				Match.when("denied", () => ({
+					title: "Camera access is blocked",
+					description: "Allow the camera for this site in your browser, then try again.",
+				})),
+				Match.when("missing", () => ({
+					title: "No camera found",
+					description: "Connect one, then try again.",
+				})),
+				Match.when("failed", () => ({
+					title: "Couldn't turn the camera on",
+					description: "Another app may be using it. Close it, then try again.",
+				})),
+				Match.exhaustive,
+			),
+		),
+		Match.when("screen", () =>
+			Match.value(reason).pipe(
+				// Refused before any picker: the system's own permission, not this site's.
+				Match.when("denied", () => ({
+					title: "Screen sharing is blocked",
+					description:
+						"Allow your browser to record the screen in your system's privacy settings, then try again.",
+				})),
+				Match.whenOr("missing", "failed", () => ({
+					title: "Couldn't share your screen",
+					description: "Try again, or pick another window.",
+				})),
+				Match.exhaustive,
+			),
+		),
+		Match.exhaustive,
+	)
+
+/** The user in their own call; undefined until the session has said who is in it. */
+export const selfOf = (call: Pick<Call, "peers">): VoicePeer | undefined =>
+	call.peers.find((peer) => peer.isSelf)
+
 /** The gate would not run, by the mode it was for. */
 const inputToast = (mode: InputMode) =>
 	Match.value(mode).pipe(
@@ -434,6 +490,7 @@ const syncControls = (model: VoiceCallModel): ReadonlyArray<VoiceControl> => [
 	// Devices picked while joining or reconnecting reach the session once it runs.
 	VoiceControl.cases.SetInputDevice.make({ deviceId: model.inputId }),
 	VoiceControl.cases.SetOutputDevice.make({ deviceId: model.outputId }),
+	VoiceControl.cases.SetCameraDevice.make({ deviceId: model.cameraId }),
 	...Object.entries(peerVolumesOf(model)).map(([peerId, volume]) =>
 		VoiceControl.cases.SetPeerVolume.make({ peerId, volume }),
 	),
@@ -481,6 +538,7 @@ export const initialModel: VoiceCallModel = {
 	peerSettings: {},
 	inputId: null,
 	outputId: null,
+	cameraId: null,
 	// The best each place has: Krisp on LiveKit Cloud, Hazel's own filter elsewhere (`noiseWanted`).
 	noise: "krisp",
 	noiseFallback: null,
@@ -672,6 +730,13 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 						? none
 						: [ShowToast.make({ toast: { intent: "error", ...inputToast(model.inputMode) } })],
 				}),
+				// Nothing to put back: the camera and the share are shown from what the people carry.
+				MediaFailed: ({ media, reason }): Next => ({
+					model,
+					commands: [
+						ShowToast.make({ toast: { intent: "error", ...mediaFailedToast(media, reason) } }),
+					],
+				}),
 			})
 		},
 		PressedMute: () => {
@@ -702,8 +767,35 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 			}
 		},
 		PressedLeave: () => (call === null ? unchanged : left(...cue("left"))),
+		// The session's own word decides which way a press goes, so a camera that never started
+		// (refused) is asked for again, not "turned off".
+		PressedCamera: () =>
+			call?.phase !== "Connected"
+				? unchanged
+				: {
+						model,
+						commands: send(
+							VoiceControl.cases.SetCamera.make({ enabled: selfOf(call)?.cameraTrack == null }),
+						),
+					},
+		PressedScreenShare: () =>
+			call?.phase !== "Connected"
+				? unchanged
+				: {
+						model,
+						commands: send(
+							VoiceControl.cases.SetScreenShare.make({
+								enabled: selfOf(call)?.screenTrack == null,
+							}),
+						),
+					},
+		RequestedStage: ({ channelId }) =>
+			call === null || call.channelId !== channelId
+				? unchanged
+				: sampled({ ...model, isStageOpen: true }),
 		OpenedStage: () => (call === null ? unchanged : sampled({ ...model, isStageOpen: true })),
-		ClosedStage: () => sampled({ ...model, isStageOpen: false }),
+		// Asked of a view that is not open (Escape with the call minimised): nothing changes.
+		ClosedStage: () => (model.isStageOpen ? sampled({ ...model, isStageOpen: false }) : unchanged),
 		ChangedDemand: ({ statsFor }) => sampled({ ...model, statsFor }),
 		ChangedPeerVolume: ({ peerId, volume }) =>
 			// Moving the slider is asking to hear them: it lifts a mute.
@@ -718,6 +810,10 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 		PickedInput: ({ deviceId }) => ({
 			model: { ...model, inputId: deviceId },
 			commands: send(VoiceControl.cases.SetInputDevice.make({ deviceId })),
+		}),
+		PickedCamera: ({ deviceId }) => ({
+			model: { ...model, cameraId: deviceId },
+			commands: send(VoiceControl.cases.SetCameraDevice.make({ deviceId })),
 		}),
 		PickedOutput: ({ deviceId }) => ({
 			model: { ...model, outputId: deviceId },
@@ -784,6 +880,7 @@ export const VoiceCall = Hazel.component({
 			peerSettings: model.peerSettings,
 			inputId: model.inputId,
 			outputId: model.outputId,
+			cameraId: model.cameraId,
 			noise: model.noise,
 			noiseFallback: model.noiseFallback,
 			inputMode: model.inputMode,
@@ -796,12 +893,15 @@ export const VoiceCall = Hazel.component({
 			"PressedMute",
 			"PressedDeafen",
 			"PressedLeave",
+			"PressedCamera",
+			"PressedScreenShare",
 			"OpenedStage",
 			"ClosedStage",
 			"ChangedPeerVolume",
 			"ToggledPeerMute",
 			"PickedInput",
 			"PickedOutput",
+			"PickedCamera",
 			"PickedNoise",
 			"PickedInputMode",
 			"ChangedSensitivity",
@@ -840,6 +940,7 @@ export const VoiceCall = Hazel.component({
 			deafened: model.isDeafened,
 			inputId: model.inputId,
 			outputId: model.outputId,
+			cameraId: model.cameraId,
 			peerVolumes: peerVolumesOf(model),
 			noise: model.noise,
 			input: inputOf(model),
@@ -854,6 +955,13 @@ export const VoiceCall = Hazel.component({
 					Stream.map(({ request }) => request),
 					Stream.filter((request) => request._tag === "JoinVoice"),
 					Stream.map(({ channelId, name }) => VoiceCallMessage.RequestedJoin({ channelId, name })),
+				),
+			),
+			Subscription.make("stageRequests", [], () =>
+				eventsOf("AppRequest").pipe(
+					Stream.map(({ request }) => request),
+					Stream.filter((request) => request._tag === "ShowVoiceCall"),
+					Stream.map(({ channelId }) => VoiceCallMessage.RequestedStage({ channelId })),
 				),
 			),
 			// Emits nothing: when the call's owner goes (signing out), what it last reported of the

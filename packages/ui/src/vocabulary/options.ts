@@ -134,6 +134,12 @@ export type GridColumns = typeof GridColumns.Type
 export const GridCompactColumns = Schema.Literals(Sets.gridCompactColumns)
 export type GridCompactColumns = typeof GridCompactColumns.Type
 
+export const CallStageLayout = Schema.Literals(Sets.callStageLayouts)
+export type CallStageLayout = typeof CallStageLayout.Type
+
+export const CallTileKind = Schema.Literals(Sets.callTileKinds)
+export type CallTileKind = typeof CallTileKind.Type
+
 export const ChoiceStyle = Schema.Literals(Sets.choiceStyles)
 export type ChoiceStyle = typeof ChoiceStyle.Type
 
@@ -287,6 +293,7 @@ export const iconNames = [
 	"gif",
 	"github",
 	"google",
+	"grid",
 	"hashtag",
 	"headphones",
 	"headphones-off",
@@ -309,6 +316,7 @@ export const iconNames = [
 	"messages",
 	"microphone",
 	"microphone-off",
+	"minimize",
 	"minus",
 	"moon",
 	"office",
@@ -330,6 +338,7 @@ export const iconNames = [
 	"risk",
 	"robot",
 	"rocket",
+	"screen-share",
 	"search",
 	"servers",
 	"share",
@@ -340,6 +349,7 @@ export const iconNames = [
 	"signal-medium",
 	"slack",
 	"sparkles",
+	"spotlight",
 	"star",
 	"sun",
 	"support",
@@ -350,6 +360,8 @@ export const iconNames = [
 	"user-pending",
 	"user-plus",
 	"users",
+	"video",
+	"video-off",
 	"volume",
 	"volume-mute",
 	"warning",
@@ -464,6 +476,12 @@ export const iconSources = {
 	signal: "IconSignal",
 	"signal-low": "IconSignalLow",
 	"signal-medium": "IconSignalMedium",
+	grid: "IconGrid",
+	minimize: "IconMinimize",
+	"screen-share": "IconScreenShare",
+	spotlight: "IconSpotlight",
+	video: "IconVideo",
+	"video-off": "IconVideoSlash",
 } as const satisfies { readonly [K in IconName]: string }
 
 /**

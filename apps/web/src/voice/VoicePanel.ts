@@ -3,7 +3,7 @@
 /**
  * The call where you can always reach it. `panel` sits over the account card in the sidebar, in two
  * rows: the status with its signal over the channel (a row that leads there) beside the way to the
- * call view, then your own avatar (ringed while you talk) and the call's buttons, the connection's
+ * call's full view, then your own avatar (ringed while you talk) and the call's buttons, the connection's
  * numbers among them. `bar` is the same call in one row, for a phone and for a wide screen with no
  * sidebar; it leaves the rarer buttons to the call view. Both read the call (`VoiceCall.ts`) and
  * draw nothing without one.
@@ -31,7 +31,8 @@ export const VoicePanelMessage = UiSchema.TaggedEnum({
 	DismissedStats: {},
 	PressedDevices: { session: Schema.Finite },
 	DismissedDevices: {},
-	PressedStage: {},
+	/** The way to the call's full view, or back from it while it is open. */
+	PressedStage: { open: Schema.Boolean },
 	PressedMute: {},
 	PressedDeafen: {},
 	PressedLeave: {},
@@ -107,15 +108,16 @@ const where = (h: H, call: Call) => {
 	)
 }
 
-const stageButton = (h: H, size: "small" | "regular") =>
+/** To the call's full view; while that is open (beside the sidebar), the way back from it. */
+const stageButton = (h: H, size: "small" | "regular", isOpen: boolean) =>
 	h.button
 		.key("stage")
-		.label("Open call")
-		.icon("maximize")
+		.label(isOpen ? "Back to chat" : "Open call")
+		.icon(isOpen ? "minimize" : "maximize")
 		.iconOnly()
 		.variant("ghost")
 		.size(size)
-		.on("press", M.PressedStage())
+		.on("press", M.PressedStage({ open: !isOpen }))
 
 /**
  * A push-to-talk mic's state, on a line of its own over the buttons (they leave it no room beside
@@ -173,7 +175,8 @@ export const VoicePanel = Hazel.component({
 			PressedDevices: ({ session }) =>
 				$.evolve({ devicesFor: (open) => (open === session ? null : session) }),
 			DismissedDevices: () => $.evolve({ devicesFor: () => null }),
-			PressedStage: () => $.send(VoiceCall, VoiceCallMessage.OpenedStage()),
+			PressedStage: ({ open }) =>
+				$.send(VoiceCall, open ? VoiceCallMessage.OpenedStage() : VoiceCallMessage.ClosedStage()),
 			PressedMute: () => $.send(VoiceCall, VoiceCallMessage.PressedMute()),
 			PressedDeafen: () => $.send(VoiceCall, VoiceCallMessage.PressedDeafen()),
 			// The call ends, and with it whatever this panel had open.
@@ -195,6 +198,9 @@ export const VoicePanel = Hazel.component({
 			talk,
 		}
 		if (h.props.layout === "bar") {
+			// Drawn while the full view is open too, though the view covers it (the shell keeps it out
+			// of sight and reach meanwhile): its button is where the focus goes back to when the
+			// view closes, if it was opened from here.
 			// One row a thumb can use: where the call is, the mic, hanging up, and the way to the rest.
 			// No avatar here: three thumb-sized buttons leave the status just enough room to be read.
 			const touch = { ...buttons, size: "regular" as const }
@@ -207,7 +213,7 @@ export const VoicePanel = Hazel.component({
 					.children(
 						where(h, call),
 						mute,
-						stageButton(h, "regular"),
+						stageButton(h, "regular", voice.isStageOpen),
 						leaveButton(h, touch, "quiet"),
 					),
 			)
@@ -219,7 +225,7 @@ export const VoicePanel = Hazel.component({
 				.axis("horizontal")
 				.density("compact")
 				.align("center")
-				.children(where(h, call), stageButton(h, "small")),
+				.children(where(h, call), stageButton(h, "small", voice.isStageOpen)),
 			talk === null ? null : talkLine(h, talk),
 			h.stack
 				.key("controls")

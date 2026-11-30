@@ -10,6 +10,7 @@ import { Head } from "@effect/ui"
 import { Html } from "@effect/ui/html"
 import { PageContext } from "@hazel/shared-screens/app/page-context"
 import { Schema } from "effect"
+import { twJoin } from "tailwind-merge"
 import * as AsyncData from "~/lib/async-data"
 import { currentServer } from "~/config/server"
 import { comboLabel } from "~/lib/keybindings/key-combo"
@@ -61,7 +62,12 @@ import {
 import { dockSidebarOf, sectionLayoutOf } from "../shell/sections"
 import { VoiceCall } from "../voice/VoiceCall"
 import { VOICE_SLOT_EMPTY, VoicePanel } from "../voice/VoicePanel"
-import { VoiceStage } from "../voice/VoiceStage"
+import {
+	PAGE_UNDER_VOICE_STAGE,
+	SHELL_UNDER_VOICE_STAGE,
+	VOICE_STAGE_SLOT,
+	VoiceStage,
+} from "../voice/VoiceStage"
 import { subscriptions as subscriptionsOf } from "./subscriptions"
 import { AppRoute } from "./routes"
 import { authOf, OrgState, Session } from "./state"
@@ -175,6 +181,26 @@ const sectionPage = (h: H, model: AppModel, data: ShellData) => {
 const hasSidebarPanel = (model: AppModel) =>
 	!model.isMobile && !model.isSidebarCollapsed && dockSidebarOf(model.route) !== null
 
+/**
+ * The call in full (`voice/VoiceStage.ts`), over the page and beside the sidebar: the main column's
+ * whole box on a wide screen, the whole screen on a phone (its tab bar and the call's own bar
+ * under it). Hidden while the view draws nothing: minimised, or no call.
+ */
+const voiceStage = (h: H, model: AppModel) =>
+	h.div
+		.key("voice-stage")
+		.attr("data-slot", VOICE_STAGE_SLOT)
+		.class(
+			twJoin(
+				VOICE_SLOT_EMPTY,
+				"bg-bg",
+				model.isMobile
+					? "fixed inset-0 z-40 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+					: "absolute inset-x-0 top-0 z-30 h-full max-h-svh",
+			),
+		)
+		.children(VoiceStage(h, { key: "voice-stage", props: { routeKey: JSON.stringify(model.route) } }))
+
 /** The command palette and the call's own surfaces, over the frame. */
 const children = (h: H, model: AppModel, data: ShellData) => {
 	const { route } = model
@@ -201,15 +227,15 @@ const children = (h: H, model: AppModel, data: ShellData) => {
 						PickedStatus: ({ status }) => AppMessage.PickedPaletteStatus({ status }),
 					},
 				}),
-		// The call view, opened from the panel, the bar, or by joining the same call again.
-		VoiceStage(h, { key: "voice-stage", props: {} }),
 		// A wide screen with no sidebar on it: the call's bar floats over the page's corner instead.
 		model.isMobile || hasSidebarPanel(model)
 			? null
 			: h.div
 					.key("voice-bar")
 					.class(
-						`fixed bottom-4 left-20 z-40 w-88 rounded-xl border border-border bg-overlay shadow-lg ${VOICE_SLOT_EMPTY}`,
+						// Under the call's full view it is out of sight and reach, not gone: the view
+						// gives the focus back to the button that opened it.
+						`fixed bottom-4 left-20 z-40 w-88 rounded-xl border border-border bg-overlay shadow-lg [#app:has([data-hz=callStage])_&]:invisible ${VOICE_SLOT_EMPTY}`,
 					)
 					.children(VoicePanel(h, { key: "voice-bar", props: { layout: "bar" } })),
 	]
@@ -297,7 +323,10 @@ const wideShell = (h: H, model: AppModel, data: ShellData, rail: RailInputs) =>
 						dockSidebar(h, model, chromeDataOf(h, model, data)),
 					),
 				),
-				sidebarInset(h, "").children(sectionPage(h, model, data)),
+				sidebarInset(h, PAGE_UNDER_VOICE_STAGE).children(
+					sectionPage(h, model, data),
+					voiceStage(h, model),
+				),
 				assistant(h, model, data),
 			),
 			toasts(h, model),
@@ -314,6 +343,7 @@ const phoneShell = (h: H, model: AppModel, data: ShellData, rail: RailInputs) =>
 	return h.div
 		.attr("id", "app")
 		.attrs(paintAttrs(data))
+		.class(SHELL_UNDER_VOICE_STAGE)
 		.children(
 			sidebarProvider(
 				h,
@@ -337,6 +367,7 @@ const phoneShell = (h: H, model: AppModel, data: ShellData, rail: RailInputs) =>
 				),
 			),
 			assistant(h, model, data),
+			voiceStage(h, model),
 			toasts(h, model),
 			phoneSheet(h, model, chromeDataOf(h, model, data)),
 			modal(h, model),

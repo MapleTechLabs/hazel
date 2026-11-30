@@ -203,7 +203,7 @@ export const devicesPopover = <Msg>(h: Hazel.H<Msg>, input: DevicesPopoverInput<
 		.anchor(
 			h.button
 				.key("devices")
-				.label("Audio settings")
+				.label("Call settings")
 				.icon("gear")
 				.iconOnly()
 				.selected(input.isOpen)
@@ -220,6 +220,7 @@ export const devicesPopover = <Msg>(h: Hazel.H<Msg>, input: DevicesPopoverInput<
 						props: {
 							inputId: input.voice.inputId,
 							outputId: input.voice.outputId,
+							cameraId: input.voice.cameraId,
 							noise: input.voice.noise,
 							noiseFallback: input.voice.noiseFallback,
 							// Not before the call has its server: Krisp is offered once it is known.
@@ -232,6 +233,7 @@ export const devicesPopover = <Msg>(h: Hazel.H<Msg>, input: DevicesPopoverInput<
 						onEmit: {
 							PickedInput: ({ deviceId }) => input.onChange({ _tag: "Input", deviceId }),
 							PickedOutput: ({ deviceId }) => input.onChange({ _tag: "Output", deviceId }),
+							PickedCamera: ({ deviceId }) => input.onChange({ _tag: "Camera", deviceId }),
 							PickedNoise: ({ mode }) => input.onChange({ _tag: "Noise", mode }),
 							PickedInputMode: ({ mode }) => input.onChange({ _tag: "InputMode", mode }),
 							ChangedSensitivity: ({ sensitivity }) =>

@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The call's audio settings, top to bottom: which microphone, which speaker, what cleans the mic's
+ * The call's settings, top to bottom: which microphone, which speaker, which camera, what cleans the mic's
  * sound (noise suppression), and when the mic sends (its input: voice activity with a sensitivity,
  * or a key held to talk). The mic's level is drawn where it decides something: under the input, as a
  * plain meter, or as the sensitivity's own track with its marker. It is the level after noise
@@ -37,6 +37,7 @@ const VoiceDevicePickerMessage = UiSchema.TaggedEnum({
 	MeasuredLevel: { level: Schema.Finite },
 	ChangedInput: { value: Schema.String },
 	ChangedOutput: { value: Schema.String },
+	ChangedCamera: { value: Schema.String },
 	ChangedNoise: { value: Schema.String },
 	ChangedInputMode: { selected: Schema.Array(Schema.String) },
 	ToggledAutomatic: { checked: Schema.Boolean },
@@ -52,6 +53,7 @@ type VoiceDevicePickerMessage = typeof VoiceDevicePickerMessage.Type
 export const VoiceDevicePickerEvents = UiSchema.TaggedEnum({
 	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
 	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
+	PickedCamera: { deviceId: Schema.NullOr(Schema.String) },
 	PickedNoise: { mode: NoiseMode },
 	PickedInputMode: { mode: InputMode },
 	ChangedSensitivity: { sensitivity: Schema.NullOr(Schema.Finite) },
@@ -174,6 +176,7 @@ export const VoiceDevicePicker = Hazel.component({
 	props: Schema.Struct({
 		inputId: Schema.NullOr(Schema.String),
 		outputId: Schema.NullOr(Schema.String),
+		cameraId: Schema.NullOr(Schema.String),
 		noise: NoiseMode,
 		noiseFallback: Schema.NullOr(NoiseFallback),
 		/** The call's server is LiveKit Cloud: the only place Krisp may run. */
@@ -211,6 +214,9 @@ export const VoiceDevicePicker = Hazel.component({
 					...(isGone(listed.outputs, $.props.outputId)
 						? [VoiceDevicePickerEvents.PickedOutput({ deviceId: null })]
 						: []),
+					...(isGone(listed.cameras, $.props.cameraId)
+						? [VoiceDevicePickerEvents.PickedCamera({ deviceId: null })]
+						: []),
 				),
 			LearnedCapabilities: ({ capabilities }) => $.evolve({ capabilities: () => capabilities }),
 			MeasuredLevel: ({ level }) => $.evolve({ level: () => level }),
@@ -218,6 +224,8 @@ export const VoiceDevicePicker = Hazel.component({
 				$.emit(VoiceDevicePickerEvents.PickedInput({ deviceId: deviceIdOf(value) })),
 			ChangedOutput: ({ value }) =>
 				$.emit(VoiceDevicePickerEvents.PickedOutput({ deviceId: deviceIdOf(value) })),
+			ChangedCamera: ({ value }) =>
+				$.emit(VoiceDevicePickerEvents.PickedCamera({ deviceId: deviceIdOf(value) })),
 			ChangedNoise: ({ value }) =>
 				Option.match(decodeNoise(value), {
 					onNone: () => $.model,
@@ -282,10 +290,20 @@ export const VoiceDevicePicker = Hazel.component({
 		),
 	],
 	view: (h, model) => {
-		const { inputId, outputId, noise, noiseFallback, inputMode, sensitivity, talkKey, isTalking } =
-			h.props
+		const {
+			inputId,
+			outputId,
+			cameraId,
+			noise,
+			noiseFallback,
+			inputMode,
+			sensitivity,
+			talkKey,
+			isTalking,
+		} = h.props
 		const inputs = model.devices?.inputs ?? []
 		const outputs = model.devices?.outputs ?? []
+		const cameras = model.devices?.cameras ?? []
 		const canPickOutput = model.devices?.canPickOutput ?? true
 		const canKrisp = canKrispOf(h.props, model)
 		const canPushToTalk = model.capabilities?.pushToTalk ?? true
@@ -304,11 +322,11 @@ export const VoiceDevicePicker = Hazel.component({
 				.axis("horizontal")
 				.align("center")
 				.children(
-					h.text.role("label").strong().children("Audio settings"),
+					h.text.role("label").strong().children("Call settings"),
 					h.spacer,
 					h.button
 						.key("close")
-						.label("Close audio settings")
+						.label("Close call settings")
 						.icon("close")
 						.iconOnly()
 						.variant("ghost")
@@ -342,6 +360,15 @@ export const VoiceDevicePicker = Hazel.component({
 						.role("caption")
 						.tone("muted")
 						.children("This browser plays the call through your system's speaker."),
+			// Offered once the browser lists one: a machine without a camera has nothing to pick.
+			cameras.length === 0
+				? null
+				: h.select
+						.key("camera")
+						.label("Camera")
+						.options(optionsOf(cameras))
+						.value(selected(cameras, cameraId))
+						.on("change", ({ value }) => VoiceDevicePickerMessage.ChangedCamera({ value })),
 			h.stack
 				.key("noise")
 				.density("tight")

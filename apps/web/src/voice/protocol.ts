@@ -1,5 +1,5 @@
 /**
- * What a voice call says and takes (`engine.ts`): the people in it, what the session reports
+ * What a voice call says and takes (`engine.ts`): the people in it and the pictures they send, what the session reports
  * (`VoiceEvent`), what the app asks of the running session over the bus (`VoiceControl`), and how the
  * mic is cleaned and gated (`NoiseMode`, `VoiceInput`).
  * Schemas only, so the call component and its tests need no SDK.
@@ -16,6 +16,13 @@ export const VoicePeer = Schema.Struct({
 	/** They hear nobody (and their mic is off). Peers say so themselves, so an old client never does. */
 	isDeafened: Schema.Boolean,
 	isSpeaking: Schema.Boolean,
+	/**
+	 * Their camera's picture, as the id it is kept under while it plays (`media.ts`); null with the
+	 * camera off.
+	 */
+	cameraTrack: Schema.NullOr(Schema.String),
+	/** The screen they share, kept the same way; null while they share none. */
+	screenTrack: Schema.NullOr(Schema.String),
 })
 export type VoicePeer = typeof VoicePeer.Type
 
@@ -143,6 +150,43 @@ export type InputMode = typeof InputMode.Type
 export const VoiceInput = Schema.Struct({ mode: InputMode, sensitivity: Schema.NullOr(Schema.Finite) })
 export type VoiceInput = typeof VoiceInput.Type
 
+/** The two pictures a person can send: their camera, and a screen (or a window, or a tab). */
+export const VoiceMedia = Schema.Literals(["camera", "screen"])
+export type VoiceMedia = typeof VoiceMedia.Type
+
+export const MediaFailure = Schema.Literals(["denied", "missing", "failed"])
+export type MediaFailure = typeof MediaFailure.Type
+
+/**
+ * Why a camera or a screen capture did not start, from the error's name (`getUserMedia` and
+ * `getDisplayMedia` reject with a `DOMException`).
+ */
+export const mediaFailureOf = (errorName: string): MediaFailure =>
+	errorName === "NotAllowedError" || errorName === "SecurityError"
+		? "denied"
+		: errorName === "NotFoundError" || errorName === "OverconstrainedError"
+			? "missing"
+			: "failed"
+
+/**
+ * Why a screen capture did not start, or null when the user just closed the browser's picker,
+ * which is an answer and no failure. A browser rejects both that and a block the same way
+ * (`NotAllowedError`), so only what it says besides tells them apart: Chromium's message names
+ * the system when the operating system refused the capture (macOS's Screen Recording permission).
+ *
+ * Nothing else is taken as a block. How fast the refusal came back is no evidence: a person can
+ * close a picker at once, and a toast saying "blocked" for a cancel is worse than no toast for a
+ * block. So a block a browser reports in a cancel's own words (Firefox and Safari do) is silent.
+ */
+export const screenFailureOf = (error: {
+	readonly name: string
+	readonly message: string
+}): MediaFailure | null => {
+	const reason = mediaFailureOf(error.name)
+	if (reason !== "denied") return reason
+	return /\bsystem\b/i.test(error.message) ? "denied" : null
+}
+
 export const VoiceEvent = Schema.TaggedUnion({
 	/** Joined, or back after a reconnect: the people in the call. */
 	Connected: { peers: Schema.Array(VoicePeer) },
@@ -176,6 +220,12 @@ export const VoiceEvent = Schema.TaggedUnion({
 	 * must not be left open: the session muted it, and `isMuted` is the mic as the SDK has it.
 	 */
 	InputUnavailable: { isMuted: Schema.Boolean },
+	/**
+	 * The camera or the screen share did not start: the browser refused it (`denied`), there is none
+	 * to use (`missing`), or it failed some other way. A screen picker the user closed is no failure,
+	 * and is not reported.
+	 */
+	MediaFailed: { media: VoiceMedia, reason: MediaFailure },
 })
 export type VoiceEvent = typeof VoiceEvent.Type
 
@@ -200,6 +250,8 @@ export const VoiceControl = Schema.TaggedUnion({
 	/** Null is the system default. */
 	SetInputDevice: { deviceId: Schema.NullOr(Schema.String) },
 	SetOutputDevice: { deviceId: Schema.NullOr(Schema.String) },
+	/** The camera to use: a camera that is on moves to it, one that is off opens on it. */
+	SetCameraDevice: { deviceId: Schema.NullOr(Schema.String) },
 	/**
 	 * What cleans the mic, on the running call: the choice as it is kept, which the session reads for
 	 * its server (`noiseWanted`). `retry` asks for a filter again though it failed on this call (the
@@ -209,6 +261,16 @@ export const VoiceControl = Schema.TaggedUnion({
 	SetInput: { input: VoiceInput },
 	/** The push-to-talk key is down, or up again. Nothing in `voice` mode. */
 	SetTalking: { talking: Schema.Boolean },
+	/**
+	 * The camera on or off. What the call shows is the session's word (`VoicePeer.cameraTrack`), not
+	 * this: a camera that would not start is `MediaFailed`.
+	 */
+	SetCamera: { enabled: Schema.Boolean },
+	/**
+	 * Start sharing a screen (the browser asks which, and where it can, whether with its sound), or
+	 * stop. Shown as `VoicePeer.screenTrack`.
+	 */
+	SetScreenShare: { enabled: Schema.Boolean },
 })
 export type VoiceControl = typeof VoiceControl.Type
 
@@ -218,6 +280,8 @@ export interface VoiceStart {
 	readonly deafened: boolean
 	readonly inputId: string | null
 	readonly outputId: string | null
+	/** The camera a camera turned on opens; the camera itself starts off. */
+	readonly cameraId: string | null
 	/** How loud each peer plays from their first sound, by peer id (0: silenced here); 1 without one. */
 	readonly peerVolumes: Readonly<Record<string, number>>
 	readonly noise: NoiseMode
@@ -234,6 +298,8 @@ export const VoiceCapabilities = Schema.Struct({
 	krisp: Schema.Boolean,
 	/** There is a keyboard to hold a key on: not a phone or a tablet. */
 	pushToTalk: Schema.Boolean,
+	/** The browser can capture a screen (`getDisplayMedia`): not a phone's. */
+	screenShare: Schema.Boolean,
 })
 export type VoiceCapabilities = typeof VoiceCapabilities.Type
 
@@ -247,10 +313,11 @@ export type VoiceDevice = typeof VoiceDevice.Type
 export const MicAccess = Schema.Literals(["granted", "denied", "prompt", "unknown"])
 export type MicAccess = typeof MicAccess.Type
 
-/** The microphones and speakers the browser lists now. */
+/** The microphones, speakers and cameras the browser lists now. */
 export const VoiceDevices = Schema.Struct({
 	inputs: Schema.Array(VoiceDevice),
 	outputs: Schema.Array(VoiceDevice),
+	cameras: Schema.Array(VoiceDevice),
 	/** Whether this browser can send the call's audio to a chosen speaker (`setSinkId`). */
 	canPickOutput: Schema.Boolean,
 	micAccess: MicAccess,

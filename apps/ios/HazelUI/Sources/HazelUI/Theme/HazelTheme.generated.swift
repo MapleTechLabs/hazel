@@ -1021,6 +1021,37 @@ public enum HazelTheme {
             ]
         )
 
+        public static let callStage = Recipe(
+            primitive: "callStage",
+            defaults: ["layout": "gallery"],
+            inert: [],
+            layers: [
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.bg, color: Colors.fg)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(layout: .column, paddingX: 12, paddingY: 8)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tiles", style: Style(paddingX: 12, paddingY: 4, gap: 8, rowGap: 8)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "strip", style: Style(layout: .row, paddingX: 12, paddingTop: 4, gap: 8, overflow: .scrollX)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "controls", style: Style(layout: .column, paddingX: 12, paddingY: 12)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "header", style: Style(paddingX: 16, paddingY: 12)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "tiles", style: Style(paddingX: 16, gap: 12, rowGap: 12)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "strip", style: Style(paddingX: 16, paddingTop: 8, gap: 12)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "controls", style: Style(paddingX: 16, paddingY: 16)),
+            ]
+        )
+
+        public static let callTile = Recipe(
+            primitive: "callTile",
+            defaults: ["kind": "person"],
+            inert: [],
+            layers: [
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.fg, baseRadius: 12)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(layout: .row, align: .center, background: Colors.overlay, color: Colors.overlayFg, baseRadius: 6, paddingX: 8, paddingY: 4, gap: 6, text: .caption, shadow: "xs")),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "name", style: Style(strong: true, truncate: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", style: Style(color: Colors.mutedFg, truncate: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "marks", style: Style(layout: .row, align: .center, background: Colors.overlay, color: Colors.mutedFg, baseRadius: 6, paddingX: 6, paddingY: 4, gap: 4, shadow: "xs")),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(layout: .row, align: .center, background: Colors.overlay, baseRadius: 8, paddingX: 2, paddingY: 2, gap: 2, shadow: "xs")),
+            ]
+        )
+
         public static let channelIcon = Recipe(
             primitive: "channelIcon",
             defaults: ["sync": "none"],

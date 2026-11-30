@@ -28,6 +28,7 @@ import {
 } from "./native-pages"
 import { sectionContent } from "./sections"
 import { VoicePanel } from "../voice/VoicePanel"
+import { VoiceStage } from "../voice/VoiceStage"
 
 /** The section layouts the shell draws: its sidebars, the content column, and the page inside it. */
 
@@ -245,6 +246,22 @@ describe("the phone's section sheet", () => {
 		expect(panels(frame(phone("/hazel/chat")))).toHaveLength(0)
 		// A wide screen's sidebar holds it.
 		expect(panels(frame(shellSignedIn("/hazel/chat", owner)))).toHaveLength(1)
+	})
+
+	test("the call's full view is mounted once on either shell, and told where the app is", () => {
+		const routeOf = (s: ReturnType<typeof frame>) =>
+			childOf(s, VoiceStage).map((stage) => stage.props.routeKey)
+		const wide = routeOf(frame(shellSignedIn("/hazel/chat", owner)))
+		const settingsRoutes = routeOf(frame(shellSignedIn("/hazel/settings", owner)))
+		expect(wide).toHaveLength(1)
+		expect(settingsRoutes).toHaveLength(1)
+		const [home] = wide
+		const [settings] = settingsRoutes
+		expect(home).toBeDefined()
+		expect(settings).toBeDefined()
+		// Another page is another key: the view steps aside when it changes (`VoiceStage.ts`).
+		expect(settings).not.toBe(home)
+		expect(routeOf(frame(phone("/hazel/chat")))).toHaveLength(1)
 	})
 
 	test("Mod+Shift+D toggles a phone's sheet; on a wide screen it docks the sidebar", () => {

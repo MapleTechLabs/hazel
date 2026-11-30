@@ -1,0 +1,151 @@
+# The call in full
+
+A call can be seen in full: every person as a tile, cameras and shared screens included. This is
+the design of that view (`apps/web/src/voice/VoiceStage.ts`), which replaced the call's dialog.
+
+## Where it lives
+
+**A surface over the page, beside the sidebar. Not a route, and not a dialog.**
+
+- The sidebar stays. The view covers the main column only, so the channels, the unread marks and
+  the call's own panel are still there, and pressing a channel goes to it (and minimises the view).
+  On a phone there is no room beside it: the view is the whole screen.
+- A call is not a place in the app. It outlives every route (`VoiceCall` wraps the shell), a reload
+  cannot bring it back, and a URL for it would name nothing a second person could open. As a
+  surface, the page under it keeps its scroll position and its draft, and "back to chat" is exactly
+  that: the page you left.
+- A dialog was the wrong size and the wrong kind: it dimmed and trapped the page for something a
+  person keeps open for an hour, and its width was too small for a shared screen.
+
+## Getting in and out
+
+| In                                                           | Out (the call goes on, in the sidebar's panel)                |
+| ------------------------------------------------------------ | ------------------------------------------------------------- |
+| The sidebar's row for the call you are in (`ShowVoiceCall`)  | The header's minimise button                                  |
+| The panel's and a phone bar's "Open call"                    | The panel's same button, now "Back to chat"                   |
+| The channel header's "In call" (joining the same call again) | Escape, when nothing else takes it                            |
+|                                                              | Going anywhere: a channel in the sidebar, a link, the palette |
+
+The sidebar's row for a call you are not in is unchanged: it opens that channel, and "Join" enters
+the call. What is pinned and the layout asked for are kept while the view is minimised, for that call.
+
+## What is in it
+
+```text
+┌ signal  general                                      [layout] [minimise] ┐  header
+│         ● Good · 4 people · 23 ms round trip …                           │
+├──────────────────────────────────────────────────────────────────────────┤
+│                                                                          │
+│                               the tiles                                  │  all the room
+│                                                                          │  the bars leave
+├──────────────────────────────────────────────────────────────────────────┤
+│                    (spotlight) everyone else, small                      │  strip
+├──────────────────────────────────────────────────────────────────────────┤
+│             mic  deafen  camera  share  settings  leave                  │  controls
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+One calm ground (the page's), one raised surface (the tiles), no borders. The only colour is the
+speaking ring, the connection's word, and leaving.
+
+### A tile
+
+- **No camera:** the person's avatar, centred, on the tile's quiet surface.
+- **Camera on:** the picture fills the tile, cropped to it (`cover`). Your own is mirrored; nobody
+  else sees it mirrored.
+- **A shared screen** is a tile of its own, named "Grace's screen", beside Grace's own tile: she
+  keeps her camera and her speaking ring. A screen is never cropped (`contain`) and never mirrored.
+- **Over any of them:** a chip in the bottom corner with the name and a word for their state
+  (Speaking, Listening, Muted, Deafened, Muted for you; your push-to-talk key). Marks in the other
+  bottom corner only for what is off (mic, sound, silenced here). The chip and marks sit on the
+  overlay surface, so they read over any picture in both themes.
+- **Speaking:** a ring inside the tile's edge, at once, leaving after a short hold (as an avatar's),
+  with no fade under Reduce Motion.
+- **Actions** in the top corner on hover or focus, always on touch: pin, and for another person how
+  loud they play here. A right click offers the same.
+
+### The two layouts
+
+|               | When                                    | What                                                                              |
+| ------------- | --------------------------------------- | --------------------------------------------------------------------------------- |
+| **Gallery**   | Nothing shared, nothing pinned          | Every tile at one size, as large as the room holds them all, the last row centred |
+| **Spotlight** | A screen is shared, or a tile is pinned | That tile has the stage; everyone else is a strip of small tiles under it         |
+
+- A shared screen takes the stage by itself: it is what the call is about. With two shared, the first
+  is large and the other waits in the strip.
+- **Pin** any tile to make it the large one (a pin wins over a share); **unpin** to let the view
+  decide again. A strip tile is one button: pressed, it is the pinned one.
+- The header's button asks for the other layout by name. A gallery asked for shows a share as one
+  tile among the others. That choice lasts while the same screens are shared: someone starting or
+  stopping a share is news, and the view decides again.
+- A camera alone never makes anyone large, and nobody is made large for talking: a view that jumps
+  with every voice is not calm.
+
+### How many people
+
+Sized by the renderer (`callStage`), never by the view. The gallery tries every column count and
+keeps the one with the largest tiles; a tile is 16:9, and taller where the room has the height (up
+to 4:3 in a wide room, 4:5 in an upright one). In a wide room a layout within a tenth of the best
+with fewer rows wins, so two people sit side by side.
+
+| People  | Wide (main column of a 1180 by 720 window)                     | Phone (390 by 760) |
+| ------- | -------------------------------------------------------------- | ------------------ |
+| 1       | One tile, and a line on how the others get in                  | The same           |
+| 2       | Side by side                                                   | One over the other |
+| 3 to 4  | Two rows of two (three: two and one centred)                   | A column           |
+| 5 to 9  | Three columns, the last row centred                            | Two columns        |
+| A crowd | Tiles stop shrinking at 144 wide and scroll; the bars stay put | The same           |
+
+A spotlight's strip is one row at a fixed tile size (160 wide; 128 on a phone) that scrolls sideways.
+
+### The controls
+
+Mic, deafen, camera, share screen, call settings, leave: one centred row, 44pt on a phone.
+
+- Mic and deafen are as in the panel: pressed means off, drawn as a loss.
+- Camera and share are the other way round: pressed means on, because off is how a call starts and
+  is no loss. They show what the call's people carry, not what was pressed: a camera the browser
+  refused never looks on, and the next press asks again.
+- Share screen is not drawn where the browser cannot capture one (a phone).
+- A share carries its sound where the browser offers it (Chromium: a tab's, a ticked box in its
+  picker). It is one more audio track of the sharer's, so it plays at the volume you gave that
+  person, and not at all while you are deafened.
+- A camera that will not start says why (blocked, none found, in use).
+- Closing the browser's screen picker says nothing: that was an answer. A browser rejects that and
+  a block the same way, so only what else it says tells them apart (`screenFailureOf`): Chromium
+  names the system when macOS's Screen Recording permission refused it, and that says "Screen
+  sharing is blocked" and where to allow it. How fast the refusal came is not read: a person can
+  close a picker at once, and "blocked" said of a cancel is worse than silence about a block. So a
+  browser that reports a system block in a cancel's own words (Firefox and Safari do) is silent.
+- A camera or a screen is captured by the call and then published (`capture.ts`), so one the
+  browser hands over after the call was left (a prompt answered late) is stopped at once, not left
+  on until the SDK gives up publishing it.
+- The camera and a share wait on the browser (a prompt, a picker left open) in lanes of their own
+  (`control-lanes.ts`): a mute or a push-to-talk key let go never waits behind them.
+- The call's settings (the gear) list the cameras under the speaker. A camera that is on moves to
+  the one picked; one that is off opens on it. The pick is asked of the browser exactly: asked as
+  a preference, Chromium keeps the camera it has. One that is gone is the system's.
+
+## How it is built
+
+- **Kit** (`packages/ui`): `callStage` (the view's four rows and how the tiles are sized) and
+  `callTile` (one tile's layers), with recipes, fixtures, Swift stubs and six icons.
+- **State** (`protocol.ts`): a person carries `cameraTrack` and `screenTrack`, ids of pictures kept
+  in the page (`media.ts`). `stage-layout.ts` turns the people and the user's choices into tiles, as
+  plain data.
+- **Engine** (`engine.ts`, LiveKit): publishes the camera and a screen, keeps every video track,
+  local and remote, under an id while it lasts.
+- **The picture** (`video-extension.ts`): a web extension in a tile's `media` slot. LiveKit
+  attaches the element itself, so it sends a picture only to tiles that show one, at their size.
+- **Token** (`apps/backend/src/services/livekit.ts`): may publish `camera`, `screen_share` and
+  `screen_share_audio` as well as the mic.
+- **In the real shell** (`apps/web/src/test/real-shell.ts`): browser tests mount the app's own
+  root over the offline fixture with a scripted call, so the sidebar row, where the shell puts
+  the view, and its routes are tested as they run.
+
+## Not in this version
+
+- No picture-in-picture while minimised: the panel shows the call, not the pictures.
+- Nothing says a share has sound, and a sharer cannot turn it off without sharing again.
+- The camera pick is not kept for the next page, as the mic's and the speaker's are not.
+- iOS draws neither tag yet, and has no calls.

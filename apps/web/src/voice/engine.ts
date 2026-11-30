@@ -17,6 +17,11 @@
  * cancellation only hears what elements play, so audio played through an `AudioContext` comes back
  * through the speakers into the mic and the others hear themselves. An element's volume stops at
  * 100%, so a peer's does too (`MAX_PEER_VOLUME`).
+ *
+ * A camera and a shared screen are pictures the call's people carry by id (`VoicePeer.cameraTrack`,
+ * `screenTrack`): each video track, the user's own and the others', is kept in `media.ts` while it
+ * lasts, and a tile's video plays it from there. Both start off. A screen is shared with its sound
+ * where the browser offers it, which plays as that person's voice does: at their volume here.
  */
 import type { VoiceCredentials } from "@hazel/domain/rpc"
 import { Clock, Context, Effect, Fiber, Layer, Match, Option, Queue, Schema, Stream } from "effect"
@@ -29,12 +34,18 @@ import {
 	krispRunsHere,
 	runsNoiseFilters,
 } from "./devices"
+import { makeCamera } from "./camera"
+import { CallLeft, publishCaptured } from "./capture"
+import { runControls } from "./control-lanes"
 import { gateConfigOf } from "./gate"
+import { makeVideoKeep } from "./media"
 import type { InputStage, NoiseFilterKind } from "./input-stage"
 import {
 	filterNameOf,
 	isLiveKitCloud,
 	MAX_PEER_VOLUME,
+	mediaFailureOf,
+	screenFailureOf,
 	type NoiseFallback,
 	type NoiseFilterName,
 	type NoiseMode,
@@ -44,6 +55,7 @@ import {
 	type VoiceDevices,
 	type VoiceEvent,
 	type VoiceInput,
+	type VoiceMedia,
 	type VoicePeer,
 	VoiceQuality,
 	type VoiceStart,
@@ -62,9 +74,14 @@ interface JoinedCall {
 	readonly setPeerVolume: (peerId: string, volume: number) => void
 	readonly setInput: (deviceId: string | null) => Promise<void>
 	readonly setOutput: (deviceId: string | null) => Promise<void>
+	readonly setCameraDevice: (deviceId: string | null) => Promise<void>
 	readonly setNoise: (mode: NoiseMode, retry: boolean) => Promise<void>
 	readonly setGate: (input: VoiceInput) => Promise<void>
 	readonly setTalking: (talking: boolean) => Promise<void>
+	/** The camera on or off; rejects when it would not start (refused, or none to use). */
+	readonly setCamera: (enabled: boolean) => Promise<void>
+	/** Share a screen (the browser asks which) or stop; rejects when the capture did not start. */
+	readonly setScreenShare: (enabled: boolean) => Promise<void>
 	/** Every entry of every peer connection's `getStats()`, ids kept apart per connection. */
 	readonly statsEntries: () => Promise<ReadonlyArray<StatsEntry>>
 	readonly leave: () => Promise<void>
@@ -151,8 +168,12 @@ const joinRoom = async (
 	const {
 		ConnectionState,
 		createLocalAudioTrack,
+		createLocalScreenTracks,
+		createLocalVideoTrack,
 		LocalAudioTrack,
+		LocalVideoTrack,
 		RemoteAudioTrack,
+		RemoteVideoTrack,
 		Room,
 		RoomEvent,
 		Track,
@@ -173,11 +194,39 @@ const joinRoom = async (
 	})
 	// Remote audio plays through elements of our own, off screen; each goes with its track.
 	const players = new Set<HTMLMediaElement>()
+	/** Each remote audio track's own player, so it goes with its track whatever the SDK detached. */
+	const playerOf = new Map<object, HTMLMediaElement>()
 	const volumes = startVolumes(start)
 	const deafenedPeers = new Set<string>()
 	let deafened = start.deafened
 	// Until the join is done, the room disconnecting is the join failing, which says so itself.
 	let joined = false
+
+	// THE PICTURES
+
+	type Video = InstanceType<typeof LocalVideoTrack> | InstanceType<typeof RemoteVideoTrack>
+	const isVideo = (track: unknown): track is Video =>
+		track instanceof LocalVideoTrack || track instanceof RemoteVideoTrack
+	/**
+	 * Each video track playing in this call, kept for the tiles under its id (`media.ts`). LiveKit
+	 * attaches the element itself: it sends a picture, at the size it is drawn, only to elements it
+	 * knows of (adaptive stream).
+	 */
+	const videos = makeVideoKeep<Video>((track) => ({
+		attach: (element) => void track.attach(element),
+		detach: (element) => void track.detach(element),
+	}))
+	type Participant = (typeof room)["localParticipant"] | ReturnType<typeof remotes>[number]
+	const remotes = () => Array.from(room.remoteParticipants.values())
+	/** A participant's camera or shared screen as it plays now; null when off, or not here yet. */
+	const pictureOf = (
+		participant: Participant,
+		source: (typeof Track.Source)["Camera"] | (typeof Track.Source)["ScreenShare"],
+	): string | null => {
+		const publication = participant.getTrackPublication(source)
+		const track = publication?.track
+		return publication === undefined || publication.isMuted || !isVideo(track) ? null : videos.idOf(track)
+	}
 
 	const peers = (): ReadonlyArray<VoicePeer> =>
 		[room.localParticipant, ...room.remoteParticipants.values()].map((participant) => {
@@ -190,6 +239,8 @@ const joinRoom = async (
 				isMuted: !participant.isMicrophoneEnabled,
 				isDeafened: isSelf ? deafened : deafenedPeers.has(participant.identity),
 				isSpeaking: participant.isSpeaking,
+				cameraTrack: pictureOf(participant, Track.Source.Camera),
+				screenTrack: pictureOf(participant, Track.Source.ScreenShare),
 			}
 		})
 	const changed = () => emit({ _tag: "ChangedPeers", peers: peers() })
@@ -230,6 +281,8 @@ const joinRoom = async (
 		emit({ _tag: "ChangedPlayback", isBlocked })
 	}
 	room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
+		// A camera or a screen: the people now carry it, and a tile plays it.
+		if (isVideo(track)) return changed()
 		if (!(track instanceof RemoteAudioTrack)) return
 		// Its level before its element: `attach` gives the element that volume, so the first sound is
 		// already at this peer's volume.
@@ -238,10 +291,22 @@ const joinRoom = async (
 		element.hidden = true
 		document.body.appendChild(element)
 		players.add(element)
+		playerOf.set(track, element)
 	})
 		.on(RoomEvent.AudioPlaybackStatusChanged, watchPlayback)
 		.on(RoomEvent.TrackUnsubscribed, (track) => {
-			for (const element of track.detach()) {
+			// A picture's elements are its tiles', which go with the people's next state. Ended, not
+			// only dropped: LiveKit says so while the publication still names the track (it is taken
+			// off after this event), and the people read now must not carry it, or keep it again.
+			if (isVideo(track)) {
+				videos.end(track)
+				return changed()
+			}
+			// The SDK may have let go of the element already (an unpublished track, a stopped share's
+			// sound): the one made for this track goes too, not only what `detach` still names.
+			const own = playerOf.get(track)
+			playerOf.delete(track)
+			for (const element of [...track.detach(), ...(own === undefined ? [] : [own])]) {
 				element.remove()
 				players.delete(element)
 			}
@@ -260,6 +325,14 @@ const joinRoom = async (
 		.on(RoomEvent.TrackMuted, changed)
 		.on(RoomEvent.TrackUnmuted, changed)
 		.on(RoomEvent.LocalTrackPublished, changed)
+		// The camera going, or a share stopped here or from the browser's own "Stop sharing".
+		.on(RoomEvent.LocalTrackUnpublished, (publication) => {
+			// Dropped, not ended: a reconnect publishes the same track again.
+			if (isVideo(publication.track)) videos.drop(publication.track)
+			changed()
+		})
+		// A remote camera or share taken down: its publication is gone from the participant now.
+		.on(RoomEvent.TrackUnpublished, changed)
 		.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
 			if (topic !== STATE_TOPIC || participant === undefined) return
 			const state = decodePeerState(new TextDecoder().decode(payload))
@@ -497,9 +570,14 @@ const joinRoom = async (
 			for (const publication of room.localParticipant.trackPublications.values())
 				publication.track?.stop()
 			opening?.stop()
+			// A camera or a screen the browser handed over and the room has not taken yet.
+			for (const track of capturing) track.stop()
+			capturing.clear()
 			stage = null
+			videos.clear()
 			for (const element of players) element.remove()
 			players.clear()
+			playerOf.clear()
 		}
 	}
 
@@ -520,6 +598,57 @@ const joinRoom = async (
 		// A mic that is not open yet is opened on this one.
 		if (kind === "audioinput") micDeviceId = isSet ? deviceId : null
 	}
+
+	/** A camera or a screen captured and not published yet, for a call left in between. */
+	const capturing = new Set<{ readonly stop: () => void }>()
+	/**
+	 * After anything that may have started a capture: a call that was left meanwhile keeps none of
+	 * it (a camera unmuted as the user hung up).
+	 */
+	const stopIfLeft = () => {
+		if (!isLeft) return
+		for (const publication of room.localParticipant.trackPublications.values()) publication.track?.stop()
+		throw new CallLeft()
+	}
+
+	/** Which camera the call's camera is (`camera.ts`), on LiveKit's publication of it. */
+	const camera = makeCamera(
+		{
+			track: () => {
+				const track = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track
+				return track instanceof LocalVideoTrack
+					? { setDevice: (deviceId) => track.setDeviceId({ exact: deviceId }) }
+					: undefined
+			},
+			setEnabled: async (enabled, deviceId) => {
+				const published = room.localParticipant.getTrackPublication(Track.Source.Camera)
+				// Off, or on again: the publication is muted and unmuted where it is.
+				if (!enabled || published !== undefined) {
+					await room.localParticipant.setCameraEnabled(enabled)
+					return stopIfLeft()
+				}
+				// Its first capture is this call's to make, not the SDK's: the prompt may be answered
+				// after the call was left, and the camera must then not stay on (`capture.ts`).
+				await publishCaptured({
+					acquire: async () => [
+						await createLocalVideoTrack(
+							deviceId === null ? undefined : { deviceId: { exact: deviceId } },
+						),
+					],
+					publish: async (track) => {
+						await room.localParticipant.publishTrack(track, { source: Track.Source.Camera })
+					},
+					isLeft: () => isLeft,
+					pending: capturing,
+				})
+			},
+			firstCamera: async () =>
+				(await navigator.mediaDevices.enumerateDevices()).find(
+					(device) => device.kind === "videoinput" && device.deviceId !== "",
+				)?.deviceId ?? null,
+		},
+		start.cameraId,
+	)
 
 	// A join given up on (it timed out, or the call was left) leaves the room at once, whatever it
 	// is waiting on: a connect, or a mic prompt nobody answers.
@@ -584,6 +713,34 @@ const joinRoom = async (
 		setTalking: async (next) => {
 			talking = next
 			await applyGate()
+		},
+		setCamera: async (enabled) => {
+			await camera.setEnabled(enabled)
+			changed()
+		},
+		setCameraDevice: async (deviceId) => {
+			await camera.setDevice(deviceId)
+			changed()
+		},
+		setScreenShare: async (enabled) => {
+			// With its sound where the browser offers that (Chromium: a tab's, a ticked box in its
+			// picker; Windows: the system's). It is one more audio track of this participant's, so
+			// the others hear it at the volume they gave this person, and not at all while deafened.
+			const isSharing =
+				room.localParticipant.getTrackPublication(Track.Source.ScreenShare) !== undefined
+			if (!enabled) await room.localParticipant.setScreenShareEnabled(false)
+			// Captured here, not by the SDK, as the camera is: a picker answered after the call was
+			// left shares nothing (`capture.ts`). Each track says what it is (the screen, its sound).
+			else if (!isSharing)
+				await publishCaptured({
+					acquire: () => createLocalScreenTracks({ audio: true }),
+					publish: async (track) => {
+						await room.localParticipant.publishTrack(track)
+					},
+					isLeft: () => isLeft,
+					pending: capturing,
+				})
+			changed()
 		},
 		statsEntries: async () => {
 			const transports = room.engine.pcManager
@@ -749,6 +906,30 @@ const session = (
 					})
 				})
 
+			/**
+			 * The camera or a screen share. One that would not start is told to the call, which shows
+			 * what the people carry and so never a camera that is not on. A screen picker the user
+			 * closed is their answer, not a failure (`screenFailureOf` tells it from a block).
+			 */
+			const setMedia = (media: VoiceMedia, run: () => Promise<void>) =>
+				Effect.promise(async () => {
+					try {
+						await run()
+					} catch (cause) {
+						// The call was left while the browser asked: nothing failed.
+						if (cause instanceof CallLeft) return
+						const name = cause instanceof Error ? cause.name : ""
+						const reason =
+							media === "screen"
+								? screenFailureOf({
+										name,
+										message: cause instanceof Error ? cause.message : "",
+									})
+								: mediaFailureOf(name)
+						if (reason !== null) emit({ _tag: "MediaFailed", media, reason })
+					}
+				})
+
 			const apply = (control: VoiceControl) =>
 				Match.valueTags(control, {
 					SetMuted: ({ muted }) => setMuted(muted),
@@ -760,13 +941,20 @@ const session = (
 					SetSampling: ({ enabled }) => setSampling(enabled),
 					SetInputDevice: ({ deviceId }) => quietly(() => call.setInput(deviceId)),
 					SetOutputDevice: ({ deviceId }) => quietly(() => call.setOutput(deviceId)),
+					// Said when it fails: a camera that was on and could not be moved anywhere is off now.
+					SetCameraDevice: ({ deviceId }) =>
+						setMedia("camera", () => call.setCameraDevice(deviceId)),
 					// Not waited for: a filter's model takes a moment, and the key must not wait on it.
 					SetNoise: ({ mode, retry }) =>
 						Effect.sync(() => void call.setNoise(mode, retry).catch(() => undefined)),
 					SetInput: ({ input }) => quietly(() => call.setGate(input)),
 					SetTalking: ({ talking }) => quietly(() => call.setTalking(talking)),
+					SetCamera: ({ enabled }) => setMedia("camera", () => call.setCamera(enabled)),
+					SetScreenShare: ({ enabled }) => setMedia("screen", () => call.setScreenShare(enabled)),
 				})
-			yield* Stream.fromQueue(controls).pipe(Stream.runForEach(apply), Effect.forkScoped)
+			// The camera and a screen share in lanes of their own: a prompt or a picker left open
+			// holds back no mute (`control-lanes.ts`).
+			yield* runControls(controls, apply)
 
 			emit({ _tag: "Connected", peers: call.peers() })
 		}),

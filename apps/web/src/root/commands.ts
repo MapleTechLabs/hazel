@@ -267,10 +267,10 @@ export class CreateDm extends Command.Service<CreateDm>()("shell/CreateDm", {
 const appRequests = appRequestsLayer((request) => publish({ _tag: "AppRequest", request }))
 
 /**
- * The Layers the shell's Commands and native pages need, on the app's RPC and auth clients. The voice
- * call's are here too: it wraps the shell (`app.ts`), so it takes them from the root like the shell.
+ * The Layers the shell's own Commands and native pages need, on the app's RPC and auth clients.
+ * Apart from the call's, so a test runs the real shell on a scripted call (`shell-voice.browser.test.ts`).
  */
-export const commandsLayer = Layer.mergeAll(
+export const shellCommandsLayer = Layer.mergeAll(
 	CheckSession.layer,
 	SignOut.layer,
 	FetchCurrentUser.layer,
@@ -280,5 +280,10 @@ export const commandsLayer = Layer.mergeAll(
 	SendPresenceUpdate.layer,
 	SendHeartbeat.layer,
 	appRequests,
-	voiceCallLayer,
 )
+
+/**
+ * Everything the root provides: the shell's, and the voice call's, which wraps the shell (`app.ts`)
+ * and so takes its Layers from the root like the shell.
+ */
+export const commandsLayer = Layer.mergeAll(shellCommandsLayer, voiceCallLayer)

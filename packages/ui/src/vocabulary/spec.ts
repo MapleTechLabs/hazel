@@ -164,6 +164,19 @@ export const tags = {
 			compact: option(O.GridCompactColumns, "1"),
 		},
 	}),
+	// A call's full view (`voice/VoiceStage.ts`): its bars and its tiles, filling the surface it is
+	// in. Everything is a slot, so each has its own box: `header` over the `tiles`, the `strip` (the
+	// tiles a `spotlight` does not show large) and the `controls` under them. `gallery` draws `tiles`
+	// at one size, as large as the stage holds them all; `spotlight` gives `tiles` (one, or two
+	// shares side by side) the whole stage. The renderer sizes the tiles; a view never does.
+	callStage: tag({
+		group: "layout",
+		web: "A1",
+		ios: "S1",
+		content: "none",
+		props: { label: text, layout: option(O.CallStageLayout, "gallery") },
+		slots: ["header", "tiles", "strip", "controls"],
+	}),
 
 	// Collections
 	list: tag({
@@ -508,6 +521,27 @@ export const tags = {
 		},
 		slots: ["actions"],
 		events: { dismiss: none },
+	}),
+	// One tile of a call: a person or a screen someone shares. Its children are what stands in for
+	// a picture (an avatar), centred; `media` is the picture (a platform's video), drawn over them
+	// once `video` says there is one. `label` (a name) and `detail` (a word for their state) sit in a
+	// corner chip, `marks` (mic off, deafened) in the other; `actions` show on hover or focus (always
+	// on touch). `kind` `screen` is never cropped. `speaking` rings the tile; `press` makes it a
+	// button (a strip's tile, shown large when pressed).
+	callTile: tag({
+		group: "content",
+		web: "A1",
+		ios: "S1",
+		content: "elements",
+		props: {
+			label: text,
+			detail: text,
+			kind: option(O.CallTileKind, "person"),
+			speaking: flag,
+			video: flag,
+		},
+		slots: ["media", "marks", "actions"],
+		events: { press: none },
 	}),
 
 	// Chat

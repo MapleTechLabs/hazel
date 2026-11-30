@@ -1,0 +1,276 @@
+{
+	"about": "`layout` `spotlight`: one tile has the stage (a screen someone shares, drawn whole) over the `strip`, where the people are small tiles that scroll sideways and can be pressed to be shown large.",
+	"root": {
+		"tag": "callStage",
+		"props": {
+			"label": "Call in general",
+			"layout": "spotlight"
+		},
+		"slots": [
+			{
+				"name": "header",
+				"children": [
+					{
+						"tag": "stack",
+						"props": {
+							"axis": "horizontal",
+							"density": "compact",
+							"align": "center"
+						},
+						"children": [
+							{
+								"tag": "stack",
+								"props": {
+									"density": "none"
+								},
+								"children": [
+									{
+										"tag": "text",
+										"children": ["general"],
+										"props": {
+											"role": "label",
+											"strong": true,
+											"truncate": true
+										}
+									},
+									{
+										"tag": "text",
+										"children": ["Connected · 4 people"],
+										"props": {
+											"role": "caption",
+											"tone": "muted",
+											"truncate": true
+										}
+									}
+								]
+							},
+							{
+								"tag": "spacer"
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Spotlight",
+									"icon": "spotlight",
+									"iconOnly": true,
+									"variant": "ghost",
+									"size": "small"
+								}
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Back to chat",
+									"icon": "minimize",
+									"iconOnly": true,
+									"variant": "ghost",
+									"size": "small"
+								}
+							}
+						]
+					}
+				]
+			},
+			{
+				"name": "tiles",
+				"children": [
+					{
+						"tag": "callTile",
+						"props": {
+							"label": "Grace Hopper's screen",
+							"detail": "Sharing",
+							"kind": "screen"
+						},
+						"key": "screen",
+						"slots": [
+							{
+								"name": "actions",
+								"children": [
+									{
+										"tag": "button",
+										"props": {
+											"label": "Unpin",
+											"icon": "unpin",
+											"iconOnly": true,
+											"variant": "ghost",
+											"size": "small",
+											"selected": true
+										}
+									}
+								]
+							}
+						],
+						"children": [
+							{
+								"tag": "icon",
+								"props": {
+									"name": "screen-share",
+									"tint": "muted"
+								}
+							}
+						]
+					}
+				]
+			},
+			{
+				"name": "strip",
+				"children": [
+					{
+						"tag": "callTile",
+						"props": {
+							"label": "Ada Lovelace"
+						},
+						"key": "ada",
+						"events": ["press"],
+						"children": [
+							{
+								"tag": "avatar",
+								"props": {
+									"name": "Ada Lovelace",
+									"size": "small"
+								}
+							}
+						]
+					},
+					{
+						"tag": "callTile",
+						"props": {
+							"label": "Grace Hopper",
+							"speaking": true
+						},
+						"key": "grace",
+						"events": ["press"],
+						"children": [
+							{
+								"tag": "avatar",
+								"props": {
+									"name": "Grace Hopper",
+									"size": "small"
+								}
+							}
+						]
+					},
+					{
+						"tag": "callTile",
+						"props": {
+							"label": "Linus Torvalds"
+						},
+						"key": "linus",
+						"slots": [
+							{
+								"name": "marks",
+								"children": [
+									{
+										"tag": "icon",
+										"props": {
+											"name": "microphone-off"
+										}
+									}
+								]
+							}
+						],
+						"events": ["press"],
+						"children": [
+							{
+								"tag": "avatar",
+								"props": {
+									"name": "Linus Torvalds",
+									"size": "small"
+								}
+							}
+						]
+					}
+				]
+			},
+			{
+				"name": "controls",
+				"children": [
+					{
+						"tag": "stack",
+						"props": {
+							"axis": "horizontal",
+							"density": "compact",
+							"align": "center"
+						},
+						"children": [
+							{
+								"tag": "spacer"
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Mute",
+									"icon": "microphone",
+									"iconOnly": true,
+									"variant": "ghost",
+									"toggle": true
+								}
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Deafen",
+									"icon": "headphones",
+									"iconOnly": true,
+									"variant": "ghost",
+									"toggle": true
+								}
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Turn camera on",
+									"icon": "video",
+									"iconOnly": true,
+									"variant": "ghost",
+									"toggle": true
+								}
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Share screen",
+									"icon": "screen-share",
+									"iconOnly": true,
+									"variant": "ghost",
+									"toggle": true
+								}
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Call settings",
+									"icon": "gear",
+									"iconOnly": true,
+									"variant": "ghost"
+								}
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Leave call",
+									"icon": "phone-down",
+									"iconOnly": true,
+									"variant": "danger"
+								}
+							},
+							{
+								"tag": "spacer"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	"frame": "screen",
+	"aria": [
+		{
+			"role": "button",
+			"name": "Ada Lovelace"
+		}
+	],
+	"pending": {
+		"ios": "S1"
+	}
+}

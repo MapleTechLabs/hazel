@@ -78,6 +78,8 @@ const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boole
 	CheckForUpdate: () => Effect.void,
 	InstallUpdate: () => Effect.void,
 	JoinVoice: () => notYet("Voice calling"),
+	// No call runs here, so no page has one to show (`VoicePresence` is not provided).
+	ShowVoiceCall: () => Effect.void,
 })
 
 /** The app's theme and sounds, kept by the shell across launches (`./theme`, `./sounds`). */

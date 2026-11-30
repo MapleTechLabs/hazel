@@ -5,7 +5,7 @@ import { Component } from "@effect/ui"
 import { Locator, Scene } from "@effect/ui/testing"
 import { ChannelId, ChannelMemberId, OrganizationId, UserId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
-import { JoinVoice } from "../app/requests"
+import { JoinVoice, ShowVoiceCall } from "../app/requests"
 import { ChannelSidebar, type ChannelSidebarProps, initModel, type Model } from "./ChannelSidebar"
 import { callsOf, type Entry, MAX_CALL_FACES, type Occupant, type Thread } from "./model"
 
@@ -163,6 +163,34 @@ describe("a call in the sidebar", () => {
 			ownCallChannelId: general,
 		})
 		s.expect(joinButton(item("You, Grace · in a call"))).toBeAbsent()
+	})
+
+	test("the row of the call this page is in opens the call in full, and goes nowhere", () => {
+		const s = scene({
+			entries: [entry(general, "general"), entry(design, "design")],
+			voice: [self, grace],
+			ownCallChannelId: general,
+		})
+		const row = item("You, Grace · in a call")
+		// Not a link: a press is the call's, wherever the page is.
+		expect(s.get(row).props?.["href"]).toBeUndefined()
+		s.fire(row, "press").expectExact(ShowVoiceCall.make({ channelId: general }))
+		s.resolve(ShowVoiceCall, Component.noop)
+		// The page stays where it was: opening the call selects no channel.
+		expect(s.get(item("general")).props?.["selected"] ?? false).toBe(false)
+		expect(s.get(item("design")).props?.["selected"] ?? false).toBe(false)
+	})
+
+	test("another channel's call, while this page is in one, still opens that channel", () => {
+		const s = scene({
+			entries: [entry(general, "general"), entry(design, "design")],
+			voice: [grace, occupant(3, "Alan", { channelId: design })],
+			ownCallChannelId: design,
+		})
+		const row = item("Grace · in a call")
+		expect(s.get(row).props?.["href"]).toBe(`/hazel/chat/${general}`)
+		s.fire(row, "press")
+		expect(s.get(item("general")).props?.["selected"]).toBe(true)
 	})
 
 	test("listed in a call this page is not in (a reload left it): it can be joined again", () => {

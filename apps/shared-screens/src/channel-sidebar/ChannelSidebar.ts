@@ -12,7 +12,15 @@ import { ClientData } from "@hazel/client-data"
 import { ChannelId, ChannelSectionId, OrganizationId, UserId } from "@hazel/schema"
 import { type Content, Hazel } from "@hazel/ui/vocabulary/index"
 import { Clock, Effect, Layer, Match, Option, Schema, Stream } from "effect"
-import { AppToast, JoinVoice, Navigate, OpenCommandPalette, OpenModal, ShowToast } from "../app/requests"
+import {
+	AppToast,
+	JoinVoice,
+	Navigate,
+	OpenCommandPalette,
+	OpenModal,
+	ShowToast,
+	ShowVoiceCall,
+} from "../app/requests"
 import { AppRoute, hrefOf } from "../app/route"
 import { VoicePresence } from "../app/voice"
 import { SwitchOrganization } from "../shell/Chrome"
@@ -87,6 +95,7 @@ export const SidebarMessage = UiSchema.TaggedEnum({
 	PressedRow: { id: ChannelId },
 	/** A call row's "Join": the channel's call. */
 	PressedJoinCall: { id: ChannelId, name: Schema.String },
+	PressedCall: { id: ChannelId },
 	PressedMembers: {},
 	PressedBrowse: {},
 	ToggledSection: { key: Schema.String, collapsed: Schema.Boolean },
@@ -274,6 +283,18 @@ export const ChannelSidebar = Hazel.component({
 					Command.map(() => SidebarMessage.CompletedRequest()),
 				),
 			),
+		// The call this page is in opens in full, wherever the page is; another channel's call is a
+		// way to that channel, as the row above it.
+		PressedCall: ($, { id }) =>
+			$.model.ownCallChannelId === id
+				? $.run(
+						ShowVoiceCall.make({ channelId: id }).pipe(
+							Command.map(() => SidebarMessage.CompletedRequest()),
+						),
+					)
+				: $.evolve({ activeChannelId: () => id, membersActive: () => false }).run(
+						RequestNavigation.make({ to: NavTarget.Channel({ channelId: id }) }),
+					),
 		PressedMembers: ($) =>
 			$.evolve({ activeChannelId: () => null, membersActive: () => true }).run(
 				RequestNavigation.make({ to: NavTarget.Members() }),
@@ -504,8 +525,8 @@ export const ChannelSidebar = Hazel.component({
 
 		/**
 		 * A channel's voice call, under its row as a thread is: a quiet live mark, who is in it, their
-		 * faces. It opens the channel like the row above it; "Join" (on hover, where the app can
-		 * call) enters the call.
+		 * faces. The call this page is in opens in full (the call view); any other opens its channel
+		 * like the row above it, and "Join" (on hover, where the app can call) enters it.
 		 */
 		const callRow = (
 			channel: { readonly id: ChannelId; readonly name: string },
@@ -516,7 +537,8 @@ export const ChannelSidebar = Hazel.component({
 			// A phone opens the channel and joins from there; its hosts do not call yet.
 			// "Join" unless this page is in this very call: the server's list may still hold the user
 			// for a moment after a reload, and that must not leave them unable to get back in.
-			const canJoin = !h.props.chrome && model.ownCallChannelId !== channel.id
+			const isOwn = model.ownCallChannelId === channel.id
+			const canJoin = !h.props.chrome && !isOwn
 			return h.tooltip
 				.key(`call:${channel.id}`)
 				.label(call.description)
@@ -549,8 +571,9 @@ export const ChannelSidebar = Hazel.component({
 										)
 								: null,
 						)
-						.href(selected ? undefined : hrefOf(channel.id))
-						.on("press", SidebarMessage.PressedRow({ id: channel.id })),
+						// The user's own call is no link: its row opens the call, not a page.
+						.href(selected || isOwn ? undefined : hrefOf(channel.id))
+						.on("press", SidebarMessage.PressedCall({ id: channel.id })),
 				)
 		}
 

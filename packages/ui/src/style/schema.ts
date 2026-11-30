@@ -346,6 +346,21 @@ export type GridColumns = (typeof gridColumns)[number]
 export const gridCompactColumns = ["1", "2"] as const
 export type GridCompactColumns = (typeof gridCompactColumns)[number]
 
+/**
+ * How a call's tiles are arranged (`callStage`): `gallery` is every tile at one size, as large as
+ * the stage holds them all; `spotlight` one tile large (a screen share, a pinned person) over the
+ * rest in a strip.
+ */
+export const callStageLayouts = ["gallery", "spotlight"] as const
+export type CallStageLayout = (typeof callStageLayouts)[number]
+
+/**
+ * What a call's tile shows (`callTile`): a `person` (their camera fills it, cropped to the tile), or
+ * a `screen` someone shares (drawn whole, never cropped).
+ */
+export const callTileKinds = ["person", "screen"] as const
+export type CallTileKind = (typeof callTileKinds)[number]
+
 /** `cards` is the kit's choice box; `segmented` the segmented control; `swatches` a colour picker. */
 export const choiceStyles = ["list", "cards", "segmented", "chips", "swatches"] as const
 export type ChoiceStyle = (typeof choiceStyles)[number]

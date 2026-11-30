@@ -11,6 +11,7 @@ public enum HazelVocabulary {
         "hz:frame": "S1",
         "hz:divider": "S1",
         "hz:grid": "S1",
+        "hz:callStage": "S1",
         "hz:list": "S5",
         "hz:listDivider": "S5",
         "hz:table": "S5",
@@ -34,6 +35,7 @@ public enum HazelVocabulary {
         "hz:statTile": "S1",
         "hz:codeBlock": "S1",
         "hz:banner": "S1",
+        "hz:callTile": "S1",
         "hz:message": "S5",
         "hz:reactionBar": "S5",
         "hz:attachmentGrid": "S5",
@@ -87,6 +89,7 @@ enum Primitives {
         case "hz:frame": HzFrame(tree: tree, node: node)
         case "hz:divider": HzDivider(tree: tree, node: node)
         case "hz:grid": HzGrid(tree: tree, node: node)
+        case "hz:callStage": HzCallStage(tree: tree, node: node)
         case "hz:list": HzList(tree: tree, node: node)
         case "hz:listDivider": HzListDivider(tree: tree, node: node)
         case "hz:table": HzTable(tree: tree, node: node)
@@ -110,6 +113,7 @@ enum Primitives {
         case "hz:statTile": HzStatTile(tree: tree, node: node)
         case "hz:codeBlock": HzCodeBlock(tree: tree, node: node)
         case "hz:banner": HzBanner(tree: tree, node: node)
+        case "hz:callTile": HzCallTile(tree: tree, node: node)
         case "hz:message": HzMessage(tree: tree, node: node)
         case "hz:reactionBar": HzReactionBar(tree: tree, node: node)
         case "hz:attachmentGrid": HzAttachmentGrid(tree: tree, node: node)

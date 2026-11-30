@@ -1,5 +1,5 @@
 /**
- * The machine's microphones and speakers, and how loud a microphone is right now. Neither needs a
+ * The machine's microphones, speakers and cameras, and how loud a microphone is right now. Neither needs a
  * call: the picker lists devices and meters the chosen mic on a capture of its own, so the level
  * shows while the call's mic is muted and nothing of the test is sent to anyone. The meter's capture
  * is cleaned as the call's is, so the level it shows is the one the call's gate measures.
@@ -43,6 +43,7 @@ export const devicesOf = (
 ): VoiceDevices => ({
 	inputs: ofKind(list, "audioinput", "Microphone"),
 	outputs: canPickOutput ? ofKind(list, "audiooutput", "Speaker") : [],
+	cameras: ofKind(list, "videoinput", "Camera"),
 	canPickOutput,
 	micAccess,
 	hasMic: list.some((device) => device.kind === "audioinput"),
@@ -88,6 +89,7 @@ export const capabilities: Effect.Effect<VoiceCapabilities> = Effect.sync(() => 
 	krisp: krispRunsHere(),
 	// A key is held on a keyboard: a mouse or trackpad says there is one, a phone's touch does not.
 	pushToTalk: globalThis.matchMedia?.("(any-hover: hover) and (any-pointer: fine)").matches === true,
+	screenShare: typeof globalThis.navigator?.mediaDevices?.getDisplayMedia === "function",
 }))
 
 /** The call plays through media elements (`engine.ts`), so a speaker is picked on the element. */
