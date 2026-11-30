@@ -26,8 +26,9 @@ struct HzExt: View {
                     .hzBox(HazelTheme.Recipes.ext.style(part: "content", sizeClass: sizeClass))
             }
         }
-        // In a screen whose content fills it, the extension is the content: edge to edge.
-        .padding(.horizontal, screenFills ? 0 : root.marginX ?? 0)
-        .padding(.bottom, screenFills ? 0 : root.marginBottom ?? 0)
+        // In a screen whose content fills it, the extension is the content: edge to edge. One that only
+        // presents (a sheet) takes no room at all.
+        .padding(.horizontal, screenFills || HazelExtensions.presents(name) ? 0 : root.marginX ?? 0)
+        .padding(.bottom, screenFills || HazelExtensions.presents(name) ? 0 : root.marginBottom ?? 0)
     }
 }

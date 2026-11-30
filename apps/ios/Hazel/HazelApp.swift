@@ -45,6 +45,7 @@ final class AppModel: PathOpener {
         // replaced runtime; `start` runs once).
         runtime.start()
         HtmlRenders.register()
+        GifPickers.register()
     }
 
     /// Each runtime's shell commands name it, so a command from a runtime already replaced (a

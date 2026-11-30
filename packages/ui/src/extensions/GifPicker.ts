@@ -1,8 +1,8 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The GIF picker (`emoji-gif-picker`): a web-only platform extension, a third-party search widget.
- * iOS draws the fallback (nothing, or a screen's own). The screen owns the search (`gif-picker-results`):
+ * The GIF picker (`emoji-gif-picker`): a platform extension. The web draws a popover
+ * (`web/primitives/overlays/gifPicker.ts`), iOS a system sheet (`ios/Hazel/GifPicker.swift`). The screen owns the search (`gif-picker-results`):
  * it answers `query`, `category` and `reachEnd` with `gifs`, `categories`, `status` and `paging`.
  */
 import { Schema } from "effect"
@@ -54,5 +54,5 @@ export const GifPicker = extension({
 		retry: Schema.Struct({}),
 		retryCategories: Schema.Struct({}),
 	},
-	platforms: ["web"],
+	platforms: ["web", "ios"],
 })

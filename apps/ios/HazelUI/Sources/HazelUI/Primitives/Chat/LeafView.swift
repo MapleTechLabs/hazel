@@ -18,11 +18,14 @@ struct LeafView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var box = LeafBox()
+    /// Bumped when a picture the last draw waited on arrives, so the leaf draws again with it.
+    @State private var arrivals = 0
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let base = RowContext(width: 0, sizeClass: HazelTheme.SizeClass(sizeClass), dark: scheme == .dark, scale: scale)
         let motion = HazelMotion.enabled && !HazelMotion.reduced(reduceMotion) ? motionTag : nil
+        let _ = arrivals
         let _ = box.update(base: base, props: node.props, events: node.events, motionTag: motion, make: make)
         LeafLayout(box: box, fills: fills) {
             GeometryReader { geo in
@@ -48,6 +51,12 @@ struct LeafView: View {
             if node.events.contains("longPress") { tree.fire(node.id, "longPress") }
         }
         .accessibilityElement(children: .contain)
+        // A picture it drew a placeholder for (a photo uploading in the composer, an embed's image).
+        .onReceive(NotificationCenter.default.publisher(for: RowImages.loaded)) { note in
+            guard let url = note.object as? String, box.awaits(url) else { return }
+            box.invalidate()
+            arrivals += 1
+        }
     }
 }
 
@@ -95,6 +104,17 @@ final class LeafBox: @unchecked Sendable {
         self.base = base
         self.props = props
         self.events = events
+        layouts = [:]
+        images = [:]
+    }
+
+    /// Whether any layout kept (any width drawn) drew a placeholder for `url`.
+    func awaits(_ url: String) -> Bool {
+        layouts.values.contains { $0.pendingMedia.contains(url) }
+    }
+
+    /// Draws again from the same props (a picture it waited on arrived).
+    func invalidate() {
         layouts = [:]
         images = [:]
     }

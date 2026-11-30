@@ -15,7 +15,7 @@ import { type AppRequestHandlers, appRequestsOn } from "@hazel/shared-screens/ap
 import { SidebarHost } from "@hazel/shared-screens/channel-sidebar/hosted"
 import { MessageListHost } from "@hazel/shared-screens/chat/hosted"
 import { FilesHost, FilesHostError } from "@hazel/shared-screens/chat/files/actions"
-import { ComposerFiles, ComposerRequests, Drafts } from "@hazel/shared-screens/chat/composer/host"
+import { ComposerRequests, Drafts } from "@hazel/shared-screens/chat/composer/host"
 import { LiveConnection, noLiveConnection } from "@hazel/shared-screens/chat/rich/live-replies"
 import { DmsHost } from "@hazel/shared-screens/dms/hosted"
 import { CreateOrganization } from "@hazel/shared-screens/org/components/CreateWorkspace"
@@ -25,6 +25,7 @@ import { makePhoneSession } from "@hazel/shared-screens/phone/session"
 import { PhonePreferences } from "@hazel/shared-screens/phone/preferences"
 import { Effect, Layer, Stream } from "effect"
 import { ClipboardJsc, HapticsJsc, ShareJsc } from "../../../packages/client-data/src/platform/jsc/index.ts"
+import { composerFilesLayer } from "./composer-files"
 import { customersLayer } from "./customers"
 import { avatarCropperLayer, emojiFilesLayer, imageUploadsLayer } from "./photos"
 import { appShell } from "./shell"
@@ -81,14 +82,6 @@ const preferences = Layer.succeed(PhonePreferences, {
 	setTheme: themeStore.set,
 	sounds: soundStore.changes,
 	setSounds: soundStore.set,
-})
-
-/** No files until the photo picker (N4): a pick is empty, nothing uploads. */
-const noFiles = Layer.succeed(ComposerFiles, {
-	pick: Effect.succeed([]),
-	dropped: Effect.succeed([]),
-	upload: () => Stream.empty,
-	release: () => Effect.void,
 })
 
 const featureHosts = Layer.mergeAll(
@@ -168,7 +161,8 @@ export const makePhoneHost = (context: PhoneContext, signOut: Effect.Effect<void
 			// The workspace list's create form (a user whose last workspace is gone).
 			CreateOrganization.layer,
 			Drafts.layer,
-			noFiles,
+			// Attach: Photos or Files, uploaded from disk with progress.
+			composerFilesLayer,
 		).pipe(
 			// The API client, the clipboard, haptics and the share sheet, for the services above and the pages.
 			Layer.provideMerge(Layer.mergeAll(HazelApiClientLayer, ClipboardJsc, HapticsJsc, ShareJsc)),

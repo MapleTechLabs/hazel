@@ -12,6 +12,8 @@ public enum HazelExtensions {
 
     static let log = Logger(subsystem: "sh.hazel.ui", category: "extensions")
     private static var registry: [String: Draw] = [:]
+    /// Extensions that only present (a sheet): their placeholder takes no room, not even its margin.
+    private static var presenters: Set<String> = []
 
     /// Every name registered on this platform.
     public static var registered: Set<String> { Set(registry.keys) }
@@ -24,9 +26,11 @@ public enum HazelExtensions {
 
     /// Registers `name` with its props decoded into `P` (codegen's struct for the props Schema). Props
     /// that do not decode draw the fallback and log once per value.
+    /// `presents`: the view only presents (a sheet) and takes no room in place.
     public static func register<P: Decodable, V: View>(
-        _ name: String, props: P.Type, draw: @escaping @MainActor (P, @escaping Send) -> V
+        _ name: String, props: P.Type, presents: Bool = false, draw: @escaping @MainActor (P, @escaping Send) -> V
     ) {
+        if presents { presenters.insert(name) } else { presenters.remove(name) }
         registry[name] = { args, send in
             do {
                 return AnyView(draw(try args.decode(P.self), send))
@@ -37,7 +41,13 @@ public enum HazelExtensions {
         }
     }
 
-    public static func unregister(_ name: String) { registry.removeValue(forKey: name) }
+    public static func unregister(_ name: String) {
+        registry.removeValue(forKey: name)
+        presenters.remove(name)
+    }
+
+    /// Whether `name` only presents (registered with `presents`).
+    static func presents(_ name: String) -> Bool { presenters.contains(name) }
 
     /// The registered view for `name`, or nil (not registered, or its props did not decode).
     static func view(_ name: String, args: JSONValue, send: @escaping Send) -> AnyView? {

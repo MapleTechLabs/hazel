@@ -122,16 +122,4 @@ enum OverlayEmojiData {
             OverlayEmoji(emoji: "👉", name: "backhand index pointing right"),
         ]),
     ]
-
-    /// Categories narrowed to `query` (by name, any word prefix); empty ones drop out, as on the web.
-    static func search(_ query: String) -> [OverlayEmojiCategory] {
-        let wanted = query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !wanted.isEmpty else { return builtIn }
-        return builtIn.compactMap { category in
-            let emojis = category.emojis.filter { each in
-                each.name.split(separator: " ").contains { $0.hasPrefix(wanted) } || each.name.hasPrefix(wanted)
-            }
-            return emojis.isEmpty ? nil : OverlayEmojiCategory(label: category.label, emojis: emojis)
-        }
-    }
 }
