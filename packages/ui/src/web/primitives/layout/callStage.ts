@@ -195,7 +195,14 @@ export const primitive = definePrimitive("callStage", ({ document, tag, outer })
 		},
 		events: undefined,
 		dispose: () => {
-			giveBack()
+			// Once the view is out of the page, not before: what opened it may be something the view
+			// covered (a phone's call bar), which its shell keeps out of reach while the view is drawn.
+			const leave = (tries: number) => {
+				if (node.isConnected && tries < 5 && win != null)
+					win.requestAnimationFrame(() => leave(tries + 1))
+				else giveBack()
+			}
+			queueMicrotask(() => leave(0))
 			sizes?.disconnect()
 			counts?.disconnect()
 			slots?.disconnect()

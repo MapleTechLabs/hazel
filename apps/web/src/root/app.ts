@@ -233,7 +233,9 @@ const children = (h: H, model: AppModel, data: ShellData) => {
 			: h.div
 					.key("voice-bar")
 					.class(
-						`fixed bottom-4 left-20 z-40 w-88 rounded-xl border border-border bg-overlay shadow-lg ${VOICE_SLOT_EMPTY}`,
+						// Under the call's full view it is out of sight and reach, not gone: the view
+						// gives the focus back to the button that opened it.
+						`fixed bottom-4 left-20 z-40 w-88 rounded-xl border border-border bg-overlay shadow-lg [#app:has([data-hz=callStage])_&]:invisible ${VOICE_SLOT_EMPTY}`,
 					)
 					.children(VoicePanel(h, { key: "voice-bar", props: { layout: "bar" } })),
 	]

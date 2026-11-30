@@ -198,8 +198,9 @@ export const VoicePanel = Hazel.component({
 			talk,
 		}
 		if (h.props.layout === "bar") {
-			// The full view has the call's buttons itself, and on a phone it covers the bar.
-			if (voice.isStageOpen) return h.stack
+			// Drawn while the full view is open too, though the view covers it (the shell keeps it out
+			// of sight and reach meanwhile): its button is where the focus goes back to when the
+			// view closes, if it was opened from here.
 			// One row a thumb can use: where the call is, the mic, hanging up, and the way to the rest.
 			// No avatar here: three thumb-sized buttons leave the status just enough room to be read.
 			const touch = { ...buttons, size: "regular" as const }
@@ -212,7 +213,7 @@ export const VoicePanel = Hazel.component({
 					.children(
 						where(h, call),
 						mute,
-						stageButton(h, "regular", false),
+						stageButton(h, "regular", voice.isStageOpen),
 						leaveButton(h, touch, "quiet"),
 					),
 			)

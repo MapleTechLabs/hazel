@@ -1503,6 +1503,16 @@ describe.runIf(inBrowser)("the call view: cameras and shared screens", () => {
 			"Linus Torvalds, Muted",
 			"Margaret Hamilton, Deafened",
 		])
+		// A small tile's name gives way to its marks: a long name ends before them, not under them.
+		const margaret = stageTiles("strip").find((tile) =>
+			tile.getAttribute("aria-label")?.startsWith("Margaret"),
+		)
+		const chip = margaret?.querySelector("[data-hz-part=label]")?.getBoundingClientRect()
+		const marks = margaret?.querySelector("[data-hz-slot=marks]")?.getBoundingClientRect()
+		expect(margaret?.getBoundingClientRect().width ?? 999).toBeLessThan(224)
+		expect(chip?.right ?? 999).toBeLessThanOrEqual(marks?.left ?? 0)
+		const name = margaret?.querySelector<HTMLElement>("[data-hz-part=name]")
+		expect(name?.scrollWidth ?? 0).toBeGreaterThan(name?.clientWidth ?? 0)
 		const share = stageTiles()[0]
 		expect(share?.dataset.kind).toBe("screen")
 		// A screen is never cropped or mirrored, and it is not anyone speaking.
@@ -1705,6 +1715,24 @@ describe.runIf(inBrowser)("on a phone", () => {
 		}
 		const back = inStage("Back to chat")?.getBoundingClientRect()
 		expect(back?.width).toBeGreaterThanOrEqual(44)
+	})
+
+	it("opened from the bar, it gives the focus back to the bar's button", async () => {
+		await inCall({ phone: true, peers: four })
+		const opener = button("Open call")
+		opener?.focus()
+		await press("Open call")
+		await settle(100)
+		expect(document.activeElement).toBe(stage())
+		// The bar is still there under the view, out of sight and reach: the same button, not a new one.
+		expect(opener?.isConnected).toBe(true)
+		expect(getComputedStyle(opener ?? document.body).visibility).toBe("hidden")
+		await pressInStage("Back to chat")
+		await settle(100)
+		expect(stage()).toBeNull()
+		expect(document.activeElement).toBe(opener)
+		expect(getComputedStyle(opener ?? document.body).visibility).toBe("visible")
+		expect(opener?.getAttribute("aria-label")).toBe("Open call")
 	})
 
 	it("a share has the screen's width, over a strip that scrolls sideways", async () => {
