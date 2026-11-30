@@ -200,4 +200,18 @@ export interface ChatSyncClient {
 		context: ChatSyncLinkContext,
 		thread: { readonly externalMessageId: ExternalMessageId; readonly name: string },
 	) => Effect.Effect<ExternalThreadId, ChatSyncClientError>
+	/**
+	 * The bytes of an inbound attachment's provider URL, so Hazel can serve its own copy: set by a
+	 * provider whose attachment links stop working (Discord's signed CDN links expire after about a
+	 * day). Fails with status 404 when the provider no longer has the file.
+	 */
+	readonly downloadAttachment?: (params: {
+		readonly url: string
+		readonly maxBytes: number
+	}) => Effect.Effect<ChatSyncDownloadedAttachment, ChatSyncClientError>
+}
+
+export interface ChatSyncDownloadedAttachment {
+	readonly bytes: Uint8Array<ArrayBuffer>
+	readonly contentType: string
 }

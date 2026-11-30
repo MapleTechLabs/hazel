@@ -28,6 +28,8 @@ import {
 import { setThreadChannel } from "../../worker/objects/channel/thread"
 import { enqueueEffect, type EffectReceivers } from "../../worker/objects/effects/registry"
 import { readObjectMeta, writeObjectMeta } from "../../worker/objects/meta"
+import { enqueueAttachmentRehost } from "./chat-sync-attachment-rehost"
+import { isDiscordCdnUrl } from "./providers/discord/client"
 import {
 	type AttachThreadPayload,
 	type ChannelChatSyncIngestPayload,
@@ -334,25 +336,40 @@ const ingest = Effect.fn("ChannelObject.chatSyncIngest")(function* (payload: Cha
 		)
 		if (attachments.length > 0) {
 			const uploadedAt = Date.now()
-			yield* db.run(
-				SQLite.insertInto(schema.attachmentsTable).values(
-					attachments.map((attachment, index) => ({
-						organizationId,
-						channelId: payload.channelId,
-						messageId: message.id,
-						fileName: attachment.fileName.trim(),
-						fileSize:
-							Number.isFinite(attachment.fileSize) && attachment.fileSize >= 0
-								? attachment.fileSize
-								: 0,
-						externalUrl: attachment.publicUrl.trim(),
-						uploadedBy: event.authorId,
-						status: "complete" as const,
-						uploadedAt: new Date(uploadedAt + index),
-						deletedAt: null,
-					})),
-				),
+			const insertedAttachments = yield* db.run(
+				SQLite.insertInto(schema.attachmentsTable)
+					.values(
+						attachments.map((attachment, index) => ({
+							organizationId,
+							channelId: payload.channelId,
+							messageId: message.id,
+							fileName: attachment.fileName.trim(),
+							fileSize:
+								Number.isFinite(attachment.fileSize) && attachment.fileSize >= 0
+									? attachment.fileSize
+									: 0,
+							externalUrl: attachment.publicUrl.trim(),
+							uploadedBy: event.authorId,
+							status: "complete" as const,
+							uploadedAt: new Date(uploadedAt + index),
+							deletedAt: null,
+						})),
+					)
+					.returning("id"),
 			)
+			// Served from the provider's link until the copy lands in Hazel's bucket. A link not
+			// projected here yet is known by its URL.
+			const link = (yield* readChatSyncLinks).links.find((link) => link.channelLinkId === channelLinkId)
+			const provider =
+				link?.provider ??
+				(attachments.some((attachment) => isDiscordCdnUrl(attachment.publicUrl))
+					? "discord"
+					: undefined)
+			if (provider !== undefined)
+				yield* enqueueAttachmentRehost(
+					provider,
+					insertedAttachments.map((row) => row.id),
+				)
 		}
 		yield* db.run(
 			SQLite.insertInto(schema.chatSyncMessageLinksTable).values({

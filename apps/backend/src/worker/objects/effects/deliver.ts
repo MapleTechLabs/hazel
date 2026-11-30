@@ -14,11 +14,14 @@ import type { Directory } from "../../../services/directory"
 import type { ObjectKind } from "../kinds"
 import { ObjectStubs } from "../protocol"
 import type { HtmlRenders } from "../../../services/html-renders"
+import type { ObjectStorage } from "../../../services/object-storage"
 import type { LiveKitRooms } from "../../../services/livekit"
 import type { ThreadNamer } from "../../../services/thread-namer"
 import type { Decisions } from "../../../services/decisions"
+import { chatSyncAttachmentReceivers } from "../../../services/chat-sync/chat-sync-attachment-rehost"
 import { chatSyncDeliveryReceivers } from "../../../services/chat-sync/chat-sync-outbound"
 import {
+	ChatSyncAttachmentEffects,
 	ChatSyncDeliveryEffects,
 	ChatSyncHistoryEffects,
 } from "../../../services/chat-sync/chat-sync-effects"
@@ -81,9 +84,9 @@ const botGatewaySide = side<Database.Database | BotGatewayTransport | Directory>
 const aiSide = side<
 	Database.Database | SqlClient | ThreadNamer | Decisions | Directory | ObjectStubs | CurrentEffectSender
 >(AiEffects, aiReceivers)
-const chatSyncSide = side<Database.Database | SqlClient | ChatSyncProviders | Directory>(
-	{ ...ChatSyncDeliveryEffects, ...ChatSyncHistoryEffects },
-	{ ...chatSyncDeliveryReceivers, ...chatSyncHistoryReceivers },
+const chatSyncSide = side<Database.Database | SqlClient | ChatSyncProviders | Directory | ObjectStorage>(
+	{ ...ChatSyncDeliveryEffects, ...ChatSyncHistoryEffects, ...ChatSyncAttachmentEffects },
+	{ ...chatSyncDeliveryReceivers, ...chatSyncHistoryReceivers, ...chatSyncAttachmentReceivers },
 )
 
 const storageSide = side<Database.Database | HtmlRenders>(StorageEffects, storageReceivers)
@@ -185,6 +188,7 @@ export const deliverOutboxRow = (
 	| ThreadNamer
 	| Decisions
 	| ChatSyncProviders
+	| ObjectStorage
 	| HtmlRenders
 	| LiveKitRooms
 	| ApnsClient

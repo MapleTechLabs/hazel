@@ -9,7 +9,13 @@ import {
 } from "@hazel/schema"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { type ChatSyncLinkContext, NOT_IN_WORKSPACE } from "../../provider"
-import { GUILD_VERIFIED, makeDiscordClient, withAuthorHeader } from "./client"
+import {
+	GUILD_VERIFIED,
+	isDiscordCdnUrl,
+	isExpiredDiscordCdnUrl,
+	makeDiscordClient,
+	withAuthorHeader,
+} from "./client"
 
 const channelId = ExternalChannelId.make("100000000000000001")
 const messageId = ExternalMessageId.make("100000000000000002")
@@ -424,4 +430,87 @@ describe("Discord posts only into the link's own guild", () => {
 			])
 		}),
 	)
+})
+
+describe("Discord attachment downloads", () => {
+	const hex = (ms: number) => Math.floor(ms / 1000).toString(16)
+	const urlExpiring = (ms: number) =>
+		`https://cdn.discordapp.com/attachments/1/2/shot.png?ex=${hex(ms)}&is=0&hm=abc`
+	const file = { bytes: new Uint8Array([1, 2, 3]), contentType: "image/png" }
+
+	it("tells an expired signed link from a fresh one", () => {
+		const now = Date.now()
+		expect(isExpiredDiscordCdnUrl(urlExpiring(now - 60_000), now)).toBe(true)
+		expect(isExpiredDiscordCdnUrl(urlExpiring(now + 3_600_000), now)).toBe(false)
+		expect(isExpiredDiscordCdnUrl("https://cdn.discordapp.com/attachments/1/2/old.png", now)).toBe(false)
+		expect(isDiscordCdnUrl(urlExpiring(now))).toBe(true)
+		expect(isDiscordCdnUrl("https://media.discordapp.net/attachments/1/2/a.png")).toBe(true)
+		expect(isDiscordCdnUrl("https://example.com/cdn.discordapp.com/a.png")).toBe(false)
+	})
+
+	/** The client over a fake API: `cdn` answers per URL (a status fails), `refreshed` re-signs. */
+	const harness = (cdn: Record<string, typeof file | number>, refreshed: Record<string, string>) => {
+		const calls: Array<string> = []
+		const layer = Layer.mergeAll(
+			Layer.succeed(Discord.DiscordApiClient, {
+				downloadAttachment: ({ url }: { url: string }) => {
+					calls.push(`download ${url}`)
+					const answer = cdn[url] ?? 404
+					return typeof answer === "number"
+						? Effect.fail(new Discord.DiscordApiError({ message: "no", status: answer }))
+						: Effect.succeed(answer)
+				},
+				refreshAttachmentUrls: ({ urls }: { urls: ReadonlyArray<string> }) => {
+					calls.push(`refresh ${urls.join(",")}`)
+					return Effect.succeed(
+						new Map(
+							urls.flatMap((url) => (refreshed[url] ? [[url, refreshed[url]] as const] : [])),
+						),
+					)
+				},
+			} as unknown as Discord.DiscordApiClient["Service"]),
+			ConfigProvider.layer(ConfigProvider.fromUnknown({ DISCORD_BOT_TOKEN: "bot-token" })),
+		)
+		const download = (url: string) =>
+			Effect.gen(function* () {
+				const client = yield* makeDiscordClient
+				return yield* client.downloadAttachment!({ url, maxBytes: 1024 })
+			}).pipe(Effect.provide(layer))
+		return { calls, download }
+	}
+
+	it.effect("downloads a fresh link as is", () => {
+		const url = urlExpiring(Date.now() + 3_600_000)
+		const { calls, download } = harness({ [url]: file }, {})
+		return download(url).pipe(
+			Effect.map((result) => {
+				expect(result).toEqual(file)
+				expect(calls).toEqual([`download ${url}`])
+			}),
+		)
+	})
+
+	it.effect("re-signs an expired link before downloading", () => {
+		const url = urlExpiring(Date.now() - 3_600_000)
+		const fresh = urlExpiring(Date.now() + 3_600_000)
+		const { calls, download } = harness({ [fresh]: file }, { [url]: fresh })
+		return download(url).pipe(
+			Effect.map((result) => {
+				expect(result).toEqual(file)
+				expect(calls).toEqual([`refresh ${url}`, `download ${fresh}`])
+			}),
+		)
+	})
+
+	it.effect("re-signs a link the CDN refuses, and reports a file Discord no longer has as 404", () => {
+		const url = urlExpiring(Date.now() + 3_600_000)
+		const { calls, download } = harness({ [url]: 403 }, {})
+		return download(url).pipe(
+			Effect.flip,
+			Effect.map((error) => {
+				expect(error).toMatchObject({ _tag: "ChatSyncProviderApiError", status: 404 })
+				expect(calls).toEqual([`download ${url}`, `refresh ${url}`])
+			}),
+		)
+	})
 })

@@ -40,6 +40,8 @@ import type { LiveKitRooms } from "../../services/livekit"
 import type { ThreadNamer } from "../../services/thread-namer"
 import type { Decisions } from "../../services/decisions"
 import type { ChatSyncProviders } from "../../services/chat-sync/chat-sync-providers"
+import { scheduleAttachmentRehostBackfill } from "../../services/chat-sync/chat-sync-attachment-rehost"
+import type { ObjectStorage } from "../../services/object-storage"
 import { ObjectCalls } from "./call-receivers"
 import { type AnyObjectCall, type CallRequest, type CallResponse, exitCodec, payloadCodec } from "./calls"
 import { CustomersBootstrapCall, CustomersTickCall, CustomersWebhookCall } from "./customers/jobs"
@@ -86,6 +88,7 @@ export type ObjectPlatform =
 	| ThreadNamer
 	| Decisions
 	| ChatSyncProviders
+	| ObjectStorage
 	| HtmlRenders
 	| LiveKitRooms
 	| ApnsClient
@@ -215,6 +218,21 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 					Effect.catchTag("DatabaseError", (error) =>
 						Effect.logError("Channel activity not filled", error),
 					),
+				),
+			)
+		}
+
+		// ChannelObject: queue the copy of Discord attachments ingested before they were copied on
+		// arrival, once. A failure only delays it to the next activation.
+		if (kind === "channel") {
+			yield* run(
+				scheduleAttachmentRehostBackfill().pipe(
+					Effect.catchTags({
+						DatabaseError: (error) =>
+							Effect.logError("Attachment rehost backfill not queued", error),
+						SchemaError: (error) =>
+							Effect.logError("Attachment rehost backfill not queued", error),
+					}),
 				),
 			)
 		}

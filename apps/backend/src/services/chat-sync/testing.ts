@@ -35,6 +35,14 @@ export const makeRecordingChatSyncProviders = (options?: { readonly attachmentPu
 	const prepared: Array<string> = []
 	/** External channels outside their connection's workspace: `prepareLink` refuses them. */
 	const foreign = new Set<string>()
+	/**
+	 * What `downloadAttachment` answers per URL: the file, or the status it fails with. A URL not
+	 * here fails with 404 (the provider no longer has it).
+	 */
+	const attachmentFiles = new Map<
+		string,
+		{ readonly bytes: Uint8Array<ArrayBuffer>; readonly contentType: string } | number
+	>()
 	const control: { fail: number | undefined; defect: boolean } = { fail: undefined, defect: false }
 	let counter = 0
 	const nextId = () => `${900000000000000000 + ++counter}`
@@ -56,6 +64,20 @@ export const makeRecordingChatSyncProviders = (options?: { readonly attachmentPu
 				return Effect.succeed(value())
 			})
 		return {
+			downloadAttachment: ({ url }) =>
+				Effect.flatMap(
+					record({ op: "downloadAttachment", content: url }, () => attachmentFiles.get(url) ?? 404),
+					(file) =>
+						typeof file === "number"
+							? Effect.fail(
+									new ChatSyncProviderApiError({
+										provider,
+										message: "download failed",
+										status: file,
+									}),
+								)
+							: Effect.succeed(file),
+				),
 			prepareLink: (link) =>
 				foreign.has(link.externalChannelId)
 					? Effect.fail(notInWorkspaceError(provider))
@@ -141,5 +163,5 @@ export const makeRecordingChatSyncProviders = (options?: { readonly attachmentPu
 		),
 	)
 
-	return { layer, calls, prepared, control, history, foreign }
+	return { layer, calls, prepared, control, history, foreign, attachmentFiles }
 }

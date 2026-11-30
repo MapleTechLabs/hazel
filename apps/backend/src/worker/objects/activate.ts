@@ -18,6 +18,7 @@ import { ApnsClient } from "../../services/apns"
 import { BotGatewayTransport } from "../../services/bot-gateway-transport"
 import { Directory } from "../../services/directory"
 import { HtmlRenders } from "../../services/html-renders"
+import { ObjectStorage } from "../../services/object-storage"
 import { LiveKitRooms } from "../../services/livekit"
 import { ThreadNamer } from "../../services/thread-namer"
 import { Decisions } from "../../services/decisions"
@@ -98,6 +99,7 @@ export const activateObject = (kind: ObjectKind) =>
 						Layer.provide(Layer.mergeAll(workerEnvLayer(env), htmlRenderStoreLive(env))),
 						Layer.orDie,
 					),
+					ObjectStorage.layerOrUnavailable.pipe(Layer.provide(workerEnvLayer(env))),
 					ApnsClient.layer.pipe(
 						Layer.provide(Layer.mergeAll(FetchHttpClient.layer, workerEnvLayer(env))),
 					),

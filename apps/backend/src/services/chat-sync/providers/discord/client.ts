@@ -101,6 +101,27 @@ export const withAuthorHeader = (author: ChatSyncAuthor, content: string) => {
 
 export { GUILD_VERIFIED }
 
+/**
+ * A signed Discord CDN link past its expiry (`ex`, hex epoch seconds), with a minute's margin. A
+ * link without one (from before Discord signed them) is treated as fresh.
+ */
+export const isExpiredDiscordCdnUrl = (url: string, now: number): boolean => {
+	const parsed = URL.canParse(url) ? new URL(url) : undefined
+	const ex = parsed?.searchParams.get("ex")
+	if (ex === null || ex === undefined || !/^[0-9a-f]+$/i.test(ex)) return false
+	return Number.parseInt(ex, 16) * 1000 <= now + 60_000
+}
+
+/** Discord's CDN hosts, whose attachment links are signed and expire. */
+export const isDiscordCdnUrl = (url: string): boolean => {
+	const parsed = URL.canParse(url) ? new URL(url) : undefined
+	return (
+		parsed !== undefined &&
+		parsed.protocol === "https:" &&
+		(parsed.hostname === "cdn.discordapp.com" || parsed.hostname === "media.discordapp.net")
+	)
+}
+
 export const makeDiscordClient = Effect.gen(function* () {
 	const api = yield* Discord.DiscordApiClient
 	const botTokenOption = yield* Config.Redacted("DISCORD_BOT_TOKEN").pipe(Config.option)
@@ -257,7 +278,46 @@ export const makeDiscordClient = Effect.gen(function* () {
 			return { ...context, link: { ...link, settings } }
 		})
 
+	/**
+	 * Download a Discord CDN attachment: as is while its signed link is fresh, else (expired, or the
+	 * CDN refused it) through a link Discord re-signs (`/attachments/refresh-urls`).
+	 */
+	const downloadAttachment: NonNullable<ChatSyncClient["downloadAttachment"]> = Effect.fn(
+		"DiscordChatSyncClient.downloadAttachment",
+	)(function* ({ url, maxBytes }) {
+		const download = (from: string) =>
+			api
+				.downloadAttachment({ url: from, maxBytes })
+				.pipe(
+					Effect.retry({ while: isRetryableAnswer, schedule: RETRY_SCHEDULE }),
+					Effect.mapError(apiError),
+				)
+		const refreshed = viaBot((token) => api.refreshAttachmentUrls({ urls: [url], botToken: token })).pipe(
+			Effect.flatMap((urls) => {
+				const next = urls.get(url)
+				return next === undefined
+					? Effect.fail(
+							new ChatSyncProviderApiError({
+								provider: "discord",
+								message: "Discord no longer serves this attachment",
+								status: 404,
+								detail: "discord_attachment_gone",
+							}),
+						)
+					: download(next)
+			}),
+		)
+		if (isExpiredDiscordCdnUrl(url, Date.now())) return yield* refreshed
+		return yield* download(url).pipe(
+			Effect.catchIf(
+				(error) => error.status === 403 || error.status === 404,
+				() => refreshed,
+			),
+		)
+	})
+
 	const client: ChatSyncClient = {
+		downloadAttachment,
 		// The bot is in every channel of a guild it was added to; the one shared bot is in other
 		// guilds too, so the channel must be this guild's own (a link names any channel id).
 		prepareLink: Effect.fn("DiscordChatSyncClient.prepareLink")(function* (link) {
