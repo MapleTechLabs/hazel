@@ -38,8 +38,5 @@
 		{
 			"role": "dialog"
 		}
-	],
-	"pending": {
-		"ios": "S3"
-	}
+	]
 }

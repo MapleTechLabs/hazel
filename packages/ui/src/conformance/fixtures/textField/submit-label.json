@@ -15,8 +15,5 @@
 			"prop": "submitLabel",
 			"values": ["search", "go", "next", "done"]
 		}
-	],
-	"pending": {
-		"ios": "S2"
-	}
+	]
 }

@@ -36,8 +36,5 @@
 			}
 		]
 	},
-	"frame": "screen",
-	"pending": {
-		"ios": "S1"
-	}
+	"frame": "screen"
 }

@@ -54,8 +54,5 @@
 			"role": "button",
 			"name": "Close"
 		}
-	],
-	"pending": {
-		"ios": "S3"
-	}
+	]
 }

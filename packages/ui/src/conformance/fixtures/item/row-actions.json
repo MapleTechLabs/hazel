@@ -62,8 +62,5 @@
 			"role": "button",
 			"name": "Delete"
 		}
-	],
-	"pending": {
-		"ios": "S4"
-	}
+	]
 }
