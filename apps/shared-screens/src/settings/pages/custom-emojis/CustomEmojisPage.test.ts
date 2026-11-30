@@ -103,9 +103,14 @@ describe("custom emojis settings page", () => {
 		start().fire(tile("Add emoji"), "press").expectExact(PickEmojiFile.make({}))
 		const s = start().fire(tile(":shipit:"), "press")
 		expect(s.get(sheet("emoji")).props?.["open"]).toBe(true)
+		// Asked in the sheet itself: iOS cannot stack a dialog over a sheet.
 		s.fire(button("Delete"), "press")
+		expect(s.get(sheet("emoji")).props?.["open"]).toBe(true)
+		expect(s.get(byProp("dialog", "key", "delete-emoji")).props?.["open"]).toBeUndefined()
+		s.fire(byProp("button", "key", "confirm-delete"), "press")
+			.expectExact(DeleteEmoji.make({ emojiId: shipit, name: "shipit" }))
+			.resolve(DeleteEmoji, CustomEmojisMessage.SucceededDeleteEmoji({ name: "shipit" }))
 		expect(s.get(sheet("emoji")).props?.["open"]).toBeUndefined()
-		expect(s.get(byProp("dialog", "key", "delete-emoji")).props?.["open"]).toBe(true)
 		start("member").expect(tile("Add emoji")).toBeAbsent()
 		// A search of only colons keeps the add tile.
 		start()
@@ -131,6 +136,16 @@ describe("custom emojis settings page", () => {
 			),
 		).toBeAbsent()
 		s.expect(byProp("progress", "style", "spinner")).toExist()
+	})
+
+	test("an emoji deleted elsewhere closes its sheet for good", () => {
+		const sheet = byProp("sheet", "key", "emoji")
+		const key = `emojis:"${organizationId}"`
+		const s = start()
+			.fire(byProp("iconTile", "label", ":shipit:"), "press")
+			.subscription(key, CustomEmojisMessage.UpdatedEmojis({ emojis: [] }))
+			.subscription(key, emojis)
+		expect(s.get(sheet).props?.["open"]).toBeUndefined()
 	})
 
 	test("search keeps the shortcodes holding the text, colons ignored", () => {
@@ -196,8 +211,10 @@ describe("custom emojis settings page", () => {
 		const s = withDraft()
 			.fire(button("Save emoji"), "press")
 			.resolve(CreateEmoji, CustomEmojisMessage.FoundDeletedEmoji({ target }))
-		expect(s.get(byProp("dialog", "title", "Restore deleted emoji")).props?.["open"]).toBe(true)
-		s.fire(button("Restore with new image"), "press").expectExact(
+		// Asked in the New emoji sheet, which keeps the draft: iOS cannot stack a dialog over a sheet.
+		expect(s.get(byProp("dialog", "title", "Restore deleted emoji")).props?.["open"]).toBeUndefined()
+		expect(s.get(byProp("sheet", "key", "draft")).props?.["open"]).toBe(true)
+		s.fire(byProp("button", "key", "confirm-restore"), "press").expectExact(
 			RestoreEmoji.make({
 				emojiId: shipit,
 				organizationId,
