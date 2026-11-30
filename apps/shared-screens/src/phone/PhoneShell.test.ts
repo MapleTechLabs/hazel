@@ -7,6 +7,7 @@ import {
 	closeModal,
 	initialModel,
 	openModal,
+	openPageSheet,
 	open,
 	otherOrganizationOf,
 	outsideWorkspace,
@@ -145,8 +146,20 @@ describe("PhoneShell account menu and modals", () => {
 		expect(first.modal).toEqual({ modal: "SetStatus", instance: 1 })
 		const second = openModal(first, "Feedback")
 		expect(second.modal).toEqual({ modal: "Feedback", instance: 2 })
-		expect(closeModal(second, 1)).toBe(second)
+		expect(closeModal(second, 1)).toEqual(second)
 		expect(closeModal(second, 2).modal).toBeNull()
+	})
+
+	it("shows one overlay at a time: a page sheet replaces a modal, and closes by its own opening", () => {
+		const status = openModal(empty, "SetStatus")
+		const sheet = openPageSheet(status, "/hazel/my-settings", "Appearance")
+		expect(sheet).toMatchObject({
+			modal: null,
+			pageSheet: { href: "/hazel/my-settings", title: "Appearance", instance: 2 },
+		})
+		expect(closeModal(sheet, 1).pageSheet).not.toBeNull()
+		expect(closeModal(sheet, 2).pageSheet).toBeNull()
+		expect(openModal(sheet, "Feedback").pageSheet).toBeNull()
 	})
 
 	it("shows the status under the name, and offers to clear it only while one is set", () => {
