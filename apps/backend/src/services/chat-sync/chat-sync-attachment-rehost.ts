@@ -114,13 +114,14 @@ const BACKFILL_SPACING_MS = 1_000
 
 /**
  * Once per channel: queue the copy of every live attachment still linked to Discord's CDN (ingested
- * before attachments were copied on arrival). Run at the `ChannelObject`'s activation.
+ * before attachments were copied on arrival). Run at the `ChannelObject`'s activation, before its
+ * outbox runs: answers how many it queued, so the caller arms the alarm for them.
  */
 export const scheduleAttachmentRehostBackfill = Effect.fn("ChatSync.scheduleAttachmentRehostBackfill")(
 	function* () {
-		if (Option.isSome(yield* readObjectMeta(BACKFILL_KEY))) return
+		if (Option.isSome(yield* readObjectMeta(BACKFILL_KEY))) return 0
 		const db = yield* Database.Database
-		yield* db.transaction(
+		return yield* db.transaction(
 			Effect.gen(function* () {
 				const rows = yield* db.run(
 					SQLite.from(schema.attachmentsTable)
@@ -146,6 +147,7 @@ export const scheduleAttachmentRehostBackfill = Effect.fn("ChatSync.scheduleAtta
 					yield* Effect.logInfo("Queued Discord attachment rehost backfill", {
 						count: discordRows.length,
 					})
+				return discordRows.length
 			}),
 		)
 	},

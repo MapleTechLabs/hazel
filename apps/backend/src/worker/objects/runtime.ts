@@ -223,19 +223,27 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 		}
 
 		// ChannelObject: queue the copy of Discord attachments ingested before they were copied on
-		// arrival, once. A failure only delays it to the next activation.
-		if (kind === "channel") {
-			yield* run(
-				scheduleAttachmentRehostBackfill().pipe(
-					Effect.catchTags({
-						DatabaseError: (error) =>
-							Effect.logError("Attachment rehost backfill not queued", error),
-						SchemaError: (error) =>
-							Effect.logError("Attachment rehost backfill not queued", error),
-					}),
-				),
-			)
-		}
+		// arrival, once (the alarm is armed for them below, once the outbox exists). A failure only
+		// delays it to the next activation.
+		const rehostBackfillQueued =
+			kind === "channel"
+				? yield* run(
+						scheduleAttachmentRehostBackfill().pipe(
+							Effect.catchTags({
+								DatabaseError: (error) =>
+									Effect.as(
+										Effect.logError("Attachment rehost backfill not queued", error),
+										0,
+									),
+								SchemaError: (error) =>
+									Effect.as(
+										Effect.logError("Attachment rehost backfill not queued", error),
+										0,
+									),
+							}),
+						),
+					)
+				: 0
 
 		/**
 		 * The alarm's timers fail alone: a timer whose run failed (or died) is logged and backed off
@@ -325,6 +333,9 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 				? { urgentKinds: [ChannelEffects.setViewers.name, CustomersEffects.setMembers.name] }
 				: {}),
 		})
+
+		// Rows queued before the outbox existed: no commit arms the alarm for them, so arm it here.
+		if (rehostBackfillQueued > 0) yield* run(synced.schedule)
 
 		const handlers = yield* Layer.build(options.handlers.pipe(Layer.provide(Layer.succeedContext(base))))
 		const dispatcher = yield* makeRpcDispatcher.pipe(Effect.provideContext(handlers))

@@ -1,5 +1,5 @@
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http"
-import { Context, Duration, Effect, Layer, Option, Result, Schema } from "effect"
+import { Context, Duration, Effect, Layer, Option, Result, Schema, Stream } from "effect"
 
 export const DiscordAccountInfo = Schema.Struct({
 	externalAccountId: Schema.String,
@@ -381,7 +381,12 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 		 */
 		const downloadAttachment = Effect.fn("DiscordApiClient.downloadAttachment")(
 			function* (params: { url: string; maxBytes: number }) {
-				const response = yield* httpClient.get(params.url).pipe(Effect.timeout(DOWNLOAD_TIMEOUT))
+				const tooLarge = () =>
+					new DiscordApiError({
+						message: `Attachment is larger than ${params.maxBytes} bytes`,
+						status: 413,
+					})
+				const response = yield* httpClient.get(params.url)
 				if (response.status >= 400) {
 					return yield* new DiscordApiError({
 						message: `Discord CDN answered ${response.status}`,
@@ -390,23 +395,32 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 				}
 				const declared = Number(response.headers["content-length"] ?? Number.NaN)
 				if (Number.isFinite(declared) && declared > params.maxBytes) {
-					return yield* new DiscordApiError({
-						message: `Attachment is larger than ${params.maxBytes} bytes`,
-						status: 413,
-					})
+					return yield* tooLarge()
 				}
-				const buffer = yield* response.arrayBuffer
-				if (buffer.byteLength > params.maxBytes) {
-					return yield* new DiscordApiError({
-						message: `Attachment is larger than ${params.maxBytes} bytes`,
-						status: 413,
-					})
+				// Read in chunks and stop past `maxBytes`: a missing or wrong length never buffers more.
+				const chunks = yield* Stream.runFoldEffect(
+					response.stream,
+					() => ({ parts: [] as Array<Uint8Array>, size: 0 }),
+					(acc, chunk) => {
+						const size = acc.size + chunk.byteLength
+						if (size > params.maxBytes) return Effect.fail(tooLarge())
+						acc.parts.push(chunk)
+						return Effect.succeed({ parts: acc.parts, size })
+					},
+				)
+				const bytes = new Uint8Array(chunks.size)
+				let offset = 0
+				for (const part of chunks.parts) {
+					bytes.set(part, offset)
+					offset += part.byteLength
 				}
 				return {
-					bytes: new Uint8Array(buffer),
+					bytes,
 					contentType: response.headers["content-type"] ?? "application/octet-stream",
 				}
 			},
+			// The whole download, body included, is bounded.
+			Effect.timeout(DOWNLOAD_TIMEOUT),
 			Effect.scoped,
 			Effect.mapError((error) =>
 				error instanceof DiscordApiError

@@ -1549,8 +1549,11 @@ describe("chat sync on the objects", () => {
 						contentType: "image/png",
 					})
 
+					yield* Effect.promise(() => world.channel.storage.deleteAlarm())
 					const channel = yield* world.objects.reactivate(channelTarget(world.channelId))
-					channel.storage.db.exec(`UPDATE _outbox SET next_at = 0`)
+					// Queued at activation, before any commit: the activation itself arms the alarm.
+					expect(chatSyncOutbox(channel)).toBe(1)
+					expect(yield* Effect.promise(() => channel.storage.getAlarm())).not.toBeNull()
 					yield* channel.alarm
 					expect(attachments(channel)[0]?.externalUrl).toBeNull()
 					expect(world.objects.uploadFiles.size).toBe(1)
