@@ -780,6 +780,20 @@ const restoreDialog = (h: H, model: CustomEmojisModel) => {
 		.children(restoreImages(h, target))
 }
 
+/** A failed delete asks again, unless its emoji is gone (`NotFound`, or it left the list meanwhile). */
+export const afterFailedDelete = (
+	state: Confirm.ConfirmState<DeleteTarget>,
+	reason: DeleteFailure,
+	emojis: ReadonlyArray<Emoji> | null,
+): Confirm.ConfirmState<DeleteTarget> => {
+	const target = Confirm.targetOf(state)
+	const present =
+		reason !== "NotFound" &&
+		target !== undefined &&
+		(emojis ?? []).some((emoji) => emoji.id === target.id)
+	return present ? Confirm.failed(state) : Confirm.closed
+}
+
 /** Drops the draft and releases its file. */
 const clearDraft = (model: CustomEmojisModel) => ({
 	model: { ...model, draft: null },
@@ -926,18 +940,10 @@ export const CustomEmojisPageNoDeps = EmojisDef.make({
 			$.evolve({ deleteConfirm: () => Confirm.closed, selected: () => null }).run(
 				ShowToast.make({ toast: successToast(`Emoji :${name}: deleted`) }),
 			),
-		// A failed delete asks again, unless its emoji is gone (`NotFound`, or left the list meanwhile).
 		FailedDeleteEmoji: ($, { reason }) =>
-			$.evolve({
-				deleteConfirm: (state) => {
-					const target = Confirm.targetOf(state)
-					const present =
-						reason !== "NotFound" &&
-						target !== undefined &&
-						($.model.emojis ?? []).some((emoji) => emoji.id === target.id)
-					return present ? Confirm.failed(state) : Confirm.closed
-				},
-			}).run(errorStep(deleteCopy(reason))),
+			$.evolve({ deleteConfirm: (state) => afterFailedDelete(state, reason, $.model.emojis) }).run(
+				errorStep(deleteCopy(reason)),
+			),
 	},
 	subscriptions: ({ props }) => {
 		const organization = props.session.organization

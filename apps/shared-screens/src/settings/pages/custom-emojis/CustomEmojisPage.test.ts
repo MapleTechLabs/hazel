@@ -8,6 +8,7 @@ import { ShowToast } from "../../../app/requests"
 import type { Session } from "../../../app/session"
 import { errorToast, successToast } from "../../../modals/feedback"
 import {
+	afterFailedDelete,
 	CreateEmoji,
 	CustomEmojisMessage,
 	CustomEmojisPageNoDeps,
@@ -149,6 +150,15 @@ describe("custom emojis settings page", () => {
 		expect(s.get(byProp("dialog", "key", "delete-emoji")).props?.["open"]).toBeUndefined()
 		s.subscription(key, emojis)
 		expect(s.get(sheet).props?.["open"]).toBeUndefined()
+	})
+
+	test("a failed delete asks again only while its emoji is listed", () => {
+		const running = { _tag: "Running" as const, target: { id: shipit, name: "shipit" } }
+		const listed = emojis.emojis
+		// An update removed it while the delete ran (the order a scene cannot step through).
+		expect(afterFailedDelete(running, "Offline", [])._tag).toBe("Closed")
+		expect(afterFailedDelete(running, "NotFound", listed)._tag).toBe("Closed")
+		expect(afterFailedDelete(running, "Offline", listed)._tag).toBe("Confirming")
 	})
 
 	test("choosing another image keeps the typed name", () => {
