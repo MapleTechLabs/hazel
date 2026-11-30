@@ -109,6 +109,8 @@ struct PartStyle {
     var ring: UIColor? { (style.ring ?? style.borderColor)?.ui(dark) }
     var metrics: HazelTheme.TypeMetrics { HazelTheme.text(style.text ?? .body, sizeClass) }
     var lineHeight: CGFloat { style.leading ?? metrics.lineHeight }
+    /// The step's tracking in points (Inter's dynamic metrics), plus `wider` when the recipe sets it.
+    var tracking: CGFloat { style.tracking(sizeClass) }
     func font(weight: Int? = nil) -> UIFont { RowFont.of(style, sizeClass, weight: weight) }
 
     /// The same part at another type step, at that step's line height (an emoji-only body).
