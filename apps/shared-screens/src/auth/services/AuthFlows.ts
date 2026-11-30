@@ -1,6 +1,6 @@
 /**
  * The sign-in flows the auth pages run, as a platform service: the web app implements it on its auth
- * client, the passkey prompt and the desktop runtime (`web-foldkit/src/auth/flows-layer.ts`) and
+ * client, the passkey prompt and the desktop runtime (`web/src/auth/flows-layer.ts`) and
  * provides it with each page. A flow that ends in the app leaves the page with a full load, so its
  * success is only "the browser is leaving".
  */

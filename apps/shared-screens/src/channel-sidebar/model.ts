@@ -1,6 +1,6 @@
 /**
  * The channel sidebar's rows, as its live queries project them (`queries.ts`), and the pure rules
- * today's sidebar applies to them (`web-foldkit/src/shell/channels-sidebar/`): which rows show, in
+ * today's sidebar applies to them (`web/src/shell/channels-sidebar/`): which rows show, in
  * which section, muted or unread, and each row's and section's menu entries with today's keys.
  */
 import { ChannelId, ChannelMemberId, ChannelSectionId, OrganizationId, UserId } from "@hazel/schema"

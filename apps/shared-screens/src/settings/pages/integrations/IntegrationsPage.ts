@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/integrations` (`web-foldkit/src/page/settings/integrations/index`, now deleted):
+ * `/:org/settings/integrations` (`web/src/page/settings/integrations/index`, now deleted):
  * every integration by category, each card saying whether the workspace is connected and opening
  * the integration's page; "Request integration" opens the request modal.
  */

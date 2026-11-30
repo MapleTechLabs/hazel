@@ -1,10 +1,10 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/chat/$id/files`, the channel's Files tab (`web-foldkit/src/page/chat/files`, now
+ * `/$orgSlug/chat/$id/files`, the channel's Files tab (`web/src/page/chat/files`, now
  * deleted): search and a type filter over the channel's files, one row of media whose last tile
  * opens All media, the documents list, and the viewer over the channel's images. The channel header
- * and tab bar above it are still the Foldkit channel page's (it leaves the `channel-files` hole).
+ * and tab bar above it are `ChannelPage`'s, which renders this under its `channel-files` key.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"

@@ -232,7 +232,7 @@ export const DialogIconTone = Schema.Literals(Sets.dialogIconTones)
 export type DialogIconTone = typeof DialogIconTone.Type
 
 /**
- * Icon names both hosts draw, each the web's own icon (`web-foldkit/src/icons`, `iconSources`). C1 added
+ * Icon names both hosts draw, each the web's own icon (`web/src/icons`, `iconSources`). C1 added
  * what the phase 1 screens draw; phase 4 adds every other web icon, so the web pages need no icon of
  * their own. The iOS asset catalog exports the same list (lane S1 re-runs `export-icons.ts`).
  */
@@ -345,7 +345,7 @@ export const iconNames = [
 export const IconName = Schema.Literals(iconNames)
 export type IconName = typeof IconName.Type
 
-/** Each name's web icon export (`apps/web-foldkit/src/icons`). */
+/** Each name's web icon export (`apps/web/src/icons`). */
 export const iconSources = {
 	apps: "IconGridCirclePlus",
 	"arrow-left": "IconArrowLeft",

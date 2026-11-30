@@ -1,5 +1,5 @@
 /**
- * The Customers lab data (`web-foldkit/src/test/fixtures/customers.ts`, one org whose id is the
+ * The Customers lab data (`web/src/test/fixtures/customers.ts`, one org whose id is the
  * offline org's) as the org's customers source rows and RPC answers, for the Customers pages'
  * parity fixtures (`./pages/customers-*.ts`).
  */
@@ -11,13 +11,13 @@ import {
 	overviewFixture,
 	SETTINGS,
 	SIGNALS,
-} from "../../web-foldkit/src/test/fixtures/customers"
-import { SUPPORT_REPORT } from "../../web-foldkit/src/test/fixtures/issues"
+} from "../../web/src/test/fixtures/customers"
+import { SUPPORT_REPORT } from "../../web/src/test/fixtures/issues"
 import {
 	CONTACT_SUGGESTION,
 	STRONG_SUGGESTION,
 	WORKSPACE_SUGGESTION,
-} from "../../web-foldkit/src/test/fixtures/customers-suggestions"
+} from "../../web/src/test/fixtures/customers-suggestions"
 import type { FixtureServer } from "./fixture-socket"
 import type { Responder } from "./offline-backend"
 import { channelIds, orgId } from "./snapshot"

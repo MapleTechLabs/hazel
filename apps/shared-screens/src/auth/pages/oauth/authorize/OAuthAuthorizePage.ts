@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/oauth/authorize` (`web-foldkit/src/page/oauth-authorize`, now deleted): an agent (an MCP
+ * `/oauth/authorize` (`web/src/page/oauth-authorize`, now deleted): an agent (an MCP
  * client) asks to act for the signed-in user. What it may do, where it sends them back, then
  * allow or deny; either answer leaves for the client's redirect.
  */

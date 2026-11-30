@@ -30,8 +30,6 @@ export const ensureSheet = (document: Document, id: string, css: string) => {
 	const style = document.createElement("style")
 	style.dataset.hzSheet = id
 	style.textContent = css
-	// The head may belong to the Foldkit app (islands mount with `head: false`); a style element in
-	// it is inert to Foldkit's head diff, which only owns the nodes it wrote.
 	;(document.head ?? document.documentElement).append(style)
 }
 

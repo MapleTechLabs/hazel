@@ -1,9 +1,9 @@
 /**
  * How an overlay's panel reaches the screen on the web (lane A3). A modal panel is a native `<dialog>`
  * shown with `showModal()`; every other panel is a `popover="manual"` element. Both live in the
- * browser's top layer, above the Foldkit app's portaled overlays (z-index 100000), in open order, so an
- * overlay opened from inside an app dialog stays above it and interactive. Inside a gallery frame
- * (`data-case`, `data-hz-specimen`) a panel draws in place instead, so a case shows its overlay.
+ * browser's top layer, above any portaled overlay, in open order, so an overlay opened from inside a
+ * dialog stays above it and interactive. Inside a gallery frame (`data-case`, `data-hz-specimen`) a
+ * panel draws in place instead, so a case shows its overlay.
  */
 
 /** Above the app's overlays (`OVERLAY_Z_INDEX` in `ui/aria/overlay.ts`), where there is no top layer. */

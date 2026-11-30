@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$org/customers` (today's `web-foldkit/src/page/customers/overview`, now deleted): the three
+ * `/$org/customers` (today's `web/src/page/customers/overview`, now deleted): the three
  * headline numbers, the queue's top rows, usage drops and support, suggested channel links, who
  * arrived and left in the range, and the folded charts (`docs/customers/spec.md` §1).
  */

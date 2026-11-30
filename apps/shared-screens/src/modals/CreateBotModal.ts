@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Create an application (the deleted Foldkit `overlay/modal/create-bot.ts`, legacy
- * `create-bot-modal.tsx`): the bot form, then the new token in place, shown once.
+ * Create an application: the bot form, then the new token in place, shown once.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

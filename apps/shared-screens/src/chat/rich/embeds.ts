@@ -1,5 +1,5 @@
 /**
- * A message's rich content as row parts (today's `web-foldkit/src/chat/embeds` and the URL embeds of
+ * A message's rich content as row parts (today's `web/src/chat/embeds` and the URL embeds of
  * `chat/message/content.ts`): bot cards, image-only embeds and GIFs as pictures, HTML renders, the
  * live reply, and the links its text unfurls. Pure, so a row derives without a host.
  */

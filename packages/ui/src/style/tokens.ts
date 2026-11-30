@@ -1,7 +1,7 @@
 import type { ColorExpr, ThemedColor, Tokens } from "./schema.ts"
 
 /**
- * Hazel's tokens, seeded from `apps/web-foldkit/src/core/styles/styles.css` and `theme.css` (roles),
+ * Hazel's tokens, seeded from `apps/web/src/core/styles/styles.css` and `theme.css` (roles),
  * Tailwind 4.3's palette (the `zinc`, `red`, ... steps those roles name) and the kit's `*.styles.ts`
  * (the derived control colours). Each expression keeps the web's own form, so the CSS matches it.
  */

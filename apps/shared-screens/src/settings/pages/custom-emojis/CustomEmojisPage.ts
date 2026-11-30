@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/custom-emojis` (the deleted `web-foldkit/src/page/settings/custom-emojis`): the
+ * `/:org/settings/custom-emojis` (the deleted `web/src/page/settings/custom-emojis`): the
  * workspace's custom emojis. Owners and admins upload one (drop or pick an image, name it, save) and
  * delete them; a name a deleted emoji held offers to restore it with the new image.
  */
@@ -14,7 +14,7 @@ import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import * as Confirm from "../../../components/ConfirmAction"
-import { formatDistanceToNow } from "../../../lib/format-distance"
+import { relativeTimeText } from "../../../lib/relative-time"
 import {
 	CommonReason,
 	copyOf,
@@ -456,15 +456,7 @@ const emojiRow = (h: H, emoji: Emoji, isAdmin: boolean, nowMs: number) =>
 			.children(h.image.src(emoji.imageUrl).alt(emoji.name).width(32).height(32)),
 		h.tableCell.column("shortcode").children(h.text.strong().children(`:${emoji.name}:`)),
 		h.tableCell.column("creator").children(h.text.tone("muted").children(emoji.creatorName)),
-		h.tableCell
-			.column("added")
-			.children(
-				h.text
-					.tone("muted")
-					.children(
-						emoji.createdAtMs === null ? "—" : formatDistanceToNow(emoji.createdAtMs, nowMs),
-					),
-			),
+		h.tableCell.column("added").children(relativeTimeText(h, emoji.createdAtMs, nowMs)),
 		h.tableCell.column("actions").children(
 			isAdmin
 				? h.button

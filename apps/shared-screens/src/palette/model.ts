@@ -1,6 +1,6 @@
 /**
  * The command palette's data: its pages, what the live queries deliver, and what the host passes in
- * (`web-foldkit/src/overlay/command-palette/model.ts`, now deleted, had the same shapes).
+ * (`web/src/overlay/command-palette/model.ts`, now deleted, had the same shapes).
  */
 import {
 	ChannelId,

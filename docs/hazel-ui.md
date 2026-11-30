@@ -43,7 +43,7 @@ Verified in the Effect UI source (installed commit `4d6d7ec`):
   `commit` runs once per flush.
 - A child component whose vocabulary the host does not list fails as that child (its fallback), not
   silently: its `init` throws and is reported.
-- One `effect` 4.1.5 instance serves both Foldkit and Effect UI.
+- One `effect` 4.1.5 instance serves both the old web framework and Effect UI.
 
 What the spike did not prove, and the gates below must:
 
@@ -61,17 +61,17 @@ What the spike did not prove, and the gates below must:
 3. Parity enforced by types and lint: a shared screen cannot use something one platform cannot draw.
 4. A consistent design language decided by the primitives, from one source, so screens and platforms
    cannot drift.
-5. Incremental: the Foldkit web app keeps shipping while screens move one at a time.
+5. Incremental: the existing web app keeps shipping while screens move one at a time.
 
 Non-goals for now: Android (the wire is platform-neutral, so a Compose renderer can come later),
 macOS (through the same SwiftUI renderer, later), and moving web-only screens (settings, admin) off
-Foldkit or `Html`.
+the old framework or `Html` (since superseded: see "Phase 4").
 
 ## Decisions
 
-1. **Effect UI is the framework for shared screens.** It is Foldkit's successor (Foldkit's feature work
-   is paused), and its public `Renderer.Host` is the seam `cross-platform-ui.md` planned to build as a
-   Foldkit `RenderTarget` in a fork.
+1. **Effect UI is the framework for shared screens.** It succeeds the Elm-style framework the web app was
+   first built on, and its public `Renderer.Host` is the seam `cross-platform-ui.md` planned to build as
+   a `RenderTarget` in a fork of that framework.
 2. **Shared screens use the `hazel` vocabulary, not annotated `Html`.** Runtime tags are namespaced
    (`hz:item`, `hz:button`) so a host never confuses them with HTML or SVG names.
 3. **Platform-specific parts are extensions, always with a node.** An extension is declared once with
@@ -92,14 +92,15 @@ Foldkit or `Html`.
    text while editing (revisioned echoes), swipe-back completes natively.
 8. **The data layer becomes a package** that runs on the web and in JavaScriptCore with injected
    platform services, before any shared screen needs live data.
-9. **Converted screens ship as islands inside the Foldkit app** until the web app moves to Effect UI,
-   over the same data package instances.
+9. **Converted screens ship as islands inside the old web app** until the web app moves to Effect UI,
+   over the same data package instances. (Done: the whole app is Effect UI, see "The web shell".)
 
 ### What changes from cross-platform-ui.md
 
 - "Annotate the HTML, don't replace it" becomes "shared screens are written in `hazel`". The web is
   protected by pixel diffs against today's kit (G6) and per-screen screenshot diffs instead.
-- `packages/foldkit-native` on a Foldkit `RenderTarget` becomes Effect UI's `Renderer.Host`, no fork.
+- The planned native-wire package on the old framework's `RenderTarget` becomes Effect UI's
+  `Renderer.Host`, no fork.
 - Option A vs B (web as style engine, or styles as data) is settled as B. This gives up the old plan's
   trick for the message list (the web lays out rows, native draws bitmaps), so native rich-text rows
   at 120 fps are a gate of their own (G7).
@@ -122,9 +123,9 @@ Foldkit or `Html`.
 | Path                                          | Holds                                                                                                                                                                                                                                                                                           |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/ui` (`@hazel/ui`)                   | the vocabulary (`src/vocabulary/`), tokens (`src/style/tokens.ts`) and one recipe file per primitive (`src/style/recipes/<primitive>.ts`), codegen (`scripts/`), the web host (`src/web/`), the native host and wire (`src/native/`), conformance fixtures and the gallery (`src/conformance/`) |
-| `packages/client-data` (`@hazel/client-data`) | collections, live queries, the sync client and RPC, moved out of `apps/web-foldkit/src/core/db` and `src/data`, with every browser API behind a platform service                                                                                                                                |
+| `packages/client-data` (`@hazel/client-data`) | collections, live queries, the sync client and RPC, moved out of `apps/web/src/core/db` and `src/data`, with every browser API behind a platform service                                                                                                                                        |
 | `apps/ios/HazelUI/`                           | Swift package: wire decoding, `Tree`, one view per primitive, generated `Theme.swift`, the JavaScriptCore runtime, platform services, the extension registry                                                                                                                                    |
-| `apps/web-foldkit/src/root/`                  | the web app's Effect UI root: the shell, the frame and the route's pages                                                                                                                                                                                                                        |
+| `apps/web/src/root/`                          | the web app's Effect UI root: the shell, the frame and the route's pages                                                                                                                                                                                                                        |
 | `apps/shared-screens`                         | the screens, with their queries and Commands                                                                                                                                                                                                                                                    |
 | `packages/ui/src/custom/`                     | governed `h.custom` composites, capped by `hazel/custom-cap`                                                                                                                                                                                                                                    |
 
@@ -292,7 +293,7 @@ Rules:
 - **Supported CSS features** (fixed in C3): what a recipe can express, so lane D does not discover gaps
   late. Today's kit uses `color-mix`, pseudo-element hit areas, `forced-colors`, child-slot selectors
   and breakpoints; each is either a recipe feature or moved into the web renderer of that primitive.
-- **Icons:** the web's own set (`web-foldkit/src/icons`), exported as SVGs for the web and a template
+- **Icons:** the web's own set (`web/src/icons`), exported as SVGs for the web and a template
   asset catalog for iOS (the spike's `scripts/export-icons.ts`).
 
 Codegen (`bun run --cwd packages/ui ui:generate`) writes `tokens.css` and `Theme.swift`; CI fails when
@@ -316,7 +317,7 @@ prove nothing.
   `Renderer.mount`. That loses `BrowserHost`'s default `HtmlScheduler`, hot reload, devtools pause and
   paint, and hydration. The web host provides the scheduler itself; hot reload and devtools are
   accepted losses until upstream supports custom roots (raise it with Effect UI).
-- Islands mount with `head: false`; the Foldkit app owns the document head.
+- Islands mounted with `head: false`, while the old web app owned the document head.
 - Hover, focus rings, keyboard and ARIA belong to each primitive's web renderer.
 - The host Layer must outlive the mount: providing it to `Renderer.mount` alone closes BrowserHost's
   scope, which removes its listeners, and clicks stop silently. Mount through `withWebHost`
@@ -406,16 +407,16 @@ or Commands), not data-layer ones.
 
 ## The web shell
 
-The web app's root is an Effect UI component (`apps/web-foldkit/src/root/app.ts`), mounted on the
+The web app's root is an Effect UI component (`apps/web/src/root/app.ts`), mounted on the
 web host with Effect UI's `BrowserRouter` (`entry.ts`). It owns the boot, the session and its gate,
 organization selection, routing (today's route table `src/route.ts` behind the Router's `Routes`
 contract, `root/routes.ts`, so every URL and redirect is today's), the theme, the keys, the
 notification sinks and the page frame (`root/frame.ts`: nav rail, dock and main column; on a phone
 the column, top bar and tab bar, with today's markup and classes). Its decisions are pure functions
-in `root/logic.ts`, ported from the Foldkit root.
+in `root/logic.ts`, ported from the previous app's root.
 
 Every page is an Effect UI component (`root/native-pages.ts`): the shell draws the route's page where
-the frame shows it, and a new page is one entry there. Foldkit left the repo on 2026-11-29; there is
+the frame shows it, and a new page is one entry there. The old framework left the repo on 2026-11-29; there is
 no adapter, embedded host or page registry any more.
 
 The sidebars, the DMs list, the modal, the command palette, the toasts and the assistant panel are
@@ -424,7 +425,7 @@ children of the shell, with their Layers on the shell's Router and the app's Cli
 What a child or a page asks of the shell from outside its view (a page's `AppRequest`, Activity's
 "Mark all as read") goes over `root/bus.ts`.
 
-`apps/web-foldkit/scripts/compare-shell.ts` shoots the frame before and after a change
+`apps/web/scripts/compare-shell.ts` shoots the frame before and after a change
 (`docs/hazel-ui-screens/phase4/shell/`).
 
 ## Testing
@@ -460,13 +461,13 @@ else starts.
 | Gate | Question                                                           | Done when                                                                                                                                                                                                                                                       |
 | ---- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | G1   | Does a typed `hazel` vocabulary work on both hosts?                | `hz:` tags with slot children, a link-vs-button prop swap, an iOS-only extension and a web-only extension: the browser draws the web parts and the placeholder, iOS draws the native parts and the fallback, both from one component; JSON props cross the wire |
-| G6   | Codegen and parity                                                 | recipes for `item`, `section` and `button` generate CSS and Swift; the gallery pixel-diffs the `hazel` versions against today's Foldkit components in both themes within tolerance                                                                              |
+| G6   | Codegen and parity                                                 | recipes for `item`, `section` and `button` generate CSS and Swift; the gallery pixel-diffs the `hazel` versions against the old kit's components in both themes within tolerance                                                                                |
 | G4   | JavaScriptCore on its own thread, on a device                      | measured JS cost without JIT for mount and update of the channel list; presses and batches cross threads with no dropped frames while JS is busy for 50 ms; the JS-side scheduler is in place                                                                   |
 | G8   | Per-node observation in Swift                                      | changing one row's prop redraws only that row (Instruments or a render counter), on a 500-row tree                                                                                                                                                              |
 | G7   | Native message list                                                | 3,000 messages with `richText`, reactions and attachments in a native `list`: prepend older pages with anchoring, stick to bottom, 120 fps flings on a device; settles who windows rows (JS or native) and what a row costs on the wire                         |
 | G5   | Controlled text through the wire                                   | typing fast into a native `textField` bound to Model never loses or reorders characters, with the revision scheme above                                                                                                                                         |
-| D0   | Data package extraction (not a gate, a prerequisite for G2 and G3) | `@hazel/client-data` holds collections, live queries and sync with platform services injected; `web-foldkit` uses it unchanged in behaviour                                                                                                                     |
-| G2   | An island inside the Foldkit app                                   | the channel list mounts in `web-foldkit` over `@hazel/client-data`, updates live, and passes the island checks above                                                                                                                                            |
+| D0   | Data package extraction (not a gate, a prerequisite for G2 and G3) | `@hazel/client-data` holds collections, live queries and sync with platform services injected; `web` uses it unchanged in behaviour                                                                                                                             |
+| G2   | An island inside the old web app                                   | the channel list mounts in `web` over `@hazel/client-data`, updates live, and passes the island checks above                                                                                                                                                    |
 | G3   | Data layer in JavaScriptCore                                       | the iOS app shows live channels from a dev backend through the Swift-backed services; no browser API left unprovided                                                                                                                                            |
 
 ### Phase 1: contracts (one agent, user-reviewed)
@@ -508,7 +509,7 @@ Each lane owns only the paths listed and verifies with its own command, never th
 | -------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | A1 Web: layout and content                               | `src/web/primitives/{layout,content}/`                   | fixtures pass in the browser runner, pixel diffs within tolerance                                                                        |
 | A2 Web: controls                                         | `src/web/primitives/controls/`                           | same, plus keyboard and ARIA checks per control                                                                                          |
-| A3 Web: overlays and focus                               | `src/web/primitives/overlays/`, `src/web/focus/`         | same, plus focus trapping and return, stacking with the Foldkit app's hosts                                                              |
+| A3 Web: overlays and focus                               | `src/web/primitives/overlays/`, `src/web/focus/`         | same, plus focus trapping and return, stacking with the old app's hosts                                                                  |
 | A4 Web: structure and list                               | `src/web/primitives/{structure,list}/`                   | same, plus list virtualization and anchoring                                                                                             |
 | A5 Web: chat primitives                                  | `src/web/primitives/chat/`                               | same, against today's message row in the gallery                                                                                         |
 | B Native host (TS)                                       | `src/native/`                                            | goldens pass, commands and replies round trip, nodes freed on removal, extensions cross with typed props                                 |
@@ -531,7 +532,7 @@ performance numbers.
 ### Phase 4: the rest
 
 Superseded by the user's decision (2026-11-26): the whole web app moves to Effect UI on the `hazel`
-vocabulary, with no Foldkit left and no screen twice. The plan, inventory, contract wave and lanes are
+vocabulary, with none of the old framework left and no screen twice. The plan, inventory, contract wave and lanes are
 in `docs/hazel-ui-phase4.md`.
 
 ## Rules for implementing agents
@@ -563,7 +564,7 @@ in `docs/hazel-ui-phase4.md`.
 | The closed sets do not fit real screens            | sets derived from the hardest screens in phase 1; `HAZEL-GAP` ledger instead of ad hoc styling                                                                                                                               |
 | Vocabulary bloat                                   | props and states before primitives; a primitive lands only with both renderers and fixtures                                                                                                                                  |
 | Lanes collide on shared files                      | C0 scaffold, glob registries, per-primitive recipe files, an integrator for shared files                                                                                                                                     |
-| Two frameworks in the web app during islands       | islands share the data package, not state; Foldkit owns routing and the head                                                                                                                                                 |
+| Two frameworks in the web app during islands       | islands share the data package, not state; the old app owned routing and the head                                                                                                                                            |
 | Lost hot reload and devtools for `hazel` roots     | accepted for now; raise custom-root support upstream                                                                                                                                                                         |
 | Native mount decode cost                           | decode on the JS thread; pass batches as UTF-8 bytes (G7 cut a 3,000-message decode from 127 ms to about 35 ms)                                                                                                              |
 | No JIT on a device                                 | measured with JIT off on the simulator (G4): about 4.5x on tight loops, little on mount or a single update; 100 separate JS turns cost about 45 ms, so coalesce socket frames into one turn. Still to measure on a device    |

@@ -5,7 +5,7 @@ import { generateRgbShades } from "./shades"
 
 /**
  * The app's theme customization (brand colour, gray palette, radius) as the tokens it changes: the
- * one place the derivation lives. The web sets it as CSS variables (`web-foldkit/src/core/lib/theme/
+ * one place the derivation lives. The web sets it as CSS variables (`web/src/core/lib/theme/
  * apply.ts`); the phone resolves it here to sRGB tables and hands them to HazelUI (`apps/ios/script/
  * theme.ts`); the generator writes the default theme's table into `HazelTheme.generated.swift`.
  */
@@ -60,7 +60,7 @@ export type ShadeKey = (typeof SHADE_KEYS)[number]
 type Scale = ReadonlyArray<readonly [number, number, number]>
 
 /**
- * The Untitled UI scales the theme draws (the same values as `web-foldkit/src/core/styles/theme.css`
+ * The Untitled UI scales the theme draws (the same values as `web/src/core/styles/theme.css`
  * `--color-<name>-*`; the theme sets these, not those): the gray palettes and the brand swatches. sRGB 0-255, in
  * `SHADE_KEYS` order.
  */

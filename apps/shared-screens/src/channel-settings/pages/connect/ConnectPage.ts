@@ -1,9 +1,9 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/channels/:channelId/settings/connect` (the deleted Foldkit `page/channel-settings/connect`):
- * the workspaces the channel is shared with over Hazel Connect, its outgoing invitations, and the
- * share dialog. Disconnecting asks first; a guest leaves the shared channel instead.
+ * `/:org/channels/:channelId/settings/connect`: the workspaces the channel is shared with over Hazel Connect,
+ * its outgoing invitations, and the share dialog. Disconnecting asks first; a guest leaves the shared channel
+ * instead.
  */
 import { Command, Component, Query, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
@@ -27,6 +27,7 @@ import {
 	successToast,
 	toast,
 } from "../../../modals/feedback"
+import { relativeTimeText } from "../../../lib/relative-time"
 import { channelStream } from "../../../shell/queries"
 import { isRetryable, pageHeader } from "../../ui"
 import { ShareChannelModal } from "./ShareChannelModal"
@@ -54,7 +55,7 @@ export const Invite = Schema.Struct({
 })
 export type Invite = typeof Invite.Type
 
-export const ConnectProps = Schema.Struct({ channelId: ChannelId, session: Session })
+export const ConnectProps = Schema.Struct({ channelId: ChannelId, session: Session, nowMs: Schema.Finite })
 export type ConnectProps = typeof ConnectProps.Type
 
 export const ConnectModel = Schema.Struct({
@@ -436,11 +437,7 @@ const invitations = (h: H, model: ConnectModel, invites: ReadonlyArray<Invite>) 
 							),
 							h.tableCell
 								.column("sent")
-								.children(
-									h.text
-										.tone("muted")
-										.children(new Date(invite.createdAtMs).toLocaleDateString()),
-								),
+								.children(relativeTimeText(h, invite.createdAtMs, h.props.nowMs)),
 							h.tableCell.column("actions").children(
 								invite.status !== "pending"
 									? null

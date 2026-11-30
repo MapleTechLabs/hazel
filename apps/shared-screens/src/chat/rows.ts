@@ -1,6 +1,6 @@
 /**
  * The message list's entries from its data: today's grouping, date dividers and "New" line
- * (`web-foldkit/src/page/chat/derive.ts` `toDisplayRows`), each message shaped into the row data the
+ * (`web/src/page/chat/derive.ts` `toDisplayRows`), each message shaped into the row data the
  * `message` primitive draws. Pure, so the grouping is tested without a host.
  */
 import type { ChannelId, MessageId, UserId } from "@hazel/schema"

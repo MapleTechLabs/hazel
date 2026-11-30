@@ -2,7 +2,7 @@
 // @effect-diagnostics experimentalApiUsage:off
 /**
  * What every modal shares: its one event, the toasts it shows and the copy for a failed write.
- * The copy is today's (`web-foldkit/src/core/lib/error-messages.ts`): a failure the modal can't
+ * The copy is today's (`web/src/core/lib/error-messages.ts`): a failure the modal can't
  * name itself collapses to a common reason, and no server text is ever shown.
  */
 import { UiSchema } from "@effect/ui"

@@ -9,7 +9,7 @@ screens fully native) and `docs/hazel-ui-phase4.md`.
 
 TestFlight 3186.5 (`e4949db`) felt like a web page: sideways panning, selectable chrome text, desktop
 menus on long press, no swipe back. The shipping app (`HazelHybrid`) is the web app in a `WKWebView`
-whose native parts keyed off DOM annotations that only the Foldkit pages wrote: `data-ui`
+whose native parts keyed off DOM annotations that only the old web pages wrote: `data-ui`
 (`ui/semantic.ts`, 10 files before, 1 now), `nativeContextMenu` (`page/chat/row-context.ts`), the
 message list's `data-list-count` and `data-list-key` (`mount/message-list.ts`, deleted) and
 `mobileBackLink`. Phase 4 replaced those pages with `hazel` ones, `readScreen()` returns null, the
@@ -26,8 +26,8 @@ shell never pushes (`ShellView.swift` `follow`), and everything is the web view 
    capture code (`web/list-capture.ts`, `semantic-tree.ts`, `look.ts`, `NativeList`, `NativeScreen`,
    `FramePool`) are deleted once `Hazel` covers the phone's flows.
 3. **No stopgap** for the hybrid: TestFlight is not in use yet.
-4. **The route table moves to shared code**, off `foldkit/route`, on Effect UI's `Route`; the web
-   imports it from there.
+4. **The route table moves to shared code**, on Effect UI's `Route` (`apps/shared-screens/src/app/route.ts`);
+   the web imports it from there.
 5. **Everything native:** system navigation, menus, sheets, alerts, pickers and keyboard. Message
    text is selected the iOS way, through "Select Text" in the long-press menu; nothing else selects.
 
@@ -55,7 +55,7 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   install, the clock, the theme and sounds), and on the phone its tab and title; the tabs are one
   table there (`TABS`). Every route has an entry, so a new route does not compile until it says
   what it draws everywhere. Each host only says how it loads a page (`app/pages.ts`'s `PageTable`):
-  the phone's `phone/pages.ts` (all in the bundle), the web's `web-foldkit/src/root/native-pages.ts`
+  the phone's `phone/pages.ts` (all in the bundle), the web's `web/src/root/native-pages.ts`
   (lazy chunks with browser Layers). A page the web frames in its shell is `framed` (the phone puts
   it in a titled screen). There is no web fallback: the only web view is a bot's HTML page
   (`HtmlRender`).

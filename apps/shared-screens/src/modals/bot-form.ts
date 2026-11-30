@@ -1,8 +1,8 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The form the create and edit bot modals share (the deleted Foldkit `overlay/modal/bot-form.ts`):
- * name, description, permissions and the marketplace switch, with the API's name rule.
+ * The form the create and edit bot modals share: name, description, permissions and the marketplace switch,
+ * with the API's name rule.
  */
 import { ApiScope } from "@hazel/domain/scopes"
 import type { Hazel } from "@hazel/ui/vocabulary/index"

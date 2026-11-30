@@ -1,11 +1,10 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/customers/list?view=`, the customers list (the deleted Foldkit `page/customers/list`,
- * `docs/customers/spec.md` §3): saved-view tabs over the synced accounts (drag to reorder, the view
- * menu, save and delete), the controls (search, filters, sort, columns), the table with its
- * sparklines and row pages, bulk actions (owner, tag, export) and the keyboard. A view's filters,
- * sort and columns load into `draft`; editing the draft offers "Save view".
+ * `/:org/customers/list?view=`, the customers list (`docs/customers/spec.md` §3): saved-view tabs over the
+ * synced accounts (drag to reorder, the view menu, save and delete), the controls (search, filters, sort,
+ * columns), the table with its sparklines and row pages, bulk actions (owner, tag, export) and the keyboard.
+ * A view's filters, sort and columns load into `draft`; editing the draft offers "Save view".
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

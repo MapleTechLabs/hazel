@@ -37,7 +37,7 @@ Handlers, compute, ingest implementation, UI and lab are the work in §7.
 - **Sync.** `GET /sync/:kind/:id` and `/sync/mux` (`worker/sync-route.ts:60`); per-kind source
   with per-principal `visible` conditions (`worker/objects/sources/*`), change triggers + `_changes`
   (`packages/sync-do`). Client: `libs/effect-db-collection`, collections in
-  `apps/web-foldkit/src/core/db/collections.ts`, source sets in `core/db/sync.ts`.
+  `apps/web/src/core/db/collections.ts`, source sets in `core/db/sync.ts`.
 - **Integrations today.** `integration_connections` + encrypted `integration_tokens` live in the
   `OrgObject` (`worker/objects/org/integrations.ts:74` `ConnectIntegrationCall`); AES-GCM via
   `services/integration-encryption.ts` (`INTEGRATION_ENCRYPTION_KEY`, versioned keys); an API-key
@@ -46,13 +46,13 @@ Handlers, compute, ingest implementation, UI and lab are the work in §7.
   (`routes/webhooks.http.ts:57`).
 - **Scheduling.** No cron/cluster: objects schedule their own work via the alarm (`rssDeadlines` in
   `worker/objects/org/rss.ts:62` is the model).
-- **Frontend.** Foldkit pages (`src/page/registry.ts:49`, `src/page/contract.ts`), flat routes
-  (`src/route.ts`, `orgSectionOf` `:388` defaults unknown org routes to "Chat"), shell
-  (`src/shell/app-shell.ts:53` `navRail`, badge pattern `bellIcon` `:32`), sidebars
-  (`src/shell/sidebars.ts`), layout dispatch (`src/app/view.ts:89` `sectionBody`, `:119`
-  `secondarySidebar`). No charts and no table component exist. Gallery = vitest browser screenshots
-  (`src/design.gallery.ts`). Maple's web app is also Foldkit; its lab
-  (`maple/apps/web/src/lab/{define,boot,registry}.ts`) ports directly.
+- **Frontend.** Pages are Effect UI components in the `hazel` vocabulary, in `apps/shared-screens/src`
+  (the customers screens under `customers/`), each registered in `apps/web/src/root/native-pages.ts`.
+  Routes are the shared table (`apps/shared-screens/src/app/route.ts`); the web's helpers over it are in
+  `apps/web/src/route.ts` (`orgSectionOf` defaults unknown org routes to "Chat"). The frame (nav rail,
+  dock, main column) is `apps/web/src/root/frame.ts`; the sidebars are the shell's children
+  (`root/children.ts`). `packages/ui` has `chart` and `table` primitives. Maple's lab
+  (`maple/apps/web/src/lab/{define,boot,registry}.ts`) was the model for §6.4.
 
 ---
 
@@ -466,7 +466,7 @@ Needs attention coverage: they evaluate every non-churned account in the rule's 
   was never opened there (no cheap directory flag says so); the org id is unguessable and the
   object refuses the unknown connection.
 
-## 6. Frontend (`apps/web-foldkit`)
+## 6. Frontend (`apps/web`)
 
 ### 6.1 Structure
 
@@ -542,7 +542,7 @@ Pages (artboards):
 Since deleted, with the design gallery: the customers fixtures now live in `src/test/fixtures/`
 and serve the scene and story tests only. The plan below is kept as history.
 
-Port Maple's lab: interactive, fixture-driven Foldkit programs at `/lab/<path>` (dev, or
+Port Maple's lab: interactive, fixture-driven programs at `/lab/<path>` (dev, or
 `VITE_HAZEL_LAB=on`), complementing the screenshot gallery.
 
 - `src/lab/define.ts` (`defineLab(title, program)` → `Runtime.makeElement` into a container),

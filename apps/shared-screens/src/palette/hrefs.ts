@@ -1,5 +1,5 @@
 /**
- * The in-app links the palette opens, as the web's routes print them (`web-foldkit/src/route.ts`;
+ * The in-app links the palette opens, as the web's routes print them (`web/src/route.ts`;
  * `root/palette.test.ts` checks them against it).
  */
 import type { ChannelId, CustomerAccountId } from "@hazel/schema"

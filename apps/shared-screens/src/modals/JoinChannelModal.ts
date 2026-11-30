@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Browse channels (the deleted Foldkit `overlay/modal/join-channel.ts`, legacy `join-channel-modal.tsx`): the
- * organization's channels the user is not in, searchable, each with Join.
+ * Browse channels: the organization's channels the user is not in, searchable, each with Join.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ChannelId, OrganizationId, UserId } from "@hazel/schema"

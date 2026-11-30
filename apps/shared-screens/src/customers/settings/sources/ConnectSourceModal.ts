@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Connect (or reconnect) a data source (today's `web-foldkit/.../settings/sources/dialogs.ts`
+ * Connect (or reconnect) a data source (today's `web/.../settings/sources/dialogs.ts`
  * connect modal): the key and the matching options, then, once connected, the webhook step.
  * Connecting is one call (validate with the provider, store the key, start the backfill), so
  * "Test and connect" is the only test. The webhook URL carries the new connection's id.

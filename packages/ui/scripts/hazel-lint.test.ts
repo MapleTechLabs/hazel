@@ -18,7 +18,7 @@ const plantIn = (dir: string) => (name: string, source: string) => {
 	return path
 }
 const plant = plantIn("apps/shared-screens/src")
-const plantInWeb = plantIn("apps/web-foldkit/src")
+const plantInWeb = plantIn("apps/web/src")
 
 /** The lines of a lint run that report `rule` (`hazel-ui(no-raw-color)`). */
 const hitsOf = (stdout: string, rule: string) => stdout.split("\n").filter((line) => line.includes(rule))
@@ -116,7 +116,7 @@ describe("hazel-ui token rules", () => {
 })
 
 /** Where screens and renderers mark a gap: `// HAZEL-GAP(<id>): <need>` (`LANES.md`, step 7). */
-const MARKED = ["apps/shared-screens/src", "apps/web-foldkit/src", "packages/ui/src"]
+const MARKED = ["apps/shared-screens/src", "apps/web/src", "packages/ui/src"]
 
 describe("HAZEL-GAP markers", () => {
 	it("each has a row in GAPS.md", () => {

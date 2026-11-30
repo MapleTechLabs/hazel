@@ -1,5 +1,5 @@
 /**
- * The Data sources pages' rows (today's `web-foldkit/.../settings/sources/queries.ts`): every
+ * The Data sources pages' rows (today's `web/.../settings/sources/queries.ts`): every
  * connection of the org (disconnected ones too, shown as stale) and the sync runs the source keeps
  * (the last 7 days), dates as epoch ms, plus the live queries that read them.
  */

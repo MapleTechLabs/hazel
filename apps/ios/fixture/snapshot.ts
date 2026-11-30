@@ -414,7 +414,7 @@ const GENERAL: ReadonlyArray<readonly [Person, number, string, Extras?]> = [
 	[
 		ada,
 		3,
-		"Yes, in the engineering doc. Short version: boot the real Foldkit app in Bun and render it natively.",
+		"Yes, in the engineering doc. Short version: boot the real web app in Bun and render it natively.",
 	],
 	[katherine, 14, "Coffee machine on the second floor is fixed, for anyone who cares."],
 	[margaret, 1, "I care deeply."],

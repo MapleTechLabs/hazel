@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Link unfurls as queries (today's `web-foldkit/src/chat/unfurl.ts` Commands): one `queryMany` entry
+ * Link unfurls as queries (today's `web/src/chat/unfurl.ts` Commands): one `queryMany` entry
  * per link preview and per tweet, fetched from the install's link-preview worker. A result is the
  * card the row draws; loading and failure are the query's own states.
  */

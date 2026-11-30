@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The one-channel suggestion prompt (today's `web-foldkit/src/customers/suggestion-prompt.ts`):
+ * The one-channel suggestion prompt (today's `web/src/customers/suggestion-prompt.ts`):
  * "Looks like Acme" with the strongest reason, Link and Dismiss. Mount it while the channel has no
  * customer; asking re-scores the channel first. An accepted link arrives through the org source.
  */

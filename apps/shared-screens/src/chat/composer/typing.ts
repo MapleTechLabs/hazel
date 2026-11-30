@@ -1,5 +1,5 @@
 /**
- * `useTyping` as pure steps (today's `web-foldkit/src/composer/typing.ts`): a heartbeat at most every
+ * `useTyping` as pure steps (today's `web/src/composer/typing.ts`): a heartbeat at most every
  * 1.5s while the draft has text, and a delete when it empties, after 6s idle, on send or on blur.
  * Each step returns the next state and what to run; versions make a superseded timer a no-op.
  */

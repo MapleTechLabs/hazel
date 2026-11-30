@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/customers/settings/feature-flags` (`web-foldkit/src/page/customers/settings/feature-flags`,
+ * `/$orgSlug/customers/settings/feature-flags` (`web/src/page/customers/settings/feature-flags`,
  * now deleted): the boolean keys of the customers' records in their source, plus the ones created
  * here. A flag opens to the customers that have it; admins create, delete and assign flags.
  */

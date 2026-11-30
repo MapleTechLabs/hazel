@@ -1,5 +1,5 @@
 /**
- * What a DMs row says, as today's phone DMs tab says it (`web-foldkit/src/page/chat-index/mobile-dms.ts`):
+ * What a DMs row says, as today's phone DMs tab says it (`web/src/page/chat-index/mobile-dms.ts`):
  * the name, the last message with its author, a short time. Pure, so both hosts and tests share it.
  */
 import type { UserId } from "@hazel/schema"

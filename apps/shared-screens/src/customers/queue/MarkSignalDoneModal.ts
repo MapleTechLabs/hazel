@@ -1,9 +1,8 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * "Mark signal as done" (the deleted Foldkit `attention/done-dialog.ts`, Wonder: Queue Mark Done
- * Dialog): an outcome and an optional note. The write is optimistic, so the row leaves the queue at
- * once; a failure toasts after the dialog has closed.
+ * "Mark signal as done" (Wonder: Queue Mark Done Dialog): an outcome and an optional note. The write is
+ * optimistic, so the row leaves the queue at once; a failure toasts after the dialog has closed.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { SignalOutcome, SignalSeverity } from "@hazel/domain/customers"

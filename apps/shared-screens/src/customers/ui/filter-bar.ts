@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The list and queue controls (today's `web-foldkit/src/customers/ui/filter-bar.ts` and
+ * The list and queue controls (today's `web/src/customers/ui/filter-bar.ts` and
  * `shortcuts.ts`): view tabs with counts, the range picker, search, filter chips, `+ Filter`, the
  * sort trigger and the keyboard hint bar. Selection comes in, the caller's message goes out.
  */

@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { SectionStyle } from "../schema.ts"
 
 /**
- * A sidebar section: `sidebarSection` with a label (`apps/web-foldkit/src/ui/sidebar.ts`). The rows
+ * A sidebar section: `sidebarSection` with a label (`apps/web/src/ui/sidebar.ts`). The rows
  * wrap, so a header action (`hz:action`, first in `content`) shares the title's line and each item,
  * filling the width, takes a line of its own. Collapsed rows and the drop line are the renderer's.
  */

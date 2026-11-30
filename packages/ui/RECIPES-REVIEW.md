@@ -2,7 +2,7 @@
 
 What each recipe must use, per state, so the integrator can check the primitive lanes' recipes
 (`src/style/recipes/<tag>.ts`) after merge. Token names are `src/style/tokens.ts`; the seed each row
-comes from is in brackets (`ui/` is `apps/web-foldkit/src/core/components/ui/`). A recipe that
+comes from is in brackets (`ui/` is `apps/web/src/core/components/ui/`). A recipe that
 needs a colour or step not listed here uses the nearest token and adds a `HAZEL-GAP` row; it never
 names a palette step (`palette.*`) or a literal.
 

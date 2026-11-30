@@ -1,9 +1,9 @@
 /**
  * The web's overlay stack (lane A3): every open `hazel` overlay is a layer, topmost last. The top layer
  * takes Escape, an outside press and (when modal) traps Tab; closing it returns focus to where it came
- * from. The Foldkit app's own overlays (`apps/web-foldkit/src/ui/aria/overlay.ts`: the portal root,
- * `data-overlay-root`, native dialogs) form a separate stack: a key or press inside one that does not
- * hold the hazel layer belongs to the app, so the two never dismiss each other's overlays.
+ * from. Overlays that are not hazel layers (`data-overlay-root`, native dialogs) form a separate stack:
+ * a key or press inside one that does not hold the hazel layer belongs to it, so the two never dismiss
+ * each other's overlays.
  */
 import { focusElement, focusFirst, tabbables } from "./focusable.ts"
 import { isolate } from "./isolate.ts"

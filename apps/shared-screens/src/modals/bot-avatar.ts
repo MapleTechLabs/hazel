@@ -2,7 +2,7 @@
 // @effect-diagnostics experimentalApiUsage:off
 /**
  * Picking and storing a bot's avatar: the host opens its picker and uploads the image to the bot's
- * avatar target (`Files` uploads attachments only). The web's is `web-foldkit/src/root/bot-avatar.ts`.
+ * avatar target (`Files` uploads attachments only). The web's is `web/src/root/bot-avatar.ts`.
  */
 import type { BotId } from "@hazel/schema"
 import { Context, type Effect, Schema } from "effect"

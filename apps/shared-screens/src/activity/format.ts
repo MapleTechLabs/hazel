@@ -1,5 +1,5 @@
 /**
- * The inbox's text rules, ported from `web-foldkit/src/page/notifications/inbox/format.ts` and
+ * The inbox's text rules, ported from `web/src/page/notifications/inbox/format.ts` and
  * `~/lib/format-distance` (date-fns 4 wording, en-US), so both platforms word a row the same way.
  * Pure functions of a row and the Model's clock (`nowMs`).
  */

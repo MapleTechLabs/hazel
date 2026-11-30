@@ -18,7 +18,7 @@ export const menuListParts = {
 export type MenuListPart = keyof typeof menuListParts
 
 /**
- * The kit's menu (`apps/web-foldkit/src/ui/menu-view.ts`): a raised panel, padded rows with a
+ * The kit's menu (`apps/web/src/ui/menu-view.ts`): a raised panel, padded rows with a
  * leading icon, a check or a submenu chevron at the end, group titles and hairline separators.
  * Highlight, destructive ink and placement are the renderer's.
  */

@@ -4,7 +4,7 @@
  * token types' ink group (`data-syntax`); `styles.ts` colours the groups from `--hz-color-syntax-*`.
  */
 // The tokenizer stays in the app until `prismjs` is this package's dependency: it resolves from there.
-import { codeLeaves } from "../../../../../../apps/web-foldkit/src/editor/code-highlight.ts"
+import { codeLeaves } from "../../../../../../apps/web/src/editor/code-highlight.ts"
 
 /** The ink groups in rule order: when a run has several types, the later group wins. */
 const groups: ReadonlyArray<readonly [group: string, types: ReadonlyArray<string>]> = [

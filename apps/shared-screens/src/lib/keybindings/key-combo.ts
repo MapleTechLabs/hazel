@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect"
 
 /**
- * One key press with its modifiers, in the notation Foldkit's `Dom.streamFromKeyBindings` matches
+ * One key press with its modifiers, in the notation the web app's `streamFromKeyBindings` matches
  * (`Mod+Shift+K`, `Alt+ArrowUp`, `Escape`). `Mod` is ⌘ on Apple platforms and Ctrl elsewhere, so a
  * combo recorded on a Mac means the same thing on Windows.
  *
@@ -93,7 +93,7 @@ const canonicalKey = (raw: string): string | undefined => {
 	return [...upper].length === 1 ? upper : raw
 }
 
-/** Reads `Mod+Shift+K`; `undefined` for anything Foldkit would reject. */
+/** Reads `Mod+Shift+K`; `undefined` for anything that is not a key combo. */
 export const parseCombo = (text: string): ParsedCombo | undefined => {
 	const parts = text.split("+")
 	const rawKey = parts.at(-1)
@@ -113,7 +113,7 @@ export const parseCombo = (text: string): ParsedCombo | undefined => {
 const formatParsed = ({ modifiers, key }: ParsedCombo): string =>
 	[...MODIFIER_ORDER.filter((modifier) => modifiers.has(modifier)), key].join("+")
 
-/** A key press, as stored and as bound: valid for Foldkit, and canonical. */
+/** A key press, as stored and as bound: valid and canonical. */
 export const KeyCombo = Schema.String.check(
 	Schema.makeFilter((text: string) => {
 		const parsed = parseCombo(text)

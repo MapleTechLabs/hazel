@@ -1,7 +1,7 @@
 /**
  * The settings pages' images on iPhone: `ImageUploads` (avatars, logos, bot avatars), the
  * `AvatarCropper` beside it, and the Custom emojis page's `EmojiFiles`, as the web's
- * (`web-foldkit/src/root/image-uploads.ts`, `emoji-files.ts`). The system picker and the crop are
+ * (`web/src/root/image-uploads.ts`, `emoji-files.ts`). The system picker and the crop are
  * Swift's (`HazelUI/Runtime/NativeImages.swift`, on `__native.files`): a picked image is held on
  * disk by a handle and shows by its `file://` URL; its bytes never enter JS. The upload is the web's
  * presign (`HazelApiClient`) and a PUT of the held file from disk (`files.upload`).

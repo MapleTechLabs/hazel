@@ -1,10 +1,13 @@
 # Cross-platform UI: one view, native renderers
 
-Status: phase 0 spike done (branch `t3/cross-platform-ui-spike`), see "Spike results".
+Status: phase 0 spike done (branch `t3/cross-platform-ui-spike`), see "Spike results". Superseded by
+`docs/hazel-ui.md`: shared screens are Effect UI components in the `hazel` vocabulary, and the whole web
+app runs on Effect UI. This document records the earlier plan, made when the web app ran on a different
+Elm-style framework.
 
 ## Goal
 
-Every screen has one Foldkit view. The view says what is on screen in a small, platform-neutral
+Every screen has one view. The view says what is on screen in a small, platform-neutral
 vocabulary, and each platform draws it with its own components: the DOM on the web, SwiftUI on iOS
 (and macOS); the Tauri app keeps the web view on desktop. Model, update, routing and data stay shared as they are.
 
@@ -16,7 +19,7 @@ that describes _what_ it shows rather than _how the web draws it_ can.
 
 1. **Primitives annotate the HTML, they don't replace it.** A kit element keeps the markup and
    classes the web draws, and also says what it is: `data-ui="item"` and typed props in
-   `data-ui-props` (`apps/web-foldkit/src/ui/semantic.ts`), as native islands (`data-native=...`)
+   `data-ui-props` (`apps/web/src/ui/semantic.ts`), as native islands (`data-native=...`)
    already do. The web cannot regress; a native renderer reads only the semantic attributes, and
    what has none is visibly unconverted to it.
 2. **Platform differences live inside primitives, never in pages.** `menu` is a popover on the web
@@ -24,9 +27,9 @@ that describes _what_ it shows rather than _how the web draws it_ can.
    asks which platform it is on. One counted escape hatch: `webOnly(...)`.
 3. **Unconverted screens fall back to the web view** inside the native navigation stack
    (`apps/ios`), so the whole app works on iOS from the start and screens convert one by one.
-4. **One wire for native renderers.** Generalize the wire Rune used (`packages/foldkit-rune`, removed: see git history; stable paths,
-   handler ids, unchanged subtrees by reference) into `packages/foldkit-native`, carrying semantic
-   nodes instead of CSS, fed by Foldkit's `RenderTarget`, for the SwiftUI host.
+4. **One wire for native renderers.** Generalize the wire Rune used (removed: see git history; stable paths, handler ids, unchanged
+   subtrees by reference) into a native-wire package, carrying semantic nodes instead of CSS, fed by
+   the web framework's `RenderTarget`, for the SwiftUI host.
 5. **Native owns the hot paths.** Scrolling, typing, gestures and animation never wait on JS. Lists
    get row data with stable ids; text fields own their text while editing (revisioned echoes);
    swipe-back completes natively, then sends a Message.
@@ -47,7 +50,7 @@ Tokens (spacing, semantic colors, type, radii) come from `theme.css` and are exp
 ## Phases
 
 0. **Proof** (done): semantic attributes, the channel list converted, a SwiftUI renderer.
-1. **Foundation** (2–3 weeks): `packages/foldkit-native` on `RenderTarget` (no DOM), tokens export,
+1. **Foundation** (2–3 weeks): a native-wire package on `RenderTarget` (no DOM), tokens export,
    `navigation`/`screen`/`tabBar`/`splitView` with route ↔ `NavigationStack`, web view fallback,
    `no-raw-layout` lint with a ratchet baseline and a per-screen "native-ready" report.
 2. **Core loop** (4–6 weeks): channel (`list` of messages, `richText`, attachments, reactions,
@@ -71,7 +74,7 @@ Tokens (spacing, semantic colors, type, radii) come from `theme.css` and are exp
 
 What was built:
 
-- `apps/web-foldkit/src/ui/semantic.ts`: `screen`, `section`, `item`, `action`.
+- `apps/web/src/ui/semantic.ts`: `screen`, `section`, `item`, `action`.
 - The channel list annotated where it is built (sidebar screen, sections, channel/DM/thread rows,
   the "+" actions): about 60 lines over five files, no markup or class changed. All 2716 web tests
   pass.
@@ -85,14 +88,14 @@ What it showed (iPhone 17 Pro simulator, iOS 26.4):
 - A row press is the web link's click: the router moves, and the unconverted channel page is pushed
   by the native stack, with the system's glass back button and interactive swipe-back.
 - The long-press menu is the system's, built from the menu data the view already declares
-  (`nativeContextMenu`): symbols, destructive items, submenu. A choice goes through Foldkit's
+  (`nativeContextMenu`): symbols, destructive items, submenu. A choice goes through the page's
   `update` (it sent `channelMember.update`; the offline fixture has no answer for it).
 - Unconverted parts show in place (org switcher, the create-channel hint): the gap is visible.
 
 Lessons:
 
 - The web view must stay in the window: WebKit stops animation frames for a view outside it, and
-  Foldkit renders on them, so the whole app froze. The shell parks it behind the native screen.
+  the web framework rendered on them, so the whole app froze. The shell parks it behind the native screen.
 - `display: contents` wrappers read as invisible to `checkVisibility()`; the reader allows them.
 - Containers (`screen`, `section`) and leaves (`item`, `action`) differ: inside a leaf only nested
   nodes count; inside a container, un-annotated text is unconverted.

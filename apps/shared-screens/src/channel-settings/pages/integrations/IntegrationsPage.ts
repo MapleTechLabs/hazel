@@ -1,10 +1,9 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/channels/:channelId/settings/integrations` (the deleted Foldkit `page/channel-settings/
- * integrations`): what posts into the channel. GitHub's repositories and the RSS feeds (each paused,
- * resumed or removed from its menu), OpenStatus and Railway (a webhook each, its URL shown once), and
- * the channel's own webhooks with the form that creates one.
+ * `/:org/channels/:channelId/settings/integrations`: what posts into the channel. GitHub's repositories and
+ * the RSS feeds (each paused, resumed or removed from its menu), OpenStatus and Railway (a webhook each, its
+ * URL shown once), and the channel's own webhooks with the form that creates one.
  */
 import { getBrandfetchIcon } from "../../../settings/integrations/catalog"
 import { RssSubscription } from "@hazel/domain/models"

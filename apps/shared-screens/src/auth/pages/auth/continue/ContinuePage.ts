@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/auth/continue?provider=` (`web-foldkit/src/page/auth/continue`, now deleted): the OAuth callback
+ * `/auth/continue?provider=` (`web/src/page/auth/continue`, now deleted): the OAuth callback
  * just linked this provider account to an existing Hazel account (same verified email), so signing
  * in once more lands in it. The page starts that sign-in as it opens.
  */

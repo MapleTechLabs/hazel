@@ -1,6 +1,6 @@
 /**
  * The numbers behind `hz:lightbox`'s gestures (lane A3), free of the DOM: today's viewer math
- * (`apps/web-foldkit/src/chat/viewer/math.ts`), which goes when its page lanes delete the viewer.
+ * (`apps/web/src/chat/viewer/math.ts`), which goes when its page lanes delete the viewer.
  * Constants and formulas follow ramka's `gesture-math.ts` and `pull-math.ts` (MIT, Copyright (c)
  * 2026 Artur Bień): see ./LICENSE-ramka.
  */

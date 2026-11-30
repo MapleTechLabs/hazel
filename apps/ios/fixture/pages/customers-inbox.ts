@@ -1,6 +1,6 @@
 import type * as Customers from "@hazel/domain/customers"
-import { ISSUE_SLAS, ISSUES } from "../../../web-foldkit/src/test/fixtures/issues"
-import { JONAS, MAYA, NOW as LAB_NOW } from "../../../web-foldkit/src/test/fixtures/customers"
+import { ISSUE_SLAS, ISSUES } from "../../../web/src/test/fixtures/issues"
+import { JONAS, MAYA, NOW as LAB_NOW } from "../../../web/src/test/fixtures/customers"
 import { customersRpcs, seedCustomers } from "../customers-seed"
 import type { FixtureServer } from "../fixture-socket"
 import type { PageFixture } from "../page-fixture"

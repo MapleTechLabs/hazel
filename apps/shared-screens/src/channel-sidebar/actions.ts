@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The sidebar menus' writes (once `web-foldkit/src/shell/channels-sidebar/actions.ts`): a row's or a
+ * The sidebar menus' writes (once `web/src/shell/channels-sidebar/actions.ts`): a row's or a
  * section's choice, resolved from the sidebar's Model into one write, run optimistically through the
  * app's data, ending in today's toast.
  */

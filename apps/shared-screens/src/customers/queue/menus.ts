@@ -1,5 +1,5 @@
 /**
- * The queue's menus as data (today's `web-foldkit/src/customers/ui/menus.ts` and the attention page's
+ * The queue's menus as data (today's `web/src/customers/ui/menus.ts` and the attention page's
  * entries): assign, snooze (with mute), filter and sort. A selected entry's id comes back to the page.
  */
 import * as Customers from "@hazel/domain/customers"

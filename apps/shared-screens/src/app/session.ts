@@ -1,6 +1,6 @@
 /**
  * The session a page reads as a prop: who is signed in, the route's organization and the user's
- * row in it, as the app's root holds them (`web-foldkit/src/root/state.ts`). A page never copies
+ * row in it, as the app's root holds them (`web/src/root/state.ts`). A page never copies
  * it into its Model.
  */
 import { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"

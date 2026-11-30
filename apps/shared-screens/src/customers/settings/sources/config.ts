@@ -1,6 +1,6 @@
 /**
  * Reading and editing a connection's provider config by a descriptor's field key (today's
- * `web-foldkit/.../settings/sources/model.ts`): the config's schema checks every edit.
+ * `web/.../settings/sources/model.ts`): the config's schema checks every edit.
  */
 import { IntegrationConfig } from "@hazel/customer-integrations"
 import type { ConnectionConfig } from "@hazel/domain/customers"

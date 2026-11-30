@@ -1,6 +1,6 @@
 /**
  * Per-page fixture data: `./pages/<id>.ts` default-exports a `PageFixture`, the file name the page's
- * id in `apps/web-foldkit/src/parity/pages/`. The fixture API applies a page's data on request
+ * id in `apps/web/src/parity/pages/`. The fixture API applies a page's data on request
  * (`scripts/fixture-backend.ts --page <id>`), so a screen that needs it shows on the simulator.
  */
 import type { FixtureServer } from "./fixture-socket"

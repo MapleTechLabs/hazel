@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/connect-invites` (the deleted `web-foldkit/src/page/settings/connect-invites`):
+ * `/:org/settings/connect-invites` (the deleted `web/src/page/settings/connect-invites`):
  * invitations from other organizations to share a channel, pending first. Accepting mounts the
  * shared channel, then asks whether it looks like a customer (`customers.channel.suggestions`).
  */
@@ -16,6 +16,7 @@ import { Cause, DateTime, Effect, Layer, Match, Option, Schema, Stream } from "e
 import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
+import { relativeTimeText } from "../../../lib/relative-time"
 import { fetchSuggestions, reasonSummary } from "../../../customers/data/suggestions"
 import {
 	CommonReason,
@@ -84,7 +85,7 @@ export const ConnectInvitesMessage = UiSchema.TaggedEnum({
 })
 export type ConnectInvitesMessage = typeof ConnectInvitesMessage.Type
 
-export const ConnectInvitesProps = Schema.Struct({ session: Session })
+export const ConnectInvitesProps = Schema.Struct({ session: Session, nowMs: Schema.Finite })
 export type ConnectInvitesProps = typeof ConnectInvitesProps.Type
 
 export const ConnectInvitesModel = Schema.Struct({
@@ -396,9 +397,7 @@ const inviteRow = (h: H, model: ConnectInvitesModel, invite: Invite) => {
 		h.tableCell
 			.column("status")
 			.children(h.badge.label(badge.label).tone(BADGE_TONES[badge.intent]).size("small")),
-		h.tableCell
-			.column("received")
-			.children(h.text.tone("muted").children(new Date(invite.createdAtMs).toLocaleDateString())),
+		h.tableCell.column("received").children(relativeTimeText(h, invite.createdAtMs, h.props.nowMs)),
 		h.tableCell.column("actions").children(
 			invite.status !== "pending"
 				? null

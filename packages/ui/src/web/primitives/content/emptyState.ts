@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 // Owned by lane A1 (`docs/hazel-ui.md`, "Phase 2: lanes").
-import squirrel from "../../../../../../apps/web-foldkit/public/images/squirrle_ocean.webp?url"
-import mask from "../../../../../../apps/web-foldkit/public/images/image-mask.webp?url"
+import squirrel from "../../../../../../apps/web/public/images/squirrle_ocean.webp?url"
+import mask from "../../../../../../apps/web/public/images/image-mask.webp?url"
 import type { EmptyIllustration } from "../../../vocabulary/options.ts"
 import { glyph } from "../../icons.ts"
 import { definePrimitive, option, part, type Primitive } from "../define.ts"

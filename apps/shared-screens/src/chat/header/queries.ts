@@ -1,6 +1,5 @@
 /**
- * The channel header's live queries over the app's `ClientData` (today's `lookup-data.ts` and
- * `queries.ts` streams the Foldkit channel page ran for its header).
+ * The channel header's live queries over the app's `ClientData`.
  */
 import type { ChannelMember } from "@hazel/domain/models"
 import type { ChannelId, ChannelMemberId, UserId } from "@hazel/schema"

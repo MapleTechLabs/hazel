@@ -24,7 +24,7 @@ import { HttpClient } from "effect/http"
 import { CryptoJsc, openSignInSheet } from "../../../packages/client-data/src/platform/jsc/auth.ts"
 import { nativeBridge } from "../../../packages/client-data/src/platform/jsc/bridge.ts"
 import { NativeSessionControls } from "../../../packages/client-data/src/platform/jsc/session.ts"
-import { discoveryDocumentOf, discoverServer, sameServer } from "../../web-foldkit/src/core/config/server.ts"
+import { discoveryDocumentOf, discoverServer, sameServer } from "../../web/src/core/config/server.ts"
 import type { ShellServer } from "./shell"
 import { appShell } from "./shell"
 

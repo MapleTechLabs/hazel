@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * The customer page's shell (today's `web-foldkit/src/page/customers/detail`, its header, sidebar
+ * The customer page's shell (today's `web/src/page/customers/detail`, its header, sidebar
  * and dialogs): the props, Model and messages, and the pure reads the views and `update` share.
  * The tabs' content is the host's, placed in the page's `tab` slot.
  */

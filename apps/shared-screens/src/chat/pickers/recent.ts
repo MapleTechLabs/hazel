@@ -1,6 +1,6 @@
 /**
  * The emojis this device picked last, newest first: the picker's "Recently used" row (today's
- * `web-foldkit/src/emoji-picker/recent.ts`, same key and shape). A custom emoji keeps its image.
+ * `web/src/emoji-picker/recent.ts`, same key and shape). A custom emoji keeps its image.
  */
 import { Option, Schema } from "effect"
 

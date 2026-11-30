@@ -1,7 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/customers/settings/plans` (`web-foldkit/src/page/customers/settings/plans`, now
+ * `/$orgSlug/customers/settings/plans` (`web/src/page/customers/settings/plans`, now
  * deleted): which plans are add-ons billed on top of a base plan. A customer's plan is its base
  * plan; add-ons still count toward its MRR.
  */

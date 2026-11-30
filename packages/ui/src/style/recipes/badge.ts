@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { BadgeSeverity, BadgeSize, BadgeStyle, BadgeTone } from "../schema.ts"
 
 /**
- * `badge` (`apps/web-foldkit/src/core/components/ui/badge.styles.ts`): intents `secondary`, `primary`,
+ * `badge` (`apps/web/src/core/components/ui/badge.styles.ts`): intents `secondary`, `primary`,
  * `success`, ... are tones `neutral`, `accent`, ...; `outline` is `neutral` + `outline`, `success-outline`
  * is `success` + `outline`, `muted` is `neutral` + `quiet`; sizes `md`, `sm` are `regular`, `small`;
  * `isPill` is `pill`. The tone sets the fill and ink, the style replaces them. Phase 4 (PK0): the

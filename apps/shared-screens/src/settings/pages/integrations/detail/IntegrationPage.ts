@@ -1,10 +1,10 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/integrations/:integrationId` (the deleted Foldkit `page/settings/integrations/detail`):
- * one integration's connection for the workspace (OAuth, an API key), its options and features. T3
- * Code's link is the member's own environment, shared as they choose; Maple is its bot, installed from
- * Maple and removed here. Back from a provider's OAuth (`?connection_status=`), it says how it went.
+ * `/:org/settings/integrations/:integrationId`: one integration's connection for the workspace (OAuth, an API
+ * key), its options and features. T3 Code's link is the member's own environment, shared as they choose;
+ * Maple is its bot, installed from Maple and removed here. Back from a provider's OAuth
+ * (`?connection_status=`), it says how it went.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelApiClient, HazelRpc } from "@hazel/client-data"

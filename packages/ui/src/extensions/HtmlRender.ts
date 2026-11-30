@@ -3,7 +3,7 @@
 /**
  * A bot's HTML render (`MessageEmbed.html`): its page in a sandboxed frame, from a short-lived
  * signed URL the screen loads. A platform extension (phase 4, lane PC6): the web draws the frame
- * (`web-foldkit/src/chat/html-render-extension.ts`), iOS a web view (`ios/Hazel/HtmlRender.swift`); each
+ * (`web/src/chat/html-render-extension.ts`), iOS a web view (`ios/Hazel/HtmlRender.swift`); each
  * sizes it to the page, themes it and offers "Show more" and fullscreen.
  */
 import { Schema } from "effect"

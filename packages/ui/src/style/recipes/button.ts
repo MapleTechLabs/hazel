@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { ButtonSize, ButtonVariant } from "../schema.ts"
 
 /**
- * `button` (`apps/web-foldkit/src/core/components/ui/button.styles.ts`): intent `plain` is `ghost`;
+ * `button` (`apps/web/src/core/components/ui/button.styles.ts`): intent `plain` is `ghost`;
  * sizes `lg`, `md`, `sm`, `xs` are `large`, `regular`, `small`, `xsmall`; `sq-*` are those with
  * `iconOnly`; `isCircle` is `circle`. A `ghost` `toggle` that is `selected` keeps the pressed fill;
  * a `ghost` that is `destructive` is drawn in danger ink (a call's hang up, its muted mic).

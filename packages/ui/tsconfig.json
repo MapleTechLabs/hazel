@@ -12,11 +12,9 @@
 		"skipLibCheck": true,
 		"strict": true,
 		"types": ["node"],
-		// The parity gallery compiles today's kit (src/gallery/kit.ts) from apps/web-foldkit.
+		// apps/web's `~/` alias, for the web app's files this package imports.
 		"paths": {
-			"~/*": ["../../apps/web-foldkit/src/core/*"],
-			"foldkit": ["../../apps/web-foldkit/node_modules/foldkit/dist/index.d.ts"],
-			"foldkit/html": ["../../apps/web-foldkit/node_modules/foldkit/dist/html/public.d.ts"]
+			"~/*": ["../../apps/web/src/core/*"]
 		}
 	}
 }

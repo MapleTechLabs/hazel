@@ -1,8 +1,7 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 /**
- * Edit an application (the deleted Foldkit `overlay/modal/edit-bot.ts`, legacy `edit-bot-modal.tsx`):
- * the avatar, saved on its own as soon as it is picked, over the bot form.
+ * Edit an application: the avatar, saved on its own as soon as it is picked, over the bot form.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

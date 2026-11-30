@@ -122,3 +122,51 @@ describe.runIf(inBrowser)("table row actions", () => {
 		expect(state()).toEqual([true, false, false, true])
 	})
 })
+
+describe.runIf(inBrowser)("table column widths", () => {
+	it("keeps a badge its own width in a column wider than it, and a short time on one line", async () => {
+		// A desk's width: on compact the columns take their content's width.
+		const { page } = await import("vitest/browser")
+		await page.viewport(1100, 800)
+		const table = make("table", {
+			label: "Invitations",
+			columns: [
+				{ key: "email", label: "Email", width: "fill" },
+				{ key: "status", label: "Status", width: "regular" },
+				{ key: "sent", label: "Sent", width: "regular" },
+				{ key: "actions", label: "Actions", width: "wide", align: "end" },
+			],
+		})
+		const row = make("tableRow")
+		const cell = (column: string, child: Primitive) => {
+			const made = make("tableCell", { column })
+			made.content.append(child.outer)
+			row.content.append(made.outer)
+		}
+		const email = make("text")
+		email.content.append("teammate@acme.com")
+		cell("email", email)
+		const badge = make("badge", { label: "Pending", tone: "warning" })
+		cell("status", badge)
+		const sent = make("text", { role: "label" })
+		sent.content.append("Nov 29, 2026")
+		cell("sent", sent)
+		const action = make("badge", { label: "Revoke" })
+		cell("actions", action)
+		table.content.append(row.outer)
+		const frame = document.createElement("div")
+		frame.style.width = "640px"
+		frame.append(table.outer)
+		document.body.append(frame)
+		await new Promise((resolve) => requestAnimationFrame(resolve))
+		const statusCell = badge.outer.parentElement!.getBoundingClientRect()
+		expect(badge.outer.getBoundingClientRect().width).toBeLessThan(statusCell.width / 1.5)
+		// The end column's control keeps its own width, at the row's end under its right-aligned header.
+		const actionsCell = action.outer.parentElement!.getBoundingClientRect()
+		const actionBox = action.outer.getBoundingClientRect()
+		expect(actionBox.width).toBeLessThan(actionsCell.width / 1.5)
+		expect(actionBox.right).toBeGreaterThan(actionsCell.right - 20)
+		const lineHeight = parseFloat(getComputedStyle(sent.outer).lineHeight)
+		expect(sent.outer.getBoundingClientRect().height).toBeLessThan(lineHeight * 1.5)
+	})
+})
