@@ -513,8 +513,8 @@ public enum HazelTheme {
 
     public static func text(_ step: TextStep, _ sizeClass: SizeClass) -> TypeMetrics {
         switch step {
-        case .body: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: 0) : TypeMetrics(size: 14, lineHeight: 20, tracking: 0)
-        case .label: sizeClass == .compact ? TypeMetrics(size: 14, lineHeight: 20, tracking: 0) : TypeMetrics(size: 14, lineHeight: 20, tracking: 0)
+        case .body: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176) : TypeMetrics(size: 14, lineHeight: 20, tracking: -0.084)
+        case .label: sizeClass == .compact ? TypeMetrics(size: 14, lineHeight: 20, tracking: -0.084) : TypeMetrics(size: 14, lineHeight: 20, tracking: -0.084)
         case .caption: sizeClass == .compact ? TypeMetrics(size: 12, lineHeight: 16, tracking: 0) : TypeMetrics(size: 12, lineHeight: 16, tracking: 0)
         case .title: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176) : TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176)
         case .display: sizeClass == .compact ? TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48) : TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48)
@@ -523,13 +523,13 @@ public enum HazelTheme {
         case .kbd: sizeClass == .compact ? TypeMetrics(size: 11, lineHeight: 16, tracking: 0) : TypeMetrics(size: 11, lineHeight: 16, tracking: 0)
         case .tiny: sizeClass == .compact ? TypeMetrics(size: 11, lineHeight: 16, tracking: 0) : TypeMetrics(size: 11, lineHeight: 16, tracking: 0)
         case .micro: sizeClass == .compact ? TypeMetrics(size: 10, lineHeight: 16, tracking: 0) : TypeMetrics(size: 10, lineHeight: 16, tracking: 0)
-        case .snug: sizeClass == .compact ? TypeMetrics(size: 14, lineHeight: 19.25, tracking: 0) : TypeMetrics(size: 14, lineHeight: 19.25, tracking: 0)
-        case .reading: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: 0) : TypeMetrics(size: 16, lineHeight: 24, tracking: 0)
+        case .snug: sizeClass == .compact ? TypeMetrics(size: 14, lineHeight: 19.25, tracking: -0.084) : TypeMetrics(size: 14, lineHeight: 19.25, tracking: -0.084)
+        case .reading: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176) : TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176)
         case .stat: sizeClass == .compact ? TypeMetrics(size: 20, lineHeight: 28, tracking: -0.5) : TypeMetrics(size: 24, lineHeight: 32, tracking: -0.6)
-        case .hero: sizeClass == .compact ? TypeMetrics(size: 20, lineHeight: 28, tracking: 0) : TypeMetrics(size: 20, lineHeight: 28, tracking: 0)
+        case .hero: sizeClass == .compact ? TypeMetrics(size: 20, lineHeight: 28, tracking: -0.34) : TypeMetrics(size: 20, lineHeight: 28, tracking: -0.34)
         case .headline: sizeClass == .compact ? TypeMetrics(size: 18, lineHeight: 28, tracking: -0.252) : TypeMetrics(size: 18, lineHeight: 28, tracking: -0.252)
         case .modalTitle: sizeClass == .compact ? TypeMetrics(size: 18, lineHeight: 24, tracking: -0.252) : TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176)
-        case .modalText: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: 0) : TypeMetrics(size: 14, lineHeight: 24, tracking: 0)
+        case .modalText: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176) : TypeMetrics(size: 14, lineHeight: 24, tracking: -0.084)
         }
     }
 
@@ -1751,11 +1751,12 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(color: Colors.fg, baseRadius: 8, paddingX: 2, paddingY: 4, text: .reading)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "main", style: Style(layout: .row, gap: 16)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "avatarImage", style: Style(layout: .row, align: .center, justify: .center, background: Colors.muted, color: Colors.mutedFg, baseRadius: 12, size: 40, text: .caption, strong: true, shrink: false)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gutterTime", style: Style(color: Colors.mutedFg, text: .micro, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "gutterTime", style: Style(color: Colors.mutedFg, text: .micro, numeric: true, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "body", style: Style(grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "header", style: Style(gap: 8)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "author", style: Style(color: Colors.fg, weight: 600)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "time", style: Style(color: Colors.mutedFg, text: .caption)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "time", style: Style(color: Colors.mutedFg, text: .caption, numeric: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "count", style: Style(numeric: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "reactions", style: Style(layout: .row, gap: 4, rowGap: 4, wrap: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thread", style: Style(background: Colors.wash, borderColor: Colors.separator, borderWidth: 1, baseRadius: 8, paddingX: 12, text: .label)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "failure", style: Style(color: Colors.dangerSubtleFg, gap: 6, text: .caption)),
@@ -1842,6 +1843,7 @@ public enum HazelTheme {
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, gap: 4, rowGap: 4, wrap: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "reaction", style: Style(layout: .inlineRow, align: .center, background: Colors.washStrong, color: Colors.fg, baseRadius: 9999, ring: Colors.separator, paddingX: 10, paddingY: 2, gap: 4, text: .label, strong: true, nowrap: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "count", style: Style(numeric: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "addReaction", style: Style(layout: .inlineRow, align: .center, background: Colors.washStrong, color: Colors.mutedFg, baseRadius: 9999, ring: Colors.separator, paddingX: 8, paddingY: 2, text: .label)),
             ]
         )

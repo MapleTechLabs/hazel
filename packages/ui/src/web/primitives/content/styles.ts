@@ -25,6 +25,11 @@ const css = `
 /* A centred or wrapping title never leaves one word on its last line. */
 [data-hz=heading],
 [data-hz=emptyState] > :is([data-hz-part=title], [data-hz-part=description]) { text-wrap: balance; }
+/* An overlay's title balances too; its prose, and every paragraph of text, avoids a lone last word
+   (\`pretty\` only reflows the last lines, so a long message costs nothing). */
+:is([data-hz=dialog], [data-hz=toast], [data-hz=banner]) [data-hz-part=title] { text-wrap: balance; }
+:is([data-hz=dialog], [data-hz=toast], [data-hz=banner]) [data-hz-part=description],
+[data-hz=richText], [data-hz=text] { text-wrap: pretty; }
 
 [data-hz=text][data-role=kbd] {
 	min-width: var(--hz-space-5_5);

@@ -62,12 +62,16 @@ export const message = defineRecipe<
 				strong: true,
 				shrink: false,
 			},
-			gutterTime: { color: "muted-fg", text: "micro", shrink: false },
+			// A grouped row's time in the gutter: tabular, as the header's.
+			gutterTime: { color: "muted-fg", text: "micro", shrink: false, numeric: true },
 			body: { grow: true },
 			header: { gap: "2" },
 			// Today's author is semibold (`chat-weights`).
 			author: { color: "fg", weight: "semibold" },
-			time: { color: "muted-fg", text: "caption" },
+			// Tabular figures, so a column of times lines up and an edit does not shift its row.
+			time: { color: "muted-fg", text: "caption", numeric: true },
+			// A reaction's count, as `reactionBar`'s: tabular, so a roll from 9 to 10 widens by one figure.
+			count: { numeric: true },
 			reactions: { layout: "row", wrap: true, gap: "1", rowGap: "1" },
 			thread: {
 				paddingX: "3",

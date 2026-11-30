@@ -28,7 +28,8 @@ describe("ui:generate", () => {
 	it("writes tracking only for tracked roles, and `code` in the mono family", () => {
 		const css = generateCss(tokens, recipes)
 		expect(css).toContain("--hz-text-display-tracking: -0.48px;")
-		expect(css).not.toContain("--hz-text-body-tracking")
+		expect(css).toContain("--hz-text-body-tracking: -0.084px;")
+		expect(css).not.toContain("--hz-text-caption-tracking")
 		const code = recipeRules(
 			{ primitive: "text", parts: {}, base: { root: { text: "code" } }, options: {} },
 			new Set(),
