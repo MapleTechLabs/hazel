@@ -1,0 +1,43 @@
+{
+	"about": "`p5-adaptive`: a header's title and actions as one `reflow` stack (a centred row from the regular size class, a stretched column on a phone), and a row drawn only on a phone (`compactOnly`).",
+	"root": {
+		"tag": "stack",
+		"props": {
+			"axis": "reflow",
+			"density": "compact"
+		},
+		"children": [
+			{
+				"tag": "text",
+				"props": {
+					"role": "title",
+					"strong": true
+				},
+				"children": ["Customers"]
+			},
+			{
+				"tag": "stack",
+				"props": {
+					"axis": "horizontal",
+					"density": "compact",
+					"compactOnly": true
+				},
+				"children": [
+					{
+						"tag": "button",
+						"props": {
+							"label": "New customer",
+							"icon": "plus",
+							"variant": "secondary",
+							"size": "small"
+						}
+					}
+				]
+			}
+		]
+	},
+	"frame": "screen",
+	"pending": {
+		"ios": "S1"
+	}
+}

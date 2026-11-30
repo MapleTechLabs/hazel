@@ -8,6 +8,7 @@ import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
 import { ChannelId, OrganizationId, UserId } from "@hazel/schema"
+import type { RowAction } from "@hazel/ui/vocabulary/content"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Effect, Match, Schema } from "effect"
@@ -33,7 +34,6 @@ export type DirectoryMember = typeof DirectoryMember.Type
 export const HomeMessage = UiSchema.TaggedEnum({
 	UpdatedMembers: { members: Schema.Array(DirectoryMember) },
 	ChangedSearch: { payload: TextField.ChangePayload },
-	PressedMessage: { userId: UserId },
 	SelectedMemberAction: { userId: UserId, id: Schema.String },
 	/** The user's DM with the member, when one exists. */
 	FoundDm: { userId: UserId, channelId: Schema.NullOr(ChannelId) },
@@ -42,11 +42,7 @@ export const HomeMessage = UiSchema.TaggedEnum({
 })
 export type HomeMessage = typeof HomeMessage.Type
 
-export const HomeProps = Schema.Struct({
-	session: Session,
-	/** A phone: rows have no Message button (the menu has it). */
-	isMobile: Schema.Boolean,
-})
+export const HomeProps = Schema.Struct({ session: Session })
 export type HomeProps = typeof HomeProps.Type
 
 export const HomeModel = Schema.Struct({
@@ -160,14 +156,11 @@ const dotOf = (status: string | null) =>
 
 const capitalize = (role: string) => role.charAt(0).toUpperCase() + role.slice(1)
 
-const MEMBER_ENTRIES = [
-	{
-		entries: [
-			{ id: "message", label: "Message", icon: "messages" as const },
-			{ id: "view-profile", label: "View profile", icon: "user" as const },
-			{ id: "copy-email", label: "Copy email", icon: "copy" as const },
-		],
-	},
+/** What a member's row lets the user do: Message at rest (a swipe on touch), the rest in its menu. */
+const MEMBER_ACTIONS: ReadonlyArray<RowAction> = [
+	{ id: "message", label: "Message", icon: "messages", primary: true, edge: "trailing" },
+	{ id: "view-profile", label: "View profile", icon: "user" },
+	{ id: "copy-email", label: "Copy email", icon: "copy" },
 ]
 
 const HomeDef = Hazel.component({
@@ -201,36 +194,9 @@ const memberRow = (h: H, member: DirectoryMember) => {
 					.size("medium"),
 			)
 			// HAZEL-GAP(p4-item-actions-visible): today's Message and menu buttons show at rest on a wide
-			// screen; `actions` shows them on hover or focus (always on touch).
-			.actions(
-				...(isCurrentUser
-					? []
-					: [
-							h.props.isMobile
-								? null
-								: h.button
-										.label(`Message ${name}`)
-										.icon("messages")
-										.iconOnly()
-										.variant("ghost")
-										.size("small")
-										.on("press", HomeMessage.PressedMessage({ userId: member.id })),
-							h.menu
-								.label("Member actions")
-								.entries(MEMBER_ENTRIES)
-								.trigger(
-									h.button
-										.label("Member actions")
-										.icon("dots")
-										.iconOnly()
-										.variant("ghost")
-										.size("small"),
-								)
-								.on("select", ({ id }) =>
-									HomeMessage.SelectedMemberAction({ userId: member.id, id }),
-								),
-						]),
-			)
+			// screen; a pointer shows the primary action on hover or focus (always on touch).
+			.rowActions(isCurrentUser ? undefined : MEMBER_ACTIONS)
+			.on("action", ({ id }) => HomeMessage.SelectedMemberAction({ userId: member.id, id }))
 	)
 }
 
@@ -265,10 +231,6 @@ export const HomePage = HomeDef.make({
 		UpdatedMembers: ($, { members }) => $.evolve({ members: () => members }),
 		ChangedSearch: ($, { payload }) =>
 			$.evolve({ search: (search) => TextField.changed(search, payload) }),
-		PressedMessage: ($, { userId }) => {
-			const find = openDm($, userId)
-			return find === null ? $.model : $.run(find)
-		},
 		SelectedMemberAction: ($, { userId, id }) => {
 			const member = $.model.members?.find((entry) => entry.id === userId)
 			const { orgSlug } = $.props.session

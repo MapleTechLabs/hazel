@@ -47,6 +47,7 @@ import {
 import { AppMessage } from "./message"
 import { modalOf } from "./modals"
 import { nativePageOf } from "./native-pages"
+import { layoutOf } from "./viewport"
 import { channelKeysOf } from "@hazel/shared-screens/chat/pages/channel/host"
 import { paletteDestinations, paletteShortcuts, ShellCommandPalette } from "./palette"
 import {
@@ -108,7 +109,7 @@ const routedPage = (h: H, model: AppModel) =>
 	nativePageOf(h, {
 		route: model.route,
 		session: sessionOf(model),
-		isMobile: model.isMobile,
+		layout: layoutOf(model.isMobile),
 		nowMs: model.nowMs,
 		theme: model.themePreference,
 		soundSettings: model.soundSettings,
@@ -129,7 +130,6 @@ const modal = (h: H, model: AppModel) =>
 		session: sessionOf(model),
 		route: model.route,
 		nowMs: model.nowMs,
-		isMobile: model.isMobile,
 		keybindingOverrides: model.keybindingOverrides,
 		keyboardPlatform: model.keyboardPlatform,
 	})

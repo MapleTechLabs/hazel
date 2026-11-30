@@ -20,6 +20,7 @@ export const primitive = definePrimitive("stack", ({ document, outer, self }) =>
 			option(node, name, value)
 		else if (name === "wrap") flag(node, "wrap", value)
 		else if (name === "regularOnly") flag(node, "regular-only", value)
+		else if (name === "compactOnly") flag(node, "compact-only", value)
 		else if (name === "pinned") flag(node, "pinned", value)
 		// Once: a later render with the flag still on never replays it.
 		else if (name === "entering" && value === true && !entered) {

@@ -6,7 +6,7 @@
  */
 import { Component } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
-import { ClipboardWeb } from "@hazel/client-data/web"
+import { UiServicesWeb } from "@hazel/client-data/web"
 import { DebugPage } from "@hazel/shared-screens/settings/pages/debug/DebugPage"
 import { GeneralPage } from "@hazel/shared-screens/settings/pages/general/GeneralPage"
 import { InvitationsPage } from "@hazel/shared-screens/settings/pages/invitations/InvitationsPage"
@@ -15,7 +15,7 @@ import { Layer } from "effect"
 import { clientData } from "~/db/client"
 import { imageUploadsLayer } from "./image-uploads"
 
-const layer = Layer.mergeAll(Layer.succeed(ClientData, clientData), ClipboardWeb, imageUploadsLayer)
+const layer = Layer.mergeAll(Layer.succeed(ClientData, clientData), UiServicesWeb, imageUploadsLayer)
 
 export const SettingsTeamPage = Component.provide(TeamPage, layer)
 export const SettingsInvitationsPage = Component.provide(InvitationsPage, layer)

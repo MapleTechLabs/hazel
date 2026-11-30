@@ -7,6 +7,7 @@
  * it (sidebar, scroll column) is the shell's.
  */
 import { Command, Subscription, UiSchema } from "@effect/ui"
+import type { RowAction } from "@hazel/ui/vocabulary/content"
 import { HazelRpc } from "@hazel/client-data"
 import { ChannelId, OrganizationId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
@@ -47,8 +48,6 @@ export const NotificationsProps = Schema.Struct({
 	session: Session,
 	tab: InboxTab,
 	nowMs: Schema.Finite,
-	/** A phone: the top bar names the inbox, so the page draws no header of its own. */
-	isMobile: Schema.Boolean,
 })
 export type NotificationsProps = typeof NotificationsProps.Type
 
@@ -170,6 +169,11 @@ const channelGlyph = (type: string) =>
 		Match.orElse(() => "messages" as const),
 	)
 
+/** An Unreads row's one action (`p5-row-actions`). */
+const MARK_READ: ReadonlyArray<RowAction> = [
+	{ id: "mark-read", label: "Mark as read", icon: "check", primary: true, edge: "leading" },
+]
+
 /** An Unreads row: the channel, how much there is, and when; it opens the channel. */
 const unreadRow = (h: H, channel: UnreadChannel, orgSlug: string | null, nowMs: number) => {
 	const title = unreadChannelTitle(channel)
@@ -190,25 +194,15 @@ const unreadRow = (h: H, channel: UnreadChannel, orgSlug: string | null, nowMs: 
 					.tone("muted")
 					.children(formatDistanceToNow(Math.min(channel.lastMessageAtMs, nowMs), nowMs)),
 			)
-			// Shown on hover or focus on the web, always on a phone; named after its row.
-			.actions(
-				h.button
-					.icon("check")
-					.iconOnly()
-					.variant("ghost")
-					.size("xsmall")
-					.label(`Mark as read: ${title}`)
-					.on(
-						"press",
-						NotificationsMessage.PressedMarkChannelRead({ channelId: channel.channelId }),
-					),
-			)
+			// The row's one action: at rest on touch (and a leading swipe), on hover with a pointer.
+			.rowActions(MARK_READ)
+			.on("action", () => NotificationsMessage.PressedMarkChannelRead({ channelId: channel.channelId }))
 			.on("press", NotificationsMessage.PressedChannel({ channelId: channel.channelId }))
 	)
 }
 
 const unreadList = (h: H, model: NotificationsModel) => {
-	const { session, nowMs, isMobile } = h.props
+	const { session, nowMs } = h.props
 	if (model.unreadChannels === null) return [h.progress.style("spinner").label("Loading...")]
 	const channels = visibleOf(model, nowMs)
 	if (channels.length === 0)
@@ -218,19 +212,13 @@ const unreadList = (h: H, model: NotificationsModel) => {
 				.title("No unread channels")
 				.description("You're all caught up! Channels with new messages will appear here."),
 		]
-	const list = h.frame.surface("flush").children(
-		...channels.flatMap((channel, index) => {
-			const row = unreadRow(h, channel, session.orgSlug, nowMs)
-			return index === 0 ? [row] : [h.divider.key(`divider:${channel.channelId}`), row]
-		}),
-	)
-	// On a phone the header (and its action) is not drawn: the action sits over the list, at its end.
 	return [
-		isMobile
-			? h.stack
-					.density("cozy")
-					.children(h.stack.axis("horizontal").children(h.spacer, markAllButton(h, model)), list)
-			: list,
+		h.frame.surface("flush").children(
+			...channels.flatMap((channel, index) => {
+				const row = unreadRow(h, channel, session.orgSlug, nowMs)
+				return index === 0 ? [row] : [h.divider.key(`divider:${channel.channelId}`), row]
+			}),
+		),
 	]
 }
 
@@ -289,7 +277,7 @@ export const NotificationsPage = NotificationsDef.make({
 				]
 	},
 	view: (h, model) => {
-		const { session, tab, nowMs, isMobile } = h.props
+		const { session, tab, nowMs } = h.props
 		const { member, orgSlug } = session
 		const hasUnreads = tab === "unreads" && visibleOf(model, nowMs).length > 0
 		const body =
@@ -303,18 +291,17 @@ export const NotificationsPage = NotificationsDef.make({
 								props: { memberId: member.id, orgSlug, tab, nowMs, titled: false },
 							}),
 						]
-		// The shell's content column pads the page (`px-4 lg:px-8`), as today's `pageLayout`.
+		// The shell's content column pads the page (`px-4 lg:px-8`), as today's `pageLayout`. On compact
+		// the bar names the inbox, so the header's heading drops and its action sits over the list.
 		return h.stack
 			.key("notifications")
 			.density("relaxed")
 			.children(
-				isMobile
-					? null
-					: pageHeader(
-							h,
-							{ title: COPY[tab].heading, subtitle: COPY[tab].subheading },
-							hasUnreads ? markAllButton(h, model) : null,
-						),
+				pageHeader(
+					h,
+					{ title: COPY[tab].heading, subtitle: COPY[tab].subheading },
+					hasUnreads ? markAllButton(h, model) : null,
+				),
 				...body,
 			)
 	},

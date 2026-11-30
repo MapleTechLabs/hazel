@@ -4,6 +4,8 @@
  *
  * - `no-raw-escape` (shared screens): no `attr`/`attrs`/`prop`/`el`, no `Html` or a host's own
  *   modules, no style tokens, and no extension or composite defined outside `packages/ui`.
+ * - `no-device-branch` (shared screens, `p5-adaptive`): no `isMobile`-style flags and no viewport
+ *   reads; a page says what matters and the size class decides how it is drawn.
  * - `custom-cap` (`packages/ui/src/custom/`): the number of governed `h.custom` composites stays at or
  *   under the cap in `.oxlintrc.json`. Only the user raises it.
  */
@@ -76,6 +78,33 @@ const noRawEscape = {
 	},
 }
 
+/** Names that branch a page on the device; each size class draws the page's one description. */
+const DEVICE_FLAGS = new Set(["isMobile", "isPhone", "isDesktop", "isTablet", "isNative"])
+/** The viewport, which only a host reads. */
+const VIEWPORT_READS = new Set(["matchMedia", "innerWidth"])
+
+const noDeviceBranch = {
+	meta: {
+		type: "problem",
+		docs: { description: "Shared screens never branch on the device or read the viewport." },
+		messages: {
+			flag: '`{{name}}` branches a shared page on the device. Say it once with the adaptive options (`regularOnly`, `stack.compactOnly`, `axis("reflow")`, `compactIconOnly`, `popover.compactSheet`, `screen.compactBack`, `item.rowActions`); only the route registry (`app/screens.ts`) picks a page by `layout`.',
+			viewport:
+				"`{{name}}` reads the viewport, which is the host's: the size class decides how a page is drawn (`p5-adaptive`).",
+		},
+	},
+	create(context) {
+		return {
+			Identifier(node) {
+				if (DEVICE_FLAGS.has(node.name))
+					context.report({ node, messageId: "flag", data: { name: node.name } })
+				else if (VIEWPORT_READS.has(node.name))
+					context.report({ node, messageId: "viewport", data: { name: node.name } })
+			},
+		}
+	},
+}
+
 const customCap = {
 	meta: {
 		type: "problem",
@@ -106,5 +135,5 @@ const customCap = {
 
 export default {
 	meta: { name: "hazel" },
-	rules: { "no-raw-escape": noRawEscape, "custom-cap": customCap },
+	rules: { "no-raw-escape": noRawEscape, "no-device-branch": noDeviceBranch, "custom-cap": customCap },
 }

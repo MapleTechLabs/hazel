@@ -1,6 +1,7 @@
 import SwiftUI
 
 // Owned by lane S1 (`docs/hazel-ui.md`, "Phase 2: lanes"). A short label in a tone, style and size.
+// `regularOnly` (`p5-adaptive`): not drawn at the compact size class.
 struct HzBadge: View {
     let tree: Tree
     let node: Node
@@ -11,11 +12,13 @@ struct HzBadge: View {
         let options = node.options(["tone", "style", "size"])
         let flags: Set<String> = node[prop: "pill"]?.bool == true ? ["pill"] : []
         let style = HazelTheme.Recipes.badge.style(options: options, flags: flags, sizeClass: sizeClass)
-        Text(node[prop: "label"]?.string ?? "")
-            .lineLimit(1)
-            .fixedSize()
-            .hzText(style, sizeClass)
-            .hzBox(style)
-            .hzBorder(style)
+        if !node.adaptiveHidden(sizeClass) {
+            Text(node[prop: "label"]?.string ?? "")
+                .lineLimit(1)
+                .fixedSize()
+                .hzText(style, sizeClass)
+                .hzBox(style)
+                .hzBorder(style)
+        }
     }
 }

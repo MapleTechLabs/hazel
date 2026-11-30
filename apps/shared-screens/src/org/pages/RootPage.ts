@@ -35,11 +35,7 @@ export const RootMessage = UiSchema.TaggedEnum({
 })
 export type RootMessage = typeof RootMessage.Type
 
-export const RootProps = Schema.Struct({
-	session: Session,
-	/** A phone lands on the chat list, a wide screen on the organization's home. */
-	isMobile: Schema.Boolean,
-})
+export const RootProps = Schema.Struct({ session: Session })
 export type RootProps = typeof RootProps.Type
 
 export const RootModel = Schema.Struct({
@@ -78,14 +74,14 @@ export class ReadRootRemembered extends Command.Service<ReadRootRemembered>()("h
 
 /**
  * Leaves `/` for good (a replace): back to `returnTo` once onboarded (the host then forgets it), else
- * onboarding, the membership's organization, or the picker when there is none.
+ * onboarding, the membership's organization (where its layout enters one, `organizationEntryOf`), or
+ * the picker when there is none.
  */
 export class RedirectFromRoot extends Command.Service<RedirectFromRoot>()("hazel/root/Redirect", {
 	args: {
 		returnTo: Schema.NullOr(Schema.String),
 		isOnboarded: Schema.Boolean,
 		membership: Schema.NullOr(RootMembership),
-		isMobile: Schema.Boolean,
 	},
 	success: Component.Noop,
 }) {}
@@ -119,7 +115,6 @@ export const redirectOf = (model: RootModel, props: RootProps) => {
 		returnTo,
 		isOnboarded: user.isOnboarded,
 		membership: membershipOf(model),
-		isMobile: props.isMobile,
 	})
 }
 

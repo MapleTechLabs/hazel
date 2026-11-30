@@ -8,7 +8,7 @@
  */
 import { Component } from "@effect/ui"
 import { ClientData, HazelApiClientLayer } from "@hazel/client-data"
-import { ClipboardWeb, HttpClientWeb } from "@hazel/client-data/web"
+import { HttpClientWeb, UiServicesWeb } from "@hazel/client-data/web"
 import { AgentsPage } from "@hazel/shared-screens/my-settings/pages/agents/AgentsPage"
 import { KeybindsPage } from "@hazel/shared-screens/my-settings/pages/keybinds/KeybindsPage"
 import { LinkedAccountsPage } from "@hazel/shared-screens/my-settings/pages/linked-accounts/LinkedAccountsPage"
@@ -28,7 +28,7 @@ const apiClientWeb = HazelApiClientLayer.pipe(
 const layer = Layer.mergeAll(
 	Layer.succeed(ClientData, clientData),
 	apiClientWeb,
-	ClipboardWeb,
+	UiServicesWeb,
 	imageUploadsLayer,
 	avatarCropperLayer,
 )

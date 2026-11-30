@@ -81,12 +81,11 @@ const row = (n: number, name: string, overrides: Partial<AccountRow> = {}): Acco
 const northwind = row(2, "Northwind Labs", { tags: ["eu"], featureFlags: { beta: true } })
 const accounts = [row(1, "Acme Robotics"), northwind, row(3, "Umbrella Health")]
 
-const start = (tab: CustomerTab = "overview", role: "owner" | "member" = "owner", isMobile = false) =>
+const start = (tab: CustomerTab = "overview", role: "owner" | "member" = "owner") =>
 	Scene.start(CustomerDetailPageNoDeps, {
 		accountId: id(2),
 		tab,
 		session: session(role),
-		isMobile,
 		nowMs: NOW,
 	}).keepPending("detail")
 const loaded = (tab: CustomerTab = "overview", role: "owner" | "member" = "owner") =>
@@ -108,6 +107,8 @@ const byProp = (tag: string, name: string, value: unknown): Locator.Locator => (
 	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
 })
 const button = (label: string) => byProp("button", "label", label)
+/** The side panel's copy (compact draws another under the overview). */
+const inPanel = (locator: Locator.Locator) => Locator.inside(byProp("stack", "key", "panel"), locator)
 const iconButton = (label: string): Locator.Locator => ({
 	description: `<hz:button iconOnly label=${JSON.stringify(label)}>`,
 	all: (root) =>
@@ -183,13 +184,17 @@ describe("customer page shell", () => {
 
 	test("tags add once and remove", () => {
 		loaded()
-			.fire(iconButton("Add tag"), "press")
-			.fire(byProp("textField", "label", "Tag name"), "submit", { value: "vip", rev: 1, edit: 0 })
+			.fire(inPanel(iconButton("Add tag")), "press")
+			.fire(inPanel(byProp("textField", "label", "Tag name")), "submit", {
+				value: "vip",
+				rev: 1,
+				edit: 0,
+			})
 			.expectExact(
 				UpdateCustomerAccount.make({ organizationId: orgId, accountId: id(2), tags: ["eu", "vip"] }),
 			)
 			.resolve(UpdateCustomerAccount, Component.noop)
-			.fire(button("eu"), "remove")
+			.fire(inPanel(button("eu")), "remove")
 			.expectExact(
 				UpdateCustomerAccount.make({ organizationId: orgId, accountId: id(2), tags: ["vip"] }),
 			)
@@ -251,8 +256,8 @@ describe("customer page shell", () => {
 					channels: [{ id: channelId, name: "general", isPrivate: false, origin: "hazel" }],
 				}),
 			)
-			.fire(button("Link channel"), "press")
-			.fire(byProp("item", "title", "general"), "press")
+			.fire(inPanel(button("Link channel")), "press")
+			.fire(inPanel(byProp("item", "title", "general")), "press")
 			.expectExact(
 				WriteChannelLink.make({
 					organizationId: orgId,
@@ -281,9 +286,9 @@ describe("customer page shell", () => {
 				sub("flags"),
 				CustomerDetailMessage.UpdatedCreatedFeatureFlags({ keys: ["beta", "sso"] }),
 			)
-			.fire(button("Add flags"), "press")
-			.fire(byProp("toggle", "label", "sso"), "change", { checked: true })
-			.fire(button("Add flag"), "press")
+			.fire(inPanel(button("Add flags")), "press")
+			.fire(inPanel(byProp("toggle", "label", "sso")), "change", { checked: true })
+			.fire(inPanel(button("Add flag")), "press")
 			.expectExact(
 				SetFeatureFlags.make({
 					organizationId: orgId,
@@ -293,7 +298,7 @@ describe("customer page shell", () => {
 				}),
 			)
 			.resolve(SetFeatureFlags, Component.noop)
-			.fire(button("Turn off beta"), "press")
+			.fire(inPanel(button("Turn off beta")), "press")
 			.expectExact(
 				SetFeatureFlags.make({
 					organizationId: orgId,
@@ -302,15 +307,16 @@ describe("customer page shell", () => {
 					enabled: false,
 				}),
 			)
-		loaded("overview", "member").expect(button("Add flags")).toBeAbsent()
+		loaded("overview", "member")
+			.expect(inPanel(button("Add flags")))
+			.toBeAbsent()
 	})
 
-	test("the details panel hides on the Users tab and on a phone", () => {
-		loaded().expect(Locator.tag("hz:splitView")).toExist()
-		loaded("users").expect(Locator.tag("hz:splitView")).toBeAbsent()
-		start("overview", "owner", true)
-			.subscription(sub("accounts"), CustomerDetailMessage.UpdatedAccounts({ accounts }))
-			.expect(Locator.tag("hz:splitView"))
-			.toBeAbsent()
+	test("the details panel is a regular side column, stacked under the overview on compact", () => {
+		const regularPanel = Locator.inside(Locator.tag("hz:splitView"), byProp("stack", "regularOnly", true))
+		const stacked = byProp("stack", "compactOnly", true)
+		loaded().expect(regularPanel).toExist().expect(stacked).toExist()
+		loaded("users").expect(Locator.tag("hz:splitView")).toBeAbsent().expect(stacked).toBeAbsent()
+		loaded("billing").expect(regularPanel).toExist().expect(stacked).toBeAbsent()
 	})
 })

@@ -8,6 +8,21 @@ const css = `
 /* A button's key cap (\`pk0-action-shortcut\`) sits close to the label's end and leaves on phones, as \`max-md:hidden\`. */
 [data-hz=button] > [data-hz-part=shortcut] { margin-inline-end: calc(var(--hz-space-0_5) * -1); font-family: inherit; }
 @media (width < 48rem) { [data-hz=button] > [data-hz-part=shortcut] { display: none; } }
+/* \`compactIconOnly\` (\`p5-adaptive\`): on a phone the icon alone, square at \`iconOnly\`'s size; the label
+   stays in the button, out of sight, as its accessible name. From the regular size class a labelled button. */
+@media (width < 40rem) {
+	[data-hz=button][data-compact-icon-only][data-compact-icon-only] {
+		position: relative; width: var(--hz-space-11); height: var(--hz-space-11); min-height: 0; padding: 0; gap: 0;
+		flex-shrink: 0;
+	}
+	[data-hz=button][data-compact-icon-only][data-size=large] { width: var(--hz-space-12); height: var(--hz-space-12); }
+	[data-hz=button][data-compact-icon-only][data-size=small] { width: var(--hz-space-10); height: var(--hz-space-10); }
+	[data-hz=button][data-compact-icon-only]:is([data-size=xsmall], [data-size=toolbar]) { width: var(--hz-space-8); height: var(--hz-space-8); }
+	[data-hz=button][data-compact-icon-only] > [data-hz-part=label] {
+		position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+	}
+	[data-hz=button][data-compact-icon-only] > :is([data-hz-part=detail], [data-hz-part=trailingIcon], [data-hz-part=shortcut]) { display: none; }
+}
 :where([data-hz=button], [data-hz=link] > [data-hz-part=control], [data-hz=toggle] > [data-hz-part=control],
 	[data-hz=composer] > [data-hz-part=send]):focus-visible {
 	outline: 2px solid var(--hz-color-ring);

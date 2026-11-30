@@ -4,10 +4,16 @@ import SwiftUI
 // and a form sheet in the regular one. Its title row has a close button; it and a swipe down raise
 // `dismiss`, and the sheet closes when the view sets `open` false. In place it draws the panel.
 // Presented, the system sheet's own slide plays; in place the recipe's `slideUpIn`/`scaleIn`.
+// `p5-sheet-detents`: on compact `detent` sets its height: `fit` its content's (measured; `medium`
+// until measured), `medium` half the screen and draggable to `large`, `large` the whole height. The
+// regular size class keeps its form sheet. `persistent` turns off the swipe down (`dismiss` comes only
+// from the sheet's own buttons).
 struct HzSheet: View {
     let tree: Tree
     let node: Node
     @Environment(\.horizontalSizeClass) private var horizontal
+    /// The content's height for the `fit` detent, measured once presented.
+    @State private var fitHeight: CGFloat = 0
 
     /// The web's renderer-owned 34rem (`focus/surface.ts`): a wide screen centres the sheet.
     private static let regularWidth: CGFloat = 544
@@ -33,8 +39,11 @@ struct HzSheet: View {
                     ScrollView {
                         SheetBody(tree: tree, node: node, sizeClass: sizeClass)
                             .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
+                            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { fitHeight = $0.rounded(.up) }
                     }
-                    .presentationDetents(sizeClass == .compact ? [.medium, .large] : [.large])
+                    .scrollBounceBehavior(.basedOnSize)
+                    .presentationDetents(detents(sizeClass))
+                    .interactiveDismissDisabled(node[prop: "persistent"]?.bool == true)
                     .presentationSizing(.form)
                     .presentationDragIndicator(.visible)
                     .hzPresentationBackground(panel)
@@ -43,8 +52,22 @@ struct HzSheet: View {
     }
 }
 
-/// The title row and the children, as the sheet's panel lays them out.
-private struct SheetBody: View {
+extension HzSheet {
+    /// The detents for `detent` on compact; the regular size class's form sheet has the one.
+    fileprivate func detents(_ sizeClass: HazelTheme.SizeClass) -> Set<PresentationDetent> {
+        guard sizeClass == .compact else { return [.large] }
+        switch node[prop: "detent"]?.string {
+        case "medium": return [.medium, .large]
+        case "large": return [.large]
+        // `fit`, the default: the content's height (the system caps it under the status bar).
+        default: return fitHeight > 0 ? [.height(fitHeight)] : [.medium]
+        }
+    }
+}
+
+/// The title row and the children, as the sheet's panel lays them out (also a `compactSheet`
+/// popover's: its `title` and `dismiss` are the same props and event).
+struct SheetBody: View {
     let tree: Tree
     let node: Node
     let sizeClass: HazelTheme.SizeClass

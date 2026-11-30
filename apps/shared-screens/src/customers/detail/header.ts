@@ -45,13 +45,12 @@ export interface HeaderInputs {
 	readonly account: AccountRow | null
 	readonly owner: MemberRow | null
 	readonly isAdmin: boolean
-	readonly isMobile: boolean
 	readonly hasSidebar: boolean
 }
 
 /**
- * The crumbs (`Customers › Name`), "2 of 214" and prev and next, and the details toggle (wide only:
- * a phone stacks the details under the overview).
+ * The crumbs (`Customers › Name`), "2 of 214" and prev and next, and the details toggle (regular
+ * size class only: compact stacks the details under the overview).
  */
 export const topBar = (h: H, inputs: HeaderInputs) => {
 	const position = positionOf({ model: inputs.model, accountId: inputs.accountId })
@@ -74,27 +73,27 @@ export const topBar = (h: H, inputs: HeaderInputs) => {
 			{ label: inputs.account?.name ?? "…" },
 		],
 		toolbar: [
-			position === null || inputs.isMobile
+			position === null
 				? null
 				: h.text
 						.key("position")
 						.role("caption")
 						.tone("muted")
 						.numeric()
+						.regularOnly()
 						.children(`${formatCount(position.index + 1)} of ${formatCount(position.total)}`),
 			position === null ? null : step(-1, "Previous customer", position.previous === null),
 			position === null ? null : step(1, "Next customer", position.next === null),
-			inputs.isMobile
-				? null
-				: h.button
-						.key("details")
-						.label(inputs.model.isSidebarOpen ? "Hide details" : "Show details")
-						.icon("sidebar-right")
-						.iconOnly()
-						.variant("ghost")
-						.size("xsmall")
-						.selected(inputs.model.isSidebarOpen)
-						.on("press", CustomerDetailMessage.PressedToggleSidebar()),
+			h.button
+				.key("details")
+				.label(inputs.model.isSidebarOpen ? "Hide details" : "Show details")
+				.icon("sidebar-right")
+				.iconOnly()
+				.variant("ghost")
+				.size("xsmall")
+				.selected(inputs.model.isSidebarOpen)
+				.regularOnly()
+				.on("press", CustomerDetailMessage.PressedToggleSidebar()),
 		],
 	}
 }
@@ -172,8 +171,7 @@ export const header = (h: H, inputs: HeaderInputs, account: AccountRow) => {
 		.density("relaxed")
 		.children(
 			h.stack
-				.axis(inputs.isMobile ? "vertical" : "horizontal")
-				.align(inputs.isMobile ? "stretch" : "center")
+				.axis("reflow")
 				.density("regular")
 				.children(
 					h.stack

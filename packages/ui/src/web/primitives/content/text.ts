@@ -14,6 +14,7 @@ export const primitive = definePrimitive("text", ({ document, outer, self }) => 
 			name === "dot"
 		)
 			flag(node, name, value)
+		else if (name === "regularOnly") flag(node, "regular-only", value)
 		else if (name === "role" || name === "tone") option(node, name, value)
 	})
 })

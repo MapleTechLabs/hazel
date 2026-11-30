@@ -64,6 +64,41 @@ describe("hazel/no-raw-escape", () => {
 	}, 30_000)
 })
 
+describe("hazel/no-device-branch", () => {
+	it("fails on each device flag and viewport read planted in a shared screen", () => {
+		const path = plant(
+			"__planted_device__.ts",
+			[
+				"export const planted = (props: { isMobile: boolean; isNative: boolean }) => [",
+				"\tprops.isMobile,",
+				"\tprops.isNative,",
+				"\tglobalThis.matchMedia,",
+				"\twindow.innerWidth,",
+				"]",
+				"export const isTablet = false",
+				"",
+			].join("\n"),
+		)
+		try {
+			const result = lint(path)
+			expect(result.status).not.toBe(0)
+			// The two props' declarations and reads, the viewport reads and the export.
+			expect(hitsOf(result.stdout, "hazel(no-device-branch)")).toHaveLength(7)
+		} finally {
+			rmSync(path)
+		}
+	}, 30_000)
+
+	it("lets a shared screen's test name the layouts it checks", () => {
+		const path = plant("__planted_device__.test.ts", "export const isMobile = true\n")
+		try {
+			expect(hitsOf(lint(path).stdout, "hazel(no-device-branch)")).toHaveLength(0)
+		} finally {
+			rmSync(path)
+		}
+	}, 30_000)
+})
+
 describe("hazel-ui token rules", () => {
 	it("reports a raw colour in an arbitrary property and a shadow off the elevation scale", () => {
 		const path = plantInWeb(

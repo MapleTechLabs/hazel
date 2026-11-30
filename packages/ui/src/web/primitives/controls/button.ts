@@ -8,6 +8,8 @@
  * focus lands when it opens.
  * `removable` adds a trailing remove mark: a press on it, or Delete or Backspace, raises `remove`.
  * `detail` is a quieter run before the label; `trailingIcon` follows the label.
+ * `p5-adaptive`: `regularOnly` hides it on a phone (the recipe's); `compactIconOnly` draws only its
+ * icon there, square, the label kept out of sight as its name (`styles.ts`).
  */
 // Owned by lane A2.
 import { svg } from "../../icons.ts"
@@ -137,6 +139,10 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 			pressed()
 		} else if (name === "destructive") {
 			flag(node, "destructive", value)
+		} else if (name === "regularOnly") {
+			flag(node, "regular-only", value)
+		} else if (name === "compactIconOnly") {
+			flag(node, "compact-icon-only", value)
 		} else if (name === "autoFocus") {
 			// Read by the modal it is in when that opens (`overlays/modal.ts`).
 			flag(node, "autofocus", value)

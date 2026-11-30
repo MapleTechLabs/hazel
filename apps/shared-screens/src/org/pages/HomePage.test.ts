@@ -53,41 +53,39 @@ const member = (
 const members = [member(ada, "Ada", "Lovelace", "owner"), member(grace, "Grace", "Hopper", "admin")]
 
 const MEMBERS = `members:"${organizationId}"`
-const start = (isMobile = false) =>
-	Scene.start(HomePage, { session, isMobile }).subscription(
-		MEMBERS,
-		HomeMessage.UpdatedMembers({ members }),
-	)
+const start = () =>
+	Scene.start(HomePage, { session }).subscription(MEMBERS, HomeMessage.UpdatedMembers({ members }))
 
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator => ({
 	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
 	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
 })
-const button = (label: string) => byProp("button", "label", label)
-const menu = Locator.tag("hz:menu")
+const row = (title: string) => byProp("item", "title", title)
+const graceRow = row("Grace Hopper · Admin \u{1F451}")
 
 describe("home page", () => {
-	test("lists the members with their role; only others have Message and a menu", () => {
+	test("lists the members with their role; only others have actions, Message at rest", () => {
 		const s = start()
 		const titles = Locator.all(s.root, Locator.tag("hz:item")).map((node) => node.props?.["title"])
 		expect(titles).toEqual(["Ada Lovelace · Owner", "Grace Hopper · Admin \u{1F451}"])
-		s.expect(button("Message Grace Hopper")).toExist().expect(button("Message Ada Lovelace")).toBeAbsent()
-		expect(Locator.all(s.root, menu)).toHaveLength(1)
-	})
-
-	test("a phone has no Message button; the menu still has it", () => {
-		start(true).expect(button("Message Grace Hopper")).toBeAbsent()
+		expect(s.get(row("Ada Lovelace · Owner")).props?.["rowActions"]).toBeUndefined()
+		const actions = s.get(graceRow).props?.["rowActions"] as ReadonlyArray<{
+			id: string
+			primary?: boolean
+		}>
+		expect(actions.map(({ id }) => id)).toEqual(["message", "view-profile", "copy-email"])
+		expect(actions.filter(({ primary }) => primary === true).map(({ id }) => id)).toEqual(["message"])
 	})
 
 	test("Message opens the existing DM, else asks the app to create one", () => {
 		const channelId = ChannelId.make("00000005-0000-4000-8000-000000000001")
 		start()
-			.fire(button("Message Grace Hopper"), "press")
+			.fire(graceRow, "action", { id: "message" })
 			.expectExact(FindMemberDm.make({ organizationId, currentUserId: ada, userId: grace }))
 			.resolve(FindMemberDm, HomeMessage.FoundDm({ userId: grace, channelId }))
 			.expectExact(Navigate.make({ href: `/hazel/chat/${channelId}`, replace: false }))
 			.resolve(Navigate, Component.noop)
-			.fire(button("Message Grace Hopper"), "press")
+			.fire(graceRow, "action", { id: "message" })
 			.resolve(FindMemberDm, HomeMessage.FoundDm({ userId: grace, channelId: null }))
 			.expectExact(
 				CreateDm.make({ organizationId, orgSlug: "hazel", userId: grace, name: "Grace Hopper" }),
@@ -95,12 +93,12 @@ describe("home page", () => {
 			.resolve(CreateDm, Component.noop)
 	})
 
-	test("the menu opens the profile and copies the email", () => {
+	test("the row's actions open the profile and copy the email", () => {
 		start()
-			.fire(menu, "select", { id: "view-profile" })
+			.fire(graceRow, "action", { id: "view-profile" })
 			.expectExact(Navigate.make({ href: `/hazel/profile/${grace}`, replace: false }))
 			.resolve(Navigate, Component.noop)
-			.fire(menu, "select", { id: "copy-email" })
+			.fire(graceRow, "action", { id: "copy-email" })
 			.expectExact(CopyEmail.make({ email: "grace@hazel.test" }))
 			.resolve(CopyEmail, HomeMessage.CopiedEmail({ email: "grace@hazel.test" }))
 			.expectExact(

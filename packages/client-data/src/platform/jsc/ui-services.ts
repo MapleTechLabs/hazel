@@ -1,14 +1,15 @@
 /**
  * The UI platform services on iOS: the system pickers and the composer's drops are held in Swift
  * (`__native.files`), uploaded from disk by URLSession after the data layer presigns them
- * (`../attachment-upload.ts`); their bytes never cross into JS. `Clipboard` is `UIPasteboard`.
+ * (`../attachment-upload.ts`); their bytes never cross into JS. `Clipboard` is `UIPasteboard`,
+ * `Haptics` the `UIFeedbackGenerator`s, and `Share` the system share sheet.
  */
 import { Effect, Layer } from "effect"
 import type { HttpClient } from "effect/http"
 import type { HazelRpc } from "../../rpc"
 import { type UploadTarget, uploadAll } from "../attachment-upload"
 import type { ClientDataConfig, Session } from "../services"
-import { Clipboard, ClipboardError, Files, FilesError } from "../ui-services"
+import { Clipboard, ClipboardError, Files, FilesError, Haptics, Share, ShareError } from "../ui-services"
 import { type NativeBridge, type NativeFile, nativeBridge } from "./bridge"
 
 type NativeFiles = NonNullable<NativeBridge["files"]>
@@ -90,6 +91,43 @@ export const ClipboardJsc = Layer.sync(Clipboard, () =>
 				return clipboard.write(text)
 					? Effect.void
 					: Effect.fail(new ClipboardError({ reason: "denied" }))
+			}),
+	}),
+)
+
+/** The feedback generators; a host without them plays nothing. */
+export const HapticsJsc = Layer.sync(Haptics, () =>
+	Haptics.of({
+		play: (kind) => Effect.sync(() => nativeBridge().haptics?.play(kind)),
+	}),
+)
+
+type SharedOutcome = Effect.Success<ReturnType<Share["Service"]["share"]>>
+
+/**
+ * The share sheet (a dismissed sheet is `cancelled`); a host without one copies the link instead
+ * (`copied`), and one with neither fails `unavailable`.
+ */
+export const ShareJsc = Layer.sync(Share, () =>
+	Share.of({
+		share: ({ url, title }) =>
+			Effect.suspend((): Effect.Effect<SharedOutcome, ShareError> => {
+				const native = nativeBridge()
+				const sheet = native.share
+				if (sheet !== undefined)
+					return Effect.callback<{ readonly outcome: "shared" | "cancelled" }, ShareError>(
+						(resume) =>
+							sheet.share(url, title ?? null, (outcome) =>
+								resume(
+									outcome === null
+										? Effect.fail(new ShareError({ reason: "unavailable" }))
+										: Effect.succeed({ outcome }),
+								),
+							),
+					)
+				return native.clipboard?.write(url) === true
+					? Effect.succeed({ outcome: "copied" as const })
+					: Effect.fail(new ShareError({ reason: "unavailable" }))
 			}),
 	}),
 )

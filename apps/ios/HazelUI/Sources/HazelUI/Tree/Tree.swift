@@ -267,6 +267,35 @@ public final class Tree {
         }
     }
 
+    /// Runs `id`'s command handler from the native side (no request, no reply). Returns whether the node
+    /// has one (its view has appeared).
+    @discardableResult
+    func perform(_ id: NodeId, _ name: CommandName, _ args: JSONValue = .null) -> Bool {
+        guard let handler = handlers[id] else { return false }
+        Task { _ = try? await handler.run(name, args) }
+        return true
+    }
+
+    /// The text fields after `id` in document order whose views are on screen and take focus
+    /// (`submitLabel` `next`): the first one that answers `focus` gets it. Returns whether one did.
+    func focusNextField(after id: NodeId) -> Bool {
+        let fields: Set<String> = ["hz:textField", "hz:textArea", "hz:searchField"]
+        var order: [NodeId] = []
+        func walk(_ at: NodeId) {
+            guard let node = nodes[at] else { return }
+            if fields.contains(node.tag) { order.append(at) }
+            for child in node.children { walk(child) }
+        }
+        walk(Tree.rootId)
+        guard let index = order.firstIndex(of: id) else { return false }
+        for next in order[(index + 1)...] {
+            guard let node = nodes[next], node.props["disabled"]?.bool != true, node.props["readOnly"]?.bool != true
+            else { continue }
+            if perform(next, .focus) { return true }
+        }
+        return false
+    }
+
     private func expire(_ id: NodeId, _ request: Int) {
         guard var list = waiting[id], let index = list.firstIndex(where: { $0.request == request }) else { return }
         let command = list.remove(at: index)

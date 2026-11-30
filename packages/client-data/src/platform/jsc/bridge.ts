@@ -147,6 +147,18 @@ export interface NativeBridge {
 		/** Whether the pasteboard took it. */
 		readonly write: (text: string) => boolean
 	}
+	/** `UIFeedbackGenerator`: notification (success, warning, error), selection, or a medium impact. */
+	readonly haptics?: {
+		readonly play: (kind: "success" | "warning" | "error" | "selection" | "impact") => void
+	}
+	/** `UIActivityViewController` for a link; answers whether the user shared it or dismissed the sheet. */
+	readonly share?: {
+		readonly share: (
+			url: string,
+			title: string | null,
+			done: (outcome: "shared" | "cancelled" | null, error: string | null) => void,
+		) => void
+	}
 	/** Browser sign-in's host half (`HazelUI/Runtime/NativeAuth.swift`, `./auth.ts`). */
 	readonly auth?: {
 		/** SHA-256 with CryptoKit: a bare JSContext has no `crypto.subtle`. */

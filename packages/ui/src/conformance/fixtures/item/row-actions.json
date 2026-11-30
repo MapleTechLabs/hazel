@@ -1,0 +1,69 @@
+{
+	"about": "`p5-row-actions`: a conversation row's actions declared once. With a pointer the primary ones are hover buttons and all of them are in the right-click menu (with key hints); on touch a long press opens that menu and swipes uncover the `edge` actions.",
+	"root": {
+		"tag": "item",
+		"props": {
+			"title": "Maya Chen",
+			"subtitle": "See you at the review",
+			"rowActions": [
+				{
+					"id": "read",
+					"label": "Mark as read",
+					"icon": "check",
+					"primary": true,
+					"edge": "leading",
+					"shortcut": "U"
+				},
+				{
+					"id": "pin",
+					"label": "Pin",
+					"icon": "pin",
+					"edge": "leading"
+				},
+				{
+					"id": "mute",
+					"label": "Mute",
+					"icon": "bell-off",
+					"shortcut": "M"
+				},
+				{
+					"id": "delete",
+					"label": "Delete",
+					"icon": "trash",
+					"primary": true,
+					"edge": "trailing",
+					"destructive": true
+				}
+			]
+		},
+		"events": ["press", "action"],
+		"slots": [
+			{
+				"name": "leading",
+				"children": [
+					{
+						"tag": "avatar",
+						"props": {
+							"name": "Maya Chen",
+							"initials": "MC"
+						}
+					}
+				]
+			}
+		]
+	},
+	"frame": "sidebar",
+	"aria": [
+		{
+			"role": "button",
+			"name": "Mark as read"
+		},
+		{
+			"role": "button",
+			"name": "Delete"
+		}
+	],
+	"pending": {
+		"ios": "S4"
+	}
+}

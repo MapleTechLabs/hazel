@@ -188,14 +188,13 @@ const composer = (h: H, model: NotesModel) =>
 						.checked(model.pinned)
 						.on("change", ({ checked }) => M.ToggledPin({ checked })),
 				),
-				h.props.isMobile
-					? null
-					: h.text
-							.role("caption")
-							.tone("muted")
-							.children(
-								`Visible to everyone in ${h.props.organizationName}. Never sent to the customer.`,
-							),
+				h.text
+					.role("caption")
+					.tone("muted")
+					.regularOnly()
+					.children(
+						`Visible to everyone in ${h.props.organizationName}. Never sent to the customer.`,
+					),
 				h.spacer,
 				h.button
 					.label("Save note")

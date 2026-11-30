@@ -7,6 +7,10 @@ import SwiftUI
 // in a stack the back button is the trail). `centered` (an auth card, an invitation) has no bar title:
 // its heading opens the content, the `leading` mark over a display title and the subtitle, as the
 // web's card; the `aside` brand panel is the regular width's only, and a phone has none.
+// Phase 5 (`p5-adaptive`, `p5-large-title`): `compactBack` shows the back button only at the compact
+// size class (where screens stack); at the compact size class `inlineCrumbs` drops the crumbs and
+// `titleIcon` is not drawn (at the regular one the crumbs lead the title on its line, the icon before
+// it). `largeTitle` is the system's large title under a navigation bar, which shrinks as content scrolls.
 struct HzScreen: View {
     let tree: Tree
     let node: Node
@@ -26,7 +30,8 @@ struct HzScreen: View {
             let lead = tree.slot("barLeading", of: node).flatMap { $0.children.isEmpty ? nil : $0 }
             // A tab's own page names itself at the bar's start (Slack's), unless its start is taken.
             // A centred screen's heading is in its content, so its bar shows none.
-            let leadingTitle = stackRoot && !title.isEmpty && lead == nil && !centered
+            let large = node[prop: "largeTitle"]?.bool == true && !centered
+            let leadingTitle = stackRoot && !title.isEmpty && lead == nil && !centered && !large
             let titleStyle = HazelTheme.Recipes.screen.style(part: "title", options: ["surface": "page"], sizeClass: sizeClass)
             // The system bar keeps the swipe back; its back button belongs to the stack (`pop`).
             ScreenContent(tree: tree, node: node, sizeClass: sizeClass, heading: centered ? .card : .lines)
@@ -34,7 +39,7 @@ struct HzScreen: View {
                 .environment(\.hzStackRoot, false)
                 .background(root.background?.color ?? .clear)
                 .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
+                .navigationBarTitleDisplayMode(large ? .large : .inline)
                 // The web's header: the screen's own fill under the bar, not glass.
                 .toolbarBackground(root.background?.color ?? .clear, for: .navigationBar)
                 .toolbarBackground(.visible, for: .navigationBar)
@@ -72,9 +77,10 @@ struct HzScreen: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 // A centred screen's heading is its content's; a back button still gets its bar.
-                if !centered || node[prop: "back"]?.bool == true {
-                    ScreenHeader(tree: tree, node: node, title: centered ? "" : title,
-                                 back: node[prop: "back"]?.bool == true, sizeClass: sizeClass)
+                let back = node[prop: "back"]?.bool == true
+                    && (node[prop: "compactBack"]?.bool != true || sizeClass == .compact)
+                if !centered || back {
+                    ScreenHeader(tree: tree, node: node, title: centered ? "" : title, back: back, sizeClass: sizeClass)
                 }
                 ScreenContent(tree: tree, node: node, sizeClass: sizeClass, heading: centered ? .card : .none)
             }
@@ -128,10 +134,22 @@ private struct ScreenHeader: View {
                     .fixedSize(horizontal: true, vertical: false)
                     .environment(\.hzInRow, true)
             }
-            // Crumbs over the title, `meta` after it, the subtitle under it.
+            // Crumbs over the title (`inlineCrumbs`: before it, on its line; none on compact), `meta`
+            // after it, the subtitle under it.
+            let inline = node[prop: "inlineCrumbs"]?.bool == true
+            let titleIcon = sizeClass == .regular ? node[prop: "titleIcon"]?.string : nil
             VStack(alignment: .leading, spacing: 0) {
-                ScreenCrumbs(tree: tree, node: node, sizeClass: sizeClass)
+                if !inline { ScreenCrumbs(tree: tree, node: node, sizeClass: sizeClass) }
                 HStack(spacing: recipe.style(part: "meta", options: options, sizeClass: sizeClass).gap ?? 0) {
+                    if inline, sizeClass == .regular {
+                        ScreenCrumbs(tree: tree, node: node, sizeClass: sizeClass, leadsTitle: true).fixedSize()
+                    }
+                    if let titleIcon {
+                        StructureIcon.image(titleIcon).resizable().scaledToFit()
+                            .frame(width: HazelTheme.space["4"] ?? 16, height: HazelTheme.space["4"] ?? 16)
+                            .foregroundStyle(titleStyle.color?.color ?? Color.primary)
+                            .accessibilityHidden(true)
+                    }
                     Text(title)
                         .lineLimit(1)
                         .hzText(titleStyle, sizeClass)
@@ -396,6 +414,8 @@ private struct ScreenCrumbs: View {
     let tree: Tree
     let node: Node
     let sizeClass: HazelTheme.SizeClass
+    /// `inlineCrumbs`: every crumb a button and a chevron after the last, the title following on the line.
+    var leadsTitle = false
 
     var body: some View {
         let crumbs = (node[prop: "crumbs"]?.array ?? []).compactMap { $0.object?["label"]?.string }
@@ -410,7 +430,7 @@ private struct ScreenCrumbs: View {
                             .foregroundStyle(row.color?.color ?? Color.secondary)
                             .accessibilityHidden(true)
                     }
-                    if index == crumbs.count - 1 {
+                    if index == crumbs.count - 1, !leadsTitle {
                         Text(label).lineLimit(1).font(row.font(sizeClass).weight(.medium))
                             .foregroundStyle(HazelTheme.Colors.fg.color)
                     } else {
@@ -421,6 +441,11 @@ private struct ScreenCrumbs: View {
                         }
                         .buttonStyle(.plain)
                     }
+                }
+                if leadsTitle {
+                    StructureIcon.image("chevron-right").resizable().scaledToFit().hzSize(separator)
+                        .foregroundStyle(row.color?.color ?? Color.secondary)
+                        .accessibilityHidden(true)
                 }
             }
             .accessibilityElement(children: .contain)

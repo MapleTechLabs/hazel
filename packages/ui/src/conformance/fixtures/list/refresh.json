@@ -1,0 +1,40 @@
+{
+	"about": "`p5-refresh`: a list the user can pull down to refresh on touch (`refreshable`), its spinner held while `refreshing`; a fine pointer draws nothing.",
+	"root": {
+		"tag": "list",
+		"props": {
+			"refreshable": true
+		},
+		"events": ["refresh"],
+		"children": [
+			{
+				"tag": "item",
+				"key": "general",
+				"props": {
+					"title": "general"
+				},
+				"events": ["press"]
+			},
+			{
+				"tag": "item",
+				"key": "design",
+				"props": {
+					"title": "design"
+				},
+				"events": ["press"]
+			}
+		]
+	},
+	"frame": "sidebar",
+	"cases": [
+		{
+			"name": "refreshing",
+			"props": {
+				"refreshing": true
+			}
+		}
+	],
+	"pending": {
+		"ios": "S5"
+	}
+}

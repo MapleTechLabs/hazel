@@ -8,7 +8,7 @@
  */
 import { Component } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
-import { ClipboardWeb } from "@hazel/client-data/web/ui-services"
+import { UiServicesWeb } from "@hazel/client-data/web/ui-services"
 import { ChannelPage } from "@hazel/shared-screens/chat/pages/channel/ChannelPage"
 import { channelPageHubsLayer } from "@hazel/shared-screens/chat/pages/channel/host"
 import { LiveConnection } from "@hazel/shared-screens/chat/rich/live-replies"
@@ -30,7 +30,7 @@ const layer = Layer.mergeAll(
 	composerWebLayer,
 	pickersWebLayer,
 	filesHostLayer,
-	ClipboardWeb,
+	UiServicesWeb,
 	navigatorWeb,
 	// The header marks the call the user is in (`voice/VoiceCall.ts` reports it).
 	voicePresenceWeb,

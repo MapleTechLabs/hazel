@@ -2,8 +2,11 @@
 // Every row stays mounted (the renderer owns them); rows far from the viewport skip layout and paint.
 // A list fills the column it sits in, so its viewport, not the page, scrolls.
 // The skeleton and edge spinners are renderer-owned (GAPS `skeleton`): their look is here, over tokens.
+// `refreshable` (`p5-refresh`): on touch a pull down at the top raises `refresh`, and the spinner shows
+// while `refreshing`; a fine pointer draws nothing (`refresh.ts`).
 import { loop, onShow } from "../../motion.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
+import { attachRefresh, refreshCss } from "./refresh.ts"
 import { attachReorder, reorderCss } from "./reorder.ts"
 import { ensureSheet, fire, rowsOf } from "./runtime.ts"
 import { registerScroller } from "./scroll.ts"
@@ -70,6 +73,7 @@ const css = `
 [data-hz="list"] [data-hz-part="skeletonRow"]:nth-child(3n) [data-hz-part="skeletonLine"]:last-child { width: 85%; }
 [data-hz="list"] [data-hz-part="skeletonLine"]:first-child { width: 30%; }
 ${reorderCss('[data-hz="list"] > [data-hz-part="viewport"] > [data-hz-part="content"]')}
+${refreshCss}
 `
 
 const skeletonRows = (document: Document) => {
@@ -118,6 +122,7 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 	const end = loadingRow(document, "loadingEnd")
 	viewport.append(skeleton, start, content, end)
 	node.append(viewport)
+	const refresh = attachRefresh({ document, viewport, onRefresh: () => fire(primitive, "refresh") })
 
 	const props = {
 		anchor: "start",
@@ -333,6 +338,12 @@ export const primitive = definePrimitive("list", ({ document, tag, outer }) => {
 				// A chat reads as a log: new rows are announced politely.
 				if (props.anchor === "end") node.setAttribute("role", "log")
 				else node.removeAttribute("role")
+				return
+			}
+			if (name === "refreshable" || name === "refreshing") {
+				flag(node, name, value)
+				if (name === "refreshable") refresh.setEnabled(value === true)
+				else refresh.setRefreshing(value === true)
 				return
 			}
 			if (

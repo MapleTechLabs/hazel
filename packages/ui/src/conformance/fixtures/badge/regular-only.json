@@ -1,0 +1,30 @@
+{
+	"about": "`p5-adaptive`: a badge drawn only from the regular size class (`regularOnly`).",
+	"root": {
+		"tag": "stack",
+		"props": {
+			"axis": "horizontal",
+			"density": "compact"
+		},
+		"children": [
+			{
+				"tag": "badge",
+				"props": {
+					"label": "Pro"
+				}
+			},
+			{
+				"tag": "badge",
+				"props": {
+					"label": "Trial ends in 3 days",
+					"tone": "warning",
+					"regularOnly": true
+				}
+			}
+		]
+	},
+	"frame": "inline",
+	"pending": {
+		"ios": "S1"
+	}
+}

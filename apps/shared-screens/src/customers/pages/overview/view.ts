@@ -112,7 +112,6 @@ const header = (h: H, model: OverviewModel, result: Result | undefined) => {
 	const now = { now: new Date(nowMs) }
 	return pageHeader(h, {
 		title: "Overview",
-		stacked: h.props.isMobile,
 		actionsDensity: "regular",
 		subtitle,
 		actions: isUnconnected(model)
@@ -254,7 +253,7 @@ const secondaryLine = (h: H, model: OverviewModel, result: Result | undefined) =
 			.key("secondary")
 			.axis("horizontal")
 			// HAZEL-GAP(pk1-row-gaps): today's line is `gap-x-6 gap-y-1`; a stack has one gap.
-			.density(h.props.isMobile ? "tight" : "relaxed")
+			.density("relaxed")
 			.align("center")
 			.wrap()
 			.children(
@@ -1065,7 +1064,7 @@ const dashboard = (h: H, model: OverviewModel, context: Context): ReadonlyArray<
 }
 
 export const overviewView = (h: H, model: OverviewModel) => {
-	const { session, isMobile, nowMs } = h.props
+	const { session, nowMs } = h.props
 	const accounts = model.accounts ?? []
 	const context: Context = {
 		session,
@@ -1074,12 +1073,14 @@ export const overviewView = (h: H, model: OverviewModel) => {
 		environmentCounts: environmentCounts(accounts),
 	}
 	const unconnected = isUnconnected(model)
-	// On a phone the top bar names the section; with nothing connected the header holds no controls.
+	// With nothing connected the header holds no controls, so compact (whose bar names the section)
+	// draws none.
+	const head = header(h, model, successOf(h.queries.overview))
 	return h.stack
 		.key("customers-overview")
 		.density("relaxed")
 		.children(
-			isMobile && unconnected ? null : header(h, model, successOf(h.queries.overview)),
+			unconnected ? h.stack.key("header").regularOnly().children(head) : head,
 			...(unconnected ? [setup(h)] : dashboard(h, model, context)),
 		)
 }

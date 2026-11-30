@@ -2,7 +2,8 @@ import SwiftUI
 
 // Owned by lane S2. `hz:textField` (G5's field, moved here): a native `TextField` that owns its text
 // while editing and takes Model `value`s by the revision rule (`TextRevisions`). Return submits and
-// keeps the keyboard up, so typing goes on into a field the Model cleared.
+// keeps the keyboard up, so typing goes on into a field the Model cleared. `submitLabel`
+// (`p5-submit-label`, `FieldSubmit`) names the return key and what it does.
 struct HzTextField: View {
     let tree: Tree
     let node: Node
@@ -45,12 +46,11 @@ struct HzTextField: View {
                 .padding(.vertical, field.paddingY ?? 0)
                 .textInputAutocapitalization(node.flag("monospace") ? .never : nil)
                 .autocorrectionDisabled(node.flag("monospace"))
-                .submitLabel(.done)
+                .submitLabel(FieldSubmit.label(node, default: "default"))
                 .focused($focused)
                 .disabled(disabled)
                 .onSubmit {
-                    input.submit()
-                    focused = true
+                    FieldSubmit.run(tree, node, default: "default", submit: input.submit, focused: $focused)
                 }
                 .accessibilityLabel(label)
                 .accessibilityIdentifier("hz-textField")

@@ -6,6 +6,8 @@ import SwiftUI
 // `removable` adds the trailing remove mark (a filter chip, a tag): a tap on it, or the accessibility
 // action Remove, raises `remove` instead of `press`. `detail` is a quieter run before the label
 // (`Sort` Priority, `Owner is` Mine); `trailingIcon` follows the label (a menu trigger's chevron).
+// `p5-adaptive`: `regularOnly` is not drawn at the compact size class; `compactIconOnly` draws its icon
+// alone there (the recipe's `iconOnly`), the label staying its accessibility label.
 struct HzButton: View {
     let tree: Tree
     let node: Node
@@ -14,13 +16,19 @@ struct HzButton: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        if !node.adaptiveHidden(HazelTheme.SizeClass(horizontalSizeClass)) { button }
+    }
+
+    private var button: some View {
         let label = node.string("label") ?? ""
+        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
         let loading = node.flag("loading"), disabled = node.flag("disabled")
         var options: [String: String] = [:]
         if let variant = node.string("variant") { options["variant"] = variant }
         if let size = node.string("size") { options["size"] = size }
         var flags: Set<String> = []
         if node.flag("iconOnly") { flags.insert("iconOnly") }
+        if node.flag("compactIconOnly"), sizeClass == .compact, node.string("icon") != nil { flags.insert("iconOnly") }
         if node.flag("circle") { flags.insert("circle") }
         var states: Set<HazelTheme.State> = []
         if disabled { states.insert(.disabled) }
@@ -39,7 +47,7 @@ struct HzButton: View {
         .buttonStyle(ButtonFace(
             label: label, icon: node.string("icon"), detail: node.string("detail"),
             trailingIcon: node.string("trailingIcon"), options: options, flags: flags, states: states,
-            sizeClass: HazelTheme.SizeClass(horizontalSizeClass), scheme: scheme,
+            sizeClass: sizeClass, scheme: scheme,
             onRemove: removable ? remove : nil))
         .disabled(disabled)
         .focused($focused)

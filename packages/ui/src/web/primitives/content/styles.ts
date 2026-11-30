@@ -44,6 +44,15 @@ const css = `
 [data-hz=text][data-dot][data-tone=info]::before { background: var(--hz-color-info-subtle-fg); }
 [data-hz=text][data-dot][data-tone=accent]::before { background: var(--hz-color-primary); }
 
+/* \`regularOnly\` (\`p5-adaptive\`): the recipe hides it on a phone; from the regular size class it shows
+   again in its own display, which a text recipe never names (a run is inline, a key cap and a dot inline-flex). */
+@media (width < 40rem) { [data-hz=text][data-regular-only][data-regular-only] { display: none; } }
+@media (width >= 40rem) {
+	[data-hz=text][data-regular-only][data-regular-only] { display: inline; }
+	[data-hz=text][data-regular-only]:is([data-role=kbd], [data-dot]) { display: inline-flex; }
+	[data-hz=text][data-regular-only][data-clamp] { display: -webkit-box; }
+}
+
 :where([data-hz=avatar]) { position: relative; }
 [data-hz=avatar][data-seeded] { container-type: size; }
 [data-hz=avatar]:is([data-size=medium], [data-size=large], [data-size=xlarge]):not([data-corners]),

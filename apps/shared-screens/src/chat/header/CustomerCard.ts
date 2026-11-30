@@ -3,8 +3,8 @@
 /**
  * A linked channel's customer at a glance (`docs/customers/channels.md`, "In the channel"; today's
  * `page/chat/customer-card.ts`): the header chip and the card it opens, with the stage, revenue,
- * owner, seats, last active day, open signals and the ways out. Desktop: hovering the chip shows the
- * card, a press pins it until Escape or a press outside. A phone: a press opens it in a sheet.
+ * owner, seats, last active day, open signals and the ways out. Hovering the chip shows the card, a
+ * press pins it until Escape or a press outside; at the compact size class it is a sheet a press opens.
  */
 import { UiSchema } from "@effect/ui"
 import { ChannelCustomer } from "@hazel/domain/models"
@@ -30,22 +30,18 @@ export const CustomerCardProps = Schema.Struct({
 	customerHref: Schema.String,
 	queueHref: Schema.String,
 	nowMs: Schema.Finite,
-	isMobile: Schema.Boolean,
 })
 export type CustomerCardProps = typeof CustomerCardProps.Type
 
 export const CustomerCardModel = Schema.Struct({
-	/** Pressed open (desktop): the card stays until Escape or a press outside. */
+	/** Pressed open: the card (a sheet on compact) stays until Escape or a press outside. */
 	isPinned: Schema.Boolean,
-	/** A phone's sheet. */
-	isSheetOpen: Schema.Boolean,
 })
 export type CustomerCardModel = typeof CustomerCardModel.Type
 
 export const CustomerCardMessage = UiSchema.TaggedEnum({
 	PressedChip: {},
 	DismissedCard: {},
-	DismissedSheet: {},
 })
 export type CustomerCardMessage = typeof CustomerCardMessage.Type
 
@@ -96,15 +92,11 @@ export const CustomerCard = Hazel.component({
 	model: CustomerCardModel,
 	message: CustomerCardMessage,
 }).make({
-	init: () => ({ isPinned: false, isSheetOpen: false }),
+	init: () => ({ isPinned: false }),
 	update: {
-		PressedChip: ($) =>
-			$.props.isMobile
-				? $.evolve({ isSheetOpen: () => true })
-				: $.evolve({ isPinned: (pinned) => !pinned }),
+		PressedChip: ($) => $.evolve({ isPinned: (pinned) => !pinned }),
 		// A hover card asks to close when the pointer leaves; it stays armed for the next hover.
 		DismissedCard: ($) => ($.model.isPinned ? $.evolve({ isPinned: () => false }) : $.model),
-		DismissedSheet: ($) => $.evolve({ isSheetOpen: () => false }),
 	},
 	view: (h, model) => {
 		const props = h.props
@@ -227,29 +219,20 @@ export const CustomerCard = Hazel.component({
 		}
 
 		const body = () => h.stack.children(...(hasGlance(customer) ? full() : pending()))
-		const isOpen = props.isMobile ? model.isSheetOpen : model.isPinned
 		// HAZEL-GAP(p4-customer-chip): today's chip is a bordered 12px office mark and name, not a chip button.
 		const chip = h.button
 			.label(customer.accountName)
 			.icon("office")
 			.variant("chip")
 			.size("xsmall")
-			.selected(isOpen)
+			.selected(model.isPinned)
 			.on("press", CustomerCardMessage.PressedChip())
-		if (props.isMobile)
-			return h.stack.children(
-				chip,
-				h.sheet
-					.open(model.isSheetOpen)
-					.style("card")
-					.title(`${customer.accountName} at a glance`)
-					.on("dismiss", CustomerCardMessage.DismissedSheet())
-					.children(body()),
-			)
 		// HAZEL-GAP(p4-popover-hover-press): a hover card takes no presses; a press pins it first.
 		return h.popover
 			.open()
 			.trigger(model.isPinned ? "press" : "hover")
+			.compactSheet()
+			.title(`${customer.accountName} at a glance`)
 			.anchor(chip)
 			.on("dismiss", CustomerCardMessage.DismissedCard())
 			.children(h.frame.surface("overlay").children(body()))

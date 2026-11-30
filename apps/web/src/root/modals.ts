@@ -8,7 +8,7 @@
 import { Component, type View } from "@effect/ui"
 import type { Html } from "@effect/ui/html"
 import { ClientData } from "@hazel/client-data"
-import { ClipboardWeb } from "@hazel/client-data/web/ui-services"
+import { UiServicesWeb } from "@hazel/client-data/web/ui-services"
 import type { ChannelId } from "@hazel/schema"
 import type { Session } from "@hazel/shared-screens/app/session"
 import { Layer, Schema } from "effect"
@@ -19,6 +19,7 @@ import type { Platform as KeyboardPlatform } from "~/lib/keybindings/key-combo"
 import type { Overrides } from "~/lib/keybindings/keymap"
 import { AppRoute } from "../route"
 import { botAvatarUploadsLayer } from "./bot-avatar"
+import { switchOrganizationWeb } from "./children"
 import { AppMessage } from "./message"
 
 /** The open modal: its request, and the opening it is (each opening mounts fresh). */
@@ -30,8 +31,8 @@ type RequestOf<Tag extends ModalTag> = Extract<ModalRequest, { readonly _tag: Ta
 
 /** The app's data for the modals' live queries and optimistic writes. */
 const dataLayer = Layer.succeed(ClientData, clientData)
-/** The bot token modals copy through the platform's clipboard. */
-const clipboardLayer = Layer.merge(dataLayer, ClipboardWeb)
+/** The bot token modals copy through the platform's clipboard (and may share or buzz). */
+const clipboardLayer = Layer.merge(dataLayer, UiServicesWeb)
 /** Edit bot also picks and stores the bot's avatar. */
 const modalLayer = Layer.merge(dataLayer, botAvatarUploadsLayer)
 
@@ -108,7 +109,7 @@ const CustomerEnvironmentModal = Component.lazy("CustomerEnvironmentModal", () =
 
 const ConnectSourceModal = Component.lazy("ConnectSourceModal", () =>
 	import("@hazel/shared-screens/customers/settings/sources/ConnectSourceModal").then((module) =>
-		module.ConnectSourceModal.pipe(Component.provide(Layer.mergeAll(dataLayer, ClipboardWeb))),
+		module.ConnectSourceModal.pipe(Component.provide(Layer.mergeAll(dataLayer, UiServicesWeb))),
 	),
 )
 const CreateBotModal = Component.lazy("CreateBotModal", () =>
@@ -143,7 +144,7 @@ const EmailInviteModal = Component.lazy("EmailInviteModal", () =>
 )
 const CreateOrganizationModal = Component.lazy("CreateOrganizationModal", () =>
 	import("@hazel/shared-screens/modals/CreateOrganizationModal").then((module) =>
-		module.CreateOrganizationModal.pipe(Component.provide(dataLayer)),
+		module.CreateOrganizationModal.pipe(Component.provide(Layer.merge(dataLayer, switchOrganizationWeb))),
 	),
 )
 const RequestIntegrationModal = Component.lazy("RequestIntegrationModal", () =>
@@ -173,7 +174,6 @@ export interface ModalInputs<Tag extends ModalTag> {
 	readonly session: Session
 	readonly route: AppRoute
 	readonly nowMs: number
-	readonly isMobile: boolean
 	readonly keybindingOverrides: Overrides
 	readonly keyboardPlatform: KeyboardPlatform
 }
@@ -297,8 +297,7 @@ const nativeModals: Registry = {
 	DeleteBot: (h, { request }, placement) =>
 		DeleteBotModal(h, { ...placement, props: { botId: request.botId, botName: request.botName } }),
 	EmailInvite: (h, { session }, placement) => EmailInviteModal(h, { ...placement, props: { session } }),
-	CreateOrganization: (h, { isMobile }, placement) =>
-		CreateOrganizationModal(h, { ...placement, props: { isMobile } }),
+	CreateOrganization: (h, _inputs, placement) => CreateOrganizationModal(h, { ...placement, props: {} }),
 	RequestIntegration: (h, { session }, placement) =>
 		RequestIntegrationModal(h, { ...placement, props: { session } }),
 	Feedback: (h, _inputs, placement) => FeedbackModal(h, { ...placement, props: {} }),

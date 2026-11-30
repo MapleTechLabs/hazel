@@ -5,6 +5,9 @@ import UIKit
 // run `anchorTo` names (a keyed leaf's run, from `RunAnchors`), else the `anchor` slot, else the
 // popover's own place. An outside tap raises `dismiss`. Presented, the system popover's own
 // transition plays; in place the recipe's `fadeIn`.
+// `compactSheet` (`p5-adaptive`): at the compact size class the panel is a system sheet instead, at
+// the medium and large detents, under a title row with `title` and a close button (as `hz:sheet`'s);
+// a swipe down or the close button raises `dismiss`. The regular size class keeps the popover.
 struct HzPopover: View {
     let tree: Tree
     let node: Node
@@ -23,7 +26,31 @@ struct HzPopover: View {
         let sizeClass = HazelTheme.SizeClass(horizontal)
         let panel = HazelTheme.Recipes.popover.style(part: "panel", sizeClass: sizeClass)
         let open = node[prop: "open"]?.bool == true
-        if node.overlayInPlace {
+        let asSheet = sizeClass == .compact && node[prop: "compactSheet"]?.bool == true
+        if asSheet, node.overlayInPlace {
+            // The specimen: the anchor, and open the sheet's card under it.
+            let card = HazelTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
+            VStack(alignment: .leading, spacing: panel.rowGap ?? 0) {
+                SlotView(tree: tree, node: node, name: "anchor")
+                if open {
+                    SheetBody(tree: tree, node: node, sizeClass: sizeClass)
+                        .hzOverlayPanel(card)
+                        .hzEnter("sheet", part: "panel", sizeClass: sizeClass)
+                }
+            }
+        } else if asSheet {
+            anchor
+                .sheet(isPresented: overlayDismissBinding(tree, node, open)) {
+                    let card = HazelTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
+                    ScrollView {
+                        SheetBody(tree: tree, node: node, sizeClass: sizeClass)
+                            .hzBox(card.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
+                    }
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+                    .hzPresentationBackground(card)
+                }
+        } else if node.overlayInPlace {
             // As the web's specimen: open, the anchor sits in the panel above the children.
             if open {
                 VStack(alignment: .leading, spacing: panel.rowGap ?? 0) {

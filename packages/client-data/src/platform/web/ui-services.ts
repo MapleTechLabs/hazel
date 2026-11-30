@@ -2,14 +2,25 @@
  * The UI platform services in a browser: `Files.pick` opens a file input, `Files.dropped` takes
  * the files the web composer held from its last drop or paste (`holdDroppedFiles`), and both upload
  * as channel attachments (`../attachment-upload.ts`, a `fetch` PUT of the `File`). `Clipboard.write`
- * is `navigator.clipboard.writeText`.
+ * is `navigator.clipboard.writeText`, `Haptics` a short `navigator.vibrate` on touch screens, and
+ * `Share` the browser's share sheet or, without one, a copied link.
  */
 import { Effect, Layer } from "effect"
 import type { HttpClient } from "effect/http"
 import type { HazelRpc } from "../../rpc"
 import { type HeldFile, type UploadTarget, uploadAll } from "../attachment-upload"
 import type { ClientDataConfig, Session } from "../services"
-import { Clipboard, ClipboardError, Files, FilesError, type PickAccept } from "../ui-services"
+import {
+	Clipboard,
+	ClipboardError,
+	Files,
+	FilesError,
+	type HapticKind,
+	Haptics,
+	type PickAccept,
+	Share,
+	ShareError,
+} from "../ui-services"
 
 type FileLike = Pick<File, "name" | "size" | "type">
 
@@ -140,3 +151,86 @@ export const ClipboardWeb = Layer.succeed(
 			}),
 	}),
 )
+
+/** Short buzzes, in milliseconds (on, off, on...): a tick for a selection, a double for success. */
+const VIBRATIONS = {
+	selection: 8,
+	impact: 15,
+	success: [10, 50, 10],
+	warning: [20, 80, 20],
+	error: [30, 50, 30, 50, 30],
+} satisfies Record<HapticKind, number | ReadonlyArray<number>>
+
+/** A touch screen that can vibrate: a desktop (the Tauri app too) and iOS Safari have no `vibrate`. */
+const vibrator = (): ((pattern: number | Array<number>) => boolean) | undefined => {
+	if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return undefined
+	const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches
+	return coarse ? (pattern) => navigator.vibrate(pattern) : undefined
+}
+
+/** `navigator.vibrate` on a touch screen that has it; nothing anywhere else. */
+export const HapticsWeb = Layer.succeed(
+	Haptics,
+	Haptics.of({
+		play: (kind) =>
+			Effect.sync(() => {
+				const vibrate = vibrator()
+				if (vibrate === undefined) return
+				const pattern = VIBRATIONS[kind]
+				try {
+					vibrate(typeof pattern === "number" ? pattern : [...pattern])
+				} catch {
+					// A vibration the browser refuses (no user gesture yet) is simply not felt.
+				}
+			}),
+	}),
+)
+
+type SharedOutcome = Effect.Success<ReturnType<Share["Service"]["share"]>>
+
+/** What the share sheet answered: shared, dismissed, or unusable here (copy the link instead). */
+const shareSheet = (data: ShareData): Effect.Effect<"shared" | "cancelled" | "unavailable"> =>
+	Effect.promise(() =>
+		navigator.share(data).then(
+			() => "shared" as const,
+			(error: unknown) =>
+				error instanceof Error && error.name === "AbortError"
+					? ("cancelled" as const)
+					: ("unavailable" as const),
+		),
+	)
+
+/**
+ * `navigator.share` where the browser has it (a dismissed sheet is `cancelled`); otherwise, or when
+ * the browser refuses the share, the link goes to the clipboard (`copied`). Neither is `ShareError`.
+ */
+export const ShareWeb = Layer.effect(
+	Share,
+	Effect.gen(function* () {
+		const clipboard = yield* Clipboard
+		const copy = (url: string): Effect.Effect<SharedOutcome, ShareError> =>
+			clipboard.write(url).pipe(
+				Effect.as({ outcome: "copied" as const }),
+				Effect.catchTag("ClipboardError", () =>
+					Effect.fail(new ShareError({ reason: "unavailable" })),
+				),
+			)
+		return Share.of({
+			share: ({ url, title }) =>
+				Effect.suspend((): Effect.Effect<SharedOutcome, ShareError> => {
+					const data: ShareData = title === undefined ? { url } : { url, title }
+					const canShare =
+						typeof navigator !== "undefined" &&
+						typeof navigator.share === "function" &&
+						(typeof navigator.canShare !== "function" || navigator.canShare(data))
+					if (!canShare) return copy(url)
+					return Effect.flatMap(shareSheet(data), (outcome) =>
+						outcome === "unavailable" ? copy(url) : Effect.succeed({ outcome }),
+					)
+				}),
+		})
+	}),
+).pipe(Layer.provide(ClipboardWeb))
+
+/** The UI platform services a page may ask for that need nothing from the app: `Files` takes a target. */
+export const UiServicesWeb = Layer.mergeAll(ClipboardWeb, HapticsWeb, ShareWeb)

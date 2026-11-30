@@ -48,19 +48,18 @@ const byProp = (tag: string, name: string, value: unknown): Locator.Locator => (
 })
 const chip = byProp("button", "label", "Linear")
 
-const start = (glance: CustomerGlance, isMobile: boolean) =>
+const start = (glance: CustomerGlance) =>
 	Scene.start(CustomerCard, {
 		customer: glance,
 		ownerName: "Grace Hopper",
 		customerHref: "/hazel/customers/c1",
 		queueHref: "/hazel/customers/attention",
 		nowMs: NOW,
-		isMobile,
 	})
 
 describe("customer card", () => {
-	test("desktop: a hover card until the chip is pressed, which pins it; dismiss unpins", () => {
-		const s = start(customer(), false)
+	test("a hover card until the chip is pressed, which pins it; dismiss unpins", () => {
+		const s = start(customer())
 		expect(s.get(Locator.tag("hz:popover")).props).toMatchObject({ open: true, trigger: "hover" })
 		s.fire(chip, "press")
 		expect(s.get(Locator.tag("hz:popover")).props?.["trigger"]).toBeUndefined()
@@ -70,25 +69,25 @@ describe("customer card", () => {
 	})
 
 	test("the card shows the account's facts", () => {
-		const s = start(customer(), false)
+		const s = start(customer())
 		s.expect(byProp("property", "label", "Revenue")).toExist()
 		s.expect(byProp("badge", "label", "Active")).toExist()
 		s.expect(byProp("section", "title", "No open signals")).toExist()
 	})
 
 	test("before the glance syncs, only who it is and the way to the page", () => {
-		const s = start(customer({ lifecycleStage: null }), false)
+		const s = start(customer({ lifecycleStage: null }))
 		s.expect(byProp("property", "label", "Revenue")).toBeAbsent()
 		s.expect(byProp("link", "label", "Open customer")).toExist()
 	})
 
-	test("a phone opens the card in a sheet", () => {
-		const s = start(customer(), true)
-		s.expect(Locator.tag("hz:popover")).toBeAbsent()
-		s.fire(chip, "press")
-		expect(s.get(Locator.tag("hz:sheet")).props?.["open"]).toBe(true)
-		s.fire(Locator.tag("hz:sheet"), "dismiss")
-		expect(s.get(Locator.tag("hz:sheet")).props?.["open"]).toBeUndefined()
+	test("the compact size class draws the card as a titled sheet", () => {
+		const s = start(customer())
+		expect(s.get(Locator.tag("hz:popover")).props).toMatchObject({
+			compactSheet: true,
+			title: "Linear at a glance",
+		})
+		s.expect(Locator.tag("hz:sheet")).toBeAbsent()
 	})
 
 	test("the facts read as today's", () => {

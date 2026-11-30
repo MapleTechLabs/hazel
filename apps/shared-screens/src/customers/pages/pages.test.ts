@@ -85,7 +85,7 @@ const emptyReport: Customers.SupportReport = {
 }
 
 describe("support report page", () => {
-	const start = () => Scene.start(SupportReportPageNoDeps, { session, isMobile: false })
+	const start = () => Scene.start(SupportReportPageNoDeps, { session })
 
 	test("loads the last 30 days into six tiles, the daily chart and both tables", () => {
 		const s = start().loaded("report", report)
@@ -170,7 +170,7 @@ const overview: Customers.OverviewResult = {
 
 describe("overview page", () => {
 	const start = () =>
-		Scene.start(OverviewPageNoDeps, { session, isMobile: false, nowMs: Date.UTC(2026, 10, 10, 12) })
+		Scene.start(OverviewPageNoDeps, { session, nowMs: Date.UTC(2026, 10, 10, 12) })
 			.loaded("overview", overview)
 			.loaded("support", report)
 			.loaded("suggestions", [])

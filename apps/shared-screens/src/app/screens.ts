@@ -8,7 +8,8 @@
  * draws everywhere.
  */
 import type { IconName } from "@hazel/ui/vocabulary/options"
-import { Option, Schema } from "effect"
+import type { OrganizationId } from "@hazel/schema"
+import { Match, Option, Schema } from "effect"
 import { agentRequestOf, installRequestOf } from "../auth/consent-requests"
 import { safeReturnTo } from "../auth/return-to"
 import { moreHrefsOf } from "../org/pages/more/hrefs"
@@ -55,6 +56,13 @@ export type AppTab = typeof AppTab.Type
  */
 export type Shell = "stack" | "frame"
 
+/**
+ * How many screens the host shows at once: `stacked` is one at a time with push navigation (the
+ * phone app, and the web's narrow layout); `split` sets lists and pages side by side (a wide window).
+ * Only this registry reads it, to pick a stacked layout's own page for a route; no page takes it.
+ */
+export type Layout = "stacked" | "split"
+
 /** The install the app runs against, and what the build allows. */
 export const Install = Schema.Struct({
 	cdnUrl: Schema.String,
@@ -75,8 +83,7 @@ export interface PageInputs<Tag extends RouteTag = RouteTag> {
 	readonly route: RouteOf<Tag>
 	readonly session: Session
 	readonly shell: Shell
-	/** A phone-sized layout (always on the phone; the web's narrow breakpoint). */
-	readonly isMobile: boolean
+	readonly layout: Layout
 	readonly nowMs: number
 	readonly install: Install
 	/** The app's theme and notification sounds, which my settings change through the app. */
@@ -127,6 +134,24 @@ const homeOf = (session: Session) =>
 			: AppRoute.ChatIndex({ orgSlug: session.orgSlug }),
 	)
 
+/**
+ * Where entering an organization lands, or its slug setup step while it has no slug yet: the
+ * channel list where screens stack (its tab bar has no Home), the organization's home beside it.
+ */
+export const organizationEntryOf = (
+	organization: { readonly id: OrganizationId; readonly slug: string | null },
+	layout: Layout,
+): AppRoute => {
+	const { slug } = organization
+	if (slug === null || slug === "")
+		return AppRoute.OnboardingSetupOrganization({ orgId: Option.some(organization.id) })
+	return Match.value(layout).pipe(
+		Match.when("stacked", () => AppRoute.ChatIndex({ orgSlug: slug })),
+		Match.when("split", () => AppRoute.OrgHome({ orgSlug: slug })),
+		Match.exhaustive,
+	)
+}
+
 /** The phone is signed in before it draws a route: the sign-in pages send it home. */
 const home = (inputs: Base) => pageCall("Redirect", "home", { href: homeOf(inputs.session) })
 
@@ -143,9 +168,9 @@ type InboxTag =
 /** The inbox's tabs share one instance per org. */
 const inbox =
 	<Tag extends InboxTag>(tab: "mentions" | "unreads" | "all") =>
-	({ route, session, nowMs, isMobile }: PageInputs<Tag>) => {
+	({ route, session, nowMs }: PageInputs<Tag>) => {
 		const inboxRoute: RouteOf<InboxTag> = route
-		return pageCall("Inbox", inboxRoute.orgSlug, { session, tab, nowMs, isMobile })
+		return pageCall("Inbox", inboxRoute.orgSlug, { session, tab, nowMs })
 	}
 
 type ChannelTag = "ChatChannel" | "ChatFiles" | "ChatFilesMedia"
@@ -167,7 +192,6 @@ const channelPage = (
 		cdnUrl: install.cdnUrl,
 		linkPreviewUrl: install.linkPreviewUrl,
 		nowMs: inputs.nowMs,
-		isMobile: inputs.isMobile,
 		ready: session.auth === "SignedIn",
 	})
 }
@@ -179,9 +203,7 @@ const desktopOnly = (title: string, description: string) =>
 export const screens: Registry = {
 	Root: {
 		page: (inputs) =>
-			inputs.shell === "stack"
-				? home(inputs)
-				: pageCall("Root", "root", { session: inputs.session, isMobile: inputs.isMobile }),
+			inputs.shell === "stack" ? home(inputs) : pageCall("Root", "root", { session: inputs.session }),
 	},
 	SignIn: {
 		page: (inputs) => {
@@ -295,10 +317,9 @@ export const screens: Registry = {
 	// The user's workspaces; a single one opens at once, except from inside a workspace on the phone
 	// (More's "Switch workspace"), where the pick is the user's. Picking one moves the session.
 	SelectOrganization: {
-		page: ({ session, isMobile, shell, install }) =>
+		page: ({ session, shell, install }) =>
 			pageCall("SelectOrganization", "select-organization", {
 				session,
-				isMobile,
 				createHref: hrefOf(AppRoute.OnboardingSetupOrganization({ orgId: Option.none() })),
 				shareHost: shareHostOf(install.appOrigin),
 				openSingle: shell === "frame" || session.organization === null || session.orgSlug === null,
@@ -307,13 +328,13 @@ export const screens: Registry = {
 	// Members: pushed under Home on the phone, as the web keeps it under Home.
 	OrgHome: {
 		frame: "Members",
-		page: ({ route, session, isMobile }) => pageCall("Home", route.orgSlug, { session, isMobile }),
+		page: ({ route, session }) => pageCall("Home", route.orgSlug, { session }),
 	},
-	// The channel list: the phone's Home tab, and the web's phone layout (its shell draws the list).
+	// The channel list: the phone's Home tab, and the web's stacked layout (its shell draws the list).
 	ChatIndex: {
 		tab: "home",
-		page: ({ route, session, isMobile }) => {
-			if (!isMobile) return pageCall("ChatIndex", route.orgSlug, { session })
+		page: ({ route, session, layout }) => {
+			if (layout === "split") return pageCall("ChatIndex", route.orgSlug, { session })
 			const { organization, user } = session
 			if (organization === null || user === null) return null
 			return pageCall("ChannelList", route.orgSlug, {
@@ -328,11 +349,11 @@ export const screens: Registry = {
 			})
 		},
 	},
-	// A phone's DMs list; a wide screen's cards page.
+	// A stacked layout's DMs list; a split one's cards page.
 	ChatDms: {
 		tab: "dms",
-		page: ({ route, session, isMobile, nowMs }) => {
-			if (!isMobile) return pageCall("DmsCards", route.orgSlug, { session })
+		page: ({ route, session, layout, nowMs }) => {
+			if (layout === "split") return pageCall("DmsCards", route.orgSlug, { session })
 			const { organization, user } = session
 			if (organization === null || user === null) return null
 			return pageCall("DmsList", `${organization.id}:${user.id}`, {
@@ -596,8 +617,7 @@ export const screens: Registry = {
 	// Customers, one instance per org.
 	CustomersOverview: {
 		frame: "Overview",
-		page: ({ route, session, isMobile, nowMs }) =>
-			pageCall("CustomersOverview", route.orgSlug, { session, isMobile, nowMs }),
+		page: ({ route, session, nowMs }) => pageCall("CustomersOverview", route.orgSlug, { session, nowMs }),
 	},
 	CustomersAttention: {
 		page: ({ route, session, nowMs }) => pageCall("Attention", route.orgSlug, { session, nowMs }),
@@ -607,28 +627,21 @@ export const screens: Registry = {
 	},
 	CustomersSupportReport: {
 		frame: "Support",
-		page: ({ route, session, isMobile }) =>
-			pageCall("SupportReport", route.orgSlug, { session, isMobile }),
+		page: ({ route, session }) => pageCall("SupportReport", route.orgSlug, { session }),
 	},
 	// `?view=` changes reach the page as a prop.
 	CustomersList: {
 		frame: "Customers",
-		page: ({ route, session, nowMs, isMobile }) =>
-			pageCall("CustomersList", route.orgSlug, {
-				session,
-				view: Option.getOrNull(route.view),
-				nowMs,
-				isMobile,
-			}),
+		page: ({ route, session, nowMs }) =>
+			pageCall("CustomersList", route.orgSlug, { session, view: Option.getOrNull(route.view), nowMs }),
 	},
 	// One instance per account: a tab change keeps it.
 	CustomerDetail: {
-		page: ({ route, session, isMobile, nowMs }) =>
+		page: ({ route, session, nowMs }) =>
 			pageCall("CustomerDetail", `${route.orgSlug}:${route.accountId}`, {
 				accountId: route.accountId,
 				tab: Option.getOrElse(route.tab, () => "overview" as const),
 				session,
-				isMobile,
 				nowMs,
 			}),
 	},

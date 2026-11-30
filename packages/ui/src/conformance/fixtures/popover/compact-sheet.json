@@ -1,0 +1,45 @@
+{
+	"about": "`p5-adaptive`: a hover card that is a `card` sheet titled `title` at the compact size class (`compactSheet`), opened by a press there; the regular size class draws the popover.",
+	"frame": "inline",
+	"root": {
+		"tag": "popover",
+		"props": {
+			"open": true,
+			"compactSheet": true,
+			"title": "Maya Chen"
+		},
+		"events": ["dismiss"],
+		"slots": [
+			{
+				"name": "anchor",
+				"children": [
+					{
+						"tag": "avatar",
+						"props": {
+							"name": "Maya Chen",
+							"initials": "MC"
+						}
+					}
+				]
+			}
+		],
+		"children": [
+			{
+				"tag": "text",
+				"props": {
+					"tone": "muted",
+					"role": "caption"
+				},
+				"children": ["Design lead, Berlin"]
+			}
+		]
+	},
+	"aria": [
+		{
+			"role": "dialog"
+		}
+	],
+	"pending": {
+		"ios": "S3"
+	}
+}

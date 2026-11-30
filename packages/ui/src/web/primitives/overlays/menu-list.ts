@@ -4,7 +4,8 @@
  * typeahead move between entries, Enter or Space picks one, ArrowRight opens a submenu and ArrowLeft
  * or Escape closes it. Picking an entry (a submenu's too) reports its id and closes the whole menu.
  * A pointer on its way to an open submenu may cross other rows: the submenu waits a moment before it
- * closes, and stays once the pointer is in it.
+ * closes, and stays once the pointer is in it. An entry may carry a `shortcut`, drawn as a key hint
+ * at its end (a row's actions, `p5-row-actions`).
  */
 import type { MenuEntry, MenuGroups, MenuLeaf } from "../../../vocabulary/content.ts"
 import type { Rect } from "../../../vocabulary/Hazel.ts"
@@ -23,7 +24,7 @@ import {
 import { svg } from "../../icons.ts"
 import { play } from "../../motion.ts"
 import { flag, part } from "../define.ts"
-import { nextId } from "./overlay.ts"
+import { isRendered, nextId } from "./overlay.ts"
 
 export interface OpenOptions {
 	/** The rect the menu opens next to (a trigger, or the pointer as a 0x0 rect). */
@@ -36,9 +37,17 @@ export interface OpenOptions {
 	readonly onClose?: () => void
 }
 
+/** An entry as the list draws it: a menu's, or a row action's with its key hint. */
+export type MenuListEntry = (MenuEntry | MenuLeaf) & { readonly shortcut?: string | undefined }
+export type MenuListGroups = ReadonlyArray<{
+	readonly title?: string | undefined
+	readonly subtitle?: string | undefined
+	readonly entries: ReadonlyArray<MenuListEntry>
+}>
+
 export interface MenuList {
 	readonly panel: HTMLElement
-	readonly setEntries: (groups: MenuGroups | undefined) => void
+	readonly setEntries: (groups: MenuListGroups | undefined) => void
 	readonly setLabel: (label: string) => void
 	readonly open: (options: OpenOptions) => void
 	readonly close: (restoreFocus?: boolean) => void
@@ -81,8 +90,7 @@ const stepFor = (key: string): 1 | -1 | "first" | "last" | undefined =>
 
 const enabled = (item: HTMLElement) => item.getAttribute("aria-disabled") !== "true"
 
-const hasIcon = (entries: ReadonlyArray<MenuEntry | MenuLeaf>) =>
-	entries.some((entry) => entry.icon !== undefined)
+const hasIcon = (entries: ReadonlyArray<MenuListEntry>) => entries.some((entry) => entry.icon !== undefined)
 
 export const createMenuList = (
 	document: Document,
@@ -103,7 +111,7 @@ export const createMenuList = (
 	submenu.dataset.scroll = ""
 	outer.append(panel, submenu)
 
-	let groups: MenuGroups = []
+	let groups: MenuListGroups = []
 	let layer: Layer | undefined
 	let stopPlacing: (() => void) | undefined
 	let options: OpenOptions | undefined
@@ -112,7 +120,7 @@ export const createMenuList = (
 	let typed = ""
 	let typedAt = 0
 	const schedule = whenConnected(outer)
-	const leaves = new Map<HTMLElement, MenuEntry | MenuLeaf>()
+	const leaves = new Map<HTMLElement, MenuListEntry>()
 
 	const highlight = (menu: HTMLElement, item: HTMLElement | undefined) => {
 		for (const each of itemsOf(menu)) flag(each, "highlighted", each === item)
@@ -177,7 +185,7 @@ export const createMenuList = (
 	}
 
 	/** `iconColumn`: an entry of its menu has an icon, so one without keeps the column's room. */
-	const itemNode = (entry: MenuEntry | MenuLeaf, inSubmenu: boolean, iconColumn: boolean) => {
+	const itemNode = (entry: MenuListEntry, inSubmenu: boolean, iconColumn: boolean) => {
 		const item = part(document, "div", "item")
 		item.tabIndex = -1
 		item.dataset.id = entry.id
@@ -195,6 +203,13 @@ export const createMenuList = (
 		const label = part(document, "span", "itemLabel")
 		label.textContent = entry.label
 		item.append(label)
+		if (entry.shortcut !== undefined && entry.shortcut !== "") {
+			const keys = part(document, "kbd", "itemShortcut")
+			keys.setAttribute("aria-hidden", "true")
+			keys.textContent = entry.shortcut
+			item.setAttribute("aria-keyshortcuts", entry.shortcut)
+			item.append(keys)
+		}
 		if (checkable) {
 			const check = icon(document, "check", "itemCheck")
 			check.hidden = entry.checked !== true
@@ -220,7 +235,7 @@ export const createMenuList = (
 		return item
 	}
 
-	const groupNode = (group: MenuGroups[number], inSubmenu: boolean, iconColumn: boolean) => {
+	const groupNode = (group: MenuListGroups[number], inSubmenu: boolean, iconColumn: boolean) => {
 		const node = part(document, "div", "group")
 		node.setAttribute("role", "group")
 		if (group.title !== undefined) {
@@ -334,6 +349,12 @@ export const createMenuList = (
 	const present = () => {
 		const opening = options
 		if (opening === undefined || layer !== undefined) return
+		// A copy the size class hides (`regularOnly`, `compactOnly`) never opens: its twin does.
+		if (!isSpecimen(outer) && !isRendered(outer)) {
+			options = undefined
+			opening.onClose?.()
+			return
+		}
 		const inPlace = isSpecimen(outer)
 		flag(outer, "specimen", inPlace)
 		flag(outer, "open", true)

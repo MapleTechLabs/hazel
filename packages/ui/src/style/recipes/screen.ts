@@ -9,7 +9,7 @@ import type { ScreenSurface } from "../schema.ts"
  */
 export const screen = defineRecipe<
 	{ readonly surface: ScreenSurface },
-	never,
+	"largeTitle",
 	| "header"
 	| "back"
 	| "crumbs"
@@ -18,6 +18,7 @@ export const screen = defineRecipe<
 	| "title"
 	| "metaRoom"
 	| "subtitle"
+	| "largeTitle"
 	| "content"
 	| "toolbar"
 	| "meta"
@@ -34,6 +35,7 @@ export const screen = defineRecipe<
 		title: { kind: "part", in: "header" },
 		metaRoom: { kind: "part", in: "header" },
 		subtitle: { kind: "part", in: "header" },
+		largeTitle: "part",
 		content: "part",
 		toolbar: { kind: "slot", in: "content" },
 		meta: { kind: "slot", in: "content" },
@@ -78,10 +80,28 @@ export const screen = defineRecipe<
 			title: { text: "label", strong: true, color: "fg", opacity: 0.8, truncate: true },
 			metaRoom: { shrink: false },
 			subtitle: { text: "label", color: "muted-fg" },
+			// `p5-large-title`: the title again at the content's top, drawn only with the flag on compact.
+			largeTitle: {
+				hidden: true,
+				text: "display",
+				weight: "bold",
+				color: "fg",
+				paddingX: "4",
+				paddingTop: "2",
+				paddingBottom: "1",
+			},
 			// Sections pad themselves, as in the sidebar; extensions add their own space below.
 			content: { layout: "column", paddingY: "3" },
 			toolbar: { gap: "1" },
 			meta: { layout: "row", align: "center", gap: "2" },
+		},
+	},
+	// `p5-large-title`: a phone tab's root shows its title large over the content; the bar's own title
+	// shows once that scrolls away (the renderer's). The regular size class keeps the bar.
+	flags: {
+		largeTitle: {
+			parts: { largeTitle: { hidden: false, layout: "column" } },
+			regular: { parts: { largeTitle: { hidden: true } } },
 		},
 	},
 	options: {

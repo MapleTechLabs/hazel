@@ -24,6 +24,7 @@ import { Effect, Layer } from "effect"
 import { clientData } from "~/db/client"
 import { type AppRoute, organizationRoute } from "../route"
 import { publish } from "./bus"
+import { currentLayout } from "./viewport"
 import { persistDismissedHint } from "./hints"
 import { voicePresenceWeb } from "../voice/presence"
 
@@ -61,25 +62,26 @@ export const ShellAssistantPanel = Component.provide(AssistantPanel, Layer.succe
 
 export const ShellDms = Component.provide(HostedDms, hostedWebLayer)
 
-/** Another organization from the switcher: its home (a phone's chat list), or its setup. */
-const switchLayer = (isMobile: boolean) =>
-	withRouter((push) =>
-		SwitchOrganization.layerWith((id, slug) => push(organizationRoute({ id, slug }, { isMobile }))),
-	)
+/**
+ * Another organization (the switcher, a new server): where the layout enters one, its home or a
+ * stacked layout's chat list, or its setup.
+ */
+export const switchOrganizationWeb = withRouter((push) =>
+	SwitchOrganization.layerWith((id, slug) => push(organizationRoute({ id, slug }, currentLayout()))),
+)
 
 /** The data the chrome reads, the switcher's routes, and Activity's "Mark all as read" on the host. */
-const chromeLayer = (isMobile: boolean) =>
-	Layer.mergeAll(
-		Layer.succeed(ClientData, clientData),
-		switchLayer(isMobile),
-		MarkAllNotificationsRead.layerWith(() => publish({ _tag: "MarkAllRead" })),
-	)
+const chromeLayer = Layer.mergeAll(
+	Layer.succeed(ClientData, clientData),
+	switchOrganizationWeb,
+	MarkAllNotificationsRead.layerWith(() => publish({ _tag: "MarkAllRead" })),
+)
 
 /** A phone's chat sidebar sheet: the channel list with the switcher and the account card. */
 export const ShellChatSidebarSheet = Component.provide(ChatSidebarSheet, (props) =>
 	Layer.mergeAll(
 		hostedSidebarLayer(props.sidebar.orgSlug).pipe(Layer.provide(hostedWebLayer)),
-		chromeLayer(props.switcher.compact),
+		chromeLayer,
 	),
 )
 
@@ -87,15 +89,13 @@ export const ShellChatSidebarSheet = Component.provide(ChatSidebarSheet, (props)
 export const ShellCustomersSidebar = Component.provide(CustomersSidebar, () =>
 	Layer.mergeAll(
 		Layer.unwrap(Effect.map(Effect.service(HazelRpc), (rpc) => customersSidebarLayer(clientData, rpc))),
-		chromeLayer(false),
+		chromeLayer,
 	),
 )
 
-export const ShellSectionSidebar = Component.provide(SectionSidebar, (props) =>
-	chromeLayer(props.switcher.compact),
-)
-export const ShellOrgSwitcher = Component.provide(OrgSwitcher, (props) => chromeLayer(props.compact))
-export const ShellAccountMenu = Component.provide(AccountMenu, chromeLayer(false))
+export const ShellSectionSidebar = Component.provide(SectionSidebar, chromeLayer)
+export const ShellOrgSwitcher = Component.provide(OrgSwitcher, chromeLayer)
+export const ShellAccountMenu = Component.provide(AccountMenu, chromeLayer)
 export const ShellChannelSettingsHeader = Component.provide(
 	ChannelSettingsHeader,
 	Layer.succeed(ClientData, clientData),

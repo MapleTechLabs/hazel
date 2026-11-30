@@ -8,6 +8,7 @@
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { ChannelId, NotificationId, OrganizationMemberId, UserId } from "@hazel/schema"
+import type { RowAction } from "@hazel/ui/vocabulary/content"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Clock, Duration, Effect, Layer, Match, Schedule, Schema, Stream } from "effect"
@@ -276,6 +277,11 @@ const COPY = {
 } as const satisfies Record<Tab, { heading: string; emptyTitle: string; emptyDescription: string }>
 
 /** The channel a row opens, when it names one. */
+/** An unread row's one action (`p5-row-actions`). */
+const MARK_READ: ReadonlyArray<RowAction> = [
+	{ id: "mark-read", label: "Mark as read", icon: "check", primary: true, edge: "leading" },
+]
+
 const targetOf = (item: ActivityItem): ChannelId | null =>
 	item.targetedResourceType === "channel" && item.targetedResourceId !== null
 		? ChannelId.make(item.targetedResourceId)
@@ -387,18 +393,9 @@ export const Activity = Hazel.component({
 								formatDistanceToNow(Math.min(item.createdAtMs, model.nowMs), model.nowMs),
 							),
 					)
-					// "Mark as read" shows on hover or focus on the web, always on a phone.
-					.actions(
-						item.isUnread
-							? h.button
-									.icon("check")
-									.iconOnly()
-									.variant("ghost")
-									.size("xsmall")
-									.label(`Mark as read: ${context}`)
-									.on("press", ActivityMessage.PressedMarkRead({ id: item.id }))
-							: null,
-					)
+					// An unread row's one action: at rest on touch (and a leading swipe), on hover with a pointer.
+					.rowActions(item.isUnread ? MARK_READ : undefined)
+					.on("action", () => ActivityMessage.PressedMarkRead({ id: item.id }))
 					.on("press", ActivityMessage.PressedNotification({ id: item.id }))
 			)
 		}

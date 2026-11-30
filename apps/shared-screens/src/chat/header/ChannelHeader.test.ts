@@ -64,13 +64,12 @@ const model = (overrides: Partial<ChannelHeaderModel> = {}): ChannelHeaderModel 
 	...overrides,
 })
 
-const start = (given: ChannelHeaderModel, isMobile = false) =>
+const start = (given: ChannelHeaderModel) =>
 	Scene.start(ChannelHeader, {
 		channelId,
 		organizationId: OrganizationId.make("00000002-0000-4000-8000-000000000001"),
 		userId: ada,
 		orgSlug: "hazel",
-		isMobile,
 		nowMs: NOW,
 	}).given(given)
 
@@ -83,16 +82,16 @@ const button = (label: string) => byProp("button", "label", label)
 const bell = byProp("menu", "label", "Notification settings")
 
 describe("channel header", () => {
-	test("a channel's title, its bell and pins; a phone gets a back button to the chat list", () => {
-		const s = start(model(), true)
-		expect(s.get(screen).props).toMatchObject({ title: "general", back: true })
+	test("a channel's title, its bell and pins; where screens stack, a back button to the chat list", () => {
+		const s = start(model())
+		expect(s.get(screen).props).toMatchObject({ title: "general", compactBack: true })
 		s.expect(bell).toExist()
 		s.fire(screen, "back")
 			.expectExact(Navigate.make({ href: "/hazel/chat", replace: false }))
 			.resolve(Navigate, Component.noop)
 	})
 
-	test("a thread names its parent as a crumb on desktop, and the crumb leads there", () => {
+	test("a thread names its parent as an inline crumb, and the crumb leads there", () => {
 		const s = start(
 			model({
 				channel: channel({ name: "Benchmarks", type: "thread", parentChannelId: parentId }),
@@ -122,20 +121,6 @@ describe("channel header", () => {
 		expect(s.get(screen).props?.["crumbs"]).toEqual([
 			{ label: "leadership", href: `/hazel/chat/${parentId}`, icon: "lock" },
 		])
-	})
-
-	test("a phone's thread keeps its plain title: no crumbs, no inline row, no mark", () => {
-		const props = start(
-			model({
-				channel: channel({ name: "Benchmarks", type: "thread", parentChannelId: parentId }),
-				parent: channel({ id: parentId, name: "engineering" }),
-			}),
-			true,
-		).get(screen).props
-		expect(props).toMatchObject({ title: "Benchmarks", back: true })
-		expect(props?.["crumbs"]).toBeUndefined()
-		expect(props?.["inlineCrumbs"]).not.toBe(true)
-		expect(props?.["titleIcon"]).toBeUndefined()
 	})
 
 	test("a channel keeps the plain title: no inline crumbs, no title mark", () => {
@@ -290,9 +275,9 @@ describe("the header's voice call", () => {
 			.resolve(JoinVoice, Component.noop)
 	})
 
-	test("a phone keeps the filled button and drops the words", () => {
-		const s = start(model({ voice: inCall() }), true)
-		expect(s.get(button("In call · 3")).props).toMatchObject({ iconOnly: true })
+	test("the compact size class keeps the filled button and drops the words", () => {
+		const s = start(model({ voice: inCall() }))
+		expect(s.get(button("In call · 3")).props).toMatchObject({ compactIconOnly: true })
 	})
 
 	test("the button follows the call: connecting, alone, back after a drop", () => {

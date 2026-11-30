@@ -5,7 +5,7 @@ import Security
 
 /// The data layer's platform services for a JavaScriptCore context (`docs/hazel-ui.md`, "Platform
 /// services"): installs `__native.{uuid, kv, socket, http, connectivity, session, sqlite, files,
-/// clipboard, config, auth}`. The contract is `packages/client-data/src/platform/jsc/bridge.ts`.
+/// clipboard, haptics, share, config, auth}`. The contract is `packages/client-data/src/platform/jsc/bridge.ts`.
 public final class NativePlatform: @unchecked Sendable {
     public static let log = Logger(subsystem: "sh.hazel.ui", category: "platform")
 
@@ -21,6 +21,7 @@ public final class NativePlatform: @unchecked Sendable {
     let sqlite: NativeSQLite
     let files: NativeFiles
     let auth: NativeAuth
+    let share: NativeShare
 
     private init(perform: @escaping Perform, config: NativePlatformConfig) {
         self.config = config
@@ -32,6 +33,7 @@ public final class NativePlatform: @unchecked Sendable {
         sqlite = NativeSQLite(pump: pump)
         files = NativeFiles(pump: pump)
         auth = NativeAuth(pump: pump)
+        share = NativeShare(pump: pump)
     }
 
     /// Kept for the app's lifetime, as the context is.
@@ -81,6 +83,8 @@ public final class NativePlatform: @unchecked Sendable {
         native.setObject(platform.sqlite.object(in: context), forKeyedSubscript: "sqlite" as NSString)
         native.setObject(platform.files.object(in: context), forKeyedSubscript: "files" as NSString)
         native.setObject(NativeClipboard.object(in: context), forKeyedSubscript: "clipboard" as NSString)
+        native.setObject(NativeHaptics.object(in: context), forKeyedSubscript: "haptics" as NSString)
+        native.setObject(platform.share.object(in: context), forKeyedSubscript: "share" as NSString)
         native.setObject(platform.auth.object(in: context), forKeyedSubscript: "auth" as NSString)
         native.setObject(config.object(in: context), forKeyedSubscript: "config" as NSString)
         log.log("[platform] installed, api \(config.apiUrl, privacy: .public)")

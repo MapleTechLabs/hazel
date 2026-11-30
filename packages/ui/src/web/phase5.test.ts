@@ -1,0 +1,399 @@
+// @vitest-environment happy-dom
+/**
+ * Phase 5 on the web (`GAPS.md` "Phase 5"): a row's actions (hover buttons, the right-click and
+ * keyboard menu, swipes), a button that is its icon alone on a phone, a popover that is a sheet
+ * there, a sheet that ignores outside requests, the keyboard's return key, pull to refresh and a
+ * screen's back button where screens stack. Layout is checked in Chromium (`phase5.browser.test.ts`).
+ */
+import { afterEach, describe, expect, it, vi } from "vitest"
+import type { Plain } from "./primitives/define.ts"
+import { create, type Primitive } from "./primitives.ts"
+
+const settle = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** A primitive with `props` set and every event in `on` recorded as `event payload`. */
+const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string> = []) => {
+	const primitive = create(document, `hz:${tag}`) as Primitive
+	const fired: Array<string> = []
+	primitive.events = {
+		handlers: Object.fromEntries(on.map((name) => [name, name])),
+		dispatch: (event, _handler, payload) => {
+			fired.push(`${event} ${JSON.stringify(payload)}`)
+			return true
+		},
+	}
+	for (const [name, value] of Object.entries(props)) primitive.set(name, value)
+	document.body.append(primitive.outer)
+	return { node: primitive.outer, fired, set: primitive.set, content: primitive.content }
+}
+
+const part = <E extends Element = HTMLElement>(node: Element, name: string) =>
+	node.querySelector(`[data-hz-part=${name}]`) as E
+
+/** Answers the media queries as a phone (`compact`, a coarse pointer) or a desk would. */
+const device = (kind: "phone" | "desk") => {
+	const phone = kind === "phone"
+	const matches = (query: string) =>
+		query.includes("width < 40rem") || query.includes("pointer: coarse") || query.includes("hover: none")
+			? phone
+			: query.includes("pointer: fine")
+				? !phone
+				: false
+	vi.spyOn(window, "matchMedia").mockImplementation((query: string) => {
+		const list = new EventTarget()
+		return Object.assign(list, {
+			matches: matches(query),
+			media: query,
+			onchange: null,
+			addListener: () => {},
+			removeListener: () => {},
+		})
+	})
+}
+
+afterEach(() => {
+	vi.restoreAllMocks()
+	document.body.innerHTML = ""
+})
+
+const rowActions: Plain = [
+	{ id: "read", label: "Mark as read", icon: "check", primary: true, edge: "leading", shortcut: "U" },
+	{ id: "pin", label: "Pin", icon: "pin", edge: "leading" },
+	{ id: "mute", label: "Mute", icon: "bell-off", shortcut: "M" },
+	{ id: "delete", label: "Delete", icon: "trash", primary: true, edge: "trailing", destructive: true },
+]
+
+describe("item.rowActions", () => {
+	it("draws the primary actions as named buttons that raise `action`, not the row's press", () => {
+		const { node, fired } = mount("item", { title: "Maya Chen", rowActions }, ["press", "action"])
+		const buttons = [...part(node, "rowActions").querySelectorAll("button")]
+		expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["Mark as read", "Delete"])
+		expect(buttons[1]?.hasAttribute("data-destructive")).toBe(true)
+		buttons[1]?.click()
+		expect(fired).toEqual(['action {"id":"delete"}'])
+	})
+
+	it("lists every action in a menu on right click and Shift+F10, with danger ink and key hints", async () => {
+		const { node, fired } = mount("item", { title: "Maya Chen", rowActions }, ["press", "action"])
+		const control = part(node, "control")
+		const allowed = control.dispatchEvent(
+			new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 20, clientY: 10 }),
+		)
+		expect(allowed).toBe(false)
+		await settle()
+		const menu = node.querySelector<HTMLElement>("[data-hz=contextMenu] [role=menu]")!
+		expect(menu.hasAttribute("data-open")).toBe(true)
+		const items = [...menu.querySelectorAll<HTMLElement>("[role=menuitem]")]
+		expect(items.map((item) => part(item, "itemLabel").textContent)).toEqual([
+			"Mark as read",
+			"Pin",
+			"Mute",
+			"Delete",
+		])
+		expect(items.map((item) => item.hasAttribute("data-destructive"))).toEqual([
+			false,
+			false,
+			false,
+			true,
+		])
+		expect(part(items[0]!, "itemShortcut").textContent).toBe("U")
+		expect(items[2]?.getAttribute("aria-keyshortcuts")).toBe("M")
+
+		items[2]?.click()
+		expect(fired).toEqual(['action {"id":"mute"}'])
+		expect(menu.hasAttribute("data-open")).toBe(false)
+
+		control.dispatchEvent(
+			new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, cancelable: true }),
+		)
+		await settle()
+		expect(menu.hasAttribute("data-open")).toBe(true)
+	})
+
+	it("leaves the browser's menu to a row with no actions", () => {
+		const { node } = mount("item", { title: "general" }, ["press"])
+		const allowed = part(node, "control").dispatchEvent(
+			new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+		)
+		expect(allowed).toBe(true)
+		expect(node.querySelector("[data-hz=contextMenu]")).toBeNull()
+	})
+
+	it("uncovers an edge's actions under a swipe on touch, and runs the first on a full swipe", () => {
+		const { node, fired } = mount("item", { title: "Maya Chen", rowActions }, ["press", "action"])
+		node.getBoundingClientRect = () => ({ width: 300, height: 48 }) as DOMRect
+		const swipe = (from: number, to: number) => {
+			const at = (type: string, x: number) =>
+				node.dispatchEvent(
+					new PointerEvent(type, {
+						pointerType: "touch",
+						pointerId: 1,
+						clientX: x,
+						clientY: 20,
+						bubbles: true,
+					}),
+				)
+			at("pointerdown", from)
+			at("pointermove", from + (to - from) / 2)
+			at("pointermove", to)
+			at("pointerup", to)
+		}
+		expect(node.hasAttribute("data-swipe")).toBe(true)
+		expect(part(node, "swipeLeading").textContent).toBe("Mark as readPin")
+		// Past half the leading pane: it stays open at its width (two actions, 144px).
+		swipe(20, 130)
+		expect(node.hasAttribute("data-swiped")).toBe(true)
+		expect(node.style.getPropertyValue("--hz-swipe")).toBe("144px")
+		expect(fired).toEqual([])
+		// A tap puts it back.
+		node.dispatchEvent(
+			new PointerEvent("pointerdown", { pointerType: "touch", pointerId: 2, bubbles: true }),
+		)
+		node.dispatchEvent(
+			new PointerEvent("pointerup", { pointerType: "touch", pointerId: 2, bubbles: true }),
+		)
+		expect(node.hasAttribute("data-swiped")).toBe(false)
+		// Most of the row's width towards the end: the trailing edge's first action runs.
+		swipe(280, 20)
+		expect(fired).toEqual(['action {"id":"delete"}'])
+		expect(node.hasAttribute("data-swiped")).toBe(false)
+	})
+})
+
+describe("item.rowActions on touch", () => {
+	it("leaves an edge's primary actions to the swipe, and keeps the others at rest", () => {
+		device("phone")
+		const { node } = mount("item", { title: "Maya Chen", rowActions }, ["action"])
+		expect(part(node, "rowActions")).toBeNull()
+		const { node: other } = mount(
+			"item",
+			{ title: "Ops", rowActions: [{ id: "call", label: "Call", icon: "phone", primary: true }] },
+			["action"],
+		)
+		const buttons = [...part(other, "rowActions").querySelectorAll("button")]
+		expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["Call"])
+	})
+})
+
+describe("an anchored overlay in a copy the size class hides", () => {
+	it("does not open a popover whose anchor is not drawn", async () => {
+		const hidden = document.createElement("div")
+		hidden.style.display = "none"
+		document.body.append(hidden)
+		const twin = mount("popover", { open: true }, ["dismiss"])
+		const copy = mount("popover", { open: true }, ["dismiss"])
+		hidden.append(copy.node)
+		await settle()
+		expect(part(twin.node, "panel").hasAttribute("data-open")).toBe(true)
+		expect(part(copy.node, "panel").hasAttribute("data-open")).toBe(false)
+	})
+
+	it("does not open a menu that is not drawn", async () => {
+		const hidden = document.createElement("div")
+		hidden.style.display = "none"
+		document.body.append(hidden)
+		const menu = mount("menu", {
+			label: "Sort",
+			entries: [{ entries: [{ id: "new", label: "Newest" }] }],
+		})
+		hidden.append(menu.node)
+		part<HTMLButtonElement>(menu.node, "button").click()
+		await settle()
+		expect(menu.node.querySelector("[role=menu]")?.hasAttribute("data-open")).toBe(false)
+		expect(part(menu.node, "button").getAttribute("aria-expanded")).toBe("false")
+	})
+})
+
+describe("button.compactIconOnly", () => {
+	it("keeps its label in the button as its name, and marks itself for the phone's square", () => {
+		const { node } = mount("button", { label: "Export", icon: "download", compactIconOnly: true })
+		expect(node.hasAttribute("data-compact-icon-only")).toBe(true)
+		expect(part(node, "label").textContent).toBe("Export")
+		expect(part(node, "icon")).not.toBeNull()
+		// Named by its content, not an `aria-label` the regular size class would not need.
+		expect(node.hasAttribute("aria-label")).toBe(false)
+	})
+})
+
+/** A hover card with `compactSheet`, its anchor a button. */
+const compactCard = () => {
+	const mounted = mount(
+		"popover",
+		{ open: true, trigger: "hover", compactSheet: true, title: "Maya Chen" },
+		["dismiss"],
+	)
+	const anchor = document.createElement("span")
+	anchor.dataset.hzSlot = "anchor"
+	const control = document.createElement("button")
+	anchor.append(control)
+	const card = document.createElement("div")
+	card.append("Design lead, Berlin")
+	mounted.content.append(anchor, card)
+	return { ...mounted, panel: part(mounted.node, "panel"), control }
+}
+
+describe("popover.compactSheet", () => {
+	it("opens on a press at the compact size class as a titled sheet that its close button dismisses", async () => {
+		device("phone")
+		const { node, fired, panel, control } = compactCard()
+		await settle()
+		expect(panel.hasAttribute("data-open")).toBe(false)
+		control.click()
+		await settle()
+		expect(panel.hasAttribute("data-open")).toBe(true)
+		expect(node.hasAttribute("data-sheet")).toBe(true)
+		expect(panel.getAttribute("role")).toBe("dialog")
+		expect(part(node, "sheetTitle").textContent).toBe("Maya Chen")
+		expect(panel.getAttribute("aria-labelledby")).toBe(part(node, "sheetTitle").id)
+		// A touch leaving as the finger lifts does not close it.
+		node.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "touch" }))
+		await settle()
+		expect(panel.hasAttribute("data-open")).toBe(true)
+
+		part<HTMLButtonElement>(node, "sheetClose").click()
+		await settle()
+		expect(fired).toEqual(["dismiss {}"])
+		expect(panel.hasAttribute("data-open")).toBe(false)
+		expect(node.hasAttribute("data-sheet")).toBe(false)
+	})
+
+	it("stays a hover card at the regular size class", async () => {
+		device("desk")
+		const { node, panel, control } = compactCard()
+		await settle()
+		control.click()
+		await settle()
+		expect(panel.hasAttribute("data-open")).toBe(false)
+		expect(node.hasAttribute("data-sheet")).toBe(false)
+		expect(panel.getAttribute("role")).toBe("tooltip")
+	})
+})
+
+describe("sheet.persistent and detent", () => {
+	it("ignores the platform's close request and Escape, but its close button still asks", async () => {
+		const { node, fired } = mount(
+			"sheet",
+			{ open: true, title: "Edit", persistent: true, detent: "medium" },
+			["dismiss"],
+		)
+		await settle()
+		expect(node.getAttribute("data-detent")).toBe("medium")
+		const panel = part<HTMLDialogElement>(node, "panel")
+		panel.dispatchEvent(new Event("cancel", { cancelable: true }))
+		panel.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+		expect(fired).toEqual([])
+		part<HTMLButtonElement>(node, "close").click()
+		expect(fired).toEqual(["dismiss {}"])
+	})
+
+	it("closes on a pull down its header at the compact size class unless persistent", async () => {
+		device("phone")
+		const { node, fired, set } = mount("sheet", { open: true, title: "Filters" }, ["dismiss"])
+		await settle()
+		const header = part(node, "header")
+		const pull = () => {
+			const at = (type: string, y: number) =>
+				header.dispatchEvent(
+					new PointerEvent(type, { pointerId: 1, button: 0, clientY: y, bubbles: true }),
+				)
+			at("pointerdown", 100)
+			at("pointermove", 160)
+			at("pointermove", 240)
+			at("pointerup", 240)
+		}
+		pull()
+		expect(fired).toEqual(["dismiss {}"])
+		set("persistent", true)
+		pull()
+		expect(fired).toEqual(["dismiss {}"])
+	})
+})
+
+describe("submitLabel", () => {
+	const enter = (input: HTMLInputElement) =>
+		input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))
+
+	it("sets the keyboard's return key, and leaves it to the platform at default", () => {
+		const { node, set } = mount("textField", { label: "Message", submitLabel: "send" })
+		const input = part<HTMLInputElement>(node, "input")
+		expect(input.getAttribute("enterkeyhint")).toBe("send")
+		set("submitLabel", "default")
+		expect(input.hasAttribute("enterkeyhint")).toBe(false)
+	})
+
+	it("is `search` on a search field unless it says otherwise", () => {
+		const { node, set } = mount("searchField", { placeholder: "Search" })
+		const input = part<HTMLInputElement>(node, "input")
+		expect(input.getAttribute("enterkeyhint")).toBe("search")
+		set("submitLabel", "default")
+		expect(input.hasAttribute("enterkeyhint")).toBe(false)
+		set("submitLabel", "go")
+		expect(input.getAttribute("enterkeyhint")).toBe("go")
+	})
+
+	it("moves Enter to the next field with `next`, and submits from the last", () => {
+		const first = mount("textField", { label: "Name", submitLabel: "next" }, ["submit"])
+		const second = mount("textField", { label: "Email", submitLabel: "next" }, ["submit"])
+		const one = part<HTMLInputElement>(first.node, "input")
+		const two = part<HTMLInputElement>(second.node, "input")
+		one.focus()
+		enter(one)
+		expect(document.activeElement).toBe(two)
+		expect(first.fired).toEqual([])
+		enter(two)
+		expect(second.fired).toHaveLength(1)
+		expect(second.fired[0]).toMatch(/^submit /)
+	})
+})
+
+describe("list.refreshable", () => {
+	const touch = (target: Element, type: string, y: number) => {
+		const event = new Event(type, { bubbles: true, cancelable: true }) as Event & { touches: unknown }
+		Object.defineProperty(event, "touches", { value: type === "touchend" ? [] : [{ clientY: y }] })
+		target.dispatchEvent(event)
+	}
+
+	it("raises `refresh` for a pull past the threshold on touch, and holds the spinner while refreshing", () => {
+		device("phone")
+		const { node, fired, set } = mount("list", { refreshable: true }, ["refresh"])
+		const viewport = part(node, "viewport")
+		const indicator = part(node, "refresh")
+		expect(indicator.hidden).toBe(false)
+		touch(viewport, "touchstart", 100)
+		touch(viewport, "touchmove", 150)
+		touch(viewport, "touchmove", 260)
+		touch(viewport, "touchend", 260)
+		expect(fired).toEqual(["refresh {}"])
+		set("refreshing", true)
+		expect(indicator.hasAttribute("data-refreshing")).toBe(true)
+		expect(indicator.style.getPropertyValue("--hz-pull")).toBe("48px")
+		set("refreshing", false)
+		expect(indicator.style.getPropertyValue("--hz-pull")).toBe("0px")
+	})
+
+	it("does nothing with a fine pointer", () => {
+		device("desk")
+		const { node, fired } = mount("list", { refreshable: true }, ["refresh"])
+		const viewport = part(node, "viewport")
+		touch(viewport, "touchstart", 100)
+		touch(viewport, "touchmove", 260)
+		touch(viewport, "touchend", 260)
+		expect(fired).toEqual([])
+	})
+})
+
+describe("screen.compactBack and largeTitle", () => {
+	it("draws the back button for the compact size class, and the title again for a large title", () => {
+		const { node, fired } = mount("screen", { title: "Inbox", compactBack: true, largeTitle: true }, [
+			"back",
+		])
+		const back = part<HTMLButtonElement>(node, "back")
+		expect(back.hidden).toBe(false)
+		expect(node.hasAttribute("data-compact-back")).toBe(true)
+		back.click()
+		expect(fired).toEqual(["back {}"])
+		expect(part(node, "largeTitle").textContent).toBe("Inbox")
+		expect(part(node, "largeTitle").getAttribute("aria-hidden")).toBe("true")
+		expect(node.hasAttribute("data-large-title")).toBe(true)
+	})
+})

@@ -35,6 +35,14 @@ ${R} {
 	position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
 }
 ${R} > [data-hz-slot] { box-sizing: border-box; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* A slot that holds only what the size class hides (\`regularOnly\`, \`compactOnly\`, \`p5-adaptive\`) is not drawn
+   either: its own box (the compact detail covers the content) would stand empty. */
+@media (width < 40rem) {
+	${R} > [data-hz-slot]:has(> [data-regular-only]):not(:has(> :not([data-regular-only]))) { display: none; }
+}
+@media (width >= 40rem) {
+	${R} > [data-hz-slot]:has(> [data-compact-only]):not(:has(> :not([data-compact-only]))) { display: none; }
+}
 ${RAIL} { display: none; }
 ${SIDEBAR} { order: -1; }
 ${R}[data-sidebar-collapsed] > [data-hz-slot="sidebar"] { display: none; }

@@ -125,6 +125,9 @@ dialog[data-hz-layer]::backdrop { background: var(--hz-color-scrim); }
 [data-hz-part="item"][aria-disabled="true"] { opacity: 0.5; }
 [data-hz-part="item"][data-destructive] { color: var(--hz-color-danger-subtle-fg); }
 [data-hz-part="item"][data-destructive][data-highlighted] { background: var(--hz-color-danger-subtle); }
+/* A row action's key hint (\`p5-row-actions\`) sits at the entry's end; a touch screen has no keys to hint. */
+[data-hz-part="item"] > [data-hz-part="itemShortcut"] { margin-inline-start: auto; padding-inline-start: var(--hz-space-4); font-family: inherit; }
+@media (pointer: coarse) { [data-hz-part="item"] > [data-hz-part="itemShortcut"] { display: none; } }
 /* A destructive entry's icon takes its ink: the recipe's own icon rule, with the state on it. */
 :is([data-hz=menu], [data-hz=contextMenu]) > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"][data-destructive] > [data-hz-part="itemIcon"],
 [data-hz=lightbox] > [data-hz-part="stage"] > [data-hz-part="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"][data-destructive] > [data-hz-part="itemIcon"] {

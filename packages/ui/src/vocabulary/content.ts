@@ -228,8 +228,8 @@ export type MenuGroups = typeof MenuGroups.Type
 
 /**
  * One thing a row lets the user do (`p5-row-actions`), declared once; each platform picks the
- * gesture. `primary` actions show at rest on touch and on hover or focus with a pointer, as icon
- * buttons at the row's end; every action is in the row's menu (long press on touch, right click
+ * gesture. `primary` actions show as icon buttons at the row's end: on hover or focus with a pointer,
+ * and at rest on touch unless they have an `edge` (the swipe reaches those); every action is in the row's menu (long press on touch, right click
  * with a pointer). `edge` also puts it under a swipe from that edge on touch (the first action on an
  * edge runs on a full swipe); a pointer host ignores `edge`. `shortcut` is a key hint in the menu
  * (pointer hosts only). A `destructive` action draws in danger ink.

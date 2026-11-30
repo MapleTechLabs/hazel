@@ -52,7 +52,6 @@ const props = {
 	cdnUrl: "https://cdn.test",
 	linkPreviewUrl: "https://link-preview.test",
 	nowMs: NOW,
-	isMobile: false,
 	keys: channelKeysOf({
 		"channel.emojiPicker": null,
 		"channel.gifPicker": null,

@@ -1,5 +1,6 @@
 import type { OrganizationId } from "@hazel/schema"
 import { Match, Option } from "effect"
+import type { Layout } from "@hazel/shared-screens/app/screens"
 import { AppRoute, isPublicRoute, organizationRoute } from "./route"
 import type { Auth, CurrentUser } from "./session"
 
@@ -42,7 +43,7 @@ export interface RootMembership {
 export const rootRedirect = (
 	user: Pick<CurrentUser, "isOnboarded">,
 	membership: Option.Option<RootMembership>,
-	options: { readonly isMobile: boolean } = { isMobile: false },
+	layout: Layout = "split",
 ): AppRoute => {
 	if (!user.isOnboarded)
 		return AppRoute.Onboarding({
@@ -51,6 +52,6 @@ export const rootRedirect = (
 		})
 	return Option.match(membership, {
 		onNone: () => AppRoute.SelectOrganization(),
-		onSome: ({ organizationId, slug }) => organizationRoute({ id: organizationId, slug }, options),
+		onSome: ({ organizationId, slug }) => organizationRoute({ id: organizationId, slug }, layout),
 	})
 }

@@ -20,6 +20,11 @@ export interface ModalParts {
 	readonly listens: (event: string) => boolean
 	/** Runs just before the panel shows. */
 	readonly beforeShow: (run: () => void) => void
+	/**
+	 * Whether Escape, a press on the scrim and the platform's close request ask to close (a
+	 * `persistent` sheet's are ignored); the tag's own buttons still call `dismiss`.
+	 */
+	readonly dismissible: (allowed: () => boolean) => void
 }
 
 /** Adds a tag's own parts; returns its own props' setter (true when it took the prop). */
@@ -38,6 +43,11 @@ const createModal = (document: Document, tag: string, node: HTMLElement, setup: 
 	panel.append(header, content)
 	node.append(panel)
 	const showing: Array<() => void> = []
+	let allowed = () => true
+	/** A request from outside the tag's own buttons. */
+	const request = () => {
+		if (allowed()) fire(primitive, "dismiss")
+	}
 	const own = setup({
 		node,
 		panel,
@@ -46,6 +56,9 @@ const createModal = (document: Document, tag: string, node: HTMLElement, setup: 
 		dismiss: () => fire(primitive, "dismiss"),
 		listens: (event) => primitive.events?.handlers[event] !== undefined,
 		beforeShow: (run) => showing.push(run),
+		dismissible: (next) => {
+			allowed = next
+		},
 	})
 
 	const overlay = controlledOverlay({
@@ -61,7 +74,11 @@ const createModal = (document: Document, tag: string, node: HTMLElement, setup: 
 				tabbables(content)[0] ??
 				null,
 		}),
-		onDismiss: () => fire(primitive, "dismiss"),
+		onDismiss: (reason) => {
+			// A parent overlay closing takes this one with it, whatever it allows.
+			if (reason === "parent") fire(primitive, "dismiss")
+			else request()
+		},
 		beforeShow: () => showing.forEach((run) => run()),
 	})
 	// The dialog never closes by itself: a close request the platform raises (Android's back, a
@@ -70,7 +87,7 @@ const createModal = (document: Document, tag: string, node: HTMLElement, setup: 
 	// outside its box.
 	panel.addEventListener("cancel", (event) => {
 		event.preventDefault()
-		fire(primitive, "dismiss")
+		request()
 	})
 	panel.addEventListener("pointerdown", (event) => {
 		if (event.target !== panel) return
@@ -80,7 +97,7 @@ const createModal = (document: Document, tag: string, node: HTMLElement, setup: 
 			event.clientX > box.right ||
 			event.clientY < box.top ||
 			event.clientY > box.bottom
-		if (outside) fire(primitive, "dismiss")
+		if (outside) request()
 	})
 
 	const primitive: Primitive = {

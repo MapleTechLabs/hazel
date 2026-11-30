@@ -42,8 +42,6 @@ export const CustomerDetailProps = Schema.Struct({
 	accountId: CustomerAccountId,
 	tab: CustomerTab,
 	session: Session,
-	/** The shell's `(max-width: 767px)`: no side panel; the overview stacks it under the tab. */
-	isMobile: Schema.Boolean,
 	nowMs: Schema.Finite,
 })
 export type CustomerDetailProps = typeof CustomerDetailProps.Type

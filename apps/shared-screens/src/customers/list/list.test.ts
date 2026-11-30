@@ -186,7 +186,6 @@ const controlsProps = (overrides: Partial<ListControlsProps> = {}): ListControls
 	currency: "USD",
 	userId: ADA,
 	nowMs: NOW,
-	compact: false,
 	...overrides,
 })
 
@@ -229,11 +228,17 @@ describe("customers list: controls", () => {
 		expect(s.get(byProp("popover", "key", "filter")).props?.["open"]).toBeUndefined()
 	})
 
-	test("a phone's builder offers the fields as chips", () => {
-		const s = Scene.start(ListControls, controlsProps({ compact: true })).fire(
+	test("the compact builder offers the fields as chips; the regular one lists them", () => {
+		const s = Scene.start(ListControls, controlsProps()).fire(
 			byProp("button", "label", "Filter"),
 			"press",
 		)
+		s.expect(
+			Locator.inside(byProp("stack", "compactOnly", true), byProp("choiceGroup", "label", "Filter by")),
+		)
+			.toExist()
+			.expect(Locator.inside(byProp("stack", "regularOnly", true), byProp("item", "title", "Owner")))
+			.toExist()
 		s.fire(byProp("choiceGroup", "label", "Filter by"), "change", { selected: ["owner"] })
 		expect(s.get(byProp("choiceGroup", "label", "Owner")).props?.["options"]).toHaveLength(3)
 	})

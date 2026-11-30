@@ -78,7 +78,7 @@ describe("settings layout", () => {
 describe("activity layout", () => {
 	test("its sidebar carries the unread count for Mark all as read; the inbox is native", () => {
 		const s = frame(shellSignedIn("/hazel/notifications/unreads"))
-		expect(childOf(s, NotificationsPage)[0]?.props).toMatchObject({ tab: "unreads", isMobile: false })
+		expect(childOf(s, NotificationsPage)[0]?.props).toMatchObject({ tab: "unreads" })
 		const [sidebar] = childOf(s, ShellSectionSidebar)
 		expect(sidebar?.props.kind).toBe("activity")
 		expect(sidebar?.props.unreadCount).toBe(0)
@@ -136,7 +136,7 @@ describe("the channel list in the dock", () => {
 describe("customers layout", () => {
 	test("the native sidebar in the dock, the native list page in its region", () => {
 		const s = frame(shellSignedIn("/hazel/customers/list?view=paying"))
-		expect(childOf(s, CustomersListPage)[0]?.props).toMatchObject({ view: "paying", isMobile: false })
+		expect(childOf(s, CustomersListPage)[0]?.props).toMatchObject({ view: "paying" })
 		const [sidebar] = childOf(s, ShellCustomersSidebar)
 		expect(sidebar?.props.currentView).toBe("paying")
 		expect(sidebar?.props.listHref).toBe("/hazel/customers/list")

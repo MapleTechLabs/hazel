@@ -38,8 +38,6 @@ export type SupportReportMessage = typeof SupportReportMessage.Type
 
 export const SupportReportProps = Schema.Struct({
 	session: Session,
-	/** The shell's phone layout: the header's actions sit under its title. */
-	isMobile: Schema.Boolean,
 })
 export type SupportReportProps = typeof SupportReportProps.Type
 
@@ -89,7 +87,6 @@ type Child = Hazel.NoTextInput<SupportReportMessage>
 const header = (h: H, model: SupportReportModel, report: Report | undefined) =>
 	pageHeader(h, {
 		title: "Support report",
-		stacked: h.props.isMobile,
 		subtitle:
 			report === undefined
 				? "First response, resolution and SLA breaches"

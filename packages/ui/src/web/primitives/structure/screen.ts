@@ -1,6 +1,8 @@
 // Owned by lane A4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:screen`: a title bar over its content,
 // with a back button (`back`) and a `toolbar` slot drawn at the bar's end. Phase 4: breadcrumbs
 // (`crumb {index}`), a subtitle, `meta` badges after the title, and `centered` with its `aside`.
+// Phase 5 (`p5-adaptive`, `p5-large-title`): `compactBack` draws the back button only on a phone;
+// there `inlineCrumbs` and `titleIcon` drop, and `largeTitle` shows the title large over the content.
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"
 import { ensureSheet, fire, hitArea, isPlainClick, listens, textOf } from "../list/runtime.ts"
@@ -95,6 +97,31 @@ ${ROOT}[data-inline-crumbs]:not([data-back]) > header[data-hz-part="header"] {
 ${INLINE} > [data-hz-part="crumbs"] { margin-bottom: 0; max-width: var(--hz-space-64); }
 ${INLINE} > [data-hz-part="crumbs"] > [data-hz-part="crumbSeparator"][data-trailing] { display: block; }
 ${INLINE} > [data-hz-part="title"] { font-size: var(--hz-text-label-size); line-height: var(--hz-text-label-leading); letter-spacing: normal; }
+`
+
+// `p5-adaptive`: the back button only where screens stack, and on a phone the back button and the
+// title alone say where the screen is (no inline crumbs, no title icon). `p5-large-title`: on a phone
+// the bar's title waits, faded, until the large one scrolls under the bar (`data-large-scrolled`).
+const adaptiveCss = `
+@media (width >= 40rem) {
+	${ROOT}[data-compact-back] > header[data-hz-part="header"] > [data-hz-part="back"] { display: none; }
+	${ROOT}[data-compact-back] > header[data-hz-part="header"] {
+		grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr);
+		grid-template-areas: "crumbs crumbs crumbs" "title meta ." "subtitle subtitle subtitle";
+	}
+	${ROOT}[data-compact-back][data-inline-crumbs] > header[data-hz-part="header"] {
+		grid-template-columns: max-content minmax(0, max-content) auto minmax(0, 1fr);
+		grid-template-areas: "crumbs title meta ." "subtitle subtitle subtitle subtitle";
+	}
+}
+@media (width < 40rem) {
+	${INLINE} > [data-hz-part="crumbs"],
+	${HEADER} > [data-hz-part="title"] > [data-hz-part="titleIcon"] { display: none; }
+	${ROOT}[data-large-title] > header[data-hz-part="header"] > [data-hz-part="title"] {
+		transition: opacity var(--hz-duration-fast) var(--hz-ease-out);
+	}
+	${ROOT}[data-large-title]:not([data-large-scrolled]) > header[data-hz-part="header"] > [data-hz-part="title"] { opacity: 0; }
+}
 `
 
 /** From this width `centered` draws its `aside` as the panel beside the card (the kit's `lg`). */
@@ -218,6 +245,7 @@ ${inlineCss}
 ${centeredCss}
 ${flowCss}
 ${floatingCss}
+${adaptiveCss}
 `
 
 let counter = 0
@@ -249,10 +277,20 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 	metaRoom.setAttribute("aria-hidden", "true")
 	metaRoom.hidden = true
 	const subtitle = part(document, "p", "subtitle")
+	// The title again, large, at the content's top (`largeTitle`): the `h1` stays the screen's name.
+	const largeTitle = part(document, "div", "largeTitle")
+	largeTitle.setAttribute("aria-hidden", "true")
 	const content = part(document, "div", "content")
 	header.append(back, crumbs, title, metaRoom, subtitle)
-	node.append(header, content)
+	node.append(header, largeTitle, content)
 	back.addEventListener("click", () => fire(primitive, "back"))
+	let showBack = false
+	let compactBack = false
+	const drawBack = () => {
+		back.hidden = !showBack && !compactBack
+		flag(node, "back", showBack || compactBack)
+		flag(node, "compact-back", compactBack)
+	}
 
 	// `meta` and `toolbar` stay in the content parent: `meta` is laid over a room of its size kept
 	// after the title, and the header keeps the toolbar's width clear at its end.
@@ -307,6 +345,20 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 			place()
 		}).observe(content, { childList: true })
 
+	// The bar's title shows once the large title has gone under the bar.
+	let largeWatch: IntersectionObserver | undefined
+	const watchLarge = (on: boolean) => {
+		largeWatch?.disconnect()
+		largeWatch = undefined
+		flag(node, "large-scrolled", false)
+		if (!on || win?.IntersectionObserver === undefined) return
+		largeWatch = new win.IntersectionObserver(
+			([entry]) => flag(node, "large-scrolled", entry !== undefined && !entry.isIntersecting),
+			{ rootMargin: `-${header.getBoundingClientRect().height || 56}px 0px 0px 0px` },
+		)
+		largeWatch.observe(largeTitle)
+	}
+
 	const drawCrumbs = (list: ReadonlyArray<Crumb>) => {
 		crumbs.hidden = list.length === 0
 		crumbs.replaceChildren(
@@ -353,6 +405,7 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 		set: (name, value) => {
 			if (name === "title") {
 				titleText.textContent = textOf(value)
+				largeTitle.textContent = textOf(value)
 				flag(node, "titled", textOf(value) !== "")
 				if (textOf(value) === "") node.removeAttribute("aria-labelledby")
 				else node.setAttribute("aria-labelledby", title.id)
@@ -367,8 +420,14 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 				option(node, "surface", value)
 				back.innerHTML = svg(value === "detail" ? "arrow-left" : "chevron-right")
 			} else if (name === "back") {
-				back.hidden = value !== true
-				flag(node, "back", value)
+				showBack = value === true
+				drawBack()
+			} else if (name === "compactBack") {
+				compactBack = value === true
+				drawBack()
+			} else if (name === "largeTitle") {
+				flag(node, "large-title", value)
+				watchLarge(value === true)
 			} else return
 			place()
 		},

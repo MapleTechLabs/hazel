@@ -17,6 +17,19 @@ export const fire = (primitive: Primitive, event: string, payload: Plain = {}): 
 
 export const textOf = (value: Plain): string => (typeof value === "string" ? value : "")
 
+/**
+ * Whether `node` draws: neither it nor an ancestor is `display: none` or `hidden` (the `regularOnly`
+ * copy of a panel on a phone, its `compactOnly` twin on a desk). A top-layer panel draws whatever its
+ * ancestors do, so an anchored overlay checks this before it opens: only the copy the user sees does.
+ */
+export const isRendered = (node: Element): boolean => {
+	const view = node.ownerDocument.defaultView
+	for (let at: Element | null = node; at !== null; at = at.parentElement) {
+		if (at.hasAttribute("hidden") || view?.getComputedStyle(at).display === "none") return false
+	}
+	return true
+}
+
 let ids = 0
 /** A document-unique id for ARIA references. */
 export const nextId = (prefix: string) => `hz-${prefix}-${(ids += 1).toString(36)}`
