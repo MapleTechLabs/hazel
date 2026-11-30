@@ -8,6 +8,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { Plain } from "./primitives/define.ts"
 import { ariaKeys } from "./primitives/overlays/menu-list.ts"
+import { attachSheetDrag, isDismissal } from "./primitives/overlays/sheet-drag.ts"
 import { create, type Primitive } from "./primitives.ts"
 
 const settle = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -491,5 +492,48 @@ describe("ariaKeys", () => {
 		expect(ariaKeys("Esc")).toBe("Escape")
 		expect(ariaKeys("F12")).toBe("F12")
 		expect(ariaKeys("Hello")).toBeUndefined()
+	})
+})
+
+describe("attachSheetDrag", () => {
+	const drag = () => {
+		const panel = document.createElement("div")
+		const handle = document.createElement("div")
+		panel.append(handle)
+		document.body.append(panel)
+		const released: Array<{ dy: number; velocity: number }> = []
+		attachSheetDrag({
+			panel,
+			handle,
+			enabled: () => true,
+			onRelease: (dy, velocity) => released.push({ dy, velocity }),
+		})
+		const at = (type: string, y: number, timeStamp: number) => {
+			const event = new PointerEvent(type, { pointerId: 1, clientY: y, button: 0, bubbles: true })
+			Object.defineProperty(event, "timeStamp", { value: timeStamp })
+			handle.dispatchEvent(event)
+		}
+		return { at, released }
+	}
+
+	it("keeps a flick's speed when the release repeats its last point", () => {
+		const { at, released } = drag()
+		at("pointerdown", 100, 0)
+		at("pointermove", 130, 20)
+		at("pointerup", 130, 21)
+		expect(released).toHaveLength(1)
+		expect(released[0]?.velocity).toBeCloseTo(1.5)
+		expect(isDismissal(released[0]?.dy ?? 0, released[0]?.velocity ?? 0)).toBe(true)
+	})
+
+	it("throws nothing when the finger stopped, even after an event with no travel", () => {
+		const { at, released } = drag()
+		at("pointerdown", 100, 0)
+		at("pointermove", 130, 20)
+		// A pressure change: an event at the same point, long after the finger stopped.
+		at("pointermove", 130, 150)
+		at("pointerup", 130, 160)
+		expect(released[0]?.velocity).toBe(0)
+		expect(isDismissal(released[0]?.dy ?? 0, released[0]?.velocity ?? 0)).toBe(false)
 	})
 })
