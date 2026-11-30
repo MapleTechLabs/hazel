@@ -4,13 +4,15 @@
  * `/:org/more` (`web/src/page/more`, now deleted), a phone's More tab as Slack's: who you
  * are at the top, then the workspace's other sections, every settings page (grouped as the desk's
  * settings sidebar, which a phone has not) and your own settings, each a row that opens its page.
- * Every row is a link, so the page sends nothing.
+ * Every row is a link but the account's last three (Set status, Feedback, Log out), which ask the app
+ * as the desk's account menu does.
  */
-import { UiSchema } from "@effect/ui"
+import { Command, UiSchema } from "@effect/ui"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import type { IconName } from "@hazel/ui/vocabulary/options"
 import { Schema } from "effect"
 import { initialsOf } from "../../../activity/format"
+import { OpenModal, SignOut } from "../../../app/requests"
 import { Session } from "../../../app/session"
 
 /** Each row's page, as the host's routes name it. */
@@ -42,7 +44,13 @@ export type MoreHrefs = typeof MoreHrefs.Type
 export const MoreProps = Schema.Struct({ session: Session, hrefs: MoreHrefs })
 export type MoreProps = typeof MoreProps.Type
 
-const MoreMessage = UiSchema.TaggedEnum({})
+// The account menu's actions (a desk's account card, which a phone's Home does not draw).
+const MoreMessage = UiSchema.TaggedEnum({
+	PressedSetStatus: {},
+	PressedFeedback: {},
+	PressedSignOut: {},
+	CompletedRequest: {},
+})
 
 const MoreDef = Hazel.component({
 	name: "MorePage",
@@ -78,7 +86,23 @@ const section = (h: H, title: string, rows: ReadonlyArray<Row>) =>
 
 export const MorePage = MoreDef.make({
 	init: () => ({}),
-	update: {},
+	update: {
+		PressedSetStatus: ($) =>
+			$.run(
+				OpenModal.make({ modal: { _tag: "SetStatus" } }).pipe(
+					Command.map(() => MoreMessage.CompletedRequest()),
+				),
+			),
+		PressedFeedback: ($) =>
+			$.run(
+				OpenModal.make({ modal: { _tag: "Feedback" } }).pipe(
+					Command.map(() => MoreMessage.CompletedRequest()),
+				),
+			),
+		PressedSignOut: ($) =>
+			$.run(SignOut.make({}).pipe(Command.map(() => MoreMessage.CompletedRequest()))),
+		CompletedRequest: ($) => $.model,
+	},
 	view: (h) => {
 		const { user, organization } = h.props.session
 		const { hrefs } = h.props
@@ -137,6 +161,28 @@ export const MorePage = MoreDef.make({
 					{ title: "Agents", href: hrefs.agents, icon: "sparkles" },
 					{ title: "Switch workspace", href: hrefs.switchWorkspace, icon: "refresh" },
 				]),
+				// The account card's menu on a desk; a phone keeps them here.
+				h.section
+					.key("account")
+					.style("list")
+					.title("Account")
+					.children(
+						h.item
+							.key("status")
+							.title("Set status")
+							.leading(h.icon.name("emoji"))
+							.on("press", MoreMessage.PressedSetStatus()),
+						h.item
+							.key("feedback")
+							.title("Feedback")
+							.leading(h.icon.name("support"))
+							.on("press", MoreMessage.PressedFeedback()),
+						h.item
+							.key("logout")
+							.title("Log out")
+							.leading(h.icon.name("logout"))
+							.on("press", MoreMessage.PressedSignOut()),
+					),
 			)
 	},
 })

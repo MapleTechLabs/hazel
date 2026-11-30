@@ -1,8 +1,11 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
+import { Component } from "@effect/ui"
 import { Locator, Scene } from "@effect/ui/testing"
 import { OrganizationId, UserId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
+import { OpenModal, SignOut } from "../../../app/requests"
+import { byProp } from "../../../settings/testing"
 import type { Session } from "../../../app/session"
 import { type MoreHrefs, MorePage, moreHrefsOf } from "./MorePage"
 
@@ -56,6 +59,9 @@ describe("more page", () => {
 			["Linked accounts", hrefs.linkedAccounts],
 			["Agents", hrefs.agents],
 			["Switch workspace", hrefs.switchWorkspace],
+			["Set status", undefined],
+			["Feedback", undefined],
+			["Log out", undefined],
 		])
 		const sections = Locator.all(s.root, Locator.tag("hz:section")).map((node) => node.props?.["title"])
 		expect(sections).toEqual([
@@ -65,8 +71,23 @@ describe("more page", () => {
 			"Apps & integrations",
 			"Shared channels",
 			"You",
+			"Account",
 		])
 		expect(hrefs.linkedAccounts).toBe("/hazel/my-settings/linked-accounts")
+	})
+
+	test("the account's actions ask the app as the desk's account menu does", () => {
+		const item = (title: string) => byProp("item", "title", title)
+		Scene.start(MorePage, { session, hrefs })
+			.fire(item("Set status"), "press")
+			.expectExact(OpenModal.make({ modal: { _tag: "SetStatus" } }))
+			.resolve(OpenModal, Component.noop)
+			.fire(item("Feedback"), "press")
+			.expectExact(OpenModal.make({ modal: { _tag: "Feedback" } }))
+			.resolve(OpenModal, Component.noop)
+			.fire(item("Log out"), "press")
+			.expectExact(SignOut.make({}))
+			.resolve(SignOut, Component.noop)
 	})
 
 	test("before the user loads, only the title shows", () => {
