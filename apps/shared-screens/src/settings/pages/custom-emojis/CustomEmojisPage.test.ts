@@ -151,6 +151,23 @@ describe("custom emojis settings page", () => {
 		expect(s.get(sheet).props?.["open"]).toBeUndefined()
 	})
 
+	test("choosing another image keeps the typed name", () => {
+		const draft = withDraft()
+		const name = byProp("textField", "label", "Name")
+		const { rev, edit } = draft.get(name).props?.["value"] as { rev: number; edit: number }
+		const s = draft
+			.fire(name, "change", { value: "my_name", rev: rev + 1, edit })
+			.fire(button("Choose another image"), "press")
+			.expectExact(PickEmojiFile.make({}))
+			.resolve(
+				PickEmojiFile,
+				CustomEmojisMessage.HeldFile({ file: { previewUrl: "blob:other", fileName: "Other.png" } }),
+			)
+		expect(s.get(byProp("textField", "label", "Name")).props?.["value"]).toMatchObject({
+			text: "my_name",
+		})
+	})
+
 	test("search keeps the shortcodes holding the text, colons ignored", () => {
 		const list = [
 			{ id: shipit, name: "shipit", imageUrl: "", createdAtMs: null, creatorName: "" },
@@ -244,5 +261,12 @@ describe("custom emojis settings page", () => {
 				}),
 			)
 			.resolve(ShowToast, Component.noop)
+		// The emoji is gone, so the confirmation does not ask again.
+		const s = start()
+			.fire(button("Delete :shipit:"), "press")
+			.fire(button("Delete emoji"), "press")
+			.resolve(DeleteEmoji, CustomEmojisMessage.FailedDeleteEmoji({ reason: "NotFound" }))
+			.resolve(ShowToast, Component.noop)
+		expect(s.get(byProp("dialog", "key", "delete-emoji")).props?.["open"]).toBeUndefined()
 	})
 })

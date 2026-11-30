@@ -819,10 +819,15 @@ export const CustomEmojisPageNoDeps = EmojisDef.make({
 			if (file === null) return $.model
 			if (isBusy($.model)) return $.run(ReleaseEmojiFile.make({ previewUrl: file.previewUrl }))
 			const { release } = clearDraft($.model)
+			// Another image for a held draft keeps the name already typed (Choose another image).
+			const held = $.model.draft?.name
 			const next = $.evolve({
 				draft: () => ({
 					previewUrl: file.previewUrl,
-					name: TextField.set(TextField.empty, generateEmojiName(file.fileName)),
+					name:
+						held !== undefined && held.text !== ""
+							? held
+							: TextField.set(TextField.empty, generateEmojiName(file.fileName)),
 				}),
 			})
 			return release === null ? next : next.run(release)
@@ -921,8 +926,18 @@ export const CustomEmojisPageNoDeps = EmojisDef.make({
 			$.evolve({ deleteConfirm: () => Confirm.closed, selected: () => null }).run(
 				ShowToast.make({ toast: successToast(`Emoji :${name}: deleted`) }),
 			),
+		// A failed delete asks again, unless its emoji is gone (`NotFound`, or left the list meanwhile).
 		FailedDeleteEmoji: ($, { reason }) =>
-			$.evolve({ deleteConfirm: Confirm.failed }).run(errorStep(deleteCopy(reason))),
+			$.evolve({
+				deleteConfirm: (state) => {
+					const target = Confirm.targetOf(state)
+					const present =
+						reason !== "NotFound" &&
+						target !== undefined &&
+						($.model.emojis ?? []).some((emoji) => emoji.id === target.id)
+					return present ? Confirm.failed(state) : Confirm.closed
+				},
+			}).run(errorStep(deleteCopy(reason))),
 	},
 	subscriptions: ({ props }) => {
 		const organization = props.session.organization
