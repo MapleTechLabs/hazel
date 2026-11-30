@@ -36,6 +36,7 @@ export const {
 	botCommandCollection,
 	botInstallationCollection,
 	customEmojiCollection,
+	voiceParticipantCollection,
 	organizationExportCollection,
 	assistantThreadCollection,
 	assistantItemCollection,

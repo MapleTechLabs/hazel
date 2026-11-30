@@ -4,6 +4,7 @@ import { ChannelId, OrganizationId, OrganizationMemberId } from "@hazel/schema"
 import { Effect, Schema } from "effect"
 import type { SqlClient } from "effect/sql/SqlClient"
 import type { ApnsClient } from "../../../services/apns"
+import { CallRingUserEffects, callRingUserReceivers } from "../user/call-ring"
 import { markOffline, projectPresenceTo } from "../user/presence"
 import { PresenceEffects } from "../user/presence-kinds"
 import { CustomerNotificationEffects, customerNotificationReceivers } from "../user/customer-notifications"
@@ -39,6 +40,7 @@ export const UserEffects = {
 	...MessageNotificationEffects,
 	...CustomerNotificationEffects,
 	...PushOwnershipUserEffects,
+	...CallRingUserEffects,
 }
 
 export const userReceivers = {
@@ -83,4 +85,5 @@ export const userReceivers = {
 	...messageNotificationReceivers,
 	...customerNotificationReceivers,
 	...pushOwnershipUserReceivers,
+	...callRingUserReceivers,
 } satisfies EffectReceivers<typeof UserEffects, Database.Database | SqlClient | ApnsClient>

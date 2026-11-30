@@ -2,6 +2,8 @@
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{command, Emitter, Manager};
 
+mod call_popup;
+
 /// The desktop sign-in vault (`@hazel/auth/desktop`): one opaque JSON record holding the app's
 /// session and any sign-in in progress, kept in the OS keychain (Keychain, Credential Manager,
 /// Secret Service). The webview never sees the keychain itself, only this record.
@@ -189,7 +191,16 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_store::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![auth_vault_read, auth_vault_write, auth_http]);
+        .manage(call_popup::CallPopupState::default())
+        .invoke_handler(tauri::generate_handler![
+            auth_vault_read,
+            auth_vault_write,
+            auth_http,
+            call_popup::call_popup_open,
+            call_popup::call_popup_close,
+            call_popup::call_popup_content,
+            call_popup::call_popup_action
+        ]);
 
     #[cfg(desktop)]
     let builder = builder

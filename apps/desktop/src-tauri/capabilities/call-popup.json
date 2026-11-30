@@ -1,0 +1,8 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "call-popup",
+	"description": "The incoming call window (`src/call_popup.rs`): what it shows, and its Accept and Decline",
+	"platforms": ["macOS", "windows", "linux"],
+	"windows": ["call"],
+	"permissions": ["core:event:default", "allow-call-popup-content", "allow-call-popup-action"]
+}

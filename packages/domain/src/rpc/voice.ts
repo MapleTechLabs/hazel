@@ -25,6 +25,13 @@ export const VOICE_HEARTBEAT_MS = 15_000
 /** How long a call lists someone it has not heard from: two missed heartbeats and some slack. */
 export const VOICE_PRESENCE_TTL_MS = 45_000
 
+/**
+ * How long a DM call rings the others after it starts (its first participant's `joinedAt`): the
+ * apps' incoming call (`apps/web/src/voice/IncomingCall.ts`) and the phone's push
+ * (`apps/backend/src/worker/objects/user/call-ring.ts`), which APNs drops once it has passed.
+ */
+export const DM_CALL_RING_MS = 30_000
+
 /** The client (a tab, an app) a user is in a call on: its own random id, made once per load. */
 export const VoiceClientId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))
 

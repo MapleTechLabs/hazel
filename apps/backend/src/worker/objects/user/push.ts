@@ -249,6 +249,80 @@ export const schedulePush = Effect.fn("UserObject.pushDecision")(function* (inpu
 // SENDING
 
 /**
+ * The device `token` names, if a push may go to it now: still registered, APNs configured, and the
+ * token still this user's. Annotates the span with why not.
+ */
+export const pushableDevice = Effect.fn("UserObject.pushableDevice")(function* (token: string) {
+	const db = yield* Database.Database
+	const apns = yield* ApnsClient
+	const device = yield* db.first(
+		SQLite.from(schema.pushDevicesTable)
+			.select("environment", "bundleId", "updatedAt")
+			.where(($) => [$.token.eq(token)])
+			.limit(1),
+	)
+	if (Option.isNone(device)) {
+		yield* Effect.annotateCurrentSpan({ "push.skipped": "unregistered" })
+		return device
+	}
+	if (!apns.enabled) {
+		yield* Effect.annotateCurrentSpan({ "push.skipped": "disabled" })
+		return Option.none()
+	}
+	// Another user claimed the token at or after our registration, and its forget has not landed
+	// yet: the phone is theirs now. (A directory row older than ours is our own claim pending.)
+	const sender = yield* CurrentEffectSender
+	const owner = yield* tokenOwner(token)
+	if (
+		sender.kind === "user" &&
+		Option.isSome(owner) &&
+		owner.value.userId !== sender.id &&
+		owner.value.updatedAt.getTime() >= device.value.updatedAt.getTime()
+	) {
+		yield* unregisterDevice(token, owner.value.updatedAt)
+		yield* Effect.annotateCurrentSpan({ "push.skipped": "not-owner" })
+		return Option.none()
+	}
+	return device
+})
+
+/** What APNs answered a send to `token` made at `sentAt`: forget a dead token, retry what may pass. */
+export const handleApnsResult = Effect.fn("UserObject.handleApnsResult")(function* (
+	result: ApnsResult,
+	environment: string,
+	token: string,
+	sentAt: Date,
+) {
+	const outcome = apnsOutcome(result)
+	yield* Effect.annotateCurrentSpan({
+		"apns.environment": environment,
+		"apns.status": result.status,
+		"apns.reason": result.reason ?? "",
+		"push.outcome": outcome,
+	})
+	switch (outcome) {
+		case "Delivered":
+			return
+		case "Unregistered":
+			// Not a registration that came in while this send was out.
+			yield* unregisterDevice(token, sentAt)
+			return
+		case "ProviderToken":
+			return yield* new ApnsRetryableError({ status: result.status, reason: result.reason })
+		case "Misconfigured":
+			yield* Effect.logError(
+				"APNs refused the provider token: check APNS_KEY_ID, APNS_TEAM_ID and APNS_PRIVATE_KEY",
+			)
+			return
+		case "Retry":
+			return yield* new ApnsRetryableError({ status: result.status, reason: result.reason })
+		case "Rejected":
+			yield* Effect.logWarning("APNs refused a push", { status: result.status, reason: result.reason })
+			return
+	}
+})
+
+/**
  * The body APNs delivers for `payload`, with `badge` unread. A push from a person sets
  * `mutable-content`: the app's notification service draws them before it shows. A push about a
  * message names its category (Reply, Mark as read) and the ids those actions need. Unset fields
@@ -304,34 +378,8 @@ const sendPush = Effect.fn("UserObject.sendPush")(function* (payload: PushSendPa
 		yield* Effect.annotateCurrentSpan({ "push.skipped": "dnd" })
 		return
 	}
-	const device = yield* db.first(
-		SQLite.from(schema.pushDevicesTable)
-			.select("environment", "bundleId", "updatedAt")
-			.where(($) => [$.token.eq(payload.token)])
-			.limit(1),
-	)
-	if (Option.isNone(device)) {
-		yield* Effect.annotateCurrentSpan({ "push.skipped": "unregistered" })
-		return
-	}
-	if (!apns.enabled) {
-		yield* Effect.annotateCurrentSpan({ "push.skipped": "disabled" })
-		return
-	}
-	// Another user claimed the token at or after our registration, and its forget has not landed
-	// yet: the phone is theirs now. (A directory row older than ours is our own claim pending.)
-	const sender = yield* CurrentEffectSender
-	const owner = yield* tokenOwner(payload.token)
-	if (
-		sender.kind === "user" &&
-		Option.isSome(owner) &&
-		owner.value.userId !== sender.id &&
-		owner.value.updatedAt.getTime() >= device.value.updatedAt.getTime()
-	) {
-		yield* unregisterDevice(payload.token, owner.value.updatedAt)
-		yield* Effect.annotateCurrentSpan({ "push.skipped": "not-owner" })
-		return
-	}
+	const device = yield* pushableDevice(payload.token)
+	if (Option.isNone(device)) return
 	// The badge: what would make a sound, unread.
 	const unread = yield* db.first(
 		SQLite.from(schema.notificationsTable)
@@ -349,33 +397,7 @@ const sendPush = Effect.fn("UserObject.sendPush")(function* (payload: PushSendPa
 		collapseId: payload.notificationId,
 		payload: apnsPayloadOf(payload, badge),
 	})
-	const outcome = apnsOutcome(result)
-	yield* Effect.annotateCurrentSpan({
-		"apns.environment": device.value.environment,
-		"apns.status": result.status,
-		"apns.reason": result.reason ?? "",
-		"push.outcome": outcome,
-	})
-	switch (outcome) {
-		case "Delivered":
-			return
-		case "Unregistered":
-			// Not a registration that came in while this send was out.
-			yield* unregisterDevice(payload.token, sentAt)
-			return
-		case "ProviderToken":
-			return yield* new ApnsRetryableError({ status: result.status, reason: result.reason })
-		case "Misconfigured":
-			yield* Effect.logError(
-				"APNs refused the provider token: check APNS_KEY_ID, APNS_TEAM_ID and APNS_PRIVATE_KEY",
-			)
-			return
-		case "Retry":
-			return yield* new ApnsRetryableError({ status: result.status, reason: result.reason })
-		case "Rejected":
-			yield* Effect.logWarning("APNs refused a push", { status: result.status, reason: result.reason })
-			return
-	}
+	yield* handleApnsResult(result, device.value.environment, payload.token, sentAt)
 })
 
 export const pushReceivers = {

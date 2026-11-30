@@ -1,0 +1,207 @@
+<!doctype html>
+<!--
+	The desktop app's incoming call window (`apps/desktop/src-tauri/src/call_popup.rs`): who is
+	calling, Decline and Accept. The main page opens and closes it (`src/platform/call-popup.ts`) and
+	plays the ringtone; this asks the host what to show and sends back what was pressed. Standalone, so
+	it opens at once: the app's theme tokens, as values.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Incoming call</title>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: oklch(0.99 0 0);
+				--fg: oklch(0.21 0.006 285.9);
+				--muted: oklch(0.55 0.014 285.9);
+				--border: oklch(0.92 0.004 286.3);
+				--accept: oklch(0.6 0.15 150);
+				--decline: oklch(0.6 0.2 25);
+				--avatar: oklch(0.94 0.02 285);
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--bg: oklch(0.24 0.006 285.9);
+					--fg: oklch(0.97 0 0);
+					--muted: oklch(0.71 0.013 286.1);
+					--border: oklch(0.32 0.006 285.9);
+					--avatar: oklch(0.34 0.03 285);
+				}
+			}
+			* {
+				box-sizing: border-box;
+				margin: 0;
+			}
+			html,
+			body {
+				height: 100%;
+				overflow: hidden;
+				background: var(--bg);
+				color: var(--fg);
+				font:
+					13px/1.35 Inter,
+					-apple-system,
+					BlinkMacSystemFont,
+					"Segoe UI",
+					sans-serif;
+				-webkit-user-select: none;
+				user-select: none;
+			}
+			main {
+				display: flex;
+				align-items: center;
+				gap: 12px;
+				height: 100%;
+				padding: 0 14px;
+				border: 1px solid var(--border);
+				/* The window itself moves when dragged by its empty parts. */
+				-webkit-app-region: drag;
+			}
+			.avatar {
+				position: relative;
+				flex: none;
+				width: 44px;
+				height: 44px;
+				border-radius: 50%;
+				background: var(--avatar) center / cover no-repeat;
+				display: grid;
+				place-items: center;
+				font-weight: 600;
+				font-size: 16px;
+			}
+			/* A soft ring around the caller while it rings. */
+			.avatar::after {
+				content: "";
+				position: absolute;
+				inset: -3px;
+				border-radius: 50%;
+				border: 2px solid var(--accept);
+				opacity: 0;
+				animation: pulse 1.6s ease-out infinite;
+			}
+			@keyframes pulse {
+				0% {
+					transform: scale(0.95);
+					opacity: 0.7;
+				}
+				100% {
+					transform: scale(1.18);
+					opacity: 0;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.avatar::after {
+					animation: none;
+					opacity: 0.6;
+				}
+			}
+			.who {
+				flex: 1;
+				min-width: 0;
+			}
+			.name,
+			.what {
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+			.name {
+				font-weight: 600;
+				font-size: 14px;
+			}
+			.what {
+				color: var(--muted);
+			}
+			button {
+				-webkit-app-region: no-drag;
+				flex: none;
+				width: 40px;
+				height: 40px;
+				border: 0;
+				border-radius: 50%;
+				display: grid;
+				place-items: center;
+				color: white;
+				cursor: pointer;
+				transition:
+					transform 120ms ease-out,
+					filter 120ms ease-out;
+			}
+			button:hover {
+				filter: brightness(1.08);
+			}
+			button:active {
+				transform: scale(0.94);
+			}
+			button:focus-visible {
+				outline: 2px solid var(--fg);
+				outline-offset: 2px;
+			}
+			.decline {
+				background: var(--decline);
+			}
+			.accept {
+				background: var(--accept);
+			}
+			svg {
+				width: 20px;
+				height: 20px;
+			}
+		</style>
+	</head>
+	<body>
+		<main role="alertdialog" aria-labelledby="name" aria-describedby="what">
+			<div class="avatar" id="avatar" aria-hidden="true"></div>
+			<div class="who">
+				<div class="name" id="name">Incoming call</div>
+				<div class="what" id="what">Incoming call…</div>
+			</div>
+			<button class="decline" id="decline" type="button" aria-label="Decline" title="Decline">
+				<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+					<path
+						d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85a.99.99 0 0 1-1.4-.02L.29 13.08a1 1 0 0 1 .01-1.42C3.34 8.77 7.46 7 12 7s8.66 1.77 11.7 4.66c.39.39.4 1.02.01 1.42l-2.48 2.48a.99.99 0 0 1-1.4.02 11.3 11.3 0 0 0-2.67-1.85.99.99 0 0 1-.56-.9v-3.1A15 15 0 0 0 12 9Z"
+					/>
+				</svg>
+			</button>
+			<button class="accept" id="accept" type="button" aria-label="Accept" title="Accept">
+				<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+					<path
+						d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z"
+					/>
+				</svg>
+			</button>
+		</main>
+		<script>
+			const tauri = window.__TAURI__
+			const $ = (id) => document.getElementById(id)
+
+			const show = (content) => {
+				if (!content) return
+				$("name").textContent = content.caller
+				$("what").textContent = content.subtitle
+				const avatar = $("avatar")
+				if (content.avatarUrl) {
+					avatar.style.backgroundImage = `url(${JSON.stringify(content.avatarUrl)})`
+					avatar.textContent = ""
+				} else {
+					avatar.style.backgroundImage = ""
+					avatar.textContent = (content.caller.trim()[0] || "?").toUpperCase()
+				}
+				document.title = `${content.caller} is calling`
+			}
+
+			const act = (action) => tauri?.core.invoke("call_popup_action", { action })
+
+			$("accept").addEventListener("click", () => act("accept"))
+			$("decline").addEventListener("click", () => act("decline"))
+			document.addEventListener("keydown", (event) => {
+				if (event.key === "Escape") act("decline")
+			})
+
+			tauri?.core.invoke("call_popup_content").then(show)
+			tauri?.event.listen("call-popup:content", ({ payload }) => show(payload))
+		</script>
+	</body>
+</html>
