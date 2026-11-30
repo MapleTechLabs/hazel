@@ -88,7 +88,9 @@ enum RowFont {
     static func of(_ style: HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass, weight: Int? = nil) -> UIFont {
         let metrics = HazelTheme.text(style.text ?? .body, sizeClass)
         let w = weight ?? (style.strong == true ? HazelTheme.Font.weightStrong : HazelTheme.Font.weightRegular)
-        return inter(metrics.size, weight: w)
+        let font = inter(metrics.size, weight: w)
+        // `numeric` (a time, a count) is tabular, as the web's `tabular-nums` and SwiftUI's `hzText`.
+        return style.numeric == true ? font.withMonospacedDigits() : font
     }
 }
 
