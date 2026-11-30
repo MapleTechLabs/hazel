@@ -380,13 +380,13 @@ describe("Haptics and Share on iOS", () => {
 
 	test("Share answers what the sheet reports", async () => {
 		const calls: Array<[string, string | null]> = []
-		const answer = (outcome: "shared" | "cancelled" | null, copies = false) =>
+		const answer = (outcome: "shared" | "cancelled" | null, copies = false, error = "no presenter") =>
 			makeFakeBridge({
 				clipboard: { write: () => copies },
 				share: {
 					share: (url, title, done) => {
 						calls.push([url, title])
-						setTimeout(() => done(outcome, outcome === null ? "no presenter" : null), 0)
+						setTimeout(() => done(outcome, outcome === null ? error : null), 0)
 					},
 				},
 			}).bridge
@@ -399,8 +399,12 @@ describe("Haptics and Share on iOS", () => {
 		// A sheet that refuses copies the link where the host has a clipboard, as the web does.
 		vi.stubGlobal("__native", answer(null, true))
 		expect(await share(ShareJsc)).toEqual(Exit.succeed({ outcome: "copied" }))
+		// A link the host cannot parse fails rather than landing on the clipboard.
+		vi.stubGlobal("__native", answer(null, true, "Not a URL"))
+		expect(JSON.stringify(await share(ShareJsc))).toContain("unavailable")
 		expect(calls).toEqual([
 			["https://app.hazel.sh/acme", "Acme"],
+			["https://app.hazel.sh/acme", null],
 			["https://app.hazel.sh/acme", null],
 			["https://app.hazel.sh/acme", null],
 			["https://app.hazel.sh/acme", null],

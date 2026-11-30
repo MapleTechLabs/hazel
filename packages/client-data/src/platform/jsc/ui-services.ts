@@ -108,6 +108,9 @@ type SharedOutcome = Effect.Success<ReturnType<Share["Service"]["share"]>>
  * The share sheet (a dismissed sheet is `cancelled`). A host without one, or a sheet that refuses (one
  * already up), copies the link instead (`copied`), as the web does; with neither it fails `unavailable`.
  */
+/** What the host answers for a link it cannot parse (`NativeShare.swift`). */
+const NOT_A_URL = "Not a URL"
+
 export const ShareJsc = Layer.sync(Share, () =>
 	Share.of({
 		share: ({ url, title }) =>
@@ -120,8 +123,15 @@ export const ShareJsc = Layer.sync(Share, () =>
 				const sheet = native.share
 				if (sheet === undefined) return copy()
 				return Effect.callback<SharedOutcome, ShareError>((resume) =>
-					sheet.share(url, title ?? null, (outcome) =>
-						resume(outcome === null ? copy() : Effect.succeed({ outcome })),
+					sheet.share(url, title ?? null, (outcome, error) =>
+						resume(
+							outcome !== null
+								? Effect.succeed({ outcome })
+								: // A link the host cannot read is no link to copy either.
+									error === NOT_A_URL
+									? Effect.fail(new ShareError({ reason: "unavailable" }))
+									: copy(),
+						),
 					),
 				)
 			}),
