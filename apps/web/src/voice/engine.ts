@@ -17,6 +17,11 @@
  * cancellation only hears what elements play, so audio played through an `AudioContext` comes back
  * through the speakers into the mic and the others hear themselves. An element's volume stops at
  * 100%, so a peer's does too (`MAX_PEER_VOLUME`).
+ *
+ * A camera and a shared screen are pictures the call's people carry by id (`VoicePeer.cameraTrack`,
+ * `screenTrack`): each video track, the user's own and the others', is kept in `media.ts` while it
+ * lasts, and a tile's video plays it from there. Both start off; a screen is shared without its
+ * sound (the token grants none: a call plays voices only).
  */
 import type { VoiceCredentials } from "@hazel/domain/rpc"
 import { Clock, Context, Effect, Fiber, Layer, Match, Option, Queue, Schema, Stream } from "effect"
@@ -30,11 +35,13 @@ import {
 	runsNoiseFilters,
 } from "./devices"
 import { gateConfigOf } from "./gate"
+import { keepVideo } from "./media"
 import type { InputStage, NoiseFilterKind } from "./input-stage"
 import {
 	filterNameOf,
 	isLiveKitCloud,
 	MAX_PEER_VOLUME,
+	mediaFailureOf,
 	type NoiseFallback,
 	type NoiseFilterName,
 	type NoiseMode,
@@ -44,6 +51,7 @@ import {
 	type VoiceDevices,
 	type VoiceEvent,
 	type VoiceInput,
+	type VoiceMedia,
 	type VoicePeer,
 	VoiceQuality,
 	type VoiceStart,
@@ -65,6 +73,10 @@ interface JoinedCall {
 	readonly setNoise: (mode: NoiseMode, retry: boolean) => Promise<void>
 	readonly setGate: (input: VoiceInput) => Promise<void>
 	readonly setTalking: (talking: boolean) => Promise<void>
+	/** The camera on or off; rejects when it would not start (refused, or none to use). */
+	readonly setCamera: (enabled: boolean) => Promise<void>
+	/** Share a screen (the browser asks which) or stop; rejects when the capture did not start. */
+	readonly setScreenShare: (enabled: boolean) => Promise<void>
 	/** Every entry of every peer connection's `getStats()`, ids kept apart per connection. */
 	readonly statsEntries: () => Promise<ReadonlyArray<StatsEntry>>
 	readonly leave: () => Promise<void>
@@ -152,7 +164,9 @@ const joinRoom = async (
 		ConnectionState,
 		createLocalAudioTrack,
 		LocalAudioTrack,
+		LocalVideoTrack,
 		RemoteAudioTrack,
+		RemoteVideoTrack,
 		Room,
 		RoomEvent,
 		Track,
@@ -179,6 +193,42 @@ const joinRoom = async (
 	// Until the join is done, the room disconnecting is the join failing, which says so itself.
 	let joined = false
 
+	// THE PICTURES
+
+	type Video = InstanceType<typeof LocalVideoTrack> | InstanceType<typeof RemoteVideoTrack>
+	/** Each video track playing in this call, kept for the tiles (`media.ts`) under its id. */
+	const videos = new Map<Video, { readonly id: string; readonly release: () => void }>()
+	const isVideo = (track: unknown): track is Video =>
+		track instanceof LocalVideoTrack || track instanceof RemoteVideoTrack
+	const videoId = (track: Video): string => {
+		const known = videos.get(track)
+		if (known !== undefined) return known.id
+		// LiveKit attaches the element itself: it sends a picture, at the size it is drawn, only to
+		// elements it knows of (adaptive stream).
+		const kept = keepVideo({
+			attach: (element) => void track.attach(element),
+			detach: (element) => void track.detach(element),
+		})
+		videos.set(track, kept)
+		return kept.id
+	}
+	const dropVideo = (track: unknown) => {
+		if (!isVideo(track)) return
+		videos.get(track)?.release()
+		videos.delete(track)
+	}
+	type Participant = (typeof room)["localParticipant"] | ReturnType<typeof remotes>[number]
+	const remotes = () => Array.from(room.remoteParticipants.values())
+	/** A participant's camera or shared screen as it plays now; null when off, or not here yet. */
+	const pictureOf = (
+		participant: Participant,
+		source: (typeof Track.Source)["Camera"] | (typeof Track.Source)["ScreenShare"],
+	): string | null => {
+		const publication = participant.getTrackPublication(source)
+		const track = publication?.track
+		return publication === undefined || publication.isMuted || !isVideo(track) ? null : videoId(track)
+	}
+
 	const peers = (): ReadonlyArray<VoicePeer> =>
 		[room.localParticipant, ...room.remoteParticipants.values()].map((participant) => {
 			const isSelf = participant === room.localParticipant
@@ -190,6 +240,8 @@ const joinRoom = async (
 				isMuted: !participant.isMicrophoneEnabled,
 				isDeafened: isSelf ? deafened : deafenedPeers.has(participant.identity),
 				isSpeaking: participant.isSpeaking,
+				cameraTrack: pictureOf(participant, Track.Source.Camera),
+				screenTrack: pictureOf(participant, Track.Source.ScreenShare),
 			}
 		})
 	const changed = () => emit({ _tag: "ChangedPeers", peers: peers() })
@@ -230,6 +282,8 @@ const joinRoom = async (
 		emit({ _tag: "ChangedPlayback", isBlocked })
 	}
 	room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
+		// A camera or a screen: the people now carry it, and a tile plays it.
+		if (isVideo(track)) return changed()
 		if (!(track instanceof RemoteAudioTrack)) return
 		// Its level before its element: `attach` gives the element that volume, so the first sound is
 		// already at this peer's volume.
@@ -241,6 +295,11 @@ const joinRoom = async (
 	})
 		.on(RoomEvent.AudioPlaybackStatusChanged, watchPlayback)
 		.on(RoomEvent.TrackUnsubscribed, (track) => {
+			// A picture's elements are its tiles', which go with the people's next state.
+			if (isVideo(track)) {
+				dropVideo(track)
+				return changed()
+			}
 			for (const element of track.detach()) {
 				element.remove()
 				players.delete(element)
@@ -260,6 +319,11 @@ const joinRoom = async (
 		.on(RoomEvent.TrackMuted, changed)
 		.on(RoomEvent.TrackUnmuted, changed)
 		.on(RoomEvent.LocalTrackPublished, changed)
+		// The camera going, or a share stopped here or from the browser's own "Stop sharing".
+		.on(RoomEvent.LocalTrackUnpublished, (publication) => {
+			dropVideo(publication.track)
+			changed()
+		})
 		.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
 			if (topic !== STATE_TOPIC || participant === undefined) return
 			const state = decodePeerState(new TextDecoder().decode(payload))
@@ -498,6 +562,8 @@ const joinRoom = async (
 				publication.track?.stop()
 			opening?.stop()
 			stage = null
+			for (const kept of videos.values()) kept.release()
+			videos.clear()
 			for (const element of players) element.remove()
 			players.clear()
 		}
@@ -584,6 +650,15 @@ const joinRoom = async (
 		setTalking: async (next) => {
 			talking = next
 			await applyGate()
+		},
+		setCamera: async (enabled) => {
+			await room.localParticipant.setCameraEnabled(enabled)
+			changed()
+		},
+		setScreenShare: async (enabled) => {
+			// Its picture only: the token grants no screen sound.
+			await room.localParticipant.setScreenShareEnabled(enabled, { audio: false })
+			changed()
 		},
 		statsEntries: async () => {
 			const transports = room.engine.pcManager
@@ -749,6 +824,22 @@ const session = (
 					})
 				})
 
+			/**
+			 * The camera or a screen share. One that would not start is told to the call, which shows
+			 * what the people carry and so never a camera that is not on. A screen picker the user
+			 * closed rejects as a refusal does: that is their answer, not a failure.
+			 */
+			const setMedia = (media: VoiceMedia, run: () => Promise<void>) =>
+				Effect.promise(async () => {
+					try {
+						await run()
+					} catch (cause) {
+						const reason = mediaFailureOf(cause instanceof Error ? cause.name : "")
+						if (media === "screen" && reason === "denied") return
+						emit({ _tag: "MediaFailed", media, reason })
+					}
+				})
+
 			const apply = (control: VoiceControl) =>
 				Match.valueTags(control, {
 					SetMuted: ({ muted }) => setMuted(muted),
@@ -765,6 +856,8 @@ const session = (
 						Effect.sync(() => void call.setNoise(mode, retry).catch(() => undefined)),
 					SetInput: ({ input }) => quietly(() => call.setGate(input)),
 					SetTalking: ({ talking }) => quietly(() => call.setTalking(talking)),
+					SetCamera: ({ enabled }) => setMedia("camera", () => call.setCamera(enabled)),
+					SetScreenShare: ({ enabled }) => setMedia("screen", () => call.setScreenShare(enabled)),
 				})
 			yield* Stream.fromQueue(controls).pipe(Stream.runForEach(apply), Effect.forkScoped)
 

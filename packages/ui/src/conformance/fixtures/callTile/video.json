@@ -1,0 +1,74 @@
+{
+	"about": "`video`: the `media` slot's picture covers the tile and the stand-in is gone; the name chip and the `marks` stay on the overlay surface over it, and the `actions` (pin, volume) show on hover or focus.",
+	"root": {
+		"tag": "callTile",
+		"props": {
+			"label": "Grace Hopper",
+			"detail": "Muted",
+			"video": true
+		},
+		"slots": [
+			{
+				"name": "media",
+				"children": [
+					{
+						"tag": "image",
+						"props": {
+							"src": "/icon.svg",
+							"alt": ""
+						}
+					}
+				]
+			},
+			{
+				"name": "marks",
+				"children": [
+					{
+						"tag": "icon",
+						"props": {
+							"name": "microphone-off"
+						}
+					}
+				]
+			},
+			{
+				"name": "actions",
+				"children": [
+					{
+						"tag": "button",
+						"props": {
+							"label": "Pin",
+							"icon": "pin",
+							"iconOnly": true,
+							"variant": "ghost",
+							"size": "small"
+						}
+					},
+					{
+						"tag": "button",
+						"props": {
+							"label": "Volume for Grace Hopper",
+							"icon": "dots",
+							"iconOnly": true,
+							"variant": "ghost",
+							"size": "small"
+						}
+					}
+				]
+			}
+		],
+		"children": [
+			{
+				"tag": "avatar",
+				"props": {
+					"name": "Grace Hopper",
+					"size": "xlarge"
+				}
+			}
+		]
+	},
+	"frame": "sidebar",
+	"pending": {
+		"ios": "S1"
+	}
+}

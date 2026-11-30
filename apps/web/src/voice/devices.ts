@@ -88,6 +88,7 @@ export const capabilities: Effect.Effect<VoiceCapabilities> = Effect.sync(() => 
 	krisp: krispRunsHere(),
 	// A key is held on a keyboard: a mouse or trackpad says there is one, a phone's touch does not.
 	pushToTalk: globalThis.matchMedia?.("(any-hover: hover) and (any-pointer: fine)").matches === true,
+	screenShare: typeof globalThis.navigator?.mediaDevices?.getDisplayMedia === "function",
 }))
 
 /** The call plays through media elements (`engine.ts`), so a speaker is picked on the element. */

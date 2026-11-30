@@ -98,7 +98,7 @@ describe("LiveKit", () => {
 		expect(TOKEN_TTL_SECONDS).toBeLessThanOrEqual(10 * 60)
 		// Nothing in a join token administers the room.
 		expect(claims.video.roomAdmin).toBeUndefined()
-		// It joins this room only, as this user, and publishes the mic only (no camera or screen):
+		// It joins this room only, as this user, and publishes the mic, the camera and a screen (not a screen's sound):
 		// removal addresses the participant by this identity, so it must be the user's.
 		expect(claims.sub).toBe(participant.identity)
 		expect(claims.name).toBe(participant.name)
@@ -109,7 +109,7 @@ describe("LiveKit", () => {
 			canPublish: true,
 			canSubscribe: true,
 			canPublishData: true,
-			canPublishSources: ["microphone"],
+			canPublishSources: ["microphone", "camera", "screen_share"],
 		})
 	})
 })

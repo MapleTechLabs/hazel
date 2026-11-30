@@ -54,6 +54,19 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
     opens it; its fixture waits on S2) and `popover` `width` (`regular`: one width whatever its lines
     say, for a panel of settings whose hints change with each choice), and a press `popover` taller
     than the window now scrolls inside it (the web renderer's).
+12. The call's full view (2026-11-30, proposed with `apps/web/src/voice/VoiceStage.ts`,
+    `docs/voice-call-view.md`): two tags. `callStage` (layout, A1 / S1) is the view itself, filling the
+    surface it is in: slots `header`, `tiles`, `strip` and `controls`, a `label` and `layout`
+    (`gallery`, the default: every tile at one size, as large as the stage holds them all;
+    `spotlight`: its tiles have the stage, over the `strip`). The renderer sizes the tiles; a view
+    never does. `callTile` (content, A1 / S1) is one tile: its children stand in for a picture (an
+    avatar), the `media` slot is the picture once `video` says there is one, `label` and `detail`
+    are its corner chip, `marks` and `actions` its other corners; `kind` (`person`, `screen`),
+    `speaking` (a ring inside the tile's edge), and `press` (a strip's tile is a button). The
+    picture itself is a web extension of the app's (`CallVideo`, a live track). Icons `video`,
+    `video-off`, `screen-share`, `grid`, `spotlight`, `minimize`, drawn here in the set's style
+    (no Nucleo source). Fixtures wait on S1 (`pending`); both tags have Swift stubs, and the icons
+    are in HazelUI's resources.
 
 | Contract      | Source of truth                                                                                                                                        |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |

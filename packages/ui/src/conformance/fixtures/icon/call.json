@@ -1,0 +1,19 @@
+{
+	"about": "A call's full view: the camera and its off state, sharing a screen, the two layouts (gallery, spotlight) and back to the page (minimize).",
+	"root": {
+		"tag": "icon",
+		"props": {
+			"name": "video"
+		}
+	},
+	"frame": "inline",
+	"axes": [
+		{
+			"prop": "name",
+			"values": ["video-off", "screen-share", "grid", "spotlight", "minimize"]
+		}
+	],
+	"pending": {
+		"ios": "S1"
+	}
+}

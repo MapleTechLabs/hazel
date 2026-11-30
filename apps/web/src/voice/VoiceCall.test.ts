@@ -67,6 +67,8 @@ const peer = (id: string, state: Partial<VoicePeer> = {}): VoicePeer => ({
 	isMuted: false,
 	isDeafened: false,
 	isSpeaking: false,
+	cameraTrack: null,
+	screenTrack: null,
 	...state,
 })
 const ada = peer("ada", { isSelf: true })
@@ -1000,6 +1002,153 @@ describe("a join that failed, in words", () => {
 			title: "Voice calls aren't set up here",
 			description: "This server has no LiveKit keys.",
 		})
+	})
+})
+
+describe("the camera and a shared screen", () => {
+	const withCamera = { ...ada, cameraTrack: "video-1" }
+	const withScreen = { ...ada, screenTrack: "video-2" }
+
+	test("a press asks the session for the camera, and the model waits for its word", () => {
+		const model = run([
+			...connected,
+			on(M.PressedCamera()),
+			sent({ _tag: "SetCamera", enabled: true }),
+			heard,
+		])
+		// Nothing says the camera is on until the session carries its picture.
+		expect(model.call?.peers.find((each) => each.isSelf)?.cameraTrack).toBeNull()
+	})
+
+	test("with the camera on, the press turns it off; a camera that never started is asked for again", () => {
+		run([
+			...connected,
+			on(M.PressedCamera()),
+			sent({ _tag: "SetCamera", enabled: true }),
+			heard,
+			// Refused: no picture came, so the next press asks again.
+			on(M.PressedCamera()),
+			sent({ _tag: "SetCamera", enabled: true }),
+			heard,
+			event(1, { _tag: "ChangedPeers", peers: [withCamera, grace] }),
+			on(M.PressedCamera()),
+			sent({ _tag: "SetCamera", enabled: false }),
+		])
+	})
+
+	test("sharing a screen is asked for, and stopped while one is shared", () => {
+		run([
+			...connected,
+			on(M.PressedScreenShare()),
+			sent({ _tag: "SetScreenShare", enabled: true }),
+			heard,
+			event(1, { _tag: "ChangedPeers", peers: [withScreen, grace] }),
+			on(M.PressedScreenShare()),
+			sent({ _tag: "SetScreenShare", enabled: false }),
+		])
+	})
+
+	test("neither is asked of a call that has not connected", () => {
+		run([...joining, on(M.PressedCamera()), on(M.PressedScreenShare())])
+		run([
+			...connected,
+			event(1, { _tag: "Reconnecting" }),
+			on(M.PressedCamera()),
+			quiet,
+			on(M.PressedScreenShare()),
+			quiet,
+		])
+	})
+
+	test("a camera that would not start says why, by what went wrong", () => {
+		for (const [reason, said] of [
+			[
+				"denied",
+				{
+					title: "Camera access is blocked",
+					description: "Allow the camera for this site in your browser, then try again.",
+				},
+			],
+			["missing", { title: "No camera found", description: "Connect one, then try again." }],
+			[
+				"failed",
+				{
+					title: "Couldn't turn the camera on",
+					description: "Another app may be using it. Close it, then try again.",
+				},
+			],
+		] as const) {
+			const model = run([
+				...connected,
+				event(1, { _tag: "MediaFailed", media: "camera", reason }),
+				issued(failed(said)),
+			])
+			// Nothing to put back: the call never showed the camera on.
+			expect(model.call?.peers).toEqual([ada, grace])
+		}
+	})
+
+	test("a screen share that failed says so; one of an earlier call says nothing", () => {
+		run([
+			...connected,
+			event(1, { _tag: "MediaFailed", media: "screen", reason: "failed" }),
+			issued(
+				failed({
+					title: "Couldn't share your screen",
+					description: "Try again, or pick another window.",
+				}),
+			),
+		])
+		run([...connected, event(7, { _tag: "MediaFailed", media: "screen", reason: "failed" }), quiet])
+	})
+
+	test("another person's camera and screen are theirs: the user's own buttons do not follow them", () => {
+		run([
+			...connected,
+			event(1, {
+				_tag: "ChangedPeers",
+				peers: [ada, { ...grace, cameraTrack: "video-3", screenTrack: "video-4" }],
+			}),
+			on(M.PressedCamera()),
+			sent({ _tag: "SetCamera", enabled: true }),
+			heard,
+			on(M.PressedScreenShare()),
+			sent({ _tag: "SetScreenShare", enabled: true }),
+		])
+	})
+
+	test("a new call starts with neither: nothing of the last call's camera is asked of it", () => {
+		const otherJoin = M.RequestedJoin({ channelId: otherChannelId, name: "design" })
+		run([
+			...connected,
+			event(1, { _tag: "ChangedPeers", peers: [withCamera, grace] }),
+			on(otherJoin),
+			issued(FetchVoiceCredentials.make({ session: 2, channelId: otherChannelId })),
+			answered(FetchVoiceCredentials, M.SucceededCredentials({ session: 2, credentials })),
+			on(M.ReceivedEvent({ session: 2, event: { _tag: "Connected", peers: [ada] } })),
+			// The same wishes as a fresh call: the mic's and the devices', no camera, no screen.
+			issued(controls(...SYNCED), cue("joined")),
+		])
+	})
+})
+
+describe("the call's full view", () => {
+	test("the sidebar's call row opens it for the call the user is in", () => {
+		const model = run([
+			...connected,
+			on(M.RequestedStage({ channelId })),
+			// Open, its numbers are read.
+			sent({ _tag: "SetSampling", enabled: true }),
+		])
+		expect(model.isStageOpen).toBe(true)
+	})
+
+	test("asked for another channel's call, or with no call, it opens nothing and joins nothing", () => {
+		expect(
+			run([...connected, on(M.RequestedStage({ channelId: otherChannelId })), quiet]).isStageOpen,
+		).toBe(false)
+		const idle = run([on(M.RequestedStage({ channelId })), quiet])
+		expect(idle).toMatchObject({ call: null, isStageOpen: false })
 	})
 })
 

@@ -114,7 +114,7 @@ export class LiveKit extends Context.Service<LiveKit>()("@hazel/backend/LiveKit"
 		const apiKey = yield* optionalString("LIVEKIT_API_KEY")
 		const apiSecret = yield* optionalRedacted("LIVEKIT_API_SECRET")
 
-		/** The server's URL and an access token for `roomName`: join, publish (the mic) and subscribe. */
+		/** The server's URL and an access token for `roomName`: join, publish (the mic, the camera, a screen) and subscribe. */
 		const accessToken = Effect.fn("LiveKit.accessToken")(function* (
 			roomName: string,
 			participant: VoiceParticipant,
@@ -135,8 +135,9 @@ export class LiveKit extends Context.Service<LiveKit>()("@hazel/backend/LiveKit"
 						room: roomName,
 						roomJoin: true,
 						canPublish: true,
-						// A voice call: nothing but the mic, so no client publishes a screen or its sound.
-						canPublishSources: ["microphone"],
+						// The mic, the camera and a shared screen's picture. Not a screen's sound: a call
+						// plays only voices (`screen_share_audio` stays out).
+						canPublishSources: ["microphone", "camera", "screen_share"],
 						canSubscribe: true,
 						canPublishData: true,
 					},

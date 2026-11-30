@@ -1,0 +1,39 @@
+{
+	"about": "One tile of a call with no picture: the person's avatar stands in, their name and state in the corner chip. `speaking` rings the tile; `kind` `screen` is a share (drawn whole, never cropped).",
+	"root": {
+		"tag": "callTile",
+		"props": {
+			"label": "Ada Lovelace",
+			"detail": "Listening"
+		},
+		"children": [
+			{
+				"tag": "avatar",
+				"props": {
+					"name": "Ada Lovelace",
+					"size": "xlarge"
+				}
+			}
+		]
+	},
+	"frame": "sidebar",
+	"axes": [
+		{
+			"prop": "speaking",
+			"values": [true]
+		},
+		{
+			"prop": "kind",
+			"values": ["screen"]
+		}
+	],
+	"aria": [
+		{
+			"role": "group",
+			"name": "Ada Lovelace, Listening"
+		}
+	],
+	"pending": {
+		"ios": "S1"
+	}
+}

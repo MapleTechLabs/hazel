@@ -1,0 +1,274 @@
+{
+	"about": "A call's full view as a gallery: the header (where the call is, the view's own buttons), four people's tiles at one size, as large as the stage holds them, and the controls. One speaks (a ring inside her tile's edge); two have marks for a mic or sound that is off.",
+	"root": {
+		"tag": "callStage",
+		"props": {
+			"label": "Call in general"
+		},
+		"slots": [
+			{
+				"name": "header",
+				"children": [
+					{
+						"tag": "stack",
+						"props": {
+							"axis": "horizontal",
+							"density": "compact",
+							"align": "center"
+						},
+						"children": [
+							{
+								"tag": "stack",
+								"props": {
+									"density": "none"
+								},
+								"children": [
+									{
+										"tag": "text",
+										"children": ["general"],
+										"props": {
+											"role": "label",
+											"strong": true,
+											"truncate": true
+										}
+									},
+									{
+										"tag": "text",
+										"children": ["Connected · 4 people"],
+										"props": {
+											"role": "caption",
+											"tone": "muted",
+											"truncate": true
+										}
+									}
+								]
+							},
+							{
+								"tag": "spacer"
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Spotlight",
+									"icon": "spotlight",
+									"iconOnly": true,
+									"variant": "ghost",
+									"size": "small"
+								}
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Back to chat",
+									"icon": "minimize",
+									"iconOnly": true,
+									"variant": "ghost",
+									"size": "small"
+								}
+							}
+						]
+					}
+				]
+			},
+			{
+				"name": "tiles",
+				"children": [
+					{
+						"tag": "callTile",
+						"props": {
+							"label": "Ada Lovelace",
+							"detail": "You"
+						},
+						"key": "ada",
+						"children": [
+							{
+								"tag": "avatar",
+								"props": {
+									"name": "Ada Lovelace",
+									"size": "xlarge"
+								}
+							}
+						]
+					},
+					{
+						"tag": "callTile",
+						"props": {
+							"label": "Grace Hopper",
+							"detail": "Speaking",
+							"speaking": true
+						},
+						"key": "grace",
+						"children": [
+							{
+								"tag": "avatar",
+								"props": {
+									"name": "Grace Hopper",
+									"size": "xlarge"
+								}
+							}
+						]
+					},
+					{
+						"tag": "callTile",
+						"props": {
+							"label": "Linus Torvalds",
+							"detail": "Muted"
+						},
+						"key": "linus",
+						"slots": [
+							{
+								"name": "marks",
+								"children": [
+									{
+										"tag": "icon",
+										"props": {
+											"name": "microphone-off"
+										}
+									}
+								]
+							}
+						],
+						"children": [
+							{
+								"tag": "avatar",
+								"props": {
+									"name": "Linus Torvalds",
+									"size": "xlarge"
+								}
+							}
+						]
+					},
+					{
+						"tag": "callTile",
+						"props": {
+							"label": "Margaret Hamilton",
+							"detail": "Deafened"
+						},
+						"key": "margaret",
+						"slots": [
+							{
+								"name": "marks",
+								"children": [
+									{
+										"tag": "icon",
+										"props": {
+											"name": "microphone-off"
+										}
+									},
+									{
+										"tag": "icon",
+										"props": {
+											"name": "headphones-off"
+										}
+									}
+								]
+							}
+						],
+						"children": [
+							{
+								"tag": "avatar",
+								"props": {
+									"name": "Margaret Hamilton",
+									"size": "xlarge"
+								}
+							}
+						]
+					}
+				]
+			},
+			{
+				"name": "controls",
+				"children": [
+					{
+						"tag": "stack",
+						"props": {
+							"axis": "horizontal",
+							"density": "compact",
+							"align": "center"
+						},
+						"children": [
+							{
+								"tag": "spacer"
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Mute",
+									"icon": "microphone",
+									"iconOnly": true,
+									"variant": "ghost",
+									"toggle": true
+								}
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Deafen",
+									"icon": "headphones",
+									"iconOnly": true,
+									"variant": "ghost",
+									"toggle": true
+								}
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Turn camera on",
+									"icon": "video",
+									"iconOnly": true,
+									"variant": "ghost",
+									"toggle": true
+								}
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Share screen",
+									"icon": "screen-share",
+									"iconOnly": true,
+									"variant": "ghost",
+									"toggle": true
+								}
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Audio settings",
+									"icon": "gear",
+									"iconOnly": true,
+									"variant": "ghost"
+								}
+							},
+							{
+								"tag": "button",
+								"props": {
+									"label": "Leave call",
+									"icon": "phone-down",
+									"iconOnly": true,
+									"variant": "danger"
+								}
+							},
+							{
+								"tag": "spacer"
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	"frame": "screen",
+	"aria": [
+		{
+			"role": "region",
+			"name": "Call in general"
+		},
+		{
+			"role": "group",
+			"name": "Grace Hopper, Speaking"
+		}
+	],
+	"pending": {
+		"ios": "S1"
+	}
+}

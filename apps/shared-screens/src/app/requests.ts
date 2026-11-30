@@ -110,6 +110,11 @@ const fields = {
 	 * call while it runs: the channel's title as its header shows it.
 	 */
 	JoinVoice: { channelId: ChannelId, name: Schema.String },
+	/**
+	 * Show the call the user is in, in full, if it is `channelId`'s: the sidebar's call row. It joins
+	 * nothing: with no such call (it just ended) nothing happens.
+	 */
+	ShowVoiceCall: { channelId: ChannelId },
 } as const
 
 /** Every request, as the host receives it. */
@@ -202,6 +207,11 @@ export class JoinVoice extends Command.Service<JoinVoice>()("hazel/app/JoinVoice
 	success: Component.Noop,
 }) {}
 
+export class ShowVoiceCall extends Command.Service<ShowVoiceCall>()("hazel/app/ShowVoiceCall", {
+	args: fields.ShowVoiceCall,
+	success: Component.Noop,
+}) {}
+
 /**
  * The same requests from inside a Command body, for feedback that must outlive the component that
  * ran it (a modal that closed before its write answered still toasts).
@@ -241,6 +251,7 @@ export const appRequestsLayer = (send: (request: AppRequest) => void) => {
 		CheckForUpdate.toLayer(Effect.succeed(to(() => AppRequest.CheckForUpdate()))),
 		InstallUpdate.toLayer(Effect.succeed(to(() => AppRequest.InstallUpdate()))),
 		JoinVoice.toLayer(Effect.succeed(to(AppRequest.JoinVoice))),
+		ShowVoiceCall.toLayer(Effect.succeed(to(AppRequest.ShowVoiceCall))),
 		Layer.succeed(AppRequests, { send: (request) => Effect.sync(() => send(request)) }),
 	)
 }
