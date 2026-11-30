@@ -88,10 +88,6 @@ export const PhoneShellModel = Schema.Struct({
 	soundSettings: Schema.NullOr(SoundSettings),
 	/** The modal over the screens, while one is open. */
 	modal: Schema.NullOr(ShownModal),
-	/** A page shown as a sheet over the screens (the account menu's Profile, Notifications, Appearance). */
-	pageSheet: Schema.NullOr(
-		Schema.Struct({ href: Schema.String, title: Schema.String, instance: Schema.Finite }),
-	),
 	nextModalId: Schema.Finite,
 	/** The signed-in user's status, for the account menu; null when none is set. */
 	status: Schema.NullOr(UserStatus),
@@ -140,7 +136,6 @@ export const initialModel = (nowMs: number): PhoneShellModel => ({
 	theme: null,
 	soundSettings: null,
 	modal: null,
-	pageSheet: null,
 	nextModalId: 1,
 	status: null,
 })
@@ -149,24 +144,12 @@ export const initialModel = (nowMs: number): PhoneShellModel => ({
 export const openModal = (model: PhoneShellModel, modal: PhoneModal): PhoneShellModel => ({
 	...model,
 	modal: { modal, instance: model.nextModalId },
-	pageSheet: null,
 	nextModalId: model.nextModalId + 1,
 })
 
-/** Shows the page at `href` as a sheet titled `title` over the screens, a fresh instance of it. */
-export const openPageSheet = (model: PhoneShellModel, href: string, title: string): PhoneShellModel => ({
-	...model,
-	modal: null,
-	pageSheet: { href, title, instance: model.nextModalId },
-	nextModalId: model.nextModalId + 1,
-})
-
-/** Closes the modal or page sheet opened as `instance`; a later one stays. */
-export const closeModal = (model: PhoneShellModel, instance: number): PhoneShellModel => ({
-	...model,
-	modal: model.modal?.instance === instance ? null : model.modal,
-	pageSheet: model.pageSheet?.instance === instance ? null : model.pageSheet,
-})
+/** Closes the modal opened as `instance`; a later one stays. */
+export const closeModal = (model: PhoneShellModel, instance: number): PhoneShellModel =>
+	model.modal?.instance === instance ? { ...model, modal: null } : model
 
 /** A status as one line: its emoji and message, or null when none is set. */
 export const statusLine = (status: UserStatus | null): string | null => {
@@ -402,9 +385,8 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 			ok ? $.model : toast("You're not in that workspace", { ...$.model, pendingHref: null })($),
 		SelectedAccount: ($, { entry }) => {
 			const orgSlug = $.model.session?.orgSlug ?? null
-			// The account's own settings open as sheets over the screen, not pushed pages.
-			const link = (title: string, pick: (hrefs: ReturnType<typeof moreHrefsOf>) => string) =>
-				orgSlug === null ? $.model : openPageSheet($.model, pick(moreHrefsOf(orgSlug)), title)
+			const link = (pick: (hrefs: ReturnType<typeof moreHrefsOf>) => string) =>
+				orgSlug === null ? $.model : open($.model, pick(moreHrefsOf(orgSlug)))
 			return Match.value(entry).pipe(
 				Match.when("status", () => openModal($.model, "SetStatus")),
 				Match.when("clear-status", () =>
@@ -414,9 +396,9 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 						),
 					),
 				),
-				Match.when("profile", () => link("Profile", (hrefs) => hrefs.profile)),
-				Match.when("notifications", () => link("Notifications", (hrefs) => hrefs.notifications)),
-				Match.when("appearance", () => link("Appearance", (hrefs) => hrefs.appearance)),
+				Match.when("profile", () => link((hrefs) => hrefs.profile)),
+				Match.when("notifications", () => link((hrefs) => hrefs.notifications)),
+				Match.when("appearance", () => link((hrefs) => hrefs.appearance)),
 				Match.when("feedback", () => openModal($.model, "Feedback")),
 				Match.when("sign-out", () =>
 					$.run(SignOut.make({}).pipe(Command.map(() => PhoneShellMessage.CompletedSignOut()))),
@@ -580,21 +562,6 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 							Match.exhaustive,
 						),
 					]
-		// A settings page as a sheet over the current screen (the account menu's).
-		const pageSheet = model.pageSheet
-		const pageCall = pageSheet === null ? null : callOf(routeOfPath(pageSheet.href))
-		const sheet =
-			pageSheet === null || pageCall === null
-				? []
-				: [
-						h.sheet
-							.key(`sheet:${pageSheet.instance}`)
-							.open(true)
-							.title(pageSheet.title)
-							.detent("medium")
-							.on("dismiss", PhoneShellMessage.ClosedModal({ instance: pageSheet.instance }))
-							.children(phonePage(h, `sheet:${pageSheet.href}`, pageCall)),
-					]
 		const toasts = model.toasts.map(({ id, toast }) =>
 			h.toast
 				.key(`toast:${id}`)
@@ -632,7 +599,6 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 						...model.stacks[model.tab].map(screen),
 					),
 				...modal,
-				...sheet,
 				...media,
 				...toasts,
 			)
