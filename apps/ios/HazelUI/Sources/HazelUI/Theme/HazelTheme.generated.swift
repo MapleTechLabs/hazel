@@ -518,7 +518,7 @@ public enum HazelTheme {
         case .caption: sizeClass == .compact ? TypeMetrics(size: 12, lineHeight: 16, tracking: 0) : TypeMetrics(size: 12, lineHeight: 16, tracking: 0)
         case .title: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176) : TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176)
         case .display: sizeClass == .compact ? TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48) : TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48)
-        case .code: sizeClass == .compact ? TypeMetrics(size: 14, lineHeight: 20, tracking: 0) : TypeMetrics(size: 14, lineHeight: 20, tracking: 0)
+        case .code: sizeClass == .compact ? TypeMetrics(size: 13, lineHeight: 20, tracking: 0) : TypeMetrics(size: 13, lineHeight: 20, tracking: 0)
         case .overline: sizeClass == .compact ? TypeMetrics(size: 12, lineHeight: 16, tracking: 0.6) : TypeMetrics(size: 12, lineHeight: 16, tracking: 0.6)
         case .kbd: sizeClass == .compact ? TypeMetrics(size: 11, lineHeight: 16, tracking: 0) : TypeMetrics(size: 11, lineHeight: 16, tracking: 0)
         case .tiny: sizeClass == .compact ? TypeMetrics(size: 11, lineHeight: 16, tracking: 0) : TypeMetrics(size: 11, lineHeight: 16, tracking: 0)
@@ -528,7 +528,7 @@ public enum HazelTheme {
         case .stat: sizeClass == .compact ? TypeMetrics(size: 20, lineHeight: 28, tracking: -0.5) : TypeMetrics(size: 24, lineHeight: 32, tracking: -0.6)
         case .hero: sizeClass == .compact ? TypeMetrics(size: 20, lineHeight: 28, tracking: 0) : TypeMetrics(size: 20, lineHeight: 28, tracking: 0)
         case .headline: sizeClass == .compact ? TypeMetrics(size: 18, lineHeight: 28, tracking: -0.252) : TypeMetrics(size: 18, lineHeight: 28, tracking: -0.252)
-        case .modalTitle: sizeClass == .compact ? TypeMetrics(size: 18, lineHeight: 24, tracking: -0.198) : TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176)
+        case .modalTitle: sizeClass == .compact ? TypeMetrics(size: 18, lineHeight: 24, tracking: -0.252) : TypeMetrics(size: 16, lineHeight: 24, tracking: -0.176)
         case .modalText: sizeClass == .compact ? TypeMetrics(size: 16, lineHeight: 24, tracking: 0) : TypeMetrics(size: 14, lineHeight: 24, tracking: 0)
         }
     }
@@ -703,7 +703,7 @@ public enum HazelTheme {
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, paddingX: 6, paddingY: 6, gap: 4, text: .label, shadow: "lg")),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, paddingX: 6, paddingY: 6, gap: 4, text: .label, shadow: "lg")),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(background: Colors.primarySubtle, color: Colors.accentFg, baseRadius: 9999, paddingX: 8, paddingY: 4, text: .caption, strong: true, numeric: true, nowrap: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(layout: .row, align: .center, gap: 4, wrap: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "dismiss", style: Style(color: Colors.mutedFg, baseRadius: 8, size: 28, shrink: false, transition: 0.15)),
@@ -826,7 +826,7 @@ public enum HazelTheme {
             defaults: ["tone": "neutral", "style": "solid", "size": "regular", "severity": "none"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow, align: .center, baseRadius: 4, strong: true, numeric: true, nowrap: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .inlineRow, align: .center, baseRadius: 6, strong: true, numeric: true, nowrap: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "label", style: Style(minWidth: 0)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", style: Style(strong: false, opacity: 0.8)),
@@ -840,13 +840,13 @@ public enum HazelTheme {
                 Layer(when: When(options: ["style": "quiet"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.mutedFg)),
                 Layer(when: When(options: ["style": "quietOutline"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.mutedFg, ring: Colors.border)),
                 Layer(when: When(options: ["style": "plain"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, color: Colors.fg)),
-                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 6, paddingY: 2, gap: 6, text: .caption, leading: 20)),
+                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 6, paddingY: 2, gap: 6, text: .caption, leading: 16)),
                 Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 12)),
-                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 4, paddingY: 1, gap: 4, text: .micro)),
+                Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 4, paddingX: 4, paddingY: 1, gap: 4, text: .micro)),
                 Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 10)),
                 Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 6, paddingX: 8, paddingStart: 6, gap: 6, minHeight: 28, text: .caption)),
                 Layer(when: When(options: ["size": "large"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(baseRadius: 4, size: 16)),
-                Layer(when: When(options: [:], flags: ["pill"], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 8)),
+                Layer(when: When(options: [:], flags: ["pill"], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 9999)),
                 Layer(when: When(options: [:], flags: ["truncate"], states: [], sizeClass: nil), part: nil, style: Style(shrink: true, minWidth: 0)),
                 Layer(when: When(options: [:], flags: ["truncate"], states: [], sizeClass: nil), part: "label", style: Style(truncate: true)),
                 Layer(when: When(options: ["size": "regular"], flags: ["pill"], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 8)),
@@ -1164,7 +1164,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "field", style: Style(layout: .row, align: .center, divider: Colors.border, paddingX: 10, paddingY: 4, fill: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "fieldIcon", style: Style(color: Colors.mutedFg, size: 20, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", style: Style(color: Colors.fg, paddingX: 10, paddingY: 8, text: .body, grow: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "escape", style: Style(borderColor: Colors.border, borderWidth: 1, baseRadius: 4, paddingX: 6, paddingY: 2, text: .caption, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "escape", style: Style(layout: .inlineRow, align: .center, justify: .center, background: Colors.bg, color: Colors.fg3, borderColor: Colors.border, borderWidth: 1, baseRadius: 4, paddingX: 6, minHeight: 22, text: .kbd, strong: true, shadow: "xs", nowrap: true, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "results", style: Style(layout: .column, paddingX: 8, paddingY: 8, rowGap: 12)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", style: Style(layout: .column, rowGap: 1)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 12, marginBottom: 4, text: .caption, strong: true, truncate: true)),
@@ -1445,10 +1445,10 @@ public enum HazelTheme {
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .column, align: .center, justify: .center, paddingY: 56, rowGap: 4, fill: true, textAlign: .center)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "illustration", style: Style(baseRadius: 6, marginBottom: 12, opacity: 0.5)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tile", style: Style(layout: .row, align: .center, justify: .center, background: Colors.secondary, color: Colors.mutedFg, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, marginBottom: 12, size: 48, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tile", style: Style(layout: .row, align: .center, justify: .center, background: Colors.secondary, color: Colors.mutedFg, borderColor: Colors.border, borderWidth: 1, baseRadius: 12, marginBottom: 16, size: 48, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 24)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(color: Colors.fg, text: .body, weight: 600)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, marginBottom: 12, text: .label)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "description", style: Style(color: Colors.mutedFg, marginBottom: 16, text: .label)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .row, align: .center, gap: 8)),
                 Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(paddingX: 16, paddingY: 16, rowGap: 12)),
                 Layer(when: When(options: ["illustration": "squirrel"], flags: [], states: [], sizeClass: nil), part: "illustration", style: Style(marginBottom: 0, size: 144)),
@@ -1759,7 +1759,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "reactions", style: Style(layout: .row, gap: 4, rowGap: 4, wrap: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "thread", style: Style(background: Colors.wash, borderColor: Colors.separator, borderWidth: 1, baseRadius: 8, paddingX: 12, text: .label)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "failure", style: Style(color: Colors.dangerSubtleFg, gap: 6, text: .caption)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolbar", style: Style(layout: .row, align: .center, background: Colors.bg, borderColor: Colors.border, borderWidth: 1, baseRadius: 8, paddingX: 2, paddingY: 2, gap: 2, shadow: "xs")),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "toolbar", style: Style(layout: .row, align: .center, background: Colors.overlay, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 8, paddingX: 2, paddingY: 2, gap: 2, shadow: "sm")),
                 Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.secondary)),
                 Layer(when: When(options: [:], flags: ["pinned"], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.warningTint, shadow: "xs")),
                 Layer(when: When(options: [:], flags: ["highlighted"], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.primarySubtle)),
@@ -1979,8 +1979,8 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(layout: .column, background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 12, shadow: "lg")),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "listbox", style: Style(layout: .column, paddingX: 4, paddingY: 4, overflow: .scrollY)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "group", style: Style(layout: .column)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 12, paddingY: 8, text: .label, strong: true)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "option", style: Style(layout: .row, align: .center, color: Colors.fg, baseRadius: 8, paddingX: 12, paddingY: 8, gap: 6, text: .body)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "groupTitle", style: Style(color: Colors.mutedFg, paddingX: 12, paddingY: 6, text: .caption, strong: true)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "option", style: Style(layout: .row, align: .center, color: Colors.fg, baseRadius: 8, paddingX: 12, paddingY: 8, gap: 8, text: .body)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionCheck", style: Style(size: 16, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionText", style: Style(layout: .column, grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(truncate: true)),
@@ -1989,7 +1989,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "control", style: Style(paddingX: 11)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", style: Style(paddingY: 5, leading: 24)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "button", style: Style(size: 16)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "groupTitle", style: Style(paddingX: 10, paddingY: 6, text: .caption, leading: 12)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "groupTitle", style: Style(paddingX: 10)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "option", style: Style(paddingX: 10, paddingY: 6, leading: 24)),
                 Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: "control", style: Style(background: Colors.fieldHover)),
                 Layer(when: When(options: ["width": "narrow"], flags: [], states: [], sizeClass: nil), part: "control", style: Style(width: 144)),
@@ -2326,7 +2326,7 @@ public enum HazelTheme {
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .contents)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "bubble", style: Style(background: Colors.inverse, color: Colors.inverseFg, baseRadius: 8, paddingX: 10, paddingY: 4, text: .caption, leading: 20, shadow: "md")),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "bubble", style: Style(background: Colors.inverse, color: Colors.inverseFg, baseRadius: 6, paddingX: 8, paddingY: 4, text: .caption, leading: 16, shadow: "md")),
             ]
         )
 
