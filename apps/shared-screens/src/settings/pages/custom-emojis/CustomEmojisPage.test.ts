@@ -107,6 +107,30 @@ describe("custom emojis settings page", () => {
 		expect(s.get(sheet("emoji")).props?.["open"]).toBeUndefined()
 		expect(s.get(byProp("dialog", "key", "delete-emoji")).props?.["open"]).toBe(true)
 		start("member").expect(tile("Add emoji")).toBeAbsent()
+		// A search of only colons keeps the add tile.
+		start()
+			.fire(byProp("searchField", "placeholder", "Search 1 emoji"), "change", {
+				value: ":",
+				rev: 1,
+				edit: 0,
+			})
+			.expect(tile("Add emoji"))
+			.toExist()
+	})
+
+	test("the phone grid waits for permissions before showing the empty state", () => {
+		const s = Scene.start(CustomEmojisPageNoDeps, { session: session(null), nowMs: NOW }).subscription(
+			`emojis:"${organizationId}"`,
+			CustomEmojisMessage.UpdatedEmojis({ emojis: [] }),
+		)
+		s.expect(
+			byProp(
+				"emptyState",
+				"description",
+				"Admins can add emojis to use in messages across your workspace.",
+			),
+		).toBeAbsent()
+		s.expect(byProp("progress", "style", "spinner")).toExist()
 	})
 
 	test("search keeps the shortcodes holding the text, colons ignored", () => {

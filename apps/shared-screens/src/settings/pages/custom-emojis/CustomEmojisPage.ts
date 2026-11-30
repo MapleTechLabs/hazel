@@ -519,9 +519,12 @@ const emojiList = (h: H, model: CustomEmojisModel, isAdmin: boolean, nowMs: numb
 
 /** The emojis whose shortcode holds the search text. */
 export const matching = (emojis: ReadonlyArray<Emoji>, search: string): ReadonlyArray<Emoji> => {
-	const query = search.trim().toLowerCase().replace(/:/g, "")
+	const query = searchQuery(search)
 	return query === "" ? emojis : emojis.filter((emoji) => emoji.name.includes(query))
 }
+
+/** The search text as a shortcode fragment: lowercase, no colons or edge spaces. */
+export const searchQuery = (search: string) => search.trim().toLowerCase().replace(/:/g, "")
 
 const emojiTile = (h: H, emoji: Emoji) =>
 	h.stack
@@ -554,16 +557,19 @@ const addTile = (h: H) =>
 		)
 
 /** The phone's grid: a search over four columns of tiles, the add tile first for admins. */
-const emojiGrid = (h: H, model: CustomEmojisModel, isAdmin: boolean) => {
+const emojiGrid = (h: H, model: CustomEmojisModel, isAdmin: boolean, isPermissionsLoading: boolean) => {
 	const emojis = model.emojis
-	if (emojis === null) return h.progress.key("loading").style("spinner")
+	if (emojis === null || (emojis.length === 0 && isPermissionsLoading))
+		return h.progress.key("loading").style("spinner")
 	if (emojis.length === 0 && !isAdmin)
 		return h.emptyState
 			.key("empty")
 			.icon("emoji")
 			.title("No custom emojis yet")
 			.description("Admins can add emojis to use in messages across your workspace.")
-	const shown = matching(emojis, model.search.text)
+	// With no emojis the search field is gone, so a search typed before the last delete no longer applies.
+	const query = emojis.length === 0 ? "" : searchQuery(model.search.text)
+	const shown = matching(emojis, query)
 	return h.stack.key("grid-body").children(
 		emojis.length > 0
 			? h.searchField
@@ -578,7 +584,7 @@ const emojiGrid = (h: H, model: CustomEmojisModel, isAdmin: boolean) => {
 			.compact("4")
 			.density("compact")
 			.children(
-				isAdmin && model.search.text.trim() === "" ? addTile(h) : null,
+				isAdmin && query === "" ? addTile(h) : null,
 				...shown.map((emoji) => emojiTile(h, emoji)),
 			),
 		emojis.length === 0
@@ -878,7 +884,7 @@ export const CustomEmojisPageNoDeps = EmojisDef.make({
 			h.stack
 				.key("phone")
 				.compactOnly()
-				.children(emojiGrid(h, model, isAdmin)),
+				.children(emojiGrid(h, model, isAdmin, isPermissionsLoading)),
 			draftSheet(h, model),
 			emojiSheet(h, model, isAdmin, nowMs),
 			Confirm.confirmDialog(h, model.deleteConfirm, {
