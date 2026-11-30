@@ -42,6 +42,9 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 	let text = ""
 	let iconName: string | undefined
 	let iconOnly = false
+	let compactIconOnly = false
+	// Icon alone on a phone only when there is an icon to show; without one the label stays (as iOS).
+	const compactIcon = () => flag(node, "compact-icon-only", compactIconOnly && iconName !== undefined)
 	let loading = false
 	// The `icon` part while loading (the recipe sizes and inks it as the icon), built on first use.
 	let busy: HTMLElement | undefined
@@ -111,6 +114,7 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 			draw()
 		} else if (name === "icon") {
 			iconName = typeof value === "string" ? value : undefined
+			compactIcon()
 			draw()
 		} else if (name === "detail") {
 			detailText = typeof value === "string" ? value : ""
@@ -142,7 +146,8 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 		} else if (name === "regularOnly") {
 			flag(node, "regular-only", value)
 		} else if (name === "compactIconOnly") {
-			flag(node, "compact-icon-only", value)
+			compactIconOnly = value === true
+			compactIcon()
 		} else if (name === "autoFocus") {
 			// Read by the modal it is in when that opens (`overlays/modal.ts`).
 			flag(node, "autofocus", value)

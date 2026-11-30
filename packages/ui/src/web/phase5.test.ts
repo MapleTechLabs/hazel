@@ -158,6 +158,58 @@ describe("item.rowActions", () => {
 		expect(fired).toEqual(['action {"id":"delete"}'])
 		expect(node.hasAttribute("data-swiped")).toBe(false)
 	})
+
+	it("puts the first trailing action at the outer edge, and runs nothing once the row is disabled", () => {
+		const trailingTwo: Plain = [
+			{ id: "archive", label: "Archive", edge: "trailing" },
+			{ id: "delete", label: "Delete", edge: "trailing", destructive: true },
+		]
+		const { node, fired, set } = mount("item", { title: "Maya Chen", rowActions: trailingTwo }, [
+			"action",
+		])
+		node.getBoundingClientRect = () => ({ width: 300, height: 48 }) as DOMRect
+		// Drawn end-aligned: the last child sits at the edge, the one a full swipe runs.
+		expect(part(node, "swipeTrailing").lastElementChild?.textContent).toBe("Archive")
+		const at = (type: string, x: number) =>
+			node.dispatchEvent(
+				new PointerEvent(type, {
+					pointerType: "touch",
+					pointerId: 3,
+					clientX: x,
+					clientY: 20,
+					bubbles: true,
+				}),
+			)
+		at("pointerdown", 280)
+		at("pointermove", 150)
+		at("pointermove", 20)
+		set("disabled", true)
+		at("pointerup", 20)
+		expect(fired).toEqual([])
+	})
+
+	it("puts an open swipe back when its edges' actions change", () => {
+		const { node, set } = mount("item", { title: "Maya Chen", rowActions }, ["action"])
+		node.getBoundingClientRect = () => ({ width: 300, height: 48 }) as DOMRect
+		const at = (type: string, x: number) =>
+			node.dispatchEvent(
+				new PointerEvent(type, {
+					pointerType: "touch",
+					pointerId: 4,
+					clientX: x,
+					clientY: 20,
+					bubbles: true,
+				}),
+			)
+		at("pointerdown", 20)
+		at("pointermove", 75)
+		at("pointermove", 130)
+		at("pointerup", 130)
+		expect(node.hasAttribute("data-swiped")).toBe(true)
+		set("rowActions", [{ id: "delete", label: "Delete", edge: "trailing" }])
+		expect(node.hasAttribute("data-swiped")).toBe(false)
+		expect(node.style.getPropertyValue("--hz-swipe")).toBe("")
+	})
 })
 
 describe("item.rowActions on touch", () => {
@@ -212,6 +264,13 @@ describe("button.compactIconOnly", () => {
 		expect(part(node, "icon")).not.toBeNull()
 		// Named by its content, not an `aria-label` the regular size class would not need.
 		expect(node.hasAttribute("aria-label")).toBe(false)
+	})
+
+	it("keeps its label on a phone when it has no icon to show", () => {
+		const { node, set } = mount("button", { label: "Export", compactIconOnly: true })
+		expect(node.hasAttribute("data-compact-icon-only")).toBe(false)
+		set("icon", "download")
+		expect(node.hasAttribute("data-compact-icon-only")).toBe(true)
 	})
 })
 
@@ -369,6 +428,27 @@ describe("list.refreshable", () => {
 		expect(indicator.style.getPropertyValue("--hz-pull")).toBe("48px")
 		set("refreshing", false)
 		expect(indicator.style.getPropertyValue("--hz-pull")).toBe("0px")
+	})
+
+	it("drops a pull that a second finger joins, or that the list stops allowing", () => {
+		device("phone")
+		const { node, fired, set } = mount("list", { refreshable: true }, ["refresh"])
+		const viewport = part(node, "viewport")
+		const fingers = (type: string, ys: ReadonlyArray<number>) => {
+			const event = new Event(type, { bubbles: true, cancelable: true })
+			Object.defineProperty(event, "touches", { value: ys.map((clientY) => ({ clientY })) })
+			viewport.dispatchEvent(event)
+		}
+		fingers("touchstart", [100])
+		fingers("touchmove", [260])
+		fingers("touchstart", [260, 300])
+		fingers("touchend", [])
+		expect(fired).toEqual([])
+		fingers("touchstart", [100])
+		fingers("touchmove", [260])
+		set("refreshable", false)
+		fingers("touchend", [])
+		expect(fired).toEqual([])
 	})
 
 	it("does nothing with a fine pointer", () => {

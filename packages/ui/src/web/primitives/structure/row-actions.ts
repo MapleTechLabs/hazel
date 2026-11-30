@@ -86,6 +86,10 @@ export const attachRowActions = (options: {
 }): RowActions => {
 	const { document, node } = options
 	let actions: ReadonlyArray<RowAction> = []
+	/** Every way an action runs passes here: a row disabled meanwhile (an open menu, a swipe) runs none. */
+	const run = (id: string) => {
+		if (!options.disabled()) options.run(id)
+	}
 	// The hover buttons: inner controls, so a press on one is not the row's (`host.ts`).
 	const buttons = part(document, "span", "rowActions")
 	buttons.dataset.hzInner = ""
@@ -119,7 +123,7 @@ export const attachRowActions = (options: {
 		host.dataset.hzInner = ""
 		node.append(host)
 		menuHost = host
-		menu = createMenuList(document, host, options.run)
+		menu = createMenuList(document, host, run)
 		menu.setLabel("Actions")
 		return menu
 	}
@@ -145,7 +149,7 @@ export const attachRowActions = (options: {
 		if (action.shortcut !== undefined) made.setAttribute("aria-keyshortcuts", action.shortcut)
 		made.addEventListener("click", (event) => {
 			event.preventDefault()
-			options.run(action.id)
+			run(action.id)
 		})
 		return made
 	}
@@ -200,7 +204,7 @@ export const attachRowActions = (options: {
 		made.addEventListener("click", (event) => {
 			event.preventDefault()
 			close()
-			options.run(action.id)
+			run(action.id)
 		})
 		return made
 	}
@@ -251,7 +255,7 @@ export const attachRowActions = (options: {
 		const first = shown[0]
 		if (Math.abs(offset) > width * FULL_SWIPE && first !== undefined) {
 			close()
-			options.run(first.id)
+			run(first.id)
 		} else if (Math.abs(offset) > (shown.length * SWIPE_ACTION) / 2) {
 			open = true
 			flag(node, "swiped", true)
@@ -267,10 +271,20 @@ export const attachRowActions = (options: {
 	const touch = document.defaultView?.matchMedia?.("(hover: none)")
 	const atRest = (action: RowAction) =>
 		action.primary === true && (action.edge === undefined || touch?.matches !== true)
+	/** The edges' actions as last drawn: a change under an open or moving swipe resets it. */
+	let drawnEdges = ""
 	const draw = () => {
 		buttons.replaceChildren(...actions.filter(atRest).map(button))
+		const edges = JSON.stringify([edge("leading"), edge("trailing")])
+		if (edges !== drawnEdges && (open || offset !== 0 || gesture !== undefined)) {
+			gesture = undefined
+			flag(node, "swiping", false)
+			close()
+		}
+		drawnEdges = edges
 		leading.replaceChildren(...edge("leading").map(swipeButton))
-		trailing.replaceChildren(...edge("trailing").map(swipeButton))
+		// The first trailing action sits at the outer edge, as the one a full swipe runs.
+		trailing.replaceChildren(...edge("trailing").map(swipeButton).reverse())
 		const swipe = leading.childElementCount > 0 || trailing.childElementCount > 0
 		flag(node, "swipe", swipe)
 		if (buttons.childElementCount > 0) {

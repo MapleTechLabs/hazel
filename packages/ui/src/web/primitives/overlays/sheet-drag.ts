@@ -31,6 +31,8 @@ export const attachSheetDrag = (options: {
 	const { panel, handle } = options
 	let start: { readonly y: number; readonly at: number; readonly id: number } | undefined
 	let last = { y: 0, at: 0 }
+	/** The latest movement's speed (px/ms), kept until release: a flick's end can repeat its last point. */
+	let speed = 0
 	let dy = 0
 	const set = (value: number) => {
 		dy = value
@@ -43,6 +45,7 @@ export const attachSheetDrag = (options: {
 		if (event.target instanceof Element && event.target.closest("button, a, input") !== null) return
 		start = { y: event.clientY, at: event.timeStamp, id: event.pointerId }
 		last = { y: event.clientY, at: event.timeStamp }
+		speed = 0
 		panel.dataset.dragging = ""
 		handle.setPointerCapture?.(event.pointerId)
 	}
@@ -52,12 +55,16 @@ export const attachSheetDrag = (options: {
 		const up = options.upTo?.() ?? 0
 		// Down follows the finger; up is held to `upTo`, with a little give past it.
 		set(raw >= 0 ? raw : Math.max(raw, -up) + Math.min(0, raw + up) / 4)
+		const step = event.timeStamp - last.at
+		if (event.clientY !== last.y && step > 0) speed = (event.clientY - last.y) / step
 		last = { y: event.clientY, at: event.timeStamp }
 	}
 	const up = (event: PointerEvent) => {
 		if (start === undefined || event.pointerId !== start.id) return
-		const elapsed = Math.max(1, event.timeStamp - last.at)
-		const velocity = elapsed > 100 ? 0 : (event.clientY - last.y) / elapsed
+		const elapsed = event.timeStamp - last.at
+		const fresh = event.clientY === last.y ? speed : (event.clientY - last.y) / Math.max(1, elapsed)
+		// A finger that stopped before letting go threw nothing.
+		const velocity = elapsed > 100 ? 0 : fresh
 		const travel = dy
 		start = undefined
 		delete panel.dataset.dragging

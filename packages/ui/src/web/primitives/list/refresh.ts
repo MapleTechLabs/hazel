@@ -70,13 +70,22 @@ export const attachRefresh = (options: {
 		else indicator.removeAttribute("aria-busy")
 		if (!pulling) show(refreshing ? HOLD : 0)
 	}
+	/** Drops a pull in progress: its release raises nothing. */
+	const cancel = () => {
+		startY = undefined
+		if (!pulling) return
+		pulling = false
+		indicator.toggleAttribute("data-pulling", false)
+		show(0)
+	}
 
 	viewport.addEventListener(
 		"touchstart",
 		(event) => {
 			const touch = event.touches[0]
-			if (!enabled || refreshing || !coarse() || event.touches.length !== 1 || touch === undefined)
-				return
+			// A second finger (a pinch) ends the pull.
+			if (event.touches.length !== 1) return cancel()
+			if (!enabled || refreshing || !coarse() || touch === undefined) return
 			startY = viewport.scrollTop <= 0 ? touch.clientY : undefined
 		},
 		{ passive: true },
@@ -85,6 +94,7 @@ export const attachRefresh = (options: {
 		"touchmove",
 		(event) => {
 			const touch = event.touches[0]
+			if (event.touches.length !== 1) return cancel()
 			if (startY === undefined || touch === undefined) return
 			const dy = touch.clientY - startY
 			if (!pulling && (dy <= 0 || viewport.scrollTop > 0)) {
@@ -105,7 +115,7 @@ export const attachRefresh = (options: {
 		if (!pulling) return
 		pulling = false
 		indicator.toggleAttribute("data-pulling", false)
-		if (event.type === "touchend" && pull >= THRESHOLD) {
+		if (event.type === "touchend" && pull >= THRESHOLD && enabled && !refreshing) {
 			show(HOLD)
 			options.onRefresh()
 			if (unanswered !== undefined) clearTimeout(unanswered)
@@ -121,10 +131,12 @@ export const attachRefresh = (options: {
 	return {
 		setEnabled: (on) => {
 			enabled = on
+			if (!on) cancel()
 			settle()
 		},
 		setRefreshing: (on) => {
 			refreshing = on
+			if (on) cancel()
 			if (unanswered !== undefined) clearTimeout(unanswered)
 			unanswered = undefined
 			settle()

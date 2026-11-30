@@ -119,7 +119,7 @@ private struct RowSwipe: ViewModifier {
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
                 .gesture(SwipePan(
                     allows: { dx in rest != 0 || (dx > 0 ? !leading.isEmpty : !trailing.isEmpty) },
-                    changed: changed, ended: ended))
+                    changed: changed, ended: ended, cancelled: { settle(rest) }))
         }
     }
 
@@ -214,6 +214,8 @@ private struct SwipePan: UIGestureRecognizerRepresentable {
     let allows: (CGFloat) -> Bool
     let changed: (CGFloat) -> Void
     let ended: (_ dx: CGFloat, _ velocity: CGFloat) -> Void
+    /// The system took the touch: the row goes back to where it rested and runs nothing.
+    let cancelled: () -> Void
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var allows: (CGFloat) -> Bool = { _ in false }
@@ -244,7 +246,7 @@ private struct SwipePan: UIGestureRecognizerRepresentable {
         switch recognizer.state {
         case .changed: changed(dx)
         case .ended: ended(dx, recognizer.velocity(in: recognizer.view).x)
-        case .cancelled, .failed: ended(0, 0)
+        case .cancelled, .failed: cancelled()
         default: break
         }
     }

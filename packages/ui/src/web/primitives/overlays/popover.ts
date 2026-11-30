@@ -352,6 +352,9 @@ export const primitive = definePrimitive("popover", ({ document, tag, outer }) =
 	node.addEventListener("click", (event) => {
 		if (!hover || !wanted || !sheeted() || overlay.isShown()) return
 		if (!(event.target instanceof Node) || anchorSlot()?.contains(event.target) !== true) return
+		// The sheet takes focus; on close it goes back to what was pressed.
+		const active = document.activeElement
+		opener = active === null || active === document.body ? anchorControl() : active
 		hovered = true
 		sync()
 	})

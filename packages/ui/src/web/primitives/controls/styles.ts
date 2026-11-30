@@ -187,9 +187,9 @@ const css = `
    Inside a field's box it sits under the box's own content (\`z-index: -1\` in the isolated box), so it
    takes only the room around the button, never a press on the input, and it stays inside the box. */
 @media (pointer: coarse) {
-	[data-hz=button]:is([data-variant=chip], [data-icon-only]:is([data-size=xsmall], [data-size=small])),
+	[data-hz=button]:is([data-variant=chip], :is([data-icon-only], [data-compact-icon-only]):is([data-size=xsmall], [data-size=small])),
 	[data-hz=select][data-searchable] [data-hz-part=button] { position: relative; }
-	[data-hz=button]:is([data-variant=chip], [data-icon-only]:is([data-size=xsmall], [data-size=small]))::after,
+	[data-hz=button]:is([data-variant=chip], :is([data-icon-only], [data-compact-icon-only]):is([data-size=xsmall], [data-size=small]))::after,
 	[data-hz=textField] :is([data-hz-part=reveal], [data-hz-part=copy])::after,
 	[data-hz=select][data-searchable] [data-hz-part=button]::after {
 		content: ""; position: absolute; top: 50%; left: 50%; translate: -50% -50%;

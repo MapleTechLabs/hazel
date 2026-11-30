@@ -432,6 +432,11 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 			place()
 		},
 		events: undefined,
+		// A removed screen lets go of its large title's observer (it would keep the screen alive).
+		dispose: () => {
+			largeWatch?.disconnect()
+			largeWatch = undefined
+		},
 	}
 	return primitive
 })
