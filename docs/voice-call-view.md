@@ -117,6 +117,9 @@ Mic, deafen, camera, share screen, call settings, leave: one centred row, 44pt o
   sharing is blocked" and where to allow it. How fast the refusal came is not read: a person can
   close a picker at once, and "blocked" said of a cancel is worse than silence about a block. So a
   browser that reports a system block in a cancel's own words (Firefox and Safari do) is silent.
+- A camera or a screen is captured by the call and then published (`capture.ts`), so one the
+  browser hands over after the call was left (a prompt answered late) is stopped at once, not left
+  on until the SDK gives up publishing it.
 - The camera and a share wait on the browser (a prompt, a picker left open) in lanes of their own
   (`control-lanes.ts`): a mute or a push-to-talk key let go never waits behind them.
 - The call's settings (the gear) list the cameras under the speaker. A camera that is on moves to

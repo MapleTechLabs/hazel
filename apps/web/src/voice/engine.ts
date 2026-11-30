@@ -35,9 +35,10 @@ import {
 	runsNoiseFilters,
 } from "./devices"
 import { makeCamera } from "./camera"
+import { CallLeft, publishCaptured } from "./capture"
 import { runControls } from "./control-lanes"
 import { gateConfigOf } from "./gate"
-import { keepVideo } from "./media"
+import { makeVideoKeep } from "./media"
 import type { InputStage, NoiseFilterKind } from "./input-stage"
 import {
 	filterNameOf,
@@ -167,6 +168,8 @@ const joinRoom = async (
 	const {
 		ConnectionState,
 		createLocalAudioTrack,
+		createLocalScreenTracks,
+		createLocalVideoTrack,
 		LocalAudioTrack,
 		LocalVideoTrack,
 		RemoteAudioTrack,
@@ -202,27 +205,17 @@ const joinRoom = async (
 	// THE PICTURES
 
 	type Video = InstanceType<typeof LocalVideoTrack> | InstanceType<typeof RemoteVideoTrack>
-	/** Each video track playing in this call, kept for the tiles (`media.ts`) under its id. */
-	const videos = new Map<Video, { readonly id: string; readonly release: () => void }>()
 	const isVideo = (track: unknown): track is Video =>
 		track instanceof LocalVideoTrack || track instanceof RemoteVideoTrack
-	const videoId = (track: Video): string => {
-		const known = videos.get(track)
-		if (known !== undefined) return known.id
-		// LiveKit attaches the element itself: it sends a picture, at the size it is drawn, only to
-		// elements it knows of (adaptive stream).
-		const kept = keepVideo({
-			attach: (element) => void track.attach(element),
-			detach: (element) => void track.detach(element),
-		})
-		videos.set(track, kept)
-		return kept.id
-	}
-	const dropVideo = (track: unknown) => {
-		if (!isVideo(track)) return
-		videos.get(track)?.release()
-		videos.delete(track)
-	}
+	/**
+	 * Each video track playing in this call, kept for the tiles under its id (`media.ts`). LiveKit
+	 * attaches the element itself: it sends a picture, at the size it is drawn, only to elements it
+	 * knows of (adaptive stream).
+	 */
+	const videos = makeVideoKeep<Video>((track) => ({
+		attach: (element) => void track.attach(element),
+		detach: (element) => void track.detach(element),
+	}))
 	type Participant = (typeof room)["localParticipant"] | ReturnType<typeof remotes>[number]
 	const remotes = () => Array.from(room.remoteParticipants.values())
 	/** A participant's camera or shared screen as it plays now; null when off, or not here yet. */
@@ -232,7 +225,7 @@ const joinRoom = async (
 	): string | null => {
 		const publication = participant.getTrackPublication(source)
 		const track = publication?.track
-		return publication === undefined || publication.isMuted || !isVideo(track) ? null : videoId(track)
+		return publication === undefined || publication.isMuted || !isVideo(track) ? null : videos.idOf(track)
 	}
 
 	const peers = (): ReadonlyArray<VoicePeer> =>
@@ -302,9 +295,11 @@ const joinRoom = async (
 	})
 		.on(RoomEvent.AudioPlaybackStatusChanged, watchPlayback)
 		.on(RoomEvent.TrackUnsubscribed, (track) => {
-			// A picture's elements are its tiles', which go with the people's next state.
+			// A picture's elements are its tiles', which go with the people's next state. Ended, not
+			// only dropped: LiveKit says so while the publication still names the track (it is taken
+			// off after this event), and the people read now must not carry it, or keep it again.
 			if (isVideo(track)) {
-				dropVideo(track)
+				videos.end(track)
 				return changed()
 			}
 			// The SDK may have let go of the element already (an unpublished track, a stopped share's
@@ -332,9 +327,12 @@ const joinRoom = async (
 		.on(RoomEvent.LocalTrackPublished, changed)
 		// The camera going, or a share stopped here or from the browser's own "Stop sharing".
 		.on(RoomEvent.LocalTrackUnpublished, (publication) => {
-			dropVideo(publication.track)
+			// Dropped, not ended: a reconnect publishes the same track again.
+			if (isVideo(publication.track)) videos.drop(publication.track)
 			changed()
 		})
+		// A remote camera or share taken down: its publication is gone from the participant now.
+		.on(RoomEvent.TrackUnpublished, changed)
 		.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
 			if (topic !== STATE_TOPIC || participant === undefined) return
 			const state = decodePeerState(new TextDecoder().decode(payload))
@@ -572,8 +570,10 @@ const joinRoom = async (
 			for (const publication of room.localParticipant.trackPublications.values())
 				publication.track?.stop()
 			opening?.stop()
+			// A camera or a screen the browser handed over and the room has not taken yet.
+			for (const track of capturing) track.stop()
+			capturing.clear()
 			stage = null
-			for (const kept of videos.values()) kept.release()
 			videos.clear()
 			for (const element of players) element.remove()
 			players.clear()
@@ -599,6 +599,18 @@ const joinRoom = async (
 		if (kind === "audioinput") micDeviceId = isSet ? deviceId : null
 	}
 
+	/** A camera or a screen captured and not published yet, for a call left in between. */
+	const capturing = new Set<{ readonly stop: () => void }>()
+	/**
+	 * After anything that may have started a capture: a call that was left meanwhile keeps none of
+	 * it (a camera unmuted as the user hung up).
+	 */
+	const stopIfLeft = () => {
+		if (!isLeft) return
+		for (const publication of room.localParticipant.trackPublications.values()) publication.track?.stop()
+		throw new CallLeft()
+	}
+
 	/** Which camera the call's camera is (`camera.ts`), on LiveKit's publication of it. */
 	const camera = makeCamera(
 		{
@@ -609,10 +621,26 @@ const joinRoom = async (
 					: undefined
 			},
 			setEnabled: async (enabled, deviceId) => {
-				await room.localParticipant.setCameraEnabled(
-					enabled,
-					deviceId === null ? undefined : { deviceId: { exact: deviceId } },
-				)
+				const published = room.localParticipant.getTrackPublication(Track.Source.Camera)
+				// Off, or on again: the publication is muted and unmuted where it is.
+				if (!enabled || published !== undefined) {
+					await room.localParticipant.setCameraEnabled(enabled)
+					return stopIfLeft()
+				}
+				// Its first capture is this call's to make, not the SDK's: the prompt may be answered
+				// after the call was left, and the camera must then not stay on (`capture.ts`).
+				await publishCaptured({
+					acquire: async () => [
+						await createLocalVideoTrack(
+							deviceId === null ? undefined : { deviceId: { exact: deviceId } },
+						),
+					],
+					publish: async (track) => {
+						await room.localParticipant.publishTrack(track, { source: Track.Source.Camera })
+					},
+					isLeft: () => isLeft,
+					pending: capturing,
+				})
 			},
 			firstCamera: async () =>
 				(await navigator.mediaDevices.enumerateDevices()).find(
@@ -698,7 +726,20 @@ const joinRoom = async (
 			// With its sound where the browser offers that (Chromium: a tab's, a ticked box in its
 			// picker; Windows: the system's). It is one more audio track of this participant's, so
 			// the others hear it at the volume they gave this person, and not at all while deafened.
-			await room.localParticipant.setScreenShareEnabled(enabled, { audio: true })
+			const isSharing =
+				room.localParticipant.getTrackPublication(Track.Source.ScreenShare) !== undefined
+			if (!enabled) await room.localParticipant.setScreenShareEnabled(false)
+			// Captured here, not by the SDK, as the camera is: a picker answered after the call was
+			// left shares nothing (`capture.ts`). Each track says what it is (the screen, its sound).
+			else if (!isSharing)
+				await publishCaptured({
+					acquire: () => createLocalScreenTracks({ audio: true }),
+					publish: async (track) => {
+						await room.localParticipant.publishTrack(track)
+					},
+					isLeft: () => isLeft,
+					pending: capturing,
+				})
 			changed()
 		},
 		statsEntries: async () => {
@@ -875,6 +916,8 @@ const session = (
 					try {
 						await run()
 					} catch (cause) {
+						// The call was left while the browser asked: nothing failed.
+						if (cause instanceof CallLeft) return
 						const name = cause instanceof Error ? cause.name : ""
 						const reason =
 							media === "screen"
@@ -898,7 +941,9 @@ const session = (
 					SetSampling: ({ enabled }) => setSampling(enabled),
 					SetInputDevice: ({ deviceId }) => quietly(() => call.setInput(deviceId)),
 					SetOutputDevice: ({ deviceId }) => quietly(() => call.setOutput(deviceId)),
-					SetCameraDevice: ({ deviceId }) => quietly(() => call.setCameraDevice(deviceId)),
+					// Said when it fails: a camera that was on and could not be moved anywhere is off now.
+					SetCameraDevice: ({ deviceId }) =>
+						setMedia("camera", () => call.setCameraDevice(deviceId)),
 					// Not waited for: a filter's model takes a moment, and the key must not wait on it.
 					SetNoise: ({ mode, retry }) =>
 						Effect.sync(() => void call.setNoise(mode, retry).catch(() => undefined)),

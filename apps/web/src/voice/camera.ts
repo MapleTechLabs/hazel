@@ -14,7 +14,7 @@ import { mediaFailureOf } from "./protocol"
 
 /** The published camera's track: on, or muted (off, its publication kept). */
 export interface CameraTrack {
-	/** Capture from `deviceId` exactly; false when the browser did not move to it. */
+	/** Capture from `deviceId` exactly; false, or a rejection, when the browser did not move to it. */
 	readonly setDevice: (deviceId: string) => Promise<boolean>
 }
 
@@ -34,14 +34,30 @@ export interface Camera {
 	readonly setDevice: (deviceId: string | null) => Promise<void>
 }
 
+/** The camera could not be moved to any camera, and was turned off: a live camera with no picture helps nobody. */
+export class CameraLost extends Error {
+	override readonly name = "NotReadableError"
+}
+
 export const makeCamera = (port: CameraPort, initial: string | null): Camera => {
 	let chosen = initial
-	/** The publication's track on `deviceId` (null: the system's); a camera never on has none yet. */
+	const moved = (track: CameraTrack, deviceId: string) => track.setDevice(deviceId).catch(() => false)
+	/**
+	 * The publication's track on `deviceId` (null: the system's); a camera never on has none yet.
+	 * A track that is on stops capturing before it opens the new device, so a device that will not
+	 * open leaves it with no picture at all. It then gets the system's camera; and if that will not
+	 * open either the camera is turned off and the failure is the caller's to say.
+	 */
 	const point = async (deviceId: string | null) => {
 		const track = port.track()
 		if (track === undefined) return
-		const target = deviceId ?? (await port.firstCamera())
-		if (target !== null) await track.setDevice(target).catch(() => false)
+		const first = await port.firstCamera()
+		const target = deviceId ?? first
+		if (target === null || (await moved(track, target))) return
+		chosen = null
+		if (first !== null && first !== target && (await moved(track, first))) return
+		await port.setEnabled(false, null).catch(() => undefined)
+		throw new CameraLost("The camera could not be opened on any device.")
 	}
 	return {
 		setDevice: async (deviceId) => {

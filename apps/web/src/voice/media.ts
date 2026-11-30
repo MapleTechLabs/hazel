@@ -48,3 +48,40 @@ export const streamSource = (stream: MediaStream): VideoSource => ({
 		if (element.srcObject === stream) element.srcObject = null
 	},
 })
+
+/**
+ * A session's own video tracks in the keep above: each kept under one id while it plays. `drop`
+ * lets a track go that may play again (a local track republished after a reconnect); `end` lets go
+ * of one for good, and it is then never kept again. That matters because an SDK can say a track
+ * is over while its publication still names it (LiveKit's `TrackUnsubscribed`): asked for its id
+ * in that moment, an ended track has none, and nothing of it is kept a second time.
+ */
+export const makeVideoKeep = <Track extends object>(sourceOf: (track: Track) => VideoSource) => {
+	const kept = new Map<Track, { readonly id: string; readonly release: () => void }>()
+	const ended = new WeakSet<Track>()
+	const drop = (track: Track) => {
+		kept.get(track)?.release()
+		kept.delete(track)
+	}
+	return {
+		/** The id `track` plays under, keeping it if it is not kept yet; null once it has ended. */
+		idOf: (track: Track): string | null => {
+			if (ended.has(track)) return null
+			const known = kept.get(track)
+			if (known !== undefined) return known.id
+			const next = keepVideo(sourceOf(track))
+			kept.set(track, next)
+			return next.id
+		},
+		drop,
+		end: (track: Track) => {
+			ended.add(track)
+			drop(track)
+		},
+		/** The session is over: everything it kept goes. */
+		clear: () => {
+			for (const each of kept.values()) each.release()
+			kept.clear()
+		},
+	}
+}

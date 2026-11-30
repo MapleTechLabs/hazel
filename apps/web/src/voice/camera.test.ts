@@ -28,8 +28,11 @@ const fakeCamera = (plugged: ReadonlyArray<string>) => {
 				: {
 						setDevice: async (deviceId) => {
 							state.published = deviceId
-							// A track that is on restarts on it; a muted one waits for its unmute.
-							if (state.isOn) state.capturing = open(deviceId)
+							// A muted track waits for its unmute. One that is on restarts: it stops
+							// what it captures first, so a device that will not open leaves nothing.
+							if (!state.isOn) return true
+							state.capturing = null
+							state.capturing = open(deviceId)
 							return true
 						},
 					},
@@ -94,6 +97,65 @@ describe("the camera's device", () => {
 		await camera.setEnabled(true)
 		await camera.setEnabled(false)
 		state.plugged = ["a"]
+		await camera.setEnabled(true)
+		expect(state.capturing).toBe("a")
+	})
+
+	test("a camera that is on, moved to one that will not open, gets the system's and says nothing", async () => {
+		const { state, port } = fakeCamera(["a", "b"])
+		const camera = makeCamera(port, "b")
+		await camera.setEnabled(true)
+		expect(state.capturing).toBe("b")
+		// Listed a moment ago, unplugged since: the switch stops B and cannot open the pick.
+		await camera.setDevice("gone")
+		expect(state.capturing).toBe("a")
+		expect(state.isOn).toBe(true)
+		// The pick is given up: off and on again is the system's too.
+		await camera.setEnabled(false)
+		await camera.setEnabled(true)
+		expect(state.capturing).toBe("a")
+	})
+
+	test("a live switch the browser answers with another device is a failed one", async () => {
+		const { state, port } = fakeCamera(["a", "b"])
+		const stubborn: CameraPort = {
+			...port,
+			track: () => {
+				const track = port.track()
+				return track === undefined
+					? undefined
+					: {
+							setDevice: async (deviceId) =>
+								deviceId === "b" ? false : track.setDevice(deviceId),
+						}
+			},
+		}
+		const camera = makeCamera(stubborn, "a")
+		await camera.setEnabled(true)
+		await camera.setDevice("b")
+		expect(state.capturing).toBe("a")
+	})
+
+	test("moved to one that will not open with no other to fall back to: turned off, and said", async () => {
+		const { state, port } = fakeCamera(["a"])
+		const camera = makeCamera(port, null)
+		await camera.setEnabled(true)
+		// Its one camera is taken away mid-call, and a pick lands on nothing.
+		state.plugged = []
+		await expect(camera.setDevice("gone")).rejects.toMatchObject({ name: "NotReadableError" })
+		// Not left on with no picture: the others see the camera off.
+		expect(state.isOn).toBe(false)
+		expect(state.capturing).toBeNull()
+	})
+
+	test("a pick made while the camera is off is never a failure: nothing is opened for it", async () => {
+		const { state, port } = fakeCamera(["a", "b"])
+		const camera = makeCamera(port, "a")
+		await camera.setEnabled(true)
+		await camera.setEnabled(false)
+		await camera.setDevice("gone")
+		expect(state.capturing).toBeNull()
+		// It is found gone when the camera is turned on, and the system's opens.
 		await camera.setEnabled(true)
 		expect(state.capturing).toBe("a")
 	})
