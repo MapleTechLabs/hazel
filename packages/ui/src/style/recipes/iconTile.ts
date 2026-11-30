@@ -7,6 +7,7 @@ import type { IconTileSize, IconTileTone } from "../schema.ts"
  * tone's readable `*-fg` role, not its fill (`primary` and `danger` are under 4:1 on the tint in dark).
  * Phase 4: `mark` and the smaller sizes are customers' `sourceMark` (`rounded-lg bg-secondary`, `xsmall`
  * `rounded-md`), whose `image` (`rounded-sm object-contain`) takes the glyph's place at 24, 20 and 16pt.
+ * `fill` is a grid cell's square (a custom emoji, or the grid's add tile), pressable with `press`.
  */
 export const iconTile = defineRecipe<
 	{ readonly tone: IconTileTone; readonly size: IconTileSize },
@@ -20,7 +21,6 @@ export const iconTile = defineRecipe<
 			layout: "row",
 			align: "center",
 			justify: "center",
-			size: "10",
 			radius: "lg",
 			borderWidth: "hairline",
 			shrink: false,
@@ -62,9 +62,11 @@ export const iconTile = defineRecipe<
 		size: {
 			default: "regular",
 			values: {
-				regular: {},
+				regular: { root: { size: "10" } },
 				small: { root: { size: "8" } },
 				xsmall: { root: { size: "6", radius: "md" }, parts: { icon: { size: "4" } } },
+				// Square by the renderer (`aspect-ratio: 1`); the cell gives the width.
+				fill: { root: { fill: true, radius: "xl" }, parts: { icon: { size: "10" } } },
 			},
 		},
 	},

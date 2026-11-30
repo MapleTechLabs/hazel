@@ -4,7 +4,7 @@ import type { GridColumns, GridCompactColumns, StackDensity } from "../schema.ts
 /**
  * `hz:grid` (phase 4): children in equal columns, the kit's card grids (`grid gap-4 md:grid-cols-2`,
  * KPI rows `grid-cols-3 gap-3`). Its gap is its `density`, as a stack's. The column tracks (one column
- * on compact, or two with `compact`; `columns` from regular, `auto` as many 16rem tracks as fit) are
+ * on compact, or two or four with `compact`; `columns` from regular, `auto` as many 16rem tracks as fit) are
  * the web renderer's.
  */
 export const grid = defineRecipe<
@@ -20,7 +20,7 @@ export const grid = defineRecipe<
 			default: "auto",
 			values: { auto: {}, "2": {}, "3": {}, "4": {}, aside: {} },
 		},
-		compact: { default: "1", values: { "1": {}, "2": {} } },
+		compact: { default: "1", values: { "1": {}, "2": {}, "4": {} } },
 		density: {
 			default: "regular",
 			values: {

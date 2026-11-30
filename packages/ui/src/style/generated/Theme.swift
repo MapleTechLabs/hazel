@@ -1547,7 +1547,7 @@ public enum HazelTheme {
             defaults: ["tone": "neutral", "size": "regular"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, justify: .center, borderWidth: 1, baseRadius: 8, size: 40, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, justify: .center, borderWidth: 1, baseRadius: 8, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(baseRadius: 4, size: 20)),
                 Layer(when: When(options: ["tone": "neutral"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.mutedFg, borderColor: Colors.border)),
                 Layer(when: When(options: ["tone": "accent"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.primaryWash, color: Colors.accentFg, borderColor: Colors.primaryTint)),
@@ -1555,9 +1555,12 @@ public enum HazelTheme {
                 Layer(when: When(options: ["tone": "warning"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.warningSubtle, color: Colors.warningSubtleFg, borderColor: Colors.warningEdge)),
                 Layer(when: When(options: ["tone": "success"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.successSubtle, color: Colors.successSubtleFg, borderColor: Colors.successEdge)),
                 Layer(when: When(options: ["tone": "mark"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.mutedFg, borderWidth: 0)),
+                Layer(when: When(options: ["size": "regular"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(size: 40)),
                 Layer(when: When(options: ["size": "small"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(size: 32)),
                 Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 6, size: 24)),
                 Layer(when: When(options: ["size": "xsmall"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 16)),
+                Layer(when: When(options: ["size": "fill"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 12, fill: true)),
+                Layer(when: When(options: ["size": "fill"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(size: 40)),
             ]
         )
 

@@ -269,8 +269,11 @@ export type AvatarStackLayout = (typeof avatarStackLayouts)[number]
 export const iconTileTones = ["neutral", "accent", "success", "warning", "danger", "mark"] as const
 export type IconTileTone = (typeof iconTileTones)[number]
 
-/** The kit's `md` (40pt); `small` and `xsmall` are `sourceMark`'s 32 and 24pt tiles. */
-export const iconTileSizes = ["regular", "small", "xsmall"] as const
+/**
+ * The kit's `md` (40pt); `small` and `xsmall` are `sourceMark`'s 32 and 24pt tiles; `fill` a square
+ * as wide as its cell (a grid of custom emojis), its picture or glyph 40pt.
+ */
+export const iconTileSizes = ["regular", "small", "xsmall", "fill"] as const
 export type IconTileSize = (typeof iconTileSizes)[number]
 
 /**
@@ -343,7 +346,7 @@ export const gridColumns = ["auto", "2", "3", "4", "aside"] as const
 export type GridColumns = (typeof gridColumns)[number]
 
 /** A grid's columns on the compact size class, where `columns` does not apply. */
-export const gridCompactColumns = ["1", "2"] as const
+export const gridCompactColumns = ["1", "2", "4"] as const
 export type GridCompactColumns = (typeof gridCompactColumns)[number]
 
 /** `cards` is the kit's choice box; `segmented` the segmented control; `swatches` a colour picker. */

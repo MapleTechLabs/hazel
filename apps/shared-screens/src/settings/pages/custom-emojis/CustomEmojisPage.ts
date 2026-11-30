@@ -2,8 +2,10 @@
 // @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/settings/custom-emojis` (the deleted `web/src/page/settings/custom-emojis`): the
- * workspace's custom emojis. Owners and admins upload one (drop or pick an image, name it, save) and
- * delete them; a name a deleted emoji held offers to restore it with the new image.
+ * workspace's custom emojis. Owners and admins upload one (drop or pick an image, name it in the
+ * New emoji sheet, save) and delete them; a name a deleted emoji held offers to restore it with the
+ * new image. A wide screen lists them in the settings card's table; a phone in a searchable grid of
+ * tiles, the add tile first, each opening a sheet with its details and Delete.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { CustomEmojiId, OrganizationId, UserId } from "@hazel/schema"
@@ -65,6 +67,9 @@ export const CustomEmojisMessage = UiSchema.TaggedEnum({
 	HeldFile: { file: Schema.NullOr(HeldFile) },
 	RejectedFile: { reason: CreateFailure },
 	ChangedName: { payload: TextField.ChangePayload },
+	ChangedSearch: { payload: TextField.ChangePayload },
+	PressedEmoji: { id: CustomEmojiId },
+	DismissedEmoji: {},
 	PressedCancelUpload: {},
 	ReleasedFile: {},
 	PressedSave: {},
@@ -90,6 +95,10 @@ export const CustomEmojisModel = Schema.Struct({
 	/** `null` while the live query loads (the table's skeleton rows). */
 	emojis: Schema.NullOr(Schema.Array(Emoji)),
 	draft: Schema.NullOr(Draft),
+	/** The phone grid's filter, by shortcode. */
+	search: TextField.State,
+	/** The emoji whose details sheet is open (the phone grid). */
+	selected: Schema.NullOr(CustomEmojiId),
 	/** The draft's upload and create are running. */
 	isCreating: Schema.Boolean,
 	deleteConfirm: Confirm.ConfirmState(DeleteTarget),
@@ -375,6 +384,7 @@ const EmojisDef = Hazel.component({
 	restore: (model) => ({
 		...model,
 		draft: null,
+		selected: null,
 		isCreating: false,
 		deleteConfirm: model.deleteConfirm._tag === "Running" ? Confirm.closed : model.deleteConfirm,
 		restoreConfirm: Confirm.closed,
@@ -383,61 +393,72 @@ const EmojisDef = Hazel.component({
 
 type H = Parameters<Parameters<typeof EmojisDef.make>[0]["view"]>[0]
 
-const draftForm = (h: H, model: CustomEmojisModel, draft: Draft) => {
+/** The New emoji sheet: the held image, its name, and Save; open while a file is held. */
+const draftSheet = (h: H, model: CustomEmojisModel) => {
+	const draft = model.draft
 	const busy = isBusy(model)
-	const error = nameError(draft.name.text)
-	return h.frame.key("draft").children(
-		h.stack
-			.axis("horizontal")
-			.align("start")
-			.density("regular")
-			.wrap()
-			.children(
-				// HAZEL-GAP(p4-image-tile): today's preview sits in a 96px `bg-secondary` rounded tile, `object-contain`.
-				h.image.key("preview").src(draft.previewUrl).alt("Emoji preview").width(96).height(96),
-				h.stack
-					.key("fields")
-					.density("cozy")
-					.children(
-						// HAZEL-GAP(p4-field-counter): today's field shows `n/64` at the end of its description line.
-						h.textField
-							.key("name")
-							.label("Name")
-							.placeholder("emoji_name")
-							.prefix(":")
-							.suffix(":")
-							.value(draft.name)
-							.disabled(busy)
-							.error(draft.name.text === "" ? undefined : (error ?? undefined))
-							.description(
-								error === null || draft.name.text === ""
-									? "Lowercase letters, numbers, hyphens, and underscores"
-									: undefined,
-							)
-							.on("change", (payload) => CustomEmojisMessage.ChangedName({ payload })),
-						h.stack
-							.axis("horizontal")
-							.align("center")
-							.density("compact")
-							.children(
-								h.spacer,
+	const error = draft === null ? null : nameError(draft.name.text)
+	return h.sheet
+		.key("draft")
+		.open(draft !== null)
+		.title("New emoji")
+		.persistent(busy)
+		.on("dismiss", CustomEmojisMessage.PressedCancelUpload())
+		.children(
+			draft === null
+				? null
+				: h.stack
+						.key("draft-form")
+						.density("regular")
+						.children(
+							h.stack.key("preview").align("center").density("compact").children(
+								// HAZEL-GAP(p4-image-tile): today's preview sits in a 96px `bg-secondary` rounded tile, `object-contain`.
+								h.image.src(draft.previewUrl).alt("Emoji preview").width(96).height(96),
 								h.button
-									.key("cancel")
-									.label("Cancel")
-									.variant("secondary")
+									.key("replace")
+									.label("Choose another image")
+									.variant("ghost")
 									.size("small")
 									.disabled(busy)
-									.on("press", CustomEmojisMessage.PressedCancelUpload()),
-								h.button
-									.key("save")
-									.label(busy ? "Saving..." : "Save emoji")
-									.size("small")
-									.disabled(busy || error !== null)
-									.on("press", CustomEmojisMessage.PressedSave()),
+									.on("press", CustomEmojisMessage.PressedBrowse()),
 							),
-					),
-			),
-	)
+							// HAZEL-GAP(p4-field-counter): today's field shows `n/64` at the end of its description line.
+							h.textField
+								.key("name")
+								.label("Name")
+								.placeholder("emoji_name")
+								.prefix(":")
+								.suffix(":")
+								.value(draft.name)
+								.disabled(busy)
+								.error(draft.name.text === "" ? undefined : (error ?? undefined))
+								.description(
+									error === null || draft.name.text === ""
+										? "Lowercase letters, numbers, hyphens, and underscores"
+										: undefined,
+								)
+								.on("change", (payload) => CustomEmojisMessage.ChangedName({ payload })),
+							h.stack
+								.axis("horizontal")
+								.align("center")
+								.density("compact")
+								.children(
+									h.spacer,
+									h.button
+										.key("cancel")
+										.label("Cancel")
+										.variant("secondary")
+										.disabled(busy)
+										.on("press", CustomEmojisMessage.PressedCancelUpload()),
+									h.button
+										.key("save")
+										.label(busy ? "Saving..." : "Save emoji")
+										.loading(busy)
+										.disabled(busy || error !== null)
+										.on("press", CustomEmojisMessage.PressedSave()),
+								),
+						),
+		)
 }
 
 // HAZEL-GAP(p4-table-column-widths): today's columns are w-20, w-48, w-36 and w-24; the closest are narrow, wide, regular, narrow.
@@ -495,6 +516,132 @@ const emojiList = (h: H, model: CustomEmojisModel, isAdmin: boolean, nowMs: numb
 				.loading(model.emojis === null)
 				.loadingRows(5)
 				.children(...(model.emojis ?? []).map((emoji) => emojiRow(h, emoji, isAdmin, nowMs)))
+
+/** The emojis whose shortcode holds the search text. */
+export const matching = (emojis: ReadonlyArray<Emoji>, search: string): ReadonlyArray<Emoji> => {
+	const query = search.trim().toLowerCase().replace(/:/g, "")
+	return query === "" ? emojis : emojis.filter((emoji) => emoji.name.includes(query))
+}
+
+const emojiTile = (h: H, emoji: Emoji) =>
+	h.stack
+		.key(emoji.id)
+		.align("center")
+		.density("snug")
+		.children(
+			h.iconTile
+				.size("fill")
+				.tone("mark")
+				.image(emoji.imageUrl)
+				.label(`:${emoji.name}:`)
+				.on("press", CustomEmojisMessage.PressedEmoji({ id: emoji.id })),
+			h.text.role("caption").tone("muted").truncate().children(emoji.name),
+		)
+
+const addTile = (h: H) =>
+	h.stack
+		.key("add")
+		.align("center")
+		.density("snug")
+		.children(
+			h.iconTile
+				.size("fill")
+				.tone("accent")
+				.name("plus")
+				.label("Add emoji")
+				.on("press", CustomEmojisMessage.PressedBrowse()),
+			h.text.role("caption").tone("muted").children("Add"),
+		)
+
+/** The phone's grid: a search over four columns of tiles, the add tile first for admins. */
+const emojiGrid = (h: H, model: CustomEmojisModel, isAdmin: boolean) => {
+	const emojis = model.emojis
+	if (emojis === null) return h.progress.key("loading").style("spinner")
+	if (emojis.length === 0 && !isAdmin)
+		return h.emptyState
+			.key("empty")
+			.icon("emoji")
+			.title("No custom emojis yet")
+			.description("Admins can add emojis to use in messages across your workspace.")
+	const shown = matching(emojis, model.search.text)
+	return h.stack.key("grid-body").children(
+		emojis.length > 0
+			? h.searchField
+					.key("search")
+					.placeholder(`Search ${emojis.length} emoji${emojis.length === 1 ? "" : "s"}`)
+					.value(model.search)
+					.on("change", (payload) => CustomEmojisMessage.ChangedSearch({ payload }))
+			: null,
+		h.grid
+			.key("tiles")
+			.columns("4")
+			.compact("4")
+			.density("compact")
+			.children(
+				isAdmin && model.search.text.trim() === "" ? addTile(h) : null,
+				...shown.map((emoji) => emojiTile(h, emoji)),
+			),
+		emojis.length === 0
+			? h.text
+					.key("hint")
+					.tone("muted")
+					.children(
+						"Add your team's own emojis to use in messages and reactions. PNG, GIF, or WebP, up to 256KB.",
+					)
+			: shown.length === 0
+				? h.text.key("no-match").tone("muted").children("No emojis match your search.")
+				: null,
+	)
+}
+
+/** The details sheet of the emoji pressed in the grid: its picture, who added it and when, Delete. */
+const emojiSheet = (h: H, model: CustomEmojisModel, isAdmin: boolean, nowMs: number) => {
+	const emoji = model.selected === null ? undefined : model.emojis?.find(({ id }) => id === model.selected)
+	return h.sheet
+		.key("emoji")
+		.open(emoji !== undefined)
+		.title(emoji === undefined ? "Emoji" : `:${emoji.name}:`)
+		.on("dismiss", CustomEmojisMessage.DismissedEmoji())
+		.children(
+			emoji === undefined
+				? null
+				: h.stack.key("details").children(
+						h.stack
+							.key("picture")
+							.align("center")
+							.children(h.image.src(emoji.imageUrl).alt(emoji.name).width(96).height(96)),
+						h.frame
+							.key("facts")
+							.surface("flush")
+							.children(
+								h.property
+									.key("creator")
+									.label("Added by")
+									.style("justified")
+									.children(h.text.children(emoji.creatorName)),
+								h.property
+									.key("added")
+									.label("Added")
+									.style("justified")
+									.children(relativeTimeText(h, emoji.createdAtMs, nowMs)),
+							),
+						isAdmin
+							? h.button
+									.key("delete")
+									.label("Delete")
+									.icon("trash")
+									.variant("danger")
+									.on(
+										"press",
+										CustomEmojisMessage.PressedDeleteEmoji({
+											id: emoji.id,
+											name: emoji.name,
+										}),
+									)
+							: null,
+					),
+		)
+}
 
 const restoreDialog = (h: H, model: CustomEmojisModel) => {
 	const state = model.restoreConfirm
@@ -559,6 +706,8 @@ export const CustomEmojisPageNoDeps = EmojisDef.make({
 	init: () => ({
 		emojis: null,
 		draft: null,
+		search: TextField.empty,
+		selected: null,
 		isCreating: false,
 		deleteConfirm: Confirm.closed,
 		restoreConfirm: Confirm.closed,
@@ -590,7 +739,12 @@ export const CustomEmojisPageNoDeps = EmojisDef.make({
 					return { ...draft, name: lower === typed.text ? typed : TextField.set(typed, lower) }
 				},
 			}),
+		ChangedSearch: ($, { payload }) =>
+			$.evolve({ search: (search) => TextField.changed(search, payload) }),
+		PressedEmoji: ($, { id }) => $.evolve({ selected: () => id }),
+		DismissedEmoji: ($) => $.evolve({ selected: () => null }),
 		PressedCancelUpload: ($) => {
+			if (isBusy($.model)) return $.model
 			const { model, release } = clearDraft($.model)
 			return release === null ? $.set(model) : $.set(model).run(release)
 		},
@@ -648,8 +802,9 @@ export const CustomEmojisPageNoDeps = EmojisDef.make({
 		},
 		FailedRestoreEmoji: ($, { reason }) =>
 			$.evolve({ restoreConfirm: Confirm.failed }).run(errorStep(restoreCopy(reason))),
+		// The details sheet closes under the confirmation.
 		PressedDeleteEmoji: ($, { id, name }) =>
-			$.evolve({ deleteConfirm: (state) => Confirm.ask(state, { id, name }) }),
+			$.evolve({ selected: () => null, deleteConfirm: (state) => Confirm.ask(state, { id, name }) }),
 		CancelledDelete: ($) => $.evolve({ deleteConfirm: Confirm.cancel }),
 		PressedConfirmDelete: ($) => {
 			const confirmed = Confirm.confirm($.model.deleteConfirm)
@@ -685,38 +840,47 @@ export const CustomEmojisPageNoDeps = EmojisDef.make({
 		return settingsColumn(
 			h,
 			"custom-emojis-page",
-			settingsCard(
-				h,
-				"emojis-card",
-				cardHeader(h, {
-					icon: "emoji",
-					title: "Custom emojis",
-					subtitle: "Upload and manage custom emojis for your workspace.",
-					badge: `${count} emoji${count === 1 ? "" : "s"}`,
-				}),
-				h.divider.key("header-rule"),
-				isAdmin || isPermissionsLoading
-					? // HAZEL-GAP(p4-settings-card-band): today's band is `px-4 py-4 md:px-6` over a hairline.
-						h.stack
-							.key("upload")
-							.inset("page")
-							.children(
-								model.draft === null
-									? h.dropZone
+			h.stack
+				.key("wide")
+				.regularOnly()
+				.children(
+					settingsCard(
+						h,
+						"emojis-card",
+						cardHeader(h, {
+							icon: "emoji",
+							title: "Custom emojis",
+							subtitle: "Upload and manage custom emojis for your workspace.",
+							badge: `${count} emoji${count === 1 ? "" : "s"}`,
+						}),
+						h.divider.key("header-rule"),
+						isAdmin || isPermissionsLoading
+							? // HAZEL-GAP(p4-settings-card-band): today's band is `px-4 py-4 md:px-6` over a hairline.
+								h.stack
+									.key("upload")
+									.inset("page")
+									.children(
+										h.dropZone
 											.key("drop")
 											.label("Drop an image or click to browse")
 											.description("PNG, GIF, or WebP · Max 256KB")
 											.icon("emoji-add")
 											.accept(EMOJI_ACCEPT)
-											.disabled(isPermissionsLoading || !isAdmin)
+											.disabled(isPermissionsLoading || !isAdmin || isBusy(model))
 											.on("press", CustomEmojisMessage.PressedBrowse())
-											.on("files", () => CustomEmojisMessage.DroppedFiles())
-									: draftForm(h, model, model.draft),
-							)
-					: null,
-				isAdmin || isPermissionsLoading ? h.divider.key("upload-rule") : null,
-				emojiList(h, model, isAdmin, nowMs),
-			),
+											.on("files", () => CustomEmojisMessage.DroppedFiles()),
+									)
+							: null,
+						isAdmin || isPermissionsLoading ? h.divider.key("upload-rule") : null,
+						emojiList(h, model, isAdmin, nowMs),
+					),
+				),
+			h.stack
+				.key("phone")
+				.compactOnly()
+				.children(emojiGrid(h, model, isAdmin)),
+			draftSheet(h, model),
+			emojiSheet(h, model, isAdmin, nowMs),
 			Confirm.confirmDialog(h, model.deleteConfirm, {
 				key: "delete-emoji",
 				title: "Delete custom emoji",

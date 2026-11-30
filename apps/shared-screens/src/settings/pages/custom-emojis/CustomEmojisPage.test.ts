@@ -13,6 +13,7 @@ import {
 	CustomEmojisPageNoDeps,
 	DeleteEmoji,
 	generateEmojiName,
+	matching,
 	nameError,
 	PickEmojiFile,
 	ReleaseEmojiFile,
@@ -94,6 +95,27 @@ describe("custom emojis settings page", () => {
 			.toExist()
 		start("member").expect(dropZone).toBeAbsent()
 		expect(start(null).get(dropZone).props?.["disabled"]).toBe(true)
+	})
+
+	test("the phone grid: the add tile picks a file, a tile opens its sheet, Delete asks to confirm", () => {
+		const tile = (label: string) => byProp("iconTile", "label", label)
+		const sheet = (key: string) => byProp("sheet", "key", key)
+		start().fire(tile("Add emoji"), "press").expectExact(PickEmojiFile.make({}))
+		const s = start().fire(tile(":shipit:"), "press")
+		expect(s.get(sheet("emoji")).props?.["open"]).toBe(true)
+		s.fire(button("Delete"), "press")
+		expect(s.get(sheet("emoji")).props?.["open"]).toBeUndefined()
+		expect(s.get(byProp("dialog", "key", "delete-emoji")).props?.["open"]).toBe(true)
+		start("member").expect(tile("Add emoji")).toBeAbsent()
+	})
+
+	test("search keeps the shortcodes holding the text, colons ignored", () => {
+		const list = [
+			{ id: shipit, name: "shipit", imageUrl: "", createdAtMs: null, creatorName: "" },
+			{ id: shipit, name: "party_parrot", imageUrl: "", createdAtMs: null, creatorName: "" },
+		]
+		expect(matching(list, ":ship").map(({ name }) => name)).toEqual(["shipit"])
+		expect(matching(list, "  ")).toHaveLength(2)
 	})
 
 	test("a picked file becomes a named draft, and saving uploads and creates it", () => {
