@@ -37,7 +37,7 @@ const css = `
 	max-height: 60dvh;
 	overflow: hidden;
 }
-@media (width >= 40rem) { [data-hz=emojiPicker] > [data-hz-part=panel] { --hz-emoji-cell: var(--hz-space-10); } }
+@media (width >= 48rem) { [data-hz=emojiPicker] > [data-hz-part=panel] { --hz-emoji-cell: var(--hz-space-10); } }
 @media (width >= 48rem) { [data-hz=emojiPicker] > [data-hz-part=panel] { max-height: none; } }
 [data-hz=emojiPicker] :is([data-hz-part=header], [data-hz-part=footer]) { contain: inline-size; }
 [data-hz=emojiPicker] [data-hz-part=grid] { position: relative; overscroll-behavior: contain; scrollbar-gutter: stable; outline: none; }

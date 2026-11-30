@@ -34,7 +34,7 @@ const part = <E extends Element = HTMLElement>(node: Element, name: string) =>
 const device = (kind: "phone" | "desk") => {
 	const phone = kind === "phone"
 	const matches = (query: string) =>
-		query.includes("width < 40rem") || query.includes("pointer: coarse") || query.includes("hover: none")
+		query.includes("width < 48rem") || query.includes("pointer: coarse") || query.includes("hover: none")
 			? phone
 			: query.includes("pointer: fine")
 				? !phone

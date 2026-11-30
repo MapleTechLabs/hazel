@@ -20,7 +20,7 @@ import { interactionStates } from "../src/style/schema.ts"
 /** Writes `tokens.css`: custom properties for the tokens, then one rule set per recipe. */
 
 /** The size class on the web: `regular` from Tailwind's `sm` breakpoint up. */
-export const REGULAR_MEDIA = "(width >= 40rem)"
+export const REGULAR_MEDIA = "(width >= 48rem)"
 
 const safe = (name: string) => name.replaceAll(".", "_")
 export const colorVar = (name: string) =>

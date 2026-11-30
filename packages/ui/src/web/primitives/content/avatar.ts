@@ -37,7 +37,7 @@ const oneLetter: ReadonlySet<string> = new Set(["regular", "xxsmall", "inline"])
 
 const sizePx = (size: string, document: Document) => {
 	if (isFixed(size)) return fixedPx[size]
-	return document.defaultView?.matchMedia("(width >= 40rem)").matches ? 16 : 20
+	return document.defaultView?.matchMedia("(width >= 48rem)").matches ? 16 : 20
 }
 
 /** A corner badge: absolutely placed at the bottom right, a quarter outside (`presence-dot.ts`). */

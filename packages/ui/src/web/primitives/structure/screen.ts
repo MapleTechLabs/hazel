@@ -103,7 +103,7 @@ ${INLINE} > [data-hz-part="title"] { font-size: var(--hz-text-label-size); line-
 // title alone say where the screen is (no inline crumbs, no title icon). `p5-large-title`: on a phone
 // the bar's title waits, faded, until the large one scrolls under the bar (`data-large-scrolled`).
 const adaptiveCss = `
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	${ROOT}[data-compact-back] > header[data-hz-part="header"] > [data-hz-part="back"] { display: none; }
 	${ROOT}[data-compact-back] > header[data-hz-part="header"] {
 		grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr);
@@ -114,7 +114,7 @@ const adaptiveCss = `
 		grid-template-areas: "crumbs title meta ." "subtitle subtitle subtitle subtitle";
 	}
 }
-@media (width < 40rem) {
+@media (width < 48rem) {
 	${INLINE} > [data-hz-part="crumbs"],
 	${HEADER} > [data-hz-part="title"] > [data-hz-part="titleIcon"] { display: none; }
 	${ROOT}[data-large-title] > header[data-hz-part="header"] > [data-hz-part="title"] {
@@ -154,7 +154,7 @@ ${CENTERED}:has(> [data-hz-part="content"] > [data-hz-slot="aside"]) {
 ${CENTERED} > [data-hz-part="content"] > [data-hz-slot="leading"] { order: -1; }
 ${CENTERED} > header[data-hz-part="header"] > [data-hz-part="title"] { white-space: normal; }
 ${CENTERED} > header[data-hz-part="header"] > [data-hz-part="subtitle"] { margin-top: var(--hz-space-2); }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	${CENTERED} { --hz-screen-gutter: var(--hz-space-12); }
 }
 @media (width >= ${CENTERED_ASIDE_FROM}) {
@@ -185,7 +185,7 @@ ${FLOW} > [data-hz-part="header"], ${FLOW_ROW} { width: min(100%, calc(var(--hz-
 ${FLOW}:not([data-titled]) > [data-hz-part="header"] { display: none; }
 ${FLOW} > [data-hz-part="header"] { margin-bottom: 0; }
 ${FLOW_STEP} { flex: 1 0 auto; }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	${FLOW} {
 		--hz-screen-flow-top: calc((100svh - var(--hz-screen-stage) - var(--hz-space-16)) / 2);
 		padding-block-start: max(var(--hz-screen-gutter), var(--hz-screen-flow-top));

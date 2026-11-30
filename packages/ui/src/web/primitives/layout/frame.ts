@@ -11,7 +11,7 @@ ${H} [data-hz="button"][data-icon-only] {
 	width: var(--hz-space-5); height: var(--hz-space-5); min-width: 0; min-height: 0; padding: 0; flex-shrink: 0;
 }
 ${H} [data-hz="button"][data-icon-only] > [data-hz-part="icon"] { width: var(--hz-space-3_5); height: var(--hz-space-3_5); }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	${H} [data-hz="button"][data-icon-only] { width: var(--hz-space-7); height: var(--hz-space-7); }
 	${H} [data-hz="button"][data-icon-only] > [data-hz-part="icon"] { width: var(--hz-space-3); height: var(--hz-space-3); }
 }

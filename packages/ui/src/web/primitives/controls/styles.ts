@@ -10,7 +10,7 @@ const css = `
 @media (width < 48rem) { [data-hz=button] > [data-hz-part=shortcut] { display: none; } }
 /* \`compactIconOnly\` (\`p5-adaptive\`): on a phone the icon alone, square at \`iconOnly\`'s size; the label
    stays in the button, out of sight, as its accessible name. From the regular size class a labelled button. */
-@media (width < 40rem) {
+@media (width < 48rem) {
 	[data-hz=button][data-compact-icon-only][data-compact-icon-only] {
 		position: relative; width: var(--hz-space-11); height: var(--hz-space-11); min-height: 0; padding: 0; gap: 0;
 		flex-shrink: 0;
@@ -99,7 +99,7 @@ const css = `
 [data-hz=select]:not([data-searchable]) [data-hz-part=control] > [data-hz-part=icon] { pointer-events: none; }
 /* The browser fades a disabled select's value; the recipe's disabled ink is the whole look. */
 [data-hz=select] [data-hz-part=control] > select:disabled { opacity: 1; }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	[data-hz=select]:not([data-searchable]) [data-hz-part=control] { --hz-select-pad: calc(var(--hz-space-3) - 1px); }
 }
 [data-hz=textField] [data-hz-part=input]::-ms-reveal { display: none; }
@@ -116,7 +116,7 @@ const css = `
 /* A placeholder longer than the field ends in an ellipsis; it stops short of the key cap, which shows
    from the regular size class. */
 [data-hz=searchField] > input { text-overflow: ellipsis; }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	[data-hz=searchField]:has(> [data-hz-part=shortcut]:not([hidden])) > input { padding-inline-end: var(--hz-space-7); }
 }
 [data-hz=select][data-searchable] [data-hz-part=button] {
@@ -155,7 +155,7 @@ const css = `
 	transition: translate var(--hz-duration-normal) var(--hz-ease-out);
 }
 [data-hz=toggle][data-selected] > [data-hz-part=control] > [data-hz-part=thumb] { translate: var(--hz-space-4) 0; }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	[data-hz=toggle]:not([data-style=checkbox]) > [data-hz-part=control] { inline-size: var(--hz-space-8); }
 	[data-hz=toggle][data-selected] > [data-hz-part=control] > [data-hz-part=thumb] { translate: var(--hz-space-3) 0; }
 }
@@ -211,7 +211,7 @@ const css = `
 	}
 }
 /* A regular field's box is 36px tall: the area keeps to it. */
-@media (pointer: coarse) and (width >= 40rem) {
+@media (pointer: coarse) and (width >= 48rem) {
 	[data-hz=textField] :is([data-hz-part=reveal], [data-hz-part=copy])::after,
 	[data-hz=select][data-searchable] [data-hz-part=button]::after { height: max(100%, var(--hz-space-9)); }
 }

@@ -4,8 +4,8 @@
  * the sheet settles, changes detent or asks to close. No `primitive` export, so the registry skips it.
  */
 
-/** Matches the compact size class, as the generated tokens decide it (`width < 40rem`). */
-export const COMPACT_MEDIA = "(width < 40rem)"
+/** Matches the compact size class, as the generated tokens decide it (`width < 48rem`). */
+export const COMPACT_MEDIA = "(width < 48rem)"
 
 export const isCompact = (document: Document) =>
 	document.defaultView?.matchMedia?.(COMPACT_MEDIA).matches === true

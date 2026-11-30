@@ -27,7 +27,7 @@ ${P} > [data-hz-part="panel"] {
 	border-bottom-right-radius: 0;
 }
 ${P} > [data-hz-part="panel"][data-open] { display: flex; }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	${P} > [data-hz-part="panel"] {
 		inset: 10% 0 auto 0;
 		margin: 0 auto;
@@ -67,7 +67,7 @@ ${P} [data-hz-part="fieldIcon"] > svg { display: block; width: 100%; height: 100
 /* The glyph keeps its size (20px, 16px from \`sm\`), centred in a box the width of a face. */
 ${P} [data-hz-part="itemIcon"] { display: grid; place-items: center; }
 ${P} [data-hz-part="itemIcon"] > svg { display: block; width: var(--hz-space-5); height: var(--hz-space-5); }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	${P} [data-hz-part="itemIcon"] > svg { width: var(--hz-space-4); height: var(--hz-space-4); }
 }
 ${P} [data-hz-part="back"] > svg { display: block; width: 1rem; height: 1rem; }

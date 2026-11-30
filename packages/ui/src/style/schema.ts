@@ -13,7 +13,7 @@
  * - Closed options (`data-<option>=<value>`), boolean states (`data-<state>`), interaction states
  *   (hover, pressed, focusVisible as `:hover`, `:active`, `:focus-visible`, suppressed while disabled
  *   or loading), compounds of options, and the size class (`regular` overrides `compact`; on the web
- *   `@media (width >= 40rem)`, Tailwind's `sm:`; on iOS the horizontal size class).
+ *   `@media (width >= 48rem)`, Tailwind's `md:`, the app's phone layout below 768px; on iOS the horizontal size class).
  *
  * What the web renderer of a primitive owns instead (not expressible here, by design):
  * - Pseudo-element hit areas (`after:` 44pt targets on a coarse pointer): the renderer adds them.

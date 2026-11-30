@@ -55,7 +55,7 @@ const css = `
 	padding: 0 var(--hz-space-2_5); border-radius: var(--hz-radius-lg); outline: none;
 	text-align: start; background: none; border: 0; color: inherit; font: inherit; cursor: default;
 }
-@media (width >= 40rem) { [data-hz-menu] [data-hz-part="entry"] { min-height: var(--hz-space-8); } }
+@media (width >= 48rem) { [data-hz-menu] [data-hz-part="entry"] { min-height: var(--hz-space-8); } }
 /* The highlight is the focused entry, as a menu's: the pointer moves focus, so there is no hover to stick. */
 [data-hz-menu] [data-hz-part="entry"]:is(:focus, [aria-expanded="true"]) { background: var(--hz-color-wash-strong); }
 @media (forced-colors: active) {

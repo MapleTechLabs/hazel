@@ -190,7 +190,7 @@ ${I}[data-leading-size="conversation"]:not([data-unread="dot"])[data-badged] ${C
 // compact, 16px regular (the account card's chevron, `size-5 sm:size-4`); the switcher's stays 16px.
 const trailingIconCss = `
 ${I} ${SLOT("trailing")} > [data-hz=icon] { width: var(--hz-space-5); height: var(--hz-space-5); flex-shrink: 0; }
-@media (width >= 40rem) { ${I} ${SLOT("trailing")} > [data-hz=icon] { width: var(--hz-space-4); height: var(--hz-space-4); } }
+@media (width >= 48rem) { ${I} ${SLOT("trailing")} > [data-hz=icon] { width: var(--hz-space-4); height: var(--hz-space-4); } }
 ${I}[data-style="switcher"] ${SLOT("trailing")} > [data-hz=icon] { width: var(--hz-space-4); height: var(--hz-space-4); }
 `
 

@@ -33,7 +33,7 @@ ${ROOT} [data-hz-part="grid"] {
 	max-width: calc(100% * var(--hz-heatmap-span, 1)); margin-inline-end: auto;
 }
 ${ROOT} [data-hz-part="grid"]:focus-visible { box-shadow: 0 0 0 2px var(--hz-color-focus-ring); }
-@media (width < 40rem) {
+@media (width < 48rem) {
 	${ROOT} > [data-hz-part="scroller"] { overflow-x: auto; }
 	${ROOT} [data-hz-part="grid"] { min-width: calc(var(--hz-space-16) * 10 * var(--hz-heatmap-span, 1)); }
 }

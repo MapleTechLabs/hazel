@@ -19,7 +19,7 @@ const PANEL = `${S} > [data-hz-part="panel"]`
 // The full detent stops short of the status bar, as iOS's large sheet does.
 const FULL = "calc(100dvh - env(safe-area-inset-top, 0px) - var(--hz-space-2))"
 const css = `
-@media (width < 40rem) {
+@media (width < 48rem) {
 	${PANEL} {
 		translate: 0 max(0px, var(--hz-sheet-drag, 0px));
 		transition: translate var(--hz-duration-normal) var(--hz-ease-out), height var(--hz-duration-normal) var(--hz-ease-out);

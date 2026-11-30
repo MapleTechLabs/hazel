@@ -51,7 +51,7 @@ ${style("cards")}:is([data-columns="1"], :not([data-columns])) > [data-hz-part=o
 }
 /* Picture cards (a display mode's illustration) keep their row on a phone: stacked, each would be a screen high. */
 ${style("cards")}[data-columns="3"]:has([data-hz-part=optionImage]) > [data-hz-part=options] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	${style("cards")}[data-columns="2"] > [data-hz-part=options] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	${style("cards")}[data-columns="3"] > [data-hz-part=options] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

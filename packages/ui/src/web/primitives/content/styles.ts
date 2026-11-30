@@ -15,7 +15,7 @@ const css = `
 	height: var(--hz-space-5);
 	flex-shrink: 0;
 }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	:where(:not([data-hz-slot], [data-hz-part]) > [data-hz=icon]) {
 		width: var(--hz-space-4);
 		height: var(--hz-space-4);
@@ -46,8 +46,8 @@ const css = `
 
 /* \`regularOnly\` (\`p5-adaptive\`): the recipe hides it on a phone; from the regular size class it shows
    again in its own display, which a text recipe never names (a run is inline, a key cap and a dot inline-flex). */
-@media (width < 40rem) { [data-hz=text][data-regular-only][data-regular-only] { display: none; } }
-@media (width >= 40rem) {
+@media (width < 48rem) { [data-hz=text][data-regular-only][data-regular-only] { display: none; } }
+@media (width >= 48rem) {
 	[data-hz=text][data-regular-only][data-regular-only] { display: inline; }
 	[data-hz=text][data-regular-only]:is([data-role=kbd], [data-dot]) { display: inline-flex; }
 	[data-hz=text][data-regular-only][data-clamp] { display: -webkit-box; }
@@ -219,7 +219,7 @@ const css = `
 [data-hz=richText] [data-hz-part=codeBlock] > code { font: inherit; }
 [data-hz=richText] [data-hz-part=codeBlock][data-named] { padding-top: var(--hz-space-10); }
 [data-hz=richText] [data-hz-part=codeBlock][data-collapsed] { max-height: calc(4 * var(--hz-space-20)); overflow: hidden; }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	[data-hz=richText] [data-hz-part=codeBlock],
 	[data-hz=richText] [data-hz-part=codeBlock][data-named] {
 		padding-top: var(--hz-space-4);
@@ -256,7 +256,7 @@ const css = `
 
 /* \`hz:grid\`: one column on compact; \`columns\` equal tracks from regular, \`auto\` as many 16rem as fit. */
 [data-hz=grid] { display: grid; grid-template-columns: minmax(0, 1fr); }
-@media (width >= 40rem) {
+@media (width >= 48rem) {
 	[data-hz=grid] {
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(4 * var(--hz-space-16))), 1fr));
 	}
@@ -266,7 +266,7 @@ const css = `
 	[data-hz=grid][data-columns=aside] { grid-template-columns: minmax(0, 1fr); }
 }
 /* \`compact\` \`2\`: two columns below the regular size class, where \`columns\` does not apply. */
-@media (width < 40rem) {
+@media (width < 48rem) {
 	[data-hz=grid][data-compact="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* \`aside\`: the main column and a 20rem side column from \`lg\`, the side column at its content's height. */
