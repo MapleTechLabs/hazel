@@ -69,6 +69,8 @@ export const message = defineRecipe<
 			author: { color: "fg", weight: "semibold" },
 			// Tabular figures, so a column of times lines up and an edit does not shift its row.
 			time: { color: "muted-fg", text: "caption", numeric: true },
+			// A reaction's count, as `reactionBar`'s: tabular, so a roll from 9 to 10 widens by one figure.
+			count: { numeric: true },
 			reactions: { layout: "row", wrap: true, gap: "1", rowGap: "1" },
 			thread: {
 				paddingX: "3",

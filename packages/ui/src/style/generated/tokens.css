@@ -6295,6 +6295,10 @@
 	font-variant-numeric: tabular-nums;
 }
 
+[data-hz="message"] > [data-hz-part="main"] > [data-hz-part="body"] > [data-hz-part="reactions"] > [data-hz-part="reaction"] > [data-hz-part="count"] {
+	font-variant-numeric: tabular-nums;
+}
+
 [data-hz="message"] > [data-hz-part="main"] > [data-hz-part="body"] > [data-hz-part="reactions"] {
 	display: flex;
 	flex-direction: row;
