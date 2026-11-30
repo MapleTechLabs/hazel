@@ -268,13 +268,11 @@ private struct EmojiPanel: View {
     }
 
     @ViewBuilder private func glyph(_ item: PickerEmojiItem) -> some View {
-        if let image = item.image, let url = URL(string: image) {
-            AsyncImage(url: url) { picture in
-                picture.resizable().scaledToFit()
-            } placeholder: {
-                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(uiColor: .tertiarySystemFill))
-            }
-            .frame(width: 28, height: 28)
+        if let image = item.image, !image.isEmpty {
+            // The app's picture (remote, a held file, or an SVG data URL), as custom emoji draw in messages.
+            Picture(src: image)
+                .frame(width: 28, height: 28)
+                .clipShape(.rect(cornerRadius: 4, style: .continuous))
         } else {
             Text(item.emoji).font(.system(size: Self.glyph))
         }
