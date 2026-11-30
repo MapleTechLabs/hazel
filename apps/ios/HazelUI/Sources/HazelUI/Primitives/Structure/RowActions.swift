@@ -100,6 +100,14 @@ private struct RowSwipe: ViewModifier {
     private static let fullSwipe: CGFloat = 0.6
 
     func body(content: Content) -> some View {
+        Group { swiped(content) }
+            // An open tray whose edge has no enabled action left closes, rather than leaving a blank.
+            .onChange(of: leading.map(\.id) + ["|"] + trailing.map(\.id)) {
+                if (rest > 0 && leading.isEmpty) || (rest < 0 && trailing.isEmpty) { settle(0) }
+            }
+    }
+
+    @ViewBuilder private func swiped(_ content: Content) -> some View {
         if leading.isEmpty, trailing.isEmpty {
             content
         } else {
@@ -135,7 +143,9 @@ private struct RowSwipe: ViewModifier {
             next = next.sign == .minus ? max(next, -width) : min(next, width)
         }
         offset = next
-        let nowArmed = width > 0 && abs(next) > width * Self.fullSwipe && !actions.isEmpty
+        // Only a drag outward arms: one closing an open tray (from its full width back toward 0) never does.
+        let outward = abs(next) > abs(rest) && (rest == 0 || (next > 0) == (rest > 0))
+        let nowArmed = width > 0 && outward && abs(next) > width * Self.fullSwipe && !actions.isEmpty
         if nowArmed != armed {
             armed = nowArmed
             if nowArmed { UISelectionFeedbackGenerator().selectionChanged() }

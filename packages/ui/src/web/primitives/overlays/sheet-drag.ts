@@ -40,7 +40,8 @@ export const attachSheetDrag = (options: {
 		else panel.style.setProperty("--hz-sheet-drag", `${value}px`)
 	}
 	const down = (event: PointerEvent) => {
-		if (!options.enabled() || event.button !== 0) return
+		// One finger drags: a second press while one is tracked (or a non-primary one) is ignored.
+		if (!options.enabled() || event.button !== 0 || !event.isPrimary || start !== undefined) return
 		// A press on a control in the header (its close button) is that control's.
 		if (event.target instanceof Element && event.target.closest("button, a, input") !== null) return
 		start = { y: event.clientY, at: event.timeStamp, id: event.pointerId }

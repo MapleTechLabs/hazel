@@ -57,6 +57,12 @@ ${I} [data-hz-part="unreadLabel"] { font-size: 0; line-height: 0; clip-path: ins
 // a large row keeps its column and shows it below today's `md`, as activity's "Mark as read".
 const WITH_ACTIONS = `${I}:not(${LARGE}):has(${ACTIONS} > *)`
 const actionsCss = `
+/* The room the actions take at the row's end: one 24px trigger with a pointer, a 32px one and a gap
+   without hover, and more for each further row-action button (\`--hz-actions-count\`, \`row-actions.ts\`). */
+${I} { --hz-actions-room: calc(var(--hz-space-6) * var(--hz-actions-count, 1)); }
+@media (hover: none) {
+	${I} { --hz-actions-room: calc(var(--hz-space-9) + var(--hz-space-8) * (var(--hz-actions-count, 1) - 1)); }
+}
 ${I} ${ACTIONS} {
 	display: flex; align-items: center; justify-content: flex-end; opacity: 0;
 	transition: opacity var(--hz-duration-fast) var(--hz-ease-out);
@@ -72,29 +78,33 @@ ${I}:not(${LARGE}) ${ACTIONS} {
 ${I}:not(${LARGE}) ${CONTROL} > [data-hz-part="badge"] {
 	transition: translate var(--hz-duration-fast) var(--hz-ease-out);
 }
-${WITH_ACTIONS}:is(:hover, :focus-within) ${CONTROL} > [data-hz-part="badge"] { translate: calc(-1 * var(--hz-space-6)) 0; }
-${WITH_ACTIONS}:is(:hover, :focus-within):dir(rtl) ${CONTROL} > [data-hz-part="badge"] { translate: var(--hz-space-6) 0; }
+${WITH_ACTIONS}:is(:hover, :focus-within) ${CONTROL} > [data-hz-part="badge"] { translate: calc(-1 * var(--hz-actions-room)) 0; }
+${WITH_ACTIONS}:is(:hover, :focus-within):dir(rtl) ${CONTROL} > [data-hz-part="badge"] { translate: var(--hz-actions-room) 0; }
 /* The title ends before the options too (padding inside its own box, so nothing beside it moves). */
-${WITH_ACTIONS}:is(:hover, :focus-within) ${CONTROL} > [data-hz-part="title"] { padding-inline-end: var(--hz-space-6); }
+${WITH_ACTIONS}:is(:hover, :focus-within) ${CONTROL} > [data-hz-part="title"] { padding-inline-end: var(--hz-actions-room); }
 /* Without hover the options always show, so the badge and the title always make room: the touch
    trigger is 32px (not the pointer's 24px), so they clear its width and a 4px gap. */
 @media (hover: none) {
-	${WITH_ACTIONS} ${CONTROL} > [data-hz-part="badge"] { translate: calc(-1 * var(--hz-space-9)) 0; }
-	${WITH_ACTIONS}:dir(rtl) ${CONTROL} > [data-hz-part="badge"] { translate: var(--hz-space-9) 0; }
-	${WITH_ACTIONS} ${CONTROL} > [data-hz-part="title"] { padding-inline-end: var(--hz-space-9); }
+	${WITH_ACTIONS} ${CONTROL} > [data-hz-part="badge"] { translate: calc(-1 * var(--hz-actions-room)) 0; }
+	${WITH_ACTIONS}:dir(rtl) ${CONTROL} > [data-hz-part="badge"] { translate: var(--hz-actions-room) 0; }
+	${WITH_ACTIONS} ${CONTROL} > [data-hz-part="title"] { padding-inline-end: var(--hz-actions-room); }
 }
 /* What a row keeps in \`trailing\` (a call's faces) makes the same room, the same way. Without
    hover the actions always show, so the room is always made. */
 ${I}:not(${LARGE}) ${SLOT("trailing")} { transition: translate var(--hz-duration-fast) var(--hz-ease-out); }
 ${I}:is(:hover, :focus-within):not(${LARGE}):has(${ACTIONS} > *) ${SLOT("trailing")} {
-	translate: calc(-1 * var(--hz-space-6)) 0;
+	translate: calc(-1 * var(--hz-actions-room)) 0;
 }
 ${I}:is(:hover, :focus-within):not(${LARGE}):has(${ACTIONS} > *):dir(rtl) ${SLOT("trailing")} {
-	translate: var(--hz-space-6) 0;
+	translate: var(--hz-actions-room) 0;
 }
 @media (hover: none) {
-	${I}:not(${LARGE}):has(${ACTIONS} > *) ${SLOT("trailing")} { translate: calc(-1 * var(--hz-space-6)) 0; }
-	${I}:not(${LARGE}):has(${ACTIONS} > *):dir(rtl) ${SLOT("trailing")} { translate: var(--hz-space-6) 0; }
+	${I}:not(${LARGE}):has(${ACTIONS} > *) ${SLOT("trailing")} {
+		translate: calc(-1 * var(--hz-space-6) * var(--hz-actions-count, 1)) 0;
+	}
+	${I}:not(${LARGE}):has(${ACTIONS} > *):dir(rtl) ${SLOT("trailing")} {
+		translate: calc(var(--hz-space-6) * var(--hz-actions-count, 1)) 0;
+	}
 }
 ${I}:has(${ACTIONS} :focus-visible) ${CONTROL} { background-color: var(--hz-color-wash); }
 `

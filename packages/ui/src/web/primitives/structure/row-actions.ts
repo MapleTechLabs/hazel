@@ -48,7 +48,7 @@ ${I} [data-hz-part="swipeAction"] {
 	background: var(--hz-color-secondary); color: var(--hz-color-fg);
 	font-size: var(--hz-text-caption-size); line-height: var(--hz-text-caption-leading); font-weight: var(--hz-weight-strong);
 }
-${I} [data-hz-part="swipeAction"]:first-child { background: var(--hz-color-primary); color: var(--hz-color-primary-fg); }
+${I} [data-hz-part="swipeAction"][data-outer] { background: var(--hz-color-primary); color: var(--hz-color-primary-fg); }
 ${I} [data-hz-part="swipeAction"][data-destructive] { background: var(--hz-color-danger); color: var(--hz-color-danger-fg); }
 ${I} [data-hz-part="swipeAction"] > svg { width: var(--hz-space-5); height: var(--hz-space-5); }
 ${I} [data-hz-part="rowActions"] { display: flex; align-items: center; }
@@ -277,16 +277,29 @@ export const attachRowActions = (options: {
 	let drawnEdges = ""
 	const draw = () => {
 		buttons.replaceChildren(...actions.filter(atRest).map(button))
+		// More than one button at the row's end: the title and badge clear them all (`item.ts`).
+		if (buttons.childElementCount > 1)
+			node.style.setProperty("--hz-actions-count", String(buttons.childElementCount))
+		else node.style.removeProperty("--hz-actions-count")
 		const edges = JSON.stringify([edge("leading"), edge("trailing")])
 		if (edges !== drawnEdges && (open || offset !== 0 || gesture !== undefined)) {
+			// A swipe in progress still owns the click its release makes: that click is no press.
+			if (gesture?.swiping === true) swallowClick()
 			gesture = undefined
 			flag(node, "swiping", false)
 			close()
 		}
 		drawnEdges = edges
-		leading.replaceChildren(...edge("leading").map(swipeButton))
+		const pane = (side: "leading" | "trailing") =>
+			edge(side).map((action, index) => {
+				const made = swipeButton(action)
+				// The first on each edge is the outer one, the one a full swipe runs, drawn in the brand.
+				flag(made, "outer", index === 0)
+				return made
+			})
+		leading.replaceChildren(...pane("leading"))
 		// The first trailing action sits at the outer edge, as the one a full swipe runs.
-		trailing.replaceChildren(...edge("trailing").map(swipeButton).reverse())
+		trailing.replaceChildren(...pane("trailing").reverse())
 		const swipe = leading.childElementCount > 0 || trailing.childElementCount > 0
 		flag(node, "swipe", swipe)
 		if (buttons.childElementCount > 0) {

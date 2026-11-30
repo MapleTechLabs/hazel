@@ -172,6 +172,9 @@ describe("item.rowActions", () => {
 		node.getBoundingClientRect = () => ({ width: 300, height: 48 }) as DOMRect
 		// Drawn end-aligned: the last child sits at the edge, the one a full swipe runs.
 		expect(part(node, "swipeTrailing").lastElementChild?.textContent).toBe("Archive")
+		// The outer one is drawn in the brand: Archive, not the inner Delete.
+		expect(part(node, "swipeTrailing").lastElementChild?.hasAttribute("data-outer")).toBe(true)
+		expect(part(node, "swipeTrailing").firstElementChild?.hasAttribute("data-outer")).toBe(false)
 		const at = (type: string, x: number) =>
 			node.dispatchEvent(
 				new PointerEvent(type, {
@@ -358,7 +361,13 @@ describe("sheet.persistent and detent", () => {
 		const pull = () => {
 			const at = (type: string, y: number) =>
 				header.dispatchEvent(
-					new PointerEvent(type, { pointerId: 1, button: 0, clientY: y, bubbles: true }),
+					new PointerEvent(type, {
+						pointerId: 1,
+						button: 0,
+						clientY: y,
+						bubbles: true,
+						isPrimary: true,
+					}),
 				)
 			at("pointerdown", 100)
 			at("pointermove", 160)
@@ -509,7 +518,13 @@ describe("attachSheetDrag", () => {
 			onRelease: (dy, velocity) => released.push({ dy, velocity }),
 		})
 		const at = (type: string, y: number, timeStamp: number) => {
-			const event = new PointerEvent(type, { pointerId: 1, clientY: y, button: 0, bubbles: true })
+			const event = new PointerEvent(type, {
+				pointerId: 1,
+				clientY: y,
+				button: 0,
+				bubbles: true,
+				isPrimary: true,
+			})
 			Object.defineProperty(event, "timeStamp", { value: timeStamp })
 			handle.dispatchEvent(event)
 		}
@@ -524,6 +539,29 @@ describe("attachSheetDrag", () => {
 		expect(released).toHaveLength(1)
 		expect(released[0]?.velocity).toBeCloseTo(1.5)
 		expect(isDismissal(released[0]?.dy ?? 0, released[0]?.velocity ?? 0)).toBe(true)
+	})
+
+	it("follows one finger: a second press on the handle neither restarts nor releases the drag", () => {
+		const { at, released } = drag()
+		at("pointerdown", 100, 0)
+		at("pointermove", 220, 20)
+		const second = (type: string) => {
+			const event = new PointerEvent(type, {
+				pointerId: 2,
+				clientY: 300,
+				button: 0,
+				bubbles: true,
+				isPrimary: false,
+			})
+			Object.defineProperty(event, "timeStamp", { value: 30 })
+			return event
+		}
+		const handle = document.body.lastElementChild?.firstElementChild
+		handle?.dispatchEvent(second("pointerdown"))
+		handle?.dispatchEvent(second("pointerup"))
+		expect(released).toEqual([])
+		at("pointerup", 220, 40)
+		expect(released).toHaveLength(1)
 	})
 
 	it("throws nothing when the finger stopped, even after an event with no travel", () => {

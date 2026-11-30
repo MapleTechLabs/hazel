@@ -79,8 +79,10 @@ struct HzScreen: View {
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 // A centred screen's heading is its content's; a back button still gets its bar.
-                let back = node[prop: "back"]?.bool == true
-                    && (node[prop: "compactBack"]?.bool != true || sizeClass == .compact)
+                // `compactBack` alone asks for one, only where screens stack (the compact size class).
+                let compactBack = node[prop: "compactBack"]?.bool == true
+                let back = (node[prop: "back"]?.bool == true || compactBack)
+                    && (!compactBack || sizeClass == .compact)
                 if !centered || back {
                     ScreenHeader(tree: tree, node: node, title: centered ? "" : title, back: back, sizeClass: sizeClass)
                 }
