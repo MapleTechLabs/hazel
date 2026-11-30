@@ -467,7 +467,7 @@ export const topBar = <M>(h: H<M>, bar: MobileTopBar, onMenu: M) => {
 	const back = (href: string) => {
 		const link = h.a.key(`back:${href}`).attrs({
 			href,
-			"aria-label": "Back to Chats",
+			"aria-label": "Back",
 			class: "-ml-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-primary-subtle-fg transition-opacity duration-100 active:opacity-60 md:hidden",
 		})
 		// Only a shell with the swipe (installed before the app starts) gets the Mount.

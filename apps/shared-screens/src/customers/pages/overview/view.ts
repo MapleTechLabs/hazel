@@ -339,14 +339,17 @@ const attentionSection = (h: H, model: OverviewModel, context: Context) => {
 		.surface("flush")
 		.children(
 			h.stack.inset("bar").children(
+				// On a phone the count and View queue wrap instead of breaking the title over two lines.
 				h.stack
 					.axis("horizontal")
 					.align("center")
+					.wrap()
 					.children(
 						h.stack
 							.axis("horizontal")
 							.density("compact")
 							.align("center")
+							.wrap()
 							.children(
 								h.heading.children("Needs attention"),
 								count === null

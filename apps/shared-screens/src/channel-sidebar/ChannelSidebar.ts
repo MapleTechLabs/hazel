@@ -772,7 +772,9 @@ export const ChannelSidebar = Hazel.component({
 			model.loaded &&
 			defaultEntries.length === 0 &&
 			canCreateChannels(model.role) &&
-			!model.hintDismissed
+			!model.hintDismissed &&
+			// The hint teaches a keyboard shortcut; a phone's list (`chrome`) has the section's + instead.
+			!h.props.chrome
 		const showDiscover = model.loaded && model.discover.length > 0 && model.memberCount < DISCOVER_BELOW
 
 		const goto = h.section
@@ -835,11 +837,12 @@ export const ChannelSidebar = Hazel.component({
 							.density("compact")
 							.children(
 								h.icon.name("lightbulb"),
+								// The key cap hides on a narrow window (no keyboard), so the sentence stands without it.
 								h.text
 									.role("caption")
 									.tone("muted")
 									.children(
-										"Create your first channel with ",
+										"Create your first channel with + ",
 										h.text.role("kbd").children("⌥⌘N"),
 									),
 								h.spacer,
@@ -871,12 +874,17 @@ export const ChannelSidebar = Hazel.component({
 										.filter((entry) => isDmType(entry.type))
 										.flatMap((entry) => dmRow(entry, "fav")),
 								),
-					group(
-						"default",
-						"Channels",
-						defaultEntries.flatMap((entry) => channelRow(entry, "default")),
-						true,
-					),
+					// On a phone (`chrome`) an empty Channels group is a header over nothing (on a desk it is
+					// where a dragged channel lands) while other sections have their own +; with no sections
+					// it stays, as the only place to create a channel.
+					h.props.chrome && defaultEntries.length === 0 && model.sections.length > 0
+						? null
+						: group(
+								"default",
+								"Channels",
+								defaultEntries.flatMap((entry) => channelRow(entry, "default")),
+								true,
+							),
 					discover,
 					hint,
 					...model.sections.map((section) =>

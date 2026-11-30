@@ -272,18 +272,21 @@ const dockColumns = {
 		),
 } satisfies { readonly [D in DockSidebar]: (h: H, model: AppModel, data: ChromeData) => Content }
 
-/** The phone's chat list (the Chats tab's page): the channel list's column, full screen. */
-export const phoneChatList = (h: H, model: AppModel, data: ChromeData): Content =>
-	h.main
-		.class("contents")
-		.children(
-			chatColumn(
-				h,
-				model,
-				data,
-				"flex h-full min-h-0 w-full flex-col bg-sidebar text-sidebar-fg [--sidebar-width:100%]",
-			),
-		)
+/**
+ * The phone's chat list (the Home tab's page): the channel list's phone form, as the iOS app draws
+ * it: the workspace switcher in its bar, rows with no options dots (a long press opens a row's menu),
+ * and no account card (the More tab has the account).
+ */
+export const phoneChatList = (h: H, model: AppModel, data: ChromeData): Content => {
+	const key = channelListKeyOf(data)
+	return h.main.class("flex h-full min-h-0 w-full flex-col overflow-y-auto bg-bg").children(
+		ShellChannelSidebar(h, {
+			key: `phone:${key}`,
+			props: { ...channelSidebarPropsOf(model, data), chrome: true },
+			onEmit: { Loaded: () => AppMessage.LoadedChannelList({ key }) },
+		}),
+	)
+}
 
 export const isPhoneChatList = (model: AppModel) => model.isMobile && model.route._tag === "ChatIndex"
 

@@ -23,7 +23,7 @@ const capitalize = (words: string) =>
 /**
  * A settings tab's header (`pageHeader` size `title`): the title over a muted line, actions at the end.
  * HAZEL-GAP(p4-screen-page-column): no `screen` surface draws a page column's header; this composes it.
- * HAZEL-GAP(p5a-header-wrap): today the actions wrap under the title on a phone; this row never wraps.
+ * The actions wrap under the title when the row is narrow (a phone), as today's `flex-wrap` does.
  */
 export const pageHeader = <Msg>(
 	h: H<Msg>,
@@ -32,10 +32,13 @@ export const pageHeader = <Msg>(
 	h.stack
 		.axis("horizontal")
 		.align("start")
+		.wrap()
 		.density("cozy")
 		.children(
+			// On a phone the bar above names the page (its frame), so the heading is the regular size class's.
 			h.stack
 				.density("tight")
+				.regularOnly()
 				.children(
 					h.heading.size("large").children(options.title),
 					h.text.role("label").tone("muted").children(options.subtitle),

@@ -231,6 +231,14 @@ describe("the phone's section sheet", () => {
 		expect(childOf(s, ShellChatSidebarSheet)).toHaveLength(0)
 	})
 
+	test("the phone Home is the list's phone form (chrome), as iOS draws it, with no account card", () => {
+		const s = frame(phone("/hazel/chat"))
+		const [list] = childOf(s, ShellChannelSidebar)
+		expect(list?.props.chrome).toBe(true)
+		expect(childOf(s, ShellAccountMenu)).toHaveLength(0)
+		expect(childOf(s, ShellOrgSwitcher)).toHaveLength(0)
+	})
+
 	test("the channel list has no call panel: the phone's call is its one-row bar", () => {
 		const panels = (s: ReturnType<typeof frame>) =>
 			childOf(s, VoicePanel).filter((panel) => panel.props.layout === "panel")

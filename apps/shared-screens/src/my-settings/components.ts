@@ -23,8 +23,10 @@ export const SettingsPage = <Msg>(h: Hazel.H<Msg>, options: PageOptions, ...rows
 		.density("relaxed")
 		.key(options.id)
 		.children(
+			// On a phone the bar above names the page (its frame), so the heading is the regular size class's.
 			h.stack
 				.density("tight")
+				.regularOnly()
 				.children(
 					h.heading.size("large").children(options.title),
 					h.text.role("label").tone("muted").children(options.subtitle),

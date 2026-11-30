@@ -399,7 +399,7 @@ const groupRow = (h: H, model: GroupsModel, group: Group, isAdmin: boolean) =>
 								.label(`Delete @${group.handle}`)
 								.icon("trash")
 								.iconOnly()
-								.variant("danger")
+								.variant("ghost")
 								.size("small")
 								.on(
 									"press",

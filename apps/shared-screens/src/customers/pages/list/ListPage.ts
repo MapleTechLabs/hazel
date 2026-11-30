@@ -1181,34 +1181,38 @@ const header = (h: H, model: ListModel, rows: ReadonlyArray<AccountRow>) => {
 			: tab.key === ALL_VIEW_KEY
 				? `Every account from ${namesLabel(PROVIDER_ORDER.map(sourceLabel))}, in one list.`
 				: `${formatCount(rows.length)} account${rows.length === 1 ? "" : "s"} in ${tab.name}, worth ${formatMoney(mrr, model.reportingCurrency)} MRR.`
-	return h.stack
-		.axis("horizontal")
-		.align("start")
-		.density("compact")
-		.children(
-			h.stack
-				.density("none")
-				.children(
-					h.heading.level("1").children("Customers"),
-					h.text.role("label").tone("muted").children(subtitle),
-				),
-			h.spacer,
-			model.lastComputedAtMs === null
-				? null
-				: h.text
-						.role("caption")
-						.tone("muted")
-						.dot()
-						.children(
-							`Synced ${formatRelative(new Date(model.lastComputedAtMs), new Date(h.props.nowMs))}`,
-						),
-			h.button
-				.label("Export CSV")
-				.icon("download")
-				.variant("outline")
-				.size("small")
-				.on("press", M.PressedExport({ scope: "all" })),
-		)
+	return (
+		h.stack
+			.axis("horizontal")
+			.align("start")
+			.density("compact")
+			// On a phone the sync time and Export CSV drop under the title.
+			.wrap()
+			.children(
+				h.stack
+					.density("none")
+					.children(
+						h.heading.level("1").children("Customers"),
+						h.text.role("label").tone("muted").children(subtitle),
+					),
+				h.spacer,
+				model.lastComputedAtMs === null
+					? null
+					: h.text
+							.role("caption")
+							.tone("muted")
+							.dot()
+							.children(
+								`Synced ${formatRelative(new Date(model.lastComputedAtMs), new Date(h.props.nowMs))}`,
+							),
+				h.button
+					.label("Export CSV")
+					.icon("download")
+					.variant("outline")
+					.size("small")
+					.on("press", M.PressedExport({ scope: "all" })),
+			)
+	)
 }
 
 const accountsPerOwner = (accounts: ReadonlyArray<AccountRow> | null): ReadonlyMap<string | null, number> => {

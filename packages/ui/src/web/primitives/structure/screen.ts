@@ -65,8 +65,14 @@ ${HEADER} [data-hz-part="crumbIcon"] > svg, ${HEADER} [data-hz-part="titleIcon"]
 ${HEADER} [data-hz-part="crumbIcon"], ${HEADER} > [data-hz-part="title"] > [data-hz-part="titleIcon"] { vertical-align: -0.1875em; margin-inline-end: var(--hz-space-1_5); }
 ${HEADER} > [data-hz-part="title"] > [data-hz-part="titleIcon"][hidden], ${HEADER} > [data-hz-part="crumbs"] > [data-hz-part="crumbSeparator"][data-trailing] { display: none; }
 ${CONTENT} > [data-hz-slot="meta"] { position: absolute; z-index: 11; }
-${ROOT}[data-toolbar] > [data-hz-part="header"] {
+${ROOT}[data-toolbar]:not([data-toolbar-below]) > [data-hz-part="header"] {
 	padding-inline-end: calc(var(--hz-screen-toolbar) + var(--hz-space-4) + var(--hz-space-2));
+}
+/* A page header with a subtitle on a phone: the title and subtitle take the bar's width and the
+   toolbar is a row under them, as today's page headers wrap their actions under the title. */
+${ROOT}[data-toolbar-below] > [data-hz-part="content"] > [data-hz-slot="toolbar"] {
+	position: static; order: -1; height: auto; flex-wrap: wrap; justify-content: flex-start;
+	padding: var(--hz-space-3) var(--hz-space-4) 0;
 }
 ${ROOT}[data-bar-leading] > [data-hz-part="header"] {
 	padding-inline-start: calc(var(--hz-screen-bar-leading) + var(--hz-space-4) + var(--hz-space-2));
@@ -216,6 +222,9 @@ ${floatingCss}
 
 let counter = 0
 
+/** Under this width (the compact size class) a subtitled screen draws its toolbar under the header. */
+const TOOLBAR_BELOW_UNDER = 768
+
 export const primitive = definePrimitive("screen", ({ document, tag, outer }) => {
 	ensureSheet(document, "screen", css)
 	const node = outer("main")
@@ -254,6 +263,14 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 	const place = () => {
 		const tools = toolbar !== null && toolbar.childElementCount > 0 ? toolbar : null
 		flag(node, "toolbar", tools !== null)
+		flag(
+			node,
+			"toolbar-below",
+			tools !== null &&
+				subtitle.textContent !== "" &&
+				node.getAttribute("data-surface") !== "centered" &&
+				node.getBoundingClientRect().width < TOOLBAR_BELOW_UNDER,
+		)
 		if (tools !== null)
 			node.style.setProperty("--hz-screen-toolbar", `${tools.getBoundingClientRect().width}px`)
 		const lead = barLeading !== null && barLeading.childElementCount > 0 ? barLeading : null

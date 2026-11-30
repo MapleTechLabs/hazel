@@ -763,8 +763,10 @@ const header = (h: H, loaded: boolean) =>
 		.key("header")
 		.density("regular")
 		.children(
+			// On a phone the bar above names the page (its frame), so the heading is the regular size class's.
 			h.stack
 				.density("tight")
+				.regularOnly()
 				.children(
 					h.heading.children("Chat sync"),
 					h.text
@@ -902,10 +904,12 @@ const inboxRow = (h: H, inbox: EmailInbox, channels: ReadonlyArray<HazelChannel>
 		.key(inbox.id)
 		.density("compact")
 		.children(
+			// On a phone Setup guide and the inbox's actions drop under its name and address.
 			h.stack
 				.axis("horizontal")
 				.align("start")
 				.density("cozy")
+				.wrap()
 				.children(
 					h.stack.density("tight").children(
 						h.stack
@@ -992,16 +996,24 @@ const emailSection = (h: H, inboxes: ReadonlyArray<EmailInbox>, channels: Readon
 				.align("start")
 				.density("regular")
 				.inset("page")
+				// On a phone, Add inbox drops under the description.
+				.wrap()
 				.children(
-					h.iconTile.name("envelope"),
 					h.stack
-						.density("tight")
+						.axis("horizontal")
+						.align("start")
+						.density("regular")
 						.children(
-							h.heading.level("2").children("Email"),
-							h.text
-								.tone("muted")
+							h.iconTile.name("envelope"),
+							h.stack
+								.density("tight")
 								.children(
-									"Forward your support address to a Hazel channel. Each email becomes a thread; replies in the thread go back as email.",
+									h.heading.level("2").children("Email"),
+									h.text
+										.tone("muted")
+										.children(
+											"Forward your support address to a Hazel channel. Each email becomes a thread; replies in the thread go back as email.",
+										),
 								),
 						),
 					h.spacer,

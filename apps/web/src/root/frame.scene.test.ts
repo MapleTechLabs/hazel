@@ -124,17 +124,24 @@ describe("the last screen's paint", () => {
 
 describe("mobile", () => {
 	test("a native section's top bar opens its own sidebar sheet; the tab bar has no Menu tab", () => {
-		const model = onPhone("/hazel/settings/integrations/linear")
+		const model = onPhone("/hazel/customers")
 		const s = frame(model)
-			// Settings is the gear in the chat list's header, not a tab.
-			.expect(inTabs(navItem("Settings")))
-			.toBeAbsent()
 			.expect(inTabs(HtmlLocator.role("button", { name: /Menu/ })))
 			.toBeAbsent()
 			.expectMount(TrackAssistantColumn())
-			.click(HtmlLocator.role("button", { name: "Settings menu" }))
-		// Settings' sheet is the shell's (`sections.ts`): no Command runs.
+			.click(HtmlLocator.role("button", { name: "Customers menu" }))
+		// Customers' sheet is the shell's (`sections.ts`): no Command runs.
 		expect(s.pending).toEqual([])
+	})
+
+	test("a settings page leads back to More, which lists every settings page", () => {
+		frame(onPhone("/hazel/settings/integrations/linear"))
+			// Settings is a row of More, not a tab.
+			.expect(inTabs(navItem("Settings")))
+			.toBeAbsent()
+			.expect(HtmlLocator.role("link", { name: "Back" }))
+			.toHaveAttribute("href", "/hazel/more")
+			.expectMount(TrackAssistantColumn())
 	})
 
 	test("the DMs tab is the direct messages list", () => {
@@ -150,7 +157,7 @@ describe("mobile", () => {
 			.expect(inTabs(navItem("Home")))
 			.toHaveAttribute("aria-current", "page")
 		frame(onPhone("/hazel"))
-			.expect(HtmlLocator.role("link", { name: "Back to Chats" }))
+			.expect(HtmlLocator.role("link", { name: "Back" }))
 			.toHaveAttribute("href", "/hazel/chat")
 			.expect(inTabs(navItem("Home")))
 			.toHaveAttribute("aria-current", "page")

@@ -496,19 +496,27 @@ const connectedCard = (h: H, model: SourcesModel, connection: ConnectionRow, con
 			)
 			.children(
 				h.stack.density("cozy").children(
-					// HAZEL-GAP(p4-row-wrap-basis): today a narrow card wraps the buttons under the blurb.
+					// A narrow card (a phone) wraps the buttons under the blurb, as today's does.
 					h.stack
 						.axis("horizontal")
 						.density("cozy")
 						.align("start")
+						.wrap()
 						.children(
-							sourceMark(h, connection.provider, { size: "md" }),
 							h.stack
-								.density("none")
+								.axis("horizontal")
+								.density("cozy")
+								.align("start")
 								.children(
-									sourceTitle(h, connection.provider, statusBadge(h, status)),
-									h.text.role("label").tone("muted").children(descriptor.blurb),
+									sourceMark(h, connection.provider, { size: "md" }),
+									h.stack
+										.density("none")
+										.children(
+											sourceTitle(h, connection.provider, statusBadge(h, status)),
+											h.text.role("label").tone("muted").children(descriptor.blurb),
+										),
 								),
+							h.spacer,
 							h.stack
 								.axis("horizontal")
 								.density("compact")
@@ -650,6 +658,8 @@ const sourcesPage = (h: H, model: SourcesModel) => {
 					.axis("horizontal")
 					.density("compact")
 					.align("start")
+					// The actions drop under the title on a phone.
+					.wrap()
 					.children(
 						h.stack
 							.density("none")

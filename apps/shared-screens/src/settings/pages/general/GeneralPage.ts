@@ -248,10 +248,12 @@ const dangerCard = (h: H) => {
 		},
 		cardBody(
 			h,
+			// On a phone the button drops under its explanation instead of squeezing it to a column.
 			h.stack
 				.axis("horizontal")
 				.align("center")
 				.density("cozy")
+				.wrap()
 				.children(
 					h.stack
 						.density("tight")
