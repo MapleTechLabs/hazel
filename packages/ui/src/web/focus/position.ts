@@ -95,7 +95,9 @@ export const applyPlacement = (panel: HTMLElement, anchor: Rect, placement: Plac
 }
 
 /**
- * Keeps `panel` placed while it is open: on scroll anywhere and on resize, once per frame. Returns
+ * Keeps `panel` placed while it is open: on scroll anywhere, on resize, and when the panel itself
+ * changes size (settings whose rows come and go: a panel placed over its anchor would otherwise grow
+ * past the window's edge), once per frame. Returns
  * the stop. `anchor` is read each time, so a moving trigger is followed. A panel that left the page
  * without its stop being called stops at the next scroll or resize.
  */
@@ -107,6 +109,7 @@ export const trackPlacement = (panel: HTMLElement, anchor: () => Rect | undefine
 		frame = undefined
 		window?.removeEventListener("scroll", schedule, true)
 		window?.removeEventListener("resize", schedule)
+		sizes?.disconnect()
 	}
 	const update = () => {
 		const rect = anchor()
@@ -124,5 +127,7 @@ export const trackPlacement = (panel: HTMLElement, anchor: () => Rect | undefine
 	update()
 	window?.addEventListener("scroll", schedule, true)
 	window?.addEventListener("resize", schedule)
+	const sizes = window?.ResizeObserver === undefined ? undefined : new window.ResizeObserver(schedule)
+	sizes?.observe(panel)
 	return stop
 }

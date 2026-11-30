@@ -239,7 +239,7 @@
 							{
 								"tag": "button",
 								"props": {
-									"label": "Audio settings",
+									"label": "Call settings",
 									"icon": "gear",
 									"iconOnly": true,
 									"variant": "ghost"

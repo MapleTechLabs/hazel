@@ -3,8 +3,9 @@
 // once `video` says there is one. The name chip sits in the bottom start corner, the `marks` in the
 // bottom end one, the `actions` in the top end one (shown on hover or focus; always on touch).
 //
-// What the recipe cannot say is here: the layers, the speaking ring (inside the tile's edge, so a
-// scrolling strip never clips it; it comes at once and leaves after a hold, as an avatar's), the
+// What the recipe cannot say is here: the layers, the speaking ring (inside the tile's edge, over
+// the picture, so a scrolling strip never clips it; it comes at once and leaves after a hold, as an
+// avatar's), the
 // 16:9 box of a tile that nothing else sizes, and what a small tile drops (its `detail`).
 import { definePrimitive, flag, option, part } from "../define.ts"
 import { ensureSheet, textOf } from "../list/runtime.ts"
@@ -21,17 +22,24 @@ ${ROOT} {
 	position: relative; isolation: isolate; overflow: hidden; display: grid; place-items: center;
 	width: 100%; aspect-ratio: 16 / 9; min-width: 0; min-height: 0;
 	container: hz-call-tile / inline-size;
-	outline: 2px solid transparent; outline-offset: -2px;
-	transition: outline-color var(--hz-duration-slow) ease-out var(--hz-duration-fast);
 }
-${ROOT}[data-speaking] { outline-color: var(--hz-color-success); transition: outline-color var(--hz-duration-fast) ease-out; }
-${ROOT}[role="button"] { cursor: pointer; }
-${ROOT}[role="button"]:focus-visible { outline-color: var(--hz-color-focus-ring); transition: none; }
+/* The ring is a layer of its own over the picture: an outline would be painted under a video. */
+${ROOT}::after {
+	content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none;
+	box-shadow: inset 0 0 0 2px var(--hz-call-ring, transparent);
+	transition: box-shadow var(--hz-duration-slow) ease-out var(--hz-duration-fast);
+}
+${ROOT}[data-speaking] { --hz-call-ring: var(--hz-color-success); }
+${ROOT}[data-speaking]::after { transition: box-shadow var(--hz-duration-fast) ease-out; }
+${ROOT}[role="button"] { cursor: pointer; outline: none; }
+${ROOT}[role="button"]:focus-visible { --hz-call-ring: var(--hz-color-focus-ring); }
+${ROOT}[role="button"]:focus-visible::after { transition: none; }
 @media (hover: hover) {
-	${ROOT}[role="button"]:not([data-speaking]):hover { outline-color: var(--hz-color-border-hover); transition: none; }
+	${ROOT}[role="button"]:not([data-speaking], :focus-visible):hover { --hz-call-ring: var(--hz-color-border-hover); }
+	${ROOT}[role="button"]:not([data-speaking]):hover::after { transition: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-	${ROOT}, ${ROOT}[data-speaking] { transition-duration: 0s; }
+	${ROOT}::after, ${ROOT}[data-speaking]::after { transition-duration: 0s; }
 }
 /* The stand-in gives way to the picture; the picture's slot takes no room without one. */
 ${ROOT}[data-video] > :not([data-hz-slot], [data-hz-part]) { visibility: hidden; }
