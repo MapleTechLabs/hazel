@@ -108,9 +108,8 @@ const css = `
 [data-hz=searchField] { position: relative; }
 [data-hz=searchField] > [data-hz-part=shortcut] {
 	position: absolute; inset-inline-end: calc(var(--hz-space-2) - 1px); pointer-events: none;
-	/* Today's 18px cap sits on the baseline of a 24px line box centred on the field (2.5px below
-	   centre), and its bottom edge is heavier. */
-	top: calc(50% - var(--hz-space-px) * 6.5);
+	/* Centred on the field; its bottom edge is heavier, as a key's. */
+	top: 50%; translate: 0 -50%;
 	border-bottom-color: var(--hz-color-border-hover);
 }
 /* A placeholder longer than the field ends in an ellipsis; it stops short of the key cap, which shows

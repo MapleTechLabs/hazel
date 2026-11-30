@@ -49,7 +49,7 @@ export const choiceGroup = defineRecipe<
 	base: {
 		root: { layout: "column", rowGap: "2", fill: true },
 		parts: {
-			label: { text: "body", strong: true, color: "fg" },
+			label: { text: "label", strong: true, color: "fg" },
 			description: { text: "caption", color: "muted-fg" },
 			error: { text: "caption", color: "danger-subtle-fg" },
 			// Radio rows: `space-y-3`, the dot in a line-high cell beside the label (`radioLayoutStyles`).

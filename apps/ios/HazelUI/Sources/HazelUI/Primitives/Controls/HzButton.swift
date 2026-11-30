@@ -185,6 +185,10 @@ struct ButtonFace: ButtonStyle {
                         .accessibilityHidden(true)
                 }
             }
+            // The contract's press (`MOTION.md`): 0.98 at once, eased back on release, as the web's
+            // renderer does. Not while disabled or loading, which take no press.
+            .scaleEffect(pressed && !face.states.contains(.disabled) && !loading ? 0.98 : 1)
+            .animation(pressed ? nil : controlAnimation(root, reduceMotion: reduceMotion), value: pressed)
             .onHover { hovering = $0 }
             .animation(controlAnimation(root, reduceMotion: reduceMotion), value: states)
         }

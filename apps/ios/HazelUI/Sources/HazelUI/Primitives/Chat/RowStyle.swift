@@ -88,7 +88,9 @@ enum RowFont {
     static func of(_ style: HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass, weight: Int? = nil) -> UIFont {
         let metrics = HazelTheme.text(style.text ?? .body, sizeClass)
         let w = weight ?? (style.strong == true ? HazelTheme.Font.weightStrong : HazelTheme.Font.weightRegular)
-        return inter(metrics.size, weight: w)
+        let font = inter(metrics.size, weight: w)
+        // `numeric` (a time, a count) is tabular, as the web's `tabular-nums` and SwiftUI's `hzText`.
+        return style.numeric == true ? font.withMonospacedDigits() : font
     }
 }
 
@@ -109,6 +111,8 @@ struct PartStyle {
     var ring: UIColor? { (style.ring ?? style.borderColor)?.ui(dark) }
     var metrics: HazelTheme.TypeMetrics { HazelTheme.text(style.text ?? .body, sizeClass) }
     var lineHeight: CGFloat { style.leading ?? metrics.lineHeight }
+    /// The step's tracking in points (Inter's dynamic metrics), plus `wider` when the recipe sets it.
+    var tracking: CGFloat { style.tracking(sizeClass) }
     func font(weight: Int? = nil) -> UIFont { RowFont.of(style, sizeClass, weight: weight) }
 
     /// The same part at another type step, at that step's line height (an emoji-only body).

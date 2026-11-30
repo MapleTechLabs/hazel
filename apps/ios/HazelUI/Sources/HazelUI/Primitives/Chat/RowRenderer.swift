@@ -186,11 +186,11 @@ public enum RowRenderer {
         let authorBaseline = baseline(authorFont, lineHeight)
 
         enum Piece { case text(NSAttributedString, UIFont, CGFloat, String?), box(CGSize, (CGRect, inout Builder) -> Void) }
-        var pieces: [Piece] = [.text(RowText.string(author, authorFont, authorStyle.ink ?? .label, lineHeight: lineHeight), authorFont, lineHeight, "pressAuthor")]
+        var pieces: [Piece] = [.text(RowText.string(author, authorFont, authorStyle.ink ?? .label, lineHeight: lineHeight, kern: root.tracking), authorFont, lineHeight, "pressAuthor")]
         if let status = row.status {
             let label = PartStyle(HazelTheme.Recipes.reactionBar, "reaction", b.c)
             let font = RowFont.inter(label.metrics.size, weight: HazelTheme.Font.weightRegular)
-            pieces.append(.text(RowText.string(status, font, root.ink ?? .label, lineHeight: label.metrics.lineHeight), font, label.metrics.lineHeight, nil))
+            pieces.append(.text(RowText.string(status, font, root.ink ?? .label, lineHeight: label.metrics.lineHeight, kern: label.tracking), font, label.metrics.lineHeight, nil))
         }
         if let provider = row.provider {
             let size = Token.space("3.5")
@@ -363,7 +363,7 @@ public enum RowRenderer {
         let tw = RowText.measure(text).width
         b.items.append(.text(text, CGRect(x: px, y: y, width: tw + 1, height: line)))
         px += tw + gap
-        var attrs = RowText.attrs(style.font(weight: HazelTheme.Font.weightStrong), ink, lineHeight: line, wrap: false)
+        var attrs = RowText.attrs(style.font(weight: HazelTheme.Font.weightStrong), ink, lineHeight: line, wrap: false, kern: style.tracking)
         attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue
         let retry = NSAttributedString(string: "Retry", attributes: attrs)
         let rw = RowText.measure(retry).width
@@ -409,7 +409,7 @@ public enum RowRenderer {
                 var tx = x
                 if let marker {
                     tx += Token.space("1")
-                    let m = RowText.string(marker, base.font(), muted, lineHeight: base.lineHeight)
+                    let m = RowText.string(marker, base.font(), muted, lineHeight: base.lineHeight, kern: base.tracking)
                     let mw = RowText.measure(m).width
                     b.items.append(.text(m, CGRect(x: tx, y: y, width: mw + 1, height: base.lineHeight)))
                     tx += mw + Token.space("1.5")
@@ -460,7 +460,8 @@ public enum RowRenderer {
                 color = accent
                 extra[.underlineStyle] = NSUnderlineStyle.single.rawValue
             }
-            var attrs = RowText.attrs(font, color, lineHeight: line)
+            // The body's tracking on Inter runs; inline code is mono, which the web sets untracked.
+            var attrs = RowText.attrs(font, color, lineHeight: line, kern: run.kind == .code ? 0 : base.tracking)
             attrs.merge(extra) { _, new in new }
             let start = text.length
             // A chip's horizontal padding: kern before its first glyph (on the previous one) and after its last.
@@ -555,7 +556,7 @@ public enum RowRenderer {
             let fill = mine ? HazelTheme.Colors.primaryTint.ui(b.c.dark) : style.fill ?? .clear
             let ring = mine ? HazelTheme.Colors.primaryTintRing.ui(b.c.dark) : style.ring ?? .separator
             let emoji = RowText.string(reaction.emoji, style, color: ink, wrap: false)
-            let countAttrs = RowText.attrs(style.font().withMonospacedDigits(), ink, lineHeight: style.lineHeight, wrap: false)
+            let countAttrs = RowText.attrs(style.font().withMonospacedDigits(), ink, lineHeight: style.lineHeight, wrap: false, kern: style.tracking)
             let count = NSAttributedString(string: "\(reaction.count)", attributes: countAttrs)
             let ew = RowText.measure(emoji).width, cw = RowText.measure(count).width
             let inner = style.style.gap ?? Token.space("1")

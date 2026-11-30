@@ -30,6 +30,8 @@ export const reactionBar = defineRecipe<{}, "addable", "reaction" | "addReaction
 				color: "fg",
 				ring: "separator",
 			},
+			// Tabular figures: a count that rolls 9 to 10 widens by one figure, never by a glyph's width.
+			count: { numeric: true },
 			addReaction: {
 				layout: "inline-row",
 				align: "center",

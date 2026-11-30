@@ -19,19 +19,22 @@ enum RowText {
         return p
     }
 
-    static func attrs(_ font: UIFont, _ color: UIColor, lineHeight: CGFloat, wrap: Bool = true) -> [NSAttributedString.Key: Any] {
-        [
+    /// `kern` is the type step's tracking in points (`PartStyle.tracking`), as SwiftUI's `hzText` applies it.
+    static func attrs(_ font: UIFont, _ color: UIColor, lineHeight: CGFloat, wrap: Bool = true, kern: CGFloat = 0) -> [NSAttributedString.Key: Any] {
+        var out: [NSAttributedString.Key: Any] = [
             .font: font, .foregroundColor: color, .paragraphStyle: paragraph(lineHeight, wrap: wrap),
             .baselineOffset: (lineHeight - font.lineHeight) / 2,
         ]
+        if kern != 0 { out[.kern] = kern }
+        return out
     }
 
-    static func string(_ text: String, _ font: UIFont, _ color: UIColor, lineHeight: CGFloat, wrap: Bool = true) -> NSAttributedString {
-        NSAttributedString(string: text, attributes: attrs(font, color, lineHeight: lineHeight, wrap: wrap))
+    static func string(_ text: String, _ font: UIFont, _ color: UIColor, lineHeight: CGFloat, wrap: Bool = true, kern: CGFloat = 0) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: attrs(font, color, lineHeight: lineHeight, wrap: wrap, kern: kern))
     }
 
     static func string(_ text: String, _ part: PartStyle, weight: Int? = nil, color: UIColor? = nil, wrap: Bool = true) -> NSAttributedString {
-        string(text, part.font(weight: weight), color ?? part.ink ?? .label, lineHeight: part.lineHeight, wrap: wrap)
+        string(text, part.font(weight: weight), color ?? part.ink ?? .label, lineHeight: part.lineHeight, wrap: wrap, kern: part.tracking)
     }
 
     /// The size `text` takes within `width` (unbounded height).

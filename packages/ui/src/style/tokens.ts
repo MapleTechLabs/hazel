@@ -336,12 +336,21 @@ export const tokens = {
 	},
 	/**
 	 * Tailwind's steps as the kit uses them per size class (`text-base/6 sm:text-sm/5` is `body`).
+	 * Tracking follows Inter's dynamic metrics (rsms.me/inter/dynmetrics: -0.006em at 14px, -0.011em at
+	 * 16, -0.014em at 18, -0.017em at 20, -0.019em at 24); 12px and under sit at 0, where Inter is set.
 	 * `title` and `display` are heading.styles.ts's `section` and `display` (tracking in px from its em);
-	 * `code` is the app's `font-mono text-sm` (code blocks, inline code), set in the mono family.
+	 * `code` is 13/20 in the mono family (code blocks, inline code): a step under the sans, whose
+	 * x-height the mono's matches at that size.
 	 */
 	text: {
-		body: { compact: { size: 16, lineHeight: 24 }, regular: { size: 14, lineHeight: 20 } },
-		label: { compact: { size: 14, lineHeight: 20 }, regular: { size: 14, lineHeight: 20 } },
+		body: {
+			compact: { size: 16, lineHeight: 24, tracking: -0.176 },
+			regular: { size: 14, lineHeight: 20, tracking: -0.084 },
+		},
+		label: {
+			compact: { size: 14, lineHeight: 20, tracking: -0.084 },
+			regular: { size: 14, lineHeight: 20, tracking: -0.084 },
+		},
 		caption: { compact: { size: 12, lineHeight: 16 }, regular: { size: 12, lineHeight: 16 } },
 		title: {
 			compact: { size: 16, lineHeight: 24, tracking: -0.176 },
@@ -351,7 +360,7 @@ export const tokens = {
 			compact: { size: 24, lineHeight: 32, tracking: -0.48 },
 			regular: { size: 24, lineHeight: 32, tracking: -0.48 },
 		},
-		code: { compact: { size: 14, lineHeight: 20 }, regular: { size: 14, lineHeight: 20 } },
+		code: { compact: { size: 13, lineHeight: 20 }, regular: { size: 13, lineHeight: 20 } },
 		// heading.styles.ts `label` (`text-xs uppercase tracking-wider`) and kbd.styles.ts `md` (`text-2xs`).
 		overline: {
 			compact: { size: 12, lineHeight: 16, tracking: 0.6 },
@@ -362,16 +371,25 @@ export const tokens = {
 		tiny: { compact: { size: 11, lineHeight: 16 }, regular: { size: 11, lineHeight: 16 } },
 		micro: { compact: { size: 10, lineHeight: 16 }, regular: { size: 10, lineHeight: 16 } },
 		// A conversation row's two-line preview (`mobile-dms.ts`: `text-sm leading-snug`).
-		snug: { compact: { size: 14, lineHeight: 19.25 }, regular: { size: 14, lineHeight: 19.25 } },
+		snug: {
+			compact: { size: 14, lineHeight: 19.25, tracking: -0.084 },
+			regular: { size: 14, lineHeight: 19.25, tracking: -0.084 },
+		},
 		// Chat text: today's message row is `text-base/6` at every width.
-		reading: { compact: { size: 16, lineHeight: 24 }, regular: { size: 16, lineHeight: 24 } },
+		reading: {
+			compact: { size: 16, lineHeight: 24, tracking: -0.176 },
+			regular: { size: 16, lineHeight: 24, tracking: -0.176 },
+		},
 		// A KPI's value (kpi-tile.ts `text-2xl/8 tracking-tight max-md:text-xl/7`, -0.025em).
 		stat: {
 			compact: { size: 20, lineHeight: 28, tracking: -0.5 },
 			regular: { size: 24, lineHeight: 32, tracking: -0.6 },
 		},
 		// Tailwind's `text-xl` (20/28): the empty channel's line.
-		hero: { compact: { size: 20, lineHeight: 28 }, regular: { size: 20, lineHeight: 28 } },
+		hero: {
+			compact: { size: 20, lineHeight: 28, tracking: -0.34 },
+			regular: { size: 20, lineHeight: 28, tracking: -0.34 },
+		},
 		// A page header's title (heading.styles.ts `title`: `text-lg/7 tracking-[-0.014em]`).
 		headline: {
 			compact: { size: 18, lineHeight: 28, tracking: -0.252 },
@@ -379,10 +397,13 @@ export const tokens = {
 		},
 		// A dialog's title and description (dialog.styles.ts `text-lg/6 sm:text-base/6`, `text-base/6 sm:text-sm/6`).
 		modalTitle: {
-			compact: { size: 18, lineHeight: 24, tracking: -0.198 },
+			compact: { size: 18, lineHeight: 24, tracking: -0.252 },
 			regular: { size: 16, lineHeight: 24, tracking: -0.176 },
 		},
-		modalText: { compact: { size: 16, lineHeight: 24 }, regular: { size: 14, lineHeight: 24 } },
+		modalText: {
+			compact: { size: 16, lineHeight: 24, tracking: -0.176 },
+			regular: { size: 14, lineHeight: 24, tracking: -0.084 },
+		},
 	},
 	/** Tailwind's 4px grid by step name (`3` is `--spacing(3)`, 12px): every step the kit uses. */
 	space: {
