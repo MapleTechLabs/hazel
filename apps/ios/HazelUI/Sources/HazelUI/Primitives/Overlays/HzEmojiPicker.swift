@@ -132,14 +132,23 @@ enum EmojiSupport {
         }
     }
 
-    /// Every code point of the emoji (but the joiners and variation selectors) has a glyph.
+    /// The whole sequence lays out as one glyph the font has: a ZWJ sequence, flag or skin tone newer
+    /// than the font comes apart into its pieces (or a missing glyph), which a per-code-point check
+    /// would let through.
     static func draws(_ emoji: String) -> Bool {
         if let hit = known[emoji] { return hit }
-        let scalars = emoji.unicodeScalars.filter { $0.value != 0x200D && !(0xFE00 ... 0xFE0F).contains($0.value) }
-        let ok = scalars.allSatisfy { scalar in
-            var units = Array(String(scalar).utf16)
-            var glyphs = [CGGlyph](repeating: 0, count: units.count)
-            return CTFontGetGlyphsForCharacters(font, &units, &glyphs, units.count)
+        let line = CTLineCreateWithAttributedString(
+            NSAttributedString(string: emoji, attributes: [.init(kCTFontAttributeName as String): font]))
+        var ok = CTLineGetGlyphCount(line) == 1
+        if ok, let runs = CTLineGetGlyphRuns(line) as? [CTRun] {
+            for run in runs {
+                var glyphs = [CGGlyph](repeating: 0, count: CTRunGetGlyphCount(run))
+                CTRunGetGlyphs(run, CFRange(location: 0, length: 0), &glyphs)
+                // A run in another font is a fallback, not the emoji face.
+                let face = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName]
+                let name = face.map { CTFontCopyPostScriptName($0 as! CTFont) as String }
+                if glyphs.contains(0) || name != (CTFontCopyPostScriptName(font) as String) { ok = false }
+            }
         }
         known[emoji] = ok
         return ok

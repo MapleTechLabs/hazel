@@ -12,6 +12,9 @@ struct HzComposer: View {
     @State private var trigger: ComposerTrigger?
     @State private var focused = false
     @State private var hovering = false
+    /// The `above` slot's, the action buttons' and the send button's frames on screen: taps there are
+    /// those controls', not the field's (the row's empty middle still focuses it).
+    @State private var controlFrames: [CGRect] = [.zero, .zero, .zero]
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var scheme
     @Environment(\.hzFloatingComposer) private var floating
@@ -47,6 +50,7 @@ struct HzComposer: View {
         // Three rows always, as the web's grid keeps its row gaps when a slot is empty.
         return VStack(alignment: .leading, spacing: root.gap ?? 0) {
             HStack(spacing: s["above"]!.gap ?? 0) { SlotView(tree: tree, node: node, name: "above") }
+                .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { controlFrames[0] = $0 }
             ComposerTextView(
                 input: input, focused: $focused,
                 style: ComposerMarkup.Style(
@@ -71,7 +75,9 @@ struct HzComposer: View {
             .accessibilityLabel(placeholder.isEmpty ? "Message" : placeholder)
             .hzBox(field)
             HStack(spacing: s["actions"]!.gap ?? 0) {
-                SlotView(tree: tree, node: node, name: "actions")
+                // One stack around the slot, so its buttons measure as one frame.
+                HStack(spacing: s["actions"]!.gap ?? 0) { SlotView(tree: tree, node: node, name: "actions") }
+                    .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { controlFrames[1] = $0 }
                 Spacer(minLength: 0)
                 Button {
                     if canSend, !disabled { input.submit() }
@@ -86,16 +92,20 @@ struct HzComposer: View {
                 .buttonStyle(.plain)
                 .disabled(disabled || !canSend)
                 .accessibilityLabel("Send")
+                .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { controlFrames[2] = $0 }
             }
             // Where the row, and so its first action (Attach), is on screen: Attach's sheet points there.
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { ComposerDrops.actions = $0 }
         }
         .hzComposerSurface(root, scheme, glass: floating)
-        // The whole card is the field, as Messages' input is: a tap anywhere but on a button (the
-        // padding, the gap above the actions, beside a short line) puts the caret in it. The text view
-        // itself is one line tall, a small target in a card several times that.
+        // The whole card is the field, as Messages' input is: a tap on the padding, the gap or beside a
+        // short line puts the caret in it (the text view itself is one line tall, a small target in a
+        // card several times that). Taps in the `above` slot and the actions row stay their controls'.
         .contentShape(.rect)
-        .simultaneousGesture(TapGesture().onEnded { if !disabled, !focused { focused = true } })
+        .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
+            guard !disabled, !focused, !controlFrames.contains(where: { $0.contains(tap.location) }) else { return }
+            focused = true
+        })
         .onHover { hovering = $0 }
         .onDrop(of: [.fileURL, .image, .data], isTargeted: nil) { providers in
             guard tree.handles(node.id, "files"), !providers.isEmpty else { return false }

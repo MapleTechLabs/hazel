@@ -53,7 +53,7 @@ struct LeafView: View {
         .accessibilityElement(children: .contain)
         // A picture it drew a placeholder for (a photo uploading in the composer, an embed's image).
         .onReceive(NotificationCenter.default.publisher(for: RowImages.loaded)) { note in
-            guard let url = note.object as? String, box.last?.pendingMedia.contains(url) == true else { return }
+            guard let url = note.object as? String, box.awaits(url) else { return }
             box.invalidate()
             arrivals += 1
         }
@@ -106,6 +106,11 @@ final class LeafBox: @unchecked Sendable {
         self.events = events
         layouts = [:]
         images = [:]
+    }
+
+    /// Whether any layout kept (any width drawn) drew a placeholder for `url`.
+    func awaits(_ url: String) -> Bool {
+        layouts.values.contains { $0.pendingMedia.contains(url) }
     }
 
     /// Draws again from the same props (a picture it waited on arrived).

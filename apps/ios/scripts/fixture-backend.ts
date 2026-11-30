@@ -173,7 +173,12 @@ const klipy = (url: URL): Response | undefined => {
 	const base = `http://127.0.0.1:${port}/__fixture/gif`
 	const variant = (name: string, ext: string) => {
 		const [, width, height] = /(\d+)x(\d+)/.exec(name) ?? ["", "200", "150"]
-		return { url: `${base}/${name}.${ext}`, width: Number(width), height: Number(height), size: 1 }
+		return {
+			url: `${base}/${encodeURIComponent(`${name}.${ext}`)}`,
+			width: Number(width),
+			height: Number(height),
+			size: 1,
+		}
 	}
 	const resolution = (name: string) => ({
 		gif: variant(name, "gif"),

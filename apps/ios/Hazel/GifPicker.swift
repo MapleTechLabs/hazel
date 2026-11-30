@@ -89,14 +89,25 @@ private struct GifPickerPanel: View {
         }
         .sensoryFeedback(.selection, trigger: picked)
         .onChange(of: query) { _, text in
-            // The screen searches after today's 300ms pause in typing.
+            // The screen searches after today's 300ms pause in typing; a cleared field at once, so a
+            // chip pressed right after clearing is not undone by the late empty query.
             pause?.cancel()
+            let trimmed = text.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty {
+                send("query", .object(["text": .string("")]))
+                return
+            }
             pause = Task {
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
-                send("query", .object(["text": .string(text.trimmingCharacters(in: .whitespaces))]))
+                send("query", .object(["text": .string(trimmed)]))
             }
         }
+        // Each opening starts on trending with an empty field: the screen keeps its last search while
+        // the sheet is closed, and the field here starts empty.
+        .onAppear { send("query", .object(["text": .string("")])) }
+        // A search still waiting must not change the results after the sheet went away.
+        .onDisappear { pause?.cancel() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("GIF picker")
     }
@@ -307,27 +318,31 @@ final class GifPlayer {
     private(set) var frame: UIImage?
     @ObservationIgnored private var key: String?
     @ObservationIgnored private var playing = false
+    /// Each playback's identity: a superseded animation stops at its next frame, even when the same
+    /// URL plays again before then.
+    @ObservationIgnored private var session = 0
     @ObservationIgnored private var load: Task<Void, Never>?
 
     func play(still: String, animated: String) {
         guard key != animated else { return }
         stop()
         key = animated
+        let token = session
         load = Task { [weak self] in
             if let data = await GifBytes.shared.data(still), let self, self.key == animated, !self.playing,
                self.frame == nil {
                 self.frame = UIImage(data: data)
             }
             guard let data = await GifBytes.shared.data(animated), let self, self.key == animated else { return }
-            self.animate(data, key: animated)
+            self.animate(data, key: animated, token: token)
         }
     }
 
-    private func animate(_ data: Data, key: String) {
+    private func animate(_ data: Data, key: String, token: Int) {
         playing = true
         let options = [kCGImageAnimationLoopCount: 0] as CFDictionary
         CGAnimateImageDataWithBlock(data as CFData, options) { [weak self] _, frame, stop in
-            guard let self, self.key == key, self.playing else {
+            guard let self, self.session == token, self.key == key, self.playing else {
                 stop.pointee = true
                 return
             }
@@ -340,6 +355,7 @@ final class GifPlayer {
         load = nil
         playing = false
         key = nil
+        session += 1
     }
 
     /// A frame of its own: ImageIO hands each frame in a buffer it reuses, which draws as nothing
