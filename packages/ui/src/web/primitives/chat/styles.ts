@@ -639,10 +639,10 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	],
 
 	// The chat's tooltips (`tooltip-host.ts`): a raised panel on the `tooltip` recipe's bubble metrics
-	// (24px on one line: `rounded-md px-2 py-1 text-xs/4`); reactions lay out `gap-3 px-3 py-2`.
+	// (24px on one line, its hairline inside: `rounded-md px-2 py-[calc(--spacing(1)-1px)] text-xs/4`); reactions lay out `gap-3 px-3 py-2`.
 	[
 		`${TIP}:is([data-look="panel"], [data-look="reaction"])`,
-		`max-width: calc(${space("24")} * 4); padding: ${space("1")} ${space("2")}; border: 1px solid ${color("overlay-border")};
+		`max-width: calc(${space("24")} * 4); padding: calc(${space("1")} - 1px) ${space("2")}; border: 1px solid ${color("overlay-border")};
 		border-radius: ${radius("md")}; background-color: ${color("overlay")}; color: ${color("overlay-fg")};
 		box-shadow: var(--hz-shadow-md); font-size: var(--hz-text-caption-size); line-height: ${space("4")};
 		font-weight: normal; white-space: normal;`,
