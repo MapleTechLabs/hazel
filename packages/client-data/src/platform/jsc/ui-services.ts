@@ -104,13 +104,14 @@ export const HapticsJsc = Layer.sync(Haptics, () =>
 
 type SharedOutcome = Effect.Success<ReturnType<Share["Service"]["share"]>>
 
-/**
- * The share sheet (a dismissed sheet is `cancelled`). A host without one, or a sheet that refuses (one
- * already up), copies the link instead (`copied`), as the web does; with neither it fails `unavailable`.
- */
 /** What the host answers for a link it cannot parse (`NativeShare.swift`). */
 const NOT_A_URL = "Not a URL"
 
+/**
+ * The share sheet (a dismissed sheet is `cancelled`). A host without one, or a sheet that refuses (one
+ * already up), copies the link instead (`copied`), as the web does; with neither it fails `unavailable`.
+ * A link the host cannot parse fails `unavailable` rather than landing on the clipboard.
+ */
 export const ShareJsc = Layer.sync(Share, () =>
 	Share.of({
 		share: ({ url, title }) =>
