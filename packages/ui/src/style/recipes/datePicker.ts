@@ -70,7 +70,7 @@ export const datePicker = defineRecipe<
 		// `fieldStyles`: the label, then the control `mt-2`, then the description or error `mt-2`.
 		root: { layout: "column", rowGap: "2", fill: true },
 		parts: {
-			label: { text: "body", strong: true, color: "fg" },
+			label: { text: "label", strong: true, color: "fg" },
 			// The kit's date input (`dateInputStyles`) and its group, as one row on the field's fill.
 			field: {
 				layout: "row",
@@ -84,15 +84,14 @@ export const datePicker = defineRecipe<
 				text: "body",
 				transition: "fast",
 			},
-			// The kit's segments are `tracking-wider`; the literals between them inherit it.
+			// Set as one value: the literals between segments sit at the text's own spacing.
 			segments: {
 				grow: true,
-				tracking: "wider",
 				paddingX: { step: "3.5", lessBorder: true },
 				paddingY: { step: "2.5", lessBorder: true },
 			},
 			// Colours are the renderer's: focus and placeholder states, which a recipe cannot reach per segment.
-			segment: { radius: "sm", paddingX: "1", paddingY: "0.5", numeric: true },
+			segment: { radius: "sm", paddingX: "0.5", paddingY: "0.5", numeric: true },
 			clear: {
 				layout: "row",
 				align: "center",
@@ -115,8 +114,8 @@ export const datePicker = defineRecipe<
 				transition: "fast",
 			},
 			triggerIcon: { size: "4.5" },
-			description: { text: "label", color: "muted-fg" },
-			error: { text: "label", color: "danger-subtle-fg" },
+			description: { text: "caption", color: "muted-fg" },
+			error: { text: "caption", color: "danger-subtle-fg" },
 			// `popoverContentBase` with `datePickerOverlayClassName(1)`.
 			panel: {
 				layout: "column",
