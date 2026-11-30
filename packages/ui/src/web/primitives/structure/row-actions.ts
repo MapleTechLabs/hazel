@@ -9,7 +9,8 @@ import type { RowAction } from "../../../vocabulary/content.ts"
 import type { Rect } from "../../../vocabulary/Hazel.ts"
 import { svg } from "../../icons.ts"
 import { flag, part, type Plain } from "../define.ts"
-import { ariaKeys, createMenuList, type MenuList } from "../overlays/menu-list.ts"
+import { ariaKeys } from "../aria-keys.ts"
+import { createMenuList, type MenuList } from "../overlays/menu-list.ts"
 
 /** How wide each swipe action is, in px. */
 const SWIPE_ACTION = 72

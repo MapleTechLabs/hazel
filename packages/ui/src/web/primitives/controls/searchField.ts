@@ -5,6 +5,7 @@
  */
 // Owned by lane A2.
 import { svg } from "../../icons.ts"
+import { ariaKeys } from "../aria-keys.ts"
 import { definePrimitive, option, part, type Primitive } from "../define.ts"
 import { enterKeyHint, fire, focusNextField, revisioned } from "./field.ts"
 import { ensureStyles } from "./styles.ts"
@@ -60,7 +61,8 @@ export const primitive = definePrimitive("searchField", ({ document, tag, outer 
 			else if (name === "submitLabel") submitLabel = enterKeyHint(input, value, "search")
 			else if (name === "shortcut") {
 				shortcut.textContent = typeof value === "string" ? value : ""
-				if (typeof value === "string") input.setAttribute("aria-keyshortcuts", value)
+				const aria = typeof value === "string" ? ariaKeys(value) : undefined
+				if (aria !== undefined) input.setAttribute("aria-keyshortcuts", aria)
 				else input.removeAttribute("aria-keyshortcuts")
 				syncShortcut()
 			}

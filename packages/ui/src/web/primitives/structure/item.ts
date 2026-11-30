@@ -4,6 +4,7 @@
 // and swipes, each raising `action {id}`.
 import { measureNode } from "../../focus/measure.ts"
 import { rollCount } from "../../motion.ts"
+import { ariaKeys } from "../aria-keys.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
 import { ensureSheet, fire, hitArea, listens, textOf } from "../list/runtime.ts"
 import { attachRowActions, rowActionsCss, rowActionsOf } from "./row-actions.ts"
@@ -456,8 +457,10 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 				shortcut.textContent = textOf(value)
 				shortcut.hidden = textOf(value) === ""
 				shortcut.setAttribute("aria-hidden", "true")
-				if (textOf(value) === "") control.removeAttribute("aria-keyshortcuts")
-				else control.setAttribute("aria-keyshortcuts", textOf(value))
+				// ARIA key names (`Meta+K`), never the shown glyphs; a hint with no name sets none.
+				const aria = ariaKeys(textOf(value))
+				if (aria === undefined) control.removeAttribute("aria-keyshortcuts")
+				else control.setAttribute("aria-keyshortcuts", aria)
 			} else if (name === "href") {
 				href = typeof value === "string" ? value : undefined
 				swap()

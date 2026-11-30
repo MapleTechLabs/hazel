@@ -13,6 +13,7 @@
  */
 // Owned by lane A2.
 import { svg } from "../../icons.ts"
+import { ariaKeys } from "../aria-keys.ts"
 import { definePrimitive, flag, option, part } from "../define.ts"
 import { spinner } from "../overlays/spinner.ts"
 import { ensureChoiceStyles } from "./choice-styles.ts"
@@ -160,8 +161,9 @@ export const primitive = definePrimitive("button", ({ document, outer, self }) =
 		} else if (name === "shortcut") {
 			keys = typeof value === "string" ? value : ""
 			shortcut.textContent = keys
-			if (keys === "") node.removeAttribute("aria-keyshortcuts")
-			else node.setAttribute("aria-keyshortcuts", keys)
+			const aria = ariaKeys(keys)
+			if (aria === undefined) node.removeAttribute("aria-keyshortcuts")
+			else node.setAttribute("aria-keyshortcuts", aria)
 			draw()
 		} else if (name === "circle") flag(node, "circle", value)
 		else if (name === "disabled") {

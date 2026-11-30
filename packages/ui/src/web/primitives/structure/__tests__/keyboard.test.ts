@@ -52,7 +52,7 @@ describe("hz:item: the control's link swap", () => {
 		const link = controlOf(item)
 		expect(link.tagName).toBe("A")
 		expect(document.activeElement).toBe(link)
-		expect(link.getAttribute("aria-keyshortcuts")).toBe("⌘K")
+		expect(link.getAttribute("aria-keyshortcuts")).toBe("Meta+K")
 		expect(link.getAttribute("aria-expanded")).toBe("false")
 		expect(link.getAttribute("aria-current")).toBe("page")
 		item.set("href", null)

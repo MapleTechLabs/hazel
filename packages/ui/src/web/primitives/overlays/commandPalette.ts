@@ -9,6 +9,7 @@ import type { PaletteGroups, PaletteItem } from "../../../vocabulary/content.ts"
 import { tabbables } from "../../focus/focusable.ts"
 import { svg } from "../../icons.ts"
 import { revisioned } from "../controls/field.ts"
+import { ariaKeys } from "../aria-keys.ts"
 import { definePrimitive, flag, part, type Plain, type Primitive } from "../define.ts"
 import { controlledOverlay, fire, nextId, textOf } from "./overlay.ts"
 import { spinner } from "./spinner.ts"
@@ -285,8 +286,11 @@ export const primitive = definePrimitive("commandPalette", ({ document, tag, out
 			const shortcut = part(document, "kbd", "itemShortcut")
 			shortcut.dir = "ltr"
 			shortcut.setAttribute("aria-hidden", "true")
-			shortcut.textContent = shortcutLabel(item.shortcut, isMac(document))
-			element.setAttribute("aria-keyshortcuts", item.shortcut)
+			const label = shortcutLabel(item.shortcut, isMac(document))
+			shortcut.textContent = label
+			// From the label, so `mod` is the platform's key (Meta on a Mac, Control elsewhere).
+			const aria = ariaKeys(label)
+			if (aria !== undefined) element.setAttribute("aria-keyshortcuts", aria)
 			element.append(shortcut)
 		}
 		element.addEventListener("pointermove", () => {

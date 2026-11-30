@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { Plain } from "./primitives/define.ts"
-import { ariaKeys } from "./primitives/overlays/menu-list.ts"
+import { ariaKeys } from "./primitives/aria-keys.ts"
 import { attachSheetDrag, isDismissal } from "./primitives/overlays/sheet-drag.ts"
 import { create, type Primitive } from "./primitives.ts"
 
