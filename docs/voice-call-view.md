@@ -100,15 +100,26 @@ A spotlight's strip is one row at a fixed tile size (160 wide; 128 on a phone) t
 
 ### The controls
 
-Mic, deafen, camera, share screen, audio settings, leave: one centred row, 44pt on a phone.
+Mic, deafen, camera, share screen, call settings, leave: one centred row, 44pt on a phone.
 
 - Mic and deafen are as in the panel: pressed means off, drawn as a loss.
 - Camera and share are the other way round: pressed means on, because off is how a call starts and
   is no loss. They show what the call's people carry, not what was pressed: a camera the browser
   refused never looks on, and the next press asks again.
 - Share screen is not drawn where the browser cannot capture one (a phone).
-- A camera that will not start says why (blocked, none found, in use). Closing the browser's screen
-  picker says nothing: that was an answer.
+- A share carries its sound where the browser offers it (Chromium: a tab's, a ticked box in its
+  picker). It is one more audio track of the sharer's, so it plays at the volume you gave that
+  person, and not at all while you are deafened.
+- A camera that will not start says why (blocked, none found, in use).
+- Closing the browser's screen picker says nothing: that was an answer. A browser rejects that and
+  a block the same way, so the two are told apart by what else it says (`screenFailureOf`):
+  Chromium names the system when macOS's Screen Recording permission refused it, and a refusal
+  faster than anyone closes a picker (under half a second) never showed one. Both say "Screen
+  sharing is blocked" and where to allow it. What that cannot see: a browser that reports an
+  operating system block slowly and in a cancel's own words (Firefox and Safari do) stays silent.
+- The call's settings (the gear) list the cameras under the speaker. A camera that is on moves to
+  the one picked; one that is off opens on it. The pick is asked of the browser exactly: asked as
+  a preference, Chromium keeps the camera it has. One that is gone is the system's.
 
 ## How it is built
 
@@ -121,12 +132,15 @@ Mic, deafen, camera, share screen, audio settings, leave: one centred row, 44pt 
   local and remote, under an id while it lasts.
 - **The picture** (`video-extension.ts`): a web extension in a tile's `media` slot. LiveKit
   attaches the element itself, so it sends a picture only to tiles that show one, at their size.
-- **Token** (`apps/backend/src/services/livekit.ts`): may publish `camera` and `screen_share` as
-  well as the mic. Not a screen's sound.
+- **Token** (`apps/backend/src/services/livekit.ts`): may publish `camera`, `screen_share` and
+  `screen_share_audio` as well as the mic.
+- **In the real shell** (`apps/web/src/test/real-shell.ts`): browser tests mount the app's own
+  root over the offline fixture with a scripted call, so the sidebar row, where the shell puts
+  the view, and its routes are tested as they run.
 
 ## Not in this version
 
-- A screen's sound is not shared (the token grants none; a call plays voices only).
-- Which camera is used is the system's: the audio settings do not list cameras yet.
 - No picture-in-picture while minimised: the panel shows the call, not the pictures.
+- Nothing says a share has sound, and a sharer cannot turn it off without sharing again.
+- The camera pick is not kept for the next page, as the mic's and the speaker's are not.
 - iOS draws neither tag yet, and has no calls.

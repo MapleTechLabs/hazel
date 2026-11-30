@@ -168,6 +168,33 @@ export const mediaFailureOf = (errorName: string): MediaFailure =>
 			? "missing"
 			: "failed"
 
+/**
+ * Nobody closes a screen picker this fast: a capture refused sooner never showed one to close (the
+ * system or a policy refused it for the page).
+ */
+export const PICKER_REFUSED_WITHIN_MS = 500
+
+/**
+ * Why a screen capture did not start, or null when the user just closed the browser's picker,
+ * which is an answer and no failure. A browser rejects both that and a block the same way
+ * (`NotAllowedError`), so they are told apart as LiveKit's own components and others do: Chromium
+ * says "by system" in the message when the operating system refused it (macOS's Screen Recording
+ * permission), and a refusal that came back before anyone could have closed a picker
+ * (`PICKER_REFUSED_WITHIN_MS`) was not the user's. What is left reads as a cancel: a block the
+ * browser reports slowly and in the same words as a cancel (Firefox and Safari on macOS do) stays
+ * silent, which is the one case this cannot see.
+ */
+export const screenFailureOf = (error: {
+	readonly name: string
+	readonly message: string
+	readonly elapsedMs: number
+}): MediaFailure | null => {
+	const reason = mediaFailureOf(error.name)
+	if (reason !== "denied") return reason
+	// An `AbortError` is no refusal; it lands on `failed` above.
+	return /\bsystem\b/i.test(error.message) || error.elapsedMs < PICKER_REFUSED_WITHIN_MS ? "denied" : null
+}
+
 export const VoiceEvent = Schema.TaggedUnion({
 	/** Joined, or back after a reconnect: the people in the call. */
 	Connected: { peers: Schema.Array(VoicePeer) },
@@ -231,6 +258,8 @@ export const VoiceControl = Schema.TaggedUnion({
 	/** Null is the system default. */
 	SetInputDevice: { deviceId: Schema.NullOr(Schema.String) },
 	SetOutputDevice: { deviceId: Schema.NullOr(Schema.String) },
+	/** The camera to use: a camera that is on moves to it, one that is off opens on it. */
+	SetCameraDevice: { deviceId: Schema.NullOr(Schema.String) },
 	/**
 	 * What cleans the mic, on the running call: the choice as it is kept, which the session reads for
 	 * its server (`noiseWanted`). `retry` asks for a filter again though it failed on this call (the
@@ -245,7 +274,10 @@ export const VoiceControl = Schema.TaggedUnion({
 	 * this: a camera that would not start is `MediaFailed`.
 	 */
 	SetCamera: { enabled: Schema.Boolean },
-	/** Start sharing a screen (the browser asks which), or stop. Shown as `VoicePeer.screenTrack`. */
+	/**
+	 * Start sharing a screen (the browser asks which, and where it can, whether with its sound), or
+	 * stop. Shown as `VoicePeer.screenTrack`.
+	 */
 	SetScreenShare: { enabled: Schema.Boolean },
 })
 export type VoiceControl = typeof VoiceControl.Type
@@ -256,6 +288,8 @@ export interface VoiceStart {
 	readonly deafened: boolean
 	readonly inputId: string | null
 	readonly outputId: string | null
+	/** The camera a camera turned on opens; the camera itself starts off. */
+	readonly cameraId: string | null
 	/** How loud each peer plays from their first sound, by peer id (0: silenced here); 1 without one. */
 	readonly peerVolumes: Readonly<Record<string, number>>
 	readonly noise: NoiseMode
@@ -287,10 +321,11 @@ export type VoiceDevice = typeof VoiceDevice.Type
 export const MicAccess = Schema.Literals(["granted", "denied", "prompt", "unknown"])
 export type MicAccess = typeof MicAccess.Type
 
-/** The microphones and speakers the browser lists now. */
+/** The microphones, speakers and cameras the browser lists now. */
 export const VoiceDevices = Schema.Struct({
 	inputs: Schema.Array(VoiceDevice),
 	outputs: Schema.Array(VoiceDevice),
+	cameras: Schema.Array(VoiceDevice),
 	/** Whether this browser can send the call's audio to a chosen speaker (`setSinkId`). */
 	canPickOutput: Schema.Boolean,
 	micAccess: MicAccess,

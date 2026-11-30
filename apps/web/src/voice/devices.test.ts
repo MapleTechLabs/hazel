@@ -13,17 +13,24 @@ describe("devicesOf", () => {
 		{ kind: "videoinput", deviceId: "cam-1", label: "FaceTime HD Camera" },
 	]
 
-	test("lists microphones and speakers, without the system's aliases or cameras", () => {
+	test("lists microphones, speakers and cameras, without the system's aliases", () => {
 		expect(devicesOf(listed, true)).toEqual({
 			inputs: [
 				{ id: "mic-1", label: "MacBook Pro Microphone" },
 				{ id: "mic-2", label: "Shure MV7" },
 			],
 			outputs: [{ id: "out-1", label: "MacBook Pro Speakers" }],
+			cameras: [{ id: "cam-1", label: "FaceTime HD Camera" }],
 			canPickOutput: true,
 			micAccess: "unknown",
 			hasMic: true,
 		})
+	})
+
+	test("a camera the browser has not named yet (no access so far) is numbered", () => {
+		expect(devicesOf([{ kind: "videoinput", deviceId: "cam-9", label: "" }], true).cameras).toEqual([
+			{ id: "cam-9", label: "Camera 1" },
+		])
 	})
 
 	test("a browser that cannot route audio offers no speakers", () => {
@@ -53,7 +60,7 @@ describe("micAccessOf", () => {
 })
 
 describe("micProblemOf", () => {
-	const none = { inputs: [], outputs: [], canPickOutput: true, hasMic: false }
+	const none = { inputs: [], outputs: [], cameras: [], canPickOutput: true, hasMic: false }
 
 	test("a blocked mic says so, and how to allow it", () => {
 		expect(micProblemOf({ ...none, micAccess: "denied" })?.title).toBe("Microphone access is blocked")

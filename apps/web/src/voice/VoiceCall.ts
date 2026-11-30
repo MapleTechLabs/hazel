@@ -80,6 +80,7 @@ export const VoiceCallMessage = UiSchema.TaggedEnum({
 	ToggledPeerMute: { peerId: Schema.String },
 	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
 	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
+	PickedCamera: { deviceId: Schema.NullOr(Schema.String) },
 	PickedNoise: { mode: NoiseMode },
 	PickedInputMode: { mode: InputMode },
 	/** 0 to 1 on the meter's scale; null is automatic. */
@@ -124,6 +125,7 @@ export const VoiceCallModel = Schema.Struct({
 	/** Null is the system's default device. */
 	inputId: Schema.NullOr(Schema.String),
 	outputId: Schema.NullOr(Schema.String),
+	cameraId: Schema.NullOr(Schema.String),
 	/** What cleans the mic, as chosen. What runs can differ: `noiseInUse`. */
 	noise: NoiseMode,
 	/**
@@ -156,6 +158,7 @@ export const VoiceCallShared = Schema.Struct({
 	peerSettings: Schema.Record(Schema.String, PeerSetting),
 	inputId: Schema.NullOr(Schema.String),
 	outputId: Schema.NullOr(Schema.String),
+	cameraId: Schema.NullOr(Schema.String),
 	noise: NoiseMode,
 	noiseFallback: Schema.NullOr(NoiseFallback),
 	inputMode: InputMode,
@@ -169,6 +172,7 @@ export type VoiceCallShared = typeof VoiceCallShared.Type
 export const AudioSetting = Schema.TaggedUnion({
 	Input: { deviceId: Schema.NullOr(Schema.String) },
 	Output: { deviceId: Schema.NullOr(Schema.String) },
+	Camera: { deviceId: Schema.NullOr(Schema.String) },
 	Noise: { mode: NoiseMode },
 	InputMode: { mode: InputMode },
 	Sensitivity: { sensitivity: Schema.NullOr(Schema.Finite) },
@@ -181,6 +185,7 @@ export const settingMessage = (setting: AudioSetting) =>
 	Match.valueTags(setting, {
 		Input: ({ deviceId }) => VoiceCallMessage.PickedInput({ deviceId }),
 		Output: ({ deviceId }) => VoiceCallMessage.PickedOutput({ deviceId }),
+		Camera: ({ deviceId }) => VoiceCallMessage.PickedCamera({ deviceId }),
 		Noise: ({ mode }) => VoiceCallMessage.PickedNoise({ mode }),
 		InputMode: ({ mode }) => VoiceCallMessage.PickedInputMode({ mode }),
 		Sensitivity: ({ sensitivity }) => VoiceCallMessage.ChangedSensitivity({ sensitivity }),
@@ -375,10 +380,21 @@ const mediaFailedToast = (media: VoiceMedia, reason: MediaFailure) =>
 				Match.exhaustive,
 			),
 		),
-		Match.when("screen", () => ({
-			title: "Couldn't share your screen",
-			description: "Try again, or pick another window.",
-		})),
+		Match.when("screen", () =>
+			Match.value(reason).pipe(
+				// Refused before any picker: the system's own permission, not this site's.
+				Match.when("denied", () => ({
+					title: "Screen sharing is blocked",
+					description:
+						"Allow your browser to record the screen in your system's privacy settings, then try again.",
+				})),
+				Match.whenOr("missing", "failed", () => ({
+					title: "Couldn't share your screen",
+					description: "Try again, or pick another window.",
+				})),
+				Match.exhaustive,
+			),
+		),
 		Match.exhaustive,
 	)
 
@@ -474,6 +490,7 @@ const syncControls = (model: VoiceCallModel): ReadonlyArray<VoiceControl> => [
 	// Devices picked while joining or reconnecting reach the session once it runs.
 	VoiceControl.cases.SetInputDevice.make({ deviceId: model.inputId }),
 	VoiceControl.cases.SetOutputDevice.make({ deviceId: model.outputId }),
+	VoiceControl.cases.SetCameraDevice.make({ deviceId: model.cameraId }),
 	...Object.entries(peerVolumesOf(model)).map(([peerId, volume]) =>
 		VoiceControl.cases.SetPeerVolume.make({ peerId, volume }),
 	),
@@ -521,6 +538,7 @@ export const initialModel: VoiceCallModel = {
 	peerSettings: {},
 	inputId: null,
 	outputId: null,
+	cameraId: null,
 	// The best each place has: Krisp on LiveKit Cloud, Hazel's own filter elsewhere (`noiseWanted`).
 	noise: "krisp",
 	noiseFallback: null,
@@ -793,6 +811,10 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 			model: { ...model, inputId: deviceId },
 			commands: send(VoiceControl.cases.SetInputDevice.make({ deviceId })),
 		}),
+		PickedCamera: ({ deviceId }) => ({
+			model: { ...model, cameraId: deviceId },
+			commands: send(VoiceControl.cases.SetCameraDevice.make({ deviceId })),
+		}),
 		PickedOutput: ({ deviceId }) => ({
 			model: { ...model, outputId: deviceId },
 			commands: send(VoiceControl.cases.SetOutputDevice.make({ deviceId })),
@@ -858,6 +880,7 @@ export const VoiceCall = Hazel.component({
 			peerSettings: model.peerSettings,
 			inputId: model.inputId,
 			outputId: model.outputId,
+			cameraId: model.cameraId,
 			noise: model.noise,
 			noiseFallback: model.noiseFallback,
 			inputMode: model.inputMode,
@@ -878,6 +901,7 @@ export const VoiceCall = Hazel.component({
 			"ToggledPeerMute",
 			"PickedInput",
 			"PickedOutput",
+			"PickedCamera",
 			"PickedNoise",
 			"PickedInputMode",
 			"ChangedSensitivity",
@@ -916,6 +940,7 @@ export const VoiceCall = Hazel.component({
 			deafened: model.isDeafened,
 			inputId: model.inputId,
 			outputId: model.outputId,
+			cameraId: model.cameraId,
 			peerVolumes: peerVolumesOf(model),
 			noise: model.noise,
 			input: inputOf(model),

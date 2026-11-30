@@ -135,9 +135,9 @@ export class LiveKit extends Context.Service<LiveKit>()("@hazel/backend/LiveKit"
 						room: roomName,
 						roomJoin: true,
 						canPublish: true,
-						// The mic, the camera and a shared screen's picture. Not a screen's sound: a call
-						// plays only voices (`screen_share_audio` stays out).
-						canPublishSources: ["microphone", "camera", "screen_share"],
+						// The mic, the camera, and a shared screen with its sound (a tab's, where the
+						// browser offers it).
+						canPublishSources: ["microphone", "camera", "screen_share", "screen_share_audio"],
 						canSubscribe: true,
 						canPublishData: true,
 					},

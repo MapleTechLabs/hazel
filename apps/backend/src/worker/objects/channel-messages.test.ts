@@ -692,7 +692,7 @@ describe("ChannelObject messages", () => {
 						room: `hazel-${channel.id}`,
 						roomJoin: true,
 						canPublish: true,
-						canPublishSources: ["microphone", "camera", "screen_share"],
+						canPublishSources: ["microphone", "camera", "screen_share", "screen_share_audio"],
 					},
 				})
 				expect(claims.exp).toBeGreaterThan(claims.nbf)

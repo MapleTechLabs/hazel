@@ -28,6 +28,7 @@ import type {
 	NoiseMode,
 	VoiceCapabilities,
 	VoiceControl,
+	VoiceDevice,
 	VoiceEvent,
 	VoicePeer,
 	VoiceStats,
@@ -111,6 +112,8 @@ interface Script {
 	/** The call's server, as `voice.join` gives it. */
 	url: string
 	micAccess: MicAccess
+	/** The cameras plugged in. */
+	cameras: ReadonlyArray<VoiceDevice>
 	/** What this browser can do for the mic, as the settings are told. */
 	capabilities: VoiceCapabilities
 	/** The mic's settings as last kept for the next page. */
@@ -138,6 +141,7 @@ const fixtureLayer = (script: Script) =>
 					{ id: "out-1", label: "MacBook Pro Speakers" },
 					{ id: "out-2", label: "AirPods Pro" },
 				],
+				cameras: script.cameras,
 				canPickOutput: true,
 				micAccess: script.micAccess,
 				hasMic: true,
@@ -299,21 +303,113 @@ const pressInStage = async (name: string) => {
 
 /**
  * A picture that plays in this page: a painted canvas, kept as a call's camera or screen is
- * (`media.ts`), under the id a peer then carries.
+ * (`media.ts`), under the id a peer then carries. A camera is a person in soft light with their
+ * name under them, everything inside the middle of the frame so a cropped tile cuts none of it;
+ * a wide canvas (`width` over 640) is a screen: a window with a document in it. `flipped` paints
+ * the name back to front, for the user's own camera, which their tile mirrors.
  */
-const picture = (color: string, text: string, width = 640, height = 360): string => {
+const picture = (color: string, text: string, width = 640, height = 360, flipped = false): string => {
 	const canvas = document.createElement("canvas")
 	canvas.width = width
 	canvas.height = height
 	const paint = canvas.getContext("2d")
 	if (paint !== null) {
-		paint.fillStyle = color
-		paint.fillRect(0, 0, width, height)
-		paint.fillStyle = "rgba(255, 255, 255, 0.92)"
-		paint.font = `600 ${Math.round(height / 9)}px Inter, sans-serif`
-		paint.fillText(text, Math.round(width / 16), Math.round(height / 2))
+		if (width > 640) paintScreen(paint, text, width, height)
+		else paintCamera(paint, color, text, width, height, flipped)
 	}
 	return keepVideo(streamSource(canvas.captureStream(1))).id
+}
+
+const paintCamera = (
+	paint: CanvasRenderingContext2D,
+	color: string,
+	name: string,
+	width: number,
+	height: number,
+	flipped: boolean,
+) => {
+	// A room: the colour falling off to a corner, and a soft light behind the person.
+	const room = paint.createLinearGradient(0, 0, width, height)
+	room.addColorStop(0, color)
+	room.addColorStop(1, "#16181d")
+	paint.fillStyle = room
+	paint.fillRect(0, 0, width, height)
+	const light = paint.createRadialGradient(
+		width / 2,
+		height * 0.4,
+		0,
+		width / 2,
+		height * 0.4,
+		height * 0.7,
+	)
+	light.addColorStop(0, "rgba(255, 255, 255, 0.28)")
+	light.addColorStop(1, "rgba(255, 255, 255, 0)")
+	paint.fillStyle = light
+	paint.fillRect(0, 0, width, height)
+	// The person: a head over shoulders, out of focus.
+	paint.filter = `blur(${Math.round(height / 60)}px)`
+	paint.fillStyle = "rgba(255, 255, 255, 0.82)"
+	paint.beginPath()
+	paint.arc(width / 2, height * 0.4, height * 0.15, 0, Math.PI * 2)
+	paint.fill()
+	paint.beginPath()
+	paint.ellipse(width / 2, height * 1.02, height * 0.34, height * 0.38, 0, Math.PI, 0)
+	paint.fill()
+	paint.filter = "none"
+	paint.fillStyle = "rgba(22, 24, 29, 0.78)"
+	paint.font = `600 ${Math.round(height / 13)}px Inter, sans-serif`
+	paint.textAlign = "center"
+	paint.textBaseline = "middle"
+	if (flipped) {
+		paint.translate(width, 0)
+		paint.scale(-1, 1)
+	}
+	paint.fillText(name, width / 2, height * 0.82)
+}
+
+const paintScreen = (paint: CanvasRenderingContext2D, title: string, width: number, height: number) => {
+	paint.fillStyle = "#f4f4f5"
+	paint.fillRect(0, 0, width, height)
+	// A window's bar, a sidebar, and a document: a heading over lines of text and a chart.
+	paint.fillStyle = "#e4e4e7"
+	paint.fillRect(0, 0, width, height * 0.07)
+	for (const [index, dot] of ["#f87171", "#fbbf24", "#4ade80"].entries()) {
+		paint.fillStyle = dot
+		paint.beginPath()
+		paint.arc(height * 0.045 + index * height * 0.04, height * 0.035, height * 0.012, 0, Math.PI * 2)
+		paint.fill()
+	}
+	paint.fillStyle = "#ececef"
+	paint.fillRect(0, height * 0.07, width * 0.18, height)
+	paint.fillStyle = "#d4d4d8"
+	for (let line = 0; line < 7; line++)
+		paint.fillRect(
+			width * 0.03,
+			height * (0.14 + line * 0.06),
+			width * (0.1 - (line % 3) * 0.02),
+			height * 0.018,
+		)
+	paint.fillStyle = "#18181b"
+	paint.font = `600 ${Math.round(height / 14)}px Inter, sans-serif`
+	paint.textBaseline = "middle"
+	paint.fillText(title, width * 0.24, height * 0.2)
+	paint.fillStyle = "#d4d4d8"
+	for (let line = 0; line < 4; line++)
+		paint.fillRect(
+			width * 0.24,
+			height * (0.3 + line * 0.05),
+			width * (0.62 - (line % 2) * 0.1),
+			height * 0.02,
+		)
+	for (const [index, bar] of [0.22, 0.34, 0.28, 0.46, 0.4, 0.58].entries()) {
+		paint.fillStyle = index === 5 ? "#6938ef" : "#c4b5fd"
+		paint.fillRect(
+			width * (0.24 + index * 0.09),
+			height * (0.9 - bar * 0.6),
+			width * 0.06,
+			height * bar * 0.6,
+		)
+	}
 }
 
 /** Where the mic's settings are kept between pages (`settings.ts`). */
@@ -347,6 +443,7 @@ const inCall = async (options: {
 	peers: ReadonlyArray<VoicePeer>
 	connect?: boolean
 	micAccess?: MicAccess
+	cameras?: ReadonlyArray<VoiceDevice>
 	capabilities?: Partial<VoiceCapabilities>
 	/** The call's server is LiveKit Cloud (where Krisp may run), not a self-hosted LiveKit. */
 	cloud?: boolean
@@ -364,6 +461,10 @@ const inCall = async (options: {
 		metered: [],
 		url: options.cloud === true ? "wss://fixture-abc123.livekit.cloud" : "wss://livekit.fixture.test",
 		micAccess: options.micAccess ?? "granted",
+		cameras: options.cameras ?? [
+			{ id: "cam-1", label: "FaceTime HD Camera" },
+			{ id: "cam-2", label: "Logitech Brio" },
+		],
 		capabilities: { krisp: true, pushToTalk: true, screenShare: true, ...options.capabilities },
 		saved: null,
 		announced: [],
@@ -424,6 +525,7 @@ describe.runIf(inBrowser)("the call's panel", () => {
 			"SetNoise",
 			"SetInputDevice",
 			"SetOutputDevice",
+			"SetCameraDevice",
 			"SetSampling",
 		])
 		expect(button("Mute")?.getAttribute("aria-pressed")).toBe("false")
@@ -509,15 +611,42 @@ describe.runIf(inBrowser)("the call's panel", () => {
 
 	it("picks devices and meters the mic", async () => {
 		const script = await inCall({ phone: false, dark: true, peers: four })
-		await press("Audio settings")
-		// Top to bottom: the mic, the speaker, what cleans the mic, when it sends.
+		await press("Call settings")
+		// Top to bottom: the mic, the speaker, the camera, what cleans the mic, when it sends.
 		const text = document.body.textContent ?? ""
-		const places = ["Microphone", "Speaker", "Noise suppression", "Input", "Input level"].map((label) =>
-			text.indexOf(label),
+		const places = ["Microphone", "Speaker", "Camera", "Noise suppression", "Input", "Input level"].map(
+			(label) => text.indexOf(label),
 		)
 		expect(places.every((place) => place >= 0)).toBe(true)
 		expect(places).toEqual([...places].sort((a, b) => a - b))
 		expect(script.sessions).toBe(1)
+	})
+
+	it("picks the camera: the session is told, and a call with no camera listed offers none", async () => {
+		const script = await inCall({ phone: false, peers: four })
+		await press("Call settings")
+		const select = Array.from(
+			document.querySelectorAll<HTMLSelectElement>("[data-hz=select] select"),
+		).find((each) => Array.from(each.options).some((option) => option.textContent === "Logitech Brio"))
+		if (select === undefined) throw new Error("no camera select")
+		expect(Array.from(select.options, (option) => option.textContent)).toEqual([
+			"System default",
+			"FaceTime HD Camera",
+			"Logitech Brio",
+		])
+		select.value = "cam-2"
+		select.dispatchEvent(new Event("change", { bubbles: true }))
+		await settle()
+		expect(script.controls.at(-1)).toEqual({ _tag: "SetCameraDevice", deviceId: "cam-2" })
+		expect(select.value).toBe("cam-2")
+		stop?.()
+		stop = undefined
+		document.body.replaceChildren()
+
+		await inCall({ phone: false, peers: four, cameras: [] })
+		await press("Call settings")
+		expect(document.body.textContent).toContain("Microphone")
+		expect(document.body.textContent).not.toContain("Camera")
 	})
 
 	it("audio settings close: their button again, a press outside, Escape (panel and call view)", async () => {
@@ -529,33 +658,33 @@ describe.runIf(inBrowser)("the call's panel", () => {
 			;(target as HTMLElement).click?.()
 		}
 		// The sidebar panel.
-		await press("Audio settings")
+		await press("Call settings")
 		expect(isOpen()).toBe(true)
-		await press("Audio settings")
+		await press("Call settings")
 		expect(isOpen(), "panel: its button again").toBe(false)
-		await press("Audio settings")
+		await press("Call settings")
 		outside(document.body)
 		await settle()
 		expect(isOpen(), "panel: a press outside").toBe(false)
-		await press("Audio settings")
+		await press("Call settings")
 		document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
 		await settle()
 		expect(isOpen(), "panel: Escape").toBe(false)
-		await press("Audio settings")
-		await press("Close audio settings")
+		await press("Call settings")
+		await press("Close call settings")
 		expect(isOpen(), "panel: its close button").toBe(false)
 
 		// The call view's.
 		await press("Open call")
-		await pressInStage("Audio settings")
+		await pressInStage("Call settings")
 		expect(isOpen()).toBe(true)
-		await pressInStage("Audio settings")
+		await pressInStage("Call settings")
 		expect(isOpen(), "call view: its button again").toBe(false)
-		await pressInStage("Audio settings")
+		await pressInStage("Call settings")
 		outside(stageTiles()[0] ?? document.body)
 		await settle()
 		expect(isOpen(), "call view: a press outside, inside the call view").toBe(false)
-		await pressInStage("Audio settings")
+		await pressInStage("Call settings")
 		document.activeElement?.dispatchEvent(
 			new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
 		)
@@ -567,7 +696,7 @@ describe.runIf(inBrowser)("the call's panel", () => {
 
 	it("says why there is no mic to test when the browser blocks it", async () => {
 		await inCall({ phone: false, peers: four, micAccess: "denied" })
-		await press("Audio settings")
+		await press("Call settings")
 		expect(document.body.textContent).toContain("Microphone access is blocked")
 		expect(document.body.textContent).not.toContain("Input level")
 	})
@@ -638,7 +767,7 @@ const lastOf = <Tag extends VoiceControl["_tag"]>(script: Script, tag: Tag) =>
 describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
 	it("on a self-hosted server, offers Hazel's own, the browser's and none: Krisp is not there to pick", async () => {
 		const script = await inCall({ phone: false, peers: four })
-		await press("Audio settings")
+		await press("Call settings")
 		const select = selectOf("Noise suppression")
 		expect(Array.from(select.options, (option) => option.textContent)).toEqual([
 			"Hazel (on-device)",
@@ -667,7 +796,7 @@ describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
 
 	it("on LiveKit Cloud, offers Krisp and its background voices model too, with Krisp the default", async () => {
 		const script = await inCall({ phone: false, peers: four, cloud: true })
-		await press("Audio settings")
+		await press("Call settings")
 		const select = selectOf("Noise suppression")
 		expect(Array.from(select.options, (option) => option.textContent)).toEqual([
 			"Hazel (on-device)",
@@ -692,7 +821,7 @@ describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
 
 	it("on LiveKit Cloud in a browser Krisp does not run in, Krisp is not offered either", async () => {
 		await inCall({ phone: false, peers: four, cloud: true, capabilities: { krisp: false } })
-		await press("Audio settings")
+		await press("Call settings")
 		const select = selectOf("Noise suppression")
 		expect(Array.from(select.options, (option) => option.value)).toEqual(["hazel", "standard", "off"])
 		expect(select.value).toBe("hazel")
@@ -703,7 +832,7 @@ describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
 		const script = await inCall({ phone: false, peers: four })
 		// The session is told the choice as it is kept; it reads it for its server.
 		expect(lastOf(script, "SetNoise")).toEqual({ _tag: "SetNoise", mode: "krispVoices", retry: false })
-		await press("Audio settings")
+		await press("Call settings")
 		const select = selectOf("Noise suppression")
 		expect(Array.from(select.options, (option) => option.value)).toEqual(["hazel", "standard", "off"])
 		// What runs, and what the meter is cleaned by.
@@ -717,7 +846,7 @@ describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
 	it("a Krisp choice is Krisp on LiveKit Cloud", async () => {
 		localStorage.setItem(STORED_SETTINGS, JSON.stringify({ noise: "krisp" }))
 		await inCall({ phone: false, peers: four, cloud: true })
-		await press("Audio settings")
+		await press("Call settings")
 		expect(selectOf("Noise suppression").value).toBe("krisp")
 	})
 
@@ -726,7 +855,7 @@ describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
 		script.emit({ _tag: "NoiseUnavailable", filter: "hazel", reason: "failed" })
 		await settle()
 		// (Its one calm notice is the call's to give: `VoiceCall.test.ts`.)
-		await press("Audio settings")
+		await press("Call settings")
 		expect(selectOf("Noise suppression").value).toBe("standard")
 		expect(settings()?.textContent).toContain(
 			"Hazel's noise suppression couldn't start on this call, so Standard is on.",
@@ -745,7 +874,7 @@ describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
 		const script = await inCall({ phone: false, peers: four, cloud: true })
 		script.emit({ _tag: "NoiseUnavailable", filter: "krisp", reason: "failed" })
 		await settle()
-		await press("Audio settings")
+		await press("Call settings")
 		expect(selectOf("Noise suppression").value).toBe("standard")
 		expect(settings()?.textContent).toContain("Krisp couldn't start on this call, so Standard is on.")
 		// Still offered: the failure is this call's, not the browser's.
@@ -757,7 +886,7 @@ describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
 
 	it("the meter is cleaned as the call's mic is, and follows the choice", async () => {
 		const script = await inCall({ phone: false, peers: four })
-		await press("Audio settings")
+		await press("Call settings")
 		expect(script.metered).toEqual(["hazel"])
 		await choose("Noise suppression", "off")
 		expect(script.metered).toEqual(["hazel", "off"])
@@ -769,7 +898,7 @@ describe.runIf(inBrowser)("the audio settings: noise suppression", () => {
 describe.runIf(inBrowser)("the audio settings: input sensitivity", () => {
 	it("is automatic until switched off; then the meter is a slider with its marker", async () => {
 		const script = await inCall({ phone: false, peers: four })
-		await press("Audio settings")
+		await press("Call settings")
 		// Automatic: the plain meter, and no gate.
 		expect(toggleOf("Automatic sensitivity")?.getAttribute("aria-checked")).toBe("true")
 		expect(settings()?.querySelector("[data-hz=slider]")).toBeNull()
@@ -818,7 +947,7 @@ describe.runIf(inBrowser)("the audio settings: push to talk", () => {
 	/** In a call with push to talk chosen in the settings, which stay open. */
 	const armed = async (options: Parameters<typeof inCall>[0] = { phone: false, peers: four }) => {
 		const script = await inCall(options)
-		await press("Audio settings")
+		await press("Call settings")
 		segment("Push to talk")?.click()
 		await settle()
 		return script
@@ -947,7 +1076,7 @@ describe.runIf(inBrowser)("the audio settings: push to talk", () => {
 
 	it("is said on your tile in the call view", async () => {
 		await armed()
-		await press("Close audio settings")
+		await press("Close call settings")
 		await press("Open call")
 		const mine = () => tileNamed("Ada Lovelace")
 		expect(mine()?.textContent).toContain(`Hold ${talkKeyName} to talk`)
@@ -964,7 +1093,7 @@ describe.runIf(inBrowser)("the audio settings: push to talk", () => {
 	it("is not offered where there is no key to hold; the mic is voice activity there", async () => {
 		await inCall({ phone: true, peers: three, capabilities: { pushToTalk: false } })
 		await press("Open call")
-		await press("Audio settings")
+		await press("Call settings")
 		expect(settings()?.textContent).not.toContain("Push to talk")
 		expect(settings()?.textContent).toContain("Automatic sensitivity")
 	})
@@ -982,7 +1111,7 @@ describe.runIf(inBrowser)("the mic's settings from the last page", () => {
 			input: { mode: "pushToTalk", sensitivity: 0.3 },
 		})
 		expect(document.querySelector("[data-slot=sidebar-voice]")?.textContent).toContain("Hold F8 to talk")
-		await press("Audio settings")
+		await press("Call settings")
 		expect(selectOf("Noise suppression").value).toBe("standard")
 		expect(segment("Push to talk")?.getAttribute("aria-checked")).toBe("true")
 		// The stored key is the one listened for.
@@ -995,7 +1124,7 @@ describe.runIf(inBrowser)("the mic's settings from the last page", () => {
 	it("push to talk kept from a keyboard still shows the way back where there is no key now", async () => {
 		localStorage.setItem(STORED_SETTINGS, JSON.stringify(stored))
 		const script = await inCall({ phone: false, peers: four, capabilities: { pushToTalk: false } })
-		await press("Audio settings")
+		await press("Call settings")
 		segment("Voice activity")?.click()
 		await settle()
 		expect(lastOf(script, "SetInput")?.input.mode).toBe("voice")
@@ -1008,7 +1137,7 @@ describe.runIf(inBrowser)("the audio settings on a phone", () => {
 	it("fit a 390px screen, and scroll inside it when they are taller than it", async () => {
 		await inCall({ phone: true, peers: three })
 		await press("Open call")
-		await press("Audio settings")
+		await press("Call settings")
 		segment("Push to talk")?.click()
 		await settle(250)
 		const fits = () => {
@@ -1203,7 +1332,7 @@ describe.runIf(inBrowser)("the call view", () => {
 		const script = await inCall({ phone: false, peers: four })
 		await press("Open call")
 		// The call view's own settings button: the picker under it meters the mic while it is open.
-		await pressInStage("Audio settings")
+		await pressInStage("Call settings")
 		expect(script.meters).toBe(1)
 		// Another channel's call takes this one's place, with nothing pressed outside the popover to
 		// dismiss it first. The call view stays open over the new call, and its tiles are drawn again
@@ -1212,7 +1341,7 @@ describe.runIf(inBrowser)("the call view", () => {
 		expect(script.sessions).toBe(2)
 		script.emit({ _tag: "Connected", peers: four })
 		await settle()
-		expect(inStage("Audio settings")).not.toBeNull()
+		expect(inStage("Call settings")).not.toBeNull()
 		expect(stageTiles()).toHaveLength(4)
 		expect(document.body.textContent).not.toContain("Input level")
 		expect(script.meters).toBe(1)
@@ -1336,6 +1465,11 @@ describe.runIf(inBrowser)("the call view: cameras and shared screens", () => {
 		// The avatar stands in only where there is no picture, and the ring is the tile's either way.
 		expect(tileNamed("Grace Hopper")?.hasAttribute("data-video")).toBe(true)
 		expect(tileNamed("Grace Hopper")?.hasAttribute("data-speaking")).toBe(true)
+		// Drawn over the picture, not under it: the ring's layer is above the video's.
+		const ring = getComputedStyle(tileNamed("Grace Hopper") ?? document.body, "::after")
+		expect(Number(ring.zIndex)).toBeGreaterThan(0)
+		expect(ring.boxShadow).toContain("inset")
+		expect(ring.boxShadow).not.toContain("rgba(0, 0, 0, 0)")
 		expect(tileNamed("Linus Torvalds")?.querySelector("video")).toBeNull()
 		// Still a gallery: a camera is not a reason to make anyone large.
 		expect(stageLayout()).toBe("gallery")
@@ -1562,7 +1696,7 @@ describe.runIf(inBrowser)("on a phone", () => {
 			expect(box.bottom).toBeLessThanOrEqual(controls?.top ?? 0)
 		}
 		// Everything the bar left out is here, at a thumb's size, in one row that fits the screen.
-		for (const name of ["Mute", "Deafen", "Turn camera on", "Audio settings", "Leave call"]) {
+		for (const name of ["Mute", "Deafen", "Turn camera on", "Call settings", "Leave call"]) {
 			const box = inStage(name)?.getBoundingClientRect()
 			expect(box?.width, name).toBeGreaterThanOrEqual(44)
 			expect(box?.height, name).toBeGreaterThanOrEqual(44)
@@ -1744,14 +1878,14 @@ describe.runIf(inBrowser && shotsDir !== undefined)("shots", () => {
 		})
 		it(`devices ${tag(dark)}`, async () => {
 			await inCall({ phone: false, dark, peers: four })
-			await press("Audio settings")
+			await press("Call settings")
 			unfocus()
 			await shoot(`devices-${tag(dark)}`)
 		})
 		// The audio settings' input controls, for `voice-calls/input/`.
 		it(`input: voice activity ${tag(dark)}`, async () => {
 			await inCall({ phone: false, dark, peers: four })
-			await press("Audio settings")
+			await press("Call settings")
 			unfocus()
 			await shoot(`input-voice-automatic-${tag(dark)}`)
 			toggleOf("Automatic sensitivity")?.click()
@@ -1769,7 +1903,7 @@ describe.runIf(inBrowser && shotsDir !== undefined)("shots", () => {
 		})
 		it(`input: noise suppression ${tag(dark)}`, async () => {
 			const script = await inCall({ phone: false, dark, peers: four, cloud: true })
-			await press("Audio settings")
+			await press("Call settings")
 			unfocus()
 			await shoot(`input-noise-hazel-${tag(dark)}`)
 			await choose("Noise suppression", "krispVoices")
@@ -1786,7 +1920,7 @@ describe.runIf(inBrowser && shotsDir !== undefined)("shots", () => {
 		})
 		it(`input: push to talk ${tag(dark)}`, async () => {
 			await inCall({ phone: false, dark, peers: four })
-			await press("Audio settings")
+			await press("Call settings")
 			segment("Push to talk")?.click()
 			await settle()
 			unfocus()
@@ -1802,7 +1936,7 @@ describe.runIf(inBrowser && shotsDir !== undefined)("shots", () => {
 			await settle()
 			await shoot(`input-push-to-talk-recording-${tag(dark)}`)
 			key("keydown", "Escape")
-			await press("Close audio settings")
+			await press("Close call settings")
 			await press("Open call")
 			unfocus()
 			await shoot(`input-push-to-talk-stage-${tag(dark)}`)
@@ -1814,7 +1948,7 @@ describe.runIf(inBrowser && shotsDir !== undefined)("shots", () => {
 		it(`input: phone ${tag(dark)}`, async () => {
 			await inCall({ phone: true, dark, peers: three })
 			await press("Open call")
-			await press("Audio settings")
+			await press("Call settings")
 			unfocus()
 			await shoot(`input-phone-${tag(dark)}`)
 			segment("Push to talk")?.click()
@@ -1824,7 +1958,7 @@ describe.runIf(inBrowser && shotsDir !== undefined)("shots", () => {
 		})
 		it(`devices blocked ${tag(dark)}`, async () => {
 			await inCall({ phone: false, dark, peers: four, micAccess: "denied" })
-			await press("Audio settings")
+			await press("Call settings")
 			unfocus()
 			await shoot(`devices-blocked-${tag(dark)}`)
 		})
@@ -1849,18 +1983,53 @@ describe.runIf(inBrowser && shotsDir !== undefined)("shots", () => {
 					: {
 							...each,
 							cameraTrack: picture(
-								["#3b5bdb", "#2f9e44", "#e8590c", "#ae3ec9", "#0c8599"][index % 5] ??
-									"#3b5bdb",
+								["#4c6ef5", "#2f9e44", "#e8590c", "#ae3ec9", "#0c8599"][index % 5] ??
+									"#4c6ef5",
 								each.name.split(" ")[0] ?? "",
+								640,
+								360,
+								each.isSelf,
 							),
 						},
 			)
 		const sharing = (peers: ReadonlyArray<VoicePeer>) =>
 			peers.map((each, index) =>
-				index === 1
-					? { ...each, screenTrack: picture("#1c1c1c", "Quarterly plan", 1280, 800) }
-					: each,
+				index === 1 ? { ...each, screenTrack: picture("", "Quarterly plan", 1280, 800) } : each,
 			)
+		// What a PR shows of the view, at a desk's width and a phone's: `after-<scene>-<width>-<theme>`.
+		for (const phone of [false, true]) {
+			const named = (scene: string) => `after-${scene}-${phone ? 390 : 1180}-${tag(dark)}`
+			const opened = async (peers: ReadonlyArray<VoicePeer>, shown: ReadonlyArray<VoicePeer>) => {
+				const script = await inCall({ phone, dark, peers })
+				await press("Open call")
+				script.emit({ _tag: "ChangedPeers", peers: shown })
+				script.emit({ _tag: "SampledStats", stats: reading })
+				await settle(200)
+				return script
+			}
+			it(`pr alone ${phone ? 390 : 1180} ${tag(dark)}`, async () => {
+				await opened([ada], [ada])
+				unfocus()
+				await shoot(named("alone"))
+			})
+			it(`pr cameras ${phone ? 390 : 1180} ${tag(dark)}`, async () => {
+				await opened(four, cameras(four))
+				unfocus()
+				await shoot(named("cameras"))
+			})
+			it(`pr share ${phone ? 390 : 1180} ${tag(dark)}`, async () => {
+				await opened(four, sharing(cameras(four)))
+				unfocus()
+				await shoot(named("share-spotlight"))
+			})
+			it(`pr pinned ${phone ? 390 : 1180} ${tag(dark)}`, async () => {
+				await opened(four, cameras(four))
+				await pressInStage("Pin Grace Hopper")
+				// The pointer over the large tile, as it is when a pin was just pressed: its actions show.
+				inStage("Unpin Grace Hopper")?.focus()
+				await shoot(named("pinned"))
+			})
+		}
 		it(`stage cameras ${tag(dark)}`, async () => {
 			const script = await inCall({ phone: false, dark, peers: four })
 			await press("Open call")
