@@ -24,7 +24,9 @@ public final class NativeFiles: @unchecked Sendable {
         }
 
         var json: [String: any Sendable] {
-            var object: [String: any Sendable] = ["handle": handle, "name": name, "size": size, "type": type, "kind": kind]
+            var object: [String: any Sendable] = [
+                "handle": handle, "name": name, "size": size, "type": type, "kind": kind, "url": url.absoluteString,
+            ]
             if let width, let height {
                 object["width"] = width
                 object["height"] = height
@@ -37,6 +39,8 @@ public final class NativeFiles: @unchecked Sendable {
     let lock = NSLock()
     var held: [String: Held] = [:]
     private var uploads: [Int: URLSessionUploadTask] = [:]
+    /// Each upload's progress observation, while it runs (`uploadWithProgress`).
+    private var watching: [Int: NSKeyValueObservation] = [:]
     private var nextUpload = 1
     private let session = URLSession(configuration: .ephemeral)
 
@@ -67,9 +71,16 @@ public final class NativeFiles: @unchecked Sendable {
     }
 
     func object(in context: JSContext) -> JSValue {
+        // `accept`: "media" (Photos), "attach" (the system's choice of Photos or Files, as Messages and
+        // Mail offer it), else Files.
         let pick: @convention(block) (String, Bool, JSValue) -> Void = { [weak self] accept, multiple, done in
             guard let self else { return }
-            self.pick(media: accept == "media", multiple: multiple, done: JSCallback(done, pump: self.pump))
+            let callback = JSCallback(done, pump: self.pump)
+            if accept == "attach" {
+                self.chooseSource(multiple: multiple, done: callback)
+            } else {
+                self.pick(media: accept == "media", multiple: multiple, done: callback)
+            }
         }
         let takeDropped: @convention(block) () -> [[String: Any]] = { [weak self] in
             guard let self else { return [] }
@@ -82,13 +93,23 @@ public final class NativeFiles: @unchecked Sendable {
         }
         let upload: @convention(block) (String, String, String, JSValue) -> Int = { [weak self] handle, url, type, done in
             guard let self else { return 0 }
-            return self.upload(handle, to: url, contentType: type, done: JSCallback(done, pump: self.pump))
+            return self.upload(handle, to: url, contentType: type, progress: nil, done: JSCallback(done, pump: self.pump))
+        }
+        // As `upload`, also calling `progress` with the share sent (0 to 1) as it goes.
+        let uploadWithProgress: @convention(block) (String, String, String, JSValue, JSValue) -> Int = {
+            [weak self] handle, url, type, progress, done in
+            guard let self else { return 0 }
+            return self.upload(
+                handle, to: url, contentType: type, progress: JSCallback(progress, pump: self.pump),
+                done: JSCallback(done, pump: self.pump))
         }
         let cancel: @convention(block) (Int) -> Void = { [weak self] id in
             guard let self else { return }
             self.lock.lock()
             let task = self.uploads.removeValue(forKey: id)
+            let watch = self.watching.removeValue(forKey: id)
             self.lock.unlock()
+            watch?.invalidate()
             task?.cancel()
         }
         let release: @convention(block) (String) -> Void = { [weak self] handle in
@@ -102,6 +123,7 @@ public final class NativeFiles: @unchecked Sendable {
         object.setObject(pick, forKeyedSubscript: "pick" as NSString)
         object.setObject(takeDropped, forKeyedSubscript: "takeDropped" as NSString)
         object.setObject(upload, forKeyedSubscript: "upload" as NSString)
+        object.setObject(uploadWithProgress, forKeyedSubscript: "uploadWithProgress" as NSString)
         object.setObject(cancel, forKeyedSubscript: "cancel" as NSString)
         object.setObject(release, forKeyedSubscript: "release" as NSString)
         installImages(on: object)
@@ -115,9 +137,12 @@ public final class NativeFiles: @unchecked Sendable {
         lock.lock()
         let tasks = Array(uploads.values)
         let files = Array(held.values)
+        let watches = Array(watching.values)
         uploads = [:]
+        watching = [:]
         held = [:]
         lock.unlock()
+        for watch in watches { watch.invalidate() }
         for task in tasks { task.cancel() }
         for file in files { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
     }
@@ -183,7 +208,37 @@ public final class NativeFiles: @unchecked Sendable {
         }
     }
 
-    private func upload(_ handle: String, to url: String, contentType: String, done: JSCallback) -> Int {
+    /// The composer's Attach: an action sheet offering Photos or Files, then that picker. A cancel
+    /// (the sheet's Cancel, or a tap outside it) picks nothing.
+    private func chooseSource(multiple: Bool, done: JSCallback) {
+        Task { @MainActor in
+            guard let presenter = Self.presenter() else { return done.call([NSNull(), "denied"]) }
+            let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+            sheet.addAction(UIAlertAction(title: "Photo Library", style: .default) { [weak self] _ in
+                self?.pick(media: true, multiple: multiple, done: done)
+            })
+            sheet.addAction(UIAlertAction(title: "Choose File", style: .default) { [weak self] _ in
+                self?.pick(media: false, multiple: multiple, done: done)
+            })
+            sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in done.call([[[String: any Sendable]](), NSNull()]) })
+            sheet.actions[0].setValue(UIImage(systemName: "photo.on.rectangle"), forKey: "image")
+            sheet.actions[1].setValue(UIImage(systemName: "folder"), forKey: "image")
+            // The sheet points at Attach, the composer's first action, as iOS 26 points a menu at its
+            // button (an unanchored one would sit mid-screen like an alert).
+            if let popover = sheet.popoverPresentationController {
+                let fallback = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.maxY - 80, width: 1, height: 1)
+                let actions = ComposerDrops.actions.map { presenter.view.convert($0, from: nil) }
+                popover.sourceView = presenter.view
+                popover.sourceRect = actions.map { CGRect(x: $0.minX, y: $0.minY, width: min(88, $0.width), height: $0.height) } ?? fallback
+                popover.permittedArrowDirections = [.down, .up]
+            }
+            presenter.present(sheet, animated: true)
+        }
+    }
+
+    private func upload(
+        _ handle: String, to url: String, contentType: String, progress: JSCallback?, done: JSCallback
+    ) -> Int {
         lock.lock()
         let file = held[handle]
         let id = nextUpload
@@ -200,16 +255,43 @@ public final class NativeFiles: @unchecked Sendable {
         let task = session.uploadTask(with: request, fromFile: file.url) { [weak self] _, response, error in
             self?.lock.lock()
             let wasCancelled = self?.uploads.removeValue(forKey: id) == nil
+            let watch = self?.watching.removeValue(forKey: id)
             self?.lock.unlock()
+            watch?.invalidate()
             if wasCancelled { return }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             done.call([status, error.map { $0.localizedDescription as any Sendable } ?? NSNull()])
         }
+        // The share sent, at most every whole percent, so a large file does not flood the script.
+        let watch = progress.map { progress in
+            let last = LastPercent()
+            return task.progress.observe(\.fractionCompleted) { sent, _ in
+                let percent = (sent.fractionCompleted * 100).rounded(.down)
+                guard last.advance(to: percent) else { return }
+                progress.call([percent / 100])
+            }
+        }
         lock.lock()
         uploads[id] = task
+        if let watch { watching[id] = watch }
         lock.unlock()
         task.resume()
         return id
+    }
+}
+
+/// The last whole percent an upload reported; KVO may call from any thread.
+private final class LastPercent: @unchecked Sendable {
+    private let lock = NSLock()
+    private var percent: Double = -1
+
+    /// Whether `next` is new (and now the last).
+    func advance(to next: Double) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard next != percent else { return false }
+        percent = next
+        return true
     }
 }
 

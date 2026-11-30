@@ -7,7 +7,9 @@
  *   more DMs, --big gives #engineering 3,000 messages, --thread a thread on #general,
  *   --photos <dir> the dir's .jpg files as image attachments on #general's last message,
  *   --html <file.html> a message ending #general that shows the page as an HTML render,
- *   --page <id> a parity page fixture's rows and RPC answers, repeatable)
+ *   --page <id> a parity page fixture's rows and RPC answers, repeatable,
+ *   --gifs <dir> the dir's `<name>.gif`/`.webp`/`.jpg` triples as the GIF picker's results;
+ *   uploads always presign to this server, whose PUT takes the bytes and keeps nothing)
  *
  * Server-side changes, to prove liveness (each prints the transaction id):
  *   curl -X POST '127.0.0.1:4320/__fixture/unread?channel=<channel id>'        one more unread
@@ -101,7 +103,25 @@ const offlineFetch = makeOfflineFetch({
 	htmlRenderUrl: render?.url,
 	user: currentUser,
 	server,
-	rpcs: Object.assign({}, ...pages.map((page) => page.rpcs ?? {})),
+	rpcs: Object.assign(
+		{
+			// An upload to this server (`/uploads/presign`) completes as a stored attachment.
+			"attachment.complete": (payload: Record<string, unknown>) => ({
+				id: payload.id,
+				organizationId: orgId,
+				channelId: payload.channelId,
+				messageId: null,
+				fileName: "upload",
+				fileSize: 0,
+				externalUrl: null,
+				uploadedBy: adaUserId,
+				status: "complete",
+				uploadedAt: new Date().toISOString(),
+				deletedAt: null,
+			}),
+		},
+		...pages.map((page) => page.rpcs ?? {}),
+	),
 	onRequest: (method, path) => console.log(`[http] ${method} ${path}`),
 	onUnknownRpc: (tag) => console.log(`[rpc] no fixture answer for ${tag}`),
 })
@@ -122,6 +142,57 @@ if (process.argv.includes("--big")) {
 	const big = bigChannel(3000)
 	server.write("channel", big.channelId, "messages", big.messages)
 	server.write("channel", big.channelId, "message_reactions", big.reactions)
+}
+
+// `--gifs <dir>`: the GIF picker's KLIPY answers (`/klipy/*`), each `<name>.gif` with its `.webp`
+// animation and `.jpg` still, served at `/__fixture/gif/<file>`; every page repeats the set.
+const gifsIndex = process.argv.indexOf("--gifs")
+const gifsDir = gifsIndex === -1 ? undefined : process.argv[gifsIndex + 1]
+const gifNames =
+	gifsDir === undefined
+		? []
+		: readdirSync(gifsDir)
+				.filter((name) => name.endsWith(".gif"))
+				.map((name) => name.slice(0, -4))
+				.sort()
+
+const klipy = (url: URL): Response | undefined => {
+	if (gifsDir === undefined) return undefined
+	const json = (body: unknown) =>
+		new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
+	if (url.pathname === "/klipy/categories")
+		return json({
+			categories: ["Happy", "Thank you", "Yes", "Wow"].map((category) => ({
+				category,
+				query: category.toLowerCase(),
+				preview_url: "",
+			})),
+		})
+	if (url.pathname !== "/klipy/trending" && url.pathname !== "/klipy/search") return undefined
+	const page = Number(url.searchParams.get("page") ?? "1")
+	const base = `http://127.0.0.1:${port}/__fixture/gif`
+	const variant = (name: string, ext: string) => {
+		const [, width, height] = /(\d+)x(\d+)/.exec(name) ?? ["", "200", "150"]
+		return { url: `${base}/${name}.${ext}`, width: Number(width), height: Number(height), size: 1 }
+	}
+	const resolution = (name: string) => ({
+		gif: variant(name, "gif"),
+		webp: variant(name, "webp"),
+		jpg: variant(name, "jpg"),
+		mp4: variant(name, "gif"),
+		webm: variant(name, "gif"),
+	})
+	const data = Array.from({ length: 4 }, () => gifNames)
+		.flat()
+		.map((name, index) => ({
+			id: page * 1000 + index,
+			slug: `${name}-${page}-${index}`,
+			title: `${url.searchParams.get("q") ?? "trending"} ${index + 1}`,
+			file: { hd: resolution(name), md: resolution(name), sm: resolution(name), xs: resolution(name) },
+			type: "gif",
+			blur_preview: "",
+		}))
+	return json({ data, current_page: page, per_page: data.length, has_next: page < 3 })
 }
 
 // `--photos <dir>`: the dir's JPEGs, served at `/__fixture/photo/<name>`, on #general's last message.
@@ -264,6 +335,54 @@ Bun.serve<SocketData>({
 		}
 		if (request.method === "POST" && url.pathname.startsWith("/__fixture/")) return change(url)
 		if (url.pathname === "/health") return new Response("ok\n")
+		const gifs = klipy(url)
+		if (gifs !== undefined) return gifs
+		// Uploads (the composer's attachments, settings images): a presign to this server, whose PUT
+		// takes the bytes and keeps nothing; `attachment.complete` is answered from its schema.
+		if (request.method === "POST" && url.pathname === "/uploads/presign")
+			return request
+				.json()
+				.then((body: { type?: string; channelId?: string; fileName?: string; fileSize?: number }) => {
+					const id = crypto.randomUUID()
+					const fileUrl = `http://127.0.0.1:${port}/__fixture/upload/${id}`
+					// An attachment presign creates its row (uploading), synced to the channel, as the api does.
+					if (body.type === "attachment" && body.channelId !== undefined)
+						server.write("channel", body.channelId, "attachments", [
+							{
+								id,
+								organizationId: orgId,
+								channelId: body.channelId,
+								messageId: null,
+								fileName: body.fileName ?? "upload",
+								fileSize: body.fileSize ?? 0,
+								externalUrl: null,
+								uploadedBy: adaUserId,
+								status: "uploading",
+								uploadedAt: new Date().toISOString(),
+								deletedAt: null,
+							},
+						])
+					return new Response(
+						JSON.stringify({
+							uploadUrl: fileUrl,
+							key: `uploads/${id}`,
+							publicUrl: fileUrl,
+							resourceId: id,
+						}),
+						{ headers: { "content-type": "application/json" } },
+					)
+				})
+		if (request.method === "PUT" && url.pathname.startsWith("/__fixture/upload/"))
+			return request.arrayBuffer().then((body) => {
+				console.log(`[upload] ${url.pathname} ${body.byteLength} bytes`)
+				return new Response(null, { status: 200 })
+			})
+		if (gifsDir !== undefined && url.pathname.startsWith("/__fixture/gif/")) {
+			const file = basename(decodeURIComponent(url.pathname))
+			return gifNames.includes(file.replace(/\.(gif|webp|jpg)$/, ""))
+				? new Response(readFileSync(`${gifsDir}/${file}`))
+				: new Response("no such gif\n", { status: 404 })
+		}
 		if (photosDir !== undefined && url.pathname.startsWith("/__fixture/photo/")) {
 			const name = basename(decodeURIComponent(url.pathname))
 			return photoNames.includes(name)

@@ -61,8 +61,15 @@ struct HzComposer: View {
                 .disabled(disabled || !canSend)
                 .accessibilityLabel("Send")
             }
+            // Where the row, and so its first action (Attach), is on screen: Attach's sheet points there.
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { ComposerDrops.actions = $0 }
         }
         .hzComposerSurface(root, scheme, glass: floating)
+        // The whole card is the field, as Messages' input is: a tap anywhere but on a button (the
+        // padding, the gap above the actions, beside a short line) puts the caret in it. The text view
+        // itself is one line tall, a small target in a card several times that.
+        .contentShape(.rect)
+        .simultaneousGesture(TapGesture().onEnded { if !disabled, !focused { focused = true } })
         .onHover { hovering = $0 }
         .onDrop(of: [.fileURL, .image, .data], isTargeted: nil) { providers in
             guard tree.handles(node.id, "files"), !providers.isEmpty else { return false }
@@ -137,6 +144,8 @@ struct ComposerTrigger: Equatable {
 @MainActor
 enum ComposerDrops {
     static var dropped: [NSItemProvider] = []
+    /// The last drawn composer's actions row, in screen coordinates (`NativeFiles`' Attach sheet).
+    static var actions: CGRect?
     static func take() -> [NSItemProvider] {
         defer { dropped = [] }
         return dropped
