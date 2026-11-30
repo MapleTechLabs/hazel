@@ -55,8 +55,11 @@ export const attachSheetDrag = (options: {
 		const up = options.upTo?.() ?? 0
 		// Down follows the finger; up is held to `upTo`, with a little give past it.
 		set(raw >= 0 ? raw : Math.max(raw, -up) + Math.min(0, raw + up) / 4)
+		// Only a move that moves is a sample: an event with no travel (a pressure change) must not
+		// make a finger that stopped look as if it just moved.
+		if (event.clientY === last.y) return
 		const step = event.timeStamp - last.at
-		if (event.clientY !== last.y && step > 0) speed = (event.clientY - last.y) / step
+		if (step > 0) speed = (event.clientY - last.y) / step
 		last = { y: event.clientY, at: event.timeStamp }
 	}
 	const up = (event: PointerEvent) => {
