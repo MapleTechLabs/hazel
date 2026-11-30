@@ -4,8 +4,8 @@ import UIKit
 // `p5-row-actions` on touch (lane S4): an `hz:item`'s `rowActions` (`Content.RowAction`), each raising
 // `action {id}`. Actions with an `edge` sit under a swipe from that edge (the first on an edge, the
 // outermost, runs on a full swipe, with the selection haptic as the row crosses the threshold);
-// every action is in the long-press menu and in VoiceOver's actions; a `primary` action with an icon
-// and no edge is also an icon button at the row's end at rest. `shortcut` is a pointer host's: ignored.
+// every action is in the long-press menu and in VoiceOver's actions; a `primary` action with no edge
+// is also a button at the row's end at rest (its icon, else its label). `shortcut` is a pointer host's: ignored.
 // The rows are SwiftUI views in a scroll view, not a `List`, so the swipe is the row's own pan, which
 // begins only for a mostly horizontal drag and leaves vertical scrolling to the scroll view.
 
@@ -222,8 +222,15 @@ private struct SwipePan: UIGestureRecognizerRepresentable {
 
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
+            // Decided on the travel so far, not the latest sample alone: a slow start, a press then
+            // a drag, or a little vertical drift at first still swipes when the drag is mostly
+            // sideways; the instantaneous speed only breaks a tie while the finger has barely moved.
+            let travel = pan.translation(in: pan.view)
             let velocity = pan.velocity(in: pan.view)
-            return abs(velocity.x) > abs(velocity.y) * 1.2 && allows(velocity.x)
+            let moved = max(abs(travel.x), abs(travel.y)) >= 4
+            let dx = moved ? travel.x : velocity.x
+            let dy = moved ? travel.y : velocity.y
+            return abs(dx) > abs(dy) && allows(dx)
         }
     }
 

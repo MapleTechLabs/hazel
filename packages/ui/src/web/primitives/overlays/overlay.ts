@@ -37,9 +37,10 @@ export const nextId = (prefix: string) => `hz-${prefix}-${(ids += 1).toString(36
 export interface OverlayConfig {
 	readonly outer: HTMLElement
 	readonly panel: HTMLElement
-	readonly modal: boolean
+	/** Read each time the panel shows (a popover that is a modal sheet on a phone). */
+	readonly modal: boolean | (() => boolean)
 	/** Locks page scroll and makes the page outside `outer` inert while shown (today's modal overlays). */
-	readonly isolate?: boolean
+	readonly isolate?: boolean | (() => boolean)
 	/** Extra layer options: focus target, inside elements, outside dismissal. */
 	readonly layer?: () => Omit<LayerOptions, "panel" | "modal" | "onDismiss" | "isolate">
 	/** Starts placing the panel once shown; returns the stop. */
@@ -66,6 +67,9 @@ export interface Overlay {
 	 */
 	readonly dispose: () => void
 }
+
+const read = (value: boolean | (() => boolean) | undefined) =>
+	typeof value === "function" ? value() : value === true
 
 export const controlledOverlay = (config: OverlayConfig): Overlay => {
 	// At create, not first open: a closed panel's hiding rule must be there before it draws.
@@ -96,8 +100,8 @@ export const controlledOverlay = (config: OverlayConfig): Overlay => {
 		openLayer({
 			...config.layer?.(),
 			panel: config.panel,
-			modal: config.modal,
-			isolate: config.isolate === true ? config.outer : undefined,
+			modal: read(config.modal),
+			isolate: read(config.isolate) ? config.outer : undefined,
 			onDismiss: (reason) => {
 				// A parent overlay closed: this one hides with it, then tells the view.
 				if (reason === "parent") {
@@ -115,7 +119,7 @@ export const controlledOverlay = (config: OverlayConfig): Overlay => {
 			flag(config.outer, "open", true)
 			config.beforeShow?.(inPlace)
 			stop(config.panel, "exit")
-			showPanel(config.panel, { modal: config.modal, inPlace })
+			showPanel(config.panel, { modal: read(config.modal), inPlace })
 			shown = true
 			void play(config.panel, "enter")
 			if (inPlace) return

@@ -380,8 +380,9 @@ describe("Haptics and Share on iOS", () => {
 
 	test("Share answers what the sheet reports", async () => {
 		const calls: Array<[string, string | null]> = []
-		const answer = (outcome: "shared" | "cancelled" | null) =>
+		const answer = (outcome: "shared" | "cancelled" | null, copies = false) =>
 			makeFakeBridge({
+				clipboard: { write: () => copies },
 				share: {
 					share: (url, title, done) => {
 						calls.push([url, title])
@@ -395,8 +396,12 @@ describe("Haptics and Share on iOS", () => {
 		expect(await share(ShareJsc)).toEqual(Exit.succeed({ outcome: "cancelled" }))
 		vi.stubGlobal("__native", answer(null))
 		expect(JSON.stringify(await share(ShareJsc))).toContain("unavailable")
+		// A sheet that refuses copies the link where the host has a clipboard, as the web does.
+		vi.stubGlobal("__native", answer(null, true))
+		expect(await share(ShareJsc)).toEqual(Exit.succeed({ outcome: "copied" }))
 		expect(calls).toEqual([
 			["https://app.hazel.sh/acme", "Acme"],
+			["https://app.hazel.sh/acme", null],
 			["https://app.hazel.sh/acme", null],
 			["https://app.hazel.sh/acme", null],
 		])

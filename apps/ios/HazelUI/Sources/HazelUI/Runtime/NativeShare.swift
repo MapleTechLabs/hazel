@@ -52,12 +52,19 @@ final class NativeShare: @unchecked Sendable {
     private static func present(url: String, title: String?, done: JSCallback) {
         guard let link = URL(string: url) else { return done.call([NSNull(), "Not a URL"]) }
         guard let presenter = NativeFiles.presenter() else { return done.call([NSNull(), "No presenter"]) }
+        // A presenter on its way out, or an alert, refuses a new sheet without a word: answer at once.
+        if presenter.isBeingDismissed || presenter is UIAlertController {
+            return done.call([NSNull(), "Already presenting"])
+        }
         let sheet = UIActivityViewController(activityItems: [ShareItem(url: link, title: title)], applicationActivities: nil)
+        // Exactly one answer, whichever path ends the share.
+        let once = Once(done)
+        let answer = once.answer
         sheet.completionWithItemsHandler = { _, completed, _, error in
             if let error {
-                done.call([NSNull(), error.localizedDescription])
+                answer([NSNull(), error.localizedDescription])
             } else {
-                done.call([completed ? "shared" : "cancelled", NSNull()])
+                answer([completed ? "shared" : "cancelled", NSNull()])
             }
         }
         // On an iPad the sheet is a popover: it points at the middle of the presenter's view.
@@ -67,6 +74,29 @@ final class NativeShare: @unchecked Sendable {
             popover.permittedArrowDirections = []
         }
         presenter.present(sheet, animated: true)
+        // UIKit drops a presentation it refuses (another one under way) with only a log line.
+        DispatchQueue.main.async {
+            if sheet.presentingViewController == nil && !sheet.isBeingPresented {
+                answer([NSNull(), "Already presenting"])
+            }
+        }
+    }
+}
+
+/// Hands a share's callback exactly one answer.
+private final class Once: @unchecked Sendable {
+    private let done: JSCallback
+    private let lock = NSLock()
+    private var answered = false
+
+    init(_ done: JSCallback) { self.done = done }
+
+    func answer(_ arguments: [any Sendable]) {
+        lock.lock()
+        let first = !answered
+        answered = true
+        lock.unlock()
+        if first { done.call(arguments) }
     }
 }
 

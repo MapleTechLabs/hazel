@@ -213,7 +213,9 @@ export const primitive = definePrimitive("popover", ({ document, tag, outer }) =
 	const overlay = controlledOverlay({
 		outer: node,
 		panel,
-		modal: false,
+		// As a sheet on a phone its scrim shields the page, as `hz:sheet`'s does: modal and isolated.
+		modal: () => sheeted(),
+		isolate: () => sheeted(),
 		layer: () =>
 			card()
 				? // A hover card never took focus, so it has none to give back (a blur must not undo itself).
@@ -261,6 +263,8 @@ export const primitive = definePrimitive("popover", ({ document, tag, outer }) =
 			const sheet = sheeted()
 			flag(node, "sheet", sheet)
 			panel.setAttribute("role", hover && !sheet ? "tooltip" : "dialog")
+			if (sheet) panel.setAttribute("aria-modal", "true")
+			else panel.removeAttribute("aria-modal")
 			if (sheet && sheetTitle.textContent !== "") panel.setAttribute("aria-labelledby", sheetTitle.id)
 			else panel.removeAttribute("aria-labelledby")
 			if (!inPlace) pin()
@@ -268,6 +272,7 @@ export const primitive = definePrimitive("popover", ({ document, tag, outer }) =
 		onHide: () => {
 			flag(node, "sheet", false)
 			panel.setAttribute("role", hover ? "tooltip" : "dialog")
+			panel.removeAttribute("aria-modal")
 			unpin()
 		},
 	})

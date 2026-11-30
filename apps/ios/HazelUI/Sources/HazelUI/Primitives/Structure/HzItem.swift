@@ -9,8 +9,8 @@ import SwiftUI
 // iOS has no hover, so `actions` always shows (`item-hover-trailing`): after `trailing` on a regular
 // row, in its own column centred on a large one.
 // `rowActions` (`p5-row-actions`, `RowActions.swift`): swipes from an action's `edge`, a system menu on
-// a long press (in place of `longPress`), VoiceOver actions, and a `primary` action with an icon and no
-// edge as an icon button at the row's end; each raises `action {id}`.
+// a long press (in place of `longPress`), VoiceOver actions, and a `primary` action with no edge as a
+// button at the row's end (its icon, else its label); each raises `action {id}`.
 struct HzItem: View {
     let tree: Tree
     let node: Node
@@ -29,7 +29,7 @@ struct HzItem: View {
                 interaction: interactionStates(pressed: pressing, hovering: hovering), press: press,
                 // VoiceOver cannot hold a row: the menu is one of the row's actions.
                 more: node.events.contains("longPress") && !disabled && actions.isEmpty ? { longPress(false) } : nil,
-                primary: actions.filter { $0.primary && $0.edge == nil && $0.icon != nil }, run: run)
+                primary: actions.filter { $0.primary && $0.edge == nil }, run: run)
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
             .onTapGesture { if !disabled { press() } }
@@ -144,12 +144,15 @@ private struct ItemRow: View {
         }
     }
 
-    /// The `primary` row actions at rest: the kit's small ghost icon buttons, named by their labels.
+    /// The `primary` row actions at rest: the kit's small ghost buttons (icon only when they have one),
+    /// named by their labels.
     @ViewBuilder private var primaryButtons: some View {
         if !primary.isEmpty {
             HStack(spacing: style("trailing").gap ?? 0) {
                 ForEach(primary) { action in
-                    let flags: Set<String> = action.destructive ? ["iconOnly", "destructive"] : ["iconOnly"]
+                    // With no icon the button draws its label, as the web's does.
+                    let shape: Set<String> = action.icon == nil ? [] : ["iconOnly"]
+                    let flags = action.destructive ? shape.union(["destructive"]) : shape
                     Button { run(action) } label: { EmptyView() }
                         .buttonStyle(ButtonFace(
                             label: action.label, icon: action.icon, options: ["variant": "ghost", "size": "small"],

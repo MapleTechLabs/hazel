@@ -74,8 +74,9 @@ export class ShareError extends Schema.TaggedError<ShareError>()("ShareError", {
 
 /**
  * Shares a link through the platform (`p5-share`): the share sheet on iOS, `navigator.share` where the
- * browser has it, otherwise the link is copied and the result says so (`copied`). A cancelled share
- * succeeds with `cancelled`.
+ * browser has it. With no sheet, or one that refuses, the link is copied and the result says so
+ * (`copied`), on every host; only when that fails too is it `ShareError`. A cancelled share succeeds
+ * with `cancelled`.
  */
 export class Share extends Context.Service<
 	Share,

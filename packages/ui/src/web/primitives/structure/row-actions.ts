@@ -9,7 +9,7 @@ import type { RowAction } from "../../../vocabulary/content.ts"
 import type { Rect } from "../../../vocabulary/Hazel.ts"
 import { svg } from "../../icons.ts"
 import { flag, part, type Plain } from "../define.ts"
-import { createMenuList, type MenuList } from "../overlays/menu-list.ts"
+import { ariaKeys, createMenuList, type MenuList } from "../overlays/menu-list.ts"
 
 /** How wide each swipe action is, in px. */
 const SWIPE_ACTION = 72
@@ -146,7 +146,8 @@ export const attachRowActions = (options: {
 			label.textContent = action.label
 			made.append(label)
 		}
-		if (action.shortcut !== undefined) made.setAttribute("aria-keyshortcuts", action.shortcut)
+		const aria = action.shortcut === undefined ? undefined : ariaKeys(action.shortcut)
+		if (aria !== undefined) made.setAttribute("aria-keyshortcuts", aria)
 		made.addEventListener("click", (event) => {
 			event.preventDefault()
 			run(action.id)

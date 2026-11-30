@@ -7,6 +7,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { Plain } from "./primitives/define.ts"
+import { ariaKeys } from "./primitives/overlays/menu-list.ts"
 import { create, type Primitive } from "./primitives.ts"
 
 const settle = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -304,6 +305,8 @@ describe("popover.compactSheet", () => {
 		expect(panel.getAttribute("role")).toBe("dialog")
 		expect(part(node, "sheetTitle").textContent).toBe("Maya Chen")
 		expect(panel.getAttribute("aria-labelledby")).toBe(part(node, "sheetTitle").id)
+		// Its scrim shields the page: a modal dialog, and focus goes back to the anchor on close.
+		expect(panel.getAttribute("aria-modal")).toBe("true")
 		// A touch leaving as the finger lifts does not close it.
 		node.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "touch" }))
 		await settle()
@@ -314,6 +317,7 @@ describe("popover.compactSheet", () => {
 		expect(fired).toEqual(["dismiss {}"])
 		expect(panel.hasAttribute("data-open")).toBe(false)
 		expect(node.hasAttribute("data-sheet")).toBe(false)
+		expect(panel.hasAttribute("aria-modal")).toBe(false)
 	})
 
 	it("stays a hover card at the regular size class", async () => {
@@ -475,5 +479,17 @@ describe("screen.compactBack and largeTitle", () => {
 		expect(part(node, "largeTitle").textContent).toBe("Inbox")
 		expect(part(node, "largeTitle").getAttribute("aria-hidden")).toBe("true")
 		expect(node.hasAttribute("data-large-title")).toBe(true)
+	})
+})
+
+describe("ariaKeys", () => {
+	it("names a shown hint's keys as ARIA wants them, and gives up on what it cannot name", () => {
+		expect(ariaKeys("U")).toBe("U")
+		expect(ariaKeys("⌘K")).toBe("Meta+K")
+		expect(ariaKeys("⇧⌘K")).toBe("Shift+Meta+K")
+		expect(ariaKeys("Ctrl+Shift+P")).toBe("Control+Shift+P")
+		expect(ariaKeys("Esc")).toBe("Escape")
+		expect(ariaKeys("F12")).toBe("F12")
+		expect(ariaKeys("Hello")).toBeUndefined()
 	})
 })

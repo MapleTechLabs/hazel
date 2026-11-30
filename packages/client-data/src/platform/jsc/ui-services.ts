@@ -105,29 +105,25 @@ export const HapticsJsc = Layer.sync(Haptics, () =>
 type SharedOutcome = Effect.Success<ReturnType<Share["Service"]["share"]>>
 
 /**
- * The share sheet (a dismissed sheet is `cancelled`); a host without one copies the link instead
- * (`copied`), and one with neither fails `unavailable`.
+ * The share sheet (a dismissed sheet is `cancelled`). A host without one, or a sheet that refuses (one
+ * already up), copies the link instead (`copied`), as the web does; with neither it fails `unavailable`.
  */
 export const ShareJsc = Layer.sync(Share, () =>
 	Share.of({
 		share: ({ url, title }) =>
 			Effect.suspend((): Effect.Effect<SharedOutcome, ShareError> => {
 				const native = nativeBridge()
+				const copy = (): Effect.Effect<SharedOutcome, ShareError> =>
+					native.clipboard?.write(url) === true
+						? Effect.succeed({ outcome: "copied" as const })
+						: Effect.fail(new ShareError({ reason: "unavailable" }))
 				const sheet = native.share
-				if (sheet !== undefined)
-					return Effect.callback<{ readonly outcome: "shared" | "cancelled" }, ShareError>(
-						(resume) =>
-							sheet.share(url, title ?? null, (outcome) =>
-								resume(
-									outcome === null
-										? Effect.fail(new ShareError({ reason: "unavailable" }))
-										: Effect.succeed({ outcome }),
-								),
-							),
-					)
-				return native.clipboard?.write(url) === true
-					? Effect.succeed({ outcome: "copied" as const })
-					: Effect.fail(new ShareError({ reason: "unavailable" }))
+				if (sheet === undefined) return copy()
+				return Effect.callback<SharedOutcome, ShareError>((resume) =>
+					sheet.share(url, title ?? null, (outcome) =>
+						resume(outcome === null ? copy() : Effect.succeed({ outcome })),
+					),
+				)
 			}),
 	}),
 )
