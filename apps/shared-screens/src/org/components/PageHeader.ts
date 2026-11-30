@@ -19,8 +19,10 @@ export const pageHeader = <Msg>(
 		.wrap()
 		.children(
 			// The kit's `gap-0.5` between the title and the subtitle.
+			// On a phone the bar above names the page (its frame), so the heading is the regular size class's.
 			h.stack
 				.density("tight")
+				.regularOnly()
 				.children(
 					h.heading.level("1").children(options.title),
 					options.subtitle === undefined

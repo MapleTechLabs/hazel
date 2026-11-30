@@ -35,8 +35,10 @@ export const pageHeader = <Msg>(
 		.wrap()
 		.density("cozy")
 		.children(
+			// On a phone the bar above names the page (its frame), so the heading is the regular size class's.
 			h.stack
 				.density("tight")
+				.regularOnly()
 				.children(
 					h.heading.size("large").children(options.title),
 					h.text.role("label").tone("muted").children(options.subtitle),

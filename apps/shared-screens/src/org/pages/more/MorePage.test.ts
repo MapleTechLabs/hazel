@@ -4,7 +4,7 @@ import { Locator, Scene } from "@effect/ui/testing"
 import { OrganizationId, UserId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
 import type { Session } from "../../../app/session"
-import { type MoreHrefs, MorePage } from "./MorePage"
+import { type MoreHrefs, MorePage, moreHrefsOf } from "./MorePage"
 
 /** A phone's More tab: who you are, the workspace's sections and your own settings, all links. */
 
@@ -28,35 +28,45 @@ const session: Session = {
 	orgSlug: "hazel",
 }
 
-const hrefs: MoreHrefs = {
-	profile: "/hazel/my-settings/profile",
-	customers: "/hazel/customers",
-	members: "/hazel",
-	invite: "/hazel/settings/invitations",
-	workspaceSettings: "/hazel/settings",
-	notifications: "/hazel/my-settings/notifications",
-	appearance: "/hazel/my-settings",
-	switchWorkspace: "/select-organization",
-}
+const hrefs: MoreHrefs = moreHrefsOf("hazel")
 
 const items = (root: Locator.Node) => Locator.all(root, Locator.tag("hz:item"))
 
 describe("more page", () => {
-	test("the user first, then the workspace and You sections, each row a link", () => {
+	test("the user first, then every page a desk's sidebars list, grouped, each row a link", () => {
 		const s = Scene.start(MorePage, { session, hrefs })
 		const rows = items(s.root).map((node) => [node.props?.["title"], node.props?.["href"]])
 		expect(rows).toEqual([
 			["Ada Lovelace", hrefs.profile],
-			["Customers", hrefs.customers],
 			["Members", hrefs.members],
 			["Invite people", hrefs.invite],
-			["Workspace settings", hrefs.workspaceSettings],
+			["Customers", hrefs.customers],
+			["General", hrefs.workspaceSettings],
+			["Team", hrefs.team],
+			["Groups", hrefs.groups],
+			["Custom emojis", hrefs.customEmojis],
+			["Integrations", hrefs.integrations],
+			["Marketplace", hrefs.marketplace],
+			["Installed apps", hrefs.installedApps],
+			["Your apps", hrefs.yourApps],
+			["Chat sync", hrefs.chatSync],
+			["Connect invites", hrefs.connectInvites],
 			["Notifications", hrefs.notifications],
 			["Appearance", hrefs.appearance],
+			["Linked accounts", hrefs.linkedAccounts],
+			["Agents", hrefs.agents],
 			["Switch workspace", hrefs.switchWorkspace],
 		])
 		const sections = Locator.all(s.root, Locator.tag("hz:section")).map((node) => node.props?.["title"])
-		expect(sections).toEqual([undefined, "Hazel", "You"])
+		expect(sections).toEqual([
+			undefined,
+			"Hazel",
+			"Workspace settings",
+			"Apps & integrations",
+			"Shared channels",
+			"You",
+		])
+		expect(hrefs.linkedAccounts).toBe("/hazel/my-settings/linked-accounts")
 	})
 
 	test("before the user loads, only the title shows", () => {

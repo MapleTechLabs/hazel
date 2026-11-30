@@ -56,9 +56,10 @@ ${style("cards")}[data-columns="3"]:has([data-hz-part=optionImage]) > [data-hz-p
 	${style("cards")}[data-columns="3"] > [data-hz-part=options] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-/* A track wider than its column (six mute lengths on a phone) scrolls sideways instead of spilling out. */
+/* A track wider than its column (six mute lengths on a phone) wraps its segments onto another line,
+   so every choice stays in sight instead of spilling out or hiding past a scroll. */
 ${style("segmented")} { max-inline-size: 100%; }
-${style("segmented")} > [data-hz-part=options] { max-inline-size: 100%; overflow-x: auto; scrollbar-width: none; }
+${style("segmented")} > [data-hz-part=options] { max-inline-size: 100%; flex-wrap: wrap; }
 ${optionOf("segmented")} { flex-shrink: 0; }
 ${optionOf("segmented")}[data-selected] {
 	box-shadow: 0 0 0 1px ${mix("fg", 10)}, var(--hz-shadow-xs);

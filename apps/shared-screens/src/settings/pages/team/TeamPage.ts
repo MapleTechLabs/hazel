@@ -122,7 +122,8 @@ const COLUMNS = [
 	{ key: "name", label: "Name", width: "fill" },
 	{ key: "status", label: "Status", width: "regular", optional: true },
 	{ key: "role", label: "Role", width: "regular" },
-	{ key: "actions", label: "Actions", width: "regular", align: "end" },
+	// On a phone the row itself opens Change role, so the button's column gives the name its room.
+	{ key: "actions", label: "Actions", width: "regular", align: "end", optional: true },
 ] as const
 
 const TeamDef = Hazel.component({
@@ -143,57 +144,59 @@ const memberRow = (h: H, member: TeamMember, current: TeamMember | undefined) =>
 	// HAZEL-GAP(p4-table-cell-wrap): on a phone today's email wraps anywhere (`break-all`) and the name
 	// ends in an ellipsis; here both clip at the cell's edge.
 	// HAZEL-GAP(p4-avatar-36): today's row avatar is 36px (`size-9`); `medium` is 40.
-	return h.tableRow
-		.key(member.id)
-		.title(fullName(member))
-		.children(
-			cell(
-				"name",
-				h.stack
-					.axis("horizontal")
-					.align("center")
-					.density("cozy")
-					.children(
-						h.avatar
-							.name(fullName(member))
-							.src(member.avatarUrl ?? undefined)
-							.size("medium"),
-						h.stack
-							.density("none")
-							.children(
-								h.text.role("label").strong().truncate().children(fullName(member)),
-								h.text.role("caption").tone("muted").truncate().children(member.email),
-							),
-					),
-			),
-			// HAZEL-GAP(p4-badge-dot): today's status badge leads with a dot in the badge's colour.
-			cell(
-				"status",
-				h.stack
-					.axis("horizontal")
-					.children(h.badge.label(getStatusLabel(status)).tone(presenceTone(status))),
-			),
-			cell(
-				"role",
-				h.stack
-					.axis("horizontal")
-					.children(
-						h.badge
-							.label(roleLabel(member.role))
-							.tone(member.role === "member" ? "neutral" : "accent"),
-					),
-			),
-			cell(
-				"actions",
-				canManage(current, member)
-					? h.button
-							.label("Change role")
-							.variant("ghost")
-							.size("xsmall")
-							.on("press", TeamMessage.PressedChangeRole({ memberId: member.id }))
-					: null,
-			),
-		)
+	const row = h.tableRow.key(member.id).title(fullName(member))
+	return (
+		canManage(current, member)
+			? row.on("press", TeamMessage.PressedChangeRole({ memberId: member.id }))
+			: row
+	).children(
+		cell(
+			"name",
+			h.stack
+				.axis("horizontal")
+				.align("center")
+				.density("cozy")
+				.children(
+					h.avatar
+						.name(fullName(member))
+						.src(member.avatarUrl ?? undefined)
+						.size("medium"),
+					h.stack
+						.density("none")
+						.children(
+							h.text.role("label").strong().truncate().children(fullName(member)),
+							h.text.role("caption").tone("muted").truncate().children(member.email),
+						),
+				),
+		),
+		// HAZEL-GAP(p4-badge-dot): today's status badge leads with a dot in the badge's colour.
+		cell(
+			"status",
+			h.stack
+				.axis("horizontal")
+				.children(h.badge.label(getStatusLabel(status)).tone(presenceTone(status))),
+		),
+		cell(
+			"role",
+			h.stack
+				.axis("horizontal")
+				.children(
+					h.badge
+						.label(roleLabel(member.role))
+						.tone(member.role === "member" ? "neutral" : "accent"),
+				),
+		),
+		cell(
+			"actions",
+			canManage(current, member)
+				? h.button
+						.label("Change role")
+						.variant("ghost")
+						.size("xsmall")
+						.on("press", TeamMessage.PressedChangeRole({ memberId: member.id }))
+				: null,
+		),
+	)
 }
 
 export const TeamPage = TeamDef.make({

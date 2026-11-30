@@ -1,3 +1,4 @@
+import { frameOf } from "@hazel/shared-screens/app/screens"
 import {
 	AppRoute,
 	channelSettingsTabOf,
@@ -64,5 +65,16 @@ export const mobileChromeOf = (route: AppRoute): MobileChrome => {
 			topBar: { _tag: "Back", title: "Profile", href: hrefOf(AppRoute.OrgHome({ orgSlug })) },
 		}
 	if (section === "Chat") return { hasTabBar: true, topBar: null }
+	// Settings pages are opened from the More tab, which lists them all (a phone has no settings
+	// sidebar to switch between them), so each leads back to it under its own title, as on iOS.
+	if (section === "Settings" || section === "MySettings")
+		return {
+			hasTabBar: true,
+			topBar: {
+				_tag: "Back",
+				title: frameOf(route) ?? SECTION_TITLES[section],
+				href: hrefOf(AppRoute.OrgMore({ orgSlug })),
+			},
+		}
 	return { hasTabBar: true, topBar: { _tag: "Section", title: sectionTitleOf(route, section) } }
 }

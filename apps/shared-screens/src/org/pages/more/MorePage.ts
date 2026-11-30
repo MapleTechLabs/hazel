@@ -2,8 +2,9 @@
 // @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/more` (`web/src/page/more`, now deleted), a phone's More tab as Slack's: who you
- * are at the top, then the workspace's other sections and your own settings, each a row that opens
- * its page. Every row is a link, so the page sends nothing.
+ * are at the top, then the workspace's other sections, every settings page (grouped as the desk's
+ * settings sidebar, which a phone has not) and your own settings, each a row that opens its page.
+ * Every row is a link, so the page sends nothing.
  */
 import { UiSchema } from "@effect/ui"
 import { Hazel } from "@hazel/ui/vocabulary/index"
@@ -21,8 +22,19 @@ export const MoreHrefs = Schema.Struct({
 	members: Schema.String,
 	invite: Schema.String,
 	workspaceSettings: Schema.String,
+	team: Schema.String,
+	groups: Schema.String,
+	customEmojis: Schema.String,
+	integrations: Schema.String,
+	installedApps: Schema.String,
+	marketplace: Schema.String,
+	yourApps: Schema.String,
+	chatSync: Schema.String,
+	connectInvites: Schema.String,
 	notifications: Schema.String,
 	appearance: Schema.String,
+	linkedAccounts: Schema.String,
+	agents: Schema.String,
 	switchWorkspace: Schema.String,
 })
 export type MoreHrefs = typeof MoreHrefs.Type
@@ -96,15 +108,33 @@ export const MorePage = MoreDef.make({
 							)
 							.trailing(h.icon.name("chevron-right")),
 					),
+				// The phone's way to every page a desk's sidebars list, grouped as the settings sidebar is.
 				section(h, organization?.name ?? "Workspace", [
-					{ title: "Customers", href: hrefs.customers, icon: "office" },
 					{ title: "Members", href: hrefs.members, icon: "users" },
 					{ title: "Invite people", href: hrefs.invite, icon: "user-plus" },
-					{ title: "Workspace settings", href: hrefs.workspaceSettings, icon: "gear" },
+					{ title: "Customers", href: hrefs.customers, icon: "office" },
+				]),
+				section(h, "Workspace settings", [
+					{ title: "General", href: hrefs.workspaceSettings, icon: "gear" },
+					{ title: "Team", href: hrefs.team, icon: "users" },
+					{ title: "Groups", href: hrefs.groups, icon: "profiles" },
+					{ title: "Custom emojis", href: hrefs.customEmojis, icon: "emoji-add" },
+				]),
+				section(h, "Apps & integrations", [
+					{ title: "Integrations", href: hrefs.integrations, icon: "integration" },
+					{ title: "Marketplace", href: hrefs.marketplace, icon: "shop" },
+					{ title: "Installed apps", href: hrefs.installedApps, icon: "apps" },
+					{ title: "Your apps", href: hrefs.yourApps, icon: "code" },
+				]),
+				section(h, "Shared channels", [
+					{ title: "Chat sync", href: hrefs.chatSync, icon: "refresh" },
+					{ title: "Connect invites", href: hrefs.connectInvites, icon: "link" },
 				]),
 				section(h, "You", [
 					{ title: "Notifications", href: hrefs.notifications, icon: "bell" },
 					{ title: "Appearance", href: hrefs.appearance, icon: "paintbrush" },
+					{ title: "Linked accounts", href: hrefs.linkedAccounts, icon: "link" },
+					{ title: "Agents", href: hrefs.agents, icon: "sparkles" },
 					{ title: "Switch workspace", href: hrefs.switchWorkspace, icon: "refresh" },
 				]),
 			)
