@@ -12,6 +12,7 @@
  * delivers it to the provider's REST API. Inbound writes never enqueue it (no echo).
  */
 import {
+	AttachmentId,
 	ChannelId,
 	ExternalChannelId,
 	ExternalMessageId,
@@ -323,6 +324,20 @@ export const ImportHistoryPayload = Schema.Struct({
 	budget: Schema.optional(Schema.Finite),
 })
 export type ImportHistoryPayload = typeof ImportHistoryPayload.Type
+
+/**
+ * An inbound attachment still served from its provider's URL: copy it into the uploads bucket (at
+ * its id, like an upload) and serve that, run by the `ChannelObject` that holds it.
+ */
+export const RehostAttachmentPayload = Schema.Struct({
+	provider: Schema.String,
+	attachmentId: AttachmentId,
+})
+export type RehostAttachmentPayload = typeof RehostAttachmentPayload.Type
+
+export const ChatSyncAttachmentEffects = {
+	rehostAttachment: defineEffect("chatSync.rehostAttachment", "chat-sync", RehostAttachmentPayload),
+}
 
 export const ChatSyncHistoryEffects = {
 	importHistory: defineEffect("chatSync.importHistory", "chat-sync", ImportHistoryPayload),

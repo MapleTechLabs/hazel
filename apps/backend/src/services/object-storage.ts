@@ -155,4 +155,34 @@ export class ObjectStorage extends Context.Service<ObjectStorage>()("ObjectStora
 	}),
 }) {
 	static readonly layer = Layer.effect(this, this.make)
+
+	/** In memory, for tests: `files` maps each stored key to its bytes and type. */
+	static readonly layerMemory = (
+		files: Map<string, { readonly bytes: Uint8Array; readonly contentType: string }>,
+	) =>
+		Layer.succeed(this, {
+			presignPut: (key) => Effect.succeed(`memory://uploads/${key}`),
+			put: (key, body, contentType) =>
+				files.has(key)
+					? Effect.fail(new ObjectStorageError({ message: "The bucket refused the file (412)" }))
+					: Effect.sync(() => void files.set(key, { bytes: body, contentType })),
+			storedSize: (key) =>
+				Effect.sync(() =>
+					Option.map(Option.fromNullishOr(files.get(key)), (file) => file.bytes.byteLength),
+				),
+		})
+
+	/**
+	 * For the objects' platform: the bucket when it is configured, else a service whose every call
+	 * fails, so a stage without uploads still runs its objects.
+	 */
+	static readonly layerOrUnavailable = this.layer.pipe(
+		Layer.catch((error) => {
+			const unavailable = () =>
+				Effect.fail(
+					new ObjectStorageError({ message: "The uploads bucket is not configured", cause: error }),
+				)
+			return Layer.succeed(this, { presignPut: unavailable, put: unavailable, storedSize: unavailable })
+		}),
+	)
 }

@@ -1433,4 +1433,135 @@ describe("chat sync on the objects", () => {
 				expect((yield* world.channel.run(readChatSyncLinks)).accounts).toEqual([])
 			}),
 		))
+
+	describe("inbound attachments", () => {
+		const IMAGE_URL =
+			"https://cdn.discordapp.com/attachments/222222222222222222/555555555555555555/shot.png?ex=6a000000&is=69ff0000&hm=abc"
+		const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4])
+
+		const withImage = (messageId: string, url = IMAGE_URL): ChatSyncInbound => {
+			const inbound = discordCreate(messageId, "look")
+			if (inbound.event._tag !== "MessageCreate") throw new Error("unreachable")
+			return {
+				...inbound,
+				event: {
+					...inbound.event,
+					attachments: [
+						{
+							externalAttachmentId: "555555555555555555",
+							fileName: "shot.png",
+							fileSize: 0,
+							publicUrl: url,
+						},
+					],
+				},
+			}
+		}
+
+		const attachments = (object: TestObject) =>
+			rows<{ id: string; externalUrl: string | null; fileSize: number }>(
+				object,
+				`SELECT id, externalUrl, fileSize FROM attachments`,
+			)
+
+		it("a Discord attachment is copied into the uploads bucket and served from there", () =>
+			run(
+				Effect.gen(function* () {
+					const world = yield* makeWorld
+					world.objects.chatSyncAttachmentFiles.set(IMAGE_URL, {
+						bytes: png,
+						contentType: "image/png",
+					})
+					yield* world.inbound(withImage("444444444444444451"))
+
+					const [row] = attachments(world.channel)
+					expect(row).toMatchObject({ externalUrl: null, fileSize: png.byteLength })
+					expect(world.objects.uploadFiles.get(row!.id)).toEqual({
+						bytes: png,
+						contentType: "image/png",
+					})
+					expect(chatSyncOutbox(world.channel)).toBe(0)
+				}),
+			))
+
+		it("an active content type is stored as a download", () =>
+			run(
+				Effect.gen(function* () {
+					const world = yield* makeWorld
+					world.objects.chatSyncAttachmentFiles.set(IMAGE_URL, {
+						bytes: png,
+						contentType: "text/html",
+					})
+					yield* world.inbound(withImage("444444444444444452"))
+
+					const [row] = attachments(world.channel)
+					expect(world.objects.uploadFiles.get(row!.id)?.contentType).toBe(
+						"application/octet-stream",
+					)
+				}),
+			))
+
+		it("a file Discord no longer has keeps its link, and is not retried", () =>
+			run(
+				Effect.gen(function* () {
+					const world = yield* makeWorld
+					yield* world.inbound(withImage("444444444444444453"))
+
+					expect(attachments(world.channel)[0]?.externalUrl).toBe(IMAGE_URL)
+					expect(world.objects.uploadFiles.size).toBe(0)
+					expect(chatSyncOutbox(world.channel)).toBe(0)
+				}),
+			))
+
+		it("a retryable failure keeps the copy queued until it succeeds", () =>
+			run(
+				Effect.gen(function* () {
+					const world = yield* makeWorld
+					world.objects.chatSyncAttachmentFiles.set(IMAGE_URL, 503)
+					yield* world.inbound(withImage("444444444444444454"))
+					expect(chatSyncOutbox(world.channel)).toBe(1)
+					expect(attachments(world.channel)[0]?.externalUrl).toBe(IMAGE_URL)
+
+					world.objects.chatSyncAttachmentFiles.set(IMAGE_URL, {
+						bytes: png,
+						contentType: "image/png",
+					})
+					world.channel.storage.db.exec(`UPDATE _outbox SET next_at = 0`)
+					yield* world.channel.alarm
+					expect(chatSyncOutbox(world.channel)).toBe(0)
+					expect(attachments(world.channel)[0]?.externalUrl).toBeNull()
+				}),
+			))
+
+		it("attachments ingested before copying existed are copied once, on the channel's next activation", () =>
+			run(
+				Effect.gen(function* () {
+					const world = yield* makeWorld
+					world.objects.chatSyncAttachmentFiles.set(IMAGE_URL, 503)
+					yield* world.inbound(withImage("444444444444444455"))
+					// As an attachment from before: still linked, nothing queued, never backfilled.
+					world.channel.storage.db.exec(`DELETE FROM _outbox`)
+					world.channel.storage.db.exec(
+						`DELETE FROM _object_meta WHERE key = 'chatSyncAttachmentRehostBackfill'`,
+					)
+					world.objects.chatSyncAttachmentFiles.set(IMAGE_URL, {
+						bytes: png,
+						contentType: "image/png",
+					})
+
+					yield* Effect.promise(() => world.channel.storage.deleteAlarm())
+					const channel = yield* world.objects.reactivate(channelTarget(world.channelId))
+					// Queued at activation, before any commit: the activation itself arms the alarm.
+					expect(chatSyncOutbox(channel)).toBe(1)
+					expect(yield* Effect.promise(() => channel.storage.getAlarm())).not.toBeNull()
+					yield* channel.alarm
+					expect(attachments(channel)[0]?.externalUrl).toBeNull()
+					expect(world.objects.uploadFiles.size).toBe(1)
+
+					// Once: a later activation queues nothing.
+					const again = yield* world.objects.reactivate(channelTarget(world.channelId))
+					expect(chatSyncOutbox(again)).toBe(0)
+				}),
+			))
+	})
 })

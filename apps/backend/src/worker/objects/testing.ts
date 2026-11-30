@@ -16,6 +16,7 @@ import { Persistence } from "effect/persistence"
 import { ApnsClient, type ApnsNotification, type ApnsResult } from "../../services/apns"
 import { BotGatewayTransport } from "../../services/bot-gateway-transport"
 import { Directory } from "../../services/directory"
+import { ObjectStorage } from "../../services/object-storage"
 import { HtmlRenderStore, HtmlRenders } from "../../services/html-renders"
 import { InviteMailer } from "../../services/invite-mailer"
 import { LiveKitRooms } from "../../services/livekit"
@@ -114,6 +115,11 @@ export interface TestObjects {
 	readonly chatSyncHistory: Map<string, ReadonlyArray<ChatSyncInbound>>
 	/** External channels outside their connection's workspace (`prepareLink` refuses them). */
 	readonly chatSyncForeign: Set<string>
+	/** What a chat-sync provider's `downloadAttachment` answers per URL (a status fails it). */
+	readonly chatSyncAttachmentFiles: Map<
+		string,
+		{ readonly bytes: Uint8Array<ArrayBuffer>; readonly contentType: string } | number
+	>
 	/** Make provider calls fail with `status` (retryable for 429/5xx), or succeed again (undefined). */
 	readonly setChatSyncFailure: (status: number | undefined) => void
 	/** Make every provider call die (a defect, not a typed failure) until cleared. */
@@ -132,6 +138,8 @@ export interface TestObjects {
 	readonly bucket: Map<string, string>
 	/** The organization export files (`OrgExportStore`), by key. */
 	readonly exportFiles: Map<string, string>
+	/** The uploads bucket (`ObjectStorage`), by key. */
+	readonly uploadFiles: Map<string, { readonly bytes: Uint8Array; readonly contentType: string }>
 	/** What the objects sent APNs, in order. */
 	readonly pushes: Array<ApnsNotification>
 	/** APNs's answer to the next pushes (default 200). */
@@ -288,6 +296,7 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 			Layer.orDie,
 		)
 		const exportFiles = new Map<string, string>()
+		const uploadFiles = new Map<string, { readonly bytes: Uint8Array; readonly contentType: string }>()
 		const pushes: Array<ApnsNotification> = []
 		let apnsResult: ApnsResult = { status: 200, reason: null }
 		const apns = Layer.succeed(ApnsClient, {
@@ -343,6 +352,7 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 			decisions,
 			chatSync.layer,
 			htmlRenders,
+			ObjectStorage.layerMemory(uploadFiles),
 		)
 
 		const appPlatform = Layer.mergeAll(
@@ -439,6 +449,7 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 			reactivate,
 			bucket,
 			exportFiles,
+			uploadFiles,
 			pushes,
 			setApnsResult: (result) => {
 				apnsResult = result
@@ -477,6 +488,7 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 			chatSyncPrepared: chatSync.prepared,
 			chatSyncHistory: chatSync.history,
 			chatSyncForeign: chatSync.foreign,
+			chatSyncAttachmentFiles: chatSync.attachmentFiles,
 			setChatSyncFailure: (status) => {
 				chatSync.control.fail = status
 			},

@@ -1,5 +1,5 @@
 import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http"
-import { Context, Duration, Effect, Layer, Option, Result, Schema } from "effect"
+import { Context, Duration, Effect, Layer, Option, Result, Schema, Stream } from "effect"
 
 export const DiscordAccountInfo = Schema.Struct({
 	externalAccountId: Schema.String,
@@ -106,6 +106,10 @@ export const DiscordChannelMessage = Schema.Struct({
 
 export type DiscordChannelMessage = typeof DiscordChannelMessage.Type
 
+const DiscordRefreshUrlsResponse = Schema.Struct({
+	refreshed_urls: Schema.Array(Schema.Struct({ original: Schema.String, refreshed: Schema.String })),
+})
+
 const DiscordErrorApiResponse = Schema.Struct({
 	message: Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("Unknown Discord error"))),
 	code: Schema.optional(Schema.Number),
@@ -124,6 +128,7 @@ export const DISCORD_THREAD_ALREADY_CREATED = 160004
 
 const DISCORD_API_BASE_URL = "https://discord.com/api/v10"
 const DEFAULT_TIMEOUT = Duration.seconds(30)
+const DOWNLOAD_TIMEOUT = Duration.seconds(60)
 
 const parseDiscordErrorMessage = (status: number, message: string): string => {
 	if (status === 401 || status === 403) {
@@ -336,6 +341,96 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 				),
 			)
 		})
+
+		/**
+		 * Fresh signed links for attachment URLs: Discord's CDN links (`?ex=&is=&hm=`) stop working
+		 * about a day after they are handed out. Answers `original -> refreshed`; a URL Discord no
+		 * longer serves (its message was deleted) is missing from the map.
+		 */
+		const refreshAttachmentUrls = Effect.fn("DiscordApiClient.refreshAttachmentUrls")(function* (params: {
+			urls: ReadonlyArray<string>
+			botToken: string
+		}) {
+			const response = yield* makeBotClient(params.botToken)
+				.post(`${DISCORD_API_BASE_URL}/attachments/refresh-urls`, {
+					body: HttpBody.text(JSON.stringify({ attachment_urls: params.urls }), "application/json"),
+					headers: { "Content-Type": "application/json" },
+				})
+				.pipe(Effect.scoped, Effect.timeout(DEFAULT_TIMEOUT))
+
+			if (response.status >= 400) {
+				return yield* handleApiError(response)
+			}
+
+			const body = yield* response.json.pipe(
+				Effect.flatMap(Schema.decodeUnknownEffect(DiscordRefreshUrlsResponse)),
+				Effect.mapError(
+					(cause) =>
+						new DiscordApiError({
+							message: "Failed to parse Discord refresh-urls response",
+							cause,
+						}),
+				),
+			)
+			return new Map(body.refreshed_urls.map((entry) => [entry.original, entry.refreshed] as const))
+		})
+
+		/**
+		 * The bytes at a Discord CDN URL (no auth: the link's signature is the credential), at most
+		 * `maxBytes`. Fails with the CDN's status (403/404 once the link expired).
+		 */
+		const downloadAttachment = Effect.fn("DiscordApiClient.downloadAttachment")(
+			function* (params: { url: string; maxBytes: number }) {
+				const tooLarge = () =>
+					new DiscordApiError({
+						message: `Attachment is larger than ${params.maxBytes} bytes`,
+						status: 413,
+					})
+				const response = yield* httpClient.get(params.url)
+				if (response.status >= 400) {
+					return yield* new DiscordApiError({
+						message: `Discord CDN answered ${response.status}`,
+						status: response.status,
+					})
+				}
+				const declared = Number(response.headers["content-length"] ?? Number.NaN)
+				if (Number.isFinite(declared) && declared > params.maxBytes) {
+					return yield* tooLarge()
+				}
+				// Read in chunks and stop past `maxBytes`: a missing or wrong length never buffers more.
+				const chunks = yield* Stream.runFoldEffect(
+					response.stream,
+					() => ({ parts: [] as Array<Uint8Array>, size: 0 }),
+					(acc, chunk) => {
+						const size = acc.size + chunk.byteLength
+						if (size > params.maxBytes) return Effect.fail(tooLarge())
+						acc.parts.push(chunk)
+						return Effect.succeed({ parts: acc.parts, size })
+					},
+				)
+				const bytes = new Uint8Array(chunks.size)
+				let offset = 0
+				for (const part of chunks.parts) {
+					bytes.set(part, offset)
+					offset += part.byteLength
+				}
+				return {
+					bytes,
+					contentType: response.headers["content-type"] ?? "application/octet-stream",
+				}
+			},
+			// The whole download, body included, is bounded.
+			Effect.timeout(DOWNLOAD_TIMEOUT),
+			Effect.scoped,
+			Effect.mapError((error) =>
+				error instanceof DiscordApiError
+					? error
+					: new DiscordApiError({
+							message: "Failed to download the Discord attachment",
+							cause: error,
+						}),
+			),
+		)
 
 		const createMessage = Effect.fn("DiscordApiClient.createMessage")(function* (params: {
 			channelId: string
@@ -673,6 +768,8 @@ export class DiscordApiClient extends Context.Service<DiscordApiClient>()("Disco
 			addReaction,
 			removeReaction,
 			createThread,
+			refreshAttachmentUrls,
+			downloadAttachment,
 		}
 	}),
 }) {
