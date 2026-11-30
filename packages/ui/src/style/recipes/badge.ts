@@ -28,7 +28,7 @@ export const badge = defineRecipe<
 			nowrap: true,
 			strong: true,
 			numeric: true,
-			radius: "sm",
+			radius: "md",
 		},
 		parts: {
 			icon: { shrink: false },
@@ -63,11 +63,11 @@ export const badge = defineRecipe<
 			default: "regular",
 			values: {
 				regular: {
-					root: { gap: "1.5", paddingX: "1.5", paddingY: "0.5", text: "caption", leading: "5" },
+					root: { gap: "1.5", paddingX: "1.5", paddingY: "0.5", text: "caption", leading: "4" },
 					parts: { icon: { size: "3" } },
 				},
 				small: {
-					root: { gap: "1", paddingX: "1", paddingY: "px", text: "micro" },
+					root: { gap: "1", paddingX: "1", paddingY: "px", text: "micro", radius: "sm" },
 					parts: { icon: { size: "2.5" } },
 				},
 				// `sourceChip`: `h-7 gap-1.5 rounded-md border pr-2 pl-1.5 text-xs`, the mark `size-4`.
@@ -87,7 +87,7 @@ export const badge = defineRecipe<
 		severity: { default: "none", values: { none: {}, low: {}, medium: {}, high: {} } },
 	},
 	flags: {
-		pill: { root: { radius: "lg" } },
+		pill: { root: { radius: "full" } },
 		truncate: { root: { shrink: true, minWidth: "0" }, parts: { label: { truncate: true } } },
 	},
 	compounds: [

@@ -337,7 +337,8 @@ export const tokens = {
 	/**
 	 * Tailwind's steps as the kit uses them per size class (`text-base/6 sm:text-sm/5` is `body`).
 	 * `title` and `display` are heading.styles.ts's `section` and `display` (tracking in px from its em);
-	 * `code` is the app's `font-mono text-sm` (code blocks, inline code), set in the mono family.
+	 * `code` is 13/20 in the mono family (code blocks, inline code): a step under the sans, whose
+	 * x-height the mono's matches at that size.
 	 */
 	text: {
 		body: { compact: { size: 16, lineHeight: 24 }, regular: { size: 14, lineHeight: 20 } },
@@ -351,7 +352,7 @@ export const tokens = {
 			compact: { size: 24, lineHeight: 32, tracking: -0.48 },
 			regular: { size: 24, lineHeight: 32, tracking: -0.48 },
 		},
-		code: { compact: { size: 14, lineHeight: 20 }, regular: { size: 14, lineHeight: 20 } },
+		code: { compact: { size: 13, lineHeight: 20 }, regular: { size: 13, lineHeight: 20 } },
 		// heading.styles.ts `label` (`text-xs uppercase tracking-wider`) and kbd.styles.ts `md` (`text-2xs`).
 		overline: {
 			compact: { size: 12, lineHeight: 16, tracking: 0.6 },
@@ -379,7 +380,7 @@ export const tokens = {
 		},
 		// A dialog's title and description (dialog.styles.ts `text-lg/6 sm:text-base/6`, `text-base/6 sm:text-sm/6`).
 		modalTitle: {
-			compact: { size: 18, lineHeight: 24, tracking: -0.198 },
+			compact: { size: 18, lineHeight: 24, tracking: -0.252 },
 			regular: { size: 16, lineHeight: 24, tracking: -0.176 },
 		},
 		modalText: { compact: { size: 16, lineHeight: 24 }, regular: { size: 14, lineHeight: 24 } },

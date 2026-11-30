@@ -602,14 +602,15 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[`${M} ${p("failure")} > ${p("icon")}`, `width: ${space("3.5")}; height: ${space("3.5")};`],
 	[`${M} ${p("retry")}`, `${STRONG} text-decoration: underline; cursor: pointer;`],
 
-	// The hover toolbar (`toolbar.ts`), shown on hover or keyboard focus on or inside the row: a clicked
-	// tool keeps `:focus-within`, and the bar would stay after the pointer left.
+	// The hover toolbar (`toolbar.ts`), a raised surface as the `message` recipe's `toolbar`, shown on hover
+	// or keyboard focus on or inside the row: a clicked tool keeps `:focus-within`, and the bar would stay
+	// after the pointer left.
 	[
 		`${M} > ${p("toolbar")}`,
 		`position: absolute; z-index: 1; top: calc(${space("4")} * -1); right: ${space("4")}; display: flex;
 		align-items: center; column-gap: ${space("0.5")}; padding: ${space("0.5")};
-		border: 1px solid ${color("border")}; border-radius: ${radius("lg")}; background-color: ${color("bg")};
-		box-shadow: var(--hz-shadow-xs); opacity: 0; pointer-events: none;
+		border: 1px solid ${color("overlay-border")}; border-radius: ${radius("lg")};
+		background-color: ${color("overlay")}; box-shadow: var(--hz-shadow-sm); opacity: 0; pointer-events: none;
 		transition: opacity var(--hz-duration-fast) var(--hz-ease-out);`,
 	],
 	[
@@ -637,13 +638,13 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`width: 1px; height: ${space("4")}; margin-inline: ${space("0.5")}; background-color: ${color("border")};`,
 	],
 
-	// The chat's tooltips (`tooltip-host.ts`): the kit's default panel, `rounded-lg border px-2.5 py-1
-	// text-xs/5 shadow-md`, in the `tooltip` recipe's bubble; reactions lay out `gap-3 px-3 py-2`.
+	// The chat's tooltips (`tooltip-host.ts`): a raised panel on the `tooltip` recipe's bubble metrics
+	// (24px on one line, its hairline inside: `rounded-md px-2 py-[calc(--spacing(1)-1px)] text-xs/4`); reactions lay out `gap-3 px-3 py-2`.
 	[
 		`${TIP}:is([data-look="panel"], [data-look="reaction"])`,
-		`max-width: calc(${space("24")} * 4); padding: ${space("1")} ${space("2.5")}; border: 1px solid ${color("overlay-border")};
-		border-radius: ${radius("lg")}; background-color: ${color("overlay")}; color: ${color("overlay-fg")};
-		box-shadow: var(--hz-shadow-md); font-size: var(--hz-text-caption-size); line-height: ${space("5")};
+		`max-width: calc(${space("24")} * 4); padding: calc(${space("1")} - 1px) ${space("2")}; border: 1px solid ${color("overlay-border")};
+		border-radius: ${radius("md")}; background-color: ${color("overlay")}; color: ${color("overlay-fg")};
+		box-shadow: var(--hz-shadow-md); font-size: var(--hz-text-caption-size); line-height: ${space("4")};
 		font-weight: normal; white-space: normal;`,
 	],
 	[
