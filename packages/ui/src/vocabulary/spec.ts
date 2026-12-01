@@ -944,6 +944,7 @@ export const tags = {
 			persistent: flag,
 			// Its content has the sheet's whole height and scrolls itself (a call's view, with its
 			// controls at the foot); without it the sheet scrolls its content.
+			// On a phone it stands at the `large` detent when none is given (it has no height to fit).
 			fill: flag,
 		},
 		events: { dismiss: none },

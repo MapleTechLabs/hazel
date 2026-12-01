@@ -137,19 +137,21 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 			)
 		}
 
-		const end = () => {
+		/** The call is over here; `then` is what the call becomes (null, or a join that replaces it). */
+		const end = (then: PhoneCallState | null = null) => {
 			const call = current
 			if (call === null) return
 			session++
 			stopHeartbeat(call.channelId)
-			set(null)
+			set(then)
 		}
 
-		const leave = () => {
+		/** Hangs up; a join that replaces the call passes its own state, so no "no call" is seen between. */
+		const leave = (then: PhoneCallState | null = null) => {
 			if (current === null) return
 			native()?.disconnect()
 			if (current.phase !== "Joining") cue("left")
-			end()
+			end(then)
 		}
 
 		const received = (forSession: number, json: string) => {
@@ -202,9 +204,7 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 					deps.intend(ShellIntent.ShowCall())
 					return Effect.void
 				}
-				leave()
-				const mine = ++session
-				set({
+				const joining: PhoneCallState = {
 					channelId,
 					name,
 					phase: "Joining",
@@ -214,7 +214,12 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 					outputs: [],
 					output: null,
 					isMicDenied: false,
-				})
+				}
+				// A call already running goes straight to this one: the shell never sees "no call"
+				// between them, which would close the view this join opens.
+				leave(joining)
+				const mine = ++session
+				set(joining)
 				deps.intend(ShellIntent.ShowCall())
 				return rpc("voice.join", { channelId }).pipe(
 					Effect.flatMap((credentials) =>

@@ -68,6 +68,8 @@ extension HzSheet {
         switch node[prop: "detent"]?.string {
         case "medium": return [.medium, .large]
         case "large": return [.large]
+        // `fill` has no height of its own to fit: it takes the whole sheet.
+        case _ where node[prop: "fill"]?.bool == true: return [.large]
         // `fit`, the default: the content's height (the system caps it under the status bar).
         default: return fitHeight > 0 ? [.height(fitHeight)] : [.medium]
         }

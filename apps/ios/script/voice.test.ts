@@ -93,6 +93,13 @@ describe("phone voice", () => {
 			yield* phone.join(channelId, "general")
 			expect(rpcs.filter((tag) => tag === "voice.join").length).toBe(joins)
 
+			// Joining another channel's call replaces this one without a "no call" in between.
+			const before = states.length
+			yield* phone.join(ChannelId.make("00000005-0000-4000-8000-000000000002"), "random")
+			yield* Effect.sleep("10 millis")
+			expect(states.slice(before)).not.toContain(null)
+			expect(states.at(-1)?.name).toBe("random")
+
 			yield* control.control(CallAction.Leave())
 			yield* Effect.sleep("10 millis")
 			expect(asked).toContain("disconnect")

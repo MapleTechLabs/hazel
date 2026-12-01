@@ -1,8 +1,9 @@
 import AVFoundation
 
 /// The call's sounds, as the web draws them (`web/src/voice/cues.ts`): two soft notes when you join
-/// or leave, one when someone else does. Synthesized once into WAV data and played in the call's
-/// session (it is active while they play), well under speech.
+/// or leave, one when someone else does. Synthesized once into WAV data and played well under
+/// speech: in the call's session while a call holds it, else (the "left" after a call ends) in the
+/// ambient one, mixed with others, so a cue never takes the audio back from other apps.
 @MainActor
 enum CallCues {
     private static let notes: [String: [Double]] = [
@@ -22,6 +23,9 @@ enum CallCues {
 
     static func play(_ name: String, volume: Double) {
         guard volume > 0, let data = wav(name) else { return }
+        if !CallAudio.isInCall {
+            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+        }
         guard let player = try? AVAudioPlayer(data: data) else { return }
         player.volume = Float(min(1, volume))
         playing.removeAll { !$0.isPlaying }

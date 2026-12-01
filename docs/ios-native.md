@@ -94,7 +94,7 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   `voice.leave` on leave or a dropped call, and provides `PhoneCall` and `VoicePresence`.
 - **UI**: the conversation's bar has a phone button (`ChannelScreen`); the shell draws the call's bar
   in the tab bar's `accessory` slot and its full view in a `fill` sheet (`phone/call.ts`).
-- **Testing**: `bun scripts/fixture-backend.ts <port> --voice` mints real LiveKit tokens. The
+- **Testing**: `bun apps/ios/scripts/fixture-backend.ts <port> --voice` mints real LiveKit tokens. The
   simulator's WebRTC binds to Wi-Fi directly, so a VPN that routes everything (Cloudflare WARP)
   blocks its media; pause it for a live check.
 

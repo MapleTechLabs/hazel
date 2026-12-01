@@ -215,7 +215,12 @@ const ALONE_HINT = "Waiting for others to join"
  * The call in full, in a sheet: everyone's tile (their avatar, ringed while they speak, their mic and
  * sound marks), then the controls: the mic, deafen, where it plays, and hanging up.
  */
-export const callView = <Msg>(h: Hazel.H<Msg>, call: PhoneCallState, on: CallMessages<Msg>) => {
+export const callView = <Msg>(
+	h: Hazel.H<Msg>,
+	call: PhoneCallState,
+	on: CallMessages<Msg>,
+	options: { readonly persistent?: boolean } = {},
+) => {
 	const tiles = call.peers.map((peer) =>
 		h.callTile
 			.key(peer.id)
@@ -234,59 +239,69 @@ export const callView = <Msg>(h: Hazel.H<Msg>, call: PhoneCallState, on: CallMes
 					.size("xlarge"),
 			),
 	)
-	return h.sheet
-		.key("call")
-		.open(true)
-		.title(call.name)
-		.detent("large")
-		.fill()
-		.on("dismiss", on.close)
-		.children(
-			h.callStage
-				.label(`Call in ${call.name}`)
-				.header(
-					h.text
-						.key("status")
-						.role("caption")
-						.tone(call.phase === "Reconnecting" ? "warning" : "muted")
-						.children(callStatus(call)),
-				)
-				.tiles(
-					...(tiles.length === 0
-						? [h.progress.key("joining").style("spinner").indeterminate().label(callStatus(call))]
-						: tiles),
-				)
-				.controls(
-					h.stack
-						.key("controls")
-						.density("compact")
-						.align("center")
-						.children(
-							call.phase === "Connected" && call.peers.length === 1
-								? h.text.key("hint").role("caption").tone("muted").children(ALONE_HINT)
-								: null,
-							call.isMicDenied
-								? h.text
-										.key("mic")
-										.role("caption")
-										.tone("warning")
-										.children("Allow the microphone in Settings to talk")
-								: null,
-							h.stack
-								.key("buttons")
-								.axis("horizontal")
-								.density("compact")
-								.align("center")
-								// Centred: a spacer either side.
-								.children(
-									h.spacer.key("start"),
-									muteButton(h, call, on),
-									deafenButton(h, call, on),
-									outputMenu(h, call, on),
-									leaveButton(h, on, "loud"),
-									h.spacer.key("end"),
-								),
-						),
-				),
-		)
+	return (
+		h.sheet
+			.key("call")
+			.open(true)
+			.title(call.name)
+			.detent("large")
+			.fill()
+			// Where nothing else reaches the call (no tab bar for its bar), only leaving closes it.
+			.persistent(options.persistent === true)
+			.on("dismiss", on.close)
+			.children(
+				h.callStage
+					.label(`Call in ${call.name}`)
+					.header(
+						h.text
+							.key("status")
+							.role("caption")
+							.tone(call.phase === "Reconnecting" ? "warning" : "muted")
+							.children(callStatus(call)),
+					)
+					.tiles(
+						...(tiles.length === 0
+							? [
+									h.progress
+										.key("joining")
+										.style("spinner")
+										.indeterminate()
+										.label(callStatus(call)),
+								]
+							: tiles),
+					)
+					.controls(
+						h.stack
+							.key("controls")
+							.density("compact")
+							.align("center")
+							.children(
+								call.phase === "Connected" && call.peers.length === 1
+									? h.text.key("hint").role("caption").tone("muted").children(ALONE_HINT)
+									: null,
+								call.isMicDenied
+									? h.text
+											.key("mic")
+											.role("caption")
+											.tone("warning")
+											.children("Allow the microphone in Settings to talk")
+									: null,
+								h.stack
+									.key("buttons")
+									.axis("horizontal")
+									.density("compact")
+									.align("center")
+									// Centred: a spacer either side.
+									.children(
+										h.spacer.key("start"),
+										muteButton(h, call, on),
+										deafenButton(h, call, on),
+										outputMenu(h, call, on),
+										leaveButton(h, on, "loud"),
+										h.spacer.key("end"),
+									),
+							),
+					),
+			)
+	)
 }

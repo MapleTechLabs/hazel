@@ -569,14 +569,22 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 		// a workspace, its slug setup, an invitation); a workspace's own screens wait for it.
 		if (session.organization === null || session.orgSlug === null) {
 			const workspaces = AppRoute.SelectOrganization()
-			const call = callOf(workspaces)
-			return h.navigation
+			const page = callOf(workspaces)
+			const navigation = h.navigation
 				.key("no-workspace")
 				.on("pop", ({ depth }) => PhoneShellMessage.Popped({ depth }))
 				.children(
-					call === null ? null : phonePage(h, hrefOf(workspaces), call),
+					page === null ? null : phonePage(h, hrefOf(workspaces), page),
 					...outsideWorkspace(model.stacks[model.tab]).map(screen),
 				)
+			// A call outlives the workspace (a membership reloading, or lost mid-call): with no tab
+			// bar for its bar, its view stays up, and only leaving it closes it.
+			return model.call === null
+				? navigation
+				: h.stack
+						.key("no-workspace-call")
+						.density("none")
+						.children(navigation, callView(h, model.call, callMessages, { persistent: true }))
 		}
 		const tab = TABS.find((candidate) => candidate.id === model.tab) ?? TABS[0]
 		// Slack's: the signed-in user's avatar at every tab's bar end, their settings and sign-out.

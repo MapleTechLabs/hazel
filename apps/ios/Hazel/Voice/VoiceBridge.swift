@@ -8,8 +8,11 @@ enum VoiceBridge {
     /// The call running now; a new `connect` ends the one before.
     private static var session: VoiceSession?
 
-    /// The script is going (a sign-out, another install, `AppRuntime.stop`): its call goes with it.
-    static func endCall() {
+    /// The runtime `owner` is going (a sign-out, another install, `AppRuntime.stop`): its call goes
+    /// with it, and a `connect` it asked for that has not run yet (a join whose credentials were
+    /// still on their way) never starts one.
+    static func endCall(for owner: VoiceOwner) {
+        owner.stop()
         session?.disconnect()
         session = nil
     }
@@ -17,11 +20,13 @@ enum VoiceBridge {
     /// Made on the script's thread (the install hook); every call hops to the main actor.
     nonisolated static func object(
         in context: JSContext,
+        owner: VoiceOwner,
         onScript: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void
     ) -> JSValue {
         let connect: @convention(block) (String, String, Bool, Bool, JSValue) -> Void = { url, token, muted, deafened, onEvent in
             let listener = Listener(onEvent)
             Task { @MainActor in
+                guard !owner.isStopped else { return }
                 session?.disconnect()
                 let next = VoiceSession(muted: muted, deafened: deafened) { snapshot in
                     guard let data = try? JSONEncoder().encode(snapshot),
@@ -59,6 +64,15 @@ enum VoiceBridge {
         object.setObject(cue, forKeyedSubscript: "cue" as NSString)
         return object
     }
+}
+
+/// One runtime's hold on calls: stopped once its script is going, read on both threads.
+final class VoiceOwner: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stopped = false
+
+    var isStopped: Bool { lock.withLock { stopped } }
+    func stop() { lock.withLock { stopped = true } }
 }
 
 /// The script's listener, called only on the script's thread.
