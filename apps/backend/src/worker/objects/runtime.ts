@@ -33,6 +33,8 @@ import {
 	rpcFor,
 } from "../../rpc/dispatch"
 import type { ApnsClient } from "../../services/apns"
+import type { UserId } from "@hazel/schema"
+import { ChannelViewers } from "../../services/channel-viewers"
 import type { BotGatewayTransport } from "../../services/bot-gateway-transport"
 import type { Directory } from "../../services/directory"
 import type { HtmlRenders } from "../../services/html-renders"
@@ -403,6 +405,21 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 					}),
 		)
 
+		/**
+		 * A reader the org just granted may reach a channel before the grant does
+		 * (`channel.grantViewers` lands after the org answered): wait for it (`ViewerGrantWaitMs`)
+		 * rather than refuse, before the socket is admitted or the handler runs, so never inside a
+		 * handler's transaction (the grant is a write here). Revocations still apply at once: an
+		 * open socket's re-check does not wait.
+		 */
+		const awaitGrantedReader = (userId: UserId | undefined) =>
+			kind !== "channel" || userId === undefined
+				? Effect.void
+				: run(Effect.flatMap(ChannelViewers.make, (viewers) => viewers.awaitViewer(userId))).pipe(
+						Effect.orDie,
+						Effect.asVoid,
+					)
+
 		const invoke = (request: InvokeRequest): Effect.Effect<InvokeResponse> =>
 			Effect.gen(function* () {
 				yield* markEntry
@@ -422,6 +439,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 					return { exit: yield* encodeExit(rpc, Exit.die(`Undecodable ${request.tag} request`)) }
 				}
 				const [principal, payload] = decoded.success
+				yield* awaitGrantedReader(principal.user?.id)
 				const exit = yield* dispatcher
 					.dispatch(rpc._tag, payload, principal)
 					.pipe(Effect.provideService(CurrentObject, { kind, id }))
@@ -516,6 +534,7 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 			}
 			yield* remember(objectId)
 			yield* prepare
+			yield* awaitGrantedReader(principal.value.userId)
 			return yield* run(synced.sync.upgradeSocket(request, principal.value)).pipe(
 				// A refused socket (closed with 4003/4004) must not mark the user online.
 				Effect.tap(({ result, socket }) =>

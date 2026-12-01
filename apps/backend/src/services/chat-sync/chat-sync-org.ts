@@ -497,7 +497,7 @@ const ingestThreadCreate = Effect.fn("OrgObject.chatSyncThreadCreate")(function*
 		sectionId: null,
 		deletedAt: null,
 	})
-	yield* syncChannelAccess(thread!.id)
+	yield* syncChannelAccess(thread!.id, { grant: true })
 	yield* db.run(
 		SQLite.insertInto(schema.chatSyncChannelLinksTable).values({
 			syncConnectionId: parent.syncConnectionId,

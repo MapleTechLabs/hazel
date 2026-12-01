@@ -59,6 +59,13 @@ export type SetViewersPayload = typeof SetViewersPayload.Type
 
 export const ChannelEffects = {
 	setViewers: defineEffect("channel.setViewers", "channel", SetViewersPayload),
+	/**
+	 * A `setViewers` that only adds access (a channel just created, a member who just gained it).
+	 * Not urgent, as nothing is revoked: the org answers without waiting on the channel's object
+	 * (a new or idle one takes a second or more to start), and a reader who arrives first waits
+	 * for it (`ChannelViewers.awaitViewer`). Ordered with the org's other rows to the channel.
+	 */
+	grantViewers: defineEffect("channel.grantViewers", "channel", SetViewersPayload),
 	/** From the `OrgObject`: a bot-authored message (RSS items), `../channel/system-messages.ts`. */
 	postSystemMessage: defineEffect("channel.postSystemMessage", "channel", PostSystemMessagePayload),
 	/** From the `OrgObject`'s `channel.createThread`: link the parent message to its thread. */
@@ -201,7 +208,7 @@ export const channelSenderRefusal = Effect.fn("ChannelEffects.senderRefusal")(fu
 	}
 	if (sender.kind !== "org") return Option.some(`${kind} must come from the channel's org`)
 	const pinned = yield* readObjectMeta(CHANNEL_ORG_KEY)
-	if (kind === ChannelEffects.setViewers.name) {
+	if (kind === ChannelEffects.setViewers.name || kind === ChannelEffects.grantViewers.name) {
 		const { organizationId } = payload as SetViewersPayload
 		if (!isOrgSender(sender, organizationId)) {
 			return Option.some(`setViewers for org ${organizationId} sent by org ${sender.id}`)
@@ -223,6 +230,7 @@ export const channelSenderRefusal = Effect.fn("ChannelEffects.senderRefusal")(fu
 
 export const channelReceivers = {
 	"channel.setViewers": setViewers,
+	"channel.grantViewers": setViewers,
 	"channel.postSystemMessage": postSystemMessage,
 	"channel.setThreadChannel": setThreadChannel,
 	...threadReceivers,

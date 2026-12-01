@@ -4,6 +4,7 @@
  * deliveries really cross objects), one shared directory database, a bot gateway that records
  * what it was sent, and a LiveKit server API that records what it was asked.
  */
+import { ViewerGrantWaitMs } from "../../services/channel-viewers"
 import type { BotGatewayEnvelope } from "@hazel/domain"
 import type { StoreMigration } from "@hazel/db"
 import { layerMemory } from "@hazel/db/node"
@@ -158,6 +159,8 @@ export interface TestObjects {
 }
 
 export interface TestObjectsOptions {
+	/** `ViewerGrantWaitMs` in every object (default 0: a non-viewer is refused at once). */
+	readonly viewerGrantWaitMs?: number
 	/** Each kind's migrations, in place of its store's (`storeMigrations`). */
 	readonly migrations?: Partial<Record<ObjectTarget["kind"], ReadonlyArray<StoreMigration>>>
 	/** APNs configured (default true): the fake records pushes. */
@@ -353,6 +356,7 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 			chatSync.layer,
 			htmlRenders,
 			ObjectStorage.layerMemory(uploadFiles),
+			Layer.succeed(ViewerGrantWaitMs, options.viewerGrantWaitMs ?? 0),
 		)
 
 		const appPlatform = Layer.mergeAll(

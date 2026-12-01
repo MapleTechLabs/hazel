@@ -205,7 +205,7 @@ describe("objects", () => {
 			}),
 		))
 
-	it("setViewers is applied once per outbox key", () =>
+	it("a new channel's viewers (a grant) are applied once per outbox key", () =>
 		run(
 			Effect.gen(function* () {
 				const objects = yield* makeTestObjects
@@ -213,12 +213,13 @@ describe("objects", () => {
 				const seed = seedOrg(org)
 				const first = yield* createChannel(org, seed, "public")
 				const channel = yield* objects.get(channelTarget(first.data.id))
-				const [delivery] = objects.deliveries.filter((d) => d.includes("channel.setViewers"))
+				// Created here: the org sends its viewers as a grant, after answering.
+				const [delivery] = objects.deliveries.filter((d) => d.includes("channel.grantViewers"))
 				const key = delivery!.split(" ")[2]!
 
 				const again = yield* channel.applyEffect({
 					objectId: first.data.id,
-					kind: "channel.setViewers",
+					kind: "channel.grantViewers",
 					payload: { organizationId: seed.orgId, conversationId: null, viewers: [], bots: [] },
 					key,
 					sender: { kind: "org", id: seed.orgId },

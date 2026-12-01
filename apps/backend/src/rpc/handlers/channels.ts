@@ -110,8 +110,8 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 							}
 
 							// Recompute access, then project it to the new ChannelObject and the
-							// directory's channel_index (outbox; delivered right after the commit).
-							yield* syncChannelAccess(createdChannel.id)
+							// directory's channel_index (outbox; delivered right after the answer).
+							yield* syncChannelAccess(createdChannel.id, { grant: true })
 							yield* channelEvent("channel.create", createdChannel)
 
 							const txid = yield* generateTransactionId()
@@ -237,7 +237,7 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 									yield* addMember(createdChannel.id, participantId)
 							}
 
-							yield* syncChannelAccess(createdChannel.id)
+							yield* syncChannelAccess(createdChannel.id, { grant: true })
 							yield* channelEvent("channel.create", createdChannel)
 
 							const txid = yield* generateTransactionId()
@@ -331,7 +331,7 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 								.pipe(Effect.map((res) => res[0]!))
 
 							yield* addMember(createdChannel.id, user.id)
-							yield* syncChannelAccess(createdChannel.id)
+							yield* syncChannelAccess(createdChannel.id, { grant: true })
 							// First link wins in the parent (two racing creates leave one orphan).
 							yield* enqueueEffect(
 								ChannelEffects.setThreadChannel,
