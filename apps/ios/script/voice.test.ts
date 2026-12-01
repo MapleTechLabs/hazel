@@ -6,7 +6,7 @@ import type { ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import { Effect, Fiber, Stream } from "effect"
 import { afterAll, describe, expect, it } from "vitest"
 import type { AppShell, ShellVoice } from "./shell"
-import { arrivals, endedToast, glanceOf, hostJoin, makePhoneVoice } from "./voice"
+import { arrivals, endedToast, glanceOf, hostCancel, hostJoin, makePhoneVoice } from "./voice"
 
 const channelId = ChannelId.make("00000005-0000-4000-8000-000000000001")
 
@@ -182,6 +182,35 @@ describe("host joins", () => {
 			const control = yield* Effect.provide(Effect.service(PhoneCall), phone.layer)
 			yield* control.control(CallAction.Leave())
 		}).pipe(Effect.provideService(HazelRpc, rpc), Effect.runPromise)
+	})
+})
+
+describe("host join cancels", () => {
+	it("leaves a host join hung up before it was joined; later joins there still run", async () => {
+		const other = ChannelId.make("00000005-0000-4000-8000-000000000004")
+		const states: Array<PhoneCallState | null> = []
+		await Effect.gen(function* () {
+			const phone = yield* makePhoneVoice({ intend: () => {}, cueVolume: () => 0 })
+			const control = yield* Effect.provide(Effect.service(PhoneCall), phone.layer)
+			const reader = yield* Stream.runForEach(control.call, (call) =>
+				Effect.sync(() => states.push(call)),
+			).pipe(Effect.forkChild)
+			const connects = () => asked.filter((line) => line.includes(other)).length
+			hostJoin(other, "Grace Hopper")
+			hostCancel(other)
+			yield* Effect.sleep("10 millis")
+			// (This test's `voice.join` answers at once, so the join got as far as the room: left.)
+			expect(asked.at(-1)).toBe("disconnect")
+			expect(states.at(-1)).toBeNull()
+
+			const before = connects()
+			yield* phone.join(other, "Grace Hopper")
+			yield* Effect.sleep("10 millis")
+			expect(connects()).toBe(before + 1)
+			expect(states.at(-1)?.channelId).toBe(other)
+			yield* control.control(CallAction.Leave())
+			yield* Fiber.interrupt(reader)
+		}).pipe(Effect.provideService(HazelRpc, rpc), Effect.scoped, Effect.runPromise)
 	})
 })
 

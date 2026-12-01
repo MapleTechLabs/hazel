@@ -80,6 +80,7 @@ export const glanceOf = (call: PhoneCallState | null): VoiceCallGlance | null =>
 /** A join the host asked for (a call tapped in Recents) before a signed-in shell could take it. */
 let waitingJoin: { readonly channelId: ChannelId; readonly name: string } | null = null
 let hostJoiner: ((channelId: ChannelId, name: string) => void) | null = null
+let hostCanceller: ((channelId: ChannelId) => void) | null = null
 const decodeChannelId = Schema.decodeUnknownOption(ChannelIdSchema)
 
 /**
@@ -91,6 +92,18 @@ export const hostJoin = (channelId: string, name: string): void => {
 	if (Option.isNone(id)) return console.warn("[voice] join for no channel", channelId)
 	if (hostJoiner === null) waitingJoin = { channelId: id.value, name }
 	else hostJoiner(id.value, name)
+}
+
+/**
+ * The host drops the join it asked for in `channelId` (`__hazel.cancelJoin`: an answered ring hung
+ * up in the system's call screen before the call was joined): still waiting, it never runs; under
+ * way, the call is left.
+ */
+export const hostCancel = (channelId: string): void => {
+	const id = decodeChannelId(channelId)
+	if (Option.isNone(id)) return
+	if (waitingJoin?.channelId === id.value) waitingJoin = null
+	hostCanceller?.(id.value)
 }
 
 export interface VoiceHostDeps {
@@ -323,7 +336,11 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 				),
 		)
 
-		hostJoiner = (channelId, name) => void run(join(channelId, name))
+		// At once: the call is `current` before the host's next word (a cancel); `join` forks its RPC.
+		hostJoiner = (channelId, name) => Effect.runSync(join(channelId, name))
+		hostCanceller = (channelId) => {
+			if (current?.channelId === channelId) leave()
+		}
 		if (waitingJoin !== null) {
 			const { channelId, name } = waitingJoin
 			waitingJoin = null

@@ -51,11 +51,11 @@ final class CallCenter: NSObject {
     /// How long an answered ring waits for the script to join it (a cold start signs in first).
     static let answerSeconds = 30.0
 
-    /// An answered ring hung up before the script joined it, and when: that join is dropped (`start`).
-    private var hungUpAnswer: (channelId: String, at: Date)?
-
     /// Answering a ring: the script joins `channelId`'s call, titled `name` (`AppModel`).
     var onAnswer: (@MainActor (_ channelId: String, _ name: String) -> Void)?
+    /// An answered ring hung up before the script joined it: the script drops that join, waiting
+    /// or under way (`__hazel.cancelJoin`).
+    var onAnswerCancelled: (@MainActor (_ channelId: String) -> Void)?
 
     /// CallKit is not allowed for apps in China mainland: there the call stays in the app.
     static var isAvailable: Bool { Locale.current.region?.identifier != "CN" }
@@ -89,25 +89,15 @@ final class CallCenter: NSObject {
 
     /// The app starts a call in `channelId` (titled `name`): CallKit shows it and takes the session.
     /// An answered ring in `channelId` is that call: it is taken over, not started again. Any other
-    /// call CallKit holds ends first. False: the user already hung up this answered ring in the
-    /// system's call screen, so the join it started must not go on.
-    func start(channelId: String, name: String, micOff: Bool) -> Bool {
-        // Used up only by its own channel's join, or once that join can no longer come.
-        if let hung = hungUpAnswer {
-            if Date().timeIntervalSince(hung.at) >= Self.answerSeconds {
-                hungUpAnswer = nil
-            } else if hung.channelId == channelId {
-                hungUpAnswer = nil
-                return false
-            }
-        }
-        guard Self.isAvailable else { return true }
+    /// call CallKit holds ends first.
+    func start(channelId: String, name: String, micOff: Bool) {
+        guard Self.isAvailable else { return }
         if var call, call.awaitsSession, call.channelId == channelId {
             call.awaitsSession = false
             self.call = call
             deadline?.cancel()
             micChanged(off: micOff)
-            return true
+            return
         }
         endCall()
         let id = UUID()
@@ -120,7 +110,6 @@ final class CallCenter: NSObject {
         controller.request(CXTransaction(action: action)) { error in
             Task { @MainActor in CallCenter.shared.started(id, error: error) }
         }
-        return true
     }
 
     private func started(_ id: UUID, error: (any Error)?) {
@@ -336,8 +325,8 @@ extension CallCenter: @preconcurrency CXProviderDelegate {
         // The app's own leave has already ended the session; anything else is the system's
         // call screen hanging up.
         if let ended = call, ended.id == action.callUUID {
-            // Answered, but the script has not joined yet: its join is dropped when it comes.
-            if ended.awaitsSession { hungUpAnswer = (ended.channelId, Date()) }
+            // Answered, but the script has not joined yet: it drops that join.
+            if ended.awaitsSession { onAnswerCancelled?(ended.channelId) }
             call = nil
             pendingEchoes = []
             CallAudio.owner = .app

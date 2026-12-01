@@ -34,7 +34,7 @@ import { mark } from "./marks"
 import { makePhoneHost, navigation, onboardingHostLayer } from "./phone-host"
 import { pushSignOut, registerSignedIn } from "./push"
 import { appShell, serverLabel } from "./shell"
-import { hostJoin } from "./voice"
+import { hostCancel, hostJoin } from "./voice"
 
 declare const __native: { post: (json: string) => void }
 /** Set by the demo bundle (`build:hazel:demo`): the offline fixture in-process (`./demo.ts`). */
@@ -345,6 +345,11 @@ Object.assign(globalThis, {
 		joinCall: (channelId: string, name: string) => {
 			console.log(`[hazel] join call ${channelId}`)
 			hostJoin(channelId, name)
+		},
+		/** The join `joinCall` asked for is dropped: its answered ring was hung up first. */
+		cancelJoin: (channelId: string) => {
+			console.log(`[hazel] cancel join ${channelId}`)
+			hostCancel(channelId)
 		},
 	},
 })

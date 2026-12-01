@@ -90,6 +90,16 @@ final class AppRuntime {
 
     private var pendingJoin: (channelId: String, name: String)?
 
+    /// Drops the join `joinCall` asked for in `channelId` (`__hazel.cancelJoin`): its answered ring
+    /// was hung up before the call was joined.
+    func cancelJoin(channelId: String) {
+        guard started else {
+            if pendingJoin?.channelId == channelId { pendingJoin = nil }
+            return
+        }
+        engine.perform("cancelJoin") { engine in _ = engine.call("cancelJoin", with: [channelId]) }
+    }
+
     func start() {
         guard !started else { return }
         started = true

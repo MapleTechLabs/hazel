@@ -26,6 +26,9 @@ struct HazelApp: App {
             CallCenter.shared.onAnswer = { [weak model] channelId, name in
                 model?.runtime.joinCall(channelId: channelId, name: name)
             }
+            CallCenter.shared.onAnswerCancelled = { [weak model] channelId in
+                model?.runtime.cancelJoin(channelId: channelId)
+            }
             return model
         }
         _model = State(initialValue: model)
