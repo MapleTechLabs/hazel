@@ -321,6 +321,27 @@ export class ExpireToast extends Command.Service<ExpireToast>()("hazel/phone/Exp
 }
 
 /** A screen stays alive while it is a tab's root or in a tab's stack (`h.keepAlive`'s predicate). */
+/** The call's full view, asked for by a join: open even before the call's first state arrives. */
+export const showCall = (model: PhoneShellModel): PhoneShellModel => ({ ...model, isCallOpen: true })
+
+/** The full view from the call bar: only while there is a call. */
+export const openCall = (model: PhoneShellModel): PhoneShellModel =>
+	model.call === null ? model : { ...model, isCallOpen: true }
+
+/**
+ * The call now: one that ends closes its view; the first state of a join keeps the view `showCall`
+ * opened, whichever arrived first.
+ */
+export const receiveCall = (model: PhoneShellModel, call: PhoneCallState | null): PhoneShellModel => ({
+	...model,
+	call,
+	isCallOpen: model.isCallOpen && (call !== null || model.call === null),
+})
+
+/** A control pressed: hanging up closes the view at once, before the call says it ended. */
+export const pressCall = (model: PhoneShellModel, action: CallAction): PhoneShellModel =>
+	action._tag === "Leave" ? { ...model, isCallOpen: false } : model
+
 /** Asks the running call for `action` (`PhoneCall`); nothing on a host without calls. */
 export class ControlCall extends Command.Service<ControlCall>()("hazel/phone/ControlCall", {
 	args: { action: CallAction },
@@ -418,7 +439,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				OpenModal: ({ modal }) => (isPhoneModal(modal) ? openModal($.model, modal) : $.model),
 				// Open even before the call's first state arrives (a join asks for both at once); the
 				// sheet draws once there is a call, and a call that ends closes it.
-				ShowCall: () => ({ ...$.model, isCallOpen: true }),
+				ShowCall: () => showCall($.model),
 			}),
 		ReceivedSession: ($, { session }) => receiveSession($.model, session),
 		ReceivedTheme: ($, { theme }) => ({ ...$.model, theme }),
@@ -454,17 +475,10 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 		UpdatedStatus: ($, { status }) => ({ ...$.model, status }),
 		CompletedClearStatus: ($) => $.model,
 		// A call that ends takes its full view with it; a joined one opens it (`ShowCall`).
-		UpdatedCall: ($, { call }) => ({
-			...$.model,
-			call,
-			isCallOpen: $.model.isCallOpen && (call !== null || $.model.call === null),
-		}),
+		UpdatedCall: ($, { call }) => receiveCall($.model, call),
 		// Hanging up closes the full view at once, before the call has said it ended.
-		PressedCall: ($, { action }) =>
-			$.set(action._tag === "Leave" ? { ...$.model, isCallOpen: false } : $.model).run(
-				ControlCall.make({ action }),
-			),
-		OpenedCall: ($) => ($.model.call === null ? $.model : { ...$.model, isCallOpen: true }),
+		PressedCall: ($, { action }) => $.set(pressCall($.model, action)).run(ControlCall.make({ action })),
+		OpenedCall: ($) => openCall($.model),
 		ClosedCall: ($) => ({ ...$.model, isCallOpen: false }),
 		CompletedCallControl: ($) => $.model,
 		ChangedMedia: ($, { index }) =>
