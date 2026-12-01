@@ -51,6 +51,9 @@ final class CallCenter: NSObject {
     /// How long an answered ring waits for the script to join it (a cold start signs in first).
     static let answerSeconds = 30.0
 
+    /// An answered ring hung up before the script joined it, and when: that join is dropped (`start`).
+    private var hungUpAnswer: (channelId: String, at: Date)?
+
     /// Answering a ring: the script joins `channelId`'s call, titled `name` (`AppModel`).
     var onAnswer: (@MainActor (_ channelId: String, _ name: String) -> Void)?
 
@@ -86,15 +89,20 @@ final class CallCenter: NSObject {
 
     /// The app starts a call in `channelId` (titled `name`): CallKit shows it and takes the session.
     /// An answered ring in `channelId` is that call: it is taken over, not started again. Any other
-    /// call CallKit holds ends first.
-    func start(channelId: String, name: String, micOff: Bool) {
-        guard Self.isAvailable else { return }
+    /// call CallKit holds ends first. False: the user already hung up this answered ring in the
+    /// system's call screen, so the join it started must not go on.
+    func start(channelId: String, name: String, micOff: Bool) -> Bool {
+        if let hung = hungUpAnswer {
+            hungUpAnswer = nil
+            if hung.channelId == channelId, Date().timeIntervalSince(hung.at) < Self.answerSeconds { return false }
+        }
+        guard Self.isAvailable else { return true }
         if var call, call.awaitsSession, call.channelId == channelId {
             call.awaitsSession = false
             self.call = call
             deadline?.cancel()
             micChanged(off: micOff)
-            return
+            return true
         }
         endCall()
         let id = UUID()
@@ -107,6 +115,7 @@ final class CallCenter: NSObject {
         controller.request(CXTransaction(action: action)) { error in
             Task { @MainActor in CallCenter.shared.started(id, error: error) }
         }
+        return true
     }
 
     private func started(_ id: UUID, error: (any Error)?) {
@@ -202,7 +211,10 @@ final class CallCenter: NSObject {
 
     /// A VoIP push said `channelId`'s call stopped ringing (`ended`, or `answered` on another device).
     func ringEnded(channelId: String, startedAt: Double, reason: String, done: @escaping @MainActor () -> Void) {
-        guard let ring = ringing, ring.channelId == channelId, ring.startedAt == startedAt else {
+        // By channel, not `startedAt`: in a group DM whose caller left before it ended, the API dates
+        // the call from whoever is left; a new call in the channel replaces the ring anyway.
+        _ = startedAt
+        guard let ring = ringing, ring.channelId == channelId else {
             // Nothing rings for it (answered here, already over): iOS still wants a call for the push.
             return reportEnded(done: done)
         }
@@ -318,7 +330,9 @@ extension CallCenter: @preconcurrency CXProviderDelegate {
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         // The app's own leave has already ended the session; anything else is the system's
         // call screen hanging up.
-        if call?.id == action.callUUID {
+        if let ended = call, ended.id == action.callUUID {
+            // Answered, but the script has not joined yet: its join is dropped when it comes.
+            if ended.awaitsSession { hungUpAnswer = (ended.channelId, Date()) }
             call = nil
             pendingEchoes = []
             CallAudio.owner = .app

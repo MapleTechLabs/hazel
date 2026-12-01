@@ -59,7 +59,10 @@ enum VoiceBridge {
                     onScript { _ = listener.value.call(withArguments: [json]) }
                 }
                 session = next
-                CallCenter.shared.start(channelId: channelId, name: name, micOff: muted || deafened)
+                guard CallCenter.shared.start(channelId: channelId, name: name, micOff: muted || deafened) else {
+                    // Hung up in the system's call screen before the join came: the script ends it.
+                    return systemHungUp()
+                }
                 next.connect(url: url, token: token)
             }
         }
