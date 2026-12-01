@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Owned by lane S4. `hz:tabBar`: `style: app` is the system tab bar (`TabView`) over the selected
-// tab's content (the children); `style: page` is an in-page strip of tabs (a channel's, a queue's
+// tab's content (the children), its `accessory` slot over the bar; `style: page` is an in-page strip of tabs (a channel's, a queue's
 // Open/Snoozed/Done) over the children, scrolling sideways when it does not fit. A tap raises
 // `change {id}`; the bar moves when the Model sets `selected`.
 struct HzTabBar: View {
@@ -96,7 +96,29 @@ private struct AppTabs: View {
         }
         // The selected tab in the brand colour, as the web's bar.
         .tint(HazelTheme.Colors.primary.color)
+        .modifier(TabAccessory(tree: tree, node: node))
         .hzScreenIdealHeight()
+    }
+}
+
+/// The `accessory` slot (a running call's bar) as the system's tab bar accessory, over the bar on
+/// every tab; none without the slot. The TabView keeps its identity either way, so its tabs' stacks
+/// are not rebuilt when a call starts or ends.
+private struct TabAccessory: ViewModifier {
+    let tree: Tree
+    let node: Node
+
+    func body(content: Content) -> some View {
+        let isEnabled = tree.slot("accessory", of: node) != nil
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: isEnabled) {
+                SlotView(tree: tree, node: node, name: "accessory")
+            }
+        } else {
+            content.tabViewBottomAccessory {
+                if isEnabled { SlotView(tree: tree, node: node, name: "accessory") }
+            }
+        }
     }
 }
 

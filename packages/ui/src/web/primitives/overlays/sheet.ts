@@ -6,7 +6,8 @@
  * `p5-sheet-detents`: on a phone a pull down on its header asks to close, as Escape and the scrim do;
  * `detent` sets its height there (`medium` half the screen, pulled up to `large`; `large` the screen
  * under the status bar). `persistent` ignores the pull, the scrim and Escape: only its close button
- * and the view's own buttons close it. The regular size class draws it as before.
+ * and the view's own buttons close it. The regular size class draws it as before. `fill` gives its
+ * content the panel's whole height, to scroll itself.
  */
 import { svg } from "../../icons.ts"
 import { flag, option, part } from "../define.ts"
@@ -19,6 +20,10 @@ const PANEL = `${S} > [data-hz-part="panel"]`
 // The full detent stops short of the status bar, as iOS's large sheet does.
 const FULL = "calc(100dvh - env(safe-area-inset-top, 0px) - var(--hz-space-2))"
 const css = `
+${S}[data-fill] > [data-hz-part="panel"] > [data-hz-part="content"] {
+	display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+}
+${S}[data-fill] > [data-hz-part="panel"] > [data-hz-part="content"] > * { flex: 1 1 auto; min-height: 0; }
 @media (width < 48rem) {
 	${PANEL} {
 		translate: 0 max(0px, var(--hz-sheet-drag, 0px));
@@ -80,7 +85,8 @@ export const primitive = modalPrimitive("sheet", ({ node, panel, header, dismiss
 			detent = typeof value === "string" ? value : "fit"
 			option(node, "detent", detent === "fit" ? undefined : detent)
 			expand(false)
-		} else if (name === "persistent") {
+		} else if (name === "fill") flag(node, "fill", value)
+		else if (name === "persistent") {
 			persistent = value === true
 			flag(node, "persistent", value)
 		} else if (name === "open") {

@@ -269,8 +269,5 @@
 			"role": "button",
 			"name": "Ada Lovelace"
 		}
-	],
-	"pending": {
-		"ios": "S1"
-	}
+	]
 }

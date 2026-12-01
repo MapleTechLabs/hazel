@@ -43,6 +43,10 @@ export const soundStore: PreferenceStore<SoundSettings> = {
 		}),
 }
 
+/** The settings now, for what plays by them outside a stream (the call's cues, `./voice`). */
+export const soundSettingsNow = (): SoundSettings =>
+	Effect.runSync(Effect.flatMap(settingsRef, SubscriptionRef.get))
+
 export const notificationPreviewsLayer: Layer.Layer<NotificationPreviews> = Layer.succeed(
 	NotificationPreviews,
 	{

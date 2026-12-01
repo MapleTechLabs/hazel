@@ -1,5 +1,6 @@
 // Owned by lane A4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:tabBar`: the selected tab's content over
 // a bar of tabs (`tabs` data, `selected` id). A press or arrow key on a tab raises `change {id}`.
+// The `accessory` slot (an `app` bar's) sits over the bar on every tab.
 // Phase 4: `style` `page` puts in-page tabs over the panel; `reorderable` tabs drag (`move {id, before}`).
 import { glyph, svg } from "../../icons.ts"
 import { attachReorder, reorderCss } from "../list/reorder.ts"
@@ -87,6 +88,10 @@ ${ROOT} > [data-hz-part="panel"] { flex: 1 1 auto; min-height: 0; }
 ${APP_BAR} {
 	border-top: 1px solid var(--hz-color-separator);
 	padding-bottom: max(var(--hz-space-1), env(safe-area-inset-bottom));
+}
+/* \`accessory\` (a running call's bar): over the bar on every tab, kept in view at the panel's foot. */
+${ROOT} > [data-hz-part="panel"] > [data-hz-slot="accessory"] {
+	position: sticky; bottom: 0; z-index: 1; padding: var(--hz-space-1_5) var(--hz-space-3);
 }
 ${APP_BAR} > [data-hz-part="tab"][data-selected] { color: var(--hz-color-fg); }
 ${APP_BAR} > [data-hz-part="tab"]:active { background: var(--hz-color-wash); }

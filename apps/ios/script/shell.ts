@@ -50,6 +50,29 @@ export interface ShellTheme {
 	readonly apply: (preference: string, palette: string) => void
 }
 
+/**
+ * The shell's voice calls (`VoiceBridge`, `Hazel/Voice/`): one LiveKit session at a time, each change
+ * reported as JSON (`script/voice.ts` `NativeSnapshot`) on the script's thread.
+ */
+export interface ShellVoice {
+	/** Joins a room with `voice.join`'s credentials; ends any session before it. */
+	readonly connect: (
+		url: string,
+		token: string,
+		muted: boolean,
+		deafened: boolean,
+		onSnapshot: (json: string) => void,
+	) => void
+	readonly setMuted: (muted: boolean) => void
+	readonly setDeafened: (deafened: boolean) => void
+	/** Plays the call through an output (`NativeSnapshot.outputs` id). */
+	readonly setOutput: (id: string) => void
+	/** Leaves the room; the last snapshot says `disconnected` with reason `left`. */
+	readonly disconnect: () => void
+	/** A call sound (`joined`, `left`, `peerJoined`, `peerLeft`) at `volume` (0 to 1). */
+	readonly cue: (name: string, volume: number) => void
+}
+
 export interface AppShell {
 	readonly server: ShellServer
 	/** Keeps another install's discovery JSON, or Hazel's (`null`); the shell then starts over on it. */
@@ -64,6 +87,8 @@ export interface AppShell {
 	readonly sounds?: ShellSounds
 	/** Hands a file the script made (`filename`, its text) to the system share sheet. */
 	readonly shareFile: (filename: string, text: string) => void
+	/** Voice calls (absent on a host without them, the effect-ui gallery). */
+	readonly voice?: ShellVoice
 	/** The app's theme (absent on a host that draws only the default, the effect-ui gallery). */
 	readonly theme?: ShellTheme
 }

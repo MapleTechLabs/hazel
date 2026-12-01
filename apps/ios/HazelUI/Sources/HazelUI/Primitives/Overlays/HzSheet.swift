@@ -36,12 +36,21 @@ struct HzSheet: View {
             Color.clear.frame(width: 0, height: 0)
                 .sheet(isPresented: overlayDismissBinding(tree, node, node[prop: "open"]?.bool == true)) {
                     let panel = HazelTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
-                    ScrollView {
-                        SheetBody(tree: tree, node: node, sizeClass: sizeClass)
-                            .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
-                            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { fitHeight = $0.rounded(.up) }
+                    Group {
+                        if node[prop: "fill"]?.bool == true {
+                            // `fill`: the content has the sheet's height and scrolls itself.
+                            SheetBody(tree: tree, node: node, sizeClass: sizeClass)
+                                .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        } else {
+                            ScrollView {
+                                SheetBody(tree: tree, node: node, sizeClass: sizeClass)
+                                    .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
+                                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { fitHeight = $0.rounded(.up) }
+                            }
+                            .scrollBounceBehavior(.basedOnSize)
+                        }
                     }
-                    .scrollBounceBehavior(.basedOnSize)
                     .presentationDetents(detents(sizeClass))
                     .interactiveDismissDisabled(node[prop: "persistent"]?.bool == true)
                     .presentationSizing(.form)
@@ -89,6 +98,7 @@ struct SheetBody: View {
                 }
             }
             VStack(alignment: .leading, spacing: content.rowGap ?? 0) { ChildrenView(tree: tree, node: node) }
+                .frame(maxHeight: node[prop: "fill"]?.bool == true ? .infinity : nil, alignment: .top)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

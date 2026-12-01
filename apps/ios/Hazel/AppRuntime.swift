@@ -60,6 +60,7 @@ final class AppRuntime {
     /// Ends this runtime: its sockets and requests stop and its JS thread ends (a sign-out, another
     /// install). The tree it drew is dropped with it.
     func stop() {
+        VoiceBridge.endCall()
         let installed = self.installed
         engine.perform("stop") { engine in
             installed.platform?.shutdown()
@@ -200,6 +201,10 @@ struct ShellCommands: Sendable {
         object.setObject(ThemeSettings.object(in: context), forKeyedSubscript: "theme" as NSString)
         object.setObject(ShareFile.object(in: context), forKeyedSubscript: "shareFile" as NSString)
         object.setObject(Self.sounds(in: context, onScript: onScript), forKeyedSubscript: "sounds" as NSString)
+        object.setObject(
+            VoiceBridge.object(in: context, onScript: onScript),
+            forKeyedSubscript: "voice" as NSString
+        )
         return object
     }
 
