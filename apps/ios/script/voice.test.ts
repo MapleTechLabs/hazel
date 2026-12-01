@@ -6,7 +6,7 @@ import type { ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import { Effect, Fiber, Stream } from "effect"
 import { afterAll, describe, expect, it } from "vitest"
 import type { AppShell, ShellVoice } from "./shell"
-import { arrivals, endedToast, glanceOf, makePhoneVoice } from "./voice"
+import { arrivals, endedToast, glanceOf, hostJoin, makePhoneVoice } from "./voice"
 
 const channelId = ChannelId.make("00000005-0000-4000-8000-000000000001")
 
@@ -167,6 +167,21 @@ describe("phone voice", () => {
 			expect(intents.some((intent) => intent._tag === "Toast")).toBe(false)
 			yield* Fiber.interrupt(reader)
 		}).pipe(Effect.provideService(HazelRpc, rpc), Effect.scoped, Effect.runPromise)
+	})
+})
+
+describe("host joins", () => {
+	it("joins a call the host asks for (an answered ring, Recents), once a shell can", async () => {
+		const other = ChannelId.make("00000005-0000-4000-8000-000000000003")
+		await Effect.gen(function* () {
+			const phone = yield* makePhoneVoice({ intend: () => {}, cueVolume: () => 0 })
+			hostJoin("not a channel", "nowhere")
+			hostJoin(other, "Grace Hopper")
+			yield* Effect.sleep("10 millis")
+			expect(asked.at(-1)).toBe(`connect wss://lk t ${other} Grace Hopper muted=false deafened=false`)
+			const control = yield* Effect.provide(Effect.service(PhoneCall), phone.layer)
+			yield* control.control(CallAction.Leave())
+		}).pipe(Effect.provideService(HazelRpc, rpc), Effect.runPromise)
 	})
 })
 

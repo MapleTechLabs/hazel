@@ -14,7 +14,9 @@ protocol PathOpener: AnyObject {
 /// - **Registration** has one owner, `PushCenter`, driven by the session: the native script tells it
 ///   who signed in (`__native.shell.push.signedIn`, `script/push.ts`). It asks for permission, gets this device's APNs token,
 ///   registers it with the API itself (`pushDevice.register`) and keeps the API's address and the
-///   user's id for the actions below (`PushAccount`). A new token from APNs is registered again.
+///   user's id for the actions below (`PushAccount`). A new token from APNs is registered again. The
+///   phone's VoIP token (`VoipPushes`, for calls) rides along on the same registration, and is
+///   registered again when PushKit hands a new one.
 /// - **Sign-out** (`__native.shell.push.signOut`) forgets the token on the API while
 ///   the session can still say whose it is (`pushDevice.unregister`), then forgets the account, so an
 ///   action never acts as the user who left. Every token sent to the API is kept on disk
@@ -38,6 +40,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // Before launch ends: a tap or an action that launched the app is handed to the delegate.
         LaunchMarks.mark("didFinishLaunching")
         PushCenter.shared.start()
+        // At launch, so a VoIP push that launched the app (a DM call ringing) reaches it.
+        VoipPushes.shared.start()
         // When the main queue runs again: batches from the script wait for it during launch.
         DispatchQueue.main.async { LaunchMarks.mark("mainQueue") }
         return true
@@ -116,6 +120,9 @@ final class PushCenter: NSObject {
     /// Tokens sent to `pushDevice.register` whose request failed: the server may still have stored
     /// one (a lost response), so sign-out unregisters them too before the session goes.
     private var sentUnconfirmed: Set<String> = []
+    /// The VoIP token last sent with a registration (nil: none), so one PushKit handed while a
+    /// registration was out is sent once it settles.
+    private var sentVoipToken: String?
     /// The last token APNs handed; a fresh one replaces it (`registered(_:)`).
     private var token: String?
     /// Each `deviceToken()` call's continuation, with its own timeout.
@@ -179,6 +186,7 @@ final class PushCenter: NSObject {
                 registration = .registered(token: token, userId: userId)
                 PushCenter.log.log("[push] registered \(token.prefix(8), privacy: .public)…")
                 rotateIfStale()
+                voipTokenChanged()
             }
             return Self.answer(token)
         } catch {
@@ -196,7 +204,9 @@ final class PushCenter: NSObject {
         guard !attempt.retired else { throw PushError.signedOut }
         attempt.token = token
         PushTokens.add(token)
-        try await PushActions.register(token)
+        let voipToken = VoipPushes.shared.token
+        sentVoipToken = voipToken
+        try await PushActions.register(token, voipToken: voipToken)
     }
 
     /// Signed out: the API forgets every token this device may have registered for the account (this
@@ -266,6 +276,7 @@ final class PushCenter: NSObject {
         }
         PushTokens.clear()
         PushAccount.forget()
+        sentVoipToken = nil
     }
 
     private func finish(_ task: Task<Void, Never>) async {
@@ -342,11 +353,26 @@ final class PushCenter: NSObject {
             registration = .registered(token: token, userId: userId)
             // A newer token arrived while this one registered.
             rotateIfStale()
+            voipTokenChanged()
         case let .failure(error):
             // The old token was never unregistered: it is still this device's registration.
             PushCenter.log.error("[push] re-register failed: \(error.localizedDescription, privacy: .public)")
             if let sent = attempt.token, sent != attempt.previous { sentUnconfirmed.insert(sent) }
             registration = attempt.previous.map { .registered(token: $0, userId: userId) } ?? .unregistered
+        }
+    }
+
+    /// PushKit handed a new VoIP token (or took it back): the registered device carries it from now.
+    /// A registration under way reads it when it sends.
+    func voipTokenChanged() {
+        guard case let .registered(token, _) = registration else { return }
+        let voipToken = VoipPushes.shared.token
+        guard voipToken != sentVoipToken else { return }
+        sentVoipToken = voipToken
+        Task {
+            do { try await PushActions.register(token, voipToken: voipToken) } catch {
+                PushCenter.log.error("[push] voip token not registered: \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 
@@ -538,13 +564,16 @@ enum PushActions {
         return URLSession(configuration: configuration)
     }()
 
-    /// `pushDevice.register`: this device's token for the signed-in user (idempotent).
-    nonisolated static func register(_ token: String) async throws {
-        try await call("pushDevice.register", [
+    /// `pushDevice.register`: this device's token for the signed-in user (idempotent), with its VoIP
+    /// token when PushKit has handed one (absent, the API forgets any it had).
+    nonisolated static func register(_ token: String, voipToken: String?) async throws {
+        var payload: [String: Any] = [
             "token": token,
             "environment": PushCenter.environment,
             "bundleId": Bundle.main.bundleIdentifier ?? "",
-        ])
+        ]
+        if let voipToken { payload["voipToken"] = voipToken }
+        try await call("pushDevice.register", payload)
     }
 
     /// `pushDevice.unregister`: the API forgets this device's token.

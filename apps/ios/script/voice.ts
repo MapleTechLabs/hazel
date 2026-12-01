@@ -274,6 +274,8 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 								Match.orElse(() => "Couldn't join the call"),
 							)
 							toast(title, "error")
+							// No session started; a ring answered in the system's call screen ends there.
+							voice.disconnect()
 							end()
 						}),
 					),

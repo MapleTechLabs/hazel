@@ -99,6 +99,15 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   hang-up ends the session with reason `ended` and its mute button asks the script (`ask`), which
   decides as for its own buttons. No CallKit in China mainland (App Store rule): the call stays in
   the app there. The simulator refuses CallKit's outgoing calls, so it exercises that fallback.
+- **Ringing** (`VoipPushes`, PushKit): a DM call rings the phone with the system's incoming call
+  screen, the app running or not. The VoIP token rides on the phone's push registration
+  (`pushDevice.register`'s `voipToken`); the API sends a VoIP push (`kind: call`) to a phone that has
+  one and a regular push otherwise, and a second (`kind: callEnded`, `ended` or `answered`) to stop
+  the ring. Every VoIP push reports a call to CallKit at once, as iOS requires (one with nothing to
+  ring is reported and ended). Answering joins through the script (`CallCenter.onAnswer`,
+  `__hazel.joinCall`), whose `connect` takes the answered call over. The simulator has no working
+  CallKit: `hazelchat://debug-voip?kind=answer&channelId=…&title=…` (debug builds) runs what
+  answering does next; the ring itself needs a device.
 - **UI**: the conversation's bar has a phone button (`ChannelScreen`); the shell draws the call's bar
   in the tab bar's `accessory` slot and its full view in a `fill` sheet (`phone/call.ts`).
 - **Testing**: `bun apps/ios/scripts/fixture-backend.ts <port> --voice` mints real LiveKit tokens. The

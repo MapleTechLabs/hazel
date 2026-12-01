@@ -13,6 +13,12 @@ import os
 /// with reason `ended`, and the mute button asks the script (`VoiceSession.ask`), which decides as
 /// for its own button (unmuting while deafened undeafens too).
 ///
+/// A DM call rings the phone by a VoIP push (`VoipPushes`, the API's `push.sendCall`): it is reported
+/// at once (`ring`), as iOS requires of every VoIP push, and answering it joins the call through the
+/// script (`onAnswer`, `__hazel.joinCall`); the script's `connect` then takes the answered call over
+/// instead of starting one. A second push stops the ring when the call ends or is answered on
+/// another device (`ringEnded`); unanswered, it stops by itself when the ring's time is up.
+///
 /// Where CallKit may not be used (China mainland) or refuses a call, the app keeps the session
 /// itself (`CallAudio.takeOver`), as before CallKit.
 @MainActor
@@ -25,8 +31,28 @@ final class CallCenter: NSObject {
         let id: UUID
         let channelId: String
         let name: String
+        /// Started here (an answered ring is not).
+        var isOutgoing = true
+        /// An answered ring whose session the script has not started yet.
+        var awaitsSession = false
         var isConnected = false
     }
+
+    /// A call ringing here, not answered yet. `startedAt` (epoch ms) names the call in its pushes.
+    struct Ring {
+        let id: UUID
+        let channelId: String
+        let name: String
+        let startedAt: Double
+    }
+
+    /// How long a DM call rings (`DM_CALL_RING_MS`, `packages/domain/src/rpc/voice.ts`).
+    static let ringSeconds = 30.0
+    /// How long an answered ring waits for the script to join it (a cold start signs in first).
+    static let answerSeconds = 30.0
+
+    /// Answering a ring: the script joins `channelId`'s call, titled `name` (`AppModel`).
+    var onAnswer: (@MainActor (_ channelId: String, _ name: String) -> Void)?
 
     /// CallKit is not allowed for apps in China mainland: there the call stays in the app.
     static var isAvailable: Bool { Locale.current.region?.identifier != "CN" }
@@ -34,6 +60,9 @@ final class CallCenter: NSObject {
     private let provider: CXProvider
     private let controller = CXCallController()
     private(set) var call: Call?
+    private(set) var ringing: Ring?
+    /// Stops the ring when its time is up, or an answered call the script never joined.
+    private var deadline: Task<Void, Never>?
     /// The mic state CallKit was last told (muted or deafened here), so its echo of the app's own
     /// change is not taken for the user's press in the system's call screen.
     private var micOff = false
@@ -56,8 +85,18 @@ final class CallCenter: NSObject {
     }
 
     /// The app starts a call in `channelId` (titled `name`): CallKit shows it and takes the session.
+    /// An answered ring in `channelId` is that call: it is taken over, not started again. Any other
+    /// call CallKit holds ends first.
     func start(channelId: String, name: String, micOff: Bool) {
         guard Self.isAvailable else { return }
+        if var call, call.awaitsSession, call.channelId == channelId {
+            call.awaitsSession = false
+            self.call = call
+            deadline?.cancel()
+            micChanged(off: micOff)
+            return
+        }
+        endCall()
         let id = UUID()
         call = Call(id: id, channelId: channelId, name: name)
         self.micOff = micOff
@@ -89,7 +128,7 @@ final class CallCenter: NSObject {
         guard var call, !call.isConnected else { return }
         call.isConnected = true
         self.call = call
-        provider.reportOutgoingCall(with: call.id, connectedAt: nil)
+        if call.isOutgoing { provider.reportOutgoingCall(with: call.id, connectedAt: nil) }
     }
 
     /// The app left the call (or replaced it, or signed out): CallKit ends it too.
@@ -114,6 +153,89 @@ final class CallCenter: NSObject {
         provider.reportCall(with: call.id, endedAt: nil, reason: reason == "failed" ? .failed : .remoteEnded)
     }
 
+    // MARK: ringing
+
+    /// A VoIP push rang for `channelId`'s call: the system's incoming call screen, now. `done` runs
+    /// once CallKit has it (PushKit's completion).
+    func ring(channelId: String, startedAt: Double, name: String, done: @escaping @MainActor () -> Void) {
+        // A resent push for the ring already showing, or for the call already answered here.
+        if ringing.map({ $0.channelId == channelId && $0.startedAt == startedAt }) == true
+            || (call?.channelId == channelId && call?.isOutgoing == false) {
+            return reportEnded(done: done)
+        }
+        guard Self.isAvailable, Date().timeIntervalSince1970 * 1000 < startedAt + Self.ringSeconds * 1000 else {
+            return reportEnded(done: done)
+        }
+        let id = UUID()
+        let update = Self.update(channelId: channelId, name: name)
+        provider.reportNewIncomingCall(with: id, update: update) { error in
+            Task { @MainActor in
+                let center = CallCenter.shared
+                if let error {
+                    // Do Not Disturb, a blocked handle, or a call already ringing: not this ring.
+                    CallCenter.log.log("[callkit] ring not shown: \(error.localizedDescription, privacy: .public)")
+                } else {
+                    center.replaceRing(Ring(id: id, channelId: channelId, name: name, startedAt: startedAt))
+                }
+                done()
+            }
+        }
+    }
+
+    private func replaceRing(_ ring: Ring) {
+        if let old = ringing { provider.reportCall(with: old.id, endedAt: nil, reason: .remoteEnded) }
+        ringing = ring
+        let left = ring.startedAt / 1000 + Self.ringSeconds - Date().timeIntervalSince1970
+        deadline?.cancel()
+        deadline = Task { [id = ring.id] in
+            try? await Task.sleep(for: .seconds(max(0, left)))
+            guard !Task.isCancelled else { return }
+            CallCenter.shared.ringTimedOut(id)
+        }
+    }
+
+    private func ringTimedOut(_ id: UUID) {
+        guard ringing?.id == id else { return }
+        ringing = nil
+        provider.reportCall(with: id, endedAt: nil, reason: .unanswered)
+    }
+
+    /// A VoIP push said `channelId`'s call stopped ringing (`ended`, or `answered` on another device).
+    func ringEnded(channelId: String, startedAt: Double, reason: String, done: @escaping @MainActor () -> Void) {
+        guard let ring = ringing, ring.channelId == channelId, ring.startedAt == startedAt else {
+            // Nothing rings for it (answered here, already over): iOS still wants a call for the push.
+            return reportEnded(done: done)
+        }
+        ringing = nil
+        deadline?.cancel()
+        provider.reportCall(with: ring.id, endedAt: nil, reason: reason == "answered" ? .answeredElsewhere : .remoteEnded)
+        done()
+    }
+
+    /// A VoIP push with no ring to show (signed out, a stale or repeated push): iOS ends an app that
+    /// does not report a call for each one, so this reports one and ends it at once.
+    func reportEnded(done: @escaping @MainActor () -> Void) {
+        let id = UUID()
+        provider.reportNewIncomingCall(with: id, update: Self.update(channelId: "", name: "Hazel")) { _ in
+            Task { @MainActor in
+                CallCenter.shared.provider.reportCall(with: id, endedAt: nil, reason: .remoteEnded)
+                done()
+            }
+        }
+    }
+
+    private static func update(channelId: String, name: String) -> CXCallUpdate {
+        let update = CXCallUpdate()
+        update.remoteHandle = CXHandle(type: .generic, value: channelId)
+        update.localizedCallerName = name
+        update.hasVideo = false
+        update.supportsHolding = false
+        update.supportsGrouping = false
+        update.supportsUngrouping = false
+        update.supportsDTMF = false
+        return update
+    }
+
     /// The mic went on or off in the app: the system's mute button follows.
     func micChanged(off: Bool) {
         guard let call, off != micOff else { return }
@@ -131,6 +253,13 @@ final class CallCenter: NSObject {
         if let index = pendingEchoes.firstIndex(of: muted) { pendingEchoes.remove(at: index) }
     }
 
+    /// An answered ring the script never joined (signed out, no network): the call fails.
+    private func answerTimedOut(_ id: UUID) {
+        guard let call, call.id == id, call.awaitsSession else { return }
+        CallCenter.log.error("[callkit] answered call never joined")
+        dropped(reason: "failed")
+    }
+
     private func request(_ action: CXCallAction, refused: (@MainActor @Sendable () -> Void)? = nil) {
         let name = String(describing: type(of: action))
         controller.request(CXTransaction(action: action)) { error in
@@ -144,6 +273,8 @@ final class CallCenter: NSObject {
 /// On the main queue (`setDelegate(_:queue: nil)`), so on the main actor.
 extension CallCenter: @preconcurrency CXProviderDelegate {
     func providerDidReset(_ provider: CXProvider) {
+        ringing = nil
+        deadline?.cancel()
         guard call != nil else { return }
         call = nil
         pendingEchoes = []
@@ -158,15 +289,28 @@ extension CallCenter: @preconcurrency CXProviderDelegate {
             CallCenter.log.error("[callkit] session not configured: \(error.localizedDescription, privacy: .public)")
         }
         provider.reportOutgoingCall(with: call.id, startedConnectingAt: nil)
-        let update = CXCallUpdate()
-        update.remoteHandle = action.handle
-        update.localizedCallerName = call.name
-        update.hasVideo = false
-        update.supportsHolding = false
-        update.supportsGrouping = false
-        update.supportsUngrouping = false
-        update.supportsDTMF = false
-        provider.reportCall(with: call.id, updated: update)
+        provider.reportCall(with: call.id, updated: Self.update(channelId: call.channelId, name: call.name))
+        action.fulfill()
+    }
+
+    /// The ring answered (on the lock screen, the banner, or after ending another call): the script
+    /// joins the call, and its `connect` takes this one over (`start`).
+    func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
+        guard let ring = ringing, ring.id == action.callUUID else { return action.fail() }
+        ringing = nil
+        call = Call(id: ring.id, channelId: ring.channelId, name: ring.name, isOutgoing: false, awaitsSession: true)
+        micOff = false
+        CallAudio.owner = .callKit
+        do { try CallAudio.configure() } catch {
+            CallCenter.log.error("[callkit] session not configured: \(error.localizedDescription, privacy: .public)")
+        }
+        deadline?.cancel()
+        deadline = Task { [id = ring.id] in
+            try? await Task.sleep(for: .seconds(Self.answerSeconds))
+            guard !Task.isCancelled else { return }
+            CallCenter.shared.answerTimedOut(id)
+        }
+        onAnswer?(ring.channelId, ring.name)
         action.fulfill()
     }
 
@@ -177,7 +321,12 @@ extension CallCenter: @preconcurrency CXProviderDelegate {
             call = nil
             pendingEchoes = []
             CallAudio.owner = .app
+            deadline?.cancel()
             VoiceBridge.systemHungUp()
+        } else if ringing?.id == action.callUUID {
+            // Declined: the caller's call goes on; it stops ringing here.
+            ringing = nil
+            deadline?.cancel()
         }
         action.fulfill()
     }

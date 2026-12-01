@@ -22,6 +22,10 @@ struct HazelApp: App {
             CallAudio.prepare()
             let model = AppModel()
             PushCenter.shared.opener = model
+            // An answered ring joins its call through the script, as a tap in Recents does.
+            CallCenter.shared.onAnswer = { [weak model] channelId, name in
+                model?.runtime.joinCall(channelId: channelId, name: name)
+            }
             return model
         }
         _model = State(initialValue: model)
@@ -31,7 +35,14 @@ struct HazelApp: App {
         WindowGroup {
             AppRoot(model: model)
                 // A deep link (`hazelchat:///acme/chat/c1`) opens its page, cold start or not.
-                .onOpenURL { url in AppLinks.path(of: url).map(model.openPath) }
+                .onOpenURL { url in
+                    #if DEBUG
+                    // `hazelchat://debug-voip?kind=call&channelId=…&title=…[&startedAt=…]`: a VoIP
+                    // push as the API sends it, for the simulator, which receives none.
+                    if url.host == "debug-voip" { return VoipPushes.debugReceive(url) }
+                    #endif
+                    AppLinks.path(of: url).map(model.openPath)
+                }
                 // A call in the phone's Recents (CallKit's handle is the channel): joined again.
                 .onContinueUserActivity("INStartCallIntent") { activity in
                     guard let intent = activity.interaction?.intent as? INStartCallIntent,

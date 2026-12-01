@@ -45,7 +45,9 @@ enum VoiceBridge {
             let listener = Listener(onEvent)
             Task { @MainActor in
                 guard !owner.isStopped else { return }
-                hangUp()
+                // The call before ends; CallKit's ends in `start` (unless it is this answered ring).
+                session?.disconnect()
+                session = nil
                 let next = VoiceSession(muted: muted, deafened: deafened) { snapshot in
                     // The system's call follows the room's course.
                     if snapshot.phase == "connected" { CallCenter.shared.connected() }
