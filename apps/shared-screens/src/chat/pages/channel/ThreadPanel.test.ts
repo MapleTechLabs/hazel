@@ -145,22 +145,21 @@ describe("the panel's actions", () => {
 })
 
 describe("a thread being created", () => {
-	/** What the panel draws in its list's place: the thread's list, or nothing yet. */
+	/** What the panel draws in its list's place: the thread's list, or nothing. */
 	const lists = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
 		s
 			.all(Locator.tag("hz:stack"))
 			.filter((node) => "elementKey" in node && node.elementKey === "thread-list")
 			.flatMap((node) => node.children ?? []).length
-	const creating = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
-		s.all(Locator.tag("hz:progress")).filter((node) => node.props?.["label"] === "Creating thread...")
-			.length
+	const progress = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
+		s.all(Locator.tag("hz:progress")).length
 
-	it("draws no list until the thread exists, and says it is being created", () => {
+	it("draws its list at once, with no progress, while the thread is being created", () => {
 		const s = Scene.start(ThreadPanelNoDeps, { ...props, ready: false })
-		assert.strictEqual(creating(s), 1)
-		assert.strictEqual(lists(s), 0)
+		assert.strictEqual(progress(s), 0)
+		assert.strictEqual(lists(s), 1)
 		const ready = Scene.start(ThreadPanelNoDeps, props)
-		assert.strictEqual(creating(ready), 0)
+		assert.strictEqual(progress(ready), 0)
 		assert.strictEqual(lists(ready), 1)
 	})
 
