@@ -24,6 +24,7 @@ import { forgetChannelCustomer } from "../../worker/objects/org/channel-customer
 import { publishHostChannel } from "../../worker/objects/org/connect"
 import { ChannelViewers } from "../../services/channel-viewers"
 import { Directory } from "../../services/directory"
+import { DEFAULT_THREAD_NAME } from "../../worker/objects/effects/ai-effects"
 import { requestThreadName } from "../../worker/objects/channel/message-events"
 import { readThreadOrigin } from "../../worker/objects/channel/thread"
 
@@ -255,6 +256,7 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 				messageId,
 				organizationId: requestedOrganizationId,
 				channelId: parentChannelId,
+				name,
 			}) =>
 				db
 					.transaction(
@@ -320,7 +322,7 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 							const createdChannel = yield* channelRepo
 								.insert({
 									id: threadId,
-									name: "Thread",
+									name: name ?? DEFAULT_THREAD_NAME,
 									icon: null,
 									type: "thread" as const,
 									organizationId,

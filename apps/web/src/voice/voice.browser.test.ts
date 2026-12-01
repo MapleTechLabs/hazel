@@ -45,8 +45,21 @@ import {
 } from "./VoiceCall"
 import { defaultTalkKey, talkKeyLabel } from "./talk-key"
 import { VOICE_SLOT_EMPTY, VoicePanel } from "./VoicePanel"
-import { PAGE_UNDER_VOICE_STAGE, SHELL_UNDER_VOICE_STAGE, VOICE_STAGE_SLOT, VoiceStage } from "./VoiceStage"
+import {
+	CALL_CHAT_FRAME,
+	PAGE_UNDER_VOICE_STAGE,
+	SHELL_UNDER_VOICE_STAGE,
+	VOICE_STAGE_SLOT,
+	VoiceStage,
+} from "./VoiceStage"
 import "./video-extension"
+
+/** The call's chat's inputs, which no test here opens. */
+const STAGE_INPUTS = {
+	nowMs: 0,
+	cdnUrl: "https://cdn.example.com",
+	linkPreviewUrl: "https://preview.example.com",
+}
 
 const inBrowser = typeof navigator !== "undefined" && /Chrome|HeadlessChrome/.test(navigator.userAgent)
 const shotsDir: string | undefined = import.meta.env.VITE_VOICE_SHOTS
@@ -232,8 +245,13 @@ const Fixture = Html.component({
 								),
 							h.div
 								.attr("data-slot", VOICE_STAGE_SLOT)
-								.class(`fixed inset-0 z-40 bg-bg ${VOICE_SLOT_EMPTY}`)
-								.children(VoiceStage(h, { key: "stage", props: { routeKey: model.route } })),
+								.class(`fixed inset-0 z-40 bg-bg ${VOICE_SLOT_EMPTY} ${CALL_CHAT_FRAME}`)
+								.children(
+									VoiceStage(h, {
+										key: "stage",
+										props: { routeKey: model.route, ...STAGE_INPUTS },
+									}),
+								),
 						)
 					: h.div.class("flex h-dvh bg-bg text-fg").children(
 							// The secondary sidebar's width beside the rail (`frame.ts`: 350px less 3.25rem).
@@ -265,9 +283,14 @@ const Fixture = Html.component({
 									),
 								h.div
 									.attr("data-slot", VOICE_STAGE_SLOT)
-									.class(`absolute inset-0 z-30 bg-bg ${VOICE_SLOT_EMPTY}`)
+									.class(
+										`absolute inset-0 z-30 bg-bg ${VOICE_SLOT_EMPTY} ${CALL_CHAT_FRAME}`,
+									)
 									.children(
-										VoiceStage(h, { key: "stage", props: { routeKey: model.route } }),
+										VoiceStage(h, {
+											key: "stage",
+											props: { routeKey: model.route, ...STAGE_INPUTS },
+										}),
 									),
 							),
 						)) as never,

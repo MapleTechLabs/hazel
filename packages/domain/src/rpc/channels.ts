@@ -74,6 +74,11 @@ export class CreateThreadRequest extends Schema.Class<CreateThreadRequest, { rea
 	organizationId: Schema.optional(OrganizationId),
 	/** The message's channel: the thread's parent, whose `ChannelObject` links the message. */
 	channelId: RouteChannelId,
+	/**
+	 * The new thread's name; "Thread" when none. A thread created with a name of its own (a call's
+	 * chat is "Call chat") is never renamed automatically: naming renames only a "Thread".
+	 */
+	name: Schema.optional(Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(100))),
 }) {}
 
 /**

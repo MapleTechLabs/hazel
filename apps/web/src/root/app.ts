@@ -64,6 +64,7 @@ import { IncomingCall } from "../voice/IncomingCall"
 import { VoiceCall } from "../voice/VoiceCall"
 import { VOICE_SLOT_EMPTY, VoicePanel } from "../voice/VoicePanel"
 import {
+	CALL_CHAT_FRAME,
 	PAGE_UNDER_VOICE_STAGE,
 	SHELL_UNDER_VOICE_STAGE,
 	VOICE_STAGE_SLOT,
@@ -194,13 +195,24 @@ const voiceStage = (h: H, model: AppModel) =>
 		.class(
 			twJoin(
 				VOICE_SLOT_EMPTY,
+				CALL_CHAT_FRAME,
 				"bg-bg",
 				model.isMobile
 					? "fixed inset-0 z-40 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
 					: "absolute inset-x-0 top-0 z-30 h-full max-h-svh",
 			),
 		)
-		.children(VoiceStage(h, { key: "voice-stage", props: { routeKey: JSON.stringify(model.route) } }))
+		.children(
+			VoiceStage(h, {
+				key: "voice-stage",
+				props: {
+					routeKey: JSON.stringify(model.route),
+					nowMs: model.nowMs,
+					cdnUrl: currentServer().cdn ?? "https://cdn.hazel.sh",
+					linkPreviewUrl: LINK_PREVIEW_URL,
+				},
+			}),
+		)
 
 /** The command palette and the call's own surfaces, over the frame. */
 const children = (h: H, model: AppModel, data: ShellData) => {

@@ -30,6 +30,11 @@ export interface ActionDeps {
 	readonly isRetryableError: (error: unknown) => boolean
 }
 
+/** What a thread is called until someone (or the automatic naming) renames it. */
+export const DEFAULT_THREAD_NAME = "Thread"
+/** The thread of a call's card (`voice_calls`): the call's chat, which keeps this name. */
+export const CALL_CHAT_NAME = "Call chat"
+
 export const makeActions = (deps: ActionDeps) => {
 	const {
 		attachmentCollection,
@@ -44,6 +49,7 @@ export const makeActions = (deps: ActionDeps) => {
 		organizationCollection,
 		organizationMemberCollection,
 		pinnedMessageCollection,
+		voiceCallCollection,
 	} = deps.collections
 	const { channelOfMessage, channelOfPin, orgOfChannelMember, orgOfEmoji, orgOfMember, orgOfSection } =
 		deps.hints
@@ -222,6 +228,10 @@ export const makeActions = (deps: ActionDeps) => {
 			}),
 	})
 
+	/** A thread's name when it is made: a call's card's thread is the call's chat. */
+	const newThreadName = (messageId: MessageId) =>
+		voiceCallCollection.state.has(messageId) ? CALL_CHAT_NAME : DEFAULT_THREAD_NAME
+
 	const createThreadAction = optimisticAction({
 		// Only sync on channel and member collections
 		// The message UPDATE (threadChannelId) will sync eventually but doesn't need to block
@@ -239,11 +249,12 @@ export const makeActions = (deps: ActionDeps) => {
 		}) => {
 			const threadChannelId = props.threadChannelId ?? ChannelId.make(ids.randomUUID())
 			const now = new Date()
+			const name = newThreadName(props.messageId)
 
 			// Create thread channel
 			channelCollection.insert({
 				id: threadChannelId,
-				name: "Thread",
+				name,
 				icon: null,
 				type: "thread",
 				organizationId: props.organizationId,
@@ -279,7 +290,7 @@ export const makeActions = (deps: ActionDeps) => {
 				message.threadChannelId = threadChannelId
 			})
 
-			return { threadChannelId }
+			return { threadChannelId, name }
 		},
 
 		mutate: (props, ctx) =>
@@ -295,6 +306,8 @@ export const makeActions = (deps: ActionDeps) => {
 					messageId: props.messageId,
 					organizationId: props.organizationId,
 					channelId: props.parentChannelId,
+					// The name shown at once: "Call chat" for a call's card, else "Thread".
+					name: ctx.mutateResult.name,
 				})
 
 				return {

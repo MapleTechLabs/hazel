@@ -34,6 +34,7 @@ import {
 	ThreadPanelEvents,
 	ThreadPanelMessage as M,
 	ThreadPanelNoDeps,
+	threadTitle,
 	ToggleFollowThread,
 } from "./ThreadPanel"
 
@@ -63,7 +64,7 @@ const props = {
 }
 
 describe("reading a thread", () => {
-	const base = { name: "Benchmarks", activity: null, readUpToMs: 0 }
+	const base = { name: "Benchmarks", activity: null, readUpToMs: 0, isCall: false }
 
 	it("someone else's reply is read while the window is focused and the user follows the thread", () => {
 		const activity = { lastMessageAtMs: NOW, lastMessageAuthorId: grace }
@@ -140,6 +141,40 @@ describe("the panel's actions", () => {
 			)
 			s.resolve(Navigate, Component.noop)
 			s.send(M.PressedClose()).emitted(ThreadPanelEvents.RequestedClose())
+		}),
+	)
+})
+
+describe("a call's chat", () => {
+	/** The toolbar's buttons, by key. */
+	const tools = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
+		s
+			.all(Locator.tag("hz:button"))
+			.flatMap((node) =>
+				"elementKey" in node && typeof node.elementKey === "string" ? [node.elementKey] : [],
+			)
+
+	it("is called Call chat, even one made while threads were all called Thread", () => {
+		assert.strictEqual(threadTitle("Call chat", true), "Call chat")
+		assert.strictEqual(threadTitle("Thread", true), "Call chat")
+		assert.strictEqual(threadTitle(null, true), "Call chat")
+		// Renamed by someone: their name stands.
+		assert.strictEqual(threadTitle("Standup", true), "Standup")
+		assert.strictEqual(threadTitle(null, false), "Thread")
+		assert.strictEqual(threadTitle("Benchmarks", false), "Benchmarks")
+	})
+
+	it.effect("offers no AI name or rename, and asks the page for none", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(ThreadPanelNoDeps, props)
+			s.send(M.UpdatedIsCall({ isCall: true }))
+			s.send(M.PressedGenerateName()).expectNone()
+			const drawn = Scene.start(ThreadPanelNoDeps, props)
+			drawn.subscription(`call:"${messageId}"`, M.UpdatedIsCall({ isCall: true }))
+			const keys = tools(drawn)
+			assert.notInclude(keys, "name")
+			assert.notInclude(keys, "rename")
+			assert.include(keys, "close")
 		}),
 	)
 })

@@ -24,7 +24,8 @@ import { filesHostLayer } from "./files-host"
 import { navigatorWeb } from "./navigator"
 import { pickersWebLayer } from "./pickers"
 
-const layer = Layer.mergeAll(
+/** The page's browser Layers; the call's chat (`voice/call-chat-panel.ts`) runs on them too. */
+export const channelPageWebLayer = Layer.mergeAll(
 	channelPageHubsLayer,
 	channelPageHostWeb,
 	composerWebLayer,
@@ -38,4 +39,4 @@ const layer = Layer.mergeAll(
 	Layer.succeed(LiveConnection, liveConnection),
 )
 
-export const WebChannelPage = Component.provide(ChannelPage, layer)
+export const WebChannelPage = Component.provide(ChannelPage, channelPageWebLayer)

@@ -7,7 +7,7 @@
  * so another thread starts fresh. Reading it marks it read while the window is focused.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
-import { ClientData, HazelRpc } from "@hazel/client-data"
+import { CALL_CHAT_NAME, ClientData, DEFAULT_THREAD_NAME, HazelRpc } from "@hazel/client-data"
 import { ChannelId, ChannelMemberId, MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { and, eq, isNull } from "@tanstack/db"
@@ -48,6 +48,8 @@ export type ThreadPanelProps = typeof ThreadPanelProps.Type
 
 export const ThreadPanelMessage = UiSchema.TaggedEnum({
 	UpdatedName: { name: Schema.NullOr(Schema.String) },
+	/** Whether the starter is a call's card (`voice_calls`): the thread is that call's chat. */
+	UpdatedIsCall: { isCall: Schema.Boolean },
 	/** The user's membership of the thread (following it); null when none. */
 	UpdatedMember: { memberId: Schema.NullOr(ChannelMemberId) },
 	UpdatedActivity: { activity: Schema.NullOr(Activity) },
@@ -79,6 +81,8 @@ export const ThreadPanelModel = Schema.Struct({
 	activity: Schema.NullOr(Activity),
 	/** The newest reply the panel has marked read; 0 before the first. */
 	readUpToMs: Schema.Finite,
+	/** The thread is a call's chat: named for it, and never named by AI. */
+	isCall: Schema.Boolean,
 })
 export type ThreadPanelModel = typeof ThreadPanelModel.Type
 
@@ -235,6 +239,28 @@ const threadActivityStream = (channelId: ChannelId) =>
 		),
 	)
 
+/** Whether `messageId` is a call's card, from the starter's channel's calls. */
+const isCallStream = (messageId: MessageId) =>
+	withData((data) =>
+		data.liveQueryStream<{ id: MessageId }, ThreadPanelMessage>(
+			(q) =>
+				q
+					.from({ call: data.collections.voiceCallCollection })
+					.where(({ call }) => eq(call.id, messageId))
+					.select(({ call }) => ({ id: call.id })),
+			(rows) => ThreadPanelMessage.UpdatedIsCall({ isCall: rows.length > 0 }),
+		),
+	)
+
+/**
+ * The panel's title. A call's chat made before threads were named for it is still called "Thread":
+ * it says what it is all the same.
+ */
+export const threadTitle = (name: string | null, isCall: boolean) =>
+	isCall && (name === null || name === "" || name === DEFAULT_THREAD_NAME)
+		? CALL_CHAT_NAME
+		: name || DEFAULT_THREAD_NAME
+
 const Def = Hazel.component({
 	name: "ThreadPanel",
 	props: ThreadPanelProps,
@@ -256,9 +282,10 @@ const reading = Def.update(($) => {
 })
 
 export const ThreadPanelNoDeps = Def.make({
-	init: () => ({ name: null, activity: null, readUpToMs: 0 }),
+	init: () => ({ name: null, activity: null, readUpToMs: 0, isCall: false }),
 	update: {
 		UpdatedName: ($, { name }) => $.evolve({ name: () => name }),
+		UpdatedIsCall: ($, { isCall }) => $.evolve({ isCall: () => isCall }),
 		UpdatedMember: ($, { memberId }) => {
 			const step = readStep({ ...$.model, memberId }, $.props)
 			const next = $.evolve({ memberId: () => memberId, readUpToMs: () => step.model.readUpToMs })
@@ -272,7 +299,7 @@ export const ThreadPanelNoDeps = Def.make({
 		Focused: reading,
 		PressedClose: ($) => $.emit(ThreadPanelEvents.RequestedClose()),
 		PressedGenerateName: ($) =>
-			$.props.isNaming ? $.model : $.emit(ThreadPanelEvents.RequestedGenerateName()),
+			$.props.isNaming || $.model.isCall ? $.model : $.emit(ThreadPanelEvents.RequestedGenerateName()),
 		PressedRename: ($) =>
 			$.run(OpenModal.make({ modal: { _tag: "RenameThread", threadId: $.props.threadChannelId } })),
 		PressedFullView: ($) =>
@@ -318,6 +345,7 @@ export const ThreadPanelNoDeps = Def.make({
 				ThreadPanelMessage.UpdatedName({ name: channel?.name ?? null }),
 			),
 		),
+		Subscription.make("call", [props.messageId], ([id]) => isCallStream(MessageId.make(id))),
 		// Before `channel.createThread` answered, its object refuses the reads.
 		...(props.ready
 			? [
@@ -353,19 +381,24 @@ export const ThreadPanelNoDeps = Def.make({
 		return h.screen
 			.key("thread-panel")
 			.surface("panel")
-			.title(model.name || "Thread")
+			.title(threadTitle(model.name, model.isCall))
 			.toolbar(
-				h.button
-					.key("name")
-					.label("Generate thread name")
-					.icon("pen-sparkle")
-					.iconOnly()
-					.variant("ghost")
-					.size("small")
-					.loading(props.isNaming)
-					.disabled(props.isNaming)
-					.on("press", ThreadPanelMessage.PressedGenerateName()),
-				tool("rename", "Rename thread", "edit", ThreadPanelMessage.PressedRename()),
+				// A call's chat is named for its call: nothing to generate or rename.
+				model.isCall
+					? null
+					: h.button
+							.key("name")
+							.label("Generate thread name")
+							.icon("pen-sparkle")
+							.iconOnly()
+							.variant("ghost")
+							.size("small")
+							.loading(props.isNaming)
+							.disabled(props.isNaming)
+							.on("press", ThreadPanelMessage.PressedGenerateName()),
+				model.isCall
+					? null
+					: tool("rename", "Rename thread", "edit", ThreadPanelMessage.PressedRename()),
 				following === null
 					? null
 					: tool(
@@ -377,7 +410,12 @@ export const ThreadPanelNoDeps = Def.make({
 				props.ready
 					? tool("full", "Open in full view", "maximize", ThreadPanelMessage.PressedFullView())
 					: null,
-				tool("close", "Close thread", "close", ThreadPanelMessage.PressedClose()),
+				tool(
+					"close",
+					model.isCall ? "Close call chat" : "Close thread",
+					"close",
+					ThreadPanelMessage.PressedClose(),
+				),
 			)
 			.children(
 				props.linked
@@ -423,7 +461,7 @@ export const ThreadPanelNoDeps = Def.make({
 							channelId: props.threadChannelId,
 							organizationId: props.organizationId,
 							userId: props.userId,
-							placeholder: "Reply in thread...",
+							placeholder: model.isCall ? "Message the call..." : "Reply in thread...",
 							ready: props.ready,
 							autoFocus: true,
 						},
