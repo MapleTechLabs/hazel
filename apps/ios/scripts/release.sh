@@ -53,6 +53,10 @@ cat > "$OUT/entitlements.plist" <<PLIST
 ${APS:+<key>aps-environment</key><string>$APS</string>}
 </dict></plist>
 PLIST
+# Embedded frameworks first (LiveKit's WebRTC, for voice calls), each with no entitlements of its own.
+for framework in "$APP"/Frameworks/*.framework; do
+	if [ -e "$framework" ]; then codesign --sign "$IDENTITY" --force "$framework"; fi
+done
 codesign --sign "$IDENTITY" --entitlements "$OUT/entitlements.plist" --generate-entitlement-der --force "$APP"
 codesign --verify --strict --verbose=2 "$APP"
 

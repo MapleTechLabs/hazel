@@ -18,6 +18,8 @@ final class AppRuntime {
     private var started = false
     /// The platform the JS thread installed, for `stop`.
     private let installed = InstalledPlatform()
+    /// This runtime's calls (`VoiceBridge`): ended, and closed to late joins, by `stop`.
+    private let voice = VoiceOwner()
 
     init(shell: ShellCommands) {
         host = TreeHost(engine: engine)
@@ -36,6 +38,7 @@ final class AppRuntime {
         let engine = self.engine
         let server = AppServer.current
         let installed = self.installed
+        let voice = self.voice
         hooks.append { context in
             installed.platform = NativePlatform.install(
                 in: context,
@@ -49,7 +52,7 @@ final class AppRuntime {
                 engine.perform("shell") { _ in block() }
             }
             native?.setObject(
-                shell.object(in: context, server: server, onScript: onScript),
+                shell.object(in: context, server: server, voice: voice, onScript: onScript),
                 forKeyedSubscript: "shell" as NSString
             )
         }
@@ -60,6 +63,7 @@ final class AppRuntime {
     /// Ends this runtime: its sockets and requests stop and its JS thread ends (a sign-out, another
     /// install). The tree it drew is dropped with it.
     func stop() {
+        VoiceBridge.endCall(for: voice)
         let installed = self.installed
         engine.perform("stop") { engine in
             installed.platform?.shutdown()
@@ -171,6 +175,7 @@ struct ShellCommands: Sendable {
     func object(
         in context: JSContext,
         server: AppServer,
+        voice: VoiceOwner,
         onScript: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void
     ) -> JSValue {
         let object = JSValue(newObjectIn: context)!
@@ -200,6 +205,10 @@ struct ShellCommands: Sendable {
         object.setObject(ThemeSettings.object(in: context), forKeyedSubscript: "theme" as NSString)
         object.setObject(ShareFile.object(in: context), forKeyedSubscript: "shareFile" as NSString)
         object.setObject(Self.sounds(in: context, onScript: onScript), forKeyedSubscript: "sounds" as NSString)
+        object.setObject(
+            VoiceBridge.object(in: context, owner: voice, onScript: onScript),
+            forKeyedSubscript: "voice" as NSString
+        )
         return object
     }
 

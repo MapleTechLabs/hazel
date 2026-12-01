@@ -10,7 +10,7 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Content, Hazel } from "@hazel/ui/vocabulary/index"
-import { Context, Duration, Effect, Layer, Match, Schema, Stream } from "effect"
+import { Context, Duration, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { CurrentSession } from "../app/current-session"
 import { AppToast, SignOut, SoundSettings, ThemePreference } from "../app/requests"
 import { AppRoute, hrefOf, routeOfPath } from "../app/route"
@@ -21,6 +21,7 @@ import { FeedbackModal } from "../modals/FeedbackModal"
 import { ClearStatus, SetStatusModal } from "../modals/SetStatusModal"
 import { moreHrefsOf } from "../org/pages/more/hrefs"
 import { statusStream, UserStatus } from "../shell/queries"
+import { CallAction, callBar, type CallMessages, callView, PhoneCall, PhoneCallState } from "./call"
 import { phonePage } from "./pages"
 import { PhonePreferences } from "./preferences"
 
@@ -35,6 +36,8 @@ export const ShellIntent = UiSchema.TaggedEnum({
 	ShowMedia: { items: Schema.Array(Content.Attachment), index: Schema.Finite },
 	/** One of the modals the phone draws (`PhoneModal`), over the current screen. */
 	OpenModal: { modal: Schema.String },
+	/** The running call in full (its sheet), over the current screen. */
+	ShowCall: {},
 })
 export type ShellIntent = typeof ShellIntent.Type
 
@@ -91,6 +94,10 @@ export const PhoneShellModel = Schema.Struct({
 	nextModalId: Schema.Finite,
 	/** The signed-in user's status, for the account menu; null when none is set. */
 	status: Schema.NullOr(UserStatus),
+	/** The user's voice call (`PhoneCall`), drawn over the tab bar; null without one. */
+	call: Schema.NullOr(PhoneCallState),
+	/** The call's full view is open. */
+	isCallOpen: Schema.Boolean,
 })
 export type PhoneShellModel = typeof PhoneShellModel.Type
 
@@ -117,6 +124,12 @@ export const PhoneShellMessage = UiSchema.TaggedEnum({
 	UpdatedStatus: { status: Schema.NullOr(UserStatus) },
 	/** `ClearStatus` from the account menu finished (its toast says how). */
 	CompletedClearStatus: {},
+	UpdatedCall: { call: Schema.NullOr(PhoneCallState) },
+	/** A call control (the bar's, the full view's). */
+	PressedCall: { action: CallAction },
+	OpenedCall: {},
+	ClosedCall: {},
+	CompletedCallControl: {},
 })
 export type PhoneShellMessage = typeof PhoneShellMessage.Type
 
@@ -138,6 +151,8 @@ export const initialModel = (nowMs: number): PhoneShellModel => ({
 	modal: null,
 	nextModalId: 1,
 	status: null,
+	call: null,
+	isCallOpen: false,
 })
 
 /** Opens `modal` over the screens, a fresh instance of it. */
@@ -306,6 +321,52 @@ export class ExpireToast extends Command.Service<ExpireToast>()("hazel/phone/Exp
 }
 
 /** A screen stays alive while it is a tab's root or in a tab's stack (`h.keepAlive`'s predicate). */
+/** The call's full view, asked for by a join: open even before the call's first state arrives. */
+export const showCall = (model: PhoneShellModel): PhoneShellModel => ({ ...model, isCallOpen: true })
+
+/** The full view from the call bar: only while there is a call. */
+export const openCall = (model: PhoneShellModel): PhoneShellModel =>
+	model.call === null ? model : { ...model, isCallOpen: true }
+
+/**
+ * The call now: one that ends closes its view; the first state of a join keeps the view `showCall`
+ * opened, whichever arrived first.
+ */
+export const receiveCall = (model: PhoneShellModel, call: PhoneCallState | null): PhoneShellModel => ({
+	...model,
+	call,
+	isCallOpen: model.isCallOpen && (call !== null || model.call === null),
+})
+
+/** A control pressed: hanging up closes the view at once, before the call says it ended. */
+export const pressCall = (model: PhoneShellModel, action: CallAction): PhoneShellModel =>
+	action._tag === "Leave" ? { ...model, isCallOpen: false } : model
+
+/** Asks the running call for `action` (`PhoneCall`); nothing on a host without calls. */
+export class ControlCall extends Command.Service<ControlCall>()("hazel/phone/ControlCall", {
+	args: { action: CallAction },
+	success: PhoneShellMessage,
+}) {
+	static readonly layer = this.toLayer(
+		Effect.map(
+			Effect.serviceOption(PhoneCall),
+			(phoneCall) =>
+				({ action }) =>
+					Option.match(phoneCall, {
+						onNone: () => Effect.void,
+						onSome: (running) => running.control(action),
+					}).pipe(Effect.as(PhoneShellMessage.CompletedCallControl())),
+		),
+	)
+}
+
+/** The call's surfaces report to the shell. */
+const callMessages: CallMessages<PhoneShellMessage> = {
+	action: (action) => PhoneShellMessage.PressedCall({ action }),
+	open: PhoneShellMessage.OpenedCall(),
+	close: PhoneShellMessage.ClosedCall(),
+}
+
 const isLive = ({ key, model }: { readonly key: string; readonly model: PhoneShellModel }) => {
 	const route = routeOfPath(key)
 	// A tab root of this organization only: another's (before a switch) goes with its queries.
@@ -376,6 +437,9 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				Toast: ({ toast: shown }) => show(shown)($),
 				ShowMedia: ({ items, index }) => ({ ...$.model, media: { items, index } }),
 				OpenModal: ({ modal }) => (isPhoneModal(modal) ? openModal($.model, modal) : $.model),
+				// Open even before the call's first state arrives (a join asks for both at once); the
+				// sheet draws once there is a call, and a call that ends closes it.
+				ShowCall: () => showCall($.model),
 			}),
 		ReceivedSession: ($, { session }) => receiveSession($.model, session),
 		ReceivedTheme: ($, { theme }) => ({ ...$.model, theme }),
@@ -410,6 +474,13 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 		ClosedModal: ($, { instance }) => closeModal($.model, instance),
 		UpdatedStatus: ($, { status }) => ({ ...$.model, status }),
 		CompletedClearStatus: ($) => $.model,
+		// A call that ends takes its full view with it; a joined one opens it (`ShowCall`).
+		UpdatedCall: ($, { call }) => receiveCall($.model, call),
+		// Hanging up closes the full view at once, before the call has said it ended.
+		PressedCall: ($, { action }) => $.set(pressCall($.model, action)).run(ControlCall.make({ action })),
+		OpenedCall: ($) => openCall($.model),
+		ClosedCall: ($) => ({ ...$.model, isCallOpen: false }),
+		CompletedCallControl: ($) => $.model,
 		ChangedMedia: ($, { index }) =>
 			$.model.media === null ? $.model : { ...$.model, media: { ...$.model.media, index } },
 		ClosedMedia: ($) => ({ ...$.model, media: null }),
@@ -456,6 +527,20 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				),
 			),
 		),
+		// A host without calls provides no `PhoneCall`: the shell then never draws one.
+		Subscription.make(
+			"call",
+			Stream.unwrap(
+				Effect.map(
+					Effect.serviceOption(PhoneCall),
+					Option.match({
+						onNone: () => Stream.empty,
+						onSome: ({ call }) =>
+							Stream.map(call, (call) => PhoneShellMessage.UpdatedCall({ call })),
+					}),
+				),
+			),
+		),
 		Subscription.make(
 			"clock",
 			Stream.tick(TICK).pipe(Stream.map(() => PhoneShellMessage.Ticked({ nowMs: Date.now() }))),
@@ -498,14 +583,22 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 		// a workspace, its slug setup, an invitation); a workspace's own screens wait for it.
 		if (session.organization === null || session.orgSlug === null) {
 			const workspaces = AppRoute.SelectOrganization()
-			const call = callOf(workspaces)
-			return h.navigation
+			const page = callOf(workspaces)
+			const navigation = h.navigation
 				.key("no-workspace")
 				.on("pop", ({ depth }) => PhoneShellMessage.Popped({ depth }))
 				.children(
-					call === null ? null : phonePage(h, hrefOf(workspaces), call),
+					page === null ? null : phonePage(h, hrefOf(workspaces), page),
 					...outsideWorkspace(model.stacks[model.tab]).map(screen),
 				)
+			// A call outlives the workspace (a membership reloading, or lost mid-call): with no tab
+			// bar for its bar, its view stays up, and only leaving it closes it.
+			return model.call === null
+				? navigation
+				: h.stack
+						.key("no-workspace-call")
+						.density("none")
+						.children(navigation, callView(h, model.call, callMessages, { persistent: true }))
 		}
 		const tab = TABS.find((candidate) => candidate.id === model.tab) ?? TABS[0]
 		// Slack's: the signed-in user's avatar at every tab's bar end, their settings and sign-out.
@@ -584,8 +677,9 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 							.on("change", ({ index }) => PhoneShellMessage.ChangedMedia({ index }))
 							.on("dismiss", PhoneShellMessage.ClosedMedia()),
 					]
-		return h.tabBar
-			.tabs(TABS.map((each) => ({ id: each.id, label: each.label, icon: each.icon })))
+		const call = model.call
+		const bar = h.tabBar.tabs(TABS.map((each) => ({ id: each.id, label: each.label, icon: each.icon })))
+		return (call === null ? bar : bar.accessory(callBar(h, call, callMessages)))
 			.selected(model.tab)
 			.on("change", ({ id }) => PhoneShellMessage.PickedTab({ id }))
 			.children(
@@ -599,6 +693,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 						...model.stacks[model.tab].map(screen),
 					),
 				...modal,
+				...(call !== null && model.isCallOpen ? [callView(h, call, callMessages)] : []),
 				...media,
 				...toasts,
 			)
@@ -606,5 +701,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 })
 
 export const PhoneShell = PhoneShellNoDeps.pipe(
-	Component.provide(Layer.mergeAll(SwitchToOrganization.layer, ExpireToast.layer, ClearStatus.layer)),
+	Component.provide(
+		Layer.mergeAll(SwitchToOrganization.layer, ExpireToast.layer, ClearStatus.layer, ControlCall.layer),
+	),
 )

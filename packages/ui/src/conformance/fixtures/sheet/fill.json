@@ -1,0 +1,34 @@
+{
+	"about": "hz:sheet `fill`: the content has the sheet's whole height (a call's view: the people over the controls at the foot), at the `large` detent.",
+	"frame": "screen",
+	"root": {
+		"tag": "sheet",
+		"props": { "open": true, "title": "general", "detent": "large", "fill": true },
+		"events": ["dismiss"],
+		"children": [
+			{
+				"tag": "stack",
+				"children": [
+					{ "tag": "text", "props": { "tone": "muted" }, "children": ["2 people"] },
+					{ "tag": "spacer" },
+					{
+						"tag": "button",
+						"props": {
+							"label": "Leave call",
+							"icon": "phone-down",
+							"iconOnly": true,
+							"variant": "danger"
+						},
+						"events": ["press"]
+					}
+				]
+			}
+		]
+	},
+	"aria": [
+		{ "role": "dialog", "name": "general" },
+		{ "role": "button", "name": "Close" },
+		{ "role": "button", "name": "Leave call" }
+	],
+	"pending": { "ios": "S3" }
+}

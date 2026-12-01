@@ -11,12 +11,19 @@ JavaScriptCore. See `docs/ios-native.md`.
   is a bot's HTML page under its message (`Hazel/HtmlRender.swift`).
 - **Platform services** the screens ask for live in `script/phone-host.ts`: the photo picker and
   uploads (`script/photos.ts`), the theme (`script/theme.ts`), notification sounds (`script/sounds.ts`).
+- **Voice calls** run on LiveKit's Swift SDK (`Hazel/Voice/`): `VoiceSession` carries the media,
+  `CallAudio` is the one owner of the audio session (CallKit takes it over later), `VoiceBridge` is
+  `__native.shell.voice`. The script (`script/voice.ts`) calls `voice.join`, beats `voice.heartbeat`
+  while connected and sends `voice.leave`; the shell draws the call bar (the tab bar's `accessory`)
+  and the call view (`shared-screens/src/phone/call.ts`).
 - **Icons** are plain PNGs in HazelUI's resources (`scripts/export-icons.ts`), not an asset catalog.
 
 ```sh
 bash scripts/build-hazel.sh                  # the simulator app
 bun scripts/fixture-backend.ts               # the fixture API (port 4320); launch with
                                              #   -HazelApiUrl http://127.0.0.1:4320 -HazelToken fixture
+bun scripts/fixture-backend.ts 4337 --voice  # real calls on LiveKit, with LIVEKIT_URL, _API_KEY and
+                                             #   _API_SECRET in the environment (the api's own keys)
 bun run test:hazelui S1                      # HazelUI's snapshot lanes (S0 to S5)
 BUILD=<n> bash scripts/release.sh            # TestFlight (HazelChat, `hazel.app`); BUILD above the latest
 ```

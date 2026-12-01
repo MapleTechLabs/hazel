@@ -72,8 +72,11 @@ enum NotificationSounds {
             return false
         }
         do {
-            try AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-            try AVAudioSession.sharedInstance().setActive(true)
+            // In a call the session is the call's (`CallAudio`): the sound plays in it, unchanged.
+            if !CallAudio.isInCall {
+                try AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+                try AVAudioSession.sharedInstance().setActive(true)
+            }
             let player = try AVAudioPlayer(contentsOf: url)
             player.volume = Float(min(max(settings.volume, 0), 1))
             self.player = player

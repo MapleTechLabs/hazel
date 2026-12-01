@@ -942,6 +942,10 @@ export const tags = {
 			style: option(O.SheetStyle, "panel"),
 			detent: option(O.SheetDetent, "fit"),
 			persistent: flag,
+			// Its content has the sheet's whole height and scrolls itself (a call's view, with its
+			// controls at the foot); without it the sheet scrolls its content.
+			// On a phone it stands at the `large` detent when none is given (it has no height to fit).
+			fill: flag,
 		},
 		events: { dismiss: none },
 	}),
@@ -1129,6 +1133,9 @@ export const tags = {
 			// Below today's `md` a `page` bar is a native select (`p4-mobile-select-tabs`); web only.
 			collapse: flag,
 		},
+		// `accessory` (an `app` bar's): what stays in reach over the bar on every tab, a running call's
+		// bar. iOS draws it as the system's tab bar accessory; the web puts it over the bar.
+		slots: ["accessory"],
 		events: { change: ids, move },
 	}),
 	splitView: tag({

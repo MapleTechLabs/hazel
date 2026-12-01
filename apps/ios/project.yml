@@ -7,6 +7,10 @@ options:
 packages:
     HazelUI:
         path: HazelUI
+    # Voice calls (`Hazel/Voice/`): LiveKit's client and its WebRTC build.
+    LiveKit:
+        url: https://github.com/livekit/client-sdk-swift
+        exactVersion: 2.9.0
 settings:
     base:
         SWIFT_VERSION: "6.0"
@@ -18,6 +22,7 @@ targets:
         platform: iOS
         dependencies:
             - package: HazelUI
+            - package: LiveKit
         sources:
             - path: Hazel
             - path: Shared
@@ -53,6 +58,11 @@ targets:
                     NSAllowsLocalNetworking: true
                 UILaunchScreen:
                     UIColorName: LaunchBackground
+                # Voice calls (`Hazel/Voice/`): the mic, and a call that goes on with the screen
+                # locked or the app in the background.
+                NSMicrophoneUsageDescription: Hazel uses the microphone so others can hear you in calls.
+                UIBackgroundModes:
+                    - audio
                 CADisableMinimumFrameDurationOnPhone: true
                 UIApplicationSceneManifest:
                     UIApplicationSupportsMultipleScenes: false

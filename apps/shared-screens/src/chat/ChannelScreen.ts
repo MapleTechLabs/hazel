@@ -3,18 +3,22 @@
 /**
  * A conversation on a phone (`docs/ios-native.md`, N2): the shared message list over the shared
  * composer. Slack's bar: a bubble with the channel and its member count (its menu, `ChannelMenu`,
- * drops under it), or a DM's person (their profile). `./hosted` gives it its wiring (`HostedChannelScreen`).
+ * drops under it), or a DM's person (their profile). At the bar's end the call: a phone button that
+ * starts one, or "In call" while the user is in it, which opens its view. `./hosted` gives it its wiring (`HostedChannelScreen`).
  */
 import { Subscription, UiSchema } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { and, eq, isNull } from "@tanstack/db"
+import { JoinVoice } from "../app/requests"
 import { AppRoute, hrefOf } from "../app/route"
+import { VoiceCallGlance, VoicePresence } from "../app/voice"
 import { initialsOf } from "../channel-sidebar/model"
-import { Effect, Schema, Stream } from "effect"
+import { Effect, Option, Schema, Stream } from "effect"
 import { ChannelMenu } from "./ChannelMenu"
 import { ChannelComposer } from "./composer/ChannelComposer"
+import { liveCallLabel, startCallHint } from "./header/ChannelHeader"
 import { MessageList } from "./MessageList"
 
 export const ChannelScreenProps = Schema.Struct({
@@ -45,6 +49,9 @@ export const ChannelScreenMessage = UiSchema.TaggedEnum({
 		parentChannelId: Schema.NullOr(ChannelId),
 	},
 	UpdatedMembers: { count: Schema.Finite, partner: Schema.NullOr(Partner) },
+	UpdatedVoice: { call: Schema.NullOr(VoiceCallGlance) },
+	/** The bar's phone button: starts this channel's call, or opens it while the user is in it. */
+	PressedCall: {},
 })
 export type ChannelScreenMessage = typeof ChannelScreenMessage.Type
 
@@ -57,6 +64,8 @@ export const ChannelScreenModel = Schema.Struct({
 	parentChannelId: Schema.NullOr(ChannelId),
 	members: Schema.Finite,
 	partner: Schema.NullOr(Partner),
+	/** The user's own voice call, wherever it is; null without one (or on a host without calls). */
+	voice: Schema.NullOr(VoiceCallGlance),
 })
 
 interface ChannelRow {
@@ -149,6 +158,7 @@ export const ChannelScreen = Hazel.component({
 		parentChannelId: null,
 		members: 0,
 		partner: null,
+		voice: null,
 	}),
 	update: {
 		UpdatedChannel: ($, { name, kind, icon, parentChannelId }) => ({
@@ -159,11 +169,30 @@ export const ChannelScreen = Hazel.component({
 			parentChannelId,
 		}),
 		UpdatedMembers: ($, { count, partner }) => ({ ...$.model, members: count, partner }),
+		UpdatedVoice: ($, { call }) => ({ ...$.model, voice: call }),
+		// The host joins, or shows the call the user is already in here (`JoinVoice`).
+		PressedCall: ($) =>
+			$.model.name === null
+				? $.model
+				: $.run(JoinVoice.make({ channelId: $.props.channelId, name: $.model.name })),
 	},
 	subscriptions: ({ props }) => [
 		Subscription.make("channel", [props.channelId], ([channelId]) => channelStream(channelId)),
 		Subscription.make("members", [props.channelId, props.userId], ([channelId, userId]) =>
 			membersStream(channelId, userId),
+		),
+		// A host without voice calls provides no `VoicePresence`: the bar then shows no call.
+		Subscription.make("voice", [], () =>
+			Stream.unwrap(
+				Effect.map(
+					Effect.serviceOption(VoicePresence),
+					Option.match({
+						onNone: () => Stream.empty,
+						onSome: (presence) =>
+							Stream.map(presence.call, (call) => ChannelScreenMessage.UpdatedVoice({ call })),
+					}),
+				),
+			),
 		),
 	],
 	view: (h, model) => {
@@ -212,11 +241,24 @@ export const ChannelScreen = Hazel.component({
 								.title(model.name)
 								.subtitle(model.members === 1 ? "1 member" : `${model.members} members`)
 								.leading(h.icon.name("message-user"))
+		// Once the channel is known: a phone button, filled while the user is in this channel's call.
+		const live = model.voice?.channelId === props.channelId ? model.voice : null
+		const call =
+			model.name === null
+				? null
+				: h.button
+						.key(live === null ? "call" : "call-live")
+						.label(live === null ? startCallHint(model.voice) : liveCallLabel(live))
+						.icon("phone")
+						.iconOnly()
+						.variant(live === null ? "ghost" : "secondary")
+						.on("press", ChannelScreenMessage.PressedCall())
 		return (
 			h.screen
 				.key(props.channelId)
 				.title(titleOf(model.name, model.kind))
 				.barLeading(bubble)
+				.toolbar(call)
 				.surface("page")
 				// The list over the composer, or the page, has the whole height and scrolls itself.
 				.fill(true)

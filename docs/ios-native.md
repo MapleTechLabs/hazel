@@ -80,6 +80,24 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   in `HazelTheme.Runtime` (token colours and radii read it, live) and sets the display mode on every
   window. Before any is kept, the app draws the default theme (`HazelTheme.defaultPalette`, generated).
 
+### Voice calls (step 1 of native calls)
+
+- **Media**: LiveKit's Swift SDK in the shell (`apps/ios/Hazel/Voice/`). `VoiceSession` joins with
+  `voice.join`'s credentials, publishes the mic, plays the others, mutes and deafens (deafened is told
+  to the others on `hazel.voice.state`, as the web does), and reports each change as a JSON snapshot.
+- **Audio session**: `CallAudio` alone configures and activates it (`.playAndRecord`, `.voiceChat`,
+  Bluetooth HFP), with LiveKit's automatic handling off and its engine allowed to run only while the
+  session is active. Outputs: speaker, receiver, wired and Bluetooth headsets. `NotificationSounds`
+  leaves the session alone during a call. The `audio` background mode keeps a call going locked.
+- **The call's life**: `script/voice.ts` (one random `clientId` per launch): `JoinVoice` asks
+  `voice.join`, beats `voice.heartbeat` every `VOICE_HEARTBEAT_MS` while connected, sends
+  `voice.leave` on leave or a dropped call, and provides `PhoneCall` and `VoicePresence`.
+- **UI**: the conversation's bar has a phone button (`ChannelScreen`); the shell draws the call's bar
+  in the tab bar's `accessory` slot and its full view in a `fill` sheet (`phone/call.ts`).
+- **Testing**: `bun apps/ios/scripts/fixture-backend.ts <port> --voice` mints real LiveKit tokens. The
+  simulator's WebRTC binds to Wi-Fi directly, so a VPN that routes everything (Cloudflare WARP)
+  blocks its media; pause it for a live check.
+
 ## Phases
 
 Every phase is a PR in a stack against `main`. Verify on the simulator through T3's device tools

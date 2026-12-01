@@ -17,6 +17,8 @@ struct HazelApp: App {
         let model = MainActor.assumeIsolated {
             KeyboardState.start()
             ThemeSettings.restore()
+            // Calls own the audio session themselves (`CallAudio`), not LiveKit.
+            CallAudio.prepare()
             let model = AppModel()
             PushCenter.shared.opener = model
             return model

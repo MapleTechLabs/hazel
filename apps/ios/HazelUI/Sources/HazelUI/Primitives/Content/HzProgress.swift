@@ -98,7 +98,8 @@ private struct Spinner: View {
 
 /// The page-level wait, as the web's `overlays/wave.ts`: a 3×3 grid of dots a wave crosses from the
 /// top-left corner to the bottom-right, one diagonal 110ms after the last, over a 1.4s loop. Under
-/// Reduce Motion it breathes at 3s.
+/// Reduce Motion it breathes at 3s. Where motion is off (snapshots) it holds one frame of the loop,
+/// as the button's spinner does, so every run draws the same pixels.
 private struct WaveGrid: View {
     let side: CGFloat
     let ink: Color
@@ -108,8 +109,10 @@ private struct WaveGrid: View {
         let period = reduceMotion ? 3.0 : 1.4
         let dot = side / (3 + 2 * 0.18)
         let gap = dot * 0.18
-        TimelineView(.animation) { context in
-            let now = context.date.timeIntervalSinceReferenceDate
+        let still = !HazelMotion.enabled
+        TimelineView(.animation(paused: still)) { context in
+            // Held: the wave a fifth of the way into its loop, crossing the grid's first diagonals.
+            let now = still ? period * 0.2 : context.date.timeIntervalSinceReferenceDate
             VStack(spacing: gap) {
                 ForEach(0..<3, id: \.self) { row in
                     HStack(spacing: gap) {

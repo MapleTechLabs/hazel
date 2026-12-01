@@ -1,14 +1,19 @@
 // @effect-diagnostics experimentalApiUsage:off
 import { describe, expect, it } from "vitest"
 import type { Session } from "../app/session"
-import type { OrganizationId } from "@hazel/schema"
+import { ChannelId, type OrganizationId } from "@hazel/schema"
+import { CallAction, type PhoneCallState } from "./call"
 import {
 	accountMenuOf,
 	closeModal,
 	initialModel,
 	openModal,
 	open,
+	openCall,
 	otherOrganizationOf,
+	pressCall,
+	receiveCall,
+	showCall,
 	outsideWorkspace,
 	pop,
 	receiveSession,
@@ -167,5 +172,46 @@ describe("PhoneShell account menu and modals", () => {
 		expect(statusLine({ emoji: "🤒", message: null, expiresAtMs: null })).toBe("🤒")
 		expect(statusLine({ emoji: null, message: "Heads down", expiresAtMs: null })).toBe("Heads down")
 		expect(statusLine({ emoji: null, message: null, expiresAtMs: null })).toBeNull()
+	})
+})
+
+const callIn = (name: string): PhoneCallState => ({
+	channelId: ChannelId.make("00000005-0000-4000-8000-000000000001"),
+	name,
+	phase: "Joining",
+	peers: [],
+	isMuted: false,
+	isDeafened: false,
+	outputs: [],
+	output: null,
+	isMicDenied: false,
+})
+
+describe("PhoneShell call", () => {
+	it("opens a join's view whether its first state comes before or after", () => {
+		expect(receiveCall(showCall(empty), callIn("general")).isCallOpen).toBe(true)
+		expect(showCall(receiveCall(empty, callIn("general"))).isCallOpen).toBe(true)
+		// The call's stream starts with "no call": that does not close a view a join just opened.
+		expect(receiveCall(showCall(empty), null).isCallOpen).toBe(true)
+	})
+
+	it("closes the view when the call ends, and on hanging up at once", () => {
+		const open = showCall(receiveCall(empty, callIn("general")))
+		expect(receiveCall(open, null)).toMatchObject({ call: null, isCallOpen: false })
+		expect(pressCall(open, CallAction.Leave()).isCallOpen).toBe(false)
+		expect(pressCall(open, CallAction.Mute({ muted: true }))).toBe(open)
+	})
+
+	it("keeps the view through a switch to another call", () => {
+		const open = showCall(receiveCall(empty, callIn("general")))
+		expect(receiveCall(open, callIn("random"))).toMatchObject({
+			isCallOpen: true,
+			call: { name: "random" },
+		})
+	})
+
+	it("opens from the bar only with a call", () => {
+		expect(openCall(empty)).toBe(empty)
+		expect(openCall(receiveCall(empty, callIn("general"))).isCallOpen).toBe(true)
 	})
 })

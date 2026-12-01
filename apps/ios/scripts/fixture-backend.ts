@@ -8,7 +8,8 @@
  *   --photos <dir> the dir's .jpg files as image attachments on #general's last message,
  *   --html <file.html> a message ending #general that shows the page as an HTML render,
  *   --page <id> a parity page fixture's rows and RPC answers, repeatable,
- *   --gifs <dir> the dir's `<name>.gif`/`.webp`/`.jpg` triples as the GIF picker's results;
+ *   --gifs <dir> the dir's `<name>.gif`/`.webp`/`.jpg` triples as the GIF picker's results,
+ *   --voice real calls on LiveKit with the `LIVEKIT_*` keys in the environment (`fixture/voice-livekit.ts`);
  *   uploads always presign to this server, whose PUT takes the bytes and keeps nothing)
  *
  * Server-side changes, to prove liveness (each prints the transaction id):
@@ -28,6 +29,7 @@ import { seedDms } from "../fixture/dm-seed"
 import { seedGeneralThread, snapshotWithThread } from "../fixture/thread-seed"
 import { makeFixtureHtmlRender } from "../fixture/html-render"
 import { bigChannel } from "../fixture/big-channel"
+import { voiceRpcs } from "../fixture/voice-livekit"
 import {
 	snapshotFor,
 	adaUserId,
@@ -121,6 +123,13 @@ const offlineFetch = makeOfflineFetch({
 			}),
 		},
 		...pages.map((page) => page.rpcs ?? {}),
+		process.argv.includes("--voice")
+			? voiceRpcs(server, {
+					id: adaUserId,
+					name: `${currentUser.firstName} ${currentUser.lastName}`,
+					avatarUrl: currentUser.avatarUrl ?? null,
+				})
+			: {},
 	),
 	onRequest: (method, path) => console.log(`[http] ${method} ${path}`),
 	onUnknownRpc: (tag) => console.log(`[rpc] no fixture answer for ${tag}`),
