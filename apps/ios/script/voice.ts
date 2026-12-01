@@ -111,6 +111,28 @@ export interface VoiceHostDeps {
 	readonly intend: (intent: ShellIntent) => void
 	/** The notification sounds' volume now, 0 when they are off (the cues follow them, as the web's). */
 	readonly cueVolume: () => number
+	/**
+	 * The call's name in the system's call screen and Recents (CallKit), from the in-app `name`:
+	 * there the call stands without the app around it, so a channel says its workspace too.
+	 */
+	readonly systemName?: (channelId: ChannelId, name: string) => string
+}
+
+/**
+ * The call's name outside the app: a channel as `#general · Acme`; a DM or a thread keeps its
+ * own name (a DM is a person, not a place).
+ */
+export const systemCallName = (
+	name: string,
+	channel: { readonly type: string } | undefined,
+	organizationName: string | undefined,
+): string => {
+	const isChannel = channel?.type === "public" || channel?.type === "private"
+	const title = isChannel && !name.startsWith("#") ? `#${name}` : name
+	const org = organizationName?.trim() ?? ""
+	// A call tapped in Recents comes back with this name already.
+	const suffix = ` · ${org}`
+	return isChannel && org !== "" && !title.endsWith(suffix) ? `${title}${suffix}` : title
 }
 
 /**
@@ -268,7 +290,7 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 								credentials.url,
 								credentials.token,
 								channelId,
-								name,
+								deps.systemName?.(channelId, name) ?? name,
 								isMuted,
 								isDeafened,
 								(json) => received(mine, json),

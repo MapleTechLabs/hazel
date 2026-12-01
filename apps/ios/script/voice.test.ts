@@ -6,7 +6,7 @@ import type { ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import { Effect, Fiber, Stream } from "effect"
 import { afterAll, describe, expect, it } from "vitest"
 import type { AppShell, ShellVoice } from "./shell"
-import { arrivals, endedToast, glanceOf, hostCancel, hostJoin, makePhoneVoice } from "./voice"
+import { arrivals, endedToast, glanceOf, hostCancel, hostJoin, makePhoneVoice, systemCallName } from "./voice"
 
 const channelId = ChannelId.make("00000005-0000-4000-8000-000000000001")
 
@@ -273,5 +273,16 @@ describe("voice helpers", () => {
 				isMicDenied: false,
 			}),
 		).toEqual({ channelId, name: "general", phase: "Connected", people: 1 })
+	})
+})
+
+describe("systemCallName", () => {
+	it("names a channel with its # and workspace, and a DM by itself", () => {
+		expect(systemCallName("general", { type: "public" }, "Acme")).toBe("#general · Acme")
+		expect(systemCallName("ops", { type: "private" }, undefined)).toBe("#ops")
+		expect(systemCallName("Ada Lovelace", { type: "direct" }, "Acme")).toBe("Ada Lovelace")
+		expect(systemCallName("Call", undefined, undefined)).toBe("Call")
+		// Recents hands the system name back.
+		expect(systemCallName("#general · Acme", { type: "public" }, "Acme")).toBe("#general · Acme")
 	})
 })
