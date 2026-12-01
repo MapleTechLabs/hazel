@@ -4,9 +4,10 @@ import type { ProgressStyle } from "../schema.ts"
 /**
  * `hz:progress` (`progress-bar.styles.ts`): an optional label over a `h-1.5` rounded track in
  * `bg-secondary` with a `bg-primary` fill. The fill's width (from `value`) and the indeterminate
- * slide are the web renderer's; `flex-1` in a row like a spacer. `spinner` is the kit's loader
- * (`ui/loader.ts`, `size-4`, the page's ink) before its label, as `loadingState` (`gap-3 text-sm
- * text-muted-fg`); the spinner's twelve strokes and their rotation are the renderer's SVG.
+ * slide are the web renderer's; `flex-1` in a row like a spacer. `spinner` is a wait for what fills
+ * the space it stands in: a 3×3 dot grid a wave crosses (`size-6`) centred over a caption a highlight
+ * sweeps through, fading in after a beat so a quick load shows nothing; the grid, the wave and the
+ * sweep are the renderer's (`overlays/wave.ts`). `inline` is the kit's turning ring.
  */
 export const progress = defineRecipe<
 	{ readonly style: ProgressStyle },
@@ -30,8 +31,20 @@ export const progress = defineRecipe<
 			values: {
 				bar: { root: { grow: true, shrink: true, fill: true } },
 				spinner: {
-					root: { layout: "row", align: "center", gap: "3", shrink: false },
-					parts: { label: { strong: false, color: "muted-fg" } },
+					root: {
+						layout: "column",
+						align: "center",
+						justify: "center",
+						fill: true,
+						rowGap: "3",
+						paddingY: "10",
+						shrink: false,
+						color: "muted-fg",
+					},
+					parts: {
+						label: { text: "caption", strong: false, color: "muted-fg", textAlign: "center" },
+						spinner: { size: "6" },
+					},
 				},
 				// `meter` (`charts/sparkline.ts`): `h-1 w-20 rounded-full bg-secondary`; its fill's tone by level
 				// is the renderer's (`chart-expansion`, `-contraction` at the limit, `-churn` past 120%).
@@ -51,6 +64,8 @@ export const progress = defineRecipe<
 		},
 	},
 	motion: {
+		// The renderer marks `enter` only on the `spinner` style.
+		enter: [{ motion: "skeletonIn" }],
 		loop: [{ motion: "progressSweep", part: "fill" }],
 	},
 })

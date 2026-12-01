@@ -99,13 +99,22 @@ describe("hz:richText", () => {
 })
 
 describe("hz:progress spinner", () => {
-	it("draws the loader's twelve strokes, no track, and stays an unvalued progressbar", () => {
+	it("draws the wave grid, no track, fades in, and stays an unvalued progressbar", () => {
 		const { node } = mount("progress", { style: "spinner", indeterminate: true, label: "Loading" })
 		expect(node.getAttribute("role")).toBe("progressbar")
 		expect(node.getAttribute("aria-label")).toBe("Loading")
 		expect(node.hasAttribute("aria-valuenow")).toBe(false)
 		expect(part(node, "track").hidden).toBe(true)
-		expect(part(node, "spinner").querySelectorAll("line")).toHaveLength(12)
+		expect(part(node, "spinner").querySelectorAll("[data-hz-wave] > i")).toHaveLength(9)
+		expect(part(node, "spinner").hidden).toBe(false)
+		expect(node.dataset.motion).toContain("enter")
+	})
+
+	it("only a full-size spinner waits a beat to fade in", () => {
+		const { node } = mount("progress", { style: "inline", label: "Saving" })
+		expect(part(node, "spinner").hidden).toBe(false)
+		expect(part(node, "spinner").querySelector("svg")).not.toBeNull()
+		expect(node.dataset.motion ?? "").not.toContain("enter")
 	})
 })
 

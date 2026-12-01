@@ -1,38 +1,8 @@
 // Owned by lane A1 (`docs/hazel-ui.md`, "Phase 2: lanes").
-import { loop } from "../../motion.ts"
+import { loop, onShow, stop } from "../../motion.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
-
-/** The kit loader's `spin` strokes (`ui/loader.ts`): twelve lines fading round a 2400 box. */
-const strokes: ReadonlyArray<readonly [opacity: string, x1: string, y1: string, x2: string, y2: string]> = [
-	["1", "1200", "600", "1200", "100"],
-	["0.5", "1200", "2300", "1200", "1800"],
-	["0.917", "900", "680.4", "650", "247.4"],
-	["0.417", "1750", "2152.6", "1500", "1719.6"],
-	["0.833", "680.4", "900", "247.4", "650"],
-	["0.333", "2152.6", "1750", "1719.6", "1500"],
-	["0.75", "600", "1200", "100", "1200"],
-	["0.25", "2300", "1200", "1800", "1200"],
-	["0.667", "680.4", "1500", "247.4", "1750"],
-	["0.167", "2152.6", "650", "1719.6", "900"],
-	["0.583", "900", "1719.6", "650", "2152.6"],
-	["0.083", "1750", "247.4", "1500", "680.4"],
-]
-
-const times = "0;0.08333;0.16667;0.25;0.33333;0.41667;0.5;0.58333;0.66667;0.75;0.83333;0.91667"
-const angles = Array.from({ length: 12 }, (_, step) => `${step * 30} 1199 1199`).join(";")
-const lines = strokes
-	.map(([opacity, x1, y1, x2, y2]) => {
-		const faded = opacity === "1" ? "" : ` opacity="${opacity}"`
-		return `<line${faded} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`
-	})
-	.join("")
-
-// Renderer-owned geometry, as an icon's: the strokes step round in twelve discrete turns (SMIL, as the kit).
-const spinnerSvg =
-	`<svg viewBox="0 0 2400 2400" aria-hidden="true" style="display:block;width:100%;height:100%;stroke:currentColor">` +
-	`<g stroke-width="200" stroke-linecap="round" fill="none">${lines}` +
-	`<animateTransform attributeName="transform" attributeType="XML" type="rotate" keyTimes="${times}" ` +
-	`values="${angles}" dur="0.83333s" begin="0.08333s" repeatCount="indefinite" calcMode="discrete"/></g></svg>`
+import { ARC, spinner as ring } from "../overlays/spinner.ts"
+import { wave } from "../overlays/wave.ts"
 
 export const primitive = definePrimitive("progress", ({ document, tag, outer }) => {
 	const node = outer("div")
@@ -43,7 +13,9 @@ export const primitive = definePrimitive("progress", ({ document, tag, outer }) 
 	label.hidden = true
 	const track = part(document, "span", "track")
 	const fill = part(document, "span", "fill")
-	const spinner = part(document, "span", "spinner")
+	// `inline` draws the kit's ring (toasts, buttons, the palette); `spinner` the wave grid.
+	const spinner = ring(document, "spinner")
+	let drawn: "ring" | "wave" = "ring"
 	spinner.hidden = true
 	// Renderer-owned: the fill's width is the value, and the slide clips at the track's ends.
 	track.style.position = "relative"
@@ -64,8 +36,15 @@ export const primitive = definePrimitive("progress", ({ document, tag, outer }) 
 		else node.removeAttribute("aria-hidden")
 		spinner.hidden = !spinning
 		track.hidden = spinning
-		if (spinning && spinner.firstChild === null) spinner.innerHTML = spinnerSvg
-		else if (!spinning) spinner.replaceChildren()
+		const want = style === "spinner" ? "wave" : "ring"
+		if (spinning && want !== drawn) {
+			drawn = want
+			if (want === "wave") wave(document, spinner)
+			else spinner.innerHTML = ARC
+		}
+		// A wait fades in after a beat (`recipe.motion`), so a load that settles quickly shows nothing.
+		if (style === "spinner") onShow(node, "enter")
+		else stop(node, "enter")
 		// A spinner is always a wait of unknown length; no fill moves under it.
 		loop(fill, indeterminate && !spinning)
 		if (spinning || indeterminate) {
