@@ -214,6 +214,32 @@ describe("host join cancels", () => {
 	})
 })
 
+describe("host join cancels in flight", () => {
+	it("drops a host join cancelled while voice.join is still out: its answer never connects", async () => {
+		const other = ChannelId.make("00000005-0000-4000-8000-000000000005")
+		// SAFETY: as `rpc`, with a `voice.join` that answers late, as the network does.
+		const slow = ((tag: string) =>
+			tag === "voice.join"
+				? Effect.as(Effect.sleep("20 millis"), { url: "wss://lk", token: "t", roomName: "r" })
+				: Effect.succeed(undefined)) as unknown as HazelRpc["Service"]
+		await Effect.gen(function* () {
+			const phone = yield* makePhoneVoice({ intend: () => {}, cueVolume: () => 0 })
+			const control = yield* Effect.provide(Effect.service(PhoneCall), phone.layer)
+			hostJoin(other, "Grace Hopper")
+			hostCancel(other)
+			yield* Effect.sleep("40 millis")
+			expect(asked.some((line) => line.includes(other))).toBe(false)
+			const states: Array<PhoneCallState | null> = []
+			const reader = yield* Stream.runForEach(control.call, (call) =>
+				Effect.sync(() => states.push(call)),
+			).pipe(Effect.forkChild)
+			yield* Effect.sleep("5 millis")
+			expect(states.at(-1)).toBeNull()
+			yield* Fiber.interrupt(reader)
+		}).pipe(Effect.provideService(HazelRpc, slow), Effect.scoped, Effect.runPromise)
+	})
+})
+
 describe("voice helpers", () => {
 	it("counts who came and went, the user aside", () => {
 		expect(arrivals([full("ada", true)], [full("ada", true), full("grace")])).toEqual({
