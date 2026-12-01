@@ -5,6 +5,8 @@
  *
  * - `org.setVoiceParticipants`: one of this org's channels sends its call's whole list; the copy
  *   takes it, changing only the rows that differ so an unchanged participant is not sent again.
+ * - A direct message's call that goes from nobody to someone rings its other members' phones
+ *   (`./call-ring.ts`).
  * - Connect: a host channel's call is also its guest mounts' (their readers join the same room), so
  *   the host org passes the list to each guest org (`org.setConnectVoiceParticipants`), stored there
  *   under the guest's mounted channel. A guest that mounts mid-call sees it from the next change.
@@ -13,6 +15,7 @@ import { Database, SQLite, schema } from "@hazel/db"
 import { ChannelId, type UserId } from "@hazel/schema"
 import { Effect, Option } from "effect"
 import { byIdBatch } from "../../../lib/sql-limits"
+import { ringDmCall, startsCall } from "./call-ring"
 import { CurrentEffectSender, enqueueEffect, type EffectSender } from "../effects/registry"
 import { orgTarget } from "../kinds"
 import {
@@ -22,7 +25,7 @@ import {
 	type VoiceParticipantWire,
 } from "../voice-wire"
 
-/** Make `channelId`'s rows `participants`, writing only what differs. */
+/** Make `channelId`'s rows `participants`, writing only what differs; returns how many there were. */
 const replaceParticipants = Effect.fn("OrgObject.replaceVoiceParticipants")(function* (
 	channelId: ChannelId,
 	participants: ReadonlyArray<VoiceParticipantWire>,
@@ -61,6 +64,7 @@ const replaceParticipants = Effect.fn("OrgObject.replaceVoiceParticipants")(func
 		"voice.removed": gone.length,
 		"voice.written": changed.length,
 	})
+	return current.length
 })
 
 /** Host: pass a host channel's list to each guest org, under its mount. */
@@ -106,8 +110,11 @@ export const setVoiceParticipants = Effect.fn("OrgObject.setVoiceParticipants")(
 	const sender = yield* Effect.serviceOption(CurrentEffectSender)
 	if (Option.isNone(sender) || sender.value.kind !== "channel") return
 	const channelId = ChannelId.make(sender.value.id)
-	yield* replaceParticipants(channelId, payload.participants)
+	const before = yield* replaceParticipants(channelId, payload.participants)
 	yield* forwardToGuests(channelId, payload.participants)
+	// A DM's call that just started rings its other members (`./call-ring.ts`).
+	const [caller] = payload.participants
+	if (caller !== undefined && startsCall(before, payload.participants)) yield* ringDmCall(channelId, caller)
 })
 
 /**

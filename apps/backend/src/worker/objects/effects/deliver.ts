@@ -49,6 +49,7 @@ import {
 	EffectSenderRefusedError,
 	parseEffectTarget,
 } from "./registry"
+import { CallPushEffects, callPushReceivers, CallRingUserEffects } from "../user/call-ring"
 import { pushReceivers, PushEffects } from "../user/push"
 import { PushOwnershipUserEffects } from "../user/push-ownership"
 import { storageReceivers, StorageEffects } from "./storage-effects"
@@ -94,8 +95,8 @@ const storageSide = side<Database.Database | HtmlRenders>(StorageEffects, storag
 const voiceSide = side<Database.Database | LiveKitRooms | CurrentEffectSender>(VoiceEffects, voiceReceivers)
 
 const pushSide = side<Database.Database | ApnsClient | Directory | CurrentEffectSender>(
-	PushEffects,
-	pushReceivers,
+	{ ...PushEffects, ...CallPushEffects },
+	{ ...pushReceivers, ...callPushReceivers },
 )
 
 const failure = (message: string, retryable = true) => new OutboxDeliveryError({ message, retryable })
@@ -118,12 +119,15 @@ type SenderGuard = (
 const senderGuards: Partial<Record<ObjectKind, SenderGuard>> = {
 	channel: channelSenderRefusal,
 	customers: customersSenderRefusal,
-	// Only a `UserObject`'s claim of a device token makes another user's object forget it.
+	// Only a `UserObject`'s claim of a device token makes another user's object forget it, and only
+	// an org (the DM's) rings a call.
 	user: (kind, payload, sender) =>
 		Effect.succeed(
 			kind === PushOwnershipUserEffects.forgetPushDevice.name && sender.kind !== "user"
 				? Option.some(`${kind} sent by ${sender.kind}`)
-				: customerNotificationSenderRefusal(kind, payload, sender),
+				: kind === CallRingUserEffects.ringCall.name && sender.kind !== "org"
+					? Option.some(`${kind} sent by ${sender.kind}`)
+					: customerNotificationSenderRefusal(kind, payload, sender),
 		),
 	// Each check refuses only the kinds it owns; the first refusal wins.
 	org: (kind, payload, sender) =>

@@ -74,6 +74,9 @@ final class PushCenter: NSObject {
     static let log = Logger(subsystem: "sh.hazel.app", category: "push")
 
     static let messageCategory = "MESSAGE"
+    /// A DM call ringing (`apps/backend/src/worker/objects/user/call-ring.ts`): its ringtone is
+    /// `Sounds/ring.caf`, and a tap opens the DM, where the call is.
+    nonisolated static let callCategory = "CALL"
     static let replyAction = "REPLY"
     static let markReadAction = "MARK_READ"
 
@@ -131,6 +134,7 @@ final class PushCenter: NSObject {
         let read = UNNotificationAction(identifier: Self.markReadAction, title: "Mark as read", options: [])
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Self.messageCategory, actions: [reply, read], intentIdentifiers: []),
+            UNNotificationCategory(identifier: Self.callCategory, actions: [], intentIdentifiers: []),
         ])
     }
 
@@ -423,13 +427,17 @@ final class PushCenter: NSObject {
 extension PushCenter: UNUserNotificationCenterDelegate {
     /// In the app: shown as on the lock screen (the API holds a push back while a client is in use),
     /// with the user's own sound rather than the push's (`NotificationSounds`: on or off, which, how
-    /// loud, and not again within the cooldown).
+    /// loud, and not again within the cooldown). A call rings with its own ringtone, in the app too:
+    /// it is someone waiting for an answer, not news.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         // Signed out: a push still on its way for the account that left is not shown.
         guard PushAccount.current != nil else { return [] }
+        if notification.request.content.categoryIdentifier == Self.callCategory {
+            return [.banner, .list, .sound]
+        }
         await MainActor.run { _ = NotificationSounds.playForMessage() }
         return [.banner, .list]
     }

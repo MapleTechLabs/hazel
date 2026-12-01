@@ -60,6 +60,7 @@ import {
 	sectionContent,
 } from "./sections"
 import { dockSidebarOf, sectionLayoutOf } from "../shell/sections"
+import { IncomingCall } from "../voice/IncomingCall"
 import { VoiceCall } from "../voice/VoiceCall"
 import { VOICE_SLOT_EMPTY, VoicePanel } from "../voice/VoicePanel"
 import {
@@ -238,6 +239,32 @@ const children = (h: H, model: AppModel, data: ShellData) => {
 						`fixed bottom-4 left-20 z-40 w-88 rounded-xl border border-border bg-overlay shadow-lg [#app:has([data-hz=callStage])_&]:invisible ${VOICE_SLOT_EMPTY}`,
 					)
 					.children(VoicePanel(h, { key: "voice-bar", props: { layout: "bar" } })),
+		// Someone calling in a DM (`voice/IncomingCall.ts`): over everything, at the top. The desktop
+		// app rings in a window of its own, and this stays empty.
+		h.div
+			.key("incoming-call")
+			.attr("role", "alertdialog")
+			.attr("aria-label", "Incoming call")
+			.class(
+				`fixed z-50 rounded-xl border border-border bg-overlay shadow-lg ${
+					model.isMobile
+						? "inset-x-3 top-[calc(env(safe-area-inset-top)+0.5rem)]"
+						: "top-4 right-4 w-88"
+				} ${VOICE_SLOT_EMPTY}`,
+			)
+			.children(
+				IncomingCall(h, {
+					key: "incoming-call",
+					props: {
+						organizationId: data.organization.id,
+						userId: data.user.id,
+						orgSlug: data.orgSlug,
+						soundEnabled: model.soundSettings.enabled,
+						soundVolume: model.soundSettings.volume,
+						isMobile: model.isMobile,
+					},
+				}),
+			),
 	]
 }
 

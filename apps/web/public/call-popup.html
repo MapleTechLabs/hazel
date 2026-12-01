@@ -1,0 +1,319 @@
+<!doctype html>
+<!--
+	The desktop app's incoming call window (`apps/desktop/src-tauri/src/call_popup.rs`): who is
+	calling, Decline and Accept. The main page opens and closes it (`src/platform/call-popup.ts`) and
+	plays the ringtone; this asks the host what to show and sends back what was pressed.
+
+	It draws in the app's own theme: the main page sends its tokens as they resolve (the user's
+	preset, light or dark), and the defaults here are Hazel's own (`src/core/styles/styles.css`), for
+	a window that opens before they arrive.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Incoming call</title>
+		<style>
+			:root {
+				color-scheme: light;
+				--overlay: rgb(255 255 255);
+				--overlay-fg: oklch(0.141 0.005 285.823);
+				--muted-fg: oklch(0.442 0.017 285.786);
+				--border: oklch(0.92 0.004 286.32);
+				--secondary: oklch(0.967 0.001 286.375);
+				--primary: rgb(105 56 239);
+				--primary-fg: oklch(1 0 0);
+				--danger: oklch(0.577 0.245 27.325);
+				--danger-fg: rgb(255 255 255);
+			}
+			:root.dark {
+				color-scheme: dark;
+				--overlay: oklch(0.235 0 0);
+				--overlay-fg: oklch(0.985 0 0);
+				--muted-fg: oklch(0.705 0.015 286.067);
+				--border: oklch(1 0 0 / 0.085);
+				--secondary: oklch(0.27 0 0);
+			}
+			* {
+				box-sizing: border-box;
+				margin: 0;
+			}
+			html,
+			body {
+				height: 100%;
+				overflow: hidden;
+				background: var(--overlay);
+				color: var(--overlay-fg);
+				font:
+					13px/1.35 "Inter",
+					ui-sans-serif,
+					system-ui,
+					-apple-system,
+					"Segoe UI",
+					sans-serif;
+				font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+				-webkit-font-smoothing: antialiased;
+				-webkit-user-select: none;
+				user-select: none;
+			}
+			main {
+				position: relative;
+				display: flex;
+				align-items: center;
+				gap: 12px;
+				height: 100%;
+				padding: 0 14px 0 16px;
+				border: 1px solid var(--border);
+				overflow: hidden;
+				isolation: isolate;
+				/* The window itself moves when dragged by its empty parts. */
+				-webkit-app-region: drag;
+			}
+			/* The caller's photo, blurred to a wash of their colours behind the card, and a brand glow. */
+			.backdrop {
+				position: absolute;
+				inset: -40px;
+				z-index: -1;
+				background:
+					radial-gradient(
+						120px 90px at 36px 50%,
+						color-mix(in oklab, var(--primary) 16%, transparent),
+						transparent
+					),
+					var(--photo, none) left center / 60% auto no-repeat;
+				filter: blur(28px) saturate(1.3);
+				opacity: 0.55;
+			}
+			:root.dark .backdrop {
+				opacity: 0.4;
+			}
+			.backdrop::after {
+				content: "";
+				position: absolute;
+				inset: 0;
+				background: linear-gradient(90deg, transparent 20%, var(--overlay) 62%);
+			}
+			.avatar {
+				position: relative;
+				flex: none;
+				width: 46px;
+				height: 46px;
+				border-radius: 50%;
+				background: color-mix(in oklab, var(--primary) 14%, var(--secondary)) center / cover no-repeat;
+				color: var(--primary);
+				display: grid;
+				place-items: center;
+				font-weight: 600;
+				font-size: 17px;
+				box-shadow: 0 0 0 1px var(--border);
+			}
+			.avatar.photo {
+				color: transparent;
+			}
+			/* Rings in the brand colour while the call rings. */
+			.avatar::before,
+			.avatar::after {
+				content: "";
+				position: absolute;
+				inset: -3px;
+				border-radius: 50%;
+				border: 2px solid var(--primary);
+				opacity: 0;
+				animation: ring 2.6s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+			}
+			.avatar::after {
+				animation-delay: 0.45s;
+			}
+			@keyframes ring {
+				0% {
+					transform: scale(0.96);
+					opacity: 0.75;
+				}
+				55%,
+				100% {
+					transform: scale(1.32);
+					opacity: 0;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.avatar::before {
+					animation: none;
+					opacity: 0.7;
+				}
+				.avatar::after {
+					display: none;
+				}
+			}
+			.who {
+				flex: 1;
+				min-width: 0;
+				display: grid;
+				gap: 1px;
+			}
+			.eyebrow {
+				display: flex;
+				align-items: center;
+				gap: 5px;
+				color: var(--muted-fg);
+				font-size: 11px;
+				font-weight: 500;
+				letter-spacing: 0.01em;
+			}
+			.eyebrow svg {
+				width: 13px;
+				height: 11px;
+				flex: none;
+			}
+			.name,
+			.what {
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+			.name {
+				font-weight: 600;
+				font-size: 14px;
+				letter-spacing: -0.006em;
+			}
+			.what {
+				color: var(--muted-fg);
+				font-size: 12px;
+			}
+			.actions {
+				display: flex;
+				gap: 8px;
+				-webkit-app-region: no-drag;
+			}
+			button {
+				flex: none;
+				width: 38px;
+				height: 38px;
+				border: 0;
+				border-radius: 50%;
+				display: grid;
+				place-items: center;
+				cursor: pointer;
+				box-shadow:
+					inset 0 1px 0 rgb(255 255 255 / 0.18),
+					0 1px 2px rgb(0 0 0 / 0.12);
+				transition:
+					transform 120ms ease-out,
+					filter 120ms ease-out;
+			}
+			button:hover {
+				filter: brightness(1.08);
+			}
+			button:active {
+				transform: scale(0.94);
+			}
+			button:focus-visible {
+				outline: 2px solid var(--primary);
+				outline-offset: 2px;
+			}
+			.decline {
+				background: var(--danger);
+				color: var(--danger-fg);
+			}
+			.accept {
+				background: var(--primary);
+				color: var(--primary-fg);
+			}
+			button svg {
+				width: 18px;
+				height: 18px;
+			}
+		</style>
+	</head>
+	<body>
+		<main role="alertdialog" aria-labelledby="name" aria-describedby="what">
+			<div class="backdrop" id="backdrop" aria-hidden="true"></div>
+			<div class="avatar" id="avatar" aria-hidden="true"></div>
+			<div class="who">
+				<div class="eyebrow">
+					<svg viewBox="0 0 266 219" aria-hidden="true">
+						<path
+							fill="#F46F0F"
+							fill-rule="evenodd"
+							clip-rule="evenodd"
+							d="M155 124.5C167.167 122 187.955 109.3 194.355 96.5H194.351C186.184 82.1666 159.851 55 119.851 61C117.851 55.8333 111.351 43.4 101.351 35C89.3534 43 36.8548 167.5 93.3539 219C65.3542 210.167 7.65476 178.6 0.854757 123C-7.64524 53.5 48.8583 8.5 98.8548 8.5C113.448 8.5 132.429 10.7577 151.994 13.0847C199.458 18.7303 250.355 24.7841 250.355 0C270.189 29 289 137.5 172.5 183.5C172.846 182.02 173.227 180.493 173.618 178.927C177.936 161.629 183.427 139.631 155 124.5ZM146 88.5C146 93.1944 142.194 97 137.5 97C132.806 97 129 93.1944 129 88.5C129 83.8056 132.806 80 137.5 80C142.194 80 146 83.8056 146 88.5ZM120.788 136.708C92.0055 138.35 87.7744 156.553 89.2567 165.449C89.2567 169.308 95.9604 172.519 102.089 175.454C107.696 178.138 112.822 180.593 111.895 183.104C109.955 188.359 100.576 188.578 96.1295 188.031C99.9025 198.706 111.006 219.399 125.235 216.772C139.464 214.144 150.029 196.516 153.532 188.031C149.49 188.852 137.767 186.388 137.767 181.461C137.767 179.718 140.551 178.54 144.149 177.018C150.718 174.238 160 170.312 160 159.701C159.03 139.993 136.958 135.339 126.044 135.476C128.307 127.593 134.802 124.254 137.767 123.569C136.796 118.971 132.781 117.274 130.894 117C123.456 122.584 121.057 132.465 120.788 136.708Z"
+						/>
+					</svg>
+					Hazel
+				</div>
+				<div class="name" id="name">Incoming call</div>
+				<div class="what" id="what">Incoming call…</div>
+			</div>
+			<div class="actions">
+				<button class="decline" id="decline" type="button" aria-label="Decline" title="Decline">
+					<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<path
+							d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85a.99.99 0 0 1-1.4-.02L.29 13.08a1 1 0 0 1 .01-1.42C3.34 8.77 7.46 7 12 7s8.66 1.77 11.7 4.66c.39.39.4 1.02.01 1.42l-2.48 2.48a.99.99 0 0 1-1.4.02 11.3 11.3 0 0 0-2.67-1.85.99.99 0 0 1-.56-.9v-3.1A15 15 0 0 0 12 9Z"
+						/>
+					</svg>
+				</button>
+				<button class="accept" id="accept" type="button" aria-label="Accept" title="Accept">
+					<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+						<path
+							d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z"
+						/>
+					</svg>
+				</button>
+			</div>
+		</main>
+		<script>
+			const tauri = window.__TAURI__
+			const $ = (id) => document.getElementById(id)
+			/** The tokens the main page may send; anything else in its palette is ignored. */
+			const TOKENS = [
+				"overlay",
+				"overlay-fg",
+				"muted-fg",
+				"border",
+				"primary",
+				"primary-fg",
+				"danger",
+				"danger-fg",
+				"secondary",
+			]
+
+			const initialsOf = (name) =>
+				name
+					.trim()
+					.split(/\s+/)
+					.slice(0, 2)
+					.map((part) => part[0] ?? "")
+					.join("")
+					.toUpperCase() || "?"
+
+			const show = (content) => {
+				if (!content) return
+				const root = document.documentElement
+				root.classList.toggle("dark", content.dark === true)
+				for (const token of TOKENS) {
+					const value = content.palette?.[token]
+					if (typeof value === "string" && value !== "") root.style.setProperty(`--${token}`, value)
+				}
+				$("name").textContent = content.caller
+				$("what").textContent = content.subtitle
+				const avatar = $("avatar")
+				avatar.textContent = initialsOf(content.caller)
+				const photo = content.avatarUrl ? `url(${JSON.stringify(content.avatarUrl)})` : ""
+				avatar.style.backgroundImage = photo
+				avatar.classList.toggle("photo", photo !== "")
+				$("backdrop").style.setProperty("--photo", photo || "none")
+				document.title = `${content.caller} is calling`
+			}
+
+			const act = (action) => tauri?.core.invoke("call_popup_action", { action })
+
+			$("accept").addEventListener("click", () => act("accept"))
+			$("decline").addEventListener("click", () => act("decline"))
+			document.addEventListener("keydown", (event) => {
+				if (event.key === "Escape") act("decline")
+			})
+
+			tauri?.core.invoke("call_popup_content").then(show)
+			tauri?.event.listen("call-popup:content", ({ payload }) => show(payload))
+		</script>
+	</body>
+</html>

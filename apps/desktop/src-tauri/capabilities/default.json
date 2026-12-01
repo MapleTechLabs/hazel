@@ -1,7 +1,7 @@
 {
 	"$schema": "../gen/schemas/desktop-schema.json",
 	"identifier": "default",
-	"description": "The app's own pages: the keychain vault, links, notifications and settings",
+	"description": "The app's own pages: the keychain vault, links, notifications, settings and the incoming call window",
 	"windows": ["main"],
 	"permissions": [
 		"core:default",
@@ -13,6 +13,8 @@
 		"deep-link:default",
 		"opener:default",
 		"notification:default",
-		"store:default"
+		"store:default",
+		"allow-call-popup-open",
+		"allow-call-popup-close"
 	]
 }

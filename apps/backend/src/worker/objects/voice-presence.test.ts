@@ -8,7 +8,7 @@
  */
 import { SQLite, schema } from "@hazel/db"
 import { CurrentUser, UnauthorizedError } from "@hazel/domain"
-import { VOICE_PRESENCE_TTL_MS } from "@hazel/domain/rpc"
+import { CreateDmChannelRequest, VOICE_PRESENCE_TTL_MS } from "@hazel/domain/rpc"
 import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { makeFakeSocket, type FakeSocket } from "@hazel/sync-do/testing"
 import { Cause, Effect, Exit, Option, type Scope } from "effect"
@@ -238,6 +238,71 @@ const voiceFrames = (socket: FakeSocket) =>
 const sentTo = (socket: FakeSocket) => ({
 	upserts: voiceFrames(socket).flatMap((frame) => frame.upserts as Array<Record<string, unknown>>),
 	deletes: voiceFrames(socket).flatMap((frame) => frame.deletes as Array<string>),
+})
+
+/** Rings delivered to `userId`'s object, so far. */
+const ringsTo = (objects: TestObjects, userId: UserId) =>
+	objects.deliveries.filter((delivery) => delivery.startsWith(`user:${userId} user.ringCall`)).length
+
+/** A 1:1 DM between `as` and `with_`. */
+const makeDm = (objects: TestObjects, org: Org, as: UserId, with_: UserId) =>
+	Effect.gen(function* () {
+		const id = ok(
+			yield* call(
+				org.object,
+				org.id,
+				"channel.createDm",
+				new CreateDmChannelRequest({
+					participantIds: [with_],
+					type: "single",
+					organizationId: org.id,
+				}),
+				as,
+			),
+		).data.id as ChannelId
+		return { id, object: yield* objects.get(channelTarget(id)) }
+	})
+
+describe("DM call ringing", () => {
+	it("a DM's call that starts rings the other member once; a channel's never does", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, channel, ada, abe } = yield* makeWorld
+				const dm = yield* makeDm(objects, org, ada, abe)
+
+				ok(yield* beat(dm, ada))
+				expect(ringsTo(objects, abe)).toBe(1)
+				expect(ringsTo(objects, ada)).toBe(0)
+
+				// Abe answers: the call was already going, nobody is rung again.
+				ok(yield* beat(dm, abe))
+				ok(yield* leave(dm, abe))
+				expect(ringsTo(objects, abe)).toBe(1)
+
+				// Everyone leaves, then Abe calls back: a new call rings Ada.
+				ok(yield* leave(dm, ada))
+				ok(yield* beat(dm, abe))
+				expect(ringsTo(objects, ada)).toBe(1)
+
+				// A channel's call is joined, not answered.
+				ok(yield* beat(channel, ada))
+				expect(ringsTo(objects, abe)).toBe(1)
+			}),
+		))
+
+	it("a member who muted the DM is not rung", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				const dm = yield* makeDm(objects, org, ada, abe)
+				org.object.storage.db
+					.prepare(`UPDATE channel_members SET isMuted = 1 WHERE channelId = ? AND userId = ?`)
+					.run(dm.id, abe)
+
+				ok(yield* beat(dm, ada))
+				expect(ringsTo(objects, abe)).toBe(0)
+			}),
+		))
 })
 
 describe("voice call presence", () => {

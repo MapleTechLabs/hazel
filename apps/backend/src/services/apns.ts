@@ -35,14 +35,27 @@ export const PROVIDER_TOKEN_TTL_MS = 50 * 60 * 1000
  * as read) under this identifier (`apps/ios/Shared/PushNotifications.swift`).
  */
 export const APNS_MESSAGE_CATEGORY = "MESSAGE"
-export type ApnsCategory = typeof APNS_MESSAGE_CATEGORY
+
+/**
+ * The category of a push that rings for a DM call (`worker/objects/user/call-ring.ts`): the app
+ * plays its ringtone (`APNS_RING_SOUND`) and shows it over Focus as time-sensitive.
+ */
+export const APNS_CALL_CATEGORY = "CALL"
+export type ApnsCategory = typeof APNS_MESSAGE_CATEGORY | typeof APNS_CALL_CATEGORY
+
+/** The ringtone the iOS app bundles (`apps/ios/Hazel/Sounds/ring.caf`); a missing file plays the default. */
+export const APNS_RING_SOUND = "ring.caf"
 
 /** The JSON body APNs delivers to the app. */
 export interface ApnsPayload {
 	readonly aps: {
 		readonly alert: { readonly title: string; readonly body: string }
-		readonly sound: "default"
-		readonly badge: number
+		/** `default`, or a sound file the app bundles (`APNS_RING_SOUND`). */
+		readonly sound: "default" | typeof APNS_RING_SOUND
+		/** Absent leaves the app's badge as it is (a call is not unread). */
+		readonly badge?: number
+		/** A call shows through Focus; other pushes are `active`, the default. */
+		readonly "interruption-level"?: "time-sensitive"
 		readonly "thread-id": string
 		/** Set when the app's notification service changes the push before it shows (the sender). */
 		readonly "mutable-content"?: 1
@@ -52,7 +65,10 @@ export interface ApnsPayload {
 	readonly hazel: {
 		readonly path?: string
 		readonly channelId: string
-		readonly notificationId: string
+		/** The notification the push is about; absent for a call, which has none. */
+		readonly notificationId?: string
+		/** What the push is: absent is a notification, `call` a DM call ringing. */
+		readonly kind?: "call"
 		/** The message the push is about, and its organization: what the push's actions act on. */
 		readonly messageId?: string
 		readonly organizationId?: string
