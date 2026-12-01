@@ -92,9 +92,14 @@ final class CallCenter: NSObject {
     /// call CallKit holds ends first. False: the user already hung up this answered ring in the
     /// system's call screen, so the join it started must not go on.
     func start(channelId: String, name: String, micOff: Bool) -> Bool {
+        // Used up only by its own channel's join, or once that join can no longer come.
         if let hung = hungUpAnswer {
-            hungUpAnswer = nil
-            if hung.channelId == channelId, Date().timeIntervalSince(hung.at) < Self.answerSeconds { return false }
+            if Date().timeIntervalSince(hung.at) >= Self.answerSeconds {
+                hungUpAnswer = nil
+            } else if hung.channelId == channelId {
+                hungUpAnswer = nil
+                return false
+            }
         }
         guard Self.isAvailable else { return true }
         if var call, call.awaitsSession, call.channelId == channelId {
