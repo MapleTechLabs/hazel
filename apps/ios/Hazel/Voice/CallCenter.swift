@@ -300,6 +300,7 @@ extension CallCenter: @preconcurrency CXProviderDelegate {
         ringing = nil
         call = Call(id: ring.id, channelId: ring.channelId, name: ring.name, isOutgoing: false, awaitsSession: true)
         micOff = false
+        pendingEchoes = []
         CallAudio.owner = .callKit
         do { try CallAudio.configure() } catch {
             CallCenter.log.error("[callkit] session not configured: \(error.localizedDescription, privacy: .public)")
