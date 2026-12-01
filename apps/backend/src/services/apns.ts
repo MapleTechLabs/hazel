@@ -79,16 +79,48 @@ export interface ApnsPayload {
 	}
 }
 
+/**
+ * The body of a VoIP (PushKit) push: a DM call ringing CallKit's incoming-call screen, or that ring
+ * cancelled. `aps` is empty: the app reports the call itself (`worker/objects/user/call-ring.ts`).
+ * `startedAt` (epoch ms) matches a cancel to its ring.
+ */
+export interface ApnsVoipPayload {
+	readonly aps: Record<string, never>
+	readonly hazel:
+		| {
+				readonly kind: "call"
+				readonly channelId: string
+				readonly startedAt: number
+				/** Who the phone shows as calling. */
+				readonly title: string
+				readonly body: string
+				readonly path?: string
+				readonly conversation?: string
+				readonly sender?: { readonly id: string; readonly name: string; readonly avatarUrl?: string }
+		  }
+		| {
+				readonly kind: "callEnded"
+				readonly channelId: string
+				readonly startedAt: number
+				readonly reason: "ended" | "answered"
+		  }
+}
+
+/** `alert`: a notification shown by iOS. `voip`: a PushKit push to the app's VoIP token, for CallKit. */
+export type ApnsPushType = "alert" | "voip"
+
 export interface ApnsNotification {
 	readonly environment: ApnsEnvironment
 	readonly token: string
-	/** The app's bundle id. */
+	/** Absent is `alert`. A `voip` push goes to the VoIP token, topic `<bundleId>.voip`. */
+	readonly pushType?: ApnsPushType
+	/** The app's bundle id (`<bundleId>.voip` for a VoIP push). */
 	readonly topic: string
 	/** Epoch seconds after which APNs stops trying. */
 	readonly expiration: number
 	/** Copies with one collapse id show as one on the phone (a retried send). */
 	readonly collapseId: string
-	readonly payload: ApnsPayload
+	readonly payload: ApnsPayload | ApnsVoipPayload
 }
 
 /** APNs's answer: the status and, on a failure, its `reason`. */
@@ -240,6 +272,7 @@ export class ApnsClient extends Context.Service<ApnsClient, ApnsSender>()("@haze
 				// The peer by name (the service map's edge); the URL, which holds the token, is never recorded.
 				yield* Effect.annotateCurrentSpan({
 					"apns.environment": notification.environment,
+					"apns.push_type": notification.pushType ?? "alert",
 					"peer.service": "apns",
 					"server.address": new URL(APNS_HOSTS[notification.environment]).host,
 				})
@@ -250,7 +283,7 @@ export class ApnsClient extends Context.Service<ApnsClient, ApnsSender>()("@haze
 					HttpClientRequest.setHeaders({
 						authorization: `bearer ${token}`,
 						"apns-topic": notification.topic,
-						"apns-push-type": "alert",
+						"apns-push-type": notification.pushType ?? "alert",
 						"apns-priority": "10",
 						"apns-expiration": String(notification.expiration),
 						"apns-collapse-id": notification.collapseId,

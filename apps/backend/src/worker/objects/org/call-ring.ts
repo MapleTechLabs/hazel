@@ -6,13 +6,17 @@
  * `../user/call-ring.ts`). Open clients ring from the synced `voice_participants` themselves
  * (`apps/web/src/voice/IncomingCall.ts`).
  *
+ * A phone rung through CallKit keeps ringing until told otherwise, so while the call still rings
+ * (`DM_CALL_RING_MS` from its start) the org also stops rings (`user.endCallRing`): everyone's when
+ * the call ends with nobody left, and a member's own when they join it (answered on some device).
+ *
  * Only direct messages ring (`single` and `direct`): a channel's call is joined, not answered.
  */
 import { Database, SQLite, schema } from "@hazel/db"
 import { type ChannelId, OrganizationId, type UserId } from "@hazel/schema"
 import { Clock, Effect, Option } from "effect"
 import { enqueueEffect } from "../effects/registry"
-import { CallRingUserEffects } from "../user/call-ring"
+import { CallRingUserEffects, isRinging } from "../user/call-ring"
 import type { VoiceParticipantWire } from "../voice-wire"
 import { displayNameOf, pushAvatarUrl, pushConversation, pushPath, pushTitle } from "./push-content"
 
@@ -29,11 +33,49 @@ export const startsCall = (before: number, after: ReadonlyArray<VoiceParticipant
 const isMutedAt = (member: { isMuted: boolean; mutedUntil: Date | null }, nowMs: number) =>
 	member.isMuted || (member.mutedUntil !== null && member.mutedUntil.getTime() > nowMs)
 
-/** Ring `channelId`'s other members if it is a DM whose call `caller` just started. */
-export const ringDmCall = Effect.fn("OrgObject.ringDmCall")(function* (
-	channelId: ChannelId,
-	caller: VoiceParticipantWire,
-) {
+/** How a change to a call's participants stops its ring, if it does. */
+export type CallRingEnd =
+	| { readonly _tag: "None" }
+	/** Nobody is left; `inCall` were in it until now (they answered: their ring already stopped). */
+	| {
+			readonly _tag: "Ended"
+			readonly callerId: UserId
+			readonly startedAt: number
+			readonly inCall: ReadonlyArray<UserId>
+	  }
+	/** `answerers` just joined the call: their own ring stops. */
+	| {
+			readonly _tag: "Answered"
+			readonly callerId: UserId
+			readonly startedAt: number
+			readonly answerers: ReadonlyArray<UserId>
+	  }
+
+/**
+ * Whether `before` to `after` stops a still-ringing call's ring, at `nowMs`. The call started when
+ * its first participant (the caller) joined: the `startedAt` its ring carried. Pure.
+ */
+export const callRingEndOf = (
+	before: ReadonlyArray<VoiceParticipantWire>,
+	after: ReadonlyArray<VoiceParticipantWire>,
+	nowMs: number,
+): CallRingEnd => {
+	const caller = before.reduce<VoiceParticipantWire | undefined>(
+		(first, row) => (first === undefined || row.joinedAt < first.joinedAt ? row : first),
+		undefined,
+	)
+	if (caller === undefined || !isRinging(caller.joinedAt, nowMs)) return { _tag: "None" }
+	const call = { callerId: caller.userId, startedAt: caller.joinedAt }
+	if (after.length === 0) return { _tag: "Ended", ...call, inCall: before.map((row) => row.userId) }
+	const was = new Set(before.map((row) => row.userId))
+	const answerers = after
+		.map((row) => row.userId)
+		.filter((userId) => !was.has(userId) && userId !== caller.userId)
+	return answerers.length === 0 ? { _tag: "None" } : { _tag: "Answered", ...call, answerers }
+}
+
+/** `channelId` if it is a DM, and the members its call by `callerId` rings (`ringDmCall`). */
+const rungMembers = Effect.fn("OrgObject.rungMembers")(function* (channelId: ChannelId, callerId: UserId) {
 	const db = yield* Database.Database
 	const channel = yield* db.first(
 		SQLite.from(schema.channelsTable)
@@ -41,19 +83,32 @@ export const ringDmCall = Effect.fn("OrgObject.ringDmCall")(function* (
 			.where(($) => [$.id.eq(channelId), $.deletedAt.isNull()])
 			.limit(1),
 	)
-	if (Option.isNone(channel) || !isDm(channel.value.type)) return
+	if (Option.isNone(channel) || !isDm(channel.value.type)) return Option.none()
 	const nowMs = yield* Clock.currentTimeMillis
 	const members = yield* db.run(
 		SQLite.from(schema.channelMembersTable)
 			.select("userId", "isMuted", "mutedUntil")
 			.where(($) => [$.channelId.eq(channelId), $.deletedAt.isNull()]),
 	)
-	const rung = members
-		.filter((member) => member.userId !== caller.userId && !isMutedAt(member, nowMs))
+	const rung: ReadonlyArray<UserId> = members
+		.filter((member) => member.userId !== callerId && !isMutedAt(member, nowMs))
 		.slice(0, MAX_RUNG_MEMBERS)
+		.map((member) => member.userId)
+	return Option.some({ channel: channel.value, rung })
+})
+
+/** Ring `channelId`'s other members if it is a DM whose call `caller` just started. */
+export const ringDmCall = Effect.fn("OrgObject.ringDmCall")(function* (
+	channelId: ChannelId,
+	caller: VoiceParticipantWire,
+) {
+	const db = yield* Database.Database
+	const dm = yield* rungMembers(channelId, caller.userId)
+	if (Option.isNone(dm)) return
+	const { channel, rung } = dm.value
 	yield* Effect.annotateCurrentSpan({ "channel.id": channelId, "call.rung": rung.length })
 	if (rung.length === 0) return
-	const organizationId = OrganizationId.make(channel.value.organizationId)
+	const organizationId = OrganizationId.make(channel.organizationId)
 	const user = yield* db.first(
 		SQLite.from(schema.usersTable)
 			.select("firstName", "lastName", "avatarUrl")
@@ -71,10 +126,10 @@ export const ringDmCall = Effect.fn("OrgObject.ringDmCall")(function* (
 		onNone: () => undefined,
 		onSome: (row) => pushPath(row.slug, channelId),
 	})
-	const conversation = pushConversation(channel.value, undefined)
+	const conversation = pushConversation(channel, undefined)
 	yield* Effect.forEach(
 		rung,
-		({ userId }: { userId: UserId }) =>
+		(userId) =>
 			enqueueEffect(
 				CallRingUserEffects.ringCall,
 				{ kind: "user", id: userId },
@@ -83,7 +138,7 @@ export const ringDmCall = Effect.fn("OrgObject.ringDmCall")(function* (
 					channelId,
 					callerId: caller.userId,
 					startedAt: caller.joinedAt,
-					title: pushTitle(name, channel.value, undefined),
+					title: pushTitle(name, channel, undefined),
 					body: conversation === undefined ? "Incoming call" : `Incoming call in ${conversation}`,
 					path,
 					sender: {
@@ -95,6 +150,42 @@ export const ringDmCall = Effect.fn("OrgObject.ringDmCall")(function* (
 				},
 				// One ring per member per call, however often the list is resent.
 				{ id: `call-ring:${channelId}:${caller.joinedAt}:${userId}` },
+			),
+		{ discard: true },
+	)
+})
+
+/**
+ * Stop the ring of `channelId`'s call, if it is a DM: every rung member's when the call ended (but
+ * those who were in it), the answerers' own when they joined. One stop per member per call: an
+ * answerer who leaves before the call ends is not stopped again.
+ */
+export const endDmCallRing = Effect.fn("OrgObject.endDmCallRing")(function* (
+	channelId: ChannelId,
+	end: CallRingEnd,
+) {
+	if (end._tag === "None") return
+	const dm = yield* rungMembers(channelId, end.callerId)
+	if (Option.isNone(dm)) return
+	const reason = end._tag === "Ended" ? "ended" : "answered"
+	const stopped =
+		end._tag === "Ended"
+			? dm.value.rung.filter((userId) => !end.inCall.includes(userId))
+			: dm.value.rung.filter((userId) => end.answerers.includes(userId))
+	yield* Effect.annotateCurrentSpan({
+		"channel.id": channelId,
+		"call.end_reason": reason,
+		"call.stopped": stopped.length,
+	})
+	const organizationId = OrganizationId.make(dm.value.channel.organizationId)
+	yield* Effect.forEach(
+		stopped,
+		(userId) =>
+			enqueueEffect(
+				CallRingUserEffects.endCallRing,
+				{ kind: "user", id: userId },
+				{ organizationId, channelId, startedAt: end.startedAt, reason },
+				{ id: `call-ring-end:${channelId}:${end.startedAt}:${userId}` },
 			),
 		{ discard: true },
 	)

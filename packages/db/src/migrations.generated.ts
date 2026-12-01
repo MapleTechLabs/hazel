@@ -544,6 +544,10 @@ export const generatedMigrations: Record<StoreName, ReadonlyArray<StoreMigration
 				'CREATE TABLE IF NOT EXISTS "user_presence_settings" (\n\t"userId" text PRIMARY KEY NOT NULL,\n\t"status" text NOT NULL DEFAULT \'online\',\n\t"statusExpiresAt" text,\n\t"updatedAt" text NOT NULL DEFAULT (strftime(\'%Y-%m-%d %H:%M:%f\', \'now\'))\n)',
 			],
 		},
+		{
+			id: "0005_push_device_voip_token",
+			statements: ['ALTER TABLE "push_devices" ADD COLUMN "voipToken" text'],
+		},
 	],
 	customers: [
 		{

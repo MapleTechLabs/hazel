@@ -5,17 +5,17 @@
  *
  * - `org.setVoiceParticipants`: one of this org's channels sends its call's whole list; the copy
  *   takes it, changing only the rows that differ so an unchanged participant is not sent again.
- * - A direct message's call that goes from nobody to someone rings its other members' phones
- *   (`./call-ring.ts`).
+ * - A direct message's call that goes from nobody to someone rings its other members' phones; one
+ *   that ends, or that a member joins, while it still rings stops those rings (`./call-ring.ts`).
  * - Connect: a host channel's call is also its guest mounts' (their readers join the same room), so
  *   the host org passes the list to each guest org (`org.setConnectVoiceParticipants`), stored there
  *   under the guest's mounted channel. A guest that mounts mid-call sees it from the next change.
  */
 import { Database, SQLite, schema } from "@hazel/db"
 import { ChannelId, type UserId } from "@hazel/schema"
-import { Effect, Option } from "effect"
+import { Clock, Effect, Option } from "effect"
 import { byIdBatch } from "../../../lib/sql-limits"
-import { ringDmCall, startsCall } from "./call-ring"
+import { callRingEndOf, endDmCallRing, ringDmCall, startsCall } from "./call-ring"
 import { CurrentEffectSender, enqueueEffect, type EffectSender } from "../effects/registry"
 import { orgTarget } from "../kinds"
 import {
@@ -25,7 +25,7 @@ import {
 	type VoiceParticipantWire,
 } from "../voice-wire"
 
-/** Make `channelId`'s rows `participants`, writing only what differs; returns how many there were. */
+/** Make `channelId`'s rows `participants`, writing only what differs; returns who was in it. */
 const replaceParticipants = Effect.fn("OrgObject.replaceVoiceParticipants")(function* (
 	channelId: ChannelId,
 	participants: ReadonlyArray<VoiceParticipantWire>,
@@ -64,7 +64,10 @@ const replaceParticipants = Effect.fn("OrgObject.replaceVoiceParticipants")(func
 		"voice.removed": gone.length,
 		"voice.written": changed.length,
 	})
-	return current.length
+	return current.map((row): VoiceParticipantWire => ({
+		userId: row.userId,
+		joinedAt: row.joinedAt.getTime(),
+	}))
 })
 
 /** Host: pass a host channel's list to each guest org, under its mount. */
@@ -112,9 +115,14 @@ export const setVoiceParticipants = Effect.fn("OrgObject.setVoiceParticipants")(
 	const channelId = ChannelId.make(sender.value.id)
 	const before = yield* replaceParticipants(channelId, payload.participants)
 	yield* forwardToGuests(channelId, payload.participants)
-	// A DM's call that just started rings its other members (`./call-ring.ts`).
+	// A DM's call that just started rings its other members; one that ended or was answered while
+	// ringing stops those rings (`./call-ring.ts`).
 	const [caller] = payload.participants
-	if (caller !== undefined && startsCall(before, payload.participants)) yield* ringDmCall(channelId, caller)
+	if (caller !== undefined && startsCall(before.length, payload.participants)) {
+		return yield* ringDmCall(channelId, caller)
+	}
+	const end = callRingEndOf(before, payload.participants, yield* Clock.currentTimeMillis)
+	if (end._tag !== "None") yield* endDmCallRing(channelId, end)
 })
 
 /**

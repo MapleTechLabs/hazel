@@ -16,6 +16,12 @@ export const pushDevicesTable = SQLite.table("push_devices", {
 		environment: pushEnvironmentEnum,
 		/** The app's bundle identifier: the APNs topic. */
 		bundleId: varchar(255),
+		/**
+		 * The phone's PushKit (VoIP) token, hex, when the app registered one: a DM call rings it with
+		 * a VoIP push (CallKit's incoming-call screen) in place of an alert. Rides on the alert
+		 * token's row, which stays the device's key and ownership.
+		 */
+		voipToken: SQLite.nullable(SQLite.text),
 		createdAt: SQLite.column(timestamptz, { defaultExpr: SQLite.timestampNow }),
 		updatedAt: SQLite.column(timestamptz, { defaultExpr: SQLite.timestampNow }),
 	},

@@ -148,20 +148,31 @@ export const apnsOutcome = ({ status, reason }: ApnsResult): ApnsOutcome => {
 /** A user's devices past this many: the least recently registered go. */
 export const MAX_PUSH_DEVICES = 10
 
-/** Register (or refresh) a device; returns its `updatedAt`. */
+/**
+ * Register (or refresh) a device; returns its `updatedAt`. Its VoIP token is replaced too: absent
+ * clears it (an app without PushKit rings with an alert again).
+ */
 export const registerDevice = Effect.fn("UserObject.registerDevice")(function* (device: {
 	readonly token: string
 	readonly environment: schema.PushDevice["environment"]
 	readonly bundleId: string
+	readonly voipToken?: string | undefined
 }) {
 	const db = yield* Database.Database
 	const updatedAt = new Date(yield* Clock.currentTimeMillis)
+	const voipToken = device.voipToken ?? null
 	yield* db.run(
 		SQLite.insertInto(schema.pushDevicesTable)
-			.values({ ...device, updatedAt })
+			.values({
+				token: device.token,
+				environment: device.environment,
+				bundleId: device.bundleId,
+				voipToken,
+				updatedAt,
+			})
 			.onConflictDoUpdate({
 				target: ["token"],
-				set: { environment: device.environment, bundleId: device.bundleId, updatedAt },
+				set: { environment: device.environment, bundleId: device.bundleId, voipToken, updatedAt },
 			}),
 	)
 	yield* db.run(
@@ -186,6 +197,19 @@ export const unregisterDevice = (token: string, registeredBy?: Date) =>
 				$.token.eq(token),
 				...(registeredBy === undefined ? [] : [$.updatedAt.lte(registeredBy)]),
 			]),
+		),
+	)
+
+/**
+ * Forget a device's VoIP token APNs called dead, keeping its alert token; only if the device was
+ * not registered again after `registeredBy` (a fresh token may have come in meanwhile).
+ */
+export const clearVoipToken = (token: string, registeredBy: Date) =>
+	Effect.flatMap(Database.Database, (db) =>
+		db.run(
+			SQLite.update(schema.pushDevicesTable)
+				.set({ voipToken: null })
+				.where(($) => [$.token.eq(token), $.updatedAt.lte(registeredBy)]),
 		),
 	)
 
@@ -257,7 +281,7 @@ export const pushableDevice = Effect.fn("UserObject.pushableDevice")(function* (
 	const apns = yield* ApnsClient
 	const device = yield* db.first(
 		SQLite.from(schema.pushDevicesTable)
-			.select("environment", "bundleId", "updatedAt")
+			.select("environment", "bundleId", "voipToken", "updatedAt")
 			.where(($) => [$.token.eq(token)])
 			.limit(1),
 	)
