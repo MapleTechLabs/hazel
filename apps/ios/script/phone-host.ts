@@ -31,7 +31,7 @@ import { avatarCropperLayer, emojiFilesLayer, imageUploadsLayer } from "./photos
 import { appShell } from "./shell"
 import { notificationPreviewsLayer, soundSettingsNow, soundStore } from "./sounds"
 import { themeStore } from "./theme"
-import { makePhoneVoice, systemCallName } from "./voice"
+import { makePhoneVoice } from "./voice"
 
 /** The one navigation queue: the shell follows it, the host's paths (push, deep link) join it. */
 export const navigation = Effect.runSync(makePhoneNavigation)
@@ -169,14 +169,12 @@ export const makePhoneHost = (context: PhoneContext, signOut: Effect.Effect<void
 					const sounds = soundSettingsNow()
 					return sounds.enabled ? sounds.volume : 0
 				},
-				systemName: (channelId, name) => {
+				channelOf: (channelId) => {
 					const { channelCollection, organizationCollection } = data.collections
 					const channel = channelCollection.state.get(channelId)
-					const organization =
-						channel === undefined
-							? undefined
-							: organizationCollection.state.get(channel.organizationId)
-					return systemCallName(name, channel, organization?.name)
+					if (channel === undefined) return undefined
+					const organization = organizationCollection.state.get(channel.organizationId)
+					return { type: channel.type, name: channel.name, organizationName: organization?.name }
 				},
 			}),
 		]).pipe(

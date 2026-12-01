@@ -6,7 +6,16 @@ import type { ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import { Effect, Fiber, Stream } from "effect"
 import { afterAll, describe, expect, it } from "vitest"
 import type { AppShell, ShellVoice } from "./shell"
-import { arrivals, endedToast, glanceOf, hostCancel, hostJoin, makePhoneVoice, systemCallName } from "./voice"
+import {
+	arrivals,
+	endedToast,
+	glanceOf,
+	hostCancel,
+	hostJoin,
+	appCallName,
+	makePhoneVoice,
+	systemCallName,
+} from "./voice"
 
 const channelId = ChannelId.make("00000005-0000-4000-8000-000000000001")
 
@@ -276,13 +285,22 @@ describe("voice helpers", () => {
 	})
 })
 
-describe("systemCallName", () => {
-	it("names a channel with its # and workspace, and a DM by itself", () => {
-		expect(systemCallName("general", { type: "public" }, "Acme")).toBe("#general · Acme")
-		expect(systemCallName("ops", { type: "private" }, undefined)).toBe("#ops")
-		expect(systemCallName("Ada Lovelace", { type: "direct" }, "Acme")).toBe("Ada Lovelace")
-		expect(systemCallName("Call", undefined, undefined)).toBe("Call")
-		// Recents hands the system name back.
-		expect(systemCallName("#general · Acme", { type: "public" }, "Acme")).toBe("#general · Acme")
+describe("call names", () => {
+	const general = { type: "public", name: "general", organizationName: "Acme" }
+	it("names a channel with its # and workspace outside the app, and a DM by itself", () => {
+		expect(systemCallName("general", general)).toBe("#general · Acme")
+		expect(systemCallName("ops", { type: "private", name: "ops", organizationName: undefined })).toBe(
+			"#ops",
+		)
+		expect(systemCallName("Ada Lovelace", { type: "direct", name: "", organizationName: "Acme" })).toBe(
+			"Ada Lovelace",
+		)
+		expect(systemCallName("Call", undefined)).toBe("Call")
+	})
+	it("names a call tapped in Recents from its channel, not from the name handed back", () => {
+		expect(appCallName("#general · Acme", general)).toBe("general")
+		expect(appCallName("Call", general)).toBe("general")
+		expect(systemCallName("Call", general)).toBe("#general · Acme")
+		expect(appCallName("Ada Lovelace", undefined)).toBe("Ada Lovelace")
 	})
 })
