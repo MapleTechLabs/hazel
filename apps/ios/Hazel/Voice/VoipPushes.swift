@@ -24,7 +24,9 @@ final class VoipPushes: NSObject {
     private(set) var token: String?
 
     func start() {
-        guard registry == nil else { return }
+        // Without CallKit (China mainland) a VoIP push could only be reported and ended: no token, so
+        // the API rings this phone with its regular push instead.
+        guard registry == nil, CallCenter.isAvailable else { return }
         let registry = PKPushRegistry(queue: .main)
         registry.delegate = self
         registry.desiredPushTypes = [.voIP]
