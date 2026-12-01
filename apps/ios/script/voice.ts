@@ -224,7 +224,9 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 			if (Option.isNone(decoded)) return console.warn("[voice] snapshot not read", json)
 			const snapshot = decoded.value
 			const peers = snapshot.peers.map((peer) => ({ ...peer, avatarUrl: peer.avatarUrl ?? null }))
-			const call = current
+			// The channel synced after the join (a cold start's Recents tap): its own name now.
+			const named = appCallName(current.name, deps.channelOf?.(current.channelId))
+			const call = named === current.name ? current : { ...current, name: named }
 			if (snapshot.ask !== undefined && snapshot.ask !== null) {
 				return Effect.runSync(control(CallAction.Mute({ muted: snapshot.ask === "mute" })))
 			}
@@ -297,11 +299,15 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 					Effect.flatMap((credentials) =>
 						Effect.sync(() => {
 							if (mine !== session) return
+							// Read again now: a Recents tap on a cold start asks before the channel syncs.
+							const channel = deps.channelOf?.(channelId)
+							const named = appCallName(name, channel)
+							if (current !== null && current.name !== named) set({ ...current, name: named })
 							voice.connect(
 								credentials.url,
 								credentials.token,
 								channelId,
-								systemCallName(name, deps.channelOf?.(channelId)),
+								systemCallName(named, channel),
 								isMuted,
 								isDeafened,
 								(json) => received(mine, json),

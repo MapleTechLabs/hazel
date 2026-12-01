@@ -118,6 +118,33 @@ describe("phone voice", () => {
 		}).pipe(Effect.provideService(HazelRpc, rpc), Effect.scoped, Effect.runPromise)
 	})
 
+	it("names a Recents join from its channel once it syncs, even after the join", async () => {
+		let synced = false
+		const states: Array<PhoneCallState | null> = []
+		await Effect.gen(function* () {
+			const phone = yield* makePhoneVoice({
+				intend: () => {},
+				cueVolume: () => 0,
+				channelOf: () =>
+					synced ? { type: "public", name: "general", organizationName: "Acme" } : undefined,
+			})
+			const control = yield* Effect.provide(Effect.service(PhoneCall), phone.layer)
+			const reader = yield* Stream.runForEach(control.call, (call) =>
+				Effect.sync(() => states.push(call)),
+			).pipe(Effect.forkChild)
+			// A cold start: Recents hands back the system name before the channel has synced.
+			yield* phone.join(channelId, "#general · Acme")
+			yield* Effect.sleep("10 millis")
+			expect(states.at(-1)?.name).toBe("#general · Acme")
+			synced = true
+			listener?.(snapshot("connected", [peer("ada", true)]))
+			yield* Effect.sleep("10 millis")
+			expect(states.at(-1)?.name).toBe("general")
+			yield* control.control(CallAction.Leave())
+			yield* Fiber.interrupt(reader)
+		}).pipe(Effect.provideService(HazelRpc, rpc), Effect.scoped, Effect.runPromise)
+	})
+
 	it("tells the user when the call drops under them", async () => {
 		intents.length = 0
 		await Effect.gen(function* () {
