@@ -7,7 +7,6 @@ import type { ChannelId, UserId } from "@hazel/schema"
 import { Effect, Layer } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { CurrentObject } from "../lib/current-object.ts"
-import { ViewerGrantWaitMs } from "../services/channel-viewers.ts"
 import { TEST_ORG_ID } from "./policy-test-helpers.ts"
 
 export const CHANNEL_ID = "00000000-0000-4000-8000-000000000901" as ChannelId
@@ -30,12 +29,9 @@ export const channelObjectLayer = <A, E, R>(
 			for (const statement of statements) yield* statement(sql)
 		}).pipe(Effect.orDie),
 	).pipe(Layer.provideMerge(layerMemory))
-	return Layer.mergeAll(
-		policy,
-		Layer.succeed(CurrentObject, { kind: "channel", id: CHANNEL_ID }),
-		// A non-viewer is refused at once (no grant is on its way here).
-		Layer.succeed(ViewerGrantWaitMs, 0),
-	).pipe(Layer.provide(seeded))
+	return Layer.mergeAll(policy, Layer.succeed(CurrentObject, { kind: "channel", id: CHANNEL_ID })).pipe(
+		Layer.provide(seeded),
+	)
 }
 
 export const insertMessage =

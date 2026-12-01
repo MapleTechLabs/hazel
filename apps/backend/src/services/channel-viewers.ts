@@ -45,7 +45,10 @@ export class ChannelViewers extends Context.Service<ChannelViewers>()("@hazel/ba
 				)
 				.pipe(Effect.withSpan("ChannelViewers.viewerOf"))
 
-		/** `viewerOf`, waiting up to `ViewerGrantWaitMs` for a grant that is on its way. */
+		/**
+		 * `viewerOf`, waiting up to `ViewerGrantWaitMs` for a grant that is on its way. Never inside a
+		 * transaction: the grant it waits for is a write to this object.
+		 */
 		const awaitViewer = Effect.fn("ChannelViewers.awaitViewer")(function* (userId: UserId) {
 			let viewer = yield* viewerOf(userId)
 			const waitMs = yield* ViewerGrantWaitMs
@@ -103,7 +106,9 @@ export class ChannelViewers extends Context.Service<ChannelViewers>()("@hazel/ba
 				})
 			}
 			const actor = yield* CurrentUser.Context
-			const viewer = yield* awaitViewer(actor.id)
+			// No grant wait here: a handler may hold a write transaction, which the grant needs. The
+			// object waits for a granted reader before dispatching (`awaitGrantedReader`).
+			const viewer = yield* viewerOf(actor.id)
 			if (Option.isNone(viewer)) {
 				return yield* new PermissionError({
 					message: "You don't have access to this channel",
