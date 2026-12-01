@@ -154,10 +154,7 @@ const waiting = (h: H, label: string) =>
 		.axis("horizontal")
 		.align("center")
 		.density("compact")
-		.children(
-			h.progress.style("spinner").label(label),
-			h.text.role("label").tone("muted").children(label),
-		)
+		.children(h.progress.style("inline"), h.text.role("label").tone("muted").children(label))
 
 /** Today's `UpdateStatusDisplay`: the update's state and what can be done next. */
 const updateStatus = (h: H, update: DesktopUpdate) =>

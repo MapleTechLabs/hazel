@@ -734,7 +734,7 @@ const reasoning = (h: H, model: Model, item: ItemRow) => {
 
 const stepIcon = (h: H, item: ItemRow) =>
 	item.status === "running"
-		? h.progress.style("spinner").label("Running")
+		? h.progress.style("inline").label("Running")
 		: h.icon.name(item.status === "failed" ? "warning" : "code")
 
 const step = (h: H, item: ItemRow) =>
@@ -902,7 +902,15 @@ const timeline = (h: H, model: Model) => {
 		// HAZEL-GAP(p4-pending-look): today the message on its way is drawn at 70% opacity.
 		pending === null ? null : userBubble(h, pending.messageId ?? "pending", pending.text),
 		showsWorkingIndicator(thread?.status ?? null, model.items, pending?.isSending === true)
-			? h.progress.key("working").style("spinner").label("Working…")
+			? h.stack
+					.key("working")
+					.axis("horizontal")
+					.align("center")
+					.density("compact")
+					.children(
+						h.progress.style("inline"),
+						h.text.role("label").tone("muted").children("Working…"),
+					)
 			: null,
 		thread?.status === "error"
 			? h.banner
