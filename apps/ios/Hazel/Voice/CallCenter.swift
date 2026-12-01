@@ -37,6 +37,9 @@ final class CallCenter: NSObject {
     /// The mic state CallKit was last told (muted or deafened here), so its echo of the app's own
     /// change is not taken for the user's press in the system's call screen.
     private var micOff = false
+    /// The mute values the app asked CallKit for whose echo has not come back: an echo is the app's
+    /// own change, anything else is the user's press in the system's call screen.
+    private var pendingEchoes: [Bool] = []
 
     override private init() {
         let configuration = CXProviderConfiguration()
@@ -58,18 +61,20 @@ final class CallCenter: NSObject {
         let id = UUID()
         call = Call(id: id, channelId: channelId, name: name)
         self.micOff = micOff
+        pendingEchoes = []
         CallAudio.owner = .callKit
         let action = CXStartCallAction(call: id, handle: CXHandle(type: .generic, value: channelId))
         action.contactIdentifier = name
         controller.request(CXTransaction(action: action)) { error in
-            Task { @MainActor in CallCenter.shared.started(id, micOff: micOff, error: error) }
+            Task { @MainActor in CallCenter.shared.started(id, error: error) }
         }
     }
 
-    private func started(_ id: UUID, micOff: Bool, error: (any Error)?) {
+    private func started(_ id: UUID, error: (any Error)?) {
         guard call?.id == id else { return }
         guard let error else {
-            if micOff { request(CXSetMutedCallAction(call: id, muted: true)) }
+            // The mic as it is now: it may have changed while the start was out.
+            if self.micOff { requestMute(id, true) }
             return
         }
         // Another app's call, or no CallKit here (the simulator): the call goes on in the app.
@@ -110,7 +115,17 @@ final class CallCenter: NSObject {
     func micChanged(off: Bool) {
         guard let call, off != micOff else { return }
         micOff = off
-        request(CXSetMutedCallAction(call: call.id, muted: off))
+        requestMute(call.id, off)
+    }
+
+    private func requestMute(_ id: UUID, _ muted: Bool) {
+        pendingEchoes.append(muted)
+        // Refused, no echo comes back for it.
+        request(CXSetMutedCallAction(call: id, muted: muted)) { CallCenter.shared.forgetEcho(muted) }
+    }
+
+    private func forgetEcho(_ muted: Bool) {
+        if let index = pendingEchoes.firstIndex(of: muted) { pendingEchoes.remove(at: index) }
     }
 
     private func request(_ action: CXCallAction, refused: (@MainActor @Sendable () -> Void)? = nil) {
@@ -163,9 +178,13 @@ extension CallCenter: @preconcurrency CXProviderDelegate {
     }
 
     func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
-        if call?.id == action.callUUID, action.isMuted != micOff {
-            micOff = action.isMuted
-            VoiceBridge.systemAsked(action.isMuted ? "mute" : "unmute")
+        if call?.id == action.callUUID {
+            if let index = pendingEchoes.firstIndex(of: action.isMuted) {
+                pendingEchoes.remove(at: index)
+            } else if action.isMuted != micOff {
+                micOff = action.isMuted
+                VoiceBridge.systemAsked(action.isMuted ? "mute" : "unmute")
+            }
         }
         action.fulfill()
     }
