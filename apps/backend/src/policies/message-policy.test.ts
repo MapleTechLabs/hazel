@@ -6,7 +6,7 @@ import type { ChannelId, MessageId, OrganizationId, UserId } from "@hazel/schema
 import { Effect, Layer, Option, Result } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import { CurrentObject } from "../lib/current-object.ts"
-import { ChannelViewers } from "../services/channel-viewers.ts"
+import { ChannelViewers, ViewerGrantWaitMs } from "../services/channel-viewers.ts"
 import { MessagePolicy } from "./message-policy.ts"
 import {
 	makeActor,
@@ -73,6 +73,8 @@ const makePolicyLayer = (
 			Layer.provide(ChannelViewers.layer),
 		),
 		Layer.succeed(CurrentObject, { kind: "channel", id: CHANNEL_ID }),
+		// A non-viewer is refused at once (no grant is on its way here).
+		Layer.succeed(ViewerGrantWaitMs, 0),
 	).pipe(Layer.provide(seeded))
 }
 

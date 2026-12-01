@@ -496,7 +496,7 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 													(userId) => addMember(created!.id, userId),
 													{ discard: true },
 												)
-												yield* syncChannelAccess(created!.id)
+												yield* syncChannelAccess(created!.id, { grant: true })
 												yield* enqueueEffect(
 													BotGatewayEffects.channelEvent,
 													{ kind: "bot-gateway" },

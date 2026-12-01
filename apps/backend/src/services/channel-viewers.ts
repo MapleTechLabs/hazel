@@ -12,13 +12,24 @@ import { Database, SQLite, schema } from "@hazel/db"
 import { CurrentUser } from "@hazel/domain"
 import { type ApiScope, CurrentBotScopes, PermissionError, scopesForRole } from "@hazel/domain/scopes"
 import { type ChannelId, ConnectConversationId, OrganizationId, type UserId } from "@hazel/schema"
-import { Context, Effect, Layer, Option } from "effect"
+import { Clock, Context, Effect, Layer, Option } from "effect"
 import { CurrentObject } from "../lib/current-object"
 
 /** `_object_meta` keys `channel.setViewers` writes (see `worker/objects/effects/channel-effects.ts`). */
 const META_ORG = "organizationId"
 const META_CONVERSATION = "conversationId"
 const META_MOUNTS = "mountChannelIds"
+
+/**
+ * How long a reader this channel does not know waits for a grant on its way before it is refused:
+ * the org answers a write that only adds access (a new channel, a member who just joined) before
+ * its `channel.grantViewers` lands here, a second or more when this object was idle. A reader who
+ * is not on the way is refused after it. Zero refuses at once (tests on a test clock).
+ */
+export const ViewerGrantWaitMs = Context.Reference<number>("@hazel/backend/ViewerGrantWaitMs", {
+	defaultValue: () => 5_000,
+})
+const GRANT_POLL_MS = 50
 
 export class ChannelViewers extends Context.Service<ChannelViewers>()("@hazel/backend/ChannelViewers", {
 	make: Effect.gen(function* () {
@@ -33,6 +44,20 @@ export class ChannelViewers extends Context.Service<ChannelViewers>()("@hazel/ba
 						.limit(1),
 				)
 				.pipe(Effect.withSpan("ChannelViewers.viewerOf"))
+
+		/** `viewerOf`, waiting up to `ViewerGrantWaitMs` for a grant that is on its way. */
+		const awaitViewer = Effect.fn("ChannelViewers.awaitViewer")(function* (userId: UserId) {
+			let viewer = yield* viewerOf(userId)
+			const waitMs = yield* ViewerGrantWaitMs
+			if (Option.isSome(viewer) || waitMs <= 0) return viewer
+			const deadline = (yield* Clock.currentTimeMillis) + waitMs
+			while (Option.isNone(viewer) && (yield* Clock.currentTimeMillis) < deadline) {
+				yield* Effect.sleep(GRANT_POLL_MS)
+				viewer = yield* viewerOf(userId)
+			}
+			yield* Effect.annotateCurrentSpan({ "channel.viewer_granted_late": Option.isSome(viewer) })
+			return viewer
+		})
 
 		const meta = (key: string) =>
 			db
@@ -78,7 +103,7 @@ export class ChannelViewers extends Context.Service<ChannelViewers>()("@hazel/ba
 				})
 			}
 			const actor = yield* CurrentUser.Context
-			const viewer = yield* viewerOf(actor.id)
+			const viewer = yield* awaitViewer(actor.id)
 			if (Option.isNone(viewer)) {
 				return yield* new PermissionError({
 					message: "You don't have access to this channel",
@@ -102,7 +127,7 @@ export class ChannelViewers extends Context.Service<ChannelViewers>()("@hazel/ba
 			),
 		)
 
-		return { viewerOf, require, serves, organizationId, conversationId } as const
+		return { viewerOf, awaitViewer, require, serves, organizationId, conversationId } as const
 	}),
 }) {
 	static readonly layer = Layer.effect(this, this.make)

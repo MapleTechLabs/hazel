@@ -33,6 +33,7 @@ import {
 	rpcFor,
 } from "../../rpc/dispatch"
 import type { ApnsClient } from "../../services/apns"
+import { ChannelViewers } from "../../services/channel-viewers"
 import type { BotGatewayTransport } from "../../services/bot-gateway-transport"
 import type { Directory } from "../../services/directory"
 import type { HtmlRenders } from "../../services/html-renders"
@@ -516,6 +517,16 @@ export const makeObjectRuntime = (options: ObjectRuntimeOptions) =>
 			}
 			yield* remember(objectId)
 			yield* prepare
+			// A reader the org just granted may arrive before the grant does (`channel.grantViewers`
+			// lands after the org answered): wait for it here, before the socket is admitted, rather
+			// than refuse. Only the first admission waits; revocations still close sockets at once.
+			if (kind === "channel") {
+				yield* run(
+					Effect.flatMap(ChannelViewers.make, (viewers) =>
+						viewers.awaitViewer(principal.value.userId),
+					),
+				).pipe(Effect.orDie)
+			}
 			return yield* run(synced.sync.upgradeSocket(request, principal.value)).pipe(
 				// A refused socket (closed with 4003/4004) must not mark the user online.
 				Effect.tap(({ result, socket }) =>

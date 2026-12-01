@@ -149,12 +149,23 @@ const nextViewersVersion = Effect.gen(function* () {
 })
 
 /**
+ * `grant`: this write only adds access to the channel (it created the channel, or a member gained
+ * it), so the delivery revokes nothing and need not land before the answer.
+ */
+export interface PublishAccessOptions {
+	readonly grant?: boolean
+}
+
+/**
  * Project the channel's current access: `setViewers` and its directory index row (outbox). The
  * object delivers `setViewers` right after the commit, before it answers, even while a drain is
  * running (`urgentKinds` in `../runtime.ts`), so a removed member loses access in the request.
+ * A grant (`options.grant`) is `grantViewers` instead, delivered just after the answer: it
+ * revokes nothing, and the channel's object may be new or idle (a second or more to start).
  */
 export const publishChannelAccess = Effect.fn("OrgObject.publishChannelAccess")(function* (
 	channelId: ChannelId,
+	options?: PublishAccessOptions,
 ) {
 	const computed = yield* channelViewersPayload(channelId)
 	if (Option.isNone(computed)) return
@@ -163,7 +174,8 @@ export const publishChannelAccess = Effect.fn("OrgObject.publishChannelAccess")(
 	// A guest mount's messages live in the host channel's object; its own object stays unused.
 	if (hostChannelId === null) {
 		const version = yield* nextViewersVersion
-		yield* enqueueEffect(ChannelEffects.setViewers, channelTarget(channelId), { ...payload, version })
+		const effect = options?.grant === true ? ChannelEffects.grantViewers : ChannelEffects.setViewers
+		yield* enqueueEffect(effect, channelTarget(channelId), { ...payload, version })
 	}
 	yield* enqueueEffect(
 		DirectoryEffects.upsertChannelIndex,
@@ -212,10 +224,13 @@ const publishGuestMount = Effect.fn("OrgObject.publishGuestMount")(function* (
 })
 
 /** Recompute the channel's `channel_access`, then project it. Inside the handler's transaction. */
-export const syncChannelAccess = Effect.fn("OrgObject.syncChannelAccess")(function* (channelId: ChannelId) {
+export const syncChannelAccess = Effect.fn("OrgObject.syncChannelAccess")(function* (
+	channelId: ChannelId,
+	options?: PublishAccessOptions,
+) {
 	const channelAccess = yield* ChannelAccessSyncService
 	yield* channelAccess.syncChannel(channelId)
-	yield* publishChannelAccess(channelId)
+	yield* publishChannelAccess(channelId, options)
 })
 
 /** The channel and its threads: a parent's access is its threads' too. */
@@ -283,8 +298,15 @@ export const syncMemberAccess = Effect.fn("OrgObject.syncMemberAccess")(function
 	const after = yield* accessOf(userId)
 	const changed = new Set<ChannelId>()
 	for (const id of before) if (!after.has(id) || options?.republish) changed.add(id)
-	for (const id of after) if (!before.has(id) || options?.republish) changed.add(id)
-	yield* Effect.forEach(changed, publishChannelAccess, { discard: true })
+	// Channels the user only gained: a grant, so the answer does not wait on their objects.
+	const granted = new Set<ChannelId>()
+	for (const id of after) {
+		if (before.has(id) && !options?.republish) continue
+		if (before.has(id)) changed.add(id)
+		else granted.add(id)
+	}
+	yield* Effect.forEach(changed, (id) => publishChannelAccess(id), { discard: true })
+	yield* Effect.forEach(granted, (id) => publishChannelAccess(id, { grant: true }), { discard: true })
 	if (options?.membership !== false) yield* publishMembership(userId, organizationId)
 	// Joined, left, or (`republish`) changed role: the customers object's members.
 	if (options?.membership !== false || options?.republish) yield* publishCustomerMembers(organizationId)
