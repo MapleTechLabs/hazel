@@ -80,6 +80,7 @@ final class CallCenter: NSObject {
         // Another app's call, or no CallKit here (the simulator): the call goes on in the app.
         Self.log.error("[callkit] start refused: \(error.localizedDescription, privacy: .public)")
         call = nil
+        pendingEchoes = []
         CallAudio.takeOver()
     }
 
@@ -95,6 +96,7 @@ final class CallCenter: NSObject {
     func endCall() {
         guard let call else { return }
         self.call = nil
+        pendingEchoes = []
         CallAudio.owner = .app
         let id = call.id
         request(CXEndCallAction(call: id)) {
@@ -107,6 +109,7 @@ final class CallCenter: NSObject {
     func dropped(reason: String) {
         guard let call else { return }
         self.call = nil
+        pendingEchoes = []
         CallAudio.owner = .app
         provider.reportCall(with: call.id, endedAt: nil, reason: reason == "failed" ? .failed : .remoteEnded)
     }
@@ -143,6 +146,7 @@ extension CallCenter: @preconcurrency CXProviderDelegate {
     func providerDidReset(_ provider: CXProvider) {
         guard call != nil else { return }
         call = nil
+        pendingEchoes = []
         CallAudio.owner = .app
         VoiceBridge.systemHungUp()
     }
@@ -171,6 +175,7 @@ extension CallCenter: @preconcurrency CXProviderDelegate {
         // call screen hanging up.
         if call?.id == action.callUUID {
             call = nil
+            pendingEchoes = []
             CallAudio.owner = .app
             VoiceBridge.systemHungUp()
         }
