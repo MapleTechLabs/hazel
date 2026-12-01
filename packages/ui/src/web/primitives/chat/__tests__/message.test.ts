@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 // Lane A5's message row: the parity pass's thread name, toolbar actions and run marks.
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { create } from "../../../primitives.ts"
+import { callClock, callLength, callNames } from "../message.ts"
 
 const drawn = async (row: unknown) => {
 	const message = create(document, "hz:message")
@@ -37,5 +38,87 @@ describe("hz:message on the web", () => {
 		expect(tools).toEqual(["react", "copy"])
 		// Runs carry `data-hz-run`, what `popover.anchorTo` finds (`leaf-anchor-key`).
 		expect(node.querySelector("[data-hz-part=mention]")?.getAttribute("data-hz-run")).toBe("1")
+	})
+
+	it("draws a live call's card in place of its text, counting its time, with Join", async () => {
+		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] })
+		try {
+			vi.setSystemTime(new Date("2026-12-01T12:00:00Z"))
+			const startedAt = Date.parse("2026-12-01T11:55:30Z")
+			const message = create(document, "hz:message")
+			if (message === undefined) throw new Error("hz:message has no renderer")
+			document.body.replaceChildren(message.outer)
+			const pressed: Array<string> = []
+			message.events = {
+				handlers: { pressCall: {} },
+				dispatch: (event: string) => {
+					pressed.push(event)
+					return true
+				},
+			}
+			message.set("row", {
+				author: "Ada Lovelace",
+				time: "11:55",
+				body: [[0, ["Call in progress"]]],
+				call: {
+					live: true,
+					startedAt,
+					people: [
+						{ name: "Ada Lovelace", initials: "AL" },
+						{ name: "Grace Hopper", initials: "GH" },
+						{ name: "Alan Turing", initials: "AT" },
+					],
+					button: "join",
+				},
+			} as never)
+			await vi.advanceTimersByTimeAsync(20)
+			const node = message.outer
+			const card = node.querySelector<HTMLElement>("[data-hz-part=call]")
+			expect(card?.dataset.live).toBe("")
+			expect(node.querySelector("[data-hz-part=text]")).toBeNull()
+			expect(card?.querySelector("[data-hz-part=callTitle]")?.textContent).toBe("Call in progress")
+			expect(card?.querySelector("[data-hz-part=callNames]")?.textContent).toBe(
+				"Ada Lovelace, Grace Hopper and 1 other",
+			)
+			const time = () => card?.querySelector("[data-hz-part=callTime]")?.textContent
+			expect(time()).toBe("4:30")
+			await vi.advanceTimersByTimeAsync(2000)
+			expect(time()).toBe("4:32")
+			card?.querySelector<HTMLButtonElement>("[data-hz-part=callButton]")?.click()
+			expect(pressed).toEqual(["pressCall"])
+		} finally {
+			vi.useRealTimers()
+		}
+	})
+
+	it("an ended call says how long it lasted and offers nothing", async () => {
+		const node = await drawn({
+			author: "Ada Lovelace",
+			time: "11:00",
+			body: [[0, ["Call ended · 23 min"]]],
+			call: {
+				live: false,
+				startedAt: 0,
+				endedAt: 23 * 60_000 + 10_000,
+				people: [{ name: "Ada Lovelace", initials: "AL" }],
+			},
+		})
+		const card = node.querySelector<HTMLElement>("[data-hz-part=call]")
+		expect(card?.dataset.live).toBeUndefined()
+		expect(card?.querySelector("[data-hz-part=callTitle]")?.textContent).toBe("Call ended")
+		expect(card?.querySelector("[data-hz-part=callTime]")?.textContent).toBe("23 min")
+		expect(card?.querySelector("[data-hz-part=callButton]")).toBeNull()
+	})
+
+	it("words a call's time and people", () => {
+		expect(callClock(65_000)).toBe("1:05")
+		expect(callClock(3_725_000)).toBe("1:02:05")
+		expect(callLength(30_000)).toBe("Under a minute")
+		expect(callLength(65 * 60_000)).toBe("1 h 5 min")
+		expect(callLength(120 * 60_000)).toBe("2 h")
+		expect(callNames([{ name: "Ada" }, { name: "Grace" }])).toBe("Ada and Grace")
+		expect(callNames([{ name: "A" }, { name: "B" }, { name: "C" }, { name: "D" }])).toBe(
+			"A, B and 2 others",
+		)
 	})
 })

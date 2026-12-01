@@ -140,6 +140,7 @@ const modelOf = (count: number): MessageListModel => {
 			starterAnswered: false,
 			starterReactions: [],
 			starterAttachments: [],
+			ownCall: { _tag: "Unknown" },
 		},
 		me,
 	)

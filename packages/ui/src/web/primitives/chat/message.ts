@@ -3,8 +3,11 @@
  * `chat/message/row.ts`. A leaf: the row is one structured prop, redrawn as a whole when it changes;
  * the states are flags (`data-<flag>`), and the hover toolbar is part of the row. A right click opens
  * a menu at the pointer from the row's own `quick` and `actions` (today's context menu).
+ *
+ * A voice call's row (`row.call`) draws its card after the text: a call that goes on counts its time
+ * each second from `startedAt`, here, so the row's data does not change with the clock.
  */
-import type { MenuGroups, MessageRow } from "../../../vocabulary/content.ts"
+import type { CallSummary, MenuGroups, MessageRow } from "../../../vocabulary/content.ts"
 import type { IconName, MessageAction } from "../../../vocabulary/options.ts"
 import { ditherInitial } from "../../dither-seed.ts"
 import { mark } from "../../motion.ts"
@@ -122,6 +125,35 @@ const isEmojiOnly = (body: MessageRow["body"]) => {
 	return text !== "" && EMOJI_ONLY.test(text)
 }
 
+/** A live call's running time: `4:05`, `1:02:33`. */
+export const callClock = (ms: number) => {
+	const total = Math.max(0, Math.floor(ms / 1000))
+	const hours = Math.floor(total / 3600)
+	const minutes = Math.floor((total % 3600) / 60)
+	const seconds = String(total % 60).padStart(2, "0")
+	return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}` : `${minutes}:${seconds}`
+}
+
+/** An ended call's length in words: `Under a minute`, `23 min`, `1 h 5 min`. */
+export const callLength = (ms: number) => {
+	const minutes = Math.floor(Math.max(0, ms) / 60_000)
+	if (minutes < 1) return "Under a minute"
+	const hours = Math.floor(minutes / 60)
+	const rest = minutes % 60
+	return hours === 0 ? `${minutes} min` : rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
+}
+
+/** Who is on a call card in words: `Ada`, `Ada and Grace`, `Ada, Grace and 3 others`. */
+export const callNames = (people: ReadonlyArray<{ readonly name: string }>) => {
+	const names = people.map((person) => person.name)
+	if (names.length <= 2) return names.join(" and ")
+	const others = names.length - 2
+	return `${names.slice(0, 2).join(", ")} and ${others === 1 ? "1 other" : `${others} others`}`
+}
+
+/** The faces a call card shows before it says `+n`. */
+const CALL_FACES = 4
+
 const isRow = (value: unknown): value is MessageRow =>
 	typeof value === "object" && value !== null && "time" in value && "body" in value
 
@@ -209,6 +241,66 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 		)
 		wrap.append(curve, line)
 		return wrap
+	}
+
+	/** A live card's clock, which ticks each second while the row shows it. */
+	let clock: ReturnType<typeof setInterval> | undefined
+	const stopClock = () => {
+		if (clock !== undefined) clearInterval(clock)
+		clock = undefined
+	}
+
+	const callCard = (data: CallSummary) => {
+		const card = part(document, "div", "call")
+		flag(card, "live", data.live)
+		card.setAttribute("role", "group")
+		const title = data.live ? "Call in progress" : "Call ended"
+		card.setAttribute("aria-label", title)
+		const glyph = part(document, "span", "callIcon")
+		glyph.append(icon(document, data.live ? "phone" : "phone-down"))
+		const words = part(document, "span", "callText")
+		const detail = part(document, "span", "callDetail")
+		const time = part(document, "span", "callTime")
+		const names = callNames(data.people)
+		words.append(text(document, "span", "callTitle", title), detail)
+		if (data.live) {
+			// Read out once, not each second: the time is decoration for a screen reader.
+			time.setAttribute("aria-hidden", "true")
+			const tick = () => {
+				time.textContent = callClock(Date.now() - data.startedAt)
+			}
+			tick()
+			clock = setInterval(tick, 1000)
+		} else time.textContent = callLength((data.endedAt ?? data.startedAt) - data.startedAt)
+		detail.append(time)
+		if (names !== "") {
+			detail.append(text(document, "span", "callDot", "·"))
+			detail.append(text(document, "span", "callNames", names))
+		}
+		const faces = part(document, "span", "callFaces")
+		faces.setAttribute("aria-hidden", "true")
+		for (const person of data.people.slice(0, CALL_FACES)) {
+			const face = avatar(person.name, person.initials, person.avatar, { decorative: true, px: 24 })
+			face.dataset.hzPart = "callAvatar"
+			faces.append(face)
+		}
+		const more = data.people.length - CALL_FACES
+		if (more > 0) faces.append(text(document, "span", "callMore", `+${more}`))
+		card.append(glyph, words, faces)
+		if (data.button !== undefined) {
+			const press = button(
+				document,
+				"callButton",
+				data.button === "join" ? "Join call" : "Open call",
+				(event) => {
+					event.stopPropagation()
+					fire(primitive, "pressCall")
+				},
+			)
+			press.textContent = data.button === "join" ? "Join" : "Open"
+			card.append(press)
+		}
+		return card
 	}
 
 	const thread = (data: NonNullable<MessageRow["thread"]>) => {
@@ -316,6 +408,7 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 		// A press that changes the row (a pill, Retry, a tool) redraws it: the control's match takes the
 		// focus back, else the row does.
 		const refocus = holdFocus(node, menuHost)
+		stopClock()
 		// The menu host stays put: moving an open popover would close it.
 		for (const child of [...node.childNodes]) if (child !== menuHost) child.remove()
 		const data = row
@@ -358,7 +451,8 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 					: undefined,
 			}),
 		)
-		body.append(content)
+		// A call's card stands in for its text (a host without the card shows the text).
+		body.append(data.call === undefined ? content : callCard(data.call))
 		if ((data.files ?? []).length > 0)
 			body.append(
 				attachments(document, data.files ?? [], {
@@ -569,7 +663,10 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 		},
 		events: undefined,
 		// The right-click menu follows the page while open; a row removed with it open stops that.
-		dispose: () => menu.dispose(),
+		dispose: () => {
+			stopClock()
+			menu.dispose()
+		},
 	}
 	return primitive
 })

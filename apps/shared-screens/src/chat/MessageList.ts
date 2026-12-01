@@ -10,8 +10,9 @@ import { Subscription } from "@effect/ui"
 import { ChannelId, HtmlRenderId, MessageId, UserId } from "@hazel/schema"
 import { HtmlRender } from "@hazel/ui/extensions/HtmlRender"
 import { Content, Hazel, type IconName, type MessageAction } from "@hazel/ui/vocabulary/index"
-import { Match, Option, Schema, Stream } from "effect"
+import { Effect, Match, Option, Schema, Stream } from "effect"
 import { ShowToast } from "../app/requests"
+import { VoicePresence } from "../app/voice"
 import { ProfileCard, type ProfilePerson, ProfilePresence } from "./components/ProfileCard"
 import { initialsOf, sinceLabel } from "./format"
 import { EmojiPicker } from "./pickers/EmojiPicker"
@@ -66,6 +67,7 @@ import {
 	newCountOf,
 	type RowEntry,
 	rowWithCards,
+	rowWithCallButton,
 	rowWithoutThread,
 	toEntries,
 	displayNameOf,
@@ -187,6 +189,14 @@ export const MessageListModel = Schema.Struct({
 	/** The starter's reactions and files, from the parent channel. */
 	starterReactions: Schema.Array(ChatReaction),
 	starterAttachments: Schema.Array(ChatAttachment),
+	/**
+	 * The call the user is in, as the host says (`VoicePresence`): `Unknown` where the host runs no
+	 * calls (a call card offers nothing there), else the call's channel or null.
+	 */
+	ownCall: Schema.Union([
+		Schema.TaggedStruct("Unknown", {}),
+		Schema.TaggedStruct("Known", { channelId: Schema.NullOr(ChannelId) }),
+	]),
 })
 export type MessageListModel = typeof MessageListModel.Type
 
@@ -569,6 +579,7 @@ export const MessageList = Hazel.component({
 		starterAnswered: false,
 		starterReactions: [],
 		starterAttachments: [],
+		ownCall: { _tag: "Unknown" },
 	}),
 	update: {
 		UpdatedMessages: ($, { order, upserts }) => {
@@ -752,6 +763,14 @@ export const MessageList = Hazel.component({
 					},
 				}),
 			),
+		PressedCall: ($, { id }) => {
+			const message =
+				messageOf($.model, id) ?? ($.model.starter?.id === id ? $.model.starter : undefined)
+			return message === undefined
+				? $.model
+				: $.run(RequestHost.make({ request: { _tag: "JoinCall", channelId: message.channelId } }))
+		},
+		UpdatedOwnCall: ($, { channelId }) => $.evolve({ ownCall: () => ({ _tag: "Known", channelId }) }),
 		PressedRetry: ($, { id }) => $.run(RequestHost.make({ request: { _tag: "Retry", messageId: id } })),
 		PressedJumpToUnread: ($) => {
 			if (hasUnreadLine($.model)) return $.run(ScrollToRow.make({ key: "unread" }))
@@ -856,6 +875,25 @@ export const MessageList = Hazel.component({
 				activityStream(ChannelId.make(channelId)),
 			),
 			Subscription.make("clock", [], () => clockStream),
+			// A host without calls provides no `VoicePresence`: its call cards offer nothing.
+			Subscription.make("ownCall", [], () =>
+				Stream.unwrap(
+					Effect.map(
+						Effect.serviceOption(VoicePresence),
+						Option.match({
+							onNone: () => Stream.empty,
+							onSome: (presence) =>
+								presence.call.pipe(
+									Stream.map((call) =>
+										MessageListMessage.UpdatedOwnCall({
+											channelId: call?.channelId ?? null,
+										}),
+									),
+								),
+						}),
+					),
+				),
+			),
 			Subscription.make("overlay", [overlayOpenOf(model)], ([open]) =>
 				Stream.make(MessageListMessage.ChangedOverlay({ open })),
 			),
@@ -900,7 +938,15 @@ export const MessageList = Hazel.component({
 		]
 	},
 	view: (h, model) => {
-		const offered = (row: Content.MessageRow) => (h.props.threads === false ? rowWithoutThread(row) : row)
+		/** A call card's button as this user has it: open their own call, join another, or none. */
+		const callButton = (channelId: ChannelId): Content.CallSummary["button"] =>
+			model.ownCall._tag === "Unknown"
+				? undefined
+				: model.ownCall.channelId === channelId
+					? "open"
+					: "join"
+		const offered = (row: Content.MessageRow, channelId: ChannelId = h.props.channelId) =>
+			rowWithCallButton(h.props.threads === false ? rowWithoutThread(row) : row, callButton(channelId))
 		/** The row with its unfurled links' cards before its own, as today's URL embeds come first. */
 		const rowData = (entry: RowEntry): Content.MessageRow => {
 			if (entry.previews.length === 0) return offered(entry.row)
@@ -971,6 +1017,7 @@ export const MessageList = Hazel.component({
 				)
 				.on("pressReply", () => MessageListMessage.PressedReply({ id: entry.key }))
 				.on("pressThread", () => MessageListMessage.PressedThread({ id: entry.key }))
+				.on("pressCall", () => MessageListMessage.PressedCall({ id: entry.key }))
 				.on("retry", () => MessageListMessage.PressedRetry({ id: entry.key }))
 
 		const entry = (item: Entry) =>
@@ -1025,8 +1072,14 @@ export const MessageList = Hazel.component({
 				: [
 						h.message
 							.key(starter.id)
-							.row(offered(messageRow(starter, false, starterLookupsOf(model, h.props.userId))))
+							.row(
+								offered(
+									messageRow(starter, false, starterLookupsOf(model, h.props.userId)),
+									starter.channelId,
+								),
+							)
 							.highlighted(model.highlight === starter.id)
+							.on("pressCall", () => MessageListMessage.PressedCall({ id: starter.id }))
 							// As a row's, but no thread, reply or retry: the starter is sent and opened.
 							.on("pressReaction", ({ emoji }) =>
 								MessageListMessage.PressedReaction({ id: starter.id, emoji }),

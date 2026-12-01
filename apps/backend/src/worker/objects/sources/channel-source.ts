@@ -53,6 +53,8 @@ const reactions = toViewers(schema.messageReactionsTable, false)
 const pins = toViewers(schema.pinnedMessagesTable, false)
 const attachments = toViewers(schema.attachmentsTable, true)
 const messageLinks = toViewers(schema.chatSyncMessageLinksTable, true)
+/** A call's record, keyed by its card message: paged with it. */
+const calls = toViewers(schema.voiceCallsTable, false)
 
 /**
  * Agent marks go only to viewers of the author's organization: in a Connect channel, viewers from
@@ -75,6 +77,7 @@ export const channelSyncTables: ReadonlyArray<SyncTableSpec<SyncPrincipal>> = [
 	attachments,
 	messageLinks,
 	agentMarks,
+	calls,
 	toViewers(schema.typingIndicatorsTable, false),
 ]
 
@@ -85,6 +88,7 @@ const dependents = [
 	{ spec: attachments, column: "messageId" },
 	{ spec: messageLinks, column: "hazelMessageId" },
 	{ spec: agentMarks, column: "id" },
+	{ spec: calls, column: "id" },
 ] as const
 
 /** Strictly older than `cursor` in `(createdAt, id)` order. */

@@ -24,7 +24,9 @@ the design of that view (`apps/web/src/voice/VoiceStage.ts`), which replaced the
 | The sidebar's row for the call you are in (`ShowVoiceCall`)  | The header's minimise button                                  |
 | The panel's and a phone bar's "Open call"                    | The panel's same button, now "Back to chat"                   |
 | The channel header's "In call" (joining the same call again) | Escape, when nothing else takes it                            |
-|                                                              | Going anywhere: a channel in the sidebar, a link, the palette |
+| The call card's "Open" (see below)                           | Going anywhere: a channel in the sidebar, a link, the palette |
+|                                                              | Any link pressed outside the view, even the page under it      |
+|                                                              | The header's "Chat", which opens the call's chat              |
 
 The sidebar's row for a call you are not in is unchanged: it opens that channel, and "Join" enters
 the call. What is pinned and the layout asked for are kept while the view is minimised, for that call.
@@ -62,7 +64,14 @@ speaking ring, the connection's word, and leaving.
 - **Speaking:** a ring inside the tile's edge, at once, leaving after a short hold (as an avatar's),
   with no fade under Reduce Motion.
 - **Actions** in the top corner on hover or focus, always on touch: pin, and for another person how
-  loud they play here. A right click offers the same.
+  loud they play here.
+- **A right click** on any tile opens its menu. Another person's opens on their name and state, then
+  a volume slider (0 to 200%, in steps of 5; the arrow keys move it, and the menu stays open while
+  it moves), "Mute for me" (checked while they are silenced here; the slider keeps the volume for
+  when they are not), "Reset volume" (off at 100%: it is always there, so the open menu keeps its shape while
+  the slider moves), and Pin or Unpin. Your own tile and a
+  screen offer only Pin or Unpin. The slider is a kit menu entry (`MenuEntry.range`); iOS's system
+  menu has none, and shows it as its label and value.
 
 ### The two layouts
 
@@ -126,6 +135,27 @@ Mic, deafen, camera, share screen, call settings, leave: one centred row, 44pt o
   the one picked; one that is off opens on it. The pick is asked of the browser exactly: asked as
   a preference, Chromium keeps the camera it has. One that is gone is the system's.
 
+## The call in its channel
+
+A call is also a message in its channel: its **card**, posted when the first person joins
+(authored by them) and kept until the last one leaves. Its thread is the call's chat.
+
+- **Record** (`voice_calls`, the channel's `ChannelObject`, synced to its viewers with the message's
+  page): keyed by the card's message id; when it started and ended, who is in it now, and everyone
+  who was. Written on a join or a leave (`worker/objects/channel/voice.ts` `syncCall`), never on a
+  heartbeat. The card notifies nobody, reaches no bot and is not mirrored to a synced Slack or
+  Discord channel: it is the channel's record of the call, not something someone said.
+- **Card** (`MessageRow.call`, drawn by `hz:message` in place of the text): while live, a green
+  phone mark, "Call in progress", the time it has run (counted each second by the renderer, so the
+  row's data does not change with the clock), who is in it as names and faces, and **Join** (or
+  **Open** for the call you are in). Once over: "Call ended", how long it lasted, everyone who was
+  in it, no button. A host that cannot call offers no button. Its row has no edit or copy.
+- **Chat**: the card's thread. The view's header has a **Chat** button: the view steps aside and the
+  thread opens as a conversation of its own, created the first time anyone asks (its id is derived
+  from the card, so two people asking at once open the same one). A call in a thread has no thread
+  of its own (threads do not nest): Chat opens that thread.
+- **iOS** draws no card yet: the row shows its text ("Call in progress", "Call ended · 23 min").
+
 ## How it is built
 
 - **Kit** (`packages/ui`): `callStage` (the view's four rows and how the tiles are sized) and
@@ -148,4 +178,6 @@ Mic, deafen, camera, share screen, call settings, leave: one centred row, 44pt o
 - No picture-in-picture while minimised: the panel shows the call, not the pictures.
 - Nothing says a share has sound, and a sharer cannot turn it off without sharing again.
 - The camera pick is not kept for the next page, as the mic's and the speaker's are not.
+- The chat opens instead of the view, not beside it.
+- A call does not notify anyone that it started, not even in a DM.
 - iOS draws neither tag yet, and has no calls.

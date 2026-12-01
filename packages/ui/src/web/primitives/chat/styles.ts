@@ -79,7 +79,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`flex-shrink: 0; align-self: flex-start; cursor: pointer; border-radius: ${radius("xl")};`,
 	],
 	[
-		`${M} :is(${p("avatarImage")}, ${p("replyAvatar")}, ${p("threadAvatar")})`,
+		`${M} :is(${p("avatarImage")}, ${p("replyAvatar")}, ${p("threadAvatar")}, ${p("callAvatar")})`,
 		`display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden;
 		width: ${space("10")}; height: ${space("10")}; border-radius: ${radius("xl")}; corner-shape: squircle;
 		background-color: ${color("muted")}; color: ${color("muted-fg")}; ${type("caption")} ${STRONG}`,
@@ -89,12 +89,12 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`width: ${space("4")}; height: ${space("4")}; border-radius: ${radius("sm")}; ${type("micro")}`,
 	],
 	[
-		`${M} :is(${p("avatarImage")}, ${p("replyAvatar")}, ${p("threadAvatar")}) > img`,
+		`${M} :is(${p("avatarImage")}, ${p("replyAvatar")}, ${p("threadAvatar")}, ${p("callAvatar")}) > img`,
 		"width: 100%; height: 100%; object-fit: cover;",
 	],
 	// A seeded avatar: today's dither under one white initial, sized to the box (`avatar-seed-tint`).
 	[
-		`${M} [data-seeded]:is(${p("avatarImage")}, ${p("replyAvatar")}, ${p("threadAvatar")})`,
+		`${M} [data-seeded]:is(${p("avatarImage")}, ${p("replyAvatar")}, ${p("threadAvatar")}, ${p("callAvatar")})`,
 		"position: relative; container-type: size; overflow: visible;",
 	],
 	[`${M} [data-seeded] > ${p("dither")}`, "corner-shape: squircle;"],
@@ -572,6 +572,61 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${M} ${p("threadTime")}`,
 		`flex-shrink: 0; margin-left: ${space("1")}; color: ${color("muted-fg")}; ${type("caption")}`,
 	],
+
+	// A voice call's card (`MessageRow.call`): its mark, what and how long, the faces, Join. One quiet
+	// surface like the thread card; the only colour is the live mark's.
+	[
+		`${M} ${p("call")}`,
+		`display: flex; align-items: center; column-gap: ${space("3")}; width: 100%; max-width: ${THREAD_COLUMN};
+		margin-top: ${space("1")}; padding: ${space("2.5")} ${space("3")}; border: 1px solid ${color("separator")};
+		border-radius: ${radius("lg")}; background-color: ${color("wash")}; ${type("label")}`,
+	],
+	[
+		`${M} ${p("callIcon")}`,
+		`display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: ${space("9")};
+		height: ${space("9")}; border-radius: ${radius("md")}; background-color: ${color("muted")};
+		color: ${color("muted-fg")};`,
+	],
+	[
+		`${M} ${p("call")}[data-live] ${p("callIcon")}`,
+		`background-color: ${color("success-subtle")}; color: ${color("success-subtle-fg")};`,
+	],
+	[`${M} ${p("callIcon")} > ${p("icon")}`, `width: ${space("4.5")}; height: ${space("4.5")};`],
+	[`${M} ${p("callText")}`, `display: flex; flex: 1; flex-direction: column; min-width: 0;`],
+	[`${M} ${p("callTitle")}`, `${SEMIBOLD} color: ${color("fg")};`],
+	[
+		`${M} ${p("callDetail")}`,
+		`display: flex; min-width: 0; column-gap: ${space("1")}; color: ${color("muted-fg")}; ${type("caption")}`,
+	],
+	[`${M} ${p("callTime")}`, `flex-shrink: 0; font-variant-numeric: tabular-nums;`],
+	[`${M} ${p("call")}[data-live] ${p("callTime")}`, `color: ${color("success-subtle-fg")}; ${STRONG}`],
+	[`${M} ${p("callDot")}`, `flex-shrink: 0;`],
+	[
+		`${M} ${p("callNames")}`,
+		`min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;`,
+	],
+	[`${M} ${p("callFaces")}`, `display: flex; flex-shrink: 0; align-items: center;`],
+	// Overlapping faces, each ringed in the card's ground so the overlap reads.
+	[
+		`${M} ${p("callAvatar")}`,
+		`width: ${space("6")}; height: ${space("6")}; border-radius: ${radius("md")};
+		box-shadow: 0 0 0 2px ${color("bg")}; ${type("micro")}`,
+	],
+	[`${M} ${p("callAvatar")} + ${p("callAvatar")}`, `margin-left: calc(${space("1.5")} * -1);`],
+	[
+		`${M} ${p("callMore")}`,
+		`margin-left: ${space("1.5")}; color: ${color("muted-fg")}; ${type("caption")}`,
+	],
+	[
+		`${M} ${p("callButton")}`,
+		`flex-shrink: 0; min-height: ${space("8")}; padding-inline: ${space("3")}; border-radius: ${radius("md")};
+		background-color: ${color("success")}; color: ${color("success-fg")}; ${type("label")} ${STRONG}
+		cursor: pointer; transition: filter var(--hz-duration-fast) var(--hz-ease-out);`,
+	],
+	[`${M} ${p("callButton")}:hover`, `filter: brightness(1.08);`],
+	[`${M} ${p("callButton")}:focus-visible`, `outline: 2px solid ${color("ring")}; outline-offset: 2px;`],
+	// Where it is narrow, the faces give the text their room.
+	["@media (width < 30rem)", `${M} ${p("callFaces")} { display: none; }`],
 
 	// Reply (`replySectionView`): the curve, then the quoted author and first line.
 	[`${M} > ${p("reply")}`, `position: relative; margin-bottom: ${space("1")};`],

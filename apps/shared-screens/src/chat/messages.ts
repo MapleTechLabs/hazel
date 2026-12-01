@@ -12,6 +12,17 @@ import { ProfileAction, ProfilePresence } from "./components/ProfileCard"
 import { RichParts } from "./rich/embeds"
 import { LiveEvent } from "./rich/live-replies"
 
+/** A voice call's record, when the message is its card (`voice_calls`). */
+export const ChatCall = Schema.Struct({
+	startedAtMs: Schema.Finite,
+	/** Null while it goes on. */
+	endedAtMs: Schema.NullOr(Schema.Finite),
+	/** Who is in it now, in the order they joined. */
+	presentIds: Schema.Array(UserId),
+	/** Everyone who was in it. */
+	joinedIds: Schema.Array(UserId),
+})
+
 export const ChatMessage = Schema.Struct({
 	id: MessageId,
 	channelId: ChannelId,
@@ -25,6 +36,8 @@ export const ChatMessage = Schema.Struct({
 	pinnedId: Schema.NullOr(Schema.String),
 	/** Its embeds and the links its text unfurls (`rich/embeds.ts`). */
 	rich: RichParts,
+	/** The call it is the card of; absent or null for any other message. */
+	call: Schema.optionalKey(Schema.NullOr(ChatCall)),
 })
 
 export const ChatUser = Schema.Struct({
@@ -98,6 +111,8 @@ export const HostRequest = Schema.Union([
 		field: Schema.Literals(["email", "userId"]),
 		text: Schema.String,
 	}),
+	/** A call card's button: join `channelId`'s call (or show it, when the user is in it already). */
+	Schema.TaggedStruct("JoinCall", { channelId: ChannelId }),
 	Schema.TaggedStruct("JumpToReply", { fromMessageId: MessageId, messageId: MessageId }),
 	Schema.TaggedStruct("Retry", { messageId: MessageId }),
 ])
@@ -171,6 +186,10 @@ export const MessageListMessage = UiSchema.TaggedEnum({
 	PressedAttachment: { id: MessageId, attachmentId: Schema.String },
 	PressedReply: { id: MessageId },
 	PressedThread: { id: MessageId },
+	/** A call card's button: join that call, or open the one the user is in. */
+	PressedCall: { id: MessageId },
+	/** The channel of the call the user is in (null: none); null too where the host has no calls. */
+	UpdatedOwnCall: { channelId: Schema.NullOr(ChannelId) },
 	PressedRetry: { id: MessageId },
 	PressedJumpToUnread: {},
 	PressedMarkRead: {},

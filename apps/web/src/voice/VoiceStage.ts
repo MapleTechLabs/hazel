@@ -12,14 +12,20 @@
  * shown large over a strip of everyone else (a spotlight). Any tile can be pinned to be the large
  * one, and the header switches between the two by name (`stage-layout.ts` decides, as data).
  *
- * Another person's tile also sets how loud they play here (0 to 100%) or silences them, from its
- * button or a right click; nobody else hears a difference. Under the tiles are the call's buttons:
- * mic, deafen, camera, share a screen, audio settings, leave.
+ * Another person's tile also sets how loud they play here (0 to 200%) or silences them, from its
+ * button or a right click (a menu with their name, a volume slider, "Mute for me", "Reset volume", and
+ * the pin); nobody else hears a difference. A right click on your own tile or a
+ * screen offers its pin. Under the tiles are the call's buttons: mic, deafen, camera, share a screen,
+ * audio settings, leave.
  */
-import { Subscription, UiSchema } from "@effect/ui"
+import { Command, Subscription, UiSchema } from "@effect/ui"
+import { ClientData, HazelRpc } from "@hazel/client-data"
+import { Navigator } from "@hazel/shared-screens/app/navigator"
+import { ChannelId, UserId } from "@hazel/schema"
 import type { Content } from "@hazel/ui/vocabulary/index"
 import { Hazel } from "@hazel/ui/vocabulary/index"
-import { Effect, Queue, Schema, Stream } from "effect"
+import { Effect, Match, Queue, Schema, Stream } from "effect"
+import { openCallChat } from "./call-chat"
 import { VoiceEngine } from "./engine"
 import {
 	type CallActions,
@@ -40,7 +46,6 @@ import {
 	arrange,
 	chooseLayout,
 	NO_CHOICE,
-	personTileId,
 	type StageChoice,
 	type StageLayout,
 	type StageTile,
@@ -65,11 +70,21 @@ const Layout = Schema.Literals(["gallery", "spotlight"])
 export const VoiceStageMessage = UiSchema.TaggedEnum({
 	/** Back to the page: the minimise button, Escape, or the app going somewhere else. */
 	Dismissed: {},
+	/** The header's "Chat": the call's thread, over which the view steps aside. */
+	PressedChat: { channelId: ChannelId, href: Schema.String, userId: UserId },
+	/** The call's chat is open (or its channel, where it has no thread to open). */
+	OpenedChat: {},
 	PressedVolume: { session: Schema.Finite, peerId: Schema.String },
 	DismissedVolume: {},
 	ChangedVolume: { peerId: Schema.String, percent: Schema.Finite },
 	ToggledPeerMute: { peerId: Schema.String },
-	SelectedPeerEntry: { session: Schema.Finite, peerId: Schema.String, id: Schema.String },
+	/** A pick in a tile's right-click menu; `peerId` is whose tile (or screen) it is. */
+	SelectedTileEntry: {
+		session: Schema.Finite,
+		tileId: Schema.String,
+		peerId: Schema.String,
+		id: Schema.String,
+	},
 	PressedDevices: { session: Schema.Finite },
 	DismissedDevices: {},
 	ChangedSetting: { setting: AudioSetting },
@@ -95,43 +110,64 @@ const actions: CallActions<VoiceStageMessage> = {
 	leave: M.PressedLeave(),
 }
 
-/** The volumes a right click offers, in percent; the slider has every step between. */
-const VOLUME_PRESETS = [25, 50, 75, 100] as const
+/** The volume slider's step, in percent, in a tile's popover and its right-click menu. */
 const VOLUME_STEP = 5
 const MAX_PERCENT = MAX_PEER_VOLUME * 100
+/** How loud someone plays until the user changes it. */
+const DEFAULT_PERCENT = 100
 
+const VOLUME_ENTRY = "volume"
 const MUTE_ENTRY = "mute"
+const RESET_ENTRY = "reset-volume"
 const PIN_ENTRY = "pin"
-const presetEntry = (percent: number) => `volume:${percent}`
-const presetOf = (id: string): number | null => {
-	const percent = Number(id.startsWith("volume:") ? id.slice("volume:".length) : Number.NaN)
-	return Number.isFinite(percent) ? percent : null
-}
 
-const peerMenu = (setting: PeerSetting, isPinned: boolean): Content.MenuGroups => [
-	{
-		entries: [
-			{
-				id: PIN_ENTRY,
-				label: isPinned ? "Unpin" : "Pin",
-				icon: isPinned ? "unpin" : "pin",
-			},
-			{
-				id: MUTE_ENTRY,
-				label: setting.isMuted ? "Unmute for me" : "Mute for me",
-				icon: setting.isMuted ? "volume" : "volume-mute",
-			},
-		],
-	},
-	{
-		title: "Volume",
-		entries: VOLUME_PRESETS.map((percent) => ({
-			id: presetEntry(percent),
-			label: `${percent}%`,
-			checked: !setting.isMuted && volumePercent(setting.volume) === percent,
-		})),
-	},
-]
+const pinEntry = (isPinned: boolean): Content.MenuEntry => ({
+	id: PIN_ENTRY,
+	label: isPinned ? "Unpin" : "Pin",
+	icon: isPinned ? "unpin" : "pin",
+})
+
+/**
+ * Another person's right-click menu: who it is (and their state), how loud they play here, silencing
+ * them, and the pin. The slider keeps the volume while they are muted for you, so unmuting brings it back.
+ */
+const peerMenu = (
+	name: string,
+	state: string,
+	setting: PeerSetting,
+	isPinned: boolean,
+): Content.MenuGroups => {
+	const percent = volumePercent(setting.volume)
+	return [
+		{
+			title: name,
+			subtitle: state,
+			entries: [
+				{
+					id: VOLUME_ENTRY,
+					label: "Volume",
+					range: {
+						value: percent,
+						min: 0,
+						max: MAX_PERCENT,
+						step: VOLUME_STEP,
+						valueText: `${percent}%`,
+					},
+				},
+				{ id: MUTE_ENTRY, label: "Mute for me", icon: "volume-mute", checked: setting.isMuted },
+				// Always there, so the menu keeps its shape while the slider moves (an open menu is
+				// patched in place only while its entries stay the same); off at the default.
+				{
+					id: RESET_ENTRY,
+					label: "Reset volume",
+					icon: "volume",
+					disabled: percent === DEFAULT_PERCENT,
+				},
+			],
+		},
+		{ entries: [pinEntry(isPinned)] },
+	]
+}
 
 /**
  * What is off, as marks in the tile's corner: the mic (a push-to-talk mic waiting for its key
@@ -277,14 +313,18 @@ const tileView = (h: H, { session, tile, place, isPinned, setting, isVolumeOpen,
 						.on("press", pin),
 					isPerson && !peer.isSelf ? volumePopover(h, session, peer, setting, isVolumeOpen) : null,
 				)
-	// Your own tile and a screen have no volume to set: how loud you are is the others' to choose.
-	return isPerson && !peer.isSelf
-		? h.contextMenu
-				.key(tile.id)
-				.entries(peerMenu(setting, isPinned))
-				.on("select", ({ id }) => M.SelectedPeerEntry({ session, peerId: peer.id, id }))
-				.children(whole)
-		: whole
+	// Every tile has a right click. Your own tile and a screen offer only the pin: how loud you are is
+	// the others' to choose, and a screen's sound plays at its sharer's volume.
+	return h.contextMenu
+		.key(tile.id)
+		.entries(
+			isPerson && !peer.isSelf
+				? peerMenu(peer.name, stateLabel(peer, setting, talk), setting, isPinned)
+				: [{ title: label, entries: [pinEntry(isPinned)] }],
+		)
+		.on("select", ({ id }) => M.SelectedTileEntry({ session, tileId: tile.id, peerId: peer.id, id }))
+		.on("change", ({ value }) => M.ChangedVolume({ peerId: peer.id, percent: value }))
+		.children(whole)
 }
 
 /** How the others get in, said while nobody else is here (a channel or a DM: it names neither). */
@@ -369,6 +409,25 @@ const header = (h: H, call: Call, layout: StageLayout, tiles: ReadonlyArray<Stag
 							}),
 						)
 				: null,
+			// The call's chat: its card's thread (`call-chat.ts`), once you are in it.
+			selfOf(call) === undefined
+				? null
+				: h.button
+						.key("chat")
+						.label("Open the call's chat")
+						.icon("messages")
+						.iconOnly()
+						.variant("ghost")
+						.size("regular")
+						.on(
+							"press",
+							M.PressedChat({
+								channelId: call.channelId,
+								href: call.href,
+								// Your LiveKit identity is your user id (`voice.join`).
+								userId: UserId.make(selfOf(call)?.id ?? ""),
+							}),
+						),
 			h.button
 				.key("minimize")
 				.label("Back to chat")
@@ -404,6 +463,32 @@ const escapes: Stream.Stream<void> = Stream.callback<void>((queue) =>
 	),
 )
 
+/**
+ * A link pressed outside the view (a channel in the sidebar, the one under the view included): the
+ * user is going to a page, so the view steps aside even when the page is the one already there,
+ * which changes no route. Plain presses only: a modified one opens elsewhere and leaves the call
+ * where it is.
+ */
+const linkPresses: Stream.Stream<void> = Stream.callback<void>((queue) =>
+	Effect.acquireRelease(
+		Effect.sync(() => {
+			const onClick = (event: MouseEvent) => {
+				if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+					return
+				const target = event.target
+				if (!(target instanceof Element)) return
+				const link = target.closest("a[href]")
+				if (link === null || link.closest(`[data-slot=${VOICE_STAGE_SLOT}]`) !== null) return
+				Queue.offerUnsafe(queue, undefined)
+			}
+			// Capture: a link's own handler (the app's navigation) may stop the click.
+			window.addEventListener("click", onClick, { capture: true })
+			return () => window.removeEventListener("click", onClick, { capture: true })
+		}),
+		(stop) => Effect.sync(stop),
+	),
+)
+
 /** What the shell names the element it wraps the view in (`root/app.ts`); the two rules below say it. */
 export const VOICE_STAGE_SLOT = "voice-stage"
 /**
@@ -428,6 +513,27 @@ const Choice = Schema.Struct({
 	pinned: Schema.NullOr(Schema.String),
 	layout: Schema.NullOr(Schema.Struct({ name: Layout, shares: Schema.String })),
 })
+
+/** Opens the call's chat (`call-chat.ts`). */
+export class OpenCallChat extends Command.Service<OpenCallChat>()("hazel/voice/OpenCallChat", {
+	args: { channelId: ChannelId, href: Schema.String, userId: UserId },
+	success: VoiceStageMessage,
+}) {
+	static readonly layer = this.toLayer(
+		Effect.gen(function* () {
+			const data = yield* ClientData
+			const navigator = yield* Navigator
+			const rpc = yield* HazelRpc
+			return (target) =>
+				openCallChat(target).pipe(
+					Effect.provideService(ClientData, data),
+					Effect.provideService(Navigator, navigator),
+					Effect.provideService(HazelRpc, rpc),
+					Effect.as(M.OpenedChat()),
+				)
+		}),
+	)
+}
 
 export const VoiceStage = Hazel.component({
 	name: "VoiceStage",
@@ -460,6 +566,12 @@ export const VoiceStage = Hazel.component({
 			$.evolve({ choiceFor: () => ({ session, choice: togglePin(choiceOf(session), tileId) }) })
 		return VoiceStageMessage.match(message, {
 			Dismissed: () => $.evolve(closing).send(VoiceCall, VoiceCallMessage.ClosedStage()),
+			// The view steps aside at once; the chat opens under it when it is ready.
+			PressedChat: (target) =>
+				$.evolve(closing)
+					.send(VoiceCall, VoiceCallMessage.ClosedStage())
+					.run(OpenCallChat.make(target)),
+			OpenedChat: () => $.model,
 			// One popover at a time: opening one closes the other.
 			PressedVolume: ({ session, peerId }) => {
 				const open = $.model.volumeFor
@@ -480,14 +592,20 @@ export const VoiceStage = Hazel.component({
 			ChangedVolume: ({ peerId, percent }) =>
 				$.send(VoiceCall, VoiceCallMessage.ChangedPeerVolume({ peerId, volume: percent / 100 })),
 			ToggledPeerMute: ({ peerId }) => $.send(VoiceCall, VoiceCallMessage.ToggledPeerMute({ peerId })),
-			SelectedPeerEntry: ({ session, peerId, id }) => {
-				if (id === PIN_ENTRY) return pinned(session, personTileId(peerId))
-				if (id === MUTE_ENTRY) return $.send(VoiceCall, VoiceCallMessage.ToggledPeerMute({ peerId }))
-				const percent = presetOf(id)
-				return percent === null
-					? $.model
-					: $.send(VoiceCall, VoiceCallMessage.ChangedPeerVolume({ peerId, volume: percent / 100 }))
-			},
+			SelectedTileEntry: ({ session, tileId, peerId, id }) =>
+				Match.value(id).pipe(
+					Match.when(PIN_ENTRY, () => pinned(session, tileId)),
+					Match.when(MUTE_ENTRY, () =>
+						$.send(VoiceCall, VoiceCallMessage.ToggledPeerMute({ peerId })),
+					),
+					Match.when(RESET_ENTRY, () =>
+						$.send(
+							VoiceCall,
+							VoiceCallMessage.ChangedPeerVolume({ peerId, volume: DEFAULT_PERCENT / 100 }),
+						),
+					),
+					Match.orElse(() => $.model),
+				),
 			PressedMute: () => $.send(VoiceCall, VoiceCallMessage.PressedMute()),
 			PressedDeafen: () => $.send(VoiceCall, VoiceCallMessage.PressedDeafen()),
 			PressedCamera: () => $.send(VoiceCall, VoiceCallMessage.PressedCamera()),
@@ -506,6 +624,7 @@ export const VoiceStage = Hazel.component({
 		// also runs once as the view mounts, when nothing is open.
 		Subscription.make("route", [props.routeKey], () => Stream.make(M.Dismissed())),
 		Subscription.make("escape", [], () => Stream.map(escapes, () => M.Dismissed())),
+		Subscription.make("links", [], () => Stream.map(linkPresses, () => M.Dismissed())),
 		Subscription.make("capabilities", [], () =>
 			Stream.fromEffect(
 				Effect.flatMap(Effect.service(VoiceEngine), (engine) => engine.capabilities),

@@ -116,6 +116,12 @@ interface MessageRow {
 	readonly createdAt: Date
 	readonly updatedAt?: Date | null
 	readonly pinned?: { readonly id: string } | null
+	readonly call?: {
+		readonly startedAt: Date
+		readonly endedAt?: Date | null
+		readonly presentIds: ReadonlyArray<UserId>
+		readonly joinedIds: ReadonlyArray<UserId>
+	} | null
 }
 
 export const toChatMessage = (row: MessageRow): ChatMessage => ({
@@ -130,6 +136,15 @@ export const toChatMessage = (row: MessageRow): ChatMessage => ({
 	isPinned: row.pinned?.id !== undefined,
 	pinnedId: row.pinned?.id ?? null,
 	rich: richPartsOf(row.id, row.content, row.embeds),
+	call:
+		row.call === null || row.call === undefined
+			? null
+			: {
+					startedAtMs: new Date(row.call.startedAt).getTime(),
+					endedAtMs: msOf(row.call.endedAt),
+					presentIds: row.call.presentIds,
+					joinedIds: row.call.joinedIds,
+				},
 })
 
 /** The channel's messages newest first, following the window; change sets after the first. */
@@ -140,7 +155,7 @@ export const messagesStream = (channelId: ChannelId) =>
 			const windows = yield* MessageWindows
 			// A fresh mount starts at the first page again.
 			windows.set(channelId, { offset: 0, limit: PAGE_SIZE })
-			const { messageCollection, pinnedMessageCollection } = data.collections
+			const { messageCollection, pinnedMessageCollection, voiceCallCollection } = data.collections
 			return liveQueryChangeSetStream<MessageRow, MessageListMessage, MessageId>(
 				(q, { limit, offset }) =>
 					q
@@ -148,8 +163,12 @@ export const messagesStream = (channelId: ChannelId) =>
 						.leftJoin({ pinned: pinnedMessageCollection }, ({ message, pinned }) =>
 							eq(message.id, pinned.messageId),
 						)
+						// A call's card: its record shares the message's id.
+						.leftJoin({ call: voiceCallCollection }, ({ message, call }) =>
+							eq(message.id, call.id),
+						)
 						.where(({ message }) => eq(message.channelId, channelId))
-						.select(({ message, pinned }) => ({ ...message, pinned }))
+						.select(({ message, pinned, call }) => ({ ...message, pinned, call }))
 						.orderBy(({ message }) => message.createdAt, "desc")
 						.limit(limit)
 						.offset(offset),
@@ -759,7 +778,12 @@ export const starterStream = (messageId: MessageId) =>
 			(q) =>
 				q
 					.from({ message: data.collections.messageCollection })
-					.where(({ message }) => eq(message.id, messageId)),
+					// A call's thread starts at its card.
+					.leftJoin({ call: data.collections.voiceCallCollection }, ({ message, call }) =>
+						eq(message.id, call.id),
+					)
+					.where(({ message }) => eq(message.id, messageId))
+					.select(({ message, call }) => ({ ...message, call })),
 			(rows) => {
 				const row = rows[0]
 				return MessageListMessage.UpdatedStarter({

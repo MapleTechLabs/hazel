@@ -753,3 +753,125 @@ describe("voice call presence", () => {
 			}),
 		))
 })
+
+/** A JSON array of ids, as `voice_calls` stores its lists. */
+const idsOf = (json: string): Array<string> => {
+	const value: unknown = JSON.parse(json)
+	return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []
+}
+
+/** The channel's call records, oldest first, with their lists decoded. */
+const callsOf = (channel: Channel) =>
+	rows<{ id: string; startedBy: string; endedAt: string | null; presentIds: string; joinedIds: string }>(
+		channel.object,
+		`SELECT id, startedBy, endedAt, presentIds, joinedIds FROM voice_calls ORDER BY startedAt, rowid`,
+	).map((row) => ({
+		...row,
+		presentIds: idsOf(row.presentIds),
+		joinedIds: idsOf(row.joinedIds),
+	}))
+
+const messageOf = (channel: Channel, id: string) =>
+	rows<{ authorId: string; content: string; channelId: string }>(
+		channel.object,
+		`SELECT authorId, content, channelId FROM messages WHERE id = ?`,
+		id,
+	)[0]
+
+/** A public channel of Acme's: Ada and Abe both read it. */
+const makeCallWorld = Effect.gen(function* () {
+	const world = yield* makeWorld
+	const general = yield* makeChannel(world.objects, world.org, "public", "general", world.ada)
+	return { ...world, general }
+})
+
+describe("a channel's call record and card", () => {
+	it("the first one in starts a call with its card; joins and leaves keep it current; the last one out ends it", () =>
+		run(
+			Effect.gen(function* () {
+				const { general, ada, abe } = yield* makeCallWorld
+
+				ok(yield* beat(general, ada))
+				const [started] = callsOf(general)
+				expect(started).toMatchObject({
+					startedBy: ada,
+					endedAt: null,
+					presentIds: [ada],
+					joinedIds: [ada],
+				})
+				// The card: a message of the channel's, by whoever started the call, under the call's id.
+				expect(messageOf(general, started!.id)).toEqual({
+					authorId: ada,
+					content: "Started a call",
+					channelId: general.id,
+				})
+
+				ok(yield* beat(general, abe))
+				expect(callsOf(general)).toMatchObject([{ presentIds: [ada, abe], joinedIds: [ada, abe] }])
+				// A heartbeat that changes nothing writes nothing, and one call holds one card.
+				ok(yield* beat(general, ada))
+				expect(callsOf(general)).toHaveLength(1)
+				expect(rows(general.object, `SELECT id FROM messages`)).toHaveLength(1)
+
+				ok(yield* leave(general, ada))
+				expect(callsOf(general)).toMatchObject([
+					{ endedAt: null, presentIds: [abe], joinedIds: [ada, abe] },
+				])
+
+				ok(yield* leave(general, abe))
+				const [ended] = callsOf(general)
+				expect(ended!.endedAt).not.toBeNull()
+				expect(ended).toMatchObject({ presentIds: [], joinedIds: [ada, abe] })
+
+				// Someone joining later starts a new call, with a card of its own.
+				ok(yield* beat(general, abe))
+				const calls = callsOf(general)
+				expect(calls).toHaveLength(2)
+				expect(calls[1]).toMatchObject({ startedBy: abe, endedAt: null, presentIds: [abe] })
+				expect(calls[1]!.id).not.toBe(calls[0]!.id)
+				expect(messageOf(general, calls[1]!.id)?.authorId).toBe(abe)
+			}),
+		))
+
+	it("the alarm dropping the last one ends the call", () =>
+		run(
+			Effect.gen(function* () {
+				const { general, ada } = yield* makeCallWorld
+				ok(yield* beat(general, ada))
+				const stale = new Date(Date.now() - VOICE_PRESENCE_TTL_MS - 1_000)
+					.toISOString()
+					.replace("T", " ")
+					.slice(0, 23)
+				general.object.storage.db.prepare(`UPDATE voice_sessions SET lastSeenAt = ?`).run(stale)
+				yield* general.object.alarm
+				expect(callsOf(general)).toMatchObject([{ presentIds: [], joinedIds: [ada] }])
+				expect(callsOf(general)[0]!.endedAt).not.toBeNull()
+			}),
+		))
+
+	it("the card notifies nobody and reaches no bot: it is the channel's record, not a message someone sent", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, general, ada } = yield* makeCallWorld
+				const before = objects.deliveries.length
+				ok(yield* beat(general, ada))
+				const sent = objects.deliveries.slice(before)
+				expect(sent.some((delivery) => delivery.includes("messageCreated"))).toBe(false)
+				expect(sent.some((delivery) => delivery.includes("botGateway"))).toBe(false)
+			}),
+		))
+
+	it("streams the call record to the channel's viewers", () =>
+		run(
+			Effect.gen(function* () {
+				const { general, ada, abe } = yield* makeCallWorld
+				const socket = yield* connected(general.object, abe)
+				ok(yield* beat(general, ada))
+				const calls = socket
+					.frames()
+					.filter((frame) => frame._tag === "Rows" && frame.table === "voice_calls")
+					.flatMap((frame) => frame.upserts as Array<Record<string, unknown>>)
+				expect(calls.at(-1)).toMatchObject({ startedBy: ada, presentIds: [ada], endedAt: null })
+			}),
+		))
+})

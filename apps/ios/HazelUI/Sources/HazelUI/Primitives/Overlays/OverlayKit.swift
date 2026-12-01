@@ -24,6 +24,14 @@ func overlayDismissBinding(_ tree: Tree, _ node: Node, _ open: Bool) -> Binding<
 
 // MARK: menu entries (`content.ts` `MenuGroups`)
 
+struct OverlayMenuRange: Decodable, Equatable {
+    var value: Double
+    var min: Double
+    var max: Double
+    var step: Double
+    var valueText: String?
+}
+
 struct OverlayMenuGroup: Decodable, Equatable {
     var title: String?
     var entries: [OverlayMenuEntry]
@@ -38,6 +46,8 @@ struct OverlayMenuEntry: Decodable, Equatable {
     var checked: Bool?
     /// One level of submenu (`menu-submenu`); a submenu's own entries never nest further.
     var entries: [OverlayMenuEntry]?
+    /// A slider entry (`MenuRange`): the system menu has no slider, so it shows as its label and value.
+    var range: OverlayMenuRange?
 
     static func groups(_ value: JSONValue?) -> [OverlayMenuGroup] {
         (try? value?.decode([OverlayMenuGroup].self)) ?? []
@@ -77,8 +87,11 @@ private struct OverlayMenuItem: View {
     let select: (String) -> Void
 
     var body: some View {
-        // A checked entry is a toggle, the system's own check mark; picking it reports its id.
-        if let checked = entry.checked {
+        // A slider entry, which the system menu cannot draw: its name and value, not pickable.
+        if let range = entry.range {
+            Button {} label: { Text("\(entry.label) · \(range.valueText ?? String(format: "%g", range.value))") }
+                .disabled(true)
+        } else if let checked = entry.checked {
             Toggle(isOn: Binding(get: { checked }, set: { _ in select(entry.id) })) { OverlayMenuLabel(entry: entry) }
                 .disabled(entry.disabled == true)
         } else {

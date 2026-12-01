@@ -493,6 +493,13 @@ export const generatedMigrations: Record<StoreName, ReadonlyArray<StoreMigration
 				'CREATE INDEX IF NOT EXISTS "voice_sessions_last_seen_idx" ON "voice_sessions" ("lastSeenAt")',
 			],
 		},
+		{
+			id: "0006_voice_calls",
+			statements: [
+				'CREATE TABLE IF NOT EXISTS "voice_calls" (\n\t"id" text PRIMARY KEY NOT NULL,\n\t"channelId" text NOT NULL,\n\t"startedBy" text NOT NULL,\n\t"startedAt" text NOT NULL,\n\t"endedAt" text,\n\t"presentIds" text NOT NULL,\n\t"joinedIds" text NOT NULL\n)',
+				'CREATE INDEX IF NOT EXISTS "voice_calls_ended_at_idx" ON "voice_calls" ("endedAt")',
+			],
+		},
 	],
 	user: [
 		{

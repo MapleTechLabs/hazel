@@ -118,6 +118,34 @@ export const ThreadSummary = Schema.Struct({
 })
 export type ThreadSummary = typeof ThreadSummary.Type
 
+/** One face on a call card. */
+export const CallPerson = Schema.Struct({
+	name: Schema.String,
+	initials: Schema.String,
+	avatar: Schema.optional(Schema.String),
+})
+export type CallPerson = typeof CallPerson.Type
+
+/**
+ * A voice call's card, which stands in for its message's text: whether it goes on, how long it has
+ * run or ran, and who is in it (or was). The renderer counts the time from `startedAt` while it is
+ * live, so the row's data changes only when someone joins or leaves, or it ends.
+ */
+export const CallSummary = Schema.Struct({
+	live: Schema.Boolean,
+	/** When it started, and once over when it ended, in milliseconds since the epoch. */
+	startedAt: Schema.Finite,
+	endedAt: Schema.optional(Schema.Finite),
+	/** Who is in it now, in the order they joined; once over, everyone who was. */
+	people: Schema.Array(CallPerson),
+	/**
+	 * What the card's button does, raising `pressCall`: `join` the call, `open` the call the viewer
+	 * is in, or none (over, or a host that cannot call).
+	 */
+	button: Schema.optional(Schema.Literals(["join", "open"])),
+})
+export type CallSummary = typeof CallSummary.Type
+
 /**
  * One message row (G7 option C, extended for the real row), readable keys only. Grouping is the
  * message's own `grouped` flag, not row data. `HazelUI/Chat/RowData.swift` decodes the same keys.
@@ -154,6 +182,8 @@ export const MessageRow = Schema.Struct({
 	files: Schema.optional(Schema.Array(Attachment)),
 	embeds: Schema.optional(Schema.Array(Embed)),
 	thread: Schema.optional(ThreadSummary),
+	/** A voice call's card (`CallSummary`), drawn after the text. */
+	call: Schema.optional(CallSummary),
 	/** What the row offers on hover or long press, in order. */
 	actions: Schema.optional(Schema.Array(MessageAction)),
 })
@@ -194,6 +224,17 @@ export type LeafAnchor = typeof LeafAnchor.Type
 // menus, selects, tabs
 // ---------------------------------------------------------------------------
 
+/** A menu entry's slider (`MenuEntry.range`): its value on `min`..`max` in `step`s, and how it reads. */
+export const MenuRange = Schema.Struct({
+	value: Schema.Finite,
+	min: Schema.Finite,
+	max: Schema.Finite,
+	step: Schema.Finite,
+	/** The value as words (`80%`); the number itself when absent. */
+	valueText: Schema.optional(Schema.String),
+})
+export type MenuRange = typeof MenuRange.Type
+
 const menuEntryFields = {
 	id: Schema.String,
 	label: Schema.String,
@@ -202,6 +243,12 @@ const menuEntryFields = {
 	disabled: Schema.optional(Schema.Boolean),
 	/** A check mark (the current choice in a group). */
 	checked: Schema.optional(Schema.Boolean),
+	/**
+	 * A slider row in place of a pick (a call's volume for one person): `label` names it, moving it
+	 * raises the menu's `change {id, value}` and leaves the menu open. Never in a submenu on iOS,
+	 * whose system menu has no slider: there it shows as its label and value text.
+	 */
+	range: Schema.optional(MenuRange),
 }
 
 /** A submenu's entry: one level only, so it maps onto `UIMenu` children. */

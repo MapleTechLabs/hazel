@@ -39,6 +39,8 @@ const controlled = <const S extends Schema.Top>(schema: S) => ({ kind: "controll
 
 const none = Schema.Struct({})
 const ids = Schema.Struct({ id: Schema.String })
+/** A menu's slider entry moved (`MenuEntry.range`). */
+const menuChange = Schema.Struct({ id: Schema.String, value: Schema.Finite })
 /** A dragged row or section dropped before `before` (null: at the end). */
 const move = Schema.Struct({ id: Schema.String, before: Schema.NullOr(Schema.String) })
 /** A mention pressed inside a leaf, with its run index so a popover can anchor at it (`popover.anchorTo`). */
@@ -577,6 +579,8 @@ export const tags = {
 			pressAttachment: ids,
 			pressReply: none,
 			pressThread: none,
+			/** The call card's button (`MessageRow.call`): join the call, or open the one the viewer is in. */
+			pressCall: none,
 			retry: none,
 			copyCode,
 		},
@@ -913,7 +917,7 @@ export const tags = {
 		content: "none",
 		props: { label: text, entries: value(Content.MenuGroups) },
 		slots: ["trigger"],
-		events: { select: ids },
+		events: { select: ids, change: menuChange },
 	}),
 	contextMenu: tag({
 		group: "overlays",
@@ -921,7 +925,7 @@ export const tags = {
 		ios: "S3",
 		content: "elements",
 		props: { entries: value(Content.MenuGroups) },
-		events: { select: ids },
+		events: { select: ids, change: menuChange },
 	}),
 	sheet: tag({
 		group: "overlays",

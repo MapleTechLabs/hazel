@@ -10,28 +10,117 @@
  * sent whenever the list changes: someone joined, left or expired. A heartbeat that changes nothing
  * writes `lastSeenAt` here and nothing anywhere else.
  *
+ * The call itself is a row too (`voice_calls`, synced to the channel's viewers) with a message in the
+ * channel, its card: posted when the first person joins, kept up to date with who is in the call on
+ * every join and leave, and ended when the last one goes (`syncCall`). The message's thread is the
+ * call's chat. A call does not notify, reach bots or mirror to a synced Slack or Discord channel:
+ * the card is the channel's own record of it, not something someone said.
+ *
  * The list is what the clients say, so it decides nothing about access: who may be in the room is
  * LiveKit's to enforce, with the token `voice.join` signs and, once someone loses the channel,
  * `revokeVoiceAccess`.
  */
 import { Database, SQLite, schema } from "@hazel/db"
 import { VOICE_PRESENCE_TTL_MS } from "@hazel/domain/rpc"
-import type { UserId } from "@hazel/schema"
+import { ChannelId, ConnectConversationId, MessageId, type UserId } from "@hazel/schema"
 import { Clock, Effect, Option } from "effect"
-import { CHANNEL_ORG_KEY } from "../effects/channel-effects"
+import { CHANNEL_CONVERSATION_KEY, CHANNEL_ORG_KEY } from "../effects/channel-effects"
 import { enqueueEffect } from "../effects/registry"
 import { REMOVE_PARTICIPANTS_BATCH, VoiceEffects } from "../effects/voice-effects"
 import { readObjectMeta } from "../meta"
 import { byIdBatch } from "../../../lib/sql-limits"
 import { VoiceOrgEffects } from "../voice-wire"
 
+/** What the call's card says in the message's own text: what a client without the card shows. */
+export const CALL_MESSAGE_CONTENT = "Started a call"
+
+/** `before` and then each of `next` it lacks, in order. */
+const joinedOf = (before: ReadonlyArray<UserId>, next: ReadonlyArray<UserId>): Array<UserId> => [
+	...before,
+	...next.filter((userId) => !before.includes(userId)),
+]
+
+const sameIds = (a: ReadonlyArray<UserId>, b: ReadonlyArray<UserId>) =>
+	a.length === b.length && a.every((id, index) => id === b[index])
+
 /**
- * Send the org the call as it is now. Joins the caller's transaction, so the list and its change
- * commit together. A channel no org has claimed yet has nobody to tell.
+ * The channel's call record (`voice_calls`) for `present`, who is in the call now (in join order):
+ * someone in a channel with no call going starts one (its card message, by them); an empty list
+ * ends the one going. Joins the caller's transaction.
+ */
+const syncCall = Effect.fn("ChannelObject.syncVoiceCall")(function* (present: ReadonlyArray<UserId>) {
+	const db = yield* Database.Database
+	const now = new Date(yield* Clock.currentTimeMillis)
+	const live = yield* db.first(
+		SQLite.from(schema.voiceCallsTable)
+			.select()
+			.where(($) => [$.endedAt.isNull()])
+			.orderBy(($) => [[$.startedAt, "desc"]])
+			.limit(1),
+	)
+	if (Option.isSome(live)) {
+		const call = live.value
+		if (present.length === 0) {
+			yield* db.run(
+				SQLite.update(schema.voiceCallsTable)
+					.set({ endedAt: now, presentIds: [] })
+					.where(($) => [$.id.eq(call.id)]),
+			)
+			yield* Effect.annotateCurrentSpan({ "voice.call": "ended" })
+			return
+		}
+		const joinedIds = joinedOf(call.joinedIds, present)
+		if (sameIds(call.presentIds, present) && sameIds(call.joinedIds, joinedIds)) return
+		yield* db.run(
+			SQLite.update(schema.voiceCallsTable)
+				.set({ presentIds: [...present], joinedIds })
+				.where(($) => [$.id.eq(call.id)]),
+		)
+		yield* Effect.annotateCurrentSpan({ "voice.call": "updated" })
+		return
+	}
+	const starter = present[0]
+	if (starter === undefined) return
+	// The object's own channel: a thread's object is the thread's.
+	const channelId = yield* readObjectMeta("id")
+	if (Option.isNone(channelId)) return
+	const conversation = yield* readObjectMeta(CHANNEL_CONVERSATION_KEY)
+	const id = MessageId.make(crypto.randomUUID())
+	yield* db.run(
+		SQLite.insertInto(schema.messagesTable).values({
+			id,
+			channelId: ChannelId.make(channelId.value),
+			conversationId: Option.getOrNull(
+				Option.map(conversation, (value) => ConnectConversationId.make(value)),
+			),
+			authorId: starter,
+			content: CALL_MESSAGE_CONTENT,
+			embeds: null,
+			replyToMessageId: null,
+			threadChannelId: null,
+			createdAt: now,
+			deletedAt: null,
+		}),
+	)
+	yield* db.run(
+		SQLite.insertInto(schema.voiceCallsTable).values({
+			id,
+			channelId: ChannelId.make(channelId.value),
+			startedBy: starter,
+			startedAt: now,
+			endedAt: null,
+			presentIds: [...present],
+			joinedIds: [...present],
+		}),
+	)
+	yield* Effect.annotateCurrentSpan({ "voice.call": "started", "voice.call.id": id })
+})
+
+/**
+ * The call as it is now, to its record and to the org. Joins the caller's transaction, so the list
+ * and its change commit together. A channel no org has claimed yet has nobody to tell.
  */
 const publishParticipants = Effect.gen(function* () {
-	const organizationId = yield* readObjectMeta(CHANNEL_ORG_KEY)
-	if (Option.isNone(organizationId)) return
 	const db = yield* Database.Database
 	const sessions = yield* db.run(
 		SQLite.from(schema.voiceSessionsTable)
@@ -41,6 +130,9 @@ const publishParticipants = Effect.gen(function* () {
 				[$.userId, "asc"],
 			]),
 	)
+	yield* syncCall(sessions.map((session) => session.userId))
+	const organizationId = yield* readObjectMeta(CHANNEL_ORG_KEY)
+	if (Option.isNone(organizationId)) return
 	yield* enqueueEffect(
 		VoiceOrgEffects.setVoiceParticipants,
 		{ kind: "org", id: organizationId.value },

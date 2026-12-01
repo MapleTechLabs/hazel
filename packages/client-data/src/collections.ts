@@ -20,6 +20,7 @@ import {
 	JsonDate,
 	Message,
 	MessageAgentMark,
+	VoiceCall,
 	MessageReaction,
 	Notification,
 	NotificationOverride,
@@ -151,6 +152,8 @@ export const makeCollections = (deps: CollectionDeps) => {
 	const messageReactionCollection = channelCollectionOf("message_reactions", MessageReaction.Schema)
 	/** Messages an agent wrote for their author (the author's organization only). */
 	const messageAgentMarkCollection = channelCollectionOf("message_agent_marks", MessageAgentMark.Schema)
+	/** Each call in a channel, keyed by its card message (`voice_calls`). */
+	const voiceCallCollection = channelCollectionOf("voice_calls", VoiceCall.Schema)
 	const pinnedMessageCollection = channelCollectionOf("pinned_messages", PinnedMessage.Schema)
 	const notificationCollection = syncedCollection("notifications", Notification.Schema, userSources)
 	const userCollection = orgCollection("users", User.Schema)
@@ -365,6 +368,7 @@ export const makeCollections = (deps: CollectionDeps) => {
 		messageCollection,
 		messageReactionCollection,
 		messageAgentMarkCollection,
+		voiceCallCollection,
 		pinnedMessageCollection,
 		notificationCollection,
 		userCollection,
