@@ -1,5 +1,5 @@
 {
-	"migration": "0005_voice_participants",
+	"migration": "0006_voice_calls",
 	"entities": [
 		{
 			"kind": "table",
@@ -67,6 +67,13 @@
 		{
 			"kind": "table",
 			"name": "typing_indicators",
+			"primaryKey": {
+				"columns": ["id"]
+			}
+		},
+		{
+			"kind": "table",
+			"name": "voice_calls",
 			"primaryKey": {
 				"columns": ["id"]
 			}
@@ -773,6 +780,69 @@
 		},
 		{
 			"kind": "column",
+			"table": "voice_calls",
+			"name": "id",
+			"position": 0,
+			"type": "text",
+			"notNull": true,
+			"default": null
+		},
+		{
+			"kind": "column",
+			"table": "voice_calls",
+			"name": "channelId",
+			"position": 1,
+			"type": "text",
+			"notNull": true,
+			"default": null
+		},
+		{
+			"kind": "column",
+			"table": "voice_calls",
+			"name": "startedBy",
+			"position": 2,
+			"type": "text",
+			"notNull": true,
+			"default": null
+		},
+		{
+			"kind": "column",
+			"table": "voice_calls",
+			"name": "startedAt",
+			"position": 3,
+			"type": "text",
+			"notNull": true,
+			"default": null
+		},
+		{
+			"kind": "column",
+			"table": "voice_calls",
+			"name": "endedAt",
+			"position": 4,
+			"type": "text",
+			"notNull": false,
+			"default": null
+		},
+		{
+			"kind": "column",
+			"table": "voice_calls",
+			"name": "presentIds",
+			"position": 5,
+			"type": "text",
+			"notNull": true,
+			"default": null
+		},
+		{
+			"kind": "column",
+			"table": "voice_calls",
+			"name": "joinedIds",
+			"position": 6,
+			"type": "text",
+			"notNull": true,
+			"default": null
+		},
+		{
+			"kind": "column",
 			"table": "voice_sessions",
 			"name": "userId",
 			"position": 0,
@@ -1065,6 +1135,13 @@
 			"name": "typing_indicators_timestamp_idx",
 			"unique": false,
 			"columns": ["\"lastTyped\""]
+		},
+		{
+			"kind": "index",
+			"table": "voice_calls",
+			"name": "voice_calls_ended_at_idx",
+			"unique": false,
+			"columns": ["\"endedAt\""]
 		},
 		{
 			"kind": "index",

@@ -145,6 +145,17 @@ export const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
 										AppRoute.ChatChannel({ orgSlug, channelId: threadChannelId }),
 									),
 					OpenLink: ({ url }) => navigator.open(url),
+					// A call card's Join: the app's call joins it (or shows it, when the user is in it).
+					JoinCall: ({ channelId: callChannelId }) => {
+						const channel = data.collections.channelCollection.state.get(callChannelId)
+						const name = channel?.name.trim() ?? ""
+						return requests.send(
+							AppRequest.JoinVoice({
+								channelId: callChannelId,
+								name: name === "" ? "Call" : name,
+							}),
+						)
+					},
 					EditProfile: () => openRoute(navigator, AppRoute.MySettingsProfile({ orgSlug })),
 					MessageUser: ({ userId, viewerId, name }) => messageUser(userId, viewerId, name),
 					ViewProfile: ({ userId }) => openRoute(navigator, AppRoute.Profile({ orgSlug, userId })),

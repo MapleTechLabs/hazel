@@ -193,6 +193,75 @@ describe("hz:menu", () => {
 	})
 })
 
+const volumeEntries = (value: number): Plain => [
+	{
+		title: "Grace",
+		entries: [
+			{
+				id: "volume",
+				label: "Volume",
+				range: { value, min: 0, max: 200, step: 5, valueText: `${value}%` },
+			},
+			{ id: "mute", label: "Mute for me", checked: false },
+		],
+	},
+]
+
+const openVolumeMenu = async () => {
+	const menu = mount("contextMenu", { entries: volumeEntries(100) }, ["select", "change"])
+	menu.content.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+	await settle()
+	const panel = menu.node.querySelector<HTMLElement>(":scope > [data-hz-part=panel]")!
+	const [volume, mute] = [...panel.querySelectorAll<HTMLElement>("[data-hz-part=item]")]
+	return { ...menu, panel, volume: volume!, mute: mute! }
+}
+
+const key = (target: Element, name: string) =>
+	target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }))
+
+describe("a menu's slider entry", () => {
+	it("is a slider named by its label, saying its value", async () => {
+		const { volume } = await openVolumeMenu()
+		expect(volume.getAttribute("role")).toBe("slider")
+		expect(volume.getAttribute("aria-label")).toBe("Volume")
+		expect(volume.getAttribute("aria-valuenow")).toBe("100")
+		expect(volume.getAttribute("aria-valuemin")).toBe("0")
+		expect(volume.getAttribute("aria-valuemax")).toBe("200")
+		expect(volume.getAttribute("aria-valuetext")).toBe("100%")
+		expect(part(volume, "itemRangeValue").textContent).toBe("100%")
+	})
+
+	it("moves with the arrows across, steps through entries with the arrows down, and stays open", async () => {
+		const { panel, volume, mute, fired } = await openVolumeMenu()
+		expect(document.activeElement).toBe(volume)
+		key(volume, "ArrowRight")
+		key(volume, "ArrowRight")
+		key(volume, "PageDown")
+		expect(fired).toEqual([
+			["change", { id: "volume", value: 105 }],
+			["change", { id: "volume", value: 110 }],
+			["change", { id: "volume", value: 60 }],
+		])
+		key(volume, "Enter")
+		expect(isOpen(panel)).toBe(true)
+		key(volume, "ArrowDown")
+		expect(document.activeElement).toBe(mute)
+	})
+
+	it("takes the Model's value in place while open: the same node, and the focus stays", async () => {
+		const { set, panel, volume, fired } = await openVolumeMenu()
+		key(volume, "ArrowRight")
+		set("entries", volumeEntries(105))
+		const [after] = [...panel.querySelectorAll<HTMLElement>("[data-hz-part=item]")]
+		expect(after).toBe(volume)
+		expect(document.activeElement).toBe(volume)
+		expect(volume.getAttribute("aria-valuenow")).toBe("105")
+		expect(part(volume, "itemRangeValue").textContent).toBe("105%")
+		key(volume, "ArrowRight")
+		expect(fired.at(-1)).toEqual(["change", { id: "volume", value: 110 }])
+	})
+})
+
 describe("hz:dialog footer", () => {
 	it("holds the scroller's foot, and leaves the slots of what is inside the dialog alone", async () => {
 		const { content } = mount("dialog", { open: true, title: "Rename" }, ["dismiss"])

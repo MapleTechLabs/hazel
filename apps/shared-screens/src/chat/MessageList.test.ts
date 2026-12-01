@@ -30,7 +30,16 @@ import { EmojiPicker, EmojiPickerEvents } from "./pickers/EmojiPicker"
 import { answerRowLookups } from "./row-lookups.testing"
 import { noRichParts } from "./rich/embeds"
 import { parseMarkdown, plainLine } from "./rich-text"
-import { type ChatMessage, type Entry, firstNewIdOf, type Lookups, newCountOf, toEntries } from "./rows"
+import {
+	type ChatMessage,
+	type Entry,
+	firstNewIdOf,
+	type Lookups,
+	messageRow,
+	newCountOf,
+	rowWithCallButton,
+	toEntries,
+} from "./rows"
 
 const NOW = Date.parse("2026-11-26T12:00:00.000Z")
 const MINUTE = 60_000
@@ -208,6 +217,61 @@ describe("toEntries", () => {
 			"delete",
 			"copyId",
 		])
+	})
+})
+
+describe("call cards", () => {
+	const live = message(7, ada, NOW - 5 * MINUTE, {
+		content: "Started a call",
+		call: {
+			startedAtMs: NOW - 5 * MINUTE,
+			endedAtMs: null,
+			presentIds: [ada, grace],
+			joinedIds: [ada, grace],
+		},
+	})
+
+	it("a live call's row is its card: who is in it now, Join, no edit or copy", () => {
+		const row = messageRow(live, false, lookups())
+		assert.deepStrictEqual(row.call, {
+			live: true,
+			startedAt: NOW - 5 * MINUTE,
+			people: [
+				{ name: "Ada Lovelace", initials: initialsOf("Ada Lovelace") },
+				{ name: "Grace Hopper", initials: initialsOf("Grace Hopper") },
+			],
+			button: "join",
+		})
+		assert.deepStrictEqual(row.body, [[BlockKind.paragraph, ["Call in progress"]]])
+		assert.isFalse(row.actions?.includes("edit"))
+		assert.isFalse(row.actions?.includes("copy"))
+		assert.isTrue(row.actions?.includes("thread"))
+	})
+
+	it("an ended call shows everyone who was in it, its length, and no button", () => {
+		const ended = message(8, ada, NOW - 30 * MINUTE, {
+			call: {
+				startedAtMs: NOW - 30 * MINUTE,
+				endedAtMs: NOW - 7 * MINUTE,
+				presentIds: [],
+				joinedIds: [ada, grace],
+			},
+		})
+		const row = messageRow(ended, false, lookups())
+		assert.strictEqual(row.call?.live, false)
+		assert.strictEqual(row.call?.endedAt, NOW - 7 * MINUTE)
+		assert.strictEqual(row.call?.people.length, 2)
+		assert.isUndefined(row.call?.button)
+		assert.deepStrictEqual(row.body, [[BlockKind.paragraph, ["Call ended · 23 min"]]])
+	})
+
+	it("the viewer's own call opens instead, and a host without calls offers nothing, each one object", () => {
+		const row = messageRow(live, false, lookups())
+		assert.strictEqual(rowWithCallButton(row, "join"), row)
+		const open = rowWithCallButton(row, "open")
+		assert.strictEqual(open.call?.button, "open")
+		assert.strictEqual(rowWithCallButton(row, "open"), open)
+		assert.isUndefined(rowWithCallButton(row, undefined).call?.button)
 	})
 })
 

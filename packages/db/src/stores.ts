@@ -105,6 +105,8 @@ export const channelTables = [
 	schema.chatSyncEventReceiptsTable,
 	schema.typingIndicatorsTable,
 	schema.messageAgentMarksTable,
+	// Synced: the channel's calls, each with its card message.
+	schema.voiceCallsTable,
 	// Not synced: who is in the channel's voice call (`worker/objects/channel/voice.ts`).
 	schema.voiceSessionsTable,
 	// Projections from the `OrgObject`.

@@ -1,7 +1,7 @@
 /**
  * `hz:contextMenu` on the web (lane A3): its children are the region; a right click, a long press
  * (touch), Shift+F10 or the ContextMenu key inside it opens the entries at the pointer or the focused
- * element (`menu-list.ts`). A pick raises `select`. In a gallery frame it draws open in place.
+ * element (`menu-list.ts`). A pick raises `select`; a slider entry raises `change {id, value}` and stays open. In a gallery frame it draws open in place.
  */
 import type { Rect } from "../../../vocabulary/Hazel.ts"
 import { measureNode } from "../../focus/measure.ts"
@@ -25,7 +25,12 @@ export const primitive = definePrimitive("contextMenu", ({ document, tag, outer 
 	const node = outer("div")
 	const content = part(document, "div", "content")
 	node.append(content)
-	const list = createMenuList(document, node, (id) => fire(primitive, "select", { id }))
+	const list = createMenuList(
+		document,
+		node,
+		(id) => fire(primitive, "select", { id }),
+		(id, value) => fire(primitive, "change", { id, value }),
+	)
 
 	const openAt = (rect: Rect) => {
 		list.close(false)

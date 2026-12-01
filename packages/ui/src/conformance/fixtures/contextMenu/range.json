@@ -1,0 +1,34 @@
+{
+	"about": "A menu entry that is a slider (`range`): a call tile's right click, under the person's name: their volume on one line, which moves without closing the menu (`change {id, value}`).",
+	"frame": "inline",
+	"root": {
+		"tag": "contextMenu",
+		"props": {
+			"entries": [
+				{
+					"title": "Grace Hopper",
+					"entries": [
+						{
+							"id": "volume",
+							"label": "Volume",
+							"icon": "volume",
+							"range": { "value": 80, "min": 0, "max": 200, "step": 5, "valueText": "80%" }
+						},
+						{ "id": "mute", "label": "Mute for me", "icon": "headphones-off", "checked": false },
+						{ "id": "reset-volume", "label": "Reset volume", "icon": "refresh" }
+					]
+				},
+				{ "entries": [{ "id": "pin", "label": "Pin", "icon": "pin" }] }
+			]
+		},
+		"events": ["select", "change"],
+		"children": [{ "tag": "text", "children": ["Right click Grace's tile"] }]
+	},
+	"aria": [
+		{ "role": "menu" },
+		{ "role": "slider", "name": "Volume" },
+		{ "role": "menuitemcheckbox", "name": "Mute for me" },
+		{ "role": "menuitem", "name": "Pin" }
+	],
+	"pending": { "ios": "S3" }
+}

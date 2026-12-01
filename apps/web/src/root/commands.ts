@@ -28,6 +28,7 @@ import type { CurrentUser } from "../session"
 import { applyTheme, ResolvedTheme, saveThemePreference, ThemeCustomization, ThemePreference } from "../theme"
 import { publish } from "./bus"
 import { voiceCallLayer } from "../voice/VoiceCall"
+import { OpenCallChat } from "../voice/VoiceStage"
 import { AppMessage } from "./message"
 
 /** How long the app waits before asking again after the API did not answer. */
@@ -286,4 +287,4 @@ export const shellCommandsLayer = Layer.mergeAll(
  * Everything the root provides: the shell's, and the voice call's, which wraps the shell (`app.ts`)
  * and so takes its Layers from the root like the shell.
  */
-export const commandsLayer = Layer.mergeAll(shellCommandsLayer, voiceCallLayer)
+export const commandsLayer = Layer.mergeAll(shellCommandsLayer, voiceCallLayer, OpenCallChat.layer)

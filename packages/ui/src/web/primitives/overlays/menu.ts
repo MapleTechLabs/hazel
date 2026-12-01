@@ -1,7 +1,7 @@
 /**
  * `hz:menu` on the web (lane A3): a menu button. The `trigger` slot is the button (a plain one with
  * `label` and a chevron when the view gives none); pressing it, or ArrowDown/ArrowUp on it, opens
- * the entries below it (`menu-list.ts`). The menu holds its own open state; a pick raises `select`.
+ * the entries below it (`menu-list.ts`). The menu holds its own open state; a pick raises `select`, a slider entry `change {id, value}`.
  * In a gallery frame it draws open in place, so the case shows its entries.
  */
 import { measureNode } from "../../focus/measure.ts"
@@ -23,7 +23,12 @@ export const primitive = definePrimitive("menu", ({ document, tag, outer }) => {
 	button.append(buttonLabel, chevron)
 	node.append(content, button)
 
-	const list = createMenuList(document, node, (id) => fire(primitive, "select", { id }))
+	const list = createMenuList(
+		document,
+		node,
+		(id) => fire(primitive, "select", { id }),
+		(id, value) => fire(primitive, "change", { id, value }),
+	)
 	let label = ""
 
 	/** The slot's own control, else the slot; the plain button when there is no slot. */

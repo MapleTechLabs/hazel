@@ -20,6 +20,7 @@ export const message = defineRecipe<
 	| "text"
 	| "reactions"
 	| "thread"
+	| "call"
 	| "failure"
 	| "reaction"
 	| "emoji"
@@ -40,6 +41,7 @@ export const message = defineRecipe<
 		text: { kind: "part", in: "body" },
 		reactions: { kind: "part", in: "body" },
 		thread: { kind: "part", in: "body" },
+		call: { kind: "part", in: "body" },
 		failure: { kind: "part", in: "body" },
 		reaction: { kind: "part", in: "reactions" },
 		emoji: { kind: "part", in: "reaction" },
@@ -79,6 +81,16 @@ export const message = defineRecipe<
 				borderWidth: "hairline",
 				// A wash, as every fill inside a row: it stacks on the row's hover, pinned and highlighted
 				// fills. Its edge is an alpha one too: the opaque `border` is no darker than a tinted row.
+				borderColor: "separator",
+				background: "wash",
+				text: "label",
+			},
+			// A voice call's card: the thread card's quiet surface; its inside is the renderer's.
+			call: {
+				paddingX: "3",
+				paddingY: "2.5",
+				radius: "lg",
+				borderWidth: "hairline",
 				borderColor: "separator",
 				background: "wash",
 				text: "label",

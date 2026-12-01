@@ -26,6 +26,16 @@ export interface ChatMessage {
 	readonly pinnedId: string | null
 	/** Its embeds and the links its text unfurls (`rich/embeds.ts`). */
 	readonly rich: RichParts
+	/** The voice call it is the card of (`voice_calls`); absent or null for any other message. */
+	readonly call?: ChatCall | null
+}
+
+/** A voice call's record, as the card message carries it. */
+export interface ChatCall {
+	readonly startedAtMs: number
+	readonly endedAtMs: number | null
+	readonly presentIds: ReadonlyArray<UserId>
+	readonly joinedIds: ReadonlyArray<UserId>
 }
 
 export interface ChatUser {
@@ -204,6 +214,52 @@ const replyOf = (lookups: Lookups, names: Names, replyTo: MessageId | null) => {
 	})
 }
 
+/** How long an ended call lasted, in the text a host without the card shows: `23 min`. */
+const lengthLabel = (ms: number) => {
+	const minutes = Math.floor(Math.max(0, ms) / 60_000)
+	if (minutes < 1) return "under a minute"
+	const hours = Math.floor(minutes / 60)
+	const rest = minutes % 60
+	return hours === 0 ? `${minutes} min` : rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
+}
+
+/**
+ * A call's card: who is in it now (or, once over, everyone who was) as faces, with "Join" while it
+ * goes on. The list's view turns the button into "Open" for the call the user is in, and drops it
+ * where the host cannot call (`rowWithCallButton`).
+ */
+const callOf = (lookups: Lookups, call: ChatCall): Content.CallSummary => {
+	const live = call.endedAtMs === null
+	const people = (live ? call.presentIds : call.joinedIds).flatMap((userId) => {
+		const name = displayNameOf(lookups, userId)
+		if (name === undefined) return []
+		const avatar = lookups.users.get(userId)?.avatarUrl ?? undefined
+		return [compact<Content.CallPerson>({ name, initials: initialsOf(name), avatar })]
+	})
+	return compact<Content.CallSummary>({
+		live,
+		startedAt: call.startedAtMs,
+		endedAt: call.endedAtMs ?? undefined,
+		people,
+		button: live ? "join" : undefined,
+	})
+}
+
+/** The text that stands for a call's card where a host does not draw it. */
+const callText = (call: ChatCall): Content.MessageRow["body"] => [
+	[
+		BlockKind.paragraph,
+		[
+			call.endedAtMs === null
+				? "Call in progress"
+				: `Call ended · ${lengthLabel(call.endedAtMs - call.startedAtMs)}`,
+		],
+	],
+]
+
+/** What a call card's row offers: no edit, copy or text to select; the rest as any row. */
+const CALL_EXCLUDED: ReadonlyArray<MessageAction> = ["edit", "copy", "selectText"]
+
 /** What the row offers: today's toolbar (react, copy, edit, reply, delete) and its More menu. */
 export const actionsOf = (
 	isOwn: boolean,
@@ -239,6 +295,30 @@ export const rowWithoutThread = (row: Content.MessageRow): Content.MessageRow =>
 			(stripped = { ...row, actions: row.actions.filter((action) => action !== "thread") }),
 		)
 	return stripped
+}
+
+const callButtons = new WeakMap<Content.MessageRow, Map<string, Content.MessageRow>>()
+
+/**
+ * The row with its call card's button as the viewer has it: `open` for the call they are in, `join`
+ * for another, none where the host cannot call. The same object for the same row and button, so
+ * the renderer (which skips a `===` prop) leaves it.
+ */
+export const rowWithCallButton = (
+	row: Content.MessageRow,
+	button: Content.CallSummary["button"],
+): Content.MessageRow => {
+	const call = row.call
+	if (call === undefined || call.button === undefined || call.button === button) return row
+	let byButton = callButtons.get(row)
+	if (byButton === undefined) callButtons.set(row, (byButton = new Map()))
+	const key = button ?? "none"
+	let changed = byButton.get(key)
+	if (changed === undefined) {
+		const { button: _, ...rest } = call
+		byButton.set(key, (changed = { ...row, call: button === undefined ? rest : { ...rest, button } }))
+	}
+	return changed
 }
 
 /** Structural equality over plain data (the lookups' records), `===` first. */
@@ -410,13 +490,15 @@ export const messageRow = (message: ChatMessage, grouped: boolean, lookups: Look
 	const reply = replyOf(lookups, names, message.replyToMessageId)
 	const files = filesOf(lookups, message.id, message.rich.images)
 	const showHeader = !grouped || reply !== undefined
+	const call = message.call ?? null
+	const actions = actionsOf(isOwn, message.isPinned, files?.some((file) => file.kind === "image") === true)
 	return compact({
 		author: showHeader ? author : undefined,
 		initials: showHeader && author !== undefined ? initialsOf(author) : undefined,
 		avatar: showHeader ? (user?.avatarUrl ?? undefined) : undefined,
 		provider: showHeader && user !== undefined ? providerOf(user) : undefined,
 		time: formatTime(message.createdAtMs),
-		body: bodyOf(message, lookups),
+		body: call === null ? bodyOf(message, lookups) : callText(call),
 		reactions: reactionsOf(lookups, message.id),
 		quick: [...QUICK_EMOJIS],
 		edited:
@@ -427,7 +509,8 @@ export const messageRow = (message: ChatMessage, grouped: boolean, lookups: Look
 		files,
 		embeds: message.rich.cards.length === 0 ? undefined : message.rich.cards,
 		thread: threadOf(lookups, names, message.threadChannelId),
-		actions: actionsOf(isOwn, message.isPinned, files?.some((file) => file.kind === "image") === true),
+		call: call === null ? undefined : callOf(lookups, call),
+		actions: call === null ? actions : actions.filter((action) => !CALL_EXCLUDED.includes(action)),
 	})
 }
 

@@ -6,8 +6,15 @@
  * A pointer on its way to an open submenu may cross other rows: the submenu waits a moment before it
  * closes, and stays once the pointer is in it. An entry may carry a `shortcut`, drawn as a key hint
  * at its end (a row's actions, `p5-row-actions`).
+ *
+ * An entry with a `range` is a slider row (a call's volume for one person): its name and value over
+ * a track. It takes its turn in the arrow-key order; ArrowLeft and ArrowRight (Page Up and Down ten
+ * steps) move it, a press on the track jumps there and drags, and each new value raises
+ * `onChange(id, value)` with the menu left open. New entries while the menu is open, of the same
+ * ids in the same order, are patched in place, so a drag or the focus survives the Model
+ * sending the value back.
  */
-import type { MenuEntry, MenuGroups, MenuLeaf } from "../../../vocabulary/content.ts"
+import type { MenuEntry, MenuGroups, MenuLeaf, MenuRange } from "../../../vocabulary/content.ts"
 import type { Rect } from "../../../vocabulary/Hazel.ts"
 import { focusElement } from "../../focus/focusable.ts"
 import { type Layer, openLayer } from "../../focus/layers.ts"
@@ -24,7 +31,9 @@ import {
 import { svg } from "../../icons.ts"
 import { play } from "../../motion.ts"
 import { ariaKeys } from "../aria-keys.ts"
+import { snap } from "../controls/slider.ts"
 import { flag, part } from "../define.ts"
+import { ensureSheet } from "../list/runtime.ts"
 import { isRendered, nextId } from "./overlay.ts"
 
 export interface OpenOptions {
@@ -91,15 +100,64 @@ const stepFor = (key: string): 1 | -1 | "first" | "last" | undefined =>
 
 const enabled = (item: HTMLElement) => item.getAttribute("aria-disabled") !== "true"
 
+/** Ten steps a press: Page Up and Page Down on a slider entry, as on `hz:slider`. */
+const PAGE = 10
+
+/** A slider entry's positions along its track; its look is the recipe's (`itemRange*`). */
+const rangeCss = `
+[data-hz-part="itemRangeTrack"] {
+	position: relative; flex: 1; margin-inline-end: calc(var(--hz-space-4) / 2); touch-action: pan-y; cursor: pointer;
+}
+/* The track starts in the labels' column, so the slider lines up with the rows under it; the
+   thumb's half at 0% sits in the gap after the icon. Wide enough for "200%": the track does not move as the value changes. */
+[data-hz-part="itemRangeValue"] { min-inline-size: 4ch; text-align: end; }
+[data-hz-part="itemRangeFill"] {
+	position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--hz-range-at); pointer-events: none;
+}
+[data-hz-part="itemRangeThumb"] {
+	position: absolute; top: 50%; inset-inline-start: var(--hz-range-at); translate: -50% -50%; pointer-events: none;
+	transition: scale var(--hz-duration-fast) var(--hz-ease-out);
+}
+[data-hz-part="item"][data-dragging] [data-hz-part="itemRangeThumb"] { scale: 1.1; }
+[data-hz-part="item"][role="slider"]:focus-visible [data-hz-part="itemRangeThumb"] { border-color: var(--hz-color-focus-ring); }
+@media (prefers-reduced-motion: reduce) { [data-hz-part="itemRangeThumb"] { transition: none; } }
+@media (forced-colors: active) {
+	[data-hz-part="itemRangeTrack"] { border: 1px solid ButtonText; }
+	[data-hz-part="itemRangeFill"] { background-color: Highlight; }
+	[data-hz-part="itemRangeThumb"] { background-color: ButtonText; border-color: ButtonText; }
+}
+`
+
+/** What decides the panel's nodes: every group's title presence and each entry's id and kind. */
+const layoutKeyOf = (groups: MenuListGroups) =>
+	JSON.stringify(
+		groups.map((group) => [
+			group.title !== undefined,
+			group.subtitle !== undefined,
+			group.entries.map((entry) => [
+				entry.id,
+				entry.icon ?? null,
+				entry.checked !== undefined,
+				entry.range !== undefined,
+				"entries" in entry && entry.entries !== undefined
+					? entry.entries.map((leaf) => leaf.id)
+					: null,
+				entry.shortcut ?? null,
+			]),
+		]),
+	)
+
 const hasIcon = (entries: ReadonlyArray<MenuListEntry>) => entries.some((entry) => entry.icon !== undefined)
 
 export const createMenuList = (
 	document: Document,
 	outer: HTMLElement,
 	onSelect: (id: string) => void,
+	onChange: (id: string, value: number) => void = () => {},
 ): MenuList => {
 	// At create, not first open: a closed panel's hiding rule must be there before it draws.
 	installOverlayStyles(document)
+	ensureSheet(document, "menu-range", rangeCss)
 	const panel = makePopoverPanel(part(document, "div", "panel"))
 	panel.setAttribute("role", "menu")
 	panel.id = nextId("menu")
@@ -122,6 +180,8 @@ export const createMenuList = (
 	let typedAt = 0
 	const schedule = whenConnected(outer)
 	const leaves = new Map<HTMLElement, MenuListEntry>()
+	/** Each slider entry's value as last drawn or sent, so quick steps build on each other. */
+	const ranges = new Map<HTMLElement, number>()
 
 	const highlight = (menu: HTMLElement, item: HTMLElement | undefined) => {
 		for (const each of itemsOf(menu)) flag(each, "highlighted", each === item)
@@ -177,6 +237,8 @@ export const createMenuList = (
 	const pick = (item: HTMLElement) => {
 		const entry = leaves.get(item)
 		if (entry === undefined || !enabled(item)) return
+		// A slider is moved, never picked: the menu stays.
+		if (entry.range !== undefined) return
 		if ("entries" in entry && entry.entries !== undefined) {
 			openSubmenu(item, entry, true)
 			return
@@ -185,13 +247,100 @@ export const createMenuList = (
 		onSelect(entry.id)
 	}
 
+	/** Draw a slider entry at `range` (its value as given, clamped). */
+	const drawRange = (item: HTMLElement, label: string, range: MenuRange) => {
+		const { min, max } = range
+		const shown = Math.min(max, Math.max(min, range.value))
+		ranges.set(item, shown)
+		item.style.setProperty("--hz-range-at", `${(max > min ? (shown - min) / (max - min) : 0) * 100}%`)
+		item.setAttribute("aria-label", label)
+		item.setAttribute("aria-valuemin", String(min))
+		item.setAttribute("aria-valuemax", String(max))
+		item.setAttribute("aria-valuenow", String(shown))
+		if (range.valueText === undefined) item.removeAttribute("aria-valuetext")
+		else item.setAttribute("aria-valuetext", range.valueText)
+		const value = item.querySelector<HTMLElement>("[data-hz-part=itemRangeValue]")
+		if (value !== null) value.textContent = range.valueText ?? String(shown)
+	}
+
+	/** Send `next` for a slider entry, snapped to its grid, when it is a change. */
+	const moveRange = (item: HTMLElement, next: number) => {
+		const range = leaves.get(item)?.range
+		if (range === undefined || !enabled(item)) return
+		const snapped = snap(next, range.min, range.max, range.step)
+		if (snapped === ranges.get(item)) return
+		ranges.set(item, snapped)
+		onChange(item.dataset.id ?? "", snapped)
+	}
+
+	const rangeNode = (item: HTMLElement) => {
+		// One line, in the row's own column: the track, then the value. The name is the row's
+		// accessible name (`aria-label`); its icon says what it is to the eye.
+		const range = part(document, "div", "itemRange")
+		const track = part(document, "div", "itemRangeTrack")
+		track.append(part(document, "div", "itemRangeFill"), part(document, "div", "itemRangeThumb"))
+		const value = part(document, "span", "itemRangeValue")
+		value.setAttribute("aria-hidden", "true")
+		range.append(track, value)
+		const valueAt = (clientX: number) => {
+			const bounds = leaves.get(item)?.range
+			if (bounds === undefined) return 0
+			const rect = track.getBoundingClientRect()
+			const rtl = document.defaultView?.getComputedStyle(track).direction === "rtl"
+			const fraction = rect.width > 0 ? Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) : 0
+			return bounds.min + (rtl ? 1 - fraction : fraction) * (bounds.max - bounds.min)
+		}
+		let dragging = false
+		track.addEventListener("pointerdown", (event) => {
+			if (event.button !== 0 || !enabled(item)) return
+			event.preventDefault()
+			dragging = true
+			flag(item, "dragging", true)
+			track.setPointerCapture?.(event.pointerId)
+			focusElement(item)
+			moveRange(item, valueAt(event.clientX))
+		})
+		track.addEventListener("pointermove", (event) => {
+			if (dragging) moveRange(item, valueAt(event.clientX))
+		})
+		const stop = () => {
+			dragging = false
+			flag(item, "dragging", false)
+		}
+		track.addEventListener("pointerup", stop)
+		track.addEventListener("pointercancel", stop)
+		return range
+	}
+
+	/** Bring a drawn entry's node up to `entry`, of the same layout key (`layoutKeyOf`). */
+	const patchItem = (item: HTMLElement, entry: MenuListEntry) => {
+		leaves.set(item, entry)
+		if (entry.disabled === true) item.setAttribute("aria-disabled", "true")
+		else item.removeAttribute("aria-disabled")
+		flag(item, "destructive", entry.destructive)
+		if (entry.range !== undefined) {
+			drawRange(item, entry.label, entry.range)
+			return
+		}
+		const label = item.querySelector<HTMLElement>(":scope > [data-hz-part=itemLabel]")
+		if (label !== null) label.textContent = entry.label
+		if (entry.checked !== undefined) {
+			item.setAttribute("aria-checked", String(entry.checked === true))
+			const check = item.querySelector<HTMLElement>(":scope > [data-hz-part=itemCheck]")
+			if (check !== null) check.hidden = entry.checked !== true
+		}
+	}
+
 	/** `iconColumn`: an entry of its menu has an icon, so one without keeps the column's room. */
 	const itemNode = (entry: MenuListEntry, inSubmenu: boolean, iconColumn: boolean) => {
 		const item = part(document, "div", "item")
 		item.tabIndex = -1
 		item.dataset.id = entry.id
-		const checkable = entry.checked !== undefined
-		item.setAttribute("role", checkable ? "menuitemcheckbox" : "menuitem")
+		const checkable = entry.checked !== undefined && entry.range === undefined
+		item.setAttribute(
+			"role",
+			entry.range !== undefined ? "slider" : checkable ? "menuitemcheckbox" : "menuitem",
+		)
 		if (checkable) item.setAttribute("aria-checked", String(entry.checked === true))
 		if (entry.disabled === true) item.setAttribute("aria-disabled", "true")
 		flag(item, "destructive", entry.destructive)
@@ -200,6 +349,18 @@ export const createMenuList = (
 			const spacer = part(document, "span", "itemIcon")
 			spacer.setAttribute("aria-hidden", "true")
 			item.append(spacer)
+		}
+		if (entry.range !== undefined) {
+			item.setAttribute("aria-orientation", "horizontal")
+			item.append(rangeNode(item))
+			leaves.set(item, entry)
+			drawRange(item, entry.label, entry.range)
+			item.addEventListener("pointermove", () => {
+				const menu = inSubmenu ? submenu : panel
+				if (item.dataset.highlighted === undefined) highlight(menu, item)
+				if (!inSubmenu) closeSubmenuSoon()
+			})
+			return item
 		}
 		const label = part(document, "span", "itemLabel")
 		label.textContent = entry.label
@@ -260,8 +421,30 @@ export const createMenuList = (
 		return node
 	}
 
+	/** Patch the open panel to `next` when its entries are the same ids; false when it must be drawn anew. */
+	const patch = (next: MenuListGroups): boolean => {
+		if (layoutKeyOf(next) !== layoutKeyOf(groups)) return false
+		const nodes = [...panel.querySelectorAll<HTMLElement>(":scope > [data-hz-part=group]")]
+		next.forEach((group, index) => {
+			const node = nodes[index]
+			if (node === undefined) return
+			const title = node.querySelector<HTMLElement>(":scope > [data-hz-part=groupTitle]")
+			if (title !== null) title.textContent = group.title ?? ""
+			const subtitle = node.querySelector<HTMLElement>(":scope > [data-hz-part=groupSubtitle]")
+			if (subtitle !== null) subtitle.textContent = group.subtitle ?? ""
+			const items = [...node.querySelectorAll<HTMLElement>(":scope > [data-hz-part=item]")]
+			group.entries.forEach((entry, at) => {
+				const item = items[at]
+				if (item !== undefined) patchItem(item, entry)
+			})
+		})
+		groups = next
+		return true
+	}
+
 	const render = () => {
 		leaves.clear()
+		ranges.clear()
 		// The groups of a menu share the icon column.
 		const iconColumn = groups.some((group) => hasIcon(group.entries))
 		const children: Array<HTMLElement> = []
@@ -311,8 +494,24 @@ export const createMenuList = (
 			event.preventDefault()
 			event.stopPropagation()
 		}
+		const range = current === undefined ? undefined : leaves.get(current)?.range
+		const nudge =
+			range === undefined
+				? undefined
+				: event.key === "ArrowRight"
+					? range.step
+					: event.key === "ArrowLeft"
+						? -range.step
+						: event.key === "PageUp"
+							? range.step * PAGE
+							: event.key === "PageDown"
+								? -range.step * PAGE
+								: undefined
 		const step = stepFor(event.key)
-		if (step !== undefined) {
+		if (current !== undefined && range !== undefined && nudge !== undefined) {
+			handled()
+			moveRange(current, (ranges.get(current) ?? range.value) + nudge)
+		} else if (step !== undefined) {
 			handled()
 			move(menu, current, step)
 		} else if (event.key === "Enter" || event.key === " ") {
@@ -386,7 +585,9 @@ export const createMenuList = (
 	return {
 		panel,
 		setEntries: (value) => {
-			groups = value ?? []
+			const next = value ?? []
+			if (options !== undefined && layer !== undefined && patch(next)) return
+			groups = next
 			render()
 			if (options !== undefined && layer !== undefined) move(panel, undefined, "first")
 		},

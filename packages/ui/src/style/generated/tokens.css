@@ -3951,6 +3951,45 @@
 	flex-shrink: 0;
 }
 
+[data-hz="contextMenu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	column-gap: var(--hz-space-2);
+	flex-grow: 1;
+}
+
+[data-hz="contextMenu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeValue"] {
+	color: var(--hz-color-muted-fg);
+	font-size: var(--hz-text-caption-size);
+	line-height: var(--hz-text-caption-leading);
+	font-variant-numeric: tabular-nums;
+	flex-shrink: 0;
+}
+
+[data-hz="contextMenu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeTrack"] {
+	width: 100%;
+	background-color: var(--hz-color-secondary);
+	border-radius: var(--hz-radius-full);
+	min-height: var(--hz-space-1_5);
+}
+
+[data-hz="contextMenu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeTrack"] > [data-hz-part="itemRangeFill"] {
+	background-color: var(--hz-color-primary);
+	border-radius: var(--hz-radius-full);
+}
+
+[data-hz="contextMenu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeTrack"] > [data-hz-part="itemRangeThumb"] {
+	background-color: var(--hz-color-toggle-thumb);
+	border-style: solid;
+	border-width: 1px;
+	border-color: var(--hz-color-thumb-edge);
+	border-radius: var(--hz-radius-full);
+	width: var(--hz-space-4);
+	height: var(--hz-space-4);
+	box-shadow: var(--hz-shadow-sm);
+}
+
 [data-hz="contextMenu"] > [data-hz-part="content"] {
 	display: contents;
 }
@@ -5902,6 +5941,45 @@
 	flex-shrink: 0;
 }
 
+[data-hz="lightbox"] > [data-hz-part="stage"] > [data-hz-part="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	column-gap: var(--hz-space-2);
+	flex-grow: 1;
+}
+
+[data-hz="lightbox"] > [data-hz-part="stage"] > [data-hz-part="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeValue"] {
+	color: var(--hz-color-muted-fg);
+	font-size: var(--hz-text-caption-size);
+	line-height: var(--hz-text-caption-leading);
+	font-variant-numeric: tabular-nums;
+	flex-shrink: 0;
+}
+
+[data-hz="lightbox"] > [data-hz-part="stage"] > [data-hz-part="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeTrack"] {
+	width: 100%;
+	background-color: var(--hz-color-secondary);
+	border-radius: var(--hz-radius-full);
+	min-height: var(--hz-space-1_5);
+}
+
+[data-hz="lightbox"] > [data-hz-part="stage"] > [data-hz-part="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeTrack"] > [data-hz-part="itemRangeFill"] {
+	background-color: var(--hz-color-primary);
+	border-radius: var(--hz-radius-full);
+}
+
+[data-hz="lightbox"] > [data-hz-part="stage"] > [data-hz-part="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeTrack"] > [data-hz-part="itemRangeThumb"] {
+	background-color: var(--hz-color-toggle-thumb);
+	border-style: solid;
+	border-width: 1px;
+	border-color: var(--hz-color-thumb-edge);
+	border-radius: var(--hz-radius-full);
+	width: var(--hz-space-4);
+	height: var(--hz-space-4);
+	box-shadow: var(--hz-shadow-sm);
+}
+
 [data-hz="lightbox"] > [data-hz-part="stage"] {
 	color: var(--hz-color-lightbox-fg);
 }
@@ -6365,6 +6443,45 @@
 	flex-shrink: 0;
 }
 
+[data-hz="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	column-gap: var(--hz-space-2);
+	flex-grow: 1;
+}
+
+[data-hz="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeValue"] {
+	color: var(--hz-color-muted-fg);
+	font-size: var(--hz-text-caption-size);
+	line-height: var(--hz-text-caption-leading);
+	font-variant-numeric: tabular-nums;
+	flex-shrink: 0;
+}
+
+[data-hz="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeTrack"] {
+	width: 100%;
+	background-color: var(--hz-color-secondary);
+	border-radius: var(--hz-radius-full);
+	min-height: var(--hz-space-1_5);
+}
+
+[data-hz="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeTrack"] > [data-hz-part="itemRangeFill"] {
+	background-color: var(--hz-color-primary);
+	border-radius: var(--hz-radius-full);
+}
+
+[data-hz="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeTrack"] > [data-hz-part="itemRangeThumb"] {
+	background-color: var(--hz-color-toggle-thumb);
+	border-style: solid;
+	border-width: 1px;
+	border-color: var(--hz-color-thumb-edge);
+	border-radius: var(--hz-radius-full);
+	width: var(--hz-space-4);
+	height: var(--hz-space-4);
+	box-shadow: var(--hz-shadow-sm);
+}
+
 [data-hz="menu"] > [data-hz-part="content"] {
 	display: contents;
 }
@@ -6508,6 +6625,19 @@
 	border-color: var(--hz-color-separator);
 	border-radius: var(--hz-radius-lg);
 	padding-inline: var(--hz-space-3);
+	font-size: var(--hz-text-label-size);
+	line-height: var(--hz-text-label-leading);
+	letter-spacing: var(--hz-text-label-tracking);
+}
+
+[data-hz="message"] > [data-hz-part="main"] > [data-hz-part="body"] > [data-hz-part="call"] {
+	background-color: var(--hz-color-wash);
+	border-style: solid;
+	border-width: 1px;
+	border-color: var(--hz-color-separator);
+	border-radius: var(--hz-radius-lg);
+	padding-inline: var(--hz-space-3);
+	padding-block: var(--hz-space-2_5);
 	font-size: var(--hz-text-label-size);
 	line-height: var(--hz-text-label-leading);
 	letter-spacing: var(--hz-text-label-tracking);

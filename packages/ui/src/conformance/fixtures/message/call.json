@@ -1,0 +1,61 @@
+{
+	"about": "A voice call's card (`row.call`), standing in for its message's text: live, with its running time (counted by the renderer from `startedAt`), who is in it and Join; and, as a named case, ended, with how long it lasted and everyone who was in it.",
+	"root": {
+		"tag": "message",
+		"props": {
+			"row": {
+				"author": "Ada Lovelace",
+				"initials": "AL",
+				"time": "12:00",
+				"body": [[0, ["Call in progress"]]],
+				"call": {
+					"live": true,
+					"startedAt": 1764590400000,
+					"people": [
+						{ "name": "Ada Lovelace", "initials": "AL" },
+						{ "name": "Grace Hopper", "initials": "GH" },
+						{ "name": "Alan Turing", "initials": "AT" }
+					],
+					"button": "join"
+				},
+				"thread": {
+					"name": "Call chat",
+					"count": 3,
+					"author": "Grace Hopper",
+					"initials": "GH",
+					"preview": "Sharing my screen in a sec",
+					"time": "2m"
+				},
+				"actions": ["react", "reply", "thread", "pin", "copyId"]
+			}
+		},
+		"events": ["pressCall", "pressThread"]
+	},
+	"cases": [
+		{
+			"name": "ended",
+			"props": {
+				"row": {
+					"author": "Ada Lovelace",
+					"initials": "AL",
+					"time": "12:00",
+					"body": [[0, ["Call ended · 23 min"]]],
+					"call": {
+						"live": false,
+						"startedAt": 1764590400000,
+						"endedAt": 1764591790000,
+						"people": [
+							{ "name": "Ada Lovelace", "initials": "AL" },
+							{ "name": "Grace Hopper", "initials": "GH" },
+							{ "name": "Alan Turing", "initials": "AT" },
+							{ "name": "Katherine Johnson", "initials": "KJ" },
+							{ "name": "Margaret Hamilton", "initials": "MH" }
+						]
+					},
+					"actions": ["react", "reply", "thread", "pin", "copyId"]
+				}
+			}
+		}
+	],
+	"pending": { "ios": "S5" }
+}
