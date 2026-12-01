@@ -13,13 +13,17 @@ final class VoiceSession {
     struct Snapshot: Encodable {
         /// `connecting`, `connected`, `reconnecting` or `disconnected`.
         var phase: String
-        /// Why it is `disconnected`: `left` (asked), `failed` (never connected), `lost`, `removed`.
+        /// Why it is `disconnected`: `left` (asked here), `ended` (hung up in the system's call
+        /// screen), `failed` (never connected), `lost`, `removed`.
         var reason: String?
         var peers: [Peer]
         var outputs: [CallAudio.Output]
         var output: String?
         /// The system would not give the mic (the call goes on, listening only).
         var micDenied: Bool
+        /// What the system's call screen asked (`mute`, `unmute`): the script decides, as for its
+        /// own buttons, and sets the mic back here. Only on the snapshot that carries the ask.
+        var ask: String?
     }
 
     struct Peer: Encodable {
@@ -45,6 +49,9 @@ final class VoiceSession {
     private var deafenedPeers = Set<String>()
     private var delegate: Delegate?
     private var pending = false
+
+    /// The mic is off (muted or deafened): what the system's call screen shows.
+    var isMicOff: Bool { isMuted || isDeafened }
 
     init(muted: Bool, deafened: Bool, report: @escaping @MainActor (Snapshot) -> Void) {
         isMuted = muted
@@ -112,11 +119,17 @@ final class VoiceSession {
         CallAudio.select(output: id)
     }
 
-    /// Leaves the room; the snapshot says `left`.
-    func disconnect() {
+    /// Leaves the room; the snapshot says why (`left`, or `ended` from the system's call screen).
+    func disconnect(reason: String = "left") {
         guard phase != "disconnected" else { return }
-        finish(reason: "left")
+        finish(reason: reason)
         Task { await room.disconnect() }
+    }
+
+    /// Passes the system's ask (`mute`, `unmute`) to the script, now.
+    func ask(_ what: String) {
+        guard phase != "disconnected" else { return }
+        flush(ask: what)
     }
 
     // MARK: inside
@@ -168,14 +181,15 @@ final class VoiceSession {
         }
     }
 
-    private func flush() {
+    private func flush(ask: String? = nil) {
         report(Snapshot(
             phase: phase,
             reason: reason,
             peers: phase == "connecting" ? [] : peers(),
             outputs: CallAudio.isInCall ? CallAudio.outputs : [],
             output: CallAudio.isInCall ? CallAudio.currentOutput : nil,
-            micDenied: micDenied
+            micDenied: micDenied,
+            ask: ask
         ))
     }
 

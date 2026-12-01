@@ -81,6 +81,15 @@ final class AppRuntime {
         engine.perform("openPath") { engine in _ = engine.call("openPath", with: [path]) }
     }
 
+    /// Joins `channelId`'s call through the script (`__hazel.joinCall`): a call tapped in Recents.
+    /// Before the script runs it waits, as a path does.
+    func joinCall(channelId: String, name: String) {
+        guard started else { return pendingJoin = (channelId, name) }
+        engine.perform("joinCall") { engine in _ = engine.call("joinCall", with: [channelId, name]) }
+    }
+
+    private var pendingJoin: (channelId: String, name: String)?
+
     func start() {
         guard !started else { return }
         started = true
@@ -93,6 +102,8 @@ final class AppRuntime {
         let hooks = self.hooks
         let paths = pendingPaths
         pendingPaths = []
+        let join = pendingJoin
+        pendingJoin = nil
         LaunchMarks.mark("start")
         engine.perform("mount") { engine in
             let began = CACurrentMediaTime()
@@ -100,6 +111,7 @@ final class AppRuntime {
             LaunchMarks.mark("booted")
             engine.evaluate(script, url: url)
             for path in paths { _ = engine.call("openPath", with: [path]) }
+            if let join { _ = engine.call("joinCall", with: [join.channelId, join.name]) }
             Self.log.log("[app] script eval \(String(format: "%.1f", (CACurrentMediaTime() - began) * 1000), privacy: .public)ms")
         }
     }

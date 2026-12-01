@@ -14,8 +14,8 @@ const channelId = ChannelId.make("00000005-0000-4000-8000-000000000001")
 const asked: Array<string> = []
 let listener: ((json: string) => void) | null = null
 const voice: ShellVoice = {
-	connect: (url, token, muted, deafened, onSnapshot) => {
-		asked.push(`connect ${url} ${token} muted=${muted} deafened=${deafened}`)
+	connect: (url, token, channelId, name, muted, deafened, onSnapshot) => {
+		asked.push(`connect ${url} ${token} ${channelId} ${name} muted=${muted} deafened=${deafened}`)
 		listener = onSnapshot
 	},
 	setMuted: (muted) => asked.push(`muted ${muted}`),
@@ -72,7 +72,7 @@ describe("phone voice", () => {
 			yield* phone.join(channelId, "general")
 			yield* Effect.sleep("10 millis")
 			expect(rpcs).toContain("voice.join")
-			expect(asked).toContain("connect wss://lk t muted=false deafened=false")
+			expect(asked).toContain(`connect wss://lk t ${channelId} general muted=false deafened=false`)
 			expect(intents.map((intent) => intent._tag)).toContain("ShowCall")
 
 			listener?.(snapshot("connected", [peer("ada", true), peer("grace")]))
@@ -124,6 +124,49 @@ describe("phone voice", () => {
 			const toast = intents.find((intent) => intent._tag === "Toast")
 			expect(toast?._tag === "Toast" ? toast.toast.title : null).toBe("The call ended")
 		}).pipe(Effect.provideService(HazelRpc, rpc), Effect.runPromise)
+	})
+
+	it("follows the system's call screen: its mute, and hanging up", async () => {
+		intents.length = 0
+		const states: Array<PhoneCallState | null> = []
+		await Effect.gen(function* () {
+			const phone = yield* makePhoneVoice({
+				intend: (intent) => intents.push(intent),
+				cueVolume: () => 0,
+			})
+			const control = yield* Effect.provide(Effect.service(PhoneCall), phone.layer)
+			const reader = yield* Stream.runForEach(control.call, (call) =>
+				Effect.sync(() => states.push(call)),
+			).pipe(Effect.forkChild)
+			yield* phone.join(channelId, "general")
+			yield* Effect.sleep("10 millis")
+			expect(asked.at(-1)).toBe(`connect wss://lk t ${channelId} general muted=false deafened=false`)
+			listener?.(snapshot("connected", [peer("ada", true)]))
+
+			// Unmuted there while deafened here: both come back, as the app's own button does.
+			yield* control.control(CallAction.Deafen({ deafened: true }))
+			listener?.(
+				JSON.stringify({ ...JSON.parse(snapshot("connected", [peer("ada", true)])), ask: "unmute" }),
+			)
+			yield* Effect.sleep("10 millis")
+			expect(asked.slice(-2)).toEqual(["muted false", "deafened false"])
+			expect(states.at(-1)?.isDeafened).toBe(false)
+
+			listener?.(
+				JSON.stringify({ ...JSON.parse(snapshot("connected", [peer("ada", true)])), ask: "mute" }),
+			)
+			yield* Effect.sleep("10 millis")
+			expect(states.at(-1)?.isMuted).toBe(true)
+
+			// Hung up there: the call ends here, with no toast, and the server hears "gone".
+			const leaves = rpcs.filter((tag) => tag === "voice.leave").length
+			listener?.(snapshot("disconnected", [], "ended"))
+			yield* Effect.sleep("10 millis")
+			expect(states.at(-1)).toBeNull()
+			expect(rpcs.filter((tag) => tag === "voice.leave").length).toBe(leaves + 1)
+			expect(intents.some((intent) => intent._tag === "Toast")).toBe(false)
+			yield* Fiber.interrupt(reader)
+		}).pipe(Effect.provideService(HazelRpc, rpc), Effect.scoped, Effect.runPromise)
 	})
 })
 

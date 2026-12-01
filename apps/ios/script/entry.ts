@@ -34,6 +34,7 @@ import { mark } from "./marks"
 import { makePhoneHost, navigation, onboardingHostLayer } from "./phone-host"
 import { pushSignOut, registerSignedIn } from "./push"
 import { appShell, serverLabel } from "./shell"
+import { hostJoin } from "./voice"
 
 declare const __native: { post: (json: string) => void }
 /** Set by the demo bundle (`build:hazel:demo`): the offline fixture in-process (`./demo.ts`). */
@@ -339,6 +340,11 @@ Object.assign(globalThis, {
 		openPath: (path: string) => {
 			console.log(`[hazel] open ${path}`)
 			navigation.intend(ShellIntent.Open({ href: path }))
+		},
+		/** A call the host asks to join: one tapped in the phone's Recents (CallKit). */
+		joinCall: (channelId: string, name: string) => {
+			console.log(`[hazel] join call ${channelId}`)
+			hostJoin(channelId, name)
 		},
 	},
 })

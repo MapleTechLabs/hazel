@@ -1,4 +1,5 @@
 import HazelUI
+import Intents
 import SwiftUI
 
 /// The native Hazel app (`docs/ios-native.md`): the shared `hazel` screens drawn by HazelUI, the
@@ -31,6 +32,15 @@ struct HazelApp: App {
             AppRoot(model: model)
                 // A deep link (`hazelchat:///acme/chat/c1`) opens its page, cold start or not.
                 .onOpenURL { url in AppLinks.path(of: url).map(model.openPath) }
+                // A call in the phone's Recents (CallKit's handle is the channel): joined again.
+                .onContinueUserActivity("INStartCallIntent") { activity in
+                    guard let intent = activity.interaction?.intent as? INStartCallIntent,
+                          let person = intent.contacts?.first,
+                          let channelId = person.personHandle?.value
+                    else { return }
+                    let name = person.displayName == channelId ? "" : person.displayName
+                    model.runtime.joinCall(channelId: channelId, name: name.isEmpty ? "Call" : name)
+                }
         }
     }
 }

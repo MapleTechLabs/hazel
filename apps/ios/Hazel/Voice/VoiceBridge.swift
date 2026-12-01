@@ -13,8 +13,25 @@ enum VoiceBridge {
     /// still on their way) never starts one.
     static func endCall(for owner: VoiceOwner) {
         owner.stop()
+        hangUp()
+    }
+
+    /// The app leaves the call: the room, and the system's call (`CallCenter`).
+    private static func hangUp() {
         session?.disconnect()
         session = nil
+        CallCenter.shared.endCall()
+    }
+
+    /// The system's call screen hung up (or CallKit reset): the script hears `ended` and leaves.
+    static func systemHungUp() {
+        session?.disconnect(reason: "ended")
+        session = nil
+    }
+
+    /// The system's call screen pressed mute (`mute`, `unmute`): the script decides.
+    static func systemAsked(_ what: String) {
+        session?.ask(what)
     }
 
     /// Made on the script's thread (the install hook); every call hops to the main actor.
@@ -23,34 +40,44 @@ enum VoiceBridge {
         owner: VoiceOwner,
         onScript: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void
     ) -> JSValue {
-        let connect: @convention(block) (String, String, Bool, Bool, JSValue) -> Void = { url, token, muted, deafened, onEvent in
+        let connect: @convention(block) (String, String, String, String, Bool, Bool, JSValue) -> Void = {
+            url, token, channelId, name, muted, deafened, onEvent in
             let listener = Listener(onEvent)
             Task { @MainActor in
                 guard !owner.isStopped else { return }
-                session?.disconnect()
+                hangUp()
                 let next = VoiceSession(muted: muted, deafened: deafened) { snapshot in
+                    // The system's call follows the room's course.
+                    if snapshot.phase == "connected" { CallCenter.shared.connected() }
+                    if snapshot.phase == "disconnected", let reason = snapshot.reason, reason != "left", reason != "ended" {
+                        CallCenter.shared.dropped(reason: reason)
+                    }
                     guard let data = try? JSONEncoder().encode(snapshot),
                           let json = String(data: data, encoding: .utf8) else { return }
                     onScript { _ = listener.value.call(withArguments: [json]) }
                 }
                 session = next
+                CallCenter.shared.start(channelId: channelId, name: name, micOff: muted || deafened)
                 next.connect(url: url, token: token)
             }
         }
         let setMuted: @convention(block) (Bool) -> Void = { muted in
-            Task { @MainActor in session?.setMuted(muted) }
+            Task { @MainActor in
+                session?.setMuted(muted)
+                if let session { CallCenter.shared.micChanged(off: session.isMicOff) }
+            }
         }
         let setDeafened: @convention(block) (Bool) -> Void = { deafened in
-            Task { @MainActor in session?.setDeafened(deafened) }
+            Task { @MainActor in
+                session?.setDeafened(deafened)
+                if let session { CallCenter.shared.micChanged(off: session.isMicOff) }
+            }
         }
         let setOutput: @convention(block) (String) -> Void = { id in
             Task { @MainActor in session?.setOutput(id) }
         }
         let disconnect: @convention(block) () -> Void = {
-            Task { @MainActor in
-                session?.disconnect()
-                session = nil
-            }
+            Task { @MainActor in hangUp() }
         }
         let cue: @convention(block) (String, Double) -> Void = { name, volume in
             Task { @MainActor in CallCues.play(name, volume: volume) }

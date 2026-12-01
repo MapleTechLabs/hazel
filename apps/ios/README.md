@@ -12,7 +12,8 @@ JavaScriptCore. See `docs/ios-native.md`.
 - **Platform services** the screens ask for live in `script/phone-host.ts`: the photo picker and
   uploads (`script/photos.ts`), the theme (`script/theme.ts`), notification sounds (`script/sounds.ts`).
 - **Voice calls** run on LiveKit's Swift SDK (`Hazel/Voice/`): `VoiceSession` carries the media,
-  `CallAudio` is the one owner of the audio session (CallKit takes it over later), `VoiceBridge` is
+  `CallAudio` is the one owner of the audio session, `CallCenter` makes each call the system's
+  (CallKit: the lock screen, the Dynamic Island, Recents), `VoiceBridge` is
   `__native.shell.voice`. The script (`script/voice.ts`) calls `voice.join`, beats `voice.heartbeat`
   while connected and sends `voice.leave`; the shell draws the call bar (the tab bar's `accessory`)
   and the call view (`shared-screens/src/phone/call.ts`).
