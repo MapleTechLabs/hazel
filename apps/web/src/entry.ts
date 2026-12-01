@@ -79,7 +79,11 @@ const start = () => {
 	)
 	// The pages' lazy chunks widen the view's requirements to `any` (`Component.lazy`); every service
 	// the tree needs is provided above.
-	Layer.launch(main as Layer.Layer<never>).pipe(Effect.runFork)
+	// A failure here leaves a blank page, so say why.
+	Layer.launch(main as Layer.Layer<never>).pipe(
+		Effect.tapCause((cause) => Effect.logError("The app failed to start", cause)),
+		Effect.runFork,
+	)
 }
 
 // The desktop app has no API cookie: its requests carry its own session as a bearer.

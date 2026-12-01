@@ -5,6 +5,7 @@
  * each the same Effect, as Effect UI Commands. I/O that needs a service is a `Command.Service`.
  */
 import { Command, Component } from "@effect/ui"
+import { ClientData } from "@hazel/client-data"
 import { appRequestsLayer } from "@hazel/shared-screens/app/requests"
 import { ChannelId, NotificationId, OrganizationId, UserId } from "@hazel/schema"
 import { Duration, Effect, Layer, Schedule, Schema } from "effect"
@@ -30,6 +31,8 @@ import { publish } from "./bus"
 import { voiceCallLayer } from "../voice/VoiceCall"
 import { OpenCallChat } from "../voice/VoiceStage"
 import { AppMessage } from "./message"
+import { navigatorWeb } from "./navigator"
+import { clientData } from "~/db/client"
 
 /** How long the app waits before asking again after the API did not answer. */
 export const RETRY_DELAY = Duration.seconds(10)
@@ -287,4 +290,12 @@ export const shellCommandsLayer = Layer.mergeAll(
  * Everything the root provides: the shell's, and the voice call's, which wraps the shell (`app.ts`)
  * and so takes its Layers from the root like the shell.
  */
-export const commandsLayer = Layer.mergeAll(shellCommandsLayer, voiceCallLayer, OpenCallChat.layer)
+export const commandsLayer = Layer.mergeAll(
+	shellCommandsLayer,
+	voiceCallLayer,
+	// The root provides no `ClientData` or `Navigator` (each page gets its own), so the call's chat
+	// takes the app's one instance and the Router's here; without them the whole app fails to start.
+	OpenCallChat.layer.pipe(
+		Layer.provide(Layer.mergeAll(Layer.succeed(ClientData, clientData), navigatorWeb)),
+	),
+)
