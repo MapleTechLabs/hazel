@@ -111,6 +111,39 @@ export interface VoiceHostDeps {
 	readonly intend: (intent: ShellIntent) => void
 	/** The notification sounds' volume now, 0 when they are off (the cues follow them, as the web's). */
 	readonly cueVolume: () => number
+	/**
+	 * The synced channel `channelId` names, with its workspace's name: what names the call in the
+	 * system's call screen and Recents (CallKit), where it stands without the app around it.
+	 */
+	readonly channelOf?: (channelId: ChannelId) => CallChannel | undefined
+}
+
+/** A channel as the call's names need it. */
+export interface CallChannel {
+	readonly type: string
+	readonly name: string
+	readonly organizationName: string | undefined
+}
+
+const isNamedChannel = (channel: CallChannel | undefined): channel is CallChannel =>
+	(channel?.type === "public" || channel?.type === "private") && channel.name.trim() !== ""
+
+/**
+ * The call's name in the app: a channel's own name. A call tapped in Recents hands back the
+ * system's name (or `Call`), so a known channel is named from its data, not from what came in.
+ */
+export const appCallName = (name: string, channel: CallChannel | undefined): string =>
+	isNamedChannel(channel) ? channel.name.trim() : name
+
+/**
+ * The call's name outside the app: a channel as `#general · Acme`; a DM or a thread keeps its
+ * own name (a DM is a person, not a place).
+ */
+export const systemCallName = (name: string, channel: CallChannel | undefined): string => {
+	if (!isNamedChannel(channel)) return name
+	const title = `#${channel.name.trim()}`
+	const org = channel.organizationName?.trim() ?? ""
+	return org === "" ? title : `${title} · ${org}`
 }
 
 /**
@@ -191,7 +224,9 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 			if (Option.isNone(decoded)) return console.warn("[voice] snapshot not read", json)
 			const snapshot = decoded.value
 			const peers = snapshot.peers.map((peer) => ({ ...peer, avatarUrl: peer.avatarUrl ?? null }))
-			const call = current
+			// The channel synced after the join (a cold start's Recents tap): its own name now.
+			const named = appCallName(current.name, deps.channelOf?.(current.channelId))
+			const call = named === current.name ? current : { ...current, name: named }
 			if (snapshot.ask !== undefined && snapshot.ask !== null) {
 				return Effect.runSync(control(CallAction.Mute({ muted: snapshot.ask === "mute" })))
 			}
@@ -264,11 +299,15 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 					Effect.flatMap((credentials) =>
 						Effect.sync(() => {
 							if (mine !== session) return
+							// Read again now: a Recents tap on a cold start asks before the channel syncs.
+							const channel = deps.channelOf?.(channelId)
+							const named = appCallName(name, channel)
+							if (current !== null && current.name !== named) set({ ...current, name: named })
 							voice.connect(
 								credentials.url,
 								credentials.token,
 								channelId,
-								name,
+								systemCallName(named, channel),
 								isMuted,
 								isDeafened,
 								(json) => received(mine, json),
@@ -337,7 +376,8 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 		)
 
 		// At once: the call is `current` before the host's next word (a cancel); `join` forks its RPC.
-		hostJoiner = (channelId, name) => Effect.runSync(join(channelId, name))
+		hostJoiner = (channelId, name) =>
+			Effect.runSync(join(channelId, appCallName(name, deps.channelOf?.(channelId))))
 		hostCanceller = (channelId) => {
 			if (current?.channelId === channelId) leave()
 		}

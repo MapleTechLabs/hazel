@@ -6,7 +6,16 @@ import type { ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import { Effect, Fiber, Stream } from "effect"
 import { afterAll, describe, expect, it } from "vitest"
 import type { AppShell, ShellVoice } from "./shell"
-import { arrivals, endedToast, glanceOf, hostCancel, hostJoin, makePhoneVoice } from "./voice"
+import {
+	arrivals,
+	endedToast,
+	glanceOf,
+	hostCancel,
+	hostJoin,
+	appCallName,
+	makePhoneVoice,
+	systemCallName,
+} from "./voice"
 
 const channelId = ChannelId.make("00000005-0000-4000-8000-000000000001")
 
@@ -105,6 +114,33 @@ describe("phone voice", () => {
 			expect(asked).toContain("disconnect")
 			expect(rpcs).toContain("voice.leave")
 			expect(states.at(-1)).toBeNull()
+			yield* Fiber.interrupt(reader)
+		}).pipe(Effect.provideService(HazelRpc, rpc), Effect.scoped, Effect.runPromise)
+	})
+
+	it("names a Recents join from its channel once it syncs, even after the join", async () => {
+		let synced = false
+		const states: Array<PhoneCallState | null> = []
+		await Effect.gen(function* () {
+			const phone = yield* makePhoneVoice({
+				intend: () => {},
+				cueVolume: () => 0,
+				channelOf: () =>
+					synced ? { type: "public", name: "general", organizationName: "Acme" } : undefined,
+			})
+			const control = yield* Effect.provide(Effect.service(PhoneCall), phone.layer)
+			const reader = yield* Stream.runForEach(control.call, (call) =>
+				Effect.sync(() => states.push(call)),
+			).pipe(Effect.forkChild)
+			// A cold start: Recents hands back the system name before the channel has synced.
+			yield* phone.join(channelId, "#general · Acme")
+			yield* Effect.sleep("10 millis")
+			expect(states.at(-1)?.name).toBe("#general · Acme")
+			synced = true
+			listener?.(snapshot("connected", [peer("ada", true)]))
+			yield* Effect.sleep("10 millis")
+			expect(states.at(-1)?.name).toBe("general")
+			yield* control.control(CallAction.Leave())
 			yield* Fiber.interrupt(reader)
 		}).pipe(Effect.provideService(HazelRpc, rpc), Effect.scoped, Effect.runPromise)
 	})
@@ -273,5 +309,25 @@ describe("voice helpers", () => {
 				isMicDenied: false,
 			}),
 		).toEqual({ channelId, name: "general", phase: "Connected", people: 1 })
+	})
+})
+
+describe("call names", () => {
+	const general = { type: "public", name: "general", organizationName: "Acme" }
+	it("names a channel with its # and workspace outside the app, and a DM by itself", () => {
+		expect(systemCallName("general", general)).toBe("#general · Acme")
+		expect(systemCallName("ops", { type: "private", name: "ops", organizationName: undefined })).toBe(
+			"#ops",
+		)
+		expect(systemCallName("Ada Lovelace", { type: "direct", name: "", organizationName: "Acme" })).toBe(
+			"Ada Lovelace",
+		)
+		expect(systemCallName("Call", undefined)).toBe("Call")
+	})
+	it("names a call tapped in Recents from its channel, not from the name handed back", () => {
+		expect(appCallName("#general · Acme", general)).toBe("general")
+		expect(appCallName("Call", general)).toBe("general")
+		expect(systemCallName("Call", general)).toBe("#general · Acme")
+		expect(appCallName("Ada Lovelace", undefined)).toBe("Ada Lovelace")
 	})
 })

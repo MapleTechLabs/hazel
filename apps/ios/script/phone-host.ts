@@ -5,7 +5,7 @@
  * app's requests, each feature's host (`SidebarHost`, `DmsHost`, `MessageListHost`) and
  * the platform's ports. Everything else is shared (`shared-screens/src/*\/hosted.ts`, `phone/`).
  */
-import { HazelApiClientLayer } from "@hazel/client-data"
+import { ClientData, HazelApiClientLayer } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
 import type { CurrentUser } from "@hazel/domain"
 import type { ChannelId, OrganizationId } from "@hazel/schema"
@@ -160,47 +160,58 @@ export interface PhoneContext {
  * lives: a fiber forked while the layer builds would end with `Renderer.mount`, not with the shell.
  */
 export const makePhoneHost = (context: PhoneContext, signOut: Effect.Effect<void>) =>
-	Effect.all([
-		makePhoneSession(context.me, context.organizationId),
-		makePhoneVoice({
-			intend: navigation.intend,
-			cueVolume: () => {
-				const sounds = soundSettingsNow()
-				return sounds.enabled ? sounds.volume : 0
-			},
-		}),
-	]).pipe(
-		Effect.map(([session, voice]) => ({
-			prefetch: session.prefetch,
-			setUser: session.setUser,
-			layer: Layer.mergeAll(
-				// The call: the shell's bar and view (`PhoneCall`), the headers' "In call" (`VoicePresence`).
-				voice.layer,
-				session.layer,
-				// The system photo picker and Files, a 512px avatar crop, and the presigned upload.
-				imageUploadsLayer,
-				emojiFilesLayer,
-				avatarCropperLayer,
-				notificationPreviewsLayer,
-				preferences,
-				// The Customers queues' keys (none on a phone) and the list's CSV export (the share sheet).
-				customersLayer,
-				// OAuth consent (an agent asking for access): the same API layer as the web's.
-				agentAccessLayer.pipe(Layer.provide(HazelApiClientLayer)),
-				appRequestsOn(requests(signOut, session.refreshUser, voice)),
-				featureHosts,
-				ComposerRequests.layer,
-				// The workspace list's create form (a user whose last workspace is gone).
-				CreateOrganization.layer,
-				Drafts.layer,
-				// Attach: Photos or Files, uploaded from disk with progress.
-				composerFilesLayer,
-			).pipe(
-				// The API client, the clipboard, haptics and the share sheet, for the services above and the pages.
-				Layer.provideMerge(Layer.mergeAll(HazelApiClientLayer, ClipboardJsc, HapticsJsc, ShareJsc)),
-				Layer.provideMerge(navigation.layer((url) => Effect.sync(() => appShell().openUrl(url)))),
-			),
-		})),
+	Effect.flatMap(Effect.service(ClientData), (data) =>
+		Effect.all([
+			makePhoneSession(context.me, context.organizationId),
+			makePhoneVoice({
+				intend: navigation.intend,
+				cueVolume: () => {
+					const sounds = soundSettingsNow()
+					return sounds.enabled ? sounds.volume : 0
+				},
+				channelOf: (channelId) => {
+					const { channelCollection, organizationCollection } = data.collections
+					const channel = channelCollection.state.get(channelId)
+					if (channel === undefined) return undefined
+					const organization = organizationCollection.state.get(channel.organizationId)
+					return { type: channel.type, name: channel.name, organizationName: organization?.name }
+				},
+			}),
+		]).pipe(
+			Effect.map(([session, voice]) => ({
+				prefetch: session.prefetch,
+				setUser: session.setUser,
+				layer: Layer.mergeAll(
+					// The call: the shell's bar and view (`PhoneCall`), the headers' "In call" (`VoicePresence`).
+					voice.layer,
+					session.layer,
+					// The system photo picker and Files, a 512px avatar crop, and the presigned upload.
+					imageUploadsLayer,
+					emojiFilesLayer,
+					avatarCropperLayer,
+					notificationPreviewsLayer,
+					preferences,
+					// The Customers queues' keys (none on a phone) and the list's CSV export (the share sheet).
+					customersLayer,
+					// OAuth consent (an agent asking for access): the same API layer as the web's.
+					agentAccessLayer.pipe(Layer.provide(HazelApiClientLayer)),
+					appRequestsOn(requests(signOut, session.refreshUser, voice)),
+					featureHosts,
+					ComposerRequests.layer,
+					// The workspace list's create form (a user whose last workspace is gone).
+					CreateOrganization.layer,
+					Drafts.layer,
+					// Attach: Photos or Files, uploaded from disk with progress.
+					composerFilesLayer,
+				).pipe(
+					// The API client, the clipboard, haptics and the share sheet, for the services above and the pages.
+					Layer.provideMerge(
+						Layer.mergeAll(HazelApiClientLayer, ClipboardJsc, HapticsJsc, ShareJsc),
+					),
+					Layer.provideMerge(navigation.layer((url) => Effect.sync(() => appShell().openUrl(url)))),
+				),
+			})),
+		),
 	)
 
 /**

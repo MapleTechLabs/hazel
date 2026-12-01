@@ -81,6 +81,11 @@ final class CallCenter: NSObject {
         configuration.supportedHandleTypes = [.generic]
         configuration.includesCallsInRecents = true
         configuration.ringtoneSound = "ring.caf"
+        // The mark on the system's call screen (its app button) and in Recents: a template, of which
+        // only the alpha counts. Without one the system draws the app icon on a black square.
+        if let url = Bundle.main.url(forResource: "CallIcon", withExtension: "png") {
+            configuration.iconTemplateImageData = try? Data(contentsOf: url)
+        }
         provider = CXProvider(configuration: configuration)
         super.init()
         // On the main queue: every callback below runs on the main actor.
