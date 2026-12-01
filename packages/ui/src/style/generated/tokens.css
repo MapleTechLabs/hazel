@@ -3953,28 +3953,13 @@
 
 [data-hz="contextMenu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] {
 	display: flex;
-	flex-direction: column;
-	padding-block: var(--hz-space-2);
-	row-gap: var(--hz-space-1_5);
-	flex-grow: 1;
-}
-
-[data-hz="contextMenu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeHeader"] {
-	display: flex;
 	flex-direction: row;
 	align-items: center;
 	column-gap: var(--hz-space-2);
-}
-
-[data-hz="contextMenu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeHeader"] > [data-hz-part="itemRangeLabel"] {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 	flex-grow: 1;
 }
 
-[data-hz="contextMenu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeHeader"] > [data-hz-part="itemRangeValue"] {
+[data-hz="contextMenu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeValue"] {
 	color: var(--hz-color-muted-fg);
 	font-size: var(--hz-text-caption-size);
 	line-height: var(--hz-text-caption-leading);
@@ -5958,28 +5943,13 @@
 
 [data-hz="lightbox"] > [data-hz-part="stage"] > [data-hz-part="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] {
 	display: flex;
-	flex-direction: column;
-	padding-block: var(--hz-space-2);
-	row-gap: var(--hz-space-1_5);
-	flex-grow: 1;
-}
-
-[data-hz="lightbox"] > [data-hz-part="stage"] > [data-hz-part="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeHeader"] {
-	display: flex;
 	flex-direction: row;
 	align-items: center;
 	column-gap: var(--hz-space-2);
-}
-
-[data-hz="lightbox"] > [data-hz-part="stage"] > [data-hz-part="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeHeader"] > [data-hz-part="itemRangeLabel"] {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 	flex-grow: 1;
 }
 
-[data-hz="lightbox"] > [data-hz-part="stage"] > [data-hz-part="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeHeader"] > [data-hz-part="itemRangeValue"] {
+[data-hz="lightbox"] > [data-hz-part="stage"] > [data-hz-part="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeValue"] {
 	color: var(--hz-color-muted-fg);
 	font-size: var(--hz-text-caption-size);
 	line-height: var(--hz-text-caption-leading);
@@ -6475,28 +6445,13 @@
 
 [data-hz="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] {
 	display: flex;
-	flex-direction: column;
-	padding-block: var(--hz-space-2);
-	row-gap: var(--hz-space-1_5);
-	flex-grow: 1;
-}
-
-[data-hz="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeHeader"] {
-	display: flex;
 	flex-direction: row;
 	align-items: center;
 	column-gap: var(--hz-space-2);
-}
-
-[data-hz="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeHeader"] > [data-hz-part="itemRangeLabel"] {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 	flex-grow: 1;
 }
 
-[data-hz="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeHeader"] > [data-hz-part="itemRangeValue"] {
+[data-hz="menu"] > [data-hz-part="panel"] > [data-hz-part="group"] > [data-hz-part="item"] > [data-hz-part="itemRange"] > [data-hz-part="itemRangeValue"] {
 	color: var(--hz-color-muted-fg);
 	font-size: var(--hz-text-caption-size);
 	line-height: var(--hz-text-caption-leading);

@@ -13,7 +13,7 @@
  * one, and the header switches between the two by name (`stage-layout.ts` decides, as data).
  *
  * Another person's tile also sets how loud they play here (0 to 200%) or silences them, from its
- * button or a right click (a menu with their name, a volume slider, "Mute for me", "Reset volume", and
+ * button or a right click (a menu under their name: a volume slider, "Mute for me", "Reset volume", and
  * the pin); nobody else hears a difference. A right click on your own tile or a
  * screen offers its pin. Under the tiles are the call's buttons: mic, deafen, camera, share a screen,
  * audio settings, leave.
@@ -131,21 +131,17 @@ const pinEntry = (isPinned: boolean): Content.MenuEntry => ({
  * Another person's right-click menu: who it is (and their state), how loud they play here, silencing
  * them, and the pin. The slider keeps the volume while they are muted for you, so unmuting brings it back.
  */
-const peerMenu = (
-	name: string,
-	state: string,
-	setting: PeerSetting,
-	isPinned: boolean,
-): Content.MenuGroups => {
+const peerMenu = (name: string, setting: PeerSetting, isPinned: boolean): Content.MenuGroups => {
 	const percent = volumePercent(setting.volume)
 	return [
 		{
+			// A quiet title: their state is on the tile, and would flicker here while they talk.
 			title: name,
-			subtitle: state,
 			entries: [
 				{
 					id: VOLUME_ENTRY,
-					label: "Volume",
+					label: `${name}'s volume`,
+					icon: setting.isMuted ? "volume-mute" : "volume",
 					range: {
 						value: percent,
 						min: 0,
@@ -154,13 +150,13 @@ const peerMenu = (
 						valueText: `${percent}%`,
 					},
 				},
-				{ id: MUTE_ENTRY, label: "Mute for me", icon: "volume-mute", checked: setting.isMuted },
+				{ id: MUTE_ENTRY, label: "Mute for me", icon: "headphones-off", checked: setting.isMuted },
 				// Always there, so the menu keeps its shape while the slider moves (an open menu is
 				// patched in place only while its entries stay the same); off at the default.
 				{
 					id: RESET_ENTRY,
 					label: "Reset volume",
-					icon: "volume",
+					icon: "refresh",
 					disabled: percent === DEFAULT_PERCENT,
 				},
 			],
@@ -319,7 +315,7 @@ const tileView = (h: H, { session, tile, place, isPinned, setting, isVolumeOpen,
 		.key(tile.id)
 		.entries(
 			isPerson && !peer.isSelf
-				? peerMenu(peer.name, stateLabel(peer, setting, talk), setting, isPinned)
+				? peerMenu(peer.name, setting, isPinned)
 				: [{ title: label, entries: [pinEntry(isPinned)] }],
 		)
 		.on("select", ({ id }) => M.SelectedTileEntry({ session, tileId: tile.id, peerId: peer.id, id }))

@@ -15,11 +15,9 @@ export const menuListParts = {
 	itemChevron: { kind: "part", in: "item" },
 	// A row action's key hint (`p5-row-actions`), at the entry's end.
 	itemShortcut: { kind: "part", in: "item" },
-	// A slider entry (`MenuEntry.range`): its name and value over a track, filling the row.
+	// A slider entry (`MenuEntry.range`): after its icon, a track and its value, on one line.
 	itemRange: { kind: "part", in: "item" },
-	itemRangeHeader: { kind: "part", in: "itemRange" },
-	itemRangeLabel: { kind: "part", in: "itemRangeHeader" },
-	itemRangeValue: { kind: "part", in: "itemRangeHeader" },
+	itemRangeValue: { kind: "part", in: "itemRange" },
 	itemRangeTrack: { kind: "part", in: "itemRange" },
 	itemRangeFill: { kind: "part", in: "itemRangeTrack" },
 	itemRangeThumb: { kind: "part", in: "itemRangeTrack" },
@@ -65,9 +63,7 @@ export const menuListStyles = {
 	itemChevron: { size: "4", shrink: false, color: "muted-fg" },
 	itemShortcut: { text: "caption", color: "muted-fg", shrink: false },
 	// `hz:slider`'s look, a size down to sit in a row: positions along the track are the renderer's.
-	itemRange: { layout: "column", rowGap: "1.5", grow: true, paddingY: "2" },
-	itemRangeHeader: { layout: "row", align: "center", gap: "2" },
-	itemRangeLabel: { grow: true, truncate: true },
+	itemRange: { layout: "row", align: "center", gap: "2", grow: true },
 	itemRangeValue: { text: "caption", numeric: true, color: "muted-fg", shrink: false },
 	itemRangeTrack: { fill: true, minHeight: "1.5", radius: "full", background: "secondary" },
 	itemRangeFill: { radius: "full", background: "primary" },

@@ -106,8 +106,11 @@ const PAGE = 10
 /** A slider entry's positions along its track; its look is the recipe's (`itemRange*`). */
 const rangeCss = `
 [data-hz-part="itemRangeTrack"] {
-	position: relative; margin-block: calc((var(--hz-space-4) - var(--hz-space-1_5)) / 2); touch-action: pan-y; cursor: pointer;
+	position: relative; flex: 1; margin-inline-end: calc(var(--hz-space-4) / 2); touch-action: pan-y; cursor: pointer;
 }
+/* The track starts in the labels' column, so the slider lines up with the rows under it; the
+   thumb's half at 0% sits in the gap after the icon. Wide enough for "200%": the track does not move as the value changes. */
+[data-hz-part="itemRangeValue"] { min-inline-size: 4ch; text-align: end; }
 [data-hz-part="itemRangeFill"] {
 	position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--hz-range-at); pointer-events: none;
 }
@@ -256,9 +259,7 @@ export const createMenuList = (
 		item.setAttribute("aria-valuenow", String(shown))
 		if (range.valueText === undefined) item.removeAttribute("aria-valuetext")
 		else item.setAttribute("aria-valuetext", range.valueText)
-		const name = item.querySelector<HTMLElement>("[data-hz-part=itemRangeLabel]")
 		const value = item.querySelector<HTMLElement>("[data-hz-part=itemRangeValue]")
-		if (name !== null) name.textContent = label
 		if (value !== null) value.textContent = range.valueText ?? String(shown)
 	}
 
@@ -273,13 +274,14 @@ export const createMenuList = (
 	}
 
 	const rangeNode = (item: HTMLElement) => {
+		// One line, in the row's own column: the track, then the value. The name is the row's
+		// accessible name (`aria-label`); its icon says what it is to the eye.
 		const range = part(document, "div", "itemRange")
-		const header = part(document, "div", "itemRangeHeader")
-		header.setAttribute("aria-hidden", "true")
-		header.append(part(document, "span", "itemRangeLabel"), part(document, "span", "itemRangeValue"))
 		const track = part(document, "div", "itemRangeTrack")
 		track.append(part(document, "div", "itemRangeFill"), part(document, "div", "itemRangeThumb"))
-		range.append(header, track)
+		const value = part(document, "span", "itemRangeValue")
+		value.setAttribute("aria-hidden", "true")
+		range.append(track, value)
 		const valueAt = (clientX: number) => {
 			const bounds = leaves.get(item)?.range
 			if (bounds === undefined) return 0

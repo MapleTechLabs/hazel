@@ -1,5 +1,5 @@
 {
-	"about": "A menu entry that is a slider (`range`): a call tile's right click, with the person's name and state over their volume, which moves without closing the menu (`change {id, value}`).",
+	"about": "A menu entry that is a slider (`range`): a call tile's right click, under the person's name: their volume on one line, which moves without closing the menu (`change {id, value}`).",
 	"frame": "inline",
 	"root": {
 		"tag": "contextMenu",
@@ -7,15 +7,15 @@
 			"entries": [
 				{
 					"title": "Grace Hopper",
-					"subtitle": "Speaking",
 					"entries": [
 						{
 							"id": "volume",
 							"label": "Volume",
+							"icon": "volume",
 							"range": { "value": 80, "min": 0, "max": 200, "step": 5, "valueText": "80%" }
 						},
-						{ "id": "mute", "label": "Mute for me", "icon": "volume-mute", "checked": false },
-						{ "id": "reset-volume", "label": "Reset volume", "icon": "volume" }
+						{ "id": "mute", "label": "Mute for me", "icon": "headphones-off", "checked": false },
+						{ "id": "reset-volume", "label": "Reset volume", "icon": "refresh" }
 					]
 				},
 				{ "entries": [{ "id": "pin", "label": "Pin", "icon": "pin" }] }
