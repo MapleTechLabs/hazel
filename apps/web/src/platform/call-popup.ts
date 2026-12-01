@@ -19,6 +19,34 @@ export interface CallPopupContent {
 	readonly avatarUrl: string | null
 }
 
+/**
+ * The theme tokens the window draws with, read off this page as they resolve now: the user's preset
+ * (brand, gray palette) and light or dark, so the window looks like the app it belongs to.
+ */
+const PALETTE_TOKENS = [
+	"overlay",
+	"overlay-fg",
+	"muted-fg",
+	"border",
+	"primary",
+	"primary-fg",
+	"danger",
+	"danger-fg",
+	"secondary",
+] as const
+
+const appTheme = (): { readonly palette: Record<string, string>; readonly dark: boolean } => {
+	if (typeof document === "undefined") return { palette: {}, dark: false }
+	const root = document.documentElement
+	const style = getComputedStyle(root)
+	const palette: Record<string, string> = {}
+	for (const token of PALETTE_TOKENS) {
+		const value = style.getPropertyValue(`--${token}`).trim()
+		if (value !== "") palette[token] = value
+	}
+	return { palette, dark: root.classList.contains("dark") }
+}
+
 /** Whether this page can open the call window: the desktop app, with its host's commands. */
 export const canShowCallPopup = (): boolean =>
 	isDesktop && getTauriCore() !== undefined && getTauriEvent() !== undefined
@@ -61,6 +89,7 @@ export const callPopupActions = (content: CallPopupContent): Stream.Stream<CallP
 									caller: content.caller,
 									subtitle: content.subtitle,
 									avatarUrl: content.avatarUrl,
+									...appTheme(),
 								}),
 							catch: (cause) => new CallPopupError({ step: "open", cause }),
 						}),

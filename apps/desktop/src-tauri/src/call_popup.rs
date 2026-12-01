@@ -4,25 +4,29 @@
 //! window shows `call-popup.html` (`web/public/`), which asks for what to show and sends back
 //! Accept or Decline. Accept brings the main window to the front, where the page joins the call.
 
+use std::collections::HashMap;
 use std::sync::Mutex;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewUrl, WebviewWindowBuilder};
 
 const LABEL: &str = "call";
-const WIDTH: f64 = 340.0;
-const HEIGHT: f64 = 84.0;
+const WIDTH: f64 = 360.0;
+const HEIGHT: f64 = 88.0;
 /// From the screen's top right corner, in logical pixels: clear of the menu bar.
 const MARGIN: f64 = 16.0;
 const TOP: f64 = 40.0;
 
-/// What the window shows: the call that rings now.
+/// What the window shows: the call that rings now, in the app's theme as the main page resolved it
+/// (its preset's colors by token name, and whether it is dark).
 #[derive(Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CallPopupContent {
     caller: String,
     subtitle: String,
     avatar_url: Option<String>,
+    palette: HashMap<String, String>,
+    dark: bool,
 }
 
 #[derive(Default)]
@@ -36,8 +40,16 @@ pub fn call_popup_open<R: Runtime>(
     caller: String,
     subtitle: String,
     avatar_url: Option<String>,
+    palette: Option<HashMap<String, String>>,
+    dark: Option<bool>,
 ) -> Result<(), String> {
-    let content = CallPopupContent { caller, subtitle, avatar_url };
+    let content = CallPopupContent {
+        caller,
+        subtitle,
+        avatar_url,
+        palette: palette.unwrap_or_default(),
+        dark: dark.unwrap_or(false),
+    };
     *state.0.lock().map_err(|e| e.to_string())? = content.clone();
     if let Some(window) = app.get_webview_window(LABEL) {
         // Already open: it shows the new call.
