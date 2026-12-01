@@ -12,11 +12,11 @@
  */
 import { HazelRpc } from "@hazel/client-data"
 import { VOICE_HEARTBEAT_MS } from "@hazel/domain/rpc"
-import type { ChannelId } from "@hazel/schema"
+import { ChannelId as ChannelIdSchema, type ChannelId } from "@hazel/schema"
 import type { VoiceCallGlance } from "@hazel/shared-screens/app/voice"
 import { VoicePresence } from "@hazel/shared-screens/app/voice"
 import {
-	type CallAction,
+	CallAction,
 	PhoneCall,
 	PhoneCallOutput,
 	PhoneCallPeer,
@@ -41,6 +41,8 @@ const NativeSnapshot = Schema.fromJsonString(
 		outputs: Schema.Array(PhoneCallOutput),
 		output: Schema.optionalKey(Schema.NullOr(Schema.String)),
 		micDenied: Schema.Boolean,
+		/** The system's call screen pressed mute: decided here, as the app's own button. */
+		ask: Schema.optionalKey(Schema.NullOr(Schema.Literals(["mute", "unmute"]))),
 	}),
 )
 export type NativeSnapshot = typeof NativeSnapshot.Type
@@ -74,6 +76,22 @@ export const glanceOf = (call: PhoneCallState | null): VoiceCallGlance | null =>
 	call === null
 		? null
 		: { channelId: call.channelId, name: call.name, phase: call.phase, people: call.peers.length }
+
+/** A join the host asked for (a call tapped in Recents) before a signed-in shell could take it. */
+let waitingJoin: { readonly channelId: ChannelId; readonly name: string } | null = null
+let hostJoiner: ((channelId: ChannelId, name: string) => void) | null = null
+const decodeChannelId = Schema.decodeUnknownOption(ChannelIdSchema)
+
+/**
+ * The host asks to join `channelId`'s call (`__hazel.joinCall`: a call in the phone's Recents). The
+ * signed-in shell joins it as `JoinVoice` does; before it is up, the last ask waits for it.
+ */
+export const hostJoin = (channelId: string, name: string): void => {
+	const id = decodeChannelId(channelId)
+	if (Option.isNone(id)) return console.warn("[voice] join for no channel", channelId)
+	if (hostJoiner === null) waitingJoin = { channelId: id.value, name }
+	else hostJoiner(id.value, name)
+}
 
 export interface VoiceHostDeps {
 	/** Shows the shell's intent (a toast, the call's full view). */
@@ -161,9 +179,17 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 			const snapshot = decoded.value
 			const peers = snapshot.peers.map((peer) => ({ ...peer, avatarUrl: peer.avatarUrl ?? null }))
 			const call = current
+			if (snapshot.ask !== undefined && snapshot.ask !== null) {
+				return Effect.runSync(control(CallAction.Mute({ muted: snapshot.ask === "mute" })))
+			}
 			if (snapshot.phase === "disconnected") {
 				// A leave asked for here has already ended it.
 				if (snapshot.reason === "left") return
+				// Hung up in the system's call screen: a leave, said by the user.
+				if (snapshot.reason === "ended") {
+					if (call.phase !== "Joining") cue("left")
+					return end()
+				}
 				toast(endedToast(snapshot.reason), snapshot.reason === "failed" ? "error" : "info")
 				if (call.phase !== "Joining") cue("left")
 				return end()
@@ -225,8 +251,14 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 					Effect.flatMap((credentials) =>
 						Effect.sync(() => {
 							if (mine !== session) return
-							voice.connect(credentials.url, credentials.token, isMuted, isDeafened, (json) =>
-								received(mine, json),
+							voice.connect(
+								credentials.url,
+								credentials.token,
+								channelId,
+								name,
+								isMuted,
+								isDeafened,
+								(json) => received(mine, json),
 							)
 						}),
 					),
@@ -288,6 +320,13 @@ export const makePhoneVoice = (deps: VoiceHostDeps) =>
 					(listener) => Effect.sync(() => listeners.delete(listener)),
 				),
 		)
+
+		hostJoiner = (channelId, name) => void run(join(channelId, name))
+		if (waitingJoin !== null) {
+			const { channelId, name } = waitingJoin
+			waitingJoin = null
+			hostJoiner(channelId, name)
+		}
 
 		return {
 			join,

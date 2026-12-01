@@ -7,15 +7,16 @@ import os
 /// (`.playAndRecord`, `.voiceChat`, Bluetooth headsets), activates it, and lets LiveKit's audio
 /// engine run only while it is active (`setEngineAvailability`).
 ///
-/// Step 2 (CallKit) hands activation to the system: `CXProvider`'s `didActivate` / `didDeactivate`
-/// call `systemActivated()` / `systemDeactivated()` instead of `begin()` activating it here, and
-/// `owner` becomes `.callKit`. Nothing else in the app touches the session during a call
-/// (`NotificationSounds` checks `isInCall` first).
+/// Under CallKit (`CallCenter`, `owner` `.callKit`) the system activates the session: `begin()` only
+/// configures it, and the provider's `didActivate` / `didDeactivate` call `systemActivated()` /
+/// `systemDeactivated()`. Where CallKit refuses a call, `takeOver()` hands activation back to the
+/// app. Nothing else in the app touches the session during a call (`NotificationSounds` checks
+/// `isInCall` first).
 @MainActor
 enum CallAudio {
     static let log = Logger(subsystem: "sh.hazel.app", category: "voice")
 
-    /// Who activates the session: the app itself, or (step 2) CallKit.
+    /// Who activates the session: the app itself, or CallKit (`CallCenter`, set per call).
     enum Owner { case app, callKit }
 
     static var owner: Owner = .app
@@ -36,17 +37,21 @@ enum CallAudio {
     /// A call starts: the session is set up for voice chat and, unless CallKit owns it, activated.
     static func begin() throws {
         guard !isInCall else { return }
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
+        try configure()
         isInCall = true
         observe()
         if owner == .app {
-            try session.setActive(true)
+            try AVAudioSession.sharedInstance().setActive(true)
             systemActivated()
         }
     }
 
-    /// The session is active (by `begin`, or step 2's `provider(_:didActivate:)`): the engine may run.
+    /// The session set up for voice chat, not activated (CallKit does that, `CallCenter`).
+    static func configure() throws {
+        try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
+    }
+
+    /// The session is active (by `begin`, or CallKit's `provider(_:didActivate:)`): the engine may run.
     static func systemActivated() {
         applyRoute()
         do { try AudioManager.shared.setEngineAvailability(.default) } catch {
@@ -54,12 +59,27 @@ enum CallAudio {
         }
     }
 
-    /// The system took the session away (step 2's `didDeactivate`, or an interruption).
+    /// The system took the session away (CallKit's `didDeactivate`, or an interruption).
     static func systemDeactivated() {
         try? AudioManager.shared.setEngineAvailability(.none)
     }
 
-    /// The call is over: the engine stops and the session goes, so other apps' audio comes back.
+    /// CallKit would not take the call (another app's call, a region without CallKit): the app
+    /// activates the session itself, as it does without CallKit.
+    static func takeOver() {
+        guard owner == .callKit else { return }
+        owner = .app
+        guard isInCall else { return }
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            systemActivated()
+        } catch {
+            log.error("[voice] session not activated: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// The call is over: the engine stops and the session goes, so other apps' audio comes back
+    /// (under CallKit the system deactivates it once the call has ended there).
     static func end() {
         guard isInCall else { return }
         isInCall = false
@@ -177,8 +197,8 @@ enum CallAudio {
             let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
             let type = raw.flatMap(AVAudioSession.InterruptionType.init(rawValue:))
             MainActor.assumeIsolated {
-                // A phone call or Siri took the session; the call resumes when it gives it back. With
-                // CallKit (step 2) the provider's activation callbacks do this instead.
+                // A phone call or Siri took the session; the call resumes when it gives it back. Under
+                // CallKit the provider's activation callbacks do this instead.
                 guard owner == .app, isInCall else { return }
                 switch type {
                 case .began: systemDeactivated()

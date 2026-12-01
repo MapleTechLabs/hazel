@@ -55,10 +55,15 @@ export interface ShellTheme {
  * reported as JSON (`script/voice.ts` `NativeSnapshot`) on the script's thread.
  */
 export interface ShellVoice {
-	/** Joins a room with `voice.join`'s credentials; ends any session before it. */
+	/**
+	 * Joins a room with `voice.join`'s credentials; ends any session before it. The channel's id and
+	 * title name the call in the system's call screen and Recents (CallKit).
+	 */
 	readonly connect: (
 		url: string,
 		token: string,
+		channelId: string,
+		name: string,
 		muted: boolean,
 		deafened: boolean,
 		onSnapshot: (json: string) => void,
@@ -67,7 +72,10 @@ export interface ShellVoice {
 	readonly setDeafened: (deafened: boolean) => void
 	/** Plays the call through an output (`NativeSnapshot.outputs` id). */
 	readonly setOutput: (id: string) => void
-	/** Leaves the room; the last snapshot says `disconnected` with reason `left`. */
+	/**
+	 * Leaves the room; the last snapshot says `disconnected` with reason `left`. (Hung up in the
+	 * system's call screen, it says `ended`.)
+	 */
 	readonly disconnect: () => void
 	/** A call sound (`joined`, `left`, `peerJoined`, `peerLeft`) at `volume` (0 to 1). */
 	readonly cue: (name: string, volume: number) => void

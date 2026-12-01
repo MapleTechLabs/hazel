@@ -80,18 +80,25 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   in `HazelTheme.Runtime` (token colours and radii read it, live) and sets the display mode on every
   window. Before any is kept, the app draws the default theme (`HazelTheme.defaultPalette`, generated).
 
-### Voice calls (step 1 of native calls)
+### Voice calls
 
 - **Media**: LiveKit's Swift SDK in the shell (`apps/ios/Hazel/Voice/`). `VoiceSession` joins with
   `voice.join`'s credentials, publishes the mic, plays the others, mutes and deafens (deafened is told
   to the others on `hazel.voice.state`, as the web does), and reports each change as a JSON snapshot.
-- **Audio session**: `CallAudio` alone configures and activates it (`.playAndRecord`, `.voiceChat`,
-  Bluetooth HFP), with LiveKit's automatic handling off and its engine allowed to run only while the
-  session is active. Outputs: speaker, receiver, wired and Bluetooth headsets. `NotificationSounds`
+- **Audio session**: `CallAudio` alone configures it (`.playAndRecord`, `.voiceChat`, Bluetooth HFP),
+  with LiveKit's automatic handling off and its engine allowed to run only while the session is
+  active. CallKit activates it (`provider(_:didActivate:)`); where CallKit refuses a call,
+  `CallAudio.takeOver()` activates it in the app. Outputs: speaker, receiver, wired and Bluetooth headsets. `NotificationSounds`
   leaves the session alone during a call. The `audio` background mode keeps a call going locked.
 - **The call's life**: `script/voice.ts` (one random `clientId` per launch): `JoinVoice` asks
   `voice.join`, beats `voice.heartbeat` every `VOICE_HEARTBEAT_MS` while connected, sends
   `voice.leave` on leave or a dropped call, and provides `PhoneCall` and `VoicePresence`.
+- **CallKit** (`CallCenter`): every call is the system's too: the lock screen, the Dynamic Island,
+  Recents (a tap there joins again through `__hazel.joinCall`), AirPods and CarPlay. Starting and
+  leaving are `CXStartCallAction` / `CXEndCallAction`; a dropped call is reported ended. The system's
+  hang-up ends the session with reason `ended` and its mute button asks the script (`ask`), which
+  decides as for its own buttons. No CallKit in China mainland (App Store rule): the call stays in
+  the app there. The simulator refuses CallKit's outgoing calls, so it exercises that fallback.
 - **UI**: the conversation's bar has a phone button (`ChannelScreen`); the shell draws the call's bar
   in the tab bar's `accessory` slot and its full view in a `fill` sheet (`phone/call.ts`).
 - **Testing**: `bun apps/ios/scripts/fixture-backend.ts <port> --voice` mints real LiveKit tokens. The

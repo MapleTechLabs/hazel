@@ -63,6 +63,9 @@ targets:
                 NSMicrophoneUsageDescription: Hazel uses the microphone so others can hear you in calls.
                 UIBackgroundModes:
                     - audio
+                # A call in the phone's Recents, tapped: joined again (`CallCenter`, `HazelApp`).
+                NSUserActivityTypes:
+                    - INStartCallIntent
                 CADisableMinimumFrameDurationOnPhone: true
                 UIApplicationSceneManifest:
                     UIApplicationSupportsMultipleScenes: false
