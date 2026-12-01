@@ -112,6 +112,12 @@ export const MessageListProps = Schema.Struct({
 	starterId: Schema.optionalKey(Schema.NullOr(MessageId)),
 	/** Rows offer "Reply in thread" (the default); false in a thread, where no thread starts. */
 	threads: Schema.optionalKey(Schema.Boolean),
+	/**
+	 * A thread being created here: its object may not exist yet, and it has no replies. The list
+	 * shows its starter and none, and reads nothing of the thread's own channel until this is false
+	 * (a read the object refuses stays refused while held).
+	 */
+	fresh: Schema.optionalKey(Schema.Boolean),
 })
 export type MessageListProps = typeof MessageListProps.Type
 
@@ -552,9 +558,9 @@ export const MessageList = Hazel.component({
 }).make({
 	init: ({ props }) => ({
 		awaiting: ROW_LOOKUPS,
-		messages: null,
+		messages: props.fresh === true ? [] : null,
 		limit: PAGE_SIZE,
-		hasMore: true,
+		hasMore: props.fresh !== true,
 		loadingOlder: false,
 		reactions: [],
 		users: [],
@@ -840,39 +846,49 @@ export const MessageList = Hazel.component({
 		const messages = model.messages ?? []
 		const threadIds = joined(messages.flatMap((message) => message.threadChannelId ?? []))
 		const replyIds = joined(messages.flatMap((message) => message.replyToMessageId ?? []))
+		/** The reads of this list's own channel: none while its thread is still being created. */
+		const own = <A>(subscriptions: ReadonlyArray<A>): ReadonlyArray<A> =>
+			props.fresh === true ? [] : subscriptions
 		return [
-			Subscription.make("messages", [props.channelId], ([channelId]) =>
-				messagesStream(ChannelId.make(channelId)),
-			),
-			// A page past the window is kept loading ahead, as today.
-			Subscription.make("history", [props.channelId, model.limit + PAGE_SIZE], ([channelId, count]) =>
-				historyStream(ChannelId.make(channelId), count),
-			),
-			Subscription.make("reactions", [props.channelId], ([channelId]) =>
-				reactionsStream(ChannelId.make(channelId)),
-			),
+			...own([
+				Subscription.make("messages", [props.channelId], ([channelId]) =>
+					messagesStream(ChannelId.make(channelId)),
+				),
+				// A page past the window is kept loading ahead, as today.
+				Subscription.make(
+					"history",
+					[props.channelId, model.limit + PAGE_SIZE],
+					([channelId, count]) => historyStream(ChannelId.make(channelId), count),
+				),
+				Subscription.make("reactions", [props.channelId], ([channelId]) =>
+					reactionsStream(ChannelId.make(channelId)),
+				),
+				Subscription.make("attachments", [props.channelId, props.cdnUrl], ([channelId, cdnUrl]) =>
+					attachmentsStream(ChannelId.make(channelId), cdnUrl),
+				),
+				Subscription.make("replyTargets", [props.channelId, replyIds], ([channelId, ids]) =>
+					replyTargetsStream(
+						ChannelId.make(channelId),
+						ids === "" ? [] : ids.split(",").map((id) => MessageId.make(id)),
+					),
+				),
+				Subscription.make("readPosition", [props.channelId, props.userId], ([channelId, userId]) =>
+					readPositionStream(ChannelId.make(channelId), UserId.make(userId)),
+				),
+				Subscription.make("activity", [props.channelId], ([channelId]) =>
+					activityStream(ChannelId.make(channelId)),
+				),
+				Subscription.make("control", [props.channelId], ([channelId]) =>
+					controlStream(ChannelId.make(channelId)),
+				),
+			]),
 			Subscription.make("users", [], () => usersStream),
 			Subscription.make("bots", [], () => botsStream),
-			Subscription.make("attachments", [props.channelId, props.cdnUrl], ([channelId, cdnUrl]) =>
-				attachmentsStream(ChannelId.make(channelId), cdnUrl),
-			),
 			Subscription.make("threadNames", [threadIds], ([ids]) =>
 				threadNamesStream(ids === "" ? [] : ids.split(",").map((id) => ChannelId.make(id))),
 			),
 			Subscription.make("threadMessages", [threadIds], ([ids]) =>
 				threadMessagesStream(ids === "" ? [] : ids.split(",").map((id) => ChannelId.make(id))),
-			),
-			Subscription.make("replyTargets", [props.channelId, replyIds], ([channelId, ids]) =>
-				replyTargetsStream(
-					ChannelId.make(channelId),
-					ids === "" ? [] : ids.split(",").map((id) => MessageId.make(id)),
-				),
-			),
-			Subscription.make("readPosition", [props.channelId, props.userId], ([channelId, userId]) =>
-				readPositionStream(ChannelId.make(channelId), UserId.make(userId)),
-			),
-			Subscription.make("activity", [props.channelId], ([channelId]) =>
-				activityStream(ChannelId.make(channelId)),
 			),
 			Subscription.make("clock", [], () => clockStream),
 			// A host without calls provides no `VoicePresence`: its call cards offer nothing.
@@ -896,9 +912,6 @@ export const MessageList = Hazel.component({
 			),
 			Subscription.make("overlay", [overlayOpenOf(model)], ([open]) =>
 				Stream.make(MessageListMessage.ChangedOverlay({ open })),
-			),
-			Subscription.make("control", [props.channelId], ([channelId]) =>
-				controlStream(ChannelId.make(channelId)),
 			),
 			...(props.starterId == null
 				? []

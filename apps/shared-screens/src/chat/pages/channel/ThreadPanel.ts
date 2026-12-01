@@ -393,35 +393,30 @@ export const ThreadPanelNoDeps = Def.make({
 							},
 						})
 					: null,
-				// Only once the thread exists: before, its object refuses the list's reads, and a refused
-				// read stays refused for as long as the list holds it (replies would never show).
+				// At once, starter and all: until the thread exists the list is `fresh` (no replies, and
+				// no reads its object would refuse).
 				h.stack.key("thread-list").children(
-					props.ready
-						? PageMessageList(h, {
-								key: props.threadChannelId,
-								props: {
-									channelId: props.threadChannelId,
-									userId: props.userId,
-									cdnUrl: props.cdnUrl,
-									linkPreviewUrl: props.linkPreviewUrl,
-									nowMs: props.nowMs,
-									starterId: props.messageId,
-									threads: false,
-								},
-								onEmit: {
-									// The thread's read state is the panel's own (`readStep`).
-									MarkedRead: () => undefined,
-									ChangedOverlay: ({ open }) =>
-										ThreadPanelMessage.ChangedListOverlay({ open }),
-								},
-							})
-						: null,
+					PageMessageList(h, {
+						key: props.threadChannelId,
+						props: {
+							channelId: props.threadChannelId,
+							userId: props.userId,
+							cdnUrl: props.cdnUrl,
+							linkPreviewUrl: props.linkPreviewUrl,
+							nowMs: props.nowMs,
+							starterId: props.messageId,
+							threads: false,
+							fresh: !props.ready,
+						},
+						onEmit: {
+							// The thread's read state is the panel's own (`readStep`).
+							MarkedRead: () => undefined,
+							ChangedOverlay: ({ open }) => ThreadPanelMessage.ChangedListOverlay({ open }),
+						},
+					}),
 				),
 				h.stack.key("thread-composer").children(
 					// Typing starts at once; a send or a file waits for the thread to exist.
-					props.ready
-						? null
-						: h.progress.key("creating").style("inline").label("Creating thread..."),
 					ChannelComposer(h, {
 						key: props.threadChannelId,
 						props: {
