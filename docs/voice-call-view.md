@@ -25,7 +25,7 @@ the design of that view (`apps/web/src/voice/VoiceStage.ts`), which replaced the
 | The panel's and a phone bar's "Open call"                    | The panel's same button, now "Back to chat"                   |
 | The channel header's "In call" (joining the same call again) | Escape, when nothing else takes it                            |
 | The call card's "Open" (see below)                           | Going anywhere: a channel in the sidebar, a link, the palette |
-|                                                              | Any link pressed outside the view, even the page under it      |
+|                                                              | Any link pressed outside the view, even the page under it     |
 |                                                              | The header's "Chat", which opens the call's chat              |
 
 The sidebar's row for a call you are not in is unchanged: it opens that channel, and "Join" enters
