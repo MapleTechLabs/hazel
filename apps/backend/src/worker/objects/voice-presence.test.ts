@@ -8,14 +8,14 @@
  */
 import { SQLite, schema } from "@hazel/db"
 import { CurrentUser, UnauthorizedError } from "@hazel/domain"
-import { CreateDmChannelRequest, VOICE_PRESENCE_TTL_MS } from "@hazel/domain/rpc"
+import { CreateDmChannelRequest, DM_CALL_RING_MS, VOICE_PRESENCE_TTL_MS } from "@hazel/domain/rpc"
 import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { makeFakeSocket, type FakeSocket } from "@hazel/sync-do/testing"
 import { Cause, Effect, Exit, Option, type Scope } from "effect"
 import { describe, expect, it } from "vitest"
 import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/dispatch"
 import { Directory } from "../../services/directory"
-import { channelTarget, orgTarget } from "./kinds"
+import { channelTarget, orgTarget, userTarget } from "./kinds"
 import { encodeInvokePrincipal } from "./principal"
 import {
 	type LiveKitRequest,
@@ -301,6 +301,167 @@ describe("DM call ringing", () => {
 
 				ok(yield* beat(dm, ada))
 				expect(ringsTo(objects, abe)).toBe(0)
+			}),
+		))
+})
+
+const ALERT_TOKEN = "a1".repeat(32)
+const VOIP_TOKEN = "b2".repeat(32)
+const BUNDLE = "app.hazel.ios"
+
+/** `userId` registers a phone, with a VoIP token or without. */
+const registerPhone = (objects: TestObjects, userId: UserId, voipToken?: string) =>
+	Effect.gen(function* () {
+		const object = yield* objects.get(userTarget(userId))
+		ok(
+			yield* call(
+				object,
+				userId,
+				"pushDevice.register",
+				{ token: ALERT_TOKEN, environment: "production", bundleId: BUNDLE, voipToken },
+				userId,
+			),
+		)
+		return object
+	})
+
+const voipTokenOf = (object: TestObject) =>
+	rows<{ voipToken: string | null }>(object, `SELECT voipToken FROM push_devices`).map(
+		(row) => row.voipToken,
+	)
+
+describe("DM call ringing on phones", () => {
+	it("rings a phone with a VoIP token through PushKit, and cancels the ring when the call ends", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				const dm = yield* makeDm(objects, org, ada, abe)
+				yield* registerPhone(objects, abe, VOIP_TOKEN)
+
+				ok(yield* beat(dm, ada))
+				const [ring] = objects.pushes
+				expect(objects.pushes.length).toBe(1)
+				expect(ring).toMatchObject({
+					environment: "production",
+					token: VOIP_TOKEN,
+					pushType: "voip",
+					topic: `${BUNDLE}.voip`,
+					collapseId: `call:${dm.id}`,
+				})
+				const hazel = ring!.payload.hazel as { startedAt: number }
+				expect(ring!.payload).toEqual({
+					aps: {},
+					hazel: {
+						kind: "call",
+						channelId: dm.id,
+						startedAt: expect.any(Number),
+						title: "Ada Last",
+						body: "Incoming call",
+						path: `/acme/chat/${dm.id}`,
+						sender: { id: ada, name: "Ada Last" },
+					},
+				})
+				// APNs stops trying once the call no longer rings.
+				expect(ring!.expiration).toBe(Math.ceil((hazel.startedAt + DM_CALL_RING_MS) / 1000))
+
+				ok(yield* leave(dm, ada))
+				expect(objects.pushes.length).toBe(2)
+				expect(objects.pushes[1]).toMatchObject({
+					token: VOIP_TOKEN,
+					pushType: "voip",
+					topic: `${BUNDLE}.voip`,
+					payload: {
+						aps: {},
+						hazel: {
+							kind: "callEnded",
+							channelId: dm.id,
+							startedAt: hazel.startedAt,
+							reason: "ended",
+						},
+					},
+				})
+			}),
+		))
+
+	it("cancels a member's ring once they answer, and not again when the call ends", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				const dm = yield* makeDm(objects, org, ada, abe)
+				yield* registerPhone(objects, abe, VOIP_TOKEN)
+
+				ok(yield* beat(dm, ada))
+				ok(yield* beat(dm, abe))
+				expect(objects.pushes.map((push) => push.payload.hazel)).toMatchObject([
+					{ kind: "call" },
+					{ kind: "callEnded", reason: "answered" },
+				])
+				const [ring, answered] = objects.pushes.map(
+					(push) => push.payload.hazel as { startedAt: number },
+				)
+				expect(answered!.startedAt).toBe(ring!.startedAt)
+
+				ok(yield* leave(dm, abe))
+				ok(yield* leave(dm, ada))
+				expect(objects.pushes.length).toBe(2)
+			}),
+		))
+
+	it("rings a phone without a VoIP token with today's alert, and never cancels it", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				const dm = yield* makeDm(objects, org, ada, abe)
+				yield* registerPhone(objects, abe)
+
+				ok(yield* beat(dm, ada))
+				expect(objects.pushes).toMatchObject([
+					{
+						token: ALERT_TOKEN,
+						pushType: "alert",
+						topic: BUNDLE,
+						payload: { aps: { category: "CALL", sound: "ring.caf" }, hazel: { kind: "call" } },
+					},
+				])
+				ok(yield* leave(dm, ada))
+				expect(objects.pushes.length).toBe(1)
+			}),
+		))
+
+	it("forgets a dead VoIP token and rings with the alert in its place", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, org, ada, abe } = yield* makeWorld
+				const dm = yield* makeDm(objects, org, ada, abe)
+				const phone = yield* registerPhone(objects, abe, VOIP_TOKEN)
+				objects.setApnsResult((push) =>
+					push.pushType === "voip"
+						? { status: 410, reason: "Unregistered" }
+						: { status: 200, reason: null },
+				)
+
+				ok(yield* beat(dm, ada))
+				expect(objects.pushes.map((push) => [push.pushType, push.token])).toEqual([
+					["voip", VOIP_TOKEN],
+					["alert", ALERT_TOKEN],
+				])
+				// The phone stays, its alert token too; only the VoIP token goes.
+				expect(voipTokenOf(phone)).toEqual([null])
+
+				// Nothing to cancel on a phone rung by alert.
+				ok(yield* leave(dm, ada))
+				expect(objects.pushes.length).toBe(2)
+			}),
+		))
+
+	it("registering again without a VoIP token clears it", () =>
+		run(
+			Effect.gen(function* () {
+				const { objects, abe } = yield* makeWorld
+				const phone = yield* registerPhone(objects, abe, VOIP_TOKEN)
+				expect(voipTokenOf(phone)).toEqual([VOIP_TOKEN])
+				yield* registerPhone(objects, abe)
+				expect(voipTokenOf(phone)).toEqual([null])
 			}),
 		))
 })

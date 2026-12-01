@@ -143,8 +143,8 @@ export interface TestObjects {
 	readonly uploadFiles: Map<string, { readonly bytes: Uint8Array; readonly contentType: string }>
 	/** What the objects sent APNs, in order. */
 	readonly pushes: Array<ApnsNotification>
-	/** APNs's answer to the next pushes (default 200). */
-	readonly setApnsResult: (result: ApnsResult) => void
+	/** APNs's answer to the next pushes (default 200), or one per push. */
+	readonly setApnsResult: (result: ApnsResult | ((notification: ApnsNotification) => ApnsResult)) => void
 	/** What the objects asked LiveKit's server API, in order. */
 	readonly liveKitRequests: Array<LiveKitRequest>
 	/** LiveKit's answer to the next requests (default: 200 `{}`). */
@@ -301,13 +301,16 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 		const exportFiles = new Map<string, string>()
 		const uploadFiles = new Map<string, { readonly bytes: Uint8Array; readonly contentType: string }>()
 		const pushes: Array<ApnsNotification> = []
-		let apnsResult: ApnsResult = { status: 200, reason: null }
+		let apnsResult: ApnsResult | ((notification: ApnsNotification) => ApnsResult) = {
+			status: 200,
+			reason: null,
+		}
 		const apns = Layer.succeed(ApnsClient, {
 			enabled: options.apns ?? true,
 			send: (notification) =>
 				Effect.sync(() => {
 					pushes.push(structuredClone(notification))
-					return apnsResult
+					return typeof apnsResult === "function" ? apnsResult(notification) : apnsResult
 				}),
 		})
 		// The real service, signing with the test keys, over an HTTP client that records.

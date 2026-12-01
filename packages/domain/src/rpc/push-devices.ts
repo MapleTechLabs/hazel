@@ -23,6 +23,8 @@ export class PushDeviceRpcs extends RpcGroup.make(
 			environment: ApnsEnvironment,
 			/** The app's bundle identifier, the APNs topic. */
 			bundleId: Schema.String.check(Schema.isMaxLength(255)),
+			/** The phone's PushKit (VoIP) token, when the app has one: DM calls ring it through CallKit. */
+			voipToken: Schema.optional(ApnsDeviceToken),
 		}),
 		success: Schema.Void,
 		error: Schema.Union([UnauthorizedError, InternalServerError]),

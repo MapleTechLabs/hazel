@@ -1,5 +1,5 @@
 {
-	"migration": "0004_discord_presence",
+	"migration": "0005_push_device_voip_token",
 	"entities": [
 		{
 			"kind": "table",
@@ -235,8 +235,17 @@
 		{
 			"kind": "column",
 			"table": "push_devices",
-			"name": "createdAt",
+			"name": "voipToken",
 			"position": 3,
+			"type": "text",
+			"notNull": false,
+			"default": null
+		},
+		{
+			"kind": "column",
+			"table": "push_devices",
+			"name": "createdAt",
+			"position": 4,
 			"type": "text",
 			"notNull": true,
 			"default": "(strftime('%Y-%m-%d %H:%M:%f', 'now'))"
@@ -245,7 +254,7 @@
 			"kind": "column",
 			"table": "push_devices",
 			"name": "updatedAt",
-			"position": 4,
+			"position": 5,
 			"type": "text",
 			"notNull": true,
 			"default": "(strftime('%Y-%m-%d %H:%M:%f', 'now'))"

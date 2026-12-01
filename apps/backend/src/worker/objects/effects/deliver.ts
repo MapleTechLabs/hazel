@@ -120,12 +120,14 @@ const senderGuards: Partial<Record<ObjectKind, SenderGuard>> = {
 	channel: channelSenderRefusal,
 	customers: customersSenderRefusal,
 	// Only a `UserObject`'s claim of a device token makes another user's object forget it, and only
-	// an org (the DM's) rings a call.
+	// an org (the DM's) rings a call or stops its ring.
 	user: (kind, payload, sender) =>
 		Effect.succeed(
 			kind === PushOwnershipUserEffects.forgetPushDevice.name && sender.kind !== "user"
 				? Option.some(`${kind} sent by ${sender.kind}`)
-				: kind === CallRingUserEffects.ringCall.name && sender.kind !== "org"
+				: (kind === CallRingUserEffects.ringCall.name ||
+							kind === CallRingUserEffects.endCallRing.name) &&
+					  sender.kind !== "org"
 					? Option.some(`${kind} sent by ${sender.kind}`)
 					: customerNotificationSenderRefusal(kind, payload, sender),
 		),
