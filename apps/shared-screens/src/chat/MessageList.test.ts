@@ -534,6 +534,33 @@ describe("MessageList", () => {
 		)
 	})
 
+	it("a thread made while its list showed reads its channel then, and shows its replies", () => {
+		const starter = message(99, grace, NOW - 60 * MINUTE)
+		const reply = message(1, ada, NOW - MINUTE)
+		const own = ["messages", "history", "reactions", "attachments", "readPosition", "control"]
+		const fresh = Scene.start(MessageList, { ...props, starterId: starter.id, fresh: true }).subscription(
+			`starter:"${starter.id}"`,
+			MessageListMessage.UpdatedStarter({ message: starter }),
+		)
+		// The same list, once the thread exists.
+		const ready = fresh.props((current) => ({ ...current, fresh: false }))
+		for (const name of own) {
+			assert.isTrue(
+				ready.subscriptions.some((key) => key.startsWith(`${name}:`)),
+				`${name} not subscribed`,
+			)
+		}
+		const replied = answerRowLookups(
+			ready.subscription(
+				`messages:"${channelId}"`,
+				MessageListMessage.UpdatedMessages({ order: [reply.id], upserts: [reply] }),
+			),
+		)
+		const labels = replied.all(Locator.tag("hz:listDivider")).map((divider) => divider.props?.["label"])
+		assert.include(labels, "1 reply")
+		assert.notInclude(labels, "No replies yet")
+	})
+
 	it("a thread's starter shows its own reactions, from the parent channel", () => {
 		const parentId = ChannelId.make("00000005-0000-4000-8000-000000000002")
 		const starter = message(99, grace, NOW - 60 * MINUTE, { channelId: parentId })
