@@ -41,9 +41,6 @@ export const AiEffects = {
 /** Wait before the alarm names the thread (the write's own drain skips it). */
 export const AI_EFFECT_DELAY_MS = 1_000
 
-/** The name threads get when they are created. */
-export const DEFAULT_THREAD_NAME = "Thread"
-
 const REPLIES_FOR_NAMING = 10
 
 class ThreadRenameRejectedError extends Schema.TaggedError<

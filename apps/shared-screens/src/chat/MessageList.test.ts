@@ -513,6 +513,18 @@ describe("MessageList", () => {
 		)
 	})
 
+	it("an empty list says the words it is given, in place of the channel's own", () => {
+		const empty = MessageListMessage.UpdatedMessages({ order: [], upserts: [] })
+		const said = { title: "No messages yet", description: "Share a link or a note." }
+		const titles = (given: Partial<typeof props> & { readonly empty?: typeof said }) =>
+			answerRowLookups(Scene.start(MessageList, { ...props, ...given }))
+				.subscription(`messages:"${channelId}"`, empty)
+				.all(Locator.tag("hz:emptyState"))
+				.map((state) => [state.props?.["title"], state.props?.["description"]])
+		assert.deepStrictEqual(titles({ empty: said }), [[said.title, said.description]])
+		assert.deepStrictEqual(titles({}), [["Quiet as an ocean gazing squirrel...", undefined]])
+	})
+
 	it("a thread being created shows its starter and no replies, and reads nothing of its channel", () => {
 		const starter = message(99, grace, NOW - 60 * MINUTE)
 		const s = Scene.start(MessageList, { ...props, starterId: starter.id, fresh: true })

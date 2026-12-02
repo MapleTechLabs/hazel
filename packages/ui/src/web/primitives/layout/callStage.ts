@@ -28,7 +28,8 @@ ${ROOT} {
 	/* Where nothing gives it a height (a gallery frame), it still has room for a row of tiles. */
 	min-height: calc(var(--hz-space-16) * 6);
 }
-${ROOT} > [data-hz-slot="header"] { grid-row: 1; min-width: 0; }
+/* Its hairline is inside its height, as a page's bar: the two end on one line. */
+${ROOT} > [data-hz-slot="header"] { grid-row: 1; min-width: 0; box-sizing: border-box; }
 ${TILES} {
 	grid-row: 2; min-width: 0; min-height: 0; overflow: hidden;
 	display: flex; flex-wrap: wrap; justify-content: center; align-content: center;

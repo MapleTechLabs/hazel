@@ -11,12 +11,17 @@ import { Component, Renderer, Router } from "@effect/ui"
 import { BrowserRouter } from "@effect/ui/html"
 import { AppRequest, ShowToast } from "@hazel/shared-screens/app/requests"
 import * as WebHost from "@hazel/ui/web/host"
+import type { SyncSourceKind } from "@hazel/domain/sync"
 import { Clock, Effect, Fiber, Layer, Queue, Stream } from "effect"
 import { afterAll, beforeAll } from "vitest"
-import { makeFixtureServer, makeFixtureWebSocket } from "../../../ios/fixture/fixture-socket"
+import {
+	type FixtureServer,
+	makeFixtureServer,
+	makeFixtureWebSocket,
+} from "../../../ios/fixture/fixture-socket"
 import { makeOfflineFetch } from "../../../ios/fixture/offline-backend"
 import { currentUser } from "../../../ios/fixture/offline-session"
-import { channelRows, generalChannelId } from "../../../ios/fixture/snapshot"
+import { channelRows, type FixtureTables, generalChannelId } from "../../../ios/fixture/snapshot"
 import { seedCall } from "../../../ios/fixture/voice-seed"
 import { apiUrl } from "~/config/server"
 import { detectPlatform } from "~/lib/keybindings/key-combo"
@@ -40,7 +45,7 @@ import {
 import "../voice/video-extension"
 import { App, type Boot } from "../root/app"
 import { publish } from "../root/bus"
-import { shellCommandsLayer } from "../root/commands"
+import { callChatLayer, shellCommandsLayer } from "../root/commands"
 import { AppRoutes } from "../root/routes"
 import { MOBILE_QUERY } from "../root/viewport"
 
@@ -183,19 +188,32 @@ const firstPath = typeof location === "undefined" ? "/" : `${location.pathname}$
 let stop: (() => void) | undefined
 
 /** The real app at `path`, on the fixture, as `entry.ts` starts it. */
-export const start = async (path: string, options: { readonly phone: boolean; readonly dark?: boolean }) => {
+export const start = async (
+	path: string,
+	options: {
+		readonly phone: boolean
+		readonly dark?: boolean
+		/** More rows than #general's call, written before the app starts. */
+		readonly seed?: (server: FixtureServer) => void
+		/** The rows each source serves, where the fixture's own have none (a thread's). */
+		readonly snapshot?: (kind: SyncSourceKind, sourceId: string) => FixtureTables | undefined
+	},
+) => {
 	const { page } = await import("vitest/browser")
 	await page.viewport(options.phone ? 390 : 1180, options.phone ? 760 : 720)
 	const server = makeFixtureServer()
 	// Grace is in #general's call, as everyone's sidebar shows it.
 	seedCall(server, generalChannelId, [1])
+	options.seed?.(server)
 	const offline = makeOfflineFetch({ backendUrl: apiUrl(), user: currentUser, server })
 	const backend = new URL(apiUrl()).origin
 	globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
 		new URL(input instanceof Request ? input.url : String(input), location.href).origin === backend
 			? offline(input, init)
 			: realFetch(input, init)) as typeof fetch
-	const Fixture = makeFixtureWebSocket({ server })
+	const Fixture = makeFixtureWebSocket(
+		options.snapshot === undefined ? { server } : { server, snapshot: options.snapshot },
+	)
 	// The sync sockets are the fixture's; the test runner's own socket stays real.
 	globalThis.WebSocket = new Proxy(RealWebSocket, {
 		construct: (target, args: [string | URL, (string | Array<string>)?]) =>
@@ -222,7 +240,7 @@ export const start = async (path: string, options: { readonly phone: boolean; re
 	const main = Layer.effectDiscard(
 		Renderer.mount(App, Effect.all({ route: Router.currentRoute(AppRoutes), boot }), container),
 	).pipe(
-		Layer.provide(Layer.mergeAll(shellCommandsLayer, voiceLayer)),
+		Layer.provide(Layer.mergeAll(shellCommandsLayer, voiceLayer, callChatLayer)),
 		Layer.provide(
 			Layer.mergeAll(
 				WebHost.layer(),

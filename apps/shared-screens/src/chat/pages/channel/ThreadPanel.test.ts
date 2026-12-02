@@ -28,12 +28,14 @@ import {
 	UpdateThreadIssue,
 } from "./IssueControl"
 import {
+	CALL_CHAT_EMPTY,
 	nameFailureToast,
 	ReadThread,
 	readStep,
 	ThreadPanelEvents,
 	ThreadPanelMessage as M,
 	ThreadPanelNoDeps,
+	threadTitle,
 	ToggleFollowThread,
 } from "./ThreadPanel"
 
@@ -63,7 +65,7 @@ const props = {
 }
 
 describe("reading a thread", () => {
-	const base = { name: "Benchmarks", activity: null, readUpToMs: 0 }
+	const base = { name: "Benchmarks", activity: null, readUpToMs: 0, isCall: false }
 
 	it("someone else's reply is read while the window is focused and the user follows the thread", () => {
 		const activity = { lastMessageAtMs: NOW, lastMessageAuthorId: grace }
@@ -142,6 +144,84 @@ describe("the panel's actions", () => {
 			s.send(M.PressedClose()).emitted(ThreadPanelEvents.RequestedClose())
 		}),
 	)
+})
+
+describe("a call's chat", () => {
+	/** The toolbar's buttons, by key. */
+	const tools = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
+		s
+			.all(Locator.tag("hz:button"))
+			.flatMap((node) =>
+				"elementKey" in node && typeof node.elementKey === "string" ? [node.elementKey] : [],
+			)
+
+	it("is called Call chat, even one made while threads were all called Thread", () => {
+		assert.strictEqual(threadTitle("Call chat", true), "Call chat")
+		assert.strictEqual(threadTitle("Thread", true), "Call chat")
+		assert.strictEqual(threadTitle(null, true), "Call chat")
+		// Renamed by someone: their name stands.
+		assert.strictEqual(threadTitle("Standup", true), "Standup")
+		assert.strictEqual(threadTitle(null, false), "Thread")
+		assert.strictEqual(threadTitle("Benchmarks", false), "Benchmarks")
+	})
+
+	it.effect("offers no AI name or rename, and asks the page for none", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(ThreadPanelNoDeps, props)
+			s.send(M.UpdatedIsCall({ isCall: true }))
+			s.send(M.PressedGenerateName()).expectNone()
+			const drawn = Scene.start(ThreadPanelNoDeps, props)
+			drawn.subscription(`call:"${messageId}"`, M.UpdatedIsCall({ isCall: true }))
+			const keys = tools(drawn)
+			assert.notInclude(keys, "name")
+			assert.notInclude(keys, "rename")
+			assert.include(keys, "close")
+		}),
+	)
+})
+
+describe("a call's chat beside its call", () => {
+	type Drawn = { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }
+	const keysOf = (s: Drawn) =>
+		s
+			.all(Locator.tag("hz:button"))
+			.flatMap((node) =>
+				"elementKey" in node && typeof node.elementKey === "string" ? [node.elementKey] : [],
+			)
+	const titleOf = (s: Drawn) => s.all(Locator.tag("hz:screen"))[0]?.props?.["title"]
+	/** The props the panel gives its list. */
+	const listProps = (s: Drawn): Record<string, unknown> | undefined =>
+		s
+			.all(Locator.tag("hz:stack"))
+			.filter((node) => "elementKey" in node && node.elementKey === "thread-list")
+			.flatMap((node) => node.children ?? [])
+			.flatMap((child) => ("props" in child && child.props != null ? [child.props] : []))[0]
+	const followed = (inCall: boolean) =>
+		Scene.start(ThreadPanelNoDeps, { ...props, inCall }).subscription(
+			`member:"${threadChannelId}","${ada}"`,
+			M.UpdatedMember({ memberId }),
+		)
+
+	it("is Call chat from its first frame, and its bar only closes it", () => {
+		const s = followed(true)
+		assert.strictEqual(titleOf(s), "Call chat")
+		assert.deepStrictEqual(keysOf(s), ["close"])
+	})
+
+	it("starts at its first message, not the call's card, and says so while nobody has written", () => {
+		const list = listProps(followed(true))
+		assert.isNull(list?.["starterId"])
+		assert.deepStrictEqual(list?.["empty"], CALL_CHAT_EMPTY)
+	})
+
+	it("the channel's thread panel keeps its starter and its actions", () => {
+		const s = followed(false)
+		assert.strictEqual(titleOf(s), "Thread")
+		assert.deepStrictEqual(keysOf(s), ["name", "rename", "follow", "full", "close"])
+		const list = listProps(s)
+		assert.strictEqual(list?.["starterId"], messageId)
+		assert.isNull(list?.["empty"])
+	})
 })
 
 describe("a thread being created", () => {

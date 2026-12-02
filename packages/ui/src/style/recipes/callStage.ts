@@ -24,8 +24,17 @@ export const callStage = defineRecipe<
 		},
 		regular: {
 			parts: {
-				header: { paddingX: "4", paddingY: "3" },
-				tiles: { paddingX: "4", gap: "3", rowGap: "3" },
+				// A bar of the app's height (56) with its hairline, as a page's header and a panel's
+				// beside it (the call's chat): one line runs across them.
+				// The padding leaves its 40px buttons room inside that height, hairline included.
+				header: {
+					justify: "center",
+					minHeight: "14",
+					paddingX: "4",
+					paddingY: "1.5",
+					divider: "border",
+				},
+				tiles: { paddingX: "4", paddingTop: "3", gap: "3", rowGap: "3" },
 				strip: { gap: "3", paddingX: "4", paddingTop: "2" },
 				controls: { paddingX: "4", paddingY: "4" },
 			},

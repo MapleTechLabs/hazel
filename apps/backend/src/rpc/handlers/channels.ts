@@ -1,4 +1,4 @@
-import { derivedThreadChannelId } from "@hazel/domain/thread-id"
+import { DEFAULT_THREAD_NAME, derivedThreadChannelId } from "@hazel/domain/thread-id"
 import { ChannelMemberRepo, ChannelRepo, OrganizationMemberRepo, UserRepo } from "@hazel/backend-core"
 import { Database, SQLite, schema } from "@hazel/db"
 import {
@@ -255,6 +255,7 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 				messageId,
 				organizationId: requestedOrganizationId,
 				channelId: parentChannelId,
+				name,
 			}) =>
 				db
 					.transaction(
@@ -320,7 +321,7 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 							const createdChannel = yield* channelRepo
 								.insert({
 									id: threadId,
-									name: "Thread",
+									name: name ?? DEFAULT_THREAD_NAME,
 									icon: null,
 									type: "thread" as const,
 									organizationId,

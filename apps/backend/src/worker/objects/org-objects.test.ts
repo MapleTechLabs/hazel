@@ -536,6 +536,7 @@ describe("OrgObject: channels", () => {
 				const thread = ok(yield* call(org, orgId, "channel.createThread", payload, world.owner))
 				expect(thread.data).toMatchObject({
 					id: threadId,
+					name: "Thread",
 					type: "thread",
 					parentChannelId: world.general,
 				})
@@ -589,6 +590,34 @@ describe("OrgObject: channels", () => {
 				const first = ok(yield* call(org, orgId, "channel.createThread", unnamed, world.owner))
 				const again = ok(yield* call(org, orgId, "channel.createThread", unnamed, world.owner))
 				expect([first.data.id, again.data.id]).toEqual([derived, derived])
+
+				// A thread made with a name keeps it (a call's chat): naming renames only a "Thread".
+				const card = ok(
+					yield* call(
+						parent,
+						world.general,
+						"message.create",
+						{
+							channelId: world.general,
+							content: "Started a call",
+							embeds: null,
+							replyToMessageId: null,
+							threadChannelId: null,
+							authorId: member,
+							deletedAt: null,
+						},
+						member,
+					),
+				)
+				const named = new CreateThreadRequest({
+					messageId: card.data.id,
+					organizationId: orgId,
+					channelId: world.general,
+					name: "Call chat",
+				})
+				expect(
+					ok(yield* call(org, orgId, "channel.createThread", named, world.owner)).data.name,
+				).toBe("Call chat")
 			}),
 		))
 

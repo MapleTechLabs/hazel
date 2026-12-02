@@ -2415,14 +2415,18 @@
 
 @media (width >= 48rem) {
 	[data-hz="callStage"] > [data-hz-slot="header"] {
+		justify-content: center;
+		border-bottom: 1px solid var(--hz-color-border);
 		padding-inline: var(--hz-space-4);
-		padding-block: var(--hz-space-3);
+		padding-block: var(--hz-space-1_5);
+		min-height: var(--hz-space-14);
 	}
 }
 
 @media (width >= 48rem) {
 	[data-hz="callStage"] > [data-hz-slot="tiles"] {
 		padding-inline: var(--hz-space-4);
+		padding-top: var(--hz-space-3);
 		column-gap: var(--hz-space-3);
 		row-gap: var(--hz-space-3);
 	}

@@ -17,15 +17,20 @@
  * the pin); nobody else hears a difference. A right click on your own tile or a
  * screen offers its pin. Under the tiles are the call's buttons: mic, deafen, camera, share a screen,
  * audio settings, leave.
+ *
+ * The header's "Chat" opens the call's chat (its card's thread, "Call chat") in a panel beside the
+ * tiles, the call still in view; on a phone the panel is a sheet over it. There the chat starts at
+ * its first message (the call's card is not repeated beside the call) and its bar only closes it.
  */
-import { Command, Subscription, UiSchema } from "@effect/ui"
+import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { Navigator } from "@hazel/shared-screens/app/navigator"
 import { ChannelId, UserId } from "@hazel/schema"
 import type { Content } from "@hazel/ui/vocabulary/index"
 import { Hazel } from "@hazel/ui/vocabulary/index"
-import { Effect, Match, Queue, Schema, Stream } from "effect"
-import { openCallChat } from "./call-chat"
+import { Effect, Layer, Match, Option, Queue, Schema, Stream } from "effect"
+import { windowFocus } from "../platform/presence/activity"
+import { CallChat, createCallChat, openCallChannel, resolveCallChat } from "./call-chat"
 import { VoiceEngine } from "./engine"
 import {
 	type CallActions,
@@ -66,14 +71,23 @@ import {
 } from "./VoiceCall"
 
 const Layout = Schema.Literals(["gallery", "spotlight"])
+const decodeUserId = Schema.decodeUnknownOption(UserId)
 
 export const VoiceStageMessage = UiSchema.TaggedEnum({
 	/** Back to the page: the minimise button, Escape, or the app going somewhere else. */
 	Dismissed: {},
-	/** The header's "Chat": the call's thread, over which the view steps aside. */
-	PressedChat: { channelId: ChannelId, href: Schema.String, userId: UserId },
-	/** The call's chat is open (or its channel, where it has no thread to open). */
-	OpenedChat: {},
+	/** The header's "Chat": the call's chat beside the call, or closed again when it is open. */
+	PressedChat: { session: Schema.Finite, channelId: ChannelId, href: Schema.String, userId: UserId },
+	/** The call's chat, found; `exists` false while its thread is still to be made. */
+	ResolvedChat: { session: Schema.Finite, chat: CallChat, exists: Schema.Boolean, userId: UserId },
+	/** The call has no chat of its own: its channel opened instead, so the view stepped aside. */
+	OpenedCallChannel: {},
+	CreatedChat: { session: Schema.Finite },
+	FailedCreateChat: { session: Schema.Finite },
+	/** The chat panel's close, or its sheet swiped away on a phone. */
+	ClosedChat: {},
+	ResizedChat: { width: Schema.Finite },
+	ChangedWindowFocus: { isFocused: Schema.Boolean },
 	PressedVolume: { session: Schema.Finite, peerId: Schema.String },
 	DismissedVolume: {},
 	ChangedVolume: { peerId: Schema.String, percent: Schema.Finite },
@@ -333,11 +347,19 @@ const peopleLabel = (count: number) => (count === 1 ? "1 person" : `${count} peo
  * Where the call is and how it is doing: the signal, the channel over the connection in a line (a
  * word for how it is, then its numbers on a wide screen), and the view's own two buttons.
  */
-const header = (h: H, call: Call, layout: StageLayout, tiles: ReadonlyArray<StageTile>) => {
+const header = (
+	h: H,
+	call: Call,
+	layout: StageLayout,
+	tiles: ReadonlyArray<StageTile>,
+	isChatOpen: boolean,
+) => {
 	const signal = signalOf(call)
 	const line = statsLine(call.stats)
 	const hint = soundHint(call)
 	const other: StageLayout = layout === "gallery" ? "spotlight" : "gallery"
+	// Your LiveKit identity is your user id (`voice.join`); none before you are in the call.
+	const selfId = Option.getOrNull(Option.flatMap(Option.fromNullishOr(selfOf(call)?.id), decodeUserId))
 	return h.stack
 		.key("header")
 		.axis("horizontal")
@@ -406,22 +428,24 @@ const header = (h: H, call: Call, layout: StageLayout, tiles: ReadonlyArray<Stag
 						)
 				: null,
 			// The call's chat: its card's thread (`call-chat.ts`), once you are in it.
-			selfOf(call) === undefined
+			selfId === null
 				? null
 				: h.button
 						.key("chat")
-						.label("Open the call's chat")
+						.label(isChatOpen ? "Close the call's chat" : "Open the call's chat")
 						.icon("messages")
 						.iconOnly()
+						.toggle()
+						.selected(isChatOpen)
 						.variant("ghost")
 						.size("regular")
 						.on(
 							"press",
 							M.PressedChat({
+								session: call.session,
 								channelId: call.channelId,
 								href: call.href,
-								// Your LiveKit identity is your user id (`voice.join`).
-								userId: UserId.make(selfOf(call)?.id ?? ""),
+								userId: selfId,
 							}),
 						),
 			h.button
@@ -447,7 +471,10 @@ const escapes: Stream.Stream<void> = Stream.callback<void>((queue) =>
 				const target = event.target
 				if (
 					target instanceof HTMLElement &&
-					(target.isContentEditable || target.matches("input, textarea, select"))
+					(target.isContentEditable ||
+						target.matches("input, textarea, select") ||
+						// The chat beside the call: its own keys, and its sheet's on a phone.
+						target.closest(`[data-hz-key=${CALL_CHAT_KEY}]`) !== null)
 				)
 					return
 				Queue.offerUnsafe(queue, undefined)
@@ -485,21 +512,49 @@ const linkPresses: Stream.Stream<void> = Stream.callback<void>((queue) =>
 	),
 )
 
-/** What the shell names the element it wraps the view in (`root/app.ts`); the two rules below say it. */
+/** What the shell names the element it wraps the view in (`root/app.ts`); the rules below say it. */
 export const VOICE_STAGE_SLOT = "voice-stage"
+/** The chat panel's key (its `thread-panel` screen is inside it). */
+const CALL_CHAT_KEY = "call-chat"
 /**
  * For the main column the view is drawn over, on a wide screen: while the view is drawn, the page
  * beside it is out of reach as well as out of sight (not a Tab stop, not read out). `invisible`,
  * not removed: the page keeps its scroll and its draft. Whole literals: Tailwind reads the source.
  */
 export const PAGE_UNDER_VOICE_STAGE =
-	"[&:has(>[data-slot=voice-stage]>[data-hz=callStage])>:not([data-slot=voice-stage])]:invisible"
+	"[&:has(>[data-slot=voice-stage]_[data-hz=callStage])>:not([data-slot=voice-stage])]:invisible"
 /**
  * For a phone's shell, where the view is the whole screen: the shell's first child (its column: the
  * bars and the page) is out of reach meanwhile; what is over the view (toasts, a sheet) is not.
  */
 export const SHELL_UNDER_VOICE_STAGE =
-	"[&:has(>[data-slot=voice-stage]>[data-hz=callStage])>:first-child]:invisible"
+	"[&:has(>[data-slot=voice-stage]_[data-hz=callStage])>:first-child]:invisible"
+// HAZEL-GAP(p4-channel-column): as the channel page's frame (`native-pages.ts` `CHANNEL_FRAME`), no
+// primitive fills a column: the split fills the slot, the tiles take what the chat leaves, and the
+// chat's list sits over its composer. Whole literals: Tailwind reads the source.
+/** For the element the shell wraps the view in: the call and its chat side by side. */
+export const CALL_CHAT_FRAME = [
+	"[&>[data-hz=splitView]]:h-full",
+	"[&>[data-hz=splitView]>[data-hz=callStage]]:min-w-0 [&>[data-hz=splitView]>[data-hz=callStage]]:flex-1",
+	// The tiles keep room for a gallery's column beside the chat.
+	"md:[&>[data-hz=splitView]>[data-hz-slot=detail]]:shrink-0! md:[&>[data-hz=splitView]>[data-hz-slot=detail]]:max-w-[calc(100%-360px)]! [&>[data-hz=splitView]>[data-hz-slot=detail]]:bg-bg",
+	"[&_[data-hz-key=call-chat]]:h-full [&_[data-hz-key=call-chat]]:min-h-0 [&_[data-hz-key=call-chat]>[data-hz]]:min-h-0 [&_[data-hz-key=call-chat]>[data-hz]]:flex-1",
+	"[&_[data-hz-key=thread-panel]]:h-full [&_[data-hz-key=thread-panel]]:min-h-0",
+	"[&_[data-hz-key=thread-panel]>[data-hz-part=content]]:flex [&_[data-hz-key=thread-panel]>[data-hz-part=content]]:min-h-0 [&_[data-hz-key=thread-panel]>[data-hz-part=content]]:flex-1 [&_[data-hz-key=thread-panel]>[data-hz-part=content]]:flex-col",
+	"[&_[data-hz-key=thread-list]]:min-h-0 [&_[data-hz-key=thread-list]]:flex-1 [&_[data-hz-key=thread-list]]:overflow-hidden",
+	"[&_[data-hz-key=thread-list]>[data-hz]]:min-h-0 [&_[data-hz-key=thread-list]>[data-hz]]:flex-1",
+	"[&_[data-hz-key=thread-composer]]:relative [&_[data-hz-key=thread-composer]]:shrink-0 [&_[data-hz-key=thread-composer]]:px-4! [&_[data-hz-key=thread-composer]]:pt-2.5! [&_[data-hz-key=thread-composer]]:pb-4!",
+].join(" ")
+
+/** The chat panel's width until it is dragged, and its limits. */
+const CHAT_WIDTH = 360
+const CHAT_MIN = 300
+const CHAT_MAX = 720
+
+/** The chat panel (`call-chat-panel.ts`), loaded with the channel page's chunk. */
+const CallChatPanel = Component.lazy("CallChatPanel", () =>
+	import("./call-chat-panel").then((module) => module.WebCallChatPanel),
+)
 
 /** Nothing open over the tiles. */
 const CLOSED = { volumeFor: null, devicesFor: null }
@@ -510,32 +565,85 @@ const Choice = Schema.Struct({
 	layout: Schema.NullOr(Schema.Struct({ name: Layout, shares: Schema.String })),
 })
 
-/** Opens the call's chat (`call-chat.ts`). */
-export class OpenCallChat extends Command.Service<OpenCallChat>()("hazel/voice/OpenCallChat", {
-	args: { channelId: ChannelId, href: Schema.String, userId: UserId },
+/**
+ * Finds the call's chat (`call-chat.ts`); where the call has none, opens its channel instead. A
+ * failure opens the channel too: the card is there, and its thread opens from it.
+ */
+export class ResolveCallChat extends Command.Service<ResolveCallChat>()("hazel/voice/ResolveCallChat", {
+	args: { session: Schema.Finite, channelId: ChannelId, href: Schema.String, userId: UserId },
 	success: VoiceStageMessage,
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
 			const data = yield* ClientData
 			const navigator = yield* Navigator
-			const rpc = yield* HazelRpc
-			return (target) =>
-				openCallChat(target).pipe(
+			return ({ session, channelId, href, userId }) => {
+				const toChannel: Effect.Effect<VoiceStageMessage, never, Navigator> = openCallChannel(
+					href,
+				).pipe(Effect.as(M.OpenedCallChannel()))
+				return resolveCallChat({ channelId, href, userId }).pipe(
+					Effect.flatMap((found): Effect.Effect<VoiceStageMessage, never, Navigator> =>
+						found === null
+							? toChannel
+							: Effect.succeed(
+									M.ResolvedChat({
+										session,
+										chat: found.chat,
+										exists: found.exists,
+										userId,
+									}),
+								),
+					),
+					Effect.catchCause((cause) =>
+						Effect.logWarning("Opening the call's chat failed", cause).pipe(
+							Effect.andThen(toChannel),
+						),
+					),
 					Effect.provideService(ClientData, data),
 					Effect.provideService(Navigator, navigator),
+				)
+			}
+		}),
+	)
+}
+
+/** Makes the call's chat (`call-chat.ts`); the panel's sends wait on it. */
+export class CreateCallChat extends Command.Service<CreateCallChat>()("hazel/voice/CreateCallChat", {
+	args: { session: Schema.Finite, chat: CallChat, userId: UserId },
+	success: VoiceStageMessage,
+}) {
+	static readonly layer = this.toLayer(
+		Effect.gen(function* () {
+			const data = yield* ClientData
+			const rpc = yield* HazelRpc
+			return ({ session, chat, userId }) =>
+				createCallChat(chat, userId).pipe(
+					Effect.as(M.CreatedChat({ session })),
+					// The optimistic thread rolls back; the panel closes, and Chat can be pressed again.
+					Effect.catchCause((cause) =>
+						Effect.logWarning("Creating the call's chat failed", cause).pipe(
+							Effect.as(M.FailedCreateChat({ session })),
+						),
+					),
+					Effect.provideService(ClientData, data),
 					Effect.provideService(HazelRpc, rpc),
-					Effect.as(M.OpenedChat()),
 				)
 		}),
 	)
 }
+
+/** The view's own Commands; the root provides the app's data and the Router's navigator to them. */
+export const callChatCommandsLayer = Layer.mergeAll(ResolveCallChat.layer, CreateCallChat.layer)
 
 export const VoiceStage = Hazel.component({
 	name: "VoiceStage",
 	props: Schema.Struct({
 		/** Where the app is. The view is over the page, so going anywhere else is leaving the view. */
 		routeKey: Schema.String,
+		/** The chat's: the app's clock, CDN and link preview worker. */
+		nowMs: Schema.Finite,
+		cdnUrl: Schema.String,
+		linkPreviewUrl: Schema.String,
 	}),
 	// The view is mounted once and outlives every call, so what it holds is held for one call (its
 	// session): a call that ended on its own leaves nothing open, pinned or chosen on the next.
@@ -548,26 +656,57 @@ export const VoiceStage = Hazel.component({
 		choiceFor: Schema.NullOr(Schema.Struct({ session: Schema.Finite, choice: Choice })),
 		/** Whether this browser can capture a screen; false until it has said. */
 		canShareScreen: Schema.Boolean,
+		/** The call's chat open beside it, on which call; `ready` once its thread exists. */
+		chatFor: Schema.NullOr(
+			Schema.Struct({ session: Schema.Finite, chat: CallChat, ready: Schema.Boolean, userId: UserId }),
+		),
+		/** The chat panel's width, once dragged. */
+		chatWidth: Schema.NullOr(Schema.Finite),
+		/** The window is focused: the chat's replies shown are read. */
+		isWindowFocused: Schema.Boolean,
 	}),
 	message: VoiceStageMessage,
 	// The call itself samples while the view is open (`VoiceCall`'s `isStageOpen`).
 	reads: { voice: { owner: VoiceCall, report: () => ({ statsFor: null }) } },
 	restore: false,
 }).make({
-	init: () => ({ ...CLOSED, choiceFor: null, canShareScreen: false }),
+	init: () => ({
+		...CLOSED,
+		choiceFor: null,
+		canShareScreen: false,
+		chatFor: null,
+		chatWidth: null,
+		isWindowFocused: true,
+	}),
 	update: ($, message) => {
 		const choiceOf = (session: number): StageChoice =>
 			$.model.choiceFor?.session === session ? $.model.choiceFor.choice : NO_CHOICE
 		const pinned = (session: number, tileId: string) =>
 			$.evolve({ choiceFor: () => ({ session, choice: togglePin(choiceOf(session), tileId) }) })
+		const isChatFor = (session: number) => $.model.chatFor?.session === session
 		return VoiceStageMessage.match(message, {
 			Dismissed: () => $.evolve(closing).send(VoiceCall, VoiceCallMessage.ClosedStage()),
-			// The view steps aside at once; the chat opens under it when it is ready.
-			PressedChat: (target) =>
-				$.evolve(closing)
-					.send(VoiceCall, VoiceCallMessage.ClosedStage())
-					.run(OpenCallChat.make(target)),
-			OpenedChat: () => $.model,
+			// The chat opens beside the call, which stays in view; pressed again, it closes.
+			PressedChat: ({ session, channelId, href, userId }) =>
+				isChatFor(session)
+					? $.evolve({ chatFor: () => null })
+					: $.run(ResolveCallChat.make({ session, channelId, href, userId })),
+			ResolvedChat: ({ session, chat, exists, userId }) => {
+				const opened = $.evolve({ chatFor: () => ({ session, chat, ready: exists, userId }) })
+				return exists ? opened : opened.run(CreateCallChat.make({ session, chat, userId }))
+			},
+			// The channel opened instead: the view steps aside, onto it.
+			OpenedCallChannel: () => $.evolve(closing).send(VoiceCall, VoiceCallMessage.ClosedStage()),
+			CreatedChat: ({ session }) =>
+				$.evolve({
+					chatFor: (open) =>
+						open !== null && open.session === session ? { ...open, ready: true } : open,
+				}),
+			FailedCreateChat: ({ session }) =>
+				isChatFor(session) ? $.evolve({ chatFor: () => null }) : $.model,
+			ClosedChat: () => $.evolve({ chatFor: () => null }),
+			ResizedChat: ({ width }) => $.evolve({ chatWidth: () => width }),
+			ChangedWindowFocus: ({ isFocused }) => $.evolve({ isWindowFocused: () => isFocused }),
 			// One popover at a time: opening one closes the other.
 			PressedVolume: ({ session, peerId }) => {
 				const open = $.model.volumeFor
@@ -621,6 +760,9 @@ export const VoiceStage = Hazel.component({
 		Subscription.make("route", [props.routeKey], () => Stream.make(M.Dismissed())),
 		Subscription.make("escape", [], () => Stream.map(escapes, () => M.Dismissed())),
 		Subscription.make("links", [], () => Stream.map(linkPresses, () => M.Dismissed())),
+		Subscription.make("focus", [], () =>
+			Stream.map(windowFocus, (isFocused) => M.ChangedWindowFocus({ isFocused })),
+		),
 		Subscription.make("capabilities", [], () =>
 			Stream.fromEffect(
 				Effect.flatMap(Effect.service(VoiceEngine), (engine) => engine.capabilities),
@@ -650,6 +792,7 @@ export const VoiceStage = Hazel.component({
 		const choice = model.choiceFor?.session === call.session ? model.choiceFor.choice : NO_CHOICE
 		const tiles = tilesOf(call.peers)
 		const arrangement = arrange(tiles, choice)
+		const chatFor = model.chatFor?.session === call.session ? model.chatFor : null
 		const draw = (tile: StageTile, place: TileInput["place"]) =>
 			tileView(h, {
 				session: call.session,
@@ -663,7 +806,7 @@ export const VoiceStage = Hazel.component({
 		const stage = h.callStage
 			.label(`Call in ${call.name}`)
 			.layout(arrangement.layout)
-			.header(header(h, call, arrangement.layout, tiles))
+			.header(header(h, call, arrangement.layout, tiles, chatFor !== null))
 			.tiles(
 				...(tiles.length === 0
 					? [h.progress.key("joining").style("spinner").indeterminate().label(statusLabel(call))]
@@ -671,7 +814,7 @@ export const VoiceStage = Hazel.component({
 							draw(tile, arrangement.layout === "spotlight" ? "large" : "grid"),
 						)),
 			)
-		return (
+		const drawn = (
 			arrangement.strip.length === 0
 				? stage
 				: stage.strip(...arrangement.strip.map((tile) => draw(tile, "strip")))
@@ -730,5 +873,60 @@ export const VoiceStage = Hazel.component({
 						),
 				),
 		)
+		// Always the split, so opening the chat never draws the tiles (and their pictures) again.
+		const split = h.splitView
+			.key("call-split")
+			.resizable(true)
+			.resizeLabel("Resize call chat")
+			.detailWidth(model.chatWidth ?? CHAT_WIDTH)
+			.detailMin(CHAT_MIN)
+			.detailMax(CHAT_MAX)
+			.on("resize", ({ width }) => M.ResizedChat({ width }))
+			.on("dismissDetail", () => M.ClosedChat())
+		return (
+			chatFor === null
+				? split
+				: split.detail(
+						h.stack
+							.key(CALL_CHAT_KEY)
+							.density("none")
+							.children(
+								CallChatPanel(h, {
+									key: chatFor.chat.threadChannelId,
+									props: {
+										threadChannelId: chatFor.chat.threadChannelId,
+										messageId: chatFor.chat.messageId,
+										parentChannelId: chatFor.chat.parentChannelId,
+										organizationId: chatFor.chat.organizationId,
+										userId: chatFor.userId,
+										orgSlug: chatFor.chat.orgSlug,
+										ready: chatFor.ready,
+										linked: false,
+										cdnUrl: h.props.cdnUrl,
+										linkPreviewUrl: h.props.linkPreviewUrl,
+										nowMs: h.props.nowMs,
+										windowFocused: model.isWindowFocused,
+										// A call's chat is never named by AI (`ThreadPanel`).
+										isNaming: false,
+										// The call is beside it: no card on top, and a bar that only closes.
+										inCall: true,
+									},
+									onEmit: {
+										RequestedClose: () => M.ClosedChat(),
+										// Never asked: a call's chat has no "Generate thread name".
+										RequestedGenerateName: () => undefined,
+										// The view's Escape already leaves a field and the chat alone.
+										ChangedOverlay: () => undefined,
+									},
+									fallback: () =>
+										h.progress
+											.key("chat-loading")
+											.style("spinner")
+											.indeterminate()
+											.label("Loading the call's chat"),
+								}),
+							),
+					)
+		).children(drawn)
 	},
 })

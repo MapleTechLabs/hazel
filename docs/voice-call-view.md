@@ -19,17 +19,16 @@ the design of that view (`apps/web/src/voice/VoiceStage.ts`), which replaced the
 
 ## Getting in and out
 
-| In                                                           | Out (the call goes on, in the sidebar's panel)                |
-| ------------------------------------------------------------ | ------------------------------------------------------------- |
-| The sidebar's row for the call you are in (`ShowVoiceCall`)  | The header's minimise button                                  |
-| The panel's and a phone bar's "Open call"                    | The panel's same button, now "Back to chat"                   |
-| The channel header's "In call" (joining the same call again) | Escape, when nothing else takes it                            |
-| The call card's "Open" (see below)                           | Going anywhere: a channel in the sidebar, a link, the palette |
-|                                                              | Any link pressed outside the view, even the page under it     |
-|                                                              | The header's "Chat", which opens the call's chat              |
-
-The sidebar's row for a call you are not in is unchanged: it opens that channel, and "Join" enters
-the call. What is pinned and the layout asked for are kept while the view is minimised, for that call.
+| In                                                                                                     | Out (the call goes on, in the sidebar's panel)                |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| The sidebar's row for the call you are in (`ShowVoiceCall`)                                            | The header's minimise button                                  |
+| The panel's and a phone bar's "Open call"                                                              | The panel's same button, now "Back to chat"                   |
+| The channel header's "In call" (joining the same call again)                                           | Escape, when nothing else takes it                            |
+| The call card's "Open" (see below)                                                                     | Going anywhere: a channel in the sidebar, a link, the palette |
+|                                                                                                        | Any link pressed outside the view, even the page under it     |
+|
+| The sidebar's row for a call you are not in is unchanged: it opens that channel, and "Join" enters     |
+| the call. What is pinned and the layout asked for are kept while the view is minimised, for that call. |
 
 ## What is in it
 
@@ -150,10 +149,22 @@ A call is also a message in its channel: its **card**, posted when the first per
   row's data does not change with the clock), who is in it as names and faces, and **Join** (or
   **Open** for the call you are in). Once over: "Call ended", how long it lasted, everyone who was
   in it, no button. A host that cannot call offers no button. Its row has no edit or copy.
-- **Chat**: the card's thread. The view's header has a **Chat** button: the view steps aside and the
-  thread opens as a conversation of its own, created the first time anyone asks (its id is derived
-  from the card, so two people asking at once open the same one). A call in a thread has no thread
-  of its own (threads do not nest): Chat opens that thread.
+- **Chat**: the card's thread, named **Call chat**. The view's header has a **Chat** button (a
+  toggle): the chat opens in a panel beside the tiles, the call still in view (on a phone, a sheet
+  over it), and pressed again it closes. The panel is the channel's thread panel, resizable (360
+  wide until dragged), with no "Generate thread name" or rename: its title is "Call chat" (one made
+  before the name existed still reads so), and its composer says "Message the call...". Beside the
+  call (`ThreadPanel`'s `inCall`) it is quieter than the card's thread in the channel: the list
+  starts at the first message, without the call's card and its reply count (the call is on screen,
+  and the card's "Open" would open the view it is in); an empty one says "No messages yet" and what
+  the chat is for; and its bar only closes it (following the thread and its full view stay on the
+  card's thread). The view's header is a bar of the app's height with its hairline on a wide
+  screen, so one line runs across the call and its chat. The thread is created the first
+  time anyone asks, from the call view or the card's own thread (its id is derived from the card,
+  so two people asking at once open the same one). The client names it (`channel.createThread`'s
+  `name`), and automatic naming only renames a thread still called "Thread", so it keeps its name.
+  The panel stays open while the view is minimised, for that call. A call in a thread has no
+  thread of its own (threads do not nest): Chat opens that thread instead, and the view steps aside.
 - **iOS** draws no card yet: the row shows its text ("Call in progress", "Call ended · 23 min").
 
 ## How it is built
@@ -178,6 +189,6 @@ A call is also a message in its channel: its **card**, posted when the first per
 - No picture-in-picture while minimised: the panel shows the call, not the pictures.
 - Nothing says a share has sound, and a sharer cannot turn it off without sharing again.
 - The camera pick is not kept for the next page, as the mic's and the speaker's are not.
-- The chat opens instead of the view, not beside it.
+- A picture in the call's chat does not open the viewer over the call.
 - A call does not notify anyone that it started, not even in a DM.
 - iOS draws neither tag yet, and has no calls.
