@@ -1031,8 +1031,8 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tiles", style: Style(paddingX: 12, paddingY: 4, gap: 8, rowGap: 8)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "strip", style: Style(layout: .row, paddingX: 12, paddingTop: 4, gap: 8, overflow: .scrollX)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "controls", style: Style(layout: .column, paddingX: 12, paddingY: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "header", style: Style(paddingX: 16, paddingY: 12)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "tiles", style: Style(paddingX: 16, gap: 12, rowGap: 12)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "header", style: Style(justify: .center, divider: Colors.border, paddingX: 16, paddingY: 6, minHeight: 56)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "tiles", style: Style(paddingX: 16, paddingTop: 12, gap: 12, rowGap: 12)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "strip", style: Style(paddingX: 16, paddingTop: 8, gap: 12)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "controls", style: Style(paddingX: 16, paddingY: 16)),
             ]

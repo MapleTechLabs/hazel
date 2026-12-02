@@ -43,6 +43,12 @@ export const ThreadPanelProps = Schema.Struct({
 	 * reopening the panel while the name generates neither forgets it nor allows a second one.
 	 */
 	isNaming: Schema.Boolean,
+	/**
+	 * Drawn in the call's own view, beside its tiles (`VoiceStage`): the call is already on screen, so
+	 * the list does not open with its card, and the bar only closes the chat (the thread's other
+	 * actions stay on the card's thread in its channel).
+	 */
+	inCall: Schema.optionalKey(Schema.Boolean),
 })
 export type ThreadPanelProps = typeof ThreadPanelProps.Type
 
@@ -261,6 +267,12 @@ export const threadTitle = (name: string | null, isCall: boolean) =>
 		? CALL_CHAT_NAME
 		: name || DEFAULT_THREAD_NAME
 
+/** What a call's chat says beside its call while nobody has written. */
+export const CALL_CHAT_EMPTY = {
+	title: "No messages yet",
+	description: "Share a link or a note with everyone in the call. It stays on the call's card afterwards.",
+}
+
 const Def = Hazel.component({
 	name: "ThreadPanel",
 	props: ThreadPanelProps,
@@ -363,6 +375,9 @@ export const ThreadPanelNoDeps = Def.make({
 	],
 	view: (h, model) => {
 		const { props } = h
+		const inCall = props.inCall === true
+		// Beside its call the panel is a call's chat from its first frame, before the query says so.
+		const isCall = model.isCall || inCall
 		const following = props.ready && model.memberId !== undefined ? model.memberId !== null : null
 		const tool = (
 			key: string,
@@ -381,10 +396,10 @@ export const ThreadPanelNoDeps = Def.make({
 		return h.screen
 			.key("thread-panel")
 			.surface("panel")
-			.title(threadTitle(model.name, model.isCall))
+			.title(threadTitle(model.name, isCall))
 			.toolbar(
 				// A call's chat is named for its call: nothing to generate or rename.
-				model.isCall
+				isCall
 					? null
 					: h.button
 							.key("name")
@@ -396,10 +411,10 @@ export const ThreadPanelNoDeps = Def.make({
 							.loading(props.isNaming)
 							.disabled(props.isNaming)
 							.on("press", ThreadPanelMessage.PressedGenerateName()),
-				model.isCall
-					? null
-					: tool("rename", "Rename thread", "edit", ThreadPanelMessage.PressedRename()),
-				following === null
+				isCall ? null : tool("rename", "Rename thread", "edit", ThreadPanelMessage.PressedRename()),
+				// Beside the call the bar only closes the chat: following it and its full view (which
+				// would leave the call's view) are the card's thread's, in the channel.
+				following === null || inCall
 					? null
 					: tool(
 							"follow",
@@ -407,12 +422,12 @@ export const ThreadPanelNoDeps = Def.make({
 							following ? "bell" : "bell-off",
 							ThreadPanelMessage.PressedFollow(),
 						),
-				props.ready
+				props.ready && !inCall
 					? tool("full", "Open in full view", "maximize", ThreadPanelMessage.PressedFullView())
 					: null,
 				tool(
 					"close",
-					model.isCall ? "Close call chat" : "Close thread",
+					isCall ? "Close call chat" : "Close thread",
 					"close",
 					ThreadPanelMessage.PressedClose(),
 				),
@@ -442,9 +457,12 @@ export const ThreadPanelNoDeps = Def.make({
 							cdnUrl: props.cdnUrl,
 							linkPreviewUrl: props.linkPreviewUrl,
 							nowMs: props.nowMs,
-							starterId: props.messageId,
+							// Beside the call its card would say what the tiles already do (and offer
+							// to "Open" the view it is in): the chat starts at its first message.
+							starterId: inCall ? null : props.messageId,
 							threads: false,
 							fresh: !props.ready,
+							empty: inCall ? CALL_CHAT_EMPTY : null,
 						},
 						onEmit: {
 							// The thread's read state is the panel's own (`readStep`).
@@ -461,7 +479,7 @@ export const ThreadPanelNoDeps = Def.make({
 							channelId: props.threadChannelId,
 							organizationId: props.organizationId,
 							userId: props.userId,
-							placeholder: model.isCall ? "Message the call..." : "Reply in thread...",
+							placeholder: isCall ? "Message the call..." : "Reply in thread...",
 							ready: props.ready,
 							autoFocus: true,
 						},

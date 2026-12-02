@@ -118,6 +118,10 @@ export const MessageListProps = Schema.Struct({
 	 * (a read the object refuses stays refused while held).
 	 */
 	fresh: Schema.optionalKey(Schema.Boolean),
+	/** What a list with no messages says, in place of the channel's own words (a call's chat). */
+	empty: Schema.optionalKey(
+		Schema.NullOr(Schema.Struct({ title: Schema.String, description: Schema.String })),
+	),
 })
 export type MessageListProps = typeof MessageListProps.Type
 
@@ -1121,7 +1125,12 @@ export const MessageList = Hazel.component({
 			(h.props.starterId != null && !model.starterAnswered)
 				? h.list.loading()
 				: model.messages.length === 0 && lead.length === 0
-					? h.emptyState.illustration("squirrel").title("Quiet as an ocean gazing squirrel...")
+					? h.props.empty == null
+						? h.emptyState.illustration("squirrel").title("Quiet as an ocean gazing squirrel...")
+						: h.emptyState
+								.icon("messages")
+								.title(h.props.empty.title)
+								.description(h.props.empty.description)
 					: h.list
 							.ref(ListRef)
 							.anchor("end")

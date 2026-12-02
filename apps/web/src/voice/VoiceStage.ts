@@ -19,7 +19,8 @@
  * audio settings, leave.
  *
  * The header's "Chat" opens the call's chat (its card's thread, "Call chat") in a panel beside the
- * tiles, the call still in view; on a phone the panel is a sheet over it.
+ * tiles, the call still in view; on a phone the panel is a sheet over it. There the chat starts at
+ * its first message (the call's card is not repeated beside the call) and its bar only closes it.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
@@ -546,8 +547,8 @@ export const CALL_CHAT_FRAME = [
 ].join(" ")
 
 /** The chat panel's width until it is dragged, and its limits. */
-const CHAT_WIDTH = 400
-const CHAT_MIN = 320
+const CHAT_WIDTH = 360
+const CHAT_MIN = 300
 const CHAT_MAX = 720
 
 /** The chat panel (`call-chat-panel.ts`), loaded with the channel page's chunk. */
@@ -907,6 +908,8 @@ export const VoiceStage = Hazel.component({
 										windowFocused: model.isWindowFocused,
 										// A call's chat is never named by AI (`ThreadPanel`).
 										isNaming: false,
+										// The call is beside it: no card on top, and a bar that only closes.
+										inCall: true,
 									},
 									onEmit: {
 										RequestedClose: () => M.ClosedChat(),

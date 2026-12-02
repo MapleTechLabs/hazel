@@ -3,7 +3,8 @@
 /**
  * The call's chat in the real shell (`test/real-shell.ts`): #general's call has its card and its
  * card's thread, made while every thread was called "Thread". Chat opens it beside the call, which
- * stays in view; pressed again, it closes. With `VITE_VOICE_SHOTS=<dir>` it writes what a PR shows.
+ * stays in view; pressed again, it closes. With `VITE_VOICE_SHOTS=<dir>` it writes what a PR shows
+ * (`VITE_CALL_CHAT_SHOTS`: `light`, `dark`, `phone`, or `empty` for a chat nobody has written in).
  */
 import { derivedThreadChannelId } from "@hazel/domain/thread-id"
 import { MessageId } from "@hazel/schema"
@@ -46,7 +47,7 @@ const emptyChannel = channelRows.find((channel) => channel.id !== generalChannel
 
 /** The rows #general and the call's chat serve; the chat's id is derived from the card, as the app's. */
 const callSnapshot =
-	(THREAD_ID: string): Parameters<typeof start>[1]["snapshot"] =>
+	(THREAD_ID: string, isEmpty: boolean): Parameters<typeof start>[1]["snapshot"] =>
 	(kind, sourceId) => {
 		if (
 			kind === "channel" &&
@@ -92,11 +93,12 @@ const callSnapshot =
 			emptyChannel !== undefined
 		) {
 			const tables = snapshotFor(kind, emptyChannel.id) ?? {}
-			const replies = [
+			const written = [
 				[1, "Sharing the plan now, can everyone see it?"],
 				[0, "Yes, all good here"],
 				[2, "Link to the doc: plan.hazel.app/q3"],
 			] as const
+			const replies = isEmpty ? [] : written
 			return {
 				...tables,
 				messages: replies.map(([who, content], index) => ({
@@ -124,12 +126,16 @@ describe.runIf(inBrowser)("the call's chat in the real shell", () => {
 	const gracePeer = person(grace?.id ?? "grace", "Grace Hopper", { isSpeaking: true })
 
 	it("opens beside the call, named Call chat, and closes again", { timeout: 90_000 }, async () => {
-		const shots = (import.meta.env.VITE_CALL_CHAT_SHOTS ?? "light") as "light" | "dark" | "phone"
+		const shots = (import.meta.env.VITE_CALL_CHAT_SHOTS ?? "light") as
+			| "light"
+			| "dark"
+			| "phone"
+			| "empty"
 		const THREAD_ID = await derivedThreadChannelId(MessageId.make(CARD_ID))
 		await start(`/hazel/chat/${generalChannelId}`, {
 			phone: shots === "phone",
 			dark: shots === "dark",
-			snapshot: callSnapshot(THREAD_ID),
+			snapshot: callSnapshot(THREAD_ID, shots === "empty"),
 			seed: (server) => {
 				if (template === undefined || membership === undefined) return
 				server.write("org", orgId, "channels", [
@@ -183,14 +189,27 @@ describe.runIf(inBrowser)("the call's chat in the real shell", () => {
 		const panel = await until("the call's chat", () =>
 			document.querySelector<HTMLElement>("[data-slot=voice-stage] [data-hz-key=thread-panel]"),
 		)
-		await until("its replies", () =>
-			(panel.textContent ?? "").includes("Link to the doc") ? true : null,
+		// Nobody has written: the chat says so. Else it starts at its first message.
+		await until("its messages", () =>
+			(panel.textContent ?? "").includes(shots === "empty" ? "No messages yet" : "Link to the doc")
+				? true
+				: null,
 		)
 		// Beside the call, which stays in view, on the page it was opened from.
 		expect(stage()).not.toBeNull()
 		expect(location.pathname).toBe(`/hazel/chat/${generalChannelId}`)
 		expect(panel.textContent).toContain("Call chat")
 		expect(panel.querySelector('[aria-label="Generate thread name"]')).toBeNull()
+		// The call is beside it: its card does not lead the chat, and the bar only closes it.
+		expect(panel.textContent).not.toContain("Call in progress")
+		expect(panel.textContent).not.toContain("replies")
+		expect(panel.querySelector('[aria-label="Open in full view"]')).toBeNull()
+		expect(panel.querySelector('[aria-label="Close call chat"]')).not.toBeNull()
+		// One bar across the call and its chat: both headers end on the same line.
+		const stageBar = stage()?.querySelector<HTMLElement>(':scope > [data-hz-slot="header"]')
+		const chatBar = panel.querySelector<HTMLElement>(':scope > [data-hz-part="header"]')
+		if (shots !== "phone")
+			expect(stageBar?.getBoundingClientRect().bottom).toBe(chatBar?.getBoundingClientRect().bottom)
 		await shoot(`after-${shots}`)
 
 		// Pressed again, it closes; the call is still there.

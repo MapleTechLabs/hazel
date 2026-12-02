@@ -28,6 +28,7 @@ import {
 	UpdateThreadIssue,
 } from "./IssueControl"
 import {
+	CALL_CHAT_EMPTY,
 	nameFailureToast,
 	ReadThread,
 	readStep,
@@ -177,6 +178,50 @@ describe("a call's chat", () => {
 			assert.include(keys, "close")
 		}),
 	)
+})
+
+describe("a call's chat beside its call", () => {
+	type Drawn = { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }
+	const keysOf = (s: Drawn) =>
+		s
+			.all(Locator.tag("hz:button"))
+			.flatMap((node) =>
+				"elementKey" in node && typeof node.elementKey === "string" ? [node.elementKey] : [],
+			)
+	const titleOf = (s: Drawn) => s.all(Locator.tag("hz:screen"))[0]?.props?.["title"]
+	/** The props the panel gives its list. */
+	const listProps = (s: Drawn): Record<string, unknown> | undefined =>
+		s
+			.all(Locator.tag("hz:stack"))
+			.filter((node) => "elementKey" in node && node.elementKey === "thread-list")
+			.flatMap((node) => node.children ?? [])
+			.flatMap((child) => ("props" in child && child.props != null ? [child.props] : []))[0]
+	const followed = (inCall: boolean) =>
+		Scene.start(ThreadPanelNoDeps, { ...props, inCall }).subscription(
+			`member:"${threadChannelId}","${ada}"`,
+			M.UpdatedMember({ memberId }),
+		)
+
+	it("is Call chat from its first frame, and its bar only closes it", () => {
+		const s = followed(true)
+		assert.strictEqual(titleOf(s), "Call chat")
+		assert.deepStrictEqual(keysOf(s), ["close"])
+	})
+
+	it("starts at its first message, not the call's card, and says so while nobody has written", () => {
+		const list = listProps(followed(true))
+		assert.isNull(list?.["starterId"])
+		assert.deepStrictEqual(list?.["empty"], CALL_CHAT_EMPTY)
+	})
+
+	it("the channel's thread panel keeps its starter and its actions", () => {
+		const s = followed(false)
+		assert.strictEqual(titleOf(s), "Thread")
+		assert.deepStrictEqual(keysOf(s), ["name", "rename", "follow", "full", "close"])
+		const list = listProps(s)
+		assert.strictEqual(list?.["starterId"], messageId)
+		assert.isNull(list?.["empty"])
+	})
 })
 
 describe("a thread being created", () => {

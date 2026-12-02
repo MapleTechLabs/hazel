@@ -151,9 +151,15 @@ A call is also a message in its channel: its **card**, posted when the first per
   in it, no button. A host that cannot call offers no button. Its row has no edit or copy.
 - **Chat**: the card's thread, named **Call chat**. The view's header has a **Chat** button (a
   toggle): the chat opens in a panel beside the tiles, the call still in view (on a phone, a sheet
-  over it), and pressed again it closes. The panel is the channel's thread panel, resizable, with
-  no "Generate thread name" or rename: its title is "Call chat" (one made before the name existed
-  still reads so), and its composer says "Message the call...". The thread is created the first
+  over it), and pressed again it closes. The panel is the channel's thread panel, resizable (360
+  wide until dragged), with no "Generate thread name" or rename: its title is "Call chat" (one made
+  before the name existed still reads so), and its composer says "Message the call...". Beside the
+  call (`ThreadPanel`'s `inCall`) it is quieter than the card's thread in the channel: the list
+  starts at the first message, without the call's card and its reply count (the call is on screen,
+  and the card's "Open" would open the view it is in); an empty one says "No messages yet" and what
+  the chat is for; and its bar only closes it (following the thread and its full view stay on the
+  card's thread). The view's header is a bar of the app's height with its hairline on a wide
+  screen, so one line runs across the call and its chat. The thread is created the first
   time anyone asks, from the call view or the card's own thread (its id is derived from the card,
   so two people asking at once open the same one). The client names it (`channel.createThread`'s
   `name`), and automatic naming only renames a thread still called "Thread", so it keeps its name.
