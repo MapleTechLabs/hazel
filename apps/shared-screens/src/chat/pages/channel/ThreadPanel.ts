@@ -7,7 +7,8 @@
  * so another thread starts fresh. Reading it marks it read while the window is focused.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
-import { CALL_CHAT_NAME, ClientData, DEFAULT_THREAD_NAME, HazelRpc } from "@hazel/client-data"
+import { ClientData, HazelRpc } from "@hazel/client-data"
+import { CALL_CHAT_NAME, DEFAULT_THREAD_NAME } from "@hazel/domain/thread-id"
 import { ChannelId, ChannelMemberId, MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { and, eq, isNull } from "@tanstack/db"

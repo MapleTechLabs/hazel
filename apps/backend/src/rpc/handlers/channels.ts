@@ -1,4 +1,4 @@
-import { derivedThreadChannelId } from "@hazel/domain/thread-id"
+import { DEFAULT_THREAD_NAME, derivedThreadChannelId } from "@hazel/domain/thread-id"
 import { ChannelMemberRepo, ChannelRepo, OrganizationMemberRepo, UserRepo } from "@hazel/backend-core"
 import { Database, SQLite, schema } from "@hazel/db"
 import {
@@ -24,7 +24,6 @@ import { forgetChannelCustomer } from "../../worker/objects/org/channel-customer
 import { publishHostChannel } from "../../worker/objects/org/connect"
 import { ChannelViewers } from "../../services/channel-viewers"
 import { Directory } from "../../services/directory"
-import { DEFAULT_THREAD_NAME } from "../../worker/objects/effects/ai-effects"
 import { requestThreadName } from "../../worker/objects/channel/message-events"
 import { readThreadOrigin } from "../../worker/objects/channel/thread"
 

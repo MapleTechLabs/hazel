@@ -16,6 +16,7 @@ import {
 import type { ChannelMember } from "@hazel/domain/models"
 import { Effect, Schedule, Duration } from "effect"
 import { getSharedConversationIdForChannel } from "./connect-shared-channels"
+import { CALL_CHAT_NAME, DEFAULT_THREAD_NAME } from "@hazel/domain/thread-id"
 import { optimisticAction } from "@hazel/effect-db-collection"
 import { HazelRpc } from "./rpc"
 import type { RoutingHints } from "./routing-hints"
@@ -29,11 +30,6 @@ export interface ActionDeps {
 	// BOUNDARY: any failure a send can end in; the app's classifier parses it.
 	readonly isRetryableError: (error: unknown) => boolean
 }
-
-/** What a thread is called until someone (or the automatic naming) renames it. */
-export const DEFAULT_THREAD_NAME = "Thread"
-/** The thread of a call's card (`voice_calls`): the call's chat, which keeps this name. */
-export const CALL_CHAT_NAME = "Call chat"
 
 export const makeActions = (deps: ActionDeps) => {
 	const {

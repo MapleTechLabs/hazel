@@ -17,11 +17,12 @@
  */
 import { Database, type DatabaseError, SQLite, schema } from "@hazel/db"
 import { parseMentions } from "@hazel/domain"
+import { DEFAULT_THREAD_NAME } from "@hazel/domain/thread-id"
 import type { Message, MessageReaction } from "@hazel/domain/models"
 import { OrganizationId } from "@hazel/schema"
 import { DateTime, Effect, Option, type Schema } from "effect"
 import type { SqlClient } from "effect/sql/SqlClient"
-import { AI_EFFECT_DELAY_MS, AiEffects, DEFAULT_THREAD_NAME } from "../effects/ai-effects"
+import { AI_EFFECT_DELAY_MS, AiEffects } from "../effects/ai-effects"
 import { BotGatewayEffects } from "../effects/bot-gateway-effects"
 import { enqueueEffect } from "../effects/registry"
 import { readObjectMeta } from "../meta"
