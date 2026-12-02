@@ -30,6 +30,9 @@ struct HzButton: View {
         if node.flag("iconOnly") { flags.insert("iconOnly") }
         if node.flag("compactIconOnly"), sizeClass == .compact, node.string("icon") != nil { flags.insert("iconOnly") }
         if node.flag("circle") { flags.insert("circle") }
+        // A ghost toggle that is on keeps its fill, a ghost destructive draws in danger ink (the recipe's compounds).
+        if node.flag("toggle") { flags.insert("toggle") }
+        if node.flag("destructive") { flags.insert("destructive") }
         var states: Set<HazelTheme.State> = []
         if disabled { states.insert(.disabled) }
         if loading { states.insert(.loading) }

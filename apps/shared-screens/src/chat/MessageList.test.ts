@@ -799,6 +799,70 @@ describe("MessageList", () => {
 		}),
 	)
 
+	it("the sheet groups its actions, draws Delete as destructive and spreads the emojis with a picker", () => {
+		const sheetOf = (page: ReadonlyArray<ChatMessage>) =>
+			answerRowLookups(Scene.start(MessageList, props))
+				.subscription(
+					`messages:"${channelId}"`,
+					MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }),
+				)
+				.fire(Locator.tag("hz:message"), "longPress", {})
+		const groups = (s: ReturnType<typeof sheetOf>) =>
+			s
+				.all(Locator.tag("hz:stack"))
+				.map((stack) => stack.children ?? [])
+				.filter((rows) => rows.length > 0 && rows.every((row) => row.tag === "hz:item"))
+				.map((rows) => rows.map((item) => item.props?.["title"]))
+		const own = sheetOf([message(1, ada, NOW)])
+		assert.deepStrictEqual(groups(own), [
+			["Reply", "Reply in thread", "Edit message", "Pin message"],
+			["Copy message", "Select text", "Copy message ID"],
+			["Delete message"],
+		])
+		const destructive = own
+			.all(Locator.tag("hz:item"))
+			.filter((item) => item.props?.["destructive"] === true)
+			.map((item) => item.props?.["title"])
+		assert.deepStrictEqual(destructive, ["Delete message"])
+		const strip = own.all(Locator.tag("hz:button")).map((button) => button.props?.["label"])
+		assert.includeMembers(strip, ["👍", "❤️", "😂", "🎉", "👀", "🙏", "Add reaction"])
+		// The ones the user already gave are drawn on.
+		const reacted = answerRowLookups(Scene.start(MessageList, props))
+			.subscription(
+				`messages:"${channelId}"`,
+				MessageListMessage.UpdatedMessages({ order: [id(1)], upserts: [message(1, ada, NOW)] }),
+			)
+			.subscription(
+				`reactions:"${channelId}"`,
+				MessageListMessage.UpdatedReactions({
+					reactions: [{ messageId: id(1), userId: ada, emoji: "👍" }],
+				}),
+			)
+			.fire(Locator.tag("hz:message"), "longPress", {})
+		const on = reacted
+			.all(Locator.tag("hz:button"))
+			.filter((button) => button.props?.["selected"] === true)
+			.map((button) => button.props?.["label"])
+		assert.deepStrictEqual(on, ["👍"])
+		// A strip emoji reacts and closes the sheet.
+		reacted
+			.fire(
+				Locator.make("<hz:button label=❤️>", (root) =>
+					Locator.all(root, Locator.tag("hz:button")).filter(
+						(node) => node.props?.["label"] === "❤️",
+					),
+				),
+				"press",
+				{},
+			)
+			.expectExact(ToggleReaction.make({ messageId: id(1), channelId, userId: ada, emoji: "❤️" }))
+		// Someone else's message: nothing to edit or delete.
+		assert.deepStrictEqual(groups(sheetOf([message(1, grace, NOW)])), [
+			["Reply", "Reply in thread", "Pin message"],
+			["Copy message", "Select text", "Copy message ID"],
+		])
+	})
+
 	it('a thread\'s list offers no "Reply in thread", on its rows nor in their sheet', () => {
 		const page = window(1)
 		const start = (threads: boolean) =>

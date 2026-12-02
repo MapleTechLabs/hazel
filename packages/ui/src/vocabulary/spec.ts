@@ -1197,6 +1197,8 @@ export const tags = {
 			disabled: flag,
 			// Dimmed but still pressable (a muted channel, a discover row).
 			muted: flag,
+			// It removes or ends something (a message's Delete): danger ink.
+			destructive: flag,
 			nested: option(O.ItemNesting, "none"),
 			// An unread mark at the row's start: the sidebar's edge `pip` or activity's brand `dot`.
 			unread: option(O.ItemUnreadMark, "none"),

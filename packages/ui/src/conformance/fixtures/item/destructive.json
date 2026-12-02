@@ -1,0 +1,41 @@
+{
+	"about": "A message's long-press actions: a plain row, then Delete in danger ink.",
+	"root": {
+		"tag": "frame",
+		"props": {
+			"surface": "flush"
+		},
+		"children": [
+			{
+				"tag": "item",
+				"key": "copy",
+				"props": {
+					"title": "Copy message"
+				},
+				"events": ["press"],
+				"slots": [
+					{
+						"name": "leading",
+						"children": [{ "tag": "icon", "props": { "name": "copy" } }]
+					}
+				]
+			},
+			{
+				"tag": "item",
+				"key": "delete",
+				"props": {
+					"title": "Delete message",
+					"destructive": true
+				},
+				"events": ["press"],
+				"slots": [
+					{
+						"name": "leading",
+						"children": [{ "tag": "icon", "props": { "name": "trash" } }]
+					}
+				]
+			}
+		]
+	},
+	"frame": "screen"
+}

@@ -15,7 +15,7 @@ export const item = defineRecipe<
 		leadingSize: "regular" | "large" | "conversation"
 		style: "row" | "nav" | "switcher" | "account"
 	},
-	"muted",
+	"muted" | "destructive",
 	"control" | "content" | "leading" | "title" | "subtitle" | "trailing" | "badge" | "count" | "shortcut"
 >({
 	primitive: "item",
@@ -209,7 +209,21 @@ export const item = defineRecipe<
 		},
 	},
 	// A muted channel steps back, still pressable: its label at 75%, the least that keeps it at AA.
-	flags: { muted: { parts: { title: { opacity: 0.75 }, leading: { opacity: 0.6 } } } },
+	flags: {
+		muted: { parts: { title: { opacity: 0.75 }, leading: { opacity: 0.6 } } },
+		// A row that removes something (a message's Delete): danger ink, the wash under the pointer kept.
+		destructive: {
+			parts: { control: { color: "danger-subtle-fg" }, leading: { color: "danger-subtle-fg" } },
+			states: {
+				hover: {
+					parts: { control: { color: "danger-subtle-fg" }, leading: { color: "danger-subtle-fg" } },
+				},
+				pressed: {
+					parts: { control: { color: "danger-subtle-fg" }, leading: { color: "danger-subtle-fg" } },
+				},
+			},
+		},
+	},
 	states: {
 		// The active channel row (a `sidebarLink`, medium, with `CHANNEL_ACTIVE`): the stronger wash,
 		// faux-medium's stroke, full ink.

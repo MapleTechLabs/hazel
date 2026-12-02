@@ -403,15 +403,27 @@ const ACTION_LOOK = {
 	pin: { label: "Pin message", icon: "pin" },
 	unpin: { label: "Unpin message", icon: "pin" },
 	issue: { label: "Create issue", icon: "lightbulb" },
-	selectText: { label: "Select text", icon: "copy" },
+	selectText: { label: "Select text", icon: "text-select" },
 	delete: { label: "Delete message", icon: "trash" },
 	copyImage: { label: "Copy image", icon: "image" },
 	copyImageUrl: { label: "Copy image address", icon: "link" },
-	copyId: { label: "Copy message ID", icon: "copy" },
+	copyId: { label: "Copy message ID", icon: "hashtag" },
 } as const satisfies Record<MessageAction, { readonly label: string; readonly icon: IconName }>
 
-/** Holding already selects the text natively, and the sheet has no image under a pointer. */
-const SHEET_SKIPS: ReadonlyArray<MessageAction> = ["copyImage", "copyImageUrl"]
+/**
+ * The long-press sheet's groups, in order: what you do with the message, then what you take from it
+ * (the ID last, as it is for debugging), then what cannot be undone. No group is a lone row but
+ * Delete, which the hairline sets apart. `react` is the emoji strip's last button, and the sheet has
+ * no image under a pointer (`copyImage`, `copyImageUrl`).
+ */
+const SHEET_GROUPS: ReadonlyArray<ReadonlyArray<MessageAction>> = [
+	["reply", "thread", "edit", "pin", "unpin", "issue"],
+	["copy", "selectText", "copyId"],
+	["delete"],
+]
+
+/** The sheet's emoji strip: more than the hover toolbar's three, as a thumb has the room. */
+const SHEET_EMOJIS = ["👍", "❤️", "😂", "🎉", "👀", "🙏"] as const
 
 /** What a row action does: open the picker, run a Command, or nothing (`selectText` is the host's). */
 const actionStep = (
@@ -1142,36 +1154,79 @@ export const MessageList = Hazel.component({
 							.children(...lead, ...model.entries.flatMap(children))
 
 		const menuRow = model.menu === null ? undefined : rowOf(model, model.menu)
-		const menuSheet = () =>
-			h.sheet
-				.open(menuRow !== undefined)
-				.title("Message")
-				.on("dismiss", MessageListMessage.DismissedMenu())
+		const menuActions = menuRow === undefined ? [] : (offered(menuRow.row).actions ?? [])
+		const menuMine = new Set(
+			(menuRow?.row.reactions ?? []).flatMap((reaction) => (reaction.mine ? [reaction.emoji] : [])),
+		)
+		const menuAuthor =
+			menuRow === undefined
+				? undefined
+				: displayNameOf(lookupsOf(model, h.props.userId), menuRow.authorId)
+		/** The strip: emojis spread across the sheet (the ones already given drawn on), then the picker. */
+		const menuStrip = () =>
+			h.stack
+				.axis("horizontal")
+				.density("none")
+				.align("center")
 				.children(
-					h.stack
-						.axis("horizontal")
-						.children(
-							...(menuRow?.row.quick ?? []).map((emoji) =>
+					...SHEET_EMOJIS.flatMap((emoji, index) => [
+						...(index === 0 ? [] : [h.spacer.key(`gap:${emoji}`)]),
+						h.button
+							.key(`react:${emoji}`)
+							.label(emoji)
+							.variant("ghost")
+							.size("large")
+							.circle()
+							.toggle()
+							.selected(menuMine.has(emoji))
+							.on("press", MessageListMessage.PressedMenuReaction({ emoji })),
+					]),
+					...(menuActions.includes("react")
+						? [
+								h.spacer.key("gap:more"),
 								h.button
-									.key(`react:${emoji}`)
-									.label(emoji)
+									.key("react:more")
+									.label(ACTION_LOOK.react.label)
+									.icon(ACTION_LOOK.react.icon)
 									.variant("ghost")
-									.on("press", MessageListMessage.PressedMenuReaction({ emoji })),
-							),
-						),
-					h.frame
-						.surface("flush")
-						.children(
-							...((menuRow === undefined ? undefined : offered(menuRow.row).actions) ?? [])
-								.filter((action) => !SHEET_SKIPS.includes(action))
-								.map((action) =>
+									.size("large")
+									.iconOnly()
+									.circle()
+									.on("press", MessageListMessage.PressedMenuAction({ action: "react" })),
+							]
+						: []),
+				)
+		/** A group: a hairline over its rows, no box (boxes stacked in a sheet read as clutter). */
+		const menuGroup = (actions: ReadonlyArray<MessageAction>) => {
+			const shown = actions.filter((action) => menuActions.includes(action))
+			return shown.length === 0
+				? []
+				: [
+						h.divider.key(`rule:${shown[0]}`),
+						h.stack
+							.key(`group:${shown[0]}`)
+							.density("none")
+							.children(
+								...shown.map((action) =>
 									h.item
 										.key(action)
 										.title(ACTION_LOOK[action].label)
 										.leading(h.icon.name(ACTION_LOOK[action].icon))
+										.destructive(action === "delete")
 										.on("press", MessageListMessage.PressedMenuAction({ action })),
 								),
-						),
+							),
+					]
+		}
+		const menuSheet = () =>
+			h.sheet
+				.open(menuRow !== undefined)
+				.title(menuAuthor ?? "Message")
+				.on("dismiss", MessageListMessage.DismissedMenu())
+				// One compact column: a hairline keeps 8pt each side (its rows pad themselves), not the
+				// sheet's 16pt between sections.
+				.children(
+					h.stack.density("compact").children(menuStrip(), ...SHEET_GROUPS.flatMap(menuGroup)),
 				)
 
 		const shown = model.fullscreen

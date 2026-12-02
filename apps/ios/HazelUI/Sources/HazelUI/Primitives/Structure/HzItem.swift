@@ -106,7 +106,7 @@ private struct ItemRow: View {
                        "titleLines": node[prop: "titleLines"]?.string ?? "1",
                        "subtitleLines": node[prop: "subtitleLines"]?.string ?? "1",
                        "style": node[prop: "style"]?.string ?? "row"]
-        let flags: Set<String> = node[prop: "muted"]?.bool == true ? ["muted"] : []
+        let flags = Set(["muted", "destructive"].filter { node[prop: $0]?.bool == true })
         return recipe.style(part: part, options: options, flags: flags, states: interaction.union(viewStates),
                             sizeClass: sizeClass)
     }

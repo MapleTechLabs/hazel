@@ -481,6 +481,7 @@ export const primitive = definePrimitive("item", ({ document, tag, outer }) => {
 			} else if (name === "rowActions") actions.set(rowActionsOf(value))
 			else if (name === "emphasized") flag(node, "emphasized", value)
 			else if (name === "muted") flag(node, "muted", value)
+			else if (name === "destructive") flag(node, "destructive", value)
 			else if (name === "unread") {
 				option(node, "unread", value)
 				// Today's words: "Unread:" before an activity row, ", unread" after a channel's name.
