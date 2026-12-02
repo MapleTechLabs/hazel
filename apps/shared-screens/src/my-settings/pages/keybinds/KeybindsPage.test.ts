@@ -14,9 +14,8 @@ import { KeybindsPage, matches } from "./KeybindsPage"
 
 const start = (overrides: Overrides = {}) => Scene.start(KeybindsPage, { overrides, platform: "linux" })
 /** An action's `ShortcutRecorder` (its props travel as `args`). */
-const recorder = (label: string): Locator.Locator => ({
-	description: `<hz:ext ShortcutRecorder ${label}>`,
-	all: (root) =>
+const recorder = (label: string): Locator.Locator =>
+	Locator.make(`<hz:ext ShortcutRecorder ${label}>`, (root) =>
 		Locator.all(root, Locator.tag("hz:ext")).filter(
 			(node) =>
 				String(
@@ -26,7 +25,7 @@ const recorder = (label: string): Locator.Locator => ({
 					(node.props?.["args"] as { readonly label?: string } | undefined)?.label ?? "",
 				).includes(` for ${label}.`),
 		),
-})
+	)
 const recording = (s: ReturnType<typeof start>, label: string) =>
 	(s.get(recorder(label)).props?.["args"] as { readonly recording: boolean }).recording
 

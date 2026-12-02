@@ -19,7 +19,9 @@ const text = (value: string) =>
 
 const slot = (name: string, value: string) =>
 	View.withNoTextContent(
-		View.withFields(new HzBuilder<typeof Msg.Type, never, "slot">(tagName("slot")), { props: { name } }),
+		View.withFields(new HzBuilder<typeof Msg.Type, never, "slot">(tagName("slot")), {
+			elementProps: { name },
+		}),
 		[text(value)],
 		elements,
 	)
@@ -35,7 +37,7 @@ const Split = component({
 	view: (h) =>
 		View.withNoTextContent(
 			View.withFields(new HzBuilder<typeof Msg.Type, never, "splitView">(tagName("splitView")), {
-				props: h.props.props,
+				elementProps: h.props.props,
 			}).on("resize", ((payload: { width: number }) => Msg.Resized({ width: payload.width })) as never),
 			[slot("rail", "Rail"), slot("sidebar", "Sidebar"), slot("detail", "Thread"), text("Channel")],
 			elements,

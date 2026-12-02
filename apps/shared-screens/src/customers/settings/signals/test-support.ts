@@ -51,10 +51,10 @@ export const rule = (
 }
 
 /** A vocabulary element by one of its props (a Scene draws `hz:<tag>` nodes with their props). */
-export const byProp = (tag: string, name: string, value: unknown): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
+export const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
 export const button = (label: string) => byProp("button", "label", label)
 
 /** Subscription keys, as the instance reports them (name, then its dependencies). */

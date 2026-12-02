@@ -46,11 +46,10 @@ const Demo = Hazel.component({
 })
 
 const dialog = Locator.tag("hz:dialog")
-const button = (label: string): Locator.Locator => ({
-	description: `<hz:button label=${label}>`,
-	all: (root) =>
+const button = (label: string): Locator.Locator =>
+	Locator.make(`<hz:button label=${label}>`, (root) =>
 		Locator.all(root, Locator.tag("hz:button")).filter((node) => node.props?.["label"] === label),
-})
+	)
 
 describe("confirm action", () => {
 	test("asks, runs, and asks again after a failure", () => {

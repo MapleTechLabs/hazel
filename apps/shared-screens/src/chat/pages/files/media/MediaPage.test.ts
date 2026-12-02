@@ -27,14 +27,12 @@ const roadmap = file(3, "roadmap.pdf")
 const FILES = `files:"${channelId}","https://cdn.test"`
 const start = () => Scene.start(MediaPageNoDeps, { channelId, orgSlug: "hazel", cdnUrl: "https://cdn.test" })
 
-const byProp = (tag: string, name: string, value: unknown): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
-const tag = (name: string): Locator.Locator => ({
-	description: `<hz:${name}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${name}`)),
-})
+const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
+const tag = (name: string): Locator.Locator =>
+	Locator.make(`<hz:${name}>`, (root) => Locator.all(root, Locator.tag(`hz:${name}`)))
 const masonry = byProp("attachmentGrid", "layout", "masonry")
 
 describe("media page", () => {

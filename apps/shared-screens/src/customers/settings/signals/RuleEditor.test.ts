@@ -165,10 +165,8 @@ describe("rule editor", () => {
 })
 
 /** The dialog's own "Delete rule" (the card's opens it). */
-const confirmDelete: Locator.Locator = {
-	description: "the delete dialog's Delete rule",
-	all: (root) =>
-		Locator.all(root, Locator.tag("hz:dialog"))
-			.flatMap((dialog) => Locator.all(dialog, Locator.tag("hz:button")))
-			.filter((node) => node.props?.["label"] === "Delete rule"),
-}
+const confirmDelete: Locator.Locator = Locator.make("the delete dialog's Delete rule", (root) =>
+	Locator.all(root, Locator.tag("hz:dialog"))
+		.flatMap((dialog) => Locator.all(dialog, Locator.tag("hz:button")))
+		.filter((node) => node.props?.["label"] === "Delete rule"),
+)

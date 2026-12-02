@@ -20,14 +20,13 @@ const start = (initial: string | null = null) =>
 	})
 
 /** An extension by a prop only it has (an extension's props travel as `args`). */
-const extensionWith = (prop: string): Locator.Locator => ({
-	description: `<hz:ext with ${prop}>`,
-	all: (root) =>
+const extensionWith = (prop: string): Locator.Locator =>
+	Locator.make(`<hz:ext with ${prop}>`, (root) =>
 		Locator.all(root, Locator.tag("hz:ext")).filter((node) => {
 			const args = node.props?.["args"]
 			return typeof args === "object" && args !== null && prop in args
 		}),
-})
+	)
 const cities = extensionWith("cities")
 const globe = extensionWith("activeOffset")
 

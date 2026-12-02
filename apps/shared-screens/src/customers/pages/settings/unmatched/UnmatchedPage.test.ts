@@ -75,10 +75,8 @@ const open = [billing, ap, staging]
 
 const button = (label: string) => byProp("button", "label", label)
 /** The `index`th match of `locator` (rows repeat their actions). */
-const nth = (locator: Locator.Locator, index: number): Locator.Locator => ({
-	description: `${locator.description} #${index}`,
-	all: (root) => locator.all(root).slice(index, index + 1),
-})
+const nth = (locator: Locator.Locator, index: number): Locator.Locator =>
+	Locator.make(`${locator.description} #${index}`, (root) => locator.all(root).slice(index, index + 1))
 const row = (title: string) => byProp("tableRow", "title", title)
 
 const loaded = () =>
@@ -157,10 +155,9 @@ describe("Unmatched records", () => {
 		expect(ignorePatternsOf(staging)).toEqual([
 			{ key: "ignore_prefix", field: "external_id", pattern: "staging-*" },
 		])
-		const thirdMenu: Locator.Locator = {
-			description: "the third row's More actions",
-			all: (root) => byProp("menu", "label", "More actions").all(root).slice(2, 3),
-		}
+		const thirdMenu: Locator.Locator = Locator.make("the third row's More actions", (root) =>
+			byProp("menu", "label", "More actions").all(root).slice(2, 3),
+		)
 		loaded()
 			.fire(thirdMenu, "select", { id: "ignore_prefix" })
 			.expectExact(

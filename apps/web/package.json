@@ -12,7 +12,7 @@
 	},
 	"dependencies": {
 		"@effect/platform-browser": "catalog:effect",
-		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@4d6d7ec",
+		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
 		"@fontsource/inter": "^5.3.0",
 		"@hazel/auth": "workspace:*",
 		"@hazel/client-data": "workspace:*",

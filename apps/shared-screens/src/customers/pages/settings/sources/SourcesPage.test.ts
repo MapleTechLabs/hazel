@@ -84,21 +84,18 @@ const CONNECTIONS = `connections:"${organizationId}"`
 const RUNS = `syncRuns:"${organizationId}"`
 const ACCOUNTS = `accounts:"${organizationId}"`
 
-const byProp = (tag: string, name: string, value: unknown): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
+const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
 const button = (label: string) => byProp("button", "label", label)
 /** The first match: Clerk's card comes first. */
-const first = (locator: Locator.Locator): Locator.Locator => ({
-	description: `first ${locator.description}`,
-	all: (root) => locator.all(root).slice(0, 1),
-})
-const heading = (text: string): Locator.Locator => ({
-	description: `<hz:heading>${text}`,
-	all: (root) =>
+const first = (locator: Locator.Locator): Locator.Locator =>
+	Locator.make(`first ${locator.description}`, (root) => locator.all(root).slice(0, 1))
+const heading = (text: string): Locator.Locator =>
+	Locator.make(`<hz:heading>${text}`, (root) =>
 		Locator.all(root, Locator.tag("hz:heading")).filter((node) => Locator.textOf(node) === text),
-})
+	)
 
 const start = (role: "owner" | "member" = "owner") =>
 	Scene.start(SourcesPageNoDeps, { session: session(role), nowMs: NOW, canSeedDemo: false })

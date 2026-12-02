@@ -30,27 +30,22 @@ const start = () =>
 const picked: PickedImage = { id: "image-1", name: "me.png", type: "image/png", size: 1000 }
 const cropped: PickedImage = { id: "image-2", name: "avatar.webp", type: "image/webp", size: 500 }
 const source: CropSource = { src: "blob:me", width: 800, height: 600 }
-const imageCrop: Locator.Locator = {
-	description: "<hz:ext ImageCrop>",
-	all: (root) => Locator.all(root, Locator.tag("hz:ext")),
-}
+const imageCrop: Locator.Locator = Locator.make("<hz:ext ImageCrop>", (root) =>
+	Locator.all(root, Locator.tag("hz:ext")),
+)
 const inDialog = (node: Locator.Node, root: Locator.Node) =>
 	Locator.all(root, Locator.tag("hz:dialog")).some((dialog) => button("Save").all(dialog).includes(node))
 /** The form's Save and the crop dialog's (a closed dialog is still in the tree). */
-const formSave: Locator.Locator = {
-	description: "<hz:button Save> outside the dialog",
-	all: (root) =>
-		button("Save")
-			.all(root)
-			.filter((node) => !inDialog(node, root)),
-}
-const cropSave: Locator.Locator = {
-	description: "<hz:dialog> <hz:button Save>",
-	all: (root) =>
-		button("Save")
-			.all(root)
-			.filter((node) => inDialog(node, root)),
-}
+const formSave: Locator.Locator = Locator.make("<hz:button Save> outside the dialog", (root) =>
+	button("Save")
+		.all(root)
+		.filter((node) => !inDialog(node, root)),
+)
+const cropSave: Locator.Locator = Locator.make("<hz:dialog> <hz:button Save>", (root) =>
+	button("Save")
+		.all(root)
+		.filter((node) => inDialog(node, root)),
+)
 
 describe("profile page", () => {
 	test("the form falls back to the browser's time zone, and the stored one replaces it", () => {

@@ -32,6 +32,8 @@ const table: Omit<Router.Routes, "Type"> = {
 		})),
 	print: (route: AppRoute) => hrefOf(route),
 	printPath: (route: AppRoute) => pathOf(route),
+	// Unknown paths resolve to `NotFound`: a static 404 serves any of them.
+	catchAll: "NotFound" satisfies AppRoute["_tag"],
 	// The app lives at the origin's root; only a hash router sets another base.
 	base: () => "",
 	setBase: () => {},

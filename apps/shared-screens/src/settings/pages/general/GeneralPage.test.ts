@@ -34,11 +34,10 @@ const start = (session: Session = sessionAs("owner")) =>
 	})
 
 /** The settings card whose text includes `title`. */
-const card = (title: string): Locator.Locator => ({
-	description: `<hz:frame> with "${title}"`,
-	all: (root) =>
+const card = (title: string): Locator.Locator =>
+	Locator.make(`<hz:frame> with "${title}"`, (root) =>
 		Locator.all(root, Locator.tag("hz:frame")).filter((node) => Locator.textOf(node).includes(title)),
-})
+	)
 const field = (label: string) => byProp("textField", "label", label)
 const typed = (value: string, edit = 1) => ({ value, rev: 0, edit })
 

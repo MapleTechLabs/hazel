@@ -124,13 +124,13 @@ const merge = <B extends View.ElementBuilder<any, any, any, any>>(
 	builder: B,
 	props: Readonly<Record<string, unknown>>,
 ): B => {
-	const next = { ...builder.props }
+	const next = { ...builder.elementProps }
 	for (const key in props) {
 		const value = props[key]
 		if (value === undefined) delete next[key]
 		else next[key] = value
 	}
-	return View.withFields(builder, { props: next })
+	return View.withFields(builder, { elementProps: next })
 }
 
 /** What a setter stores for `value` (`undefined` drops the key: the default). */
@@ -159,6 +159,8 @@ export class HzBuilder<Msg, R, K extends TagKey> extends View.ElementBuilder<
 	unknown,
 	`hz:${K}`
 > {
+	/** Phantom: keeps the tag's chain methods through `View.WithRequirements`. */
+	declare readonly "~With"?: Hz<Msg, R | this["~Add"], K>
 	override attr(_name: never, _value: never): this {
 		throw banned("attributes")
 	}
@@ -172,9 +174,10 @@ export class HzBuilder<Msg, R, K extends TagKey> extends View.ElementBuilder<
 	override key(key: string): this {
 		return merge(super.key(key), { [KEY_PROP]: key })
 	}
-	children<const C extends ReadonlyArray<ChildInput<Msg, K>>>(
+	children<This extends HzBuilder<Msg, R, K>, const C extends ReadonlyArray<ChildInput<Msg, K>>>(
+		this: This,
 		...inputs: C
-	): Hz<Msg, R | View.Requirements<C[number]>, K> {
+	): View.WithRequirements<This, View.Requirements<C[number]>> {
 		const key = Spec.keyOf(this.tag)
 		const content = key === undefined ? "elements" : Spec.tags[key].content
 		if (content === "none") throw new Error(`${this.tag} is a leaf: its content is props, not children`)
@@ -285,6 +288,8 @@ export class HzExtension<out Msg, out R, in out Ev> extends View.ElementBuilder<
 	unknown,
 	"hz:ext"
 > {
+	/** Phantom: keeps `fallback` through `View.WithRequirements`. */
+	declare readonly "~With"?: HzExtension<Msg, R | this["~Add"], Ev>
 	override attr(_name: never, _value: never): this {
 		throw banned("attributes")
 	}
@@ -444,5 +449,4 @@ export const vocabulary: View.Vocabulary<Elements> = {
 }
 
 /** `Component.define` with the `hazel` vocabulary. */
-export const component: Component.Define<Elements> = (options) =>
-	Component.define({ ...options, elements: vocabulary }) as any
+export const component: Component.Define<Elements> = Component.withElements(vocabulary)

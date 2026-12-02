@@ -21,14 +21,14 @@ const build = (node: FixtureNode): View.Input<FixtureMessage, never> => {
 	const key: TagKey = node.tag
 	let builder: View.ElementBuilder<FixtureMessage, never, any, unknown, string> = View.withFields(
 		new HzBuilder<FixtureMessage, never, TagKey>(tagName(key)),
-		{ props: { ...node.props } },
+		{ elementProps: { ...node.props } },
 	)
 	if (node.key !== undefined) builder = builder.key(node.key)
 	for (const event of node.events ?? []) builder = builder.on(event, FixtureMessage.Fired({ event }))
 	const slots = (node.slots ?? []).map((slot) =>
 		View.withNoTextContent(
 			View.withFields(new HzBuilder<FixtureMessage, never, "slot">(tagName("slot")), {
-				props: { name: slot.name },
+				elementProps: { name: slot.name },
 			}),
 			slot.children.map(child),
 			elements,

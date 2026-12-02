@@ -92,10 +92,10 @@ const MEMBERS: ReadonlyArray<MemberRow> = [
 ]
 
 const tagged = (tag: string) => Locator.tag(`hz:${tag}`)
-const byProp = (tag: string, name: string, value: unknown): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
+const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
 
 describe("customers list: filters, sort and columns", () => {
 	test("each filter narrows; Me is the viewer, an inactive window keeps accounts never active", () => {

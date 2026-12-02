@@ -29,11 +29,10 @@ const suggestion = Schema.decodeUnknownSync(SuggestionRow)({
 	computedAt: "2026-11-26T15:00:00.000Z",
 })
 
-const button = (label: string): Locator.Locator => ({
-	description: `<hz:button label=${label}>`,
-	all: (root) =>
+const button = (label: string): Locator.Locator =>
+	Locator.make(`<hz:button label=${label}>`, (root) =>
 		Locator.all(root, Locator.tag("hz:button")).filter((node) => node.props?.["label"] === label),
-})
+	)
 
 describe("suggestion prompt", () => {
 	test("shows nothing without a suggestion", () => {

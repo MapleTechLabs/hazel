@@ -42,21 +42,19 @@ const webhook = (n: number, name: string, fields: Partial<Webhook> = {}): Webhoo
 	...fields,
 })
 /** A row's menu, by the row's key. */
-const menuOf = (rowId: string): Locator.Locator => ({
-	description: `<hz:frame key=${rowId}> <hz:menu>`,
-	all: (root) =>
+const menuOf = (rowId: string): Locator.Locator =>
+	Locator.make(`<hz:frame key=${rowId}> <hz:menu>`, (root) =>
 		Locator.all(root, Locator.tag("hz:frame"))
 			.filter((node) => node.props?.["key"] === rowId)
 			.flatMap((node) => Locator.all(node, Locator.tag("hz:menu"))),
-})
+	)
 /** A button inside a card, by the card's key. */
-const inCard = (cardKey: string, label: string): Locator.Locator => ({
-	description: `<hz:frame key=${cardKey}> <hz:button label=${label}>`,
-	all: (root) =>
+const inCard = (cardKey: string, label: string): Locator.Locator =>
+	Locator.make(`<hz:frame key=${cardKey}> <hz:button label=${label}>`, (root) =>
 		Locator.all(root, Locator.tag("hz:frame"))
 			.filter((node) => node.props?.["key"] === cardKey)
 			.flatMap((node) => button(label).all(node)),
-})
+	)
 const deploys = webhook(1, "Deploys")
 const openStatus = webhook(2, "OpenStatus")
 const feed = {
@@ -191,14 +189,12 @@ describe("channel settings integrations", () => {
 			"Delete webhook?",
 		)
 		s.fire(
-			{
-				description: "the dialog's confirm",
-				all: (root) =>
-					byProp("dialog", "key", "integration-row-remove")
-						.all(root)
-						.flatMap((node) => Locator.all(node, Locator.tag("hz:button")))
-						.filter((node) => node.props?.["key"] === "confirm"),
-			},
+			Locator.make("the dialog's confirm", (root) =>
+				byProp("dialog", "key", "integration-row-remove")
+					.all(root)
+					.flatMap((node) => Locator.all(node, Locator.tag("hz:button")))
+					.filter((node) => node.props?.["key"] === "confirm"),
+			),
 			"press",
 		)
 			.expectExact(
