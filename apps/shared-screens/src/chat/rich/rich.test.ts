@@ -116,10 +116,10 @@ describe("unfurl cards", () => {
 	})
 })
 
-const byProp = (tag: string, name: string, value: string): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
+const byProp = (tag: string, name: string, value: string): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
 
 /** Each test shows one message: its row. */
 const rowOf = (_key: string): Locator.Locator => Locator.tag("hz:message")

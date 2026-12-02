@@ -30,7 +30,7 @@ const play = (native: NativeHost, byId: Map<number, NativeNode>, op: Op) => {
 	switch (op[0]) {
 		case "create":
 			// `#text` comes as create then text: `createText` sends both, at the `text` op.
-			if (op[2] !== "#text") byId.set(op[1], host.createElement(op[2]))
+			if (op[2] !== "#text") byId.set(op[1], host.createElement(op[2], {}))
 			return
 		case "text":
 			if (byId.has(op[1])) host.setText(at(op[1]), op[2])
@@ -87,7 +87,7 @@ describe("the native host emits the goldens", () => {
 	it("drops a controlled value that goes back in revision, and an echo of the same pair", () => {
 		const sent: Array<Batch> = []
 		const native = makeNativeHost((batch) => sent.push(batch))
-		const field = native.host.createElement("hz:textField")
+		const field = native.host.createElement("hz:textField", {})
 		const value = (text: string, rev: number, edit: number) =>
 			native.host.setProp(field, "value", { text, rev, edit })
 		value("hel", 3, 0)

@@ -67,10 +67,9 @@ const props = (page: PalettePage): PaletteProps => ({
 
 const start = (page: PalettePage = "home") => Scene.start(CommandPaletteNoDeps, props(page))
 
-const paletteNode: Locator.Locator = {
-	description: "<hz:commandPalette>",
-	all: (root) => Locator.all(root, Locator.tag("hz:commandPalette")),
-}
+const paletteNode: Locator.Locator = Locator.make("<hz:commandPalette>", (root) =>
+	Locator.all(root, Locator.tag("hz:commandPalette")),
+)
 
 type Groups = ReadonlyArray<{
 	readonly title?: string
@@ -275,13 +274,11 @@ describe("message search", () => {
 })
 
 describe("create channel", () => {
-	const nameField: Locator.Locator = {
-		description: "<hz:textField label=Channel name>",
-		all: (root) =>
-			Locator.all(root, Locator.tag("hz:textField")).filter(
-				(node) => node.props?.["label"] === "Channel name",
-			),
-	}
+	const nameField: Locator.Locator = Locator.make("<hz:textField label=Channel name>", (root) =>
+		Locator.all(root, Locator.tag("hz:textField")).filter(
+			(node) => node.props?.["label"] === "Channel name",
+		),
+	)
 
 	test("a short name is refused; a good one is created, opened and toasted", () => {
 		const channelId = ChannelId.make("00000005-0000-4000-8000-0000000000c1")

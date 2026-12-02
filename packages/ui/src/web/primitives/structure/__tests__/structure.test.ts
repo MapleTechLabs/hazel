@@ -20,7 +20,7 @@ const elements = { name: "hazel", textParents }
 const build = (node: FixtureNode): View.Input<Msg, never> => {
 	let builder: View.ElementBuilder<Msg, never, any, unknown, string> = View.withFields(
 		new HzBuilder<Msg, never, TagKey>(tagName(node.tag as TagKey)),
-		{ props: { ...node.props } },
+		{ elementProps: { ...node.props } },
 	)
 	if (node.key !== undefined) builder = builder.key(node.key)
 	for (const event of node.events ?? [])

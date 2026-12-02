@@ -41,10 +41,10 @@ const members = GroupsMessage.UpdatedMembers({
 	],
 })
 
-const byProp = (tag: string, name: string, value: unknown): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
+const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
 const button = (label: string) => byProp("button", "label", label)
 const field = (label: string) => byProp("textField", "label", label)
 const typed = (text: string, edit = 0) => ({ value: text, rev: 1, edit })

@@ -20,7 +20,7 @@ const elements = { name: "hazel", textParents }
 const build = (node: FixtureNode): View.Input<Msg, never> => {
 	let builder: View.ElementBuilder<Msg, never, any, unknown, string> = View.withFields(
 		new HzBuilder<Msg, never, TagKey>(tagName(node.tag as TagKey)),
-		{ props: { ...node.props } },
+		{ elementProps: { ...node.props } },
 	)
 	for (const event of node.events ?? [])
 		builder = builder.on(event, ((payload: unknown) =>
@@ -28,7 +28,7 @@ const build = (node: FixtureNode): View.Input<Msg, never> => {
 	const slots = (node.slots ?? []).map((slot) =>
 		View.withNoTextContent(
 			View.withFields(new HzBuilder<Msg, never, "slot">(tagName("slot")), {
-				props: { name: slot.name },
+				elementProps: { name: slot.name },
 			}),
 			slot.children.map((c) => (typeof c === "string" ? c : build(c))),
 			elements,

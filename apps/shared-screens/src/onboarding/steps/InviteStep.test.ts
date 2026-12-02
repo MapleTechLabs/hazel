@@ -16,10 +16,10 @@ const start = (organizationId: OrganizationId | null = org) =>
 	Scene.start(InviteFormNoDeps, { organizationId })
 /** Typing over a fresh field (no Model edit yet). */
 const edit = (value: string, rev = 1) => ({ value, rev, edit: 0 })
-const nth = (index: number): Locator.Locator => ({
-	description: `address field ${index + 1}`,
-	all: (root) => Locator.all(root, Locator.tag("hz:textField")).slice(index, index + 1),
-})
+const nth = (index: number): Locator.Locator =>
+	Locator.make(`address field ${index + 1}`, (root) =>
+		Locator.all(root, Locator.tag("hz:textField")).slice(index, index + 1),
+	)
 
 describe("invite step", () => {
 	test("with no address, Continue skips", () => {

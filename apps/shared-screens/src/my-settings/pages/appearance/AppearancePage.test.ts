@@ -17,13 +17,12 @@ const theme: ThemePreference = {
 const start = (preference: ThemePreference = theme) =>
 	Scene.start(AppearancePageNoDeps, { theme: preference })
 /** A `ThemePreview` extension by its kind (its props travel as `args`). */
-const preview = (kind: string): Locator.Locator => ({
-	description: `<hz:ext ThemePreview ${kind}>`,
-	all: (root) =>
+const preview = (kind: string): Locator.Locator =>
+	Locator.make(`<hz:ext ThemePreview ${kind}>`, (root) =>
 		Locator.all(root, Locator.tag("hz:ext")).filter(
 			(node) => (node.props?.["args"] as { readonly kind?: string } | undefined)?.kind === kind,
 		),
-})
+	)
 
 describe("appearance page", () => {
 	test("a preset sets primary, gray and radius, keeping the mode", () => {

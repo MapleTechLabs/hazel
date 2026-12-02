@@ -30,10 +30,10 @@ const session: Session = {
 	orgSlug: "hazel",
 }
 
-const byProp = (tag: string, name: string, value: string): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
+const byProp = (tag: string, name: string, value: string): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
 const tile = (label: string) => byProp("statTile", "label", label)
 
 const stats = (count: number, medianMs: number | null, withinPct: number | null) => ({

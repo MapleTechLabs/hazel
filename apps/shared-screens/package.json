@@ -12,7 +12,7 @@
 		"typecheck": "effect-tsgo tsrs --noEmit"
 	},
 	"dependencies": {
-		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@4d6d7ec",
+		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
 		"@hazel/client-data": "workspace:*",
 		"@hazel/customer-integrations": "workspace:*",
 		"@hazel/domain": "workspace:*",

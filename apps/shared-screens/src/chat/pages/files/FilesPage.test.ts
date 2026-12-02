@@ -31,14 +31,12 @@ const FILES = `files:"${channelId}","https://cdn.test"`
 
 const start = () => Scene.start(FilesPageNoDeps, { channelId, orgSlug: "hazel", cdnUrl: "https://cdn.test" })
 
-const byProp = (tag: string, name: string, value: unknown): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
-const tag = (name: string): Locator.Locator => ({
-	description: `<hz:${name}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${name}`)),
-})
+const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
+const tag = (name: string): Locator.Locator =>
+	Locator.make(`<hz:${name}>`, (root) => Locator.all(root, Locator.tag(`hz:${name}`)))
 const grid = (layout: string) => byProp("attachmentGrid", "layout", layout)
 const names = (node: Locator.Node) =>
 	(node.props?.["attachments"] as ReadonlyArray<{ readonly name: string }>).map((each) => each.name)

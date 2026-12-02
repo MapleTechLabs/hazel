@@ -26,10 +26,10 @@ export const session: Session = {
 }
 
 /** A vocabulary element by one of its props (a Scene draws `hz:<tag>` nodes with their props). */
-export const byProp = (tag: string, name: string, value: unknown): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => L.all(root, L.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
+export const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
+	L.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		L.all(root, L.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
 
 export const button = (label: string) => byProp("button", "label", label)
 export const field = (label: string) => byProp("textField", "label", label)

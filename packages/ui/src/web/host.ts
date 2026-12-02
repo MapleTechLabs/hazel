@@ -82,13 +82,22 @@ const isPlain = (payload: unknown) => {
  */
 const pressDispatch =
 	(primitive: Primitive, dispatch: Parameters<Renderer.Host<Node>["setEvents"]>[2]) =>
-	(event: string, handler: View.Handler<unknown, any>, payload: unknown, cancel?: () => void) => {
+	(...[event, handler, payload, onMessage]: Parameters<Renderer.Dispatch>) => {
 		if (event !== "click") return dispatch(event, handler, payload)
 		if (fromInnerControl(primitive)) return false
 		// `press` carries no payload (`spec.ts`), never the DOM click's.
 		if (ownLink(primitive) === null) return dispatch(event, handler, {})
 		if (!isPlain(payload)) return false
-		return dispatch(event, handler, {}, cancel)
+		// The runtime fills `onMessage`'s options from the `hz:*` element's own, which hold no
+		// `click`: a link that sends cancels the browser's navigation here.
+		return dispatch(
+			event,
+			handler,
+			{},
+			onMessage === undefined
+				? undefined
+				: (options) => onMessage({ ...options, preventDefault: true }),
+		)
 	}
 
 export const wrapHost = (inner: Renderer.Host<Node>, document: Document): Renderer.Host<Node> => {
@@ -100,9 +109,9 @@ export const wrapHost = (inner: Renderer.Host<Node>, document: Document): Render
 
 	return {
 		...inner,
-		createElement: (tag) => {
+		createElement: (tag, props) => {
 			const primitive = tag.startsWith("hz:") ? create(document, tag) : undefined
-			if (primitive === undefined) return inner.createElement(tag)
+			if (primitive === undefined) return inner.createElement(tag, props)
 			primitives.set(primitive.outer, primitive)
 			if (primitive.content !== primitive.outer) owners.set(primitive.content, primitive.outer)
 			return primitive.outer

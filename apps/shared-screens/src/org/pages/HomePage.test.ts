@@ -56,10 +56,10 @@ const MEMBERS = `members:"${organizationId}"`
 const start = () =>
 	Scene.start(HomePage, { session }).subscription(MEMBERS, HomeMessage.UpdatedMembers({ members }))
 
-const byProp = (tag: string, name: string, value: unknown): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
+const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
 const row = (title: string) => byProp("item", "title", title)
 const graceRow = row("Grace Hopper · Admin \u{1F451}")
 

@@ -95,17 +95,15 @@ describe("callsOf", () => {
 const scene = (model: Partial<Model>, as: ChannelSidebarProps = props) =>
 	Scene.start(ChannelSidebar, as).given({ ...initModel(as), loaded: true, ...model })
 
-const item = (title: string): Locator.Locator => ({
-	description: `<hz:item title=${title}>`,
-	all: (root) =>
+const item = (title: string): Locator.Locator =>
+	Locator.make(`<hz:item title=${title}>`, (root) =>
 		Locator.all(root, Locator.tag("hz:item")).filter((node) => node.props?.["title"] === title),
-})
+	)
 const inside = (parent: Locator.Locator, tag: string) => Locator.inside(parent, Locator.tag(tag))
-const joinButton = (row: Locator.Locator): Locator.Locator => ({
-	description: `${row.description} Join call`,
-	all: (root) =>
+const joinButton = (row: Locator.Locator): Locator.Locator =>
+	Locator.make(`${row.description} Join call`, (root) =>
 		Locator.all(root, inside(row, "hz:button")).filter((node) => node.props?.["label"] === "Join call"),
-})
+	)
 const titlesOf = (s: ReturnType<typeof scene>) =>
 	s.all(Locator.tag("hz:item")).map((node) => node.props?.["title"])
 

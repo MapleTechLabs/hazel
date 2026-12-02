@@ -102,20 +102,19 @@ const loaded = (tab: CustomerTab = "overview", role: "owner" | "member" = "owner
 /** A Subscription by its name and the organization it is keyed on. */
 const sub = (name: string) => `${name}:${JSON.stringify(orgId)}`
 
-const byProp = (tag: string, name: string, value: unknown): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
+const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
 const button = (label: string) => byProp("button", "label", label)
 /** The side panel's copy (compact draws another under the overview). */
 const inPanel = (locator: Locator.Locator) => Locator.inside(byProp("stack", "key", "panel"), locator)
-const iconButton = (label: string): Locator.Locator => ({
-	description: `<hz:button iconOnly label=${JSON.stringify(label)}>`,
-	all: (root) =>
+const iconButton = (label: string): Locator.Locator =>
+	Locator.make(`<hz:button iconOnly label=${JSON.stringify(label)}>`, (root) =>
 		button(label)
 			.all(root)
 			.filter((node) => node.props?.["iconOnly"] === true),
-})
+	)
 const menu = (label: string) => byProp("menu", "label", label)
 
 describe("customer page shell", () => {

@@ -70,10 +70,10 @@ const item = (n: number, kind: ItemRow["kind"], overrides: Partial<ItemRow> = {}
 	...overrides,
 })
 
-const byProp = (tag: string, name: string, value: string): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
+const byProp = (tag: string, name: string, value: string): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
 const button = (label: string) => byProp("button", "label", label)
 const composer = Locator.tag("hz:composer")
 const typed = (value: string) => ({ value, rev: 1, edit: 0 })

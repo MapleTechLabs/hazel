@@ -81,10 +81,10 @@ const groups: ChannelGroups = {
 const CHANNELS = `channels:"00000002-0000-4000-8000-000000000001","${ada}"`
 const PRESENCE = `presence:"${grace}"`
 
-const byProp = (tag: string, name: string, value: string): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
+const byProp = (tag: string, name: string, value: string): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
 const item = (title: string) => byProp("item", "title", title)
 const empty = (title: string) => byProp("emptyState", "title", title)
 

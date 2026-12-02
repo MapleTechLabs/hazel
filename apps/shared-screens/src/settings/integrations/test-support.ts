@@ -44,8 +44,8 @@ export const publicBot = (n: number, overrides: Partial<PublicBot> = {}): Public
 })
 
 /** A vocabulary element by one of its props (a Scene draws `hz:<tag>` nodes with their props). */
-export const byProp = (tag: string, name: string, value: string): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
+export const byProp = (tag: string, name: string, value: string): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
 export const button = (label: string) => byProp("button", "label", label)

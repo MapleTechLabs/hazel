@@ -42,13 +42,13 @@ const set = <B extends View.ElementBuilder<any, any, any, any>>(
 	builder: B,
 	props: Readonly<Record<string, Json | undefined>>,
 ): B => {
-	const next = { ...builder.props }
+	const next = { ...builder.elementProps }
 	for (const key in props) {
 		const value = props[key]
 		if (value === undefined) delete next[key]
 		else next[key] = value
 	}
-	return View.withFields(builder, { props: next })
+	return View.withFields(builder, { elementProps: next })
 }
 
 const textParents = [Hazel.tag.text, chatTag.run, chatTag.codeBlock]
@@ -137,5 +137,4 @@ export const vocabulary: View.Vocabulary<ChatElements> = {
 	textParents,
 }
 
-export const component: Component.Define<ChatElements> = (options) =>
-	Component.define({ ...options, elements: vocabulary }) as any
+export const component: Component.Define<ChatElements> = Component.withElements(vocabulary)

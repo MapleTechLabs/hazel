@@ -88,17 +88,15 @@ const deliver = (s: Steps, name: string, message: MessageListMessage) => {
 }
 
 /** The nth message row (oldest first). */
-const row = (index: number): Locator.Locator => ({
-	description: `<hz:message> #${index}`,
-	all: (root) => {
+const row = (index: number): Locator.Locator =>
+	Locator.make(`<hz:message> #${index}`, (root) => {
 		const found = Locator.all(root, Locator.tag("hz:message"))[index]
 		return found === undefined ? [] : [found]
-	},
-})
-const byProp = (tag: string, name: string, value: unknown): Locator.Locator => ({
-	description: `<hz:${tag} ${name}=${JSON.stringify(value)}>`,
-	all: (root) => Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
-})
+	})
+const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
+	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	)
 const popover = Locator.tag("hz:popover")
 const inPopover = (locator: Locator.Locator) => Locator.inside(popover, locator)
 const rowData = (s: { get: (locator: Locator.Locator) => Locator.Node }, index: number) =>
