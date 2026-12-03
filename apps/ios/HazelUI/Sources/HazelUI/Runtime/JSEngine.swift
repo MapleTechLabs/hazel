@@ -28,6 +28,8 @@ public final class JSEngine: @unchecked Sendable {
 
     /// Runs on the JS thread with each decoded batch; hops to the main actor itself.
     public var onBatch: (@Sendable (Batch, BatchTrace) -> Void)?
+    /// Runs on the JS thread with each uncaught JS exception, after it is logged.
+    public var onException: (@Sendable (String) -> Void)?
 
     public init() { thread.launch() }
 
@@ -49,8 +51,10 @@ public final class JSEngine: @unchecked Sendable {
         let context = JSContext()!
         self.context = context
         context.name = "hazel"
-        context.exceptionHandler = { _, exception in
-            JSEngine.log.error("[js] \(exception?.toString() ?? "?", privacy: .public)")
+        context.exceptionHandler = { [weak self] _, exception in
+            let message = exception?.toString() ?? "?"
+            JSEngine.log.error("[js] \(message, privacy: .public)")
+            self?.onException?(message)
         }
         installConsole(context)
         installTimers(context)
