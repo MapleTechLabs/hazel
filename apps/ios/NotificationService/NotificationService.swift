@@ -61,11 +61,7 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
             let ok = (response as? HTTPURLResponse).map { (200..<300).contains($0.statusCode) } ?? false
             if let error { NSLog("[notification-service] picture: %@", error.localizedDescription) }
             let png = ok ? data.flatMap(Self.squarePng) : nil
-            if let png, let file = WidgetInbox.picture(of: id), WidgetInbox.read().signedOut != true {
-                try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try? png.write(to: file, options: .atomic)
-                WidgetInbox.reload()
-            }
+            if let png { WidgetInbox.savePicture(png, of: id) }
             Self.content(request.content, from: from, png: png, then: self.finish)
         }
         lock.lock()

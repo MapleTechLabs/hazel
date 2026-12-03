@@ -41,6 +41,9 @@ struct WidgetInbox: Codable, Equatable {
         /// The channel's name for a group (`#general`); none for a DM.
         let conversation: String?
         let at: Date
+        /// Kept for its grace though the server's count, which the inbox took, leaves it out (its
+        /// notification is gone): a channel read must not take it out of the count again.
+        var uncounted: Bool?
     }
 
     var count: Int
@@ -164,10 +167,24 @@ struct WidgetInbox: Codable, Equatable {
     static func signOut() {
         // A re-sync still waiting for its grace is the last account's: it never runs.
         queue.async { syncs += 1 }
-        write { $0 = .signedOutInbox }
-        queue.async {
+        // The pictures go under the lock too, so a service saving one sees the mark first.
+        write { inbox in
+            inbox = .signedOutInbox
             if let pictures { try? FileManager.default.removeItem(at: pictures) }
         }
+    }
+
+    /// The service's: keeps a sender's picture, unless the inbox is signed out. The check and the
+    /// write are one step under the lock sign-out takes, so no picture outlives a sign-out.
+    static func savePicture(_ png: Data, of senderId: String) {
+        guard let file = picture(of: senderId) else { return }
+        var saved = false
+        update { inbox in
+            guard inbox.signedOut != true else { return }
+            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            saved = (try? png.write(to: file, options: .atomic)) != nil
+        }
+        if saved { reload() }
     }
 
     /// Asks WidgetKit to draw the widget again (it decides when).
@@ -203,7 +220,12 @@ struct WidgetInbox: Codable, Equatable {
                     && takenAt.timeIntervalSince(item.at) > Self.syncGrace)
         }
         // A push newer than the rows already counted itself; the rows' count would undo it.
-        if present != nil, !items.contains(where: { $0.at > takenAt }) { self.count = count }
+        if let present, !items.contains(where: { $0.at > takenAt }) {
+            self.count = count
+            for index in items.indices {
+                items[index].uncounted = present.contains(items[index].id) ? nil : true
+            }
+        }
     }
 
     /// The grace check after a sync: items the snapshot taken at `takenAt` did not name, and that were
@@ -218,7 +240,9 @@ struct WidgetInbox: Codable, Equatable {
     /// so one it already took out of the count is never taken out twice; at worst the count stays
     /// high until the next sync.
     mutating func read(channelId: String, notifications: Set<String>) {
-        let counted = items.filter { $0.channelId == channelId && notifications.contains($0.id) }.count
+        let counted = items.filter {
+            $0.channelId == channelId && notifications.contains($0.id) && $0.uncounted != true
+        }.count
         items.removeAll { $0.channelId == channelId }
         count -= counted
     }
