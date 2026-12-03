@@ -5,6 +5,7 @@ import SwiftUI
 /// something new happens. Draws nothing in release builds.
 public struct TreeDiagnostics: View {
     let host: TreeHost
+    /// What was showing when it was hidden: the reports and how many of each there had been.
     @State private var dismissed: [String] = []
 
     public init(host: TreeHost) { self.host = host }
@@ -12,7 +13,8 @@ public struct TreeDiagnostics: View {
     public var body: some View {
         #if DEBUG
         let lines = self.lines
-        if !lines.isEmpty, lines != dismissed {
+        let shown = lines + ["\(host.refusals) \(host.exceptions) \(host.recovery)"]
+        if !lines.isEmpty, shown != dismissed {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(lines, id: \.self) { line in
                     Text(verbatim: line).lineLimit(3)
@@ -24,7 +26,7 @@ public struct TreeDiagnostics: View {
             .padding(10)
             .background(host.recovery == .recovered ? Color.orange : Color.red, in: .rect(cornerRadius: 10))
             .padding(.horizontal, 12)
-            .onTapGesture { dismissed = lines }
+            .onTapGesture { dismissed = shown }
             .accessibilityAddTraits(.isButton)
             .accessibilityHint("Hides this report")
         }

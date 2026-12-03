@@ -38,6 +38,25 @@ final class RecoveryTests: XCTestCase {
         try tree.apply(batch(8, [.props(id: 1, changed: ["gap": 5])]))
     }
 
+    func testResetKeepsAHeldSubtreeUntilReleased() throws {
+        let tree = Tree()
+        try tree.apply(batch(1, [
+            .create(id: 1, tag: "hz:toast"), .create(id: 2, tag: "hz:text"), .create(id: 3, tag: "hz:text"),
+            .insert(parent: 0, id: 1, before: nil), .insert(parent: 1, id: 2, before: nil), .insert(parent: 1, id: 3, before: nil),
+        ]))
+        tree.hold(1)
+        // The reset drops the toast and its first child, and moves the second to the root.
+        try tree.apply(batch(9, [.create(id: 3, tag: "hz:text"), .insert(parent: 0, id: 3, before: nil)], reset: true))
+        XCTAssertTrue(tree.isRetired(1))
+        XCTAssertNotNil(tree.node(2), "the held toast's content stays readable while it exits")
+        XCTAssertEqual(tree.node(1)?.children, [2], "a child the reset kept is no longer the toast's")
+        tree.release(1)
+        XCTAssertNil(tree.node(1))
+        XCTAssertNil(tree.node(2))
+        XCTAssertNotNil(tree.node(3), "releasing the toast does not free what the reset kept")
+        XCTAssertEqual(tree.outline(), "#root#0\n  hz:text#3")
+    }
+
     func testBadResetLeavesTheTreeAsItWas() throws {
         let tree = Tree()
         try tree.apply(batch(1, [.create(id: 1, tag: "hz:stack"), .insert(parent: 0, id: 1, before: nil)]))

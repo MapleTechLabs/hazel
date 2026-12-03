@@ -212,20 +212,29 @@ public final class Tree {
         }
 
         touched.removeAll(keepingCapacity: true)
-        for (id, node) in nodes where kept[id] !== node {
-            // Held (an exiting toast): readable until its holder lets go, as after a `remove`.
-            if holds[id] != nil {
-                node.parent = nil
-                retired.insert(id)
-                continue
+        // A held node the batch drops (an exiting toast) stays readable with its subtree until its
+        // holder lets go, as after a `remove`; a child the batch keeps is no longer its child.
+        var lingering: Set<NodeId> = []
+        func linger(_ node: Node) {
+            lingering.insert(node.id)
+            for child in node.children where kept[child] == nil {
+                if let next = nodes[child] { linger(next) }
             }
+        }
+        for (id, node) in nodes where kept[id] !== node && holds[id] != nil {
+            node.parent = nil
+            node.children.removeAll { kept[$0] != nil }
+            retired.insert(id)
+            linger(node)
+        }
+        for (id, node) in nodes where kept[id] !== node && !lingering.contains(id) {
             handlers.removeValue(forKey: id)
             for command in waiting.removeValue(forKey: id) ?? [] {
                 reply(command.request, ok: false, .string("node \(id) was removed"))
             }
         }
         var table = kept
-        for id in retired where kept[id] == nil { table[id] = nodes[id] }
+        for id in lingering { table[id] = nodes[id] }
         nodes = table
         // Only what differs is written, so a view whose node did not change is not drawn again.
         for (id, node) in kept {

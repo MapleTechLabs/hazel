@@ -20,8 +20,12 @@ public final class TreeHost {
     /// tree recovers, for the debug banner; `recovery` says whether it did.
     public private(set) var lastError: String?
     public private(set) var recovery: Recovery = .none
-    /// The last uncaught JS exception, if any.
+    /// The last uncaught JS exception, if any, and how many there were: a repeat of the same message
+    /// is still a new one.
     public private(set) var lastException: String?
+    public private(set) var exceptions = 0
+    /// How many batches were refused.
+    public private(set) var refusals = 0
     /// When each recent `resync` was asked (`CACurrentMediaTime`).
     @ObservationIgnored private var resyncs: [CFTimeInterval] = []
 
@@ -44,7 +48,10 @@ public final class TreeHost {
         }
         engine.onException = { [weak self] message in
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self?.lastException = message }
+                MainActor.assumeIsolated {
+                    self?.lastException = message
+                    self?.exceptions += 1
+                }
             }
         }
         tree.outbound = { [weak self] message in
@@ -126,6 +133,7 @@ public final class TreeHost {
             }
         } catch {
             lastError = "batch \(batch.seq): \(error)"
+            refusals += 1
             JSEngine.log.error("[tree] batch \(batch.seq) refused: \(error, privacy: .public)")
             resyncs.removeAll { started - $0 > 60 }
             if batch.reset || recovery == .failed || resyncs.count >= 3 {

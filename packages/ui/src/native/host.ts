@@ -139,7 +139,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		const ops = pending
 		pending = []
 		send({ v: WIRE_VERSION, seq: ++seq, ops })
-		for (const op of ops) if (op[0] === "command") sentIn.set(op[1], seq)
+		for (const op of ops) if (op[0] === "command" && commandOps.has(op[1])) sentIn.set(op[1], seq)
 	}
 
 	// Ops outside a flush (a failure's fallback placed between flushes, a command) go on our own
