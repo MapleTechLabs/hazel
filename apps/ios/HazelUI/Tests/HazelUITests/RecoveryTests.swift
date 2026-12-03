@@ -119,6 +119,17 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(tree.outline(), "#root#0\n  hz:stack#2")
     }
 
+    func testAResetNodeOwnsAnIdThatWasHeldUnderAnotherTag() throws {
+        let tree = Tree()
+        try tree.apply(batch(1, [.create(id: 1, tag: "hz:toast"), .insert(parent: 0, id: 1, before: nil)]))
+        tree.hold(1)
+        try tree.apply(batch(9, [.create(id: 1, tag: "hz:text"), .insert(parent: 0, id: 1, before: nil)], reset: true))
+        XCTAssertEqual(tree.node(1)?.tag, "hz:text")
+        XCTAssertFalse(tree.isRetired(1))
+        tree.release(1)
+        XCTAssertEqual(tree.node(1)?.tag, "hz:text", "releasing the old hold leaves the reset's node")
+    }
+
     func testBadResetLeavesTheTreeAsItWas() throws {
         let tree = Tree()
         try tree.apply(batch(1, [.create(id: 1, tag: "hz:stack"), .insert(parent: 0, id: 1, before: nil)]))

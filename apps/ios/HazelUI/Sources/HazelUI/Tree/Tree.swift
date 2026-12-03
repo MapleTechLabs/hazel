@@ -225,7 +225,14 @@ public final class Tree {
         }
         // Only the outermost: a held node inside another is retired when that one's release frees it,
         // as `free` does after a `remove`.
-        let held = Set(nodes.keys.filter { kept[$0] !== nodes[$0] && holds[$0] != nil })
+        // One owner per id: when the batch creates a node for an id still held (JS never reuses ids, so
+        // only a defect does this), the batch's node owns it and the old hold ends, so a later
+        // `release` never frees the new node.
+        for id in Array(holds.keys) where kept[id] != nil && kept[id] !== nodes[id] {
+            holds.removeValue(forKey: id)
+            retired.remove(id)
+        }
+        let held = Set(nodes.keys.filter { kept[$0] == nil && holds[$0] != nil })
         // The walk stops at a node the batch keeps, as `linger` does: above it is not this subtree.
         func insideHeld(_ node: Node) -> Bool {
             var at = node.parent
@@ -248,7 +255,7 @@ public final class Tree {
             }
         }
         var table = kept
-        for id in lingering { table[id] = nodes[id] }
+        for id in lingering where table[id] == nil { table[id] = nodes[id] }
         nodes = table
         // Only what differs is written, so a view whose node did not change is not drawn again.
         for (id, node) in kept {
