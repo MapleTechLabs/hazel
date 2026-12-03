@@ -94,8 +94,12 @@ struct WidgetInbox: Codable, Equatable {
             update(waiting: true) { $0.sync(read: read, count: count, present: present) }
             guard present != nil else { return }
             queue.asyncAfter(deadline: .now() + syncGrace + 1) {
+                // Not after a newer sync or a sign-out (which counts as one), nor on a signed-out inbox.
                 guard syncs == this else { return }
-                update(waiting: true) { $0.sync(read: read, count: count, present: present) }
+                update(waiting: true) { inbox in
+                    guard inbox.signedOut != true else { return }
+                    inbox.sync(read: read, count: count, present: present)
+                }
             }
         }
     }
@@ -152,6 +156,8 @@ struct WidgetInbox: Codable, Equatable {
 
     /// Signed out: nothing of the account stays, and pushes are not kept until the next sign-in.
     static func signOut() {
+        // A re-sync still waiting for its grace is the last account's: it never runs.
+        queue.async { syncs += 1 }
         write { $0 = .signedOutInbox }
         queue.async {
             if let pictures { try? FileManager.default.removeItem(at: pictures) }
