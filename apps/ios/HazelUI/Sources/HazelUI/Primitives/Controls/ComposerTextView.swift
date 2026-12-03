@@ -160,13 +160,15 @@ enum ComposerMarkup {
     }
 }
 
-/// The text view: Return, the arrows, Tab and Escape from a hardware keyboard go to the composer.
+/// The text view: Return, the arrows, Tab and Escape from a hardware keyboard go to the composer,
+/// except while the keyboard composes a word (marked text): then they pick and accept candidates.
 final class ComposerUITextView: UITextView {
     var onKey: ((String) -> Bool)?
     /// Whether suggestions are open (the arrows, Tab and Escape are theirs only then).
     var suggesting = false
 
     override var keyCommands: [UIKeyCommand]? {
+        guard markedTextRange == nil else { return nil }
         var keys = [UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(key(_:)))]
         if suggesting {
             keys += [UIKeyCommand.inputUpArrow, UIKeyCommand.inputDownArrow, "\t", UIKeyCommand.inputEscape].map {
