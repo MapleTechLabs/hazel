@@ -226,9 +226,10 @@ public final class Tree {
         // Only the outermost: a held node inside another is retired when that one's release frees it,
         // as `free` does after a `remove`.
         let held = Set(nodes.keys.filter { kept[$0] !== nodes[$0] && holds[$0] != nil })
+        // The walk stops at a node the batch keeps, as `linger` does: above it is not this subtree.
         func insideHeld(_ node: Node) -> Bool {
             var at = node.parent
-            while let id = at, let parent = nodes[id] {
+            while let id = at, let parent = nodes[id], kept[id] !== parent {
                 if held.contains(id) { return true }
                 at = parent.parent
             }

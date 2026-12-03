@@ -100,6 +100,25 @@ final class RecoveryTests: XCTestCase {
         }
     }
 
+    func testAHeldNodeUnderAKeptOneUnderAHeldOneStays() throws {
+        let tree = Tree()
+        try tree.apply(batch(1, [
+            .create(id: 1, tag: "hz:toast"), .create(id: 2, tag: "hz:stack"), .create(id: 3, tag: "hz:toast"),
+            .insert(parent: 0, id: 1, before: nil), .insert(parent: 1, id: 2, before: nil), .insert(parent: 2, id: 3, before: nil),
+        ]))
+        tree.hold(1)
+        tree.hold(3)
+        // The reset keeps the stack (moved to the root) and drops both toasts.
+        try tree.apply(batch(9, [.create(id: 2, tag: "hz:stack"), .insert(parent: 0, id: 2, before: nil)], reset: true))
+        XCTAssertTrue(tree.isRetired(3), "outside every held subtree that lingers: retired itself")
+        XCTAssertNotNil(tree.node(3))
+        tree.release(3)
+        XCTAssertNil(tree.node(3))
+        tree.release(1)
+        XCTAssertNil(tree.node(1))
+        XCTAssertEqual(tree.outline(), "#root#0\n  hz:stack#2")
+    }
+
     func testBadResetLeavesTheTreeAsItWas() throws {
         let tree = Tree()
         try tree.apply(batch(1, [.create(id: 1, tag: "hz:stack"), .insert(parent: 0, id: 1, before: nil)]))
