@@ -27,6 +27,8 @@ public enum TreeError: Error, Equatable {
     case outOfOrder(expected: Int, got: Int)
     case unknownNode(NodeId)
     case duplicateNode(NodeId)
+    /// A `reset` batch holds the tree as it is: creates, props, text, events, inserts, detaches, commands.
+    case removeInReset(NodeId)
 }
 
 /// What a command handler throws to answer `ok: false`; the message is the reply's result.
@@ -85,8 +87,10 @@ public final class Tree {
     public func node(_ id: NodeId) -> Node? { nodes[id] }
 
     /// Applies one batch. Batches must arrive in sequence: a gap means the tree is wrong. Commands run
-    /// after the batch's tree ops, so a command may target a node the same batch created.
+    /// after the batch's tree ops, so a command may target a node the same batch created. A `reset`
+    /// batch is the whole tree, taken at any `seq` (`applyReset`).
     public func apply(_ batch: Batch) throws {
+        if batch.reset { return try applyReset(batch) }
         guard batch.seq == lastSeq + 1 else { throw TreeError.outOfOrder(expected: lastSeq + 1, got: batch.seq) }
         touched.removeAll(keepingCapacity: true)
         var commands: [(NodeId, PendingCommand)] = []
@@ -147,6 +151,127 @@ public final class Tree {
         case .command:
             break
         }
+    }
+
+    /// The whole tree again, after Swift refused a batch (`TreeHost` asked for it with `resync`). It is
+    /// read in full before anything changes, so a bad one leaves the tree as it was. A node that is
+    /// still there with the same tag is the same `Node`, its fields set to the batch's: its view, its
+    /// command handler, a toast or sheet showing it and the scroll around it all stay. The rest are freed.
+    private func applyReset(_ batch: Batch) throws {
+        var kept: [NodeId: Node] = [Tree.rootId: root]
+        var props: [NodeId: [String: JSONValue]] = [:]
+        var texts: [NodeId: String] = [:]
+        var events: [NodeId: Set<String>] = [:]
+        var children: [NodeId: [NodeId]] = [:]
+        var parents: [NodeId: NodeId] = [:]
+        var detachedNext: Set<NodeId> = []
+        var commands: [(NodeId, PendingCommand)] = []
+        func known(_ id: NodeId) throws {
+            guard kept[id] != nil else { throw TreeError.unknownNode(id) }
+        }
+        func unlink(_ id: NodeId) {
+            detachedNext.remove(id)
+            if let parent = parents.removeValue(forKey: id) { children[parent]?.removeAll { $0 == id } }
+        }
+        for op in batch.ops {
+            switch op {
+            case let .create(id, tag):
+                guard kept[id] == nil else { throw TreeError.duplicateNode(id) }
+                if let old = nodes[id], old.tag == tag, !retired.contains(id) { kept[id] = old } else { kept[id] = Node(id: id, tag: tag) }
+            case let .props(id, changed):
+                try known(id)
+                var next = props[id] ?? [:]
+                for (key, value) in changed {
+                    if value == .null { next.removeValue(forKey: key) } else { next[key] = value }
+                }
+                props[id] = next
+            case let .text(id, text):
+                try known(id)
+                texts[id] = text
+            case let .events(id, names):
+                try known(id)
+                events[id] = Set(names)
+            case let .insert(parentId, id, before):
+                try known(parentId)
+                try known(id)
+                unlink(id)
+                var list = children[parentId] ?? []
+                list.insert(id, at: before.flatMap { list.firstIndex(of: $0) } ?? list.count)
+                children[parentId] = list
+                parents[id] = parentId
+            case let .remove(id):
+                throw TreeError.removeInReset(id)
+            case let .detach(id):
+                try known(id)
+                unlink(id)
+                detachedNext.insert(id)
+            case let .command(request, id, name, args):
+                try known(id)
+                commands.append((id, PendingCommand(request: request, name: name, args: args)))
+            }
+        }
+
+        touched.removeAll(keepingCapacity: true)
+        // A held node the batch drops (an exiting toast) stays readable with its subtree until its
+        // holder lets go, as after a `remove`. A node the batch keeps is no longer in that subtree at
+        // any depth, so releasing the hold never frees it.
+        var lingering: Set<NodeId> = []
+        func linger(_ node: Node) {
+            node.children.removeAll { kept[$0] != nil }
+            lingering.insert(node.id)
+            for child in node.children {
+                if let next = nodes[child] { linger(next) }
+            }
+        }
+        // Only the outermost: a held node inside another is retired when that one's release frees it,
+        // as `free` does after a `remove`.
+        // One owner per id: when the batch creates a node for an id still held (JS never reuses ids, so
+        // only a defect does this), the batch's node owns it and the old hold ends, so a later
+        // `release` never frees the new node.
+        for id in Array(holds.keys) where kept[id] != nil && kept[id] !== nodes[id] {
+            holds.removeValue(forKey: id)
+            retired.remove(id)
+        }
+        let held = Set(nodes.keys.filter { kept[$0] == nil && holds[$0] != nil })
+        // The walk stops at a node the batch keeps, as `linger` does: above it is not this subtree.
+        func insideHeld(_ node: Node) -> Bool {
+            var at = node.parent
+            while let id = at, let parent = nodes[id], kept[id] !== parent {
+                if held.contains(id) { return true }
+                at = parent.parent
+            }
+            return false
+        }
+        let outermost = held.compactMap { nodes[$0] }.filter { !insideHeld($0) }
+        for node in outermost {
+            node.parent = nil
+            retired.insert(node.id)
+            linger(node)
+        }
+        for (id, node) in nodes where kept[id] !== node && !lingering.contains(id) {
+            handlers.removeValue(forKey: id)
+            for command in waiting.removeValue(forKey: id) ?? [] {
+                reply(command.request, ok: false, .string("node \(id) was removed"))
+            }
+        }
+        var table = kept
+        for id in lingering where table[id] == nil { table[id] = nodes[id] }
+        nodes = table
+        // Only what differs is written, so a view whose node did not change is not drawn again.
+        for (id, node) in kept {
+            node.parent = parents[id]
+            let nextProps = props[id] ?? [:]
+            if node.props != nextProps { node.props = nextProps; touched.insert(id) }
+            let nextText = texts[id] ?? ""
+            if node.text != nextText { node.text = nextText; touched.insert(id) }
+            let nextEvents = events[id] ?? []
+            if node.events != nextEvents { node.events = nextEvents }
+            let nextChildren = children[id] ?? []
+            if node.children != nextChildren { node.children = nextChildren; touched.insert(id) }
+        }
+        detached = detachedNext
+        lastSeq = batch.seq
+        for (id, command) in commands { dispatch(id, command) }
     }
 
     private func lookup(_ id: NodeId) throws -> Node {

@@ -139,6 +139,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		const ops = pending
 		pending = []
 		send({ v: WIRE_VERSION, seq: ++seq, ops })
+		for (const op of ops) if (op[0] === "command" && commandOps.has(op[1])) sentIn.set(op[1], seq)
 	}
 
 	// Ops outside a flush (a failure's fallback placed between flushes, a command) go on our own
@@ -367,6 +368,14 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 	}
 
 	const waiting = new Map<number, (ok: boolean, result: Json) => void>()
+	/** Each waiting command's op, and the batch that carried it (none while it is still pending). */
+	const commandOps = new Map<number, Op>()
+	const sentIn = new Map<number, number>()
+	const settled = (request: number) => {
+		waiting.delete(request)
+		commandOps.delete(request)
+		sentIn.delete(request)
+	}
 	let nextRequest = 1
 
 	const handle = (message: Inbound) => {
@@ -374,11 +383,57 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 			fire(message[1], message[2], message[3])
 			return
 		}
+		if (message[0] === "resync") {
+			resync(message[1])
+			return
+		}
 		const resolve = waiting.get(message[1])
 		// A reply to a command interrupted meanwhile has no one waiting: dropped.
 		if (resolve === undefined) return
-		waiting.delete(message[1])
+		settled(message[1])
 		resolve(message[2], message[3])
+	}
+
+	// Swift refused a batch: send all of ours as one `reset` batch, from what was last sent (`sent`,
+	// `text`, `events`, the wire parents), so ops not yet sent are in it already. Commands Swift never
+	// got (in a batch after `swiftSeq`, or not sent yet) go again at its end; Swift answers the rest.
+	const resync = (swiftSeq: number) => {
+		freeRemoved()
+		pending = []
+		const ops: Array<Op> = []
+		for (const at of nodes.values()) {
+			if (at === container) continue
+			ops.push(["create", at.id, at.tag])
+			if (at.tag === "#text") ops.push(["text", at.id, at.text])
+			if (at.sent.size > 0) {
+				// SAFETY: `sent` holds `JSON.stringify` output.
+				const props = Object.fromEntries(
+					[...at.sent].map(([name, json]) => [name, JSON.parse(json) as Json]),
+				)
+				ops.push(["props", at.id, props])
+			}
+			if (at.events !== undefined) ops.push(["events", at.id, Object.keys(at.events.handlers).sort()])
+		}
+		for (const at of nodes.values()) {
+			for (const child of at.children) {
+				if (child.wireParent === at) ops.push(["insert", at.id, child.id, null])
+			}
+			if (at.parent?.tag === "#container") ops.push(["detach", at.id])
+		}
+		const resent: Array<number> = []
+		for (const [request, op] of commandOps) {
+			const carried = sentIn.get(request)
+			if (carried !== undefined && carried <= swiftSeq) continue
+			if (op[0] === "command" && nodes.has(op[2])) {
+				ops.push(op)
+				resent.push(request)
+			} else {
+				waiting.get(request)?.(false, "the node is not mounted")
+				settled(request)
+			}
+		}
+		send({ v: WIRE_VERSION, seq: ++seq, ops, reset: true })
+		for (const request of resent) sentIn.set(request, seq)
 	}
 
 	const parse = (json: string): Json => {
@@ -408,6 +463,8 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 				return
 			}
 			const request = nextRequest++
+			const op: Op = ["command", request, at.id, name, args]
+			commandOps.set(request, op)
 			waiting.set(request, (ok, result) =>
 				resume(
 					ok
@@ -420,8 +477,8 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 							),
 				),
 			)
-			push(["command", request, at.id, name, args])
-			return Effect.sync(() => waiting.delete(request))
+			push(op)
+			return Effect.sync(() => settled(request))
 		})
 
 	// A focus or scroll that fails is not the screen's error: it is logged and the command completes.

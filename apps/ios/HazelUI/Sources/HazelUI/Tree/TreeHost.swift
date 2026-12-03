@@ -16,8 +16,25 @@ public final class TreeHost {
     public private(set) var lastOps = 0
     public private(set) var lastBytes = 0
     public private(set) var lastApplyMs = 0.0
-    /// The last batch the tree refused (out of order, unknown node), if any.
+    /// The last batch the tree refused (out of order, unknown node), if any. It stays after the
+    /// tree recovers, for the debug banner; `recovery` says whether it did.
     public private(set) var lastError: String?
+    public private(set) var recovery: Recovery = .none
+    /// The last uncaught JS exception, if any, and how many there were: a repeat of the same message
+    /// is still a new one.
+    public private(set) var lastException: String?
+    public private(set) var exceptions = 0
+    /// How many batches were refused.
+    public private(set) var refusals = 0
+    /// When each recent `resync` was asked (`CACurrentMediaTime`).
+    @ObservationIgnored private var resyncs: [CFTimeInterval] = []
+
+    /// After a refused batch: Swift asked JS for the whole tree (`resync`) and drops every batch until
+    /// the `reset` one comes. A refused `reset`, or a fourth refusal within a minute, is not asked
+    /// again: a bug that refuses every tree would otherwise resend it forever.
+    public enum Recovery: Equatable, Sendable {
+        case none, asked, recovered, failed
+    }
 
     /// After each applied batch, with its trace and when applying began and ended (`CACurrentMediaTime`).
     @ObservationIgnored public var onApplied: ((Batch, BatchTrace, CFTimeInterval, CFTimeInterval) -> Void)?
@@ -29,10 +46,19 @@ public final class TreeHost {
                 MainActor.assumeIsolated { self?.apply(batch, trace) }
             }
         }
+        engine.onException = { [weak self] message in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self?.lastException = message
+                    self?.exceptions += 1
+                }
+            }
+        }
         tree.outbound = { [weak self] message in
             let kind = switch message {
             case let .fire(_, event, _, _): event
             case .reply: "reply"
+            case .resync: "resync"
             }
             self?.send(message, kind: kind)
         }
@@ -76,6 +102,8 @@ public final class TreeHost {
             engine.call("fire", with: [id, event, String(decoding: data ?? Data("{}".utf8), as: UTF8.self)])
         case let .reply(request, _, _):
             JSEngine.log.error("[shell] reply \(request) dropped: the bundle has no __hazel.receive")
+        case .resync:
+            JSEngine.log.error("[shell] resync dropped: the bundle has no __hazel.receive")
         }
     }
 
@@ -94,13 +122,27 @@ public final class TreeHost {
     }
 
     private func apply(_ batch: Batch, _ trace: BatchTrace) {
+        // Batches sent before JS got the `resync` build on the tree Swift gave up on.
+        if recovery == .asked, !batch.reset { return }
         let started = CACurrentMediaTime()
         do {
             try tree.apply(batch)
-            lastError = nil
+            if batch.reset {
+                recovery = .recovered
+                JSEngine.log.log("[tree] recovered at batch \(batch.seq)")
+            }
         } catch {
-            lastError = "\(error)"
+            lastError = "batch \(batch.seq): \(error)"
+            refusals += 1
             JSEngine.log.error("[tree] batch \(batch.seq) refused: \(error, privacy: .public)")
+            resyncs.removeAll { started - $0 > 60 }
+            if batch.reset || recovery == .failed || resyncs.count >= 3 {
+                recovery = .failed
+            } else {
+                resyncs.append(started)
+                recovery = .asked
+                send(.resync(seq: tree.lastSeq), kind: "resync")
+            }
         }
         let done = CACurrentMediaTime()
         batches += 1
