@@ -92,13 +92,15 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
         deliver?(content)
     }
 
-    /// The push as a widget item; the widget draws it the next time WidgetKit asks.
+    /// The push as a widget item; the widget draws it the next time WidgetKit asks. Only a push about
+    /// a notification: a ringing call (`hazel.kind` `call`) has none, and nothing would take it off.
     private static func remember(_ request: UNNotificationRequest, hazel: [String: Any]?) {
         let content = request.content
-        guard let channelId = hazel?["channelId"] as? String else { return }
+        guard let notificationId = hazel?["notificationId"] as? String,
+              let channelId = hazel?["channelId"] as? String else { return }
         let aps = content.userInfo["aps"] as? [String: Any]
         let item = WidgetInbox.Item(
-            id: hazel?["notificationId"] as? String ?? request.identifier,
+            id: notificationId,
             channelId: channelId,
             path: hazel?["path"] as? String,
             title: content.title,
