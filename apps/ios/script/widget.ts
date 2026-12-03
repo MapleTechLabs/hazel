@@ -3,11 +3,14 @@
  * user's notifications were read lately and how many unread ones make a sound (the badge's count, as
  * the API's push counts them). The shell keeps them in the widget's inbox (`Shared/WidgetInbox.swift`):
  * read notifications leave the widget, and the pushes themselves fill it (`NotificationService/`).
- * It names the read ones, not the unread: a cache from before a push came never drops that push.
+ *
+ * It names the read ones, not the unread: a cache from before a push came never drops that push. Once
+ * the user's source has its snapshot from the server, it also names every notification there is, so
+ * the ones a read channel deleted (`user.clearChannelNotifications` deletes, it does not mark) leave.
  */
 import { ClientData } from "@hazel/client-data"
 import type { NotificationId } from "@hazel/schema"
-import { Effect, Stream } from "effect"
+import { Effect, Queue, Stream } from "effect"
 import { appShell } from "./shell"
 
 interface NotificationRow {
@@ -19,8 +22,11 @@ interface NotificationRow {
 /** How far back read notifications are named: the inbox drops items older than this itself. */
 export const READ_WINDOW_MS = 14 * 24 * 3600 * 1000
 
-/** What the widget is told: the ids read within the window, and the unread that are not silent. */
-export const widgetSync = (rows: ReadonlyArray<NotificationRow>, now: number) => {
+/**
+ * What the widget is told: the ids read within the window, the unread that are not silent, and,
+ * when the rows are the server's (`fresh`), every id there is; `null` while they may be a cache's.
+ */
+export const widgetSync = (rows: ReadonlyArray<NotificationRow>, now: number, fresh: boolean) => {
 	const read: Array<string> = []
 	let count = 0
 	for (const row of rows) {
@@ -28,23 +34,42 @@ export const widgetSync = (rows: ReadonlyArray<NotificationRow>, now: number) =>
 			if (row.silent !== true) count++
 		} else if (new Date(row.readAt).getTime() >= now - READ_WINDOW_MS) read.push(row.id)
 	}
-	return { read, count }
+	return { read, count, present: fresh ? rows.map((row) => row.id) : null }
 }
 
-/** Runs while the shell is mounted; each change to the user's notifications is one call. */
+type WidgetSync = ReturnType<typeof widgetSync>
+
+const sameSync = (a: WidgetSync, b: WidgetSync) =>
+	a.count === b.count && a.read.join() === b.read.join() && a.present?.join() === b.present?.join()
+
+/** Runs while the shell is mounted; each change to the notifications, or to their source, is one call. */
 export const syncWidget = Effect.gen(function* () {
 	const widget = appShell().widget
 	if (widget === undefined) return
 	const data = yield* ClientData
-	yield* data
-		.liveQueryStream<NotificationRow, ReturnType<typeof widgetSync>>(
-			(q) => q.from({ notification: data.collections.notificationCollection }),
-			(rows) => widgetSync(rows, Date.now()),
-		)
-		.pipe(
-			Stream.changesWith((a, b) => a.count === b.count && a.read.join() === b.read.join()),
-			Stream.runForEach(({ read, count }) => Effect.sync(() => widget.sync(read, count))),
-		)
+	const fresh = () => {
+		const sources = data.userSources.get()
+		return sources !== undefined && data.syncHub.isSettled(sources)
+	}
+	const rows = data.liveQueryStream<NotificationRow, ReadonlyArray<NotificationRow>>(
+		(q) => q.from({ notification: data.collections.notificationCollection }),
+		(rows) => rows,
+	)
+	// The source settling (its snapshot in) changes `fresh` with no row changing.
+	const statuses = Stream.concat(
+		Stream.succeed(undefined),
+		Stream.callback<void>((queue) =>
+			Effect.acquireRelease(
+				Effect.sync(() => data.syncHub.subscribeStatus(() => Queue.offerUnsafe(queue, undefined))),
+				(unsubscribe) => Effect.sync(unsubscribe),
+			).pipe(Effect.flatMap(() => Effect.never)),
+		),
+	)
+	yield* Stream.zipLatest(rows, statuses).pipe(
+		Stream.map(([rows]) => widgetSync(rows, Date.now(), fresh())),
+		Stream.changesWith(sameSync),
+		Stream.runForEach(({ read, count, present }) => Effect.sync(() => widget.sync(read, count, present))),
+	)
 })
 
 /** No session: nothing of the last account stays on the home screen. */

@@ -16,14 +16,31 @@ describe("widgetSync", () => {
 					{ id: id("d"), readAt: new Date(now - 3600_000).toISOString() },
 				],
 				now,
+				false,
 			),
-		).toEqual({ read: ["c", "d"], count: 1 })
+		).toEqual({ read: ["c", "d"], count: 1, present: null })
 	})
 
 	it("leaves out notifications read before the window", () => {
-		expect(widgetSync([{ id: id("old"), readAt: new Date(now - READ_WINDOW_MS - 1) }], now)).toEqual({
+		expect(
+			widgetSync([{ id: id("old"), readAt: new Date(now - READ_WINDOW_MS - 1) }], now, false),
+		).toEqual({
 			read: [],
 			count: 0,
+			present: null,
 		})
+	})
+
+	it("names every notification once the rows are the server's", () => {
+		expect(
+			widgetSync(
+				[
+					{ id: id("a"), readAt: null },
+					{ id: id("b"), readAt: new Date(now) },
+				],
+				now,
+				true,
+			).present,
+		).toEqual(["a", "b"])
 	})
 })

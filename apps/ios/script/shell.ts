@@ -83,8 +83,11 @@ export interface ShellVoice {
 
 /** The home screen widget's inbox (`WidgetInbox`, `Shared/WidgetInbox.swift`). */
 export interface ShellWidget {
-	/** The notifications read lately (they leave the widget), and how many unread make a sound. */
-	readonly sync: (read: ReadonlyArray<string>, count: number) => void
+	/**
+	 * The notifications read lately (they leave the widget), how many unread make a sound, and every
+	 * notification there is once they are the server's (`null` before): the rest leave too.
+	 */
+	readonly sync: (read: ReadonlyArray<string>, count: number, present: ReadonlyArray<string> | null) => void
 	/** No session: the inbox empties and keeps no pushes until the next sync. */
 	readonly signedOut: () => void
 }

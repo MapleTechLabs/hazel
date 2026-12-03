@@ -150,10 +150,18 @@ struct WidgetInbox: Codable, Equatable {
         count = badge ?? max(count, items.count)
     }
 
-    /// What the signed-in app knows: these notifications were read, and `count` are unread.
-    mutating func sync(read: Set<String>, count: Int) {
+    /// How long a push's item stays though the app does not list it: its row may not have synced yet.
+    static let syncGrace: TimeInterval = 60
+
+    /// What the signed-in app knows: these notifications were read, `count` are unread, and, once its
+    /// rows are the server's, `present` are all there are. An item for a notification that is gone
+    /// (reading a channel deletes its notifications) leaves, unless its push came within a minute.
+    mutating func sync(read: Set<String>, count: Int, present: Set<String>?, now: Date = Date()) {
         signedOut = nil
-        items.removeAll { read.contains($0.id) }
+        items.removeAll { item in
+            read.contains(item.id)
+                || (present.map { !$0.contains(item.id) } == true && now.timeIntervalSince(item.at) > Self.syncGrace)
+        }
         self.count = count
     }
 
