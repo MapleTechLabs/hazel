@@ -73,6 +73,33 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(tree.outline(), "#root#0\n  hz:text#3")
     }
 
+    func testNestedHoldsAcrossAResetReleaseInEitherOrder() throws {
+        for innerFirst in [true, false] {
+            let tree = Tree()
+            try tree.apply(batch(1, [
+                .create(id: 1, tag: "hz:toast"), .create(id: 2, tag: "hz:toast"),
+                .insert(parent: 0, id: 1, before: nil), .insert(parent: 1, id: 2, before: nil),
+            ]))
+            tree.hold(1)
+            tree.hold(2)
+            try tree.apply(batch(9, [], reset: true))
+            XCTAssertTrue(tree.isRetired(1))
+            XCTAssertFalse(tree.isRetired(2), "the inner one is retired with its ancestor's release")
+            if innerFirst {
+                tree.release(2)
+                XCTAssertNotNil(tree.node(2), "still readable inside the held ancestor")
+                tree.release(1)
+                XCTAssertNil(tree.node(2))
+            } else {
+                tree.release(1)
+                XCTAssertNotNil(tree.node(2), "its own hold keeps it")
+                tree.release(2)
+                XCTAssertNil(tree.node(2))
+            }
+            XCTAssertNil(tree.node(1))
+        }
+    }
+
     func testBadResetLeavesTheTreeAsItWas() throws {
         let tree = Tree()
         try tree.apply(batch(1, [.create(id: 1, tag: "hz:stack"), .insert(parent: 0, id: 1, before: nil)]))

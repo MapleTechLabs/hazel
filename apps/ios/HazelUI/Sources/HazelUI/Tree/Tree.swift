@@ -223,9 +223,21 @@ public final class Tree {
                 if let next = nodes[child] { linger(next) }
             }
         }
-        for (id, node) in nodes where kept[id] !== node && holds[id] != nil {
+        // Only the outermost: a held node inside another is retired when that one's release frees it,
+        // as `free` does after a `remove`.
+        let held = Set(nodes.keys.filter { kept[$0] !== nodes[$0] && holds[$0] != nil })
+        func insideHeld(_ node: Node) -> Bool {
+            var at = node.parent
+            while let id = at, let parent = nodes[id] {
+                if held.contains(id) { return true }
+                at = parent.parent
+            }
+            return false
+        }
+        let outermost = held.compactMap { nodes[$0] }.filter { !insideHeld($0) }
+        for node in outermost {
             node.parent = nil
-            retired.insert(id)
+            retired.insert(node.id)
             linger(node)
         }
         for (id, node) in nodes where kept[id] !== node && !lingering.contains(id) {
