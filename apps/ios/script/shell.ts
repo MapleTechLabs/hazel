@@ -81,6 +81,23 @@ export interface ShellVoice {
 	readonly cue: (name: string, volume: number) => void
 }
 
+/** The home screen widget's inbox (`WidgetInbox`, `Shared/WidgetInbox.swift`). */
+export interface ShellWidget {
+	/**
+	 * The notifications read lately (they leave the widget), how many unread make a sound, and every
+	 * notification there is once they are the server's (`null` before): the rest leave too. `takenAt`
+	 * (epoch ms) is when those rows were read.
+	 */
+	readonly sync: (
+		read: ReadonlyArray<string>,
+		count: number,
+		present: ReadonlyArray<string> | null,
+		takenAt: number,
+	) => void
+	/** No session: the inbox empties and keeps no pushes until the next sync. */
+	readonly signedOut: () => void
+}
+
 export interface AppShell {
 	readonly server: ShellServer
 	/** Keeps another install's discovery JSON, or Hazel's (`null`); the shell then starts over on it. */
@@ -99,6 +116,8 @@ export interface AppShell {
 	readonly voice?: ShellVoice
 	/** The app's theme (absent on a host that draws only the default, the effect-ui gallery). */
 	readonly theme?: ShellTheme
+	/** The home screen widget (absent on a host without one, the effect-ui gallery). */
+	readonly widget?: ShellWidget
 }
 
 declare const __native: { readonly shell?: AppShell } | undefined

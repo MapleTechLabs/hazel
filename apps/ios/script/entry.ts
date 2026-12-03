@@ -33,6 +33,7 @@ import { forgetLastSession, type LastSession, readLastSession, saveLastSession }
 import { mark } from "./marks"
 import { makePhoneHost, navigation, onboardingHostLayer } from "./phone-host"
 import { pushSignOut, registerSignedIn } from "./push"
+import { clearWidget, syncWidget } from "./widget"
 import { appShell, serverLabel } from "./shell"
 import { hostCancel, hostJoin } from "./voice"
 
@@ -200,6 +201,7 @@ const root = (signOut: Effect.Effect<void>) =>
 		const host = yield* makePhoneHost(start, signOut)
 		// The unread channels sync in the background, so opening one finds its messages in.
 		yield* Effect.forkScoped(host.prefetch)
+		yield* Effect.forkScoped(syncWidget)
 		if (Option.isSome(remembered)) yield* Effect.forkScoped(confirmUser(start, host.setUser, signOut))
 		yield* Renderer.mount(
 			PhoneShell,
@@ -303,6 +305,7 @@ const program = Effect.gen(function* () {
 	if (!controls.hasCredential()) {
 		// A new session may be another user's: never start it from the last one's record.
 		yield* forgetLastSession
+		yield* clearWidget
 		yield* signIn
 	}
 	const signOut = once(

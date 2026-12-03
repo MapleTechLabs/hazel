@@ -216,6 +216,8 @@ final class PushCenter: NSObject {
     /// waits for it before it ends the session. An unregister that fails turns the device's APNs
     /// registration off (`forget(unregistered:)`), so the account's pushes stop all the same.
     func signOut() async {
+        // Another account's messages never stay on the home screen.
+        WidgetInbox.signOut()
         let strays = sentUnconfirmed.union(PushTokens.all)
         sentUnconfirmed = []
         switch registration {
@@ -426,11 +428,17 @@ final class PushCenter: NSObject {
     /// shown now: each push set it, and so did the app and any earlier action here, so a 0 stays 0.
     private static func clearDelivered(_ push: PushRef) async {
         let center = UNUserNotificationCenter.current()
-        let delivered = await center.deliveredNotifications()
+        let deliveredNotifications = await center.deliveredNotifications()
             .filter { $0.request.content.threadIdentifier == push.channelId }
-            .map(\.request.identifier)
+        let delivered = deliveredNotifications.map(\.request.identifier)
         let read = Set(delivered + [push.requestId])
         center.removeDeliveredNotifications(withIdentifiers: Array(read))
+        // The widget counts notifications, not alerts: a local one (a failed reply) is not one.
+        let notifications = Set(deliveredNotifications.compactMap {
+            ($0.request.content.userInfo["hazel"] as? [String: Any])?["notificationId"] as? String
+        } + [push.notificationId].compactMap { $0 })
+        let channelId = push.channelId
+        WidgetInbox.write { $0.read(channelId: channelId, notifications: notifications) }
         // Deprecated, but iOS has no other way to read the badge shown (only to set it).
         let shown = UIApplication.shared.applicationIconBadgeNumber
         guard shown > 0 else { return }
@@ -484,6 +492,8 @@ extension PushCenter: UNUserNotificationCenterDelegate {
 struct PushRef: Sendable {
     let requestId: String
     let channelId: String
+    /// The notification the push is about; a local alert (a failed reply) has none.
+    let notificationId: String?
     let path: String?
     let messageId: String?
     let organizationId: String?
@@ -495,6 +505,7 @@ struct PushRef: Sendable {
         }
         requestId = notification.request.identifier
         self.channelId = channelId
+        notificationId = hazel["notificationId"] as? String
         path = hazel["path"] as? String
         messageId = hazel["messageId"] as? String
         organizationId = hazel["organizationId"] as? String

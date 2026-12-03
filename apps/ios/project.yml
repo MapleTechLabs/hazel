@@ -14,6 +14,12 @@ packages:
 settings:
     base:
         SWIFT_VERSION: "6.0"
+        # The app's bundle ID; its extensions' are under it (`release.sh` sets `hazel.app`). They
+        # share the App Group's container: the widget's inbox (`Shared/WidgetInbox.swift`).
+        HAZEL_BUNDLE_ID: sh.hazel.native
+        HAZEL_APP_GROUP: group.$(HAZEL_BUNDLE_ID)
+        # Set by `release.sh` when the extension's profile grants Communication Notifications.
+        HAZEL_COMMUNICATION_NOTIFICATIONS: "NO"
         DEVELOPMENT_TEAM: ""
         CODE_SIGN_STYLE: Automatic
 targets:
@@ -23,6 +29,8 @@ targets:
         dependencies:
             - package: HazelUI
             - package: LiveKit
+            - target: NotificationService
+            - target: Widgets
         sources:
             - path: Hazel
             - path: Shared
@@ -39,6 +47,11 @@ targets:
             - path: build/fonts
               type: folder
               buildPhase: resources
+        entitlements:
+            path: Hazel/Hazel.entitlements
+            properties:
+                com.apple.security.application-groups:
+                    - $(HAZEL_APP_GROUP)
         info:
             path: Hazel/Info.plist
             properties:
@@ -47,6 +60,7 @@ targets:
                 CFBundleVersion: $(CURRENT_PROJECT_VERSION)
                 ITSAppUsesNonExemptEncryption: false
                 HazelApiUrl: $(HAZEL_API_URL)
+                HazelAppGroup: $(HAZEL_APP_GROUP)
                 # Deep links: `hazelchat:///<org>/chat/<channel>` opens that page (`AppLinks`).
                 CFBundleURLTypes:
                     - CFBundleURLName: sh.hazel.native.links
@@ -68,6 +82,8 @@ targets:
                 # A call in the phone's Recents, tapped: joined again (`CallCenter`, `HazelApp`).
                 NSUserActivityTypes:
                     - INStartCallIntent
+                    # A push from a person shows as a message from them (`NotificationService/`).
+                    - INSendMessageIntent
                 CADisableMinimumFrameDurationOnPhone: true
                 UIApplicationSceneManifest:
                     UIApplicationSupportsMultipleScenes: false
@@ -75,11 +91,69 @@ targets:
                     - UIInterfaceOrientationPortrait
         settings:
             base:
-                PRODUCT_BUNDLE_IDENTIFIER: sh.hazel.native
+                PRODUCT_BUNDLE_IDENTIFIER: $(HAZEL_BUNDLE_ID)
                 HAZEL_API_URL: "https://api.hazel.sh"
                 MARKETING_VERSION: "0.1.0"
                 CURRENT_PROJECT_VERSION: "1"
                 ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+                TARGETED_DEVICE_FAMILY: "1"
+                GENERATE_INFOPLIST_FILE: YES
+    # Pushes from people shown as messages from them, and each push kept for the widget.
+    NotificationService:
+        type: app-extension
+        platform: iOS
+        sources:
+            - path: NotificationService
+            - path: Shared/WidgetInbox.swift
+        entitlements:
+            path: NotificationService/NotificationService.entitlements
+            properties:
+                com.apple.security.application-groups:
+                    - $(HAZEL_APP_GROUP)
+        info:
+            path: NotificationService/Info.plist
+            properties:
+                CFBundleDisplayName: Hazel
+                CFBundleShortVersionString: $(MARKETING_VERSION)
+                CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+                HazelAppGroup: $(HAZEL_APP_GROUP)
+                HazelCommunicationNotifications: $(HAZEL_COMMUNICATION_NOTIFICATIONS)
+                NSExtension:
+                    NSExtensionPointIdentifier: com.apple.usernotifications.service
+                    NSExtensionPrincipalClass: NotificationService
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: $(HAZEL_BUNDLE_ID).NotificationService
+                MARKETING_VERSION: "0.1.0"
+                CURRENT_PROJECT_VERSION: "1"
+                TARGETED_DEVICE_FAMILY: "1"
+                GENERATE_INFOPLIST_FILE: YES
+    # The home screen and lock screen widget (`Widgets/`): unread messages, no JavaScript.
+    Widgets:
+        type: app-extension
+        platform: iOS
+        sources:
+            - path: Widgets
+            - path: Shared/WidgetInbox.swift
+        entitlements:
+            path: Widgets/Widgets.entitlements
+            properties:
+                com.apple.security.application-groups:
+                    - $(HAZEL_APP_GROUP)
+        info:
+            path: Widgets/Info.plist
+            properties:
+                CFBundleDisplayName: Hazel
+                CFBundleShortVersionString: $(MARKETING_VERSION)
+                CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+                HazelAppGroup: $(HAZEL_APP_GROUP)
+                NSExtension:
+                    NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: $(HAZEL_BUNDLE_ID).Widgets
+                MARKETING_VERSION: "0.1.0"
+                CURRENT_PROJECT_VERSION: "1"
                 TARGETED_DEVICE_FAMILY: "1"
                 GENERATE_INFOPLIST_FILE: YES
     # Effect UI on a native host (spike, `effect-ui/`): the script in JavaScriptCore, SwiftUI draws.

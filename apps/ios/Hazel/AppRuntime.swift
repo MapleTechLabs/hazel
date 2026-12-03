@@ -227,6 +227,7 @@ struct ShellCommands: Sendable {
         object.setObject(ThemeSettings.object(in: context), forKeyedSubscript: "theme" as NSString)
         object.setObject(ShareFile.object(in: context), forKeyedSubscript: "shareFile" as NSString)
         object.setObject(Self.sounds(in: context, onScript: onScript), forKeyedSubscript: "sounds" as NSString)
+        object.setObject(Self.widget(in: context), forKeyedSubscript: "widget" as NSString)
         object.setObject(
             VoiceBridge.object(in: context, owner: voice, onScript: onScript),
             forKeyedSubscript: "voice" as NSString
@@ -256,6 +257,21 @@ struct ShellCommands: Sendable {
         object.setObject(setSettings, forKeyedSubscript: "setSettings" as NSString)
         object.setObject(testSound, forKeyedSubscript: "testSound" as NSString)
         object.setObject(testNotification, forKeyedSubscript: "testNotification" as NSString)
+        return object
+    }
+
+    /// `__native.shell.widget` (`script/widget.ts`): which notifications were read lately and how many
+    /// are unread, and a start with no session, for the home screen widget's inbox (`WidgetInbox`).
+    private static func widget(in context: JSContext) -> JSValue {
+        let sync: @convention(block) ([String], Int, JSValue, Double) -> Void = { read, count, present, takenAt in
+            let read = Set(read)
+            let present = present.isArray ? (present.toArray() as? [String]).map(Set.init) : nil
+            WidgetInbox.sync(read: read, count: count, present: present, takenAt: Date(timeIntervalSince1970: takenAt / 1000))
+        }
+        let signedOut: @convention(block) () -> Void = { WidgetInbox.signOut() }
+        let object = JSValue(newObjectIn: context)!
+        object.setObject(sync, forKeyedSubscript: "sync" as NSString)
+        object.setObject(signedOut, forKeyedSubscript: "signedOut" as NSString)
         return object
     }
 
