@@ -17,7 +17,8 @@ import UIKit
 @preconcurrency import UserNotifications
 
 @objc(NotificationService)
-final class NotificationService: UNNotificationServiceExtension {
+/// Its state is behind `lock`, and the system calls it from its own queues.
+final class NotificationService: UNNotificationServiceExtension, @unchecked Sendable {
     /// One delivery per push: the download's answer or the system's deadline, whichever comes first.
     private let lock = NSLock()
     private var deliver: ((UNNotificationContent) -> Void)?
@@ -128,7 +129,7 @@ final class NotificationService: UNNotificationServiceExtension {
         _ content: UNNotificationContent,
         from: Sender,
         png: Data?,
-        then: @escaping (UNNotificationContent) -> Void
+        then: @escaping @Sendable (UNNotificationContent) -> Void
     ) {
         guard communication else { return then(attached(content, png: png)) }
         message(content, from: from, png: png) { result in
@@ -169,7 +170,7 @@ final class NotificationService: UNNotificationServiceExtension {
         _ content: UNNotificationContent,
         from: Sender,
         png: Data?,
-        then: @escaping (Result<UNNotificationContent, Error>) -> Void
+        then: @escaping @Sendable (Result<UNNotificationContent, Error>) -> Void
     ) {
         let image = png.map { INImage(imageData: $0) }
         let sender = person(id: from.id, name: from.name, image: image, isMe: false)
