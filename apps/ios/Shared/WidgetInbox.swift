@@ -76,15 +76,34 @@ struct WidgetInbox: Codable, Equatable {
         return (try? decoder.decode(WidgetInbox.self, from: data)) ?? .empty
     }
 
-    /// The app's write: on `queue`, after any before it.
+    /// The app's write: on `queue`, after any before it. It waits for the lock as long as it takes: a
+    /// writer that dies holding it lets go with its process.
     static func write(_ change: @escaping @Sendable (inout WidgetInbox) -> Void) {
-        queue.async { update(change) }
+        queue.async { update(waiting: true, change) }
+    }
+
+    /// How many syncs were asked, so a delayed one knows a newer one came. Touched on `queue` only.
+    nonisolated(unsafe) private static var syncs = 0
+
+    /// The signed-in app's sync (`sync(read:count:present:)`), on `queue`. When it kept a push only for
+    /// its grace, it runs again once the grace has passed, unless a newer one came meanwhile.
+    static func sync(read: Set<String>, count: Int, present: Set<String>?) {
+        queue.async {
+            syncs += 1
+            let this = syncs
+            update(waiting: true) { $0.sync(read: read, count: count, present: present) }
+            guard present != nil else { return }
+            queue.asyncAfter(deadline: .now() + syncGrace + 1) {
+                guard syncs == this else { return }
+                update(waiting: true) { $0.sync(read: read, count: count, present: present) }
+            }
+        }
     }
 
     /// Reads, changes and writes the inbox under a file lock (the app and the service run apart), then
-    /// asks for a redraw when it changed. The lock is waited for at most two seconds: a writer that
-    /// never lets go must not hold up a push (the service has 30 seconds in all).
-    static func update(_ change: (inout WidgetInbox) -> Void) {
+    /// asks for a redraw when it changed. Never without the lock: the service waits two seconds at
+    /// most (it has 30 in all), then leaves the inbox as it is.
+    static func update(waiting: Bool = false, _ change: (inout WidgetInbox) -> Void) {
         guard let file else {
             log.error("[widget] no App Group container: the inbox is not kept")
             return
@@ -92,18 +111,25 @@ struct WidgetInbox: Codable, Equatable {
         let changed: Bool = {
             let lock = file.deletingLastPathComponent().appendingPathComponent("widget-inbox.lock")
             let descriptor = open(lock.path, O_CREAT | O_RDWR, 0o644)
+            guard descriptor >= 0 else {
+                log.error("[widget] the inbox's lock does not open: not written")
+                return false
+            }
+            defer { close(descriptor) }
             var locked = false
-            if descriptor >= 0 {
+            if waiting {
+                locked = flock(descriptor, LOCK_EX) == 0
+            } else {
                 for _ in 0 ..< 40 {
                     if flock(descriptor, LOCK_EX | LOCK_NB) == 0 { locked = true; break }
                     usleep(50_000)
                 }
             }
-            defer {
-                if locked { flock(descriptor, LOCK_UN) }
-                if descriptor >= 0 { close(descriptor) }
+            guard locked else {
+                log.error("[widget] the inbox is locked: not written")
+                return false
             }
-            if !locked { log.error("[widget] the inbox is locked: written without the lock") }
+            defer { flock(descriptor, LOCK_UN) }
             let before = read()
             var next = before
             change(&next)
@@ -156,13 +182,14 @@ struct WidgetInbox: Codable, Equatable {
     /// What the signed-in app knows: these notifications were read, `count` are unread, and, once its
     /// rows are the server's, `present` are all there are. An item for a notification that is gone
     /// (reading a channel deletes its notifications) leaves, unless its push came within a minute.
+    /// The count is the app's only then: a cache's count would undo a newer push's badge.
     mutating func sync(read: Set<String>, count: Int, present: Set<String>?, now: Date = Date()) {
         signedOut = nil
         items.removeAll { item in
             read.contains(item.id)
                 || (present.map { !$0.contains(item.id) } == true && now.timeIntervalSince(item.at) > Self.syncGrace)
         }
-        self.count = count
+        if present != nil { self.count = count }
     }
 
     /// A channel was read (from a push's action): its items leave, and the count drops by as many

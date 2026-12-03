@@ -92,6 +92,7 @@ struct UnreadView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .widgetURL(inbox.items.first.map(link))
     }
 
     // Home screen
@@ -175,7 +176,8 @@ struct ItemRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Avatar(item: item).frame(width: 28, height: 28)
+            // Who wrote it is as private as what they wrote.
+            Avatar(item: item).frame(width: 28, height: 28).privacySensitive()
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(item.title).font(.footnote.weight(.semibold)).lineLimit(1)

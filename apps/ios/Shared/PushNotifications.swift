@@ -428,12 +428,16 @@ final class PushCenter: NSObject {
     /// shown now: each push set it, and so did the app and any earlier action here, so a 0 stays 0.
     private static func clearDelivered(_ push: PushRef) async {
         let center = UNUserNotificationCenter.current()
-        let delivered = await center.deliveredNotifications()
+        let deliveredNotifications = await center.deliveredNotifications()
             .filter { $0.request.content.threadIdentifier == push.channelId }
-            .map(\.request.identifier)
+        let delivered = deliveredNotifications.map(\.request.identifier)
         let read = Set(delivered + [push.requestId])
         center.removeDeliveredNotifications(withIdentifiers: Array(read))
-        let channelId = push.channelId, count = read.count
+        // The widget counts notifications, not alerts: a local one (a failed reply) is not one.
+        let notifications = Set(deliveredNotifications.compactMap {
+            ($0.request.content.userInfo["hazel"] as? [String: Any])?["notificationId"] as? String
+        } + [push.notificationId].compactMap { $0 })
+        let channelId = push.channelId, count = notifications.count
         WidgetInbox.write { $0.read(channelId: channelId, notifications: count) }
         // Deprecated, but iOS has no other way to read the badge shown (only to set it).
         let shown = UIApplication.shared.applicationIconBadgeNumber
@@ -488,6 +492,8 @@ extension PushCenter: UNUserNotificationCenterDelegate {
 struct PushRef: Sendable {
     let requestId: String
     let channelId: String
+    /// The notification the push is about; a local alert (a failed reply) has none.
+    let notificationId: String?
     let path: String?
     let messageId: String?
     let organizationId: String?
@@ -499,6 +505,7 @@ struct PushRef: Sendable {
         }
         requestId = notification.request.identifier
         self.channelId = channelId
+        notificationId = hazel["notificationId"] as? String
         path = hazel["path"] as? String
         messageId = hazel["messageId"] as? String
         organizationId = hazel["organizationId"] as? String

@@ -266,7 +266,7 @@ struct ShellCommands: Sendable {
         let sync: @convention(block) ([String], Int, JSValue) -> Void = { read, count, present in
             let read = Set(read)
             let present = present.isArray ? (present.toArray() as? [String]).map(Set.init) : nil
-            WidgetInbox.write { $0.sync(read: read, count: count, present: present) }
+            WidgetInbox.sync(read: read, count: count, present: present)
         }
         let signedOut: @convention(block) () -> Void = { WidgetInbox.signOut() }
         let object = JSValue(newObjectIn: context)!
