@@ -1,13 +1,15 @@
 // Effect UI is a public preview: every API is experimental by design here.
 // @effect-diagnostics experimentalApiUsage:off
 import { Renderer } from "@effect/ui"
-import { Effect } from "effect"
+import { Effect, Fiber } from "effect"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { ChannelList } from "../demo/ChannelList.ts"
 import { Rows, RowsMessage } from "../demo/Rows.ts"
+import { Hazel } from "../vocabulary/index.ts"
 import { makeNativeHost } from "./host.ts"
+import { Tree } from "./tree.ts"
 import { type Batch, WIRE_VERSION } from "./wire.ts"
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
@@ -65,6 +67,51 @@ describe("native host wire", () => {
 		// A keyed reorder moves existing nodes: inserts only, no create or remove.
 		expect(new Set(reorder[0]?.ops.map((op) => op[0]))).toEqual(new Set(["insert"]))
 		expect(removal[0]?.ops.map((op) => op[0])).toEqual(["remove"])
+	})
+
+	it("answers resync with a reset batch that rebuilds the same tree", async () => {
+		const sent: Array<Batch> = []
+		const swift = new Tree()
+		const { before, reset, measured } = await Effect.gen(function* () {
+			const native = makeNativeHost((batch) => sent.push(batch))
+			const root = yield* Renderer.mount(Rows, {}, native.container).pipe(Effect.provide(native.layer))
+			yield* Effect.promise(settle)
+			root.send(RowsMessage.PressedRow({ id: "b" }))
+			yield* Effect.promise(settle)
+			root.send(RowsMessage.Reversed())
+			yield* Effect.promise(settle)
+			for (const batch of sent.splice(0)) swift.apply(batch)
+			const before = swift.outline()
+			// A command in a batch Swift refused goes again in the reset, and its reply resolves it.
+			const target = [...native.nodes.values()].find(
+				(node) => node.tag !== "#root" && node.tag !== "#text",
+			)
+			const measure = Effect.gen(function* () {
+				const host = yield* Hazel.Host
+				return yield* host.measure(target!)
+			})
+			const pending = yield* Effect.forkChild(measure.pipe(Effect.provide(native.layer)))
+			yield* Effect.promise(settle)
+			const refused = sent.splice(0)
+			expect(refused.flatMap((batch) => batch.ops).map((op) => op[0])).toEqual(["command"])
+			native.receive(JSON.stringify(["resync", swift.lastSeq]))
+			const reset = sent.splice(0)
+			const command = reset[0]?.ops.find((op) => op[0] === "command")
+			native.receive(JSON.stringify(["reply", command?.[1], true, { x: 1, y: 2, width: 3, height: 4 }]))
+			const measured = yield* Fiber.join(pending)
+			return { before, reset, measured }
+		}).pipe(Effect.scoped, Effect.runPromise)
+
+		expect(reset).toHaveLength(1)
+		const [batch] = reset
+		expect(batch?.reset).toBe(true)
+		expect(batch?.seq).toBe(swift.lastSeq + 2)
+		const fresh = new Tree()
+		fresh.apply(batch!)
+		expect(fresh.outline()).toEqual(before)
+		swift.apply(batch!)
+		expect(swift.outline()).toEqual(before)
+		expect(measured).toEqual({ x: 1, y: 2, width: 3, height: 4 })
 	})
 
 	it("dedupes props by value and sends JSON for array and object props", async () => {

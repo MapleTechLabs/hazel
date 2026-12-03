@@ -15,7 +15,7 @@ interface Node {
 }
 
 export class Tree {
-	private readonly nodes = new Map<number, Node>([[0, this.make(0, "#root")]])
+	private nodes = new Map<number, Node>([[0, this.make(0, "#root")]])
 	readonly detached = new Set<number>()
 	lastSeq = 0
 
@@ -32,7 +32,10 @@ export class Tree {
 	}
 
 	apply(batch: Batch): void {
-		if (batch.seq !== this.lastSeq + 1)
+		if (batch.reset === true) {
+			this.nodes = new Map([[0, this.make(0, "#root")]])
+			this.detached.clear()
+		} else if (batch.seq !== this.lastSeq + 1)
 			throw new WireError(`out of order: expected ${this.lastSeq + 1}, got ${batch.seq}`)
 		for (const op of batch.ops) this.applyOp(op)
 		this.lastSeq = batch.seq

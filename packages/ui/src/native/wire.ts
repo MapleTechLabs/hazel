@@ -34,20 +34,26 @@ export type Op =
 
 export const opNames = ["create", "props", "text", "insert", "remove", "events", "detach", "command"] as const
 
-/** One flush. `seq` is exactly the previous plus one; Swift rejects a gap and an unknown `v`. */
+/**
+ * One flush. `seq` is exactly the previous plus one; Swift rejects a gap and an unknown `v`. A `reset`
+ * batch, the answer to `resync`, is the whole tree: Swift drops its own and takes it at any `seq`.
+ */
 export interface Batch {
 	readonly v: typeof WIRE_VERSION
 	readonly seq: number
 	readonly ops: ReadonlyArray<Op>
+	readonly reset?: true
 }
 
 /**
  * Swift to JS: an event on a node (with the last `seq` Swift applied, so JS can tell an event raised
- * on a tree it has since changed), or a command's one reply (`ok` false carries an error message).
+ * on a tree it has since changed), a command's one reply (`ok` false carries an error message), or
+ * `resync`: Swift refused a batch (its tree is no longer JS's) and waits for a `reset` batch.
  */
 export type Inbound =
 	| readonly ["fire", id: number, event: string, payload: Json, seq: number]
 	| readonly ["reply", request: number, ok: boolean, result: Json]
+	| readonly ["resync", seq: number]
 
 export class WireError extends Error {
 	override readonly name = "WireError"
@@ -116,7 +122,10 @@ export const decodeBatch = (raw: unknown): Batch => {
 	if (raw.v !== WIRE_VERSION) throw new WireError(`unsupported version ${raw.v}`)
 	if (!isInt(raw.seq)) throw new WireError("missing seq")
 	if (!Array.isArray(raw.ops)) throw new WireError("missing ops")
-	return { v: WIRE_VERSION, seq: raw.seq, ops: raw.ops.map(decodeOp) }
+	const ops = raw.ops.map(decodeOp)
+	return raw.reset === true
+		? { v: WIRE_VERSION, seq: raw.seq, ops, reset: true }
+		: { v: WIRE_VERSION, seq: raw.seq, ops }
 }
 
 export const decodeInbound = (raw: unknown): Inbound => {
@@ -137,6 +146,7 @@ export const decodeInbound = (raw: unknown): Inbound => {
 			field(message, 2, (v): v is boolean => typeof v === "boolean"),
 			(message[3] ?? null) as Json,
 		]
+	if (message[0] === "resync") return ["resync", field(message, 1, isInt)]
 	throw new WireError(`unknown inbound ${String(message[0])}`)
 }
 
@@ -184,7 +194,13 @@ export const describeOp = (op: Op): string => {
 	}
 }
 
-export const describeInbound = (message: Inbound): string =>
-	message[0] === "fire"
-		? `fire ${message[1]} ${message[2]} ${describe(message[3])} ${message[4]}`
-		: `reply ${message[1]} ${message[2]} ${describe(message[3])}`
+export const describeInbound = (message: Inbound): string => {
+	switch (message[0]) {
+		case "fire":
+			return `fire ${message[1]} ${message[2]} ${describe(message[3])} ${message[4]}`
+		case "reply":
+			return `reply ${message[1]} ${message[2]} ${describe(message[3])}`
+		case "resync":
+			return `resync ${message[1]}`
+	}
+}

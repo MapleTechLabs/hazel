@@ -372,7 +372,15 @@ deletes that key. `remove` frees the whole subtree; `insert` of an existing or d
 | `command` | request id, node id, name (`focus`, `blur`, `scrollTo`, `measure`, `select`), args |
 
 Swift sends back `["fire", id, event, payload, seq]` and `["reply", requestId, ok, result]`, one JSON
-array each, to `__hazel.receive(json)`. Commands reach the
+array each, to `__hazel.receive(json)`.
+
+**Recovery.** A batch Swift refuses (a gap, an unknown node) would leave every later one out of order. So
+Swift sends `["resync", lastSeq]` once and drops batches until JS answers with a reset batch
+(`"reset": true`): the whole tree as creates, props, text, events, inserts and detaches, plus any command
+in a batch after `lastSeq`. Swift takes it at any `seq`, keeps each node that stays with the same tag (the
+same `Node`, so its view, handlers and scroll stay), takes its fields from the batch, and frees the rest.
+A refused reset, or a fourth refusal within a minute, is not asked again. Debug builds show what happened
+in a banner (`TreeDiagnostics`). Commands reach the
 host through `Renderer.Refs` and the vocabulary's `Host` service, as `OpenTui` does; the spike stubbed
 them; `Hazel.Host`'s commands return Effects that resolve on the reply. The protocol is versioned
 (`WIRE_VERSION`), and Swift refuses an unknown version. `src/native/wire.ts` is the single source;

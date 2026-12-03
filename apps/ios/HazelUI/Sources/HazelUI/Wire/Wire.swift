@@ -45,22 +45,28 @@ public enum Op: Sendable, Hashable {
     case command(request: Int, id: NodeId, name: CommandName, args: JSONValue)
 }
 
-/// One flush from the JS host: `{"v": 2, "seq": n, "ops": [[name, ...fields], ...]}`.
+/// One flush from the JS host: `{"v": 2, "seq": n, "ops": [[name, ...fields], ...]}`. A `reset`
+/// batch (`"reset": true`, the answer to `resync`) is the whole tree: it replaces Swift's, whatever
+/// its `seq`.
 public struct Batch: Sendable, Hashable {
     public let seq: Int
     public let ops: [Op]
+    public let reset: Bool
 
-    public init(seq: Int, ops: [Op]) {
+    public init(seq: Int, ops: [Op], reset: Bool = false) {
         self.seq = seq
         self.ops = ops
+        self.reset = reset
     }
 }
 
 /// Swift to JS, one JSON array per message to `__hazel.receive(json)`: an event on a node with the
-/// last batch applied, or a command's one reply (`ok` false carries an error message).
+/// last batch applied, or a command's one reply (`ok` false carries an error message), or `resync`:
+/// Swift refused a batch and asks for the whole tree again (a `reset` batch).
 public enum Inbound: Sendable, Hashable {
     case fire(id: NodeId, event: String, payload: JSONValue, seq: Int)
     case reply(request: Int, ok: Bool, result: JSONValue)
+    case resync(seq: Int)
 }
 
 public enum WireError: Error, Equatable {
@@ -86,7 +92,8 @@ public enum WireDecoder {
         var ops: [Op] = []
         ops.reserveCapacity(rawOps.count)
         for raw in rawOps { ops.append(try decodeOp(raw)) }
-        return Batch(seq: seq, ops: ops)
+        let reset = (object["reset"] as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() && $0.boolValue } ?? false
+        return Batch(seq: seq, ops: ops, reset: reset)
     }
 
     public static func decodeInbound(_ data: Data) throws -> Inbound {
@@ -107,6 +114,8 @@ public enum WireDecoder {
                 throw WireError.malformed("reply: field 2")
             }
             return .reply(request: try int(1), ok: ok.boolValue, result: json(3, .null))
+        case "resync":
+            return .resync(seq: try int(1))
         default:
             throw WireError.malformed("unknown inbound \(kind)")
         }
@@ -179,6 +188,7 @@ public enum WireEncoder {
         let fields: [Any] = switch message {
         case let .fire(id, event, payload, seq): ["fire", id, event, any(payload), seq]
         case let .reply(request, ok, result): ["reply", request, ok, any(result)]
+        case let .resync(seq): ["resync", seq]
         }
         return (try? JSONSerialization.data(withJSONObject: fields, options: [.fragmentsAllowed])) ?? Data("[]".utf8)
     }
@@ -226,6 +236,7 @@ public enum WireText {
         switch message {
         case let .fire(id, event, payload, seq): "fire \(id) \(event) \(describe(payload)) \(seq)"
         case let .reply(request, ok, result): "reply \(request) \(ok) \(describe(result))"
+        case let .resync(seq): "resync \(seq)"
         }
     }
 }

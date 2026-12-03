@@ -118,6 +118,7 @@ struct AppRoot: View {
             HazelTheme.Recipes.screen.style(sizeClass: .compact).background?.color.ignoresSafeArea()
             TreeView(tree: model.runtime.tree)
         }
+        .overlay(alignment: .top) { TreeDiagnostics(host: model.runtime.host) }
         // A link to one of the app's own pages opens in the app; any other URL with the system.
         .environment(\.openURL, OpenURLAction { url in
             guard let path = AppLinks.path(of: url) else { return .systemAction }
