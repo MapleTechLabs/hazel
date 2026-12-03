@@ -91,14 +91,15 @@ struct WidgetInbox: Codable, Equatable {
         queue.async {
             syncs += 1
             let this = syncs
-            update(waiting: true) { $0.sync(read: read, count: count, present: present) }
-            guard present != nil else { return }
+            let taken = Date()
+            update(waiting: true) { $0.sync(read: read, count: count, present: present, now: taken) }
+            guard let present else { return }
             queue.asyncAfter(deadline: .now() + syncGrace + 1) {
                 // Not after a newer sync or a sign-out (which counts as one), nor on a signed-out inbox.
                 guard syncs == this else { return }
                 update(waiting: true) { inbox in
                     guard inbox.signedOut != true else { return }
-                    inbox.sync(read: read, count: count, present: present)
+                    inbox.pruneGone(present: present, takenAt: taken)
                 }
             }
         }
@@ -196,6 +197,13 @@ struct WidgetInbox: Codable, Equatable {
                 || (present.map { !$0.contains(item.id) } == true && now.timeIntervalSince(item.at) > Self.syncGrace)
         }
         if present != nil { self.count = count }
+    }
+
+    /// The grace check after a sync: items the snapshot taken at `takenAt` did not name, and that were
+    /// already there then, leave. A push since is the snapshot's news, not its absence; the count is
+    /// the newest writer's and stays.
+    mutating func pruneGone(present: Set<String>, takenAt: Date) {
+        items.removeAll { $0.at <= takenAt && !present.contains($0.id) }
     }
 
     /// A channel was read (from a push's action): its items leave, and the count drops by as many
