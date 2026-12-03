@@ -263,10 +263,10 @@ struct ShellCommands: Sendable {
     /// `__native.shell.widget` (`script/widget.ts`): which notifications were read lately and how many
     /// are unread, and a start with no session, for the home screen widget's inbox (`WidgetInbox`).
     private static func widget(in context: JSContext) -> JSValue {
-        let sync: @convention(block) ([String], Int, JSValue) -> Void = { read, count, present in
+        let sync: @convention(block) ([String], Int, JSValue, Double) -> Void = { read, count, present, takenAt in
             let read = Set(read)
             let present = present.isArray ? (present.toArray() as? [String]).map(Set.init) : nil
-            WidgetInbox.sync(read: read, count: count, present: present)
+            WidgetInbox.sync(read: read, count: count, present: present, takenAt: Date(timeIntervalSince1970: takenAt / 1000))
         }
         let signedOut: @convention(block) () -> Void = { WidgetInbox.signOut() }
         let object = JSValue(newObjectIn: context)!

@@ -87,12 +87,13 @@ struct WidgetInbox: Codable, Equatable {
 
     /// The signed-in app's sync (`sync(read:count:present:)`), on `queue`. When it kept a push only for
     /// its grace, it runs again once the grace has passed, unless a newer one came meanwhile.
-    static func sync(read: Set<String>, count: Int, present: Set<String>?) {
+    /// `takenAt` is when the script read the rows, not when this runs: a push written between the two
+    /// is newer than the rows, so it is kept and its count stands.
+    static func sync(read: Set<String>, count: Int, present: Set<String>?, takenAt taken: Date) {
         queue.async {
             syncs += 1
             let this = syncs
-            let taken = Date()
-            update(waiting: true) { $0.sync(read: read, count: count, present: present, now: taken) }
+            update(waiting: true) { $0.sync(read: read, count: count, present: present, takenAt: taken) }
             guard let present else { return }
             queue.asyncAfter(deadline: .now() + syncGrace + 1) {
                 // Not after a newer sync or a sign-out (which counts as one), nor on a signed-out inbox.
@@ -190,13 +191,15 @@ struct WidgetInbox: Codable, Equatable {
     /// rows are the server's, `present` are all there are. An item for a notification that is gone
     /// (reading a channel deletes its notifications) leaves, unless its push came within a minute.
     /// The count is the app's only then: a cache's count would undo a newer push's badge.
-    mutating func sync(read: Set<String>, count: Int, present: Set<String>?, now: Date = Date()) {
+    mutating func sync(read: Set<String>, count: Int, present: Set<String>?, takenAt: Date) {
         signedOut = nil
         items.removeAll { item in
             read.contains(item.id)
-                || (present.map { !$0.contains(item.id) } == true && now.timeIntervalSince(item.at) > Self.syncGrace)
+                || (present.map { !$0.contains(item.id) } == true && item.at <= takenAt
+                    && takenAt.timeIntervalSince(item.at) > Self.syncGrace)
         }
-        if present != nil { self.count = count }
+        // A push newer than the rows already counted itself; the rows' count would undo it.
+        if present != nil, !items.contains(where: { $0.at > takenAt }) { self.count = count }
     }
 
     /// The grace check after a sync: items the snapshot taken at `takenAt` did not name, and that were

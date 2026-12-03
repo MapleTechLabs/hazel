@@ -18,7 +18,7 @@ describe("widgetSync", () => {
 				now,
 				false,
 			),
-		).toEqual({ read: ["c", "d"], count: 1, present: null })
+		).toEqual({ read: ["c", "d"], count: 1, present: null, takenAt: now })
 	})
 
 	it("leaves out notifications read before the window", () => {
@@ -28,6 +28,7 @@ describe("widgetSync", () => {
 			read: [],
 			count: 0,
 			present: null,
+			takenAt: now,
 		})
 	})
 

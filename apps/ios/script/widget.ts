@@ -25,6 +25,7 @@ export const READ_WINDOW_MS = 14 * 24 * 3600 * 1000
 /**
  * What the widget is told: the ids read within the window, the unread that are not silent, and,
  * when the rows are the server's (`fresh`), every id there is; `null` while they may be a cache's.
+ * `takenAt` is when the rows were read: a push the inbox got after it is news the rows lack.
  */
 export const widgetSync = (rows: ReadonlyArray<NotificationRow>, now: number, fresh: boolean) => {
 	const read: Array<string> = []
@@ -34,7 +35,7 @@ export const widgetSync = (rows: ReadonlyArray<NotificationRow>, now: number, fr
 			if (row.silent !== true) count++
 		} else if (new Date(row.readAt).getTime() >= now - READ_WINDOW_MS) read.push(row.id)
 	}
-	return { read, count, present: fresh ? rows.map((row) => row.id) : null }
+	return { read, count, present: fresh ? rows.map((row) => row.id) : null, takenAt: now }
 }
 
 type WidgetSync = ReturnType<typeof widgetSync>
@@ -68,7 +69,9 @@ export const syncWidget = Effect.gen(function* () {
 	yield* Stream.zipLatest(rows, statuses).pipe(
 		Stream.map(([rows]) => widgetSync(rows, Date.now(), fresh())),
 		Stream.changesWith(sameSync),
-		Stream.runForEach(({ read, count, present }) => Effect.sync(() => widget.sync(read, count, present))),
+		Stream.runForEach(({ read, count, present, takenAt }) =>
+			Effect.sync(() => widget.sync(read, count, present, takenAt)),
+		),
 	)
 })
 
