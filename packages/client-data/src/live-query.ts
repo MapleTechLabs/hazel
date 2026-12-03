@@ -40,10 +40,12 @@ export interface EmptyHold {
  *
  * This is the `useLiveQuery` equivalent. The query builder is the same one the
  * legacy hook uses, so filtering, joins and row order match the React app exactly.
+ * `toMessage` also gets the time (epoch ms) taken just before the rows were read: anything
+ * written after it may be missing from them.
  */
 export const liveQueryStream = <Row, Message>(
 	query: (q: InitialQueryBuilder) => QueryBuilder<any>,
-	toMessage: (rows: ReadonlyArray<Row>) => Message,
+	toMessage: (rows: ReadonlyArray<Row>, readAt: number) => Message,
 	options: LiveQueryOptions<Message> = {},
 ): Stream.Stream<Message> =>
 	Stream.callback<Message>((queue) =>
@@ -55,6 +57,7 @@ export const liveQueryStream = <Row, Message>(
 					rows.length === 0 && hold !== undefined && !hold.isSettled()
 				let isEmptyHeld = false
 				const emit = () => {
+					const readAt = Date.now()
 					const rows = collection.toArray as ReadonlyArray<Row>
 					isEmptyHeld = isHeld(rows)
 					if (isEmptyHeld) return
@@ -63,7 +66,7 @@ export const liveQueryStream = <Row, Message>(
 					// and report the query stalled; a later change is tried again.
 					let message: Message
 					try {
-						message = toMessage(rows)
+						message = toMessage(rows, readAt)
 					} catch (cause) {
 						console.error(`Live query on "${collection.id}" could not map its rows`, cause)
 						if (options.onStalled !== undefined) Queue.offerUnsafe(queue, options.onStalled())
