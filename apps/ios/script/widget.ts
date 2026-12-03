@@ -19,6 +19,9 @@ interface NotificationRow {
 	readonly silent?: boolean | undefined
 }
 
+/** How much earlier than the mapper's clock rows count as read: they were read just before it. */
+export const READ_MARGIN_MS = 1000
+
 /** How far back read notifications are named: the inbox drops items older than this itself. */
 export const READ_WINDOW_MS = 14 * 24 * 3600 * 1000
 
@@ -52,13 +55,14 @@ export const syncWidget = Effect.gen(function* () {
 		const sources = data.userSources.get()
 		return sources !== undefined && data.syncHub.isSettled(sources)
 	}
-	// Each emission keeps when its rows were read: a status event later reuses them as they were.
+	// Each emission keeps when its rows were read: a status event later reuses them as they were. The
+	// time is a second early, so a push written while the rows were being read counts as newer.
 	const rows = data.liveQueryStream<
 		NotificationRow,
 		{ readonly rows: ReadonlyArray<NotificationRow>; readonly at: number }
 	>(
 		(q) => q.from({ notification: data.collections.notificationCollection }),
-		(rows) => ({ rows, at: Date.now() }),
+		(rows) => ({ rows, at: Date.now() - READ_MARGIN_MS }),
 	)
 	// The source settling (its snapshot in) changes `fresh` with no row changing.
 	const statuses = Stream.concat(
