@@ -216,6 +216,8 @@ final class PushCenter: NSObject {
     /// waits for it before it ends the session. An unregister that fails turns the device's APNs
     /// registration off (`forget(unregistered:)`), so the account's pushes stop all the same.
     func signOut() async {
+        // Another account's messages never stay on the home screen.
+        WidgetInbox.signOut()
         let strays = sentUnconfirmed.union(PushTokens.all)
         sentUnconfirmed = []
         switch registration {
@@ -431,6 +433,8 @@ final class PushCenter: NSObject {
             .map(\.request.identifier)
         let read = Set(delivered + [push.requestId])
         center.removeDeliveredNotifications(withIdentifiers: Array(read))
+        let channelId = push.channelId, count = read.count
+        WidgetInbox.write { $0.read(channelId: channelId, notifications: count) }
         // Deprecated, but iOS has no other way to read the badge shown (only to set it).
         let shown = UIApplication.shared.applicationIconBadgeNumber
         guard shown > 0 else { return }
