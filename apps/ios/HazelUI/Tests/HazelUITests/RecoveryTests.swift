@@ -57,6 +57,22 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(tree.outline(), "#root#0\n  hz:text#3")
     }
 
+    func testReleasingAHeldNodeNeverFreesADeepNodeTheResetKept() throws {
+        let tree = Tree()
+        try tree.apply(batch(1, [
+            .create(id: 1, tag: "hz:toast"), .create(id: 2, tag: "hz:stack"), .create(id: 3, tag: "hz:text"),
+            .insert(parent: 0, id: 1, before: nil), .insert(parent: 1, id: 2, before: nil), .insert(parent: 2, id: 3, before: nil),
+        ]))
+        tree.hold(1)
+        // The reset drops the toast and its stack, and moves the stack's text to the root.
+        try tree.apply(batch(9, [.create(id: 3, tag: "hz:text"), .insert(parent: 0, id: 3, before: nil)], reset: true))
+        XCTAssertEqual(tree.node(2)?.children, [])
+        tree.release(1)
+        XCTAssertNil(tree.node(2))
+        XCTAssertNotNil(tree.node(3))
+        XCTAssertEqual(tree.outline(), "#root#0\n  hz:text#3")
+    }
+
     func testBadResetLeavesTheTreeAsItWas() throws {
         let tree = Tree()
         try tree.apply(batch(1, [.create(id: 1, tag: "hz:stack"), .insert(parent: 0, id: 1, before: nil)]))

@@ -213,17 +213,18 @@ public final class Tree {
 
         touched.removeAll(keepingCapacity: true)
         // A held node the batch drops (an exiting toast) stays readable with its subtree until its
-        // holder lets go, as after a `remove`; a child the batch keeps is no longer its child.
+        // holder lets go, as after a `remove`. A node the batch keeps is no longer in that subtree at
+        // any depth, so releasing the hold never frees it.
         var lingering: Set<NodeId> = []
         func linger(_ node: Node) {
+            node.children.removeAll { kept[$0] != nil }
             lingering.insert(node.id)
-            for child in node.children where kept[child] == nil {
+            for child in node.children {
                 if let next = nodes[child] { linger(next) }
             }
         }
         for (id, node) in nodes where kept[id] !== node && holds[id] != nil {
             node.parent = nil
-            node.children.removeAll { kept[$0] != nil }
             retired.insert(id)
             linger(node)
         }
