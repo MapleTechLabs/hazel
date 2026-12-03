@@ -12,9 +12,9 @@
 // The system gives an extension about 30 seconds and little memory, so the picture download has a
 // short timeout, and whatever goes wrong the push still shows, as it came.
 
-import Intents
+@preconcurrency import Intents
 import UIKit
-import UserNotifications
+@preconcurrency import UserNotifications
 
 @objc(NotificationService)
 final class NotificationService: UNNotificationServiceExtension {
