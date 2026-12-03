@@ -320,27 +320,15 @@ struct ComposerTextView: UIViewRepresentable {
             view.selectedRange = NSRange(location: start, length: max(0, end - start))
         }
 
-        /// A word still being composed (marked text) is not the user's text yet: the Model gets it once
-        /// it is accepted or cancelled, so suggestions and drafts never see the candidates.
-        private var composing = false
-
         func textViewDidChange(_ view: UITextView) {
             guard let parent else { return }
-            guard view.markedTextRange == nil else { composing = true; return }
-            composing = false
             let markdown = ComposerMarkup.markdown(view.attributedText ?? NSAttributedString())
             shownMarkdown = markdown
             parent.input.type(markdown)
             report(view)
-            // A Model value that arrived while the word was composed, and still stands, is drawn now.
-            render(force: false)
         }
 
-        func textViewDidChangeSelection(_ view: UITextView) {
-            guard view.markedTextRange == nil else { return }
-            // Accepting a word without changing it can end the marked text with no change event.
-            if composing { textViewDidChange(view) } else { report(view) }
-        }
+        func textViewDidChangeSelection(_ view: UITextView) { report(view) }
 
         func textViewDidBeginEditing(_: UITextView) { if parent?.focused == false { parent.focused = true } }
 

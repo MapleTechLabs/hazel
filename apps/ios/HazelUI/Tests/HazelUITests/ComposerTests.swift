@@ -3,8 +3,8 @@ import UIKit
 import XCTest
 @testable import HazelUI
 
-/// The composer's text view under a keyboard that composes words (Japanese, Chinese, Korean): the
-/// marked text is the keyboard's, not the user's, until it is accepted.
+/// The composer's text view under a keyboard that composes words (Japanese, Chinese, Korean): while a
+/// word is marked, Return and the arrows are the keyboard's, to pick and accept it.
 @MainActor
 final class ComposerTests: XCTestCase {
     private func composer() -> (ComposerUITextView, RevisionedText, ComposerTextView.Coordinator, UIWindow) {
@@ -38,40 +38,24 @@ final class ComposerTests: XCTestCase {
         (view.keyCommands ?? []).contains { $0.input == "\r" }
     }
 
-    func testMarkedTextIsNotTypedUntilAccepted() {
+    func testKeysGoToTheKeyboardWhileAWordIsComposed() {
         let (view, input, coordinator, window) = composer()
         defer { window.isHidden = true }
         view.insertText("hi ")
         typed(view, coordinator)
-        XCTAssertEqual(input.text, "hi ")
         XCTAssertTrue(hasReturn(view))
 
-        view.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0))
-        typed(view, coordinator)
         view.setMarkedText("かん", selectedRange: NSRange(location: 2, length: 0))
         typed(view, coordinator)
         XCTAssertNotNil(view.markedTextRange)
-        XCTAssertEqual(input.text, "hi ", "a candidate never reaches the Model")
         XCTAssertFalse(hasReturn(view), "Return accepts the word, it does not send")
-
-        // Accepting the word as typed changes no text: only the selection event follows.
-        view.unmarkText()
-        coordinator.textViewDidChangeSelection(view)
-        XCTAssertNil(view.markedTextRange)
+        // The Model keeps up with what is shown, so the placeholder and Send stay right.
         XCTAssertEqual(input.text, "hi かん")
-        XCTAssertTrue(hasReturn(view))
-    }
 
-    func testReplacingMarkedTextTypesTheAcceptedWord() {
-        let (view, input, coordinator, window) = composer()
-        defer { window.isHidden = true }
-        view.setMarkedText("かん", selectedRange: NSRange(location: 2, length: 0))
-        typed(view, coordinator)
-        XCTAssertEqual(input.text, "")
-        // Picking a candidate replaces the marked range with the chosen word.
         if let marked = view.markedTextRange { view.replace(marked, withText: "漢") }
         typed(view, coordinator)
         XCTAssertNil(view.markedTextRange)
-        XCTAssertEqual(input.text, "漢")
+        XCTAssertEqual(input.text, "hi 漢")
+        XCTAssertTrue(hasReturn(view))
     }
 }
