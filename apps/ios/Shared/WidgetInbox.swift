@@ -69,11 +69,15 @@ struct WidgetInbox: Codable, Equatable {
     }
 
     /// The inbox as last written; empty when there is none or it does not read.
+    /// Items past `maxAge` are left out here too, so the widget never draws one no write has pruned yet.
     static func read() -> WidgetInbox {
         guard let file, let data = try? Data(contentsOf: file) else { return .empty }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .millisecondsSince1970
-        return (try? decoder.decode(WidgetInbox.self, from: data)) ?? .empty
+        guard var inbox = try? decoder.decode(WidgetInbox.self, from: data) else { return .empty }
+        let oldest = Date().addingTimeInterval(-maxAge)
+        inbox.items.removeAll { $0.at <= oldest }
+        return inbox
     }
 
     /// The app's write: on `queue`, after any before it. It waits for the lock as long as it takes: a

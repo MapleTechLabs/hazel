@@ -52,9 +52,13 @@ export const syncWidget = Effect.gen(function* () {
 		const sources = data.userSources.get()
 		return sources !== undefined && data.syncHub.isSettled(sources)
 	}
-	const rows = data.liveQueryStream<NotificationRow, ReadonlyArray<NotificationRow>>(
+	// Each emission keeps when its rows were read: a status event later reuses them as they were.
+	const rows = data.liveQueryStream<
+		NotificationRow,
+		{ readonly rows: ReadonlyArray<NotificationRow>; readonly at: number }
+	>(
 		(q) => q.from({ notification: data.collections.notificationCollection }),
-		(rows) => rows,
+		(rows) => ({ rows, at: Date.now() }),
 	)
 	// The source settling (its snapshot in) changes `fresh` with no row changing.
 	const statuses = Stream.concat(
@@ -67,7 +71,7 @@ export const syncWidget = Effect.gen(function* () {
 		),
 	)
 	yield* Stream.zipLatest(rows, statuses).pipe(
-		Stream.map(([rows]) => widgetSync(rows, Date.now(), fresh())),
+		Stream.map(([{ rows, at }]) => widgetSync(rows, at, fresh())),
 		Stream.changesWith(sameSync),
 		Stream.runForEach(({ read, count, present, takenAt }) =>
 			Effect.sync(() => widget.sync(read, count, present, takenAt)),
