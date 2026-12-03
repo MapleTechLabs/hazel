@@ -98,10 +98,12 @@ struct WidgetInbox: Codable, Equatable {
     /// is newer than the rows, so it is kept and its count stands.
     static func sync(read: Set<String>, count: Int, present: Set<String>?, takenAt taken: Date) {
         queue.async {
+            update(waiting: true) { $0.sync(read: read, count: count, present: present, takenAt: taken) }
+            // Only a sync with the server's rows replaces a pending grace check: a cached one has no
+            // rows to check against, so the earlier check still runs.
+            guard let present else { return }
             syncs += 1
             let this = syncs
-            update(waiting: true) { $0.sync(read: read, count: count, present: present, takenAt: taken) }
-            guard let present else { return }
             queue.asyncAfter(deadline: .now() + syncGrace + 1) {
                 // Not after a newer sync or a sign-out (which counts as one), nor on a signed-out inbox.
                 guard syncs == this else { return }
