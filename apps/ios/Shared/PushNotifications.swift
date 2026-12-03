@@ -437,8 +437,8 @@ final class PushCenter: NSObject {
         let notifications = Set(deliveredNotifications.compactMap {
             ($0.request.content.userInfo["hazel"] as? [String: Any])?["notificationId"] as? String
         } + [push.notificationId].compactMap { $0 })
-        let channelId = push.channelId, count = notifications.count
-        WidgetInbox.write { $0.read(channelId: channelId, notifications: count) }
+        let channelId = push.channelId
+        WidgetInbox.write { $0.read(channelId: channelId, notifications: notifications) }
         // Deprecated, but iOS has no other way to read the badge shown (only to set it).
         let shown = UIApplication.shared.applicationIconBadgeNumber
         guard shown > 0 else { return }

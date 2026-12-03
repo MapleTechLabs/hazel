@@ -213,10 +213,13 @@ struct WidgetInbox: Codable, Equatable {
         items.removeAll { $0.at <= takenAt && !present.contains($0.id) }
     }
 
-    /// A channel was read (from a push's action): its items leave, and the count drops by as many
-    /// notifications as were read.
-    mutating func read(channelId: String, notifications: Int) {
+    /// A channel was read (from a push's action): its items leave, and the count drops by the read
+    /// notifications that still had one. A sync drops an item when its notification is read or gone,
+    /// so one it already took out of the count is never taken out twice; at worst the count stays
+    /// high until the next sync.
+    mutating func read(channelId: String, notifications: Set<String>) {
+        let counted = items.filter { $0.channelId == channelId && notifications.contains($0.id) }.count
         items.removeAll { $0.channelId == channelId }
-        count -= notifications
+        count -= counted
     }
 }
