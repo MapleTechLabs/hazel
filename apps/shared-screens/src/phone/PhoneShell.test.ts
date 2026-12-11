@@ -102,9 +102,21 @@ describe("PhoneShell navigation", () => {
 		expect(replace(empty, `/hazel/chat/${C}`).stacks.home).toEqual([`/hazel/chat/${C}`])
 	})
 
+	it("keeps what was opened before the first session, unless it is another workspace's", () => {
+		// A link the app was started with (a notification, an invitation after sign-in).
+		const started = open(open(empty, `/hazel/chat/${C}`), "/invite/abc")
+		expect(receiveSession(started, sessionOf("hazel")).stacks.home).toEqual([
+			`/hazel/chat/${C}`,
+			"/invite/abc",
+		])
+		// Signed out there is no workspace: the invitation stays over the sign-in gate.
+		expect(receiveSession(started, SIGNED_OUT).stacks.home).toEqual(["/invite/abc"])
+		expect(receiveSession(started, sessionOf("acme")).stacks.home).toEqual(["/invite/abc"])
+	})
+
 	it("starts the tabs over for another organization, not for the same one", () => {
 		const deep = receiveSession(open(empty, `/hazel/chat/${C}`), sessionOf("hazel"))
-		expect(deep.stacks.home).toEqual([])
+		expect(deep.stacks.home).toEqual([`/hazel/chat/${C}`])
 		const same = receiveSession(open(deep, `/hazel/chat/${C}`), sessionOf("hazel"))
 		expect(same.stacks.home).toEqual([`/hazel/chat/${C}`])
 		const other = receiveSession({ ...same, tab: "dms" }, sessionOf("acme"))

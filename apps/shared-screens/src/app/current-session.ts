@@ -19,6 +19,7 @@ import {
 	Layer,
 	Match,
 	Option,
+	Queue,
 	Ref,
 	Stream,
 	SubscriptionRef,
@@ -103,17 +104,36 @@ export const settled = (hold: EmptyHold): Effect.Effect<void> =>
 		({ unsubscribe }) => Effect.sync(unsubscribe),
 	)
 
+/** Whether `hold` has settled, now and at each change (the organizations' sources answering). */
+export const settledChanges = (hold: EmptyHold): Stream.Stream<boolean> =>
+	Stream.callback<boolean>((queue) =>
+		Effect.acquireRelease(
+			Effect.sync(() => {
+				// Subscribed before the first look, so a settle between the two is not missed.
+				const unsubscribe = hold.subscribe(() => Queue.offerUnsafe(queue, hold.isSettled()))
+				Queue.offerUnsafe(queue, hold.isSettled())
+				return unsubscribe
+			}),
+			(unsubscribe) => Effect.sync(unsubscribe),
+		),
+	).pipe(Stream.changes)
+
 /**
- * A session that names no organization: the user's first membership, read only once `whenSettled`
- * (a partial answer could name a newer one whose row synced first), then pinned with `pin` so it
- * stays that one; a membership lost later is then a session with none, not the next one.
+ * A session that names no organization: the user's first membership, read only while `hold` is
+ * settled (a partial answer could name a newer one whose row synced first, at the start or after
+ * sources are added later), and read again each time it settles; then pinned with `pin` so it stays
+ * that one, and a membership lost later is a session with none, not the next one.
  */
 export const firstMembership = <A extends { readonly organization: { readonly id: OrganizationId } }>(
-	whenSettled: Effect.Effect<void>,
+	hold: EmptyHold,
 	memberships: Stream.Stream<A | undefined>,
 	pin: (id: OrganizationId) => Effect.Effect<void>,
 ): Stream.Stream<A | undefined> =>
-	Stream.unwrap(Effect.as(whenSettled, memberships)).pipe(
+	Stream.zipLatest(memberships, settledChanges(hold)).pipe(
+		// Asked again as each pair goes out: the two streams run apart, so a row may be paired with
+		// a settle from before sources were added.
+		Stream.filter(([, isSettled]) => isSettled && hold.isSettled()),
+		Stream.map(([row]) => row),
 		Stream.tap((row) => (row === undefined ? Effect.void : pin(row.organization.id))),
 	)
 
@@ -196,8 +216,11 @@ export const makeCurrentSession = (me: CurrentUser.Schema, organizationId: Organ
 			SubscriptionRef.changes(organization).pipe(
 				Stream.switchMap((orgId) =>
 					orgId === null
-						? firstMembership(settled(data.orgSourcesSettled), membershipIn(null), (id) =>
-								SubscriptionRef.set(organization, id),
+						? firstMembership(data.orgSourcesSettled, membershipIn(null), (id) =>
+								// Only while none is chosen: a switch the user made meanwhile stands.
+								SubscriptionRef.updateSome(organization, (chosen) =>
+									chosen === null ? Option.some(id) : Option.none(),
+								),
 							)
 						: membershipIn(orgId),
 				),

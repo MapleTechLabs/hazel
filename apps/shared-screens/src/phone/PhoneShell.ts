@@ -287,6 +287,23 @@ export const receiveSession = (model: PhoneShellModel, session: Session): PhoneS
 	const organizationId = session.organization?.id ?? null
 	if (model.session !== null && (organizationId === null || organizationId === model.organizationId))
 		return { ...model, session }
+	// The first session: what was opened while it loaded (a link the app was started with, an
+	// invitation after sign-in) stays, on top of the gate or the workspace it lands in; a screen
+	// of another workspace does not.
+	if (model.session === null) {
+		const first: PhoneShellModel = { ...model, session, organizationId }
+		const isHere = (href: string) => otherOrganizationOf(first, href) === null
+		const { home, dms, activity, more } = model.stacks
+		return {
+			...first,
+			stacks: {
+				home: home.filter(isHere),
+				dms: dms.filter(isHere),
+				activity: activity.filter(isHere),
+				more: more.filter(isHere),
+			},
+		}
+	}
 	const moved: PhoneShellModel = {
 		...model,
 		session,

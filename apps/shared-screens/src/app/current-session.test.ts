@@ -5,7 +5,7 @@
  */
 import { assert, describe, it } from "@effect/vitest"
 import { OrganizationId } from "@hazel/schema"
-import { Deferred, Duration, Effect, Fiber, Option, Ref, Stream } from "effect"
+import { Duration, Effect, Fiber, Option, PubSub, Ref, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { awaitMembership, firstMembership, settled, switchStep } from "./current-session"
 
@@ -92,36 +92,88 @@ describe("settled", () => {
 
 describe("firstMembership", () => {
 	const row = (id: OrganizationId) => ({ organization: { id } })
+	/** Lets the streams pass on what they were handed (a few hops between fibers). */
+	const flush = Effect.repeat(Effect.yieldNow, { times: 20 })
+	/** A hold the test settles and unsettles (sources added later). */
+	const hold = () => {
+		let isSettled = false
+		const listeners = new Set<() => void>()
+		return {
+			hold: {
+				isSettled: () => isSettled,
+				subscribe: (onChange: () => void) => {
+					listeners.add(onChange)
+					return () => void listeners.delete(onChange)
+				},
+			},
+			set: (next: boolean) => {
+				isSettled = next
+				for (const listener of listeners) listener()
+			},
+		}
+	}
 
 	it.effect("reads nothing before the sources settle, then pins the first membership", () =>
 		Effect.gen(function* () {
-			const gate = yield* Deferred.make<void>()
-			const pinned = yield* Ref.make<OrganizationId | null>(null)
-			// A partial answer first (only the newer workspace), then the settled one.
-			const fiber = yield* Effect.forkChild(
-				Stream.runCollect(
-					firstMembership(Deferred.await(gate), Stream.make(row(hazel)), (id) =>
-						Ref.set(pinned, id),
+			const sources = hold()
+			const rows = yield* PubSub.unbounded<
+				{ readonly organization: { readonly id: OrganizationId } } | undefined
+			>()
+			const pinned = yield* Ref.make<ReadonlyArray<OrganizationId>>([])
+			const seen = yield* Ref.make<ReadonlyArray<OrganizationId | undefined>>([])
+			yield* Effect.forkChild(
+				Stream.runForEach(
+					firstMembership(sources.hold, Stream.fromPubSub(rows), (id) =>
+						Ref.update(pinned, (p) => [...p, id]),
 					),
+					(next) => Ref.update(seen, (s) => [...s, next?.organization.id]),
 				),
 			)
-			yield* Effect.yieldNow
-			assert.isUndefined(fiber.pollUnsafe())
-			assert.strictEqual(yield* Ref.get(pinned), null)
-			yield* Deferred.succeed(gate, undefined)
-			assert.deepStrictEqual(yield* Fiber.join(fiber), [row(hazel)])
-			assert.strictEqual(yield* Ref.get(pinned), hazel)
+			yield* flush
+			// A partial answer: only the newer workspace has synced.
+			yield* PubSub.publish(rows, row(acme))
+			yield* flush
+			assert.deepStrictEqual(yield* Ref.get(pinned), [])
+			// The older one arrives, then the sources settle: it is the first.
+			yield* PubSub.publish(rows, row(hazel))
+			yield* Effect.sync(() => sources.set(true))
+			yield* flush
+			assert.deepStrictEqual(yield* Ref.get(pinned), [hazel])
+			assert.deepStrictEqual(yield* Ref.get(seen), [hazel])
 		}),
 	)
 
-	it.effect("pins nothing while the user is in no workspace", () =>
+	it.effect("settled with none, then sources added later: waits for them again before it pins", () =>
 		Effect.gen(function* () {
-			const pinned = yield* Ref.make<OrganizationId | null>(null)
-			const rows = yield* Stream.runCollect(
-				firstMembership(Effect.void, Stream.make(undefined), (id) => Ref.set(pinned, id)),
+			const sources = hold()
+			const rows = yield* PubSub.unbounded<
+				{ readonly organization: { readonly id: OrganizationId } } | undefined
+			>()
+			const pinned = yield* Ref.make<ReadonlyArray<OrganizationId>>([])
+			const seen = yield* Ref.make<ReadonlyArray<OrganizationId | undefined>>([])
+			yield* Effect.forkChild(
+				Stream.runForEach(
+					firstMembership(sources.hold, Stream.fromPubSub(rows), (id) =>
+						Ref.update(pinned, (p) => [...p, id]),
+					),
+					(next) => Ref.update(seen, (s) => [...s, next?.organization.id]),
+				),
 			)
-			assert.deepStrictEqual(rows, [undefined])
-			assert.strictEqual(yield* Ref.get(pinned), null)
+			yield* flush
+			// Settled, in no workspace: a session with none, nothing pinned.
+			yield* PubSub.publish(rows, undefined)
+			yield* Effect.sync(() => sources.set(true))
+			yield* flush
+			assert.deepStrictEqual(yield* Ref.get(seen), [undefined])
+			// Two workspaces' sources are added (unsettled); the newer one syncs first.
+			yield* Effect.sync(() => sources.set(false))
+			yield* PubSub.publish(rows, row(acme))
+			yield* flush
+			assert.deepStrictEqual(yield* Ref.get(pinned), [])
+			yield* PubSub.publish(rows, row(hazel))
+			yield* Effect.sync(() => sources.set(true))
+			yield* flush
+			assert.deepStrictEqual(yield* Ref.get(pinned), [hazel])
 		}),
 	)
 })
