@@ -106,23 +106,57 @@ export interface GatewayLoopOptions<E, ES, R> {
 	readonly resetSession: Effect.Effect<void, never, R>
 }
 
+/**
+ * Which frames reached the socket after it reported an error. `effect/socket` hands back frames
+ * buffered before an error before it fails the pull, and frames that arrive in the same tick after
+ * the error after them, so the reader alone cannot tell the two apart. Counting both events on the
+ * socket itself, in the order they fired, can.
+ */
+interface ErrorWatermark {
+	/** Whether the `n`th frame (from 1) arrived after the socket reported an error. */
+	readonly arrivedAfterError: (n: number) => boolean
+}
+
 const openWebSocket = (url: string) =>
 	Effect.gen(function* () {
 		const makeWebSocket = yield* Socket.WebSocketConstructor
-		return yield* Socket.fromWebSocket(
+		let received = 0
+		let erroredAt: number | undefined
+		const onMessage = () => {
+			received += 1
+		}
+		const onError = () => {
+			erroredAt ??= received
+		}
+		const watermark: ErrorWatermark = {
+			arrivedAfterError: (n) => erroredAt !== undefined && n > erroredAt,
+		}
+		const socket = yield* Socket.fromWebSocket(
 			Effect.acquireRelease(
 				Effect.try({
-					try: () => makeWebSocket(url),
+					try: () => {
+						const ws = makeWebSocket(url)
+						// Registered before `effect/socket` registers its own, so both see the same order.
+						ws.addEventListener("message", onMessage)
+						ws.addEventListener("error", onError)
+						return ws
+					},
 					catch: (cause) =>
 						new Socket.SocketError({
 							reason: new Socket.SocketOpenError({ kind: "Unknown", cause }),
 						}),
 				}),
-				(ws) => Effect.sync(() => ws.close(1000)),
+				(ws) =>
+					Effect.sync(() => {
+						ws.removeEventListener("message", onMessage)
+						ws.removeEventListener("error", onError)
+						ws.close(1000)
+					}),
 			),
 			// One socket per connection: a write after it closed fails instead of waiting for a redial.
 			{ disableReconnects: true },
 		)
+		return { socket, watermark }
 	})
 
 /**
@@ -137,7 +171,9 @@ const openWebSocket = (url: string) =>
 const runConnection = <E, ES, R>(options: GatewayLoopOptions<E, ES, R>, batchScope: Scope.Scope) =>
 	Effect.gen(function* () {
 		const scope = yield* Effect.scope
-		const socket = yield* openWebSocket(createGatewayWebSocketUrl(options.gatewayUrl).toString())
+		const { socket, watermark } = yield* openWebSocket(
+			createGatewayWebSocketUrl(options.gatewayUrl).toString(),
+		)
 		const writer = yield* socket.writer
 		const reader = yield* socket.reader
 
@@ -294,8 +330,19 @@ const runConnection = <E, ES, R>(options: GatewayLoopOptions<E, ES, R>, batchSco
 				}),
 			)
 
+		const framesRead = yield* Ref.make(0)
 		const handleData = (data: Uint8Array | string) =>
 			Effect.gen(function* () {
+				const n = yield* Ref.updateAndGet(framesRead, (count) => count + 1)
+				if (watermark.arrivedAfterError(n)) {
+					// The socket had already failed: end here, so batches queued before it are skipped too.
+					return yield* finish({
+						error: new GatewayReadError({
+							message: "Gateway frame arrived after the socket failed",
+							cause: { frame: n },
+						}),
+					})
+				}
 				if (!(yield* isLive)) {
 					return
 				}
