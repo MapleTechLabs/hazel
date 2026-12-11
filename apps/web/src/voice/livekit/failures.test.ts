@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { mediaFailureOf, screenFailureOf } from "./protocol"
+import { joinFailureOf, mediaFailureOf, screenFailureOf } from "./failures"
 
 /** Why a camera or a screen capture did not start, read from what the browser rejects with. */
 
@@ -36,5 +36,17 @@ describe("screenFailureOf", () => {
 		expect(screenFailureOf({ name: "NotReadableError", message: "" })).toBe("failed")
 		expect(screenFailureOf({ name: "AbortError", message: "" })).toBe("failed")
 		expect(screenFailureOf({ name: "NotFoundError", message: "" })).toBe("missing")
+	})
+})
+
+describe("joinFailureOf", () => {
+	test("a refused mic, a missing one, and anything else", () => {
+		expect(joinFailureOf({ name: "NotAllowedError", message: "" })).toBe("micBlocked")
+		expect(joinFailureOf({ name: "Error", message: "Permission denied" })).toBe("micBlocked")
+		expect(joinFailureOf({ name: "NotFoundError", message: "" })).toBe("micMissing")
+		expect(joinFailureOf({ name: "Error", message: "Requested device not found" })).toBe("micMissing")
+		expect(
+			joinFailureOf({ name: "ConnectionError", message: "could not establish signal connection" }),
+		).toBe("failed")
 	})
 })

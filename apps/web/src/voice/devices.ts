@@ -4,15 +4,21 @@
  * shows while the call's mic is muted and nothing of the test is sent to anyone. The meter's capture
  * is cleaned as the call's is, so the level it shows is the one the call's gate measures.
  */
-import { Effect, Queue, Schedule, Stream } from "effect"
+import { Data, Effect, Queue, Schedule, Stream } from "effect"
 import { levelOf } from "./gate"
 import type { Denoiser } from "./noise-filter"
-import type { MicAccess, NoiseMode, VoiceCapabilities, VoiceDevice, VoiceDevices } from "./protocol"
+import type {
+	MicAccess,
+	NoiseMode,
+	VoiceCapabilities,
+	VoiceDevice,
+	VoiceDevices,
+} from "@hazel/shared-screens/voice/protocol"
 
 /**
  * The browser's processing, on every capture of the mic (the call's and the meter's). Its noise
  * suppression is turned off while a filter of the call's does that job (Hazel's own, or Krisp), or
- * the user wants none (`engine.ts`).
+ * the user wants none (`livekit/mic.ts`).
  */
 export const AUDIO_PROCESSING = {
 	echoCancellation: true,
@@ -53,15 +59,15 @@ export const devicesOf = (
 export const micAccessOf = (state: string | undefined): MicAccess =>
 	state === "granted" || state === "denied" || state === "prompt" ? state : "unknown"
 
+/** The browser would not open the meter's mic, or say what is allowed: the picker shows less. */
+class DeviceError extends Data.TaggedError("DeviceError")<{ readonly cause: unknown }> {}
+
 /** The `microphone` permission, where the browser has one to ask about. */
-const micPermission = async (): Promise<PermissionStatus | null> => {
-	try {
-		// SAFETY: `microphone` is a permission name Chromium and Safari 16 know; the DOM's list lags.
-		return await navigator.permissions.query({ name: "microphone" as PermissionName })
-	} catch {
-		return null
-	}
-}
+const micPermission: Effect.Effect<PermissionStatus | null> = Effect.tryPromise({
+	// SAFETY: `microphone` is a permission name Chromium and Safari 16 know; the DOM's list lags.
+	try: () => navigator.permissions.query({ name: "microphone" as PermissionName }),
+	catch: (cause) => new DeviceError({ cause }),
+}).pipe(Effect.catchTag("DeviceError", () => Effect.succeed(null)))
 
 /**
  * Whether Krisp runs in the browser `userAgent` names, by the filter's own rule (not Safari before
@@ -92,7 +98,7 @@ export const capabilities: Effect.Effect<VoiceCapabilities> = Effect.sync(() => 
 	screenShare: typeof globalThis.navigator?.mediaDevices?.getDisplayMedia === "function",
 }))
 
-/** The call plays through media elements (`engine.ts`), so a speaker is picked on the element. */
+/** The call plays through media elements (`livekit/room.ts`), so a speaker is picked on the element. */
 const canPickOutput = () =>
 	typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype
 
@@ -102,7 +108,7 @@ export const devices: Stream.Stream<VoiceDevices> = Stream.callback<VoiceDevices
 		const media = globalThis.navigator?.mediaDevices
 		if (media === undefined) return
 		// Asked once; its `change` (the user allowed or blocked the mic) reads the devices again.
-		const permission = yield* Effect.promise(micPermission)
+		const permission = yield* micPermission
 		// Two reads can overlap (the first, and a `devicechange`): only the newest one's list counts.
 		let requests = 0
 		const read = () => {
@@ -141,15 +147,6 @@ interface Meter {
 	readonly denoiser: Denoiser | null
 }
 
-const closeMeter = (meter: Partial<Pick<Meter, "stream" | "context" | "denoiser">>) => {
-	for (const track of meter.stream?.getTracks() ?? []) track.stop()
-	// The model first, then the context its node lives in.
-	void (meter.denoiser?.close() ?? Promise.resolve())
-		.catch(() => undefined)
-		.then(() => meter.context?.close())
-		.catch(() => undefined)
-}
-
 /**
  * What the meter's capture asks of the browser for `noise`, the filter in use on the call. The
  * browser's own noise suppression is on where it is the call's too, and for Krisp, which cannot run
@@ -185,40 +182,54 @@ export const meterGraph = async (
 	return { analyser, denoiser }
 }
 
-const openMeter = async (deviceId: string | null, noise: NoiseMode): Promise<Meter | null> => {
-	let stream: MediaStream | undefined
-	let context: AudioContext | undefined
-	try {
-		// An undefined device is the system's, as leaving the key out is.
-		stream = await navigator.mediaDevices.getUserMedia({
-			audio: {
-				...meterProcessing(noise),
-				deviceId: deviceId === null ? undefined : { exact: deviceId },
-			},
-		})
-		context = new AudioContext()
-		return { stream, context, ...(await meterGraph(context, stream, noise)) }
-	} catch {
-		// No mic, or it was refused: the meter stays empty. A mic that did open (the browser then
-		// refused the audio context) is closed again, so it is never left capturing.
-		closeMeter({ stream, context })
-		return null
-	}
-}
+/** A step of the meter's, which may be refused: a rejection is a `DeviceError`. */
+const attempt = <A>(run: () => Promise<A>) =>
+	Effect.tryPromise({ try: run, catch: (cause) => new DeviceError({ cause }) })
+
+/** Closing what the meter opened; a close the browser refuses leaves nothing more to do. */
+const closing = <A>(run: () => Promise<A>) =>
+	attempt(run).pipe(Effect.catchTag("DeviceError", () => Effect.void))
+
+/**
+ * The meter on microphone `device`, open in the caller's scope; null when there is no mic or it was
+ * refused, and the meter stays empty. Whatever did open (a mic, before the browser refused the audio
+ * context) closes with the scope, so it is never left capturing: the model first, then the context
+ * its node lives in, then the mic.
+ */
+const openMeter = (device: string | null, noise: NoiseMode) =>
+	Effect.gen(function* () {
+		const stream = yield* Effect.acquireRelease(
+			// An undefined device is the system's, as leaving the key out is.
+			attempt(() =>
+				navigator.mediaDevices.getUserMedia({
+					audio: {
+						...meterProcessing(noise),
+						deviceId: device === null ? undefined : { exact: device },
+					},
+				}),
+			),
+			(opened) => Effect.sync(() => opened.getTracks().forEach((track) => track.stop())),
+		)
+		const context = yield* Effect.acquireRelease(
+			Effect.try({ try: () => new AudioContext(), catch: (cause) => new DeviceError({ cause }) }),
+			(opened) => closing(() => opened.close()),
+		)
+		const graph = yield* attempt(() => meterGraph(context, stream, noise))
+		const denoiser = graph.denoiser
+		if (denoiser !== null) yield* Effect.addFinalizer(() => closing(() => denoiser.close()))
+		return { stream, context, ...graph } satisfies Meter
+	}).pipe(Effect.catchTag("DeviceError", () => Effect.succeed(null)))
 
 const METER_INTERVAL = "80 millis"
 
 /**
- * The level of microphone `deviceId` (null: the system's), 0 to 1, while the stream runs, cleaned as
+ * The level of microphone `device` (null: the system's), 0 to 1, while the stream runs, cleaned as
  * `noise` cleans the call's mic: what the call sends, before its gate.
  */
-export const inputLevels = (deviceId: string | null, noise: NoiseMode): Stream.Stream<number> =>
+export const inputLevels = (device: string | null, noise: NoiseMode): Stream.Stream<number> =>
 	Stream.callback<number>((queue) =>
 		Effect.gen(function* () {
-			const meter = yield* Effect.acquireRelease(
-				Effect.promise(() => openMeter(deviceId, noise)),
-				(opened) => Effect.sync(() => (opened === null ? undefined : closeMeter(opened))),
-			)
+			const meter = yield* openMeter(device, noise)
 			if (meter === null) return
 			const samples = new Float32Array(meter.analyser.fftSize)
 			yield* Effect.sync(() => {

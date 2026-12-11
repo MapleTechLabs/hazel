@@ -29,7 +29,7 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Option, Queue, Schema, Stream } from "effect"
 import { windowFocus } from "../platform/presence/activity"
 import { CallChat, createCallChat, openCallChannel, resolveCallChat } from "./call-chat"
-import { VoiceEngine } from "./engine"
+import { CallMedia } from "@hazel/shared-screens/voice/media"
 import {
 	type CallActions,
 	devicesPopover,
@@ -44,7 +44,7 @@ import {
 	verdict,
 	volumePercent,
 } from "./parts"
-import { MAX_PEER_VOLUME, type VoicePeer } from "./protocol"
+import { MAX_PEER_VOLUME, type VoicePeer } from "@hazel/shared-screens/voice/protocol"
 import {
 	arrange,
 	chooseLayout,
@@ -762,9 +762,9 @@ export const VoiceStage = Hazel.component({
 			Stream.map(windowFocus, (isFocused) => M.ChangedWindowFocus({ isFocused })),
 		),
 		Subscription.make("capabilities", [], () =>
-			Stream.fromEffect(
-				Effect.flatMap(Effect.service(VoiceEngine), (engine) => engine.capabilities),
-			).pipe(Stream.map(({ screenShare }) => M.LearnedScreenShare({ canShare: screenShare }))),
+			Stream.fromEffect(Effect.flatMap(Effect.service(CallMedia), (media) => media.capabilities)).pipe(
+				Stream.map(({ screenShare }) => M.LearnedScreenShare({ canShare: screenShare })),
+			),
 		),
 	],
 	view: (h, model) => {

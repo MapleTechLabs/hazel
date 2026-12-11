@@ -70,13 +70,10 @@ describe("a tile's picture", () => {
 
 	test("drawn a moment before its picture is kept, it starts when it is", () => {
 		const { kept, attached } = source()
-		// The next id the keep gives: ids count up.
-		const probe = keepVideo(source().kept)
-		probe.release()
-		const next = `video-${Number(probe.id.slice("video-".length)) + 1}`
+		const next = "video-late"
 		const surface = mount(next)
 		expect(attached.size).toBe(0)
-		expect(keepVideo(kept).id).toBe(next)
+		expect(keepVideo(kept, next).id).toBe(next)
 		expect(attached.size).toBe(1)
 		dispose(surface)
 	})

@@ -1,7 +1,7 @@
-import { Deferred, Effect, Queue } from "effect"
+import type { VoiceControl } from "@hazel/shared-screens/voice/protocol"
+import { Deferred, Effect, Queue, Stream } from "effect"
 import { describe, expect, test } from "vitest"
 import { laneOf, runControls } from "./control-lanes"
-import type { VoiceControl } from "./protocol"
 
 /** What a running call is asked, while the browser holds a capture prompt open. */
 
@@ -30,7 +30,7 @@ describe("the lanes", () => {
 			const controls = yield* Queue.unbounded<VoiceControl>()
 			const picker = yield* Deferred.make<void>()
 			const applied: Array<string> = []
-			yield* runControls(controls, (control) =>
+			yield* runControls(Stream.fromQueue(controls), (control) =>
 				Effect.gen(function* () {
 					if (control._tag === "SetScreenShare") yield* Deferred.await(picker)
 					applied.push(control._tag)
@@ -50,7 +50,7 @@ describe("the lanes", () => {
 			const controls = yield* Queue.unbounded<VoiceControl>()
 			const prompt = yield* Deferred.make<void>()
 			const applied: Array<VoiceControl> = []
-			yield* runControls(controls, (control) =>
+			yield* runControls(Stream.fromQueue(controls), (control) =>
 				Effect.gen(function* () {
 					if (control._tag === "SetCamera" && control.enabled) yield* Deferred.await(prompt)
 					applied.push(control)
@@ -70,7 +70,9 @@ describe("the lanes", () => {
 		Effect.gen(function* () {
 			const controls = yield* Queue.unbounded<VoiceControl>()
 			const applied: Array<string> = []
-			yield* runControls(controls, (control) => Effect.sync(() => void applied.push(control._tag)))
+			yield* runControls(Stream.fromQueue(controls), (control) =>
+				Effect.sync(() => void applied.push(control._tag)),
+			)
 			yield* Queue.offerAll(controls, [
 				muted,
 				{ _tag: "SetDeafened", deafened: true },

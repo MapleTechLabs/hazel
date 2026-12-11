@@ -12,7 +12,7 @@ import { Subscription, UiSchema } from "@effect/ui"
 import { detectPlatform } from "@hazel/shared-screens/lib/keybindings/key-combo"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Match, Option, Schema, Stream } from "effect"
-import { VoiceEngine } from "./engine"
+import { CallMedia } from "@hazel/shared-screens/voice/media"
 import {
 	InputMode,
 	isKrisp,
@@ -22,7 +22,7 @@ import {
 	VoiceCapabilities,
 	type VoiceDevice,
 	VoiceDevices,
-} from "./protocol"
+} from "@hazel/shared-screens/voice/protocol"
 import { isModifierKey, recordedKeys, talkKeyLabel } from "./talk-key"
 import { DEFAULT_SENSITIVITY, noiseInUse } from "./VoiceCall"
 
@@ -255,14 +255,12 @@ export const VoiceDevicePicker = Hazel.component({
 		}),
 	subscriptions: ({ props, model }) => [
 		Subscription.make("devices", [], () =>
-			Stream.unwrap(Effect.map(Effect.service(VoiceEngine), (engine) => engine.devices)).pipe(
+			Stream.unwrap(Effect.map(Effect.service(CallMedia), (media) => media.devices)).pipe(
 				Stream.map((listed) => VoiceDevicePickerMessage.UpdatedDevices({ devices: listed })),
 			),
 		),
 		Subscription.make("capabilities", [], () =>
-			Stream.fromEffect(
-				Effect.flatMap(Effect.service(VoiceEngine), (engine) => engine.capabilities),
-			).pipe(
+			Stream.fromEffect(Effect.flatMap(Effect.service(CallMedia), (media) => media.capabilities)).pipe(
 				Stream.map((capabilities) => VoiceDevicePickerMessage.LearnedCapabilities({ capabilities })),
 			),
 		),
@@ -272,7 +270,7 @@ export const VoiceDevicePicker = Hazel.component({
 			[props.inputId, noiseInUse(props, canKrispOf(props, model))],
 			([inputId, noise]) =>
 				Stream.unwrap(
-					Effect.map(Effect.service(VoiceEngine), (engine) => engine.inputLevels(inputId, noise)),
+					Effect.map(Effect.service(CallMedia), (media) => media.inputLevels(inputId, noise)),
 				).pipe(Stream.map((level) => VoiceDevicePickerMessage.MeasuredLevel({ level }))),
 		),
 		Subscription.make("recording", [model.isRecording], ([isRecording]) =>

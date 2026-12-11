@@ -3,7 +3,7 @@ import Foundation
 import LiveKit
 import os
 
-/// One voice call on LiveKit, as the web's `engine.ts` runs it: joins the room with `voice.join`'s
+/// One voice call on LiveKit, as the web's `voice/livekit/room.ts` runs it: joins the room with `voice.join`'s
 /// credentials, publishes the mic, plays everyone else, and reports the call as a `Snapshot` on every
 /// change (who is in it, who speaks, the phase, the outputs). The script (`script/voice.ts`) owns the
 /// call's life (heartbeats, leaving); this only carries the media. The audio session is `CallAudio`'s.
@@ -36,7 +36,7 @@ final class VoiceSession {
         let isSpeaking: Bool
     }
 
-    /// Tells the others what LiveKit does not carry: that this client is deafened (`engine.ts`).
+    /// Tells the others what LiveKit does not carry: that this client is deafened (`room.ts`).
     nonisolated static let stateTopic = "hazel.voice.state"
 
     private let room: Room

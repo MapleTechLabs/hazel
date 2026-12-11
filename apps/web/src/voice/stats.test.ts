@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import type { VoiceRoute, VoiceStats } from "./protocol"
+import type { VoiceRoute, VoiceStats } from "@hazel/shared-screens/voice/protocol"
 import {
 	bitrateLabel,
 	codecLabel,

@@ -5,11 +5,11 @@
  * pressed.
  *
  * A channel header's phone button sends `JoinVoice` (`shared-screens/src/app/requests.ts`); this
- * reads it off the bus, asks `voice.join` for LiveKit's credentials and runs `engine.session` while
+ * reads it off the bus, asks `voice.join` for LiveKit's credentials and runs `CallMedia.session` while
  * the call lasts. Joining another channel's call replaces this one and keeps the mic, deafen and
  * volume choices; the camera and a screen share start off on every call. The sidebar's row for this
- * call sends `ShowVoiceCall`, which opens the full view. What the running session is asked goes out on the bus (`VoiceControl`): the room
- * it joined lives inside the session's stream, where no Command can reach it.
+ * call sends `ShowVoiceCall`, which opens the full view. What the running session is asked goes to
+ * `CallMedia.control` (`VoiceControl`): the room it joined lives inside the session's stream.
  *
  * It also holds how the mic is cleaned and when it sends (`settings.ts`, kept per browser), and
  * listens for the push-to-talk key while a call in that mode is connected (`talk-key.ts`).
@@ -22,11 +22,11 @@ import { VoiceCallGlance } from "@hazel/shared-screens/app/voice"
 import { ChannelId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
-import { eventsOf, publish } from "../root/bus"
+import { eventsOf } from "../root/bus"
 import { AppRoute, hrefOf } from "../route"
 import { playCue, VoiceCue } from "./cues"
 import { setVoicePresence } from "./presence"
-import { VoiceEngine } from "./engine"
+import { CallMedia, type JoinFailureReason } from "@hazel/shared-screens/voice/media"
 import { announce, announcedChannelOf, VoiceAnnouncer } from "./announce"
 import {
 	InputMode,
@@ -45,12 +45,20 @@ import {
 	VoiceQuality,
 	type VoiceStart,
 	VoiceStats,
-} from "./protocol"
+} from "@hazel/shared-screens/voice/protocol"
+import { liveKitMediaLayer } from "./livekit/session"
 import { loadVoiceSettings, saveVoiceSettings, VoiceSettings } from "./settings"
 import { talkSignals } from "./talk-key"
 
 /** Why a join failed, for its toast. */
-const JoinFailure = Schema.Literals(["NotConfigured", "Unauthorized", "Server", "Media"])
+const JoinFailure = Schema.Literals([
+	"NotConfigured",
+	"Unauthorized",
+	"Server",
+	"MicBlocked",
+	"MicMissing",
+	"Media",
+])
 type JoinFailure = typeof JoinFailure.Type
 
 /** How one peer plays here: `volume` 0 to `MAX_PEER_VOLUME`, and silenced without losing it. */
@@ -235,17 +243,17 @@ export class FetchVoiceCredentials extends Command.Service<FetchVoiceCredentials
 	)
 }
 
-/** What the running session is asked, in order (`engine.ts` hears it on the bus). */
+/** What the running session is asked, in order (`CallMedia.control`). */
 export class SendVoiceControls extends Command.Service<SendVoiceControls>()("hazel/voice/SendVoiceControls", {
 	args: { controls: Schema.Array(VoiceControl) },
 	success: Component.Noop,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.succeed(({ controls }) =>
-			Effect.sync(() => {
-				for (const control of controls) publish({ _tag: "VoiceControl", control })
-				return Component.noop
-			}),
+		Effect.map(
+			Effect.service(CallMedia),
+			(media) =>
+				({ controls }) =>
+					Effect.as(Effect.forEach(controls, media.control, { discard: true }), Component.noop),
 		),
 	)
 }
@@ -295,26 +303,14 @@ export class PlayVoiceCue extends Command.Service<PlayVoiceCue>()("hazel/voice/P
 	)
 }
 
-/**
- * What a join that failed in the browser says (`VoiceJoinError`'s message is the browser's or the
- * SDK's own): a refused or missing mic gets its own words and what to do; anything else is shown as
- * it came.
- */
-const mediaToast = (detail: string) =>
-	/not ?allowed|permission|denied/i.test(detail)
-		? {
-				title: "Microphone access is blocked",
-				description: "Allow the microphone for this site in your browser, then join again.",
-			}
-		: /not ?found|no (audio|input|microphone)/i.test(detail)
-			? {
-					title: "No microphone found",
-					description: "Connect one, then join again.",
-				}
-			: {
-					title: "Couldn't join the call",
-					description: detail || "Check your connection, then try again.",
-				}
+/** Why a join failed on this device (`CallJoinError`), as the toast says it. */
+const joinFailureOf = (reason: JoinFailureReason): JoinFailure =>
+	Match.value(reason).pipe(
+		Match.when("micBlocked", () => "MicBlocked" as const),
+		Match.when("micMissing", () => "MicMissing" as const),
+		Match.whenOr("timedOut", "failed", () => "Media" as const),
+		Match.exhaustive,
+	)
 
 export const failureToast = (reason: JoinFailure, detail: string) =>
 	Match.value(reason).pipe(
@@ -326,7 +322,19 @@ export const failureToast = (reason: JoinFailure, detail: string) =>
 			title: "Couldn't join the call",
 			description: "You don't have access to this channel.",
 		})),
-		Match.when("Media", () => mediaToast(detail)),
+		// A refused or missing mic gets its own words and what to do; anything else is shown as it came.
+		Match.when("MicBlocked", () => ({
+			title: "Microphone access is blocked",
+			description: "Allow the microphone for this site in your browser, then join again.",
+		})),
+		Match.when("MicMissing", () => ({
+			title: "No microphone found",
+			description: "Connect one, then join again.",
+		})),
+		Match.when("Media", () => ({
+			title: "Couldn't join the call",
+			description: detail || "Check your connection, then try again.",
+		})),
 		Match.when("Server", () => ({
 			title: "Couldn't join the call",
 			description: detail || "Try again in a moment.",
@@ -975,16 +983,16 @@ export const VoiceCall = Hazel.component({
 					id === -1 || credentials === null
 						? Stream.empty
 						: Stream.unwrap(
-								Effect.map(Effect.service(VoiceEngine), (engine) =>
-									engine.session(credentials, start),
+								Effect.map(Effect.service(CallMedia), (media) =>
+									media.session(credentials, start),
 								),
 							).pipe(
 								Stream.map((event) => VoiceCallMessage.ReceivedEvent({ session: id, event })),
-								Stream.catchTag("VoiceJoinError", (error) =>
+								Stream.catchTag("CallJoinError", (error) =>
 									Stream.make(
 										VoiceCallMessage.FailedJoin({
 											session: id,
-											reason: "Media",
+											reason: joinFailureOf(error.reason),
 											detail: error.message,
 										}),
 									),
@@ -1018,13 +1026,12 @@ export const VoiceCall = Hazel.component({
 	parts: () => ({}),
 })
 
-/** The call's Commands, on the app's RPC client, and the engine its surfaces run on. */
+/** The call's Commands, on the app's RPC client, and the media its surfaces run on (LiveKit's). */
 export const voiceCallLayer = Layer.mergeAll(
-	VoiceEngine.layer,
 	VoiceAnnouncer.layer,
 	FetchVoiceCredentials.layer,
 	SendVoiceControls.layer,
 	SaveVoiceSettings.layer,
 	PlayVoiceCue.layer,
 	ReportVoicePresence.layer,
-)
+).pipe(Layer.provideMerge(liveKitMediaLayer))

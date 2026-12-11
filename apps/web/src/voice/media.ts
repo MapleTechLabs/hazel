@@ -1,7 +1,7 @@
 /**
  * The pictures of a call that play in this page: each camera and shared screen, kept under the id
  * the call's people carry (`VoicePeer.cameraTrack`, `screenTrack`). The call's state is plain data
- * (`protocol.ts`), and a live track is not: the session (`engine.ts`) keeps each one here while it
+ * (`protocol.ts`), and a live track is not: the session (`livekit/room.ts`) keeps each one here while it
  * plays, and a tile's video (`video-extension.ts`) finds it by its id.
  *
  * A source is asked to play in an element, not handed over as a `MediaStreamTrack`: LiveKit only
@@ -17,12 +17,15 @@ export interface VideoSource {
 
 const sources = new Map<string, VideoSource>()
 const watchers = new Set<(id: string) => void>()
-let kept = 0
 
-/** `source`, kept under the `id` it is given until `release` (the track ended, or the call did). */
-export const keepVideo = (source: VideoSource): { readonly id: string; readonly release: () => void } => {
-	kept += 1
-	const id = `video-${kept}`
+/**
+ * `source`, kept under an id of its own (or `id`, a test's) until `release` (the track ended, or the
+ * call did).
+ */
+export const keepVideo = (
+	source: VideoSource,
+	id = `video-${crypto.randomUUID()}`,
+): { readonly id: string; readonly release: () => void } => {
 	sources.set(id, source)
 	for (const watcher of watchers) watcher(id)
 	return { id, release: () => void sources.delete(id) }

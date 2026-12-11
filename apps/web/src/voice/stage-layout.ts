@@ -8,7 +8,7 @@
  * of everyone else. The user can pin any tile to show it large instead, unpin it, or ask for the
  * gallery or the spotlight by name.
  */
-import type { VoicePeer } from "./protocol"
+import type { VoicePeer } from "@hazel/shared-screens/voice/protocol"
 
 export type StageLayout = "gallery" | "spotlight"
 
