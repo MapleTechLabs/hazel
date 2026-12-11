@@ -1,4 +1,5 @@
 /** The gateway connection against a fake gateway server behind the global `WebSocket`. */
+import type { BotGatewayServerFrame } from "@hazel/domain"
 import type { BotId } from "@hazel/schema"
 import { Effect, Fiber, Ref } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -29,7 +30,7 @@ class FakeGateway extends EventTarget {
 		this.readyState = 3
 		this.dispatchEvent(Object.assign(new Event("close"), { code: code ?? 1000, reason: "" }))
 	}
-	private reply(frame: object) {
+	private reply(frame: BotGatewayServerFrame) {
 		setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(frame) })), 0)
 	}
 }
