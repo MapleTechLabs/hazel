@@ -17,7 +17,7 @@
  */
 
 import { Effect, Schema } from "effect"
-import { Command, CommandGroup, createHazelBot, HazelBotClient } from "../../src/hazel-bot-sdk.ts"
+import { Command, CommandGroup, createHazelBot, HazelBotClient } from "../../src/index.ts"
 
 /**
  * Validate that required environment variables are present
