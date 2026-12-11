@@ -1,4 +1,5 @@
 import type { Channel, Message, Notification, User } from "@hazel/domain/models"
+import type { ChannelId } from "@hazel/schema"
 
 export type NotificationDeliveryReason =
 	| "ok"
@@ -42,7 +43,7 @@ export interface NotificationDecision {
 }
 
 export interface NotificationDecisionContext {
-	currentChannelId: string | null
+	currentChannelId: ChannelId | null
 	sessionStartTime: Date
 	isMuted: boolean
 	isWindowFocused: boolean

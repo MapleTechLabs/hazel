@@ -4,6 +4,7 @@
  * collapses to a common reason, and no server text is ever shown.
  */
 import { UiSchema } from "@effect/ui"
+import type { ChannelId } from "@hazel/schema"
 import { Cause, Effect, Option } from "effect"
 import { type AppToast, AppRequest, AppRequests } from "../app/requests"
 import { type CommonReason, type FailureMessage, reasonOf } from "../lib/failure-message"
@@ -66,4 +67,4 @@ export const navigate = (href: string) =>
 	)
 
 /** The org's chat channel link, as the web app names it. */
-export const channelHref = (orgSlug: string, channelId: string) => `/${orgSlug}/chat/${channelId}`
+export const channelHref = (orgSlug: string, channelId: ChannelId) => `/${orgSlug}/chat/${channelId}`
