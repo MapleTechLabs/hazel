@@ -62,6 +62,13 @@ const toast = (title: string, intent: "info" | "error" = "info") =>
 /** A call request, for the call the signed-in shell runs (`./voice`); one asked for before it waits. */
 const toCall = (request: CallRequest) => Effect.sync(() => void Queue.offerUnsafe(callRequests, request))
 
+/** A modal's name for a person: `DeleteMessage` reads "Delete message". */
+const modalLabelOf = (tag: string) =>
+	tag.replace(
+		/([a-z0-9])([A-Z])/g,
+		(_, before: string, letter: string) => `${before} ${letter.toLowerCase()}`,
+	)
+
 const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boolean>): AppRequestHandlers => ({
 	ShowToast: ({ toast }) => Effect.sync(() => navigation.intend(ShellIntent.Toast({ toast }))),
 	// The app starts over at `href`, with every query and sync (after joining a workspace).
@@ -72,7 +79,7 @@ const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boole
 	OpenModal: ({ modal }) =>
 		isPhoneModal(modal._tag)
 			? Effect.sync(() => navigation.intend(ShellIntent.OpenModal({ modal: modal._tag })))
-			: notYet(modal._tag),
+			: notYet(modalLabelOf(modal._tag)),
 	OpenCommandPalette: () => notYet("Search"),
 	SignOut: () => signOut,
 	CreateDm: () => notYet("Starting a conversation"),

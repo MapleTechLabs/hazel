@@ -94,11 +94,14 @@ export class ChannelPageHost extends Context.Service<
 		/** The thread panel's stored width, the same for every thread; null before one is stored. */
 		readonly readThreadWidth: Effect.Effect<number | null>
 		readonly saveThreadWidth: (width: number) => Effect.Effect<void>
+		/** Whether the media viewer plays videos; without, a video opens where a file does. */
+		readonly viewsVideo: boolean
 	}
 >()("hazel/chat/ChannelPageHost") {
 	/**
 	 * A touch host's (the phone): no shortcuts or typing outside a field, always in front while it
-	 * runs, nothing dragged over it, and the panel's width is the default (it is pushed there).
+	 * runs, nothing dragged over it, and the panel's width is the default (it is pushed there). Its
+	 * viewer (`HzLightbox`) shows pictures only: a video plays in the system's player.
 	 */
 	static readonly touch = Layer.succeed(this, {
 		hotkeys: () => Stream.empty,
@@ -107,6 +110,7 @@ export class ChannelPageHost extends Context.Service<
 		dragging: Stream.make(false),
 		readThreadWidth: Effect.succeed(null),
 		saveThreadWidth: () => Effect.void,
+		viewsVideo: false,
 	})
 }
 
@@ -177,14 +181,17 @@ export const pageListHostLayer = Layer.effect(
 		const control = yield* MessageListControl
 		const requests = yield* AppRequests
 		const navigator = yield* Navigator
+		const { viewsVideo } = yield* ChannelPageHost
 		return MessageListHost.of({
 			deleteMessage: (_channelId, messageId) =>
 				requests.send(AppRequest.OpenModal({ modal: { _tag: "DeleteMessage", messageId } })),
 			// No list row offers it on the web today (`actionsOf`); the thread panel's control does.
 			createIssue: () => Effect.void,
 			openAttachment: ({ media, index, url }) => {
-				// A file opens in a new tab; a picture or a video in the viewer over the message's media.
-				const items = (media ?? []).filter((each) => each.kind !== "file" && (each.url ?? "") !== "")
+				// A file opens in a new tab; a picture (and a video, where it plays them) in the viewer over
+				// the message's media.
+				const isViewed = (kind: string) => kind === "image" || (kind === "video" && viewsVideo)
+				const items = (media ?? []).filter((each) => isViewed(each.kind) && (each.url ?? "") !== "")
 				const at = items.findIndex((each) => each === media?.[index])
 				return at >= 0
 					? events.publish({ _tag: "OpenMedia", items, index: at })

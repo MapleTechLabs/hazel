@@ -179,5 +179,6 @@ export const channelPageHostWeb = Layer.succeed(
 		readThreadWidth: Effect.map(readStored(THREAD_WIDTH_KEY, StoredWidth), Option.getOrNull),
 		// Best effort: a full or blocked store only forgets the width.
 		saveThreadWidth: (width) => Effect.ignore(writeStored(THREAD_WIDTH_KEY, StoredWidth, width)),
+		viewsVideo: true,
 	}),
 )
