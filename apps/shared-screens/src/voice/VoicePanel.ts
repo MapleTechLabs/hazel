@@ -22,7 +22,8 @@ import {
 	toggleButtons,
 	verdict,
 } from "./parts"
-import { AudioSetting, type Call, settingMessage, VoiceCall, VoiceCallMessage } from "./VoiceCall"
+import { AudioSetting, type Call, settingMessage, VoiceCallMessage } from "./call-state"
+import { VoiceCall } from "./VoiceCall"
 
 export const VoicePanelMessage = UiSchema.TaggedEnum({
 	PressedConnection: { session: Schema.Finite },
@@ -142,12 +143,6 @@ const selfAvatar = (h: H, call: Call) => {
 		.placeholder(self === undefined)
 		.speaking(self?.isSpeaking === true)
 }
-
-/**
- * For the element a host wraps the panel or bar in: with no call the component draws an empty stack,
- * and this hides the wrapper (its padding, its border) until there is one.
- */
-export const VOICE_SLOT_EMPTY = "has-[>[data-hz=stack]:empty]:hidden"
 
 const VoicePanelProps = Schema.Struct({ layout: Schema.Literals(["panel", "bar"]) })
 

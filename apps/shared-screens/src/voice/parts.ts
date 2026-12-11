@@ -4,9 +4,9 @@
  */
 import type { IconName, TabTint, TextTone } from "@hazel/ui/vocabulary/options"
 import type { Hazel } from "@hazel/ui/vocabulary/index"
-import { detectPlatform } from "@hazel/shared-screens/lib/keybindings/key-combo"
+import { detectPlatform } from "../lib/keybindings/key-combo"
 import { Match } from "effect"
-import { isLiveKitCloud, type VoiceQuality, type VoiceStats } from "@hazel/shared-screens/voice/protocol"
+import { isLiveKitCloud, type VoiceQuality, type VoiceStats } from "./protocol"
 import {
 	bitrateLabel,
 	codecLabel,
@@ -22,9 +22,9 @@ import {
 	routeNote,
 	rttRating,
 	worseOf,
-} from "./stats"
+} from "./stats-labels"
 import { talkKeyLabel } from "./talk-key"
-import type { AudioSetting, Call, VoiceCallShared } from "./VoiceCall"
+import type { AudioSetting, Call, VoiceCallShared } from "./call-state"
 import { VoiceDevicePicker } from "./VoiceDevicePicker"
 
 /** The call's state in a word or two; `Sound is off` while the browser holds the call's sound back. */

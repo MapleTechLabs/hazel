@@ -26,8 +26,8 @@ import { HazelRpc } from "../rpc"
 import type { CurrentUser } from "../session"
 import { applyTheme, ResolvedTheme, saveThemePreference, ThemeCustomization, ThemePreference } from "../theme"
 import { publish } from "./bus"
-import { voiceCallLayer } from "../voice/VoiceCall"
-import { callChatCommandsLayer } from "../voice/VoiceStage"
+import { callChatCommandsLayer } from "@hazel/shared-screens/voice/stage-message"
+import { webVoiceCallLayer } from "../voice/call"
 import { AppMessage } from "./message"
 import { navigatorWeb } from "./navigator"
 import { clientData } from "~/db/client"
@@ -289,7 +289,7 @@ export const shellCommandsLayer = Layer.mergeAll(
  * and so takes its Layers from the root like the shell.
  */
 /**
- * The call's chat's Commands (`voice/VoiceStage.ts`). The root provides no `ClientData` or
+ * The call's chat's Commands (`@hazel/shared-screens/voice/stage-message.ts`). The root provides no `ClientData` or
  * `Navigator` (each page gets its own), so they take the app's one instance and the Router's here;
  * without them the whole app fails to start.
  */
@@ -297,4 +297,4 @@ export const callChatLayer = callChatCommandsLayer.pipe(
 	Layer.provide(Layer.mergeAll(Layer.succeed(ClientData, clientData), navigatorWeb)),
 )
 
-export const commandsLayer = Layer.mergeAll(shellCommandsLayer, voiceCallLayer, callChatLayer)
+export const commandsLayer = Layer.mergeAll(shellCommandsLayer, webVoiceCallLayer, callChatLayer)

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import type { VoicePeer } from "@hazel/shared-screens/voice/protocol"
+import type { VoicePeer } from "./protocol"
 import {
 	arrange,
 	chooseLayout,
@@ -56,7 +56,7 @@ describe("with nothing chosen", () => {
 				layout: "gallery",
 				main: tiles,
 				strip: [],
-				focusId: null,
+				focusTile: null,
 				isPinned: false,
 			})
 		}
@@ -69,7 +69,7 @@ describe("with nothing chosen", () => {
 		expect(idsOf(arranged.main)).toEqual(["screen:grace"])
 		expect(idsOf(arranged.strip)).toEqual(["person:ada", "person:grace", "person:linus"])
 		// It is large because it is shared, not because anyone pinned it.
-		expect(arranged).toMatchObject({ focusId: "screen:grace", isPinned: false })
+		expect(arranged).toMatchObject({ focusTile: "screen:grace", isPinned: false })
 	})
 
 	test("with two screens shared, the first is large and the other waits in the strip", () => {
@@ -89,23 +89,23 @@ describe("a pin", () => {
 	test("shows that tile large, and pressed again lets it go", () => {
 		const pinned = togglePin(NO_CHOICE, personTileId("linus"))
 		const arranged = arrange(tiles, pinned)
-		expect(arranged).toMatchObject({ layout: "spotlight", focusId: "person:linus", isPinned: true })
+		expect(arranged).toMatchObject({ layout: "spotlight", focusTile: "person:linus", isPinned: true })
 		expect(idsOf(arranged.strip)).toEqual(["person:ada", "person:grace"])
 		expect(arrange(tiles, togglePin(pinned, personTileId("linus"))).layout).toBe("gallery")
 	})
 
 	test("moves to another tile when that one is pinned instead", () => {
 		const moved = togglePin(togglePin(NO_CHOICE, personTileId("linus")), personTileId("grace"))
-		expect(arrange(tiles, moved).focusId).toBe("person:grace")
+		expect(arrange(tiles, moved).focusTile).toBe("person:grace")
 	})
 
 	test("wins over a shared screen, which is large again once it is let go", () => {
 		const sharing = tilesOf([ada, { ...grace, screenTrack: "video-2" }, linus])
 		const pinned = togglePin(NO_CHOICE, personTileId("ada"))
-		expect(arrange(sharing, pinned)).toMatchObject({ focusId: "person:ada", isPinned: true })
+		expect(arrange(sharing, pinned)).toMatchObject({ focusTile: "person:ada", isPinned: true })
 		expect(idsOf(arrange(sharing, pinned).strip)).toContain("screen:grace")
 		const unpinned = togglePin(pinned, personTileId("ada"))
-		expect(arrange(sharing, unpinned)).toMatchObject({ focusId: "screen:grace", isPinned: false })
+		expect(arrange(sharing, unpinned)).toMatchObject({ focusTile: "screen:grace", isPinned: false })
 	})
 
 	test("on someone who left, or a screen no longer shared, is no pin: the view decides again", () => {
@@ -115,7 +115,7 @@ describe("a pin", () => {
 		expect(arrange(tiles, stopped).layout).toBe("gallery")
 		// And it holds again if they come back.
 		const back = tilesOf([ada, grace, linus, peer("margaret")])
-		expect(arrange(back, gone).focusId).toBe("person:margaret")
+		expect(arrange(back, gone).focusTile).toBe("person:margaret")
 	})
 
 	test("is a wish for the spotlight: it undoes a gallery asked for by name", () => {
@@ -137,11 +137,11 @@ describe("a layout asked for by name", () => {
 	test("the spotlight with nothing shared or pinned shows the first other person large", () => {
 		const tiles = tilesOf([ada, grace, linus])
 		const choice = chooseLayout(NO_CHOICE, "spotlight", sharesKey(tiles))
-		expect(arrange(tiles, choice)).toMatchObject({ focusId: "person:grace", isPinned: false })
+		expect(arrange(tiles, choice)).toMatchObject({ focusTile: "person:grace", isPinned: false })
 		// Alone, that is the user.
 		const alone = tilesOf([ada])
 		expect(arrange(alone, chooseLayout(NO_CHOICE, "spotlight", sharesKey(alone)))).toMatchObject({
-			focusId: "person:ada",
+			focusTile: "person:ada",
 			strip: [],
 		})
 	})

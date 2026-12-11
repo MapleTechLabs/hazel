@@ -9,10 +9,16 @@
  */
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { derivedThreadChannelId } from "@hazel/domain/thread-id"
-import { Navigator } from "@hazel/shared-screens/app/navigator"
-import { routeOfPath } from "@hazel/shared-screens/app/route"
+import { Navigator } from "../app/navigator"
+import { routeOfPath } from "../app/route"
 import { ChannelId, MessageId, OrganizationId, type UserId } from "@hazel/schema"
 import { Effect, Schema } from "effect"
+
+/** The call's chat could not be found (its id could not be derived from the call's card). */
+export class CallChatError extends Schema.TaggedError<CallChatError, { readonly brand: unique symbol }>()(
+	"CallChatError",
+	{ message: Schema.String },
+) {}
 
 export interface CallChatTarget {
 	/** The call's channel. */
@@ -58,7 +64,12 @@ export const resolveCallChat = ({ channelId, href }: CallChatTarget) =>
 			route._tag !== "ChatChannel"
 		)
 			return null
-		const threadChannelId = yield* derivedThreadChannelId(cardId)
+		// Where there is no WebCrypto (JavaScriptCore), the digest dies: the call's channel opens instead.
+		const threadChannelId = yield* derivedThreadChannelId(cardId).pipe(
+			Effect.catchDefect((cause) =>
+				Effect.fail(new CallChatError({ message: `Deriving the chat's id failed: ${String(cause)}` })),
+			),
+		)
 		const chat: CallChat = {
 			threadChannelId,
 			messageId: cardId,

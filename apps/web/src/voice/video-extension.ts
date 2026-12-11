@@ -7,26 +7,10 @@
  * it (a screen, always; a camera shown large). A user's own camera is `mirrored`, as a mirror is.
  * Never the sound: a call's audio plays through elements of the session's own.
  */
-import { extension } from "@hazel/ui/vocabulary/Hazel"
 import { registerWebExtension } from "@hazel/ui/web/extensions"
-import { Schema } from "effect"
 import { type VideoSource, videoOf, watchVideos } from "./media"
 
-export const CallVideoFit = Schema.Literals(["cover", "contain"])
-export type CallVideoFit = typeof CallVideoFit.Type
-
-export const CallVideo = extension({
-	name: "CallVideo",
-	props: Schema.Struct({
-		/** The picture's id (`VoicePeer.cameraTrack`, `screenTrack`). */
-		track: Schema.String,
-		fit: CallVideoFit,
-		mirrored: Schema.Boolean,
-		/** What the picture is, for a screen reader: "Ada's camera". */
-		label: Schema.String,
-	}),
-	platforms: ["web"],
-})
+import { CallVideo } from "@hazel/shared-screens/voice/video"
 
 type Props = typeof CallVideo.props.Type
 

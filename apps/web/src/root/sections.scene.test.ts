@@ -25,8 +25,8 @@ import {
 	NotificationsPage,
 } from "./native-pages"
 import { sectionContent } from "./sections"
-import { VoicePanel } from "../voice/VoicePanel"
-import { VoiceStage } from "../voice/VoiceStage"
+import { VoicePanel } from "@hazel/shared-screens/voice/VoicePanel"
+import { VoiceStage } from "../voice/stage"
 
 /** The section layouts the shell draws: its sidebars, the content column, and the page inside it. */
 

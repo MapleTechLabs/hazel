@@ -28,18 +28,19 @@ import { HazelAuthClientLive } from "../auth/client"
 import { DEFAULT_SOUND_SETTINGS } from "../notification-sound"
 import { HazelRpcLive } from "../rpc"
 import { defaultThemePreference } from "../theme"
-import { VoiceAnnouncer } from "../voice/announce"
-import { CallMedia } from "@hazel/shared-screens/voice/media"
-import { keepVideo, streamSource } from "../voice/media"
-import type { VoiceControl, VoiceEvent, VoicePeer } from "@hazel/shared-screens/voice/protocol"
+import { VoiceAnnouncer } from "@hazel/shared-screens/voice/announce"
 import {
 	FetchVoiceCredentials,
 	PlayVoiceCue,
 	ReportVoicePresence,
 	SaveVoiceSettings,
 	SendVoiceControls,
-	VoiceCallMessage,
-} from "../voice/VoiceCall"
+} from "@hazel/shared-screens/voice/call-commands"
+import { VoiceCallMessage } from "@hazel/shared-screens/voice/call-state"
+import { CallMedia } from "@hazel/shared-screens/voice/media"
+import { keepVideo, streamSource } from "../voice/media"
+import type { VoiceControl, VoiceEvent, VoicePeer } from "@hazel/shared-screens/voice/protocol"
+import { webCallHostLayer } from "../voice/host"
 import "../voice/video-extension"
 import { App, type Boot } from "../root/app"
 import { publish } from "../root/bus"
@@ -109,7 +110,7 @@ const voiceLayer = Layer.mergeAll(
 	PlayVoiceCue.toLayer(Effect.succeed(() => Effect.succeed(Component.noop))),
 	ReportVoicePresence.layer,
 	Layer.succeed(VoiceAnnouncer, { here: () => Effect.void, gone: () => Effect.void }),
-)
+).pipe(Layer.provideMerge(webCallHostLayer))
 
 /** A picture that plays in this page, kept as a call's camera or screen is (`media.ts`). */
 export const picture = (from: string, to: string, name: string, width = 640, height = 360): string => {

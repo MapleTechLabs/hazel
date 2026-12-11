@@ -2,8 +2,18 @@ import { Story } from "@effect/ui/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { ChannelId, MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { Effect } from "effect"
-import { initialModel, VoiceCall, VoiceCallMessage } from "./VoiceCall"
-import { CreateCallChat, ResolveCallChat, VoiceStage, VoiceStageMessage as M } from "./VoiceStage"
+import { Component } from "@effect/ui"
+import { VoiceCallMessage } from "./call-state"
+import { CreateCallChat, ResolveCallChat, VoiceStageMessage as M } from "./stage-message"
+import { initialModel, VoiceCall } from "./VoiceCall"
+import { makeVoiceStage } from "./VoiceStage"
+
+/** The view on the shared thread panel: these stories never draw the chat. */
+const VoiceStage = makeVoiceStage(
+	Component.lazy("CallChatPanel", () =>
+		import("../chat/pages/channel/ThreadPanel").then((module) => module.ThreadPanel),
+	),
+)
 
 const props = {
 	routeKey: "general",

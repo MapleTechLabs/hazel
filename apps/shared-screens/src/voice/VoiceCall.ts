@@ -1,426 +1,73 @@
 /**
- * The web's voice call. It draws nothing: the root (`root/app.ts`) wraps the shell in it, so the call
- * outlives every route, and what shows the call reads it from wherever it sits: the sidebar's panel
- * and a phone's bar (`VoicePanel.ts`), the call's full view (`VoiceStage.ts`). They send it what was
- * pressed.
+ * The voice call. It draws nothing: the host's root wraps the shell in it, so the call outlives every
+ * route, and what shows the call reads it from wherever it sits: the sidebar's panel and a phone's
+ * bar (`VoicePanel.ts`), the call's full view (`VoiceStage.ts`). They send it what was pressed.
  *
- * A channel header's phone button sends `JoinVoice` (`shared-screens/src/app/requests.ts`); this
- * reads it off the bus, asks `voice.join` for LiveKit's credentials and runs `CallMedia.session` while
- * the call lasts. Joining another channel's call replaces this one and keeps the mic, deafen and
- * volume choices; the camera and a screen share start off on every call. The sidebar's row for this
- * call sends `ShowVoiceCall`, which opens the full view. What the running session is asked goes to
- * `CallMedia.control` (`VoiceControl`): the room it joined lives inside the session's stream.
+ * A channel header's phone button sends `JoinVoice` (`app/requests.ts`), which the host passes on
+ * (`CallHost.requests`); this asks `voice.join` for LiveKit's credentials and runs
+ * `CallMedia.session` while the call lasts. Joining another channel's call replaces this one and
+ * keeps the mic, deafen and volume choices; the camera and a screen share start off on every call.
+ * The sidebar's row for this call sends `ShowVoiceCall`, which opens the full view. What the running
+ * session is asked goes to `CallMedia.control` (`VoiceControl`).
  *
- * It also holds how the mic is cleaned and when it sends (`settings.ts`, kept per browser), and
- * listens for the push-to-talk key while a call in that mode is connected (`talk-key.ts`).
+ * It also holds how the mic is cleaned and when it sends (`settings.ts`, kept by the host per
+ * device), and listens for the push-to-talk key while a call in that mode is connected
+ * (`CallHost.talkSignals`). Its state is `call-state.ts`, its Commands `call-commands.ts`.
  */
-import { Command, Component, Subscription, UiSchema } from "@effect/ui"
-import { HazelRpc } from "@hazel/client-data"
-import { VoiceCredentials } from "@hazel/domain/rpc"
-import { ShowToast } from "@hazel/shared-screens/app/requests"
-import { VoiceCallGlance } from "@hazel/shared-screens/app/voice"
+import { Command, Component, Subscription } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
-import { Effect, Layer, Match, Schema, Stream } from "effect"
-import { eventsOf } from "../root/bus"
-import { AppRoute, hrefOf } from "../route"
-import { playCue, VoiceCue } from "./cues"
-import { setVoicePresence } from "./presence"
-import { CallMedia, type JoinFailureReason } from "@hazel/shared-screens/voice/media"
+import { Effect, Match, Schema, Stream } from "effect"
+import { ShowToast } from "../app/requests"
+import { AppRoute, hrefOf } from "../app/route"
+import { type VoiceCallGlance } from "../app/voice"
 import { announce, announcedChannelOf, VoiceAnnouncer } from "./announce"
+import {
+	FetchVoiceCredentials,
+	PlayVoiceCue,
+	ReportVoicePresence,
+	SaveVoiceSettings,
+	SendVoiceControls,
+} from "./call-commands"
+import {
+	type Call,
+	isMicOff,
+	isSampling,
+	type PeerSetting,
+	playedVolume,
+	settingOf,
+	VoiceCallMessage,
+	VoiceCallModel,
+	VoiceCallReport,
+	VoiceCallShared,
+} from "./call-state"
+import {
+	controlToast,
+	failureToast,
+	inputToast,
+	joinFailureOf,
+	mediaFailedToast,
+	noiseToast,
+} from "./call-toasts"
+import type { VoiceCue } from "./cues"
+import { CallHost, fromHost } from "./host"
+import { CallMedia } from "./media"
 import {
 	InputMode,
 	isFilter,
+	type NoiseMode,
 	MAX_PEER_VOLUME,
-	type MediaFailure,
-	NoiseFallback,
-	type NoiseFilterName,
-	NoiseMode,
 	noiseWanted,
 	VoiceControl,
-	VoiceEvent,
 	type VoiceInput,
-	type VoiceMedia,
-	VoicePeer,
-	VoiceQuality,
+	type VoicePeer,
 	type VoiceStart,
-	VoiceStats,
-} from "@hazel/shared-screens/voice/protocol"
-import { liveKitMediaLayer } from "./livekit/session"
-import { loadVoiceSettings, saveVoiceSettings, VoiceSettings } from "./settings"
-import { talkSignals } from "./talk-key"
-
-/** Why a join failed, for its toast. */
-const JoinFailure = Schema.Literals([
-	"NotConfigured",
-	"Unauthorized",
-	"Server",
-	"MicBlocked",
-	"MicMissing",
-	"Media",
-])
-type JoinFailure = typeof JoinFailure.Type
-
-/** How one peer plays here: `volume` 0 to `MAX_PEER_VOLUME`, and silenced without losing it. */
-export const PeerSetting = Schema.Struct({ volume: Schema.Finite, isMuted: Schema.Boolean })
-export type PeerSetting = typeof PeerSetting.Type
-
-const DEFAULT_PEER_SETTING: PeerSetting = { volume: 1, isMuted: false }
-
-export const VoiceCallMessage = UiSchema.TaggedEnum({
-	RequestedJoin: { channelId: ChannelId, name: Schema.String },
-	/** Asked to show `channelId`'s call in full (`ShowVoiceCall`): done when the call is that one. */
-	RequestedStage: { channelId: ChannelId },
-	SucceededCredentials: { session: Schema.Finite, credentials: VoiceCredentials },
-	FailedJoin: { session: Schema.Finite, reason: JoinFailure, detail: Schema.String },
-	ReceivedEvent: { session: Schema.Finite, event: VoiceEvent },
-	PressedMute: {},
-	PressedDeafen: {},
-	PressedLeave: {},
-	/** The camera, and sharing a screen: each press turns it the other way from what the call shows. */
-	PressedCamera: {},
-	PressedScreenShare: {},
-	OpenedStage: {},
-	ClosedStage: {},
-	ChangedPeerVolume: { peerId: Schema.String, volume: Schema.Finite },
-	ToggledPeerMute: { peerId: Schema.String },
-	PickedInput: { deviceId: Schema.NullOr(Schema.String) },
-	PickedOutput: { deviceId: Schema.NullOr(Schema.String) },
-	PickedCamera: { deviceId: Schema.NullOr(Schema.String) },
-	PickedNoise: { mode: NoiseMode },
-	PickedInputMode: { mode: InputMode },
-	/** 0 to 1 on the meter's scale; null is automatic. */
-	ChangedSensitivity: { sensitivity: Schema.NullOr(Schema.Finite) },
-	PickedTalkKey: { code: Schema.String },
-	/** The push-to-talk key went down, and up again (or the window lost the focus). */
-	PressedTalk: {},
-	ReleasedTalk: {},
-	/** The calls (by session) whose numbers a reader shows (`shares.collects`); a stale one is ignored. */
-	ChangedDemand: { statsFor: Schema.Array(Schema.Finite) },
-})
-export type VoiceCallMessage = typeof VoiceCallMessage.Type
-
-const Call = Schema.Struct({
-	/** Bumped by every join, so answers and events of a replaced call are dropped. */
-	session: Schema.Finite,
-	channelId: ChannelId,
-	/** The channel's title when the call was joined, and its page. */
-	name: Schema.String,
-	href: Schema.String,
-	phase: Schema.Literals(["Joining", "Connected", "Reconnecting"]),
-	/** Null until `voice.join` answers; then the session runs. */
-	credentials: Schema.NullOr(VoiceCredentials),
-	quality: VoiceQuality,
-	peers: Schema.Array(VoicePeer),
-	/** The last reading while someone watches the connection; null otherwise. */
-	stats: Schema.NullOr(VoiceStats),
-	/** The browser holds the call's sound back until the next press or key. */
-	isAudioBlocked: Schema.Boolean,
-})
-export type Call = typeof Call.Type
-
-export const VoiceCallModel = Schema.Struct({
-	call: Schema.NullOr(Call),
-	sessions: Schema.Finite,
-	/** The user's mic switch. The mic is also off while deafened, whatever this says. */
-	isMuted: Schema.Boolean,
-	isDeafened: Schema.Boolean,
-	isStageOpen: Schema.Boolean,
-	/** By user id (a peer's id), so a choice outlives the call it was made in. */
-	peerSettings: Schema.Record(Schema.String, PeerSetting),
-	/** Null is the system's default device. */
-	inputId: Schema.NullOr(Schema.String),
-	outputId: Schema.NullOr(Schema.String),
-	cameraId: Schema.NullOr(Schema.String),
-	/** What cleans the mic, as chosen. What runs can differ: `noiseInUse`. */
-	noise: NoiseMode,
-	/**
-	 * Why the filter asked for (Hazel's own, or Krisp) is not running on this call; null while it
-	 * is, or none is asked for.
-	 */
-	noiseFallback: Schema.NullOr(NoiseFallback),
-	/** A filter failing was said once; a second call that fails only shows it in the settings. */
-	hasToldNoise: Schema.Boolean,
-	/** Whether the user was told the input stage (sensitivity, push to talk) would not run: once. */
-	hasToldInput: Schema.Boolean,
-	inputMode: InputMode,
-	/** The level a sound must reach to be sent, 0 to 1 on the meter's scale; null is automatic. */
-	sensitivity: Schema.NullOr(Schema.Finite),
-	/** The push-to-talk key, a `KeyboardEvent.code`. */
-	talkKey: Schema.String,
-	/** The push-to-talk key is down. */
-	isTalking: Schema.Boolean,
-	/** The calls (by session) whose connection numbers a reader has on screen. */
-	statsFor: Schema.Array(Schema.Finite),
-})
-export type VoiceCallModel = typeof VoiceCallModel.Type
-
-/** What the call's readers see. */
-export const VoiceCallShared = Schema.Struct({
-	call: Schema.NullOr(Call),
-	isMuted: Schema.Boolean,
-	isDeafened: Schema.Boolean,
-	isStageOpen: Schema.Boolean,
-	peerSettings: Schema.Record(Schema.String, PeerSetting),
-	inputId: Schema.NullOr(Schema.String),
-	outputId: Schema.NullOr(Schema.String),
-	cameraId: Schema.NullOr(Schema.String),
-	noise: NoiseMode,
-	noiseFallback: Schema.NullOr(NoiseFallback),
-	inputMode: InputMode,
-	sensitivity: Schema.NullOr(Schema.Finite),
-	talkKey: Schema.String,
-	isTalking: Schema.Boolean,
-})
-export type VoiceCallShared = typeof VoiceCallShared.Type
-
-/** One change made in the audio settings, as the surface holding them passes it on to the call. */
-export const AudioSetting = Schema.TaggedUnion({
-	Input: { deviceId: Schema.NullOr(Schema.String) },
-	Output: { deviceId: Schema.NullOr(Schema.String) },
-	Camera: { deviceId: Schema.NullOr(Schema.String) },
-	Noise: { mode: NoiseMode },
-	InputMode: { mode: InputMode },
-	Sensitivity: { sensitivity: Schema.NullOr(Schema.Finite) },
-	TalkKey: { code: Schema.String },
-})
-export type AudioSetting = typeof AudioSetting.Type
-
-/** What the call is sent for a change made in the audio settings. */
-export const settingMessage = (setting: AudioSetting) =>
-	Match.valueTags(setting, {
-		Input: ({ deviceId }) => VoiceCallMessage.PickedInput({ deviceId }),
-		Output: ({ deviceId }) => VoiceCallMessage.PickedOutput({ deviceId }),
-		Camera: ({ deviceId }) => VoiceCallMessage.PickedCamera({ deviceId }),
-		Noise: ({ mode }) => VoiceCallMessage.PickedNoise({ mode }),
-		InputMode: ({ mode }) => VoiceCallMessage.PickedInputMode({ mode }),
-		Sensitivity: ({ sensitivity }) => VoiceCallMessage.ChangedSensitivity({ sensitivity }),
-		TalkKey: ({ code }) => VoiceCallMessage.PickedTalkKey({ code }),
-	})
-
-/** What a reader tells the call: which call's connection numbers it shows, if any. */
-export const VoiceCallReport = Schema.Struct({ statsFor: Schema.NullOr(Schema.Finite) })
-
-export const settingOf = (settings: Readonly<Record<string, PeerSetting>>, peerId: string): PeerSetting =>
-	settings[peerId] ?? DEFAULT_PEER_SETTING
-
-/** What a peer's setting plays at: nothing while silenced. */
-const playedVolume = (setting: PeerSetting) => (setting.isMuted ? 0 : setting.volume)
-
-/** The mic is closed when the user muted it, and always while deafened. */
-const isMicOff = (model: Pick<VoiceCallModel, "isMuted" | "isDeafened">) => model.isMuted || model.isDeafened
-
-/**
- * The connection is read while its numbers are on screen: a popover, or the call view. A popover
- * left open on an earlier call does not count: only one on this call does.
- */
-const isSampling = (model: VoiceCallModel) =>
-	model.isStageOpen || (model.call !== null && model.statsFor.includes(model.call.session))
-
-/** `voice.join`, settled into the call's next Message. */
-export class FetchVoiceCredentials extends Command.Service<FetchVoiceCredentials>()(
-	"hazel/voice/FetchVoiceCredentials",
-	{
-		args: { session: Schema.Finite, channelId: ChannelId },
-		success: VoiceCallMessage,
-	},
-) {
-	static readonly layer = this.toLayer(
-		Effect.map(Effect.service(HazelRpc), (rpc) => ({ session, channelId }) => {
-			const failed = (reason: JoinFailure, detail: string) =>
-				Effect.succeed(VoiceCallMessage.FailedJoin({ session, reason, detail }))
-			return rpc("voice.join", { channelId }).pipe(
-				Effect.map((credentials) => VoiceCallMessage.SucceededCredentials({ session, credentials })),
-				Effect.catchTags({
-					VoiceNotConfiguredError: () => failed("NotConfigured", ""),
-					UnauthorizedError: () => failed("Unauthorized", ""),
-				}),
-				// BOUNDARY: transport and server failures all read as "the server could not" here.
-				Effect.tapError((error) => Effect.logWarning("voice.join failed", error)),
-				Effect.catch((error) => failed("Server", String(error))),
-			)
-		}),
-	)
-}
-
-/** What the running session is asked, in order (`CallMedia.control`). */
-export class SendVoiceControls extends Command.Service<SendVoiceControls>()("hazel/voice/SendVoiceControls", {
-	args: { controls: Schema.Array(VoiceControl) },
-	success: Component.Noop,
-}) {
-	static readonly layer = this.toLayer(
-		Effect.map(
-			Effect.service(CallMedia),
-			(media) =>
-				({ controls }) =>
-					Effect.as(Effect.forEach(controls, media.control, { discard: true }), Component.noop),
-		),
-	)
-}
-
-/** The mic's settings, kept for the next page (`settings.ts`). */
-export class SaveVoiceSettings extends Command.Service<SaveVoiceSettings>()("hazel/voice/SaveVoiceSettings", {
-	args: { settings: VoiceSettings },
-	success: Component.Noop,
-}) {
-	static readonly layer = this.toLayer(
-		Effect.succeed(({ settings }) =>
-			Effect.sync(() => {
-				saveVoiceSettings(settings)
-				return Component.noop
-			}),
-		),
-	)
-}
-
-/** The call at a glance, to whatever shows it outside the call (`presence.ts`). */
-export class ReportVoicePresence extends Command.Service<ReportVoicePresence>()(
-	"hazel/voice/ReportVoicePresence",
-	{ args: { call: Schema.NullOr(VoiceCallGlance) }, success: Component.Noop },
-) {
-	static readonly layer = this.toLayer(
-		Effect.succeed(({ call }) =>
-			Effect.sync(() => {
-				setVoicePresence(call)
-				return Component.noop
-			}),
-		),
-	)
-}
-
-/** A call's sound (`cues.ts`), at the app's sound volume. */
-export class PlayVoiceCue extends Command.Service<PlayVoiceCue>()("hazel/voice/PlayVoiceCue", {
-	args: { cue: VoiceCue, volume: Schema.Finite },
-	success: Component.Noop,
-}) {
-	static readonly layer = this.toLayer(
-		Effect.succeed(({ cue, volume }) =>
-			Effect.sync(() => {
-				playCue(cue, volume)
-				return Component.noop
-			}),
-		),
-	)
-}
-
-/** Why a join failed on this device (`CallJoinError`), as the toast says it. */
-export const joinFailureOf = (reason: JoinFailureReason): JoinFailure =>
-	Match.value(reason).pipe(
-		Match.when("micBlocked", () => "MicBlocked" as const),
-		Match.when("micMissing", () => "MicMissing" as const),
-		Match.whenOr("timedOut", "failed", () => "Media" as const),
-		Match.exhaustive,
-	)
-
-export const failureToast = (reason: JoinFailure, detail: string) =>
-	Match.value(reason).pipe(
-		Match.when("NotConfigured", () => ({
-			title: "Voice calls aren't set up here",
-			description: "This server has no LiveKit keys.",
-		})),
-		Match.when("Unauthorized", () => ({
-			title: "Couldn't join the call",
-			description: "You don't have access to this channel.",
-		})),
-		// A refused or missing mic gets its own words and what to do; anything else is shown as it came.
-		Match.when("MicBlocked", () => ({
-			title: "Microphone access is blocked",
-			description: "Allow the microphone for this site in your browser, then join again.",
-		})),
-		Match.when("MicMissing", () => ({
-			title: "No microphone found",
-			description: "Connect one, then join again.",
-		})),
-		Match.when("Media", () => ({
-			title: "Couldn't join the call",
-			description: detail || "Check your connection, then try again.",
-		})),
-		Match.when("Server", () => ({
-			title: "Couldn't join the call",
-			description: detail || "Try again in a moment.",
-		})),
-		Match.exhaustive,
-	)
-
-/** Why the mic switch failed, for its toast. */
-const controlToast = (control: "mute" | "unmute") =>
-	Match.value(control).pipe(
-		Match.when("mute", () => ({
-			title: "Couldn't mute",
-			description: "Your microphone is still on. Try again, or leave the call.",
-		})),
-		Match.when("unmute", () => ({
-			title: "Couldn't unmute",
-			description: "Check that this site may use your microphone.",
-		})),
-		Match.exhaustive,
-	)
-
-/** A noise filter would not load or start: said once, calmly, with what runs in its place. */
-const noiseToast = (filter: NoiseFilterName) => ({
-	title: Match.value(filter).pipe(
-		Match.when("hazel", () => "Noise suppression couldn't start"),
-		Match.when("krisp", () => "Krisp noise suppression couldn't start"),
-		Match.exhaustive,
-	),
-	description: "Your browser's standard noise suppression is on instead.",
-})
-
-/** A camera or a screen share that did not start: what happened, and what to do about it. */
-const mediaFailedToast = (media: VoiceMedia, reason: MediaFailure) =>
-	Match.value(media).pipe(
-		Match.when("camera", () =>
-			Match.value(reason).pipe(
-				Match.when("denied", () => ({
-					title: "Camera access is blocked",
-					description: "Allow the camera for this site in your browser, then try again.",
-				})),
-				Match.when("missing", () => ({
-					title: "No camera found",
-					description: "Connect one, then try again.",
-				})),
-				Match.when("failed", () => ({
-					title: "Couldn't turn the camera on",
-					description: "Another app may be using it. Close it, then try again.",
-				})),
-				Match.exhaustive,
-			),
-		),
-		Match.when("screen", () =>
-			Match.value(reason).pipe(
-				// Refused before any picker: the system's own permission, not this site's.
-				Match.when("denied", () => ({
-					title: "Screen sharing is blocked",
-					description:
-						"Allow your browser to record the screen in your system's privacy settings, then try again.",
-				})),
-				Match.whenOr("missing", "failed", () => ({
-					title: "Couldn't share your screen",
-					description: "Try again, or pick another window.",
-				})),
-				Match.exhaustive,
-			),
-		),
-		Match.exhaustive,
-	)
+} from "./protocol"
+import { loadVoiceSettings, type VoiceSettings } from "./settings"
 
 /** The user in their own call; undefined until the session has said who is in it. */
 export const selfOf = (call: Pick<Call, "peers">): VoicePeer | undefined =>
 	call.peers.find((peer) => peer.isSelf)
-
-/** The gate would not run, by the mode it was for. */
-const inputToast = (mode: InputMode) =>
-	Match.value(mode).pipe(
-		Match.when("pushToTalk", () => ({
-			title: "Push to talk couldn't start",
-			description: "Your microphone is muted. Switch to voice activity to talk.",
-		})),
-		Match.when("voice", () => ({
-			title: "Input sensitivity couldn't start",
-			description: "Your microphone sends everything, as with automatic sensitivity.",
-		})),
-		Match.exhaustive,
-	)
 
 /** The call as a page outside it shows it; null without one. */
 export const glanceOf = (model: Pick<VoiceCallModel, "call">): VoiceCallGlance | null =>
@@ -627,12 +274,24 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 		next.isTalking === model.isTalking
 			? []
 			: [VoiceControl.cases.SetTalking.make({ talking: next.isTalking })]
-	const withPeerSetting = (peerId: string, setting: PeerSetting): Next => ({
-		model: { ...model, peerSettings: { ...model.peerSettings, [peerId]: setting } },
-		commands: send(VoiceControl.cases.SetPeerVolume.make({ peerId, volume: playedVolume(setting) })),
+	const withPeerSetting = (peer: string, setting: PeerSetting): Next => ({
+		model: { ...model, peerSettings: { ...model.peerSettings, [peer]: setting } },
+		commands: send(
+			VoiceControl.cases.SetPeerVolume.make({ peerId: peer, volume: playedVolume(setting) }),
+		),
 	})
 
 	return VoiceCallMessage.match(message, {
+		LoadedSettings: ({ settings }) => ({
+			model: {
+				...model,
+				noise: settings.noise,
+				inputMode: settings.inputMode,
+				sensitivity: settings.sensitivity,
+				talkKey: settings.talkKey,
+			},
+			commands: none,
+		}),
 		RequestedJoin: (target) =>
 			// Asked for the call it is already in: show it.
 			call !== null && call.channelId === target.channelId
@@ -926,8 +585,8 @@ export const VoiceCall = Hazel.component({
 	// A reload cannot bring a call back: its session is gone with the page.
 	restore: false,
 }).make({
-	// The mic's settings are this browser's, from the last page.
-	init: () => ({ ...initialModel, ...loadVoiceSettings() }),
+	// The mic's settings are the device's, from the last page: they arrive as the call starts.
+	init: () => initialModel,
 	update: ($, message) => {
 		const next = update($.model, message, $.props)
 		if (next.model === $.model && next.commands.length === 0) return $.model
@@ -956,24 +615,30 @@ export const VoiceCall = Hazel.component({
 		const talkKey = call?.phase === "Connected" && model.inputMode === "pushToTalk" ? model.talkKey : ""
 
 		return [
-			Subscription.make("joinRequests", [], () =>
-				eventsOf("AppRequest").pipe(
-					Stream.map(({ request }) => request),
-					Stream.filter((request) => request._tag === "JoinVoice"),
-					Stream.map(({ channelId, name }) => VoiceCallMessage.RequestedJoin({ channelId, name })),
+			Subscription.make("settings", [], () =>
+				Stream.fromEffect(loadVoiceSettings).pipe(
+					Stream.map((settings) => VoiceCallMessage.LoadedSettings({ settings })),
 				),
 			),
-			Subscription.make("stageRequests", [], () =>
-				eventsOf("AppRequest").pipe(
-					Stream.map(({ request }) => request),
-					Stream.filter((request) => request._tag === "ShowVoiceCall"),
-					Stream.map(({ channelId }) => VoiceCallMessage.RequestedStage({ channelId })),
+			Subscription.make("requests", [], () =>
+				fromHost((host) => host.requests).pipe(
+					Stream.map((request) =>
+						Match.valueTags(request, {
+							JoinVoice: ({ channelId, name }) =>
+								VoiceCallMessage.RequestedJoin({ channelId, name }),
+							ShowVoiceCall: ({ channelId }) => VoiceCallMessage.RequestedStage({ channelId }),
+						}),
+					),
 				),
 			),
 			// Emits nothing: when the call's owner goes (signing out), what it last reported of the
 			// call goes with it, so no header is left saying "In call".
 			Subscription.make("presence", [], () =>
-				Stream.never.pipe(Stream.ensuring(Effect.sync(() => setVoicePresence(null)))),
+				fromHost(() => Stream.never).pipe(
+					Stream.ensuring(
+						Effect.flatMap(Effect.service(CallHost), (host) => host.reportPresence(null)),
+					),
+				),
 			),
 			// Runs while the call has credentials; a new session (or none) ends the old one.
 			Subscription.make(
@@ -1002,7 +667,7 @@ export const VoiceCall = Hazel.component({
 			Subscription.make("pushToTalk", [talkKey], ([key]) =>
 				key === ""
 					? Stream.empty
-					: talkSignals(key).pipe(
+					: fromHost((host) => host.talkSignals(key)).pipe(
 							Stream.map((signal) =>
 								signal === "press"
 									? VoiceCallMessage.PressedTalk()
@@ -1025,13 +690,3 @@ export const VoiceCall = Hazel.component({
 	},
 	parts: () => ({}),
 })
-
-/** The call's Commands, on the app's RPC client, and the media its surfaces run on (LiveKit's). */
-export const voiceCallLayer = Layer.mergeAll(
-	VoiceAnnouncer.layer,
-	FetchVoiceCredentials.layer,
-	SendVoiceControls.layer,
-	SaveVoiceSettings.layer,
-	PlayVoiceCue.layer,
-	ReportVoicePresence.layer,
-).pipe(Layer.provideMerge(liveKitMediaLayer))

@@ -6,7 +6,6 @@ import {
 	jitterRating,
 	lossRating,
 	millisecondsLabel,
-	namespaced,
 	NO_VALUE,
 	overallRating,
 	percentLabel,
@@ -14,10 +13,9 @@ import {
 	routeLabel,
 	routeNote,
 	rttRating,
-	type StatsEntry,
-	summarize,
 	worseOf,
-} from "./stats"
+} from "@hazel/shared-screens/voice/stats-labels"
+import { namespaced, type StatsEntry, summarize } from "./stats"
 
 /** A call's numbers out of `getStats()` entries, and how they read. */
 

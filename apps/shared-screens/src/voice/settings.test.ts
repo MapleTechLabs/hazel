@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest"
-import {
-	isLiveKitCloud,
-	type NoiseFilterName,
-	noisePlan,
-	noiseWanted,
-} from "@hazel/shared-screens/voice/protocol"
+import { isLiveKitCloud, type NoiseFilterName, noisePlan, noiseWanted } from "./protocol"
 import { defaultVoiceSettings, settingsOf, type VoiceSettings } from "./settings"
 
 const defaults: VoiceSettings = {

@@ -9,10 +9,10 @@
  * capture (`devices.ts`), unmounting it stops both.
  */
 import { Subscription, UiSchema } from "@effect/ui"
-import { detectPlatform } from "@hazel/shared-screens/lib/keybindings/key-combo"
+import { detectPlatform } from "../lib/keybindings/key-combo"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Match, Option, Schema, Stream } from "effect"
-import { CallMedia } from "@hazel/shared-screens/voice/media"
+import { CallMedia } from "./media"
 import {
 	InputMode,
 	isKrisp,
@@ -22,8 +22,9 @@ import {
 	VoiceCapabilities,
 	type VoiceDevice,
 	VoiceDevices,
-} from "@hazel/shared-screens/voice/protocol"
-import { isModifierKey, recordedKeys, talkKeyLabel } from "./talk-key"
+} from "./protocol"
+import { fromHost } from "./host"
+import { isModifierKey, talkKeyLabel } from "./talk-key"
 import { DEFAULT_SENSITIVITY, noiseInUse } from "./VoiceCall"
 
 /** The select's value for "whatever the system uses"; a device id is never this. */
@@ -66,8 +67,8 @@ const optionsOf = (list: ReadonlyArray<VoiceDevice>) => [
 ]
 
 /** The chosen device while it is still plugged in; else the system's. */
-const selected = (list: ReadonlyArray<VoiceDevice>, deviceId: string | null) =>
-	deviceId !== null && list.some((device) => device.id === deviceId) ? deviceId : SYSTEM
+const selected = (list: ReadonlyArray<VoiceDevice>, chosen: string | null) =>
+	chosen !== null && list.some((device) => device.id === chosen) ? chosen : SYSTEM
 
 const deviceIdOf = (value: string) => (value === SYSTEM ? null : value)
 
@@ -75,8 +76,8 @@ const deviceIdOf = (value: string) => (value === SYSTEM ? null : value)
  * Whether a chosen device was unplugged. An empty list is not that: a browser lists nothing it can
  * name until the page has had the mic.
  */
-const isGone = (list: ReadonlyArray<VoiceDevice>, deviceId: string | null) =>
-	deviceId !== null && list.length > 0 && !list.some((device) => device.id === deviceId)
+const isGone = (list: ReadonlyArray<VoiceDevice>, chosen: string | null) =>
+	chosen !== null && list.length > 0 && !list.some((device) => device.id === chosen)
 
 /**
  * Why there is no mic to test, in the picker's words: the page may not use it, or none is plugged
@@ -275,7 +276,7 @@ export const VoiceDevicePicker = Hazel.component({
 		),
 		Subscription.make("recording", [model.isRecording], ([isRecording]) =>
 			isRecording
-				? recordedKeys.pipe(
+				? fromHost((host) => host.recordedKeys).pipe(
 						Stream.map((recorded) =>
 							recorded._tag === "Key"
 								? VoiceDevicePickerMessage.RecordedKey({ code: recorded.code })
