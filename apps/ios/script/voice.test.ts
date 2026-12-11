@@ -34,6 +34,8 @@ const voice: ShellVoice = {
 	setDeafened: (deafened) => asked.push(`deafened ${deafened}`),
 	setPeerVolume: (identity, volume) => asked.push(`volume ${identity} ${volume}`),
 	setOutput: (id) => asked.push(`output ${id}`),
+	setCamera: (enabled) => asked.push(`camera ${enabled}`),
+	setCameraPosition: (position) => asked.push(`camera position ${position}`),
 	disconnect: () => asked.push("disconnect"),
 	cue: (name, volume) => asked.push(`cue ${name} ${volume}`),
 	systemRings: false,
@@ -60,7 +62,19 @@ const layer = phoneCallLayer({ channelOf: (id) => (id === channelId ? general : 
 	Layer.provide(keyValue),
 )
 
-const peer = (id: string, isSelf = false) => ({
+/** A person in a snapshot; a picture's id rides on it while a camera or a screen shows. */
+interface SnapshotPeer {
+	readonly id: string
+	readonly name: string
+	readonly isSelf: boolean
+	readonly isMuted: boolean
+	readonly isDeafened: boolean
+	readonly isSpeaking: boolean
+	readonly cameraTrack?: string
+	readonly screenTrack?: string
+}
+
+const peer = (id: string, isSelf = false): SnapshotPeer => ({
 	id,
 	name: id,
 	isSelf,
@@ -76,9 +90,10 @@ interface SnapshotMore {
 	readonly ask?: "mute" | "unmute"
 	readonly micDenied?: boolean
 	readonly outputs?: ReadonlyArray<{ readonly id: string; readonly label: string; readonly kind: string }>
+	readonly failure?: { readonly media: "camera"; readonly reason: "denied" | "missing" | "failed" }
 }
 
-const snapshot = (phase: string, peers: ReadonlyArray<ReturnType<typeof peer>>, more: SnapshotMore = {}) =>
+const snapshot = (phase: string, peers: ReadonlyArray<SnapshotPeer>, more: SnapshotMore = {}) =>
 	JSON.stringify({ phase, peers, outputs: [], micDenied: false, ...more })
 
 const start: VoiceStart = {
@@ -201,7 +216,7 @@ describe("phone CallMedia", () => {
 		}).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise)
 	})
 
-	it("refuses a camera it cannot publish yet", async () => {
+	it("turns the camera on and over, passes the peers' video, and tells a camera that failed", async () => {
 		const events: Array<VoiceEvent> = []
 		await Effect.gen(function* () {
 			const media = yield* CallMedia
@@ -211,11 +226,36 @@ describe("phone CallMedia", () => {
 			)
 			yield* settle
 			listener?.(snapshot("connected", [peer("ada", true)]))
-			yield* media.control({ _tag: "SetCamera", enabled: false })
 			yield* media.control({ _tag: "SetCamera", enabled: true })
+			yield* media.control({ _tag: "SetCameraDevice", deviceId: "back" })
+			yield* media.control({ _tag: "SetCameraDevice", deviceId: null })
 			yield* settle
+			expect(asked.filter((line) => line.startsWith("camera"))).toEqual([
+				"camera true",
+				"camera position back",
+				"camera position front",
+			])
+			const devices = yield* media.devices.pipe(Stream.take(1), Stream.runHead)
+			expect(Option.getOrThrow(devices).cameras.map((camera) => camera.id)).toEqual(["front", "back"])
+
+			listener?.(
+				snapshot("connected", [
+					peer("ada", true),
+					{ ...peer("grace"), cameraTrack: "TR_cam", screenTrack: "TR_screen" },
+				]),
+			)
+			listener?.(
+				snapshot("connected", [peer("ada", true)], {
+					failure: { media: "camera", reason: "denied" },
+				}),
+			)
+			yield* settle
+			const changed = events.filter((event) => event._tag === "ChangedPeers")
+			expect(changed[0]).toMatchObject({
+				peers: [{ id: "ada" }, { id: "grace", cameraTrack: "TR_cam", screenTrack: "TR_screen" }],
+			})
 			expect(events.filter((event) => event._tag === "MediaFailed")).toEqual([
-				{ _tag: "MediaFailed", media: "camera", reason: "missing" },
+				{ _tag: "MediaFailed", media: "camera", reason: "denied" },
 			])
 		}).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise)
 	})

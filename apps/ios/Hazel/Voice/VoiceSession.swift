@@ -7,6 +7,10 @@ import os
 /// credentials, publishes the mic, plays everyone else, and reports the call as a `Snapshot` on every
 /// change (who is in it, who speaks, the phase, the outputs). The script (`script/voice.ts`) owns the
 /// call's life (heartbeats, leaving); this only carries the media. The audio session is `CallAudio`'s.
+///
+/// A camera, the user's own or a peer's, and a peer's shared screen are pictures the peers carry by
+/// id (`Peer.cameraTrack`, `screenTrack`, the track's sid); the tracks themselves are kept in
+/// `VideoTracks` for the `CallVideo` extension to draw, as the web keeps them in `media.ts`.
 @MainActor
 final class VoiceSession {
     /// What the script is told, as JSON (`script/voice.ts` `NativeSnapshot`).
@@ -27,6 +31,14 @@ final class VoiceSession {
         /// What the system's call screen asked (`mute`, `unmute`): the script decides, as for its
         /// own buttons, and sets the mic back here. Only on the snapshot that carries the ask.
         var ask: String?
+        /// A camera that would not start, on the snapshot after it only.
+        var failure: Failure?
+    }
+
+    /// A camera that would not start: `denied` (by the user), `missing` (none here), `failed`.
+    struct Failure: Encodable {
+        let media: String
+        let reason: String
     }
 
     struct Peer: Encodable {
@@ -37,6 +49,10 @@ final class VoiceSession {
         let isMuted: Bool
         let isDeafened: Bool
         let isSpeaking: Bool
+        /// The picture's id in `VideoTracks`, while the camera is on.
+        let cameraTrack: String?
+        /// The shared screen's, while sharing.
+        let screenTrack: String?
     }
 
     /// Tells the others what LiveKit does not carry: that this client is deafened (`room.ts`).
@@ -54,6 +70,11 @@ final class VoiceSession {
     private var volumes: [String: Double] = [:]
     private var delegate: Delegate?
     private var pending = false
+    /// The camera is wanted on, and which one.
+    private var isCameraOn = false
+    private var cameraPosition: AVCaptureDevice.Position = .front
+    /// A camera that would not start, told on the next snapshot.
+    private var failure: Failure?
 
     /// The mic is off (muted or deafened): what the system's call screen shows.
     var isMicOff: Bool { isMuted || isDeafened }
@@ -92,6 +113,10 @@ final class VoiceSession {
                 phase = "connected"
                 changed()
                 try await applyMic()
+                // A camera turned on while joining starts now; one that will not is told.
+                if isCameraOn {
+                    do { try await applyCamera() } catch { refuseCamera("failed") }
+                }
                 await tell()
             } catch {
                 CallAudio.log.error("[voice] connect failed: \(error.localizedDescription, privacy: .public)")
@@ -124,6 +149,43 @@ final class VoiceSession {
         CallAudio.select(output: id)
     }
 
+    /// Turns the camera on or off. A camera the system will not give (denied, none on the device,
+    /// one that fails to start) stays off and is told on the next snapshot.
+    func setCamera(_ enabled: Bool) {
+        isCameraOn = enabled
+        Task {
+            guard enabled else {
+                try? await applyCamera()
+                return changed()
+            }
+            if let reason = await Self.cameraRefusal() {
+                return refuseCamera(reason)
+            }
+            do {
+                try await applyCamera()
+                changed()
+            } catch {
+                CallAudio.log.error("[voice] camera failed: \(error.localizedDescription, privacy: .public)")
+                refuseCamera((error as? LiveKitError)?.type == .deviceNotFound ? "missing" : "failed")
+            }
+        }
+    }
+
+    /// Picks the front or back camera (`front`, `back`); a camera on now turns over.
+    func setCameraPosition(_ position: String) {
+        cameraPosition = position == "back" ? .back : .front
+        guard isCameraOn,
+              let track = room.localParticipant.firstCameraPublication?.track as? LocalVideoTrack,
+              let capturer = track.capturer as? CameraCapturer else { return }
+        let wanted = cameraPosition
+        Task {
+            do { _ = try await capturer.set(cameraPosition: wanted) } catch {
+                CallAudio.log.error("[voice] camera not turned: \(error.localizedDescription, privacy: .public)")
+            }
+            changed()
+        }
+    }
+
     /// How loud `identity` plays here; nobody else hears a difference.
     func setVolume(_ volume: Double, of identity: String) {
         volumes[identity] = max(0, min(1, volume))
@@ -149,6 +211,31 @@ final class VoiceSession {
     private func applyMic() async throws {
         guard phase == "connected" || phase == "reconnecting" else { return }
         _ = try await room.localParticipant.setMicrophone(enabled: !isMuted && !isDeafened && !micDenied)
+    }
+
+    /// The camera as wanted, once the room is joined; the camera asked for before then starts with it.
+    private func applyCamera() async throws {
+        guard phase == "connected" || phase == "reconnecting" else { return }
+        try await room.localParticipant.setCamera(
+            enabled: isCameraOn,
+            captureOptions: CameraCaptureOptions(position: cameraPosition)
+        )
+    }
+
+    private func refuseCamera(_ reason: String) {
+        isCameraOn = false
+        failure = Failure(media: "camera", reason: reason)
+        changed()
+    }
+
+    /// Why the system will not give a camera now, asking the user the first time; nil when it will.
+    private static func cameraRefusal() async -> String? {
+        guard AVCaptureDevice.default(for: .video) != nil else { return "missing" }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: return nil
+        case .notDetermined: return await AVCaptureDevice.requestAccess(for: .video) ? nil : "denied"
+        default: return "denied"
+        }
     }
 
     /// Each peer at their volume here; deafened, nobody plays.
@@ -181,6 +268,7 @@ final class VoiceSession {
         CallAudio.onRouteChange = nil
         CallAudio.end()
         flush()
+        VideoTracks.shared.keep([:])
     }
 
     /// Reports on the next turn, once for a burst of events.
@@ -198,19 +286,37 @@ final class VoiceSession {
     }
 
     private func flush(ask: String? = nil) {
+        var pictures: [String: VideoTrack] = [:]
+        let peers = phase == "connecting" ? [] : peers(keeping: &pictures)
+        if phase != "disconnected" { VideoTracks.shared.keep(pictures) }
+        let failure = self.failure
+        self.failure = nil
         report(Snapshot(
             phase: phase,
             reason: reason,
-            peers: phase == "connecting" ? [] : peers(),
+            peers: peers,
             outputs: CallAudio.isInCall ? CallAudio.outputs : [],
             output: CallAudio.isInCall ? CallAudio.currentOutput : nil,
             micDenied: micDenied,
             quality: Self.quality(room.localParticipant.connectionQuality),
-            ask: ask
+            ask: ask,
+            failure: failure
         ))
     }
 
-    private func peers() -> [Peer] {
+    /// The track of `participant`'s `source` while it shows, kept in `pictures` under its id.
+    private static func picture(
+        of participant: Participant, _ source: Track.Source, keeping pictures: inout [String: VideoTrack]
+    ) -> String? {
+        guard let publication = participant.trackPublications.values.first(where: { $0.source == source }),
+              !publication.isMuted,
+              let track = publication.track as? VideoTrack,
+              let sid = track.sid?.stringValue else { return nil }
+        pictures[sid] = track
+        return sid
+    }
+
+    private func peers(keeping pictures: inout [String: VideoTrack]) -> [Peer] {
         let local = room.localParticipant
         let me = Peer(
             id: local.identity?.stringValue ?? "",
@@ -219,19 +325,24 @@ final class VoiceSession {
             isSelf: true,
             isMuted: isMuted || isDeafened || micDenied,
             isDeafened: isDeafened,
-            isSpeaking: local.isSpeaking
+            isSpeaking: local.isSpeaking,
+            cameraTrack: Self.picture(of: local, .camera, keeping: &pictures),
+            screenTrack: Self.picture(of: local, .screenShareVideo, keeping: &pictures)
         )
-        let others = room.remoteParticipants.values.map { participant in
+        var others: [Peer] = []
+        for participant in room.remoteParticipants.values {
             let id = participant.identity?.stringValue ?? ""
-            return Peer(
+            others.append(Peer(
                 id: id,
                 name: participant.name.flatMap { $0.isEmpty ? nil : $0 } ?? id,
                 avatarUrl: Self.avatar(participant.metadata),
                 isSelf: false,
                 isMuted: !participant.isMicrophoneEnabled(),
                 isDeafened: deafenedPeers.contains(id),
-                isSpeaking: participant.isSpeaking
-            )
+                isSpeaking: participant.isSpeaking,
+                cameraTrack: Self.picture(of: participant, .camera, keeping: &pictures),
+                screenTrack: Self.picture(of: participant, .screenShareVideo, keeping: &pictures)
+            ))
         }
         // In the order they joined, as the web lists them.
         return [me] + others.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -339,6 +450,12 @@ private final class Delegate: NSObject, RoomDelegate, @unchecked Sendable {
         main { $0.changed() }
     }
     func room(_: Room, participant _: LocalParticipant, didPublishTrack _: LocalTrackPublication) {
+        main { $0.changed() }
+    }
+    func room(_: Room, participant _: LocalParticipant, didUnpublishTrack _: LocalTrackPublication) {
+        main { $0.changed() }
+    }
+    func room(_: Room, participant _: RemoteParticipant, didUnsubscribeTrack _: RemoteTrackPublication) {
         main { $0.changed() }
     }
     func room(_: Room, participant: RemoteParticipant, didSubscribeTrack publication: RemoteTrackPublication) {

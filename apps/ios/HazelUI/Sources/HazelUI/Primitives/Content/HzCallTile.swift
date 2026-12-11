@@ -73,8 +73,10 @@ private struct CallTileFace: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: small ? .top : .center)
                     .opacity(video && media ? 0 : 1)
                 if video && media {
-                    // The picture is the tile's whole box; a shared screen is never cropped.
+                    // The picture is the tile's whole box; a shared screen is never cropped. An
+                    // extension's placeholder inset is dropped there, as the web's `margin: 0`.
                     ZStack { SlotView(tree: tree, node: node, name: "media") }
+                        .environment(\.hzScreenFills, true)
                         .frame(width: geo.size.width, height: geo.size.height)
                         .clipped()
                 }

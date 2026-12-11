@@ -73,6 +73,7 @@ final class AppModel: PathOpener {
         runtime.start()
         HtmlRenders.register()
         GifPickers.register()
+        CallVideos.register()
     }
 
     /// Each runtime's shell commands name it, so a command from a runtime already replaced (a
