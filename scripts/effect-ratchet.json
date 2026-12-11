@@ -3,7 +3,7 @@
 		"asAny": 4,
 		"asNever": 22,
 		"asUnknownAs": 12,
-		"bigFile": 12,
+		"bigFile": 9,
 		"catchCause": 10,
 		"effectPromise": 21,
 		"moduleLet": 3,
@@ -11,7 +11,7 @@
 		"orDie": 61,
 		"processEnv": 1,
 		"stringId": 169,
-		"switch": 27,
+		"switch": 26,
 		"tryCatch": 2
 	},
 	"apps/bot-gateway": {
