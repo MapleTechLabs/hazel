@@ -12,7 +12,7 @@ import { svg } from "../../icons.ts"
 import { mark } from "../../motion.ts"
 import { ditherLayer } from "../content/dither.ts"
 import { flag, part, type Plain, type Primitive } from "../define.ts"
-import { attachTip } from "../overlays/tooltip.ts"
+import { attachTip } from "@mapletechlabs/tessera/web/primitives/overlays/tooltip"
 import { chatCss } from "./styles.ts"
 
 /** Raises `event` with `payload` if the view handles it; true when it did. */

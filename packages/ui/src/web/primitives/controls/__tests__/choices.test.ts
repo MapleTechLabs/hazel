@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest"
 import type { Plain } from "../../define.ts"
 import { create, type Primitive } from "../../../primitives.ts"
-import { snap } from "../slider.ts"
+import { snap } from "@mapletechlabs/tessera/web/primitives/controls/slider"
 
 const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string> = []) => {
 	const primitive = create(document, `hz:${tag}`) as Primitive

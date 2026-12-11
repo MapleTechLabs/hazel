@@ -15,7 +15,7 @@ import { trackPlacement } from "../../focus/position.ts"
 import { makePopoverPanel } from "../../focus/surface.ts"
 import { glyph } from "../../icons.ts"
 import { flag, part } from "../define.ts"
-import { gridStep, openerRect } from "./emojiPicker.ts"
+import { gridStep, openerRect } from "@mapletechlabs/tessera/web/primitives/overlays/emojiPicker"
 import { controlledOverlay } from "./overlay.ts"
 import { spinner } from "./spinner.ts"
 

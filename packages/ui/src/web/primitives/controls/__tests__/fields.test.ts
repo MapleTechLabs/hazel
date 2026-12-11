@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest"
 import { create, type Primitive } from "../../../primitives.ts"
 import type { Plain } from "../../define.ts"
-import { accepts } from "../dropZone.ts"
+import { accepts } from "@mapletechlabs/tessera/web/primitives/controls/dropZone"
 import { takeDropped } from "../dropped.ts"
 
 const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string> = []) => {

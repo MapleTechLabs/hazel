@@ -6,6 +6,19 @@ the Effect UI source, and swarm executability against the Hazel codebase). Build
 cross-platform-ui.md"). Spike: branch `t3/effect-ui-native-spike`, `apps/ios/effect-ui/` and
 `apps/ios/EffectUiSpike/`.
 
+## Where to make changes
+
+The shared vocabulary, token definitions, recipes, CSS and Swift theme generators,
+TypeScript native host and reusable DOM renderers now live in
+[Tessera](https://github.com/MapleTechLabs/tessera). `@hazel/ui` keeps the public
+Hazel imports and composes the shared renderers with local components such as chat,
+the composer and branded views. Icons, product extensions and SwiftUI views stay in Hazel.
+
+For a shared change, test it in Tessera first. Pin its new commit in
+`packages/ui/package.json`, update the Bun lockfile, then run `bun run --cwd packages/ui ui:generate`
+and review both the CSS and Swift output. Run `ui:check`, `test` and `test:browser`
+in that package. The design notes below describe the original implementation.
+
 ## Summary
 
 Shared screens are written once, as Effect UI components in our own element vocabulary (`hazel`):

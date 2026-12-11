@@ -15,7 +15,7 @@ import { ditherLayer } from "../content/dither.ts"
 import { ensureStyles as ensureContentStyles } from "../content/styles.ts"
 import { definePrimitive, flag, part, type Primitive } from "../define.ts"
 import { createMenuList } from "../overlays/menu-list.ts"
-import { attachTip } from "../overlays/tooltip.ts"
+import { attachTip } from "@mapletechlabs/tessera/web/primitives/overlays/tooltip"
 import {
 	attachments,
 	badge,

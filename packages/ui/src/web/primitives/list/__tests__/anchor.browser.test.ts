@@ -8,10 +8,10 @@ import type { Plain, Primitive } from "../../define.ts"
 
 const inBrowser = typeof navigator !== "undefined" && /Chrome|HeadlessChrome/.test(navigator.userAgent)
 
-let List: typeof import("../list.ts")
+let List: typeof import("@mapletechlabs/tessera/web/primitives/list/list")
 
 beforeAll(async () => {
-	if (inBrowser) List = await import("../list.ts")
+	if (inBrowser) List = await import("@mapletechlabs/tessera/web/primitives/list/list")
 })
 
 afterEach(() => {

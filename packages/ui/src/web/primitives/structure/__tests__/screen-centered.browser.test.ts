@@ -9,7 +9,7 @@ import type { Primitive } from "../../define.ts"
 
 const inBrowser = typeof navigator !== "undefined" && /Chrome|HeadlessChrome/.test(navigator.userAgent)
 
-let Screen: typeof import("../screen.ts")
+let Screen: typeof import("@mapletechlabs/tessera/web/primitives/structure/screen")
 let viewport: (width: number, height: number) => Promise<void>
 
 beforeAll(async () => {
@@ -17,7 +17,7 @@ beforeAll(async () => {
 	await import("../../../../style/generated/tokens.css")
 	const { page } = await import("vitest/browser")
 	viewport = (width, height) => page.viewport(width, height)
-	Screen = await import("../screen.ts")
+	Screen = await import("@mapletechlabs/tessera/web/primitives/structure/screen")
 })
 
 afterEach(() => {
