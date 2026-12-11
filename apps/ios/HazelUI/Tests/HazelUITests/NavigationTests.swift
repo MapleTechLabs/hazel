@@ -138,4 +138,61 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(pops(sent), [["depth": 1]])
         XCTAssertEqual(nav.viewControllers.count, 2, "no one handles pop: the stack returns to the route")
     }
+
+    /// Ids: 1 navigation, 2 a split view (its root screen) with 3 its content screen; a detail is a
+    /// slot on 2 holding a screen.
+    private let splitMount = Fixture.batch(seq: 1, ops: [
+        #"["create",1,"hz:navigation"]"#, #"["events",1,["pop"]]"#,
+        #"["create",2,"hz:splitView"]"#, #"["events",2,["dismissDetail"]]"#,
+        #"["create",3,"hz:screen"]"#, #"["props",3,{"title":"general"}]"#,
+        #"["create",4,"hz:text"]"#, #"["text",4,"messages"]"#, #"["insert",3,4,null]"#,
+        #"["insert",2,3,null]"#, #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
+    ])
+
+    /// The Model opens a detail: slot `slot` on the split view with screen `screen` in it.
+    private func openDetail(seq: Int, slot: NodeId, screen: NodeId) -> Data {
+        Fixture.batch(seq: seq, ops: [
+            #"["create",\#(slot),"hz:slot"]"#, #"["props",\#(slot),{"name":"detail"}]"#,
+            #"["create",\#(screen),"hz:screen"]"#, #"["props",\#(screen),{"title":"Thread","back":true}]"#,
+            #"["insert",\#(slot),\#(screen),null]"#, #"["insert",2,\#(slot),null]"#,
+        ])
+    }
+
+    private func dismissals(_ sent: [Inbound]) -> Int {
+        sent.filter { if case .fire(2, "dismissDetail", _, _) = $0 { true } else { false } }.count
+    }
+
+    func testCompactDetailPushesAndNativePopRaisesDismissDetail() async throws {
+        let tree = Tree()
+        var sent: [Inbound] = []
+        tree.outbound = { sent.append($0) }
+        try tree.apply(WireDecoder.decode(splitMount))
+        let controller = await host(tree)
+        let nav = try XCTUnwrap(stack(in: controller))
+        XCTAssertEqual(nav.viewControllers.count, 1)
+
+        // The Model opens the detail: on a phone it is pushed over the content.
+        try tree.apply(WireDecoder.decode(openDetail(seq: 2, slot: 10, screen: 11)))
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.count, 2, "a compact split view's detail is pushed")
+
+        // The system back closes the detail: `dismissDetail` on the split view, once, and no `pop`.
+        nav.popViewController(animated: false)
+        await settle(controller)
+        XCTAssertEqual(dismissals(sent), 1, "a native pop of the detail raises dismissDetail")
+        XCTAssertEqual(pops(sent), [], "the route's screens are not popped")
+        XCTAssertEqual(nav.viewControllers.count, 1)
+
+        // The Model follows: the detail goes, and nothing more is raised or pushed.
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 3, ops: [#"["remove",10]"#])))
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.count, 1)
+        XCTAssertEqual(dismissals(sent), 1)
+
+        // A detail opened again is pushed again.
+        try tree.apply(WireDecoder.decode(openDetail(seq: 4, slot: 12, screen: 13)))
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.count, 2, "the next detail is pushed")
+        XCTAssertEqual(pops(sent), [])
+    }
 }
