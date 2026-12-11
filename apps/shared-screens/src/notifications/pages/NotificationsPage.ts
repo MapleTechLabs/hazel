@@ -24,6 +24,7 @@ import {
 	unreadChannelTitle,
 	visibleUnreadChannels,
 } from "./unreads"
+import { catchCommonWith } from "../../lib/failure-message"
 
 export const InboxTab = Schema.Literals(["mentions", "unreads", "all"])
 export type InboxTab = typeof InboxTab.Type
@@ -82,7 +83,7 @@ export class MarkChannelRead extends Command.Service<MarkChannelRead>()(
 					}),
 					// BOUNDARY: every other failure (offline, signed out, the server) reads the same here.
 					Effect.tapCause((cause) => Effect.logWarning("mark channel read failed", cause)),
-					Effect.catchCause(() =>
+					catchCommonWith((reason) =>
 						Effect.succeed(
 							NotificationsMessage.FailedMarkChannelRead({ channelId, reason: "Other" }),
 						),
@@ -108,7 +109,7 @@ export class MarkAllChannelsRead extends Command.Service<MarkAllChannelsRead>()(
 					Effect.as(NotificationsMessage.SucceededMarkAllRead()),
 					// BOUNDARY: any failure puts the channels back and says so.
 					Effect.tapCause((cause) => Effect.logWarning("mark all read failed", cause)),
-					Effect.catchCause(() =>
+					catchCommonWith(() =>
 						Effect.succeed(NotificationsMessage.FailedMarkAllRead({ channelIds })),
 					),
 				)

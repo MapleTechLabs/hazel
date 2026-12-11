@@ -7,7 +7,7 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Schema } from "effect"
 import { Session } from "../app/session"
 import { closeModal, errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
-import { reasonOf, toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const DeleteChannelProps = Schema.Struct({
@@ -55,15 +55,10 @@ export class DeleteChannel extends Command.Service<DeleteChannel>()("hazel/modal
 									),
 							}),
 							// BOUNDARY: every other failure reads as its common reason.
-							Effect.catchCause((cause) =>
-								toast(
-									errorToast(
-										toFailureMessage(
-											reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
-											{},
-										),
-									),
-								).pipe(Effect.as(DeleteChannelMessage.FailedDeleteChannel())),
+							catchCommonWith((reason) =>
+								toast(errorToast(toFailureMessage(reason))).pipe(
+									Effect.as(DeleteChannelMessage.FailedDeleteChannel()),
+								),
 							),
 						),
 					),

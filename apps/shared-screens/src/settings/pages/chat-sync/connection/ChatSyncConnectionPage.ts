@@ -17,7 +17,7 @@ import { Session } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
 import { SuggestionPrompt } from "../../../../customers/ui/SuggestionPrompt"
 import { errorToast, successToast } from "../../../../modals/feedback"
-import { reasonOf, toFailureMessage } from "../../../../lib/failure-message"
+import { catchCommonWith, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
 import { ChatSyncBackend } from "../../../chat-sync/backend"
 import { chatSyncBackendLayer } from "../../../chat-sync/backend-live"
 import {
@@ -338,6 +338,12 @@ export class CreateLink extends Command.Service<CreateLink>()("hazel/chat-sync/C
 	)
 }
 
+/** A failed create's toast: its reason's copy. */
+const failedCreateChannel = (reason: CommonReason) => {
+	const copy = toFailureMessage(reason)
+	return M.FailedCreateChannel({ toast: { title: copy.title, description: copy.description ?? null } })
+}
+
 /** The link dialog's "New channel": a public Hazel channel the link then targets. */
 export class CreateHazelChannel extends Command.Service<CreateHazelChannel>()(
 	"hazel/chat-sync/CreateHazelChannel",
@@ -364,18 +370,11 @@ export class CreateHazelChannel extends Command.Service<CreateHazelChannel>()(
 							Effect.map((result) =>
 								M.SucceededCreateChannel({ channel: { id: result.data.channelId, name } }),
 							),
-							// BOUNDARY: the action names no failure of its own; each reads as its common reason.
-							Effect.catchCause((cause) => {
-								const copy = toFailureMessage(
-									reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
-									{},
-								)
-								return Effect.succeed(
-									M.FailedCreateChannel({
-										toast: { title: copy.title, description: copy.description ?? null },
-									}),
-								)
-							}),
+							// A refused request reads as unexpected; every other failure as its common reason.
+							Effect.catchTag("InvalidChannelRequestError", () =>
+								Effect.succeed(failedCreateChannel("Unexpected")),
+							),
+							catchCommonWith((reason) => Effect.succeed(failedCreateChannel(reason))),
 							Effect.provideService(HazelRpc, rpc),
 						),
 		),

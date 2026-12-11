@@ -11,7 +11,7 @@ import { Cause, Effect, Schema } from "effect"
 import { Navigate, OpenModal, ShowToast } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
 import { errorToast, successToast } from "../../../../modals/feedback"
-import { CommonReason, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
+import { CommonReason, reasonOf, toFailureMessage, catchCommonWith } from "../../../../lib/failure-message"
 import { botCard, pageHeader } from "../../../integrations/cards"
 import { Bot, installedBotsStream } from "../../../integrations/data"
 
@@ -68,7 +68,7 @@ export class UninstallBot extends Command.Service<UninstallBot>()(
 						ActiveOrganizationRequiredError: () => failed("NoActiveOrganization"),
 					}),
 					// BOUNDARY: every other failure is a common reason, never server text.
-					Effect.catchCause((cause) => failed(reasonOf(Cause.squash(cause)))),
+					catchCommonWith(failed),
 				)
 			}
 		}),

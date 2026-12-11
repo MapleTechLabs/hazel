@@ -8,7 +8,7 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Schema } from "effect"
 import { Session } from "../app/session"
 import { channelHref, closeModal, errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
-import { reasonOf, toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, type CommonReason, reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const ChannelType = Schema.Literals(["public", "private"])
@@ -66,22 +66,17 @@ export class CreateChannel extends Command.Service<CreateChannel>()("hazel/modal
 							Effect.tap((result) => navigate(channelHref(orgSlug, result.data.channelId))),
 							Effect.andThen(toast(successToast("Channel created successfully"))),
 							Effect.as(CreateChannelMessage.SucceededCreateChannel()),
-							// BOUNDARY: the action names no failure of its own; every one reads as its common reason.
-							Effect.catchCause((cause) =>
-								toast(
-									errorToast(
-										toFailureMessage(
-											reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
-											{},
-										),
-									),
-								).pipe(Effect.as(CreateChannelMessage.FailedCreateChannel())),
-							),
+							// A refused request reads as unexpected: the form already validates the name.
+							Effect.catchTag("InvalidChannelRequestError", () => failedCreate("Unexpected")),
+							catchCommonWith(failedCreate),
 						),
 					),
 		),
 	)
 }
+
+const failedCreate = (reason: CommonReason) =>
+	toast(errorToast(toFailureMessage(reason))).pipe(Effect.as(CreateChannelMessage.FailedCreateChannel()))
 
 const CreateChannelDef = Hazel.component({
 	name: "CreateChannelModal",

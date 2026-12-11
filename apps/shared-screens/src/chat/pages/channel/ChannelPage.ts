@@ -19,7 +19,7 @@ import { isInFront } from "../../../app/in-front"
 import { withData } from "../../../app/live"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { ChannelDetails } from "../../../channel-settings/ChannelDetails"
-import { catchCommon } from "../../../modals/feedback"
+import { catchCommon } from "../../../lib/failure-message"
 import { ChannelComposer } from "../../composer/ChannelComposer"
 import { ComposerRequests, type ComposerRequest } from "../../composer/host"
 import {

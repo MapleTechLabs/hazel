@@ -23,7 +23,7 @@ import { Leave, Navigate } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
 import { errorToast, successToast } from "../../../../modals/feedback"
-import { CommonReason, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
+import { CommonReason, reasonOf, toFailureMessage, catchCommon } from "../../../../lib/failure-message"
 import { featureCard, integrationLogo, sectionBody, sectionCard } from "../../../integrations/cards"
 import { getIntegrationById, type ConfigOption, type Integration } from "../../../integrations/catalog"
 import { Connection, connectionsStream, MAPLE_BOT_IDS } from "../../../integrations/data"
@@ -177,17 +177,6 @@ const M = IntegrationMessage
 
 // COMMANDS
 
-/** A request's failures the page does not name, as their common reason; an interrupt stays one. */
-const orCommon =
-	<Msg>(onFailure: (reason: CommonReason) => Msg) =>
-	<A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A | Msg, never, R> =>
-		// BOUNDARY: every failure but the request's own named ones reads as its common reason.
-		Effect.catchCause(effect, (cause) =>
-			Cause.hasInterruptsOnly(cause)
-				? Effect.interrupt
-				: Effect.succeed(onFailure(reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))))),
-		)
-
 const Provider = IntegrationConnection.IntegrationProvider
 const target = { orgId: OrganizationId, provider: Provider }
 
@@ -215,7 +204,7 @@ export class UninstallMaple extends Command.Service<UninstallMaple>()("hazel/int
 							ActiveOrganizationRequiredError: () =>
 								Effect.succeed(M.FailedUninstallMaple({ reason: "NoActiveOrganization" })),
 						}),
-						orCommon((reason) => M.FailedUninstallMaple({ reason })),
+						catchCommon((reason) => M.FailedUninstallMaple({ reason })),
 					),
 		),
 	)
@@ -238,7 +227,7 @@ export class GetOAuthUrl extends Command.Service<GetOAuthUrl>()("hazel/integrati
 						UnsupportedProviderError: () =>
 							Effect.succeed(M.FailedGetOAuthUrl({ reason: "UnsupportedProvider" })),
 					}),
-					orCommon((reason) => M.FailedGetOAuthUrl({ reason })),
+					catchCommon((reason) => M.FailedGetOAuthUrl({ reason })),
 				),
 		),
 	)
@@ -260,7 +249,7 @@ export class Disconnect extends Command.Service<Disconnect>()("hazel/integration
 						UnsupportedProviderError: () =>
 							Effect.succeed(M.FailedDisconnect({ reason: "UnsupportedProvider" })),
 					}),
-					orCommon((reason) => M.FailedDisconnect({ reason })),
+					catchCommon((reason) => M.FailedDisconnect({ reason })),
 				),
 		),
 	)
@@ -295,7 +284,7 @@ export class ConnectApiKey extends Command.Service<ConnectApiKey>()("hazel/integ
 								IntegrationUnavailableError: () =>
 									Effect.succeed(M.FailedConnectApiKey({ reason: "Unavailable" })),
 							}),
-							orCommon((reason) => M.FailedConnectApiKey({ reason })),
+							catchCommon((reason) => M.FailedConnectApiKey({ reason })),
 						),
 		),
 	)
@@ -328,7 +317,7 @@ export class GetT3CodeLink extends Command.Service<GetT3CodeLink>()("hazel/integ
 						Effect.map((response) =>
 							M.SucceededGetT3CodeLink({ link: toT3CodeLink(response.connection) }),
 						),
-						orCommon((reason) => M.FailedGetT3CodeLink({ reason })),
+						catchCommon((reason) => M.FailedGetT3CodeLink({ reason })),
 					),
 		),
 	)
@@ -357,7 +346,7 @@ export class StartT3CodeConnect extends Command.Service<StartT3CodeConnect>()(
 								T3CodeEnvironmentError: (error) =>
 									Effect.succeed(M.RejectedT3CodeEnvironment({ message: error.message })),
 							}),
-							orCommon((reason) => M.FailedStartT3CodeConnect({ reason })),
+							catchCommon((reason) => M.FailedStartT3CodeConnect({ reason })),
 						),
 		),
 	)
@@ -383,7 +372,7 @@ export class UpdateT3CodeSharing extends Command.Service<UpdateT3CodeSharing>()(
 							T3CodeNotConnectedError: () =>
 								Effect.succeed(M.FailedUpdateSharing({ requestId, reason: "NotConnected" })),
 						}),
-						orCommon((reason) => M.FailedUpdateSharing({ requestId, reason })),
+						catchCommon((reason) => M.FailedUpdateSharing({ requestId, reason })),
 					),
 		),
 	)
@@ -404,7 +393,7 @@ export class DisconnectT3Code extends Command.Service<DisconnectT3Code>()(
 							T3CodeNotConnectedError: () =>
 								Effect.succeed(M.FailedDisconnectT3Code({ reason: "NotConnected" })),
 						}),
-						orCommon((reason) => M.FailedDisconnectT3Code({ reason })),
+						catchCommon((reason) => M.FailedDisconnectT3Code({ reason })),
 					),
 		),
 	)

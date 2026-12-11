@@ -5,14 +5,20 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, type HazelRpc } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
+import type { CustomersInvalidRequestError, CustomersNotFoundError } from "@hazel/domain/rpc"
 import { CustomerSettingsId, CustomerSlaPolicyId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Layer, Match, Option, Predicate, Schema, Stream } from "effect"
+import { Effect, Layer, Match, Schema, Stream } from "effect"
 import type { AppRequests } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
 import { errorToast, toast } from "../../../../modals/feedback"
-import { type CommonReason, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
+import {
+	catchCommonWith,
+	type CommonError,
+	type CommonReason,
+	toFailureMessage,
+} from "../../../../lib/failure-message"
 import { modalServices } from "../../../../modals/services"
 import { makeCustomerQueries } from "../../../data/queries"
 import { makeSettingsData, SettingsRow } from "../../../data/settings"
@@ -161,7 +167,11 @@ export class RunSlaWrite extends Command.Service<RunSlaWrite>()("hazel/customers
 				const settle = (kind: SlaMessage & { _tag: "Settled" }, ok: boolean) =>
 					SlaMessage.Settled({ write: kind.write, ok, token: kind.token })
 				const plan: {
-					readonly effect: Effect.Effect<void, unknown, HazelRpc>
+					readonly effect: Effect.Effect<
+						void,
+						CommonError | CustomersNotFoundError | CustomersInvalidRequestError,
+						HazelRpc
+					>
 					readonly done: Effect.Effect<void, never, AppRequests>
 					readonly title: string
 					readonly settled: SlaMessage & { readonly _tag: "Settled" }
@@ -234,17 +244,11 @@ export class RunSlaWrite extends Command.Service<RunSlaWrite>()("hazel/customers
 						Effect.andThen(plan.done),
 						Effect.as(settle(plan.settled, true)),
 						// BOUNDARY: the policy gone or the order changed, else a common reason; the rows roll back.
-						Effect.catchCause((cause) => {
-							const error = Option.getOrUndefined(Cause.findErrorOption(cause))
-							const tag = Predicate.hasProperty(error, "_tag") ? error._tag : undefined
-							return failed(
-								tag === "CustomersNotFoundError"
-									? "NotFound"
-									: tag === "CustomersInvalidRequestError"
-										? "Invalid"
-										: reasonOf(error),
-							)
+						Effect.catchTags({
+							CustomersNotFoundError: () => failed("NotFound"),
+							CustomersInvalidRequestError: () => failed("Invalid"),
 						}),
+						catchCommonWith(failed),
 					),
 				)
 			}

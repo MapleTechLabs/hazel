@@ -4,6 +4,12 @@
  * URL shown once), and the channel's own webhooks with the form that creates one.
  */
 import { getBrandfetchIcon } from "../../../settings/integrations/catalog"
+import type {
+	ChannelNotFoundError,
+	ChannelWebhookNotFoundError,
+	GitHubSubscriptionNotFoundError,
+	RssSubscriptionNotFoundError,
+} from "@hazel/domain/rpc"
 import { RssSubscription } from "@hazel/domain/models"
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
@@ -23,12 +29,19 @@ import { Session } from "../../../app/session"
 import * as Confirm from "../../../components/ConfirmAction"
 import { formatDistanceToNow } from "../../../lib/format-distance"
 import { errorToast, successToast } from "../../../modals/feedback"
-import { CommonReason, isRetryableReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
+import {
+	catchCommon,
+	type CommonError,
+	CommonReason,
+	isRetryableReason,
+	reasonOf,
+	toFailureMessage,
+} from "../../../lib/failure-message"
 import { connectionsStream } from "../../../settings/integrations/data"
 import { webhookNameError } from "../../name-rules"
 import { pageHeader } from "../../ui"
-import { epochMsOf } from "../../../lib/instant"
 import { showToast } from "../../../lib/toast"
+import { epochMsOf } from "../../../lib/instant"
 
 export const Webhook = Schema.Struct({
 	id: ChannelWebhookId,
@@ -232,17 +245,6 @@ export const providerLogoUrl = (provider: Provider) =>
 
 // COMMANDS
 
-/** A request's failures the page does not name, as their common reason; an interrupt stays one. */
-const orCommon =
-	<Msg>(onFailure: (reason: CommonReason) => Msg) =>
-	<A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A | Msg, never, R> =>
-		// BOUNDARY: every failure but the request's own named ones reads as its common reason.
-		Effect.catchCause(effect, (cause) =>
-			Cause.hasInterruptsOnly(cause)
-				? Effect.interrupt
-				: Effect.succeed(onFailure(reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))))),
-		)
-
 /** The API's origin, where a webhook's URL points. */
 export class ReadApiUrl extends Command.Service<ReadApiUrl>()("hazel/channel-integrations/ReadApiUrl", {
 	args: {},
@@ -259,11 +261,17 @@ export class ReadApiUrl extends Command.Service<ReadApiUrl>()("hazel/channel-int
 const listArgs = { channelId: ChannelId, version: Schema.Finite }
 
 /** A list's failure: the channel gone, or a common reason. */
-const listFailed = (kind: RowKind, version: number) =>
-	Effect.catchTags({
-		ChannelNotFoundError: () =>
-			Effect.succeed(M.FailedList({ kind, version, reason: "ChannelNotFound" })),
-	})
+/** A list's failure: the channel gone, or any other as its common reason. */
+const listFailed =
+	(kind: RowKind, version: number) =>
+	<A, R>(effect: Effect.Effect<A, CommonError | ChannelNotFoundError, R>) =>
+		effect.pipe(
+			Effect.catchTags({
+				ChannelNotFoundError: () =>
+					Effect.succeed(M.FailedList({ kind, version, reason: "ChannelNotFound" })),
+			}),
+			catchCommon((reason) => M.FailedList({ kind, version, reason })),
+		)
 
 export class ListWebhooks extends Command.Service<ListWebhooks>()("hazel/channel-integrations/ListWebhooks", {
 	args: listArgs,
@@ -290,7 +298,6 @@ export class ListWebhooks extends Command.Service<ListWebhooks>()("hazel/channel
 							}),
 						),
 						listFailed("webhook", version),
-						orCommon((reason) => M.FailedList({ kind: "webhook", version, reason })),
 					),
 		),
 	)
@@ -321,7 +328,6 @@ export class ListRss extends Command.Service<ListRss>()("hazel/channel-integrati
 							}),
 						),
 						listFailed("rss", version),
-						orCommon((reason) => M.FailedList({ kind: "rss", version, reason })),
 					),
 		),
 	)
@@ -350,7 +356,6 @@ export class ListGitHub extends Command.Service<ListGitHub>()("hazel/channel-int
 							}),
 						),
 						listFailed("github", version),
-						orCommon((reason) => M.FailedList({ kind: "github", version, reason })),
 					),
 		),
 	)
@@ -384,7 +389,13 @@ export class RunRowAction extends Command.Service<RunRowAction>()("hazel/channel
 }) {
 	static readonly layer = this.toLayer(
 		Effect.map(Effect.service(HazelRpc), (rpc) => ({ kind, rowId, organizationId, isEnabled }) => {
-			const request =
+			const request: Effect.Effect<
+				unknown,
+				| CommonError
+				| ChannelWebhookNotFoundError
+				| RssSubscriptionNotFoundError
+				| GitHubSubscriptionNotFoundError
+			> =
 				kind === "webhook"
 					? isEnabled === null
 						? rpc("channelWebhook.delete", { id: ChannelWebhookId.make(rowId), organizationId })
@@ -415,7 +426,7 @@ export class RunRowAction extends Command.Service<RunRowAction>()("hazel/channel
 									isEnabled,
 								})
 			const notFound = () => Effect.succeed(M.FailedRowAction({ kind, rowId, reason: "NotFound" }))
-			return (request as Effect.Effect<unknown, { readonly _tag: string }>).pipe(
+			return request.pipe(
 				Effect.as(
 					M.SucceededRowAction({
 						kind,
@@ -424,14 +435,12 @@ export class RunRowAction extends Command.Service<RunRowAction>()("hazel/channel
 							isEnabled === null ? ROW_COPY[kind].deleted : ROW_COPY[kind].toggled(isEnabled),
 					}),
 				),
-				Effect.catchIf(
-					(error) =>
-						error._tag === "ChannelWebhookNotFoundError" ||
-						error._tag === "RssSubscriptionNotFoundError" ||
-						error._tag === "GitHubSubscriptionNotFoundError",
-					notFound,
-				),
-				orCommon((reason) => M.FailedRowAction({ kind, rowId, reason })),
+				Effect.catchTags({
+					ChannelWebhookNotFoundError: notFound,
+					RssSubscriptionNotFoundError: notFound,
+					GitHubSubscriptionNotFoundError: notFound,
+				}),
+				catchCommon((reason) => M.FailedRowAction({ kind, rowId, reason })),
 			)
 		}),
 	)
@@ -456,7 +465,7 @@ export class ConnectProvider extends Command.Service<ConnectProvider>()(
 					ChannelNotFoundError: () =>
 						Effect.succeed(M.FailedConnectProvider({ provider, reason: "ChannelNotFound" })),
 				}),
-				orCommon((reason) => M.FailedConnectProvider({ provider, reason })),
+				catchCommon((reason) => M.FailedConnectProvider({ provider, reason })),
 			)
 		}),
 	)
@@ -499,7 +508,7 @@ export class RunProviderAction extends Command.Service<RunProviderAction>()(
 							ChannelWebhookNotFoundError: () =>
 								Effect.succeed(M.FailedProviderAction({ provider, reason: "NotFound" })),
 						}),
-						orCommon((reason) => M.FailedProviderAction({ provider, reason })),
+						catchCommon((reason) => M.FailedProviderAction({ provider, reason })),
 					)
 				},
 		),
@@ -548,7 +557,7 @@ export class CreateWebhook extends Command.Service<CreateWebhook>()(
 							ChannelNotFoundError: () =>
 								Effect.succeed(M.FailedCreateWebhook({ reason: "ChannelNotFound" })),
 						}),
-						orCommon((reason) => M.FailedCreateWebhook({ reason })),
+						catchCommon((reason) => M.FailedCreateWebhook({ reason })),
 					),
 		),
 	)

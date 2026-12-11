@@ -6,7 +6,7 @@ import { MessageId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Schema } from "effect"
 import { closeModal, errorToast, ModalEvents, toast } from "./feedback"
-import { reasonOf, toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const DeleteMessageProps = Schema.Struct({ messageId: MessageId })
@@ -39,16 +39,7 @@ export class DeleteMessage extends Command.Service<DeleteMessage>()("hazel/modal
 							Effect.asVoid,
 							Effect.catchTags({ MessageNotFoundError: () => toast(errorToast(notFound)) }),
 							// BOUNDARY: every other failure reads as its common reason.
-							Effect.catchCause((cause) =>
-								toast(
-									errorToast(
-										toFailureMessage(
-											reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
-											{},
-										),
-									),
-								),
-							),
+							catchCommonWith((reason) => toast(errorToast(toFailureMessage(reason)))),
 							Effect.as(Component.noop),
 						),
 					),

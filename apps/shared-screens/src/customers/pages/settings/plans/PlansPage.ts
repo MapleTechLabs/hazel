@@ -9,7 +9,7 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { Session } from "../../../../app/session"
 import { errorToast, toast } from "../../../../modals/feedback"
-import { CommonReason, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
+import { catchCommonWith, CommonReason, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
 import { modalServices } from "../../../../modals/services"
 import { makeSettingsData, SettingsRow } from "../../../data/settings"
 import { isCustomersAdmin, pageHeader, readOnlyNotice, settingsColumn } from "../settings-page"
@@ -74,14 +74,10 @@ export class SavePlans extends Command.Service<SavePlans>()("hazel/customers/Sav
 					saveSettingsAction({ organizationId, settingsId, change: { addOnPlans } }).pipe(
 						Effect.as(PlansMessage.SettledSave()),
 						// BOUNDARY: every failure reads as its common reason.
-						Effect.catchCause((cause) =>
-							toast(
-								errorToast(
-									toFailureMessage(
-										reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
-									),
-								),
-							).pipe(Effect.as(PlansMessage.SettledSave())),
+						catchCommonWith((reason) =>
+							toast(errorToast(toFailureMessage(reason))).pipe(
+								Effect.as(PlansMessage.SettledSave()),
+							),
 						),
 					),
 				)

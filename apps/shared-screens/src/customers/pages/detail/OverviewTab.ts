@@ -29,7 +29,13 @@ import { makeIssueData, IssueRow } from "../../data/issues"
 import { makeCustomerQueries, SignalRow } from "../../data/queries"
 import { IssueSlaRow, makeSlaQueries, overdueByMs } from "../../data/sla"
 import { isSnoozeKey, SNOOZE_KEYS, snoozeUntil } from "../../queue/menus"
-import { failureCopy, failureOf, SignalAction, SignalActionFailure } from "../../queue/actions"
+import {
+	catchSignalFailure,
+	failureCopy,
+	SignalAction,
+	SignalActionFailure,
+	type SignalWriteError,
+} from "../../queue/actions"
 import { rangePicker } from "../../ui/filter-bar"
 import { personLabel, sourceMark } from "../../ui/identity"
 import { queueAction } from "../../ui/queue-row"
@@ -88,12 +94,15 @@ const M = OverviewMessage
 
 const Silent = Schema.Union([OverviewMessage, Component.Noop])
 
-const settled = (action: SignalAction) =>
-	Effect.match({
-		onSuccess: (): OverviewMessage | Component.Noop => Component.noop,
-		onFailure: (error: unknown): OverviewMessage | Component.Noop =>
-			M.FailedSignalAction({ action, reason: failureOf(error) }),
-	})
+const settled =
+	(action: SignalAction) =>
+	<A, R>(
+		effect: Effect.Effect<A, SignalWriteError, R>,
+	): Effect.Effect<OverviewMessage | Component.Noop, never, R> =>
+		effect.pipe(
+			Effect.as(Component.noop),
+			catchSignalFailure((reason) => Effect.succeed(M.FailedSignalAction({ action, reason }))),
+		)
 
 /** One signal action, optimistic: snooze until, done with an outcome, or (un)assign. */
 export class ActOnSignal extends Command.Service<ActOnSignal>()("hazel/customers/detail/ActOnSignal", {

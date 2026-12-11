@@ -32,6 +32,7 @@ import {
 	workSummaryOf,
 	workTitleOf,
 } from "./timeline"
+import { catchCommonWith, type CommonReason } from "../lib/failure-message"
 
 // STATE
 
@@ -195,8 +196,10 @@ const sent = (threadId: AssistantThreadId, messageId: AssistantItemId) => {
 			AssistantThreadNotFoundError: () => failed(THREAD_GONE, false),
 		},
 		// BOUNDARY: offline, signed out or the server: the ids are kept, so a retry is the same message.
-		other: (cause: unknown) =>
-			Effect.logWarning("assistant send failed", cause).pipe(Effect.andThen(failed(UNREACHABLE, true))),
+		other: (reason: CommonReason) =>
+			Effect.logWarning("assistant send failed", reason).pipe(
+				Effect.andThen(failed(UNREACHABLE, true)),
+			),
 	}
 }
 
@@ -213,7 +216,7 @@ export class StartThread extends Command.Service<StartThread>()("hazel/assistant
 				return rpc("assistant.start", args).pipe(
 					Effect.as(outcome.succeeded),
 					Effect.catchTags(outcome.failures),
-					Effect.catchCause(outcome.other),
+					catchCommonWith(outcome.other),
 				)
 			}
 		}),
@@ -233,7 +236,7 @@ export class SendMessage extends Command.Service<SendMessage>()("hazel/assistant
 				return rpc("assistant.send", args).pipe(
 					Effect.as(outcome.succeeded),
 					Effect.catchTags(outcome.failures),
-					Effect.catchCause(outcome.other),
+					catchCommonWith(outcome.other),
 				)
 			}
 		}),
@@ -259,7 +262,7 @@ export class AnswerQuestion extends Command.Service<AnswerQuestion>()("hazel/ass
 					}),
 					// BOUNDARY: every other failure (offline, the server) reads the same here.
 					Effect.tapCause((cause) => Effect.logWarning("assistant answer failed", cause)),
-					Effect.catchCause(() => failed(UNREACHABLE)),
+					catchCommonWith(() => failed(UNREACHABLE)),
 				)
 			}
 		}),
@@ -284,7 +287,7 @@ export class StopThread extends Command.Service<StopThread>()("hazel/assistant/S
 					}),
 					// BOUNDARY: every other failure (offline, the server) reads the same here.
 					Effect.tapCause((cause) => Effect.logWarning("assistant stop failed", cause)),
-					Effect.catchCause(() => failed(UNREACHABLE)),
+					catchCommonWith(() => failed(UNREACHABLE)),
 				)
 			}
 		}),
@@ -306,9 +309,7 @@ export class UpdateVisibility extends Command.Service<UpdateVisibility>()(
 					),
 					// BOUNDARY: every other failure (offline, the server) reads the same here.
 					Effect.tapCause((cause) => Effect.logWarning("assistant share failed", cause)),
-					Effect.catchCause(() =>
-						Effect.succeed(M.FailedUpdateVisibility({ message: UNREACHABLE })),
-					),
+					catchCommonWith(() => Effect.succeed(M.FailedUpdateVisibility({ message: UNREACHABLE }))),
 				)
 		}),
 	)
@@ -336,7 +337,7 @@ export class FetchStatus extends Command.Service<FetchStatus>()("hazel/assistant
 						}),
 					),
 					// BOUNDARY: a failed check is `Unknown`; sending still tries.
-					Effect.catchCause(() => Effect.succeed(M.FailedFetchStatus())),
+					catchCommonWith(() => Effect.succeed(M.FailedFetchStatus())),
 				)
 		}),
 	)

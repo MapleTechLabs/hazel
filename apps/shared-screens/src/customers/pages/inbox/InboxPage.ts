@@ -19,7 +19,7 @@ import { Navigate, ShowToast } from "../../../app/requests"
 import { withData } from "../../../app/live"
 import { Session } from "../../../app/session"
 import { channelHref, errorToast, successToast } from "../../../modals/feedback"
-import { CommonReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
+import { CommonReason, catchCommon, toFailureMessage } from "../../../lib/failure-message"
 import { modalServices } from "../../../modals/services"
 import { ChannelOption, makeChannelData } from "../../data/channels"
 import { formatRelative } from "../../data/format"
@@ -182,16 +182,6 @@ const M = InboxMessage
 
 // COMMANDS
 
-const failureOf = (error: unknown): IssueActionFailure =>
-	Match.value(
-		typeof error === "object" && error !== null && "_tag" in error ? String(error._tag) : undefined,
-	).pipe(
-		Match.when("CustomersNotFoundError", (): IssueActionFailure => "NotFound"),
-		// The assignee left the organization since the menu showed them.
-		Match.when("CustomersInvalidRequestError", (): IssueActionFailure => "Stale"),
-		Match.orElse(() => reasonOf(error)),
-	)
-
 /** Changes an issue (optimistic: the collection patches the row at once and rolls it back on failure). */
 export class UpdateIssue extends Command.Service<UpdateIssue>()("hazel/inbox/UpdateIssue", {
 	args: {
@@ -209,14 +199,19 @@ export class UpdateIssue extends Command.Service<UpdateIssue>()("hazel/inbox/Upd
 	static readonly layer = this.toLayer(
 		Effect.map(modalServices, ({ data, run }) => {
 			const { updateIssueAction } = makeIssueData(data)
-			return ({ organizationId, issueId, actor, action, ...change }) =>
-				run(updateIssueAction({ organizationId, issueId, actor, change })).pipe(
-					Effect.match({
-						onSuccess: () => M.SucceededIssueAction({ issueId, action }),
-						onFailure: (error) =>
-							M.FailedIssueAction({ issueId, action, reason: failureOf(error) }),
+			return ({ organizationId, issueId, actor, action, ...change }) => {
+				const failed = (reason: IssueActionFailure) =>
+					M.FailedIssueAction({ issueId, action, reason })
+				return run(updateIssueAction({ organizationId, issueId, actor, change })).pipe(
+					Effect.as(M.SucceededIssueAction({ issueId, action })),
+					Effect.catchTags({
+						CustomersNotFoundError: () => Effect.succeed(failed("NotFound")),
+						// The assignee left the organization since the menu showed them.
+						CustomersInvalidRequestError: () => Effect.succeed(failed("Stale")),
 					}),
+					catchCommon(failed),
 				)
+			}
 		}),
 	)
 }

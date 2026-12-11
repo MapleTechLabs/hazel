@@ -5,10 +5,10 @@ import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { BotId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Option, Predicate, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { Session } from "../app/session"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
-import { toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, type FailureMessage, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const InstallBotByIdProps = Schema.Struct({ session: Session })
@@ -43,11 +43,9 @@ const fieldErrors = {
 	BotAlreadyInstalledError: "This application is already installed in your workspace.",
 } as const
 
-const fieldErrorOf = (cause: Cause.Cause<unknown>): string | null => {
-	const error = Option.getOrUndefined(Cause.findErrorOption(cause))
-	const tag = Predicate.hasProperty(error, "_tag") ? error._tag : undefined
-	return tag === "BotNotFoundError" || tag === "BotAlreadyInstalledError" ? fieldErrors[tag] : null
-}
+/** The toast, and the message carrying the field's error (null: the field shows none). */
+const failedInstall = (copy: FailureMessage, error: string | null) =>
+	toast(errorToast(copy)).pipe(Effect.as(InstallBotByIdMessage.FailedInstallBot({ error })))
 
 /** `bot.installById`; legacy casts the text to a BotId, so a non-UUID fails as the client refuses it. */
 export class InstallBotById extends Command.Service<InstallBotById>()("hazel/modals/InstallBotById", {
@@ -70,15 +68,19 @@ export class InstallBotById extends Command.Service<InstallBotById>()("hazel/mod
 							yield* toast(successToast("Application installed successfully"))
 						}).pipe(
 							Effect.as(InstallBotByIdMessage.SucceededInstallBot()),
-							Effect.catchCause((cause) =>
-								toast(errorToast(toFailureMessage(cause, ownCopy))).pipe(
-									Effect.as(
-										InstallBotByIdMessage.FailedInstallBot({
-											error: fieldErrorOf(cause),
-										}),
+							Effect.catchTags({
+								BotNotFoundError: () =>
+									failedInstall(ownCopy.BotNotFoundError, fieldErrors.BotNotFoundError),
+								BotAlreadyInstalledError: () =>
+									failedInstall(
+										ownCopy.BotAlreadyInstalledError,
+										fieldErrors.BotAlreadyInstalledError,
 									),
-								),
-							),
+								// The modal always sends an organization; a missing one reads as unexpected.
+								ActiveOrganizationRequiredError: () =>
+									failedInstall(toFailureMessage("Unexpected"), null),
+							}),
+							catchCommonWith((reason) => failedInstall(toFailureMessage(reason), null)),
 						),
 					),
 		),

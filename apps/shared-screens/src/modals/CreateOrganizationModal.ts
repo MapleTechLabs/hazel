@@ -9,7 +9,7 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { SwitchOrganization } from "../shell/Chrome"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
-import { toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, type FailureMessage, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const CreateOrganizationProps = Schema.Struct({})
@@ -50,6 +50,9 @@ export const errorsOf = (model: CreateOrganizationModel) =>
 const isValid = (model: CreateOrganizationModel) =>
 	lengthError("", model.name.text) === null && lengthError("", model.slug.text) === null
 
+const failedCreate = (copy: FailureMessage) =>
+	toast(errorToast(copy)).pipe(Effect.as(CreateOrganizationMessage.FailedCreateOrganization()))
+
 const ownCopy = {
 	OrganizationSlugAlreadyExistsError: {
 		title: "Slug already taken",
@@ -86,11 +89,10 @@ export class CreateOrganization extends Command.Service<CreateOrganization>()(
 								slug: result.data.slug,
 							})
 						}).pipe(
-							Effect.catchCause((cause) =>
-								toast(errorToast(toFailureMessage(cause, ownCopy))).pipe(
-									Effect.as(CreateOrganizationMessage.FailedCreateOrganization()),
-								),
+							Effect.catchTag("OrganizationSlugAlreadyExistsError", () =>
+								failedCreate(ownCopy.OrganizationSlugAlreadyExistsError),
 							),
+							catchCommonWith((reason) => failedCreate(toFailureMessage(reason))),
 						),
 					),
 		),
