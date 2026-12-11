@@ -1,6 +1,6 @@
 import { crc32, deflateSync } from "node:zlib"
 import { describe, expect, it } from "vitest"
-import { pairDrift } from "./compare-platforms.ts"
+import { type Allowlist, pairDrift, updatedKnown } from "./compare-platforms.ts"
 import { decodePng, type Image } from "./png.ts"
 
 /** A PNG of `image` (8-bit RGBA, no filters): what the runners write, built here. */
@@ -100,5 +100,31 @@ describe("compare-platforms", () => {
 		expect(pairDrift(short, tall, 255).drift).toBeCloseTo(0.5, 1)
 		const blank = shot(32, 32, { x: 0, y: 0, size: 0 })
 		expect(pairDrift(blank, shot(8, 8, { x: 0, y: 0, size: 0 }), 255).drift).toBe(0)
+	})
+})
+
+describe("updatedKnown", () => {
+	const allowlist: Allowlist = {
+		tolerance: 0.2,
+		margin: 0.05,
+		known: {
+			"a/button/primary": { drift: 0.4, note: "iOS clamps the amber" },
+			"a/badge/count": { drift: 0.3 },
+			"b/lightbox/author": { drift: 0.5, note: "no caption on iOS yet" },
+		},
+	}
+
+	it("re-records the measured pairs, drops the ones that match now, and keeps the unmeasured", () => {
+		// A `--lane a` run: it measured the button and the badge, not the lightbox.
+		const known = updatedKnown(allowlist, [
+			{ key: "a/button/primary", drift: 0.35 },
+			{ key: "a/badge/count", drift: 0.1 },
+			{ key: "a/card/plain", drift: 0.25 },
+		])
+		expect(known).toEqual({
+			"a/button/primary": { drift: 0.35, note: "iOS clamps the amber" },
+			"a/card/plain": { drift: 0.25 },
+			"b/lightbox/author": { drift: 0.5, note: "no caption on iOS yet" },
+		})
 	})
 })

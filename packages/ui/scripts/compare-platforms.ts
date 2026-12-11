@@ -41,7 +41,7 @@ const Allowlist = Schema.Struct({
 	margin: Schema.Finite,
 	known: Schema.Record(Schema.String, Known),
 })
-type Allowlist = typeof Allowlist.Type
+export type Allowlist = typeof Allowlist.Type
 
 const WebReport = Schema.Array(
 	Schema.Struct({ run: Schema.String, id: Schema.String, outcome: Schema.String }),
@@ -188,6 +188,27 @@ interface Row extends PairDrift {
 	readonly key: string
 }
 
+/**
+ * The allowlist's pairs after `rows` were measured: each one measured is recorded at its drift, or
+ * dropped once it matches; a pair this run did not measure (a `--lane` or `--tags` run) keeps its
+ * record.
+ */
+export const updatedKnown = (
+	allowlist: Allowlist,
+	rows: ReadonlyArray<{ readonly key: string; readonly drift: number }>,
+): Record<string, Known> => {
+	const known = { ...allowlist.known }
+	for (const row of rows) {
+		if (row.drift <= allowlist.tolerance) {
+			delete known[row.key]
+			continue
+		}
+		const note = allowlist.known[row.key]?.note
+		known[row.key] = note === undefined ? { drift: row.drift } : { drift: row.drift, note }
+	}
+	return known
+}
+
 const main = () => {
 	const update = process.argv.includes("--update")
 	if (!existsSync(webShots)) {
@@ -260,12 +281,7 @@ const main = () => {
 	for (const line of fixed) console.log(`matches now (drop it from the allowlist): ${line}`)
 
 	if (update) {
-		const known: Record<string, Known> = {}
-		for (const row of rows) {
-			if (row.drift <= allowlist.tolerance) continue
-			const note = allowlist.known[row.key]?.note
-			known[row.key] = note === undefined ? { drift: row.drift } : { drift: row.drift, note }
-		}
+		const known = updatedKnown(allowlist, rows)
 		writeFileSync(allowlistFile, `${JSON.stringify({ ...allowlist, known }, null, "\t")}\n`)
 		console.log(`recorded ${Object.keys(known).length} known pairs in ${allowlistFile}`)
 		return
