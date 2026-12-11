@@ -9,6 +9,8 @@ on:
             - "packages/client-data/**"
             - "apps/shared-screens/**"
             - "apps/ios/**"
+            # The Swift contracts are generated from its schemas (`apps/ios/scripts/swift-contracts.ts`).
+            - "packages/domain/**"
             - ".github/workflows/hazel-ui.yml"
     push:
         branches: [main]
@@ -17,6 +19,8 @@ on:
             - "packages/client-data/**"
             - "apps/shared-screens/**"
             - "apps/ios/**"
+            # The Swift contracts are generated from its schemas (`apps/ios/scripts/swift-contracts.ts`).
+            - "packages/domain/**"
             - ".github/workflows/hazel-ui.yml"
 
 concurrency:
@@ -58,7 +62,9 @@ jobs:
                   bun run --cwd apps/ios typecheck
 
             - name: Generated files are current
-              run: bun run --cwd packages/ui ui:check
+              run: |
+                  bun run --cwd packages/ui ui:check
+                  bun run --cwd apps/ios contracts:check
 
             - name: Lint (hazel rules for shared screens)
               run: bunx oxlint --disable-nested-config --quiet packages/ui apps/shared-screens
@@ -103,7 +109,12 @@ jobs:
             - name: Inter for the snapshots (fontTools converts the web's woff2)
               run: python -m pip install --quiet fonttools brotli
 
+            # The generated API shapes against the schemas' goldens (Foundation only: on the Mac, no simulator).
+            - name: Swift contracts
+              run: bun run --cwd apps/ios test:contracts
+
             - name: HazelUI tests and snapshots
+              if: success() || failure()
               run: bun run --cwd apps/ios test:hazelui
 
             # The kit pixel diffs run here, not on Linux: Linux Chromium draws the same text at a different

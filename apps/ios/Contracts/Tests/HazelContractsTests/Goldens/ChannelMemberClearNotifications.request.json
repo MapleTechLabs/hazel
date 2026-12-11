@@ -1,0 +1,9 @@
+{
+	"_tag": "Request",
+	"id": "1",
+	"tag": "channelMember.clearNotifications",
+	"payload": {
+		"channelId": "0d4c3a1e-6b6f-4f7a-9d2c-6a3f7c1b2e40"
+	},
+	"headers": []
+}

@@ -7,6 +7,9 @@ options:
 packages:
     HazelUI:
         path: HazelUI
+    # The API's shapes, generated from `@hazel/domain` (`scripts/swift-contracts.ts`).
+    HazelContracts:
+        path: Contracts
     # Voice calls (`Hazel/Voice/`): LiveKit's client and its WebRTC build.
     LiveKit:
         url: https://github.com/livekit/client-sdk-swift
@@ -28,6 +31,7 @@ targets:
         platform: iOS
         dependencies:
             - package: HazelUI
+            - package: HazelContracts
             - package: LiveKit
             - target: NotificationService
             - target: Widgets
@@ -102,6 +106,8 @@ targets:
     NotificationService:
         type: app-extension
         platform: iOS
+        dependencies:
+            - package: HazelContracts
         sources:
             - path: NotificationService
             - path: Shared/WidgetInbox.swift

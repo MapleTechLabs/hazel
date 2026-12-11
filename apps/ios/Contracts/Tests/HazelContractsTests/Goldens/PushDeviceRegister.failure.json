@@ -1,0 +1,17 @@
+{
+	"_tag": "Exit",
+	"requestId": "1",
+	"exit": {
+		"_tag": "Failure",
+		"cause": [
+			{
+				"_tag": "Fail",
+				"error": {
+					"_tag": "UnauthorizedError",
+					"message": "Not a member",
+					"detail": "channel"
+				}
+			}
+		]
+	}
+}
