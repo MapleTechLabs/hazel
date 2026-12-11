@@ -4,7 +4,7 @@
  * Discord or Connect), each channel's customer as chat sees it (`channel_customers`, the org
  * source), and the optimistic link / unlink actions.
  */
-import { HazelRpc, liveQueryStream } from "@hazel/client-data"
+import { HazelRpc, liveQueryStream, type SyncedRow } from "@hazel/client-data"
 import type * as Customers from "@hazel/domain/customers"
 import { type Channel, ChannelCustomer } from "@hazel/domain/models"
 import {
@@ -218,7 +218,7 @@ export const makeChannelData = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.ChannelLink, Message>(
+			liveQueryStream<SyncedRow<Customers.ChannelLink>, Message>(
 				(q) =>
 					q
 						.from({ link: customerChannelLinkCollection })
@@ -268,7 +268,7 @@ export const makeChannelData = (data: CustomersData) => {
 			createdAt: props.at,
 			updatedAt: props.at,
 			deletedAt: null,
-		} as Customers.ChannelLink)
+		})
 		return { id: props.id }
 	}
 

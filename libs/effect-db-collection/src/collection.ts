@@ -183,6 +183,8 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 		private readonly hub: Pick<SyncHub, "runtime" | "events">,
 		/** The collection is wrapped in a persistence that restores its rows when it starts. */
 		private readonly expectsRestore: boolean,
+		/** Fixes a stored row (`DoCollectionConfig.reviveStored`). */
+		private readonly reviveStored: (row: T) => T = (row) => row,
 	) {}
 
 	private log(level: SyncLogLevel, message: string, annotations: Record<string, unknown>): void {
@@ -510,8 +512,10 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 		for (const { key, metadata } of rows) {
 			const stored = sourcesOfMetadata(metadata)
 			const sources = stored.filter((source) => this.sources.get(source)?.origin !== "delivered")
-			const value = valueOf(key)
-			if (sources.length < stored.length || value === undefined) keptAll = false
+			const kept = valueOf(key)
+			const value = kept === undefined ? undefined : this.reviveStored(kept)
+			// A revived row replaces the one TanStack hydrated, as a changed one would.
+			if (sources.length < stored.length || value === undefined || value !== kept) keptAll = false
 			if (sources.length === 0 || value === undefined) continue
 			const row = this.rows.get(key)
 			if (row === undefined) {
@@ -652,8 +656,13 @@ export interface DoCollectionConfig<T extends object, TKey extends string | numb
 	readonly table: string
 	/** Decodes synced rows (JSON encoding) and validates local mutations. */
 	readonly schema: Schema.Schema<T>
-	/** Rewrites a synced row before `schema` decodes it (e.g. timestamps into `Date`s). */
+	/** Rewrites a synced row before `schema` decodes it. */
 	readonly parseRow?: (row: unknown) => unknown
+	/**
+	 * Fixes a row restored from a persisted collection's storage, which `schema` does not decode
+	 * (e.g. a timestamp stored as text back into a `Date`). Returns the row itself when it is fine.
+	 */
+	readonly reviveStored?: (row: T) => T
 	/** Must equal the server's `pk` for the row (its `id`, or key columns joined with `:`). */
 	readonly getKey: (item: T) => TKey
 	readonly hub: SyncHub
@@ -697,7 +706,15 @@ export function doCollectionOptions<T extends object, TKey extends string | numb
 	const decode: typeof decodeSchema = parseRow
 		? (row, options) => decodeSchema(parseRow(row), options)
 		: decodeSchema
-	const mirror = new SourceMirror<T, TKey>(table, id, decode, config.getKey, hub, config.persisted === true)
+	const mirror = new SourceMirror<T, TKey>(
+		table,
+		id,
+		decode,
+		config.getKey,
+		hub,
+		config.persisted === true,
+		config.reviveStored,
+	)
 	mirror.concerns = isChannelPartition(sources)
 		? (source) => source.startsWith("channel:")
 		: isSourceSet(sources)

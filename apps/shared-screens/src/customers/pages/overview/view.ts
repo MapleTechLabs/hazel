@@ -25,7 +25,7 @@ import {
 } from "../../data/format"
 import { customerAccountOf, environmentCounts, environmentsHintOf, queueNameOf } from "../../data/groups"
 import { connectBillingTitle, PROVIDER_ORDER, providerOf, startingSource } from "../../data/providers"
-import { type AccountRow, msOf, type SignalRow } from "../../data/queries"
+import { type AccountRow, type SignalRow } from "../../data/queries"
 import { reasonSummary, type ShownSuggestion, shownSuggestions } from "../../data/suggestions"
 import { connectCard } from "../../ui/connect-card"
 import { companyLogo } from "../../ui/identity"
@@ -44,6 +44,7 @@ import {
 	quietAccounts,
 	SUGGESTIONS_SHOWN,
 } from "./data"
+import { epochMsOf } from "../../../lib/instant"
 
 type Result = Customers.OverviewResult
 type Msg = Message
@@ -675,7 +676,7 @@ const lifecycleSection = (h: H, model: OverviewModel, result: Result, context: C
 			name: entry.name,
 			logoUrl: entry.logoUrl,
 			detail: entry.planName ?? "",
-			date: msOf(entry.at),
+			date: epochMsOf(entry.at),
 			value,
 			tone,
 		})

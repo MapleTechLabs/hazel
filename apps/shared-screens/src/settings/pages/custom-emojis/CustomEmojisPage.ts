@@ -329,7 +329,7 @@ const emojisStream = (organizationId: OrganizationId) =>
 						id: row.id,
 						name: row.name,
 						imageUrl: row.imageUrl,
-						createdAtMs: row.createdAt ? new Date(row.createdAt).getTime() : null,
+						createdAtMs: row.createdAt ? row.createdAt.getTime() : null,
 						creatorName: `${row.creatorFirstName} ${row.creatorLastName}`,
 					})),
 				}),

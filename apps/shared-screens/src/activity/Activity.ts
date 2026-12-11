@@ -175,7 +175,7 @@ const notificationsStream = (memberId: OrganizationMemberId) =>
 					return {
 						id: row.notification.id,
 						isUnread: row.notification.readAt === null,
-						createdAtMs: new Date(row.notification.createdAt).getTime(),
+						createdAtMs: row.notification.createdAt.getTime(),
 						resourceType: row.notification.resourceType,
 						reason: row.notification.reason ?? null,
 						targetedResourceId: row.notification.targetedResourceId,

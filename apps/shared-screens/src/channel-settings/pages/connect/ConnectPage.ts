@@ -12,7 +12,7 @@ import {
 import { ChannelId, ConnectConversationId, ConnectInviteId, OrganizationId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { eq, inArray } from "@tanstack/db"
-import { Cause, DateTime, Effect, Layer, Match, Option, Schema, Stream } from "effect"
+import { Cause, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { liveQuery } from "../../../app/live"
 import { AppRequests } from "../../../app/requests"
 import { Session } from "../../../app/session"
@@ -29,6 +29,7 @@ import { relativeTimeText } from "../../../lib/relative-time"
 import { channelStream } from "../../../shell/queries"
 import { isRetryable, pageHeader } from "../../ui"
 import { ShareChannelModal } from "./ShareChannelModal"
+import { epochMsOf } from "../../../lib/instant"
 
 export const Mount = Schema.Struct({
 	id: Schema.String,
@@ -88,9 +89,6 @@ export const ConnectMessage = UiSchema.TaggedEnum({
 })
 export type ConnectMessage = typeof ConnectMessage.Type
 
-const msOf = (date: unknown): number =>
-	DateTime.isDateTime(date) ? DateTime.toEpochMillis(date) : new Date(date as string | Date).getTime()
-
 /** `listOutgoingInvitesQuery`, filtered to the invites this channel hosts. */
 export class GetOutgoingInvites extends Query.Service<GetOutgoingInvites>()(
 	"hazel/connect/GetOutgoingInvites",
@@ -114,7 +112,7 @@ export class GetOutgoingInvites extends Query.Service<GetOutgoingInvites>()(
 									id: invite.id,
 									targetValue: invite.targetValue,
 									status: invite.status,
-									createdAtMs: msOf(invite.createdAt),
+									createdAtMs: epochMsOf(invite.createdAt),
 								})),
 						),
 						// BOUNDARY: a failed load reads as its common reason.

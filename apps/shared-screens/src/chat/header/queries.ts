@@ -10,9 +10,6 @@ import { withData } from "../../app/live"
 import { makeChannelData } from "../../customers/data/channels"
 import { type HeaderChannel, type HeaderMember, inheritedLevelOf, type NotificationLevel } from "./model"
 
-const msOf = (value: Date | string | null | undefined) =>
-	value === null || value === undefined ? null : new Date(value).getTime()
-
 interface ChannelRow {
 	readonly id: ChannelId
 	readonly name: string
@@ -50,7 +47,7 @@ interface MemberRow {
 		readonly userId: UserId
 		readonly isHidden: boolean
 		readonly isMuted: boolean
-		readonly mutedUntil?: Date | string | null
+		readonly mutedUntil?: Date | null
 		readonly notificationLevel?: ChannelMember.NotificationLevel | null
 	}
 	readonly user?: {
@@ -95,7 +92,7 @@ export const membersStream = <M>(
 							userId: member.userId,
 							isHidden: member.isHidden,
 							isMuted: member.isMuted,
-							mutedUntilMs: msOf(member.mutedUntil),
+							mutedUntilMs: member.mutedUntil?.getTime() ?? null,
 							notificationLevel: member.notificationLevel ?? null,
 							displayName: isBot && bot !== undefined ? bot.name : name,
 							avatarUrl: user?.avatarUrl ?? null,

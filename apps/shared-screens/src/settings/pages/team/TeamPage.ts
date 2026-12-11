@@ -94,7 +94,7 @@ export const membersStream = <M>(
 						email: row.user.email,
 						avatarUrl: row.user.avatarUrl ?? null,
 						presenceStatus: row.presence?.status ?? null,
-						presenceLastSeenMs: row.presence ? new Date(row.presence.lastSeenAt).getTime() : null,
+						presenceLastSeenMs: row.presence ? row.presence.lastSeenAt.getTime() : null,
 					})),
 				),
 		),

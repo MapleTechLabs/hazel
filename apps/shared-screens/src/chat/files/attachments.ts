@@ -45,7 +45,7 @@ interface Row {
 		readonly fileName: string
 		readonly fileSize: number
 		readonly externalUrl?: string | null
-		readonly uploadedAt: Date | string
+		readonly uploadedAt: Date
 	}
 	readonly user?: {
 		readonly firstName: string
@@ -53,8 +53,6 @@ interface Row {
 		readonly avatarUrl?: string | null
 	} | null
 }
-
-const epochMs = (at: Date | string) => (typeof at === "string" ? Date.parse(at) : at.getTime())
 
 /** `useChannelAttachments`: the channel's uploaded, undeleted files with their uploader, newest first. */
 export const channelFilesStream = <Message>(
@@ -86,7 +84,7 @@ export const channelFilesStream = <Message>(
 						fileName: attachment.fileName,
 						fileSize: attachment.fileSize,
 						url: attachment.externalUrl?.trim() || `${cdnUrl}/${attachment.id}`,
-						uploadedAtMs: epochMs(attachment.uploadedAt),
+						uploadedAtMs: attachment.uploadedAt.getTime(),
 						uploader:
 							user === null || user === undefined
 								? null

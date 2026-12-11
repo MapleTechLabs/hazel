@@ -15,12 +15,13 @@ import { withData } from "../../../app/live"
 import { CommonReason, commonCopy, type ErrorCopy, reasonOf } from "../../../modals/feedback"
 import { formatCount, formatDate, formatRelative } from "../../data/format"
 import { impersonationSource } from "../../data/providers"
-import { makeCustomerQueries, msOf } from "../../data/queries"
+import { makeCustomerQueries } from "../../data/queries"
 import { customerHref } from "../../detail/model"
 import { stageBadge } from "../../ui/badges"
 import { companyLogo, personAvatar } from "../../ui/identity"
 import { appendPage, isPageSettled, LOADING_PAGE, pageArgs, pageFooter, paged, TabProps } from "./shared"
 import { TabEvents } from "./events"
+import { epochMsOf } from "../../../lib/instant"
 
 // MODEL
 
@@ -346,7 +347,7 @@ const championBanner = (h: H, rows: ReadonlyArray<ContactRow>) => {
 		[...rows, ...(detail?.contactsToReach ?? [])].find(
 			(row) => row.contact.id === account.championContactId,
 		)?.contact ?? null
-	const since = msOf(account.championInactiveSince)
+	const since = epochMsOf(account.championInactiveSince)
 	const days = Math.floor((nowMs - since) / DAY_MS)
 	const name = champion?.name ?? champion?.email ?? "Your champion"
 	const email = champion?.email ?? null

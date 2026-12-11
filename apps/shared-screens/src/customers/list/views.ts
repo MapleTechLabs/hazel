@@ -2,7 +2,7 @@
  * The customers list's saved views as data: the view rows and their tabs, what a tab applies (its draft), who
  * may change a view, the live query and the saved-view actions, and the CSV export.
  */
-import { HazelRpc, liveQueryStream } from "@hazel/client-data"
+import { HazelRpc, liveQueryStream, type SyncedRow } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerSavedViewId, type OrganizationId, UserId } from "@hazel/schema"
 import { optimisticAction } from "@hazel/effect-db-collection"
@@ -222,7 +222,7 @@ export const makeViewData = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.SavedView, Message>(
+			liveQueryStream<SyncedRow<Customers.SavedView>, Message>(
 				(q) =>
 					q
 						.from({ view: customerSavedViewCollection })

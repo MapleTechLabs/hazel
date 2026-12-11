@@ -47,20 +47,17 @@ export const PinnedMessagesModel = Schema.Struct({
 })
 export type PinnedMessagesModel = typeof PinnedMessagesModel.Type
 
-const msOf = (value: Date | string | null | undefined) =>
-	value === null || value === undefined ? null : new Date(value).getTime()
-
 interface PinRow {
 	readonly pinned: {
 		readonly id: PinnedMessageId
 		readonly messageId: MessageId
-		readonly pinnedAt: Date | string
+		readonly pinnedAt: Date
 	}
 	readonly message: {
 		readonly authorId: UserId
 		readonly content: string
-		readonly createdAt: Date | string
-		readonly updatedAt?: Date | string | null
+		readonly createdAt: Date
+		readonly updatedAt?: Date | null
 	}
 	readonly author?: {
 		readonly firstName: string
@@ -93,9 +90,9 @@ const pinsQuery = (channelId: ChannelId) =>
 						authorName: author === undefined ? null : `${author.firstName} ${author.lastName}`,
 						authorAvatarUrl: author?.avatarUrl ?? null,
 						content: message.content,
-						createdAtMs: new Date(message.createdAt).getTime(),
-						updatedAtMs: msOf(message.updatedAt),
-						pinnedAtMs: new Date(pinned.pinnedAt).getTime(),
+						createdAtMs: message.createdAt.getTime(),
+						updatedAtMs: message.updatedAt?.getTime() ?? null,
+						pinnedAtMs: pinned.pinnedAt.getTime(),
 					})),
 				}),
 		),
