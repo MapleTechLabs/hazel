@@ -1,6 +1,6 @@
 /**
  * The web's picker platform (`@hazel/shared-screens/chat/pickers`): KLIPY as `SearchGifs` and
- * `GifCategories`, localStorage and `fetch`. The pickers pass their data to the renderers as props.
+ * `GifCategories`, the page's storage and `fetch`. The pickers pass their data to the renderers as props.
  */
 import { HazelApiClientLayer } from "@hazel/client-data"
 import { HttpClientWeb, KeyValueWeb } from "@hazel/client-data/web"

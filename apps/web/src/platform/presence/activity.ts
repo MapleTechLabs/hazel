@@ -1,10 +1,13 @@
 import { Effect, Option, Queue, Schema, Stream } from "effect"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { streamFromEvent, streamFromEventFilterMap } from "~/lib/dom-streams"
+import { localStorageLayer } from "~/lib/platform-storage/web-storage"
 import { ACTIVITY_THROTTLE_MS } from "./model"
 
 /**
  * `lastActivityAtom`'s browser wiring: local input events, and activity other tabs share through a
- * BroadcastChannel (or `localStorage` where that is missing).
+ * BroadcastChannel (or the page's local storage, whose `storage` event other tabs see, where that
+ * is missing).
  */
 
 const CHANNEL_NAME = "hazel:presence-activity"
@@ -17,6 +20,7 @@ const ActivityEnvelope = Schema.Struct({
 	at: Schema.Finite,
 	tabId: Schema.String,
 })
+const StoredActivity = Schema.Struct({ ...ActivityEnvelope.fields, nonce: Schema.Finite })
 const decodeEnvelope = Schema.decodeUnknownOption(ActivityEnvelope)
 const decodeEnvelopeJson = Schema.decodeUnknownOption(Schema.fromJsonString(ActivityEnvelope))
 
@@ -39,12 +43,15 @@ export const broadcastActivity = (at: number): Effect.Effect<void> =>
 				(sender) => Effect.try(() => sender.postMessage({ type: "activity", at, tabId })),
 				(sender) => Effect.sync(() => sender.close()),
 			)
-		: Effect.try(() =>
-				localStorage.setItem(
-					STORAGE_KEY,
-					JSON.stringify({ type: "activity", at, tabId, nonce: Math.random() }),
-				),
-			)
+		: KeyValueStore.KeyValueStore.use((store) =>
+				// The nonce makes every write a change, so the other tabs' `storage` event fires each time.
+				KeyValueStore.toSchemaStore(store, StoredActivity).set(STORAGE_KEY, {
+					type: "activity",
+					at,
+					tabId,
+					nonce: Math.random(),
+				}),
+			).pipe(Effect.provide(localStorageLayer))
 	).pipe(Effect.ignore)
 
 const ACTIVITY_EVENTS = ["mousemove", "keydown", "scroll", "click", "touchstart"] as const

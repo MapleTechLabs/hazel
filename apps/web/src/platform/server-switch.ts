@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 import { buildServer, discoveryDocumentOf, type Server, storeServer } from "~/config/server"
+import { localStorageLayer } from "~/lib/platform-storage/web-storage"
 import { signOut } from "../app/auth"
 import type { HazelAuthClient } from "../auth/client"
 import { KeychainStore } from "./desktop-auth"
@@ -30,12 +31,7 @@ export const switchServer = (next: Server | null): Effect.Effect<void, never, Ha
 			).pipe(Effect.ignore)
 			return
 		}
-		yield* Effect.sync(() => {
-			try {
-				storeServer(localStorage, next, buildServer())
-			} catch {
-				// Storage refused: the app stays on its install.
-			}
-			window.location.replace("/")
-		})
+		// A store that refuses (or a value that does not encode) leaves the app on its install.
+		yield* storeServer(next, buildServer()).pipe(Effect.provide(localStorageLayer), Effect.ignore)
+		yield* Effect.sync(() => window.location.replace("/"))
 	})

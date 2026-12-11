@@ -351,13 +351,21 @@ export const BotInstallPage = Component.lazy("BotInstallPage", () =>
 )
 
 // Onboarding: the flow and its steps, with the time zone step's globe and cities drawn
-// for the web, and the API client the import step's migration wizard calls.
+// for the web, the API client the import step's migration wizard calls, and the tab's storage.
 export const OnboardingPage = Component.lazy("OnboardingPage", () =>
 	Promise.all([
 		import("@hazel/shared-screens/onboarding/pages/onboarding/OnboardingPage"),
 		apiPageServices(),
+		import("~/lib/platform-storage/web-storage"),
 		import("../onboarding/timezone-extension"),
-	]).then(([module, services]) => withClientData(module.OnboardingPage.pipe(Component.provide(services)))),
+	]).then(([module, services, storage]) =>
+		withClientData(
+			module.OnboardingPage.pipe(
+				// The answers kept across the import step's OAuth round trip live as long as the tab.
+				Component.provide(Layer.merge(services, storage.sessionStorageLayer)),
+			),
+		),
+	),
 )
 
 // Onboarding's setup step for a new workspace: the shared create form, centered.

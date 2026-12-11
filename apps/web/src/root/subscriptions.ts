@@ -6,9 +6,9 @@
  */
 import { Router, Subscription } from "@effect/ui"
 import type { NotificationId } from "@hazel/schema"
-import { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
+import { ChannelId, OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
 import { and, eq, isNull } from "@tanstack/db"
-import { Clock, Duration, Stream } from "effect"
+import { Clock, Duration, Option, Schema, Stream } from "effect"
 import { streamFromMediaQuery } from "~/lib/dom-streams"
 import {
 	notificationCollection,
@@ -18,9 +18,10 @@ import {
 import { appOrgSourcesSettled, syncSession } from "~/db/sync-manager"
 import { SESSION_REJECTED_EVENT } from "~/lib/access-token"
 import { wireNotificationSinks } from "../app/notification-sinks"
+import { SoundSettings } from "../notification-sound"
 import { REMEMBERED_USER_KEY } from "../app/remembered-user"
 import { liveQueryStream } from "../data/live-query"
-import { layoutHotkeys, layoutKeysOf } from "../overlay/hotkeys"
+import { LayoutKeys, layoutHotkeys, layoutKeysOf } from "../overlay/hotkeys"
 import { isMentionReason } from "../platform/badge"
 import { desktopMenuItems } from "../platform/desktop-menu"
 import * as PresenceSubscription from "../platform/presence/subscription"
@@ -46,6 +47,10 @@ import { authOf } from "./state"
 
 /** How often the clock ticks (legacy `presenceNowSignal` and the sidebar's presence dots). */
 const CLOCK_INTERVAL = Duration.seconds(30)
+
+/** Subscription keys are primitives: the settings and the keys go through them as JSON. */
+const decodeSoundSettings = Schema.decodeUnknownOption(Schema.fromJsonString(SoundSettings))
+const decodeLayoutKeys = Schema.decodeUnknownOption(Schema.fromJsonString(LayoutKeys))
 
 const MAX_RECENT_NOTIFICATIONS = 250
 
@@ -190,14 +195,19 @@ export const subscriptions = ({ model }: { readonly model: AppModel }) => {
 				chatChannelIdOf(model.route),
 				model.sessionStartMs,
 			],
-			([id, settings, currentChannelId, sessionStartMs]) =>
+			([id, json, currentChannelId, sessionStartMs]) =>
 				id === null
 					? Stream.empty
-					: wireNotificationSinks({
-							userId: UserId.make(id),
-							settings: JSON.parse(settings),
-							currentChannelId: currentChannelId === null ? null : (currentChannelId as never),
-							sessionStartMs,
+					: Option.match(decodeSoundSettings(json), {
+							onNone: () => Stream.empty,
+							onSome: (settings) =>
+								wireNotificationSinks({
+									userId: UserId.make(id),
+									settings,
+									currentChannelId:
+										currentChannelId === null ? null : ChannelId.make(currentChannelId),
+									sessionStartMs,
+								}),
 						}),
 		),
 		// Every unread notification of the user, in any organization: the badges' mention count.
@@ -245,9 +255,17 @@ export const subscriptions = ({ model }: { readonly model: AppModel }) => {
 			],
 			([isEnabled, isChannelNavigationEnabled, overlayOpen, keys]) =>
 				isEnabled
-					? layoutHotkeys((actionId) => AppMessage.PressedHotkey({ actionId }), JSON.parse(keys), {
-							isChannelNavigationEnabled,
-							isOverlayOpen: overlayOpen,
+					? Option.match(decodeLayoutKeys(keys), {
+							onNone: () => Stream.empty,
+							onSome: (layoutKeys) =>
+								layoutHotkeys(
+									(actionId) => AppMessage.PressedHotkey({ actionId }),
+									layoutKeys,
+									{
+										isChannelNavigationEnabled,
+										isOverlayOpen: overlayOpen,
+									},
+								),
 						})
 					: Stream.empty,
 		),
