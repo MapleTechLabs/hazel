@@ -10,7 +10,8 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Schema } from "effect"
 import { Navigate, OpenModal, ShowToast } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
-import { CommonReason, copyOf, errorToast, reasonOf, successToast } from "../../../../modals/feedback"
+import { errorToast, successToast } from "../../../../modals/feedback"
+import { CommonReason, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
 import { botCard, pageHeader } from "../../../integrations/cards"
 import { Bot, installedBotsStream } from "../../../integrations/data"
 
@@ -114,7 +115,7 @@ export const InstalledAppsPageNoDeps = InstalledAppsDef.make({
 			$.set(settled($.model, botId)).run(
 				ShowToast.make({
 					toast: errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							NotFound: {
 								title: "Application not found",
 								description: "This application may have already been uninstalled.",

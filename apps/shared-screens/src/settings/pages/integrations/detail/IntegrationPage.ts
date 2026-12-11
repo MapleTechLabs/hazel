@@ -22,7 +22,8 @@ import { liveQuery } from "../../../../app/live"
 import { type AppToast, Leave, Navigate, ShowToast } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
-import { CommonReason, copyOf, errorToast, reasonOf, successToast } from "../../../../modals/feedback"
+import { errorToast, successToast } from "../../../../modals/feedback"
+import { CommonReason, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
 import { featureCard, integrationLogo, sectionBody, sectionCard } from "../../../integrations/cards"
 import { getIntegrationById, type ConfigOption, type Integration } from "../../../integrations/catalog"
 import { Connection, connectionsStream, MAPLE_BOT_IDS } from "../../../integrations/data"
@@ -602,7 +603,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 			$.evolve({ uninstallMaple: () => Confirm.closed }).run(
 				toastOf(
 					errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							NotFound: {
 								title: "Maple is not installed",
 								description: "It may have already been removed from this workspace.",
@@ -627,7 +628,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 			$.evolve({ activity: () => "Idle" as const }).run(
 				toastOf(
 					errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							UnsupportedProvider: UNSUPPORTED_PROVIDER,
 							NotConnected: UNSUPPORTED_PROVIDER,
 							InvalidApiKey: UNSUPPORTED_PROVIDER,
@@ -651,7 +652,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 			$.evolve({ disconnect: () => Confirm.closed }).run(
 				toastOf(
 					errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							NotConnected: {
 								title: "Integration not connected",
 								description: "This integration is already disconnected.",
@@ -692,7 +693,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 			$.evolve({ activity: () => "Idle" as const }).run(
 				toastOf(
 					errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							InvalidApiKey: {
 								title: "Invalid credentials",
 								description: "Check the bearer token and base URL, then try again.",
@@ -729,7 +730,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 		},
 		FailedGetT3CodeLink: ($, { reason }) =>
 			$.model.t3Code._tag === "Loaded"
-				? $.run(toastOf(errorToast(copyOf(reason, {}))))
+				? $.run(toastOf(errorToast(toFailureMessage(reason, {}))))
 				: $.evolve({ t3Code: () => T3CodeState.Failed() }),
 		PressedRetryT3CodeLink: ($) =>
 			$.combine((s) => s.evolve({ t3Code: () => T3CodeState.Loading() }), refetchT3CodeLink),
@@ -764,7 +765,9 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 						),
 					),
 		FailedStartT3CodeConnect: ($, { reason }) =>
-			$.evolve({ activity: () => "Idle" as const }).run(toastOf(errorToast(copyOf(reason, {})))),
+			$.evolve({ activity: () => "Idle" as const }).run(
+				toastOf(errorToast(toFailureMessage(reason, {}))),
+			),
 		PickedSharingMode: ($, { selected }) => {
 			const link = t3CodeLinkOf($.model)
 			const mode = selected[0]
@@ -799,7 +802,9 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 								.evolve({ sharingSave: () => "Idle" as const })
 								.run(
 									toastOf(
-										errorToast(copyOf(reason, { NotConnected: T3CODE_NOT_CONNECTED })),
+										errorToast(
+											toFailureMessage(reason, { NotConnected: T3CODE_NOT_CONNECTED }),
+										),
 									),
 								),
 						refetchT3CodeLink,
@@ -825,7 +830,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 			}).run(toastOf(successToast("T3 Code unlinked"))),
 		FailedDisconnectT3Code: ($, { reason }) =>
 			$.evolve({ disconnectT3Code: Confirm.failed }).run(
-				toastOf(errorToast(copyOf(reason, { NotConnected: T3CODE_NOT_CONNECTED }))),
+				toastOf(errorToast(toFailureMessage(reason, { NotConnected: T3CODE_NOT_CONNECTED }))),
 			),
 	},
 	subscriptions: ({ props }) => {

@@ -10,7 +10,7 @@ import {
 import type * as Customers from "@hazel/domain/customers"
 import type { Content, Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Option } from "effect"
-import { type CommonReason, commonCopy } from "../../../modals/feedback"
+import { type CommonReason, toFailureMessage } from "../../../lib/failure-message"
 import {
 	bucketLabels,
 	deltaTone,
@@ -1014,7 +1014,9 @@ const setup = (h: H) =>
 		)
 
 const failure = (h: H, cause: Cause.Cause<CommonReason>) => {
-	const copy = commonCopy(Option.getOrElse(Cause.findErrorOption(cause), (): CommonReason => "Unexpected"))
+	const copy = toFailureMessage(
+		Option.getOrElse(Cause.findErrorOption(cause), (): CommonReason => "Unexpected"),
+	)
 	return h.frame
 		.key("failure")
 		.children(

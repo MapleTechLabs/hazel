@@ -16,7 +16,8 @@ import { type AppToast, Navigate, ShowToast } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
 import { SuggestionPrompt } from "../../../../customers/ui/SuggestionPrompt"
-import { copyOf, errorToast, reasonOf, successToast } from "../../../../modals/feedback"
+import { errorToast, successToast } from "../../../../modals/feedback"
+import { reasonOf, toFailureMessage } from "../../../../lib/failure-message"
 import { ChatSyncBackend } from "../../../chat-sync/backend"
 import { chatSyncBackendLayer } from "../../../chat-sync/backend-live"
 import {
@@ -364,7 +365,7 @@ export class CreateHazelChannel extends Command.Service<CreateHazelChannel>()(
 							),
 							// BOUNDARY: the action names no failure of its own; each reads as its common reason.
 							Effect.catchCause((cause) => {
-								const copy = copyOf(
+								const copy = toFailureMessage(
 									reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
 									{},
 								)
@@ -597,7 +598,7 @@ export const ChatSyncConnectionPageNoDeps = ChatSyncConnectionDef.make({
 			organizationId !== organizationOf($)
 				? $.model
 				: $.model.connection._tag === "Loaded"
-					? $.run(toastOf(errorToast(copyOf(reason, {}))))
+					? $.run(toastOf(errorToast(toFailureMessage(reason, {}))))
 					: $.evolve({ connection: () => Lookup.Failed({ reason }) }),
 		PressedRetryConnection: ($) => {
 			const organizationId = organizationOf($)
@@ -652,7 +653,7 @@ export const ChatSyncConnectionPageNoDeps = ChatSyncConnectionDef.make({
 			$.evolve({ disconnect: Confirm.failed }).run(
 				toastOf(
 					errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							NotFound: {
 								title: "Connection not found",
 								description: "This connection may have already been deleted.",
@@ -923,7 +924,7 @@ const notFound = (h: H, orgSlug: string) =>
 
 /** The connection list failed: say why, "Try again" when it may pass, never "not found". */
 const loadFailed = (h: H, reason: CommonReason, orgSlug: string) => {
-	const copy = copyOf(reason, {})
+	const copy = toFailureMessage(reason, {})
 	return h.emptyState
 		.key("failed")
 		.title("Failed to load connection")

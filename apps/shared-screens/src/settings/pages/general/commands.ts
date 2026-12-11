@@ -7,7 +7,7 @@ import { ClientData, HazelRpc } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
 import { OrganizationExportId, OrganizationId } from "@hazel/schema"
 import { Effect, Layer, Schema } from "effect"
-import { reasonOf } from "../../../modals/feedback"
+import { reasonOf } from "../../../lib/failure-message"
 import { ImageUploads, PickedImage } from "../../shared/upload"
 import { CopyTarget, GeneralMessage } from "./model"
 

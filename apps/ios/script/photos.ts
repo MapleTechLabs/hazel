@@ -8,7 +8,7 @@
  */
 import { HazelApiClient } from "@hazel/client-data"
 import type { OrganizationId } from "@hazel/schema"
-import { reasonOf } from "@hazel/shared-screens/modals/feedback"
+import { reasonOf } from "@hazel/shared-screens/lib/failure-message"
 import { AvatarCropper, CropFailedError, type CropSource } from "@hazel/shared-screens/my-settings/platform"
 import {
 	EmojiFileError,

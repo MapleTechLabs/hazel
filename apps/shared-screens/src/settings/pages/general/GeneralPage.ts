@@ -9,7 +9,8 @@ import { Layer } from "effect"
 import { withData } from "../../../app/live"
 import { Leave, Navigate, ShowToast } from "../../../app/requests"
 import type { SessionOrganization } from "../../../app/session"
-import { copyOf, type ErrorCopy, errorToast, successToast } from "../../../modals/feedback"
+import { errorToast, successToast } from "../../../modals/feedback"
+import { type FailureMessage, toFailureMessage } from "../../../lib/failure-message"
 import { cardBody, settingsCard, settingsColumn } from "../../shared/card"
 import { isUploadProblem, uploadProblemMessage, validateUploadFile } from "../../shared/upload"
 import {
@@ -33,19 +34,19 @@ import {
 	type UploadLogoFailure,
 } from "./model"
 
-const organizationNotFound: ErrorCopy = {
+const organizationNotFound: FailureMessage = {
 	title: "Organization not found",
 	description: "This organization may have been deleted.",
 }
-const slugTaken: ErrorCopy = {
+const slugTaken: FailureMessage = {
 	title: "Slug already exists",
 	description: "This organization slug is already taken.",
 }
 
-const uploadLogoCopy = (reason: UploadLogoFailure): ErrorCopy =>
+const uploadLogoCopy = (reason: UploadLogoFailure): FailureMessage =>
 	isUploadProblem(reason)
 		? uploadProblemMessage("avatar", reason)
-		: copyOf(reason, { NotFound: organizationNotFound, SlugTaken: slugTaken })
+		: toFailureMessage(reason, { NotFound: organizationNotFound, SlugTaken: slugTaken })
 
 const exportCopy = {
 	InProgress: {
@@ -72,7 +73,7 @@ const COPIED = {
 
 const toast = (title: string, description?: string) =>
 	ShowToast.make({ toast: { ...successToast(title), description: description ?? null } })
-const failure = (copy: ErrorCopy) => ShowToast.make({ toast: errorToast(copy) })
+const failure = (copy: FailureMessage) => ShowToast.make({ toast: errorToast(copy) })
 
 const GeneralDef = Hazel.component({
 	name: "GeneralPage",
@@ -358,7 +359,7 @@ export const GeneralPageNoDeps = GeneralDef.make({
 			$.set({ ...$.model, renaming: false }).run(toast("Organization name updated")),
 		FailedRename: ($, { reason }) =>
 			$.set({ ...$.model, renaming: false }).run(
-				failure(copyOf(reason, { NotFound: organizationNotFound, SlugTaken: slugTaken })),
+				failure(toFailureMessage(reason, { NotFound: organizationNotFound, SlugTaken: slugTaken })),
 			),
 		PressedLogo: ($) => ($.model.uploadingLogo ? $.model : $.run(PickLogo.make({}))),
 		PickedLogo: ($, { image }) => {
@@ -388,7 +389,7 @@ export const GeneralPageNoDeps = GeneralDef.make({
 			),
 		FailedSetPublic: ($, { reason }) =>
 			$.set({ ...$.model, savingPublic: null }).run(
-				failure(copyOf(reason, { NotFound: organizationNotFound })),
+				failure(toFailureMessage(reason, { NotFound: organizationNotFound })),
 			),
 		PressedCopy: ($, { target, text }) => $.run(CopyLink.make({ target, text })),
 		SucceededCopy: ($, { target }) => $.run(toast(COPIED[target].success)),
@@ -421,7 +422,7 @@ export const GeneralPageNoDeps = GeneralDef.make({
 		FailedDelete: ($, { reason }) =>
 			$.set({ ...$.model, deleting: false }).run(
 				failure(
-					copyOf(reason, {
+					toFailureMessage(reason, {
 						NotFound: {
 							title: "Workspace not found",
 							description: "This workspace may have already been deleted.",
@@ -445,7 +446,7 @@ export const GeneralPageNoDeps = GeneralDef.make({
 				toast("Export started", "It is ready to download here when it finishes."),
 			),
 		FailedStartExport: ($, { reason }) =>
-			$.set({ ...$.model, startingExport: false }).run(failure(copyOf(reason, exportCopy))),
+			$.set({ ...$.model, startingExport: false }).run(failure(toFailureMessage(reason, exportCopy))),
 		PressedDownload: ($, { exportId }) => {
 			const organization = $.props.session.organization
 			if (organization === null || $.model.downloadingExportId !== null) return $.model
@@ -457,7 +458,9 @@ export const GeneralPageNoDeps = GeneralDef.make({
 		SucceededExportLink: ($, { url }) =>
 			$.set({ ...$.model, downloadingExportId: null }).run(Leave.make({ href: url })),
 		FailedExportLink: ($, { reason }) =>
-			$.set({ ...$.model, downloadingExportId: null }).run(failure(copyOf(reason, exportCopy))),
+			$.set({ ...$.model, downloadingExportId: null }).run(
+				failure(toFailureMessage(reason, exportCopy)),
+			),
 	},
 	subscriptions: ({ props }) => {
 		const organization = props.session.organization

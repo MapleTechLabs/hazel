@@ -20,14 +20,8 @@ import { Effect, Layer, Match, Record, Redacted, Schema, Stream } from "effect"
 import { Navigate, OpenModal, ShowToast } from "../../../../app/requests"
 import { withData } from "../../../../app/live"
 import { Session } from "../../../../app/session"
-import {
-	catchCommon,
-	CommonReason,
-	copyOf,
-	errorToast,
-	reasonOf,
-	successToast,
-} from "../../../../modals/feedback"
+import { catchCommon, errorToast, successToast } from "../../../../modals/feedback"
+import { CommonReason, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
 import { modalServices } from "../../../../modals/services"
 import { makeCustomerActions } from "../../../data/actions"
 import { formatCount, formatDate, formatDateTime, formatRelative } from "../../../data/format"
@@ -591,7 +585,7 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 			const name = providerOf($.props.provider).name
 			return $.evolve({ syncing: (ids) => ids.filter((id) => id !== connectionId) }).run(
 				toast(
-					copyOf(reason, {
+					toFailureMessage(reason, {
 						NotFound: {
 							title: `${name} is not connected`,
 							description: "Connect it again to sync.",
@@ -716,7 +710,7 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 			),
 		FailedDisconnect: ($, { reason }) =>
 			$.evolve({ isDisconnecting: () => false }).run(
-				toast(copyOf(reason, { NotFound: { title: "Already disconnected" } })),
+				toast(toFailureMessage(reason, { NotFound: { title: "Already disconnected" } })),
 			),
 
 		ChangedSettingsListInput: ($, { key, payload }) =>
@@ -813,7 +807,7 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 		FailedSaveUnit: ($, { reason }) =>
 			$.run(
 				toast(
-					copyOf(reason, {
+					toFailureMessage(reason, {
 						NotFound: {
 							title: "This metric is gone",
 							description: "Its source no longer defines it.",
@@ -844,7 +838,7 @@ export const SourceDetailPageNoDeps = SourceDetailDef.make({
 		FailedImpersonatorAction: ($, { userId, reason }) =>
 			$.set(settled($.model, userId)).run(
 				toast(
-					copyOf(reason, {
+					toFailureMessage(reason, {
 						NotMember: {
 							title: "Couldn't let them impersonate",
 							description: "They are no longer a member of this organization.",

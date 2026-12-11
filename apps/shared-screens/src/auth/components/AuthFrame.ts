@@ -5,7 +5,8 @@
  */
 import { BrandPanel } from "@hazel/ui/extensions/BrandPanel"
 import type { Hazel } from "@hazel/ui/vocabulary/index"
-import type { MessageTone, UserErrorMessage } from "../domain/AuthFailure"
+import type { MessageTone } from "../domain/AuthFailure"
+import type { FailureMessage } from "../../lib/failure-message"
 
 export const DEFAULT_TAGLINE = "A calm place for your team to talk, decide and ship."
 
@@ -46,7 +47,7 @@ export const authWaiting = <Msg>(h: Hazel.H<Msg>, label: string, tagline: string
 		.children(h.progress.style("spinner").label(label))
 
 /** A failure (or a notice) under the form, as one line: `title. description`. */
-export const messageText = <Msg>(h: Hazel.H<Msg>, message: UserErrorMessage, tone: MessageTone = "danger") =>
+export const messageText = <Msg>(h: Hazel.H<Msg>, message: FailureMessage, tone: MessageTone = "danger") =>
 	h.text
 		.role("label")
 		.tone(tone)

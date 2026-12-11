@@ -15,7 +15,8 @@ import { ChannelCustomerLink, linkOf, makeChannelData, searchOptions } from "../
 import { groupIdOf } from "../../../customers/data/groups"
 import { makeCustomerQueries } from "../../../customers/data/queries"
 import { SuggestionPrompt } from "../../../customers/ui/SuggestionPrompt"
-import { copyOf, type ErrorCopy, errorToast, reasonOf, successToast, toast } from "../../../modals/feedback"
+import { errorToast, successToast, toast } from "../../../modals/feedback"
+import { type FailureMessage, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { channelStream } from "../../../shell/queries"
 import { channelNameError } from "../../name-rules"
 import { pageHeader } from "../../ui"
@@ -85,10 +86,10 @@ export const OverviewMessage = UiSchema.TaggedEnum({
 export type OverviewMessage = typeof OverviewMessage.Type
 
 /** The failure's own copy by its tag, else its common reason's (no server text is shown). */
-const failureToast = (cause: Cause.Cause<unknown>, own: Readonly<Record<string, ErrorCopy>>) => {
+const failureToast = (cause: Cause.Cause<unknown>, own: Readonly<Record<string, FailureMessage>>) => {
 	const error = Option.getOrUndefined(Cause.findErrorOption(cause))
 	const tag = typeof error === "object" && error !== null && "_tag" in error ? String(error._tag) : ""
-	return errorToast(own[tag] ?? copyOf(reasonOf(error), {}))
+	return errorToast(own[tag] ?? toFailureMessage(reasonOf(error), {}))
 }
 
 /** The RPC client and the app's requests, captured when a Command's Layer builds. */

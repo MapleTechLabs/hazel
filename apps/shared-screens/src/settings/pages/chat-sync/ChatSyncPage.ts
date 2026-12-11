@@ -11,7 +11,8 @@ import { liveQuery } from "../../../app/live"
 import { type AppToast, ShowToast } from "../../../app/requests"
 import { ChatMigration } from "../../../chat/migration/ChatMigration"
 import * as Confirm from "../../../components/ConfirmAction"
-import { copyOf, errorToast, successToast } from "../../../modals/feedback"
+import { errorToast, successToast } from "../../../modals/feedback"
+import { toFailureMessage } from "../../../lib/failure-message"
 import { ChatSyncBackend } from "../../chat-sync/backend"
 import { chatSyncLayer } from "../../chat-sync/backend-live"
 import {
@@ -462,7 +463,7 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 		// A failed refresh keeps the shown list and says so; a failed first load replaces the spinner.
 		FailedList: ($, { reason }) =>
 			$.model.listing._tag === "Loaded"
-				? $.run(toastOf(errorToast(copyOf(reason, {}))))
+				? $.run(toastOf(errorToast(toFailureMessage(reason, {}))))
 				: $.evolve({ listing: () => Listing.Failed({ reason }) }),
 		PressedRetryList: ($) =>
 			reload($.evolve({ listing: () => Listing.Loading() }), $.props.organizationId),
@@ -528,7 +529,7 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 			return $.evolve({ add: () => ({ ...add, submitting: false }) }).run(
 				toastOf(
 					errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							AlreadyExists: {
 								title: "Connection already exists",
 								description: copy.alreadyConnected,
@@ -565,7 +566,7 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 			$.evolve({ deleteConnection: Confirm.failed }).run(
 				toastOf(
 					errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							NotFound: {
 								title: "Connection not found",
 								description: "This connection may have already been deleted.",
@@ -677,7 +678,7 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 			$.evolve({ removeInbox: Confirm.failed }).run(
 				toastOf(
 					errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							NotFound: {
 								title: "Inbox not found",
 								description: "This inbox may have already been removed.",
@@ -793,7 +794,7 @@ const body = (h: H, model: ChatSyncPageModel, orgSlug: string) =>
 	Listing.match(model.listing, {
 		Loading: () => [h.progress.key("loading").style("spinner").label("Loading connections...")],
 		Failed: ({ reason }) => {
-			const copy = copyOf(reason, {})
+			const copy = toFailureMessage(reason, {})
 			return [
 				h.emptyState
 					.key("failed")

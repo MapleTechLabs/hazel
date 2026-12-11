@@ -38,7 +38,7 @@ export const EmojiPickerModel = Schema.Struct({
 	attempt: Schema.Finite,
 })
 
-/** Today's copy for an emoji set that would not load (`failureMessage("Unavailable")`). */
+/** Today's copy for an emoji set that would not load (`toFailureMessage("Unavailable")`). */
 export const EMOJI_LOAD_FAILED = "Service temporarily unavailable"
 export type EmojiPickerModel = typeof EmojiPickerModel.Type
 

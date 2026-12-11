@@ -18,7 +18,8 @@ import {
 	scopesOf,
 } from "./bot-form"
 import { botTokenView, CopyToken } from "./bot-token"
-import { causeCopy, errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const CreateBotProps = Schema.Struct({ session: Session })
@@ -77,7 +78,7 @@ export class CreateBot extends Command.Service<CreateBot>()("hazel/modals/Create
 						}).pipe(
 							// BOUNDARY: every failure reads as its common reason.
 							Effect.catchCause((cause) =>
-								toast(errorToast(causeCopy(cause))).pipe(
+								toast(errorToast(toFailureMessage(cause))).pipe(
 									Effect.as(CreateBotMessage.FailedCreateBot()),
 								),
 							),

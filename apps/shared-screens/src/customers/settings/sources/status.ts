@@ -5,7 +5,7 @@
 import type * as Customers from "@hazel/domain/customers"
 import type { CustomerConnectionId } from "@hazel/schema"
 import { Match, Schema } from "effect"
-import { CommonReason, copyOf, type ErrorCopy } from "../../../modals/feedback"
+import { CommonReason, type FailureMessage, toFailureMessage } from "../../../lib/failure-message"
 import { formatCount } from "../../data/format"
 import { providerOf } from "../../data/providers"
 import type { ConnectionRow, SyncRunRow } from "./rows"
@@ -86,7 +86,7 @@ export const TRIGGER_LABEL = {
  * A failed sync in our words, from its code and HTTP status. The error's `message` is the
  * provider's text and is never shown.
  */
-export const syncErrorMessage = (error: Customers.SyncError, name: string): Required<ErrorCopy> => {
+export const syncErrorMessage = (error: Customers.SyncError, name: string): Required<FailureMessage> => {
 	const status = error.httpStatus === null ? "" : ` (HTTP ${error.httpStatus})`
 	return Match.value(error.code).pipe(
 		Match.when("auth", () => ({
@@ -128,9 +128,9 @@ export type ConnectFailure = typeof ConnectFailure.Type
 export const connectFailureMessage = (
 	reason: ConnectFailure,
 	provider: Customers.CustomerProvider,
-): ErrorCopy => {
+): FailureMessage => {
 	const name = providerOf(provider).name
-	return copyOf(reason, {
+	return toFailureMessage(reason, {
 		Refused: {
 			title: "Key was refused",
 			description: `${name} did not accept this key. Check that it is live and has the permissions listed, then test again. Nothing was imported.`,

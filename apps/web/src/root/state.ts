@@ -2,7 +2,7 @@
 import { UiSchema } from "@effect/ui"
 import { Option, Schema } from "effect"
 import * as AsyncData from "~/lib/async-data"
-import { CommonReason } from "~/lib/error-messages"
+import { CommonReason } from "@hazel/shared-screens/lib/failure-message"
 import { type AppRoute, orgSlugOf } from "../route"
 import { type Auth, CurrentUser, Member, Organization } from "../session"
 

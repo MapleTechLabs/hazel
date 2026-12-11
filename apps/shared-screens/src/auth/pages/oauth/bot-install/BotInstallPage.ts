@@ -13,9 +13,13 @@ import { Cause, Effect, Layer, Match, Option, Schema } from "effect"
 import { liveQuery } from "../../../../app/live"
 import { Leave, Navigate } from "../../../../app/requests"
 import { isSessionLoading, Session } from "../../../../app/session"
-import { reasonOf } from "../../../../modals/feedback"
 import { authFrame, authWaiting, homeLink, messageText } from "../../../components/AuthFrame"
-import { CommonReason, failureMessage, type UserErrorMessage } from "../../../domain/AuthFailure"
+import {
+	CommonReason,
+	type FailureMessage,
+	reasonOf,
+	toFailureMessage,
+} from "../../../../lib/failure-message"
 
 /** What the consent page shows about the bot asking to be installed. */
 export const BotSummary = Schema.Struct({
@@ -191,8 +195,8 @@ const targetsStream = (userId: UserId) =>
 			}),
 	)
 
-const approveFailureMessage = (reason: ApproveFailure): UserErrorMessage =>
-	failureMessage(reason, {
+const approveFailureMessage = (reason: ApproveFailure): FailureMessage =>
+	toFailureMessage(reason, {
 		NotAdmin: { title: "Only an owner or admin can install apps in this workspace" },
 		Invalid: { title: "This install link is no longer valid", description: "Start again from the app." },
 		RegionConflict: {
@@ -328,7 +332,7 @@ const failed = (h: H, model: BotInstallModel, reason: CommonReason) =>
 			)
 		: authFrame(
 				h,
-				{ title: "Couldn't load this app", subtitle: failureMessage(reason, {}).title },
+				{ title: "Couldn't load this app", subtitle: toFailureMessage(reason, {}).title },
 				h.button
 					.label("Try again")
 					.variant("outline")

@@ -6,7 +6,7 @@
 import { AuthorizeAgentRequest } from "@hazel/domain/http"
 import { HazelApiClient } from "@hazel/client-data"
 import { Effect, Layer } from "effect"
-import { reasonOf } from "../../../../modals/feedback"
+import { reasonOf } from "../../../../lib/failure-message"
 import { AuthorizeAgent, GetAgentClient, OAuthAuthorizeMessage } from "./OAuthAuthorizePage"
 
 const getAgentClient = GetAgentClient.toLayer(

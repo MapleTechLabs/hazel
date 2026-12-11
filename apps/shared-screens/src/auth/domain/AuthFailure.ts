@@ -1,20 +1,10 @@
 /**
  * Why a sign-in step did not finish, as the auth pages show it. The literals are the web app's
- * (`web/src/auth/flows.ts`, `desktop-handoff.ts`, `core/lib/error-messages.ts`), so its
+ * (`web/src/auth/flows.ts`, `desktop-handoff.ts`, `lib/failure-message.ts`), so its
  * classified failures pass through `AuthFlows` unchanged.
  */
 import { Match, Schema } from "effect"
-
-/** The reasons any backend call shares (`core/lib/error-messages.ts` `CommonReason`). */
-export const CommonReason = Schema.Literals([
-	"Offline",
-	"Timeout",
-	"SignedOut",
-	"RateLimited",
-	"Unavailable",
-	"Unexpected",
-])
-export type CommonReason = typeof CommonReason.Type
+import { CommonReason, type FailureMessage, toFailureMessage } from "../../lib/failure-message"
 
 /** `Cancelled` is the visitor closing the passkey prompt themselves, so it shows nothing. */
 export const AuthFailure = Schema.Union([
@@ -52,44 +42,11 @@ export type HandoffFailure = typeof HandoffFailure.Type
 export const ServerProblem = Schema.Literals(["Empty", "Invalid", "Insecure", "Unreachable", "NotHazel"])
 export type ServerProblem = typeof ServerProblem.Type
 
-/** What an inline error says. Never server or defect text. */
-export interface UserErrorMessage {
-	readonly title: string
-	readonly description?: string | undefined
-}
-
-const COMMON_MESSAGES = {
-	Offline: { title: "Connection lost", description: "Check your internet connection and try again." },
-	Timeout: {
-		title: "Request timed out",
-		description: "The server is taking too long to respond. Please try again.",
-	},
-	SignedOut: { title: "Your session has expired", description: "Please sign in again to continue." },
-	RateLimited: { title: "Rate limit exceeded", description: "Please wait before trying again." },
-	Unavailable: { title: "Service temporarily unavailable", description: "Please try again in a moment." },
-	Unexpected: { title: "Something went wrong", description: "Please try again." },
-} satisfies { readonly [R in CommonReason]: UserErrorMessage }
-
-const isCommonReason = Schema.is(CommonReason)
-
-/** The copy for a reason: `specific` covers the feature's own literals, common ones get the shared copy. */
-export const failureMessage = <Reason extends string>(
-	reason: Reason | CommonReason,
-	specific: { readonly [R in Exclude<Reason, CommonReason>]: UserErrorMessage },
-): UserErrorMessage =>
-	isCommonReason(reason)
-		? COMMON_MESSAGES[reason]
-		: ((specific as Record<string, UserErrorMessage>)[reason] ?? COMMON_MESSAGES.Unexpected)
-
-/** Transient reasons, worth another try. */
-export const isRetryableReason = (reason: CommonReason): boolean =>
-	reason === "Offline" || reason === "Timeout" || reason === "Unavailable"
-
 /** What a failed sign-in says; nothing when the visitor cancelled it themselves. */
-export const authFailureMessage = (reason: AuthFailure): UserErrorMessage | null =>
+export const authFailureMessage = (reason: AuthFailure): FailureMessage | null =>
 	reason === "Cancelled"
 		? null
-		: failureMessage<Exclude<AuthFailure, "Cancelled">>(reason, {
+		: toFailureMessage<Exclude<AuthFailure, "Cancelled">>(reason, {
 				PasskeyUnsupported: {
 					title: "This browser can't use passkeys",
 					description: "Continue with GitHub or Google instead.",
