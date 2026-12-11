@@ -5,15 +5,24 @@
  * on a thread the user does not follow; and the voice call: a phone button that starts one, or "In call"
  * with its people while the user is in it.
  */
-import { Command, Subscription, UiSchema } from "@effect/ui"
+import { Subscription } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
-import { ChannelId, ChannelMemberId, type MessageId, OrganizationId, UserId } from "@hazel/schema"
+import { ChannelId, type MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
-import { Clock, Effect, Layer, Match, Option, Schema, Stream } from "effect"
+import { Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { JoinVoice, Navigate, ShowToast } from "../../app/requests"
+import { AppRoute, hrefOf } from "../../app/route"
 import { VoiceCallGlance, VoicePresence } from "../../app/voice"
-import { isDmType } from "../../channel-sidebar/model"
+import { initialsOf, isDmType } from "../../channel-sidebar/model"
+import { ChannelMenu } from "../ChannelMenu"
 import { PinnedMessages, pinnedMessagesLayer } from "../pins/PinnedMessages"
+import {
+	ChannelHeaderMessage,
+	FollowThread,
+	OpenDetails,
+	UnhideConversation,
+	WriteNotificationChoice,
+} from "./commands"
 import { CustomerCard, CustomerGlance } from "./CustomerCard"
 import {
 	bellLabelOf,
@@ -27,7 +36,7 @@ import {
 	Presence,
 	SyncProvider,
 } from "./model"
-import { bellEntries, choiceOfKey, choiceToast, NotificationChoice } from "./notifications"
+import { bellEntries, choiceOfKey, choiceToast } from "./notifications"
 import {
 	channelStream,
 	customerStream,
@@ -38,36 +47,6 @@ import {
 	syncStream,
 } from "./queries"
 import { ChannelMember } from "@hazel/domain/models"
-
-/** Why a write the header makes failed: the membership is gone, or anything else. */
-export const HeaderFailure = Schema.Literals(["MemberNotFound", "Other"])
-export type HeaderFailure = typeof HeaderFailure.Type
-
-export const ChannelHeaderMessage = UiSchema.TaggedEnum({
-	UpdatedChannel: { channel: Schema.NullOr(HeaderChannel) },
-	UpdatedParent: { channel: Schema.NullOr(HeaderChannel) },
-	UpdatedMembers: { members: Schema.Array(HeaderMember) },
-	UpdatedInheritedLevel: { level: ChannelMember.NotificationLevel },
-	UpdatedPresence: { presence: Presence },
-	UpdatedCustomer: { customer: Schema.NullOr(CustomerGlance) },
-	UpdatedOwnerName: { name: Schema.NullOr(Schema.String) },
-	UpdatedSync: { provider: SyncProvider },
-	PressedBack: {},
-	PressedParentCrumb: {},
-	SelectedBellEntry: { id: Schema.String },
-	SucceededNotificationChoice: { choice: NotificationChoice },
-	FailedNotificationChoice: { reason: HeaderFailure },
-	PressedUnhide: {},
-	SucceededUnhide: {},
-	FailedUnhide: { reason: HeaderFailure },
-	PressedFollowThread: {},
-	SucceededFollowThread: {},
-	FailedFollowThread: {},
-	UpdatedVoice: { call: Schema.NullOr(VoiceCallGlance) },
-	PressedStartCall: {},
-	PressedOpenCall: {},
-})
-export type ChannelHeaderMessage = typeof ChannelHeaderMessage.Type
 
 export const ChannelHeaderProps = Schema.Struct({
 	channelId: ChannelId,
@@ -93,95 +72,6 @@ export const ChannelHeaderModel = Schema.Struct({
 	voice: Schema.NullOr(VoiceCallGlance),
 })
 export type ChannelHeaderModel = typeof ChannelHeaderModel.Type
-
-const failureOf = (error: { readonly _tag: string }): HeaderFailure =>
-	error._tag === "ChannelMemberNotFoundError" ? "MemberNotFound" : "Other"
-
-/** A mute, unmute, level or unfollow (`writeChoice`): optimistic, so the bell changes at once. */
-export class WriteNotificationChoice extends Command.Service<WriteNotificationChoice>()(
-	"hazel/chat/header/WriteNotificationChoice",
-	{ args: { memberId: ChannelMemberId, choice: NotificationChoice }, success: ChannelHeaderMessage },
-) {
-	static readonly layer = this.toLayer(
-		Effect.gen(function* () {
-			const data = yield* ClientData
-			const rpc = yield* HazelRpc
-			const update = data.actions.updateChannelMemberAction
-			return ({ memberId, choice }) =>
-				Match.valueTags(choice, {
-					Mute: ({ minutes }) =>
-						Effect.flatMap(Clock.currentTimeMillis, (nowMs) =>
-							update(
-								minutes === null
-									? { memberId, isMuted: true, mutedUntil: null }
-									: {
-											memberId,
-											isMuted: false,
-											mutedUntil: new Date(nowMs + minutes * 60_000),
-										},
-							),
-						),
-					Unmute: () => update({ memberId, isMuted: false, mutedUntil: null }),
-					SetLevel: ({ level }) => update({ memberId, notificationLevel: level }),
-					Unfollow: () =>
-						rpc("channelMember.delete", {
-							id: memberId,
-							organizationId: data.hints.orgOfChannelMember(memberId),
-						}),
-				}).pipe(
-					Effect.provideService(HazelRpc, rpc),
-					Effect.as(ChannelHeaderMessage.SucceededNotificationChoice({ choice })),
-					// BOUNDARY: every failure reads as one of two here (the optimistic row rolls back).
-					Effect.tapError((error) => Effect.logWarning("notification choice failed", error)),
-					Effect.catch((error) =>
-						Effect.succeed(
-							ChannelHeaderMessage.FailedNotificationChoice({ reason: failureOf(error) }),
-						),
-					),
-				)
-		}),
-	)
-}
-
-/** "Unhide conversation": the signed-in user's hidden DM membership comes back. */
-export class UnhideConversation extends Command.Service<UnhideConversation>()(
-	"hazel/chat/header/UnhideConversation",
-	{ args: { memberId: ChannelMemberId }, success: ChannelHeaderMessage },
-) {
-	static readonly layer = this.toLayer(
-		Effect.gen(function* () {
-			const data = yield* ClientData
-			const rpc = yield* HazelRpc
-			return ({ memberId }) =>
-				data.actions.updateChannelMemberAction({ memberId, isHidden: false }).pipe(
-					Effect.provideService(HazelRpc, rpc),
-					Effect.as(ChannelHeaderMessage.SucceededUnhide()),
-					Effect.tapError((error) => Effect.logWarning("unhide failed", error)),
-					Effect.catch((error) =>
-						Effect.succeed(ChannelHeaderMessage.FailedUnhide({ reason: failureOf(error) })),
-					),
-				)
-		}),
-	)
-}
-
-/** "Follow thread" on a thread the user does not follow (its access is its parent's). */
-export class FollowThread extends Command.Service<FollowThread>()("hazel/chat/header/FollowThread", {
-	args: { channelId: ChannelId },
-	success: ChannelHeaderMessage,
-}) {
-	static readonly layer = this.toLayer(
-		Effect.gen(function* () {
-			const rpc = yield* HazelRpc
-			return ({ channelId }) =>
-				rpc("channelMember.create", { channelId }).pipe(
-					Effect.as(ChannelHeaderMessage.SucceededFollowThread()),
-					Effect.tapError((error) => Effect.logWarning("follow thread failed", error)),
-					Effect.orElseSucceed(() => ChannelHeaderMessage.FailedFollowThread()),
-				)
-		}),
-	)
-}
 
 /** The header's title: the channel's name, or who a DM is with. Empty until the channel syncs. */
 const titleOf = (model: ChannelHeaderModel, userId: UserId): string => {
@@ -306,6 +196,7 @@ export const ChannelHeader = Hazel.component({
 			$.model.voice === null || $.model.voice.channelId !== $.props.channelId
 				? $.model
 				: $.run(JoinVoice.make({ channelId: $.props.channelId, name: $.model.voice.name })),
+		PressedDetails: ($) => $.run(OpenDetails.make({})),
 		PressedStartCall: ($) =>
 			$.run(JoinVoice.make({ channelId: $.props.channelId, name: titleOf($.model, $.props.userId) })),
 	},
@@ -467,6 +358,16 @@ export const ChannelHeader = Hazel.component({
 								.size("small")
 								.on("press", ChannelHeaderMessage.PressedStartCall()),
 						)
+		// The details panel beside the channel; a phone's bubble opens them from its menu instead.
+		const details = h.button
+			.key("details")
+			.label("Channel details")
+			.icon("sidebar-right")
+			.iconOnly()
+			.variant("ghost")
+			.size("small")
+			.regularOnly()
+			.on("press", ChannelHeaderMessage.PressedDetails())
 		const toolbar =
 			channel === null
 				? []
@@ -475,8 +376,10 @@ export const ChannelHeader = Hazel.component({
 					: [
 							voice,
 							unhide,
-							bell(current, channel.type),
+							// A phone's channel menu has the notification choices.
+							h.stack.key("bell").regularOnly(true).children(bell(current, channel.type)),
 							PinnedMessages(h, { key: channel.id, props: { channelId: channel.id } }),
+							isThread || isDm ? null : details,
 						]
 
 		const customer = model.customer
@@ -494,7 +397,45 @@ export const ChannelHeader = Hazel.component({
 						},
 					})
 
+		// Where screens stack, Slack's bubble leads the bar in the title's place: a channel's or a
+		// thread's opens its menu (`ChannelMenu`), a DM's person their profile.
+		const partner = channel === null ? undefined : partnerOf(channel, others)
+		const bubble =
+			channel === null
+				? null
+				: partner !== undefined
+					? h.item
+							.key("bar:person")
+							.emphasized(true)
+							.title(partner.displayName)
+							.leading(
+								h.avatar
+									.name(partner.displayName)
+									.initials(initialsOf(partner.displayName))
+									.src(partner.avatarUrl ?? undefined)
+									.size("small"),
+							)
+							.href(
+								hrefOf(AppRoute.Profile({ orgSlug: props.orgSlug, userId: partner.userId })),
+							)
+					: isDm
+						? null
+						: ChannelMenu(h, {
+								key: props.channelId,
+								props: {
+									orgSlug: props.orgSlug,
+									channelId: props.channelId,
+									userId: props.userId,
+									name: channel.name,
+									kind: channel.type,
+									icon: channel.icon,
+									parentChannelId: channel.parentChannelId,
+									members: members.length,
+									nowMs: props.nowMs,
+								},
+							})
 		return h.screen
+			.barLeading(bubble === null ? null : h.stack.key("bar-lead").compactOnly(true).children(bubble))
 			.title(title)
 			.surface("page")
 			.compactBack()
@@ -515,9 +456,11 @@ export const channelHeaderLayer = (
 	page: {
 		readonly jumpToMessage: (messageId: MessageId) => Effect.Effect<void>
 		readonly pinsHotkey: Stream.Stream<void>
+		readonly openDetails: Effect.Effect<void>
 	},
 ) =>
 	Layer.mergeAll(
+		OpenDetails.layerWith(page.openDetails),
 		WriteNotificationChoice.layer,
 		UnhideConversation.layer,
 		FollowThread.layer,

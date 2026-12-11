@@ -5,16 +5,8 @@ import { Option } from "effect"
 import { describe, expect, test } from "vitest"
 import { JoinVoice, Navigate, ShowToast } from "../../app/requests"
 import type { VoiceCallGlance } from "../../app/voice"
-import {
-	ChannelHeader,
-	ChannelHeaderMessage,
-	type ChannelHeaderModel,
-	FollowThread,
-	liveCallLabel,
-	startCallHint,
-	UnhideConversation,
-	WriteNotificationChoice,
-} from "./ChannelHeader"
+import { ChannelHeader, type ChannelHeaderModel, liveCallLabel, startCallHint } from "./ChannelHeader"
+import { ChannelHeaderMessage, FollowThread, UnhideConversation, WriteNotificationChoice } from "./commands"
 import { bellLabelOf, dmTitleOf, type HeaderChannel, type HeaderMember, inheritedLevelOf } from "./model"
 import { bellEntries, choiceOfKey } from "./notifications"
 

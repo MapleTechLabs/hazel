@@ -30,7 +30,7 @@ import {
 	SaveThreadWidth,
 	WaitClearRetry,
 } from "./ChannelPage"
-import { channelKeysOf } from "./host"
+import { NO_CHANNEL_KEYS } from "./host"
 import { nameFailureToast } from "./ThreadPanel"
 
 const NOW = Date.parse("2026-11-26T12:00:00.000Z")
@@ -50,15 +50,7 @@ const props = {
 	cdnUrl: "https://cdn.test",
 	linkPreviewUrl: "https://link-preview.test",
 	nowMs: NOW,
-	keys: channelKeysOf({
-		"channel.emojiPicker": null,
-		"channel.gifPicker": null,
-		"channel.upload": null,
-		"channel.pins": null,
-		"channel.scrollUp": null,
-		"channel.scrollDown": null,
-		"channel.markRead": null,
-	}),
+	keys: NO_CHANNEL_KEYS,
 	overlayOpen: false,
 	ready: true,
 }
@@ -217,6 +209,7 @@ describe("the read state", () => {
 				unread: 0,
 			},
 			thread: null,
+			details: false,
 			threadWidth: null,
 			viewer: null,
 			overlays: [],
@@ -357,6 +350,7 @@ describe("the page's overlays", () => {
 				unread: 0,
 			},
 			thread: null,
+			details: false,
 			threadWidth: null,
 			viewer: { items: [], index: 0 },
 			overlays: [],
@@ -491,6 +485,42 @@ describe("the thread panel", () => {
 			assert.strictEqual(s.model.threadWidth, 520)
 			s.resolve(SaveThreadWidth, M.CompletedCommand())
 		}),
+	)
+})
+
+describe("the details panel", () => {
+	it.effect(
+		"the details replace a thread, a thread replaces them, and the panel's dismissal closes either",
+		() =>
+			Effect.gen(function* () {
+				const s = yield* opened()
+				// Read afresh each time (a narrowed `s.model.thread` would stay narrowed across sends).
+				const thread = () => s.model.thread
+				s.send(
+					M.ReceivedEvent({
+						event: { _tag: "OpenThread", channelId, messageId, threadChannelId: threadId },
+					}),
+				)
+				s.resolve(LoadThreadWidth, M.LoadedThreadWidth({ width: null }))
+				s.send(M.ChangedOverlay({ source: OverlaySource.threadList, open: true }))
+				s.send(M.ReceivedEvent({ event: { _tag: "OpenDetails" } }))
+				assert.isNull(thread())
+				assert.isTrue(s.model.details)
+				assert.deepStrictEqual(s.model.overlays, [])
+				s.send(
+					M.ReceivedEvent({
+						event: { _tag: "OpenThread", channelId, messageId, threadChannelId: threadId },
+					}),
+				)
+				s.resolve(LoadThreadWidth, M.LoadedThreadWidth({ width: null }))
+				assert.isFalse(s.model.details)
+				assert.strictEqual(thread()?.threadChannelId, threadId)
+				s.send(M.DismissedPanel())
+				assert.isNull(thread())
+				s.send(M.ReceivedEvent({ event: { _tag: "OpenDetails" } }))
+				s.send(M.DismissedPanel())
+				assert.isFalse(s.model.details)
+			}),
 	)
 })
 

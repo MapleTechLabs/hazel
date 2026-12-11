@@ -2,7 +2,7 @@
  * A channel's menu on a phone (Slack's): the bar's bubble opens a card under it, not a page. The
  * card names the channel and its members, offers Mute and Search, the conversation's tabs
  * (Messages, Files & Links), its notifications (a page inside the card, as Slack's), and "Settings
- * & Details" (the pushed details list, `channel-settings/ChannelDetails`).
+ * & Details" (the page's details, `channel-settings/ChannelDetails`, `OpenDetails`).
  *
  * A thread's card is the thread's own: "in #parent" under its name, Follow while the user does not
  * follow it, and in place of the settings (a thread has none of its own) its parent channel and
@@ -16,7 +16,7 @@ import { Option, Schema, Stream } from "effect"
 import { Navigate, OpenCommandPalette, ShowToast } from "../app/requests"
 import { AppRoute, hrefOf } from "../app/route"
 import { levelKeyOf, levelLabels, muteDurations } from "../channel-sidebar/model"
-import { FollowThread, WriteNotificationChoice } from "./header/ChannelHeader"
+import { FollowThread, OpenDetails, WriteNotificationChoice } from "./header/commands"
 import { currentMemberOf, HeaderMember, isMemberMutedNow, type NotificationLevel } from "./header/model"
 import { choiceOfKey, choiceToast, NotificationChoice } from "./header/notifications"
 import { channelStream, inheritedLevelStream, membersStream } from "./header/queries"
@@ -121,15 +121,8 @@ export const ChannelMenu = Hazel.component({
 					replace: false,
 				}),
 			),
-		PressedSettings: ($) =>
-			$.evolve({ open: () => false }).run(
-				Navigate.make({
-					href: hrefOf(
-						AppRoute.ChannelSettings({ orgSlug: $.props.orgSlug, channelId: $.props.channelId }),
-					),
-					replace: false,
-				}),
-			),
+		// The details, which the page shows over (or beside) the conversation.
+		PressedSettings: ($) => $.evolve({ open: () => false }).run(OpenDetails.make({})),
 		PressedParent: ($) =>
 			$.props.parentChannelId === null
 				? $.model

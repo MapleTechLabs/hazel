@@ -7,6 +7,11 @@ struct HzNavigation: View {
     let node: Node
 
     @State private var path: [NodeId]
+    /// A compact split view's detail, pushed over the route's screens (`DetailPush`).
+    @State private var detail: (owner: NodeId, id: NodeId)?
+    /// The detail the stack just popped: its split view asks for it again (the screen under it
+    /// appearing) until the Model has closed it.
+    @State private var dropped: NodeId?
 
     init(tree: Tree, node: Node) {
         self.tree = tree
@@ -37,19 +42,52 @@ struct HzNavigation: View {
                 if let screen = tree.node(id) {
                     NodeView(tree: tree, node: screen)
                         .toolbar(node[prop: "pushedTabBar"]?.string == "hidden" ? .hidden : .automatic, for: .tabBar)
+                } else if detail?.id == id {
+                    // A split view's detail the Model closed while it showed (its split view, covered
+                    // by it, is not drawn to say so): the stack drops it.
+                    Color.clear.onAppear { detail = nil }
                 }
             }
         }
         .frame(maxWidth: recipe.fill == true ? .infinity : nil)
         .hzScreenIdealHeight()
         .environment(\.hzNavigationBar, true)
-        // The Model pushed or popped: the stack shows it.
+        .environment(\.hzDetailPush, DetailPush { owner, id in
+            if let id {
+                if id != dropped { detail = (owner, id) }
+            } else {
+                dropped = nil
+                if detail?.owner == owner { detail = nil }
+            }
+        })
+        // The Model pushed or popped, or a split view's detail came or went: the stack shows it.
         .onChange(of: screens) { _, next in
-            let route = NavigationRoute.path(of: next)
+            // A detail whose split view (or itself) left the tree goes with it.
+            if let shown = detail, tree.node(shown.owner) == nil || tree.node(shown.id) == nil {
+                detail = nil
+                dropped = nil
+            }
+            let route = NavigationRoute.path(of: next) + (detail.map { [$0.id] } ?? [])
             if path != route { path = route }
         }
-        // The stack popped (back button, swipe): raise `pop` so the Model follows.
+        .onChange(of: detail?.id) { _, _ in
+            let route = NavigationRoute.path(of: screens) + (detail.map { [$0.id] } ?? [])
+            if path != route { path = route }
+        }
+        // The stack popped (back button, swipe): raise `pop` so the Model follows; a pushed detail
+        // that the stack dropped raises its split view's `dismissDetail` first.
         .onChange(of: path) { _, next in
+            var next = next
+            if let shown = detail {
+                if next.last == shown.id {
+                    next.removeLast()
+                } else {
+                    detail = nil
+                    dropped = shown.id
+                    tree.fire(shown.owner, "dismissDetail")
+                    if next == NavigationRoute.path(of: screens) { return }
+                }
+            }
             switch NavigationRoute.change(route: screens, path: next) {
             case .none:
                 break
@@ -59,7 +97,7 @@ struct HzNavigation: View {
                     path = NavigationRoute.path(of: screens)
                 }
             case .resync:
-                path = NavigationRoute.path(of: screens)
+                path = NavigationRoute.path(of: screens) + (detail.map { [$0.id] } ?? [])
             }
         }
     }

@@ -1,8 +1,9 @@
 /**
  * How the phone draws each page the route registry names (`app/screens`): every page is in the
  * phone's bundle, on the services its host provides (`apps/ios/script/phone-host.ts`). The sign-in
- * pages are the gate's (`app/gate`): the shell stands on them while signed out. The browser's own
- * pages (the channel page, the keyboard shortcuts) draw "not on iPhone", which no route reaches.
+ * pages are the gate's (`app/gate`): the shell stands on them while signed out. The pages the phone
+ * never draws (the keyboard shortcuts, the split layout's) draw "not on iPhone", which no route
+ * reaches.
  */
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 import { NotFoundPage } from "../app/NotFoundPage"
@@ -22,7 +23,8 @@ import { ConnectPage } from "../channel-settings/pages/connect/ConnectPage"
 import { ChannelIntegrationsPage } from "../channel-settings/pages/integrations/IntegrationsPage"
 import { OverviewPage as ChannelOverviewPage } from "../channel-settings/pages/overview/OverviewPage"
 import { HostedChannelSidebar } from "../channel-sidebar/hosted"
-import { HostedChannelScreen } from "../chat/hosted"
+import { ChannelPage } from "../chat/pages/channel/ChannelPage"
+import { NO_CHANNEL_KEYS } from "../chat/pages/channel/host"
 import { FilesPage } from "../chat/pages/files/FilesPage"
 import { MediaPage } from "../chat/pages/files/media/MediaPage"
 import { AttentionPage } from "../customers/pages/attention/AttentionPage"
@@ -101,8 +103,9 @@ export const phonePage = <Msg>(h: Hazel.H<Msg>, href: string, call: PageCall) =>
 		ChatIndex: browserOnly,
 		DmsList: ({ props }) => HostedDms(h, { key: href, props }),
 		DmsCards: browserOnly,
-		ChannelScreen: ({ props }) => HostedChannelScreen(h, { key: href, props }),
-		ChannelPage: browserOnly,
+		// No shortcuts on a touch screen; the shell's modals are sheets, which hold no keyboard.
+		ChannelPage: ({ props }) =>
+			ChannelPage(h, { key: href, props: { ...props, keys: NO_CHANNEL_KEYS, overlayOpen: false } }),
 		Files: ({ props }) => FilesPage(h, { key: href, props }),
 		Media: ({ props }) => MediaPage(h, { key: href, props }),
 		Inbox: ({ props }) => HostedNotificationsPage(h, { key: href, props }),

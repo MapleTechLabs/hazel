@@ -5,13 +5,15 @@ import SwiftUI
 // before them at regular width (hidden on a phone, as on the web).
 // With a sidebar (not a `sidebarSheet`): a `NavigationSplitView`, collapsing on a phone. Otherwise
 // regular width puts the content beside its detail panel (`detailWidth`), and compact (a phone)
-// shows the content alone, the detail as a sheet over it (its dismissal raises `dismissDetail`),
-// and a `sidebarSheet` sidebar as a sheet while `sidebarOpen` (`dismissSidebar`).
+// shows the content alone with its detail pushed over it, as the web's covers it, inside a
+// navigation stack (a sheet outside one); the system's back or the sheet's dismissal raises
+// `dismissDetail`. A `sidebarSheet` sidebar is a sheet while `sidebarOpen` (`dismissSidebar`).
 struct HzSplitView: View {
     let tree: Tree
     let node: Node
 
     @Environment(\.horizontalSizeClass) private var horizontal
+    @Environment(\.hzDetailPush) private var push
     @State private var compactColumn: NavigationSplitViewColumn = .sidebar
 
     private var hasSidebar: Bool { tree.slot("sidebar", of: node) != nil }
@@ -41,7 +43,12 @@ struct HzSplitView: View {
             // The content is the screen itself (its own bar and scroll), as with no split view.
             ChildrenView(tree: tree, node: node)
                 .hzScreenIdealHeight()
-                .sheet(isPresented: dismissBinding(hasDetail, event: "dismissDetail")) {
+                // The detail is a screen of its own (its bar, its back) on the navigation's stack.
+                // Not on disappearing: the pushed detail covers this, and the navigation drops a detail
+                // whose split view has left the tree.
+                .onAppear { push?.set(node.id, pushedDetail) }
+                .onChange(of: pushedDetail) { _, next in push?.set(node.id, next) }
+                .sheet(isPresented: dismissBinding(hasDetail && push == nil, event: "dismissDetail")) {
                     ScrollView { slot("detail") }
                         .presentationDetents([.medium, .large])
                         .presentationDragIndicator(.visible)
@@ -89,6 +96,12 @@ struct HzSplitView: View {
     private func slot(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 0) { SlotView(tree: tree, node: node, name: name) }
             .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    /// The detail's screen, pushed on the navigation around this (`DetailPush`) at the compact size.
+    private var pushedDetail: NodeId? {
+        guard push != nil, horizontal == .compact, let slot = tree.slot("detail", of: node) else { return nil }
+        return tree.content(of: slot).first?.id
     }
 
     /// Shown while `shown`; the system's dismissal (a swipe, a tap outside) raises `event`.

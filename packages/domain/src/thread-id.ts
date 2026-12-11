@@ -15,12 +15,16 @@ export const CALL_CHAT_NAME = "Call chat"
  * The id a thread on `messageId` gets when its creator names none (`channel.createThread`): derived
  * from the message, so a retried or racing create answers with the same thread instead of opening
  * another. The first 16 bytes of a SHA-256, shaped as an RFC 4122 v4 UUID. Client and server both
- * compute it, so it runs on the WebCrypto every host has.
+ * compute it, on WebCrypto (`threadChannelIdOf` takes the host's digest where there is none).
  */
 export const derivedThreadChannelId = (messageId: MessageId): Effect.Effect<ChannelId> =>
+	threadChannelIdOf(messageId).pipe(Effect.provide(Digest.layerWebCrypto))
+
+/**
+ * `derivedThreadChannelId` on the host's `Digest`, for a client whose runtime has no WebCrypto (the
+ * native app's JavaScriptCore).
+ */
+export const threadChannelIdOf = (messageId: MessageId): Effect.Effect<ChannelId, never, Digest.Digest> =>
 	Digest.Digest.use((digest) =>
 		digest.digest(Digest.sha256, new TextEncoder().encode(`hazel.thread:${messageId}`)),
-	).pipe(
-		Effect.map((hash) => ChannelId.make(uuidFromHash(hash, 4))),
-		Effect.provide(Digest.layerWebCrypto),
-	)
+	).pipe(Effect.map((hash) => ChannelId.make(uuidFromHash(hash, 4))))

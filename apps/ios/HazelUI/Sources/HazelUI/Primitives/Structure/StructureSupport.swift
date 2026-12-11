@@ -16,6 +16,8 @@ extension EnvironmentValues {
     @Entry var hzScrollProxy: ScrollViewProxy? = nil
     /// Set inside `navigation` and `splitView`: a screen there uses the system navigation bar.
     @Entry var hzNavigationBar: Bool = false
+    /// Set inside `navigation`: a compact `splitView` pushes its detail on this stack.
+    @Entry var hzDetailPush: DetailPush? = nil
     /// Set inside one of the system bar's items (a screen's `barLeading` or `toolbar`): a popover
     /// anchored there is the item's own button, so it takes the whole glass capsule's taps and its
     /// card grows out of the capsule.
@@ -59,4 +61,11 @@ enum StructureIcon {
         guard let image = HazelIcons.uiImage(name) else { return Image(uiImage: UIImage()) }
         return Image(uiImage: image).renderingMode(HazelIcons.isTemplate(image) ? .template : .original)
     }
+}
+
+/// A `navigation`'s door for a compact `splitView` inside it: the split view's detail is one more
+/// screen on the stack's own path (a separate `isPresented` push would make the system pop the
+/// screen under it too). `owner` is the split view; `detail` its detail's node, or nil when it closed.
+struct DetailPush {
+    let set: (_ owner: NodeId, _ detail: NodeId?) -> Void
 }

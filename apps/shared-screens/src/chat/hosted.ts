@@ -1,27 +1,22 @@
 /**
- * A conversation with its wiring, for every host: reply and edit go to its own composer, copies to
- * the clipboard, threads and links through `Navigator`. A host provides `MessageListHost` (each
- * request it alone decides, by name), `LiveConnection`, and the composer's files and drafts.
+ * A conversation's list wiring, for every host: reply and edit go to its own composer, copies to
+ * the clipboard, links through `Navigator`. The channel page provides `MessageListHost` (what the page
+ * does with a row: its thread panel, its viewer, delete's dialog); a host provides `LiveConnection`.
  */
-import { Component } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
 import type { ChannelId, MessageId, UserId } from "@hazel/schema"
-import { Context, Effect, Layer, Match, Stream } from "effect"
+import { Context, Effect, Layer, Match } from "effect"
 import { Navigator, openRoute } from "../app/navigator"
 import { existingDm } from "../modals/CreateDmModal"
 import { AppRequest, AppRequests } from "../app/requests"
 import { AppRoute } from "../app/route"
-import { ChannelScreen } from "./ChannelScreen"
-import { FollowThread, WriteNotificationChoice } from "./header/ChannelHeader"
-import { botCommandsLayer } from "./composer/bot-commands"
-import { ComposerHost, ComposerRequests } from "./composer/host"
+import { ComposerRequests } from "./composer/host"
 import { messageListLayer } from "./live"
 import type { HostRequest } from "./messages"
-import { klipyGifsLayer } from "./pickers/klipy"
 import { LiveConnection } from "./rich/live-replies"
 
-/** What a conversation leaves to its host, each by name: a host that has not decided fails to compile. */
+/** What a conversation leaves to the page that draws it, each by name. */
 export class MessageListHost extends Context.Service<
 	MessageListHost,
 	{
@@ -35,17 +30,12 @@ export class MessageListHost extends Context.Service<
 		) => Effect.Effect<void>
 		readonly retry: (channelId: ChannelId, messageId: MessageId) => Effect.Effect<void>
 		readonly jumpToReply: (channelId: ChannelId, messageId: MessageId) => Effect.Effect<void>
-		/**
-		 * A thread opened from a row: beside the channel (the web's thread panel), or, without this,
-		 * as a conversation of its own (the phone).
-		 */
-		readonly openThread?: (
+		/** A thread opened from a row: the page's panel, beside the channel or pushed over it. */
+		readonly openThread: (
 			channelId: ChannelId,
 			messageId: MessageId,
 			threadChannelId: ChannelId | null,
 		) => Effect.Effect<void>
-		/** Copies say so in a toast (the web's "Copied!"); without this only a failure does. */
-		readonly copyToasts?: boolean
 	}
 >()("hazel/chat/MessageListHost") {}
 
@@ -61,8 +51,7 @@ export const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
 			const host = yield* MessageListHost
 			const live = yield* LiveConnection
 			const requests = yield* AppRequests
-			// A refused clipboard says so (as the web's copies do), never a silent no-op; `copied`
-			// is the success toast, for copies that confirm.
+			// A refused clipboard says so, never a silent no-op; `copied` is the success toast.
 			const copy = (text: string, copied: Effect.Effect<void> = Effect.void) =>
 				clipboard.write(text).pipe(
 					Effect.andThen(copied),
@@ -76,9 +65,7 @@ export const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
 				)
 			const toast = (title: string, description: string | null = null) =>
 				requests.send(AppRequest.ShowToast({ toast: { intent: "success", title, description } }))
-			/** A copy's own toast, on a host that confirms copies (`copyToasts`). */
-			const copied = (title: string, description: string) =>
-				host.copyToasts === true ? toast(title, description) : Effect.void
+			const copied = toast
 			/** The viewer's DM with `userId`: open it, or have the app create it (its toast and link). */
 			const messageUser = (userId: UserId, viewerId: UserId, name: string) => {
 				const organizationId = data.collections.channelCollection.state.get(channelId)?.organizationId
@@ -132,16 +119,8 @@ export const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
 							// The list runs the rest itself (react, pin, thread, select text).
 							Match.orElse(() => Effect.void),
 						),
-					// Beside the channel where the host has a panel, else a channel of its own.
 					OpenThread: ({ messageId, threadChannelId }) =>
-						host.openThread !== undefined
-							? host.openThread(channelId, messageId, threadChannelId)
-							: threadChannelId === null
-								? Effect.void
-								: openRoute(
-										navigator,
-										AppRoute.ChatChannel({ orgSlug, channelId: threadChannelId }),
-									),
+						host.openThread(channelId, messageId, threadChannelId),
 					OpenLink: ({ url }) => navigator.open(url),
 					// A call card's Join: the app's call joins it (or shows it, when the user is in it).
 					JoinCall: ({ channelId: callChannelId }) => {
@@ -162,18 +141,8 @@ export const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
 						copy(
 							text,
 							field === "email"
-								? toast(
-										"Email copied",
-										host.copyToasts === true
-											? "The email has been copied to your clipboard."
-											: null,
-									)
-								: toast(
-										"User ID copied",
-										host.copyToasts === true
-											? "The user ID has been copied to your clipboard."
-											: null,
-									),
+								? toast("Email copied", "The email has been copied to your clipboard.")
+								: toast("User ID copied", "The user ID has been copied to your clipboard."),
 						),
 					OpenAttachment: (open) => host.openAttachment(open),
 					JumpToReply: ({ messageId }) => host.jumpToReply(channelId, messageId),
@@ -182,31 +151,3 @@ export const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
 			return messageListLayer(data, rpc, handle, live)
 		}),
 	)
-
-/** The composer's host: its channel's requests; no drag and drop; a thread is its own conversation. */
-const composerHostLayer = Layer.effect(
-	ComposerHost,
-	Effect.map(Effect.service(ComposerRequests), (requests) =>
-		ComposerHost.of({
-			requests: requests.of,
-			// Each notice is a desktop key's (Escape, Shift+Tab) or the list's own: a sent message
-			// already scrolls the phone's list to its end (it follows the bottom).
-			notify: () => Effect.void,
-			dragging: Stream.make(false),
-			thread: Stream.make(null),
-		}),
-	),
-)
-
-/** A conversation: its list and composer wired (`ComposerFiles`, `Drafts` and the data from the host). */
-export const HostedChannelScreen = Component.provide(ChannelScreen, (props) =>
-	Layer.mergeAll(
-		messageListHostLayer(props.orgSlug, props.channelId),
-		composerHostLayer,
-		botCommandsLayer,
-		klipyGifsLayer,
-		// The channel menu's mute and notification level, and a thread's follow.
-		WriteNotificationChoice.layer,
-		FollowThread.layer,
-	),
-)

@@ -392,99 +392,110 @@ export const ThreadPanelNoDeps = Def.make({
 				.variant("ghost")
 				.size("small")
 				.on("press", message)
-		return h.screen
-			.key("thread-panel")
-			.surface("panel")
-			.title(threadTitle(model.name, isCall))
-			.toolbar(
-				// A call's chat is named for its call: nothing to generate or rename.
-				isCall
-					? null
-					: h.button
-							.key("name")
-							.label("Generate thread name")
-							.icon("pen-sparkle")
-							.iconOnly()
-							.variant("ghost")
-							.size("small")
-							.loading(props.isNaming)
-							.disabled(props.isNaming)
-							.on("press", ThreadPanelMessage.PressedGenerateName()),
-				isCall ? null : tool("rename", "Rename thread", "edit", ThreadPanelMessage.PressedRename()),
-				// Beside the call the bar only closes the chat: following it and its full view (which
-				// would leave the call's view) are the card's thread's, in the channel.
-				following === null || inCall
-					? null
-					: tool(
-							"follow",
-							following ? "Unfollow thread" : "Follow thread",
-							following ? "bell" : "bell-off",
-							ThreadPanelMessage.PressedFollow(),
-						),
-				props.ready && !inCall
-					? tool("full", "Open in full view", "maximize", ThreadPanelMessage.PressedFullView())
-					: null,
-				tool(
-					"close",
-					isCall ? "Close call chat" : "Close thread",
-					"close",
-					ThreadPanelMessage.PressedClose(),
-				),
-			)
-			.children(
-				props.linked
-					? IssueControl(h, {
-							key: props.messageId,
+		return (
+			h.screen
+				.key("thread-panel")
+				.surface("panel")
+				// The list over the composer has the whole height and scrolls itself.
+				.fill(true)
+				// Where the panel covers the page (a phone), its back closes it: the native stack's
+				// own, or the bar's on the web.
+				.compactBack(!inCall)
+				.on("back", ThreadPanelMessage.PressedClose())
+				.title(threadTitle(model.name, isCall))
+				.toolbar(
+					// A call's chat is named for its call: nothing to generate or rename.
+					isCall
+						? null
+						: h.button
+								.key("name")
+								.label("Generate thread name")
+								.icon("pen-sparkle")
+								.iconOnly()
+								.variant("ghost")
+								.size("small")
+								.loading(props.isNaming)
+								.disabled(props.isNaming)
+								.on("press", ThreadPanelMessage.PressedGenerateName()),
+					isCall
+						? null
+						: tool("rename", "Rename thread", "edit", ThreadPanelMessage.PressedRename()),
+					// Beside the call the bar only closes the chat: following it and its full view (which
+					// would leave the call's view) are the card's thread's, in the channel.
+					following === null || inCall
+						? null
+						: tool(
+								"follow",
+								following ? "Unfollow thread" : "Follow thread",
+								following ? "bell" : "bell-off",
+								ThreadPanelMessage.PressedFollow(),
+							),
+					props.ready && !inCall
+						? tool("full", "Open in full view", "maximize", ThreadPanelMessage.PressedFullView())
+						: null,
+					// Where the panel covers the page (a phone), its back closes it.
+					tool(
+						"close",
+						isCall ? "Close call chat" : "Close thread",
+						"close",
+						ThreadPanelMessage.PressedClose(),
+					).regularOnly(!inCall),
+				)
+				.children(
+					props.linked
+						? IssueControl(h, {
+								key: props.messageId,
+								props: {
+									organizationId: props.organizationId,
+									channelId: props.parentChannelId,
+									rootMessageId: props.messageId,
+									userId: props.userId,
+									inboxHref: `/${props.orgSlug}/customers/inbox`,
+									nowMs: props.nowMs,
+								},
+							})
+						: null,
+					// At once, starter and all: until the thread exists the list is `fresh` (no replies, and
+					// no reads its object would refuse).
+					h.stack.key("thread-list").children(
+						PageMessageList(h, {
+							key: props.threadChannelId,
 							props: {
-								organizationId: props.organizationId,
-								channelId: props.parentChannelId,
-								rootMessageId: props.messageId,
+								channelId: props.threadChannelId,
 								userId: props.userId,
-								inboxHref: `/${props.orgSlug}/customers/inbox`,
+								cdnUrl: props.cdnUrl,
+								linkPreviewUrl: props.linkPreviewUrl,
 								nowMs: props.nowMs,
+								// Beside the call its card would say what the tiles already do (and offer
+								// to "Open" the view it is in): the chat starts at its first message.
+								starterId: inCall ? null : props.messageId,
+								threads: false,
+								fresh: !props.ready,
+								empty: inCall ? CALL_CHAT_EMPTY : null,
 							},
-						})
-					: null,
-				// At once, starter and all: until the thread exists the list is `fresh` (no replies, and
-				// no reads its object would refuse).
-				h.stack.key("thread-list").children(
-					PageMessageList(h, {
-						key: props.threadChannelId,
-						props: {
-							channelId: props.threadChannelId,
-							userId: props.userId,
-							cdnUrl: props.cdnUrl,
-							linkPreviewUrl: props.linkPreviewUrl,
-							nowMs: props.nowMs,
-							// Beside the call its card would say what the tiles already do (and offer
-							// to "Open" the view it is in): the chat starts at its first message.
-							starterId: inCall ? null : props.messageId,
-							threads: false,
-							fresh: !props.ready,
-							empty: inCall ? CALL_CHAT_EMPTY : null,
-						},
-						onEmit: {
-							// The thread's read state is the panel's own (`readStep`).
-							MarkedRead: () => undefined,
-							ChangedOverlay: ({ open }) => ThreadPanelMessage.ChangedListOverlay({ open }),
-						},
-					}),
-				),
-				h.stack.key("thread-composer").children(
-					// Typing starts at once; a send or a file waits for the thread to exist.
-					ChannelComposer(h, {
-						key: props.threadChannelId,
-						props: {
-							channelId: props.threadChannelId,
-							organizationId: props.organizationId,
-							userId: props.userId,
-							placeholder: isCall ? "Message the call..." : "Reply in thread...",
-							ready: props.ready,
-							autoFocus: true,
-						},
-					}),
-				),
-			)
+							onEmit: {
+								// The thread's read state is the panel's own (`readStep`).
+								MarkedRead: () => undefined,
+								ChangedOverlay: ({ open }) => ThreadPanelMessage.ChangedListOverlay({ open }),
+							},
+						}),
+					),
+					h.stack.key("thread-composer").children(
+						// Typing starts at once; a send or a file waits for the thread to exist.
+						ChannelComposer(h, {
+							key: props.threadChannelId,
+							props: {
+								channelId: props.threadChannelId,
+								organizationId: props.organizationId,
+								userId: props.userId,
+								placeholder: isCall ? "Message the call..." : "Reply in thread...",
+								ready: props.ready,
+								autoFocus: true,
+							},
+						}),
+					),
+				)
+		)
 	},
 })
 

@@ -7,13 +7,11 @@ import type { PageName } from "./pages"
 import { DEFAULT_SOUND_SETTINGS } from "./requests"
 import { frameOf, type Layout, organizationEntryOf, type PageInputs, pageOf, TABS, tabOf } from "./screens"
 
-/** The pages only a framed host draws (the phone's table says "not on iPhone" for them). */
 /**
- * The one fork left between the hosts: the browser's channel page, and the native app's channel
- * screen with Files and All media as screens of their own.
+ * The pages only the native app draws: its Files and All media are screens of their own (the browser
+ * shows them as the channel page's tabs). Nothing is the browser's alone.
  */
-const BROWSER_ONLY: ReadonlyArray<PageName> = ["ChannelPage"]
-const NATIVE_ONLY: ReadonlyArray<PageName> = ["ChannelScreen", "Files", "Media"]
+const NATIVE_ONLY: ReadonlyArray<PageName> = ["Files", "Media"]
 
 /** Pages that draw no screen of their own: on the phone the registry frames each in a titled screen. */
 const NEEDS_FRAME: ReadonlyArray<PageName> = [
@@ -154,8 +152,7 @@ describe("the screen registry", () => {
 				for (const layout of LAYOUTS) {
 					const drawn = call(row.path, host, layout)
 					expect(drawn, `${host} ${layout} ${row.path}`).not.toBeNull()
-					const other = host === "stack" ? BROWSER_ONLY : NATIVE_ONLY
-					expect(other, `${host} ${row.path}`).not.toContain(drawn?.page)
+					if (host === "frame") expect(NATIVE_ONLY, row.path).not.toContain(drawn?.page)
 				}
 			}
 		}
@@ -175,12 +172,12 @@ describe("the screen registry", () => {
 const CHANNEL = "/hazel/chat/00000003-0000-4000-8000-000000000001"
 
 describe("what a route draws", () => {
-	it("keeps one channel page across its tabs on the web; the phone pushes its own screens", () => {
+	it("draws one channel page on every host; the phone pushes its Files and All media", () => {
 		const paths = [CHANNEL, `${CHANNEL}/files`, `${CHANNEL}/files/media`]
 		const web = paths.map((path) => call(path, "frame", "split"))
 		expect(web.map((each) => each?.page)).toEqual(["ChannelPage", "ChannelPage", "ChannelPage"])
 		expect(new Set(web.map((each) => each?.key)).size).toBe(1)
-		expect(paths.map((path) => call(path, "stack")?.page)).toEqual(["ChannelScreen", "Files", "Media"])
+		expect(paths.map((path) => call(path, "stack")?.page)).toEqual(["ChannelPage", "Files", "Media"])
 	})
 
 	it("keeps one inbox per workspace across its tabs", () => {

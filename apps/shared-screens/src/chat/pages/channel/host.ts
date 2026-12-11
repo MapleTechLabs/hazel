@@ -62,6 +62,17 @@ export const channelKeysOf = (keys: { readonly [K in ChannelActionId]: KeyCombo 
 	"channel.markRead": keys["channel.markRead"],
 })
 
+/** No key bound to any of the page's shortcuts (a host without a keyboard). */
+export const NO_CHANNEL_KEYS: ChannelKeys = {
+	"channel.emojiPicker": null,
+	"channel.gifPicker": null,
+	"channel.upload": null,
+	"channel.pins": null,
+	"channel.scrollUp": null,
+	"channel.scrollDown": null,
+	"channel.markRead": null,
+}
+
 /** Typing or a paste outside any field (`useGlobalKeyboardFocus`): it goes to the focused composer. */
 export const GlobalInput = Schema.Union([
 	Schema.TaggedStruct("Text", { text: Schema.String }),
@@ -84,7 +95,20 @@ export class ChannelPageHost extends Context.Service<
 		readonly readThreadWidth: Effect.Effect<number | null>
 		readonly saveThreadWidth: (width: number) => Effect.Effect<void>
 	}
->()("hazel/chat/ChannelPageHost") {}
+>()("hazel/chat/ChannelPageHost") {
+	/**
+	 * A touch host's (the phone): no shortcuts or typing outside a field, always in front while it
+	 * runs, nothing dragged over it, and the panel's width is the default (it is pushed there).
+	 */
+	static readonly touch = Layer.succeed(this, {
+		hotkeys: () => Stream.empty,
+		typing: Stream.empty,
+		windowFocus: Stream.make(true),
+		dragging: Stream.make(false),
+		readThreadWidth: Effect.succeed(null),
+		saveThreadWidth: () => Effect.void,
+	})
+}
 
 /** What the page's lists and composers tell it. */
 export const PageEvent = Schema.Union([
@@ -99,6 +123,8 @@ export const PageEvent = Schema.Union([
 	Schema.TaggedStruct("Composer", { notice: ComposerNotice }),
 	/** The pins shortcut, which the header's pins answer. */
 	Schema.TaggedStruct("PinsHotkey", {}),
+	/** The header's "details" (a phone's channel menu, a wide header's button): the panel shows them. */
+	Schema.TaggedStruct("OpenDetails", {}),
 ])
 export type PageEvent = typeof PageEvent.Type
 
@@ -170,7 +196,6 @@ export const pageListHostLayer = Layer.effect(
 			jumpToReply: (channelId, messageId) => control.send(channelId, { _tag: "JumpTo", messageId }),
 			openThread: (channelId, messageId, threadChannelId) =>
 				events.publish({ _tag: "OpenThread", channelId, messageId, threadChannelId }),
-			copyToasts: true,
 		})
 	}),
 )

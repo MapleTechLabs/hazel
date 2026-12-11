@@ -642,8 +642,6 @@ const webPages = (h: H, inputs: NativeInputs): PageTable<Content | null> => {
 		// As today's hole: the screen keeps its content's height, so compose follows the last row.
 		DmsList: ({ key, props }) => h.div.children(ShellDms(h, { key, props })),
 		DmsCards: ({ key, props }) => ChatDmsPage(h, { key, props, fallback }),
-		// The native app's channel screen; the browser draws the channel page (`ChannelPage`).
-		ChannelScreen: () => null,
 		ChannelPage: ({ key, props }) =>
 			h.div.class(CHANNEL_FRAME).children(
 				ChannelPage(h, {
