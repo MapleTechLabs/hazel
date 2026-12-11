@@ -1,4 +1,4 @@
-// Shared by every primitive that shows a key hint (lanes A2, A3, A4). No `primitive` export.
+// Shared by every primitive that shows a key hint. No `primitive` export.
 /** A shown hint's glyphs and words as ARIA key names (`KeyboardEvent.key`). */
 const KEY_NAMES = new Map<string, string>([
 	["⌘", "Meta"],

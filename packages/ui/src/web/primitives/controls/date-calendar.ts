@@ -1,5 +1,5 @@
 /**
- * `hz:datePicker`'s month calendar (lane A2): today's `ui/calendar.ts` and `calendar-view.ts` (React
+ * `hz:datePicker`'s month calendar: today's `ui/calendar.ts` and `calendar-view.ts` (React
  * Aria's Calendar) as DOM. A grid of day buttons with one tab stop, arrow, Page and Home/End keys,
  * month and year selects, page buttons, `min`/`max` disabling, and the live announcements. No `primitive` export.
  */

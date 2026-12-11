@@ -5,7 +5,7 @@ import sources from "./customers-sources"
 
 /**
  * `/hazel/customers/settings/sources/clerk`: the Data sources fixture's connected Clerk, with a week
- * of runs (scheduled, manual, one failed) for its history (PK9b).
+ * of runs (scheduled, manual, one failed) for its history.
  */
 
 const NOW = Date.parse("2026-11-26T15:00:00Z")

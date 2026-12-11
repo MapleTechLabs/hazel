@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
 /**
- * The web's primitive registry (C0): every `primitives/<group>/<tag>.ts` that exports `primitive`,
- * found by file glob, so a lane adds a renderer without editing a shared list. A `hazel` tag with no
- * renderer yet throws `NotImplemented` naming the lane that owns it.
+ * The web's primitive registry: every `primitives/<group>/<tag>.ts` that exports `primitive`, found by
+ * file glob, so a lane adds a renderer without editing a shared list. A `hazel` tag with no renderer yet
+ * throws `NotImplemented` naming the lane that owns it.
  */
 import { keyOf, notOnWeb, type TagKey } from "../vocabulary/spec.ts"
 import type { Primitive, WebPrimitive } from "./primitives/define.ts"

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The app's own preferences as the phone keeps them: the theme (Appearance, onboarding's theme
  * step) and the notification sounds (Notifications). The web keeps both in its app model; the

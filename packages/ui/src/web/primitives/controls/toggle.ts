@@ -4,7 +4,6 @@
  * label and described by its description; pressing the label flips it too. Controlled: a press raises
  * `change {checked}` with the next value (mixed goes to checked) and it moves when the Model sends `checked`.
  */
-// Owned by lane A2.
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
 import { ensureChoiceStyles } from "./choice-styles.ts"

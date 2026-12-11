@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The web's voice call. It draws nothing: the root (`root/app.ts`) wraps the shell in it, so the call
  * outlives every route, and what shows the call reads it from wherever it sits: the sidebar's panel

@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The auth frame (today's `page/auth/layout.ts` `authFrame`): the brand panel beside one centred card
- * whose header is the page's title and subtitle. Shared by the auth pages and the pages that borrow
- * the frame (invite, and PA2's join, OAuth consent, bot install).
+ * The auth frame: the brand panel beside one centred card whose header is the page's title and subtitle.
+ * Shared by the auth pages and the pages that borrow the frame (invite, join, OAuth consent, bot
+ * install).
  */
 import { BrandPanel } from "@hazel/ui/extensions/BrandPanel"
 import type { Hazel } from "@hazel/ui/vocabulary/index"

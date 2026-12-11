@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { DisclosureTone } from "../schema.ts"
 
 /**
- * `hz:disclosure` (phase 4): a header that shows or hides its body (`customers/ui/disclosure.ts`: a
+ * `hz:disclosure`: a header that shows or hides its body (`customers/ui/disclosure.ts`: a
  * chevron, then `text-xs` muted, `gap-1.5`; `ui/thought-line.ts`: `font-medium`, the body `pt-2`).
  * The body is `contents`, so the trailing slot shares the header's line; the chevron's turn, hiding
  * the closed body and the hover are the web renderer's (`structure/disclosure.ts`). An `icon` is the

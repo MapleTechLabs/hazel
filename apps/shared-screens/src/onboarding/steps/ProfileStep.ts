@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The profile step: the user's first and last name, side by side, saved through
  * `user.update`. The names start as `user.me`'s, which may arrive after the step opens; the form

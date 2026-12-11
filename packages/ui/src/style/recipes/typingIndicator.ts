@@ -1,6 +1,6 @@
 import { defineRecipe } from "../recipe.ts"
 
-/** `typingIndicator` (`page/chat/banners.ts`): three dots and a caption; the bounce is renderer-owned. */
+/** `typingIndicator`: three dots and a caption; the bounce is renderer-owned. */
 export const typingIndicator = defineRecipe<{}, never, "dots" | "dot" | "label">({
 	primitive: "typingIndicator",
 	parts: { dots: "part", dot: { kind: "part", in: "dots" }, label: "part" },

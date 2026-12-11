@@ -1,10 +1,10 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `hz:peopleStrip` (`page/chat-index/mobile-dms.ts`): a snapping row of linked tiles, `gap-3 px-4`,
- * scrolling sideways. A tile is a `size-14 rounded-xl` avatar (the kit's `xl`) over the person's
- * name, `text-xs` and centred. The web renderer owns the snap, the strip's top and bottom padding,
- * the tile's width, the presence dot's cut-out ring and each tile's unread label.
+ * `hz:peopleStrip`: a snapping row of linked tiles, `gap-3 px-4`, scrolling sideways. A tile is a
+ * `size-14 rounded-xl` avatar (the kit's `xl`) over the person's name, `text-xs` and centred. The web
+ * renderer owns the snap, the strip's top and bottom padding, the tile's width, the presence dot's
+ * cut-out ring and each tile's unread label.
  */
 export const peopleStrip = defineRecipe<{}, never, "tile" | "avatar" | "initials" | "presence" | "label">({
 	primitive: "peopleStrip",

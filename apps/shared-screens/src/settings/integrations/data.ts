@@ -1,6 +1,6 @@
 /**
- * What the integrations pages read: bots as their cards draw them, the workspace's connections, and
- * the live queries behind both (`web/src/page/settings/integrations/shared/{bots,connections}.ts`).
+ * What the integrations pages read: bots as their cards draw them, the workspace's connections, and the
+ * live queries behind both.
  */
 import type { IntegrationConnection } from "@hazel/domain/models"
 import { BotId, type OrganizationId, type UserId } from "@hazel/schema"

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The web's picker platform (`@hazel/shared-screens/chat/pickers`): KLIPY as `SearchGifs` and
  * `GifCategories`, localStorage and `fetch`. The pickers pass their data to the renderers as props.

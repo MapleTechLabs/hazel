@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The phone's navigation: one queue of `ShellIntent`s that `PhoneShell` follows, behind the app's
  * `Navigator`. An in-app href opens in the shell; any other URL goes to the system (`openExternal`).

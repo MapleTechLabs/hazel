@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/select-organization` (`web/src/page/select-organization`, now deleted): the user's
- * workspaces to pick from, over the org switcher's own query and its `SwitchOrganization` (PH1).
- * A single workspace is opened at once; none offers to create one.
+ * `/select-organization`: the user's workspaces to pick from, over the org switcher's own query and its
+ * `SwitchOrganization`. A single workspace is opened at once; none offers to create one.
  */
 import { Subscription, UiSchema } from "@effect/ui"
 import { OrganizationId } from "@hazel/schema"

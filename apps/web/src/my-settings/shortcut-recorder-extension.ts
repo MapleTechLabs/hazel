@@ -1,11 +1,8 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The `ShortcutRecorder` extension on the web (lane PS7): today's keybind button and recorder
- * (`keybinds/view.ts` `recorder`, `keybinds/subscription.ts`). The button shows the key's caps; while
- * recording it shows the modifiers held and a pulsing dot, and every key press is caught on the
- * window before anything else (the app's own hotkeys, the browser's), so ⌘K records ⌘K instead of
- * opening the palette.
+ * The `ShortcutRecorder` extension on the web: the keybind button and recorder. The button shows the key's
+ * caps; while recording it shows the modifiers held and a pulsing dot, and every key press is caught on the
+ * window before anything else (the app's own hotkeys, the browser's), so ⌘K records ⌘K instead of opening the
+ * palette.
  */
 import {
 	comboOfPress,

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** A channel's voice call in the sidebar: who is listed, how the row reads, and what "Join" asks for. */
 import { Component } from "@effect/ui"
 import { Locator, Scene } from "@effect/ui/testing"

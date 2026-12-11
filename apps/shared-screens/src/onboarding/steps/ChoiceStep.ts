@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The team size and role steps: one pick among short cards, three to a row; Continue waits for a
  * pick and hands it to the shell (`useCases: [size]` or `role`). A step visited again starts on its

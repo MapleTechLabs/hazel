@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The DMs tab as a shared `hazel` screen over `@hazel/client-data` (Phase 3). Today's version is the
- * phone's `ChatDms` page (`web/src/page/chat-index/mobile-dms.ts`): a people strip, `All` and
- * `Unreads`, rows newest first. The host provides the data, navigation (`RequestNavigation`) and compose.
+ * The DMs tab as a shared `hazel` screen over `@hazel/client-data`: a people strip, `All` and `Unreads`,
+ * rows newest first. The host provides the data, navigation (`RequestNavigation`) and compose.
  */
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"

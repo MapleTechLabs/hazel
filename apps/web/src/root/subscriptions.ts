@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The shell's Subscriptions: the session's facts, the organization and member queries, the
  * viewport, the clock, the keys, the notification sinks, the desktop menu, and the shell's data

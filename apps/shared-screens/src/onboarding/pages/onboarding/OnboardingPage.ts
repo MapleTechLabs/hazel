@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/onboarding`: the flow beside the brand panel, a `stepper` over the step. It waits for the user's
  * first membership (creator or invited flow) and the browser's time zone, starts on the URL's

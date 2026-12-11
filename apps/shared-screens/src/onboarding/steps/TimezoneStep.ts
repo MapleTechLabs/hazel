@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The time zone step (today's `timezone/view.ts`): the globe over the UTC ribbon, a search across
  * every zone, "Detect my time zone", and the city cards. The pick starts as the zone chosen before

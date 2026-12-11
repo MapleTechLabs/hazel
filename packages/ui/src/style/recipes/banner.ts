@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { BadgeTone, BannerStyle } from "../schema.ts"
 
 /**
- * `hz:banner` (phase 4). `callout` is the kit's callout (`ui/callout.ts`): `flex gap-3 rounded-lg
+ * `hz:banner`. `callout` is the kit's callout (`ui/callout.ts`): `flex gap-3 rounded-lg
  * border p-3 text-sm` in the tone's tint, the glyph `mt-0.5 size-4`, then a `gap-1` column of the
  * title (`font-medium`), the description (full ink: the kit's `opacity-90` fails AA on the light
  * tints, and the title's weight already sets them apart), the children and the actions (`mt-2 gap-2`).

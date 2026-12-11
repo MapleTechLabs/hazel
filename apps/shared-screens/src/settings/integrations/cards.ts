@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The integrations pages' pieces, as view functions over plain props (`web/src/page/settings/
- * integrations/shared/{view,bot-card}.ts`): the page header, an integration's card, a bot's card in
- * Your apps and Installed apps, and a public bot's card in the Marketplace.
+ * The integrations pages' pieces, as view functions over plain props: the page header, an integration's
+ * card, a bot's card in Your apps and Installed apps, and a public bot's card in the Marketplace.
  */
 import type { Hazel, TextTone } from "@hazel/ui/vocabulary/index"
 import type { MenuGroups } from "@hazel/ui/vocabulary/content"

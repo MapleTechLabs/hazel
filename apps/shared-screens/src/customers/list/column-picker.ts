@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The customers list's column picker (today's `columnPicker` in `page/customers/list/controls.ts`):
- * the shown columns in order, each with a switch and up and down, then the hidden ones, and Reset.
- * Changes apply to the current view until it is saved.
+ * The customers list's column picker: the shown columns in order, each with a switch and up and down,
+ * then the hidden ones, and Reset. Changes apply to the current view until it is saved.
  */
 import * as Customers from "@hazel/domain/customers"
 import type { Hazel } from "@hazel/ui/vocabulary/index"

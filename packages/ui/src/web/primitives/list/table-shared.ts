@@ -1,6 +1,6 @@
-// Owned by lane A4 (phase 4, W8). What `table`, `tableRow` and `tableCell` share: the layout sheet,
-// the select column's checkbox (the toggle's own renderer), and the click guard for it. Not a
-// primitive (no `primitive` export, so the glob registry skips it).
+// What `table`, `tableRow` and `tableCell` share: the layout sheet, the select column's checkbox (the
+// toggle's own renderer), and the click guard for it. Not a primitive (no `primitive` export, so the glob
+// registry skips it).
 import { primitive as toggleRenderer } from "../controls/toggle.ts"
 import type { Plain } from "../define.ts"
 import { ensureSheet, hitArea } from "./runtime.ts"

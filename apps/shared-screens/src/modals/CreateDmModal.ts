@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Start a conversation: pick one or more people; an existing DM with exactly them opens, else one is created
  * and opened.

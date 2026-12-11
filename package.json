@@ -49,6 +49,8 @@
 		"format": "oxfmt",
 		"lint": "oxlint --disable-nested-config --quiet",
 		"lint:ui-baseline": "bun run ./scripts/ui-kit-baseline.ts",
+		"ratchet": "bun scripts/effect-ratchet.ts",
+		"ratchet:update": "bun scripts/effect-ratchet.ts --update",
 		"test": "vitest",
 		"test:once": "vitest run",
 		"test:debug": "vitest --inspect-brk --no-file-parallelism",

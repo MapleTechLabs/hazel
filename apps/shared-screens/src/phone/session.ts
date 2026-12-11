@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The phone's session (`CurrentSession`): the signed-in user and their membership in the chosen
  * organization, live from the synced rows. `SwitchOrganization` (the org switcher) changes the

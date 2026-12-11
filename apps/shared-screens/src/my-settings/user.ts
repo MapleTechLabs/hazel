@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The signed-in user's own row and its `user.update` (today's `page/my-settings/user.ts`): what the
- * profile page edits. A failed update is `UserNotFound` or a common reason; the copy never shows
- * server text.
+ * The signed-in user's own row and its `user.update`: what the profile page edits. A failed update is
+ * `UserNotFound` or a common reason; the copy never shows server text.
  */
 import { HazelRpc } from "@hazel/client-data"
 import type { UserId } from "@hazel/schema"

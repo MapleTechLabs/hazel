@@ -1,7 +1,7 @@
-// Owned by lane A4. Pull to refresh for `hz:list` (`p5-refresh`): on a touch screen, a pull down while
-// the list rests at its top drags a spinner out of its top edge; let go past the threshold and the list
-// raises `refresh`, the spinner held turning while the view says `refreshing`. A fine pointer draws
-// nothing (a page puts a refresh button in its toolbar there). No `primitive` export.
+// Pull to refresh for `hz:list` (`p5-refresh`): on a touch screen, a pull down while the list rests at its
+// top drags a spinner out of its top edge; let go past the threshold and the list raises `refresh`, the
+// spinner held turning while the view says `refreshing`. A fine pointer draws nothing (a page puts a refresh
+// button in its toolbar there). No `primitive` export.
 import { part } from "../define.ts"
 import { spinner } from "../overlays/spinner.ts"
 

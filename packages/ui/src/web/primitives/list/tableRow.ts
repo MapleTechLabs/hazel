@@ -1,6 +1,6 @@
-// Owned by lane A4 (phase 4, W8). `hz:tableRow`: a `<tr>` of its cells, after the select column's
-// checkbox (shown while its table is `selectable`). `group` is a heading spanning every column
-// (`title`), `footer` the totals row, `current` the screen's j/k row; `actions` show over the last cell.
+// `hz:tableRow`: a `<tr>` of its cells, after the select column's checkbox (shown while its table is
+// `selectable`). `group` is a heading spanning every column (`title`), `footer` the totals row, `current` the
+// screen's j/k row; `actions` show over the last cell.
 import { definePrimitive, type Events, flag, part, type Primitive } from "../define.ts"
 import { fire, textOf } from "./runtime.ts"
 import { checkbox, ensureTableSheet, focusableRows, onRowSelect } from "./table-shared.ts"

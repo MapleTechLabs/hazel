@@ -1,6 +1,6 @@
 /**
- * Controlled text revisions (G5): the field that owns the text while editing (Swift's `HzTextField`,
- * the web's `hz:textField` input) runs this; `EffectUiSpike/HzTextField.swift` mirrors it line by line.
+ * Controlled text revisions: the field that owns the text while editing (Swift's `HzTextField`, the
+ * web's `hz:textField` input) runs this; HazelUI's `HzTextField.swift` mirrors it line by line.
  *
  * Two counters: `rev` counts the field's own edits, `edit` counts the Model's edits (clear, transform).
  * - Field edit: `rev = n + 1`, `history[rev] = text`, send `change {value, rev, edit: e}` where `e` is

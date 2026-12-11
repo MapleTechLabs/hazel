@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Delete channel: confirm, delete optimistically, and leave the channel's pages for the chat index.
  */

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /// <reference types="vite/client" />
 /**
  * C2 from the host's side: each golden's ops, played as the renderer's calls on the native host,

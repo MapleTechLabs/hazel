@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The call's settings, top to bottom: which microphone, which speaker, which camera, what cleans the mic's
  * sound (noise suppression), and when the mic sends (its input: voice activity with a sensitivity,

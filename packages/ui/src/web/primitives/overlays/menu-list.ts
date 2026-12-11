@@ -1,5 +1,5 @@
 /**
- * The menu `hz:menu` and `hz:contextMenu` open (lane A3): `MenuGroups` as an ARIA menu with groups,
+ * The menu `hz:menu` and `hz:contextMenu` open: `MenuGroups` as an ARIA menu with groups,
  * separators, check marks and one level of submenus (`menu-submenu`). Arrow keys, Home, End and
  * typeahead move between entries, Enter or Space picks one, ArrowRight opens a submenu and ArrowLeft
  * or Escape closes it. Picking an entry (a submenu's too) reports its id and closes the whole menu.

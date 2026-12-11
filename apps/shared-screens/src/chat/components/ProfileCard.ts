@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * A person's profile card, the body of the message list's profile popover: who they are (avatar,
  * name, email or platform), where they are (presence, custom status, local time and how far it is

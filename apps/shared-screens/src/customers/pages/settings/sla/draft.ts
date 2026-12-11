@@ -11,7 +11,7 @@ import type {
 } from "./model"
 import { CLOCKS, PRIORITIES } from "./model"
 
-/** The SLA page's pure parts (today's `page/customers/settings/sla/draft.ts`): forms to drafts, validation, and the words the list and editor show. */
+/** The SLA page's pure parts: forms to drafts, validation, and the words the list and editor show. */
 
 const MINUTE_MS = 60_000
 const UNIT_MINUTES = { minutes: 1, hours: 60, days: 24 * 60 } as const satisfies Record<DurationUnit, number>

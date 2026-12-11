@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The `ImageCrop` extension on the web (lane PS7): today's crop area (`crop-area.tsx` and
- * `use-crop-interaction.ts`): the image fitted into 400px, shaded outside a square with thirds
- * lines, dragged to move and from its corners to resize. The drag is the extension's own; it
+ * The `ImageCrop` extension on the web, the crop area: the image fitted into 400px, shaded outside a square
+ * with thirds lines, dragged to move and from its corners to resize. The drag is the extension's own; it
  * reports the square when the pointer is released.
  */
 import { ImageCropExtension } from "@hazel/shared-screens/my-settings/ImageCrop"

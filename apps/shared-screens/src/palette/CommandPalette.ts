@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 // Query results are `AsyncResult`s (effect/reactivity), as Effect UI's guide reads them.
 // @effect-diagnostics unstableApiUsage:off
 /**

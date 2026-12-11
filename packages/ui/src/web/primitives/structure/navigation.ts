@@ -1,5 +1,5 @@
-// Owned by lane A4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:navigation`: a stack of screens, the
-// last child on top. The top screen's back button, or Alt+ArrowLeft, raises `pop {depth: 1}`.
+// `hz:navigation`: a stack of screens, the last child on top. The top screen's back button, or Alt+ArrowLeft,
+// raises `pop {depth: 1}`.
 import { definePrimitive, flag, type Primitive } from "../define.ts"
 import { ensureSheet, fire } from "../list/runtime.ts"
 

@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The customer page shell's reads and writes (today's `page/customers/detail/commands.ts`, the
- * shell's half): the detail and suggestions as queries; the account, channel, people and flag
- * writes as Commands over the optimistic actions, each silent unless it fails.
+ * The customer page shell's reads and writes: the detail and suggestions as queries; the account,
+ * channel, people and flag writes as Commands over the optimistic actions, each silent unless it fails.
  */
 import { Command, Component, Query } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"

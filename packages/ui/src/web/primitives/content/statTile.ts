@@ -1,6 +1,6 @@
-// Owned by lane A1 (`docs/hazel-ui-phase4.md`, W2b). `hz:statTile`: today's KPI tile
-// (`customers/ui/kpi-tile.ts`): a label that explains itself, the value, a delta and comparison, a
-// sparkline in `chart`; loading skeletons, an empty tile with its `action`, a whole-tile link.
+// `hz:statTile`: today's KPI tile (`customers/ui/kpi-tile.ts`): a label that explains itself, the value, a
+// delta and comparison, a sparkline in `chart`; loading skeletons, an empty tile with its `action`, a
+// whole-tile link.
 import { svg } from "../../icons.ts"
 import { loop } from "../../motion.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"

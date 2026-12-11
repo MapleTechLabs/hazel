@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The chat's emoji picker (today's `web/src/emoji-picker/`): `hz:emojiPicker` over the full
  * emojibase set, the recently used emojis first, then the organization's custom ones. The parent

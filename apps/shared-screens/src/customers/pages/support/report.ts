@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The Support report on the client (`customers.support.report`, `docs/customers/sla.md` §4): the
  * query the report page and the overview's Support card share, and how its numbers read.

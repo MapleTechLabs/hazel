@@ -148,10 +148,8 @@ primitives (`textParents`).
 | Overlays    | `menu`, `contextMenu`, `sheet`, `dialog`, `popover`, `toast`, `tooltip`, `emojiPicker`                                                                                                                                                                                                                                                                                   |
 | Structure   | `screen` (title, toolbar, back), `navigation`, `tabBar`, `splitView`, `section`, `item`                                                                                                                                                                                                                                                                                  |
 
-The chat group exists because slot-based `item` cannot express a message row: today's row
-(`chat/message/row.ts`) has a hover-only timestamp gutter, group spacing, a pinned border and tint, an
-enter animation and focus rings; the sidebar has a thread elbow and avatar stacks
-(`shell/channels-sidebar/items.ts`). These become primitives with states, not screen code.
+The chat group exists because slot-based `item` cannot express a message row: the web's old row had a hover-only timestamp gutter, group spacing, a pinned border and tint, an
+enter animation and focus rings; the sidebar has a thread elbow and avatar stacks. These are primitives with states, not screen code.
 
 Example:
 
@@ -174,7 +172,7 @@ h.section
 ### How the builders compile (constraints from the renderer)
 
 The renderer creates an element from its tag alone, inserts its children, and only then sets its
-props (`internal/kernel.ts`). Props are opaque values compared with `===`; only children render and
+props (Effect UI's renderer kernel). Props are opaque values compared with `===`; only children render and
 only handlers dispatch (`View.ts`). So:
 
 - **Slots and actions are child elements.** `.leading(x)` appends a child `hz:slot` named `leading`
@@ -326,9 +324,9 @@ Codegen (`bun run --cwd packages/ui ui:generate`) writes `tokens.css` and `Theme
 they are stale. Only the integrator commits regenerated files.
 
 **Parity is against today's kit, not against the recipes.** Seeds come from `styles.css`, the
-`*.styles.ts` files and what the hybrid shell measured on the live page (`web/look.ts`). The gallery
-renders each `hazel` primitive; page parity is `compare-pages.ts --baseline` against committed strips
-(`docs/hazel-ui-screens/phase4/<id>/`). Comparing rendered CSS with the recipe that produced it would
+`*.styles.ts` files and what the hybrid shell measured on the live page. The gallery
+renders each `hazel` primitive (the page parity harness, `compare-pages.ts`, was removed once the old
+web pages were gone; its strips stay in `docs/hazel-ui-screens/phase4/<id>/`). Comparing rendered CSS with the recipe that produced it would
 prove nothing.
 
 ## Hosts and the wire
@@ -459,9 +457,6 @@ children of the shell, with their Layers on the shell's Router and the app's Cli
 What a child or a page asks of the shell from outside its view (a page's `AppRequest`, Activity's
 "Mark all as read") goes over `root/bus.ts`.
 
-`apps/web/scripts/compare-shell.ts` shoots the frame before and after a change
-(`docs/hazel-ui-screens/phase4/shell/`).
-
 ## Testing
 
 - **Unit:** components on Effect UI's `TestHost`.
@@ -474,13 +469,8 @@ What a child or a page asks of the shell from outside its view (a page's `AppReq
   decodes the same files.
 - **Performance bar:** 120 fps with no dropped frames on the 3,000-message channel, on a device, typing
   included. Each screen PR logs `FrameMonitor` numbers and op counts per interaction.
-- **Island parity:** `bun packages/ui/scripts/compare-pages.ts [--build] [--only <screen>] [--probe]
-  --out docs/hazel-ui-screens/phase3` (it replaced `compare-islands.ts`; usage in `packages/ui/LANES.md`)
-  opens the offline web build with each island's flag off and on (390 and 1180 wide, light and dark,
-  a pinned clock) and pixel-diffs them; strips (today | island | diff) land in
-  `docs/hazel-ui-screens/phase3/<screen>/`. `--probe` pairs text runs and prints what moved. On
-  2026-11-26: channel sidebar 0.002 to 0.003%, DMs 0.000% (phone only; wide it has no island),
-  activity 0.000 to 0.001%, every residue a channel delta of 5 or less (antialiasing).
+- **Page shots:** the `packages/ui` gallery (`test:web`) and HazelUI's snapshot lanes. The island and
+  page parity harness (`compare-pages.ts`) is removed; its strips stay under `docs/hazel-ui-screens/`.
 - **Every screen PR** carries web and iOS screenshots from the gallery harness, light and dark.
 
 ## Phases and work packages

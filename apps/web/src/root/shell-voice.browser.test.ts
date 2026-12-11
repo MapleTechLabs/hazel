@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The call's full view in the real shell (`test/real-shell.ts`), on a wide screen. What a fixture
  * of the view cannot show: that the sidebar's own-call row opens it, where the shell puts it, that

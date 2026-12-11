@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The overview's data (`docs/customers/spec.md` §1): its RPCs as queries, the suggested channel
  * links' accept and dismiss, and the selections over the live rows (today's `overview/model.ts`).

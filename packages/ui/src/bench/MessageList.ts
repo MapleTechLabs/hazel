@@ -1,7 +1,5 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * G7's message list, in the three windowing designs it compares:
+ * The bench's message list, in the three windowing designs it compares:
  * - A: every loaded message as a tree of `hz:*` nodes (one `MessageRow` child component per message),
  *   native virtualizes.
  * - B: the same trees, but only a window of entries around what native reports it shows.

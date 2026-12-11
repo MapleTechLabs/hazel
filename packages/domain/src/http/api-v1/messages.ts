@@ -45,7 +45,7 @@ export class ListMessagesResponse extends Schema.Class<
 	ListMessagesResponse,
 	{ readonly brand: unique symbol }
 >("ListMessagesResponse")({
-	data: Schema.Array(Message.Schema as any),
+	data: Schema.Array(Message.Schema),
 	has_more: Schema.Boolean,
 }) {}
 
@@ -137,7 +137,7 @@ export class PublishHtmlRenderResponse extends Schema.Class<
 export class MessageResponse extends Schema.Class<MessageResponse, { readonly brand: unique symbol }>(
 	"MessageResponse",
 )({
-	data: Message.Schema as any,
+	data: Message.Schema,
 	transactionId: TransactionId,
 }) {}
 
@@ -153,7 +153,7 @@ export class ToggleReactionResponse extends Schema.Class<
 	{ readonly brand: unique symbol }
 >("ToggleReactionResponse")({
 	wasCreated: Schema.Boolean,
-	data: Schema.optional(MessageReaction.Schema as any),
+	data: Schema.optional(MessageReaction.Schema),
 	transactionId: TransactionId,
 }) {}
 

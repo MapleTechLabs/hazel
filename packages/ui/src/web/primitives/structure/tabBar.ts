@@ -1,7 +1,7 @@
-// Owned by lane A4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:tabBar`: the selected tab's content over
-// a bar of tabs (`tabs` data, `selected` id). A press or arrow key on a tab raises `change {id}`.
+// `hz:tabBar`: the selected tab's content over a bar of tabs (`tabs` data, `selected` id). A press or arrow
+// key on a tab raises `change {id}`.
 // The `accessory` slot (an `app` bar's) sits over the bar on every tab.
-// Phase 4: `style` `page` puts in-page tabs over the panel; `reorderable` tabs drag (`move {id, before}`).
+// `style` `page` puts in-page tabs over the panel; `reorderable` tabs drag (`move {id, before}`).
 import { glyph, svg } from "../../icons.ts"
 import { attachReorder, reorderCss } from "../list/reorder.ts"
 import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"

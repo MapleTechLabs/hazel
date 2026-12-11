@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import { Html } from "@effect/ui/html"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { HtmlScene } from "@effect/ui/html/testing"

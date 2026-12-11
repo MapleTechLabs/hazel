@@ -1,10 +1,9 @@
 /**
  * `hz:link`: an `a href` (role `link`), or a `button` styled as a link when there is no `href`. A plain
- * click on a link the view handles (`press`) has its navigation cancelled, so only the Model navigates
- * (G2); a modified or middle click keeps the browser's own behaviour and raises no `press`. An href
- * to another origin (a provider's dashboard, its docs) opens in a new tab, never in Hazel's.
+ * click on a link the view handles (`press`) has its navigation cancelled, so only the Model navigates;
+ * a modified or middle click keeps the browser's own behaviour and raises no `press`. An href to another
+ * origin (a provider's dashboard, its docs) opens in a new tab, never in Hazel's.
  */
-// Owned by lane A2.
 import { glyph } from "../../icons.ts"
 import { definePrimitive, option, part, type Primitive } from "../define.ts"
 import { handles } from "./field.ts"

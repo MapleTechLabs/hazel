@@ -1,11 +1,8 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/more` (`web/src/page/more`, now deleted), a phone's More tab as Slack's: who you
- * are at the top, then the workspace's other sections, every settings page (grouped as the desk's
- * settings sidebar, which a phone has not) and your own settings, each a row that opens its page.
- * Every row is a link but the account's last three (Set status, Feedback, Log out), which ask the app
- * as the desk's account menu does.
+ * `/:org/more`, a phone's More tab as Slack's: who you are at the top, then the workspace's other
+ * sections, every settings page (grouped as the desk's settings sidebar, which a phone has not) and your
+ * own settings, each a row that opens its page. Every row is a link but the account's last three (Set
+ * status, Feedback, Log out), which ask the app as the desk's account menu does.
  */
 import { Command, UiSchema } from "@effect/ui"
 import { Hazel } from "@hazel/ui/vocabulary/index"

@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The customers list's filter builder (today's `filterBuilder` in `page/customers/list/controls.ts`):
- * the fields by group on one side, the picked field's editor, how many accounts the pending
- * filters keep, and Cancel / Apply on the other. A view function: the controls own its state.
+ * The customers list's filter builder: the fields by group on one side, the picked field's editor, how
+ * many accounts the pending filters keep, and Cancel / Apply on the other. A view function: the controls
+ * own its state.
  */
 import * as Customers from "@hazel/domain/customers"
 import { type Hazel, TextField } from "@hazel/ui/vocabulary/index"

@@ -1,6 +1,6 @@
 /**
- * The message list's labels, as today's chat writes them (`web/src/chat/message/parts.ts`,
- * `core/lib/format-distance.ts`): the row clock, the date divider and the thread card's age.
+ * The message list's labels, as today's chat writes them: the row clock, the date divider and the thread
+ * card's age.
  */
 
 const pad = (value: number) => String(value).padStart(2, "0")

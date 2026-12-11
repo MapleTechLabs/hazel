@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * A destructive action behind a confirmation dialog (today's `web/src/page/shared/confirm-action.ts`):
- * nothing asked, asking about a target, or running the action for it. The page keeps the state in its
- * Model; the dialog is open exactly while there is a target, and its buttons are the page's messages.
+ * A destructive action behind a confirmation dialog: nothing asked, asking about a target, or running the
+ * action for it. The page keeps the state in its Model; the dialog is open exactly while there is a
+ * target, and its buttons are the page's messages.
  */
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"

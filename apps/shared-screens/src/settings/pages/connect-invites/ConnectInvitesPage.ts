@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/connect-invites` (the deleted `web/src/page/settings/connect-invites`):
- * invitations from other organizations to share a channel, pending first. Accepting mounts the
- * shared channel, then asks whether it looks like a customer (`customers.channel.suggestions`).
+ * `/:org/settings/connect-invites`: invitations from other organizations to share a channel, pending
+ * first. Accepting mounts the shared channel, then asks whether it looks like a customer
+ * (`customers.channel.suggestions`).
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"

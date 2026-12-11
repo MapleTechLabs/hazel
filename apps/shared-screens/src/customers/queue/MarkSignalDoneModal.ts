@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * "Mark signal as done" (Wonder: Queue Mark Done Dialog): an outcome and an optional note. The write is
  * optimistic, so the row leaves the queue at once; a failure toasts after the dialog has closed.

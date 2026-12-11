@@ -1,5 +1,5 @@
 /**
- * `hz:menu` on the web (lane A3): a menu button. The `trigger` slot is the button (a plain one with
+ * `hz:menu` on the web: a menu button. The `trigger` slot is the button (a plain one with
  * `label` and a chevron when the view gives none); pressing it, or ArrowDown/ArrowUp on it, opens
  * the entries below it (`menu-list.ts`). The menu holds its own open state; a pick raises `select`, a slider entry `change {id, value}`.
  * In a gallery frame it draws open in place, so the case shows its entries.

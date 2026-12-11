@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Where the AI assistant panel (`@hazel/shared-screens/assistant/AssistantPanel`) sits in the frame:
  * the shell owns whether it is open and how wide, stores both, and draws its column (today's

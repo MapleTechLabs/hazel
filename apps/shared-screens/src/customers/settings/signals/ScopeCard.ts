@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * "Applies to" (today's `scope-view.ts`): the rule's scope as removable conditions (stage any of,
  * plan any of, MRR at least, tags any of) plus paying only, with how many synced accounts it covers.

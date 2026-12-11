@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The rule editor's condition (today's `condition-view.ts`), generated from the template's config:
  * each threshold typed in its sentence, its error under the field. `usage_drop` adds the metric

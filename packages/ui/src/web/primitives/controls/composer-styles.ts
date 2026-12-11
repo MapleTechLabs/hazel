@@ -1,5 +1,5 @@
 /**
- * What the composer's recipe cannot say (C3 `rendererFeatures`): the editor's ProseMirror rules, the
+ * What the composer's recipe cannot say (`rendererFeatures`): the editor's ProseMirror rules, the
  * quote's bar, list items, nested paragraphs, inline atoms and markdown runs at any depth, the panel's
  * and bar's positions, the face's squircle and badges, and a `/` list's row shape. Tokens only; no
  * primitive export, so the registry glob skips this file.
@@ -22,7 +22,7 @@ const EASE = "var(--hz-duration-fast) var(--hz-ease-out)"
 const CUTOUT = `var(--hz-cutout, ${color("bg")})`
 const md = (style: string) => `${input} [data-hz-md="${style}"]`
 
-/** The editor (W12b): today's `EDITABLE_CLASS`, the blocks' `toDOM` classes and `leafClassName`. */
+/** The editor: today's `EDITABLE_CLASS`, the blocks' `toDOM` classes and `leafClassName`. */
 const editorRules: ReadonlyArray<readonly [string, string]> = [
 	// ProseMirror's own required styles, then today's `whitespace-pre-wrap caret-primary`. Words wrap
 	// as they will in the sent message; only a run with no break in it is split.

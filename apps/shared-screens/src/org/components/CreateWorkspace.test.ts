@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import { Locator, Scene } from "@effect/ui/testing"
 import { OrganizationId } from "@hazel/schema"
 import { TextField } from "@hazel/ui/vocabulary/index"

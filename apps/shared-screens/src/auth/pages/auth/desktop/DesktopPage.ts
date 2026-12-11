@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/auth/desktop?attempt=` (`web/src/page/auth/desktop`, now deleted): the desktop app opened
- * this page to sign in. A signed-in browser confirms the account; Hazel then hands the desktop app its
- * own session through its link.
+ * `/auth/desktop?attempt=`: the desktop app opened this page to sign in. A signed-in browser confirms the
+ * account; Hazel then hands the desktop app its own session through its link.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Hazel } from "@hazel/ui/vocabulary/index"

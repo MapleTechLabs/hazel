@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The phone keeps the channels a person is most likely to open next syncing in the background:
  * those with unread notifications (mentions, DMs), then those with unread messages. Opening one then

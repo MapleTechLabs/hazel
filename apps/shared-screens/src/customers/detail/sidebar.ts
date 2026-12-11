@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The customer page's details panel (today's `page/customers/detail/view.ts` `sidebar`,
- * `company-section.ts`, `people-in-chat.ts`): what people look up first (owner, stage, plan), the
- * company and where the team talks to the customer, then the plumbing (flags, attributes, records).
+ * The customer page's details panel: what people look up first (owner, stage, plan), the company and
+ * where the team talks to the customer, then the plumbing (flags, attributes, records).
  */
 import { enrichmentDomainOf } from "@hazel/domain/customers"
 import type * as Customers from "@hazel/domain/customers"

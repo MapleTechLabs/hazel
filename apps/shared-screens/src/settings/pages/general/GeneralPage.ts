@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings` (`web/src/page/settings/general`, now deleted): the workspace's name,
- * logo and URL, its public invite link, data exports (owners and admins) and the danger zone.
+ * `/:org/settings`: the workspace's name, logo and URL, its public invite link, data exports (owners and
+ * admins) and the danger zone.
  */
 import { Component, Subscription } from "@effect/ui"
 import { eq } from "@tanstack/db"

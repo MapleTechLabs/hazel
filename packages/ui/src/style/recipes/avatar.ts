@@ -2,14 +2,15 @@ import { defineRecipe } from "../recipe.ts"
 import type { AvatarPresence, AvatarCorners, AvatarSize, AvatarTint, ProviderMark } from "../schema.ts"
 
 /**
- * `avatar`: sized like the icon it stands beside; the `src` image, else today's dither seeded by
- * `name` (drawn by the web renderer), else `initials` on the kit's muted fill. `large` is the
- * settings logo (the kit's `lg`, `size-12 rounded-xl`). `presence` is the kit's presence dot (`presence-dot.ts`: online, away, busy filled; offline a hollow ring) and `mark` a
- * provider's logo, both at the bottom-right corner (placed by the web renderer). Phase 4 (PK0):
- * the kit's other steps, `corners` (`square` takes today's logo radius per size), initials on a
- * `tint` (semibold, as `identity.ts`), and `placeholder`, a dashed ring around a user glyph.
- * `speaking` is a voice call's talking ring: an offset ring in the success colour that fades in and
- * out, the web renderer's (a recipe's `ring` is an inset hairline).
+ * `avatar`: sized like the icon it stands beside; the `src` image, else today's dither seeded by `name`
+ * (drawn by the web renderer), else `initials` on the kit's muted fill. `large` is the settings logo
+ * (the kit's `lg`, `size-12 rounded-xl`). `presence` is the kit's presence dot (`presence-dot.ts`:
+ * online, away, busy filled; offline a hollow ring) and `mark` a provider's logo, both at the
+ * bottom-right corner (placed by the web renderer). Also the kit's other steps, `corners` (`square`
+ * takes today's logo radius per size), initials on a `tint` (semibold, as `identity.ts`), and
+ * `placeholder`, a dashed ring around a user glyph. `speaking` is a voice call's talking ring: an offset
+ * ring in the success colour that fades in and out, the web renderer's (a recipe's `ring` is an inset
+ * hairline).
  */
 export const avatar = defineRecipe<
 	{

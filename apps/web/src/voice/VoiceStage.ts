@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The call in full (`docs/voice-call-view.md`): a surface over the page, beside the sidebar, opened
  * from the sidebar's call row, the panel, a phone's bar, or the channel header's "In call". It is

@@ -1,6 +1,6 @@
 /**
- * The web's my-settings platform (lane PS6): the Tauri app's autostart and version, and the
- * notification previews over the app's sound manager and native notifications.
+ * The web's my-settings platform: the Tauri app's autostart and version, and the notification previews over
+ * the app's sound manager and native notifications.
  */
 import {
 	DesktopApp,

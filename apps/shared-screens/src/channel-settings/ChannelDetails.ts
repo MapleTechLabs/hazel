@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * A channel's details on a phone (Slack's): its icon and name, then a row for each settings page,
  * each pushed with the system's back. The web shows the same pages as tabs under its own header

@@ -7,8 +7,8 @@ import { type Message, me, type Person, people } from "./fixture.ts"
 import { type Block, parse } from "./rich-text.ts"
 
 /**
- * One message row as it crosses in option C: the vocabulary's `MessageRow` keys (readable, per the
- * phase 1.5 decision); grouping is the message's own `grouped` flag, not row data.
+ * One message row as it crosses in option C: the vocabulary's `MessageRow` keys (readable); grouping is
+ * the message's own `grouped` flag, not row data.
  */
 export interface Row {
 	/** Author name, initials; absent on a grouped row. */

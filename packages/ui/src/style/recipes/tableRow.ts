@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `hz:tableRow` (phase 4): a data table row (`ui/data-table.ts`): a wash on hover and on the keyboard
+ * `hz:tableRow`: a data table row (`ui/data-table.ts`): a wash on hover and on the keyboard
  * row (`data-focused`), the selected tint, the select column's cell (`w-10 pl-4`), a group heading
  * (`unmatched/table.ts`: `bg-secondary/40 px-4 py-1.5` muted 12px medium) and the footer's wash.
  * Where the actions sit and when they show are the web renderer's.

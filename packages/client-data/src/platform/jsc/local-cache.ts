@@ -132,7 +132,7 @@ export const makeNativeLocalCache = (host: LocalCacheHost) => {
 	return LocalCache.of({ persist, snapshots: channels.store, bind, forget })
 }
 
-/** G3's stand-in on a host with no SQLite: channel states in memory, persistence off. */
+/** The stand-in on a host with no SQLite: channel states in memory, persistence off. */
 const memorySnapshots = (): SourceSnapshotStore => {
 	const kept = new Map<string, SourceSnapshot>()
 	return {

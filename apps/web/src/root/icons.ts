@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The frame's icons as Effect UI elements: the vocabulary's icons (`@hazel/ui`'s generated SVG
  * markup, the web's own glyphs) and the logo, with the root attributes today's icons carry

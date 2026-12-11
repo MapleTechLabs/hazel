@@ -1,5 +1,5 @@
 /**
- * `hz:lightbox` on the web (lane A3): today's image viewer (`apps/web/src/chat/image-viewer.ts`)
+ * `hz:lightbox` on the web: today's image viewer (`apps/web/src/chat/image-viewer.ts`)
  * as a modal `<dialog>` over the page. Swipe, zoom (click, double tap, pinch, ctrl + wheel, the
  * buttons, `+` `-` `0`), pan with momentum and pull to dismiss are `lightbox-gestures.ts`; the counter,
  * step buttons, toolbar, thumbnail strip and the image's right-click menu (`entries`) are drawn here.
@@ -163,7 +163,7 @@ export const primitive = definePrimitive("lightbox", ({ document, tag, outer }) 
 	 */
 	let pending: Update | undefined
 	let held: Update | undefined
-	/** The overlays' shared page lock (W6's `isolate.ts`); the modal dialog makes the rest inert. */
+	/** The overlays' shared page lock (`focus/isolate.ts`); the modal dialog makes the rest inert. */
 	let unlock: (() => void) | undefined
 	const unlockScroll = () => {
 		unlock?.()

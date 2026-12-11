@@ -1,5 +1,5 @@
-// Owned by lane A4 (phase 4, W9). `hz:property`: a label and its value (the children), as today's
-// customer sidebar row (`page/customers/detail/parts.ts` `property`). A group named by its label.
+// `hz:property`: a label and its value (the children), as today's customer sidebar row (`property`).
+// A group named by its label.
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
 import { ensureSheet, textOf } from "../list/runtime.ts"
 

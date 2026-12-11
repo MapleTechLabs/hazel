@@ -1,6 +1,6 @@
 /**
- * The channel's files as the Files and All media pages show them (`web/src/page/chat/files`,
- * now deleted): the live query, the search and type filter, and the mapping to hazel `Attachment`s.
+ * The channel's files as the Files and All media pages show them: the live query, the search and type
+ * filter, and the mapping to hazel `Attachment`s.
  */
 import { AttachmentId, type ChannelId } from "@hazel/schema"
 import type { Attachment } from "@hazel/ui/vocabulary/content"

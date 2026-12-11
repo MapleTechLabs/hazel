@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Edit an application: the avatar, saved on its own as soon as it is picked, over the bot form.
  */

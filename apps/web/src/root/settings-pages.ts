@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The organization settings pages (PS1) with the browser's Layers: the app's one `ClientData`, the
- * clipboard and the settings uploads. Loaded as their own chunk (`native-pages.ts` imports it lazily).
+ * The organization settings pages with the browser's Layers: the app's one `ClientData`, the clipboard
+ * and the settings uploads. Loaded as their own chunk (`native-pages.ts` imports it lazily).
  */
 import { Component } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"

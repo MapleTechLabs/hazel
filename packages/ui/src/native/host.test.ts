@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import { Renderer } from "@effect/ui"
 import { Effect, Fiber } from "effect"
 import { readFileSync } from "node:fs"

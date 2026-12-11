@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** The general settings' "Export data" card (owners and admins), and its live query. */
 import type { ClientData } from "@hazel/client-data"
 import type { OrganizationExport } from "@hazel/domain/models"

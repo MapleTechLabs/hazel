@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * "Link to another customer…" from the customer page's More menu (today's `linkDialog`): search,
  * pick the customer this one joins as an environment, confirm. The store's refusal shows in the

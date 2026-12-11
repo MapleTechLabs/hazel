@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The shell's Commands: today's root Commands (`git show cd159551c:apps/web/src/app/command.ts`),
  * each the same Effect, as Effect UI Commands. I/O that needs a service is a `Command.Service`.
@@ -83,7 +81,7 @@ export const SaveKeybindings = Command.make(
 		),
 )
 
-/** The organization the user opened, for the next app start (`page/root`). */
+/** The organization the user opened, for the next app start (`RootPage`). */
 export const RememberLastOrganization = Command.make(
 	"RememberLastOrganization",
 	{ args: { organizationId: OrganizationId } },

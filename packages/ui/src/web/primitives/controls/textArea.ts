@@ -1,8 +1,7 @@
 /**
- * `hz:textArea`: a labelled multi-line field on a real `textarea`, with the G5 revision pair. Enter is a
+ * `hz:textArea`: a labelled multi-line field on a real `textarea`, with the revision pair. Enter is a
  * new line; Cmd or Ctrl+Enter submits. `focus`, `blur` and `select` commands reach the textarea.
  */
-// Owned by lane A2.
 import { definePrimitive, part, type Primitive } from "../define.ts"
 import { fire, focusEvents, labelledField, revisioned } from "./field.ts"
 import { ensureStyles } from "./styles.ts"

@@ -1,10 +1,8 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * Discord's thread sidebar (today's `page/chat/thread-panel.ts`): the thread's name with its actions
- * (generate a name, rename, follow, open in full view, close), the support issue strip in a linked
- * channel, the thread's own list (its starter message first) and its composer. Keyed by the thread,
- * so another thread starts fresh. Reading it marks it read while the window is focused.
+ * Discord's thread sidebar: the thread's name with its actions (generate a name, rename, follow, open in
+ * full view, close), the support issue strip in a linked channel, the thread's own list (its starter
+ * message first) and its composer. Keyed by the thread, so another thread starts fresh. Reading it marks
+ * it read while the window is focused.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"

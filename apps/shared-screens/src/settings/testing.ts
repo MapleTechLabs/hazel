@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** What the settings pages' tests share: a session per role, and locators by a prop. */
 import { Locator } from "@effect/ui/testing"
 import { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"

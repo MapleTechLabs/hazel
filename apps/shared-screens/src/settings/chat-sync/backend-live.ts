@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Chat sync's hosts on the app's clients: `ChatSyncBackend` for the settings pages and
  * `ChatMigrationBackend` for the migration wizard, over `HazelRpc`, the HTTP API client

@@ -14,7 +14,7 @@ import {
 } from "@hazel/domain/http"
 import { AttachmentId, type OrganizationId, type UserId } from "@hazel/schema"
 import { uuidv7 as randomUUIDv7 } from "@hazel/domain/uuid"
-import { Effect, Match, Option, Schema } from "effect"
+import { Config, Effect, Match, Option, Schema } from "effect"
 import { HazelApi } from "../api"
 import { AttachmentPolicy } from "../policies/attachment-policy"
 import { ObjectStorage } from "../services/object-storage"
@@ -25,14 +25,6 @@ import { callObject } from "../worker/objects/calls"
 import { orgTarget } from "../worker/objects/kinds"
 import { IsOrgAdminCall } from "../worker/objects/org/api-v1"
 import { ObjectStubs } from "../worker/objects/protocol"
-
-/**
- * Get the public URL base for uploaded files.
- * Falls back to empty string if not configured (frontend can still construct URL).
- */
-const getPublicUrlBase = (): string => {
-	return process.env.S3_PUBLIC_URL ?? ""
-}
 
 const makePresignUploadResponse = (input: {
 	uploadUrl: string
@@ -47,6 +39,8 @@ export const HttpUploadsLive = HttpApiBuilder.group(HazelApi, "uploads", (handle
 		const attachmentPolicy = yield* AttachmentPolicy
 		const stubs = yield* ObjectStubs
 		const directory = yield* Directory
+		// The public base of uploaded files; empty when not configured (the client builds the URL).
+		const publicUrlBase = yield* Config.String("S3_PUBLIC_URL").pipe(Config.withDefault(""))
 
 		/** Admins and owners only: the org's members are its `OrgObject`'s. */
 		const requireOrgAdmin = Effect.fn("Uploads.requireOrgAdmin")(function* (
@@ -70,7 +64,6 @@ export const HttpUploadsLive = HttpApiBuilder.group(HazelApi, "uploads", (handle
 			"presign",
 			Effect.fn(function* ({ payload }) {
 				const user = yield* CurrentUser.Context
-				const publicUrlBase = getPublicUrlBase()
 
 				return yield* Match.value(payload).pipe(
 					// ============ User Avatar Upload ============

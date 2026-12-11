@@ -1,5 +1,5 @@
-// Owned by lane A4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:item`: a sidebar row. The control (a
-// link with `href`, else a button) is the row's box and holds the content parent, so slots never move.
+// `hz:item`: a sidebar row. The control (a link with `href`, else a button) is the row's box and holds the
+// content parent, so slots never move.
 // `rowActions` (`p5-row-actions`, `row-actions.ts`): hover buttons, a right-click and long-press menu,
 // and swipes, each raising `action {id}`.
 import { measureNode } from "../../focus/measure.ts"
@@ -14,7 +14,7 @@ const LONG_PRESS_MS = 500
 /** A touch that drifts further than this many px is a scroll, not a press. */
 const LONG_PRESS_SLOP = 10
 
-// The thread elbow (`thread-elbow`, today's `threadBranch` in `channels-sidebar/items.ts`): from the
+// The thread elbow (`thread-elbow`, today's `threadBranch`): from the
 // row's bottom edge, the branch eases off the spine 27px up into the row's middle.
 const BRANCH = "C1.75 -20 4 -16 11 -16"
 const SPINE_THROUGH = `M1.75 0V-100M1.75 -27${BRANCH}`

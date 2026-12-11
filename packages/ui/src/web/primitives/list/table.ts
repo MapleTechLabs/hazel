@@ -1,6 +1,6 @@
-// Owned by lane A4 (phase 4, W8). `hz:table`: today's data table (`ui/data-table.ts`) as a real
-// `<table>`: a head of column headers (sort marks, the select-all checkbox), a body of `tableRow`s and
-// skeleton rows while `loading`. The screen sorts and selects; the table marks and reports.
+// `hz:table`: today's data table (`ui/data-table.ts`) as a real `<table>`: a head of column headers (sort
+// marks, the select-all checkbox), a body of `tableRow`s and skeleton rows while `loading`. The screen sorts
+// and selects; the table marks and reports.
 // A selectable table, or one whose rows press, is a `grid` the keyboard moves through by row.
 import { svg } from "../../icons.ts"
 import { loop, onShow } from "../../motion.ts"

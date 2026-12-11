@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * Status badges and chips (today's `web/src/customers/ui/badges.ts`): severity, signal kind,
- * lifecycle stage, an account's environment and its open signal counts, on the hazel `badge`.
+ * Status badges and chips: severity, signal kind, lifecycle stage, an account's environment and its open
+ * signal counts, on the hazel `badge`.
  */
 import type { LifecycleStage, SignalKind, SignalSeverity } from "@hazel/domain/customers"
 import type { BadgeStyle, BadgeTone, Hazel } from "@hazel/ui/vocabulary/index"

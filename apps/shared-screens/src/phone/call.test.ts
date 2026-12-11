@@ -1,4 +1,3 @@
-// @effect-diagnostics experimentalApiUsage:off
 import { ChannelId } from "@hazel/schema"
 import { describe, expect, it } from "vitest"
 import { callStatus, peerDetail, type PhoneCallPeer, type PhoneCallState } from "./call"

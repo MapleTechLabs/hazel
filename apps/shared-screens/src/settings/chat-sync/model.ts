@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Chat sync's data, shared by its pages (`/settings/chat-sync` and a connection's page): Slack and
- * Discord connections, the email support inboxes (`docs/customers/email.md`), and what differs
- * between the providers (today's `web/src/page/settings/chat-sync/{model,providers}.ts`).
+ * Discord connections, the email support inboxes (`docs/customers/email.md`), and what differs between
+ * the providers.
  */
 import { EmailMailboxDisplayName, SupportEmailAddress } from "@hazel/domain/rpc"
 import { ChannelId, SyncChannelLinkId, SyncConnectionId } from "@hazel/schema"

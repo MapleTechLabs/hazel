@@ -1,10 +1,9 @@
 /**
- * `hz:datePicker` on the web (lane A2): today's DatePicker and TimeField (`ui/date-picker.ts`,
+ * `hz:datePicker` on the web: today's DatePicker and TimeField (`ui/date-picker.ts`,
  * `date-field.ts`). A group of contenteditable spinbutton segments, a clear button, and a calendar
  * trigger opening a non-modal popover with the month grid (not for `time`). The renderer owns the
  * editing state; a complete value, or an emptied field, raises `change {value}`.
  */
-// Owned by lane A2.
 import { measureNode } from "../../focus/measure.ts"
 import { trackPlacement } from "../../focus/position.ts"
 import { makePopoverPanel } from "../../focus/surface.ts"
@@ -19,10 +18,9 @@ import { fire, uniqueId } from "./field.ts"
 // HAZEL-GAP(date-calendar-icon): `IconName` has no calendar; this is the kit's Heroicons CalendarDaysIcon.
 const calendarIcon = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5m-9-6h.008v.008H12v-.008ZM12 15h.008v.008H12V15Zm0 2.25h.008v.008H12v-.008ZM9.75 15h.008v.008H9.75V15Zm0 2.25h.008v.008H9.75v-.008ZM7.5 15h.008v.008H7.5V15Zm0 2.25h.008v.008H7.5v-.008Zm6.75-4.5h.008v.008h-.008v-.008Zm0 2.25h.008v.008h-.008V15Zm0 2.25h.008v.008h-.008v-.008Zm2.25-4.5h.008v.008H16.5v-.008Zm0 2.25h.008v.008H16.5V15Z"/></svg>`
 
-// Renderer-owned CSS (C3 `rendererFeatures`): focus rings and the field's focus halo, per-segment and
-// per-day states the recipe cannot address (focus, selected, today's dot), the panel's width bounds,
-// icon fills, the month and year selects' chevrons, touch hit areas and the visually hidden text.
-// Tokens only.
+// Renderer-owned CSS (`rendererFeatures`): focus rings and the field's focus halo, per-segment and
+// per-day states the recipe cannot address (focus, selected, today's dot), the panel's width bounds, icon
+// fills, the month and year selects' chevrons, touch hit areas and the visually hidden text. Tokens only.
 const pickers = `[data-hz=datePicker] > [data-hz-part=panel] > [data-hz-part=calendar] > [data-hz-part=header] > [data-hz-part=pickers]`
 /** A 44px hit area around a small target's centre, for touch (the schema's 44pt targets). */
 const hitArea = `content: ""; position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: max(100%, 2.75rem); height: max(100%, 2.75rem);`

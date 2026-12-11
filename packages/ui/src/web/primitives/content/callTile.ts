@@ -1,7 +1,7 @@
-// Owned by lane A1 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:callTile`: one tile of a call. Its
-// children stand in for a picture (an avatar), centred; the `media` slot is the picture, over them
-// once `video` says there is one. The name chip sits in the bottom start corner, the `marks` in the
-// bottom end one, the `actions` in the top end one (shown on hover or focus; always on touch).
+// `hz:callTile`: one tile of a call. Its children stand in for a picture (an avatar), centred; the `media`
+// slot is the picture, over them once `video` says there is one. The name chip sits in the bottom start
+// corner, the `marks` in the bottom end one, the `actions` in the top end one (shown on hover or focus;
+// always on touch).
 //
 // What the recipe cannot say is here: the layers, the speaking ring (inside the tile's edge, over
 // the picture, so a scrolling strip never clips it; it comes at once and leaves after a hold, as an

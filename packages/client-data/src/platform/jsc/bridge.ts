@@ -1,12 +1,12 @@
 /**
  * The `__native` bridge a JavaScriptCore host installs before the package loads
- * (`apps/ios/HazelUI/Sources/HazelUI/Runtime/NativePlatform.swift`). Calls are synchronous
- * into Swift; Swift answers asynchronous work through the callbacks given here, on the JS thread,
- * with the callbacks that are due in one turn coalesced into one.
+ * (`apps/ios/HazelUI/Sources/HazelUI/Runtime/NativePlatform.swift`). Calls are synchronous into Swift; Swift
+ * answers asynchronous work through the callbacks given here, on the JS thread, with the callbacks that are
+ * due in one turn coalesced into one.
  *
  * Bytes cross as `Uint8Array` / `ArrayBuffer`, never base64: Swift reads and makes typed arrays with
- * JavaScriptCore's C API. The members marked G3 are what the spike's `HazelPlatform.swift` still
- * installs; the services fall back to them while it does.
+ * JavaScriptCore's C API. The members marked legacy are the first bridge's; the services fall back to them on
+ * a host that installs only those.
  */
 
 /** One socket event; a binary frame arrives as an `ArrayBuffer`. */
@@ -28,7 +28,7 @@ export type NativeHttpEvent =
 	| { readonly type: "end" }
 	| { readonly type: "error"; readonly message: string }
 
-/** G3's finished HTTP exchange, the body in base64. */
+/** The legacy bridge's finished HTTP exchange, the body in base64. */
 export interface NativeHttpResult {
 	readonly status: number
 	readonly url: string
@@ -75,7 +75,7 @@ export interface NativeBridge {
 			protocols: Array<string>,
 			onEvent: (event: NativeSocketEvent) => void,
 		) => number
-		/** A string is a text frame, bytes a binary frame (G3 sends text only). */
+		/** A string is a text frame, bytes a binary frame (the legacy bridge sends text only). */
 		readonly send: (id: number, data: string | Uint8Array) => void
 		readonly close: (id: number, code: number, reason: string) => void
 		/** Present on a host that takes binary frames. */
@@ -90,7 +90,7 @@ export interface NativeBridge {
 			body: Uint8Array | null,
 			onEvent: (event: NativeHttpEvent) => void,
 		) => number
-		/** G3: the whole exchange at once, bodies in base64. */
+		/** Legacy: the whole exchange at once, bodies in base64. */
 		readonly request?: (
 			method: string,
 			url: string,

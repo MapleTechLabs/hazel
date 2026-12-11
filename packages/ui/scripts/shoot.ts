@@ -2,7 +2,7 @@ import type { Page } from "playwright"
 import { specimenIds } from "../src/gallery/specimens.ts"
 
 /**
- * The screenshot helpers the browser runners share (`test-web.ts`, `compare-pages.ts`): the runs,
+ * The screenshot helpers the browser runners share (`test-web.ts`): the runs,
  * opening a gallery page, and a pixel diff of two PNGs.
  *
  * Tolerance: a pixel differs when any RGBA channel differs by more than CHANNEL_TOLERANCE (of 255),

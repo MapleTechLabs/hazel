@@ -1,5 +1,5 @@
 /**
- * `hz:emojiPicker` on the web (lane A3, G3): today's frimousse picker as a non-modal panel the view
+ * `hz:emojiPicker` on the web: today's frimousse picker as a non-modal panel the view
  * opens (`open`), anchored at what had focus when it opened. It draws the screen's `categories` (the
  * built-in set when none), custom emojis as images; typing narrows by name and tags, best first;
  * arrow keys move through nine columns (a roving tab stop) and the footer names the emoji under the
@@ -21,9 +21,8 @@ import { spinner } from "./spinner.ts"
 /** Today's `COLUMNS` (frimousse's `columns={9}`). */
 const COLUMNS = 9
 
-// Renderer-owned (C3 `rendererFeatures`): the panel's height (a phone caps it at 60% of the view),
-// its width, the nine-column grid, sticky titles, the footer's top edge, the field's hover and
-// focus-within.
+// Renderer-owned (`rendererFeatures`): the panel's height (a phone caps it at 60% of the view), its
+// width, the nine-column grid, sticky titles, the footer's top edge, the field's hover and focus-within.
 //
 // The width is the grid's: nine cells (the recipe's `emoji` size, `--hz-emoji-cell` here) and the
 // row's padding, plus the scrollbar's gutter where there is one. Every state of the grid holds that

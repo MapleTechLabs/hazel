@@ -14,8 +14,8 @@ import {
 import { Schema } from "effect"
 
 /**
- * What pages and the shell send in `RequestedModal`: one variant per legacy modal. DOM-free, so
- * `page/out-message.ts` (and page tests) can import it without loading the modal views.
+ * What pages and the shell send in `RequestedModal`: one variant per legacy modal. DOM-free, so pages
+ * (and page tests) can import it without loading the modal views.
  */
 
 export const NewChannel = Schema.TaggedStruct("NewChannel", {})
@@ -60,7 +60,7 @@ export const RegenerateBotToken = Schema.TaggedStruct("RegenerateBotToken", {
 export const DeleteBot = Schema.TaggedStruct("DeleteBot", { botId: BotId, botName: Schema.String })
 export const DeleteMessage = Schema.TaggedStruct("DeleteMessage", { messageId: MessageId })
 export const KeyboardShortcuts = Schema.TaggedStruct("KeyboardShortcuts", {})
-/** Needs attention's dialogs (PK2): native only. */
+/** Needs attention's dialogs: native only. */
 export const MarkSignalDone = Schema.TaggedStruct("MarkSignalDone", {
 	signalId: CustomerSignalId,
 	accountName: Schema.String,

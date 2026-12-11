@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What my settings ask of the platform the app runs in: the desktop app's launch at login and
  * version, the notification previews, and the avatar cropper. The web app implements them over

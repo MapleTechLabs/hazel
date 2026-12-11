@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * A settings card's header (`page/settings/*`, `pageHeader` with icon, title and subtitle). Built only
- * from primitives; the card around it is a `frame`. A second screen wanting it makes it a primitive.
+ * A settings card's header (`pageHeader` with icon, title and subtitle). Built only from primitives; the
+ * card around it is a `frame`. A second screen wanting it makes it a primitive.
  */
 import { Schema } from "effect"
 import { Hazel } from "../vocabulary/index.ts"

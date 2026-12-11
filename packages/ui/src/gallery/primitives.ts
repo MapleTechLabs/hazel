@@ -1,7 +1,5 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The fixture gallery (phase 1.5): every conformance case mounted on the real web host, grouped by tag.
+ * The fixture gallery: every conformance case mounted on the real web host, grouped by tag.
  * `?tags=item,section` or `?lane=A4` narrows it; `?theme=dark` themes it. The browser runner
  * (`scripts/test-web.ts`) reads each case's outcome from `window.__hazelCases`.
  */

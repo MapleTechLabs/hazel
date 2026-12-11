@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** The inbox with its wiring, for every host: Activity's rows on `Navigator`, Unreads on the RPC. */
 import { Component } from "@effect/ui"
 import { Layer } from "effect"

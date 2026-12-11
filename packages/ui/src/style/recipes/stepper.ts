@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `hz:stepper` (phase 4): onboarding's step counter ("Step 2 of 6", a medium caption in tabular figures) over a track
+ * `hz:stepper`: onboarding's step counter ("Step 2 of 6", a medium caption in tabular figures) over a track
  * of segments, one per step. Which segments are
  * done is the web renderer's (`structure/stepper.ts`, `data-done` on a step).
  */

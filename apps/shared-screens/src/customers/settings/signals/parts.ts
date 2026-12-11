@@ -1,8 +1,5 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * View pieces the Signals list, the template picker and the rule editor share (today's
- * `page/customers/settings/signals/parts.ts` and `settings/shared.ts`), on the hazel vocabulary.
+ * View pieces the Signals list, the template picker and the rule editor share, on the hazel vocabulary.
  */
 import type * as Customers from "@hazel/domain/customers"
 import type { Hazel } from "@hazel/ui/vocabulary/index"

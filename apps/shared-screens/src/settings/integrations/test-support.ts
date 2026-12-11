@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** Fixtures and locators the integrations pages' Scene tests share. */
 import { Locator } from "@effect/ui/testing"
 import { BotId, OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"

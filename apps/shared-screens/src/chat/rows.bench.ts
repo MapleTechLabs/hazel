@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The message list's work per unrelated change: `derive` time, rows whose entry changed identity,
  * row props the renderer passes on (it skips a `===` prop) and `message` primitive redraws, at

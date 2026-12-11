@@ -38,16 +38,9 @@
 			"entry": ["alchemy.run.ts"]
 		},
 		"apps/ios": {
-			// The JavaScriptCore bundles (`build:effect-ui`, `build:effect-ui:live`, `build:hazel`) and the
-			// build scripts.
+			// The JavaScriptCore bundle (`build:hazel`) and the build scripts.
 			// `fixture/pages/*.ts` load by name in `scripts/fixture-backend.ts --page <id>`.
-			"entry": [
-				"effect-ui/entry.ts",
-				"effect-ui/live-entry.ts",
-				"script/entry.ts",
-				"scripts/**/*.ts",
-				"fixture/pages/*.ts"
-			],
+			"entry": ["script/entry.ts", "scripts/**/*.ts", "fixture/pages/*.ts"],
 			// `export-icons.ts` rasterizes through Xcode's `swift`, a system tool, not a package.
 			"ignoreBinaries": ["swift"]
 		},
@@ -60,8 +53,7 @@
 			"ignoreDependencies": ["react"]
 		},
 		"apps/web": {
-			// `src/parity/pages/*.ts`: the parity harness's registry, loaded by `compare-pages.ts` from disk.
-			"entry": ["alchemy.run.ts", "public/sw.js", "scripts/*.ts", "src/parity/pages/*.ts"]
+			"entry": ["alchemy.run.ts", "public/sw.js"]
 		},
 		"bots/*": {
 			"entry": ["alchemy.run.ts"]

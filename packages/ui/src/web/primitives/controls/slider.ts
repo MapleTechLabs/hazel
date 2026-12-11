@@ -11,7 +11,6 @@
  * fill and the thumb is its mark: `data-metered`, and `data-passing` while the reading has reached
  * the value. The reading is decoration for assistive tech: the thumb still says only the value.
  */
-// Owned by lane A2.
 import { definePrimitive, flag, part, type Plain, type Primitive } from "../define.ts"
 import { ensureChoiceStyles } from "./choice-styles.ts"
 import { fire, uniqueId } from "./field.ts"

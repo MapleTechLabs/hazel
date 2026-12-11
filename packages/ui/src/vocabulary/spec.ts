@@ -1,7 +1,7 @@
 /**
- * The `hazel` vocabulary as data (contract C1, `docs/hazel-ui.md` "The vocabulary"): every v1 tag's
- * props, slots, events, commands and owning lanes. The builders (`Hazel.ts`), both hosts' registries,
- * the manifest and `CONTRACTS.md` read this; a change here is a contract change the user reviews.
+ * The `hazel` vocabulary as data (`docs/hazel-ui.md` "The vocabulary"): every v1 tag's props, slots,
+ * events, commands and owning lanes. The builders (`Hazel.ts`), both hosts' registries, the manifest and
+ * `CONTRACTS.md` read this; a change here is a contract change the user reviews.
  */
 import { Schema } from "effect"
 import * as Content from "./content.ts"
@@ -15,7 +15,7 @@ import * as TextField from "./TextField.ts"
 /**
  * How a prop is set and sent. Every kind drops the key when it holds its default, so the wire carries
  * only what differs: `text` and `value` drop `undefined`, `count` drops 0, `flag` drops false, `option`
- * drops its default. `controlled` carries a revision the host never lets go back (G5).
+ * drops its default. `controlled` carries a revision the host never lets go back.
  */
 export type PropSpec =
 	| { readonly kind: "text"; readonly schema: Schema.Codec<string> }
@@ -122,13 +122,13 @@ export const tags = {
 			// Drawn only at the compact size class (`p5-adaptive`): what a phone shows in place of a
 			// `regularOnly` part (a list's action row where a wide screen has a page header).
 			compactOnly: flag,
-			// Phase 4 (`p4-onboarding-sticky-nav`): the row sticks to its scroll area's bottom edge while
+			// The row sticks to its scroll area's bottom edge while
 			// the content scrolls under it, on the page's ground (a flow's Back and Continue).
 			pinned: flag,
 			// A flow's step as it is entered (`p4-onboarding-step-motion`): the stack plays its enter
 			// motion once, when it is first drawn with the flag.
 			entering: flag,
-			// Phase 4 (`p4-page-gutter`): a page's gutter inside the stack.
+			// A page's gutter inside the stack.
 			inset: option(O.StackInset, "none"),
 		},
 	}),
@@ -147,12 +147,12 @@ export const tags = {
 		ios: "S1",
 		content: "elements",
 		props: { surface: option(O.FrameSurface, "card") },
-		// Phase 4 (`pk0-card-footer`): a row under a hairline at the frame's end, its parts at either end.
+		// A row under a hairline at the frame's end, its parts at either end.
 		slots: ["footer"],
 	}),
 	// `label` (`p4-divider-label`, sign-in's `or`): text between the hairline's two halves.
 	divider: tag({ group: "layout", web: "A1", ios: "S1", content: "none", props: { label: text } }),
-	// Phase 4: children in equal columns (KPI tiles, integration cards, settings cards); one column
+	// Children in equal columns (KPI tiles, integration cards, settings cards); one column
 	// on the compact size class. `density` is its gap, as a stack's.
 	grid: tag({
 		group: "layout",
@@ -213,7 +213,7 @@ export const tags = {
 		props: { kind: option(O.ListDividerKind, "date"), label: text },
 	}),
 
-	// Phase 4: the app's data table (`ui/data-table.ts`). The screen sorts and slices the rows; the
+	// The app's data table (`ui/data-table.ts`). The screen sorts and slices the rows; the
 	// table marks the sorted header, draws skeleton rows while `loading`, and with `selectable` a
 	// checkbox column whose header reports `selectAll`. On iOS a row is a list row of its cells.
 	table: tag({
@@ -273,7 +273,7 @@ export const tags = {
 			truncate: flag,
 			// Three lines, then an ellipsis (`pk5-text-clamp`: a company's description).
 			clamp: flag,
-			// Phase 4 (`pk0-status-dot`): the kit's 6pt status dot before the text, in its tone.
+			// The kit's 6pt status dot before the text, in its tone.
 			dot: flag,
 			// Drawn only at the regular size class (`p5-adaptive`): a hint a phone has no room for.
 			regularOnly: flag,
@@ -292,7 +292,7 @@ export const tags = {
 		web: "A1",
 		ios: "S1",
 		content: "none",
-		// Phase 4 (`ph2-view-glyph`): `tint` colours the glyph (a saved view's colour, as `Tab.tint`);
+		// `tint` colours the glyph (a saved view's colour, as `Tab.tint`);
 		// `dot` draws a round mark in the icon's box instead of a glyph (a view with no icon).
 		props: { name: value(O.IconName), tint: value(O.TabTint), dot: flag },
 	}),
@@ -316,7 +316,7 @@ export const tags = {
 			presence: option(O.AvatarPresence, "none"),
 			size: option(O.AvatarSize, "regular"),
 			mark: option(O.ProviderMark, "none"),
-			// Phase 4 (PK0): a logo's square corners, initials on a tint, and "Unassigned" (a dashed
+			// A logo's square corners, initials on a tint, and "Unassigned" (a dashed
 			// ring around a user glyph).
 			corners: option(O.AvatarCorners, "auto"),
 			tint: option(O.AvatarTint, "none"),
@@ -341,7 +341,7 @@ export const tags = {
 		web: "A1",
 		ios: "S1",
 		content: "none",
-		// Phase 4 (`pk0-source-tile`): a mark's picture in place of the glyph, and smaller tiles.
+		// A mark's picture in place of the glyph, and smaller tiles.
 		props: {
 			name: value(O.IconName),
 			tone: option(O.IconTileTone, "neutral"),
@@ -392,7 +392,7 @@ export const tags = {
 			style: option(O.BadgeStyle, "solid"),
 			size: option(O.BadgeSize, "regular"),
 			pill: flag,
-			// Phase 4 (PK0): a glyph, a mark's picture or the severity bars before the label; a
+			// A glyph, a mark's picture or the severity bars before the label; a
 			// quieter `detail` run after it; `title` on hover; `truncate` caps a long label.
 			icon: value(O.IconName),
 			image: text,
@@ -409,7 +409,7 @@ export const tags = {
 		web: "A1",
 		ios: "S1",
 		content: "none",
-		// `value` 0 to 1; `indeterminate` when the amount is unknown; `spinner` an inline wait (phase 4).
+		// `value` 0 to 1; `indeterminate` when the amount is unknown; `spinner` an inline wait.
 		props: { value: count, indeterminate: flag, label: text, style: option(O.ProgressStyle, "bar") },
 	}),
 	emptyState: tag({
@@ -434,11 +434,11 @@ export const tags = {
 		events: {
 			pressMention: mention,
 			pressLink: Schema.Struct({ url: Schema.String }),
-			// A code block's copy button (phase 4); the screen copies through `Clipboard`.
+			// A code block's copy button; the screen copies through `Clipboard`.
 			copyCode,
 		},
 	}),
-	// Phase 4: today's hand-drawn SVG charts (`customers/charts`) as one primitive. Values come per x
+	// Today's hand-drawn SVG charts (`customers/charts`) as one primitive. Values come per x
 	// label; the renderer draws axes, gridlines, the crosshair and the tooltip; `hover` reports the
 	// index under the pointer for a screen that shows it elsewhere. iOS draws it with Swift Charts.
 	chart: tag({
@@ -459,7 +459,7 @@ export const tags = {
 			net: flag,
 			highlightFrom: count,
 			loading: flag,
-			// Phase 4: the tooltip's heading per label (`Mon, Oct 12` over the tick's `Oct 12`), and the
+			// The tooltip's heading per label (`Mon, Oct 12` over the tick's `Oct 12`), and the
 			// evidence bars' dashed baseline at a value of the page's (else `net`'s prior mean).
 			headings: value(Schema.Array(Schema.String)),
 			baseline: value(Schema.Finite),
@@ -469,7 +469,7 @@ export const tags = {
 			press: Schema.Struct({ index: Schema.Finite }),
 		},
 	}),
-	// Phase 4: a year of days as levels (`charts/calendar-heatmap.ts`); arrow keys step the selection.
+	// A year of days as levels (`charts/calendar-heatmap.ts`); arrow keys step the selection.
 	heatmap: tag({
 		group: "content",
 		web: "A1",
@@ -479,7 +479,7 @@ export const tags = {
 		events: { select: Schema.Struct({ date: Schema.String }) },
 		commands: ["scrollTo"],
 	}),
-	// Phase 4: a KPI (`customers/ui/kpi-tile.ts`): its value, a delta pill whose tone the view
+	// A KPI (`customers/ui/kpi-tile.ts`): its value, a delta pill whose tone the view
 	// decides from what is good, a comparison line, and a sparkline in `chart`.
 	statTile: tag({
 		group: "content",
@@ -501,7 +501,7 @@ export const tags = {
 		slots: ["chart", "action"],
 		events: { press: none },
 	}),
-	// Phase 4: a code snippet outside a message (an MCP URL, a webhook payload), highlighted by
+	// A code snippet outside a message (an MCP URL, a webhook payload), highlighted by
 	// `language`, with a copy button that raises `copy`.
 	codeBlock: tag({
 		group: "content",
@@ -511,7 +511,7 @@ export const tags = {
 		props: { code: text, language: text, title: text, copyable: flag, wrap: flag },
 		events: { copy: none },
 	}),
-	// Phase 4: the kit's callout and the chat's "N new messages" band (`list-new-messages-bar`); its
+	// The kit's callout and the chat's "N new messages" band (`list-new-messages-bar`); its
 	// children are extra content (a token shown once, a form), `actions` its buttons.
 	banner: tag({
 		group: "content",
@@ -601,9 +601,9 @@ export const tags = {
 		props: {
 			attachments: value(Schema.Array(Content.Attachment)),
 			removable: flag,
-			// Phase 4: the files page's grid, masonry and list; a message keeps the mosaic.
+			// The files page's grid, masonry and list; a message keeps the mosaic.
 			layout: option(O.AttachmentLayout, "mosaic"),
-			// Phase 4 (`p4-media-see-all`): how many more there are; the last tile reads "+N See all"
+			// How many more there are; the last tile reads "+N See all"
 			// and raises `pressMore`.
 			more: count,
 		},
@@ -651,7 +651,7 @@ export const tags = {
 			autoFocus: flag,
 			disabled: flag,
 			loading: flag,
-			// A filter chip's trailing remove mark (phase 4), raising `remove`.
+			// A filter chip's trailing remove mark, raising `remove`.
 			removable: flag,
 			// A quieter run before the label (`Sort` Priority, `Kind is` Risk) and an icon after it.
 			detail: text,
@@ -690,7 +690,7 @@ export const tags = {
 			readOnly: flag,
 			required: flag,
 			monospace: flag,
-			// Phase 4: the keyboard and hints; a masked value with a reveal button; a copy button
+			// The keyboard and hints; a masked value with a reveal button; a copy button
 			// (`copy`); fixed text before or after the value (`hazel.app/`, `minutes`).
 			inputKind: option(O.InputKind, "text"),
 			secret: flag,
@@ -731,7 +731,7 @@ export const tags = {
 			description: text,
 			checked: flag,
 			disabled: flag,
-			// Phase 4: a checkbox look, and its mixed state (a header row's "select all").
+			// A checkbox look, and its mixed state (a header row's "select all").
 			style: option(O.ToggleStyle, "switch"),
 			indeterminate: flag,
 		},
@@ -748,7 +748,7 @@ export const tags = {
 			options: value(Schema.Array(Content.SelectOption)),
 			value: text,
 			disabled: flag,
-			// Phase 4, the combobox: typing filters the options (label and description); `query`
+			// The combobox: typing filters the options (label and description); `query`
 			// reports the text for options the screen loads; `footer` holds a "Create ..." row.
 			searchable: flag,
 			// The control's width (`narrow`: a filter's `w-36`); the field still takes its row.
@@ -768,7 +768,7 @@ export const tags = {
 		props: {
 			placeholder: text,
 			value: controlled(TextField.State),
-			// Phase 4: its width in a row, and a key cap shown while empty (`/`, web only).
+			// Its width in a row, and a key cap shown while empty (`/`, web only).
 			width: option(O.FieldWidth, "auto"),
 			shortcut: text,
 			// The keyboard's return key (`p5-submit-label`); a search field submits on `search`.
@@ -787,7 +787,7 @@ export const tags = {
 			value: controlled(TextField.State),
 			disabled: flag,
 			canSend: flag,
-			// Phase 4: the open trigger's suggestions, drawn above the field with `activeSuggestion`
+			// The open trigger's suggestions, drawn above the field with `activeSuggestion`
 			// highlighted; the reply or edit bar.
 			suggestions: value(Schema.Array(Content.Suggestion)),
 			activeSuggestion: text,
@@ -809,7 +809,7 @@ export const tags = {
 			key: Schema.Struct({ key: O.ComposerKey }),
 			// Files dropped or pasted; the host hands them to `Files` and reports the count.
 			files: Schema.Struct({ count: Schema.Finite }),
-			// Phase 4: a suggestion pressed; Up in an empty composer (edit the last message); the
+			// A suggestion pressed; Up in an empty composer (edit the last message); the
 			// context bar's close.
 			pressSuggestion: ids,
 			editLast: none,
@@ -823,7 +823,7 @@ export const tags = {
 		commands: ["focus", "blur", "select"],
 	}),
 
-	// Phase 4: one choice among options, or several (`multiple`), in one of the kit's looks: radio
+	// One choice among options, or several (`multiple`), in one of the kit's looks: radio
 	// rows, choice cards (`columns`), a segmented control, filter chips, or colour swatches.
 	choiceGroup: tag({
 		group: "controls",
@@ -866,7 +866,7 @@ export const tags = {
 		},
 		events: { change: Schema.Struct({ value: Schema.Finite }) },
 	}),
-	// Phase 4: the kit's date stack (`ui/date-picker.ts`, `date-field.ts`). `value`, `min` and `max`
+	// The kit's date stack (`ui/date-picker.ts`, `date-field.ts`). `value`, `min` and `max`
 	// are ISO text (`2026-11-26`, `09:30`, or both); the web draws segments and a calendar popover,
 	// iOS the system picker.
 	datePicker: tag({
@@ -889,7 +889,7 @@ export const tags = {
 		events: { change: Schema.Struct({ value: Schema.NullOr(Schema.String) }) },
 		commands: ["focus"],
 	}),
-	// Phase 4: a dashed target for files (custom emojis, imports): a press opens the picker, a drop
+	// A dashed target for files (custom emojis, imports): a press opens the picker, a drop
 	// hands the files to `Files` and reports the count, as the composer's `files`.
 	dropZone: tag({
 		group: "controls",
@@ -932,7 +932,7 @@ export const tags = {
 		web: "A3",
 		ios: "S3",
 		content: "elements",
-		// Phase 4: `style` `card` is today's floating phone sheet (the customer card).
+		// `style` `card` is today's floating phone sheet (the customer card).
 		// `p5-sheet-detents`: `detent` is its height on a phone; `persistent` keeps a drag, a scrim tap
 		// and Escape from dismissing it (a form with unsaved edits asks through `dismiss` only from its
 		// own buttons).
@@ -954,7 +954,7 @@ export const tags = {
 		web: "A3",
 		ios: "S3",
 		content: "elements",
-		// Phase 4: `size` is the kit's modal width; `icon` heads the dialog as an icon tile (beside the
+		// `size` is the kit's modal width; `icon` heads the dialog as an icon tile (beside the
 		// title, or above it in `danger`); `secondaryActions` sit at the footer's start.
 		props: {
 			open: flag,
@@ -977,7 +977,7 @@ export const tags = {
 		props: {
 			open: flag,
 			anchorTo: value(Content.LeafAnchor),
-			// Phase 4: `hover` opens after a delay over the anchor (a hover card) and asks to close on
+			// `hover` opens after a delay over the anchor (a hover card) and asks to close on
 			// leave through `dismiss`; the renderer owns the delay.
 			trigger: option(O.PopoverTrigger, "press"),
 			// `regular`: one width (20rem, less on a narrow screen) whatever the panel's lines say; they
@@ -1001,7 +1001,7 @@ export const tags = {
 			tone: option(O.BadgeTone, "neutral"),
 			title: text,
 			description: text,
-			// Phase 4: today's `loading` toast (a spinner; it stays until replaced).
+			// Today's `loading` toast (a spinner; it stays until replaced).
 			loading: flag,
 		},
 		slots: ["action"],
@@ -1025,7 +1025,7 @@ export const tags = {
 		events: { select: Schema.Struct({ emoji: Schema.String }), dismiss: none, retry: none },
 	}),
 
-	// Phase 4: the command palette (`overlay/command-palette`): a query field over grouped results.
+	// The command palette (`overlay/command-palette`): a query field over grouped results.
 	// The screen filters; the palette moves the highlight and reports the pick. `back` leaves a
 	// form page; the page's own content is the children.
 	commandPalette: tag({
@@ -1050,7 +1050,7 @@ export const tags = {
 		},
 		commands: ["focus"],
 	}),
-	// Phase 4: the full-screen image and video viewer (`chat/image-viewer.ts`): zoom, pan, swipe and
+	// The full-screen image and video viewer (`chat/image-viewer.ts`): zoom, pan, swipe and
 	// the thumbnail strip are the renderer's; `entries` is its menu (download, copy, open).
 	lightbox: tag({
 		group: "overlays",
@@ -1080,7 +1080,7 @@ export const tags = {
 			// `fill`: the content runs edge to edge at the screen's whole height and scrolls itself (a
 			// conversation's list over its composer, a web view); otherwise the screen scrolls it.
 			fill: flag,
-			// Phase 4: a line under the title; breadcrumbs over it (`crumb` reports the one pressed).
+			// A line under the title; breadcrumbs over it (`crumb` reports the one pressed).
 			subtitle: text,
 			crumbs: value(Schema.Array(Content.Crumb)),
 			// `inlineCrumbs`: the crumbs lead the title on its own line (`# general › Thread`), so a bar
@@ -1100,7 +1100,7 @@ export const tags = {
 			largeTitle: flag,
 		},
 		// `floatingAction`: the screen's primary action, a round button over the content's end corner.
-		// Phase 4: `aside` is `centered`'s brand panel beside the card (regular size class only);
+		// `aside` is `centered`'s brand panel beside the card (regular size class only);
 		// `meta` holds badges after the title; `leading` a mark over the title in `centered` (an
 		// invitation's workspace logo, `p4-avatar-xl`), elsewhere at the content's start. `barLeading`
 		// is the bar's start, as `toolbar` is its end (a phone tab's workspace switcher).
@@ -1127,7 +1127,7 @@ export const tags = {
 		props: {
 			tabs: value(Schema.Array(Content.Tab)),
 			selected: text,
-			// Phase 4: in-page tabs, and tabs the user drags to reorder (saved views).
+			// In-page tabs, and tabs the user drags to reorder (saved views).
 			style: option(O.TabBarStyle, "app"),
 			reorderable: flag,
 			// Below today's `md` a `page` bar is a native select (`p4-mobile-select-tabs`); web only.
@@ -1143,10 +1143,10 @@ export const tags = {
 		web: "A4",
 		ios: "S4",
 		content: "elements",
-		// Phase 4: `rail` is an icon column before the sidebar; `detail` a side panel after the
+		// `rail` is an icon column before the sidebar; `detail` a side panel after the
 		// content (a thread, the assistant, a preview), `resizable` by its edge, which reports
 		// `resize`; a sheet on the compact size class.
-		// G2: the edge's name (`resizeLabel`), the panel's limits (0: the renderer's 320, 1200 and 400),
+		// The edge's name (`resizeLabel`), the panel's limits (0: the renderer's 320, 1200 and 400),
 		// a compact leading sheet for the sidebar (`sidebarSheet`, shown while `sidebarOpen`), and the
 		// sheets' own dismissals (a scrim tap, a swipe, Escape).
 		props: {
@@ -1223,7 +1223,7 @@ export const tags = {
 		commands: ["scrollTo"],
 	}),
 
-	// Phase 4: a label and its value (`detail/parts.ts` `property`, a `dl` row); the value is the
+	// A label and its value (`detail/parts.ts` `property`, a `dl` row); the value is the
 	// children (text, a badge, a link). Inside a `section` or `frame`, rows align their labels.
 	property: tag({
 		group: "structure",
@@ -1233,7 +1233,7 @@ export const tags = {
 		// `justified` (`pk0-facts`): one row, the value at its end (customers' evidence facts).
 		props: { label: text, description: text, style: option(O.PropertyStyle, "column") },
 	}),
-	// Phase 4: a header that shows or hides its children (`ui/thought-line.ts`, customers'
+	// A header that shows or hides its children (`ui/thought-line.ts`, customers'
 	// `disclosure`, a reasoning step); `running` marks work in progress.
 	disclosure: tag({
 		group: "structure",
@@ -1252,7 +1252,7 @@ export const tags = {
 		slots: ["trailing"],
 		events: { toggle: Schema.Struct({ open: Schema.Boolean }) },
 	}),
-	// Phase 4: where a wizard is (onboarding's "Step 2 of 6" and its segments).
+	// Where a wizard is (onboarding's "Step 2 of 6" and its segments).
 	stepper: tag({
 		group: "structure",
 		web: "A4",
@@ -1260,7 +1260,7 @@ export const tags = {
 		content: "none",
 		props: { steps: count, current: count, label: text },
 	}),
-	// Phase 4: a bar over the page's bottom edge while `open`: the bulk actions for a selection,
+	// A bar over the page's bottom edge while `open`: the bulk actions for a selection,
 	// unsaved changes. `label` says what it acts on; `dismiss` is its close (clear the selection).
 	actionBar: tag({
 		group: "structure",

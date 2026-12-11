@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Today's route table (`../route.ts`) behind Effect UI's `Router.Routes` contract, so the Router
  * parses, prints and pushes the app's own `AppRoute` values with today's URLs.

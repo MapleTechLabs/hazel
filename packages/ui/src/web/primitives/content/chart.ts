@@ -1,6 +1,5 @@
-// Owned by lane A1 (`docs/hazel-ui-phase4.md`, W2a and W2b). `hz:chart`: today's hand-drawn SVG
-// charts (`customers/charts`): the axis kinds (`chart/axes.ts`, W2a) and the small kinds without
-// axes (`chart/small.ts`, W2b). Shared code: `chart/{scale,format,frame}.ts`.
+// `hz:chart`: today's hand-drawn SVG charts (`customers/charts`): the axis kinds (`chart/axes.ts`) and the
+// small kinds without axes (`chart/small.ts`). Shared code: `chart/{scale,format,frame}.ts`.
 import type { ChartSeries } from "../../../vocabulary/content.ts"
 import type { ChartFormat, ChartSize } from "../../../vocabulary/options.ts"
 import { loop } from "../../motion.ts"

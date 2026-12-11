@@ -1,7 +1,5 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The web host (G1): wraps `BrowserHost`'s host so `hz:*` tags get the DOM their primitive builds
+ * The web host: wraps `BrowserHost`'s host so `hz:*` tags get the DOM their primitive builds
  * (`primitives.ts`) while every other tag, and `Html.Host` with the document services, pass through.
  */
 import { Renderer, type View } from "@effect/ui"
@@ -76,7 +74,7 @@ const isPlain = (payload: unknown) => {
 }
 
 /**
- * A press on a link the view handles is the view's (G2): a plain click raises `press` and cancels the
+ * A press on a link the view handles is the view's: a plain click raises `press` and cancels the
  * browser's navigation, read before the press's flush can swap the link for a button; a modified click
  * (new tab, download) raises nothing and is left to the browser.
  */

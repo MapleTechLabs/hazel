@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** Lane A2: the controls' keyboard, ARIA and events, and the web host's `select` command. */
 import { Context, Effect, Layer } from "effect"
 import { describe, expect, it } from "vitest"

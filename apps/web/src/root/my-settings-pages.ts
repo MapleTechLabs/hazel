@@ -1,10 +1,8 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * My settings' Profile, Agents, Keybinds and Linked accounts (PS7) with the browser's Layers: the
- * app's one `ClientData`, the API client, the clipboard, the image uploads and the avatar cropper,
- * and the web drawing of their extensions (`ImageCrop`, `ShortcutRecorder`). Loaded as their own
- * chunk (`native-pages.ts` imports it lazily).
+ * My settings' Profile, Agents, Keybinds and Linked accounts with the browser's Layers: the app's one
+ * `ClientData`, the API client, the clipboard, the image uploads and the avatar cropper, and the web drawing
+ * of their extensions (`ImageCrop`, `ShortcutRecorder`). Loaded as their own chunk (`native-pages.ts` imports
+ * it lazily).
  */
 import { Component } from "@effect/ui"
 import { ClientData, HazelApiClientLayer } from "@hazel/client-data"

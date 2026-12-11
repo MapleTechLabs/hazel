@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/my-settings/desktop` (today's `page/my-settings/desktop`): launch at login (the
- * desktop app's autostart plugin) and app updates (the app's update state, checked and installed
- * through the app). A browser that opens the page shows only its header.
+ * `/$orgSlug/my-settings/desktop`: launch at login (the desktop app's autostart plugin) and app updates
+ * (the app's update state, checked and installed through the app). A browser that opens the page shows
+ * only its header.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Hazel } from "@hazel/ui/vocabulary/index"

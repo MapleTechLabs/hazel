@@ -27,7 +27,7 @@ type FileLike = Pick<File, "name" | "size" | "type">
 /** The files of the composer's last `files` event, until `Files.dropped` takes them. */
 let dropped: ReadonlyArray<File> = []
 
-/** The web composer keeps a drop's or paste's files here when it sends `files` (lane A2). */
+/** The web composer keeps a drop's or paste's files here when it sends `files`. */
 export const holdDroppedFiles = (files: Iterable<File>): void => {
 	dropped = [...files]
 }

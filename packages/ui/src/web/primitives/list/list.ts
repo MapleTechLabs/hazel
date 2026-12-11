@@ -1,4 +1,4 @@
-// Owned by lane A4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:list`: rows in a scroll viewport.
+// `hz:list`: rows in a scroll viewport.
 // Every row stays mounted (the renderer owns them); rows far from the viewport skip layout and paint.
 // A list fills the column it sits in, so its viewport, not the page, scrolls.
 // The skeleton and edge spinners are renderer-owned (GAPS `skeleton`): their look is here, over tokens.

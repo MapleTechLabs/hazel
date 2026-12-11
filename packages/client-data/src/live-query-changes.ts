@@ -2,9 +2,9 @@ import { createLiveQueryCollection, type InitialQueryBuilder, type QueryBuilder 
 import { Effect, Queue, Ref, Stream } from "effect"
 
 /**
- * `liveQueryStream` that emits change sets (S2 condition 2): the full result once, then on every
- * change only the rows that were inserted or updated, plus the result's key order. Converting and
- * validating rows costs O(change); the key list keeps the query's own ordering exact.
+ * `liveQueryStream` that emits change sets: the full result once, then on every change only the rows that
+ * were inserted or updated, plus the result's key order. Converting and validating rows costs O(change); the
+ * key list keeps the query's own ordering exact.
  */
 
 /** The `offset` newest rows skipped and `limit` kept, as TanStack's `setWindow` takes them. */

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * A section's sidebar beside the nav rail (`web/src/shell/sidebars.ts`, now deleted): the
  * settings one (Account above Workspace, the org switcher on top) and Activity's (its three views

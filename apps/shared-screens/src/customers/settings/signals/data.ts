@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What the Signals pages read and write: their live queries over the `customers:<org>` collections
  * (the rules, the metrics, who Needs attention covers, plus the shared accounts, signals, sources and

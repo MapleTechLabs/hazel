@@ -1,5 +1,5 @@
 /**
- * `hz:attachmentGrid` (lane A5): a message's mosaic of images and videos with files as cards
+ * `hz:attachmentGrid`: a message's mosaic of images and videos with files as cards
  * (`chat/attachments.ts`), or the files page's `grid`, `masonry` and `list` (`files/media-view.ts`).
  * A press raises `press {id}`, a failed one's `retry {id}` when handled; with `removable` (the
  * composer's previews) each has a remove button. On the files page a handled `download` draws each

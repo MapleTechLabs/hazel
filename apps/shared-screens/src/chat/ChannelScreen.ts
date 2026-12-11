@@ -1,7 +1,5 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * A conversation on a phone (`docs/ios-native.md`, N2): the shared message list over the shared
+ * A conversation on a phone (`docs/ios-native.md`): the shared message list over the shared
  * composer. Slack's bar: a bubble with the channel and its member count (its menu, `ChannelMenu`,
  * drops under it), or a DM's person (their profile). At the bar's end the call: a phone button that
  * starts one, or "In call" while the user is in it, which opens its view. `./hosted` gives it its wiring (`HostedChannelScreen`).

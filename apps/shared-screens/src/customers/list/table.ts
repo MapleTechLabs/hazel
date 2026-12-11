@@ -1,8 +1,5 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The customers list's table (today's `web/src/page/customers/list/table.ts` over
- * `ui/data-table.ts`): one row per account in the page's order, the picked columns, totals under
+ * The customers list's table: one row per account in the page's order, the picked columns, totals under
  * them and "Show more" past the page's row limit. Plain props in, the page's messages out.
  */
 import * as Customers from "@hazel/domain/customers"

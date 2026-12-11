@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The channel list as a shared `hazel` screen over `@hazel/client-data` (G2). The host provides the
- * data instance (`ClientData`) and how a press navigates (`RequestNavigation`); the route comes in as
- * props at mount and as `ChangedRoute` after, since a root's props are fixed once mounted.
+ * The channel list as a shared `hazel` screen over `@hazel/client-data`. The host provides the data
+ * instance (`ClientData`) and how a press navigates (`RequestNavigation`); the route comes in as props at
+ * mount and as `ChangedRoute` after, since a root's props are fixed once mounted.
  */
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"

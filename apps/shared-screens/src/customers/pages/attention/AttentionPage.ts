@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/customers/attention`, Needs attention: the ranked signal queue by tab (open, snoozed, done),
  * filtered, sorted and grouped, a preview of the selected signal beside it, and the row actions (assign,

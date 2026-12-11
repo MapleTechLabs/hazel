@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The shell's decisions as pure functions of its Model: the session, the organization, the route's
  * redirects, the theme, the keys, the toasts, the shell's data (channel order, notifications,

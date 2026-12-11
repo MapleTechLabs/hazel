@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What the composer asks of the app that mounts it: the channel page's requests (reply, edit, focus,
  * typing from outside the field), the files it holds and uploads, the bot command endpoint, and the

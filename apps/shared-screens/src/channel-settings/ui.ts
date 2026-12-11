@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What the channel settings tabs share: today's `pageHeader` at the `title` size, the tab's name over
  * its subtitle, with actions at its end.

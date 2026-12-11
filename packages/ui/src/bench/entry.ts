@@ -1,7 +1,5 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The G7 bench in a bare JavaScriptCore context (`HazelUI` tests and the Bench app). Swift calls
+ * The list bench in a bare JavaScriptCore context (`HazelUI` tests and the Bench app). Swift calls
  * `__bench.start`, drains `tick()` until it returns -1, and reads the batches with `take()`.
  */
 import { tick } from "./jsc-globals.ts"

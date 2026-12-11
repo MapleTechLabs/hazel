@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import { Locator, Scene, Story } from "@effect/ui/testing"
 import { ChannelId, MessageId, UserId } from "@hazel/schema"
 import { BlockKind, RunKind } from "@hazel/ui/vocabulary/content"

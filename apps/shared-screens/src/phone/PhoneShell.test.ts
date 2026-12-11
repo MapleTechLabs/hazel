@@ -1,4 +1,3 @@
-// @effect-diagnostics experimentalApiUsage:off
 import { describe, expect, it } from "vitest"
 import type { Session } from "../app/session"
 import { ChannelId, type OrganizationId } from "@hazel/schema"

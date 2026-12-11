@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The last step (today's `handleFinalization`): it finishes onboarding as it opens. First
  * `user.finalizeOnboarding` (critical: a failure says why and offers "Try again"), then the answers

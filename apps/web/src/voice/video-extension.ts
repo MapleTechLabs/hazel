@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * A call's picture in a tile (`hz:callTile`'s `media` slot): one camera or one shared screen,
  * played from the page's keep of live tracks (`media.ts`) by the id the call's people carry. A

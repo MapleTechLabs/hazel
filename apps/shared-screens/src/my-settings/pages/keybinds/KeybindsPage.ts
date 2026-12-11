@@ -1,10 +1,8 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/my-settings/keybinds` (today's `page/my-settings/keybinds`, Discord's Keybinds): every
- * action's key, searchable, each rebindable one recorded with a press (`ShortcutRecorder`), reset or
- * unbound. The overrides are the app's (the `overrides` prop); every change goes to the app as
- * `SetKeybindings`, which stores it and applies it at once. Desktop only: a phone has no keyboard.
+ * `/$orgSlug/my-settings/keybinds` (Discord's Keybinds): every action's key, searchable, each rebindable
+ * one recorded with a press (`ShortcutRecorder`), reset or unbound. The overrides are the app's (the
+ * `overrides` prop); every change goes to the app as `SetKeybindings`, which stores it and applies it at
+ * once. Desktop only: a phone has no keyboard.
  */
 import { Component, UiSchema } from "@effect/ui"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"

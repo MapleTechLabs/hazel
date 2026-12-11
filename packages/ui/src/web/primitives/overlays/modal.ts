@@ -1,5 +1,5 @@
 /**
- * The modal panel `hz:dialog` and `hz:sheet` share (lane A3): a native `<dialog>` shown with
+ * The modal panel `hz:dialog` and `hz:sheet` share: a native `<dialog>` shown with
  * `showModal()` (the page goes inert, the panel joins the top layer), a header with the title, the
  * content parent, and the layer stack's focus trap and return. Escape, a press on the scrim and the
  * platform's own close request (Android's back) ask to close (`dismiss`); the panel closes when the

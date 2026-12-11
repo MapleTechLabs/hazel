@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The phone's own voice call, as the shell draws it (`PhoneShell`): its bar over the tab bar on
  * every tab (`callBar`, the tab bar's `accessory`) and its full view in a sheet (`callView`). The

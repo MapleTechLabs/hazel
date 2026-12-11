@@ -1,9 +1,8 @@
 /**
  * `hz:searchField`: a search box (`input type=search`, role `searchbox`) with a leading search icon and
- * the G5 revision pair. Enter submits; Escape clears through the same `change` path as typing.
+ * the revision pair. Enter submits; Escape clears through the same `change` path as typing.
  * `submitLabel` (default `search`) is the keyboard's return key; `next` moves Enter to the next field.
  */
-// Owned by lane A2.
 import { svg } from "../../icons.ts"
 import { ariaKeys } from "../aria-keys.ts"
 import { definePrimitive, option, part, type Primitive } from "../define.ts"

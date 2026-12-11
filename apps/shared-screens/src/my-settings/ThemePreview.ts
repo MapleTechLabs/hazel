@@ -1,10 +1,8 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The appearance pickers (today's `my-settings/appearance/cards.ts` and the onboarding theme step):
- * `ThemePreview` draws theme cards in their own colours and radius, a web-only extension because
- * those colours are the user's data (iOS draws the fallback, a plain choice of the labels). The
- * brand colour and display mode pickers are `choiceGroup`s. PA4 reuses all three.
+ * `ThemePreview` draws theme cards in their own colours and radius, a web-only extension because those
+ * colours are the user's data (iOS draws the fallback, a plain choice of the labels). The brand colour
+ * and display mode pickers are `choiceGroup`s. The onboarding theme step reuses all three.
  */
 import type { Theme } from "@hazel/domain/models"
 import { extension, type H } from "@hazel/ui/vocabulary/Hazel"

@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/join/$slug`, a workspace's public invite link (`web/src/page/join`, now deleted): the
- * workspace and its size, then sign in, or join and open it.
+ * `/join/$slug`, a workspace's public invite link: the workspace and its size, then sign in, or join and
+ * open it.
  */
 import { Command, Component, Query, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

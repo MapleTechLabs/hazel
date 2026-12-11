@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The customer page's Overview tab (today's `page/customers/detail/overview-tab.ts`), read top to
- * bottom as "what needs me, how are they doing, what happened": the open signals with their actions,
- * one strip of numbers, support in a line, usage, then pinned notes and recent activity.
+ * The customer page's Overview tab, read top to bottom as "what needs me, how are they doing, what
+ * happened": the open signals with their actions, one strip of numbers, support in a line, usage, then
+ * pinned notes and recent activity.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { integrationOf } from "@hazel/customer-integrations"

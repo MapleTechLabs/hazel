@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** What the modal scene tests share: the signed-in session and locators by a vocabulary prop. */
 import type { Locator } from "@effect/ui/testing"
 import { Locator as L } from "@effect/ui/testing"

@@ -1,10 +1,8 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/my-settings/profile` (today's `page/my-settings/profile`): the profile picture (picked,
- * cropped to a square in a dialog, uploaded; or removed), the name and the time zone. The form
- * starts from the session's user and the stored time zone (else the browser's); Save sends the three
- * in one `user.update`. The host keys the page by user, so another user starts a fresh form.
+ * `/$orgSlug/my-settings/profile`: the profile picture (picked, cropped to a square in a dialog,
+ * uploaded; or removed), the name and the time zone. The form starts from the session's user and the
+ * stored time zone (else the browser's); Save sends the three in one `user.update`. The host keys the
+ * page by user, so another user starts a fresh form.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import type { HazelRpc } from "@hazel/client-data"

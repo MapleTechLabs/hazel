@@ -1,11 +1,9 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/chat/$id` with its Messages, Files and All media tabs (today's `page/chat/channel`):
- * the channel header, the tab bar, then the message list over the composer (a join banner for
- * someone not in the channel), or the files pages. Beside it the thread panel, resizable; over it
- * the viewer of a message's pictures. The page owns the channel's shortcuts, typing outside any
- * field, and clearing the channel's notifications while it is read (`notification-clear.ts`).
+ * `/$orgSlug/chat/$id` with its Messages, Files and All media tabs: the channel header, the tab bar, then
+ * the message list over the composer (a join banner for someone not in the channel), or the files pages.
+ * Beside it the thread panel, resizable; over it the viewer of a message's pictures. The page owns the
+ * channel's shortcuts, typing outside any field, and clearing the channel's notifications while it is
+ * read (`notification-clear.ts`).
  */
 import { channelContext, PageContext } from "../../../app/page-context"
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"

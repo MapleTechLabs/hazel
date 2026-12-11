@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/customers/settings/signals` (today's `page/customers/settings/signals` list, Wonder
- * `now`), and `…/signals/new` with the template picker open: what is on, what each rule looks for,
- * what it matches now, and who Needs attention covers.
+ * `/$orgSlug/customers/settings/signals` (Wonder `now`), and `…/signals/new` with the template picker
+ * open: what is on, what each rule looks for, what it matches now, and who Needs attention covers.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { requiredSourcesOf } from "@hazel/customer-integrations"

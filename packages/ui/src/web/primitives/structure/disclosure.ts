@@ -1,5 +1,5 @@
-// Owned by lane A4 (phase 4, W9). `hz:disclosure`: a header button that shows or hides the children
-// (customers' `disclosure`, `ui/thought-line.ts`). The view owns `open`; a press raises `toggle {open}`.
+// `hz:disclosure`: a header button that shows or hides the children (customers' `disclosure`,
+// `ui/thought-line.ts`). The view owns `open`; a press raises `toggle {open}`.
 import { glyph, svg } from "../../icons.ts"
 import { loop } from "../../motion.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"

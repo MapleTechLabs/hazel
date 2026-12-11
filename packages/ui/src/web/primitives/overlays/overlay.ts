@@ -1,5 +1,5 @@
 /**
- * What the overlay renderers share (lane A3): firing a semantic event, and the open/close cycle of
+ * What the overlay renderers share: firing a semantic event, and the open/close cycle of
  * an overlay whose `open` the view controls. A dismiss (Escape, an outside press) is a request: the
  * view answers it by setting `open` false, and only then does the panel close and focus return.
  */

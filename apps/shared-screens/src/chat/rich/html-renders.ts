@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * HTML renders' signed URLs as a query (today's `MintHtmlRenderUrl`): one `queryMany` entry per
  * message and render. The URL lives for an hour; it goes stale well before, so a frame mounted

@@ -1,6 +1,6 @@
-// Owned by lane A4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:splitView`: today's app shell row
-// (`ui/sidebar.ts`, `shell/app-shell.ts`) and side panel (`ui/split-panel.ts`): rail, sidebar, the
-// content, then the detail panel. Slots never move: flex order places them.
+// `hz:splitView`: today's app shell row (`ui/sidebar.ts`, `shell/app-shell.ts`) and side panel
+// (`ui/split-panel.ts`): rail, sidebar, the content, then the detail panel. Slots never move: flex order
+// places them.
 import { definePrimitive, flag, part, type Primitive } from "../define.ts"
 import { ensureSheet, fire, inOpenLayer } from "../list/runtime.ts"
 

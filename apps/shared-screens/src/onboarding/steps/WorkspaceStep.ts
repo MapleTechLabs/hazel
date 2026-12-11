@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The workspace step (the creator flow, for a user with no workspace yet): the shared create form
  * (`org/components/CreateWorkspace.ts`) as a step, started from the company at the user's email

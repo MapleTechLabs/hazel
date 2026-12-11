@@ -2,10 +2,9 @@ import { defineRecipe } from "../recipe.ts"
 import type { ScreenSurface } from "../schema.ts"
 
 /**
- * A screen: a title bar over its content (the spike's channel list, `Theme.swift`'s measured look).
- * Phase 4 (`ui/page-header.ts`): breadcrumbs over the title, a subtitle under it, and `metaRoom`
- * after it, where the web renderer lays the `meta` slot (slots stay in the content parent). The
- * header's grid of those rows is the renderer's.
+ * A screen: a title bar over its content (the spike's channel list, `Theme.swift`'s measured look). Also
+ * breadcrumbs over the title, a subtitle under it, and `metaRoom` after it, where the web renderer lays
+ * the `meta` slot (slots stay in the content parent). The header's grid of those rows is the renderer's.
  */
 export const screen = defineRecipe<
 	{ readonly surface: ScreenSurface },

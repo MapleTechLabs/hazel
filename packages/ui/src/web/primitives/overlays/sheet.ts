@@ -1,5 +1,5 @@
 /**
- * `hz:sheet` on the web (lane A3): a modal sheet, from the bottom edge in the compact size class and
+ * `hz:sheet` on the web: a modal sheet, from the bottom edge in the compact size class and
  * a centred form sheet in the regular one (as iOS draws it), with a title and a close button that
  * asks to close (`dismiss`). `style` `card` floats it 8px from the edges with the close in its corner.
  *

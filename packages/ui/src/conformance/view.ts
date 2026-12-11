@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * A fixture tree as an Effect UI view, for the web host and the native host. Built at the `View`
  * level, in `compile.ts`'s order (slots, then children), so internal tags (`action`, `ext`) work too.

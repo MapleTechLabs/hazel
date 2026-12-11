@@ -1,5 +1,5 @@
 /**
- * `hz:commandPalette` on the web (lane A3), today's `ui/command-menu-view.ts`: a modal `<dialog>` with a
+ * `hz:commandPalette` on the web, today's `ui/command-menu-view.ts`: a modal `<dialog>` with a
  * query field over the screen's filtered `groups`. Arrows move a wrapping virtual highlight, Enter picks
  * it, Escape clears the query and then asks to close. With a `title` it is a form page over its children.
  * Its close control is the "Esc" hint on a wide screen and a close button under it, where a finger has
@@ -15,7 +15,7 @@ import { controlledOverlay, fire, nextId, textOf } from "./overlay.ts"
 import { spinner } from "./spinner.ts"
 
 const P = "[data-hz=commandPalette]"
-// Placement, resets and the wide-screen key hints (C3 `rendererFeatures`); looks are the recipe's.
+// Placement, resets and the wide-screen key hints (`rendererFeatures`); looks are the recipe's.
 const css = `
 ${P} > [data-hz-part="panel"] {
 	inset: auto 0 0 0;

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Every app's route table (the web's `route.ts`, the native app's router), on Effect UI's `Route`.
  * A route value is flat (`{ _tag: "ChatChannel", orgSlug, channelId }`), with a query field as an

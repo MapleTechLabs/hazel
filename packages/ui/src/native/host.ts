@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The native host: a DOM-less `Renderer.Host` for the `hazel` vocabulary that keeps plain nodes and
  * sends each flush to Swift as one wire batch (`wire.ts`). Inbound `fire` and `reply` messages arrive
@@ -60,8 +58,8 @@ export interface NativeHost {
 	/** `__hazel.receive(json)`: one inbound message (`["fire", ...]` or `["reply", ...]`). */
 	readonly receive: (json: string) => void
 	/**
-	 * Many inbound messages in one JS turn, as one JSON array of messages: their updates render in
-	 * one flush, so Swift gets one batch (G4: separate turns cost about 0.45 ms each).
+	 * Many inbound messages in one JS turn, as one JSON array of messages: their updates render in one
+	 * flush, so Swift gets one batch (separate turns cost about 0.45 ms each).
 	 */
 	readonly receiveMany: (json: string) => void
 	/** Live nodes by id; a removed subtree leaves it at once. */
@@ -184,7 +182,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 	const container = node("#root")
 
 	// ---------------------------------------------------------------------------
-	// props: deduped by canonical JSON, controlled values never back in revision (G5)
+	// props: deduped by canonical JSON, controlled values never back in revision
 	// ---------------------------------------------------------------------------
 
 	const controlledByTag = new Map<string, ReadonlySet<string>>()

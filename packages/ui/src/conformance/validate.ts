@@ -1,5 +1,5 @@
 /**
- * What a fixture may say (phase 1.5): only tags, props, slots and events `spec.ts` declares, values
+ * What a fixture may say: only tags, props, slots and events `spec.ts` declares, values
  * its schemas accept, and no defaults (a host never sends them, so Swift's compile would differ).
  */
 import { Schema } from "effect"

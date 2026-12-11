@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/settings/integrations/:integrationId`: one integration's connection for the workspace (OAuth, an API
  * key), its options and features. T3 Code's link is the member's own environment, shared as they choose;

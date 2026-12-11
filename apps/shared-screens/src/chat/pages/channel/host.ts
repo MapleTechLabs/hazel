@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What the channel page (`ChannelPage.ts`) asks of its platform, and how its children reach it.
  * `ChannelPageHost` is the platform's: the channel shortcuts on the user's keys, typing and pasting
@@ -18,7 +16,7 @@ import { MessageListControl } from "../../live"
 import { Navigator } from "../../../app/navigator"
 import { AppRequest, AppRequests } from "../../../app/requests"
 
-/** Discord's channel shortcuts the page owns (today's `page/chat/channel/hotkeys.ts`). */
+/** Discord's channel shortcuts the page owns. */
 export const ChannelHotkey = Schema.Literals([
 	"EmojiPicker",
 	"GifPicker",

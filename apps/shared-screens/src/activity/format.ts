@@ -1,7 +1,6 @@
 /**
- * The inbox's text rules, ported from `web/src/page/notifications/inbox/format.ts` and
- * `~/lib/format-distance` (date-fns 4 wording, en-US), so both platforms word a row the same way.
- * Pure functions of a row and the Model's clock (`nowMs`).
+ * The inbox's text rules (date-fns 4 wording, en-US), so both platforms word a row the same way. Pure
+ * functions of a row and the Model's clock (`nowMs`).
  */
 
 export type Tab = "mentions" | "all"

@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * What the Customers settings pages share (today's `page/customers/settings/shared.ts`): who may
- * change settings, the page header, the read-only notice and a card's head. The scroll column
- * around the page is the host's (`native-pages.ts`, until the customers layout draws it).
+ * What the Customers settings pages share: who may change settings, the page header, the read-only notice
+ * and a card's head. The scroll column around the page is the host's (`native-pages.ts`, until the
+ * customers layout draws it).
  */
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 import type { Session } from "../../../app/session"

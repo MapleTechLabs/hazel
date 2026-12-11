@@ -5,7 +5,6 @@
  * (`aria-activedescendant`), typing filters and raises `query`, and the `footer` slot sits under the list.
  * Tab, or ArrowDown past the last option, moves focus into the footer; ArrowUp or Escape there comes back.
  */
-// Owned by lane A2.
 import { focusElement, tabbables } from "../../focus/focusable.ts"
 import { trackPlacement } from "../../focus/position.ts"
 import {

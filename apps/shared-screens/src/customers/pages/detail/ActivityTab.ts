@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The customer page's Activity tab (today's `page/customers/detail/activity-tab.ts`): the year at a
- * glance as a calendar of daily active users, then the timeline by day, filtered by source and type,
- * paged.
+ * The customer page's Activity tab: the year at a glance as a calendar of daily active users, then the
+ * timeline by day, filtered by source and type, paged.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { integrations } from "@hazel/customer-integrations"

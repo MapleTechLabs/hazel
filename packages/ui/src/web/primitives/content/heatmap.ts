@@ -1,6 +1,6 @@
-// Owned by lane A1 (`docs/hazel-ui-phase4.md`, W2b). `hz:heatmap`: today's year calendar
-// (`customers/charts/calendar-heatmap.ts`): a square per day shaded by level, month and weekday
-// labels, the hovered or selected day's tooltip, one tab stop the arrow keys step, and a legend.
+// `hz:heatmap`: today's year calendar (`customers/charts/calendar-heatmap.ts`): a square per day shaded by
+// level, month and weekday labels, the hovered or selected day's tooltip, one tab stop the arrow keys step,
+// and a legend.
 import type { HeatmapDay } from "../../../vocabulary/content.ts"
 import { definePrimitive, part, type Primitive } from "../define.ts"
 import { ensureSheet, fire, textOf } from "../list/runtime.ts"

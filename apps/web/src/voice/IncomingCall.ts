@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Someone calling the user in a direct message: who is calling, Accept and Decline, and a ringtone
  * (`ringtone.ts`) while it rings. A call rings from the moment its first participant joins the DM's

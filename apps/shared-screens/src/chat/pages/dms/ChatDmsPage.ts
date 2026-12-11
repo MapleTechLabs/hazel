@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/chat/dms` on a wide screen (today's `ChatDms` page): the user's direct messages as
  * cards, with "New message". A phone's DMs tab is the shared DMs screen (`dms/Dms.ts`) instead.

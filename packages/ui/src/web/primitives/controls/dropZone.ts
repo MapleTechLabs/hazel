@@ -1,10 +1,9 @@
 /**
- * `hz:dropZone`: today's dashed file target (`page/shared/drop-zone.ts`, `custom-emojis/view.ts`), a
- * native `button` (Enter and Space press it) holding an icon, a label and a description. A press raises
- * `press` (the screen opens `Files.pick`); dropped files that `accept` allows are held for
- * `Files.dropped` and raise `files {count}`. A file drag over it sets `data-over`.
+ * `hz:dropZone`: today's dashed file target, a native `button` (Enter and Space press it) holding an
+ * icon, a label and a description. A press raises `press` (the screen opens `Files.pick`); dropped files
+ * that `accept` allows are held for `Files.dropped` and raise `files {count}`. A file drag over it sets
+ * `data-over`.
  */
-// Owned by lane A2.
 import { glyph } from "../../icons.ts"
 import { definePrimitive, flag, part, type Primitive } from "../define.ts"
 import { holdDropped } from "./dropped.ts"

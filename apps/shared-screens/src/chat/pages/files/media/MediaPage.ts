@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/chat/$id/files/media`, All media (`MediaGalleryRoute`, `web/src/page/chat/files`,
- * now deleted): a back button to Files, the photo and video counts, and every image and video in
- * masonry columns. An image opens the viewer over the channel's images; a video opens in a tab.
+ * `/$orgSlug/chat/$id/files/media`, All media (`MediaGalleryRoute`): a back button to Files, the photo
+ * and video counts, and every image and video in masonry columns. An image opens the viewer over the
+ * channel's images; a video opens in a tab.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"

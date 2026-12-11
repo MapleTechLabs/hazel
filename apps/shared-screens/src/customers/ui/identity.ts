@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * Who and where (today's `web/src/customers/ui/identity.ts`): data source marks and chips,
- * company logos with an initials fallback, and owner avatars, on the hazel `avatar` and `image`.
+ * Who and where: data source marks and chips, company logos with an initials fallback, and owner avatars,
+ * on the hazel `avatar` and `image`.
  */
 import type { CustomerSource } from "@hazel/domain/customers"
 import type { Hazel } from "@hazel/ui/vocabulary/index"

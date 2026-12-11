@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/auth/register` (`web/src/page/auth/register`, now deleted): a verified provider identity
- * with no Hazel account yet picks a name, and the account is created and signed in.
+ * `/auth/register`: a verified provider identity with no Hazel account yet picks a name, and the account
+ * is created and signed in.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"

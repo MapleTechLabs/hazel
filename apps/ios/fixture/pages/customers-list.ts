@@ -4,7 +4,7 @@ import { orgId } from "../snapshot"
 /**
  * `/hazel/customers/list`: fourteen accounts across every stage, owners, plans, tags, open signals
  * and one EU environment under its primary, plus their 30-day active users (`customers.sparklines`).
- * Dates are against the parity clock (`compare-pages.ts`, 2026-11-26 15:00 UTC).
+ * Dates are against the fixtures' pinned clock (2026-11-26 15:00 UTC).
  */
 
 const NOW_MS = Date.parse("2026-11-26T15:00:00Z")

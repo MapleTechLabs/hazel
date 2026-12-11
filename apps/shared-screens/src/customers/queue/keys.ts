@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The worklists' keyboard (Needs attention, the Support inbox): single keys no element hears. The
  * platform implements `QueueKeyboard` (the web: a document listener that skips typing, open dialogs

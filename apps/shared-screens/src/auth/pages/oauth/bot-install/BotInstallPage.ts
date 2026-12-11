@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/oauth/bot-install` (`web/src/page/bot-install`, now deleted): a bot's install link,
- * where an owner or admin picks one of their workspaces and approves. Approving hands the grant to
- * the bot's redirect; cancelling tells it the install was declined.
+ * `/oauth/bot-install`: a bot's install link, where an owner or admin picks one of their workspaces and
+ * approves. Approving hands the grant to the bot's redirect; cancelling tells it the install was
+ * declined.
  */
 import { Command, Component, Query, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

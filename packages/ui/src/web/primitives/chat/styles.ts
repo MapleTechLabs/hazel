@@ -1,6 +1,6 @@
 /**
- * The chat leaves' renderer-owned CSS (C3 `rendererFeatures`): layout inside a leaf, hover reveals,
- * motion, focus rings. Every value is a token variable; the recipes say the same for codegen and Swift.
+ * The chat leaves' renderer-owned CSS (`rendererFeatures`): layout inside a leaf, hover reveals, motion,
+ * focus rings. Every value is a token variable; the recipes say the same for codegen and Swift.
  */
 
 const color = (name: string) => `var(--hz-color-${name})`
@@ -325,7 +325,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		"@media (pointer: coarse)",
 		`${files("remove")}::before { content: ""; position: absolute; inset: calc(${space("2.5")} * -1); }`,
 	],
-	// A failed upload (phase 4): the tile tints and says so; with `retry` a press retries it.
+	// A failed upload: the tile tints and says so; with `retry` a press retries it.
 	[`${files("media")}[data-failed]`, `background-color: ${color("warning-tint")};`],
 	[
 		`:is(${files("media")}, ${G} ${p("tile")}) > ${p("failure")}`,
@@ -345,7 +345,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[`:is(${files("file")}, ${G} ${p("row")})[data-failed]`, `border-color: ${color("warning")};`],
 	[`${files("file")}[data-failed] ${p("fileIcon")}`, `color: ${color("warning-subtle-fg")};`],
 
-	// The files page (phase 4, `media-view.ts`): a square grid, masonry columns, a list of rows.
+	// The files page (`media-view.ts`): a square grid, masonry columns, a list of rows.
 	[
 		`${G} > ${p("tiles")}`,
 		`display: grid; gap: ${space("2")}; grid-template-columns: repeat(2, minmax(0, 1fr));`,

@@ -1,8 +1,8 @@
 /**
- * One picked or dropped file uploaded as a channel attachment, as the web composer does
- * (`apps/web/src/composer/upload.ts`): presign (`POST /uploads/presign`), the host's PUT of
- * the bytes it holds, then `attachment.complete`, or `attachment.fail` when anything after the
- * presign fails or is interrupted. The bytes never pass through here: `put` is the host's.
+ * One picked or dropped file uploaded as a channel attachment, as the web composer does: presign
+ * (`POST /uploads/presign`), the host's PUT of the bytes it holds, then `attachment.complete`, or
+ * `attachment.fail` when anything after the presign fails or is interrupted. The bytes never pass through
+ * here: `put` is the host's.
  */
 import { isActiveContentType, MAX_ATTACHMENT_SIZE } from "@hazel/domain/http"
 import { AttachmentId, type ChannelId, type OrganizationId } from "@hazel/schema"

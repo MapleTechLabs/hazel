@@ -382,4 +382,4 @@ Hazel Chat serves startup teams, developer teams, and enterprise teams who need 
 2. **Quiet confidence** — Use restraint with color, motion, and decoration. Let whitespace, typography, and alignment do the heavy lifting. The interface should feel calm, not sterile.
 3. **Speed is a feature** — Perceived and actual performance matter equally. Transitions should be fast (100-200ms). Keyboard shortcuts for power users. No unnecessary loading states or animations.
 4. **Consistency compounds** — Use the existing design token system (`theme.css`, the `hazel` recipes and tokens). Reuse the vocabulary's primitives (`packages/ui`). Match spacing, radius, and color scales across features.
-5. **Accessible by default** — Follow React Aria patterns. Respect `prefers-reduced-motion`. Ensure keyboard navigability. WCAG AA contrast minimums. Touch targets at 44x44px minimum.
+5. **Accessible by default** — The `hazel` primitives carry the ARIA roles and keyboard behaviour (conformance fixtures check them). Respect `prefers-reduced-motion`. Ensure keyboard navigability. WCAG AA contrast minimums. Touch targets at 44x44px minimum.

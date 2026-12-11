@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The chat migration wizard's data: pick Slack or Discord, connect it, pick the server, pick channels and
  * history, and go.

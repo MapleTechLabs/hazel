@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The "create your workspace" form: a name and the URL it lives at, which follows the name until it
  * is edited by hand. Creating it makes the user its owner. The form says what it made (`Created`)

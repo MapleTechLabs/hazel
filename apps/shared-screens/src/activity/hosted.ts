@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** Activity's wiring, for every host: a notification opens its channel through `Navigator`. */
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { Effect, Layer } from "effect"

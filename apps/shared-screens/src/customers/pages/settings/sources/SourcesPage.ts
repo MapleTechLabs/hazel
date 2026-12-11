@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/customers/settings/sources` (today's `web/.../settings/sources/overview-view.ts`):
  * identity coverage, the connected sources with their sync state, and the rest to connect. Connect

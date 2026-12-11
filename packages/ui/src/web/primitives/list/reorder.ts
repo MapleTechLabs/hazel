@@ -1,4 +1,4 @@
-// Owned by lane A4. Drag and keyboard reorder for `list.reorderable` and `section.reorderable`:
+// Drag and keyboard reorder for `list.reorderable` and `section.reorderable`:
 // the rows stay where the renderer put them; a drop raises `move {id, before}` and the view reorders.
 import { rowId } from "./runtime.ts"
 

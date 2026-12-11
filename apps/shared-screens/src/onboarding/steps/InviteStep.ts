@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The invite step: up to ten addresses,
  * invited to the workspace as members. It is optional: with no address Continue reads "Skip for

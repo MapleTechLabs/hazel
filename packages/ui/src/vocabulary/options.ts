@@ -1,7 +1,7 @@
 /**
- * The closed option sets a view chooses from (`docs/hazel-ui.md`, "Design language"; contract C1).
- * Style sets come from the style layer's lists (`src/style/schema.ts`), which the recipes key on.
- * Changes are design decisions the user reviews (`packages/ui/CONTRACTS.md`).
+ * The closed option sets a view chooses from (`docs/hazel-ui.md`, "Design language"). Style sets come
+ * from the style layer's lists (`src/style/schema.ts`), which the recipes key on. Changes are design
+ * decisions the user reviews (`packages/ui/CONTRACTS.md`).
  */
 import { Schema } from "effect"
 import * as Sets from "../style/schema.ts"
@@ -126,7 +126,7 @@ export type ListDividerKind = typeof ListDividerKind.Type
 export const ListAnchor = Schema.Literals(Sets.listAnchors)
 export type ListAnchor = typeof ListAnchor.Type
 
-// Phase 4 (`docs/hazel-ui-phase4.md`): the web pages' sets.
+// The web pages' sets (`docs/hazel-ui-phase4.md`).
 
 export const GridColumns = Schema.Literals(Sets.gridColumns)
 export type GridColumns = typeof GridColumns.Type
@@ -251,9 +251,8 @@ export const DialogIconTone = Schema.Literals(Sets.dialogIconTones)
 export type DialogIconTone = typeof DialogIconTone.Type
 
 /**
- * Icon names both hosts draw, each the web's own icon (`web/src/icons`, `iconSources`). C1 added
- * what the phase 1 screens draw; phase 4 adds every other web icon, so the web pages need no icon of
- * their own. The iOS asset catalog exports the same list (lane S1 re-runs `export-icons.ts`).
+ * Icon names both hosts draw, each the web's own icon (`iconSources`). Every web icon is here, so the
+ * web pages need no icon of their own. The iOS asset catalog exports the same list (`export-icons.ts`).
  */
 export const iconNames = [
 	"apps",
@@ -371,7 +370,7 @@ export const iconNames = [
 export const IconName = Schema.Literals(iconNames)
 export type IconName = typeof IconName.Type
 
-/** Each name's web icon export (`apps/web/src/icons`). */
+/** Each name's web icon export. */
 export const iconSources = {
 	apps: "IconGridCirclePlus",
 	"arrow-left": "IconArrowLeft",
@@ -502,14 +501,14 @@ export const MessageAction = Schema.Literals([
 	"issue",
 	"selectText",
 	"delete",
-	// Phase 4 (`p4-message-menu-extras`): the web's right-click menu over an image, and the id.
+	// The web's right-click menu over an image, and the id.
 	"copyImage",
 	"copyImageUrl",
 	"copyId",
 ])
 export type MessageAction = typeof MessageAction.Type
 
-/** Colour token names an extension may take (G1 stand-in; lane D replaces it with `tokens.ts` names). */
+/** Colour token names an extension may take (a stand-in for `tokens.ts` names). */
 export const TokenColor = Schema.Literals(["brand.500", "brand.300", "accent.400", "neutral.200"])
 export type TokenColor = typeof TokenColor.Type
 

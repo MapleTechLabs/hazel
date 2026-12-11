@@ -1,7 +1,7 @@
 /**
- * The settings uploads (organization logo here; avatars, bot avatars and custom emoji for PS7 and
- * PS2): what a file may be, the copy for each failure, and `ImageUploads`, the host that picks a
- * file and stores it. The bytes never reach the page: the host holds the file it picked.
+ * The settings uploads (organization logo here; avatars, bot avatars and custom emoji elsewhere): what a
+ * file may be, the copy for each failure, and `ImageUploads`, the host that picks a file and stores it.
+ * The bytes never reach the page: the host holds the file it picked.
  */
 import { BotId, OrganizationId } from "@hazel/schema"
 import { Context, type Effect, Match, Schema } from "effect"

@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The Needs-attention queue (today's `web/src/customers/ui/queue-row.ts`) on W8's `table`:
- * rank, account, signal and its reason, evidence, severity, age, assignee. Hovering, focusing or the
- * j/k row shows the inline actions; `current` is the keyboard row.
+ * The Needs-attention queue on `table`: rank, account, signal and its reason, evidence, severity, age,
+ * assignee. Hovering, focusing or the j/k row shows the inline actions; `current` is the keyboard row.
  */
 import type { SignalKind, SignalSeverity } from "@hazel/domain/customers"
 import type { Content, Hazel, IconName } from "@hazel/ui/vocabulary/index"
@@ -44,7 +41,7 @@ export const planLine = (account: QueueAccount, environmentCount = 0): string =>
 		.filter((part) => part !== null)
 		.join(" · ")
 
-/** The queue: W8's table over `queueRow`s; `sort` marks a sortable header, `onSort` reports a press. */
+/** The queue: a table over `queueRow`s; `sort` marks a sortable header, `onSort` reports a press. */
 export const queueTable = <Msg>(
 	h: Hazel.H<Msg>,
 	options: Readonly<{

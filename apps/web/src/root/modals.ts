@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The app's one modal system: the root keeps the open modal in its Model and draws it over the
  * frame. Pages (`OpenModal`) and the root's keys and menus reach it.
@@ -79,7 +77,7 @@ const SetStatusModal = Component.lazy("SetStatusModal", () =>
 	),
 )
 
-// Needs attention's dialogs (PK2).
+// Needs attention's dialogs.
 const MarkSignalDoneModal = Component.lazy("MarkSignalDoneModal", () =>
 	import("@hazel/shared-screens/customers/queue/MarkSignalDoneModal").then((module) =>
 		module.MarkSignalDoneModal.pipe(Component.provide(dataLayer)),

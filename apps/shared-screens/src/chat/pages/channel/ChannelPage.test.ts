@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The channel page (today's `page/chat/channel` stories and scenes): clearing the channel's
  * notifications once per visit and again while it is read, the shortcuts and typing going to the

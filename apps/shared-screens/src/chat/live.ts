@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The message list's data over `@hazel/client-data` (the queries of today's channel page,
- * `web/src/page/chat/{data,lookup-data}.ts`) and its Commands. One messages query per
- * channel follows a window (`MessageWindows`), so paging moves rows instead of rebuilding it.
+ * The message list's data over `@hazel/client-data` and its Commands. One messages query per channel
+ * follows a window (`MessageWindows`), so paging moves rows instead of rebuilding it.
  */
 import { Command, Renderer } from "@effect/ui"
 import { ClientData, HazelRpc, type LiveQueryWindow, liveQueryChangeSetStream } from "@hazel/client-data"

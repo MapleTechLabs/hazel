@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The GIF picker's data (`SearchGifs`, `GifCategories`) from KLIPY through Hazel's API, for every
  * host: the web and the native app provide the same layer on their own `HazelApiClient`.

@@ -1,8 +1,5 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * What a page asks the app for, one Command each (today's `PageOutMessage`,
- * `web/src/page/out-message.ts`). Each is silent to the page: the host decides what it
+ * What a page asks the app for, one Command each. Each is silent to the page: the host decides what it
  * means, through the `send` it gives `appRequestsLayer`.
  */
 import { Command, Component, UiSchema } from "@effect/ui"

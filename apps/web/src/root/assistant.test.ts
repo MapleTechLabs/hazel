@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import { describe, expect, test } from "vitest"
 import { callOf, namesOf, shellSignedIn } from "../test/root-fixtures"
 import { initialStored } from "./assistant"

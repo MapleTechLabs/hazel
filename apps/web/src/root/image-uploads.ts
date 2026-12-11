@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The browser's `ImageUploads` for the settings pages: the file input picks, the page keeps only a
  * handle, and the upload is today's presign and PUT (`data/upload.ts`). The avatar cropper

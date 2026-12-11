@@ -1,7 +1,6 @@
 /**
- * A saved view's look in the sidebar and its tab (today's `web/src/customers/ui/view-look.ts`):
- * its icon, or a dot, tinted by its colour. The built-ins and the two fixed views ship one; a view
- * that sets neither shows a muted dot.
+ * A saved view's look in the sidebar and its tab: its icon, or a dot, tinted by its colour. The built-ins
+ * and the two fixed views ship one; a view that sets neither shows a muted dot.
  */
 import type * as Customers from "@hazel/domain/customers"
 import type { Hazel } from "@hazel/ui/vocabulary/index"

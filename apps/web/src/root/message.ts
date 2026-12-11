@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import { UiSchema } from "@effect/ui"
 import { AppRequest } from "@hazel/shared-screens/app/requests"
 import { PresenceStatus } from "@hazel/shared-screens/palette/CommandPalette"

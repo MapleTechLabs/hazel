@@ -3,8 +3,6 @@
  * real morph, gestures and layer stack, with plates on the page (the pictures a screen shows) and the
  * viewer opening over them. Runs in Vitest's browser mode only; `vitest run` under Node skips it.
  */
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import { Renderer, UiSchema } from "@effect/ui"
 import { Effect, Fiber, Schema } from "effect"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * A page that belongs to another platform (the desktop app's settings and sign-in handoff), drawn
  * where a link to it lands on this one: what it is and where to find it.

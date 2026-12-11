@@ -28,5 +28,3 @@ bun scripts/fixture-backend.ts 4337 --voice  # real calls on LiveKit, with LIVEK
 bun run test:hazelui S1                      # HazelUI's snapshot lanes (S0 to S5)
 BUILD=<n> bash scripts/release.sh            # TestFlight (HazelChat, `hazel.app`); BUILD above the latest
 ```
-
-`EffectUiSpike/` is the Effect UI gallery app the renderers were built against (`build-effect-ui.sh`).

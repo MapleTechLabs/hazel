@@ -1,10 +1,8 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The support issue of an open thread (`docs/customers/issues.md`, today's `page/chat/issue-control.ts`):
- * in a channel linked to a customer, a top-level message and its thread are an issue. The thread
- * panel shows its status and assignee as two quiet chips with menus, its SLA chip, and "Open in
- * inbox"; a thread with no issue yet (or one filed as not support) offers "Create issue".
+ * The support issue of an open thread (`docs/customers/issues.md`): in a channel linked to a customer, a
+ * top-level message and its thread are an issue. The thread panel shows its status and assignee as two
+ * quiet chips with menus, its SLA chip, and "Open in inbox"; a thread with no issue yet (or one filed as
+ * not support) offers "Create issue".
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"

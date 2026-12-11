@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * A route that only sends the visitor on (channel settings to their Overview tab, `/` and the
  * sign-in pages on a signed-in phone): `href` takes its place, so back skips it. Draws nothing.

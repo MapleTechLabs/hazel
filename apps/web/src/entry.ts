@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import "@fontsource/inter/400.css"
 import "@fontsource/inter/400-italic.css"
 import "@fontsource/inter/500.css"

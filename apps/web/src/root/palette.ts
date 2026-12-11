@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The command palette as one of the shell's children (`shared-screens/src/palette`): the app's pages
  * it jumps to, where its recents live on the web, and its Layers. The shell opens it (keys, the tab

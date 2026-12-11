@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The auth frame's brand panel (lane PA1, `p4-auth-brand-panel`): the season's pixel picture for the
- * local time of day, the logo linking home, and an optional tagline card. Drawn in `screen`'s `aside`
- * (`centered`); web only, so iOS draws the fallback (nothing, the panel is decoration).
+ * The auth frame's brand panel : the season's pixel picture for the local time of day, the logo linking
+ * home, and an optional tagline card. Drawn in `screen`'s `aside` (`centered`); web only, so iOS draws
+ * the fallback (nothing, the panel is decoration).
  */
 import { Schema } from "effect"
 import { extension } from "../vocabulary/Hazel.ts"

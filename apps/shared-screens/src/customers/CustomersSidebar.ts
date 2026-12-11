@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The Customers area's sidebar beside the nav rail (once `web/src/shell/customers-sidebar.ts`):
  * Overview, Needs attention with the open signals on my accounts, the Support inbox with the issues

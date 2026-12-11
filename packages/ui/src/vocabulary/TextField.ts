@@ -1,6 +1,6 @@
 /**
- * `hz:textField` (G5): a controlled single-line field. The Model holds a `State` (`{text, rev, edit}`);
- * the field owns the text while editing and applies `value` by the revision rule in `native/revisions.ts`.
+ * `hz:textField`: a controlled single-line field. The Model holds a `State` (`{text, rev, edit}`); the
+ * field owns the text while editing and applies `value` by the revision rule in `native/revisions.ts`.
  * The builder is `h.textField` (`spec.ts`); `textArea`, `searchField` and `composer` share this State.
  */
 import { Schema } from "effect"

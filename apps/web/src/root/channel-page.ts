@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The channel page (`@hazel/shared-screens/chat/pages/channel/ChannelPage`) with the browser's
  * Layers: the app's data, the shortcuts and typing (`channel-page-host.ts`), the composer's files,

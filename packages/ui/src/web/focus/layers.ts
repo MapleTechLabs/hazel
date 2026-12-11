@@ -1,5 +1,5 @@
 /**
- * The web's overlay stack (lane A3): every open `hazel` overlay is a layer, topmost last. The top layer
+ * The web's overlay stack: every open `hazel` overlay is a layer, topmost last. The top layer
  * takes Escape, an outside press and (when modal) traps Tab; closing it returns focus to where it came
  * from. Overlays that are not hazel layers (`data-overlay-root`, native dialogs) form a separate stack:
  * a key or press inside one that does not hold the hazel layer belongs to it, so the two never dismiss

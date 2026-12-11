@@ -1,5 +1,5 @@
 /**
- * The drag a phone sheet answers (lane A3): a vertical pull on its handle (the header) follows the
+ * The drag a phone sheet answers: a vertical pull on its handle (the header) follows the
  * finger as `--hz-sheet-drag` on the panel, and the release reports how far and how fast it went, so
  * the sheet settles, changes detent or asks to close. No `primitive` export, so the registry skips it.
  */

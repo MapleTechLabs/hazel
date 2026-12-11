@@ -5,7 +5,6 @@
  * row in a card grid), Home and End jump. With one choice an arrow also selects, as native radios
  * do; with several, Space and Enter toggle. Controlled: every choice raises `change {selected}`.
  */
-// Owned by lane A2.
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"
 import { ensureChoiceStyles } from "./choice-styles.ts"

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The web's `AuthFlows` (`shared-screens/src/auth/services/AuthFlows.ts`): the auth pages' flows on the
  * auth client, the passkey prompt, the desktop runtime and the native server switch. Provided with

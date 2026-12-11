@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The customer page's header (today's `page/customers/detail/view.ts` `topBar`, `header`, `tabsRow`):
- * the crumbs with prev and next, the logo, name, environment and meta line, the owner menu, Add
- * note and More, the company's key facts, and the tabs.
+ * The customer page's header: the crumbs with prev and next, the logo, name, environment and meta line,
+ * the owner menu, Add note and More, the company's key facts, and the tabs.
  */
 import * as Customers from "@hazel/domain/customers"
 import type { Hazel } from "@hazel/ui/vocabulary/index"

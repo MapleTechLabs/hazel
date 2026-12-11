@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The web app's root: an Effect UI component that owns the boot, the session and its gate, the
  * organization, the route (today's URLs and redirects), the theme, the keys, the notification

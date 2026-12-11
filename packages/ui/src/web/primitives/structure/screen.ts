@@ -1,7 +1,7 @@
-// Owned by lane A4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:screen`: a title bar over its content,
-// with a back button (`back`) and a `toolbar` slot drawn at the bar's end. Phase 4: breadcrumbs
-// (`crumb {index}`), a subtitle, `meta` badges after the title, and `centered` with its `aside`.
-// Phase 5 (`p5-adaptive`, `p5-large-title`): `compactBack` draws the back button only on a phone;
+// `hz:screen`: a title bar over its content, with a back button (`back`) and a `toolbar` slot drawn at the
+// bar's end. Also breadcrumbs (`crumb {index}`), a subtitle, `meta` badges after the title, and
+// `centered` with its `aside`.
+// `compactBack` draws the back button only on a phone;
 // there `inlineCrumbs` and `titleIcon` drop, and `largeTitle` shows the title large over the content.
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"

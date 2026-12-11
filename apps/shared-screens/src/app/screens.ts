@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The app's routes, one table for every host: each route's page (`./pages`), its instance key and
  * props, and on the phone its tab and the bar of a page with no screen of its own. The web's frame

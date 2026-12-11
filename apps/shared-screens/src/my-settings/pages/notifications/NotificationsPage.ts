@@ -1,10 +1,8 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/my-settings/notifications` (today's `page/my-settings/notifications`): sounds (the
- * app's, changed through `SetSoundSettings`), do not disturb and quiet hours (the user's row),
- * "This organization" and the channels or sections with a setting of their own. A settings write
- * runs one at a time; a change made meanwhile is queued as the latest snapshot.
+ * `/$orgSlug/my-settings/notifications`: sounds (the app's, changed through `SetSoundSettings`), do not
+ * disturb and quiet hours (the user's row), "This organization" and the channels or sections with a
+ * setting of their own. A settings write runs one at a time; a change made meanwhile is queued as the
+ * latest snapshot.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

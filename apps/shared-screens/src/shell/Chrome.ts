@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The sidebar chrome every section shares: the org switcher at the top and the account card at the
  * bottom (`sidebar/user-menu.tsx`, the `channels-sidebar.tsx` header). Each choice goes to the app

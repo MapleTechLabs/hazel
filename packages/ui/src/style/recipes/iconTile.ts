@@ -5,7 +5,7 @@ import type { IconTileSize, IconTileTone } from "../schema.ts"
  * `hz:iconTile` (`ui/icon-tile.ts`, size `md`): a glyph on a tinted square, `size-10 rounded-lg border`,
  * the glyph `size-5`. Tones are the kit's intents (`accent` is its `primary`); the glyph's ink is each
  * tone's readable `*-fg` role, not its fill (`primary` and `danger` are under 4:1 on the tint in dark).
- * Phase 4: `mark` and the smaller sizes are customers' `sourceMark` (`rounded-lg bg-secondary`, `xsmall`
+ * `mark` and the smaller sizes are customers' `sourceMark` (`rounded-lg bg-secondary`, `xsmall`
  * `rounded-md`), whose `image` (`rounded-sm object-contain`) takes the glyph's place at 24, 20 and 16pt.
  * `fill` is a grid cell's square (a custom emoji, or the grid's add tile), pressable with `press`.
  */

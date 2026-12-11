@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/customers/$accountId?tab=`: one customer (today's `page/customers/detail`): the crumbs
- * and prev and next, the header with its menus, the tabs and the details panel, and the dialogs the
- * More menu opens, and the selected tab (`detail/*Tab.ts`).
+ * `/$orgSlug/customers/$accountId?tab=`: one customer: the crumbs and prev and next, the header with its
+ * menus, the tabs and the details panel, and the dialogs the More menu opens, and the selected tab
+ * (`detail/*Tab.ts`).
  */
 import { customerContext, PageContext } from "../../app/page-context"
 import { Component, Subscription } from "@effect/ui"
@@ -210,7 +208,7 @@ export const CustomerDetailPageNoDeps = CustomerDetailDef.make({
 						}),
 					),
 		// HAZEL-GAP(pk5-focus-composer): today's Add note also focuses the notes tab's composer,
-		// which is the host's until PK6b.
+		// which is the host's for now.
 		PressedAddNote: ($) =>
 			$.run(
 				Navigate.make({

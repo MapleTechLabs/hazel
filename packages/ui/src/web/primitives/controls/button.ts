@@ -11,7 +11,6 @@
  * `p5-adaptive`: `regularOnly` hides it on a phone (the recipe's); `compactIconOnly` draws only its
  * icon there, square, the label kept out of sight as its name (`styles.ts`).
  */
-// Owned by lane A2.
 import { svg } from "../../icons.ts"
 import { ariaKeys } from "../aria-keys.ts"
 import { definePrimitive, flag, option, part } from "../define.ts"

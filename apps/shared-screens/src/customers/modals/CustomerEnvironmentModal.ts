@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * "Name environment…" from the customer page's More menu (today's `environmentDialog`): what the
  * team calls this account (`US`, `EU`); empty clears it. The toast is the Command's, so a failure

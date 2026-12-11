@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import { Scene } from "@effect/ui/testing"
 import { describe, test } from "vitest"
 import { ada, byProp, signedIn, theme } from "../onboarding/testing/locators"

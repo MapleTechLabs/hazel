@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import { Scene } from "@effect/ui/testing"
 import { describe, expect, test } from "vitest"
 import { CreateSection, CreateSectionMessage, CreateSectionModalNoDeps } from "./CreateSectionModal"

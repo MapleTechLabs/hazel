@@ -1,6 +1,6 @@
 /**
- * The composer editor's keys and typed text (W12b), ported from `apps/web/src/editor/behavior.ts`
- * in the same order: block autoformat, trigger opening, formatting shortcuts, Enter and Shift+Enter.
+ * The composer editor's keys and typed text, ported from `apps/web/src/editor/behavior.ts` in the same
+ * order: block autoformat, trigger opening, formatting shortcuts, Enter and Shift+Enter.
  */
 import { joinBackward, joinForward } from "prosemirror-commands"
 import { redo, undo } from "prosemirror-history"

@@ -1,5 +1,5 @@
 /**
- * The `GifPicker` extension on the web (`emoji-gif-picker`, lane A3, G3): drawn into the `hz:ext`
+ * The `GifPicker` extension on the web (`emoji-gif-picker`): drawn into the `hz:ext`
  * placeholder, a non-modal panel like today's (`gif-picker/view.ts`): the search field, category
  * chips while nothing is typed, two columns of stills that animate under the pointer or focus, a
  * pager at the end and the KLIPY attribution. The screen owns the search: typing raises `query`

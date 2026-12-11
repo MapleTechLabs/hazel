@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$org/customers/support` (today's `web/src/page/customers/support`, now deleted): first
- * response, resolution and SLA breaches for the issues opened in a range, by day, by account and by
- * policy (`docs/customers/sla.md` §4).
+ * `/$org/customers/support`: first response, resolution and SLA breaches for the issues opened in a
+ * range, by day, by account and by policy (`docs/customers/sla.md` §4).
  */
 import { Component, UiSchema } from "@effect/ui"
 import * as Customers from "@hazel/domain/customers"

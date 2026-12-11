@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * A channel's menu on a phone (Slack's): the bar's bubble opens a card under it, not a page. The
  * card names the channel and its members, offers Mute and Search, the conversation's tabs

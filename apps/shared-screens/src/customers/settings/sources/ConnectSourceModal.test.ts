@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import { Locator, Scene } from "@effect/ui/testing"
 import { DEFAULT_CONNECTION_CONFIG } from "@hazel/customer-integrations"
 import { CustomerConnectionId, OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"

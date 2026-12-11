@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What the call's surfaces draw alike (the sidebar's panel, a phone's bar, the call view): the
  * status and its signal glyph, the call's buttons, and the connection's numbers.
