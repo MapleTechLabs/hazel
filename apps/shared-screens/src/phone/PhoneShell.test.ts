@@ -1,3 +1,4 @@
+import { Option } from "effect"
 import { describe, expect, it } from "vitest"
 import type { Session } from "../app/session"
 import { ChannelId, type OrganizationId, UserId } from "@hazel/schema"
@@ -153,6 +154,15 @@ describe("PhoneShell navigation", () => {
 		expect(signingUp.stacks.home).toEqual(["/sign-up"])
 		// Sign-up's "Sign in" goes back to the gate's page under it.
 		expect(open(signingUp, "/sign-in?redirect_url=%2F").stacks.home).toEqual([])
+		// An invitation's "Sign in": the gate's sign-in comes back to the invitation.
+		const invited = open(open(signedOut, "/invite/abc"), "/sign-in?redirect_url=%2Finvite%2Fabc")
+		expect(invited.stacks.home).toEqual([])
+		const gate = gateRouteOf(invited.session, invited.returnTo)
+		expect(gate !== null && gate._tag === "SignIn" ? Option.getOrNull(gate.redirectUrl) : null).toBe(
+			"/invite/abc",
+		)
+		// A plain sign-in keeps it.
+		expect(open(invited, "/sign-in").returnTo).toBe("/invite/abc")
 		const newAccount: Session = {
 			...sessionOf("hazel"),
 			user: { ...me, isOnboarded: false },

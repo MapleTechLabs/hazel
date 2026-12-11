@@ -83,6 +83,11 @@ export const PhoneShellModel = Schema.Struct({
 	/** A link into another organization, opened once the session has moved there. */
 	pendingHref: Schema.NullOr(Schema.String),
 	/**
+	 * Where the gate's sign-in comes back to: a page that asked to sign in first (an invitation's
+	 * "Sign in", `/sign-in?redirect_url=…`); null for the app's home.
+	 */
+	returnTo: Schema.NullOr(Schema.String),
+	/**
 	 * The organization the stacks belong to. A session that loses its membership for a moment (the
 	 * query reloading) and gets it back keeps them; only another organization starts them over.
 	 */
@@ -146,6 +151,7 @@ export const initialModel = (nowMs: number): PhoneShellModel => ({
 	nextToastId: 1,
 	media: null,
 	pendingHref: null,
+	returnTo: null,
 	organizationId: null,
 	theme: null,
 	soundSettings: null,
@@ -223,8 +229,15 @@ export const open = (model: PhoneShellModel, href: string): PhoneShellModel => {
 	if (route._tag === "NotFound") return model
 	// The gate's own page (onboarding's next step, sign-in again) is the tab's root: shown, it keeps
 	// its own state, as a tab root does; from a screen pushed over it (sign-up's "Sign in"), it is back.
-	if (gateRouteOf(model.session)?._tag === route._tag)
-		return model.stacks[model.tab].length === 0 ? model : pop(model, model.stacks[model.tab].length)
+	if (gateRouteOf(model.session)?._tag === route._tag) {
+		// Sign-in asked with a page to come back to: the gate's sign-in comes back there.
+		const returnTo =
+			route._tag === "SignIn"
+				? Option.getOrElse(route.redirectUrl, () => model.returnTo)
+				: model.returnTo
+		const back = returnTo === model.returnTo ? model : { ...model, returnTo }
+		return back.stacks[back.tab].length === 0 ? back : pop(back, back.stacks[back.tab].length)
+	}
 	// `/` (a "Go to Hazel" link, a bare deep link) is the workspace's home: the Home tab at its root,
 	// as the web's root redirect sends a phone to its chat list.
 	if (route._tag === "Root")
@@ -245,10 +258,13 @@ export const open = (model: PhoneShellModel, href: string): PhoneShellModel => {
 	}
 }
 
-/** The route the gate stands the shell on while the session has no workspace (`app/gate`). */
-export const gateRouteOf = (session: Session | null): AppRoute | null => {
+/**
+ * The route the gate stands the shell on while the session has no workspace (`app/gate`); its
+ * sign-in comes back to `returnTo`.
+ */
+export const gateRouteOf = (session: Session | null, returnTo: string | null = null): AppRoute | null => {
 	if (session === null) return null
-	const gate = gateOf(session, null)
+	const gate = gateOf(session, returnTo)
 	return Gate.$is("SignIn")(gate) || Gate.$is("NoWorkspace")(gate) ? gate.route : null
 }
 
@@ -600,7 +616,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 		// here any more, or an organization with no slug yet, whose routes need one), onboarding or
 		// the user's organizations, under what was opened from them (creating a workspace, its slug
 		// setup, an invitation, signing up); a workspace's own screens wait for it.
-		const gateRoute = gateRouteOf(session)
+		const gateRoute = gateRouteOf(session, model.returnTo)
 		if (gateRoute !== null || session.organization === null || session.orgSlug === null) {
 			const root = gateRoute ?? AppRoute.SelectOrganization()
 			const page = callOf(root)
