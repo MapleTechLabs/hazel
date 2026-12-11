@@ -1,0 +1,17 @@
+{
+	"aps": {
+		"alert": {
+			"title": "Maya",
+			"body": "Calling you"
+		},
+		"sound": "ring.caf",
+		"interruption-level": "time-sensitive",
+		"thread-id": "0d4c3a1e-6b6f-4f7a-9d2c-6a3f7c1b2e40",
+		"category": "CALL"
+	},
+	"hazel": {
+		"path": "/5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d/chat/0d4c3a1e-6b6f-4f7a-9d2c-6a3f7c1b2e40",
+		"channelId": "0d4c3a1e-6b6f-4f7a-9d2c-6a3f7c1b2e40",
+		"kind": "call"
+	}
+}

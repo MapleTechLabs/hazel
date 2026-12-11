@@ -3,6 +3,9 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"contracts:generate": "bun scripts/swift-contracts.ts",
+		"contracts:check": "bun scripts/swift-contracts.ts --check",
+		"test:contracts": "swift test --package-path Contracts",
 		"fixture-backend": "bun scripts/fixture-backend.ts",
 		"ios": "bash scripts/build-hazel.sh",
 		"serve-fixture-html": "bun scripts/serve-fixture-html.ts",

@@ -1,0 +1,26 @@
+{
+	"aps": {
+		"alert": {
+			"title": "Maya",
+			"body": "Lunch?"
+		},
+		"sound": "default",
+		"badge": 3,
+		"thread-id": "0d4c3a1e-6b6f-4f7a-9d2c-6a3f7c1b2e40",
+		"mutable-content": 1,
+		"category": "MESSAGE"
+	},
+	"hazel": {
+		"path": "/5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d/chat/0d4c3a1e-6b6f-4f7a-9d2c-6a3f7c1b2e40",
+		"channelId": "0d4c3a1e-6b6f-4f7a-9d2c-6a3f7c1b2e40",
+		"notificationId": "9c8b7a6f-5e4d-4c3b-a29f-8e7d6c5b4a39",
+		"messageId": "3f2e1d0c-9b8a-4776-8554-433221100fed",
+		"organizationId": "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d",
+		"sender": {
+			"id": "7b1e2f3a-4c5d-4e6f-8a9b-0c1d2e3f4a5b",
+			"name": "Maya",
+			"avatarUrl": "https://cdn.hazel.sh/avatars/maya.webp"
+		},
+		"conversation": "#general"
+	}
+}
