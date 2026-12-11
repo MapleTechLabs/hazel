@@ -38,7 +38,6 @@ export {
 	APNS_CALL_CATEGORY,
 	APNS_MESSAGE_CATEGORY,
 	APNS_RING_SOUND,
-	type ApnsCategory,
 	type ApnsPayload,
 } from "@hazel/domain/push"
 import type { ApnsPayload } from "@hazel/domain/push"
