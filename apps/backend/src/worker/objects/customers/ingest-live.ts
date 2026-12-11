@@ -120,20 +120,21 @@ export const ignoreRuleMatches = (
 /** Shared with the web app, which cleans a domain the same way before the store answers. */
 export { normalizeDomain }
 
+const parseUrl = Option.liftThrowable((value: string) => new URL(value))
+
 /** A provider's link as given when it is `https:` on one of its hosts, else null (`undefined` stays). */
 const providerLink = (provider: CustomerProvider, url: string | null | undefined) => {
 	if (url == null) return url
-	try {
-		const { protocol, hostname } = new URL(url)
-		return protocol === "https:" &&
+	return Option.match(parseUrl(url), {
+		onNone: () => null,
+		onSome: ({ protocol, hostname }) =>
+			protocol === "https:" &&
 			(integrationOf(provider)?.ingest.linkHosts ?? []).some(
 				(host) => hostname === host || hostname.endsWith(`.${host}`),
 			)
-			? url
-			: null
-	} catch {
-		return null
-	}
+				? url
+				: null,
+	})
 }
 
 const emailDomain = (email: string | null | undefined) =>
@@ -426,7 +427,7 @@ const make = Effect.gen(function* () {
 			readonly provider: CustomerProvider
 			readonly externalId: string
 			readonly entityType: "account" | "contact"
-			readonly entityId: string
+			readonly entityId: CustomerAccountId | CustomerContactId
 			readonly accountId: CustomerAccountId
 			readonly matchMethod: schema.CustomerExternalRef["matchMethod"]
 			readonly externalUrl?: string | null | undefined

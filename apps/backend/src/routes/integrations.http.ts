@@ -216,26 +216,23 @@ const OAUTH_SESSION_COOKIE_PREFIX = "oauth_session_"
  */
 const OAUTH_SESSION_COOKIE_MAX_AGE = 15 * 60
 
+const decodeUriComponent = Option.liftThrowable(decodeURIComponent)
+
 const getOAuthStateCandidates = (rawState: string): ReadonlyArray<string> => {
 	const candidates: Array<string> = [rawState]
 	let current = rawState
 	for (let i = 0; i < 2; i++) {
-		try {
-			const decoded = decodeURIComponent(current)
-			if (decoded === current) {
-				break
-			}
-			candidates.push(decoded)
-			current = decoded
-		} catch {
+		const decoded = decodeUriComponent(current)
+		if (Option.isNone(decoded) || decoded.value === current) {
 			break
 		}
+		candidates.push(decoded.value)
+		current = decoded.value
 	}
 	return candidates
 }
 
 const decodeOAuthState = Schema.decodeUnknownOption(Schema.fromJsonString(OAuthState))
-const decodeUriComponent = Option.liftThrowable(decodeURIComponent)
 
 /**
  * Parse OAuth state from callback query param.

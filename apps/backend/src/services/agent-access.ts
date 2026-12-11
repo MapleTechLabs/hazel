@@ -73,39 +73,35 @@ const isLoopback = (url: URL) =>
 
 const FORBIDDEN_SCHEMES = new Set(["javascript:", "data:", "file:", "blob:", "vbscript:"])
 
+const parseUrl = Option.liftThrowable((value: string) => new URL(value))
+
 /**
  * A redirect URI a client may register: https, http on loopback (CLI clients), or a native app's
  * private-use scheme (`cursor://…`), never a script scheme, never a fragment.
  */
-export const isAllowedRedirectUri = (uri: string) => {
-	try {
-		const url = new URL(uri)
-		if (url.hash !== "") return false
-		if (url.protocol === "https:") return true
-		if (url.protocol === "http:") return isLoopback(url)
-		return /^[a-z][a-z0-9+.-]*:$/.test(url.protocol) && !FORBIDDEN_SCHEMES.has(url.protocol)
-	} catch {
-		return false
-	}
-}
+export const isAllowedRedirectUri = (uri: string) =>
+	Option.match(parseUrl(uri), {
+		onNone: () => false,
+		onSome: (url) => {
+			if (url.hash !== "") return false
+			if (url.protocol === "https:") return true
+			if (url.protocol === "http:") return isLoopback(url)
+			return /^[a-z][a-z0-9+.-]*:$/.test(url.protocol) && !FORBIDDEN_SCHEMES.has(url.protocol)
+		},
+	})
 
 /** RFC 8252 §7.3: a loopback redirect matches whatever port the client opened. */
-export const redirectMatches = (registered: string, given: string) => {
-	if (registered === given) return true
-	try {
-		const a = new URL(registered)
-		const b = new URL(given)
-		return (
+export const redirectMatches = (registered: string, given: string) =>
+	registered === given ||
+	Option.match(Option.all([parseUrl(registered), parseUrl(given)]), {
+		onNone: () => false,
+		onSome: ([a, b]) =>
 			isLoopback(a) &&
 			isLoopback(b) &&
 			a.hostname === b.hostname &&
 			a.pathname === b.pathname &&
-			a.search === b.search
-		)
-	} catch {
-		return false
-	}
-}
+			a.search === b.search,
+	})
 
 export interface IssuedTokens {
 	readonly accessToken: string

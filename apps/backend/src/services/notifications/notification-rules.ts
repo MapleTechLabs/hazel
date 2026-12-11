@@ -25,6 +25,7 @@
  */
 import type { ChannelMember } from "@hazel/domain/models"
 import type { ChannelId, UserId } from "@hazel/schema"
+import { Option } from "effect"
 
 export type NotificationLevel = ChannelMember.NotificationLevel
 
@@ -146,11 +147,7 @@ export const minutesInZone = (nowMs: number, timezone: string): number | null =>
 							: minutes,
 				0,
 			)
-	try {
-		return format(timezone)
-	} catch {
-		return null
-	}
+	return Option.getOrNull(Option.liftThrowable(format)(timezone))
 }
 
 /**
