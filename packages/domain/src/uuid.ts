@@ -29,6 +29,13 @@ const stamp = (bytes: Uint8Array, version: number): Uint8Array => {
 	return bytes
 }
 
+/**
+ * A UUID from the first 16 bytes of a hash (SHA-256 for the server's derived ids), stamped with
+ * `version`: the same hash gives the same id.
+ */
+export const uuidFromHash = (hash: Uint8Array, version: number): string =>
+	format(stamp(hash.slice(0, 16), version))
+
 /** A v7 UUID: the current Unix time in milliseconds, then random bits. */
 export const uuidv7 = (nowMs: number = Date.now()): string => {
 	const bytes = crypto.getRandomValues(new Uint8Array(16))

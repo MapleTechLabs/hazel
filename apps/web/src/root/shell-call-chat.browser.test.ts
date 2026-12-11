@@ -6,6 +6,7 @@
  */
 import { derivedThreadChannelId } from "@hazel/domain/thread-id"
 import { MessageId } from "@hazel/schema"
+import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import {
 	channelMemberRows,
@@ -129,7 +130,7 @@ describe.runIf(inBrowser)("the call's chat in the real shell", () => {
 			| "dark"
 			| "phone"
 			| "empty"
-		const THREAD_ID = await derivedThreadChannelId(MessageId.make(CARD_ID))
+		const THREAD_ID = await Effect.runPromise(derivedThreadChannelId(MessageId.make(CARD_ID)))
 		await start(`/hazel/chat/${generalChannelId}`, {
 			phone: shots === "phone",
 			dark: shots === "dark",

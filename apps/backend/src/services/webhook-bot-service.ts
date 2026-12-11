@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto"
-import { OrganizationMemberRepo } from "@hazel/backend-core"
+import { Crypto, OrganizationMemberRepo } from "@hazel/backend-core"
 import { Database, SQLite, schema } from "@hazel/db"
 import { Integrations } from "@hazel/domain"
 import { type ChannelWebhookId, type OrganizationId, UserId } from "@hazel/schema"
@@ -15,12 +14,11 @@ import {
 import { Directory } from "./directory"
 
 /** A stable user id for a global bot, so two orgs creating it at once agree on one row. */
-const stableUserId = (externalId: string) => {
-	const h = createHash("sha256").update(externalId).digest("hex")
-	return UserId.make(
-		`${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`,
+const stableUserId = (externalId: string) =>
+	Effect.map(
+		Crypto.use((crypto) => crypto.stableUuidVariant8(externalId)),
+		(id) => UserId.make(id),
 	)
-}
 
 /**
  * Webhook Bot Service. Runs in the `OrgObject`.
@@ -149,7 +147,7 @@ export class WebhookBotService extends Context.Service<WebhookBotService>()("Web
 			const user = Option.isSome(known)
 				? toUserProjection(known.value)
 				: machineUser({
-						id: stableUserId(externalId),
+						id: yield* stableUserId(externalId),
 						externalId,
 						email: `${provider}-bot@webhooks.internal`,
 						name: config.name,

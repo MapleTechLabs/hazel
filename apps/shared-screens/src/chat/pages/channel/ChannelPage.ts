@@ -283,7 +283,7 @@ export class FindThreadId extends Command.Service<FindThreadId>()("hazel/chat/ch
 			Effect.service(ClientData),
 			(data) =>
 				({ messageId }) =>
-					Effect.promise(() => derivedThreadChannelId(messageId)).pipe(
+					derivedThreadChannelId(messageId).pipe(
 						Effect.map((threadChannelId) =>
 							M.FoundThreadId({
 								messageId,

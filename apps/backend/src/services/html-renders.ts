@@ -24,9 +24,9 @@ import {
 import type { MessageEmbed } from "@hazel/domain/models"
 import { HtmlRenderRejectedError } from "@hazel/domain/http"
 import { type ChannelId, HtmlRenderId, type UserId } from "@hazel/schema"
+import { Crypto } from "@hazel/backend-core"
 import type { R2Bucket } from "@cloudflare/workers-types"
-import { Clock, Config, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
-import { Base64Url } from "effect/encoding"
+import { Clock, Config, Context, Effect, Layer, Option, Schema } from "effect"
 
 /** How long a signed URL serves the page. */
 export const HTML_RENDER_URL_TTL_MS = 60 * 60 * 1000
@@ -56,17 +56,8 @@ export const htmlRenderKey = (location: HtmlRenderLocation) => `pages/${location
 
 const encoder = new TextEncoder()
 
-const fromBase64Url = (value: string): Uint8Array<ArrayBuffer> | undefined => {
-	try {
-		const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"))
-		return Uint8Array.from(binary, (char) => char.charCodeAt(0))
-	} catch {
-		return undefined
-	}
-}
-
 const signedContent = (location: HtmlRenderLocation, expiresAt: number) =>
-	encoder.encode(`${locationPath(location)}/${expiresAt}`)
+	`${locationPath(location)}/${expiresAt}`
 
 export class HtmlRenderStoreError extends Schema.TaggedError<
 	HtmlRenderStoreError,
@@ -124,21 +115,9 @@ export class HtmlRenders extends Context.Service<HtmlRenders>()("@hazel/backend/
 		const apiBaseUrl = (yield* Config.String("API_BASE_URL")).replace(/\/+$/, "")
 		const bucketSecret = yield* Config.Redacted("S3_SECRET_ACCESS_KEY")
 
-		// HMAC(bucket secret, label) as the HMAC key: the bucket secret itself never signs.
-		const signingKey = yield* Effect.promise(async () => {
-			const root = await crypto.subtle.importKey(
-				"raw",
-				encoder.encode(Redacted.value(bucketSecret)),
-				{ name: "HMAC", hash: "SHA-256" },
-				false,
-				["sign"],
-			)
-			const derived = await crypto.subtle.sign("HMAC", root, encoder.encode(KEY_LABEL))
-			return crypto.subtle.importKey("raw", derived, { name: "HMAC", hash: "SHA-256" }, false, [
-				"sign",
-				"verify",
-			])
-		})
+		const cryptography = yield* Crypto
+		// The bucket secret itself never signs.
+		const signingKey = yield* cryptography.derivedHmacKey(bucketSecret, KEY_LABEL)
 
 		/** Check, bootstrap and store a page; the reference goes in a message embed's `html`. */
 		const publish = Effect.fn("HtmlRenders.publish")(function* (input: {
@@ -180,10 +159,8 @@ export class HtmlRenders extends Context.Service<HtmlRenders>()("@hazel/backend/
 		/** A URL serving the page until `expiresAt` (epoch ms). */
 		const signedUrl = Effect.fn("HtmlRenders.signedUrl")(function* (location: HtmlRenderLocation) {
 			const expiresAt = (yield* Clock.currentTimeMillis) + HTML_RENDER_URL_TTL_MS
-			const signature = yield* Effect.promise(() =>
-				crypto.subtle.sign("HMAC", signingKey, signedContent(location, expiresAt)),
-			)
-			const url = `${apiBaseUrl}/html-renders/${locationPath(location)}?exp=${expiresAt}&sig=${Base64Url.encode(new Uint8Array(signature))}`
+			const signature = yield* cryptography.signUrl(signingKey, signedContent(location, expiresAt))
+			const url = `${apiBaseUrl}/html-renders/${locationPath(location)}?exp=${expiresAt}&sig=${signature}`
 			return { url, expiresAt }
 		})
 
@@ -193,13 +170,15 @@ export class HtmlRenders extends Context.Service<HtmlRenders>()("@hazel/backend/
 			expiresAt: number,
 			signature: string,
 		) {
-			if (!Number.isSafeInteger(expiresAt) || expiresAt < (yield* Clock.currentTimeMillis)) return false
-			const bytes = fromBase64Url(signature)
-			if (bytes === undefined) return false
-			// A signature WebCrypto cannot check is not ours.
-			return yield* Effect.tryPromise(() =>
-				crypto.subtle.verify("HMAC", signingKey, bytes, signedContent(location, expiresAt)),
-			).pipe(Effect.orElseSucceed(() => false))
+			return yield* cryptography.verifySignedUrl(
+				signingKey,
+				signedContent(location, expiresAt),
+				signature,
+				{
+					expiresAt,
+					now: yield* Clock.currentTimeMillis,
+				},
+			)
 		})
 
 		/** The page, claimed or (until its message's claim lands) still pending. */

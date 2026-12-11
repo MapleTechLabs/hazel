@@ -3,20 +3,16 @@
  * directory D1 database (where `bots` lives).
  */
 import type { D1Database } from "@cloudflare/workers-types"
+import { Crypto } from "@hazel/backend-core/crypto"
 import { BotRepo } from "@hazel/backend-core/repositories"
 import { Database } from "@hazel/db"
 import { Effect, Layer, Option } from "effect"
 import type { AuthResult } from "./relay.ts"
 
-export const hashBotToken = async (token: string): Promise<string> => {
-	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))
-	return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
-}
-
 /** Look a bot up by token in the directory database. */
 export const authenticateBotToken = (token: string, directory: D1Database): Effect.Effect<AuthResult> =>
 	Effect.gen(function* () {
-		const tokenHash = yield* Effect.promise(() => hashBotToken(token))
+		const tokenHash = yield* (yield* Crypto).sha256Hex(token)
 		const repo = yield* BotRepo
 		const bot = yield* repo.findByTokenHash(tokenHash)
 		return Option.match(bot, {

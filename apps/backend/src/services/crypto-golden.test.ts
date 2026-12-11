@@ -3,7 +3,6 @@
  * webhook token hashes, thread, participant and delivery ids live in production rows, so a change
  * here is a data migration, not a refactor: these values must never change.
  */
-import { createHash } from "node:crypto"
 import type {
 	BotId,
 	ChannelId,
@@ -16,11 +15,11 @@ import type {
 import { ConfigProvider, Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { derivedThreadChannelId } from "@hazel/domain/thread-id"
+import { Crypto, type Cryptography } from "@hazel/backend-core"
 import { describe, expect, it } from "vitest"
-import { hashBotToken } from "../../../bot-gateway/src/gateway/auth"
+import { HANDBACK_SCRIPT, HANDBACK_SCRIPT_HASH } from "./oauth-broker/broker"
 import { rowDeliveryId } from "../worker/objects/effects/bot-gateway-effects"
 import { participantIdFor } from "../worker/objects/org/connect"
-import { hashToken } from "../routes/api-v1/bot-auth"
 import { HtmlRenderStore, HtmlRenders } from "./html-renders"
 import { OrgExportStore, OrgExports } from "./org-exports"
 import { open, verifyBrokerState, verifyCustomerState } from "./oauth-broker/crypto"
@@ -28,24 +27,47 @@ import { open, verifyBrokerState, verifyCustomerState } from "./oauth-broker/cry
 const BOT_TOKEN = "hzl_bot_0123456789abcdef"
 const BOT_TOKEN_HASH = "a7720527bab107e8f39424f51a059c99bfe6f35ce7deffdc31ec9003a389bbbf"
 
+const run = <A>(f: (crypto: Cryptography) => Effect.Effect<A>) => Effect.runPromise(Crypto.use(f))
+
 describe("golden: token hashes", () => {
 	it("hashes a bot token to its stored SHA-256 hex", async () => {
-		expect(await hashToken(BOT_TOKEN)).toBe(BOT_TOKEN_HASH)
-		expect(await hashBotToken(BOT_TOKEN)).toBe(BOT_TOKEN_HASH)
+		expect(await run((crypto) => crypto.sha256Hex(BOT_TOKEN))).toBe(BOT_TOKEN_HASH)
 	})
 
-	it("hashes a webhook token to its stored SHA-256 hex", () => {
-		expect(createHash("sha256").update("a".repeat(64)).digest("hex")).toBe(
+	it("hashes a webhook token to its stored SHA-256 hex", async () => {
+		expect(await run((crypto) => crypto.sha256Hex("a".repeat(64)))).toBe(
 			"ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb",
 		)
+	})
+
+	it("versions a Discord edit without a timestamp by its content hash", async () => {
+		expect((await run((crypto) => crypto.sha256Hex("m1:hello"))).slice(0, 16)).toBe("f30e8642b9e460e5")
+	})
+
+	it("signs a GitHub webhook body", async () => {
+		const tag = await run((crypto) =>
+			Effect.flatMap(crypto.hmacKey("gh-secret").pipe(Effect.orDie), (key) =>
+				crypto.hmac(key, '{"a":1}'),
+			),
+		)
+		expect(Buffer.from(tag).toString("hex")).toBe(
+			"8896aa4867dcea79cd0317037519038346f341fda6aa7fbef5446a7abd8f20b6",
+		)
+	})
+
+	it("pins the broker hand-back script's CSP hash", async () => {
+		const digest = await run((crypto) => crypto.sha256(HANDBACK_SCRIPT))
+		expect(`sha256-${Buffer.from(digest).toString("base64")}`).toBe(HANDBACK_SCRIPT_HASH)
 	})
 })
 
 describe("golden: derived ids", () => {
 	it("derives a message's thread id (v4-shaped)", async () => {
-		expect(await derivedThreadChannelId("0d1f6b2a-7c55-4a3e-9e61-3f0f1d2c4b5a" as MessageId)).toBe(
-			"c56988f6-7dba-4cea-bd90-52eca90221d3" as ChannelId,
-		)
+		expect(
+			await Effect.runPromise(
+				derivedThreadChannelId("0d1f6b2a-7c55-4a3e-9e61-3f0f1d2c4b5a" as MessageId),
+			),
+		).toBe("c56988f6-7dba-4cea-bd90-52eca90221d3" as ChannelId)
 	})
 
 	it("derives an outbox row's bot delivery id (v8-shaped)", async () => {
@@ -63,6 +85,15 @@ describe("golden: derived ids", () => {
 				),
 			),
 		).toBe("c6df15ae-96cf-8822-915b-7add7e6a3216")
+	})
+
+	it("derives an integration bot's user id and a GitHub event's message id (variant 8)", async () => {
+		expect(await run((crypto) => crypto.stableUuidVariant8("integration-bot-github"))).toBe(
+			"9ec9d2ac-28cd-4c80-86a9-01aac18e65ae",
+		)
+		expect(await run((crypto) => crypto.stableUuidVariant8("github:delivery-1:sub-1"))).toBe(
+			"76b8b9cf-9eca-4b70-8041-79002591adc0",
+		)
 	})
 })
 
@@ -116,7 +147,10 @@ describe("golden: signed URLs", () => {
 			),
 			Layer.provide(
 				ConfigProvider.layer(
-					ConfigProvider.fromUnknown({ API_BASE_URL: "http://api.test", S3_SECRET_ACCESS_KEY: "secret" }),
+					ConfigProvider.fromUnknown({
+						API_BASE_URL: "http://api.test",
+						S3_SECRET_ACCESS_KEY: "secret",
+					}),
 				),
 			),
 		)
@@ -131,10 +165,14 @@ describe("golden: signed URLs", () => {
 				HtmlRenders.use((service) =>
 					Effect.all([
 						service.signedUrl(location),
-						service.verify(location, 1_700_003_600_000, "PgEXBUgYQ0qw5tVcLLj2_t8_08q5Gcm56nKwizykTtg"),
+						service.verify(
+							location,
+							1_700_003_600_000,
+							"PgEXBUgYQ0qw5tVcLLj2_t8_08q5Gcm56nKwizykTtg",
+						),
 					]),
 				),
-			).pipe(Effect.provide(rendersLayer), Effect.provide(TestClock.layer())),
+			).pipe(Effect.provide(Layer.mergeAll(rendersLayer, TestClock.layer()))),
 		)
 		expect(signed.url).toBe(
 			"http://api.test/html-renders/c1/u1/r1?exp=1700003600000&sig=PgEXBUgYQ0qw5tVcLLj2_t8_08q5Gcm56nKwizykTtg",
@@ -175,41 +213,49 @@ describe("golden: OAuth broker", () => {
 	it("verifies a broker state signed by the HMAC key", async () => {
 		const token =
 			"hzb1.eyJpIjoiYWNtZSIsInAiOiJzbGFjayIsInMiOiJpbm5lciIsImwiOiJvcmdhbml6YXRpb24iLCJpYXQiOjE3MDAwMDAwMDAsImV4cCI6MTcwMDAwMDkwMCwibiI6IjZzNHFteUFiQVA2eTB6NHJqMUhPSmcifQ.NEeesC-nmCTwMZP8DuMYtVrc3SayxAOSB3Q46wnidnE"
-		const verified = await verifyBrokerState(Buffer.alloc(32, 7).toString("base64url"), token, {
-			provider: "slack",
-			now: NOW,
-		})
+		const verified = await Effect.runPromise(
+			verifyBrokerState(Buffer.alloc(32, 7).toString("base64url"), token, {
+				provider: "slack",
+				now: NOW,
+			}),
+		)
 		expect(verified).toMatchObject({ ok: true, value: { i: "acme", s: "inner", l: "organization" } })
-		const tampered = await verifyBrokerState(Buffer.alloc(32, 8).toString("base64url"), token, {
-			provider: "slack",
-			now: NOW,
-		})
+		const tampered = await Effect.runPromise(
+			verifyBrokerState(Buffer.alloc(32, 8).toString("base64url"), token, {
+				provider: "slack",
+				now: NOW,
+			}),
+		)
 		expect(tampered).toEqual({ ok: false, reason: "bad signature" })
 	})
 
 	it("verifies an instance's signed customer state", async () => {
 		const token =
 			"eyJ2IjoxLCJpbnN0YW5jZSI6ImFjbWUiLCJwcm92aWRlciI6InNsYWNrIiwib3JnYW5pemF0aW9uSWQiOiIwYjdjOGY4ZS00YTcxLTRkMmUtOWE0My0wYzdjNGIwZjhhMTEiLCJ1c2VySWQiOiI1ZTZmN2E4Yi05YzBkLTRlMWYtYTJiMy1jNGQ1ZTZmN2E4YjkiLCJsZXZlbCI6InVzZXIiLCJyZXR1cm5UbyI6Ii94IiwiZXhwIjoxNzAwMDAwOTAwLCJub25jZSI6InU5U25HX0dWZkM0cE44OVpvSjN6ZEEifQ.6eNqF3nS_IIk1PTmhcjgpQbd2xrJm8lLyZ_Y3_YUsGAZ1RO4i7-ERgFRZPbNFZ5O-vTWv4yLxeYJG9MRSre1ug"
-		const verified = await verifyCustomerState(INSTANCE_KEYS.publicKey.sig, token, {
-			instanceId: "acme",
-			provider: "slack",
-			now: NOW,
-		})
+		const verified = await Effect.runPromise(
+			verifyCustomerState(INSTANCE_KEYS.publicKey.sig, token, {
+				instanceId: "acme",
+				provider: "slack",
+				now: NOW,
+			}),
+		)
 		expect(verified).toMatchObject({ ok: true, value: { level: "user", returnTo: "/x" } })
 	})
 
 	it("opens a payload the broker sealed", async () => {
 		const sealed =
 			"eyJ2IjoxLCJhbGciOiJFQ0RILUVTK0hLREYtU0hBMjU2K0EyNTZHQ00iLCJraWQiOiJhY21lIiwiZXBrIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoibUFEeUpJbHdGTHJhZVB0aU1HMnRWRWtJUFo4QmZWeHZ0akFjVW5IcmtTYyIsInkiOiJsMVFYa1pyeVYteEZBU3Q3NER6ZjluTEQtVjNLVnZRQXZtMUoxMjVQZHEwIn19.BtLbRb6AiYBS6Mnh.uyizzaycg1RJVXrDqbT3FIcnt2QltwrBGIq7ie3yqMdFpyAxXWNASYKvpMS60u-EwIutDFgiAa6jJLf9reYaCJ0PRK_QBXrtEqXBA8J1SxVXhXEdzAzvVdKkbj2Kn0n3usCYNV6xfxJPrbW3odLsZRco0mePGgGZtMkR2muGStfYDBF6X4hfE8HhdSUWEg.WV9IAAK5ssOpTQmlNL4K8XEsxKRSO3R5jhbN5eN5wlcFD9aAiWFXj9YBb-aDXmn-ROhkbqE-E4wI-xKfuSXqlw"
-		const opened = await open({
-			sealed,
-			instanceId: "acme",
-			instancePrivateEncKey: INSTANCE_KEYS.privateKey.enc,
-			brokerPublicKey: BROKER_PUBLIC_KEY,
-			provider: "slack",
-			kind: "refresh",
-			now: NOW,
-		})
+		const opened = await Effect.runPromise(
+			open({
+				sealed,
+				instanceId: "acme",
+				instancePrivateEncKey: INSTANCE_KEYS.privateKey.enc,
+				brokerPublicKey: BROKER_PUBLIC_KEY,
+				provider: "slack",
+				kind: "refresh",
+				now: NOW,
+			}),
+		)
 		expect(opened).toMatchObject({ ok: true, value: { aud: "acme", data: { a: 1 } } })
 	})
 })

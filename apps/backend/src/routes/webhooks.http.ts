@@ -1,4 +1,3 @@
-import { createHmac, timingSafeEqual } from "node:crypto"
 import { HttpApiBuilder } from "effect/http-api"
 import { HttpServerRequest } from "effect/http"
 import { InternalServerError } from "@hazel/domain"
@@ -9,8 +8,10 @@ import {
 	InvalidSlackWebhookSignature,
 	SlackWebhookResponse,
 } from "@hazel/domain/http"
+import { bytesOf, Crypto, timingSafeEqual } from "@hazel/backend-core/crypto"
 import { Slack } from "@hazel/integrations"
 import { Cause, Config, Effect, Option, pipe, Redacted, Schema } from "effect"
+import { Hex } from "effect/encoding"
 import { HazelApi } from "../api"
 import { dispatchSlackEvent } from "../services/chat-sync/providers/slack/events"
 import { Directory } from "../services/directory"
@@ -297,17 +298,19 @@ export const HttpWebhookLive = HttpApiBuilder.group(HazelApi, "webhooks", (handl
 						})
 					}
 
-					const bodyHmac = createHmac("sha256", secretValue)
-					bodyHmac.update(rawBody)
-					const expectedSignature = `sha256=${bodyHmac.digest("hex")}`
+					const crypto = yield* Crypto
+					const key = yield* crypto.hmacKey(secretValue).pipe(
+						Effect.catchTag(
+							"CryptoError",
+							() =>
+								new InvalidGitHubWebhookSignature({
+									message: "GITHUB_WEBHOOK_SECRET is unusable",
+								}),
+						),
+					)
+					const expectedSignature = `sha256=${Hex.encode(yield* crypto.hmac(key, rawBody))}`
 
-					const signatureBuffer = Buffer.from(signature)
-					const expectedBuffer = Buffer.from(expectedSignature)
-
-					if (
-						signatureBuffer.length !== expectedBuffer.length ||
-						!timingSafeEqual(signatureBuffer, expectedBuffer)
-					) {
+					if (!timingSafeEqual(bytesOf(signature), bytesOf(expectedSignature))) {
 						yield* Effect.logWarning("Invalid GitHub webhook signature", {
 							eventType,
 							deliveryId,

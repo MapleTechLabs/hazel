@@ -586,7 +586,7 @@ describe("OrgObject: channels", () => {
 					}),
 				).pipe(Effect.provideContext(objects.directory))
 				expect(target).toEqual(orgTarget(orgId))
-				const derived = yield* Effect.promise(() => derivedThreadChannelId(second.data.id))
+				const derived = yield* derivedThreadChannelId(second.data.id)
 				const first = ok(yield* call(org, orgId, "channel.createThread", unnamed, world.owner))
 				const again = ok(yield* call(org, orgId, "channel.createThread", unnamed, world.owner))
 				expect([first.data.id, again.data.id]).toEqual([derived, derived])

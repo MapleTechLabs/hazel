@@ -6,6 +6,7 @@
 	"main": "src/index.ts",
 	"exports": {
 		".": "./src/index.ts",
+		"./crypto": "./src/crypto.ts",
 		"./repositories": "./src/repositories/index.ts"
 	},
 	"scripts": {

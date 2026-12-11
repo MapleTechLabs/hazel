@@ -9,7 +9,7 @@
  * - `org.githubInstallation`: suspend, unsuspend and delete update the connection's status
  *   (delete also drops the index row). `created` is the OAuth callback's to handle.
  */
-import { createHash } from "node:crypto"
+import { Crypto } from "@hazel/backend-core"
 import { Database, SQLite, schema } from "@hazel/db"
 import { GitHub } from "@hazel/integrations"
 import { MessageId } from "@hazel/schema"
@@ -42,12 +42,11 @@ export const GitHubInstallationCall = defineCall("org.githubInstallation", "org"
 })
 
 /** A UUID-shaped id fixed by `seed`. */
-const stableMessageId = (seed: string) => {
-	const h = createHash("sha256").update(seed).digest("hex")
-	return MessageId.make(
-		`${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`,
+const stableMessageId = (seed: string) =>
+	Effect.map(
+		Crypto.use((crypto) => crypto.stableUuidVariant8(seed)),
+		(id) => MessageId.make(id),
 	)
-}
 
 export const githubEvent = Effect.fn("OrgObject.githubEvent")(
 	function* (payload: typeof GitHubEventCall.payload.Type) {
@@ -88,18 +87,19 @@ export const githubEvent = Effect.fn("OrgObject.githubEvent")(
 						eligible,
 						(subscription) => {
 							const seed = `github:${payload.deliveryId}:${subscription.id}`
-							const id = stableMessageId(seed)
-							return enqueueEffect(
-								ChannelEffects.postSystemMessage,
-								channelTarget(subscription.channelId),
-								{
-									id,
-									channelId: subscription.channelId,
-									authorId: bot.id,
-									content: "",
-									embeds: [embed],
-								},
-								{ id: seed },
+							return Effect.flatMap(stableMessageId(seed), (id) =>
+								enqueueEffect(
+									ChannelEffects.postSystemMessage,
+									channelTarget(subscription.channelId),
+									{
+										id,
+										channelId: subscription.channelId,
+										authorId: bot.id,
+										content: "",
+										embeds: [embed],
+									},
+									{ id: seed },
+								),
 							)
 						},
 						{ discard: true },
