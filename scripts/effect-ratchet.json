@@ -95,13 +95,11 @@
 		"bigFile": 1,
 		"catchCause": 2,
 		"effectPromise": 1,
-		"jsonParse": 2,
-		"newPromise": 2,
+		"jsonParse": 1,
 		"orDie": 2,
 		"processEnv": 4,
 		"stringId": 9,
-		"switch": 6,
-		"tryCatch": 2
+		"switch": 5
 	},
 	"libs/effect-db-collection": {
 		"asNever": 1,

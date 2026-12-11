@@ -82,6 +82,13 @@ class FakeWebSocket {
 		this.listeners.set(type, existing)
 	}
 
+	removeEventListener(type: string, listener: (event: any) => void) {
+		this.listeners.set(
+			type,
+			(this.listeners.get(type) ?? []).filter((existing) => existing !== listener),
+		)
+	}
+
 	send(data: string) {
 		const frame = JSON.parse(data) as Schema.Schema.Type<typeof BotGatewayClientFrame>
 		FakeWebSocket.onSend?.(this, frame)
