@@ -29,8 +29,9 @@ import {
 import {
 	type CollectionSources,
 	createEffectCollection,
-	SyncHub,
+	silentServices,
 	sourceSet,
+	SyncHub,
 } from "@hazel/effect-db-collection"
 import { type FakeSocket, fakeSockets } from "@hazel/effect-db-collection/testing"
 import { OrganizationId, UserId } from "@hazel/schema"
@@ -146,7 +147,7 @@ const load = async (
 		getToken: () => earlyToken ?? appToken ?? http(hops.token).then(() => "token"),
 		WebSocket: sockets.WebSocket,
 		releaseGraceMs: 0,
-		log: () => {},
+		services: silentServices,
 	})
 	const userSources = sourceSet()
 	const orgSources = sourceSet()

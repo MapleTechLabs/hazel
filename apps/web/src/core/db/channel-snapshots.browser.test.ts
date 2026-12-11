@@ -6,6 +6,7 @@ import { SyncSeq } from "@hazel/domain/sync"
 import {
 	channelPartition,
 	createEffectCollection,
+	silentServices,
 	type SourceKey,
 	type SourceSnapshot,
 	SyncHub,
@@ -90,7 +91,7 @@ const load = (userId: UserId) => {
 		WebSocket: sockets.WebSocket,
 		releaseGraceMs: 0,
 		snapshots: snapshots.store,
-		log: () => {},
+		services: silentServices,
 	})
 	const messages = createEffectCollection({
 		id: `messages-${crypto.randomUUID()}`,

@@ -3,6 +3,7 @@ import { Schema } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { channelPartition, createEffectCollection } from "./collection"
 import { SyncHub, type SyncHubConfig } from "./hub"
+import { silentServices } from "./runtime"
 import { type FakeSocket, fakeSockets } from "./testing/fake-websocket"
 
 const Message = Schema.Struct({
@@ -38,7 +39,7 @@ const setup = (config: Partial<SyncHubConfig> = {}) => {
 		WebSocket: sockets.WebSocket,
 		backoff: { initialDelayMs: 5, maxDelayMs: 20, jitter: false },
 		releaseGraceMs: 0,
-		log: vi.fn(),
+		services: silentServices,
 		...config,
 	})
 	hubs.push(hub)

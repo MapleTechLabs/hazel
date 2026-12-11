@@ -3,11 +3,12 @@
  * router from each connection's runs to the collections registered for the run's tables.
  */
 import type { SyncSeq, SyncSourceKind, SyncWindow, SyncWritePosition } from "@hazel/domain/sync"
-import { Effect, type Scope } from "effect"
+import { type Context, Effect, type Fiber, Option, PubSub, type Scope } from "effect"
 import { SyncConnection, type SyncConnectionStatus, type SyncRunTable } from "./connection"
 import type { SyncSourceTerminalError } from "./errors"
-import { dispatchErrorStateChanged } from "./events"
+import type { SyncEvent } from "./events"
 import { SyncMux } from "./mux"
+import { after, callListener, cancel, forkThen, log, makeSyncRuntime, type SyncRuntime } from "./runtime"
 import {
 	SNAPSHOT_WRITE_DELAY_MS,
 	SourceRecorder,
@@ -16,11 +17,9 @@ import {
 } from "./snapshot"
 import {
 	type BackoffConfig,
-	consoleLogger,
 	parseSourceKey,
 	type SourceKey,
 	sourceKey,
-	type SyncLogger,
 	type SyncTokenResult,
 	type WebSocketConstructor,
 } from "./types"
@@ -52,7 +51,11 @@ export interface SyncHubConfig {
 	readonly resumeTimeoutMs?: number
 	/** Keeps the last state of the sources it names, shown on their next open (`./snapshot.ts`). */
 	readonly snapshots?: SourceSnapshotStore
-	readonly log?: SyncLogger
+	/**
+	 * The services the hub's connections run on: the `Clock` their timers sleep on (a `TestClock` in
+	 * tests), the `Logger`, the `Tracer`. Defaults to Effect's defaults.
+	 */
+	readonly services?: Context.Context<never>
 	/** Calls back when the network comes back; returns the unsubscribe. Defaults to `window`'s `online`. */
 	readonly subscribeOnline?: (listener: () => void) => () => void
 	/**
@@ -121,12 +124,15 @@ export interface SyncRetention {
 interface Entry {
 	readonly connection: SyncConnection
 	refs: number
-	graceTimer: ReturnType<typeof setTimeout> | undefined
+	graceTimer: Fiber.Fiber<void> | undefined
 	readonly unsubscribe: () => void
 }
 
 export class SyncHub {
-	readonly log: SyncLogger
+	/** What the hub and its connections run their timers and logs on. */
+	readonly runtime: SyncRuntime
+	/** Error-state changes and undecodable rows (`./events.ts`). */
+	readonly events: PubSub.PubSub<SyncEvent>
 	private readonly config: SyncHubConfig
 	/** The sources' shared socket, when multiplexing. */
 	private readonly mux: SyncMux | undefined
@@ -145,12 +151,13 @@ export class SyncHub {
 
 	constructor(config: SyncHubConfig) {
 		this.config = config
-		this.log = config.log ?? consoleLogger
+		this.runtime = makeSyncRuntime(config.services)
+		this.events = this.runtime.run(PubSub.unbounded<SyncEvent>())
 		this.mux = config.multiplex
 			? new SyncMux({
 					baseUrl: config.baseUrl,
 					...(config.WebSocket ? { WebSocket: config.WebSocket } : {}),
-					log: this.log,
+					runtime: this.runtime,
 				})
 			: undefined
 		this.unsubscribeOnline = (config.subscribeOnline ?? windowOnline)(this.onOnline)
@@ -178,10 +185,8 @@ export class SyncHub {
 		// get the old refusal for as long as anything holds it.
 		if (entry?.connection.error?._tag === "SyncSourceNotFoundError") entry.connection.reask()
 		if (entry === undefined) entry = this.open(source)
-		if (entry.graceTimer !== undefined) {
-			clearTimeout(entry.graceTimer)
-			entry.graceTimer = undefined
-		}
+		cancel(entry.graceTimer)
+		entry.graceTimer = undefined
 		entry.refs++
 		const held = entry
 		let released = false
@@ -284,6 +289,7 @@ export class SyncHub {
 		for (const [source, entry] of this.entries) this.evict(source, entry)
 		this.mux?.close()
 		this.statusListeners.clear()
+		this.runtime.run(PubSub.shutdown(this.events))
 	}
 
 	// -------------------------------------------------------------------------
@@ -312,7 +318,7 @@ export class SyncHub {
 			...(this.config.tokenTimeoutMs === undefined
 				? {}
 				: { tokenTimeoutMs: this.config.tokenTimeoutMs }),
-			log: this.log,
+			runtime: this.runtime,
 		})
 	}
 
@@ -344,15 +350,12 @@ export class SyncHub {
 		const unsubscribeCommits = connection.subscribeRuns((run) => {
 			for (const set of this.sinks.values()) {
 				for (const sink of set) {
-					try {
-						sink.onCommit?.(source, run.seq)
-					} catch (cause) {
-						this.log("error", "Sync sink failed to note a commit", {
-							source,
-							table: sink.table,
-							cause,
-						})
-					}
+					callListener(
+						this.runtime,
+						"Sync sink failed to note a commit",
+						{ source, table: sink.table },
+						() => sink.onCommit?.(source, run.seq),
+					)
 				}
 			}
 		})
@@ -360,11 +363,11 @@ export class SyncHub {
 			const isError = status.state === "error"
 			if (isError !== wasError && status.state !== "connecting") {
 				wasError = isError
-				dispatchErrorStateChanged({
-					collectionId: undefined,
+				PubSub.publishUnsafe(this.events, {
+					_tag: "ErrorStateChanged",
 					source,
 					isError,
-					...(status.state === "error" ? { error: status.error } : {}),
+					error: status.state === "error" ? status.error : undefined,
 				})
 			}
 			// A refused source's rows are no longer visible to this principal.
@@ -376,11 +379,9 @@ export class SyncHub {
 				kept?.follow()
 			}
 			for (const listener of this.statusListeners) {
-				try {
-					listener(source, status)
-				} catch (cause) {
-					this.log("error", "Sync hub status listener failed", { source, cause })
-				}
+				callListener(this.runtime, "Sync hub status listener failed", { source }, () =>
+					listener(source, status),
+				)
 			}
 		})
 		const entry: Entry = {
@@ -419,11 +420,11 @@ export class SyncHub {
 			}
 			connection.prime()
 		}
-		void this.resumePoint(source).then((since) => {
+		forkThen(this.runtime, this.resumePoint(source), (since) => {
 			connection.resumeFrom(since)
 			connection.start()
 			// A source that resumes builds on the rows its sinks kept themselves.
-			if (since === null) void kept?.read().then(showKept)
+			if (since === null && kept !== undefined) forkThen(this.runtime, kept.read, showKept)
 		})
 		return entry
 	}
@@ -435,39 +436,49 @@ export class SyncHub {
 	private keep(source: SourceKey, connection: SyncConnection) {
 		const store = this.config.snapshots
 		if (store === undefined || !store.keeps(source)) return undefined
-		const failed = (action: string) => (cause: unknown) =>
-			this.log("warning", `Could not ${action} a source's kept state`, { source, cause })
+		const failed = (action: string, cause: unknown) =>
+			log(this.runtime, "warning", `Could not ${action} a source's kept state`, { source, cause })
 		const recorder = new SourceRecorder(store.keepsTable)
-		let timer: ReturnType<typeof setTimeout> | undefined
+		let timer: Fiber.Fiber<void> | undefined
 		/**
 		 * `following`: the source's state is written as it changes. `forgotten`: the source refused this
 		 * principal, nothing of it is written until it is asked again and lets them in.
 		 */
 		let state: "following" | "forgotten" = "following"
+		const settle = (action: string, promise: () => Promise<void>) =>
+			this.runtime.fork(
+				Effect.tryPromise(promise).pipe(
+					Effect.catchTag("UnknownError", (error) =>
+						Effect.sync(() => failed(action, error.cause)),
+					),
+				),
+			)
 		const write = () => {
-			clearTimeout(timer)
+			cancel(timer)
 			timer = undefined
 			const snapshot = recorder.snapshot()
-			if (snapshot !== undefined && state === "following") {
-				store.write(source, snapshot).catch(failed("write"))
-			}
+			if (snapshot !== undefined && state === "following")
+				settle("write", () => store.write(source, snapshot))
 		}
 		const unsubscribe = connection.subscribeRuns((run) => {
-			if (recorder.apply(run)) timer ??= setTimeout(write, SNAPSHOT_WRITE_DELAY_MS)
+			if (recorder.apply(run)) timer ??= after(this.runtime, SNAPSHOT_WRITE_DELAY_MS, write)
 		})
 		return {
-			read: () =>
-				store.read(source).catch((cause: unknown) => {
-					failed("read")(cause)
-					return undefined
-				}),
+			read: Effect.tryPromise(() => store.read(source)).pipe(
+				Effect.catchTag("UnknownError", (error) =>
+					Effect.sync(() => {
+						failed("read", error.cause)
+						return undefined
+					}),
+				),
+			),
 			/** The source refused this principal: nothing of it may show again. */
 			forget: () => {
 				if (state === "forgotten") return
 				state = "forgotten"
-				clearTimeout(timer)
+				cancel(timer)
 				timer = undefined
-				store.remove(source).catch(failed("remove"))
+				settle("remove", () => store.remove(source))
 			},
 			/** The source is asked again: what it delivers from now on is kept. */
 			follow: () => {
@@ -481,7 +492,7 @@ export class SyncHub {
 	}
 
 	/** The seq every sink holding `source` can resume after, or `null` for a snapshot. */
-	private resumePoint(source: SourceKey): Promise<SyncSeq | null> {
+	private resumePoint(source: SourceKey): Effect.Effect<SyncSeq | null> {
 		const points: Array<Promise<SyncSeq | null> | SyncSeq | null> = []
 		for (const set of this.sinks.values()) {
 			for (const sink of set) {
@@ -489,30 +500,27 @@ export class SyncHub {
 				if (point !== undefined) points.push(point)
 			}
 		}
-		if (points.length === 0) return Promise.resolve(null)
-		const timeoutMs = this.config.resumeTimeoutMs ?? 3000
-		let timer: ReturnType<typeof setTimeout> | undefined
-		const timeout = new Promise<null>((resolve) => {
-			timer = setTimeout(() => resolve(null), timeoutMs)
-		})
-		const lowest = Promise.all(points).then((seqs) => {
+		if (points.length === 0) return Effect.succeed(null)
+		const lowest = (seqs: ReadonlyArray<SyncSeq | null>): SyncSeq | null => {
 			let min: SyncSeq | null = null
 			for (const seq of seqs) {
 				if (seq === null) return null
 				if (min === null || seq < min) min = seq
 			}
 			return min
-		})
-		return Promise.race([lowest, timeout]).then(
-			(since) => {
-				clearTimeout(timer)
-				return since
-			},
-			(cause: unknown) => {
-				clearTimeout(timer)
-				this.log("warning", "Could not read a source's resume point", { source, cause })
-				return null
-			},
+		}
+		return Effect.tryPromise(() => Promise.all(points)).pipe(
+			Effect.map(lowest),
+			Effect.timeoutOrElse({
+				duration: this.config.resumeTimeoutMs ?? 3000,
+				orElse: () => Effect.succeed(null),
+			}),
+			Effect.catchTag("UnknownError", (error) =>
+				Effect.logWarning("Could not read a source's resume point").pipe(
+					Effect.annotateLogs({ source, cause: error.cause }),
+					Effect.as(null),
+				),
+			),
 		)
 	}
 
@@ -521,14 +529,14 @@ export class SyncHub {
 		if (entry.refs > 0 || this.entries.get(source) !== entry) return
 		const grace = this.config.releaseGraceMs ?? 30_000
 		if (grace <= 0) return this.evict(source, entry)
-		entry.graceTimer = setTimeout(() => {
+		entry.graceTimer = after(this.runtime, grace, () => {
 			entry.graceTimer = undefined
 			if (entry.refs === 0) this.evict(source, entry)
-		}, grace)
+		})
 	}
 
 	private evict(source: SourceKey, entry: Entry): void {
-		if (entry.graceTimer !== undefined) clearTimeout(entry.graceTimer)
+		cancel(entry.graceTimer)
 		if (this.entries.get(source) === entry) this.entries.delete(source)
 		entry.unsubscribe()
 		entry.connection.close()
@@ -539,15 +547,12 @@ export class SyncHub {
 	private dropSource(source: SourceKey): void {
 		for (const set of this.sinks.values()) {
 			for (const sink of set) {
-				try {
-					sink.dropSource(source)
-				} catch (cause) {
-					this.log("error", "Sync sink failed to drop a source", {
-						source,
-						table: sink.table,
-						cause,
-					})
-				}
+				callListener(
+					this.runtime,
+					"Sync sink failed to drop a source",
+					{ source, table: sink.table },
+					() => sink.dropSource(source),
+				)
 			}
 		}
 	}
@@ -559,11 +564,9 @@ export class SyncHub {
 		rows: SyncRunTable | undefined,
 		info: SyncRunInfo,
 	): void {
-		try {
-			sink.applyRun(source, reset, rows, info)
-		} catch (cause) {
-			this.log("error", "Sync sink failed to apply a run", { source, table: sink.table, cause })
-		}
+		callListener(this.runtime, "Sync sink failed to apply a run", { source, table: sink.table }, () =>
+			sink.applyRun(source, reset, rows, info),
+		)
 	}
 }
 
@@ -577,9 +580,21 @@ export const ensureSources = (
 	sources: Iterable<SourceKey>,
 ): Effect.Effect<void, SyncSourceTerminalError, Scope.Scope> =>
 	Effect.acquireRelease(
-		Effect.sync(() => hub.retain(sources)),
-		(retention) => Effect.sync(() => retention.release()),
+		Effect.sync(() => [...new Set(sources)].map((source) => hub.acquireKey(source))),
+		(leases) =>
+			Effect.sync(() => {
+				for (const lease of leases) lease.release()
+			}),
 	).pipe(
-		Effect.flatMap((retention) => Effect.promise(() => retention.delivered)),
-		Effect.flatMap((error) => (error === undefined ? Effect.void : Effect.fail(error))),
+		Effect.flatMap((leases) =>
+			Effect.forEach(leases, (lease) => lease.connection.whenDeliveredEffect(), {
+				concurrency: "unbounded",
+			}),
+		),
+		Effect.flatMap((errors) =>
+			Option.match(Option.fromNullishOr(errors.find((error) => error !== undefined)), {
+				onNone: () => Effect.void,
+				onSome: Effect.fail,
+			}),
+		),
 	)

@@ -1,6 +1,6 @@
 import type { Collection, Transaction } from "@tanstack/db"
 import { CollectionImpl, createTransaction } from "@tanstack/db"
-import { type Cause, Effect, Exit } from "effect"
+import { type Cause, Deferred, Effect, Exit } from "effect"
 import {
 	type AwaitTxIdError,
 	type InvalidTxIdError,
@@ -164,7 +164,7 @@ export type OptimisticPhase =
 	| { readonly _tag: "RpcFailed" }
 	| { readonly _tag: "SyncFailed"; readonly txid: string }
 
-/** How long a `Lagging` write waits for its stream before it gives up (setTimeout's maximum). */
+/** How long a `Lagging` write waits for its stream before it gives up (a host timer's maximum). */
 const LAGGING_SYNC_TIMEOUT_MS = 2 ** 31 - 1
 
 const isSyncTimeout = (error: SyncError): boolean =>
@@ -228,22 +228,22 @@ export function optimisticAction<
 			let mutateResult!: TMutateResult
 			let mutationResult!: MutationResultWithTxId<TSuccess>
 			/** An observer's error must never change the outcome (e.g. roll back a committed write). */
-			const enter = (phase: OptimisticPhase) => {
-				try {
-					onPhase?.(phase)
-				} catch (cause) {
-					Effect.runFork(
-						Effect.logError("optimisticAction: onPhase threw", { phase: phase._tag, cause }),
-					)
-				}
-			}
+			const enter = (phase: OptimisticPhase) =>
+				Effect.runSyncWith(context)(
+					Effect.try(() => onPhase?.(phase)).pipe(
+						Effect.catchTag("UnknownError", (error) =>
+							Effect.logError("optimisticAction: onPhase threw", {
+								phase: phase._tag,
+								cause: error.cause,
+							}),
+						),
+					),
+				)
 			/** Why `mutationFn` rejected, so the typed failure (or defect) survives TanStack's Promise. */
 			let failure: Cause.Cause<TError | SyncError> | undefined
 			/** Settles the caller while the transaction stays pending (`Lagging`), with the timeout. */
-			let answerLagging: (error: SyncError) => void = () => {}
-			const lagging = new Promise<SyncError>((resolve) => {
-				answerLagging = resolve
-			})
+			const lagging = Deferred.makeUnsafe<SyncError>()
+			const answerLagging = (error: SyncError) => Deferred.doneUnsafe(lagging, Effect.succeed(error))
 
 			const transaction = createTransaction({
 				autoCommit: true,
@@ -265,7 +265,7 @@ export function optimisticAction<
 									// and hold the transaction until the stream passes it.
 									enter({ _tag: "Lagging", txid })
 									answerLagging(error)
-									// Keeps waiting across setTimeout's maximum: only the source refusing or
+									// Keeps waiting across a host timer's maximum: only the source refusing or
 									// closing ends a lagging write.
 									return syncAllCollections(
 										normalizedCollections,
@@ -302,11 +302,14 @@ export function optimisticAction<
 			}
 
 			const persisted = yield* Effect.exit(
-				Effect.tryPromise({
-					try: () => Promise.race([transaction.when("settled").then(() => undefined), lagging]),
-					catch: (cause) =>
-						new OptimisticActionError({ message: "Optimistic action failed", cause }),
-				}),
+				Effect.raceFirst(
+					Effect.tryPromise({
+						try: () => transaction.when("settled"),
+						catch: (cause) =>
+							new OptimisticActionError({ message: "Optimistic action failed", cause }),
+					}).pipe(Effect.as(undefined)),
+					Deferred.await(lagging),
+				),
 			)
 
 			if (Exit.isSuccess(persisted) && persisted.value !== undefined) {

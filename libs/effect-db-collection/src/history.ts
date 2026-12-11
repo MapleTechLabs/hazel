@@ -5,7 +5,9 @@
  * Demands outlive resets: after a reset re-windows the source, the rows are asked for again.
  */
 import { SYNC_LOAD_BY_IDS_MAX, type SyncWindow } from "@hazel/domain/sync"
+import { Deferred, Effect, type Fiber } from "effect"
 import type { SyncHub } from "./hub"
+import { after } from "./runtime"
 import type { SourceKey } from "./types"
 
 /** The parts of a collection's mirror the pager reads. */
@@ -38,14 +40,14 @@ const HISTORY_PAGE_MAX = 200
 export class HistoryPager {
 	private readonly demands = new Map<SourceKey, Map<object, number>>()
 	private readonly inFlight = new Map<SourceKey, Promise<boolean>>()
-	private readonly waiters = new Map<SourceKey, Set<() => void>>()
+	private readonly waiters = new Map<SourceKey, Set<Deferred.Deferred<void>>>()
 	private readonly idDemands = new Map<SourceKey, Map<object, ReadonlyArray<string>>>()
 	/** Ids asked for since the source's last reset: one that came back missing is not re-asked. */
 	private readonly requested = new Map<SourceKey, Set<string>>()
 	private readonly idsInFlight = new Set<SourceKey>()
-	private readonly idWaiters = new Map<SourceKey, Set<() => void>>()
+	private readonly idWaiters = new Map<SourceKey, Set<Deferred.Deferred<void>>>()
 	/** Re-pumps a source the server rate limited, once it takes requests again. */
-	private readonly retryTimers = new Map<SourceKey, ReturnType<typeof setTimeout>>()
+	private readonly retryTimers = new Map<SourceKey, Fiber.Fiber<void>>()
 
 	constructor(
 		private readonly hub: SyncHub,
@@ -67,14 +69,7 @@ export class HistoryPager {
 			this.demands.set(source, demands)
 		}
 		demands.set(token, count)
-		const settled = new Promise<void>((resolve) => {
-			let waiters = this.waiters.get(source)
-			if (waiters === undefined) {
-				waiters = new Set()
-				this.waiters.set(source, waiters)
-			}
-			waiters.add(resolve)
-		})
+		const settled = this.waitOn(this.waiters, source)
 		this.pump(source)
 		let released = false
 		return {
@@ -100,7 +95,7 @@ export class HistoryPager {
 		const window = this.mirror.windows.get(source)
 		const connection = this.hub.connectionOf(source)
 		if (window === undefined || !window.hasMore || window.oldest === null || connection === undefined) {
-			return Promise.resolve(false)
+			return this.hub.runtime.promise(Effect.succeed(false))
 		}
 		const page = connection
 			.loadOlder(this.mirror.table, window.oldest, Math.min(limit, HISTORY_PAGE_MAX))
@@ -126,14 +121,7 @@ export class HistoryPager {
 			this.idDemands.set(source, demands)
 		}
 		demands.set(token, ids)
-		const settled = new Promise<void>((resolve) => {
-			let waiters = this.idWaiters.get(source)
-			if (waiters === undefined) {
-				waiters = new Set()
-				this.idWaiters.set(source, waiters)
-			}
-			waiters.add(resolve)
-		})
+		const settled = this.waitOn(this.idWaiters, source)
 		this.pumpIds(source)
 		let released = false
 		return {
@@ -214,11 +202,23 @@ export class HistoryPager {
 		if (delayMs <= 0 || this.retryTimers.has(source)) return
 		this.retryTimers.set(
 			source,
-			setTimeout(() => {
+			after(this.hub.runtime, delayMs, () => {
 				this.retryTimers.delete(source)
 				this.pump(source)
-			}, delayMs),
+			}),
 		)
+	}
+
+	/** A wait on `source` that the next `settleAll` of `waiters` ends. */
+	private waitOn(waiters: Map<SourceKey, Set<Deferred.Deferred<void>>>, source: SourceKey): Promise<void> {
+		const settled = Deferred.makeUnsafe<void>()
+		let pending = waiters.get(source)
+		if (pending === undefined) {
+			pending = new Set()
+			waiters.set(source, pending)
+		}
+		pending.add(settled)
+		return this.hub.runtime.promise(Deferred.await(settled))
 	}
 
 	private settle(source: SourceKey): void {
@@ -226,9 +226,9 @@ export class HistoryPager {
 	}
 }
 
-const settleAll = (waiters: Map<SourceKey, Set<() => void>>, source: SourceKey): void => {
+const settleAll = (waiters: Map<SourceKey, Set<Deferred.Deferred<void>>>, source: SourceKey): void => {
 	const pending = waiters.get(source)
 	if (pending === undefined) return
 	waiters.delete(source)
-	for (const resolve of pending) resolve()
+	for (const settled of pending) Deferred.doneUnsafe(settled, Effect.void)
 }
