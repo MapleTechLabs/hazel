@@ -7,7 +7,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ExternalChannelId, OrganizationId, SyncConnectionId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
-import { type AppToast, ShowToast } from "../../app/requests"
+import { ShowToast } from "../../app/requests"
 import { ChatMigrationBackend } from "./backend"
 import {
 	CHAT_SYNC_MIGRATION_MAX_CHANNELS,
@@ -28,6 +28,8 @@ import {
 } from "./model"
 import { PROVIDER_ORDER, PROVIDERS } from "./providers"
 import { StepHeader } from "../../onboarding/components/StepLayout"
+import { showPlainToast } from "../../lib/toast"
+import { plural } from "../../lib/format"
 
 export const ChatMigrationProps = Schema.Struct({
 	/** Null until the page knows it; a provider the OAuth return names waits for it. */
@@ -287,11 +289,6 @@ export const chatMigrationLayer = Layer.mergeAll(
 type Model = ChatMigrationModel
 type Props = ChatMigrationProps
 
-const toast = (intent: AppToast["intent"], title: string, description: string | null = null) =>
-	ShowToast.make({ toast: { intent, title, description } })
-
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`
-
 /** The OAuth callback's `error_code`, as the person reads it. */
 const oauthErrorCopy = (name: string, errorCode: string | null): string =>
 	Match.value(errorCode).pipe(
@@ -312,13 +309,13 @@ const oauthErrorCopy = (name: string, errorCode: string | null): string =>
 const migratedToast = (provider: ChatSyncProvider, history: ChatSyncHistoryRange, result: MigrationResult) =>
 	result.linked === 0
 		? result.takenElsewhere > 0
-			? toast(
+			? showPlainToast(
 					"warning",
 					"Nothing was migrated",
 					`${plural(result.takenElsewhere, "channel")} already sync into another Hazel workspace.`,
 				)
-			: toast("success", "Those channels already sync")
-		: toast(
+			: showPlainToast("success", "Those channels already sync")
+		: showPlainToast(
 				"success",
 				`Migrating ${plural(result.linked, "channel")} from ${PROVIDERS[provider].name}`,
 				history === "none" ? null : "Past messages import in the background.",
@@ -715,7 +712,7 @@ const withPhase = ($: Do, phase: Phase) => $.evolve({ phase: () => phase })
 const load = ($: Do, provider: ChatSyncProvider) => {
 	const organizationId = $.props.organizationId
 	return organizationId === null
-		? $.run(toast("error", "No active organization"))
+		? $.run(showPlainToast("error", "No active organization"))
 		: $.evolve({ phase: () => Phase.Loading({ provider }), resumeProvider: () => null }).run(
 				ListWorkspaces.make({ organizationId, provider }),
 			)
@@ -729,7 +726,7 @@ const prepare = (
 ) => {
 	const organizationId = $.props.organizationId
 	return organizationId === null
-		? $.run(toast("error", "No active organization"))
+		? $.run(showPlainToast("error", "No active organization"))
 		: withPhase($, Phase.Preparing({ provider, workspace, workspaces })).run(
 				PrepareWorkspace.make({ organizationId, provider, workspace }),
 			)
@@ -757,7 +754,7 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 		RefusedAtProvider: ($, { provider, errorCode }) => {
 			const { name } = PROVIDERS[provider]
 			return withPhase($, Phase.NeedsAuthorization({ provider, isRedirecting: false })).run(
-				toast("error", `Couldn't connect ${name}`, oauthErrorCopy(name, errorCode)),
+				showPlainToast("error", `Couldn't connect ${name}`, oauthErrorCopy(name, errorCode)),
 			)
 		},
 		ResumedProvider: ($, { organizationId, provider }) =>
@@ -846,7 +843,7 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 			const { phase } = $.model
 			if (!isCurrent($.props, organizationId) || phase._tag !== "NeedsAuthorization") return $.model
 			return withPhase($, Phase.NeedsAuthorization({ ...phase, isRedirecting: false })).run(
-				toast("error", problem.title, problem.description || null),
+				showPlainToast("error", problem.title, problem.description || null),
 			)
 		},
 		ChangedWorkspaceSearch: ($, { payload }) =>
@@ -991,7 +988,7 @@ export const ChatMigrationNoDeps = ChatMigrationDef.make({
 			const { phase } = $.model
 			if (!isCurrent($.props, organizationId) || phase._tag !== "PickingChannels") return $.model
 			return withPhase($, Phase.PickingChannels({ ...phase, isSubmitting: false })).run(
-				toast("error", problem.title, problem.description || null),
+				showPlainToast("error", problem.title, problem.description || null),
 			)
 		},
 		PressedImportMore: ($) => withPhase($, Phase.ChoosingProvider()),

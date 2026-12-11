@@ -3,7 +3,7 @@ import { Locator, Scene } from "@effect/ui/testing"
 import { ChannelWebhookId, RssSubscriptionId } from "@hazel/schema"
 import { TextField } from "@hazel/ui/vocabulary/index"
 import { describe, expect, test } from "vitest"
-import { Navigate, ShowToast } from "../../../app/requests"
+import { Navigate } from "../../../app/requests"
 import { byProp, channelId, orgId, session } from "../../test-support"
 import {
 	ChannelIntegrationsMessage as M,
@@ -20,6 +20,7 @@ import {
 	WaitForConfirmReset,
 	type Webhook,
 } from "./IntegrationsPage"
+import { showPlainToast } from "../../../lib/toast"
 
 /** Channel settings, Integrations (`/:org/channels/:channelId/settings/integrations`). */
 
@@ -27,8 +28,6 @@ const NOW = Date.parse("2026-11-28T12:00:00.000Z")
 const API = "https://api.hazel.test"
 const props = { channelId, session: session(), nowMs: NOW }
 const button = (label: string) => byProp("button", "label", label)
-const toast = (intent: "success" | "error", title: string, description: string | null = null) =>
-	ShowToast.make({ toast: { intent, title, description } })
 
 const webhook = (n: number, name: string, fields: Partial<Webhook> = {}): Webhook => ({
 	id: ChannelWebhookId.make(`00000040-0000-4000-8000-00000000000${n}`),
@@ -127,7 +126,7 @@ describe("channel settings integrations", () => {
 				RunRowAction,
 				M.SucceededRowAction({ kind: "rss", rowId: feed.id, title: "Feed paused" }),
 			)
-			.expectExact(toast("success", "Feed paused"), ListRss.make({ channelId, version: 2 }))
+			.expectExact(showPlainToast("success", "Feed paused"), ListRss.make({ channelId, version: 2 }))
 	})
 
 	test("a provider's Delete arms Confirm? first, then deletes", () => {
@@ -151,7 +150,7 @@ describe("channel settings integrations", () => {
 			.expectExact(ConnectProvider.make({ channelId, provider: "openstatus" }))
 			.resolve(ConnectProvider, M.SucceededConnectProvider({ provider: "openstatus", token: "secret" }))
 			.expectExact(
-				toast("success", "OpenStatus connected"),
+				showPlainToast("success", "OpenStatus connected"),
 				ListWebhooks.make({ channelId, version: 2 }),
 			)
 			.resolve(ListWebhooks, M.SucceededListWebhooks({ version: 2, rows: [openStatus] }))
@@ -168,7 +167,7 @@ describe("channel settings integrations", () => {
 			.expectExact(CreateWebhook.make({ channelId, name: "CI", description: "", avatarUrl: "" }))
 			.resolve(CreateWebhook, M.SucceededCreateWebhook({ token: "tok", webhookUrl: `${API}/w/1` }))
 			.expectExact(
-				toast("success", "Webhook created successfully"),
+				showPlainToast("success", "Webhook created successfully"),
 				ListWebhooks.make({ channelId, version: 2 }),
 			)
 			.expect(
@@ -207,7 +206,10 @@ describe("channel settings integrations", () => {
 				RunRowAction,
 				M.SucceededRowAction({ kind: "webhook", rowId: deploys.id, title: "Webhook deleted" }),
 			)
-			.expectExact(toast("success", "Webhook deleted"), ListWebhooks.make({ channelId, version: 2 }))
+			.expectExact(
+				showPlainToast("success", "Webhook deleted"),
+				ListWebhooks.make({ channelId, version: 2 }),
+			)
 	})
 })
 

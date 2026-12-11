@@ -5,7 +5,7 @@ import { Command, Component, UiSchema } from "@effect/ui"
 import { OrganizationMemberId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
-import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { modalServices } from "./services"
 
 export const MemberRole = Schema.Literals(["member", "admin", "owner"])
@@ -70,7 +70,6 @@ export class UpdateRole extends Command.Service<UpdateRole>()("hazel/modals/Upda
 	)
 }
 
-const close = ModalEvents.RequestedClose()
 const isRole = Schema.is(MemberRole)
 
 export const ChangeRoleModalNoDeps = Hazel.component({
@@ -92,15 +91,15 @@ export const ChangeRoleModalNoDeps = Hazel.component({
 		},
 		PressedUpdate: ($) => {
 			const role = $.model.selected
-			if (role === $.props.role) return $.emit(close)
+			if (role === $.props.role) return $.emit(closeModal)
 			if ($.model.submitting || !isRole(role)) return $.model
 			return $.evolve({ submitting: true }).run(
 				UpdateRole.make({ memberId: $.props.memberId, role, name: $.props.name }),
 			)
 		},
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededUpdateRole: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededUpdateRole: ($) => $.emit(closeModal),
 		FailedUpdateRole: ($) => $.evolve({ submitting: false }),
 	},
 	view: (h, model) =>

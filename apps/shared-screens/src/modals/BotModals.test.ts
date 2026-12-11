@@ -6,7 +6,7 @@ import { CopyToken } from "./bot-token"
 import { CreateBot, CreateBotMessage, CreateBotModalNoDeps } from "./CreateBotModal"
 import { DeleteBot, DeleteBotMessage, DeleteBotModalNoDeps } from "./DeleteBotModal"
 import { ChangeBotAvatar, EditBotMessage, EditBotModalNoDeps, UpdateBot } from "./EditBotModal"
-import { ModalEvents } from "./feedback"
+import { closeModal } from "./feedback"
 import { InstallBotById, InstallBotByIdMessage, InstallBotByIdModalNoDeps } from "./InstallBotByIdModal"
 import {
 	RegenerateBotToken,
@@ -18,7 +18,6 @@ import { button, byProp, dialog, field, organizationId, session, typed } from ".
 /** The bot modals: create (then its token), edit, install by ID, regenerate a token, delete. */
 
 const botId = BotId.make("00000005-0000-4000-8000-000000000001")
-const close = ModalEvents.RequestedClose()
 const permissions = byProp("choiceGroup", "label", "Permissions")
 
 describe("create bot modal", () => {
@@ -57,7 +56,7 @@ describe("create bot modal", () => {
 			.expectExact(CopyToken.make({ token: "hzl_secret" }))
 			.resolve(CopyToken, Component.noop)
 			.fire(button("Done"), "press")
-			.emitted(close)
+			.emitted(closeModal)
 	})
 
 	test("no permissions picked: nothing is sent", () => {
@@ -95,7 +94,7 @@ describe("edit bot modal", () => {
 				}),
 			)
 			.resolve(UpdateBot, EditBotMessage.SucceededUpdateBot())
-			.emitted(close)
+			.emitted(closeModal)
 	})
 
 	test("the avatar uploads on its own and shows the new picture", () => {
@@ -164,6 +163,6 @@ describe("delete bot modal", () => {
 			.fire(button("Delete application"), "press")
 			.expectExact(DeleteBot.make({ id: botId }))
 			.resolve(DeleteBot, DeleteBotMessage.SucceededDeleteBot())
-			.emitted(close)
+			.emitted(closeModal)
 	})
 })

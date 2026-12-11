@@ -5,15 +5,13 @@
 import { UiSchema } from "@effect/ui"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
-import { ModalEvents } from "../../modals/feedback"
+import { closeModal, ModalEvents } from "../../modals/feedback"
 
 export const CustomerRawDataProps = Schema.Struct({ json: Schema.String })
 export type CustomerRawDataProps = typeof CustomerRawDataProps.Type
 
 export const CustomerRawDataMessage = UiSchema.TaggedEnum({ PressedClose: {}, DismissedDialog: {} })
 export type CustomerRawDataMessage = typeof CustomerRawDataMessage.Type
-
-const close = ModalEvents.RequestedClose()
 
 export const CustomerRawDataModal = Hazel.component({
 	name: "CustomerRawDataModal",
@@ -24,8 +22,8 @@ export const CustomerRawDataModal = Hazel.component({
 }).make({
 	init: () => ({}),
 	update: {
-		PressedClose: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
+		PressedClose: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
 	},
 	// HAZEL-GAP(pk5-dialog-size): today's dialog is the kit's `lg` size with the JSON capped at 60vh.
 	view: (h) =>

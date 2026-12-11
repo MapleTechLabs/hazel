@@ -12,7 +12,7 @@ import type { MenuGroups } from "@hazel/ui/vocabulary/content"
 import { eq, inArray, or } from "@tanstack/db"
 import { Cause, Effect, Layer, Option, Schema } from "effect"
 import { liveQuery } from "../../../../app/live"
-import { type AppToast, Navigate, ShowToast } from "../../../../app/requests"
+import { Navigate } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
 import { SuggestionPrompt } from "../../../../customers/ui/SuggestionPrompt"
@@ -48,6 +48,7 @@ import {
 	SyncDirection,
 } from "../../../chat-sync/model"
 import { featureCard, sectionBody, sectionCard } from "../../../integrations/cards"
+import { showToast } from "../../../../lib/toast"
 
 export const ChatSyncConnectionProps = Schema.Struct({
 	connectionId: SyncConnectionId,
@@ -394,8 +395,6 @@ export const chatSyncConnectionLayer = Layer.mergeAll(
 
 // HELPERS
 
-const toastOf = (toast: AppToast) => ShowToast.make({ toast })
-
 export const foundConnection = (model: ChatSyncConnectionModel): Connection | null =>
 	model.connection._tag === "Loaded" ? model.connection.connection : null
 
@@ -598,7 +597,7 @@ export const ChatSyncConnectionPageNoDeps = ChatSyncConnectionDef.make({
 			organizationId !== organizationOf($)
 				? $.model
 				: $.model.connection._tag === "Loaded"
-					? $.run(toastOf(errorToast(toFailureMessage(reason, {}))))
+					? $.run(showToast(errorToast(toFailureMessage(reason, {}))))
 					: $.evolve({ connection: () => Lookup.Failed({ reason }) }),
 		PressedRetryConnection: ($) => {
 			const organizationId = organizationOf($)
@@ -615,7 +614,7 @@ export const ChatSyncConnectionPageNoDeps = ChatSyncConnectionDef.make({
 			version !== $.model.linksVersion
 				? $.model
 				: $.model.links._tag === "Loaded"
-					? $.run(toastOf(errorToast(listLinksFailureCopy(reason))))
+					? $.run(showToast(errorToast(listLinksFailureCopy(reason))))
 					: $.evolve({ links: () => Links.Failed({ reason }) }),
 		PressedRetryLinks: ($) => $.combine((s) => s.evolve({ links: () => Links.Loading() }), reloadLinks),
 		SucceededExternals: ($, { workspaceId, channels }) =>
@@ -651,7 +650,7 @@ export const ChatSyncConnectionPageNoDeps = ChatSyncConnectionDef.make({
 			),
 		FailedDisconnect: ($, { reason }) =>
 			$.evolve({ disconnect: Confirm.failed }).run(
-				toastOf(
+				showToast(
 					errorToast(
 						toFailureMessage(reason, {
 							NotFound: {
@@ -694,12 +693,12 @@ export const ChatSyncConnectionPageNoDeps = ChatSyncConnectionDef.make({
 				(s) =>
 					s
 						.evolve({ updating: (ids) => ids.filter((id) => id !== linkId) })
-						.run(toastOf(successToast(title))),
+						.run(showToast(successToast(title))),
 				reloadLinks,
 			),
 		FailedUpdateLink: ($, { linkId, reason }) =>
 			$.evolve({ updating: (ids) => ids.filter((id) => id !== linkId) }).run(
-				toastOf(errorToast(linkFailureCopy(reason))),
+				showToast(errorToast(linkFailureCopy(reason))),
 			),
 		ConfirmedRemoveLink: ($) => {
 			const confirmed = Confirm.confirm($.model.removeLink)
@@ -716,11 +715,11 @@ export const ChatSyncConnectionPageNoDeps = ChatSyncConnectionDef.make({
 				(s) =>
 					s
 						.evolve({ removeLink: () => Confirm.closed })
-						.run(toastOf(successToast("Channel link removed"))),
+						.run(showToast(successToast("Channel link removed"))),
 				reloadLinks,
 			),
 		FailedRemoveLink: ($, { reason }) =>
-			$.evolve({ removeLink: Confirm.failed }).run(toastOf(errorToast(linkFailureCopy(reason)))),
+			$.evolve({ removeLink: Confirm.failed }).run(showToast(errorToast(linkFailureCopy(reason)))),
 		PressedLinkChannel: ($) => ($.model.form === null ? $.evolve({ form: () => emptyForm }) : $.model),
 		// `handleClose`: a closed dialog has an empty form; a running link keeps it, so its answer lands.
 		DismissedLinkForm: ($) =>
@@ -795,7 +794,7 @@ export const ChatSyncConnectionPageNoDeps = ChatSyncConnectionDef.make({
 			const form = $.model.form
 			// Closed while the channel was created: nothing is left to link.
 			if (form === null)
-				return $.run(toastOf(successToast(`Created #${channel.name}`, "It isn't linked yet.")))
+				return $.run(showToast(successToast(`Created #${channel.name}`, "It isn't linked yet.")))
 			return $.combine(
 				(s) =>
 					s.evolve({
@@ -817,7 +816,7 @@ export const ChatSyncConnectionPageNoDeps = ChatSyncConnectionDef.make({
 		},
 		FailedCreateChannel: ($, { toast }) =>
 			$.evolve({ form: (form) => form && { ...form, submission: "Idle" as const } }).run(
-				toastOf({ intent: "error", title: toast.title, description: toast.description }),
+				showToast({ intent: "error", title: toast.title, description: toast.description }),
 			),
 		// `onSuccess()` reloads the links, then `handleClose()`; then who the channel looks like.
 		SucceededCreateLink: ($, { channel, title }) =>
@@ -828,12 +827,12 @@ export const ChatSyncConnectionPageNoDeps = ChatSyncConnectionDef.make({
 							form: () => null,
 							suggestion: () => ({ channelId: channel.id, channelName: channel.name }),
 						})
-						.run(toastOf(successToast(title))),
+						.run(showToast(successToast(title))),
 				reloadLinks,
 			),
 		FailedCreateLink: ($, { reason }) =>
 			$.evolve({ form: (form) => form && { ...form, submission: "Idle" as const } }).run(
-				toastOf(errorToast(createLinkFailureCopy(reason))),
+				showToast(errorToast(createLinkFailureCopy(reason))),
 			),
 	},
 	subscriptions: ({ props, model }) => {

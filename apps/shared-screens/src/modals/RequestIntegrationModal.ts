@@ -7,7 +7,7 @@ import { OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { Session } from "../app/session"
-import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { modalServices } from "./services"
 
 export const RequestIntegrationProps = Schema.Struct({ session: Session })
@@ -95,8 +95,6 @@ export class CreateIntegrationRequest extends Command.Service<CreateIntegrationR
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 export const RequestIntegrationModalNoDeps = Hazel.component({
 	name: "RequestIntegrationModal",
 	props: RequestIntegrationProps,
@@ -132,9 +130,9 @@ export const RequestIntegrationModalNoDeps = Hazel.component({
 				}),
 			)
 		},
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededCreateRequest: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededCreateRequest: ($) => $.emit(closeModal),
 		FailedCreateRequest: ($) => $.evolve({ submitting: false }),
 	},
 	view: (h, model) => {

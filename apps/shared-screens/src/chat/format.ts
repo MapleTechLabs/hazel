@@ -2,6 +2,7 @@
  * The message list's labels, as today's chat writes them: the row clock, the date divider and the thread
  * card's age.
  */
+import { plural } from "../lib/format"
 
 const pad = (value: number) => String(value).padStart(2, "0")
 
@@ -22,8 +23,6 @@ export const sinceLabel = (sinceMs: number, nowMs: number) => {
 		? time
 		: `${since.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} ${time}`
 }
-
-const plural = (count: number, unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`
 
 /** date-fns' `formatDistanceStrict` with a suffix ("21 days ago"), as the thread card shows it. */
 export const distanceStrict = (thenMs: number, nowMs: number) => {

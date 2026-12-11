@@ -6,7 +6,7 @@ import { OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Schema } from "effect"
 import { Session } from "../app/session"
-import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -81,8 +81,6 @@ type H = Parameters<Parameters<typeof CreateSectionDef.make>[0]["view"]>[0]
 
 const errorOf = (model: CreateSectionModel) => (model.touched ? nameError(model.name.text) : null)
 
-const close = ModalEvents.RequestedClose()
-
 /** The submit with the field's text: an invalid name shows its error, a valid one is created once. */
 const submitted = (name: TextField.State) =>
 	CreateSectionDef.update(($) => {
@@ -101,9 +99,9 @@ export const CreateSectionModalNoDeps = CreateSectionDef.make({
 			$.evolve({ name: (name) => TextField.changed(name, payload), touched: true }),
 		SubmittedName: ($, { payload }) => $.combine(submitted(TextField.changed($.model.name, payload))),
 		PressedCreate: ($) => $.combine(submitted($.model.name)),
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededCreateSection: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededCreateSection: ($) => $.emit(closeModal),
 		FailedCreateSection: ($) => $.evolve({ submitting: false }),
 	},
 	view: (h: H, model) => {

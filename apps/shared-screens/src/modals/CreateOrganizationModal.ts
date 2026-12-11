@@ -8,7 +8,7 @@ import { OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { SwitchOrganization } from "../shell/Chrome"
-import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -97,8 +97,6 @@ export class CreateOrganization extends Command.Service<CreateOrganization>()(
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 export const CreateOrganizationModalNoDeps = Hazel.component({
 	name: "CreateOrganizationModal",
 	props: CreateOrganizationProps,
@@ -120,10 +118,10 @@ export const CreateOrganizationModalNoDeps = Hazel.component({
 				CreateOrganization.make({ name: $.model.name.text, slug: $.model.slug.text }),
 			)
 		},
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
 		SucceededCreateOrganization: ($, { id, slug }) =>
-			$.run(SwitchOrganization.make({ organizationId: id, slug })).emit(close),
+			$.run(SwitchOrganization.make({ organizationId: id, slug })).emit(closeModal),
 		FailedCreateOrganization: ($) => $.evolve({ submitting: false }),
 	},
 	view: (h, model) => {

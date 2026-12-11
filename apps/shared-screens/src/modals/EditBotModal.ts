@@ -18,7 +18,7 @@ import {
 	knownScopes,
 	scopesOf,
 } from "./bot-form"
-import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -133,8 +133,6 @@ export class ChangeBotAvatar extends Command.Service<ChangeBotAvatar>()("hazel/m
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 const EditBotDef = Hazel.component({
 	name: "EditBotModal",
 	props: EditBotProps,
@@ -182,9 +180,9 @@ export const EditBotModalNoDeps = EditBotDef.make({
 				}),
 			)
 		},
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededUpdateBot: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededUpdateBot: ($) => $.emit(closeModal),
 		FailedUpdateBot: ($) => $.evolve({ form: (form) => ({ ...form, submitting: false }) }),
 		PressedAvatar: ($) =>
 			$.model.uploadingAvatar

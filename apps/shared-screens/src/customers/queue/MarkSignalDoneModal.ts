@@ -8,7 +8,7 @@ import { CustomerSignalId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { Session } from "../../app/session"
-import { errorToast, ModalEvents, toast } from "../../modals/feedback"
+import { closeModal, errorToast, ModalEvents, toast } from "../../modals/feedback"
 import { modalServices } from "../../modals/services"
 import { makeCustomerActions } from "../data/actions"
 import { severityChip } from "../ui/badges"
@@ -78,7 +78,6 @@ export class MarkSignalDone extends Command.Service<MarkSignalDone>()("hazel/cus
 	)
 }
 
-const close = ModalEvents.RequestedClose()
 const isOutcome = Schema.is(SignalOutcome)
 
 export const MarkSignalDoneModalNoDeps = Hazel.component({
@@ -95,11 +94,11 @@ export const MarkSignalDoneModalNoDeps = Hazel.component({
 			return isOutcome(outcome) ? $.evolve({ outcome }) : $.model
 		},
 		ChangedNote: ($, { payload }) => $.evolve({ note: (note) => TextField.changed(note, payload) }),
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
 		PressedMarkDone: ($) => {
 			const { session, signalId } = $.props
-			if (session.organization === null || session.user === null) return $.emit(close)
+			if (session.organization === null || session.user === null) return $.emit(closeModal)
 			const organizationId = session.organization.id
 			const userId = session.user.id
 			return $.run(
@@ -110,7 +109,7 @@ export const MarkSignalDoneModalNoDeps = Hazel.component({
 					outcome: $.model.outcome,
 					note: $.model.note.text,
 				}),
-			).emit(close)
+			).emit(closeModal)
 		},
 	},
 	view: (h, model) =>
