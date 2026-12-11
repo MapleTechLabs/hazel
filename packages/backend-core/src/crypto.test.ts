@@ -20,6 +20,13 @@ describe("base64url", () => {
 })
 
 describe("Crypto", () => {
+	it("gives as many random bytes as asked, past WebCrypto's 65,536 a call", async () => {
+		const bytes = await run((crypto) => crypto.randomBytes(65_536 * 2 + 7))
+		expect(bytes.length).toBe(65_536 * 2 + 7)
+		// The last chunk is filled too: 7 zero bytes in a row is a 2^-56 chance.
+		expect(bytes.subarray(-7).some((byte) => byte !== 0)).toBe(true)
+	})
+
 	it("refuses an empty HMAC key with a CryptoError", async () => {
 		// A defect is not flipped, so it rejects here and fails the test.
 		const error = await Effect.runPromise(Effect.flip(Crypto.use((crypto) => crypto.hmacKey(""))))

@@ -145,7 +145,15 @@ const hmacVerify = (key: HmacKey, tag: Uint8Array, data: string | Uint8Array) =>
 export const webCryptoLive: Cryptography = {
 	sha256,
 	sha256Hex: (data) => Effect.map(sha256(data), Hex.encode),
-	randomBytes: (size) => Effect.sync(() => globalThis.crypto.getRandomValues(new Uint8Array(size))),
+	randomBytes: (size) =>
+		Effect.sync(() => {
+			const bytes = new Uint8Array(size)
+			// getRandomValues fills at most 65,536 bytes a call.
+			for (let at = 0; at < size; at += 65_536) {
+				globalThis.crypto.getRandomValues(bytes.subarray(at, at + 65_536))
+			}
+			return bytes
+		}),
 	hmacKey: (secret) => {
 		const bytes = bytesOf(secret)
 		return bytes.length === 0
