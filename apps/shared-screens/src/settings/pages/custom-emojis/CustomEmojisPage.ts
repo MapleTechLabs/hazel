@@ -8,14 +8,14 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { CustomEmojiId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { eq, isNull } from "@tanstack/db"
-import { Cause, Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import * as Confirm from "../../../components/ConfirmAction"
 import { relativeTimeText } from "../../../lib/relative-time"
-import { errorToast, successToast } from "../../../modals/feedback"
-import { CommonReason, type FailureMessage, reasonOf, toFailureMessage } from "../../../lib/failure-message"
+import { catchCommon, errorToast, successToast } from "../../../modals/feedback"
+import { CommonReason, type FailureMessage, toFailureMessage } from "../../../lib/failure-message"
 import { modalServices } from "../../../modals/services"
 import { cardHeader, settingsCard, settingsColumn } from "../settings-card"
 import { EMOJI_ACCEPT, EmojiFiles, HeldFile, UploadProblem, uploadCopy } from "./emoji-files"
@@ -169,11 +169,6 @@ export class ReleaseEmojiFile extends Command.Service<ReleaseEmojiFile>()("hazel
 	)
 }
 
-const errorOf = (cause: Cause.Cause<unknown>) =>
-	Option.getOrUndefined(Cause.findErrorOption(cause)) as
-		| { readonly _tag?: string; readonly reason?: unknown; readonly [key: string]: unknown }
-		| undefined
-
 /** Uploads the held image and creates the emoji; `previewUrl` names the draft the result belongs to. */
 export class CreateEmoji extends Command.Service<CreateEmoji>()("hazel/settings/emojis/Create", {
 	args: {
@@ -203,29 +198,25 @@ export class CreateEmoji extends Command.Service<CreateEmoji>()("hazel/settings/
 								}),
 							).pipe(
 								Effect.as(CustomEmojisMessage.SucceededCreateEmoji({ name, previewUrl })),
-								Effect.catchCause((cause): Effect.Effect<CustomEmojisMessage> => {
-									const error = errorOf(cause)
+								Effect.catchTags({
 									// A deleted emoji holds the name: offer to restore it with the new image.
-									if (error?._tag === "CustomEmojiDeletedExistsError")
-										return Effect.succeed(
+									CustomEmojiDeletedExistsError: (error) =>
+										Effect.succeed(
 											CustomEmojisMessage.FoundDeletedEmoji({
 												target: {
-													id: error["customEmojiId"] as CustomEmojiId,
-													name: String(error["emojiName"]),
-													imageUrl: String(error["imageUrl"]),
+													id: error.customEmojiId,
+													name: error.emojiName,
+													imageUrl: error.imageUrl,
 													newImageUrl: imageUrl,
 												},
 											}),
-										)
-									if (error?._tag === "CustomEmojiNameConflictError")
-										return Effect.succeed(
+										),
+									CustomEmojiNameConflictError: () =>
+										Effect.succeed(
 											CustomEmojisMessage.FailedCreateEmoji({ reason: "NameTaken" }),
-										)
-									// BOUNDARY: every other failure reads as its common reason.
-									return Effect.succeed(
-										CustomEmojisMessage.FailedCreateEmoji({ reason: reasonOf(error) }),
-									)
+										),
 								}),
+								catchCommon((reason) => CustomEmojisMessage.FailedCreateEmoji({ reason })),
 							),
 					}),
 				)
@@ -252,16 +243,17 @@ export class RestoreEmoji extends Command.Service<RestoreEmoji>()("hazel/setting
 				({ previewUrl, ...args }) =>
 					run(data.actions.restoreCustomEmojiAction(args)).pipe(
 						Effect.as(CustomEmojisMessage.SucceededRestoreEmoji({ name: args.name, previewUrl })),
-						Effect.catchCause((cause) => {
-							const error = errorOf(cause)
-							const reason: RestoreFailure =
-								error?._tag === "CustomEmojiNotFoundError"
-									? "NotFound"
-									: error?._tag === "CustomEmojiNameConflictError"
-										? "NameTaken"
-										: reasonOf(error)
-							return Effect.succeed(CustomEmojisMessage.FailedRestoreEmoji({ reason }))
+						Effect.catchTags({
+							CustomEmojiNotFoundError: () =>
+								Effect.succeed(
+									CustomEmojisMessage.FailedRestoreEmoji({ reason: "NotFound" }),
+								),
+							CustomEmojiNameConflictError: () =>
+								Effect.succeed(
+									CustomEmojisMessage.FailedRestoreEmoji({ reason: "NameTaken" }),
+								),
 						}),
+						catchCommon((reason) => CustomEmojisMessage.FailedRestoreEmoji({ reason })),
 					),
 		),
 	)
@@ -278,12 +270,11 @@ export class DeleteEmoji extends Command.Service<DeleteEmoji>()("hazel/settings/
 				({ emojiId, name }) =>
 					run(data.actions.deleteCustomEmojiAction({ emojiId })).pipe(
 						Effect.as(CustomEmojisMessage.SucceededDeleteEmoji({ name })),
-						Effect.catchCause((cause) => {
-							const error = errorOf(cause)
-							const reason: DeleteFailure =
-								error?._tag === "CustomEmojiNotFoundError" ? "NotFound" : reasonOf(error)
-							return Effect.succeed(CustomEmojisMessage.FailedDeleteEmoji({ reason }))
+						Effect.catchTags({
+							CustomEmojiNotFoundError: () =>
+								Effect.succeed(CustomEmojisMessage.FailedDeleteEmoji({ reason: "NotFound" })),
 						}),
+						catchCommon((reason) => CustomEmojisMessage.FailedDeleteEmoji({ reason })),
 					),
 		),
 	)

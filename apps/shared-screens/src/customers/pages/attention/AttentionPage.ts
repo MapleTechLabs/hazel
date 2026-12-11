@@ -7,8 +7,7 @@
 import { Command, Component, Renderer, Subscription, UiSchema } from "@effect/ui"
 import { Clipboard } from "@hazel/client-data/platform"
 import { TEMPLATES } from "@hazel/domain/customers"
-import type { CustomerSignalId } from "@hazel/schema"
-import { CustomerAccountId, OrganizationId, UserId } from "@hazel/schema"
+import { CustomerAccountId, CustomerSignalId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { Navigate, OpenModal, ShowToast } from "../../../app/requests"
@@ -156,7 +155,7 @@ export const AttentionModel = Schema.Struct({
 	members: Schema.Array(MemberRow),
 	lastComputedAtMs: Schema.NullOr(Schema.Finite),
 	/** The selected signal (in account grouping, the account's top signal). */
-	selectedId: Schema.NullOr(Schema.String),
+	selectedId: Schema.NullOr(CustomerSignalId),
 	isPreviewOpen: Schema.Boolean,
 	/** Counts "Try again" on the preview's detail. */
 	detailAttempt: Schema.Finite,
@@ -179,7 +178,7 @@ export const AttentionMessage = UiSchema.TaggedEnum({
 	PressedShowAllOwners: {},
 	PressedClearNarrowing: {},
 
-	PressedRow: { signalId: Schema.String },
+	PressedRow: { signalId: CustomerSignalId },
 	DismissedPreview: {},
 	PressedQueueKey: { key: QueueKey },
 	SelectedAssign: { id: Schema.String },
@@ -208,23 +207,30 @@ const settled = (action: SignalAction) =>
 
 /** Assigns the signal (null: unassign); optimistic, so the row changes at once. */
 export class AssignSignal extends Command.Service<AssignSignal>()("hazel/attention/AssignSignal", {
-	args: { organizationId: OrganizationId, signalId: Schema.String, assigneeUserId: Schema.NullOr(UserId) },
+	args: {
+		organizationId: OrganizationId,
+		signalId: CustomerSignalId,
+		assigneeUserId: Schema.NullOr(UserId),
+	},
 	success: AttentionMessage,
 }) {
 	static readonly layer = this.toLayer(
 		Effect.map(modalServices, ({ data, run }) => {
 			const { assignSignalAction } = makeCustomerActions(data)
 			return ({ signalId, ...args }) =>
-				run(assignSignalAction({ ...args, signalId: signalId as CustomerSignalId })).pipe(
-					settled("assign"),
-				)
+				run(assignSignalAction({ ...args, signalId })).pipe(settled("assign"))
 		}),
 	)
 }
 
 /** Snoozes the signal until `untilMs`. */
 export class SnoozeSignal extends Command.Service<SnoozeSignal>()("hazel/attention/SnoozeSignal", {
-	args: { organizationId: OrganizationId, userId: UserId, signalId: Schema.String, untilMs: Schema.Finite },
+	args: {
+		organizationId: OrganizationId,
+		userId: UserId,
+		signalId: CustomerSignalId,
+		untilMs: Schema.Finite,
+	},
 	success: AttentionMessage,
 }) {
 	static readonly layer = this.toLayer(
@@ -234,7 +240,7 @@ export class SnoozeSignal extends Command.Service<SnoozeSignal>()("hazel/attenti
 				run(
 					snoozeSignalAction({
 						...args,
-						signalId: signalId as CustomerSignalId,
+						signalId,
 						until: new Date(untilMs),
 					}),
 				).pipe(settled("snooze"))
@@ -244,16 +250,14 @@ export class SnoozeSignal extends Command.Service<SnoozeSignal>()("hazel/attenti
 
 /** Snoozed, done or dismissed back to open. */
 export class ReopenSignal extends Command.Service<ReopenSignal>()("hazel/attention/ReopenSignal", {
-	args: { organizationId: OrganizationId, signalId: Schema.String },
+	args: { organizationId: OrganizationId, signalId: CustomerSignalId },
 	success: AttentionMessage,
 }) {
 	static readonly layer = this.toLayer(
 		Effect.map(modalServices, ({ data, run }) => {
 			const { reopenSignalAction } = makeCustomerActions(data)
 			return ({ signalId, organizationId }) =>
-				run(reopenSignalAction({ organizationId, signalId: signalId as CustomerSignalId })).pipe(
-					settled("reopen"),
-				)
+				run(reopenSignalAction({ organizationId, signalId })).pipe(settled("reopen"))
 		}),
 	)
 }
@@ -331,12 +335,10 @@ const viewerOf = (props: AttentionProps): Viewer => ({
 
 const stateOf = (model: AttentionModel): QueueState => ({ ...model, search: model.search.text })
 
-const asId = (id: string | null) => id as CustomerSignalId | null
-
-const selectedSignalOf = (model: AttentionModel) => signalById(model, asId(model.selectedId))
+const selectedSignalOf = (model: AttentionModel) => signalById(model, model.selectedId)
 
 const isSelectionVisible = (model: AttentionModel, viewer: Viewer) =>
-	model.selectedId !== null && rowIds(stateOf(model), viewer).includes(model.selectedId as CustomerSignalId)
+	model.selectedId !== null && rowIds(stateOf(model), viewer).includes(model.selectedId)
 
 const actorOf = (session: Session) =>
 	session.organization === null || session.user === null
@@ -349,7 +351,7 @@ const customerHrefOf = (session: Session, accountId: string) =>
 /** After the rows change, a selection that left the tab moves to its neighbour so the keyboard keeps going. */
 const followSelection = (before: AttentionModel, after: AttentionModel, viewer: Viewer): AttentionModel => {
 	if (after.selectedId === null || before.signals === null || before.accounts === null) return after
-	const id = after.selectedId as CustomerSignalId
+	const id = after.selectedId
 	const previous = rowIds(stateOf(before), viewer)
 	if (!previous.includes(id)) return after
 	return { ...after, selectedId: neighbourOf(previous, rowIds(stateOf(after), viewer), id) }
@@ -430,7 +432,7 @@ const ensureSelection = (model: AttentionModel, viewer: Viewer): AttentionModel 
 const move = (model: AttentionModel, viewer: Viewer, step: 1 | -1): AttentionModel => {
 	const ids = rowIds(stateOf(model), viewer)
 	if (ids.length === 0) return model
-	const index = model.selectedId === null ? -1 : ids.indexOf(model.selectedId as CustomerSignalId)
+	const index = model.selectedId === null ? -1 : ids.indexOf(model.selectedId)
 	const next = index < 0 ? 0 : Math.min(ids.length - 1, Math.max(0, index + step))
 	return { ...model, selectedId: ids[next] ?? null }
 }

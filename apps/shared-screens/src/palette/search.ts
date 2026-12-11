@@ -3,9 +3,13 @@
  * and server hits merge, and the recent searches (from today's `search-update.ts` and `server-search.ts`).
  */
 import type { MessageSearchPayload, MessageSearchResponse } from "@hazel/domain/rpc"
-import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
+import { ChannelId, type OrganizationId, UserId } from "@hazel/schema"
+import { Option, Schema } from "effect"
 import { HAS_FILTER_VALUES, parseDateFilter, parseSearchInput } from "../lib/search-filter-parser"
 import type { RecentSearch, SearchFilter, SearchResult, Suggestion } from "./model"
+
+const decodeUserId = Schema.decodeUnknownOption(UserId)
+const decodeChannelId = Schema.decodeUnknownOption(ChannelId)
 
 export const SEARCH_LIMIT = 50
 export const MAX_RECENT_SEARCHES = 10
@@ -85,8 +89,12 @@ export const toSearchRequest = (
 		query: text.slice(0, 500),
 		limit: SEARCH_LIMIT,
 	}
-	if (from !== undefined) request.authorId = from.id as UserId
-	if (inChannel !== undefined) request.channelId = inChannel.id as ChannelId
+	// A filter's id is the picked row's, so it decodes; one that does not is left out of the request.
+	const authorId = from === undefined ? undefined : Option.getOrUndefined(decodeUserId(from.id))
+	const channelId =
+		inChannel === undefined ? undefined : Option.getOrUndefined(decodeChannelId(inChannel.id))
+	if (authorId !== undefined) request.authorId = authorId
+	if (channelId !== undefined) request.channelId = channelId
 	if (before !== null) request.before = before
 	if (after !== null) request.after = after
 	return request

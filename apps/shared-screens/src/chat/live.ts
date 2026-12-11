@@ -38,15 +38,15 @@ export const PAGE_SIZE = 50
 /** Each channel's current window, and who follows it: one per mounted list. */
 export class MessageWindows extends Context.Service<MessageWindows>()("hazel/chat/MessageWindows", {
 	make: Effect.sync(() => {
-		const windows = new Map<string, LiveQueryWindow>()
-		const listeners = new Map<string, Set<(window: LiveQueryWindow) => void>>()
-		const read = (channelId: string): LiveQueryWindow =>
+		const windows = new Map<ChannelId, LiveQueryWindow>()
+		const listeners = new Map<ChannelId, Set<(window: LiveQueryWindow) => void>>()
+		const read = (channelId: ChannelId): LiveQueryWindow =>
 			windows.get(channelId) ?? { offset: 0, limit: PAGE_SIZE }
-		const set = (channelId: string, window: LiveQueryWindow) => {
+		const set = (channelId: ChannelId, window: LiveQueryWindow) => {
 			windows.set(channelId, window)
 			for (const listener of listeners.get(channelId) ?? []) listener(window)
 		}
-		const changes = (channelId: string): Stream.Stream<LiveQueryWindow> =>
+		const changes = (channelId: ChannelId): Stream.Stream<LiveQueryWindow> =>
 			Stream.callback<LiveQueryWindow>((queue) =>
 				Effect.acquireRelease(
 					Effect.sync(() => {

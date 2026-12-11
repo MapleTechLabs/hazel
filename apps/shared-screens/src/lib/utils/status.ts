@@ -1,40 +1,33 @@
+import { Match } from "effect"
+
 export type PresenceStatus = "online" | "away" | "busy" | "dnd" | "offline"
 
 /**
  * Returns solid background class for status dot indicators
  */
 export function getStatusDotColor(status?: PresenceStatus | string): string {
-	switch (status) {
-		case "online":
-			return "bg-success"
-		case "away":
-		case "busy":
-			return "bg-warning"
-		case "dnd":
-			return "bg-danger"
-		default:
-			// Hollow: a filled gray dot disappears against dark avatars and backgrounds.
-			return "bg-bg inset-ring-2 inset-ring-muted-fg"
-	}
+	return Match.value(status).pipe(
+		Match.when("online", () => "bg-success"),
+		Match.when(Match.is("away", "busy"), () => "bg-warning"),
+		Match.when("dnd", () => "bg-danger"),
+		// Hollow: a filled gray dot disappears against dark avatars and backgrounds.
+		Match.orElse(() => "bg-bg inset-ring-2 inset-ring-muted-fg"),
+	)
 }
 
 /**
  * Returns the Badge component intent for a given presence status
  */
-export function getStatusBadgeIntent(
-	status?: PresenceStatus | string,
-): "success" | "warning" | "danger" | "secondary" {
-	switch (status) {
-		case "online":
-			return "success"
-		case "away":
-		case "busy":
-			return "warning"
-		case "dnd":
-			return "danger"
-		default:
-			return "secondary"
-	}
+type StatusBadgeIntent = "success" | "warning" | "danger" | "secondary"
+
+export function getStatusBadgeIntent(status?: PresenceStatus | string): StatusBadgeIntent {
+	return Match.value(status).pipe(
+		Match.withReturnType<StatusBadgeIntent>(),
+		Match.when("online", () => "success"),
+		Match.when(Match.is("away", "busy"), () => "warning"),
+		Match.when("dnd", () => "danger"),
+		Match.orElse(() => "secondary"),
+	)
 }
 
 /**

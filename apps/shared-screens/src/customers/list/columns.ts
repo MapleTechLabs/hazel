@@ -5,7 +5,7 @@
 import * as Customers from "@hazel/domain/customers"
 import type { UserId } from "@hazel/schema"
 import type { Content } from "@hazel/ui/vocabulary/index"
-import { Array, Order } from "effect"
+import { Array, Match, Order } from "effect"
 import { fundingStageRank, headquartersLabel } from "../data/company"
 import type { AccountRow, MemberRow } from "../data/queries"
 import { groupRows } from "../data/groups"
@@ -161,42 +161,37 @@ const keyOf = (
 	ownerName: (id: UserId | null) => string,
 	direction: "asc" | "desc",
 ): number | string | null => {
-	switch (column) {
-		case "name":
-			return account.name.toLowerCase()
-		case "owner":
-			return account.ownerUserId === null ? "￿" : ownerName(account.ownerUserId).toLowerCase()
-		case "stage":
-			return STAGE_ORDER[account.lifecycleStage]
-		case "plan":
-			return (account.planName ?? "￿").toLowerCase()
-		case "mrr":
-			return account.mrrMinor
-		case "active_users_30d":
-			return account.activeUsers30d
-		case "usage_trend":
-			return nullsLast(account.activeUsersTrendPct, direction)
-		case "last_active":
-			return nullsLast(account.lastActiveAtMs, direction)
-		case "open_signals":
-			return account.openRiskHigh * 100 + account.openRiskMedium * 10 + account.openRiskLow
-		case "customer_since":
-			return account.firstSeenAtMs
-		case "tags":
-			return account.tags.length
-		case "industry":
-			return lowerOrNull(industryOf(account))
-		case "company_size": {
+	return Match.value(column).pipe(
+		Match.when("name", () => account.name.toLowerCase()),
+		Match.when("owner", () =>
+			account.ownerUserId === null ? "￿" : ownerName(account.ownerUserId).toLowerCase(),
+		),
+		Match.when("stage", () => STAGE_ORDER[account.lifecycleStage]),
+		Match.when("plan", () => (account.planName ?? "￿").toLowerCase()),
+		Match.when("mrr", () => account.mrrMinor),
+		Match.when("active_users_30d", () => account.activeUsers30d),
+		Match.when("usage_trend", () => nullsLast(account.activeUsersTrendPct, direction)),
+		Match.when("last_active", () => nullsLast(account.lastActiveAtMs, direction)),
+		Match.when(
+			"open_signals",
+			() => account.openRiskHigh * 100 + account.openRiskMedium * 10 + account.openRiskLow,
+		),
+		Match.when("customer_since", () => account.firstSeenAtMs),
+		Match.when("tags", () => account.tags.length),
+		Match.when("industry", () => lowerOrNull(industryOf(account))),
+		Match.when("company_size", () => {
 			const range = employeeRangeOf(account)
 			return range === null ? null : Customers.EmployeeRange.literals.indexOf(range)
-		}
-		case "headquarters":
-			return lowerOrNull(account.company === null ? null : headquartersLabel(account.company))
-		case "funding": {
+		}),
+		Match.when("headquarters", () =>
+			lowerOrNull(account.company === null ? null : headquartersLabel(account.company)),
+		),
+		Match.when("funding", () => {
 			const stage = fundingOf(account)
 			return stage === null ? null : fundingStageRank(stage)
-		}
-	}
+		}),
+		Match.exhaustive,
+	)
 }
 
 export const sortAccounts = (
