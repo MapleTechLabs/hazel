@@ -13,6 +13,7 @@ import type { OrganizationId } from "@hazel/schema"
 import { and, eq } from "@tanstack/db"
 import {
 	Context,
+	DateTime,
 	Deferred,
 	Duration,
 	Effect,
@@ -121,19 +122,20 @@ export const settledChanges = (hold: EmptyHold): Stream.Stream<boolean> =>
 /**
  * A session that names no organization: the user's first membership, read only while `hold` is
  * settled (a partial answer could name a newer one whose row synced first, at the start or after
- * sources are added later), and read again each time it settles; then pinned with `pin` so it stays
- * that one, and a membership lost later is a session with none, not the next one.
+ * sources are added later); then pinned with `pin` so it stays that one, and a membership lost
+ * later is a session with none, not the next one. `memberships` only says when to look: each look
+ * is `readNow`, the rows as they are at that moment, since a settle can arrive before the live
+ * query has passed on the row that settled it.
  */
 export const firstMembership = <A extends { readonly organization: { readonly id: OrganizationId } }>(
 	hold: EmptyHold,
 	memberships: Stream.Stream<A | undefined>,
+	readNow: Effect.Effect<A | undefined>,
 	pin: (id: OrganizationId) => Effect.Effect<void>,
 ): Stream.Stream<A | undefined> =>
-	Stream.zipLatest(memberships, settledChanges(hold)).pipe(
-		// Asked again as each pair goes out: the two streams run apart, so a row may be paired with
-		// a settle from before sources were added.
-		Stream.filter(([, isSettled]) => isSettled && hold.isSettled()),
-		Stream.map(([row]) => row),
+	Stream.merge(memberships, settledChanges(hold)).pipe(
+		Stream.filter(() => hold.isSettled()),
+		Stream.mapEffect(() => readNow),
 		Stream.tap((row) => (row === undefined ? Effect.void : pin(row.organization.id))),
 	)
 
@@ -156,6 +158,9 @@ export const switchStep = (input: {
 		: input.current === input.organizationId && input.isIn
 			? { _tag: "Back" }
 			: { _tag: "Enter" }
+
+const epochMs = (value: Date | DateTime.Utc) =>
+	value instanceof Date ? value.getTime() : DateTime.toEpochMillis(value)
 
 /** The session's organization: the user's membership row in it, as the session shows it. */
 const sessionOf = (user: SessionUser, row: MembershipRow | undefined): Session => ({
@@ -206,6 +211,26 @@ export const makeCurrentSession = (me: CurrentUser.Schema, organizationId: Organ
 				// "not loaded", not "not a member" (which would show onboarding or the workspace list).
 				{ holdEmptyUntil: data.orgSourcesSettled },
 			)
+		/** The user's first membership as the synced rows are now (what `membershipIn(null)` selects). */
+		const firstMembershipNow = Effect.sync((): MembershipRow | undefined => {
+			const rows = Array.from(organizationMemberCollection.values()).flatMap((member) => {
+				const org =
+					member.userId === me.id ? organizationCollection.get(member.organizationId) : undefined
+				return org === undefined ? [] : [{ member, org }]
+			})
+			const first = rows.sort((a, b) => epochMs(a.member.createdAt) - epochMs(b.member.createdAt))[0]
+			return first === undefined
+				? undefined
+				: {
+						member: { id: first.member.id, role: first.member.role },
+						organization: {
+							id: first.org.id,
+							name: first.org.name,
+							slug: first.org.slug,
+							logoUrl: first.org.logoUrl,
+						},
+					}
+		})
 		// The organization the session is in, with its membership: a pick of the same one from the
 		// workspace list then goes back (More's "Switch workspace"), else it asks again.
 		const current = yield* Ref.make<OrganizationId | null>(null)
@@ -216,11 +241,15 @@ export const makeCurrentSession = (me: CurrentUser.Schema, organizationId: Organ
 			SubscriptionRef.changes(organization).pipe(
 				Stream.switchMap((orgId) =>
 					orgId === null
-						? firstMembership(data.orgSourcesSettled, membershipIn(null), (id) =>
-								// Only while none is chosen: a switch the user made meanwhile stands.
-								SubscriptionRef.updateSome(organization, (chosen) =>
-									chosen === null ? Option.some(id) : Option.none(),
-								),
+						? firstMembership(
+								data.orgSourcesSettled,
+								membershipIn(null),
+								firstMembershipNow,
+								(id) =>
+									// Only while none is chosen: a switch the user made meanwhile stands.
+									SubscriptionRef.updateSome(organization, (chosen) =>
+										chosen === null ? Option.some(id) : Option.none(),
+									),
 							)
 						: membershipIn(orgId),
 				),

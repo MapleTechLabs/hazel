@@ -113,67 +113,84 @@ describe("firstMembership", () => {
 		}
 	}
 
+	type Row = { readonly organization: { readonly id: OrganizationId } }
+	/**
+	 * The synced rows (`synced`, what `readNow` reads) and the live query's answers (`live`), which
+	 * can trail them; `seen` what the session got, `pinned` what was pinned.
+	 */
+	const run = Effect.gen(function* () {
+		const sources = hold()
+		const live = yield* PubSub.unbounded<Row | undefined>()
+		const synced = yield* Ref.make<ReadonlyArray<Row>>([])
+		const pinned = yield* Ref.make<ReadonlyArray<OrganizationId>>([])
+		const seen = yield* Ref.make<ReadonlyArray<OrganizationId | undefined>>([])
+		yield* Effect.forkChild(
+			Stream.runForEach(
+				firstMembership(
+					sources.hold,
+					Stream.fromPubSub(live),
+					Effect.map(Ref.get(synced), (rows) => rows[0]),
+					(id) => Ref.update(pinned, (p) => [...p, id]),
+				),
+				(next) => Ref.update(seen, (s) => [...s, next?.organization.id]),
+			),
+		)
+		yield* flush
+		/** A row synced (oldest first), and the live query saying so. */
+		const sync = (rows: ReadonlyArray<Row>) =>
+			Effect.andThen(Ref.set(synced, rows), PubSub.publish(live, rows[0]))
+		return { sources, live, synced, pinned, seen, sync }
+	})
+
 	it.effect("reads nothing before the sources settle, then pins the first membership", () =>
 		Effect.gen(function* () {
-			const sources = hold()
-			const rows = yield* PubSub.unbounded<
-				{ readonly organization: { readonly id: OrganizationId } } | undefined
-			>()
-			const pinned = yield* Ref.make<ReadonlyArray<OrganizationId>>([])
-			const seen = yield* Ref.make<ReadonlyArray<OrganizationId | undefined>>([])
-			yield* Effect.forkChild(
-				Stream.runForEach(
-					firstMembership(sources.hold, Stream.fromPubSub(rows), (id) =>
-						Ref.update(pinned, (p) => [...p, id]),
-					),
-					(next) => Ref.update(seen, (s) => [...s, next?.organization.id]),
-				),
-			)
-			yield* flush
+			const { sources, pinned, seen, sync } = yield* run
 			// A partial answer: only the newer workspace has synced.
-			yield* PubSub.publish(rows, row(acme))
+			yield* sync([row(acme)])
 			yield* flush
 			assert.deepStrictEqual(yield* Ref.get(pinned), [])
 			// The older one arrives, then the sources settle: it is the first.
-			yield* PubSub.publish(rows, row(hazel))
+			yield* sync([row(hazel), row(acme)])
 			yield* Effect.sync(() => sources.set(true))
 			yield* flush
 			assert.deepStrictEqual(yield* Ref.get(pinned), [hazel])
-			assert.deepStrictEqual(yield* Ref.get(seen), [hazel])
+			assert.deepStrictEqual((yield* Ref.get(seen)).at(-1), hazel)
+		}),
+	)
+
+	it.effect("a settle ahead of the live query's answer reads the rows as they are", () =>
+		Effect.gen(function* () {
+			const { sources, live, synced, pinned, sync } = yield* run
+			yield* sync([row(acme)])
+			yield* flush
+			// The older row is in and the sources settle, but the live query still says the newer one.
+			yield* Ref.set(synced, [row(hazel), row(acme)])
+			yield* Effect.sync(() => sources.set(true))
+			yield* flush
+			assert.deepStrictEqual(yield* Ref.get(pinned), [hazel])
+			yield* PubSub.publish(live, row(hazel))
+			yield* flush
+			assert.deepStrictEqual(new Set(yield* Ref.get(pinned)), new Set([hazel]))
 		}),
 	)
 
 	it.effect("settled with none, then sources added later: waits for them again before it pins", () =>
 		Effect.gen(function* () {
-			const sources = hold()
-			const rows = yield* PubSub.unbounded<
-				{ readonly organization: { readonly id: OrganizationId } } | undefined
-			>()
-			const pinned = yield* Ref.make<ReadonlyArray<OrganizationId>>([])
-			const seen = yield* Ref.make<ReadonlyArray<OrganizationId | undefined>>([])
-			yield* Effect.forkChild(
-				Stream.runForEach(
-					firstMembership(sources.hold, Stream.fromPubSub(rows), (id) =>
-						Ref.update(pinned, (p) => [...p, id]),
-					),
-					(next) => Ref.update(seen, (s) => [...s, next?.organization.id]),
-				),
-			)
-			yield* flush
+			const { sources, live, pinned, seen, sync } = yield* run
 			// Settled, in no workspace: a session with none, nothing pinned.
-			yield* PubSub.publish(rows, undefined)
+			yield* PubSub.publish(live, undefined)
 			yield* Effect.sync(() => sources.set(true))
 			yield* flush
-			assert.deepStrictEqual(yield* Ref.get(seen), [undefined])
+			assert.deepStrictEqual(new Set(yield* Ref.get(seen)), new Set([undefined]))
 			// Two workspaces' sources are added (unsettled); the newer one syncs first.
 			yield* Effect.sync(() => sources.set(false))
-			yield* PubSub.publish(rows, row(acme))
+			yield* sync([row(acme)])
 			yield* flush
 			assert.deepStrictEqual(yield* Ref.get(pinned), [])
-			yield* PubSub.publish(rows, row(hazel))
+			yield* sync([row(hazel), row(acme)])
 			yield* Effect.sync(() => sources.set(true))
 			yield* flush
-			assert.deepStrictEqual(yield* Ref.get(pinned), [hazel])
+			assert.deepStrictEqual(new Set(yield* Ref.get(pinned)), new Set([hazel]))
 		}),
 	)
 })
