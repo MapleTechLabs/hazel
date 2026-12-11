@@ -1,3 +1,4 @@
+import { ChannelId, NotificationId } from "@hazel/schema"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 import type { HttpClientRequest } from "effect/http"
@@ -22,6 +23,8 @@ const generateKey = async () => {
 	return { pair, base64, pem }
 }
 
+const CHANNEL = ChannelId.make("00000000-0000-4000-8000-0000000000c1")
+
 const notification: ApnsNotification = {
 	environment: "development",
 	token: "ab".repeat(32),
@@ -33,9 +36,9 @@ const notification: ApnsNotification = {
 			alert: { title: "Ada · #general", body: "hi" },
 			sound: "default",
 			badge: 2,
-			"thread-id": "c-1",
+			"thread-id": CHANNEL,
 		},
-		hazel: { path: "/acme/chat/c-1", channelId: "c-1", notificationId: "n-1" },
+		hazel: { path: `/acme/chat/${CHANNEL}`, channelId: CHANNEL, notificationId: NotificationId.make("00000000-0000-4000-8000-0000000000a1") },
 	},
 }
 

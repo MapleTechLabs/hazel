@@ -15,6 +15,7 @@
  *      sending handler, inside its `db.transaction`.
  */
 import { Database, type DatabaseError } from "@hazel/db"
+import type { OrganizationId } from "@hazel/schema"
 import { enqueue } from "@hazel/sync-do"
 import { Clock, Context, Effect, Schema } from "effect"
 import type { SqlClient } from "effect/sql/SqlClient"
@@ -141,7 +142,7 @@ export class EffectSenderRefusedError extends Schema.TaggedError<
 >()("EffectSenderRefusedError", { kind: Schema.String, message: Schema.String }) {}
 
 /** Fail unless the current sender is the `OrgObject` of `organizationId`. */
-export const requireOrgSender = (kind: string, organizationId: string) =>
+export const requireOrgSender = (kind: string, organizationId: OrganizationId) =>
 	Effect.flatMap(CurrentEffectSender, (sender) =>
 		isOrgSender(sender, organizationId)
 			? Effect.void
@@ -154,7 +155,7 @@ export const requireOrgSender = (kind: string, organizationId: string) =>
 	)
 
 /** True when `sender` is the `OrgObject` of `organizationId`. */
-export const isOrgSender = (sender: EffectSender, organizationId: string) =>
+export const isOrgSender = (sender: EffectSender, organizationId: OrganizationId) =>
 	sender.kind === "org" && sender.id === organizationId
 
 /** What `applyEffect` sends to the receiving object. */

@@ -5,7 +5,7 @@
  */
 import { SQLite, schema } from "@hazel/db"
 import { CurrentUser, UnauthorizedError } from "@hazel/domain"
-import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
+import type { ChannelId, OrganizationExportId, OrganizationId, UserId } from "@hazel/schema"
 import { Cause, Effect, Exit, Option, type Scope } from "effect"
 import { afterEach, describe, expect, it } from "vitest"
 import { decodeExit, encodePayload, type HazelRpcTag, rpcFor } from "../../rpc/dispatch"
@@ -184,7 +184,7 @@ interface ExportLine {
 	readonly row: Record<string, unknown>
 }
 
-const readExport = (world: World, exportId: string, parts: number): Array<ExportLine> => {
+const readExport = (world: World, exportId: OrganizationExportId, parts: number): Array<ExportLine> => {
 	const lines: Array<ExportLine> = []
 	for (let index = 0; index < parts; index++) {
 		const body = world.objects.exportFiles.get(orgExportPartKey(world.orgId, exportId, index))

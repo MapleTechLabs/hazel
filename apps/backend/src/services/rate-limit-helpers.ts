@@ -7,6 +7,7 @@
  */
 
 import { RateLimitExceededError } from "@hazel/domain"
+import type { UserId } from "@hazel/schema"
 import { Effect } from "effect"
 import { RateLimiter } from "./rate-limiter"
 
@@ -70,7 +71,7 @@ interface RateLimitCheck {
  * cannot be reached the request goes through.
  */
 const makeRateLimitCheck = ({ name, label, keyPrefix, config, message }: RateLimitCheck) =>
-	Effect.fn(`RateLimitHelpers.${name}`)(function* (userId: string) {
+	Effect.fn(`RateLimitHelpers.${name}`)(function* (userId: UserId) {
 		const rateLimiter = yield* RateLimiter
 
 		const result = yield* rateLimiter

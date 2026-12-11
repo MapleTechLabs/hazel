@@ -10,6 +10,7 @@
  * `INTEGRATION_ENCRYPTION_KEY`, which every stage has, so it needs no config of its own.
  */
 import { Crypto } from "@hazel/backend-core"
+import type { OrganizationExportId, OrganizationId } from "@hazel/schema"
 import type { R2Bucket } from "@cloudflare/workers-types"
 import { Config, Context, Effect, Layer, Option, Schema } from "effect"
 
@@ -24,12 +25,12 @@ const KEY_LABEL = "hazel/org-export-url/v1"
 
 /** What a signed URL names: one export, and how many parts it has. */
 export interface OrgExportLocation {
-	readonly organizationId: string
-	readonly exportId: string
+	readonly organizationId: OrganizationId
+	readonly exportId: OrganizationExportId
 	readonly parts: number
 }
 
-export const orgExportPartKey = (organizationId: string, exportId: string, index: number) =>
+export const orgExportPartKey = (organizationId: OrganizationId, exportId: OrganizationExportId, index: number) =>
 	`${ORG_EXPORT_PREFIX}${organizationId}/${exportId}/part-${String(index).padStart(6, "0")}.ndjson`
 
 export class OrgExportStoreError extends Schema.TaggedError<
@@ -100,7 +101,7 @@ export class OrgExports extends Context.Service<OrgExports>()("@hazel/backend/Or
 		// The encryption key itself never signs.
 		const signingKey = yield* cryptography.derivedHmacKey(rootSecret, KEY_LABEL)
 
-		const putPart = (organizationId: string, exportId: string, index: number, body: string) =>
+		const putPart = (organizationId: OrganizationId, exportId: OrganizationExportId, index: number, body: string) =>
 			store.put(orgExportPartKey(organizationId, exportId, index), body)
 
 		/** A URL serving the export's parts as one file until `ORG_EXPORT_URL_TTL_MS` from `now`. */
@@ -137,7 +138,7 @@ export class OrgExports extends Context.Service<OrgExports>()("@hazel/backend/Or
 			)
 		})
 
-		const readPart = (organizationId: string, exportId: string, index: number) =>
+		const readPart = (organizationId: OrganizationId, exportId: OrganizationExportId, index: number) =>
 			store.read(orgExportPartKey(organizationId, exportId, index))
 
 		/** Where an uploaded attachment is served (`S3_PUBLIC_URL/<id>`), when uploads are public. */

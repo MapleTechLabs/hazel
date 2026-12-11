@@ -12,6 +12,7 @@ import type {
 	OrganizationId,
 	UserId,
 } from "@hazel/schema"
+import { OrganizationExportId } from "@hazel/schema"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { derivedThreadChannelId } from "@hazel/domain/thread-id"
@@ -112,7 +113,7 @@ describe("golden: signed URLs", () => {
 		)
 		const location = {
 			organizationId: "0b7c8f8e-4a71-4d2e-9a43-0c7c4b0f8a11" as OrganizationId,
-			exportId: "6f1c1b62-3e1f-4f6e-8f0a-9a1d2c3b4e5f",
+			exportId: OrganizationExportId.make("6f1c1b62-3e1f-4f6e-8f0a-9a1d2c3b4e5f"),
 			parts: 3,
 		}
 		const signed = await Effect.runPromise(

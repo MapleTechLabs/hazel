@@ -13,6 +13,7 @@
  *
  * Local workerd has no HTTP/2 to APNs: there the request fails as `ApnsRequestError`.
  */
+import type { ChannelId } from "@hazel/schema"
 import { Clock, Config, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
 import { HttpClient, HttpClientRequest } from "effect/http"
@@ -52,7 +53,7 @@ export interface ApnsVoipPayload {
 	readonly hazel:
 		| {
 				readonly kind: "call"
-				readonly channelId: string
+				readonly channelId: ChannelId
 				readonly startedAt: number
 				/** Who the phone shows as calling. */
 				readonly title: string
@@ -63,7 +64,7 @@ export interface ApnsVoipPayload {
 		  }
 		| {
 				readonly kind: "callEnded"
-				readonly channelId: string
+				readonly channelId: ChannelId
 				readonly startedAt: number
 				readonly reason: "ended" | "answered"
 		  }
