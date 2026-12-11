@@ -1,6 +1,6 @@
 import { SyncSeq } from "@hazel/domain/sync"
 import { createLiveQueryCollection, eq } from "@tanstack/db"
-import { Schema } from "effect"
+import { type Context, Schema } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { channelPartition, createEffectCollection } from "./collection"
 import type { SyncRun } from "./connection"
@@ -11,6 +11,8 @@ import {
 	type SourceSnapshot,
 	type SourceSnapshotStore,
 } from "./snapshot"
+import { silentServices } from "./runtime"
+import { makeTestSyncRuntime } from "./testing/clock"
 import { type FakeSocket, fakeSockets } from "./testing/fake-websocket"
 import type { SourceKey } from "./types"
 
@@ -166,12 +168,16 @@ const hubs: Array<SyncHub> = []
 let collectionCount = 0
 afterEach(() => {
 	for (const hub of hubs.splice(0)) hub.close()
-	vi.useRealTimers()
 })
 
-const setup = (store: SourceSnapshotStore, releaseGraceMs = 0) => setupWithSockets(store, releaseGraceMs)
+const setup = (store: SourceSnapshotStore, releaseGraceMs = 0, services = silentServices) =>
+	setupWithSockets(store, releaseGraceMs, services)
 
-const setupWithSockets = (store: SourceSnapshotStore, releaseGraceMs = 0) => {
+const setupWithSockets = (
+	store: SourceSnapshotStore,
+	releaseGraceMs = 0,
+	services: Context.Context<never> = silentServices,
+) => {
 	const sockets = fakeSockets()
 	const hub = new SyncHub({
 		baseUrl: "https://sync.test",
@@ -180,7 +186,7 @@ const setupWithSockets = (store: SourceSnapshotStore, releaseGraceMs = 0) => {
 		backoff: { initialDelayMs: 5, maxDelayMs: 20, jitter: false },
 		releaseGraceMs,
 		snapshots: store,
-		log: vi.fn(),
+		services,
 	})
 	hubs.push(hub)
 	const messages = createEffectCollection({
@@ -220,21 +226,21 @@ const keptState = (rows: ReadonlyArray<Message>, hasMore = false): SourceSnapsho
 
 describe("kept source states", () => {
 	it("writes a source's state a moment after it changes, and what it holds when it is let go", async () => {
-		vi.useFakeTimers()
+		const clock = makeTestSyncRuntime()
 		const { store, kept } = memoryStore()
-		const { live, socket } = setup(store)
+		const { live, socket } = setup(store, 0, clock.runtime.services)
 		const ready = live.preload()
 		const stream = await vi.waitFor(() => socket())
 		deliver(stream, 5, range(3, 1))
 		await ready
 		expect(kept.size).toBe(0)
-		await vi.advanceTimersByTimeAsync(SNAPSHOT_WRITE_DELAY_MS)
+		await clock.advance(SNAPSHOT_WRITE_DELAY_MS)
 		expect(contentsOf(kept.get(SOURCE))).toEqual(["m3", "m2", "m1"])
 
 		// A change, and the query going away before its write was due.
 		stream.commit(6, { messages: { upserts: [message(4)] } })
 		await live.cleanup()
-		await vi.advanceTimersByTimeAsync(0)
+		await clock.advance(0)
 		expect(kept.get(SOURCE)?.seq).toBe(6)
 		expect(contentsOf(kept.get(SOURCE))).toEqual(["m3", "m2", "m1", "m4"])
 	})
@@ -302,7 +308,8 @@ describe("kept source states", () => {
 
 	it("keeps a not-found source again once it is asked in place and lets the user in (a thread)", async () => {
 		const { store, kept } = memoryStore()
-		const { hub, live, sockets } = setupWithSockets(store)
+		const clock = makeTestSyncRuntime()
+		const { hub, live, sockets } = setupWithSockets(store, 0, clock.runtime.services)
 		void live.preload()
 		await vi.waitFor(() => expect(sockets.count("/sync/channel/c1")).toBe(1))
 		sockets.latest("/sync/channel/c1")!.serverClose(4004)
@@ -310,12 +317,11 @@ describe("kept source states", () => {
 		await vi.waitFor(() => expect(hub.connectionOf(SOURCE)?.error?._tag).toBe("SyncSourceNotFoundError"))
 
 		// The thread exists now: a new lease asks again while the query still holds the refusal.
-		vi.useFakeTimers()
 		const lease = hub.acquireKey(SOURCE)
-		await vi.advanceTimersByTimeAsync(0)
+		await clock.advance(0)
 		expect(sockets.count("/sync/channel/c1")).toBe(2)
 		deliver(sockets.latest("/sync/channel/c1")!, 9, [message(4)])
-		await vi.advanceTimersByTimeAsync(SNAPSHOT_WRITE_DELAY_MS)
+		await clock.advance(SNAPSHOT_WRITE_DELAY_MS)
 		expect(contentsOf(kept.get(SOURCE))).toEqual(["m4"])
 		lease.release()
 	})
@@ -337,17 +343,17 @@ describe("kept source states", () => {
 	})
 
 	it("keeps nothing of a source the store does not name", async () => {
-		vi.useFakeTimers()
+		const clock = makeTestSyncRuntime()
 		const { store, kept } = memoryStore()
 		const read = vi.spyOn(store, "read")
-		const { hub } = setup(store)
+		const { hub } = setup(store, 0, clock.runtime.services)
 		const lease = hub.acquireKey("org:a")
 		const stream = await vi.waitFor(async () => {
-			await vi.advanceTimersByTimeAsync(1)
+			await clock.advance(1)
 			return lease.connection
 		})
 		expect(stream.source).toBe("org:a")
-		await vi.advanceTimersByTimeAsync(SNAPSHOT_WRITE_DELAY_MS)
+		await clock.advance(SNAPSHOT_WRITE_DELAY_MS)
 		expect(read).not.toHaveBeenCalled()
 		expect(kept.size).toBe(0)
 		lease.release()

@@ -20,10 +20,9 @@ import {
 	createEffectCollection,
 	type SourceKey,
 	SyncHub,
-	type SyncLogger,
 } from "@hazel/effect-db-collection"
 import { OrganizationId } from "@hazel/schema"
-import { Schema } from "effect"
+import { Context, Logger, Schema } from "effect"
 import { afterEach, describe, expect, it } from "vitest"
 import { FIXTURE_TOKEN, fixtureFetch, makeFixtureWebSocket } from "./fixture-socket"
 import {
@@ -82,16 +81,17 @@ afterEach(async () => {
 
 const setup = (WebSocket = makeFixtureWebSocket(), multiplex = true) => {
 	const warnings: Array<string> = []
-	const log: SyncLogger = (level, message) => {
-		if (level !== "debug") warnings.push(message)
-	}
+	// What the hub logs past debug, by message.
+	const recorder = Logger.make<unknown, void>(({ logLevel, message }) => {
+		if (logLevel !== "Debug") warnings.push(String(Array.isArray(message) ? message[0] : message))
+	})
 	const hub = new SyncHub({
 		baseUrl: "http://localhost:3003",
 		getToken: async () => FIXTURE_TOKEN,
 		WebSocket,
 		multiplex,
 		releaseGraceMs: 0,
-		log,
+		services: Context.make(Logger.CurrentLoggers, new Set([recorder])),
 	})
 	cleanup.push(() => hub.close())
 	let count = 0

@@ -11,6 +11,7 @@ import { Schema } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { createEffectCollection, sourceSet } from "./collection"
 import { SyncHub } from "./hub"
+import { silentServices } from "./runtime"
 import { fakeSockets } from "./testing/fake-websocket"
 import type { SourceKey } from "./types"
 
@@ -62,7 +63,7 @@ const session = (path: string, sources: ReadonlyArray<SourceKey>, unpersisted = 
 		WebSocket: sockets.WebSocket,
 		backoff: { initialDelayMs: 5, maxDelayMs: 20, jitter: false },
 		releaseGraceMs: 0,
-		log: () => {},
+		services: silentServices,
 	})
 	const database = nodeDatabase(path)
 	const collection = createEffectCollection(

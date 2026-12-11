@@ -1,4 +1,4 @@
-import { createEffectCollection, SyncHub, sourceSet } from "@hazel/effect-db-collection"
+import { createEffectCollection, silentServices, sourceSet, SyncHub } from "@hazel/effect-db-collection"
 import { fakeSockets } from "@hazel/effect-db-collection/testing"
 import { OrganizationId, UserId } from "@hazel/schema"
 import { Schema } from "effect"
@@ -39,7 +39,7 @@ const setup = (rememberedOrgSources?: RememberedOrgSources) => {
 		WebSocket: sockets.WebSocket,
 		backoff: { initialDelayMs: 5, maxDelayMs: 20, jitter: false },
 		releaseGraceMs: 0,
-		log: () => {},
+		services: silentServices,
 	})
 	hubs.push(hub)
 	const userSources = sourceSet()

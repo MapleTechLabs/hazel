@@ -20,14 +20,14 @@ import {
 	createCollection as tanstackCreateCollection,
 	validateSyncPersistenceCapability,
 } from "@tanstack/db"
-import { Effect, Result, Schema, type Scope } from "effect"
+import { Deferred, Effect, type Fiber, PubSub, Result, Schema, type Scope } from "effect"
 import type { SyncRunTable } from "./connection"
 import { AwaitTxIdError, InvalidTxIdError, type SyncSourceTerminalError, TxIdTimeoutError } from "./errors"
-import { dispatchSchemaError } from "./events"
 import { type HistoryDemand, HistoryPager, type HistoryState } from "./history"
 import { ensureSources, type SyncHub, type SyncRetention, type SyncRunInfo, type SyncTableSink } from "./hub"
 import { extractPartitionValues } from "./subset"
-import { type SourceKey, sourceKey, type SyncLogger } from "./types"
+import { after, cancel, log, type SyncLogLevel } from "./runtime"
+import { type SourceKey, sourceKey } from "./types"
 import { cursorOfWire, isBelowWindow } from "./window"
 
 export type { CollectionStatus } from "@tanstack/db"
@@ -168,10 +168,9 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 	/** Bumped on detach, so a restore that finishes after it does nothing. */
 	private attachment = 0
 	private pendingReceipt: Promise<void> | undefined
-	private seqFlush: ReturnType<typeof setTimeout> | undefined
-	/** Settles once the first attach restored the stored rows (persisted collections). */
-	private readonly restored: Promise<void>
-	private settleRestored: () => void = () => {}
+	private seqFlush: Fiber.Fiber<void> | undefined
+	/** Done once the first attach restored the stored rows (persisted collections). */
+	private readonly restored = Deferred.makeUnsafe<void>()
 	/** Whether the collection holds rows of `source` (it leases it). */
 	concerns: (source: SourceKey) => boolean = () => false
 
@@ -180,13 +179,18 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 		private readonly collectionId: string | undefined,
 		private readonly decode: (row: unknown) => Result.Result<T, Schema.SchemaError>,
 		private readonly getKey: (item: T) => TKey,
-		private readonly log: SyncLogger,
+		/** The hub's runtime (timers, logs) and its events (undecodable rows). */
+		private readonly hub: Pick<SyncHub, "runtime" | "events">,
 		/** The collection is wrapped in a persistence that restores its rows when it starts. */
 		private readonly expectsRestore: boolean,
-	) {
-		this.restored = new Promise((resolve) => {
-			this.settleRestored = resolve
-		})
+	) {}
+
+	private log(level: SyncLogLevel, message: string, annotations: Record<string, unknown>): void {
+		log(this.hub.runtime, level, message, annotations)
+	}
+
+	private settleRestored(): void {
+		Deferred.doneUnsafe(this.restored, Effect.void)
 	}
 
 	private stateOf(source: SourceKey): SourceState {
@@ -226,7 +230,11 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 	resumePoint(source: SourceKey): Promise<SyncSeq | null> | null | undefined {
 		if (!this.concerns(source)) return undefined
 		if (!this.expectsRestore) return null
-		return this.restored.then(() => (this.persistent ? (this.sources.get(source)?.seq ?? null) : null))
+		return this.hub.runtime.promise(
+			Effect.map(Deferred.await(this.restored), () =>
+				this.persistent ? (this.sources.get(source)?.seq ?? null) : null,
+			),
+		)
 	}
 
 	/**
@@ -262,7 +270,7 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 		if (!this.persistent) return
 		state.seqDirty = true
 		if (this.seqFlush === undefined && this.target !== null) {
-			this.seqFlush = setTimeout(() => this.flushSeqs(), SEQ_FLUSH_MS)
+			this.seqFlush = after(this.hub.runtime, SEQ_FLUSH_MS, () => this.flushSeqs())
 		}
 	}
 
@@ -355,7 +363,8 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 					source,
 					message,
 				})
-				dispatchSchemaError({
+				PubSub.publishUnsafe(this.hub.events, {
+					_tag: "SchemaError",
 					collectionId: this.collectionId,
 					table: this.table,
 					source,
@@ -438,9 +447,7 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 		const storedSeqs = params.metadata?.collection.list(SEQ_PREFIX) ?? []
 		const heldLive = this.rows.size > 0
 		// TanStack hydrated the stored values itself; the scan reads only each row's sources.
-		const hydrated = (
-			params.collection as unknown as { readonly _state: { readonly syncedData: ReadonlyMap<TKey, T> } }
-		)._state.syncedData
+		const hydrated = params.collection.base
 		return persistence
 			.hydrateBaseline()
 			.then(() => persistence.scanPersistedRows({ metadataOnly: true }))
@@ -520,7 +527,7 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 
 	detach(): void {
 		this.attachment++
-		clearTimeout(this.seqFlush)
+		cancel(this.seqFlush)
 		this.seqFlush = undefined
 		this.target = null
 		this.pendingReceipt = undefined
@@ -550,17 +557,22 @@ export class SourceMirror<T extends object, TKey extends string | number> implem
 		if (!this.persistent) moved = []
 		if (!snapshot && writes.length === 0 && moved.length === 0) return
 		target.begin(snapshot ? { snapshot: true } : undefined)
-		try {
-			for (const write of writes) target.write(write)
-			for (const key of moved) {
-				const row = this.rows.get(key)
-				if (row !== undefined) target.metadata?.row.set(key, { sources: [...row.sources] })
-			}
-		} catch (cause) {
+		const written = this.hub.runtime.run(
+			Effect.result(
+				Effect.try(() => {
+					for (const write of writes) target.write(write)
+					for (const key of moved) {
+						const row = this.rows.get(key)
+						if (row !== undefined) target.metadata?.row.set(key, { sources: [...row.sources] })
+					}
+				}),
+			),
+		)
+		if (Result.isFailure(written)) {
 			this.log("error", "Sync write rejected", {
 				collectionId: this.collectionId,
 				table: this.table,
-				cause,
+				cause: written.failure.cause,
 			})
 			lost()
 		}
@@ -685,14 +697,7 @@ export function doCollectionOptions<T extends object, TKey extends string | numb
 	const decode: typeof decodeSchema = parseRow
 		? (row, options) => decodeSchema(parseRow(row), options)
 		: decodeSchema
-	const mirror = new SourceMirror<T, TKey>(
-		table,
-		id,
-		decode,
-		config.getKey,
-		hub.log,
-		config.persisted === true,
-	)
+	const mirror = new SourceMirror<T, TKey>(table, id, decode, config.getKey, hub, config.persisted === true)
 	mirror.concerns = isChannelPartition(sources)
 		? (source) => source.startsWith("channel:")
 		: isSourceSet(sources)
@@ -980,8 +985,8 @@ export function createEffectCollection<T extends object, TKey extends string | n
 			? config
 			: { ...config, persisted: true, startSync: config.startSync ?? true, gcTime: config.gcTime ?? 0 },
 	)
-	// biome-ignore lint/suspicious/noExplicitAny: the options' overloads cannot be picked from a generic call site
-	return tanstackCreateCollection(
-		(wrap === undefined ? options : wrap(options)) as any,
-	) as unknown as EffectCollection<T, TKey>
+	if (wrap === undefined) return tanstackCreateCollection<T, TKey, EffectDbCollectionUtils>(options)
+	// SAFETY: `wrap` decorates these options (a persistence wrapper keeps `sync`, `getKey` and `utils`).
+	const wrapped = wrap(options) as CollectionConfig<T, TKey, never, EffectDbCollectionUtils>
+	return tanstackCreateCollection<T, TKey, EffectDbCollectionUtils>(wrapped) as EffectCollection<T, TKey>
 }

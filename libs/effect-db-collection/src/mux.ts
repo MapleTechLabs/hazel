@@ -17,14 +17,19 @@ import {
 	SyncMuxServerControl,
 	type SyncSourceKind,
 } from "@hazel/domain/sync"
-import { Result, Schema } from "effect"
+import { Effect, type Fiber, Option, Schema } from "effect"
 import {
-	consoleLogger,
-	type SyncLogger,
-	UNANSWERED_CLOSE_REASONS,
-	type WebSocketConstructor,
-	type WebSocketLike,
-} from "./types"
+	after,
+	attempt,
+	cancel,
+	decodeOrLog,
+	forkThen,
+	log,
+	makeSyncRuntime,
+	type SyncLogLevel,
+	type SyncRuntime,
+} from "./runtime"
+import { UNANSWERED_CLOSE_REASONS, type WebSocketConstructor, type WebSocketLike } from "./types"
 
 const CONNECTING = 0
 const OPEN = 1
@@ -33,7 +38,7 @@ const CLOSED = 3
 /** A socket the server never answered: its streams close with this, and reconnect. */
 const ABNORMAL = 1006
 
-const decodeControl = Schema.decodeUnknownResult(Schema.fromJsonString(SyncMuxServerControl))
+const decodeControl = Schema.decodeUnknownEffect(Schema.fromJsonString(SyncMuxServerControl))
 
 const SOURCE_PATH = /\/sync\/(org|channel|user|customers)\/([^/?]+)$/
 
@@ -51,7 +56,8 @@ export interface SyncMuxOptions {
 	 * @default 15000
 	 */
 	readonly openTimeoutMs?: number
-	readonly log?: SyncLogger
+	/** The services its timers and logs run on (`./runtime.ts`); the hub passes its own. */
+	readonly runtime?: SyncRuntime
 }
 
 /** One source's stream: what its connection sees as its socket. */
@@ -66,7 +72,7 @@ class MuxStream implements WebSocketLike {
 	framesAtAnnounce = 0
 	/** The frame `sendFirst` gave, carried by `Open`. */
 	first: string | undefined
-	openTimer: ReturnType<typeof setTimeout> | undefined
+	openTimer: Fiber.Fiber<void> | undefined
 	/** The socket's frame count when this stream last sent: a `Ping` it closes unanswered is judged by it. */
 	framesAtSend = 0
 
@@ -86,6 +92,7 @@ class MuxStream implements WebSocketLike {
 	sendFirst(data: string): void {
 		if (this.readyState !== CONNECTING || this.first !== undefined) throw new Error("Not the first frame")
 		this.first = data
+		this.mux.announceIfOpen(this)
 	}
 
 	close(_code?: number, reason?: string): void {
@@ -104,7 +111,7 @@ class MuxStream implements WebSocketLike {
 	}
 
 	clearOpenTimer(): void {
-		if (this.openTimer !== undefined) clearTimeout(this.openTimer)
+		cancel(this.openTimer)
 		this.openTimer = undefined
 	}
 
@@ -125,26 +132,31 @@ export class SyncMux {
 	readonly WebSocket: WebSocketConstructor
 
 	private readonly options: SyncMuxOptions
-	private readonly log: SyncLogger
+	/** @internal The runtime its streams' timers run on. */
+	readonly runtime: SyncRuntime
 	private readonly url: string
 	private socket: WebSocketLike | null = null
 	private isOpen = false
 	/** Never reused on a socket (nor across them), so a late frame finds no stream. */
 	private nextId = 0
 	private readonly streams = new Map<number, MuxStream>()
-	private idleTimer: ReturnType<typeof setTimeout> | undefined
+	private idleTimer: Fiber.Fiber<void> | undefined
 	/** Frames the shared socket has received: a late stream on a socket that said nothing since means it is dead. */
 	private framesReceived = 0
 
 	constructor(options: SyncMuxOptions) {
 		this.options = options
-		this.log = options.log ?? consoleLogger
+		this.runtime = options.runtime ?? makeSyncRuntime()
 		this.url = `${options.baseUrl.replace(/\/+$/, "").replace(/^http/, "ws")}/sync/mux`
 		const mux = this
 		// A constructor that returns an object: `new` yields the stream.
 		this.WebSocket = function MuxWebSocket(url: string, protocols: string | Array<string>) {
 			return mux.openStream(url, protocols)
 		} as unknown as WebSocketConstructor
+	}
+
+	private log(level: SyncLogLevel, message: string, annotations: Record<string, unknown>): void {
+		log(this.runtime, level, message, annotations)
 	}
 
 	/** Closes the shared socket; its streams close as if it dropped. */
@@ -204,38 +216,41 @@ export class SyncMux {
 		this.streams.set(stream.id, stream)
 		this.clearIdleTimer()
 		if (this.socket === null) this.connect(token)
-		// Announced after the caller's `sendFirst`, which follows `new` in the same turn.
-		else if (this.isOpen)
-			queueMicrotask(() => {
-				if (this.streams.get(stream.id) === stream && this.isOpen && !stream.announced)
-					this.announce(stream)
-			})
+		// Announced with the caller's `sendFirst`, which follows `new` in the same turn; a stream that
+		// sends no first frame is announced on the next tick.
+		else if (this.isOpen) forkThen(this.runtime, Effect.yieldNow, () => this.announceIfOpen(stream))
 		return stream
+	}
+
+	/** @internal Announces `stream` if the shared socket is open and it was not announced yet. */
+	announceIfOpen(stream: MuxStream): void {
+		if (this.streams.get(stream.id) === stream && this.isOpen && !stream.announced) this.announce(stream)
 	}
 
 	/** Opens the shared socket with the token of the stream that needed it. */
 	private connect(token: string): void {
 		const Ctor = this.options.WebSocket ?? (globalThis.WebSocket as unknown as WebSocketConstructor)
-		let ws: WebSocketLike
-		try {
-			ws = new Ctor(this.url, [SYNC_MUX_SUBPROTOCOL, token])
-		} catch (cause) {
-			this.log("warning", "Could not open the sync socket", { cause })
+		const opened = this.runtime.run(
+			Effect.result(Effect.try(() => new Ctor(this.url, [SYNC_MUX_SUBPROTOCOL, token]))),
+		)
+		if (opened._tag === "Failure") {
+			this.log("warning", "Could not open the sync socket", { cause: opened.failure.cause })
 			// The connections retry on their backoff, after this call returned their streams.
-			queueMicrotask(() => this.closeStreams(ABNORMAL, "unavailable"))
+			forkThen(this.runtime, Effect.yieldNow, () => this.closeStreams(ABNORMAL, "unavailable"))
 			return
 		}
+		const ws = opened.success
 		this.socket = ws
 		this.isOpen = false
 		// A handshake that never completes would otherwise hold every stream until the browser gives up.
-		const handshakeTimer = setTimeout(() => {
+		const handshakeTimer = after(this.runtime, this.openTimeoutMs, () => {
 			if (this.socket !== ws || this.isOpen) return
 			this.log("warning", "The sync socket did not open; reconnecting", {})
 			this.detach(ws, 1000, "timeout")
 			this.closeStreams(ABNORMAL, "timeout")
-		}, this.openTimeoutMs)
+		})
 		ws.onopen = () => {
-			clearTimeout(handshakeTimer)
+			cancel(handshakeTimer)
 			if (this.socket !== ws) return
 			this.isOpen = true
 			for (const stream of this.streams.values()) if (!stream.announced) this.announce(stream)
@@ -246,7 +261,7 @@ export class SyncMux {
 			if (typeof event.data === "string") this.onFrame(event.data)
 		}
 		ws.onclose = (event) => {
-			clearTimeout(handshakeTimer)
+			cancel(handshakeTimer)
 			if (this.socket !== ws) return
 			this.socket = null
 			this.isOpen = false
@@ -265,7 +280,7 @@ export class SyncMux {
 		stream.clearOpenTimer()
 		stream.announced = true
 		stream.framesAtAnnounce = this.framesReceived
-		stream.openTimer = setTimeout(() => this.openTimedOut(stream), this.openTimeoutMs)
+		stream.openTimer = after(this.runtime, this.openTimeoutMs, () => this.openTimedOut(stream))
 		const open = {
 			_tag: "Open",
 			id: stream.id,
@@ -300,12 +315,9 @@ export class SyncMux {
 			this.streams.get(routed.id)?.deliver(routed.frame)
 			return
 		}
-		const decoded = decodeControl(data)
-		if (Result.isFailure(decoded)) {
-			this.log("warning", "Unknown sync mux frame", { cause: decoded.failure })
-			return
-		}
-		const control = decoded.success
+		const decoded = decodeOrLog(this.runtime, decodeControl, data, "Unknown sync mux frame", {})
+		if (Option.isNone(decoded)) return
+		const control = decoded.value
 		const stream = this.streams.get(control.id)
 		if (stream === undefined) return
 		if (control._tag === "Opened") return stream.opened(control.hello === true)
@@ -315,10 +327,10 @@ export class SyncMux {
 	}
 
 	private sendControl(frame: SyncMuxClientControl): void {
-		try {
-			this.socket?.send(JSON.stringify(frame))
-		} catch (cause) {
-			this.log("warning", "Sync mux send failed", { cause })
+		const ws = this.socket
+		if (ws === null) return
+		if (!attempt(this.runtime, () => ws.send(JSON.stringify(frame)))) {
+			this.log("warning", "Sync mux send failed", { frame: frame._tag })
 		}
 	}
 
@@ -330,15 +342,15 @@ export class SyncMux {
 
 	private scheduleIdleClose(): void {
 		this.clearIdleTimer()
-		this.idleTimer = setTimeout(() => {
+		this.idleTimer = after(this.runtime, this.options.idleCloseMs ?? 10_000, () => {
 			this.idleTimer = undefined
 			const ws = this.socket
 			if (ws !== null && this.streams.size === 0) this.detach(ws, 1000, "idle")
-		}, this.options.idleCloseMs ?? 10_000)
+		})
 	}
 
 	private clearIdleTimer(): void {
-		if (this.idleTimer !== undefined) clearTimeout(this.idleTimer)
+		cancel(this.idleTimer)
 		this.idleTimer = undefined
 	}
 
@@ -351,10 +363,7 @@ export class SyncMux {
 		ws.onmessage = null
 		ws.onclose = null
 		ws.onerror = null
-		try {
-			ws.close(code, reason)
-		} catch {
-			// Already closed.
-		}
+		// A throw: already closed.
+		attempt(this.runtime, () => ws.close(code, reason))
 	}
 }

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { createEffectCollection } from "./collection"
 import { SyncHub } from "./hub"
 import { optimisticAction } from "./optimistic-action"
+import { silentServices } from "./runtime"
 import { fakeSockets } from "./testing/fake-websocket"
 
 const Channel = Schema.Struct({ id: Schema.String, name: Schema.String })
@@ -26,7 +27,7 @@ const setup = async () => {
 		getToken: async () => "token",
 		WebSocket: sockets.WebSocket,
 		releaseGraceMs: 0,
-		log: () => {},
+		services: silentServices,
 	})
 	hubs.push(hub)
 	const channels = createEffectCollection({

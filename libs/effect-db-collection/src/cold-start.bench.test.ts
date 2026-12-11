@@ -19,6 +19,7 @@ import { Schema } from "effect"
 import { describe, expect, it, vi } from "vitest"
 import { createEffectCollection, type EffectCollection, sourceSet } from "./collection"
 import { SyncHub } from "./hub"
+import { silentServices } from "./runtime"
 import { type FakeSocket, fakeSockets } from "./testing/fake-websocket"
 
 const Row = Schema.Struct({
@@ -120,7 +121,7 @@ const load = (size: OrgSize, path: string | undefined) => {
 		getToken: async () => "token",
 		WebSocket: sockets.WebSocket,
 		releaseGraceMs: 0,
-		log: () => {},
+		services: silentServices,
 	})
 	const database = path === undefined ? undefined : nodeDatabase(path)
 	const persistence = database === undefined ? undefined : createBrowserWASQLitePersistence({ database })

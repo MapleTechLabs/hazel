@@ -104,16 +104,11 @@
 		"tryCatch": 2
 	},
 	"libs/effect-db-collection": {
-		"asAny": 1,
 		"asNever": 1,
-		"asUnknownAs": 7,
+		"asUnknownAs": 5,
 		"bigFile": 2,
-		"effectPromise": 1,
-		"jsonParse": 1,
-		"newPromise": 10,
-		"stringId": 10,
-		"switch": 4,
-		"tryCatch": 17
+		"stringId": 9,
+		"switch": 4
 	},
 	"packages/auth": {
 		"asNever": 1,

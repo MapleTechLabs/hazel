@@ -12,8 +12,9 @@ import {
 import {
 	createEffectCollection,
 	type EffectCollection,
-	SyncHub,
+	silentServices,
 	sourceSet,
+	SyncHub,
 } from "@hazel/effect-db-collection"
 import { fakeSockets } from "@hazel/effect-db-collection/testing"
 import { Schema } from "effect"
@@ -77,7 +78,7 @@ const load = async (databaseName: string) => {
 		getToken: async () => "token",
 		WebSocket: sockets.WebSocket,
 		releaseGraceMs: 0,
-		log: () => {},
+		services: silentServices,
 	})
 	const opening = openBrowserWASQLiteOPFSDatabase({ databaseName })
 	const persistence = createBrowserWASQLitePersistence({

@@ -15,6 +15,7 @@ export {
 } from "./collection"
 // Connections and the hub
 export {
+	type AwaitSeqError,
 	SyncConnection,
 	type SyncConnectionOptions,
 	type SyncConnectionStatus,
@@ -34,13 +35,9 @@ export { SyncMux, type SyncMuxOptions } from "./mux"
 export { type SourceSnapshot, type SourceSnapshotStore } from "./snapshot"
 export { HISTORY_PAGE_SIZE, type HistoryDemand, type HistoryState } from "./history"
 export { extractPartitionValues } from "./subset"
-// Events
-export {
-	COLLECTION_ERROR_STATE_CHANGED_EVENT,
-	COLLECTION_SCHEMA_ERROR_EVENT,
-	type CollectionErrorStateChangedDetail,
-	type CollectionSchemaErrorDetail,
-} from "./events"
+// Events and the runtime
+export { type SyncErrorStateChanged, type SyncEvent, type SyncSchemaError } from "./events"
+export { makeSyncRuntime, silentServices, type SyncRuntime } from "./runtime"
 // Errors
 export {
 	AwaitTxIdError,
@@ -69,7 +66,6 @@ export {
 	parseSourceKey,
 	type SourceKey,
 	sourceKey,
-	type SyncLogger,
 	type SyncTokenResult,
 	type WebSocketConstructor,
 	type WebSocketLike,
