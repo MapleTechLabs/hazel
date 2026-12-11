@@ -5,7 +5,6 @@
  */
 import { ClientData, HazelApiClientLayer } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
-import type { ChannelId } from "@hazel/schema"
 import { type CurrentSession, signedOutSessionLayer } from "@hazel/shared-screens/app/current-session"
 import type { Navigator } from "@hazel/shared-screens/app/navigator"
 import { agentAccessLayer } from "@hazel/shared-screens/auth/pages/oauth/authorize/agent-access"
@@ -23,16 +22,19 @@ import { DesktopApp } from "@hazel/shared-screens/my-settings/platform"
 import { ReadRootRemembered, RedirectFromRoot } from "@hazel/shared-screens/org/pages/RootPage"
 import { PhonePreferences } from "@hazel/shared-screens/phone/preferences"
 import type { SwitchOrganization } from "@hazel/shared-screens/shell/Chrome"
-import { Effect, Layer, Stream } from "effect"
+import { voiceCallLayer } from "@hazel/shared-screens/voice/call-commands"
+import type { CallRequest } from "@hazel/shared-screens/voice/host"
+import { callChatCommandsLayer } from "@hazel/shared-screens/voice/stage-message"
+import { Effect, Layer, Queue, Stream } from "effect"
 import { authFlowsJsc } from "./auth"
 import { ClipboardJsc, HapticsJsc, ShareJsc } from "../../../packages/client-data/src/platform/jsc/index.ts"
 import { composerFilesLayer } from "./composer-files"
 import { customersLayer } from "./customers"
 import { avatarCropperLayer, emojiFilesLayer, imageUploadsLayer } from "./photos"
 import { appShell } from "./shell"
-import { notificationPreviewsLayer, soundSettingsNow, soundStore } from "./sounds"
+import { notificationPreviewsLayer, soundStore } from "./sounds"
 import { themeStore } from "./theme"
-import { makePhoneVoice } from "./voice"
+import { callRequests, phoneCallLayer } from "./voice"
 
 /** The one navigation queue: the shell follows it, the host's paths (push, deep link) join it. */
 export const navigation = Effect.runSync(makePhoneNavigation)
@@ -50,16 +52,10 @@ const notYet = (what: string) =>
 const toast = (title: string, intent: "info" | "error" = "info") =>
 	Effect.sync(() => navigation.intend(ShellIntent.Toast({ toast: { intent, title, description: null } })))
 
-/** What the app's requests reach beyond the shell: the voice call, on a signed-in shell. */
-interface Calls {
-	readonly join: (channelId: ChannelId, name: string) => Effect.Effect<void>
-}
+/** A call request, for the call the signed-in shell runs (`./voice`); one asked for before it waits. */
+const toCall = (request: CallRequest) => Effect.sync(() => void Queue.offerUnsafe(callRequests, request))
 
-const requests = (
-	signOut: Effect.Effect<void>,
-	refreshUser: Effect.Effect<boolean>,
-	calls: Calls,
-): AppRequestHandlers => ({
+const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boolean>): AppRequestHandlers => ({
 	ShowToast: ({ toast }) => Effect.sync(() => navigation.intend(ShellIntent.Toast({ toast }))),
 	// The app starts over at `href`, with every query and sync (after joining a workspace).
 	Reload: ({ href }) => Effect.sync(() => appShell().restart(href)),
@@ -88,10 +84,9 @@ const requests = (
 	// The App Store updates the app.
 	CheckForUpdate: () => Effect.void,
 	InstallUpdate: () => Effect.void,
-	// The call runs in `./voice` (LiveKit's Swift SDK in the shell); joining the one the user is in
-	// opens its full view, as the sidebar's own call row does.
-	JoinVoice: ({ channelId, name }) => calls.join(channelId, name),
-	ShowVoiceCall: () => Effect.sync(() => navigation.intend(ShellIntent.ShowCall())),
+	// The shared call (`VoiceCall`, around the shell) takes them, on LiveKit's Swift SDK (`./voice`).
+	JoinVoice: ({ channelId, name }) => toCall({ _tag: "JoinVoice", channelId, name }),
+	ShowVoiceCall: ({ channelId }) => toCall({ _tag: "ShowVoiceCall", channelId }),
 })
 
 /** The app's theme and sounds, kept by the shell across launches (`./theme`, `./sounds`). */
@@ -183,55 +178,53 @@ export const signedOutSession: PhoneSession = {
  * Signing in (the sign-in page's browser sheet) starts the script over, signed in.
  */
 export const makePhoneHost = (session: PhoneSession, signOut: Effect.Effect<void>) =>
-	Effect.flatMap(Effect.service(ClientData), (data) =>
-		makePhoneVoice({
-			intend: navigation.intend,
-			cueVolume: () => {
-				const sounds = soundSettingsNow()
-				return sounds.enabled ? sounds.volume : 0
-			},
-			channelOf: (channelId) => {
-				const { channelCollection, organizationCollection } = data.collections
-				const channel = channelCollection.state.get(channelId)
-				if (channel === undefined) return undefined
-				const organization = organizationCollection.state.get(channel.organizationId)
-				return { type: channel.type, name: channel.name, organizationName: organization?.name }
-			},
-		}).pipe(
-			Effect.map((voice) =>
-				Layer.mergeAll(
-					// The call: the shell's bar and view (`PhoneCall`), the headers' "In call" (`VoicePresence`).
-					voice.layer,
-					session.layer,
-					// The system photo picker and Files, a 512px avatar crop, and the presigned upload.
-					imageUploadsLayer,
-					emojiFilesLayer,
-					avatarCropperLayer,
-					notificationPreviewsLayer,
-					preferences,
-					// The Customers queues' keys (none on a phone) and the list's CSV export (the share sheet).
-					customersLayer,
-					// OAuth consent (an agent asking for access): the same API layer as the web's.
-					agentAccessLayer.pipe(Layer.provide(HazelApiClientLayer)),
-					appRequestsOn(requests(signOut, session.refreshUser, voice)),
-					featureHosts,
-					ComposerRequests.layer,
-					// The workspace list's create form (a user whose last workspace is gone).
-					CreateOrganization.layer,
-					// The sign-in page's browser sheet; signed in, the script starts over on the session.
-					authFlowsJsc(appShell().server, (returnTo) =>
-						Effect.sync(() => appShell().restart(returnTo ?? undefined)),
-					),
-					Drafts.layer,
-					// Attach: Photos or Files, uploaded from disk with progress.
-					composerFilesLayer,
-				).pipe(
-					// The API client, the clipboard, haptics and the share sheet, for the services above and the pages.
-					Layer.provideMerge(
-						Layer.mergeAll(HazelApiClientLayer, ClipboardJsc, HapticsJsc, ShareJsc),
-					),
-					Layer.provideMerge(navigation.layer((url) => Effect.sync(() => appShell().openUrl(url)))),
+	Effect.map(Effect.service(ClientData), (data) =>
+		Layer.mergeAll(
+			// The call (`VoiceCall`, around the shell) on LiveKit's Swift SDK and the phone, its full
+			// view's chat, and the headers' "In call" (`VoicePresence`).
+			Layer.mergeAll(voiceCallLayer, callChatCommandsLayer).pipe(
+				Layer.provideMerge(
+					phoneCallLayer({
+						channelOf: (channelId) => {
+							const { channelCollection, organizationCollection } = data.collections
+							const channel = channelCollection.state.get(channelId)
+							if (channel === undefined) return undefined
+							const organization = organizationCollection.state.get(channel.organizationId)
+							return {
+								type: channel.type,
+								name: channel.name,
+								organizationName: organization?.name,
+							}
+						},
+					}),
 				),
 			),
+			session.layer,
+			// The system photo picker and Files, a 512px avatar crop, and the presigned upload.
+			imageUploadsLayer,
+			emojiFilesLayer,
+			avatarCropperLayer,
+			notificationPreviewsLayer,
+			preferences,
+			// The Customers queues' keys (none on a phone) and the list's CSV export (the share sheet).
+			customersLayer,
+			// OAuth consent (an agent asking for access): the same API layer as the web's.
+			agentAccessLayer.pipe(Layer.provide(HazelApiClientLayer)),
+			appRequestsOn(requests(signOut, session.refreshUser)),
+			featureHosts,
+			ComposerRequests.layer,
+			// The workspace list's create form (a user whose last workspace is gone).
+			CreateOrganization.layer,
+			// The sign-in page's browser sheet; signed in, the script starts over on the session.
+			authFlowsJsc(appShell().server, (returnTo) =>
+				Effect.sync(() => appShell().restart(returnTo ?? undefined)),
+			),
+			Drafts.layer,
+			// Attach: Photos or Files, uploaded from disk with progress.
+			composerFilesLayer,
+		).pipe(
+			// The API client, the clipboard, haptics and the share sheet, for the services above and the pages.
+			Layer.provideMerge(Layer.mergeAll(HazelApiClientLayer, ClipboardJsc, HapticsJsc, ShareJsc)),
+			Layer.provideMerge(navigation.layer((url) => Effect.sync(() => appShell().openUrl(url)))),
 		),
 	)

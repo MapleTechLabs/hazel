@@ -39,6 +39,10 @@ export const VoiceCallMessage = UiSchema.TaggedEnum({
 	RequestedJoin: { channelId: ChannelId, name: Schema.String },
 	/** Asked to show `channelId`'s call in full (`ShowVoiceCall`): done when the call is that one. */
 	RequestedStage: { channelId: ChannelId },
+	/** The host hung `channelId`'s call up (`LeaveVoice`): a leave, when the call is that one. */
+	RequestedLeave: { channelId: ChannelId },
+	/** The host's own mute button (`SetVoiceMuted`): the mic button, when it would change the mic. */
+	RequestedMute: { muted: Schema.Boolean },
 	SucceededCredentials: { session: Schema.Finite, credentials: VoiceCredentials },
 	FailedJoin: { session: Schema.Finite, reason: JoinFailure, detail: Schema.String },
 	ReceivedEvent: { session: Schema.Finite, event: VoiceEvent },

@@ -78,6 +78,9 @@ enum VoiceBridge {
         let setOutput: @convention(block) (String) -> Void = { id in
             Task { @MainActor in session?.setOutput(id) }
         }
+        let setPeerVolume: @convention(block) (String, Double) -> Void = { identity, volume in
+            Task { @MainActor in session?.setVolume(volume, of: identity) }
+        }
         let disconnect: @convention(block) () -> Void = {
             Task { @MainActor in hangUp() }
         }
@@ -89,11 +92,17 @@ enum VoiceBridge {
         object.setObject(setMuted, forKeyedSubscript: "setMuted" as NSString)
         object.setObject(setDeafened, forKeyedSubscript: "setDeafened" as NSString)
         object.setObject(setOutput, forKeyedSubscript: "setOutput" as NSString)
+        object.setObject(setPeerVolume, forKeyedSubscript: "setPeerVolume" as NSString)
         object.setObject(disconnect, forKeyedSubscript: "disconnect" as NSString)
         object.setObject(cue, forKeyedSubscript: "cue" as NSString)
+        object.setObject(systemRings, forKeyedSubscript: "systemRings" as NSString)
         return object
     }
 }
+
+/// Whether the system rings for the app's DM calls (CallKit, from a VoIP push); where it does not,
+/// the app's own card rings.
+private var systemRings: Bool { CallCenter.isAvailable }
 
 /// One runtime's hold on calls: stopped once its script is going, read on both threads.
 final class VoiceOwner: @unchecked Sendable {

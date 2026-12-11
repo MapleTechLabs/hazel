@@ -1,121 +1,142 @@
 /**
- * The phone's voice call: the web's `voice/VoiceCall.ts` and `announce.ts` for one native session.
- * `JoinVoice` (a channel header's phone button, the sidebar's join) asks `voice.join` for LiveKit's
- * credentials and hands them to the shell (`__native.shell.voice`, `Hazel/Voice/VoiceBridge.swift`),
- * which runs the media and reports each change. While the call is connected this says "here"
- * (`voice.heartbeat`) every `VOICE_HEARTBEAT_MS`, and "gone" (`voice.leave`) when it ends, with one
- * random `clientId` per launch. It feeds the shell's call bar and view (`PhoneCall`) and the channel
- * headers' "In call" (`VoicePresence`).
+ * The phone's half of the shared call (`@hazel/shared-screens/voice`): `CallMedia` on LiveKit's Swift
+ * SDK, through the shell (`__native.shell.voice`, `Hazel/Voice/VoiceBridge.swift`), and `CallHost` on
+ * the phone (the system's call screen, the app's sounds, what is kept between launches). The call
+ * itself, its decisions and its screens are the shared `VoiceCall`, `VoicePanel` and `VoiceStage`.
  *
- * The call outlives every screen. Joining another channel's call replaces this one and keeps the
- * mic and deafen choices.
+ * The shell runs one LiveKit session at a time and reports each change as a JSON snapshot
+ * (`VoiceSession.Snapshot`); a session here is the stream of what those snapshots say. CallKit is the
+ * shell's: it names the call from `VoiceStart` (`systemCallName`), and what is pressed in the
+ * system's call screen comes back as the host's requests (`LeaveVoice`, `SetVoiceMuted`), as is a
+ * call tapped in Recents or a ring answered there (`JoinVoice`).
  */
-import { HazelRpc } from "@hazel/client-data"
-import { VOICE_HEARTBEAT_MS } from "@hazel/domain/rpc"
+import { KeyValue } from "@hazel/client-data/platform"
+import type { VoiceCredentials } from "@hazel/domain/rpc"
 import { ChannelId as ChannelIdSchema, type ChannelId } from "@hazel/schema"
-import type { VoiceCallGlance } from "@hazel/shared-screens/app/voice"
-import { VoicePresence } from "@hazel/shared-screens/app/voice"
+import { type VoiceCallGlance, VoicePresence } from "@hazel/shared-screens/app/voice"
+import { CallHost, type CallRequest, type KeptText } from "@hazel/shared-screens/voice/host"
+import { CallJoinError, CallMedia } from "@hazel/shared-screens/voice/media"
 import {
-	CallAction,
-	PhoneCall,
-	PhoneCallOutput,
-	PhoneCallPeer,
-	type PhoneCallState,
-} from "@hazel/shared-screens/phone/call"
-import { ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
-import { Context, Duration, Effect, Fiber, Layer, Match, Option, Queue, Schema, Stream } from "effect"
+	noiseWanted,
+	type VoiceControl,
+	type VoiceDevices,
+	type VoiceEvent,
+	VoicePeer,
+	VoiceQuality,
+	type VoiceStart,
+} from "@hazel/shared-screens/voice/protocol"
+import {
+	Cause,
+	Context,
+	Effect,
+	Layer,
+	Match,
+	Option,
+	PubSub,
+	Queue,
+	Result,
+	Schema,
+	Stream,
+	SubscriptionRef,
+} from "effect"
 import { appShell, type ShellVoice } from "./shell"
 
-/** A peer as the shell reports it: Swift leaves a nil `avatarUrl` out. */
+/** Where the call plays, as the shell lists it (`CallAudio.Output`). */
+const NativeOutput = Schema.Struct({
+	id: Schema.String,
+	label: Schema.String,
+	kind: Schema.Literals(["speaker", "receiver", "bluetooth", "wired"]),
+})
+
+/** A peer as the shell reports it: Swift leaves a nil out. */
 const NativePeer = Schema.Struct({
-	...PhoneCallPeer.fields,
+	...VoicePeer.fields,
 	avatarUrl: Schema.optionalKey(Schema.NullOr(Schema.String)),
+	cameraTrack: Schema.optionalKey(Schema.NullOr(Schema.String)),
+	screenTrack: Schema.optionalKey(Schema.NullOr(Schema.String)),
 })
 
 /** What the shell reports (`VoiceSession.Snapshot`); a key it leaves out is null. */
 const NativeSnapshot = Schema.fromJsonString(
 	Schema.Struct({
 		phase: Schema.Literals(["connecting", "connected", "reconnecting", "disconnected"]),
+		/** Why it is `disconnected`: `left`, `ended`, `failed`, `lost`, `removed`. */
 		reason: Schema.optionalKey(Schema.NullOr(Schema.String)),
 		peers: Schema.Array(NativePeer),
-		outputs: Schema.Array(PhoneCallOutput),
+		outputs: Schema.Array(NativeOutput),
 		output: Schema.optionalKey(Schema.NullOr(Schema.String)),
 		micDenied: Schema.Boolean,
-		/** The system's call screen pressed mute: decided here, as the app's own button. */
+		quality: Schema.optionalKey(Schema.NullOr(VoiceQuality)),
+		/** The system's call screen pressed mute: decided by the call, as its own button. */
 		ask: Schema.optionalKey(Schema.NullOr(Schema.Literals(["mute", "unmute"]))),
 	}),
 )
 export type NativeSnapshot = typeof NativeSnapshot.Type
 const decodeSnapshot = Schema.decodeUnknownOption(NativeSnapshot)
 
-/** The client this launch is in calls on (`voice.heartbeat`): one per launch, never stored. */
-export const clientId: string = crypto.randomUUID()
+/** The peers of a snapshot as the call keeps them. */
+export const peersOf = (snapshot: NativeSnapshot): ReadonlyArray<VoicePeer> =>
+	snapshot.peers.map((peer) => ({
+		...peer,
+		avatarUrl: peer.avatarUrl ?? null,
+		cameraTrack: peer.cameraTrack ?? null,
+		screenTrack: peer.screenTrack ?? null,
+	}))
 
-/** What the call tells the user when it ends without being left. */
-export const endedToast = (reason: string | null | undefined): string =>
-	Match.value(reason ?? "lost").pipe(
-		Match.when("failed", () => "Couldn't connect to the call"),
-		Match.when("removed", () => "You were removed from the call"),
-		Match.orElse(() => "The call ended"),
+/** The outputs of a snapshot as the call's settings list them. */
+export const devicesOf = (snapshot: NativeSnapshot | null): VoiceDevices => ({
+	inputs: [],
+	outputs: (snapshot?.outputs ?? []).map(({ id, label }) => ({ id, label })),
+	cameras: [],
+	canPickOutput: true,
+	// The system asks once, as the call joins; a refusal is the session's word (`micDenied`).
+	micAccess: snapshot?.micDenied === true ? "denied" : "unknown",
+	hasMic: true,
+})
+
+/**
+ * What a session's snapshots say, in order: one snapshot's events given the phase before it. A join
+ * that never connected fails it; a leave (asked here, or hung up in the system's call screen, which
+ * the host also asks the call to do) ends it quietly; anything else that ended it is `Ended`.
+ */
+export const eventsOf = (
+	was: NativeSnapshot["phase"],
+	snapshot: NativeSnapshot,
+): Result.Result<ReadonlyArray<VoiceEvent>, CallJoinError> => {
+	const peers = peersOf(snapshot)
+	const quality: ReadonlyArray<VoiceEvent> =
+		snapshot.quality == null ? [] : [{ _tag: "ChangedQuality", quality: snapshot.quality }]
+	return Match.value(snapshot.phase).pipe(
+		Match.when("connecting", () => Result.succeed([])),
+		Match.when("connected", () =>
+			Result.succeed<ReadonlyArray<VoiceEvent>>([
+				was === "connected" ? { _tag: "ChangedPeers", peers } : { _tag: "Connected", peers },
+				...quality,
+			]),
+		),
+		Match.when("reconnecting", () =>
+			Result.succeed<ReadonlyArray<VoiceEvent>>(
+				was === "reconnecting" ? [{ _tag: "ChangedPeers", peers }] : [{ _tag: "Reconnecting" }],
+			),
+		),
+		Match.when("disconnected", () =>
+			Match.value(snapshot.reason ?? "lost").pipe(
+				Match.when("failed", () =>
+					Result.fail(
+						new CallJoinError({
+							reason: "failed",
+							message: "The call's server could not be reached.",
+						}),
+					),
+				),
+				Match.whenOr("left", "ended", () => Result.succeed([])),
+				Match.orElse((reason) =>
+					Result.succeed<ReadonlyArray<VoiceEvent>>([{ _tag: "Ended", reason }]),
+				),
+			),
+		),
+		Match.exhaustive,
 	)
-
-/** The call's people as they came and went between two snapshots, for the cues. */
-export const arrivals = (
-	before: ReadonlyArray<PhoneCallPeer>,
-	after: ReadonlyArray<PhoneCallPeer>,
-): { readonly joined: number; readonly left: number } => {
-	const was = new Set(before.filter((peer) => !peer.isSelf).map((peer) => peer.id))
-	const now = new Set(after.filter((peer) => !peer.isSelf).map((peer) => peer.id))
-	return {
-		joined: [...now].filter((id) => !was.has(id)).length,
-		left: [...was].filter((id) => !now.has(id)).length,
-	}
-}
-
-export const glanceOf = (call: PhoneCallState | null): VoiceCallGlance | null =>
-	call === null
-		? null
-		: { channelId: call.channelId, name: call.name, phase: call.phase, people: call.peers.length }
-
-/** A join the host asked for (a call tapped in Recents) before a signed-in shell could take it. */
-let waitingJoin: { readonly channelId: ChannelId; readonly name: string } | null = null
-let hostJoiner: ((channelId: ChannelId, name: string) => void) | null = null
-let hostCanceller: ((channelId: ChannelId) => void) | null = null
-const decodeChannelId = Schema.decodeUnknownOption(ChannelIdSchema)
-
-/**
- * The host asks to join `channelId`'s call (`__hazel.joinCall`: a call in the phone's Recents). The
- * signed-in shell joins it as `JoinVoice` does; before it is up, the last ask waits for it.
- */
-export const hostJoin = (channelId: string, name: string): void => {
-	const id = decodeChannelId(channelId)
-	if (Option.isNone(id)) return console.warn("[voice] join for no channel", channelId)
-	if (hostJoiner === null) waitingJoin = { channelId: id.value, name }
-	else hostJoiner(id.value, name)
-}
-
-/**
- * The host drops the join it asked for in `channelId` (`__hazel.cancelJoin`: an answered ring hung
- * up in the system's call screen before the call was joined): still waiting, it never runs; under
- * way, the call is left.
- */
-export const hostCancel = (channelId: string): void => {
-	const id = decodeChannelId(channelId)
-	if (Option.isNone(id)) return
-	if (waitingJoin?.channelId === id.value) waitingJoin = null
-	hostCanceller?.(id.value)
-}
-
-export interface VoiceHostDeps {
-	/** Shows the shell's intent (a toast, the call's full view). */
-	readonly intend: (intent: ShellIntent) => void
-	/** The notification sounds' volume now, 0 when they are off (the cues follow them, as the web's). */
-	readonly cueVolume: () => number
-	/**
-	 * The synced channel `channelId` names, with its workspace's name: what names the call in the
-	 * system's call screen and Recents (CallKit), where it stands without the app around it.
-	 */
-	readonly channelOf?: (channelId: ChannelId) => CallChannel | undefined
 }
 
 /** A channel as the call's names need it. */
@@ -147,251 +168,222 @@ export const systemCallName = (name: string, channel: CallChannel | undefined): 
 }
 
 /**
- * The phone's call: its state, the shell's `PhoneCall` and the headers' `VoicePresence`, and
- * `join` for `JoinVoice`. Built once per signed-in shell, on its RPC client.
+ * What the app and the system ask of the call, for whichever call is running to take: the app's
+ * `JoinVoice` and `ShowVoiceCall` (`phone-host.ts`), and the host's own (Recents, an answered ring,
+ * the system's call screen). A join asked for before a signed-in shell is up waits here for it.
  */
-export const makePhoneVoice = (deps: VoiceHostDeps) =>
-	Effect.map(Effect.context<HazelRpc>(), (context) => {
-		const run = Effect.runForkWith(context)
-		const rpc = Context.get(context, HazelRpc)
-		let current: PhoneCallState | null = null
-		/** Bumped on every join, so answers and snapshots of a replaced call are dropped. */
-		let session = 0
-		let heartbeat: Fiber.Fiber<unknown, unknown> | null = null
-		/** Kept across calls, as the web keeps them. */
-		let isMuted = false
-		let isDeafened = false
-		const listeners = new Set<(call: PhoneCallState | null) => void>()
+export const callRequests: Queue.Queue<CallRequest> = Effect.runSync(Queue.unbounded<CallRequest>())
 
-		const native = (): ShellVoice | undefined => appShell().voice
-		const toast = (title: string, intent: "info" | "error" = "info") =>
-			deps.intend(ShellIntent.Toast({ toast: { intent, title, description: null } }))
-		const cue = (name: "joined" | "left" | "peerJoined" | "peerLeft") =>
-			native()?.cue(name, deps.cueVolume())
+const decodeChannelId = Schema.decodeUnknownOption(ChannelIdSchema)
 
-		const set = (next: PhoneCallState | null) => {
-			current = next
-			for (const listener of listeners) listener(next)
-		}
+/** The host asks to join `channelId`'s call (`__hazel.joinCall`: Recents, an answered ring). */
+export const hostJoin = (channelId: string, name: string): void => {
+	const id = decodeChannelId(channelId)
+	if (Option.isNone(id)) return console.warn("[voice] join for no channel", channelId)
+	Queue.offerUnsafe(callRequests, { _tag: "JoinVoice", channelId: id.value, name })
+}
 
-		/** "Here" now and every beat; a beat that did not land is made up by the next one. */
-		const startHeartbeat = (channelId: ChannelId) => {
-			heartbeat = run(
-				rpc("voice.heartbeat", { channelId, clientId }).pipe(
-					Effect.catch((error) => Effect.logWarning("voice.heartbeat failed", error)),
-					Effect.andThen(Effect.sleep(Duration.millis(VOICE_HEARTBEAT_MS))),
-					Effect.forever,
-				),
-			)
-		}
+/**
+ * The host hangs up `channelId`'s call (`__hazel.leaveCall`: the system's call screen ended it, or a
+ * ring answered there was hung up before it was joined): the call leaves, joined or not.
+ */
+export const hostLeave = (channelId: string): void => {
+	const id = decodeChannelId(channelId)
+	if (Option.isNone(id)) return
+	Queue.offerUnsafe(callRequests, { _tag: "LeaveVoice", channelId: id.value })
+}
 
-		/** The call is over here: the beats stop and the server hears "gone" (not waited for). */
-		const stopHeartbeat = (channelId: ChannelId) => {
-			if (heartbeat === null) return
-			const beating = heartbeat
-			heartbeat = null
-			run(
-				Effect.andThen(
-					Fiber.interrupt(beating),
-					rpc("voice.leave", { channelId, clientId }).pipe(
-						// A goodbye that did not land is made up by the server's expiry.
-						Effect.catch((error) => Effect.logWarning("voice.leave failed", error)),
-					),
-				),
-			)
-		}
+export interface PhoneCallDeps {
+	/**
+	 * The synced channel `channelId` names, with its workspace's name: what names the call in the
+	 * system's call screen and Recents (CallKit), where it stands without the app around it.
+	 */
+	readonly channelOf: (channelId: ChannelId) => CallChannel | undefined
+}
 
-		/** The call is over here; `then` is what the call becomes (null, or a join that replaces it). */
-		const end = (then: PhoneCallState | null = null) => {
-			const call = current
-			if (call === null) return
-			session++
-			stopHeartbeat(call.channelId)
-			set(then)
-		}
+const native = (): ShellVoice | undefined => appShell().voice
 
-		/** Hangs up; a join that replaces the call passes its own state, so no "no call" is seen between. */
-		const leave = (then: PhoneCallState | null = null) => {
-			if (current === null) return
-			native()?.disconnect()
-			if (current.phase !== "Joining") cue("left")
-			end(then)
-		}
+/** `key` in the phone's own store (UserDefaults), as the call's kept text. */
+const keptIn = (kv: KeyValue["Service"], key: string): KeptText => ({
+	read: Effect.sync(() => Option.fromNullishOr(kv.get(key))),
+	write: (text) => Effect.sync(() => kv.set(key, text)),
+})
 
-		const received = (forSession: number, json: string) => {
-			if (forSession !== session || current === null) return
-			const decoded = decodeSnapshot(json)
-			if (Option.isNone(decoded)) return console.warn("[voice] snapshot not read", json)
-			const snapshot = decoded.value
-			const peers = snapshot.peers.map((peer) => ({ ...peer, avatarUrl: peer.avatarUrl ?? null }))
-			// The channel synced after the join (a cold start's Recents tap): its own name now.
-			const named = appCallName(current.name, deps.channelOf?.(current.channelId))
-			const call = named === current.name ? current : { ...current, name: named }
-			if (snapshot.ask !== undefined && snapshot.ask !== null) {
-				return Effect.runSync(control(CallAction.Mute({ muted: snapshot.ask === "mute" })))
-			}
-			if (snapshot.phase === "disconnected") {
-				// A leave asked for here has already ended it.
-				if (snapshot.reason === "left") return
-				// Hung up in the system's call screen: a leave, said by the user.
-				if (snapshot.reason === "ended") {
-					if (call.phase !== "Joining") cue("left")
-					return end()
-				}
-				toast(endedToast(snapshot.reason), snapshot.reason === "failed" ? "error" : "info")
-				if (call.phase !== "Joining") cue("left")
-				return end()
-			}
-			const phase = Match.value(snapshot.phase).pipe(
-				Match.when("connecting", () => "Joining" as const),
-				Match.when("connected", () => "Connected" as const),
-				Match.when("reconnecting", () => "Reconnecting" as const),
-				Match.exhaustive,
-			)
-			if (phase === "Connected" && call.phase === "Joining") {
-				cue("joined")
-				startHeartbeat(call.channelId)
-			} else if (call.phase !== "Joining") {
-				const { joined, left } = arrivals(call.peers, peers)
-				if (joined > 0) cue("peerJoined")
-				else if (left > 0) cue("peerLeft")
-			}
-			set({
-				...call,
-				phase,
-				peers,
-				outputs: snapshot.outputs,
-				output: snapshot.output ?? null,
-				isMicDenied: snapshot.micDenied,
-			})
-		}
+/**
+ * The phone's call: `CallMedia` on the shell's LiveKit session, `CallHost` on the phone, and the
+ * headers' `VoicePresence` from what the call reports. Built once per signed-in shell.
+ */
+export const phoneCallLayer = (deps: PhoneCallDeps) =>
+	Layer.effectContext(
+		Effect.gen(function* () {
+			const kv = yield* KeyValue
+			const controls = yield* PubSub.unbounded<VoiceControl>()
+			const presence = yield* SubscriptionRef.make<VoiceCallGlance | null>(null)
+			const lastSnapshot = yield* SubscriptionRef.make<NativeSnapshot | null>(null)
 
-		const join = (channelId: ChannelId, name: string): Effect.Effect<void> =>
-			Effect.suspend(() => {
-				const voice = native()
-				if (voice === undefined) {
-					toast("Voice calling is not on this device")
-					return Effect.void
-				}
-				// The call the user is already in: its full view.
-				if (current?.channelId === channelId) {
-					deps.intend(ShellIntent.ShowCall())
-					return Effect.void
-				}
-				const joining: PhoneCallState = {
-					channelId,
-					name,
-					phase: "Joining",
-					peers: [],
-					isMuted,
-					isDeafened,
-					outputs: [],
-					output: null,
-					isMicDenied: false,
-				}
-				// A call already running goes straight to this one: the shell never sees "no call"
-				// between them, which would close the view this join opens.
-				leave(joining)
-				const mine = ++session
-				set(joining)
-				deps.intend(ShellIntent.ShowCall())
-				return rpc("voice.join", { channelId }).pipe(
-					Effect.flatMap((credentials) =>
-						Effect.sync(() => {
-							if (mine !== session) return
-							// Read again now: a Recents tap on a cold start asks before the channel syncs.
-							const channel = deps.channelOf?.(channelId)
-							const named = appCallName(name, channel)
-							if (current !== null && current.name !== named) set({ ...current, name: named })
-							voice.connect(
-								credentials.url,
-								credentials.token,
-								channelId,
-								systemCallName(named, channel),
-								isMuted,
-								isDeafened,
-								(json) => received(mine, json),
-							)
-						}),
-					),
-					Effect.catch((error) =>
-						Effect.sync(() => {
-							if (mine !== session) return
-							const title = Match.value(error._tag).pipe(
-								Match.when(
-									"VoiceNotConfiguredError",
-									() => "Calls are not set up on this server",
-								),
-								Match.when("UnauthorizedError", () => "You can't join this call"),
-								Match.orElse(() => "Couldn't join the call"),
-							)
-							toast(title, "error")
-							// No session started; a ring answered in the system's call screen ends there.
-							voice.disconnect()
-							end()
-						}),
-					),
-					// Answered from the shell's own fiber: the press that asked returns at once.
-					(effect) => Effect.asVoid(Effect.sync(() => run(effect))),
-				)
-			})
-
-		const control = (action: CallAction): Effect.Effect<void> =>
-			Effect.sync(() => {
-				const call = current
-				if (call === null) return
-				const voice = native()
-				Match.valueTags(action, {
-					// Unmuting while deafened brings both back, as the web's mic button does.
-					Mute: ({ muted }) => {
-						isMuted = muted
-						voice?.setMuted(muted)
-						if (!muted && isDeafened) {
-							isDeafened = false
-							voice?.setDeafened(false)
+			const session = (
+				credentials: VoiceCredentials,
+				start: VoiceStart,
+			): Stream.Stream<VoiceEvent, CallJoinError> =>
+				Stream.callback<VoiceEvent, CallJoinError>((queue) =>
+					Effect.gen(function* () {
+						const voice = native()
+						if (voice === undefined) {
+							return yield* new CallJoinError({
+								reason: "failed",
+								message: "Voice calling is not on this device.",
+							})
 						}
-						set({ ...call, isMuted, isDeafened })
-					},
-					Deafen: ({ deafened }) => {
-						isDeafened = deafened
-						voice?.setDeafened(deafened)
-						set({ ...call, isDeafened: deafened })
-					},
-					Output: ({ id }) => voice?.setOutput(id),
-					Leave: () => leave(),
-				})
+						// Listening before the session connects: what the call sends in answer is heard.
+						const asked = yield* PubSub.subscribe(controls)
+						let phase: NativeSnapshot["phase"] = "connecting"
+						let micDenied = false
+						const received = (json: string) => {
+							const decoded = decodeSnapshot(json)
+							if (Option.isNone(decoded)) return console.warn("[voice] snapshot not read", json)
+							const snapshot = decoded.value
+							// The system's mute button: the call decides, as for its own (`VoiceCall`).
+							if (snapshot.ask != null) {
+								Queue.offerUnsafe(callRequests, {
+									_tag: "SetVoiceMuted",
+									muted: snapshot.ask === "mute",
+								})
+								return
+							}
+							micDenied = snapshot.micDenied
+							Effect.runSync(SubscriptionRef.set(lastSnapshot, snapshot))
+							const was = phase
+							phase = snapshot.phase
+							Result.match(eventsOf(was, snapshot), {
+								onFailure: (error) => void Queue.failCauseUnsafe(queue, Cause.fail(error)),
+								onSuccess: (events) => {
+									for (const event of events) Queue.offerUnsafe(queue, event)
+									if (snapshot.phase === "disconnected") Queue.endUnsafe(queue)
+								},
+							})
+						}
+						yield* Effect.acquireRelease(
+							Effect.sync(() =>
+								voice.connect(
+									credentials.url,
+									credentials.token,
+									start.channelId,
+									systemCallName(start.name, deps.channelOf(start.channelId)),
+									start.muted,
+									start.deafened,
+									received,
+								),
+							),
+							// Interrupted (a leave, another call, signing out): the room goes, and CallKit's call.
+							() => Effect.sync(() => voice.disconnect()),
+						)
+						// Krisp and Hazel's own filter run in a browser only: the system's voice processing
+						// (echo cancellation, noise suppression) is what a phone has.
+						const unsupported = (mode: VoiceStart["noise"]): ReadonlyArray<VoiceEvent> => {
+							const wanted = noiseWanted(mode, false)
+							return wanted === "hazel"
+								? [{ _tag: "NoiseUnavailable", filter: "hazel", reason: "unsupported" }]
+								: []
+						}
+						for (const event of unsupported(start.noise)) Queue.offerUnsafe(queue, event)
+						const apply = (control: VoiceControl) =>
+							Effect.sync(() =>
+								Match.valueTags(control, {
+									SetMuted: ({ muted }) => {
+										voice.setMuted(muted)
+										// The system would not give the mic: it stays off, and the user is told.
+										if (!muted && micDenied) {
+											Queue.offerUnsafe(queue, {
+												_tag: "ControlFailed",
+												control: "unmute",
+												isMuted: true,
+												isDeafened: false,
+											})
+										}
+									},
+									SetDeafened: ({ deafened }) => voice.setDeafened(deafened),
+									SetPeerVolume: ({ peerId, volume }) =>
+										voice.setPeerVolume(peerId, volume),
+									// The output picked; the system's default route is left as it is.
+									SetOutputDevice: ({ deviceId }) => {
+										if (deviceId !== null) voice.setOutput(deviceId)
+									},
+									SetNoise: ({ mode }) => {
+										for (const event of unsupported(mode)) Queue.offerUnsafe(queue, event)
+									},
+									// No key to hold, no meter's gate, no stats and one mic: nothing to steer.
+									SetSampling: () => undefined,
+									SetInputDevice: () => undefined,
+									SetCameraDevice: () => undefined,
+									SetInput: () => undefined,
+									SetTalking: () => undefined,
+									// The phone publishes no camera yet: turning it on is refused, as a missing one.
+									SetCamera: ({ enabled }) => {
+										if (enabled) {
+											Queue.offerUnsafe(queue, {
+												_tag: "MediaFailed",
+												media: "camera",
+												reason: "missing",
+											})
+										}
+									},
+									SetScreenShare: () => undefined,
+								}),
+							)
+						yield* Stream.fromSubscription(asked).pipe(
+							Stream.runForEach(apply),
+							Effect.forkScoped,
+						)
+					}),
+				)
+
+			const media = CallMedia.of({
+				session,
+				control: (control) => Effect.asVoid(PubSub.publish(controls, control)),
+				devices: Stream.map(SubscriptionRef.changes(lastSnapshot), devicesOf),
+				// The system's voice processing has no meter the call reads.
+				inputLevels: () => Stream.empty,
+				capabilities: Effect.succeed({ krisp: false, pushToTalk: false, screenShare: false }),
 			})
 
-		const changes: Stream.Stream<PhoneCallState | null> = Stream.callback<PhoneCallState | null>(
-			(queue) =>
-				Effect.acquireRelease(
-					Effect.sync(() => {
-						const listener = (next: PhoneCallState | null) => void Queue.offerUnsafe(queue, next)
-						listeners.add(listener)
-						listener(current)
-						return listener
-					}),
-					(listener) => Effect.sync(() => listeners.delete(listener)),
+			const host = CallHost.of({
+				// A join from Recents is named from its channel once it has synced.
+				requests: Stream.fromQueue(callRequests).pipe(
+					Stream.map((request): CallRequest =>
+						request._tag === "JoinVoice"
+							? {
+									...request,
+									name: appCallName(request.name, deps.channelOf(request.channelId)),
+								}
+							: request,
+					),
 				),
-		)
+				// A phone has no key to hold, no Escape and no links outside a sheet.
+				talkSignals: () => Stream.empty,
+				recordedKeys: Stream.empty,
+				windowFocus: Stream.make(true),
+				stageDismissals: Stream.empty,
+				settings: keptIn(kv, "hazel.voice.settings"),
+				announced: keptIn(kv, "hazel.voice.presence"),
+				playCue: (cue, volume) => Effect.sync(() => native()?.cue(cue, volume)),
+				reportPresence: (call) =>
+					Effect.andThen(
+						SubscriptionRef.set(presence, call),
+						// The call is over in the app (left, failed, replaced by none): the system's call
+						// ends with it, an answered ring that never got a session included.
+						Effect.sync(() => {
+							if (call === null) native()?.disconnect()
+						}),
+					),
+				// The system rings (CallKit); where it does not, the card rings silently.
+				ringtone: () => Stream.empty,
+				ringWindow: () => Stream.empty,
+			})
 
-		// At once: the call is `current` before the host's next word (a cancel); `join` forks its RPC.
-		hostJoiner = (channelId, name) =>
-			Effect.runSync(join(channelId, appCallName(name, deps.channelOf?.(channelId))))
-		hostCanceller = (channelId) => {
-			if (current?.channelId === channelId) leave()
-		}
-		if (waitingJoin !== null) {
-			const { channelId, name } = waitingJoin
-			waitingJoin = null
-			hostJoiner(channelId, name)
-		}
-
-		return {
-			join,
-			layer: Layer.mergeAll(
-				Layer.succeed(PhoneCall, PhoneCall.of({ call: changes, control })),
-				Layer.succeed(VoicePresence, VoicePresence.of({ call: Stream.map(changes, glanceOf) })),
-			),
-		}
-	})
+			return Context.make(CallMedia, media)
+				.pipe(Context.add(CallHost, host))
+				.pipe(
+					Context.add(VoicePresence, VoicePresence.of({ call: SubscriptionRef.changes(presence) })),
+				)
+		}),
+	)

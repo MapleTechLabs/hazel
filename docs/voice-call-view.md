@@ -203,4 +203,5 @@ A call is also a message in its channel: its **card**, posted when the first per
 - The camera pick is not kept for the next page, as the mic's and the speaker's are not.
 - A picture in the call's chat does not open the viewer over the call.
 - A call does not notify anyone that it started, not even in a DM.
-- iOS draws neither tag yet, and has no calls.
+- iOS runs the same call screens (`phone/call.ts`, `docs/ios-native.md`), with no meter in its
+  settings, no Krisp or Hazel filter (the system's voice processing), and no push-to-talk key.

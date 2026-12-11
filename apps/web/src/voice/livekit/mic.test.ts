@@ -1,3 +1,4 @@
+import { ChannelId } from "@hazel/schema"
 import type { VoiceEvent, VoiceStart } from "@hazel/shared-screens/voice/protocol"
 import type { Room } from "livekit-client"
 import { Effect, Fiber } from "effect"
@@ -86,6 +87,8 @@ const fakeCall = (restartRefused: boolean) => {
 }
 
 const start: VoiceStart = {
+	channelId: ChannelId.make("00000005-0000-4000-8000-000000000001"),
+	name: "general",
 	muted: false,
 	deafened: false,
 	inputId: null,

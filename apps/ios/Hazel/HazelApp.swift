@@ -26,8 +26,9 @@ struct HazelApp: App {
             CallCenter.shared.onAnswer = { [weak model] channelId, name in
                 model?.runtime.joinCall(channelId: channelId, name: name)
             }
-            CallCenter.shared.onAnswerCancelled = { [weak model] channelId in
-                model?.runtime.cancelJoin(channelId: channelId)
+            // Hung up in the system's call screen (an answered ring not joined yet included).
+            CallCenter.shared.onHungUp = { [weak model] channelId in
+                model?.runtime.leaveCall(channelId: channelId)
             }
             return model
         }

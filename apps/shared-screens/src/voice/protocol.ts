@@ -4,6 +4,7 @@
  * session (`VoiceControl`), and how the mic is cleaned and gated (`NoiseMode`, `VoiceInput`).
  * Schemas only, so the call component and its tests need no SDK.
  */
+import { ChannelId } from "@hazel/schema"
 import { Option, Schema } from "effect"
 
 export const VoicePeer = Schema.Struct({
@@ -244,6 +245,12 @@ export type VoiceControl = typeof VoiceControl.Type
 
 /** How a session starts: a muted join never opens the mic, a deafened one never plays a sound. */
 export const VoiceStart = Schema.Struct({
+	/**
+	 * The channel whose call this is, and its title: what names the call where the host shows it
+	 * outside the app (the phone's call screen and Recents).
+	 */
+	channelId: ChannelId,
+	name: Schema.String,
 	muted: Schema.Boolean,
 	deafened: Schema.Boolean,
 	/** The devices to use; null is the system's. */

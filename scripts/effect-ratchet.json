@@ -27,9 +27,9 @@
 	},
 	"apps/ios": {
 		"jsonParse": 4,
-		"moduleLet": 5,
+		"moduleLet": 2,
 		"notYet": 9,
-		"stringId": 7,
+		"stringId": 6,
 		"tryCatch": 1
 	},
 	"apps/landing": {
@@ -63,16 +63,16 @@
 	"apps/web": {
 		"asNever": 9,
 		"asUnknownAs": 1,
-		"bigFile": 3,
-		"catchCause": 9,
+		"bigFile": 1,
+		"catchCause": 7,
 		"effectPromise": 4,
-		"jsonParse": 4,
+		"jsonParse": 3,
 		"moduleLet": 11,
 		"newPromise": 5,
 		"orDie": 2,
-		"stringId": 31,
-		"tryCatch": 25,
-		"webStorage": 28
+		"stringId": 19,
+		"tryCatch": 21,
+		"webStorage": 22
 	},
 	"bots/hazel-bot": {
 		"asAny": 10,
