@@ -7,7 +7,7 @@
  * reads are decoded.
  */
 import { HttpBody, HttpClient, type HttpClientError } from "effect/http"
-import { Duration, Effect, Ref, Schema } from "effect"
+import { Duration, Effect, Option, Ref, Schema } from "effect"
 
 const PROTOCOL_VERSION = "2025-06-18"
 
@@ -190,6 +190,9 @@ const ToolResult = Schema.Struct({
 	),
 })
 
+const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))
+const decodeJsonOption = Schema.decodeOption(Schema.fromJsonString(Schema.Unknown))
+
 /** The JSON-RPC messages in an SSE body (`data: <json>` events). */
 export const parseSseMessages = (body: string): ReadonlyArray<unknown> =>
 	body
@@ -202,13 +205,7 @@ export const parseSseMessages = (body: string): ReadonlyArray<unknown> =>
 				.join("\n"),
 		)
 		.filter((data) => data.length > 0)
-		.flatMap((data) => {
-			try {
-				return [JSON.parse(data) as unknown]
-			} catch {
-				return []
-			}
-		})
+		.flatMap((data) => Option.toArray(decodeJsonOption(data)))
 
 export interface T3CodeMcpTarget {
 	readonly mcpUrl: string
@@ -278,11 +275,16 @@ export const makeT3CodeMcpSession = Effect.fn("T3CodeMcp.session")(function* (ta
 			}
 			const messages = (response.headers["content-type"] ?? "").includes("text/event-stream")
 				? parseSseMessages(body)
-				: yield* Effect.try({
-						try: () => [JSON.parse(body) as unknown],
-						catch: (cause) =>
-							new T3CodeProtocolError({ message: `${method}: the reply is not JSON`, cause }),
-					})
+				: yield* decodeJson(body).pipe(
+						Effect.map((message) => [message]),
+						Effect.mapError(
+							(cause) =>
+								new T3CodeProtocolError({
+									message: `${method}: the reply is not JSON`,
+									cause,
+								}),
+						),
+					)
 			const decoded = messages.flatMap((message) => {
 				const result = Schema.decodeUnknownOption(JsonRpcResponse)(message)
 				return result._tag === "Some" && result.value.id === id ? [result.value] : []

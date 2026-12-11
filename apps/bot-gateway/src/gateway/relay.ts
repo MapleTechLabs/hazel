@@ -80,15 +80,10 @@ export const relayCloseCode = (code: number): number =>
 		? code
 		: 1012
 
-const decodeClientFrame = Schema.decodeUnknownOption(BotGatewayClientFrame)
+const decodeClientFrame = Schema.decodeOption(Schema.fromJsonString(BotGatewayClientFrame))
 
-const parseClientFrame = (data: string): BotGatewayClientFrame | undefined => {
-	try {
-		return Option.getOrUndefined(decodeClientFrame(JSON.parse(data)))
-	} catch {
-		return undefined
-	}
-}
+const parseClientFrame = (data: string): BotGatewayClientFrame | undefined =>
+	Option.getOrUndefined(decodeClientFrame(data))
 
 const hello = (heartbeatIntervalMs: number): typeof BotGatewayHelloFrame.Type => ({
 	op: "HELLO",

@@ -1,4 +1,4 @@
-import { Context, Effect, FileSystem, Layer, Path, Redacted, Schema } from "effect"
+import { Context, Effect, FileSystem, Layer, Option, Path, Redacted, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
 import { Etag, type HttpBody, HttpClient, HttpClientResponse, HttpPlatform, HttpRouter } from "effect/http"
 import { SqlClient } from "effect/sql"
@@ -71,6 +71,19 @@ const decodeAccount = (value: string) => {
 	)
 }
 
+/** The simulated token exchange's JSON body. */
+const decodeCodeBody = Schema.decodeOption(
+	Schema.fromJsonString(Schema.Struct({ code: Schema.optionalKey(Schema.String) })),
+)
+/** `/auth/signIn`'s answer: where GitHub would send the browser. */
+const decodeSignInBody = Schema.decodeOption(
+	Schema.fromJsonString(
+		Schema.Struct({
+			value: Schema.optionalKey(Schema.Struct({ authorizationUrl: Schema.optionalKey(Schema.String) })),
+		}),
+	),
+)
+
 const bodyText = (body: HttpBody.HttpBody) =>
 	body._tag === "Uint8Array" ? decoder.decode(body.body) : body._tag === "Raw" ? String(body.body) : ""
 
@@ -90,7 +103,7 @@ const SimulatedGitHub = Layer.succeed(
 			if (url.href === "https://github.com/login/oauth/access_token") {
 				const text = bodyText(request.body)
 				const code = text.startsWith("{")
-					? (JSON.parse(text) as { code?: string }).code
+					? Option.getOrUndefined(decodeCodeBody(text))?.code
 					: new URLSearchParams(text).get("code")
 				return json({
 					access_token: `gho_${code ?? ""}`,
@@ -224,8 +237,8 @@ export const makeDevSignIn = Effect.fn("HazelAuth.makeDevSignIn")(function* (con
 				payload: { provider: "github", returnTarget: "/" },
 			})
 			if (begin.status !== 200) return yield* fail(`signIn answered ${begin.status}: ${begin.text}`)
-			const authorizationUrl = (JSON.parse(begin.text) as { value?: { authorizationUrl?: string } })
-				.value?.authorizationUrl
+			const authorizationUrl = Option.getOrUndefined(decodeSignInBody(begin.text))?.value
+				?.authorizationUrl
 			const state =
 				authorizationUrl === undefined ? null : new URL(authorizationUrl).searchParams.get("state")
 			if (state === null) return yield* fail("signIn returned no authorization URL")

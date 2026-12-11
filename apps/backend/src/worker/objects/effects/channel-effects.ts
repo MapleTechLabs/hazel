@@ -11,7 +11,7 @@ import { postSystemMessage, PostSystemMessagePayload } from "../channel/system-m
 import { dropVoiceSessions, revokeVoiceAccess } from "../channel/voice"
 import { setThreadChannel, SetThreadChannelPayload, threadReceivers, ThreadEffects } from "../channel/thread"
 import { AttachmentEffects, attachmentReceivers } from "../channel/attachments"
-import { deleteObjectMeta, readObjectMeta, writeObjectMeta } from "../meta"
+import { deleteObjectMeta, MountChannelIdsJson, readObjectMeta, writeObjectMeta } from "../meta"
 import { byIdBatch, inBatches, rowsPerInsert } from "../../../lib/sql-limits"
 import { chatSyncChannelReceivers } from "../../../services/chat-sync/chat-sync-channel"
 import { ChatSyncChannelEffects } from "../../../services/chat-sync/chat-sync-effects"
@@ -87,6 +87,7 @@ export const CHANNEL_ORG_KEY = "organizationId"
 export const CHANNEL_CONVERSATION_KEY = "conversationId"
 /** JSON array of the guest mount channel ids served by this (host) channel's object. */
 export const CHANNEL_MOUNTS_KEY = "mountChannelIds"
+const encodeMountChannelIds = Schema.encodeSync(MountChannelIdsJson)
 /** The `version` of the last applied `setViewers`. */
 export const CHANNEL_VIEWERS_VERSION_KEY = "viewersVersion"
 
@@ -171,7 +172,7 @@ const setViewers = Effect.fn("ChannelEffects.setViewers")(function* (payload: Se
 	}
 	const mounts = payload.mountChannelIds ?? []
 	if (mounts.length === 0) yield* deleteObjectMeta(CHANNEL_MOUNTS_KEY)
-	else yield* writeObjectMeta(CHANNEL_MOUNTS_KEY, JSON.stringify(mounts))
+	else yield* writeObjectMeta(CHANNEL_MOUNTS_KEY, encodeMountChannelIds(mounts))
 	// Someone who may no longer read the channel is not shown in its call, and is taken out of
 	// its room (`../channel/voice.ts`).
 	yield* dropVoiceSessions(removed)

@@ -31,6 +31,7 @@ import { Cause, Clock, Effect, Exit, Option, Schema } from "effect"
 import { OrgExports, ORG_EXPORT_RETENTION_DAYS } from "../../../services/org-exports"
 import { callObject, defineCall } from "../calls"
 import { CHANNEL_EXPORT_TABLES, ChannelExportPageCall } from "../channel/export-page"
+import { encodeExportRows } from "../export-rows"
 import { channelTarget } from "../kinds"
 import { requireOrganizationId } from "./integrations"
 
@@ -83,9 +84,6 @@ const initialCursor: Cursor = {
 }
 
 type Row = Readonly<Record<string, unknown>>
-
-/** Dates as ISO strings. */
-const toJson = (row: { readonly id: string }): Row => JSON.parse(JSON.stringify(row))
 
 interface OrgSection {
 	readonly table: string
@@ -355,7 +353,7 @@ const readNext = (organizationId: OrganizationId, cursor: Cursor) =>
 			}
 			const limit = exportTuning.orgPage
 			const read = yield* current.read(organizationId, cursor.after, limit)
-			const rows = read.map(toJson)
+			const rows = encodeExportRows(read)
 			const last = read[read.length - 1]
 			const finished = rows.length < limit || last === undefined
 			return {

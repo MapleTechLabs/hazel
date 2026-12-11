@@ -46,7 +46,7 @@ const LINKS_KEY = "chatSyncLinks"
 /** Written by `channel.setViewers` (`worker/objects/effects/channel-effects.ts`). */
 const CONVERSATION_KEY = "conversationId"
 
-const decodeLinks = Schema.decodeUnknownOption(SetChatSyncLinksPayload)
+const decodeLinks = Schema.decodeOption(Schema.fromJsonString(SetChatSyncLinksPayload))
 const noLinks: SetChatSyncLinksPayload = { links: [], accounts: [] }
 
 /** The channel's active links and the org's linked accounts, as last projected. */
@@ -54,7 +54,7 @@ export const readChatSyncLinks: Effect.Effect<SetChatSyncLinksPayload, never, Da
 	readObjectMeta(LINKS_KEY).pipe(
 		Effect.map((raw) =>
 			Option.getOrElse(
-				Option.flatMap(raw, (value) => decodeLinks(JSON.parse(value))),
+				Option.flatMap(raw, (value) => decodeLinks(value)),
 				() => noLinks,
 			),
 		),

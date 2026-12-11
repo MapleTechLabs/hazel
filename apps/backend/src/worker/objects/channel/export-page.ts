@@ -10,6 +10,7 @@ import { Database, SQLite, schema } from "@hazel/db"
 import { AttachmentId, MessageId, MessageReactionId, PinnedMessageId } from "@hazel/schema"
 import { Effect, Schema } from "effect"
 import { defineCall } from "../calls"
+import { encodeExportRows } from "../export-rows"
 
 /** The tables a channel contributes, in the order the export reads them. */
 export const CHANNEL_EXPORT_TABLES = [
@@ -38,9 +39,6 @@ export const ChannelExportPageCall = defineCall("channel.exportPage", "channel",
 	}),
 	error: Schema.Never,
 })
-
-/** Dates as ISO strings, so a row survives the call and goes straight into NDJSON. */
-const toJson = (row: { readonly id: string }): Record<string, unknown> => JSON.parse(JSON.stringify(row))
 
 const readPage = (table: ChannelExportTable, after: string | null, limit: number) =>
 	Effect.gen(function* () {
@@ -116,7 +114,7 @@ export const exportPage = Effect.fn("ChannelObject.exportPage")(function* (
 	const rows: ReadonlyArray<{ readonly id: string }> = yield* readPage(payload.table, payload.after, limit)
 	yield* Effect.annotateCurrentSpan({ "export.table": payload.table, "export.rows": rows.length })
 	return {
-		rows: rows.map(toJson),
+		rows: encodeExportRows(rows),
 		next: rows.length < limit ? null : (rows[rows.length - 1]?.id ?? null),
 	}
 })
