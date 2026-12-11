@@ -304,7 +304,7 @@ export class PlayVoiceCue extends Command.Service<PlayVoiceCue>()("hazel/voice/P
 }
 
 /** Why a join failed on this device (`CallJoinError`), as the toast says it. */
-const joinFailureOf = (reason: JoinFailureReason): JoinFailure =>
+export const joinFailureOf = (reason: JoinFailureReason): JoinFailure =>
 	Match.value(reason).pipe(
 		Match.when("micBlocked", () => "MicBlocked" as const),
 		Match.when("micMissing", () => "MicMissing" as const),

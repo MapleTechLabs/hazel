@@ -28,18 +28,22 @@ export const captureTracks = <T extends Stoppable, E>(
 ): Effect.Effect<ReadonlyArray<T>, E> =>
 	Effect.callback<ReadonlyArray<T>, E>((resume) => {
 		let isWaiting = true
-		acquire().then(
-			(tracks) => {
-				if (!isWaiting) return stopAll(tracks)
-				isWaiting = false
-				resume(Effect.succeed(tracks))
-			},
-			(cause: unknown) => {
-				if (!isWaiting) return
-				isWaiting = false
-				resume(Effect.fail(onFailure(cause)))
-			},
-		)
+		// Through a promise, so an `acquire` that throws before it returns one is refused like one
+		// that rejects.
+		Promise.resolve()
+			.then(acquire)
+			.then(
+				(tracks) => {
+					if (!isWaiting) return stopAll(tracks)
+					isWaiting = false
+					resume(Effect.succeed(tracks))
+				},
+				(cause: unknown) => {
+					if (!isWaiting) return
+					isWaiting = false
+					resume(Effect.fail(onFailure(cause)))
+				},
+			)
 		return Effect.sync(() => {
 			isWaiting = false
 		})

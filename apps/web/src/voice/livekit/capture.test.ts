@@ -90,4 +90,18 @@ describe("a capture for a call", () => {
 		)
 		expect(exit).toEqual(Exit.fail(failed(denied)))
 	})
+
+	test("an acquire that throws before it returns a promise is refused the same way", async () => {
+		const broken = new Error("no devices")
+		const exit = await Effect.runPromiseExit(
+			publishCaptured<Track, ReturnType<typeof failed>>({
+				acquire: () => {
+					throw broken
+				},
+				onFailure: failed,
+				publish: () => Effect.void,
+			}),
+		)
+		expect(exit).toEqual(Exit.fail(failed(broken)))
+	})
 })
