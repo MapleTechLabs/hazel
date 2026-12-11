@@ -31,16 +31,19 @@ import {
 } from "./changes.ts"
 import { SyncAttachmentTooLargeError } from "./errors.ts"
 import { type SyncPage, type SyncRow, type SyncSource, type SyncTable, trackedTables } from "./source.ts"
+import {
+	closeSocket,
+	echoedProtocol,
+	frameDecoder,
+	makeSocketPair,
+	readAttachment,
+	SOCKET_OPEN,
+	sendText,
+	type SyncSocket,
+	upgradeResponse,
+	writeAttachment,
+} from "./socket.ts"
 import { readMetaNumber, type SqlStorageLike, writeMeta } from "./sql-storage.ts"
-
-/** The workerd socket calls the runtime makes (a subset of `WebSocket`). */
-export interface SyncSocket {
-	readonly readyState?: number
-	send(data: string): void
-	close(code?: number, reason?: string): void
-	serializeAttachment(value: unknown): void
-	deserializeAttachment(): unknown
-}
 
 /** The hibernation API subset of `DurableObjectState`. */
 export interface SyncObjectState {
@@ -69,15 +72,11 @@ export interface SyncAttachment<P> {
 }
 
 /** The connection id `socket` was adopted with (`SyncAttachment.session`), if any. */
-export const socketSessionId = (socket: SyncSocket): string | undefined => {
-	const attachment = socket.deserializeAttachment()
-	return typeof attachment === "object" &&
-		attachment !== null &&
-		"session" in attachment &&
-		typeof attachment.session === "string"
-		? attachment.session
-		: undefined
-}
+export const socketSessionId = (socket: SyncSocket): string | undefined =>
+	readAttachment(socket, hasSession)?.session
+
+const hasSession = (value: unknown): value is { readonly session: string } =>
+	typeof value === "object" && value !== null && "session" in value && typeof value.session === "string"
 
 export interface SyncRuntimeOptions {
 	readonly maxRowsPerFrame?: number
@@ -138,45 +137,18 @@ export interface SyncRuntime<P, R> {
 	readonly deadlines: () => ReadonlyArray<number | undefined>
 }
 
-const WEBSOCKET_OPEN = 1
 const MAX_ATTACHMENT_BYTES = 2048
 const FLUSHED_KEY = "flush.cursor"
 
 const isAttachment = <P>(value: unknown): value is SyncAttachment<P> =>
 	typeof value === "object" && value !== null && (value as { v?: unknown }).v === 1
 
-const decodeClientFrame = Schema.decodeUnknownOption(SyncClientFrame)
-
-const parseJson = (text: string): unknown => {
-	try {
-		return JSON.parse(text)
-	} catch {
-		return undefined
-	}
-}
+const decodeClientFrame = frameDecoder(SyncClientFrame)
 
 const encode = (frame: SyncServerFrame | { readonly _tag: string }) => JSON.stringify(frame)
 
-const send = (socket: SyncSocket, frame: string): boolean => {
-	try {
-		socket.send(frame)
-		return true
-	} catch {
-		// The socket is closing; its close event cleans up.
-		return false
-	}
-}
-
 const utf8 = new TextEncoder()
 const utf8Length = (text: string) => utf8.encode(text).length
-
-const close = (socket: SyncSocket, code: number, reason: string) => {
-	try {
-		socket.close(code, reason)
-	} catch {
-		// Already closed.
-	}
-}
 
 /** What a `LoadOlder` or `LoadByIds` run carries. */
 interface RequestAnswer {
@@ -258,7 +230,7 @@ export const makeSyncRuntime = <P, E, R>(options: {
 				table: frame.table,
 				retryInMs,
 			})
-			send(
+			sendText(
 				socket,
 				encode({
 					_tag: "Error",
@@ -283,9 +255,9 @@ export const makeSyncRuntime = <P, E, R>(options: {
 
 	const liveSockets = (): Array<LiveSocket<P>> =>
 		state.getWebSockets().flatMap((socket) => {
-			if (socket.readyState !== undefined && socket.readyState !== WEBSOCKET_OPEN) return []
-			const attachment = socket.deserializeAttachment()
-			return isAttachment<P>(attachment) ? [{ socket, attachment }] : []
+			if (socket.readyState !== undefined && socket.readyState !== SOCKET_OPEN) return []
+			const attachment = readAttachment(socket, isAttachment<P>)
+			return attachment === undefined ? [] : [{ socket, attachment }]
 		})
 
 	const isExpired = (attachment: SyncAttachment<P>, now: number) =>
@@ -298,24 +270,21 @@ export const makeSyncRuntime = <P, E, R>(options: {
 	 */
 	const sendAll = (live: LiveSocket<P>, frames: ReadonlyArray<string>, now: number): boolean => {
 		if (isExpired(live.attachment, now)) {
-			close(live.socket, SyncCloseCode.Reauth, "token_expired")
+			closeSocket(live.socket, SyncCloseCode.Reauth, "token_expired")
 			return false
 		}
 		for (const frame of frames) {
-			if (send(live.socket, frame)) continue
+			if (sendText(live.socket, frame)) continue
 			const state = live.socket.readyState
-			if (state === undefined || state === WEBSOCKET_OPEN) close(live.socket, 1011, "send_failed")
+			if (state === undefined || state === SOCKET_OPEN) closeSocket(live.socket, 1011, "send_failed")
 			return false
 		}
 		return true
 	}
 
 	const setAttachment = (live: LiveSocket<P>, next: SyncAttachment<P>) => {
-		try {
-			live.socket.serializeAttachment(next)
-		} catch {
-			// The socket is closing.
-		}
+		// A closing socket keeps its old attachment; its close event cleans up.
+		writeAttachment(live.socket, next)
 	}
 
 	/** `Rows` frames for one table, split by row count and approximate UTF-8 encoded size. */
@@ -458,7 +427,7 @@ export const makeSyncRuntime = <P, E, R>(options: {
 		affected === "all" || affected.has(pid)
 
 	const closeGroup = (group: PrincipalGroup<P>, code: number, reason: string) => {
-		for (const { socket } of group.sockets) close(socket, code, reason)
+		for (const { socket } of group.sockets) closeSocket(socket, code, reason)
 	}
 
 	/** Run `effect` for one principal; a failure closes its sockets with 1011 instead of failing. */
@@ -656,14 +625,14 @@ export const makeSyncRuntime = <P, E, R>(options: {
 				Effect.gen(function* () {
 					const reauthenticate = source.reauthenticate
 					if (reauthenticate === undefined) {
-						send(
+						sendText(
 							socket,
 							encode({ _tag: "Error", code: "bad_frame", message: "Reauth is unsupported" }),
 						)
 						return
 					}
-					const current = socket.deserializeAttachment()
-					if (!isAttachment<P>(current)) return
+					const current = readAttachment(socket, isAttachment<P>)
+					if (current === undefined) return
 					const next = yield* reauthenticate(current.principal, token).pipe(
 						Effect.catchCause((cause) =>
 							Cause.hasInterruptsOnly(cause)
@@ -681,13 +650,13 @@ export const makeSyncRuntime = <P, E, R>(options: {
 					const principal = next
 					if (principal === null || source.principalId(principal) !== current.pid) {
 						yield* Effect.annotateCurrentSpan({ "sync.reauth": "refused" })
-						close(socket, SyncCloseCode.Reauth, "invalid_token")
+						closeSocket(socket, SyncCloseCode.Reauth, "invalid_token")
 						return
 					}
 					const expiresAt = source.expiresAt?.(principal) ?? null
 					setAttachment({ socket, attachment: current }, { ...current, principal, expiresAt })
 					const now = yield* Clock.currentTimeMillis
-					send(
+					sendText(
 						socket,
 						encode({
 							_tag: "Reauthed",
@@ -711,10 +680,10 @@ export const makeSyncRuntime = <P, E, R>(options: {
 	) =>
 		permit.withPermit(
 			Effect.gen(function* () {
-				const attachment = socket.deserializeAttachment()
-				if (!isAttachment<P>(attachment)) return
+				const attachment = readAttachment(socket, isAttachment<P>)
+				if (attachment === undefined) return
 				if (!attachment.ready || attachment.cursor === null) {
-					send(
+					sendText(
 						socket,
 						encode({ _tag: "Error", code: "bad_frame", message: `${frame._tag} before Hello` }),
 					)
@@ -779,15 +748,14 @@ export const makeSyncRuntime = <P, E, R>(options: {
 
 	const onMessage = (socket: SyncSocket, message: string | ArrayBuffer) =>
 		Effect.gen(function* () {
-			const attachment = socket.deserializeAttachment()
-			if (!isAttachment<P>(attachment)) {
-				close(socket, 1011, "session_state_lost")
+			const attachment = readAttachment(socket, isAttachment<P>)
+			if (attachment === undefined) {
+				closeSocket(socket, 1011, "session_state_lost")
 				return
 			}
-			const text = typeof message === "string" ? message : new TextDecoder().decode(message)
-			const frame = Option.getOrUndefined(decodeClientFrame(parseJson(text)))
+			const frame = Option.getOrUndefined(decodeClientFrame(message))
 			if (frame === undefined) {
-				send(
+				sendText(
 					socket,
 					encode({ _tag: "Error", code: "bad_frame", message: "Failed to decode sync frame" }),
 				)
@@ -795,7 +763,7 @@ export const makeSyncRuntime = <P, E, R>(options: {
 			}
 			switch (frame._tag) {
 				case "Ping":
-					send(socket, encode({ _tag: "Pong" }))
+					sendText(socket, encode({ _tag: "Pong" }))
 					return
 				case "Hello":
 					return yield* hello({ socket, attachment }, frame.since, frame.paging === true)
@@ -813,7 +781,7 @@ export const makeSyncRuntime = <P, E, R>(options: {
 			}
 		})
 
-	const onClose = (socket: SyncSocket) => Effect.sync(() => close(socket, 1000, "closed"))
+	const onClose = (socket: SyncSocket) => Effect.sync(() => closeSocket(socket, 1000, "closed"))
 
 	const adoptSocket = Effect.fn("SyncDO.adoptSocket")(function* (socket: SyncSocket, principal: P) {
 		const now = yield* Clock.currentTimeMillis
@@ -834,36 +802,26 @@ export const makeSyncRuntime = <P, E, R>(options: {
 		socket.serializeAttachment(attachment)
 		const group: PrincipalGroup<P> = { pid, principal, sockets: [{ socket, attachment }] }
 		if (isExpired(attachment, now)) {
-			close(socket, SyncCloseCode.Reauth, "token_expired")
+			closeSocket(socket, SyncCloseCode.Reauth, "token_expired")
 			return "expired" as const
 		}
 		const decision = yield* guarded(group, source.authorize(principal), "authorize")
 		if (Option.isNone(decision)) return "error" as const
 		if (decision.value === true) return "accepted" as const
 		if (decision.value === "not_found") {
-			close(socket, SyncCloseCode.NotFound, "not_found")
+			closeSocket(socket, SyncCloseCode.NotFound, "not_found")
 			return "not_found" as const
 		}
-		close(socket, SyncCloseCode.Forbidden, "forbidden")
+		closeSocket(socket, SyncCloseCode.Forbidden, "forbidden")
 		return "forbidden" as const
 	})
 
 	const upgradeSocket = (request: Request, principal: P) =>
 		Effect.gen(function* () {
-			const Pair = (globalThis as unknown as { WebSocketPair: new () => Record<0 | 1, SyncSocket> })
-				.WebSocketPair
-			const pair = new Pair()
-			const client = pair[0]
-			const result = yield* adoptSocket(pair[1], principal)
-			const offered = (request.headers.get("Sec-WebSocket-Protocol") ?? "")
-				.split(",")
-				.map((protocol) => protocol.trim())
-			// The token rides as the second entry; echo only the protocol.
-			const headers = offered.includes(SYNC_SUBPROTOCOL)
-				? { "Sec-WebSocket-Protocol": SYNC_SUBPROTOCOL }
-				: undefined
-			const response = new Response(null, { status: 101, webSocket: client, headers } as ResponseInit)
-			return { response, result, socket: pair[1] } satisfies UpgradeResult
+			const { client, server } = makeSocketPair()
+			const result = yield* adoptSocket(server, principal)
+			const response = upgradeResponse(client, echoedProtocol(request, SYNC_SUBPROTOCOL))
+			return { response, result, socket: server } satisfies UpgradeResult
 		})
 
 	const acceptSocket = (request: Request, principal: P) =>
@@ -888,7 +846,7 @@ export const makeSyncRuntime = <P, E, R>(options: {
 		let closed = 0
 		for (const { socket, attachment } of liveSockets()) {
 			if (!isExpired(attachment, now)) continue
-			close(socket, SyncCloseCode.Reauth, "token_expired")
+			closeSocket(socket, SyncCloseCode.Reauth, "token_expired")
 			closed++
 		}
 		return closed

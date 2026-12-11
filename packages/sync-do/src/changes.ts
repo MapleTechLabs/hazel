@@ -11,6 +11,7 @@ import {
 	type SqlStorageLike,
 	writeMeta,
 } from "./sql-storage.ts"
+import { Option, Schema } from "effect"
 import * as SQLite from "@maple-dev/effect-orm/sqlite"
 import { changesTable, sqliteMasterTable } from "./store.ts"
 
@@ -93,6 +94,11 @@ const signatureOf = (tables: ReadonlyArray<TrackedTable>) =>
 			.map(({ name, key }) => ({ name, key })),
 	})
 
+/** The tables an installed signature names (`signatureOf`). */
+const decodeSignature = Schema.decodeUnknownOption(
+	Schema.fromJsonString(Schema.Struct({ tables: Schema.Array(Schema.Struct({ name: Schema.String })) })),
+)
+
 /** Every expected trigger is in `sqlite_master` (a table rebuild drops its triggers). */
 const triggersPresent = (sql: SqlStorageLike, tables: ReadonlyArray<TrackedTable>): boolean => {
 	const present = new Set(
@@ -120,7 +126,8 @@ export const installChangeTracking = (sql: SqlStorageLike, tables: ReadonlyArray
 	if (installed === signature && triggersPresent(sql, tables)) return
 
 	if (installed !== undefined) {
-		const previous = JSON.parse(installed) as { tables: ReadonlyArray<TrackedTable> }
+		// An unreadable signature names no tables: the current tables' triggers are recreated below.
+		const previous = Option.getOrElse(decodeSignature(installed), () => ({ tables: [] }))
 		for (const table of previous.tables) {
 			for (const trigger of triggerNames(table.name))
 				sql.exec(`DROP TRIGGER IF EXISTS ${quoteIdent(trigger)}`)

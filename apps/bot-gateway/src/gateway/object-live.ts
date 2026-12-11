@@ -30,6 +30,15 @@ import {
 	type BotGatewayReconnectFrame,
 } from "@hazel/domain"
 import * as Cloudflare from "@alchemy.run/cloudflare"
+import {
+	closeSocket,
+	frameDecoder,
+	rawSocket,
+	SOCKET_OPEN,
+	sendText,
+	type SyncSocket,
+	writeAttachment,
+} from "@hazel/sync-do/socket"
 import { Effect, Option, Schema } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { BotGatewayObject } from "../object.ts"
@@ -81,50 +90,20 @@ const readSessionAttachment = (value: unknown): SessionAttachment | undefined =>
 	return { ...rest, v: 2, delivery: deliveryFromLegacy({ pending, pendingDeadline }) }
 }
 
-/** The workerd socket calls this object makes (a subset of `WebSocket`). */
-interface RawSocket {
-	readonly readyState: number
-	send(data: string): void
-	close(code?: number, reason?: string): void
-	serializeAttachment(value: unknown): void
-	deserializeAttachment(): unknown
-}
-
 interface LiveSession {
-	readonly socket: RawSocket
+	readonly socket: SyncSocket
 	readonly session: SessionAttachment
 }
 
-const WEBSOCKET_OPEN = 1
+const decodeEnvelope = Schema.decodeUnknownEffect(Schema.fromJsonString(BotGatewayEnvelope))
+const decodeClientFrame = frameDecoder(BotGatewayClientFrame)
 
-const decodeEnvelope = Schema.decodeUnknownEffect(BotGatewayEnvelope)
-const decodeClientFrame = Schema.decodeUnknownOption(BotGatewayClientFrame)
-
-const parseJson = (text: string): unknown => {
-	try {
-		return JSON.parse(text)
-	} catch {
-		return undefined
-	}
+const sendFrame = (socket: SyncSocket, frame: object | string) => {
+	// Not sent: the socket is closing; its close event ends the session.
+	sendText(socket, typeof frame === "string" ? frame : JSON.stringify(frame))
 }
 
-const sendFrame = (socket: RawSocket, frame: object | string) => {
-	try {
-		socket.send(typeof frame === "string" ? frame : JSON.stringify(frame))
-	} catch {
-		// The socket is closing; its close event ends the session.
-	}
-}
-
-const closeSocket = (socket: RawSocket, code: number, reason: string) => {
-	try {
-		socket.close(code, reason)
-	} catch {
-		// Already closed.
-	}
-}
-
-const invalidSession = (socket: RawSocket, reason: string) => {
+const invalidSession = (socket: SyncSocket, reason: string) => {
 	sendFrame(socket, { op: "INVALID_SESSION", reason } satisfies typeof BotGatewayInvalidSessionFrame.Type)
 	closeSocket(socket, 1008, reason.slice(0, 120))
 }
@@ -141,14 +120,14 @@ export const activateBotGateway = Effect.gen(function* () {
 		yield* Effect.sync(() => Store.migrate(sql))
 
 		const liveSessions = (): Array<LiveSession> =>
-			(raw.getWebSockets() as unknown as Array<RawSocket>).flatMap((socket) => {
-				if (socket.readyState !== WEBSOCKET_OPEN) return []
+			(raw.getWebSockets() as unknown as ReadonlyArray<SyncSocket>).flatMap((socket) => {
+				if (socket.readyState !== SOCKET_OPEN) return []
 				const session = readSessionAttachment(socket.deserializeAttachment())
 				return session === undefined ? [] : [{ socket, session }]
 			})
 
 		/** Send the next batch if nothing is in flight; returns the session's new state. */
-		const deliver = (socket: RawSocket, session: SessionAttachment, now: number): SessionAttachment => {
+		const deliver = (socket: SyncSocket, session: SessionAttachment, now: number): SessionAttachment => {
 			if (session.delivery._tag === "InFlight") return session
 			const batch = selectBatch(
 				Store.readAfter(
@@ -164,7 +143,7 @@ export const activateBotGateway = Effect.gen(function* () {
 				...session,
 				delivery: InFlight(last.seq, now + settings.batchAckTimeoutMs),
 			}
-			socket.serializeAttachment(next)
+			writeAttachment(socket, next)
 			sendFrame(socket, encodeDispatchFrame(session.sessionId, batch))
 			return next
 		}
@@ -192,11 +171,7 @@ export const activateBotGateway = Effect.gen(function* () {
 			if (region !== Store.DEFAULT_REGION && !BOT_GATEWAY_REGION_PATTERN.test(region)) {
 				return yield* new BotGatewayEventRejectedError({ message: `Invalid region: ${region}` })
 			}
-			const parsed = parseJson(eventJson)
-			if (parsed === undefined) {
-				return yield* new BotGatewayEventRejectedError({ message: "Event is not valid JSON" })
-			}
-			const envelope = yield* decodeEnvelope(parsed).pipe(
+			const envelope = yield* decodeEnvelope(eventJson).pipe(
 				Effect.mapError(
 					(issue) =>
 						new BotGatewayEventRejectedError({ message: `Invalid event envelope: ${issue}` }),
@@ -261,9 +236,9 @@ export const activateBotGateway = Effect.gen(function* () {
 				delivery: Idle,
 			}
 			const [response, socket] = yield* Cloudflare.upgrade()
-			const rawSocket = socket.ws as unknown as RawSocket
-			rawSocket.serializeAttachment(session)
-			sendFrame(rawSocket, {
+			const server = rawSocket(socket)
+			writeAttachment(server, session)
+			sendFrame(server, {
 				op: "READY",
 				sessionId: session.sessionId,
 				resumed: sessionRequest.op === "RESUME",
@@ -271,7 +246,7 @@ export const activateBotGateway = Effect.gen(function* () {
 				botId: handshake.botId,
 				...(handshake.botUserId === undefined ? {} : { botUserId: handshake.botUserId }),
 			} satisfies typeof BotGatewayReadyFrame.Type)
-			deliver(rawSocket, session, now)
+			deliver(server, session, now)
 			yield* scheduleAlarm
 			yield* Effect.logInfo("Bot gateway session ready", {
 				sessionId: session.sessionId,
@@ -287,15 +262,14 @@ export const activateBotGateway = Effect.gen(function* () {
 
 		const webSocketMessage = (socket: Cloudflare.WebSocket, message: string | ArrayBuffer) =>
 			Effect.gen(function* () {
-				const rawSocket = socket.ws as unknown as RawSocket
-				const session = readSessionAttachment(rawSocket.deserializeAttachment())
+				const server = rawSocket(socket)
+				const session = readSessionAttachment(server.deserializeAttachment())
 				if (session === undefined) {
-					closeSocket(rawSocket, 1011, "session_state_lost")
+					closeSocket(server, 1011, "session_state_lost")
 					return
 				}
-				const text = typeof message === "string" ? message : new TextDecoder().decode(message)
-				const frame = Option.getOrUndefined(decodeClientFrame(parseJson(text)))
-				if (frame === undefined) return invalidSession(rawSocket, "Failed to decode gateway frame")
+				const frame = Option.getOrUndefined(decodeClientFrame(message))
+				if (frame === undefined) return invalidSession(server, "Failed to decode gateway frame")
 
 				switch (frame.op) {
 					case "ACK": {
@@ -313,14 +287,14 @@ export const activateBotGateway = Effect.gen(function* () {
 							cursor: outcome.cursor,
 							delivery: Idle,
 						}
-						rawSocket.serializeAttachment(acked)
-						deliver(rawSocket, acked, Date.now())
+						writeAttachment(server, acked)
+						deliver(server, acked, Date.now())
 						yield* scheduleAlarm
 						return
 					}
 					case "HEARTBEAT": {
 						// The relay answers heartbeats; this covers a client reaching the object directly.
-						sendFrame(rawSocket, {
+						sendFrame(server, {
 							op: "HEARTBEAT_ACK",
 							sessionId: session.sessionId,
 						} satisfies typeof BotGatewayHeartbeatAckFrame.Type)
@@ -328,7 +302,7 @@ export const activateBotGateway = Effect.gen(function* () {
 					}
 					case "IDENTIFY":
 					case "RESUME":
-						return invalidSession(rawSocket, "session already identified")
+						return invalidSession(server, "session already identified")
 				}
 			})
 
@@ -342,7 +316,7 @@ export const activateBotGateway = Effect.gen(function* () {
 					reason,
 				})
 				// An unacknowledged batch is not lost: the bot resumes from its last ACK.
-				closeSocket(socket.ws as unknown as RawSocket, 1000, "closed")
+				closeSocket(rawSocket(socket), 1000, "closed")
 			})
 
 		const alarm = () =>

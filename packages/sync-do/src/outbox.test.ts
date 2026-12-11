@@ -117,6 +117,21 @@ describe("outbox", () => {
 		}).pipe(Effect.provide(t.layer))
 	})
 
+	it.effect("a row whose payload is not JSON goes dead, and its target moves on", () => {
+		const t = setup()
+		return Effect.gen(function* () {
+			const r = recorder()
+			yield* enqueue({ id: "a1", target: "A", kind: "k", payload: { n: 1 } })
+			yield* enqueue({ id: "a2", target: "A", kind: "k", payload: { n: 2 } })
+			t.storage.db.prepare(`UPDATE _outbox SET payload = '{not json' WHERE id = 'a1'`).run()
+
+			const result = yield* drainOutbox(r.deliver)
+			expect(result).toMatchObject({ delivered: 1, dead: 1 })
+			expect(r.delivered).toEqual(["a2"])
+			expect(outboxRows(t.storage)).toMatchObject([{ id: "a1", status: "dead" }])
+		}).pipe(Effect.provide(t.layer))
+	})
+
 	it.effect("a target in backoff with a long queue does not starve the others", () => {
 		const t = setup()
 		return Effect.gen(function* () {

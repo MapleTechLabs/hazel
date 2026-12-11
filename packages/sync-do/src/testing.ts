@@ -7,7 +7,8 @@ import * as SqliteDo from "@effect/sql-sqlite-do/SqliteClient"
 import type { Layer } from "effect"
 import type { SqlClient } from "effect/sql/SqlClient"
 import { DatabaseSync, type SQLInputValue } from "node:sqlite"
-import type { SyncObjectState, SyncSocket } from "./runtime.ts"
+import type { SyncObjectState } from "./runtime.ts"
+import type { SyncSocket } from "./socket.ts"
 import type { SqlCursorLike, SqlStorageLike, SqlValue } from "./sql-storage.ts"
 
 const toInput = (value: SqlValue | boolean | undefined): SQLInputValue => {

@@ -23,6 +23,7 @@ import {
 } from "@hazel/domain/sync"
 import { Array as Arr, Effect, FiberMap, Option, Schema } from "effect"
 import { Socket } from "effect/socket"
+import { closeSocket, sendText } from "./socket.ts"
 
 const utf8 = new TextDecoder()
 
@@ -43,13 +44,7 @@ const RELAY_FAILED = 1011
 const decodeControl = Schema.decodeUnknownOption(Schema.fromJsonString(SyncMuxClientControl))
 
 const closeQuietly = (socket: Socket.WebSocketLike, code: number, reason: string) =>
-	Effect.sync(() => {
-		try {
-			socket.close(code, reason)
-		} catch {
-			// Already closed.
-		}
-	})
+	Effect.sync(() => closeSocket(socket, code, reason))
 
 /**
  * Relays `client` until it closes. `open` opens one stream's object socket (accepted, so open)
@@ -90,8 +85,8 @@ export const runMuxSession = Effect.fnUntraced(function* (
 			// The client's first frame came with the open: the source starts on it right away.
 			const hello = stream.hello
 			if (hello !== undefined) {
-				// A throw: the object socket is closing; the pull below reports the close.
-				yield* Effect.ignore(Effect.try(() => opened.socket.send(hello)))
+				// Not sent: the object socket is closing; the pull below reports the close.
+				sendText(opened.socket, hello)
 			}
 			yield* sendControl(
 				hello === undefined ? { _tag: "Opened", id } : { _tag: "Opened", id, hello: true },
@@ -123,8 +118,9 @@ export const runMuxSession = Effect.fnUntraced(function* (
 			if (routed !== undefined) {
 				const upstream = upstreams.get(routed.id)
 				if (upstream === undefined) return
-				// A throw: the object socket is closing; its relay reports the close.
-				return yield* Effect.ignore(Effect.try(() => upstream.send(routed.frame)))
+				// Not sent: the object socket is closing; its relay reports the close.
+				sendText(upstream, routed.frame)
+				return
 			}
 			const control = decodeControl(data)
 			if (Option.isNone(control)) {
