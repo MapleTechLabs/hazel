@@ -74,6 +74,13 @@ describe("toSearchRequest", () => {
 		expect(toSearchRequest(organizationId, "x", [filter("has", "image")])).toBeNull()
 		expect(toSearchRequest(organizationId, "  ", [])).toBeNull()
 	})
+
+	test("leaves out a from/in filter whose id is not an id", () => {
+		const request = toSearchRequest(organizationId, "x", [filter("from", "ada"), filter("in", "general")])
+		expect(request).not.toBeNull()
+		expect(request).not.toHaveProperty("authorId")
+		expect(request).not.toHaveProperty("channelId")
+	})
 })
 
 describe("mergeSearchResults", () => {
