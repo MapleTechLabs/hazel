@@ -5,6 +5,7 @@ import { svg } from "../../icons.ts"
 import { loop } from "../../motion.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
 import { ensureSheet, textOf } from "../list/runtime.ts"
+import { uniqueId } from "../../unique-id.ts"
 
 const ROOT = '[data-hz="statTile"]'
 
@@ -100,12 +101,10 @@ const arrowed: ReadonlySet<string> = new Set(["up", "down"])
 /** The value line's dash, today's empty tile and a tile with no value yet. */
 const DASH = String.fromCharCode(0x2014)
 
-let counter = 0
-
 export const primitive = definePrimitive("statTile", ({ document, tag, outer }) => {
 	ensureSheet(document, "statTile", css)
 	const node = outer("div")
-	const id = `hz-stat-${++counter}`
+	const id = uniqueId("stat")
 	const link = part(document, "a", "link")
 	const label = part(document, "span", "label")
 	const term = part(document, "button", "term")

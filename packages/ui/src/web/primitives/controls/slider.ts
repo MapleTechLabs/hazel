@@ -13,7 +13,8 @@
  */
 import { definePrimitive, flag, part, type Plain, type Primitive } from "../define.ts"
 import { ensureChoiceStyles } from "./choice-styles.ts"
-import { fire, uniqueId } from "./field.ts"
+import { fire } from "./field.ts"
+import { uniqueId } from "../../unique-id.ts"
 import { ensureStyles } from "./styles.ts"
 
 const numberOf = (value: Plain, fallback: number) =>

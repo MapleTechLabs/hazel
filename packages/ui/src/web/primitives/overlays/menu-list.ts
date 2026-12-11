@@ -34,7 +34,8 @@ import { ariaKeys } from "../aria-keys.ts"
 import { snap } from "../controls/slider.ts"
 import { flag, part } from "../define.ts"
 import { ensureSheet } from "../list/runtime.ts"
-import { isRendered, nextId } from "./overlay.ts"
+import { isRendered } from "./overlay.ts"
+import { uniqueId } from "../../unique-id.ts"
 
 export interface OpenOptions {
 	/** The rect the menu opens next to (a trigger, or the pointer as a 0x0 rect). */
@@ -160,13 +161,13 @@ export const createMenuList = (
 	ensureSheet(document, "menu-range", rangeCss)
 	const panel = makePopoverPanel(part(document, "div", "panel"))
 	panel.setAttribute("role", "menu")
-	panel.id = nextId("menu")
+	panel.id = uniqueId("menu")
 	panel.dataset.scroll = ""
 	// The submenu is a second `panel` (one recipe styles both levels), marked `data-submenu`.
 	const submenu = makePopoverPanel(part(document, "div", "panel"))
 	submenu.dataset.submenu = ""
 	submenu.setAttribute("role", "menu")
-	submenu.id = nextId("submenu")
+	submenu.id = uniqueId("submenu")
 	submenu.dataset.scroll = ""
 	outer.append(panel, submenu)
 
@@ -403,7 +404,7 @@ export const createMenuList = (
 		node.setAttribute("role", "group")
 		if (group.title !== undefined) {
 			const title = part(document, "div", "groupTitle")
-			title.id = nextId("menu-group")
+			title.id = uniqueId("menu-group")
 			title.textContent = group.title
 			title.setAttribute("role", "presentation")
 			node.setAttribute("aria-labelledby", title.id)

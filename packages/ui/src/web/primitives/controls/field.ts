@@ -5,12 +5,9 @@
  */
 import { tabbables } from "../../focus/focusable.ts"
 import { onShow } from "../../motion.ts"
+import { uniqueId } from "../../unique-id.ts"
 import * as Revisions from "../../../native/revisions.ts"
 import { type Events, flag, part, type Plain } from "../define.ts"
-
-let counter = 0
-/** A document-unique id for ARIA wiring. */
-export const uniqueId = (name: string) => `hz-${name}-${++counter}`
 
 const textOf = (value: Plain) => (typeof value === "string" ? value : "")
 

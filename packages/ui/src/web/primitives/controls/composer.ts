@@ -21,7 +21,8 @@ import { ensureComposerStyles } from "./composer-styles.ts"
 import * as Revisions from "../../../native/revisions.ts"
 import { createEditor, type Trigger } from "./composer/editor.ts"
 import { carriesFiles, transferFiles } from "./composer/files.ts"
-import { fire, handles, uniqueId } from "./field.ts"
+import { fire, handles } from "./field.ts"
+import { uniqueId } from "../../unique-id.ts"
 import { ensureStyles } from "./styles.ts"
 
 let dropped: ReadonlyArray<File> = []

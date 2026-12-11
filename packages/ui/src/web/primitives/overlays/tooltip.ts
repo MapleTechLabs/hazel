@@ -19,7 +19,8 @@ import {
 } from "../../focus/surface.ts"
 import { play, stop } from "../../motion.ts"
 import { definePrimitive, part, type Primitive } from "../define.ts"
-import { nextId, textOf } from "./overlay.ts"
+import { textOf } from "./overlay.ts"
+import { uniqueId } from "../../unique-id.ts"
 
 const DELAY_MS = 600
 /** How long after a tooltip hides the next one skips its delay and its entrance. */
@@ -56,7 +57,7 @@ export const primitive = definePrimitive("tooltip", ({ document, tag, outer }) =
 	installOverlayStyles(document)
 	const bubble = makePopoverPanel(part(document, "span", "bubble"))
 	bubble.setAttribute("role", "tooltip")
-	bubble.id = nextId("tooltip")
+	bubble.id = uniqueId("tooltip")
 	node.append(content, bubble)
 	let label = ""
 	let timer: ReturnType<typeof setTimeout> | undefined
@@ -147,7 +148,7 @@ export const attachTip = (
 	host.dataset.hz = "tooltip"
 	const bubble = makePopoverPanel(part(document, "span", "bubble"))
 	bubble.setAttribute("role", "tooltip")
-	bubble.id = nextId("tooltip")
+	bubble.id = uniqueId("tooltip")
 	if (options.look !== undefined) bubble.dataset.look = options.look
 	host.append(bubble)
 	trigger.setAttribute("aria-describedby", bubble.id)

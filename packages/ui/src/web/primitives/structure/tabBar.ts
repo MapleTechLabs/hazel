@@ -6,6 +6,7 @@ import { glyph, svg } from "../../icons.ts"
 import { attachReorder, reorderCss } from "../list/reorder.ts"
 import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"
 import { ensureSheet, fire, hitArea, isPlainClick, textOf } from "../list/runtime.ts"
+import { uniqueId } from "../../unique-id.ts"
 
 interface Tab {
 	readonly id: string
@@ -104,14 +105,12 @@ ${collapseCss}
 ${reorderCss(`${ROOT} > [data-hz-part="bar"]`, "horizontal")}
 `
 
-let counter = 0
-
 export const primitive = definePrimitive("tabBar", ({ document, tag, outer }) => {
 	ensureSheet(document, "tabBar", css)
 	const node = outer("div")
 	const panel = part(document, "div", "panel")
 	panel.setAttribute("role", "tabpanel")
-	panel.id = `hz-tabpanel-${++counter}`
+	panel.id = uniqueId("tabpanel")
 	const bar = part(document, "div", "bar")
 	bar.setAttribute("role", "tablist")
 	// The collapsed bar (`collapse`): one option per tab, choosing raises `change` as a tab does.

@@ -17,7 +17,8 @@ import {
 import { glyph } from "../../icons.ts"
 import { play } from "../../motion.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
-import { fire, uniqueId } from "./field.ts"
+import { fire } from "./field.ts"
+import { uniqueId } from "../../unique-id.ts"
 import { ensureStyles } from "./styles.ts"
 
 interface Choice {

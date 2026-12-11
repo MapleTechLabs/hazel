@@ -204,7 +204,7 @@
 		"asNever": 16,
 		"bigFile": 1,
 		"jsonParse": 4,
-		"moduleLet": 15,
+		"moduleLet": 8,
 		"newPromise": 4,
 		"orDie": 1,
 		"stringId": 3,
