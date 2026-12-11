@@ -4,7 +4,7 @@
  * session (`VoiceControl`), and how the mic is cleaned and gated (`NoiseMode`, `VoiceInput`).
  * Schemas only, so the call component and its tests need no SDK.
  */
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 
 export const VoicePeer = Schema.Struct({
 	/** The user id (the LiveKit participant's identity). */
@@ -95,11 +95,11 @@ export const isFilter = (mode: NoiseMode): mode is "hazel" | "krisp" | "krispVoi
  * Whether `url` (a call's server, `wss://…`) is a LiveKit Cloud project's. Krisp runs only against
  * one: it signs in to the project and is billed there, so a self-hosted LiveKit refuses it.
  */
-export const isLiveKitCloud = (url: string): boolean => {
-	// The host of an absolute URL: after the scheme and any user info, before a port, path or query.
-	const host = /^[a-z][a-z\d+.-]*:\/\/(?:[^/?#@]*@)?([^/?#:]+)/i.exec(url)?.[1]
-	return host !== undefined && host.toLowerCase().endsWith(".livekit.cloud")
-}
+export const isLiveKitCloud = (url: string): boolean =>
+	// The URL parser's host: lower-cased, and with escapes (`%2E`) decoded, as the browser dials it.
+	Option.exists(urlOf(url), ({ hostname }) => hostname.endsWith(".livekit.cloud"))
+
+const urlOf = Option.liftThrowable((url: string) => new URL(url))
 
 /**
  * What is asked to clean the mic where Krisp can run or not (`canKrisp`: the server is LiveKit

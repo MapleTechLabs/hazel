@@ -58,8 +58,13 @@ export const publishCaptured = <T extends Stoppable, E>(options: {
 	readonly onFailure: (cause: unknown) => E
 	readonly publish: (track: T) => Effect.Effect<void, E>
 }): Effect.Effect<void, E> =>
-	Effect.flatMap(captureTracks(options.acquire, options.onFailure), (tracks) =>
-		Effect.forEach(tracks, options.publish, { discard: true }).pipe(
-			Effect.onError(() => Effect.sync(() => stopAll(tracks))),
+	// Interruptible only while the browser asks and while it publishes. The capture's resume runs
+	// on into the publish at once, but a fiber may yield between the two (its run budget), and the
+	// call left then would skip the stop below: the tracks would stay on.
+	Effect.uninterruptibleMask((restore) =>
+		Effect.flatMap(restore(captureTracks(options.acquire, options.onFailure)), (tracks) =>
+			restore(Effect.forEach(tracks, options.publish, { discard: true })).pipe(
+				Effect.onError(() => Effect.sync(() => stopAll(tracks))),
+			),
 		),
 	)
