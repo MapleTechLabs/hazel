@@ -11,9 +11,8 @@ import { ComposerFiles, makeDrafts, Drafts, type UploadEvent } from "@hazel/shar
 import type { HeldFile } from "@hazel/shared-screens/chat/composer/model"
 import { HazelApiClientLayer } from "@hazel/client-data"
 import { HttpClientWeb, pickWithInput } from "@hazel/client-data/web"
-import { takeDropped as takeComposerDropped } from "@hazel/ui/web/primitives/controls/composer"
 import { trustCustomEmojiBase } from "@hazel/ui/web/primitives/controls/composer/markdown"
-import { takeDropped as takeZoneDropped } from "@hazel/ui/web/primitives/controls/dropped"
+import { takeDropped } from "@hazel/ui/web/primitives/controls/dropped"
 import { Duration, Effect, Layer, Queue, Stream } from "effect"
 import { currentServer } from "~/config/server"
 import { ClientDataConfigWeb, SessionWeb } from "~/db/platform"
@@ -153,10 +152,7 @@ const filesLayer = Layer.effect(
 		const context = yield* Effect.context<HazelRpc | HazelApiClient>()
 		return ComposerFiles.of({
 			pick: Effect.map(pickWithInput("any", true), holdFiles),
-			dropped: Effect.sync(() => {
-				const files = takeComposerDropped()
-				return holdFiles(files.length > 0 ? files : takeZoneDropped())
-			}),
+			dropped: Effect.sync(() => holdFiles(takeDropped())),
 			upload: ({ localId, organizationId, channelId }) => {
 				const entry = held.get(localId)
 				if (entry === undefined)

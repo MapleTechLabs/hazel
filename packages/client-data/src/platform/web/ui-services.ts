@@ -1,6 +1,6 @@
 /**
  * The UI platform services in a browser: `Files.pick` opens a file input, `Files.dropped` takes
- * the files the web composer held from its last drop or paste (`holdDroppedFiles`), and both upload
+ * the files the web composer held from its last drop or paste (`options.dropped`), and both upload
  * as channel attachments (`../attachment-upload.ts`, a `fetch` PUT of the `File`). `Clipboard.write`
  * is `navigator.clipboard.writeText`, `Haptics` a short `navigator.vibrate` on touch screens, and
  * `Share` the browser's share sheet or, without one, a copied link.
@@ -23,14 +23,6 @@ import {
 } from "../ui-services"
 
 type FileLike = Pick<File, "name" | "size" | "type">
-
-/** The files of the composer's last `files` event, until `Files.dropped` takes them. */
-let dropped: ReadonlyArray<File> = []
-
-/** The web composer keeps a drop's or paste's files here when it sends `files`. */
-export const holdDroppedFiles = (files: Iterable<File>): void => {
-	dropped = [...files]
-}
 
 const ACCEPT = { any: "", media: "image/*,video/*" } satisfies Record<PickAccept, string>
 
@@ -103,6 +95,8 @@ export const putFile =
 export interface FilesWebOptions {
 	/** The channel the files go to; `undefined` fails the pick (no composer is open). */
 	readonly target: () => UploadTarget | undefined
+	/** Takes the files of the last `files` event (the web kit's `controls/dropped.ts` holds them). */
+	readonly dropped: () => ReadonlyArray<File>
 	/** The picker; a test passes its own. */
 	readonly pick?: (accept: PickAccept, multiple: boolean) => Effect.Effect<ReadonlyArray<File>>
 }
@@ -126,11 +120,7 @@ export const FilesWeb = (options: FilesWebOptions) =>
 				}).pipe(Effect.provideContext(context))
 			return Files.of({
 				pick: ({ accept, multiple }) => Effect.flatMap(pick(accept, multiple), upload),
-				dropped: Effect.suspend(() => {
-					const files = dropped
-					dropped = []
-					return upload(files)
-				}),
+				dropped: Effect.suspend(() => upload(options.dropped())),
 			})
 		}),
 	)

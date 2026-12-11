@@ -21,17 +21,10 @@ import { ensureComposerStyles } from "./composer-styles.ts"
 import * as Revisions from "../../../native/revisions.ts"
 import { createEditor, type Trigger } from "./composer/editor.ts"
 import { carriesFiles, transferFiles } from "./composer/files.ts"
+import { holdDropped } from "./dropped.ts"
 import { fire, handles } from "./field.ts"
 import { uniqueId } from "../../unique-id.ts"
 import { ensureStyles } from "./styles.ts"
-
-let dropped: ReadonlyArray<File> = []
-/** The files of the last `files` event, for the web's `Files.dropped`; taking clears them. */
-export const takeDropped = (): ReadonlyArray<File> => {
-	const files = dropped
-	dropped = []
-	return files
-}
 
 const isSuggestions = (value: unknown): value is ReadonlyArray<Suggestion> => Array.isArray(value)
 const isMentions = (value: unknown): value is ReadonlyArray<MentionName> => Array.isArray(value)
@@ -339,7 +332,7 @@ export const primitive = definePrimitive("composer", ({ document, tag, outer }) 
 	/** Hands files to `Files.dropped` and reports them; false when the screen takes no files. */
 	const takeFiles = (files: ReadonlyArray<File>) => {
 		if (files.length === 0 || disabled || !handles(events(), "files")) return false
-		dropped = files
+		holdDropped(files)
 		return fire(events(), "files", { count: files.length })
 	}
 	node.addEventListener("dragover", (event) => {
