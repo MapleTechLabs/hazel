@@ -10,7 +10,7 @@ import { and, eq } from "@tanstack/db"
 import { Cause, Effect, Option, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
 import { Session } from "../app/session"
-import { channelHref, errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
+import { channelHref, closeModal, errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
 import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -188,8 +188,6 @@ export const filteredUsers = (model: CreateDmModel, currentUserId: UserId | unde
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 const initialsOf = (user: OrgUser) =>
 	`${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase() || "?"
 
@@ -242,9 +240,9 @@ export const CreateDmModalNoDeps = Hazel.component({
 				}),
 			)
 		},
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededStartConversation: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededStartConversation: ($) => $.emit(closeModal),
 		FailedStartConversation: ($) => $.evolve({ submitting: false }),
 	},
 	subscriptions: ({ props }) => [

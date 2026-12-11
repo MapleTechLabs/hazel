@@ -8,7 +8,7 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Cause, Effect, Option, Schema } from "effect"
 import { liveQuery } from "../app/live"
-import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -116,15 +116,13 @@ const RenameChannelDef = Hazel.component({
 	restore: (model) => ({ ...model, submitting: false }),
 })
 
-const close = ModalEvents.RequestedClose()
-
 /** Legacy `onSubmit`: an unchanged (trimmed) name just closes. */
 const submitted = (name: TextField.State) =>
 	RenameChannelDef.update(($) => {
 		const { current, submitting } = $.model
 		if (current === null || submitting) return $.evolve({ name })
 		const trimmed = name.text.trim()
-		if (trimmed === current) return $.evolve({ name }).emit(close)
+		if (trimmed === current) return $.evolve({ name }).emit(closeModal)
 		return $.evolve({ name, submitting: true }).run(
 			RenameChannel.make({ channelId: $.props.channelId, name: trimmed, kind: $.props.kind }),
 		)
@@ -142,9 +140,9 @@ export const RenameChannelModalNoDeps = RenameChannelDef.make({
 			$.evolve({ name: (name) => TextField.changed(name, payload), edited: true }),
 		SubmittedName: ($, { payload }) => $.combine(submitted(TextField.changed($.model.name, payload))),
 		PressedRename: ($) => $.combine(submitted($.model.name)),
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededRenameChannel: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededRenameChannel: ($) => $.emit(closeModal),
 		FailedRenameChannel: ($) => $.evolve({ submitting: false }),
 	},
 	subscriptions: ({ props }) => [

@@ -7,7 +7,7 @@ import { BotId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Predicate, Schema } from "effect"
 import { Session } from "../app/session"
-import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -85,8 +85,6 @@ export class InstallBotById extends Command.Service<InstallBotById>()("hazel/mod
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 const InstallBotByIdDef = Hazel.component({
 	name: "InstallBotByIdModal",
 	props: InstallBotByIdProps,
@@ -113,9 +111,9 @@ export const InstallBotByIdModalNoDeps = InstallBotByIdDef.make({
 			$.evolve({ botId: (field) => TextField.changed(field, payload), error: null }),
 		SubmittedBotId: ($, { payload }) => $.combine(submitted(TextField.changed($.model.botId, payload))),
 		PressedInstall: ($) => $.combine(submitted($.model.botId)),
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededInstallBot: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededInstallBot: ($) => $.emit(closeModal),
 		FailedInstallBot: ($, { error }) => $.evolve({ installing: false, error }),
 	},
 	view: (h, model) =>

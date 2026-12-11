@@ -66,6 +66,7 @@ import {
 	uploadOf,
 } from "./model"
 import * as Typing from "./typing"
+import { showPlainToast } from "../../lib/toast"
 
 export const ChannelComposerProps = Schema.Struct({
 	channelId: ChannelId,
@@ -505,9 +506,6 @@ type Commands =
 	| ShowToast
 type Step = Command.Command<ChannelComposerMessage | Component.Noop, Commands>
 
-const toast = (intent: AppToast["intent"], title: string, description: string | null = null) =>
-	ShowToast.make({ toast: { intent, title, description } })
-
 const dataOf = (model: Model) => ({
 	members: model.members,
 	bots: model.bots,
@@ -658,7 +656,7 @@ const executeCommand = (s: S, props: Props): S => {
 		input.command.arguments.map((arg) => [arg.name, s.model.fields[arg.name]?.text ?? ""]),
 	)
 	const missing = missingArguments({ ...input, values })
-	if (missing.length > 0) return s.run(toast("error", `Missing required: ${missing.join(", ")}`))
+	if (missing.length > 0) return s.run(showPlainToast("error", `Missing required: ${missing.join(", ")}`))
 	return s.evolve({ command: { ...input, values, executing: true } }).run(
 		ExecuteBotCommand.make({
 			orgId: props.organizationId,
@@ -847,9 +845,9 @@ export const ChannelComposerNoDeps = Hazel.component({
 					return event.reason === "Unsupported" || event.reason === "TooLarge"
 						? $.evolve({ uploads: (all) => all.filter((upload) => upload.localId !== localId) })
 								.run(ReleaseFiles.make({ localIds: [localId] }))
-								.run(toast("error", text.title, text.description))
+								.run(showPlainToast("error", text.title, text.description))
 						: change((upload) => ({ ...upload, failed: true })).run(
-								toast("error", text.title, text.description),
+								showPlainToast("error", text.title, text.description),
 							)
 				}
 			}
@@ -887,11 +885,16 @@ export const ChannelComposerNoDeps = Hazel.component({
 		FailedSendMessage: ($, { text, mode, uploads, restore, reason }) => {
 			if (reason === "SyncDelayed")
 				return $.run(
-					toast("warning", "Message sent", "Sync is delayed but your message was delivered."),
+					showPlainToast(
+						"warning",
+						"Message sent",
+						"Sync is delayed but your message was delivered.",
+					),
 				)
 			const title =
 				reason === "ChannelNotFound" ? "Channel not found" : "Service temporarily unavailable"
-			if (!restore || $.model.draft.text !== "") return $.run(toast("error", title, notSent(text)))
+			if (!restore || $.model.draft.text !== "")
+				return $.run(showPlainToast("error", title, notSent(text)))
 			return $.evolve({
 				draft: TextField.set($.model.draft, text),
 				mode,
@@ -899,7 +902,7 @@ export const ChannelComposerNoDeps = Hazel.component({
 			})
 				.run(save($.props, text, mode))
 				.run(
-					toast(
+					showPlainToast(
 						"error",
 						title,
 						reason === "ChannelNotFound" ? "This channel may have been deleted." : null,
@@ -909,17 +912,17 @@ export const ChannelComposerNoDeps = Hazel.component({
 		// The optimistic edit already shows.
 		SucceededEditMessage: ($) => $.model,
 		FailedEditMessage: ($) =>
-			$.run(toast("error", "Message not found", "This message may have been deleted.")),
+			$.run(showPlainToast("error", "Message not found", "This message may have been deleted.")),
 		// Success leaves the argument panel and focuses the field; a failure keeps the panel.
 		SucceededExecuteBotCommand: ($, { name }) =>
 			$.evolve(emptyCommand)
-				.run(toast("success", `Executed /${name}`))
+				.run(showPlainToast("success", `Executed /${name}`))
 				.run(FocusField.make({ end: $.model.draft.text.length })),
 		FailedExecuteBotCommand: ($, { name, botName, reason }) => {
 			const text = botCommandText(reason, name, botName)
 			return $.evolve({
 				command: (input) => (input === null ? null : { ...input, executing: false }),
-			}).run(toast("error", text.title, text.description))
+			}).run(showPlainToast("error", text.title, text.description))
 		},
 		SucceededSendTypingHeartbeat: ($, { sessionId, indicator }) => {
 			const step = Typing.heartbeatSucceeded($.model.typing, sessionId, indicator)

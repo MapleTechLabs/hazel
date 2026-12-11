@@ -26,6 +26,7 @@ import {
 	toViewerItem,
 } from "../../../files/attachments"
 import { filesHref, viewerOf } from "../../../files/viewer"
+import { plural } from "../../../../lib/format"
 
 export const MediaMessage = UiSchema.TaggedEnum({
 	UpdatedAttachments: { attachments: Schema.Array(FileAttachment) },
@@ -63,13 +64,11 @@ const Def = Hazel.component({
 
 type H = Parameters<Parameters<typeof Def.make>[0]["view"]>[0]
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
-
 /** "3 photos, 1 video" (`MediaGalleryView`'s stats line). */
 export const countsLine = (media: ReadonlyArray<FileAttachment>) => {
 	const photos = media.filter(isViewerImage).length
 	const videos = media.length - photos
-	return `${plural(photos, "photo", "photos")}${videos > 0 ? `, ${plural(videos, "video", "videos")}` : ""}`
+	return `${plural(photos, "photo")}${videos > 0 ? `, ${plural(videos, "video")}` : ""}`
 }
 
 const fileAction = (file: FileAttachment, action: FileAction) =>

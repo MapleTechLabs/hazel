@@ -31,6 +31,7 @@ import {
 import { panel, readOnlyNotice, ruleHref, severityPicker, signalsHref } from "./parts"
 import { rulePreview } from "./preview"
 import { scopeCard } from "./ScopeCard"
+import { plural } from "../../../lib/format"
 
 // COMMANDS
 
@@ -216,7 +217,8 @@ const removeCondition = (model: RuleEditorModel, condition: ScopeCondition) =>
 
 // FEEDBACK
 
-const plural = (count: number, word: string) => `${formatCount(count)} ${count === 1 ? word : `${word}s`}`
+/** "1,200 accounts": the count as `formatCount` prints it, and its noun. */
+const counted = (count: number, noun: string) => plural(count, noun, { format: formatCount })
 
 const writeFailure = (title: string, reason: RuleWriteFailure) =>
 	ShowToast.make({
@@ -429,7 +431,7 @@ const metaBadges = (
 		? h.badge.key("on").tone("success").label("On")
 		: h.badge.key("on").style("outline").label("Off"),
 	changes > 0
-		? h.badge.key("state").tone("warning").label(plural(changes, "unsaved change"))
+		? h.badge.key("state").tone("warning").label(counted(changes, "unsaved change"))
 		: h.props.ruleId === null || saved === undefined
 			? h.badge.key("state").style("quiet").label("Not saved yet")
 			: h.text
@@ -583,7 +585,7 @@ const dialogs = (h: H, model: RuleEditorModel, form: RuleForm, changes: number) 
 					.open(true)
 					.destructive()
 					.title("Discard changes?")
-					.description(`Your ${plural(changes, "unsaved change")} to this rule will be lost.`)
+					.description(`Your ${counted(changes, "unsaved change")} to this rule will be lost.`)
 					.on("dismiss", RuleEditorMessage.DismissedDiscard())
 					.actions(
 						h.button
@@ -603,7 +605,7 @@ const dialogs = (h: H, model: RuleEditorModel, form: RuleForm, changes: number) 
 					.destructive()
 					.title("Delete this rule?")
 					.description(
-						`“${form.name}” stops checking accounts. ${open === 0 ? "It has no open items." : `Its ${plural(open, "open item")} in Needs attention resolve automatically.`} This can't be undone.`,
+						`“${form.name}” stops checking accounts. ${open === 0 ? "It has no open items." : `Its ${counted(open, "open item")} in Needs attention resolve automatically.`} This can't be undone.`,
 					)
 					.on("dismiss", RuleEditorMessage.DismissedDelete())
 					.actions(

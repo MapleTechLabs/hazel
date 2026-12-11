@@ -6,7 +6,7 @@ import { ChannelId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Schema } from "effect"
 import { Session } from "../app/session"
-import { errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
 import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -71,8 +71,6 @@ export class DeleteChannel extends Command.Service<DeleteChannel>()("hazel/modal
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 export const DeleteChannelModalNoDeps = Hazel.component({
 	name: "DeleteChannelModal",
 	props: DeleteChannelProps,
@@ -83,8 +81,8 @@ export const DeleteChannelModalNoDeps = Hazel.component({
 }).make({
 	init: () => ({ deleting: false }),
 	update: {
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
 		PressedDelete: ($) => {
 			if ($.model.deleting) return $.model
 			const { channelId, routeChannelId, session } = $.props
@@ -93,7 +91,7 @@ export const DeleteChannelModalNoDeps = Hazel.component({
 				routeChannelId === channelId && session.orgSlug !== null ? `/${session.orgSlug}/chat` : null
 			return $.evolve({ deleting: true }).run(DeleteChannel.make({ channelId, leaveTo }))
 		},
-		SucceededDeleteChannel: ($) => $.emit(close),
+		SucceededDeleteChannel: ($) => $.emit(closeModal),
 		FailedDeleteChannel: ($) => $.evolve({ deleting: false }),
 	},
 	view: (h, model) =>

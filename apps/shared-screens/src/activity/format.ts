@@ -2,6 +2,7 @@
  * The inbox's text rules (date-fns 4 wording, en-US), so both platforms word a row the same way. Pure
  * functions of a row and the Model's clock (`nowMs`).
  */
+import { plural } from "../lib/format"
 
 export type Tab = "mentions" | "all"
 
@@ -151,8 +152,6 @@ const MINUTES_IN_DAY = 1440
 const MINUTES_IN_ALMOST_TWO_DAYS = 2520
 const MINUTES_IN_MONTH = 43200
 const MINUTES_IN_TWO_MONTHS = 86400
-
-const plural = (count: number, unit: string): string => `${count} ${unit}${count === 1 ? "" : "s"}`
 
 const dstOffsetMinutes = (earlierMs: number, laterMs: number): number =>
 	new Date(laterMs).getTimezoneOffset() - new Date(earlierMs).getTimezoneOffset()

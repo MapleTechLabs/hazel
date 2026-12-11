@@ -26,6 +26,7 @@ import {
 	TabProps,
 } from "./shared"
 import { epochMsOf } from "../../../lib/instant"
+import { plural } from "../../../lib/format"
 
 // MODEL
 
@@ -139,8 +140,6 @@ export const paymentIssue = <
 		daysOverdue: due === null ? 0 : Math.max(1, Math.floor((nowMs - due) / DAY_MS)),
 	}
 }
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`
 
 // BANNER
 

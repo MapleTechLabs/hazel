@@ -11,7 +11,7 @@ import {
 	CreateOrganizationModalNoDeps,
 } from "./CreateOrganizationModal"
 import { EmailInviteMessage, EmailInviteModalNoDeps, SendInvites } from "./EmailInviteModal"
-import { ModalEvents } from "./feedback"
+import { closeModal } from "./feedback"
 import { FeedbackModalNoDeps, ThankForFeedback } from "./FeedbackModal"
 import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal"
 import {
@@ -22,8 +22,6 @@ import {
 import { button, byProp, field, organizationId, session, typed } from "./test-support"
 
 /** The workspace modals: email invites, a new server, a member's role, feedback, integrations, shortcuts. */
-
-const close = ModalEvents.RequestedClose()
 
 describe("email invite modal", () => {
 	test("sends the filled rows by role and closes", () => {
@@ -41,7 +39,7 @@ describe("email invite modal", () => {
 				SendInvites.make({ organizationId, invites: [{ email: "grace@hazel.test", role: "admin" }] }),
 			)
 			.resolve(SendInvites, EmailInviteMessage.SucceededSendInvites())
-			.emitted(close)
+			.emitted(closeModal)
 	})
 
 	test("with only blank rows nothing is sent", () => {
@@ -75,7 +73,7 @@ describe("create organization modal", () => {
 				CreateOrganizationMessage.SucceededCreateOrganization({ id, slug: "acme-corp" }),
 			)
 			.expectExact(SwitchOrganization.make({ organizationId: id, slug: "acme-corp" }))
-			.emitted(close)
+			.emitted(closeModal)
 	})
 })
 
@@ -119,7 +117,7 @@ describe("feedback modal", () => {
 			.fire(message, "change", typed("How do threads work?"))
 			.fire(button("Submit feedback"), "press")
 			.expectExact(ThankForFeedback.make({}))
-			.emitted(close)
+			.emitted(closeModal)
 			.resolve(ThankForFeedback, Component.noop)
 	})
 })
@@ -149,7 +147,7 @@ describe("request integration modal", () => {
 				}),
 			)
 			.resolve(CreateIntegrationRequest, RequestIntegrationMessage.SucceededCreateRequest())
-			.emitted(close)
+			.emitted(closeModal)
 	})
 })
 
@@ -159,7 +157,7 @@ describe("keyboard shortcuts modal", () => {
 		expect(s.all(byProp("text", "role", "overline")).length).toBeGreaterThan(3)
 		s.fire(button("Customize keybinds"), "press")
 			.expectExact(Navigate.make({ href: "/hazel/my-settings/keybinds", replace: false }))
-			.emitted(close)
+			.emitted(closeModal)
 			.resolve(Navigate, Component.noop)
 	})
 })
