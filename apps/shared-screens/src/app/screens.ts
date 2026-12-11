@@ -48,16 +48,10 @@ export const AppTab = Schema.Literals(["home", "dms", "activity", "more"])
 export type AppTab = typeof AppTab.Type
 
 /**
- * How the host shows pages: `stack` pushes each on a navigation stack (the phone, which has its
- * own lists for a channel's settings and files); `frame` draws one at a time in the app's frame
- * (the web and the desktop app).
- */
-export type Shell = "stack" | "frame"
-
-/**
  * How many screens the host shows at once: `stacked` is one at a time with push navigation (the
  * phone app, and the web's narrow layout); `split` sets lists and pages side by side (a wide window).
  * Only this registry reads it, to pick a stacked layout's own page for a route; no page takes it.
+ * It is the only way a route's page differs between hosts: what an install can do is `Install`'s.
  */
 export type Layout = "stacked" | "split"
 
@@ -78,6 +72,11 @@ export const Install = Schema.Struct({
 	 * (the native and desktop apps); `null` where it is the page's own origin (the web).
 	 */
 	server: Schema.NullOr(Schema.Struct({ label: Schema.String, isDefault: Schema.Boolean })),
+	/**
+	 * The app runs in a browser engine with the web app's session (the web, and the desktop app around
+	 * it): it can authorize a desktop sign-in, and has the desktop app's own settings.
+	 */
+	browser: Schema.Boolean,
 })
 export type Install = typeof Install.Type
 
@@ -85,7 +84,6 @@ export type Install = typeof Install.Type
 export interface PageInputs<Tag extends RouteTag = RouteTag> {
 	readonly route: RouteOf<Tag>
 	readonly session: Session
-	readonly shell: Shell
 	readonly layout: Layout
 	readonly nowMs: number
 	readonly install: Install
@@ -123,18 +121,9 @@ export const shareHostOf = (appOrigin: string) => {
 	}
 }
 
-/** Sign in, then back to `route`, within the app on every platform (an invitation, a join link). */
-const signInHereOf = (route: AppRoute) =>
+/** Sign in, then back to `route`. */
+const signInOf = (route: AppRoute) =>
 	hrefOf(AppRoute.SignIn({ redirectUrl: Option.some(hrefOf(route)), error: Option.none() }))
-
-/**
- * Sign in for a web-only flow (OAuth consent, a bot's install, the desktop handoff), then back to
- * `route`: in the app on the web, on the install's web app from the phone.
- */
-const signInOf = ({ shell, install }: Base, route: AppRoute) => {
-	const href = signInHereOf(route)
-	return shell === "stack" ? `${install.appOrigin}${href}` : href
-}
 
 /** Where a signed-in visitor starts: the workspace's chat list, or their workspaces while it has no slug. */
 const homeOf = (session: Session) =>
@@ -162,14 +151,14 @@ export const organizationEntryOf = (
 	)
 }
 
-/** Where a signed-in visitor is sent from the sign-in pages: home. */
-const home = (inputs: Base) => pageCall("Redirect", "home", { href: homeOf(inputs.session) })
-
 /**
- * The phone is signed in before it leaves the sign-in pages (`app/gate`): signed in, they send it
- * home. The web draws them whatever the session (a fresh sign-in replaces it).
+ * A signed-in visitor on a sign-in page goes where it would have sent them: back to `redirectUrl`,
+ * or home.
  */
-const isSignedInStack = ({ shell, session }: Base) => shell === "stack" && session.auth === "SignedIn"
+const signedInTo = (inputs: Base, redirectUrl: string | null) =>
+	inputs.session.auth === "SignedIn"
+		? pageCall("Redirect", "home", { href: redirectUrl ?? homeOf(inputs.session) })
+		: null
 
 /** The sign-in page's install, which the native and desktop apps let the visitor change. */
 const initialServerOf = ({ install }: Base) =>
@@ -222,59 +211,61 @@ const desktopOnly = (title: string, description: string) =>
 
 export const screens: Registry = {
 	Root: {
-		page: (inputs) =>
-			inputs.shell === "stack" ? home(inputs) : pageCall("Root", "root", { session: inputs.session }),
+		page: (inputs) => pageCall("Root", "root", { session: inputs.session }),
 	},
 	SignIn: {
 		page: (inputs) => {
-			if (isSignedInStack(inputs)) return home(inputs)
 			const redirectUrl = safeReturnTo(Option.getOrNull(inputs.route.redirectUrl))
-			return pageCall("SignIn", "SignIn", {
-				mode: "SignIn",
-				redirectUrl,
-				initialError: Option.getOrNull(inputs.route.error),
-				switchHref: hrefOf(AppRoute.SignUp({ redirectUrl: Option.fromNullishOr(redirectUrl) })),
-				initialServer: initialServerOf(inputs),
-			})
+			return (
+				signedInTo(inputs, redirectUrl) ??
+				pageCall("SignIn", "SignIn", {
+					mode: "SignIn",
+					redirectUrl,
+					initialError: Option.getOrNull(inputs.route.error),
+					switchHref: hrefOf(AppRoute.SignUp({ redirectUrl: Option.fromNullishOr(redirectUrl) })),
+					initialServer: initialServerOf(inputs),
+				})
+			)
 		},
 	},
 	SignUp: {
 		page: (inputs) => {
-			if (isSignedInStack(inputs)) return home(inputs)
 			const redirectUrl = safeReturnTo(Option.getOrNull(inputs.route.redirectUrl))
-			return pageCall("SignIn", "SignUp", {
-				mode: "SignUp",
-				redirectUrl,
-				initialError: null,
-				switchHref: hrefOf(
-					AppRoute.SignIn({ redirectUrl: Option.fromNullishOr(redirectUrl), error: Option.none() }),
-				),
-				initialServer: initialServerOf(inputs),
-			})
+			return (
+				signedInTo(inputs, redirectUrl) ??
+				pageCall("SignIn", "SignUp", {
+					mode: "SignUp",
+					redirectUrl,
+					initialError: null,
+					switchHref: hrefOf(
+						AppRoute.SignIn({
+							redirectUrl: Option.fromNullishOr(redirectUrl),
+							error: Option.none(),
+						}),
+					),
+					initialServer: initialServerOf(inputs),
+				})
+			)
 		},
 	},
 	AuthRegister: {
 		page: (inputs) =>
-			isSignedInStack(inputs)
-				? home(inputs)
-				: pageCall("Register", hrefOf(inputs.route), {
-						flowId: Option.getOrNull(inputs.route.flowId),
-						reference: Option.getOrNull(inputs.route.reference),
-						signInHref: hrefOf(signInRoute),
-					}),
+			pageCall("Register", hrefOf(inputs.route), {
+				flowId: Option.getOrNull(inputs.route.flowId),
+				reference: Option.getOrNull(inputs.route.reference),
+				signInHref: hrefOf(signInRoute),
+			}),
 	},
 	AuthContinue: {
 		page: (inputs) =>
-			isSignedInStack(inputs)
-				? home(inputs)
-				: pageCall("Continue", hrefOf(inputs.route), {
-						provider: Option.getOrNull(inputs.route.provider),
-						signInHref: hrefOf(signInRoute),
-					}),
+			pageCall("Continue", hrefOf(inputs.route), {
+				provider: Option.getOrNull(inputs.route.provider),
+				signInHref: hrefOf(signInRoute),
+			}),
 	},
 	AuthDesktop: {
 		page: (inputs) =>
-			inputs.shell === "stack"
+			!inputs.install.browser
 				? desktopOnly(
 						"Desktop sign-in",
 						"Open this link on the computer where the Hazel desktop app is signing in.",
@@ -282,7 +273,7 @@ export const screens: Registry = {
 				: pageCall("AuthDesktop", hrefOf(inputs.route), {
 						attempt: Option.getOrNull(inputs.route.attempt),
 						session: inputs.session,
-						signInHref: signInOf(inputs, inputs.route),
+						signInHref: signInOf(inputs.route),
 					}),
 	},
 	// An invitation email's link and a workspace's public invite link (`hazelchat:///invite/<token>`).
@@ -291,7 +282,7 @@ export const screens: Registry = {
 			pageCall("Invite", inputs.route.token, {
 				token: inputs.route.token,
 				session: inputs.session,
-				signInHref: signInHereOf(inputs.route),
+				signInHref: signInOf(inputs.route),
 			}),
 	},
 	Join: {
@@ -299,7 +290,7 @@ export const screens: Registry = {
 			pageCall("Join", inputs.route.slug, {
 				slug: inputs.route.slug,
 				session: inputs.session,
-				signInHref: signInHereOf(inputs.route),
+				signInHref: signInOf(inputs.route),
 			}),
 	},
 	BotInstall: {
@@ -307,7 +298,7 @@ export const screens: Registry = {
 			pageCall("BotInstall", hrefOf(inputs.route), {
 				request: installRequestOf(inputs.route),
 				session: inputs.session,
-				signInHref: signInOf(inputs, inputs.route),
+				signInHref: signInOf(inputs.route),
 			}),
 	},
 	OAuthAuthorize: {
@@ -315,7 +306,7 @@ export const screens: Registry = {
 			pageCall("OAuthAuthorize", hrefOf(inputs.route), {
 				request: agentRequestOf(inputs.route),
 				session: inputs.session,
-				signInHref: signInOf(inputs, inputs.route),
+				signInHref: signInOf(inputs.route),
 			}),
 	},
 	// One instance per visit; `?step=` changes reach it as props.
@@ -336,15 +327,15 @@ export const screens: Registry = {
 				shareHost: shareHostOf(install.appOrigin),
 			}),
 	},
-	// The user's workspaces; a single one opens at once, except from inside a workspace on the phone
-	// (More's "Switch workspace"), where the pick is the user's. Picking one moves the session.
+	// The user's workspaces; a single one opens at once, except from inside a workspace where screens
+	// stack (More's "Switch workspace"), where the pick is the user's. Picking one moves the session.
 	SelectOrganization: {
-		page: ({ session, shell, install }) =>
+		page: ({ session, layout, install }) =>
 			pageCall("SelectOrganization", "select-organization", {
 				session,
 				createHref: hrefOf(AppRoute.OnboardingSetupOrganization({ orgId: Option.none() })),
 				shareHost: shareHostOf(install.appOrigin),
-				openSingle: shell === "frame" || session.organization === null || session.orgSlug === null,
+				openSingle: layout === "split" || session.organization === null || session.orgSlug === null,
 			}),
 	},
 	// Members: pushed under Home on the phone, as the web keeps it under Home.
@@ -391,10 +382,11 @@ export const screens: Registry = {
 		page: ({ route, session }) =>
 			pageCall("More", route.orgSlug, { session, hrefs: moreHrefsOf(route.orgSlug) }),
 	},
-	// The phone's channel screen, and its Files and All media as their own screens.
+	// The channel: the browser's channel page with its Files and All media tabs; the native app's
+	// channel screen, with Files and All media as screens of their own.
 	ChatChannel: {
 		page: (inputs) => {
-			if (inputs.shell === "frame") return channelPage(inputs, "messages")
+			if (inputs.install.browser) return channelPage(inputs, "messages")
 			const { route, session, install, nowMs } = inputs
 			const { organization, user } = session
 			if (organization === null || user === null) return null
@@ -412,7 +404,7 @@ export const screens: Registry = {
 	ChatFiles: {
 		frame: "Files",
 		page: (inputs) =>
-			inputs.shell === "frame"
+			inputs.install.browser
 				? channelPage(inputs, "files")
 				: pageCall("Files", inputs.route.channelId, {
 						channelId: inputs.route.channelId,
@@ -422,7 +414,7 @@ export const screens: Registry = {
 	},
 	ChatFilesMedia: {
 		page: (inputs) =>
-			inputs.shell === "frame"
+			inputs.install.browser
 				? channelPage(inputs, "media")
 				: pageCall("Media", inputs.route.channelId, {
 						channelId: inputs.route.channelId,
@@ -446,11 +438,12 @@ export const screens: Registry = {
 				editHref: hrefOf(AppRoute.MySettingsProfile({ orgSlug: route.orgSlug })),
 			}),
 	},
-	// Channel settings: the phone's details list, each page pushed; the web's tabs open on Overview.
+	// Channel settings: where screens stack, the details list, each page pushed; side by side, the
+	// tabs open on Overview.
 	ChannelSettings: {
 		frame: "Details",
-		page: ({ route, shell }) =>
-			shell === "stack"
+		page: ({ route, layout }) =>
+			layout === "stacked"
 				? pageCall("ChannelDetails", route.channelId, {
 						orgSlug: route.orgSlug,
 						channelId: route.channelId,
@@ -588,8 +581,8 @@ export const screens: Registry = {
 			pageCall("NotificationSettings", route.orgSlug, { session, soundSettings, nowMs }),
 	},
 	MySettingsDesktop: {
-		page: ({ route, shell }) =>
-			shell === "stack"
+		page: ({ route, install }) =>
+			!install.browser
 				? desktopOnly(
 						"Desktop app",
 						"Launch at login and updates are settings of the Hazel desktop app.",
@@ -597,8 +590,8 @@ export const screens: Registry = {
 				: pageCall("DesktopSettings", route.orgSlug, {}),
 	},
 	MySettingsKeybinds: {
-		page: ({ route, shell }) =>
-			shell === "stack"
+		page: ({ route, install }) =>
+			!install.browser
 				? desktopOnly(
 						"Keyboard shortcuts",
 						"Shortcuts are set in Hazel on the web and the desktop app.",

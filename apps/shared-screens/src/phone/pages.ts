@@ -1,8 +1,8 @@
 /**
  * How the phone draws each page the route registry names (`app/screens`): every page is in the
- * phone's bundle, on the services its host provides (`apps/ios/script/phone-host.ts`). The pages the
- * registry gives only a framed host (`shell: "frame"`) draw "not on iPhone", which no route reaches.
- * The sign-in pages are the gate's (`app/gate`): the shell stands on them while signed out.
+ * phone's bundle, on the services its host provides (`apps/ios/script/phone-host.ts`). The sign-in
+ * pages are the gate's (`app/gate`): the shell stands on them while signed out. The browser's own
+ * pages (the channel page, the keyboard shortcuts) draw "not on iPhone", which no route reaches.
  */
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 import { NotFoundPage } from "../app/NotFoundPage"
@@ -10,6 +10,7 @@ import { drawPage, type PageCall, type PageTable } from "../app/pages"
 import { RedirectPage } from "../app/RedirectPage"
 import { UnavailablePage } from "../app/UnavailablePage"
 import { ContinuePage } from "../auth/pages/auth/continue/ContinuePage"
+import { DesktopPage } from "../auth/pages/auth/desktop/DesktopPage"
 import { RegisterPage } from "../auth/pages/auth/register/RegisterPage"
 import { SignInPage } from "../auth/pages/sign-in/SignInPage"
 import { InvitePage } from "../auth/pages/invite/InvitePage"
@@ -22,6 +23,8 @@ import { ChannelIntegrationsPage } from "../channel-settings/pages/integrations/
 import { OverviewPage as ChannelOverviewPage } from "../channel-settings/pages/overview/OverviewPage"
 import { HostedChannelSidebar } from "../channel-sidebar/hosted"
 import { HostedChannelScreen } from "../chat/hosted"
+import { ChatIndexPage } from "../chat/pages/ChatIndexPage"
+import { ChatDmsPage } from "../chat/pages/dms/ChatDmsPage"
 import { FilesPage } from "../chat/pages/files/FilesPage"
 import { MediaPage } from "../chat/pages/files/media/MediaPage"
 import { AttentionPage } from "../customers/pages/attention/AttentionPage"
@@ -41,6 +44,8 @@ import { SupportReportPage } from "../customers/pages/support/SupportReportPage"
 import { HostedDms } from "../dms/hosted"
 import { AgentsPage } from "../my-settings/pages/agents/AgentsPage"
 import { AppearancePage } from "../my-settings/pages/appearance/AppearancePage"
+import { DesktopSettingsPage } from "../my-settings/pages/desktop/DesktopPage"
+import { DesktopUpdate } from "../my-settings/platform"
 import { LinkedAccountsPage } from "../my-settings/pages/linked-accounts/LinkedAccountsPage"
 import { NotificationsPage as NotificationSettingsPage } from "../my-settings/pages/notifications/NotificationsPage"
 import { ProfilePage as MyProfilePage } from "../my-settings/pages/profile/ProfilePage"
@@ -49,6 +54,7 @@ import { OnboardingPage } from "../onboarding/pages/onboarding/OnboardingPage"
 import { SetupOrganizationPage } from "../onboarding/pages/setup-organization/SetupOrganizationPage"
 import { HostedHomePage } from "../org/hosted"
 import { MorePage } from "../org/pages/more/MorePage"
+import { RootPage } from "../org/pages/RootPage"
 import { ProfilePage } from "../org/pages/profile/ProfilePage"
 import { SelectOrganizationPage } from "../org/pages/select-organization/SelectOrganizationPage"
 import { ChatSyncConnectionPage } from "../settings/pages/chat-sync/connection/ChatSyncConnectionPage"
@@ -71,8 +77,8 @@ import { TeamPage } from "../settings/pages/team/TeamPage"
  * (`PhoneShell`'s `keepAlive`), so one href is one instance.
  */
 export const phonePage = <Msg>(h: Hazel.H<Msg>, href: string, call: PageCall) => {
-	/** A page only a framed host draws; the registry never gives it to the phone. */
-	const frameOnly = () =>
+	/** A page only the browser draws; the registry never gives it to the phone. */
+	const browserOnly = () =>
 		UnavailablePage(h, {
 			key: href,
 			props: { title: "Not on iPhone", description: "Open this page in Hazel on the web." },
@@ -81,11 +87,11 @@ export const phonePage = <Msg>(h: Hazel.H<Msg>, href: string, call: PageCall) =>
 		Redirect: ({ props }) => RedirectPage(h, { key: href, props }),
 		NotFound: ({ props }) => NotFoundPage(h, { key: href, props }),
 		Unavailable: ({ props }) => UnavailablePage(h, { key: href, props }),
-		Root: frameOnly,
+		Root: ({ props }) => RootPage(h, { key: href, props }),
 		SignIn: ({ props }) => SignInPage(h, { key: href, props }),
 		Register: ({ props }) => RegisterPage(h, { key: href, props }),
 		Continue: ({ props }) => ContinuePage(h, { key: href, props }),
-		AuthDesktop: frameOnly,
+		AuthDesktop: ({ props }) => DesktopPage(h, { key: href, props }),
 		Invite: ({ props }) => InvitePage(h, { key: href, props }),
 		Join: ({ props }) => JoinPage(h, { key: href, props }),
 		OAuthAuthorize: ({ props }) => OAuthAuthorizePage(h, { key: href, props }),
@@ -94,11 +100,11 @@ export const phonePage = <Msg>(h: Hazel.H<Msg>, href: string, call: PageCall) =>
 		SetupOrganization: ({ props }) => SetupOrganizationPage(h, { key: href, props }),
 		SelectOrganization: ({ props }) => SelectOrganizationPage(h, { key: href, props }),
 		ChannelList: ({ props }) => HostedChannelSidebar(h, { key: href, props }),
-		ChatIndex: frameOnly,
+		ChatIndex: ({ props }) => ChatIndexPage(h, { key: href, props }),
 		DmsList: ({ props }) => HostedDms(h, { key: href, props }),
-		DmsCards: frameOnly,
+		DmsCards: ({ props }) => ChatDmsPage(h, { key: href, props }),
 		ChannelScreen: ({ props }) => HostedChannelScreen(h, { key: href, props }),
-		ChannelPage: frameOnly,
+		ChannelPage: browserOnly,
 		Files: ({ props }) => FilesPage(h, { key: href, props }),
 		Media: ({ props }) => MediaPage(h, { key: href, props }),
 		Inbox: ({ props }) => HostedNotificationsPage(h, { key: href, props }),
@@ -125,8 +131,13 @@ export const phonePage = <Msg>(h: Hazel.H<Msg>, href: string, call: PageCall) =>
 		Integration: ({ props }) => IntegrationPage(h, { key: href, props }),
 		Appearance: ({ props }) => AppearancePage(h, { key: href, props }),
 		NotificationSettings: ({ props }) => NotificationSettingsPage(h, { key: href, props }),
-		DesktopSettings: frameOnly,
-		Keybinds: frameOnly,
+		// The native app neither opens at login nor updates itself: the App Store does.
+		DesktopSettings: () =>
+			DesktopSettingsPage(h, {
+				key: href,
+				props: { hasAutostart: false, hasUpdates: false, update: DesktopUpdate.Idle() },
+			}),
+		Keybinds: browserOnly,
 		MyProfile: ({ props }) => MyProfilePage(h, { key: href, props }),
 		Agents: ({ props }) => AgentsPage(h, { key: href, props }),
 		LinkedAccounts: ({ props }) => LinkedAccountsPage(h, { key: href, props }),

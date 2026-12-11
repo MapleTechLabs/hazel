@@ -53,6 +53,7 @@ const installOf = () => {
 		production: true,
 		canSeedDemo: false,
 		server: { label: serverLabel(server), isDefault: server.isDefault },
+		browser: false,
 	}
 }
 
