@@ -13,6 +13,7 @@ import { withData } from "../../../app/live"
 import { type CustomersData, makeCustomerQueries } from "../../data/queries"
 import type { AccountRow, SettingsSummary, SignalRow } from "../../data/queries"
 import type { AttentionRow, MetricRow, RuleRow } from "./model"
+import { awaitSynced } from "../../../lib/await-synced"
 
 const toRuleRow = (rule: SyncedRow<Customers.SignalRule>): RuleRow => ({
 	id: rule.id,
@@ -206,7 +207,7 @@ export const makeSignalRuleActions = (data: CustomersData) => {
 	}) =>
 		HazelRpc.use((rpc) => rpc("customers.rule.create", props)).pipe(
 			Effect.tap((result) =>
-				Effect.ignore(customerSignalRuleCollection.utils.awaitSeqEffect(result.transactionId)),
+				awaitSynced(customerSignalRuleCollection.utils.awaitSeqEffect(result.transactionId)),
 			),
 			Effect.map((result) => result.data.id),
 		)
