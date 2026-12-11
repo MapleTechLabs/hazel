@@ -17,6 +17,7 @@ import { optimisticAction } from "@hazel/effect-db-collection"
 import { and, eq, inArray, isNull } from "@tanstack/db"
 import { Clock, Effect, Schema, type Stream } from "effect"
 import { type CustomersData, withCustomersSourceIn } from "./queries"
+import { awaitSynced } from "../../lib/await-synced"
 
 // ROWS
 
@@ -338,7 +339,7 @@ export const makeIssueData = (data: CustomersData) => {
 				messageId: props.messageId,
 			})
 			// The row usually streams first; a slow stream only delays the chips, so a timeout is not an error.
-			yield* Effect.ignore(customerIssueCollection.utils.awaitSeqEffect(result.transactionId))
+			yield* awaitSynced(customerIssueCollection.utils.awaitSeqEffect(result.transactionId))
 			return result.data
 		})
 
