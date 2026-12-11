@@ -112,17 +112,29 @@ const trim = (image: Rgb): Rgb => {
 	return { width: w, height: h, data: out }
 }
 
+/**
+ * Whole cells along a side of `pixels`; a side thinner than one cell (a 1 px rule) is one cell of
+ * what it has, so a thin shot is compared rather than skipped.
+ */
+const cellSpan = (pixels: number) => {
+	const whole = Math.floor(pixels / CELL)
+	return whole === 0 && pixels > 0 ? { cells: 1, size: pixels } : { cells: whole, size: CELL }
+}
+
 /** The shot in `CELL`-pixel cells, each its average colour. */
 const cellsOf = (image: Rgb) => {
-	const columns = Math.floor(image.width / CELL)
-	const rows = Math.floor(image.height / CELL)
+	const across = cellSpan(image.width)
+	const down = cellSpan(image.height)
+	const columns = across.cells
+	const rows = down.cells
 	const out = new Float32Array(columns * rows * 3)
-	for (let y = 0; y < rows * CELL; y++)
-		for (let x = 0; x < columns * CELL; x++) {
-			const cell = (Math.floor(y / CELL) * columns + Math.floor(x / CELL)) * 3
+	const perCell = across.size * down.size
+	for (let y = 0; y < rows * down.size; y++)
+		for (let x = 0; x < columns * across.size; x++) {
+			const cell = (Math.floor(y / down.size) * columns + Math.floor(x / across.size)) * 3
 			const at = (y * image.width + x) * 3
 			for (let c = 0; c < 3; c++)
-				out[cell + c] = (out[cell + c] ?? 0) + (image.data[at + c] ?? 0) / (CELL * CELL)
+				out[cell + c] = (out[cell + c] ?? 0) + (image.data[at + c] ?? 0) / perCell
 		}
 	return { columns, rows, data: out }
 }

@@ -92,6 +92,20 @@ describe("compare-platforms", () => {
 		).toBeGreaterThan(0.2)
 	})
 
+	it("compares a shot thinner than one cell (a rule) instead of skipping it", () => {
+		/** A `width` by `height` bar of `grey`, with a white margin. */
+		const bar = (width: number, height: number, grey: number): Image => {
+			const image = shot(width, height, { x: 0, y: 0, size: 0 }, 8)
+			for (let y = 0; y < height; y++)
+				for (let x = 0; x < width; x++)
+					image.data.set([grey, grey, grey, 255], ((8 + y) * (width + 16) + 8 + x) * 4)
+			return image
+		}
+		expect(pairDrift(bar(200, 4, 40), bar(200, 4, 40), 255).drift).toBe(0)
+		expect(pairDrift(bar(4, 200, 40), bar(4, 200, 40), 255).drift).toBe(0)
+		expect(pairDrift(bar(200, 1, 40), bar(200, 1, 200), 255).drift).toBeGreaterThan(0.5)
+	})
+
 	it("counts the height one side lacks, and two empty shots as equal", () => {
 		const short = shot(64, 64, { x: 0, y: 0, size: 64 }, 8)
 		const tall = shot(64, 128, { x: 0, y: 0, size: 64 }, 8)
