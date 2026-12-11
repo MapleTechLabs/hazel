@@ -961,6 +961,40 @@ describe("HazelBotClient durable gateway", () => {
 				}),
 			))
 
+		it("still handles frames a socket received before it failed", () =>
+			Effect.runPromise(
+				Effect.gen(function* () {
+					const result = yield* runGateway({
+						waitMs: 1_800,
+						untilHandshakeOn: 1,
+						onSend: (socket, index, frame) => {
+							if (index === 0 && frame.op === "IDENTIFY") {
+								socket.emitServerFrame({
+									op: "READY",
+									sessionId: "session-1",
+									resumed: false,
+									resumeOffset: "now",
+								})
+								socket.emitError()
+								socket.emitServerFrame({
+									op: "DISPATCH",
+									sessionId: "session-1",
+									events: [echoEnvelope("late", "d1")],
+									nextOffset: "1",
+								})
+							}
+						},
+					})
+
+					// READY came before the error, so the next connection resumes its session.
+					expect(handshakeOf(result.framesBySocket[1] ?? [])).toMatchObject({
+						op: "RESUME",
+						sessionId: "session-1",
+					})
+					expect(result.handled).toEqual([])
+				}),
+			))
+
 		it("ignores INVALID_SESSION sent to a socket the new connection replaced", () =>
 			Effect.runPromise(
 				Effect.gen(function* () {

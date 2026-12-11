@@ -113,23 +113,27 @@ export interface GatewayLoopOptions<E, ES, R> {
  * socket itself, in the order they fired, can.
  */
 interface ErrorWatermark {
-	/** Whether the `n`th frame (from 1) arrived after the socket reported an error. */
-	readonly arrivedAfterError: (n: number) => boolean
+	/** The socket's error, when the `n`th frame (from 1) arrived after it. */
+	readonly errorBefore: (n: number) => Option.Option<Socket.SocketError>
 }
 
 const openWebSocket = (url: string) =>
 	Effect.gen(function* () {
 		const makeWebSocket = yield* Socket.WebSocketConstructor
 		let received = 0
-		let erroredAt: number | undefined
+		let failure: { readonly after: number; readonly error: Socket.SocketError } | undefined
 		const onMessage = () => {
 			received += 1
 		}
-		const onError = () => {
-			erroredAt ??= received
+		const onError = (event: unknown) => {
+			failure ??= {
+				after: received,
+				error: new Socket.SocketError({ reason: new Socket.SocketReadError({ cause: event }) }),
+			}
 		}
 		const watermark: ErrorWatermark = {
-			arrivedAfterError: (n) => erroredAt !== undefined && n > erroredAt,
+			errorBefore: (n) =>
+				failure !== undefined && n > failure.after ? Option.some(failure.error) : Option.none(),
 		}
 		const socket = yield* Socket.fromWebSocket(
 			Effect.acquireRelease(
@@ -334,14 +338,11 @@ const runConnection = <E, ES, R>(options: GatewayLoopOptions<E, ES, R>, batchSco
 		const handleData = (data: Uint8Array | string) =>
 			Effect.gen(function* () {
 				const n = yield* Ref.updateAndGet(framesRead, (count) => count + 1)
-				if (watermark.arrivedAfterError(n)) {
-					// The socket had already failed: end here, so batches queued before it are skipped too.
-					return yield* finish({
-						error: new GatewayReadError({
-							message: "Gateway frame arrived after the socket failed",
-							cause: { frame: n },
-						}),
-					})
+				const failed = watermark.errorBefore(n)
+				if (Option.isSome(failed)) {
+					// The socket had already failed: end with its error here, so batches queued before
+					// it are skipped too.
+					return yield* finish({ error: failed.value })
 				}
 				if (!(yield* isLive)) {
 					return
