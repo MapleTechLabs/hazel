@@ -11,9 +11,7 @@ export const validateRpcGroupScopes = (
 ): { valid: boolean; missing: string[] } => {
 	const missing: string[] = []
 	for (const [tag, rpc] of requests) {
-		const scopes = Context.get(rpc.annotations as any, RequiredScopes) as
-			| ReadonlyArray<string>
-			| undefined
+		const scopes = Context.getOrUndefined(rpc.annotations, RequiredScopes)
 		if (!scopes) {
 			missing.push(`${groupName}.${tag}`)
 		}
