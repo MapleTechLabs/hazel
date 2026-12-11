@@ -21,8 +21,9 @@ describe("base64url", () => {
 
 describe("Crypto", () => {
 	it("refuses an empty HMAC key with a CryptoError", async () => {
-		const exit = await Effect.runPromiseExit(Crypto.use((crypto) => crypto.hmacKey("")))
-		expect(exit._tag).toBe("Failure")
+		// A defect is not flipped, so it rejects here and fails the test.
+		const error = await Effect.runPromise(Effect.flip(Crypto.use((crypto) => crypto.hmacKey(""))))
+		expect(error._tag).toBe("CryptoError")
 	})
 
 	it("verifies its own signed URL, and nothing tampered or expired", async () => {
