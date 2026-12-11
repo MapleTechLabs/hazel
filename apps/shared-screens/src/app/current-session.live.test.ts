@@ -97,7 +97,8 @@ describe("makeCurrentSession, with no workspace given", () => {
 				members.insert([memberIn(older, 1, 1), memberIn(newer, 2, 2)])
 				organizations.insert(org(newer, "newer"))
 				yield* Effect.sleep("30 millis")
-				expect(sessions.filter((next) => next.organization !== null)).toEqual([])
+				// Nothing yet: not the newer one, and not a session with none (which would onboard).
+				expect(sessions).toEqual([])
 				// Settled, with every organization: the first membership.
 				organizations.insert(org(older, "older"))
 				settle()
