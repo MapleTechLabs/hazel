@@ -4,6 +4,7 @@ import { glyph, svg } from "../../icons.ts"
 import { loop } from "../../motion.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
 import { ensureSheet, fire, hitArea, textOf } from "../list/runtime.ts"
+import { uniqueId } from "../../unique-id.ts"
 
 const ROOT = '[data-hz="disclosure"]'
 const BODY = `${ROOT} > [data-hz-part="body"]`
@@ -38,8 +39,6 @@ ${ROOT}[data-tone="danger"] > [data-hz-part="header"]:active { color: var(--hz-c
 ${hitArea(HEADER)}
 `
 
-let counter = 0
-
 export const primitive = definePrimitive("disclosure", ({ document, tag, outer }) => {
 	ensureSheet(document, "disclosure", css)
 	const node = outer("div")
@@ -55,7 +54,7 @@ export const primitive = definePrimitive("disclosure", ({ document, tag, outer }
 	icon.setAttribute("aria-hidden", "true")
 	header.append(icon, chevron, title, subtitle)
 	const body = part(document, "div", "body")
-	body.id = `hz-disclosure-${++counter}`
+	body.id = uniqueId("disclosure")
 	header.setAttribute("aria-controls", body.id)
 	node.append(header, body)
 

@@ -30,10 +30,6 @@ export const isRendered = (node: Element): boolean => {
 	return true
 }
 
-let ids = 0
-/** A document-unique id for ARIA references. */
-export const nextId = (prefix: string) => `hz-${prefix}-${(ids += 1).toString(36)}`
-
 export interface OverlayConfig {
 	readonly outer: HTMLElement
 	readonly panel: HTMLElement

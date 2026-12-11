@@ -6,7 +6,8 @@
 import { svg } from "../../icons.ts"
 import { flag, option, part } from "../define.ts"
 import { modalPrimitive } from "./modal.ts"
-import { nextId, textOf } from "./overlay.ts"
+import { textOf } from "./overlay.ts"
+import { uniqueId } from "../../unique-id.ts"
 
 export const primitive = modalPrimitive(
 	"dialog",
@@ -17,7 +18,7 @@ export const primitive = modalPrimitive(
 		icon.hidden = true
 		const heading = part(document, "div", "heading")
 		const description = part(document, "p", "description")
-		description.id = nextId("description")
+		description.id = uniqueId("description")
 		description.hidden = true
 		heading.append(title, description)
 		header.append(icon, heading)

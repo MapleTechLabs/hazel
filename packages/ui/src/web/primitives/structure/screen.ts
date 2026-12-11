@@ -6,6 +6,7 @@
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"
 import { ensureSheet, fire, hitArea, isPlainClick, listens, textOf } from "../list/runtime.ts"
+import { uniqueId } from "../../unique-id.ts"
 
 interface Crumb {
 	readonly label: string
@@ -248,8 +249,6 @@ ${floatingCss}
 ${adaptiveCss}
 `
 
-let counter = 0
-
 /** Under this width (the compact size class) a subtitled screen draws its toolbar under the header. */
 const TOOLBAR_BELOW_UNDER = 768
 
@@ -267,7 +266,7 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 	crumbs.hidden = true
 	const title = part(document, "h1", "title")
 	// A page shows several screens (the shell's, a pane's, a tab's), each a `main`: its title names it.
-	title.id = `hz-screen-title-${++counter}`
+	title.id = uniqueId("screen-title")
 	const titleIcon = part(document, "span", "titleIcon")
 	titleIcon.setAttribute("aria-hidden", "true")
 	titleIcon.hidden = true

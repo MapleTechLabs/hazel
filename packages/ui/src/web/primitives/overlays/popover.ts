@@ -29,7 +29,8 @@ import { trackPlacement } from "../../focus/position.ts"
 import { isSpecimen, makePopoverPanel, whenConnected } from "../../focus/surface.ts"
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"
-import { controlledOverlay, fire, isRendered, nextId, textOf } from "./overlay.ts"
+import { controlledOverlay, fire, isRendered, textOf } from "./overlay.ts"
+import { uniqueId } from "../../unique-id.ts"
 import { attachSheetDrag, COMPACT_MEDIA, isCompact, isDismissal } from "./sheet-drag.ts"
 
 const hasBox = (rect: Rect) => rect.width > 0 || rect.height > 0
@@ -100,11 +101,11 @@ export const primitive = definePrimitive("popover", ({ document, tag, outer }) =
 	placeholder.hidden = true
 	const panel = makePopoverPanel(part(document, "div", "panel"))
 	panel.setAttribute("role", "dialog")
-	panel.id = nextId("popover")
+	panel.id = uniqueId("popover")
 	// The compact sheet's title row (`compactSheet`), first in the panel; hidden otherwise.
 	const sheetHeader = part(document, "div", "sheetHeader")
 	const sheetTitle = part(document, "h2", "sheetTitle")
-	sheetTitle.id = nextId("popover-title")
+	sheetTitle.id = uniqueId("popover-title")
 	const sheetClose = part(document, "button", "sheetClose")
 	sheetClose.setAttribute("type", "button")
 	sheetClose.setAttribute("aria-label", "Close")
@@ -158,7 +159,7 @@ export const primitive = definePrimitive("popover", ({ document, tag, outer }) =
 			card() && control !== null
 				? [...panel.children].filter((child) => child !== slot && child !== sheetHeader)
 				: []
-		for (const child of body) if (child.id === "") child.id = nextId("card")
+		for (const child of body) if (child.id === "") child.id = uniqueId("card")
 		const ids = body.map((child) => child.id)
 		described = control === null || ids.length === 0 ? undefined : { control, ids }
 		if (before !== undefined && before.control !== control)

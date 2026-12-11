@@ -7,7 +7,8 @@
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
 import { ensureChoiceStyles } from "./choice-styles.ts"
-import { fire, uniqueId } from "./field.ts"
+import { fire } from "./field.ts"
+import { uniqueId } from "../../unique-id.ts"
 import { ensureStyles } from "./styles.ts"
 
 export const primitive = definePrimitive("toggle", ({ document, tag, outer }) => {

@@ -11,7 +11,8 @@ import { svg } from "../../icons.ts"
 import { revisioned } from "../controls/field.ts"
 import { ariaKeys } from "../aria-keys.ts"
 import { definePrimitive, flag, part, type Plain, type Primitive } from "../define.ts"
-import { controlledOverlay, fire, nextId, textOf } from "./overlay.ts"
+import { controlledOverlay, fire, textOf } from "./overlay.ts"
+import { uniqueId } from "../../unique-id.ts"
 import { spinner } from "./spinner.ts"
 
 const P = "[data-hz=commandPalette]"
@@ -192,7 +193,7 @@ export const primitive = definePrimitive("commandPalette", ({ document, tag, out
 	panel.setAttribute("aria-modal", "true")
 	panel.setAttribute("role", "dialog")
 	panel.setAttribute("aria-label", "Command Menu")
-	const base = nextId("palette")
+	const base = uniqueId("palette")
 
 	// The list page: the field, then the results.
 	const field = part(document, "div", "field")

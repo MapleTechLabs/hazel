@@ -8,15 +8,8 @@
 import type { InputKind } from "../../../vocabulary/options.ts"
 import { glyph } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
-import {
-	enterKeyHint,
-	fire,
-	focusEvents,
-	focusNextField,
-	labelledField,
-	revisioned,
-	uniqueId,
-} from "./field.ts"
+import { enterKeyHint, fire, focusEvents, focusNextField, labelledField, revisioned } from "./field.ts"
+import { uniqueId } from "../../unique-id.ts"
 import { ensureStyles } from "./styles.ts"
 
 /**

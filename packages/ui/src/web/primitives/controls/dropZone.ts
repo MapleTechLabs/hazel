@@ -7,7 +7,8 @@
 import { glyph } from "../../icons.ts"
 import { definePrimitive, flag, part, type Primitive } from "../define.ts"
 import { holdDropped } from "./dropped.ts"
-import { fire, uniqueId } from "./field.ts"
+import { fire } from "./field.ts"
+import { uniqueId } from "../../unique-id.ts"
 import { ensureStyles } from "./styles.ts"
 
 /** Whether `file` is one `accept` allows (the file input's rule: MIME types, `type/*`, `.ext`). */

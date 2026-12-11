@@ -2,6 +2,7 @@
 // A group named by its label.
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
 import { ensureSheet, textOf } from "../list/runtime.ts"
+import { uniqueId } from "../../unique-id.ts"
 
 // `grid-cols-[7rem_1fr] items-center`: a fixed label column, so rows in a frame align; the
 // description sits under the label, and the value spans both lines when there is one.
@@ -18,14 +19,12 @@ const css = `
 [data-hz="property"][data-style="justified"] > [data-hz-part="value"] { justify-content: flex-end; text-align: end; }
 `
 
-let counter = 0
-
 export const primitive = definePrimitive("property", ({ document, tag, outer }) => {
 	ensureSheet(document, "property", css)
 	const node = outer("div")
 	node.setAttribute("role", "group")
 	const label = part(document, "span", "label")
-	label.id = `hz-property-${++counter}`
+	label.id = uniqueId("property")
 	node.setAttribute("aria-labelledby", label.id)
 	const description = part(document, "span", "description")
 	const value = part(document, "div", "value")

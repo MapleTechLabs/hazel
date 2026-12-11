@@ -7,7 +7,8 @@
  */
 import { tabbables } from "../../focus/focusable.ts"
 import { definePrimitive, part, type Plain, type Primitive } from "../define.ts"
-import { controlledOverlay, fire, nextId, textOf } from "./overlay.ts"
+import { controlledOverlay, fire, textOf } from "./overlay.ts"
+import { uniqueId } from "../../unique-id.ts"
 
 export interface ModalParts {
 	readonly node: HTMLElement
@@ -37,7 +38,7 @@ const createModal = (document: Document, tag: string, node: HTMLElement, setup: 
 	panel.setAttribute("role", "dialog")
 	const header = part(document, "header", "header")
 	const title = part(document, "h2", "title")
-	title.id = nextId("title")
+	title.id = uniqueId("title")
 	header.append(title)
 	const content = part(document, "div", "content")
 	panel.append(header, content)
