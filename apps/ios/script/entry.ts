@@ -7,9 +7,8 @@
 import { shimmed } from "./globals"
 import { Renderer } from "@effect/ui"
 import { ClientData, HazelRpc, HazelRpcLayer } from "@hazel/client-data"
-import type { EmptyHold } from "@hazel/client-data/live-query"
 import { KeyValue } from "@hazel/client-data/platform"
-import { makeCurrentSession } from "@hazel/shared-screens/app/current-session"
+import { makeCurrentSession, settled } from "@hazel/shared-screens/app/current-session"
 import { prefetchChannels } from "@hazel/shared-screens/phone/prefetch"
 import { PhoneShell, ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import type { CurrentUser } from "@hazel/domain"
@@ -152,9 +151,16 @@ const root = (signOut: Effect.Effect<void>) =>
 		const host = yield* makePhoneHost(session, signOut)
 		// Each organization the session settles in is where the next cold start opens; its likely-next
 		// channels keep syncing in the background, so opening one finds its messages in.
+		// The organization the record names: a later confirmation must not put back the one it
+		// started with over a switch made meanwhile.
+		const lastOrganization = yield* Ref.make(
+			Option.isSome(remembered) ? remembered.value.organizationId : null,
+		)
 		yield* Effect.forkScoped(
 			Stream.runForEach(session.organizations, (organizationId) =>
-				rememberUnlessSigningOut(user, organizationId),
+				Ref.set(lastOrganization, organizationId).pipe(
+					Effect.andThen(rememberUnlessSigningOut(user, organizationId)),
+				),
 			),
 		)
 		yield* Effect.forkScoped(
@@ -165,23 +171,13 @@ const root = (signOut: Effect.Effect<void>) =>
 		)
 		yield* Effect.forkScoped(syncWidget)
 		if (Option.isSome(remembered))
-			yield* Effect.forkScoped(confirmUser(remembered.value, user, session.setUser, signOut))
+			yield* Effect.forkScoped(
+				confirmUser(remembered.value, user, lastOrganization, session.setUser, signOut),
+			)
 		yield* mountShell(host)
 		mark("mounted")
 		console.log(`[hazel] root mounted for ${me.id}`)
 		return yield* Effect.never
-	})
-
-/** Resolves once `hold` has settled (the organizations' sources answered). */
-const settled = (hold: EmptyHold): Effect.Effect<void> =>
-	Effect.callback<void>((resume) => {
-		if (hold.isSettled()) return resume(Effect.void)
-		const unsubscribe = hold.subscribe(() => {
-			if (!hold.isSettled()) return
-			unsubscribe()
-			resume(Effect.void)
-		})
-		return Effect.sync(unsubscribe)
 	})
 
 /**
@@ -217,6 +213,7 @@ const isMemberOf = (userId: UserId, organizationId: OrganizationId) =>
 const confirmUser = (
 	start: LastSession,
 	user: Ref.Ref<CurrentUser.Schema>,
+	lastOrganization: Ref.Ref<OrganizationId | null>,
 	setUser: (me: CurrentUser.Schema) => Effect.Effect<void>,
 	signOut: Effect.Effect<void>,
 ) =>
@@ -232,7 +229,7 @@ const confirmUser = (
 		}
 		if (!(yield* registerUnlessSigningOut(me.id))) return
 		yield* Ref.set(user, me)
-		yield* rememberUnlessSigningOut(user, start.organizationId)
+		yield* rememberUnlessSigningOut(user, (yield* Ref.get(lastOrganization)) ?? start.organizationId)
 		yield* setUser(me)
 	})
 

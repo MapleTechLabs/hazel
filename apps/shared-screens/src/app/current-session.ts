@@ -7,11 +7,22 @@
  * has none while they are in none: the gate (`./gate`) then onboards them.
  */
 import { Component } from "@effect/ui"
-import { ClientData, HazelRpc } from "@hazel/client-data"
+import { ClientData, type EmptyHold, HazelRpc } from "@hazel/client-data"
 import type { CurrentUser } from "@hazel/domain"
 import type { OrganizationId } from "@hazel/schema"
 import { and, eq } from "@tanstack/db"
-import { Context, Duration, Effect, Layer, Match, Option, Ref, Stream, SubscriptionRef } from "effect"
+import {
+	Context,
+	Deferred,
+	Duration,
+	Effect,
+	Layer,
+	Match,
+	Option,
+	Ref,
+	Stream,
+	SubscriptionRef,
+} from "effect"
 import { SwitchOrganization } from "../shell/Chrome"
 import { Navigator } from "./navigator"
 import { AppRoute, hrefOf } from "./route"
@@ -76,6 +87,34 @@ export const awaitMembership = <A>(
 		Stream.runHead,
 		Effect.timeoutOption(within),
 		Effect.map(Option.flatten),
+	)
+
+/** Succeeds once `hold` settles (at once when it has). */
+export const settled = (hold: EmptyHold): Effect.Effect<void> =>
+	Effect.acquireUseRelease(
+		Effect.map(Deferred.make<void>(), (done) => ({
+			done,
+			// Subscribed before the first look, so a settle between the two is not missed.
+			unsubscribe: hold.subscribe(() => {
+				if (hold.isSettled()) Deferred.doneUnsafe(done, Effect.void)
+			}),
+		})),
+		({ done }) => (hold.isSettled() ? Effect.void : Deferred.await(done)),
+		({ unsubscribe }) => Effect.sync(unsubscribe),
+	)
+
+/**
+ * A session that names no organization: the user's first membership, read only once `whenSettled`
+ * (a partial answer could name a newer one whose row synced first), then pinned with `pin` so it
+ * stays that one; a membership lost later is then a session with none, not the next one.
+ */
+export const firstMembership = <A extends { readonly organization: { readonly id: OrganizationId } }>(
+	whenSettled: Effect.Effect<void>,
+	memberships: Stream.Stream<A | undefined>,
+	pin: (id: OrganizationId) => Effect.Effect<void>,
+): Stream.Stream<A | undefined> =>
+	Stream.unwrap(Effect.as(whenSettled, memberships)).pipe(
+		Stream.tap((row) => (row === undefined ? Effect.void : pin(row.organization.id))),
 	)
 
 /** What picking a workspace from the list does. */
@@ -154,7 +193,15 @@ export const makeCurrentSession = (me: CurrentUser.Schema, organizationId: Organ
 		// shell then offers the user's organizations, never a dead one.
 		const changes = Stream.zipLatest(
 			SubscriptionRef.changes(user),
-			SubscriptionRef.changes(organization).pipe(Stream.switchMap(membershipIn)),
+			SubscriptionRef.changes(organization).pipe(
+				Stream.switchMap((orgId) =>
+					orgId === null
+						? firstMembership(settled(data.orgSourcesSettled), membershipIn(null), (id) =>
+								SubscriptionRef.set(organization, id),
+							)
+						: membershipIn(orgId),
+				),
+			),
 		).pipe(
 			Stream.tap(([, row]) => Ref.set(current, row?.organization.id ?? null)),
 			Stream.map(([sessionUser, row]) => sessionOf(sessionUser, row)),

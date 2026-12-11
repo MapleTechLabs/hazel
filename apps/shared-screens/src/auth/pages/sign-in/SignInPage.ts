@@ -152,18 +152,19 @@ export class StartPasskeySignIn extends Command.Service<StartPasskeySignIn>()(
 /** Desktop: the browser at `/auth/desktop`, its link back, then a load into the app. Cancel interrupts it. */
 export class StartBrowserSignIn extends Command.Service<StartBrowserSignIn>()(
 	"hazel/auth/StartBrowserSignIn",
-	{ args: {}, success: SignInMessage },
+	{ args: { returnTo: Schema.NullOr(Schema.String) }, success: SignInMessage },
 ) {
 	static readonly layer = this.toLayer(
 		Effect.map(
 			Effect.service(AuthFlows),
-			(flows) => () =>
-				flows.signInWithBrowser.pipe(
-					Effect.match({
-						onSuccess: () => SignInMessage.LeftForSignIn(),
-						onFailure: (e) => failed(e.reason),
-					}),
-				),
+			(flows) =>
+				({ returnTo }) =>
+					flows.signInWithBrowser(returnTo).pipe(
+						Effect.match({
+							onSuccess: () => SignInMessage.LeftForSignIn(),
+							onFailure: (e) => failed(e.reason),
+						}),
+					),
 		),
 	)
 }
@@ -502,7 +503,7 @@ export const SignInPageNoDeps = SignInDef.make({
 			pendingAttempt($.model) !== null
 				? $.model
 				: $.evolve({ submission: () => Submission.Pending({ attempt: "browser" }) }).run(
-						StartBrowserSignIn.make({}),
+						StartBrowserSignIn.make({ returnTo: $.props.redirectUrl }),
 					),
 		// Stops the wait, then retires the attempt so the next sign-in starts fresh.
 		PressedCancelBrowserSignIn: ($) =>

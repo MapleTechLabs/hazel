@@ -199,9 +199,8 @@ export const makePhoneHost = (session: PhoneSession, signOut: Effect.Effect<void
 					// The workspace list's create form (a user whose last workspace is gone).
 					CreateOrganization.layer,
 					// The sign-in page's browser sheet; signed in, the script starts over on the session.
-					authFlowsJsc(
-						appShell().server,
-						Effect.sync(() => appShell().restart()),
+					authFlowsJsc(appShell().server, (returnTo) =>
+						Effect.sync(() => appShell().restart(returnTo ?? undefined)),
 					),
 					Drafts.layer,
 					// Attach: Photos or Files, uploaded from disk with progress.
