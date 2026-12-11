@@ -1,4 +1,3 @@
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `Session` on iOS, as the hybrid app signs in (`apps/ios/web/host.ts`, `HostBridge.swift`):
  * the session credential lives in the keychain's one vault record (`@hazel/auth/desktop`'s JSON,
@@ -74,7 +73,7 @@ export const makeNativeSession = (options: NativeSessionOptions) => {
 	let pending: Promise<SyncTokenResult> | null = null
 	let lastRejectedAt = Number.NEGATIVE_INFINITY
 
-	/** The keychain's live session credential; G3's configured token on a host with no vault. */
+	/** The keychain's live session credential; the configured token on a host with no vault. */
 	const credential = (): string | null => {
 		const stored = bridge.session?.read() ?? null
 		if (stored !== null) {

@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The Customers empty states (today's `web/src/customers/ui/empty-states.ts`) on the
- * hazel `emptyState`: no results, framed in a card unless `framed: false`.
+ * The Customers empty states on the hazel `emptyState`: no results, framed in a card unless `framed:
+ * false`.
  */
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 

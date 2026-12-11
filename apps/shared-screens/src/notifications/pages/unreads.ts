@@ -1,6 +1,6 @@
 /**
- * The inbox's Unreads tab (`web/src/page/notifications/inbox`, now deleted): the user's
- * channels with someone else's message after their read position, with the sidebar's mute rules.
+ * The inbox's Unreads tab: the user's channels with someone else's message after their read position,
+ * with the sidebar's mute rules.
  */
 import { ChannelId, type OrganizationId, type UserId } from "@hazel/schema"
 import { and, eq, isNull } from "@tanstack/db"

@@ -1,5 +1,5 @@
 /**
- * `hz:toast` on the web (lane A3): a notice at the bottom edge, in the top layer so it shows over
+ * `hz:toast` on the web: a notice at the bottom edge, in the top layer so it shows over
  * the app's overlays too. Open toasts stack upwards, newest at the bottom. It takes no focus and no
  * Escape (it is not a layer); its close button and the view's timer close it (`dismiss`). A danger or
  * warning tone is an `alert`, the rest a polite `status`. `loading` leads with today's spinner (and

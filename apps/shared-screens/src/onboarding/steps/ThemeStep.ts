@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The theme step: the brand colour swatches and the display modes, the
  * same pickers as my settings' Appearance (`my-settings/ThemePreview.ts`). The theme is the app's

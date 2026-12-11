@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The `ThemePreview` extension on the web (lane PS6): today's appearance cards (`cards.ts`): preset
- * mockups, radius samples and remix cards, each in its own theme's colour and radius. Presets and
- * radius are native radios in one named group (arrows move and pick); a remix card is a button.
+ * The `ThemePreview` extension on the web, the appearance cards: preset mockups, radius samples and remix
+ * cards, each in its own theme's colour and radius. Presets and radius are native radios in one named group
+ * (arrows move and pick); a remix card is a button.
  *
  * A card paints the `primary` fill its colour is applied as (`brandPrimaryCss`), not the hex it stores.
  */

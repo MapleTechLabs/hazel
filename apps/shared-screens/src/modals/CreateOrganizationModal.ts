@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Create a server: a name and a URL slug, then the new server opens where the host enters one
  * (`SwitchOrganization`).

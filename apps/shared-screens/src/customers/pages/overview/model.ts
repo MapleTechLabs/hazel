@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** The overview's props, Model, messages and queries (today's `overview/model.ts` and `message.ts`). */
 import { UiSchema } from "@effect/ui"
 import * as Customers from "@hazel/domain/customers"

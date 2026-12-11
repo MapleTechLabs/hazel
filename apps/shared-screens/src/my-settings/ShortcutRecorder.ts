@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `ShortcutRecorder` (today's `keybinds/subscription.ts` and its key button): a web-only extension
  * that shows an action's key and, while `recording`, takes every key press before the app's own

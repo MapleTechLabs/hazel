@@ -55,7 +55,7 @@ const fixtureStub = (key: TagKey) =>
 		"\t",
 	)}\n`
 
-/** Tags added after C3 whose recipe file starts as an empty stub. */
+/** Tags added after the style contract whose recipe file starts as an empty stub. */
 const recipeStubs: ReadonlyArray<TagKey> = [
 	"progress",
 	"emptyState",

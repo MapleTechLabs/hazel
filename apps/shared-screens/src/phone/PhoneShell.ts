@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The phone app (`docs/ios-native.md`): the system tab bar over one navigation stack per tab
  * (`app/screens`' `TABS`). A route opens as a push on the current tab, except a tab's own root,

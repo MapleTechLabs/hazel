@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** The customers sidebar as Stories: the views it shows, their reorder and hide, and the save's toast. */
 import { Component } from "@effect/ui"
 import { Story } from "@effect/ui/testing"

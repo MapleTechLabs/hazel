@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * "Pick date..." from the snooze menu: the day the signal comes back, at 9:00 local, or sooner if it gets
  * worse. Optimistic, like the menu's own snoozes.

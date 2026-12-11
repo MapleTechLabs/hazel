@@ -1,15 +1,14 @@
 /**
- * `hz:composer`: a ProseMirror editor over markdown text (W12b, `composer/editor.ts`) with the G5
- * revision pair, a send button, and the `above` and `actions` slots placed by grid (`styles.ts`). Enter
- * sends, Shift+Enter is a new line; markdown stays in the text, highlighted, and `@[userId:...]` and
+ * `hz:composer`: a ProseMirror editor over markdown text (`composer/editor.ts`) with the revision pair,
+ * a send button, and the `above` and `actions` slots placed by grid (`styles.ts`). Enter sends,
+ * Shift+Enter is a new line; markdown stays in the text, highlighted, and `@[userId:...]` and
  * `![custom-emoji:...](...)` draw as atoms. `@ # / :` typed at a word start opens a trigger (`trigger
  * {kind, query}`); while its suggestions show, arrows, Enter, Tab and Escape raise `key`. Dropped or
- * pasted files raise `files`. W12a: the `suggestions` listbox (`pressSuggestion`), the `context` bar
- * (`cancelContext`), and Up in an empty composer (`editLast`). G3: the panel's empty line
- * (`emptyText`), command argument chips, `hoverSuggestion`, `mentions` names, `escape` and `leave`
- * (Shift+Tab), and the host's `select` and `dispose` reaching the editor.
+ * pasted files raise `files`. Also the `suggestions` listbox (`pressSuggestion`), the `context` bar
+ * (`cancelContext`), and Up in an empty composer (`editLast`); the panel's empty line (`emptyText`),
+ * command argument chips, `hoverSuggestion`, `mentions` names, `escape` and `leave` (Shift+Tab), and the
+ * host's `select` and `dispose` reaching the editor.
  */
-// Owned by lane A2.
 import { ditherInitial } from "../../dither-seed.ts"
 import type { ComposerContext, Face, MentionName, Suggestion } from "../../../vocabulary/content.ts"
 import { glyph, svg } from "../../icons.ts"
@@ -26,7 +25,7 @@ import { fire, handles, uniqueId } from "./field.ts"
 import { ensureStyles } from "./styles.ts"
 
 let dropped: ReadonlyArray<File> = []
-/** The files of the last `files` event, for the web's `Files.dropped` (lane F); taking clears them. */
+/** The files of the last `files` event, for the web's `Files.dropped`; taking clears them. */
 export const takeDropped = (): ReadonlyArray<File> => {
 	const files = dropped
 	dropped = []

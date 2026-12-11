@@ -1,5 +1,5 @@
 /**
- * Loaded first by `live-entry.ts`: the runtime baseline gaps (`./jsc-globals.ts`) and the web API
+ * Loaded first by `entry.ts`: the runtime baseline gaps (`./jsc-globals.ts`) and the web API
  * shims Effect's HTTP client constructs (`URL`, `AbortController`), before any other module runs.
  */
 import "./jsc-globals"

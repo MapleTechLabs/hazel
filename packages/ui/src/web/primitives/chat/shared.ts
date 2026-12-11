@@ -1,5 +1,5 @@
 /**
- * What the chat leaves share (lane A5): events, rich text runs, reaction pills, attachments and link
+ * What the chat leaves share: events, rich text runs, reaction pills, attachments and link
  * cards. Every part is a `data-hz-part` node so the generated reset applies; the layout, motion and
  * hover reveals the recipes cannot say live in `styles.ts`, keyed on the same parts.
  */

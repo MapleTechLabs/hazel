@@ -79,6 +79,3 @@ export const ringingCallOf = (input: {
 	}
 	return ringing
 }
-
-/** When the ringing call stops ringing on its own, for the clock that ends it. */
-export const ringEndsAt = (call: RingingCall) => call.startedAtMs + DM_CALL_RING_MS

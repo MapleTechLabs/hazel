@@ -1,12 +1,10 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The time zone step's platform extensions (lane PA4), web only: `TimezoneGlobe` is today's globe
+ * The time zone step's platform extensions, web only: `TimezoneGlobe` is today's globe
  * (`globe-visual.tsx`: the sky for the local hour of the offset shown, the sun or moon riding it,
- * twinkling stars) over the UTC offset ribbon (`time-ribbon.tsx`); `TimezoneCities` is the grid of
- * city cards (`city-card.tsx`: country, name, local time and offset, the picked and detected marks).
- * Hovering an offset or a city moves the globe, as today's. Elsewhere the globe is decoration (it
- * draws nothing) and the cities are a plain choice.
+ * twinkling stars) over the UTC offset ribbon (`time-ribbon.tsx`); `TimezoneCities` is the grid of city
+ * cards (`city-card.tsx`: country, name, local time and offset, the picked and detected marks). Hovering
+ * an offset or a city moves the globe, as today's. Elsewhere the globe is decoration (it draws nothing)
+ * and the cities are a plain choice.
  */
 import { extension, type H } from "@hazel/ui/vocabulary/Hazel"
 import { Schema } from "effect"

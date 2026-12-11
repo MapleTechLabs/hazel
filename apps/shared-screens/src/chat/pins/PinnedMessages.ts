@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The channel header's pinned messages (today's `page/chat/pinned.ts`, `PinnedMessagesModal`): a pin
- * button that opens a popover of the channel's pins, newest pin first. A pin jumps to its message
- * (the channel page's) and its unpin button removes it.
+ * The channel header's pinned messages (`PinnedMessagesModal`): a pin button that opens a popover of the
+ * channel's pins, newest pin first. A pin jumps to its message (the channel page's) and its unpin button
+ * removes it.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"

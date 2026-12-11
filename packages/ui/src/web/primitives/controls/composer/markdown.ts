@@ -1,7 +1,7 @@
 /**
- * Markdown to and from the composer's document (W12b), ported from
- * `apps/web/src/editor/markdown.ts`: the same grammar and output. Mentions are
- * `@[userId:id]`, `@[group:id]` or `@[directive:id]`; custom emoji `![custom-emoji:name](url)`.
+ * Markdown to and from the composer's document, ported from `apps/web/src/editor/markdown.ts`: the same
+ * grammar and output. Mentions are `@[userId:id]`, `@[group:id]` or `@[directive:id]`; custom emoji
+ * `![custom-emoji:name](url)`.
  */
 import type { Node as ProseMirrorNode } from "prosemirror-model"
 import { isDirective, schema } from "./schema.ts"

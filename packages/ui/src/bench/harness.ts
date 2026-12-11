@@ -1,7 +1,5 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * Mounts the G7 list on the native host and collects its batches, the same way in node (vitest) and
+ * Mounts the bench list on the native host and collects its batches, the same way in node (vitest) and
  * in JavaScriptCore (`entry.ts`), so op counts and bytes agree across both.
  */
 import { Renderer } from "@effect/ui"

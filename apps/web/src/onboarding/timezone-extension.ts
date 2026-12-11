@@ -1,10 +1,9 @@
 /**
- * The time zone step's extensions on the web (lane PA4): `TimezoneGlobe`, today's globe
- * (`globe-visual.tsx`: the sky for the local hour of the offset shown, the sun or moon riding it, the
- * grid lines drawing in, stars twinkling at night) over the UTC offset ribbon (`time-ribbon.tsx`);
- * and `TimezoneCities`, the city cards (`city-card.tsx`). Inline colours are motion's settled values
- * (it writes them as rounded rgb()). Both keep their DOM across updates, so the clock ticking or a
- * pick never replays the globe's drawing or loses the grid's scroll.
+ * The time zone step's extensions on the web: `TimezoneGlobe`, the globe (the sky for the local hour of the
+ * offset shown, the sun or moon riding it, the grid lines drawing in, stars twinkling at night) over the UTC
+ * offset ribbon; and `TimezoneCities`, the city cards. Inline colours are motion's settled values (it writes
+ * them as rounded rgb()). Both keep their DOM across updates, so the clock ticking or a pick never replays
+ * the globe's drawing or loses the grid's scroll.
  */
 import {
 	type CityCard,

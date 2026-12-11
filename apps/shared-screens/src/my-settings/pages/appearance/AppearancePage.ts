@@ -1,10 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/my-settings` (Appearance; today's `page/my-settings/appearance`): theme presets, a
- * remix of random themes, the brand colour, gray palette and radius, and the display mode. The
- * theme is the app's (the `theme` prop); every pick goes to the app as `SetTheme`, which applies
- * it everywhere at once and stores it.
+ * `/$orgSlug/my-settings` (Appearance): theme presets, a remix of random themes, the brand colour, gray
+ * palette and radius, and the display mode. The theme is the app's (the `theme` prop); every pick goes to
+ * the app as `SetTheme`, which applies it everywhere at once and stores it.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Theme } from "@hazel/domain/models"

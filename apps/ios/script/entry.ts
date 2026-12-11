@@ -1,11 +1,9 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The native app's script (`Hazel/AppRuntime.swift`, `docs/ios-native.md`): the shared `hazel`
  * screens in JavaScriptCore, drawn by HazelUI. Signs in first when the keychain holds no session,
  * then mounts the root. Every route draws its shared page natively (`shared-screens/src/app/screens.ts`).
  */
-import { shimmed } from "../effect-ui/live-globals"
+import { shimmed } from "./globals"
 import { Renderer } from "@effect/ui"
 import { ClientData, HazelRpc, HazelRpcLayer } from "@hazel/client-data"
 import type { EmptyHold } from "@hazel/client-data/live-query"

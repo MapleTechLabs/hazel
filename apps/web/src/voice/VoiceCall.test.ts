@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import type { Command as UiCommand } from "@effect/ui"
 import type { VoiceCredentials } from "@hazel/domain/rpc"
 import { ShowToast } from "@hazel/shared-screens/app/requests"

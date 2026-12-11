@@ -1,5 +1,5 @@
 /**
- * What `hz:emojiPicker` offers on the web (lane A3): a small built-in set for a picker given no
+ * What `hz:emojiPicker` offers on the web: a small built-in set for a picker given no
  * `categories`, and today's search over names and tags.
  */
 import type { EmojiCategory, PickerEmoji } from "../../../vocabulary/content.ts"

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The section layouts in the frame (`settings/layout.tsx` and friends): a native sidebar beside the
  * nav rail (the channel list, customers, settings, activity), a sheet on a phone, and the content
@@ -341,7 +339,7 @@ export const sectionContent = (h: H, model: AppModel, layout: SectionLayout, pag
 			h,
 			layout,
 			"pt-6",
-			// The inbox (PA5) sits in the content column too.
+			// The inbox sits in the content column too.
 			hasContentColumn(route) || layout === "activity"
 				? h.div.class("flex flex-col gap-6 px-4 lg:px-8").children(page)
 				: page,

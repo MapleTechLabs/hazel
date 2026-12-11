@@ -1,6 +1,6 @@
 /**
  * The files of the last `files` event a control raised (the composer's drop or paste, a drop zone's
- * drop or pick), held for the web's `Files.dropped` (lane F). No `primitive` export, so the registry
+ * drop or pick), held for the web's `Files.dropped`. No `primitive` export, so the registry
  * glob skips this file.
  */
 let held: ReadonlyArray<File> = []

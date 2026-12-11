@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The page frame, drawn as today (`git show cd159551c:apps/web/src/shell/app-shell.ts`,
  * `shell/mobile.ts`, `ui/sidebar.ts`): the nav rail and the sidebar dock beside the main column on a

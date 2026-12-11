@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What the Files and All media pages ask of the platform: save, copy or open a file, and the
  * viewport's breakpoint for the media strip. The host provides `FilesHost` (the web's is

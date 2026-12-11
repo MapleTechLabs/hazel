@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** The organization's pages with their wiring, for every host: the member directory and a profile. */
 import { Component } from "@effect/ui"
 import { Layer } from "effect"

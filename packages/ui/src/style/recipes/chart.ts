@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { ChartKind, ChartSize } from "../schema.ts"
 
 /**
- * `hz:chart` (phase 4): today's SVG charts (`customers/charts`): plot, axes, legend, crosshair and
+ * `hz:chart`: today's SVG charts (`customers/charts`): plot, axes, legend, crosshair and
  * tooltip. The legend is `chartLegend` (`gap-x-4 gap-y-1 text-sm text-muted-fg`, `gap-1.5` per
  * entry); ticks are `text-xs tabular-nums text-muted-fg`; the tooltip is `chartTooltip` (`rounded-lg
  * border-fg/10 bg-overlay px-3 py-2.5 text-sm shadow-md`). Positions, heights and tone colours are the

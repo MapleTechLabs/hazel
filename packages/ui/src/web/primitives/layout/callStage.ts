@@ -1,6 +1,6 @@
-// Owned by lane A1 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:callStage`: a call's full view. Its
-// four slots are its rows: the `header`, the `tiles` (all the room the bars leave), the `strip` and
-// the `controls`. What a recipe cannot say is here: the rows, and how big the tiles are.
+// `hz:callStage`: a call's full view. Its four slots are its rows: the `header`, the `tiles` (all the room
+// the bars leave), the `strip` and the `controls`. What a recipe cannot say is here: the rows, and how big
+// the tiles are.
 //
 // `gallery` sizes every tile alike, as large as the room holds them all (`fitTiles`), and centres
 // them, a short last row included; with more people than fit at a readable size the tiles keep that

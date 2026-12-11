@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { TableFrame, TableRowActions } from "../schema.ts"
 
 /**
- * `hz:table` (phase 4): today's data table (`ui/data-table.ts`): column heads `h-9` in muted 12px
+ * `hz:table`: today's data table (`ui/data-table.ts`): column heads `h-9` in muted 12px
  * medium over a hairline, a sort control with its chevron well, the select column (`w-10 pl-4`) and
  * pulsing skeleton bars. Column widths, alignment, sticky heads, hairlines between rows and the
  * compact columns are the web renderer's (`list/table-shared.ts`).

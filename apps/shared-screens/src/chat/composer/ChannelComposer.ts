@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The channel composer (today's `web/src/composer/`): the hazel `composer` with its draft
  * kept per channel, reply and edit context, Up to edit the last message, `@ / :` suggestions, a `/`

@@ -1,5 +1,5 @@
 /**
- * Where `popover.anchorTo({key, run})` points on the web (lane A3): the element keyed `key` (the host
+ * Where `popover.anchorTo({key, run})` points on the web: the element keyed `key` (the host
  * marks every keyed element `data-hz-key`, `row-key`), at its run `run` (leaves mark each run's
  * element `data-hz-run=<index>`), else the keyed element itself.
  */

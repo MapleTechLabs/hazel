@@ -1,9 +1,8 @@
-// Owned by lane A4. `item.rowActions` on the web (`p5-row-actions`): what a row lets the user do,
-// declared once, reached by the gesture each input has. With a pointer the `primary` actions are
-// ghost icon buttons in the row's hover actions; every action is in a menu on right click,
-// Shift+F10 or the ContextMenu key. On touch the primary buttons with no `edge` always show (the
-// swipe reaches the others), a long press opens the same menu, and a horizontal swipe uncovers an
-// `edge`'s actions (a full swipe runs its first).
+// `item.rowActions` on the web (`p5-row-actions`): what a row lets the user do, declared once, reached by the
+// gesture each input has. With a pointer the `primary` actions are ghost icon buttons in the row's hover
+// actions; every action is in a menu on right click, Shift+F10 or the ContextMenu key. On touch the primary
+// buttons with no `edge` always show (the swipe reaches the others), a long press opens the same menu, and a
+// horizontal swipe uncovers an `edge`'s actions (a full swipe runs its first).
 // No `primitive` export, so the registry glob skips this file.
 import type { RowAction } from "../../../vocabulary/content.ts"
 import type { Rect } from "../../../vocabulary/Hazel.ts"

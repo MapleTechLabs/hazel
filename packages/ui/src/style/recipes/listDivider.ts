@@ -23,7 +23,7 @@ export const listDivider = defineRecipe<
 		kind: {
 			default: "date",
 			values: {
-				// Today's date pill (`chat/message/row.ts` `dateDividerView`, `font-mono text-xs`).
+				// Today's date pill (`font-mono text-xs`).
 				date: {
 					parts: {
 						label: {

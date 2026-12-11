@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The customer page's Notes tab (today's `page/customers/detail/notes-tab.ts`): a markdown composer,
- * then the pinned notes and the rest, newest first; the author edits and deletes their own, anyone
- * pins. A failed save puts its text back where it was typed, if nothing was typed there since.
+ * The customer page's Notes tab: a markdown composer, then the pinned notes and the rest, newest first;
+ * the author edits and deletes their own, anyone pins. A failed save puts its text back where it was
+ * typed, if nothing was typed there since.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The body of a settings card that lists fetched records (pending invitations, connect invites):
  * a spinner while the first load runs, the reason when it fails, and once loaded the rows, with a

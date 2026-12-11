@@ -2,9 +2,9 @@ import { type ActionSpec, defineKeymap } from "./keymap"
 
 /**
  * Every keyboard shortcut in the app. The org layout (`overlay/hotkeys.ts`) and the channel page
- * (`page/chat/channel/hotkeys.ts`) bind the rebindable ones from the user's keys; the composer's and
- * the focused message's keys are fixed (the editor and the message list handle them) and are listed
- * here so the shortcut dialog shows them and a rebinding can warn when it shadows one.
+ * (`root/channel-page-host.ts`) bind the rebindable ones from the user's keys; the composer's and the
+ * focused message's keys are fixed (the editor and the message list handle them) and are listed here so
+ * the shortcut dialog shows them and a rebinding can warn when it shadows one.
  */
 export const KEYMAP_CATEGORIES = ["Navigation", "Actions", "Channel", "Composer", "Message", "Help"] as const
 export type KeymapCategory = (typeof KEYMAP_CATEGORIES)[number]

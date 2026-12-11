@@ -1,7 +1,7 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `hz:codeBlock` (phase 4): a snippet outside a message, as a message's code block
+ * `hz:codeBlock`: a snippet outside a message, as a message's code block
  * (`markdown-view.ts`: `rounded-lg bg-muted font-mono text-sm`). A header names it (`text-xs
  * text-muted-fg`) and holds the kit's labelled copy button (`copyButton` `showLabel`, `size sm`);
  * the code scrolls sideways unless `wrap`. Highlighting is Prism's (the renderer marks the runs).

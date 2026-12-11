@@ -1,7 +1,7 @@
 /**
- * What the text controls share (lane A2): a real `input` or `textarea` that owns its text while editing,
- * Model `value`s through the G5 revision rule (`native/revisions.ts`), and the parts a labelled field
- * draws. No `primitive` export, so the registry glob skips this file.
+ * What the text controls share: a real `input` or `textarea` that owns its text while editing, Model
+ * `value`s through the revision rule (`native/revisions.ts`), and the parts a labelled field draws. No
+ * `primitive` export, so the registry glob skips this file.
  */
 import { tabbables } from "../../focus/focusable.ts"
 import { onShow } from "../../motion.ts"

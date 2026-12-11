@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { StatDeltaTone, StatTrend } from "../schema.ts"
 
 /**
- * `hz:statTile` (phase 4): the KPI tile (`customers/ui/kpi-tile.ts`) on today's card (`rounded-xl
+ * `hz:statTile`: the KPI tile (`customers/ui/kpi-tile.ts`) on today's card (`rounded-xl
  * border bg-bg shadow-xs p-4`, `max-md:p-3`, `gap-1.5`): the label (`text-xs/5 font-medium`), the
  * value (`text-2xl/8 font-semibold`), the delta pill (`deltaPill`, green or red by `deltaTone`), the
  * comparison and the definition card. Layout, the link, the reveal and skeleton shapes are the renderer's.

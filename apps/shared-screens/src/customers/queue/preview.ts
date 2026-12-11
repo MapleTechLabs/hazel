@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The side panel for the selected signal (today's `web/src/page/customers/attention/preview.ts`,
- * Wonder: Queue Selected With Preview): the account, the row's actions, its numbers, the signal and
- * its evidence, the account's other open signals, then contacts to reach and recent activity.
+ * The side panel for the selected signal (Wonder: Queue Selected With Preview): the account, the row's
+ * actions, its numbers, the signal and its evidence, the account's other open signals, then contacts to
+ * reach and recent activity.
  */
 import { Query } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

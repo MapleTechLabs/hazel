@@ -1,5 +1,5 @@
-// Owned by lane A4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:section`: a titled group of rows with
-// one header action. Collapsible, its title is a disclosure; reorderable, its rows drag (`move`).
+// `hz:section`: a titled group of rows with one header action. Collapsible, its title is a disclosure;
+// reorderable, its rows drag (`move`).
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
 import { attachReorder, reorderCss } from "../list/reorder.ts"

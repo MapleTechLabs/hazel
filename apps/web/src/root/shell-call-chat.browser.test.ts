@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The call's chat in the real shell (`test/real-shell.ts`): #general's call has its card and its
  * card's thread, made while every thread was called "Thread". Chat opens it beside the call, which

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The channel sidebar with its wiring, for every host: rows open through `Navigator`, writes run on
  * the app's data, its menus run the app's own Commands. A host provides only `SidebarHost`.

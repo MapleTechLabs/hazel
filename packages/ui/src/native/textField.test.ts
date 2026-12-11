@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * G5: the native side simulated with `revisions.ts` (what `HzTextField.swift` mirrors). Keystrokes and
  * echoes cross two in-order channels with random delays, so echoes arrive late and out of step.

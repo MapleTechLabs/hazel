@@ -2,7 +2,7 @@
 import { registerWebExtension } from "../web/extensions.ts"
 import { ActivityChart } from "./extensions.ts"
 
-/** Token colours for G1; the generated `tokens.css` replaces this. */
+/** Token colours for the demo; the generated `tokens.css` replaces this. */
 const tokenColor = new Map(
 	Object.entries({
 		"brand.500": "#6938ef",

@@ -1,11 +1,8 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/custom-emojis` (the deleted `web/src/page/settings/custom-emojis`): the
- * workspace's custom emojis. Owners and admins upload one (drop or pick an image, name it in the
- * New emoji sheet, save) and delete them; a name a deleted emoji held offers to restore it with the
- * new image. A wide screen lists them in the settings card's table; a phone in a searchable grid of
- * tiles, the add tile first, each opening a sheet with its details and Delete.
+ * `/:org/settings/custom-emojis`: the workspace's custom emojis. Owners and admins upload one (drop or
+ * pick an image, name it in the New emoji sheet, save) and delete them; a name a deleted emoji held
+ * offers to restore it with the new image. A wide screen lists them in the settings card's table; a phone
+ * in a searchable grid of tiles, the add tile first, each opening a sheet with its details and Delete.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { CustomEmojiId, OrganizationId, UserId } from "@hazel/schema"

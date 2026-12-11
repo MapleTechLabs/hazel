@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Create channel: a name of three characters or more, public or private, optionally with every member; then
  * it opens.

@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/invite/$token`, the link in an invitation email (`web/src/page/invite`, now deleted):
- * the workspace it joins, then sign in, accept with the invited account, or why it can't be used.
+ * `/invite/$token`, the link in an invitation email: the workspace it joins, then sign in, accept with
+ * the invited account, or why it can't be used.
  */
 import { Command, Component, Query, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

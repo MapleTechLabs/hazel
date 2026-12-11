@@ -9,6 +9,9 @@
 				"name": "@effect/language-service",
 				// The unstable Effect 4 modules the app is built on, by choice. Any other unstable API is
 				// still a warning: add it here deliberately.
+				// Effect UI is a public preview: every API in it is experimental by design, and the app is
+				// built on it.
+				"allowedExperimentalApis": ["@effect/ui"],
 				"allowedUnstableApis": [
 					"effect/ByteSize",
 					"effect/ErrorReporter",

@@ -1,8 +1,8 @@
 /**
- * Conformance fixtures (phase 1.5, lane E): one JSON file per case family at
- * `fixtures/<tag>/<name>.json`, a tree of `hazel` nodes with wire props. The web renders them in the
- * browser runner (`scripts/test-web.ts`), Swift in `HazelUITests/SnapshotTests`, and both galleries
- * list them. Every list here is an array, so order survives Swift's unordered JSON dictionaries.
+ * Conformance fixtures: one JSON file per case family at `fixtures/<tag>/<name>.json`, a tree of `hazel`
+ * nodes with wire props. The web renders them in the browser runner (`scripts/test-web.ts`), Swift in
+ * `HazelUITests/SnapshotTests`, and both galleries list them. Every list here is an array, so order
+ * survives Swift's unordered JSON dictionaries.
  */
 import { Schema } from "effect"
 

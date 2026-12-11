@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * What a channel shows someone who is not in it (today's `ChannelJoinBanner`, `page/chat/banners.ts`):
- * the channel, a line that this is a preview, and "Join #name". Joining is optimistic: the
- * membership arrives at once and the channel page gives way to the list and the composer.
+ * What a channel shows someone who is not in it (`ChannelJoinBanner`): the channel, a line that this is a
+ * preview, and "Join #name". Joining is optimistic: the membership arrives at once and the channel page
+ * gives way to the list and the composer.
  */
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"

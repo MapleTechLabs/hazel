@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 import type { ChoiceStyle } from "../schema.ts"
 
 /**
- * `hz:choiceGroup` (phase 4): radio rows (`radio.styles.ts`), choice cards (`choice-box.styles.ts`), the
+ * `hz:choiceGroup`: radio rows (`radio.styles.ts`), choice cards (`choice-box.styles.ts`), the
  * segmented control (`segmented-control.ts`), toggle chips (`toggle-chip.ts`) and colour swatches
  * (`appearance/view.ts`). An option's own selected and hover looks are part states; its focus rings,
  * the cards' grid and joined column, the invalid edge and a selected segment's raised edge are the

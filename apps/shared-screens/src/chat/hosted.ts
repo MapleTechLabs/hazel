@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * A conversation with its wiring, for every host: reply and edit go to its own composer, copies to
  * the clipboard, threads and links through `Navigator`. A host provides `MessageListHost` (each

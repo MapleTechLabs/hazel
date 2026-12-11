@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Every page the app draws, by name, with the props the route registry (`./screens`) gives it. The
  * registry says which page a route draws on every host; each host only says how it loads one (the

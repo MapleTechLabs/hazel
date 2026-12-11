@@ -1,10 +1,10 @@
 /**
- * What the layout and content renderers own and a recipe cannot say (C3 `rendererFeatures`): the
- * standalone icon size, the seeded dither under an initial, the kit's squircle corners, absolute
- * marks and the pair layout, outer cut-out rings and the surface they cut from, per-tile states of
- * the people strip, the grid's tracks, slot order and hover in banners and code blocks, balanced
- * titles, the markdown marks a recipe has no word for (underline, the quote's bar), and the syntax
- * inks. Tokens only, except the dither's white initial, which is today's literal.
+ * What the layout and content renderers own and a recipe cannot say (`rendererFeatures`): the standalone
+ * icon size, the seeded dither under an initial, the kit's squircle corners, absolute marks and the pair
+ * layout, outer cut-out rings and the surface they cut from, per-tile states of the people strip, the
+ * grid's tracks, slot order and hover in banners and code blocks, balanced titles, the markdown marks a
+ * recipe has no word for (underline, the quote's bar), and the syntax inks. Tokens only, except the
+ * dither's white initial, which is today's literal.
  */
 const css = `
 /* A root primitive takes the page's ink, as the app's body gives every island. */

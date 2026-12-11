@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What a step of the onboarding flow is to the shell (`pages/onboarding/OnboardingPage.ts`): a view
  * drawn inside the step's frame, given the flow and two messages, Continue and Back. A step with state

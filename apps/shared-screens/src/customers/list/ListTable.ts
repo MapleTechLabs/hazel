@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The customers list's table as a child: `listTable` over its props, its presses as events. For a
  * parent that draws the table as its own child rather than in its view (today's list page's hole).

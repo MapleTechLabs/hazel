@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { getTauriProcess, getTauriUpdater } from "./tauri"
 import { Clock, Duration, Effect, Queue, Schema, Stream } from "effect"

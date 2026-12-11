@@ -1,4 +1,3 @@
-// Owned by lane A1 (`docs/hazel-ui.md`, "Phase 2: lanes"). The G1 renderer, moved here in C0.
 import { svg } from "../../icons.ts"
 import { definePrimitive, flag, option } from "../define.ts"
 import { ensureSheet } from "../list/runtime.ts"

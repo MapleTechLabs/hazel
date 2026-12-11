@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/team` (`web/src/page/settings/team`, now deleted): the workspace's
- * people with their presence and role; an owner or admin changes roles and invites more.
+ * `/:org/settings/team`: the workspace's people with their presence and role; an owner or admin changes
+ * roles and invites more.
  */
 import { UiSchema } from "@effect/ui"
 import { Subscription } from "@effect/ui"

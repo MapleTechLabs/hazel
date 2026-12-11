@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** A small `hazel` fixture for the wire goldens and DOM tests: select, reorder and remove keyed rows. */
 import { UiSchema } from "@effect/ui"
 import { Schema } from "effect"

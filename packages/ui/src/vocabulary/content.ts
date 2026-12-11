@@ -1,6 +1,6 @@
 /**
- * Structured props (contract C1): data a primitive measures and draws itself, crossing the wire as one
- * JSON value (G7 option C). Objects with readable keys; rich text stays compact tuples.
+ * Structured props: data a primitive measures and draws itself, crossing the wire as one JSON value.
+ * Objects with readable keys; rich text stays compact tuples.
  */
 import { Schema } from "effect"
 import {
@@ -74,9 +74,9 @@ export const Attachment = Schema.Struct({
 	height: Schema.optional(Schema.Finite),
 	/** Upload progress 0 to 1 while it uploads (the composer's previews). */
 	progress: Schema.optional(Schema.Finite),
-	/** The upload or the load failed: the tile shows it, and a press raises `retry` (phase 4). */
+	/** The upload or the load failed: the tile shows it, and a press raises `retry`. */
 	failed: Schema.optional(Schema.Boolean),
-	/** A video's length, formatted by the screen (`1:24`), for the media grid (phase 4). */
+	/** A video's length, formatted by the screen (`1:24`), for the media grid. */
 	duration: Schema.optional(Schema.String),
 	/** The file's type, drawn as its coloured icon on a file row (`p4-file-type-icons`). */
 	fileType: Schema.optional(AttachmentFileType),
@@ -147,8 +147,8 @@ export const CallSummary = Schema.Struct({
 export type CallSummary = typeof CallSummary.Type
 
 /**
- * One message row (G7 option C, extended for the real row), readable keys only. Grouping is the
- * message's own `grouped` flag, not row data. `HazelUI/Chat/RowData.swift` decodes the same keys.
+ * One message row, readable keys only. Grouping is the message's own `grouped` flag, not row data.
+ * `HazelUI/Chat/RowData.swift` decodes the same keys.
  */
 export const MessageRow = Schema.Struct({
 	/** Author name and initials; absent on a grouped row. */
@@ -296,9 +296,9 @@ export type RowAction = typeof RowAction.Type
 export const SelectOption = Schema.Struct({
 	value: Schema.String,
 	label: Schema.String,
-	/** A second line, and what a `searchable` select also matches (phase 4). */
+	/** A second line, and what a `searchable` select also matches. */
 	description: Schema.optional(Schema.String),
-	/** Options sharing a `group` are drawn under that heading, in first-seen order (phase 4). */
+	/** Options sharing a `group` are drawn under that heading, in first-seen order. */
 	group: Schema.optional(Schema.String),
 	disabled: Schema.optional(Schema.Boolean),
 })
@@ -307,7 +307,7 @@ export type SelectOption = typeof SelectOption.Type
 export const Tab = Schema.Struct({
 	id: Schema.String,
 	label: Schema.String,
-	/** Required by `tabBar` style `app` (a phone's tabs); `page` tabs are text (phase 4: optional). */
+	/** Required by `tabBar` style `app` (a phone's tabs); `page` tabs are text (optional). */
 	icon: Schema.optional(IconName),
 	/** A saved view's colour: tints `icon`, or is drawn as a dot before the label when there is none. */
 	tint: Schema.optional(TabTint),
@@ -318,7 +318,7 @@ export const Tab = Schema.Struct({
 export type Tab = typeof Tab.Type
 
 // ---------------------------------------------------------------------------
-// phase 4: data the web pages draw (`docs/hazel-ui-phase4.md`, "Pattern gaps")
+// Data the web pages draw (`docs/hazel-ui-phase4.md`, "Pattern gaps")
 // ---------------------------------------------------------------------------
 
 /** A table column's share of the row; `fill` takes the rest and truncates (one per table). */

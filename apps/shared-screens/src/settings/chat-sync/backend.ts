@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What the chat sync pages ask of their host, every failure already in the page's words.
  * `backend-live.ts` builds it from `HazelRpc` (connections, links, inboxes) and the HTTP API client

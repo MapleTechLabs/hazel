@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The form the create and edit bot modals share: name, description, permissions and the marketplace switch,
  * with the API's name rule.

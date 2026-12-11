@@ -1,4 +1,3 @@
-// Owned by lane A1 (`docs/hazel-ui.md`, "Phase 2: lanes").
 import { ensureSheet } from "../list/runtime.ts"
 import { mark } from "../../motion.ts"
 import { definePrimitive, flag, option } from "../define.ts"

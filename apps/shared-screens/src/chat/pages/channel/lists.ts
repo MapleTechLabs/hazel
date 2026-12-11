@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The channel page's message lists (the channel's and the open thread's): each over the shared
  * requests of `../../hosted` for its own channel, in the page's organization (`ChannelPageOrg`,

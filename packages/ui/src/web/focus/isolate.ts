@@ -1,6 +1,6 @@
 /**
- * A modal overlay's hold on the page behind it (lane A3, today's `isolateOverlay`): scroll locks and the
- * rest turns `inert` and `aria-hidden`, both reference counted so nested overlays share them.
+ * A modal overlay's hold on the page behind it (today's `isolateOverlay`): scroll locks and the rest
+ * turns `inert` and `aria-hidden`, both reference counted so nested overlays share them.
  */
 
 interface ScrollLock {

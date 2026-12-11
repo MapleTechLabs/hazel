@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** Locators the auth pages' scene tests share: a vocabulary element by a prop, or a text by its words. */
 import { Locator } from "@effect/ui/testing"
 

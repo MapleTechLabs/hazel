@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * A new bot token, shown once: the warning, the masked token with its reveal and copy buttons, and where to
  * use it. Create and regenerate share it.

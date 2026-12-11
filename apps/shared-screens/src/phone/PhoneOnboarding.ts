@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The phone before its account has a workspace (so before `PhoneShell`). A new account gets the
  * shared onboarding, with the app's theme as it changes (the theme step applies each pick) and the

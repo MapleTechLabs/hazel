@@ -1,10 +1,8 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * A linked channel's customer at a glance (`docs/customers/channels.md`, "In the channel"; today's
- * `page/chat/customer-card.ts`): the header chip and the card it opens, with the stage, revenue,
- * owner, seats, last active day, open signals and the ways out. Hovering the chip shows the card, a
- * press pins it until Escape or a press outside; at the compact size class it is a sheet a press opens.
+ * A linked channel's customer at a glance (`docs/customers/channels.md`, "In the channel"): the header
+ * chip and the card it opens, with the stage, revenue, owner, seats, last active day, open signals and
+ * the ways out. Hovering the chip shows the card, a press pins it until Escape or a press outside; at the
+ * compact size class it is a sheet a press opens.
  */
 import { UiSchema } from "@effect/ui"
 import { ChannelCustomer } from "@hazel/domain/models"

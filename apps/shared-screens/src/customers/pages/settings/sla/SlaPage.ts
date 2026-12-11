@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/customers/settings/sla` (`web/src/page/customers/settings/sla`, now deleted):
- * the org's business hours, the support SLA policies (first match wins) with their editor in place
- * of the list, and support triage (`docs/customers/sla.md`).
+ * `/$orgSlug/customers/settings/sla`: the org's business hours, the support SLA policies (first match
+ * wins) with their editor in place of the list, and support triage (`docs/customers/sla.md`).
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, type HazelRpc } from "@hazel/client-data"

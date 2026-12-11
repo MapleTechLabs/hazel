@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** The shared screens' `Navigator` on the web: the shell's Router, and a new tab for another origin. */
 import { Router } from "@effect/ui"
 import { isAppHref, Navigator } from "@hazel/shared-screens/app/navigator"

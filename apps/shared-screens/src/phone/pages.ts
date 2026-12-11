@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * How the phone draws each page the route registry names (`app/screens`): every page is in the
  * phone's bundle, on the services its host provides (`apps/ios/script/phone-host.ts`). The pages the

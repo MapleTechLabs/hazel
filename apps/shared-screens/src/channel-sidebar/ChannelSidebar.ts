@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The chat sidebar (`web/src/shell/channels-sidebar/`) as one shared `hazel` screen over
  * `@hazel/client-data`: goto rows, favorites, the default and user sections, discover, customers and

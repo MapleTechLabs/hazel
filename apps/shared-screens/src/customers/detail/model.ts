@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The customer page's shell (today's `web/src/page/customers/detail`, its header, sidebar
- * and dialogs): the props, Model and messages, and the pure reads the views and `update` share.
- * The tabs' content is the host's, placed in the page's `tab` slot.
+ * The customer page's shell (its header, sidebar and dialogs): the props, Model and messages, and the
+ * pure reads the views and `update` share. The tabs' content is the host's, placed in the page's `tab`
+ * slot.
  */
 import { UiSchema } from "@effect/ui"
 import * as Customers from "@hazel/domain/customers"

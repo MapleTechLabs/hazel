@@ -1,5 +1,5 @@
 /**
- * `hz:reactionBar` (lane A5): a message's reaction pills (`chat/message/tooltips.ts` `reactionButton`),
+ * `hz:reactionBar`: a message's reaction pills (`chat/message/tooltips.ts` `reactionButton`),
  * and with `addable` the "Add reaction" pill. A press raises `pressReaction {emoji}` or `add`.
  */
 import type { Reaction } from "../../../vocabulary/content.ts"

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** What the channel settings scene tests share: a session, ids and a locator by prop. */
 import { Locator } from "@effect/ui/testing"
 import { ChannelId, OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"

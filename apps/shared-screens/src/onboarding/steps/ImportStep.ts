@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The import step (today's `steps/import.ts`): bring channels over from Slack or Discord with the
  * shared migration wizard (`chat/migration`). It is optional: its first screen continues as "Skip

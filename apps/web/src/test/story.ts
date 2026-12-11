@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Story tests for the shell's pure reducers (`(model, message) => { model, commands }`): send
  * messages, check the Model, and check and resolve the Commands still pending, by name and args.

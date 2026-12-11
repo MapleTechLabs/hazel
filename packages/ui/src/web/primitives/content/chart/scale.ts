@@ -1,6 +1,6 @@
 /**
- * Chart math, pure and unit-tested (ported from `customers/charts/scale.ts`): linear scales, nice
- * ticks, x positions, SVG paths, stacking. Shared by every `hz:chart` kind (lanes W2a and W2b).
+ * Chart math, pure and unit-tested (ported from `customers/charts/scale.ts`): linear scales, nice ticks,
+ * x positions, SVG paths, stacking. Shared by every `hz:chart` kind.
  *
  * The charts draw in a percent space: an SVG `viewBox="0 0 100 100"` stretched over its box
  * (`preserveAspectRatio="none"`, strokes `vector-effect: non-scaling-stroke`), with dots, labels and

@@ -1,5 +1,5 @@
 /**
- * Anchored placement for overlays (lane A3): a panel goes on one side of an anchor rect, flips to the
+ * Anchored placement for overlays: a panel goes on one side of an anchor rect, flips to the
  * other side when it does not fit, and shifts to stay inside the viewport, as the kit's Floating UI
  * setup does (`apps/web/src/ui/aria/overlay.ts`, 12px viewport padding).
  */

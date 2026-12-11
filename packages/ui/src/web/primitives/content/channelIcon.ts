@@ -1,4 +1,3 @@
-// Owned by lane A1 (`docs/hazel-ui.md`, "Phase 2: lanes").
 import type { Logo } from "../../../vocabulary/content.ts"
 import { glyph } from "../../icons.ts"
 import { definePrimitive, flag, option, part, type Plain, type Primitive } from "../define.ts"

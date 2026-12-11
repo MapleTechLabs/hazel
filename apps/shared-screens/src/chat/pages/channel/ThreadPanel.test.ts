@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The thread panel (today's `thread-panel` and the channel page's thread stories): reading the
  * thread while it shows, following it, naming it, and the support issue strip's chips.

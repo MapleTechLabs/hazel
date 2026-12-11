@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `BotCommands` over Hazel's HTTP API (`bot-commands.executeBotCommand`), for every host: each
  * provides it on its own `HazelApiClient` (`@hazel/client-data`).

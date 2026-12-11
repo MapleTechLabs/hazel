@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 // Lane W9's phase 4 structure on the real web host: the page header's crumbs, page tabs that link and
 // reorder, a disclosure, a stepper, a property and the action bar. Layout is checked in Chromium.
 import { Renderer, UiSchema } from "@effect/ui"

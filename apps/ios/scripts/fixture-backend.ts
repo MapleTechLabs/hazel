@@ -1,7 +1,7 @@
 /**
  * The offline fixture as a real backend on localhost: HTTP (`/auth/*`, `/rpc`) from
  * `fixture/offline-backend.ts`, sync sockets (`/sync/mux`, `/sync/<kind>/<id>`) from
- * `fixture/fixture-socket.ts`, over Bun's HTTP and WebSocket server. For the G3 gate (iOS, JSC).
+ * `fixture/fixture-socket.ts`, over Bun's HTTP and WebSocket server, for the iOS app.
  *
  *   bun scripts/fixture-backend.ts [port] [--dms] [--big] [--thread]   (default 4320; --dms seeds
  *   more DMs, --big gives #engineering 3,000 messages, --thread a thread on #general,

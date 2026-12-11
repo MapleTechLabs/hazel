@@ -1,4 +1,3 @@
-// @effect-diagnostics experimentalApiUsage:off
 import { Chunk, Effect, Fiber, Stream } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { describe, expect, test } from "vitest"

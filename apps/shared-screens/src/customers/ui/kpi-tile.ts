@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * KPI tiles (today's `web/src/customers/ui/kpi-tile.ts`) on W2b's `statTile`: the delta's
- * direction and whether it is good become `trend` and `deltaTone`, so pages pass today's `Delta`.
+ * KPI tiles on `statTile`: the delta's direction and whether it is good become `trend` and `deltaTone`,
+ * so pages pass today's `Delta`.
  */
 import type { Hazel, StatDeltaTone, StatTrend } from "@hazel/ui/vocabulary/index"
 import { deltaTone } from "../data/format"

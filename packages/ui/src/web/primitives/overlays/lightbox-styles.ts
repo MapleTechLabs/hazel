@@ -1,5 +1,5 @@
 /**
- * `hz:lightbox`'s renderer-owned CSS (lane A3, C3 `rendererFeatures`): the full-screen placement, the
+ * `hz:lightbox`'s renderer-owned CSS (`rendererFeatures`): the full-screen placement, the
  * native scroll-snap track, the pull and zoom states, the step buttons' breakpoints, the morph's states
  * and the in-place specimen. Spacing, type and the menu are the recipe's (`lightbox.ts`).
  */

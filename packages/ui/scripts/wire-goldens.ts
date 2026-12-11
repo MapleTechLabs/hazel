@@ -1,7 +1,7 @@
 /**
- * Writes the wire goldens (`src/native/__goldens__/*.json`, contract C2) from the streams below: each
- * step's batch with its canonical `ops` and the `tree` after it, from `wire.ts` and `native/tree.ts`.
- * TS (`wire.test.ts`) and Swift (`GoldenTests.swift`) both decode every file to the same text.
+ * Writes the wire goldens (`src/native/__goldens__/*.json`) from the streams below: each step's batch
+ * with its canonical `ops` and the `tree` after it, from `wire.ts` and `native/tree.ts`. TS
+ * (`wire.test.ts`) and Swift (`GoldenTests.swift`) both decode every file to the same text.
  *   bun scripts/wire-goldens.ts           (the integrator runs it when a stream changes)
  */
 import { mkdirSync, writeFileSync } from "node:fs"
@@ -29,7 +29,7 @@ interface Stream {
 
 const batch = (seq: number, ops: ReadonlyArray<Op>): Batch => ({ v: WIRE_VERSION, seq, ops })
 
-/** The G1 host session (`demo/Rows.ts` on the native host): `host.test.ts` checks the host still sends it. */
+/** The first host session (`demo/Rows.ts` on the native host): `host.test.ts` checks the host still sends it. */
 const hostSession: Stream = {
 	about: "The native host mounting demo/Rows.ts, then a press, a keyed reorder and a removal (host.test.ts).",
 	batches: [

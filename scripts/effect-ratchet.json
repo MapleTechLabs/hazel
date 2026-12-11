@@ -1,0 +1,214 @@
+{
+	"apps/backend": {
+		"asAny": 4,
+		"asNever": 26,
+		"asUnknownAs": 24,
+		"bigFile": 12,
+		"catchCause": 10,
+		"effectPromise": 46,
+		"jsonParse": 8,
+		"moduleLet": 3,
+		"newPromise": 3,
+		"orDie": 91,
+		"processEnv": 1,
+		"stringId": 203,
+		"switch": 37,
+		"tryCatch": 16
+	},
+	"apps/bot-gateway": {
+		"asUnknownAs": 6,
+		"effectPromise": 2,
+		"jsonParse": 3,
+		"orDie": 1,
+		"stringId": 12,
+		"switch": 4,
+		"tryCatch": 9
+	},
+	"apps/docs": {
+		"asAny": 2
+	},
+	"apps/ios": {
+		"jsonParse": 4,
+		"moduleLet": 5,
+		"notYet": 10,
+		"stringId": 7,
+		"tryCatch": 1
+	},
+	"apps/landing": {
+		"moduleLet": 2,
+		"tryCatch": 1
+	},
+	"apps/link-preview-worker": {
+		"moduleLet": 1
+	},
+	"apps/raycast": {
+		"jsonParse": 4,
+		"moduleLet": 1,
+		"newPromise": 1,
+		"stringId": 16,
+		"switch": 1,
+		"tryCatch": 7
+	},
+	"apps/shared-screens": {
+		"asAny": 1,
+		"asNever": 10,
+		"asUnknownAs": 1,
+		"bigFile": 25,
+		"catchCause": 81,
+		"effectPromise": 2,
+		"moduleLet": 1,
+		"stringId": 60,
+		"switch": 19,
+		"tryCatch": 28,
+		"webStorage": 6
+	},
+	"apps/web": {
+		"asNever": 9,
+		"asUnknownAs": 1,
+		"bigFile": 4,
+		"catchCause": 9,
+		"effectPromise": 12,
+		"jsonParse": 4,
+		"moduleLet": 12,
+		"newPromise": 7,
+		"orDie": 2,
+		"stringId": 47,
+		"tryCatch": 37,
+		"webStorage": 28
+	},
+	"bots/hazel-bot": {
+		"asAny": 10,
+		"stringId": 14,
+		"switch": 2
+	},
+	"bots/linear-bot": {
+		"asAny": 1,
+		"jsonParse": 1
+	},
+	"bots/t3code-bot": {
+		"asAny": 1,
+		"catchCause": 5,
+		"stringId": 12,
+		"switch": 2
+	},
+	"libs/bot-sdk": {
+		"bigFile": 1,
+		"catchCause": 2,
+		"effectPromise": 1,
+		"jsonParse": 2,
+		"newPromise": 2,
+		"orDie": 2,
+		"processEnv": 4,
+		"stringId": 9,
+		"switch": 6,
+		"tryCatch": 2
+	},
+	"libs/effect-db-collection": {
+		"asAny": 1,
+		"asNever": 1,
+		"asUnknownAs": 7,
+		"bigFile": 2,
+		"effectPromise": 1,
+		"jsonParse": 1,
+		"newPromise": 10,
+		"stringId": 10,
+		"switch": 4,
+		"tryCatch": 17
+	},
+	"packages/auth": {
+		"asNever": 1,
+		"asUnknownAs": 4,
+		"effectPromise": 2,
+		"jsonParse": 3,
+		"orDie": 1,
+		"stringId": 12
+	},
+	"packages/backend-core": {
+		"orDie": 1,
+		"stringId": 2
+	},
+	"packages/client-data": {
+		"bigFile": 2,
+		"effectPromise": 2,
+		"jsonParse": 3,
+		"moduleLet": 5,
+		"newPromise": 14,
+		"stringId": 1,
+		"switch": 2,
+		"tryCatch": 14,
+		"webStorage": 11
+	},
+	"packages/customer-integrations": {
+		"asNever": 2,
+		"bigFile": 1,
+		"effectPromise": 1,
+		"jsonParse": 2,
+		"stringId": 67,
+		"switch": 6,
+		"tryCatch": 1
+	},
+	"packages/db": {
+		"asAny": 7,
+		"asNever": 3,
+		"asUnknownAs": 4,
+		"bigFile": 1,
+		"orDie": 2,
+		"stringId": 2
+	},
+	"packages/domain": {
+		"asAny": 2,
+		"asUnknownAs": 6,
+		"bigFile": 2,
+		"jsonParse": 1,
+		"stringId": 6,
+		"switch": 6,
+		"tryCatch": 1
+	},
+	"packages/infra": {
+		"effectPromise": 1,
+		"newPromise": 1,
+		"processEnv": 3,
+		"switch": 4,
+		"tryCatch": 1
+	},
+	"packages/integrations": {
+		"bigFile": 1,
+		"effectPromise": 1,
+		"jsonParse": 2,
+		"moduleLet": 2,
+		"orDie": 1,
+		"stringId": 76,
+		"switch": 3,
+		"tryCatch": 4
+	},
+	"packages/schema": {},
+	"packages/setup": {
+		"asAny": 1,
+		"bigFile": 1,
+		"effectPromise": 17,
+		"processEnv": 5,
+		"stringId": 24,
+		"tryCatch": 2
+	},
+	"packages/sync-do": {
+		"asNever": 3,
+		"asUnknownAs": 1,
+		"bigFile": 1,
+		"catchCause": 3,
+		"jsonParse": 4,
+		"switch": 1,
+		"tryCatch": 6
+	},
+	"packages/ui": {
+		"asAny": 3,
+		"asNever": 16,
+		"bigFile": 1,
+		"jsonParse": 4,
+		"moduleLet": 15,
+		"newPromise": 4,
+		"orDie": 1,
+		"stringId": 3,
+		"switch": 5,
+		"tryCatch": 10
+	}
+}

@@ -1,4 +1,3 @@
-// Owned by lane A1 (`docs/hazel-ui.md`, "Phase 2: lanes").
 import { Schema } from "effect"
 import { ditherInitial } from "../../dither-seed.ts"
 import { StripPerson } from "../../../vocabulary/content.ts"

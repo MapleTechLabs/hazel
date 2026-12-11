@@ -1,5 +1,5 @@
-// Owned by lane A4. Helpers the structure and list renderers share; not a primitive (no `primitive`
-// export, so the glob registry skips it).
+// Helpers the structure and list renderers share; not a primitive (no `primitive` export, so the glob
+// registry skips it).
 import type { Plain, Primitive } from "../define.ts"
 
 /**
@@ -19,8 +19,8 @@ export const listens = (primitive: Primitive, event: string): boolean =>
 const sheets = new WeakMap<Document, Set<string>>()
 
 /**
- * Installs a renderer-owned stylesheet once per document: what a recipe cannot say by design (C3
- * `rendererFeatures`: positioning, virtualization, hit areas, animations). Every value is a token.
+ * Installs a renderer-owned stylesheet once per document: what a recipe cannot say by design
+ * (`rendererFeatures`: positioning, virtualization, hit areas, animations). Every value is a token.
  */
 export const ensureSheet = (document: Document, id: string, css: string) => {
 	const done = sheets.get(document) ?? new Set<string>()
@@ -34,11 +34,11 @@ export const ensureSheet = (document: Document, id: string, css: string) => {
 }
 
 /**
- * A 44pt hit area for a control drawn smaller (C3 `rendererFeatures`, the kit's touch target): on a
- * coarse pointer a centred, undrawn pseudo-element at least `space-11` square takes the press. The
- * control must be positioned: pass `positioned` when it already is, and `before` when `::after` is taken.
- * `behind` puts it under the control's neighbours, for controls packed closer than the target: it then
- * takes only the room between them (their container must be a stacking context, `isolation: isolate`).
+ * A 44pt hit area for a control drawn smaller (`rendererFeatures`, the kit's touch target): on a coarse
+ * pointer a centred, undrawn pseudo-element at least `space-11` square takes the press. The control must
+ * be positioned: pass `positioned` when it already is, and `before` when `::after` is taken. `behind`
+ * puts it under the control's neighbours, for controls packed closer than the target: it then takes only
+ * the room between them (their container must be a stacking context, `isolation: isolate`).
  */
 export const hitArea = (
 	selector: string,

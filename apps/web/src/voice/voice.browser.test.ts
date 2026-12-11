@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The call's surfaces in Chromium, on a scripted call: the real owner (`VoiceCall`), panel, bar and
  * full view on the web host with the app's stylesheet, and an engine that says what a test tells it

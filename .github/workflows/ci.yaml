@@ -81,6 +81,9 @@ jobs:
             - name: Lint
               run: bun run lint
 
+            - name: Effect ratchet (debt counts only go down)
+              run: bun run ratchet
+
             - name: Unused files, dependencies and exports
               run: bun run knip
 

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/channels/:channelId/settings/connect`: the workspaces the channel is shared with over Hazel Connect,
  * its outgoing invitations, and the share dialog. Disconnecting asks first; a guest leaves the shared channel

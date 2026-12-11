@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/channels/:channelId/settings/integrations`: what posts into the channel. GitHub's repositories and
  * the RSS feeds (each paused, resumed or removed from its menu), OpenStatus and Railway (a webhook each, its

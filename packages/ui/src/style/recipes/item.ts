@@ -2,7 +2,7 @@ import { defineRecipe } from "../recipe.ts"
 
 /**
  * A sidebar row: `sidebarItem` + `sidebarLabel` (`apps/web/src/ui/sidebar.ts`), the channel
- * row's emphasized label and its active link (`CHANNEL_ACTIVE`, `shell/channels-sidebar/items.ts`).
+ * row's emphasized label and its active link (`CHANNEL_ACTIVE`).
  * The host builds `control` (the link or button that is the row's box) with `content` (the renderer's
  * children, so its slots), `title`, `subtitle`, `badge` and `shortcut` inside it. Slot order, the
  * subtitle's second line and the thread elbow are the web renderer's (`structure/item.ts`).
@@ -132,14 +132,14 @@ export const item = defineRecipe<
 				},
 			},
 		},
-		// A sidebar's menu triggers (`p4-sidebar-account-card`, `menus.ts` before PH1): the org switcher
+		// A sidebar's menu triggers (`p4-sidebar-account-card`, formerly `menus.ts`): the org switcher
 		// (`font-medium text-sm/6`, `text-fg/80`, no wash) and the account card (`rounded-lg border
 		// bg-accent/20 px-2 py-1`). Both lead with a 32pt square face; the renderer squares it.
 		style: {
 			default: "row",
 			values: {
 				row: {},
-				// A section sidebar's page (`sidebars.ts` before PH1): the current one is `SECTION_ACTIVE`
+				// A section sidebar's page (formerly `sidebars.ts`): the current one is `SECTION_ACTIVE`
 				// (`bg-sidebar-accent font-medium`), its icon in the row's own ink: the brand is kept for
 				// what asks for attention (unread counts, mentions, Send), not for where you are.
 				nav: {

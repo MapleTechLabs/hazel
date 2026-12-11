@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What the phone app alone decides, as the services the shared screens ask for: the session, the
  * app's requests, each feature's host (`SidebarHost`, `DmsHost`, `MessageListHost`) and

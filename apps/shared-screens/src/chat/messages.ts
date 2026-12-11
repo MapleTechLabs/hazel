@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The message list's data as Schemas (what its live queries send) and its messages. Split from the
  * component so its Commands (`live.ts`) and its view share them without a cycle.

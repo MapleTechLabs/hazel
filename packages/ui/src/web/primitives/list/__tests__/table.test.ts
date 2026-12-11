@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 // Lane W8's table on the real web host: roles and states, sort and select-all, the row checkbox that
 // never presses its row, and the keyboard by row. Layout and pixels are checked in Chromium.
 import { Renderer, UiSchema } from "@effect/ui"

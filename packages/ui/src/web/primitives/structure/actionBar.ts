@@ -1,5 +1,5 @@
-// Owned by lane A4 (phase 4, W9). `hz:actionBar`: a toolbar over the bottom edge of its page while
-// `open` (today's customers `bulkBar`): the label pill, the `actions` slot, and a close that raises `dismiss`.
+// `hz:actionBar`: a toolbar over the bottom edge of its page while `open` (today's customers `bulkBar`): the
+// label pill, the `actions` slot, and a close that raises `dismiss`.
 import { svg } from "../../icons.ts"
 import { onShow } from "../../motion.ts"
 import { definePrimitive, flag, part, type Primitive } from "../define.ts"

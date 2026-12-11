@@ -1,8 +1,8 @@
 /**
- * What the controls' web renderers own and a recipe cannot say (C3 `rendererFeatures`): focus rings,
- * the press scale, touch hit areas, forced colours, the composer's slot placement (a grid over a
- * `display: contents` content parent) and its growing textarea, and the toggle track and thumb slide.
- * One stylesheet per document, tokens only; recipes style everything else.
+ * What the controls' web renderers own and a recipe cannot say (`rendererFeatures`): focus rings, the
+ * press scale, touch hit areas, forced colours, the composer's slot placement (a grid over a `display:
+ * contents` content parent) and its growing textarea, and the toggle track and thumb slide. One
+ * stylesheet per document, tokens only; recipes style everything else.
  */
 const css = `
 /* A button's key cap (\`pk0-action-shortcut\`) sits close to the label's end and leaves on phones, as \`max-md:hidden\`. */

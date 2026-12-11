@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * A signal's evidence by its `_tag` (today's `web/src/customers/ui/evidence.ts`): the queue
- * row's mini-viz (`evidenceViz`) and the side panel's facts with a chart (`evidenceDetail`).
+ * A signal's evidence by its `_tag`: the queue row's mini-viz (`evidenceViz`) and the side panel's facts
+ * with a chart (`evidenceDetail`).
  */
 import {
 	type LimitForecast,
@@ -49,7 +47,7 @@ const seriesOf = (
 	labels: points.map((point) => formatDay(point.day)),
 })
 
-/** The inline sparkline with its end dot (W2b's `regular`). */
+/** The inline sparkline with its end dot (`regular` size by default). */
 const sparkline = <Msg>(
 	h: Hazel.H<Msg>,
 	label: string,
@@ -249,7 +247,7 @@ export const evidenceDetail = <Msg>(
 					),
 					fact(h, "Change", formatDeltaPct(evidence.changePct)),
 				],
-				// W2b's `chart-baseline`: `net` dashes the mean of the bars before `highlightFrom`.
+				// The chart's baseline: `net` dashes the mean of the bars before `highlightFrom`.
 				h.chart
 					.kind("barSparkline")
 					.label(label)

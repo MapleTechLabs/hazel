@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The frame's own controls and full-page states, with the markup and classes today's kit drew
  * (`components/ui` buttons, links, the count badge, the loader, the app's error and not-found

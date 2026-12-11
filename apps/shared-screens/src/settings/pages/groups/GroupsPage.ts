@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/groups` (the deleted `web/src/page/settings/groups`): the organization's
- * user groups, mentioned as `@handle`. Owners and admins create, rename and delete them and pick who
- * is in each; everyone else sees them read-only.
+ * `/:org/settings/groups`: the organization's user groups, mentioned as `@handle`. Owners and admins
+ * create, rename and delete them and pick who is in each; everyone else sees them read-only.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

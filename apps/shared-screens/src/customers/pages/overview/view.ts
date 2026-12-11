@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The overview's view (today's `overview/view.ts`): the header, the headline numbers, the queue and
  * its side column, suggested links, this period's lists, the folded charts, and the setup cards.

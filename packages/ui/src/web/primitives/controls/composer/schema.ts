@@ -1,7 +1,7 @@
 /**
- * The composer's document (W12b), ported from `apps/web/src/editor/schema.ts`. Blocks hold
- * plain markdown text (`decorations.ts` styles the markers); mentions and custom emoji are inline
- * atoms. `toDOM` writes `data-hz-part` names only: `composer-styles.ts` draws them from tokens.
+ * The composer's document, ported from `apps/web/src/editor/schema.ts`. Blocks hold plain markdown text
+ * (`decorations.ts` styles the markers); mentions and custom emoji are inline atoms. `toDOM` writes
+ * `data-hz-part` names only: `composer-styles.ts` draws them from tokens.
  */
 import { Schema } from "prosemirror-model"
 

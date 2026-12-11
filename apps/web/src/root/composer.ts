@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The web's side of the shared composer (`@hazel/shared-screens/chat/composer`): the files it holds
  * (an input pick, a drop or paste, a page-wide paste) and uploads with progress (presign, an XHR PUT,
@@ -226,6 +224,6 @@ export const composerWebLayer = Layer.mergeAll(
 	botCommandsLayer,
 	// One store for the app, so a channel keeps its draft across composer mounts.
 	Layer.succeed(Drafts, appDrafts),
-	// Custom emoji in a draft draw from the server's storage only (W12b).
+	// Custom emoji in a draft draw from the server's storage only.
 	Layer.effectDiscard(Effect.sync(() => trustCustomEmojiBase(currentServer().cdn ?? undefined))),
 )

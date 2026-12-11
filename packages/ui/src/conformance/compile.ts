@@ -1,5 +1,5 @@
 /**
- * The one compile rule for a fixture tree (phase 1.5): the wire batch a host would send for it.
+ * The one compile rule for a fixture tree: the wire batch a host would send for it.
  * Swift's `ConformanceFixtures.compile` mirrors this line for line; `conformance.test.ts` checks it
  * against what the native host really sends for the same tree.
  */

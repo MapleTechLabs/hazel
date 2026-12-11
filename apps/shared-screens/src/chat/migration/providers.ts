@@ -1,6 +1,5 @@
 /**
- * What differs between Slack and Discord in the wizard's words (today's
- * `web/src/page/settings/chat-sync/providers.ts`, the copy only).
+ * What differs between Slack and Discord in the wizard's words (the copy only).
  */
 import type { ChatSyncProvider } from "./model"
 

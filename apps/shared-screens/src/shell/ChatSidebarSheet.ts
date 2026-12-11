@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The chat sidebar on a phone inside a conversation: a sheet its top bar opens, the org switcher
  * over the channel list over the account card. Docked (and on the phone's chat list) the frame

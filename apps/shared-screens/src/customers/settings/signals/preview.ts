@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The rule editor's live preview seam (lane PK7b): what the editor hands the preview on every render,
- * and where it draws it (the editor's side column, under the cards on a phone). Until PK7b lands
- * the editor draws nothing there.
+ * The rule editor's live preview seam: what the editor hands the preview on every render, and where it
+ * draws it (the editor's side column, under the cards on a phone). Until the preview lands the editor
+ * draws nothing there.
  */
 import type * as Customers from "@hazel/domain/customers"
 import type { CustomerSignalRuleId, OrganizationId } from "@hazel/schema"
@@ -23,5 +21,5 @@ export interface RulePreviewInput {
 	readonly nowMs: number
 }
 
-/** PK7b replaces this with its `RulePreview` child (keyed by the rule, its dry run debounced on `draft`). */
+/** The preview will replace this with its `RulePreview` child (keyed by the rule, its dry run debounced on `draft`). */
 export const rulePreview = <Msg>(_h: Hazel.H<Msg>, _input: RulePreviewInput): Hazel.NoTextInput<Msg> => null

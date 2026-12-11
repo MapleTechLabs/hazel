@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Where every screen's navigation goes, on any host: the web's Router, the phone's stacks
  * (`phone/PhoneShell`'s `ShellIntents`). Screens and their hosted layers (`./hosted`) ask it; no

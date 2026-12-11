@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/my-settings/agents` (today's `page/my-settings/agents`): the MCP URL an agent connects
- * with, personal tokens (each shown once, when created) and the agents that act for the user, each
- * revoked after a second press. The HTTP API's `agentAccess` group, on the app's API client.
+ * `/$orgSlug/my-settings/agents`: the MCP URL an agent connects with, personal tokens (each shown once,
+ * when created) and the agents that act for the user, each revoked after a second press. The HTTP API's
+ * `agentAccess` group, on the app's API client.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelApiClient } from "@hazel/client-data"

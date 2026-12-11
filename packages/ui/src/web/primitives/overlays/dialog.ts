@@ -1,5 +1,5 @@
 /**
- * `hz:dialog` on the web (lane A3): a modal card with an optional icon tile, a title, a description, its
+ * `hz:dialog` on the web: a modal card with an optional icon tile, a title, a description, its
  * children and the footer slots (`actions` at the end edge, `secondaryActions` at the start). The kit's
  * close button shows while the view listens to `dismiss`. `destructive` makes it an `alertdialog`.
  */

@@ -1,6 +1,6 @@
 /**
- * A reference model of what Swift's `Tree` does with batches (C2): the goldens' `tree` outlines are
- * checked against it here and against `HazelUI/Tree` in Swift, so both apply ops the same way.
+ * A reference model of what Swift's `Tree` does with batches: the goldens' `tree` outlines are checked
+ * against it here and against `HazelUI/Tree` in Swift, so both apply ops the same way.
  */
 import { type Batch, describe, type Json, type Op, WireError } from "./wire.ts"
 

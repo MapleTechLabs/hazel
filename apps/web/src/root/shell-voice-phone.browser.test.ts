@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** The call's full view in the real shell (`test/real-shell.ts`), on a phone: the whole screen. */
 import { describe, expect, it } from "vitest"
 import {

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The Data sources views' shared pieces (today's `web/.../settings/sources/parts.ts` and the
  * helpers the source detail reads from its overview): status badges, eyebrows, chips, what a source

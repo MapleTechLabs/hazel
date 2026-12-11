@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What the Groups, Custom emojis and Connect invites pages share: today's settings card
  * (`ui/card.ts` with `cardHeader` and `pageHeader` `size: "title"`) over an edge-to-edge body.

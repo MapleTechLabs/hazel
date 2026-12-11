@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * What the customer page's five tabs share (today's `page/customers/detail/{parts,data}.ts`): the
- * props the page hands each tab, the notes and metrics live queries, the series reads, paged lists,
- * and the small views every tab draws alike.
+ * What the customer page's five tabs share: the props the page hands each tab, the notes and metrics live
+ * queries, the series reads, paged lists, and the small views every tab draws alike.
  */
 import { Query } from "@effect/ui"
 import { HazelRpc, liveQueryStream } from "@hazel/client-data"

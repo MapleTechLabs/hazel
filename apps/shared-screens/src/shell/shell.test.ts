@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** The shell chrome as Stories: each menu choice's request, the sidebar's, and the header's tabs. */
 import { Component } from "@effect/ui"
 import { Story } from "@effect/ui/testing"

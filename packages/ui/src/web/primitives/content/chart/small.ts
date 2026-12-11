@@ -1,7 +1,7 @@
 /**
- * The axis-free kinds (lane W2b, today's `customers/charts/sparkline.ts` and `distribution.ts`): a
- * sparkline, the evidence bars with a highlighted tail and a dashed baseline, and a 100% bar. Pure
- * builders over a `Document`, drawn into the chart's plot; sizes and colours are `styles.ts`'s.
+ * The axis-free kinds (today's `customers/charts/sparkline.ts` and `distribution.ts`): a sparkline, the
+ * evidence bars with a highlighted tail and a dashed baseline, and a 100% bar. Pure builders over a
+ * `Document`, drawn into the chart's plot; sizes and colours are `styles.ts`'s.
  */
 import type { ChartSeries, ChartTone } from "../../../../vocabulary/content.ts"
 import type { ChartSize } from "../../../../vocabulary/options.ts"

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The app's toasts (sonner's queue, today's `overlay/toaster.ts`): every page, modal, palette and
  * root toast lands here. A toast with the `id` of a shown one replaces it in place and restarts its

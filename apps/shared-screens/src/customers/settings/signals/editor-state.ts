@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** The rule editor's props, Model and messages (`RuleEditor.ts`), shared with its card views. */
 import { UiSchema } from "@effect/ui"
 import * as Customers from "@hazel/domain/customers"

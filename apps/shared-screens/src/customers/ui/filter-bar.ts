@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The list and queue controls (today's `web/src/customers/ui/filter-bar.ts` and
- * `shortcuts.ts`): view tabs with counts, the range picker, search, filter chips, `+ Filter`, the
- * sort trigger and the keyboard hint bar. Selection comes in, the caller's message goes out.
+ * The list and queue controls: view tabs with counts, the range picker, search, filter chips, `+ Filter`,
+ * the sort trigger and the keyboard hint bar. Selection comes in, the caller's message goes out.
  */
 import type { CustomersRange } from "@hazel/domain/customers"
 import type { Content, Hazel, TextField } from "@hazel/ui/vocabulary/index"

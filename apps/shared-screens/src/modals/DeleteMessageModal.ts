@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Delete message: confirming closes at once; the optimistic delete runs on, and a failure still toasts.
  */

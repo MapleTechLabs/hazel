@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Migrating from Slack or Discord: pick the platform, connect it, pick the server, pick channels and history,
  * go, and the progress step. A parent renders it to start it (keyed by organization), and stops on `Finished`

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/onboarding/setup-organization`: create another workspace, outside the onboarding flow (the
  * organization picker's "Create a workspace"). The form is the shared `CreateWorkspace`, beside the

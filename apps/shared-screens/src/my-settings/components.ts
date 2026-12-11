@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What every my-settings page repeats (today's `pageLayout`, `pageHeader` size `title` and
  * `my-settings/shared.ts` `settingsRow`): the page's column, its header, and the labelled rows.

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What the Overview and Support report pages draw alike (today's `ui/page-header.ts` and the card's
  * `panel` and `panelHeader`), over hazel stacks, headings and frames.

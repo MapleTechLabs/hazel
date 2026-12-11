@@ -1,11 +1,9 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The channel header (today's `page/chat/header.ts`, `ChatHeader`): the channel's name, a thread's
- * parent, a DM's people and the partner's presence; the bell (`notifications.ts`), the pins
- * (`../pins/PinnedMessages.ts`), the linked customer's chip and card (`CustomerCard.ts`), "Unhide
- * conversation" on a hidden DM and "Follow thread" on a thread the user does not follow; and the
- * voice call: a phone button that starts one, or "In call" with its people while the user is in it.
+ * The channel header (`ChatHeader`): the channel's name, a thread's parent, a DM's people and the
+ * partner's presence; the bell (`notifications.ts`), the pins (`../pins/PinnedMessages.ts`), the linked
+ * customer's chip and card (`CustomerCard.ts`), "Unhide conversation" on a hidden DM and "Follow thread"
+ * on a thread the user does not follow; and the voice call: a phone button that starts one, or "In call"
+ * with its people while the user is in it.
  */
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"

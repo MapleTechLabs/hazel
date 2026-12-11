@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 import { UiSchema } from "@effect/ui"
 import { ChannelId, UserId } from "@hazel/schema"
 import { Schema } from "effect"

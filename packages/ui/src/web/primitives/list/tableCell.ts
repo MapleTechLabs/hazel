@@ -1,5 +1,5 @@
-// Owned by lane A4 (phase 4, W8). `hz:tableCell`: a `<td>` holding any elements; its table aligns and
-// sizes it by `column` (or by position while it names none).
+// `hz:tableCell`: a `<td>` holding any elements; its table aligns and sizes it by `column` (or by position
+// while it names none).
 import { definePrimitive, option } from "../define.ts"
 import { ensureTableSheet } from "./table-shared.ts"
 

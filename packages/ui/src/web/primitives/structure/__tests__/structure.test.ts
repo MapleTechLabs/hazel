@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 // Lane A4's renderers on the real web host: events and their payloads, menus, reorder, scrollTo and
 // the press-on-link default. Layout-bound behaviour (anchoring, stick to bottom) is checked in Chromium.
 import { Renderer, UiSchema } from "@effect/ui"

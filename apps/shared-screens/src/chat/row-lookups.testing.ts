@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** For scenes: the row lookups the first window waits for (`awaiting`), each answered empty. */
 import { MessageListMessage } from "./messages"
 

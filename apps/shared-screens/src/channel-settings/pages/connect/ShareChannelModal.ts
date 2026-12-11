@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Share a channel over Hazel Connect (today's `connect/share-modal.ts`): search public workspaces,
  * pick one with a slug, choose whether its guests may add members, send the invite. The Connect page

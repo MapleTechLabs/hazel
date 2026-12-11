@@ -26,19 +26,18 @@ const makeAppLayer = (env: Env) => {
 	)
 }
 
+/**
+ * The web handler, built once per isolate: workerd hands every request the same `env`, so the
+ * layers (the KV cache, the Twitter client, the router) are shared across requests instead of built
+ * and disposed for each one.
+ */
+let built: { readonly env: Env; readonly handler: (request: Request) => Promise<Response> } | undefined
+
+const handlerFor = (env: Env) => {
+	if (built?.env !== env) built = { env, handler: HttpRouter.toWebHandler(makeAppLayer(env)).handler }
+	return built.handler
+}
+
 export default {
-	async fetch(request, env, _ctx): Promise<Response> {
-		Object.assign(globalThis, {
-			env,
-		})
-
-		const Live = makeAppLayer(env)
-		const { handler, dispose } = HttpRouter.toWebHandler(Live)
-
-		try {
-			return await handler(request)
-		} finally {
-			await dispose()
-		}
-	},
+	fetch: (request, env) => handlerFor(env)(request),
 } satisfies ExportedHandler<Env>

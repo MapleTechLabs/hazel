@@ -1,7 +1,7 @@
 /**
- * UI platform services (`docs/hazel-ui.md`, "Platform services"): host behaviour a shared screen asks
- * for through a Command, not vocabulary. Declarations only (phase 1.5); lane F writes the web and
- * Swift implementations, and a screen's `Command.Service` layer reaches them.
+ * UI platform services (`docs/hazel-ui.md`, "Platform services"): host behaviour a shared screen asks for
+ * through a Command, not vocabulary. Declarations only; the web and Swift hosts implement them, and a
+ * screen's `Command.Service` layer reaches them.
  */
 import { AttachmentId } from "@hazel/schema"
 import { Context, type Effect, Schema } from "effect"

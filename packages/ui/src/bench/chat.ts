@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * G7's list and chat tags, on top of `hazel` (same vocabulary name, so the native host takes them).
- * A bench stand-in for the Collections and Chat groups of `docs/hazel-ui.md`: props go through one
- * untyped `set`, which a real vocabulary would replace with typed chain methods.
+ * The bench's list and chat tags, on top of `hazel` (same vocabulary name, so the native host takes
+ * them). A bench stand-in for the Collections and Chat groups of `docs/hazel-ui.md`: props go through
+ * one untyped `set`, which a real vocabulary would replace with typed chain methods.
  */
 import * as Component from "@effect/ui/Component"
 import * as View from "@effect/ui/View"
@@ -105,7 +103,7 @@ interface BenchTags<Msg> {
 	readonly image: ChatContainer<Msg, never, {}, "hz:image">
 }
 
-/** G7's tags over the vocabulary's: the bench's untyped stand-ins win where the names meet. */
+/** The bench's tags over the vocabulary's: the bench's untyped stand-ins win where the names meet. */
 export type ChatTags<Msg> = Omit<Hazel.HazelTags<Msg>, keyof BenchTags<Msg>> & BenchTags<Msg>
 
 export interface ChatElements extends View.Elements {

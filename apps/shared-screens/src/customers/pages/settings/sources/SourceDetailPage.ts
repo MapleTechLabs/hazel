@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/customers/settings/sources/:provider`, one data source: its state and sync now, the sync history,
  * the provider settings and usage units, who may impersonate, the field mapping, the connection with its

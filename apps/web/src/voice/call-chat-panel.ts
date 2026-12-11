@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The call's chat beside the call (`VoiceStage.ts`): the channel page's thread panel on the call's
  * card's thread, with the page's own browser Layers and the hosts of its list and composer. Loaded

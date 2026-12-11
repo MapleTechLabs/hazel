@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/settings/chat-sync` (today's `web/src/page/settings/chat-sync`): the Slack and
- * Discord connections, the add dialog, the migration wizard, and the email support inboxes.
+ * `/$orgSlug/settings/chat-sync`: the Slack and Discord connections, the add dialog, the migration
+ * wizard, and the email support inboxes.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ChannelId, OrganizationId, SyncConnectionId } from "@hazel/schema"

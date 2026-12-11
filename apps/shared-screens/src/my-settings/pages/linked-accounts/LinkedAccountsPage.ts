@@ -1,10 +1,8 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/$orgSlug/my-settings/linked-accounts` (today's `page/my-settings/linked-accounts`): the user's
- * own Discord and Slack accounts, linked so synced messages are attributed to them. Linking leaves
- * for the provider's OAuth page; its callback comes back here with `?connection_status=&provider=`
- * (the `callback` prop), which the page answers with a toast and a clean URL. Unlinking asks first.
+ * `/$orgSlug/my-settings/linked-accounts`: the user's own Discord and Slack accounts, linked so synced
+ * messages are attributed to them. Linking leaves for the provider's OAuth page; its callback comes back
+ * here with `?connection_status=&provider=` (the `callback` prop), which the page answers with a toast
+ * and a clean URL. Unlinking asks first.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelApiClient } from "@hazel/client-data"

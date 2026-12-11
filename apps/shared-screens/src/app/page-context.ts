@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What a page says the member is looking at, for the AI assistant (`Assistant.Context`, sent with
  * each message). A page that knows more than its route (a channel's name, a customer's) reports it

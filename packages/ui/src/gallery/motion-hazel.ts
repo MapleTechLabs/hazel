@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The hazel side of the motion comparison (`scripts/test-motion.ts`): each case shows one primitive on
  * the real web renderer and returns the element that moves. The kit side is `motion-kit.ts`.

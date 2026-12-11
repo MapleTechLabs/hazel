@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/customers/inbox`, the Support inbox: one row per support issue across the linked channels, by tab
  * (open, on hold, closed, filtered), filtered and searched; the selected row's triage actions (assign,

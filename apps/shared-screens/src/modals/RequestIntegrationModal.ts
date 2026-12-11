@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Request an integration (`integrationRequest.create`): a name, an optional URL and why.
  */

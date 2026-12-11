@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/channels/:channelId/settings/overview`: the channel's icon and name, and the customer it is linked
  * to. The section layout around it (back link, the channel's header, the tabs) is the root's.

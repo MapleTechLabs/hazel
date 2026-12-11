@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/integrations/marketplace` (`web/src/page/settings/integrations/marketplace`,
- * now deleted): the public bots, searchable by name or description, each installed in one press.
+ * `/:org/settings/integrations/marketplace`: the public bots, searchable by name or description, each
+ * installed in one press.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

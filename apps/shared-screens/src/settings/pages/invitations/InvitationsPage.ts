@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/invitations` (`web/src/page/settings/invitations`, now deleted): the
- * workspace's pending email invitations, each revocable, and a way to invite more.
+ * `/:org/settings/invitations`: the workspace's pending email invitations, each revocable, and a way to
+ * invite more.
  */
 import { Command, Component, Query, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"

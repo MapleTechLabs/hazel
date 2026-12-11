@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The services a modal's Command bodies run on, captured when the Command's Layer builds: the
  * app's data (its collections and optimistic actions), the RPC client and the app's requests.

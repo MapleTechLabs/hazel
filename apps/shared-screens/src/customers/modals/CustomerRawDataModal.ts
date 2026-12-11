@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * "View raw data" from the customer page's More menu (today's `rawDialog` in
- * `page/customers/detail/view.ts`): the account as Hazel stores it, with its source links.
+ * "View raw data" from the customer page's More menu: the account as Hazel stores it, with its source
+ * links.
  */
 import { UiSchema } from "@effect/ui"
 import { Hazel } from "@hazel/ui/vocabulary/index"

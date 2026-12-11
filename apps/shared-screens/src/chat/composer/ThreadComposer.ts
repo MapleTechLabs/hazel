@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The thread panel's composer: follows the open panel's thread (`ComposerHost.thread`) and draws a
  * `ChannelComposer` for it, keyed by the thread, so another thread starts its own draft. While the

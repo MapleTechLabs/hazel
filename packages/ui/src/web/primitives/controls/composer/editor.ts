@@ -1,6 +1,6 @@
 /**
- * The composer's editor (W12b): vanilla ProseMirror over markdown text, framework-free. The composer
- * primitive owns it, runs the revision rule over `markdown()` and hands Model edits to `receive`.
+ * The composer's editor: vanilla ProseMirror over markdown text, framework-free. The composer primitive
+ * owns it, runs the revision rule over `markdown()` and hands Model edits to `receive`.
  */
 import { history } from "prosemirror-history"
 import type { Node as ProseMirrorNode } from "prosemirror-model"

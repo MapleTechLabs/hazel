@@ -1,6 +1,6 @@
 # iOS fully native
 
-Status: plan v1 (2026-11-27), decided with the user. 2026-11-28: the hybrid app (`HazelHybrid`, its
+Status: shipped; this records the plan (2026-11-27, decided with the user) and what changed after it. 2026-11-28: the hybrid app (`HazelHybrid`, its
 capture code and its half of the page bridge) is deleted; 2026-11-29: the web fallback is deleted,
 every route is native from the one registry; `Hazel` ships to TestFlight (3186.6 on). Builds on `docs/hazel-ui.md` (goal 2: iOS
 screens fully native) and `docs/hazel-ui-phase4.md`.
@@ -66,7 +66,7 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   same modules for the sidebar, DMs and the inbox. App requests are exhaustive (`appRequestsOn`).
 - **Who and where** is one live `Session` (`app/current-session.ts`; the phone's is
   `phone/session.ts`): switching organization or refreshing the user redraws the shell, with no
-  restart. The install is `app/install.ts`.
+  restart. The install (`Install`) is in `app/screens.ts`.
 - **The phone** is `phone/PhoneShell` (the system tab bar over a `hz:navigation` per tab, every tab's
   screens kept alive, native toasts) and its navigation queue (`phone/navigation.ts`). The script
   (`apps/ios/script/`) boots, signs in and mounts (`entry.ts`); `phone-host.ts` holds the

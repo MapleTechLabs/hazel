@@ -1,9 +1,9 @@
 import { defineRecipe } from "../recipe.ts"
 
 /**
- * `message` (`apps/web/src/chat/message/row.ts`): the row's box, its states as flags, and the
- * token-level look of its parts. Rich text runs, the thread spine, the reply curve, the pinned edge,
- * the hover reveals and the enter motion are renderer-owned (`web/primitives/chat/styles.ts`).
+ * `message`: the row's box, its states as flags, and the token-level look of its parts. Rich text runs,
+ * the thread spine, the reply curve, the pinned edge, the hover reveals and the enter motion are
+ * renderer-owned (`web/primitives/chat/styles.ts`).
  */
 export const message = defineRecipe<
 	{},

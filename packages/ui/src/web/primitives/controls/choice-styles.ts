@@ -1,9 +1,8 @@
 /**
- * What the choice controls' web renderers own and a recipe cannot say (C3 `rendererFeatures`): focus
- * rings, a disabled option inside an enabled group, the invalid edge, a selected segment's raised
- * edge, the card grid and joined column, the slider's positions and drag, the checkbox's well, touch
- * hit areas and forced colours. An option's selected and hover looks are the recipe's part states.
- * Tokens only.
+ * What the choice controls' web renderers own and a recipe cannot say (`rendererFeatures`): focus rings,
+ * a disabled option inside an enabled group, the invalid edge, a selected segment's raised edge, the
+ * card grid and joined column, the slider's positions and drag, the checkbox's well, touch hit areas and
+ * forced colours. An option's selected and hover looks are the recipe's part states. Tokens only.
  */
 const group = `[data-hz=choiceGroup]`
 const options = `${group} > [data-hz-part=options]`

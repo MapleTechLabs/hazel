@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** The DMs screen with its wiring, for every host: a DM opens through `Navigator`. */
 import { Component } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"

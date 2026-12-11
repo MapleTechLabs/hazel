@@ -1,5 +1,5 @@
 /**
- * What Tab can reach inside an overlay (lane A3): the focus trap cycles through these, and an
+ * What Tab can reach inside an overlay: the focus trap cycles through these, and an
  * overlay that opens moves focus to the first one.
  */
 

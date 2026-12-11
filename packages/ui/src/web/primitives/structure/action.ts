@@ -1,5 +1,5 @@
-// Owned by lane A4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:action`: a section's header action. A
-// press, or with `entries` a menu button (`Hazel.actionMenu`) whose choice raises `select {id}`.
+// `hz:action`: a section's header action. A press, or with `entries` a menu button (`Hazel.actionMenu`) whose
+// choice raises `select {id}`.
 import { measureNode } from "../../focus/measure.ts"
 import { type Placement, trackPlacement } from "../../focus/position.ts"
 import { svg } from "../../icons.ts"

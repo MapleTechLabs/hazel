@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The `hazel` element vocabulary (contract C1, `docs/hazel-ui.md`): one typed builder per tag in
- * `spec.ts`, runtime tags `hz:*`. Props are plain data from closed sets; slots compile to `hz:slot`
- * children; `attr`, `attrs`, `prop` and `h.el` are closed (types, a throw, and `hazel/no-raw-escape`).
+ * The `hazel` element vocabulary (`docs/hazel-ui.md`): one typed builder per tag in `spec.ts`, runtime
+ * tags `hz:*`. Props are plain data from closed sets; slots compile to `hz:slot` children; `attr`,
+ * `attrs`, `prop` and `h.el` are closed (types, a throw, and `hazel/no-raw-escape`).
  */
 import * as Component from "@effect/ui/Component"
 import * as View from "@effect/ui/View"
@@ -380,7 +378,7 @@ export type ScrollTarget =
 
 /**
  * Imperative element operations for Commands (`spec.commandNames`), by `Renderer.Refs` node. The
- * native host sends each as a `command` op and resolves it with Swift's `reply` (lane B).
+ * native host sends each as a `command` op and resolves it with Swift's `reply`.
  */
 export class Host extends Context.Service<
 	Host,

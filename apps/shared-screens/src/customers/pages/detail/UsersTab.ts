@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The customer page's Users tab (today's `page/customers/detail/users-tab.ts` and
- * `other-accounts.ts`): who uses the product, who went quiet, who never started; each user's other
- * customers; and "Sign in as" for a granted member while a source that can impersonate is connected.
+ * The customer page's Users tab: who uses the product, who went quiet, who never started; each user's
+ * other customers; and "Sign in as" for a granted member while a source that can impersonate is
+ * connected.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { integrationOf } from "@hazel/customer-integrations"

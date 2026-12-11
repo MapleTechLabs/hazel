@@ -28,7 +28,7 @@ interface ChannelBinding {
 	readonly inDialogs: boolean
 }
 
-/** Each keymap action the page binds, and how (today's `page/chat/channel/hotkeys.ts`). */
+/** Each keymap action the page binds, and how. */
 const CHANNEL_BINDINGS = {
 	"channel.emojiPicker": { action: "EmojiPicker", whileTyping: true, inDialogs: true },
 	"channel.gifPicker": { action: "GifPicker", whileTyping: true, inDialogs: true },

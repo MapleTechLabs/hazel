@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What the wizard asks of its host, with every failure already in the wizard's words. The web
  * host builds it from its HTTP API client (provider resources, OAuth) and `HazelRpc` (connections,

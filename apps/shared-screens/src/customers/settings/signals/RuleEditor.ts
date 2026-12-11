@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The rule editor (today's `page/customers/settings/signals` editor, Wonder `ati`, `mia`): the rule,
- * its condition and scope in words, saving, closing with unsaved changes and deleting. The live
- * preview is lane PK7b's, drawn through `rulePreview` (`preview.ts`) from what the editor holds.
+ * The rule editor (Wonder `ati`, `mia`): the rule, its condition and scope in words, saving, closing with
+ * unsaved changes and deleting. The live preview is drawn through `rulePreview` (`preview.ts`) from what
+ * the editor holds.
  */
 import { Command, Component, Subscription } from "@effect/ui"
 import * as Customers from "@hazel/domain/customers"

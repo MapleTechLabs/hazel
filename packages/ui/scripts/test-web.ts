@@ -7,7 +7,7 @@ import { galleryConfig } from "../src/gallery/vite.config.ts"
 import { runs } from "./shoot.ts"
 
 /**
- * `bun run --cwd packages/ui test:web [--lane A4] [--tags item,section]`: the browser runner (phase 1.5).
+ * `bun run --cwd packages/ui test:web [--lane A4] [--tags item,section]`: the browser runner.
  * Mounts every conformance case on the real web host in Chromium, in light and dark and both size
  * classes; checks each drawn case's ARIA (the fixture's `aria` roles, and an accessible name on every
  * control); and screenshots it to `src/conformance/__shots__/<theme>-<sizeClass>/`. A fixture's `kit`

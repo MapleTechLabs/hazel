@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Send feedback. Nothing is submitted yet: a valid message closes with the thank-you toast.
  */

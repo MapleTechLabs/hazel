@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The call where you can always reach it. `panel` sits over the account card in the sidebar, in two
  * rows: the status with its signal over the channel (a row that leads there) beside the way to the

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/customers/settings/sources/unmatched`, Unmatched records: source records no account claims, by
  * source tab and grouped by source and kind, each linked to its suggestion or a searched account, made into

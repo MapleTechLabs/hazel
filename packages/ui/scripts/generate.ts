@@ -17,7 +17,7 @@ const generatedDir = resolve(import.meta.dirname, "../src/style/generated")
 export const outputs = (): ReadonlyArray<{ readonly path: string; readonly content: string }> => [
 	{ path: resolve(generatedDir, "tokens.css"), content: generateCss(tokens, recipes) },
 	{ path: resolve(generatedDir, "Theme.swift"), content: generateSwift(tokens, recipes) },
-	// HazelUI's own copies (C0): the theme its primitives read, and the tag-to-view registry.
+	// HazelUI's own copies: the theme its primitives read, and the tag-to-view registry.
 	{ path: resolve(hazelUI, "Theme/HazelTheme.generated.swift"), content: generateSwift(tokens, recipes) },
 	{ path: resolve(hazelUI, "Primitives/Registry.generated.swift"), content: generateSwiftRegistry() },
 ]

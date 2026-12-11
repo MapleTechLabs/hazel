@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The chat's GIF picker (today's `web/src/gif-picker/`): the `GifPicker` extension (a popover on the web, a sheet on iOS)
  * over the provider's queries (KLIPY on the web, implemented by the host). The screen owns the search:

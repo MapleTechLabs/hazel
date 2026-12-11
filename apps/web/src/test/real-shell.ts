@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The real shell in Chromium, for a browser test: the app's own root (`root/app.ts`, mounted as
  * `entry.ts` mounts it, on the real Router, sidebar, pages and data layer) over the offline fixture

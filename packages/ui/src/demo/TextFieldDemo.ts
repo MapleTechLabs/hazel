@@ -1,8 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * G5's demo: a text field bound to Model. Typing uppercases `#tags`, submit trims trailing spaces,
- * keeps the line and clears the field; an empty submit shows an error. Both hosts draw it.
+ * The text field demo: a text field bound to Model. Typing uppercases `#tags`, submit trims trailing
+ * spaces, keeps the line and clears the field; an empty submit shows an error. Both hosts draw it.
  */
 import { UiSchema } from "@effect/ui"
 import { Schema } from "effect"

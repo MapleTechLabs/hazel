@@ -4,11 +4,11 @@ import type { PageFixture } from "../page-fixture"
 import { generalChannelId, generalMessageRows, userRows } from "../snapshot"
 
 /**
- * `#general` ending in rich content (lane PC6): a bot card with a picture, a link that unfurls, an
+ * `#general` ending in rich content: a bot card with a picture, a link that unfurls, an
  * HTML render and a reply that is still streaming, its progress pinned so the shot is the same each run.
  */
 
-/** Minutes before the parity harness's pinned clock (`compare-pages.ts` `FIXED_NOW`). */
+/** Minutes before the fixtures' pinned clock (2026-11-26 15:00 UTC). */
 const at = (minutesBefore: number) =>
 	new Date(Date.parse("2026-11-26T15:00:00Z") - minutesBefore * 60_000).toISOString()
 

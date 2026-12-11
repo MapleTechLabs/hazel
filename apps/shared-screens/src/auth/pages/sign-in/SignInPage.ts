@@ -1,9 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/sign-in` and `/sign-up` (`web/src/page/auth/sign-in`, now deleted): GitHub, Google or a
- * passkey, only the methods the install offers. The desktop and native apps sign in through the
- * system browser instead, and native can sign in to another install by its address.
+ * `/sign-in` and `/sign-up`: GitHub, Google or a passkey, only the methods the install offers. The
+ * desktop and native apps sign in through the system browser instead, and native can sign in to another
+ * install by its address.
  */
 import { Command, Component, Query, UiSchema } from "@effect/ui"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"

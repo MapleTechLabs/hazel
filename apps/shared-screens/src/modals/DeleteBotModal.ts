@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Delete an application. The apps list is a live query, so nothing refreshes it by hand.
  */

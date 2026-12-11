@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The native host under a real mount: kept-alive children cross as `detach`, removed subtrees leave
  * the host, inbound messages coalesce into one batch, and extensions cross with typed props.

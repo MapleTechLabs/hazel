@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * What every modal shares: its one event, the toasts it shows and the copy for a failed write.
  * The copy is today's (`web/src/core/lib/error-messages.ts`): a failure the modal can't

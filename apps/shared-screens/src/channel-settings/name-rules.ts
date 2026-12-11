@@ -1,6 +1,6 @@
 /**
- * The channel name's rules (today's `page/channel-settings/name-rules.ts`, arktype `1<string<101`):
- * 2 to 100 characters, with copy naming the field. The webhook form (PS9) uses the same bounds.
+ * The channel name's rules (arktype `1<string<101`): 2 to 100 characters, with copy naming the field. The
+ * webhook form uses the same bounds.
  */
 
 /** The first rule `value` breaks, or null when it passes. */

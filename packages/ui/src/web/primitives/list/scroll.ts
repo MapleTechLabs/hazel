@@ -1,5 +1,5 @@
-// Owned by lane A4. The web's `scrollTo` command (`Hazel.Host`): a list scrolls its viewport, any
-// other node scrolls itself when it scrolls, or else into view (`item.scrollTo`).
+// The web's `scrollTo` command (`Hazel.Host`): a list scrolls its viewport, any other node scrolls itself
+// when it scrolls, or else into view (`item.scrollTo`).
 import type { ScrollTarget } from "../../../vocabulary/Hazel.ts"
 import { rowId } from "./runtime.ts"
 

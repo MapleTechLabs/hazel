@@ -1,5 +1,5 @@
 /**
- * The web's `measure` command (lane A3): a node's box in viewport pixels, as Swift's reply gives it in
+ * The web's `measure` command: a node's box in viewport pixels, as Swift's reply gives it in
  * points. A primitive drawn with `display: contents` (a tooltip, a slot) has no box of its own, so it
  * measures as the union of what it draws; text measures through a Range.
  */

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** The general settings' state and messages (`GeneralPage.ts`). */
 import { UiSchema } from "@effect/ui"
 import { OrganizationExportId } from "@hazel/schema"

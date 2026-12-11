@@ -1,9 +1,8 @@
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Effect's `HttpClient` over the host's URLSession (`__native.http.start`). The response is served
  * as soon as its head arrives and its body streams in chunks as URLSession hands them over, as
  * typed arrays (no base64). `stream` reads chunks as they come (the ndjson RPC protocol); the
- * other readers wait for the end. A host with only G3's `request` gets the whole-body path.
+ * other readers wait for the end. A host with only the legacy `request` gets the whole-body path.
  */
 import { Cause, Effect, Inspectable, Layer, Option, Queue, type Schema, Stream } from "effect"
 import {
@@ -257,7 +256,7 @@ export const makeNativeHttpClient = (bridge: () => NativeBridge): HttpClient.Htt
 		),
 	)
 
-/** G3's bridge: the whole body at once, in base64. */
+/** The legacy bridge: the whole body at once, in base64. */
 const legacy = (
 	http: NativeBridge["http"],
 	request: HttpClientRequest.HttpClientRequest,

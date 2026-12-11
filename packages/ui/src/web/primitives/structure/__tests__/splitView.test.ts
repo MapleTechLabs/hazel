@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 // `hz:splitView` on the real web host: the edge's keys, drag and `resize` payloads, and its props.
 // Widths and the compact sheet are layout, checked in Chromium (`test:web --tags splitView`).
 import { Renderer, UiSchema } from "@effect/ui"

@@ -1,4 +1,3 @@
-// Owned by lane A1 (`docs/hazel-ui.md`, "Phase 2: lanes").
 import { glyph } from "../../icons.ts"
 import { ensureSheet } from "../list/runtime.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"

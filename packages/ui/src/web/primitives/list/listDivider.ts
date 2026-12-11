@@ -1,5 +1,5 @@
-// Owned by lane A4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:listDivider`: a labelled rule between
-// rows, a day (`date`, the label centred) or where unread begins (`unread`, the label at the end).
+// `hz:listDivider`: a labelled rule between rows, a day (`date`, the label centred) or where unread begins
+// (`unread`, the label at the end).
 import { definePrimitive, option, part } from "../define.ts"
 import { ensureSheet } from "./runtime.ts"
 

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Connect (or reconnect) a data source (today's `web/.../settings/sources/dialogs.ts`
  * connect modal): the key and the matching options, then, once connected, the webhook step.

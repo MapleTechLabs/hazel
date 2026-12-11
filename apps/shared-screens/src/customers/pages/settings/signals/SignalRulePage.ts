@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/$orgSlug/customers/settings/signals/$ruleId` (a rule) and `…/signals/new?template=` (a new rule
  * from a template): the rule editor (`settings/signals/RuleEditor.ts`) once the organization is known.

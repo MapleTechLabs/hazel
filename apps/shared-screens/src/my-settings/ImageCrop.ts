@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `ImageCrop` (today's `my-settings/profile/crop.ts`, `AvatarCropModal`'s crop area): a web-only
  * extension that shows a picked image with a square over it, moved by dragging it and resized from

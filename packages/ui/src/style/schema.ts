@@ -1,6 +1,6 @@
 /**
- * The style layer's schema (docs/hazel-ui.md, "Style layer", contract C3): tokens and per-primitive
- * recipes as typed data. `scripts/generate.ts` turns them into `tokens.css` and `Theme.swift`.
+ * The style layer's schema (docs/hazel-ui.md, "Style layer"): tokens and per-primitive recipes as typed
+ * data. `scripts/generate.ts` turns them into `tokens.css` and `Theme.swift`.
  *
  * What a recipe can express (each maps to CSS and to Swift):
  * - Declarations from a fixed list (`Declarations`), every value a token name or a token step:
@@ -28,7 +28,7 @@
  * one plays on which part for a trigger. The renderer only marks when (`data-motion`).
  */
 
-/** What a recipe expresses (C3, frozen): each maps to CSS and to Swift. Anything else is renderer code. */
+/** What a recipe expresses (frozen): each maps to CSS and to Swift. Anything else is renderer code. */
 export const recipeFeatures = [
 	"token declarations (Declarations)",
 	"colour literals, aliases, color-mix in oklab, alpha",
@@ -42,7 +42,7 @@ export const recipeFeatures = [
 	"transitions: a duration and a curve for hover and press",
 ] as const
 
-/** What the web renderer of a primitive owns instead (C3, frozen). */
+/** What the web renderer of a primitive owns instead (frozen). */
 export const rendererFeatures = [
 	"pseudo-element hit areas (44pt targets on a coarse pointer)",
 	"forced-colors rules",
@@ -102,7 +102,7 @@ export const badgeTones = ["neutral", "accent", "success", "warning", "danger", 
 export type BadgeTone = (typeof badgeTones)[number]
 
 /**
- * `solid` is the tinted fill, `outline` a hairline ring, `quiet` a grey fill with muted ink. Phase 4:
+ * `solid` is the tinted fill, `outline` a hairline ring, `quiet` a grey fill with muted ink.
  * `quietOutline` the ring with muted ink (the kit's `quiet` intent, an SLA on time); `plain` the glyph
  * and label with no chip (signal counts in a table cell, in the tone's ink).
  */
@@ -117,7 +117,7 @@ export type BadgeSize = (typeof badgeSizes)[number]
 export const badgeSeverities = ["none", "low", "medium", "high"] as const
 export type BadgeSeverity = (typeof badgeSeverities)[number]
 
-// C1: the sets the doc names for layout, content and chat tags (values fixed in phase 1).
+// The sets the doc names for layout, content and chat tags.
 
 /** `reflow`: a row at the regular size class, a stretched column on compact (a header's title and actions). */
 export const stackAxes = ["vertical", "horizontal", "reflow"] as const
@@ -128,8 +128,8 @@ export const scrollAxes = ["vertical", "horizontal"] as const
 export type ScrollAxis = (typeof scrollAxes)[number]
 
 /**
- * `tight` is a sidebar's section group (`gap-y-0.5`, `stack-tight`); phase 4: `none` sets a title on
- * its subtitle, `snug` the kit's `gap-1.5`, `cozy` its `gap-3`, `loose` its `gap-5`.
+ * `tight` is a sidebar's section group (`gap-y-0.5`, `stack-tight`); `none` sets a title on its
+ * subtitle, `snug` the kit's `gap-1.5`, `cozy` its `gap-3`, `loose` its `gap-5`.
  */
 export const stackDensities = [
 	"tight",
@@ -230,10 +230,10 @@ export const avatarPresences = ["none", "online", "away", "busy", "offline"] as 
 export type AvatarPresence = (typeof avatarPresences)[number]
 
 /**
- * `regular` sits beside an icon (sidebar rows); `medium` is the kit's `md`, a 40pt rounded square
- * (DM and activity rows, `avatar-row-size`); `large` the settings logo that is its own upload button.
- * Phase 4: the kit's `xxs` (16), `xs` (24), `sm` (32) and `xl` (56) as `xxsmall`, `xsmall`, `small`
- * and `xlarge`; `inline` a 20pt mark beside a label at every width; `row` a table row's 28pt logo.
+ * `regular` sits beside an icon (sidebar rows); `medium` is the kit's `md`, a 40pt rounded square (DM
+ * and activity rows, `avatar-row-size`); `large` the settings logo that is its own upload button. The
+ * kit's `xxs` (16), `xs` (24), `sm` (32) and `xl` (56) as `xxsmall`, `xsmall`, `small` and `xlarge`;
+ * `inline` a 20pt mark beside a label at every width; `row` a table row's 28pt logo.
  */
 export const avatarSizes = [
 	"regular",
@@ -265,7 +265,7 @@ export const avatarStackLayouts = ["row", "pair"] as const
 export type AvatarStackLayout = (typeof avatarStackLayouts)[number]
 
 /** A tinted square behind a glyph (the kit's `iconTile`); tones are the kit's intents. */
-/** Phase 4: `mark` is a brand mark's borderless secondary tile (customers' `sourceMark`). */
+/** `mark` is a brand mark's borderless secondary tile (customers' `sourceMark`). */
 export const iconTileTones = ["neutral", "accent", "success", "warning", "danger", "mark"] as const
 export type IconTileTone = (typeof iconTileTones)[number]
 
@@ -335,7 +335,7 @@ export type ListDividerKind = (typeof listDividerKinds)[number]
 export const listAnchors = ["start", "end"] as const
 export type ListAnchor = (typeof listAnchors)[number]
 
-// Phase 4 (`docs/hazel-ui-phase4.md`, "Contract wave"): the sets the web pages need.
+// The sets the web pages need (`docs/hazel-ui-phase4.md`, "Contract wave").
 
 /**
  * A grid's columns: `auto` fills the row with as many as fit; the compact size class drops to one.

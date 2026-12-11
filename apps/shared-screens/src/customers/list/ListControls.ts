@@ -1,11 +1,8 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The customers list's controls (today's `controls` in `page/customers/list/view.ts`): search, a
- * chip per active filter, `+ Filter` and its builder, the count, the sort menu and the column
- * picker. Controlled: filters, sort, columns and search come in as props; it keeps only what the
- * page never stores (the popovers, the builder's pending filters, the fields' typing) and emits
- * what the user asked for.
+ * The customers list's controls: search, a chip per active filter, `+ Filter` and its builder, the count,
+ * the sort menu and the column picker. Controlled: filters, sort, columns and search come in as props; it
+ * keeps only what the page never stores (the popovers, the builder's pending filters, the fields' typing)
+ * and emits what the user asked for.
  */
 import { UiSchema } from "@effect/ui"
 import * as Customers from "@hazel/domain/customers"

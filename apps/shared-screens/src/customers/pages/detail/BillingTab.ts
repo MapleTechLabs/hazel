@@ -1,8 +1,5 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The customer page's Billing tab (today's `page/customers/detail/billing-tab.ts`): a payment issue,
- * the subscriptions, the MRR history and the invoices.
+ * The customer page's Billing tab: a payment issue, the subscriptions, the MRR history and the invoices.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { billingProviders, invoiceProviders } from "@hazel/customer-integrations"

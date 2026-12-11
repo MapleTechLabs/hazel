@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The channel settings layout's header (`channels/$channelId/settings/layout.tsx`): back to the
  * channel, the channel's icon and name, and the tabs, each a page of its own.

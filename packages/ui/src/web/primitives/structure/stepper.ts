@@ -1,5 +1,5 @@
-// Owned by lane A4 (phase 4, W9). `hz:stepper`: where a wizard is, "Step 2 of 6" over one segment
-// per step (onboarding's `stepCounter`). A progress bar to assistive tech; the segments are hidden.
+// `hz:stepper`: where a wizard is, "Step 2 of 6" over one segment per step (onboarding's `stepCounter`). A
+// progress bar to assistive tech; the segments are hidden.
 import { definePrimitive, part, type Plain, type Primitive } from "../define.ts"
 import { ensureSheet, textOf } from "../list/runtime.ts"
 

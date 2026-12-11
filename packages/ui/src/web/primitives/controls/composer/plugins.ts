@@ -1,6 +1,6 @@
 /**
- * The composer editor's plugins (W12b), ported from `apps/web/src/editor/plugins.ts`: the
- * trigger at the caret (`@ # / :`), the placeholder, and markdown-in-text highlighting.
+ * The composer editor's plugins, ported from `apps/web/src/editor/plugins.ts`: the trigger at the caret
+ * (`@ # / :`), the placeholder, and markdown-in-text highlighting.
  */
 import type { Node as ProseMirrorNode } from "prosemirror-model"
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state"

@@ -3,9 +3,9 @@ import type { BadgeSeverity, BadgeSize, BadgeStyle, BadgeTone } from "../schema.
 
 /**
  * `badge` (`apps/web/src/core/components/ui/badge.styles.ts`): intents `secondary`, `primary`,
- * `success`, ... are tones `neutral`, `accent`, ...; `outline` is `neutral` + `outline`, `success-outline`
- * is `success` + `outline`, `muted` is `neutral` + `quiet`; sizes `md`, `sm` are `regular`, `small`;
- * `isPill` is `pill`. The tone sets the fill and ink, the style replaces them. Phase 4 (PK0): the
+ * `success`, ... are tones `neutral`, `accent`, ...; `outline` is `neutral` + `outline`,
+ * `success-outline` is `success` + `outline`, `muted` is `neutral` + `quiet`; sizes `md`, `sm` are
+ * `regular`, `small`; `isPill` is `pill`. The tone sets the fill and ink, the style replaces them. The
  * `icon` part holds a glyph, a mark's picture or the severity bars (drawn by the renderer in the
  * `severity-*` tokens); `detail` is today's `font-normal opacity-80` run; `truncate` is `max-w-32`.
  */

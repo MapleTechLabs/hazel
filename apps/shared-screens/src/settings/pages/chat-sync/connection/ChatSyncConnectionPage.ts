@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/settings/chat-sync/:connectionId`: one Slack or Discord connection, its channel links (pause,
  * resume, direction, remove), the link dialog (an external channel, an existing or a new Hazel channel, the

@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * How the web loads and frames each page: the shared registry (`@hazel/shared-screens/app/screens`)
  * says which page a route draws and its props, on the web and the phone alike; this file is the
@@ -39,7 +37,7 @@ export const InvitePage = Component.lazy("InvitePage", () =>
 	import("@hazel/shared-screens/auth/pages/invite/InvitePage").then((module) => module.InvitePage),
 )
 
-// The channel settings tabs (PS8); the section layout around them is `sections.ts`'s.
+// The channel settings tabs; the section layout around them is `sections.ts`'s.
 export const ChannelSettingsOverviewPage = Component.lazy("ChannelSettingsOverviewPage", () =>
 	// The icon's emoji picker reads the web's storage and emoji CDN (`pickers.ts`).
 	import("@hazel/shared-screens/channel-settings/pages/overview/OverviewPage").then((module) =>
@@ -56,7 +54,7 @@ export const ChannelSettingsConnectPage = Component.lazy("ChannelSettingsConnect
 const withClientData = <C extends Component.Any>(component: C) =>
 	Component.provide(component, Layer.succeed(ClientData, clientData))
 
-// The channel page (PC4, PC7 to PC10), with its Files and All media tabs, loaded with its browser Layers.
+// The channel page, with its Files and All media tabs, loaded with its browser Layers.
 export const ChannelPage = Component.lazy("ChannelPage", () =>
 	import("./channel-page").then((module) => module.WebChannelPage),
 )
@@ -73,7 +71,8 @@ export const ChatDmsPage = Component.lazy("ChatDmsPage", () =>
 	),
 )
 
-// Customers settings: Signals (PK7a). The editor holds its own state; PK7b fills its preview seam.
+// Customers settings: Signals. The editor holds its own state; its live preview seam (`preview.ts`) is
+// still empty.
 export const SignalsPage = Component.lazy("SignalsPage", () =>
 	import("@hazel/shared-screens/customers/pages/settings/signals/SignalsPage").then((module) =>
 		withClientData(module.SignalsPage),
@@ -85,7 +84,7 @@ export const SignalRulePage = Component.lazy("SignalRulePage", () =>
 	),
 )
 
-// The auth pages (PA1), each loaded with the web's `AuthFlows` (`auth/flows-layer.ts`).
+// The auth pages, each loaded with the web's `AuthFlows` (`auth/flows-layer.ts`).
 const authFlows = () => import("../auth/flows-layer").then((module) => module.AuthFlowsLive)
 export const SignInPage = Component.lazy("SignInPage", () =>
 	Promise.all([import("@hazel/shared-screens/auth/pages/sign-in/SignInPage"), authFlows()]).then(
@@ -125,7 +124,7 @@ const apiPageServices = () =>
 		),
 	)
 
-// Chat sync (PS3, PS4): the list with the migration wizard, and a connection's page.
+// Chat sync: the list with the migration wizard, and a connection's page.
 export const ChatSyncPage = Component.lazy("ChatSyncPage", () =>
 	Promise.all([
 		import("@hazel/shared-screens/settings/pages/chat-sync/ChatSyncPage"),
@@ -141,7 +140,7 @@ export const ChatSyncConnectionPage = Component.lazy("ChatSyncConnectionPage", (
 	),
 )
 
-// An integration's page (PS5b) and channel settings' Integrations tab (PS9).
+// An integration's page and channel settings' Integrations tab.
 export const IntegrationPage = Component.lazy("IntegrationPage", () =>
 	Promise.all([
 		import("@hazel/shared-screens/settings/pages/integrations/detail/IntegrationPage"),
@@ -157,7 +156,7 @@ export const ChannelSettingsIntegrationsPage = Component.lazy("ChannelSettingsIn
 	),
 )
 
-// The organization settings pages (PS1), loaded together with their browser Layers.
+// The organization settings pages, loaded together with their browser Layers.
 const settingsPages = () => import("./settings-pages")
 export const SettingsTeamPage = Component.lazy("SettingsTeamPage", () =>
 	settingsPages().then((module) => module.SettingsTeamPage),
@@ -172,7 +171,7 @@ export const SettingsDebugPage = Component.lazy("SettingsDebugPage", () =>
 	settingsPages().then((module) => module.SettingsDebugPage),
 )
 
-// Settings: Groups, Custom emojis, Connect invites (PS2), inside the native settings layout.
+// Settings: Groups, Custom emojis, Connect invites, inside the native settings layout.
 export const SettingsGroupsPage = Component.lazy("SettingsGroupsPage", () =>
 	import("@hazel/shared-screens/settings/pages/groups/GroupsPage").then((module) =>
 		withClientData(module.GroupsPage),
@@ -194,7 +193,7 @@ export const SettingsConnectInvitesPage = Component.lazy("SettingsConnectInvites
 	),
 )
 
-// Settings: Integrations (PS5a); the settings layout (`sections.ts`) wraps each.
+// Settings: Integrations; the settings layout (`sections.ts`) wraps each.
 export const IntegrationsPage = Component.lazy("IntegrationsPage", () =>
 	import("@hazel/shared-screens/settings/pages/integrations/IntegrationsPage").then((module) =>
 		withClientData(module.IntegrationsPage),
@@ -216,7 +215,7 @@ export const YourAppsPage = Component.lazy("YourAppsPage", () =>
 	),
 )
 
-// My settings (PS6): the theme cards' web drawing loads with Appearance.
+// My settings: the theme cards' web drawing loads with Appearance.
 export const MySettingsAppearancePage = Component.lazy("MySettingsAppearancePage", () =>
 	Promise.all([
 		import("@hazel/shared-screens/my-settings/pages/appearance/AppearancePage"),
@@ -242,7 +241,7 @@ export const MySettingsDesktopPage = Component.lazy("MySettingsDesktopPage", () 
 	),
 )
 
-// My settings (PS7), loaded together with their browser Layers and extensions.
+// My settings, loaded together with their browser Layers and extensions.
 const mySettingsPages = () => import("./my-settings-pages")
 export const MySettingsProfilePage = Component.lazy("MySettingsProfilePage", () =>
 	mySettingsPages().then((module) => module.MySettingsProfile),
@@ -257,7 +256,7 @@ export const MySettingsLinkedAccountsPage = Component.lazy("MySettingsLinkedAcco
 	mySettingsPages().then((module) => module.MySettingsLinkedAccounts),
 )
 
-// The Customers pages (PK1), each on the app's data instance.
+// The Customers pages, each on the app's data instance.
 export const CustomersOverviewPage = Component.lazy("CustomersOverviewPage", () =>
 	import("@hazel/shared-screens/customers/pages/OverviewPage").then((module) =>
 		withClientData(module.OverviewPage),
@@ -269,7 +268,7 @@ export const SupportReportPage = Component.lazy("SupportReportPage", () =>
 	),
 )
 
-// Needs attention (PK2), with the web's queue keyboard and clipboard.
+// Needs attention, with the web's queue keyboard and clipboard.
 const customersQueueLayers = () =>
 	Promise.all([import("../customers/queue-keyboard"), import("@hazel/client-data/web")]).then(
 		([keyboard, web]) => Layer.mergeAll(keyboard.QueueKeyboardWeb, web.UiServicesWeb),
@@ -281,7 +280,7 @@ export const AttentionPage = Component.lazy("AttentionPage", () =>
 	]).then(([module, layers]) => withClientData(module.AttentionPage).pipe(Component.provide(layers))),
 )
 
-// The customers list (PK4b): the queue keyboard, and the CSV export as a browser download.
+// The customers list: the queue keyboard, and the CSV export as a browser download.
 export const CustomersListPage = Component.lazy("CustomersListPage", () =>
 	Promise.all([import("@hazel/shared-screens/customers/pages/list/ListPage"), customersQueueLayers()]).then(
 		([module, layers]) =>
@@ -306,7 +305,7 @@ export const CustomersListPage = Component.lazy("CustomersListPage", () =>
 	),
 )
 
-// The Support inbox (PK3), on the same queue keyboard.
+// The Support inbox, on the same queue keyboard.
 export const CustomersInboxPage = Component.lazy("CustomersInboxPage", () =>
 	Promise.all([
 		import("@hazel/shared-screens/customers/pages/inbox/InboxPage"),
@@ -314,7 +313,7 @@ export const CustomersInboxPage = Component.lazy("CustomersInboxPage", () =>
 	]).then(([module, layers]) => withClientData(module.InboxPage).pipe(Component.provide(layers))),
 )
 
-/** The browser's clipboard, haptics and share sheet, for pages that copy (PK5's customer page). */
+/** The browser's clipboard, haptics and share sheet, for pages that copy (the customer page). */
 const webUiServices = () => import("@hazel/client-data/web/ui-services").then((web) => web.UiServicesWeb)
 
 export const CustomerDetailPage = Component.lazy("CustomerDetailPage", () =>
@@ -329,7 +328,7 @@ export const CustomersSourcesPage = Component.lazy("CustomersSourcesPage", () =>
 	),
 )
 
-// PA2: the pages that borrow the auth frame (join, OAuth consent, bot install).
+// The pages that borrow the auth frame (join, OAuth consent, bot install).
 export const JoinPage = Component.lazy("JoinPage", () =>
 	import("@hazel/shared-screens/auth/pages/join/JoinPage").then((module) => module.JoinPage),
 )
@@ -351,7 +350,7 @@ export const BotInstallPage = Component.lazy("BotInstallPage", () =>
 	),
 )
 
-// Onboarding (PA3, PA4): the flow and its steps, with the time zone step's globe and cities drawn
+// Onboarding: the flow and its steps, with the time zone step's globe and cities drawn
 // for the web, and the API client the import step's migration wizard calls.
 export const OnboardingPage = Component.lazy("OnboardingPage", () =>
 	Promise.all([
@@ -378,7 +377,7 @@ const withPush = <A, E, R>(build: (push: (route: AppRoute) => void) => Layer.Lay
 		),
 	)
 
-// The inbox (PA5): its shared wiring (`notifications/hosted`) on the web's Router and data.
+// The inbox: its shared wiring (`notifications/hosted`) on the web's Router and data.
 export const NotificationsPage = Component.lazy("NotificationsPage", () =>
 	Promise.all([import("@hazel/shared-screens/notifications/hosted"), import("./navigator")]).then(
 		([page, navigator]) =>
@@ -389,7 +388,7 @@ export const NotificationsPage = Component.lazy("NotificationsPage", () =>
 	),
 )
 
-/** `/` (PA5): this device's remembered page and organization, and the redirect on the shell's Router. */
+/** `/`: this device's remembered page and organization, and the redirect on the shell's Router. */
 export const RootPage = Component.lazy("RootPage", () =>
 	import("@hazel/shared-screens/org/pages/RootPage").then((page) =>
 		Component.provide(
@@ -434,7 +433,7 @@ export const ProfilePage = Component.lazy("ProfilePage", () =>
 	),
 )
 
-// The organization picker (PA5): PH1's switcher query and `SwitchOrganization`, and the create form.
+// The organization picker: the org switcher's query and `SwitchOrganization`, and the create form.
 export const SelectOrganizationPage = Component.lazy("SelectOrganizationPage", () =>
 	Promise.all([
 		import("@hazel/shared-screens/org/pages/select-organization/SelectOrganizationPage"),
@@ -456,7 +455,7 @@ export const SelectOrganizationPage = Component.lazy("SelectOrganizationPage", (
 	),
 )
 
-// The member directory (PA5): DMs are found in the synced rows; email copies through the clipboard.
+// The member directory: DMs are found in the synced rows; email copies through the clipboard.
 export const HomePage = Component.lazy("HomePage", () =>
 	Promise.all([
 		import("@hazel/shared-screens/org/pages/HomePage"),
@@ -475,7 +474,7 @@ export const HomePage = Component.lazy("HomePage", () =>
 const initialServer = () =>
 	canChooseServer() ? { label: serverLabel(currentServer()), isDefault: isBuildServer(), form: null } : null
 
-// The Customers settings pages (PK8), each on the app's data.
+// The Customers settings pages, each on the app's data.
 export const CustomersSettingsPlansPage = Component.lazy("CustomersSettingsPlansPage", () =>
 	import("@hazel/shared-screens/customers/pages/settings/plans/PlansPage").then((module) =>
 		withClientData(module.PlansPage),
@@ -512,10 +511,10 @@ export interface NativeInputs {
 	/** The shell's layout (stacked under `(max-width: 47.999rem)`), and its clock. */
 	readonly layout: Layout
 	readonly nowMs: number
-	/** The app's theme and notification sounds, which my settings change through the app (PS6). */
+	/** The app's theme and notification sounds, which my settings change through the app. */
 	readonly theme: ThemePreference
 	readonly soundSettings: SoundSettings
-	/** The desktop app's update state (`platform/updates.ts`, PS6). */
+	/** The desktop app's update state (`platform/updates.ts`). */
 	readonly desktopUpdate: DesktopUpdate
 	/** The user's keys for the channel page's shortcuts. */
 	readonly channelKeys: ChannelKeys
@@ -524,7 +523,7 @@ export interface NativeInputs {
 	/** The app's install: its CDN and link preview worker. */
 	readonly cdnUrl: string
 	readonly linkPreviewUrl: string
-	/** The user's keybinding overrides and the keyboard's platform, which Keybinds changes (PS7). */
+	/** The user's keybinding overrides and the keyboard's platform, which Keybinds changes. */
 	readonly keybindingOverrides: Overrides
 	readonly keyboardPlatform: KeyboardPlatform
 	/** Shown while the page's chunk loads, and if the load fails. */
@@ -549,7 +548,7 @@ const settingsColumn = (h: H, page: Content) => h.div.class("flex flex-col gap-6
 const sectionGutter = (h: H, page: Content) => h.div.class("px-4 lg:px-8").children(page)
 
 // HAZEL-GAP(p4-section-scroll-column): today's customers settings page scrolls itself in a centred
-// `max-w-6xl` column (`settingsPage`); PH2's customers layout takes this over.
+// `max-w-6xl` column (`settingsPage`); a customers layout of its own is meant to take this over.
 const customersSettingsColumn = (h: H, page: Content) =>
 	h.div
 		.class("h-full overflow-y-auto")
@@ -736,16 +735,8 @@ const webPages = (h: H, inputs: NativeInputs): PageTable<Content | null> => {
 	}
 }
 
-/**
- * A route's page left out by its parity flag (`hazel:native:<tag>` set to `"0"`; `compare-pages.ts`
- * sets `"1"`), read before the app loads.
- */
-const forcedOff = (tag: AppRoute["_tag"]): boolean =>
-	typeof localStorage !== "undefined" && localStorage.getItem(`hazel:native:${tag}`) === "0"
-
-/** The route's page (`app/screens`), drawn the web's way; null when its parity flag leaves it out. */
+/** The route's page (`app/screens`), drawn the web's way. */
 export const nativePageOf = (h: H, inputs: NativeInputs): Content | null => {
-	if (forcedOff(inputs.route._tag)) return null
 	const call = pageOf({
 		route: inputs.route,
 		session: inputs.session,

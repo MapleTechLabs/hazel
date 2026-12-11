@@ -1,7 +1,7 @@
 /**
- * Support issues on the client (`docs/customers/issues.md`): the synced `customer_issues` rows as
- * pages keep them, their live queries, and the optimistic actions. The inbox
- * (`page/customers/inbox`) and the thread control in chat (`chat/issue-control.ts`) share them.
+ * Support issues on the client (`docs/customers/issues.md`): the synced `customer_issues` rows as pages
+ * keep them, their live queries, and the optimistic actions. The inbox and the thread control in chat
+ * (`chat/issue-control.ts`) share them.
  */
 import { HazelRpc, liveQueryStream } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"

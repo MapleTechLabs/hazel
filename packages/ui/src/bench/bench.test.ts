@@ -1,4 +1,3 @@
-// @effect-diagnostics experimentalApiUsage:off
 import { describe, expect, it } from "vitest"
 import type { Op } from "../native/wire.ts"
 import { defaults, makeBench } from "./harness.ts"

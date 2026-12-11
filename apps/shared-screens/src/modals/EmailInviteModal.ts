@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Invite team members by email: up to ten rows of address and role; blank rows are skipped.
  */

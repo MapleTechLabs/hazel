@@ -1,5 +1,5 @@
 /**
- * `hz:tooltip` on the web (lane A3): its children are the trigger; `label` shows above it after a
+ * `hz:tooltip` on the web: its children are the trigger; `label` shows above it after a
  * hover delay, at once on keyboard focus, and hides on leave, blur, a press or Escape. The trigger's
  * control is described by it (`aria-describedby`). Only one shows per document, as the app's
  * tooltip host keeps one (`apps/web/src/chat/tooltip-host.ts`). For a moment after one hides

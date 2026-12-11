@@ -1,6 +1,6 @@
 /**
  * Heuristic language detection for a code block on send, ported from
- * `apps/web/src/editor/detect-language.ts` (W12b); undefined when unsure.
+ * `apps/web/src/editor/detect-language.ts`; undefined when unsure.
  */
 export function detectLanguage(code: string): string | undefined {
 	const trimmed = code.trim()

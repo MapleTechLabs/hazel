@@ -1,8 +1,8 @@
 /**
- * `hz:message` (lane A5): one chat row drawn from its data (`content.ts` `MessageRow`), today's
- * `chat/message/row.ts`. A leaf: the row is one structured prop, redrawn as a whole when it changes;
- * the states are flags (`data-<flag>`), and the hover toolbar is part of the row. A right click opens
- * a menu at the pointer from the row's own `quick` and `actions` (today's context menu).
+ * `hz:message`: one chat row drawn from its data (`content.ts` `MessageRow`). A leaf: the row is one
+ * structured prop, redrawn as a whole when it changes; the states are flags (`data-<flag>`), and the
+ * hover toolbar is part of the row. A right click opens a menu at the pointer from the row's own `quick`
+ * and `actions` (today's context menu).
  *
  * A voice call's row (`row.call`) draws its card after the text: a call that goes on counts its time
  * each second from `startedAt`, here, so the row's data does not change with the clock.

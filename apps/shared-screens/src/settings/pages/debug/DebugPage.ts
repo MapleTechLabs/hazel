@@ -1,9 +1,6 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/settings/debug` (`web/src/page/settings/debug`, now deleted): a production build
- * sends the visitor on to the general settings; the dev-only diagnostics were never ported, so a
- * dev build draws nothing.
+ * `/:org/settings/debug`: a production build sends the visitor on to the general settings; the dev-only
+ * diagnostics were never ported, so a dev build draws nothing.
  */
 import { UiSchema } from "@effect/ui"
 import { Hazel } from "@hazel/ui/vocabulary/index"

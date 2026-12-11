@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The native app's `AuthFlows` (`shared-screens/src/auth/services/AuthFlows.ts`): browser sign-in
  * (`@hazel/auth/desktop`, as the native client) in JavaScriptCore. The system's sign-in sheet opens

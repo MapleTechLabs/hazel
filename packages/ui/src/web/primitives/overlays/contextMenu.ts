@@ -1,5 +1,5 @@
 /**
- * `hz:contextMenu` on the web (lane A3): its children are the region; a right click, a long press
+ * `hz:contextMenu` on the web: its children are the region; a right click, a long press
  * (touch), Shift+F10 or the ContextMenu key inside it opens the entries at the pointer or the focused
  * element (`menu-list.ts`). A pick raises `select`; a slider entry raises `change {id, value}` and stays open. In a gallery frame it draws open in place.
  */

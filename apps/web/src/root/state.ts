@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /** The shell's session and organization state. */
 import { UiSchema } from "@effect/ui"
 import { Option, Schema } from "effect"

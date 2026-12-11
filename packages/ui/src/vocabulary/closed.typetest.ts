@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Type-level checks, run by `bun run typecheck`: each `@ts-expect-error` must stay an error. They prove
  * the closed sets and the closed escape hatches (`attr`, `attrs`, `prop`, `h.el`, text placement).

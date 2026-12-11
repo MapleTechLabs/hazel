@@ -1,5 +1,5 @@
 /**
- * The editing state behind `hz:datePicker`'s segments (lane A2): React Aria's IncompleteDate,
+ * The editing state behind `hz:datePicker`'s segments: React Aria's IncompleteDate,
  * useDateFieldState and useDateSegment typing rules, plus the `dateTime` granularity. Pure: the renderer
  * owns the DOM and focus. No `primitive` export.
  */

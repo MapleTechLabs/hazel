@@ -1,10 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * The `HtmlRender` extension on the web (lane PC6): a bot's page in a sandboxed frame. It lives with
- * the app, not in `@hazel/ui`, because it speaks the domain's frame protocol
- * (`@hazel/domain/html-render`). `allow-scripts` without `allow-same-origin` keeps the page in an
- * opaque origin, away from the app's cookies and API.
+ * The `HtmlRender` extension on the web: a bot's page in a sandboxed frame. It lives with the app, not in
+ * `@hazel/ui`, because it speaks the domain's frame protocol (`@hazel/domain/html-render`). `allow-scripts`
+ * without `allow-same-origin` keeps the page in an opaque origin, away from the app's cookies and API.
  */
 import {
 	clampHtmlRenderHeight,

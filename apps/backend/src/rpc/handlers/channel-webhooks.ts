@@ -11,7 +11,7 @@ import {
 	ChannelWebhookResponse,
 	ChannelWebhookRpcs,
 } from "@hazel/domain/rpc"
-import { Effect, Option } from "effect"
+import { Config, Effect, Option } from "effect"
 import { generateTransactionId } from "../../lib/create-transactionId"
 import { requestOrganizationId } from "../../worker/objects/org/organization"
 import { withAnnotatedScope } from "../../lib/policy-utils"
@@ -29,11 +29,9 @@ const generateToken = () => {
 	return { token, tokenHash, tokenSuffix }
 }
 
-// Build the webhook URL
-const buildWebhookUrl = (webhookId: string, token: string) => {
-	const baseUrl = process.env.API_BASE_URL ?? "http://localhost:3010"
-	return `${baseUrl}/webhooks/incoming/${webhookId}/${token}`
-}
+/** The URL an incoming webhook posts to, on the api Worker's own origin. */
+const webhookUrlOf = (apiBaseUrl: string, webhookId: ChannelWebhookId, token: string) =>
+	`${apiBaseUrl}/webhooks/incoming/${webhookId}/${token}`
 
 /**
  * Channel Webhook RPC Handlers
@@ -48,6 +46,7 @@ export const ChannelWebhookRpcLive = ChannelWebhookRpcs.toLayer(
 		const db = yield* Database.Database
 		const channelWebhookPolicy = yield* ChannelWebhookPolicy
 		const orgResolver = yield* OrgResolver
+		const apiBaseUrl = yield* Config.String("API_BASE_URL")
 
 		/** The directory's `webhook_index` row (`tokenHash: null` drops it). */
 		const indexWebhook = (
@@ -133,7 +132,7 @@ export const ChannelWebhookRpcLive = ChannelWebhookRpcs.toLayer(
 							return new ChannelWebhookCreatedResponse({
 								data: webhook,
 								token, // Only returned once
-								webhookUrl: buildWebhookUrl(webhook.id, token),
+								webhookUrl: webhookUrlOf(apiBaseUrl, webhook.id, token),
 								transactionId: txid,
 							})
 						}),
@@ -226,7 +225,7 @@ export const ChannelWebhookRpcLive = ChannelWebhookRpcs.toLayer(
 							return new ChannelWebhookCreatedResponse({
 								data: updatedWebhook,
 								token, // Only returned once
-								webhookUrl: buildWebhookUrl(id, token),
+								webhookUrl: webhookUrlOf(apiBaseUrl, id, token),
 								transactionId: txid,
 							})
 						}),

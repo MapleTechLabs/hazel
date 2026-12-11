@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * The shell's children with their Layers: the app's one ClientData, the RPC client, navigation on
  * the shell's Router, and the shell's own requests (the bus).

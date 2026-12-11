@@ -84,7 +84,7 @@ export const section = defineRecipe<
 						},
 					},
 				},
-				// Settings' eyebrow (`p4-sidebar-eyebrow`, `sectionTitle` in `sidebars.ts` before PH1): a
+				// Settings' eyebrow (`p4-sidebar-eyebrow`, formerly `sectionTitle` in `sidebars.ts`): a
 				// `heading` `label` (`text-xs uppercase tracking-wider`, `fg-2`) 12px in, `pt-3`, then `pb-1`
 				// the group's 2px gap and the rows' own `p-4` under it (20px here plus the 2px row gap).
 				eyebrow: {

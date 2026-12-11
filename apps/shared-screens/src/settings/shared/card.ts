@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * A settings page's column and its cards (today's `pageLayout`, `card`, `cardHeader`, `cardBody`
  * and `pageHeader` at `title` size): a header band over a hairline, then the body.

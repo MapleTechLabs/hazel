@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * "New signal" (today's `picker-view.ts`, Wonder `you`): pick a template; thresholds, scope and
  * severity come on the next step. Mounted while open, so it starts fresh each time.

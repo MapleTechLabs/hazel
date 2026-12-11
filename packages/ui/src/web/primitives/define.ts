@@ -1,7 +1,7 @@
 /**
- * What each `hz:*` tag is in the DOM (C0). Structure is built once at create time with one content
- * parent for the renderer's children; props later only change attributes, text and internal swaps.
- * Each renderer is a file `primitives/<group>/<tag>.ts` exporting `primitive` (the glob registry).
+ * What each `hz:*` tag is in the DOM. Structure is built once at create time with one content parent for
+ * the renderer's children; props later only change attributes, text and internal swaps. Each renderer is
+ * a file `primitives/<group>/<tag>.ts` exporting `primitive` (the glob registry).
  */
 import type { Json } from "../../native/wire.ts"
 import { tags, type TagKey } from "../../vocabulary/spec.ts"

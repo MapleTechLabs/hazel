@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * `/:org/customers/list?view=`, the customers list (`docs/customers/spec.md` §3): saved-view tabs over the
  * synced accounts (drag to reorder, the view menu, save and delete), the controls (search, filters, sort,

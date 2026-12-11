@@ -1,5 +1,3 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
  * Keyboard shortcuts (Discord's Mod+/ "Keyboard Combos"): every action on the user's keys, by category, in
  * the platform's notation.

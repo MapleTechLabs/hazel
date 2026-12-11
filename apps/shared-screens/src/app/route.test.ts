@@ -1,4 +1,3 @@
-// @effect-diagnostics experimentalApiUsage:off
 import { describe, expect, it } from "vitest"
 import { AppRoute, hrefOf, routeOfPath } from "./route"
 import parity from "./route.parity.json"

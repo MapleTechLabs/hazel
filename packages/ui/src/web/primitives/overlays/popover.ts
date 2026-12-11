@@ -1,5 +1,5 @@
 /**
- * `hz:popover` on the web (lane A3): a non-modal panel the view opens (`open`) and is asked to close
+ * `hz:popover` on the web: a non-modal panel the view opens (`open`) and is asked to close
  * (`dismiss`: Escape, a press outside). It anchors at `anchorTo` (a run of a keyed leaf, such as a
  * pressed mention), else at its `anchor` slot, else at what had focus when it opened.
  *

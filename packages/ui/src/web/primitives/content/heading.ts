@@ -1,4 +1,3 @@
-// Owned by lane A1 (`docs/hazel-ui.md`, "Phase 2: lanes").
 import { definePrimitive, option } from "../define.ts"
 import { ensureStyles } from "./styles.ts"
 

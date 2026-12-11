@@ -5,7 +5,7 @@ import { adaUserId } from "../snapshot"
 
 /**
  * `/hazel/customers/settings/unmatched`: Stripe customers with a strong, a weak and no suggestion,
- * Clerk users, Maple groups by events, one ignored record and an ignore rule (PK10).
+ * Clerk users, Maple groups by events, one ignored record and an ignore rule.
  */
 
 const NOW = Date.parse("2026-11-26T15:00:00Z")

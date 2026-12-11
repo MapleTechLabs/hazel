@@ -1,10 +1,7 @@
-// Effect UI is a public preview: every API is experimental by design here.
-// @effect-diagnostics experimentalApiUsage:off
 /**
- * `/:org/notifications` and its `unreads` and `all` tabs (`web/src/page/notifications/inbox`,
- * now deleted), Discord's inbox: Mentions and All are the shared Activity screen, mounted here;
- * Unreads lists the channels with messages the user has not read. The notifications layout around
- * it (sidebar, scroll column) is the shell's.
+ * `/:org/notifications` and its `unreads` and `all` tabs, Discord's inbox: Mentions and All are the
+ * shared Activity screen, mounted here; Unreads lists the channels with messages the user has not read.
+ * The notifications layout around it (sidebar, scroll column) is the shell's.
  */
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import type { RowAction } from "@hazel/ui/vocabulary/content"
