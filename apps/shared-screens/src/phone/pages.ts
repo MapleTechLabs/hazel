@@ -23,8 +23,6 @@ import { ChannelIntegrationsPage } from "../channel-settings/pages/integrations/
 import { OverviewPage as ChannelOverviewPage } from "../channel-settings/pages/overview/OverviewPage"
 import { HostedChannelSidebar } from "../channel-sidebar/hosted"
 import { HostedChannelScreen } from "../chat/hosted"
-import { ChatIndexPage } from "../chat/pages/ChatIndexPage"
-import { ChatDmsPage } from "../chat/pages/dms/ChatDmsPage"
 import { FilesPage } from "../chat/pages/files/FilesPage"
 import { MediaPage } from "../chat/pages/files/media/MediaPage"
 import { AttentionPage } from "../customers/pages/attention/AttentionPage"
@@ -44,8 +42,6 @@ import { SupportReportPage } from "../customers/pages/support/SupportReportPage"
 import { HostedDms } from "../dms/hosted"
 import { AgentsPage } from "../my-settings/pages/agents/AgentsPage"
 import { AppearancePage } from "../my-settings/pages/appearance/AppearancePage"
-import { DesktopSettingsPage } from "../my-settings/pages/desktop/DesktopPage"
-import { DesktopUpdate } from "../my-settings/platform"
 import { LinkedAccountsPage } from "../my-settings/pages/linked-accounts/LinkedAccountsPage"
 import { NotificationsPage as NotificationSettingsPage } from "../my-settings/pages/notifications/NotificationsPage"
 import { ProfilePage as MyProfilePage } from "../my-settings/pages/profile/ProfilePage"
@@ -100,9 +96,11 @@ export const phonePage = <Msg>(h: Hazel.H<Msg>, href: string, call: PageCall) =>
 		SetupOrganization: ({ props }) => SetupOrganizationPage(h, { key: href, props }),
 		SelectOrganization: ({ props }) => SelectOrganizationPage(h, { key: href, props }),
 		ChannelList: ({ props }) => HostedChannelSidebar(h, { key: href, props }),
-		ChatIndex: ({ props }) => ChatIndexPage(h, { key: href, props }),
+		// The split layout's chat index and DM cards: the phone is always stacked
+		// (`PhoneShell`), so `app/screens.ts` names `ChannelList` and `DmsList` instead.
+		ChatIndex: browserOnly,
 		DmsList: ({ props }) => HostedDms(h, { key: href, props }),
-		DmsCards: ({ props }) => ChatDmsPage(h, { key: href, props }),
+		DmsCards: browserOnly,
 		ChannelScreen: ({ props }) => HostedChannelScreen(h, { key: href, props }),
 		ChannelPage: browserOnly,
 		Files: ({ props }) => FilesPage(h, { key: href, props }),
@@ -131,12 +129,9 @@ export const phonePage = <Msg>(h: Hazel.H<Msg>, href: string, call: PageCall) =>
 		Integration: ({ props }) => IntegrationPage(h, { key: href, props }),
 		Appearance: ({ props }) => AppearancePage(h, { key: href, props }),
 		NotificationSettings: ({ props }) => NotificationSettingsPage(h, { key: href, props }),
-		// The native app neither opens at login nor updates itself: the App Store does.
-		DesktopSettings: () =>
-			DesktopSettingsPage(h, {
-				key: href,
-				props: { hasAutostart: false, hasUpdates: false, update: DesktopUpdate.Idle() },
-			}),
+		// `MySettingsDesktop` draws "Desktop app" on the phone (`desktopOnly`): launch at login and
+		// updates belong to the desktop app, and the App Store updates this one.
+		DesktopSettings: browserOnly,
 		Keybinds: browserOnly,
 		MyProfile: ({ props }) => MyProfilePage(h, { key: href, props }),
 		Agents: ({ props }) => AgentsPage(h, { key: href, props }),
