@@ -1,7 +1,7 @@
 {
 	"apps/backend": {
 		"asAny": 4,
-		"asNever": 26,
+		"asNever": 25,
 		"asUnknownAs": 14,
 		"bigFile": 12,
 		"catchCause": 10,
@@ -9,7 +9,7 @@
 		"jsonParse": 8,
 		"moduleLet": 3,
 		"newPromise": 3,
-		"orDie": 91,
+		"orDie": 61,
 		"processEnv": 1,
 		"stringId": 203,
 		"switch": 37,
