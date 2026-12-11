@@ -149,7 +149,10 @@ describe("PhoneShell navigation", () => {
 		expect(gateRouteOf(signedOut.session)?._tag).toBe("SignIn")
 		// Sign-in again is the screen on show; signing up is pushed over it.
 		expect(open(signedOut, "/sign-in")).toBe(signedOut)
-		expect(open(signedOut, "/sign-up").stacks.home).toEqual(["/sign-up"])
+		const signingUp = open(signedOut, "/sign-up")
+		expect(signingUp.stacks.home).toEqual(["/sign-up"])
+		// Sign-up's "Sign in" goes back to the gate's page under it.
+		expect(open(signingUp, "/sign-in?redirect_url=%2F").stacks.home).toEqual([])
 		const newAccount: Session = {
 			...sessionOf("hazel"),
 			user: { ...me, isOnboarded: false },

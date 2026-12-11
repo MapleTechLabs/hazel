@@ -221,9 +221,10 @@ const withStack = (
 export const open = (model: PhoneShellModel, href: string): PhoneShellModel => {
 	const route = routeOfPath(href)
 	if (route._tag === "NotFound") return model
-	// The gate's own page (onboarding's next step, sign-in again) is the screen already shown: it
-	// keeps its own state, as a tab root does.
-	if (gateRouteOf(model.session)?._tag === route._tag) return model
+	// The gate's own page (onboarding's next step, sign-in again) is the tab's root: shown, it keeps
+	// its own state, as a tab root does; from a screen pushed over it (sign-up's "Sign in"), it is back.
+	if (gateRouteOf(model.session)?._tag === route._tag)
+		return model.stacks[model.tab].length === 0 ? model : pop(model, model.stacks[model.tab].length)
 	// `/` (a "Go to Hazel" link, a bare deep link) is the workspace's home: the Home tab at its root,
 	// as the web's root redirect sends a phone to its chat list.
 	if (route._tag === "Root")
