@@ -12,6 +12,7 @@ import {
 	openModal,
 	open,
 	openCall,
+	openLink,
 	otherOrganizationOf,
 	pressCall,
 	receiveCall,
@@ -112,6 +113,27 @@ describe("PhoneShell navigation", () => {
 		// Signed out there is no workspace: the invitation stays over the sign-in gate.
 		expect(receiveSession(started, SIGNED_OUT).stacks.home).toEqual(["/invite/abc"])
 		expect(receiveSession(started, sessionOf("acme")).stacks.home).toEqual(["/invite/abc"])
+	})
+
+	it("keeps a workspace link opened while signed out for sign-in to come back to", () => {
+		const signInBack = (model: ReturnType<typeof receiveSession>) => {
+			const gate = gateRouteOf(model.session, model.returnTo)
+			return gate !== null && gate._tag === "SignIn" ? Option.getOrNull(gate.redirectUrl) : null
+		}
+		// The app started with it, before it knew it was signed out.
+		const started = receiveSession(open(empty, `/hazel/chat/${C}`), SIGNED_OUT)
+		expect(started.stacks.home).toEqual([])
+		expect(signInBack(started)).toBe(`/hazel/chat/${C}`)
+		// Tapped while the sign-in page shows: no switch is asked, sign-in comes back to it.
+		const tapped = openLink(receiveSession(empty, SIGNED_OUT), `/acme/chat/${C}`)
+		expect(tapped.switchTo).toBeNull()
+		expect(signInBack(tapped.model)).toBe(`/acme/chat/${C}`)
+		// Signed in, the same link asks for that workspace.
+		const atHazel = receiveSession(empty, sessionOf("hazel"))
+		expect(openLink(atHazel, `/acme/chat/${C}`)).toMatchObject({
+			switchTo: "acme",
+			model: { pendingHref: `/acme/chat/${C}` },
+		})
 	})
 
 	it("starts the tabs over for another organization, not for the same one", () => {

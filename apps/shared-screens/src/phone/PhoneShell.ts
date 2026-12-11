@@ -294,8 +294,13 @@ export const receiveSession = (model: PhoneShellModel, session: Session): PhoneS
 		const first: PhoneShellModel = { ...model, session, organizationId }
 		const isHere = (href: string) => otherOrganizationOf(first, href) === null
 		const { home, dms, activity, more } = model.stacks
+		// Signed out, a link into a workspace the app was started with waits for sign-in instead.
+		const waiting = model.stacks[model.tab].findLast((href) => !isHere(href))
+		const returnTo =
+			session.auth === "SignedOut" && model.returnTo === null ? (waiting ?? null) : model.returnTo
 		return {
 			...first,
+			returnTo,
 			stacks: {
 				home: home.filter(isHere),
 				dms: dms.filter(isHere),
@@ -321,6 +326,21 @@ export const otherOrganizationOf = (model: PhoneShellModel, href: string): strin
 	const route = routeOfPath(href)
 	const slug = "orgSlug" in route ? route.orgSlug : null
 	return slug !== null && model.session !== null && slug !== model.session.orgSlug ? slug : null
+}
+
+/**
+ * A link opened: here, it opens; into another workspace, it is pending while the session moves
+ * there (`switchTo`, so the session that answers finds it); signed out, it waits for sign-in,
+ * which comes back to it.
+ */
+export const openLink = (
+	model: PhoneShellModel,
+	href: string,
+): { readonly model: PhoneShellModel; readonly switchTo: string | null } => {
+	const orgSlug = otherOrganizationOf(model, href)
+	if (orgSlug === null) return { model: open(model, href), switchTo: null }
+	if (model.session?.auth === "SignedOut") return { model: { ...model, returnTo: href }, switchTo: null }
+	return { model: { ...model, pendingHref: href }, switchTo: orgSlug }
 }
 
 /** Moves the session to the organization at `orgSlug` (`CurrentSession.switchTo`). */
@@ -467,11 +487,10 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 			Match.valueTags(intent, {
 				Open: ({ href }) => {
 					if (routeOfPath(href)._tag === "NotFound") return toast("This page isn't in the app")($)
-					const orgSlug = otherOrganizationOf($.model, href)
-					// Pending before the switch, so the session that answers it finds the link.
-					return orgSlug === null
-						? open($.model, href)
-						: $.set({ ...$.model, pendingHref: href }).run(SwitchToOrganization.make({ orgSlug }))
+					const { model, switchTo } = openLink($.model, href)
+					return switchTo === null
+						? model
+						: $.set(model).run(SwitchToOrganization.make({ orgSlug: switchTo }))
 				},
 				// As `Open`: a path the table lacks says so, never just drops the screen it replaces.
 				Replace: ({ href }) =>
