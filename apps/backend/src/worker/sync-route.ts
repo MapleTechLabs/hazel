@@ -36,22 +36,25 @@
  * request span (and its `SyncDO.connect` or `SyncDO.warm`) is that span's child.
  */
 import { SYNC_MUX_SUBPROTOCOL, SYNC_SUBPROTOCOL, SyncCloseCode, type SyncMuxOpen } from "@hazel/domain/sync"
-import { type MuxOpenResult, refuseMuxStream, startMuxSession, toHttpServerResponse } from "@hazel/sync-do"
+import {
+	closeSocket,
+	makeSocketPair,
+	type MuxOpenResult,
+	refuseMuxStream,
+	startMuxSession,
+	toHttpServerResponse,
+	upgradedSocket,
+	upgradeResponse,
+} from "@hazel/sync-do"
 import * as AccessToken from "@hazel/auth/access-token"
 import { Clock, type Context, Effect, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse, HttpTraceContext } from "effect/http"
 import { AgentAccess, isAgentToken } from "../services/agent-access"
 import { HazelSession, type VerifiedUser } from "../services/hazel-session"
 import { ChannelId, OrganizationId, type UserId } from "@hazel/schema"
-import type { Socket } from "effect/socket"
 import { type ChannelIndexRow, Directory } from "../services/directory"
 import { isObjectKind, OBJECT_NAMESPACES, type ObjectKind } from "./objects/kinds"
 import { encodeSyncPrincipal, OBJECT_ID_HEADER, PRINCIPAL_HEADER, WARM_HEADER } from "./objects/principal"
-
-interface WorkerdSocket {
-	accept(): void
-	close(code?: number, reason?: string): void
-}
 
 interface Namespace {
 	getByName(name: string): { fetch(request: Request): Promise<Response> }
@@ -99,21 +102,12 @@ export const tokenFromProtocols = (
 
 const isJwt = (token: string) => token.split(".").length === 3
 
-const makePair = () =>
-	new (globalThis as unknown as { WebSocketPair: new () => Record<0 | 1, WorkerdSocket> }).WebSocketPair()
-
 /** A 101 whose socket is closed right away with `code`, so the browser sees the reason. */
 export const acceptAndClose = (code: number, reason: string, protocol: string = SYNC_SUBPROTOCOL) => {
-	const pair = makePair()
-	pair[1].accept()
-	pair[1].close(code, reason)
-	return toHttpServerResponse(
-		new Response(null, {
-			status: 101,
-			webSocket: pair[0],
-			headers: { "Sec-WebSocket-Protocol": protocol },
-		} as unknown as ResponseInit),
-	)
+	const { client, server } = makeSocketPair()
+	server.accept()
+	closeSocket(server, code, reason)
+	return toHttpServerResponse(upgradeResponse(client, protocol))
 }
 
 /** Where a socket goes once its token checks out, or the close code it gets instead. */
@@ -484,12 +478,8 @@ export const makeSyncRoute = (env: Record<string, unknown>) =>
 								headers: { upgrade: "websocket", "sec-websocket-protocol": SYNC_SUBPROTOCOL },
 							}),
 						)
-						const socket = (
-							response as Response & {
-								webSocket?: (WorkerdSocket & Socket.WebSocketLike) | null
-							}
-						).webSocket
-						if (socket === undefined || socket === null) {
+						const socket = upgradedSocket(response)
+						if (socket === undefined) {
 							yield* Effect.logError("Sync object answered without a socket", {
 								source: `${kind}:${id}`,
 								status: response.status,
@@ -535,17 +525,10 @@ export const makeSyncRoute = (env: Record<string, unknown>) =>
 					if (Option.isNone(verified.user)) {
 						return acceptAndClose(SyncCloseCode.Reauth, "invalid_token", SYNC_MUX_SUBPROTOCOL)
 					}
-					const pair = makePair()
-					const server = pair[1] as WorkerdSocket & Socket.WebSocketLike
+					const { client, server } = makeSocketPair()
 					server.accept()
 					yield* startMuxSession(server, openMuxStream(verified.user.value.user.id, verify))
-					return toHttpServerResponse(
-						new Response(null, {
-							status: 101,
-							webSocket: pair[0],
-							headers: { "Sec-WebSocket-Protocol": SYNC_MUX_SUBPROTOCOL },
-						} as unknown as ResponseInit),
-					)
+					return toHttpServerResponse(upgradeResponse(client, SYNC_MUX_SUBPROTOCOL))
 				}).pipe(Effect.withSpan("SyncRoute.muxUpgrade")),
 			)
 

@@ -30,7 +30,18 @@ import {
 } from "@hazel/domain/live"
 import { SyncCloseCode, SYNC_SUBPROTOCOL } from "@hazel/domain/sync"
 import { ChannelId, MessageId, UserId } from "@hazel/schema"
-import type { SyncObjectState, SyncSocket } from "@hazel/sync-do"
+import {
+	closeSocket,
+	echoedProtocol,
+	makeSocketPair,
+	messageText,
+	readAttachment,
+	sendText,
+	type SyncObjectState,
+	type SyncSocket,
+	upgradeResponse,
+	writeAttachment,
+} from "@hazel/sync-do"
 import { Clock, Context, Effect, Exit, Option, Schema } from "effect"
 import { callObject } from "../objects/calls"
 import { LiveAccessCall } from "../objects/channel/live-access"
@@ -145,20 +156,9 @@ const FINALIZE_MAX_ATTEMPTS = 6
 export const ACCESS_RECHECK_MS = 30_000
 const finalizeBackoff = (attempts: number) => Math.min(60_000, 1000 * 2 ** attempts)
 
+/** Sends `frame`; a closing socket drops it (its close event cleans up). */
 const send = (socket: SyncSocket, frame: LiveServerFrame) => {
-	try {
-		socket.send(encodeLiveServerFrame(frame))
-	} catch {
-		// The socket is closing; its close event cleans up.
-	}
-}
-
-const close = (socket: SyncSocket, code: number, reason: string) => {
-	try {
-		socket.close(code, reason)
-	} catch {
-		// Already closed.
-	}
+	sendText(socket, encodeLiveServerFrame(frame))
 }
 
 const isAttachment = (value: unknown): value is LiveAttachment =>
@@ -193,13 +193,13 @@ export const makeMessageLiveRuntime = (options: LiveRuntimeOptions) =>
 				if (frames.length === 0) return
 				const now = yield* Clock.currentTimeMillis
 				for (const socket of sockets()) {
-					const attachment = socket.deserializeAttachment()
-					if (!isAttachment(attachment)) {
-						close(socket, 1011, "session_state_lost")
+					const attachment = readAttachment(socket, isAttachment)
+					if (attachment === undefined) {
+						closeSocket(socket, 1011, "session_state_lost")
 						continue
 					}
 					if (attachment.expiresAt !== null && attachment.expiresAt <= now) {
-						close(socket, SyncCloseCode.Reauth, "token_expired")
+						closeSocket(socket, SyncCloseCode.Reauth, "token_expired")
 						continue
 					}
 					for (const frame of frames) send(socket, frame)
@@ -274,13 +274,13 @@ export const makeMessageLiveRuntime = (options: LiveRuntimeOptions) =>
 			const now = yield* Clock.currentTimeMillis
 			const byUser = new Map<UserId, Array<SyncSocket>>()
 			for (const socket of open) {
-				const attachment = socket.deserializeAttachment()
-				if (!isAttachment(attachment)) {
-					close(socket, 1011, "session_state_lost")
+				const attachment = readAttachment(socket, isAttachment)
+				if (attachment === undefined) {
+					closeSocket(socket, 1011, "session_state_lost")
 					continue
 				}
 				if (attachment.expiresAt !== null && attachment.expiresAt <= now) {
-					close(socket, SyncCloseCode.Reauth, "token_expired")
+					closeSocket(socket, SyncCloseCode.Reauth, "token_expired")
 					continue
 				}
 				byUser.set(attachment.userId, [...(byUser.get(attachment.userId) ?? []), socket])
@@ -299,7 +299,7 @@ export const makeMessageLiveRuntime = (options: LiveRuntimeOptions) =>
 					}),
 				)
 				if (refusal === undefined) continue
-				for (const socket of userSockets) close(socket, refusal.code, refusal.reason)
+				for (const socket of userSockets) closeSocket(socket, refusal.code, refusal.reason)
 				closed += userSockets.length
 			}
 			yield* Effect.annotateCurrentSpan({ "live.rechecked_users": byUser.size, "live.closed": closed })
@@ -424,10 +424,10 @@ export const makeMessageLiveRuntime = (options: LiveRuntimeOptions) =>
 					expiresAt: principal.expiresAt,
 				}
 				options.state.acceptWebSocket(socket, decision === "accepted" ? [SOCKET_TAG] : [])
-				socket.serializeAttachment(attachment)
+				writeAttachment(socket, attachment)
 				const now = yield* Clock.currentTimeMillis
 				if (decision === "accepted" && attachment.expiresAt !== null && attachment.expiresAt <= now) {
-					close(socket, SyncCloseCode.Reauth, "token_expired")
+					closeSocket(socket, SyncCloseCode.Reauth, "token_expired")
 					return "expired" as const
 				}
 				switch (decision) {
@@ -436,13 +436,13 @@ export const makeMessageLiveRuntime = (options: LiveRuntimeOptions) =>
 						yield* scheduleAlarm
 						break
 					case "forbidden":
-						close(socket, SyncCloseCode.Forbidden, "forbidden")
+						closeSocket(socket, SyncCloseCode.Forbidden, "forbidden")
 						break
 					case "not_found":
-						close(socket, SyncCloseCode.NotFound, "not_found")
+						closeSocket(socket, SyncCloseCode.NotFound, "not_found")
 						break
 					default:
-						close(socket, 1011, "unavailable")
+						closeSocket(socket, 1011, "unavailable")
 				}
 				yield* Effect.annotateCurrentSpan({ "live.socket": decision })
 				return decision
@@ -459,27 +459,17 @@ export const makeMessageLiveRuntime = (options: LiveRuntimeOptions) =>
 				if (Option.isNone(principal) || Option.isNone(messageId) || Option.isNone(channelId)) {
 					return new Response("Missing live principal", { status: 400 })
 				}
-				const Pair = (globalThis as unknown as { WebSocketPair: new () => Record<0 | 1, SyncSocket> })
-					.WebSocketPair
-				const pair = new Pair()
-				yield* adopt(pair[1], principal.value, messageId.value, channelId.value)
-				const offered = (request.headers.get("Sec-WebSocket-Protocol") ?? "")
-					.split(",")
-					.map((protocol) => protocol.trim())
-				// The token rides as the second entry; echo only the protocol.
-				const headers = offered.includes(SYNC_SUBPROTOCOL)
-					? { "Sec-WebSocket-Protocol": SYNC_SUBPROTOCOL }
-					: undefined
-				return new Response(null, { status: 101, webSocket: pair[0], headers } as ResponseInit)
+				const { client, server } = makeSocketPair()
+				yield* adopt(server, principal.value, messageId.value, channelId.value)
+				return upgradeResponse(client, echoedProtocol(request, SYNC_SUBPROTOCOL))
 			})
 
 		const onMessage = (socket: SyncSocket, message: string | ArrayBuffer) =>
 			Effect.sync(() => {
-				const text = typeof message === "string" ? message : new TextDecoder().decode(message)
-				if (Option.isSome(decodeLiveClientFrame(text))) send(socket, { _tag: "Pong" })
+				if (Option.isSome(decodeLiveClientFrame(messageText(message)))) send(socket, { _tag: "Pong" })
 			})
 
-		const onClose = (socket: SyncSocket) => Effect.sync(() => close(socket, 1000, "closed"))
+		const onClose = (socket: SyncSocket) => Effect.sync(() => closeSocket(socket, 1000, "closed"))
 
 		const alarm = Effect.gen(function* () {
 			// Any wake retries a pending snapshot: a recheck firing before its backoff only retries early.

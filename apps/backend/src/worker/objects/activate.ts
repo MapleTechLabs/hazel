@@ -7,8 +7,8 @@
  */
 import * as SqliteDo from "@effect/sql-sqlite-do/SqliteClient"
 import { bindBotGateways } from "@hazel/bot-gateway/object"
-import type { SyncObjectState, SyncSocket } from "@hazel/sync-do"
-import { toHttpServerResponse } from "@hazel/sync-do"
+import type { SyncObjectState } from "@hazel/sync-do"
+import { socketHandlers, toHttpServerResponse } from "@hazel/sync-do"
 import { workerEnvLayer } from "@hazel/infra/worker-runtime"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import { RuntimeContext } from "alchemy/RuntimeContext"
@@ -168,15 +168,7 @@ export const activateObject = (kind: ObjectKind) =>
 						(raw as unknown as { abort(reason?: string): void }).abort("operator reset"),
 					),
 				fetch,
-				webSocketMessage: (socket: Cloudflare.WebSocket, message: string | ArrayBuffer) =>
-					object.onMessage(socket.ws as unknown as SyncSocket, message),
-				webSocketClose: (socket: Cloudflare.WebSocket) =>
-					object.onClose(socket.ws as unknown as SyncSocket),
-				// An errored socket is gone too: run the close path so presence goes offline.
-				webSocketError: (socket: Cloudflare.WebSocket, error: unknown) =>
-					Effect.logWarning(`${kind} object socket errored`, error).pipe(
-						Effect.andThen(object.onClose(socket.ws as unknown as SyncSocket)),
-					),
+				...socketHandlers(`${kind} object`, object),
 				alarm: () => object.alarm.pipe(logFailure("alarm"), Effect.provide(RuntimeContext.phantom)),
 			}
 		})

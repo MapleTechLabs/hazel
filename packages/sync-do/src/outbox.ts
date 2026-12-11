@@ -3,7 +3,7 @@
  * object's effect `SqlClient`, so it commits or rolls back with the caller's transaction. The object
  * drains right after its commit; the alarm retries with backoff. Receivers dedupe with `withInbox`.
  */
-import { Cause, Clock, Effect, Exit, Option, Random, Semaphore } from "effect"
+import { Cause, Clock, Effect, Exit, Option, Random, Schema, Semaphore } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import type { SqlError } from "effect/sql/SqlError"
 import { OutboxDeliveryError } from "./errors.ts"
@@ -139,14 +139,27 @@ export const nextOutboxAlarm: Effect.Effect<number | undefined, StoreError, SqlC
 	},
 )
 
-const decodeRow = (row: RawOutboxRow): OutboxRow => ({
-	id: row.id,
-	target: row.target,
-	kind: row.kind,
-	payload: JSON.parse(row.payload),
-	attempts: row.attempts,
-	createdAt: row.createdAt,
-})
+const decodePayload = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))
+
+/** A payload that is not JSON can never be delivered: its row goes dead. */
+const decodeRow = (row: RawOutboxRow): Effect.Effect<OutboxRow, OutboxDeliveryError> =>
+	decodePayload(row.payload).pipe(
+		Effect.map((payload) => ({
+			id: row.id,
+			target: row.target,
+			kind: row.kind,
+			payload,
+			attempts: row.attempts,
+			createdAt: row.createdAt,
+		})),
+		Effect.mapError(
+			(issue) =>
+				new OutboxDeliveryError({
+					message: `Outbox payload is not JSON: ${issue.message}`,
+					retryable: false,
+				}),
+		),
+	)
 
 type AttemptOutcome = "delivered" | "retried" | "dead"
 
@@ -173,19 +186,19 @@ const claimed = <A, E, R>(
 			)
 
 /**
- * One delivery attempt of `raw`: deletes it on success, marks it `dead` on a non-retryable
+ * One delivery attempt of `row`: deletes it on success, marks it `dead` on a non-retryable
  * failure, else backs it off. Interrupts propagate.
  */
 const attemptRow = <R>(
 	deliver: (row: OutboxRow) => Effect.Effect<void, OutboxDeliveryError, R>,
-	raw: RawOutboxRow,
+	row: RawOutboxRow,
 	now: number,
 	policy: BackoffPolicy,
 	timeoutMs: number,
 ): Effect.Effect<AttemptOutcome, StoreError, SqlClient | R> =>
 	Effect.gen(function* () {
-		const row = decodeRow(raw)
-		const exit = yield* deliver(row).pipe(
+		const exit = yield* decodeRow(row).pipe(
+			Effect.flatMap(deliver),
 			Effect.timeoutOrElse({
 				duration: timeoutMs,
 				orElse: () =>

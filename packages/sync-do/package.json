@@ -6,6 +6,7 @@
 	"main": "src/index.ts",
 	"exports": {
 		".": "./src/index.ts",
+		"./socket": "./src/socket.ts",
 		"./testing": "./src/testing.ts"
 	},
 	"scripts": {

@@ -4,8 +4,8 @@
  * HTTP API's writes and reads, and by `/live/:messageId` (`../live-route.ts`) for sockets.
  */
 import type { MessageId } from "@hazel/schema"
-import type { SyncObjectState, SyncSocket } from "@hazel/sync-do"
-import { toHttpServerResponse } from "@hazel/sync-do"
+import type { SyncObjectState } from "@hazel/sync-do"
+import { socketHandlers, toHttpServerResponse } from "@hazel/sync-do"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 import { Cause, Effect, Layer } from "effect"
@@ -60,14 +60,7 @@ export const MessageLiveObjectLive = MessageLiveObject.make(
 				write: (request: unknown) => rpc.write(request).pipe(logged("write")),
 				read: (request: unknown) => rpc.read(request).pipe(logged("read")),
 				fetch,
-				webSocketMessage: (socket: Cloudflare.WebSocket, message: string | ArrayBuffer) =>
-					runtime.onMessage(socket.ws as unknown as SyncSocket, message),
-				webSocketClose: (socket: Cloudflare.WebSocket) =>
-					runtime.onClose(socket.ws as unknown as SyncSocket),
-				webSocketError: (socket: Cloudflare.WebSocket, error: unknown) =>
-					Effect.logWarning("MessageLiveObject socket errored", error).pipe(
-						Effect.andThen(runtime.onClose(socket.ws as unknown as SyncSocket)),
-					),
+				...socketHandlers("MessageLiveObject", runtime),
 				alarm: () => runtime.alarm.pipe(logged("alarm"), Effect.provide(RuntimeContext.phantom)),
 			}
 		})

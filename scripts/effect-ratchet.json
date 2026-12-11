@@ -2,7 +2,7 @@
 	"apps/backend": {
 		"asAny": 4,
 		"asNever": 26,
-		"asUnknownAs": 24,
+		"asUnknownAs": 14,
 		"bigFile": 12,
 		"catchCause": 10,
 		"effectPromise": 46,
@@ -13,16 +13,16 @@
 		"processEnv": 1,
 		"stringId": 203,
 		"switch": 37,
-		"tryCatch": 16
+		"tryCatch": 14
 	},
 	"apps/bot-gateway": {
-		"asUnknownAs": 6,
+		"asUnknownAs": 3,
 		"effectPromise": 2,
-		"jsonParse": 3,
+		"jsonParse": 2,
 		"orDie": 1,
 		"stringId": 12,
 		"switch": 4,
-		"tryCatch": 9
+		"tryCatch": 6
 	},
 	"apps/docs": {
 		"asAny": 2
@@ -192,12 +192,11 @@
 	},
 	"packages/sync-do": {
 		"asNever": 3,
-		"asUnknownAs": 1,
 		"bigFile": 1,
 		"catchCause": 3,
-		"jsonParse": 4,
+		"jsonParse": 1,
 		"switch": 1,
-		"tryCatch": 6
+		"tryCatch": 4
 	},
 	"packages/ui": {
 		"asAny": 3,
