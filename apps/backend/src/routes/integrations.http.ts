@@ -372,13 +372,17 @@ const handleGetOAuthUrl = Effect.fn("integrations.getOAuthUrl")(function* (
 	}
 
 	if (Option.isSome(broker)) {
-		const brokerUrl = yield* Effect.promise(() =>
-			brokerAuthorizationUrl(broker.value, provider, {
-				organizationId: orgId,
-				userId: currentUser.id,
-				level,
-				returnTo: stateData.returnTo,
-			}),
+		const brokerUrl = yield* brokerAuthorizationUrl(broker.value, provider, {
+			organizationId: orgId,
+			userId: currentUser.id,
+			level,
+			returnTo: stateData.returnTo,
+		}).pipe(
+			Effect.catchTag("CryptoError", (cause) =>
+				Effect.fail(
+					InternalServerError.withCause({ message: "OAUTH_BROKER_PRIVATE_KEY cannot sign", cause }),
+				),
+			),
 		)
 		yield* Effect.logInfo("OAuth flow initiated through the broker", {
 			event: "oauth_flow_initiated",

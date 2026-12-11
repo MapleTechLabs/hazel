@@ -1,5 +1,4 @@
-import { createHash, randomBytes } from "node:crypto"
-import { ChannelRepo, ChannelWebhookRepo } from "@hazel/backend-core"
+import { ChannelRepo, ChannelWebhookRepo, Crypto } from "@hazel/backend-core"
 import { Database } from "@hazel/db"
 import { CurrentUser, ErrorUtils, withRemapDbErrors } from "@hazel/domain"
 import type { ChannelId, ChannelWebhookId, OrganizationId } from "@hazel/schema"
@@ -12,6 +11,7 @@ import {
 	ChannelWebhookRpcs,
 } from "@hazel/domain/rpc"
 import { Config, Effect, Option } from "effect"
+import { Hex } from "effect/encoding"
 import { generateTransactionId } from "../../lib/create-transactionId"
 import { requestOrganizationId } from "../../worker/objects/org/organization"
 import { withAnnotatedScope } from "../../lib/policy-utils"
@@ -21,13 +21,12 @@ import { WebhookBotService } from "../../services/webhook-bot-service"
 import { DirectoryEffects } from "../../worker/objects/effects/directory-effects"
 import { enqueueEffect } from "../../worker/objects/effects/registry"
 
-// Generate a secure token and return both the plain token and its hash
-const generateToken = () => {
-	const token = randomBytes(32).toString("hex")
-	const tokenHash = createHash("sha256").update(token).digest("hex")
-	const tokenSuffix = token.slice(-4)
-	return { token, tokenHash, tokenSuffix }
-}
+/** A fresh webhook token (shown once), its SHA-256 hex (stored) and its last four characters. */
+const generateToken = Effect.gen(function* () {
+	const crypto = yield* Crypto
+	const token = Hex.encode(yield* crypto.randomBytes(32))
+	return { token, tokenHash: yield* crypto.sha256Hex(token), tokenSuffix: token.slice(-4) }
+})
 
 /** The URL an incoming webhook posts to, on the api Worker's own origin. */
 const webhookUrlOf = (apiBaseUrl: string, webhookId: ChannelWebhookId, token: string) =>
@@ -86,7 +85,7 @@ export const ChannelWebhookRpcLive = ChannelWebhookRpcs.toLayer(
 							const channel = channelOption.value
 
 							// Generate token
-							const { token, tokenHash, tokenSuffix } = generateToken()
+							const { token, tokenHash, tokenSuffix } = yield* generateToken
 
 							// Get or create bot user based on whether this is an integration webhook
 							const botUser = yield* Option.fromNullishOr(payload.integrationProvider).pipe(
@@ -210,7 +209,7 @@ export const ChannelWebhookRpcLive = ChannelWebhookRpcs.toLayer(
 							}
 
 							// Generate new token
-							const { token, tokenHash, tokenSuffix } = generateToken()
+							const { token, tokenHash, tokenSuffix } = yield* generateToken
 
 							// Update token
 							const [updatedWebhook] = yield* webhookRepo.updateToken(

@@ -9,8 +9,9 @@
  * the parts as one file (`worker/org-export-route.ts`). The signing key is derived from
  * `INTEGRATION_ENCRYPTION_KEY`, which every stage has, so it needs no config of its own.
  */
+import { Crypto } from "@hazel/backend-core"
 import type { R2Bucket } from "@cloudflare/workers-types"
-import { Config, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { Config, Context, Effect, Layer, Option, Schema } from "effect"
 
 /** How long a signed download URL works. */
 export const ORG_EXPORT_URL_TTL_MS = 15 * 60 * 1000
@@ -84,25 +85,8 @@ export class OrgExportStore extends Context.Service<OrgExportStore, OrgExportFil
 		})
 }
 
-const encoder = new TextEncoder()
-
-const toBase64Url = (bytes: ArrayBuffer) =>
-	btoa(String.fromCharCode(...new Uint8Array(bytes)))
-		.replace(/\+/g, "-")
-		.replace(/\//g, "_")
-		.replace(/=+$/, "")
-
-const fromBase64Url = (value: string): Uint8Array<ArrayBuffer> | undefined => {
-	try {
-		const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"))
-		return Uint8Array.from(binary, (char) => char.charCodeAt(0))
-	} catch {
-		return undefined
-	}
-}
-
 const signedContent = (location: OrgExportLocation, expiresAt: number) =>
-	encoder.encode(`${location.organizationId}/${location.exportId}/${location.parts}/${expiresAt}`)
+	`${location.organizationId}/${location.exportId}/${location.parts}/${expiresAt}`
 
 export class OrgExports extends Context.Service<OrgExports>()("@hazel/backend/OrgExports", {
 	make: Effect.gen(function* () {
@@ -112,21 +96,9 @@ export class OrgExports extends Context.Service<OrgExports>()("@hazel/backend/Or
 		const publicUrl = yield* Config.option(Config.String("S3_PUBLIC_URL"))
 		const publicUrlBase = Option.map(publicUrl, (url) => url.replace(/\/+$/, ""))
 
-		// HMAC(root secret, label) as the HMAC key: the encryption key itself never signs.
-		const signingKey = yield* Effect.promise(async () => {
-			const root = await crypto.subtle.importKey(
-				"raw",
-				encoder.encode(Redacted.value(rootSecret)),
-				{ name: "HMAC", hash: "SHA-256" },
-				false,
-				["sign"],
-			)
-			const derived = await crypto.subtle.sign("HMAC", root, encoder.encode(KEY_LABEL))
-			return crypto.subtle.importKey("raw", derived, { name: "HMAC", hash: "SHA-256" }, false, [
-				"sign",
-				"verify",
-			])
-		})
+		const cryptography = yield* Crypto
+		// The encryption key itself never signs.
+		const signingKey = yield* cryptography.derivedHmacKey(rootSecret, KEY_LABEL)
 
 		const putPart = (organizationId: string, exportId: string, index: number, body: string) =>
 			store.put(orgExportPartKey(organizationId, exportId, index), body)
@@ -137,13 +109,10 @@ export class OrgExports extends Context.Service<OrgExports>()("@hazel/backend/Or
 			now: number,
 		) {
 			const expiresAt = now + ORG_EXPORT_URL_TTL_MS
-			const signature = yield* Effect.promise(() =>
-				crypto.subtle.sign("HMAC", signingKey, signedContent(location, expiresAt)),
-			)
 			const query = new URLSearchParams({
 				parts: String(location.parts),
 				exp: String(expiresAt),
-				sig: toBase64Url(signature),
+				sig: yield* cryptography.signUrl(signingKey, signedContent(location, expiresAt)),
 			})
 			const path = `${encodeURIComponent(location.organizationId)}/${encodeURIComponent(location.exportId)}`
 			return { url: `${apiBaseUrl}/exports/${path}?${query.toString()}`, expiresAt }
@@ -156,12 +125,15 @@ export class OrgExports extends Context.Service<OrgExports>()("@hazel/backend/Or
 			signature: string,
 			now: number,
 		) {
-			if (!Number.isSafeInteger(expiresAt) || expiresAt < now) return false
 			if (!Number.isSafeInteger(location.parts) || location.parts < 1) return false
-			const bytes = fromBase64Url(signature)
-			if (bytes === undefined) return false
-			return yield* Effect.promise(() =>
-				crypto.subtle.verify("HMAC", signingKey, bytes, signedContent(location, expiresAt)),
+			return yield* cryptography.verifySignedUrl(
+				signingKey,
+				signedContent(location, expiresAt),
+				signature,
+				{
+					expiresAt,
+					now,
+				},
 			)
 		})
 

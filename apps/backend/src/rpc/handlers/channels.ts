@@ -297,8 +297,7 @@ export const ChannelRpcLive = ChannelRpcs.toLayer(
 
 							// A retried create (same id) returns the thread it made. Without an id from the
 							// caller the id follows from the message, so retries and racing bots agree too.
-							const threadId =
-								id ?? (yield* Effect.promise(() => derivedThreadChannelId(messageId)))
+							const threadId = id ?? (yield* derivedThreadChannelId(messageId))
 							{
 								const existing = yield* channelRepo.findById(threadId)
 								if (Option.isSome(existing)) {

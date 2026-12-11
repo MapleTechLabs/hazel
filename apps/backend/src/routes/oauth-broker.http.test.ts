@@ -35,9 +35,9 @@ import { ConnectIntegrationCall } from "../worker/objects/org/integrations"
 import { ObjectStubs } from "../worker/objects/protocol"
 import { handleBrokerCallbackRoute, handleBrokeredWebhookRoute, handleStartRoute } from "./oauth-broker.http"
 
-const brokerKey = await generateBrokerSigningKey()
-const acme = await generateInstanceKeys()
-const stateKey = generateStateKey()
+const brokerKey = await Effect.runPromise(generateBrokerSigningKey)
+const acme = await Effect.runPromise(generateInstanceKeys)
+const stateKey = Effect.runSync(generateStateKey)
 const FRONTEND = "https://app.acme.test"
 const ACME_API = "https://api.acme.test"
 const ORG = OrganizationId.make("0b9c4f0e-9b64-4c1f-a8a3-6f3f6b0f0a01")
@@ -199,12 +199,14 @@ const fieldsOf = async (response: HttpServerResponse.HttpServerResponse) => {
 const signedState = async () => {
 	const { brokerAuthorizationUrl } = await import("../services/oauth-broker/client")
 	const url = new URL(
-		await brokerAuthorizationUrl(client, "linear", {
-			organizationId: ORG,
-			userId: USER,
-			level: "organization",
-			returnTo: `${FRONTEND}/acme/settings/integrations/linear`,
-		}),
+		await Effect.runPromise(
+			brokerAuthorizationUrl(client, "linear", {
+				organizationId: ORG,
+				userId: USER,
+				level: "organization",
+				returnTo: `${FRONTEND}/acme/settings/integrations/linear`,
+			}),
+		),
 	)
 	return url
 }
@@ -372,20 +374,24 @@ describe("GitHub installations through the broker", () => {
 		} as never)
 		const layer = Layer.mergeAll(githubRegistry, makeDirectory(routes), github, config(brokerEnv))
 		const { signBrokerState, signCustomerState } = await import("../services/oauth-broker/crypto")
-		const customerState = await signCustomerState(acme.privateKey.sig, {
-			instance: "acme",
-			provider: "github",
-			organizationId: ORG,
-			userId: USER,
-			level: "organization",
-			returnTo: `${FRONTEND}/acme/settings/integrations/github`,
-		})
-		const state = await signBrokerState(stateKey, {
-			i: "acme",
-			p: "github",
-			s: customerState,
-			l: "organization",
-		})
+		const customerState = await Effect.runPromise(
+			signCustomerState(acme.privateKey.sig, {
+				instance: "acme",
+				provider: "github",
+				organizationId: ORG,
+				userId: USER,
+				level: "organization",
+				returnTo: `${FRONTEND}/acme/settings/integrations/github`,
+			}),
+		)
+		const state = await Effect.runPromise(
+			signBrokerState(stateKey, {
+				i: "acme",
+				p: "github",
+				s: customerState,
+				l: "organization",
+			}),
+		)
 
 		const handBack = await run(
 			handleBrokerProviderCallback("github", { state, code: undefined, installationId: "42" }),
@@ -393,14 +399,16 @@ describe("GitHub installations through the broker", () => {
 		)
 		const { fields } = await fieldsOf(handBack)
 		expect(routes.get("github:42")).toBe("acme")
-		const opened = await open({
-			sealed: fields.payload ?? "",
-			instanceId: "acme",
-			instancePrivateEncKey: acme.privateKey.enc,
-			brokerPublicKey: brokerKey.publicKey,
-			provider: "github",
-			kind: "connect",
-		})
+		const opened = await Effect.runPromise(
+			open({
+				sealed: fields.payload ?? "",
+				instanceId: "acme",
+				instancePrivateEncKey: acme.privateKey.enc,
+				brokerPublicKey: brokerKey.publicKey,
+				provider: "github",
+				kind: "connect",
+			}),
+		)
 		expect(opened).toMatchObject({
 			ok: true,
 			value: { data: { installationId: "42", tokens: { accessToken: "ghs-42" } } },
@@ -432,9 +440,11 @@ describe("broker refresh", () => {
 	) => {
 		const text = JSON.stringify(body)
 		const timestamp = options.at ?? currentTimestamp()
-		const signature = await sign(
-			options.sign ?? acme.privateKey.sig,
-			refreshSigningInput({ provider, instanceId: "acme", timestamp, body: text }),
+		const signature = await Effect.runPromise(
+			sign(
+				options.sign ?? acme.privateKey.sig,
+				refreshSigningInput({ provider, instanceId: "acme", timestamp, body: text }),
+			),
 		)
 		return new Request(`https://api.hazel.test/oauth-broker/${provider}/refresh`, {
 			method: "POST",
@@ -464,14 +474,16 @@ describe("broker refresh", () => {
 		)
 		expect(ok.status).toBe(200)
 		const { payload } = (await ok.json()) as { payload: string }
-		const opened = await open({
-			sealed: payload,
-			instanceId: "acme",
-			instancePrivateEncKey: acme.privateKey.enc,
-			brokerPublicKey: brokerKey.publicKey,
-			provider: "github",
-			kind: "refresh",
-		})
+		const opened = await Effect.runPromise(
+			open({
+				sealed: payload,
+				instanceId: "acme",
+				instancePrivateEncKey: acme.privateKey.enc,
+				brokerPublicKey: brokerKey.publicKey,
+				provider: "github",
+				kind: "refresh",
+			}),
+		)
 		expect(opened).toMatchObject({ ok: true, value: { data: { tokens: { accessToken: "ghs-42" } } } })
 
 		const other = toWeb(
@@ -486,7 +498,7 @@ describe("broker refresh", () => {
 	})
 
 	it("refuses a request signed with another key, or replayed late", async () => {
-		const impostor = await generateInstanceKeys()
+		const impostor = await Effect.runPromise(generateInstanceKeys)
 		const forged = await refreshRequest(
 			"github",
 			{ installationId: "42" },
@@ -560,7 +572,9 @@ describe("webhook relay", () => {
 		const headers = Object.fromEntries(sent[0]?.headers.entries() ?? [])
 		const body = (await sent[0]?.text()) ?? ""
 		expect(body).toBe(slackEvent)
-		expect(await verifyRelay(client, "slack", headers, body)).toMatchObject({ ok: true })
+		expect(await Effect.runPromise(verifyRelay(client, "slack", headers, body))).toMatchObject({
+			ok: true,
+		})
 	})
 
 	it("leaves an installation that is not brokered, or a broker that is off, to the install", async () => {
@@ -596,16 +610,18 @@ describe("webhook relay", () => {
 			const body = options.body ?? challenge
 			const timestamp = options.at ?? currentTimestamp()
 			const instanceId = options.instance ?? "acme"
-			const signature = await sign(
-				options.signWith ?? brokerKey.privateKey,
-				relaySigningInput({
-					provider: "slack",
-					instanceId,
-					timestamp,
-					event: "",
-					delivery: "",
-					body: options.signedBody ?? body,
-				}),
+			const signature = await Effect.runPromise(
+				sign(
+					options.signWith ?? brokerKey.privateKey,
+					relaySigningInput({
+						provider: "slack",
+						instanceId,
+						timestamp,
+						event: "",
+						delivery: "",
+						body: options.signedBody ?? body,
+					}),
+				),
 			)
 			const response = await run(
 				handleBrokeredWebhookRoute.pipe(
@@ -640,7 +656,7 @@ describe("webhook relay", () => {
 		})
 
 		it("refuses another signer, another instance, a stale delivery or a changed body", async () => {
-			const impostor = await generateBrokerSigningKey()
+			const impostor = await Effect.runPromise(generateBrokerSigningKey)
 			expect((await deliver({ signWith: impostor.privateKey })).status).toBe(401)
 			expect((await deliver({ instance: "globex" })).status).toBe(401)
 			expect((await deliver({ at: String(Math.floor(Date.now() / 1000) - 900) })).status).toBe(401)

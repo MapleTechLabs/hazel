@@ -58,7 +58,7 @@ export const resolveCallChat = ({ channelId, href }: CallChatTarget) =>
 			route._tag !== "ChatChannel"
 		)
 			return null
-		const threadChannelId = yield* Effect.promise(() => derivedThreadChannelId(cardId))
+		const threadChannelId = yield* derivedThreadChannelId(cardId)
 		const chat: CallChat = {
 			threadChannelId,
 			messageId: cardId,

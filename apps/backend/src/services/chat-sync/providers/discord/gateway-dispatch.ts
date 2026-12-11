@@ -3,7 +3,7 @@
  * self-authored events, and build the stable dedupe key. Where the event goes
  * (`routeChatSyncInbound`) is the caller's `ingest`.
  */
-import { createHash } from "node:crypto"
+import { Crypto } from "@hazel/backend-core"
 import type { Discord } from "@hazel/integrations"
 import {
 	ExternalChannelId,
@@ -421,7 +421,10 @@ export const createDiscordGatewayDispatchHandlers = <E, R>(deps: {
 		)
 		const version =
 			event.edited_timestamp ??
-			createHash("sha256").update(`${messageId.value}:${event.content}`).digest("hex").slice(0, 16)
+			(yield* Crypto.use((crypto) => crypto.sha256Hex(`${messageId.value}:${event.content}`))).slice(
+				0,
+				16,
+			)
 		const route = yield* routeOf(channelId.value)
 		yield* deps.ingest({
 			provider: "discord",
