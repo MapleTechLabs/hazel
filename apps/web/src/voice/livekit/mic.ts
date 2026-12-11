@@ -24,7 +24,7 @@ import {
 import type { LocalAudioTrack, Room } from "livekit-client"
 import { Data, Duration, Effect, type Fiber, Semaphore } from "effect"
 import { AUDIO_PROCESSING, krispRunsHere, runsNoiseFilters } from "../devices"
-import { gateConfigOf } from "../gate"
+import { type GateConfig, gateConfigOf } from "../gate"
 import type { InputStage, NoiseFilter, NoiseFilterKind } from "../input-stage"
 import { publishCaptured } from "./capture"
 import { type LiveKit, said, sdkCall, skipped } from "./sdk"
@@ -39,6 +39,38 @@ const filterFailed = () => new NoiseFilterError({ reason: "failed" })
 
 type Mic = LocalAudioTrack
 
+/**
+ * What the mic asks of this browser for its filters, and the code it loads on first use (the
+ * filters and the input stage are their own chunks). The app's is `browserMicPlatform`.
+ */
+export interface MicPlatform {
+	/** Hazel's filter runs here: audio worklets and WebAssembly. */
+	readonly runsNoiseFilters: () => boolean
+	readonly krispRunsHere: () => boolean
+	readonly loadHazelFilter: () => Promise<(onCrash: () => void) => NoiseFilter>
+	/** Krisp, by its voice isolation; null where its code says this browser cannot run it. */
+	readonly loadKrisp: () => Promise<((voices: boolean) => NoiseFilter) | null>
+	readonly loadStage: () => Promise<
+		new (config: GateConfig, onNoiseLost: (kind: NoiseFilterKind) => void) => InputStage
+	>
+}
+
+export const browserMicPlatform: MicPlatform = {
+	runsNoiseFilters,
+	krispRunsHere,
+	loadHazelFilter: () =>
+		import("../noise-filter").then(
+			({ HazelNoiseFilter }) =>
+				(onCrash) =>
+					new HazelNoiseFilter(onCrash),
+		),
+	loadKrisp: () =>
+		import("@livekit/krisp-noise-filter").then(({ isKrispNoiseFilterSupported, KrispNoiseFilter }) =>
+			isKrispNoiseFilterSupported() ? (voices) => KrispNoiseFilter({ useBVC: voices }) : null,
+		),
+	loadStage: () => import("../input-stage").then(({ InputStage: Stage }) => Stage),
+}
+
 /** What the mic needs of the call around it. */
 export interface MicContext {
 	readonly sdk: LiveKit
@@ -50,6 +82,8 @@ export interface MicContext {
 	readonly changed: () => void
 	/** Runs `effect` beside the call, until the call is left. */
 	readonly fork: (effect: Effect.Effect<void>) => Fiber.Fiber<void>
+	/** The browser's filters and stage; `browserMicPlatform` unless a test passes its own. */
+	readonly platform?: MicPlatform
 }
 
 export interface CallMic {
@@ -69,6 +103,7 @@ export interface CallMic {
 
 export const makeMic = Effect.fn("LiveKit.makeMic")(function* (context: MicContext) {
 	const { sdk, room, start, emit, changed, fork } = context
+	const platform = context.platform ?? browserMicPlatform
 	const { LocalAudioTrack: LocalAudio, Track } = sdk
 	let noise = start.noise
 	let input = start.input
@@ -76,7 +111,7 @@ export const makeMic = Effect.fn("LiveKit.makeMic")(function* (context: MicConte
 	let talking = false
 	let device = start.inputId
 	/** Krisp may run on this call: its server is LiveKit Cloud, and this browser runs it. */
-	const canKrisp = isLiveKitCloud(context.url) && krispRunsHere()
+	const canKrisp = isLiveKitCloud(context.url) && platform.krispRunsHere()
 	/** Why a filter is not tried again on this call, by filter; absent while it has not failed. */
 	const down = new Map<NoiseFilterName, NoiseFallback>()
 	let stage: InputStage | null = null
@@ -110,7 +145,7 @@ export const makeMic = Effect.fn("LiveKit.makeMic")(function* (context: MicConte
 			Effect.suspend(() => {
 				if (stage !== null && track.getProcessor() === stage) return Effect.succeed(stage)
 				return Effect.gen(function* () {
-					const { InputStage: Stage } = yield* sdkCall("stage", () => import("../input-stage"))
+					const Stage = yield* sdkCall("stage", platform.loadStage)
 					const next = new Stage(gateNow(), noiseLost)
 					yield* sdkCall("stage", () => track.setProcessor(next))
 					// As the key and the settings are now, not as they were when it started loading.
@@ -184,23 +219,14 @@ export const makeMic = Effect.fn("LiveKit.makeMic")(function* (context: MicConte
 		kind: NoiseFilterKind,
 	): Effect.Effect<(onCrash: () => void) => NoiseFilter, NoiseFilterError> =>
 		kind === "hazel"
-			? runsNoiseFilters()
-				? Effect.tryPromise({ try: () => import("../noise-filter"), catch: filterFailed }).pipe(
-						Effect.map(
-							({ HazelNoiseFilter }) =>
-								(onCrash: () => void) =>
-									new HazelNoiseFilter(onCrash),
-						),
-					)
+			? platform.runsNoiseFilters()
+				? Effect.tryPromise({ try: platform.loadHazelFilter, catch: filterFailed })
 				: Effect.fail(new NoiseFilterError({ reason: "unsupported" }))
-			: Effect.tryPromise({
-					try: () => import("@livekit/krisp-noise-filter"),
-					catch: filterFailed,
-				}).pipe(
-					Effect.flatMap(({ isKrispNoiseFilterSupported, KrispNoiseFilter }) =>
-						isKrispNoiseFilterSupported()
-							? Effect.succeed(() => KrispNoiseFilter({ useBVC: kind === "krispVoices" }))
-							: Effect.fail(new NoiseFilterError({ reason: "unsupported" })),
+			: Effect.tryPromise({ try: platform.loadKrisp, catch: filterFailed }).pipe(
+					Effect.flatMap((krisp) =>
+						krisp === null
+							? Effect.fail(new NoiseFilterError({ reason: "unsupported" }))
+							: Effect.succeed(() => krisp(kind === "krispVoices")),
 					),
 				)
 
