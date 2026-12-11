@@ -34,6 +34,7 @@ import { callObject } from "../worker/objects/calls.ts"
 import { ActiveIntegrationsCall, IntegrationAccessTokenCall } from "../worker/objects/org/integrations.ts"
 import { BotInstallRegionCall } from "../worker/objects/org/bot-install-grants.ts"
 import { createSseHeartbeatStream } from "./bot-commands.sse.ts"
+import { orInternalServerError } from "../lib/infra-errors"
 
 const toIso = (value: Date | DateTime.Utc | null) =>
 	value === null ? null : DateTime.isDateTime(value) ? DateTime.formatIso(value) : value.toISOString()
@@ -190,16 +191,7 @@ export const HttpBotCommandsLive = HttpApiBuilder.group(HazelApi, "bot-commands"
 				yield* projectBot(bot.id, true)
 
 				return new SyncBotCommandsResponse({ syncedCount })
-			}).pipe(
-				Effect.catchTag("DatabaseError", (error) =>
-					Effect.fail(
-						InternalServerError.withCause({
-							message: "Database error while syncing commands",
-							cause: error,
-						}),
-					),
-				),
-			),
+			}).pipe(orInternalServerError("Database error while syncing commands")),
 		)
 		// Execute a bot command (user auth)
 		.handle("executeBotCommand", ({ params, payload }) =>
@@ -430,15 +422,6 @@ export const HttpBotCommandsLive = HttpApiBuilder.group(HazelApi, "bot-commands"
 				}
 
 				return new UpdateBotSettingsResponse({ success: true })
-			}).pipe(
-				Effect.catchTag("DatabaseError", () =>
-					Effect.fail(
-						new InternalServerError({
-							message: "Database error while updating bot settings",
-							detail: "Database error",
-						}),
-					),
-				),
-			),
+			}).pipe(orInternalServerError("Database error while updating bot settings")),
 		),
 )

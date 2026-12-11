@@ -58,6 +58,7 @@ export const DiscordGatewayObjectLive = DiscordGatewayObject.make(
 							workerEnvLayer(env),
 						),
 					),
+					// Invariant: these layers fail only on a missing binding or setting, a misconfigured deploy, so a defect.
 					Layer.orDie,
 				),
 				objectScope,

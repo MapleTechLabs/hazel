@@ -26,6 +26,7 @@ import {
 	type LinearRateLimitError,
 	parseLinearIssueUrl,
 } from "../services/integrations/linear-resource-provider"
+import { orInternalServerError } from "../lib/infra-errors"
 
 type Provider = typeof IntegrationAccessTokenCall.payload.Type.provider
 
@@ -36,11 +37,7 @@ export const requireMember = Effect.fn("IntegrationResources.requireMember")(fun
 	const user = yield* CurrentUser.Context
 	const membership = yield* Effect.flatMap(Directory, (directory) =>
 		directory.membership(user.id, orgId),
-	).pipe(
-		Effect.catchTag("DatabaseError", (error) =>
-			Effect.fail(InternalServerError.withCause({ message: "Membership lookup failed", cause: error })),
-		),
-	)
+	).pipe(orInternalServerError("Membership lookup failed"))
 	if (Option.isNone(membership) || membership.value.deletedAt !== null) {
 		return yield* new UnauthorizedError({
 			message: "You are not a member of this organization",

@@ -94,6 +94,7 @@ export const selectVisible = <P>(
 			key: key.map((column) => String(row[column])).join(":"),
 			row: toWireRow(row),
 		}))
+		// Invariant: a sync read of the object's own storage; the sync runtime has no error channel for it, so a storage failure is a defect.
 	}).pipe(Effect.orDie)
 
 /** `key IN (keys)`; a composite key matches `col1 || ':' || col2`. */

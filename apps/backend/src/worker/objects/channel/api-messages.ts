@@ -25,59 +25,56 @@ export const ListMessagesCall = defineCall("channel.listMessages", "channel", {
 	error: Schema.Union([UnauthorizedError, InvalidPaginationError]),
 })
 
-export const listMessages = Effect.fn("ChannelObject.listMessages")(
-	function* (payload: typeof ListMessagesCall.payload.Type) {
-		const db = yield* Database.Database
-		const messageRepo = yield* MessageRepo
-		const viewers = yield* ChannelViewers
-		const viewer = yield* db.first(
-			SQLite.from(schema.channelViewersTable)
-				.select("userId")
-				.where(($) => [$.userId.eq(payload.userId)])
-				.limit(1),
-		)
-		if (Option.isNone(viewer)) {
-			return yield* new UnauthorizedError({
-				message: "You can't read this channel",
-				detail: `channelId=${payload.channelId}`,
-			})
-		}
-		const conversationId = yield* viewers.conversationId
-		const scope = { channelId: payload.channelId, ...(conversationId ? { conversationId } : {}) }
-
-		const cursorOf = (id: MessageId, label: string) =>
-			messageRepo.findByIdForCursor({ id, ...scope }).pipe(
-				Effect.flatMap(
-					Option.match({
-						onNone: () =>
-							Effect.fail(
-								new InvalidPaginationError({
-									message: `Invalid ${label} cursor for channel`,
-								}),
-							),
-						onSome: (message) => Effect.succeed({ id: message.id, createdAt: message.createdAt }),
-					}),
-				),
-			)
-		const cursorBefore =
-			payload.startingAfter === null
-				? undefined
-				: yield* cursorOf(payload.startingAfter, "starting_after")
-		const cursorAfter =
-			payload.endingBefore === null ? undefined : yield* cursorOf(payload.endingBefore, "ending_before")
-
-		const rows = yield* messageRepo.listByChannel({
-			...scope,
-			cursorBefore,
-			cursorAfter,
-			limit: payload.limit,
+export const listMessages = Effect.fn("ChannelObject.listMessages")(function* (
+	payload: typeof ListMessagesCall.payload.Type,
+) {
+	const db = yield* Database.Database
+	const messageRepo = yield* MessageRepo
+	const viewers = yield* ChannelViewers
+	const viewer = yield* db.first(
+		SQLite.from(schema.channelViewersTable)
+			.select("userId")
+			.where(($) => [$.userId.eq(payload.userId)])
+			.limit(1),
+	)
+	if (Option.isNone(viewer)) {
+		return yield* new UnauthorizedError({
+			message: "You can't read this channel",
+			detail: `channelId=${payload.channelId}`,
 		})
-		const hasMore = rows.length > payload.limit
-		yield* Effect.annotateCurrentSpan({ "messages.count": Math.min(rows.length, payload.limit) })
-		return { messages: hasMore ? rows.slice(0, payload.limit) : rows, hasMore }
-	},
-	Effect.catchTag("DatabaseError", (error) => Effect.die(error)),
-)
+	}
+	const conversationId = yield* viewers.conversationId
+	const scope = { channelId: payload.channelId, ...(conversationId ? { conversationId } : {}) }
+
+	const cursorOf = (id: MessageId, label: string) =>
+		messageRepo.findByIdForCursor({ id, ...scope }).pipe(
+			Effect.flatMap(
+				Option.match({
+					onNone: () =>
+						Effect.fail(
+							new InvalidPaginationError({
+								message: `Invalid ${label} cursor for channel`,
+							}),
+						),
+					onSome: (message) => Effect.succeed({ id: message.id, createdAt: message.createdAt }),
+				}),
+			),
+		)
+	const cursorBefore =
+		payload.startingAfter === null ? undefined : yield* cursorOf(payload.startingAfter, "starting_after")
+	const cursorAfter =
+		payload.endingBefore === null ? undefined : yield* cursorOf(payload.endingBefore, "ending_before")
+
+	const rows = yield* messageRepo.listByChannel({
+		...scope,
+		cursorBefore,
+		cursorAfter,
+		limit: payload.limit,
+	})
+	const hasMore = rows.length > payload.limit
+	yield* Effect.annotateCurrentSpan({ "messages.count": Math.min(rows.length, payload.limit) })
+	return { messages: hasMore ? rows.slice(0, payload.limit) : rows, hasMore }
+})
 
 export const MessageThreadCall = defineCall("channel.messageThread", "channel", {
 	payload: Schema.Struct({ userId: UserId, messageId: MessageId }),
@@ -86,32 +83,31 @@ export const MessageThreadCall = defineCall("channel.messageThread", "channel", 
 })
 
 /** The thread a message already has, for a viewer of its channel (`POST /api/v1/channels/:id/threads`). */
-export const messageThread = Effect.fn("ChannelObject.messageThread")(
-	function* (payload: typeof MessageThreadCall.payload.Type) {
-		const db = yield* Database.Database
-		const viewer = yield* db.first(
-			SQLite.from(schema.channelViewersTable)
-				.select("userId")
-				.where(($) => [$.userId.eq(payload.userId)])
-				.limit(1),
-		)
-		if (Option.isNone(viewer)) {
-			return yield* new UnauthorizedError({
-				message: "You can't read this channel",
-				detail: `messageId=${payload.messageId}`,
-			})
-		}
-		const message = yield* db.first(
-			SQLite.from(schema.messagesTable)
-				.select("threadChannelId")
-				.where(($) => [$.id.eq(payload.messageId), $.deletedAt.isNull()])
-				.limit(1),
-		)
-		if (Option.isNone(message)) return yield* new MessageNotFoundError({ messageId: payload.messageId })
-		return message.value.threadChannelId
-	},
-	Effect.catchTag("DatabaseError", (error) => Effect.die(error)),
-)
+export const messageThread = Effect.fn("ChannelObject.messageThread")(function* (
+	payload: typeof MessageThreadCall.payload.Type,
+) {
+	const db = yield* Database.Database
+	const viewer = yield* db.first(
+		SQLite.from(schema.channelViewersTable)
+			.select("userId")
+			.where(($) => [$.userId.eq(payload.userId)])
+			.limit(1),
+	)
+	if (Option.isNone(viewer)) {
+		return yield* new UnauthorizedError({
+			message: "You can't read this channel",
+			detail: `messageId=${payload.messageId}`,
+		})
+	}
+	const message = yield* db.first(
+		SQLite.from(schema.messagesTable)
+			.select("threadChannelId")
+			.where(($) => [$.id.eq(payload.messageId), $.deletedAt.isNull()])
+			.limit(1),
+	)
+	if (Option.isNone(message)) return yield* new MessageNotFoundError({ messageId: payload.messageId })
+	return message.value.threadChannelId
+})
 
 /** The most messages one `channel.messagesByIds` returns (DO SQLite binds at most 100 parameters). */
 export const MESSAGES_BY_IDS_MAX = 50
@@ -123,28 +119,27 @@ export const MessagesByIdsCall = defineCall("channel.messagesByIds", "channel", 
 })
 
 /** Messages by id, for a viewer of the channel (the MCP server's notifications and lookups). */
-export const messagesByIds = Effect.fn("ChannelObject.messagesByIds")(
-	function* (payload: typeof MessagesByIdsCall.payload.Type) {
-		const db = yield* Database.Database
-		const viewer = yield* db.first(
-			SQLite.from(schema.channelViewersTable)
-				.select("userId")
-				.where(($) => [$.userId.eq(payload.userId)])
-				.limit(1),
-		)
-		if (Option.isNone(viewer)) {
-			return yield* new UnauthorizedError({
-				message: "You can't read this channel",
-				detail: "messagesByIds",
-			})
-		}
-		const ids = payload.ids.slice(0, MESSAGES_BY_IDS_MAX)
-		if (ids.length === 0) return []
-		return yield* db.run(
-			SQLite.from(schema.messagesTable)
-				.select()
-				.where(($) => [$.id.in_(...ids), $.deletedAt.isNull()]),
-		)
-	},
-	Effect.catchTag("DatabaseError", (error) => Effect.die(error)),
-)
+export const messagesByIds = Effect.fn("ChannelObject.messagesByIds")(function* (
+	payload: typeof MessagesByIdsCall.payload.Type,
+) {
+	const db = yield* Database.Database
+	const viewer = yield* db.first(
+		SQLite.from(schema.channelViewersTable)
+			.select("userId")
+			.where(($) => [$.userId.eq(payload.userId)])
+			.limit(1),
+	)
+	if (Option.isNone(viewer)) {
+		return yield* new UnauthorizedError({
+			message: "You can't read this channel",
+			detail: "messagesByIds",
+		})
+	}
+	const ids = payload.ids.slice(0, MESSAGES_BY_IDS_MAX)
+	if (ids.length === 0) return []
+	return yield* db.run(
+		SQLite.from(schema.messagesTable)
+			.select()
+			.where(($) => [$.id.in_(...ids), $.deletedAt.isNull()]),
+	)
+})

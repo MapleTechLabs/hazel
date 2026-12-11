@@ -473,4 +473,5 @@ export const chatAuthorsSenderRefusal = (kind: string, payload: unknown, sender:
 		return Option.isSome(thread) && thread.value.parentChannelId === linkedChannelId
 			? Option.none<string>()
 			: Option.some(`${kind} for ${linkedChannelId} from channel ${sender.id}`)
+		// Invariant: this guard reads the org's own storage and has no error channel, so a storage failure is a defect.
 	}).pipe(Effect.orDie)

@@ -35,6 +35,7 @@ import {
 	type SearchGuest,
 	SearchOrgEffects,
 } from "../search-wire"
+import { orInternalServerError } from "../../../lib/infra-errors"
 
 /** Bump to rebuild every org's index from its channels (a change to what or how it indexes). */
 export const SEARCH_INDEX_VERSION = "1"
@@ -467,146 +468,129 @@ const decodeCursor = (cursor: string | undefined) => {
 }
 
 /** `message.search`, run in the org's own object. */
-export const searchMessages = Effect.fn("OrgObject.searchMessages")(
-	function* (payload: MessageSearchPayload) {
-		const user = yield* CurrentUser.Context
-		const object = yield* currentObject
-		if (
-			Option.isNone(object) ||
-			object.value.kind !== "org" ||
-			object.value.id !== payload.organizationId
-		) {
-			return yield* new UnauthorizedError({
-				message: "Search runs in the organization's object",
-				detail: `Routed to ${Option.match(object, { onNone: () => "directory", onSome: (o) => o.kind })}`,
-			})
-		}
-		if (!(yield* searchAvailable)) {
-			yield* Effect.annotateCurrentSpan({ "search.unavailable": true })
-			return new MessageSearchResponse({
-				results: [],
-				nextCursor: null,
-				indexing: false,
-				unavailable: true,
-			})
-		}
-		const db = yield* Database.Database
-		const limit = payload.limit ?? DEFAULT_LIMIT
-		const fts = toFtsQuery(payload.query)
-		const cursor = decodeCursor(payload.cursor)
-		const hasFilter =
-			payload.channelId !== undefined ||
-			payload.authorId !== undefined ||
-			payload.before !== undefined ||
-			payload.after !== undefined
-		yield* Effect.annotateCurrentSpan({
-			"search.terms": fts.length === 0 ? 0 : fts.split(" ").length,
-			"search.filtered": hasFilter,
-			"search.limit": limit,
+export const searchMessages = Effect.fn("OrgObject.searchMessages")(function* (
+	payload: MessageSearchPayload,
+) {
+	const user = yield* CurrentUser.Context
+	const object = yield* currentObject
+	if (Option.isNone(object) || object.value.kind !== "org" || object.value.id !== payload.organizationId) {
+		return yield* new UnauthorizedError({
+			message: "Search runs in the organization's object",
+			detail: `Routed to ${Option.match(object, { onNone: () => "directory", onSome: (o) => o.kind })}`,
 		})
-
-		const indexing = yield* backfillPending
-		// Nothing to match by: no words (only punctuation) and no filter.
-		if (fts.length === 0 && (payload.query.trim().length > 0 || !hasFilter)) {
-			return new MessageSearchResponse({ results: [], nextCursor: null, indexing })
-		}
-
-		// The caller's channels, the payload's filters, and the page after the cursor.
-		const visible = <P>(s: {
-			readonly channelId: SQLite.Expr<ChannelId, P>
-			readonly authorId: SQLite.Expr<UserId, P>
-			readonly createdAt: SQLite.Expr<number, P>
-			readonly messageId: SQLite.Expr<MessageId, P>
-		}) => [
-			SQLite.inSubquery(
-				s.channelId,
-				SQLite.from(schema.channelAccessTable)
-					.select("channelId")
-					.where(($) => [$.userId.eq(user.id)]),
-			),
-			SQLite.when(payload.channelId, (channelId) => s.channelId.eq(channelId)),
-			SQLite.when(payload.authorId, (authorId) => s.authorId.eq(authorId)),
-			SQLite.when(payload.before, (before) => s.createdAt.lt(before.getTime())),
-			SQLite.when(payload.after, (after) => s.createdAt.gt(after.getTime())),
-			SQLite.when(cursor, ({ createdAt, id }) =>
-				s.createdAt
-					.lt(createdAt)
-					.or(s.createdAt.eq(createdAt).and(s.messageId.lt(MessageId.make(id)))),
-			),
-		]
-		const rows =
-			fts.length > 0
-				? yield* db.run(
-						SQLite.from(schema.messageSearchFtsTable)
-							.innerJoin(schema.messageSearchTable, "s", (f, s) => s.id.eq(f.rowid))
-							.select(($) => ({
-								messageId: $.s.messageId,
-								channelId: $.s.channelId,
-								authorId: $.s.authorId,
-								createdAt: $.s.createdAt,
-								snippet: SQLite.fts5.snippet(
-									$,
-									"content",
-									MARK_START,
-									MARK_END,
-									"…",
-									SNIPPET_TOKENS,
-								),
-							}))
-							.where(($) => [SQLite.fts5.match($, fts), ...visible($.s)])
-							.orderBy(($) => [
-								[$.s.createdAt, "desc"],
-								[$.s.messageId, "desc"],
-							])
-							.limit(limit + 1),
-					)
-				: yield* db.run(
-						SQLite.from(schema.messageSearchTable, "s")
-							.select(($) => ({
-								messageId: $.messageId,
-								channelId: $.channelId,
-								authorId: $.authorId,
-								createdAt: $.createdAt,
-								snippet: SQLite.substr($.content, 1, PREVIEW_CHARS),
-							}))
-							.where(visible)
-							.orderBy(($) => [
-								[$.createdAt, "desc"],
-								[$.messageId, "desc"],
-							])
-							.limit(limit + 1),
-					)
-
-		const page = rows.slice(0, limit)
-		const results = page.map((row): MessageSearchHit => {
-			const { snippet, highlights } = parseSnippet(row.snippet)
-			return {
-				messageId: row.messageId,
-				channelId: row.channelId,
-				authorId: row.authorId,
-				createdAt: new Date(row.createdAt),
-				snippet,
-				highlights,
-			}
-		})
-		const last = page.at(-1)
-		yield* Effect.annotateCurrentSpan({ "search.results": results.length, "search.indexing": indexing })
+	}
+	if (!(yield* searchAvailable)) {
+		yield* Effect.annotateCurrentSpan({ "search.unavailable": true })
 		return new MessageSearchResponse({
-			results,
-			nextCursor:
-				rows.length > limit && last !== undefined
-					? encodeCursor(last.createdAt, last.messageId)
-					: null,
-			indexing,
+			results: [],
+			nextCursor: null,
+			indexing: false,
+			unavailable: true,
 		})
-	},
-	Effect.catchTag("DatabaseError", (error) =>
-		Effect.fail(
-			InternalServerError.withCause({
-				message: "Message search failed",
-				detail: error.message,
-				cause: error,
-			}),
+	}
+	const db = yield* Database.Database
+	const limit = payload.limit ?? DEFAULT_LIMIT
+	const fts = toFtsQuery(payload.query)
+	const cursor = decodeCursor(payload.cursor)
+	const hasFilter =
+		payload.channelId !== undefined ||
+		payload.authorId !== undefined ||
+		payload.before !== undefined ||
+		payload.after !== undefined
+	yield* Effect.annotateCurrentSpan({
+		"search.terms": fts.length === 0 ? 0 : fts.split(" ").length,
+		"search.filtered": hasFilter,
+		"search.limit": limit,
+	})
+
+	const indexing = yield* backfillPending
+	// Nothing to match by: no words (only punctuation) and no filter.
+	if (fts.length === 0 && (payload.query.trim().length > 0 || !hasFilter)) {
+		return new MessageSearchResponse({ results: [], nextCursor: null, indexing })
+	}
+
+	// The caller's channels, the payload's filters, and the page after the cursor.
+	const visible = <P>(s: {
+		readonly channelId: SQLite.Expr<ChannelId, P>
+		readonly authorId: SQLite.Expr<UserId, P>
+		readonly createdAt: SQLite.Expr<number, P>
+		readonly messageId: SQLite.Expr<MessageId, P>
+	}) => [
+		SQLite.inSubquery(
+			s.channelId,
+			SQLite.from(schema.channelAccessTable)
+				.select("channelId")
+				.where(($) => [$.userId.eq(user.id)]),
 		),
-	),
-)
+		SQLite.when(payload.channelId, (channelId) => s.channelId.eq(channelId)),
+		SQLite.when(payload.authorId, (authorId) => s.authorId.eq(authorId)),
+		SQLite.when(payload.before, (before) => s.createdAt.lt(before.getTime())),
+		SQLite.when(payload.after, (after) => s.createdAt.gt(after.getTime())),
+		SQLite.when(cursor, ({ createdAt, id }) =>
+			s.createdAt.lt(createdAt).or(s.createdAt.eq(createdAt).and(s.messageId.lt(MessageId.make(id)))),
+		),
+	]
+	const rows =
+		fts.length > 0
+			? yield* db.run(
+					SQLite.from(schema.messageSearchFtsTable)
+						.innerJoin(schema.messageSearchTable, "s", (f, s) => s.id.eq(f.rowid))
+						.select(($) => ({
+							messageId: $.s.messageId,
+							channelId: $.s.channelId,
+							authorId: $.s.authorId,
+							createdAt: $.s.createdAt,
+							snippet: SQLite.fts5.snippet(
+								$,
+								"content",
+								MARK_START,
+								MARK_END,
+								"…",
+								SNIPPET_TOKENS,
+							),
+						}))
+						.where(($) => [SQLite.fts5.match($, fts), ...visible($.s)])
+						.orderBy(($) => [
+							[$.s.createdAt, "desc"],
+							[$.s.messageId, "desc"],
+						])
+						.limit(limit + 1),
+				)
+			: yield* db.run(
+					SQLite.from(schema.messageSearchTable, "s")
+						.select(($) => ({
+							messageId: $.messageId,
+							channelId: $.channelId,
+							authorId: $.authorId,
+							createdAt: $.createdAt,
+							snippet: SQLite.substr($.content, 1, PREVIEW_CHARS),
+						}))
+						.where(visible)
+						.orderBy(($) => [
+							[$.createdAt, "desc"],
+							[$.messageId, "desc"],
+						])
+						.limit(limit + 1),
+				)
+
+	const page = rows.slice(0, limit)
+	const results = page.map((row): MessageSearchHit => {
+		const { snippet, highlights } = parseSnippet(row.snippet)
+		return {
+			messageId: row.messageId,
+			channelId: row.channelId,
+			authorId: row.authorId,
+			createdAt: new Date(row.createdAt),
+			snippet,
+			highlights,
+		}
+	})
+	const last = page.at(-1)
+	yield* Effect.annotateCurrentSpan({ "search.results": results.length, "search.indexing": indexing })
+	return new MessageSearchResponse({
+		results,
+		nextCursor:
+			rows.length > limit && last !== undefined ? encodeCursor(last.createdAt, last.messageId) : null,
+		indexing,
+	})
+}, orInternalServerError("Message search failed"))

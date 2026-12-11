@@ -126,6 +126,7 @@ const authorize = (principal: SyncPrincipal) =>
 		if (member._tag === "Some") return true as const
 		const any = yield* db.first(SQLite.from(schema.customerMembersTable).select("userId").limit(1))
 		return any._tag === "None" ? ("not_found" as const) : false
+		// Invariant: a sync read of the object's own storage; the sync runtime has no error channel for it, so a storage failure is a defect.
 	}).pipe(Effect.orDie)
 
 /** A `customer_members` change re-snapshots (or refuses) the sockets of the users it names. */

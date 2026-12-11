@@ -65,7 +65,7 @@ import {
 } from "@hazel/schema"
 import { Clock, Context, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
-import { isBuiltInMetric } from "./defaults"
+import { installedSettings, isBuiltInMetric } from "./defaults"
 import type { CustomerIngestApi, IngestContext, RunResult } from "./ingest"
 import { requestCompute, requestComputeAfterIngest, requestHistoryRebuild, setBaselineFor } from "./schedule"
 
@@ -903,11 +903,7 @@ const make = Effect.gen(function* () {
 
 	const createAccount = (session: Session, op: UpsertAccount, domains: ReadonlyArray<string>) =>
 		Effect.gen(function* () {
-			const settings = yield* db.first(SQLite.from(schema.customerSettingsTable).select().limit(1))
-			const organizationId = Option.map(settings, (row) => row.organizationId)
-			if (Option.isNone(organizationId)) {
-				return yield* Effect.die(new Error("Customers defaults are not installed"))
-			}
+			const settings = yield* installedSettings.pipe(Effect.provideService(Database.Database, db))
 			const source = session.context.provider
 			const fieldSources: Fields = {}
 			for (const field of ["name", "logoUrl", "seatsUsed", "seatsLimit"] as const) {
@@ -916,7 +912,7 @@ const make = Effect.gen(function* () {
 			const [row] = yield* db.run(
 				SQLite.insertInto(schema.customerAccountsTable)
 					.values({
-						organizationId: organizationId.value,
+						organizationId: settings.organizationId,
 						name: op.name ?? domains[0] ?? op.externalId,
 						domains,
 						logoUrl: op.logoUrl ?? null,
@@ -926,10 +922,7 @@ const make = Effect.gen(function* () {
 						featureFlags: op.featureFlags ?? {},
 						fieldSources,
 						firstSeenAt: toDate(op.createdAt) ?? session.now,
-						currency: settings.pipe(
-							Option.map((row) => row.reportingCurrency),
-							Option.getOrElse(() => "usd"),
-						),
+						currency: settings.reportingCurrency,
 					})
 					.returning("id"),
 			)
@@ -1865,14 +1858,10 @@ const make = Effect.gen(function* () {
 			if (Option.isSome(existing) && existing.value.provider !== values.provider)
 				return yield* otherOwner(session, index, op, op.key, existing.value.provider)
 			if (Option.isNone(existing)) {
-				const settings = yield* db.first(
-					SQLite.from(schema.customerSettingsTable).select("organizationId").limit(1),
-				)
-				if (Option.isNone(settings))
-					return yield* Effect.die(new Error("Customers defaults are not installed"))
+				const settings = yield* installedSettings.pipe(Effect.provideService(Database.Database, db))
 				const [row] = yield* db.run(
 					SQLite.insertInto(schema.customerMetricDefinitionsTable)
-						.values({ organizationId: settings.value.organizationId, key: op.key, ...values })
+						.values({ organizationId: settings.organizationId, key: op.key, ...values })
 						.returning("id"),
 				)
 				return outcome.created(row.id)

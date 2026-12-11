@@ -9,6 +9,7 @@ import type { GitHub } from "@hazel/integrations"
 import { Cause, Context, Effect, Exit, Layer, Schema } from "effect"
 import type { SqlClient } from "effect/sql/SqlClient"
 import type { CurrentObject } from "../../lib/current-object"
+import { type InfraError, infraAsDefect } from "../../lib/infra-errors"
 import type { ChannelAccessSyncService } from "../../services/channel-access-sync"
 import type { ChannelViewers } from "../../services/channel-viewers"
 import type { ChatSyncAttributionReconciler } from "../../services/chat-sync/chat-sync-attribution-reconciler"
@@ -128,12 +129,17 @@ interface Receiver {
 	readonly receive: (payload: any) => Effect.Effect<unknown, unknown, CallServices | CurrentObject>
 }
 
+/**
+ * A receiver may fail with its call's errors, or with an infrastructure failure (storage, a row
+ * that does not decode): that is a defect here, logged below as "Object call died", and the caller
+ * sees it as one. So no receiver catches those itself.
+ */
 const receiver = <C extends AnyObjectCall>(
 	call: C,
 	receive: (
 		payload: C["payload"]["Type"],
-	) => Effect.Effect<C["success"]["Type"], C["error"]["Type"], CallServices | CurrentObject>,
-): Receiver => ({ call, receive })
+	) => Effect.Effect<C["success"]["Type"], C["error"]["Type"] | InfraError, CallServices | CurrentObject>,
+): Receiver => ({ call, receive: (payload) => infraAsDefect(receive(payload)) })
 
 const byName = (receivers: ReadonlyArray<Receiver>) =>
 	new Map(receivers.map((entry) => [entry.call.name, entry]))
@@ -213,6 +219,7 @@ export class ObjectCalls extends Context.Service<ObjectCalls, ObjectCallsShape>(
 							),
 						),
 					),
+					// Invariant: what is left is encoding a defect with the call's own exit schema, which takes any defect.
 					Effect.orDie,
 				)
 			const run = (kind: ObjectKind, request: CallRequest) =>

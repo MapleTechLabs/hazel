@@ -319,6 +319,7 @@ const authorize = (principal: SyncPrincipal) =>
 				.limit(1),
 		)
 		return org._tag === "None" ? ("not_found" as const) : false
+		// Invariant: a sync read of the object's own storage; the sync runtime has no error channel for it, so a storage failure is a defect.
 	}).pipe(Effect.orDie)
 
 /** `sql` is the object's synchronous storage: who a membership change affects is read from it. */

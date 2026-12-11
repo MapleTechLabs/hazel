@@ -86,7 +86,7 @@ export const customerMembers = Effect.fn("OrgObject.customerMembers")(function* 
 	const members = yield* currentMembers(payload.organizationId)
 	yield* writeObjectMeta(ENABLED_KEY, "1")
 	return { members, version: yield* nextVersion }
-}, Effect.orDie)
+})
 
 /**
  * Push the members snapshot to the org's customers object, once it exists and while the org is live

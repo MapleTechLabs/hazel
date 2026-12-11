@@ -19,6 +19,7 @@ import { relayToInstance } from "../services/oauth-broker/broker"
 import { callObject } from "../worker/objects/calls"
 import { orgTarget } from "../worker/objects/kinds"
 import { GitHubEventCall, GitHubInstallationCall } from "../worker/objects/org/github-webhooks"
+import { orInternalServerError } from "../lib/infra-errors"
 
 /** Installation lifecycle actions the org handles; others are acknowledged and skipped. */
 const InstallationAction = Schema.Literals(["created", "deleted", "suspend", "unsuspend"])
@@ -200,11 +201,7 @@ export const handleSlackDelivery = Effect.gen(function* () {
 			provider: "slack",
 			externalId: envelope.value.team_id,
 			rawBody,
-		}).pipe(
-			Effect.catchTag("DatabaseError", (cause) =>
-				Effect.fail(InternalServerError.withCause({ message: "Broker route lookup failed", cause })),
-			),
-		)
+		}).pipe(orInternalServerError("Broker route lookup failed"))
 		if (Option.isSome(relayed)) {
 			if (!relayed.value)
 				return yield* new InternalServerError({ message: "Relay to the instance failed" })
@@ -336,11 +333,7 @@ export const HttpWebhookLive = HttpApiBuilder.group(HazelApi, "webhooks", (handl
 				})
 
 				const relayed = yield* relayGitHubDelivery({ eventType, deliveryId, payload, rawBody }).pipe(
-					Effect.catchTag("DatabaseError", (cause) =>
-						Effect.fail(
-							InternalServerError.withCause({ message: "Broker route lookup failed", cause }),
-						),
-					),
+					orInternalServerError("Broker route lookup failed"),
 				)
 				if (Option.isSome(relayed)) return relayed.value
 

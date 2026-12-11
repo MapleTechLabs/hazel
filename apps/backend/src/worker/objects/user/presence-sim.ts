@@ -201,6 +201,7 @@ export const makePresenceSim = Effect.gen(function* () {
 			Effect.tap(() => settle),
 			Effect.tap(() => runDueAlarms),
 			Effect.tap(() => record),
+			// Simulation harness: any failure fails the run.
 			Effect.orDie,
 		)
 
