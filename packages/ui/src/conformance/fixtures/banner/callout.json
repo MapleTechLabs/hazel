@@ -19,8 +19,5 @@
 	"kit": {
 		"specimen": "callout-warning",
 		"target": "banner"
-	},
-	"pending": {
-		"ios": "S1"
 	}
 }

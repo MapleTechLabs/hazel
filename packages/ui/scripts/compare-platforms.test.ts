@@ -1,0 +1,104 @@
+import { crc32, deflateSync } from "node:zlib"
+import { describe, expect, it } from "vitest"
+import { pairDrift } from "./compare-platforms.ts"
+import { decodePng, type Image } from "./png.ts"
+
+/** A PNG of `image` (8-bit RGBA, no filters): what the runners write, built here. */
+const encodePng = (image: Image): Uint8Array => {
+	const chunk = (type: string, body: Uint8Array) => {
+		const out = Buffer.alloc(12 + body.length)
+		out.writeUInt32BE(body.length, 0)
+		out.write(type, 4, "latin1")
+		out.set(body, 8)
+		out.writeUInt32BE(crc32(out.subarray(4, 8 + body.length)), 8 + body.length)
+		return out
+	}
+	const header = Buffer.alloc(13)
+	header.writeUInt32BE(image.width, 0)
+	header.writeUInt32BE(image.height, 4)
+	header.set([8, 6, 0, 0, 0], 8)
+	const rows = Buffer.alloc((image.width * 4 + 1) * image.height)
+	for (let y = 0; y < image.height; y++)
+		rows.set(
+			image.data.subarray(y * image.width * 4, (y + 1) * image.width * 4),
+			y * (image.width * 4 + 1) + 1,
+		)
+	return Buffer.concat([
+		Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+		chunk("IHDR", header),
+		chunk("IDAT", deflateSync(rows)),
+		chunk("IEND", new Uint8Array(0)),
+	])
+}
+
+/** A white `width` by `height` shot with a dark block at (x, y) of `size`, padded by `pad`. */
+const shot = (
+	width: number,
+	height: number,
+	block: { x: number; y: number; size: number },
+	pad = 0,
+): Image => {
+	const w = width + pad * 2
+	const h = height + pad * 2
+	const data = new Uint8Array(w * h * 4).fill(255)
+	for (let y = 0; y < block.size; y++)
+		for (let x = 0; x < block.size; x++)
+			data.set([40, 40, 40, 255], ((pad + block.y + y) * w + pad + block.x + x) * 4)
+	return { width: w, height: h, data }
+}
+
+describe("compare-platforms", () => {
+	const base = shot(160, 80, { x: 16, y: 16, size: 48 })
+
+	it("decodes what it encodes", () => {
+		const decoded = decodePng(encodePng(base))
+		expect([decoded.width, decoded.height]).toEqual([160, 80])
+		expect(decoded.data).toEqual(base.data)
+	})
+
+	it("finds no drift between a shot and itself, or the same shot with a margin", () => {
+		expect(pairDrift(base, base, 255).drift).toBe(0)
+		expect(pairDrift(base, shot(160, 80, { x: 16, y: 16, size: 48 }, 16), 255).drift).toBe(0)
+	})
+
+	it("forgives a cell of offset (4 pt) but not a moved block", () => {
+		/** An anchor at the top left (the margin stays white), and a block at `x`. */
+		const pair = (x: number) => {
+			const image = shot(240, 80, { x: 0, y: 0, size: 16 }, 8)
+			for (let y = 0; y < 48; y++)
+				for (let i = 0; i < 48; i++)
+					image.data.set([40, 40, 40, 255], ((8 + 24 + y) * 256 + 8 + x + i) * 4)
+			return image
+		}
+		expect(pairDrift(pair(32), pair(40), 255).drift).toBe(0)
+		expect(pairDrift(pair(32), pair(160), 255).drift).toBeGreaterThan(0.05)
+	})
+
+	it("ignores a step of colour rounding but not a different colour", () => {
+		const map = (f: (value: number) => number): Image => ({ ...base, data: base.data.map(f) })
+		expect(
+			pairDrift(
+				base,
+				map((v) => Math.min(255, v + 3)),
+				255,
+			).drift,
+		).toBe(0)
+		expect(
+			pairDrift(
+				base,
+				map((v) => (v === 40 ? 200 : v)),
+				255,
+			).drift,
+		).toBeGreaterThan(0.2)
+	})
+
+	it("counts the height one side lacks, and two empty shots as equal", () => {
+		const short = shot(64, 64, { x: 0, y: 0, size: 64 }, 8)
+		const tall = shot(64, 128, { x: 0, y: 0, size: 64 }, 8)
+		for (let y = 8 + 64; y < 8 + 128; y++)
+			for (let x = 8; x < 8 + 64; x++) tall.data.set([40, 40, 40, 255], (y * 80 + x) * 4)
+		expect(pairDrift(short, tall, 255).drift).toBeCloseTo(0.5, 1)
+		const blank = shot(32, 32, { x: 0, y: 0, size: 0 })
+		expect(pairDrift(blank, shot(8, 8, { x: 0, y: 0, size: 0 }), 255).drift).toBe(0)
+	})
+})

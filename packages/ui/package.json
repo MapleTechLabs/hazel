@@ -18,6 +18,7 @@
 		"ui:check": "bun scripts/generate.ts --check",
 		"gallery:dev": "vite --config src/gallery/vite.config.ts",
 		"test:web": "bun scripts/test-web.ts",
+		"compare:platforms": "bun scripts/compare-platforms.ts",
 		"verify:A1": "bun run typecheck && vitest run src/web src/conformance && bun scripts/test-web.ts --lane A1",
 		"verify:A2": "bun run typecheck && vitest run src/web src/conformance && bun scripts/test-web.ts --lane A2",
 		"verify:A3": "bun run typecheck && vitest run src/web src/conformance && bun scripts/test-web.ts --lane A3",
