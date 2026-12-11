@@ -4,7 +4,7 @@ import { isChatSyncProviderId } from "../services/chat-sync/provider"
 import { chatSyncProviders } from "../services/chat-sync/providers"
 import { HttpServerRequest, HttpServerResponse, Cookies } from "effect/http"
 import { CurrentUser, InternalServerError, UnauthorizedError } from "@hazel/domain"
-import type { OrganizationId, UserId } from "@hazel/schema"
+import type { IntegrationConnectionId, OrganizationId, UserId } from "@hazel/schema"
 import {
 	ConnectApiKeyResponse,
 	ConnectionStatusResponse,
@@ -26,6 +26,7 @@ import {
 	DateTime,
 	Effect,
 	Layer,
+	Match,
 	Option,
 	Redacted,
 	Schedule,
@@ -125,42 +126,38 @@ export const mapCraftConnectApiKeyError = (
 ): InvalidApiKeyError | IntegrationUnavailableError => {
 	const unavailable = () =>
 		new IntegrationUnavailableError({ message: "Craft API is temporarily unavailable" })
-	switch (error._tag) {
-		case "CraftNotFoundError":
-			return invalidCraftCredentialsError()
-		case "CraftRateLimitError":
-			return unavailable()
-		case "CraftApiError": {
-			const status = error.status
-			return status !== undefined && status >= 400 && status < 500 && status !== 429
-				? invalidCraftCredentialsError()
-				: unavailable()
-		}
-	}
+	return Match.value(error).pipe(
+		Match.tagsExhaustive({
+			CraftNotFoundError: () => invalidCraftCredentialsError(),
+			CraftRateLimitError: () => unavailable(),
+			CraftApiError: ({ status }) =>
+				status !== undefined && status >= 400 && status < 500 && status !== 429
+					? invalidCraftCredentialsError()
+					: unavailable(),
+		}),
+	)
 }
 
-const craftConnectApiKeyErrorLogFields = (error: CraftConnectApiKeyError): Record<string, unknown> => {
-	switch (error._tag) {
-		case "CraftApiError":
-			return {
+const craftConnectApiKeyErrorLogFields = (error: CraftConnectApiKeyError): Record<string, unknown> =>
+	Match.value(error).pipe(
+		Match.tagsExhaustive({
+			CraftApiError: (error) => ({
 				errorTag: error._tag,
 				errorMessage: error.message,
 				errorStatus: error.status ?? null,
-			}
-		case "CraftNotFoundError":
-			return {
+			}),
+			CraftNotFoundError: (error) => ({
 				errorTag: error._tag,
 				resourceType: error.resourceType,
 				resourceId: error.resourceId,
-			}
-		case "CraftRateLimitError":
-			return {
+			}),
+			CraftRateLimitError: (error) => ({
 				errorTag: error._tag,
 				errorMessage: error.message,
 				retryAfter: error.retryAfter ?? null,
-			}
-	}
-}
+			}),
+		}),
+	)
 
 /**
  * Error codes for OAuth callback failures (used in redirect URL params)
@@ -821,7 +818,7 @@ const handleOAuthCallback = Effect.fn("integrations.oauthCallback")(function* (
 })
 
 export type ConnectionOutcome =
-	| { readonly _tag: "Connected"; readonly connectionId: string }
+	| { readonly _tag: "Connected"; readonly connectionId: IntegrationConnectionId }
 	| { readonly _tag: "Failed"; readonly code: OAuthErrorCode }
 
 /**
