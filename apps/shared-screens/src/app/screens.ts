@@ -123,9 +123,16 @@ export const shareHostOf = (appOrigin: string) => {
 	}
 }
 
-/** Sign in, then back to `route`: in the app on the web, on the install's web app from the phone. */
+/** Sign in, then back to `route`, within the app on every platform (an invitation, a join link). */
+const signInHereOf = (route: AppRoute) =>
+	hrefOf(AppRoute.SignIn({ redirectUrl: Option.some(hrefOf(route)), error: Option.none() }))
+
+/**
+ * Sign in for a web-only flow (OAuth consent, a bot's install, the desktop handoff), then back to
+ * `route`: in the app on the web, on the install's web app from the phone.
+ */
 const signInOf = ({ shell, install }: Base, route: AppRoute) => {
-	const href = hrefOf(AppRoute.SignIn({ redirectUrl: Option.some(hrefOf(route)), error: Option.none() }))
+	const href = signInHereOf(route)
 	return shell === "stack" ? `${install.appOrigin}${href}` : href
 }
 
@@ -284,7 +291,7 @@ export const screens: Registry = {
 			pageCall("Invite", inputs.route.token, {
 				token: inputs.route.token,
 				session: inputs.session,
-				signInHref: signInOf(inputs, inputs.route),
+				signInHref: signInHereOf(inputs.route),
 			}),
 	},
 	Join: {
@@ -292,7 +299,7 @@ export const screens: Registry = {
 			pageCall("Join", inputs.route.slug, {
 				slug: inputs.route.slug,
 				session: inputs.session,
-				signInHref: signInOf(inputs, inputs.route),
+				signInHref: signInHereOf(inputs.route),
 			}),
 	},
 	BotInstall: {
