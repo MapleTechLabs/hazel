@@ -236,14 +236,17 @@ export const makeMic = Effect.fn("LiveKit.makeMic")(function* (context: MicConte
 			// stack (Krisp asks for that itself as it starts, which not every browser does on a live
 			// capture), and a mic opened again later (another device) stays without it.
 			const failure = yield* setFilter(track, kind).pipe(
-				Effect.andThen(setCaptureNoise(track, false)),
 				Effect.as(null),
-				Effect.catchTags({
-					NoiseFilterError: ({ reason }) => Effect.succeed(reason),
-					CallControlError: () => Effect.succeed<NoiseFallback>("failed"),
-				}),
+				Effect.catchTag("NoiseFilterError", ({ reason }) =>
+					Effect.succeed<NoiseFallback | null>(reason),
+				),
 			)
-			if (failure === null) return
+			// Started: the browser's own suppression goes off beside it. A capture that refuses that is
+			// the mic's failure, not the filter's: the filter stays on.
+			if (failure === null) {
+				yield* skipped(setCaptureNoise(track, false))
+				return
+			}
 			// The mic was closed, or the call left, while it loaded: nothing failed.
 			if (micTrack() !== track) return
 			fellBack(kind, failure)
