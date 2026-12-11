@@ -6,7 +6,7 @@
 
 import type { Channel, Message, User } from "@hazel/domain/models"
 import { ChannelId } from "@hazel/schema"
-import { Effect, Schema } from "effect"
+import { Context, Effect, Layer, Schema, SynchronizedRef } from "effect"
 import { openAppPath } from "../../platform/app-path"
 import { AppRoute, chatMessageHref, hrefOf } from "../../route"
 import { getTauriNotification, type TauriNotificationApi } from "../../platform/tauri"
@@ -18,46 +18,6 @@ import { getTauriNotification, type TauriNotificationApi } from "../../platform/
  */
 export const MESSAGE_ACTION_TYPE = "hazel-message"
 export const MARK_READ_ACTION = "mark-read"
-
-let notificationApi: TauriNotificationApi | null = null
-let permissionGrantedCache: boolean | null = null
-
-const getNotificationApi = async (): Promise<TauriNotificationApi | null> => {
-	try {
-		notificationApi ??= getTauriNotification() ?? null
-		return notificationApi
-	} catch (error) {
-		console.error("[native-notifications] Failed to load notification API:", error)
-		return null
-	}
-}
-
-const getPermission = async (requestIfMissing: boolean): Promise<boolean> => {
-	const notification = await getNotificationApi()
-	if (!notification) {
-		return false
-	}
-
-	if (permissionGrantedCache === true) {
-		return true
-	}
-
-	const granted = await notification.isPermissionGranted()
-	if (granted) {
-		permissionGrantedCache = true
-		return true
-	}
-
-	if (!requestIfMissing) {
-		permissionGrantedCache = false
-		return false
-	}
-
-	const permission = await notification.requestPermission()
-	const wasGranted = permission === "granted"
-	permissionGrantedCache = wasGranted
-	return wasGranted
-}
 
 export type NativeNotificationReason =
 	| "ok"
@@ -106,90 +66,67 @@ export const notificationActionOf = (event: unknown): NotificationAction | null 
 	return null
 }
 
+/** The notification plugin refused a call (no permission API, a listener that would not attach). */
+export class NotificationPluginError extends Schema.TaggedError<
+	NotificationPluginError,
+	{ readonly brand: unique symbol }
+>()("NotificationPluginError", {
+	cause: Schema.Defect(),
+}) {}
+
+const plugin = <A>(run: () => Promise<A>) =>
+	Effect.tryPromise({ try: run, catch: (cause) => new NotificationPluginError({ cause }) })
+
 /** `channelMember.clearNotifications`, as the channel page does on reading it; best effort. */
-const markChannelRead = async (channelId: ChannelId) => {
-	const { HazelRpc, HazelRpcLive } = await import("../../rpc")
-	await Effect.runPromise(
-		HazelRpc.use((rpc) => rpc("channelMember.clearNotifications", { channelId })).pipe(
-			Effect.provide(HazelRpcLive),
-			Effect.catchCause((cause) =>
-				Effect.logWarning("[native-notifications] mark as read failed", cause),
+const markChannelRead = (channelId: ChannelId): Effect.Effect<void> =>
+	Effect.tryPromise(() => import("../../rpc")).pipe(
+		Effect.flatMap(({ HazelRpc, HazelRpcLive }) =>
+			HazelRpc.use((rpc) => rpc("channelMember.clearNotifications", { channelId })).pipe(
+				Effect.provide(HazelRpcLive),
 			),
 		),
+		Effect.asVoid,
+		Effect.tapError((error) => Effect.logWarning("[native-notifications] mark as read failed", error)),
+		Effect.ignore,
 	)
-}
 
 /**
  * Listens for clicks and actions, then registers the message action type. Each on its own: a
  * platform that refuses the action type still opens a clicked notification. True when the
  * listener is in place.
  */
-export const registerActions = async (
+export const registerActions = (
 	notification: Pick<TauriNotificationApi, "onAction" | "registerActionTypes">,
-): Promise<boolean> => {
-	try {
-		await notification.onAction((event) => {
-			const action = notificationActionOf(event)
-			if (action === null) return
-			if (action._tag === "Open") openAppPath(action.path)
-			else void markChannelRead(action.channelId)
-		})
-	} catch (error) {
-		console.error("[native-notifications] notification clicks unavailable:", error)
-		return false
-	}
-	try {
-		await notification.registerActionTypes([
-			{ id: MESSAGE_ACTION_TYPE, actions: [{ id: MARK_READ_ACTION, title: "Mark as read" }] },
-		])
-	} catch (error) {
-		console.error("[native-notifications] Mark as read action unavailable:", error)
-	}
-	return true
-}
-
-let listening = false
-
-/** `registerActions`, once; a listener that failed to attach is tried again on the next call. */
-const listenForActions = async (notification: TauriNotificationApi) => {
-	if (listening) return
-	listening = true
-	listening = await registerActions(notification)
-}
-
-export async function initNativeNotifications(): Promise<boolean> {
-	const granted = await getPermission(true)
-	const notification = await getNotificationApi()
-	if (notification) await listenForActions(notification)
-	return granted
-}
-
-/**
- * Send a test notification (bypasses focus check for testing)
- * @returns true if notification was sent, false if not available/permitted
- */
-export async function testNativeNotification(): Promise<boolean> {
-	const notification = await getNotificationApi()
-	if (!notification) return false
-
-	const granted = await getPermission(true)
-	if (!granted) {
-		return false
-	}
-
-	try {
-		notification.sendNotification({
-			title: "Jane Smith in #general",
-			body: "Hey! This is what your notifications will look like.",
-			largeBody:
-				"Hey! This is what your notifications will look like. You can customize sounds and quiet hours in the settings above.",
-		})
+): Effect.Effect<boolean> =>
+	Effect.gen(function* () {
+		const listening = yield* plugin(() =>
+			notification.onAction((event) => {
+				const action = notificationActionOf(event)
+				if (action === null) return
+				if (action._tag === "Open") openAppPath(action.path)
+				// EDGE: the plugin's callback, outside any fiber.
+				else Effect.runFork(markChannelRead(action.channelId))
+			}),
+		).pipe(
+			Effect.as(true),
+			Effect.catchTag("NotificationPluginError", ({ cause }) =>
+				Effect.logError("[native-notifications] notification clicks unavailable", cause).pipe(
+					Effect.as(false),
+				),
+			),
+		)
+		if (!listening) return false
+		yield* plugin(() =>
+			notification.registerActionTypes([
+				{ id: MESSAGE_ACTION_TYPE, actions: [{ id: MARK_READ_ACTION, title: "Mark as read" }] },
+			]),
+		).pipe(
+			Effect.catchTag("NotificationPluginError", ({ cause }) =>
+				Effect.logError("[native-notifications] Mark as read action unavailable", cause),
+			),
+		)
 		return true
-	} catch (error) {
-		console.error("[native-notifications] Test notification failed:", error)
-		return false
-	}
-}
+	})
 
 /**
  * Options for rich native notifications
@@ -214,61 +151,126 @@ export interface NativeNotificationOptions {
 }
 
 /**
- * Send a native notification with rich content
+ * System notifications through the Tauri notification plugin: the permission (asked once, then
+ * remembered), the click and Mark-as-read listener, and sending. In a browser the plugin is absent,
+ * and everything is a no-op that says so.
  */
-export async function sendNativeNotification(
-	options: NativeNotificationOptions,
-): Promise<NativeNotificationResult> {
-	if (typeof document !== "undefined" && document.hasFocus()) {
-		return {
-			status: "suppressed",
-			reason: "focused_window",
-		}
-	}
+export class NativeNotifications extends Context.Service<NativeNotifications>()(
+	"hazel/web/NativeNotifications",
+	{
+		make: Effect.gen(function* () {
+			const notification = getTauriNotification() ?? null
+			const permission = yield* SynchronizedRef.make<boolean | null>(null)
+			const listening = yield* SynchronizedRef.make(false)
 
-	const notification = await getNotificationApi()
-	if (!notification) {
-		return {
-			status: "suppressed",
-			reason: "api_unavailable",
-		}
-	}
+			/** Whether notifications may show; asks the user when `requestIfMissing` and not yet asked. */
+			const granted = (requestIfMissing: boolean): Effect.Effect<boolean> =>
+				notification === null
+					? Effect.succeed(false)
+					: SynchronizedRef.modifyEffect(permission, (known) =>
+							known === true
+								? Effect.succeed([true, known] as const)
+								: plugin(() => notification.isPermissionGranted()).pipe(
+										Effect.flatMap((isGranted) =>
+											isGranted || !requestIfMissing
+												? Effect.succeed(isGranted)
+												: Effect.map(
+														plugin(() => notification.requestPermission()),
+														(answer) => answer === "granted",
+													),
+										),
+										Effect.orElseSucceed(() => false),
+										Effect.map((result) => [result, result] as const),
+									),
+						)
 
-	const granted = await getPermission(false)
-	if (!granted) {
-		return {
-			status: "suppressed",
-			reason: "permission_denied",
-		}
-	}
+			/** `registerActions`, once; a listener that failed to attach is tried again on the next call. */
+			const listen =
+				notification === null
+					? Effect.void
+					: SynchronizedRef.updateEffect(listening, (isListening) =>
+							isListening ? Effect.succeed(true) : registerActions(notification),
+						)
 
-	try {
-		notification.sendNotification({
-			title: options.title,
-			body: options.body,
-			largeBody: options.largeBody,
-			group: options.group,
-			// Tauri's attachments and extra: the native app's host shows the sender and their picture.
-			attachments: options.image ? [{ id: "avatar", url: options.image }] : undefined,
-			actionTypeId: options.target === undefined ? undefined : MESSAGE_ACTION_TYPE,
-			extra:
-				options.sender === undefined && options.target === undefined
-					? undefined
-					: { sender: options.sender, conversation: options.conversation, hazel: options.target },
-		})
-		return {
-			status: "sent",
-			reason: "ok",
-		}
-	} catch (error) {
-		console.error("[native-notifications] Failed to send notification:", error)
-		return {
-			status: "failed",
-			reason: "error",
-			error,
-		}
-	}
+			const show = (options: Parameters<TauriNotificationApi["sendNotification"]>[0]) =>
+				Effect.try({
+					try: () => notification?.sendNotification(options),
+					catch: (cause) => new NotificationPluginError({ cause }),
+				})
+
+			return {
+				/** The permission (asked for), and the click listener. Desktop only: a no-op in a browser. */
+				start: Effect.tap(granted(true), () => listen),
+				/** A sample notification (whatever the focus); whether it showed. */
+				test: Effect.gen(function* () {
+					if (notification === null || !(yield* granted(true))) return false
+					return yield* show({
+						title: "Jane Smith in #general",
+						body: "Hey! This is what your notifications will look like.",
+						largeBody:
+							"Hey! This is what your notifications will look like. You can customize sounds and quiet hours in the settings above.",
+					}).pipe(
+						Effect.as(true),
+						Effect.catchTag("NotificationPluginError", ({ cause }) =>
+							Effect.logError("[native-notifications] Test notification failed", cause).pipe(
+								Effect.as(false),
+							),
+						),
+					)
+				}),
+				/** A message's notification, unless the window has focus or notifications are not allowed. */
+				send: (options: NativeNotificationOptions): Effect.Effect<NativeNotificationResult> =>
+					Effect.gen(function* () {
+						if (typeof document !== "undefined" && document.hasFocus())
+							return { status: "suppressed", reason: "focused_window" } as const
+						if (notification === null)
+							return { status: "suppressed", reason: "api_unavailable" } as const
+						if (!(yield* granted(false)))
+							return { status: "suppressed", reason: "permission_denied" } as const
+						return yield* show({
+							title: options.title,
+							body: options.body,
+							largeBody: options.largeBody,
+							group: options.group,
+							// Tauri's attachments and extra: the native app's host shows the sender and their picture.
+							attachments: options.image ? [{ id: "avatar", url: options.image }] : undefined,
+							actionTypeId: options.target === undefined ? undefined : MESSAGE_ACTION_TYPE,
+							extra:
+								options.sender === undefined && options.target === undefined
+									? undefined
+									: {
+											sender: options.sender,
+											conversation: options.conversation,
+											hazel: options.target,
+										},
+						}).pipe(
+							Effect.as<NativeNotificationResult>({ status: "sent", reason: "ok" }),
+							Effect.catchTag("NotificationPluginError", ({ cause }) =>
+								Effect.logError(
+									"[native-notifications] Failed to send notification",
+									cause,
+								).pipe(
+									Effect.as<NativeNotificationResult>({
+										status: "failed",
+										reason: "error",
+										error: cause,
+									}),
+								),
+							),
+						)
+					}),
+			}
+		}),
+	},
+) {
+	static readonly layer = Layer.effect(this, this.make)
 }
+
+/**
+ * The page's one instance. EDGE: made as the module loads, for the notification sinks and the
+ * boot, which live outside any runtime.
+ */
+export const nativeNotifications: NativeNotifications["Service"] = Effect.runSync(NativeNotifications.make)
 
 /**
  * Truncate text with ellipsis

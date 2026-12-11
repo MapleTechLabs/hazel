@@ -56,8 +56,8 @@ export class Connectivity extends Context.Service<
 export class Session extends Context.Service<
 	Session,
 	{
-		readonly getAccessToken: () => Promise<SyncTokenResult>
-		readonly invalidateAccessToken: (token: string) => void
+		readonly getAccessToken: Effect.Effect<SyncTokenResult>
+		readonly invalidateAccessToken: (token: string) => Effect.Effect<void>
 		readonly authorization: Effect.Effect<string | null, SessionLoadError>
 	}
 >()("@hazel/client-data/Session") {}

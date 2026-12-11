@@ -148,8 +148,8 @@ export class LiveConnection extends Context.Service<
 	{
 		readonly open: (reply: LiveReply, token: string) => LiveSocket
 		/** The token, `null` when signed out, `"unavailable"` when it cannot be read now. */
-		readonly readToken: () => Promise<string | null>
-		readonly invalidateToken: (token: string) => void
+		readonly readToken: Effect.Effect<string | null | "unavailable">
+		readonly invalidateToken: (token: string) => Effect.Effect<void>
 	}
 >()("hazel/chat/LiveConnection") {}
 
@@ -158,8 +158,8 @@ export const noLiveConnection: LiveConnection["Service"] = {
 	open: () => {
 		throw new Error("no live sockets on this host")
 	},
-	readToken: () => Promise.resolve(null),
-	invalidateToken: () => {},
+	readToken: Effect.succeed(null),
+	invalidateToken: () => Effect.void,
 }
 
 /** Opening the socket threw (a malformed URL, a blocked scheme). */
@@ -221,7 +221,7 @@ export const liveEventStream = (reply: LiveReply): Stream.Stream<LiveEvent, neve
 			const offer = (event: LiveEvent) => Queue.offerUnsafe(queue, event)
 			let attempt = 0
 			while (true) {
-				const token = yield* Effect.promise(() => connection.readToken())
+				const token = yield* connection.readToken
 				if (token === null) return
 				if (token !== "unavailable") {
 					const code = yield* socketSession(connection, reply, token, offer, () => {
@@ -232,7 +232,7 @@ export const liveEventStream = (reply: LiveReply): Stream.Stream<LiveEvent, neve
 						),
 					)
 					if (isFinalClose(code)) return
-					if (code === SyncCloseCode.Reauth) connection.invalidateToken(token)
+					if (code === SyncCloseCode.Reauth) yield* connection.invalidateToken(token)
 				}
 				yield* backoff(attempt++)
 			}

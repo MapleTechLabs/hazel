@@ -79,7 +79,7 @@ const signOutAndRestart = Effect.gen(function* () {
 	yield* forgetLastSession
 	yield* pushSignOut
 	yield* signOutJsc(appShell().server).pipe(Effect.ignore)
-	controls.signOut()
+	yield* controls.signOut
 	appShell().restart()
 })
 

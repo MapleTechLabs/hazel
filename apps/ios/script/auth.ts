@@ -38,7 +38,7 @@ const storage = () => BrowserLogin.PlatformError.make({ reason: "storage" })
 const keychainStore = (controls: NativeSessionControls["Service"]) => ({
 	read: Effect.sync(() => nativeBridge().session?.read() ?? null),
 	write: (record: string) =>
-		Effect.suspend(() => (controls.signIn(record) ? Effect.void : Effect.fail(storage()))),
+		Effect.flatMap(controls.signIn(record), (kept) => (kept ? Effect.void : Effect.fail(storage()))),
 })
 
 /** The sign-in sheet: the library checks the callback's code, state and return URL itself. */

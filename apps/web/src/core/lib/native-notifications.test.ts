@@ -1,44 +1,45 @@
 // @vitest-environment jsdom
+import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 import {
 	buildNotificationContent,
 	formatNotificationTitle,
 	MARK_READ_ACTION,
 	notificationActionOf,
+	nativeNotifications,
 	registerActions,
-	sendNativeNotification,
 } from "./native-notifications"
 
 describe("native-notifications", () => {
 	it("listens for clicks even when the platform refuses the action type", async () => {
-		vi.spyOn(console, "error").mockImplementation(() => {})
 		const onAction = vi.fn(async () => ({}))
 		const registerActionTypes = vi.fn(async () => {
 			throw new Error("unsupported")
 		})
-		expect(await registerActions({ onAction, registerActionTypes } as any)).toBe(true)
+		expect(await Effect.runPromise(registerActions({ onAction, registerActionTypes } as any))).toBe(true)
 		expect(onAction).toHaveBeenCalledOnce()
 		expect(registerActionTypes).toHaveBeenCalledOnce()
 	})
 
 	it("reports a listener that failed to attach", async () => {
-		vi.spyOn(console, "error").mockImplementation(() => {})
 		const onAction = vi.fn(async () => {
 			throw new Error("no plugin")
 		})
-		expect(await registerActions({ onAction, registerActionTypes: vi.fn() } as any)).toBe(false)
+		expect(
+			await Effect.runPromise(registerActions({ onAction, registerActionTypes: vi.fn() } as any)),
+		).toBe(false)
 	})
 
 	it("suppresses when window is focused", async () => {
 		vi.spyOn(document, "hasFocus").mockReturnValue(true)
-		const result = await sendNativeNotification({ title: "T", body: "B" })
+		const result = await Effect.runPromise(nativeNotifications.send({ title: "T", body: "B" }))
 		expect(result.status).toBe("suppressed")
 		expect(result.reason).toBe("focused_window")
 	})
 
 	it("suppresses when api is unavailable", async () => {
 		vi.spyOn(document, "hasFocus").mockReturnValue(false)
-		const result = await sendNativeNotification({ title: "T", body: "B" })
+		const result = await Effect.runPromise(nativeNotifications.send({ title: "T", body: "B" }))
 		expect(result.status).toBe("suppressed")
 		expect(result.reason).toBe("api_unavailable")
 	})

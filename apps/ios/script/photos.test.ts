@@ -90,8 +90,8 @@ const api = HazelApiClientLayer.pipe(
 			http,
 			Layer.succeed(ClientDataConfig, { apiUrl: "https://api.test", isRetryableError: () => false }),
 			Layer.succeed(Session, {
-				getAccessToken: () => Promise.reject(new Error("the uploads ask for no sync token")),
-				invalidateAccessToken: () => {},
+				getAccessToken: Effect.die(new Error("the uploads ask for no sync token")),
+				invalidateAccessToken: () => Effect.void,
 				authorization: Effect.succeed("Bearer session"),
 			}),
 		),

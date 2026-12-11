@@ -7,8 +7,6 @@ import { SYNC_SUBPROTOCOL } from "@hazel/domain/sync"
 import type { ChannelId, MessageId } from "@hazel/schema"
 import { apiUrl } from "../config/server"
 
-export { invalidateAccessToken, readAccessToken } from "~/lib/access-token"
-
 /** The subset of the DOM `WebSocket` the live stream uses. */
 export interface LiveSocket {
 	onopen: (() => void) | null

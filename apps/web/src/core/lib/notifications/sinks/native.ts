@@ -1,8 +1,9 @@
+import { Effect } from "effect"
 import { organizationCollection } from "~/db/collections"
 import {
 	buildNotificationContent,
 	type NativeNotificationResult,
-	sendNativeNotification,
+	nativeNotifications,
 } from "~/lib/native-notifications"
 import type {
 	NotificationDecision,
@@ -33,7 +34,7 @@ export class NativeNotificationSink implements NotificationSink {
 				? undefined
 				: organizationCollection.state.get(event.channel.organizationId)?.slug
 		const content = buildNotificationContent(event.message, event.author, event.channel, orgSlug)
-		const result = await sendNativeNotification(content)
+		const result = await Effect.runPromise(nativeNotifications.send(content))
 		return toSinkStatus(result)
 	}
 }

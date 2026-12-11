@@ -1,5 +1,6 @@
 import type { LiveConnection } from "@hazel/shared-screens/chat/rich/live-replies"
-import { invalidateAccessToken, openLiveSocket, readAccessToken } from "~/lib/live-socket"
+import { accessToken } from "~/lib/access-token"
+import { openLiveSocket } from "~/lib/live-socket"
 
 /**
  * The browser's `LiveConnection` for AI replies streamed by their message's `MessageLiveObject`
@@ -7,6 +8,6 @@ import { invalidateAccessToken, openLiveSocket, readAccessToken } from "~/lib/li
  */
 export const liveConnection: LiveConnection["Service"] = {
 	open: (reply, token) => openLiveSocket(reply.messageId, reply.channelId, token),
-	readToken: () => readAccessToken(),
-	invalidateToken: invalidateAccessToken,
+	readToken: accessToken.read,
+	invalidateToken: accessToken.invalidate,
 }

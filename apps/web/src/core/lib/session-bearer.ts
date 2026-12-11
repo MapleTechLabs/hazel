@@ -1,36 +1,21 @@
-import { Effect, Schema } from "effect"
+import { Context, Effect } from "effect"
+import { desktopAuthClient } from "../../platform/desktop"
+import { desktopSessionBearer } from "../../platform/desktop-auth"
 
 /**
- * The desktop app's session, for requests that can't carry the API's session cookie. The
- * desktop app registers a provider at startup; in a browser none is set and requests rely
- * on the cookie alone.
+ * `Authorization` for the current session, or `null`. A browser sends the API's session cookie and
+ * needs none; the desktop app has no cookie, so its requests carry its own session as a bearer
+ * (`null` when signed out, or when its store cannot be read: the request then goes without one).
  */
+export const sessionAuthorizationEffect: Effect.Effect<string | null> =
+	desktopAuthClient === null
+		? Effect.succeed(null)
+		: Effect.map(desktopSessionBearer, (credential) =>
+				credential === null ? null : `Bearer ${credential}`,
+			)
 
-let provider: (() => Promise<string | null>) | null = null
-
-export const setSessionBearerProvider = (next: () => Promise<string | null>) => {
-	provider = next
-}
-
-/** The desktop provider could not read the stored session (keychain or store failure). */
-export class SessionBearerError extends Schema.TaggedError<
-	SessionBearerError,
-	{ readonly brand: unique symbol }
->()("SessionBearerError", {
-	cause: Schema.Defect(),
-}) {}
-
-/** `Authorization` for the current session, or `null` (browser, or signed out). */
-export const sessionAuthorizationEffect: Effect.Effect<string | null, SessionBearerError> = Effect.suspend(
-	() => {
-		const current = provider
-		if (current === null) return Effect.succeed(null)
-		return Effect.tryPromise({ try: current, catch: (cause) => new SessionBearerError({ cause }) }).pipe(
-			Effect.map((credential) => (credential === null ? null : `Bearer ${credential}`)),
-		)
-	},
+/** Where API requests read their `Authorization` from: the session's, unless a test provides another. */
+export const SessionAuthorization = Context.Reference<Effect.Effect<string | null>>(
+	"hazel/web/SessionAuthorization",
+	{ defaultValue: () => sessionAuthorizationEffect },
 )
-
-/** `sessionAuthorizationEffect` for Promise callers (fetch wrappers); rejects with `SessionBearerError`. */
-export const sessionAuthorization = (): Promise<string | null> =>
-	Effect.runPromise(sessionAuthorizationEffect)
