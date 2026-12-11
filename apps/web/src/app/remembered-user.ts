@@ -6,7 +6,7 @@
  */
 import type { UserId } from "@hazel/schema"
 import { Effect, Option } from "effect"
-import { forgetLocalCache } from "~/db/local-cache"
+import { clientData } from "~/db/client"
 import { forgetRememberedOrganizations } from "~/db/sync-manager"
 import { readStored, removeStored, writeStored } from "../data/storage"
 import { CurrentUser } from "../session"
@@ -24,7 +24,7 @@ const forgetUser: Effect.Effect<void> = removeStored(REMEMBERED_USER_KEY).pipe(E
 /** The cached rows the remembered user's load shows, and the page that shows them. */
 export interface RememberedCache {
 	/** Deletes the cache, `userId`'s when none is open; whether one was open (`forgetLocalCache`). */
-	readonly forget: (userId?: UserId) => Promise<boolean>
+	readonly forget: (userId?: UserId) => Effect.Effect<boolean>
 	/** A new page: the open collections hold rows of a cache that is gone. */
 	readonly reload: () => void
 }
@@ -38,7 +38,7 @@ export const makeRememberedSession = (cache: RememberedCache) => {
 		hasEnded = true
 		const remembered = yield* stored
 		yield* forgetUser
-		return yield* Effect.promise(() => cache.forget(Option.getOrUndefined(remembered)?.id))
+		return yield* cache.forget(Option.getOrUndefined(remembered)?.id)
 	})
 	return {
 		clear,
@@ -59,16 +59,16 @@ export const makeRememberedSession = (cache: RememberedCache) => {
 				if (isOther) yield* forgetUser
 				yield* writeStored(REMEMBERED_USER_KEY, CurrentUser, user).pipe(Effect.ignore)
 				if (!isOther) return
-				if (yield* Effect.promise(() => cache.forget(remembered.value.id))) return yield* startOver
+				if (yield* cache.forget(remembered.value.id)) return yield* startOver
 			}),
 	}
 }
 
 const session = makeRememberedSession({
-	forget: (userId) => {
-		if (userId !== undefined) forgetRememberedOrganizations(userId)
-		return forgetLocalCache(userId)
-	},
+	forget: (userId) =>
+		Effect.sync(() => {
+			if (userId !== undefined) forgetRememberedOrganizations(userId)
+		}).pipe(Effect.andThen(clientData.forgetLocalCache(userId))),
 	reload: () => window.location.reload(),
 })
 

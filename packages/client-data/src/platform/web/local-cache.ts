@@ -3,9 +3,9 @@
  * collection shows last session's rows before its sources answer. In a browser the database is
  * wa-sqlite on OPFS; the native apps keep SQLite themselves (`./local-cache-host.ts`).
  *
- * One database file per user. It opens once the user is known (`bindLocalCache`), which with a
+ * One database file per user. It opens once the user is known (`bind`), which with a
  * remembered user (`app/remembered-user.ts`) is before any request, and the persisted collections
- * start syncing only then. It is deleted when the session ends (`forgetLocalCache`). The channels'
+ * start syncing only then. It is deleted when the session ends (`forget`). The channels'
  * last states are kept beside it (`./channel-snapshots.ts`), under the same two calls.
  *
  * One tab per user holds the file (a Web Lock, for as long as the tab lives). Each tab runs its own
@@ -20,8 +20,11 @@ import {
 	createBrowserWASQLitePersistence,
 	openBrowserWASQLiteOPFSDatabase,
 	type PersistedCollectionPersistence,
+	persistedCollectionOptions,
 } from "@tanstack/browser-db-sqlite-persistence"
 import type { UserId } from "@hazel/schema"
+import { Deferred, Effect, Schema, SynchronizedRef } from "effect"
+import { LocalCache, type PersistOptions } from "../services"
 import { makeAppChannelSnapshots } from "./channel-snapshots"
 import { localCacheHost } from "./local-cache-host"
 
@@ -136,86 +139,177 @@ const openFor = async (userId: UserId): Promise<OpenCache> => {
 	return open(scratch)
 }
 
-let boundUser: UserId | undefined
-/** The open file went (`forgetLocalCache`): the collections holding it need a new page. */
-let isForgotten = false
-let opened: Promise<OpenCache> | undefined
-let resolveDatabase: (database: Promise<BrowserWASQLiteDatabase>) => void = () => {}
-const database = new Promise<BrowserWASQLiteDatabase>((resolve) => {
-	resolveDatabase = resolve
+/** Opening, closing or deleting a cache file failed. */
+export class LocalCacheError extends Schema.TaggedError<LocalCacheError, { readonly brand: unique symbol }>()(
+	"LocalCacheError",
+	{ cause: Schema.Defect() },
+) {}
+
+const attempt = <A>(run: () => Promise<A>) =>
+	Effect.tryPromise({ try: run, catch: (cause) => new LocalCacheError({ cause }) })
+
+/** A failure that only gets logged: what is kept is best effort. */
+const logged = (effect: Effect.Effect<unknown, LocalCacheError>) =>
+	effect.pipe(
+		Effect.catchTag("LocalCacheError", ({ cause }) =>
+			Effect.sync(() => console.error("[local-cache] Could not delete the cache", cause)),
+		),
+	)
+
+interface State {
+	readonly bound: UserId | undefined
+	/** The file this page opened (or is opening); `undefined` until a user is bound. */
+	readonly opened: Deferred.Deferred<OpenCache, LocalCacheError> | undefined
+	/** The open file went (`forget`): the collections holding it need a new page. */
+	readonly isForgotten: boolean
+}
+
+/**
+ * The page's local cache. `persist` is `undefined` while the cache is off; the collections'
+ * statements wait for the file `bind` opens.
+ */
+export const makeWebLocalCache: Effect.Effect<LocalCache["Service"]> = Effect.gen(function* () {
+	const on = isOn()
+	const database = yield* Deferred.make<BrowserWASQLiteDatabase, LocalCacheError>()
+	const state = yield* SynchronizedRef.make<State>({
+		bound: undefined,
+		opened: undefined,
+		isForgotten: false,
+	})
+
+	/** The persistence of the collections kept on disk; `undefined` while the cache is off. */
+	const persistence: PersistedCollectionPersistence | undefined =
+		on && (localCacheHost() !== undefined || hasOpfs())
+			? createBrowserWASQLitePersistence({
+					database: {
+						// EDGE: TanStack's persistence runs statements as Promises.
+						execute: (sql, params) =>
+							Effect.runPromise(
+								Deferred.await(database).pipe(
+									Effect.catchTag("LocalCacheError", ({ cause }) => Effect.die(cause)),
+								),
+							).then((db) => db.execute(sql, params)),
+					},
+				})
+			: undefined
+
+	/** The channels' kept states (`./channel-snapshots.ts`); `undefined` while the cache is off. */
+	const channelSnapshots = on ? makeAppChannelSnapshots() : undefined
+
+	const reload = Effect.sync(() => window.location.reload())
+
+	/** Opens `userId`'s file into `opened`, and the collections' `database` with it. */
+	const openInto = (userId: UserId, opened: Deferred.Deferred<OpenCache, LocalCacheError>) =>
+		attempt(() => openFor(userId)).pipe(
+			Effect.matchEffect({
+				onSuccess: (cache) =>
+					Deferred.succeed(opened, cache).pipe(
+						Effect.andThen(Deferred.succeed(database, cache.database)),
+					),
+				onFailure: (error) =>
+					Effect.gen(function* () {
+						// The persisted collections cannot run without their file: turn the cache off and start over.
+						yield* Effect.sync(() =>
+							console.error(
+								"[local-cache] Could not open the cache; turning it off",
+								error.cause,
+							),
+						)
+						if (turnOffAfterFailure()) return yield* reload
+						// Not recorded, so a reload would only fail again: the collections fail, and sign-out
+						// still gets past this file.
+						yield* Deferred.fail(opened, error)
+						yield* Deferred.fail(database, error)
+					}),
+			}),
+		)
+
+	/**
+	 * Opens `userId`'s cache. A different user later in the same page reloads it: the open
+	 * collections hold the first user's file, and no row may reach another user.
+	 */
+	const bind = (userId: UserId): Effect.Effect<void> =>
+		Effect.suspend(() => {
+			channelSnapshots?.bind(userId)
+			if (persistence === undefined) return Effect.void
+			return SynchronizedRef.updateEffect(state, (current) =>
+				Effect.gen(function* () {
+					if (current.bound !== undefined) {
+						if (current.bound !== userId || current.isForgotten) yield* reload
+						return current
+					}
+					// The database's worker ends when the page is hidden for the back/forward cache: a page
+					// restored from it holds collections over a connection that is gone.
+					if (localCacheHost() === undefined) {
+						yield* Effect.sync(() =>
+							window.addEventListener?.("pageshow", (event) => {
+								if (event.persisted) window.location.reload()
+							}),
+						)
+					}
+					const opened = yield* Deferred.make<OpenCache, LocalCacheError>()
+					yield* Effect.forkDetach(openInto(userId, opened))
+					return { ...current, bound: userId, opened }
+				}),
+			)
+		})
+
+	/**
+	 * The session ended: deletes what is kept of the bound user, or of `userId` (the remembered user)
+	 * when the cache was never opened in this page, and every cache file no tab holds. A file another
+	 * tab holds is deleted by that tab when it learns the same (`app/subscription.ts` hears the
+	 * remembered user go), or by the next tab to hold one. Whether a file was open here, in which case
+	 * the collections still hold its rows in memory and the page must load again.
+	 */
+	const forget = (userId?: UserId): Effect.Effect<boolean> =>
+		Effect.gen(function* () {
+			const current = yield* SynchronizedRef.getAndUpdate(state, (before) =>
+				before.opened === undefined ? before : { ...before, isForgotten: true },
+			)
+			if (current.isForgotten) return false
+			const user = current.bound ?? userId
+			const removeFiles = Effect.gen(function* () {
+				if (current.opened !== undefined) {
+					const { file, database: db } = yield* Deferred.await(current.opened)
+					yield* attempt(async () => {
+						await db.close?.()
+						await removeDatabase(file)
+					})
+				}
+				if (localCacheHost() !== undefined || typeof navigator.locks?.query !== "function") {
+					if (user !== undefined) yield* attempt(() => removeDatabase(fileOf(user)))
+				} else if (hasOpfs()) yield* attempt(() => removeStaleFiles())
+			})
+			// Neither waits on the other: a store one cannot delete must not keep the other on disk.
+			yield* Effect.all(
+				[
+					logged(
+						channelSnapshots === undefined
+							? Effect.void
+							: attempt(() => channelSnapshots.forget(userId)),
+					),
+					logged(removeFiles),
+				],
+				{ concurrency: "unbounded", discard: true },
+			)
+			return current.opened !== undefined
+		})
+
+	return LocalCache.of({
+		persist: persistence === undefined ? undefined : persistWith(persistence),
+		snapshots: channelSnapshots?.store,
+		bind,
+		forget,
+	})
 })
 
-/** The persistence of the collections kept on disk; `undefined` while the cache is off. */
-export const localCachePersistence: PersistedCollectionPersistence | undefined =
-	isOn() && (localCacheHost() !== undefined || hasOpfs())
-		? createBrowserWASQLitePersistence({
-				database: { execute: (sql, params) => database.then((db) => db.execute(sql, params)) },
-			})
-		: undefined
-
-/** The channels' kept states (`./channel-snapshots.ts`); `undefined` while the cache is off. */
-export const channelSnapshots = isOn() ? makeAppChannelSnapshots() : undefined
-
-/**
- * Opens `userId`'s cache. A different user later in the same page reloads it: the open
- * collections hold the first user's file, and no row may reach another user.
- */
-export const bindLocalCache = (userId: UserId): void => {
-	channelSnapshots?.bind(userId)
-	if (localCachePersistence === undefined) return
-	if (boundUser !== undefined) {
-		if (boundUser !== userId || isForgotten) window.location.reload()
-		return
-	}
-	boundUser = userId
-	// The database's worker ends when the page is hidden for the back/forward cache: a page
-	// restored from it holds collections over a connection that is gone.
-	if (localCacheHost() === undefined) {
-		window.addEventListener?.("pageshow", (event) => {
-			if (event.persisted) window.location.reload()
+/** The collections' options over `persistence`, at a collection's schema version. */
+const persistWith =
+	(persistence: PersistedCollectionPersistence): PersistOptions =>
+	(schemaVersion) =>
+	(options) =>
+		persistedCollectionOptions({
+			...(options as typeof options & Parameters<typeof persistedCollectionOptions>[0]),
+			persistence,
+			schemaVersion,
 		})
-	}
-	opened = openFor(userId).catch((cause: unknown) => {
-		// The persisted collections cannot run without their file: turn the cache off and start over.
-		console.error("[local-cache] Could not open the cache; turning it off", cause)
-		if (turnOffAfterFailure()) {
-			window.location.reload()
-			return new Promise<never>(() => {})
-		}
-		// Not recorded, so a reload would only fail again: the collections fail, and sign-out still
-		// gets past this file.
-		throw cause
-	})
-	resolveDatabase(opened.then((cache) => cache.database))
-}
-
-/**
- * The session ended: deletes what is kept of the bound user, or of `userId` (the remembered user)
- * when the cache was never opened in this page, and every cache file no tab holds. A file another
- * tab holds is deleted by that tab when it learns the same (`app/subscription.ts` hears the
- * remembered user go), or by the next tab to hold one. Whether a file was open here, in which case
- * the collections still hold its rows in memory and the page must load again.
- */
-export const forgetLocalCache = async (userId?: UserId): Promise<boolean> => {
-	if (isForgotten) return false
-	const wasOpen = opened
-	if (wasOpen !== undefined) isForgotten = true
-	const user = boundUser ?? userId
-	const removeFiles = async () => {
-		if (wasOpen !== undefined) {
-			const { file, database: db } = await wasOpen
-			await db.close?.()
-			await removeDatabase(file)
-		}
-		if (localCacheHost() !== undefined || typeof navigator.locks?.query !== "function") {
-			if (user !== undefined) await removeDatabase(fileOf(user))
-		} else if (hasOpfs()) await removeStaleFiles()
-	}
-	// Neither waits on the other: a store one cannot delete must not keep the other on disk.
-	const results = await Promise.allSettled([channelSnapshots?.forget(userId), removeFiles()])
-	for (const result of results) {
-		if (result.status === "rejected")
-			console.error("[local-cache] Could not delete the cache", result.reason)
-	}
-	return wasOpen !== undefined
-}

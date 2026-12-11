@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { CurrentUser } from "../session"
 import { loadRememberedUser, makeRememberedSession, REMEMBERED_USER_KEY } from "./remembered-user"
 
-const forget = vi.fn<(userId?: UserId) => Promise<boolean>>()
+const forget = vi.fn<(userId?: UserId) => Effect.Effect<boolean>>()
 const reload = vi.fn()
 const { forget: forgetRememberedSession, settle: settleRememberedUser } = makeRememberedSession({
 	forget,
@@ -33,7 +33,7 @@ const remembered = () => Effect.runPromise(loadRememberedUser)
 
 beforeEach(() => {
 	localStorage.clear()
-	forget.mockReset().mockResolvedValue(false)
+	forget.mockReset().mockReturnValue(Effect.succeed(false))
 	reload.mockClear()
 })
 
@@ -57,7 +57,7 @@ describe("the remembered user", () => {
 
 	it("gives way to the session's own user: their cache goes and the page starts over", async () => {
 		await run(settleRememberedUser(ada))
-		forget.mockResolvedValue(true)
+		forget.mockReturnValue(Effect.succeed(true))
 		const fiber = await run(settleRememberedUser(grace))
 		expect(await remembered()).toEqual(grace)
 		// Ada's rows, whether or not this page had opened them.
@@ -70,7 +70,7 @@ describe("the remembered user", () => {
 
 	it("does not start as the previous user again when the new one cannot be stored", async () => {
 		await run(settleRememberedUser(ada))
-		forget.mockResolvedValue(true)
+		forget.mockReturnValue(Effect.succeed(true))
 		const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
 			throw new Error("QuotaExceededError")
 		})
@@ -104,7 +104,7 @@ describe("the remembered user", () => {
 		expect(forget.mock.calls).toEqual([[ada.id]])
 		expect(reload).not.toHaveBeenCalled()
 
-		forget.mockResolvedValue(true)
+		forget.mockReturnValue(Effect.succeed(true))
 		const fiber = await run(forgetRememberedSession)
 		expect(reload).toHaveBeenCalledTimes(1)
 		await Effect.runPromise(Fiber.interrupt(fiber))

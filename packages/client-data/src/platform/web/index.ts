@@ -2,12 +2,11 @@
  * The browser's platform services. The only place in the package that reads browser globals;
  * `Session` and `ClientDataConfig` come from the app (its auth and server choice).
  */
-import { persistedCollectionOptions } from "@tanstack/browser-db-sqlite-persistence"
 import type { WebSocketConstructor } from "@hazel/effect-db-collection"
 import { Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
-import { Connectivity, Ids, KeyValue, LocalCache, type PersistOptions, Sockets } from "../services"
-import { bindLocalCache, channelSnapshots, forgetLocalCache, localCachePersistence } from "./local-cache"
+import { Connectivity, Ids, KeyValue, LocalCache, Sockets } from "../services"
+import { makeWebLocalCache } from "./local-cache"
 
 export type { LocalCacheHost } from "./local-cache-host"
 
@@ -54,25 +53,8 @@ export const ConnectivityWeb = Layer.succeed(Connectivity, {
 	},
 })
 
-const persistWith =
-	(persistence: NonNullable<typeof localCachePersistence>): PersistOptions =>
-	(schemaVersion) =>
-	(options) =>
-		persistedCollectionOptions({
-			...(options as typeof options & Parameters<typeof persistedCollectionOptions>[0]),
-			persistence,
-			schemaVersion,
-		})
-
-const persistWeb = localCachePersistence === undefined ? undefined : persistWith(localCachePersistence)
-
 /** wa-sqlite on OPFS (or the native host's SQLite, `./local-cache-host.ts`), channel states in IndexedDB. */
-export const LocalCacheWeb = Layer.succeed(LocalCache, {
-	persist: persistWeb,
-	snapshots: channelSnapshots?.store,
-	bind: bindLocalCache,
-	forget: forgetLocalCache,
-})
+export const LocalCacheWeb = Layer.effect(LocalCache, makeWebLocalCache)
 
 /** `fetch`, sending the API's session cookie with cross-origin requests. */
 export const HttpClientWeb = FetchHttpClient.layer.pipe(
@@ -100,5 +82,4 @@ export {
 	ShareWeb,
 	UiServicesWeb,
 } from "./ui-services"
-export { bindLocalCache, channelSnapshots, forgetLocalCache, localCachePersistence } from "./local-cache"
 export * as ChannelSnapshotsWeb from "./channel-snapshots"

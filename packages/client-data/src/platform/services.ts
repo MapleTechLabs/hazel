@@ -75,9 +75,9 @@ export class LocalCache extends Context.Service<
 		readonly persist: PersistOptions | undefined
 		readonly snapshots: SourceSnapshotStore | undefined
 		/** Opens `userId`'s cache; the persisted collections start syncing then. */
-		readonly bind: (userId: UserId) => void
+		readonly bind: (userId: UserId) => Effect.Effect<void>
 		/** The session ended: deletes what is kept. Whether a file was open (the page must load again). */
-		readonly forget: (userId?: UserId) => Promise<boolean>
+		readonly forget: (userId?: UserId) => Effect.Effect<boolean>
 	}
 >()("@hazel/client-data/LocalCache") {}
 
