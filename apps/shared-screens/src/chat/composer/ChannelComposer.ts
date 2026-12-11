@@ -67,6 +67,7 @@ import {
 } from "./model"
 import * as Typing from "./typing"
 import { showPlainToast } from "../../lib/toast"
+import { catchCommonWith } from "../../lib/failure-message"
 
 export const ChannelComposerProps = Schema.Struct({
 	channelId: ChannelId,
@@ -432,7 +433,7 @@ export class SendTypingHeartbeat extends Command.Service<SendTypingHeartbeat>()(
 						})
 					}).pipe(
 						// BOUNDARY: a lost heartbeat only means the indicator shows a little later.
-						Effect.catchCause(() => Effect.succeed(M.FailedSendTypingHeartbeat())),
+						catchCommonWith(() => Effect.succeed(M.FailedSendTypingHeartbeat())),
 					),
 		),
 	)

@@ -7,6 +7,7 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
+import type { CustomersInvalidRequestError, CustomersNotFoundError } from "@hazel/domain/rpc"
 import {
 	CustomerAccountId,
 	CustomerIgnoreRuleId,
@@ -18,8 +19,13 @@ import { Effect, Layer, Match, Predicate, Result, Schema, Stream } from "effect"
 import { Navigate, ShowToast } from "../../../../app/requests"
 import { withData } from "../../../../app/live"
 import { Session } from "../../../../app/session"
-import { catchCommon, errorToast, successToast } from "../../../../modals/feedback"
-import { CommonReason, toFailureMessage } from "../../../../lib/failure-message"
+import { errorToast, successToast } from "../../../../modals/feedback"
+import {
+	catchCommon,
+	type CommonError,
+	CommonReason,
+	toFailureMessage,
+} from "../../../../lib/failure-message"
 import { modalServices } from "../../../../modals/services"
 import { formatCount, formatMoney } from "../../../data/format"
 import { providerOf } from "../../../data/providers"
@@ -187,19 +193,15 @@ const M = UnmatchedMessage
 // COMMANDS
 
 /** An action's outcome for one record: its answer, or why it failed. */
-const resultOf = <A, E, R>(
-	effect: Effect.Effect<A, E, R>,
+const resultOf = <A, R>(
+	effect: Effect.Effect<A, CommonError | CustomersNotFoundError | CustomersInvalidRequestError, R>,
 ): Effect.Effect<Result.Result<A, RecordActionFailure>, never, R> =>
 	effect.pipe(
 		Effect.map((answer): Result.Result<A, RecordActionFailure> => Result.succeed(answer)),
-		Effect.catchIf(
-			(error) => Predicate.isTagged(error, "CustomersNotFoundError"),
-			() => Effect.succeed(Result.fail<RecordActionFailure>("NotFound")),
-		),
-		Effect.catchIf(
-			(error) => Predicate.isTagged(error, "CustomersInvalidRequestError"),
-			() => Effect.succeed(Result.fail<RecordActionFailure>("Invalid")),
-		),
+		Effect.catchTags({
+			CustomersNotFoundError: () => Effect.succeed(Result.fail<RecordActionFailure>("NotFound")),
+			CustomersInvalidRequestError: () => Effect.succeed(Result.fail<RecordActionFailure>("Invalid")),
+		}),
 		// The rest reads as its common reason; a defect is logged.
 		catchCommon((reason) => Result.fail<RecordActionFailure>(reason)),
 	)
@@ -370,7 +372,9 @@ const bulk = <A>(
 	action: RecordAction,
 	items: ReadonlyArray<A>,
 	recordIdOf: (item: A) => CustomerUnmatchedRecordId,
-	call: (item: A) => Effect.Effect<unknown, unknown>,
+	call: (
+		item: A,
+	) => Effect.Effect<unknown, CommonError | CustomersNotFoundError | CustomersInvalidRequestError>,
 ) =>
 	Effect.forEach(
 		items,

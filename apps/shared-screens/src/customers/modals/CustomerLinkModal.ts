@@ -14,6 +14,7 @@ import { makeCustomerActions } from "../data/actions"
 import { formatMoney } from "../data/format"
 import { accountLabelOf, environmentCounts, environmentsHintOf, groupIdOf } from "../data/groups"
 import { AccountRow, makeCustomerQueries } from "../data/queries"
+import { catchCommonWith } from "../../lib/failure-message"
 
 export const CustomerLinkProps = Schema.Struct({
 	organizationId: OrganizationId,
@@ -67,15 +68,9 @@ export const linkCandidates = (
 	)
 }
 
-const refusalOf = (cause: Cause.Cause<unknown>): string | null => {
-	const error = Option.getOrUndefined(Cause.findErrorOption(cause))
-	return Predicate.hasProperty(error, "_tag") &&
-		error._tag === "CustomerGroupError" &&
-		Predicate.hasProperty(error, "message") &&
-		typeof error.message === "string"
-		? error.message
-		: null
-}
+const failedLink = toast(errorToast({ title: "Couldn't link the customers" })).pipe(
+	Effect.as(CustomerLinkMessage.FailedLinkCustomer({ refusal: null })),
+)
 
 /** Joins `primaryAccountId`'s customer; the success toast names it. */
 export class LinkCustomer extends Command.Service<LinkCustomer>()("hazel/customers/LinkCustomer", {
@@ -97,14 +92,14 @@ export class LinkCustomer extends Command.Service<LinkCustomer>()("hazel/custome
 						Effect.as(CustomerLinkMessage.SucceededLinkCustomer()),
 						Effect.tapCause((cause) => Effect.logWarning("link customer failed", cause)),
 						// BOUNDARY: the store's refusal stays in the dialog; anything else is a toast.
-						Effect.catchCause((cause) => {
-							const refusal = refusalOf(cause)
-							return refusal !== null
-								? Effect.succeed(CustomerLinkMessage.FailedLinkCustomer({ refusal }))
-								: toast(errorToast({ title: "Couldn't link the customers" })).pipe(
-										Effect.as(CustomerLinkMessage.FailedLinkCustomer({ refusal: null })),
-									)
+						Effect.catchTags({
+							CustomerGroupError: (error) =>
+								Effect.succeed(
+									CustomerLinkMessage.FailedLinkCustomer({ refusal: error.message }),
+								),
+							CustomersNotFoundError: () => failedLink,
 						}),
+						catchCommonWith(() => failedLink),
 					),
 				)
 		}),

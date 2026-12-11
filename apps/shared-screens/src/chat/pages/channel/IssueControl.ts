@@ -13,7 +13,7 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
-import { catchCommon } from "../../../modals/feedback"
+import { catchCommon } from "../../../lib/failure-message"
 import {
 	isFiltered,
 	type IssueChange,

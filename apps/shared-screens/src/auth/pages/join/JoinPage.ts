@@ -10,7 +10,7 @@ import { Navigate, ShowToast } from "../../../app/requests"
 import { isSessionLoading, Session } from "../../../app/session"
 import { errorToast } from "../../../modals/feedback"
 import { authWaiting, brandPanel, HOME_HREF, textLink } from "../../components/AuthFrame"
-import { CommonReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
+import { catchCommonWith, CommonReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 
 export const PublicOrganization = Schema.Struct({
 	name: Schema.String,
@@ -101,15 +101,7 @@ export class JoinWorkspace extends Command.Service<JoinWorkspace>()("hazel/join/
 						AlreadyMemberError: () => failed("AlreadyMember"),
 					}),
 					// BOUNDARY: the shared reasons (offline, signed out, the server) read as today's copy.
-					Effect.catchCause((cause) =>
-						Option.match(Cause.findErrorOption(cause), {
-							onSome: (error) => failed(reasonOf(error)),
-							onNone: () =>
-								Effect.logError("join failed unexpectedly", cause).pipe(
-									Effect.andThen(failed("Unexpected")),
-								),
-						}),
-					),
+					catchCommonWith(failed),
 				)
 		}),
 	)

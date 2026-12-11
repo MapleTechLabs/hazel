@@ -8,6 +8,7 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { Session } from "../app/session"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { catchCommonWith } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const RequestIntegrationProps = Schema.Struct({ session: Session })
@@ -81,7 +82,7 @@ export class CreateIntegrationRequest extends Command.Service<CreateIntegrationR
 							)
 						}).pipe(
 							Effect.as(RequestIntegrationMessage.SucceededCreateRequest()),
-							Effect.catchCause(() =>
+							catchCommonWith(() =>
 								toast(
 									errorToast({
 										title: "Failed to submit request",

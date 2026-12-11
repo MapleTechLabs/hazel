@@ -19,7 +19,7 @@ import {
 } from "./bot-form"
 import { botTokenView, CopyToken } from "./bot-token"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
-import { toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, type FailureMessage, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const CreateBotProps = Schema.Struct({ session: Session })
@@ -76,9 +76,15 @@ export class CreateBot extends Command.Service<CreateBot>()("hazel/modals/Create
 							yield* toast(successToast(`Application "${name}" created successfully`))
 							return CreateBotMessage.SucceededCreateBot({ token: result.token, name })
 						}).pipe(
-							// BOUNDARY: every failure reads as its common reason.
-							Effect.catchCause((cause) =>
-								toast(errorToast(toFailureMessage(cause))).pipe(
+							// The modal always sends an organization; a missing one reads as unexpected.
+							Effect.catchTag("ActiveOrganizationRequiredError", () =>
+								toast(errorToast(toFailureMessage("Unexpected"))).pipe(
+									Effect.as(CreateBotMessage.FailedCreateBot()),
+								),
+							),
+							// BOUNDARY: every other failure reads as its common reason.
+							catchCommonWith((reason) =>
+								toast(errorToast(toFailureMessage(reason))).pipe(
 									Effect.as(CreateBotMessage.FailedCreateBot()),
 								),
 							),

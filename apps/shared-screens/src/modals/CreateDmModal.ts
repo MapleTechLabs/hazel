@@ -11,7 +11,7 @@ import { Cause, Effect, Option, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
 import { Session } from "../app/session"
 import { channelHref, closeModal, errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
-import { reasonOf, toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, type CommonReason, reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const OrgUser = Schema.Struct({
@@ -115,22 +115,20 @@ export class StartConversation extends Command.Service<StartConversation>()(
 							yield* toast(successToast(created))
 						}).pipe(
 							Effect.as(CreateDmMessage.SucceededStartConversation()),
-							// BOUNDARY: every failure reads as its common reason.
-							Effect.catchCause((cause) =>
-								toast(
-									errorToast(
-										toFailureMessage(
-											reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
-											{},
-										),
-									),
-								).pipe(Effect.as(CreateDmMessage.FailedStartConversation())),
-							),
+							// The DM was checked for above; a refused or raced request reads as unexpected.
+							Effect.catchTags({
+								DmChannelAlreadyExistsError: () => failedStart("Unexpected"),
+								InvalidChannelRequestError: () => failedStart("Unexpected"),
+							}),
+							catchCommonWith(failedStart),
 						),
 					),
 		),
 	)
 }
+
+const failedStart = (reason: CommonReason) =>
+	toast(errorToast(toFailureMessage(reason))).pipe(Effect.as(CreateDmMessage.FailedStartConversation()))
 
 /** `organizationUsers`: the org's human users with their presence. */
 const organizationUsers = (organizationId: OrganizationId) =>

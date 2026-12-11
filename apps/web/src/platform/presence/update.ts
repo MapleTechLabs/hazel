@@ -1,7 +1,7 @@
 import { Command, Component } from "@effect/ui"
 import { ChannelId, UserId } from "@hazel/schema"
 import { Duration, Effect, Match, Schema } from "effect"
-import { catchCommon } from "../../data/actions"
+import { catchCommon } from "@hazel/shared-screens/lib/failure-message"
 import { HazelRpc } from "../../rpc"
 import { broadcastActivity } from "./activity"
 import { Message } from "./message"

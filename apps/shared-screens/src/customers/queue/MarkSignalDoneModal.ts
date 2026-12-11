@@ -13,7 +13,7 @@ import { modalServices } from "../../modals/services"
 import { makeCustomerActions } from "../data/actions"
 import { severityChip } from "../ui/badges"
 import { companyLogo } from "../ui/identity"
-import { failureCopy, failureOf } from "./actions"
+import { catchSignalFailure, failureCopy } from "./actions"
 
 export const MarkSignalDoneProps = Schema.Struct({
 	/** The page's session: the org and the user who acts. */
@@ -68,9 +68,7 @@ export class MarkSignalDone extends Command.Service<MarkSignalDone>()("hazel/cus
 					}).pipe(
 						Effect.asVoid,
 						// BOUNDARY: every failure reads as its named or common reason.
-						Effect.catchCause((cause) =>
-							toast(errorToast(failureCopy("done", failureOf(cause.reasons[0])))),
-						),
+						catchSignalFailure((failure) => toast(errorToast(failureCopy("done", failure)))),
 						Effect.as(Component.noop),
 					),
 				)

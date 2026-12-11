@@ -9,7 +9,7 @@ import { Cause, Effect, Option, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
 import { Session } from "../app/session"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
-import { reasonOf, toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const JoinChannelProps = Schema.Struct({ session: Session })
@@ -62,15 +62,10 @@ export class JoinChannel extends Command.Service<JoinChannel>()("hazel/modals/Jo
 									),
 							}),
 							// BOUNDARY: every other failure reads as its common reason.
-							Effect.catchCause((cause) =>
-								toast(
-									errorToast(
-										toFailureMessage(
-											reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
-											{},
-										),
-									),
-								).pipe(Effect.as(JoinChannelMessage.FailedJoinChannel())),
+							catchCommonWith((reason) =>
+								toast(errorToast(toFailureMessage(reason))).pipe(
+									Effect.as(JoinChannelMessage.FailedJoinChannel()),
+								),
 							),
 						),
 					),

@@ -3,15 +3,18 @@
  * wrong" for a failure it can name), a defect as "Unexpected", and an interrupt stays one.
  */
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Exit } from "effect"
-import { catchCommon, catchCommonWith } from "./feedback"
+import { UnauthorizedError } from "@hazel/domain/errors"
+import { Cause, Effect, Exit } from "effect"
+import { HttpClientError } from "effect/http"
+import { RpcClientError } from "effect/rpc"
+import { catchCommon, catchCommonWith } from "../lib/failure-message"
 
 describe("catchCommon", () => {
 	it.effect("names the failure, not its cause", () =>
 		Effect.gen(function* () {
-			const timeout = yield* Effect.fail({ _tag: "TimeoutError" }).pipe(catchCommon((reason) => reason))
+			const timeout = yield* Effect.fail(new Cause.TimeoutError()).pipe(catchCommon((reason) => reason))
 			assert.strictEqual(timeout, "Timeout")
-			const signedOut = yield* Effect.fail({ _tag: "UnauthorizedError" }).pipe(
+			const signedOut = yield* Effect.fail(new UnauthorizedError({ message: "no", detail: "no" })).pipe(
 				catchCommon((reason) => reason),
 			)
 			assert.strictEqual(signedOut, "SignedOut")
@@ -29,10 +32,14 @@ describe("catchCommon", () => {
 
 	it.effect("catchCommonWith answers with the Effect it is given", () =>
 		Effect.gen(function* () {
-			const offline = yield* Effect.fail({
-				_tag: "RpcClientError",
-				reason: { _tag: "SocketCloseError" },
-			}).pipe(catchCommonWith((reason) => Effect.succeed(`toast:${reason}`)))
+			const offline = yield* Effect.fail(
+				new RpcClientError.RpcClientError({
+					reason: new HttpClientError.HttpClientErrorSchema({
+						_tag: "HttpError",
+						kind: "TransportError",
+					}),
+				}),
+			).pipe(catchCommonWith((reason) => Effect.succeed(`toast:${reason}`)))
 			assert.strictEqual(offline, "toast:Offline")
 		}),
 	)

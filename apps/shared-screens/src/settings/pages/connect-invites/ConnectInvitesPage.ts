@@ -10,14 +10,20 @@ import * as Customers from "@hazel/domain/customers"
 import { ChannelId, ConnectConversationId, ConnectInviteId, OrganizationId } from "@hazel/schema"
 import { type BadgeTone, Hazel } from "@hazel/ui/vocabulary/index"
 import { inArray } from "@tanstack/db"
-import { Cause, Effect, Layer, Match, Option, Schema, Stream } from "effect"
+import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import { relativeTimeText } from "../../../lib/relative-time"
 import { fetchSuggestions, reasonSummary } from "../../../customers/data/suggestions"
 import { errorToast, successToast } from "../../../modals/feedback"
-import { CommonReason, isRetryableReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
+import {
+	catchCommonWith,
+	CommonReason,
+	isRetryableReason,
+	catchCommon,
+	toFailureMessage,
+} from "../../../lib/failure-message"
 import { cardHeader, settingsCard, settingsColumn } from "../settings-card"
 import { epochMsOf } from "../../../lib/instant"
 
@@ -94,9 +100,6 @@ export type ConnectInvitesModel = typeof ConnectInvitesModel.Type
 
 // COMMANDS
 
-const errorOf = (cause: Cause.Cause<unknown>) =>
-	Option.getOrUndefined(Cause.findErrorOption(cause)) as { readonly _tag?: string } | undefined
-
 /** One answer of `connectShare.invite.listIncoming`, as the list message for `version`. */
 const listStream = (organizationId: OrganizationId, version: number) =>
 	Stream.fromEffect(
@@ -114,11 +117,11 @@ const listStream = (organizationId: OrganizationId, version: number) =>
 					}),
 				),
 				// BOUNDARY: the list fails only with the shared reasons.
-				Effect.catchCause((cause) =>
+				catchCommonWith((reason) =>
 					Effect.succeed(
 						ConnectInvitesMessage.FailedListInvites({
 							version,
-							reason: reasonOf(errorOf(cause)),
+							reason: reason,
 						}),
 					),
 				),
@@ -126,21 +129,16 @@ const listStream = (organizationId: OrganizationId, version: number) =>
 		),
 	)
 
-const ACCEPT_TAGS = {
-	ConnectInviteNotFoundError: "NotFound",
-	ConnectInviteInvalidStateError: "InvalidState",
-	ConnectWorkspaceNotFoundError: "WorkspaceNotFound",
-	ConnectChannelAlreadySharedError: "AlreadyShared",
-	ChannelNotFoundError: "ChannelNotFound",
+/** An accept's or decline's failure, in the invite's own words where it is one of them. */
+const ownFailures = <B>(failed: (reason: AcceptFailure) => B) => ({
+	ConnectInviteNotFoundError: () => Effect.succeed(failed("NotFound")),
+	ConnectInviteInvalidStateError: () => Effect.succeed(failed("InvalidState")),
+	ConnectWorkspaceNotFoundError: () => Effect.succeed(failed("WorkspaceNotFound")),
+	ConnectChannelAlreadySharedError: () => Effect.succeed(failed("AlreadyShared")),
+	ChannelNotFoundError: () => Effect.succeed(failed("ChannelNotFound")),
 	// The invite's shared conversation is gone: the invite is as good as revoked.
-	ConnectConversationNotFoundError: "NotFound",
-} satisfies Record<string, AcceptFailure>
-
-/** The failure an accept or decline error names, if it is one of the invite's own. */
-const ownFailure = (tag: string | undefined): AcceptFailure | undefined =>
-	tag !== undefined && Object.hasOwn(ACCEPT_TAGS, tag)
-		? ACCEPT_TAGS[tag as keyof typeof ACCEPT_TAGS]
-		: undefined
+	ConnectConversationNotFoundError: () => Effect.succeed(failed("NotFound")),
+})
 
 /**
  * Accepts, then finds the org's channel for the joined conversation: its mount lands in the org
@@ -173,18 +171,18 @@ export class AcceptInvite extends Command.Service<AcceptInvite>()("hazel/setting
 							)?.channelId ?? null,
 					),
 				)
-			return ({ inviteId, guestOrganizationId }) =>
-				rpc("connectShare.invite.accept", { inviteId, guestOrganizationId }).pipe(
+			return ({ inviteId, guestOrganizationId }) => {
+				const failed = (reason: AcceptFailure) =>
+					ConnectInvitesMessage.FailedAccept({ inviteId, reason })
+				return rpc("connectShare.invite.accept", { inviteId, guestOrganizationId }).pipe(
 					Effect.flatMap((response) =>
 						joinedChannel(response.data.id, guestOrganizationId, response.transactionId),
 					),
 					Effect.map((channelId) => ConnectInvitesMessage.SucceededAccept({ inviteId, channelId })),
-					Effect.catchCause((cause) => {
-						const error = errorOf(cause)
-						const reason = ownFailure(error?._tag) ?? reasonOf(error)
-						return Effect.succeed(ConnectInvitesMessage.FailedAccept({ inviteId, reason }))
-					}),
+					Effect.catchTags(ownFailures(failed)),
+					catchCommon(failed),
 				)
+			}
 		}),
 	)
 }
@@ -197,23 +195,19 @@ export class DeclineInvite extends Command.Service<DeclineInvite>()(
 	},
 ) {
 	static readonly layer = this.toLayer(
-		Effect.map(
-			Effect.service(HazelRpc),
-			(rpc) =>
-				({ inviteId }) =>
-					rpc("connectShare.invite.decline", { inviteId }).pipe(
-						Effect.as(ConnectInvitesMessage.SucceededDecline({ inviteId })),
-						Effect.catchCause((cause) => {
-							const error = errorOf(cause)
-							const own = ownFailure(error?._tag)
-							const reason: DeclineFailure =
-								own === "NotFound" || own === "InvalidState" || own === "WorkspaceNotFound"
-									? own
-									: reasonOf(error)
-							return Effect.succeed(ConnectInvitesMessage.FailedDecline({ inviteId, reason }))
-						}),
-					),
-		),
+		Effect.map(Effect.service(HazelRpc), (rpc) => ({ inviteId }) => {
+			const failed = (reason: DeclineFailure) =>
+				Effect.succeed(ConnectInvitesMessage.FailedDecline({ inviteId, reason }))
+			return rpc("connectShare.invite.decline", { inviteId }).pipe(
+				Effect.as(ConnectInvitesMessage.SucceededDecline({ inviteId })),
+				Effect.catchTags({
+					ConnectInviteNotFoundError: () => failed("NotFound"),
+					ConnectInviteInvalidStateError: () => failed("InvalidState"),
+					ConnectWorkspaceNotFoundError: () => failed("WorkspaceNotFound"),
+				}),
+				catchCommonWith(failed),
+			)
+		}),
 	)
 }
 
@@ -232,7 +226,7 @@ export class FetchChannelSuggestion extends Command.Service<FetchChannelSuggesti
 						Effect.map((items) =>
 							ConnectInvitesMessage.FetchedSuggestion({ channelId, item: items[0] ?? null }),
 						),
-						Effect.catchCause(() =>
+						catchCommonWith(() =>
 							Effect.succeed(
 								ConnectInvitesMessage.FetchedSuggestion({ channelId, item: null }),
 							),
@@ -269,7 +263,12 @@ export class SettleSuggestion extends Command.Service<SettleSuggestion>()(
 					: rpc("customers.channel.suggestion.dismiss", payload)
 			).pipe(
 				Effect.as(settled(false)),
-				Effect.catchCause(() => Effect.succeed(settled(true))),
+				// Any failure leaves the suggestion in place, marked as failed.
+				Effect.catchTags({
+					CustomersInvalidRequestError: () => Effect.succeed(settled(true)),
+					CustomersNotFoundError: () => Effect.succeed(settled(true)),
+				}),
+				catchCommonWith(() => Effect.succeed(settled(true))),
 			)
 		}),
 	)
