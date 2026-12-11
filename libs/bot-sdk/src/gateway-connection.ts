@@ -215,6 +215,9 @@ const runConnection = <E, ES, R>(options: GatewayLoopOptions<E, ES, R>, batchSco
 				yield* Deferred.succeed(ended, ending)
 			})
 
+		const dispatchFailed = (error: unknown) =>
+			finish({ error, close: { code: GatewayCloseCode.DispatchFailed, reason: "dispatch_failed" } })
+
 		const runBatch = (frame: GatewayDispatchFrame) =>
 			Effect.gen(function* () {
 				if (!(yield* isLive)) {
@@ -233,12 +236,10 @@ const runConnection = <E, ES, R>(options: GatewayLoopOptions<E, ES, R>, batchSco
 				yield* Ref.update(options.cursor, (cursor) => ({ ...cursor, resumeOffset: frame.nextOffset }))
 				yield* send({ op: "ACK", sessionId: frame.sessionId, nextOffset: frame.nextOffset })
 			}).pipe(
-				Effect.catch((error) =>
-					finish({
-						error,
-						close: { code: GatewayCloseCode.DispatchFailed, reason: "dispatch_failed" },
-					}),
-				),
+				Effect.catch((error) => dispatchFailed(error)),
+				// A handler that throws must end the connection too, or the worker dies and nothing
+				// awaits it: the socket stays open and the bot never reconnects.
+				Effect.catchDefect((defect) => dispatchFailed(defect)),
 			)
 
 		const resetSession = Effect.gen(function* () {
