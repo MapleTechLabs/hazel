@@ -85,8 +85,6 @@ export interface HostProps {
 	readonly Keybinds: "overrides" | "platform"
 	/** The desktop app's autostart and updater. */
 	readonly DesktopSettings: "hasAutostart" | "hasUpdates" | "update"
-	/** The install the web's sign-in may change (the desktop app's server picker). */
-	readonly SignIn: "initialServer"
 }
 
 type Shared<Name extends string, Props> = Name extends keyof HostProps ? Omit<Props, HostProps[Name]> : Props

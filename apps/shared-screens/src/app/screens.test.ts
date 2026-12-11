@@ -107,6 +107,7 @@ const inputs = {
 		apiUrl: "https://api.example.com",
 		production: true,
 		canSeedDemo: false,
+		server: null,
 	},
 	theme: {
 		mode: "system" as const,

@@ -17,20 +17,6 @@ export {
 	type RouteTag,
 } from "@hazel/shared-screens/app/route"
 
-/** Routes outside `/_app`, which legacy renders without the signed-in gate. */
-export const isPublicRoute = AppRoute.isAnyOf([
-	"SignIn",
-	"SignUp",
-	"AuthRegister",
-	"AuthContinue",
-	"AuthDesktop",
-	"Join",
-	"Invite",
-	"BotInstall",
-	"OAuthAuthorize",
-	"NotFound",
-])
-
 /** `/$orgSlug/settings/*`. */
 export const isSettingsRoute = AppRoute.isAnyOf([
 	"SettingsGeneral",

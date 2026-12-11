@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
 import type { Session } from "../app/session"
-import { ChannelId, type OrganizationId } from "@hazel/schema"
+import { ChannelId, type OrganizationId, UserId } from "@hazel/schema"
+import { SIGNED_OUT } from "../app/current-session"
 import { CallAction, type PhoneCallState } from "./call"
 import {
 	accountMenuOf,
 	closeModal,
+	gateRouteOf,
 	initialModel,
 	openModal,
 	open,
@@ -22,6 +24,14 @@ import {
 } from "./PhoneShell"
 
 const C = "00000003-0000-4000-8000-000000000001"
+const me = {
+	id: UserId.make("891c4881-7560-578d-965a-fb38c858ca67"),
+	firstName: "Ada",
+	lastName: "Lovelace",
+	email: "ada@example.com",
+	avatarUrl: null,
+	isOnboarded: true,
+}
 const empty = initialModel(0)
 
 const sessionOf = (orgSlug: string, name = orgSlug): Session => ({
@@ -132,6 +142,26 @@ describe("PhoneShell navigation", () => {
 		expect(
 			outsideWorkspace([`/hazel/chat/${C}`, "/onboarding/setup-organization", "/invite/abc"]),
 		).toEqual(["/onboarding/setup-organization", "/invite/abc"])
+	})
+
+	it("stands on the gate's page while signed out or onboarding, which keeps its own steps", () => {
+		const signedOut = receiveSession(empty, SIGNED_OUT)
+		expect(gateRouteOf(signedOut.session)?._tag).toBe("SignIn")
+		// Sign-in again is the screen on show; signing up is pushed over it.
+		expect(open(signedOut, "/sign-in")).toBe(signedOut)
+		expect(open(signedOut, "/sign-up").stacks.home).toEqual(["/sign-up"])
+		const newAccount: Session = {
+			...sessionOf("hazel"),
+			user: { ...me, isOnboarded: false },
+			organization: null,
+			orgSlug: null,
+		}
+		const onboarding = receiveSession(empty, newAccount)
+		expect(gateRouteOf(onboarding.session)?._tag).toBe("Onboarding")
+		// The flow's next step replaces its URL: the screen on show keeps it in its Model.
+		expect(replace(onboarding, "/onboarding?step=profile")).toBe(onboarding)
+		// In a workspace there is no gate.
+		expect(gateRouteOf(receiveSession(empty, { ...sessionOf("hazel"), user: me }).session)).toBeNull()
 	})
 
 	it("shows toasts, a toast with a shown one's id replacing it", () => {

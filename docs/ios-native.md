@@ -64,12 +64,13 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   `Navigator` (`app/navigator.ts`: open, replace, back), the data, and only what truly differs per
   platform as a named host service (`SidebarHost`, `DmsHost`, `MessageListHost`). The web uses the
   same modules for the sidebar, DMs and the inbox. App requests are exhaustive (`appRequestsOn`).
-- **Who and where** is one live `Session` (`app/current-session.ts`; the phone's is
-  `phone/session.ts`): switching organization or refreshing the user redraws the shell, with no
-  restart. The install (`Install`) is in `app/screens.ts`.
+- **Who and where** is one live `Session` (`app/current-session.ts`, `makeCurrentSession`):
+  switching organization or refreshing the user redraws the shell, with no restart. The sign-in and
+  onboarding gate is shared too (`app/gate.ts`): signed out, the phone's shell stands on the sign-in
+  route; signed in to no workspace, on onboarding or the workspace list, as `/` sends the web. The install (`Install`) is in `app/screens.ts`.
 - **The phone** is `phone/PhoneShell` (the system tab bar over a `hz:navigation` per tab, every tab's
   screens kept alive, native toasts) and its navigation queue (`phone/navigation.ts`). The script
-  (`apps/ios/script/`) boots, signs in and mounts (`entry.ts`); `phone-host.ts` holds the
+  (`apps/ios/script/`) boots and mounts the one shell, signed in or not (`entry.ts`); `phone-host.ts` holds the
   phone's own decisions. What the phone does not do yet shows a "not on iPhone yet" toast.
 - **Layout is vocabulary**: `screen.fill` and `navigation.pushedTabBar`. An `item` or `link` with an
   `href` and no press handler opens it, and the app routes it.

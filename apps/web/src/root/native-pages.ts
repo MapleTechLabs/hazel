@@ -21,7 +21,7 @@ import { shareOrigin } from "~/utils/share-origin"
 import { forgetReturnTo, readReturnTo } from "../auth/return-to"
 import { readLastOrganization } from "../data/last-organization"
 import { hasUpdater, isDesktop } from "../platform/desktop"
-import { rootRedirect } from "../redirect"
+import { rootRedirect } from "@hazel/shared-screens/app/gate"
 import { AppRoute, organizationRoute, routeOfPath } from "../route"
 import { ShellDms } from "./children"
 import { pickersWebLayer } from "./pickers"
@@ -470,10 +470,6 @@ export const HomePage = Component.lazy("HomePage", () =>
 	),
 )
 
-/** The native app's install (`~/config/server`), which its sign-in page can change; `null` on the web. */
-const initialServer = () =>
-	canChooseServer() ? { label: serverLabel(currentServer()), isDefault: isBuildServer(), form: null } : null
-
 // The Customers settings pages, each on the app's data.
 export const CustomersSettingsPlansPage = Component.lazy("CustomersSettingsPlansPage", () =>
 	import("@hazel/shared-screens/customers/pages/settings/plans/PlansPage").then((module) =>
@@ -599,6 +595,7 @@ const installOf = (inputs: NativeInputs): Install => ({
 	apiUrl: apiUrl(),
 	production: import.meta.env.PROD,
 	canSeedDemo: import.meta.env.DEV,
+	server: canChooseServer() ? { label: serverLabel(currentServer()), isDefault: isBuildServer() } : null,
 })
 
 /**
@@ -614,11 +611,7 @@ const webPages = (h: H, inputs: NativeInputs): PageTable<Content | null> => {
 		NotFound: ({ key, props }) => NotFoundPage(h, { key, props }),
 		Unavailable: ({ key, props }) => UnavailablePage(h, { key, props }),
 		Root: ({ key, props }) => RootPage(h, { key, props, fallback }),
-		SignIn: ({ key, props }) =>
-			fillWindow(
-				h,
-				SignInPage(h, { key, props: { ...props, initialServer: initialServer() }, fallback }),
-			),
+		SignIn: ({ key, props }) => fillWindow(h, SignInPage(h, { key, props, fallback })),
 		Register: ({ key, props }) => fillWindow(h, RegisterPage(h, { key, props, fallback })),
 		Continue: ({ key, props }) => fillWindow(h, ContinuePage(h, { key, props, fallback })),
 		AuthDesktop: ({ key, props }) => fillWindow(h, DesktopPage(h, { key, props, fallback })),

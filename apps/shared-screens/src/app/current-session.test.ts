@@ -1,12 +1,12 @@
 /**
- * The phone session's pure steps: a workspace picked from the list (`switchStep`) and the wait for a
+ * The session's pure steps: a workspace picked from the list (`switchStep`) and the wait for a
  * just-joined workspace's membership row (`awaitMembership`).
  */
 import { assert, describe, it } from "@effect/vitest"
 import { OrganizationId } from "@hazel/schema"
 import { Duration, Effect, Fiber, Option, Stream } from "effect"
 import { TestClock } from "effect/testing"
-import { awaitMembership, switchStep } from "./session"
+import { awaitMembership, switchStep } from "./current-session"
 
 const hazel = OrganizationId.make("00000002-0000-4000-8000-000000000001")
 const acme = OrganizationId.make("00000002-0000-4000-8000-000000000002")

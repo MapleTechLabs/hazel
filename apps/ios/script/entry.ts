@@ -1,22 +1,21 @@
 /**
  * The native app's script (`Hazel/AppRuntime.swift`, `docs/ios-native.md`): the shared `hazel`
- * screens in JavaScriptCore, drawn by HazelUI. Signs in first when the keychain holds no session,
- * then mounts the root. Every route draws its shared page natively (`shared-screens/src/app/screens.ts`).
+ * screens in JavaScriptCore, drawn by HazelUI. Mounts the one phone shell, signed in or not: the
+ * shared gate (`shared-screens/src/app/gate.ts`) stands it on sign-in or onboarding until there is a
+ * workspace. Every route draws its shared page natively (`shared-screens/src/app/screens.ts`).
  */
 import { shimmed } from "./globals"
 import { Renderer } from "@effect/ui"
 import { ClientData, HazelRpc, HazelRpcLayer } from "@hazel/client-data"
 import type { EmptyHold } from "@hazel/client-data/live-query"
 import { KeyValue } from "@hazel/client-data/platform"
-import { SignInPage } from "@hazel/shared-screens/auth/pages/sign-in/SignInPage"
-import { shareHostOf } from "@hazel/shared-screens/app/screens"
-import { PhoneOnboarding } from "@hazel/shared-screens/phone/PhoneOnboarding"
-import { userOf } from "@hazel/shared-screens/phone/session"
+import { makeCurrentSession } from "@hazel/shared-screens/app/current-session"
+import { prefetchChannels } from "@hazel/shared-screens/phone/prefetch"
 import { PhoneShell, ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
 import type { CurrentUser } from "@hazel/domain"
 import type { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
 import { and, eq } from "@tanstack/db"
-import { Deferred, Effect, Layer, Option, Schedule, Stream } from "effect"
+import { Effect, Layer, Option, Ref, Schedule, Stream } from "effect"
 import type { HttpClient } from "effect/http"
 import {
 	NativeSessionControls,
@@ -25,11 +24,11 @@ import {
 } from "../../../packages/client-data/src/platform/jsc/index.ts"
 import { makeNativeHost } from "../../../packages/ui/src/native/host.ts"
 import { type Json, WIRE_VERSION } from "../../../packages/ui/src/native/wire.ts"
-import { authFlowsJsc, signOutJsc } from "./auth"
+import { signOutJsc } from "./auth"
 import { installDemo } from "./demo"
 import { forgetLastSession, type LastSession, readLastSession, saveLastSession } from "./last-session"
 import { mark } from "./marks"
-import { makePhoneHost, navigation, onboardingHostLayer } from "./phone-host"
+import { makePhoneHost, navigation, signedOutSession } from "./phone-host"
 import { pushSignOut, registerSignedIn } from "./push"
 import { clearWidget, syncWidget } from "./widget"
 import { appShell, serverLabel } from "./shell"
@@ -44,39 +43,26 @@ if (__HAZEL_DEMO__) installDemo()
 
 const native = makeNativeHost((batch) => __native.post(JSON.stringify(batch)))
 
-/** The sign-in screen until a browser sign-in stores a session. */
-const signIn = Effect.gen(function* () {
-	const shell = appShell()
-	const done = yield* Deferred.make<void>()
-	yield* Renderer.mount(
-		SignInPage,
-		{
-			mode: "SignIn",
-			redirectUrl: null,
-			initialError: null,
-			switchHref: "",
-			initialServer: {
-				label: serverLabel(shell.server),
-				isDefault: shell.server.isDefault,
-				form: null,
-			},
-		},
-		native.container,
-	).pipe(Effect.provide(authFlowsJsc(shell.server, Deferred.succeed(done, undefined).pipe(Effect.asVoid))))
-	yield* Deferred.await(done)
-	console.log("[hazel] signed in")
-}).pipe(Effect.scoped)
-
-interface Membership {
-	readonly member: { readonly id: OrganizationMemberId; readonly organizationId: OrganizationId }
-	readonly organization: { readonly slug: string | null }
+/** The install the app runs against (fixed for a run: another install restarts the script). */
+const installOf = () => {
+	const { server } = appShell()
+	return {
+		cdnUrl: server.cdn ?? "",
+		linkPreviewUrl: LINK_PREVIEW_URL,
+		appOrigin: server.app,
+		apiUrl: server.api,
+		production: true,
+		canSeedDemo: false,
+		server: { label: serverLabel(server), isDefault: server.isDefault },
+	}
 }
 
-/** The install's link-preview worker (Hazel's; another install's arrives with its discovery). */
+/** The link-preview worker (Hazel's; another install's arrives with its discovery). */
 const LINK_PREVIEW_URL = "https://link-preview.hazel.sh"
 
-/** How long a signed-in account's organizations may take to sync before onboarding shows. */
-const NO_ORGANIZATION_AFTER = "10 seconds"
+/** The one shell, on `host`: signed in or not, the gate (`app/gate`) decides what it shows. */
+const mountShell = (host: Effect.Success<ReturnType<typeof makePhoneHost>>) =>
+	Renderer.mount(PhoneShell, { install: installOf() }, native.container).pipe(Effect.provide(host))
 
 /**
  * Ends the session and starts the script over, at the sign-in screen: the device's push
@@ -120,120 +106,71 @@ const currentUser = (signOut: Effect.Effect<void>) =>
 	)
 
 /**
- * The user's first organization. While there is none yet, a new account's onboarding shows (an
- * onboarded one's create-workspace form); finishing either reloads the script, and a workspace that
- * syncs meanwhile ends it here.
+ * Registers push for `userId`, unless a sign-out has begun: the check and the registration run in
+ * one synchronous step, so no sign-out can start between them (a fiber yields only between
+ * effects). Whether it did.
  */
-const firstMembership = (me: CurrentUser.Schema, signOut: Effect.Effect<void>) =>
-	Effect.gen(function* () {
-		const data = yield* ClientData
-		const { organizationMemberCollection, organizationCollection } = data.collections
-		const first = data
-			.liveQueryStream<Membership, Membership | undefined>(
-				(q) =>
-					q
-						.from({ member: organizationMemberCollection })
-						.innerJoin({ organization: organizationCollection }, ({ member, organization }) =>
-							eq(organization.id, member.organizationId),
-						)
-						.where(({ member }) => eq(member.userId, me.id)),
-				(rows) => rows[0],
-			)
-			.pipe(
-				Stream.filter((row): row is Membership => row !== undefined),
-				Stream.runHead,
-				Effect.map(Option.getOrThrow),
-			)
-		const early = yield* first.pipe(Effect.timeoutOption(NO_ORGANIZATION_AFTER))
-		if (Option.isSome(early)) return early.value
-		return yield* Effect.scoped(
-			Effect.andThen(
-				Renderer.mount(
-					PhoneOnboarding,
-					{
-						session: {
-							auth: "SignedIn",
-							user: userOf(me),
-							organization: null,
-							member: null,
-							orgSlug: null,
-						},
-						shareHost: shareHostOf(appShell().server.app),
-					},
-					native.container,
-				).pipe(Effect.provide(onboardingHostLayer(signOut))),
-				first,
-			),
-		)
-	})
-
-/** The user and their first organization, from the server: a first start, or a sign-in. */
-const fromServer = (signOut: Effect.Effect<void>) =>
-	Effect.gen(function* () {
-		const data = yield* ClientData
-		const me = yield* currentUser(signOut)
-		mark("user")
-		yield* Stream.runDrain(data.syncSession(me.id)).pipe(Effect.forkScoped)
-		const membership = yield* firstMembership(me, signOut)
-		mark("membership")
-		return { me, organizationId: membership.member.organizationId }
+const registerUnlessSigningOut = (userId: UserId): Effect.Effect<boolean> =>
+	Effect.sync(() => {
+		if (signOutState === "SigningOut") return false
+		registerSignedIn(userId)
+		return true
 	})
 
 /**
- * The phone shell. A cold start of a signed-in user mounts it straight from the local cache, with
+ * Remembers the session's user and `organizationId` for the next cold start, unless a sign-out has
+ * begun (it forgot the record); as `registerUnlessSigningOut`, in one synchronous step.
+ */
+const rememberUnlessSigningOut = (me: Ref.Ref<CurrentUser.Schema>, organizationId: OrganizationId) =>
+	Effect.flatMap(Effect.service(KeyValue), (kv) =>
+		Effect.sync(() => {
+			if (signOutState === "SigningOut") return
+			saveLastSession(kv, { me: Ref.getUnsafe(me), organizationId })
+		}),
+	)
+
+/**
+ * The signed-in shell. A cold start of a signed-in user mounts it straight from the local cache, with
  * the user and organization it last mounted with (`./last-session.ts`), and the server confirms the
- * user after: a 401 signs out, another user starts over. Without one it waits on the server.
+ * user after: a 401 signs out, another user starts over. Without one it waits on `user.me`, and the
+ * session takes the user's first organization once it syncs; with none, the gate onboards them.
  */
 const root = (signOut: Effect.Effect<void>) =>
 	Effect.gen(function* () {
 		const data = yield* ClientData
 		const remembered = yield* readLastSession
-		const start = Option.isSome(remembered) ? remembered.value : yield* fromServer(signOut)
-		if (Option.isSome(remembered)) {
-			mark("remembered")
-			yield* Stream.runDrain(data.syncSession(start.me.id)).pipe(Effect.forkScoped)
-		} else {
-			// A sign-out begun while the membership synced: no record, no push, no shell.
-			if (!(yield* commitSignedIn(start))) return yield* Effect.never
-		}
-		const host = yield* makePhoneHost(start, signOut)
-		// The unread channels sync in the background, so opening one finds its messages in.
-		yield* Effect.forkScoped(host.prefetch)
+		const me = Option.isSome(remembered) ? remembered.value.me : yield* currentUser(signOut)
+		mark(Option.isSome(remembered) ? "remembered" : "user")
+		// A sign-out begun while `user.me` ran: no push, no record, no shell.
+		if (Option.isNone(remembered) && !(yield* registerUnlessSigningOut(me.id))) return yield* Effect.never
+		yield* Stream.runDrain(data.syncSession(me.id)).pipe(Effect.forkScoped)
+		const user = yield* Ref.make(me)
+		const session = yield* makeCurrentSession(
+			me,
+			Option.isSome(remembered) ? remembered.value.organizationId : null,
+		)
+		const host = yield* makePhoneHost(session, signOut)
+		// Each organization the session settles in is where the next cold start opens; its likely-next
+		// channels keep syncing in the background, so opening one finds its messages in.
+		yield* Effect.forkScoped(
+			Stream.runForEach(session.organizations, (organizationId) =>
+				rememberUnlessSigningOut(user, organizationId),
+			),
+		)
+		yield* Effect.forkScoped(
+			session.organizations.pipe(
+				Stream.switchMap((organizationId) => prefetchChannels(organizationId, me.id)),
+				Stream.runDrain,
+			),
+		)
 		yield* Effect.forkScoped(syncWidget)
-		if (Option.isSome(remembered)) yield* Effect.forkScoped(confirmUser(start, host.setUser, signOut))
-		yield* Renderer.mount(
-			PhoneShell,
-			{
-				install: {
-					cdnUrl: appShell().server.cdn ?? "",
-					linkPreviewUrl: LINK_PREVIEW_URL,
-					appOrigin: appShell().server.app,
-					apiUrl: appShell().server.api,
-					production: true,
-					canSeedDemo: false,
-				},
-			},
-			native.container,
-		).pipe(Effect.provide(host.layer))
+		if (Option.isSome(remembered))
+			yield* Effect.forkScoped(confirmUser(remembered.value, user, session.setUser, signOut))
+		yield* mountShell(host)
 		mark("mounted")
-		console.log(`[hazel] root mounted for ${start.me.id}`)
+		console.log(`[hazel] root mounted for ${me.id}`)
 		return yield* Effect.never
 	})
-
-/**
- * Remembers `session` and registers push for its user, unless a sign-out has begun: the check and
- * both side effects run in one synchronous step, so no sign-out can start between them (a fiber
- * yields only between effects). Whether it did.
- */
-const commitSignedIn = (session: LastSession): Effect.Effect<boolean, never, KeyValue> =>
-	Effect.flatMap(Effect.service(KeyValue), (kv) =>
-		Effect.sync(() => {
-			if (signOutState === "SigningOut") return false
-			saveLastSession(kv, session)
-			registerSignedIn(session.me.id)
-			return true
-		}),
-	)
 
 /** Resolves once `hold` has settled (the organizations' sources answered). */
 const settled = (hold: EmptyHold): Effect.Effect<void> =>
@@ -279,6 +216,7 @@ const isMemberOf = (userId: UserId, organizationId: OrganizationId) =>
  */
 const confirmUser = (
 	start: LastSession,
+	user: Ref.Ref<CurrentUser.Schema>,
 	setUser: (me: CurrentUser.Schema) => Effect.Effect<void>,
 	signOut: Effect.Effect<void>,
 ) =>
@@ -292,7 +230,9 @@ const confirmUser = (
 			appShell().restart()
 			return
 		}
-		if (!(yield* commitSignedIn({ me, organizationId: start.organizationId }))) return
+		if (!(yield* registerUnlessSigningOut(me.id))) return
+		yield* Ref.set(user, me)
+		yield* rememberUnlessSigningOut(user, start.organizationId)
 		yield* setUser(me)
 	})
 
@@ -300,17 +240,20 @@ const program = Effect.gen(function* () {
 	mark("evaluated")
 	console.log(`[hazel] shims installed: ${shimmed.join(", ") || "none"}`)
 	const controls = yield* NativeSessionControls
-	if (!controls.hasCredential()) {
-		// A new session may be another user's: never start it from the last one's record.
-		yield* forgetLastSession
-		yield* clearWidget
-		yield* signIn
-	}
 	const signOut = once(
 		signOutAndRestart.pipe(
 			Effect.provide(yield* Effect.context<NativeSessionControls | HttpClient.HttpClient | KeyValue>()),
 		),
 	)
+	if (!controls.hasCredential()) {
+		// A new session may be another user's: never start it from the last one's record.
+		yield* forgetLastSession
+		yield* clearWidget
+		// The shell on the sign-in page (`app/gate`); signing in starts the script over, signed in.
+		yield* mountShell(yield* makePhoneHost(signedOutSession, signOut))
+		console.log("[hazel] signed out")
+		return yield* Effect.never
+	}
 	// The API refused the session (a 401 on the sync token): back to sign-in.
 	onSessionRejected(() => Effect.runFork(signOut))
 	return yield* root(signOut)

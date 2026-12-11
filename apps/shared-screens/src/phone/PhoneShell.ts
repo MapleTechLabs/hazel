@@ -4,12 +4,15 @@
  * which selects that tab. Each route draws its page from the registry every host shares
  * (`app/screens`), as the phone loads it (`./pages`). Every tab's screens stay alive while another
  * shows. It follows the session as it changes (`CurrentSession`): another organization starts its
- * tabs over, with no restart. Navigation, toasts and modals included, reaches it as `ShellIntents`.
+ * tabs over, with no restart. Without a workspace it stands on the gate's route (`app/gate`):
+ * sign-in when signed out, onboarding or the user's workspaces when signed in to none. Navigation,
+ * toasts and modals included, reaches it as `ShellIntents`.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Content, Hazel } from "@hazel/ui/vocabulary/index"
 import { Context, Duration, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { CurrentSession } from "../app/current-session"
+import { Gate, gateOf } from "../app/gate"
 import { AppToast, SignOut, SoundSettings, ThemePreference } from "../app/requests"
 import { AppRoute, hrefOf, routeOfPath } from "../app/route"
 import { AppTab, frameOf, Install, pageOf, TABS, tabOf } from "../app/screens"
@@ -218,6 +221,9 @@ const withStack = (
 export const open = (model: PhoneShellModel, href: string): PhoneShellModel => {
 	const route = routeOfPath(href)
 	if (route._tag === "NotFound") return model
+	// The gate's own page (onboarding's next step, sign-in again) is the screen already shown: it
+	// keeps its own state, as a tab root does.
+	if (gateRouteOf(model.session)?._tag === route._tag) return model
 	// `/` (a "Go to Hazel" link, a bare deep link) is the workspace's home: the Home tab at its root,
 	// as the web's root redirect sends a phone to its chat list.
 	if (route._tag === "Root")
@@ -236,6 +242,13 @@ export const open = (model: PhoneShellModel, href: string): PhoneShellModel => {
 			below === -1 ? [...pushed, path] : pushed.slice(0, below + 1),
 		),
 	}
+}
+
+/** The route the gate stands the shell on while the session has no workspace (`app/gate`). */
+export const gateRouteOf = (session: Session | null): AppRoute | null => {
+	if (session === null) return null
+	const gate = gateOf(session, null)
+	return Gate.$is("SignIn")(gate) || Gate.$is("NoWorkspace")(gate) ? gate.route : null
 }
 
 /** Drops the top `depth` screens of the current tab. */
@@ -546,7 +559,13 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 	],
 	view: (h, model) => {
 		const { session, theme, soundSettings } = model
-		if (session === null || theme === null || soundSettings === null)
+		// Until the session is known (who is signed in, their organizations synced), the spinner.
+		if (
+			session === null ||
+			theme === null ||
+			soundSettings === null ||
+			Gate.$is("Wait")(gateOf(session, null))
+		)
 			return h.screen.surface("page").children(h.progress.style("spinner"))
 		// A route's page from the registry; kept alive while it is in a stack or a tab's root, so
 		// another tab, or a screen pushed over it, finds it as it was left.
@@ -576,17 +595,19 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				? kept
 				: h.screen.key(`${href}:frame`).title(frame).surface("page").children(kept)
 		}
-		// No membership here any more, or an organization with no slug yet (its routes need one): the
-		// user's organizations, the only one opening at once, under what was opened from it (creating
-		// a workspace, its slug setup, an invitation); a workspace's own screens wait for it.
-		if (session.organization === null || session.orgSlug === null) {
-			const workspaces = AppRoute.SelectOrganization()
-			const page = callOf(workspaces)
+		// No workspace (`app/gate`): signed out, the sign-in page; signed in to none (no membership
+		// here any more, or an organization with no slug yet, whose routes need one), onboarding or
+		// the user's organizations, under what was opened from them (creating a workspace, its slug
+		// setup, an invitation, signing up); a workspace's own screens wait for it.
+		const gateRoute = gateRouteOf(session)
+		if (gateRoute !== null || session.organization === null || session.orgSlug === null) {
+			const root = gateRoute ?? AppRoute.SelectOrganization()
+			const page = callOf(root)
 			const navigation = h.navigation
-				.key("no-workspace")
+				.key(`gate:${root._tag}`)
 				.on("pop", ({ depth }) => PhoneShellMessage.Popped({ depth }))
 				.children(
-					page === null ? null : phonePage(h, hrefOf(workspaces), page),
+					page === null ? null : phonePage(h, hrefOf(root), page),
 					...outsideWorkspace(model.stacks[model.tab]).map(screen),
 				)
 			// A call outlives the workspace (a membership reloading, or lost mid-call): with no tab
