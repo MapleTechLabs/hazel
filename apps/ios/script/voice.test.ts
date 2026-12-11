@@ -25,6 +25,7 @@ const channelId = ChannelId.make("00000005-0000-4000-8000-000000000001")
 /** The shell's voice member: records what it is asked and keeps the snapshot listener. */
 const asked: Array<string> = []
 let listener: ((json: string) => void) | null = null
+let canShareScreen = false
 const voice: ShellVoice = {
 	connect: (url, token, channelId, name, muted, deafened, onSnapshot) => {
 		asked.push(`connect ${url} ${token} ${channelId} ${name} muted=${muted} deafened=${deafened}`)
@@ -36,9 +37,13 @@ const voice: ShellVoice = {
 	setOutput: (id) => asked.push(`output ${id}`),
 	setCamera: (enabled) => asked.push(`camera ${enabled}`),
 	setCameraPosition: (position) => asked.push(`camera position ${position}`),
+	setScreenShare: (enabled) => asked.push(`screen ${enabled}`),
 	disconnect: () => asked.push("disconnect"),
 	cue: (name, volume) => asked.push(`cue ${name} ${volume}`),
 	systemRings: false,
+	get canShareScreen() {
+		return canShareScreen
+	},
 }
 const globals = globalThis as { __native?: { shell: Partial<AppShell> } }
 globals.__native = { shell: { voice } }
@@ -48,6 +53,7 @@ afterAll(() => {
 beforeEach(() => {
 	asked.length = 0
 	listener = null
+	canShareScreen = false
 })
 
 const kept = new Map<string, string>()
@@ -257,6 +263,22 @@ describe("phone CallMedia", () => {
 			expect(events.filter((event) => event._tag === "MediaFailed")).toEqual([
 				{ _tag: "MediaFailed", media: "camera", reason: "denied" },
 			])
+		}).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise)
+	})
+
+	it("shares the screen only from a build that carries the Broadcast extension", async () => {
+		await Effect.gen(function* () {
+			const media = yield* CallMedia
+			expect((yield* media.capabilities).screenShare).toBe(false)
+			canShareScreen = true
+			expect((yield* media.capabilities).screenShare).toBe(true)
+			yield* media.session(credentials, start).pipe(Stream.runDrain, Effect.forkChild)
+			yield* settle
+			listener?.(snapshot("connected", [peer("ada", true)]))
+			yield* media.control({ _tag: "SetScreenShare", enabled: true })
+			yield* media.control({ _tag: "SetScreenShare", enabled: false })
+			yield* settle
+			expect(asked.filter((line) => line.startsWith("screen"))).toEqual(["screen true", "screen false"])
 		}).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise)
 	})
 })

@@ -227,6 +227,28 @@ final class VoiceSession {
         changed()
     }
 
+    /// Whether a screen can be shared here: the Broadcast extension is in the app and its App Group
+    /// container is there (a build signed without the extension's profile leaves it out).
+    nonisolated static var canShareScreen: Bool {
+        guard ScreenShareCaptureOptions.defaultToBroadcastExtension,
+              let plugIns = Bundle.main.builtInPlugInsURL else { return false }
+        return FileManager.default.fileExists(atPath: plugIns.appendingPathComponent("Broadcast.appex").path)
+    }
+
+    /// Starts or stops sharing the screen. Starting shows the system's broadcast picker; the share is
+    /// published once the user starts the broadcast there (LiveKit's `BroadcastManager`), and the
+    /// snapshot's `screenTrack` says so. Stopping ends the broadcast, as the system's red pill would.
+    func setScreenShare(_ enabled: Bool) {
+        guard phase == "connected" || phase == "reconnecting" else { return }
+        Task {
+            if !enabled { BroadcastManager.shared.requestStop() }
+            do { try await room.localParticipant.setScreenShare(enabled: enabled) } catch {
+                CallAudio.log.error("[voice] screen share failed: \(error.localizedDescription, privacy: .public)")
+            }
+            changed()
+        }
+    }
+
     /// How loud `identity` plays here; nobody else hears a difference.
     func setVolume(_ volume: Double, of identity: String) {
         volumes[identity] = max(0, min(1, volume))
