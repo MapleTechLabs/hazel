@@ -4,7 +4,7 @@
  * shows while the call's mic is muted and nothing of the test is sent to anyone. The meter's capture
  * is cleaned as the call's is, so the level it shows is the one the call's gate measures.
  */
-import { Data, Effect, Queue, Schedule, Stream } from "effect"
+import { Data, Effect, Exit, Queue, Schedule, Scope, Stream } from "effect"
 import { levelOf } from "./gate"
 import type { Denoiser } from "./noise-filter"
 import type {
@@ -191,12 +191,10 @@ const closing = <A>(run: () => Promise<A>) =>
 	attempt(run).pipe(Effect.catchTag("DeviceError", () => Effect.void))
 
 /**
- * The meter on microphone `device`, open in the caller's scope; null when there is no mic or it was
- * refused, and the meter stays empty. Whatever did open (a mic, before the browser refused the audio
- * context) closes with the scope, so it is never left capturing: the model first, then the context
- * its node lives in, then the mic.
+ * The meter on microphone `device`, in the scope it is given: the model closes first, then the
+ * context its node lives in, then the mic. Fails when there is no mic or the browser refuses a step.
  */
-const openMeter = (device: string | null, noise: NoiseMode) =>
+const buildMeter = (device: string | null, noise: NoiseMode) =>
 	Effect.gen(function* () {
 		const stream = yield* Effect.acquireRelease(
 			// An undefined device is the system's, as leaving the key out is.
@@ -218,7 +216,22 @@ const openMeter = (device: string | null, noise: NoiseMode) =>
 		const denoiser = graph.denoiser
 		if (denoiser !== null) yield* Effect.addFinalizer(() => closing(() => denoiser.close()))
 		return { stream, context, ...graph } satisfies Meter
-	}).pipe(Effect.catchTag("DeviceError", () => Effect.succeed(null)))
+	})
+
+/**
+ * The meter on microphone `device`, open until the caller's scope closes; null when there is no mic
+ * or it was refused, and the meter stays empty. It is built in a scope of its own under the
+ * caller's, so what did open before a refusal (a mic, before the browser refused the audio context)
+ * closes at once: the mic is never left capturing behind an empty meter.
+ */
+const openMeter = (device: string | null, noise: NoiseMode) =>
+	Effect.gen(function* () {
+		const scope = yield* Scope.fork(yield* Effect.scope)
+		return yield* buildMeter(device, noise).pipe(
+			Scope.provide(scope),
+			Effect.catchTag("DeviceError", () => Effect.as(Scope.close(scope, Exit.void), null)),
+		)
+	})
 
 const METER_INTERVAL = "80 millis"
 

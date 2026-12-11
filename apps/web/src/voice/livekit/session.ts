@@ -23,6 +23,15 @@ export const STATS_INTERVAL_MS = 2000
 /** How long a join may take: a blocked mic prompt or an unreachable server never settles alone. */
 const JOIN_TIMEOUT = Duration.seconds(20)
 
+/**
+ * Joining the call: LiveKit's SDK, loaded on the first join, then the room (`room.ts`). The session
+ * is written over it, so a test can run the session on a call of its own.
+ */
+const liveKitJoin = (credentials: VoiceCredentials, start: VoiceStart, emit: (event: VoiceEvent) => void) =>
+	Effect.flatMap(loadLiveKit, (sdk) => joinCall(sdk, credentials, start, emit))
+
+export type CallJoin = typeof liveKitJoin
+
 const timedOut = () =>
 	new CallJoinError({
 		reason: "timedOut",
@@ -30,10 +39,12 @@ const timedOut = () =>
 	})
 
 /**
- * The call on `credentials`, while the stream runs, steered by what `controls` publishes: `Connected`
- * once joined, then every change. Fails with `CallJoinError` when the join does.
+ * The call on `credentials`, joined by `join`, while the stream runs, steered by what `controls`
+ * publishes: `Connected` once joined, then every change. Fails with `CallJoinError` when the join
+ * does.
  */
-const session = (
+export const session = (
+	join: CallJoin,
 	controls: PubSub.PubSub<VoiceControl>,
 	credentials: VoiceCredentials,
 	start: VoiceStart,
@@ -41,10 +52,9 @@ const session = (
 	Stream.callback<VoiceEvent, CallJoinError>((queue) =>
 		Effect.gen(function* () {
 			const emit = (event: VoiceEvent) => void Queue.offerUnsafe(queue, event)
-			const sdk = yield* loadLiveKit
 			// Given up on after `JOIN_TIMEOUT`: the join is interrupted, and its scope (this stream's)
 			// leaves whatever room it entered.
-			const call = yield* joinCall(sdk, credentials, start, emit).pipe(
+			const call = yield* join(credentials, start, emit).pipe(
 				Effect.timeoutOrElse({ duration: JOIN_TIMEOUT, orElse: () => Effect.fail(timedOut()) }),
 			)
 
@@ -159,7 +169,7 @@ export const liveKitMediaLayer = Layer.effect(
 	CallMedia,
 	Effect.map(PubSub.unbounded<VoiceControl>(), (controls) =>
 		CallMedia.of({
-			session: (credentials, start) => session(controls, credentials, start),
+			session: (credentials, start) => session(liveKitJoin, controls, credentials, start),
 			control: (control) => Effect.asVoid(PubSub.publish(controls, control)),
 			devices,
 			inputLevels,
