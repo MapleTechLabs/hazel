@@ -38,7 +38,11 @@ const notification: ApnsNotification = {
 			badge: 2,
 			"thread-id": CHANNEL,
 		},
-		hazel: { path: `/acme/chat/${CHANNEL}`, channelId: CHANNEL, notificationId: NotificationId.make("00000000-0000-4000-8000-0000000000a1") },
+		hazel: {
+			path: `/acme/chat/${CHANNEL}`,
+			channelId: CHANNEL,
+			notificationId: NotificationId.make("00000000-0000-4000-8000-0000000000a1"),
+		},
 	},
 }
 

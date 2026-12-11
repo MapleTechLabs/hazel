@@ -167,12 +167,12 @@ const applyIndex = Effect.fn("OrgObject.applySearchIndex")(function* (
 	})
 })
 
-const localChannel = (channelId: string) =>
+const localChannel = (channelId: ChannelId) =>
 	Effect.flatMap(Database.Database, (db) =>
 		db.first(
 			SQLite.from(schema.channelsTable)
 				.select("id", "deletedAt")
-				.where(($) => [$.id.eq(ChannelId.make(channelId))])
+				.where(($) => [$.id.eq(channelId)])
 				.limit(1),
 		),
 	)
@@ -320,7 +320,7 @@ export const searchSenderRefusal = Effect.fn("OrgObject.searchSenderRefusal")(fu
 ) {
 	if (kind === SearchOrgEffects.indexMessages.name) {
 		if (sender.kind !== "channel") return Option.some(`${kind} must come from a channel`)
-		const channel = yield* localChannel(sender.id)
+		const channel = yield* localChannel(ChannelId.make(sender.id))
 		return Option.isSome(channel)
 			? Option.none<string>()
 			: Option.some(`Channel ${sender.id} is not this org's`)
@@ -457,7 +457,7 @@ export const parseSnippet = (raw: string) => {
 	return { snippet, highlights }
 }
 
-const encodeCursor = (createdAt: number, messageId: string) => `${createdAt}:${messageId}`
+const encodeCursor = (createdAt: number, messageId: MessageId) => `${createdAt}:${messageId}`
 
 const decodeCursor = (cursor: string | undefined) => {
 	if (cursor === undefined) return undefined

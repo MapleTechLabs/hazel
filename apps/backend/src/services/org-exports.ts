@@ -30,8 +30,11 @@ export interface OrgExportLocation {
 	readonly parts: number
 }
 
-export const orgExportPartKey = (organizationId: OrganizationId, exportId: OrganizationExportId, index: number) =>
-	`${ORG_EXPORT_PREFIX}${organizationId}/${exportId}/part-${String(index).padStart(6, "0")}.ndjson`
+export const orgExportPartKey = (
+	organizationId: OrganizationId,
+	exportId: OrganizationExportId,
+	index: number,
+) => `${ORG_EXPORT_PREFIX}${organizationId}/${exportId}/part-${String(index).padStart(6, "0")}.ndjson`
 
 export class OrgExportStoreError extends Schema.TaggedError<
 	OrgExportStoreError,
@@ -101,8 +104,12 @@ export class OrgExports extends Context.Service<OrgExports>()("@hazel/backend/Or
 		// The encryption key itself never signs.
 		const signingKey = yield* cryptography.derivedHmacKey(rootSecret, KEY_LABEL)
 
-		const putPart = (organizationId: OrganizationId, exportId: OrganizationExportId, index: number, body: string) =>
-			store.put(orgExportPartKey(organizationId, exportId, index), body)
+		const putPart = (
+			organizationId: OrganizationId,
+			exportId: OrganizationExportId,
+			index: number,
+			body: string,
+		) => store.put(orgExportPartKey(organizationId, exportId, index), body)
 
 		/** A URL serving the export's parts as one file until `ORG_EXPORT_URL_TTL_MS` from `now`. */
 		const downloadUrl = Effect.fn("OrgExports.downloadUrl")(function* (
