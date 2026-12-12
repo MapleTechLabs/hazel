@@ -31,11 +31,12 @@ final class VoiceSession {
         /// What the system's call screen asked (`mute`, `unmute`): the script decides, as for its
         /// own buttons, and sets the mic back here. Only on the snapshot that carries the ask.
         var ask: String?
-        /// A camera that would not start, on the snapshot after it only.
+        /// A camera or a screen share that would not start, on the snapshot after it only.
         var failure: Failure?
     }
 
-    /// A camera that would not start: `denied` (by the user), `missing` (none here), `failed`.
+    /// A camera or a screen share that would not start (`media`): `denied` (by the user), `missing`
+    /// (none here), `failed`.
     struct Failure: Encodable {
         let media: String
         let reason: String
@@ -227,6 +228,30 @@ final class VoiceSession {
         changed()
     }
 
+    /// Whether a screen can be shared here: the Broadcast extension is in the app and its App Group
+    /// container is there (a build signed without the extension's profile leaves it out).
+    nonisolated static var canShareScreen: Bool {
+        guard ScreenShareCaptureOptions.defaultToBroadcastExtension,
+              let plugIns = Bundle.main.builtInPlugInsURL else { return false }
+        return FileManager.default.fileExists(atPath: plugIns.appendingPathComponent("Broadcast.appex").path)
+    }
+
+    /// Starts or stops sharing the screen. Starting shows the system's broadcast picker; the share is
+    /// published once the user starts the broadcast there (LiveKit's `BroadcastManager`), and the
+    /// snapshot's `screenTrack` says so. Stopping ends the broadcast, as the system's red pill would.
+    func setScreenShare(_ enabled: Bool) {
+        guard phase == "connected" || phase == "reconnecting" else { return }
+        Task {
+            if !enabled { BroadcastManager.shared.requestStop() }
+            do { try await room.localParticipant.setScreenShare(enabled: enabled) } catch {
+                CallAudio.log.error("[voice] screen share failed: \(error.localizedDescription, privacy: .public)")
+                // The call says so ("Couldn't share your screen"), as it does for the camera.
+                if enabled { failure = Failure(media: "screen", reason: "failed") }
+            }
+            changed()
+        }
+    }
+
     /// How loud `identity` plays here; nobody else hears a difference.
     func setVolume(_ volume: Double, of identity: String) {
         volumes[identity] = max(0, min(1, volume))
@@ -325,6 +350,9 @@ final class VoiceSession {
         self.reason = reason
         CallAudio.onRouteChange = nil
         CallAudio.end()
+        // A share ends with the call (hung up, removed or lost): the system's broadcast would go on
+        // recording and sending the screen otherwise. Asking with none running does nothing.
+        BroadcastManager.shared.requestStop()
         flush()
         VideoTracks.shared.keep([:])
     }

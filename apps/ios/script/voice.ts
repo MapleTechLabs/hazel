@@ -71,7 +71,7 @@ const NativeSnapshot = Schema.fromJsonString(
 		output: Schema.optionalKey(Schema.NullOr(Schema.String)),
 		micDenied: Schema.Boolean,
 		quality: Schema.optionalKey(Schema.NullOr(VoiceQuality)),
-		/** A camera that would not start (`VoiceSession.failure`), on the snapshot after it. */
+		/** A camera or a screen share that would not start (`VoiceSession.failure`), on the snapshot after it. */
 		failure: Schema.optionalKey(
 			Schema.NullOr(Schema.Struct({ media: VoiceMedia, reason: MediaFailure })),
 		),
@@ -348,7 +348,8 @@ export const phoneCallLayer = (deps: PhoneCallDeps) =>
 									SetCamera: ({ enabled }) => voice.setCamera(enabled),
 									SetInput: () => undefined,
 									SetTalking: () => undefined,
-									SetScreenShare: () => undefined,
+									// Starting shows the system's broadcast picker; the share shows once it runs.
+									SetScreenShare: ({ enabled }) => voice.setScreenShare(enabled),
 								}),
 							)
 						yield* Stream.fromSubscription(asked).pipe(
@@ -364,7 +365,12 @@ export const phoneCallLayer = (deps: PhoneCallDeps) =>
 				devices: Stream.map(SubscriptionRef.changes(lastSnapshot), devicesOf),
 				// The system's voice processing has no meter the call reads.
 				inputLevels: () => Stream.empty,
-				capabilities: Effect.succeed({ krisp: false, pushToTalk: false, screenShare: false }),
+				// A screen is shared through the Broadcast extension, when the build carries it.
+				capabilities: Effect.sync(() => ({
+					krisp: false,
+					pushToTalk: false,
+					screenShare: native()?.canShareScreen ?? false,
+				})),
 			})
 
 			const host = CallHost.of({

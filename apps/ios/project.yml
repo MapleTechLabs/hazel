@@ -35,6 +35,7 @@ targets:
             - package: LiveKit
             - target: NotificationService
             - target: Widgets
+            - target: Broadcast
         sources:
             - path: Hazel
             - path: Shared
@@ -80,6 +81,9 @@ targets:
                 # locked or the app in the background.
                 NSMicrophoneUsageDescription: Hazel uses the microphone so others can hear you in calls.
                 NSCameraUsageDescription: Hazel uses the camera so others can see you in calls.
+                # A shared screen comes from the Broadcast extension over the App Group's socket.
+                RTCAppGroupIdentifier: $(HAZEL_APP_GROUP)
+                RTCScreenSharingExtension: $(HAZEL_BUNDLE_ID).Broadcast
                 UIBackgroundModes:
                     - audio
                     # A DM call rings by a VoIP push (PushKit, `Hazel/Voice/VoipPushes.swift`).
@@ -159,6 +163,39 @@ targets:
         settings:
             base:
                 PRODUCT_BUNDLE_IDENTIFIER: $(HAZEL_BUNDLE_ID).Widgets
+                MARKETING_VERSION: "0.1.0"
+                CURRENT_PROJECT_VERSION: "1"
+                TARGETED_DEVICE_FAMILY: "1"
+                GENERATE_INFOPLIST_FILE: YES
+    # A call's screen share (`Broadcast/`): ReplayKit's Broadcast Upload extension, LiveKit's handler.
+    Broadcast:
+        type: app-extension
+        platform: iOS
+        dependencies:
+            - package: LiveKit
+              embed: false
+        sources:
+            - path: Broadcast
+        entitlements:
+            path: Broadcast/Broadcast.entitlements
+            properties:
+                com.apple.security.application-groups:
+                    - $(HAZEL_APP_GROUP)
+        info:
+            path: Broadcast/Info.plist
+            properties:
+                CFBundleDisplayName: Hazel
+                CFBundleShortVersionString: $(MARKETING_VERSION)
+                CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+                RTCAppGroupIdentifier: $(HAZEL_APP_GROUP)
+                RTCScreenSharingExtension: $(HAZEL_BUNDLE_ID).Broadcast
+                NSExtension:
+                    NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+                    NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+                    RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+        settings:
+            base:
+                PRODUCT_BUNDLE_IDENTIFIER: $(HAZEL_BUNDLE_ID).Broadcast
                 MARKETING_VERSION: "0.1.0"
                 CURRENT_PROJECT_VERSION: "1"
                 TARGETED_DEVICE_FAMILY: "1"
