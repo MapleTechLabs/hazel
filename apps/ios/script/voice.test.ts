@@ -4,7 +4,8 @@ import { VoicePresence } from "@hazel/shared-screens/app/voice"
 import { CallHost } from "@hazel/shared-screens/voice/host"
 import { CallMedia } from "@hazel/shared-screens/voice/media"
 import type { VoiceEvent, VoiceStart } from "@hazel/shared-screens/voice/protocol"
-import { Effect, Fiber, Layer, Option, Queue, Result, Stream } from "effect"
+import { Duration, Effect, Fiber, Layer, Option, Queue, Result, Stream } from "effect"
+import { TestClock } from "effect/testing"
 import { afterAll, beforeEach, describe, expect, it } from "vitest"
 import type { AppShell, ShellVoice } from "./shell"
 import {
@@ -15,6 +16,7 @@ import {
 	hostLeave,
 	type NativeSnapshot,
 	phoneCallLayer,
+	RING_EVERY_MS,
 	systemCallName,
 } from "./voice"
 
@@ -246,6 +248,40 @@ describe("phone CallHost", () => {
 			yield* host.playCue("joined", 0.5)
 			expect(asked.at(-1)).toBe("cue joined 0.5")
 		}).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise)
+	})
+})
+
+describe("the phone's ringtone", () => {
+	it("rings the app's chime at the volume while the card shows, where the system cannot ring", async () => {
+		await Effect.gen(function* () {
+			const host = yield* CallHost
+			const fiber = yield* Effect.forkChild(Stream.runDrain(host.ringtone(0.4)))
+			yield* TestClock.adjust(Duration.zero)
+			expect(asked).toEqual(["cue ring 0.4"])
+			yield* TestClock.adjust(Duration.millis(RING_EVERY_MS - 1))
+			expect(asked).toEqual(["cue ring 0.4"])
+			yield* TestClock.adjust(Duration.millis(1))
+			expect(asked).toEqual(["cue ring 0.4", "cue ring 0.4"])
+			// Answered or gone: the card stops ringing.
+			yield* Fiber.interrupt(fiber)
+			yield* TestClock.adjust(Duration.millis(RING_EVERY_MS * 3))
+			expect(asked).toHaveLength(2)
+		}).pipe(Effect.provide(layer), Effect.scoped, Effect.provide(TestClock.layer()), Effect.runPromise)
+	})
+
+	it("leaves the ring to the system where it rings, and a silenced one to silence", async () => {
+		await Effect.gen(function* () {
+			const host = yield* CallHost
+			yield* Stream.runDrain(host.ringtone(0))
+			globals.__native = { shell: { voice: { ...voice, systemRings: true } } }
+			yield* Stream.runDrain(host.ringtone(0.4))
+			expect(asked).toEqual([])
+		}).pipe(
+			Effect.provide(layer),
+			Effect.scoped,
+			Effect.ensuring(Effect.sync(() => (globals.__native = { shell: { voice } }))),
+			Effect.runPromise,
+		)
 	})
 })
 

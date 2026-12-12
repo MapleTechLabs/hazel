@@ -28,6 +28,7 @@ import {
 import {
 	Cause,
 	Context,
+	Duration,
 	Effect,
 	Layer,
 	Match,
@@ -35,6 +36,7 @@ import {
 	PubSub,
 	Queue,
 	Result,
+	Schedule,
 	Schema,
 	Stream,
 	SubscriptionRef,
@@ -202,6 +204,9 @@ export interface PhoneCallDeps {
 }
 
 const native = (): ShellVoice | undefined => appShell().voice
+
+/** How often the in-app ring sounds, as the web's (`apps/web/src/voice/ringtone.ts`). */
+export const RING_EVERY_MS = 2_600
 
 /** `key` in the phone's own store (UserDefaults), as the call's kept text. */
 const keptIn = (kv: KeyValue["Service"], key: string): KeptText => ({
@@ -375,8 +380,17 @@ export const phoneCallLayer = (deps: PhoneCallDeps) =>
 							if (call === null) native()?.disconnect()
 						}),
 					),
-				// The system rings (CallKit); where it does not, the card rings silently.
-				ringtone: () => Stream.empty,
+				// The system rings (CallKit); where it cannot (the simulator, China mainland), the card
+				// rings with the app's own chime for as long as it shows.
+				ringtone: (volume) =>
+					native()?.systemRings === false && volume > 0
+						? Stream.fromEffectDrain(
+								Effect.repeat(
+									Effect.sync(() => native()?.cue("ring", volume)),
+									Schedule.spaced(Duration.millis(RING_EVERY_MS)),
+								),
+							)
+						: Stream.empty,
 				ringWindow: () => Stream.empty,
 			})
 

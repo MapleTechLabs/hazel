@@ -79,7 +79,10 @@ export interface ShellVoice {
 	 * system's call screen, it says `ended`.)
 	 */
 	readonly disconnect: () => void
-	/** A call sound (`joined`, `left`, `peerJoined`, `peerLeft`) at `volume` (0 to 1). */
+	/**
+	 * A call sound (`joined`, `left`, `peerJoined`, `peerLeft`, or `ring`, the in-app ring where the
+	 * system cannot ring) at `volume` (0 to 1).
+	 */
 	readonly cue: (name: string, volume: number) => void
 	/** The system rings for the app's DM calls (CallKit): false in the simulator and China mainland. */
 	readonly systemRings: boolean
