@@ -71,7 +71,7 @@ const NativeSnapshot = Schema.fromJsonString(
 		output: Schema.optionalKey(Schema.NullOr(Schema.String)),
 		micDenied: Schema.Boolean,
 		quality: Schema.optionalKey(Schema.NullOr(VoiceQuality)),
-		/** A camera that would not start (`VoiceSession.failure`), on the snapshot after it. */
+		/** A camera or a screen share that would not start (`VoiceSession.failure`), on the snapshot after it. */
 		failure: Schema.optionalKey(
 			Schema.NullOr(Schema.Struct({ media: VoiceMedia, reason: MediaFailure })),
 		),

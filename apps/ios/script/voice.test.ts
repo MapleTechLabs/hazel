@@ -96,7 +96,10 @@ interface SnapshotMore {
 	readonly ask?: "mute" | "unmute"
 	readonly micDenied?: boolean
 	readonly outputs?: ReadonlyArray<{ readonly id: string; readonly label: string; readonly kind: string }>
-	readonly failure?: { readonly media: "camera"; readonly reason: "denied" | "missing" | "failed" }
+	readonly failure?: {
+		readonly media: "camera" | "screen"
+		readonly reason: "denied" | "missing" | "failed"
+	}
 }
 
 const snapshot = (phase: string, peers: ReadonlyArray<SnapshotPeer>, more: SnapshotMore = {}) =>
@@ -255,6 +258,11 @@ describe("phone CallMedia", () => {
 					failure: { media: "camera", reason: "denied" },
 				}),
 			)
+			listener?.(
+				snapshot("connected", [peer("ada", true)], {
+					failure: { media: "screen", reason: "failed" },
+				}),
+			)
 			yield* settle
 			const changed = events.filter((event) => event._tag === "ChangedPeers")
 			expect(changed[0]).toMatchObject({
@@ -262,6 +270,7 @@ describe("phone CallMedia", () => {
 			})
 			expect(events.filter((event) => event._tag === "MediaFailed")).toEqual([
 				{ _tag: "MediaFailed", media: "camera", reason: "denied" },
+				{ _tag: "MediaFailed", media: "screen", reason: "failed" },
 			])
 		}).pipe(Effect.provide(layer), Effect.scoped, Effect.runPromise)
 	})

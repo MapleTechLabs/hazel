@@ -31,11 +31,12 @@ final class VoiceSession {
         /// What the system's call screen asked (`mute`, `unmute`): the script decides, as for its
         /// own buttons, and sets the mic back here. Only on the snapshot that carries the ask.
         var ask: String?
-        /// A camera that would not start, on the snapshot after it only.
+        /// A camera or a screen share that would not start, on the snapshot after it only.
         var failure: Failure?
     }
 
-    /// A camera that would not start: `denied` (by the user), `missing` (none here), `failed`.
+    /// A camera or a screen share that would not start (`media`): `denied` (by the user), `missing`
+    /// (none here), `failed`.
     struct Failure: Encodable {
         let media: String
         let reason: String
@@ -244,6 +245,8 @@ final class VoiceSession {
             if !enabled { BroadcastManager.shared.requestStop() }
             do { try await room.localParticipant.setScreenShare(enabled: enabled) } catch {
                 CallAudio.log.error("[voice] screen share failed: \(error.localizedDescription, privacy: .public)")
+                // The call says so ("Couldn't share your screen"), as it does for the camera.
+                if enabled { failure = Failure(media: "screen", reason: "failed") }
             }
             changed()
         }
