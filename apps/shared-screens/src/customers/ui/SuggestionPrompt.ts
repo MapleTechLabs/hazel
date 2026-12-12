@@ -8,7 +8,7 @@ import { HazelRpc } from "@hazel/client-data"
 import type { CustomersInvalidRequestError, CustomersNotFoundError } from "@hazel/domain/rpc"
 import { ChannelId, OrganizationId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { errorToast, successToast } from "../../modals/feedback"
 import {

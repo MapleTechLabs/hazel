@@ -6,10 +6,10 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
-import { Cause, Effect, Option, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { liveQuery } from "../app/live"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
-import { catchCommonWith, reasonOf, toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const RenameKind = Schema.Literals(["channel", "thread"])

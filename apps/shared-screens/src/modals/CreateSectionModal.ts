@@ -4,10 +4,10 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Option, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { Session } from "../app/session"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
-import { catchCommonWith, reasonOf, toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const CreateSectionProps = Schema.Struct({ session: Session })

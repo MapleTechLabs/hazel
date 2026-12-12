@@ -6,7 +6,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { ChannelIcon, ChannelId, CustomerAccountId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Layer, Option, Schema, Stream } from "effect"
+import { Effect, Layer, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { AppRequests } from "../../../app/requests"
 import { Session } from "../../../app/session"
@@ -16,12 +16,7 @@ import { groupIdOf } from "../../../customers/data/groups"
 import { makeCustomerQueries } from "../../../customers/data/queries"
 import { SuggestionPrompt } from "../../../customers/ui/SuggestionPrompt"
 import { errorToast, successToast, toast } from "../../../modals/feedback"
-import {
-	catchFailureMessage,
-	type FailureMessage,
-	reasonOf,
-	toFailureMessage,
-} from "../../../lib/failure-message"
+import { catchFailureMessage } from "../../../lib/failure-message"
 import { channelStream } from "../../../shell/queries"
 import { channelNameError } from "../../name-rules"
 import { pageHeader } from "../../ui"
