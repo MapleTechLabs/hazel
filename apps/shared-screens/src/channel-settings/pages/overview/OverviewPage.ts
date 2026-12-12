@@ -85,7 +85,6 @@ export const OverviewMessage = UiSchema.TaggedEnum({
 })
 export type OverviewMessage = typeof OverviewMessage.Type
 
-/** The failure's own copy by its tag, else its common reason's (no server text is shown). */
 /** The RPC client and the app's requests, captured when a Command's Layer builds. */
 const services = Effect.gen(function* () {
 	const rpc = yield* HazelRpc
