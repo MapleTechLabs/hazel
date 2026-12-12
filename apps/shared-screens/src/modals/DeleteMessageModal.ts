@@ -5,7 +5,8 @@ import { Command, Component, UiSchema } from "@effect/ui"
 import { MessageId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Schema } from "effect"
-import { copyOf, errorToast, ModalEvents, reasonOf, toast } from "./feedback"
+import { errorToast, ModalEvents, toast } from "./feedback"
+import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const DeleteMessageProps = Schema.Struct({ messageId: MessageId })
@@ -41,7 +42,7 @@ export class DeleteMessage extends Command.Service<DeleteMessage>()("hazel/modal
 							Effect.catchCause((cause) =>
 								toast(
 									errorToast(
-										copyOf(
+										toFailureMessage(
 											reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
 											{},
 										),

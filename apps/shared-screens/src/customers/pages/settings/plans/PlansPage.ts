@@ -8,7 +8,8 @@ import { CustomerSettingsId, OrganizationId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { Session } from "../../../../app/session"
-import { commonCopy, CommonReason, errorToast, reasonOf, toast } from "../../../../modals/feedback"
+import { errorToast, toast } from "../../../../modals/feedback"
+import { CommonReason, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
 import { modalServices } from "../../../../modals/services"
 import { makeSettingsData, SettingsRow } from "../../../data/settings"
 import { isCustomersAdmin, pageHeader, readOnlyNotice, settingsColumn } from "../settings-page"
@@ -76,7 +77,9 @@ export class SavePlans extends Command.Service<SavePlans>()("hazel/customers/Sav
 						Effect.catchCause((cause) =>
 							toast(
 								errorToast(
-									commonCopy(reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause)))),
+									toFailureMessage(
+										reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
+									),
 								),
 							).pipe(Effect.as(PlansMessage.SettledSave())),
 						),
@@ -148,7 +151,7 @@ const plansCard = (h: H, model: PlansModel, plans: ReadonlyArray<string>, canEdi
 }
 
 const failure = (h: H, reason: CommonReason) => {
-	const copy = commonCopy(reason)
+	const copy = toFailureMessage(reason)
 	return h.frame.surface("card").children(
 		h.emptyState
 			.title(copy.title)

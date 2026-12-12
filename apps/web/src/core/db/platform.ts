@@ -3,7 +3,7 @@ import { ClientDataConfig, Session } from "@hazel/client-data"
 import { PlatformWeb } from "@hazel/client-data/web"
 import { Effect, Layer } from "effect"
 import { AccessToken } from "~/lib/access-token"
-import { isRetryableError } from "~/lib/error-messages"
+import { isRetryableError } from "@hazel/shared-screens/lib/failure-message"
 import { sessionAuthorizationEffect } from "~/lib/session-bearer"
 import { apiUrl } from "~/config/server"
 

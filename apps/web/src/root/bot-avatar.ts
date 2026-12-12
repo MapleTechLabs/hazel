@@ -5,7 +5,7 @@
 import { pickWithInput } from "@hazel/client-data/web/ui-services"
 import { BotAvatarUploadError, BotAvatarUploads } from "@hazel/shared-screens/modals/bot-avatar"
 import { Effect, Layer } from "effect"
-import { commonMessage, reasonOfUnknown } from "~/lib/error-messages"
+import { toFailureMessage, reasonOf } from "@hazel/shared-screens/lib/failure-message"
 import { uploadFile, uploadProblemMessage } from "../data/upload"
 import { HazelApiClient, HazelApiClientLive } from "../rpc"
 
@@ -27,7 +27,7 @@ export const botAvatarUploadsLayer = Layer.effect(
 					Effect.mapError((error) =>
 						error._tag === "UploadFailedError"
 							? failed(uploadProblemMessage("avatar", error.problem))
-							: failed(commonMessage(reasonOfUnknown(error))),
+							: failed(toFailureMessage(reasonOf(error))),
 					),
 				),
 		}),

@@ -16,18 +16,11 @@ import { Cause, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { liveQuery } from "../../../app/live"
 import { AppRequests } from "../../../app/requests"
 import { Session } from "../../../app/session"
-import {
-	CommonReason,
-	commonCopy,
-	copyOf,
-	errorToast,
-	reasonOf,
-	successToast,
-	toast,
-} from "../../../modals/feedback"
+import { errorToast, successToast, toast } from "../../../modals/feedback"
+import { CommonReason, isRetryableReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { relativeTimeText } from "../../../lib/relative-time"
 import { channelStream } from "../../../shell/queries"
-import { isRetryable, pageHeader } from "../../ui"
+import { pageHeader } from "../../ui"
 import { ShareChannelModal } from "./ShareChannelModal"
 import { epochMsOf } from "../../../lib/instant"
 
@@ -141,7 +134,7 @@ const failureCopy = (
 ) => {
 	const error = Option.getOrUndefined(Cause.findErrorOption(cause))
 	const tag = typeof error === "object" && error !== null && "_tag" in error ? String(error._tag) : ""
-	return own[tag] ?? copyOf(reasonOf(error), {})
+	return own[tag] ?? toFailureMessage(reasonOf(error), {})
 }
 
 export class RevokeInvite extends Command.Service<RevokeInvite>()("hazel/connect/RevokeInvite", {
@@ -453,13 +446,13 @@ const invitations = (h: H, model: ConnectModel, invites: ReadonlyArray<Invite>) 
 	)
 
 const invitesFailed = (h: H, reason: CommonReason) => {
-	const copy = commonCopy(reason)
+	const copy = toFailureMessage(reason)
 	return h.banner
 		.tone("danger")
 		.title("Couldn't load invitations")
 		.description(copy.description ?? copy.title)
 		.actions(
-			isRetryable(reason)
+			isRetryableReason(reason)
 				? h.button
 						.label("Try again")
 						.variant("outline")

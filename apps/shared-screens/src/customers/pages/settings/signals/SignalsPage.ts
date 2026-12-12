@@ -10,7 +10,8 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Layer, Option, Schema } from "effect"
 import { Navigate, ShowToast } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
-import { CommonReason, commonCopy, copyOf, errorToast, reasonOf } from "../../../../modals/feedback"
+import { errorToast } from "../../../../modals/feedback"
+import { CommonReason, reasonOfCause, toFailureMessage } from "../../../../lib/failure-message"
 import { modalServices } from "../../../../modals/services"
 import { formatCount, formatDate, formatRelative } from "../../../data/format"
 import { PROVIDER_ORDER, providerOf, sourcesLabel } from "../../../data/providers"
@@ -82,11 +83,6 @@ export type SignalsPageMessage = typeof SignalsPageMessage.Type
 
 // COMMANDS
 
-/** Every failure a write did not name reads as its common reason. */
-// BOUNDARY: transport, auth and the server's catch-alls all collapse here.
-const commonReason = (cause: Cause.Cause<unknown>) =>
-	reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause)))
-
 /** The list's switch: the saved rule with `enabled` flipped (the collection confirms or rolls back). */
 export class ToggleSignalRule extends Command.Service<ToggleSignalRule>()(
 	"hazel/customers/ToggleSignalRule",
@@ -112,7 +108,7 @@ export class ToggleSignalRule extends Command.Service<ToggleSignalRule>()(
 							CustomersNotFoundError: () => Effect.succeed(failed("NotFound")),
 							CustomersInvalidRequestError: () => Effect.succeed(failed("Invalid")),
 						}),
-						Effect.catchCause((cause) => Effect.succeed(failed(commonReason(cause)))),
+						Effect.catchCause((cause) => Effect.succeed(failed(reasonOfCause(cause)))),
 					),
 				)
 			}
@@ -138,7 +134,7 @@ export class SaveAttention extends Command.Service<SaveAttention>()("hazel/custo
 						Effect.as(SignalsPageMessage.SucceededSaveAttention()),
 						Effect.catchCause((cause) =>
 							Effect.succeed(
-								SignalsPageMessage.FailedSaveAttention({ reason: commonReason(cause) }),
+								SignalsPageMessage.FailedSaveAttention({ reason: reasonOfCause(cause) }),
 							),
 						),
 					),
@@ -216,7 +212,7 @@ export const SignalsPageNoDeps = SignalsPageDef.make({
 		// The collection rolls the row back, and the stream with it.
 		FailedSaveAttention: ($, { reason }) =>
 			$.evolve({ isSavingAttention: false }).run(
-				ShowToast.make({ toast: errorToast(commonCopy(reason)) }),
+				ShowToast.make({ toast: errorToast(toFailureMessage(reason)) }),
 			),
 		ToggledRule: ($, { ruleId, enabled }) => {
 			const rule = ruleById($.model.rules, ruleId)
@@ -231,7 +227,7 @@ export const SignalsPageNoDeps = SignalsPageDef.make({
 			return $.evolve({ rules: withRuleEnabled($.model, ruleId, !enabled) }).run(
 				ShowToast.make({
 					toast: errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							NotFound: { title, description: "The rule was deleted in the meantime." },
 							Invalid: { title, description: "Check the rule's settings and try again." },
 						}),

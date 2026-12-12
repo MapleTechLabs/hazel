@@ -8,7 +8,8 @@ import { and, eq, inArray } from "@tanstack/db"
 import { Cause, Effect, Option, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
 import { Session } from "../app/session"
-import { copyOf, errorToast, ModalEvents, reasonOf, successToast, toast } from "./feedback"
+import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const JoinChannelProps = Schema.Struct({ session: Session })
@@ -64,7 +65,7 @@ export class JoinChannel extends Command.Service<JoinChannel>()("hazel/modals/Jo
 							Effect.catchCause((cause) =>
 								toast(
 									errorToast(
-										copyOf(
+										toFailureMessage(
 											reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
 											{},
 										),

@@ -13,7 +13,8 @@ import { OrganizationId, OrganizationMemberId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema, Stream } from "effect"
 import { Reload } from "../../app/requests"
-import { catchCommon, CommonReason, commonCopy } from "../../modals/feedback"
+import { catchCommon } from "../../modals/feedback"
+import { CommonReason, toFailureMessage } from "../../lib/failure-message"
 import { OnboardingAnswers } from "../answers"
 import type { StepInput } from "./OnboardingStep"
 
@@ -117,7 +118,7 @@ export const MEMBER_WAIT = "8 seconds"
 
 /** "Something went wrong. Please try again.": the reason's copy on one line. */
 const failureLine = (reason: CommonReason) => {
-	const copy = commonCopy(reason)
+	const copy = toFailureMessage(reason)
 	return copy.description === undefined ? copy.title : `${copy.title}. ${copy.description}`
 }
 

@@ -8,7 +8,8 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Cause, Effect, Option, Schema } from "effect"
 import { liveQuery } from "../app/live"
-import { copyOf, errorToast, ModalEvents, reasonOf, successToast, toast } from "./feedback"
+import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const RenameKind = Schema.Literals(["channel", "thread"])
@@ -82,7 +83,7 @@ export class RenameChannel extends Command.Service<RenameChannel>()("hazel/modal
 							Effect.catchCause((cause) =>
 								toast(
 									errorToast(
-										copyOf(
+										toFailureMessage(
 											reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
 											{},
 										),

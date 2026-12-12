@@ -12,7 +12,8 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { DateTime, Effect, Layer, Match, Schema } from "effect"
 import { ShowToast } from "../../../app/requests"
 import { formatDistanceStrict } from "../../../lib/format-distance"
-import { CommonReason, commonCopy, errorToast, reasonOf, successToast } from "../../../modals/feedback"
+import { errorToast, successToast } from "../../../modals/feedback"
+import { CommonReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { SettingsPage, SettingsRow } from "../../components"
 
 /** One agent that may act for the user, as the page lists it. */
@@ -428,7 +429,10 @@ export const AgentsPageNoDeps = AgentsDef.make({
 			toast(
 				$,
 				{ ...$.model, revoking: null },
-				errorToast({ title: "Couldn't disconnect the agent", description: commonCopy(reason).title }),
+				errorToast({
+					title: "Couldn't disconnect the agent",
+					description: toFailureMessage(reason).title,
+				}),
 			),
 		ChangedTokenName: ($, { payload }) =>
 			$.evolve({
@@ -468,7 +472,10 @@ export const AgentsPageNoDeps = AgentsDef.make({
 			toast(
 				$,
 				{ ...$.model, isCreating: false },
-				errorToast({ title: "Couldn't create the token", description: commonCopy(reason).title }),
+				errorToast({
+					title: "Couldn't create the token",
+					description: toFailureMessage(reason).title,
+				}),
 			),
 		PressedDismissToken: ($) => $.evolve({ createdToken: null }),
 		PressedCopy: ($, { target, text }) => $.run(CopyAgentText.make({ target, text })),
@@ -492,7 +499,7 @@ export const AgentsPageNoDeps = AgentsDef.make({
 			...Match.valueTags(model.grants, {
 				Loading: () => [h.progress.style("spinner").label("Loading agents")],
 				Failed: ({ reason }) => [
-					h.text.role("label").tone("danger").children(commonCopy(reason).title),
+					h.text.role("label").tone("danger").children(toFailureMessage(reason).title),
 					h.stack
 						.axis("horizontal")
 						.children(

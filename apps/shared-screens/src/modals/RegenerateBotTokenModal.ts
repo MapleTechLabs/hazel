@@ -7,7 +7,8 @@ import { BotId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { botTokenView, CopyToken } from "./bot-token"
-import { causeCopy, errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const RegenerateBotTokenProps = Schema.Struct({ botId: BotId, botName: Schema.String })
@@ -55,7 +56,7 @@ export class RegenerateBotToken extends Command.Service<RegenerateBotToken>()(
 							return RegenerateBotTokenMessage.SucceededRegenerateToken({ token: result.token })
 						}).pipe(
 							Effect.catchCause((cause) =>
-								toast(errorToast(causeCopy(cause, notFound))).pipe(
+								toast(errorToast(toFailureMessage(cause, notFound))).pipe(
 									Effect.as(RegenerateBotTokenMessage.FailedRegenerateToken()),
 								),
 							),

@@ -1,6 +1,6 @@
 import * as PasskeyBrowser from "@yielded/auth-simplewebauthn/Browser"
 import { type Context, Effect, Match, Redacted, Schema } from "effect"
-import { CommonReason } from "~/lib/error-messages"
+import { CommonReason } from "@hazel/shared-screens/lib/failure-message"
 import { HazelAuthClient, type Provider } from "./client"
 import { rememberReturnTo, takeReturnTo } from "./return-to"
 import { operationReasons } from "@hazel/shared-screens/auth/domain/classify"

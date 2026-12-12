@@ -12,7 +12,7 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import type { Content } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Predicate, Schema } from "effect"
 import { withData } from "../../../app/live"
-import { CommonReason, commonCopy, type ErrorCopy, reasonOf } from "../../../modals/feedback"
+import { CommonReason, type FailureMessage, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { formatCount, formatDate, formatRelative } from "../../data/format"
 import { impersonationSource } from "../../data/providers"
 import { makeCustomerQueries } from "../../data/queries"
@@ -548,7 +548,7 @@ const userRow = (
 
 // IMPERSONATION
 
-const failureCopy = (failure: ImpersonationFailure, name: string): ErrorCopy =>
+const failureCopy = (failure: ImpersonationFailure, name: string): FailureMessage =>
 	typeof failure === "object"
 		? { title: `Couldn't sign in as ${name}`, description: failure.message }
 		: failure === "NotAllowed"
@@ -558,7 +558,7 @@ const failureCopy = (failure: ImpersonationFailure, name: string): ErrorCopy =>
 				}
 			: failure === "NotFound"
 				? { title: "This user is gone", description: "They were removed from the customer." }
-				: commonCopy(failure)
+				: toFailureMessage(failure)
 
 const impersonateDialog = (h: H, impersonation: Impersonation) => {
 	const { state } = impersonation

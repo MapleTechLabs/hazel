@@ -14,14 +14,8 @@ import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import * as Confirm from "../../../components/ConfirmAction"
 import { relativeTimeText } from "../../../lib/relative-time"
-import {
-	CommonReason,
-	copyOf,
-	errorToast,
-	type ErrorCopy,
-	reasonOf,
-	successToast,
-} from "../../../modals/feedback"
+import { errorToast, successToast } from "../../../modals/feedback"
+import { CommonReason, type FailureMessage, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { modalServices } from "../../../modals/services"
 import { cardHeader, settingsCard, settingsColumn } from "../settings-card"
 import { EMOJI_ACCEPT, EmojiFiles, HeldFile, UploadProblem, uploadCopy } from "./emoji-files"
@@ -338,18 +332,18 @@ const emojisStream = (organizationId: OrganizationId) =>
 
 // COPY
 
-const createCopy = (reason: CreateFailure): ErrorCopy =>
+const createCopy = (reason: CreateFailure): FailureMessage =>
 	isUploadProblem(reason)
 		? uploadCopy(reason)
-		: copyOf(reason, {
+		: toFailureMessage(reason, {
 				NameTaken: {
 					title: "Failed to create emoji",
 					description: "The name is already taken. Please try another.",
 				},
 			})
 
-const restoreCopy = (reason: RestoreFailure): ErrorCopy =>
-	copyOf(reason, {
+const restoreCopy = (reason: RestoreFailure): FailureMessage =>
+	toFailureMessage(reason, {
 		NotFound: { title: "Failed to restore emoji", description: "The deleted emoji no longer exists." },
 		NameTaken: {
 			title: "Failed to restore emoji",
@@ -357,12 +351,12 @@ const restoreCopy = (reason: RestoreFailure): ErrorCopy =>
 		},
 	})
 
-const deleteCopy = (reason: DeleteFailure): ErrorCopy =>
-	copyOf(reason, {
+const deleteCopy = (reason: DeleteFailure): FailureMessage =>
+	toFailureMessage(reason, {
 		NotFound: { title: "Failed to delete emoji", description: "It may have already been deleted." },
 	})
 
-const errorStep = (copy: ErrorCopy) => ShowToast.make({ toast: errorToast(copy) })
+const errorStep = (copy: FailureMessage) => ShowToast.make({ toast: errorToast(copy) })
 
 /** A create or a confirmed restore is running; the draft is locked meanwhile. */
 export const isBusy = (model: CustomEmojisModel) =>

@@ -18,14 +18,8 @@ import { Effect, Layer, Match, Predicate, Result, Schema, Stream } from "effect"
 import { Navigate, ShowToast } from "../../../../app/requests"
 import { withData } from "../../../../app/live"
 import { Session } from "../../../../app/session"
-import {
-	catchCommon,
-	CommonReason,
-	commonCopy,
-	copyOf,
-	errorToast,
-	successToast,
-} from "../../../../modals/feedback"
+import { catchCommon, errorToast, successToast } from "../../../../modals/feedback"
+import { CommonReason, toFailureMessage } from "../../../../lib/failure-message"
 import { modalServices } from "../../../../modals/services"
 import { formatCount, formatMoney } from "../../../data/format"
 import { providerOf } from "../../../data/providers"
@@ -773,7 +767,7 @@ export const UnmatchedPageNoDeps = UnmatchedDef.make({
 				? $.model
 				: isMore
 					? $.evolve({ loadingMore: () => null }).run(
-							ShowToast.make({ toast: errorToast(commonCopy(reason)) }),
+							ShowToast.make({ toast: errorToast(toFailureMessage(reason)) }),
 						)
 					: $.set(withList($.model, status, { _tag: "Failed", reason })),
 		SucceededFetchIgnoreRules: ($, { rules }) =>
@@ -875,7 +869,7 @@ export const UnmatchedPageNoDeps = UnmatchedDef.make({
 			return $.set(putBack($.model, recordId, action)).run(
 				ShowToast.make({
 					toast: errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							NotFound: { title, description: "The record or the account no longer exists." },
 							Invalid: {
 								title,
@@ -916,7 +910,7 @@ export const UnmatchedPageNoDeps = UnmatchedDef.make({
 						? rules
 						: { _tag: "Loaded" as const, data: [...rules.data, rule] },
 				deletedRules: (rows) => rows.filter((row) => row.id !== ruleId),
-			}).run(ShowToast.make({ toast: errorToast(commonCopy(reason)) }))
+			}).run(ShowToast.make({ toast: errorToast(toFailureMessage(reason)) }))
 		},
 	},
 	subscriptions: ({ props }) => {
@@ -1319,7 +1313,7 @@ const recordsTable = (
 // STATES
 
 const failure = (h: H, reason: CommonReason) => {
-	const copy = commonCopy(reason)
+	const copy = toFailureMessage(reason)
 	return h.frame
 		.key("failed")
 		.children(

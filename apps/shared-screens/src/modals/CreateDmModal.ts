@@ -10,16 +10,8 @@ import { and, eq } from "@tanstack/db"
 import { Cause, Effect, Option, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
 import { Session } from "../app/session"
-import {
-	channelHref,
-	copyOf,
-	errorToast,
-	ModalEvents,
-	navigate,
-	reasonOf,
-	successToast,
-	toast,
-} from "./feedback"
+import { channelHref, errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
+import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const OrgUser = Schema.Struct({
@@ -127,7 +119,7 @@ export class StartConversation extends Command.Service<StartConversation>()(
 							Effect.catchCause((cause) =>
 								toast(
 									errorToast(
-										copyOf(
+										toFailureMessage(
 											reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
 											{},
 										),

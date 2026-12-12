@@ -9,7 +9,8 @@ import { CustomerSignalRuleId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Layer, Option } from "effect"
 import { Navigate, ShowToast } from "../../../app/requests"
-import { copyOf, errorToast, reasonOf } from "../../../modals/feedback"
+import { errorToast } from "../../../modals/feedback"
+import { reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { modalServices } from "../../../modals/services"
 import { formatCount, formatDate } from "../../data/format"
 import type { AccountRow, SettingsSummary, SignalRow } from "../../data/queries"
@@ -220,7 +221,7 @@ const plural = (count: number, word: string) => `${formatCount(count)} ${count =
 const writeFailure = (title: string, reason: RuleWriteFailure) =>
 	ShowToast.make({
 		toast: errorToast(
-			copyOf(reason, {
+			toFailureMessage(reason, {
 				NotFound: { title, description: "The rule was deleted in the meantime." },
 				Invalid: { title, description: "Check the rule's settings and try again." },
 			}),

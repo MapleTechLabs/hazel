@@ -6,7 +6,8 @@ import { ChannelId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Schema } from "effect"
 import { Session } from "../app/session"
-import { copyOf, errorToast, ModalEvents, navigate, reasonOf, successToast, toast } from "./feedback"
+import { errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
+import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const DeleteChannelProps = Schema.Struct({
@@ -57,7 +58,7 @@ export class DeleteChannel extends Command.Service<DeleteChannel>()("hazel/modal
 							Effect.catchCause((cause) =>
 								toast(
 									errorToast(
-										copyOf(
+										toFailureMessage(
 											reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
 											{},
 										),

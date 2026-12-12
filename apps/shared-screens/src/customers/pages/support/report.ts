@@ -7,7 +7,7 @@ import { HazelRpc } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { OrganizationId } from "@hazel/schema"
 import { Effect, Schema } from "effect"
-import { CommonReason, reasonOf } from "../../../modals/feedback"
+import { CommonReason, reasonOf } from "../../../lib/failure-message"
 import { formatSlaDuration } from "../../data/sla"
 
 /**

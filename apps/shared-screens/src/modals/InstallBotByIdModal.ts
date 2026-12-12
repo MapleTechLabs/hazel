@@ -7,7 +7,8 @@ import { BotId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Predicate, Schema } from "effect"
 import { Session } from "../app/session"
-import { causeCopy, errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const InstallBotByIdProps = Schema.Struct({ session: Session })
@@ -70,7 +71,7 @@ export class InstallBotById extends Command.Service<InstallBotById>()("hazel/mod
 						}).pipe(
 							Effect.as(InstallBotByIdMessage.SucceededInstallBot()),
 							Effect.catchCause((cause) =>
-								toast(errorToast(causeCopy(cause, ownCopy))).pipe(
+								toast(errorToast(toFailureMessage(cause, ownCopy))).pipe(
 									Effect.as(
 										InstallBotByIdMessage.FailedInstallBot({
 											error: fieldErrorOf(cause),

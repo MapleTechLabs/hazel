@@ -5,7 +5,7 @@
  */
 import type { OrganizationId } from "@hazel/schema"
 import { Context, type Effect, Schema } from "effect"
-import { CommonReason, type ErrorCopy } from "../../../modals/feedback"
+import { CommonReason, type FailureMessage } from "../../../lib/failure-message"
 
 export const MAX_EMOJI_SIZE = 256 * 1024
 export const EMOJI_ACCEPT = "image/png,image/gif,image/webp"
@@ -54,7 +54,7 @@ export class EmojiFiles extends Context.Service<
 const STORAGE = "Upload failed"
 
 /** The copy for an upload problem (today's `uploadProblemMessage("emoji", ...)`). */
-export const uploadCopy = (problem: UploadProblem): ErrorCopy => {
+export const uploadCopy = (problem: UploadProblem): FailureMessage => {
 	switch (problem) {
 		case "InvalidType":
 			return { title: "Invalid file type", description: "Please select a PNG, GIF, or WebP image" }

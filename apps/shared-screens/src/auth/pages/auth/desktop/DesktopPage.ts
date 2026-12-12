@@ -8,12 +8,8 @@ import { Effect, Layer, Match, Schema } from "effect"
 import { Leave } from "../../../../app/requests"
 import { isSessionLoading, Session } from "../../../../app/session"
 import { authFrame, authWaiting, messageText, textLink } from "../../../components/AuthFrame"
-import {
-	failureMessage,
-	HandoffFailure,
-	isRetryableReason,
-	type UserErrorMessage,
-} from "../../../domain/AuthFailure"
+import { HandoffFailure } from "../../../domain/AuthFailure"
+import { type FailureMessage, isRetryableReason, toFailureMessage } from "../../../../lib/failure-message"
 import { AuthFlows } from "../../../services/AuthFlows"
 
 export const DesktopProps = Schema.Struct({
@@ -95,8 +91,8 @@ const isSignInReason = (reason: HandoffFailure): reason is "NeedsSignIn" | "Sign
 export const isRetryableHandoff = (reason: HandoffFailure): boolean =>
 	!isSignInReason(reason) && reason !== "Expired" && isRetryableReason(reason)
 
-const handoffMessage = (reason: HandoffFailure): UserErrorMessage =>
-	failureMessage(reason, {
+const handoffMessage = (reason: HandoffFailure): FailureMessage =>
+	toFailureMessage(reason, {
 		Expired: {
 			title: "This sign-in request has expired or was already used",
 			description: "Start again from the desktop app.",

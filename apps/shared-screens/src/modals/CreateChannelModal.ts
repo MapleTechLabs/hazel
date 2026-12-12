@@ -7,16 +7,8 @@ import { OrganizationId, UserId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Schema } from "effect"
 import { Session } from "../app/session"
-import {
-	channelHref,
-	copyOf,
-	errorToast,
-	ModalEvents,
-	navigate,
-	reasonOf,
-	successToast,
-	toast,
-} from "./feedback"
+import { channelHref, errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
+import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const ChannelType = Schema.Literals(["public", "private"])
@@ -78,7 +70,7 @@ export class CreateChannel extends Command.Service<CreateChannel>()("hazel/modal
 							Effect.catchCause((cause) =>
 								toast(
 									errorToast(
-										copyOf(
+										toFailureMessage(
 											reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
 											{},
 										),

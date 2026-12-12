@@ -9,7 +9,8 @@ import { ChannelId, ChannelMemberId, ChannelSectionId, OrganizationId } from "@h
 import { Clock, Effect, Layer, Match, Option, Schema } from "effect"
 import { AppToast } from "../app/requests"
 import { choiceOfKey, NotificationChoice } from "../chat/header/notifications"
-import { commonCopy, errorToast, reasonOf, successToast } from "../modals/feedback"
+import { errorToast, successToast } from "../modals/feedback"
+import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import {
 	DEFAULT_SECTION_KEY,
 	type Entry,
@@ -172,10 +173,11 @@ export const failureToast = (w: SidebarWrite, error: unknown): AppToast => {
 			description: "This section may have already been deleted.",
 		})
 	// Not a member of the organization any more: nothing a retry fixes.
-	if (w._tag === "SectionNotify" && tag === "UnauthorizedError") return errorToast(commonCopy("Unexpected"))
+	if (w._tag === "SectionNotify" && tag === "UnauthorizedError")
+		return errorToast(toFailureMessage("Unexpected"))
 	const own =
 		tag !== undefined && Object.hasOwn(OWN_COPY, tag) ? OWN_COPY[tag as keyof typeof OWN_COPY] : undefined
-	return errorToast(own ?? commonCopy(reasonOf(error)))
+	return errorToast(own ?? toFailureMessage(reasonOf(error)))
 }
 
 /** Runs one write; answers with the toast it ends with (none for a silent success). */

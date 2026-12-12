@@ -12,7 +12,8 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { AppToast, ShowToast } from "../app/requests"
 import { withData } from "../app/live"
-import { commonCopy, errorToast, reasonOf } from "../modals/feedback"
+import { errorToast } from "../modals/feedback"
+import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { AccountMenu, AccountMenuProps } from "../shell/Chrome"
 import { NavRow } from "../shell/SectionSidebar"
 import { makeCustomerQueries, SavedViewRow, ViewLayoutRow } from "./data/queries"
@@ -98,7 +99,7 @@ export class SaveViewLayout extends Command.Service<SaveViewLayout>()("hazel/cus
 					Effect.catch((error) =>
 						Effect.succeed(
 							CustomersSidebarMessage.CompletedSave({
-								toast: errorToast(commonCopy(reasonOf(error))),
+								toast: errorToast(toFailureMessage(reasonOf(error))),
 							}),
 						),
 					),

@@ -11,7 +11,8 @@ import { DateTime, Effect, Layer, Schema } from "effect"
 import { OpenModal, ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import { relativeTimeText } from "../../../lib/relative-time"
-import { CommonReason, copyOf, errorToast, reasonOf, successToast } from "../../../modals/feedback"
+import { errorToast, successToast } from "../../../modals/feedback"
+import { CommonReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { asyncListBody } from "../../shared/async-list"
 import { settingsCard, settingsColumn } from "../../shared/card"
 
@@ -220,7 +221,7 @@ export const InvitationsPageNoDeps = InvitationsDef.make({
 			),
 		FailedRevoke: ($, { reason }) =>
 			$.set({ revokingId: null }).run(
-				ShowToast.make({ toast: errorToast(copyOf(reason, revokeCopy)) }),
+				ShowToast.make({ toast: errorToast(toFailureMessage(reason, revokeCopy)) }),
 			),
 	},
 	view: (h, model) => {
@@ -243,7 +244,6 @@ export const InvitationsPageNoDeps = InvitationsDef.make({
 					loadingLabel: "Loading invitations...",
 					failedTitle: "Couldn't load invitations",
 					onRetry: InvitationsMessage.PressedRetry(),
-					reasonOf: (reason) => reason,
 					loaded: (invitations) => loadedBody(h, model, invitations),
 				}),
 			),

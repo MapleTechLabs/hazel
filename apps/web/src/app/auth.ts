@@ -1,7 +1,7 @@
 import { Effect, Schedule, Schema } from "effect"
 import { closeSync } from "~/db/sync-manager"
 import { clearAccessToken } from "~/lib/access-token"
-import { CommonReason, reasonOfUnknown } from "~/lib/error-messages"
+import { CommonReason, reasonOf } from "@hazel/shared-screens/lib/failure-message"
 import { HazelAuthClient } from "../auth/client"
 import { desktopAuthClient } from "../platform/desktop"
 import { runDesktopAuth } from "../platform/desktop-auth"
@@ -29,7 +29,7 @@ export class SessionCheckError extends Schema.TaggedError<
 }) {}
 
 const toSessionCheckError = (cause: unknown) =>
-	new SessionCheckError({ reason: reasonOfUnknown(cause) === "Offline" ? "Offline" : "Unavailable" })
+	new SessionCheckError({ reason: reasonOf(cause) === "Offline" ? "Offline" : "Unavailable" })
 
 /** A momentary blip right after load is retried before the app says it cannot reach Hazel. */
 const retryBlip = Schedule.exponential("500 millis").pipe(Schedule.jittered)
@@ -84,4 +84,4 @@ export const signOut: Effect.Effect<void, SignOutError, HazelAuthClient> = Effec
 	yield* Effect.sync(closeSync)
 	yield* clearAccessToken
 	yield* clearRememberedSession
-}).pipe(Effect.mapError((cause) => new SignOutError({ reason: reasonOfUnknown(cause) })))
+}).pipe(Effect.mapError((cause) => new SignOutError({ reason: reasonOf(cause) })))

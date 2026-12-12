@@ -3,7 +3,7 @@
  * is gone (`NotFound`), someone acted first or the assignee left (`Stale`), or a common reason.
  */
 import { Match, Schema } from "effect"
-import { CommonReason, copyOf, type ErrorCopy, reasonOf } from "../../modals/feedback"
+import { CommonReason, type FailureMessage, reasonOf, toFailureMessage } from "../../lib/failure-message"
 
 export const SignalAction = Schema.Literals(["assign", "snooze", "done", "reopen", "mute"])
 export type SignalAction = typeof SignalAction.Type
@@ -32,13 +32,13 @@ const VERB = {
 	mute: "mute",
 } as const satisfies Record<SignalAction, string>
 
-export const failureCopy = (action: SignalAction, failure: SignalActionFailure): ErrorCopy =>
+export const failureCopy = (action: SignalAction, failure: SignalActionFailure): FailureMessage =>
 	action === "mute"
-		? copyOf(failure, {
+		? toFailureMessage(failure, {
 				NotFound: { title: "Couldn't mute the customer", description: "It was removed." },
 				Stale: { title: "Couldn't mute the customer" },
 			})
-		: copyOf(failure, {
+		: toFailureMessage(failure, {
 				NotFound: {
 					title: `Couldn't ${VERB[action]} the signal`,
 					description: "It was resolved or removed in the meantime.",

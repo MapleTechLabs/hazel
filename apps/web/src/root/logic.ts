@@ -11,7 +11,11 @@ import { canPerform, RPC_SCOPE_MAP } from "@hazel/domain/scopes"
 import { type ChannelId, NotificationId, OrganizationId, UserId } from "@hazel/schema"
 import { Effect, Match, Option, Schema } from "effect"
 import * as AsyncData from "~/lib/async-data"
-import { commonMessage, type CommonReason, failureMessage, isRetryableReason } from "~/lib/error-messages"
+import {
+	type CommonReason,
+	isRetryableReason,
+	toFailureMessage,
+} from "@hazel/shared-screens/lib/failure-message"
 import { Platform as KeyboardPlatform } from "~/lib/keybindings/key-combo"
 import { Overrides } from "~/lib/keybindings/keymap"
 import { appKeymap } from "~/lib/keybindings/app-keymap"
@@ -635,7 +639,7 @@ const failedCreateDm = (organizationId: OrganizationId, userId: UserId, reason: 
 		setCreatingDm(key, false),
 		showToast({
 			...errorToastOf(
-				failureMessage(reason, {
+				toFailureMessage(reason, {
 					AlreadyExists: {
 						title: "You already have a conversation with them",
 						description: "It will appear in your messages in a moment.",
@@ -903,7 +907,10 @@ const step = (model: AppModel, message: AppMessage): Next =>
 		SucceededSignOut: () => command(Commands.LoadExternal.make({ href: hrefOf(AppRoute.Root()) }))(model),
 		FailedSignOut: ({ reason }) =>
 			showToast(
-				errorToastOf({ title: "Failed to sign out", description: commonMessage(reason).description }),
+				errorToastOf({
+					title: "Failed to sign out",
+					description: toFailureMessage(reason).description,
+				}),
 			)(model),
 		UpdatedOrganization: ({ orgSlug, organization }) => updatedOrganization(orgSlug, organization)(model),
 		// Only a slug still loading counts: data already on screen stays when its sync hiccups.

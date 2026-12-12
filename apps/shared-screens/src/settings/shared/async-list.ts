@@ -5,14 +5,7 @@
  */
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Option } from "effect"
-import { type CommonReason, commonCopy } from "../../modals/feedback"
-
-/** A failure worth trying again: the network or the server, not the session or a bug. */
-export const isRetryableReason = (reason: CommonReason): boolean =>
-	reason === "Offline" || reason === "Timeout" || reason === "Unavailable"
-
-const reasonOf = <E>(cause: Cause.Cause<E>, toReason: (error: E) => CommonReason): CommonReason =>
-	Option.match(Cause.findErrorOption(cause), { onNone: () => "Unexpected", onSome: toReason })
+import { type CommonReason, isRetryableReason, toFailureMessage } from "../../lib/failure-message"
 
 /** A `Query`'s result as the list reads it (`AsyncResult`, structurally). */
 export type ListResult<A, E> =
@@ -24,21 +17,19 @@ export type ListResult<A, E> =
 			readonly previousSuccess: Option.Option<{ readonly value: A }>
 	  }
 
-export interface AsyncListOptions<A, E, Msg> {
+export interface AsyncListOptions<A, Msg> {
 	/** `Loading invitations...` */
 	readonly loadingLabel: string
 	/** `Couldn't load invitations` */
 	readonly failedTitle: string
 	readonly onRetry: Msg
-	/** The common reason of a failure (the identity when the query fails with one). */
-	readonly reasonOf: (error: E) => CommonReason
 	readonly loaded: (data: A) => Hazel.NoTextInput<Msg>
 }
 
-export const asyncListBody = <A, E, Msg>(
+export const asyncListBody = <A, Msg>(
 	h: Hazel.H<Msg>,
-	result: ListResult<A, E>,
-	options: AsyncListOptions<A, E, Msg>,
+	result: ListResult<A, CommonReason>,
+	options: AsyncListOptions<A, Msg>,
 ): Hazel.NoTextInput<Msg> => {
 	const retry = (reason: CommonReason) =>
 		isRetryableReason(reason)
@@ -49,8 +40,9 @@ export const asyncListBody = <A, E, Msg>(
 	if (result._tag === "Initial")
 		return h.progress.key("async-list:loading").style("spinner").label(options.loadingLabel)
 	if (result._tag === "Success") return options.loaded(result.value)
-	const reason = reasonOf(result.cause, options.reasonOf)
-	const copy = commonCopy(reason)
+	// A defect reads as `Unexpected`.
+	const reason = Option.getOrElse(Cause.findErrorOption(result.cause), (): CommonReason => "Unexpected")
+	const copy = toFailureMessage(reason)
 	return Option.match(result.previousSuccess, {
 		onNone: () =>
 			h.emptyState

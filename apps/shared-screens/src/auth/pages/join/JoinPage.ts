@@ -8,9 +8,9 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Layer, Match, Option, Schema } from "effect"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { isSessionLoading, Session } from "../../../app/session"
-import { errorToast, reasonOf } from "../../../modals/feedback"
+import { errorToast } from "../../../modals/feedback"
 import { authWaiting, brandPanel, HOME_HREF, textLink } from "../../components/AuthFrame"
-import { CommonReason, failureMessage } from "../../domain/AuthFailure"
+import { CommonReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 
 export const PublicOrganization = Schema.Struct({
 	name: Schema.String,
@@ -198,7 +198,7 @@ const notFound = (h: H) =>
 	)
 
 const failed = (h: H, reason: CommonReason) => {
-	const message = failureMessage(reason, {})
+	const message = toFailureMessage(reason, {})
 	return problem(
 		h,
 		"Couldn't load this workspace",
@@ -288,7 +288,7 @@ export const JoinPageNoDeps = JoinDef.make({
 				// The link stopped working since the page loaded: not found, not a button that keeps failing.
 				Match.whenOr("NotFound", "PublicInvitesDisabled", () => $.set({ ...settled, isGone: true })),
 				Match.orElse((common) =>
-					$.set(settled).run(ShowToast.make({ toast: errorToast(failureMessage(common, {})) })),
+					$.set(settled).run(ShowToast.make({ toast: errorToast(toFailureMessage(common, {})) })),
 				),
 			)
 		},

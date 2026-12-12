@@ -1,7 +1,7 @@
 import { Command, UiSchema } from "@effect/ui"
 import { NotificationId, OrganizationId } from "@hazel/schema"
 import { Clock, Effect, Schema } from "effect"
-import { CommonReason } from "~/lib/error-messages"
+import { CommonReason } from "@hazel/shared-screens/lib/failure-message"
 import { catchCommon } from "../data/actions"
 import { HazelRpc } from "../rpc"
 

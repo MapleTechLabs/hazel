@@ -6,7 +6,8 @@ import { HazelRpc } from "@hazel/client-data"
 import { BotId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
-import { causeCopy, errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const DeleteBotProps = Schema.Struct({ botId: BotId, botName: Schema.String })
@@ -49,7 +50,7 @@ export class DeleteBot extends Command.Service<DeleteBot>()("hazel/modals/Delete
 						}).pipe(
 							Effect.as(DeleteBotMessage.SucceededDeleteBot()),
 							Effect.catchCause((cause) =>
-								toast(errorToast(causeCopy(cause, notFound))).pipe(
+								toast(errorToast(toFailureMessage(cause, notFound))).pipe(
 									Effect.as(DeleteBotMessage.FailedDeleteBot()),
 								),
 							),

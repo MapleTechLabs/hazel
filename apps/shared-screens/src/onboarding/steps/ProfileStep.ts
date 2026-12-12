@@ -10,7 +10,8 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { Session } from "../../app/session"
-import { catchCommon, CommonReason, copyOf, errorToast } from "../../modals/feedback"
+import { catchCommon, errorToast } from "../../modals/feedback"
+import { CommonReason, toFailureMessage } from "../../lib/failure-message"
 import { StepFrame } from "../components/StepLayout"
 import { OnboardingStepEvents, type StepInput } from "./OnboardingStep"
 
@@ -65,7 +66,7 @@ export class UpdateProfile extends Command.Service<UpdateProfile>()("hazel/onboa
 
 const failureToast = (reason: UpdateProfileFailure) =>
 	errorToast(
-		copyOf(reason, {
+		toFailureMessage(reason, {
 			UserNotFound: {
 				title: "User not found",
 				description: "Your account could not be found. Please try signing in again.",

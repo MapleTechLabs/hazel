@@ -9,7 +9,7 @@ import { ChannelId, NotificationId, OrganizationId, UserId } from "@hazel/schema
 import { Duration, Effect, Layer, Schedule, Schema } from "effect"
 import { warmSyncObjects } from "~/db/warm"
 import { accessToken } from "~/lib/access-token"
-import { isRetryableError } from "~/lib/error-messages"
+import { isRetryableError } from "@hazel/shared-screens/lib/failure-message"
 import { Overrides } from "~/lib/keybindings/keymap"
 import { readSession, signOut } from "../app/auth"
 import { deliverNotifications } from "../app/notification-sinks"

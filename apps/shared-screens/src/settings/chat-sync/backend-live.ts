@@ -14,7 +14,7 @@ import { Cause, Effect, Layer, Option, Predicate, Schema } from "effect"
 import { AppRequest, AppRequests } from "../../app/requests"
 import { ChatMigrationBackend, type ListFailure, type OAuthReturn } from "../../chat/migration/backend"
 import type { Problem } from "../../chat/migration/model"
-import { type CommonReason, commonCopy, reasonOf } from "../../modals/feedback"
+import { type CommonReason, reasonOf, toFailureMessage } from "../../lib/failure-message"
 import { ChatSyncBackend } from "./backend"
 import {
 	type ChannelLink,
@@ -327,7 +327,7 @@ export const chatSyncBackendLayer = Layer.effect(
 )
 
 const commonProblem = (reason: CommonReason): Problem => {
-	const copy = commonCopy(reason)
+	const copy = toFailureMessage(reason)
 	return { title: copy.title, description: copy.description ?? "", canRetry: canRetry(reason) }
 }
 

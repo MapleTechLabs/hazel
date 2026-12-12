@@ -1,6 +1,6 @@
 import { Effect, Match, Schema } from "effect"
 import { type UploadErrorType, uploadToStorage } from "~/lib/upload-to-storage"
-import type { CommonError } from "~/lib/error-messages"
+import type { CommonError } from "@hazel/shared-screens/lib/failure-message"
 import {
 	kindOf,
 	UploadProblem,

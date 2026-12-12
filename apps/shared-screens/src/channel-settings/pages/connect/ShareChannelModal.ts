@@ -9,16 +9,8 @@ import { ChannelId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Cause, Duration, Effect, Layer, Option, Schema } from "effect"
 import { AppRequests } from "../../../app/requests"
-import { isRetryable } from "../../ui"
-import {
-	CommonReason,
-	commonCopy,
-	copyOf,
-	errorToast,
-	reasonOf,
-	successToast,
-	toast,
-} from "../../../modals/feedback"
+import { errorToast, successToast, toast } from "../../../modals/feedback"
+import { CommonReason, isRetryableReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 
 export const Workspace = Schema.Struct({
 	id: OrganizationId,
@@ -164,7 +156,10 @@ export class CreateInvite extends Command.Service<CreateInvite>()("hazel/connect
 					Effect.catchCause((cause) =>
 						toast(
 							errorToast(
-								copyOf(reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))), {}),
+								toFailureMessage(
+									reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
+									{},
+								),
 							),
 						).pipe(Effect.as(ShareChannelMessage.FailedSend())),
 					),
@@ -192,8 +187,8 @@ const resultsOf = (h: H, model: ShareChannelModel) => {
 	if (search._tag === "Idle" || search._tag === "Loading")
 		return h.progress.style("spinner").label("Searching workspaces")
 	if (search._tag === "Failed") {
-		const copy = commonCopy(search.reason)
-		const retryable = isRetryable(search.reason)
+		const copy = toFailureMessage(search.reason)
+		const retryable = isRetryableReason(search.reason)
 		return h.stack
 			.align("center")
 			.density("compact")

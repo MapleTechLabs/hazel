@@ -18,7 +18,8 @@ import {
 	knownScopes,
 	scopesOf,
 } from "./bot-form"
-import { causeCopy, errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 /** Today's `EditBot` request: the settings pages' bot, its avatar already resolved. */
@@ -87,7 +88,7 @@ export class UpdateBot extends Command.Service<UpdateBot>()("hazel/modals/Update
 						}).pipe(
 							Effect.as(EditBotMessage.SucceededUpdateBot()),
 							Effect.catchCause((cause) =>
-								toast(errorToast(causeCopy(cause, notFound))).pipe(
+								toast(errorToast(toFailureMessage(cause, notFound))).pipe(
 									Effect.as(EditBotMessage.FailedUpdateBot()),
 								),
 							),
@@ -122,7 +123,7 @@ export class ChangeBotAvatar extends Command.Service<ChangeBotAvatar>()("hazel/m
 							),
 						),
 						Effect.catchCause((cause) =>
-							toast(errorToast(causeCopy(cause, notFound))).pipe(
+							toast(errorToast(toFailureMessage(cause, notFound))).pipe(
 								Effect.as(EditBotMessage.EndedUploadAvatar()),
 							),
 						),

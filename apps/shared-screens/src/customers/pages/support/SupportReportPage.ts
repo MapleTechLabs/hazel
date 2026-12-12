@@ -9,7 +9,7 @@ import { type Content, Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Match, Option, Schema } from "effect"
 import { Navigate } from "../../../app/requests"
 import { Session } from "../../../app/session"
-import { type CommonReason, commonCopy } from "../../../modals/feedback"
+import { type CommonReason, toFailureMessage } from "../../../lib/failure-message"
 import { formatCount, formatDay, formatDayLong } from "../../data/format"
 import { rangePicker } from "../../ui/filter-bar"
 import { companyLogo } from "../../ui/identity"
@@ -334,7 +334,9 @@ const tableCard = (
 // STATES
 
 const failure = (h: H, cause: Cause.Cause<CommonReason>) => {
-	const copy = commonCopy(Option.getOrElse(Cause.findErrorOption(cause), (): CommonReason => "Unexpected"))
+	const copy = toFailureMessage(
+		Option.getOrElse(Cause.findErrorOption(cause), (): CommonReason => "Unexpected"),
+	)
 	return h.frame.key("failure").children(
 		h.emptyState
 			.title("Couldn't load the Support report")

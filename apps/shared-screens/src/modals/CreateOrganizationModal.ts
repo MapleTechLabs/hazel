@@ -8,7 +8,8 @@ import { OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { SwitchOrganization } from "../shell/Chrome"
-import { causeCopy, errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const CreateOrganizationProps = Schema.Struct({})
@@ -86,7 +87,7 @@ export class CreateOrganization extends Command.Service<CreateOrganization>()(
 							})
 						}).pipe(
 							Effect.catchCause((cause) =>
-								toast(errorToast(causeCopy(cause, ownCopy))).pipe(
+								toast(errorToast(toFailureMessage(cause, ownCopy))).pipe(
 									Effect.as(CreateOrganizationMessage.FailedCreateOrganization()),
 								),
 							),

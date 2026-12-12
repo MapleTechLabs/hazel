@@ -18,14 +18,8 @@ import { Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { withData } from "../../../app/live"
 import { Session } from "../../../app/session"
-import {
-	CommonReason,
-	channelHref,
-	copyOf,
-	errorToast,
-	reasonOf,
-	successToast,
-} from "../../../modals/feedback"
+import { channelHref, errorToast, successToast } from "../../../modals/feedback"
+import { CommonReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { modalServices } from "../../../modals/services"
 import { ChannelOption, makeChannelData } from "../../data/channels"
 import { formatRelative } from "../../data/format"
@@ -627,7 +621,7 @@ export const InboxPageNoDeps = InboxDef.make({
 			$.run(
 				ShowToast.make({
 					toast: errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							NotFound: {
 								title: `Couldn't ${ACTION_VERB[action]} the issue`,
 								description: "It was removed in the meantime.",

@@ -10,7 +10,8 @@ import { eq } from "@tanstack/db"
 import { Cause, Clock, Effect, Layer, Option, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
 import { Session } from "../app/session"
-import { copyOf, errorToast, ModalEvents, reasonOf, successToast, toast } from "./feedback"
+import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const Expiration = Schema.Literals(["never", "30min", "1hr", "4hr", "today", "week", "custom"])
@@ -152,9 +153,9 @@ const expirationLabel = (model: SetStatusModel, option: (typeof EXPIRATIONS)[num
 }
 
 const failed = (cause: Cause.Cause<unknown>) =>
-	toast(errorToast(copyOf(reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))), {}))).pipe(
-		Effect.as(SetStatusMessage.FailedSaveStatus()),
-	)
+	toast(
+		errorToast(toFailureMessage(reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))), {})),
+	).pipe(Effect.as(SetStatusMessage.FailedSaveStatus()))
 
 /** `userPresenceStatus.update`; the expiry is read off the clock when it runs. */
 export class SaveStatus extends Command.Service<SaveStatus>()("hazel/modals/SaveStatus", {

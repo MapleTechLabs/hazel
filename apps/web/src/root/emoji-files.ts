@@ -10,7 +10,7 @@ import {
 } from "@hazel/shared-screens/settings/pages/custom-emojis/emoji-files"
 import { takeDropped } from "@hazel/ui/web/primitives/controls/dropped"
 import { Effect, Layer } from "effect"
-import { reasonOfUnknown } from "~/lib/error-messages"
+import { reasonOf } from "@hazel/shared-screens/lib/failure-message"
 import { uploadFile, validateUploadFile } from "../data/upload"
 import { HazelApiClient, HazelApiClientLive } from "../rpc"
 
@@ -57,10 +57,7 @@ export const emojiFilesLayer = Layer.effect(
 					Effect.mapError(
 						(error) =>
 							new EmojiFileError({
-								reason:
-									error._tag === "UploadFailedError"
-										? error.problem
-										: reasonOfUnknown(error),
+								reason: error._tag === "UploadFailedError" ? error.problem : reasonOf(error),
 							}),
 					),
 				)

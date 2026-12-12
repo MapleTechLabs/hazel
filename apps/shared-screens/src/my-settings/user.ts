@@ -7,13 +7,15 @@ import type { UserId } from "@hazel/schema"
 import { eq } from "@tanstack/db"
 import { Effect, Predicate, Schema } from "effect"
 import { liveQuery } from "../app/live"
-import { CommonReason, copyOf, type ErrorCopy, reasonOf } from "../modals/feedback"
+import { CommonReason, type FailureMessage, reasonOf, toFailureMessage } from "../lib/failure-message"
 
 export const UpdateUserFailure = Schema.Union([Schema.Literal("UserNotFound"), CommonReason])
 export type UpdateUserFailure = typeof UpdateUserFailure.Type
 
-export const updateUserCopy = (reason: UpdateUserFailure): ErrorCopy =>
-	copyOf(reason, { UserNotFound: { title: "Account not found", description: "Please sign in again." } })
+export const updateUserCopy = (reason: UpdateUserFailure): FailureMessage =>
+	toFailureMessage(reason, {
+		UserNotFound: { title: "Account not found", description: "Please sign in again." },
+	})
 
 /** `user.update` (fields left out are not sent), its failure as an `UpdateUserFailure`. */
 export const updateUser = (payload: {

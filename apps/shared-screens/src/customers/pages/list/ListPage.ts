@@ -20,14 +20,8 @@ import { Context, Duration, Effect, Layer, Match, Schema, Stream } from "effect"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { withData } from "../../../app/live"
 import { Session } from "../../../app/session"
-import {
-	CommonReason,
-	commonCopy,
-	copyOf,
-	errorToast,
-	reasonOf,
-	successToast,
-} from "../../../modals/feedback"
+import { errorToast, successToast } from "../../../modals/feedback"
+import { CommonReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { modalServices } from "../../../modals/services"
 import { BULK_BATCH, makeCustomerActions } from "../../data/actions"
 import { formatCount, formatMoney, formatRelative } from "../../data/format"
@@ -842,7 +836,7 @@ export const ListPageNoDeps = ListDef.make({
 			return withLayout($, $.model, { ...layoutOf($.model.layout), order: moveKey(keys, id, toIndex) })
 		},
 		CompletedSaveLayout: ($) => $.model,
-		FailedSaveLayout: ($, { reason }) => $.run(toast(commonCopy(reason))),
+		FailedSaveLayout: ($, { reason }) => $.run(toast(toFailureMessage(reason))),
 
 		Controls: ($, { event }) =>
 			ListControlsEvents.match(event, {
@@ -904,7 +898,7 @@ export const ListPageNoDeps = ListDef.make({
 		FailedViewAction: ($, { action, reason }) =>
 			$.run(
 				toast(
-					copyOf(reason, {
+					toFailureMessage(reason, {
 						NotFound: {
 							title: `Couldn't ${VIEW_VERB[action]} the view`,
 							description: "It was deleted.",
@@ -956,8 +950,8 @@ export const ListPageNoDeps = ListDef.make({
 				toast({
 					title: action === "owner" ? "Couldn't assign the owner" : "Couldn't add the tag",
 					description: isBatched
-						? `${commonCopy(reason).title}. ${PARTLY_SAVED}`
-						: commonCopy(reason).title,
+						? `${toFailureMessage(reason).title}. ${PARTLY_SAVED}`
+						: toFailureMessage(reason).title,
 				}),
 			),
 		PressedExport: ($, { scope }) => exportCsv($, scope),

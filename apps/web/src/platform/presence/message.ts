@@ -1,7 +1,7 @@
 import { UiSchema } from "@effect/ui"
 import { ChannelId, UserId } from "@hazel/schema"
 import { Schema } from "effect"
-import { CommonReason } from "~/lib/error-messages"
+import { CommonReason } from "@hazel/shared-screens/lib/failure-message"
 import { Sent } from "./model"
 
 export const Message = UiSchema.TaggedEnum({

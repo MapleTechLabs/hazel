@@ -9,7 +9,8 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Schema } from "effect"
 import { ShowToast } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
-import { CommonReason, copyOf, errorToast, reasonOf, successToast } from "../../../../modals/feedback"
+import { errorToast, successToast } from "../../../../modals/feedback"
+import { CommonReason, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
 import { marketplaceBotCard, pageHeader } from "../../../integrations/cards"
 import { installedBotIdsStream, PublicBot, publicBotsStream } from "../../../integrations/data"
 
@@ -113,7 +114,7 @@ export const MarketplacePageNoDeps = MarketplaceDef.make({
 			$.set(doneInstalling($.model, botId)).run(
 				ShowToast.make({
 					toast: errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							NotFound: {
 								title: "Application not found",
 								description: "This application may no longer be available.",

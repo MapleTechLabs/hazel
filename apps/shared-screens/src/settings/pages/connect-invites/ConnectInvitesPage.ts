@@ -16,14 +16,8 @@ import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import { relativeTimeText } from "../../../lib/relative-time"
 import { fetchSuggestions, reasonSummary } from "../../../customers/data/suggestions"
-import {
-	CommonReason,
-	commonCopy,
-	copyOf,
-	errorToast,
-	reasonOf,
-	successToast,
-} from "../../../modals/feedback"
+import { errorToast, successToast } from "../../../modals/feedback"
+import { CommonReason, isRetryableReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { cardHeader, settingsCard, settingsColumn } from "../settings-card"
 import { epochMsOf } from "../../../lib/instant"
 
@@ -309,10 +303,6 @@ const without = (ids: ReadonlyArray<ConnectInviteId>, id: ConnectInviteId) =>
 const isBusy = (model: ConnectInvitesModel, id: ConnectInviteId) =>
 	model.acceptingIds.includes(id) || model.decliningIds.includes(id)
 
-/** The retry is offered only for a failure a retry can fix. */
-const isRetryable = (reason: CommonReason) =>
-	reason === "Offline" || reason === "Timeout" || reason === "Unavailable"
-
 const BADGE_TONES = {
 	warning: "warning",
 	success: "success",
@@ -320,7 +310,7 @@ const BADGE_TONES = {
 } satisfies Record<ReturnType<typeof getConnectInviteStatusBadge>["intent"], BadgeTone>
 
 const acceptCopy = (reason: AcceptFailure) =>
-	copyOf(reason, {
+	toFailureMessage(reason, {
 		NotFound: { title: "Invite not found", description: "This invite may have been revoked or expired." },
 		InvalidState: {
 			title: "Cannot accept",
@@ -341,7 +331,7 @@ const acceptCopy = (reason: AcceptFailure) =>
 	})
 
 const declineCopy = (reason: DeclineFailure) =>
-	copyOf(reason, {
+	toFailureMessage(reason, {
 		NotFound: {
 			title: "Invite not found",
 			description: "This invite may have already been revoked or expired.",
@@ -422,7 +412,7 @@ const inviteRow = (h: H, model: ConnectInvitesModel, invite: Invite) => {
 }
 
 const retryButton = (h: H, reason: CommonReason) =>
-	isRetryable(reason)
+	isRetryableReason(reason)
 		? h.button
 				.label("Try again")
 				.variant("secondary")
@@ -463,7 +453,7 @@ const body = (h: H, model: ConnectInvitesModel) =>
 				.key("failed")
 				.icon("warning")
 				.title("Couldn't load connect invitations")
-				.description(commonCopy(reason).description ?? commonCopy(reason).title)
+				.description(toFailureMessage(reason).description ?? toFailureMessage(reason).title)
 				.action(retryButton(h, reason)),
 		),
 		Match.tag("Loaded", ({ invites, refreshFailed }) =>
@@ -479,7 +469,9 @@ const body = (h: H, model: ConnectInvitesModel) =>
 								.children(
 									h.banner
 										.tone("danger")
-										.description(`Couldn't refresh: ${commonCopy(refreshFailed).title}`)
+										.description(
+											`Couldn't refresh: ${toFailureMessage(refreshFailed).title}`,
+										)
 										.actions(retryButton(h, refreshFailed)),
 								),
 					loadedBody(h, model, invites),

@@ -10,7 +10,8 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Layer, Option, Predicate, Schema } from "effect"
 import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
-import { causeCopy, errorToast } from "../../../modals/feedback"
+import { errorToast } from "../../../modals/feedback"
+import { toFailureMessage } from "../../../lib/failure-message"
 import { makeCustomerActions } from "../../data/actions"
 import { formatDate, formatRelative } from "../../data/format"
 import { makeCustomerQueries, SignalRow } from "../../data/queries"
@@ -81,7 +82,7 @@ const settled =
 			Effect.tapCause((cause) => Effect.logWarning(`note ${action} failed`, cause)),
 			// BOUNDARY: every failure reads as "It was deleted." or the shared copy.
 			Effect.catchCause((cause) => {
-				const copy = causeCopy(cause, {
+				const copy = toFailureMessage(cause, {
 					CustomersNotFoundError: {
 						title: `Couldn't ${VERB[action]} the note`,
 						description: "It was deleted.",
