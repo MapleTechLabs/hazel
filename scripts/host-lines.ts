@@ -102,8 +102,9 @@ const resolveImport = (specifier: string, from: string): string | undefined => {
  */
 const importsOf = (source: string, file: string): Set<string> => {
 	const asValues = source
-		// Comments first, so `import /* note */ type { B }` reads as `import type { B }`.
-		.replace(/\/\*[\s\S]*?\*\//g, " ")
+		// A comment between `import`/`export` and `type` (`import /* note */ type { B }`) goes; no other
+		// comment is touched, so a `/*` inside a string stays as it is.
+		.replace(/\b(import|export)((?:\s*\/\*[\s\S]*?\*\/)+)\s*type\b/g, "$1 type")
 		// `import type from "./a"` names a default binding `type`: it stays.
 		.replace(/\bimport\s+type\s+(?!from\b)/g, "import ")
 		.replace(/\bexport\s+type\s*([{*])/g, "export $1")
