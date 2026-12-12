@@ -15,7 +15,9 @@ final class VideoTracks {
 
     /// The pictures showing now; any other goes.
     func keep(_ now: [String: VideoTrack]) {
-        guard Set(now.keys) != Set(tracks.keys) else { return }
+        // A track replaced under an id it holds is news too: a reconnect re-subscribes it.
+        let changed = now.count != tracks.count || now.contains { tracks[$0.key] !== $0.value }
+        guard changed else { return }
         tracks = now
     }
 
