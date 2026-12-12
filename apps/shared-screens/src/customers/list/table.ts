@@ -4,7 +4,7 @@
  */
 import * as Customers from "@hazel/domain/customers"
 import type { Content, Hazel, TextTone } from "@hazel/ui/vocabulary/index"
-import { Schema } from "effect"
+import { Match, Schema } from "effect"
 import { countryFlag, countryName, fundingStageLabel } from "../data/company"
 import { deltaTone, formatCount, formatDeltaPct, formatMoney, formatRelative } from "../data/format"
 import { accountLabelOf, nestedIdsOf } from "../data/groups"
@@ -174,10 +174,9 @@ const cellOf = <Msg>(
 	props: ListTableData,
 	context: Readonly<{ membersById: ReadonlyMap<string, MemberRow>; nestedIds: ReadonlySet<string> }>,
 ) => {
-	switch (column) {
-		case "name":
-			return nameCell(h, account, context.nestedIds.has(account.id))
-		case "owner": {
+	return Match.value(column).pipe(
+		Match.when("name", () => nameCell(h, account, context.nestedIds.has(account.id))),
+		Match.when("owner", () => {
 			const owner =
 				account.ownerUserId === null ? null : (context.membersById.get(account.ownerUserId) ?? null)
 			return h.stack
@@ -190,21 +189,20 @@ const cellOf = <Msg>(
 						.tone(owner === null ? "muted" : "default")
 						.children(owner === null ? "Unassigned" : shortName(owner.name)),
 				)
-		}
-		case "stage":
-			// A horizontal stack keeps the badge at its own width (a cell stretches its child).
-			return h.stack.axis("horizontal").children(stageBadge(h, account.lifecycleStage))
-		case "plan":
-			return plain(h, account.planName)
-		case "mrr":
-			return account.mrrMinor === 0 && account.lifecycleStage === "lead"
+		}),
+		// A horizontal stack keeps the badge at its own width (a cell stretches its child).
+		Match.when("stage", () => h.stack.axis("horizontal").children(stageBadge(h, account.lifecycleStage))),
+		Match.when("plan", () => plain(h, account.planName)),
+		Match.when("mrr", () =>
+			account.mrrMinor === 0 && account.lifecycleStage === "lead"
 				? none(h)
 				: cellText(h)
 						.numeric()
 						.strong(account.mrrMinor !== 0)
 						.tone(account.mrrMinor === 0 ? "muted" : "default")
-						.children(formatMoney(account.mrrMinor, account.currency))
-		case "active_users_30d": {
+						.children(formatMoney(account.mrrMinor, account.currency)),
+		),
+		Match.when("active_users_30d", () => {
 			const values = props.sparklines[account.id]
 			// HAZEL-GAP(sparkline-marks): today's cell line is 48px wide (`w-12`); `small` is the bare line at its own width.
 			return h.stack
@@ -221,8 +219,8 @@ const cellOf = <Msg>(
 								.series([{ key: "active", label: "Active users", tone: "neutral", values }]),
 					cellText(h).numeric().children(formatCount(account.activeUsers30d)),
 				)
-		}
-		case "usage_trend": {
+		}),
+		Match.when("usage_trend", () => {
 			const trend = account.activeUsersTrendPct
 			if (trend === null) return none(h)
 			const rounded = Math.round(trend)
@@ -230,71 +228,74 @@ const cellOf = <Msg>(
 				.numeric()
 				.tone(TREND_TONE[Math.abs(rounded) < 5 ? "neutral" : deltaTone(rounded)])
 				.children(formatDeltaPct(rounded))
-		}
-		case "last_active":
-			return muted(
+		}),
+		Match.when("last_active", () =>
+			muted(
 				h,
 				account.lastActiveAtMs === null
 					? "Never"
 					: formatRelative(new Date(account.lastActiveAtMs), new Date(props.nowMs)),
-			)
-		case "open_signals":
-			return signalCounts(h, {
+			),
+		),
+		Match.when("open_signals", () =>
+			signalCounts(h, {
 				high: account.openRiskHigh,
 				medium: account.openRiskMedium,
 				low: account.openRiskLow,
 				opportunities: account.openOpportunities,
-			})
-		case "customer_since":
-			return muted(h, monthYear.format(account.firstSeenAtMs))
-		case "tags":
-			return account.tags.length === 0
+			}),
+		),
+		Match.when("customer_since", () => muted(h, monthYear.format(account.firstSeenAtMs))),
+		Match.when("tags", () =>
+			account.tags.length === 0
 				? none(h)
 				: h.stack
 						.axis("horizontal")
 						.density("tight")
 						.wrap()
-						.children(...account.tags.map((tag) => h.badge.style("quiet").label(tag)))
-		case "industry":
-			return plain(h, industryOf(account))
-		case "company_size": {
+						.children(...account.tags.map((tag) => h.badge.style("quiet").label(tag))),
+		),
+		Match.when("industry", () => plain(h, industryOf(account))),
+		Match.when("company_size", () => {
 			const range = employeeRangeOf(account)
 			return range === null ? none(h) : cellText(h).children(Customers.EMPLOYEE_RANGE_LABEL[range])
-		}
-		case "headquarters":
-			return headquartersCell(h, account)
-		case "funding": {
+		}),
+		Match.when("headquarters", () => headquartersCell(h, account)),
+		Match.when("funding", () => {
 			const stage = fundingOf(account)
 			return plain(h, stage === null ? null : fundingStageLabel(stage))
-		}
-	}
+		}),
+		Match.exhaustive,
+	)
 }
 
 /** Totals over every kept row (not only the drawn ones); none under an empty table. */
 const footerCell = <Msg>(h: H<Msg>, column: Customers.ListColumn, props: ListTableData) => {
 	const { accounts } = props
-	switch (column) {
-		case "name":
-			// HAZEL-GAP(p4-inline-text): today the count is bold inside "12 customers"; the footer row is strong throughout.
-			return cellText(h)
+	return Match.value(column).pipe(
+		// HAZEL-GAP(p4-inline-text): today the count is bold inside "12 customers"; the footer row is strong throughout.
+		Match.when("name", () =>
+			cellText(h)
 				.numeric()
-				.children(`${formatCount(accounts.length)} customers`)
-		case "mrr":
-			return cellText(h)
+				.children(`${formatCount(accounts.length)} customers`),
+		),
+		Match.when("mrr", () =>
+			cellText(h)
 				.numeric()
 				.children(
 					formatMoney(
 						accounts.reduce((sum, account) => sum + account.mrrMinor, 0),
 						props.currency,
 					),
-				)
-		case "active_users_30d":
-			return cellText(h)
+				),
+		),
+		Match.when("active_users_30d", () =>
+			cellText(h)
 				.numeric()
-				.children(formatCount(accounts.reduce((sum, account) => sum + account.activeUsers30d, 0)))
-		default:
-			return null
-	}
+				.children(formatCount(accounts.reduce((sum, account) => sum + account.activeUsers30d, 0))),
+		),
+		Match.orElse(() => null),
+	)
 }
 
 /** The table, its footer, and "Showing 200 of 950 · Show 200 more" past the row limit. */

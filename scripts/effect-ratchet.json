@@ -52,10 +52,10 @@
 		"asNever": 10,
 		"asUnknownAs": 1,
 		"bigFile": 25,
-		"catchCause": 81,
+		"catchCause": 78,
 		"moduleLet": 1,
-		"stringId": 60,
-		"switch": 19,
+		"stringId": 56,
+		"switch": 11,
 		"tryCatch": 25
 	},
 	"apps/web": {
@@ -67,7 +67,7 @@
 		"moduleLet": 4,
 		"newPromise": 5,
 		"orDie": 2,
-		"stringId": 19,
+		"stringId": 18,
 		"tryCatch": 8,
 		"webStorage": 5
 	},

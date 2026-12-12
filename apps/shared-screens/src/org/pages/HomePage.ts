@@ -62,9 +62,7 @@ export class FindMemberDm extends Command.Service<FindMemberDm>()("hazel/home/Fi
 				Effect.sync(() =>
 					HomeMessage.FoundDm({
 						userId,
-						channelId: existingDm(data, organizationId as OrganizationId, currentUserId, [
-							userId,
-						]),
+						channelId: existingDm(data, organizationId, currentUserId, [userId]),
 					}),
 				)
 		}),
