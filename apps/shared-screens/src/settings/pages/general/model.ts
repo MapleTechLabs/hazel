@@ -4,7 +4,7 @@ import { OrganizationExportId } from "@hazel/schema"
 import { TextField } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { Session } from "../../../app/session"
-import { CommonReason } from "../../../modals/feedback"
+import { CommonReason } from "../../../lib/failure-message"
 import { PickedImage, UploadFailure } from "../../shared/upload"
 
 /** Which link a Copy button copies (the toast names it). */

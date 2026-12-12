@@ -4,7 +4,7 @@ import * as Customers from "@hazel/domain/customers"
 import { CustomerSignalRuleId, OrganizationId } from "@hazel/schema"
 import { TextField } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
-import { CommonReason } from "../../../modals/feedback"
+import { CommonReason } from "../../../lib/failure-message"
 import { AccountRow, SettingsSummary, SignalRow } from "../../data/queries"
 import { MetricRow, RuleForm, RuleRow, ScopeCondition } from "./model"
 

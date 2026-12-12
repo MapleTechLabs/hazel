@@ -8,7 +8,7 @@ import { ChannelId, SyncChannelLinkId, SyncConnectionId } from "@hazel/schema"
 import type { IconName, TextTone } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { ChatSyncProvider, ExternalChannel, Workspace } from "../../chat/migration/model"
-import { CommonReason, type ErrorCopy, copyOf } from "../../modals/feedback"
+import { CommonReason, type FailureMessage, toFailureMessage } from "../../lib/failure-message"
 
 export { ChatSyncProvider, CommonReason, ExternalChannel, Workspace }
 
@@ -166,9 +166,9 @@ export const resourceFailureCopy = (
 	provider: ChatSyncProvider,
 	reason: ResourceFailure,
 	resource: string,
-): ErrorCopy => {
+): FailureMessage => {
 	const { name, copy } = PROVIDERS[provider]
-	return copyOf(reason, {
+	return toFailureMessage(reason, {
 		NotConnected: { title: `Connect ${name} first`, description: copy.notConnected(resource) },
 		ProviderError: { title: `Could not load ${name} ${resource}`, description: copy.providerError },
 	})
@@ -212,8 +212,8 @@ export const supportAddressOf = (address: string): string | null => {
 	return trimmed.length === 0 ? null : trimmed
 }
 
-export const emailFailureCopy = (reason: EmailInboxFailure): ErrorCopy =>
-	copyOf(reason, {
+export const emailFailureCopy = (reason: EmailInboxFailure): FailureMessage =>
+	toFailureMessage(reason, {
 		ChannelNotFound: {
 			title: "Channel not found",
 			description: "Pick a public or private channel of this workspace.",
@@ -266,24 +266,24 @@ export const CreateLinkFailure = Schema.Union([
 ])
 export type CreateLinkFailure = typeof CreateLinkFailure.Type
 
-export const listLinksFailureCopy = (reason: ListLinksFailure): ErrorCopy =>
-	copyOf(reason, {
+export const listLinksFailureCopy = (reason: ListLinksFailure): FailureMessage =>
+	toFailureMessage(reason, {
 		ConnectionNotFound: {
 			title: "Connection not found",
 			description: "This sync connection may have been deleted.",
 		},
 	})
 
-export const linkFailureCopy = (reason: LinkFailure): ErrorCopy =>
-	copyOf(reason, {
+export const linkFailureCopy = (reason: LinkFailure): FailureMessage =>
+	toFailureMessage(reason, {
 		LinkNotFound: {
 			title: "Link not found",
 			description: "This channel link may have already been removed.",
 		},
 	})
 
-export const createLinkFailureCopy = (reason: CreateLinkFailure): ErrorCopy =>
-	copyOf(reason, {
+export const createLinkFailureCopy = (reason: CreateLinkFailure): FailureMessage =>
+	toFailureMessage(reason, {
 		ConnectionNotFound: {
 			title: "Connection not found",
 			description: "This sync connection may have been deleted.",

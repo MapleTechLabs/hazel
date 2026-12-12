@@ -10,7 +10,7 @@ import { Cause, Match, Option, Schema } from "effect"
 import { Leave, Navigate } from "../../../../app/requests"
 import { isSessionLoading, Session } from "../../../../app/session"
 import { authFrame, authWaiting, homeLink, messageText } from "../../../components/AuthFrame"
-import { CommonReason, failureMessage, type UserErrorMessage } from "../../../domain/AuthFailure"
+import { CommonReason, type FailureMessage, toFailureMessage } from "../../../../lib/failure-message"
 
 /** What the consent page shows about the client asking for access. */
 export const ClientSummary = Schema.Struct({
@@ -111,8 +111,8 @@ const SCOPE_ABILITIES = {
 	],
 } satisfies Readonly<Record<AgentScope, ReadonlyArray<string>>>
 
-const approveFailureMessage = (reason: ApproveFailure): UserErrorMessage =>
-	failureMessage(reason, {
+const approveFailureMessage = (reason: ApproveFailure): FailureMessage =>
+	toFailureMessage(reason, {
 		Invalid: { title: "This link is no longer valid", description: "Start again from your agent." },
 	})
 
@@ -248,7 +248,7 @@ const failed = (h: H, model: OAuthAuthorizeModel, reason: CommonReason) =>
 			)
 		: authFrame(
 				h,
-				{ title: "Couldn't load this request", subtitle: failureMessage(reason, {}).title },
+				{ title: "Couldn't load this request", subtitle: toFailureMessage(reason, {}).title },
 				h.button
 					.label("Try again")
 					.variant("outline")

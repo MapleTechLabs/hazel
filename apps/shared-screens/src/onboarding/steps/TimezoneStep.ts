@@ -10,7 +10,8 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { Session } from "../../app/session"
-import { catchCommon, CommonReason, copyOf, errorToast } from "../../modals/feedback"
+import { catchCommon, errorToast } from "../../modals/feedback"
+import { CommonReason, toFailureMessage } from "../../lib/failure-message"
 import { StepFrame } from "../components/StepLayout"
 import { CITIES, cityFor, filterCities, timeIn } from "../domain/timezone"
 import { TimezoneCities, TimezoneGlobe } from "../TimezoneGlobe"
@@ -79,7 +80,7 @@ export class UpdateTimezone extends Command.Service<UpdateTimezone>()("hazel/onb
 
 const failureToast = (reason: UpdateTimezoneFailure) =>
 	errorToast(
-		copyOf(reason, {
+		toFailureMessage(reason, {
 			UserNotFound: {
 				title: "User not found",
 				description: "Your account could not be found. Please try signing in again.",

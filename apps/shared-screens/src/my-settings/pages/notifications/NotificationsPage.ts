@@ -13,7 +13,8 @@ import { Effect, Layer, Schema, Stream } from "effect"
 import { SetSoundSettings, ShowToast, SoundSettings } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import { muteStatusOf } from "../../../lib/notification-settings"
-import { copyOf, errorToast, reasonOf } from "../../../modals/feedback"
+import { errorToast } from "../../../modals/feedback"
+import { reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { modalServices } from "../../../modals/services"
 import { FieldLabel, SettingsPage, SettingsRow } from "../../components"
 import { NotificationPreviews } from "../../platform"
@@ -397,7 +398,7 @@ export const NotificationsPageNoDeps = NotificationsDef.make({
 		// The server now holds the written snapshot, so it stands until the synced row echoes it.
 		SucceededUpdateUserSettings: ($) => settleWrite($, $.model.optimisticSettings ?? $.model.settings),
 		FailedUpdateUserSettings: ($, { reason }) => {
-			const copy = copyOf(reason, {
+			const copy = toFailureMessage(reason, {
 				UserNotFound: { title: "Account not found", description: "Please sign in again." },
 			})
 			return settleWrite($, $.model.settings).run(

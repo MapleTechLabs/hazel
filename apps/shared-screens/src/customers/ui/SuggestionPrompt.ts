@@ -9,7 +9,8 @@ import { ChannelId, OrganizationId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Layer, Option, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
-import { copyOf, errorToast, reasonOf, successToast } from "../../modals/feedback"
+import { errorToast, successToast } from "../../modals/feedback"
+import { reasonOf, toFailureMessage } from "../../lib/failure-message"
 import { fetchSuggestions, reasonSummary, SuggestionRow } from "../data/suggestions"
 
 export const SuggestionPromptProps = Schema.Struct({
@@ -78,7 +79,7 @@ const failedWith = (action: SuggestionAction) => (error: unknown) => {
 	return SuggestionPromptMessage.FailedAction({
 		action,
 		reason,
-		title: copyOf(reasonOf(error), {}).title,
+		title: toFailureMessage(reasonOf(error), {}).title,
 	})
 }
 

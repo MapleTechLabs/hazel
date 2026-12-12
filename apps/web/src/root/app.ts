@@ -12,7 +12,7 @@ import { twJoin } from "tailwind-merge"
 import * as AsyncData from "~/lib/async-data"
 import { currentServer } from "~/config/server"
 import { comboLabel } from "~/lib/keybindings/key-combo"
-import { commonMessage } from "~/lib/error-messages"
+import { toFailureMessage } from "@hazel/shared-screens/lib/failure-message"
 import { badgedTitle } from "../platform/badge"
 import { isPublicRoute } from "@hazel/shared-screens/app/gate"
 import { orgSlugOf, titleOf } from "../route"
@@ -445,7 +445,7 @@ const body = (h: H, model: AppModel) => {
 				errorScreen(
 					h,
 					"Can't reach Hazel",
-					commonMessage(reason).description,
+					toFailureMessage(reason).description,
 					AppMessage.PressedRetrySession(),
 				),
 			),
@@ -460,7 +460,7 @@ const body = (h: H, model: AppModel) => {
 						errorScreen(
 							h,
 							"Couldn't load your account",
-							commonMessage(reason).description,
+							toFailureMessage(reason).description,
 							AppMessage.PressedRetryCurrentUser(),
 						),
 					),

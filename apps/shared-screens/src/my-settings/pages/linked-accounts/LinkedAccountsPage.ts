@@ -14,14 +14,8 @@ import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { liveQuery } from "../../../app/live"
 import { Leave, Navigate, ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
-import {
-	CommonReason,
-	copyOf,
-	type ErrorCopy,
-	errorToast,
-	reasonOf,
-	successToast,
-} from "../../../modals/feedback"
+import { errorToast, successToast } from "../../../modals/feedback"
+import { CommonReason, type FailureMessage, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { SettingsPage } from "../../components"
 
 /** The chat platforms a user links their own account on. */
@@ -221,7 +215,7 @@ export const callbackNavigation = (callback: OAuthCallback, href: string) => {
 	})
 }
 
-const unsupported = (provider: LinkedProvider): ErrorCopy => {
+const unsupported = (provider: LinkedProvider): FailureMessage => {
 	const name = PROVIDER_NAMES[provider]
 	return { title: `${name} is not available`, description: `${name} linking is not supported right now.` }
 }
@@ -316,7 +310,7 @@ const accountCard = (h: H, model: LinkedAccountsModel, provider: LinkedProvider)
 type Dollar = Component.Update<LinkedAccountsModel, LinkedAccountsMessage, never, LinkedAccountsProps>
 
 const idle = ($: Dollar) => ({ ...$.model, link: Link.Idle() })
-const failure = ($: Dollar, title: string, copy: ErrorCopy) =>
+const failure = ($: Dollar, title: string, copy: FailureMessage) =>
 	$.set(idle($)).run(ShowToast.make({ toast: errorToast({ title, description: copy.description }) }))
 
 export const LinkedAccountsPageNoDeps = LinkedAccountsDef.make({
@@ -340,7 +334,7 @@ export const LinkedAccountsPageNoDeps = LinkedAccountsDef.make({
 			failure(
 				$,
 				`Failed to start ${PROVIDER_NAMES[provider]} linking flow`,
-				copyOf(reason, { UnsupportedProvider: unsupported(provider) }),
+				toFailureMessage(reason, { UnsupportedProvider: unsupported(provider) }),
 			),
 		// Unlinking stops attributing synced messages to the user, so the first press asks.
 		PressedUnlink: ($, { provider }) =>
@@ -366,7 +360,7 @@ export const LinkedAccountsPageNoDeps = LinkedAccountsDef.make({
 			return failure(
 				$,
 				`Failed to unlink ${name} account`,
-				copyOf(reason, {
+				toFailureMessage(reason, {
 					NotConnected: {
 						title: "Not linked",
 						description: `This ${name} account is no longer linked.`,

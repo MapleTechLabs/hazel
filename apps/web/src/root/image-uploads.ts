@@ -4,7 +4,7 @@
  * (my settings' profile) works on the same handles.
  */
 import { pickWithInput } from "@hazel/client-data/web"
-import { reasonOf } from "@hazel/shared-screens/modals/feedback"
+import { reasonOf } from "@hazel/shared-screens/lib/failure-message"
 import { AvatarCropper, CropFailedError } from "@hazel/shared-screens/my-settings/platform"
 import { cropImage, loadImage } from "~/utils/image-crop"
 import {

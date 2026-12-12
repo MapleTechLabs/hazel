@@ -4,7 +4,8 @@
  * `Match.valueTags`, so a new error in the client's contract fails to compile until it is classified.
  */
 import { Match } from "effect"
-import type { AuthFailure, CommonReason, SignInFailure } from "./AuthFailure"
+import type { AuthFailure, SignInFailure } from "./AuthFailure"
+import type { CommonReason } from "../../lib/failure-message"
 
 /** The transport's own reasons: offline and timeouts are worth another try, the rest is a bug. */
 export const operationHttpReason = (error: { readonly reason: string }): CommonReason =>

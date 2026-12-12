@@ -11,7 +11,8 @@ import { Cause, Effect, Layer, Match, Option, Predicate, Schema, Stream } from "
 import type { AppRequests } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
-import { type CommonReason, copyOf, errorToast, reasonOf, toast } from "../../../../modals/feedback"
+import { errorToast, toast } from "../../../../modals/feedback"
+import { type CommonReason, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
 import { modalServices } from "../../../../modals/services"
 import { makeCustomerQueries } from "../../../data/queries"
 import { makeSettingsData, SettingsRow } from "../../../data/settings"
@@ -139,9 +140,9 @@ export type SlaMessage = typeof SlaMessage.Type
 
 // WRITES
 
-// As today's `failureMessage`: a common reason reads as its own copy.
+// As today's `toFailureMessage`: a common reason reads as its own copy.
 const failureCopy = (title: string, failure: "NotFound" | "Invalid" | CommonReason) =>
-	copyOf<"NotFound" | "Invalid">(failure, {
+	toFailureMessage<"NotFound" | "Invalid">(failure, {
 		NotFound: { title, description: "The policy was deleted in the meantime." },
 		Invalid: { title, description: "The order changed in the meantime. Try again." },
 	})

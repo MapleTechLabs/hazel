@@ -3,10 +3,10 @@ import { Cause, Effect, Exit, Fiber, Schema } from "effect"
 import { HttpClientError, HttpClientRequest } from "effect/http"
 import { RpcClientError } from "effect/rpc"
 import { describe, expect, test } from "vitest"
-import { commonMessage, isRetryableError } from "~/lib/error-messages"
-import { catchCommon, errorToast, failureToast, settle, successToast } from "./actions"
+import { isRetryableError, reasonOf, toFailureMessage } from "@hazel/shared-screens/lib/failure-message"
+import { catchCommon, errorToast, errorToastOf, successToast } from "./actions"
 
-/** The Command side of the error convention, and the legacy `exitToast`-style failure toasts. */
+/** The Command side of the error convention, and its copy. */
 
 class ChannelNotFoundError extends Schema.TaggedError<
 	ChannelNotFoundError,
@@ -81,62 +81,37 @@ describe("retry policy", () => {
 	})
 })
 
-describe("failure toasts", () => {
-	const unhandled = Cause.fail(new ChannelNotFoundError({ message: "gone" }))
-
-	test("a tag handler wins", async () => {
-		const toast = await Effect.runPromise(
-			settle(
-				Effect.fail(new ChannelNotFoundError({ message: "gone" })),
-				() => successToast("Renamed"),
-				(cause) =>
-					failureToast(cause, "friendly", {
-						ChannelNotFoundError: { title: "Channel not found", description: null },
-					}),
-			),
-		)
-		expect(toast).toEqual(errorToast("Channel not found"))
+describe("toFailureMessage", () => {
+	test("a common reason gets the shared copy", () => {
+		expect(toFailureMessage("Offline").title).toBe("Connection lost")
+		expect(toFailureMessage("SignedOut").title).toBe("Your session has expired")
 	})
 
-	test("a handler function builds the message from the typed error", () => {
-		expect(
-			failureToast(unhandled, "exitToast", {
-				ChannelNotFoundError: (error) => ({ title: error._tag }),
-			}),
-		).toEqual(errorToast("ChannelNotFoundError"))
+	test("a feature's own reason gets its own copy", () => {
+		const own = { NotFound: { title: "Channel not found" } }
+		expect(toFailureMessage<"NotFound">("NotFound", own)).toEqual({ title: "Channel not found" })
+		expect(toFailureMessage<"NotFound">("Timeout", own).title).toBe("Request timed out")
 	})
 
-	test("an unknown error never shows its own message", () => {
-		const generic = errorToast(commonMessage("Unexpected").title, commonMessage("Unexpected").description)
-		expect(failureToast(unhandled, "friendly")).toEqual(generic)
-		expect(failureToast(Cause.fail(serverError), "exitToast")).toEqual(generic)
+	test("a cause gets its tag's own copy, else its reason's shared copy (the modals' path)", () => {
+		const own = { ChannelNotFoundError: { title: "Channel not found" } }
+		const notFound = new ChannelNotFoundError({ message: "gone" })
+		expect(toFailureMessage(Cause.fail(notFound), own)).toEqual({ title: "Channel not found" })
+		expect(toFailureMessage(Cause.fail(notFound))).toEqual(toFailureMessage("Unexpected"))
+		expect(toFailureMessage(Cause.fail(offline), own)).toEqual(toFailureMessage("Offline"))
+		expect(toFailureMessage(Cause.fail(unauthorized), own)).toEqual(toFailureMessage("SignedOut"))
+		expect(toFailureMessage(Cause.fail(serverError), own)).toEqual(toFailureMessage("Unexpected"))
+		expect(toFailureMessage(Cause.die(new Error("boom")), own)).toEqual(toFailureMessage("Unexpected"))
 	})
 
-	test("a common error gets the shared copy", () => {
-		const copy = commonMessage("SignedOut")
-		expect(failureToast(Cause.fail(unauthorized), "friendly")).toEqual(
-			errorToast(copy.title, copy.description),
-		)
-		const offlineCopy = commonMessage("Offline")
-		expect(failureToast(Cause.fail(offline), "exitToast")).toEqual(
-			errorToast(offlineCopy.title, offlineCopy.description),
-		)
+	test("server text never reaches the copy", () => {
+		expect(toFailureMessage(reasonOf(serverError))).toEqual(toFailureMessage("Unexpected"))
+		expect(toFailureMessage(reasonOf(new Error("boom")))).toEqual(toFailureMessage("Unexpected"))
 	})
 
-	test("a defect never shows its message", () => {
-		const toast = failureToast(Cause.die(new Error("boom")), "friendly")
-		expect(toast.title).not.toContain("boom")
-		expect(toast).toEqual(
-			errorToast(commonMessage("Unexpected").title, commonMessage("Unexpected").description),
-		)
-	})
-
-	test("success and error toasts default to no description", () => {
-		expect(successToast("Saved")).toEqual({ intent: "success", title: "Saved", description: null })
-		expect(successToast("Saved", "All good")).toEqual({
-			intent: "success",
-			title: "Saved",
-			description: "All good",
-		})
+	test("an error toast carries the copy", () => {
+		const copy = toFailureMessage("Offline")
+		expect(errorToastOf(copy)).toEqual(errorToast(copy.title, copy.description))
+		expect(successToast("Renamed").intent).toBe("success")
 	})
 })

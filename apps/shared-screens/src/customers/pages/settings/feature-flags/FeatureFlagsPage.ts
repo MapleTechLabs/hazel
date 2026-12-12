@@ -10,7 +10,8 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Schema, Stream } from "effect"
 import { Session } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
-import { commonCopy, errorToast, reasonOf, successToast, toast } from "../../../../modals/feedback"
+import { errorToast, successToast, toast } from "../../../../modals/feedback"
+import { reasonOf, toFailureMessage } from "../../../../lib/failure-message"
 import { modalServices } from "../../../../modals/services"
 import { makeCustomerActions } from "../../../data/actions"
 import { formatCount } from "../../../data/format"
@@ -131,7 +132,9 @@ export class RunFlagAction extends Command.Service<RunFlagAction>()("hazel/custo
 						Effect.catchCause((cause) =>
 							toast(
 								errorToast(
-									commonCopy(reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause)))),
+									toFailureMessage(
+										reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
+									),
 								),
 							).pipe(Effect.as(FeatureFlagsMessage.SettledFlagAction({ action, ok: false }))),
 						),

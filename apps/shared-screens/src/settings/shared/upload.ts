@@ -5,7 +5,7 @@
  */
 import { BotId, OrganizationId } from "@hazel/schema"
 import { Context, type Effect, Match, Schema } from "effect"
-import { CommonReason, type ErrorCopy } from "../../modals/feedback"
+import { CommonReason, type FailureMessage } from "../../lib/failure-message"
 
 export const MAX_AVATAR_SIZE = 5 * 1024 * 1024
 export const MAX_EMOJI_SIZE = 256 * 1024
@@ -85,7 +85,7 @@ const STORAGE_COPY = {
 } as const
 
 /** The copy for an upload problem; the file checks name the kind's types and size limit. */
-export const uploadProblemMessage = (kind: UploadKind, problem: UploadProblem): ErrorCopy =>
+export const uploadProblemMessage = (kind: UploadKind, problem: UploadProblem): FailureMessage =>
 	Match.value(problem).pipe(
 		Match.when("InvalidType", () => ({
 			title: "Invalid file type",

@@ -13,8 +13,8 @@ import {
 	type MessageTone,
 	ServerProblem,
 	SignInFailure,
-	type UserErrorMessage,
 } from "../../domain/AuthFailure"
+import { type FailureMessage } from "../../../lib/failure-message"
 import { allSignInMethods, AuthFlows, Provider, SignInMethods } from "../../services/AuthFlows"
 
 /** What the visitor started: a provider's OAuth redirect, the passkey prompt, or the system browser. */
@@ -262,7 +262,7 @@ const methodsOf = (h: H): SignInMethods | null =>
 	)
 
 /** What a failed sign-in says, including the desktop browser's own failures. */
-const failureMessageOf = (reason: SignInFailure, methods: SignInMethods | null): UserErrorMessage | null =>
+const failureMessageOf = (reason: SignInFailure, methods: SignInMethods | null): FailureMessage | null =>
 	Match.value(reason).pipe(
 		Match.when("PasskeyUnsupported", () => {
 			const providers = (methods ?? allSignInMethods).providers

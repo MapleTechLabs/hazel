@@ -12,7 +12,8 @@ import { Cause, Effect, Layer, Option, Schema } from "effect"
 import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import * as Confirm from "../../../components/ConfirmAction"
-import { CommonReason, copyOf, errorToast, reasonOf, successToast } from "../../../modals/feedback"
+import { errorToast, successToast } from "../../../modals/feedback"
+import { CommonReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { cardHeader, settingsCard, settingsColumn } from "../settings-card"
 import { type Group, groupsStream, membersStream, type OrgMember } from "./data"
 
@@ -264,7 +265,7 @@ const select = (model: GroupsModel, id: UserGroupId | null): GroupsModel => {
 }
 
 const failureCopy = (title: string, reason: Failure, detail: string | null) =>
-	copyOf(reason, {
+	toFailureMessage(reason, {
 		HandleTaken: { title, description: "Another group already has this handle." },
 		Invalid: { title, description: detail ?? "Check the name and handle." },
 		NotFound: { title, description: "The group no longer exists." },

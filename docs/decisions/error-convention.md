@@ -1,4 +1,4 @@
-# Frontend error convention (apps/web)
+# Frontend error convention (apps/web, apps/shared-screens, apps/ios)
 
 Status: **adopted** · 2026-10-15 · foundation stream
 
@@ -9,7 +9,7 @@ or raw `error.message`. `update` turns the reason into copy. Defects are caught 
 
 ```ts
 // <feature>/message.ts (or next to the Command)
-import { CommonReason } from "~/lib/error-messages"
+import { CommonReason } from "@hazel/shared-screens/lib/failure-message"
 
 /** What can go wrong when renaming, beyond the shared reasons. */
 export const RenameFailure = Schema.Union([Schema.Literals(["NotFound", "NameTaken"]), CommonReason])
@@ -24,7 +24,7 @@ FailedRenameChannel: { reason: RenameFailure },
   If nothing reads the reason, still carry it (it's cheap and makes the Message honest) — or drop the Failed variant
   only if the failure genuinely can't happen.
 
-`CommonReason` (from `~/lib/error-messages`) is the closed set every RPC / HttpApi / optimistic-action failure collapses to:
+`CommonReason` (from `apps/shared-screens/src/lib/failure-message.ts`) is the closed set every RPC / HttpApi / optimistic-action failure collapses to:
 
 | reason        | from                                                                                                                             |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -77,31 +77,29 @@ const RenameChannel = Command.define("RenameChannel", {
 ## 3. Reason → copy, in `update`
 
 ```ts
-import { failureMessage } from "~/lib/error-messages"
+import { toFailureMessage } from "@hazel/shared-screens/lib/failure-message"
 import { errorToastOf } from "../../data/actions"
 
 FailedRenameChannel: ({ reason }) => [
 	evo(model, { submission: () => Submission.Failed({ reason }) }),
-	[ShowToast(errorToastOf(failureMessage(reason, {
+	[ShowToast(errorToastOf(toFailureMessage(reason, {
 		NotFound: { title: "Channel not found", description: "It may have been deleted." },
 		NameTaken: { title: "That name is taken" },
 	})))],
 ],
 ```
 
-- `failureMessage(reason, specific)`: `specific` must cover exactly the feature literals (`Exclude<R, CommonReason>`),
-  common reasons get the shared copy (`commonMessage(reason)`). Exhaustive by type.
-- Views that render an inline error call the same `failureMessage` from the Model's stored reason.
+- `toFailureMessage` is the one error-to-text mapper, on every platform.
+- `toFailureMessage(reason, own)`: `own` must cover exactly the feature literals (`Exclude<R, CommonReason>`), and
+  common reasons get the shared copy (`toFailureMessage(reason)`). It is exhaustive by type.
+- `toFailureMessage(cause, ownByTag)`: for a Command that toasts its failed cause directly. The failure's `_tag` picks
+  from `ownByTag`; otherwise its common reason picks the copy.
+- Views that render an inline error call the same `toFailureMessage` with the Model's stored reason.
+- `reasonOf(error)` / `reasonOfCause(cause)` classify a failure value or cause into a `CommonReason`.
 - Copy never contains server text. `RateLimited` may use `retryAfterMs` only if the feature carries it in a tagged reason.
 
 ## 4. Retry policy is separate from copy
 
 `isRetryableReason(reason)` (Offline, Timeout, Unavailable) and `isRetryableError(error: unknown)` (for
-`Schedule.while`) live in `~/lib/error-messages`. Copy tables carry no `isRetryable` flag. The update decides whether to
+`Schedule.while`) live in `@hazel/shared-screens/lib/failure-message`. Copy tables carry no `isRetryable` flag. The update decides whether to
 offer a "Try again" button from `isRetryableReason`.
-
-## 5. Legacy, being migrated
-
-`failureToast(cause, fallback, handlers)` / `settle` and `Failed*{ toast }` still exist so untouched
-screens compile. They are now safe (typed `handlers` keyed by `E["_tag"]`, no raw text ever shown, defects logged), but
-new or touched code uses sections 1–3. `fallback` is ignored and will be removed with the last caller.

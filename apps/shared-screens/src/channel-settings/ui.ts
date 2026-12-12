@@ -3,11 +3,6 @@
  * its subtitle, with actions at its end.
  */
 import type { Hazel } from "@hazel/ui/vocabulary/index"
-import type { CommonReason } from "../modals/feedback"
-
-/** Today's `isRetryableReason`: a failure in transit is worth a "Try again". */
-export const isRetryable = (reason: CommonReason): boolean =>
-	reason === "Offline" || reason === "Timeout" || reason === "Unavailable"
 
 export const pageHeader = <Msg>(
 	h: Hazel.H<Msg>,

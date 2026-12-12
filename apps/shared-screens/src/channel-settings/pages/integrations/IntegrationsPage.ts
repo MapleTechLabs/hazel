@@ -22,10 +22,11 @@ import { type AppToast, Navigate, ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import * as Confirm from "../../../components/ConfirmAction"
 import { formatDistanceToNow } from "../../../lib/format-distance"
-import { CommonReason, copyOf, errorToast, reasonOf, successToast } from "../../../modals/feedback"
+import { errorToast, successToast } from "../../../modals/feedback"
+import { CommonReason, isRetryableReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
 import { connectionsStream } from "../../../settings/integrations/data"
 import { webhookNameError } from "../../name-rules"
-import { isRetryable, pageHeader } from "../../ui"
+import { pageHeader } from "../../ui"
 import { epochMsOf } from "../../../lib/instant"
 
 export const Webhook = Schema.Struct({
@@ -67,7 +68,7 @@ export const RowActionFailure = Schema.Union([Schema.Literal("NotFound"), Common
 export type RowActionFailure = typeof RowActionFailure.Type
 
 const channelRequestCopy = (reason: ChannelRequestFailure) =>
-	copyOf(reason, {
+	toFailureMessage(reason, {
 		ChannelNotFound: { title: "Channel not found", description: "This channel may have been deleted." },
 	})
 
@@ -617,7 +618,7 @@ const ROW_NOUNS = {
 
 const rowActionCopy = (kind: RowKind, isToggle: boolean, reason: RowActionFailure) => {
 	const { title, noun } = ROW_NOUNS[kind]
-	return copyOf(reason, {
+	return toFailureMessage(reason, {
 		NotFound: {
 			title,
 			description: isToggle
@@ -899,7 +900,7 @@ export const ChannelIntegrationsPageNoDeps = ChannelIntegrationsDef.make({
 					s.run(
 						toastOf(
 							errorToast(
-								copyOf(reason, {
+								toFailureMessage(reason, {
 									NotFound: {
 										title: "Webhook not found",
 										description: "This webhook may have been deleted.",
@@ -1091,7 +1092,7 @@ const listFailure = (h: H, kind: RowKind, reason: ChannelRequestFailure) => {
 		.title(copy.title)
 		.description(copy.description ?? "")
 		.actions(
-			reason !== "ChannelNotFound" && isRetryable(reason)
+			reason !== "ChannelNotFound" && isRetryableReason(reason)
 				? h.button
 						.label("Try again")
 						.variant("outline")

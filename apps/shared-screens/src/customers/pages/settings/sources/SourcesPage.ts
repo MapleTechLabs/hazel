@@ -12,15 +12,8 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema } from "effect"
 import { Navigate, OpenModal } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
-import {
-	catchCommonWith,
-	CommonReason,
-	copyOf,
-	errorToast,
-	reasonOf,
-	successToast,
-	toast,
-} from "../../../../modals/feedback"
+import { catchCommonWith, errorToast, successToast, toast } from "../../../../modals/feedback"
+import { CommonReason, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
 import { modalServices } from "../../../../modals/services"
 import { formatCount, formatDate, formatRelative } from "../../../data/format"
 import { PROVIDER_ORDER, providerOf } from "../../../data/providers"
@@ -118,7 +111,7 @@ export class GetUnmatchedCount extends Query.Service<GetUnmatchedCount>()("hazel
 }
 
 const syncFailureCopy = (reason: "NotFound" | "ComingSoon" | CommonReason, name: string) =>
-	copyOf(reason, {
+	toFailureMessage(reason, {
 		NotFound: { title: `${name} is not connected`, description: "Connect it again to sync." },
 		ComingSoon: {
 			title: `The ${name} integration is coming soon`,
@@ -167,7 +160,7 @@ export class SeedCustomersDemo extends Command.Service<SeedCustomersDemo>()("haz
 			const failed = (reason: "Refused" | CommonReason) =>
 				toast(
 					errorToast(
-						copyOf(reason, {
+						toFailureMessage(reason, {
 							Refused: {
 								title: "Demo data is off here",
 								description: "It is only available in dev and preview.",
