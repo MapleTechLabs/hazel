@@ -4,7 +4,7 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
-import { ModalEvents, successToast, toast } from "./feedback"
+import { closeModal, ModalEvents, successToast, toast } from "./feedback"
 import { modalServices } from "./services"
 
 export const FeedbackCategory = Schema.Literals(["bug", "feature_request", "question"])
@@ -45,7 +45,6 @@ export class ThankForFeedback extends Command.Service<ThankForFeedback>()("hazel
 	)
 }
 
-const close = ModalEvents.RequestedClose()
 const isCategory = Schema.is(FeedbackCategory)
 
 export const FeedbackModalNoDeps = Hazel.component({
@@ -65,11 +64,11 @@ export const FeedbackModalNoDeps = Hazel.component({
 		PressedSubmit: ($) => {
 			const touched = { ...$.model, touched: true }
 			return messageErrorOf(touched) === null
-				? $.run(ThankForFeedback.make({})).emit(close)
+				? $.run(ThankForFeedback.make({})).emit(closeModal)
 				: $.evolve({ touched: true })
 		},
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
 	},
 	view: (h, model) => {
 		const error = messageErrorOf(model)

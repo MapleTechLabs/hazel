@@ -19,7 +19,7 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { and, eq, not } from "@tanstack/db"
 import { Cause, DateTime, Effect, Layer, Option, Schema, Stream } from "effect"
 import { liveQuery } from "../../../../app/live"
-import { type AppToast, Leave, Navigate, ShowToast } from "../../../../app/requests"
+import { Leave, Navigate } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
 import { errorToast, successToast } from "../../../../modals/feedback"
@@ -47,6 +47,7 @@ import {
 	T3CodeMember,
 	WEBHOOK_INTEGRATIONS,
 } from "./logic"
+import { showToast } from "../../../../lib/toast"
 
 export const IntegrationProps = Schema.Struct({
 	integrationId: Schema.String,
@@ -422,8 +423,6 @@ export const integrationPageLayer = Layer.mergeAll(
 
 // HELPERS
 
-const toastOf = (toast: AppToast) => ShowToast.make({ toast })
-
 const UNSUPPORTED_PROVIDER = {
 	title: "Unsupported provider",
 	description: "This integration provider is not supported.",
@@ -597,11 +596,11 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 							mapleInstall: (install) =>
 								install !== null && botIds.includes(install.botId) ? null : install,
 						})
-						.run(toastOf(successToast("Maple removed from this workspace")))
+						.run(showToast(successToast("Maple removed from this workspace")))
 		},
 		FailedUninstallMaple: ($, { reason }) =>
 			$.evolve({ uninstallMaple: () => Confirm.closed }).run(
-				toastOf(
+				showToast(
 					errorToast(
 						toFailureMessage(reason, {
 							NotFound: {
@@ -626,7 +625,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 		SucceededGetOAuthUrl: ($, { authorizationUrl }) => $.run(Leave.make({ href: authorizationUrl })),
 		FailedGetOAuthUrl: ($, { reason }) =>
 			$.evolve({ activity: () => "Idle" as const }).run(
-				toastOf(
+				showToast(
 					errorToast(
 						toFailureMessage(reason, {
 							UnsupportedProvider: UNSUPPORTED_PROVIDER,
@@ -650,7 +649,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 		SucceededDisconnect: ($) => $.evolve({ disconnect: () => Confirm.closed }),
 		FailedDisconnect: ($, { reason }) =>
 			$.evolve({ disconnect: () => Confirm.closed }).run(
-				toastOf(
+				showToast(
 					errorToast(
 						toFailureMessage(reason, {
 							NotConnected: {
@@ -682,7 +681,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 		},
 		SucceededConnectApiKey: ($, { externalAccountName }) =>
 			$.evolve({ activity: () => "Idle" as const }).run(
-				toastOf(
+				showToast(
 					successToast(
 						`Connected to ${nameOf($.props.integrationId)}`,
 						`Connected as ${externalAccountName ?? "your space"}.`,
@@ -691,7 +690,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 			),
 		FailedConnectApiKey: ($, { reason }) =>
 			$.evolve({ activity: () => "Idle" as const }).run(
-				toastOf(
+				showToast(
 					errorToast(
 						toFailureMessage(reason, {
 							InvalidApiKey: {
@@ -730,7 +729,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 		},
 		FailedGetT3CodeLink: ($, { reason }) =>
 			$.model.t3Code._tag === "Loaded"
-				? $.run(toastOf(errorToast(toFailureMessage(reason, {}))))
+				? $.run(showToast(errorToast(toFailureMessage(reason, {}))))
 				: $.evolve({ t3Code: () => T3CodeState.Failed() }),
 		PressedRetryT3CodeLink: ($) =>
 			$.combine((s) => s.evolve({ t3Code: () => T3CodeState.Loading() }), refetchT3CodeLink),
@@ -757,7 +756,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 			t3CodeLinkOf($.model) === null
 				? $.evolve({ activity: () => "Idle" as const, environmentRejection: () => message })
 				: $.evolve({ activity: () => "Idle" as const }).run(
-						toastOf(
+						showToast(
 							errorToast({
 								title: "Could not reach your T3 Code environment",
 								description: message,
@@ -766,7 +765,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 					),
 		FailedStartT3CodeConnect: ($, { reason }) =>
 			$.evolve({ activity: () => "Idle" as const }).run(
-				toastOf(errorToast(toFailureMessage(reason, {}))),
+				showToast(errorToast(toFailureMessage(reason, {}))),
 			),
 		PickedSharingMode: ($, { selected }) => {
 			const link = t3CodeLinkOf($.model)
@@ -801,7 +800,7 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 							s
 								.evolve({ sharingSave: () => "Idle" as const })
 								.run(
-									toastOf(
+									showToast(
 										errorToast(
 											toFailureMessage(reason, { NotConnected: T3CODE_NOT_CONNECTED }),
 										),
@@ -827,10 +826,10 @@ export const IntegrationPageNoDeps = IntegrationDef.make({
 				disconnectT3Code: () => Confirm.closed,
 				t3Code: () => T3CodeState.Loaded({ link: null }),
 				sharingSave: () => "Idle" as const,
-			}).run(toastOf(successToast("T3 Code unlinked"))),
+			}).run(showToast(successToast("T3 Code unlinked"))),
 		FailedDisconnectT3Code: ($, { reason }) =>
 			$.evolve({ disconnectT3Code: Confirm.failed }).run(
-				toastOf(errorToast(toFailureMessage(reason, { NotConnected: T3CODE_NOT_CONNECTED }))),
+				showToast(errorToast(toFailureMessage(reason, { NotConnected: T3CODE_NOT_CONNECTED }))),
 			),
 	},
 	subscriptions: ({ props }) => {

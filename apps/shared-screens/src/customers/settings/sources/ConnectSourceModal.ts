@@ -14,7 +14,14 @@ import { CustomerConnectionId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Redacted, Schema } from "effect"
 import { Session } from "../../../app/session"
-import { catchCommon, errorToast, ModalEvents, successToast, toast } from "../../../modals/feedback"
+import {
+	catchCommon,
+	closeModal,
+	errorToast,
+	ModalEvents,
+	successToast,
+	toast,
+} from "../../../modals/feedback"
 import { modalServices } from "../../../modals/services"
 import { providerOf, webhookUrlOf } from "../../data/providers"
 import { sourceMark } from "../../ui/identity"
@@ -413,10 +420,8 @@ const webhookStep = (h: H, model: ConnectSourceModel) => {
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 /** Closing waits while a request runs: its answer would be lost, or a second one start. */
-const closeUnlessPending = ConnectSourceDef.update(($) => ($.model.isPending ? $.model : $.emit(close)))
+const closeUnlessPending = ConnectSourceDef.update(($) => ($.model.isPending ? $.model : $.emit(closeModal)))
 
 const connectNow = ConnectSourceDef.update(($) => {
 	const organization = $.props.session.organization
@@ -439,7 +444,7 @@ const finish = ConnectSourceDef.update(($) => {
 	const connected = $.model.connected
 	if (organization === null || connected === null || $.model.isPending) return $.model
 	const secret = $.model.webhookSecret.text.trim()
-	if (secret === "") return $.emit(close)
+	if (secret === "") return $.emit(closeModal)
 	return $.evolve({ isPending: () => true, failure: () => null }).run(
 		SaveWebhookSecret.make({
 			organizationId: organization.id,
@@ -480,7 +485,7 @@ export const ConnectSourceModalNoDeps = ConnectSourceDef.make({
 		ChangedWebhookSecret: ($, { payload }) =>
 			$.evolve({ webhookSecret: (state) => TextField.changed(state, payload), failure: () => null }),
 		PressedFinish: ($) => $.combine(finish),
-		SucceededSaveSecret: ($) => $.emit(close),
+		SucceededSaveSecret: ($) => $.emit(closeModal),
 		FailedSaveSecret: ($, { reason }) => $.evolve({ isPending: () => false, failure: () => reason }),
 		PressedCopyUrl: ($, { url }) => $.run(CopyWebhookUrl.make({ url })),
 		SettledCopy: ($) => $.model,

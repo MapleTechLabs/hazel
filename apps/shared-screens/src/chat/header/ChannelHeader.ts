@@ -10,7 +10,7 @@ import { ClientData, HazelRpc } from "@hazel/client-data"
 import { ChannelId, type MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Option, Schema, Stream } from "effect"
-import { JoinVoice, Navigate, ShowToast } from "../../app/requests"
+import { JoinVoice, Navigate } from "../../app/requests"
 import { AppRoute, hrefOf } from "../../app/route"
 import { VoiceCallGlance, VoicePresence } from "../../app/voice"
 import { initialsOf, isDmType } from "../../channel-sidebar/model"
@@ -47,6 +47,7 @@ import {
 	syncStream,
 } from "./queries"
 import { ChannelMember } from "@hazel/domain/models"
+import { showPlainToast } from "../../lib/toast"
 
 export const ChannelHeaderProps = Schema.Struct({
 	channelId: ChannelId,
@@ -100,9 +101,6 @@ export const liveCallLabel = (call: VoiceCallGlance): string =>
 		Match.when("Connected", () => (call.people > 1 ? `In call · ${call.people}` : "In call")),
 		Match.exhaustive,
 	)
-
-const toast = (intent: "success" | "error", title: string, description: string | null = null) =>
-	ShowToast.make({ toast: { intent, title, description } })
 
 const SOMETHING_WRONG = "Please try again."
 
@@ -160,12 +158,16 @@ export const ChannelHeader = Hazel.component({
 				onSome: (choice) => $.run(WriteNotificationChoice.make({ memberId: member.id, choice })),
 			})
 		},
-		SucceededNotificationChoice: ($, { choice }) => $.run(toast("success", choiceToast(choice))),
+		SucceededNotificationChoice: ($, { choice }) => $.run(showPlainToast("success", choiceToast(choice))),
 		FailedNotificationChoice: ($, { reason }) =>
 			$.run(
 				reason === "MemberNotFound"
-					? toast("error", "Couldn't update notifications", "You are no longer in this channel.")
-					: toast("error", "Something went wrong", SOMETHING_WRONG),
+					? showPlainToast(
+							"error",
+							"Couldn't update notifications",
+							"You are no longer in this channel.",
+						)
+					: showPlainToast("error", "Something went wrong", SOMETHING_WRONG),
 			),
 		PressedUnhide: ($) => {
 			const member = currentMemberOf($.model.members ?? [], $.props.userId)
@@ -173,23 +175,23 @@ export const ChannelHeader = Hazel.component({
 				? $.model
 				: $.run(UnhideConversation.make({ memberId: member.id }))
 		},
-		SucceededUnhide: ($) => $.run(toast("success", "Conversation unhidden")),
+		SucceededUnhide: ($) => $.run(showPlainToast("success", "Conversation unhidden")),
 		FailedUnhide: ($, { reason }) =>
 			$.run(
 				reason === "MemberNotFound"
-					? toast(
+					? showPlainToast(
 							"error",
 							"Couldn't unhide the conversation",
 							"You may no longer be in this conversation.",
 						)
-					: toast("error", "Something went wrong", SOMETHING_WRONG),
+					: showPlainToast("error", "Something went wrong", SOMETHING_WRONG),
 			),
 		PressedFollowThread: ($) =>
 			$.model.channel?.type === "thread"
 				? $.run(FollowThread.make({ channelId: $.props.channelId }))
 				: $.model,
-		SucceededFollowThread: ($) => $.run(toast("success", "Following thread")),
-		FailedFollowThread: ($) => $.run(toast("error", "Couldn't follow the thread")),
+		SucceededFollowThread: ($) => $.run(showPlainToast("success", "Following thread")),
+		FailedFollowThread: ($) => $.run(showPlainToast("error", "Couldn't follow the thread")),
 		UpdatedVoice: ($, { call }) => $.evolve({ voice: () => call }),
 		// The call the user is already in here: asking for it again shows its call view.
 		PressedOpenCall: ($) =>

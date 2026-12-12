@@ -1,7 +1,7 @@
 import { Component } from "@effect/ui"
 import { Scene } from "@effect/ui/testing"
 import { describe, expect, test } from "vitest"
-import { ModalEvents } from "../../modals/feedback"
+import { closeModal } from "../../modals/feedback"
 import { button, byProp, dialog, organizationId, session } from "../../modals/test-support"
 import { MarkSignalDone, MarkSignalDoneModalNoDeps } from "./MarkSignalDoneModal"
 import { localDateOf } from "./menus"
@@ -9,8 +9,6 @@ import { SnoozeSignalUntil, SnoozeUntilModalNoDeps } from "./SnoozeUntilModal"
 import { ada, NOW, signalId } from "./test-rows"
 
 /** Needs attention's dialogs, opened through the app's modal layer. */
-
-const close = ModalEvents.RequestedClose()
 
 describe("mark signal as done", () => {
 	const props = {
@@ -39,14 +37,14 @@ describe("mark signal as done", () => {
 					note: "Card updated ",
 				}),
 			)
-			.emitted(close)
+			.emitted(closeModal)
 			.resolve(MarkSignalDone, Component.noop)
 	})
 
 	test("Cancel only closes", () => {
 		Scene.start(MarkSignalDoneModalNoDeps, props)
 			.fire(button("Cancel"), "press")
-			.emitted(close)
+			.emitted(closeModal)
 			.expectNone()
 	})
 })
@@ -69,7 +67,7 @@ describe("snooze until a picked day", () => {
 					untilMs: new Date(2026, 10, 29, 9).getTime(),
 				}),
 			)
-			.emitted(close)
+			.emitted(closeModal)
 			.resolve(SnoozeSignalUntil, Component.noop)
 	})
 

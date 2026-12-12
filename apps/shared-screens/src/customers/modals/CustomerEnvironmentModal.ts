@@ -7,7 +7,7 @@ import { Command, Component, UiSchema } from "@effect/ui"
 import { CustomerAccountId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Predicate, Schema } from "effect"
-import { errorToast, ModalEvents, toast } from "../../modals/feedback"
+import { closeModal, errorToast, ModalEvents, toast } from "../../modals/feedback"
 import { modalServices } from "../../modals/services"
 import { makeCustomerActions } from "../data/actions"
 
@@ -80,8 +80,6 @@ export class SetCustomerEnvironment extends Command.Service<SetCustomerEnvironme
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 const CustomerEnvironmentDef = Hazel.component({
 	name: "CustomerEnvironmentModal",
 	props: CustomerEnvironmentProps,
@@ -113,9 +111,9 @@ export const CustomerEnvironmentModalNoDeps = CustomerEnvironmentDef.make({
 		ChangedName: ($, { payload }) => $.evolve({ field: (field) => TextField.changed(field, payload) }),
 		SubmittedName: ($, { payload }) => $.combine(submitted(TextField.changed($.model.field, payload))),
 		PressedSave: ($) => $.combine(submitted($.model.field)),
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededSetEnvironment: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededSetEnvironment: ($) => $.emit(closeModal),
 		FailedSetEnvironment: ($) => $.evolve({ isSaving: false }),
 	},
 	view: (h, model) => {

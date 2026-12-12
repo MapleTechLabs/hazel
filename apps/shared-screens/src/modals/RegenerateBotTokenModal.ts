@@ -7,7 +7,7 @@ import { BotId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { botTokenView, CopyToken } from "./bot-token"
-import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -66,8 +66,6 @@ export class RegenerateBotToken extends Command.Service<RegenerateBotToken>()(
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 export const RegenerateBotTokenModalNoDeps = Hazel.component({
 	name: "RegenerateBotTokenModal",
 	props: RegenerateBotTokenProps,
@@ -82,9 +80,9 @@ export const RegenerateBotTokenModalNoDeps = Hazel.component({
 			$.model.regenerating
 				? $.model
 				: $.evolve({ regenerating: true }).run(RegenerateBotToken.make({ id: $.props.botId })),
-		PressedCancel: ($) => $.emit(close),
-		PressedDone: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		PressedDone: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
 		PressedCopyToken: ($) =>
 			$.model.token === null ? $.model : $.run(CopyToken.make({ token: $.model.token })),
 		SucceededRegenerateToken: ($, { token }) => $.evolve({ regenerating: false, token }),

@@ -7,7 +7,7 @@ import { CustomerSignalId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { Session } from "../../app/session"
-import { errorToast, ModalEvents, toast } from "../../modals/feedback"
+import { closeModal, errorToast, ModalEvents, toast } from "../../modals/feedback"
 import { modalServices } from "../../modals/services"
 import { makeCustomerActions } from "../data/actions"
 import { failureCopy, failureOf } from "./actions"
@@ -64,8 +64,6 @@ export class SnoozeSignalUntil extends Command.Service<SnoozeSignalUntil>()(
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 const untilOf = (model: SnoozeUntilModel, nowMs: number) =>
 	model.date === null ? null : pickedSnoozeMs(model.date, nowMs)
 
@@ -79,16 +77,18 @@ export const SnoozeUntilModalNoDeps = Hazel.component({
 	init: ({ props }) => ({ date: localDateOf(props.nowMs, 1) }),
 	update: {
 		ChangedDate: ($, { value }) => $.evolve({ date: value }),
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
 		PressedSnooze: ($) => {
 			const untilMs = untilOf($.model, $.props.nowMs)
 			if (untilMs === null) return $.model
 			const { session, signalId } = $.props
-			if (session.organization === null || session.user === null) return $.emit(close)
+			if (session.organization === null || session.user === null) return $.emit(closeModal)
 			const organizationId = session.organization.id
 			const userId = session.user.id
-			return $.run(SnoozeSignalUntil.make({ organizationId, userId, signalId, untilMs })).emit(close)
+			return $.run(SnoozeSignalUntil.make({ organizationId, userId, signalId, untilMs })).emit(
+				closeModal,
+			)
 		},
 	},
 	view: (h, model) => {

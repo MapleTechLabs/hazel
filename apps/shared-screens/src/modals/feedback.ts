@@ -12,6 +12,9 @@ import { type CommonReason, type FailureMessage, reasonOf } from "../lib/failure
 export const ModalEvents = UiSchema.TaggedEnum({ RequestedClose: {} })
 export type ModalEvents = typeof ModalEvents.Type
 
+/** The event a modal emits to close. */
+export const closeModal = ModalEvents.RequestedClose()
+
 /**
  * The one boundary for a Command (today's `catchCommon`), answering with an Effect. Run it after
  * `Effect.catchTags` has handled the feature's own errors: a failure left becomes its common reason;

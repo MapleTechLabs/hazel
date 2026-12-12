@@ -9,7 +9,7 @@ import { Navigate } from "../app/requests"
 import { type AppActionId, appKeymap, KEYMAP_CATEGORIES } from "../lib/keybindings/app-keymap"
 import { comboLabel, Platform } from "../lib/keybindings/key-combo"
 import { Overrides } from "../lib/keybindings/keymap"
-import { ModalEvents } from "./feedback"
+import { closeModal, ModalEvents } from "./feedback"
 
 export const KeyboardShortcutsProps = Schema.Struct({
 	/** The user's key overrides; the modal resolves them for `platform`. */
@@ -29,8 +29,6 @@ export type KeyboardShortcutsMessage = typeof KeyboardShortcutsMessage.Type
 /** Aliases of the unread-channel steps until there is mention data: not listed twice. */
 const UNLISTED: ReadonlySet<AppActionId> = new Set(["mention.previous", "mention.next"])
 
-const close = ModalEvents.RequestedClose()
-
 export const KeyboardShortcutsModal = Hazel.component({
 	name: "KeyboardShortcutsModal",
 	props: KeyboardShortcutsProps,
@@ -45,9 +43,9 @@ export const KeyboardShortcutsModal = Hazel.component({
 				? $.model
 				: $.run(
 						Navigate.make({ href: `/${$.props.orgSlug}/my-settings/keybinds`, replace: false }),
-					).emit(close),
-		PressedClose: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
+					).emit(closeModal),
+		PressedClose: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
 	},
 	view: (h) => {
 		const { overrides, platform, orgSlug } = h.props

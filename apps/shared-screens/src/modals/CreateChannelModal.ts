@@ -7,7 +7,7 @@ import { OrganizationId, UserId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Schema } from "effect"
 import { Session } from "../app/session"
-import { channelHref, errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
+import { channelHref, closeModal, errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
 import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -92,8 +92,6 @@ const CreateChannelDef = Hazel.component({
 	restore: (model) => ({ ...model, submitting: false }),
 })
 
-const close = ModalEvents.RequestedClose()
-
 const errorOf = (model: CreateChannelModel) => (model.touched ? nameError(model.name.text) : null)
 
 const submitted = (name: TextField.State) =>
@@ -132,9 +130,9 @@ export const CreateChannelModalNoDeps = CreateChannelDef.make({
 			isChannelType(value) ? $.evolve({ channelType: value }) : $.model,
 		ToggledAddAllMembers: ($, { checked }) => $.evolve({ addAllMembers: checked }),
 		PressedCreate: ($) => $.combine(submitted($.model.name)),
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededCreateChannel: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededCreateChannel: ($) => $.emit(closeModal),
 		FailedCreateChannel: ($) => $.evolve({ submitting: false }),
 	},
 	view: (h, model) => {

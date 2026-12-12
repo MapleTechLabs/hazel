@@ -5,7 +5,7 @@ import { Command, Component, UiSchema } from "@effect/ui"
 import { MessageId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Schema } from "effect"
-import { errorToast, ModalEvents, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, toast } from "./feedback"
 import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -56,8 +56,6 @@ export class DeleteMessage extends Command.Service<DeleteMessage>()("hazel/modal
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 export const DeleteMessageModalNoDeps = Hazel.component({
 	name: "DeleteMessageModal",
 	props: DeleteMessageProps,
@@ -67,10 +65,10 @@ export const DeleteMessageModalNoDeps = Hazel.component({
 }).make({
 	init: () => ({}),
 	update: {
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
 		// Legacy `handleDelete`: fire the delete and close at once.
-		PressedDelete: ($) => $.run(DeleteMessage.make({ messageId: $.props.messageId })).emit(close),
+		PressedDelete: ($) => $.run(DeleteMessage.make({ messageId: $.props.messageId })).emit(closeModal),
 	},
 	view: (h) =>
 		h.dialog
