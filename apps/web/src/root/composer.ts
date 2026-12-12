@@ -4,23 +4,19 @@
  * `attachment.complete`), the bot command endpoint and the drafts. The channel page gives it its host
  * (`pageComposerHostLayer`).
  */
-import { ExecuteBotCommandRequest, isActiveContentType, MAX_ATTACHMENT_SIZE } from "@hazel/domain/http"
+import { isActiveContentType, MAX_ATTACHMENT_SIZE } from "@hazel/domain/http"
 import { AttachmentId, type ChannelId, type OrganizationId } from "@hazel/schema"
-import {
-	type BotCommandFailure,
-	BotCommands,
-	ComposerFiles,
-	makeDrafts,
-	Drafts,
-	type UploadEvent,
-} from "@hazel/shared-screens/chat/composer/host"
+import { botCommandsLayer } from "@hazel/shared-screens/chat/composer/bot-commands"
+import { ComposerFiles, makeDrafts, Drafts, type UploadEvent } from "@hazel/shared-screens/chat/composer/host"
 import type { HeldFile } from "@hazel/shared-screens/chat/composer/model"
-import { pickWithInput } from "@hazel/client-data/web"
+import { HazelApiClientLayer } from "@hazel/client-data"
+import { HttpClientWeb, pickWithInput } from "@hazel/client-data/web"
 import { takeDropped as takeComposerDropped } from "@hazel/ui/web/primitives/controls/composer"
 import { trustCustomEmojiBase } from "@hazel/ui/web/primitives/controls/composer/markdown"
 import { takeDropped as takeZoneDropped } from "@hazel/ui/web/primitives/controls/dropped"
 import { Duration, Effect, Layer, Queue, Stream } from "effect"
 import { currentServer } from "~/config/server"
+import { ClientDataConfigWeb, SessionWeb } from "~/db/platform"
 import { isAcceptedFile } from "../editor/file-types"
 import { HazelApiClient, HazelApiClientLive, HazelRpc } from "../rpc"
 
@@ -180,48 +176,21 @@ const filesLayer = Layer.effect(
 	}),
 )
 
-const failureOf = (tag: string): BotCommandFailure =>
-	tag === "BotNotFoundError"
-		? "BotNotFound"
-		: tag === "BotNotInstalledError"
-			? "BotNotInstalled"
-			: tag === "BotCommandNotFoundError"
-				? "CommandNotFound"
-				: tag === "BotCommandExecutionError"
-					? "ExecutionFailed"
-					: "Unavailable"
-
-const botCommandsLayer = Layer.effect(
-	BotCommands,
-	Effect.map(Effect.service(HazelApiClient), (client) =>
-		BotCommands.of({
-			execute: ({ orgId, botId, commandName, channelId, arguments: args }) =>
-				client["bot-commands"]
-					.executeBotCommand({
-						params: { orgId, botId, commandName },
-						payload: new ExecuteBotCommandRequest({ channelId, arguments: [...args] }),
-					})
-					.pipe(
-						Effect.asVoid,
-						// BOUNDARY: the API's errors by tag, anything else as unavailable.
-						Effect.mapError((error) =>
-							failureOf(
-								typeof error === "object" && error !== null && "_tag" in error
-									? String(error._tag)
-									: "",
-							),
-						),
-					),
-		}),
+/** The shared bot command endpoint, on the web's API client (the cookie, or the desktop app's bearer). */
+const botCommandsWeb = botCommandsLayer.pipe(
+	Layer.provide(
+		HazelApiClientLayer.pipe(
+			Layer.provide(Layer.mergeAll(HttpClientWeb, ClientDataConfigWeb, SessionWeb)),
+		),
 	),
-).pipe(Layer.provide(HazelApiClientLive))
+)
 
 const appDrafts = makeDrafts()
 
 /** What the shared composer needs from the web, over the app's RPC client and API. */
 export const composerWebLayer = Layer.mergeAll(
 	filesLayer.pipe(Layer.provide(HazelApiClientLive)),
-	botCommandsLayer,
+	botCommandsWeb,
 	// One store for the app, so a channel keeps its draft across composer mounts.
 	Layer.succeed(Drafts, appDrafts),
 	// Custom emoji in a draft draw from the server's storage only.
