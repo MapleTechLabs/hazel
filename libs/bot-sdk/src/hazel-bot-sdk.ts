@@ -8,7 +8,6 @@
 import { HttpApiClient } from "effect/http-api"
 import { FetchHttpClient } from "effect/http"
 import type {
-	AttachmentId,
 	BotId,
 	ChannelId,
 	ChannelMemberId,
@@ -18,17 +17,7 @@ import type {
 } from "@hazel/schema"
 import {
 	ACTOR_SERVICE_ERROR_BOT_MESSAGE,
-	BotGatewayAckFrame,
-	BotGatewayClientFrame,
 	BotGatewayEnvelope,
-	BotGatewayHeartbeatFrame,
-	BotGatewayHelloFrame,
-	BotGatewayReadyFrame,
-	BotGatewayResumeFrame,
-	BotGatewayDispatchFrame,
-	BotGatewayHeartbeatAckFrame,
-	BotGatewayReconnectFrame,
-	BotGatewayInvalidSessionFrame,
 	isTemporaryActorServiceError,
 } from "@hazel/domain"
 import type { IntegrationConnection } from "@hazel/domain/models"
@@ -44,39 +33,30 @@ import {
 	UpdateMessageRequest,
 } from "@hazel/domain/http"
 import { HTML_RENDER_MAX_HEIGHT, HTML_RENDER_MIN_HEIGHT } from "@hazel/domain/html-render"
-import { Channel, ChannelMember, Message } from "@hazel/domain/models"
+import { Cache, Cause, Context, Duration, Effect, Layer, Option, Ref, Schema, Semaphore } from "effect"
+import { BotAuth } from "./auth.ts"
 import {
-	Cache,
-	Cause,
-	Config,
-	Duration,
-	Effect,
-	Layer,
-	LogLevel,
-	ManagedRuntime,
-	Option,
-	Ref,
-	Schema,
-	Semaphore,
-	Context,
-} from "effect"
-import { BotAuth, createAuthContextFromToken } from "./auth.ts"
-import { createLoggerLayer, logLevelFromString, type BotLogConfig, type LogFormat } from "./log-config.ts"
-import { createCommandLogContext, withLogContext, type BotIdentity } from "./log-context.ts"
-import {
-	CommandGroup,
-	EmptyCommandGroup,
-	type CommandDef,
-	type EmptyCommands,
-	type TypedCommandContext,
-} from "./command.ts"
+	HazelBotRuntimeConfigTag,
+	type ChannelHandler,
+	type ChannelMemberHandler,
+	type ChannelMemberType,
+	type ChannelType,
+	type CommandHandler,
+	type HazelBotRuntimeConfig,
+	type HtmlRenderInput,
+	type MentionHandler,
+	type MessageHandler,
+	type MessageType,
+	type SendMessageOptions,
+	type UpdateMessageOptions,
+} from "./bot-types.ts"
+import type { CommandDef, TypedCommandContext } from "./command.ts"
 import {
 	CommandArgsDecodeError,
 	CommandHandlerError,
 	CommandSyncError,
 	EventHandlerError,
 	GatewayDecodeError,
-	GatewayReadError,
 	HtmlRenderPublishError,
 	MentionableSyncError,
 	MessageDeleteError,
@@ -86,16 +66,10 @@ import {
 	MessageSendError,
 	MessageUpdateError,
 } from "./errors.ts"
-import {
-	BotStateStoreTag,
-	InMemoryBotStateStoreLive,
-	InMemoryGatewaySessionStoreLive,
-	GatewaySessionStoreTag,
-	createGatewayWebSocketUrl,
-} from "./gateway.ts"
-import { BotRpcClient, BotRpcClientConfigTag, BotRpcClientLive } from "./rpc/client.ts"
-import { BotHealthServerLive } from "./services/health-server.ts"
-import { createTracingLayer } from "./telemetry.ts"
+import { BotStateStoreTag, GatewaySessionStoreTag } from "./gateway.ts"
+import { runGatewayLoop, type GatewayCursor } from "./gateway-connection.ts"
+import { createCommandLogContext, withLogContext, type BotIdentity } from "./log-context.ts"
+import { BotRpcClient, BotRpcClientConfigTag } from "./rpc/client.ts"
 import {
 	createAIStreamSessionInternal,
 	createStreamSessionInternal,
@@ -106,166 +80,15 @@ import {
 	type MessageCreateFn,
 } from "./streaming/index.ts"
 
+export * from "./bot-types.ts"
+
 const GENERIC_COMMAND_ERROR_MESSAGE = "An unexpected error occurred. Please try again."
 const GATEWAY_SESSION_ID_STATE_KEY = "gateway_session_id"
 
-/**
- * Internal configuration context for HazelBotClient
- * Contains commands to sync and backend URL for HTTP calls
- */
-
-/**
- * `BotGatewayServerFrame` with a DISPATCH batch's events left undecoded, so each envelope is read
- * on its own (`readableEnvelopes`) rather than the whole frame failing over one.
- */
-const LenientServerFrame = Schema.Union([
-	BotGatewayHelloFrame,
-	BotGatewayReadyFrame,
-	Schema.Struct({ ...BotGatewayDispatchFrame.fields, events: Schema.Array(Schema.Unknown) }),
-	BotGatewayHeartbeatAckFrame,
-	BotGatewayReconnectFrame,
-	BotGatewayInvalidSessionFrame,
-])
-const decodeServerFrame = Schema.decodeUnknownSync(LenientServerFrame)
-type LenientDispatchFrame = Extract<
-	Schema.Schema.Type<typeof LenientServerFrame>,
-	{ readonly op: "DISPATCH" }
->
-
-/**
- * One gateway socket's phase. Frames are handled only while its socket is the current one and
- * before it reaches `Closed`; anything that arrives later is dropped.
- */
-type GatewayConnectionPhase =
-	| { readonly _tag: "Connecting" }
-	| { readonly _tag: "AwaitingHello" }
-	| { readonly _tag: "Handshaking"; readonly resume: boolean }
-	| { readonly _tag: "Ready"; readonly sessionId: string }
-	| { readonly _tag: "Closed" }
-
-/** Where the next connection resumes from. */
-interface GatewayCursor {
-	readonly resumeOffset: string
-	readonly sessionId: string | null
-}
 const decodeEnvelope = Schema.decodeUnknownOption(BotGatewayEnvelope)
 const decodeEventType = Schema.decodeUnknownOption(Schema.Struct({ eventType: Schema.String }))
 const eventTypeOf = (event: unknown): string =>
 	Option.match(decodeEventType(event), { onNone: () => "unknown", onSome: (decoded) => decoded.eventType })
-
-/**
- * Close codes the client sends. `WebSocket.close()` only accepts 1000 or 3000-4999 (it throws for
- * protocol codes like 1011), so application reasons use the 4000 range.
- */
-const GatewayCloseCode = {
-	InvalidFrame: 4000,
-	DispatchFailed: 4001,
-	Reconnect: 4002,
-	InvalidSession: 4003,
-} as const
-
-export interface HazelBotRuntimeConfig<Commands extends CommandGroup<any> = CommandGroup<any>> {
-	readonly backendUrl: string
-	readonly gatewayUrl: string
-	readonly botToken: string
-	readonly commands: Commands
-	readonly mentionable: boolean
-	readonly resumeOffset: string
-	readonly maxConcurrentPartitions: number
-	readonly heartbeatIntervalMs?: number
-	/**
-	 * How long a closed connection waits for its in-flight batch before reconnecting anyway
-	 * (default 30s). An abandoned batch is not ACKed, so the server redelivers it.
-	 */
-	readonly dispatchDrainTimeoutMs?: number
-}
-
-export class HazelBotRuntimeConfigTag extends Context.Service<
-	HazelBotRuntimeConfigTag,
-	HazelBotRuntimeConfig
->()("@hazel/bot-sdk/HazelBotRuntimeConfig") {}
-
-/**
- * Hazel-specific type aliases for convenience
- */
-export type MessageType = Schema.Schema.Type<typeof Message.Schema>
-export type ChannelType = Schema.Schema.Type<typeof Channel.Schema>
-export type ChannelMemberType = Schema.Schema.Type<typeof ChannelMember.Schema>
-
-/**
- * Hazel-specific event handlers
- */
-export type MessageHandler<E = EventHandlerError, R = never> = (
-	message: MessageType,
-) => Effect.Effect<void, E, R>
-export type ChannelHandler<E = EventHandlerError, R = never> = (
-	channel: ChannelType,
-) => Effect.Effect<void, E, R>
-export type ChannelMemberHandler<E = EventHandlerError, R = never> = (
-	member: ChannelMemberType,
-) => Effect.Effect<void, E, R>
-
-/**
- * Typed command handler - receives CommandContext with typed args
- */
-export type CommandHandler<Args, E = CommandHandlerError, R = never> = (
-	ctx: TypedCommandContext<Args>,
-) => Effect.Effect<void, E, R>
-
-/**
- * Handler for when the bot is @mentioned in a message
- */
-export type MentionHandler<E = EventHandlerError, R = never> = (
-	message: MessageType,
-) => Effect.Effect<void, E, R>
-
-// Re-export command types for convenience
-export {
-	Command,
-	CommandGroup,
-	type CommandDef,
-	type CommandNames,
-	type TypedCommandContext,
-} from "./command.ts"
-
-/**
- * Options for sending a message
- */
-export interface SendMessageOptions {
-	/** Reply to a specific message */
-	readonly replyToMessageId?: MessageId | null
-	/** Send message in a thread */
-	readonly threadChannelId?: ChannelId | null
-	/** Attachment IDs to include */
-	readonly attachmentIds?: readonly AttachmentId[]
-	/** Embeds to include (rich content, live state, etc.) */
-	readonly embeds?: import("@hazel/domain/models").MessageEmbed.MessageEmbeds | null
-	/** An HTML page to publish and show in an embed after `embeds` (see `HtmlRenderInput`) */
-	readonly html?: HtmlRenderInput
-}
-
-/**
- * A self-contained HTML page shown sandboxed in a message (`client.htmlRender.publish`). Inline
- * its CSS and JS; https assets load, but the page cannot fetch or open sockets. Use the theme CSS
- * variables (`--background`, `--foreground`, `--primary`, `--border`, `--chart-1`...) instead of
- * fixed colors, leave html and body without a background, and avoid vh units (rejected).
- */
-export interface HtmlRenderInput {
-	readonly title: string
-	readonly html: string
-	/** The frame's height until the page reports its own, in CSS pixels (80-2000, default 240) */
-	readonly height?: number
-}
-
-/**
- * Options for updating a message
- */
-export interface UpdateMessageOptions {
-	/** Replace the message's embeds (`null` removes them) */
-	readonly embeds?: import("@hazel/domain/models").MessageEmbed.MessageEmbeds | null
-	/** An HTML page to publish and show in an embed after `embeds` */
-	readonly html?: HtmlRenderInput
-}
 
 const DEFAULT_HTML_RENDER_HEIGHT = 240
 
@@ -297,11 +120,8 @@ const refusedByServer = (cause: Cause.Cause<unknown>): boolean =>
 export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotClient", {
 	make: Effect.gen(function* () {
 		const auth = yield* BotAuth
-		// Get the RPC client from context
 		const rpc = yield* BotRpcClient
-		// Get the RPC client config (for HTTP API calls)
 		const rpcClientConfig = yield* BotRpcClientConfigTag
-		// Create typed HTTP API client for public API endpoints
 		const httpApiClient = yield* HttpApiClient.make(HazelApi, {
 			baseUrl: rpcClientConfig.backendUrl,
 		}).pipe(
@@ -315,17 +135,14 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 				),
 			),
 		)
-		// Get auth context (contains botId, botName, userId for message authoring)
 		const authContext = yield* auth.getContext.pipe(Effect.orDie)
 
-		// Create bot identity for log context
 		const botIdentity: BotIdentity = {
 			botId: authContext.botId,
 			botName: authContext.botName,
 		}
 
-		// Create semaphore for outbound message operations
-		// Limit to 10 concurrent requests to prevent API rate limiting
+		// At most 10 outbound message requests at once, under the API's rate limit.
 		const messageSemaphore = Semaphore.makeUnsafe(10)
 		const messageLimiter = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 			Semaphore.withPermit(messageSemaphore)(effect)
@@ -398,19 +215,16 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 						),
 					)
 
-		// Get the runtime config (optional - contains commands to sync)
 		const runtimeConfigOption = yield* Effect.serviceOption(HazelBotRuntimeConfigTag)
 		const gatewaySessionStore = yield* GatewaySessionStoreTag
 		const botStateStore = yield* BotStateStoreTag
 
-		// Command handler registry - stores handlers keyed by command name
 		// biome-ignore lint/suspicious/noExplicitAny: handlers are typed at registration, stored loosely
 		const commandHandlers = new Map<
 			string,
 			(ctx: TypedCommandContext<any>) => Effect.Effect<void, any, any>
 		>()
 
-		// Mention handler registry - uses Ref for safe mutable state
 		// biome-ignore lint/suspicious/noExplicitAny: handlers are typed at registration, stored loosely
 		type MentionHandlerFn = (message: MessageType) => Effect.Effect<void, any, any>
 		const mentionHandlersRef = yield* Ref.make<Array<MentionHandlerFn>>([])
@@ -427,19 +241,16 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 		const channelMemberAddedHandlersRef = yield* Ref.make<Array<ChannelMemberHandlerFn>>([])
 		const channelMemberRemovedHandlersRef = yield* Ref.make<Array<ChannelMemberHandlerFn>>([])
 
-		// Helper to extract user mentions from content
-		// Mention format: @[userId:USER_ID]
+		// A mention is `@[userId:USER_ID]`.
 		const MENTION_PATTERN = /@\[userId:([^\]]+)\]/g
 		const extractUserMentions = (content: string): string[] =>
 			[...content.matchAll(MENTION_PATTERN)].map((m) => m[1]).filter(Boolean)
 
-		// Get mentionable flag from runtime config
 		const mentionableEnabled = Option.match(runtimeConfigOption, {
 			onNone: () => false,
 			onSome: (c) => c.mentionable ?? false,
 		})
 
-		// Cache for enabled integrations (30s TTL, max 100 entries)
 		const enabledIntegrationsCache = yield* Cache.make({
 			capacity: 100,
 			timeToLive: Duration.seconds(30),
@@ -742,395 +553,64 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 				}),
 			)
 
-		const normalizeSocketPayload = (payload: unknown): string => {
-			if (typeof payload === "string") {
-				return payload
+		const startGatewayLoop = Effect.gen(function* () {
+			const runtimeConfig = getGatewayRuntimeConfig()
+			if (!runtimeConfig) {
+				return
 			}
-			if (payload instanceof ArrayBuffer) {
-				return new TextDecoder().decode(new Uint8Array(payload))
-			}
-			if (ArrayBuffer.isView(payload)) {
-				return new TextDecoder().decode(
-					new Uint8Array(payload.buffer, payload.byteOffset, payload.byteLength),
-				)
-			}
-			return String(payload)
-		}
+			const cursor = yield* Ref.make<GatewayCursor>({
+				resumeOffset: yield* loadResumeOffset(runtimeConfig),
+				sessionId: yield* loadGatewaySessionId(),
+			})
+			const hasConnected = yield* Ref.make(false)
+			const botId = authContext.botId as BotId
 
-		const encodeGatewayFrame = (frame: BotGatewayClientFrame): string => JSON.stringify(frame)
-
-		const startWebSocketGatewayLoop = (runtimeConfig: HazelBotRuntimeConfig) =>
-			Effect.gen(function* () {
-				const services = yield* Effect.context<any>()
-				// The one place the resume point lives: every ACK advances it, and every way a
-				// connection ends (close, error, handler failure, RECONNECT) reconnects from it.
-				const cursorRef = yield* Ref.make<GatewayCursor>({
-					resumeOffset: yield* loadResumeOffset(runtimeConfig),
-					sessionId: yield* loadGatewaySessionId(),
-				})
-				const readCursor = () => Ref.getUnsafe(cursorRef)
-				const updateCursor = (f: (cursor: GatewayCursor) => GatewayCursor) =>
-					Effect.runSyncWith(services)(Ref.update(cursorRef, f))
-				let hasConnected = false
-				// Only this socket's frames are handled; a replaced one's late frames are dropped.
-				let currentSocket: WebSocket | null = null
-
-				const connectOnce = Effect.tryPromise({
-					try: (signal) =>
-						new Promise<void>((resolve, reject) => {
-							const socket = new WebSocket(
-								createGatewayWebSocketUrl(runtimeConfig.gatewayUrl).toString(),
-							)
-							currentSocket = socket
-							let phase: GatewayConnectionPhase = { _tag: "Connecting" }
-							let heartbeatTimer: ReturnType<typeof setInterval> | null = null
-							// Batches run one after another; the next connection waits for the last.
-							let inFlight: Promise<void> = Promise.resolve()
-							// Set when `finish` stops waiting for a hung batch: its late result must not
-							// move the cursor the next connection already owns.
-							let abandoned = false
-
-							const isLive = () => currentSocket === socket && phase._tag !== "Closed"
-
-							/**
-							 * Ends this connection once: drops every later frame, then settles after the
-							 * batch in flight (and `settle`) so the cursor is final when the loop reads it.
-							 */
-							const finish = (outcome: {
-								readonly error?: unknown
-								readonly settle?: Promise<void>
-								readonly close?: { readonly code: number; readonly reason: string }
-							}) => {
-								if (phase._tag === "Closed") {
-									return
-								}
-								phase = { _tag: "Closed" }
-								if (currentSocket === socket) {
-									currentSocket = null
-								}
-								if (heartbeatTimer) {
-									clearInterval(heartbeatTimer)
-								}
-								if (
-									outcome.close &&
-									socket.readyState !== WebSocket.CLOSING &&
-									socket.readyState !== WebSocket.CLOSED
-								) {
-									// A throwing close() must not skip settling, or the loop never retries.
-									try {
-										socket.close(outcome.close.code, outcome.close.reason)
-									} catch (error) {
-										Effect.runForkWith(services)(
-											Effect.logWarning("Failed to close the gateway websocket", {
-												error,
-												code: outcome.close.code,
-											}),
-										)
-									}
-								}
-								const drainMs = runtimeConfig.dispatchDrainTimeoutMs ?? 30_000
-								let drainTimer: ReturnType<typeof setTimeout> | undefined
-								const drained = Promise.allSettled([inFlight, outcome.settle]).then(
-									() => true,
-								)
-								const timedOut = new Promise<false>((resolveTimeout) => {
-									drainTimer = setTimeout(() => resolveTimeout(false), drainMs)
-								})
-								void Promise.race([drained, timedOut]).then((finished) => {
-									clearTimeout(drainTimer)
-									if (!finished) {
-										abandoned = true
-										Effect.runForkWith(services)(
-											Effect.logWarning(
-												"Gateway batch still running after the connection closed; reconnecting without it",
-												{ botId: authContext.botId, drainTimeoutMs: drainMs },
-											),
-										)
-									}
-									if (outcome.error === undefined) {
-										resolve()
-									} else {
-										reject(outcome.error)
-									}
-								})
-							}
-
-							signal.addEventListener("abort", () =>
-								finish({ close: { code: 1000, reason: "bot_stopped" } }),
-							)
-
-							const sendFrame = (frame: BotGatewayClientFrame) => {
-								if (socket.readyState === WebSocket.OPEN) {
-									socket.send(encodeGatewayFrame(frame))
-								}
-							}
-
-							const startHeartbeat = (
-								hello: Schema.Schema.Type<typeof BotGatewayHelloFrame>,
-							) => {
-								const intervalMs =
-									runtimeConfig.heartbeatIntervalMs ?? hello.heartbeatIntervalMs
-								if (heartbeatTimer) {
-									clearInterval(heartbeatTimer)
-								}
-								heartbeatTimer = setInterval(() => {
-									sendFrame({
-										op: "HEARTBEAT",
-										sessionId:
-											(phase._tag === "Ready"
-												? phase.sessionId
-												: readCursor().sessionId) ?? undefined,
-									} satisfies Schema.Schema.Type<typeof BotGatewayHeartbeatFrame>)
-								}, intervalMs)
-							}
-
-							const handleDispatch = (frame: LenientDispatchFrame) =>
-								Effect.runPromiseWith(services)(
-									Effect.gen(function* () {
-										yield* processGatewayBatch(yield* readableEnvelopes(frame.events))
-										if (abandoned) {
-											return
-										}
-										yield* gatewaySessionStore.save(
-											authContext.botId as BotId,
-											frame.nextOffset,
-										)
-									}),
-								).then(() => {
-									if (abandoned) {
-										return
-									}
-									// The handlers ran: even if this socket died meanwhile, the next
-									// connection must not replay this batch.
-									updateCursor((cursor) => ({ ...cursor, resumeOffset: frame.nextOffset }))
-									if (isLive()) {
-										sendFrame({
-											op: "ACK",
-											sessionId: frame.sessionId,
-											nextOffset: frame.nextOffset,
-										} satisfies Schema.Schema.Type<typeof BotGatewayAckFrame>)
-									}
-								})
-
-							socket.addEventListener("open", () => {
-								if (isLive() && phase._tag === "Connecting") {
-									phase = { _tag: "AwaitingHello" }
-								}
-							})
-
-							socket.addEventListener("message", (event) => {
-								if (!isLive()) {
-									return
-								}
-								const payload = normalizeSocketPayload(event.data)
-								let frame: Schema.Schema.Type<typeof LenientServerFrame>
-								try {
-									frame = decodeServerFrame(JSON.parse(payload))
-								} catch (error) {
-									finish({
-										error,
-										close: {
-											code: GatewayCloseCode.InvalidFrame,
-											reason: "invalid_gateway_frame",
-										},
-									})
-									return
-								}
-
-								switch (frame.op) {
-									case "HELLO": {
-										if (phase._tag !== "Connecting" && phase._tag !== "AwaitingHello") {
-											return
-										}
-										startHeartbeat(frame)
-										const cursor = readCursor()
-										// Before sending: the reply may arrive before `send` returns.
-										phase = { _tag: "Handshaking", resume: cursor.sessionId !== null }
-										sendFrame(
-											cursor.sessionId
-												? ({
-														op: "RESUME",
-														botToken: runtimeConfig.botToken,
-														sessionId: cursor.sessionId,
-														resumeOffset: cursor.resumeOffset,
-													} satisfies Schema.Schema.Type<
-														typeof BotGatewayResumeFrame
-													>)
-												: {
-														op: "IDENTIFY",
-														botToken: runtimeConfig.botToken,
-														resumeOffset: cursor.resumeOffset,
-													},
-										)
-										return
-									}
-									case "READY": {
-										if (phase._tag !== "Handshaking") {
-											return
-										}
-										phase = { _tag: "Ready", sessionId: frame.sessionId }
-										updateCursor((cursor) => ({ ...cursor, sessionId: frame.sessionId }))
-										Effect.runPromiseWith(services)(
-											setBotState(
-												GATEWAY_SESSION_ID_STATE_KEY,
-												Schema.String,
-												frame.sessionId,
-											).pipe(
-												Effect.catchTags({
-													GatewaySessionStoreError: (error) =>
-														Effect.logWarning(
-															"Failed to persist gateway session id",
-															{
-																error,
-																botId: authContext.botId,
-																sessionId: frame.sessionId,
-															},
-														),
-												}),
-												Effect.andThen(
-													Effect.logInfo(
-														hasConnected || frame.resumed
-															? "Bot gateway websocket reconnected"
-															: "Bot gateway websocket connected",
-														{
-															botId: authContext.botId,
-															sessionId: frame.sessionId,
-															resumed: frame.resumed,
-															offset: readCursor().resumeOffset,
-														},
-													),
-												),
-											),
-										).catch(() => undefined)
-										hasConnected = true
-										return
-									}
-									case "DISPATCH": {
-										if (phase._tag !== "Ready") {
-											return
-										}
-										inFlight = inFlight
-											.then(() => (isLive() ? handleDispatch(frame) : undefined))
-											.catch((error) =>
-												finish({
-													error,
-													close: {
-														code: GatewayCloseCode.DispatchFailed,
-														reason: "dispatch_failed",
-													},
-												}),
-											)
-										return
-									}
-									case "HEARTBEAT_ACK": {
-										return
-									}
-									case "RECONNECT": {
-										finish({
-											close: { code: GatewayCloseCode.Reconnect, reason: "reconnect" },
-										})
-										return
-									}
-									case "INVALID_SESSION": {
-										// Reached only by the live socket: a replaced one is already
-										// Closed, so it cannot wipe the session that replaced it.
-										const reset = inFlight
-											.then(() =>
-												Effect.runPromiseWith(services)(
-													Effect.gen(function* () {
-														// The drain gave up and the next connection owns the
-														// cursor: a late reset must not rewind it to "now".
-														if (abandoned) {
-															return
-														}
-														yield* gatewaySessionStore.save(
-															authContext.botId as BotId,
-															runtimeConfig.resumeOffset,
-														)
-														yield* deleteBotState(GATEWAY_SESSION_ID_STATE_KEY)
-													}).pipe(
-														Effect.catchTags({
-															GatewaySessionStoreError: (error) =>
-																Effect.logWarning(
-																	"Failed to clear saved gateway session after invalidation",
-																	{
-																		error,
-																		botId: authContext.botId,
-																		sessionId: readCursor().sessionId,
-																	},
-																),
-														}),
-													),
-												),
-											)
-											.catch(() => undefined)
-											.then(() => {
-												if (abandoned) {
-													return
-												}
-												updateCursor(() => ({
-													resumeOffset: runtimeConfig.resumeOffset,
-													sessionId: null,
-												}))
-											})
-										finish({
-											settle: reset,
-											close: {
-												code: GatewayCloseCode.InvalidSession,
-												reason: "invalid_session",
-											},
-										})
-										return
-									}
-								}
-							})
-
-							socket.addEventListener("error", () => {
-								finish({ error: new Error("Gateway websocket connection failed") })
-							})
-
-							socket.addEventListener("close", () => {
-								finish({})
-							})
+			yield* runGatewayLoop({
+				gatewayUrl: runtimeConfig.gatewayUrl,
+				botToken: runtimeConfig.botToken,
+				botId,
+				heartbeatIntervalMs: runtimeConfig.heartbeatIntervalMs,
+				dispatchDrainTimeoutMs: runtimeConfig.dispatchDrainTimeoutMs,
+				defaultResumeOffset: runtimeConfig.resumeOffset,
+				cursor,
+				processBatch: (events) => readableEnvelopes(events).pipe(Effect.flatMap(processGatewayBatch)),
+				saveOffset: (offset) => gatewaySessionStore.save(botId, offset),
+				onReady: (frame) =>
+					setBotState(GATEWAY_SESSION_ID_STATE_KEY, Schema.String, frame.sessionId).pipe(
+						Effect.catchTags({
+							GatewaySessionStoreError: (error) =>
+								Effect.logWarning("Failed to persist gateway session id", {
+									error,
+									botId,
+									sessionId: frame.sessionId,
+								}),
+							SchemaError: (error) =>
+								Effect.logWarning("Failed to encode gateway session id", { error, botId }),
 						}),
-					catch: (cause) =>
-						new GatewayReadError({
-							message: "Failed to connect to bot gateway websocket",
-							cause,
-						}),
-				})
-
-				yield* Effect.forever(
-					connectOnce.pipe(
-						Effect.catch((error) =>
-							Ref.get(cursorRef).pipe(
-								Effect.flatMap((cursor) =>
-									Effect.logWarning("Bot gateway websocket failed, retrying", {
-										error,
-										botId: authContext.botId,
-										offset: cursor.resumeOffset,
-										sessionId: cursor.sessionId,
-									}),
-								),
-								Effect.andThen(Effect.sleep(Duration.seconds(1))),
+						Effect.andThen(Ref.getAndSet(hasConnected, true)),
+						Effect.flatMap((reconnected) =>
+							Effect.logInfo(
+								reconnected || frame.resumed
+									? "Bot gateway websocket reconnected"
+									: "Bot gateway websocket connected",
+								{ botId, sessionId: frame.sessionId, resumed: frame.resumed },
 							),
 						),
-						Effect.andThen(Effect.sleep(Duration.millis(250))),
 					),
-				).pipe(Effect.forkScoped)
-			})
+				resetSession: Effect.gen(function* () {
+					yield* gatewaySessionStore.save(botId, runtimeConfig.resumeOffset)
+					yield* deleteBotState(GATEWAY_SESSION_ID_STATE_KEY)
+				}).pipe(
+					Effect.catchTag("GatewaySessionStoreError", (error) =>
+						Effect.logWarning("Failed to clear saved gateway session after invalidation", {
+							error,
+							botId,
+						}),
+					),
+				),
+			}).pipe(Effect.forkScoped)
+		})
 
-		const startGatewayLoop = () =>
-			Effect.gen(function* () {
-				const runtimeConfig = getGatewayRuntimeConfig()
-				if (!runtimeConfig) {
-					return
-				}
-
-				yield* startWebSocketGatewayLoop(runtimeConfig)
-			})
-
-		// Get command group from runtime config for schema decoding
 		const commandGroup = Option.map(runtimeConfigOption, (c) => c.commands)
 
 		/**
@@ -1138,8 +618,6 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 		 */
 		const schemaFieldsToArgs = (fields: Schema.Struct.Fields) => {
 			return Object.entries(fields).map(([name, fieldSchema]) => {
-				// Check if the field is optional by looking at the schema's AST
-				// PropertySignature with isOptional or Schema with optional wrapper
 				const isOptional =
 					"isOptional" in fieldSchema && typeof fieldSchema.isOptional === "boolean"
 						? fieldSchema.isOptional
@@ -1169,7 +647,6 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 
 					yield* Effect.logDebug(`Syncing ${cmds.length} commands with backend...`)
 
-					// Call the sync endpoint using type-safe HttpApiClient
 					const response = yield* httpApiClient["bot-commands"].syncCommands({
 						payload: new SyncBotCommandsRequest({
 							commands: cmds.map((cmd: CommandDef) => ({
@@ -1849,13 +1326,11 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 			start: Effect.gen(function* () {
 				yield* Effect.logDebug("Starting bot client...")
 
-				// Sync commands with backend (if configured)
 				yield* syncCommands
 
-				// Sync mentionable flag with backend
 				yield* syncMentionable
 
-				yield* startGatewayLoop()
+				yield* startGatewayLoop
 
 				yield* Effect.logDebug("Bot client started successfully")
 			}),
@@ -2010,264 +1485,4 @@ export class HazelBotClient extends Context.Service<HazelBotClient>()("HazelBotC
 	}),
 }) {
 	static readonly layer = Layer.effect(this, this.make)
-}
-
-/**
- * Configuration for creating a Hazel bot
- */
-export interface HazelBotConfig<Commands extends CommandGroup<any> = EmptyCommands> {
-	/**
-	 * Backend URL for RPC API calls
-	 * @default "https://api.hazel.sh"
-	 * @example "http://localhost:3003" // For local development
-	 */
-	readonly backendUrl?: string
-
-	/**
-	 * Gateway URL for durable bot event delivery.
-	 * @default "https://bot-gateway.hazel.sh"
-	 */
-	readonly gatewayUrl?: string
-
-	/**
-	 * Bot authentication token (required)
-	 */
-	readonly botToken: string
-
-	/**
-	 * Slash commands this bot supports (optional)
-	 * Commands are synced to the backend on start and appear in the / autocomplete
-	 *
-	 * @example
-	 * ```typescript
-	 * const EchoCommand = Command.make("echo", {
-	 *   description: "Echo text back",
-	 *   args: { text: Schema.String },
-	 * })
-	 *
-	 * const commands = CommandGroup.make(EchoCommand)
-	 * ```
-	 */
-	readonly commands?: Commands
-
-	/**
-	 * Enable @mention handling. When true, the bot registers as mentionable
-	 * and triggers onMention handlers when users @ the bot in messages.
-	 * @default false
-	 */
-	readonly mentionable?: boolean
-
-	/**
-	 * Offset to start from when no saved session offset exists.
-	 * Use `"now"` to tail only new events or `"-1"` to replay from the beginning.
-	 * @default "now"
-	 */
-	readonly resumeOffset?: string
-
-	/**
-	 * Optional session store for persisting the last acknowledged durable-stream offset.
-	 * Defaults to an in-memory store.
-	 */
-	readonly sessionStore?: import("./gateway.ts").GatewaySessionStore
-
-	/**
-	 * Optional bot-local state store for durable bot state like tracked thread mappings.
-	 * Defaults to an in-memory store.
-	 */
-	readonly stateStore?: import("./gateway.ts").BotStateStore
-
-	/**
-	 * Maximum number of gateway partitions to process concurrently.
-	 * Ordering is still preserved within each partition.
-	 * @default 8
-	 */
-	readonly maxConcurrentPartitions?: number
-
-	/**
-	 * Override websocket heartbeat cadence when the gateway HELLO frame should be ignored.
-	 */
-	readonly heartbeatIntervalMs?: number
-
-	/**
-	 * How long a closed connection waits for its in-flight batch before reconnecting anyway.
-	 * @default 30000
-	 */
-	readonly dispatchDrainTimeoutMs?: number
-
-	/**
-	 * Service name for tracing (optional)
-	 * @default "hazel-bot"
-	 */
-	readonly serviceName?: string
-
-	/**
-	 * Health check server port. Set to `false` to disable.
-	 * @default 0 (OS-assigned)
-	 */
-	readonly healthPort?: number | false
-
-	/**
-	 * Logging configuration (optional)
-	 *
-	 * @example
-	 * ```typescript
-	 * const runtime = createHazelBot({
-	 *   botToken: process.env.BOT_TOKEN!,
-	 *   logging: {
-	 *     level: LogLevel.Debug,  // Enable DEBUG logs
-	 *     format: "pretty",       // Human-readable output
-	 *   },
-	 * })
-	 * ```
-	 */
-	readonly logging?: {
-		/**
-		 * Minimum log level to output
-		 * @default LogLevel.Info
-		 */
-		readonly level?: LogLevel.LogLevel
-		/**
-		 * Output format: "pretty" for development, "structured" for production
-		 * @default Automatic based on NODE_ENV
-		 */
-		readonly format?: LogFormat
-	}
-}
-
-/**
- * Create a Hazel bot runtime with pre-configured Hazel gateway events
- *
- * This is the simplest way to create a bot for Hazel integrations.
- * All inbound Hazel events are delivered over the gateway websocket.
- *
- * @example
- * ```typescript
- * import { createHazelBot, HazelBotClient, Command, CommandGroup } from "@hazel-chat/bot-sdk"
- * import { Context, Schema } from "effect"
- *
- * // Define typesafe commands
- * const EchoCommand = Command.make("echo", {
- *   description: "Echo text back",
- *   args: { text: Schema.String },
- * })
- *
- * const commands = CommandGroup.make(EchoCommand)
- *
- * const runtime = createHazelBot({
- *   botToken: process.env.BOT_TOKEN!,
- *   commands,
- * })
- *
- * const program = Effect.gen(function* () {
- *   const bot = yield* HazelBotClient
- *
- *   // Typesafe command handler - ctx.args.text is typed as string
- *   yield* bot.onCommand(EchoCommand, (ctx) =>
- *     Effect.gen(function* () {
- *       yield* bot.message.send(ctx.channelId, `Echo: ${ctx.args.text}`)
- *     })
- *   )
- *
- *   yield* bot.start
- * })
- *
- * runtime.runPromise(program.pipe(Effect.scoped))
- * ```
- */
-export const createHazelBot = <Commands extends CommandGroup<any> = EmptyCommands>(
-	config: HazelBotConfig<Commands>,
-): ManagedRuntime.ManagedRuntime<HazelBotClient, unknown> => {
-	// Create logger layer with configurable level and format
-	// Defaults: INFO level, format based on NODE_ENV
-	// LOG_LEVEL env var overrides config (e.g. LOG_LEVEL=debug bun run dev)
-	const LoggerLayer = Layer.unwrap(
-		Effect.gen(function* () {
-			const nodeEnv = yield* Config.String("NODE_ENV").pipe(Config.withDefault("development"))
-			const envLogLevel = yield* Config.String("LOG_LEVEL").pipe(Config.withDefault(""))
-			const defaultFormat: LogFormat = nodeEnv === "production" ? "structured" : "pretty"
-
-			const resolvedLevel = envLogLevel
-				? logLevelFromString(envLogLevel)
-				: (config.logging?.level ?? "Info")
-
-			const logConfig: BotLogConfig = {
-				level: resolvedLevel,
-				format: config.logging?.format ?? defaultFormat,
-			}
-
-			return createLoggerLayer(logConfig)
-		}),
-	)
-
-	// Create tracing layer with configurable service name
-	const TracingLayer = createTracingLayer(config.serviceName ?? "hazel-bot")
-
-	// Create health server layer (enabled by default on port 0 = OS-assigned)
-	const healthPort = config.healthPort ?? 0
-	const HealthServerLayer =
-		config.healthPort === false ? Layer.empty : BotHealthServerLive(healthPort as number)
-
-	const AllLayers = Layer.mergeAll(makeHazelBotLayer(config), HealthServerLayer).pipe(
-		Layer.provide(LoggerLayer),
-		Layer.provide(TracingLayer),
-	)
-
-	// Create runtime
-	return ManagedRuntime.make(AllLayers as Layer.Layer<HazelBotClient, any>)
-}
-
-/**
- * The bot client and the services it needs, without logging, tracing or a health server: for a
- * host that brings its own (a Durable Object, see `@hazel-chat/bot-sdk/cloudflare`), where the
- * layer picks up the host's logger, tracer and `ConfigProvider`. {@link createHazelBot} adds them.
- */
-export const makeHazelBotLayer = <Commands extends CommandGroup<any> = EmptyCommands>(
-	config: HazelBotConfig<Commands>,
-): Layer.Layer<HazelBotClient, unknown> => {
-	const backendUrl = config.backendUrl ?? "https://api.hazel.sh"
-	const gatewayUrl = config.gatewayUrl ?? "https://bot-gateway.hazel.sh"
-	const AuthLayer = Layer.unwrap(
-		createAuthContextFromToken(config.botToken, backendUrl).pipe(
-			Effect.map((context) => BotAuth.layer(context)),
-		),
-	)
-
-	// Create the RPC client config layer
-	const RpcClientConfigLayer = Layer.succeed(BotRpcClientConfigTag, {
-		backendUrl,
-		botToken: config.botToken,
-	})
-
-	// Create the scoped RPC client layer
-	const RpcClientLayer = BotRpcClientLive.pipe(Layer.provide(RpcClientConfigLayer))
-
-	// Create runtime config layer for gateway consumption, command syncing, and mentionable state.
-	const RuntimeConfigLayer = Layer.succeed(HazelBotRuntimeConfigTag, {
-		backendUrl,
-		gatewayUrl,
-		botToken: config.botToken,
-		commands: config.commands ?? EmptyCommandGroup,
-		mentionable: config.mentionable ?? false,
-		resumeOffset: config.resumeOffset ?? "now",
-		maxConcurrentPartitions: config.maxConcurrentPartitions ?? 8,
-		heartbeatIntervalMs: config.heartbeatIntervalMs,
-		dispatchDrainTimeoutMs: config.dispatchDrainTimeoutMs,
-	})
-
-	const GatewaySessionStoreLayer = config.sessionStore
-		? Layer.succeed(GatewaySessionStoreTag, config.sessionStore)
-		: InMemoryGatewaySessionStoreLive
-
-	const BotStateStoreLayer = config.stateStore
-		? Layer.succeed(BotStateStoreTag, config.stateStore)
-		: InMemoryBotStateStoreLive
-
-	return HazelBotClient.layer.pipe(
-		Layer.provide(RpcClientLayer),
-		Layer.provide(RpcClientConfigLayer),
-		Layer.provide(BotStateStoreLayer),
-		Layer.provide(GatewaySessionStoreLayer),
-		Layer.provide(RuntimeConfigLayer),
-		Layer.provide(AuthLayer),
-	) as Layer.Layer<HazelBotClient, unknown>
 }

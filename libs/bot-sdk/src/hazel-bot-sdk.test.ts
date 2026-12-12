@@ -82,6 +82,13 @@ class FakeWebSocket {
 		this.listeners.set(type, existing)
 	}
 
+	removeEventListener(type: string, listener: (event: any) => void) {
+		this.listeners.set(
+			type,
+			(this.listeners.get(type) ?? []).filter((existing) => existing !== listener),
+		)
+	}
+
 	send(data: string) {
 		const frame = JSON.parse(data) as Schema.Schema.Type<typeof BotGatewayClientFrame>
 		FakeWebSocket.onSend?.(this, frame)
@@ -951,6 +958,40 @@ describe("HazelBotClient durable gateway", () => {
 					expect(result.handled).toEqual([])
 					expect(result.savedOffsets).toEqual([])
 					expect(result.framesBySocket[0]?.map((frame) => frame.op)).toEqual(["IDENTIFY"])
+				}),
+			))
+
+		it("still handles frames a socket received before it failed", () =>
+			Effect.runPromise(
+				Effect.gen(function* () {
+					const result = yield* runGateway({
+						waitMs: 1_800,
+						untilHandshakeOn: 1,
+						onSend: (socket, index, frame) => {
+							if (index === 0 && frame.op === "IDENTIFY") {
+								socket.emitServerFrame({
+									op: "READY",
+									sessionId: "session-1",
+									resumed: false,
+									resumeOffset: "now",
+								})
+								socket.emitError()
+								socket.emitServerFrame({
+									op: "DISPATCH",
+									sessionId: "session-1",
+									events: [echoEnvelope("late", "d1")],
+									nextOffset: "1",
+								})
+							}
+						},
+					})
+
+					// READY came before the error, so the next connection resumes its session.
+					expect(handshakeOf(result.framesBySocket[1] ?? [])).toMatchObject({
+						op: "RESUME",
+						sessionId: "session-1",
+					})
+					expect(result.handled).toEqual([])
 				}),
 			))
 
