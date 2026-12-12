@@ -309,7 +309,8 @@ export const phoneCallLayer = (deps: PhoneCallDeps) =>
 									SetDeafened: ({ deafened }) => voice.setDeafened(deafened),
 									SetPeerVolume: ({ peerId, volume }) =>
 										voice.setPeerVolume(peerId, volume),
-									// The output picked; "System default" (null) hands the route back to iOS.
+									// The output picked. "System default" (null, which every join replays) is the route a
+									// call starts on.
 									SetOutputDevice: ({ deviceId }) => voice.setOutput(deviceId ?? "system"),
 									SetNoise: ({ mode }) => {
 										for (const event of unsupported(mode)) Queue.offerUnsafe(queue, event)
