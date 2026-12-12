@@ -62,6 +62,7 @@ export const encodeExit = (rpc: Rpc.AnyWithProps, exit: Exit.Exit<unknown, unkno
 				Exit.die(`${rpc._tag} failed with a value its error schema rejects: ${error.message}`),
 			),
 		),
+		// Invariant: what is left is encoding a defect with the RPC's own exit schema, which takes any defect.
 		Effect.orDie,
 	)
 

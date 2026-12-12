@@ -58,6 +58,7 @@ export const readChatSyncLinks: Effect.Effect<SetChatSyncLinksPayload, never, Da
 				() => noLinks,
 			),
 		),
+		// Invariant: this reads the channel's own storage, a value only its outbox writes; callers have no error channel, so a storage failure is a defect.
 		Effect.orDie,
 	)
 

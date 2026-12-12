@@ -23,28 +23,24 @@ export const AgentNotificationsCall = defineCall("user.agentNotifications", "use
 	error: Schema.Never,
 })
 
-export const agentNotifications = Effect.fn("UserObject.agentNotifications")(
-	function* (payload: typeof AgentNotificationsCall.payload.Type) {
-		const db = yield* Database.Database
-		const rows = yield* db.run(
-			SQLite.from(schema.notificationsTable)
-				.select()
-				.where(($) => [
-					payload.unreadOnly ? $.readAt.isNull() : undefined,
-					$.resourceType.eq("message"),
-				])
-				.orderBy(($) => [[$.createdAt, "desc"]])
-				.limit(Math.max(1, Math.min(payload.limit, 100))),
-		)
-		return rows.map((row) => ({
-			id: row.id,
-			channelId:
-				row.targetedResourceType === "channel" ? (row.targetedResourceId as ChannelId | null) : null,
-			messageId: row.resourceId as MessageId | null,
-			reason: row.reason,
-			createdAt: row.createdAt,
-			read: row.readAt !== null,
-		}))
-	},
-	Effect.catchTag("DatabaseError", (error) => Effect.die(error)),
-)
+export const agentNotifications = Effect.fn("UserObject.agentNotifications")(function* (
+	payload: typeof AgentNotificationsCall.payload.Type,
+) {
+	const db = yield* Database.Database
+	const rows = yield* db.run(
+		SQLite.from(schema.notificationsTable)
+			.select()
+			.where(($) => [payload.unreadOnly ? $.readAt.isNull() : undefined, $.resourceType.eq("message")])
+			.orderBy(($) => [[$.createdAt, "desc"]])
+			.limit(Math.max(1, Math.min(payload.limit, 100))),
+	)
+	return rows.map((row) => ({
+		id: row.id,
+		channelId:
+			row.targetedResourceType === "channel" ? (row.targetedResourceId as ChannelId | null) : null,
+		messageId: row.resourceId as MessageId | null,
+		reason: row.reason,
+		createdAt: row.createdAt,
+		read: row.readAt !== null,
+	}))
+})

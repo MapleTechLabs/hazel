@@ -92,6 +92,7 @@ export const handleBrokerCallbackRoute = Effect.gen(function* () {
 	if (Option.isNone(provider)) return notFound()
 	const client = yield* loadBrokerClientConfig
 	if (Option.isNone(client)) return notFound()
+	// Invariant: a missing or malformed setting is a misconfigured deploy, so a defect.
 	const frontendUrl = yield* Config.String("FRONTEND_URL").pipe(Effect.orDie)
 	const failed = (returnTo: string, code: OAuthErrorCode) =>
 		seeOther(buildRedirectUrl(returnTo, provider.value, "error", code))

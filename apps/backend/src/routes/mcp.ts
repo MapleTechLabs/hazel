@@ -10,7 +10,7 @@
  * chat shows "via <agent>" to the author's organization. Edits and deletes are limited to the
  * user's own messages.
  */
-import { SQLite, schema } from "@hazel/db"
+import { type DatabaseError, SQLite, schema } from "@hazel/db"
 import { CurrentUser } from "@hazel/domain"
 import { type AgentScope, DEFAULT_AGENT_SCOPES } from "@hazel/domain/http"
 import {
@@ -177,7 +177,11 @@ interface Tool {
 	readonly scopes: ReadonlyArray<AgentScope>
 	readonly inputSchema: Record<string, unknown>
 	readonly readOnly: boolean
-	readonly run: (args: Record<string, unknown>, ctx: ToolContext) => Effect.Effect<unknown, ToolError, any>
+	/** A storage failure is not the tool's: the request answers it as "Hazel is unavailable" (503). */
+	readonly run: (
+		args: Record<string, unknown>,
+		ctx: ToolContext,
+	) => Effect.Effect<unknown, ToolError | DatabaseError, any>
 }
 
 const str = (description: string) => ({ type: "string", description })
@@ -224,7 +228,7 @@ const argLimit = (args: Record<string, unknown>, fallback: number, max: number) 
 /** The channel's index row: its org and the `ChannelObject` holding its messages (a Connect mount's host). */
 const channelInfo = (channelId: ChannelId) =>
 	Effect.gen(function* () {
-		const index = yield* (yield* Directory).channel(channelId).pipe(Effect.orDie)
+		const index = yield* (yield* Directory).channel(channelId)
 		if (Option.isNone(index) || index.value.deletedAt !== null)
 			return yield* toolError(`No channel ${channelId}`)
 		return {
@@ -239,13 +243,12 @@ const namesOf = (ids: Iterable<string>) =>
 		// One statement binds at most 100 parameters (`lib/sql-limits.ts`).
 		const unique = [...new Set(ids)].slice(0, ID_BATCH)
 		if (unique.length === 0) return new Map<string, string>()
-		const rows = yield* (yield* Directory).db
-			.run(
-				SQLite.from(schema.usersTable)
-					.select("id", "firstName", "lastName")
-					.where(($) => [$.id.in_(...(unique as Array<UserId>))]),
-			)
-			.pipe(Effect.orDie)
+		const rows = yield* (yield* Directory).db.run(
+			SQLite.from(schema.usersTable)
+				.select("id", "firstName", "lastName")
+				.where(($) => [$.id.in_(...(unique as Array<UserId>))]),
+		)
+
 		return new Map(rows.map((row) => [row.id as string, `${row.firstName} ${row.lastName}`.trim()]))
 	})
 
@@ -1069,8 +1072,8 @@ const tools: ReadonlyArray<Tool> = [
 		run: (_args, ctx) =>
 			Effect.gen(function* () {
 				const directory = yield* Directory
-				const ids = yield* directory.organizationsOf(ctx.user.id).pipe(Effect.orDie)
-				const orgs = yield* Effect.forEach(ids, (id) => directory.org(id).pipe(Effect.orDie))
+				const ids = yield* directory.organizationsOf(ctx.user.id)
+				const orgs = yield* Effect.forEach(ids, (id) => directory.org(id))
 				return {
 					organizations: orgs.flatMap((org) =>
 						Option.isSome(org) && org.value.deletedAt === null
@@ -1093,7 +1096,7 @@ const tools: ReadonlyArray<Tool> = [
 				const directory = yield* Directory
 				const orgIds =
 					args.organization_id === undefined
-						? yield* directory.organizationsOf(ctx.user.id).pipe(Effect.orDie)
+						? yield* directory.organizationsOf(ctx.user.id)
 						: Option.match(decodeOrgId(args.organization_id), {
 								onNone: () => [],
 								onSome: (id) => [id],
@@ -1183,7 +1186,7 @@ const tools: ReadonlyArray<Tool> = [
 						? [(yield* channelInfo(channelId)).organizationId]
 						: args.organization_id !== undefined
 							? Option.toArray(decodeOrgId(args.organization_id))
-							: yield* directory.organizationsOf(ctx.user.id).pipe(Effect.orDie)
+							: yield* directory.organizationsOf(ctx.user.id)
 				const pages = yield* Effect.forEach(orgIds, (organizationId) => {
 					const search: MessageSearchPayload =
 						channelId === undefined

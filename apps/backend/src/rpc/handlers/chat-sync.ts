@@ -695,6 +695,7 @@ export const ChatSyncRpcLive = ChatSyncRpcs.toLayer(
 
 			"chatSync.email.create": (payload) =>
 				Effect.gen(function* () {
+					// Invariant: a missing or malformed setting is a misconfigured deploy, so a defect.
 					const domains = yield* EmailDomainsConfig.pipe(Effect.orDie)
 					return yield* db.transaction(
 						Effect.gen(function* () {

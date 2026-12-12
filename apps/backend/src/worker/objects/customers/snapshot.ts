@@ -24,6 +24,7 @@ import {
 } from "@hazel/domain/customers"
 import type { CustomerAccountId, CustomerContactId, CustomerSubscriptionId } from "@hazel/schema"
 import { Effect, Option } from "effect"
+import { installedSettings } from "./defaults"
 import { type RuleInput, activityWindowDays } from "./evaluate"
 import { groupFacts, latest } from "./group-facts"
 import {
@@ -463,10 +464,7 @@ export const loadBase = Effect.fn("Customers.loadBase")(function* (
 ) {
 	const db = yield* Database.Database
 	const today = dayOf(now)
-	const settingsRow = yield* db.first(SQLite.from(schema.customerSettingsTable).select().limit(1))
-	if (Option.isNone(settingsRow))
-		return yield* Effect.die(new Error("Customers defaults are not installed"))
-	const settings = settingsRow.value
+	const settings = yield* installedSettings
 	const currency = settings.reportingCurrency
 
 	const connections = yield* db.run(SQLite.from(schema.customerConnectionsTable).select())

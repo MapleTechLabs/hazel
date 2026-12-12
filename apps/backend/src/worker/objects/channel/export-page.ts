@@ -109,19 +109,14 @@ const readPage = (table: ChannelExportTable, after: string | null, limit: number
 		}
 	})
 
-export const exportPage = Effect.fn("ChannelObject.exportPage")(
-	function* (payload: typeof ChannelExportPageCall.payload.Type) {
-		const limit = Math.max(1, Math.min(CHANNEL_EXPORT_MAX_PAGE, Math.floor(payload.limit)))
-		const rows: ReadonlyArray<{ readonly id: string }> = yield* readPage(
-			payload.table,
-			payload.after,
-			limit,
-		)
-		yield* Effect.annotateCurrentSpan({ "export.table": payload.table, "export.rows": rows.length })
-		return {
-			rows: rows.map(toJson),
-			next: rows.length < limit ? null : (rows[rows.length - 1]?.id ?? null),
-		}
-	},
-	Effect.catchTag("DatabaseError", (error) => Effect.die(error)),
-)
+export const exportPage = Effect.fn("ChannelObject.exportPage")(function* (
+	payload: typeof ChannelExportPageCall.payload.Type,
+) {
+	const limit = Math.max(1, Math.min(CHANNEL_EXPORT_MAX_PAGE, Math.floor(payload.limit)))
+	const rows: ReadonlyArray<{ readonly id: string }> = yield* readPage(payload.table, payload.after, limit)
+	yield* Effect.annotateCurrentSpan({ "export.table": payload.table, "export.rows": rows.length })
+	return {
+		rows: rows.map(toJson),
+		next: rows.length < limit ? null : (rows[rows.length - 1]?.id ?? null),
+	}
+})

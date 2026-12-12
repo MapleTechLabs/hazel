@@ -103,6 +103,7 @@ export const loadBrokerConfig = Effect.gen(function* () {
 		stateKey: stateKey.value,
 		signingKey: signingKey.value as Jwk,
 	})
+	// Invariant: a missing or malformed setting is a misconfigured deploy, so a defect.
 }).pipe(Effect.orDie, Effect.withSpan("OAuthBroker.loadConfig"))
 
 export interface BrokerClientConfig {
@@ -149,4 +150,5 @@ export const loadBrokerClientConfig = Effect.gen(function* () {
 		privateKey: privateKey.value,
 		brokerPublicKey: brokerPublicKey.value as Jwk,
 	})
+	// Invariant: a missing or malformed setting is a misconfigured deploy, so a defect.
 }).pipe(Effect.orDie, Effect.withSpan("OAuthBroker.loadClientConfig"))

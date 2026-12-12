@@ -9,6 +9,7 @@
  * Mutations answer the `customers:<orgId>` write position; queue and settings changes ask for a
  * compute soon (signals and at-risk MRR follow from them).
  */
+import { type InfraError, orInternalServerError } from "../../lib/infra-errors"
 import { Database, SQLite, schema } from "@hazel/db"
 import { InternalServerError } from "@hazel/domain"
 import { integrationOf, isIntegrationId } from "@hazel/customer-integrations"
@@ -33,7 +34,7 @@ import type {
 	OrganizationId,
 	UserId,
 } from "@hazel/schema"
-import { Clock, DateTime, Effect, Layer, Option, Predicate, Redacted } from "effect"
+import { Clock, DateTime, Effect, Layer, Option, Redacted } from "effect"
 import { generateTransactionId } from "../../lib/create-transactionId"
 import { NonProductionStage } from "../../lib/stage"
 import { Directory } from "../../services/directory"
@@ -116,28 +117,8 @@ import {
 // Shared
 // ---------------------------------------------------------------------------
 
-type Infra = { readonly _tag: "DatabaseError" | "SchemaError" | "SqlError" }
-
-const isInfra = (error: unknown): error is Infra =>
-	Predicate.isTagged(error, "DatabaseError") ||
-	Predicate.isTagged(error, "SchemaError") ||
-	Predicate.isTagged(error, "SqlError")
-
 /** Storage failures become a client-safe `InternalServerError` (the cause stays server-side). */
-export const remap = <A, E, R>(
-	effect: Effect.Effect<A, E, R>,
-): Effect.Effect<A, Exclude<E, Infra> | InternalServerError, R> =>
-	effect.pipe(
-		Effect.catchIf(isInfra, (cause) =>
-			Effect.fail(
-				InternalServerError.withCause({
-					message: "Customers storage failed",
-					detail: (cause as Infra)._tag,
-					cause,
-				}),
-			),
-		),
-	) as never
+export const remap = orInternalServerError("Customers storage failed")
 
 export const currentTime = Effect.map(Clock.currentTimeMillis, (ms) => new Date(ms))
 
@@ -1657,7 +1638,7 @@ export const CustomerAdminRpcLive = CustomerAdminRpcs.toLayer(
 		 */
 		const featureFlags = (
 			input: Parameters<typeof sendFeatureFlags>[0],
-			also: Effect.Effect<unknown, Infra, Database.Database> = Effect.void,
+			also: Effect.Effect<unknown, InfraError, Database.Database> = Effect.void,
 		) =>
 			Effect.gen(function* () {
 				const { writes, error } = yield* sendFeatureFlags(input).pipe(

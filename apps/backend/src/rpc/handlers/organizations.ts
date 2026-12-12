@@ -30,6 +30,7 @@ import { orgTarget } from "../../worker/objects/kinds"
 import { publishOrgChannelsRemoval, syncMemberAccess } from "../../worker/objects/org/channel-access"
 import { publishOrgIndex, publishOrgRemoval } from "../../worker/objects/org/organization"
 import { projectUsers } from "../../worker/objects/org/projections"
+import { orInternalServerError } from "../../lib/infra-errors"
 
 const UNKNOWN_ORGANIZATION_ID = "00000000-0000-4000-8000-000000000000" as OrganizationId
 
@@ -284,26 +285,19 @@ export const OrganizationRpcLive = OrganizationRpcs.toLayer(
 			"organization.setPublicMode": ({ id, isPublic }) =>
 				update(id, { id, isPublic }, Effect.void).pipe(withRemapDbErrors("Organization", "update")),
 
-			"organization.getBySlugPublic": Effect.fn("Organization.getBySlugPublic")(
-				function* ({ slug }) {
-					const org = yield* directory.orgBySlug(slug)
-					if (Option.isNone(org) || !org.value.isPublic) return null
-					const memberCount = yield* directory.memberCount(org.value.id)
-					// The logo lives with the org; the join page shows the initial without it.
-					return new PublicOrganizationInfo({
-						id: org.value.id,
-						name: org.value.name,
-						slug: org.value.slug,
-						logoUrl: null,
-						memberCount,
-					})
-				},
-				Effect.catchTag("DatabaseError", (cause) =>
-					Effect.fail(
-						InternalServerError.withCause({ message: "Error fetching organization", cause }),
-					),
-				),
-			),
+			"organization.getBySlugPublic": Effect.fn("Organization.getBySlugPublic")(function* ({ slug }) {
+				const org = yield* directory.orgBySlug(slug)
+				if (Option.isNone(org) || !org.value.isPublic) return null
+				const memberCount = yield* directory.memberCount(org.value.id)
+				// The logo lives with the org; the join page shows the initial without it.
+				return new PublicOrganizationInfo({
+					id: org.value.id,
+					name: org.value.name,
+					slug: org.value.slug,
+					logoUrl: null,
+					memberCount,
+				})
+			}, orInternalServerError("Error fetching organization")),
 
 			"organization.joinViaPublicInvite": ({ slug }) =>
 				Effect.gen(function* () {

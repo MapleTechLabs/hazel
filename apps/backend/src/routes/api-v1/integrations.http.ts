@@ -26,6 +26,10 @@ import { forwardRpc } from "../../worker/objects/forward"
 import { orgTarget } from "../../worker/objects/kinds"
 import { ListChannelsCall, OrganizationProfileCall } from "../../worker/objects/org/api-v1"
 import { providePrincipal } from "../../worker/objects/principal"
+import { orInternalServerError } from "../../lib/infra-errors"
+
+const internal = (message: string) => (cause: unknown) =>
+	Effect.fail(InternalServerError.withCause({ message, cause }))
 
 const extractBearerToken = Effect.gen(function* () {
 	const request = yield* HttpServerRequest.HttpServerRequest
@@ -38,9 +42,6 @@ const extractBearerToken = Effect.gen(function* () {
 	}
 	return authHeader.slice(7).trim()
 })
-
-const internal = (message: string) => (cause: unknown) =>
-	Effect.fail(InternalServerError.withCause({ message, cause }))
 
 export const HttpApiV1IntegrationsLive = HttpApiBuilder.group(HazelApi, "api-v1-integrations", (handlers) =>
 	Effect.gen(function* () {
@@ -142,7 +143,7 @@ export const HttpApiV1IntegrationsLive = HttpApiBuilder.group(HazelApi, "api-v1-
 						token: created.token,
 					})
 				}).pipe(
-					Effect.catchTag("DatabaseError", internal("Failed to create channel webhook")),
+					orInternalServerError("Failed to create channel webhook"),
 					Effect.withSpan("ApiV1.createChannelWebhook"),
 				),
 			)

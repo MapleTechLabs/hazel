@@ -272,7 +272,7 @@ export const channelEvidence = Effect.fn("OrgObject.channelEvidence")(function* 
 		const guest = guestOf.get(channel.id)
 		return guest === undefined ? entry : { ...entry, connect: guest }
 	})
-}, Effect.orDie)
+})
 
 // ---------------------------------------------------------------------------
 // A guest org's Connect channel, answered by the host
@@ -363,7 +363,7 @@ export const connectGuestEvidence = Effect.fn("OrgObject.connectGuestEvidence")(
 			memberCount: members.length,
 		}
 	})
-}, Effect.orDie)
+})
 
 // ---------------------------------------------------------------------------
 // Visibility
@@ -397,4 +397,4 @@ export const visibleChannels = Effect.fn("OrgObject.visibleChannels")(function* 
 			]),
 	)
 	return rows.map((row) => row.channelId)
-}, Effect.orDie)
+})

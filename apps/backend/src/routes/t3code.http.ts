@@ -43,6 +43,7 @@ import {
 } from "../worker/objects/org/t3code"
 import { validateBotToken } from "./bot-commands.http"
 import { requireMember } from "./integration-resources.http"
+import { orInternalServerError } from "../lib/infra-errors"
 
 /** The seeded T3 Code bot's directory user (`IntegrationBotService`); the only caller of `getT3CodeAccess`. */
 export const T3CODE_BOT_EXTERNAL_ID = "internal-bot-t3code"
@@ -372,11 +373,7 @@ const handleCallback = Effect.fn("t3code.callback")(function* (query: {
 
 /** Only the seeded T3 Code bot may read an owner's credential; a member's own bot never can. */
 export const requireT3CodeBot = Effect.gen(function* () {
-	const bot = yield* validateBotToken.pipe(
-		Effect.catchTag("DatabaseError", (cause) =>
-			Effect.fail(InternalServerError.withCause({ message: "Failed to check the bot token", cause })),
-		),
-	)
+	const bot = yield* validateBotToken.pipe(orInternalServerError("Failed to check the bot token"))
 	const directory = yield* Directory
 	const user = yield* directory.db
 		.first(

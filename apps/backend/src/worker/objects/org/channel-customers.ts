@@ -69,7 +69,7 @@ export const customerChannel = Effect.fn("OrgObject.customerChannel")(function* 
 	)
 	if (Option.isNone(access)) return "not_found" as const
 	return LINKABLE_TYPES.has(channel.value.type) ? ("ok" as const) : ("not_linkable" as const)
-}, Effect.orDie)
+})
 
 // ---------------------------------------------------------------------------
 // Projection
@@ -210,6 +210,7 @@ export const channelCustomersSenderRefusal = (kind: string, payload: unknown, se
 	Effect.gen(function* () {
 		if (kind !== ChannelCustomerOrgEffects.setChannelCustomers.name) return Option.none<string>()
 		const { organizationId } = payload as SetChannelCustomersPayload
+		// Invariant: this reads the object's own storage; the outbox guard has no error channel, so a storage failure is a defect.
 		const self = yield* readObjectMeta("id").pipe(Effect.orDie)
 		return sender.kind === "customers" &&
 			sender.id === organizationId &&

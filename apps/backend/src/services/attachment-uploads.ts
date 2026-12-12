@@ -30,6 +30,7 @@ export const createAttachmentInChannel = Effect.fn("Uploads.createAttachment")(f
 		.applyEffect({
 			objectId: hostId,
 			kind: kind.name,
+			// Invariant: we encode our own typed values with their own schemas, and decode replies the other side encoded with the same schemas; a failure is a bug, so a defect.
 			payload: yield* Schema.encodeEffect(kind.payload)(payload).pipe(Effect.orDie),
 			key: `attachment:${payload.id}`,
 			sender: WORKER_SENDER,
