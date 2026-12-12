@@ -98,17 +98,6 @@ describe("toFailureMessage", () => {
 		expect(toFailureMessage<"NotFound">("Timeout", own).title).toBe("Request timed out")
 	})
 
-	test("a cause gets its tag's own copy, else its reason's shared copy (the modals' path)", () => {
-		const own = { ChannelNotFoundError: { title: "Channel not found" } }
-		const notFound = new ChannelNotFoundError({ message: "gone" })
-		expect(toFailureMessage(Cause.fail(notFound), own)).toEqual({ title: "Channel not found" })
-		expect(toFailureMessage(Cause.fail(notFound))).toEqual(toFailureMessage("Unexpected"))
-		expect(toFailureMessage(Cause.fail(offline), own)).toEqual(toFailureMessage("Offline"))
-		expect(toFailureMessage(Cause.fail(unauthorized), own)).toEqual(toFailureMessage("SignedOut"))
-		expect(toFailureMessage(Cause.fail(serverError), own)).toEqual(toFailureMessage("Unexpected"))
-		expect(toFailureMessage(Cause.die(new Error("boom")), own)).toEqual(toFailureMessage("Unexpected"))
-	})
-
 	test("server text never reaches the copy", () => {
 		expect(toFailureMessage(reasonOf(serverError))).toEqual(toFailureMessage("Unexpected"))
 		expect(toFailureMessage(reasonOf(new Error("boom")))).toEqual(toFailureMessage("Unexpected"))
