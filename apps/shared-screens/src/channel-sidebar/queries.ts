@@ -3,9 +3,9 @@
  * `people-data.ts`). Each returns a stream of one message per change of its rows.
  */
 import { ClientData } from "@hazel/client-data"
-import type { ChannelId, ChannelSectionId, OrganizationId, UserId } from "@hazel/schema"
+import { type ChannelId, ChannelSectionId, type OrganizationId, type UserId } from "@hazel/schema"
 import { and, eq, inArray, isNull, not, or } from "@tanstack/db"
-import { Effect, Stream } from "effect"
+import { Effect, Option, Schema, Stream } from "effect"
 import type {
 	Customer,
 	Discoverable,
@@ -21,6 +21,9 @@ import type {
 	Thread,
 	Unread,
 } from "./model"
+
+/** An override row's `scopeId` is a section's id when its scope is "section". */
+const decodeSectionId = Schema.decodeUnknownOption(ChannelSectionId)
 
 type Data = ClientData["Service"]
 
@@ -363,7 +366,10 @@ export const scopeSettingsStream = <M>(
 				to(
 					rows
 						.map((row) => ({
-							sectionId: row.scope === "section" ? (row.scopeId as ChannelSectionId) : null,
+							sectionId:
+								row.scope === "section"
+									? Option.getOrNull(decodeSectionId(row.scopeId))
+									: null,
 							isMuted: row.isMuted,
 							mutedUntilMs: row.mutedUntil?.getTime() ?? null,
 							notificationLevel: row.level ?? null,

@@ -11,8 +11,8 @@ import { CreateTypingIndicatorPayload } from "@hazel/domain/rpc"
 import { AttachmentId, ChannelId, ChannelMemberId, MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { type Content, Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { ComposerKey } from "@hazel/ui/vocabulary/options"
-import { Clock, Duration, Effect, Layer, Option, Schedule, Schema, Stream } from "effect"
-import { type AppToast, OpenModal, ShowToast } from "../../app/requests"
+import { Clock, Duration, Effect, Layer, Match, Option, Schedule, Schema, Stream } from "effect"
+import { OpenModal, ShowToast } from "../../app/requests"
 import { EmojiPicker } from "../pickers/EmojiPicker"
 import { GifPicker } from "../pickers/GifPicker"
 import {
@@ -517,10 +517,10 @@ const dataOf = (model: Model) => ({
 
 /** The heartbeat steps as Commands; a stop's delete is the cleanup Subscription's. */
 const typingCommands = (props: Props, model: Model, step: Typing.TypingStep): ReadonlyArray<Step> =>
-	step.effects.flatMap((effect): ReadonlyArray<Step> => {
-		switch (effect._tag) {
-			case "Heartbeat":
-				return model.memberId === null
+	step.effects.flatMap((effect): ReadonlyArray<Step> =>
+		Match.valueTags(effect, {
+			Heartbeat: (effect) =>
+				model.memberId === null
 					? []
 					: [
 							SendTypingHeartbeat.make({
@@ -528,17 +528,15 @@ const typingCommands = (props: Props, model: Model, step: Typing.TypingStep): Re
 								memberId: model.memberId,
 								sessionId: effect.sessionId,
 							}),
-						]
-			case "WaitInterval":
-				return [WaitForHeartbeatInterval.make({ version: effect.version })]
-			case "WaitTimeout":
-				return [WaitForTypingTimeout.make({ version: effect.version })]
-			case "Delete":
-				return effect.indicator.id === model.typing.indicator?.id
+						],
+			WaitInterval: (effect) => [WaitForHeartbeatInterval.make({ version: effect.version })],
+			WaitTimeout: (effect) => [WaitForTypingTimeout.make({ version: effect.version })],
+			Delete: (effect) =>
+				effect.indicator.id === model.typing.indicator?.id
 					? []
-					: [DeleteTypingIndicator.make(effect.indicator)]
-		}
-	})
+					: [DeleteTypingIndicator.make(effect.indicator)],
+		}),
+	)
 
 const save = (props: Props, text: string, mode: Mode) =>
 	SaveDraft.make({ channelId: props.channelId, draft: { text, mode } })
@@ -831,15 +829,14 @@ export const ChannelComposerNoDeps = Hazel.component({
 				$.evolve({
 					uploads: (all) => all.map((upload) => (upload.localId === localId ? f(upload) : upload)),
 				})
-			switch (event._tag) {
-				case "Progressed":
-					return change((upload) => ({ ...upload, progress: event.progress }))
-				case "Uploaded":
-					return releaseHeld(
+			return Match.valueTags(event, {
+				Progressed: (event) => change((upload) => ({ ...upload, progress: event.progress })),
+				Uploaded: (event) =>
+					releaseHeld(
 						change((upload) => ({ ...upload, progress: 1, attachmentId: event.attachmentId })),
 						$.props,
-					)
-				case "Failed": {
+					),
+				Failed: (event) => {
 					const text = reasonText(event.reason)
 					// A file the type check refused is no use to retry: it leaves the draft.
 					return event.reason === "Unsupported" || event.reason === "TooLarge"
@@ -849,8 +846,8 @@ export const ChannelComposerNoDeps = Hazel.component({
 						: change((upload) => ({ ...upload, failed: true })).run(
 								showPlainToast("error", text.title, text.description),
 							)
-				}
-			}
+				},
+			})
 		},
 		PressedEmoji: ($) => $.evolve({ picker: $.model.picker === "emoji" ? "none" : "emoji" }),
 		PressedGif: ($) => $.evolve({ picker: $.model.picker === "gif" ? "none" : "gif" }),
@@ -938,9 +935,9 @@ export const ChannelComposerNoDeps = Hazel.component({
 				? $.model
 				: $.evolve({ draft: TextField.set($.model.draft, draft.text), mode: draft.mode }),
 		ReceivedRequest: ($, { request }) => {
-			switch (request._tag) {
-				case "Reply":
-					return $.evolve({
+			return Match.valueTags(request, {
+				Reply: (request) =>
+					$.evolve({
 						mode: {
 							_tag: "Replying",
 							messageId: request.messageId,
@@ -949,19 +946,17 @@ export const ChannelComposerNoDeps = Hazel.component({
 						},
 					})
 						.run(save($.props, $.model.draft.text, $.model.mode))
-						.run(FocusField.make({ end: $.model.draft.text.length }))
-				case "Edit":
-					return startEditing($, $.props, request.messageId, request.content)
-				case "Focus":
-					return $.run(FocusField.make({ end: $.model.draft.text.length }))
-				case "InsertText": {
+						.run(FocusField.make({ end: $.model.draft.text.length })),
+				Edit: (request) => startEditing($, $.props, request.messageId, request.content),
+				Focus: (request) => $.run(FocusField.make({ end: $.model.draft.text.length })),
+				InsertText: (request) => {
 					if ($.model.command !== null) return $.model
 					const text = `${$.model.draft.text}${request.text}`
 					return $.evolve({ draft: TextField.set($.model.draft, text) })
 						.run(save($.props, text, $.model.mode))
 						.run(FocusField.make({ end: text.length }))
-				}
-				case "InsertMention": {
+				},
+				InsertMention: (request) => {
 					if ($.model.command !== null) return $.model
 					const draft = $.model.draft.text
 					const gap = draft === "" || /\s$/.test(draft) ? "" : " "
@@ -969,16 +964,14 @@ export const ChannelComposerNoDeps = Hazel.component({
 					return $.evolve({ draft: TextField.set($.model.draft, text) })
 						.run(save($.props, text, $.model.mode))
 						.run(FocusField.make({ end: text.length }))
-				}
-				case "AddFiles":
-					return $.evolve({ uploads: (all) => [...all, ...request.files.map(uploadOf)] })
-				case "OpenEmojiPicker":
-					return $.evolve({ picker: "emoji" })
-				case "OpenGifPicker":
-					return $.evolve({ picker: "gif" })
-				case "Attach":
-					return currentUpload($.model.uploads) === undefined ? $.run(PickFiles.make({})) : $.model
-			}
+				},
+				AddFiles: (request) =>
+					$.evolve({ uploads: (all) => [...all, ...request.files.map(uploadOf)] }),
+				OpenEmojiPicker: (request) => $.evolve({ picker: "emoji" }),
+				OpenGifPicker: (request) => $.evolve({ picker: "gif" }),
+				Attach: (request) =>
+					currentUpload($.model.uploads) === undefined ? $.run(PickFiles.make({})) : $.model,
+			})
 		},
 		ChangedDragging: ($, { dragging }) => $.evolve({ dragging }),
 		ReleasedHeld: ($) => releaseHeld($, $.props),

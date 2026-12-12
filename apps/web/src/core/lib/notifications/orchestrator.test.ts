@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { ChannelId } from "@hazel/schema"
 import { NotificationOrchestrator } from "./orchestrator"
 import type { NotificationDecision, NotificationEvent, NotificationSink } from "./types"
 
@@ -85,7 +86,7 @@ describe("NotificationOrchestrator", () => {
 
 		orchestrator.setDependencies({
 			getContext: () => ({
-				currentChannelId: "channel-1",
+				currentChannelId: ChannelId.make("00000000-0000-4000-8000-000000000001"),
 				sessionStartTime: new Date("2024-01-01T00:00:00Z"),
 				isMuted: false,
 				isWindowFocused: true,
