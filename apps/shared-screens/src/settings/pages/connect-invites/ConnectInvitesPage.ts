@@ -14,6 +14,7 @@ import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
+import { awaitSynced } from "../../../lib/await-synced"
 import { relativeTimeText } from "../../../lib/relative-time"
 import { fetchSuggestions, reasonSummary } from "../../../customers/data/suggestions"
 import { errorToast, successToast } from "../../../modals/feedback"
@@ -158,8 +159,7 @@ export class AcceptInvite extends Command.Service<AcceptInvite>()("hazel/setting
 				organizationId: OrganizationId,
 				txId: string,
 			) =>
-				mounts.utils.awaitSeqEffect(txId, 10_000).pipe(
-					Effect.ignore,
+				awaitSynced(mounts.utils.awaitSeqEffect(txId, 10_000)).pipe(
 					Effect.map(
 						() =>
 							mounts.toArray.find(

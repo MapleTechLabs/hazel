@@ -10,6 +10,7 @@ import { optimisticAction } from "@hazel/effect-db-collection"
 import { and, eq, isNull } from "@tanstack/db"
 import { Effect, Schema, type Stream } from "effect"
 import { type CustomersData, withCustomersSourceIn } from "./queries"
+import { awaitSynced } from "../../lib/await-synced"
 
 // ROWS
 
@@ -191,7 +192,7 @@ export const makeSettingsData = (data: CustomersData) => {
 	}) =>
 		HazelRpc.use((rpc) => rpc("customers.slaPolicy.create", props)).pipe(
 			Effect.tap((result) =>
-				Effect.ignore(customerSlaPolicyCollection.utils.awaitSeqEffect(result.transactionId)),
+				awaitSynced(customerSlaPolicyCollection.utils.awaitSeqEffect(result.transactionId)),
 			),
 		)
 
