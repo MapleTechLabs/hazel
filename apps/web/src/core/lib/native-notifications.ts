@@ -158,113 +158,151 @@ export interface NativeNotificationOptions {
 export class NativeNotifications extends Context.Service<NativeNotifications>()(
 	"hazel/web/NativeNotifications",
 	{
-		make: Effect.gen(function* () {
-			const notification = getTauriNotification() ?? null
-			const permission = yield* SynchronizedRef.make<boolean | null>(null)
-			const listening = yield* SynchronizedRef.make(false)
-
-			/** Whether notifications may show; asks the user when `requestIfMissing` and not yet asked. */
-			const granted = (requestIfMissing: boolean): Effect.Effect<boolean> =>
-				notification === null
-					? Effect.succeed(false)
-					: SynchronizedRef.modifyEffect(permission, (known) =>
-							known === true
-								? Effect.succeed([true, known] as const)
-								: plugin(() => notification.isPermissionGranted()).pipe(
-										Effect.flatMap((isGranted) =>
-											isGranted || !requestIfMissing
-												? Effect.succeed(isGranted)
-												: Effect.map(
-														plugin(() => notification.requestPermission()),
-														(answer) => answer === "granted",
-													),
-										),
-										Effect.orElseSucceed(() => false),
-										Effect.map((result) => [result, result] as const),
-									),
-						)
-
-			/** `registerActions`, once; a listener that failed to attach is tried again on the next call. */
-			const listen =
-				notification === null
-					? Effect.void
-					: SynchronizedRef.updateEffect(listening, (isListening) =>
-							isListening ? Effect.succeed(true) : registerActions(notification),
-						)
-
-			const show = (options: Parameters<TauriNotificationApi["sendNotification"]>[0]) =>
-				Effect.try({
-					try: () => notification?.sendNotification(options),
-					catch: (cause) => new NotificationPluginError({ cause }),
-				})
-
-			return {
-				/** The permission (asked for), and the click listener. Desktop only: a no-op in a browser. */
-				start: Effect.tap(granted(true), () => listen),
-				/** A sample notification (whatever the focus); whether it showed. */
-				test: Effect.gen(function* () {
-					if (notification === null || !(yield* granted(true))) return false
-					return yield* show({
-						title: "Jane Smith in #general",
-						body: "Hey! This is what your notifications will look like.",
-						largeBody:
-							"Hey! This is what your notifications will look like. You can customize sounds and quiet hours in the settings above.",
-					}).pipe(
-						Effect.as(true),
-						Effect.catchTag("NotificationPluginError", ({ cause }) =>
-							Effect.logError("[native-notifications] Test notification failed", cause).pipe(
-								Effect.as(false),
-							),
-						),
-					)
-				}),
-				/** A message's notification, unless the window has focus or notifications are not allowed. */
-				send: (options: NativeNotificationOptions): Effect.Effect<NativeNotificationResult> =>
-					Effect.gen(function* () {
-						if (typeof document !== "undefined" && document.hasFocus())
-							return { status: "suppressed", reason: "focused_window" } as const
-						if (notification === null)
-							return { status: "suppressed", reason: "api_unavailable" } as const
-						if (!(yield* granted(false)))
-							return { status: "suppressed", reason: "permission_denied" } as const
-						return yield* show({
-							title: options.title,
-							body: options.body,
-							largeBody: options.largeBody,
-							group: options.group,
-							// Tauri's attachments and extra: the native app's host shows the sender and their picture.
-							attachments: options.image ? [{ id: "avatar", url: options.image }] : undefined,
-							actionTypeId: options.target === undefined ? undefined : MESSAGE_ACTION_TYPE,
-							extra:
-								options.sender === undefined && options.target === undefined
-									? undefined
-									: {
-											sender: options.sender,
-											conversation: options.conversation,
-											hazel: options.target,
-										},
-						}).pipe(
-							Effect.as<NativeNotificationResult>({ status: "sent", reason: "ok" }),
-							Effect.catchTag("NotificationPluginError", ({ cause }) =>
-								Effect.logError(
-									"[native-notifications] Failed to send notification",
-									cause,
-								).pipe(
-									Effect.as<NativeNotificationResult>({
-										status: "failed",
-										reason: "error",
-										error: cause,
-									}),
-								),
-							),
-						)
-					}),
-			}
-		}),
+		make: Effect.suspend(() => makeNativeNotifications(getTauriNotification() ?? null)),
 	},
 ) {
 	static readonly layer = Layer.effect(this, this.make)
 }
+
+/** What the service uses of the Tauri notification plugin. */
+export type NotificationPlugin = Pick<
+	TauriNotificationApi,
+	"isPermissionGranted" | "requestPermission" | "sendNotification" | "onAction" | "registerActionTypes"
+>
+
+/** The service over `notification` (the Tauri plugin, or `null` in a browser); a test brings its own. */
+export const makeNativeNotifications = (notification: NotificationPlugin | null) =>
+	Effect.gen(function* () {
+		const permission = yield* SynchronizedRef.make<boolean | null>(null)
+		const listening = yield* SynchronizedRef.make(false)
+
+		/**
+		 * Whether notifications may show; asks the user when `requestIfMissing` and not yet asked. A
+		 * plugin that fails is that failure, not a denial, and nothing is remembered from it.
+		 */
+		const granted = (requestIfMissing: boolean): Effect.Effect<boolean, NotificationPluginError> =>
+			notification === null
+				? Effect.succeed(false)
+				: SynchronizedRef.modifyEffect(permission, (known) =>
+						known === true
+							? Effect.succeed([true, known] as const)
+							: plugin(() => notification.isPermissionGranted()).pipe(
+									Effect.flatMap((isGranted) =>
+										isGranted || !requestIfMissing
+											? Effect.succeed(isGranted)
+											: Effect.map(
+													plugin(() => notification.requestPermission()),
+													(answer) => answer === "granted",
+												),
+									),
+									Effect.map((result) => [result, result] as const),
+								),
+					)
+
+		/** `registerActions`, once; a listener that failed to attach is tried again on the next call. */
+		const listen =
+			notification === null
+				? Effect.void
+				: SynchronizedRef.updateEffect(listening, (isListening) =>
+						isListening ? Effect.succeed(true) : registerActions(notification),
+					)
+
+		const show = (options: Parameters<NotificationPlugin["sendNotification"]>[0]) =>
+			Effect.try({
+				try: () => notification?.sendNotification(options),
+				catch: (cause) => new NotificationPluginError({ cause }),
+			})
+
+		return {
+			/** The permission (asked for), and the click listener. Desktop only: a no-op in a browser. */
+			start: granted(true).pipe(
+				Effect.catchTag("NotificationPluginError", ({ cause }) =>
+					Effect.as(
+						Effect.logError("[native-notifications] Permission check failed", cause),
+						false,
+					),
+				),
+				Effect.tap(() => listen),
+			),
+			/** A sample notification (whatever the focus); whether it showed. */
+			test: Effect.gen(function* () {
+				if (notification === null) return false
+				const allowed = yield* granted(true).pipe(
+					Effect.catchTag("NotificationPluginError", ({ cause }) =>
+						Effect.as(
+							Effect.logError("[native-notifications] Permission check failed", cause),
+							false,
+						),
+					),
+				)
+				if (!allowed) return false
+				return yield* show({
+					title: "Jane Smith in #general",
+					body: "Hey! This is what your notifications will look like.",
+					largeBody:
+						"Hey! This is what your notifications will look like. You can customize sounds and quiet hours in the settings above.",
+				}).pipe(
+					Effect.as(true),
+					Effect.catchTag("NotificationPluginError", ({ cause }) =>
+						Effect.logError("[native-notifications] Test notification failed", cause).pipe(
+							Effect.as(false),
+						),
+					),
+				)
+			}),
+			/** A message's notification, unless the window has focus or notifications are not allowed. */
+			send: (options: NativeNotificationOptions): Effect.Effect<NativeNotificationResult> =>
+				Effect.gen(function* () {
+					if (typeof document !== "undefined" && document.hasFocus())
+						return { status: "suppressed", reason: "focused_window" } as const
+					if (notification === null)
+						return { status: "suppressed", reason: "api_unavailable" } as const
+					// A permission check that failed is a failed send (tried again later), not a denial.
+					const allowed = yield* Effect.result(granted(false))
+					if (allowed._tag === "Failure") {
+						yield* Effect.logError(
+							"[native-notifications] Permission check failed",
+							allowed.failure.cause,
+						)
+						return {
+							status: "failed",
+							reason: "error",
+							error: allowed.failure.cause,
+						} as const
+					}
+					if (!allowed.success)
+						return { status: "suppressed", reason: "permission_denied" } as const
+					return yield* show({
+						title: options.title,
+						body: options.body,
+						largeBody: options.largeBody,
+						group: options.group,
+						// Tauri's attachments and extra: the native app's host shows the sender and their picture.
+						attachments: options.image ? [{ id: "avatar", url: options.image }] : undefined,
+						actionTypeId: options.target === undefined ? undefined : MESSAGE_ACTION_TYPE,
+						extra:
+							options.sender === undefined && options.target === undefined
+								? undefined
+								: {
+										sender: options.sender,
+										conversation: options.conversation,
+										hazel: options.target,
+									},
+					}).pipe(
+						Effect.as<NativeNotificationResult>({ status: "sent", reason: "ok" }),
+						Effect.catchTag("NotificationPluginError", ({ cause }) =>
+							Effect.logError("[native-notifications] Failed to send notification", cause).pipe(
+								Effect.as<NativeNotificationResult>({
+									status: "failed",
+									reason: "error",
+									error: cause,
+								}),
+							),
+						),
+					)
+				}),
+		}
+	})
 
 /**
  * The page's one instance. EDGE: made as the module loads, for the notification sinks and the

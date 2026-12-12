@@ -103,9 +103,10 @@ export const makeAccessTokenCache = (options: {
 					if (current.pending !== null)
 						return [Deferred.await(current.pending.deferred), current] as const
 					const deferred = yield* Deferred.make<SyncTokenResult>()
-					// Detached: callers that stop waiting leave it to finish for the next one.
+					// Detached: callers that stop waiting leave it to finish for the next one. Settled on
+					// any exit, a defect included (a keychain read that throws), so no reader waits forever.
 					const fiber = yield* attempt.pipe(
-						Effect.matchEffect({
+						Effect.matchCauseEffect({
 							onFailure: () => settle(deferred, "unavailable"),
 							onSuccess: (exchanged) => settle(deferred, exchanged),
 						}),
