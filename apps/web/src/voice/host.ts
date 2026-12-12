@@ -10,7 +10,7 @@ import { BrowserKeyValueStore } from "@effect/platform-browser"
 import { CallHost, type CallRequest, type KeptText } from "@hazel/shared-screens/voice/host"
 import { CALL_CHAT_KEY } from "@hazel/shared-screens/voice/VoiceStage"
 import { Effect, Layer, Option, Queue, Stream } from "effect"
-import { KeyValueStore } from "effect/persistence/KeyValueStore"
+import { KeyValueStore, layerMemory } from "effect/persistence/KeyValueStore"
 import { callPopupActions } from "../platform/call-popup"
 import { windowFocus } from "../platform/presence/activity"
 import { eventsOf } from "../root/bus"
@@ -93,25 +93,33 @@ const ringtone = (volume: number): Stream.Stream<never> =>
 
 /**
  * `key` in `layer`'s store. A store the browser refuses (a private window, a full quota) keeps
- * nothing: what was asked holds for this page only.
+ * nothing: what was asked holds for this page only. Where reaching the storage itself throws (a
+ * sandboxed frame, blocked site data) the store is memory, so the app still mounts.
  */
-const keptIn = (layer: Layer.Layer<KeyValueStore>, key: string): Effect.Effect<KeptText> =>
-	Effect.map(Effect.provide(Effect.service(KeyValueStore), layer), (store) => ({
-		read: store.get(key).pipe(
-			Effect.map(Option.fromNullishOr),
-			Effect.catchTag("KeyValueStoreError", (error) =>
-				Effect.as(Effect.logDebug("Reading a call's kept text failed", error), Option.none()),
+export const keptIn = (layer: Layer.Layer<KeyValueStore>, key: string): Effect.Effect<KeptText> =>
+	Effect.provide(Effect.service(KeyValueStore), layer).pipe(
+		Effect.catchDefect((defect) =>
+			Effect.logDebug("The browser refused a call's storage", defect).pipe(
+				Effect.andThen(Effect.provide(Effect.service(KeyValueStore), layerMemory)),
 			),
 		),
-		write: (text) =>
-			store
-				.set(key, text)
-				.pipe(
-					Effect.catchTag("KeyValueStoreError", (error) =>
-						Effect.logDebug("Keeping a call's text failed", error),
-					),
+		Effect.map((store) => ({
+			read: store.get(key).pipe(
+				Effect.map(Option.fromNullishOr),
+				Effect.catchTag("KeyValueStoreError", (error) =>
+					Effect.as(Effect.logDebug("Reading a call's kept text failed", error), Option.none()),
 				),
-	}))
+			),
+			write: (text) =>
+				store
+					.set(key, text)
+					.pipe(
+						Effect.catchTag("KeyValueStoreError", (error) =>
+							Effect.logDebug("Keeping a call's text failed", error),
+						),
+					),
+		})),
+	)
 
 export const webCallHostLayer = Layer.effect(
 	CallHost,
