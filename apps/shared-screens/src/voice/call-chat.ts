@@ -67,7 +67,9 @@ export const resolveCallChat = ({ channelId, href }: CallChatTarget) =>
 		// Where there is no WebCrypto (JavaScriptCore), the digest dies: the call's channel opens instead.
 		const threadChannelId = yield* derivedThreadChannelId(cardId).pipe(
 			Effect.catchDefect((cause) =>
-				Effect.fail(new CallChatError({ message: `Deriving the chat's id failed: ${String(cause)}` })),
+				Effect.fail(
+					new CallChatError({ message: `Deriving the chat's id failed: ${String(cause)}` }),
+				),
 			),
 		)
 		const chat: CallChat = {
