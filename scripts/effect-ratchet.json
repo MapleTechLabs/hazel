@@ -28,7 +28,7 @@
 	"apps/ios": {
 		"jsonParse": 4,
 		"moduleLet": 2,
-		"notYet": 9,
+		"notYet": 5,
 		"stringId": 6,
 		"tryCatch": 1
 	},
