@@ -12,13 +12,15 @@
  * Who loads a file is read from the import graph, not from its folder: from the web's entry
  * (`apps/web/src/entry.ts`) and the phone's (`apps/ios/script/entry.ts`), every static and dynamic
  * import is followed through the counted trees (`apps/shared-screens/src`, `apps/web/src`,
- * `apps/ios/script`, `packages/client-data/src`). A file in them neither entry reaches is listed as
- * unreached and not counted.
+ * `apps/ios/script`, `packages/client-data/src`), type-only ones too (a host's bundle needs no
+ * `import type`, but the file is still that host's code). A file in them neither entry reaches is
+ * listed as unreached and not counted.
  *
- * The shared share is compared with `scripts/host-lines.json`: lower fails. `--update` writes the
- * current numbers, and refuses to lower the share.
+ * The shared share is compared with `scripts/host-lines.json`, as the ratio its counts give (not the
+ * rounded percent): lower fails. `--update` writes the current numbers, and refuses to lower the share.
+ * A counted tree or an entry that is gone fails too: the script names it, rather than counting less.
  */
-import { readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 import { Schema } from "effect"
 
@@ -30,13 +32,18 @@ const TREES = ["apps/shared-screens/src", "apps/web/src", "apps/ios/script", "pa
 const ENTRIES = { web: "apps/web/src/entry.ts", phone: "apps/ios/script/entry.ts" } as const
 /** The `~/` alias both hosts' bundles resolve to the web's core (`apps/web/tsconfig.json`, `apps/ios/tsconfig.json`). */
 const TILDE = "apps/web/src/core"
-/** The app's Swift outside HazelUI: phone only. */
-const SWIFT = [
-	"apps/ios/Hazel",
-	"apps/ios/Shared",
-	"apps/ios/NotificationService",
-	"apps/ios/Widgets",
-	"apps/ios/Contracts/Sources",
+/**
+ * The app's Swift, phone only: everything under `apps/ios` but HazelUI (both hosts' renderers), test
+ * targets, the build tooling (`scripts`, a package's `Package.swift`) and build output, so a new
+ * target counts the day it lands.
+ */
+const SWIFT_ROOT = "apps/ios"
+const SWIFT_OUT = [
+	/^apps\/ios\/HazelUI\//,
+	/^apps\/ios\/scripts\//,
+	/\/[^/]*tests?\//i,
+	/(?:^|\/)Package\.swift$/,
+	/\/(?:node_modules|\.build|build|DerivedData)\//,
 ]
 /** Ruled out everywhere: tests, fixtures, generated files. */
 const SKIP = [
@@ -84,6 +91,26 @@ const resolveImport = (specifier: string, from: string): string | undefined => {
 	}
 }
 
+/**
+ * What a file imports, type-only imports included: `scanImports` drops `import type`,
+ * `export type … from` and `import { type X }`, so the source is scanned again with those spelled as
+ * value imports, and the two unioned.
+ */
+const importsOf = (source: string): Set<string> => {
+	const asValues = source
+		.replace(/\bimport\s+type\b/g, "import")
+		.replace(/\bexport\s+type\s*([{*])/g, "export $1")
+		.replace(/([{,]\s*)type\s+(?=[A-Za-z_$][\w$]*\s*(?:[,}]|as\b))/g, "$1")
+	const scan = (text: string) => {
+		try {
+			return transpiler.scanImports(text).map(({ path }) => path)
+		} catch {
+			return []
+		}
+	}
+	return new Set([...transpiler.scanImports(source).map(({ path }) => path), ...scan(asValues)])
+}
+
 /** Every counted file `entry` reaches. */
 const reach = (entry: string): Set<string> => {
 	const seen = new Set<string>()
@@ -92,8 +119,7 @@ const reach = (entry: string): Set<string> => {
 		const file = queue.pop()
 		if (file === undefined || seen.has(file)) continue
 		seen.add(file)
-		const imports = transpiler.scanImports(readFileSync(join(root, file), "utf8"))
-		for (const { path } of imports) {
+		for (const path of importsOf(readFileSync(join(root, file), "utf8"))) {
 			const next = resolveImport(path, file)
 			if (
 				next !== undefined &&
@@ -106,6 +132,9 @@ const reach = (entry: string): Set<string> => {
 	}
 	return new Set([...seen].filter(counted))
 }
+
+/** A tree or an entry the script names that is gone: renamed or moved without the script knowing. */
+const missing = (paths: ReadonlyArray<string>) => paths.filter((path) => !existsSync(join(root, path)))
 
 const files = (dirs: ReadonlyArray<string>, pattern: string) =>
 	dirs.flatMap((dir) =>
@@ -143,7 +172,10 @@ const measure = (): Report => {
 		else if (inPhone) add(tree, "phone", lines)
 		else unreached.push(file)
 	}
-	for (const file of files(SWIFT, "**/*.swift").filter((path) => !SKIP.some((skip) => skip.test(path)))) {
+	const swift = files([SWIFT_ROOT], "**/*.swift").filter(
+		(path) => !SWIFT_OUT.some((out) => out.test(path)) && !SKIP.some((skip) => skip.test(path)),
+	)
+	for (const file of swift) {
 		add("apps/ios (Swift)", "phone", codeLines(readFileSync(join(root, file), "utf8")))
 	}
 	const all = totals.shared + totals.web + totals.phone
@@ -157,7 +189,30 @@ const measure = (): Report => {
 
 const pad = (value: string | number, width: number) => String(value).padStart(width)
 
+interface Counts {
+	readonly shared: number
+	readonly web: number
+	readonly phone: number
+}
+
+/** Whether `a`'s shared share is below `b`'s, from the counts (exact, where the percents round). */
+export const sharesLess = (a: Counts, b: Counts): boolean =>
+	a.shared * (b.shared + b.web + b.phone) < b.shared * (a.shared + a.web + a.phone)
+
+/** The shared share in percent, to two decimals: enough to show a fall the one-decimal figure hides. */
+const percentOf = (c: Counts) => {
+	const all = c.shared + c.web + c.phone
+	return all === 0 ? "0" : ((c.shared / all) * 100).toFixed(2)
+}
+
 const main = () => {
+	const gone = missing([...TREES, ...Object.values(ENTRIES), SWIFT_ROOT])
+	if (gone.length > 0) {
+		console.error(
+			`host-lines: ${gone.join(", ")} no longer exist${gone.length === 1 ? "s" : ""}: update TREES, ENTRIES or SWIFT_ROOT in scripts/host-lines.ts`,
+		)
+		process.exit(1)
+	}
 	const report = measure()
 	console.log("host-only lines (code lines, no tests or generated files)\n")
 	console.log(`${"".padEnd(28)}${pad("shared", 9)}${pad("web", 9)}${pad("phone", 9)}`)
@@ -186,9 +241,9 @@ const main = () => {
 		phone: report.phone,
 	}
 	if (process.argv.includes("--update")) {
-		if (baseline !== undefined && report.sharedPercent < baseline.sharedPercent) {
+		if (baseline !== undefined && sharesLess(report, baseline)) {
 			console.error(
-				`refusing to lower the baseline from ${baseline.sharedPercent}% to ${report.sharedPercent}%`,
+				`refusing to lower the baseline from ${percentOf(baseline)}% to ${percentOf(report)}%`,
 			)
 			process.exit(1)
 		}
@@ -200,14 +255,14 @@ const main = () => {
 		console.error(`no baseline at ${relative(root, baselineFile)}: run with --update`)
 		process.exit(1)
 	}
-	if (report.sharedPercent < baseline.sharedPercent) {
+	if (sharesLess(report, baseline)) {
 		console.error(
-			`the shared share fell from ${baseline.sharedPercent}% to ${report.sharedPercent}%: move host-only code behind a service or a primitive (plan rule 2)`,
+			`the shared share fell from ${percentOf(baseline)}% to ${percentOf(report)}%: move host-only code behind a service or a primitive (plan rule 2)`,
 		)
 		process.exit(1)
 	}
-	if (report.sharedPercent > baseline.sharedPercent)
-		console.log(`up from ${baseline.sharedPercent}%: run \`bun run host-lines:update\` to keep it`)
+	if (sharesLess(baseline, report))
+		console.log(`up from ${percentOf(baseline)}%: run \`bun run host-lines:update\` to keep it`)
 }
 
 const Baseline = Schema.Struct({
