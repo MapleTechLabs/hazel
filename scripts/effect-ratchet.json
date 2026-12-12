@@ -11,7 +11,7 @@
 		"newPromise": 3,
 		"orDie": 91,
 		"processEnv": 1,
-		"stringId": 203,
+		"stringId": 199,
 		"switch": 37,
 		"tryCatch": 10
 	},
@@ -65,15 +65,15 @@
 	"apps/web": {
 		"asNever": 9,
 		"asUnknownAs": 1,
-		"bigFile": 4,
+		"bigFile": 3,
 		"catchCause": 9,
-		"effectPromise": 11,
+		"effectPromise": 4,
 		"jsonParse": 4,
-		"moduleLet": 12,
-		"newPromise": 7,
+		"moduleLet": 11,
+		"newPromise": 5,
 		"orDie": 2,
-		"stringId": 47,
-		"tryCatch": 37,
+		"stringId": 31,
+		"tryCatch": 25,
 		"webStorage": 28
 	},
 	"bots/hazel-bot": {
