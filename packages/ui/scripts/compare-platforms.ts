@@ -223,6 +223,9 @@ export const updatedKnown = (
  * drift plus the margin; a known one now within the tolerance can be dropped (`fixed`). No pairs at
  * all fails too: the web shots and the iOS references matched up nothing, so nothing was compared.
  */
+/** A drift in thousandths, the precision it is measured and recorded at (`pairDrift`). */
+const thousandths = (drift: number) => Math.round(drift * 1000)
+
 export const verdictOf = (
 	allowlist: Allowlist,
 	rows: ReadonlyArray<{ readonly key: string; readonly drift: number }>,
@@ -234,11 +237,11 @@ export const verdictOf = (
 	for (const row of rows) {
 		const known = allowlist.known[row.key]
 		if (known === undefined) {
-			if (row.drift > allowlist.tolerance)
+			if (thousandths(row.drift) > thousandths(allowlist.tolerance))
 				failures.push(`new drift ${row.key}: ${row.drift} (tolerance ${allowlist.tolerance})`)
-		} else if (row.drift > known.drift + allowlist.margin) {
+		} else if (thousandths(row.drift) > thousandths(known.drift) + thousandths(allowlist.margin)) {
 			failures.push(`worse ${row.key}: ${row.drift}, known ${known.drift} (margin ${allowlist.margin})`)
-		} else if (row.drift <= allowlist.tolerance)
+		} else if (thousandths(row.drift) <= thousandths(allowlist.tolerance))
 			fixed.push(`${row.key}: ${row.drift}, known ${known.drift}`)
 	}
 	return { failures, fixed }
@@ -304,6 +307,11 @@ const main = () => {
 	if (drifting.length > 40) console.log(`  … ${drifting.length - 40} more in ${reportFile}`)
 	for (const line of fixed) console.log(`matches now (drop it from the allowlist): ${line}`)
 
+	// Nothing compared is never a baseline: `--update` would record an allowlist no run measured.
+	if (rows.length === 0) {
+		for (const failure of failures) console.error(failure)
+		process.exit(1)
+	}
 	if (update) {
 		const known = updatedKnown(allowlist, rows)
 		writeFileSync(allowlistFile, `${JSON.stringify({ ...allowlist, known }, null, "\t")}\n`)

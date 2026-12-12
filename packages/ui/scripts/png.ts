@@ -2,7 +2,9 @@ import { inflateSync } from "node:zlib"
 
 /**
  * A PNG as RGBA bytes: enough of the format for the shots the runners write (8 or 16 bits a sample,
- * kept to 8; not interlaced; grey, RGB or RGBA, with or without alpha). Anything else is refused, not guessed.
+ * kept to 8; not interlaced; grey, RGB or RGBA, with or without alpha), in sRGB. A Display P3 shot
+ * (a `cICP` chunk, as HazelUI writes some 16-bit references) is converted; any other colour space is
+ * refused, not guessed.
  */
 export interface Image {
 	readonly width: number
@@ -15,6 +17,43 @@ const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10]
 /** Samples a pixel has, by colour type: grey, RGB, grey and alpha, RGBA. */
 const channelsOf = (colorType: number): number | undefined =>
 	colorType === 0 ? 1 : colorType === 2 ? 3 : colorType === 4 ? 2 : colorType === 6 ? 4 : undefined
+
+/** sRGB's transfer curve, per 8-bit sample: to linear light (a table) and back. */
+const LINEAR = Array.from({ length: 256 }, (_, v) => {
+	const x = v / 255
+	return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4
+})
+const encoded = (linear: number) => {
+	const x = Math.min(1, Math.max(0, linear))
+	return Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055))
+}
+/** Linear Display P3 to linear sRGB (both D65). */
+const P3_TO_SRGB = [
+	[1.2249401, -0.2249404, 0],
+	[-0.0420569, 1.0420571, 0],
+	[-0.0196376, -0.0786361, 1.0982735],
+] as const
+
+/** RGBA from Display P3 (sRGB's curve, P3's primaries) to sRGB, in place; out-of-gamut colours clip. */
+const p3ToSrgb = (data: Uint8Array) => {
+	for (let at = 0; at < data.length; at += 4) {
+		const r = LINEAR[data[at] ?? 0] ?? 0
+		const g = LINEAR[data[at + 1] ?? 0] ?? 0
+		const b = LINEAR[data[at + 2] ?? 0] ?? 0
+		for (let c = 0; c < 3; c++) {
+			const [mr, mg, mb] = P3_TO_SRGB[c] ?? [0, 0, 0]
+			data[at + c] = encoded(mr * r + mg * g + mb * b)
+		}
+	}
+	return data
+}
+
+/** `cICP`'s colour primaries and transfer: sRGB (1, 13) as is, Display P3 (12, 13) converted. */
+const colourSpaceOf = (primaries: number, transfer: number): "srgb" | "p3" => {
+	if (transfer === 13 && primaries === 1) return "srgb"
+	if (transfer === 13 && primaries === 12) return "p3"
+	throw new Error(`unsupported PNG colour space (cICP primaries ${primaries}, transfer ${transfer})`)
+}
 
 const paeth = (a: number, b: number, c: number) => {
 	const p = a + b - c
@@ -32,6 +71,7 @@ export const decodePng = (file: Uint8Array): Image => {
 	let height = 0
 	let colorType = -1
 	let depth = 8
+	let space: "srgb" | "p3" = "srgb"
 	const chunks: Array<Uint8Array> = []
 	while (offset < file.length) {
 		const length = view.getUint32(offset)
@@ -46,7 +86,8 @@ export const decodePng = (file: Uint8Array): Image => {
 				throw new Error(
 					`unsupported PNG (depth ${depth}, colour type ${colorType}, interlace ${body[12]})`,
 				)
-		} else if (type === "IDAT") chunks.push(body)
+		} else if (type === "cICP") space = colourSpaceOf(body[0] ?? 0, body[1] ?? 0)
+		else if (type === "IDAT") chunks.push(body)
 		else if (type === "IEND") break
 		offset += 12 + length
 	}
@@ -80,7 +121,9 @@ export const decodePng = (file: Uint8Array): Image => {
 		}
 	}
 	const pixels = bytes === 1 ? unfiltered : unfiltered.filter((_, i) => i % 2 === 0)
-	if (channels === 4) return { width, height, data: pixels }
+	const inSrgb = (image: Image): Image =>
+		space === "p3" ? { ...image, data: p3ToSrgb(image.data) } : image
+	if (channels === 4) return inSrgb({ width, height, data: pixels })
 	const data = new Uint8Array(width * height * 4)
 	for (let i = 0; i < width * height; i++) {
 		const at = i * channels
@@ -91,5 +134,5 @@ export const decodePng = (file: Uint8Array): Image => {
 		data[i * 4 + 3] =
 			channels === 2 ? (pixels[at + 1] ?? 255) : channels === 4 ? (pixels[at + 3] ?? 255) : 255
 	}
-	return { width, height, data }
+	return inSrgb({ width, height, data })
 }

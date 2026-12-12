@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest"
 import { type Allowlist, pairDrift, updatedKnown, verdictOf } from "./compare-platforms.ts"
 import { decodePng, type Image } from "./png.ts"
 
-/** A PNG of `image` (8-bit RGBA, no filters): what the runners write, built here. */
-const encodePng = (image: Image): Uint8Array => {
+/** A PNG of `image` (8-bit RGBA, no filters): what the runners write, built here; `cicp` tags its colour space. */
+const encodePng = (image: Image, cicp?: readonly [primaries: number, transfer: number]): Uint8Array => {
 	const chunk = (type: string, body: Uint8Array) => {
 		const out = Buffer.alloc(12 + body.length)
 		out.writeUInt32BE(body.length, 0)
@@ -26,6 +26,7 @@ const encodePng = (image: Image): Uint8Array => {
 	return Buffer.concat([
 		Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
 		chunk("IHDR", header),
+		...(cicp === undefined ? [] : [chunk("cICP", new Uint8Array([cicp[0], cicp[1], 0, 1]))]),
 		chunk("IDAT", deflateSync(rows)),
 		chunk("IEND", new Uint8Array(0)),
 	])
@@ -54,6 +55,21 @@ describe("compare-platforms", () => {
 		const decoded = decodePng(encodePng(base))
 		expect([decoded.width, decoded.height]).toEqual([160, 80])
 		expect(decoded.data).toEqual(base.data)
+	})
+
+	it("reads a Display P3 shot as sRGB, and refuses a colour space it does not know", () => {
+		const pixel = (rgb: readonly [number, number, number]): Image => ({
+			width: 1,
+			height: 1,
+			data: new Uint8Array([...rgb, 255]),
+		})
+		// Grey is the same in both; P3's pure red is past sRGB's gamut, so it clips to sRGB's red.
+		expect([...decodePng(encodePng(pixel([128, 128, 128]), [12, 13])).data]).toEqual([128, 128, 128, 255])
+		expect([...decodePng(encodePng(pixel([255, 0, 0]), [12, 13])).data]).toEqual([255, 0, 0, 255])
+		// P3's (200, 100, 50) is sRGB's (215, 93, 31): the same colour in other numbers.
+		expect([...decodePng(encodePng(pixel([200, 100, 50]), [12, 13])).data]).toEqual([215, 93, 31, 255])
+		expect([...decodePng(encodePng(pixel([200, 100, 50]), [1, 13])).data]).toEqual([200, 100, 50, 255])
+		expect(() => decodePng(encodePng(pixel([200, 100, 50]), [9, 16]))).toThrow("colour space")
 	})
 
 	it("finds no drift between a shot and itself, or the same shot with a margin", () => {
@@ -162,6 +178,14 @@ describe("verdictOf", () => {
 			"worse a/badge/count: 0.36, known 0.3 (margin 0.05)",
 		])
 		expect(fixed).toEqual([])
+	})
+
+	it("compares at the recorded precision, so the margin's own boundary passes", () => {
+		const recorded: Allowlist = { ...allowlist, known: { "a/chart/default": { drift: 0.291 } } }
+		// 0.291 + 0.05 is 0.34099999999999997 in floating point: 0.341 is still within the margin.
+		expect(verdictOf(recorded, [{ key: "a/chart/default", drift: 0.341 }]).failures).toEqual([])
+		expect(verdictOf(recorded, [{ key: "a/chart/default", drift: 0.342 }]).failures).toHaveLength(1)
+		expect(verdictOf(allowlist, [{ key: "a/card/plain", drift: 0.2 }]).failures).toEqual([])
 	})
 
 	it("names a known pair that matches now", () => {
