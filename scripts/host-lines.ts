@@ -106,7 +106,7 @@ const importsOf = (source: string, file: string): Set<string> => {
 		// ending the line) go; no other comment is touched, so a `/*` inside a string stays as it is.
 		.replace(/\b(import|export)((?:\s*(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*))+)\s*type\b/g, "$1 type")
 		// `import type from "./a"` names a default binding `type`: it stays.
-		.replace(/\bimport\s+type\s+(?!from\b)/g, "import ")
+		.replace(/\bimport\s+type(?!\s*from\b)\s+/g, "import ")
 		.replace(/\bexport\s+type\s*([{*])/g, "export $1")
 		.replace(/([{,]\s*)type\s+(?=[A-Za-z_$][\w$]*\s*(?:[,}]|as\b))/g, "$1")
 	const scan = (text: string) => transpiler.scanImports(text).map(({ path }) => path)
