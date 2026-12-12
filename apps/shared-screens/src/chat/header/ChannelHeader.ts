@@ -376,8 +376,9 @@ export const ChannelHeader = Hazel.component({
 					: [
 							voice,
 							unhide,
-							// A phone's channel menu has the notification choices.
-							h.stack.key("bell").regularOnly(true).children(bell(current, channel.type)),
+							// A phone's channel menu has the notification choices; a DM's bubble is the person, so
+							// its bell stays at every width.
+							h.stack.key("bell").regularOnly(!isDm).children(bell(current, channel.type)),
 							PinnedMessages(h, { key: channel.id, props: { channelId: channel.id } }),
 							isThread || isDm ? null : details,
 						]

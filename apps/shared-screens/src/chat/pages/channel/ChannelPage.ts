@@ -748,8 +748,11 @@ export const ChannelPageNoDeps = Def.make({
 		DismissedPanel: ($) => $.set(withoutThread({ ...$.model, details: false })),
 		ChangedOverlay: ($, { source, open }) =>
 			$.evolve({ overlays: (overlays) => withOverlay(overlays, source, open) }),
+		// A drag beside the details is not the thread's width.
 		ResizedThread: ($, { width }) =>
-			$.evolve({ threadWidth: () => width }).run(SaveThreadWidth.make({ width })),
+			$.model.thread === null
+				? $.model
+				: $.evolve({ threadWidth: () => width }).run(SaveThreadWidth.make({ width })),
 		// A drag before the read answered wins over the stored width.
 		LoadedThreadWidth: ($, { width }) =>
 			width === null || $.model.threadWidth !== null
@@ -1000,7 +1003,8 @@ export const ChannelPageNoDeps = Def.make({
 			)
 		const split = h.splitView
 			.key("channel-split")
-			.resizable(true)
+			// Only the thread's panel is resized (its width is kept for every thread); the details are not.
+			.resizable(thread !== null)
 			.resizeLabel("Resize thread panel")
 			.detailWidth(model.threadWidth ?? DEFAULT_THREAD_WIDTH)
 			.detailMin(MIN_THREAD_WIDTH)

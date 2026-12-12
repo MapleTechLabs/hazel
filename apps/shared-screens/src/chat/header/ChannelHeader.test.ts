@@ -119,6 +119,24 @@ describe("channel header", () => {
 		expect(props?.["titleIcon"]).toBeUndefined()
 	})
 
+	test("the bell stands in a channel's menu on a phone, but a DM keeps it at every width", () => {
+		/** Whether the bell is hidden where screens stack (its stack is `regularOnly`). */
+		const bellIsRegularOnly = (given: ChannelHeaderModel) => {
+			const root = start(given).get(screen)
+			const holder = Locator.all(root, Locator.tag("hz:stack")).find((node) =>
+				(node.children ?? []).some(
+					(child) =>
+						Locator.all(child, bell).length > 0 ||
+						child.props?.["label"] === "Notification settings",
+				),
+			)
+			return holder?.props?.["regularOnly"] === true
+		}
+		expect(bellIsRegularOnly(model())).toBe(true)
+		expect(bellIsRegularOnly(model({ channel: channel({ type: "single" }) }))).toBe(false)
+		expect(bellIsRegularOnly(model({ channel: channel({ type: "direct" }) }))).toBe(false)
+	})
+
 	test("a DM is titled by its people and offers Unhide while hidden", () => {
 		const s = start(
 			model({

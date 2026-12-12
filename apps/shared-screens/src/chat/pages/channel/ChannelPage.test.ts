@@ -478,9 +478,18 @@ describe("the thread panel", () => {
 		}),
 	)
 
-	it.effect("a resize keeps the width for every thread", () =>
+	it.effect("a resize keeps the width for every thread; beside the details it keeps nothing", () =>
 		Effect.gen(function* () {
 			const s = yield* opened()
+			s.send(M.ReceivedEvent({ event: { _tag: "OpenDetails" } }))
+			s.send(M.ResizedThread({ width: 480 }))
+			assert.isNull(s.model.threadWidth)
+			s.send(
+				M.ReceivedEvent({
+					event: { _tag: "OpenThread", channelId, messageId, threadChannelId: threadId },
+				}),
+			)
+			s.resolve(LoadThreadWidth, M.LoadedThreadWidth({ width: null }))
 			s.send(M.ResizedThread({ width: 520 })).expectExact(SaveThreadWidth.make({ width: 520 }))
 			assert.strictEqual(s.model.threadWidth, 520)
 			s.resolve(SaveThreadWidth, M.CompletedCommand())
