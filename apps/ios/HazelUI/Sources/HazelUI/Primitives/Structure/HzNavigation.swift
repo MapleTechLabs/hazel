@@ -7,8 +7,9 @@ struct HzNavigation: View {
     let node: Node
 
     @State private var path: [NodeId]
-    /// A compact split view's detail, pushed over the route's screens (`DetailPush`).
-    @State private var detail: (owner: NodeId, id: NodeId)?
+    /// A compact split view's detail, pushed over the route's screens (`DetailPush`); `base` is how
+    /// many screens were pushed under it, so a screen the Model pushes later goes over it.
+    @State private var detail: (owner: NodeId, id: NodeId, base: Int)?
     /// The detail the stack just popped: its split view asks for it again (the screen under it
     /// appearing) until the Model has closed it.
     @State private var dropped: NodeId?
@@ -54,7 +55,8 @@ struct HzNavigation: View {
         .environment(\.hzNavigationBar, true)
         .environment(\.hzDetailPush, DetailPush { owner, id in
             if let id {
-                if id != dropped { detail = (owner, id) }
+                let base = detail.flatMap { $0.owner == owner ? $0.base : nil } ?? NavigationRoute.path(of: screens).count
+                if id != dropped { detail = (owner, id, base) }
             } else {
                 dropped = nil
                 if detail?.owner == owner { detail = nil }
@@ -67,11 +69,11 @@ struct HzNavigation: View {
                 detail = nil
                 dropped = nil
             }
-            let route = NavigationRoute.path(of: next) + (detail.map { [$0.id] } ?? [])
+            let route = NavigationRoute.path(of: next, detail: detail.map { ($0.id, $0.base) })
             if path != route { path = route }
         }
         .onChange(of: detail?.id) { _, _ in
-            let route = NavigationRoute.path(of: screens) + (detail.map { [$0.id] } ?? [])
+            let route = NavigationRoute.path(of: screens, detail: detail.map { ($0.id, $0.base) })
             if path != route { path = route }
         }
         // The stack popped (back button, swipe): raise `pop` so the Model follows; a pushed detail
@@ -79,8 +81,8 @@ struct HzNavigation: View {
         .onChange(of: path) { _, next in
             var next = next
             if let shown = detail {
-                if next.last == shown.id {
-                    next.removeLast()
+                if let at = next.firstIndex(of: shown.id) {
+                    next.remove(at: at)
                 } else {
                     detail = nil
                     dropped = shown.id
@@ -97,7 +99,7 @@ struct HzNavigation: View {
                     path = NavigationRoute.path(of: screens)
                 }
             case .resync:
-                path = NavigationRoute.path(of: screens) + (detail.map { [$0.id] } ?? [])
+                path = NavigationRoute.path(of: screens, detail: detail.map { ($0.id, $0.base) })
             }
         }
     }
@@ -116,6 +118,16 @@ enum NavigationRoute {
 
     /// The pushed screens: every child after the root.
     static func path(of route: [NodeId]) -> [NodeId] { Array(route.dropFirst()) }
+
+    /// The pushed screens with a split view's detail among them: over the `base` screens pushed when
+    /// it opened, under any the Model pushed since (Overview from a channel's Details), so the
+    /// Model's newest screen is the one in front.
+    static func path(of route: [NodeId], detail: (id: NodeId, base: Int)?) -> [NodeId] {
+        let pushed = path(of: route)
+        guard let detail else { return pushed }
+        let at = min(detail.base, pushed.count)
+        return Array(pushed[..<at]) + [detail.id] + Array(pushed[at...])
+    }
 
     static func change(route: [NodeId], path: [NodeId]) -> Change {
         let expected = Self.path(of: route)

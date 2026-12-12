@@ -214,6 +214,7 @@ describe("the read state", () => {
 			viewer: null,
 			overlays: [],
 			namingThreadIds: [],
+			findingThreadOf: null,
 		}
 		assert.isTrue(isMemberOf(model, ada))
 		assert.isNull(isMemberOf({ ...model, channel: { type: "public", name: "g" } }, ada))
@@ -355,6 +356,7 @@ describe("the page's overlays", () => {
 			viewer: { items: [], index: 0 },
 			overlays: [],
 			namingThreadIds: [],
+			findingThreadOf: null,
 		}
 		assert.isTrue(hasOpenDialog(model))
 	})
@@ -530,6 +532,23 @@ describe("the details panel", () => {
 				s.send(M.DismissedPanel())
 				assert.isFalse(s.model.details)
 			}),
+	)
+
+	it.effect("a thread lookup the details replaced opens nothing when it answers", () =>
+		Effect.gen(function* () {
+			const s = yield* opened()
+			s.send(
+				M.ReceivedEvent({
+					event: { _tag: "OpenThread", channelId, messageId, threadChannelId: null },
+				}),
+			)
+			s.expectExact(FindThreadId.make({ messageId })).keepPending(FindThreadId)
+			s.send(M.ReceivedEvent({ event: { _tag: "OpenDetails" } }))
+			s.resolve(FindThreadId, M.FoundThreadId({ messageId, threadChannelId: threadId, exists: false }))
+			assert.isTrue(s.model.details)
+			assert.isNull(s.model.thread)
+			s.expectNone()
+		}),
 	)
 })
 

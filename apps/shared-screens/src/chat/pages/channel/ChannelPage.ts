@@ -15,6 +15,7 @@ import { Content, Hazel } from "@hazel/ui/vocabulary/index"
 import { and, eq, isNull } from "@tanstack/db"
 import { Duration, Effect, Layer, Match, Schema, Stream } from "effect"
 import * as Digest from "effect/crypto/Digest"
+import { isInFront } from "../../../app/in-front"
 import { withData } from "../../../app/live"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { ChannelDetails } from "../../../channel-settings/ChannelDetails"
@@ -97,6 +98,11 @@ export const ChannelPageModel = Schema.Struct({
 	readUpToMs: Schema.optional(Schema.NullOr(Schema.Finite)),
 	notifications: NotificationClear.Model,
 	thread: Schema.NullOr(OpenThread),
+	/**
+	 * The message whose thread id is being looked up (`FindThreadId`), so a lookup something else
+	 * replaced (the details, another thread, the panel closed) opens nothing when it answers.
+	 */
+	findingThreadOf: Schema.NullOr(MessageId),
 	/** The channel's details are open in the panel (a thread replaces them, and they a thread). */
 	details: Schema.Boolean,
 	/** The thread panel's width, the same for every thread; null until read from storage. */
@@ -437,6 +443,7 @@ export const withOverlay = (overlays: ReadonlyArray<string>, source: string, ope
 export const withoutThread = (model: ChannelPageModel): ChannelPageModel => ({
 	...model,
 	thread: null,
+	findingThreadOf: null,
 	overlays: withOverlay(
 		withOverlay(model.overlays, OverlaySource.threadList, false),
 		OverlaySource.threadComposer,
@@ -599,6 +606,7 @@ export const ChannelPageNoDeps = Def.make({
 		linked: false,
 		notifications: NotificationClear.init({ isFocused: true }),
 		thread: null,
+		findingThreadOf: null,
 		details: false,
 		threadWidth: null,
 		viewer: null,
@@ -651,11 +659,14 @@ export const ChannelPageNoDeps = Def.make({
 										messageId,
 										creation: "Created" as const,
 									}),
+									findingThreadOf: () => null,
 									details: () => false,
 								}).run(...($.model.threadWidth === null ? [LoadThreadWidth.make({})] : []))
 					if (channelId !== $.props.channelId || $.model.channel?.type === "thread")
 						return $.run(errorToast("Cannot create threads within threads", null))
-					return $.run(FindThreadId.make({ messageId }))
+					return $.evolve({ findingThreadOf: () => messageId }).run(
+						FindThreadId.make({ messageId }),
+					)
 				},
 				OpenMedia: ({ items, index }) => $.evolve({ viewer: () => ({ items, index }) }),
 				// The details replace an open thread, as the thread's list and composer go with it.
@@ -799,15 +810,20 @@ export const ChannelPageNoDeps = Def.make({
 		},
 		// The same message's thread already opening here, or made already (its link not in yet).
 		FoundThreadId: ($, { messageId, threadChannelId, exists }) => {
-			if ($.model.thread?.threadChannelId === threadChannelId) return $.model
+			// A lookup replaced since (the details opened, the panel closed, another thread) opens nothing.
+			if ($.model.findingThreadOf !== messageId) return $.model
+			if ($.model.thread?.threadChannelId === threadChannelId)
+				return $.evolve({ findingThreadOf: () => null })
 			const width = $.model.threadWidth === null ? [LoadThreadWidth.make({})] : []
 			if (exists)
 				return $.evolve({
 					thread: () => ({ threadChannelId, messageId, creation: "Created" as const }),
+					findingThreadOf: () => null,
 					details: () => false,
 				}).run(...width)
 			return $.evolve({
 				thread: () => ({ threadChannelId, messageId, creation: "Creating" as const }),
+				findingThreadOf: () => null,
 				details: () => false,
 			}).run(
 				...width,
@@ -877,8 +893,19 @@ export const ChannelPageNoDeps = Def.make({
 					),
 				),
 			),
-			Subscription.make("focus", [], () =>
-				host((found) => found.windowFocus.pipe(Stream.map((focused) => M.ChangedFocus({ focused })))),
+			// Focused: the window is, and this page is the screen in front (a phone keeps a page alive
+			// under one pushed over it, and in other tabs, where it must not clear what it shows).
+			Subscription.make("focus", [tabHref(props, props.tab)], ([href]) =>
+				host((found) =>
+					Stream.zipLatestWith(
+						found.windowFocus,
+						isInFront(href),
+						(window, front) => window && front,
+					),
+				).pipe(
+					Stream.changes,
+					Stream.map((focused) => M.ChangedFocus({ focused })),
+				),
 			),
 			Subscription.make(
 				"hotkeys",
@@ -1084,7 +1111,8 @@ export const ChannelPageNoDeps = Def.make({
 
 /**
  * The page with its Commands and the hosts of its lists and composers. The platform provides
- * `ChannelPageHost`, its SHA-256 (`Digest`, for a thread's id), the hubs (`channelPageHubsLayer`), the data, the RPC, the composer's files,
+ * `ChannelPageHost`, its SHA-256 (`Digest`, for a thread's id), the list and composer hubs
+ * (`channelPageHubsLayer`; the page makes its own events hub), the data, the RPC, the composer's files,
  * drafts and bot commands, `FilesHost`, `Clipboard`, `Navigator` and the app's requests.
  */
 export const ChannelPage = Component.provide(ChannelPageNoDeps, (props) =>
@@ -1103,5 +1131,9 @@ export const ChannelPage = Component.provide(ChannelPageNoDeps, (props) =>
 		pageComposerHostLayer,
 		pageListHostLayer,
 		Layer.succeed(ChannelPageOrg, { orgSlug: props.orgSlug }),
+	).pipe(
+		// This page's own events: its header, lists and composers publish to it, and it hears no other
+		// page's (a phone keeps a page alive under the one pushed over it).
+		Layer.provideMerge(ChannelPageEvents.perPage()),
 	),
 )

@@ -12,6 +12,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Content, Hazel } from "@hazel/ui/vocabulary/index"
 import { Context, Duration, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { CurrentSession } from "../app/current-session"
+import { ScreenInFront } from "../app/in-front"
 import { Gate, gateOf } from "../app/gate"
 import { AppToast, SignOut, SoundSettings, ThemePreference } from "../app/requests"
 import { AppRoute, hrefOf, routeOfPath } from "../app/route"
@@ -105,6 +106,14 @@ export const PhoneShellModel = Schema.Struct({
 	call: Schema.NullOr(VoiceCallGlance),
 })
 export type PhoneShellModel = typeof PhoneShellModel.Type
+
+/** The screen in front: the current tab's top, or its root; null outside a workspace (one stack). */
+const frontOf = (model: PhoneShellModel): string | null => {
+	const orgSlug = model.session?.orgSlug ?? null
+	if (orgSlug === null) return null
+	const tab = TABS.find((candidate) => candidate.id === model.tab) ?? TABS[0]
+	return model.stacks[model.tab].at(-1) ?? hrefOf(tab.root(orgSlug))
+}
 
 export const PhoneShellMessage = UiSchema.TaggedEnum({
 	PickedTab: { id: Schema.String },
@@ -531,6 +540,18 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 						onNone: () => Stream.empty,
 						onSome: ({ call }) =>
 							Stream.map(call, (call) => PhoneShellMessage.UpdatedCall({ call })),
+					}),
+				),
+			),
+		),
+		// The screen the user sees, so a kept page under it (or in another tab) knows it is covered.
+		Subscription.make("front", [frontOf(model)], ([href]) =>
+			Stream.unwrap(
+				Effect.map(
+					Effect.serviceOption(ScreenInFront),
+					Option.match({
+						onNone: () => Stream.empty,
+						onSome: (front) => Stream.drain(Stream.fromEffect(front.set(href))),
 					}),
 				),
 			),

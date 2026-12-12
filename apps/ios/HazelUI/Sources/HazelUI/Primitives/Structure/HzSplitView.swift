@@ -34,6 +34,13 @@ struct HzSplitView: View {
     }
 
     var body: some View {
+        layout
+            // Leaving the compact size, the pushed detail goes (it shows inline now) without closing
+            // the Model's; back at the compact size the compact branch's `onAppear` pushes it again.
+            .onChange(of: horizontal) { _, _ in push?.set(node.id, pushedDetail) }
+    }
+
+    @ViewBuilder private var layout: some View {
         let recipe = HazelTheme.Recipes.splitView
         let root = recipe.style(sizeClass: horizontal == .compact ? .compact : .regular)
         // A sidebar that is not a sheet keeps the system's collapsing split view (the sidebar first,

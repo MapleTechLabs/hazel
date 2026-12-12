@@ -132,7 +132,11 @@ export const PageEvent = Schema.Union([
 ])
 export type PageEvent = typeof PageEvent.Type
 
-/** One hub per app: the page hears its children, the header hears the pins shortcut. */
+/**
+ * A page's hub: the page hears its children, the header hears the pins shortcut. Each channel page
+ * owns one (`perPage`), as a phone keeps a page alive under another: one page's row must not open
+ * its media or thread on the page beneath. `layer` is the app's, for a list or composer outside a page.
+ */
 export class ChannelPageEvents extends Context.Service<
 	ChannelPageEvents,
 	{
@@ -140,13 +144,13 @@ export class ChannelPageEvents extends Context.Service<
 		readonly events: Stream.Stream<PageEvent>
 	}
 >()("hazel/chat/ChannelPageEvents") {
-	static readonly layer = Layer.effect(
-		this,
-		Effect.map(PubSub.unbounded<PageEvent>(), (hub) => ({
-			publish: (event: PageEvent) => Effect.asVoid(PubSub.publish(hub, event)),
-			events: Stream.fromPubSub(hub),
-		})),
-	)
+	private static readonly hub = Effect.map(PubSub.unbounded<PageEvent>(), (hub) => ({
+		publish: (event: PageEvent) => Effect.asVoid(PubSub.publish(hub, event)),
+		events: Stream.fromPubSub(hub),
+	}))
+	static readonly layer = Layer.effect(this, this.hub)
+	/** A new Layer value on each call, so the instance providing it builds its own hub. */
+	static readonly perPage = () => Layer.effect(this, this.hub)
 }
 
 /** The page's own requests to its lists and composers, and its events: one of each per app. */

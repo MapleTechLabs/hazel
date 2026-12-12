@@ -37,11 +37,14 @@ struct HzScreen: View {
             let leadingTitle = stackRoot && !title.isEmpty && lead == nil && !centered && !large
             let titleStyle = HazelTheme.Recipes.screen.style(part: "title", options: ["surface": "page"], sizeClass: sizeClass)
             // The system bar keeps the swipe back; its back button belongs to the stack (`pop`).
-            // A screen with no content (a page's header, drawn over its own content) only sets the bar:
-            // it takes no height of its own.
+            // A screen with no content (a page's header, drawn over its own content) only sets the bar
+            // and its heading (the subtitle, `meta`: a customer channel's card): no height beyond it.
             Group {
                 if tree.content(of: node).isEmpty {
-                    Color.clear.frame(height: 0)
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: 0)
+                        ScreenHeading(tree: tree, node: node, sizeClass: sizeClass, kind: centered ? .card : .lines)
+                    }
                 } else {
                     ScreenContent(tree: tree, node: node, sizeClass: sizeClass, heading: centered ? .card : .lines)
                 }

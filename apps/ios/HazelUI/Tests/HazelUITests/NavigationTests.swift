@@ -21,6 +21,11 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(NavigationRoute.change(route: [1, 2, 3], path: []), .pop(depth: 2))
         XCTAssertEqual(NavigationRoute.change(route: [1, 2], path: [2, 9]), .resync)
         XCTAssertEqual(NavigationRoute.change(route: [1, 2, 3], path: [3]), .resync)
+        // A split view's detail goes over the screens pushed when it opened, under later ones.
+        XCTAssertEqual(NavigationRoute.path(of: [1, 2, 3], detail: nil), [2, 3])
+        XCTAssertEqual(NavigationRoute.path(of: [1, 2, 3], detail: (9, 2)), [2, 3, 9])
+        XCTAssertEqual(NavigationRoute.path(of: [1, 2, 3], detail: (9, 0)), [9, 2, 3])
+        XCTAssertEqual(NavigationRoute.path(of: [1], detail: (9, 2)), [9])
     }
 
     /// Ids: 1 navigation, 2 root screen, 3 its text; 10 the pushed screen, 11 its text.
@@ -41,11 +46,11 @@ final class NavigationTests: XCTestCase {
         #"["insert",1,10,null]"#,
     ])
 
-    private func host(_ tree: Tree) async -> UIViewController {
+    private func host(_ tree: Tree, sizeClass: SizeClassBox? = nil) async -> UIViewController {
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow()
         window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
-        let controller = UIHostingController(rootView: TreeView(tree: tree))
+        let controller = UIHostingController(rootView: SizedTree(tree: tree, sizeClass: sizeClass))
         window.rootViewController = controller
         window.makeKeyAndVisible()
         self.window = window
@@ -194,5 +199,99 @@ final class NavigationTests: XCTestCase {
         await settle(controller)
         XCTAssertEqual(nav.viewControllers.count, 2, "the next detail is pushed")
         XCTAssertEqual(pops(sent), [])
+    }
+
+    /// Overview from a channel's Details: the Model pushes a screen while the detail shows. The new
+    /// screen is in front; back from it shows the detail again, and pops only the Model's screen.
+    func testModelPushOverACompactDetailGoesOverIt() async throws {
+        let tree = Tree()
+        var sent: [Inbound] = []
+        tree.outbound = { sent.append($0) }
+        try tree.apply(WireDecoder.decode(splitMount))
+        let controller = await host(tree)
+        let nav = try XCTUnwrap(stack(in: controller))
+        try tree.apply(WireDecoder.decode(openDetail(seq: 2, slot: 10, screen: 11)))
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.count, 2)
+        let detailScreen = nav.topViewController
+
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 3, ops: [
+            #"["create",20,"hz:screen"]"#, #"["props",20,{"title":"Overview"}]"#, #"["insert",1,20,null]"#,
+        ])))
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.count, 3, "the Model's screen is pushed")
+        XCTAssertFalse(nav.topViewController === detailScreen, "the Model's screen is in front, not the detail")
+        XCTAssertTrue(nav.viewControllers[1] === detailScreen, "the detail stays under it")
+
+        nav.popViewController(animated: false)
+        await settle(controller)
+        XCTAssertEqual(pops(sent), [["depth": 1]], "back pops the Model's screen")
+        XCTAssertEqual(dismissals(sent), 0, "and leaves the detail open")
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 4, ops: [#"["remove",20]"#])))
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.count, 2)
+        XCTAssertTrue(nav.topViewController === detailScreen, "the detail is in front again")
+        XCTAssertEqual(dismissals(sent), 0)
+    }
+
+    /// A detail pushed at the compact size leaves the stack at the regular one (it shows inline),
+    /// without closing the Model's detail; back at the compact size it is pushed once again.
+    func testCompactDetailLeavesTheStackAtRegularWidth() async throws {
+        let tree = Tree()
+        var sent: [Inbound] = []
+        tree.outbound = { sent.append($0) }
+        try tree.apply(WireDecoder.decode(splitMount))
+        let size = SizeClassBox()
+        let controller = await host(tree, sizeClass: size)
+        let nav = try XCTUnwrap(stack(in: controller))
+        try tree.apply(WireDecoder.decode(openDetail(seq: 2, slot: 10, screen: 11)))
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.count, 2)
+
+        size.value = .regular
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.count, 1, "at the regular size the detail is inline, not pushed")
+        XCTAssertEqual(dismissals(sent), 0, "the Model's detail stays open")
+        XCTAssertEqual(pops(sent), [])
+
+        size.value = .compact
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.count, 2, "back at the compact size it is pushed again")
+        XCTAssertEqual(dismissals(sent), 0)
+    }
+
+    /// A screen with no content of its own (a page's header over its list) still draws its `meta`
+    /// under the bar: a customer channel's card.
+    func testContentlessScreenKeepsItsMeta() async throws {
+        let tree = Tree()
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 1, ops: [
+            #"["create",1,"hz:navigation"]"#,
+            #"["create",2,"hz:screen"]"#, #"["props",2,{"title":"general"}]"#,
+            #"["create",3,"hz:slot"]"#, #"["props",3,{"name":"meta"}]"#,
+            #"["create",4,"hz:text"]"#, #"["text",4,"Acme"]"#, #"["insert",3,4,null]"#,
+            #"["insert",2,3,null]"#, #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
+        ])))
+        RenderCounter.reset()
+        _ = await host(tree)
+        XCTAssertGreaterThan(RenderCounter.counts[4] ?? 0, 0, "the meta's card is drawn")
+    }
+}
+
+/// The horizontal size class a test's tree is drawn at (nil: the window's own).
+@Observable @MainActor
+private final class SizeClassBox {
+    var value: UserInterfaceSizeClass = .compact
+}
+
+private struct SizedTree: View {
+    let tree: Tree
+    let sizeClass: SizeClassBox?
+
+    var body: some View {
+        if let sizeClass {
+            TreeView(tree: tree).environment(\.horizontalSizeClass, sizeClass.value)
+        } else {
+            TreeView(tree: tree)
+        }
     }
 }

@@ -6,6 +6,7 @@
 import { ClientData, HazelApiClientLayer } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
 import { type CurrentSession, signedOutSessionLayer } from "@hazel/shared-screens/app/current-session"
+import { ScreenInFront } from "@hazel/shared-screens/app/in-front"
 import type { Navigator } from "@hazel/shared-screens/app/navigator"
 import { agentAccessLayer } from "@hazel/shared-screens/auth/pages/oauth/authorize/agent-access"
 import { type AppRequestHandlers, appRequestsOn } from "@hazel/shared-screens/app/requests"
@@ -135,6 +136,8 @@ const featureHosts = Layer.mergeAll(
 	Layer.succeed(DmsHost, { compose: notYet("Starting a conversation") }),
 	// The channel page: a touch screen's (no shortcuts), its hubs, the composer's bot commands and GIFs.
 	ChannelPageHost.touch,
+	// The screen in front, set by the shell: a covered channel page clears no unread.
+	ScreenInFront.layer,
 	// A thread's id (`threadChannelIdOf`): SHA-256 on CryptoKit, as JavaScriptCore has no WebCrypto.
 	DigestJsc,
 	channelPageHubsLayer,
