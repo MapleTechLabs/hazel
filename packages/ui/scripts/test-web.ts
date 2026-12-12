@@ -4,7 +4,7 @@ import { chromium, type Page } from "playwright"
 import { createServer } from "vite"
 import type { CaseOutcome } from "../src/gallery/primitives.ts"
 import { galleryConfig } from "../src/gallery/vite.config.ts"
-import { runs } from "./shoot.ts"
+import { runs, webShotName } from "./shoot.ts"
 
 /**
  * `bun run --cwd packages/ui test:web [--lane A4] [--tags item,section]`: the browser runner.
@@ -121,8 +121,7 @@ const main = async () => {
 					problems.push(`control without a name: ${html}`)
 				await page.mouse.move(0, 0)
 				const shot = await caseTarget(page, c).screenshot({ animations: "disabled" })
-				const file = c.id.replaceAll("/", "__").replaceAll(/[^A-Za-z0-9._-]/g, "_")
-				writeFileSync(resolve(dir, `${file}.png`), shot)
+				writeFileSync(resolve(dir, webShotName(c.id)), shot)
 				const detail = "drawn"
 				results.push(
 					problems.length === 0

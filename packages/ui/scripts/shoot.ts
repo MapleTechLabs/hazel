@@ -22,6 +22,10 @@ export const runs = [
 	{ theme: "dark", sizeClass: "compact", width: 390 },
 ] as const
 
+/** The web runner's file name for a case id (`test-web.ts` writes it, `compare-platforms.ts` reads it). */
+export const webShotName = (id: string) =>
+	`${id.replaceAll("/", "__").replaceAll(/[^A-Za-z0-9._-]/g, "_")}.png`
+
 export interface Diff {
 	readonly width: number
 	readonly height: number

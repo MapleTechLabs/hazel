@@ -1,6 +1,6 @@
 import { crc32, deflateSync } from "node:zlib"
 import { describe, expect, it } from "vitest"
-import { type Allowlist, pairDrift, updatedKnown } from "./compare-platforms.ts"
+import { type Allowlist, pairDrift, updatedKnown, verdictOf } from "./compare-platforms.ts"
 import { decodePng, type Image } from "./png.ts"
 
 /** A PNG of `image` (8-bit RGBA, no filters): what the runners write, built here. */
@@ -140,5 +140,37 @@ describe("updatedKnown", () => {
 			"a/card/plain": { drift: 0.25 },
 			"b/lightbox/author": { drift: 0.5, note: "no caption on iOS yet" },
 		})
+	})
+})
+
+describe("verdictOf", () => {
+	const allowlist: Allowlist = {
+		tolerance: 0.2,
+		margin: 0.05,
+		known: { "a/button/primary": { drift: 0.4 }, "a/badge/count": { drift: 0.3 } },
+	}
+
+	it("fails a new pair past the tolerance and a known one past its drift and margin", () => {
+		const { failures, fixed } = verdictOf(allowlist, [
+			{ key: "a/card/plain", drift: 0.25 },
+			{ key: "a/card/quiet", drift: 0.1 },
+			{ key: "a/button/primary", drift: 0.44 },
+			{ key: "a/badge/count", drift: 0.36 },
+		])
+		expect(failures).toEqual([
+			"new drift a/card/plain: 0.25 (tolerance 0.2)",
+			"worse a/badge/count: 0.36, known 0.3 (margin 0.05)",
+		])
+		expect(fixed).toEqual([])
+	})
+
+	it("names a known pair that matches now", () => {
+		const { failures, fixed } = verdictOf(allowlist, [{ key: "a/badge/count", drift: 0.1 }])
+		expect(failures).toEqual([])
+		expect(fixed).toEqual(["a/badge/count: 0.1, known 0.3"])
+	})
+
+	it("fails when nothing was compared, so a drift in the shot names cannot pass it", () => {
+		expect(verdictOf(allowlist, []).failures).toHaveLength(1)
 	})
 })

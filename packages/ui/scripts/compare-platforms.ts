@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { Schema } from "effect"
 import { decodePng, type Image } from "./png.ts"
-import { runs } from "./shoot.ts"
+import { runs, webShotName } from "./shoot.ts"
 
 /**
  * `bun run --cwd packages/ui compare:platforms [--update]`: web against iOS, per conformance case.
@@ -46,9 +46,6 @@ export type Allowlist = typeof Allowlist.Type
 const WebReport = Schema.Array(
 	Schema.Struct({ run: Schema.String, id: Schema.String, outcome: Schema.String }),
 )
-
-/** The web runner's file name for a case id. */
-const webName = (id: string) => `${id.replaceAll("/", "__").replaceAll(/[^A-Za-z0-9._-]/g, "_")}.png`
 
 /** HazelUI's file name for a case id (`SnapshotTests.fileName`), without the run. */
 const iosName = (id: string) =>
@@ -221,6 +218,32 @@ export const updatedKnown = (
 	return known
 }
 
+/**
+ * The gate's decision: a pair with no allowlist entry fails past the tolerance, a known one past its
+ * drift plus the margin; a known one now within the tolerance can be dropped (`fixed`). No pairs at
+ * all fails too: the web shots and the iOS references matched up nothing, so nothing was compared.
+ */
+export const verdictOf = (
+	allowlist: Allowlist,
+	rows: ReadonlyArray<{ readonly key: string; readonly drift: number }>,
+): { readonly failures: ReadonlyArray<string>; readonly fixed: ReadonlyArray<string> } => {
+	const failures: Array<string> = []
+	const fixed: Array<string> = []
+	if (rows.length === 0)
+		failures.push("no pairs: no web shot matched an iOS reference (the shot names drifted?)")
+	for (const row of rows) {
+		const known = allowlist.known[row.key]
+		if (known === undefined) {
+			if (row.drift > allowlist.tolerance)
+				failures.push(`new drift ${row.key}: ${row.drift} (tolerance ${allowlist.tolerance})`)
+		} else if (row.drift > known.drift + allowlist.margin) {
+			failures.push(`worse ${row.key}: ${row.drift}, known ${known.drift} (margin ${allowlist.margin})`)
+		} else if (row.drift <= allowlist.tolerance)
+			fixed.push(`${row.key}: ${row.drift}, known ${known.drift}`)
+	}
+	return { failures, fixed }
+}
+
 const main = () => {
 	const update = process.argv.includes("--update")
 	if (!existsSync(webShots)) {
@@ -243,7 +266,7 @@ const main = () => {
 		for (const id of [...ids].sort()) {
 			const tag = id.split("/")[0] ?? ""
 			const iosFile = resolve(iosShots, tag, `${iosName(id)}.${name}.png`)
-			const webFile = resolve(dir, webName(id))
+			const webFile = resolve(dir, webShotName(id))
 			if (!existsSync(webFile)) continue
 			if (!existsSync(iosFile)) {
 				webOnly.push(`${name}/${id}`)
@@ -258,18 +281,7 @@ const main = () => {
 		}
 	}
 
-	const failures: Array<string> = []
-	const fixed: Array<string> = []
-	for (const row of rows) {
-		const known = allowlist.known[row.key]
-		if (known === undefined) {
-			if (row.drift > allowlist.tolerance)
-				failures.push(`new drift ${row.key}: ${row.drift} (tolerance ${allowlist.tolerance})`)
-		} else if (row.drift > known.drift + allowlist.margin) {
-			failures.push(`worse ${row.key}: ${row.drift}, known ${known.drift} (margin ${allowlist.margin})`)
-		} else if (row.drift <= allowlist.tolerance)
-			fixed.push(`${row.key}: ${row.drift}, known ${known.drift}`)
-	}
+	const { failures, fixed } = verdictOf(allowlist, rows)
 
 	// Per fixture: the worst run.
 	const byCase = new Map<string, number>()
