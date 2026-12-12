@@ -1,9 +1,10 @@
 import { VOICE_HEARTBEAT_MS } from "@hazel/domain/rpc"
 import { ChannelId } from "@hazel/schema"
 import { HazelRpc } from "@hazel/client-data"
-import { Duration, Effect, Fiber, Layer, Stream } from "effect"
+import { Duration, Effect, Fiber, Layer, Option, Stream } from "effect"
 import { TestClock } from "effect/testing"
-import { afterEach, describe, expect, test, vi } from "vitest"
+import { describe, expect, test } from "vitest"
+import { CallHost, quietCallHost } from "./host"
 import { announce, announcedChannelOf, VoiceAnnouncer, type VoicePresenceSender } from "./announce"
 
 const general = ChannelId.make("00000000-0000-4000-8000-000000000001")
@@ -114,21 +115,22 @@ describe("VoiceAnnouncer", () => {
 	/** A session store and an RPC client that record what they are given. */
 	const harness = (stored: string | null) => {
 		const store = new Map<string, string>(stored === null ? [] : [["hazel.voice.presence", stored]])
-		vi.stubGlobal("sessionStorage", {
-			getItem: (key: string) => store.get(key) ?? null,
-			setItem: (key: string, value: string) => void store.set(key, value),
+		const host = CallHost.of({
+			...quietCallHost,
+			announced: {
+				read: Effect.sync(() => Option.fromNullishOr(store.get("hazel.voice.presence"))),
+				write: (text) => Effect.sync(() => void store.set("hazel.voice.presence", text)),
+			},
 		})
 		const calls: Array<{ readonly tag: string; readonly payload: unknown }> = []
 		// SAFETY: the announcer only calls the client as a function of (tag, payload).
 		const rpc = ((tag: string, payload: unknown) =>
 			Effect.sync(() => void calls.push({ tag, payload }))) as unknown as HazelRpc["Service"]
-		const layer = VoiceAnnouncer.layer.pipe(Layer.provide(Layer.succeed(HazelRpc, rpc)))
+		const layer = VoiceAnnouncer.layer.pipe(
+			Layer.provide(Layer.mergeAll(Layer.succeed(HazelRpc, rpc), Layer.succeed(CallHost, host))),
+		)
 		return { store, calls, layer }
 	}
-
-	afterEach(() => {
-		vi.unstubAllGlobals()
-	})
 
 	test("after a reload in a call, takes back the entry the last page left, under the same id", async () => {
 		const { calls, layer, store } = harness(JSON.stringify({ clientId: "tab-1", channelId: general }))

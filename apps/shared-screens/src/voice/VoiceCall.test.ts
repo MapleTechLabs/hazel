@@ -1,29 +1,21 @@
 import type { Command as UiCommand } from "@effect/ui"
 import type { VoiceCredentials } from "@hazel/domain/rpc"
-import { ShowToast } from "@hazel/shared-screens/app/requests"
+import { ShowToast } from "../app/requests"
 import { ChannelId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
 import { Command, given, message, model as inspect, story } from "../test/story"
-import type { VoiceControl, VoiceEvent, VoicePeer, VoiceStats } from "@hazel/shared-screens/voice/protocol"
+import type { VoiceControl, VoiceEvent, VoicePeer, VoiceStats } from "./protocol"
 import type { VoiceSettings } from "./settings"
+import { FetchVoiceCredentials, PlayVoiceCue, SaveVoiceSettings, SendVoiceControls } from "./call-commands"
 import {
-	failureToast,
-	joinFailureOf,
-	FetchVoiceCredentials,
-	glanceOf,
-	initialModel,
-	noiseInUse,
-	PlayVoiceCue,
-	SaveVoiceSettings,
-	SendVoiceControls,
 	settingMessage,
 	settingOf,
-	update,
 	VoiceCallMessage as M,
 	type VoiceCallMessage,
 	type VoiceCallModel,
-	type VoiceCallProps,
-} from "./VoiceCall"
+} from "./call-state"
+import { failureToast, joinFailureOf } from "./call-toasts"
+import { glanceOf, initialModel, noiseInUse, update, type VoiceCallProps } from "./VoiceCall"
 
 /** The call's decisions: what a press changes, and what the running session is told. */
 

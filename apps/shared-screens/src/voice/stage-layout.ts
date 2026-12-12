@@ -8,7 +8,7 @@
  * of everyone else. The user can pin any tile to show it large instead, unpin it, or ask for the
  * gallery or the spotlight by name.
  */
-import type { VoicePeer } from "@hazel/shared-screens/voice/protocol"
+import type { VoicePeer } from "./protocol"
 
 export type StageLayout = "gallery" | "spotlight"
 
@@ -22,8 +22,8 @@ export interface StageTile {
 	readonly track: string | null
 }
 
-export const personTileId = (peerId: string) => `person:${peerId}`
-export const screenTileId = (peerId: string) => `screen:${peerId}`
+export const personTileId = (peer: string) => `person:${peer}`
+export const screenTileId = (peer: string) => `screen:${peer}`
 
 /** The call's tiles in a steady order: shared screens first, then the people as the call lists them. */
 export const tilesOf = (peers: ReadonlyArray<VoicePeer>): ReadonlyArray<StageTile> => [
@@ -69,8 +69,8 @@ export interface Arrangement {
 	/** `spotlight`: everyone else, small. Empty in a gallery. */
 	readonly strip: ReadonlyArray<StageTile>
 	/** The tile shown large; null in a gallery. */
-	readonly focusId: string | null
-	/** Whether `focusId` is there because the user pinned it (it can then be unpinned). */
+	readonly focusTile: string | null
+	/** Whether `focusTile` is there because the user pinned it (it can then be unpinned). */
 	readonly isPinned: boolean
 }
 
@@ -80,7 +80,13 @@ export interface Arrangement {
  * person (or the user, alone). Without one there is no spotlight.
  */
 export const arrange = (tiles: ReadonlyArray<StageTile>, choice: StageChoice): Arrangement => {
-	const gallery: Arrangement = { layout: "gallery", main: tiles, strip: [], focusId: null, isPinned: false }
+	const gallery: Arrangement = {
+		layout: "gallery",
+		main: tiles,
+		strip: [],
+		focusTile: null,
+		isPinned: false,
+	}
 	const asked =
 		choice.layout !== null && choice.layout.shares === sharesKey(tiles) ? choice.layout.name : null
 	if (asked === "gallery") return gallery
@@ -94,14 +100,14 @@ export const arrange = (tiles: ReadonlyArray<StageTile>, choice: StageChoice): A
 		layout: "spotlight",
 		main: [focus],
 		strip: tiles.filter((tile) => tile !== focus),
-		focusId: focus.id,
+		focusTile: focus.id,
 		isPinned: pinned !== undefined,
 	}
 }
 
-/** Pin `tileId`, or unpin it when it is the pinned one. A pin is a wish for the spotlight. */
-export const togglePin = (choice: StageChoice, tileId: string): StageChoice =>
-	choice.pinned === tileId ? { pinned: null, layout: null } : { pinned: tileId, layout: null }
+/** Pin `tile`, or unpin it when it is the pinned one. A pin is a wish for the spotlight. */
+export const togglePin = (choice: StageChoice, tile: string): StageChoice =>
+	choice.pinned === tile ? { pinned: null, layout: null } : { pinned: tile, layout: null }
 
 /**
  * Ask for a layout by name, with the screens shared now (`sharesKey`). The gallery lets go of a pin:

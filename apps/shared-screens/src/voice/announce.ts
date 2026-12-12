@@ -9,6 +9,7 @@ import { HazelRpc } from "@hazel/client-data"
 import { VOICE_HEARTBEAT_MS } from "@hazel/domain/rpc"
 import { ChannelId } from "@hazel/schema"
 import { Context, Duration, Effect, Layer, Option, Schema, Stream } from "effect"
+import { CallHost } from "./host"
 
 /** How "here" and "gone" are sent; neither fails (presence is best effort, the call goes on). */
 export interface VoicePresenceSender {
@@ -39,42 +40,18 @@ export const announce = (sender: VoicePresenceSender, channelId: ChannelId): Str
 		Stream.drain,
 	)
 
-/** Where a tab keeps its presence id and the call it last said "here" for, across reloads. */
-const STORAGE_KEY = "hazel.voice.presence"
-
 /** What a tab remembers of its presence: its id, and the call it is announced in (null: none). */
-interface StoredPresence {
-	readonly clientId: string
-	readonly channelId: ChannelId | null
-}
-
-const readStored = (): StoredPresence | null => {
-	try {
-		const raw = globalThis.sessionStorage?.getItem(STORAGE_KEY)
-		if (raw === null || raw === undefined) return null
-		const parsed: unknown = JSON.parse(raw)
-		return Option.getOrNull(decodeStored(parsed))
-	} catch {
-		return null
-	}
-}
-
-const decodeStored = Schema.decodeUnknownOption(
+const StoredPresence = Schema.fromJsonString(
 	Schema.Struct({ clientId: Schema.String, channelId: Schema.NullOr(ChannelId) }),
 )
+type StoredPresence = typeof StoredPresence.Type
 
-const writeStored = (stored: StoredPresence) =>
-	Effect.sync(() => {
-		try {
-			globalThis.sessionStorage?.setItem(STORAGE_KEY, JSON.stringify(stored))
-		} catch {
-			// Storage off (a private window, a full quota): the server's expiry clears the entry instead.
-		}
-	})
+const decodeStored = Schema.decodeUnknownOption(StoredPresence)
+const encodeStored = Schema.encodeSync(StoredPresence)
 
 /**
  * The sender on the app's RPC client, as one client per tab. The tab keeps its id across a reload
- * (`sessionStorage`): a reload drops the call, so on start the entry the last page left behind is
+ * (`CallHost.announced`; a browser keeps it in its session storage): a reload drops the call, so on start the entry the last page left behind is
  * taken back at once, instead of showing the user in a call they left until it expires.
  */
 export class VoiceAnnouncer extends Context.Service<VoiceAnnouncer, VoicePresenceSender>()(
@@ -84,7 +61,10 @@ export class VoiceAnnouncer extends Context.Service<VoiceAnnouncer, VoicePresenc
 		this,
 		Effect.gen(function* () {
 			const rpc = yield* HazelRpc
-			const stored = readStored()
+			const kept = (yield* CallHost).announced
+			const stored = Option.getOrNull(Option.flatMap(yield* kept.read, decodeStored))
+			// Storage off (a private window, a full quota): the server's expiry clears the entry instead.
+			const writeStored = (presence: StoredPresence) => kept.write(encodeStored(presence))
 			const clientId = stored?.clientId ?? crypto.randomUUID()
 			const leave = (channelId: ChannelId) =>
 				rpc("voice.leave", { channelId, clientId }).pipe(

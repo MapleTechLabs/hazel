@@ -2,7 +2,7 @@ import { Effect, Fiber, Stream } from "effect"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { devicesOf, inputLevels, krispRunsOn, meterProcessing, micAccessOf } from "./devices"
 import { levelOf } from "./gate"
-import { micProblemOf, noiseHint, noiseOptions } from "./VoiceDevicePicker"
+import { micProblemOf, noiseHint, noiseOptions } from "@hazel/shared-screens/voice/VoiceDevicePicker"
 
 describe("devicesOf", () => {
 	const listed = [

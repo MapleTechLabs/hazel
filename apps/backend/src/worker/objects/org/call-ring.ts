@@ -4,7 +4,7 @@
  * direct message's call from nobody to someone started it, and its first participant is the caller.
  * Each other member who has not muted the DM is rung on their phones (`user.ringCall`,
  * `../user/call-ring.ts`). Open clients ring from the synced `voice_participants` themselves
- * (`apps/web/src/voice/IncomingCall.ts`).
+ * (`apps/shared-screens/src/voice/IncomingCall.ts`).
  *
  * A phone rung through CallKit keeps ringing until told otherwise, so while the call still rings
  * (`DM_CALL_RING_MS` from its start) the org also stops rings (`user.endCallRing`): everyone's when

@@ -5,16 +5,16 @@
  * Its caller is whoever started it. Pure.
  */
 import { DM_CALL_RING_MS } from "@hazel/domain/rpc"
-import type { UserId } from "@hazel/schema"
+import { ChannelId, UserId } from "@hazel/schema"
 import { Schema } from "effect"
 
 /** Someone in the call of one of the user's DMs, with what the ring shows of them and the DM. */
 export const DmCallRow = Schema.Struct({
-	channelId: Schema.String,
+	channelId: ChannelId,
 	/** `single` (1:1) or `direct` (a group DM). */
 	channelType: Schema.String,
 	channelName: Schema.String,
-	userId: Schema.String,
+	userId: UserId,
 	name: Schema.String,
 	avatarUrl: Schema.NullOr(Schema.String),
 	joinedAtMs: Schema.Finite,
@@ -24,7 +24,7 @@ export type DmCallRow = typeof DmCallRow.Type
 export const RingingCall = Schema.Struct({
 	/** The call: its DM and when it started, so a declined call never rings again but the next one does. */
 	key: Schema.String,
-	channelId: Schema.String,
+	channelId: ChannelId,
 	/** What the ring says: the caller, and for a group DM where. */
 	callerName: Schema.String,
 	callerAvatarUrl: Schema.NullOr(Schema.String),
@@ -36,7 +36,7 @@ export const RingingCall = Schema.Struct({
 })
 export type RingingCall = typeof RingingCall.Type
 
-export const callKeyOf = (channelId: string, startedAtMs: number) => `${channelId}:${startedAtMs}`
+export const callKeyOf = (channelId: ChannelId, startedAtMs: number) => `${channelId}:${startedAtMs}`
 
 /**
  * The call that rings now, the newest if several do; null when none. A call started "in the
@@ -44,11 +44,11 @@ export const callKeyOf = (channelId: string, startedAtMs: number) => `${channelI
  */
 export const ringingCallOf = (input: {
 	readonly rows: ReadonlyArray<DmCallRow>
-	readonly userId: UserId | string
+	readonly userId: UserId
 	readonly nowMs: number
 	readonly handled: ReadonlyArray<string>
 }): RingingCall | null => {
-	const byChannel = new Map<string, Array<DmCallRow>>()
+	const byChannel = new Map<ChannelId, Array<DmCallRow>>()
 	for (const row of input.rows) {
 		const list = byChannel.get(row.channelId)
 		if (list === undefined) byChannel.set(row.channelId, [row])

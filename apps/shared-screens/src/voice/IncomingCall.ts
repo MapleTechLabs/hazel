@@ -1,33 +1,26 @@
 /**
  * Someone calling the user in a direct message: who is calling, Accept and Decline, and a ringtone
- * (`ringtone.ts`) while it rings. A call rings from the moment its first participant joins the DM's
+ * while it rings. A call rings from the moment its first participant joins the DM's
  * call (synced `voice_participants`, `incoming.ts`) until the user answers or declines it here,
  * joins it anywhere, or `DM_CALL_RING_MS` passes. The phone app rings from a push
  * (`apps/backend/src/worker/objects/user/call-ring.ts`).
  *
- * In the desktop app the ring is a window of its own, over every other app (`platform/call-popup.ts`);
- * in a browser it is a card over the page, at the top on a phone. Accept opens the DM and joins its
+ * Where the host rings in a window of its own (the desktop app, over every other app:
+ * `CallHost.ringWindow`) nothing is drawn here; elsewhere it is a card over the page, at the top on a
+ * phone. The ringtone is the host's (`CallHost.ringtone`). Accept opens the DM and joins its
  * call (`JoinVoice`, which `VoiceCall.ts` hears); a call the user is in already is replaced, as a
  * call header's button would.
  */
 import { Subscription, UiSchema } from "@effect/ui"
-import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
-import { JoinVoice, Navigate } from "@hazel/shared-screens/app/requests"
-import { ChannelId as ChannelIdSchema } from "@hazel/schema"
+import { type ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray, isNull } from "@tanstack/db"
-import { Clock, Duration, Effect, Schema, Stream } from "effect"
-import {
-	channelCollection,
-	channelMemberCollection,
-	userCollection,
-	voiceParticipantCollection,
-} from "~/db/collections"
-import { liveQueryStream } from "../data/live-query"
-import { callPopupActions, canShowCallPopup } from "../platform/call-popup"
-import { AppRoute, hrefOf } from "../route"
+import { Clock, Duration, Schema, Stream } from "effect"
+import { liveQuery } from "../app/live"
+import { JoinVoice, Navigate } from "../app/requests"
+import { AppRoute, hrefOf } from "../app/route"
+import { fromHost } from "./host"
 import { DmCallRow, type RingingCall, ringingCallOf } from "./incoming"
-import { startRingtone } from "./ringtone"
 
 export const IncomingCallMessage = UiSchema.TaggedEnum({
 	ReceivedRows: { rows: Schema.Array(DmCallRow) },
@@ -49,19 +42,19 @@ const IncomingCallModel = Schema.Struct({
 type IncomingCallModel = typeof IncomingCallModel.Type
 
 const IncomingCallProps = Schema.Struct({
-	organizationId: Schema.String,
-	userId: Schema.String,
+	organizationId: OrganizationId,
+	userId: UserId,
 	orgSlug: Schema.String,
 	soundEnabled: Schema.Boolean,
 	soundVolume: Schema.Finite,
-	/** The phone layout: the card spans the top of the screen. */
-	isMobile: Schema.Boolean,
+	/** The host rings in a window of its own (`CallHost.ringWindow`): no card here then. */
+	ringsElsewhere: Schema.Boolean,
 })
 
 /** The handled list keeps its newest few: a key only matters while its call could still ring. */
 const MAX_HANDLED = 20
 
-const ringingOf = (model: IncomingCallModel, userId: string): RingingCall | null =>
+const ringingOf = (model: IncomingCallModel, userId: UserId): RingingCall | null =>
 	ringingCallOf({ rows: model.rows, userId, nowMs: model.nowMs, handled: model.handled })
 
 const subtitleOf = (call: RingingCall) =>
@@ -75,29 +68,30 @@ interface ParticipantRow {
 
 /** Everyone in a call of one of the user's DMs in this org, as the ring reads them. */
 const dmCallRows = (organizationId: OrganizationId, userId: UserId) =>
-	liveQueryStream<ParticipantRow, IncomingCallMessage>(
-		(q) =>
-			q
-				.from({ participant: voiceParticipantCollection })
-				.innerJoin({ channel: channelCollection }, ({ participant, channel }) =>
-					eq(channel.id, participant.channelId),
-				)
-				.innerJoin({ member: channelMemberCollection }, ({ participant, member }) =>
-					eq(member.channelId, participant.channelId),
-				)
-				.innerJoin({ user: userCollection }, ({ participant, user }) =>
-					eq(user.id, participant.userId),
-				)
-				.where(({ channel, member }) =>
-					and(
-						eq(channel.organizationId, organizationId),
-						isNull(channel.deletedAt),
-						inArray(channel.type, ["single", "direct"]),
-						eq(member.userId, userId),
-						isNull(member.deletedAt),
-					),
-				)
-				.select(({ participant, channel, user }) => ({ participant, channel, user })),
+	liveQuery<ParticipantRow, IncomingCallMessage>(
+		({ collections }) =>
+			(q) =>
+				q
+					.from({ participant: collections.voiceParticipantCollection })
+					.innerJoin({ channel: collections.channelCollection }, ({ participant, channel }) =>
+						eq(channel.id, participant.channelId),
+					)
+					.innerJoin({ member: collections.channelMemberCollection }, ({ participant, member }) =>
+						eq(member.channelId, participant.channelId),
+					)
+					.innerJoin({ user: collections.userCollection }, ({ participant, user }) =>
+						eq(user.id, participant.userId),
+					)
+					.where(({ channel, member }) =>
+						and(
+							eq(channel.organizationId, organizationId),
+							isNull(channel.deletedAt),
+							inArray(channel.type, ["single", "direct"]),
+							eq(member.userId, userId),
+							isNull(member.deletedAt),
+						),
+					)
+					.select(({ participant, channel, user }) => ({ participant, channel, user })),
 		(rows) =>
 			M.ReceivedRows({
 				rows: rows.map(({ participant, channel, user }) => ({
@@ -112,16 +106,7 @@ const dmCallRows = (organizationId: OrganizationId, userId: UserId) =>
 			}),
 	)
 
-/** The ringtone, for as long as the stream runs. */
-const ringing = (volume: number): Stream.Stream<never> =>
-	Stream.callback<never>(() =>
-		Effect.acquireRelease(
-			Effect.sync(() => startRingtone(volume)),
-			(stop) => Effect.sync(stop),
-		).pipe(Effect.andThen(Effect.never)),
-	)
-
-const card = (h: H, call: RingingCall, isMobile: boolean) =>
+const card = (h: H, call: RingingCall) =>
 	h.frame.surface("inset").children(
 		h.stack
 			.key("ring")
@@ -153,7 +138,7 @@ const card = (h: H, call: RingingCall, isMobile: boolean) =>
 					.icon("phone-down")
 					.iconOnly()
 					.variant("danger")
-					.size(isMobile ? "regular" : "small")
+					.size("regular")
 					.on("press", M.PressedDecline({ key: call.key })),
 				h.button
 					.key("accept")
@@ -161,7 +146,7 @@ const card = (h: H, call: RingingCall, isMobile: boolean) =>
 					.icon("phone")
 					.iconOnly()
 					.variant("primary")
-					.size(isMobile ? "regular" : "small")
+					.size("regular")
 					.on("press", M.PressedAccept({ key: call.key })),
 			),
 	)
@@ -184,7 +169,7 @@ export const IncomingCall = Hazel.component({
 			PressedAccept: ({ key }) => {
 				const call = ringingOf($.model, $.props.userId)
 				if (call === null || call.key !== key) return handle(key)
-				const channelId = ChannelIdSchema.make(call.channelId)
+				const channelId = call.channelId
 				return handle(key).run(
 					Navigate.make({
 						href: hrefOf(AppRoute.ChatChannel({ orgSlug: $.props.orgSlug, channelId })),
@@ -201,7 +186,7 @@ export const IncomingCall = Hazel.component({
 		const volume = props.soundEnabled ? props.soundVolume : 0
 		return [
 			Subscription.make("calls", [props.organizationId, props.userId], ([organizationId, userId]) =>
-				dmCallRows(organizationId as OrganizationId, userId as UserId),
+				dmCallRows(organizationId, userId),
 			),
 			// The clock runs only while some DM has a call (each second, so a ring ends on time).
 			Subscription.make("clock", [model.rows.length > 0], ([hasCalls]) =>
@@ -213,17 +198,19 @@ export const IncomingCall = Hazel.component({
 					: Stream.empty,
 			),
 			Subscription.make("ringtone", [ringKey, volume], ([key, level]) =>
-				key === "" ? Stream.empty : ringing(level),
+				key === "" ? Stream.empty : fromHost((host) => host.ringtone(level)),
 			),
-			// The desktop app's own window for the ring (opened while it rings, closed after).
+			// The host's own window for the ring, where it has one (opened while it rings, closed after).
 			Subscription.make("popup", [ringKey], ([key]) =>
 				key === "" || call === null
 					? Stream.empty
-					: callPopupActions({
-							caller: call.callerName,
-							subtitle: subtitleOf(call),
-							avatarUrl: call.callerAvatarUrl,
-						}).pipe(
+					: fromHost((host) =>
+							host.ringWindow({
+								caller: call.callerName,
+								subtitle: subtitleOf(call),
+								avatarUrl: call.callerAvatarUrl,
+							}),
+						).pipe(
 							Stream.map((action) =>
 								action === "accept" ? M.PressedAccept({ key }) : M.PressedDecline({ key }),
 							),
@@ -233,8 +220,8 @@ export const IncomingCall = Hazel.component({
 	},
 	view: (h, model) => {
 		const call = ringingOf(model, h.props.userId)
-		// The desktop app rings in its own window; nothing here then.
-		if (call === null || canShowCallPopup()) return h.stack
-		return card(h, call, h.props.isMobile)
+		// The host rings in its own window; nothing here then.
+		if (call === null || h.props.ringsElsewhere) return h.stack
+		return card(h, call)
 	},
 })

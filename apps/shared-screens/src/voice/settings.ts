@@ -1,16 +1,17 @@
 /**
  * The mic's settings that outlive the page: what cleans it, when it sends, and the push-to-talk key.
- * Kept per browser in `localStorage`: a laptop's mic and a desk's want different things, and a key
- * is a keyboard's. Storage that is blocked or full (private mode) leaves the defaults, for this
- * page only.
+ * Kept per device by the host (`CallHost.settings`; a browser keeps them in its local storage): a laptop's mic and a
+ * desk's want different things, and a key is a keyboard's. Storage that is blocked or full (private
+ * mode) leaves the defaults, for this page only.
  *
  * The noise choice is kept as it was made. A Krisp choice is read for the call's server when a call
  * starts (`noiseWanted`): where Krisp cannot run it is Hazel's own filter, and the choice is not
  * rewritten, so it is Krisp again on a server that has it.
  */
-import { detectPlatform } from "@hazel/shared-screens/lib/keybindings/key-combo"
-import { Option, Schema } from "effect"
-import { InputMode, NoiseMode } from "@hazel/shared-screens/voice/protocol"
+import { detectPlatform } from "../lib/keybindings/key-combo"
+import { Effect, Option, Schema } from "effect"
+import { CallHost } from "./host"
+import { InputMode, NoiseMode } from "./protocol"
 import { canBindTalkKey, defaultTalkKey } from "./talk-key"
 
 export const VoiceSettings = Schema.Struct({
@@ -23,8 +24,6 @@ export const VoiceSettings = Schema.Struct({
 })
 export type VoiceSettings = typeof VoiceSettings.Type
 
-const KEY = "hazel.voice.settings"
-
 /** Each field apart, so a value this build does not know loses only itself. */
 const Stored = Schema.fromJsonString(
 	Schema.Struct({
@@ -35,7 +34,7 @@ const Stored = Schema.fromJsonString(
 	}),
 )
 const decodeStored = Schema.decodeUnknownOption(Stored)
-const encode = Schema.encodeSync(Schema.fromJsonString(VoiceSettings))
+export const encodeVoiceSettings = Schema.encodeSync(Schema.fromJsonString(VoiceSettings))
 const noiseOf = Schema.decodeUnknownOption(NoiseMode)
 const inputModeOf = Schema.decodeUnknownOption(InputMode)
 
@@ -66,20 +65,9 @@ export const settingsOf = (text: string | null, defaults: VoiceSettings): VoiceS
 	}
 }
 
-export const loadVoiceSettings = (): VoiceSettings => {
-	const defaults = defaultVoiceSettings()
-	try {
-		return settingsOf(globalThis.localStorage?.getItem(KEY) ?? null, defaults)
-	} catch {
-		// Storage the browser refuses to read.
-		return defaults
-	}
-}
-
-export const saveVoiceSettings = (settings: VoiceSettings): void => {
-	try {
-		globalThis.localStorage?.setItem(KEY, encode(settings))
-	} catch {
-		// Blocked or full: the settings hold for this page.
-	}
-}
+/** The settings the host kept (`CallHost.settings`), over the defaults. */
+export const loadVoiceSettings: Effect.Effect<VoiceSettings, never, CallHost> = Effect.flatMap(
+	Effect.service(CallHost),
+	(host) =>
+		Effect.map(host.settings.read, (text) => settingsOf(Option.getOrNull(text), defaultVoiceSettings())),
+)
