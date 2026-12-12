@@ -347,6 +347,9 @@ final class VoiceSession {
         self.reason = reason
         CallAudio.onRouteChange = nil
         CallAudio.end()
+        // A share ends with the call (hung up, removed or lost): the system's broadcast would go on
+        // recording and sending the screen otherwise. Asking with none running does nothing.
+        BroadcastManager.shared.requestStop()
         flush()
         VideoTracks.shared.keep([:])
     }
