@@ -1373,6 +1373,10 @@
 		"dark-compact/icon/names.name-copy": {
 			"drift": 0.5
 		},
+		"dark-compact/icon/names.name-dots": {
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
+		},
 		"dark-compact/icon/names.name-edit": {
 			"drift": 0.417
 		},
