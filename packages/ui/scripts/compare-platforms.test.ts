@@ -3,8 +3,15 @@ import { describe, expect, it } from "vitest"
 import { type Allowlist, pairDrift, updatedKnown, verdictOf } from "./compare-platforms.ts"
 import { decodePng, type Image } from "./png.ts"
 
-/** A PNG of `image` (8-bit RGBA, no filters): what the runners write, built here; `cicp` tags its colour space. */
-const encodePng = (image: Image, cicp?: readonly [primaries: number, transfer: number]): Uint8Array => {
+/**
+ * A PNG of `image` (8-bit RGBA, no filters): what the runners write, built here; `cicp` tags its
+ * colour space, `icc` names an ICC profile (its data a stub: only the name is read).
+ */
+const encodePng = (
+	image: Image,
+	cicp?: readonly [primaries: number, transfer: number],
+	icc?: string,
+): Uint8Array => {
 	const chunk = (type: string, body: Uint8Array) => {
 		const out = Buffer.alloc(12 + body.length)
 		out.writeUInt32BE(body.length, 0)
@@ -26,6 +33,18 @@ const encodePng = (image: Image, cicp?: readonly [primaries: number, transfer: n
 	return Buffer.concat([
 		Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
 		chunk("IHDR", header),
+		...(icc === undefined
+			? []
+			: [
+					chunk(
+						"iCCP",
+						Buffer.concat([
+							Buffer.from(icc, "latin1"),
+							Buffer.from([0, 0]),
+							deflateSync(Buffer.alloc(4)),
+						]),
+					),
+				]),
 		...(cicp === undefined ? [] : [chunk("cICP", new Uint8Array([cicp[0], cicp[1], 0, 1]))]),
 		chunk("IDAT", deflateSync(rows)),
 		chunk("IEND", new Uint8Array(0)),
@@ -70,6 +89,16 @@ describe("compare-platforms", () => {
 		expect([...decodePng(encodePng(pixel([200, 100, 50]), [12, 13])).data]).toEqual([215, 93, 31, 255])
 		expect([...decodePng(encodePng(pixel([200, 100, 50]), [1, 13])).data]).toEqual([200, 100, 50, 255])
 		expect(() => decodePng(encodePng(pixel([200, 100, 50]), [9, 16]))).toThrow("colour space")
+		// With no `cICP`, a profile names the space: P3 converts, grey gamma 2.2 reads as is, an
+		// unknown one is refused.
+		const icc = (name: string) => decodePng(encodePng(pixel([200, 100, 50]), undefined, name)).data
+		expect([...icc("kCGColorSpaceDisplayP3")]).toEqual([215, 93, 31, 255])
+		expect([...icc("kCGColorSpaceGenericGrayGamma2_2")]).toEqual([200, 100, 50, 255])
+		expect(() => icc("Adobe RGB (1998)")).toThrow("ICC profile")
+		// `cICP` beside a profile wins: the shots HazelUI writes carry both.
+		expect([
+			...decodePng(encodePng(pixel([200, 100, 50]), [1, 13], "kCGColorSpaceDisplayP3")).data,
+		]).toEqual([200, 100, 50, 255])
 	})
 
 	it("finds no drift between a shot and itself, or the same shot with a margin", () => {

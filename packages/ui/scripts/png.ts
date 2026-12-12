@@ -3,8 +3,8 @@ import { inflateSync } from "node:zlib"
 /**
  * A PNG as RGBA bytes: enough of the format for the shots the runners write (8 or 16 bits a sample,
  * kept to 8; not interlaced; grey, RGB or RGBA, with or without alpha), in sRGB. A Display P3 shot
- * (a `cICP` chunk, as HazelUI writes some 16-bit references) is converted; any other colour space is
- * refused, not guessed.
+ * (a `cICP` chunk, as HazelUI writes some 16-bit references, or an ICC profile by that name alone) is
+ * converted; any other colour space is refused, not guessed.
  */
 export interface Image {
 	readonly width: number
@@ -55,6 +55,17 @@ const colourSpaceOf = (primaries: number, transfer: number): "srgb" | "p3" => {
 	throw new Error(`unsupported PNG colour space (cICP primaries ${primaries}, transfer ${transfer})`)
 }
 
+/**
+ * An ICC profile's colour space, where a shot names one with no `cICP` or `sRGB` chunk beside it:
+ * only the profiles the runners write, by name. Core Graphics' grey gamma 2.2 (HazelUI's grey
+ * shots) is read as sRGB, whose curve it tracks to within a sample's rounding at 8 bits.
+ */
+const iccSpaceOf = (name: string): "srgb" | "p3" => {
+	if (name === "kCGColorSpaceDisplayP3") return "p3"
+	if (name === "kCGColorSpaceSRGB" || name === "kCGColorSpaceGenericGrayGamma2_2") return "srgb"
+	throw new Error(`unsupported PNG colour space (ICC profile ${JSON.stringify(name)})`)
+}
+
 const paeth = (a: number, b: number, c: number) => {
 	const p = a + b - c
 	const pa = Math.abs(p - a)
@@ -72,6 +83,9 @@ export const decodePng = (file: Uint8Array): Image => {
 	let colorType = -1
 	let depth = 8
 	let space: "srgb" | "p3" = "srgb"
+	// A profile only counts where no `cICP` or `sRGB` chunk says the space outright.
+	let tagged = false
+	let profile: string | undefined
 	const chunks: Array<Uint8Array> = []
 	while (offset < file.length) {
 		const length = view.getUint32(offset)
@@ -86,11 +100,16 @@ export const decodePng = (file: Uint8Array): Image => {
 				throw new Error(
 					`unsupported PNG (depth ${depth}, colour type ${colorType}, interlace ${body[12]})`,
 				)
-		} else if (type === "cICP") space = colourSpaceOf(body[0] ?? 0, body[1] ?? 0)
+		} else if (type === "cICP") {
+			space = colourSpaceOf(body[0] ?? 0, body[1] ?? 0)
+			tagged = true
+		} else if (type === "sRGB") tagged = true
+		else if (type === "iCCP") profile = Buffer.from(body.subarray(0, body.indexOf(0))).toString("latin1")
 		else if (type === "IDAT") chunks.push(body)
 		else if (type === "IEND") break
 		offset += 12 + length
 	}
+	if (!tagged && profile !== undefined) space = iccSpaceOf(profile)
 	const channels = channelsOf(colorType) ?? 4
 	const raw = inflateSync(Buffer.concat(chunks))
 	// Filters work on bytes, a pixel's worth back (`step`); a 16-bit sample keeps its high byte.
