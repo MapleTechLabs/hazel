@@ -91,7 +91,7 @@ export const micProblemOf = (
 		: devices.micAccess === "denied"
 			? {
 					title: "Microphone access is blocked",
-					description: "Allow the microphone for this site in your browser's settings.",
+					description: "Allow the microphone for Hazel in your browser or device settings.",
 				}
 			: // A browser lists no microphones before it was allowed any: only an allowed page knows. And a
 				// listed mic it has not identified yet is still a mic, though it is no choice to offer.
