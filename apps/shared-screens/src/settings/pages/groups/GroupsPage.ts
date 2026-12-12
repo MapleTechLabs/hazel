@@ -13,18 +13,12 @@ import type {
 import { canPerform, RPC_SCOPE_MAP } from "@hazel/domain/scopes"
 import { OrganizationId, UserGroupId, UserId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import * as Confirm from "../../../components/ConfirmAction"
 import { errorToast, successToast } from "../../../modals/feedback"
-import {
-	CommonReason,
-	reasonOf,
-	toFailureMessage,
-	catchCommon,
-	type CommonError,
-} from "../../../lib/failure-message"
+import { CommonReason, toFailureMessage, catchCommon, type CommonError } from "../../../lib/failure-message"
 import { cardHeader, settingsCard, settingsColumn } from "../settings-card"
 import { type Group, groupsStream, membersStream, type OrgMember } from "./data"
 
