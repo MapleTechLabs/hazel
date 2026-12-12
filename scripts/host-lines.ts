@@ -58,21 +58,25 @@ const SKIP = [
 const counted = (path: string) =>
 	TREES.some((tree) => path.startsWith(`${tree}/`)) && !SKIP.some((skip) => skip.test(path))
 
-/** Lines that are code: no blanks, no comment-only lines. */
+/** Lines that are code: no blanks, no comment-only lines (code after a block comment closes counts). */
 const codeLines = (text: string) => {
 	let block = false
 	let count = 0
 	for (const raw of text.split("\n")) {
-		const line = raw.trim()
-		if (block) {
-			if (line.includes("*/")) block = false
-			continue
+		let line = raw.trim()
+		// Peel leading comments off the line: what remains after them, if anything, is code.
+		while (true) {
+			if (block) {
+				const end = line.indexOf("*/")
+				if (end === -1) break
+				block = false
+				line = line.slice(end + 2).trim()
+			} else if (line.startsWith("/*")) {
+				block = true
+				line = line.slice(2)
+			} else break
 		}
-		if (line === "" || line.startsWith("//")) continue
-		if (line.startsWith("/*")) {
-			block = !line.includes("*/")
-			continue
-		}
+		if (block || line === "" || line.startsWith("//")) continue
 		count++
 	}
 	return count
@@ -96,19 +100,25 @@ const resolveImport = (specifier: string, from: string): string | undefined => {
  * `export type … from` and `import { type X }`, so the source is scanned again with those spelled as
  * value imports, and the two unioned.
  */
-const importsOf = (source: string): Set<string> => {
+const importsOf = (source: string, file: string): Set<string> => {
 	const asValues = source
-		.replace(/\bimport\s+type\b/g, "import")
+		// Comments first, so `import /* note */ type { B }` reads as `import type { B }`.
+		.replace(/\/\*[\s\S]*?\*\//g, " ")
+		// `import type from "./a"` names a default binding `type`: it stays.
+		.replace(/\bimport\s+type\s+(?!from\b)/g, "import ")
 		.replace(/\bexport\s+type\s*([{*])/g, "export $1")
 		.replace(/([{,]\s*)type\s+(?=[A-Za-z_$][\w$]*\s*(?:[,}]|as\b))/g, "$1")
-	const scan = (text: string) => {
+	const scan = (text: string) => transpiler.scanImports(text).map(({ path }) => path)
+	const typeOnly = (() => {
 		try {
-			return transpiler.scanImports(text).map(({ path }) => path)
-		} catch {
+			return scan(asValues)
+		} catch (error) {
+			// The rewrite should not break a file; if it does, say so rather than lose its edges quietly.
+			console.warn(`host-lines: ${file}: type-only imports not scanned (${String(error)})`)
 			return []
 		}
-	}
-	return new Set([...transpiler.scanImports(source).map(({ path }) => path), ...scan(asValues)])
+	})()
+	return new Set([...scan(source), ...typeOnly])
 }
 
 /** Every counted file `entry` reaches. */
@@ -119,7 +129,7 @@ const reach = (entry: string): Set<string> => {
 		const file = queue.pop()
 		if (file === undefined || seen.has(file)) continue
 		seen.add(file)
-		for (const path of importsOf(readFileSync(join(root, file), "utf8"))) {
+		for (const path of importsOf(readFileSync(join(root, file), "utf8"), file)) {
 			const next = resolveImport(path, file)
 			if (
 				next !== undefined &&
@@ -225,15 +235,11 @@ const main = () => {
 		if (process.argv.includes("--verbose")) for (const file of report.unreached) console.log(`  ${file}`)
 	}
 
-	const baseline = (() => {
-		try {
-			return Schema.decodeUnknownSync(Schema.fromJsonString(Baseline))(
-				readFileSync(baselineFile, "utf8"),
-			)
-		} catch {
-			return undefined
-		}
-	})()
+	// No file is a first run (`--update` writes one); a file that does not read is an error, never
+	// a reason to skip the no-lowering check.
+	const baseline = existsSync(baselineFile)
+		? Schema.decodeUnknownSync(Schema.fromJsonString(Baseline))(readFileSync(baselineFile, "utf8"))
+		: undefined
 	const current = {
 		sharedPercent: report.sharedPercent,
 		shared: report.shared,
