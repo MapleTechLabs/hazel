@@ -10,6 +10,7 @@ const inBrowser = typeof navigator !== "undefined" && /Chrome|HeadlessChrome/.te
 type Keyboard = (text: string) => Promise<void>
 let keyboard: Keyboard
 let Composer: typeof import("../../composer.ts")
+let Dropped: typeof import("../../dropped.ts")
 let markdownOf: (input: HTMLElement) => string
 
 beforeAll(async () => {
@@ -17,6 +18,7 @@ beforeAll(async () => {
 	// Imported here: `vitest/browser` only loads in browser mode.
 	keyboard = (await import("vitest/browser")).userEvent.keyboard
 	Composer = await import("../../composer.ts")
+	Dropped = await import("../../dropped.ts")
 	const { editorOf } = await import("../editor.ts")
 	const { toMarkdown } = await import("../markdown.ts")
 	markdownOf = (input) => toMarkdown(editorOf(input)!.state.doc)
@@ -169,7 +171,7 @@ describe.runIf(inBrowser)("composer in a real browser", () => {
 		expect(paste.defaultPrevented).toBe(true)
 		expect(composer.last("files")).toEqual({ count: 1 })
 		expect(composer.markdown()).toBe("one **two**\nthree")
-		expect(Composer.takeDropped().map((file) => file.name)).toEqual(["shot.png"])
+		expect(Dropped.takeDropped().map((file) => file.name)).toEqual(["shot.png"])
 		// A type a message cannot carry pastes nothing as a file.
 		composer.input.dispatchEvent(
 			new ClipboardEvent("paste", {

@@ -9,7 +9,7 @@ import { makeFakeBridge } from "./jsc/fake-bridge"
 import { ClipboardJsc, HapticsJsc, makeFilesJsc, ShareJsc } from "./jsc/ui-services"
 import { ClientDataConfig, Session } from "./services"
 import { Clipboard, Files, type HapticKind, Haptics, Share } from "./ui-services"
-import { ClipboardWeb, FilesWeb, HapticsWeb, holdDroppedFiles, ShareWeb } from "./web/ui-services"
+import { ClipboardWeb, FilesWeb, HapticsWeb, ShareWeb } from "./web/ui-services"
 
 const attachmentId = AttachmentId.make("00000000-0000-4000-8000-0000000000a1")
 const target = {
@@ -208,15 +208,24 @@ describe("Files and Clipboard on the web", () => {
 			}),
 		)
 		const file = new File(["hello"], "notes.txt", { type: "text/plain" })
-		const files = FilesWeb({ target: () => target, pick: () => Effect.succeed([file]) }).pipe(
-			Layer.provide(api.layer),
-		)
+		// What the kit's holder does: the last event's files, cleared as they are taken.
+		let held: ReadonlyArray<File> = []
+		const takeHeld = () => {
+			const taken = held
+			held = []
+			return taken
+		}
+		const files = FilesWeb({
+			target: () => target,
+			pick: () => Effect.succeed([file]),
+			dropped: takeHeld,
+		}).pipe(Layer.provide(api.layer))
 		const picked = await run(
 			Files.use((f) => f.pick({ accept: "any", multiple: true })),
 			files,
 		)
 		expect(picked).toEqual(Exit.succeed([{ attachmentId, name: "notes.txt", kind: "file", size: 5 }]))
-		holdDroppedFiles([new File(["<b>x</b>"], "x.svg", { type: "image/svg+xml" })])
+		held = [new File(["<b>x</b>"], "x.svg", { type: "image/svg+xml" })]
 		const dropped = await run(
 			Files.use((f) => f.dropped),
 			files,
@@ -243,6 +252,7 @@ describe("Files and Clipboard on the web", () => {
 		const files = FilesWeb({
 			target: () => target,
 			pick: () => Effect.succeed([new File(["x"], "a.txt", { type: "text/plain" })]),
+			dropped: () => [],
 		}).pipe(Layer.provide(api.layer))
 		const exit = await run(
 			Files.use((f) => f.pick({ accept: "any", multiple: false })),

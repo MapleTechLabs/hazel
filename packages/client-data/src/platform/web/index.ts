@@ -76,7 +76,6 @@ export {
 	FilesWeb,
 	type FilesWebOptions,
 	HapticsWeb,
-	holdDroppedFiles,
 	pickWithInput,
 	putFile,
 	ShareWeb,
