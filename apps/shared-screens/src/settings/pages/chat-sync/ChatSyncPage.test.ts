@@ -1,7 +1,6 @@
 import { Locator, Scene } from "@effect/ui/testing"
 import { ChannelId, OrganizationId, SyncConnectionId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
-import { ShowToast } from "../../../app/requests"
 import type { ChatSyncList, Connection, EmailInbox } from "../../chat-sync/model"
 import {
 	ChatSyncPageMessage as M,
@@ -14,6 +13,7 @@ import {
 	ListWorkspaces,
 	UpdateEmailInbox,
 } from "./ChatSyncPage"
+import { showPlainToast } from "../../../lib/toast"
 
 /** Chat sync settings (`/:org/settings/chat-sync`): connections, the add dialog, inboxes. */
 
@@ -70,9 +70,6 @@ const loaded = (value: ChatSyncList = list) =>
 		.resolve(ListChatSync, M.SucceededList({ list: value }))
 		.subscription(CHANNELS, M.UpdatedChannels({ channels: [{ id: support, name: "support" }] }))
 
-const toast = (intent: "success" | "error", title: string, description: string | null = null) =>
-	ShowToast.make({ toast: { intent, title, description } })
-
 describe("chat sync page", () => {
 	test("loads, then lists the connections and the inboxes", () => {
 		const s = Scene.start(ChatSyncPageNoDeps, props)
@@ -123,7 +120,7 @@ describe("chat sync page", () => {
 			.resolve(CreateConnection, M.SucceededCreateConnection())
 			.expectExact(
 				ListChatSync.make({ organizationId: org }),
-				toast("success", "Discord connection created"),
+				showPlainToast("success", "Discord connection created"),
 			)
 		expect(isOpen(s, "add-connection")).toBe(false)
 	})
@@ -150,7 +147,11 @@ describe("chat sync page", () => {
 		)
 			.resolve(DeleteConnection, M.FailedDeleteConnection({ reason: "NotFound" }))
 			.expectExact(
-				toast("error", "Connection not found", "This connection may have already been deleted."),
+				showPlainToast(
+					"error",
+					"Connection not found",
+					"This connection may have already been deleted.",
+				),
 			)
 		expect(isOpen(s, "delete-connection")).toBe(true)
 	})

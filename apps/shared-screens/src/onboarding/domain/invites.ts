@@ -2,6 +2,7 @@
  * The invite step's rules (today's `onboarding/validation.ts`, from `invite-team-step.tsx`), read by
  * both the update (to block a send) and the view (to show why).
  */
+import { plural } from "../../lib/format"
 
 /** At most this many addresses at once. */
 export const MAX_INVITES = 10
@@ -21,10 +22,11 @@ export const filledEmails = (emails: ReadonlyArray<string>): ReadonlyArray<strin
 export const hasSendableEmails = (emails: ReadonlyArray<string>): boolean =>
 	emails.some((email) => isFilled(email) && !isInvalidEmail(email))
 
-const plural = (count: number) => `${count} invitation${count > 1 ? "s" : ""}`
-
 /** The toast after a send that reached at least one address. */
 export const sentToast = (sent: number, failed: number) =>
 	failed === 0
-		? { intent: "success" as const, title: `Sent ${plural(sent)}` }
-		: { intent: "warning" as const, title: `Sent ${plural(sent - failed)}, ${failed} failed` }
+		? { intent: "success" as const, title: `Sent ${plural(sent, "invitation")}` }
+		: {
+				intent: "warning" as const,
+				title: `Sent ${plural(sent - failed, "invitation")}, ${failed} failed`,
+			}

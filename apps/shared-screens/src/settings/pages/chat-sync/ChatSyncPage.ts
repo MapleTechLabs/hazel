@@ -39,6 +39,7 @@ import {
 	supportAddressOf,
 	Workspace,
 } from "../../chat-sync/model"
+import { showToast } from "../../../lib/toast"
 
 export const ChatSyncPageProps = Schema.Struct({
 	organizationId: OrganizationId,
@@ -337,8 +338,6 @@ export const chatSyncPageLayer = Layer.mergeAll(
 
 // HELPERS
 
-const toastOf = (toast: AppToast) => ShowToast.make({ toast })
-
 /** The workspace Connect creates: the picked Discord server, or Slack's one installed workspace. */
 export const chosenWorkspace = (add: AddDialog): Workspace | null => {
 	if (add.workspaces._tag !== "Loaded") return null
@@ -463,7 +462,7 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 		// A failed refresh keeps the shown list and says so; a failed first load replaces the spinner.
 		FailedList: ($, { reason }) =>
 			$.model.listing._tag === "Loaded"
-				? $.run(toastOf(errorToast(toFailureMessage(reason, {}))))
+				? $.run(showToast(errorToast(toFailureMessage(reason, {}))))
 				: $.evolve({ listing: () => Listing.Failed({ reason }) }),
 		PressedRetryList: ($) =>
 			reload($.evolve({ listing: () => Listing.Loading() }), $.props.organizationId),
@@ -519,7 +518,7 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 		SucceededCreateConnection: ($) => {
 			const name = $.model.add === null ? "Chat" : PROVIDERS[$.model.add.provider].name
 			return reload($.evolve({ add: () => null }), $.props.organizationId).run(
-				toastOf(successToast(`${name} connection created`)),
+				showToast(successToast(`${name} connection created`)),
 			)
 		},
 		FailedCreateConnection: ($, { reason }) => {
@@ -527,7 +526,7 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 			if (add === null) return $.model
 			const { name, copy } = PROVIDERS[add.provider]
 			return $.evolve({ add: () => ({ ...add, submitting: false }) }).run(
-				toastOf(
+				showToast(
 					errorToast(
 						toFailureMessage(reason, {
 							AlreadyExists: {
@@ -560,11 +559,11 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 		CancelledDeleteConnection: ($) => $.evolve({ deleteConnection: Confirm.cancel }),
 		SucceededDeleteConnection: ($) =>
 			reload($.evolve({ deleteConnection: () => Confirm.closed }), $.props.organizationId).run(
-				toastOf(successToast("Connection deleted")),
+				showToast(successToast("Connection deleted")),
 			),
 		FailedDeleteConnection: ($, { reason }) =>
 			$.evolve({ deleteConnection: Confirm.failed }).run(
-				toastOf(
+				showToast(
 					errorToast(
 						toFailureMessage(reason, {
 							NotFound: {
@@ -628,14 +627,14 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 								}),
 				}),
 				$.props.organizationId,
-			).run(toastOf(successToast("Email inbox created"))),
+			).run(showToast(successToast("Email inbox created"))),
 		SucceededUpdateInbox: ($) =>
 			reload($.evolve({ email: () => null }), $.props.organizationId).run(
-				toastOf(successToast("Inbox updated")),
+				showToast(successToast("Inbox updated")),
 			),
 		FailedSaveInbox: ($, { reason }) =>
 			$.evolve({ email: (form) => form && { ...form, submitting: false } }).run(
-				toastOf(errorToast(emailFailureCopy(reason))),
+				showToast(errorToast(emailFailureCopy(reason))),
 			),
 		PressedCopyAddress: ($, { address }) => $.run(CopyAddress.make({ address })),
 		CompletedCopy: ($) => $.model,
@@ -672,11 +671,11 @@ export const ChatSyncPageNoDeps = ChatSyncPageDef.make({
 								}),
 				}),
 				$.props.organizationId,
-			).run(toastOf(successToast("Inbox removed")))
+			).run(showToast(successToast("Inbox removed")))
 		},
 		FailedRemoveInbox: ($, { reason }) =>
 			$.evolve({ removeInbox: Confirm.failed }).run(
-				toastOf(
+				showToast(
 					errorToast(
 						toFailureMessage(reason, {
 							NotFound: {

@@ -4,7 +4,7 @@ import { Effect } from "effect"
 import { BotId, UserId } from "@hazel/schema"
 import { TextField } from "@hazel/ui/vocabulary/index"
 import { describe, expect, test } from "vitest"
-import { Leave, Navigate, ShowToast } from "../../../../app/requests"
+import { Leave, Navigate } from "../../../../app/requests"
 import { adaId, button, byProp, orgId, session } from "../../../integrations/test-support"
 import {
 	ConnectApiKey,
@@ -19,6 +19,7 @@ import {
 	UpdateT3CodeSharing,
 } from "./IntegrationPage"
 import type { T3CodeLink } from "./logic"
+import { showPlainToast } from "../../../../lib/toast"
 
 /** An integration's page (`/:org/settings/integrations/:id`): its connection, Maple's bot, T3 Code's link. */
 
@@ -40,8 +41,6 @@ const connected = {
 	externalAccountName: "Hazel Labs",
 	hasInstallationId: false,
 }
-const toast = (intent: "success" | "error", title: string, description: string | null = null) =>
-	ShowToast.make({ toast: { intent, title, description } })
 
 const link: T3CodeLink = {
 	environmentLabel: "Ada's MacBook",
@@ -170,7 +169,7 @@ describe("integration page", () => {
 				}),
 			)
 			.resolve(ConnectApiKey, M.SucceededConnectApiKey({ externalAccountName: "Notes" }))
-			.expectExact(toast("success", "Connected to Craft", "Connected as Notes."))
+			.expectExact(showPlainToast("success", "Connected to Craft", "Connected as Notes."))
 	})
 
 	test("removes Maple from the workspace after confirming", () => {
@@ -184,7 +183,7 @@ describe("integration page", () => {
 			.fire(button("Remove Maple"), "press")
 			.expectExact(UninstallMaple.make({ botIds: [botId], organizationId: orgId }))
 			.resolve(UninstallMaple, M.SucceededUninstallMaple({ botIds: [botId], organizationId: orgId }))
-			.expectExact(toast("success", "Maple removed from this workspace"))
+			.expectExact(showPlainToast("success", "Maple removed from this workspace"))
 		s.expect(byProp("link", "label", "Connect in Maple")).toExist()
 	})
 

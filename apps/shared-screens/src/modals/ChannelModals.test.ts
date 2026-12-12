@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest"
 import { CreateChannel, CreateChannelMessage, CreateChannelModalNoDeps } from "./CreateChannelModal"
 import { DeleteChannel, DeleteChannelMessage, DeleteChannelModalNoDeps } from "./DeleteChannelModal"
 import { DeleteMessage, DeleteMessageModalNoDeps } from "./DeleteMessageModal"
-import { ModalEvents } from "./feedback"
+import { closeModal } from "./feedback"
 import { JoinChannel, JoinChannelMessage, JoinChannelModalNoDeps } from "./JoinChannelModal"
 import { RenameChannel, RenameChannelMessage, RenameChannelModalNoDeps } from "./RenameChannelModal"
 import {
@@ -24,7 +24,6 @@ import {
 
 const channelId = ChannelId.make("00000004-0000-4000-8000-000000000001")
 const otherId = ChannelId.make("00000004-0000-4000-8000-000000000002")
-const close = ModalEvents.RequestedClose()
 
 describe("create channel modal", () => {
 	const start = () => Scene.start(CreateChannelModalNoDeps, { session })
@@ -54,7 +53,7 @@ describe("create channel modal", () => {
 				}),
 			)
 		expect(s.get(button("Creating...")).props?.["disabled"]).toBe(true)
-		s.resolve(CreateChannel, CreateChannelMessage.SucceededCreateChannel()).emitted(close)
+		s.resolve(CreateChannel, CreateChannelMessage.SucceededCreateChannel()).emitted(closeModal)
 	})
 })
 
@@ -88,7 +87,7 @@ describe("browse channels modal", () => {
 			.fire(button("Join"), "press")
 			.expectExact(JoinChannel.make({ channelId: otherId, userId: ada.id }))
 			.resolve(JoinChannel, JoinChannelMessage.SucceededJoinChannel())
-			.emitted(close)
+			.emitted(closeModal)
 	})
 
 	test("with everything joined it says so", () => {
@@ -116,7 +115,7 @@ describe("rename modal", () => {
 				RenameChannelMessage.UpdatedChannel({ name: "general" }),
 			)
 		expect(s.get(field("Channel name")).props?.["value"]).toMatchObject({ text: "general" })
-		s.fire(button("Rename"), "press").emitted(close)
+		s.fire(button("Rename"), "press").emitted(closeModal)
 	})
 
 	test("a thread renames with its own copy; the trimmed name is saved", () => {
@@ -131,7 +130,7 @@ describe("rename modal", () => {
 		s.fire(field("Thread name"), "submit", { value: " Release benchmarks ", rev: 2, edit })
 			.expectExact(RenameChannel.make({ channelId, name: "Release benchmarks", kind: "thread" }))
 			.resolve(RenameChannel, RenameChannelMessage.SucceededRenameChannel())
-			.emitted(close)
+			.emitted(closeModal)
 	})
 })
 
@@ -145,7 +144,7 @@ describe("delete channel modal", () => {
 		s.fire(button("Delete channel"), "press")
 			.expectExact(DeleteChannel.make({ channelId, leaveTo: "/hazel/chat" }))
 			.resolve(DeleteChannel, DeleteChannelMessage.SucceededDeleteChannel())
-			.emitted(close)
+			.emitted(closeModal)
 	})
 
 	test("from another page it stays where it is; a failure keeps the modal open", () => {
@@ -165,12 +164,14 @@ describe("delete message modal", () => {
 	test("confirming closes at once while the delete runs", () => {
 		Scene.start(DeleteMessageModalNoDeps, { messageId })
 			.fire(button("Delete message"), "press")
-			.emitted(close)
+			.emitted(closeModal)
 			.expectExact(DeleteMessage.make({ messageId }))
 			.resolve(DeleteMessage, Component.noop)
 	})
 
 	test("cancel closes without deleting", () => {
-		Scene.start(DeleteMessageModalNoDeps, { messageId }).fire(button("Cancel"), "press").emitted(close)
+		Scene.start(DeleteMessageModalNoDeps, { messageId })
+			.fire(button("Cancel"), "press")
+			.emitted(closeModal)
 	})
 })

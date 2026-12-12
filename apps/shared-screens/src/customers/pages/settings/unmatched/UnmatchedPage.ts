@@ -62,6 +62,7 @@ import { noResultsState } from "../../../ui/empty-states"
 import { searchBox, sortTrigger, viewTabs } from "../../../ui/filter-bar"
 import { companyLogo, sourceMark } from "../../../ui/identity"
 import { isCustomersAdmin, pageHeader, readOnlyNotice, settingsColumn } from "../settings-page"
+import { plural } from "../../../../lib/format"
 
 // MODEL
 
@@ -960,13 +961,14 @@ const CONFIDENCE_TONE = { high: "success", medium: "warning", low: "neutral" } a
 	BadgeTone
 >
 
-const plural = (count: number, noun: string) => `${formatCount(count)} ${noun}${count === 1 ? "" : "s"}`
+/** "1,200 accounts": the count as `formatCount` prints it, and its noun. */
+const counted = (count: number, noun: string) => plural(count, noun, { format: formatCount })
 
 const subtitleOf = (model: UnmatchedModel): string =>
 	model.open._tag === "Loaded"
 		? model.openCount === 0
 			? "Every source record is linked to an account."
-			: `${plural(model.openCount, "source record")} couldn't be linked to an account. Each link is saved and reused on every future sync.`
+			: `${counted(model.openCount, "source record")} couldn't be linked to an account. Each link is saved and reused on every future sync.`
 		: "Source records no account claims. Each link is saved and reused on every future sync."
 
 const header = (h: H, model: UnmatchedModel) => {
@@ -1408,7 +1410,7 @@ const openTab = (h: H, model: UnmatchedModel, isAdmin: boolean) =>
 										.role("caption")
 										.tone("muted")
 										.children(
-											`${plural(ignored, "ignored record")} ${ignored === 1 ? "is" : "are"} hidden. Ignored records never create accounts and don't count toward coverage.`,
+											`${counted(ignored, "ignored record")} ${ignored === 1 ? "is" : "are"} hidden. Ignored records never create accounts and don't count toward coverage.`,
 										),
 									h.spacer,
 									h.button

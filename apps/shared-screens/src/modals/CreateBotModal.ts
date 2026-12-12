@@ -18,7 +18,7 @@ import {
 	scopesOf,
 } from "./bot-form"
 import { botTokenView, CopyToken } from "./bot-token"
-import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -88,8 +88,6 @@ export class CreateBot extends Command.Service<CreateBot>()("hazel/modals/Create
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 const CreateBotDef = Hazel.component({
 	name: "CreateBotModal",
 	props: CreateBotProps,
@@ -136,9 +134,9 @@ export const CreateBotModalNoDeps = CreateBotDef.make({
 				}),
 			)
 		},
-		PressedCancel: ($) => $.emit(close),
-		PressedDone: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		PressedDone: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
 		PressedCopyToken: ($) =>
 			$.model.created === null ? $.model : $.run(CopyToken.make({ token: $.model.created.token })),
 		SucceededCreateBot: ($, { token, name }) =>

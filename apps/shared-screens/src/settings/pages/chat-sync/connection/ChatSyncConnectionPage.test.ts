@@ -2,7 +2,7 @@ import { Component } from "@effect/ui"
 import { Locator, Scene } from "@effect/ui/testing"
 import { ChannelId, ExternalChannelId, SyncChannelLinkId, SyncConnectionId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
-import { Navigate, ShowToast } from "../../../../app/requests"
+import { Navigate } from "../../../../app/requests"
 import { byProp, orgId, session } from "../../../../channel-settings/test-support"
 import type { ChannelLink, Connection } from "../../../chat-sync/model"
 import {
@@ -22,6 +22,7 @@ import {
 	restoreChatSyncConnection,
 	UpdateLink,
 } from "./ChatSyncConnectionPage"
+import { showPlainToast } from "../../../../lib/toast"
 
 /** A chat sync connection's page (`/:org/settings/chat-sync/:connectionId`): its links and the link dialog. */
 
@@ -77,8 +78,6 @@ const dialogOpen = (
 	s: { get: (locator: Locator.Locator) => { props?: Record<string, unknown> } },
 	key: string,
 ) => s.get(byProp("dialog", "key", key)).props?.["open"] === true
-const toast = (intent: "success" | "error", title: string, description: string | null = null) =>
-	ShowToast.make({ toast: { intent, title, description } })
 
 const props = { connectionId, session: session() }
 
@@ -145,7 +144,7 @@ describe("chat sync connection page", () => {
 			)
 			.resolve(UpdateLink, M.SucceededUpdateLink({ linkId: link.id, title: "Channel link paused" }))
 			.expectExact(
-				toast("success", "Channel link paused"),
+				showPlainToast("success", "Channel link paused"),
 				ListLinks.make({ organizationId: orgId, syncConnectionId: connectionId, version: 2 }),
 			)
 	})
@@ -157,7 +156,7 @@ describe("chat sync connection page", () => {
 			.expectExact(RemoveLink.make({ organizationId: orgId, syncChannelLinkId: link.id }))
 			.resolve(RemoveLink, M.SucceededRemoveLink())
 			.expectExact(
-				toast("success", "Channel link removed"),
+				showPlainToast("success", "Channel link removed"),
 				ListLinks.make({ organizationId: orgId, syncConnectionId: connectionId, version: 2 }),
 			)
 		expect(dialogOpen(s, "remove-link")).toBe(false)

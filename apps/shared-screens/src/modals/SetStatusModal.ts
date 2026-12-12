@@ -10,7 +10,7 @@ import { eq } from "@tanstack/db"
 import { Cause, Clock, Effect, Layer, Option, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
 import { Session } from "../app/session"
-import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -234,7 +234,6 @@ const presenceOf = (userId: UserId) =>
 	)
 
 const isExpiration = Schema.is(Expiration)
-const close = ModalEvents.RequestedClose()
 
 export const SetStatusModalNoDeps = Hazel.component({
 	name: "SetStatusModal",
@@ -308,9 +307,9 @@ export const SetStatusModalNoDeps = Hazel.component({
 			$.model.submitting || $.props.session.user === null
 				? $.model
 				: $.evolve({ submitting: true }).run(ClearStatus.make({})),
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededSaveStatus: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededSaveStatus: ($) => $.emit(closeModal),
 		FailedSaveStatus: ($) => $.evolve({ submitting: false }),
 	},
 	subscriptions: ({ props }) => [

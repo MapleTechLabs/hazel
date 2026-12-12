@@ -6,7 +6,7 @@ import { HazelRpc } from "@hazel/client-data"
 import { BotId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
-import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -60,8 +60,6 @@ export class DeleteBot extends Command.Service<DeleteBot>()("hazel/modals/Delete
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 export const DeleteBotModalNoDeps = Hazel.component({
 	name: "DeleteBotModal",
 	props: DeleteBotProps,
@@ -76,9 +74,9 @@ export const DeleteBotModalNoDeps = Hazel.component({
 			$.model.deleting
 				? $.model
 				: $.evolve({ deleting: true }).run(DeleteBot.make({ id: $.props.botId })),
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededDeleteBot: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededDeleteBot: ($) => $.emit(closeModal),
 		FailedDeleteBot: ($) => $.evolve({ deleting: false }),
 	},
 	view: (h, model) =>

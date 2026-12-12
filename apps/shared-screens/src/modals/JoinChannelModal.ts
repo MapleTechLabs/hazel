@@ -8,7 +8,7 @@ import { and, eq, inArray } from "@tanstack/db"
 import { Cause, Effect, Option, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
 import { Session } from "../app/session"
-import { errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { reasonOf, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
@@ -118,8 +118,6 @@ const emptyText = (model: JoinChannelModel, unjoined: ReadonlyArray<BrowsedChann
 			? "You've already joined all available channels"
 			: "No channels available to join"
 
-const close = ModalEvents.RequestedClose()
-
 export const JoinChannelModalNoDeps = Hazel.component({
 	name: "JoinChannelModal",
 	props: JoinChannelProps,
@@ -138,9 +136,9 @@ export const JoinChannelModalNoDeps = Hazel.component({
 			const user = $.props.session.user
 			return user === null ? $.model : $.run(JoinChannel.make({ channelId, userId: user.id }))
 		},
-		PressedClose: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededJoinChannel: ($) => $.emit(close),
+		PressedClose: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededJoinChannel: ($) => $.emit(closeModal),
 		FailedJoinChannel: ($) => $.model,
 	},
 	subscriptions: ({ props }) => [

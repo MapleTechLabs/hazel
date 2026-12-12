@@ -2,7 +2,7 @@ import { Scene } from "@effect/ui/testing"
 import { UserId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
 import { CreateDmMessage, CreateDmModalNoDeps, StartConversation } from "./CreateDmModal"
-import { ModalEvents } from "./feedback"
+import { closeModal } from "./feedback"
 import {
 	ClearStatus,
 	expirationDate,
@@ -14,7 +14,6 @@ import { ada, button, byProp, organizationId, session, subscriptionKey, typed } 
 
 /** Start a conversation, and set a status. */
 
-const close = ModalEvents.RequestedClose()
 const grace = {
 	id: UserId.make("00000001-0000-4000-8000-000000000002"),
 	firstName: "Grace",
@@ -65,7 +64,7 @@ describe("create DM modal", () => {
 				}),
 			)
 			.resolve(StartConversation, CreateDmMessage.SucceededStartConversation())
-			.emitted(close)
+			.emitted(closeModal)
 	})
 
 	test("several people make a named group", () => {
@@ -113,7 +112,7 @@ describe("set status modal", () => {
 				}),
 			)
 			.resolve(SaveStatus, SetStatusMessage.SucceededSaveStatus())
-			.emitted(close)
+			.emitted(closeModal)
 	})
 
 	test("a custom expiry starts at today and the next hour, and needs both", () => {
@@ -137,7 +136,7 @@ describe("set status modal", () => {
 			.fire(button("Clear status"), "press")
 			.expectExact(ClearStatus.make({}))
 			.resolve(ClearStatus, SetStatusMessage.SucceededSaveStatus())
-			.emitted(close)
+			.emitted(closeModal)
 	})
 
 	test("expiry times are today's rules", () => {

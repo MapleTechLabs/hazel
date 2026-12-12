@@ -7,7 +7,8 @@ import { OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { Session } from "../app/session"
-import { errorToast, ModalEvents, successToast, toast, warningToast } from "./feedback"
+import { plural } from "../lib/format"
+import { closeModal, errorToast, ModalEvents, successToast, toast, warningToast } from "./feedback"
 import { sendInvitations } from "./invitations"
 import { modalServices } from "./services"
 
@@ -39,8 +40,6 @@ export type EmailInviteMessage = typeof EmailInviteMessage.Type
 
 const MAX_INVITES = 10
 
-const plural = (count: number) => (count > 1 ? "s" : "")
-
 /** Legacy result branches: all sent closes; partial warns; none sent errors. Both keep the form. */
 export class SendInvites extends Command.Service<SendInvites>()("hazel/modals/SendInvites", {
 	args: {
@@ -62,16 +61,14 @@ export class SendInvites extends Command.Service<SendInvites>()("hazel/modals/Se
 							)
 							if (successCount > 0 && errorCount === 0) {
 								yield* toast(
-									successToast(
-										`Successfully sent ${successCount} invitation${plural(successCount)}`,
-									),
+									successToast(`Successfully sent ${plural(successCount, "invitation")}`),
 								)
 								return EmailInviteMessage.SucceededSendInvites()
 							}
 							yield* toast(
 								successCount > 0
 									? warningToast(
-											`Sent ${successCount} invitation${plural(successCount)}, ${errorCount} failed`,
+											`Sent ${plural(successCount, "invitation")}, ${errorCount} failed`,
 										)
 									: errorToast({ title: "Failed to send invitations" }),
 							)
@@ -100,8 +97,6 @@ export class WarnNoOrganization extends Command.Service<WarnNoOrganization>()(
 		),
 	)
 }
-
-const close = ModalEvents.RequestedClose()
 
 const isRole = Schema.is(InvitationRole)
 
@@ -154,9 +149,9 @@ export const EmailInviteModalNoDeps = Hazel.component({
 				}),
 			)
 		},
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededSendInvites: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededSendInvites: ($) => $.emit(closeModal),
 		FailedSendInvites: ($) => $.evolve({ submitting: false }),
 	},
 	view: (h, model) => {
@@ -230,7 +225,7 @@ export const EmailInviteModalNoDeps = Hazel.component({
 						.variant("outline")
 						.on("press", EmailInviteMessage.PressedCancel()),
 					h.button
-						.label(model.submitting ? "Sending..." : `Send invite${plural(valid)}`)
+						.label(model.submitting ? "Sending..." : `Send invite${valid > 1 ? "s" : ""}`)
 						.disabled(model.submitting)
 						.on("press", EmailInviteMessage.PressedSend()),
 				)

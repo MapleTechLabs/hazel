@@ -8,7 +8,7 @@ import { CustomerAccountId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Option, Predicate, Schema } from "effect"
 import { withData } from "../../app/live"
-import { errorToast, ModalEvents, successToast, toast } from "../../modals/feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "../../modals/feedback"
 import { modalServices } from "../../modals/services"
 import { makeCustomerActions } from "../data/actions"
 import { formatMoney } from "../data/format"
@@ -111,8 +111,6 @@ export class LinkCustomer extends Command.Service<LinkCustomer>()("hazel/custome
 	)
 }
 
-const close = ModalEvents.RequestedClose()
-
 /** "acme.com · +2 environments · $1,200 MRR", or "No domain". */
 const candidateLine = (account: AccountRow, environments: number): string =>
 	[
@@ -156,9 +154,9 @@ export const CustomerLinkModalNoDeps = Hazel.component({
 						}),
 					)
 		},
-		PressedCancel: ($) => $.emit(close),
-		DismissedDialog: ($) => $.emit(close),
-		SucceededLinkCustomer: ($) => $.emit(close),
+		PressedCancel: ($) => $.emit(closeModal),
+		DismissedDialog: ($) => $.emit(closeModal),
+		SucceededLinkCustomer: ($) => $.emit(closeModal),
 		FailedLinkCustomer: ($, { refusal }) => $.evolve({ isLinking: false, refusal }),
 	},
 	subscriptions: ({ props }) => [

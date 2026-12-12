@@ -28,6 +28,7 @@ import { connectionsStream } from "../../../settings/integrations/data"
 import { webhookNameError } from "../../name-rules"
 import { pageHeader } from "../../ui"
 import { epochMsOf } from "../../../lib/instant"
+import { showToast } from "../../../lib/toast"
 
 export const Webhook = Schema.Struct({
 	id: ChannelWebhookId,
@@ -594,8 +595,6 @@ export const channelIntegrationsLayer = Layer.mergeAll(
 
 // HELPERS
 
-const toastOf = (toast: AppToast) => ShowToast.make({ toast })
-
 /** A list's rows, or none while it has no data. */
 export const itemsOf = <A>(list: { readonly rows: ReadonlyArray<A> | null }): ReadonlyArray<A> =>
 	list.rows ?? []
@@ -794,11 +793,17 @@ export const ChannelIntegrationsPageNoDeps = ChannelIntegrationsDef.make({
 			)
 		},
 		SucceededRowAction: ($, { kind, rowId, title }) =>
-			$.combine(settleRow(kind, rowId, true), (s) => s.run(toastOf(successToast(title))), reload(kind)),
+			$.combine(
+				settleRow(kind, rowId, true),
+				(s) => s.run(showToast(successToast(title))),
+				reload(kind),
+			),
 		FailedRowAction: ($, { kind, rowId, reason }) =>
 			$.combine(settleRow(kind, rowId, false), (s) =>
 				s.run(
-					toastOf(errorToast(rowActionCopy(kind, $.model.togglingRowIds.includes(rowId), reason))),
+					showToast(
+						errorToast(rowActionCopy(kind, $.model.togglingRowIds.includes(rowId), reason)),
+					),
 				),
 			),
 		ConfirmedRemove: ($) => {
@@ -823,13 +828,13 @@ export const ChannelIntegrationsPageNoDeps = ChannelIntegrationsDef.make({
 		SucceededConnectProvider: ($, { provider, token }) =>
 			$.combine(
 				withCard(provider, (card) => ({ ...card, action: "Idle", createdToken: token })),
-				(s) => s.run(toastOf(successToast(`${INTEGRATION_CONFIG[provider].name} connected`))),
+				(s) => s.run(showToast(successToast(`${INTEGRATION_CONFIG[provider].name} connected`))),
 				reload("webhook"),
 			),
 		FailedConnectProvider: ($, { provider, reason }) =>
 			$.combine(
 				withCard(provider, (card) => ({ ...card, action: "Idle" })),
-				(s) => s.run(toastOf(errorToast(channelRequestCopy(reason)))),
+				(s) => s.run(showToast(errorToast(channelRequestCopy(reason)))),
 			),
 		PressedToggleProvider: ($, { provider }) => {
 			const webhook = providerWebhook($.model, provider)
@@ -890,7 +895,7 @@ export const ChannelIntegrationsPageNoDeps = ChannelIntegrationsDef.make({
 		SucceededProviderAction: ($, { provider, title }) =>
 			$.combine(
 				withCard(provider, (card) => ({ ...card, action: "Idle" })),
-				(s) => s.run(toastOf(successToast(title))),
+				(s) => s.run(showToast(successToast(title))),
 				reload("webhook"),
 			),
 		FailedProviderAction: ($, { provider, reason }) =>
@@ -898,7 +903,7 @@ export const ChannelIntegrationsPageNoDeps = ChannelIntegrationsDef.make({
 				withCard(provider, (card) => ({ ...card, action: "Idle" })),
 				(s) =>
 					s.run(
-						toastOf(
+						showToast(
 							errorToast(
 								toFailureMessage(reason, {
 									NotFound: {
@@ -953,13 +958,13 @@ export const ChannelIntegrationsPageNoDeps = ChannelIntegrationsDef.make({
 		SucceededCreateWebhook: ($, { token, webhookUrl }) =>
 			$.combine(
 				withForm((form) => ({ ...form, phase: { _tag: "Created" as const, token, webhookUrl } })),
-				(s) => s.run(toastOf(successToast("Webhook created successfully"))),
+				(s) => s.run(showToast(successToast("Webhook created successfully"))),
 				reload("webhook"),
 			),
 		FailedCreateWebhook: ($, { reason }) =>
 			$.combine(
 				withForm((form) => ({ ...form, phase: { _tag: "Editing" as const } })),
-				(s) => s.run(toastOf(errorToast(channelRequestCopy(reason)))),
+				(s) => s.run(showToast(errorToast(channelRequestCopy(reason)))),
 			),
 		PressedDismissToken: ($) => $.evolve({ createForm: () => emptyCreateForm }),
 	},

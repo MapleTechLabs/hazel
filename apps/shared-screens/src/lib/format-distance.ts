@@ -2,6 +2,7 @@
  * Relative times in en-US words ("about 3 hours ago", "in 2 days"), the wording and thresholds of
  * date-fns 4's `formatDistance` and `formatDistanceStrict`, which these replace.
  */
+import { plural } from "./format"
 
 const MINUTES_IN_DAY = 1440
 const MINUTES_IN_ALMOST_TWO_DAYS = 2520
@@ -10,8 +11,6 @@ const MINUTES_IN_TWO_MONTHS = 86400
 const MINUTES_IN_YEAR = 525600
 
 const toMs = (date: Date | number): number => (typeof date === "number" ? date : date.getTime())
-
-const plural = (count: number, unit: string): string => `${count} ${unit}${count === 1 ? "" : "s"}`
 
 const withSuffix = (words: string, inFuture: boolean): string => (inFuture ? `in ${words}` : `${words} ago`)
 
