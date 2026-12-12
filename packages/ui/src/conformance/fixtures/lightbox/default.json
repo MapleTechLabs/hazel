@@ -106,8 +106,5 @@
 			"role": "button",
 			"name": "diagram.png"
 		}
-	],
-	"pending": {
-		"ios": "S3"
-	}
+	]
 }

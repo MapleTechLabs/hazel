@@ -84,6 +84,12 @@ final class LightboxPresenter {
         owner = id
     }
 
+    /// The open viewer, for a snapshot: it draws in its own window, outside the tree that opened it.
+    var viewer: UIViewController? { controller }
+
+    /// Closes whatever is open without telling its node (a snapshot's case ending).
+    func reset() { teardown() }
+
     /// The node went away: the viewer goes too, at once.
     func close(_ id: NodeId) {
         guard owner == id else { return }

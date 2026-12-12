@@ -128,6 +128,12 @@ jobs:
               if: success() || failure()
               run: bun run --cwd packages/ui test:web
 
+            # Web against iOS, per case: the web shots just taken against HazelUI's committed references.
+            # A report, with the known differences in `cross-platform-allowlist.json`; new drift fails.
+            - name: Cross-platform drift (web shots against iOS references)
+              if: success() || failure()
+              run: bun run --cwd packages/ui compare:platforms
+
             - name: Browser tests (the composer's editor in Chromium)
               if: success() || failure()
               run: bun run --cwd packages/ui test:browser

@@ -32,8 +32,5 @@
 			"role": "button",
 			"name": "Mark as read"
 		}
-	],
-	"pending": {
-		"ios": "S1"
-	}
+	]
 }
