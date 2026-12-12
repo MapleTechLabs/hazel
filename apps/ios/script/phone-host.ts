@@ -19,6 +19,8 @@ import { DmsHost } from "@hazel/shared-screens/dms/hosted"
 import { CreateOrganization } from "@hazel/shared-screens/org/components/CreateWorkspace"
 import { makePhoneNavigation } from "@hazel/shared-screens/phone/navigation"
 import { isPhoneModal, ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
+import { DesktopApp } from "@hazel/shared-screens/my-settings/platform"
+import { ReadRootRemembered, RedirectFromRoot } from "@hazel/shared-screens/org/pages/RootPage"
 import { PhonePreferences } from "@hazel/shared-screens/phone/preferences"
 import type { SwitchOrganization } from "@hazel/shared-screens/shell/Chrome"
 import { Effect, Layer, Stream } from "effect"
@@ -100,7 +102,25 @@ const preferences = Layer.succeed(PhonePreferences, {
 	setSounds: soundStore.set,
 })
 
+/**
+ * `/` (`RootPage`): the phone remembers no return path, and enters a workspace at its channel list.
+ * The shell opens `/` as the Home tab itself; this is the page for a host that routes it.
+ */
+const rootPageLayer = Layer.mergeAll(
+	ReadRootRemembered.layerWith(Effect.succeed({ returnTo: null, lastOrganizationId: null })),
+	RedirectFromRoot.layerOn({ layout: Effect.succeed("stacked"), forgetReturnTo: Effect.void }),
+)
+
+/** The native app has no desktop app's launch at login; its version is the App Store's to say. */
+const desktopAppLayer = Layer.succeed(DesktopApp, {
+	isAutostartEnabled: Effect.succeed(false),
+	setAutostart: () => Effect.void,
+	version: Effect.succeed(null),
+})
+
 const featureHosts = Layer.mergeAll(
+	rootPageLayer,
+	desktopAppLayer,
 	// The phone shows no create-channel hint (`hintDismissed`).
 	Layer.succeed(SidebarHost, { dismissHint: Effect.void }),
 	Layer.succeed(DmsHost, { compose: notYet("Starting a conversation") }),

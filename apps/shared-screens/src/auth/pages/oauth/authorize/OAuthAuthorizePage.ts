@@ -7,7 +7,7 @@ import { AgentScope } from "@hazel/domain/http"
 import { AgentClientId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Match, Option, Schema } from "effect"
-import { Leave } from "../../../../app/requests"
+import { Leave, Navigate } from "../../../../app/requests"
 import { isSessionLoading, Session } from "../../../../app/session"
 import { authFrame, authWaiting, homeLink, messageText } from "../../../components/AuthFrame"
 import { CommonReason, failureMessage, type UserErrorMessage } from "../../../domain/AuthFailure"
@@ -265,7 +265,8 @@ export const OAuthAuthorizePage = OAuthAuthorizeDef.make({
 	update: {
 		PressedRetryRequest: ($) => $.evolve({ attempt: (attempt) => attempt + 1 }),
 		PressedSignIn: ($) =>
-			$.set({ ...$.model, approval: Approval.Leaving() }).run(Leave.make({ href: $.props.signInHref })),
+			// The shell's own sign-in screen, so a host navigates rather than opening the link.
+			$.run(Navigate.make({ href: $.props.signInHref, replace: false })),
 		// Only once the client checked out: an unverified redirect is never followed.
 		PressedApprove: ($) => {
 			const request = authorizable($.model, $.props, $.queries.client._tag)

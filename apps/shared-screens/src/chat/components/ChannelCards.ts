@@ -314,10 +314,10 @@ export const chatIndexSubscriptions = <M>(
 }
 
 /** Today's card of rows: no padding, a hairline between rows running edge to edge. */
-export const cardList = <Msg>(
+export const cardList = <Msg, R>(
 	h: Hazel.H<Msg>,
 	key: string,
-	rows: ReadonlyArray<Hazel.Hz<Msg, unknown, "item">>,
+	rows: ReadonlyArray<Hazel.Hz<Msg, R, "item">>,
 ) =>
 	h.frame
 		.key(key)

@@ -8,21 +8,12 @@ import { DEFAULT_SOUND_SETTINGS } from "./requests"
 import { frameOf, type Layout, organizationEntryOf, type PageInputs, pageOf, TABS, tabOf } from "./screens"
 
 /** The pages only a framed host draws (the phone's table says "not on iPhone" for them). */
-const FRAME_ONLY: ReadonlyArray<PageName> = [
-	"Root",
-	"SignIn",
-	"Register",
-	"Continue",
-	"AuthDesktop",
-	"ChatIndex",
-	"DmsCards",
-	"ChannelPage",
-	"DesktopSettings",
-	"Keybinds",
-]
-
-/** The phone's own lists for a channel (the web shows them as the channel page's tabs). */
-const STACK_ONLY: ReadonlyArray<PageName> = ["ChannelScreen", "Files", "Media", "ChannelDetails"]
+/**
+ * The one fork left between the hosts: the browser's channel page, and the native app's channel
+ * screen with Files and All media as screens of their own.
+ */
+const BROWSER_ONLY: ReadonlyArray<PageName> = ["ChannelPage"]
+const NATIVE_ONLY: ReadonlyArray<PageName> = ["ChannelScreen", "Files", "Media"]
 
 /** Pages that draw no screen of their own: on the phone the registry frames each in a titled screen. */
 const NEEDS_FRAME: ReadonlyArray<PageName> = [
@@ -108,6 +99,7 @@ const inputs = {
 		production: true,
 		canSeedDemo: false,
 		server: null,
+		browser: true,
 	},
 	theme: {
 		mode: "system" as const,
@@ -120,17 +112,25 @@ const inputs = {
 	soundSettings: DEFAULT_SOUND_SETTINGS,
 }
 
-type Base = Omit<PageInputs, "route" | "shell" | "layout">
+type Base = Omit<PageInputs, "route" | "layout">
 
 const LAYOUTS: ReadonlyArray<Layout> = ["stacked", "split"]
 
-const stackedOf = (shell: PageInputs["shell"]): Layout => (shell === "stack" ? "stacked" : "split")
+/** The two hosts as the registry sees them: the native app's stacks, the browser's frame. */
+type Host = "stack" | "frame"
 
-const call = (path: string, shell: PageInputs["shell"], layout = stackedOf(shell), base: Base = inputs) =>
-	pageOf({ ...base, route: routeOfPath(path), shell, layout })
+const stackedOf = (host: Host): Layout => (host === "stack" ? "stacked" : "split")
 
-const propsOf = (path: string, shell: PageInputs["shell"], base: Base = inputs) => {
-	const props: object = call(path, shell, stackedOf(shell), base)?.props ?? {}
+const call = (path: string, host: Host, layout = stackedOf(host), base: Base = inputs) =>
+	pageOf({
+		...base,
+		install: { ...base.install, browser: host === "frame" },
+		route: routeOfPath(path),
+		layout,
+	})
+
+const propsOf = (path: string, host: Host, base: Base = inputs) => {
+	const props: object = call(path, host, stackedOf(host), base)?.props ?? {}
 	return new Map(Object.entries(props))
 }
 
@@ -148,22 +148,16 @@ describe("the screen registry", () => {
 		}
 	})
 
-	it("gives every route a page on every host, and the phone only pages it draws", () => {
+	it("gives every route a page on every host and layout, the channel's own to each", () => {
 		for (const row of parity) {
-			for (const shell of ["stack", "frame"] as const) {
-				for (const layout of shell === "stack" ? LAYOUTS.slice(0, 1) : LAYOUTS) {
-					const drawn = call(row.path, shell, layout)
-					expect(drawn, `${shell} ${row.path}`).not.toBeNull()
-					if (shell === "stack") expect(FRAME_ONLY, row.path).not.toContain(drawn?.page)
+			for (const host of ["stack", "frame"] as const) {
+				for (const layout of LAYOUTS) {
+					const drawn = call(row.path, host, layout)
+					expect(drawn, `${host} ${layout} ${row.path}`).not.toBeNull()
+					const other = host === "stack" ? BROWSER_ONLY : NATIVE_ONLY
+					expect(other, `${host} ${row.path}`).not.toContain(drawn?.page)
 				}
 			}
-		}
-	})
-
-	it("never gives the web one of the phone's own pages", () => {
-		for (const row of parity) {
-			for (const layout of LAYOUTS)
-				expect(STACK_ONLY, row.path).not.toContain(call(row.path, "frame", layout)?.page)
 		}
 	})
 
@@ -226,12 +220,10 @@ describe("what a route draws", () => {
 		expect(call(settings, "stack")?.page).toBe("ChannelDetails")
 	})
 
-	it("signs in to an invitation or a join link within the app on both platforms", () => {
-		for (const shell of ["frame", "stack"] as const) {
-			expect(propsOf("/join/acme", shell).get("signInHref")).toBe(
-				"/sign-in?redirect_url=%2Fjoin%2Facme",
-			)
-			expect(propsOf("/invite/abc", shell).get("signInHref")).toBe(
+	it("signs in within the app on every host, then comes back", () => {
+		for (const host of ["frame", "stack"] as const) {
+			expect(propsOf("/join/acme", host).get("signInHref")).toBe("/sign-in?redirect_url=%2Fjoin%2Facme")
+			expect(propsOf("/invite/abc", host).get("signInHref")).toBe(
 				"/sign-in?redirect_url=%2Finvite%2Fabc",
 			)
 		}
@@ -244,20 +236,47 @@ describe("what a route draws", () => {
 		}
 	})
 
-	it("opens a single workspace at once, except from inside one on the phone", () => {
+	it("opens a single workspace at once, except from inside one where screens stack", () => {
 		const noWorkspace = { ...inputs, session: { ...inputs.session, organization: null, orgSlug: null } }
-		expect(propsOf("/select-organization", "frame").get("openSingle")).toBe(true)
-		expect(propsOf("/select-organization", "stack").get("openSingle")).toBe(false)
-		expect(propsOf("/select-organization", "stack", noWorkspace).get("openSingle")).toBe(true)
+		const openSingle = (host: Host, layout: Layout, base: Base = inputs) =>
+			(call("/select-organization", host, layout, base)?.props as { openSingle?: boolean }).openSingle
+		expect(openSingle("frame", "split")).toBe(true)
+		expect(openSingle("stack", "stacked")).toBe(false)
+		expect(openSingle("frame", "stacked")).toBe(false)
+		expect(openSingle("stack", "stacked", noWorkspace)).toBe(true)
 	})
 
-	it("sends a signed-in phone home from the sign-in pages, and draws them on the web", () => {
-		for (const path of ["/", "/sign-in", "/sign-up", "/auth/register", "/auth/continue"]) {
-			expect(call(path, "stack"), path).toMatchObject({
-				page: "Redirect",
-				props: { href: "/hazel/chat" },
-			})
-			expect(call(path, "frame")?.page, path).not.toBe("Redirect")
+	it("lists a channel's details where screens stack, and opens its Overview tab side by side", () => {
+		const settings = `${CHANNEL.replace("/chat/", "/channels/")}/settings`
+		for (const host of ["frame", "stack"] as const) {
+			expect(call(settings, host, "stacked")?.page).toBe("ChannelDetails")
+			expect(call(settings, host, "split")?.page).toBe("Redirect")
 		}
+	})
+
+	it("sends a signed-in visitor on a sign-in page where it would have, on every host", () => {
+		for (const host of ["stack", "frame"] as const) {
+			for (const path of ["/sign-in", "/sign-up"])
+				expect(call(path, host), path).toMatchObject({
+					page: "Redirect",
+					props: { href: "/hazel/chat" },
+				})
+			expect(call("/sign-in?redirect_url=%2Fhazel%2Fsettings", host)).toMatchObject({
+				page: "Redirect",
+				props: { href: "/hazel/settings" },
+			})
+			// A flow under way finishes on its own page.
+			for (const path of ["/auth/register", "/auth/continue"])
+				expect(call(path, host)?.page).not.toBe("Redirect")
+		}
+	})
+
+	it("draws the signed-out sign-in pages on every host", () => {
+		const signedOut = {
+			...inputs,
+			session: { ...inputs.session, auth: "SignedOut" as const, user: null },
+		}
+		for (const host of ["stack", "frame"] as const)
+			expect(call("/sign-in", host, stackedOf(host), signedOut)?.page).toBe("SignIn")
 	})
 })
