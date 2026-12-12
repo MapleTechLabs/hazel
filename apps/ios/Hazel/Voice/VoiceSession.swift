@@ -220,18 +220,22 @@ final class VoiceSession {
     /// The camera as wanted, once the room is joined; the camera asked for before then starts with it.
     private func applyCamera() async throws {
         guard phase == "connected" || phase == "reconnecting" else { return }
-        try await room.localParticipant.setCamera(
-            enabled: isCameraOn,
-            captureOptions: CameraCaptureOptions(position: cameraPosition)
-        )
-        // On, it may face away from the side picked: a camera turned off keeps its publication and
-        // turning it on only unmutes it (the options above are for a first one), and a side picked
-        // while the first one published was only stored. Turned over once it runs, so the capturer's
-        // restart is balanced and the next "off" stops it (a restart while stopped would start it a
-        // second time, and it would go on capturing while off).
+        let local = room.localParticipant
+        // A camera turned off keeps its publication, and turning it on only unmutes it (the options
+        // below are for a first one). One facing away from the side picked while it was off is
+        // published anew instead: unmuting it would send the old side's frames first, and turning its
+        // stopped capturer over would start it twice, so "off" would leave it capturing.
         if isCameraOn,
-           let track = room.localParticipant.firstCameraPublication?.track as? LocalVideoTrack,
-           let capturer = track.capturer as? CameraCapturer,
+           let kept = local.firstCameraPublication as? LocalTrackPublication,
+           let capturer = (kept.track as? LocalVideoTrack)?.capturer as? CameraCapturer,
+           capturer.options.position != cameraPosition {
+            try await local.unpublish(publication: kept)
+        }
+        try await local.setCamera(enabled: isCameraOn, captureOptions: CameraCaptureOptions(position: cameraPosition))
+        // A side picked while the first one published was only stored (`setCameraPosition` had no
+        // track yet): turned over now that it runs, a balanced restart.
+        if isCameraOn,
+           let capturer = (local.firstCameraPublication?.track as? LocalVideoTrack)?.capturer as? CameraCapturer,
            capturer.options.position != cameraPosition {
             _ = try await capturer.set(cameraPosition: cameraPosition)
         }
