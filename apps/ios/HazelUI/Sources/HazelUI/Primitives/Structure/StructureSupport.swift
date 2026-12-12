@@ -66,6 +66,9 @@ enum StructureIcon {
 /// A `navigation`'s door for a compact `splitView` inside it: the split view's detail is one more
 /// screen on the stack's own path (a separate `isPresented` push would make the system pop the
 /// screen under it too). `owner` is the split view; `detail` its detail's node, or nil when it closed.
+/// `opened` says a detail opened that is not pushed (shown inline at the regular width): its place
+/// on the stack is the screens pushed now, kept for when a compact width pushes it.
 struct DetailPush {
     let set: (_ owner: NodeId, _ detail: NodeId?) -> Void
+    var opened: (_ owner: NodeId) -> Void = { _ in }
 }

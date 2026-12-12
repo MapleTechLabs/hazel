@@ -64,7 +64,7 @@ struct HzNavigation: View {
         .frame(maxWidth: recipe.fill == true ? .infinity : nil)
         .hzScreenIdealHeight()
         .environment(\.hzNavigationBar, true)
-        .environment(\.hzDetailPush, DetailPush { owner, id in
+        .environment(\.hzDetailPush, DetailPush(set: { owner, id in
             if let id {
                 let base = bases[owner] ?? NavigationRoute.path(of: screens).count
                 bases[owner] = base
@@ -76,7 +76,9 @@ struct HzNavigation: View {
                 let open = tree.node(owner).flatMap { tree.slot("detail", of: $0) }.map { !tree.content(of: $0).isEmpty }
                 if open != true { bases[owner] = nil }
             }
-        })
+        }, opened: { owner in
+            if bases[owner] == nil { bases[owner] = NavigationRoute.path(of: screens).count }
+        }))
         // The Model pushed or popped, or a split view's detail came or went: the stack shows it.
         .onChange(of: screens) { _, next in
             // A detail whose split view (or itself) left the tree goes with it.

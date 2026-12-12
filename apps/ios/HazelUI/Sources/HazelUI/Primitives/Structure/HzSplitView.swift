@@ -38,6 +38,18 @@ struct HzSplitView: View {
             // Leaving the compact size, the pushed detail goes (it shows inline now) without closing
             // the Model's; back at the compact size the compact branch's `onAppear` pushes it again.
             .onChange(of: horizontal) { _, _ in push?.set(node.id, pushedDetail) }
+            // A detail opening at any width marks its place on the stack (opened inline at the regular
+            // width, a later compact one pushes it there, under screens the Model pushed since).
+            .onChange(of: opensDetail, initial: true) { was, open in
+                if open { push?.opened(node.id) } else if was { push?.set(node.id, nil) }
+            }
+    }
+
+    /// A detail is open in a layout that pushes it at the compact width (no collapsing sidebar).
+    private var opensDetail: Bool {
+        let sheetSidebar = node[prop: "sidebarSheet"]?.bool == true
+        guard push != nil, !hasSidebar || sheetSidebar, let slot = tree.slot("detail", of: node) else { return false }
+        return !tree.content(of: slot).isEmpty
     }
 
     @ViewBuilder private var layout: some View {

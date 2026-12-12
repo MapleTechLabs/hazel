@@ -320,6 +320,35 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(dismissals(sent), 0)
     }
 
+    /// A detail opened inline at the regular width, then Overview pushed, then the compact width: the
+    /// detail goes under Overview (where it opened), and back pops Overview, not the detail. The size
+    /// class changes as a trait, as an iPad split screen changes it.
+    func testDetailOpenedInlineGoesUnderALaterScreenGoingCompact() async throws {
+        let tree = Tree()
+        var sent: [Inbound] = []
+        tree.outbound = { sent.append($0) }
+        try tree.apply(WireDecoder.decode(splitMount))
+        // The window's own size class (a trait, as an iPad's split screen changes it).
+        let controller = await host(tree)
+        let nav = try XCTUnwrap(stack(in: controller))
+        controller.traitOverrides.horizontalSizeClass = .regular
+        await settle(controller)
+        try tree.apply(WireDecoder.decode(openDetail(seq: 2, slot: 10, screen: 11)))
+        await settle(controller)
+        try tree.apply(WireDecoder.decode(pushOverview(seq: 3)))
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.map(title), ["general", "Overview"], "inline: only the Model's screens")
+
+        controller.traitOverrides.horizontalSizeClass = .compact
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.map(title), ["general", "Thread", "Overview"], "Overview stays in front")
+
+        nav.popViewController(animated: false)
+        await settle(controller)
+        XCTAssertEqual(pops(sent), [["depth": 1]])
+        XCTAssertEqual(dismissals(sent), 0)
+    }
+
     /// Back from a screen over the detail that no one handles: the stack returns to the route with
     /// the detail still under it, and the detail is not dismissed.
     func testUnhandledPopOverADetailKeepsTheDetail() async throws {
