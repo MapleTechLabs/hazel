@@ -134,7 +134,12 @@ describe("phone CallMedia", () => {
 			yield* media.control({ _tag: "SetOutputDevice", deviceId: null })
 			yield* media.control({ _tag: "SetOutputDevice", deviceId: "speaker" })
 			yield* settle
-			expect(asked.slice(-3)).toEqual(["muted true", "volume grace 0.5", "output speaker"])
+			expect(asked.slice(-4)).toEqual([
+				"muted true",
+				"volume grace 0.5",
+				"output system",
+				"output speaker",
+			])
 
 			// The system's mute button asks the call, which decides as for its own button.
 			listener?.(snapshot("connected", [peer("ada", true)], { ask: "unmute" }))

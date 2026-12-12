@@ -145,12 +145,17 @@ enum CallAudio {
 
     private static let bluetooth: Set<AVAudioSession.Port> = [.bluetoothHFP, .bluetoothA2DP, .bluetoothLE]
 
-    /// Plays the call through `id` (an `Output.id`).
+    /// Plays the call through `id` (an `Output.id`), or the system's own route for `system`.
     static func select(output id: String) {
         let session = AVAudioSession.sharedInstance()
         let inputs = session.availableInputs ?? []
         do {
             switch id {
+            // "System default": no override and no preferred input, so iOS routes the call itself.
+            case "system":
+                prefersSpeaker = false
+                try session.overrideOutputAudioPort(.none)
+                try session.setPreferredInput(nil)
             case "speaker":
                 prefersSpeaker = true
                 try session.setPreferredInput(inputs.first { $0.portType == .builtInMic })
