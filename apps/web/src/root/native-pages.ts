@@ -21,7 +21,7 @@ import { shareOrigin } from "~/utils/share-origin"
 import { forgetReturnTo, readReturnTo } from "../auth/return-to"
 import { readLastOrganization } from "../data/last-organization"
 import { hasUpdater, isDesktop } from "../platform/desktop"
-import { AppRoute, organizationRoute } from "../route"
+import { AppRoute, hrefOf, organizationRoute } from "../route"
 import { ShellDms } from "./children"
 import { pickersWebLayer } from "./pickers"
 import { currentLayout } from "./viewport"
@@ -650,7 +650,17 @@ const webPages = (h: H, inputs: NativeInputs): PageTable<Content | null> => {
 		Home: ({ key, props }) => HomePage(h, { key, props, fallback }),
 		More: ({ key, props }) => MorePage(h, { key, props, fallback }),
 		Profile: ({ key, props }) => ProfilePage(h, { key, props, fallback }),
-		ChannelDetails: ({ key, props }) => ChannelDetailsPage(h, { key, props, fallback }),
+		ChannelDetails: ({ key, props }) =>
+			ChannelDetailsPage(h, {
+				key,
+				props: {
+					...props,
+					backHref: hrefOf(
+						AppRoute.ChatChannel({ orgSlug: props.orgSlug, channelId: props.channelId }),
+					),
+				},
+				fallback,
+			}),
 		ChannelOverview: ({ key, props }) =>
 			sectionGutter(h, ChannelSettingsOverviewPage(h, { key, props, fallback })),
 		ChannelIntegrations: ({ key, props }) =>

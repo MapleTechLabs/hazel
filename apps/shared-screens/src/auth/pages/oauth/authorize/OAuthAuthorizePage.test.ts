@@ -2,7 +2,7 @@ import { Component } from "@effect/ui"
 import { Scene } from "@effect/ui/testing"
 import { AgentClientId, UserId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
-import { Leave } from "../../../../app/requests"
+import { Leave, Navigate } from "../../../../app/requests"
 import type { Session } from "../../../../app/session"
 import { button, byProp, link, screenTitled, textOf } from "../../../testing/locators"
 import {
@@ -94,8 +94,8 @@ describe("OAuth consent page", () => {
 			.expect(screenTitled("Sign in to connect your agent"))
 			.toExist()
 			.fire(button("Sign in to continue"), "press")
-			.expectExact(Leave.make({ href: SIGN_IN }))
-			.resolve(Leave, Component.noop)
+			.expectExact(Navigate.make({ href: SIGN_IN, replace: false }))
+			.resolve(Navigate, Component.noop)
 	})
 
 	test("a bad link never follows its redirect; a failed lookup retries", () => {
