@@ -440,8 +440,10 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 				: left(...(call.phase === "Joining" ? none : cue("left"))),
 		// The host's mute button, in any phase: a session that connects later is told the mic then.
 		// Unmuting while deafened ends the deafen too, as the mic button does.
+		// A mute pressed while deafened is kept, so undeafening later leaves the mic shut, as the
+		// host's screen shows it; the deafen already holds the mic off, so the session hears nothing.
 		RequestedMute: ({ muted }) => {
-			if (call === null || isMicOff(model) === muted) return unchanged
+			if (call === null || (model.isMuted === muted && isMicOff(model) === muted)) return unchanged
 			const next = quieted(
 				muted ? { ...model, isMuted: true } : { ...model, isMuted: false, isDeafened: false },
 			)
@@ -450,9 +452,11 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 				// Just the mic, unless a deafen ends with it (as `PressedMute`).
 				commands: send(
 					...talkControl(next),
-					...(model.isDeafened
-						? micControls(next)
-						: [VoiceControl.cases.SetMuted.make({ muted: isMicOff(next) })]),
+					...(!model.isDeafened
+						? [VoiceControl.cases.SetMuted.make({ muted: isMicOff(next) })]
+						: next.isDeafened
+							? []
+							: micControls(next)),
 				),
 			}
 		},

@@ -1245,6 +1245,25 @@ describe("the host's own call screen", () => {
 		expect(back).toMatchObject({ isMuted: false, isDeafened: false })
 	})
 
+	test("a mute pressed there while deafened is kept, so undeafening leaves the mic shut", () => {
+		const model = run([
+			...connected,
+			on(M.PressedDeafen()),
+			sent({ _tag: "SetMuted", muted: true }, { _tag: "SetDeafened", deafened: true }),
+			heard,
+			// The deafen already holds the mic off: nothing for the session.
+			on(M.RequestedMute({ muted: true })),
+			quiet,
+			model_((m) => expect(m).toMatchObject({ isMuted: true, isDeafened: true })),
+			on(M.RequestedMute({ muted: true })),
+			quiet,
+			on(M.PressedDeafen()),
+			sent({ _tag: "SetDeafened", deafened: false }, { _tag: "SetMuted", muted: true }),
+			heard,
+		])
+		expect(model).toMatchObject({ isMuted: true, isDeafened: false })
+	})
+
 	test("pressed while joining, it holds for the session that connects", () => {
 		const model = run([...joining, on(M.RequestedMute({ muted: true }))])
 		expect(model.isMuted).toBe(true)
