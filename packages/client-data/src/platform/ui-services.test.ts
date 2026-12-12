@@ -54,8 +54,8 @@ const fakeApi = (presignStatus = 200) => {
 		// SAFETY: the flow calls only `attachment.complete` and `attachment.fail`, which `rpc` records.
 		Layer.succeed(HazelRpc, rpc as unknown as HazelRpc["Service"]),
 		Layer.succeed(Session, {
-			getAccessToken: async () => null,
-			invalidateAccessToken: () => {},
+			getAccessToken: Effect.succeed(null),
+			invalidateAccessToken: () => Effect.void,
 			authorization: Effect.succeed("Bearer s"),
 		}),
 		Layer.succeed(ClientDataConfig, { apiUrl: "http://api.test", isRetryableError: () => false }),

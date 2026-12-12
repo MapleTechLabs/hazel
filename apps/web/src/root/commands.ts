@@ -8,7 +8,7 @@ import { appRequestsLayer } from "@hazel/shared-screens/app/requests"
 import { ChannelId, NotificationId, OrganizationId, UserId } from "@hazel/schema"
 import { Duration, Effect, Layer, Schedule, Schema } from "effect"
 import { warmSyncObjects } from "~/db/warm"
-import { readAccessToken } from "~/lib/access-token"
+import { accessToken } from "~/lib/access-token"
 import { isRetryableError } from "~/lib/error-messages"
 import { Overrides } from "~/lib/keybindings/keymap"
 import { readSession, signOut } from "../app/auth"
@@ -112,11 +112,9 @@ export const OpenExternal = Command.make("OpenExternal", { args: { href: Schema.
 
 /**
  * Exchanges the sync token at boot, beside the session check, so the sync sockets need not wait
- * for it once `user.me` answers. A refused exchange is reported by `readAccessToken` itself.
+ * for it once `user.me` answers. A refused exchange is reported by the exchange itself.
  */
-export const WarmAccessToken = Command.make("WarmAccessToken", { args: {} }, () =>
-	silent(Effect.tryPromise(readAccessToken)),
-)
+export const WarmAccessToken = Command.make("WarmAccessToken", { args: {} }, () => silent(accessToken.read))
 
 /** Wakes the objects this load opens, where `index.html` has not (`core/db/warm.ts`). */
 export const WarmSyncObjects = Command.make(

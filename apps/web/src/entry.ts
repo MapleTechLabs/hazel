@@ -9,11 +9,8 @@ import { Renderer, Router } from "@effect/ui"
 import { BrowserRouter } from "@effect/ui/html"
 import * as WebHost from "@hazel/ui/web/host"
 import { Clock, Effect, Layer } from "effect"
-import { setSessionBearerProvider } from "~/lib/session-bearer"
-import { initNativeNotifications } from "~/lib/native-notifications"
+import { nativeNotifications } from "~/lib/native-notifications"
 import { detectPlatform } from "~/lib/keybindings/key-combo"
-import { desktopAuthClient } from "./platform/desktop"
-import { desktopSessionBearer } from "./platform/desktop-auth"
 import { NotificationSinks } from "./app/notification-sinks"
 import { handOffPaint, installPaintCapture, paintStorage } from "./app/paint"
 import { loadRememberedUser } from "./app/remembered-user"
@@ -84,8 +81,6 @@ const start = () => {
 	)
 }
 
-// The desktop app has no API cookie: its requests carry its own session as a bearer.
-if (desktopAuthClient !== null) setSessionBearerProvider(desktopSessionBearer)
 start()
 // The last screen, drawn by `index.html` before this script loaded, until the app draws its own;
 // and this screen, for the next load. The native apps draw no `index.html`.
@@ -96,6 +91,4 @@ if (localCacheHost() === undefined) {
 }
 installChannelPrefetch()
 // Desktop only: native notification permission (a no-op in the browser).
-initNativeNotifications().catch((error: unknown) =>
-	console.error("[desktop] native notifications did not start:", error),
-)
+Effect.runFork(nativeNotifications.start)

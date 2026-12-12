@@ -40,8 +40,9 @@ export class ClientData extends Context.Service<ClientData>()("@hazel/client-dat
 
 		const sync = makeSync({
 			baseUrl: config.apiUrl,
-			getToken: session.getAccessToken,
-			invalidateToken: session.invalidateAccessToken,
+			// EDGE: the sync hub is Promise-based until it moves onto Effect (the sync-core phase).
+			getToken: () => Effect.runPromise(session.getAccessToken),
+			invalidateToken: (token) => Effect.runSync(session.invalidateAccessToken(token)),
 			WebSocket: sockets.WebSocket,
 			subscribeOnline: connectivity.subscribeOnline,
 			subscribeActive: connectivity.subscribeActive,
