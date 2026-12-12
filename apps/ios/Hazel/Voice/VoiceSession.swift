@@ -191,6 +191,12 @@ final class VoiceSession {
             changed()
         } catch {
             CallAudio.log.error("[voice] camera failed: \(error.localizedDescription, privacy: .public)")
+            // It may have published before failing (the side picked meanwhile would not turn): off,
+            // so the button reads off and the next press is a retry, not an "off".
+            isCameraOn = false
+            if room.localParticipant.firstCameraPublication != nil {
+                _ = try? await room.localParticipant.setCamera(enabled: false)
+            }
             refuseCamera((error as? LiveKitError)?.type == .deviceNotFound ? "missing" : "failed")
         }
     }
