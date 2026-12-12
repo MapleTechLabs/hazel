@@ -79,6 +79,9 @@ final class VoiceSession {
     /// restart (LiveKit's restart stops then starts the capturer, and an "off" between the two
     /// would leave it capturing).
     private var cameraWork: Task<Void, Never>?
+    /// The last turn threw: the capturer's options already name the side it failed to reach, so the
+    /// same side picked again must try again rather than read as done.
+    private var turnFailed = false
 
     /// The mic is off (muted or deafened): what the system's call screen shows.
     var isMicOff: Bool { isMuted || isDeafened }
@@ -198,14 +201,21 @@ final class VoiceSession {
         queueCamera { await self.turnCamera() }
     }
 
-    /// Turns a running camera to the side picked; one that is off takes the side when it starts
-    /// (`applyCamera`), since turning its stopped capturer over would start it.
+    /// Turns a running camera to the side picked. One that is off, or wanted on but still muted
+    /// (an "on" queued behind this turn), takes the side when it starts (`applyCamera` publishes it
+    /// anew): turning a stopped capturer over would start it, and the unmute after would start it
+    /// again, so "off" would leave it capturing.
     private func turnCamera() async {
         guard isCameraOn,
               let track = room.localParticipant.firstCameraPublication?.track as? LocalVideoTrack,
+              track.trackState == .started, !track.isMuted,
               let capturer = track.capturer as? CameraCapturer,
-              capturer.options.position != cameraPosition else { return }
-        do { _ = try await capturer.set(cameraPosition: cameraPosition) } catch {
+              turnFailed || capturer.options.position != cameraPosition else { return }
+        do {
+            _ = try await capturer.set(cameraPosition: cameraPosition)
+            turnFailed = false
+        } catch {
+            turnFailed = true
             CallAudio.log.error("[voice] camera not turned: \(error.localizedDescription, privacy: .public)")
         }
         changed()
@@ -253,6 +263,8 @@ final class VoiceSession {
             try await local.unpublish(publication: kept)
         }
         try await local.setCamera(enabled: isCameraOn, captureOptions: CameraCaptureOptions(position: cameraPosition))
+        // Started (or restarted on unmute) from its options, so on the side they name.
+        if isCameraOn { turnFailed = false }
         // A side picked while the first one published (queued behind it, `turnCamera`, but checked
         // here too): turned over now that it runs, a balanced restart.
         if isCameraOn,
@@ -330,8 +342,11 @@ final class VoiceSession {
         let peers = phase == "connecting" ? [] : peers(keeping: &pictures)
         if phase != "disconnected" { VideoTracks.shared.keep(pictures) }
         // A snapshot for the system's ask is read for the ask alone: a failure waits for the next one.
-        let failure = ask == nil ? self.failure : nil
-        if ask == nil { self.failure = nil }
+        // A snapshot sent while joining is read for the call's start only (`voice.ts` `eventsOf`
+        // drops its events): a failure waits for the next one.
+        let tells = ask == nil && phase != "connecting"
+        let failure = tells ? self.failure : nil
+        if tells { self.failure = nil }
         report(Snapshot(
             phase: phase,
             reason: reason,
