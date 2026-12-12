@@ -36,7 +36,7 @@ export interface BotGatewayTransportShape {
  * `BotGatewayObject.from(scriptName)` (or `bindBotGateways`) yields satisfies it.
  */
 export interface BotGatewayNamespace {
-	readonly getByName: (botId: string) => BotGatewayRpc
+	readonly getByName: (botId: BotId) => BotGatewayRpc
 }
 
 const makeDurableObjectTransport = (namespace: BotGatewayNamespace): BotGatewayTransportShape => ({

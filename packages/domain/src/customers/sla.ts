@@ -12,7 +12,7 @@
  * Times are epoch milliseconds. A policy on business hours counts only working time; one on
  * `always` counts wall time.
  */
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 
 // ---------------------------------------------------------------------------------------------
 // Policies and hours
@@ -51,14 +51,8 @@ export type SlaTargets = typeof SlaTargets.Type
 export const Weekday = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 7 }))
 export type Weekday = typeof Weekday.Type
 
-const isTimeZone = (zone: string) => {
-	try {
-		new Intl.DateTimeFormat("en-US", { timeZone: zone })
-		return true
-	} catch {
-		return false
-	}
-}
+const isTimeZone = (zone: string) =>
+	Option.isSome(Option.liftThrowable(() => new Intl.DateTimeFormat("en-US", { timeZone: zone }))())
 
 /** The org's working week, in one time zone; `end` after `start` (no overnight shifts). */
 export const BusinessHours = Schema.Struct({

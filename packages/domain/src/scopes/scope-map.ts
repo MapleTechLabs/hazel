@@ -18,9 +18,7 @@ export const scopeMapFromRpcGroup = (
 ): ScopeMap => {
 	const map: Record<string, ReadonlyArray<ApiScope>> = {}
 	for (const [tag, rpc] of requests) {
-		const scopes = Context.get(rpc.annotations as any, RequiredScopes) as
-			| ReadonlyArray<ApiScope>
-			| undefined
+		const scopes = Context.getOrUndefined(rpc.annotations, RequiredScopes)
 		if (scopes) {
 			map[tag] = scopes
 		}

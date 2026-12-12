@@ -190,7 +190,7 @@ export class HazelSession extends Context.Service<HazelSession>()("@hazel/backen
 			 * An agent token's user (`AgentAccess`), as `CurrentUser`: live, and allowed to sign in
 			 * (deactivating a user's sign-in ends their agents, as on `/mcp`).
 			 */
-			agentUserOf: (userId: string) => loadUser(userId, { requireActive: true }),
+			agentUserOf: (userId: UserId) => loadUser(userId, { requireActive: true }),
 			verify,
 			verifyWithExpiry,
 			verifyAccessToken,

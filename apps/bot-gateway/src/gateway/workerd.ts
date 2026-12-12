@@ -2,6 +2,7 @@
  * The few workerd WebSocket APIs the gateway Worker uses, typed locally (narrower than
  * `@cloudflare/workers-types`, so the relay can be tested with plain fakes).
  */
+import { Option, Schema } from "effect"
 import type { Handshake } from "./handshake.ts"
 import { encodeHandshake } from "./handshake.ts"
 import type { RelaySocket, UpstreamResult } from "./relay.ts"
@@ -23,6 +24,11 @@ interface WorkerdResponse {
 	readonly webSocket?: WorkerdWebSocket | null
 	text(): Promise<string>
 }
+
+/** The object's 409 body: why it refused the session. */
+const decodeRejection = Schema.decodeOption(
+	Schema.fromJsonString(Schema.Struct({ reason: Schema.optionalKey(Schema.String) })),
+)
 
 /** A Durable Object namespace binding, as far as the relay uses it. */
 export interface WorkerdNamespace {
@@ -79,14 +85,7 @@ export const connectToObject = async (
 	}
 	const body = await response.text().catch(() => "")
 	if (response.status === 409) {
-		const reason = (() => {
-			try {
-				const parsed = JSON.parse(body) as { reason?: unknown }
-				return typeof parsed.reason === "string" ? parsed.reason : undefined
-			} catch {
-				return undefined
-			}
-		})()
+		const reason = Option.getOrUndefined(decodeRejection(body))?.reason
 		return { _tag: "Rejected", reason: reason ?? "session rejected" }
 	}
 	return {

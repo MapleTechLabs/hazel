@@ -6,6 +6,7 @@
  * kept, and colours only as `#rrggbb`.
  */
 import type { CompanyLink, CompanyProfile, EmployeeRange } from "@hazel/domain/customers"
+import { Option } from "effect"
 import type { BrandProfile, CompanyResult } from "./wire"
 
 /** `www.acme.com`, `ACME.com.` → `acme.com`. */
@@ -23,14 +24,12 @@ const text = (value: string | null | undefined): string | null => {
 	return trimmed === "" ? null : trimmed
 }
 
+const parseUrl = Option.liftThrowable((value: string) => new URL(value))
+
 const httpsUrl = (value: string | null | undefined): string | null => {
 	const url = text(value)
 	if (url === null) return null
-	try {
-		return new URL(url).protocol === "https:" ? url : null
-	} catch {
-		return null
-	}
+	return Option.exists(parseUrl(url), (parsed) => parsed.protocol === "https:") ? url : null
 }
 
 const HEX = /^#[0-9a-f]{6}$/i

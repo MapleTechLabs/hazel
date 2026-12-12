@@ -8,9 +8,13 @@
  *   channel's guest mounts) from the last `setViewers`.
  */
 import { Database, SQLite, schema } from "@hazel/db"
-import { Effect, Option } from "effect"
+import { ChannelId } from "@hazel/schema"
+import { Effect, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql/SqlClient"
 import type { SqlError } from "effect/sql/SqlError"
+
+/** `mountChannelIds`: a JSON array of the Connect guest channels a host channel serves. */
+export const MountChannelIdsJson = Schema.fromJsonString(Schema.Array(ChannelId))
 
 const TABLE = `CREATE TABLE IF NOT EXISTS _object_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`
 

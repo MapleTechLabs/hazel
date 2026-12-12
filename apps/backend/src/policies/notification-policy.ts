@@ -1,6 +1,6 @@
 import { NotificationRepo } from "@hazel/backend-core"
 import { ErrorUtils, policy } from "@hazel/domain"
-import type { NotificationId } from "@hazel/schema"
+import type { NotificationId, UserId } from "@hazel/schema"
 import { Context, Effect, Layer } from "effect"
 import { currentObject } from "../lib/current-object"
 
@@ -15,7 +15,7 @@ export class NotificationPolicy extends Context.Service<NotificationPolicy>()("N
 		const notificationRepo = yield* NotificationRepo
 
 		/** The actor owns the `UserObject` the call runs in. */
-		const isOwner = (actorId: string) =>
+		const isOwner = (actorId: UserId) =>
 			Effect.map(
 				currentObject,
 				(object) =>

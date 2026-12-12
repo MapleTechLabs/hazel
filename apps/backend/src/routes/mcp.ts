@@ -42,7 +42,7 @@ import {
 } from "@hazel/schema"
 import { isActiveContentType, MAX_ATTACHMENT_SIZE } from "@hazel/domain/http"
 import { uuidv7 as randomUUIDv7 } from "@hazel/domain/uuid"
-import { Context, DateTime, Effect, Option, Result, Schema, Stream } from "effect"
+import { Context, DateTime, Effect, Match, Option, Result, Schema, Stream } from "effect"
 import { Base64 } from "effect/encoding"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import type { HazelRpcTag } from "../rpc/dispatch"
@@ -226,43 +226,41 @@ const argLimit = (args: Record<string, unknown>, fallback: number, max: number) 
 }
 
 /** The channel's index row: its org and the `ChannelObject` holding its messages (a Connect mount's host). */
-const channelInfo = (channelId: ChannelId) =>
-	Effect.gen(function* () {
-		const index = yield* (yield* Directory).channel(channelId)
-		if (Option.isNone(index) || index.value.deletedAt !== null)
-			return yield* toolError(`No channel ${channelId}`)
-		return {
-			organizationId: index.value.organizationId,
-			host: channelTarget(index.value.hostChannelId ?? channelId),
-		}
-	})
+const channelInfo = Effect.fn("Mcp.channelInfo")(function* (channelId: ChannelId) {
+	const index = yield* (yield* Directory).channel(channelId)
+	if (Option.isNone(index) || index.value.deletedAt !== null)
+		return yield* toolError(`No channel ${channelId}`)
+	return {
+		organizationId: index.value.organizationId,
+		host: channelTarget(index.value.hostChannelId ?? channelId),
+	}
+})
 
 /** Display names for user ids, from the directory. */
-const namesOf = (ids: Iterable<string>) =>
-	Effect.gen(function* () {
-		// One statement binds at most 100 parameters (`lib/sql-limits.ts`).
-		const unique = [...new Set(ids)].slice(0, ID_BATCH)
-		if (unique.length === 0) return new Map<string, string>()
-		const rows = yield* (yield* Directory).db.run(
-			SQLite.from(schema.usersTable)
-				.select("id", "firstName", "lastName")
-				.where(($) => [$.id.in_(...(unique as Array<UserId>))]),
-		)
+const namesOf = Effect.fn("Mcp.namesOf")(function* (ids: Iterable<string>) {
+	// One statement binds at most 100 parameters (`lib/sql-limits.ts`).
+	const unique = [...new Set(ids)].slice(0, ID_BATCH)
+	if (unique.length === 0) return new Map<string, string>()
+	const rows = yield* (yield* Directory).db.run(
+		SQLite.from(schema.usersTable)
+			.select("id", "firstName", "lastName")
+			.where(($) => [$.id.in_(...(unique as Array<UserId>))]),
+	)
 
-		return new Map(rows.map((row) => [row.id as string, `${row.firstName} ${row.lastName}`.trim()]))
-	})
+	return new Map(rows.map((row) => [row.id as string, `${row.firstName} ${row.lastName}`.trim()]))
+})
 
 const MENTION = /@\[userId:([0-9a-f-]{36})\]/gi
 
 interface MessageLike {
-	readonly id: string
-	readonly authorId: string
+	readonly id: MessageId
+	readonly authorId: UserId
 	readonly content: string
 	readonly createdAt: Date | DateTime.Utc
 	readonly updatedAt: Date | DateTime.Utc | null
-	readonly replyToMessageId: string | null
-	readonly threadChannelId: string | null
-	readonly channelId: string
+	readonly replyToMessageId: MessageId | null
+	readonly threadChannelId: ChannelId | null
+	readonly channelId: ChannelId
 }
 
 /** A message as a tool returns it. */
@@ -313,53 +311,53 @@ interface StatusResult {
 }
 
 /** Messages as the agent reads them: author names, mentions shown as `@Name (userId)`. */
-const present = (messages: ReadonlyArray<MessageLike>) =>
-	Effect.gen(function* () {
-		const ids: Array<string> = []
-		for (const message of messages) {
-			ids.push(message.authorId)
-			for (const match of message.content.matchAll(MENTION)) {
-				const mentioned = match[1]
-				if (mentioned !== undefined) ids.push(mentioned)
-			}
+const present = Effect.fn("Mcp.present")(function* (messages: ReadonlyArray<MessageLike>) {
+	const ids: Array<string> = []
+	for (const message of messages) {
+		ids.push(message.authorId)
+		for (const match of message.content.matchAll(MENTION)) {
+			const mentioned = match[1]
+			if (mentioned !== undefined) ids.push(mentioned)
 		}
-		const names = yield* namesOf(ids)
-		const iso = (at: Date | DateTime.Utc) =>
-			at instanceof Date ? at.toISOString() : DateTime.formatIso(at)
-		const ms = (at: Date | DateTime.Utc) =>
-			at instanceof Date ? at.getTime() : DateTime.toEpochMillis(at)
-		return messages.map((message) => {
-			const shown: PresentedMessage = {
-				id: message.id,
-				channel_id: message.channelId,
-				author: { id: message.authorId, name: names.get(message.authorId) ?? "Unknown" },
-				content: message.content.replace(
-					MENTION,
-					(whole, id: string) => `@${names.get(id) ?? "someone"} (${whole})`,
-				),
-				created_at: iso(message.createdAt),
-			}
-			if (message.updatedAt !== null && ms(message.updatedAt) > ms(message.createdAt))
-				shown.edited_at = iso(message.updatedAt)
-			if (message.replyToMessageId !== null) shown.reply_to_message_id = message.replyToMessageId
-			if (message.threadChannelId !== null) shown.thread_channel_id = message.threadChannelId
-			return shown
-		})
+	}
+	const names = yield* namesOf(ids)
+	const iso = (at: Date | DateTime.Utc) => (at instanceof Date ? at.toISOString() : DateTime.formatIso(at))
+	const ms = (at: Date | DateTime.Utc) => (at instanceof Date ? at.getTime() : DateTime.toEpochMillis(at))
+	return messages.map((message) => {
+		const shown: PresentedMessage = {
+			id: message.id,
+			channel_id: message.channelId,
+			author: { id: message.authorId, name: names.get(message.authorId) ?? "Unknown" },
+			content: message.content.replace(
+				MENTION,
+				(whole, id: string) => `@${names.get(id) ?? "someone"} (${whole})`,
+			),
+			created_at: iso(message.createdAt),
+		}
+		if (message.updatedAt !== null && ms(message.updatedAt) > ms(message.createdAt))
+			shown.edited_at = iso(message.updatedAt)
+		if (message.replyToMessageId !== null) shown.reply_to_message_id = message.replyToMessageId
+		if (message.threadChannelId !== null) shown.thread_channel_id = message.threadChannelId
+		return shown
 	})
+})
 
 /** The user's own message in its channel; edits and deletes go no further. */
-const ownMessage = (ctx: ToolContext, host: ReturnType<typeof channelTarget>, messageId: MessageId) =>
-	Effect.gen(function* () {
-		const found = yield* callObject(MessagesByIdsCall, host, {
-			userId: ctx.user.id,
-			ids: [messageId],
-		}).pipe(Effect.mapError((error) => toolError(describe(error))))
-		const message = found[0]
-		if (message === undefined) return yield* toolError(`No message ${messageId} in this channel`)
-		if (message.authorId !== ctx.user.id)
-			return yield* toolError("Agents can only edit or delete the user's own messages")
-		return message
-	})
+const ownMessage = Effect.fn("Mcp.ownMessage")(function* (
+	ctx: ToolContext,
+	host: ReturnType<typeof channelTarget>,
+	messageId: MessageId,
+) {
+	const found = yield* callObject(MessagesByIdsCall, host, {
+		userId: ctx.user.id,
+		ids: [messageId],
+	}).pipe(Effect.mapError((error) => toolError(describe(error))))
+	const message = found[0]
+	if (message === undefined) return yield* toolError(`No message ${messageId} in this channel`)
+	if (message.authorId !== ctx.user.id)
+		return yield* toolError("Agents can only edit or delete the user's own messages")
+	return message
+})
 
 const forward = <A>(
 	target: Parameters<typeof forwardRpc>[0],
@@ -384,47 +382,46 @@ const optAttachments = (args: Record<string, unknown>) => {
 	return Effect.succeed(ids.map((id) => Option.getOrThrow(id)))
 }
 
-const sendIn = (
+const sendIn = Effect.fn("Mcp.sendIn")(function* (
 	ctx: ToolContext,
 	channelId: ChannelId,
 	content: string,
 	replyToMessageId: MessageId | null,
 	attachmentIds: ReadonlyArray<AttachmentId> = [],
 	knownHost?: ReturnType<typeof channelTarget>,
-) =>
-	Effect.gen(function* () {
-		const host = knownHost ?? (yield* channelInfo(channelId)).host
-		yield* rateLimited(ctx)
-		// A presigned upload is finished once its file is in the bucket; mark it complete then.
-		for (const id of attachmentIds) {
-			const stored = yield* ctx.storage
-				.storedSize(id)
-				.pipe(Effect.mapError((error) => toolError(error.message)))
-			if (Option.isNone(stored))
-				return yield* toolError(`File ${id} is not uploaded yet: PUT it to its upload_url first`)
-			// A presigned PUT does not bound the body: the limit is checked on what was stored.
-			if (stored.value > MAX_ATTACHMENT_SIZE) {
-				yield* forward(host, "attachment.fail", { id, channelId, reason: "Larger than 10 MB" }).pipe(
-					Effect.ignore,
-				)
-				return yield* toolError(`File ${id} is larger than 10 MB`)
-			}
-			yield* forward(host, "attachment.complete", { id, channelId })
+) {
+	const host = knownHost ?? (yield* channelInfo(channelId)).host
+	yield* rateLimited(ctx)
+	// A presigned upload is finished once its file is in the bucket; mark it complete then.
+	for (const id of attachmentIds) {
+		const stored = yield* ctx.storage
+			.storedSize(id)
+			.pipe(Effect.mapError((error) => toolError(error.message)))
+		if (Option.isNone(stored))
+			return yield* toolError(`File ${id} is not uploaded yet: PUT it to its upload_url first`)
+		// A presigned PUT does not bound the body: the limit is checked on what was stored.
+		if (stored.value > MAX_ATTACHMENT_SIZE) {
+			yield* forward(host, "attachment.fail", { id, channelId, reason: "Larger than 10 MB" }).pipe(
+				Effect.ignore,
+			)
+			return yield* toolError(`File ${id} is larger than 10 MB`)
 		}
-		const response = yield* forward<MessageResponse>(host, "message.create", {
-			channelId,
-			content,
-			authorId: ctx.user.id,
-			deletedAt: null,
-			embeds: null,
-			replyToMessageId,
-			threadChannelId: null,
-			attachmentIds: [...attachmentIds],
-		})
-		const sent: SentResult = { sent: true, message: (yield* present([response.data]))[0] }
-		if (attachmentIds.length > 0) sent.attachment_ids = attachmentIds
-		return sent
+		yield* forward(host, "attachment.complete", { id, channelId })
+	}
+	const response = yield* forward<MessageResponse>(host, "message.create", {
+		channelId,
+		content,
+		authorId: ctx.user.id,
+		deletedAt: null,
+		embeds: null,
+		replyToMessageId,
+		threadChannelId: null,
+		attachmentIds: [...attachmentIds],
 	})
+	const sent: SentResult = { sent: true, message: (yield* present([response.data]))[0] }
+	if (attachmentIds.length > 0) sent.attachment_ids = attachmentIds
+	return sent
+})
 
 /** The content type a file is stored with; active types (HTML, SVG…) only as a download. */
 const storedContentType = (fileName: string, given: unknown) => {
@@ -461,22 +458,26 @@ const argFileName = (args: Record<string, unknown>) => {
 }
 
 /** The `uploading` row in the channel (the channel refuses a user who cannot see it). */
-const startUpload = (ctx: ToolContext, channelId: ChannelId, fileName: string, fileSize: number) =>
-	Effect.gen(function* () {
-		if (fileSize < 1 || fileSize > MAX_ATTACHMENT_SIZE)
-			return yield* toolError(`Files must be 1 byte to ${MAX_ATTACHMENT_SIZE / 1024 / 1024} MB`)
-		const { organizationId } = yield* channelInfo(channelId)
-		const id = AttachmentId.make(randomUUIDv7())
-		yield* createAttachmentInChannel({
-			id,
-			organizationId,
-			channelId,
-			uploadedBy: ctx.user.id,
-			fileName,
-			fileSize,
-		}).pipe(Effect.mapError((error) => toolError(describe(error))))
-		return id
-	})
+const startUpload = Effect.fn("Mcp.startUpload")(function* (
+	ctx: ToolContext,
+	channelId: ChannelId,
+	fileName: string,
+	fileSize: number,
+) {
+	if (fileSize < 1 || fileSize > MAX_ATTACHMENT_SIZE)
+		return yield* toolError(`Files must be 1 byte to ${MAX_ATTACHMENT_SIZE / 1024 / 1024} MB`)
+	const { organizationId } = yield* channelInfo(channelId)
+	const id = AttachmentId.make(randomUUIDv7())
+	yield* createAttachmentInChannel({
+		id,
+		organizationId,
+		channelId,
+		uploadedBy: ctx.user.id,
+		fileName,
+		fileSize,
+	}).pipe(Effect.mapError((error) => toolError(describe(error))))
+	return id
+})
 
 /** Either Base64 alphabet, padded or not, and wrapped across lines: what MCP clients send varies. */
 const decodeBase64 = (value: string) => Result.getSuccess(Base64.decodeLenient(value.replace(/\s+/g, "")))
@@ -598,28 +599,26 @@ const compact = (value: Record<string, unknown>) =>
  * organization only, `rpc/routing.ts`), then run in the org's `CustomersObject`, whose handler
  * authorizes the user again (`customer_members`).
  */
-const customersRead = <A>(
+const customersRead = Effect.fn("Mcp.customersRead")(function* <A>(
 	ctx: ToolContext,
 	tag: HazelRpcTag,
 	organizationId: OrganizationId,
 	payload: CustomersReadPayload,
-) =>
-	Effect.gen(function* () {
-		const full = { ...payload, organizationId }
-		const target = yield* resolveTarget(tag, full, ctx.user).pipe(
-			Effect.catchTags({
-				RouteRefusedError: () =>
-					Effect.fail(toolError("The user is not a member of this organization")),
-				RoutingError: (error) => Effect.fail(toolError(error.message)),
-				DatabaseError: (error) =>
-					Effect.logError("MCP customers routing failed", { error: error.message }).pipe(
-						Effect.andThen(Effect.fail(toolError("Hazel is unavailable; try again shortly"))),
-					),
-			}),
-		)
-		if (target.kind !== "customers") return yield* toolError(`${tag} is not a Customers read`)
-		return yield* forward<A>(target, tag, full)
-	})
+) {
+	const full = { ...payload, organizationId }
+	const target = yield* resolveTarget(tag, full, ctx.user).pipe(
+		Effect.catchTags({
+			RouteRefusedError: () => Effect.fail(toolError("The user is not a member of this organization")),
+			RoutingError: (error) => Effect.fail(toolError(error.message)),
+			DatabaseError: (error) =>
+				Effect.logError("MCP customers routing failed", { error: error.message }).pipe(
+					Effect.andThen(Effect.fail(toolError("Hazel is unavailable; try again shortly"))),
+				),
+		}),
+	)
+	if (target.kind !== "customers") return yield* toolError(`${tag} is not a Customers read`)
+	return yield* forward<A>(target, tag, full)
+})
 
 const customerRow = (account: Account) =>
 	compact({
@@ -850,16 +849,15 @@ const customerTools: ReadonlyArray<Tool> = [
 			},
 			["organization_id"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const organizationId = yield* argOrg(args)
-				const range = (yield* optLiterals(args, "range", CustomersRange.literals))?.[0] ?? "30d"
-				return overviewOut(
-					yield* customersRead<OverviewResult>(ctx, "customers.overview", organizationId, {
-						range,
-					}),
-				)
-			}),
+		run: Effect.fn("Mcp.customersOverview")(function* (args, ctx) {
+			const organizationId = yield* argOrg(args)
+			const range = (yield* optLiterals(args, "range", CustomersRange.literals))?.[0] ?? "30d"
+			return overviewOut(
+				yield* customersRead<OverviewResult>(ctx, "customers.overview", organizationId, {
+					range,
+				}),
+			)
+		}),
 	},
 	{
 		name: "list_customers",
@@ -881,22 +879,21 @@ const customerTools: ReadonlyArray<Tool> = [
 			},
 			["organization_id"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const organizationId = yield* argOrg(args)
-				const lifecycleStages = yield* optLiterals(args, "lifecycle_stage", LifecycleStage.literals)
-				const query = typeof args.query === "string" ? args.query.trim().slice(0, 200) : ""
-				const payload: AccountsListPayload = pageArgs(args, 25)
-				if (query !== "") payload.query = query
-				if (lifecycleStages !== undefined) payload.lifecycleStages = lifecycleStages
-				const page = yield* customersRead<PageOf<Account>>(
-					ctx,
-					"customers.accounts.list",
-					organizationId,
-					payload,
-				)
-				return pageOut("customers", page, customerRow)
-			}),
+		run: Effect.fn("Mcp.listCustomers")(function* (args, ctx) {
+			const organizationId = yield* argOrg(args)
+			const lifecycleStages = yield* optLiterals(args, "lifecycle_stage", LifecycleStage.literals)
+			const query = typeof args.query === "string" ? args.query.trim().slice(0, 200) : ""
+			const payload: AccountsListPayload = pageArgs(args, 25)
+			if (query !== "") payload.query = query
+			if (lifecycleStages !== undefined) payload.lifecycleStages = lifecycleStages
+			const page = yield* customersRead<PageOf<Account>>(
+				ctx,
+				"customers.accounts.list",
+				organizationId,
+				payload,
+			)
+			return pageOut("customers", page, customerRow)
+		}),
 	},
 	{
 		name: "get_customer",
@@ -909,29 +906,28 @@ const customerTools: ReadonlyArray<Tool> = [
 			"organization_id",
 			"customer_id",
 		]),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const organizationId = yield* argOrg(args)
-				const accountId = yield* argAccount(args)
-				const detail = yield* customersRead<AccountDetail>(
-					ctx,
-					"customers.account.detail",
-					organizationId,
-					{
-						accountId,
-					},
-				)
-				const signals = yield* customersRead<PageOf<Signal>>(
-					ctx,
-					"customers.signals.open",
-					organizationId,
-					{
-						accountId,
-						limit: 20,
-					},
-				)
-				return customerDetail(detail, signals)
-			}),
+		run: Effect.fn("Mcp.getCustomer")(function* (args, ctx) {
+			const organizationId = yield* argOrg(args)
+			const accountId = yield* argAccount(args)
+			const detail = yield* customersRead<AccountDetail>(
+				ctx,
+				"customers.account.detail",
+				organizationId,
+				{
+					accountId,
+				},
+			)
+			const signals = yield* customersRead<PageOf<Signal>>(
+				ctx,
+				"customers.signals.open",
+				organizationId,
+				{
+					accountId,
+					limit: 20,
+				},
+			)
+			return customerDetail(detail, signals)
+		}),
 	},
 	{
 		name: "list_customer_signals",
@@ -944,20 +940,19 @@ const customerTools: ReadonlyArray<Tool> = [
 			{ organization_id: orgArg, customer_id: str("Only this customer's"), ...pageSchema(25) },
 			["organization_id"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const organizationId = yield* argOrg(args)
-				const accountId = yield* optAccount(args)
-				const payload: TimelinePayload = pageArgs(args, 25)
-				if (accountId !== undefined) payload.accountId = accountId
-				const page = yield* customersRead<PageOf<Signal>>(
-					ctx,
-					"customers.signals.open",
-					organizationId,
-					payload,
-				)
-				return pageOut("signals", page, signalRow)
-			}),
+		run: Effect.fn("Mcp.listCustomerSignals")(function* (args, ctx) {
+			const organizationId = yield* argOrg(args)
+			const accountId = yield* optAccount(args)
+			const payload: TimelinePayload = pageArgs(args, 25)
+			if (accountId !== undefined) payload.accountId = accountId
+			const page = yield* customersRead<PageOf<Signal>>(
+				ctx,
+				"customers.signals.open",
+				organizationId,
+				payload,
+			)
+			return pageOut("signals", page, signalRow)
+		}),
 	},
 	{
 		name: "list_customer_contacts",
@@ -974,21 +969,20 @@ const customerTools: ReadonlyArray<Tool> = [
 			},
 			["organization_id", "customer_id"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const organizationId = yield* argOrg(args)
-				const accountId = yield* argAccount(args)
-				const page = yield* customersRead<PageOf<ContactRow>>(
-					ctx,
-					"customers.contacts.list",
-					organizationId,
-					{
-						accountId,
-						...pageArgs(args, 25),
-					},
-				)
-				return pageOut("contacts", page, contactRow)
-			}),
+		run: Effect.fn("Mcp.listCustomerContacts")(function* (args, ctx) {
+			const organizationId = yield* argOrg(args)
+			const accountId = yield* argAccount(args)
+			const page = yield* customersRead<PageOf<ContactRow>>(
+				ctx,
+				"customers.contacts.list",
+				organizationId,
+				{
+					accountId,
+					...pageArgs(args, 25),
+				},
+			)
+			return pageOut("contacts", page, contactRow)
+		}),
 	},
 	{
 		name: "list_customer_events",
@@ -1011,22 +1005,21 @@ const customerTools: ReadonlyArray<Tool> = [
 			},
 			["organization_id"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const organizationId = yield* argOrg(args)
-				const accountId = yield* optAccount(args)
-				const types = yield* argEventTypes(args)
-				const payload: TimelinePayload = pageArgs(args, 25)
-				if (accountId !== undefined) payload.accountId = accountId
-				if (types.length > 0) payload.types = types
-				const page = yield* customersRead<PageOf<CustomerEvent>>(
-					ctx,
-					"customers.events.list",
-					organizationId,
-					payload,
-				)
-				return pageOut("events", page, eventRow)
-			}),
+		run: Effect.fn("Mcp.listCustomerEvents")(function* (args, ctx) {
+			const organizationId = yield* argOrg(args)
+			const accountId = yield* optAccount(args)
+			const types = yield* argEventTypes(args)
+			const payload: TimelinePayload = pageArgs(args, 25)
+			if (accountId !== undefined) payload.accountId = accountId
+			if (types.length > 0) payload.types = types
+			const page = yield* customersRead<PageOf<CustomerEvent>>(
+				ctx,
+				"customers.events.list",
+				organizationId,
+				payload,
+			)
+			return pageOut("events", page, eventRow)
+		}),
 	},
 	{
 		name: "list_customer_invoices",
@@ -1043,21 +1036,20 @@ const customerTools: ReadonlyArray<Tool> = [
 			},
 			["organization_id", "customer_id"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const organizationId = yield* argOrg(args)
-				const accountId = yield* argAccount(args)
-				const page = yield* customersRead<PageOf<Invoice>>(
-					ctx,
-					"customers.invoices.list",
-					organizationId,
-					{
-						accountId,
-						...pageArgs(args, 20),
-					},
-				)
-				return pageOut("invoices", page, invoiceRow)
-			}),
+		run: Effect.fn("Mcp.listCustomerInvoices")(function* (args, ctx) {
+			const organizationId = yield* argOrg(args)
+			const accountId = yield* argAccount(args)
+			const page = yield* customersRead<PageOf<Invoice>>(
+				ctx,
+				"customers.invoices.list",
+				organizationId,
+				{
+					accountId,
+					...pageArgs(args, 20),
+				},
+			)
+			return pageOut("invoices", page, invoiceRow)
+		}),
 	},
 ]
 
@@ -1069,19 +1061,18 @@ const tools: ReadonlyArray<Tool> = [
 		scopes: ["messages:read", "customers:read"],
 		readOnly: true,
 		inputSchema: obj({}),
-		run: (_args, ctx) =>
-			Effect.gen(function* () {
-				const directory = yield* Directory
-				const ids = yield* directory.organizationsOf(ctx.user.id)
-				const orgs = yield* Effect.forEach(ids, (id) => directory.org(id))
-				return {
-					organizations: orgs.flatMap((org) =>
-						Option.isSome(org) && org.value.deletedAt === null
-							? [{ id: org.value.id, name: org.value.name, slug: org.value.slug }]
-							: [],
-					),
-				}
-			}),
+		run: Effect.fn("Mcp.listOrganizations")(function* (_args, ctx) {
+			const directory = yield* Directory
+			const ids = yield* directory.organizationsOf(ctx.user.id)
+			const orgs = yield* Effect.forEach(ids, (id) => directory.org(id))
+			return {
+				organizations: orgs.flatMap((org) =>
+					Option.isSome(org) && org.value.deletedAt === null
+						? [{ id: org.value.id, name: org.value.name, slug: org.value.slug }]
+						: [],
+				),
+			}
+		}),
 	},
 	{
 		name: "list_channels",
@@ -1091,40 +1082,39 @@ const tools: ReadonlyArray<Tool> = [
 		scopes: ["messages:read"],
 		readOnly: true,
 		inputSchema: obj({ organization_id: str("Only this organization's channels") }),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const directory = yield* Directory
-				const orgIds =
-					args.organization_id === undefined
-						? yield* directory.organizationsOf(ctx.user.id)
-						: Option.match(decodeOrgId(args.organization_id), {
-								onNone: () => [],
-								onSome: (id) => [id],
-							})
-				if (orgIds.length === 0) return yield* toolError("No such organization")
-				const lists = yield* Effect.forEach(orgIds, (organizationId) =>
-					callObject(AgentChannelsCall, orgTarget(organizationId), { userId: ctx.user.id }).pipe(
-						Effect.map((channels) => channels.map((channel) => ({ ...channel, organizationId }))),
-						Effect.mapError((error) => toolError(describe(error))),
-					),
-				)
-				return {
-					channels: lists.flat().map((channel) => {
-						const shown: ListedChannel = {
-							id: channel.id,
-							organization_id: channel.organizationId,
-							name:
-								channel.type === "direct" || channel.type === "single"
-									? channel.members.join(", ") || channel.name
-									: channel.name,
-							type: channel.type,
-							unread_count: channel.unreadCount,
-						}
-						if (channel.isMuted) shown.muted = true
-						return shown
-					}),
-				}
-			}),
+		run: Effect.fn("Mcp.listChannels")(function* (args, ctx) {
+			const directory = yield* Directory
+			const orgIds =
+				args.organization_id === undefined
+					? yield* directory.organizationsOf(ctx.user.id)
+					: Option.match(decodeOrgId(args.organization_id), {
+							onNone: () => [],
+							onSome: (id) => [id],
+						})
+			if (orgIds.length === 0) return yield* toolError("No such organization")
+			const lists = yield* Effect.forEach(orgIds, (organizationId) =>
+				callObject(AgentChannelsCall, orgTarget(organizationId), { userId: ctx.user.id }).pipe(
+					Effect.map((channels) => channels.map((channel) => ({ ...channel, organizationId }))),
+					Effect.mapError((error) => toolError(describe(error))),
+				),
+			)
+			return {
+				channels: lists.flat().map((channel) => {
+					const shown: ListedChannel = {
+						id: channel.id,
+						organization_id: channel.organizationId,
+						name:
+							channel.type === "direct" || channel.type === "single"
+								? channel.members.join(", ") || channel.name
+								: channel.name,
+						type: channel.type,
+						unread_count: channel.unreadCount,
+					}
+					if (channel.isMuted) shown.muted = true
+					return shown
+				}),
+			}
+		}),
 	},
 	{
 		name: "read_messages",
@@ -1141,23 +1131,22 @@ const tools: ReadonlyArray<Tool> = [
 			},
 			["channel_id"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const channelId = yield* argChannel(args)
-				const before = yield* optMessage(args, "before_message_id")
-				const { host } = yield* channelInfo(channelId)
-				const page = yield* callObject(ListMessagesCall, host, {
-					userId: ctx.user.id,
-					channelId,
-					startingAfter: before,
-					endingBefore: null,
-					limit: argLimit(args, 30, 100),
-				}).pipe(Effect.mapError((error) => toolError(describe(error))))
-				return {
-					messages: yield* present([...page.messages].reverse()),
-					has_older: page.hasMore,
-				}
-			}),
+		run: Effect.fn("Mcp.readMessages")(function* (args, ctx) {
+			const channelId = yield* argChannel(args)
+			const before = yield* optMessage(args, "before_message_id")
+			const { host } = yield* channelInfo(channelId)
+			const page = yield* callObject(ListMessagesCall, host, {
+				userId: ctx.user.id,
+				channelId,
+				startingAfter: before,
+				endingBefore: null,
+				limit: argLimit(args, 30, 100),
+			}).pipe(Effect.mapError((error) => toolError(describe(error))))
+			return {
+				messages: yield* present([...page.messages].reverse()),
+				has_older: page.hasMore,
+			}
+		}),
 	},
 	{
 		name: "search_messages",
@@ -1175,43 +1164,42 @@ const tools: ReadonlyArray<Tool> = [
 			},
 			["query"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const query = typeof args.query === "string" ? args.query.slice(0, 500) : ""
-				const limit = argLimit(args, 20, 50)
-				const channelId = args.channel_id === undefined ? undefined : yield* argChannel(args)
-				const directory = yield* Directory
-				const orgIds =
-					channelId !== undefined
-						? [(yield* channelInfo(channelId)).organizationId]
-						: args.organization_id !== undefined
-							? Option.toArray(decodeOrgId(args.organization_id))
-							: yield* directory.organizationsOf(ctx.user.id)
-				const pages = yield* Effect.forEach(orgIds, (organizationId) => {
-					const search: MessageSearchPayload =
-						channelId === undefined
-							? { organizationId, query, limit }
-							: { organizationId, query, limit, channelId }
-					return forward<MessageSearchResponse>(orgTarget(organizationId), "message.search", search)
-				})
-				const hits = pages
-					.flatMap((page) => page.results)
-					.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-					.slice(0, limit)
-				const names = yield* namesOf(hits.map((hit) => hit.authorId))
-				const found: SearchResult = {
-					results: hits.map((hit) => ({
-						message_id: hit.messageId,
-						channel_id: hit.channelId,
-						author: { id: hit.authorId, name: names.get(hit.authorId) ?? "Unknown" },
-						created_at: hit.createdAt.toISOString(),
-						snippet: hit.snippet,
-					})),
-				}
-				if (pages.some((page) => page.indexing))
-					found.note = "Search is still indexing; results may be incomplete"
-				return found
-			}),
+		run: Effect.fn("Mcp.searchMessages")(function* (args, ctx) {
+			const query = typeof args.query === "string" ? args.query.slice(0, 500) : ""
+			const limit = argLimit(args, 20, 50)
+			const channelId = args.channel_id === undefined ? undefined : yield* argChannel(args)
+			const directory = yield* Directory
+			const orgIds =
+				channelId !== undefined
+					? [(yield* channelInfo(channelId)).organizationId]
+					: args.organization_id !== undefined
+						? Option.toArray(decodeOrgId(args.organization_id))
+						: yield* directory.organizationsOf(ctx.user.id)
+			const pages = yield* Effect.forEach(orgIds, (organizationId) => {
+				const search: MessageSearchPayload =
+					channelId === undefined
+						? { organizationId, query, limit }
+						: { organizationId, query, limit, channelId }
+				return forward<MessageSearchResponse>(orgTarget(organizationId), "message.search", search)
+			})
+			const hits = pages
+				.flatMap((page) => page.results)
+				.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+				.slice(0, limit)
+			const names = yield* namesOf(hits.map((hit) => hit.authorId))
+			const found: SearchResult = {
+				results: hits.map((hit) => ({
+					message_id: hit.messageId,
+					channel_id: hit.channelId,
+					author: { id: hit.authorId, name: names.get(hit.authorId) ?? "Unknown" },
+					created_at: hit.createdAt.toISOString(),
+					snippet: hit.snippet,
+				})),
+			}
+			if (pages.some((page) => page.indexing))
+				found.note = "Search is still indexing; results may be incomplete"
+			return found
+		}),
 	},
 	{
 		name: "list_notifications",
@@ -1224,43 +1212,41 @@ const tools: ReadonlyArray<Tool> = [
 			unread_only: { type: "boolean", description: "Only unread ones (default true)" },
 			limit: { type: "integer", minimum: 1, maximum: 50, description: "How many (default 20)" },
 		}),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const notifications = yield* callObject(AgentNotificationsCall, userTarget(ctx.user.id), {
-					unreadOnly: args.unread_only !== false,
-					limit: argLimit(args, 20, 50),
-				}).pipe(Effect.mapError((error) => toolError(describe(error))))
-				// The messages, one call per channel.
-				const byChannel = new Map<ChannelId, Array<MessageId>>()
-				for (const n of notifications) {
-					if (n.channelId === null || n.messageId === null) continue
-					const ids = byChannel.get(n.channelId) ?? []
-					if (ids.length < MESSAGES_BY_IDS_MAX) ids.push(n.messageId)
-					byChannel.set(n.channelId, ids)
-				}
-				const fetched = yield* Effect.forEach([...byChannel], ([channelId, ids]) =>
-					channelInfo(channelId).pipe(
-						Effect.flatMap(({ host }) =>
-							callObject(MessagesByIdsCall, host, { userId: ctx.user.id, ids }),
-						),
-						// A channel the user lost access to, or a deleted one: its notifications show without content.
-						Effect.orElseSucceed(() => []),
+		run: Effect.fn("Mcp.listNotifications")(function* (args, ctx) {
+			const notifications = yield* callObject(AgentNotificationsCall, userTarget(ctx.user.id), {
+				unreadOnly: args.unread_only !== false,
+				limit: argLimit(args, 20, 50),
+			}).pipe(Effect.mapError((error) => toolError(describe(error))))
+			// The messages, one call per channel.
+			const byChannel = new Map<ChannelId, Array<MessageId>>()
+			for (const n of notifications) {
+				if (n.channelId === null || n.messageId === null) continue
+				const ids = byChannel.get(n.channelId) ?? []
+				if (ids.length < MESSAGES_BY_IDS_MAX) ids.push(n.messageId)
+				byChannel.set(n.channelId, ids)
+			}
+			const fetched = yield* Effect.forEach([...byChannel], ([channelId, ids]) =>
+				channelInfo(channelId).pipe(
+					Effect.flatMap(({ host }) =>
+						callObject(MessagesByIdsCall, host, { userId: ctx.user.id, ids }),
 					),
-				)
-				const messages = new Map(
-					(yield* present(fetched.flat())).map((message) => [message.id, message] as const),
-				)
-				return {
-					notifications: notifications.map((n) => ({
-						reason: n.reason,
-						read: n.read,
-						created_at: n.createdAt.toISOString(),
-						channel_id: n.channelId,
-						message:
-							n.messageId === null ? null : (messages.get(n.messageId) ?? { id: n.messageId }),
-					})),
-				}
-			}),
+					// A channel the user lost access to, or a deleted one: its notifications show without content.
+					Effect.orElseSucceed(() => []),
+				),
+			)
+			const messages = new Map(
+				(yield* present(fetched.flat())).map((message) => [message.id, message] as const),
+			)
+			return {
+				notifications: notifications.map((n) => ({
+					reason: n.reason,
+					read: n.read,
+					created_at: n.createdAt.toISOString(),
+					channel_id: n.channelId,
+					message: n.messageId === null ? null : (messages.get(n.messageId) ?? { id: n.messageId }),
+				})),
+			}
+		}),
 	},
 	{
 		name: "send_message",
@@ -1284,17 +1270,16 @@ const tools: ReadonlyArray<Tool> = [
 			},
 			["channel_id"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const channelId = yield* argChannel(args)
-				const attachmentIds = yield* optAttachments(args)
-				const content =
-					attachmentIds.length > 0 && (args.content === undefined || args.content === "")
-						? ""
-						: yield* argContent(args)
-				const replyTo = yield* optMessage(args, "reply_to_message_id")
-				return yield* sendIn(ctx, channelId, content, replyTo, attachmentIds)
-			}),
+		run: Effect.fn("Mcp.sendMessage")(function* (args, ctx) {
+			const channelId = yield* argChannel(args)
+			const attachmentIds = yield* optAttachments(args)
+			const content =
+				attachmentIds.length > 0 && (args.content === undefined || args.content === "")
+					? ""
+					: yield* argContent(args)
+			const replyTo = yield* optMessage(args, "reply_to_message_id")
+			return yield* sendIn(ctx, channelId, content, replyTo, attachmentIds)
+		}),
 	},
 	{
 		name: "upload_file",
@@ -1313,45 +1298,44 @@ const tools: ReadonlyArray<Tool> = [
 			},
 			["channel_id", "file_name"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const channelId = yield* argChannel(args)
-				const fileName = yield* argFileName(args)
-				const bytes =
-					typeof args.content_base64 === "string"
-						? yield* Effect.fromOption(decodeBase64(args.content_base64), () =>
-								toolError("content_base64 is not valid base64"),
-							)
-						: typeof args.text === "string"
-							? new TextEncoder().encode(args.text)
-							: yield* toolError("Give content_base64 or text")
-				// Text with no type and an unknown extension is plain text.
-				const contentType = storedContentType(
-					fileName,
-					args.content_type ??
-						(typeof args.content_base64 !== "string" &&
-						guessContentType(fileName) === "application/octet-stream"
-							? "text/plain"
-							: undefined),
-				)
-				const id = yield* startUpload(ctx, channelId, fileName, bytes.byteLength)
-				const { host } = yield* channelInfo(channelId)
-				yield* ctx.storage.put(id, bytes as Uint8Array<ArrayBuffer>, contentType).pipe(
-					Effect.tapError(() =>
-						forward(host, "attachment.fail", { id, channelId, reason: "MCP upload failed" }).pipe(
-							Effect.ignore,
-						),
+		run: Effect.fn("Mcp.uploadFile")(function* (args, ctx) {
+			const channelId = yield* argChannel(args)
+			const fileName = yield* argFileName(args)
+			const bytes =
+				typeof args.content_base64 === "string"
+					? yield* Effect.fromOption(decodeBase64(args.content_base64), () =>
+							toolError("content_base64 is not valid base64"),
+						)
+					: typeof args.text === "string"
+						? new TextEncoder().encode(args.text)
+						: yield* toolError("Give content_base64 or text")
+			// Text with no type and an unknown extension is plain text.
+			const contentType = storedContentType(
+				fileName,
+				args.content_type ??
+					(typeof args.content_base64 !== "string" &&
+					guessContentType(fileName) === "application/octet-stream"
+						? "text/plain"
+						: undefined),
+			)
+			const id = yield* startUpload(ctx, channelId, fileName, bytes.byteLength)
+			const { host } = yield* channelInfo(channelId)
+			yield* ctx.storage.put(id, bytes as Uint8Array<ArrayBuffer>, contentType).pipe(
+				Effect.tapError(() =>
+					forward(host, "attachment.fail", { id, channelId, reason: "MCP upload failed" }).pipe(
+						Effect.ignore,
 					),
-					Effect.mapError((error) => toolError(error.message)),
-				)
-				yield* forward(host, "attachment.complete", { id, channelId })
-				return {
-					attachment_id: id,
-					file_name: fileName,
-					size: bytes.byteLength,
-					content_type: contentType,
-				}
-			}),
+				),
+				Effect.mapError((error) => toolError(error.message)),
+			)
+			yield* forward(host, "attachment.complete", { id, channelId })
+			return {
+				attachment_id: id,
+				file_name: fileName,
+				size: bytes.byteLength,
+				content_type: contentType,
+			}
+		}),
 	},
 	{
 		name: "create_upload_url",
@@ -1369,24 +1353,23 @@ const tools: ReadonlyArray<Tool> = [
 			},
 			["channel_id", "file_name", "file_size"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const channelId = yield* argChannel(args)
-				const fileName = yield* argFileName(args)
-				const fileSize = typeof args.file_size === "number" ? Math.floor(args.file_size) : 0
-				const contentType = storedContentType(fileName, args.content_type)
-				const id = yield* startUpload(ctx, channelId, fileName, fileSize)
-				const uploadUrl = yield* ctx.storage
-					.presignPut(id, { contentType, expiresIn: UPLOAD_URL_TTL_SECONDS, createOnly: true })
-					.pipe(Effect.mapError((error) => toolError(error.message)))
-				return {
-					attachment_id: id,
-					upload_url: uploadUrl,
-					method: "PUT",
-					headers: { "Content-Type": contentType, "If-None-Match": "*" },
-					expires_in_seconds: UPLOAD_URL_TTL_SECONDS,
-				}
-			}),
+		run: Effect.fn("Mcp.createUploadUrl")(function* (args, ctx) {
+			const channelId = yield* argChannel(args)
+			const fileName = yield* argFileName(args)
+			const fileSize = typeof args.file_size === "number" ? Math.floor(args.file_size) : 0
+			const contentType = storedContentType(fileName, args.content_type)
+			const id = yield* startUpload(ctx, channelId, fileName, fileSize)
+			const uploadUrl = yield* ctx.storage
+				.presignPut(id, { contentType, expiresIn: UPLOAD_URL_TTL_SECONDS, createOnly: true })
+				.pipe(Effect.mapError((error) => toolError(error.message)))
+			return {
+				attachment_id: id,
+				upload_url: uploadUrl,
+				method: "PUT",
+				headers: { "Content-Type": contentType, "If-None-Match": "*" },
+				expires_in_seconds: UPLOAD_URL_TTL_SECONDS,
+			}
+		}),
 	},
 	{
 		name: "reply_in_thread",
@@ -1402,30 +1385,29 @@ const tools: ReadonlyArray<Tool> = [
 			},
 			["channel_id", "message_id", "content"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const channelId = yield* argChannel(args)
-				const messageId = yield* argMessage(args)
-				const content = yield* argContent(args)
-				const { host, organizationId } = yield* channelInfo(channelId)
-				const existing = yield* callObject(MessageThreadCall, host, {
-					userId: ctx.user.id,
-					messageId,
-				}).pipe(Effect.mapError((error) => toolError(describe(error))))
-				const threadId =
-					existing ??
-					(yield* forward<ChannelResponse>(
-						orgTarget(organizationId),
-						"channel.createThread",
-						new CreateThreadRequest({ messageId, channelId, organizationId }),
-					)).data.id
-				// A thread is a channel of its own object. A new one may not be in the directory yet
-				// (its index row is published after `channel.createThread` answers), so no lookup.
-				return {
-					thread_channel_id: threadId,
-					...(yield* sendIn(ctx, threadId, content, null, [], channelTarget(threadId))),
-				}
-			}),
+		run: Effect.fn("Mcp.replyInThread")(function* (args, ctx) {
+			const channelId = yield* argChannel(args)
+			const messageId = yield* argMessage(args)
+			const content = yield* argContent(args)
+			const { host, organizationId } = yield* channelInfo(channelId)
+			const existing = yield* callObject(MessageThreadCall, host, {
+				userId: ctx.user.id,
+				messageId,
+			}).pipe(Effect.mapError((error) => toolError(describe(error))))
+			const threadId =
+				existing ??
+				(yield* forward<ChannelResponse>(
+					orgTarget(organizationId),
+					"channel.createThread",
+					new CreateThreadRequest({ messageId, channelId, organizationId }),
+				)).data.id
+			// A thread is a channel of its own object. A new one may not be in the directory yet
+			// (its index row is published after `channel.createThread` answers), so no lookup.
+			return {
+				thread_channel_id: threadId,
+				...(yield* sendIn(ctx, threadId, content, null, [], channelTarget(threadId))),
+			}
+		}),
 	},
 	{
 		name: "edit_message",
@@ -1441,21 +1423,20 @@ const tools: ReadonlyArray<Tool> = [
 			},
 			["channel_id", "message_id", "content"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const channelId = yield* argChannel(args)
-				const messageId = yield* argMessage(args)
-				const content = yield* argContent(args)
-				const { host } = yield* channelInfo(channelId)
-				yield* ownMessage(ctx, host, messageId)
-				yield* rateLimited(ctx)
-				const response = yield* forward<MessageResponse>(host, "message.update", {
-					id: messageId,
-					channelId,
-					content,
-				})
-				return { edited: true, message: (yield* present([response.data]))[0] }
-			}),
+		run: Effect.fn("Mcp.editMessage")(function* (args, ctx) {
+			const channelId = yield* argChannel(args)
+			const messageId = yield* argMessage(args)
+			const content = yield* argContent(args)
+			const { host } = yield* channelInfo(channelId)
+			yield* ownMessage(ctx, host, messageId)
+			yield* rateLimited(ctx)
+			const response = yield* forward<MessageResponse>(host, "message.update", {
+				id: messageId,
+				channelId,
+				content,
+			})
+			return { edited: true, message: (yield* present([response.data]))[0] }
+		}),
 	},
 	{
 		name: "delete_message",
@@ -1467,16 +1448,15 @@ const tools: ReadonlyArray<Tool> = [
 			"channel_id",
 			"message_id",
 		]),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const channelId = yield* argChannel(args)
-				const messageId = yield* argMessage(args)
-				const { host } = yield* channelInfo(channelId)
-				yield* ownMessage(ctx, host, messageId)
-				yield* rateLimited(ctx)
-				yield* forward(host, "message.delete", { id: messageId, channelId })
-				return { deleted: true }
-			}),
+		run: Effect.fn("Mcp.deleteMessage")(function* (args, ctx) {
+			const channelId = yield* argChannel(args)
+			const messageId = yield* argMessage(args)
+			const { host } = yield* channelInfo(channelId)
+			yield* ownMessage(ctx, host, messageId)
+			yield* rateLimited(ctx)
+			yield* forward(host, "message.delete", { id: messageId, channelId })
+			return { deleted: true }
+		}),
 	},
 	{
 		name: "set_status",
@@ -1501,67 +1481,63 @@ const tools: ReadonlyArray<Tool> = [
 			},
 			clear: { type: "boolean", description: "Remove the emoji and message" },
 		}),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const target = userTarget(ctx.user.id)
-				const presence =
-					args.presence === undefined
-						? undefined
-						: (PRESENCE.find((value) => value === args.presence) ??
-							PRESENCE_ALIASES.find(([alias]) => alias === args.presence)?.[1] ??
-							(yield* toolError("presence must be online, idle, dnd or invisible")))
-				if (args.clear === true) {
-					yield* forward(target, "userPresenceStatus.clearStatus", {})
-					if (presence !== undefined)
-						yield* forward(target, "userPresenceStatus.setStatus", {
-							status: presence,
-							expiresAt: null,
-						})
-					const cleared: StatusResult = { cleared: true }
-					if (presence !== undefined) cleared.presence = presence
-					return cleared
-				}
-				const emoji =
-					typeof args.emoji === "string" && args.emoji.trim() !== "" ? args.emoji.trim() : undefined
-				const message =
-					typeof args.message === "string" && args.message.trim() !== ""
-						? args.message.trim()
-						: undefined
-				if (emoji !== undefined && emoji.length > 32)
-					return yield* toolError("emoji must be one emoji")
-				if (message !== undefined && message.length > 100)
-					return yield* toolError("message must be at most 100 characters")
-				if (emoji === undefined && message === undefined && presence === undefined)
-					return yield* toolError("Give an emoji, a message, a presence, or clear: true")
-				const minutes =
-					typeof args.expires_in_minutes === "number"
-						? Math.floor(args.expires_in_minutes)
-						: undefined
-				const expiresAt =
-					minutes === undefined
-						? null
-						: new Date(Date.now() + Math.min(Math.max(minutes, 1), 43200) * 60_000)
-				const custom = emoji !== undefined || message !== undefined
-				const update: StatusUpdate = {}
-				const result: StatusResult = {}
-				if (presence !== undefined) {
+		run: Effect.fn("Mcp.setStatus")(function* (args, ctx) {
+			const target = userTarget(ctx.user.id)
+			const presence =
+				args.presence === undefined
+					? undefined
+					: (PRESENCE.find((value) => value === args.presence) ??
+						PRESENCE_ALIASES.find(([alias]) => alias === args.presence)?.[1] ??
+						(yield* toolError("presence must be online, idle, dnd or invisible")))
+			if (args.clear === true) {
+				yield* forward(target, "userPresenceStatus.clearStatus", {})
+				if (presence !== undefined)
 					yield* forward(target, "userPresenceStatus.setStatus", {
 						status: presence,
 						expiresAt: null,
 					})
-					result.presence = presence
-				}
-				if (custom) {
-					update.statusEmoji = emoji ?? null
-					update.customMessage = message ?? null
-					update.statusExpiresAt = expiresAt
-					result.emoji = emoji ?? null
-					result.message = message ?? null
-					if (expiresAt !== null) result.expires_at = expiresAt.toISOString()
-				}
-				if (custom) yield* forward(target, "userPresenceStatus.update", update)
-				return result
-			}),
+				const cleared: StatusResult = { cleared: true }
+				if (presence !== undefined) cleared.presence = presence
+				return cleared
+			}
+			const emoji =
+				typeof args.emoji === "string" && args.emoji.trim() !== "" ? args.emoji.trim() : undefined
+			const message =
+				typeof args.message === "string" && args.message.trim() !== ""
+					? args.message.trim()
+					: undefined
+			if (emoji !== undefined && emoji.length > 32) return yield* toolError("emoji must be one emoji")
+			if (message !== undefined && message.length > 100)
+				return yield* toolError("message must be at most 100 characters")
+			if (emoji === undefined && message === undefined && presence === undefined)
+				return yield* toolError("Give an emoji, a message, a presence, or clear: true")
+			const minutes =
+				typeof args.expires_in_minutes === "number" ? Math.floor(args.expires_in_minutes) : undefined
+			const expiresAt =
+				minutes === undefined
+					? null
+					: new Date(Date.now() + Math.min(Math.max(minutes, 1), 43200) * 60_000)
+			const custom = emoji !== undefined || message !== undefined
+			const update: StatusUpdate = {}
+			const result: StatusResult = {}
+			if (presence !== undefined) {
+				yield* forward(target, "userPresenceStatus.setStatus", {
+					status: presence,
+					expiresAt: null,
+				})
+				result.presence = presence
+			}
+			if (custom) {
+				update.statusEmoji = emoji ?? null
+				update.customMessage = message ?? null
+				update.statusExpiresAt = expiresAt
+				result.emoji = emoji ?? null
+				result.message = message ?? null
+				if (expiresAt !== null) result.expires_at = expiresAt.toISOString()
+			}
+			if (custom) yield* forward(target, "userPresenceStatus.update", update)
+			return result
+		}),
 	},
 	{
 		name: "toggle_reaction",
@@ -1577,24 +1553,23 @@ const tools: ReadonlyArray<Tool> = [
 			},
 			["channel_id", "message_id", "emoji"],
 		),
-		run: (args, ctx) =>
-			Effect.gen(function* () {
-				const channelId = yield* argChannel(args)
-				const messageId = yield* argMessage(args)
-				const emoji = typeof args.emoji === "string" ? args.emoji.trim() : ""
-				if (emoji === "" || emoji.length > 50) return yield* toolError("emoji must be one emoji")
-				const { host } = yield* channelInfo(channelId)
-				const response = yield* forward<{ readonly wasCreated: boolean }>(
-					host,
-					"messageReaction.toggle",
-					{
-						messageId,
-						channelId,
-						emoji,
-					},
-				)
-				return { reacted: response.wasCreated }
-			}),
+		run: Effect.fn("Mcp.toggleReaction")(function* (args, ctx) {
+			const channelId = yield* argChannel(args)
+			const messageId = yield* argMessage(args)
+			const emoji = typeof args.emoji === "string" ? args.emoji.trim() : ""
+			if (emoji === "" || emoji.length > 50) return yield* toolError("emoji must be one emoji")
+			const { host } = yield* channelInfo(channelId)
+			const response = yield* forward<{ readonly wasCreated: boolean }>(
+				host,
+				"messageReaction.toggle",
+				{
+					messageId,
+					channelId,
+					emoji,
+				},
+			)
+			return { reacted: response.wasCreated }
+		}),
 	},
 	...customerTools,
 ]
@@ -1618,8 +1593,8 @@ const toolListing = (scopes: ReadonlyArray<AgentScope>) =>
 		},
 	}))
 
-const callTool = (params: Record<string, unknown> | undefined, ctx: ToolContext) =>
-	Effect.gen(function* () {
+const callTool = Effect.fn("Mcp.callTool")(
+	function* (params: Record<string, unknown> | undefined, ctx: ToolContext) {
 		const call = decodeCallParams(params)
 		if (Option.isNone(call)) return yield* toolError("tools/call needs a tool name")
 		const name = call.value.name
@@ -1632,47 +1607,47 @@ const callTool = (params: Record<string, unknown> | undefined, ctx: ToolContext)
 					? `This connection is read-only; ${name} needs write access`
 					: `This connection was not granted ${tool.scopes.join(" or ")}; ${name} needs it`,
 			)
-		return yield* tool.run(args, ctx).pipe(
-			Effect.withSpan("Mcp.tool", {
-				attributes: { "mcp.tool": name, "agent.grant_id": ctx.agent.grantId },
-			}),
-		)
-	}).pipe(
-		Effect.map((result) => ({
-			content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-			structuredContent: result,
-		})),
-		Effect.catchTag("ToolError", (error) =>
-			Effect.succeed({ content: [{ type: "text", text: error.message }], isError: true }),
-		),
-	)
+		// The tool's own span (`Mcp.<tool>`) runs under this one.
+		yield* Effect.annotateCurrentSpan({ "mcp.tool": name, "agent.grant_id": ctx.agent.grantId })
+		return yield* tool.run(args, ctx)
+	},
+	Effect.map((result) => ({
+		content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+		structuredContent: result,
+	})),
+	Effect.catchTag("ToolError", (error) =>
+		Effect.succeed({ content: [{ type: "text", text: error.message }], isError: true }),
+	),
+)
 
-const handle = (request: JsonRpcRequest, ctx: ToolContext) =>
-	Effect.gen(function* () {
-		switch (request.method) {
-			case "initialize": {
-				const requested = request.params?.protocolVersion
-				const protocolVersion =
-					typeof requested === "string" && SUPPORTED_PROTOCOL_VERSIONS.includes(requested)
-						? requested
-						: SUPPORTED_PROTOCOL_VERSIONS[0]
-				return rpcResult(request.id, {
+const handle = Effect.fn("Mcp.handle")(function* (request: JsonRpcRequest, ctx: ToolContext) {
+	return yield* Match.value(request.method).pipe(
+		Match.when("initialize", () => {
+			const requested = request.params?.protocolVersion
+			const protocolVersion =
+				typeof requested === "string" && SUPPORTED_PROTOCOL_VERSIONS.includes(requested)
+					? requested
+					: SUPPORTED_PROTOCOL_VERSIONS[0]
+			return Effect.succeed(
+				rpcResult(request.id, {
 					protocolVersion,
 					capabilities: { tools: { listChanged: false } },
 					serverInfo: { name: "hazel", title: "Hazel", version: "1.0.0" },
 					instructions: INSTRUCTIONS,
-				})
-			}
-			case "ping":
-				return rpcResult(request.id, {})
-			case "tools/list":
-				return rpcResult(request.id, { tools: toolListing(ctx.agent.scopes) })
-			case "tools/call":
-				return rpcResult(request.id, yield* callTool(request.params, ctx))
-			default:
-				return rpcError(request.id, -32601, `Method not found: ${request.method}`)
-		}
-	})
+				}),
+			)
+		}),
+		Match.when("ping", () => Effect.succeed(rpcResult(request.id, {}))),
+		Match.when("tools/list", () =>
+			Effect.succeed(rpcResult(request.id, { tools: toolListing(ctx.agent.scopes) })),
+		),
+		Match.when("tools/call", () =>
+			Effect.map(callTool(request.params, ctx), (result) => rpcResult(request.id, result)),
+		),
+		// `method` is any string a client sends: the rest are not found.
+		Match.orElse((method) => Effect.succeed(rpcError(request.id, -32601, `Method not found: ${method}`))),
+	)
+})
 
 const isRequest = (value: unknown): value is JsonRpcRequest =>
 	typeof value === "object" &&
@@ -1683,30 +1658,29 @@ const isRequest = (value: unknown): value is JsonRpcRequest =>
 /** A notification (no id) gets no answer. */
 const isNotification = (request: JsonRpcRequest) => request.id === undefined
 
-const loadUser = (userId: UserId) =>
-	Effect.gen(function* () {
-		const row = yield* (yield* Directory).db.first(
-			SQLite.from(schema.usersTable)
-				.select()
-				// A user whose sign-in was deactivated loses their agents too.
-				.where(($) => [$.id.eq(userId), $.deletedAt.isNull(), $.authActive.eq(true)]),
-		)
-		return Option.map(
-			row,
-			(user) =>
-				new CurrentUser.Schema({
-					id: user.id,
-					role: "member",
-					avatarUrl: user.avatarUrl ?? undefined,
-					firstName: user.firstName,
-					lastName: user.lastName,
-					email: user.email,
-					isOnboarded: user.isOnboarded,
-					timezone: user.timezone,
-					settings: user.settings,
-				}),
-		)
-	})
+const loadUser = Effect.fn("Mcp.loadUser")(function* (userId: UserId) {
+	const row = yield* (yield* Directory).db.first(
+		SQLite.from(schema.usersTable)
+			.select()
+			// A user whose sign-in was deactivated loses their agents too.
+			.where(($) => [$.id.eq(userId), $.deletedAt.isNull(), $.authActive.eq(true)]),
+	)
+	return Option.map(
+		row,
+		(user) =>
+			new CurrentUser.Schema({
+				id: user.id,
+				role: "member",
+				avatarUrl: user.avatarUrl ?? undefined,
+				firstName: user.firstName,
+				lastName: user.lastName,
+				email: user.email,
+				isOnboarded: user.isOnboarded,
+				timezone: user.timezone,
+				settings: user.settings,
+			}),
+	)
+})
 
 export const McpRoute = HttpRouter.use((router) =>
 	Effect.gen(function* () {

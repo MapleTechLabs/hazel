@@ -14,7 +14,7 @@
  * Each answers 404 where its side is off. The provider's own redirect for a broker flow arrives at
  * the usual `/integrations/:provider/callback` (`./integrations.http.ts`).
  */
-import { Config, Effect, Option } from "effect"
+import { Config, Effect, Option, Schema } from "effect"
 import { ByteSize } from "effect"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { OAuthProviderRegistry } from "../services/oauth"
@@ -160,6 +160,7 @@ export const handleBrokerCallbackRoute = Effect.gen(function* () {
 
 /** Relayed bodies are the providers' own webhook bodies. */
 const MAX_WEBHOOK_BYTES = 1_000_000
+const decodeJsonBody = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))
 
 const relayedProvider = (provider: BrokeredProvider): provider is "slack" | "github" =>
 	provider === "slack" || provider === "github"
@@ -185,10 +186,7 @@ export const handleBrokeredWebhookRoute = Effect.gen(function* () {
 		const answer = yield* applySlackDelivery(body.value)
 		return HttpServerResponse.jsonUnsafe(answer)
 	}
-	const payload = yield* Effect.try({
-		try: () => JSON.parse(body.value) as unknown,
-		catch: () => "not json" as const,
-	}).pipe(Effect.option)
+	const payload = yield* decodeJsonBody(body.value).pipe(Effect.option)
 	if (Option.isNone(payload)) return HttpServerResponse.text("Body is not JSON", { status: 400 })
 	const answer = yield* dispatchGitHubEvent({
 		eventType: relay.value.event,

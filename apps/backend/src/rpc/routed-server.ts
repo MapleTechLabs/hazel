@@ -9,7 +9,6 @@
  *   D1 has no transactions: a directory handler must not use `db.transaction`.
  */
 import { InternalServerError, UnauthorizedError } from "@hazel/domain"
-import type { CurrentUser } from "@hazel/domain"
 import { Context, Effect, type Exit, Layer } from "effect"
 import { objectHandlersLive } from "../worker/objects/handlers"
 import { invokeObject } from "../worker/objects/forward"
@@ -49,7 +48,7 @@ const makeRoutedHandlers = Effect.gen(function* () {
 			if (limit !== undefined && principal.user !== null) yield* limit(principal.user)
 			// Only the public methods (no `AuthMiddleware`) run without a user, and their routes
 			// never read it.
-			const target = yield* resolveTarget(tag, payload, principal.user as CurrentUser.Schema).pipe(
+			const target = yield* resolveTarget(tag, payload, principal.user).pipe(
 				Effect.provideService(Directory, directory),
 				Effect.catchTags({
 					RoutingError: (error) => Effect.fail(internal(error.message)),
@@ -71,18 +70,20 @@ const makeRoutedHandlers = Effect.gen(function* () {
 			return yield* exit
 		})
 
-	return Object.fromEntries([...AllRpcs.requests.keys()].map((tag) => [tag, handle(tag as HazelRpcTag)]))
+	return Object.fromEntries(Array.from(AllRpcs.requests.values(), (rpc) => [rpc._tag, handle(rpc._tag)]))
 })
 
 /**
- * Every method's routed handler. The cast names what the generic handlers satisfy: each returns
- * its method's own exit, decoded with that method's schemas.
+ * Every method's routed handler: each returns its method's own exit, decoded with that method's
+ * schemas at run time. SAFETY: the compiler cannot tie a generic handler's result to its method,
+ * and `toLayer` cannot type-check 200-odd handlers at all ("excessively deep"), so the handlers go
+ * in as `never` and the annotation states the layer, its requirements included.
  */
-export const RoutedRpcHandlersLive = AllRpcs.toLayer(makeRoutedHandlers as never) as unknown as Layer.Layer<
+export const RoutedRpcHandlersLive: Layer.Layer<
 	HazelRpcHandlers,
 	never,
 	LocalRpcDispatcher | ObjectStubs | Directory | RateLimiter
->
+> = AllRpcs.toLayer(makeRoutedHandlers as never)
 
 /** What `makeRoutes` serves on the Worker. */
 export const RoutedRpcServerLive = RoutedRpcHandlersLive.pipe(

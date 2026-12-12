@@ -41,6 +41,7 @@ import {
 	wasCustomer,
 } from "./facts"
 import { addDays, DAY_MS, dayOf, daysBetween, daysSince } from "@hazel/customer-integrations/kit/time"
+import { Match } from "effect"
 
 /** The parts of a rule evaluation reads. */
 export interface RuleInput {
@@ -606,34 +607,23 @@ const overdue =
 		}
 	}
 
-const checkOf = (config: RuleConfig): Check => {
-	switch (config._tag) {
-		case "inactive":
-			return inactive(config)
-		case "usage_drop":
-			return usageDrop(config)
-		case "payment_failed":
-			return paymentFailed(config)
-		case "cancel_scheduled":
-			return cancelScheduled(config)
-		case "trial_ending_low_activation":
-			return trialEnding(config)
-		case "onboarding_stalled":
-			return onboardingStalled(config)
-		case "champion_inactive":
-			return championInactive(config)
-		case "near_limit":
-			return nearLimit(config)
-		case "seat_growth":
-			return seatGrowth(config)
-		case "churned":
-			return churned(config)
-		case "response_overdue":
-			return overdue("reply", config.graceMinutes)
-		case "resolution_overdue":
-			return overdue("resolution", config.graceMinutes)
-	}
-}
+const checkOf = (config: RuleConfig): Check =>
+	Match.value(config).pipe(
+		Match.tagsExhaustive({
+			inactive,
+			usage_drop: usageDrop,
+			payment_failed: paymentFailed,
+			cancel_scheduled: cancelScheduled,
+			trial_ending_low_activation: trialEnding,
+			onboarding_stalled: onboardingStalled,
+			champion_inactive: championInactive,
+			near_limit: nearLimit,
+			seat_growth: seatGrowth,
+			churned,
+			response_overdue: (config) => overdue("reply", config.graceMinutes),
+			resolution_overdue: (config) => overdue("resolution", config.graceMinutes),
+		}),
+	)
 
 const churned =
 	(config: Extract<RuleConfig, { _tag: "churned" }>): Check =>
@@ -758,20 +748,23 @@ export const activityWindowDays = (rules: ReadonlyArray<RuleInput>) =>
 		2 * MAX_WINDOW_DAYS + 31,
 		Math.max(
 			62,
-			...rules.map((rule) => {
-				const config = rule.config
-				switch (config._tag) {
-					case "usage_drop":
-						return config.recentDays + config.baselineDays + 31
-					case "champion_inactive":
-						return config.windowDays + config.inactiveDays + 1
-					case "seat_growth":
-						return 2 * config.windowDays + 1
-					case "trial_ending_low_activation":
-						return config.activeWindowDays + 1
-					default:
-						return 0
-				}
-			}),
+			...rules.map((rule) =>
+				Match.value(rule.config).pipe(
+					Match.tagsExhaustive({
+						usage_drop: (config) => config.recentDays + config.baselineDays + 31,
+						champion_inactive: (config) => config.windowDays + config.inactiveDays + 1,
+						seat_growth: (config) => 2 * config.windowDays + 1,
+						trial_ending_low_activation: (config) => config.activeWindowDays + 1,
+						inactive: () => 0,
+						payment_failed: () => 0,
+						cancel_scheduled: () => 0,
+						onboarding_stalled: () => 0,
+						near_limit: () => 0,
+						churned: () => 0,
+						response_overdue: () => 0,
+						resolution_overdue: () => 0,
+					}),
+				),
+			),
 		),
 	)

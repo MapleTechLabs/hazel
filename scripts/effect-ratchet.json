@@ -1,28 +1,26 @@
 {
 	"apps/backend": {
 		"asAny": 4,
-		"asNever": 25,
-		"asUnknownAs": 14,
+		"asNever": 22,
+		"asUnknownAs": 12,
 		"bigFile": 12,
 		"catchCause": 10,
 		"effectPromise": 21,
-		"jsonParse": 8,
 		"moduleLet": 3,
 		"newPromise": 3,
 		"orDie": 61,
 		"processEnv": 1,
-		"stringId": 199,
-		"switch": 37,
-		"tryCatch": 10
+		"stringId": 169,
+		"switch": 27,
+		"tryCatch": 2
 	},
 	"apps/bot-gateway": {
 		"asUnknownAs": 3,
 		"effectPromise": 1,
-		"jsonParse": 2,
 		"orDie": 1,
 		"stringId": 12,
 		"switch": 4,
-		"tryCatch": 6
+		"tryCatch": 4
 	},
 	"apps/docs": {
 		"asAny": 2
@@ -112,7 +110,6 @@
 		"asNever": 1,
 		"asUnknownAs": 4,
 		"effectPromise": 2,
-		"jsonParse": 3,
 		"orDie": 1,
 		"stringId": 12
 	},
@@ -135,27 +132,22 @@
 		"asNever": 2,
 		"bigFile": 1,
 		"effectPromise": 1,
-		"jsonParse": 2,
 		"stringId": 67,
 		"switch": 6,
 		"tryCatch": 1
 	},
 	"packages/db": {
-		"asAny": 7,
 		"asNever": 3,
-		"asUnknownAs": 4,
+		"asUnknownAs": 2,
 		"bigFile": 1,
 		"orDie": 2,
 		"stringId": 2
 	},
 	"packages/domain": {
-		"asAny": 2,
-		"asUnknownAs": 6,
 		"bigFile": 2,
 		"jsonParse": 1,
 		"stringId": 6,
-		"switch": 6,
-		"tryCatch": 1
+		"switch": 6
 	},
 	"packages/infra": {
 		"effectPromise": 1,
@@ -167,12 +159,11 @@
 	"packages/integrations": {
 		"bigFile": 1,
 		"effectPromise": 1,
-		"jsonParse": 2,
 		"moduleLet": 2,
 		"orDie": 1,
 		"stringId": 76,
 		"switch": 3,
-		"tryCatch": 4
+		"tryCatch": 2
 	},
 	"packages/schema": {},
 	"packages/setup": {

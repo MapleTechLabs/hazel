@@ -161,12 +161,12 @@ export const voiceOrgReceivers = {
 	"org.setConnectVoiceParticipants": setConnectVoiceParticipants,
 }
 
-const localChannel = (channelId: string) =>
+const localChannel = (channelId: ChannelId) =>
 	Effect.flatMap(Database.Database, (db) =>
 		db.first(
 			SQLite.from(schema.channelsTable)
 				.select("id")
-				.where(($) => [$.id.eq(ChannelId.make(channelId))])
+				.where(($) => [$.id.eq(channelId)])
 				.limit(1),
 		),
 	)
@@ -184,7 +184,7 @@ export const voiceSenderRefusal = Effect.fn("OrgObject.voiceSenderRefusal")(func
 ) {
 	if (kind === VoiceOrgEffects.setVoiceParticipants.name) {
 		if (sender.kind !== "channel") return Option.some(`${kind} must come from a channel`)
-		const channel = yield* localChannel(sender.id)
+		const channel = yield* localChannel(ChannelId.make(sender.id))
 		return Option.isSome(channel)
 			? Option.none<string>()
 			: Option.some(`Channel ${sender.id} is not this org's`)

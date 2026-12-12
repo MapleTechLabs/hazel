@@ -2,14 +2,15 @@
  * `GET /exports/...`: streams an export's parts as one file, only for a valid, unexpired signature
  * over the export and its part count.
  */
+import { OrganizationExportId, OrganizationId } from "@hazel/schema"
 import { ConfigProvider, Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { describe, expect, it } from "vitest"
 import { OrgExportStore, OrgExports, orgExportPartKey } from "../services/org-exports"
 import { OrgExportRoute } from "./org-export-route"
 
-const organizationId = "0b7c8f8e-4a71-4d2e-9a43-0c7c4b0f8a11"
-const exportId = "6f1c1b62-3e1f-4f6e-8f0a-9a1d2c3b4e5f"
+const organizationId = OrganizationId.make("0b7c8f8e-4a71-4d2e-9a43-0c7c4b0f8a11")
+const exportId = OrganizationExportId.make("6f1c1b62-3e1f-4f6e-8f0a-9a1d2c3b4e5f")
 
 const setup = () => {
 	const files = new Map<string, string>()

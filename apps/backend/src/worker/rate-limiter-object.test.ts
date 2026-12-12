@@ -1,9 +1,12 @@
 import * as Cloudflare from "@alchemy.run/cloudflare"
+import { UserId } from "@hazel/schema"
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 import { MESSAGE_RATE_LIMIT, checkMessageRateLimit } from "../services/rate-limit-helpers"
 import { RateLimiter, RateLimiterError } from "../services/rate-limiter"
 import { type MessageRateLimit, type RateLimiterBackends, rateLimiterLive } from "./rate-limiter-object"
+
+const USER = UserId.make("00000000-0000-4000-8000-000000000001")
 
 /** The binding's client, admitting `allowed` calls per key. */
 const fakeBinding = (allowed: number) => {
@@ -59,7 +62,7 @@ describe("rateLimiterLive", () => {
 	it("refuses a message past the limit", async () => {
 		const binding = fakeBinding(0)
 		const exit = await Effect.runPromiseExit(
-			checkMessageRateLimit("u1").pipe(
+			checkMessageRateLimit(USER).pipe(
 				Effect.provide(rateLimiterLive(fakeObjects().namespace, binding.client)),
 			),
 		)
@@ -81,7 +84,7 @@ describe("rateLimiterLive", () => {
 		expect(mapped).toBeInstanceOf(RateLimiterError)
 		expect(mapped.message).toBe("binding unavailable")
 
-		const exit = await Effect.runPromiseExit(checkMessageRateLimit("u1").pipe(Effect.provide(layer)))
+		const exit = await Effect.runPromiseExit(checkMessageRateLimit(USER).pipe(Effect.provide(layer)))
 		expect(exit._tag).toBe("Success")
 	})
 })

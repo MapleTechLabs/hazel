@@ -10,7 +10,18 @@ import type { StoreMigration } from "@hazel/db"
 import { layerMemory } from "@hazel/db/node"
 import type { BotId } from "@hazel/schema"
 import { type FakeStorage, makeFakeState, makeFakeStorage, sqliteClientLayer } from "@hazel/sync-do/testing"
-import { ConfigProvider, Context, Data, Deferred, Effect, type Exit, Layer, Option, Scope } from "effect"
+import {
+	ConfigProvider,
+	Context,
+	Data,
+	Deferred,
+	Effect,
+	type Exit,
+	Layer,
+	Option,
+	Schema,
+	Scope,
+} from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { SqlClient } from "effect/sql/SqlClient"
 import { Persistence } from "effect/persistence"
@@ -64,6 +75,10 @@ const TEST_CONFIG = {
 }
 
 /** A request the objects sent LiveKit's server API. */
+const decodeJsonRecord = Schema.decodeSync(
+	Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
+)
+
 export interface LiveKitRequest {
 	readonly url: string
 	/** The `Authorization` header: `Bearer <server token>`. */
@@ -333,7 +348,7 @@ export const makeTestObjectsWith = (options: TestObjectsOptions = {}) =>
 								authorization: sent.headers["authorization"] ?? "",
 								body:
 									sent.body._tag === "Uint8Array"
-										? JSON.parse(new TextDecoder().decode(sent.body.body))
+										? decodeJsonRecord(new TextDecoder().decode(sent.body.body))
 										: {},
 							}
 							liveKitRequests.push(request)

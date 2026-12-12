@@ -498,7 +498,7 @@ export const connectSenderRefusal = Effect.fn("OrgObject.connectSenderRefusal")(
 	payload: unknown,
 	sender: EffectSender,
 ) {
-	const fromOrg = (organizationId: string, what: string) =>
+	const fromOrg = (organizationId: OrganizationId, what: string) =>
 		isOrgSender(sender, organizationId)
 			? Option.none<string>()
 			: Option.some(

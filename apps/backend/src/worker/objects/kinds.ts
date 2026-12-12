@@ -4,6 +4,7 @@
  * area, `docs/customers/tech-design.md`), or `directory` (the api Worker itself, over D1).
  */
 import type { SyncSourceKind } from "@hazel/domain/sync"
+import type { OrganizationId } from "@hazel/schema"
 
 export type ObjectKind = SyncSourceKind
 
@@ -35,7 +36,7 @@ export const directoryTarget: RpcTarget = { kind: "directory" }
 export const orgTarget = (id: string): ObjectTarget => ({ kind: "org", id })
 export const channelTarget = (id: string): ObjectTarget => ({ kind: "channel", id })
 export const userTarget = (id: string): ObjectTarget => ({ kind: "user", id })
-export const customersTarget = (organizationId: string): ObjectTarget => ({
+export const customersTarget = (organizationId: OrganizationId): ObjectTarget => ({
 	kind: "customers",
 	id: organizationId,
 })

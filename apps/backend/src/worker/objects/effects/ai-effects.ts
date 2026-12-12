@@ -10,7 +10,7 @@
  *   (`../customers/triage.ts`).
  */
 import { Database, SQLite, schema } from "@hazel/db"
-import { ChannelId, OrganizationId } from "@hazel/schema"
+import { ChannelId, OrganizationId, type UserId } from "@hazel/schema"
 import { Effect, Option, Schema } from "effect"
 import type { SqlClient } from "effect/sql/SqlClient"
 import type { Decisions } from "../../../services/decisions"
@@ -60,8 +60,8 @@ const nameThread = Effect.fn("AiEffects.nameThread")(function* (payload: NameThr
 	)
 
 	// The object holds no profiles: authors are told apart, not named.
-	const labels = new Map<string, string>()
-	const label = (authorId: string) => {
+	const labels = new Map<UserId, string>()
+	const label = (authorId: UserId) => {
 		const known = labels.get(authorId)
 		if (known !== undefined) return known
 		const next = `Participant ${labels.size + 1}`

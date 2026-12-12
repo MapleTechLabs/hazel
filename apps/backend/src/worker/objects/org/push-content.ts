@@ -13,7 +13,7 @@
  */
 import { Database, SQLite, schema } from "@hazel/db"
 import type { ChannelId, OrganizationId, UserId } from "@hazel/schema"
-import { Effect, Option } from "effect"
+import { Effect, Match, Option } from "effect"
 import type { PushContent } from "../user/push"
 
 export const PUSH_BODY_MAX = 180
@@ -42,21 +42,18 @@ export const displayNameOf = (user: { readonly firstName: string; readonly lastN
 
 const isConversation = (type: ChannelType) => type === "public" || type === "private"
 
-export const pushTitle = (author: string, channel: ChannelInfo, parent: ChannelInfo | undefined): string => {
-	switch (channel.type) {
-		case "single":
-			return author
-		case "direct":
-			return channel.name.trim() === "" ? author : `${author} · ${channel.name}`
-		case "thread":
-			return parent !== undefined && isConversation(parent.type)
+export const pushTitle = (author: string, channel: ChannelInfo, parent: ChannelInfo | undefined): string =>
+	Match.value(channel.type).pipe(
+		Match.when("single", () => author),
+		Match.when("direct", () => (channel.name.trim() === "" ? author : `${author} · ${channel.name}`)),
+		Match.when("thread", () =>
+			parent !== undefined && isConversation(parent.type)
 				? `${author} · thread in #${parent.name}`
-				: `${author} · thread`
-		case "public":
-		case "private":
-			return `${author} · #${channel.name}`
-	}
-}
+				: `${author} · thread`,
+		),
+		Match.whenOr("public", "private", () => `${author} · #${channel.name}`),
+		Match.exhaustive,
+	)
 
 /**
  * Message markup as plain text: mentions named (a group by its handle), markdown markers and line
@@ -94,24 +91,16 @@ const truncate = (text: string, max: number) => {
  * The conversation a push's message is in, as the phone names a group: `#general`, `thread in
  * #general`, a named group DM. A 1:1 DM (or an unnamed group) has none: it is from the sender.
  */
-export const pushConversation = (
-	channel: ChannelInfo,
-	parent: ChannelInfo | undefined,
-): string | undefined => {
-	switch (channel.type) {
-		case "single":
-			return undefined
-		case "direct":
-			return channel.name.trim() === "" ? undefined : channel.name
-		case "thread":
-			return parent !== undefined && isConversation(parent.type)
-				? `thread in #${parent.name}`
-				: "thread"
-		case "public":
-		case "private":
-			return `#${channel.name}`
-	}
-}
+export const pushConversation = (channel: ChannelInfo, parent: ChannelInfo | undefined): string | undefined =>
+	Match.value(channel.type).pipe(
+		Match.when("single", () => undefined),
+		Match.when("direct", () => (channel.name.trim() === "" ? undefined : channel.name)),
+		Match.when("thread", () =>
+			parent !== undefined && isConversation(parent.type) ? `thread in #${parent.name}` : "thread",
+		),
+		Match.whenOr("public", "private", () => `#${channel.name}`),
+		Match.exhaustive,
+	)
 
 export const pushBody = (
 	content: string,

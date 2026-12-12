@@ -17,6 +17,7 @@ import type {
 import type { CustomerContactId, CustomerIssueId } from "@hazel/schema"
 import { paymentMethodTrialProviders } from "@hazel/customer-integrations"
 import { addDays, dayRange } from "@hazel/customer-integrations/kit/time"
+import { Option } from "effect"
 
 export interface ContactFacts {
 	readonly id: CustomerContactId
@@ -179,15 +180,17 @@ export const seriesOf = (
 	}
 }
 
+const currencyFormat = Option.liftThrowable(
+	(currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }),
+)
+
 /** Minor units in the currency's own scale (JPY has none, KWD three). */
-export const formatMoney = (minor: number, currency: string) => {
-	try {
-		const format = new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() })
-		return format.format(minor / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2))
-	} catch {
-		return `${(minor / 100).toFixed(2)} ${currency.toUpperCase()}`
-	}
-}
+export const formatMoney = (minor: number, currency: string) =>
+	Option.match(currencyFormat(currency.toUpperCase()), {
+		onNone: () => `${(minor / 100).toFixed(2)} ${currency.toUpperCase()}`,
+		onSome: (format) =>
+			format.format(minor / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2)),
+	})
 
 /** Billed now: active, or owing (past due, unpaid). */
 export const billed = (sub: schema.CustomerSubscription) =>
