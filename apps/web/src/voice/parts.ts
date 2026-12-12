@@ -6,7 +6,7 @@ import type { IconName, TabTint, TextTone } from "@hazel/ui/vocabulary/options"
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 import { detectPlatform } from "@hazel/shared-screens/lib/keybindings/key-combo"
 import { Match } from "effect"
-import { isLiveKitCloud, type VoiceQuality, type VoiceStats } from "./protocol"
+import { isLiveKitCloud, type VoiceQuality, type VoiceStats } from "@hazel/shared-screens/voice/protocol"
 import {
 	bitrateLabel,
 	codecLabel,
@@ -38,7 +38,7 @@ export const statusLabel = (call: Pick<Call, "phase" | "isAudioBlocked">): strin
 
 /**
  * How to get a call's held-back sound, where the status has a second line: any press or key starts
- * it (`engine.ts`), so it asks for no particular button. Null while the call plays.
+ * it (`livekit/room.ts`), so it asks for no particular button. Null while the call plays.
  */
 export const soundHint = (call: Pick<Call, "phase" | "isAudioBlocked">): string | null =>
 	call.phase === "Connected" && call.isAudioBlocked ? "Click anywhere to hear the call" : null

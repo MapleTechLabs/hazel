@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import type { VoicePeer } from "./protocol"
+import type { VoicePeer } from "@hazel/shared-screens/voice/protocol"
 import {
 	arrange,
 	chooseLayout,

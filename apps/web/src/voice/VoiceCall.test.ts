@@ -4,10 +4,11 @@ import { ShowToast } from "@hazel/shared-screens/app/requests"
 import { ChannelId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
 import { Command, given, message, model as inspect, story } from "../test/story"
-import type { VoiceControl, VoiceEvent, VoicePeer, VoiceStats } from "./protocol"
+import type { VoiceControl, VoiceEvent, VoicePeer, VoiceStats } from "@hazel/shared-screens/voice/protocol"
 import type { VoiceSettings } from "./settings"
 import {
 	failureToast,
+	joinFailureOf,
 	FetchVoiceCredentials,
 	glanceOf,
 	initialModel,
@@ -984,16 +985,22 @@ describe("sounds and leaving", () => {
 })
 
 describe("a join that failed, in words", () => {
-	test("a refused mic says how to allow it, whatever the browser called it", () => {
-		for (const detail of ["Permission denied", "NotAllowedError: Permission dismissed"])
-			expect(failureToast("Media", detail)).toEqual({
-				title: "Microphone access is blocked",
-				description: "Allow the microphone for this site in your browser, then join again.",
-			})
+	test("each reason a join failed on this device has its own toast", () => {
+		expect(joinFailureOf("micBlocked")).toBe("MicBlocked")
+		expect(joinFailureOf("micMissing")).toBe("MicMissing")
+		expect(joinFailureOf("timedOut")).toBe("Media")
+		expect(joinFailureOf("failed")).toBe("Media")
+	})
+
+	test("a refused mic says how to allow it", () => {
+		expect(failureToast("MicBlocked", "")).toEqual({
+			title: "Microphone access is blocked",
+			description: "Allow the microphone for this site in your browser, then join again.",
+		})
 	})
 
 	test("a missing mic says to connect one", () => {
-		expect(failureToast("Media", "Requested device not found").title).toBe("No microphone found")
+		expect(failureToast("MicMissing", "").title).toBe("No microphone found")
 	})
 
 	test("anything else is shown as it came", () => {

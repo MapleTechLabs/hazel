@@ -18,7 +18,7 @@ import { Effect, Fiber, Layer, Queue, Schema, Stream } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { publish } from "../root/bus"
 import { VoiceAnnouncer } from "./announce"
-import { VoiceEngine } from "./engine"
+import { CallMedia } from "@hazel/shared-screens/voice/media"
 import { keepVideo, streamSource } from "./media"
 import { voicePresenceWeb } from "./presence"
 import type {
@@ -30,7 +30,7 @@ import type {
 	VoiceEvent,
 	VoicePeer,
 	VoiceStats,
-} from "./protocol"
+} from "@hazel/shared-screens/voice/protocol"
 import type { VoiceSettings } from "./settings"
 import {
 	FetchVoiceCredentials,
@@ -135,7 +135,8 @@ interface Script {
 
 const fixtureLayer = (script: Script) =>
 	Layer.mergeAll(
-		Layer.succeed(VoiceEngine, {
+		Layer.succeed(CallMedia, {
+			control: () => Effect.void,
 			session: () =>
 				Stream.callback<VoiceEvent>((queue) =>
 					Effect.sync(() => {

@@ -4,7 +4,12 @@
  * last reading's counters, and the labels are text.
  */
 import { Match, Option, Schema } from "effect"
-import { CandidateKind, type VoiceCodec, type VoiceRoute, type VoiceStats } from "./protocol"
+import {
+	CandidateKind,
+	type VoiceCodec,
+	type VoiceRoute,
+	type VoiceStats,
+} from "@hazel/shared-screens/voice/protocol"
 
 /** One entry of an `RTCStatsReport`: a bag of fields keyed by `type`. */
 export type StatsEntry = Readonly<Record<string, unknown>>

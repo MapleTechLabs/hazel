@@ -5,15 +5,12 @@
  */
 import type { AppRequest } from "@hazel/shared-screens/app/requests"
 import { Effect, Queue, type Scope, Stream } from "effect"
-import type { VoiceControl } from "../voice/protocol"
 
 export type BusEvent =
 	/** What a page asks the app for; the shell acts on it. */
 	| { readonly _tag: "AppRequest"; readonly request: AppRequest }
 	/** Activity's sidebar: every unread notification read. */
 	| { readonly _tag: "MarkAllRead" }
-	/** What the call asks of its running session: the mic, deafen, volumes, devices (`voice/engine.ts`). */
-	| { readonly _tag: "VoiceControl"; readonly control: VoiceControl }
 
 const listeners = new Set<(event: BusEvent) => void>()
 

@@ -1,5 +1,24 @@
+import { CallCaptureError } from "@hazel/shared-screens/voice/media"
+import { Effect, Exit } from "effect"
 import { describe, expect, test } from "vitest"
-import { type CameraPort, makeCamera } from "./camera"
+import { type CameraPort, makeCamera as makeCameraEffect } from "./camera"
+
+/** The camera, its calls run to their end: a failure rejects with the `CallCaptureError`. */
+const makeCamera = (port: CameraPort, initial: string | null) => {
+	const camera = Effect.runSync(makeCameraEffect(port, initial))
+	return {
+		setEnabled: (enabled: boolean) => Effect.runPromise(camera.setEnabled(enabled)),
+		setDevice: (device: string | null) => Effect.runPromise(camera.setDevice(device)),
+	}
+}
+
+/** A capture the browser refused, as LiveKit's side reports it. */
+const refusal = (name: string) =>
+	new CallCaptureError({
+		media: "camera",
+		reason:
+			name === "NotAllowedError" ? "denied" : name === "OverconstrainedError" ? "missing" : "failed",
+	})
 
 /**
  * The camera's device, on a camera that behaves as LiveKit's does: the device asked for is taken
@@ -17,38 +36,43 @@ const fakeCamera = (plugged: ReadonlyArray<string>) => {
 	}
 	const open = (deviceId: string | null) => {
 		const target = deviceId ?? state.plugged[0]
-		if (target === undefined || !state.plugged.includes(target))
-			throw Object.assign(new Error("no such camera"), { name: "OverconstrainedError" })
-		return target
+		return target === undefined || !state.plugged.includes(target)
+			? Exit.fail(refusal("OverconstrainedError"))
+			: Exit.succeed(target)
 	}
 	const port: CameraPort = {
 		track: () =>
 			state.published === null
 				? undefined
 				: {
-						setDevice: async (deviceId) => {
-							state.published = deviceId
-							// A muted track waits for its unmute. One that is on restarts: it stops
-							// what it captures first, so a device that will not open leaves nothing.
-							if (!state.isOn) return true
-							state.capturing = null
-							state.capturing = open(deviceId)
-							return true
-						},
+						setDevice: (deviceId) =>
+							Effect.sync(() => {
+								state.published = deviceId
+								// A muted track waits for its unmute. One that is on restarts: it stops
+								// what it captures first, so a device that will not open leaves nothing.
+								if (!state.isOn) return true
+								state.capturing = null
+								const opened = open(deviceId)
+								if (Exit.isFailure(opened)) return false
+								state.capturing = opened.value
+								return true
+							}),
 					},
-		setEnabled: async (enabled, deviceId) => {
-			if (!enabled) {
-				state.isOn = false
-				state.capturing = null
-				return
-			}
-			// An existing publication is unmuted where it was: the device passed now is ignored.
-			const target = open(state.published ?? deviceId)
-			state.published = target
-			state.isOn = true
-			state.capturing = target
-		},
-		firstCamera: async () => state.plugged[0] ?? null,
+		setEnabled: (enabled, deviceId) =>
+			Effect.suspend(() => {
+				if (!enabled) {
+					state.isOn = false
+					state.capturing = null
+					return Effect.void
+				}
+				// An existing publication is unmuted where it was: the device passed now is ignored.
+				return Effect.map(open(state.published ?? deviceId), (target) => {
+					state.published = target
+					state.isOn = true
+					state.capturing = target
+				})
+			}),
+		firstCamera: Effect.sync(() => state.plugged[0] ?? null),
 	}
 	return { state, port }
 }
@@ -125,8 +149,8 @@ describe("the camera's device", () => {
 				return track === undefined
 					? undefined
 					: {
-							setDevice: async (deviceId) =>
-								deviceId === "b" ? false : track.setDevice(deviceId),
+							setDevice: (deviceId) =>
+								deviceId === "b" ? Effect.succeed(false) : track.setDevice(deviceId),
 						}
 			},
 		}
@@ -142,7 +166,7 @@ describe("the camera's device", () => {
 		await camera.setEnabled(true)
 		// Its one camera is taken away mid-call, and a pick lands on nothing.
 		state.plugged = []
-		await expect(camera.setDevice("gone")).rejects.toMatchObject({ name: "NotReadableError" })
+		await expect(camera.setDevice("gone")).rejects.toMatchObject({ reason: "failed" })
 		// Not left on with no picture: the others see the camera off.
 		expect(state.isOn).toBe(false)
 		expect(state.capturing).toBeNull()
@@ -163,17 +187,15 @@ describe("the camera's device", () => {
 	test("no camera at all, or a refusal, is the caller's to say", async () => {
 		const none = fakeCamera([])
 		await expect(makeCamera(none.port, null).setEnabled(true)).rejects.toMatchObject({
-			name: "OverconstrainedError",
+			reason: "missing",
 		})
 		const refused: CameraPort = {
 			track: () => undefined,
-			setEnabled: async () => {
-				throw Object.assign(new Error("denied"), { name: "NotAllowedError" })
-			},
-			firstCamera: async () => "a",
+			setEnabled: () => Effect.fail(refusal("NotAllowedError")),
+			firstCamera: Effect.succeed("a"),
 		}
 		await expect(makeCamera(refused, "a").setEnabled(true)).rejects.toMatchObject({
-			name: "NotAllowedError",
+			reason: "denied",
 		})
 	})
 })

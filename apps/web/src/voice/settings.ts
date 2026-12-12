@@ -10,7 +10,7 @@
  */
 import { detectPlatform } from "@hazel/shared-screens/lib/keybindings/key-combo"
 import { Option, Schema } from "effect"
-import { InputMode, NoiseMode } from "./protocol"
+import { InputMode, NoiseMode } from "@hazel/shared-screens/voice/protocol"
 import { canBindTalkKey, defaultTalkKey } from "./talk-key"
 
 export const VoiceSettings = Schema.Struct({

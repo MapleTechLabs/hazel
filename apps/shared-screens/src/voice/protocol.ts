@@ -1,10 +1,10 @@
 /**
- * What a voice call says and takes (`engine.ts`): the people in it and the pictures they send, what the session reports
- * (`VoiceEvent`), what the app asks of the running session over the bus (`VoiceControl`), and how the
- * mic is cleaned and gated (`NoiseMode`, `VoiceInput`).
+ * What a voice call says and takes, on every host (`media.ts`'s `CallMedia`): the people in it and the
+ * pictures they send, what the session reports (`VoiceEvent`), what the app asks of the running
+ * session (`VoiceControl`), and how the mic is cleaned and gated (`NoiseMode`, `VoiceInput`).
  * Schemas only, so the call component and its tests need no SDK.
  */
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 
 export const VoicePeer = Schema.Struct({
 	/** The user id (the LiveKit participant's identity). */
@@ -95,13 +95,11 @@ export const isFilter = (mode: NoiseMode): mode is "hazel" | "krisp" | "krispVoi
  * Whether `url` (a call's server, `wss://…`) is a LiveKit Cloud project's. Krisp runs only against
  * one: it signs in to the project and is billed there, so a self-hosted LiveKit refuses it.
  */
-export const isLiveKitCloud = (url: string): boolean => {
-	try {
-		return new URL(url).hostname.toLowerCase().endsWith(".livekit.cloud")
-	} catch {
-		return false
-	}
-}
+export const isLiveKitCloud = (url: string): boolean =>
+	// The URL parser's host: lower-cased, and with escapes (`%2E`) decoded, as the browser dials it.
+	Option.exists(urlOf(url), ({ hostname }) => hostname.endsWith(".livekit.cloud"))
+
+const urlOf = Option.liftThrowable((url: string) => new URL(url))
 
 /**
  * What is asked to clean the mic where Krisp can run or not (`canKrisp`: the server is LiveKit
@@ -157,36 +155,6 @@ export type VoiceMedia = typeof VoiceMedia.Type
 export const MediaFailure = Schema.Literals(["denied", "missing", "failed"])
 export type MediaFailure = typeof MediaFailure.Type
 
-/**
- * Why a camera or a screen capture did not start, from the error's name (`getUserMedia` and
- * `getDisplayMedia` reject with a `DOMException`).
- */
-export const mediaFailureOf = (errorName: string): MediaFailure =>
-	errorName === "NotAllowedError" || errorName === "SecurityError"
-		? "denied"
-		: errorName === "NotFoundError" || errorName === "OverconstrainedError"
-			? "missing"
-			: "failed"
-
-/**
- * Why a screen capture did not start, or null when the user just closed the browser's picker,
- * which is an answer and no failure. A browser rejects both that and a block the same way
- * (`NotAllowedError`), so only what it says besides tells them apart: Chromium's message names
- * the system when the operating system refused the capture (macOS's Screen Recording permission).
- *
- * Nothing else is taken as a block. How fast the refusal came back is no evidence: a person can
- * close a picker at once, and a toast saying "blocked" for a cancel is worse than no toast for a
- * block. So a block a browser reports in a cancel's own words (Firefox and Safari do) is silent.
- */
-export const screenFailureOf = (error: {
-	readonly name: string
-	readonly message: string
-}): MediaFailure | null => {
-	const reason = mediaFailureOf(error.name)
-	if (reason !== "denied") return reason
-	return /\bsystem\b/i.test(error.message) ? "denied" : null
-}
-
 export const VoiceEvent = Schema.TaggedUnion({
 	/** Joined, or back after a reconnect: the people in the call. */
 	Connected: { peers: Schema.Array(VoicePeer) },
@@ -231,7 +199,7 @@ export type VoiceEvent = typeof VoiceEvent.Type
 
 /**
  * A peer's local volume: 0 is silent, 1 as sent. No louder: remote audio plays through media
- * elements (so echo cancellation hears it, `engine.ts`), and an element's volume stops at 1.
+ * elements on the web (so echo cancellation hears it), and an element's volume stops at 1.
  */
 export const PeerVolume = Schema.Finite
 export const MAX_PEER_VOLUME = 1
@@ -275,19 +243,21 @@ export const VoiceControl = Schema.TaggedUnion({
 export type VoiceControl = typeof VoiceControl.Type
 
 /** How a session starts: a muted join never opens the mic, a deafened one never plays a sound. */
-export interface VoiceStart {
-	readonly muted: boolean
-	readonly deafened: boolean
-	readonly inputId: string | null
-	readonly outputId: string | null
+export const VoiceStart = Schema.Struct({
+	muted: Schema.Boolean,
+	deafened: Schema.Boolean,
+	/** The devices to use; null is the system's. */
+	inputId: Schema.NullOr(Schema.String),
+	outputId: Schema.NullOr(Schema.String),
 	/** The camera a camera turned on opens; the camera itself starts off. */
-	readonly cameraId: string | null
+	cameraId: Schema.NullOr(Schema.String),
 	/** How loud each peer plays from their first sound, by peer id (0: silenced here); 1 without one. */
-	readonly peerVolumes: Readonly<Record<string, number>>
-	readonly noise: NoiseMode
+	peerVolumes: Schema.Record(Schema.String, PeerVolume),
+	noise: NoiseMode,
 	/** A push-to-talk mic starts closed: no key is down yet. */
-	readonly input: VoiceInput
-}
+	input: VoiceInput,
+})
+export type VoiceStart = typeof VoiceStart.Type
 
 /** What this browser can do for the mic, which the settings offer or explain. */
 export const VoiceCapabilities = Schema.Struct({

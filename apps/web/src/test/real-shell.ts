@@ -29,9 +29,9 @@ import { DEFAULT_SOUND_SETTINGS } from "../notification-sound"
 import { HazelRpcLive } from "../rpc"
 import { defaultThemePreference } from "../theme"
 import { VoiceAnnouncer } from "../voice/announce"
-import { VoiceEngine } from "../voice/engine"
+import { CallMedia } from "@hazel/shared-screens/voice/media"
 import { keepVideo, streamSource } from "../voice/media"
-import type { VoiceControl, VoiceEvent, VoicePeer } from "../voice/protocol"
+import type { VoiceControl, VoiceEvent, VoicePeer } from "@hazel/shared-screens/voice/protocol"
 import {
 	FetchVoiceCredentials,
 	PlayVoiceCue,
@@ -74,7 +74,8 @@ interface Script {
 export const script: Script = { controls: [], emit: () => undefined, sessions: 0 }
 
 const voiceLayer = Layer.mergeAll(
-	Layer.succeed(VoiceEngine, {
+	Layer.succeed(CallMedia, {
+		control: () => Effect.void,
 		session: () =>
 			Stream.callback<VoiceEvent>((queue) =>
 				Effect.sync(() => {

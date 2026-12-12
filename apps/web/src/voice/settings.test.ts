@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest"
-import { isLiveKitCloud, type NoiseFilterName, noisePlan, noiseWanted } from "./protocol"
+import {
+	isLiveKitCloud,
+	type NoiseFilterName,
+	noisePlan,
+	noiseWanted,
+} from "@hazel/shared-screens/voice/protocol"
 import { defaultVoiceSettings, settingsOf, type VoiceSettings } from "./settings"
 
 const defaults: VoiceSettings = {
@@ -90,6 +95,8 @@ describe("a LiveKit Cloud server", () => {
 		expect(isLiveKitCloud("https://hazel-abc123.livekit.cloud/")).toBe(true)
 		expect(isLiveKitCloud("wss://Hazel-ABC123.LiveKit.Cloud")).toBe(true)
 		expect(isLiveKitCloud("wss://eu.hazel-abc123.livekit.cloud:443/rtc")).toBe(true)
+		// Escaped, as a configured URL may be: the same host.
+		expect(isLiveKitCloud("wss://hazel-abc123%2Elivekit.cloud")).toBe(true)
 	})
 
 	it("is not a self-hosted LiveKit, wherever it lives", () => {
