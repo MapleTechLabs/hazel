@@ -132,6 +132,7 @@ export const ChannelPageMessage = UiSchema.TaggedEnum({
 	UpdatedReadPosition: { readUpToMs: Schema.NullOr(Schema.Finite) },
 	ChangedReady: { ready: Schema.Boolean },
 	ChangedFocus: { focused: Schema.Boolean },
+	ChangedInFront: { inFront: Schema.Boolean },
 	ReceivedEvent: { event: PageEvent },
 	PressedHotkey: { action: ChannelHotkey },
 	Typed: { input: GlobalInput },
@@ -642,6 +643,13 @@ export const ChannelPageNoDeps = Def.make({
 			})
 			return $.set(step.model).run(...step.commands)
 		},
+		ChangedInFront: ($, { inFront }) => {
+			const step = stepNotifications($.model, $.props.channelId, {
+				_tag: "ChangedInFront",
+				isInFront: inFront,
+			})
+			return $.set(step.model).run(...step.commands)
+		},
 		MarkedRead: ($) => {
 			const step = stepNotifications($.model, $.props.channelId, { _tag: "MarkedRead" })
 			return $.set(step.model).run(...step.commands)
@@ -906,6 +914,10 @@ export const ChannelPageNoDeps = Def.make({
 					Stream.changes,
 					Stream.map((focused) => M.ChangedFocus({ focused })),
 				),
+			),
+			// In front: a covered page owes its first clear (and a retry) until it is shown again.
+			Subscription.make("in-front", [tabHref(props, props.tab)], ([href]) =>
+				isInFront(href).pipe(Stream.map((inFront) => M.ChangedInFront({ inFront }))),
 			),
 			Subscription.make(
 				"hotkeys",
