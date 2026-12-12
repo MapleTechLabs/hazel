@@ -17,10 +17,12 @@ import { type VoiceCallGlance, VoicePresence } from "@hazel/shared-screens/app/v
 import { CallHost, type CallRequest, type KeptText } from "@hazel/shared-screens/voice/host"
 import { CallJoinError, CallMedia } from "@hazel/shared-screens/voice/media"
 import {
+	MediaFailure,
 	noiseWanted,
 	type VoiceControl,
 	type VoiceDevices,
 	type VoiceEvent,
+	VoiceMedia,
 	VoicePeer,
 	VoiceQuality,
 	type VoiceStart,
@@ -69,6 +71,10 @@ const NativeSnapshot = Schema.fromJsonString(
 		output: Schema.optionalKey(Schema.NullOr(Schema.String)),
 		micDenied: Schema.Boolean,
 		quality: Schema.optionalKey(Schema.NullOr(VoiceQuality)),
+		/** A camera that would not start (`VoiceSession.failure`), on the snapshot after it. */
+		failure: Schema.optionalKey(
+			Schema.NullOr(Schema.Struct({ media: VoiceMedia, reason: MediaFailure })),
+		),
 		/** The system's call screen pressed mute: decided by the call, as its own button. */
 		ask: Schema.optionalKey(Schema.NullOr(Schema.Literals(["mute", "unmute"]))),
 	}),
@@ -85,11 +91,17 @@ export const peersOf = (snapshot: NativeSnapshot): ReadonlyArray<VoicePeer> =>
 		screenTrack: peer.screenTrack ?? null,
 	}))
 
-/** The outputs of a snapshot as the call's settings list them. */
+/** A phone's two cameras, by the position the shell opens (`ShellVoice.setCameraPosition`). */
+const PHONE_CAMERAS = [
+	{ id: "front", label: "Front camera" },
+	{ id: "back", label: "Back camera" },
+]
+
+/** The outputs of a snapshot, and the phone's cameras, as the call's settings list them. */
 export const devicesOf = (snapshot: NativeSnapshot | null): VoiceDevices => ({
 	inputs: [],
 	outputs: (snapshot?.outputs ?? []).map(({ id, label }) => ({ id, label })),
-	cameras: [],
+	cameras: PHONE_CAMERAS,
 	canPickOutput: true,
 	// The system asks once, as the call joins; a refusal is the session's word (`micDenied`).
 	micAccess: snapshot?.micDenied === true ? "denied" : "unknown",
@@ -106,20 +118,32 @@ export const eventsOf = (
 	snapshot: NativeSnapshot,
 ): Result.Result<ReadonlyArray<VoiceEvent>, CallJoinError> => {
 	const peers = peersOf(snapshot)
-	const quality: ReadonlyArray<VoiceEvent> =
-		snapshot.quality == null ? [] : [{ _tag: "ChangedQuality", quality: snapshot.quality }]
+	const extras: ReadonlyArray<VoiceEvent> = [
+		...(snapshot.quality == null ? [] : [{ _tag: "ChangedQuality" as const, quality: snapshot.quality }]),
+		...(snapshot.failure == null
+			? []
+			: [
+					{
+						_tag: "MediaFailed" as const,
+						media: snapshot.failure.media,
+						reason: snapshot.failure.reason,
+					},
+				]),
+	]
 	return Match.value(snapshot.phase).pipe(
 		Match.when("connecting", () => Result.succeed([])),
 		Match.when("connected", () =>
 			Result.succeed<ReadonlyArray<VoiceEvent>>([
 				was === "connected" ? { _tag: "ChangedPeers", peers } : { _tag: "Connected", peers },
-				...quality,
+				...extras,
 			]),
 		),
+		// A camera asked for while reconnecting may fail then: the snapshot that says so is the only one.
 		Match.when("reconnecting", () =>
-			Result.succeed<ReadonlyArray<VoiceEvent>>(
-				was === "reconnecting" ? [{ _tag: "ChangedPeers", peers }] : [{ _tag: "Reconnecting" }],
-			),
+			Result.succeed<ReadonlyArray<VoiceEvent>>([
+				was === "reconnecting" ? { _tag: "ChangedPeers", peers } : { _tag: "Reconnecting" },
+				...extras,
+			]),
 		),
 		Match.when("disconnected", () =>
 			Match.value(snapshot.reason ?? "lost").pipe(
@@ -318,19 +342,12 @@ export const phoneCallLayer = (deps: PhoneCallDeps) =>
 									// No key to hold, no meter's gate, no stats and one mic: nothing to steer.
 									SetSampling: () => undefined,
 									SetInputDevice: () => undefined,
-									SetCameraDevice: () => undefined,
+									// Null is the system's: the front camera, as FaceTime opens.
+									SetCameraDevice: ({ deviceId }) =>
+										voice.setCameraPosition(deviceId ?? "front"),
+									SetCamera: ({ enabled }) => voice.setCamera(enabled),
 									SetInput: () => undefined,
 									SetTalking: () => undefined,
-									// The phone publishes no camera yet: turning it on is refused, as a missing one.
-									SetCamera: ({ enabled }) => {
-										if (enabled) {
-											Queue.offerUnsafe(queue, {
-												_tag: "MediaFailed",
-												media: "camera",
-												reason: "missing",
-											})
-										}
-									},
 									SetScreenShare: () => undefined,
 								}),
 							)

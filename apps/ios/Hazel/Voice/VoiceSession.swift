@@ -7,6 +7,10 @@ import os
 /// credentials, publishes the mic, plays everyone else, and reports the call as a `Snapshot` on every
 /// change (who is in it, who speaks, the phase, the outputs). The script (`script/voice.ts`) owns the
 /// call's life (heartbeats, leaving); this only carries the media. The audio session is `CallAudio`'s.
+///
+/// A camera, the user's own or a peer's, and a peer's shared screen are pictures the peers carry by
+/// id (`Peer.cameraTrack`, `screenTrack`, the track's sid); the tracks themselves are kept in
+/// `VideoTracks` for the `CallVideo` extension to draw, as the web keeps them in `media.ts`.
 @MainActor
 final class VoiceSession {
     /// What the script is told, as JSON (`script/voice.ts` `NativeSnapshot`).
@@ -27,6 +31,14 @@ final class VoiceSession {
         /// What the system's call screen asked (`mute`, `unmute`): the script decides, as for its
         /// own buttons, and sets the mic back here. Only on the snapshot that carries the ask.
         var ask: String?
+        /// A camera that would not start, on the snapshot after it only.
+        var failure: Failure?
+    }
+
+    /// A camera that would not start: `denied` (by the user), `missing` (none here), `failed`.
+    struct Failure: Encodable {
+        let media: String
+        let reason: String
     }
 
     struct Peer: Encodable {
@@ -37,6 +49,10 @@ final class VoiceSession {
         let isMuted: Bool
         let isDeafened: Bool
         let isSpeaking: Bool
+        /// The picture's id in `VideoTracks`, while the camera is on.
+        let cameraTrack: String?
+        /// The shared screen's, while sharing.
+        let screenTrack: String?
     }
 
     /// Tells the others what LiveKit does not carry: that this client is deafened (`room.ts`).
@@ -54,6 +70,18 @@ final class VoiceSession {
     private var volumes: [String: Double] = [:]
     private var delegate: Delegate?
     private var pending = false
+    /// The camera is wanted on, and which one.
+    private var isCameraOn = false
+    private var cameraPosition: AVCaptureDevice.Position = .front
+    /// A camera that would not start, told on the next snapshot.
+    private var failure: Failure?
+    /// The last camera change: each waits for the one before, so "off" never lands inside a
+    /// restart (LiveKit's restart stops then starts the capturer, and an "off" between the two
+    /// would leave it capturing).
+    private var cameraWork: Task<Void, Never>?
+    /// The last turn threw: the capturer's options already name the side it failed to reach, so the
+    /// same side picked again must try again rather than read as done.
+    private var turnFailed = false
 
     /// The mic is off (muted or deafened): what the system's call screen shows.
     var isMicOff: Bool { isMuted || isDeafened }
@@ -92,6 +120,8 @@ final class VoiceSession {
                 phase = "connected"
                 changed()
                 try await applyMic()
+                // A camera turned on while joining starts now; one that will not is told.
+                if isCameraOn { queueCamera { await self.reconcileCamera() } }
                 await tell()
             } catch {
                 CallAudio.log.error("[voice] connect failed: \(error.localizedDescription, privacy: .public)")
@@ -124,6 +154,79 @@ final class VoiceSession {
         CallAudio.select(output: id)
     }
 
+    /// Turns the camera on or off. A camera the system will not give (denied, none on the device,
+    /// one that fails to start) stays off and is told on the next snapshot.
+    func setCamera(_ enabled: Bool) {
+        isCameraOn = enabled
+        queueCamera { await self.reconcileCamera() }
+    }
+
+    /// Runs `work` after every camera change asked for before it.
+    private func queueCamera(_ work: @escaping @MainActor () async -> Void) {
+        let previous = cameraWork
+        cameraWork = Task { @MainActor in
+            await previous?.value
+            await work()
+        }
+    }
+
+    /// The camera as wanted when this change's turn comes, not when it was asked: a tap on then off
+    /// leaves it off whichever ran first.
+    private func reconcileCamera() async {
+        guard isCameraOn else {
+            try? await applyCamera()
+            return changed()
+        }
+        await startCamera()
+    }
+
+    /// Starts the camera, or says why not: the system's refusal first (`denied`, `missing`), else
+    /// what LiveKit failed with. Both a tap and a camera turned on while joining come here.
+    private func startCamera() async {
+        if let reason = await Self.cameraRefusal() {
+            return refuseCamera(reason)
+        }
+        do {
+            try await applyCamera()
+            changed()
+        } catch {
+            CallAudio.log.error("[voice] camera failed: \(error.localizedDescription, privacy: .public)")
+            // It may have published before failing (the side picked meanwhile would not turn): off,
+            // so the button reads off and the next press is a retry, not an "off".
+            isCameraOn = false
+            if room.localParticipant.firstCameraPublication != nil {
+                _ = try? await room.localParticipant.setCamera(enabled: false)
+            }
+            refuseCamera((error as? LiveKitError)?.type == .deviceNotFound ? "missing" : "failed")
+        }
+    }
+
+    /// Picks the front or back camera (`front`, `back`); a camera on now turns over.
+    func setCameraPosition(_ position: String) {
+        cameraPosition = position == "back" ? .back : .front
+        queueCamera { await self.turnCamera() }
+    }
+
+    /// Turns a running camera to the side picked. One that is off, or wanted on but still muted
+    /// (an "on" queued behind this turn), takes the side when it starts (`applyCamera` publishes it
+    /// anew): turning a stopped capturer over would start it, and the unmute after would start it
+    /// again, so "off" would leave it capturing.
+    private func turnCamera() async {
+        guard isCameraOn,
+              let track = room.localParticipant.firstCameraPublication?.track as? LocalVideoTrack,
+              track.trackState == .started, !track.isMuted,
+              let capturer = track.capturer as? CameraCapturer,
+              turnFailed || capturer.options.position != cameraPosition else { return }
+        do {
+            _ = try await capturer.set(cameraPosition: cameraPosition)
+            turnFailed = false
+        } catch {
+            turnFailed = true
+            CallAudio.log.error("[voice] camera not turned: \(error.localizedDescription, privacy: .public)")
+        }
+        changed()
+    }
+
     /// How loud `identity` plays here; nobody else hears a difference.
     func setVolume(_ volume: Double, of identity: String) {
         volumes[identity] = max(0, min(1, volume))
@@ -149,6 +252,48 @@ final class VoiceSession {
     private func applyMic() async throws {
         guard phase == "connected" || phase == "reconnecting" else { return }
         _ = try await room.localParticipant.setMicrophone(enabled: !isMuted && !isDeafened && !micDenied)
+    }
+
+    /// The camera as wanted, once the room is joined; the camera asked for before then starts with it.
+    private func applyCamera() async throws {
+        guard phase == "connected" || phase == "reconnecting" else { return }
+        let local = room.localParticipant
+        // A camera turned off keeps its publication, and turning it on only unmutes it (the options
+        // below are for a first one). One facing away from the side picked while it was off is
+        // published anew instead: unmuting it would send the old side's frames first, and turning its
+        // stopped capturer over would start it twice, so "off" would leave it capturing.
+        if isCameraOn,
+           let kept = local.firstCameraPublication as? LocalTrackPublication,
+           let capturer = (kept.track as? LocalVideoTrack)?.capturer as? CameraCapturer,
+           capturer.options.position != cameraPosition {
+            try await local.unpublish(publication: kept)
+        }
+        try await local.setCamera(enabled: isCameraOn, captureOptions: CameraCaptureOptions(position: cameraPosition))
+        // Started (or restarted on unmute) from its options, so on the side they name.
+        if isCameraOn { turnFailed = false }
+        // A side picked while the first one published (queued behind it, `turnCamera`, but checked
+        // here too): turned over now that it runs, a balanced restart.
+        if isCameraOn,
+           let capturer = (local.firstCameraPublication?.track as? LocalVideoTrack)?.capturer as? CameraCapturer,
+           capturer.options.position != cameraPosition {
+            _ = try await capturer.set(cameraPosition: cameraPosition)
+        }
+    }
+
+    private func refuseCamera(_ reason: String) {
+        isCameraOn = false
+        failure = Failure(media: "camera", reason: reason)
+        changed()
+    }
+
+    /// Why the system will not give a camera now, asking the user the first time; nil when it will.
+    private static func cameraRefusal() async -> String? {
+        guard AVCaptureDevice.default(for: .video) != nil else { return "missing" }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: return nil
+        case .notDetermined: return await AVCaptureDevice.requestAccess(for: .video) ? nil : "denied"
+        default: return "denied"
+        }
     }
 
     /// Each peer at their volume here; deafened, nobody plays.
@@ -181,6 +326,7 @@ final class VoiceSession {
         CallAudio.onRouteChange = nil
         CallAudio.end()
         flush()
+        VideoTracks.shared.keep([:])
     }
 
     /// Reports on the next turn, once for a burst of events.
@@ -198,19 +344,41 @@ final class VoiceSession {
     }
 
     private func flush(ask: String? = nil) {
+        var pictures: [String: VideoTrack] = [:]
+        let peers = phase == "connecting" ? [] : peers(keeping: &pictures)
+        if phase != "disconnected" { VideoTracks.shared.keep(pictures) }
+        // A snapshot for the system's ask is read for the ask alone: a failure waits for the next one.
+        // A snapshot sent while joining is read for the call's start only (`voice.ts` `eventsOf`
+        // drops its events): a failure waits for the next one.
+        let tells = ask == nil && phase != "connecting"
+        let failure = tells ? self.failure : nil
+        if tells { self.failure = nil }
         report(Snapshot(
             phase: phase,
             reason: reason,
-            peers: phase == "connecting" ? [] : peers(),
+            peers: peers,
             outputs: CallAudio.isInCall ? CallAudio.outputs : [],
             output: CallAudio.isInCall ? CallAudio.currentOutput : nil,
             micDenied: micDenied,
             quality: Self.quality(room.localParticipant.connectionQuality),
-            ask: ask
+            ask: ask,
+            failure: failure
         ))
     }
 
-    private func peers() -> [Peer] {
+    /// The track of `participant`'s `source` while it shows, kept in `pictures` under its id.
+    private static func picture(
+        of participant: Participant, _ source: Track.Source, keeping pictures: inout [String: VideoTrack]
+    ) -> String? {
+        guard let publication = participant.trackPublications.values.first(where: { $0.source == source }),
+              !publication.isMuted,
+              let track = publication.track as? VideoTrack,
+              let sid = track.sid?.stringValue else { return nil }
+        pictures[sid] = track
+        return sid
+    }
+
+    private func peers(keeping pictures: inout [String: VideoTrack]) -> [Peer] {
         let local = room.localParticipant
         let me = Peer(
             id: local.identity?.stringValue ?? "",
@@ -219,19 +387,24 @@ final class VoiceSession {
             isSelf: true,
             isMuted: isMuted || isDeafened || micDenied,
             isDeafened: isDeafened,
-            isSpeaking: local.isSpeaking
+            isSpeaking: local.isSpeaking,
+            cameraTrack: Self.picture(of: local, .camera, keeping: &pictures),
+            screenTrack: Self.picture(of: local, .screenShareVideo, keeping: &pictures)
         )
-        let others = room.remoteParticipants.values.map { participant in
+        var others: [Peer] = []
+        for participant in room.remoteParticipants.values {
             let id = participant.identity?.stringValue ?? ""
-            return Peer(
+            others.append(Peer(
                 id: id,
                 name: participant.name.flatMap { $0.isEmpty ? nil : $0 } ?? id,
                 avatarUrl: Self.avatar(participant.metadata),
                 isSelf: false,
                 isMuted: !participant.isMicrophoneEnabled(),
                 isDeafened: deafenedPeers.contains(id),
-                isSpeaking: participant.isSpeaking
-            )
+                isSpeaking: participant.isSpeaking,
+                cameraTrack: Self.picture(of: participant, .camera, keeping: &pictures),
+                screenTrack: Self.picture(of: participant, .screenShareVideo, keeping: &pictures)
+            ))
         }
         // In the order they joined, as the web lists them.
         return [me] + others.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -339,6 +512,12 @@ private final class Delegate: NSObject, RoomDelegate, @unchecked Sendable {
         main { $0.changed() }
     }
     func room(_: Room, participant _: LocalParticipant, didPublishTrack _: LocalTrackPublication) {
+        main { $0.changed() }
+    }
+    func room(_: Room, participant _: LocalParticipant, didUnpublishTrack _: LocalTrackPublication) {
+        main { $0.changed() }
+    }
+    func room(_: Room, participant _: RemoteParticipant, didUnsubscribeTrack _: RemoteTrackPublication) {
         main { $0.changed() }
     }
     func room(_: Room, participant: RemoteParticipant, didSubscribeTrack publication: RemoteTrackPublication) {
