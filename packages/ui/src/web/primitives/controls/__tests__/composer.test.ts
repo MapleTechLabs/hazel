@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** Lane A2 (W12a): the composer's suggestions, context bar, `editLast` and `cancelContext`. */
 import { describe, expect, it } from "vitest"
-import { composer as recipe } from "../../../../style/recipes/composer.ts"
+import { composer as recipe } from "@mapletechlabs/tessera/style/recipes/composer"
 import type { Plain, Primitive } from "../../define.ts"
 import { primitive as composer } from "../composer.ts"
 import { editorOf } from "../composer/editor.ts"

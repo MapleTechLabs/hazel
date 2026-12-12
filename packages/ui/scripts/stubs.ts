@@ -1,3 +1,4 @@
+import { primitives } from "@mapletechlabs/tessera/web/defaults"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { type Group, type TagKey, tagKeys, tags } from "../src/vocabulary/spec.ts"
@@ -6,7 +7,7 @@ import { hazelUI, swiftStub, viewPath } from "./swift-vocabulary.ts"
 /**
  * `bun scripts/stubs.ts` (integrator, when a tag joins `spec.ts`): writes each missing per-tag file once,
  * a web stub renderer, a Swift stub view and a default conformance fixture, which their lanes then own.
- * Recipe stubs are written for tags listed in `recipeStubs` only (a recipe changes the generated CSS).
+ * Shared renderers and recipes are maintained in Tessera.
  */
 
 const root = resolve(import.meta.dirname, "..")
@@ -34,17 +35,6 @@ import { stubPrimitive } from "../define.ts"
 export const primitive = stubPrimitive("${key}")
 `
 
-const recipeStub = (key: TagKey) => `import { defineRecipe } from "../recipe.ts"
-
-/** \`hz:${key}\`: a phase 1.5 stub; lane ${tags[key].web} fills it with the primitive, lane D reviews it. */
-export const ${key} = defineRecipe<{}, never, never>({
-	primitive: "${key}",
-	parts: {},
-	base: { root: {} },
-	options: {},
-})
-`
-
 const fixtureStub = (key: TagKey) =>
 	`${JSON.stringify(
 		{
@@ -54,16 +44,6 @@ const fixtureStub = (key: TagKey) =>
 		null,
 		"\t",
 	)}\n`
-
-/** Tags added after the style contract whose recipe file starts as an empty stub. */
-const recipeStubs: ReadonlyArray<TagKey> = [
-	"progress",
-	"emptyState",
-	"emojiPicker",
-	"iconTile",
-	"channelIcon",
-	"peopleStrip",
-]
 
 const write = (path: string, content: string) => {
 	if (existsSync(path)) return
@@ -75,7 +55,8 @@ const write = (path: string, content: string) => {
 const internal = new Set<TagKey>(["slot", "action", "ext"])
 
 for (const key of tagKeys) {
-	write(resolve(root, "src/web/primitives", webPath(key)), webStub(key))
+	if (!primitives.some((primitive) => primitive.key === key))
+		write(resolve(root, "src/web/primitives", webPath(key)), webStub(key))
 	write(resolve(hazelUI, viewPath(key)), swiftStub(key))
 	// Internal tags are covered by their owners' fixtures (`ext` has its own).
 	const fixtures = resolve(root, "src/conformance/fixtures")
@@ -83,4 +64,3 @@ for (const key of tagKeys) {
 		if (!existsSync(resolve(fixtures, key)))
 			write(resolve(root, "src/conformance/fixtures", key, "default.json"), fixtureStub(key))
 }
-for (const key of recipeStubs) write(resolve(root, "src/style/recipes", `${key}.ts`), recipeStub(key))

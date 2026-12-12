@@ -7,7 +7,7 @@ import { BrandPanel } from "../../../extensions/BrandPanel.ts"
 import { registerWebExtension } from "../../extensions.ts"
 import { part } from "../define.ts"
 import { ensureSheet } from "../list/runtime.ts"
-import { CENTERED_ASIDE_FROM } from "./screen.ts"
+import { CENTERED_ASIDE_FROM } from "@mapletechlabs/tessera/web/primitives/structure/screen"
 
 /** `getOnboardingImage`: season by month, day from 6AM to 6PM, in local time. */
 export const pictureAt = (now: Date): string => {

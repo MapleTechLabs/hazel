@@ -2,7 +2,7 @@
 /** Lane A3 (W6): the command palette's keyboard, the hover card, the loading toast, and modal isolation. */
 import { afterEach, describe, expect, it } from "vitest"
 import type { Plain } from "../primitives/define.ts"
-import { shortcutLabel } from "../primitives/overlays/commandPalette.ts"
+import { shortcutLabel } from "@mapletechlabs/tessera/web/primitives/overlays/commandPalette"
 import { create, type Primitive } from "../primitives.ts"
 import { inertOthers, lockScroll } from "./isolate.ts"
 import { openPanels } from "./layers.ts"

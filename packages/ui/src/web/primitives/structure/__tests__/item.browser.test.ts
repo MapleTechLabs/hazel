@@ -9,14 +9,14 @@ import type { Primitive } from "../../define.ts"
 
 const inBrowser = typeof navigator !== "undefined" && /Chrome|HeadlessChrome/.test(navigator.userAgent)
 
-let Item: typeof import("../item.ts")
+let Item: typeof import("@mapletechlabs/tessera/web/primitives/structure/item")
 let hover: (element: Element) => Promise<void>
 
 beforeAll(async () => {
 	if (!inBrowser) return
 	await import("../../../../style/generated/tokens.css")
 	hover = (await import("vitest/browser")).userEvent.hover
-	Item = await import("../item.ts")
+	Item = await import("@mapletechlabs/tessera/web/primitives/structure/item")
 })
 
 afterEach(() => {
