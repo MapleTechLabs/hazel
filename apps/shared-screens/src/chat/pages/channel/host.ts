@@ -13,6 +13,7 @@ import { ComposerHost, ComposerNotice, ComposerRequests } from "../../composer/h
 import { HeldFile } from "../../composer/model"
 import { MessageListHost } from "../../hosted"
 import { MessageListControl } from "../../live"
+import { isInFront } from "../../../app/in-front"
 import { Navigator } from "../../../app/navigator"
 import { AppRequest, AppRequests } from "../../../app/requests"
 
@@ -96,11 +97,15 @@ export class ChannelPageHost extends Context.Service<
 		readonly saveThreadWidth: (width: number) => Effect.Effect<void>
 		/** Whether the media viewer plays videos; without, a video opens where a file does. */
 		readonly viewsVideo: boolean
+		/** Whether the page's panel (a thread, the details) covers its messages, pushed over them as on
+		 * a phone, rather than beside them: while one is open the page is not in front. */
+		readonly panelCoversPage: boolean
 	}
 >()("hazel/chat/ChannelPageHost") {
 	/**
-	 * A touch host's (the phone): no shortcuts or typing outside a field, always in front while it
-	 * runs, nothing dragged over it, and the panel's width is the default (it is pushed there). Its
+	 * A touch host's (the phone): no shortcuts or typing outside a field, its window always focused
+	 * while it runs, nothing dragged over it, and the panel pushed over the page (its width the
+	 * default). Its
 	 * viewer (`HzLightbox`) shows pictures only: a video plays in the system's player.
 	 */
 	static readonly touch = Layer.succeed(this, {
@@ -111,8 +116,23 @@ export class ChannelPageHost extends Context.Service<
 		readThreadWidth: Effect.succeed(null),
 		saveThreadWidth: () => Effect.void,
 		viewsVideo: false,
+		panelCoversPage: true,
 	})
 }
+
+/**
+ * Whether the page at `href` is in front: the screen the host shows (`isInFront`), and, where its
+ * panel covers it (a phone pushes a thread or the details over it), no panel open.
+ */
+export const pageInFront = (
+	href: string,
+	isPanelOpen: boolean,
+): Stream.Stream<boolean, never, ChannelPageHost> =>
+	Stream.unwrap(
+		Effect.map(Effect.service(ChannelPageHost), (host) =>
+			isPanelOpen && host.panelCoversPage ? Stream.make(false) : isInFront(href),
+		),
+	)
 
 /** What the page's lists and composers tell it. */
 export const PageEvent = Schema.Union([

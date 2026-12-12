@@ -1,12 +1,13 @@
 /** What the page's lists leave to it (`pageListHostLayer`): where a tapped attachment opens. */
 import { assert, describe, it } from "@effect/vitest"
 import { MessageId } from "@hazel/schema"
-import { Effect, Layer, Ref, Stream } from "effect"
+import { Effect, Layer, Option, Ref, Stream } from "effect"
 import { Navigator } from "../../../app/navigator"
 import { AppRequests } from "../../../app/requests"
 import { MessageListHost } from "../../hosted"
 import { MessageListControl } from "../../live"
-import { ChannelPageEvents, ChannelPageHost, type PageEvent, pageListHostLayer } from "./host"
+import { ScreenInFront } from "../../../app/in-front"
+import { ChannelPageEvents, ChannelPageHost, type PageEvent, pageInFront, pageListHostLayer } from "./host"
 
 const photo = { id: "p", kind: "image" as const, name: "p.png", url: "https://cdn.test/p" }
 const video = { id: "v", kind: "video" as const, name: "v.mp4", url: "https://cdn.test/v" }
@@ -44,6 +45,7 @@ const openOn = (viewsVideo: boolean, index: number) =>
 							readThreadWidth: Effect.succeed(null),
 							saveThreadWidth: () => Effect.void,
 							viewsVideo,
+							panelCoversPage: false,
 						}),
 					),
 				),
@@ -78,6 +80,35 @@ describe("pageListHostLayer", () => {
 			// The picture beside it still opens in the viewer, without the video.
 			const picture = yield* openOn(false, 0)
 			assert.deepStrictEqual(picture.published, [{ _tag: "OpenMedia", items: [photo], index: 0 }])
+		}),
+	)
+})
+
+describe("pageInFront", () => {
+	const href = "/acme/chat/c1"
+	const first = (isPanelOpen: boolean, host: Layer.Layer<ChannelPageHost>) =>
+		Effect.gen(function* () {
+			const front = yield* ScreenInFront
+			yield* front.set(href)
+			return yield* Stream.runHead(pageInFront(href, isPanelOpen))
+		}).pipe(Effect.provide(Layer.merge(ScreenInFront.layer, host)))
+	/** A wide host's: the panel beside the messages. */
+	const beside = Layer.effect(
+		ChannelPageHost,
+		Effect.map(Effect.service(ChannelPageHost), (host) => ({ ...host, panelCoversPage: false })),
+	).pipe(Layer.provide(ChannelPageHost.touch))
+
+	it.effect("a phone's panel, pushed over the messages, covers the page", () =>
+		Effect.gen(function* () {
+			assert.deepStrictEqual(yield* first(true, ChannelPageHost.touch), Option.some(false))
+			// Closed again (back from the thread or details): in front, and a clear owed goes out.
+			assert.deepStrictEqual(yield* first(false, ChannelPageHost.touch), Option.some(true))
+		}),
+	)
+
+	it.effect("a panel beside the messages leaves the page in front", () =>
+		Effect.gen(function* () {
+			assert.deepStrictEqual(yield* first(true, beside), Option.some(true))
 		}),
 	)
 })

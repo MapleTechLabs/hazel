@@ -45,6 +45,7 @@ import {
 	GlobalInput,
 	PageEvent,
 	pageComposerHostLayer,
+	pageInFront,
 	pageListHostLayer,
 } from "./host"
 import { ChannelPageOrg, PageMessageList } from "./lists"
@@ -915,9 +916,15 @@ export const ChannelPageNoDeps = Def.make({
 					Stream.map((focused) => M.ChangedFocus({ focused })),
 				),
 			),
-			// In front: a covered page owes its first clear (and a retry) until it is shown again.
-			Subscription.make("in-front", [tabHref(props, props.tab)], ([href]) =>
-				isInFront(href).pipe(Stream.map((inFront) => M.ChangedInFront({ inFront }))),
+			// In front: a covered page owes its first clear (and a retry) until it is shown again; a
+			// phone's thread or details panel, pushed over the messages, covers it too.
+			Subscription.make(
+				"in-front",
+				[tabHref(props, props.tab), model.details || model.thread !== null],
+				([href, isPanelOpen]) =>
+					pageInFront(href, isPanelOpen).pipe(
+						Stream.map((inFront) => M.ChangedInFront({ inFront })),
+					),
 			),
 			Subscription.make(
 				"hotkeys",

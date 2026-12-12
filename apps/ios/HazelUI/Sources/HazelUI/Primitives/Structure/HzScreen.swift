@@ -40,7 +40,8 @@ struct HzScreen: View {
             // A screen with no content (a page's header, drawn over its own content) only sets the bar
             // and its heading (the subtitle, `meta`: a customer channel's card): no height beyond it.
             Group {
-                if tree.content(of: node).isEmpty {
+                // A floating action is the content's (its overlay): such a screen keeps it.
+                if tree.content(of: node).isEmpty, tree.slot("floatingAction", of: node) == nil {
                     VStack(spacing: 0) {
                         Color.clear.frame(height: 0)
                         ScreenHeading(tree: tree, node: node, sizeClass: sizeClass, kind: centered ? .card : .lines)

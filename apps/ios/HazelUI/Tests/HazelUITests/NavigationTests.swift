@@ -146,13 +146,29 @@ final class NavigationTests: XCTestCase {
 
     /// Ids: 1 navigation, 2 a split view (its root screen) with 3 its content screen; a detail is a
     /// slot on 2 holding a screen.
-    private let splitMount = Fixture.batch(seq: 1, ops: [
-        #"["create",1,"hz:navigation"]"#, #"["events",1,["pop"]]"#,
-        #"["create",2,"hz:splitView"]"#, #"["events",2,["dismissDetail"]]"#,
-        #"["create",3,"hz:screen"]"#, #"["props",3,{"title":"general"}]"#,
-        #"["create",4,"hz:text"]"#, #"["text",4,"messages"]"#, #"["insert",3,4,null]"#,
-        #"["insert",2,3,null]"#, #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
-    ])
+    private var splitMount: Data { splitMount(handlesPop: true) }
+
+    private func splitMount(handlesPop: Bool) -> Data {
+        var ops = [
+            #"["create",1,"hz:navigation"]"#,
+            #"["create",2,"hz:splitView"]"#, #"["events",2,["dismissDetail"]]"#,
+            #"["create",3,"hz:screen"]"#, #"["props",3,{"title":"general"}]"#,
+            #"["create",4,"hz:text"]"#, #"["text",4,"messages"]"#, #"["insert",3,4,null]"#,
+            #"["insert",2,3,null]"#, #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
+        ]
+        if handlesPop { ops.insert(#"["events",1,["pop"]]"#, at: 1) }
+        return Fixture.batch(seq: 1, ops: ops)
+    }
+
+    /// The Model pushes the Overview screen (20) over the split view.
+    private func pushOverview(seq: Int) -> Data {
+        Fixture.batch(seq: seq, ops: [
+            #"["create",20,"hz:screen"]"#, #"["props",20,{"title":"Overview"}]"#, #"["insert",1,20,null]"#,
+        ])
+    }
+
+    /// The title of the screen a controller of the stack shows.
+    private func title(_ controller: UIViewController?) -> String? { controller?.navigationItem.title }
 
     /// The Model opens a detail: slot `slot` on the split view with screen `screen` in it.
     private func openDetail(seq: Int, slot: NodeId, screen: NodeId) -> Data {
@@ -274,6 +290,116 @@ final class NavigationTests: XCTestCase {
         RenderCounter.reset()
         _ = await host(tree)
         XCTAssertGreaterThan(RenderCounter.counts[4] ?? 0, 0, "the meta's card is drawn")
+    }
+
+    /// A width round trip (compact, regular, compact) puts the detail back under the Overview pushed
+    /// after it, not over it: back still pops Overview, and the detail stays open.
+    func testWidthRoundTripKeepsTheDetailUnderALaterScreen() async throws {
+        let tree = Tree()
+        var sent: [Inbound] = []
+        tree.outbound = { sent.append($0) }
+        try tree.apply(WireDecoder.decode(splitMount))
+        let size = SizeClassBox()
+        let controller = await host(tree, sizeClass: size)
+        let nav = try XCTUnwrap(stack(in: controller))
+        try tree.apply(WireDecoder.decode(openDetail(seq: 2, slot: 10, screen: 11)))
+        await settle(controller)
+        try tree.apply(WireDecoder.decode(pushOverview(seq: 3)))
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.map(title), ["general", "Thread", "Overview"])
+
+        size.value = .regular
+        await settle(controller)
+        size.value = .compact
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.map(title), ["general", "Thread", "Overview"], "Overview stays in front")
+
+        nav.popViewController(animated: false)
+        await settle(controller)
+        XCTAssertEqual(pops(sent), [["depth": 1]])
+        XCTAssertEqual(dismissals(sent), 0)
+    }
+
+    /// Back from a screen over the detail that no one handles: the stack returns to the route with
+    /// the detail still under it, and the detail is not dismissed.
+    func testUnhandledPopOverADetailKeepsTheDetail() async throws {
+        let tree = Tree()
+        var sent: [Inbound] = []
+        tree.outbound = { sent.append($0) }
+        try tree.apply(WireDecoder.decode(splitMount(handlesPop: false)))
+        let controller = await host(tree)
+        let nav = try XCTUnwrap(stack(in: controller))
+        try tree.apply(WireDecoder.decode(openDetail(seq: 2, slot: 10, screen: 11)))
+        await settle(controller)
+        try tree.apply(WireDecoder.decode(pushOverview(seq: 3)))
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.count, 3)
+
+        nav.popViewController(animated: false)
+        await settle(controller)
+        XCTAssertEqual(pops(sent), [["depth": 1]])
+        XCTAssertEqual(nav.viewControllers.map(title), ["general", "Thread", "Overview"], "the route is back")
+        XCTAssertEqual(dismissals(sent), 0, "the detail is not dismissed")
+    }
+
+    /// A detail of two children (`.detail(a, b)`) pushes both.
+    func testCompactDetailOfSeveralChildrenPushesThemAll() async throws {
+        let tree = Tree()
+        try tree.apply(WireDecoder.decode(splitMount))
+        let controller = await host(tree)
+        let nav = try XCTUnwrap(stack(in: controller))
+        RenderCounter.reset()
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 2, ops: [
+            #"["create",10,"hz:slot"]"#, #"["props",10,{"name":"detail"}]"#,
+            #"["create",11,"hz:text"]"#, #"["text",11,"first"]"#, #"["insert",10,11,null]"#,
+            #"["create",12,"hz:text"]"#, #"["text",12,"second"]"#, #"["insert",10,12,null]"#,
+            #"["insert",2,10,null]"#,
+        ])))
+        await settle(controller)
+        XCTAssertEqual(nav.viewControllers.count, 2, "the detail is pushed")
+        XCTAssertGreaterThan(RenderCounter.counts[11] ?? 0, 0, "its first child is drawn")
+        XCTAssertGreaterThan(RenderCounter.counts[12] ?? 0, 0, "and its second")
+    }
+
+    /// A split view with a sidebar (not a sheet) shows its detail itself at the compact size: going
+    /// compact pushes nothing on the navigation around it.
+    func testSidebarSplitPushesNoDetailGoingCompact() async throws {
+        let tree = Tree()
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 1, ops: [
+            #"["create",1,"hz:navigation"]"#, #"["events",1,["pop"]]"#,
+            #"["create",2,"hz:splitView"]"#, #"["events",2,["dismissDetail"]]"#,
+            #"["create",5,"hz:slot"]"#, #"["props",5,{"name":"sidebar"}]"#,
+            #"["create",6,"hz:text"]"#, #"["text",6,"channels"]"#, #"["insert",5,6,null]"#, #"["insert",2,5,null]"#,
+            #"["create",3,"hz:screen"]"#, #"["props",3,{"title":"general"}]"#,
+            #"["insert",2,3,null]"#, #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
+        ])))
+        let size = SizeClassBox()
+        size.value = .regular
+        let controller = await host(tree, sizeClass: size)
+        let nav = try XCTUnwrap(stack(in: controller))
+        try tree.apply(WireDecoder.decode(openDetail(seq: 2, slot: 10, screen: 11)))
+        await settle(controller)
+        let before = nav.viewControllers.count
+
+        size.value = .compact
+        await settle(controller)
+        XCTAssertFalse(nav.viewControllers.map(title).contains("Thread"), "the detail is not pushed over it")
+        XCTAssertEqual(nav.viewControllers.count, before)
+    }
+
+    /// A screen whose only child is its floating action (no ordinary children) keeps the action.
+    func testContentlessScreenKeepsItsFloatingAction() async throws {
+        let tree = Tree()
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 1, ops: [
+            #"["create",1,"hz:navigation"]"#,
+            #"["create",2,"hz:screen"]"#, #"["props",2,{"title":"DMs"}]"#,
+            #"["create",3,"hz:slot"]"#, #"["props",3,{"name":"floatingAction"}]"#,
+            #"["create",4,"hz:text"]"#, #"["text",4,"Compose"]"#, #"["insert",3,4,null]"#,
+            #"["insert",2,3,null]"#, #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
+        ])))
+        RenderCounter.reset()
+        _ = await host(tree)
+        XCTAssertGreaterThan(RenderCounter.counts[4] ?? 0, 0, "the floating action is drawn")
     }
 }
 

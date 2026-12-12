@@ -105,10 +105,15 @@ struct HzSplitView: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
-    /// The detail's screen, pushed on the navigation around this (`DetailPush`) at the compact size.
+    /// The detail pushed on the navigation around this (`DetailPush`), in the compact layout that
+    /// pushes it (not a collapsing sidebar split's, which shows it itself): its screen, or the whole
+    /// slot when it holds several children (`.detail(a, b)`).
     private var pushedDetail: NodeId? {
-        guard push != nil, horizontal == .compact, let slot = tree.slot("detail", of: node) else { return nil }
-        return tree.content(of: slot).first?.id
+        let sheetSidebar = node[prop: "sidebarSheet"]?.bool == true
+        guard push != nil, horizontal == .compact, !hasSidebar || sheetSidebar,
+              let slot = tree.slot("detail", of: node) else { return nil }
+        let children = tree.content(of: slot)
+        return children.count > 1 ? slot.id : children.first?.id
     }
 
     /// Shown while `shown`; the system's dismissal (a swipe, a tap outside) raises `event`.

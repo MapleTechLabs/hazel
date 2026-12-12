@@ -13,6 +13,9 @@ struct HzNavigation: View {
     /// The detail the stack just popped: its split view asks for it again (the screen under it
     /// appearing) until the Model has closed it.
     @State private var dropped: NodeId?
+    /// Each open detail's `base`, by its split view, kept while the detail is open but not pushed (a
+    /// pass at the regular width shows it inline), so pushed again it goes back where it was.
+    @State private var bases: [NodeId: Int] = [:]
 
     init(tree: Tree, node: Node) {
         self.tree = tree
@@ -41,7 +44,15 @@ struct HzNavigation: View {
                 // `pushedTabBar: hidden`: a pushed screen has the whole height; the tab bar around this
                 // shows again at the root.
                 if let screen = tree.node(id) {
-                    NodeView(tree: tree, node: screen)
+                    Group {
+                        if screen.tag == "hz:slot" {
+                            // A split view's detail of several children (`.detail(a, b)`): all of them.
+                            VStack(alignment: .leading, spacing: 0) { NodeView(tree: tree, node: screen) }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        } else {
+                            NodeView(tree: tree, node: screen)
+                        }
+                    }
                         .toolbar(node[prop: "pushedTabBar"]?.string == "hidden" ? .hidden : .automatic, for: .tabBar)
                 } else if detail?.id == id {
                     // A split view's detail the Model closed while it showed (its split view, covered
@@ -55,11 +66,15 @@ struct HzNavigation: View {
         .environment(\.hzNavigationBar, true)
         .environment(\.hzDetailPush, DetailPush { owner, id in
             if let id {
-                let base = detail.flatMap { $0.owner == owner ? $0.base : nil } ?? NavigationRoute.path(of: screens).count
+                let base = bases[owner] ?? NavigationRoute.path(of: screens).count
+                bases[owner] = base
                 if id != dropped { detail = (owner, id, base) }
             } else {
                 dropped = nil
                 if detail?.owner == owner { detail = nil }
+                // Closed (not only shown inline): the next detail goes over the screens then pushed.
+                let open = tree.node(owner).flatMap { tree.slot("detail", of: $0) }.map { !tree.content(of: $0).isEmpty }
+                if open != true { bases[owner] = nil }
             }
         })
         // The Model pushed or popped, or a split view's detail came or went: the stack shows it.
@@ -69,6 +84,7 @@ struct HzNavigation: View {
                 detail = nil
                 dropped = nil
             }
+            bases = bases.filter { tree.node($0.key) != nil }
             let route = NavigationRoute.path(of: next, detail: detail.map { ($0.id, $0.base) })
             if path != route { path = route }
         }
@@ -96,7 +112,7 @@ struct HzNavigation: View {
             case let .pop(depth):
                 // Unhandled, the Model keeps its route and the stack goes back to it.
                 if !tree.fire(node.id, "pop", ["depth": .number(Double(depth))]) {
-                    path = NavigationRoute.path(of: screens)
+                    path = NavigationRoute.path(of: screens, detail: detail.map { ($0.id, $0.base) })
                 }
             case .resync:
                 path = NavigationRoute.path(of: screens, detail: detail.map { ($0.id, $0.base) })

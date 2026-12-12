@@ -180,5 +180,7 @@ export const channelPageHostWeb = Layer.succeed(
 		// Best effort: a full or blocked store only forgets the width.
 		saveThreadWidth: (width) => Effect.ignore(writeStored(THREAD_WIDTH_KEY, StoredWidth, width)),
 		viewsVideo: true,
+		// The web's panel is beside the messages (a wide window's layout).
+		panelCoversPage: false,
 	}),
 )
