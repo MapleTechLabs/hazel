@@ -1,7 +1,7 @@
 /** What the page's lists leave to it (`pageListHostLayer`): where a tapped attachment opens. */
 import { assert, describe, it } from "@effect/vitest"
 import { MessageId } from "@hazel/schema"
-import { Effect, Layer, Option, Ref, Stream } from "effect"
+import { Effect, Layer, Option, Ref, Stream, SubscriptionRef } from "effect"
 import { Navigator } from "../../../app/navigator"
 import { AppRequests } from "../../../app/requests"
 import { MessageListHost } from "../../hosted"
@@ -45,7 +45,7 @@ const openOn = (viewsVideo: boolean, index: number) =>
 							readThreadWidth: Effect.succeed(null),
 							saveThreadWidth: () => Effect.void,
 							viewsVideo,
-							panelCoversPage: false,
+							panelCoversPage: Stream.make(false),
 						}),
 					),
 				),
@@ -95,7 +95,10 @@ describe("pageInFront", () => {
 	/** A wide host's: the panel beside the messages. */
 	const beside = Layer.effect(
 		ChannelPageHost,
-		Effect.map(Effect.service(ChannelPageHost), (host) => ({ ...host, panelCoversPage: false })),
+		Effect.map(Effect.service(ChannelPageHost), (host) => ({
+			...host,
+			panelCoversPage: Stream.make(false),
+		})),
 	).pipe(Layer.provide(ChannelPageHost.touch))
 
 	it.effect("a phone's panel, pushed over the messages, covers the page", () =>
@@ -109,6 +112,32 @@ describe("pageInFront", () => {
 	it.effect("a panel beside the messages leaves the page in front", () =>
 		Effect.gen(function* () {
 			assert.deepStrictEqual(yield* first(true, beside), Option.some(true))
+		}),
+	)
+
+	it.effect("a window that narrows until the panel covers the messages takes the page out of front", () =>
+		Effect.gen(function* () {
+			// Wide, then narrow (the browser's `(width < 48rem)` turning true) with the thread open.
+			const narrow = yield* SubscriptionRef.make(false)
+			const narrowing = Layer.effect(
+				ChannelPageHost,
+				Effect.map(Effect.service(ChannelPageHost), (host) => ({
+					...host,
+					panelCoversPage: SubscriptionRef.changes(narrow),
+				})),
+			).pipe(Layer.provide(ChannelPageHost.touch))
+			const seen = yield* Effect.gen(function* () {
+				const front = yield* ScreenInFront
+				yield* front.set(href)
+				return yield* Stream.runCollect(
+					pageInFront(href, true).pipe(
+						// The window narrows once the page has said it is in front.
+						Stream.tap((inFront) => (inFront ? SubscriptionRef.set(narrow, true) : Effect.void)),
+						Stream.take(2),
+					),
+				)
+			}).pipe(Effect.provide(Layer.merge(ScreenInFront.layer, narrowing)))
+			assert.deepStrictEqual([...seen], [true, false])
 		}),
 	)
 })

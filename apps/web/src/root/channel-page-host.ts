@@ -12,7 +12,11 @@ import {
 	type GlobalInput,
 } from "@hazel/shared-screens/chat/pages/channel/host"
 import { Effect, Layer, Option, Queue, Schema, Stream } from "effect"
-import { streamFromEventFilterMapPreventDefault, streamFromKeyBindings } from "~/lib/dom-streams"
+import {
+	streamFromEventFilterMapPreventDefault,
+	streamFromKeyBindings,
+	streamFromMediaQuery,
+} from "~/lib/dom-streams"
 import { appKeymap } from "~/lib/keybindings/app-keymap"
 import { readStored, writeStored } from "../data/storage"
 import { clipboardFiles } from "../editor/file-types"
@@ -181,6 +185,7 @@ export const channelPageHostWeb = Layer.succeed(
 		saveThreadWidth: (width) => Effect.ignore(writeStored(THREAD_WIDTH_KEY, StoredWidth, width)),
 		viewsVideo: true,
 		// The web's panel is beside the messages (a wide window's layout).
-		panelCoversPage: false,
+		// Under 48rem the split view's panel covers the messages (`splitView.ts`); wider, it sits beside them.
+		panelCoversPage: streamFromMediaQuery("(width < 48rem)"),
 	}),
 )

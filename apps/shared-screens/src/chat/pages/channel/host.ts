@@ -98,8 +98,9 @@ export class ChannelPageHost extends Context.Service<
 		/** Whether the media viewer plays videos; without, a video opens where a file does. */
 		readonly viewsVideo: boolean
 		/** Whether the page's panel (a thread, the details) covers its messages, pushed over them as on
-		 * a phone, rather than beside them: while one is open the page is not in front. */
-		readonly panelCoversPage: boolean
+		 * a phone or in a narrow browser window, rather than beside them: while one covers them the
+		 * page is not in front. Now, then on every change. */
+		readonly panelCoversPage: Stream.Stream<boolean>
 	}
 >()("hazel/chat/ChannelPageHost") {
 	/**
@@ -116,7 +117,7 @@ export class ChannelPageHost extends Context.Service<
 		readThreadWidth: Effect.succeed(null),
 		saveThreadWidth: () => Effect.void,
 		viewsVideo: false,
-		panelCoversPage: true,
+		panelCoversPage: Stream.make(true),
 	})
 }
 
@@ -130,7 +131,12 @@ export const pageInFront = (
 ): Stream.Stream<boolean, never, ChannelPageHost> =>
 	Stream.unwrap(
 		Effect.map(Effect.service(ChannelPageHost), (host) =>
-			isPanelOpen && host.panelCoversPage ? Stream.make(false) : isInFront(href),
+			isPanelOpen
+				? host.panelCoversPage.pipe(
+						Stream.changes,
+						Stream.switchMap((covers) => (covers ? Stream.make(false) : isInFront(href))),
+					)
+				: isInFront(href),
 		),
 	)
 
