@@ -114,9 +114,7 @@ final class VoiceSession {
                 changed()
                 try await applyMic()
                 // A camera turned on while joining starts now; one that will not is told.
-                if isCameraOn {
-                    do { try await applyCamera() } catch { refuseCamera("failed") }
-                }
+                if isCameraOn { await startCamera() }
                 await tell()
             } catch {
                 CallAudio.log.error("[voice] connect failed: \(error.localizedDescription, privacy: .public)")
@@ -158,16 +156,22 @@ final class VoiceSession {
                 try? await applyCamera()
                 return changed()
             }
-            if let reason = await Self.cameraRefusal() {
-                return refuseCamera(reason)
-            }
-            do {
-                try await applyCamera()
-                changed()
-            } catch {
-                CallAudio.log.error("[voice] camera failed: \(error.localizedDescription, privacy: .public)")
-                refuseCamera((error as? LiveKitError)?.type == .deviceNotFound ? "missing" : "failed")
-            }
+            await startCamera()
+        }
+    }
+
+    /// Starts the camera, or says why not: the system's refusal first (`denied`, `missing`), else
+    /// what LiveKit failed with. Both a tap and a camera turned on while joining come here.
+    private func startCamera() async {
+        if let reason = await Self.cameraRefusal() {
+            return refuseCamera(reason)
+        }
+        do {
+            try await applyCamera()
+            changed()
+        } catch {
+            CallAudio.log.error("[voice] camera failed: \(error.localizedDescription, privacy: .public)")
+            refuseCamera((error as? LiveKitError)?.type == .deviceNotFound ? "missing" : "failed")
         }
     }
 
