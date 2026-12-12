@@ -1,14 +1,18 @@
+import { Option } from "effect"
 import { describe, expect, it } from "vitest"
 import type { Session } from "../app/session"
-import { ChannelId, type OrganizationId } from "@hazel/schema"
+import { ChannelId, type OrganizationId, UserId } from "@hazel/schema"
+import { SIGNED_OUT } from "../app/current-session"
 import { CallAction, type PhoneCallState } from "./call"
 import {
 	accountMenuOf,
 	closeModal,
+	gateRouteOf,
 	initialModel,
 	openModal,
 	open,
 	openCall,
+	openLink,
 	otherOrganizationOf,
 	pressCall,
 	receiveCall,
@@ -22,6 +26,14 @@ import {
 } from "./PhoneShell"
 
 const C = "00000003-0000-4000-8000-000000000001"
+const me = {
+	id: UserId.make("891c4881-7560-578d-965a-fb38c858ca67"),
+	firstName: "Ada",
+	lastName: "Lovelace",
+	email: "ada@example.com",
+	avatarUrl: null,
+	isOnboarded: true,
+}
 const empty = initialModel(0)
 
 const sessionOf = (orgSlug: string, name = orgSlug): Session => ({
@@ -91,9 +103,42 @@ describe("PhoneShell navigation", () => {
 		expect(replace(empty, `/hazel/chat/${C}`).stacks.home).toEqual([`/hazel/chat/${C}`])
 	})
 
+	it("keeps what was opened before the first session, unless it is another workspace's", () => {
+		// A link the app was started with (a notification, an invitation after sign-in).
+		const started = open(open(empty, `/hazel/chat/${C}`), "/invite/abc")
+		expect(receiveSession(started, sessionOf("hazel")).stacks.home).toEqual([
+			`/hazel/chat/${C}`,
+			"/invite/abc",
+		])
+		// Signed out there is no workspace: the invitation stays over the sign-in gate.
+		expect(receiveSession(started, SIGNED_OUT).stacks.home).toEqual(["/invite/abc"])
+		expect(receiveSession(started, sessionOf("acme")).stacks.home).toEqual(["/invite/abc"])
+	})
+
+	it("keeps a workspace link opened while signed out for sign-in to come back to", () => {
+		const signInBack = (model: ReturnType<typeof receiveSession>) => {
+			const gate = gateRouteOf(model.session, model.returnTo)
+			return gate !== null && gate._tag === "SignIn" ? Option.getOrNull(gate.redirectUrl) : null
+		}
+		// The app started with it, before it knew it was signed out.
+		const started = receiveSession(open(empty, `/hazel/chat/${C}`), SIGNED_OUT)
+		expect(started.stacks.home).toEqual([])
+		expect(signInBack(started)).toBe(`/hazel/chat/${C}`)
+		// Tapped while the sign-in page shows: no switch is asked, sign-in comes back to it.
+		const tapped = openLink(receiveSession(empty, SIGNED_OUT), `/acme/chat/${C}`)
+		expect(tapped.switchTo).toBeNull()
+		expect(signInBack(tapped.model)).toBe(`/acme/chat/${C}`)
+		// Signed in, the same link asks for that workspace.
+		const atHazel = receiveSession(empty, sessionOf("hazel"))
+		expect(openLink(atHazel, `/acme/chat/${C}`)).toMatchObject({
+			switchTo: "acme",
+			model: { pendingHref: `/acme/chat/${C}` },
+		})
+	})
+
 	it("starts the tabs over for another organization, not for the same one", () => {
 		const deep = receiveSession(open(empty, `/hazel/chat/${C}`), sessionOf("hazel"))
-		expect(deep.stacks.home).toEqual([])
+		expect(deep.stacks.home).toEqual([`/hazel/chat/${C}`])
 		const same = receiveSession(open(deep, `/hazel/chat/${C}`), sessionOf("hazel"))
 		expect(same.stacks.home).toEqual([`/hazel/chat/${C}`])
 		const other = receiveSession({ ...same, tab: "dms" }, sessionOf("acme"))
@@ -132,6 +177,38 @@ describe("PhoneShell navigation", () => {
 		expect(
 			outsideWorkspace([`/hazel/chat/${C}`, "/onboarding/setup-organization", "/invite/abc"]),
 		).toEqual(["/onboarding/setup-organization", "/invite/abc"])
+	})
+
+	it("stands on the gate's page while signed out or onboarding, which keeps its own steps", () => {
+		const signedOut = receiveSession(empty, SIGNED_OUT)
+		expect(gateRouteOf(signedOut.session)?._tag).toBe("SignIn")
+		// Sign-in again is the screen on show; signing up is pushed over it.
+		expect(open(signedOut, "/sign-in")).toBe(signedOut)
+		const signingUp = open(signedOut, "/sign-up")
+		expect(signingUp.stacks.home).toEqual(["/sign-up"])
+		// Sign-up's "Sign in" goes back to the gate's page under it.
+		expect(open(signingUp, "/sign-in?redirect_url=%2F").stacks.home).toEqual([])
+		// An invitation's "Sign in": the gate's sign-in comes back to the invitation.
+		const invited = open(open(signedOut, "/invite/abc"), "/sign-in?redirect_url=%2Finvite%2Fabc")
+		expect(invited.stacks.home).toEqual([])
+		const gate = gateRouteOf(invited.session, invited.returnTo)
+		expect(gate !== null && gate._tag === "SignIn" ? Option.getOrNull(gate.redirectUrl) : null).toBe(
+			"/invite/abc",
+		)
+		// A plain sign-in keeps it.
+		expect(open(invited, "/sign-in").returnTo).toBe("/invite/abc")
+		const newAccount: Session = {
+			...sessionOf("hazel"),
+			user: { ...me, isOnboarded: false },
+			organization: null,
+			orgSlug: null,
+		}
+		const onboarding = receiveSession(empty, newAccount)
+		expect(gateRouteOf(onboarding.session)?._tag).toBe("Onboarding")
+		// The flow's next step replaces its URL: the screen on show keeps it in its Model.
+		expect(replace(onboarding, "/onboarding?step=profile")).toBe(onboarding)
+		// In a workspace there is no gate.
+		expect(gateRouteOf(receiveSession(empty, { ...sessionOf("hazel"), user: me }).session)).toBeNull()
 	})
 
 	it("shows toasts, a toast with a shown one's id replacing it", () => {

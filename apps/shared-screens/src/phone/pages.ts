@@ -2,12 +2,16 @@
  * How the phone draws each page the route registry names (`app/screens`): every page is in the
  * phone's bundle, on the services its host provides (`apps/ios/script/phone-host.ts`). The pages the
  * registry gives only a framed host (`shell: "frame"`) draw "not on iPhone", which no route reaches.
+ * The sign-in pages are the gate's (`app/gate`): the shell stands on them while signed out.
  */
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 import { NotFoundPage } from "../app/NotFoundPage"
 import { drawPage, type PageCall, type PageTable } from "../app/pages"
 import { RedirectPage } from "../app/RedirectPage"
 import { UnavailablePage } from "../app/UnavailablePage"
+import { ContinuePage } from "../auth/pages/auth/continue/ContinuePage"
+import { RegisterPage } from "../auth/pages/auth/register/RegisterPage"
+import { SignInPage } from "../auth/pages/sign-in/SignInPage"
 import { InvitePage } from "../auth/pages/invite/InvitePage"
 import { JoinPage } from "../auth/pages/join/JoinPage"
 import { OAuthAuthorizePage } from "../auth/pages/oauth/authorize/OAuthAuthorizePage"
@@ -78,9 +82,9 @@ export const phonePage = <Msg>(h: Hazel.H<Msg>, href: string, call: PageCall) =>
 		NotFound: ({ props }) => NotFoundPage(h, { key: href, props }),
 		Unavailable: ({ props }) => UnavailablePage(h, { key: href, props }),
 		Root: frameOnly,
-		SignIn: frameOnly,
-		Register: frameOnly,
-		Continue: frameOnly,
+		SignIn: ({ props }) => SignInPage(h, { key: href, props }),
+		Register: ({ props }) => RegisterPage(h, { key: href, props }),
+		Continue: ({ props }) => ContinuePage(h, { key: href, props }),
 		AuthDesktop: frameOnly,
 		Invite: ({ props }) => InvitePage(h, { key: href, props }),
 		Join: ({ props }) => JoinPage(h, { key: href, props }),

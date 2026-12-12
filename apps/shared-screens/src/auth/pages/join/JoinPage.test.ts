@@ -2,7 +2,7 @@ import { Component } from "@effect/ui"
 import { Scene } from "@effect/ui/testing"
 import { UserId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
-import { Leave, Navigate, ShowToast } from "../../../app/requests"
+import { Navigate, ShowToast } from "../../../app/requests"
 import type { Session } from "../../../app/session"
 import { button, byProp, textOf } from "../../testing/locators"
 import { JoinMessage, JoinPageNoDeps, JoinWorkspace, type PublicOrganization } from "./JoinPage"
@@ -48,8 +48,8 @@ describe("join page", () => {
 			.expect(button("Join workspace"))
 			.toBeAbsent()
 			.fire(button("Sign in to join"), "press")
-			.expectExact(Leave.make({ href: "/sign-in?redirect_url=%2Fjoin%2Fhazel" }))
-			.resolve(Leave, Component.noop)
+			.expectExact(Navigate.make({ href: "/sign-in?redirect_url=%2Fjoin%2Fhazel", replace: false }))
+			.resolve(Navigate, Component.noop)
 	})
 
 	test("joining opens the workspace with the success toast", () => {

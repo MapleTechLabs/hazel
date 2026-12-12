@@ -73,6 +73,11 @@ export const Install = Schema.Struct({
 	production: Schema.Boolean,
 	/** A dev build offers demo data to an empty customers org. */
 	canSeedDemo: Schema.Boolean,
+	/**
+	 * The install the app signs in to, as the sign-in page names it, where the visitor can change it
+	 * (the native and desktop apps); `null` where it is the page's own origin (the web).
+	 */
+	server: Schema.NullOr(Schema.Struct({ label: Schema.String, isDefault: Schema.Boolean })),
 })
 export type Install = typeof Install.Type
 
@@ -118,9 +123,16 @@ export const shareHostOf = (appOrigin: string) => {
 	}
 }
 
-/** Sign in, then back to `route`: in the app on the web, on the install's web app from the phone. */
+/** Sign in, then back to `route`, within the app on every platform (an invitation, a join link). */
+const signInHereOf = (route: AppRoute) =>
+	hrefOf(AppRoute.SignIn({ redirectUrl: Option.some(hrefOf(route)), error: Option.none() }))
+
+/**
+ * Sign in for a web-only flow (OAuth consent, a bot's install, the desktop handoff), then back to
+ * `route`: in the app on the web, on the install's web app from the phone.
+ */
 const signInOf = ({ shell, install }: Base, route: AppRoute) => {
-	const href = hrefOf(AppRoute.SignIn({ redirectUrl: Option.some(hrefOf(route)), error: Option.none() }))
+	const href = signInHereOf(route)
 	return shell === "stack" ? `${install.appOrigin}${href}` : href
 }
 
@@ -150,8 +162,18 @@ export const organizationEntryOf = (
 	)
 }
 
-/** The phone is signed in before it draws a route: the sign-in pages send it home. */
+/** Where a signed-in visitor is sent from the sign-in pages: home. */
 const home = (inputs: Base) => pageCall("Redirect", "home", { href: homeOf(inputs.session) })
+
+/**
+ * The phone is signed in before it leaves the sign-in pages (`app/gate`): signed in, they send it
+ * home. The web draws them whatever the session (a fresh sign-in replaces it).
+ */
+const isSignedInStack = ({ shell, session }: Base) => shell === "stack" && session.auth === "SignedIn"
+
+/** The sign-in page's install, which the native and desktop apps let the visitor change. */
+const initialServerOf = ({ install }: Base) =>
+	install.server === null ? null : { ...install.server, form: null }
 
 const signInRoute = AppRoute.SignIn({ redirectUrl: Option.none(), error: Option.none() })
 
@@ -205,19 +227,20 @@ export const screens: Registry = {
 	},
 	SignIn: {
 		page: (inputs) => {
-			if (inputs.shell === "stack") return home(inputs)
+			if (isSignedInStack(inputs)) return home(inputs)
 			const redirectUrl = safeReturnTo(Option.getOrNull(inputs.route.redirectUrl))
 			return pageCall("SignIn", "SignIn", {
 				mode: "SignIn",
 				redirectUrl,
 				initialError: Option.getOrNull(inputs.route.error),
 				switchHref: hrefOf(AppRoute.SignUp({ redirectUrl: Option.fromNullishOr(redirectUrl) })),
+				initialServer: initialServerOf(inputs),
 			})
 		},
 	},
 	SignUp: {
 		page: (inputs) => {
-			if (inputs.shell === "stack") return home(inputs)
+			if (isSignedInStack(inputs)) return home(inputs)
 			const redirectUrl = safeReturnTo(Option.getOrNull(inputs.route.redirectUrl))
 			return pageCall("SignIn", "SignUp", {
 				mode: "SignUp",
@@ -226,12 +249,13 @@ export const screens: Registry = {
 				switchHref: hrefOf(
 					AppRoute.SignIn({ redirectUrl: Option.fromNullishOr(redirectUrl), error: Option.none() }),
 				),
+				initialServer: initialServerOf(inputs),
 			})
 		},
 	},
 	AuthRegister: {
 		page: (inputs) =>
-			inputs.shell === "stack"
+			isSignedInStack(inputs)
 				? home(inputs)
 				: pageCall("Register", hrefOf(inputs.route), {
 						flowId: Option.getOrNull(inputs.route.flowId),
@@ -241,7 +265,7 @@ export const screens: Registry = {
 	},
 	AuthContinue: {
 		page: (inputs) =>
-			inputs.shell === "stack"
+			isSignedInStack(inputs)
 				? home(inputs)
 				: pageCall("Continue", hrefOf(inputs.route), {
 						provider: Option.getOrNull(inputs.route.provider),
@@ -267,7 +291,7 @@ export const screens: Registry = {
 			pageCall("Invite", inputs.route.token, {
 				token: inputs.route.token,
 				session: inputs.session,
-				signInHref: signInOf(inputs, inputs.route),
+				signInHref: signInHereOf(inputs.route),
 			}),
 	},
 	Join: {
@@ -275,7 +299,7 @@ export const screens: Registry = {
 			pageCall("Join", inputs.route.slug, {
 				slug: inputs.route.slug,
 				session: inputs.session,
-				signInHref: signInOf(inputs, inputs.route),
+				signInHref: signInHereOf(inputs.route),
 			}),
 	},
 	BotInstall: {

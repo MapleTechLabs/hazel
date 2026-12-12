@@ -82,9 +82,13 @@ export const signOutJsc = (server: ShellServer) =>
 
 /**
  * `AuthFlows` for the native app on `server`. `signedIn` runs once a browser sign-in has stored its
- * session: the app then leaves the sign-in screen.
+ * session, with where the sign-in was to come back to (an invitation link that met the signed-out
+ * shell): the app then leaves the sign-in screen for it.
  */
-export const authFlowsJsc = (server: ShellServer, signedIn: Effect.Effect<void>) =>
+export const authFlowsJsc = (
+	server: ShellServer,
+	signedIn: (returnTo: string | null) => Effect.Effect<void>,
+) =>
 	Layer.effect(
 		AuthFlows,
 		Effect.gen(function* () {
@@ -98,15 +102,19 @@ export const authFlowsJsc = (server: ShellServer, signedIn: Effect.Effect<void>)
 				startOAuth: () => webOnly,
 				signInWithPasskey: () => webOnly,
 				register: () => webOnly,
-				signInWithBrowser: auth.signIn.pipe(
-					Effect.mapError(
-						(error) =>
-							new BrowserSignInError({
-								reason: Match.valueTags(error, browserSignInReasons) satisfies SignInFailure,
-							}),
+				signInWithBrowser: (returnTo) =>
+					auth.signIn.pipe(
+						Effect.mapError(
+							(error) =>
+								new BrowserSignInError({
+									reason: Match.valueTags(
+										error,
+										browserSignInReasons,
+									) satisfies SignInFailure,
+								}),
+						),
+						Effect.andThen(signedIn(returnTo)),
 					),
-					Effect.andThen(signedIn),
-				),
 				// Best effort: an attempt that can't be retired expires on its own.
 				retireBrowserSignIn: auth.cancel.pipe(Effect.ignore),
 				describeAttempt: () => handoffOnly,

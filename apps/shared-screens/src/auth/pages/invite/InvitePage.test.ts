@@ -2,7 +2,7 @@ import { Component } from "@effect/ui"
 import { Locator, Scene } from "@effect/ui/testing"
 import { UserId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
-import { Leave, Reload, SignOut } from "../../../app/requests"
+import { Navigate, Reload, SignOut } from "../../../app/requests"
 import type { Session } from "../../../app/session"
 import { AcceptInvitation, InviteMessage, InvitePageNoDeps, type Preview } from "./InvitePage"
 
@@ -55,8 +55,8 @@ describe("invite page", () => {
 			.expect(screenTitled("Join Hazel Labs"))
 			.toExist()
 			.fire(button("Sign in to accept"), "press")
-			.expectExact(Leave.make({ href: "/sign-in?redirect_url=%2Finvite" }))
-			.resolve(Leave, Component.noop)
+			.expectExact(Navigate.make({ href: "/sign-in?redirect_url=%2Finvite", replace: false }))
+			.resolve(Navigate, Component.noop)
 	})
 
 	test("the invited account accepts; a failure says why and allows a retry", () => {

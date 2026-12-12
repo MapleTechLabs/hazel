@@ -6,7 +6,7 @@ import { Command, Component, Query, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Layer, Match, Option, Schema } from "effect"
-import { Leave, Reload, SignOut } from "../../../app/requests"
+import { Navigate, Reload, SignOut } from "../../../app/requests"
 import { authFrame, homeLink } from "../../components/AuthFrame"
 import { isSessionLoading, Session } from "../../../app/session"
 
@@ -222,7 +222,8 @@ export const InvitePageNoDeps = InviteDef.make({
 	init: () => ({ attempt: 0, acceptance: Acceptance.Idle() }),
 	update: {
 		PressedRetryPreview: ($) => $.evolve({ attempt: (attempt) => attempt + 1 }),
-		PressedSignIn: ($) => $.run(Leave.make({ href: $.props.signInHref })),
+		// In the app: the native shell signs in itself, and comes back here once it has.
+		PressedSignIn: ($) => $.run(Navigate.make({ href: $.props.signInHref, replace: false })),
 		PressedAccept: ($) =>
 			$.model.acceptance._tag === "Accepting"
 				? $.model

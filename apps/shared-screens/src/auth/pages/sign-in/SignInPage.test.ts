@@ -108,12 +108,12 @@ describe("sign-in page", () => {
 })
 
 describe("sign-in through the system browser", () => {
-	test("waits for the browser; Cancel stops it and retires the attempt", () => {
+	test("waits for the browser, then opens the page to come back to; Cancel stops it and retires the attempt", () => {
 		start({ initialServer: cloud })
 			.expect(screenTitled("Sign in to Hazel"))
 			.toExist()
 			.fire(button("Sign in with your browser"), "press")
-			.expectExact(StartBrowserSignIn.make({}))
+			.expectExact(StartBrowserSignIn.make({ returnTo: "/hazel/chat" }))
 			.keepPending(StartBrowserSignIn)
 			.expect(button("Waiting for your browser..."))
 			.toExist()

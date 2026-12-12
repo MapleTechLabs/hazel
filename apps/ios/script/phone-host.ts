@@ -5,9 +5,9 @@
  */
 import { ClientData, HazelApiClientLayer } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
-import type { CurrentUser } from "@hazel/domain"
-import type { ChannelId, OrganizationId } from "@hazel/schema"
-import { isAppHref, Navigator } from "@hazel/shared-screens/app/navigator"
+import type { ChannelId } from "@hazel/schema"
+import { type CurrentSession, signedOutSessionLayer } from "@hazel/shared-screens/app/current-session"
+import type { Navigator } from "@hazel/shared-screens/app/navigator"
 import { agentAccessLayer } from "@hazel/shared-screens/auth/pages/oauth/authorize/agent-access"
 import { type AppRequestHandlers, appRequestsOn } from "@hazel/shared-screens/app/requests"
 import { SidebarHost } from "@hazel/shared-screens/channel-sidebar/hosted"
@@ -19,9 +19,10 @@ import { DmsHost } from "@hazel/shared-screens/dms/hosted"
 import { CreateOrganization } from "@hazel/shared-screens/org/components/CreateWorkspace"
 import { makePhoneNavigation } from "@hazel/shared-screens/phone/navigation"
 import { isPhoneModal, ShellIntent } from "@hazel/shared-screens/phone/PhoneShell"
-import { makePhoneSession } from "@hazel/shared-screens/phone/session"
 import { PhonePreferences } from "@hazel/shared-screens/phone/preferences"
+import type { SwitchOrganization } from "@hazel/shared-screens/shell/Chrome"
 import { Effect, Layer, Stream } from "effect"
+import { authFlowsJsc } from "./auth"
 import { ClipboardJsc, HapticsJsc, ShareJsc } from "../../../packages/client-data/src/platform/jsc/index.ts"
 import { composerFilesLayer } from "./composer-files"
 import { customersLayer } from "./customers"
@@ -51,9 +52,6 @@ const toast = (title: string, intent: "info" | "error" = "info") =>
 interface Calls {
 	readonly join: (channelId: ChannelId, name: string) => Effect.Effect<void>
 }
-
-/** Onboarding has no channels, so no call to join. */
-const noCalls: Calls = { join: () => notYet("Voice calling") }
 
 const requests = (
 	signOut: Effect.Effect<void>,
@@ -147,39 +145,41 @@ const featureHosts = Layer.mergeAll(
 	),
 )
 
-export interface PhoneContext {
-	readonly me: CurrentUser.Schema
-	readonly organizationId: OrganizationId
+/** The session the shell follows (`app/current-session`), and how the user is asked for again. */
+export interface PhoneSession {
+	readonly layer: Layer.Layer<CurrentSession | SwitchOrganization, never, Navigator>
+	readonly refreshUser: Effect.Effect<boolean>
+}
+
+/** Nobody signed in: the shell stands on the sign-in page (`app/gate`). */
+export const signedOutSession: PhoneSession = {
+	layer: signedOutSessionLayer,
+	refreshUser: Effect.succeed(false),
 }
 
 /**
- * Every service the phone's screens need beyond the data platform (`PlatformJsc`, `ClientData`),
- * and the session's background work (`prefetch`), which the caller runs for as long as the shell
- * lives: a fiber forked while the layer builds would end with `Renderer.mount`, not with the shell.
+ * Every service the phone's screens need beyond the data platform (`PlatformJsc`, `ClientData`), on
+ * `session`, signed in or not: the shell and its pages are the same either way, the gate decides.
+ * Signing in (the sign-in page's browser sheet) starts the script over, signed in.
  */
-export const makePhoneHost = (context: PhoneContext, signOut: Effect.Effect<void>) =>
+export const makePhoneHost = (session: PhoneSession, signOut: Effect.Effect<void>) =>
 	Effect.flatMap(Effect.service(ClientData), (data) =>
-		Effect.all([
-			makePhoneSession(context.me, context.organizationId),
-			makePhoneVoice({
-				intend: navigation.intend,
-				cueVolume: () => {
-					const sounds = soundSettingsNow()
-					return sounds.enabled ? sounds.volume : 0
-				},
-				channelOf: (channelId) => {
-					const { channelCollection, organizationCollection } = data.collections
-					const channel = channelCollection.state.get(channelId)
-					if (channel === undefined) return undefined
-					const organization = organizationCollection.state.get(channel.organizationId)
-					return { type: channel.type, name: channel.name, organizationName: organization?.name }
-				},
-			}),
-		]).pipe(
-			Effect.map(([session, voice]) => ({
-				prefetch: session.prefetch,
-				setUser: session.setUser,
-				layer: Layer.mergeAll(
+		makePhoneVoice({
+			intend: navigation.intend,
+			cueVolume: () => {
+				const sounds = soundSettingsNow()
+				return sounds.enabled ? sounds.volume : 0
+			},
+			channelOf: (channelId) => {
+				const { channelCollection, organizationCollection } = data.collections
+				const channel = channelCollection.state.get(channelId)
+				if (channel === undefined) return undefined
+				const organization = organizationCollection.state.get(channel.organizationId)
+				return { type: channel.type, name: channel.name, organizationName: organization?.name }
+			},
+		}).pipe(
+			Effect.map((voice) =>
+				Layer.mergeAll(
 					// The call: the shell's bar and view (`PhoneCall`), the headers' "In call" (`VoicePresence`).
 					voice.layer,
 					session.layer,
@@ -198,6 +198,10 @@ export const makePhoneHost = (context: PhoneContext, signOut: Effect.Effect<void
 					ComposerRequests.layer,
 					// The workspace list's create form (a user whose last workspace is gone).
 					CreateOrganization.layer,
+					// The sign-in page's browser sheet; signed in, the script starts over on the session.
+					authFlowsJsc(appShell().server, (returnTo) =>
+						Effect.sync(() => appShell().restart(returnTo ?? undefined)),
+					),
 					Drafts.layer,
 					// Attach: Photos or Files, uploaded from disk with progress.
 					composerFilesLayer,
@@ -208,29 +212,6 @@ export const makePhoneHost = (context: PhoneContext, signOut: Effect.Effect<void
 					),
 					Layer.provideMerge(navigation.layer((url) => Effect.sync(() => appShell().openUrl(url)))),
 				),
-			})),
-		),
-	)
-
-/**
- * The services an account with no workspace needs (`PhoneOnboarding`): the app's requests, the
- * theme, the API (the import step's migration wizard) and the create-workspace form. Its in-app
- * navigation (each step's URL) goes nowhere: the flow keeps its step in its Model. Finishing
- * onboarding, or creating a workspace, reloads the app (`Reload`), which then finds the workspace.
- */
-export const onboardingHostLayer = (signOut: Effect.Effect<void>) =>
-	Layer.mergeAll(
-		appRequestsOn(requests(signOut, Effect.succeed(true), noCalls)),
-		preferences,
-		CreateOrganization.layer,
-		HazelApiClientLayer,
-	).pipe(
-		Layer.provideMerge(
-			Layer.succeed(Navigator, {
-				open: (href) => (isAppHref(href) ? Effect.void : Effect.sync(() => appShell().openUrl(href))),
-				replace: (href) =>
-					isAppHref(href) ? Effect.void : Effect.sync(() => appShell().openUrl(href)),
-				back: Effect.void,
-			}),
+			),
 		),
 	)

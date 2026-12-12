@@ -107,6 +107,7 @@ const inputs = {
 		apiUrl: "https://api.example.com",
 		production: true,
 		canSeedDemo: false,
+		server: null,
 	},
 	theme: {
 		mode: "system" as const,
@@ -225,11 +226,15 @@ describe("what a route draws", () => {
 		expect(call(settings, "stack")?.page).toBe("ChannelDetails")
 	})
 
-	it("signs in within the web app, and on the install's web app from the phone", () => {
-		expect(propsOf("/join/acme", "frame").get("signInHref")).toBe("/sign-in?redirect_url=%2Fjoin%2Facme")
-		expect(propsOf("/join/acme", "stack").get("signInHref")).toBe(
-			"https://app.example.com/sign-in?redirect_url=%2Fjoin%2Facme",
-		)
+	it("signs in to an invitation or a join link within the app on both platforms", () => {
+		for (const shell of ["frame", "stack"] as const) {
+			expect(propsOf("/join/acme", shell).get("signInHref")).toBe(
+				"/sign-in?redirect_url=%2Fjoin%2Facme",
+			)
+			expect(propsOf("/invite/abc", shell).get("signInHref")).toBe(
+				"/sign-in?redirect_url=%2Finvite%2Fabc",
+			)
+		}
 	})
 
 	it("shows a workspace's URL under the web app's own host on both platforms", () => {
