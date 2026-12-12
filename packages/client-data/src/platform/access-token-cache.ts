@@ -131,15 +131,19 @@ export const makeAccessTokenCache = (options: {
 				current.cached?.token === token ? { ...current, cached: null } : current,
 			)
 
-		const reset: Effect.Effect<void> = SynchronizedRef.updateEffect(state, (current) =>
-			current.pending === null
-				? Effect.succeed<State>({ cached: null, pending: null })
-				: // Not awaited: sign-in and sign-out never wait on a request the network may have dropped.
-					Effect.forkDetach(Fiber.interrupt(current.pending.fiber)).pipe(
-						Effect.andThen(Deferred.succeed(current.pending.deferred, null)),
-						Effect.as<State>({ cached: null, pending: null }),
-					),
-		)
+		const reset: Effect.Effect<void> = SynchronizedRef.updateEffect(
+			state,
+			(current) =>
+				current.pending === null
+					? Effect.succeed<State>({ cached: null, pending: null })
+					: // Not awaited: sign-in and sign-out never wait on a request the network may have dropped.
+						Effect.forkDetach(Fiber.interrupt(current.pending.fiber)).pipe(
+							Effect.andThen(Deferred.succeed(current.pending.deferred, null)),
+							Effect.as<State>({ cached: null, pending: null }),
+						),
+			// The updater and its commit as one: an interrupt between them would leave `pending` on a
+			// settled Deferred, and every read `null` until the next reset.
+		).pipe(Effect.uninterruptible)
 
 		return { read, peek, invalidate, reset }
 	})

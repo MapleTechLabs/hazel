@@ -6,7 +6,7 @@
 
 import type { Channel, Message, User } from "@hazel/domain/models"
 import { ChannelId } from "@hazel/schema"
-import { Context, Effect, Layer, Schema, SynchronizedRef } from "effect"
+import { Context, Effect, Layer, Ref, Schema, SynchronizedRef } from "effect"
 import { openAppPath } from "../../platform/app-path"
 import { AppRoute, chatMessageHref, hrefOf } from "../../route"
 import { getTauriNotification, type TauriNotificationApi } from "../../platform/tauri"
@@ -175,27 +175,40 @@ export const makeNativeNotifications = (notification: NotificationPlugin | null)
 	Effect.gen(function* () {
 		const permission = yield* SynchronizedRef.make<boolean | null>(null)
 		const listening = yield* SynchronizedRef.make(false)
+		/** The user is being asked now (the permission's lock is held until they answer). */
+		const asking = yield* Ref.make(false)
 
 		/**
 		 * Whether notifications may show; asks the user when `requestIfMissing` and not yet asked. A
-		 * plugin that fails is that failure, not a denial, and nothing is remembered from it.
+		 * plugin that fails is that failure, not a denial, and nothing is remembered from it. A check
+		 * that does not ask answers `false` while the user is being asked, rather than wait for them,
+		 * so a notification arriving then is dropped as before, not held and sent with the rest.
 		 */
 		const granted = (requestIfMissing: boolean): Effect.Effect<boolean, NotificationPluginError> =>
 			notification === null
 				? Effect.succeed(false)
-				: SynchronizedRef.modifyEffect(permission, (known) =>
-						known === true
-							? Effect.succeed([true, known] as const)
-							: plugin(() => notification.isPermissionGranted()).pipe(
-									Effect.flatMap((isGranted) =>
-										isGranted || !requestIfMissing
-											? Effect.succeed(isGranted)
-											: Effect.map(
-													plugin(() => notification.requestPermission()),
-													(answer) => answer === "granted",
+				: Effect.flatMap(Ref.get(asking), (isAsking) =>
+						isAsking && !requestIfMissing
+							? Effect.succeed(false)
+							: SynchronizedRef.modifyEffect(permission, (known) =>
+									known === true
+										? Effect.succeed([true, known] as const)
+										: plugin(() => notification.isPermissionGranted()).pipe(
+												Effect.flatMap((isGranted) =>
+													isGranted || !requestIfMissing
+														? Effect.succeed(isGranted)
+														: Ref.set(asking, true).pipe(
+																Effect.andThen(
+																	plugin(() =>
+																		notification.requestPermission(),
+																	),
+																),
+																Effect.map((answer) => answer === "granted"),
+																Effect.ensuring(Ref.set(asking, false)),
+															),
 												),
-									),
-									Effect.map((result) => [result, result] as const),
+												Effect.map((result) => [result, result] as const),
+											),
 								),
 					)
 
