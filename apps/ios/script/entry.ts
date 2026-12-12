@@ -15,6 +15,7 @@ import type { CurrentUser } from "@hazel/domain"
 import type { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
 import { and, eq } from "@tanstack/db"
 import { Effect, Layer, Option, Ref, Schedule, Stream } from "effect"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import type { HttpClient } from "effect/http"
 import {
 	NativeSessionControls,
@@ -261,6 +262,9 @@ program.pipe(
 		Layer.mergeAll(
 			Layer.mergeAll(ClientData.layer, HazelRpcLayer).pipe(Layer.provideMerge(PlatformJsc)),
 			native.layer,
+			// The pages' session-long store (onboarding's answers): the app's memory, which an OAuth
+			// round trip never reloads here.
+			KeyValueStore.layerMemory,
 		),
 	),
 	Effect.scoped,

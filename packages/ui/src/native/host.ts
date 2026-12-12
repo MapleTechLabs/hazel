@@ -4,7 +4,7 @@
  * through `receive` (Swift's `__hazel.receive(json)`); `Hazel.Host` commands resolve on their reply.
  */
 import { Renderer, type View } from "@effect/ui"
-import { Effect, Layer, Schema } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 import { Hazel, Spec } from "../vocabulary/index.ts"
 import * as Revisions from "./revisions.ts"
 import {
@@ -18,6 +18,8 @@ import {
 	WireError,
 } from "./wire.ts"
 
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
+
 type Handlers = Readonly<Record<string, View.Handler<unknown, any>>>
 
 export interface NativeNode extends Hazel.HostNode {
@@ -26,8 +28,8 @@ export interface NativeNode extends Hazel.HostNode {
 	readonly children: Array<NativeNode>
 	parent: NativeNode | undefined
 	text: string
-	/** The canonical JSON of each prop as last sent, for dedupe. */
-	readonly sent: Map<string, string>
+	/** Each prop as last sent: its JSON value, and that value's canonical JSON for dedupe. */
+	readonly sent: Map<string, { readonly json: string; readonly value: Json }>
 	events: { readonly handlers: Handlers; readonly dispatch: Renderer.Dispatch } | undefined
 	/** False once freed: its id is never reused, so a late event or command on it is dropped. */
 	live: boolean
@@ -70,20 +72,30 @@ export interface NativeHost {
 	readonly layer: Layer.Layer<Renderer.Renderer | Hazel.Host>
 }
 
-// Canonical JSON (what `JSON.stringify` writes, keys sorted): equal values dedupe in any key order.
-const canonical = (value: unknown): string => {
+/**
+ * The JSON `JSON.stringify` would write for `value`, as a value, with object keys sorted: its
+ * `JSON.stringify` is the canonical form, so equal values dedupe in any key order.
+ */
+const toJson = (value: unknown): Json => {
 	if (value === null || value === undefined || typeof value === "function" || typeof value === "symbol")
-		return "null"
-	if (typeof value !== "object") return JSON.stringify(value) ?? "null"
+		return null
+	if (typeof value === "number") return Number.isFinite(value) ? value : null
+	if (typeof value === "string" || typeof value === "boolean") return value
+	// A bigint: `JSON.stringify` refuses it, as it always did here.
+	if (typeof value !== "object") return JSON.stringify(value)
 	if ("toJSON" in value && typeof value.toJSON === "function") {
 		const json: unknown = value.toJSON()
-		return canonical(json)
+		return toJson(json)
 	}
-	if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`
-	const entries = Object.entries(value)
-		.filter(([, item]) => item !== undefined && typeof item !== "function" && typeof item !== "symbol")
-		.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-	return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`).join(",")}}`
+	if (Array.isArray(value)) return value.map(toJson)
+	return Object.fromEntries(
+		Object.entries(value)
+			.filter(
+				([, item]) => item !== undefined && typeof item !== "function" && typeof item !== "symbol",
+			)
+			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+			.map(([key, item]) => [key, toJson(item)]),
+	)
 }
 
 const isRect = (value: Json): value is Json & Hazel.Rect =>
@@ -239,13 +251,12 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 
 	const sendProp = (target: NativeNode, name: string, value: unknown) => {
 		if (value === undefined && !target.sent.has(name)) return
-		const json = value === undefined ? "null" : canonical(value)
-		if (target.sent.get(name) === json) return
+		const parsed = value === undefined ? null : toJson(value)
+		const json = JSON.stringify(parsed)
+		if (target.sent.get(name)?.json === json) return
 		if (staleRevision(target, name, value)) return
-		if (json === "null") target.sent.delete(name)
-		else target.sent.set(name, json)
-		// SAFETY: `json` is `JSON.stringify` output, so it parses back to JSON.
-		const parsed = JSON.parse(json) as Json
+		if (parsed === null) target.sent.delete(name)
+		else target.sent.set(name, { json, value: parsed })
 		const last = pending[pending.length - 1]
 		// The renderer sets one element's props together: they share one `props` op.
 		if (last !== undefined && last[0] === "props" && last[1] === target.id) {
@@ -404,10 +415,7 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 			ops.push(["create", at.id, at.tag])
 			if (at.tag === "#text") ops.push(["text", at.id, at.text])
 			if (at.sent.size > 0) {
-				// SAFETY: `sent` holds `JSON.stringify` output.
-				const props = Object.fromEntries(
-					[...at.sent].map(([name, json]) => [name, JSON.parse(json) as Json]),
-				)
+				const props = Object.fromEntries([...at.sent].map(([name, sent]) => [name, sent.value]))
 				ops.push(["props", at.id, props])
 			}
 			if (at.events !== undefined) ops.push(["events", at.id, Object.keys(at.events.handlers).sort()])
@@ -434,14 +442,12 @@ export const makeNativeHost = (send: (batch: Batch) => void, options: NativeHost
 		for (const request of resent) sentIn.set(request, seq)
 	}
 
-	const parse = (json: string): Json => {
-		try {
-			// SAFETY: `JSON.parse` returns JSON; `decodeInbound` checks its shape.
-			return JSON.parse(json) as Json
-		} catch {
-			throw new WireError("inbound is not JSON")
-		}
-	}
+	const parse = (json: string): Json =>
+		Option.getOrThrowWith(
+			// SAFETY: what parses is JSON; `decodeInbound` checks its shape.
+			decodeJson(json) as Option.Option<Json>,
+			() => new WireError("inbound is not JSON"),
+		)
 	const receive = (json: string) => handle(decodeInbound(parse(json)))
 	const receiveMany = (json: string) => {
 		const messages = parse(json)

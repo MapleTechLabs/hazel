@@ -3,7 +3,7 @@ import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { layer as platformStorageLayer } from "~/lib/platform-storage/platform-key-value-store"
 
 /**
- * Persisted settings (localStorage on the web, the Tauri store on desktop), with the keys and schema store
+ * Persisted settings (the page's local storage on the web, the Tauri store on desktop), with the keys and schema store
  * encoding the legacy app used, so values it saved still load.
  */
 

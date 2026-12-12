@@ -1,4 +1,6 @@
-import { Effect, Exit } from "effect"
+import { Effect, Exit, Layer } from "effect"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import { KeyValueStoreError } from "effect/persistence/KeyValueStore"
 import { describe, expect, test } from "vitest"
 import {
 	discoverServer,
@@ -6,7 +8,6 @@ import {
 	normalizeAddress,
 	parseServer,
 	type Server,
-	type ServerStorage,
 	STORAGE_KEY,
 	storeServer,
 } from "./server"
@@ -25,14 +26,27 @@ const acme: Server = {
 	linkPreview: "https://link-preview.chat.acme.com",
 }
 
+/** A store over `values`, so a test can look at what was written. */
 const memoryStorage = (initial: Record<string, string> = {}) => {
 	const values = new Map(Object.entries(initial))
-	const storage: ServerStorage = {
-		getItem: (key) => values.get(key) ?? null,
-		setItem: (key, value) => void values.set(key, value),
-		removeItem: (key) => void values.delete(key),
+	const layer = Layer.succeed(
+		KeyValueStore.KeyValueStore,
+		KeyValueStore.makeStringOnly({
+			get: (key) => Effect.sync(() => values.get(key)),
+			set: (key, value) => Effect.sync(() => void values.set(key, value)),
+			remove: (key) => Effect.sync(() => void values.delete(key)),
+			clear: Effect.sync(() => values.clear()),
+			size: Effect.sync(() => values.size),
+			keys: Effect.sync(() => [...values.keys()]),
+		}),
+	)
+	return {
+		values,
+		load: (injected: unknown) =>
+			Effect.runSync(loadServer({ injected, fallback: hazel }).pipe(Effect.provide(layer))),
+		store: (server: Server | null) =>
+			Effect.runSync(storeServer(server, hazel).pipe(Effect.provide(layer))),
 	}
-	return { storage, values }
 }
 
 describe("normalizeAddress", () => {
@@ -179,42 +193,50 @@ describe("discoverServer", () => {
 
 describe("persistence", () => {
 	test("a stored install is loaded; storing the default (or null) resets it", () => {
-		const { storage, values } = memoryStorage()
-		expect(loadServer({ injected: undefined, storage, fallback: hazel })).toEqual(hazel)
+		const { values, load, store } = memoryStorage()
+		expect(load(undefined)).toEqual(hazel)
 
-		storeServer(storage, acme, hazel)
+		store(acme)
 		expect(JSON.parse(values.get(STORAGE_KEY) ?? "null")).toEqual(acme)
-		expect(loadServer({ injected: undefined, storage, fallback: hazel })).toEqual(acme)
+		expect(load(undefined)).toEqual(acme)
 
-		storeServer(storage, null, hazel)
+		store(null)
 		expect(values.has(STORAGE_KEY)).toBe(false)
-		expect(loadServer({ injected: undefined, storage, fallback: hazel })).toEqual(hazel)
+		expect(load(undefined)).toEqual(hazel)
 
-		storeServer(storage, acme, hazel)
-		storeServer(storage, hazel, hazel)
+		store(acme)
+		store(hazel)
 		expect(values.has(STORAGE_KEY)).toBe(false)
 	})
 
 	test("the iOS shell's install comes first", () => {
-		const { storage } = memoryStorage({ [STORAGE_KEY]: JSON.stringify(hazel) })
-		expect(loadServer({ injected: acme, storage, fallback: hazel })).toEqual(acme)
+		const { load } = memoryStorage({ [STORAGE_KEY]: JSON.stringify(hazel) })
+		expect(load(acme)).toEqual(acme)
 	})
 
 	test("malformed or insecure stored values fall back to the build's install", () => {
 		for (const stored of ["{", "null", JSON.stringify({ app: "http://evil.example", api: acme.api })]) {
-			const { storage } = memoryStorage({ [STORAGE_KEY]: stored })
-			expect(loadServer({ injected: { app: "nope" }, storage, fallback: hazel })).toEqual(hazel)
+			const { load } = memoryStorage({ [STORAGE_KEY]: stored })
+			expect(load({ app: "nope" })).toEqual(hazel)
 		}
 	})
 
 	test("storage that throws falls back to the build's install", () => {
-		const storage: ServerStorage = {
-			getItem: () => {
-				throw new Error("denied")
-			},
-			setItem: () => {},
-			removeItem: () => {},
-		}
-		expect(loadServer({ injected: undefined, storage, fallback: hazel })).toEqual(hazel)
+		const failing = Layer.succeed(
+			KeyValueStore.KeyValueStore,
+			KeyValueStore.makeStringOnly({
+				get: (key) => Effect.fail(new KeyValueStoreError({ method: "get", key, message: "denied" })),
+				set: () => Effect.void,
+				remove: () => Effect.void,
+				clear: Effect.void,
+				size: Effect.succeed(0),
+				keys: Effect.succeed([]),
+			}),
+		)
+		expect(
+			Effect.runSync(
+				loadServer({ injected: undefined, fallback: hazel }).pipe(Effect.provide(failing)),
+			),
+		).toEqual(hazel)
 	})
 })

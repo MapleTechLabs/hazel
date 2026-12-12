@@ -1,6 +1,6 @@
 /**
  * The last screen's paint: the app's markup as it last showed the org shell, kept in
- * `localStorage` so the next load draws it before the app's script has even loaded
+ * the page's local storage so the next load draws it before the app's script has even loaded
  * (`./paint-boot.js`, inlined in `index.html`). The live app starts underneath it as before; the
  * paint goes as soon as the app has drawn its own screen in place of the loader
  * (`handOffPaint`), which with the local cache (`core/db/local-cache.ts`) is the same rows.
@@ -9,7 +9,9 @@
  * changes, for the remembered user only (`./remembered-user.ts`), and goes with them.
  */
 
-import { Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import { localStorageLayer } from "~/lib/platform-storage/web-storage"
 
 export const PAINT_KEY = "hazel:paint"
 const USER_KEY = "hazel:last-user"
@@ -131,12 +133,10 @@ export const savePaint = (doc: Document, storage: Storage): void => {
 	}
 }
 
-/** The session ended: its screen goes with it. */
-export const forgetPaint = (): void => {
-	try {
-		globalThis.localStorage?.removeItem(PAINT_KEY)
-	} catch {}
-}
+/** The session ended: its screen goes with it. A store that refuses kept nothing to forget. */
+export const forgetPaint: Effect.Effect<void> = KeyValueStore.KeyValueStore.use((store) =>
+	store.remove(PAINT_KEY),
+).pipe(Effect.provide(localStorageLayer), Effect.ignore)
 
 /** Whether the live app has drawn a screen of its own: neither nothing yet, nor a loader. */
 export const hasLiveScreen = (doc: Document): boolean => {
@@ -185,7 +185,7 @@ export const handOffPaint = (doc: Document, maxMs: number = MAX_PAINT_MS): (() =
 	return done
 }
 
-/** `localStorage`, or `null` where reading it throws (blocked storage, a partitioned frame). */
+/** The page's local storage, or `null` where reading it throws (blocked storage, a partitioned frame). */
 export const paintStorage = (): Storage | null => {
 	try {
 		return globalThis.localStorage ?? null

@@ -3,8 +3,8 @@
  * @description Unified KeyValueStore that auto-selects backend based on platform
  *
  * - Tauri desktop: Uses @tauri-apps/plugin-store (settings.json)
- * - The native Mac app: localStorage, which its runtime keeps on disk
- * - Browser: Uses localStorage
+ * - The native Mac app: the page's local storage, which its runtime keeps on disk
+ * - Browser: the page's local storage
  */
 
 import { BrowserKeyValueStore } from "@effect/platform-browser"

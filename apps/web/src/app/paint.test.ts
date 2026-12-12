@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Effect } from "effect"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import {
 	forgetPaint,
@@ -115,7 +116,7 @@ describe("taking the paint", () => {
 	test("goes with the session", () => {
 		savePaint(document, localStorage)
 		expect(localStorage.getItem(PAINT_KEY)).not.toBeNull()
-		forgetPaint()
+		Effect.runSync(forgetPaint)
 		expect(localStorage.getItem(PAINT_KEY)).toBeNull()
 	})
 })

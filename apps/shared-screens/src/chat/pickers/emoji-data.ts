@@ -235,7 +235,7 @@ export const categoriesOf = (
 }
 
 /**
- * The dataset: localStorage's copy when present, else the CDN's (cached for next time), filtered
+ * The dataset: the host store's copy when present, else the CDN's (cached for next time), filtered
  * to what this device draws. One fetch per app run; the picker's instances share it.
  */
 export class LoadEmojiData extends Query.Service<LoadEmojiData>()("hazel/pickers/LoadEmojiData", {

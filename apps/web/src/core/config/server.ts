@@ -7,7 +7,9 @@
  * types is resolved through that install's `/.well-known/hazel.json` (written by the web build,
  * `vite.config.ts`). The choice is fixed for the page's life: changing it reloads the app.
  */
-import { Effect, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
+import { localStorageLayer } from "../lib/platform-storage/web-storage"
 import { desktopAuthClient } from "../../platform/desktop"
 import { DISCOVERY_PATH, type Server, serverFromEnv } from "./discovery"
 
@@ -174,42 +176,44 @@ export const discoverServer = (
 /** Where the desktop app keeps its choice (the page's own storage, on disk in the app). */
 export const STORAGE_KEY = "hazel:server"
 
-export interface ServerStorage {
-	readonly getItem: (key: string) => string | null
-	readonly setItem: (key: string, value: string) => void
-	readonly removeItem: (key: string) => void
-}
+/** The stored choice: the install's discovery document, as JSON. */
+const storedServer = (store: KeyValueStore.KeyValueStore) =>
+	KeyValueStore.toSchemaStore(store, DiscoveryDocument)
 
 /**
  * The chosen install: the one the iOS shell hands the page (`window.__hazelServer`, kept by the
- * shell), else the one stored here (desktop), else the build's. A malformed value is ignored.
+ * shell), else the one stored here (desktop), else the build's. A malformed value, or a store that
+ * cannot be read, is ignored.
  */
 export const loadServer = (options: {
 	readonly injected: unknown
-	readonly storage: ServerStorage | undefined
 	readonly fallback: Server
-}): Server => {
-	if (options.injected !== undefined && options.injected !== null) {
-		const injected = parseServer(options.injected)
+}): Effect.Effect<Server, never, KeyValueStore.KeyValueStore> =>
+	Effect.gen(function* () {
+		const injected =
+			options.injected === undefined || options.injected === null ? null : parseServer(options.injected)
 		if (injected !== null) return injected
-	}
-	try {
-		const stored = options.storage?.getItem(STORAGE_KEY)
-		if (stored !== null && stored !== undefined) {
-			const parsed = parseServer(JSON.parse(stored))
-			if (parsed !== null) return parsed
-		}
-	} catch {
-		// Unreadable storage or JSON: the build's install.
-	}
-	return options.fallback
-}
+		const stored = yield* storedServer(yield* KeyValueStore.KeyValueStore)
+			.get(STORAGE_KEY)
+			.pipe(
+				Effect.catchTags({
+					KeyValueStoreError: () => Effect.succeedNone,
+					SchemaError: () => Effect.succeedNone,
+				}),
+			)
+		return Option.getOrElse(Option.flatMapNullishOr(stored, parseServer), () => options.fallback)
+	})
 
 /** Keeps the choice; `null` (or the build's own install) goes back to the default. */
-export const storeServer = (storage: ServerStorage, server: Server | null, fallback: Server): void => {
-	if (server === null || sameServer(server, fallback)) storage.removeItem(STORAGE_KEY)
-	else storage.setItem(STORAGE_KEY, JSON.stringify(discoveryDocumentOf(server)))
-}
+export const storeServer = (
+	server: Server | null,
+	fallback: Server,
+): Effect.Effect<void, KeyValueStore.KeyValueStoreError | Schema.SchemaError, KeyValueStore.KeyValueStore> =>
+	KeyValueStore.KeyValueStore.use((store) =>
+		server === null || sameServer(server, fallback)
+			? store.remove(STORAGE_KEY)
+			: storedServer(store).set(STORAGE_KEY, discoveryDocumentOf(server)),
+	)
 
 /** Whether this build can talk to another install: the native apps, never the browser. */
 export const canChooseServer = (): boolean => desktopAuthClient !== null
@@ -221,24 +225,18 @@ declare global {
 	}
 }
 
-const localStorageOrUndefined = (): ServerStorage | undefined => {
-	try {
-		return typeof localStorage === "undefined" ? undefined : localStorage
-	} catch {
-		return undefined
-	}
-}
-
 let chosen: Server | undefined
 
 /** The install this page talks to (see {@link Server}). */
 export const currentServer = (): Server => {
 	if (!canChooseServer()) return buildServer()
-	chosen ??= loadServer({
-		injected: typeof window === "undefined" ? undefined : window.__hazelServer,
-		storage: localStorageOrUndefined(),
-		fallback: buildServer(),
-	})
+	// EDGE: read once, synchronously, before anything talks to the API; the page's storage is synchronous.
+	chosen ??= Effect.runSync(
+		loadServer({
+			injected: typeof window === "undefined" ? undefined : window.__hazelServer,
+			fallback: buildServer(),
+		}).pipe(Effect.provide(localStorageLayer)),
+	)
 	return chosen
 }
 
