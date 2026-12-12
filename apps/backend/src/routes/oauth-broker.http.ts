@@ -14,7 +14,7 @@
  * Each answers 404 where its side is off. The provider's own redirect for a broker flow arrives at
  * the usual `/integrations/:provider/callback` (`./integrations.http.ts`).
  */
-import { Config, Effect, Option } from "effect"
+import { Config, Effect, Option, Schema } from "effect"
 import { ByteSize } from "effect"
 import { HttpIncomingMessage, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { OAuthProviderRegistry } from "../services/oauth"
@@ -92,6 +92,7 @@ export const handleBrokerCallbackRoute = Effect.gen(function* () {
 	if (Option.isNone(provider)) return notFound()
 	const client = yield* loadBrokerClientConfig
 	if (Option.isNone(client)) return notFound()
+	// Invariant: a missing or malformed setting is a misconfigured deploy, so a defect.
 	const frontendUrl = yield* Config.String("FRONTEND_URL").pipe(Effect.orDie)
 	const failed = (returnTo: string, code: OAuthErrorCode) =>
 		seeOther(buildRedirectUrl(returnTo, provider.value, "error", code))
@@ -104,9 +105,7 @@ export const handleBrokerCallbackRoute = Effect.gen(function* () {
 	if (!payload) {
 		// The broker reports a failure with the instance's state, so the user lands back where
 		// they started; an unverifiable state lands on the app's root.
-		const state = yield* Effect.promise(() =>
-			verifyOwnState(client.value, provider.value, form.get("state") ?? ""),
-		)
+		const state = yield* verifyOwnState(client.value, provider.value, form.get("state") ?? "")
 		const returnTo =
 			state.ok && isFrontendUrl(state.value.returnTo, frontendUrl) ? state.value.returnTo : frontendUrl
 		yield* Effect.logWarning("Brokered connection failed at the broker", {
@@ -117,7 +116,7 @@ export const handleBrokerCallbackRoute = Effect.gen(function* () {
 		return failed(returnTo, errorCodeOf(form.get("error")))
 	}
 
-	const opened = yield* Effect.promise(() => openConnectPayload(client.value, provider.value, payload))
+	const opened = yield* openConnectPayload(client.value, provider.value, payload)
 	if (!opened.ok) {
 		yield* Effect.logWarning("Brokered connection payload refused", {
 			event: "integration_broker_callback_refused",
@@ -161,6 +160,7 @@ export const handleBrokerCallbackRoute = Effect.gen(function* () {
 
 /** Relayed bodies are the providers' own webhook bodies. */
 const MAX_WEBHOOK_BYTES = 1_000_000
+const decodeJsonBody = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))
 
 const relayedProvider = (provider: BrokeredProvider): provider is "slack" | "github" =>
 	provider === "slack" || provider === "github"
@@ -174,9 +174,7 @@ export const handleBrokeredWebhookRoute = Effect.gen(function* () {
 	if (Option.isNone(client)) return notFound()
 	const body = yield* readCapped(request, MAX_WEBHOOK_BYTES)
 	if (Option.isNone(body)) return HttpServerResponse.text("Unreadable body", { status: 400 })
-	const relay = yield* Effect.promise(() =>
-		verifyRelay(client.value, provider.value, request.headers, body.value),
-	)
+	const relay = yield* verifyRelay(client.value, provider.value, request.headers, body.value)
 	if (!relay.ok) {
 		yield* Effect.logWarning("Relayed webhook refused", {
 			provider: provider.value,
@@ -188,10 +186,7 @@ export const handleBrokeredWebhookRoute = Effect.gen(function* () {
 		const answer = yield* applySlackDelivery(body.value)
 		return HttpServerResponse.jsonUnsafe(answer)
 	}
-	const payload = yield* Effect.try({
-		try: () => JSON.parse(body.value) as unknown,
-		catch: () => "not json" as const,
-	}).pipe(Effect.option)
+	const payload = yield* decodeJsonBody(body.value).pipe(Effect.option)
 	if (Option.isNone(payload)) return HttpServerResponse.text("Body is not JSON", { status: 400 })
 	const answer = yield* dispatchGitHubEvent({
 		eventType: relay.value.event,

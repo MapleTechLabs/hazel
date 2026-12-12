@@ -1,7 +1,8 @@
 /**
  * A channel's details on a phone (Slack's): its icon and name, then a row for each settings page,
  * each pushed with the system's back. The web shows the same pages as tabs under its own header
- * (`shell/ChannelSettingsHeader`), which keeps its "Back to channel" link.
+ * (`shell/ChannelSettingsHeader`), which keeps its "Back to channel" link; a stacked browser, which
+ * has no system back, shows this list with that link on top (`backHref`).
  */
 import { Subscription, UiSchema } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"
@@ -11,7 +12,12 @@ import { Schema } from "effect"
 import { AppRoute, hrefOf } from "../app/route"
 import { ChannelSummary, channelStream } from "../shell/queries"
 
-export const ChannelDetailsProps = Schema.Struct({ orgSlug: Schema.String, channelId: ChannelId })
+export const ChannelDetailsProps = Schema.Struct({
+	orgSlug: Schema.String,
+	channelId: ChannelId,
+	/** The channel, for a host with no back of its own (the browser). */
+	backHref: Schema.optionalKey(Schema.String),
+})
 export type ChannelDetailsProps = typeof ChannelDetailsProps.Type
 
 const DetailsMessage = UiSchema.TaggedEnum({ UpdatedChannel: { channel: Schema.NullOr(ChannelSummary) } })
@@ -67,6 +73,9 @@ export const ChannelDetails = Hazel.component({
 			.key("details")
 			.density("relaxed")
 			.children(
+				h.props.backHref === undefined
+					? null
+					: h.link.label("Back to channel").href(h.props.backHref).tone("muted").icon("arrow-left"),
 				h.stack
 					.key("header")
 					.axis("horizontal")

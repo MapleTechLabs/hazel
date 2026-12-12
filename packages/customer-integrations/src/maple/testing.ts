@@ -12,9 +12,11 @@
  * records every call, so a test can assert what a page cost, that the key only travels in the
  * `Authorization` header, and that `accept` offers the two media types Maple's route demands.
  */
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { MAPLE_API_URL, RUN_SQL_ROW_CAP } from "./wire"
+
+const decodeBody = Schema.decodeSync(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))
 
 /** One raw `product_events` row, as the fake's warehouse holds it. */
 export interface MapleEvent {
@@ -249,9 +251,8 @@ export const fakeMapleHttpClient = (fake: FakeMapleState) =>
 						: request.body._tag === "Raw" && typeof request.body.body === "string"
 							? request.body.body
 							: ""
-				// SAFETY: every body this fake is sent is the adapter's own request object, serialized
-				// by `bodyJsonUnsafe` a moment ago, so it parses back to a record.
-				const body = raw === "" ? {} : (JSON.parse(raw) as Record<string, unknown>)
+				// Every body this fake is sent is the adapter's own request object.
+				const body = raw === "" ? {} : decodeBody(raw)
 				const throttled = fake.throttleAfter !== null && fake.calls.length >= fake.throttleAfter
 				if (throttled) fake.throttled += 1
 				const response =

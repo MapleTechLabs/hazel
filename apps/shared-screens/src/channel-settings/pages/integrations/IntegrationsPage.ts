@@ -17,7 +17,7 @@ import {
 } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import type { MenuGroups } from "@hazel/ui/vocabulary/content"
-import { Cause, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Cause, Duration, Effect, Layer, Option, Schema } from "effect"
 import { type AppToast, Navigate, ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import * as Confirm from "../../../components/ConfirmAction"
@@ -26,6 +26,7 @@ import { CommonReason, copyOf, errorToast, reasonOf, successToast } from "../../
 import { connectionsStream } from "../../../settings/integrations/data"
 import { webhookNameError } from "../../name-rules"
 import { isRetryable, pageHeader } from "../../ui"
+import { epochMsOf } from "../../../lib/instant"
 
 export const Webhook = Schema.Struct({
 	id: ChannelWebhookId,
@@ -229,13 +230,6 @@ export const providerLogoUrl = (provider: Provider) =>
 
 // COMMANDS
 
-const msOf = (date: unknown): number | null =>
-	date === null || date === undefined
-		? null
-		: DateTime.isDateTime(date)
-			? DateTime.toEpochMillis(date)
-			: new Date(date as string | Date).getTime()
-
 /** A request's failures the page does not name, as their common reason; an interrupt stays one. */
 const orCommon =
 	<Msg>(onFailure: (reason: CommonReason) => Msg) =>
@@ -288,7 +282,8 @@ export class ListWebhooks extends Command.Service<ListWebhooks>()("hazel/channel
 									avatarUrl: webhook.avatarUrl ?? null,
 									tokenSuffix: webhook.tokenSuffix,
 									isEnabled: webhook.isEnabled,
-									lastUsedAtMs: msOf(webhook.lastUsedAt),
+									lastUsedAtMs:
+										webhook.lastUsedAt == null ? null : epochMsOf(webhook.lastUsedAt),
 								})),
 							}),
 						),

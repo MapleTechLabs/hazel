@@ -50,9 +50,6 @@
 			"values": ["neutral", "accent", "warning", "danger"]
 		}
 	],
-	"pending": {
-		"ios": "S1"
-	},
 	"aria": [
 		{
 			"role": "button",

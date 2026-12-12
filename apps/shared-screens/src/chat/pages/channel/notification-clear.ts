@@ -10,13 +10,15 @@ import { Match, Schema } from "effect"
  * or a channel switch has not reached the server yet, so messages can still count on the open
  * channel. The machine guarantees:
  *
- * 1. The channel is cleared once per visit, as soon as the page is ready and the read position the
- *    visit starts from is captured (`new-messages.ts`), so clearing does not move it first.
+ * 1. The channel is cleared once per visit, as soon as the page is ready, the read position the
+ *    visit starts from is captured (`new-messages.ts`), so clearing does not move it first, and the
+ *    page is the screen in front (a phone keeps covered pages and other tabs' alive).
  * 2. Once cleared, a badge that comes back while the window is focused is cleared again; while
  *    the window is in the background it stays, and clears when focus returns.
  * 3. At most one clear is in flight. A badge seen while one is in flight is checked again when it
  *    lands (the clear resolves only after its write has synced, so the count is current by then).
- * 4. A failed clear is retried after a growing backoff, except for a channel that is gone.
+ * 4. A failed clear is retried after a growing backoff, except for a channel that is gone; a
+ *    retry, like the first clear, waits for the page to be in front.
  * 5. Marking the channel read (Escape) clears it now, unless a clear is already in flight.
  */
 
@@ -46,8 +48,10 @@ export const Model = Schema.Struct({
 	isReady: Schema.Boolean,
 	/** The visit's read position is captured: clearing may move it now. */
 	isCaptured: Schema.Boolean,
-	/** The window is focused and the document visible. */
+	/** The window is focused and the document visible, and the page is the screen in front. */
 	isFocused: Schema.Boolean,
+	/** The page is the screen in front (always, on a host that shows one page at a time). */
+	isInFront: Schema.Boolean,
 	/** The signed-in user's unread notifications in this channel, as the sidebar shows them. */
 	unread: Schema.Finite,
 })
@@ -59,6 +63,7 @@ export const init = (options: { readonly isFocused: boolean }): Model => ({
 	isReady: false,
 	isCaptured: false,
 	isFocused: options.isFocused,
+	isInFront: true,
 	unread: 0,
 })
 
@@ -66,6 +71,7 @@ export type Event =
 	| { readonly _tag: "ChangedReady"; readonly isReady: boolean }
 	| { readonly _tag: "Captured" }
 	| { readonly _tag: "ChangedFocus"; readonly isFocused: boolean }
+	| { readonly _tag: "ChangedInFront"; readonly isInFront: boolean }
 	| { readonly _tag: "ChangedUnread"; readonly unread: number }
 	| { readonly _tag: "Succeeded" }
 	| { readonly _tag: "Failed"; readonly isChannelGone: boolean }
@@ -84,6 +90,7 @@ export interface Transition {
 const isClearDue = (model: Model) =>
 	model.isReady &&
 	model.isCaptured &&
+	model.isInFront &&
 	(model.phase._tag === "Owed" || (model.phase._tag === "Settled" && model.isFocused && model.unread > 0))
 
 /** Sends a clear when one is due; every transition ends here. */
@@ -99,6 +106,7 @@ export const transition = (model: Model, event: Event): Transition =>
 		ChangedReady: ({ isReady }) => settle({ ...model, isReady }),
 		Captured: () => settle({ ...model, isCaptured: true }),
 		ChangedFocus: ({ isFocused }) => settle({ ...model, isFocused }),
+		ChangedInFront: ({ isInFront }) => settle({ ...model, isInFront }),
 		ChangedUnread: ({ unread }) => settle({ ...model, unread: Math.max(0, unread) }),
 		// A result with nothing in flight (a late one from before a retry) changes nothing.
 		Succeeded: () =>

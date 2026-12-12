@@ -15,28 +15,28 @@
  * is encrypt-then-sign: ECDH-ES (an ephemeral key) + HKDF + AES-GCM, with the instance id bound into
  * the key derivation and the AAD, then the whole compact string signed by the broker.
  */
+import { base64url, bytesOf, CryptoError, subtleInfallible, trySubtle } from "@hazel/backend-core/crypto"
 import { OrganizationId, UserId } from "@hazel/schema"
-import { Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 
 export type Jwk = JsonWebKey
 
-const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 
 export const toBase64Url = (bytes: ArrayBuffer | Uint8Array): string =>
-	Buffer.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).toString("base64url")
-
-const BASE64URL = /^[A-Za-z0-9_-]*$/
+	base64url.encode(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes))
 
 /** Bytes of base64url text; `undefined` for anything outside the alphabet. */
 export const fromBase64Url = (text: string): Uint8Array<ArrayBuffer> | undefined =>
-	BASE64URL.test(text) ? new Uint8Array(Buffer.from(text, "base64url")) : undefined
+	Option.getOrUndefined(base64url.decode(text))
 
-const utf8 = (text: string): Uint8Array<ArrayBuffer> => encoder.encode(text) as Uint8Array<ArrayBuffer>
+const utf8 = bytesOf
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
 
-const randomId = () => toBase64Url(crypto.getRandomValues(new Uint8Array(16)))
+const randomBytes = (size: number) => Effect.sync(() => crypto.getRandomValues(new Uint8Array(size)))
+
+const randomId = Effect.map(randomBytes(16), toBase64Url)
 
 // ─── Keys ────────────────────────────────────────────────────────────────────
 
@@ -69,70 +69,90 @@ export const decodeP256Jwk = Schema.decodeUnknownOption(Schema.fromJsonString(P2
 /** The public half of a P-256 JWK: its curve point and nothing else. */
 export const publicOf = (jwk: Jwk): Jwk => ({ kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y })
 
-const exportJwk = (key: CryptoKey) => crypto.subtle.exportKey("jwk", key) as Promise<Jwk>
+/** Our own extractable key: exporting it cannot fail. */
+const exportJwk = (key: CryptoKey) =>
+	subtleInfallible("JWK export", (subtle) => subtle.exportKey("jwk", key) as Promise<Jwk>)
 
 const stripMeta = (jwk: Jwk): Jwk => ({ kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, d: jwk.d })
 
 /** A fresh instance keypair: the private half for its env file, the public half for Hazel's registry. */
-export const generateInstanceKeys = async (): Promise<{
-	readonly privateKey: { readonly enc: Jwk; readonly sig: Jwk }
-	readonly publicKey: { readonly enc: Jwk; readonly sig: Jwk }
-}> => {
-	const enc = await crypto.subtle.generateKey(ECDH, true, ["deriveBits"])
-	const sig = await crypto.subtle.generateKey(ECDSA, true, ["sign", "verify"])
-	const encPrivate = stripMeta(await exportJwk(enc.privateKey))
-	const sigPrivate = stripMeta(await exportJwk(sig.privateKey))
+export const generateInstanceKeys = Effect.gen(function* () {
+	const enc = yield* subtleInfallible("ECDH key generation", (subtle) =>
+		subtle.generateKey(ECDH, true, ["deriveBits"]),
+	)
+	const sig = yield* subtleInfallible("ECDSA key generation", (subtle) =>
+		subtle.generateKey(ECDSA, true, ["sign", "verify"]),
+	)
+	const encPrivate = stripMeta(yield* exportJwk(enc.privateKey))
+	const sigPrivate = stripMeta(yield* exportJwk(sig.privateKey))
 	return {
 		privateKey: { enc: encPrivate, sig: sigPrivate },
 		publicKey: { enc: publicOf(encPrivate), sig: publicOf(sigPrivate) },
-	}
-}
+	} as const
+})
 
 /** A fresh broker signing key (`OAUTH_BROKER_SIGNING_KEY`) and its public half. */
-export const generateBrokerSigningKey = async (): Promise<{
-	readonly privateKey: Jwk
-	readonly publicKey: Jwk
-}> => {
-	const pair = await crypto.subtle.generateKey(ECDSA, true, ["sign", "verify"])
-	const privateKey = stripMeta(await exportJwk(pair.privateKey))
-	return { privateKey, publicKey: publicOf(privateKey) }
-}
+export const generateBrokerSigningKey = Effect.gen(function* () {
+	const pair = yield* subtleInfallible("ECDSA key generation", (subtle) =>
+		subtle.generateKey(ECDSA, true, ["sign", "verify"]),
+	)
+	const privateKey = stripMeta(yield* exportJwk(pair.privateKey))
+	return { privateKey, publicKey: publicOf(privateKey) } as const
+})
 
 /** 32 random bytes, base64url: `OAUTH_BROKER_STATE_KEY`. */
-export const generateStateKey = (): string => toBase64Url(crypto.getRandomValues(new Uint8Array(32)))
+export const generateStateKey = Effect.map(randomBytes(32), toBase64Url)
 
-const importSigner = (jwk: Jwk) => crypto.subtle.importKey("jwk", stripMeta(jwk), ECDSA, false, ["sign"])
-const importVerifier = (jwk: Jwk) => crypto.subtle.importKey("jwk", publicOf(jwk), ECDSA, false, ["verify"])
-
-/** ECDSA P-256 / SHA-256 over `data`, base64url (raw r‖s). */
-export const sign = async (privateJwk: Jwk, data: string): Promise<string> =>
-	toBase64Url(await crypto.subtle.sign(ECDSA_SIGN, await importSigner(privateJwk), utf8(data)))
+/** ECDSA P-256 / SHA-256 over `data`, base64url (raw r‖s). Fails for a key that is not a P-256 private key. */
+export const sign = (privateJwk: Jwk, data: string): Effect.Effect<string, CryptoError> =>
+	trySubtle("ECDSA sign", async (subtle) =>
+		toBase64Url(
+			await subtle.sign(
+				ECDSA_SIGN,
+				await subtle.importKey("jwk", stripMeta(privateJwk), ECDSA, false, ["sign"]),
+				utf8(data),
+			),
+		),
+	)
 
 /** Whether `signature` is `publicJwk`'s over `data`; any malformed input is a `false`. */
-export const verify = async (publicJwk: Jwk, data: string, signature: string): Promise<boolean> => {
+export const verify = (publicJwk: Jwk, data: string, signature: string): Effect.Effect<boolean> => {
 	const bytes = fromBase64Url(signature)
-	if (!bytes || bytes.length !== 64) return false
-	try {
-		return await crypto.subtle.verify(ECDSA_SIGN, await importVerifier(publicJwk), bytes, utf8(data))
-	} catch {
-		return false
-	}
+	if (!bytes || bytes.length !== 64) return Effect.succeed(false)
+	return trySubtle("ECDSA verify", async (subtle) =>
+		subtle.verify(
+			ECDSA_SIGN,
+			await subtle.importKey("jwk", publicOf(publicJwk), ECDSA, false, ["verify"]),
+			bytes,
+			utf8(data),
+		),
+	).pipe(Effect.catchTag("CryptoError", () => Effect.succeed(false)))
 }
 
+/** The broker's state key; fails for anything but at least 32 bytes of base64url. */
 const importHmac = (keyBase64Url: string) => {
 	const raw = fromBase64Url(keyBase64Url)
-	if (!raw || raw.length < 32) throw new Error("The HMAC key must be at least 32 bytes of base64url")
-	return crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"])
+	return !raw || raw.length < 32
+		? Effect.fail(new CryptoError({ message: "The HMAC key must be at least 32 bytes of base64url" }))
+		: trySubtle("HMAC key import", (subtle) =>
+				subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]),
+			)
 }
 
-const hmac = async (keyBase64Url: string, data: string) =>
-	toBase64Url(await crypto.subtle.sign("HMAC", await importHmac(keyBase64Url), utf8(data)))
+const hmac = (keyBase64Url: string, data: string) =>
+	Effect.flatMap(importHmac(keyBase64Url), (key) =>
+		subtleInfallible("HMAC sign", async (subtle) =>
+			toBase64Url(await subtle.sign("HMAC", key, utf8(data))),
+		),
+	)
 
 /** Constant-time (WebCrypto's `verify`). */
-const hmacVerify = async (keyBase64Url: string, data: string, signature: string) => {
+const hmacVerify = (keyBase64Url: string, data: string, signature: string) => {
 	const bytes = fromBase64Url(signature)
-	if (!bytes || bytes.length !== 32) return false
-	return crypto.subtle.verify("HMAC", await importHmac(keyBase64Url), bytes, utf8(data))
+	if (!bytes || bytes.length !== 32) return Effect.succeed(false)
+	return Effect.flatMap(importHmac(keyBase64Url), (key) =>
+		subtleInfallible("HMAC verify", (subtle) => subtle.verify("HMAC", key, bytes, utf8(data))),
+	)
 }
 
 /** The UTF-8 text of a base64url part; empty for anything outside the alphabet. */
@@ -145,7 +165,8 @@ export type Verified<A> =
 	| { readonly ok: true; readonly value: A }
 	| { readonly ok: false; readonly reason: string }
 
-const refuse = <A>(reason: string): Verified<A> => ({ ok: false, reason })
+export const refuse = <A>(reason: string): Verified<A> => ({ ok: false, reason })
+export const accept = <A>(value: A): Verified<A> => ({ ok: true, value })
 
 /** Room for clock skew between the broker and an instance. */
 const SKEW_SECONDS = 60
@@ -183,9 +204,14 @@ export type SealedClaims = typeof SealedClaims.Type
 const decodeSealedHeader = Schema.decodeUnknownOption(Schema.fromJsonString(SealedHeader))
 const decodeSealedClaims = Schema.decodeUnknownOption(Schema.fromJsonString(SealedClaims))
 
-const sealKey = async (sharedSecret: ArrayBuffer, instanceId: string, usage: "encrypt" | "decrypt") => {
-	const ikm = await crypto.subtle.importKey("raw", sharedSecret, "HKDF", false, ["deriveKey"])
-	return crypto.subtle.deriveKey(
+const sealKey = async (
+	subtle: SubtleCrypto,
+	sharedSecret: ArrayBuffer,
+	instanceId: string,
+	usage: "encrypt" | "decrypt",
+) => {
+	const ikm = await subtle.importKey("raw", sharedSecret, "HKDF", false, ["deriveKey"])
+	return subtle.deriveKey(
 		{ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: utf8(`${SEAL_INFO}|${instanceId}`) },
 		ikm,
 		{ name: "AES-GCM", length: 256 },
@@ -201,7 +227,7 @@ export const SEALED_TTL_SECONDS = 5 * 60
  * Encrypts `claims` to the instance's `enc` key and signs the result with the broker's key:
  * `header.iv.ciphertext.signature`, each part base64url.
  */
-export const seal = async (input: {
+export const seal = Effect.fn("OAuthBroker.seal")(function* (input: {
 	readonly instanceId: string
 	readonly instanceEncKey: Jwk
 	readonly brokerSigningKey: Jwk
@@ -211,7 +237,7 @@ export const seal = async (input: {
 	readonly data: unknown
 	readonly now?: number
 	readonly ttlSeconds?: number
-}): Promise<string> => {
+}) {
 	const iat = input.now ?? nowSeconds()
 	const claims: SealedClaims = {
 		iss: "hazel-oauth-broker",
@@ -223,35 +249,34 @@ export const seal = async (input: {
 		state: input.state,
 		data: input.data,
 	}
-	const ephemeral = await crypto.subtle.generateKey(ECDH, true, ["deriveBits"])
-	const recipient = await crypto.subtle.importKey("jwk", publicOf(input.instanceEncKey), ECDH, false, [])
-	const shared = await crypto.subtle.deriveBits(
-		{ name: "ECDH", public: recipient },
-		ephemeral.privateKey,
-		256,
-	)
-	const header = {
-		v: 1,
-		alg: SEAL_ALG,
-		kid: input.instanceId,
-		epk: publicOf(await exportJwk(ephemeral.publicKey)),
-	}
-	const headerPart = toBase64Url(utf8(JSON.stringify(header)))
-	const iv = crypto.getRandomValues(new Uint8Array(12))
-	const ciphertext = await crypto.subtle.encrypt(
-		{ name: "AES-GCM", iv, additionalData: utf8(headerPart) },
-		await sealKey(shared, input.instanceId, "encrypt"),
-		utf8(JSON.stringify(claims)),
-	)
-	const compact = `${headerPart}.${toBase64Url(iv)}.${toBase64Url(ciphertext)}`
-	return `${compact}.${await sign(input.brokerSigningKey, compact)}`
-}
+	const iv = yield* randomBytes(12)
+	// The instance's key comes from the registry: a malformed one fails here.
+	const compact = yield* trySubtle("seal", async (subtle) => {
+		const ephemeral = await subtle.generateKey(ECDH, true, ["deriveBits"])
+		const recipient = await subtle.importKey("jwk", publicOf(input.instanceEncKey), ECDH, false, [])
+		const shared = await subtle.deriveBits({ name: "ECDH", public: recipient }, ephemeral.privateKey, 256)
+		const header = {
+			v: 1,
+			alg: SEAL_ALG,
+			kid: input.instanceId,
+			epk: publicOf((await subtle.exportKey("jwk", ephemeral.publicKey)) as Jwk),
+		}
+		const headerPart = toBase64Url(utf8(JSON.stringify(header)))
+		const ciphertext = await subtle.encrypt(
+			{ name: "AES-GCM", iv, additionalData: utf8(headerPart) },
+			await sealKey(subtle, shared, input.instanceId, "encrypt"),
+			utf8(JSON.stringify(claims)),
+		)
+		return `${headerPart}.${toBase64Url(iv)}.${toBase64Url(ciphertext)}`
+	})
+	return `${compact}.${yield* sign(input.brokerSigningKey, compact)}`
+})
 
 /**
  * Opens a sealed payload: the broker's signature first, then the instance it is for, the decryption,
  * its kind, provider and expiry. Every refusal names why, never echoing the payload.
  */
-export const open = async (input: {
+export const open = Effect.fn("OAuthBroker.open")(function* (input: {
 	readonly sealed: string
 	readonly instanceId: string
 	readonly instancePrivateEncKey: Jwk
@@ -259,48 +284,43 @@ export const open = async (input: {
 	readonly provider: string
 	readonly kind: SealedKind
 	readonly now?: number
-}): Promise<Verified<SealedClaims>> => {
-	if (input.sealed.length > MAX_SEALED_LENGTH) return refuse("too large")
+}) {
+	if (input.sealed.length > MAX_SEALED_LENGTH) return refuse<SealedClaims>("too large")
 	const parts = input.sealed.split(".")
-	if (parts.length !== 4) return refuse("malformed")
+	if (parts.length !== 4) return refuse<SealedClaims>("malformed")
 	const [headerPart, ivPart, ciphertextPart, signature] = parts as [string, string, string, string]
 	const compact = `${headerPart}.${ivPart}.${ciphertextPart}`
-	if (!(await verify(input.brokerPublicKey, compact, signature))) return refuse("bad signature")
+	if (!(yield* verify(input.brokerPublicKey, compact, signature)))
+		return refuse<SealedClaims>("bad signature")
 	const header = decodeSealedHeader(textPart(headerPart))
-	if (Option.isNone(header)) return refuse("malformed header")
-	if (header.value.kid !== input.instanceId) return refuse("for another instance")
+	if (Option.isNone(header)) return refuse<SealedClaims>("malformed header")
+	if (header.value.kid !== input.instanceId) return refuse<SealedClaims>("for another instance")
 	const iv = fromBase64Url(ivPart)
 	const ciphertext = fromBase64Url(ciphertextPart)
-	if (!iv || iv.length !== 12 || !ciphertext) return refuse("malformed")
-	let plaintext: ArrayBuffer
-	try {
-		const ephemeral = await crypto.subtle.importKey("jwk", publicOf(header.value.epk), ECDH, false, [])
-		const own = await crypto.subtle.importKey(
-			"jwk",
-			stripMeta(input.instancePrivateEncKey),
-			ECDH,
-			false,
-			["deriveBits"],
-		)
-		const shared = await crypto.subtle.deriveBits({ name: "ECDH", public: ephemeral }, own, 256)
-		plaintext = await crypto.subtle.decrypt(
+	if (!iv || iv.length !== 12 || !ciphertext) return refuse<SealedClaims>("malformed")
+	const plaintext = yield* trySubtle("open", async (subtle) => {
+		const ephemeral = await subtle.importKey("jwk", publicOf(header.value.epk), ECDH, false, [])
+		const own = await subtle.importKey("jwk", stripMeta(input.instancePrivateEncKey), ECDH, false, [
+			"deriveBits",
+		])
+		const shared = await subtle.deriveBits({ name: "ECDH", public: ephemeral }, own, 256)
+		return subtle.decrypt(
 			{ name: "AES-GCM", iv, additionalData: utf8(headerPart) },
-			await sealKey(shared, input.instanceId, "decrypt"),
+			await sealKey(subtle, shared, input.instanceId, "decrypt"),
 			ciphertext,
 		)
-	} catch {
-		return refuse("cannot decrypt")
-	}
-	const claims = decodeSealedClaims(decoder.decode(plaintext))
-	if (Option.isNone(claims)) return refuse("malformed claims")
+	}).pipe(Effect.option)
+	if (Option.isNone(plaintext)) return refuse<SealedClaims>("cannot decrypt")
+	const claims = decodeSealedClaims(decoder.decode(plaintext.value))
+	if (Option.isNone(claims)) return refuse<SealedClaims>("malformed claims")
 	const now = input.now ?? nowSeconds()
-	if (claims.value.aud !== input.instanceId) return refuse("for another instance")
-	if (claims.value.kind !== input.kind) return refuse("wrong kind")
-	if (claims.value.provider !== input.provider) return refuse("wrong provider")
-	if (claims.value.exp < now) return refuse("expired")
-	if (claims.value.iat > now + SKEW_SECONDS) return refuse("issued in the future")
-	return { ok: true, value: claims.value }
-}
+	if (claims.value.aud !== input.instanceId) return refuse<SealedClaims>("for another instance")
+	if (claims.value.kind !== input.kind) return refuse<SealedClaims>("wrong kind")
+	if (claims.value.provider !== input.provider) return refuse<SealedClaims>("wrong provider")
+	if (claims.value.exp < now) return refuse<SealedClaims>("expired")
+	if (claims.value.iat > now + SKEW_SECONDS) return refuse<SealedClaims>("issued in the future")
+	return accept(claims.value)
+})
 
 // ─── The instance's OAuth state (instance → broker → instance) ───────────────
 
@@ -325,37 +345,39 @@ export const STATE_TTL_SECONDS = 15 * 60
 const MAX_STATE_LENGTH = 4096
 
 /** The instance signs its state, so neither the broker nor anyone else can start a flow in its name. */
-export const signCustomerState = async (
+export const signCustomerState = (
 	instanceSigningKey: Jwk,
 	state: Omit<CustomerState, "v" | "exp" | "nonce">,
 	now = nowSeconds(),
-): Promise<string> => {
-	const body = toBase64Url(
-		utf8(JSON.stringify({ v: 1, ...state, exp: now + STATE_TTL_SECONDS, nonce: randomId() })),
-	)
-	return `${body}.${await sign(instanceSigningKey, `hazel-oauth-state.${body}`)}`
-}
+): Effect.Effect<string, CryptoError> =>
+	Effect.gen(function* () {
+		const nonce = yield* randomId
+		const body = toBase64Url(
+			utf8(JSON.stringify({ v: 1, ...state, exp: now + STATE_TTL_SECONDS, nonce })),
+		)
+		return `${body}.${yield* sign(instanceSigningKey, `hazel-oauth-state.${body}`)}`
+	})
 
 /** Checked by the broker at the start (with the registry's key) and by the instance at the end. */
-export const verifyCustomerState = async (
+export const verifyCustomerState = Effect.fn("OAuthBroker.verifyCustomerState")(function* (
 	instanceSigningPublicKey: Jwk,
 	token: string,
 	expect: { readonly instanceId: string; readonly provider: string; readonly now?: number },
-): Promise<Verified<CustomerState>> => {
-	if (token.length > MAX_STATE_LENGTH) return refuse("too large")
+) {
+	if (token.length > MAX_STATE_LENGTH) return refuse<CustomerState>("too large")
 	const parts = token.split(".")
-	if (parts.length !== 2) return refuse("malformed")
+	if (parts.length !== 2) return refuse<CustomerState>("malformed")
 	const [body, signature] = parts as [string, string]
-	if (!(await verify(instanceSigningPublicKey, `hazel-oauth-state.${body}`, signature))) {
-		return refuse("bad signature")
+	if (!(yield* verify(instanceSigningPublicKey, `hazel-oauth-state.${body}`, signature))) {
+		return refuse<CustomerState>("bad signature")
 	}
 	const state = decodeCustomerState(textPart(body))
-	if (Option.isNone(state)) return refuse("malformed")
-	if (state.value.instance !== expect.instanceId) return refuse("for another instance")
-	if (state.value.provider !== expect.provider) return refuse("wrong provider")
-	if (state.value.exp < (expect.now ?? nowSeconds())) return refuse("expired")
-	return { ok: true, value: state.value }
-}
+	if (Option.isNone(state)) return refuse<CustomerState>("malformed")
+	if (state.value.instance !== expect.instanceId) return refuse<CustomerState>("for another instance")
+	if (state.value.provider !== expect.provider) return refuse<CustomerState>("wrong provider")
+	if (state.value.exp < (expect.now ?? nowSeconds())) return refuse<CustomerState>("expired")
+	return accept(state.value)
+})
 
 // ─── The broker's state (broker → provider → broker) ─────────────────────────
 
@@ -380,33 +402,39 @@ const decodeBrokerState = Schema.decodeUnknownOption(Schema.fromJsonString(Broke
 export const isBrokerState = (state: string | undefined): state is string =>
 	state?.startsWith(BROKER_STATE_PREFIX) ?? false
 
-export const signBrokerState = async (
+/** Fails only for a state key that is not at least 32 bytes of base64url. */
+export const signBrokerState = (
 	stateKey: string,
 	state: Omit<BrokerState, "iat" | "exp" | "n">,
 	now = nowSeconds(),
-): Promise<string> => {
-	const body = toBase64Url(
-		utf8(JSON.stringify({ ...state, iat: now, exp: now + STATE_TTL_SECONDS, n: randomId() })),
-	)
-	return `${BROKER_STATE_PREFIX}${body}.${await hmac(stateKey, `hazel-broker-state.${body}`)}`
-}
+): Effect.Effect<string, CryptoError> =>
+	Effect.gen(function* () {
+		const n = yield* randomId
+		const body = toBase64Url(
+			utf8(JSON.stringify({ ...state, iat: now, exp: now + STATE_TTL_SECONDS, n })),
+		)
+		return `${BROKER_STATE_PREFIX}${body}.${yield* hmac(stateKey, `hazel-broker-state.${body}`)}`
+	})
 
-export const verifyBrokerState = async (
+/** Fails only for a state key that is not at least 32 bytes of base64url. */
+export const verifyBrokerState = Effect.fn("OAuthBroker.verifyBrokerState")(function* (
 	stateKey: string,
 	token: string,
 	expect: { readonly provider: string; readonly now?: number },
-): Promise<Verified<BrokerState>> => {
-	if (!isBrokerState(token) || token.length > MAX_STATE_LENGTH * 2) return refuse("malformed")
+) {
+	if (!isBrokerState(token) || token.length > MAX_STATE_LENGTH * 2) return refuse<BrokerState>("malformed")
 	const parts = token.slice(BROKER_STATE_PREFIX.length).split(".")
-	if (parts.length !== 2) return refuse("malformed")
+	if (parts.length !== 2) return refuse<BrokerState>("malformed")
 	const [body, signature] = parts as [string, string]
-	if (!(await hmacVerify(stateKey, `hazel-broker-state.${body}`, signature))) return refuse("bad signature")
+	if (!(yield* hmacVerify(stateKey, `hazel-broker-state.${body}`, signature))) {
+		return refuse<BrokerState>("bad signature")
+	}
 	const state = decodeBrokerState(textPart(body))
-	if (Option.isNone(state)) return refuse("malformed")
-	if (state.value.p !== expect.provider) return refuse("wrong provider")
-	if (state.value.exp < (expect.now ?? nowSeconds())) return refuse("expired")
-	return { ok: true, value: state.value }
-}
+	if (Option.isNone(state)) return refuse<BrokerState>("malformed")
+	if (state.value.p !== expect.provider) return refuse<BrokerState>("wrong provider")
+	if (state.value.exp < (expect.now ?? nowSeconds())) return refuse<BrokerState>("expired")
+	return accept(state.value)
+})
 
 // ─── Signed requests (relayed webhooks, refresh requests) ────────────────────
 

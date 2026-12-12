@@ -1,4 +1,7 @@
 import { ChannelId, type MessageId } from "@hazel/schema"
+import { Effect } from "effect"
+import { Digest } from "effect/crypto"
+import { uuidFromHash } from "./uuid"
 
 /**
  * What a thread is called until someone renames it. Automatic naming renames only a thread still
@@ -11,16 +14,17 @@ export const CALL_CHAT_NAME = "Call chat"
 /**
  * The id a thread on `messageId` gets when its creator names none (`channel.createThread`): derived
  * from the message, so a retried or racing create answers with the same thread instead of opening
- * another. The first 16 bytes of a SHA-256, shaped as an RFC 4122 v4 UUID.
+ * another. The first 16 bytes of a SHA-256, shaped as an RFC 4122 v4 UUID. Client and server both
+ * compute it, on WebCrypto (`threadChannelIdOf` takes the host's digest where there is none).
  */
-export const derivedThreadChannelId = async (messageId: MessageId): Promise<ChannelId> => {
-	const digest = new Uint8Array(
-		await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`hazel.thread:${messageId}`)),
-	)
-	digest[6] = (digest[6]! & 0x0f) | 0x40
-	digest[8] = (digest[8]! & 0x3f) | 0x80
-	const hex = Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("")
-	return ChannelId.make(
-		`${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`,
-	)
-}
+export const derivedThreadChannelId = (messageId: MessageId): Effect.Effect<ChannelId> =>
+	threadChannelIdOf(messageId).pipe(Effect.provide(Digest.layerWebCrypto))
+
+/**
+ * `derivedThreadChannelId` on the host's `Digest`, for a client whose runtime has no WebCrypto (the
+ * native app's JavaScriptCore).
+ */
+export const threadChannelIdOf = (messageId: MessageId): Effect.Effect<ChannelId, never, Digest.Digest> =>
+	Digest.Digest.use((digest) =>
+		digest.digest(Digest.sha256, new TextEncoder().encode(`hazel.thread:${messageId}`)),
+	).pipe(Effect.map((hash) => ChannelId.make(uuidFromHash(hash, 4))))

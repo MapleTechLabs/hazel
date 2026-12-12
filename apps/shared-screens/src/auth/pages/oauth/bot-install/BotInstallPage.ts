@@ -11,7 +11,7 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Cause, Effect, Layer, Match, Option, Schema } from "effect"
 import { liveQuery } from "../../../../app/live"
-import { Leave } from "../../../../app/requests"
+import { Leave, Navigate } from "../../../../app/requests"
 import { isSessionLoading, Session } from "../../../../app/session"
 import { reasonOf } from "../../../../modals/feedback"
 import { authFrame, authWaiting, homeLink, messageText } from "../../../components/AuthFrame"
@@ -360,7 +360,8 @@ export const BotInstallPageNoDeps = BotInstallDef.make({
 				: $.evolve({ selectedOrganizationId: () => picked.id, approval: () => Approval.Idle() })
 		},
 		PressedSignIn: ($) =>
-			$.set({ ...$.model, approval: Approval.Leaving() }).run(Leave.make({ href: $.props.signInHref })),
+			// The shell's own sign-in screen, so a host navigates rather than opening the link.
+			$.run(Navigate.make({ href: $.props.signInHref, replace: false })),
 		PressedApprove: ($) => {
 			const { request } = $.props
 			const organizationId = $.model.selectedOrganizationId

@@ -88,14 +88,14 @@ export const unreadMuteEnd = (
 	if (mutes.some((mute) => mute.isMuted)) return undefined
 	const isUnread = hasUnreadMessages(
 		{
-			lastReadAt: row.lastReadAt ? new Date(row.lastReadAt) : null,
-			joinedAt: new Date(row.joinedAt),
-			readStateSince: row.readStateSince ? new Date(row.readStateSince) : null,
+			lastReadAt: row.lastReadAt ?? null,
+			joinedAt: row.joinedAt,
+			readStateSince: row.readStateSince,
 		},
-		{ lastMessageAt: new Date(row.lastMessageAt), lastMessageAuthorId: row.lastMessageAuthorId },
+		{ lastMessageAt: row.lastMessageAt, lastMessageAuthorId: row.lastMessageAuthorId },
 		userId,
 	)
 	if (!isUnread) return undefined
-	const untils = mutes.flatMap((mute) => (mute.until ? [new Date(mute.until).getTime()] : []))
+	const untils = mutes.flatMap((mute) => (mute.until ? [mute.until.getTime()] : []))
 	return { mutedUntilMs: untils.length === 0 ? null : Math.max(...untils) }
 }

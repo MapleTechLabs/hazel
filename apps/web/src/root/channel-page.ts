@@ -11,6 +11,7 @@ import { ChannelPage } from "@hazel/shared-screens/chat/pages/channel/ChannelPag
 import { channelPageHubsLayer } from "@hazel/shared-screens/chat/pages/channel/host"
 import { LiveConnection } from "@hazel/shared-screens/chat/rich/live-replies"
 import { Layer } from "effect"
+import * as Digest from "effect/crypto/Digest"
 import { clientData } from "~/db/client"
 // The list's HTML renders draw through this web extension.
 import "../chat/html-render-extension"
@@ -26,6 +27,8 @@ import { pickersWebLayer } from "./pickers"
 export const channelPageWebLayer = Layer.mergeAll(
 	channelPageHubsLayer,
 	channelPageHostWeb,
+	// A thread's id (`threadChannelIdOf`).
+	Digest.layerWebCrypto,
 	composerWebLayer,
 	pickersWebLayer,
 	filesHostLayer,

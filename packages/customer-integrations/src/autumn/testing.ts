@@ -7,11 +7,12 @@
  * its body or drop a customer it cannot serialize from its page. It records every call, so a test can assert how many requests a page cost, that the
  * version is pinned, and that the key only ever travels in the `Authorization` header.
  */
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { AUTUMN_API_URL } from "./http"
 
 type Row = Record<string, unknown>
+const decodeRow = Schema.decodeSync(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))
 
 export interface FakeAutumnState {
 	readonly apiKey: string
@@ -241,9 +242,8 @@ export const fakeAutumnHttpClient = (fake: FakeAutumnState) =>
 						: request.body._tag === "Raw" && typeof request.body.body === "string"
 							? request.body.body
 							: ""
-				// SAFETY: every body this fake is sent is one of the adapter's own request objects,
-				// serialized by `bodyJsonUnsafe` a moment ago, so it parses back to a record.
-				const body = raw === "" ? {} : (JSON.parse(raw) as Row)
+				// Every body this fake is sent is one of the adapter's own request objects.
+				const body = raw === "" ? {} : decodeRow(raw)
 				fake.calls.push({ path, body })
 				const throttled = fake.throttleAfter !== null && fake.calls.length > fake.throttleAfter
 				if (throttled) fake.throttled += 1

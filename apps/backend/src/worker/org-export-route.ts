@@ -4,11 +4,15 @@
  * signature is the only check, so the link works from a plain browser download. The parts are
  * streamed one after another as a single NDJSON file, one part in memory at a time.
  */
-import { Clock, Effect, Option } from "effect"
+import { OrganizationExportId, OrganizationId } from "@hazel/schema"
+import { Clock, Effect, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { OrgExports } from "../services/org-exports"
 
 const EXPORT_PATH = /^\/exports\/([0-9a-fA-F-]{36})\/([0-9a-fA-F-]{36})$/
+
+const decodeOrganizationId = Schema.decodeUnknownOption(OrganizationId)
+const decodeExportId = Schema.decodeUnknownOption(OrganizationExportId)
 
 const notFound = () => HttpServerResponse.text("Not found", { status: 404 })
 
@@ -23,10 +27,12 @@ export const OrgExportRoute = HttpRouter.use((router) =>
 				const request = yield* HttpServerRequest.HttpServerRequest
 				const url = new URL(request.url, "http://localhost")
 				const [, organizationId, exportId] = EXPORT_PATH.exec(url.pathname) ?? []
-				if (organizationId === undefined || exportId === undefined) return notFound()
+				const orgId = decodeOrganizationId(organizationId?.toLowerCase())
+				const exportIdOf = decodeExportId(exportId?.toLowerCase())
+				if (Option.isNone(orgId) || Option.isNone(exportIdOf)) return notFound()
 				const location = {
-					organizationId: organizationId.toLowerCase(),
-					exportId: exportId.toLowerCase(),
+					organizationId: orgId.value,
+					exportId: exportIdOf.value,
 					parts: Number(url.searchParams.get("parts")),
 				}
 				const expiresAt = Number(url.searchParams.get("exp"))

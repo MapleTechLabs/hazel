@@ -124,7 +124,7 @@ describe("native host wire", () => {
 			)
 			yield* Effect.promise(settle)
 			const ext = [...native.nodes.values()].filter((node) => node.tag === "hz:ext")
-			expect(ext.map((node) => JSON.parse(node.sent.get("ext") ?? "null"))).toEqual([
+			expect(ext.map((node) => node.sent.get("ext")?.value ?? null)).toEqual([
 				"MeshBackground",
 				"ActivityChart",
 			])

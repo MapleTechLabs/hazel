@@ -10,7 +10,7 @@
  *
  * Rate limits are the api Worker's (`rateLimits` in `rpc/routing.ts`).
  */
-import { BotCommandRepo, BotRepo, UserRepo } from "@hazel/backend-core"
+import { BotCommandRepo, BotRepo, Crypto, UserRepo } from "@hazel/backend-core"
 import { Database, SQLite, schema } from "@hazel/db"
 import { ActiveOrganizationRequiredError, CurrentUser, withRemapDbErrors } from "@hazel/domain"
 import { isRegisteredInstallRedirect, regionOfInstallRedirect } from "@hazel/domain/bot-install"
@@ -30,7 +30,6 @@ import {
 } from "@hazel/domain/rpc"
 import { BotId, type OrganizationId, UserId } from "@hazel/schema"
 import { Effect, Option } from "effect"
-import { Hex } from "effect/encoding"
 import { generateTransactionId } from "../../lib/create-transactionId"
 import { currentObject } from "../../lib/current-object"
 import { byIdBatch } from "../../lib/sql-limits"
@@ -53,11 +52,10 @@ import { toUserProjection, upsertUserProjection } from "../../worker/objects/org
 import { projectUserToOrgs } from "./users"
 
 /** A bot token (shown once) and its SHA-256 hash (stored). */
-const generateBotToken = Effect.promise(async () => {
+const generateBotToken = Effect.gen(function* () {
 	const random = () => crypto.randomUUID().replace(/-/g, "")
 	const token = `hzl_bot_${random()}${random()}`
-	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))
-	return { token, tokenHash: Hex.encode(new Uint8Array(digest)) }
+	return { token, tokenHash: yield* (yield* Crypto).sha256Hex(token) }
 })
 
 /** The org a bot call acts in: the routing hint. */

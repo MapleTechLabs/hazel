@@ -6,6 +6,7 @@ import { AvailableCommandsResponse } from "@hazel/domain/http"
 import { Effect, Option } from "effect"
 import { HazelApi } from "../api"
 import { Directory } from "../services/directory"
+import { orInternalServerError } from "../lib/infra-errors"
 
 /**
  * Slash commands of the bots installed in an org, from the directory: a bot is installed where
@@ -70,14 +71,7 @@ export const HttpIntegrationCommandLive = HttpApiBuilder.group(HazelApi, "integr
 				return new AvailableCommandsResponse({ commands })
 			}).pipe(
 				Effect.withSpan("IntegrationCommands.getAvailableCommands"),
-				Effect.catchTag("DatabaseError", (error) =>
-					Effect.fail(
-						InternalServerError.withCause({
-							message: "Database error while fetching commands",
-							cause: error,
-						}),
-					),
-				),
+				orInternalServerError("Database error while fetching commands"),
 			),
 		),
 )

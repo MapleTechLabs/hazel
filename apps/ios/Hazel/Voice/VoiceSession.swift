@@ -3,7 +3,7 @@ import Foundation
 import LiveKit
 import os
 
-/// One voice call on LiveKit, as the web's `engine.ts` runs it: joins the room with `voice.join`'s
+/// One voice call on LiveKit, as the web's `voice/livekit/room.ts` runs it: joins the room with `voice.join`'s
 /// credentials, publishes the mic, plays everyone else, and reports the call as a `Snapshot` on every
 /// change (who is in it, who speaks, the phase, the outputs). The script (`script/voice.ts`) owns the
 /// call's life (heartbeats, leaving); this only carries the media. The audio session is `CallAudio`'s.
@@ -21,6 +21,9 @@ final class VoiceSession {
         var output: String?
         /// The system would not give the mic (the call goes on, listening only).
         var micDenied: Bool
+        /// How LiveKit rates this client's connection (`excellent`, `good`, `poor`, `lost`,
+        /// `unknown`), as the web's `VoiceQuality`.
+        var quality: String
         /// What the system's call screen asked (`mute`, `unmute`): the script decides, as for its
         /// own buttons, and sets the mic back here. Only on the snapshot that carries the ask.
         var ask: String?
@@ -36,7 +39,7 @@ final class VoiceSession {
         let isSpeaking: Bool
     }
 
-    /// Tells the others what LiveKit does not carry: that this client is deafened (`engine.ts`).
+    /// Tells the others what LiveKit does not carry: that this client is deafened (`room.ts`).
     nonisolated static let stateTopic = "hazel.voice.state"
 
     private let room: Room
@@ -47,6 +50,8 @@ final class VoiceSession {
     private var phase = "connecting"
     private var reason: String?
     private var deafenedPeers = Set<String>()
+    /// How loud each peer plays here, by identity (0 is silent, 1 as sent); 1 without one.
+    private var volumes: [String: Double] = [:]
     private var delegate: Delegate?
     private var pending = false
 
@@ -119,6 +124,12 @@ final class VoiceSession {
         CallAudio.select(output: id)
     }
 
+    /// How loud `identity` plays here; nobody else hears a difference.
+    func setVolume(_ volume: Double, of identity: String) {
+        volumes[identity] = max(0, min(1, volume))
+        applyVolumes()
+    }
+
     /// Leaves the room; the snapshot says why (`left`, or `ended` from the system's call screen).
     func disconnect(reason: String = "left") {
         guard phase != "disconnected" else { return }
@@ -140,13 +151,18 @@ final class VoiceSession {
         _ = try await room.localParticipant.setMicrophone(enabled: !isMuted && !isDeafened && !micDenied)
     }
 
-    /// Deafened, nobody plays.
+    /// Each peer at their volume here; deafened, nobody plays.
     private func applyVolumes() {
         for participant in room.remoteParticipants.values {
+            let volume = self.volume(of: participant.identity?.stringValue)
             for publication in participant.audioTracks {
-                (publication.track as? RemoteAudioTrack)?.volume = isDeafened ? 0 : 1
+                (publication.track as? RemoteAudioTrack)?.volume = volume
             }
         }
+    }
+
+    private func volume(of identity: String?) -> Double {
+        isDeafened ? 0 : identity.flatMap { volumes[$0] } ?? 1
     }
 
     /// Sends this client's deafened state to `to` (everyone when empty).
@@ -189,6 +205,7 @@ final class VoiceSession {
             outputs: CallAudio.isInCall ? CallAudio.outputs : [],
             output: CallAudio.isInCall ? CallAudio.currentOutput : nil,
             micDenied: micDenied,
+            quality: Self.quality(room.localParticipant.connectionQuality),
             ask: ask
         ))
     }
@@ -218,6 +235,16 @@ final class VoiceSession {
         }
         // In the order they joined, as the web lists them.
         return [me] + others.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private static func quality(_ quality: ConnectionQuality) -> String {
+        switch quality {
+        case .excellent: "excellent"
+        case .good: "good"
+        case .poor: "poor"
+        case .lost: "lost"
+        default: "unknown"
+        }
     }
 
     /// The avatar `voice.join` put in the token's metadata (`{ avatarUrl }`).
@@ -259,8 +286,8 @@ final class VoiceSession {
         changed()
     }
 
-    fileprivate func subscribed(_ track: Track?) {
-        (track as? RemoteAudioTrack)?.volume = isDeafened ? 0 : 1
+    fileprivate func subscribed(_ track: Track?, of identity: String?) {
+        (track as? RemoteAudioTrack)?.volume = volume(of: identity)
         changed()
     }
 
@@ -297,6 +324,9 @@ private final class Delegate: NSObject, RoomDelegate, @unchecked Sendable {
         main { $0.left(identity) }
     }
     func room(_: Room, didUpdateSpeakingParticipants _: [Participant]) { main { $0.changed() } }
+    func room(_: Room, participant _: Participant, didUpdateConnectionQuality _: ConnectionQuality) {
+        main { $0.changed() }
+    }
     func room(_: Room, participant _: Participant, didUpdateName _: String) { main { $0.changed() } }
     func room(_: Room, participant _: Participant, didUpdateMetadata _: String?) { main { $0.changed() } }
     func room(_: Room, participant _: Participant, trackPublication _: TrackPublication, didUpdateIsMuted _: Bool) {
@@ -311,9 +341,10 @@ private final class Delegate: NSObject, RoomDelegate, @unchecked Sendable {
     func room(_: Room, participant _: LocalParticipant, didPublishTrack _: LocalTrackPublication) {
         main { $0.changed() }
     }
-    func room(_: Room, participant _: RemoteParticipant, didSubscribeTrack publication: RemoteTrackPublication) {
+    func room(_: Room, participant: RemoteParticipant, didSubscribeTrack publication: RemoteTrackPublication) {
         let track = publication.track
-        main { $0.subscribed(track) }
+        let identity = participant.identity?.stringValue
+        main { $0.subscribed(track, of: identity) }
     }
     func room(
         _: Room, participant: RemoteParticipant?, didReceiveData data: Data, forTopic topic: String,

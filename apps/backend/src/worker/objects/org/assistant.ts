@@ -669,15 +669,14 @@ export const assistantTick = Effect.fn("Assistant.tick")(function* () {
 	const db = yield* Database.Database
 	const now = new Date(yield* Clock.currentTimeMillis)
 	// At most one wait's length per alarm: the rest are due again at once and go next time.
-	const due = yield* db
-		.run(
-			SQLite.from(schema.assistantFollowersTable)
-				.select()
-				.where(($) => [$.nextStepAt.isNotNull(), $.nextStepAt.lte(now)])
-				.orderBy(($) => [[$.nextStepAt, "asc"]])
-				.limit(STEPS_PER_TICK),
-		)
-		.pipe(Effect.orDie)
+	const due = yield* db.run(
+		SQLite.from(schema.assistantFollowersTable)
+			.select()
+			.where(($) => [$.nextStepAt.isNotNull(), $.nextStepAt.lte(now)])
+			.orderBy(($) => [[$.nextStepAt, "asc"]])
+			.limit(STEPS_PER_TICK),
+	)
+
 	yield* Effect.forEach(
 		due,
 		(follower) =>
@@ -743,9 +742,9 @@ const unfollow = (threadId: AssistantThreadId) =>
  */
 const stepThread = Effect.fn("Assistant.step")(function* (follower: schema.AssistantFollower) {
 	const db = yield* Database.Database
-	const thread = Option.getOrNull(yield* findThread(follower.threadId).pipe(Effect.orDie))
+	const thread = Option.getOrNull(yield* findThread(follower.threadId))
 	if (thread === null || thread.externalThreadId === null) {
-		return yield* unfollow(follower.threadId).pipe(Effect.orDie)
+		return yield* unfollow(follower.threadId)
 	}
 	const externalThreadId = thread.externalThreadId
 	yield* Effect.annotateCurrentSpan({
@@ -772,11 +771,9 @@ const stepThread = Effect.fn("Assistant.step")(function* (follower: schema.Assis
 
 	if (outcome._tag === "Failure") {
 		const error = outcome.failure
-		yield* (
-			error.reason === "unreachable"
-				? failedStep(follower, error.message)
-				: settle(thread.id, "error", error.message, new Date(yield* Clock.currentTimeMillis))
-		).pipe(Effect.orDie)
+		yield* error.reason === "unreachable"
+			? failedStep(follower, error.message)
+			: settle(thread.id, "error", error.message, new Date(yield* Clock.currentTimeMillis))
 		return
 	}
 
@@ -787,72 +784,70 @@ const stepThread = Effect.fn("Assistant.step")(function* (follower: schema.Assis
 	})
 	const runEnded = waited.status === "idle" || TERMINAL_RUN_STATUSES.has(waited.status)
 	const waiting = waited.status === "waiting"
-	yield* db
-		.transaction(
-			Effect.gen(function* () {
-				const now = new Date(yield* Clock.currentTimeMillis)
-				const current = Option.getOrNull(yield* findThread(thread.id))
-				const latest = Option.getOrNull(
-					yield* db.first(
-						SQLite.from(schema.assistantFollowersTable)
-							.select()
-							.where(($) => [$.threadId.eq(thread.id)]),
-					),
-				)
-				// Deleted during the wait: nothing more is written for it.
-				if (current === null || latest === null) return yield* unfollow(thread.id)
-				// A follow-up or an answer re-armed the follower during the wait: keep going.
-				const rearmed = latest.updatedAt.getTime() !== follower.updatedAt.getTime()
+	yield* db.transaction(
+		Effect.gen(function* () {
+			const now = new Date(yield* Clock.currentTimeMillis)
+			const current = Option.getOrNull(yield* findThread(thread.id))
+			const latest = Option.getOrNull(
+				yield* db.first(
+					SQLite.from(schema.assistantFollowersTable)
+						.select()
+						.where(($) => [$.threadId.eq(thread.id)]),
+				),
+			)
+			// Deleted during the wait: nothing more is written for it.
+			if (current === null || latest === null) return yield* unfollow(thread.id)
+			// A follow-up or an answer re-armed the follower during the wait: keep going.
+			const rearmed = latest.updatedAt.getTime() !== follower.updatedAt.getTime()
 
-				yield* writeItems(current, activity.items, activity.activeRunId, now)
-				const asked =
-					question !== null && latest.pendingQuestion?.requestId !== question.requestId
-						? yield* insertQuestion(current, question, now)
-						: null
+			yield* writeItems(current, activity.items, activity.activeRunId, now)
+			const asked =
+				question !== null && latest.pendingQuestion?.requestId !== question.requestId
+					? yield* insertQuestion(current, question, now)
+					: null
+			yield* db.run(
+				SQLite.update(schema.assistantFollowersTable)
+					.set({
+						cursor: activity.cursor,
+						failures: 0,
+						updatedAt: now,
+						pendingQuestion: asked ?? latest.pendingQuestion,
+					})
+					.where(($) => [$.threadId.eq(thread.id)]),
+			)
+			if (activity.items.length > 0 || asked !== null) {
 				yield* db.run(
-					SQLite.update(schema.assistantFollowersTable)
-						.set({
-							cursor: activity.cursor,
-							failures: 0,
-							updatedAt: now,
-							pendingQuestion: asked ?? latest.pendingQuestion,
-						})
-						.where(($) => [$.threadId.eq(thread.id)]),
+					SQLite.update(schema.assistantThreadsTable)
+						.set({ lastActivityAt: now, updatedAt: now })
+						.where(($) => [$.id.eq(thread.id)]),
 				)
-				if (activity.items.length > 0 || asked !== null) {
-					yield* db.run(
-						SQLite.update(schema.assistantThreadsTable)
-							.set({ lastActivityAt: now, updatedAt: now })
-							.where(($) => [$.id.eq(thread.id)]),
-					)
-				}
-				if (runEnded && activity.activeRunId === null && !rearmed) {
-					const failed = waited.status === "failed"
-					return yield* settle(
-						thread.id,
-						failed ? "error" : "idle",
-						failed ? "The run failed in T3 Code." : null,
-						now,
-					)
-				}
-				const status = waiting ? "waiting" : "running"
-				if (current.status !== status) {
-					yield* db.run(
-						SQLite.update(schema.assistantThreadsTable)
-							.set({ status, errorMessage: null, updatedAt: now })
-							.where(($) => [$.id.eq(thread.id)]),
-					)
-				}
-				// Waiting on the member, or a queued run T3 Code has not started: look again a bit later.
-				const delay = waiting ? WAITING_STEP_MS : runEnded ? QUEUED_STEP_MS : 0
+			}
+			if (runEnded && activity.activeRunId === null && !rearmed) {
+				const failed = waited.status === "failed"
+				return yield* settle(
+					thread.id,
+					failed ? "error" : "idle",
+					failed ? "The run failed in T3 Code." : null,
+					now,
+				)
+			}
+			const status = waiting ? "waiting" : "running"
+			if (current.status !== status) {
 				yield* db.run(
-					SQLite.update(schema.assistantFollowersTable)
-						.set({ nextStepAt: new Date(now.getTime() + delay) })
-						.where(($) => [$.threadId.eq(thread.id)]),
+					SQLite.update(schema.assistantThreadsTable)
+						.set({ status, errorMessage: null, updatedAt: now })
+						.where(($) => [$.id.eq(thread.id)]),
 				)
-			}),
-		)
-		.pipe(Effect.orDie)
+			}
+			// Waiting on the member, or a queued run T3 Code has not started: look again a bit later.
+			const delay = waiting ? WAITING_STEP_MS : runEnded ? QUEUED_STEP_MS : 0
+			yield* db.run(
+				SQLite.update(schema.assistantFollowersTable)
+					.set({ nextStepAt: new Date(now.getTime() + delay) })
+					.where(($) => [$.threadId.eq(thread.id)]),
+			)
+		}),
+	)
 })
 
 interface ReadItem {

@@ -80,25 +80,29 @@ const areHumanMembers = Effect.fn("OrgObject.t3codeAreHumanMembers")(function* (
 	const db = yield* Database.Database
 	const organizationId = yield* requireOrganizationId
 	const ids = [...new Set(userIds)]
-	const rows = yield* db
-		.run(
-			SQLite.from(schema.organizationMembersTable)
-				.innerJoin(schema.usersTable, "u", (member, u) => u.id.eq(member.userId))
-				.select(($) => ({ userId: $.userId }))
-				.where(($) => [
-					$.organizationId.eq(organizationId),
-					$.userId.in_(...ids),
-					$.deletedAt.isNull(),
-					$.u.userType.eq("user"),
-				]),
-		)
-		.pipe(Effect.orDie)
+	const rows = yield* (
+		db
+			.run(
+				SQLite.from(schema.organizationMembersTable)
+					.innerJoin(schema.usersTable, "u", (member, u) => u.id.eq(member.userId))
+					.select(($) => ({ userId: $.userId }))
+					.where(($) => [
+						$.organizationId.eq(organizationId),
+						$.userId.in_(...ids),
+						$.deletedAt.isNull(),
+						$.u.userType.eq("user"),
+					]),
+			)
+			// Invariant: a read of the org's own storage; the assistant's tool loop has no error channel for it, so a storage failure is a defect.
+			.pipe(Effect.orDie)
+	)
 	return new Set(rows.map((row) => row.userId)).size === ids.length
 })
 
 const findLink = Effect.fn("OrgObject.t3codeFindLink")(function* (userId: UserId) {
 	const organizationId = yield* requireOrganizationId
 	const repo = yield* IntegrationConnectionRepo
+	// Invariant: a read or write of the org's own storage; the assistant's tool loop has no error channel for it, so a storage failure is a defect.
 	const connection = yield* repo.findUserConnection(organizationId, userId, "t3code").pipe(Effect.orDie)
 	return Option.flatMap(connection, (row) =>
 		Option.map(t3CodeLinkOf(row), (link) => ({ connection: row, ...link })),
@@ -119,13 +123,16 @@ export const updateT3CodeSharing = Effect.fn("OrgObject.updateT3codeSharing")(fu
 	// The owner is always allowed; listing them, or listing nobody in `members` mode, means nothing.
 	const userIds = [...new Set(payload.sharing.userIds)].filter((id) => id !== payload.userId)
 	const sharing: T3CodeSharing = { mode: payload.sharing.mode, userIds }
-	yield* db
-		.run(
-			SQLite.update(schema.integrationConnectionsTable)
-				.set({ settings: { ...sharing }, updatedAt: new Date() })
-				.where(($) => [$.id.eq(found.value.connection.id)]),
-		)
-		.pipe(Effect.orDie)
+	yield* (
+		db
+			.run(
+				SQLite.update(schema.integrationConnectionsTable)
+					.set({ settings: { ...sharing }, updatedAt: new Date() })
+					.where(($) => [$.id.eq(found.value.connection.id)]),
+			)
+			// Invariant: a read or write of the org's own storage; the assistant's tool loop has no error channel for it, so a storage failure is a defect.
+			.pipe(Effect.orDie)
+	)
 	yield* Effect.annotateCurrentSpan({ "t3code.sharing.mode": sharing.mode })
 	return { ...found.value, sharing }
 })
@@ -172,11 +179,14 @@ export const markT3CodeExpired = Effect.fn("OrgObject.markT3codeExpired")(functi
 	const db = yield* Database.Database
 	const found = yield* findLink(payload.ownerId)
 	if (Option.isNone(found)) return
-	yield* db
-		.run(
-			SQLite.update(schema.integrationConnectionsTable)
-				.set({ status: "expired", updatedAt: new Date() })
-				.where(($) => [$.id.eq(found.value.connection.id)]),
-		)
-		.pipe(Effect.orDie)
+	yield* (
+		db
+			.run(
+				SQLite.update(schema.integrationConnectionsTable)
+					.set({ status: "expired", updatedAt: new Date() })
+					.where(($) => [$.id.eq(found.value.connection.id)]),
+			)
+			// Invariant: a read or write of the org's own storage; the assistant's tool loop has no error channel for it, so a storage failure is a defect.
+			.pipe(Effect.orDie)
+	)
 })

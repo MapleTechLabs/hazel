@@ -1,12 +1,9 @@
 /**
- * The call's sounds: two soft notes when you join or leave, one when someone else does. Drawn with
+ * The call's sounds (`VoiceCue`), as the web plays them: two soft notes when you join or leave, one when someone else does. Drawn with
  * oscillators, so there is no file to fetch. They follow the app's sound settings (off is off; the
  * volume scales them).
  */
-import { Schema } from "effect"
-
-export const VoiceCue = Schema.Literals(["joined", "left", "peerJoined", "peerLeft"])
-export type VoiceCue = typeof VoiceCue.Type
+import type { VoiceCue } from "@hazel/shared-screens/voice/cues"
 
 /** Each cue's notes in Hz, in order. Rising reads as arriving, falling as leaving. */
 const NOTES = {

@@ -1,0 +1,1611 @@
+{
+	"tolerance": 0.2,
+	"margin": 0.05,
+	"known": {
+		"light-regular/actionBar/default": {
+			"drift": 0.255
+		},
+		"light-regular/avatar/medium.presence-busy": {
+			"drift": 0.36
+		},
+		"light-regular/banner/bar": {
+			"drift": 0.4
+		},
+		"light-regular/button/filter": {
+			"drift": 0.23
+		},
+		"light-regular/button/filter.long-value": {
+			"drift": 0.247
+		},
+		"light-regular/button/sort": {
+			"drift": 0.367
+		},
+		"light-regular/button/states.variant-warning": {
+			"drift": 0.978,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"light-regular/button/tag": {
+			"drift": 0.333
+		},
+		"light-regular/button/toggle": {
+			"drift": 0.25
+		},
+		"light-regular/button/warning-icon-label": {
+			"drift": 0.978,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"light-regular/button/warning-large": {
+			"drift": 0.973,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"light-regular/button/warning-regular": {
+			"drift": 0.97,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"light-regular/button/warning-small": {
+			"drift": 0.967,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"light-regular/button/warning-xsmall": {
+			"drift": 0.952,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"light-regular/callStage/default": {
+			"drift": 0.802
+		},
+		"light-regular/callStage/spotlight": {
+			"drift": 0.26
+		},
+		"light-regular/callTile/video": {
+			"drift": 0.723
+		},
+		"light-regular/channelIcon/default.partners": {
+			"drift": 0.5
+		},
+		"light-regular/chart/default": {
+			"drift": 0.291
+		},
+		"light-regular/chart/default.format-duration": {
+			"drift": 0.353
+		},
+		"light-regular/chart/default.format-percent": {
+			"drift": 0.295
+		},
+		"light-regular/chart/default.grouped": {
+			"drift": 0.313
+		},
+		"light-regular/chart/default.kind-area": {
+			"drift": 0.225
+		},
+		"light-regular/chart/default.kind-bar": {
+			"drift": 0.232
+		},
+		"light-regular/chart/default.size-large": {
+			"drift": 0.287
+		},
+		"light-regular/chart/default.size-small": {
+			"drift": 0.297
+		},
+		"light-regular/chart/headings": {
+			"drift": 0.291
+		},
+		"light-regular/chart/headings.size-medium": {
+			"drift": 0.295
+		},
+		"light-regular/choiceGroup/default.cards-multiple": {
+			"drift": 0.32
+		},
+		"light-regular/choiceGroup/default.swatches": {
+			"drift": 0.232
+		},
+		"light-regular/commandPalette/default": {
+			"drift": 0.225
+		},
+		"light-regular/commandPalette/default.loading": {
+			"drift": 0.225
+		},
+		"light-regular/composer/states.disabled-true": {
+			"drift": 0.404
+		},
+		"light-regular/contextMenu/default": {
+			"drift": 0.931
+		},
+		"light-regular/datePicker/default.dateTime": {
+			"drift": 0.291
+		},
+		"light-regular/dialog/alert": {
+			"drift": 0.286
+		},
+		"light-regular/dialog/alert.description-none": {
+			"drift": 0.34
+		},
+		"light-regular/dialog/alert.destructive-true": {
+			"drift": 0.286
+		},
+		"light-regular/emojiPicker/default": {
+			"drift": 0.232
+		},
+		"light-regular/grid/aside": {
+			"drift": 0.481
+		},
+		"light-regular/heatmap/default": {
+			"drift": 0.268
+		},
+		"light-regular/heatmap/default.earlyWeek": {
+			"drift": 0.272
+		},
+		"light-regular/heatmap/default.none": {
+			"drift": 0.271
+		},
+		"light-regular/heatmap/default.weeks": {
+			"drift": 0.209
+		},
+		"light-regular/icon/added": {
+			"drift": 0.222
+		},
+		"light-regular/icon/added.name-folder-plus": {
+			"drift": 0.25
+		},
+		"light-regular/icon/added.name-support": {
+			"drift": 0.25
+		},
+		"light-regular/icon/names.name-bell": {
+			"drift": 0.25
+		},
+		"light-regular/icon/names.name-check": {
+			"drift": 0.333
+		},
+		"light-regular/icon/names.name-chevron-down": {
+			"drift": 0.333
+		},
+		"light-regular/icon/names.name-chevron-right": {
+			"drift": 0.333
+		},
+		"light-regular/icon/names.name-close": {
+			"drift": 0.333
+		},
+		"light-regular/icon/names.name-copy": {
+			"drift": 0.333
+		},
+		"light-regular/icon/names.name-discord": {
+			"drift": 0.333
+		},
+		"light-regular/icon/names.name-dots": {
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
+		},
+		"light-regular/icon/names.name-download": {
+			"drift": 0.333
+		},
+		"light-regular/icon/names.name-emoji": {
+			"drift": 0.25
+		},
+		"light-regular/icon/names.name-emoji-add": {
+			"drift": 0.25
+		},
+		"light-regular/icon/names.name-gear": {
+			"drift": 0.333
+		},
+		"light-regular/icon/names.name-gif": {
+			"drift": 0.333
+		},
+		"light-regular/icon/names.name-leave": {
+			"drift": 0.25
+		},
+		"light-regular/icon/names.name-lightbulb": {
+			"drift": 0.25
+		},
+		"light-regular/icon/names.name-lock": {
+			"drift": 0.25
+		},
+		"light-regular/icon/names.name-office": {
+			"drift": 0.333
+		},
+		"light-regular/icon/names.name-plus": {
+			"drift": 0.25
+		},
+		"light-regular/icon/names.name-reply": {
+			"drift": 0.333
+		},
+		"light-regular/icon/names.name-share": {
+			"drift": 0.583
+		},
+		"light-regular/icon/names.name-sparkles": {
+			"drift": 0.222
+		},
+		"light-regular/icon/names.name-thread": {
+			"drift": 0.333
+		},
+		"light-regular/icon/names.name-trash": {
+			"drift": 0.333
+		},
+		"light-regular/icon/names.name-warning": {
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
+		},
+		"light-regular/icon/view-look": {
+			"drift": 0.304
+		},
+		"light-regular/item/badge-one": {
+			"drift": 0.668
+		},
+		"light-regular/item/badge-two-digits": {
+			"drift": 0.68
+		},
+		"light-regular/item/default": {
+			"drift": 0.799
+		},
+		"light-regular/item/emphasized": {
+			"drift": 0.86
+		},
+		"light-regular/item/long": {
+			"drift": 0.855
+		},
+		"light-regular/item/selected": {
+			"drift": 0.885
+		},
+		"light-regular/item/unread-pip": {
+			"drift": 0.829
+		},
+		"light-regular/lightbox/default": {
+			"drift": 0.989,
+			"note": "the fixture's SVG data URLs do not decode in UIKit: iOS draws empty slides and thumbnails"
+		},
+		"light-regular/lightbox/default.first": {
+			"drift": 0.991,
+			"note": "the fixture's SVG data URLs do not decode in UIKit: iOS draws empty slides and thumbnails"
+		},
+		"light-regular/lightbox/default.single": {
+			"drift": 0.896,
+			"note": "the fixture's SVG data URLs do not decode in UIKit: iOS draws empty slides and thumbnails"
+		},
+		"light-regular/link/button": {
+			"drift": 0.369
+		},
+		"light-regular/link/states": {
+			"drift": 0.5
+		},
+		"light-regular/link/states.href-none": {
+			"drift": 0.5
+		},
+		"light-regular/link/states.long": {
+			"drift": 0.324
+		},
+		"light-regular/menu/default": {
+			"drift": 0.872
+		},
+		"light-regular/menu/text-trigger": {
+			"drift": 0.939
+		},
+		"light-regular/menu/trigger": {
+			"drift": 1
+		},
+		"light-regular/navigation/default": {
+			"drift": 0.835
+		},
+		"light-regular/navigation/ios-stack": {
+			"drift": 0.835
+		},
+		"light-regular/navigation/pushed-tab-bar-hidden": {
+			"drift": 0.915
+		},
+		"light-regular/screen/page-header": {
+			"drift": 0.466
+		},
+		"light-regular/screen/page-header.long": {
+			"drift": 0.506
+		},
+		"light-regular/screen/phase4": {
+			"drift": 0.302
+		},
+		"light-regular/section/states.collapsed-true": {
+			"drift": 0.333
+		},
+		"light-regular/sheet/default": {
+			"drift": 0.447
+		},
+		"light-regular/sheet/default.title-none": {
+			"drift": 0.448
+		},
+		"light-regular/sheet/detents": {
+			"drift": 0.438
+		},
+		"light-regular/sheet/detents.detent-large": {
+			"drift": 0.438
+		},
+		"light-regular/sheet/detents.persistent": {
+			"drift": 0.438
+		},
+		"light-regular/sheet/text": {
+			"drift": 0.508
+		},
+		"light-regular/sheet/text.title-none": {
+			"drift": 0.51
+		},
+		"light-regular/slider/default.disabled": {
+			"drift": 0.21
+		},
+		"light-regular/splitView/default": {
+			"drift": 0.355
+		},
+		"light-regular/splitView/dock": {
+			"drift": 0.832
+		},
+		"light-regular/splitView/dock.sidebarCollapsed-true": {
+			"drift": 0.879
+		},
+		"light-regular/splitView/ios-plain": {
+			"drift": 0.243
+		},
+		"light-regular/splitView/phase4": {
+			"drift": 0.957
+		},
+		"light-regular/stack/wrap-nested": {
+			"drift": 0.47
+		},
+		"light-regular/tabBar/default": {
+			"drift": 0.844,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"light-regular/tabBar/default.activity": {
+			"drift": 0.845,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"light-regular/tabBar/ios-plain": {
+			"drift": 0.743,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"light-regular/tabBar/ios-plain.activity": {
+			"drift": 0.743,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"light-regular/textArea/states.description-none": {
+			"drift": 0.347
+		},
+		"light-regular/tooltip/default": {
+			"drift": 0.833
+		},
+		"light-regular/tooltip/menu": {
+			"drift": 0.696
+		},
+		"dark-regular/actionBar/default": {
+			"drift": 0.237
+		},
+		"dark-regular/avatar/medium.presence-busy": {
+			"drift": 0.34
+		},
+		"dark-regular/avatarStack/default": {
+			"drift": 0.525
+		},
+		"dark-regular/avatarStack/default.no-overflow": {
+			"drift": 0.5
+		},
+		"dark-regular/banner/bar": {
+			"drift": 0.4
+		},
+		"dark-regular/button/filter": {
+			"drift": 0.24
+		},
+		"dark-regular/button/filter.long-value": {
+			"drift": 0.253
+		},
+		"dark-regular/button/primary-small-circle": {
+			"drift": 0.219
+		},
+		"dark-regular/button/secondary-loading": {
+			"drift": 0.741
+		},
+		"dark-regular/button/sort": {
+			"drift": 0.383
+		},
+		"dark-regular/button/states.variant-warning": {
+			"drift": 0.989,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"dark-regular/button/toggle": {
+			"drift": 0.25
+		},
+		"dark-regular/button/warning-icon-label": {
+			"drift": 0.989,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"dark-regular/button/warning-large": {
+			"drift": 0.987,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"dark-regular/button/warning-regular": {
+			"drift": 0.985,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"dark-regular/button/warning-small": {
+			"drift": 0.967,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"dark-regular/button/warning-xsmall": {
+			"drift": 1,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"dark-regular/callStage/default": {
+			"drift": 0.801
+		},
+		"dark-regular/callStage/spotlight": {
+			"drift": 0.257
+		},
+		"dark-regular/callTile/video": {
+			"drift": 0.611
+		},
+		"dark-regular/channelIcon/default.partners": {
+			"drift": 0.55
+		},
+		"dark-regular/chart/default": {
+			"drift": 0.296
+		},
+		"dark-regular/chart/default.format-duration": {
+			"drift": 0.356
+		},
+		"dark-regular/chart/default.format-percent": {
+			"drift": 0.304
+		},
+		"dark-regular/chart/default.grouped": {
+			"drift": 0.331
+		},
+		"dark-regular/chart/default.kind-bar": {
+			"drift": 0.228
+		},
+		"dark-regular/chart/default.loading": {
+			"drift": 1
+		},
+		"dark-regular/chart/default.size-large": {
+			"drift": 0.287
+		},
+		"dark-regular/chart/default.size-small": {
+			"drift": 0.316
+		},
+		"dark-regular/chart/default.support": {
+			"drift": 0.203
+		},
+		"dark-regular/chart/headings": {
+			"drift": 0.296
+		},
+		"dark-regular/chart/headings.size-medium": {
+			"drift": 0.306
+		},
+		"dark-regular/chart/small.loading": {
+			"drift": 1
+		},
+		"dark-regular/choiceGroup/default.cards-multiple": {
+			"drift": 0.334
+		},
+		"dark-regular/choiceGroup/default.swatches": {
+			"drift": 0.237
+		},
+		"dark-regular/codeBlock/default": {
+			"drift": 0.287
+		},
+		"dark-regular/composer/above": {
+			"drift": 0.499
+		},
+		"dark-regular/composer/states.disabled-true": {
+			"drift": 0.407
+		},
+		"dark-regular/composer/states.ready": {
+			"drift": 0.317
+		},
+		"dark-regular/contextMenu/default": {
+			"drift": 0.929
+		},
+		"dark-regular/datePicker/default.dateTime": {
+			"drift": 0.293
+		},
+		"dark-regular/datePicker/default.disabled": {
+			"drift": 0.303
+		},
+		"dark-regular/dialog/alert.description-none": {
+			"drift": 0.217
+		},
+		"dark-regular/dropZone/default.loading": {
+			"drift": 0.617
+		},
+		"dark-regular/emojiPicker/default": {
+			"drift": 0.221
+		},
+		"dark-regular/frame/default.surface-muted": {
+			"drift": 0.457
+		},
+		"dark-regular/frame/hint": {
+			"drift": 0.451
+		},
+		"dark-regular/grid/aside": {
+			"drift": 0.481
+		},
+		"dark-regular/heatmap/default": {
+			"drift": 0.308
+		},
+		"dark-regular/heatmap/default.earlyWeek": {
+			"drift": 0.315
+		},
+		"dark-regular/heatmap/default.none": {
+			"drift": 0.315
+		},
+		"dark-regular/heatmap/default.weeks": {
+			"drift": 0.227
+		},
+		"dark-regular/icon/added.name-folder-plus": {
+			"drift": 0.25
+		},
+		"dark-regular/icon/added.name-support": {
+			"drift": 0.333
+		},
+		"dark-regular/icon/names.name-bell": {
+			"drift": 0.25
+		},
+		"dark-regular/icon/names.name-check": {
+			"drift": 0.333
+		},
+		"dark-regular/icon/names.name-chevron-down": {
+			"drift": 0.333
+		},
+		"dark-regular/icon/names.name-chevron-right": {
+			"drift": 0.333
+		},
+		"dark-regular/icon/names.name-close": {
+			"drift": 0.778
+		},
+		"dark-regular/icon/names.name-discord": {
+			"drift": 0.333
+		},
+		"dark-regular/icon/names.name-dots": {
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
+		},
+		"dark-regular/icon/names.name-download": {
+			"drift": 0.25
+		},
+		"dark-regular/icon/names.name-edit": {
+			"drift": 0.222
+		},
+		"dark-regular/icon/names.name-emoji": {
+			"drift": 0.25
+		},
+		"dark-regular/icon/names.name-emoji-add": {
+			"drift": 0.25
+		},
+		"dark-regular/icon/names.name-gear": {
+			"drift": 0.25
+		},
+		"dark-regular/icon/names.name-gif": {
+			"drift": 0.333
+		},
+		"dark-regular/icon/names.name-leave": {
+			"drift": 0.333
+		},
+		"dark-regular/icon/names.name-lightbulb": {
+			"drift": 0.313
+		},
+		"dark-regular/icon/names.name-lock": {
+			"drift": 0.25
+		},
+		"dark-regular/icon/names.name-office": {
+			"drift": 0.417
+		},
+		"dark-regular/icon/names.name-plus": {
+			"drift": 0.25
+		},
+		"dark-regular/icon/names.name-reply": {
+			"drift": 0.5
+		},
+		"dark-regular/icon/names.name-share": {
+			"drift": 0.667
+		},
+		"dark-regular/icon/names.name-sparkles": {
+			"drift": 0.222
+		},
+		"dark-regular/icon/names.name-thread": {
+			"drift": 0.25
+		},
+		"dark-regular/icon/names.name-trash": {
+			"drift": 0.25
+		},
+		"dark-regular/icon/names.name-warning": {
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
+		},
+		"dark-regular/icon/view-look": {
+			"drift": 0.357
+		},
+		"dark-regular/item/activity": {
+			"drift": 0.24
+		},
+		"dark-regular/item/badge-one": {
+			"drift": 0.672
+		},
+		"dark-regular/item/badge-two-digits": {
+			"drift": 0.683
+		},
+		"dark-regular/item/default": {
+			"drift": 0.794
+		},
+		"dark-regular/item/emphasized": {
+			"drift": 0.86
+		},
+		"dark-regular/item/long": {
+			"drift": 0.859
+		},
+		"dark-regular/item/selected": {
+			"drift": 0.655
+		},
+		"dark-regular/item/unread-pip": {
+			"drift": 0.851
+		},
+		"dark-regular/lightbox/default": {
+			"drift": 0.84,
+			"note": "the fixture's SVG data URLs do not decode in UIKit: iOS draws empty slides and thumbnails"
+		},
+		"dark-regular/lightbox/default.first": {
+			"drift": 0.846,
+			"note": "the fixture's SVG data URLs do not decode in UIKit: iOS draws empty slides and thumbnails"
+		},
+		"dark-regular/lightbox/default.single": {
+			"drift": 0.943,
+			"note": "the fixture's SVG data URLs do not decode in UIKit: iOS draws empty slides and thumbnails"
+		},
+		"dark-regular/link/button": {
+			"drift": 0.464
+		},
+		"dark-regular/link/states": {
+			"drift": 0.426
+		},
+		"dark-regular/link/states.href-none": {
+			"drift": 0.426
+		},
+		"dark-regular/link/states.long": {
+			"drift": 0.358
+		},
+		"dark-regular/list/chat.loading-true": {
+			"drift": 0.995
+		},
+		"dark-regular/list/history.first-load": {
+			"drift": 0.991
+		},
+		"dark-regular/list/history.loaded": {
+			"drift": 0.213
+		},
+		"dark-regular/list/rows.loading-true": {
+			"drift": 1
+		},
+		"dark-regular/menu/default": {
+			"drift": 0.867
+		},
+		"dark-regular/menu/text-trigger": {
+			"drift": 0.937
+		},
+		"dark-regular/menu/trigger": {
+			"drift": 1
+		},
+		"dark-regular/navigation/default": {
+			"drift": 0.202
+		},
+		"dark-regular/navigation/ios-stack": {
+			"drift": 0.202
+		},
+		"dark-regular/navigation/pushed-tab-bar-hidden": {
+			"drift": 0.436
+		},
+		"dark-regular/screen/page-header": {
+			"drift": 0.46
+		},
+		"dark-regular/screen/page-header.long": {
+			"drift": 0.501
+		},
+		"dark-regular/screen/phase4": {
+			"drift": 0.302
+		},
+		"dark-regular/section/states.collapsed-true": {
+			"drift": 0.333
+		},
+		"dark-regular/splitView/default": {
+			"drift": 0.836
+		},
+		"dark-regular/splitView/dock": {
+			"drift": 0.836
+		},
+		"dark-regular/splitView/dock.sidebarCollapsed-true": {
+			"drift": 0.888
+		},
+		"dark-regular/splitView/ios-plain": {
+			"drift": 0.794
+		},
+		"dark-regular/splitView/phase4": {
+			"drift": 0.962
+		},
+		"dark-regular/stack/wrap-nested": {
+			"drift": 0.515
+		},
+		"dark-regular/tabBar/default": {
+			"drift": 0.843,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"dark-regular/tabBar/default.activity": {
+			"drift": 0.843,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"dark-regular/tabBar/ios-plain": {
+			"drift": 0.743,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"dark-regular/tabBar/ios-plain.activity": {
+			"drift": 0.743,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"dark-regular/textArea/states.description-none": {
+			"drift": 0.349
+		},
+		"dark-regular/tooltip/default": {
+			"drift": 0.778
+		},
+		"dark-regular/tooltip/menu": {
+			"drift": 0.694
+		},
+		"light-compact/actionBar/default": {
+			"drift": 0.282
+		},
+		"light-compact/avatar/medium.presence-busy": {
+			"drift": 0.36
+		},
+		"light-compact/banner/bar": {
+			"drift": 0.438
+		},
+		"light-compact/button/filter": {
+			"drift": 0.202
+		},
+		"light-compact/button/filter.long-value": {
+			"drift": 0.203
+		},
+		"light-compact/button/states.variant-warning": {
+			"drift": 0.984,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"light-compact/button/tag": {
+			"drift": 0.333
+		},
+		"light-compact/button/warning-icon-label": {
+			"drift": 0.984,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"light-compact/button/warning-large": {
+			"drift": 0.98,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"light-compact/button/warning-regular": {
+			"drift": 0.979,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"light-compact/button/warning-small": {
+			"drift": 0.975,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"light-compact/button/warning-xsmall": {
+			"drift": 0.967,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"light-compact/callStage/default": {
+			"drift": 0.642
+		},
+		"light-compact/callStage/spotlight": {
+			"drift": 0.265
+		},
+		"light-compact/callTile/video": {
+			"drift": 0.722
+		},
+		"light-compact/channelIcon/default.partners": {
+			"drift": 0.5
+		},
+		"light-compact/chart/bars.distribution": {
+			"drift": 0.224
+		},
+		"light-compact/chart/bars.distributionSmall": {
+			"drift": 0.224
+		},
+		"light-compact/chart/default": {
+			"drift": 0.264
+		},
+		"light-compact/chart/default.format-duration": {
+			"drift": 0.317
+		},
+		"light-compact/chart/default.format-percent": {
+			"drift": 0.262
+		},
+		"light-compact/chart/default.grouped": {
+			"drift": 0.315
+		},
+		"light-compact/chart/default.kind-area": {
+			"drift": 0.204
+		},
+		"light-compact/chart/default.kind-bar": {
+			"drift": 0.252
+		},
+		"light-compact/chart/default.size-large": {
+			"drift": 0.256
+		},
+		"light-compact/chart/default.size-small": {
+			"drift": 0.276
+		},
+		"light-compact/chart/default.support": {
+			"drift": 0.205
+		},
+		"light-compact/chart/distribution": {
+			"drift": 0.224
+		},
+		"light-compact/chart/headings": {
+			"drift": 0.264
+		},
+		"light-compact/chart/headings.size-medium": {
+			"drift": 0.268
+		},
+		"light-compact/choiceGroup/default.segmented-badges": {
+			"drift": 0.245
+		},
+		"light-compact/choiceGroup/default.swatches": {
+			"drift": 0.215
+		},
+		"light-compact/choiceGroup/label-hidden": {
+			"drift": 0.276
+		},
+		"light-compact/composer/states.disabled-true": {
+			"drift": 0.439
+		},
+		"light-compact/contextMenu/default": {
+			"drift": 0.918
+		},
+		"light-compact/datePicker/default.dateTime": {
+			"drift": 0.323
+		},
+		"light-compact/dialog/alert": {
+			"drift": 0.238
+		},
+		"light-compact/dialog/alert.description-none": {
+			"drift": 0.273
+		},
+		"light-compact/dialog/alert.destructive-true": {
+			"drift": 0.238
+		},
+		"light-compact/dialog/confirm": {
+			"drift": 0.524
+		},
+		"light-compact/dialog/default": {
+			"drift": 0.269
+		},
+		"light-compact/dialog/default.description-none": {
+			"drift": 0.272
+		},
+		"light-compact/dialog/default.destructive-true": {
+			"drift": 0.269
+		},
+		"light-compact/emptyState/squirrel": {
+			"drift": 0.254
+		},
+		"light-compact/frame/default": {
+			"drift": 0.225
+		},
+		"light-compact/frame/default.surface-danger": {
+			"drift": 0.226
+		},
+		"light-compact/frame/default.surface-inset": {
+			"drift": 0.242
+		},
+		"light-compact/frame/default.surface-muted": {
+			"drift": 0.315
+		},
+		"light-compact/grid/emoji-tiles": {
+			"drift": 0.232
+		},
+		"light-compact/heatmap/default": {
+			"drift": 0.216
+		},
+		"light-compact/heatmap/default.earlyWeek": {
+			"drift": 0.222
+		},
+		"light-compact/heatmap/default.none": {
+			"drift": 0.219
+		},
+		"light-compact/heatmap/default.weeks": {
+			"drift": 0.275
+		},
+		"light-compact/icon/added": {
+			"drift": 0.313
+		},
+		"light-compact/icon/added.name-support": {
+			"drift": 0.438
+		},
+		"light-compact/icon/names": {
+			"drift": 0.417
+		},
+		"light-compact/icon/names.name-check": {
+			"drift": 0.222
+		},
+		"light-compact/icon/names.name-chevron-right": {
+			"drift": 0.25
+		},
+		"light-compact/icon/names.name-close": {
+			"drift": 0.333
+		},
+		"light-compact/icon/names.name-copy": {
+			"drift": 0.5
+		},
+		"light-compact/icon/names.name-discord": {
+			"drift": 0.25
+		},
+		"light-compact/icon/names.name-dots": {
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
+		},
+		"light-compact/icon/names.name-download": {
+			"drift": 0.25
+		},
+		"light-compact/icon/names.name-edit": {
+			"drift": 0.417
+		},
+		"light-compact/icon/names.name-emoji": {
+			"drift": 0.25
+		},
+		"light-compact/icon/names.name-gear": {
+			"drift": 0.375
+		},
+		"light-compact/icon/names.name-paperclip": {
+			"drift": 0.417
+		},
+		"light-compact/icon/names.name-pin": {
+			"drift": 0.25
+		},
+		"light-compact/icon/names.name-search": {
+			"drift": 0.25
+		},
+		"light-compact/icon/names.name-share": {
+			"drift": 0.5
+		},
+		"light-compact/icon/names.name-slack": {
+			"drift": 0.55
+		},
+		"light-compact/icon/names.name-sparkles": {
+			"drift": 0.417
+		},
+		"light-compact/icon/names.name-star": {
+			"drift": 0.438
+		},
+		"light-compact/icon/names.name-users": {
+			"drift": 0.313
+		},
+		"light-compact/icon/names.name-volume-mute": {
+			"drift": 0.313
+		},
+		"light-compact/icon/names.name-warning": {
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
+		},
+		"light-compact/item/badge-one": {
+			"drift": 0.708
+		},
+		"light-compact/item/badge-two-digits": {
+			"drift": 0.718
+		},
+		"light-compact/item/default": {
+			"drift": 0.8
+		},
+		"light-compact/item/emphasized": {
+			"drift": 0.865
+		},
+		"light-compact/item/ios-states": {
+			"drift": 0.25
+		},
+		"light-compact/item/ios-states.emphasized-true": {
+			"drift": 0.25
+		},
+		"light-compact/item/ios-states.muted-true": {
+			"drift": 0.25
+		},
+		"light-compact/item/long": {
+			"drift": 0.832
+		},
+		"light-compact/item/plain": {
+			"drift": 0.25
+		},
+		"light-compact/item/plain.selected-true": {
+			"drift": 0.346
+		},
+		"light-compact/item/selected": {
+			"drift": 0.834
+		},
+		"light-compact/item/unread-pip": {
+			"drift": 0.806
+		},
+		"light-compact/lightbox/default": {
+			"drift": 0.963,
+			"note": "the fixture's SVG data URLs do not decode in UIKit: iOS draws empty slides and thumbnails"
+		},
+		"light-compact/lightbox/default.first": {
+			"drift": 0.963,
+			"note": "the fixture's SVG data URLs do not decode in UIKit: iOS draws empty slides and thumbnails"
+		},
+		"light-compact/lightbox/default.single": {
+			"drift": 0.91,
+			"note": "the fixture's SVG data URLs do not decode in UIKit: iOS draws empty slides and thumbnails"
+		},
+		"light-compact/link/states.long": {
+			"drift": 0.557
+		},
+		"light-compact/list/chat.loading-true": {
+			"drift": 0.25
+		},
+		"light-compact/list/history": {
+			"drift": 0.202
+		},
+		"light-compact/list/history.loaded": {
+			"drift": 0.224
+		},
+		"light-compact/menu/default": {
+			"drift": 0.869
+		},
+		"light-compact/menu/text-trigger": {
+			"drift": 0.916
+		},
+		"light-compact/menu/trigger": {
+			"drift": 1
+		},
+		"light-compact/message/grouped": {
+			"drift": 0.693
+		},
+		"light-compact/navigation/default": {
+			"drift": 0.773
+		},
+		"light-compact/navigation/ios-stack": {
+			"drift": 0.773
+		},
+		"light-compact/navigation/pushed-tab-bar-hidden": {
+			"drift": 0.879
+		},
+		"light-compact/popover/compact-sheet": {
+			"drift": 0.471
+		},
+		"light-compact/richText/default": {
+			"drift": 0.272
+		},
+		"light-compact/screen/p5-adaptive.large-title": {
+			"drift": 0.243
+		},
+		"light-compact/screen/page-header": {
+			"drift": 0.523
+		},
+		"light-compact/screen/page-header.long": {
+			"drift": 0.533
+		},
+		"light-compact/screen/phase4": {
+			"drift": 0.379
+		},
+		"light-compact/section/states.collapsed-true": {
+			"drift": 0.333
+		},
+		"light-compact/sheet/default": {
+			"drift": 0.217
+		},
+		"light-compact/sheet/detents": {
+			"drift": 0.828
+		},
+		"light-compact/sheet/detents.detent-large": {
+			"drift": 0.914
+		},
+		"light-compact/sheet/detents.persistent": {
+			"drift": 0.828
+		},
+		"light-compact/sheet/text": {
+			"drift": 0.268
+		},
+		"light-compact/sheet/text.title-none": {
+			"drift": 0.224
+		},
+		"light-compact/slider/default.disabled": {
+			"drift": 0.21
+		},
+		"light-compact/splitView/default": {
+			"drift": 0.575
+		},
+		"light-compact/splitView/dock": {
+			"drift": 0.573
+		},
+		"light-compact/splitView/dock.sidebarCollapsed-true": {
+			"drift": 0.401
+		},
+		"light-compact/splitView/ios-plain": {
+			"drift": 0.469
+		},
+		"light-compact/tabBar/default": {
+			"drift": 0.842,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"light-compact/tabBar/default.activity": {
+			"drift": 0.843,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"light-compact/tabBar/ios-plain": {
+			"drift": 0.729,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"light-compact/tabBar/ios-plain.activity": {
+			"drift": 0.729,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"light-compact/table/actions": {
+			"drift": 0.352
+		},
+		"light-compact/table/default": {
+			"drift": 0.364
+		},
+		"light-compact/table/g2-frame": {
+			"drift": 0.307
+		},
+		"light-compact/table/g2-frame.frame-band": {
+			"drift": 0.309
+		},
+		"light-compact/table/kit": {
+			"drift": 0.347
+		},
+		"light-compact/tableCell/default": {
+			"drift": 0.352
+		},
+		"light-compact/tableRow/default": {
+			"drift": 0.289
+		},
+		"light-compact/tableRow/states": {
+			"drift": 0.359
+		},
+		"light-compact/textArea/states.description-none": {
+			"drift": 0.329
+		},
+		"light-compact/toggle/states": {
+			"drift": 0.326
+		},
+		"light-compact/toggle/states.checked-disabled": {
+			"drift": 0.319
+		},
+		"light-compact/toggle/states.checked-true": {
+			"drift": 0.334
+		},
+		"light-compact/toggle/states.disabled-true": {
+			"drift": 0.286
+		},
+		"light-compact/tooltip/default": {
+			"drift": 0.833
+		},
+		"light-compact/tooltip/menu": {
+			"drift": 0.682
+		},
+		"dark-compact/actionBar/default": {
+			"drift": 0.268
+		},
+		"dark-compact/avatar/medium.presence-busy": {
+			"drift": 0.34
+		},
+		"dark-compact/avatarStack/default": {
+			"drift": 0.636
+		},
+		"dark-compact/avatarStack/default.no-overflow": {
+			"drift": 0.6
+		},
+		"dark-compact/banner/bar": {
+			"drift": 0.438
+		},
+		"dark-compact/button/filter": {
+			"drift": 0.215
+		},
+		"dark-compact/button/filter.long-value": {
+			"drift": 0.209
+		},
+		"dark-compact/button/secondary-loading": {
+			"drift": 0.705
+		},
+		"dark-compact/button/states.variant-warning": {
+			"drift": 0.992,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"dark-compact/button/warning-icon-label": {
+			"drift": 0.992,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"dark-compact/button/warning-large": {
+			"drift": 0.99,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"dark-compact/button/warning-regular": {
+			"drift": 0.989,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"dark-compact/button/warning-small": {
+			"drift": 1,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"dark-compact/button/warning-xsmall": {
+			"drift": 0.967,
+			"note": "the warning amber: the web shows the wider-gamut oklch colour, HazelUI the sRGB-clamped one"
+		},
+		"dark-compact/callStage/default": {
+			"drift": 0.637
+		},
+		"dark-compact/callStage/spotlight": {
+			"drift": 0.257
+		},
+		"dark-compact/callTile/video": {
+			"drift": 0.611
+		},
+		"dark-compact/channelIcon/default.partners": {
+			"drift": 0.567
+		},
+		"dark-compact/chart/bars.distribution": {
+			"drift": 0.224
+		},
+		"dark-compact/chart/bars.distributionSmall": {
+			"drift": 0.224
+		},
+		"dark-compact/chart/default": {
+			"drift": 0.273
+		},
+		"dark-compact/chart/default.format-duration": {
+			"drift": 0.325
+		},
+		"dark-compact/chart/default.format-percent": {
+			"drift": 0.274
+		},
+		"dark-compact/chart/default.grouped": {
+			"drift": 0.335
+		},
+		"dark-compact/chart/default.kind-bar": {
+			"drift": 0.256
+		},
+		"dark-compact/chart/default.loading": {
+			"drift": 1
+		},
+		"dark-compact/chart/default.size-large": {
+			"drift": 0.262
+		},
+		"dark-compact/chart/default.size-small": {
+			"drift": 0.296
+		},
+		"dark-compact/chart/default.support": {
+			"drift": 0.209
+		},
+		"dark-compact/chart/distribution": {
+			"drift": 0.224
+		},
+		"dark-compact/chart/headings": {
+			"drift": 0.273
+		},
+		"dark-compact/chart/headings.size-medium": {
+			"drift": 0.281
+		},
+		"dark-compact/chart/small.loading": {
+			"drift": 1
+		},
+		"dark-compact/choiceGroup/default.segmented-badges": {
+			"drift": 0.328
+		},
+		"dark-compact/choiceGroup/default.swatches": {
+			"drift": 0.226
+		},
+		"dark-compact/choiceGroup/label-hidden": {
+			"drift": 0.285
+		},
+		"dark-compact/codeBlock/default": {
+			"drift": 0.287
+		},
+		"dark-compact/composer/above": {
+			"drift": 0.444
+		},
+		"dark-compact/composer/states.disabled-true": {
+			"drift": 0.443
+		},
+		"dark-compact/composer/states.ready": {
+			"drift": 0.326
+		},
+		"dark-compact/contextMenu/default": {
+			"drift": 0.919
+		},
+		"dark-compact/datePicker/default.dateTime": {
+			"drift": 0.324
+		},
+		"dark-compact/dialog/confirm": {
+			"drift": 0.461
+		},
+		"dark-compact/dialog/default": {
+			"drift": 0.207
+		},
+		"dark-compact/dialog/default.destructive-true": {
+			"drift": 0.207
+		},
+		"dark-compact/dropZone/default.loading": {
+			"drift": 0.617
+		},
+		"dark-compact/emptyState/squirrel": {
+			"drift": 0.317
+		},
+		"dark-compact/frame/default": {
+			"drift": 0.224
+		},
+		"dark-compact/frame/default.surface-danger": {
+			"drift": 0.229
+		},
+		"dark-compact/frame/default.surface-inset": {
+			"drift": 0.247
+		},
+		"dark-compact/frame/default.surface-muted": {
+			"drift": 0.203
+		},
+		"dark-compact/frame/hint": {
+			"drift": 0.538
+		},
+		"dark-compact/grid/emoji-tiles": {
+			"drift": 0.243
+		},
+		"dark-compact/heatmap/default": {
+			"drift": 0.238
+		},
+		"dark-compact/heatmap/default.earlyWeek": {
+			"drift": 0.248
+		},
+		"dark-compact/heatmap/default.none": {
+			"drift": 0.243
+		},
+		"dark-compact/heatmap/default.weeks": {
+			"drift": 0.304
+		},
+		"dark-compact/icon/added": {
+			"drift": 0.375
+		},
+		"dark-compact/icon/added.name-support": {
+			"drift": 0.375
+		},
+		"dark-compact/icon/names": {
+			"drift": 0.5
+		},
+		"dark-compact/icon/names.name-chevron-right": {
+			"drift": 0.25
+		},
+		"dark-compact/icon/names.name-close": {
+			"drift": 0.222
+		},
+		"dark-compact/icon/names.name-copy": {
+			"drift": 0.5
+		},
+		"dark-compact/icon/names.name-dots": {
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
+		},
+		"dark-compact/icon/names.name-edit": {
+			"drift": 0.417
+		},
+		"dark-compact/icon/names.name-gear": {
+			"drift": 0.5
+		},
+		"dark-compact/icon/names.name-paperclip": {
+			"drift": 0.25
+		},
+		"dark-compact/icon/names.name-pin": {
+			"drift": 0.25
+		},
+		"dark-compact/icon/names.name-reply": {
+			"drift": 0.417
+		},
+		"dark-compact/icon/names.name-search": {
+			"drift": 0.333
+		},
+		"dark-compact/icon/names.name-share": {
+			"drift": 0.5
+		},
+		"dark-compact/icon/names.name-slack": {
+			"drift": 0.5
+		},
+		"dark-compact/icon/names.name-sparkles": {
+			"drift": 0.417
+		},
+		"dark-compact/icon/names.name-star": {
+			"drift": 0.5
+		},
+		"dark-compact/icon/names.name-users": {
+			"drift": 0.375
+		},
+		"dark-compact/icon/names.name-volume-mute": {
+			"drift": 0.25
+		},
+		"dark-compact/icon/names.name-warning": {
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
+		},
+		"dark-compact/item/badge-one": {
+			"drift": 0.714
+		},
+		"dark-compact/item/badge-two-digits": {
+			"drift": 0.725
+		},
+		"dark-compact/item/default": {
+			"drift": 0.8
+		},
+		"dark-compact/item/dm": {
+			"drift": 0.265
+		},
+		"dark-compact/item/emphasized": {
+			"drift": 0.868
+		},
+		"dark-compact/item/ios-states": {
+			"drift": 0.25
+		},
+		"dark-compact/item/ios-states.emphasized-true": {
+			"drift": 0.25
+		},
+		"dark-compact/item/long": {
+			"drift": 0.833
+		},
+		"dark-compact/item/plain": {
+			"drift": 0.25
+		},
+		"dark-compact/item/selected": {
+			"drift": 0.632
+		},
+		"dark-compact/item/unread-pip": {
+			"drift": 0.817
+		},
+		"dark-compact/lightbox/default": {
+			"drift": 0.678,
+			"note": "the fixture's SVG data URLs do not decode in UIKit: iOS draws empty slides and thumbnails"
+		},
+		"dark-compact/lightbox/default.first": {
+			"drift": 0.68,
+			"note": "the fixture's SVG data URLs do not decode in UIKit: iOS draws empty slides and thumbnails"
+		},
+		"dark-compact/lightbox/default.single": {
+			"drift": 0.927,
+			"note": "the fixture's SVG data URLs do not decode in UIKit: iOS draws empty slides and thumbnails"
+		},
+		"dark-compact/link/states.long": {
+			"drift": 0.575
+		},
+		"dark-compact/list/chat.loading-true": {
+			"drift": 0.976
+		},
+		"dark-compact/list/history": {
+			"drift": 0.238
+		},
+		"dark-compact/list/history.first-load": {
+			"drift": 0.982
+		},
+		"dark-compact/list/history.loaded": {
+			"drift": 0.257
+		},
+		"dark-compact/list/rows.loading-true": {
+			"drift": 1
+		},
+		"dark-compact/menu/default": {
+			"drift": 0.866
+		},
+		"dark-compact/menu/text-trigger": {
+			"drift": 0.913
+		},
+		"dark-compact/menu/trigger": {
+			"drift": 1
+		},
+		"dark-compact/message/grouped": {
+			"drift": 0.716
+		},
+		"dark-compact/navigation/pushed-tab-bar-hidden": {
+			"drift": 0.487
+		},
+		"dark-compact/popover/compact-sheet": {
+			"drift": 0.687
+		},
+		"dark-compact/richText/default": {
+			"drift": 0.232
+		},
+		"dark-compact/screen/page-header": {
+			"drift": 0.511
+		},
+		"dark-compact/screen/page-header.long": {
+			"drift": 0.522
+		},
+		"dark-compact/screen/phase4": {
+			"drift": 0.377
+		},
+		"dark-compact/section/states.collapsed-true": {
+			"drift": 0.333
+		},
+		"dark-compact/sheet/detents": {
+			"drift": 0.82
+		},
+		"dark-compact/sheet/detents.detent-large": {
+			"drift": 0.91
+		},
+		"dark-compact/sheet/detents.persistent": {
+			"drift": 0.82
+		},
+		"dark-compact/sheet/text": {
+			"drift": 0.214
+		},
+		"dark-compact/sheet/text.title-none": {
+			"drift": 0.214
+		},
+		"dark-compact/splitView/default": {
+			"drift": 0.501
+		},
+		"dark-compact/splitView/dock": {
+			"drift": 0.498
+		},
+		"dark-compact/splitView/dock.sidebarCollapsed-true": {
+			"drift": 0.472
+		},
+		"dark-compact/splitView/ios-plain": {
+			"drift": 0.465
+		},
+		"dark-compact/stack/wrap-nested": {
+			"drift": 0.249
+		},
+		"dark-compact/tabBar/default": {
+			"drift": 0.843,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"dark-compact/tabBar/default.activity": {
+			"drift": 0.843,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"dark-compact/tabBar/ios-plain": {
+			"drift": 0.733,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"dark-compact/tabBar/ios-plain.activity": {
+			"drift": 0.733,
+			"note": "iOS draws the system tab bar, which a layer snapshot cannot capture: only the badge shows"
+		},
+		"dark-compact/table/actions": {
+			"drift": 0.351
+		},
+		"dark-compact/table/default": {
+			"drift": 0.433
+		},
+		"dark-compact/table/default.loading": {
+			"drift": 0.276
+		},
+		"dark-compact/table/g2-frame": {
+			"drift": 0.337
+		},
+		"dark-compact/table/g2-frame.loading": {
+			"drift": 0.243
+		},
+		"dark-compact/table/kit": {
+			"drift": 0.421
+		},
+		"dark-compact/tableCell/default": {
+			"drift": 0.367
+		},
+		"dark-compact/tableRow/default": {
+			"drift": 0.297
+		},
+		"dark-compact/tableRow/states": {
+			"drift": 0.384
+		},
+		"dark-compact/textArea/states.description-none": {
+			"drift": 0.335
+		},
+		"dark-compact/toggle/states": {
+			"drift": 0.335
+		},
+		"dark-compact/toggle/states.checked-disabled": {
+			"drift": 0.334
+		},
+		"dark-compact/toggle/states.checked-true": {
+			"drift": 0.335
+		},
+		"dark-compact/toggle/states.disabled-true": {
+			"drift": 0.331
+		},
+		"dark-compact/tooltip/default": {
+			"drift": 0.778
+		},
+		"dark-compact/tooltip/menu": {
+			"drift": 0.683
+		}
+	}
+}

@@ -25,6 +25,7 @@ const makePreflight = (env: Record<string, unknown>) => {
 	let cors: ReturnType<typeof HttpMiddleware.cors> | undefined
 	return Effect.gen(function* () {
 		cors ??= HttpMiddleware.cors(
+			// Invariant: a missing or malformed setting is a misconfigured deploy, so a defect.
 			yield* corsPolicy.pipe(Effect.provide(workerEnvLayer(env)), Effect.orDie),
 		)
 		// The middleware answers every `OPTIONS` itself and never runs what it wraps.

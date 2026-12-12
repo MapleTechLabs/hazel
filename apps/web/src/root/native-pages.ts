@@ -21,8 +21,7 @@ import { shareOrigin } from "~/utils/share-origin"
 import { forgetReturnTo, readReturnTo } from "../auth/return-to"
 import { readLastOrganization } from "../data/last-organization"
 import { hasUpdater, isDesktop } from "../platform/desktop"
-import { rootRedirect } from "../redirect"
-import { AppRoute, organizationRoute, routeOfPath } from "../route"
+import { AppRoute, hrefOf, organizationRoute } from "../route"
 import { ShellDms } from "./children"
 import { pickersWebLayer } from "./pickers"
 import { currentLayout } from "./viewport"
@@ -57,6 +56,27 @@ const withClientData = <C extends Component.Any>(component: C) =>
 // The channel page, with its Files and All media tabs, loaded with its browser Layers.
 export const ChannelPage = Component.lazy("ChannelPage", () =>
 	import("./channel-page").then((module) => module.WebChannelPage),
+)
+
+// A channel's Files and All media as pages of their own, and its details list: where screens stack.
+const filesPageServices = () =>
+	Promise.all([import("./files-host"), import("./navigator")]).then(([files, navigator]) =>
+		Layer.mergeAll(files.filesHostLayer, navigator.navigatorWeb, Layer.succeed(ClientData, clientData)),
+	)
+export const FilesPage = Component.lazy("FilesPage", () =>
+	Promise.all([import("@hazel/shared-screens/chat/pages/files/FilesPage"), filesPageServices()]).then(
+		([module, services]) => Component.provide(module.FilesPage, services),
+	),
+)
+export const MediaPage = Component.lazy("MediaPage", () =>
+	Promise.all([import("@hazel/shared-screens/chat/pages/files/media/MediaPage"), filesPageServices()]).then(
+		([module, services]) => Component.provide(module.MediaPage, services),
+	),
+)
+export const ChannelDetailsPage = Component.lazy("ChannelDetailsPage", () =>
+	import("@hazel/shared-screens/channel-settings/ChannelDetails").then((module) =>
+		withClientData(module.ChannelDetails),
+	),
 )
 
 export const ChatIndexPage = Component.lazy("ChatIndexPage", () =>
@@ -351,13 +371,21 @@ export const BotInstallPage = Component.lazy("BotInstallPage", () =>
 )
 
 // Onboarding: the flow and its steps, with the time zone step's globe and cities drawn
-// for the web, and the API client the import step's migration wizard calls.
+// for the web, the API client the import step's migration wizard calls, and the tab's storage.
 export const OnboardingPage = Component.lazy("OnboardingPage", () =>
 	Promise.all([
 		import("@hazel/shared-screens/onboarding/pages/onboarding/OnboardingPage"),
 		apiPageServices(),
+		import("~/lib/platform-storage/web-storage"),
 		import("../onboarding/timezone-extension"),
-	]).then(([module, services]) => withClientData(module.OnboardingPage.pipe(Component.provide(services)))),
+	]).then(([module, services, storage]) =>
+		withClientData(
+			module.OnboardingPage.pipe(
+				// The answers kept across the import step's OAuth round trip live as long as the tab.
+				Component.provide(Layer.merge(services, storage.sessionStorageLayer)),
+			),
+		),
+	),
 )
 
 // Onboarding's setup step for a new workspace: the shared create form, centered.
@@ -390,36 +418,21 @@ export const NotificationsPage = Component.lazy("NotificationsPage", () =>
 
 /** `/`: this device's remembered page and organization, and the redirect on the shell's Router. */
 export const RootPage = Component.lazy("RootPage", () =>
-	import("@hazel/shared-screens/org/pages/RootPage").then((page) =>
-		Component.provide(
-			page.RootPage,
-			Layer.mergeAll(
-				Layer.succeed(ClientData, clientData),
-				page.ReadRootRemembered.layerWith(
-					Effect.all({ returnTo: readReturnTo, lastOrganizationId: readLastOrganization }),
-				),
-				Layer.unwrap(
-					Effect.map(Effect.service(Router.Router), (router) =>
-						page.RedirectFromRoot.toLayer(
-							Effect.succeed(({ returnTo, isOnboarded, membership }) => {
-								const isReturn = returnTo !== null && isOnboarded
-								const route = isReturn
-									? routeOfPath(returnTo)
-									: rootRedirect(
-											{ isOnboarded },
-											Option.fromNullishOr(membership),
-											currentLayout(),
-										)
-								return (isReturn ? forgetReturnTo : Effect.void).pipe(
-									Effect.andThen(router.replace(route)),
-									Effect.as(Component.noop),
-								)
-							}),
-						),
+	Promise.all([import("@hazel/shared-screens/org/pages/RootPage"), import("./navigator")]).then(
+		([page, navigator]) =>
+			Component.provide(
+				page.RootPage,
+				Layer.mergeAll(
+					Layer.succeed(ClientData, clientData),
+					page.ReadRootRemembered.layerWith(
+						Effect.all({ returnTo: readReturnTo, lastOrganizationId: readLastOrganization }),
 					),
+					page.RedirectFromRoot.layerOn({
+						layout: Effect.sync(currentLayout),
+						forgetReturnTo,
+					}).pipe(Layer.provide(navigator.navigatorWeb)),
 				),
 			),
-		),
 	),
 )
 
@@ -469,10 +482,6 @@ export const HomePage = Component.lazy("HomePage", () =>
 		),
 	),
 )
-
-/** The native app's install (`~/config/server`), which its sign-in page can change; `null` on the web. */
-const initialServer = () =>
-	canChooseServer() ? { label: serverLabel(currentServer()), isDefault: isBuildServer(), form: null } : null
 
 // The Customers settings pages, each on the app's data.
 export const CustomersSettingsPlansPage = Component.lazy("CustomersSettingsPlansPage", () =>
@@ -599,26 +608,22 @@ const installOf = (inputs: NativeInputs): Install => ({
 	apiUrl: apiUrl(),
 	production: import.meta.env.PROD,
 	canSeedDemo: import.meta.env.DEV,
+	server: canChooseServer() ? { label: serverLabel(currentServer()), isDefault: isBuildServer() } : null,
+	browser: true,
 })
 
 /**
  * How the web draws each page the shared registry names: a lazy chunk with its browser Layers, in
- * the frame's markup, with the web's own props (`HostProps`). The phone's pages (`stack`) are never
- * named here; a route that would draw one draws nothing.
+ * the frame's markup, with the web's own props (`HostProps`).
  */
 const webPages = (h: H, inputs: NativeInputs): PageTable<Content | null> => {
 	const fallback = (result: { readonly _tag: string }) => inputs.fallback(result._tag === "Failure")
-	const stackOnly = () => null
 	return {
 		Redirect: ({ key, props }) => RedirectPage(h, { key, props }),
 		NotFound: ({ key, props }) => NotFoundPage(h, { key, props }),
 		Unavailable: ({ key, props }) => UnavailablePage(h, { key, props }),
 		Root: ({ key, props }) => RootPage(h, { key, props, fallback }),
-		SignIn: ({ key, props }) =>
-			fillWindow(
-				h,
-				SignInPage(h, { key, props: { ...props, initialServer: initialServer() }, fallback }),
-			),
+		SignIn: ({ key, props }) => fillWindow(h, SignInPage(h, { key, props, fallback })),
 		Register: ({ key, props }) => fillWindow(h, RegisterPage(h, { key, props, fallback })),
 		Continue: ({ key, props }) => fillWindow(h, ContinuePage(h, { key, props, fallback })),
 		AuthDesktop: ({ key, props }) => fillWindow(h, DesktopPage(h, { key, props, fallback })),
@@ -637,7 +642,6 @@ const webPages = (h: H, inputs: NativeInputs): PageTable<Content | null> => {
 		// As today's hole: the screen keeps its content's height, so compose follows the last row.
 		DmsList: ({ key, props }) => h.div.children(ShellDms(h, { key, props })),
 		DmsCards: ({ key, props }) => ChatDmsPage(h, { key, props, fallback }),
-		ChannelScreen: stackOnly,
 		ChannelPage: ({ key, props }) =>
 			h.div.class(CHANNEL_FRAME).children(
 				ChannelPage(h, {
@@ -646,13 +650,23 @@ const webPages = (h: H, inputs: NativeInputs): PageTable<Content | null> => {
 					fallback,
 				}),
 			),
-		Files: stackOnly,
-		Media: stackOnly,
+		Files: ({ key, props }) => FilesPage(h, { key, props, fallback }),
+		Media: ({ key, props }) => MediaPage(h, { key, props, fallback }),
 		Inbox: ({ key, props }) => NotificationsPage(h, { key, props, fallback }),
 		Home: ({ key, props }) => HomePage(h, { key, props, fallback }),
 		More: ({ key, props }) => MorePage(h, { key, props, fallback }),
 		Profile: ({ key, props }) => ProfilePage(h, { key, props, fallback }),
-		ChannelDetails: stackOnly,
+		ChannelDetails: ({ key, props }) =>
+			ChannelDetailsPage(h, {
+				key,
+				props: {
+					...props,
+					backHref: hrefOf(
+						AppRoute.ChatChannel({ orgSlug: props.orgSlug, channelId: props.channelId }),
+					),
+				},
+				fallback,
+			}),
 		ChannelOverview: ({ key, props }) =>
 			sectionGutter(h, ChannelSettingsOverviewPage(h, { key, props, fallback })),
 		ChannelIntegrations: ({ key, props }) =>
@@ -740,7 +754,6 @@ export const nativePageOf = (h: H, inputs: NativeInputs): Content | null => {
 	const call = pageOf({
 		route: inputs.route,
 		session: inputs.session,
-		shell: "frame",
 		layout: inputs.layout,
 		nowMs: inputs.nowMs,
 		install: installOf(inputs),

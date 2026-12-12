@@ -13,7 +13,7 @@ import {
 	type ViewFilters,
 } from "@hazel/domain/customers"
 import type { OrganizationId } from "@hazel/schema"
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 
 /** Metric keys Hazel computes; sources may not write them. */
 export const BUILT_IN_METRICS = [
@@ -101,3 +101,20 @@ export const installDefaults = Effect.fn("Customers.installDefaults")(function* 
 		),
 	)
 })
+
+/**
+ * The org's customer settings. Invariant: the object's bootstrap (`jobs.ts`) installs them, with
+ * `defaultsInstalled`, as soon as the org has members, before the runtime serves the object; an
+ * object without members refuses every request and runs no compute. So a reader never runs without
+ * them, and missing settings are a bug: a defect.
+ */
+export const installedSettings = Effect.flatMap(Database.Database, (db) =>
+	db.first(SQLite.from(schema.customerSettingsTable).select().limit(1)),
+).pipe(
+	Effect.flatMap(
+		Option.match({
+			onNone: () => Effect.die(new Error("Customers defaults are not installed")),
+			onSome: Effect.succeed,
+		}),
+	),
+)

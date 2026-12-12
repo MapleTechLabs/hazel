@@ -27,8 +27,8 @@ const live = {
 
 /** Sockets open at once, send a snapshot and two text chunks. */
 const fakeConnection: LiveConnection["Service"] = {
-	readToken: () => Promise.resolve("token"),
-	invalidateToken: (token) => void live.invalidated.push(token),
+	readToken: Effect.succeed("token"),
+	invalidateToken: (token) => Effect.sync(() => void live.invalidated.push(token)),
 	open: ({ messageId }) => {
 		if (live.broken.has(messageId)) throw new Error("bad url")
 		live.opened.push(messageId)

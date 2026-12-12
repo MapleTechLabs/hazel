@@ -10,6 +10,7 @@
  * host's snapshot of the conversation. Recomputing the mount's access reports its readers to the
  * host as participants (`./channel-access.ts`).
  */
+import { Crypto } from "@hazel/backend-core"
 import { Database, SQLite, schema } from "@hazel/db"
 import {
 	type ChannelId,
@@ -18,7 +19,7 @@ import {
 	type OrganizationId,
 	type UserId,
 } from "@hazel/schema"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option } from "effect"
 import {
 	ConnectOrgEffects,
 	type ConversationSnapshotPayload,
@@ -39,18 +40,9 @@ import { removeUserProjection, upsertUserProjection } from "./projections"
 
 /** The participant row id for `userId` in `conversationId`: the same on every side that names it. */
 export const participantIdFor = (conversationId: ConnectConversationId, userId: UserId) =>
-	Effect.promise(() =>
-		crypto.subtle.digest("SHA-256", new TextEncoder().encode(`connect:${conversationId}:${userId}`)),
-	).pipe(
-		Effect.map((digest) => {
-			const hex = [...new Uint8Array(digest).slice(0, 16)]
-				.map((byte) => byte.toString(16).padStart(2, "0"))
-				.join("")
-			// RFC 9562 version 8 (custom), variant 10.
-			const variant = ((parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16)
-			const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
-			return Schema.decodeSync(ConnectParticipantId)(id)
-		}),
+	Effect.map(
+		Crypto.use((crypto) => crypto.stableUuid(`connect:${conversationId}:${userId}`, 8)),
+		(id) => ConnectParticipantId.make(id),
 	)
 
 export const conversationOf = (conversationId: ConnectConversationId) =>
@@ -506,7 +498,7 @@ export const connectSenderRefusal = Effect.fn("OrgObject.connectSenderRefusal")(
 	payload: unknown,
 	sender: EffectSender,
 ) {
-	const fromOrg = (organizationId: string, what: string) =>
+	const fromOrg = (organizationId: OrganizationId, what: string) =>
 		isOrgSender(sender, organizationId)
 			? Option.none<string>()
 			: Option.some(

@@ -70,8 +70,8 @@ test("builds the client and runs a live query with no browser globals", async ()
 		Layer.succeed(Data.Sockets, { WebSocket: sockets.WebSocket }),
 		Layer.succeed(Data.Connectivity, { subscribeOnline: () => () => {} }),
 		Layer.succeed(Data.Session, {
-			getAccessToken: async () => "token",
-			invalidateAccessToken: () => {},
+			getAccessToken: Effect.succeed("token"),
+			invalidateAccessToken: () => Effect.void,
 			authorization: Effect.succeed(null),
 		}),
 		Layer.succeed(Data.LocalCache, {

@@ -70,6 +70,8 @@ export interface ShellVoice {
 	) => void
 	readonly setMuted: (muted: boolean) => void
 	readonly setDeafened: (deafened: boolean) => void
+	/** How loud a peer (by LiveKit identity) plays here: 0 is silent, 1 as sent. */
+	readonly setPeerVolume: (identity: string, volume: number) => void
 	/** Plays the call through an output (`NativeSnapshot.outputs` id). */
 	readonly setOutput: (id: string) => void
 	/**
@@ -77,8 +79,13 @@ export interface ShellVoice {
 	 * system's call screen, it says `ended`.)
 	 */
 	readonly disconnect: () => void
-	/** A call sound (`joined`, `left`, `peerJoined`, `peerLeft`) at `volume` (0 to 1). */
+	/**
+	 * A call sound (`joined`, `left`, `peerJoined`, `peerLeft`, or `ring`, the in-app ring where the
+	 * system cannot ring) at `volume` (0 to 1).
+	 */
 	readonly cue: (name: string, volume: number) => void
+	/** The system rings for the app's DM calls (CallKit): false in the simulator and China mainland. */
+	readonly systemRings: boolean
 }
 
 /** The home screen widget's inbox (`WidgetInbox`, `Shared/WidgetInbox.swift`). */

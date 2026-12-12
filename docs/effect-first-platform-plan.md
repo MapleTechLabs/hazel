@@ -23,7 +23,7 @@ What breaks it:
 - **Swift talks to the API by hand.** `Shared/PushNotifications.swift` builds `message.create` and `pushDevice.register` as NDJSON dictionaries, outside the typed contracts.
 - **Web and iOS goldens are never compared with each other**, so drift between the platforms goes unnoticed.
 
-Counting each host's own code, about 65% of UI and logic is shared.
+Counting each host's own code, about 65% of UI and logic is shared (`bun run host-lines`).
 
 **Effect-first** is uneven.
 
@@ -181,9 +181,23 @@ Counting each host's own code, about 65% of UI and logic is shared.
 
 ## Phase 8: keep the platforms honest
 
-- **Make the Swift push and widget code use generated payload types from `@hazel/domain`**, or at least a contract test against the RPC schemas. Today it uses hand-built dictionaries.
-- **Add cross-platform golden comparison.** For each conformance fixture, compare the web and iOS shots against tolerances, and flag drift in CI.
-- **Add a "host-only lines" report to CI:** shared vs web-only vs phone-only. The target is 90% or more of UI and logic shared.
+Three checks in CI, each with a committed baseline that may only improve.
+
+- **Swift uses generated payload types from `@hazel/domain`.**
+    - `apps/ios/scripts/swift-contracts.ts` writes `apps/ios/Contracts` (`HazelContracts`) from the schemas, going through JSON Schema on the encoded side. It covers the push actions' RPCs (`pushDevice.register` and `unregister`, `channelMember.clearNotifications`, `message.create`) and the alert push's body (`@hazel/domain/push`).
+    - The generator also writes goldens encoded by the schemas. `bun run --cwd apps/ios test:contracts` decodes them with the generated types and encodes them back.
+    - `contracts:check` fails when the Swift is stale. After a schema change, run `bun run --cwd apps/ios contracts:generate`.
+    - The VoIP push (`Hazel/Voice/VoipPushes.swift`) still reads its body by hand. It moves with phase 2.
+- **Web against iOS, per conformance case.**
+    - `bun run --cwd packages/ui compare:platforms` runs after `test:web` in the macOS `hazel-ui` job. It pairs each web shot with its HazelUI reference.
+    - Each shot loses its margin. The two are laid over each other from the top leading corner, in 4 pt cells, and each cell is matched within one cell. Height that only one side has counts as drift.
+    - The check fails on drift over the tolerance that `src/conformance/cross-platform-allowlist.json` does not know, and on a known pair getting worse. `--update` records the current drift; give each entry a note.
+    - The first run had 2328 pairs: 183 cases drift, and 612 web shots have no iOS reference yet (the `pending` fixtures).
+- **Host-only lines.**
+    - `bun run host-lines` counts code lines (no blanks, comments, tests or generated files) as shared, web or phone. Which host loads a file comes from the import graph from each entry (`apps/web/src/entry.ts`, `apps/ios/script/entry.ts`), not from its folder.
+    - The counted trees are `apps/shared-screens/src`, `apps/web/src`, `apps/ios/script` and `packages/client-data/src`. The app's Swift outside HazelUI counts as phone.
+    - CI fails when the shared share falls below `scripts/host-lines.json`. Raise the baseline with `bun run host-lines:update`, which refuses to lower it.
+    - **The first count is 64.9% shared. The target is 90%.** The shell (phase 1) and calls (phase 2) are most of the gap.
 
 ## Order
 

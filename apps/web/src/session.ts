@@ -1,32 +1,16 @@
-import { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
+/**
+ * The session's parts under the web's names: the shared `Session`'s (`@hazel/shared-screens/app/session`),
+ * which the phone reads too.
+ */
+import { SessionMember, SessionOrganization, SessionUser } from "@hazel/shared-screens/app/session"
 import { Schema } from "effect"
 
-/** App-wide session state the root owns and every page may read (see `page/README.md`). */
-
-export const CurrentUser = Schema.Struct({
-	id: UserId,
-	firstName: Schema.String,
-	lastName: Schema.String,
-	email: Schema.String,
-	avatarUrl: Schema.NullOr(Schema.String),
-	isOnboarded: Schema.Boolean,
-})
-export type CurrentUser = typeof CurrentUser.Type
-
-export const Organization = Schema.Struct({
-	id: OrganizationId,
-	name: Schema.String,
-	slug: Schema.NullOr(Schema.String),
-	logoUrl: Schema.NullOr(Schema.String),
-})
-export type Organization = typeof Organization.Type
-
-/** The signed-in user's membership in the route's organization (legacy `usePermission`). */
-export const Member = Schema.Struct({
-	id: OrganizationMemberId,
-	role: Schema.Literals(["owner", "admin", "member"]),
-})
-export type Member = typeof Member.Type
+export const CurrentUser = SessionUser
+export type CurrentUser = SessionUser
+export const Organization = SessionOrganization
+export type Organization = SessionOrganization
+export const Member = SessionMember
+export type Member = SessionMember
 
 /** Whether the API has a Hazel session for this browser (`app/auth.ts`). */
 export const Auth = Schema.Literals(["Loading", "SignedIn", "SignedOut"])

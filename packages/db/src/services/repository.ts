@@ -20,13 +20,25 @@ export class EntityNotFound extends Schema.TaggedError<EntityNotFound, { readonl
 	},
 ) {}
 
-export interface RepositorySchemas<InsertSchema extends Schema.Top, UpdateSchema extends Schema.Struct<any>> {
-	readonly insert: InsertSchema
-	readonly update: UpdateSchema
+/** Struct fields that decode without services. */
+export type ServiceFreeFields = { readonly [key: string]: Schema.Top & { readonly DecodingServices: never } }
+
+/**
+ * The domain schemas a repository validates writes with: `insert` decodes to a record without
+ * services, `update` is a struct whose fields each write may leave out (all but the id).
+ */
+export interface RepositorySchemas<
+	InsertType extends Readonly<Record<string, unknown>>,
+	UpdateFields extends ServiceFreeFields,
+> {
+	readonly insert: Schema.Decoder<InsertType>
+	readonly update: Schema.Struct<UpdateFields>
 }
 
-/** Any table the repository can serve. */
-export type AnyTable = SQLite.Table<string, any, any, any>
+/** A whole row of a table with columns `Cols`, as a `SELECT` of every column decodes it. */
+export type RowOf<Cols extends SQLite.ColumnDefs> = {
+	readonly [K in keyof Cols & string]: SQLite.InferTS<Cols[K]>
+}
 
 export interface Repository<
 	RecordType,
@@ -36,7 +48,9 @@ export interface Repository<
 	_Name extends string,
 	Id,
 > {
-	readonly insert: (insert: InsertType) => Effect.Effect<RecordType[], DatabaseError | Schema.SchemaError>
+	readonly insert: (
+		insert: InsertType,
+	) => Effect.Effect<ReadonlyArray<RecordType>, DatabaseError | Schema.SchemaError>
 
 	readonly insertVoid: (insert: InsertType) => Effect.Effect<void, DatabaseError | Schema.SchemaError>
 
@@ -63,7 +77,10 @@ export interface Repository<
  * (domain insert schemas carry extras such as a message's `attachmentIds`), `undefined` leaves the
  * column to its default, and a `DateTime` becomes the `Date` the timestamp columns take.
  */
-export const toRow = (table: AnyTable, input: Record<string, unknown>): Record<string, unknown> => {
+export const toRow = (
+	table: SQLite.Table<string, SQLite.ColumnDefs, any, any>,
+	input: Readonly<Record<string, unknown>>,
+): Record<string, unknown> => {
 	const row: Record<string, unknown> = {}
 	for (const key of Object.keys(table.columns)) {
 		const value = input[key]
@@ -74,107 +91,111 @@ export const toRow = (table: AnyTable, input: Record<string, unknown>): Record<s
 }
 
 export function makeRepository<
-	T extends AnyTable,
-	InsertSchema extends Schema.Top,
-	UpdateSchema extends Schema.Struct<any>,
-	Col extends keyof SQLite.SelectRowOf<T> & keyof UpdateSchema["Type"] & string,
+	TableName extends string,
+	Cols extends SQLite.ColumnDefs,
+	Defaulted extends string,
+	InsertType extends Readonly<Record<string, unknown>>,
+	UpdateFields extends ServiceFreeFields,
+	Col extends keyof Cols & keyof Schema.Struct<UpdateFields>["Type"] & string,
 	Name extends string,
-	RecordType extends SQLite.SelectRowOf<T>,
-	Id extends SQLite.SelectRowOf<T>[Col],
 >(
-	table: T,
-	schemas: RepositorySchemas<InsertSchema, UpdateSchema>,
+	table: SQLite.Table<TableName, Cols, Defaulted, never>,
+	schemas: RepositorySchemas<InsertType, UpdateFields>,
 	options: RepositoryOptions<Col, Name>,
 ): Effect.Effect<
-	Repository<RecordType, InsertSchema["Type"], UpdateSchema["Type"], Col, Name, Id>,
+	Repository<
+		RowOf<Cols>,
+		InsertType,
+		Schema.Struct<UpdateFields>["Type"],
+		Col,
+		Name,
+		SQLite.InferTS<Cols[Col]>
+	>,
 	never,
 	Database
 > {
+	type RecordType = RowOf<Cols>
+	type Id = SQLite.InferTS<Cols[Col]>
+	type UpdateType = Schema.Struct<UpdateFields>["Type"]
+	type UpdateInput = PartialExcept<UpdateType, Col>
 	return Effect.gen(function* () {
 		const db = yield* Database
-		const { idColumn } = options
+		const { idColumn, name } = options
 		const updateSchema = schemas.update.mapFields(Struct.map(Schema.optional))
-		// The id column, typed loosely: the repository is generic over every table.
-		const byId = ($: any, id: unknown) => [$[idColumn].eq(id)]
-		const anyTable = table as any
 
-		const decodeInsert = (data: unknown) =>
-			Schema.decodeUnknownEffect(schemas.insert as Schema.Top)(data) as Effect.Effect<
-				Record<string, unknown>,
-				Schema.SchemaError
-			>
-		const decodeUpdate = (data: unknown) =>
-			Schema.decodeUnknownEffect(updateSchema as Schema.Top)(data) as Effect.Effect<
-				Record<string, unknown>,
-				Schema.SchemaError
-			>
+		const decodeInsert = Schema.decodeUnknownEffect(schemas.insert)
+		const decodeUpdate = Schema.decodeUnknownEffect(updateSchema)
 
-		const insert = (data: InsertSchema["Type"]) =>
+		// Writes go through the table seen with any columns: the domain schema, not the compiler,
+		// matched the row to the table's columns (`toRow` keeps only those). effect-orm's per-column
+		// checks on a written row cannot resolve for a generic table.
+		const writable: SQLite.Table<string, SQLite.ColumnDefs, string, never> = table
+		// The RETURNING rows of such a write are whole rows of `table`, which the widened view
+		// cannot say: the one place the repository asserts a type.
+		const asRecords = (rows: ReadonlyArray<SQLite.SelectRowOf<typeof writable>>) =>
+			rows as ReadonlyArray<RecordType>
+
+		const insert = (data: InsertType) =>
 			decodeInsert(data).pipe(
 				Effect.flatMap((input) =>
-					db.run(SQLite.insertInto(anyTable).values(toRow(table, input)).returning() as any),
+					db
+						.run(SQLite.insertInto(writable).values(toRow(table, input)).returning())
+						.pipe(Effect.map(asRecords)),
 				),
-				Effect.withSpan(`${options.name}.insert`),
-			) as unknown as Effect.Effect<RecordType[], DatabaseError | Schema.SchemaError>
-
-		const insertVoid = (data: InsertSchema["Type"]) =>
-			decodeInsert(data).pipe(
-				Effect.flatMap((input) =>
-					db.run(SQLite.insertInto(anyTable).values(toRow(table, input)) as any),
-				),
-				Effect.asVoid,
-				Effect.withSpan(`${options.name}.insertVoid`),
+				Effect.withSpan(`${name}.insert`),
 			)
 
-		const updateRows = (data: PartialExcept<UpdateSchema["Type"], Col>) =>
+		const insertVoid = (data: InsertType) =>
+			decodeInsert(data).pipe(
+				Effect.flatMap((input) => db.run(SQLite.insertInto(writable).values(toRow(table, input)))),
+				Effect.asVoid,
+				Effect.withSpan(`${name}.insertVoid`),
+			)
+
+		const updateRows = (data: UpdateInput) =>
 			decodeUpdate(data).pipe(
 				Effect.flatMap((input) => {
 					const { [idColumn]: id, ...rest } = toRow(table, input)
-					const set = Object.keys(rest).length > 0 ? rest : { [idColumn]: id }
-					return db.run(
-						SQLite.update(anyTable)
-							.set(set as any)
-							.where(($: any) => byId($, input[idColumn]))
-							.returning() as any,
-					)
+					const set: Record<string, unknown> =
+						Object.keys(rest).length > 0 ? rest : { [idColumn]: id }
+					return db
+						.run(
+							SQLite.update(writable)
+								.set(set)
+								.where(($) => [$[idColumn].eq(id)])
+								.returning(),
+						)
+						.pipe(Effect.map(asRecords))
 				}),
-			) as unknown as Effect.Effect<RecordType[], DatabaseError | Schema.SchemaError>
+			)
 
-		const update = (data: PartialExcept<UpdateSchema["Type"], Col>) =>
+		const update = (data: UpdateInput) =>
 			updateRows(data).pipe(
 				Effect.flatMap((rows) =>
 					rows.length > 0
-						? Effect.succeed(rows[0] as RecordType)
-						: Effect.die(
-								new EntityNotFound({
-									type: options.name,
-									id: (data as Record<string, unknown>)[idColumn],
-								}),
-							),
+						? Effect.succeed(rows[0])
+						: Effect.die(new EntityNotFound({ type: name, id: data[idColumn] })),
 				),
-				Effect.withSpan(`${options.name}.update`),
+				Effect.withSpan(`${name}.update`),
 			)
 
-		const updateVoid = (data: PartialExcept<UpdateSchema["Type"], Col>) =>
-			updateRows(data).pipe(Effect.asVoid, Effect.withSpan(`${options.name}.updateVoid`))
+		const updateVoid = (data: UpdateInput) =>
+			updateRows(data).pipe(Effect.asVoid, Effect.withSpan(`${name}.updateVoid`))
 
 		const findById = (id: Id) =>
 			db
 				.first(
-					SQLite.from(anyTable)
+					SQLite.from(table)
 						.select()
-						.where(($: any) => byId($, id))
-						.limit(1) as any,
+						.where(($) => [$[idColumn].eq(id)])
+						.limit(1),
 				)
-				.pipe(Effect.withSpan(`${options.name}.findById`)) as Effect.Effect<
-				Option.Option<RecordType>,
-				DatabaseError
-			>
+				.pipe(Effect.withSpan(`${name}.findById`))
 
 		const deleteById = (id: Id) =>
 			db
-				.run(SQLite.deleteFrom(anyTable).where(($: any) => byId($, id)) as any)
-				.pipe(Effect.asVoid, Effect.withSpan(`${options.name}.deleteById`))
+				.run(SQLite.deleteFrom(table).where(($) => [$[idColumn].eq(id)]))
+				.pipe(Effect.asVoid, Effect.withSpan(`${name}.deleteById`))
 
 		const with_ = <A, E, R>(
 			id: Id,
@@ -184,7 +205,7 @@ export function makeRepository<
 				findById(id),
 				Effect.flatMap(
 					Option.match({
-						onNone: () => Effect.fail(new EntityNotFound({ type: options.name, id })),
+						onNone: () => Effect.fail(new EntityNotFound({ type: name, id })),
 						onSome: Effect.succeed,
 					}),
 				),

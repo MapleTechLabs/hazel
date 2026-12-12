@@ -12,6 +12,7 @@
 // The system gives an extension about 30 seconds and little memory, so the picture download has a
 // short timeout, and whatever goes wrong the push still shows, as it came.
 
+import HazelContracts
 @preconcurrency import Intents
 import UIKit
 @preconcurrency import UserNotifications
@@ -39,18 +40,15 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
         original = request.content
         lock.unlock()
 
-        let hazel = request.content.userInfo["hazel"] as? [String: Any]
-        Self.remember(request, hazel: hazel)
-        guard
-            let sender = hazel?["sender"] as? [String: Any],
-            let id = sender["id"] as? String,
-            let name = sender["name"] as? String
-        else { return finish(request.content) }
-        let conversation = hazel?["conversation"] as? String
-        let from = Sender(id: id, name: name, conversation: conversation)
+        // The body's shape is the api's (`PushPayload`, generated from `@hazel/domain/push`).
+        let payload = PushPayload(userInfo: request.content.userInfo)
+        Self.remember(request, payload: payload)
+        guard let sender = payload?.hazel.sender else { return finish(request.content) }
+        let id = sender.id
+        let from = Sender(id: id, name: sender.name, conversation: payload?.hazel.conversation)
 
         guard
-            let avatar = sender["avatarUrl"] as? String,
+            let avatar = sender.avatarUrl,
             let url = URL(string: avatar),
             url.scheme == "https" || url.scheme == "http"
         else { return Self.content(request.content, from: from, png: nil, then: finish) }
@@ -90,22 +88,20 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
 
     /// The push as a widget item; the widget draws it the next time WidgetKit asks. Only a push about
     /// a notification: a ringing call (`hazel.kind` `call`) has none, and nothing would take it off.
-    private static func remember(_ request: UNNotificationRequest, hazel: [String: Any]?) {
+    private static func remember(_ request: UNNotificationRequest, payload: PushPayload?) {
         let content = request.content
-        guard let notificationId = hazel?["notificationId"] as? String,
-              let channelId = hazel?["channelId"] as? String else { return }
-        let aps = content.userInfo["aps"] as? [String: Any]
+        guard let payload, let notificationId = payload.hazel.notificationId else { return }
         let item = WidgetInbox.Item(
             id: notificationId,
-            channelId: channelId,
-            path: hazel?["path"] as? String,
+            channelId: payload.hazel.channelId,
+            path: payload.hazel.path,
             title: content.title,
             body: content.body,
-            senderId: (hazel?["sender"] as? [String: Any])?["id"] as? String,
-            conversation: hazel?["conversation"] as? String,
+            senderId: payload.hazel.sender?.id,
+            conversation: payload.hazel.conversation,
             at: Date()
         )
-        WidgetInbox.update { $0.received(item, badge: (aps?["badge"] as? NSNumber)?.intValue) }
+        WidgetInbox.update { $0.received(item, badge: payload.aps.badge) }
     }
 
     struct Sender {

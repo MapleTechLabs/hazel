@@ -1,10 +1,12 @@
 import { createLiveQueryCollection, eq, inArray } from "@tanstack/db"
 import { SyncSeq } from "@hazel/domain/sync"
-import { Effect, Exit, Schema } from "effect"
+import { Effect, Exit, PubSub, Schema } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { channelPartition, createEffectCollection, SourceMirror, sourceSet } from "./collection"
 import { SyncHub, type SyncHubConfig } from "./hub"
 import { extractPartitionValues } from "./subset"
+import type { SyncEvent } from "./events"
+import { makeSyncRuntime, silentServices } from "./runtime"
 import { fakeSockets } from "./testing/fake-websocket"
 
 const User = Schema.Struct({ id: Schema.String, name: Schema.String })
@@ -16,18 +18,17 @@ let collectionCount = 0
 
 const setup = (config: Partial<SyncHubConfig> = {}) => {
 	const sockets = fakeSockets()
-	const log = vi.fn()
 	const hub = new SyncHub({
 		baseUrl: "https://sync.test",
 		getToken: async () => "token",
 		WebSocket: sockets.WebSocket,
 		backoff: { initialDelayMs: 5, maxDelayMs: 20, jitter: false },
 		releaseGraceMs: 0,
-		log,
+		services: silentServices,
 		...config,
 	})
 	hubs.push(hub)
-	return { sockets, hub, log }
+	return { sockets, hub }
 }
 
 /** Waits until a socket exists for `path` (the token read is async). */
@@ -206,7 +207,18 @@ describe("sourced collections", () => {
 	})
 
 	it("skips rows its schema cannot decode", async () => {
-		const { sockets, hub, log } = setup()
+		const { sockets, hub } = setup()
+		// The first undecodable row the hub reports.
+		const reported = hub.runtime.promise(
+			Effect.scoped(
+				Effect.gen(function* () {
+					const events = yield* PubSub.subscribe(hub.events)
+					let event: SyncEvent = yield* PubSub.take(events)
+					while (event._tag !== "SchemaError") event = yield* PubSub.take(events)
+					return event
+				}),
+			),
+		)
 		const users = createEffectCollection({
 			id: `users-${++collectionCount}`,
 			table: "users",
@@ -224,11 +236,12 @@ describe("sourced collections", () => {
 		})
 		await ready
 		expect(ids(users)).toEqual(["u1"])
-		expect(log).toHaveBeenCalledWith(
-			"warning",
-			"Skipping a synced row the schema cannot decode",
-			expect.objectContaining({ table: "users", source: "org:a" }),
-		)
+		await expect(reported).resolves.toMatchObject({
+			_tag: "SchemaError",
+			table: "users",
+			source: "org:a",
+			row: { id: "u2", name: 42 },
+		})
 	})
 
 	it("routes one source's runs to every table's collection", async () => {
@@ -548,16 +561,13 @@ describe("extractPartitionValues", () => {
 })
 
 describe("SourceMirror", () => {
+	const mirrorHub = {
+		runtime: makeSyncRuntime(silentServices),
+		events: Effect.runSync(PubSub.unbounded<SyncEvent>()),
+	}
 	const decodeUser = Schema.decodeUnknownResult(User)
 	const mirror = () => {
-		const created = new SourceMirror(
-			"users",
-			"users",
-			decodeUser,
-			(row) => row.id,
-			() => {},
-			false,
-		)
+		const created = new SourceMirror("users", "users", decodeUser, (row) => row.id, mirrorHub, false)
 		created.concerns = () => true
 		return created
 	}

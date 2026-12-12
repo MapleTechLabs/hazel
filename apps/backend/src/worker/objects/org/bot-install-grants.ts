@@ -77,47 +77,46 @@ export const RedeemBotInstallGrantCall = defineCall("org.redeemBotInstallGrant",
  * for it, and only by the bot and redirect URI it was issued to while it is still fresh. One
  * failure for every reason, so the answer says nothing about which codes exist.
  */
-export const redeemBotInstallGrant = Effect.fn("OrgObject.redeemBotInstallGrant")(
-	function* (payload: typeof RedeemBotInstallGrantCall.payload.Type) {
-		const organizationId = yield* requireOrganizationId
-		const db = yield* Database.Database
-		const now = new Date()
-		const [grant] = yield* db.run(
-			SQLite.update(schema.botInstallGrantsTable)
-				.set({ redeemedAt: now })
-				.where(($) => [
-					$.codeHash.eq(payload.codeHash),
-					$.botId.eq(payload.botId),
-					$.redirectUri.eq(payload.redirectUri),
-					$.redeemedAt.isNull(),
-					$.expiresAt.gt(now),
-				])
-				.returning(),
-		)
-		const invalid = new BotInstallGrantInvalidError({
-			message: "The install code is invalid, expired or already used",
-		})
-		if (grant === undefined) return yield* invalid
-		// Uninstalled between approving and redeeming: there is nothing to link.
-		const installation = yield* db.first(
-			SQLite.from(schema.botInstallationsTable)
-				.select("id")
-				.where(($) => [$.botId.eq(payload.botId), $.organizationId.eq(organizationId)])
-				.limit(1),
-		)
-		if (Option.isNone(installation)) return yield* invalid
-		const organization = yield* db.first(
-			SQLite.from(schema.organizationsTable)
-				.select("name")
-				.where(($) => [$.id.eq(organizationId), $.deletedAt.isNull()])
-				.limit(1),
-		)
-		if (Option.isNone(organization)) return yield* invalid
-		yield* Effect.annotateCurrentSpan({ "bot.id": payload.botId })
-		return { organizationId, organizationName: organization.value.name, installedBy: grant.installedBy }
-	},
-	Effect.catchTag("DatabaseError", (error) => Effect.die(error)),
-)
+export const redeemBotInstallGrant = Effect.fn("OrgObject.redeemBotInstallGrant")(function* (
+	payload: typeof RedeemBotInstallGrantCall.payload.Type,
+) {
+	const organizationId = yield* requireOrganizationId
+	const db = yield* Database.Database
+	const now = new Date()
+	const [grant] = yield* db.run(
+		SQLite.update(schema.botInstallGrantsTable)
+			.set({ redeemedAt: now })
+			.where(($) => [
+				$.codeHash.eq(payload.codeHash),
+				$.botId.eq(payload.botId),
+				$.redirectUri.eq(payload.redirectUri),
+				$.redeemedAt.isNull(),
+				$.expiresAt.gt(now),
+			])
+			.returning(),
+	)
+	const invalid = new BotInstallGrantInvalidError({
+		message: "The install code is invalid, expired or already used",
+	})
+	if (grant === undefined) return yield* invalid
+	// Uninstalled between approving and redeeming: there is nothing to link.
+	const installation = yield* db.first(
+		SQLite.from(schema.botInstallationsTable)
+			.select("id")
+			.where(($) => [$.botId.eq(payload.botId), $.organizationId.eq(organizationId)])
+			.limit(1),
+	)
+	if (Option.isNone(installation)) return yield* invalid
+	const organization = yield* db.first(
+		SQLite.from(schema.organizationsTable)
+			.select("name")
+			.where(($) => [$.id.eq(organizationId), $.deletedAt.isNull()])
+			.limit(1),
+	)
+	if (Option.isNone(organization)) return yield* invalid
+	yield* Effect.annotateCurrentSpan({ "bot.id": payload.botId })
+	return { organizationId, organizationName: organization.value.name, installedBy: grant.installedBy }
+})
 
 export const BotInstallRegionCall = defineCall("org.botInstallRegion", "org", {
 	payload: Schema.Struct({ botId: BotId }),
@@ -130,20 +129,19 @@ export const BotInstallRegionCall = defineCall("org.botInstallRegion", "org", {
 })
 
 /** The region session that receives `botId`'s events here: what a command the api Worker sends needs. */
-export const botInstallRegion = Effect.fn("OrgObject.botInstallRegion")(
-	function* (payload: typeof BotInstallRegionCall.payload.Type) {
-		const organizationId = yield* requireOrganizationId
-		const db = yield* Database.Database
-		const installation = yield* db.first(
-			SQLite.from(schema.botInstallationsTable)
-				.select("region")
-				.where(($) => [$.botId.eq(payload.botId), $.organizationId.eq(organizationId)])
-				.limit(1),
-		)
-		return Option.match(installation, { onNone: () => null, onSome: (row) => ({ region: row.region }) })
-	},
-	Effect.catchTag("DatabaseError", (error) => Effect.die(error)),
-)
+export const botInstallRegion = Effect.fn("OrgObject.botInstallRegion")(function* (
+	payload: typeof BotInstallRegionCall.payload.Type,
+) {
+	const organizationId = yield* requireOrganizationId
+	const db = yield* Database.Database
+	const installation = yield* db.first(
+		SQLite.from(schema.botInstallationsTable)
+			.select("region")
+			.where(($) => [$.botId.eq(payload.botId), $.organizationId.eq(organizationId)])
+			.limit(1),
+	)
+	return Option.match(installation, { onNone: () => null, onSome: (row) => ({ region: row.region }) })
+})
 
 /** At most this many ids per lookup. */
 export const ORGANIZATION_USERS_MAX_IDS = 100
@@ -184,28 +182,27 @@ const requireBotMember = Effect.fn("OrgObject.requireBotMember")(function* (inpu
 })
 
 /** The org's people (and bots) among `ids`, for a bot that is a member here. */
-export const organizationUsers = Effect.fn("OrgObject.botUsers")(
-	function* (payload: typeof OrganizationUsersCall.payload.Type) {
-		yield* requireBotMember(payload)
-		const db = yield* Database.Database
-		if (payload.ids.length === 0) return []
-		const users = yield* byIdBatch(payload.ids, (ids) =>
-			db.run(
-				SQLite.from(schema.usersTable)
-					.select("id", "firstName", "lastName", "avatarUrl", "userType")
-					.where(($) => [$.id.in_(...ids), $.deletedAt.isNull()]),
-			),
-		)
-		return users.map((user) => ({
-			id: user.id,
-			// Never the email: a bot is not granted members' contact details.
-			displayName: [user.firstName, user.lastName].filter(Boolean).join(" ") || "Unknown",
-			avatarUrl: user.avatarUrl ?? null,
-			isBot: user.userType === "machine",
-		}))
-	},
-	Effect.catchTag("DatabaseError", (error) => Effect.die(error)),
-)
+export const organizationUsers = Effect.fn("OrgObject.botUsers")(function* (
+	payload: typeof OrganizationUsersCall.payload.Type,
+) {
+	yield* requireBotMember(payload)
+	const db = yield* Database.Database
+	if (payload.ids.length === 0) return []
+	const users = yield* byIdBatch(payload.ids, (ids) =>
+		db.run(
+			SQLite.from(schema.usersTable)
+				.select("id", "firstName", "lastName", "avatarUrl", "userType")
+				.where(($) => [$.id.in_(...ids), $.deletedAt.isNull()]),
+		),
+	)
+	return users.map((user) => ({
+		id: user.id,
+		// Never the email: a bot is not granted members' contact details.
+		displayName: [user.firstName, user.lastName].filter(Boolean).join(" ") || "Unknown",
+		avatarUrl: user.avatarUrl ?? null,
+		isBot: user.userType === "machine",
+	}))
+})
 
 export const OrganizationChannelsCall = defineCall("org.botChannels", "org", {
 	payload: Schema.Struct({ botId: BotId, botUserId: UserId }),
@@ -217,27 +214,26 @@ export const OrganizationChannelsCall = defineCall("org.botChannels", "org", {
  * The channels the bot can post in here, by name: its `channel_access` (every public channel, and
  * the private ones it is a member of), without threads, direct messages or deleted channels.
  */
-export const organizationChannels = Effect.fn("OrgObject.botChannels")(
-	function* (payload: typeof OrganizationChannelsCall.payload.Type) {
-		const organizationId = yield* requireBotMember(payload)
-		const db = yield* Database.Database
-		// One join, not an `IN` over the ids: a Durable Object binds at most 100 parameters.
-		const channels = yield* db.run(
-			SQLite.from(schema.channelAccessTable, "ca")
-				.innerJoin(schema.channelsTable, "c", (ca, c) =>
-					SQLite.and(c.id.eq(ca.channelId), c.deletedAt.isNull()),
-				)
-				.select(($) => ({ id: $.c.id, name: $.c.name, type: $.c.type }))
-				.where(($) => [
-					$.organizationId.eq(organizationId),
-					$.userId.eq(payload.botUserId),
-					$.c.type.in_("public", "private"),
-				]),
-		)
-		yield* Effect.annotateCurrentSpan({ "org.bot_channels": channels.length })
-		return channels
-			.map((channel) => ({ id: channel.id, name: channel.name, private: channel.type === "private" }))
-			.sort((a, b) => a.name.localeCompare(b.name))
-	},
-	Effect.catchTag("DatabaseError", (error) => Effect.die(error)),
-)
+export const organizationChannels = Effect.fn("OrgObject.botChannels")(function* (
+	payload: typeof OrganizationChannelsCall.payload.Type,
+) {
+	const organizationId = yield* requireBotMember(payload)
+	const db = yield* Database.Database
+	// One join, not an `IN` over the ids: a Durable Object binds at most 100 parameters.
+	const channels = yield* db.run(
+		SQLite.from(schema.channelAccessTable, "ca")
+			.innerJoin(schema.channelsTable, "c", (ca, c) =>
+				SQLite.and(c.id.eq(ca.channelId), c.deletedAt.isNull()),
+			)
+			.select(($) => ({ id: $.c.id, name: $.c.name, type: $.c.type }))
+			.where(($) => [
+				$.organizationId.eq(organizationId),
+				$.userId.eq(payload.botUserId),
+				$.c.type.in_("public", "private"),
+			]),
+	)
+	yield* Effect.annotateCurrentSpan({ "org.bot_channels": channels.length })
+	return channels
+		.map((channel) => ({ id: channel.id, name: channel.name, private: channel.type === "private" }))
+		.sort((a, b) => a.name.localeCompare(b.name))
+})

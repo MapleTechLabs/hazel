@@ -81,7 +81,7 @@ export const DirectoryEffects = {
 /** Index rows an org owns are written only by that org's own `OrgObject` (its outbox). */
 const asOwningOrg = <A, E, R>(
 	kind: string,
-	organizationId: string,
+	organizationId: OrganizationId,
 	write: (directory: DirectoryShape) => Effect.Effect<A, E, R>,
 ) => requireOrgSender(kind, organizationId).pipe(Effect.andThen(Effect.flatMap(Directory, write)))
 

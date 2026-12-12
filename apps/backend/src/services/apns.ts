@@ -13,6 +13,7 @@
  *
  * Local workerd has no HTTP/2 to APNs: there the request fails as `ApnsRequestError`.
  */
+import type { ChannelId } from "@hazel/schema"
 import { Clock, Config, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
 import { HttpClient, HttpClientRequest } from "effect/http"
@@ -31,53 +32,16 @@ export const APNS_REQUEST_TIMEOUT_MS = 8_000
 export const PROVIDER_TOKEN_TTL_MS = 50 * 60 * 1000
 
 /**
- * The notification category of a push about a message: the app registers its actions (Reply, Mark
- * as read) under this identifier (`apps/ios/Shared/PushNotifications.swift`).
+ * The alert push body and its constants live in `@hazel/domain/push`, as schemas: the iOS app's Swift
+ * types are generated from them (`apps/ios/scripts/swift-contracts.ts`).
  */
-export const APNS_MESSAGE_CATEGORY = "MESSAGE"
-
-/**
- * The category of a push that rings for a DM call (`worker/objects/user/call-ring.ts`): the app
- * plays its ringtone (`APNS_RING_SOUND`) and shows it over Focus as time-sensitive.
- */
-export const APNS_CALL_CATEGORY = "CALL"
-export type ApnsCategory = typeof APNS_MESSAGE_CATEGORY | typeof APNS_CALL_CATEGORY
-
-/** The ringtone the iOS app bundles (`apps/ios/Hazel/Sounds/ring.caf`); a missing file plays the default. */
-export const APNS_RING_SOUND = "ring.caf"
-
-/** The JSON body APNs delivers to the app. */
-export interface ApnsPayload {
-	readonly aps: {
-		readonly alert: { readonly title: string; readonly body: string }
-		/** `default`, or a sound file the app bundles (`APNS_RING_SOUND`). */
-		readonly sound: "default" | typeof APNS_RING_SOUND
-		/** Absent leaves the app's badge as it is (a call is not unread). */
-		readonly badge?: number
-		/** A call shows through Focus; other pushes are `active`, the default. */
-		readonly "interruption-level"?: "time-sensitive"
-		readonly "thread-id": string
-		/** Set when the app's notification service changes the push before it shows (the sender). */
-		readonly "mutable-content"?: 1
-		/** The actions the push offers (a message's Reply and Mark as read). */
-		readonly category?: ApnsCategory
-	}
-	readonly hazel: {
-		readonly path?: string
-		readonly channelId: string
-		/** The notification the push is about; absent for a call, which has none. */
-		readonly notificationId?: string
-		/** What the push is: absent is a notification, `call` a DM call ringing. */
-		readonly kind?: "call"
-		/** The message the push is about, and its organization: what the push's actions act on. */
-		readonly messageId?: string
-		readonly organizationId?: string
-		/** Who sent the message (`worker/objects/user/push.ts`). */
-		readonly sender?: { readonly id: string; readonly name: string; readonly avatarUrl?: string }
-		/** The group conversation's name; absent for a 1:1 DM. */
-		readonly conversation?: string
-	}
-}
+export {
+	APNS_CALL_CATEGORY,
+	APNS_MESSAGE_CATEGORY,
+	APNS_RING_SOUND,
+	type ApnsPayload,
+} from "@hazel/domain/push"
+import type { ApnsPayload } from "@hazel/domain/push"
 
 /**
  * The body of a VoIP (PushKit) push: a DM call ringing CallKit's incoming-call screen, or that ring
@@ -89,7 +53,7 @@ export interface ApnsVoipPayload {
 	readonly hazel:
 		| {
 				readonly kind: "call"
-				readonly channelId: string
+				readonly channelId: ChannelId
 				readonly startedAt: number
 				/** Who the phone shows as calling. */
 				readonly title: string
@@ -100,7 +64,7 @@ export interface ApnsVoipPayload {
 		  }
 		| {
 				readonly kind: "callEnded"
-				readonly channelId: string
+				readonly channelId: ChannelId
 				readonly startedAt: number
 				readonly reason: "ended" | "answered"
 		  }

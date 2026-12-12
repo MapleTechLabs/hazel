@@ -17,6 +17,7 @@ import {
 	type MessageId,
 	type MessageReactionId,
 	SyncChannelLinkId,
+	type SyncMessageLinkId,
 	type UserId,
 } from "@hazel/schema"
 import { Cause, Effect, Match, Option, Schema } from "effect"
@@ -120,18 +121,17 @@ export const ChatSyncOutbound = {
 export const chatSyncOutboundHook: MessageEventHook = (event) =>
 	Effect.gen(function* () {
 		if (yield* InboundChatSyncWrite) return
-		switch (event._tag) {
-			case "MessageCreated":
-				return yield* enqueueChatSyncOutbound(ChatSyncOutbound.messageCreated(event.message.id))
-			case "MessageUpdated":
-				return yield* enqueueChatSyncOutbound(ChatSyncOutbound.messageUpdated(event.message.id))
-			case "MessageDeleted":
-				return yield* enqueueChatSyncOutbound(ChatSyncOutbound.messageDeleted(event.message.id))
-			case "ReactionCreated":
-				return yield* enqueueChatSyncOutbound(ChatSyncOutbound.reactionCreated(event.reaction))
-			case "ReactionDeleted":
-				return yield* enqueueChatSyncOutbound(ChatSyncOutbound.reactionDeleted(event.reaction))
-		}
+		return yield* enqueueChatSyncOutbound(
+			Match.value(event).pipe(
+				Match.tagsExhaustive({
+					MessageCreated: ({ message }) => ChatSyncOutbound.messageCreated(message.id),
+					MessageUpdated: ({ message }) => ChatSyncOutbound.messageUpdated(message.id),
+					MessageDeleted: ({ message }) => ChatSyncOutbound.messageDeleted(message.id),
+					ReactionCreated: ({ reaction }) => ChatSyncOutbound.reactionCreated(reaction),
+					ReactionDeleted: ({ reaction }) => ChatSyncOutbound.reactionDeleted(reaction),
+				}),
+			),
+		)
 	})
 
 /** Whether another attempt may succeed: database blips, transport failures, 408/429/5xx. */
@@ -141,22 +141,18 @@ export const isRetryableSyncFailure = (error: unknown): boolean => {
 	return false
 }
 
-const dedupeKeyOf = (event: ChatSyncOutboundEvent): string => {
-	switch (event._tag) {
-		case "MessageCreate":
-			return `hazel:message:create:${event.messageId}`
-		case "MessageUpdate":
-			return `hazel:message:update:${event.messageId}:${event.version}`
-		case "MessageDelete":
-			return `hazel:message:delete:${event.messageId}`
-		case "ReactionCreate":
-			return `hazel:reaction:create:${event.reactionId}`
-		case "ReactionDelete":
-			return `hazel:reaction:delete:${event.messageId}:${event.emoji}:${event.userId}`
-		case "ThreadCreate":
-			return `hazel:thread:create:${event.threadChannelId}`
-	}
-}
+const dedupeKeyOf = (event: ChatSyncOutboundEvent): string =>
+	Match.value(event).pipe(
+		Match.tagsExhaustive({
+			MessageCreate: ({ messageId }) => `hazel:message:create:${messageId}`,
+			MessageUpdate: ({ messageId, version }) => `hazel:message:update:${messageId}:${version}`,
+			MessageDelete: ({ messageId }) => `hazel:message:delete:${messageId}`,
+			ReactionCreate: ({ reactionId }) => `hazel:reaction:create:${reactionId}`,
+			ReactionDelete: ({ messageId, emoji, userId }) =>
+				`hazel:reaction:delete:${messageId}:${emoji}:${userId}`,
+			ThreadCreate: ({ threadChannelId }) => `hazel:thread:create:${threadChannelId}`,
+		}),
+	)
 
 const MENTION_PATTERN = /@\[userId:([^\]]+)\]/g
 
@@ -246,22 +242,22 @@ const persistLinkSettings = (link: ChatSyncChannelTarget, settings: Record<strin
 		})
 	})
 
-const findMessage = (id: string) =>
+const findMessage = (id: MessageId) =>
 	Effect.flatMap(Database.Database, (db) =>
 		db.first(
 			SQLite.from(schema.messagesTable)
 				.select()
-				.where(($) => [$.id.eq(id as never), $.deletedAt.isNull()])
+				.where(($) => [$.id.eq(id), $.deletedAt.isNull()])
 				.limit(1),
 		),
 	)
 
-const touchMessageLink = (id: string, set: { readonly deletedAt?: Date }) =>
+const touchMessageLink = (id: SyncMessageLinkId, set: { readonly deletedAt?: Date }) =>
 	Effect.flatMap(Database.Database, (db) =>
 		db.run(
 			SQLite.update(schema.chatSyncMessageLinksTable)
 				.set({ lastSyncedAt: new Date(), updatedAt: new Date(), ...set })
-				.where(($) => [$.id.eq(id as never)]),
+				.where(($) => [$.id.eq(id)]),
 		),
 	)
 
@@ -315,130 +311,164 @@ const deliver = (
 				),
 		}
 
-		switch (event._tag) {
-			case "MessageCreate": {
-				// Email has no channel to post in: a top-level message is the team's own note.
-				if (definition.threadsOnly && link.parent === undefined) return ignored("threads_only")
-				const message = yield* findMessage(event.messageId)
-				if (Option.isNone(message)) return ignored("missing_message")
-				if (
-					Option.isSome(yield* findMessageLink({ channelLinkId, hazelMessageId: event.messageId }))
-				) {
-					return ignored("already_linked")
-				}
-				const reply =
-					message.value.replyToMessageId === null
-						? Option.none()
-						: yield* findMessageLink({
-								channelLinkId,
-								hazelMessageId: message.value.replyToMessageId,
-							})
-				const replyToExternalMessageId = Option.getOrUndefined(
-					Option.map(reply, (row) => row.externalMessageId as ExternalMessageId),
-				)
-				const author = (yield* displayNames([message.value.authorId])).get(message.value.authorId)
-				const externalMessageId = yield* client.postMessage(context, {
-					content: yield* outboundContent(definition, message.value.content, accounts),
-					attachments: yield* attachmentsOf(event.messageId),
-					replyToExternalMessageId,
-					author: { name: author?.name ?? "", avatarUrl: author?.avatarUrl ?? null },
-				})
-				yield* db.run(
-					SQLite.insertInto(schema.chatSyncMessageLinksTable).values({
-						channelLinkId,
-						hazelMessageId: event.messageId,
-						externalMessageId,
-						source: "hazel",
-						rootHazelMessageId: null,
-						rootExternalMessageId: null,
-						hazelThreadChannelId: message.value.threadChannelId,
-						externalThreadId: null,
-						deletedAt: null,
-					}),
-				)
-				return synced
-			}
-			case "MessageUpdate": {
-				const message = yield* findMessage(event.messageId)
-				if (Option.isNone(message)) return ignored("missing_message")
-				const linked = yield* findMessageLink({ channelLinkId, hazelMessageId: event.messageId })
-				if (Option.isNone(linked)) return ignored("missing_link")
-				const externalMessageId = linked.value.externalMessageId as ExternalMessageId
-				const author = (yield* displayNames([message.value.authorId])).get(message.value.authorId)
-				yield* client.updateMessage(context, {
-					externalMessageId,
-					content: yield* outboundContent(definition, message.value.content, accounts),
-					attachments: yield* attachmentsOf(event.messageId),
-					author: { name: author?.name ?? "", avatarUrl: author?.avatarUrl ?? null },
-				})
-				yield* touchMessageLink(linked.value.id, {})
-				return synced
-			}
-			case "MessageDelete": {
-				const linked = yield* findMessageLink({ channelLinkId, hazelMessageId: event.messageId })
-				if (Option.isNone(linked)) return ignored("missing_link")
-				const externalMessageId = linked.value.externalMessageId as ExternalMessageId
-				yield* client.deleteMessage(context, { externalMessageId })
-				yield* touchMessageLink(linked.value.id, { deletedAt: new Date() })
-				return synced
-			}
-			case "ReactionCreate": {
-				const linked = yield* findMessageLink({ channelLinkId, hazelMessageId: event.messageId })
-				if (Option.isNone(linked)) return ignored("missing_link")
-				yield* client.addReaction(context, {
-					externalMessageId: linked.value.externalMessageId as ExternalMessageId,
-					emoji: event.emoji,
-				})
-				return synced
-			}
-			case "ReactionDelete": {
-				const linked = yield* findMessageLink({ channelLinkId, hazelMessageId: event.messageId })
-				if (Option.isNone(linked)) return ignored("missing_link")
-				const remaining = yield* db.first(
-					SQLite.from(schema.messageReactionsTable)
-						.select("id")
-						.where(($) => [$.messageId.eq(event.messageId), $.emoji.eq(event.emoji)])
-						.limit(1),
-				)
-				// The provider shows one bot reaction per emoji for all of Hazel: keep it while Hazel
-				// users still react with it.
-				if (Option.isSome(remaining)) return ignored("remaining_reactions_for_emoji")
-				yield* client.removeReaction(context, {
-					externalMessageId: linked.value.externalMessageId as ExternalMessageId,
-					emoji: event.emoji,
-				})
-				return synced
-			}
-			case "ThreadCreate": {
-				const linked = yield* findMessageLink({ channelLinkId, hazelMessageId: event.messageId })
-				if (Option.isNone(linked)) return ignored("missing_link")
-				if (linked.value.externalThreadId !== null) return ignored("already_linked")
-				const message = yield* findMessage(event.messageId)
-				if (Option.isNone(message)) return ignored("missing_message")
-				const name = threadNameOf(definition, message.value.content)
-				const externalThreadId = yield* client.createThread(context, {
-					externalMessageId: linked.value.externalMessageId as ExternalMessageId,
-					name,
-				})
-				yield* db.run(
-					SQLite.update(schema.chatSyncMessageLinksTable)
-						.set({
-							hazelThreadChannelId: event.threadChannelId,
-							externalThreadId,
-							updatedAt: new Date(),
+		return yield* Match.value(event).pipe(
+			Match.tagsExhaustive({
+				MessageCreate: (event) =>
+					Effect.gen(function* () {
+						// Email has no channel to post in: a top-level message is the team's own note.
+						if (definition.threadsOnly && link.parent === undefined)
+							return ignored("threads_only")
+						const message = yield* findMessage(event.messageId)
+						if (Option.isNone(message)) return ignored("missing_message")
+						if (
+							Option.isSome(
+								yield* findMessageLink({ channelLinkId, hazelMessageId: event.messageId }),
+							)
+						) {
+							return ignored("already_linked")
+						}
+						const reply =
+							message.value.replyToMessageId === null
+								? Option.none()
+								: yield* findMessageLink({
+										channelLinkId,
+										hazelMessageId: message.value.replyToMessageId,
+									})
+						const replyToExternalMessageId = Option.getOrUndefined(
+							Option.map(reply, (row) => row.externalMessageId as ExternalMessageId),
+						)
+						const author = (yield* displayNames([message.value.authorId])).get(
+							message.value.authorId,
+						)
+						const externalMessageId = yield* client.postMessage(context, {
+							content: yield* outboundContent(definition, message.value.content, accounts),
+							attachments: yield* attachmentsOf(event.messageId),
+							replyToExternalMessageId,
+							author: { name: author?.name ?? "", avatarUrl: author?.avatarUrl ?? null },
 						})
-						.where(($) => [$.id.eq(linked.value.id)]),
-				)
-				// The org owns channel links: it links the thread like its parent.
-				yield* enqueueEffect(ChatSyncOrgEffects.chatSyncLinkThread, orgTarget(link.organizationId), {
-					channelLinkId,
-					threadChannelId: event.threadChannelId,
-					externalThreadId,
-					externalThreadName: name,
-				})
-				return synced
-			}
-		}
+						yield* db.run(
+							SQLite.insertInto(schema.chatSyncMessageLinksTable).values({
+								channelLinkId,
+								hazelMessageId: event.messageId,
+								externalMessageId,
+								source: "hazel",
+								rootHazelMessageId: null,
+								rootExternalMessageId: null,
+								hazelThreadChannelId: message.value.threadChannelId,
+								externalThreadId: null,
+								deletedAt: null,
+							}),
+						)
+						return synced
+					}),
+				MessageUpdate: (event) =>
+					Effect.gen(function* () {
+						const message = yield* findMessage(event.messageId)
+						if (Option.isNone(message)) return ignored("missing_message")
+						const linked = yield* findMessageLink({
+							channelLinkId,
+							hazelMessageId: event.messageId,
+						})
+						if (Option.isNone(linked)) return ignored("missing_link")
+						const externalMessageId = linked.value.externalMessageId as ExternalMessageId
+						const author = (yield* displayNames([message.value.authorId])).get(
+							message.value.authorId,
+						)
+						yield* client.updateMessage(context, {
+							externalMessageId,
+							content: yield* outboundContent(definition, message.value.content, accounts),
+							attachments: yield* attachmentsOf(event.messageId),
+							author: { name: author?.name ?? "", avatarUrl: author?.avatarUrl ?? null },
+						})
+						yield* touchMessageLink(linked.value.id, {})
+						return synced
+					}),
+				MessageDelete: (event) =>
+					Effect.gen(function* () {
+						const linked = yield* findMessageLink({
+							channelLinkId,
+							hazelMessageId: event.messageId,
+						})
+						if (Option.isNone(linked)) return ignored("missing_link")
+						const externalMessageId = linked.value.externalMessageId as ExternalMessageId
+						yield* client.deleteMessage(context, { externalMessageId })
+						yield* touchMessageLink(linked.value.id, { deletedAt: new Date() })
+						return synced
+					}),
+				ReactionCreate: (event) =>
+					Effect.gen(function* () {
+						const linked = yield* findMessageLink({
+							channelLinkId,
+							hazelMessageId: event.messageId,
+						})
+						if (Option.isNone(linked)) return ignored("missing_link")
+						yield* client.addReaction(context, {
+							externalMessageId: linked.value.externalMessageId as ExternalMessageId,
+							emoji: event.emoji,
+						})
+						return synced
+					}),
+				ReactionDelete: (event) =>
+					Effect.gen(function* () {
+						const linked = yield* findMessageLink({
+							channelLinkId,
+							hazelMessageId: event.messageId,
+						})
+						if (Option.isNone(linked)) return ignored("missing_link")
+						const remaining = yield* db.first(
+							SQLite.from(schema.messageReactionsTable)
+								.select("id")
+								.where(($) => [$.messageId.eq(event.messageId), $.emoji.eq(event.emoji)])
+								.limit(1),
+						)
+						// The provider shows one bot reaction per emoji for all of Hazel: keep it while Hazel
+						// users still react with it.
+						if (Option.isSome(remaining)) return ignored("remaining_reactions_for_emoji")
+						yield* client.removeReaction(context, {
+							externalMessageId: linked.value.externalMessageId as ExternalMessageId,
+							emoji: event.emoji,
+						})
+						return synced
+					}),
+				ThreadCreate: (event) =>
+					Effect.gen(function* () {
+						const linked = yield* findMessageLink({
+							channelLinkId,
+							hazelMessageId: event.messageId,
+						})
+						if (Option.isNone(linked)) return ignored("missing_link")
+						if (linked.value.externalThreadId !== null) return ignored("already_linked")
+						const message = yield* findMessage(event.messageId)
+						if (Option.isNone(message)) return ignored("missing_message")
+						const name = threadNameOf(definition, message.value.content)
+						const externalThreadId = yield* client.createThread(context, {
+							externalMessageId: linked.value.externalMessageId as ExternalMessageId,
+							name,
+						})
+						yield* db.run(
+							SQLite.update(schema.chatSyncMessageLinksTable)
+								.set({
+									hazelThreadChannelId: event.threadChannelId,
+									externalThreadId,
+									updatedAt: new Date(),
+								})
+								.where(($) => [$.id.eq(linked.value.id)]),
+						)
+						// The org owns channel links: it links the thread like its parent.
+						yield* enqueueEffect(
+							ChatSyncOrgEffects.chatSyncLinkThread,
+							orgTarget(link.organizationId),
+							{
+								channelLinkId,
+								threadChannelId: event.threadChannelId,
+								externalThreadId,
+								externalThreadName: name,
+							},
+						)
+						return synced
+					}),
+			}),
+		)
 	})
 
 /**

@@ -1,20 +1,24 @@
 /**
- * `/$orgSlug/chat/$id` with its Messages, Files and All media tabs: the channel header, the tab bar, then
- * the message list over the composer (a join banner for someone not in the channel), or the files pages.
- * Beside it the thread panel, resizable; over it the viewer of a message's pictures. The page owns the
- * channel's shortcuts, typing outside any field, and clearing the channel's notifications while it is
- * read (`notification-clear.ts`).
+ * `/$orgSlug/chat/$id` with its Messages, Files and All media tabs, on every host: the channel header
+ * (a phone's bar), the tab bar, then the message list over the composer (a join banner for someone not
+ * in the channel), or the files pages. Its panel, a thread or the channel's details, is beside it on a
+ * wide screen (a thread's resizable) and pushed over it where screens stack (`splitView`'s detail);
+ * over it the viewer of a message's pictures. The page owns the channel's shortcuts, typing outside any
+ * field, and clearing the channel's notifications while it is read (`notification-clear.ts`).
  */
 import { channelContext, PageContext } from "../../../app/page-context"
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
-import { derivedThreadChannelId } from "@hazel/domain/thread-id"
+import { threadChannelIdOf } from "@hazel/domain/thread-id"
 import { ChannelId, MessageId, OrganizationId, UserId } from "@hazel/schema"
 import { Content, Hazel } from "@hazel/ui/vocabulary/index"
 import { and, eq, isNull } from "@tanstack/db"
 import { Duration, Effect, Layer, Match, Schema, Stream } from "effect"
+import * as Digest from "effect/crypto/Digest"
+import { isInFront } from "../../../app/in-front"
 import { withData } from "../../../app/live"
 import { Navigate, ShowToast } from "../../../app/requests"
+import { ChannelDetails } from "../../../channel-settings/ChannelDetails"
 import { catchCommon } from "../../../modals/feedback"
 import { ChannelComposer } from "../../composer/ChannelComposer"
 import { ComposerRequests, type ComposerRequest } from "../../composer/host"
@@ -41,6 +45,7 @@ import {
 	GlobalInput,
 	PageEvent,
 	pageComposerHostLayer,
+	pageInFront,
 	pageListHostLayer,
 } from "./host"
 import { ChannelPageOrg, PageMessageList } from "./lists"
@@ -94,6 +99,13 @@ export const ChannelPageModel = Schema.Struct({
 	readUpToMs: Schema.optional(Schema.NullOr(Schema.Finite)),
 	notifications: NotificationClear.Model,
 	thread: Schema.NullOr(OpenThread),
+	/**
+	 * The message whose thread id is being looked up (`FindThreadId`), so a lookup something else
+	 * replaced (the details, another thread, the panel closed) opens nothing when it answers.
+	 */
+	findingThreadOf: Schema.NullOr(MessageId),
+	/** The channel's details are open in the panel (a thread replaces them, and they a thread). */
+	details: Schema.Boolean,
 	/** The thread panel's width, the same for every thread; null until read from storage. */
 	threadWidth: Schema.NullOr(Schema.Finite),
 	/** The viewer over a message's pictures and videos. */
@@ -121,6 +133,7 @@ export const ChannelPageMessage = UiSchema.TaggedEnum({
 	UpdatedReadPosition: { readUpToMs: Schema.NullOr(Schema.Finite) },
 	ChangedReady: { ready: Schema.Boolean },
 	ChangedFocus: { focused: Schema.Boolean },
+	ChangedInFront: { inFront: Schema.Boolean },
 	ReceivedEvent: { event: PageEvent },
 	PressedHotkey: { action: ChannelHotkey },
 	Typed: { input: GlobalInput },
@@ -128,6 +141,9 @@ export const ChannelPageMessage = UiSchema.TaggedEnum({
 	/** The list's bar "Mark as read". */
 	MarkedRead: {},
 	ClosedThread: {},
+	ClosedDetails: {},
+	/** The panel's own dismissal (a swipe back, Escape, a scrim): whichever it shows closes. */
+	DismissedPanel: {},
 	ResizedThread: { width: Schema.Finite },
 	LoadedThreadWidth: { width: Schema.NullOr(Schema.Finite) },
 	ChangedViewer: { index: Schema.Finite },
@@ -273,26 +289,27 @@ export class PressPins extends Command.Service<PressPins>()("hazel/chat/channel/
 	)
 }
 
-/** The id a message's thread gets (`derivedThreadChannelId`), and whether that thread is synced already. */
+/** The id a message's thread gets (`threadChannelIdOf`, on the host's `Digest`), and whether that thread is synced already. */
 export class FindThreadId extends Command.Service<FindThreadId>()("hazel/chat/channel/FindThreadId", {
 	args: { messageId: MessageId },
 	success: ChannelPageMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.map(
-			Effect.service(ClientData),
-			(data) =>
-				({ messageId }) =>
-					Effect.promise(() => derivedThreadChannelId(messageId)).pipe(
-						Effect.map((threadChannelId) =>
-							M.FoundThreadId({
-								messageId,
-								threadChannelId,
-								exists: data.collections.channelCollection.state.has(threadChannelId),
-							}),
-						),
+		Effect.gen(function* () {
+			const data = yield* ClientData
+			const digest = yield* Digest.Digest
+			return ({ messageId }) =>
+				threadChannelIdOf(messageId).pipe(
+					Effect.provideService(Digest.Digest, digest),
+					Effect.map((threadChannelId) =>
+						M.FoundThreadId({
+							messageId,
+							threadChannelId,
+							exists: data.collections.channelCollection.state.has(threadChannelId),
+						}),
 					),
-		),
+				)
+		}),
 	)
 }
 
@@ -424,6 +441,18 @@ export const withOverlay = (overlays: ReadonlyArray<string>, source: string, ope
 			? [...overlays, source]
 			: overlays.filter((each) => each !== source)
 
+/** The thread closed: its list and composer go with it, so do their overlays. */
+export const withoutThread = (model: ChannelPageModel): ChannelPageModel => ({
+	...model,
+	thread: null,
+	findingThreadOf: null,
+	overlays: withOverlay(
+		withOverlay(model.overlays, OverlaySource.threadList, false),
+		OverlaySource.threadComposer,
+		false,
+	),
+})
+
 /** The composer typing and the pickers' keys go to: the open thread's, else the channel's. */
 export const focusedComposerOf = (model: ChannelPageModel, channelId: ChannelId): ChannelId =>
 	model.thread?.threadChannelId ?? channelId
@@ -539,6 +568,7 @@ const PageChannelHeader = Component.provide(ChannelHeader, (props) =>
 					Stream.filter((event) => event._tag === "PinsHotkey"),
 					Stream.map(() => undefined),
 				),
+				openDetails: events.publish({ _tag: "OpenDetails" }),
 			})
 		}),
 	),
@@ -578,6 +608,8 @@ export const ChannelPageNoDeps = Def.make({
 		linked: false,
 		notifications: NotificationClear.init({ isFocused: true }),
 		thread: null,
+		findingThreadOf: null,
+		details: false,
 		threadWidth: null,
 		viewer: null,
 		overlays: [],
@@ -612,6 +644,13 @@ export const ChannelPageNoDeps = Def.make({
 			})
 			return $.set(step.model).run(...step.commands)
 		},
+		ChangedInFront: ($, { inFront }) => {
+			const step = stepNotifications($.model, $.props.channelId, {
+				_tag: "ChangedInFront",
+				isInFront: inFront,
+			})
+			return $.set(step.model).run(...step.commands)
+		},
 		MarkedRead: ($) => {
 			const step = stepNotifications($.model, $.props.channelId, { _tag: "MarkedRead" })
 			return $.set(step.model).run(...step.commands)
@@ -629,12 +668,18 @@ export const ChannelPageNoDeps = Def.make({
 										messageId,
 										creation: "Created" as const,
 									}),
+									findingThreadOf: () => null,
+									details: () => false,
 								}).run(...($.model.threadWidth === null ? [LoadThreadWidth.make({})] : []))
 					if (channelId !== $.props.channelId || $.model.channel?.type === "thread")
 						return $.run(errorToast("Cannot create threads within threads", null))
-					return $.run(FindThreadId.make({ messageId }))
+					return $.evolve({ findingThreadOf: () => messageId }).run(
+						FindThreadId.make({ messageId }),
+					)
 				},
 				OpenMedia: ({ items, index }) => $.evolve({ viewer: () => ({ items, index }) }),
+				// The details replace an open thread, as the thread's list and composer go with it.
+				OpenDetails: () => $.set(withoutThread({ ...$.model, details: true })),
 				// A send scrolls the sending list (the channel's or the thread's) to its end and reads it (the
 				// "New" line goes); Escape with nothing to cancel marks the channel read.
 				Composer: ({ notice }) =>
@@ -718,21 +763,16 @@ export const ChannelPageNoDeps = Def.make({
 			})
 			return failure === null ? settled : settled.run(nameFailureToast(failure))
 		},
-		// The thread's list and composer go with it, so do their overlays.
-		ClosedThread: ($) =>
-			$.evolve({
-				thread: () => null,
-				overlays: (overlays) =>
-					withOverlay(
-						withOverlay(overlays, OverlaySource.threadList, false),
-						OverlaySource.threadComposer,
-						false,
-					),
-			}),
+		ClosedThread: ($) => $.set(withoutThread($.model)),
+		ClosedDetails: ($) => $.evolve({ details: () => false }),
+		DismissedPanel: ($) => $.set(withoutThread({ ...$.model, details: false })),
 		ChangedOverlay: ($, { source, open }) =>
 			$.evolve({ overlays: (overlays) => withOverlay(overlays, source, open) }),
+		// A drag beside the details is not the thread's width.
 		ResizedThread: ($, { width }) =>
-			$.evolve({ threadWidth: () => width }).run(SaveThreadWidth.make({ width })),
+			$.model.thread === null
+				? $.model
+				: $.evolve({ threadWidth: () => width }).run(SaveThreadWidth.make({ width })),
 		// A drag before the read answered wins over the stored width.
 		LoadedThreadWidth: ($, { width }) =>
 			width === null || $.model.threadWidth !== null
@@ -779,14 +819,21 @@ export const ChannelPageNoDeps = Def.make({
 		},
 		// The same message's thread already opening here, or made already (its link not in yet).
 		FoundThreadId: ($, { messageId, threadChannelId, exists }) => {
-			if ($.model.thread?.threadChannelId === threadChannelId) return $.model
+			// A lookup replaced since (the details opened, the panel closed, another thread) opens nothing.
+			if ($.model.findingThreadOf !== messageId) return $.model
+			if ($.model.thread?.threadChannelId === threadChannelId)
+				return $.evolve({ findingThreadOf: () => null })
 			const width = $.model.threadWidth === null ? [LoadThreadWidth.make({})] : []
 			if (exists)
 				return $.evolve({
 					thread: () => ({ threadChannelId, messageId, creation: "Created" as const }),
+					findingThreadOf: () => null,
+					details: () => false,
 				}).run(...width)
 			return $.evolve({
 				thread: () => ({ threadChannelId, messageId, creation: "Creating" as const }),
+				findingThreadOf: () => null,
+				details: () => false,
 			}).run(
 				...width,
 				CreateThread.make({
@@ -855,8 +902,29 @@ export const ChannelPageNoDeps = Def.make({
 					),
 				),
 			),
-			Subscription.make("focus", [], () =>
-				host((found) => found.windowFocus.pipe(Stream.map((focused) => M.ChangedFocus({ focused })))),
+			// Focused: the window is, and this page is the screen in front (a phone keeps a page alive
+			// under one pushed over it, and in other tabs, where it must not clear what it shows).
+			Subscription.make("focus", [tabHref(props, props.tab)], ([href]) =>
+				host((found) =>
+					Stream.zipLatestWith(
+						found.windowFocus,
+						isInFront(href),
+						(window, front) => window && front,
+					),
+				).pipe(
+					Stream.changes,
+					Stream.map((focused) => M.ChangedFocus({ focused })),
+				),
+			),
+			// In front: a covered page owes its first clear (and a retry) until it is shown again; a
+			// phone's thread or details panel, pushed over the messages, covers it too.
+			Subscription.make(
+				"in-front",
+				[tabHref(props, props.tab), model.details || model.thread !== null],
+				([href, isPanelOpen]) =>
+					pageInFront(href, isPanelOpen).pipe(
+						Stream.map((inFront) => M.ChangedInFront({ inFront })),
+					),
 			),
 			Subscription.make(
 				"hotkeys",
@@ -981,17 +1049,52 @@ export const ChannelPageNoDeps = Def.make({
 			)
 		const split = h.splitView
 			.key("channel-split")
-			.resizable(true)
+			// Only the thread's panel is resized (its width is kept for every thread); the details are not.
+			.resizable(thread !== null)
 			.resizeLabel("Resize thread panel")
 			.detailWidth(model.threadWidth ?? DEFAULT_THREAD_WIDTH)
 			.detailMin(MIN_THREAD_WIDTH)
 			.detailMax(MAX_THREAD_WIDTH)
 			.contentMin(MIN_CHANNEL_WIDTH)
 			.on("resize", ({ width }) => M.ResizedThread({ width }))
-			.on("dismissDetail", () => M.ClosedThread())
+			.on("dismissDetail", () => M.DismissedPanel())
+		const details = model.details
+			? h.screen
+					.key("details-panel")
+					.surface("panel")
+					.title("Details")
+					// Where the panel covers the page (a phone), its back closes it.
+					.compactBack(true)
+					.on("back", M.ClosedDetails())
+					.toolbar(
+						h.button
+							.key("close")
+							.label("Close details")
+							.icon("close")
+							.iconOnly()
+							.variant("ghost")
+							.size("small")
+							.regularOnly()
+							.on("press", M.ClosedDetails()),
+					)
+					.children(
+						// A panel's content pads itself: the page's gutter, as the details page has.
+						h.stack
+							.key("details-body")
+							.inset("page")
+							.children(
+								ChannelDetails(h, {
+									key: props.channelId,
+									props: { orgSlug: props.orgSlug, channelId: props.channelId },
+								}),
+							),
+					)
+			: null
 		return (
 			thread === null
-				? split
+				? details === null
+					? split
+					: split.detail(details)
 				: split.detail(
 						ThreadPanel(h, {
 							key: thread.threadChannelId,
@@ -1027,7 +1130,8 @@ export const ChannelPageNoDeps = Def.make({
 
 /**
  * The page with its Commands and the hosts of its lists and composers. The platform provides
- * `ChannelPageHost`, the hubs (`channelPageHubsLayer`), the data, the RPC, the composer's files,
+ * `ChannelPageHost`, its SHA-256 (`Digest`, for a thread's id), the list and composer hubs
+ * (`channelPageHubsLayer`; the page makes its own events hub), the data, the RPC, the composer's files,
  * drafts and bot commands, `FilesHost`, `Clipboard`, `Navigator` and the app's requests.
  */
 export const ChannelPage = Component.provide(ChannelPageNoDeps, (props) =>
@@ -1046,5 +1150,9 @@ export const ChannelPage = Component.provide(ChannelPageNoDeps, (props) =>
 		pageComposerHostLayer,
 		pageListHostLayer,
 		Layer.succeed(ChannelPageOrg, { orgSlug: props.orgSlug }),
+	).pipe(
+		// This page's own events: its header, lists and composers publish to it, and it hears no other
+		// page's (a phone keeps a page alive under the one pushed over it).
+		Layer.provideMerge(ChannelPageEvents.perPage()),
 	),
 )

@@ -5,6 +5,6 @@ export default defineConfig({
 	// The fixtures import the web app's modules, which resolve `~` to its `src/core` (its vite config).
 	resolve: { alias: { "~": fileURLToPath(new URL("../web/src/core", import.meta.url)) } },
 	test: {
-		include: ["fixture/**/*.test.ts", "script/**/*.test.ts"],
+		include: ["fixture/**/*.test.ts", "script/**/*.test.ts", "scripts/**/*.test.ts"],
 	},
 })

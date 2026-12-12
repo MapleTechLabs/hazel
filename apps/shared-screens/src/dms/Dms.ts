@@ -106,15 +106,12 @@ interface DmRow {
 		readonly id: ChannelId
 		readonly name: string
 		readonly type: Dm["type"]
-		readonly lastMessageAt?: Date | string | null
+		readonly lastMessageAt?: Date | null
 		readonly lastMessageAuthorId?: UserId | null
 		readonly lastMessagePreview?: string | null
 	}
 	readonly member: { readonly isMuted: boolean; readonly notificationCount?: number | null }
 }
-
-const msOf = (value: Date | string | null | undefined) =>
-	value === null || value === undefined ? null : new Date(value).getTime()
 
 /** The user's visible DMs in the org, with their unread count and the channel's last message. */
 const dmsStream = (organizationId: OrganizationId, userId: UserId) =>
@@ -148,7 +145,7 @@ const dmsStream = (organizationId: OrganizationId, userId: UserId) =>
 								type: channel.type,
 								isMuted: member.isMuted,
 								unread: member.notificationCount ?? 0,
-								lastMessageAtMs: msOf(channel.lastMessageAt),
+								lastMessageAtMs: channel.lastMessageAt?.getTime() ?? null,
 								lastMessageAuthorId: channel.lastMessageAuthorId ?? null,
 								lastMessagePreview: channel.lastMessagePreview ?? null,
 							})),

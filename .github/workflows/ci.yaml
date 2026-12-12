@@ -84,6 +84,9 @@ jobs:
             - name: Effect ratchet (debt counts only go down)
               run: bun run ratchet
 
+            - name: Host-only lines (the share both hosts run only goes up)
+              run: bun run host-lines
+
             - name: Unused files, dependencies and exports
               run: bun run knip
 

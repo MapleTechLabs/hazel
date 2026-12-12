@@ -46,18 +46,17 @@ export const IsOrgAdminCall = defineCall("org.isAdmin", "org", {
 export const isOrgAdmin = Effect.fn("OrgObject.isAdmin")(function* (payload: { readonly userId: UserId }) {
 	const organizationId = yield* requireOrganizationId
 	const db = yield* Database.Database
-	const member = yield* db
-		.first(
-			SQLite.from(schema.organizationMembersTable)
-				.select("role")
-				.where(($) => [
-					$.organizationId.eq(organizationId),
-					$.userId.eq(payload.userId),
-					$.deletedAt.isNull(),
-				])
-				.limit(1),
-		)
-		.pipe(Effect.orDie)
+	const member = yield* db.first(
+		SQLite.from(schema.organizationMembersTable)
+			.select("role")
+			.where(($) => [
+				$.organizationId.eq(organizationId),
+				$.userId.eq(payload.userId),
+				$.deletedAt.isNull(),
+			])
+			.limit(1),
+	)
+
 	return Option.match(member, {
 		onNone: () => false,
 		onSome: (row) => row.role === "owner" || row.role === "admin",
@@ -67,14 +66,13 @@ export const isOrgAdmin = Effect.fn("OrgObject.isAdmin")(function* (payload: { r
 export const organizationProfile = Effect.fn("OrgObject.profile")(function* () {
 	const organizationId = yield* requireOrganizationId
 	const db = yield* Database.Database
-	const row = yield* db
-		.first(
-			SQLite.from(schema.organizationsTable)
-				.select("id", "name", "slug", "logoUrl")
-				.where(($) => [$.id.eq(organizationId), $.deletedAt.isNull()])
-				.limit(1),
-		)
-		.pipe(Effect.orDie)
+	const row = yield* db.first(
+		SQLite.from(schema.organizationsTable)
+			.select("id", "name", "slug", "logoUrl")
+			.where(($) => [$.id.eq(organizationId), $.deletedAt.isNull()])
+			.limit(1),
+	)
+
 	return Option.getOrNull(row)
 })
 
@@ -84,31 +82,29 @@ export const listChannels = Effect.fn("OrgObject.listChannels")(function* (paylo
 }) {
 	const organizationId = yield* requireOrganizationId
 	const db = yield* Database.Database
-	const member = yield* db
-		.first(
-			SQLite.from(schema.organizationMembersTable)
-				.select("id")
-				.where(($) => [
-					$.organizationId.eq(organizationId),
-					$.userId.eq(payload.userId),
-					$.deletedAt.isNull(),
-				])
-				.limit(1),
-		)
-		.pipe(Effect.orDie)
+	const member = yield* db.first(
+		SQLite.from(schema.organizationMembersTable)
+			.select("id")
+			.where(($) => [
+				$.organizationId.eq(organizationId),
+				$.userId.eq(payload.userId),
+				$.deletedAt.isNull(),
+			])
+			.limit(1),
+	)
+
 	if (Option.isNone(member)) {
 		return yield* new UnauthorizedError({
 			message: "You are not a member of this organization",
 			detail: `organizationId=${organizationId}`,
 		})
 	}
-	const rows = yield* db
-		.run(
-			SQLite.from(schema.channelsTable)
-				.select("id", "name", "type", "organizationId")
-				.where(($) => [$.organizationId.eq(organizationId), $.deletedAt.isNull()]),
-		)
-		.pipe(Effect.orDie)
+	const rows = yield* db.run(
+		SQLite.from(schema.channelsTable)
+			.select("id", "name", "type", "organizationId")
+			.where(($) => [$.organizationId.eq(organizationId), $.deletedAt.isNull()]),
+	)
+
 	return rows.flatMap((row) =>
 		row.type === "public" || row.type === "private" ? [{ ...row, type: row.type }] : [],
 	)

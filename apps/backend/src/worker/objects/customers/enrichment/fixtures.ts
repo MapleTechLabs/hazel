@@ -123,7 +123,7 @@ const JsonObject = Schema.Record(Schema.String, Schema.Unknown)
 
 const bodyOf = (body: HttpBody.HttpBody): Record<string, unknown> =>
 	body._tag === "Uint8Array"
-		? Schema.decodeUnknownSync(JsonObject)(JSON.parse(new TextDecoder().decode(body.body)))
+		? Schema.decodeSync(Schema.fromJsonString(JsonObject))(new TextDecoder().decode(body.body))
 		: {}
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>

@@ -1,7 +1,7 @@
 import AVFoundation
 
 /// The call's sounds, as the web draws them (`web/src/voice/cues.ts`): two soft notes when you join
-/// or leave, one when someone else does. Synthesized once into WAV data and played well under
+/// or leave, one when someone else does, and the incoming call's ring where CallKit cannot ring. Synthesized once into WAV data and played well under
 /// speech: in the call's session while a call holds it, else (the "left" after a call ends) in the
 /// ambient one, mixed with others, so a cue never takes the audio back from other apps.
 @MainActor
@@ -11,6 +11,8 @@ enum CallCues {
         "left": [783.99, 523.25],
         "peerJoined": [659.25],
         "peerLeft": [440],
+        // The incoming call's chime where CallKit cannot ring: the web's ringtone (`ringtone.ts`).
+        "ring": [659.25, 880, 659.25, 880],
     ]
     private static let noteSeconds = 0.11
     private static let releaseSeconds = 0.16

@@ -4,7 +4,7 @@ import { isChatSyncProviderId } from "../services/chat-sync/provider"
 import { chatSyncProviders } from "../services/chat-sync/providers"
 import { HttpServerRequest, HttpServerResponse, Cookies } from "effect/http"
 import { CurrentUser, InternalServerError, UnauthorizedError } from "@hazel/domain"
-import type { OrganizationId, UserId } from "@hazel/schema"
+import type { IntegrationConnectionId, OrganizationId, UserId } from "@hazel/schema"
 import {
 	ConnectApiKeyResponse,
 	ConnectionStatusResponse,
@@ -26,6 +26,7 @@ import {
 	DateTime,
 	Effect,
 	Layer,
+	Match,
 	Option,
 	Redacted,
 	Schedule,
@@ -125,42 +126,38 @@ export const mapCraftConnectApiKeyError = (
 ): InvalidApiKeyError | IntegrationUnavailableError => {
 	const unavailable = () =>
 		new IntegrationUnavailableError({ message: "Craft API is temporarily unavailable" })
-	switch (error._tag) {
-		case "CraftNotFoundError":
-			return invalidCraftCredentialsError()
-		case "CraftRateLimitError":
-			return unavailable()
-		case "CraftApiError": {
-			const status = error.status
-			return status !== undefined && status >= 400 && status < 500 && status !== 429
-				? invalidCraftCredentialsError()
-				: unavailable()
-		}
-	}
+	return Match.value(error).pipe(
+		Match.tagsExhaustive({
+			CraftNotFoundError: () => invalidCraftCredentialsError(),
+			CraftRateLimitError: () => unavailable(),
+			CraftApiError: ({ status }) =>
+				status !== undefined && status >= 400 && status < 500 && status !== 429
+					? invalidCraftCredentialsError()
+					: unavailable(),
+		}),
+	)
 }
 
-const craftConnectApiKeyErrorLogFields = (error: CraftConnectApiKeyError): Record<string, unknown> => {
-	switch (error._tag) {
-		case "CraftApiError":
-			return {
+const craftConnectApiKeyErrorLogFields = (error: CraftConnectApiKeyError): Record<string, unknown> =>
+	Match.value(error).pipe(
+		Match.tagsExhaustive({
+			CraftApiError: (error) => ({
 				errorTag: error._tag,
 				errorMessage: error.message,
 				errorStatus: error.status ?? null,
-			}
-		case "CraftNotFoundError":
-			return {
+			}),
+			CraftNotFoundError: (error) => ({
 				errorTag: error._tag,
 				resourceType: error.resourceType,
 				resourceId: error.resourceId,
-			}
-		case "CraftRateLimitError":
-			return {
+			}),
+			CraftRateLimitError: (error) => ({
 				errorTag: error._tag,
 				errorMessage: error.message,
 				retryAfter: error.retryAfter ?? null,
-			}
-	}
-}
+			}),
+		}),
+	)
 
 /**
  * Error codes for OAuth callback failures (used in redirect URL params)
@@ -216,26 +213,23 @@ const OAUTH_SESSION_COOKIE_PREFIX = "oauth_session_"
  */
 const OAUTH_SESSION_COOKIE_MAX_AGE = 15 * 60
 
+const decodeUriComponent = Option.liftThrowable(decodeURIComponent)
+
 const getOAuthStateCandidates = (rawState: string): ReadonlyArray<string> => {
 	const candidates: Array<string> = [rawState]
 	let current = rawState
 	for (let i = 0; i < 2; i++) {
-		try {
-			const decoded = decodeURIComponent(current)
-			if (decoded === current) {
-				break
-			}
-			candidates.push(decoded)
-			current = decoded
-		} catch {
+		const decoded = decodeUriComponent(current)
+		if (Option.isNone(decoded) || decoded.value === current) {
 			break
 		}
+		candidates.push(decoded.value)
+		current = decoded.value
 	}
 	return candidates
 }
 
 const decodeOAuthState = Schema.decodeUnknownOption(Schema.fromJsonString(OAuthState))
-const decodeUriComponent = Option.liftThrowable(decodeURIComponent)
 
 /**
  * Parse OAuth state from callback query param.
@@ -372,13 +366,17 @@ const handleGetOAuthUrl = Effect.fn("integrations.getOAuthUrl")(function* (
 	}
 
 	if (Option.isSome(broker)) {
-		const brokerUrl = yield* Effect.promise(() =>
-			brokerAuthorizationUrl(broker.value, provider, {
-				organizationId: orgId,
-				userId: currentUser.id,
-				level,
-				returnTo: stateData.returnTo,
-			}),
+		const brokerUrl = yield* brokerAuthorizationUrl(broker.value, provider, {
+			organizationId: orgId,
+			userId: currentUser.id,
+			level,
+			returnTo: stateData.returnTo,
+		}).pipe(
+			Effect.catchTag("CryptoError", (cause) =>
+				Effect.fail(
+					InternalServerError.withCause({ message: "OAUTH_BROKER_PRIVATE_KEY cannot sign", cause }),
+				),
+			),
 		)
 		yield* Effect.logInfo("OAuth flow initiated through the broker", {
 			event: "oauth_flow_initiated",
@@ -820,7 +818,7 @@ const handleOAuthCallback = Effect.fn("integrations.oauthCallback")(function* (
 })
 
 export type ConnectionOutcome =
-	| { readonly _tag: "Connected"; readonly connectionId: string }
+	| { readonly _tag: "Connected"; readonly connectionId: IntegrationConnectionId }
 	| { readonly _tag: "Failed"; readonly code: OAuthErrorCode }
 
 /**

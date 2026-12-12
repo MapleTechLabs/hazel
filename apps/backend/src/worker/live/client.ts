@@ -16,6 +16,7 @@ const unavailable = (cause: unknown) =>
 
 export const writeLive = (request: LiveWriteRequest) =>
 	Effect.gen(function* () {
+		// Invariant: we encode our own typed values with their own schemas, and decode replies the other side encoded with the same schemas; a failure is a bug, so a defect.
 		const encoded = yield* Schema.encodeEffect(LiveWriteRequestJson)(request).pipe(Effect.orDie)
 		const response = yield* (yield* LiveObjectStubs)
 			.get(request.messageId)
@@ -31,6 +32,7 @@ export const writeLive = (request: LiveWriteRequest) =>
 
 export const readLive = (request: LiveReadRequest) =>
 	Effect.gen(function* () {
+		// Invariant: we encode our own typed values with their own schemas, and decode replies the other side encoded with the same schemas; a failure is a bug, so a defect.
 		const encoded = yield* Schema.encodeEffect(LiveReadRequestJson)(request).pipe(Effect.orDie)
 		const response = yield* (yield* LiveObjectStubs)
 			.get(request.messageId)

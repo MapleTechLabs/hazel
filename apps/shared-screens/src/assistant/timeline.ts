@@ -3,10 +3,10 @@
  * deleted): items in order, the agent's tool calls between replies folded into a work log, its
  * thinking left where it happened.
  */
+import type { SyncedRow } from "@hazel/client-data"
 import { Assistant } from "@hazel/domain/models"
 import { AssistantItemId, AssistantThreadId, UserId } from "@hazel/schema"
 import { Match, Option, Schema } from "effect"
-import { msOf } from "../customers/data/queries"
 
 /** A thread as the panel keeps it: the synced row's fields it reads, dates as epoch ms. */
 export const ThreadRow = Schema.Struct({
@@ -49,7 +49,7 @@ export type ItemRow = typeof ItemRow.Type
 
 /** The thread join's row: the thread and its owner's user row, once synced. */
 export interface ThreadQueryRow {
-	readonly thread: Assistant.Thread
+	readonly thread: SyncedRow<Assistant.Thread>
 	readonly owner?: { readonly firstName: string; readonly lastName: string } | undefined
 }
 
@@ -63,12 +63,12 @@ export const toThreadRow = ({ thread, owner }: ThreadQueryRow): ThreadRow => ({
 	errorMessage: thread.errorMessage,
 	externalLink: thread.externalLink,
 	engineLabel: thread.engineLabel,
-	lastActivityAtMs: msOf(thread.lastActivityAt),
+	lastActivityAtMs: thread.lastActivityAt.getTime(),
 })
 
 const decodeQuestion = Schema.decodeUnknownOption(QuestionData)
 
-export const toItemRow = (item: Assistant.Item): ItemRow => ({
+export const toItemRow = (item: SyncedRow<Assistant.Item>): ItemRow => ({
 	id: item.id,
 	threadId: item.threadId,
 	kind: item.kind,
@@ -77,7 +77,7 @@ export const toItemRow = (item: Assistant.Item): ItemRow => ({
 	text: item.text,
 	input: item.kind === "tool" && typeof item.data?.input === "string" ? item.data.input : null,
 	question: item.kind === "question" ? Option.getOrNull(decodeQuestion(item.data)) : null,
-	createdAtMs: msOf(item.createdAt),
+	createdAtMs: item.createdAt.getTime(),
 })
 
 /** By `createdAt`, then id: rows written in the same millisecond keep one order everywhere. */

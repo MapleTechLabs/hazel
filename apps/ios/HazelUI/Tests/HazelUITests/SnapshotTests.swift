@@ -28,6 +28,8 @@ final class SnapshotTests: XCTestCase {
     enum SizeClass: String, CaseIterable {
         case compact, regular
         var width: CGFloat { self == .compact ? 402 : 820 }
+        /// A full-screen overlay's height (the lightbox): iPhone 17 Pro's, and an iPad's at 820 wide.
+        var screenHeight: CGFloat { self == .compact ? 874 : 1180 }
     }
 
     private var window: UIWindow?
@@ -144,6 +146,21 @@ final class SnapshotTests: XCTestCase {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
         format.opaque = true
+        // The lightbox draws its viewer in a window of its own: the shot is the viewer, screen sized.
+        if let viewer = LightboxPresenter.shared.viewer {
+            defer { LightboxPresenter.shared.reset() }
+            viewer.overrideUserInterfaceStyle = controller.overrideUserInterfaceStyle
+            let screen = CGRect(x: 0, y: 0, width: size.width, height: size.screenHeight)
+            viewer.view.frame = screen
+            for _ in 0..<3 {
+                viewer.view.setNeedsLayout()
+                viewer.view.layoutIfNeeded()
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            return UIGraphicsImageRenderer(bounds: screen, format: format).pngData { context in
+                viewer.view.layer.render(in: context.cgContext)
+            }
+        }
         // `layer.render`, not `drawHierarchy`: the package's test runner has no window scene on screen.
         return UIGraphicsImageRenderer(bounds: bounds, format: format).pngData { context in
             controller.view.layer.render(in: context.cgContext)

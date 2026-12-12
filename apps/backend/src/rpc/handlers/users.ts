@@ -80,22 +80,22 @@ export const UserRpcLive = UserRpcs.toLayer(
 	}),
 )
 
+const parseUrl = Option.liftThrowable((value: string) => new URL(value))
+
 /** Profile avatars must come from this user's upload prefix on the configured CDN. */
-export const isAllowedAvatarUrl = (value: string, publicUrl: string | undefined, userId: string): boolean => {
-	if (publicUrl === undefined) return false
-	try {
-		const base = new URL(publicUrl)
-		const avatar = new URL(value)
-		const prefix = `${base.pathname.replace(/\/$/, "")}/avatars/${userId}/`
-		return (
-			(avatar.protocol === "https:" || avatar.protocol === "http:") &&
-			avatar.origin === base.origin &&
-			avatar.username === "" &&
-			avatar.password === "" &&
-			avatar.pathname.startsWith(prefix) &&
-			avatar.pathname.length > prefix.length
-		)
-	} catch {
-		return false
-	}
-}
+export const isAllowedAvatarUrl = (value: string, publicUrl: string | undefined, userId: string): boolean =>
+	publicUrl !== undefined &&
+	Option.match(Option.all([parseUrl(publicUrl), parseUrl(value)]), {
+		onNone: () => false,
+		onSome: ([base, avatar]) => {
+			const prefix = `${base.pathname.replace(/\/$/, "")}/avatars/${userId}/`
+			return (
+				(avatar.protocol === "https:" || avatar.protocol === "http:") &&
+				avatar.origin === base.origin &&
+				avatar.username === "" &&
+				avatar.password === "" &&
+				avatar.pathname.startsWith(prefix) &&
+				avatar.pathname.length > prefix.length
+			)
+		},
+	})

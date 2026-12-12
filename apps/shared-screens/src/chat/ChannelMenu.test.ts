@@ -4,7 +4,7 @@ import { ChannelId, ChannelMemberId, UserId } from "@hazel/schema"
 import { describe, expect, test } from "vitest"
 import { Navigate, ShowToast } from "../app/requests"
 import { ChannelMenu, notificationValueOf } from "./ChannelMenu"
-import { ChannelHeaderMessage, FollowThread, WriteNotificationChoice } from "./header/ChannelHeader"
+import { ChannelHeaderMessage, FollowThread, OpenDetails, WriteNotificationChoice } from "./header/commands"
 import type { HeaderMember } from "./header/model"
 
 /** The phone's channel menu: the bubble opens a card; its rows lead to pages or write the member. */
@@ -74,12 +74,12 @@ describe("channel menu", () => {
 		expect(s.get(popover).props?.["open"]).not.toBe(true)
 	})
 
-	test("Settings & Details closes the card and pushes the details list", () => {
+	test("Settings & Details closes the card and opens the page's details", () => {
 		const s = start()
 		s.fire(bubble, "press")
 			.fire(row("Settings & Details"), "press")
-			.expectExact(Navigate.make({ href: `/hazel/channels/${channelId}/settings`, replace: false }))
-			.resolve(Navigate, Component.noop)
+			.expectExact(OpenDetails.make({}))
+			.resolve(OpenDetails, Component.noop)
 		expect(s.get(popover).props?.["open"]).not.toBe(true)
 	})
 

@@ -10,7 +10,9 @@ import { type PaletteDestination, RecentSearch } from "@hazel/shared-screens/pal
 import { ChannelId } from "@hazel/schema"
 import type { IconName } from "@hazel/ui/vocabulary/index"
 import { Clock, Effect, Layer, Option, Schema } from "effect"
+import * as KeyValueStore from "effect/persistence/KeyValueStore"
 import { clientData } from "~/db/client"
+import { localStorageLayer } from "~/lib/platform-storage/web-storage"
 import type { Platform } from "~/lib/keybindings/key-combo"
 import { readStored, writeStored } from "../data/storage"
 import { comboLabel as hotkeyLabel } from "~/lib/keybindings/key-combo"
@@ -49,13 +51,23 @@ export const paletteShortcuts = (aiPanelKey: string | null, platform: Platform) 
 const RECENT_CHANNELS_KEY = "recentChannels"
 const MAX_RECENT_CHANNELS = 8
 const RecentChannels = Schema.Array(Schema.Struct({ channelId: Schema.String, visitedAt: Schema.Finite }))
-const decodeRecentChannels = Schema.decodeUnknownOption(Schema.fromJsonString(RecentChannels))
 const decodeChannelId = Schema.decodeUnknownOption(ChannelId)
 
+/** `recentChannels` lives in the page's local storage on every host, where earlier builds kept it. */
+const recentChannelsStore = <A, E>(
+	use: (store: KeyValueStore.SchemaStore<typeof RecentChannels>) => Effect.Effect<A, E>,
+) =>
+	KeyValueStore.KeyValueStore.use((store) => use(KeyValueStore.toSchemaStore(store, RecentChannels))).pipe(
+		Effect.provide(localStorageLayer),
+	)
+
 /** The stored `recentChannels`, empty when missing or unreadable. */
-const readRecentChannels = Effect.try(() => localStorage.getItem(RECENT_CHANNELS_KEY)).pipe(
-	Effect.map((raw) => (raw === null ? [] : Option.getOrElse(decodeRecentChannels(raw), () => []))),
-	Effect.orElseSucceed(() => []),
+const readRecentChannels = recentChannelsStore((store) => store.get(RECENT_CHANNELS_KEY)).pipe(
+	Effect.map(Option.getOrElse(() => [])),
+	Effect.catchTags({
+		KeyValueStoreError: () => Effect.succeed([]),
+		SchemaError: () => Effect.succeed([]),
+	}),
 )
 
 const RECENT_SEARCHES_KEY = "recentSearches"
@@ -78,9 +90,9 @@ const paletteStorage = Layer.succeed(PaletteStorage, {
 			),
 		).pipe(
 			Effect.flatMap((channels) =>
-				Effect.try(() => localStorage.setItem(RECENT_CHANNELS_KEY, JSON.stringify(channels))),
+				recentChannelsStore((store) => store.set(RECENT_CHANNELS_KEY, channels)),
 			),
-			Effect.ignore,
+			Effect.catchTags({ KeyValueStoreError: () => Effect.void, SchemaError: () => Effect.void }),
 		),
 	recentSearches: readStored(RECENT_SEARCHES_KEY, RecentSearches).pipe(
 		Effect.map((stored) => Option.getOrElse(stored, () => [])),

@@ -96,7 +96,7 @@ const requireSession = (outcome: Outcome): Effect.Effect<void, AuthFlowError> =>
 const newId = Effect.sync(() => crypto.randomUUID())
 
 /** After a session is issued: a full load of the remembered page, so the app boots signed in. */
-const enterApp = (returnTo: string | null) =>
+export const enterApp = (returnTo: string | null) =>
 	Effect.gen(function* () {
 		// Taken either way: a path left by an earlier attempt must not apply to a later `/`.
 		const remembered = yield* takeReturnTo

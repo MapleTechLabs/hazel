@@ -1,4 +1,3 @@
-import { createHmac, timingSafeEqual } from "node:crypto"
 import { HttpApiBuilder } from "effect/http-api"
 import { HttpServerRequest } from "effect/http"
 import { InternalServerError } from "@hazel/domain"
@@ -9,8 +8,10 @@ import {
 	InvalidSlackWebhookSignature,
 	SlackWebhookResponse,
 } from "@hazel/domain/http"
+import { bytesOf, Crypto, timingSafeEqual } from "@hazel/backend-core/crypto"
 import { Slack } from "@hazel/integrations"
 import { Cause, Config, Effect, Option, pipe, Redacted, Schema } from "effect"
+import { Hex } from "effect/encoding"
 import { HazelApi } from "../api"
 import { dispatchSlackEvent } from "../services/chat-sync/providers/slack/events"
 import { Directory } from "../services/directory"
@@ -18,6 +19,7 @@ import { relayToInstance } from "../services/oauth-broker/broker"
 import { callObject } from "../worker/objects/calls"
 import { orgTarget } from "../worker/objects/kinds"
 import { GitHubEventCall, GitHubInstallationCall } from "../worker/objects/org/github-webhooks"
+import { orInternalServerError } from "../lib/infra-errors"
 
 /** Installation lifecycle actions the org handles; others are acknowledged and skipped. */
 const InstallationAction = Schema.Literals(["created", "deleted", "suspend", "unsuspend"])
@@ -199,11 +201,7 @@ export const handleSlackDelivery = Effect.gen(function* () {
 			provider: "slack",
 			externalId: envelope.value.team_id,
 			rawBody,
-		}).pipe(
-			Effect.catchTag("DatabaseError", (cause) =>
-				Effect.fail(InternalServerError.withCause({ message: "Broker route lookup failed", cause })),
-			),
-		)
+		}).pipe(orInternalServerError("Broker route lookup failed"))
 		if (Option.isSome(relayed)) {
 			if (!relayed.value)
 				return yield* new InternalServerError({ message: "Relay to the instance failed" })
@@ -297,17 +295,19 @@ export const HttpWebhookLive = HttpApiBuilder.group(HazelApi, "webhooks", (handl
 						})
 					}
 
-					const bodyHmac = createHmac("sha256", secretValue)
-					bodyHmac.update(rawBody)
-					const expectedSignature = `sha256=${bodyHmac.digest("hex")}`
+					const crypto = yield* Crypto
+					const key = yield* crypto.hmacKey(secretValue).pipe(
+						Effect.catchTag(
+							"CryptoError",
+							() =>
+								new InvalidGitHubWebhookSignature({
+									message: "GITHUB_WEBHOOK_SECRET is unusable",
+								}),
+						),
+					)
+					const expectedSignature = `sha256=${Hex.encode(yield* crypto.hmac(key, rawBody))}`
 
-					const signatureBuffer = Buffer.from(signature)
-					const expectedBuffer = Buffer.from(expectedSignature)
-
-					if (
-						signatureBuffer.length !== expectedBuffer.length ||
-						!timingSafeEqual(signatureBuffer, expectedBuffer)
-					) {
+					if (!timingSafeEqual(bytesOf(signature), bytesOf(expectedSignature))) {
 						yield* Effect.logWarning("Invalid GitHub webhook signature", {
 							eventType,
 							deliveryId,
@@ -333,11 +333,7 @@ export const HttpWebhookLive = HttpApiBuilder.group(HazelApi, "webhooks", (handl
 				})
 
 				const relayed = yield* relayGitHubDelivery({ eventType, deliveryId, payload, rawBody }).pipe(
-					Effect.catchTag("DatabaseError", (cause) =>
-						Effect.fail(
-							InternalServerError.withCause({ message: "Broker route lookup failed", cause }),
-						),
-					),
+					orInternalServerError("Broker route lookup failed"),
 				)
 				if (Option.isSome(relayed)) return relayed.value
 

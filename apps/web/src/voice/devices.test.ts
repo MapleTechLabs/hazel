@@ -1,7 +1,8 @@
-import { describe, expect, test } from "vitest"
-import { devicesOf, krispRunsOn, meterProcessing, micAccessOf } from "./devices"
+import { Effect, Fiber, Stream } from "effect"
+import { afterEach, describe, expect, test, vi } from "vitest"
+import { devicesOf, inputLevels, krispRunsOn, meterProcessing, micAccessOf } from "./devices"
 import { levelOf } from "./gate"
-import { micProblemOf, noiseHint, noiseOptions } from "./VoiceDevicePicker"
+import { micProblemOf, noiseHint, noiseOptions } from "@hazel/shared-screens/voice/VoiceDevicePicker"
 
 describe("devicesOf", () => {
 	const listed = [
@@ -227,5 +228,36 @@ describe("the line under the noise suppression choice", () => {
 	test("says nothing of a failure for a choice that needs no filter", () => {
 		expect(noiseHint("standard", "failed", true).isWarning).toBe(false)
 		expect(noiseHint("off", "failed", false).text).toBe("Your microphone is sent as it is.")
+	})
+})
+
+describe("inputLevels", () => {
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
+	test("a meter the browser refuses an audio context for stops its mic at once", async () => {
+		const stop = vi.fn()
+		const stream = { getTracks: () => [{ stop }] }
+		vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: async () => stream } })
+		// Chromium's limit on audio contexts, or a context the page may not make.
+		vi.stubGlobal(
+			"AudioContext",
+			class {
+				constructor() {
+					throw new DOMException("too many contexts", "NotSupportedError")
+				}
+			},
+		)
+		await Effect.runPromise(
+			Effect.gen(function* () {
+				const levels = yield* Effect.forkChild(Stream.runDrain(inputLevels(null, "standard")))
+				// The level stream is still open (the meter stays empty), yet the mic is no longer capturing.
+				yield* Effect.sleep("20 millis")
+				expect(stop).toHaveBeenCalledTimes(1)
+				yield* Fiber.interrupt(levels)
+			}),
+		)
+		expect(stop).toHaveBeenCalledTimes(1)
 	})
 })

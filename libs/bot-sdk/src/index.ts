@@ -36,6 +36,7 @@ export * from "./gateway.ts"
 export * from "./runtime.ts"
 // Hazel-specific convenience layer (recommended for Hazel integrations)
 export * from "./hazel-bot-sdk.ts"
+export * from "./create-bot.ts"
 // Bot runner helper (simplified entry point)
 export * from "./bot-config.ts"
 export * from "./run-bot.ts"

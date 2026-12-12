@@ -10,7 +10,8 @@
 
 import { Effect, Layer, Redacted, Context, Runtime } from "effect"
 import type { CommandGroup, EmptyCommands } from "./command.ts"
-import { createHazelBot, HazelBotClient, makeHazelBotLayer, type HazelBotConfig } from "./hazel-bot-sdk.ts"
+import { createHazelBot, makeHazelBotLayer, type HazelBotConfig } from "./create-bot.ts"
+import { HazelBotClient } from "./hazel-bot-sdk.ts"
 import { BotEnvConfig } from "./bot-config.ts"
 
 /**

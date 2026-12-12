@@ -12,7 +12,6 @@ import type { BadgeStyle, BadgeTone, Content } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { formatDate, formatMoney, formatMonthLong, formatMonthShort } from "../../data/format"
 import { providerOf, safeSourceUrl, sourcesLabel } from "../../data/providers"
-import { msOf } from "../../data/queries"
 import { stageBadge } from "../../ui/badges"
 import { TabEvents } from "./events"
 import {
@@ -26,6 +25,7 @@ import {
 	sectionTitle,
 	TabProps,
 } from "./shared"
+import { epochMsOf } from "../../../lib/instant"
 
 // MODEL
 
@@ -126,17 +126,13 @@ export const paymentIssue = <
 	detail: Readonly<{ openInvoices: ReadonlyArray<I>; subscriptions: ReadonlyArray<S> }>,
 	nowMs: number,
 ) => {
-	const msOrNull = (date: Customers.Invoice["dueAt"]) => (date === null ? null : msOf(date))
 	const invoice =
-		detail.openInvoices.find((entry) => {
-			const due = msOrNull(entry.dueAt)
-			return due !== null && due < nowMs
-		}) ?? null
+		detail.openInvoices.find((entry) => entry.dueAt !== null && epochMsOf(entry.dueAt) < nowMs) ?? null
 	const subscription =
 		detail.subscriptions.find((entry) => entry.status === "past_due" || entry.status === "unpaid") ?? null
 	if (invoice === null && subscription === null) return null
 	// Due earlier today is a day overdue, not "0 days".
-	const due = invoice === null ? null : msOrNull(invoice.dueAt)
+	const due = invoice?.dueAt == null ? null : epochMsOf(invoice.dueAt)
 	return {
 		invoice,
 		subscription,

@@ -64,12 +64,13 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   `Navigator` (`app/navigator.ts`: open, replace, back), the data, and only what truly differs per
   platform as a named host service (`SidebarHost`, `DmsHost`, `MessageListHost`). The web uses the
   same modules for the sidebar, DMs and the inbox. App requests are exhaustive (`appRequestsOn`).
-- **Who and where** is one live `Session` (`app/current-session.ts`; the phone's is
-  `phone/session.ts`): switching organization or refreshing the user redraws the shell, with no
-  restart. The install (`Install`) is in `app/screens.ts`.
+- **Who and where** is one live `Session` (`app/current-session.ts`, `makeCurrentSession`):
+  switching organization or refreshing the user redraws the shell, with no restart. The sign-in and
+  onboarding gate is shared too (`app/gate.ts`): signed out, the phone's shell stands on the sign-in
+  route; signed in to no workspace, on onboarding or the workspace list, as `/` sends the web. The install (`Install`) is in `app/screens.ts`.
 - **The phone** is `phone/PhoneShell` (the system tab bar over a `hz:navigation` per tab, every tab's
   screens kept alive, native toasts) and its navigation queue (`phone/navigation.ts`). The script
-  (`apps/ios/script/`) boots, signs in and mounts (`entry.ts`); `phone-host.ts` holds the
+  (`apps/ios/script/`) boots and mounts the one shell, signed in or not (`entry.ts`); `phone-host.ts` holds the
   phone's own decisions. What the phone does not do yet shows a "not on iPhone yet" toast.
 - **Layout is vocabulary**: `screen.fill` and `navigation.pushedTabBar`. An `item` or `link` with an
   `href` and no press handler opens it, and the app routes it.
@@ -82,34 +83,46 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
 
 ### Voice calls
 
+- **One call, shared**: the call is the web's (`shared-screens/src/voice`: `VoiceCall` wraps the
+  phone shell, `VoicePanel` is the bar over the tab bar, `VoiceStage` the full view in a sheet,
+  `IncomingCall` a DM's ring where the system does not ring; `phone/call.ts` only places them). The
+  phone provides the call's two services in `script/voice.ts`: `CallMedia` on the shell's session
+  and `CallHost` (the system's call screen, cues, what is kept in UserDefaults, `VoicePresence`).
 - **Media**: LiveKit's Swift SDK in the shell (`apps/ios/Hazel/Voice/`). `VoiceSession` joins with
-  `voice.join`'s credentials, publishes the mic, plays the others, mutes and deafens (deafened is told
-  to the others on `hazel.voice.state`, as the web does), and reports each change as a JSON snapshot.
+  `voice.join`'s credentials, publishes the mic, plays the others (each at its volume here), mutes and
+  deafens (deafened is told to the others on `hazel.voice.state`, as the web does), and reports each
+  change as a JSON snapshot, which `CallMedia.session` turns into the call's `VoiceEvent`s.
 - **Audio session**: `CallAudio` alone configures it (`.playAndRecord`, `.voiceChat`, Bluetooth HFP),
   with LiveKit's automatic handling off and its engine allowed to run only while the session is
   active. CallKit activates it (`provider(_:didActivate:)`); where CallKit refuses a call,
   `CallAudio.takeOver()` activates it in the app. Outputs: speaker, receiver, wired and Bluetooth headsets. `NotificationSounds`
   leaves the session alone during a call. The `audio` background mode keeps a call going locked.
-- **The call's life**: `script/voice.ts` (one random `clientId` per launch): `JoinVoice` asks
-  `voice.join`, beats `voice.heartbeat` every `VOICE_HEARTBEAT_MS` while connected, sends
-  `voice.leave` on leave or a dropped call, and provides `PhoneCall` and `VoicePresence`.
+- **The call's life**: the shared `VoiceCall`: `JoinVoice` asks `voice.join`, the announcer beats
+  `voice.heartbeat` while connected and sends `voice.leave` (its `clientId` kept in UserDefaults, so
+  a relaunch takes back what a crash left listed).
 - **CallKit** (`CallCenter`): every call is the system's too: the lock screen, the Dynamic Island,
   Recents (a tap there joins again through `__hazel.joinCall`), AirPods and CarPlay. Starting and
   leaving are `CXStartCallAction` / `CXEndCallAction`; a dropped call is reported ended. The system's
-  hang-up ends the session with reason `ended` and its mute button asks the script (`ask`), which
-  decides as for its own buttons. No CallKit in China mainland (App Store rule): the call stays in
-  the app there. The simulator refuses CallKit's outgoing calls, so it exercises that fallback.
+  hang-up asks the call to leave (`__hazel.leaveCall`, the host's `LeaveVoice`) and its mute button
+  asks it to mute (`SetVoiceMuted`), which it decides as for its own button. A call the app ends
+  (left, or a join that failed) ends the system's too (`CallHost.reportPresence(null)`). No CallKit
+  in China mainland (App Store rule): the call stays in the app there. Nor on the simulator
+  (`CallCenter.isAvailable`): its CallKit takes an outgoing call and resets moments later, which
+  would hang it up, so the simulator exercises the in-app fallback.
 - **Ringing** (`VoipPushes`, PushKit): a DM call rings the phone with the system's incoming call
   screen, the app running or not. The VoIP token rides on the phone's push registration
   (`pushDevice.register`'s `voipToken`); the API sends a VoIP push (`kind: call`) to a phone that has
   one and a regular push otherwise, and a second (`kind: callEnded`, `ended` or `answered`) to stop
   the ring. Every VoIP push reports a call to CallKit at once, as iOS requires (one with nothing to
   ring is reported and ended). Answering joins through the script (`CallCenter.onAnswer`,
-  `__hazel.joinCall`), whose `connect` takes the answered call over. The simulator has no working
+  `__hazel.joinCall`), whose `connect` takes the answered call over. Where the system does not ring
+  (the simulator, China mainland: `ShellVoice.systemRings`), the shared `IncomingCall` card rings
+  over the screens, silently. The simulator has no working
   CallKit: `hazelchat://debug-voip?kind=answer&channelId=…&title=…` (debug builds) runs what
   answering does next; the ring itself needs a device.
 - **UI**: the conversation's bar has a phone button (`ChannelScreen`); the shell draws the call's bar
-  in the tab bar's `accessory` slot and its full view in a `fill` sheet (`phone/call.ts`).
+  (`VoicePanel`) in the tab bar's `accessory` slot and its full view (`VoiceStage`) in a `fill` sheet
+  (`phone/call.ts`). The call's chat beside it is the phone's conversation screen on the card's thread.
 - **Testing**: `bun apps/ios/scripts/fixture-backend.ts <port> --voice` mints real LiveKit tokens. The
   simulator's WebRTC binds to Wi-Fi directly, so a VPN that routes everything (Cloudflare WARP)
   blocks its media; pause it for a live check.

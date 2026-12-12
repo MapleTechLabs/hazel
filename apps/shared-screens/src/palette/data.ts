@@ -290,7 +290,7 @@ const toResults = (
 		messageId: row.message.id,
 		channelId: row.message.channelId,
 		content: row.message.content,
-		createdAtMs: new Date(row.message.createdAt).getTime(),
+		createdAtMs: row.message.createdAt.getTime(),
 		authorName: row.author
 			? `${row.author.firstName ?? ""} ${row.author.lastName ?? ""}`.trim()
 			: "Unknown",

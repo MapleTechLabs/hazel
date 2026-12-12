@@ -19,6 +19,7 @@
  * - the earliest due company lookup (`./enrichment/job.ts`).
  */
 import { Database, SQLite, schema } from "@hazel/db"
+import type { CustomerConnectionId } from "@hazel/schema"
 import { Clock, Effect, Option } from "effect"
 import { deleteObjectMeta, readObjectMeta, writeObjectMeta } from "../meta"
 import { enrichmentDeadline } from "./enrichment/job"
@@ -119,7 +120,7 @@ export const baselineConnections = Effect.map(readObjectMeta(BASELINE_KEY), (val
 )
 
 /** The next compute evaluates this connection's templates in baseline mode (§4.6): its backfill finished. */
-export const setBaselineFor = (connectionId: string) =>
+export const setBaselineFor = (connectionId: CustomerConnectionId) =>
 	Effect.gen(function* () {
 		const ids = yield* baselineConnections
 		if (!ids.includes(connectionId))

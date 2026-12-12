@@ -41,7 +41,8 @@ import {
 	ShellSectionSidebar,
 } from "./children"
 import { isDismissedNow } from "./hints"
-import { VOICE_SLOT_EMPTY, VoicePanel } from "../voice/VoicePanel"
+import { VoicePanel } from "@hazel/shared-screens/voice/VoicePanel"
+import { VOICE_SLOT_EMPTY } from "../voice/stage"
 import { sidebarHeaderHeightClass } from "../platform/desktop"
 import { AppMessage } from "./message"
 import { type AppModel, keysOf } from "./logic"
@@ -179,7 +180,7 @@ const column = (
 				.attr("data-slot", "sidebar-content")
 				.class("flex min-h-0 flex-1 flex-col overflow-auto overscroll-none mask-b-from-95%")
 				.children(body),
-			// The voice call's panel while one runs (`voice/VoicePanel.ts`), over the account card as the
+			// The voice call's panel while one runs (`@hazel/shared-screens/voice/VoicePanel.ts`), over the account card as the
 			// call's place in every sidebar; with no call it draws an empty stack and takes no room.
 			options.showsVoice
 				? h.div

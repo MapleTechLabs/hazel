@@ -1,7 +1,12 @@
 /**
- * One WebSocket to one source object (`/sync/<kind>/<id>`). Reconnects with jittered backoff,
- * resumes after the last committed `seq`, and buffers each `Begin … Rows … Commit` run so
- * subscribers see it whole.
+ * One WebSocket to one source object (`/sync/<kind>/<id>`). Reconnects on a jittered exponential
+ * `Schedule`, resumes after the last committed `seq`, and buffers each `Begin … Rows … Commit` run
+ * so subscribers see it whole.
+ *
+ * A synchronous state machine over Effect (`./runtime.ts`): socket events move it at once, and its
+ * timers (backoff, heartbeat, verify, reauth, request and token timeouts) are fibers on the
+ * runtime's `Clock`; leaving a phase interrupts them. Waiters are `Deferred`s, frames are decoded
+ * with `Schema.fromJsonString`, and it logs through the runtime's `Logger`.
  */
 import {
 	formatWritePosition,
@@ -15,7 +20,7 @@ import {
 	type SyncSourceKind,
 	type SyncWindow,
 } from "@hazel/domain/sync"
-import { Result, Schema } from "effect"
+import { Clock, Deferred, Effect, type Fiber, Option, Schema } from "effect"
 import {
 	SyncConnectionClosedError,
 	SyncConnectionError,
@@ -25,16 +30,21 @@ import {
 	TxIdTimeoutError,
 } from "./errors"
 import {
-	type BackoffConfig,
-	backoffDelay,
-	consoleLogger,
+	after,
+	attempt,
+	type Backoff,
+	callListener,
+	cancel,
 	DEFAULT_BACKOFF,
-	type SourceKey,
-	type SyncLogger,
-	type SyncTokenResult,
-	type WebSocketConstructor,
-	type WebSocketLike,
-} from "./types"
+	decodeOrLog,
+	forkThen,
+	log,
+	makeBackoff,
+	makeSyncRuntime,
+	type SyncLogLevel,
+	type SyncRuntime,
+} from "./runtime"
+import type { SourceKey, SyncTokenResult, WebSocketConstructor, WebSocketLike, BackoffConfig } from "./types"
 
 export type SyncConnectionStatus =
 	| { readonly state: "connecting"; readonly attempt: number }
@@ -92,14 +102,16 @@ export interface SyncConnectionOptions {
 	 * connecting forever, and every query on it loading. @default 15000
 	 */
 	readonly tokenTimeoutMs?: number
-	readonly log?: SyncLogger
+	/** The services its timers and logs run on (`./runtime.ts`); the hub passes its own. */
+	readonly runtime?: SyncRuntime
 }
+
+/** Why an `awaitSeq` failed. */
+export type AwaitSeqError = TxIdTimeoutError | SyncConnectionClosedError | SyncSourceTerminalError
 
 interface SeqWaiter {
 	readonly seq: number
-	readonly resolve: () => void
-	readonly reject: (error: unknown) => void
-	timer: ReturnType<typeof setTimeout> | undefined
+	readonly deferred: Deferred.Deferred<void, SyncConnectionClosedError | SyncSourceTerminalError>
 }
 
 interface OpenRun {
@@ -112,13 +124,18 @@ interface OpenRun {
 	readonly stale: boolean
 }
 
+/** A request's answer: the run's window, if it had one. */
+interface PageAnswer {
+	readonly window: SyncWindow | undefined
+}
+
 interface PageRequest {
-	/** `undefined`: not applied (overtaken, socket gone); else the run's window, if it had one. */
-	readonly resolve: (answer: { readonly window: SyncWindow | undefined } | undefined) => void
+	/** `undefined`: not applied (overtaken, socket gone); else the answer. */
+	readonly resolve: (answer: PageAnswer | undefined) => void
 	/** A reset arrived after it was sent: settle it with `undefined` once the reset commits. */
 	stale: boolean
 	/** Gives up on an answer that never comes (an `Error` that names no request, a lost frame). */
-	readonly timer: ReturnType<typeof setTimeout>
+	readonly timer: Fiber.Fiber<void>
 }
 
 /** How a socket the connection leaves is closed; `undefined` when it closed itself. */
@@ -141,7 +158,12 @@ interface CloseWith {
  */
 type Phase =
 	| { readonly _tag: "Idle" }
-	| { readonly _tag: "AwaitingToken"; readonly generation: number }
+	| {
+			readonly _tag: "AwaitingToken"
+			readonly generation: number
+			/** The token read; dropped (interrupted) when the connection moves on. */
+			read: Fiber.Fiber<SyncTokenResult> | undefined
+	  }
 	| {
 			readonly _tag: "Open"
 			readonly generation: number
@@ -153,12 +175,13 @@ type Phase =
 			pingOutstanding: boolean
 			/** A request was refused for good (`bad_frame`, ...): no paging on this socket. */
 			pagingRefused: boolean
-			heartbeat: ReturnType<typeof setInterval> | undefined
+			heartbeat: Fiber.Fiber<void> | undefined
 			/** A `verify` waiting for any frame back (its own deadline, apart from the heartbeat). */
-			verifyTimer: ReturnType<typeof setTimeout> | undefined
-			reauthTimer: ReturnType<typeof setTimeout> | undefined
+			verifyTimer: Fiber.Fiber<void> | undefined
+			/** The wait before the next in-band refresh, then the refresh's token read. */
+			reauthTimer: Fiber.Fiber<unknown> | undefined
 	  }
-	| { readonly _tag: "Backoff"; readonly timer: ReturnType<typeof setTimeout> }
+	| { readonly _tag: "Backoff"; readonly timer: Fiber.Fiber<void> }
 	| { readonly _tag: "Refused"; readonly error: SyncSourceTerminalError }
 	| { readonly _tag: "Released"; readonly error: SyncSourceTerminalError | undefined }
 
@@ -173,7 +196,7 @@ type Delivery = "none" | "primed" | "delivered"
 /** Codes a refused request may be sent again after (with backoff); any other refusal is final. */
 const isRetryableRequestError = (code: string): boolean => code === "rate_limited" || code === "internal"
 
-const decodeFrame = Schema.decodeUnknownResult(SyncServerFrame)
+const decodeFrame = Schema.decodeUnknownEffect(Schema.fromJsonString(SyncServerFrame))
 
 const socketUrl = (baseUrl: string, kind: SyncSourceKind, id: string): string =>
 	`${baseUrl.replace(/\/+$/, "").replace(/^http/, "ws")}/sync/${kind}/${encodeURIComponent(id)}`
@@ -188,8 +211,11 @@ export class SyncConnection {
 	readonly tablesSeen = new Set<string>()
 
 	private readonly options: SyncConnectionOptions
-	private readonly backoff: Required<BackoffConfig>
-	private readonly log: SyncLogger
+	private readonly runtime: SyncRuntime
+	/** The reconnect schedule; restarts when a `Ready` arrives. */
+	private readonly backoff: Backoff
+	/** The paging schedule; restarts when a request is answered. */
+	private readonly pagingBackoff: Backoff
 	private phase: Phase = { _tag: "Idle" }
 	private delivery: Delivery = "none"
 	private currentStatus: SyncConnectionStatus = { state: "connecting", attempt: 0 }
@@ -206,8 +232,6 @@ export class SyncConnection {
 	private serverPages = false
 	/** A refused or unanswered request: no `LoadOlder`/`LoadByIds` before this (epoch ms). */
 	private pagingBlockedUntil = 0
-	/** Requests in a row that failed retryably (`internal`, timed out): the paging backoff's exponent. */
-	private pagingFailures = 0
 	private nextRequestId = 0
 	private readonly pageRequests = new Map<number, PageRequest>()
 	private readonly waiters = new Set<SeqWaiter>()
@@ -219,8 +243,24 @@ export class SyncConnection {
 		this.options = options
 		this.source = `${options.kind}:${options.id}`
 		this.url = socketUrl(options.baseUrl, options.kind, options.id)
-		this.backoff = { ...DEFAULT_BACKOFF, ...options.backoff }
-		this.log = options.log ?? consoleLogger
+		this.runtime = options.runtime ?? makeSyncRuntime()
+		const backoff: Required<BackoffConfig> = { ...DEFAULT_BACKOFF, ...options.backoff }
+		this.backoff = makeBackoff(this.runtime, backoff)
+		this.pagingBackoff = makeBackoff(this.runtime, backoff)
+	}
+
+	private log(level: SyncLogLevel, message: string, annotations: Record<string, unknown>): void {
+		log(this.runtime, level, message, annotations)
+	}
+
+	private now(): number {
+		return this.runtime.run(Clock.currentTimeMillis)
+	}
+
+	/** Back to the first attempt's delay. */
+	private resetAttempts(): void {
+		this.attempt = 0
+		this.backoff.reset()
 	}
 
 	get status(): SyncConnectionStatus {
@@ -276,7 +316,7 @@ export class SyncConnection {
 
 	start(): void {
 		if (this.phase._tag !== "Idle") return
-		void this.connect()
+		this.connect()
 	}
 
 	/** Closes the socket for good (released). Pending `awaitSeq`s fail. */
@@ -284,12 +324,7 @@ export class SyncConnection {
 		if (this.phase._tag === "Released") return
 		const refusal = this.error
 		this.enter({ _tag: "Released", error: refusal }, { code: 1000, reason: "released" })
-		this.rejectWaiters(
-			new SyncConnectionClosedError({
-				message: `Connection to ${this.source} closed`,
-				source: this.source,
-			}),
-		)
+		this.rejectWaiters(this.closedError())
 		// A refused source keeps its terminal status.
 		if (refusal === undefined) this.setStatus({ state: "closed" })
 		this.statusListeners.clear()
@@ -303,24 +338,24 @@ export class SyncConnection {
 	 */
 	reask(): void {
 		if (this.phase._tag !== "Refused") return
-		this.attempt = 0
+		this.resetAttempts()
 		this.reauthStreak = 0
-		void this.connect()
+		this.connect()
 	}
 
 	/** Drops the resume point and reconnects: the source answers with a full `Begin{reset}` snapshot. */
 	resync(): void {
 		this.lastSeq = null
 		if (this.phase._tag === "Idle" || this.isStopped) return
-		this.attempt = 0
-		void this.connect({ code: 4000, reason: "resync" })
+		this.resetAttempts()
+		this.connect({ code: 4000, reason: "resync" })
 	}
 
 	/** Skips the backoff wait (e.g. the browser came back online). */
 	retryNow(): void {
 		if (this.phase._tag !== "Backoff") return
-		this.attempt = 0
-		void this.connect()
+		this.resetAttempts()
+		this.connect()
 	}
 
 	/**
@@ -338,7 +373,7 @@ export class SyncConnection {
 		// probe for this timer to judge), and the first frame back ends the check (`onFrame`).
 		this.startHeartbeat(open)
 		this.send({ _tag: "Ping" })
-		open.verifyTimer = setTimeout(() => {
+		open.verifyTimer = after(this.runtime, timeoutMs, () => {
 			open.verifyTimer = undefined
 			if (this.phase !== open) return
 			this.retry(
@@ -349,40 +384,58 @@ export class SyncConnection {
 				}),
 				{ code: 4000, reason: "verify" },
 			)
-		}, timeoutMs)
+		})
 	}
 
-	/** Resolves when a `Commit` with `seq >= seq` arrives (or already did). */
-	awaitSeq(seq: number, timeoutMs: number): Promise<void> {
-		if (this.lastSeq !== null && this.lastSeq >= seq) return Promise.resolve()
-		const refusal = this.error
-		if (refusal !== undefined) return Promise.reject(refusal)
-		if (this.isStopped) {
-			return Promise.reject(
-				new SyncConnectionClosedError({
-					message: `Connection to ${this.source} closed`,
-					source: this.source,
-				}),
-			)
-		}
-		return new Promise<void>((resolve, reject) => {
-			const waiter: SeqWaiter = { seq, resolve, reject, timer: undefined }
-			waiter.timer = setTimeout(() => {
-				this.waiters.delete(waiter)
-				const txid = formatWritePosition({
-					kind: this.options.kind,
-					id: this.options.id,
-					seq: seq as SyncSeq,
-				})
-				reject(
-					new TxIdTimeoutError({
-						message: `Timeout waiting for ${txid}`,
-						txid,
-						timeout: timeoutMs,
-					}),
-				)
-			}, timeoutMs)
+	/**
+	 * Succeeds when a `Commit` with `seq >= seq` arrives (or already did); fails with
+	 * `TxIdTimeoutError` after `timeoutMs`, or when the connection is refused or closed first.
+	 * Interrupting it drops the wait.
+	 */
+	awaitSeqEffect(seq: number, timeoutMs: number): Effect.Effect<void, AwaitSeqError> {
+		return Effect.suspend(() => {
+			if (this.lastSeq !== null && this.lastSeq >= seq) return Effect.void
+			const refusal = this.error
+			if (refusal !== undefined) return Effect.fail(refusal)
+			if (this.isStopped) return Effect.fail(this.closedError())
+			const waiter: SeqWaiter = { seq, deferred: Deferred.makeUnsafe() }
 			this.waiters.add(waiter)
+			const txid = formatWritePosition({
+				kind: this.options.kind,
+				id: this.options.id,
+				seq: seq as SyncSeq,
+			})
+			return Deferred.await(waiter.deferred).pipe(
+				Effect.timeoutOrElse({
+					duration: timeoutMs,
+					orElse: () =>
+						Effect.fail(
+							new TxIdTimeoutError({
+								message: `Timeout waiting for ${txid}`,
+								txid,
+								timeout: timeoutMs,
+							}),
+						),
+				}),
+				Effect.ensuring(Effect.sync(() => this.waiters.delete(waiter))),
+			)
+		})
+	}
+
+	/** Waits not yet answered (diagnostics). */
+	get pendingWaits(): number {
+		return this.waiters.size
+	}
+
+	/** {@link awaitSeqEffect} as a Promise: resolves at the seq, rejects with its error. */
+	awaitSeq(seq: number, timeoutMs: number): Promise<void> {
+		return this.runtime.promise(this.awaitSeqEffect(seq, timeoutMs))
+	}
+
+	private closedError(): SyncConnectionClosedError {
+		return new SyncConnectionClosedError({
+			message: `Connection to ${this.source} closed`,
+			source: this.source,
 		})
 	}
 
@@ -403,7 +456,7 @@ export class SyncConnection {
 
 	/** Ms until the source takes requests again after a refused or unanswered one (`0`: now). */
 	get pagingRetryInMs(): number {
-		return Math.max(0, this.pagingBlockedUntil - Date.now())
+		return Math.max(0, this.pagingBlockedUntil - this.now())
 	}
 
 	/**
@@ -413,11 +466,11 @@ export class SyncConnection {
 	 * caller re-evaluates then.
 	 */
 	loadOlder(table: string, before: SyncPageCursor, limit: number): Promise<SyncWindow | undefined> {
-		if (!this.canPage) return Promise.resolve(undefined)
-		return new Promise((resolve) => {
-			const requestId = this.request((answer) => resolve(answer?.window))
-			this.send({ _tag: "LoadOlder", requestId, table, before, limit })
-		})
+		return this.runtime.promise(
+			this.ask((requestId) => ({ _tag: "LoadOlder", requestId, table, before, limit })).pipe(
+				Effect.map((answer) => answer?.window),
+			),
+		)
 	}
 
 	/** {@link canPage}, and the source said it answers `LoadByIds` (older sources do not). */
@@ -430,10 +483,25 @@ export class SyncConnection {
 	 * once they are applied, `false` when it cannot be asked now or was refused, timed out or overtaken.
 	 */
 	loadByIds(table: string, ids: ReadonlyArray<string>): Promise<boolean> {
-		if (!this.canLoadByIds || ids.length === 0) return Promise.resolve(false)
-		return new Promise((resolve) => {
-			const requestId = this.request((answer) => resolve(answer !== undefined))
-			this.send({ _tag: "LoadByIds", requestId, table, ids: ids.slice(0, SYNC_LOAD_BY_IDS_MAX) })
+		if (!this.canLoadByIds || ids.length === 0) return this.runtime.promise(Effect.succeed(false))
+		return this.runtime.promise(
+			this.ask((requestId) => ({
+				_tag: "LoadByIds",
+				requestId,
+				table,
+				ids: ids.slice(0, SYNC_LOAD_BY_IDS_MAX),
+			})).pipe(Effect.map((answer) => answer !== undefined)),
+		)
+	}
+
+	/** Sends the request `frame` builds and waits for its answer (`undefined`: not applied). */
+	private ask(frame: (requestId: number) => SyncClientFrame): Effect.Effect<PageAnswer | undefined> {
+		return Effect.suspend(() => {
+			if (!this.canPage) return Effect.undefined
+			const answered = Deferred.makeUnsafe<PageAnswer | undefined>()
+			const requestId = this.request((answer) => Deferred.doneUnsafe(answered, Effect.succeed(answer)))
+			this.send(frame(requestId))
+			return Deferred.await(answered)
 		})
 	}
 
@@ -442,12 +510,17 @@ export class SyncConnection {
 	 * snapshot is in (or it closed), the error when stopped for good.
 	 */
 	whenDelivered(): Promise<SyncSourceTerminalError | undefined> {
+		return this.runtime.promise(this.whenDeliveredEffect())
+	}
+
+	/** {@link whenDelivered} as an effect; interrupting it stops the wait. */
+	whenDeliveredEffect(): Effect.Effect<SyncSourceTerminalError | undefined> {
 		return this.when(() => this.isDelivered)
 	}
 
 	/** Resolves once {@link isSettled}: `undefined` when ready (or closed), the error when stopped for good. */
 	whenSettled(): Promise<SyncSourceTerminalError | undefined> {
-		return this.when(() => this.isSettled)
+		return this.runtime.promise(this.when(() => this.isSettled))
 	}
 
 	subscribeStatus(listener: (status: SyncConnectionStatus) => void): () => void {
@@ -476,27 +549,26 @@ export class SyncConnection {
 		const previous = this.phase
 		this.phase = next
 		switch (previous._tag) {
+			case "AwaitingToken":
+				// Its read is dropped: a token for a socket that will not open.
+				cancel(previous.read)
+				return
 			case "Open": {
 				const ws = previous.socket
-				if (previous.heartbeat !== undefined) clearInterval(previous.heartbeat)
-				if (previous.verifyTimer !== undefined) clearTimeout(previous.verifyTimer)
-				if (previous.reauthTimer !== undefined) clearTimeout(previous.reauthTimer)
+				cancel(previous.heartbeat)
+				cancel(previous.verifyTimer)
+				cancel(previous.reauthTimer)
 				ws.onopen = null
 				ws.onmessage = null
 				ws.onclose = null
 				ws.onerror = null
 				this.settlePages()
-				if (close !== undefined) {
-					try {
-						ws.close(close.code, close.reason)
-					} catch {
-						// Already closed.
-					}
-				}
+				// A throw: already closed.
+				if (close !== undefined) attempt(this.runtime, () => ws.close(close.code, close.reason))
 				return
 			}
 			case "Backoff":
-				clearTimeout(previous.timer)
+				cancel(previous.timer)
 				return
 			default:
 				return
@@ -510,31 +582,46 @@ export class SyncConnection {
 	}
 
 	/** Opens a new socket: reads a token (`AwaitingToken`), then `Open` (or `Backoff` on failure). */
-	private async connect(close?: CloseWith): Promise<void> {
+	private connect(close?: CloseWith): void {
 		const generation = ++this.generation
-		this.enter({ _tag: "AwaitingToken", generation }, close)
-		this.setStatus({ state: "connecting", attempt: this.attempt })
-
-		let token: SyncTokenResult
-		let tokenTimer: ReturnType<typeof setTimeout> | undefined
-		try {
-			token = await Promise.race([
-				this.options.getToken(),
-				new Promise<"unavailable">((resolve) => {
-					tokenTimer = setTimeout(
-						() => resolve("unavailable"),
-						this.options.tokenTimeoutMs ?? 15_000,
-					)
-				}),
-			])
-		} catch (cause) {
-			this.log("warning", "Sync token read failed", { source: this.source, cause })
-			token = "unavailable"
-		} finally {
-			clearTimeout(tokenTimer)
+		const awaiting: Extract<Phase, { readonly _tag: "AwaitingToken" }> = {
+			_tag: "AwaitingToken",
+			generation,
+			read: undefined,
 		}
-		if (this.phase._tag !== "AwaitingToken" || this.phase.generation !== generation) return
+		this.enter(awaiting, close)
+		this.setStatus({ state: "connecting", attempt: this.attempt })
+		// A read that never settles (a token request the network dropped) counts as unavailable.
+		const read = Effect.tryPromise({
+			try: () => this.options.getToken(),
+			catch: (cause) =>
+				new SyncConnectionError({
+					message: "Sync token read failed",
+					source: this.source,
+					reason: "TokenUnavailable",
+					cause,
+				}),
+		}).pipe(
+			Effect.tapError((error) =>
+				Effect.logWarning("Sync token read failed").pipe(
+					Effect.annotateLogs({ source: this.source, cause: error.cause }),
+				),
+			),
+			Effect.orElseSucceed((): SyncTokenResult => "unavailable"),
+			Effect.timeoutOrElse({
+				duration: this.options.tokenTimeoutMs ?? 15_000,
+				orElse: () => Effect.succeed<SyncTokenResult>("unavailable"),
+			}),
+			Effect.withSpan("SyncConnection.readToken", { attributes: { "sync.source": this.source } }),
+		)
+		const fiber = forkThen(this.runtime, read, (token) => this.onToken(generation, token))
+		// A read that settled at once already moved the connection on.
+		if (this.phase === awaiting) awaiting.read = fiber
+	}
 
+	/** The token for attempt `generation` arrived: open its socket, or back off. */
+	private onToken(generation: number, token: SyncTokenResult): void {
+		if (this.phase._tag !== "AwaitingToken" || this.phase.generation !== generation) return
 		if (token === "unavailable") {
 			return this.retry(
 				new SyncConnectionError({
@@ -556,19 +643,20 @@ export class SyncConnection {
 		}
 
 		const Ctor = this.options.WebSocket ?? (globalThis.WebSocket as unknown as WebSocketConstructor)
-		let ws: WebSocketLike
-		try {
-			ws = new Ctor(this.url, [SYNC_SUBPROTOCOL, token])
-		} catch (cause) {
-			return this.retry(
-				new SyncConnectionError({
-					message: "Could not open the sync socket",
-					source: this.source,
-					reason: "Network",
-					cause,
-				}),
-			)
-		}
+		const opened = this.runtime.run(
+			Effect.try({
+				try: () => new Ctor(this.url, [SYNC_SUBPROTOCOL, token]),
+				catch: (cause) =>
+					new SyncConnectionError({
+						message: "Could not open the sync socket",
+						source: this.source,
+						reason: "Network",
+						cause,
+					}),
+			}).pipe(Effect.result),
+		)
+		if (opened._tag === "Failure") return this.retry(opened.failure)
+		const ws = opened.success
 		this.enter({
 			_tag: "Open",
 			generation,
@@ -610,17 +698,20 @@ export class SyncConnection {
 	private retry(error: SyncConnectionError, close?: CloseWith): void {
 		if (this.isStopped) return
 		this.attempt++
-		const delay = backoffDelay(this.backoff, this.attempt)
+		const delay = this.backoff.next()
 		this.log("warning", "Sync connection failed, retrying", {
 			source: this.source,
 			reason: error.reason,
 			attempt: this.attempt,
 			delayMs: Math.round(delay),
 		})
-		const timer = setTimeout(() => {
-			if (this.phase._tag === "Backoff" && this.phase.timer === timer) void this.connect()
-		}, delay)
-		this.enter({ _tag: "Backoff", timer }, close)
+		const backoff: Phase = {
+			_tag: "Backoff",
+			timer: after(this.runtime, delay, () => {
+				if (this.phase === backoff) this.connect()
+			}),
+		}
+		this.enter(backoff, close)
 		this.setStatus({ state: "error", error, terminal: false, retryInMs: delay })
 	}
 
@@ -643,7 +734,7 @@ export class SyncConnection {
 				// A fresh token at once; a second 4001 before any `Ready` backs off instead of looping.
 				if (this.reauthStreak <= 1) {
 					this.log("debug", "Sync token expired, reconnecting", { source: this.source })
-					void this.connect()
+					this.connect()
 					return
 				}
 				return this.retry(
@@ -683,23 +774,15 @@ export class SyncConnection {
 
 	private onFrame(open: OpenPhase, data: unknown): void {
 		if (typeof data !== "string") return
-		let json: unknown
-		try {
-			json = JSON.parse(data)
-		} catch (cause) {
-			this.log("warning", "Sync frame is not JSON", { source: this.source, cause })
-			return
-		}
-		const decoded = decodeFrame(json)
-		if (Result.isFailure(decoded)) {
-			this.log("warning", "Unknown sync frame", { source: this.source, cause: decoded.failure })
-			return
-		}
+		const decoded = decodeOrLog(this.runtime, decodeFrame, data, "Unknown sync frame", {
+			source: this.source,
+		})
+		if (Option.isNone(decoded)) return
 		// Any frame proves the socket alive, and answers a verification in flight.
 		open.pingOutstanding = false
-		if (open.verifyTimer !== undefined) clearTimeout(open.verifyTimer)
+		cancel(open.verifyTimer)
 		open.verifyTimer = undefined
-		const frame = decoded.success
+		const frame = decoded.value
 
 		switch (frame._tag) {
 			case "Begin": {
@@ -762,21 +845,18 @@ export class SyncConnection {
 				}
 				// Rows first, so a write is visible by the time its `awaitSeq` resolves.
 				for (const listener of this.runListeners) {
-					try {
-						listener(committed)
-					} catch (cause) {
-						this.log("error", "Sync run listener failed", { source: this.source, cause })
-					}
+					callListener(this.runtime, "Sync run listener failed", { source: this.source }, () =>
+						listener(committed),
+					)
 				}
 				for (const waiter of this.waiters) {
 					if (waiter.seq > frame.seq) continue
-					clearTimeout(waiter.timer)
 					this.waiters.delete(waiter)
-					waiter.resolve()
+					Deferred.doneUnsafe(waiter.deferred, Effect.void)
 				}
 				if (run.request !== undefined) {
 					const pending = this.takeRequest(run.request)
-					if (pending !== undefined && !stale) this.pagingFailures = 0
+					if (pending !== undefined && !stale) this.pagingSucceeded()
 					pending?.resolve(stale ? undefined : { window: run.windows.values().next().value })
 				}
 				// Requests a reset overtook: settled now that the reset's window is applied.
@@ -784,7 +864,7 @@ export class SyncConnection {
 				return
 			}
 			case "Ready": {
-				this.attempt = 0
+				this.resetAttempts()
 				this.reauthStreak = 0
 				this.delivery = "delivered"
 				this.serverPages = frame.paging === true
@@ -814,7 +894,7 @@ export class SyncConnection {
 				const pending = frame.request === undefined ? undefined : this.takeRequest(frame.request)
 				if (pending !== undefined) {
 					if (frame.code === "rate_limited") {
-						this.holdPagingUntil(Date.now() + (frame.retryInMs ?? 1_000))
+						this.holdPagingUntil(this.now() + (frame.retryInMs ?? 1_000))
 					} else if (isRetryableRequestError(frame.code)) {
 						this.pagingFailed()
 					} else {
@@ -845,13 +925,13 @@ export class SyncConnection {
 	/** Registers a request; its answer (or a timeout) resolves it. */
 	private request(resolve: PageRequest["resolve"]): number {
 		const requestId = ++this.nextRequestId
-		const timer = setTimeout(() => {
+		const timer = after(this.runtime, this.options.pageTimeoutMs ?? 30_000, () => {
 			if (this.pageRequests.get(requestId)?.timer !== timer) return
 			this.pageRequests.delete(requestId)
 			this.log("warning", "Sync request got no answer", { source: this.source, requestId })
 			this.pagingFailed()
 			resolve(undefined)
-		}, this.options.pageTimeoutMs ?? 30_000)
+		})
 		this.pageRequests.set(requestId, { resolve, stale: false, timer })
 		return requestId
 	}
@@ -860,14 +940,18 @@ export class SyncConnection {
 		const pending = this.pageRequests.get(requestId)
 		if (pending === undefined) return undefined
 		this.pageRequests.delete(requestId)
-		clearTimeout(pending.timer)
+		cancel(pending.timer)
 		return pending
 	}
 
 	/** A request failed in a way worth retrying: hold requests off for a growing delay. */
 	private pagingFailed(): void {
-		this.pagingFailures++
-		this.holdPagingUntil(Date.now() + backoffDelay(this.backoff, this.pagingFailures))
+		this.holdPagingUntil(this.now() + this.pagingBackoff.next())
+	}
+
+	/** A request was answered: the next failure waits the first delay again. */
+	private pagingSucceeded(): void {
+		this.pagingBackoff.reset()
 	}
 
 	/** Holds requests off until `until`, never shortening a longer pause already in force. */
@@ -886,31 +970,34 @@ export class SyncConnection {
 
 	// -------------------------------------------------------------------------
 
-	private when(isDone: () => boolean): Promise<SyncSourceTerminalError | undefined> {
-		if (isDone()) return Promise.resolve(this.error)
-		return new Promise((resolve) => {
+	private when(isDone: () => boolean): Effect.Effect<SyncSourceTerminalError | undefined> {
+		return Effect.suspend(() => {
+			if (isDone()) return Effect.succeed(this.error)
+			const done = Deferred.makeUnsafe<SyncSourceTerminalError | undefined>()
 			const unsubscribe = this.subscribeStatus(() => {
 				if (!isDone()) return
 				unsubscribe()
-				resolve(this.error)
+				Deferred.doneUnsafe(done, Effect.succeed(this.error))
 			})
+			return Deferred.await(done).pipe(Effect.ensuring(Effect.sync(unsubscribe)))
 		})
 	}
 
 	private send(frame: SyncClientFrame): void {
-		if (this.phase._tag !== "Open") return
-		try {
-			this.phase.socket.send(JSON.stringify(frame))
-		} catch (cause) {
-			this.log("warning", "Sync send failed", { source: this.source, cause })
+		const phase = this.phase
+		if (phase._tag !== "Open") return
+		if (!attempt(this.runtime, () => phase.socket.send(JSON.stringify(frame)))) {
+			this.log("warning", "Sync send failed", { source: this.source, frame: frame._tag })
 		}
 	}
 
+	/** Pings every `heartbeatIntervalMs`; a `Ping` nothing answered for a whole interval is a dead socket. */
 	private startHeartbeat(open: OpenPhase): void {
-		if (open.heartbeat !== undefined) clearInterval(open.heartbeat)
+		cancel(open.heartbeat)
 		open.pingOutstanding = false
 		const interval = this.options.heartbeatIntervalMs ?? 25_000
-		open.heartbeat = setInterval(() => {
+		const tick = (): void => {
+			open.heartbeat = undefined
 			if (this.phase !== open) return
 			if (open.pingOutstanding) {
 				// Nothing arrived for a whole interval after the last `Ping`: the socket is dead.
@@ -926,7 +1013,9 @@ export class SyncConnection {
 			}
 			open.pingOutstanding = true
 			this.send({ _tag: "Ping" })
-		}, interval)
+			open.heartbeat = after(this.runtime, interval, tick)
+		}
+		open.heartbeat = after(this.runtime, interval, tick)
 	}
 
 	/**
@@ -934,60 +1023,55 @@ export class SyncConnection {
 	 * halfway there). Nothing to schedule when it does not expire.
 	 */
 	private scheduleReauth(open: OpenPhase, expiresInMs: number | null | undefined): void {
-		if (open.reauthTimer !== undefined) clearTimeout(open.reauthTimer)
+		cancel(open.reauthTimer)
 		open.reauthTimer = undefined
 		if (expiresInMs === null || expiresInMs === undefined || expiresInMs <= 0) return
 		const lead = this.options.reauthLeadMs ?? 30_000
-		// setTimeout overflows past 2^31 - 1 ms; a later run reschedules.
+		// Past 2^31 - 1 ms a host timer overflows; a later run reschedules.
 		const delay = Math.min(Math.max(expiresInMs - lead, expiresInMs / 2), 2 ** 31 - 1)
-		open.reauthTimer = setTimeout(() => {
-			open.reauthTimer = undefined
-			void this.reauth(open)
-		}, delay)
+		open.reauthTimer = after(this.runtime, delay, () => this.reauth(open))
 	}
 
 	/** A failed refresh changes nothing: the source closes with 4001 at expiry and we reconnect. */
-	private async reauth(open: OpenPhase): Promise<void> {
+	private reauth(open: OpenPhase): void {
 		const current = open.token
-		const read = async (): Promise<string | undefined> => {
-			try {
-				const token = await this.options.getToken()
-				return typeof token === "string" && token !== "unavailable" ? token : undefined
-			} catch (cause) {
-				this.log("warning", "Sync token read failed", { source: this.source, cause })
-				return undefined
-			}
-		}
-		let token = await read()
-		// A cached token is the one the socket already has: drop it and exchange once more.
-		if (token !== undefined && token === current) {
+		const read = Effect.tryPromise(() => this.options.getToken()).pipe(
+			Effect.map((token) => (typeof token === "string" && token !== "unavailable" ? token : undefined)),
+			Effect.tapError((error) =>
+				Effect.logWarning("Sync token read failed").pipe(
+					Effect.annotateLogs({ source: this.source, cause: error.cause }),
+				),
+			),
+			Effect.orElseSucceed(() => undefined),
+		)
+		const refresh = Effect.flatMap(read, (token) => {
+			// A cached token is the one the socket already has: drop it and exchange once more.
+			if (token === undefined || token !== current) return Effect.succeed(token)
 			this.options.invalidateToken?.(token)
-			token = await read()
-		}
-		// The socket was left meanwhile (closed, replaced, released).
-		if (this.phase !== open) return
-		if (token === undefined || token === current) return
-		open.token = token
-		this.log("debug", "Sync token refreshed in band", { source: this.source })
-		this.send({ _tag: "Reauth", token })
+			return read
+		}).pipe(Effect.withSpan("SyncConnection.reauth", { attributes: { "sync.source": this.source } }))
+		open.reauthTimer = forkThen(this.runtime, refresh, (token) => {
+			// The socket was left meanwhile (closed, replaced, released).
+			if (this.phase !== open) return
+			open.reauthTimer = undefined
+			if (token === undefined || token === current) return
+			open.token = token
+			this.log("debug", "Sync token refreshed in band", { source: this.source })
+			this.send({ _tag: "Reauth", token })
+		})
 	}
 
-	private rejectWaiters(error: unknown): void {
-		for (const waiter of this.waiters) {
-			clearTimeout(waiter.timer)
-			waiter.reject(error)
-		}
+	private rejectWaiters(error: SyncConnectionClosedError | SyncSourceTerminalError): void {
+		for (const waiter of this.waiters) Deferred.doneUnsafe(waiter.deferred, Effect.fail(error))
 		this.waiters.clear()
 	}
 
 	private setStatus(status: SyncConnectionStatus): void {
 		this.currentStatus = status
 		for (const listener of this.statusListeners) {
-			try {
-				listener(status)
-			} catch (cause) {
-				this.log("error", "Sync status listener failed", { source: this.source, cause })
-			}
+			callListener(this.runtime, "Sync status listener failed", { source: this.source }, () =>
+				listener(status),
+			)
 		}
 	}
 }

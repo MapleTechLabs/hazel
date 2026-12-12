@@ -4,7 +4,7 @@
  * ms, like every page Model). Pages call the `*Stream` functions from a Subscription entry; the
  * shell opens the org's customers source while a customers route shows (`withCustomersSource`).
  */
-import { type ClientData, liveQueryStream } from "@hazel/client-data"
+import { type ClientData, liveQueryStream, type SyncedRow } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import {
 	CustomerAccountId,
@@ -132,27 +132,20 @@ export const ViewLayoutRow = Schema.Struct({
 })
 export type ViewLayoutRow = typeof ViewLayoutRow.Type
 
-type JsonDate = Customers.Account["firstSeenAt"]
-
-/** A synced instant in epoch ms (the collections parse ISO text to `Date`). */
-export const msOf = (date: JsonDate): number =>
-	DateTime.isDateTime(date) ? DateTime.toEpochMillis(date) : date.getTime()
-const msOrNull = (date: JsonDate | null): number | null => (date === null ? null : msOf(date))
-
-export const toAccountRow = (account: Customers.Account): AccountRow => ({
+export const toAccountRow = (account: SyncedRow<Customers.Account>): AccountRow => ({
 	id: account.id,
 	name: account.name,
 	domain: account.domains[0] ?? null,
 	logoUrl: Customers.logoOf(account),
 	company: account.companyProfile,
-	companyCheckedAtMs: msOrNull(account.companyCheckedAt),
+	companyCheckedAtMs: account.companyCheckedAt?.getTime() ?? null,
 	ownerUserId: account.ownerUserId,
 	lifecycleStage: account.lifecycleStage,
 	planName: account.planName,
 	mrrMinor: account.mrrMinor,
 	currency: account.currency,
 	trialListMrrMinor: account.trialListMrrMinor,
-	trialEndsAtMs: msOrNull(account.trialEndsAt),
+	trialEndsAtMs: account.trialEndsAt?.getTime() ?? null,
 	seatsUsed: account.seatsUsed,
 	seatsLimit: account.seatsLimit,
 	contactCount: account.contactCount,
@@ -162,20 +155,20 @@ export const toAccountRow = (account: Customers.Account): AccountRow => ({
 	openRiskMedium: account.openRiskMedium,
 	openRiskLow: account.openRiskLow,
 	openOpportunities: account.openOpportunities,
-	firstSeenAtMs: msOf(account.firstSeenAt),
-	lastActiveAtMs: msOrNull(account.lastActiveAt),
-	customerSinceMs: msOrNull(account.customerSince),
-	churnedAtMs: msOrNull(account.churnedAt),
+	firstSeenAtMs: account.firstSeenAt.getTime(),
+	lastActiveAtMs: account.lastActiveAt?.getTime() ?? null,
+	customerSinceMs: account.customerSince?.getTime() ?? null,
+	churnedAtMs: account.churnedAt?.getTime() ?? null,
 	tags: account.tags,
 	featureFlags: account.featureFlags,
 	primaryAccountId: account.primaryAccountId,
 	environment: account.environment,
-	attentionMutedAtMs: msOrNull(account.attentionMutedAt),
-	attentionMutedUntilMs: msOrNull(account.attentionMutedUntil),
+	attentionMutedAtMs: account.attentionMutedAt?.getTime() ?? null,
+	attentionMutedUntilMs: account.attentionMutedUntil?.getTime() ?? null,
 	attentionMutedByUserId: account.attentionMutedByUserId,
 })
 
-export const toSignalRow = (signal: Customers.Signal): SignalRow => ({
+export const toSignalRow = (signal: SyncedRow<Customers.Signal>): SignalRow => ({
 	id: signal.id,
 	accountId: signal.accountId,
 	ruleId: signal.ruleId,
@@ -187,18 +180,18 @@ export const toSignalRow = (signal: Customers.Signal): SignalRow => ({
 	reason: signal.reason,
 	evidence: signal.evidence,
 	priorityScore: signal.priorityScore,
-	openedAtMs: msOf(signal.openedAt),
+	openedAtMs: signal.openedAt.getTime(),
 	assigneeUserId: signal.assigneeUserId,
-	snoozedUntilMs: msOrNull(signal.snoozedUntil),
+	snoozedUntilMs: signal.snoozedUntil?.getTime() ?? null,
 	snoozedByUserId: signal.snoozedByUserId,
-	snoozedAtMs: msOrNull(signal.snoozedAt),
+	snoozedAtMs: signal.snoozedAt?.getTime() ?? null,
 	snoozeNote: signal.snoozeNote,
-	resolvedAtMs: msOrNull(signal.resolvedAt),
+	resolvedAtMs: signal.resolvedAt?.getTime() ?? null,
 	resolvedByUserId: signal.resolvedByUserId,
 	outcome: signal.outcome,
 	resolutionNote: signal.resolutionNote,
 	dismissReason: signal.dismissReason,
-	closedAtMs: msOrNull(signal.closedAt),
+	closedAtMs: signal.closedAt?.getTime() ?? null,
 })
 
 const toSavedViewRow = (view: Customers.SavedView): SavedViewRow => ({
@@ -301,7 +294,7 @@ export const makeCustomerQueries = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.Account, Message>(
+			liveQueryStream<SyncedRow<Customers.Account>, Message>(
 				(q) =>
 					q
 						.from({ account: customerAccountCollection })
@@ -323,7 +316,7 @@ export const makeCustomerQueries = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.Signal, Message>(
+			liveQueryStream<SyncedRow<Customers.Signal>, Message>(
 				(q) =>
 					q
 						.from({ signal: customerSignalCollection })
@@ -370,7 +363,7 @@ export const makeCustomerQueries = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.SavedView, Message>(
+			liveQueryStream<SyncedRow<Customers.SavedView>, Message>(
 				(q) =>
 					q
 						.from({ view: customerSavedViewCollection })
@@ -394,7 +387,7 @@ export const makeCustomerQueries = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.ViewLayout, Message>(
+			liveQueryStream<SyncedRow<Customers.ViewLayout>, Message>(
 				(q) =>
 					q
 						.from({ layout: customerViewLayoutCollection })
@@ -419,7 +412,7 @@ export const makeCustomerQueries = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.Connection, Message>(
+			liveQueryStream<SyncedRow<Customers.Connection>, Message>(
 				(q) =>
 					q
 						.from({ connection: customerConnectionCollection })
@@ -436,7 +429,7 @@ export const makeCustomerQueries = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.Settings, Message>(
+			liveQueryStream<SyncedRow<Customers.Settings>, Message>(
 				(q) =>
 					q
 						.from({ settings: customerSettingsCollection })
@@ -448,7 +441,7 @@ export const makeCustomerQueries = (data: CustomersData) => {
 						row === undefined
 							? null
 							: {
-									lastComputedAtMs: msOrNull(row.lastComputedAt),
+									lastComputedAtMs: row.lastComputedAt?.getTime() ?? null,
 									reportingCurrency: row.reportingCurrency,
 								},
 					)
@@ -494,7 +487,7 @@ export const makeCustomerQueries = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.Impersonator, Message>(
+			liveQueryStream<SyncedRow<Customers.Impersonator>, Message>(
 				(q) =>
 					q
 						.from({ impersonator: customerImpersonatorCollection })
@@ -506,7 +499,7 @@ export const makeCustomerQueries = (data: CustomersData) => {
 							id: row.id,
 							userId: row.userId,
 							grantedBy: row.grantedBy,
-							grantedAtMs: msOf(row.createdAt),
+							grantedAtMs: row.createdAt.getTime(),
 						})),
 					),
 			),
@@ -519,7 +512,7 @@ export const makeCustomerQueries = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.FeatureFlag, Message>(
+			liveQueryStream<SyncedRow<Customers.FeatureFlag>, Message>(
 				(q) =>
 					q
 						.from({ flag: customerFeatureFlagCollection })

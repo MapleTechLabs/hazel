@@ -7,7 +7,7 @@
 import { ChannelMember, NotificationOverride, User } from "@hazel/domain/models"
 import { ChannelId, ChannelMemberId, ChannelSectionId, type OrganizationId, type UserId } from "@hazel/schema"
 import { and, eq, isNull } from "@tanstack/db"
-import { DateTime, Schema } from "effect"
+import { Schema } from "effect"
 import { liveQuery } from "../../../app/live"
 import {
 	isMutedNow,
@@ -127,13 +127,6 @@ export const Override = Schema.Union([
 ])
 export type Override = typeof Override.Type
 
-const msOf = (value: Date | DateTime.Utc | null | undefined) =>
-	value === null || value === undefined
-		? null
-		: value instanceof Date
-			? value.getTime()
-			: DateTime.toEpochMillis(value)
-
 /** A level of its own, or a mute still running: a timed mute that has ended is no override. */
 export const isInEffect = (override: Override, nowMs: number): boolean =>
 	override.level !== null || muteStatusOf(override, nowMs) !== null
@@ -174,7 +167,7 @@ export const organizationSettingsOf = <M>(
 		{
 			readonly level: NotificationLevel | null
 			readonly isMuted: boolean
-			readonly mutedUntil: Date | DateTime.Utc | null
+			readonly mutedUntil: Date | null
 			readonly suppressEveryone: boolean
 		},
 		M
@@ -193,7 +186,7 @@ export const organizationSettingsOf = <M>(
 					: {
 							level: row.level,
 							isMuted: row.isMuted,
-							mutedUntilMs: msOf(row.mutedUntil),
+							mutedUntilMs: row.mutedUntil?.getTime() ?? null,
 							suppressEveryone: row.suppressEveryone,
 						},
 			)
@@ -257,7 +250,7 @@ export const channelOverridesOf = <M>(
 						type: row.type,
 						level: row.level,
 						isMuted: row.isMuted,
-						mutedUntilMs: msOf(row.mutedUntil),
+						mutedUntilMs: row.mutedUntil?.getTime() ?? null,
 					}))
 					.sort((a, b) => a.name.localeCompare(b.name)),
 			),
@@ -274,7 +267,7 @@ export const sectionOverridesOf = <M>(
 			readonly name: string
 			readonly level: NotificationLevel | null
 			readonly isMuted: boolean
-			readonly mutedUntil: Date | DateTime.Utc | null
+			readonly mutedUntil: Date | null
 		},
 		M
 	>(
@@ -308,7 +301,7 @@ export const sectionOverridesOf = <M>(
 						name: row.name,
 						level: row.level,
 						isMuted: row.isMuted,
-						mutedUntilMs: msOf(row.mutedUntil),
+						mutedUntilMs: row.mutedUntil?.getTime() ?? null,
 					}))
 					.sort((a, b) => a.name.localeCompare(b.name)),
 			),

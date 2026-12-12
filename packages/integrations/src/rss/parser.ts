@@ -1,3 +1,4 @@
+import { Option } from "effect"
 import type RssParser from "rss-parser"
 
 export interface RssFeedItem {
@@ -75,20 +76,16 @@ export const FEED_REQUEST_HEADERS = {
 	Accept: "application/rss+xml, application/xml, text/xml, application/atom+xml",
 } as const
 
+const parseUrl = Option.liftThrowable((value: string) => new URL(value))
+
 const normalizeFeed = (
 	feed: Awaited<ReturnType<RssParser["parseURL"]>>,
 	decode: (html: string) => string,
 ): ParsedRssFeed => {
-	// Try to extract a favicon from the feed link
-	let iconUrl: string | null = null
-	if (feed.link) {
-		try {
-			const url = new URL(feed.link)
-			iconUrl = `${url.origin}/favicon.ico`
-		} catch {
-			// Ignore invalid URLs
-		}
-	}
+	// A favicon from the feed link, when it parses
+	const iconUrl = feed.link
+		? Option.getOrNull(Option.map(parseUrl(feed.link), (url) => `${url.origin}/favicon.ico`))
+		: null
 
 	const metadata: RssFeedMetadata = {
 		title: feed.title ?? null,

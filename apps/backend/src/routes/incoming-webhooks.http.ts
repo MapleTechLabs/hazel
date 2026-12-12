@@ -4,7 +4,6 @@
  * channel's `ChannelObject` (`worker/objects/org/incoming-webhooks.ts`), with the side effects
  * of `message.create` (bots, notifications, chat-sync).
  */
-import { createHash, timingSafeEqual } from "node:crypto"
 import { HttpApiBuilder } from "effect/http-api"
 import { InternalServerError } from "@hazel/domain"
 import {
@@ -18,7 +17,9 @@ import { buildMapleEmbed } from "@hazel/integrations/maple"
 import { buildOpenStatusEmbed } from "@hazel/integrations/openstatus"
 import { buildRailwayEmbed } from "@hazel/integrations/railway"
 import { type ChannelWebhookId, MessageId } from "@hazel/schema"
-import { Effect, Option, Schema } from "effect"
+import { Crypto, timingSafeEqual } from "@hazel/backend-core"
+import { Effect, Option, Result, Schema } from "effect"
+import { Hex } from "effect/encoding"
 import { HazelApi } from "../api"
 import { Directory } from "../services/directory"
 import { callObject } from "../worker/objects/calls"
@@ -27,12 +28,16 @@ import { ExecuteWebhookCall } from "../worker/objects/org/incoming-webhooks"
 
 const decodeEmbeds = Schema.decodeUnknownEffect(MessageEmbed.MessageEmbeds)
 
-const tokenMatches = (token: string, expectedHash: string) => {
-	const actual = Buffer.from(createHash("sha256").update(token).digest("hex"), "hex")
-	const expected = Buffer.from(expectedHash, "hex")
-	// Timing-safe, so the comparison leaks nothing about the hash.
-	return actual.length === expected.length && timingSafeEqual(actual, expected)
-}
+/** Timing-safe, so the comparison leaks nothing about the hash. */
+const tokenMatches = (token: string, expectedHash: string) =>
+	Effect.map(
+		Crypto.use((crypto) => crypto.sha256(token)),
+		(actual) =>
+			Result.match(Hex.decode(expectedHash), {
+				onFailure: () => false,
+				onSuccess: (expected) => timingSafeEqual(actual, expected),
+			}),
+	)
 
 export interface WebhookDelivery {
 	readonly webhookId: ChannelWebhookId
@@ -51,7 +56,7 @@ export const deliverWebhook = Effect.fn("IncomingWebhook.deliver")(function* (de
 		yield* Effect.logWarning("Webhook not found", { webhookId: delivery.webhookId })
 		return yield* new WebhookNotFoundError({ message: "Webhook not found" })
 	}
-	if (!tokenMatches(delivery.token, index.value.tokenHash)) {
+	if (!(yield* tokenMatches(delivery.token, index.value.tokenHash))) {
 		yield* Effect.logWarning("Invalid webhook token", { webhookId: delivery.webhookId })
 		return yield* new InvalidWebhookTokenError({ message: "Invalid webhook token" })
 	}

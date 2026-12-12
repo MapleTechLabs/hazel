@@ -7,7 +7,7 @@ import {
 	type KeyValueListField,
 	type SettingsField,
 } from "@hazel/customer-integrations"
-import type { ClientData } from "@hazel/client-data"
+import type { ClientData, SyncedRow } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import {
 	CustomerImpersonationId,
@@ -19,7 +19,7 @@ import { and, eq } from "@tanstack/db"
 import { Schema, type Stream } from "effect"
 import { withData } from "../../../app/live"
 import { providerOf } from "../../data/providers"
-import { msOf, withCustomersSourceIn } from "../../data/queries"
+import { withCustomersSourceIn } from "../../data/queries"
 import { readField } from "./config"
 
 // ROWS
@@ -55,7 +55,7 @@ export const unitMetricsStream = <Message>(
 	withData((data) =>
 		withCustomersSourceIn(data)(
 			organizationId,
-			data.liveQueryStream<Customers.MetricDefinition, Message>(
+			data.liveQueryStream<SyncedRow<Customers.MetricDefinition>, Message>(
 				(q) =>
 					q
 						.from({ metric: data.collections.customerMetricDefinitionCollection })
@@ -96,7 +96,10 @@ export const impersonationsStream = <Message>(
 		withCustomersSourceIn(data)(
 			organizationId,
 			data.liveQueryStream<
-				{ readonly impersonation: Customers.Impersonation; readonly account?: Customers.Account },
+				{
+					readonly impersonation: SyncedRow<Customers.Impersonation>
+					readonly account?: SyncedRow<Customers.Account>
+				},
 				Message
 			>(
 				(q) =>
@@ -117,7 +120,7 @@ export const impersonationsStream = <Message>(
 							contactLabel: impersonation.contactLabel,
 							accountName:
 								account === undefined || account.deletedAt !== null ? null : account.name,
-							createdAtMs: msOf(impersonation.createdAt),
+							createdAtMs: impersonation.createdAt.getTime(),
 						})),
 					),
 			),

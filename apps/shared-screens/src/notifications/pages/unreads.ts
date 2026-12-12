@@ -48,7 +48,7 @@ export const toUnreadChannels = (
 						name: row.name,
 						type: row.type,
 						mentionCount: row.notificationCount,
-						lastMessageAtMs: new Date(row.lastMessageAt).getTime(),
+						lastMessageAtMs: row.lastMessageAt.getTime(),
 						mutedUntilMs: unread.mutedUntilMs,
 					},
 				]

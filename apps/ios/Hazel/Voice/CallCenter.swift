@@ -9,9 +9,10 @@ import os
 /// The script still owns the call's life (`script/voice.ts`: `voice.join`, the heartbeats, leaving);
 /// this mirrors it. A call the app starts (`VoiceBridge.connect`) is a `CXStartCallAction`; leaving
 /// is a `CXEndCallAction`; a call that drops is reported ended. What the user does in the system's
-/// call screen goes back through the script as if pressed in the app: hanging up ends the session
-/// with reason `ended`, and the mute button asks the script (`VoiceSession.ask`), which decides as
-/// for its own button (unmuting while deafened undeafens too).
+/// call screen goes back through the script as if pressed in the app: hanging up asks the call to
+/// leave (`onHungUp`, `__hazel.leaveCall`) and ends the session with reason `ended`, and the mute
+/// button asks the script (`VoiceSession.ask`), which decides as for its own button (unmuting while
+/// deafened undeafens too).
 ///
 /// A DM call rings the phone by a VoIP push (`VoipPushes`, the API's `push.sendCall`): it is reported
 /// at once (`ring`), as iOS requires of every VoIP push, and answering it joins the call through the
@@ -53,12 +54,19 @@ final class CallCenter: NSObject {
 
     /// Answering a ring: the script joins `channelId`'s call, titled `name` (`AppModel`).
     var onAnswer: (@MainActor (_ channelId: String, _ name: String) -> Void)?
-    /// An answered ring hung up before the script joined it: the script drops that join, waiting
-    /// or under way (`__hazel.cancelJoin`).
-    var onAnswerCancelled: (@MainActor (_ channelId: String) -> Void)?
+    /// The app's call hung up in the system's call screen (or reset by CallKit): the script's call
+    /// leaves it, joined or still joining (`__hazel.leaveCall`).
+    var onHungUp: (@MainActor (_ channelId: String) -> Void)?
 
-    /// CallKit is not allowed for apps in China mainland: there the call stays in the app.
-    static var isAvailable: Bool { Locale.current.region?.identifier != "CN" }
+    /// CallKit is not allowed for apps in China mainland: there the call stays in the app. Nor on the
+    /// simulator, whose CallKit takes a call and resets moments later, which would hang it up.
+    nonisolated static var isAvailable: Bool {
+        #if targetEnvironment(simulator)
+        return false
+        #else
+        return Locale.current.region?.identifier != "CN"
+        #endif
+    }
 
     private let provider: CXProvider
     private let controller = CXCallController()
@@ -286,7 +294,9 @@ extension CallCenter: @preconcurrency CXProviderDelegate {
     func providerDidReset(_ provider: CXProvider) {
         ringing = nil
         deadline?.cancel()
-        guard call != nil else { return }
+        guard let ended = call else { return }
+        Self.log.error("[callkit] provider reset: the call is hung up")
+        onHungUp?(ended.channelId)
         call = nil
         pendingEchoes = []
         CallAudio.owner = .app
@@ -330,8 +340,8 @@ extension CallCenter: @preconcurrency CXProviderDelegate {
         // The app's own leave has already ended the session; anything else is the system's
         // call screen hanging up.
         if let ended = call, ended.id == action.callUUID {
-            // Answered, but the script has not joined yet: it drops that join.
-            if ended.awaitsSession { onAnswerCancelled?(ended.channelId) }
+            // The script's call leaves, joined or still joining an answered ring.
+            onHungUp?(ended.channelId)
             call = nil
             pendingEchoes = []
             CallAudio.owner = .app

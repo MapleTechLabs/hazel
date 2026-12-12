@@ -52,6 +52,7 @@ export const MessageLiveObjectLive = MessageLiveObject.make(
 				if (request.headers.upgrade?.toLowerCase() !== "websocket") {
 					return HttpServerResponse.text("Expected a WebSocket upgrade", { status: 426 })
 				}
+				// Invariant: the request is the Worker's own; turning it back into a web Request cannot fail.
 				const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie)
 				return toHttpServerResponse(yield* runtime.connect(web))
 			})

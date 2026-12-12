@@ -81,9 +81,7 @@ export const signOut: Effect.Effect<void, SignOutError, HazelAuthClient> = Effec
 		const client = yield* HazelAuthClient
 		yield* client.auth.signOut()
 	}
-	yield* Effect.sync(() => {
-		closeSync()
-		clearAccessToken()
-	})
+	yield* Effect.sync(closeSync)
+	yield* clearAccessToken
 	yield* clearRememberedSession
 }).pipe(Effect.mapError((cause) => new SignOutError({ reason: reasonOfUnknown(cause) })))

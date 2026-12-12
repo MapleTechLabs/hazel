@@ -19,7 +19,8 @@
 		"./html-render": "./src/html-render.ts",
 		"./bot-install": "./src/bot-install.ts",
 		"./thread-id": "./src/thread-id.ts",
-		"./uuid": "./src/uuid.ts"
+		"./uuid": "./src/uuid.ts",
+		"./push": "./src/push.ts"
 	},
 	"dependencies": {
 		"@hazel/integrations": "workspace:*",

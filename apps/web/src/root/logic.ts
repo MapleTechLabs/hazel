@@ -25,8 +25,8 @@ import * as PresenceMessage from "../platform/presence/message"
 import * as PresenceModel from "../platform/presence/model"
 import * as PresenceUpdate from "../platform/presence/update"
 import * as Updates from "../platform/updates"
-import { authRedirect, routeRedirect } from "../redirect"
-import { AppRoute, chatChannelIdOf, hrefOf, isPublicRoute, organizationRoute, orgSlugOf } from "../route"
+import { authRedirect, isPublicRoute, routeRedirect } from "@hazel/shared-screens/app/gate"
+import { AppRoute, chatChannelIdOf, hrefOf, organizationRoute, orgSlugOf } from "../route"
 import { CurrentUser, type Member, type Organization } from "../session"
 import { SoundSettings } from "../notification-sound"
 import * as ChannelData from "../shell/channels-sidebar"
@@ -499,7 +499,7 @@ export const appRequest = (request: AppRequest): Step =>
 		RefreshCurrentUser: ({ toast }) => combine([showToastIf(toast), refreshCurrentUser]),
 		CheckForUpdate: () => stepUpdates(Updates.check),
 		InstallUpdate: () => stepUpdates(Updates.install),
-		// The voice call (`voice/VoiceCall.ts`) reads these requests off the bus itself.
+		// The voice call reads these requests off the bus itself (`voice/host.ts`).
 		JoinVoice: () => unchanged,
 		ShowVoiceCall: () => unchanged,
 	})

@@ -65,7 +65,7 @@ import {
 
 // STORAGE
 
-/** Where the recents live (the web: `recentChannels` in localStorage, `recentSearches` in platform storage). */
+/** Where the recents live (the web: `recentChannels` in the page's local storage, `recentSearches` in platform storage). */
 export class PaletteStorage extends Context.Service<
 	PaletteStorage,
 	{

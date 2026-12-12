@@ -44,33 +44,19 @@ import {
 } from "@hazel/effect-db-collection"
 import * as Customers from "@hazel/domain/customers"
 import type { PersistOptions } from "./platform/services"
+import { reviveDates, syncedRow, type SyncedRow } from "./rows"
 import { type Sync, unionSources } from "./sync"
 
 /**
  * Collections over the Durable Object sources (`./sync.ts`): the user's own object, the orgs it
  * belongs to (plus Connect host orgs), and on demand the channels a query names by `channelId`.
- * Rows are keyed by `id`, the server's `pk`.
+ * Rows are keyed by `id`, the server's `pk`; their timestamps are `Date`s (`./rows.ts`).
  */
-const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
-
 /**
- * Rows carry timestamps as ISO text; the models' `JsonDate` would decode that to a `DateTime`, while
- * the app reads `Date`s, so ISO timestamp strings are parsed into `Date`s first.
- */
-export const parseTimestamps = (row: unknown): unknown => {
-	if (typeof row !== "object" || row === null) return row
-	const parsed: Record<string, unknown> = {}
-	for (const [key, value] of Object.entries(row)) {
-		parsed[key] = typeof value === "string" && ISO_TIMESTAMP.test(value) ? new Date(value) : value
-	}
-	return parsed
-}
-
-/**
- * Bump it when what the cache stores changes outside the models (e.g. `parseTimestamps`): every
+ * Bump it when what the cache stores changes outside the models (e.g. `./rows.ts`): every
  * collection's stored rows are dropped. A model's own changes need no bump (`cacheVersionOf`).
  */
-const CACHE_EPOCH = 5
+const CACHE_EPOCH = 6
 
 /**
  * The local cache's version of a collection's stored rows (`./local-cache.ts`): a hash of its model,
@@ -93,7 +79,13 @@ export const UserOrganization = Schema.Struct({
 	organizationId: OrganizationId,
 	joinedAt: JsonDate,
 })
-export type UserOrganization = typeof UserOrganization.Type
+export type UserOrganization = SyncedRow<typeof UserOrganization.Type>
+
+/** A model's `Struct`, whose synced rows a collection holds. */
+type Model = Schema.Top & { readonly fields: Schema.Struct.Fields }
+type IdModel = Model & { readonly Type: { readonly id: string } }
+/** An `IdModel`'s synced row. */
+type IdRow<M extends IdModel> = SyncedRow<M["Type"]> & { readonly id: string }
 
 export interface CollectionDeps {
 	readonly sync: Sync
@@ -107,44 +99,44 @@ export const makeCollections = (deps: CollectionDeps) => {
 	/** Keeps an eager collection's rows on disk while the local cache is on. */
 	const persist = (schema: Schema.Top) => deps.persist?.(cacheVersionOf(schema))
 
-	const syncedCollection = <A extends { readonly id: string }>(
+	/** A collection of `model`'s synced rows over `sources`; kept on disk unless channel-partitioned. */
+	const collectionOf = <M extends Model, R extends SyncedRow<M["Type"]>>(
 		table: string,
-		schema: Schema.Schema<A>,
+		model: M,
+		getKey: (row: R) => string,
 		sources: CollectionSources,
-	): EffectCollection<A> =>
-		createEffectCollection<A, string | number>(
-			{
-				id: table,
-				table,
-				schema,
-				parseRow: parseTimestamps,
-				getKey: (item) => item.id,
-				hub: syncHub,
-				sources,
-			},
+	): EffectCollection<R> => {
+		// SAFETY: `syncedRow`'s rows, typed as `R`, which only adds what `M`'s rows hold (an `id`).
+		const schema = syncedRow(model) as Schema.Schema<R>
+		return createEffectCollection<R, string | number>(
+			{ id: table, table, schema, reviveStored: reviveDates(model), getKey, hub: syncHub, sources },
 			// Channel-partitioned collections keep nothing: a channel's source sends its snapshot.
 			"partition" in sources ? undefined : persist(schema),
 		)
+	}
 
-	const orgCollection = <A extends { readonly id: string }>(table: string, schema: Schema.Schema<A>) =>
-		syncedCollection(table, schema, orgSources)
+	const syncedCollection = <M extends IdModel>(table: string, model: M, sources: CollectionSources) =>
+		collectionOf<M, IdRow<M>>(table, model, (row) => row.id, sources)
 
-	const channelCollectionOf = <A extends { readonly id: string }>(
+	const orgCollection = <M extends IdModel>(table: string, model: M) =>
+		syncedCollection(table, model, orgSources)
+
+	const channelCollectionOf = <M extends IdModel>(table: string, model: M) =>
+		syncedCollection(table, model, channelPartition())
+
+	/** A collection keyed other than by `id`. */
+	const keyedCollection = <M extends Model>(
 		table: string,
-		schema: Schema.Schema<A>,
-	) => syncedCollection(table, schema, channelPartition())
+		model: M,
+		getKey: (row: SyncedRow<M["Type"]>) => string,
+		sources: CollectionSources,
+	) => collectionOf<M, SyncedRow<M["Type"]>>(table, model, getKey, sources)
 
-	const userOrganizationCollection = createEffectCollection(
-		{
-			id: "user_organizations",
-			table: "user_organizations",
-			schema: UserOrganization,
-			parseRow: parseTimestamps,
-			getKey: (row) => row.organizationId,
-			hub: syncHub,
-			sources: userSources,
-		},
-		persist(UserOrganization),
+	const userOrganizationCollection = keyedCollection(
+		"user_organizations",
+		UserOrganization,
+		(row) => row.organizationId,
+		userSources,
 	)
 
 	const organizationCollection = orgCollection("organizations", Organization.Schema)
@@ -169,17 +161,11 @@ export const makeCollections = (deps: CollectionDeps) => {
 	/** The organization's user groups (Discord's mentionable roles), for `@handle` mentions. */
 	const userGroupCollection = orgCollection("user_groups", UserGroup.Schema)
 	/** Who is in each user group. Keyed by `groupId:userId`. */
-	const userGroupMemberCollection = createEffectCollection(
-		{
-			id: "user_group_members",
-			table: "user_group_members",
-			schema: UserGroup.MemberSchema,
-			parseRow: parseTimestamps,
-			getKey: (row) => `${row.groupId}:${row.userId}`,
-			hub: syncHub,
-			sources: orgSources,
-		},
-		persist(UserGroup.MemberSchema),
+	const userGroupMemberCollection = keyedCollection(
+		"user_group_members",
+		UserGroup.MemberSchema,
+		(row) => `${row.groupId}:${row.userId}`,
+		orgSources,
 	)
 	const attachmentCollection = channelCollectionOf("attachments", Attachment.Schema)
 	const typingIndicatorCollection = channelCollectionOf("typing_indicators", TypingIndicator.Schema)
@@ -202,82 +188,52 @@ export const makeCollections = (deps: CollectionDeps) => {
 	 * Each channel's newest message (`channel_activity`): with the user's read position, whether the
 	 * channel is unread (`core/lib/unread.ts`). Keyed by `channelId`; members who see the channel only.
 	 */
-	const channelActivityCollection = createEffectCollection(
-		{
-			id: "channel_activity",
-			table: "channel_activity",
-			schema: ChannelActivity.Schema,
-			parseRow: parseTimestamps,
-			getKey: (row) => row.channelId,
-			hub: syncHub,
-			sources: orgSources,
-		},
-		persist(ChannelActivity.Schema),
+	const channelActivityCollection = keyedCollection(
+		"channel_activity",
+		ChannelActivity.Schema,
+		(row) => row.channelId,
+		orgSources,
 	)
 	/**
 	 * The user's own read position in each channel (`channel_read_state`; nobody else's is sent).
 	 * Keyed by `channelId:userId`.
 	 */
-	const channelReadStateCollection = createEffectCollection(
-		{
-			id: "channel_read_state",
-			table: "channel_read_state",
-			schema: ChannelActivity.ReadState,
-			parseRow: parseTimestamps,
-			getKey: (row) => `${row.channelId}:${row.userId}`,
-			hub: syncHub,
-			sources: orgSources,
-		},
-		persist(ChannelActivity.ReadState),
+	const channelReadStateCollection = keyedCollection(
+		"channel_read_state",
+		ChannelActivity.ReadState,
+		(row) => `${row.channelId}:${row.userId}`,
+		orgSources,
 	)
 	/**
 	 * The user's own organization and section notification settings (`notification_overrides`).
 	 * Keyed by `userId:scope:scopeId`.
 	 */
-	const notificationOverrideCollection = createEffectCollection(
-		{
-			id: "notification_overrides",
-			table: "notification_overrides",
-			schema: NotificationOverride.Schema,
-			parseRow: parseTimestamps,
-			getKey: (row) => `${row.userId}:${row.scope}:${row.scopeId}`,
-			hub: syncHub,
-			sources: orgSources,
-		},
-		persist(NotificationOverride.Schema),
+	const notificationOverrideCollection = keyedCollection(
+		"notification_overrides",
+		NotificationOverride.Schema,
+		(row) => `${row.userId}:${row.scope}:${row.scopeId}`,
+		orgSources,
 	)
 	/**
 	 * Each linked channel's customer (`channel_customers`, the `CustomersObject`'s projection into the
 	 * org): what chat shows on a channel. Keyed by `channelId`; members who see the channel only.
 	 */
-	const channelCustomerCollection = createEffectCollection(
-		{
-			id: "channel_customers",
-			table: "channel_customers",
-			schema: ChannelCustomer.Schema,
-			parseRow: parseTimestamps,
-			getKey: (row) => row.channelId,
-			hub: syncHub,
-			sources: orgSources,
-		},
-		persist(ChannelCustomer.Schema),
+	const channelCustomerCollection = keyedCollection(
+		"channel_customers",
+		ChannelCustomer.Schema,
+		(row) => row.channelId,
+		orgSources,
 	)
 	/**
 	 * Who writes in the org's channels linked to customers (`customer_chat_authors`,
 	 * `docs/customers/author-side.md`): each author's side (customer, team, bot, unknown), why, and a
 	 * member's override. Keyed by `organizationId:userId`; the org's members only.
 	 */
-	const customerChatAuthorCollection = createEffectCollection(
-		{
-			id: "customer_chat_authors",
-			table: "customer_chat_authors",
-			schema: CustomerChatAuthor.Schema,
-			parseRow: parseTimestamps,
-			getKey: (row) => `${row.organizationId}:${row.userId}`,
-			hub: syncHub,
-			sources: orgSources,
-		},
-		persist(CustomerChatAuthor.Schema),
+	const customerChatAuthorCollection = keyedCollection(
+		"customer_chat_authors",
+		CustomerChatAuthor.Schema,
+		(row) => `${row.organizationId}:${row.userId}`,
+		orgSources,
 	)
 	/**
 	 * Who is in each channel's voice call (`voice_participants`, each `ChannelObject`'s projection
@@ -296,10 +252,8 @@ export const makeCollections = (deps: CollectionDeps) => {
 
 	// Customers (`docs/customers/tech-design.md` §6): the org's `CustomersObject`, opened when the
 	// Customers area is first entered (`openCustomersSource`). Filter by `organizationId`.
-	const customersCollection = <A extends { readonly id: string }>(
-		table: string,
-		schema: Schema.Schema<A>,
-	) => syncedCollection(table, schema, customersSources)
+	const customersCollection = <M extends IdModel>(table: string, model: M) =>
+		syncedCollection(table, model, customersSources)
 
 	const customerAccountCollection = customersCollection("customer_accounts", Customers.Account.Schema)
 	const customerSignalCollection = customersCollection("customer_signals", Customers.Signal.Schema)
@@ -337,17 +291,11 @@ export const makeCollections = (deps: CollectionDeps) => {
 		Customers.ChannelLink.Schema,
 	)
 	/** Per account, who wrote in its linked channels and their side. Keyed by `accountId:userId`. */
-	const customerChatParticipantCollection = createEffectCollection(
-		{
-			id: "customer_chat_participants",
-			table: "customer_chat_participants",
-			schema: Customers.ChatParticipant,
-			parseRow: parseTimestamps,
-			getKey: (row) => `${row.accountId}:${row.userId}`,
-			hub: syncHub,
-			sources: customersSources,
-		},
-		persist(Customers.ChatParticipant),
+	const customerChatParticipantCollection = keyedCollection(
+		"customer_chat_participants",
+		Customers.ChatParticipant,
+		(row) => `${row.accountId}:${row.userId}`,
+		customersSources,
 	)
 	const customerFeatureFlagCollection = customersCollection(
 		"customer_feature_flags",

@@ -9,7 +9,7 @@ import {
 import { onboardingHref } from "@hazel/shared-screens/onboarding/domain/OnboardingFlow"
 import { Option, Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { authRedirect, rootRedirect, routeRedirect } from "./redirect"
+import { authRedirect, rootRedirect, routeRedirect } from "@hazel/shared-screens/app/gate"
 import {
 	AppRoute,
 	chatMessageHref,

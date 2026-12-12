@@ -221,6 +221,7 @@ export const customersSenderRefusal = (kind: string, payload: unknown, sender: E
 			return Option.none<string>()
 		}
 		const { organizationId } = payload as { readonly organizationId: OrganizationId }
+		// Invariant: this reads the object's own storage; the outbox guard has no error channel, so a storage failure is a defect.
 		const self = yield* readObjectMeta("id").pipe(Effect.orDie)
 		return isOrgSender(sender, organizationId) && Option.getOrUndefined(self) === organizationId
 			? Option.none<string>()

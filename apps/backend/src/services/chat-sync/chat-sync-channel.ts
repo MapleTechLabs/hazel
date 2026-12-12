@@ -46,23 +46,35 @@ const LINKS_KEY = "chatSyncLinks"
 /** Written by `channel.setViewers` (`worker/objects/effects/channel-effects.ts`). */
 const CONVERSATION_KEY = "conversationId"
 
-const decodeLinks = Schema.decodeUnknownOption(SetChatSyncLinksPayload)
+const ChatSyncLinksJson = Schema.fromJsonString(SetChatSyncLinksPayload)
 const noLinks: SetChatSyncLinksPayload = { links: [], accounts: [] }
+
+/** A stored value that no longer decodes relays nothing, and says so. */
+const decodeLinks = (value: string) =>
+	Schema.decodeEffect(ChatSyncLinksJson)(value).pipe(
+		Effect.catchTag("SchemaError", (error) =>
+			Effect.logWarning("Unreadable chat-sync links in _object_meta; relaying nothing", {
+				key: LINKS_KEY,
+				error,
+			}).pipe(Effect.as(noLinks)),
+		),
+	)
 
 /** The channel's active links and the org's linked accounts, as last projected. */
 export const readChatSyncLinks: Effect.Effect<SetChatSyncLinksPayload, never, Database.Database> =
 	readObjectMeta(LINKS_KEY).pipe(
-		Effect.map((raw) =>
-			Option.getOrElse(
-				Option.flatMap(raw, (value) => decodeLinks(JSON.parse(value))),
-				() => noLinks,
-			),
+		Effect.flatMap(
+			Option.match({
+				onNone: () => Effect.succeed(noLinks),
+				onSome: decodeLinks,
+			}),
 		),
+		// Invariant: this reads the channel's own storage, a value only its outbox writes; callers have no error channel, so a storage failure is a defect.
 		Effect.orDie,
 	)
 
 export const writeChatSyncLinks = (payload: SetChatSyncLinksPayload) =>
-	writeObjectMeta(LINKS_KEY, JSON.stringify(Schema.encodeSync(SetChatSyncLinksPayload)(payload)))
+	writeObjectMeta(LINKS_KEY, Schema.encodeSync(ChatSyncLinksJson)(payload))
 
 /** How far back a newly linked thread looks for Hazel messages written before its link arrived. */
 const THREAD_CATCH_UP_MS = 15 * 60 * 1000

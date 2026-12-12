@@ -131,7 +131,7 @@ export const integrationConnection = Effect.fn("OrgObject.integrationConnection"
 	payload: typeof Level.Type,
 ) {
 	const organizationId = yield* requireOrganizationId
-	return Option.getOrNull(yield* findConnection(organizationId, payload).pipe(Effect.orDie))
+	return Option.getOrNull(yield* findConnection(organizationId, payload))
 })
 
 export const integrationAccessToken = Effect.fn("OrgObject.integrationAccessToken")(function* (payload: {
@@ -142,7 +142,7 @@ export const integrationAccessToken = Effect.fn("OrgObject.integrationAccessToke
 	const connection = yield* findConnection(organizationId, {
 		provider: payload.provider,
 		userId: null,
-	}).pipe(Effect.orDie)
+	})
 	if (Option.isNone(connection) || connection.value.status !== "active") return null
 	const unavailable = (message: string) =>
 		Effect.fail(new IntegrationTokenUnavailableError({ provider: payload.provider, message }))
@@ -162,133 +162,130 @@ export const integrationAccessToken = Effect.fn("OrgObject.integrationAccessToke
 export const activeIntegrations = Effect.fn("OrgObject.activeIntegrations")(function* () {
 	const organizationId = yield* requireOrganizationId
 	const repo = yield* IntegrationConnectionRepo
-	const rows = yield* repo.findActiveOrgConnections(organizationId).pipe(Effect.orDie)
+	const rows = yield* repo.findActiveOrgConnections(organizationId)
 	return [...new Set(rows.map((row) => row.provider))]
 })
 
-export const connectIntegration = Effect.fn("OrgObject.connectIntegration")(
-	function* (payload: typeof ConnectIntegrationCall.payload.Type) {
-		const organizationId = yield* requireOrganizationId
-		const db = yield* Database.Database
-		const repo = yield* IntegrationConnectionRepo
-		const tokens = yield* IntegrationTokenService
-		const insert = {
-			provider: payload.provider,
-			organizationId,
-			userId: payload.userId,
-			level: payload.userId === null ? "organization" : "user",
-			status: "active",
-			externalAccountId: payload.externalAccountId,
-			externalAccountName: payload.externalAccountName,
-			connectedBy: payload.connectedBy,
-			settings: payload.settings,
-			metadata: payload.metadata,
-			errorMessage: null,
-			lastUsedAt: null,
-			deletedAt: null,
-		} as const
-		const failed =
-			(stage: IntegrationConnectFailedError["stage"]) => (error: { readonly message?: string }) =>
-				Effect.fail(new IntegrationConnectFailedError({ stage, message: error.message ?? stage }))
+export const connectIntegration = Effect.fn("OrgObject.connectIntegration")(function* (
+	payload: typeof ConnectIntegrationCall.payload.Type,
+) {
+	const organizationId = yield* requireOrganizationId
+	const db = yield* Database.Database
+	const repo = yield* IntegrationConnectionRepo
+	const tokens = yield* IntegrationTokenService
+	const insert = {
+		provider: payload.provider,
+		organizationId,
+		userId: payload.userId,
+		level: payload.userId === null ? "organization" : "user",
+		status: "active",
+		externalAccountId: payload.externalAccountId,
+		externalAccountName: payload.externalAccountName,
+		connectedBy: payload.connectedBy,
+		settings: payload.settings,
+		metadata: payload.metadata,
+		errorMessage: null,
+		lastUsedAt: null,
+		deletedAt: null,
+	} as const
+	const failed =
+		(stage: IntegrationConnectFailedError["stage"]) => (error: { readonly message?: string }) =>
+			Effect.fail(new IntegrationConnectFailedError({ stage, message: error.message ?? stage }))
 
-		const connection = yield* db.transaction(
-			Effect.gen(function* () {
-				const saved = yield* (
-					payload.userId === null
-						? repo.upsertByOrgAndProvider(insert)
-						: repo.upsertByUserAndProvider(insert)
-				).pipe(
-					Effect.catchTags({ DatabaseError: failed("db_error"), SchemaError: failed("db_error") }),
-				)
-				yield* tokens
-					.storeTokens(saved.id, {
-						accessToken: payload.tokens.accessToken,
-						...(payload.tokens.refreshToken === null
-							? {}
-							: { refreshToken: payload.tokens.refreshToken }),
-						...(payload.tokens.expiresAt === null ? {} : { expiresAt: payload.tokens.expiresAt }),
-						...(payload.tokens.scope === null ? {} : { scope: payload.tokens.scope }),
-					})
-					.pipe(
-						Effect.catchTags({
-							IntegrationEncryptionError: failed("encryption_error"),
-							DatabaseError: failed("db_error"),
-							SchemaError: failed("db_error"),
-						}),
-					)
-				yield* indexInstallation(saved, false).pipe(
-					Effect.catchTags({ DatabaseError: failed("db_error"), SchemaError: failed("db_error") }),
-				)
-				// A user's provider account: re-project the linked channels (mentions resolve to it).
-				if (payload.userId !== null && isChatSyncProviderId(payload.provider)) {
-					yield* publishChatSyncAccounts(payload.provider).pipe(
-						Effect.catchTags({
-							DatabaseError: failed("db_error"),
-							SchemaError: failed("db_error"),
-						}),
-					)
-				}
-				return saved
-			}),
-		)
-
-		// Best effort after the connection is saved: neither may fail the connect.
-		if (
-			payload.userId !== null &&
-			isChatSyncProviderId(payload.provider) &&
-			payload.externalAccountId !== null &&
-			payload.externalAccountId.length > 0
-		) {
-			const reconciler = yield* ChatSyncAttributionReconciler
-			const userId = payload.userId
-			const externalAccountId = payload.externalAccountId
-			yield* db
-				.transaction(
-					reconciler.relinkHistoricalProviderMessages({
-						organizationId,
-						provider: payload.provider,
-						userId,
-						externalAccountId,
-						externalAccountName: payload.externalAccountName,
+	const connection = yield* db.transaction(
+		Effect.gen(function* () {
+			const saved = yield* (
+				payload.userId === null
+					? repo.upsertByOrgAndProvider(insert)
+					: repo.upsertByUserAndProvider(insert)
+			).pipe(Effect.catchTags({ DatabaseError: failed("db_error"), SchemaError: failed("db_error") }))
+			yield* tokens
+				.storeTokens(saved.id, {
+					accessToken: payload.tokens.accessToken,
+					...(payload.tokens.refreshToken === null
+						? {}
+						: { refreshToken: payload.tokens.refreshToken }),
+					...(payload.tokens.expiresAt === null ? {} : { expiresAt: payload.tokens.expiresAt }),
+					...(payload.tokens.scope === null ? {} : { scope: payload.tokens.scope }),
+				})
+				.pipe(
+					Effect.catchTags({
+						IntegrationEncryptionError: failed("encryption_error"),
+						DatabaseError: failed("db_error"),
+						SchemaError: failed("db_error"),
 					}),
 				)
-				.pipe(
-					Effect.catchCause((cause) =>
-						Effect.logWarning(
-							"Failed to re-attribute historical external messages after account link",
-							{
-								event: "chat_sync_attribution_relink_failed",
-								provider: payload.provider,
-								cause,
-							},
-						),
-					),
+			yield* indexInstallation(saved, false).pipe(
+				Effect.catchTags({ DatabaseError: failed("db_error"), SchemaError: failed("db_error") }),
+			)
+			// A user's provider account: re-project the linked channels (mentions resolve to it).
+			if (payload.userId !== null && isChatSyncProviderId(payload.provider)) {
+				yield* publishChatSyncAccounts(payload.provider).pipe(
+					Effect.catchTags({
+						DatabaseError: failed("db_error"),
+						SchemaError: failed("db_error"),
+					}),
 				)
-		}
+			}
+			return saved
+		}),
+	)
 
-		let botInstalled = false
-		// A T3 Code link is a member's own, but the T3 Code bot must be in the org to answer `/t3`.
-		if (payload.userId === null || payload.provider === "t3code") {
-			const bots = yield* IntegrationBotService
-			botInstalled = yield* db.transaction(bots.addBotToOrg(payload.provider, organizationId)).pipe(
-				Effect.map(Option.isSome),
+	// Best effort after the connection is saved: neither may fail the connect.
+	if (
+		payload.userId !== null &&
+		isChatSyncProviderId(payload.provider) &&
+		payload.externalAccountId !== null &&
+		payload.externalAccountId.length > 0
+	) {
+		const reconciler = yield* ChatSyncAttributionReconciler
+		const userId = payload.userId
+		const externalAccountId = payload.externalAccountId
+		yield* db
+			.transaction(
+				reconciler.relinkHistoricalProviderMessages({
+					organizationId,
+					provider: payload.provider,
+					userId,
+					externalAccountId,
+					externalAccountName: payload.externalAccountName,
+				}),
+			)
+			.pipe(
 				Effect.catchCause((cause) =>
-					Effect.logWarning("Failed to add integration bot to org (non-critical)", {
-						event: "integration_bot_add_failed",
-						provider: payload.provider,
-						cause,
-					}).pipe(Effect.as(false)),
+					Effect.logWarning(
+						"Failed to re-attribute historical external messages after account link",
+						{
+							event: "chat_sync_attribution_relink_failed",
+							provider: payload.provider,
+							cause,
+						},
+					),
 				),
 			)
-		}
-		yield* Effect.annotateCurrentSpan({
-			"integration.provider": payload.provider,
-			"bot.installed": botInstalled,
-		})
-		return { connectionId: connection.id, botInstalled }
-	},
-	Effect.catchTag("DatabaseError", Effect.die),
-)
+	}
+
+	let botInstalled = false
+	// A T3 Code link is a member's own, but the T3 Code bot must be in the org to answer `/t3`.
+	if (payload.userId === null || payload.provider === "t3code") {
+		const bots = yield* IntegrationBotService
+		botInstalled = yield* db.transaction(bots.addBotToOrg(payload.provider, organizationId)).pipe(
+			Effect.map(Option.isSome),
+			Effect.catchCause((cause) =>
+				Effect.logWarning("Failed to add integration bot to org (non-critical)", {
+					event: "integration_bot_add_failed",
+					provider: payload.provider,
+					cause,
+				}).pipe(Effect.as(false)),
+			),
+		)
+	}
+	yield* Effect.annotateCurrentSpan({
+		"integration.provider": payload.provider,
+		"bot.installed": botInstalled,
+	})
+	return { connectionId: connection.id, botInstalled }
+})
 
 export const disconnectIntegration = Effect.fn("OrgObject.disconnectIntegration")(function* (
 	payload: typeof Level.Type,
@@ -297,7 +294,7 @@ export const disconnectIntegration = Effect.fn("OrgObject.disconnectIntegration"
 	const db = yield* Database.Database
 	const repo = yield* IntegrationConnectionRepo
 	const tokens = yield* IntegrationTokenService
-	const found = yield* findConnection(organizationId, payload).pipe(Effect.orDie)
+	const found = yield* findConnection(organizationId, payload)
 	if (Option.isNone(found)) {
 		return yield* new IntegrationNotConnectedError({ provider: payload.provider })
 	}
@@ -336,18 +333,17 @@ export const disconnectIntegration = Effect.fn("OrgObject.disconnectIntegration"
 			)
 	}
 
-	yield* db
-		.transaction(
-			Effect.gen(function* () {
-				yield* tokens.deleteTokens(connection.id)
-				yield* repo.softDelete(connection.id)
-				yield* indexInstallation(connection, true)
-				if (payload.userId !== null && isChatSyncProviderId(payload.provider)) {
-					yield* publishChatSyncAccounts(payload.provider)
-				}
-			}),
-		)
-		.pipe(Effect.orDie)
+	yield* db.transaction(
+		Effect.gen(function* () {
+			yield* tokens.deleteTokens(connection.id)
+			yield* repo.softDelete(connection.id)
+			yield* indexInstallation(connection, true)
+			if (payload.userId !== null && isChatSyncProviderId(payload.provider)) {
+				yield* publishChatSyncAccounts(payload.provider)
+			}
+		}),
+	)
+
 	yield* Effect.logInfo("AUDIT: Integration disconnected", {
 		event: "integration_disconnected",
 		provider: payload.provider,

@@ -10,7 +10,7 @@ import { IntegrationResourceError } from "@hazel/domain/http"
 import type { ChatSyncChannelLink, ChatSyncConnection } from "@hazel/domain/models"
 import { EMAIL_CHAT_SYNC_PROVIDER, EmailMailboxMetadata, EmailMailboxSettings } from "@hazel/domain/rpc"
 import type { OrganizationId } from "@hazel/schema"
-import { Cause, DateTime, Effect, Layer, Option, Predicate, Schema } from "effect"
+import { Cause, Effect, Layer, Option, Predicate, Schema } from "effect"
 import { AppRequest, AppRequests } from "../../app/requests"
 import { ChatMigrationBackend, type ListFailure, type OAuthReturn } from "../../chat/migration/backend"
 import type { Problem } from "../../chat/migration/model"
@@ -29,6 +29,7 @@ import {
 	WebhookPermission,
 	type Workspace,
 } from "./model"
+import { epochMsOf } from "../../lib/instant"
 
 /** A failure already in the page's words: a named string, or a wizard `Problem` (no `_tag`). */
 const isOwn = (error: unknown): boolean => typeof error === "string" || !Predicate.hasProperty(error, "_tag")
@@ -53,9 +54,6 @@ const settle =
 /** A failure in transit is worth a "Try again" in the wizard. */
 const canRetry = (reason: CommonReason) =>
 	reason === "Offline" || reason === "Timeout" || reason === "Unavailable"
-
-const msOf = (date: unknown): number =>
-	DateTime.isDateTime(date) ? DateTime.toEpochMillis(date) : new Date(date as string | Date).getTime()
 
 const isStatus = Schema.is(Schema.Literals(["active", "paused", "error", "disabled"]))
 const statusOf = (status: string): ConnectionStatus => (isStatus(status) ? status : "active")
@@ -103,7 +101,7 @@ const connectionOf = (connection: ChatSyncConnection.Type): ReadonlyArray<Connec
 			status: statusOf(connection.status),
 			externalWorkspaceId: connection.externalWorkspaceId,
 			errorMessage: connection.errorMessage ?? null,
-			lastSyncedAtMs: connection.lastSyncedAt ? msOf(connection.lastSyncedAt) : null,
+			lastSyncedAtMs: connection.lastSyncedAt ? epochMsOf(connection.lastSyncedAt) : null,
 		},
 	]
 }

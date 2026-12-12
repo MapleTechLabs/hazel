@@ -20,10 +20,10 @@ import {
 	createEffectCollection,
 	type SourceKey,
 	SyncHub,
-	type SyncLogger,
 } from "@hazel/effect-db-collection"
-import { OrganizationId } from "@hazel/schema"
-import { Schema } from "effect"
+import { UserOrganization } from "@hazel/client-data/collections"
+import { type SyncedRow, syncedRow } from "@hazel/client-data/rows"
+import { Context, Logger, Schema } from "effect"
 import { afterEach, describe, expect, it } from "vitest"
 import { FIXTURE_TOKEN, fixtureFetch, makeFixtureWebSocket } from "./fixture-socket"
 import {
@@ -36,38 +36,23 @@ import {
 	snapshotFor,
 } from "./snapshot"
 
-/** The app's `parseTimestamps` (`core/db/collections.ts`): ISO strings become `Date`s before decoding. */
-const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
-const parseTimestamps = (row: unknown): Record<string, unknown> =>
-	Object.fromEntries(
-		(typeof row === "object" && row !== null ? Object.entries(row) : []).map(([key, value]) => [
-			key,
-			typeof value === "string" && ISO_TIMESTAMP.test(value) ? new Date(value) : value,
-		]),
-	)
-
-const UserOrganization = Schema.Struct({
-	organizationId: OrganizationId,
-	joinedAt: Schema.Union([Schema.DateTimeUtcFromString, Schema.Date]),
-})
-
-/** The schema each table's collection decodes with in `collections.ts`. */
+/** The row schema each table's collection decodes with (`@hazel/client-data`'s `collections.ts`). */
 const TABLE_SCHEMAS = new Map<string, Schema.Decoder<unknown>>([
-	["user_organizations", UserOrganization],
-	["organizations", Organization.Schema],
-	["users", User.Schema],
-	["organization_members", OrganizationMember.Schema],
-	["user_presence_status", UserPresenceStatus.Schema],
-	["channels", Channel.Schema],
-	["channel_members", ChannelMember.Schema],
-	["channel_sections", ChannelSection.Schema],
-	["channel_customers", ChannelCustomer.Schema],
-	["chat_sync_connections", ChatSyncConnection.Schema],
-	["chat_sync_channel_links", ChatSyncChannelLink.Schema],
-	["notifications", Notification.Schema],
-	["messages", Message.Schema],
-	["message_reactions", MessageReaction.Schema],
-	["pinned_messages", PinnedMessage.Schema],
+	["user_organizations", syncedRow(UserOrganization)],
+	["organizations", syncedRow(Organization.Schema)],
+	["users", syncedRow(User.Schema)],
+	["organization_members", syncedRow(OrganizationMember.Schema)],
+	["user_presence_status", syncedRow(UserPresenceStatus.Schema)],
+	["channels", syncedRow(Channel.Schema)],
+	["channel_members", syncedRow(ChannelMember.Schema)],
+	["channel_sections", syncedRow(ChannelSection.Schema)],
+	["channel_customers", syncedRow(ChannelCustomer.Schema)],
+	["chat_sync_connections", syncedRow(ChatSyncConnection.Schema)],
+	["chat_sync_channel_links", syncedRow(ChatSyncChannelLink.Schema)],
+	["notifications", syncedRow(Notification.Schema)],
+	["messages", syncedRow(Message.Schema)],
+	["message_reactions", syncedRow(MessageReaction.Schema)],
+	["pinned_messages", syncedRow(PinnedMessage.Schema)],
 ])
 
 const user = `user:${adaUserId}` as const
@@ -82,30 +67,31 @@ afterEach(async () => {
 
 const setup = (WebSocket = makeFixtureWebSocket(), multiplex = true) => {
 	const warnings: Array<string> = []
-	const log: SyncLogger = (level, message) => {
-		if (level !== "debug") warnings.push(message)
-	}
+	// What the hub logs past debug, by message.
+	const recorder = Logger.make<unknown, void>(({ logLevel, message }) => {
+		if (logLevel !== "Debug") warnings.push(String(Array.isArray(message) ? message[0] : message))
+	})
 	const hub = new SyncHub({
 		baseUrl: "http://localhost:3003",
 		getToken: async () => FIXTURE_TOKEN,
 		WebSocket,
 		multiplex,
 		releaseGraceMs: 0,
-		log,
+		services: Context.make(Logger.CurrentLoggers, new Set([recorder])),
 	})
 	cleanup.push(() => hub.close())
 	let count = 0
-	const collection = <A extends object>(
+	/** A collection of `model`'s synced rows, as `@hazel/client-data`'s `collections.ts` makes them. */
+	const collection = <M extends Schema.Top & { readonly fields: Schema.Struct.Fields }>(
 		table: string,
-		schema: Schema.Schema<A>,
+		model: M,
 		sources: CollectionSources,
-		getKey: (row: A) => string,
+		getKey: (row: SyncedRow<M["Type"]>) => string,
 	) => {
-		const created = createEffectCollection<A, string>({
+		const created = createEffectCollection<SyncedRow<M["Type"]>, string>({
 			id: `fixture-${table}-${++count}`,
 			table,
-			schema,
-			parseRow: parseTimestamps,
+			schema: syncedRow(model),
 			getKey,
 			hub,
 			sources,
@@ -132,7 +118,7 @@ describe("fixture snapshot", () => {
 				if (rows.length > 0) expect(schema, table).toBeDefined()
 				if (schema === undefined) continue
 				const decode = Schema.decodeUnknownSync(schema)
-				for (const row of rows) expect(() => decode(parseTimestamps(row)), table).not.toThrow()
+				for (const row of rows) expect(() => decode(row), table).not.toThrow()
 			}
 		}
 		expect(snapshotFor("org", "00000000-0000-4000-8000-000000000999")).toBeUndefined()

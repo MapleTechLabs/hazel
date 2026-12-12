@@ -62,6 +62,13 @@ export interface BrokerConfig {
 	readonly signingKey: Jwk
 }
 
+/**
+ * A hand-written key whose length is 1 more than a multiple of 4 ends in a character that carries no
+ * whole byte; the strict decoder refuses it, the old one dropped it. Dropping it here keeps such keys
+ * (and the broker state they signed) working.
+ */
+const wholeBytesOf = (key: string) => (key.length % 4 === 1 ? key.slice(0, -1) : key)
+
 /** The broker's configuration on Hazel's own install, or none when it is off. */
 export const loadBrokerConfig = Effect.gen(function* () {
 	const enabled = yield* Config.Boolean("OAUTH_BROKER_ENABLED").pipe(Config.withDefault(false))
@@ -75,7 +82,7 @@ export const loadBrokerConfig = Effect.gen(function* () {
 	const instances = Option.flatMap(raw.instances, (value) => decodeBrokerInstances(Redacted.value(value)))
 	if (Option.isNone(instances)) problems.push("OAUTH_BROKER_INSTANCES is missing or invalid")
 	const stateKey = Option.filter(
-		Option.map(raw.stateKey, Redacted.value),
+		Option.map(raw.stateKey, (value) => wholeBytesOf(Redacted.value(value))),
 		(key) => (fromBase64Url(key)?.length ?? 0) >= 32,
 	)
 	if (Option.isNone(stateKey)) problems.push("OAUTH_BROKER_STATE_KEY is missing or under 32 bytes")
@@ -96,6 +103,7 @@ export const loadBrokerConfig = Effect.gen(function* () {
 		stateKey: stateKey.value,
 		signingKey: signingKey.value as Jwk,
 	})
+	// Invariant: a missing or malformed setting is a misconfigured deploy, so a defect.
 }).pipe(Effect.orDie, Effect.withSpan("OAuthBroker.loadConfig"))
 
 export interface BrokerClientConfig {
@@ -142,4 +150,5 @@ export const loadBrokerClientConfig = Effect.gen(function* () {
 		privateKey: privateKey.value,
 		brokerPublicKey: brokerPublicKey.value as Jwk,
 	})
+	// Invariant: a missing or malformed setting is a misconfigured deploy, so a defect.
 }).pipe(Effect.orDie, Effect.withSpan("OAuthBroker.loadClientConfig"))

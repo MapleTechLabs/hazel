@@ -1,0 +1,23 @@
+{
+	"_tag": "Exit",
+	"requestId": "1",
+	"exit": {
+		"_tag": "Success",
+		"value": {
+			"data": {
+				"id": "3f2e1d0c-9b8a-4776-8554-433221100fed",
+				"channelId": "0d4c3a1e-6b6f-4f7a-9d2c-6a3f7c1b2e40",
+				"conversationId": null,
+				"authorId": "7b1e2f3a-4c5d-4e6f-8a9b-0c1d2e3f4a5b",
+				"content": "On my way",
+				"embeds": null,
+				"replyToMessageId": null,
+				"threadChannelId": null,
+				"createdAt": "2026-12-11T09:30:00.000Z",
+				"updatedAt": null,
+				"deletedAt": null
+			},
+			"transactionId": "43"
+		}
+	}
+}

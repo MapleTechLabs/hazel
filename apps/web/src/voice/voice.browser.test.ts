@@ -17,8 +17,16 @@ import * as WebHost from "@hazel/ui/web/host"
 import { Effect, Fiber, Layer, Queue, Schema, Stream } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { publish } from "../root/bus"
-import { VoiceAnnouncer } from "./announce"
-import { VoiceEngine } from "./engine"
+import { VoiceAnnouncer } from "@hazel/shared-screens/voice/announce"
+import {
+	FetchVoiceCredentials,
+	PlayVoiceCue,
+	ReportVoicePresence,
+	SaveVoiceSettings,
+	SendVoiceControls,
+} from "@hazel/shared-screens/voice/call-commands"
+import { VoiceCallMessage } from "@hazel/shared-screens/voice/call-state"
+import { CallMedia } from "@hazel/shared-screens/voice/media"
 import { keepVideo, streamSource } from "./media"
 import { voicePresenceWeb } from "./presence"
 import type {
@@ -30,27 +38,20 @@ import type {
 	VoiceEvent,
 	VoicePeer,
 	VoiceStats,
-} from "./protocol"
-import type { VoiceSettings } from "./settings"
-import {
-	FetchVoiceCredentials,
-	PlayVoiceCue,
-	ReportVoicePresence,
-	SaveVoiceSettings,
-	SendVoiceControls,
-	VoiceCall,
-	VoiceCallMessage,
-} from "./VoiceCall"
-import { defaultTalkKey, talkKeyLabel } from "./talk-key"
-import { VOICE_SLOT_EMPTY, VoicePanel } from "./VoicePanel"
+} from "@hazel/shared-screens/voice/protocol"
+import type { VoiceSettings } from "@hazel/shared-screens/voice/settings"
+import { defaultTalkKey, talkKeyLabel } from "@hazel/shared-screens/voice/talk-key"
+import { VoiceCall } from "@hazel/shared-screens/voice/VoiceCall"
+import { VoicePanel } from "@hazel/shared-screens/voice/VoicePanel"
+import { webCallHostLayer } from "./host"
 import {
 	CALL_CHAT_FRAME,
 	PAGE_UNDER_VOICE_STAGE,
 	SHELL_UNDER_VOICE_STAGE,
+	VOICE_SLOT_EMPTY,
 	VOICE_STAGE_SLOT,
 	VoiceStage,
-} from "./VoiceStage"
-import "./video-extension"
+} from "./stage"
 
 /** The call's chat's inputs, which no test here opens. */
 const STAGE_INPUTS = {
@@ -135,7 +136,8 @@ interface Script {
 
 const fixtureLayer = (script: Script) =>
 	Layer.mergeAll(
-		Layer.succeed(VoiceEngine, {
+		Layer.succeed(CallMedia, {
+			control: () => Effect.void,
 			session: () =>
 				Stream.callback<VoiceEvent>((queue) =>
 					Effect.sync(() => {
@@ -198,7 +200,7 @@ const fixtureLayer = (script: Script) =>
 			gone: () => Effect.sync(() => void script.announced.push("gone")),
 		}),
 		ShowToast.toLayer(Effect.succeed(() => Effect.succeed(Component.noop))),
-	)
+	).pipe(Layer.provideMerge(webCallHostLayer))
 
 /** The app going somewhere else under the call, as a test says it (`goTo`). */
 const FIXTURE_ROUTE = "voice-fixture-route"

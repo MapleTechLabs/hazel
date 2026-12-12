@@ -9,7 +9,7 @@ import {
 	PreviewError,
 } from "@hazel/shared-screens/my-settings/platform"
 import { Effect, Layer } from "effect"
-import { testNativeNotification } from "~/lib/native-notifications"
+import { nativeNotifications } from "~/lib/native-notifications"
 import { notificationSoundManager } from "~/lib/notification-sound-manager"
 import { disableAutostart, enableAutostart, isAutostartEnabled } from "../platform/autostart"
 import { getTauriApp } from "../platform/tauri"
@@ -28,5 +28,5 @@ export const desktopAppLayer = Layer.succeed(DesktopApp, {
 
 export const notificationPreviewsLayer = Layer.succeed(NotificationPreviews, {
 	testSound: Effect.asVoid(preview(() => notificationSoundManager.testSound())),
-	testNotification: preview(testNativeNotification),
+	testNotification: nativeNotifications.test,
 })

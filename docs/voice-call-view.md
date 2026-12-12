@@ -1,7 +1,7 @@
 # The call in full
 
 A call can be seen in full: every person as a tile, cameras and shared screens included. This is
-the design of that view (`apps/web/src/voice/VoiceStage.ts`), which replaced the call's dialog.
+the design of that view (`apps/shared-screens/src/voice/VoiceStage.ts`), which replaced the call's dialog.
 
 ## Where it lives
 
@@ -125,11 +125,11 @@ Mic, deafen, camera, share screen, call settings, leave: one centred row, 44pt o
   sharing is blocked" and where to allow it. How fast the refusal came is not read: a person can
   close a picker at once, and "blocked" said of a cancel is worse than silence about a block. So a
   browser that reports a system block in a cancel's own words (Firefox and Safari do) is silent.
-- A camera or a screen is captured by the call and then published (`capture.ts`), so one the
+- A camera or a screen is captured by the call and then published (`livekit/capture.ts`), so one the
   browser hands over after the call was left (a prompt answered late) is stopped at once, not left
   on until the SDK gives up publishing it.
 - The camera and a share wait on the browser (a prompt, a picker left open) in lanes of their own
-  (`control-lanes.ts`): a mute or a push-to-talk key let go never waits behind them.
+  (`livekit/control-lanes.ts`): a mute or a push-to-talk key let go never waits behind them.
 - The call's settings (the gear) list the cameras under the speaker. A camera that is on moves to
   the one picked; one that is off opens on it. The pick is asked of the browser exactly: asked as
   a preference, Chromium keeps the camera it has. One that is gone is the system's.
@@ -174,9 +174,21 @@ A call is also a message in its channel: its **card**, posted when the first per
 - **State** (`protocol.ts`): a person carries `cameraTrack` and `screenTrack`, ids of pictures kept
   in the page (`media.ts`). `stage-layout.ts` turns the people and the user's choices into tiles, as
   plain data.
-- **Engine** (`engine.ts`, LiveKit): publishes the camera and a screen, keeps every video track,
+- **Screens** (`apps/shared-screens/src/voice`): the call (`VoiceCall.ts`; its state, Commands and
+  toasts in `call-state.ts`, `call-commands.ts`, `call-toasts.ts`), the view (`VoiceStage.ts`, made
+  by `makeVoiceStage` beside the host's chat panel), the sidebar's panel and a phone's bar
+  (`VoicePanel.ts`), the audio settings (`VoiceDevicePicker.ts`) and a DM's ring (`IncomingCall.ts`).
+- **Host** (`CallHost`, `shared-screens/src/voice/host.ts`): what the screens need of the app around
+  them: the join requests, the push-to-talk key and its recorder, the window's focus, Escape and links
+  outside the view, the kept settings, the sounds, the ring. The web's is `apps/web/src/voice/host.ts`
+  (and its frame rules, `stage.ts`); a host without one of them gives nothing.
+- **Media** (`CallMedia`, `shared-screens/src/voice/media.ts`): the call's contract on every host:
+  `session` (join on run, leave on interrupt) is a `Stream` of `VoiceEvent`s, `control` steers it,
+  and joins fail with `CallJoinError`.
+- **Engine** (the web's `CallMedia`, `voice/livekit/`, LiveKit JS): a scoped room (`room.ts`), the
+  mic's gate and filter (`mic.ts`), on `Effect.tryPromise`; publishes the camera and a screen, keeps every video track,
   local and remote, under an id while it lasts.
-- **The picture** (`video-extension.ts`): a web extension in a tile's `media` slot. LiveKit
+- **The picture** (`CallVideo`, `shared-screens/src/voice/video.ts`; the web's `video-extension.ts`): an extension in a tile's `media` slot. LiveKit
   attaches the element itself, so it sends a picture only to tiles that show one, at their size.
 - **Token** (`apps/backend/src/services/livekit.ts`): may publish `camera`, `screen_share` and
   `screen_share_audio` as well as the mic.
@@ -191,4 +203,5 @@ A call is also a message in its channel: its **card**, posted when the first per
 - The camera pick is not kept for the next page, as the mic's and the speaker's are not.
 - A picture in the call's chat does not open the viewer over the call.
 - A call does not notify anyone that it started, not even in a DM.
-- iOS draws neither tag yet, and has no calls.
+- iOS runs the same call screens (`phone/call.ts`, `docs/ios-native.md`), with no meter in its
+  settings, no Krisp or Hazel filter (the system's voice processing), and no push-to-talk key.

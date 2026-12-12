@@ -67,8 +67,11 @@ export class AuthFlows extends Context.Service<
 		readonly signInWithPasskey: (returnTo: string | null) => Effect.Effect<void, AuthFlowError>
 		/** Creates the account for a verified provider identity, then a full load into the app. */
 		readonly register: (input: RegistrationInput) => Effect.Effect<void, AuthFlowError>
-		/** Desktop: the system browser signs in, then a full load; interruptible (Cancel). */
-		readonly signInWithBrowser: Effect.Effect<void, BrowserSignInError>
+		/**
+		 * Desktop and native: the system browser signs in, then the app opens `returnTo` (its home
+		 * with `null`) signed in; interruptible (Cancel).
+		 */
+		readonly signInWithBrowser: (returnTo: string | null) => Effect.Effect<void, BrowserSignInError>
 		/** After a cancel: retires the browser attempt (best effort). */
 		readonly retireBrowserSignIn: Effect.Effect<void>
 		/** The desktop app asking to sign in, by its display name. */

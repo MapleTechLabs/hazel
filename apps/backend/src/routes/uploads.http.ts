@@ -25,6 +25,7 @@ import { callObject } from "../worker/objects/calls"
 import { orgTarget } from "../worker/objects/kinds"
 import { IsOrgAdminCall } from "../worker/objects/org/api-v1"
 import { ObjectStubs } from "../worker/objects/protocol"
+import { orInternalServerError } from "../lib/infra-errors"
 
 const makePresignUploadResponse = (input: {
 	uploadUrl: string
@@ -140,7 +141,7 @@ export const HttpUploadsLive = HttpApiBuilder.group(HazelApi, "uploads", (handle
 							const botRepo = yield* BotRepo
 
 							// Check if bot exists
-							const botOption = yield* botRepo.findById(req.botId).pipe(Effect.orDie)
+							const botOption = yield* botRepo.findById(req.botId)
 							if (Option.isNone(botOption)) {
 								return yield* new BotNotFoundForUploadError({ botId: req.botId })
 							}
@@ -209,7 +210,7 @@ export const HttpUploadsLive = HttpApiBuilder.group(HazelApi, "uploads", (handle
 							}
 
 							// Check if organization exists (the directory's `org_index`)
-							const orgOption = yield* directory.org(req.organizationId).pipe(Effect.orDie)
+							const orgOption = yield* directory.org(req.organizationId)
 							if (Option.isNone(orgOption) || orgOption.value.deletedAt !== null) {
 								return yield* new OrganizationNotFoundForUploadError({
 									organizationId: req.organizationId,
@@ -367,7 +368,7 @@ export const HttpUploadsLive = HttpApiBuilder.group(HazelApi, "uploads", (handle
 
 					Match.exhaustive,
 				)
-			}),
+			}, orInternalServerError("Upload lookup failed")),
 		)
 	}),
 )

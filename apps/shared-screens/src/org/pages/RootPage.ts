@@ -7,8 +7,12 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { OrganizationId, type UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
-import { Effect, Queue, Schema, Stream } from "effect"
+import { Effect, Option, Queue, Schema, Stream } from "effect"
+import { rootRedirect } from "../../app/gate"
 import { withData } from "../../app/live"
+import { Navigator } from "../../app/navigator"
+import { hrefOf } from "../../app/route"
+import type { Layout } from "../../app/screens"
 import { Reload } from "../../app/requests"
 import { Session } from "../../app/session"
 
@@ -82,7 +86,41 @@ export class RedirectFromRoot extends Command.Service<RedirectFromRoot>()("hazel
 		membership: Schema.NullOr(RootMembership),
 	},
 	success: Component.Noop,
-}) {}
+}) {
+	/**
+	 * The redirect on the app's `Navigator`, for a host whose layout is `layout` when it runs; a
+	 * return to where sign-in started forgets it first (`forgetReturnTo`).
+	 */
+	static readonly layerOn = (options: {
+		readonly layout: Effect.Effect<Layout>
+		readonly forgetReturnTo: Effect.Effect<void>
+	}) =>
+		this.toLayer(
+			Effect.map(
+				Effect.service(Navigator),
+				(navigator) =>
+					({ returnTo, isOnboarded, membership }) =>
+						Effect.gen(function* () {
+							if (returnTo !== null && isOnboarded) {
+								yield* options.forgetReturnTo
+								yield* navigator.replace(returnTo)
+							} else {
+								const layout = yield* options.layout
+								yield* navigator.replace(
+									hrefOf(
+										rootRedirect(
+											{ isOnboarded },
+											Option.fromNullishOr(membership),
+											layout,
+										),
+									),
+								)
+							}
+							return Component.noop
+						}),
+			),
+		)
+}
 
 const lastMembershipOf = (model: RootModel) =>
 	model.memberships?.find(({ organizationId }) => organizationId === model.remembered?.lastOrganizationId)

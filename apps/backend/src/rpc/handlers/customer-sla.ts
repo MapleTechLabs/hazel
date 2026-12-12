@@ -9,7 +9,7 @@ import { supportReport } from "@hazel/domain/customers"
 import { Clock, Effect } from "effect"
 import { requireAdmin, requireMember, requireOwnOrganization } from "../../worker/objects/customers/access"
 import { RANGE_DAYS } from "../../worker/objects/customers/read"
-import { currentTime, invalid, notFound, remap, txOnly, withTx } from "./customers"
+import { currentTime, invalid, notFound, remap, txOnly, withTx } from "./customers/shared"
 
 export const CustomerSlaRpcLive = CustomerSlaRpcs.toLayer(
 	Effect.gen(function* () {

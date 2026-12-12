@@ -1,13 +1,12 @@
 import { Effect, Layer } from "effect"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { HazelApiClient, HazelApiClientLive, HazelRpcLive } from "../../../../rpc"
-import { setSessionBearerProvider } from "../../session-bearer"
+import { SessionAuthorization } from "../../session-bearer"
 
 /** What the apps' API calls send: the session's bearer, from `authenticatedFetch`. */
 describe("HazelApiClient", () => {
 	afterEach(() => {
 		vi.unstubAllGlobals()
-		setSessionBearerProvider(() => Promise.resolve(null))
 	})
 
 	test("an app's request carries its session as a bearer", async () => {
@@ -20,7 +19,6 @@ describe("HazelApiClient", () => {
 				}),
 			)
 		})
-		setSessionBearerProvider(() => Promise.resolve("session-1"))
 
 		await Effect.runPromise(
 			HazelApiClient.use((client) => client.klipy.categories()).pipe(
@@ -28,6 +26,8 @@ describe("HazelApiClient", () => {
 				// As the app builds them (`ResourcesLive`): beside the RPC client, which shares the
 				// HTTP client layer.
 				Effect.provide(Layer.mergeAll(HazelRpcLive, HazelApiClientLive)),
+				// The desktop app's session.
+				Effect.provideService(SessionAuthorization, Effect.succeed("Bearer session-1")),
 			),
 		)
 

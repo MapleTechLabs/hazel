@@ -1,5 +1,5 @@
 import { Headers } from "effect/http"
-import { BotRepo, UserRepo } from "@hazel/backend-core"
+import { BotRepo, Crypto, UserRepo } from "@hazel/backend-core"
 import {
 	CurrentUser,
 	InvalidBearerTokenError,
@@ -15,17 +15,6 @@ import { HazelSession, looksLikeAccessToken } from "../../services/hazel-session
 import { CurrentAgent } from "../../worker/objects/principal"
 
 export { AuthMiddleware } from "@hazel/domain/rpc"
-
-/**
- * Hash a token using SHA-256 (Web Crypto API)
- */
-async function hashToken(token: string): Promise<string> {
-	const encoder = new TextEncoder()
-	const data = encoder.encode(token)
-	const hashBuffer = await crypto.subtle.digest("SHA-256", data)
-	const hashArray = Array.from(new Uint8Array(hashBuffer))
-	return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("")
-}
 
 export const AuthMiddlewareLive = Layer.effect(
 	AuthMiddleware,
@@ -134,7 +123,7 @@ export const AuthMiddlewareLive = Layer.effect(
 
 					// Otherwise, treat as bot token (hash-based lookup; `bots` and `users` are the
 					// directory's, and the Worker's `Database` is its D1)
-					const tokenHash = yield* Effect.promise(() => hashToken(token))
+					const tokenHash = yield* (yield* Crypto).sha256Hex(token)
 
 					// Find bot by token hash
 					const botOption = yield* botRepo.findByTokenHash(tokenHash).pipe(

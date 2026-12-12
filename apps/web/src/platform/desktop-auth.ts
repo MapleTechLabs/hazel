@@ -248,5 +248,6 @@ export const runDesktopAuth = <A, E>(
 ): Effect.Effect<A, E | DesktopAuthUnavailableError> => Effect.flatMap(desktopAuth, f)
 
 /** The session credential for API requests (`Authorization: Bearer`), or `null` signed out. */
-export const desktopSessionBearer = (): Promise<string | null> =>
-	Effect.runPromise(runDesktopAuth((auth) => auth.credential).pipe(Effect.orElseSucceed(() => null)))
+export const desktopSessionBearer: Effect.Effect<string | null> = runDesktopAuth(
+	(auth) => auth.credential,
+).pipe(Effect.orElseSucceed(() => null))

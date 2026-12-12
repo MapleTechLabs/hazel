@@ -132,7 +132,7 @@ export const bootstrap = Effect.fn("CustomersObject.bootstrap")(function* (paylo
 		}
 	}
 	return { ready: true }
-}, Effect.orDie)
+})
 
 // ---------------------------------------------------------------------------
 // Pulls
@@ -445,67 +445,72 @@ export const CustomersTickCall = defineCall("customers.tick", "customers", {
 	error: Schema.Never,
 })
 
-export const tick = Effect.fn("CustomersObject.tick")(function* () {
-	const db = yield* Database.Database
-	const now = new Date(yield* Clock.currentTimeMillis)
-	if (Option.isNone(yield* readObjectMeta(DEFAULTS_KEY))) return { computed: false }
-	// SLA warnings and breaches first, every turn: they are due to the minute and each batch is small.
-	yield* runSlaAlerts(now).pipe(
-		Effect.catchTag("DatabaseError", (error) =>
-			Effect.logError("SLA alerts failed", { error: error.message }),
-		),
-	)
-	// One kind of work per alarm turn, each bounded on its own (a compute or a history rebuild, else
-	// the due pulls, ≤ `PAGES_PER_TICK` pages each): work still due re-arms the alarm right away.
-	const due = yield* computeDueAt
-	if (Option.isSome(due) && due.value <= now.getTime()) {
-		// The lease counts the attempt: a failed or killed run retries after a growing backoff.
-		yield* takeComputeLease(now.getTime())
-		yield* runComputeStep(now).pipe(
+export const tick = Effect.fn("CustomersObject.tick")(
+	function* () {
+		const db = yield* Database.Database
+		const now = new Date(yield* Clock.currentTimeMillis)
+		if (Option.isNone(yield* readObjectMeta(DEFAULTS_KEY))) return { computed: false }
+		// SLA warnings and breaches first, every turn: they are due to the minute and each batch is small.
+		yield* runSlaAlerts(now).pipe(
+			Effect.catchTag("DatabaseError", (error) =>
+				Effect.logError("SLA alerts failed", { error: error.message }),
+			),
+		)
+		// One kind of work per alarm turn, each bounded on its own (a compute or a history rebuild, else
+		// the due pulls, ≤ `PAGES_PER_TICK` pages each): work still due re-arms the alarm right away.
+		const due = yield* computeDueAt
+		if (Option.isSome(due) && due.value <= now.getTime()) {
+			// The lease counts the attempt: a failed or killed run retries after a growing backoff.
+			yield* takeComputeLease(now.getTime())
+			yield* runComputeStep(now).pipe(
+				Effect.catchCauseIf(
+					(cause) => !Cause.hasInterruptsOnly(cause),
+					// Progress is kept: the failing turn retries alone, after a growing backoff (a partial
+					// turn resets the count). Progress older than an hour is dropped (`computeProgress`).
+					(cause) => Effect.logError("Customers compute failed", { cause: Cause.pretty(cause) }),
+				),
+			)
+			// Accounts no source gave a domain take the one their members' emails show, then new accounts
+			// (or domains) get their company looked up on a later turn.
+			yield* inferAccountDomains(now).pipe(
+				Effect.catchTag("DatabaseError", (error) =>
+					Effect.logError("Inferring account domains failed", { error: error.message }),
+				),
+			)
+			yield* seedEnrichments(now).pipe(
+				Effect.catchTag("DatabaseError", (error) =>
+					Effect.logError("Company enrichment seeding failed", { error: error.message }),
+				),
+			)
+			return { computed: true }
+		}
+		yield* runDuePulls(now)
+		yield* db.transaction(Effect.andThen(wakeSnoozed(now), unmuteExpired(now)))
+		// Last: its lookups take seconds, and nothing above should wait on them.
+		const companiesChanged = yield* runDueEnrichments(now).pipe(
+			Effect.provide(ContextDev.layer),
 			Effect.catchCauseIf(
 				(cause) => !Cause.hasInterruptsOnly(cause),
-				// Progress is kept: the failing turn retries alone, after a growing backoff (a partial
-				// turn resets the count). Progress older than an hour is dropped (`computeProgress`).
-				(cause) => Effect.logError("Customers compute failed", { cause: Cause.pretty(cause) }),
-			),
-		)
-		// Accounts no source gave a domain take the one their members' emails show, then new accounts
-		// (or domains) get their company looked up on a later turn.
-		yield* inferAccountDomains(now).pipe(
-			Effect.catchTag("DatabaseError", (error) =>
-				Effect.logError("Inferring account domains failed", { error: error.message }),
-			),
-		)
-		yield* seedEnrichments(now).pipe(
-			Effect.catchTag("DatabaseError", (error) =>
-				Effect.logError("Company enrichment seeding failed", { error: error.message }),
-			),
-		)
-		return { computed: true }
-	}
-	yield* runDuePulls(now)
-	yield* db.transaction(Effect.andThen(wakeSnoozed(now), unmuteExpired(now)))
-	// Last: its lookups take seconds, and nothing above should wait on them.
-	const companiesChanged = yield* runDueEnrichments(now).pipe(
-		Effect.provide(ContextDev.layer),
-		Effect.catchCauseIf(
-			(cause) => !Cause.hasInterruptsOnly(cause),
-			(cause) =>
-				Effect.logError("Company enrichment failed", { cause: Cause.pretty(cause) }).pipe(
-					// Failed before its rows moved on: move them, or the alarm fires again at once.
-					Effect.andThen(postponeDueEnrichments(now)),
-					Effect.catchTag("DatabaseError", (error) =>
-						Effect.logError("Postponing company lookups failed", { error: error.message }),
+				(cause) =>
+					Effect.logError("Company enrichment failed", { cause: Cause.pretty(cause) }).pipe(
+						// Failed before its rows moved on: move them, or the alarm fires again at once.
+						Effect.andThen(postponeDueEnrichments(now)),
+						Effect.catchTag("DatabaseError", (error) =>
+							Effect.logError("Postponing company lookups failed", { error: error.message }),
+						),
+						Effect.as(0),
 					),
-					Effect.as(0),
-				),
-		),
-	)
-	// Linked channels show the company (`channel_customers`): a new profile reaches them now, not
-	// at the next compute.
-	if (companiesChanged > 0) yield* publishChannelCustomersAfterCompute
-	return { computed: false }
-}, Effect.orDie)
+			),
+		)
+		// Linked channels show the company (`channel_customers`): a new profile reaches them now, not
+		// at the next compute.
+		if (companiesChanged > 0) yield* publishChannelCustomersAfterCompute
+		return { computed: false }
+	},
+	// Invariant: the only typed failure left is the provider layers' `ConfigError`, a secret the
+	// deploy lacks: a misconfigured deploy, so a defect.
+	Effect.orDie,
+)
 
 // ---------------------------------------------------------------------------
 // Webhooks

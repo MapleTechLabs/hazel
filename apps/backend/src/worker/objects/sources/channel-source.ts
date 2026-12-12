@@ -208,6 +208,7 @@ export const authorizeChannelViewer = (principal: SyncPrincipal) =>
 		if (viewers.length > 0) return true as const
 		const any = yield* db.first(SQLite.from(schema.channelViewersTable).select("userId").limit(1))
 		return any._tag === "None" ? ("not_found" as const) : false
+		// Invariant: a sync read of the object's own storage; the sync runtime has no error channel for it, so a storage failure is a defect.
 	}).pipe(Effect.orDie)
 
 export const makeChannelSource = (): SyncSource<SyncPrincipal, never, Database.Database> => ({

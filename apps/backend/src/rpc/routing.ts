@@ -65,16 +65,30 @@ export class RouteRefusedError extends Schema.TaggedError<
 
 type User = CurrentUser.Schema
 
-export type RouteFn<R extends Rpc.Any> = (
-	payload: Rpc.Payload<R>,
-	user: User,
-) => Effect.Effect<RpcTarget, RoutingError | RouteRefusedError | DatabaseError, Directory>
+/** The caller: `null` only for the public methods (no `AuthMiddleware`), whose routes never read it. */
+type Caller = User | null
 
-/** One entry per HazelRpc method. */
-export type RouteTable = { readonly [R in HazelRpc as R["_tag"]]: RouteFn<R> }
+type RouteResult = Effect.Effect<RpcTarget, RoutingError | RouteRefusedError | DatabaseError, Directory>
+
+export type RouteFn<R extends Rpc.Any> = (payload: Rpc.Payload<R>, user: Caller) => RouteResult
+
+/** BOUNDARY: a route called with a payload the compiler cannot tie to its method (`resolveTarget`). */
+type UntypedRoute = (payload: unknown, user: Caller) => RouteResult
+
+/** One entry per HazelRpc method, but the `CustomerRpcs` ones (`customersRoute`). */
+export type RouteTable = {
+	readonly [R in HazelRpc as Exclude<R["_tag"], CustomersTag>]: RouteFn<R>
+}
+
+/** The signed-in caller a route reads. */
+const signedIn = (method: string, current: Caller) =>
+	current === null
+		? Effect.fail(new RoutingError({ method, message: `${method} needs a signed-in caller` }))
+		: Effect.succeed(current)
 
 const directory = () => Effect.succeed(directoryTarget)
-const user = (_payload: unknown, current: User) => Effect.succeed(userTarget(current.id))
+const user = (_payload: unknown, current: Caller) =>
+	Effect.map(signedIn("user", current), (caller) => userTarget(caller.id))
 const org = (organizationId: OrganizationId) => Effect.succeed<RpcTarget>(orgTarget(organizationId))
 
 /** The `ChannelObject` holding the channel's messages: the host channel for a Connect guest mount. */
@@ -84,7 +98,7 @@ const channel = (channelId: ChannelId) =>
 		// Unindexed: route anyway, the object refuses a channel it has no viewers for.
 		return channelTarget(
 			Option.match(index, { onNone: () => channelId, onSome: (row) => row.hostChannelId ?? channelId }),
-		) as RpcTarget
+		)
 	})
 
 /** The `OrgObject` owning the channel (the mounting org for a Connect mount). */
@@ -94,7 +108,7 @@ const orgOfChannel = (method: string, channelId: ChannelId) =>
 		if (Option.isNone(index)) {
 			return yield* new RoutingError({ method, message: `Channel ${channelId} is not indexed` })
 		}
-		return orgTarget(index.value.organizationId) as RpcTarget
+		return orgTarget(index.value.organizationId)
 	})
 
 /** A routing hint the client must send (`routing-fields.ts`). */
@@ -136,7 +150,7 @@ const byInvite = (inviteId: ConnectInviteId, side: "host" | "guest") =>
 		)
 		return Option.match(organizationId, {
 			onNone: () => directoryTarget,
-			onSome: (id) => orgTarget(id) as RpcTarget,
+			onSome: (id) => orgTarget(id),
 		})
 	})
 
@@ -159,44 +173,42 @@ const hostOfConversation = (conversationId: ConnectConversationId) =>
  */
 const connectDisconnect = (
 	payload: { readonly conversationId: ConnectConversationId; readonly organizationId: OrganizationId },
-	current: User,
+	current: Caller,
 ) =>
 	Effect.gen(function* () {
 		const host = yield* hostOfConversation(payload.conversationId)
 		if (Option.isNone(host)) return directoryTarget
-		if (payload.organizationId === host.value) return orgTarget(host.value) as RpcTarget
-		const membership = yield* (yield* Directory).membership(current.id, payload.organizationId)
+		if (payload.organizationId === host.value) return orgTarget(host.value)
+		const caller = yield* signedIn("connectShare.organization.disconnect", current)
+		const membership = yield* (yield* Directory).membership(caller.id, payload.organizationId)
 		const inGuest = Option.isSome(membership) && membership.value.deletedAt === null
-		return orgTarget(inGuest ? payload.organizationId : host.value) as RpcTarget
+		return orgTarget(inGuest ? payload.organizationId : host.value)
 	})
 
 /** Every `customers.*` method: the `CustomersObject` of the payload's organization, for its members. */
-const byCustomers = (payload: { readonly organizationId: OrganizationId }, current: User) =>
+const byCustomers = (payload: { readonly organizationId: OrganizationId }, current: Caller) =>
 	Effect.gen(function* () {
-		const membership = yield* (yield* Directory).membership(current.id, payload.organizationId)
+		const caller = yield* signedIn("customers", current)
+		const membership = yield* (yield* Directory).membership(caller.id, payload.organizationId)
 		if (Option.isNone(membership) || membership.value.deletedAt !== null) {
 			return yield* new RouteRefusedError({
 				method: "customers",
 				message: "Not a member of the organization",
 			})
 		}
-		return customersTarget(payload.organizationId) as RpcTarget
+		return customersTarget(payload.organizationId)
 	})
 
-type CustomersRouteTable = {
-	readonly [
-		R in HazelRpc as R["_tag"] extends RpcGroup.Rpcs<typeof CustomerRpcs>["_tag"] ? R["_tag"] : never
-	]: RouteFn<R>
-}
-// SAFETY: the keys are exactly `CustomerRpcs`' tags (every `customers.*` method), and each payload
-// carries `organizationId`, all `byCustomers` reads.
-const customersRoutes = Object.fromEntries(
-	[...CustomerRpcs.requests.keys()].map((tag) => [tag, byCustomers]),
-) as unknown as CustomersRouteTable
+/** The `customers.*` methods `CustomerRpcs` holds, every one routed by `byCustomers`. */
+type CustomersTag = RpcGroup.Rpcs<typeof CustomerRpcs>["_tag"]
+
+/** One route for every `CustomerRpcs` method: the compiler checks each payload carries `organizationId`. */
+const customersRoute: RouteFn<Extract<HazelRpc, { readonly _tag: CustomersTag }>> = byCustomers
+
+const isCustomersTag = (tag: HazelRpcTag): tag is CustomersTag => CustomerRpcs.requests.has(tag)
 
 export const routes: RouteTable = {
-	// CustomersObject
-	...customersRoutes,
+	// CustomersObject: every `CustomerRpcs` method goes through `customersRoute`.
 	"customers.organizations": directory, // the caller's orgs, before it names one
 	"customers.chatAuthor.setSide": byOrg, // the authors live in the OrgObject
 
@@ -326,7 +338,7 @@ export const routes: RouteTable = {
 	"connectShare.invite.listOutgoing": byOrg,
 	"connectShare.settings.update": (payload) =>
 		Effect.map(hostOfConversation(payload.conversationId), (host) =>
-			Option.match(host, { onNone: () => directoryTarget, onSome: (id) => orgTarget(id) as RpcTarget }),
+			Option.match(host, { onNone: () => directoryTarget, onSome: (id) => orgTarget(id) }),
 		),
 	"chatSync.connection.create": byOrg,
 	"chatSync.connection.list": byOrg,
@@ -378,7 +390,7 @@ export const routes: RouteTable = {
 			// Unknown: the directory path answers InvitationNotFoundError.
 			return Option.match(row, {
 				onNone: () => directoryTarget,
-				onSome: (invitation) => orgTarget(invitation.organizationId) as RpcTarget,
+				onSome: (invitation) => orgTarget(invitation.organizationId),
 			})
 		}),
 	"invitation.preview": directory,
@@ -404,15 +416,13 @@ export const rateLimits: Partial<
 	"organization.suggestion": (current) => checkWorkspaceSuggestionRateLimit(current.id),
 }
 
-/** Where `tag` runs for `payload` (decoded) and `user`. */
-export const resolveTarget = (
-	tag: HazelRpcTag,
-	payload: unknown,
-	current: User,
-): Effect.Effect<RpcTarget, RoutingError | RouteRefusedError | DatabaseError, Directory> => {
-	const route = routes[tag] as RouteFn<Rpc.Any> | undefined
+/** Where `tag` runs for `payload` (decoded) and `user` (`null` for a public method). */
+export const resolveTarget = (tag: HazelRpcTag, payload: unknown, current: Caller): RouteResult => {
+	// SAFETY: the payload was decoded with `tag`'s own schema (or built for it), which the
+	// compiler cannot tie to `tag` here, so the route is called as one taking any payload.
+	const route = (isCustomersTag(tag) ? customersRoute : routes[tag]) as UntypedRoute | undefined
 	if (route === undefined) return Effect.fail(new RoutingError({ method: tag, message: "No route" }))
-	return route(payload as never, current).pipe(
+	return route(payload, current).pipe(
 		Effect.tap((target) => Effect.annotateCurrentSpan({ "rpc.target": formatTarget(target) })),
 		Effect.withSpan("HazelRpc.route", { attributes: { "rpc.method": tag } }),
 	)

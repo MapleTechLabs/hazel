@@ -6,7 +6,7 @@
 import { HttpApiBuilder } from "effect/http-api"
 import { SQLite, schema } from "@hazel/db"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
-import { BotCommandRepo, BotRepo } from "@hazel/backend-core"
+import { BotCommandRepo, BotRepo, Crypto } from "@hazel/backend-core"
 import { CurrentUser, InternalServerError, UnauthorizedError } from "@hazel/domain"
 import {
 	BotCommandExecutionAccepted,
@@ -34,17 +34,7 @@ import { callObject } from "../worker/objects/calls.ts"
 import { ActiveIntegrationsCall, IntegrationAccessTokenCall } from "../worker/objects/org/integrations.ts"
 import { BotInstallRegionCall } from "../worker/objects/org/bot-install-grants.ts"
 import { createSseHeartbeatStream } from "./bot-commands.sse.ts"
-
-/**
- * Hash a token using SHA-256 (Web Crypto API)
- */
-async function hashToken(token: string): Promise<string> {
-	const encoder = new TextEncoder()
-	const data = encoder.encode(token)
-	const hashBuffer = await crypto.subtle.digest("SHA-256", data)
-	const hashArray = Array.from(new Uint8Array(hashBuffer))
-	return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("")
-}
+import { orInternalServerError } from "../lib/infra-errors"
 
 const toIso = (value: Date | DateTime.Utc | null) =>
 	value === null ? null : DateTime.isDateTime(value) ? DateTime.formatIso(value) : value.toISOString()
@@ -99,7 +89,7 @@ export const validateBotToken = Effect.gen(function* () {
 	}
 
 	const token = authHeader.slice(7)
-	const tokenHash = yield* Effect.promise(() => hashToken(token))
+	const tokenHash = yield* (yield* Crypto).sha256Hex(token)
 
 	const botRepo = yield* BotRepo
 	const botOption = yield* botRepo.findByTokenHash(tokenHash)
@@ -201,16 +191,7 @@ export const HttpBotCommandsLive = HttpApiBuilder.group(HazelApi, "bot-commands"
 				yield* projectBot(bot.id, true)
 
 				return new SyncBotCommandsResponse({ syncedCount })
-			}).pipe(
-				Effect.catchTag("DatabaseError", (error) =>
-					Effect.fail(
-						InternalServerError.withCause({
-							message: "Database error while syncing commands",
-							cause: error,
-						}),
-					),
-				),
-			),
+			}).pipe(orInternalServerError("Database error while syncing commands")),
 		)
 		// Execute a bot command (user auth)
 		.handle("executeBotCommand", ({ params, payload }) =>
@@ -441,15 +422,6 @@ export const HttpBotCommandsLive = HttpApiBuilder.group(HazelApi, "bot-commands"
 				}
 
 				return new UpdateBotSettingsResponse({ success: true })
-			}).pipe(
-				Effect.catchTag("DatabaseError", () =>
-					Effect.fail(
-						new InternalServerError({
-							message: "Database error while updating bot settings",
-							detail: "Database error",
-						}),
-					),
-				),
-			),
+			}).pipe(orInternalServerError("Database error while updating bot settings")),
 		),
 )

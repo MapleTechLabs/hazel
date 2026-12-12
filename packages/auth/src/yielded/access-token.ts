@@ -195,14 +195,16 @@ export class AccessTokenVerifier extends Context.Service<
 			> = Option.match(config.inlineJwks, {
 				onSome: (json) =>
 					Layer.unwrap(
-						Effect.try({
-							try: () => JSON.parse(json) as unknown,
-							catch: () =>
-								new AccessTokenConfigurationError({
-									key: "AUTH_ACCESS_TOKEN_JWKS",
-									message: "Expected valid JSON",
-								}),
-						}).pipe(Effect.map(Jwks.layerLocal)),
+						Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown))(json).pipe(
+							Effect.mapError(
+								() =>
+									new AccessTokenConfigurationError({
+										key: "AUTH_ACCESS_TOKEN_JWKS",
+										message: "Expected valid JSON",
+									}),
+							),
+							Effect.map(Jwks.layerLocal),
+						),
 					),
 				onNone: () =>
 					// After a failed fetch the verifier answers "unavailable" (503) for `cooldownMs`; the

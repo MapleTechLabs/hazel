@@ -10,12 +10,14 @@
  */
 import { Slack } from "@hazel/integrations"
 import { ExternalUserId } from "@hazel/schema"
-import { Effect, Option } from "effect"
+import { Effect, Option, Schema } from "effect"
 import type { ChatSyncInbound } from "../../chat-sync-inbound"
 import { readSlackDelivery, type SlackDelivery, type SlackUserLookup } from "./events"
 
 /** A Slack payload as JSON: an event, a nested message, or a delivery's body. */
 export type SlackJson = Record<string, unknown>
+
+const decodeWire = Schema.decodeSync(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))
 
 export interface SlackSimUser {
 	readonly id: string
@@ -131,8 +133,7 @@ export const makeSlackSimulator = <E, R>(params: {
 			(body) =>
 				Effect.gen(function* () {
 					// Over the wire, as the webhook parses it.
-					// SAFETY: a JSON round trip of an object literal is an object.
-					const wire = JSON.parse(JSON.stringify(body)) as SlackJson
+					const wire = decodeWire(JSON.stringify(body))
 					const entry: (typeof sent)[number] = { body: wire, outcome: "Undecodable" }
 					sent.push(entry)
 					const envelope = Slack.decodeSlackEnvelope(wire)

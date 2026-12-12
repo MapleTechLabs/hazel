@@ -10,7 +10,7 @@ import * as Customers from "@hazel/domain/customers"
 import { ChannelId, ConnectConversationId, ConnectInviteId, OrganizationId } from "@hazel/schema"
 import { type BadgeTone, Hazel } from "@hazel/ui/vocabulary/index"
 import { inArray } from "@tanstack/db"
-import { Cause, DateTime, Effect, Layer, Match, Option, Schema, Stream } from "effect"
+import { Cause, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
@@ -25,6 +25,7 @@ import {
 	successToast,
 } from "../../../modals/feedback"
 import { cardHeader, settingsCard, settingsColumn } from "../settings-card"
+import { epochMsOf } from "../../../lib/instant"
 
 export const Invite = Schema.Struct({
 	id: ConnectInviteId,
@@ -102,9 +103,6 @@ export type ConnectInvitesModel = typeof ConnectInvitesModel.Type
 const errorOf = (cause: Cause.Cause<unknown>) =>
 	Option.getOrUndefined(Cause.findErrorOption(cause)) as { readonly _tag?: string } | undefined
 
-const millisOf = (date: Date | DateTime.Utc) =>
-	date instanceof Date ? date.getTime() : DateTime.toEpochMillis(date)
-
 /** One answer of `connectShare.invite.listIncoming`, as the list message for `version`. */
 const listStream = (organizationId: OrganizationId, version: number) =>
 	Stream.fromEffect(
@@ -117,7 +115,7 @@ const listStream = (organizationId: OrganizationId, version: number) =>
 							id: invite.id,
 							hostOrganizationId: invite.hostOrganizationId,
 							status: invite.status,
-							createdAtMs: millisOf(invite.createdAt),
+							createdAtMs: epochMsOf(invite.createdAt),
 						})),
 					}),
 				),

@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest"
-import {
-	clearAccessToken,
-	getAccessToken,
-	invalidateAccessToken,
-	peekAccessToken,
-	readAccessToken,
-	SESSION_REJECTED_EVENT,
-} from "./access-token"
+import { Effect } from "effect"
+import { accessToken, clearAccessToken as clear, SESSION_REJECTED_EVENT } from "./access-token"
+
+const readAccessToken = () => Effect.runPromise(accessToken.read)
+/** A token, or none: a refused session and an API that did not answer alike. */
+const getAccessToken = () => readAccessToken().then((result) => (result === "unavailable" ? null : result))
+const peekAccessToken = () => Effect.runSync(accessToken.peek)
+const invalidateAccessToken = (token: string) => Effect.runSync(accessToken.invalidate(token))
+const clearAccessToken = () => Effect.runSync(clear)
 
 afterEach(() => {
 	clearAccessToken()
@@ -223,7 +224,8 @@ describe("peekAccessToken", () => {
 	})
 
 	it("hands out the cached token without waiting, and renews it when due", async () => {
-		vi.useFakeTimers()
+		// Only the clock: the exchange runs on Effect's scheduler, which needs real timers.
+		vi.useFakeTimers({ toFake: ["Date"] })
 		const fetch = vi
 			.fn<typeof globalThis.fetch>()
 			.mockResolvedValueOnce(Response.json({ token: "first", expiresIn: 300 }))
@@ -234,14 +236,15 @@ describe("peekAccessToken", () => {
 		expect(fetch).toHaveBeenCalledTimes(1)
 
 		// Due for renewal (under a minute left): still sent, and the renewal starts.
-		vi.advanceTimersByTime(250_000)
+		vi.setSystemTime(Date.now() + 250_000)
 		expect(peekAccessToken()).toBe("first")
 		await vi.waitFor(() => expect(peekAccessToken()).toBe("second"))
 		expect(fetch).toHaveBeenCalledTimes(2)
 	})
 
 	it("does not send a token about to expire", async () => {
-		vi.useFakeTimers()
+		// Only the clock: the exchange runs on Effect's scheduler, which needs real timers.
+		vi.useFakeTimers({ toFake: ["Date"] })
 		vi.stubGlobal(
 			"fetch",
 			vi.fn<typeof globalThis.fetch>(async () => Response.json({ token: "short", expiresIn: 10 })),

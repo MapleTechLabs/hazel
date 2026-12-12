@@ -12,13 +12,24 @@ import { Database, SQLite, schema } from "@hazel/db"
 import { CurrentUser } from "@hazel/domain"
 import { type ApiScope, CurrentBotScopes, PermissionError, scopesForRole } from "@hazel/domain/scopes"
 import { type ChannelId, ConnectConversationId, OrganizationId, type UserId } from "@hazel/schema"
-import { Clock, Context, Effect, Layer, Option } from "effect"
+import { Clock, Context, Effect, Layer, Option, Schema } from "effect"
 import { CurrentObject } from "../lib/current-object"
+import { MountChannelIdsJson } from "../worker/objects/meta"
 
 /** `_object_meta` keys `channel.setViewers` writes (see `worker/objects/effects/channel-effects.ts`). */
 const META_ORG = "organizationId"
 const META_CONVERSATION = "conversationId"
 const META_MOUNTS = "mountChannelIds"
+
+/** A value this object's own outbox wrote; one that does not decode serves no mounts. */
+const decodeMountChannelIds = (json: string) =>
+	Schema.decodeEffect(MountChannelIdsJson)(json).pipe(
+		Effect.catchTag("SchemaError", (error) =>
+			Effect.logWarning("Unreadable Connect mounts in _object_meta", { error }).pipe(
+				Effect.as<ReadonlyArray<ChannelId>>([]),
+			),
+		),
+	)
 
 /**
  * How long a reader this channel does not know waits for a grant on its way before it is refused:
@@ -73,10 +84,10 @@ export class ChannelViewers extends Context.Service<ChannelViewers>()("@hazel/ba
 
 		/** The Connect guest mounts this host channel's object serves (routed here by `channel_index`). */
 		const mountChannelIds = meta(META_MOUNTS).pipe(
-			Effect.map((value) =>
-				Option.match(value, {
-					onNone: () => [] as ReadonlyArray<string>,
-					onSome: (json) => JSON.parse(json) as ReadonlyArray<string>,
+			Effect.flatMap(
+				Option.match({
+					onNone: () => Effect.succeed<ReadonlyArray<ChannelId>>([]),
+					onSome: decodeMountChannelIds,
 				}),
 			),
 		)

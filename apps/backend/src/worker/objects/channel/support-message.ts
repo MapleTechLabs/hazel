@@ -27,34 +27,33 @@ export const SupportMessageCall = defineCall("channel.supportMessage", "channel"
 	error: MessageNotFoundError,
 })
 
-export const supportMessage = Effect.fn("ChannelObject.supportMessage")(
-	function* (payload: typeof SupportMessageCall.payload.Type) {
-		const db = yield* Database.Database
-		const viewer = yield* db.first(
-			SQLite.from(schema.channelViewersTable)
-				.select("userId")
-				.where(($) => [$.userId.eq(payload.userId)])
-				.limit(1),
-		)
-		const message = Option.isNone(viewer)
-			? Option.none()
-			: yield* db.first(
-					SQLite.from(schema.messagesTable)
-						.select("authorId", "createdAt", "content", "threadChannelId")
-						.where(($) => [$.id.eq(payload.messageId), $.deletedAt.isNull()])
-						.limit(1),
-				)
-		if (Option.isNone(message)) return yield* new MessageNotFoundError({ messageId: payload.messageId })
-		const { createdAt } = message.value
-		return {
-			authorId: message.value.authorId,
-			sentAt: createdAt instanceof Date ? createdAt.getTime() : DateTime.toEpochMillis(createdAt),
-			content: message.value.content,
-			threadChannelId: message.value.threadChannelId,
-		}
-	},
-	Effect.catchTag("DatabaseError", (error) => Effect.die(error)),
-)
+export const supportMessage = Effect.fn("ChannelObject.supportMessage")(function* (
+	payload: typeof SupportMessageCall.payload.Type,
+) {
+	const db = yield* Database.Database
+	const viewer = yield* db.first(
+		SQLite.from(schema.channelViewersTable)
+			.select("userId")
+			.where(($) => [$.userId.eq(payload.userId)])
+			.limit(1),
+	)
+	const message = Option.isNone(viewer)
+		? Option.none()
+		: yield* db.first(
+				SQLite.from(schema.messagesTable)
+					.select("authorId", "createdAt", "content", "threadChannelId")
+					.where(($) => [$.id.eq(payload.messageId), $.deletedAt.isNull()])
+					.limit(1),
+			)
+	if (Option.isNone(message)) return yield* new MessageNotFoundError({ messageId: payload.messageId })
+	const { createdAt } = message.value
+	return {
+		authorId: message.value.authorId,
+		sentAt: createdAt instanceof Date ? createdAt.getTime() : DateTime.toEpochMillis(createdAt),
+		content: message.value.content,
+		threadChannelId: message.value.threadChannelId,
+	}
+})
 
 /** A message's text as triage reads it: enough to judge, no more. */
 export const SUPPORT_CONTEXT_TEXT_MAX = 500
@@ -87,45 +86,44 @@ export const SupportContextCall = defineCall("channel.supportContext", "channel"
 	error: MessageNotFoundError,
 })
 
-export const supportContext = Effect.fn("ChannelObject.supportContext")(
-	function* (payload: typeof SupportContextCall.payload.Type) {
-		const db = yield* Database.Database
-		const anchor = yield* db.first(
-			SQLite.from(schema.messagesTable)
-				.select("id", "authorId", "createdAt", "content")
-				.where(($) => [$.id.eq(payload.messageId), $.deletedAt.isNull()])
-				.limit(1),
+export const supportContext = Effect.fn("ChannelObject.supportContext")(function* (
+	payload: typeof SupportContextCall.payload.Type,
+) {
+	const db = yield* Database.Database
+	const anchor = yield* db.first(
+		SQLite.from(schema.messagesTable)
+			.select("id", "authorId", "createdAt", "content")
+			.where(($) => [$.id.eq(payload.messageId), $.deletedAt.isNull()])
+			.limit(1),
+	)
+	if (Option.isNone(anchor)) return yield* new MessageNotFoundError({ messageId: payload.messageId })
+	const window = yield* db.run(
+		SQLite.from(schema.messagesTable)
+			.select("id", "authorId", "createdAt", "content")
+			.where(($) => [
+				$.deletedAt.isNull(),
+				$.createdAt.gte(new Date(payload.since)),
+				$.createdAt.lte(new Date(payload.until)),
+			])
+			.orderBy(($) => [[$.createdAt, "desc"]])
+			.limit(Math.max(1, Math.min(payload.limit, 50))),
+	)
+	const messages = [...window, anchor.value]
+		.map((row) => ({
+			id: row.id,
+			authorId: row.authorId,
+			sentAt:
+				row.createdAt instanceof Date
+					? row.createdAt.getTime()
+					: DateTime.toEpochMillis(row.createdAt),
+			content: Array.from(row.content).slice(0, SUPPORT_CONTEXT_TEXT_MAX).join(""),
+		}))
+		// The message is in the window, or was crowded out of it: once either way.
+		.filter(
+			(message, index, all) =>
+				message.sentAt >= payload.since &&
+				all.findIndex((other) => other.id === message.id) === index,
 		)
-		if (Option.isNone(anchor)) return yield* new MessageNotFoundError({ messageId: payload.messageId })
-		const window = yield* db.run(
-			SQLite.from(schema.messagesTable)
-				.select("id", "authorId", "createdAt", "content")
-				.where(($) => [
-					$.deletedAt.isNull(),
-					$.createdAt.gte(new Date(payload.since)),
-					$.createdAt.lte(new Date(payload.until)),
-				])
-				.orderBy(($) => [[$.createdAt, "desc"]])
-				.limit(Math.max(1, Math.min(payload.limit, 50))),
-		)
-		const messages = [...window, anchor.value]
-			.map((row) => ({
-				id: row.id,
-				authorId: row.authorId,
-				sentAt:
-					row.createdAt instanceof Date
-						? row.createdAt.getTime()
-						: DateTime.toEpochMillis(row.createdAt),
-				content: Array.from(row.content).slice(0, SUPPORT_CONTEXT_TEXT_MAX).join(""),
-			}))
-			// The message is in the window, or was crowded out of it: once either way.
-			.filter(
-				(message, index, all) =>
-					message.sentAt >= payload.since &&
-					all.findIndex((other) => other.id === message.id) === index,
-			)
-			.sort((a, b) => a.sentAt - b.sentAt)
-		return { messages }
-	},
-	Effect.catchTag("DatabaseError", (error) => Effect.die(error)),
-)
+		.sort((a, b) => a.sentAt - b.sentAt)
+	return { messages }
+})

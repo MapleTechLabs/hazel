@@ -13,7 +13,7 @@ export type Any = Schema.Top & {
 	readonly update: Schema.Top
 	readonly json: Schema.Top
 	readonly jsonCreate: Schema.Top
-	readonly jsonUpdate: Schema.Top
+	readonly jsonUpdate: Schema.Struct<Schema.Struct.Fields>
 }
 
 export {
@@ -152,76 +152,47 @@ export const Sensitive = <S extends Schema.Top>(schema: S): Sensitive<S> =>
 	})
 
 /** Maps a Struct's fields to optionalKey — for partial update payloads. */
-type PartialStruct<S extends Schema.Top> =
-	S extends Schema.Struct<infer F>
-		? Schema.Struct<{ readonly [K in keyof F]: Schema.optionalKey<F[K] & Schema.Top> }>
-		: never
+export type PartialStruct<Fields extends Schema.Struct.Fields> = Schema.Struct<
+	Struct_.Simplify<Readonly<{ [K in keyof Fields]: Struct_.Apply<typeof Schema.optionalKey, Fields[K]> }>>
+>
 
-export interface ExposedModel<
-	InsertSchema extends Schema.Top,
-	UpdateSchema extends Schema.Top,
-	JsonSchema extends Schema.Top,
-	CreateSchema extends Schema.Top,
-	PatchSchema extends Schema.Top,
-> {
-	readonly Insert: InsertSchema
-	readonly Update: UpdateSchema
-	readonly Schema: JsonSchema
-	readonly Create: CreateSchema
-	readonly Patch: PatchSchema
-	readonly PatchPartial: PartialStruct<PatchSchema>
+const partialOf = <Fields extends Schema.Struct.Fields>(
+	patch: Schema.Struct<Fields>,
+): PartialStruct<Fields> => patch.mapFields(Struct_.map(Schema.optionalKey))
+
+/** The schemas a model exposes: its insert, update and JSON variants, and the partial patch. */
+export interface ExposedModel<Model extends Any, PatchFields extends Schema.Struct.Fields> {
+	readonly Insert: Model["insert"]
+	readonly Update: Model["update"]
+	readonly Schema: Model["json"]
+	readonly Create: Model["jsonCreate"]
+	readonly Patch: Model["jsonUpdate"]
+	readonly PatchPartial: PartialStruct<PatchFields>
 }
 
 export interface ExposedModelWithRow<
-	RowSchema extends Any,
-	InsertSchema extends Schema.Top,
-	UpdateSchema extends Schema.Top,
-	JsonSchema extends Schema.Top,
-	CreateSchema extends Schema.Top,
-	PatchSchema extends Schema.Top,
-> extends ExposedModel<InsertSchema, UpdateSchema, JsonSchema, CreateSchema, PatchSchema> {
-	readonly Row: RowSchema
+	Model extends Any,
+	PatchFields extends Schema.Struct.Fields,
+> extends ExposedModel<Model, PatchFields> {
+	readonly Row: Model
 }
 
-export const expose = <
-	Model extends Any,
-	InsertSchema extends Schema.Top = Model["insert"],
-	UpdateSchema extends Schema.Top = Model["update"],
-	JsonSchema extends Schema.Top = Model["json"],
-	CreateSchema extends Schema.Top = Model["jsonCreate"],
-	PatchSchema extends Schema.Top = Model["jsonUpdate"],
->(
-	model: Model,
-	overrides: Partial<ExposedModel<InsertSchema, UpdateSchema, JsonSchema, CreateSchema, PatchSchema>> = {},
-): ExposedModel<InsertSchema, UpdateSchema, JsonSchema, CreateSchema, PatchSchema> => {
-	const patch = overrides.Patch ?? (model.jsonUpdate as unknown as PatchSchema)
-	return {
-		Insert: overrides.Insert ?? (model.insert as unknown as InsertSchema),
-		Update: overrides.Update ?? (model.update as unknown as UpdateSchema),
-		Schema: overrides.Schema ?? (model.json as unknown as JsonSchema),
-		Create: overrides.Create ?? (model.jsonCreate as unknown as CreateSchema),
-		Patch: patch,
-		PatchPartial: (patch as unknown as Schema.Struct<any>).mapFields(
-			Struct_.map(Schema.optionalKey),
-		) as PartialStruct<PatchSchema>,
-	}
-}
+export const expose = <Model extends Any, PatchFields extends Schema.Struct.Fields>(
+	model: Model & { readonly jsonUpdate: Schema.Struct<PatchFields> },
+): ExposedModel<Model, PatchFields> => ({
+	Insert: model.insert,
+	Update: model.update,
+	Schema: model.json,
+	Create: model.jsonCreate,
+	Patch: model.jsonUpdate,
+	PatchPartial: partialOf(model.jsonUpdate),
+})
 
-export const exposeWithRow = <
-	Model extends Any,
-	InsertSchema extends Schema.Top = Model["insert"],
-	UpdateSchema extends Schema.Top = Model["update"],
-	JsonSchema extends Schema.Top = Model["json"],
-	CreateSchema extends Schema.Top = Model["jsonCreate"],
-	PatchSchema extends Schema.Top = Model["jsonUpdate"],
->(
-	model: Model,
-	overrides: Partial<
-		ExposedModelWithRow<Model, InsertSchema, UpdateSchema, JsonSchema, CreateSchema, PatchSchema>
-	> = {},
-): ExposedModelWithRow<Model, InsertSchema, UpdateSchema, JsonSchema, CreateSchema, PatchSchema> => ({
-	...expose(model, overrides),
-	Row: overrides.Row ?? model,
+export const exposeWithRow = <Model extends Any, PatchFields extends Schema.Struct.Fields>(
+	model: Model & { readonly jsonUpdate: Schema.Struct<PatchFields> },
+): ExposedModelWithRow<Model, PatchFields> => ({
+	...expose(model),
+	Row: model,
 })
 
 // Helper utilities for common model fields

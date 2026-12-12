@@ -18,6 +18,7 @@
 		"ui:check": "bun scripts/generate.ts --check",
 		"gallery:dev": "vite --config src/gallery/vite.config.ts",
 		"test:web": "bun scripts/test-web.ts",
+		"compare:platforms": "bun scripts/compare-platforms.ts",
 		"verify:A1": "bun run typecheck && vitest run src/web src/conformance && bun scripts/test-web.ts --lane A1",
 		"verify:A2": "bun run typecheck && vitest run src/web src/conformance && bun scripts/test-web.ts --lane A2",
 		"verify:A3": "bun run typecheck && vitest run src/web src/conformance && bun scripts/test-web.ts --lane A3",
@@ -29,7 +30,7 @@
 	},
 	"dependencies": {
 		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
-		"@mapletechlabs/tessera": "https://codeload.github.com/MapleTechLabs/tessera/tar.gz/bbafac4350119ce7a376f15e1a59ad029c929027",
+		"@mapletechlabs/tessera": "https://codeload.github.com/MapleTechLabs/tessera/tar.gz/3ea40c150bbc24e611105b86407abeb6d39744b6",
 		"effect": "catalog:effect",
 		"prosemirror-commands": "^1.7.2",
 		"prosemirror-history": "^1.5.1",

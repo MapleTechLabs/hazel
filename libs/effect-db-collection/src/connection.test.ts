@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { Effect, Exit, Fiber } from "effect"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SyncConnection, type SyncConnectionOptions } from "./connection"
 import {
 	SyncConnectionClosedError,
@@ -6,9 +7,10 @@ import {
 	SyncSourceNotFoundError,
 	TxIdTimeoutError,
 } from "./errors"
+import { makeTestSyncRuntime, type TestSyncRuntime } from "./testing/clock"
 import { fakeSockets } from "./testing/fake-websocket"
 
-const silent = () => {}
+let clock: TestSyncRuntime
 
 const setup = (overrides: Partial<SyncConnectionOptions> = {}) => {
 	const sockets = fakeSockets()
@@ -24,7 +26,7 @@ const setup = (overrides: Partial<SyncConnectionOptions> = {}) => {
 		WebSocket: sockets.WebSocket,
 		backoff: { initialDelayMs: 1000, maxDelayMs: 30_000, multiplier: 2, jitter: false },
 		heartbeatIntervalMs: 25_000,
-		log: silent,
+		runtime: clock.runtime,
 		...overrides,
 	})
 	connection.start()
@@ -32,13 +34,11 @@ const setup = (overrides: Partial<SyncConnectionOptions> = {}) => {
 }
 
 /** Lets the token read resolve and the socket get created. */
-const flush = () => vi.advanceTimersByTimeAsync(0)
+const flush = () => clock.flush()
+const advance = (ms: number) => clock.advance(ms)
 
 beforeEach(() => {
-	vi.useFakeTimers()
-})
-afterEach(() => {
-	vi.useRealTimers()
+	clock = makeTestSyncRuntime()
 })
 
 describe("SyncConnection", () => {
@@ -63,15 +63,15 @@ describe("SyncConnection", () => {
 
 		sockets.latest("/sync/org/a")!.serverClose(1006)
 		expect(connection.status).toMatchObject({ state: "error", terminal: false, retryInMs: 1000 })
-		await vi.advanceTimersByTimeAsync(999)
+		await advance(999)
 		expect(sockets.count("/sync/org/a")).toBe(1)
-		await vi.advanceTimersByTimeAsync(1)
+		await advance(1)
 		expect(sockets.count("/sync/org/a")).toBe(2)
 
 		// Fails again before opening: the delay doubles.
 		sockets.latest("/sync/org/a")!.serverClose(1006)
 		expect(connection.status).toMatchObject({ state: "error", retryInMs: 2000 })
-		await vi.advanceTimersByTimeAsync(2000)
+		await advance(2000)
 		const socket = sockets.latest("/sync/org/a")!
 		expect(sockets.count("/sync/org/a")).toBe(3)
 		socket.open()
@@ -93,7 +93,7 @@ describe("SyncConnection", () => {
 			sockets.latest("/sync/org/a")!.serverClose(1006)
 			const status = connection.status
 			if (status.state !== "error") throw new Error("expected error")
-			await vi.advanceTimersByTimeAsync(status.retryInMs ?? 0)
+			await advance(status.retryInMs ?? 0)
 		}
 		expect(connection.status).toMatchObject({ state: "connecting" })
 		sockets.latest("/sync/org/a")!.serverClose(1006)
@@ -123,15 +123,15 @@ describe("SyncConnection", () => {
 		socket.receive({ _tag: "Ready", expiresInMs: 300_000 })
 
 		// 30s before expiry: `Reauth` with the next token, on the same socket.
-		await vi.advanceTimersByTimeAsync(269_999)
+		await advance(269_999)
 		expect(socket.sent.map((frame) => frame._tag)).toEqual(["Hello"])
-		await vi.advanceTimersByTimeAsync(1)
+		await advance(1)
 		expect(socket.sent.at(-1)).toEqual({ _tag: "Reauth", token: "token-2" })
 		expect(sockets.count("/sync/org/a")).toBe(1)
 
 		// The source moved the expiry: the next refresh follows it.
 		socket.receive({ _tag: "Reauthed", expiresInMs: 300_000 })
-		await vi.advanceTimersByTimeAsync(270_000)
+		await advance(270_000)
 		expect(socket.sent.at(-1)).toEqual({ _tag: "Reauth", token: "token-3" })
 
 		// A refused refresh closes with 4001: the rejected token is dropped and the socket reopens.
@@ -154,7 +154,7 @@ describe("SyncConnection", () => {
 		socket.open()
 		socket.commit(1, {}, true)
 		socket.receive({ _tag: "Ready", expiresInMs: 60_000 })
-		await vi.advanceTimersByTimeAsync(30_000)
+		await advance(30_000)
 		expect(invalidateToken).toHaveBeenCalledWith("token-1")
 		expect(socket.sent.at(-1)).toEqual({ _tag: "Reauth", token: "token-2" })
 
@@ -162,7 +162,7 @@ describe("SyncConnection", () => {
 		const other = setup({ heartbeatIntervalMs: 10_000_000 })
 		await flush()
 		other.sockets.latest("/sync/org/a")!.snapshot(1, {})
-		await vi.advanceTimersByTimeAsync(10_000_000)
+		await advance(10_000_000)
 		expect(other.sockets.latest("/sync/org/a")!.sent.map((frame) => frame._tag)).not.toContain("Reauth")
 	})
 
@@ -185,7 +185,7 @@ describe("SyncConnection", () => {
 		await expect(waiting).rejects.toBeInstanceOf(SyncSourceForbiddenError)
 		expect(connection.status).toMatchObject({ state: "error", terminal: true })
 		expect(connection.isSettled).toBe(true)
-		await vi.advanceTimersByTimeAsync(120_000)
+		await advance(120_000)
 		expect(sockets.count("/sync/org/a")).toBe(1)
 	})
 
@@ -203,8 +203,8 @@ describe("SyncConnection", () => {
 		expect(connection.status).toMatchObject({ state: "error" })
 		if (connection.status.state === "error")
 			expect(connection.status.error._tag).toBe("SyncConnectionError")
-		await vi.advanceTimersByTimeAsync(1000)
-		await vi.advanceTimersByTimeAsync(2000)
+		await advance(1000)
+		await advance(2000)
 		expect(sockets.count("/sync/org/a")).toBe(1)
 		expect(sockets.latest("/sync/org/a")!.protocols).toEqual(["hazel.v1", "t"])
 	})
@@ -214,16 +214,16 @@ describe("SyncConnection", () => {
 		await flush()
 		const socket = sockets.latest("/sync/org/a")!
 		socket.snapshot(1, {})
-		await vi.advanceTimersByTimeAsync(25_000)
+		await advance(25_000)
 		expect(socket.sent.at(-1)).toEqual({ _tag: "Ping" })
 		socket.receive({ _tag: "Pong" })
-		await vi.advanceTimersByTimeAsync(25_000)
+		await advance(25_000)
 		expect(socket.isClosed).toBe(false)
 		// No answer to this ping.
-		await vi.advanceTimersByTimeAsync(25_000)
+		await advance(25_000)
 		expect(socket.isClosed).toBe(true)
 		expect(connection.status).toMatchObject({ state: "error" })
-		await vi.advanceTimersByTimeAsync(1000)
+		await advance(1000)
 		expect(sockets.count("/sync/org/a")).toBe(2)
 	})
 
@@ -236,14 +236,14 @@ describe("SyncConnection", () => {
 		connection.verify(5_000)
 		expect(socket.sent.at(-1)).toEqual({ _tag: "Ping" })
 		socket.receive({ _tag: "Pong" })
-		await vi.advanceTimersByTimeAsync(5_000)
+		await advance(5_000)
 		expect(socket.isClosed).toBe(false)
 		// Not answered (the app was suspended and the socket died): reopened well before the heartbeat.
 		connection.verify(5_000)
-		await vi.advanceTimersByTimeAsync(5_000)
+		await advance(5_000)
 		expect(socket.isClosed).toBe(true)
 		expect(connection.status).toMatchObject({ state: "error" })
-		await vi.advanceTimersByTimeAsync(1000)
+		await advance(1000)
 		expect(sockets.count("/sync/org/a")).toBe(2)
 	})
 
@@ -253,16 +253,16 @@ describe("SyncConnection", () => {
 		const socket = sockets.latest("/sync/org/a")!
 		socket.snapshot(1, {})
 		// One second before the heartbeat would tick, the app comes back.
-		await vi.advanceTimersByTimeAsync(24_000)
+		await advance(24_000)
 		connection.verify(5_000)
-		await vi.advanceTimersByTimeAsync(2_000)
+		await advance(2_000)
 		expect(socket.isClosed).toBe(false)
 		socket.receive({ _tag: "Pong" })
 		// The heartbeat restarted at verify: its next Ping is a whole interval later, and is judged a
 		// whole interval after that, not by verify's timer.
-		await vi.advanceTimersByTimeAsync(23_000)
+		await advance(23_000)
 		expect(socket.sent.at(-1)).toEqual({ _tag: "Ping" })
-		await vi.advanceTimersByTimeAsync(5_000)
+		await advance(5_000)
 		expect(socket.isClosed).toBe(false)
 	})
 
@@ -273,11 +273,11 @@ describe("SyncConnection", () => {
 		socket.snapshot(1, {})
 		connection.verify(5_000)
 		socket.receive({ _tag: "Pong" })
-		await vi.advanceTimersByTimeAsync(1_000)
+		await advance(1_000)
 		const sent = socket.sent.length
 		connection.verify(5_000)
 		expect(socket.sent.length).toBe(sent + 1)
-		await vi.advanceTimersByTimeAsync(5_000)
+		await advance(5_000)
 		expect(socket.isClosed).toBe(true)
 	})
 
@@ -323,7 +323,7 @@ describe("SyncConnection", () => {
 			txid: "org:a:9",
 			timeout: 5000,
 		})
-		await vi.advanceTimersByTimeAsync(5000)
+		await advance(5000)
 		await assertion
 		await expect(waiting.catch((e) => e)).resolves.toBeInstanceOf(TxIdTimeoutError)
 	})
@@ -339,7 +339,7 @@ describe("SyncConnection", () => {
 		socket.receive({ _tag: "Rows", table: "channels", upserts: [{ id: "c1" }], deletes: [] })
 		expect(runs).toHaveLength(0)
 		socket.serverClose(1006)
-		await vi.advanceTimersByTimeAsync(1000)
+		await advance(1000)
 		const next = sockets.latest("/sync/org/a")!
 		next.open()
 		expect(next.sent[0]).toEqual({ _tag: "Hello", since: null, paging: true })
@@ -358,7 +358,7 @@ describe("SyncConnection", () => {
 			getToken: () => new Promise((resolve) => void (releaseToken = resolve)),
 			WebSocket: sockets.WebSocket,
 			backoff: { initialDelayMs: 1000, maxDelayMs: 30_000, multiplier: 2, jitter: false },
-			log: silent,
+			runtime: clock.runtime,
 		})
 		expect(connection.phaseTag).toBe("Idle")
 		connection.start()
@@ -368,7 +368,7 @@ describe("SyncConnection", () => {
 		expect(connection.phaseTag).toBe("Open")
 		sockets.latest("/sync/org/a")!.serverClose(1006)
 		expect(connection.phaseTag).toBe("Backoff")
-		await vi.advanceTimersByTimeAsync(1000)
+		await advance(1000)
 		releaseToken("t2")
 		await flush()
 		expect(connection.phaseTag).toBe("Open")
@@ -389,14 +389,14 @@ describe("SyncConnection", () => {
 			WebSocket: sockets.WebSocket,
 			backoff: { initialDelayMs: 1000, maxDelayMs: 30_000, multiplier: 2, jitter: false },
 			tokenTimeoutMs: 15_000,
-			log: silent,
+			runtime: clock.runtime,
 		})
 		connection.start()
 		expect(connection.phaseTag).toBe("AwaitingToken")
-		await vi.advanceTimersByTimeAsync(15_000)
+		await advance(15_000)
 		expect(connection.phaseTag).toBe("Backoff")
 		expect(connection.status).toMatchObject({ state: "error", terminal: false })
-		await vi.advanceTimersByTimeAsync(1000)
+		await advance(1000)
 		expect(reads).toHaveLength(2)
 		// The hung read answering late changes nothing; the fresh one opens the socket.
 		reads[0]!("late")
@@ -417,7 +417,7 @@ describe("SyncConnection", () => {
 			baseUrl: "https://sync.test",
 			getToken: () => new Promise((resolve) => void reads.push(resolve)),
 			WebSocket: sockets.WebSocket,
-			log: silent,
+			runtime: clock.runtime,
 		})
 		connection.start()
 		connection.resync()
@@ -454,7 +454,7 @@ describe("SyncConnection", () => {
 		connection.retryNow()
 		connection.resync()
 		connection.start()
-		await vi.advanceTimersByTimeAsync(60_000)
+		await advance(60_000)
 		expect(sockets.count("/sync/org/a")).toBe(2)
 		await expect(connection.awaitSeq(9, 1000)).rejects.toBeInstanceOf(SyncConnectionClosedError)
 	})
@@ -483,7 +483,86 @@ describe("SyncConnection", () => {
 		await flush()
 		expect(sockets.count("/sync/org/a")).toBe(2)
 		// The skipped backoff timer does not open a third socket.
-		await vi.advanceTimersByTimeAsync(5000)
+		await advance(5000)
 		expect(sockets.count("/sync/org/a")).toBe(2)
+	})
+	it("jitters each backoff delay over 50-150% of its step, never past the cap", async () => {
+		const { sockets, connection } = setup({
+			backoff: { initialDelayMs: 1000, maxDelayMs: 6000, multiplier: 2, jitter: true },
+		})
+		const delays: Array<number> = []
+		for (let i = 0; i < 6; i++) {
+			await flush()
+			sockets.latest("/sync/org/a")!.serverClose(1006)
+			const status = connection.status
+			if (status.state !== "error") throw new Error("expected error")
+			delays.push(status.retryInMs ?? -1)
+			await advance(status.retryInMs ?? 0)
+		}
+		const steps = [1000, 2000, 4000, 6000, 6000, 6000]
+		delays.forEach((delay, i) => {
+			expect(delay).toBeGreaterThanOrEqual(steps[i]! * 0.5)
+			expect(delay).toBeLessThanOrEqual(Math.min(steps[i]! * 1.5, 6000))
+		})
+		expect(sockets.count("/sync/org/a")).toBe(7)
+	})
+
+	it("resumes after a drop from the last committed seq, not the cut-off run", async () => {
+		const { sockets, connection } = setup()
+		await flush()
+		const first = sockets.latest("/sync/org/a")!
+		first.snapshot(5, {})
+		first.receive({ _tag: "Begin", reset: false })
+		first.receive({ _tag: "Rows", table: "channels", upserts: [{ id: "c1" }], deletes: [] })
+		first.serverClose(1006)
+		await advance(1000)
+		const second = sockets.latest("/sync/org/a")!
+		second.open()
+		expect(second.sent[0]).toEqual({ _tag: "Hello", since: 5, paging: true })
+		second.commit(6, {})
+		second.receive({ _tag: "Ready" })
+		expect(connection.status.state).toBe("ready")
+		expect(connection.lastSeq).toBe(6)
+	})
+
+	it("close fails every pending wait with SyncConnectionClosedError and drops it", async () => {
+		const { sockets, connection } = setup()
+		await flush()
+		sockets.latest("/sync/org/a")!.snapshot(1, {})
+		const first = connection.awaitSeq(4, 60_000)
+		const second = connection.awaitSeq(9, 60_000)
+		expect(connection.pendingWaits).toBe(2)
+		connection.close()
+		await expect(first).rejects.toBeInstanceOf(SyncConnectionClosedError)
+		await expect(second).rejects.toBeInstanceOf(SyncConnectionClosedError)
+		expect(connection.pendingWaits).toBe(0)
+	})
+
+	it("an interrupted wait is dropped, and its timeout never fires", async () => {
+		const { sockets, connection } = setup()
+		await flush()
+		sockets.latest("/sync/org/a")!.snapshot(1, {})
+		const fiber = clock.runtime.fork(connection.awaitSeqEffect(5, 5000))
+		expect(connection.pendingWaits).toBe(1)
+		await clock.runtime.promise(Fiber.interrupt(fiber))
+		expect(connection.pendingWaits).toBe(0)
+		await advance(10_000)
+		const exit = await clock.runtime.promise(Fiber.await(fiber))
+		expect(Exit.hasInterrupts(exit)).toBe(true)
+		// A later wait for the same seq still resolves.
+		const waiting = clock.runtime.promise(connection.awaitSeqEffect(5, 5000).pipe(Effect.as("done")))
+		sockets.latest("/sync/org/a")!.commit(5, {})
+		await expect(waiting).resolves.toBe("done")
+	})
+
+	it("closing interrupts every timer: no reconnect, ping or token read after it", async () => {
+		const { sockets, connection, getToken } = setup()
+		await flush()
+		sockets.latest("/sync/org/a")!.serverClose(1006)
+		expect(connection.phaseTag).toBe("Backoff")
+		connection.close()
+		await advance(600_000)
+		expect(sockets.count("/sync/org/a")).toBe(1)
+		expect(getToken).toHaveBeenCalledTimes(1)
 	})
 })

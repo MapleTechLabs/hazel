@@ -21,11 +21,7 @@ import { DateTime, Effect, Option } from "effect"
 import { HazelApi } from "../api"
 import { AgentAccess } from "../services/agent-access"
 import { agentOAuthConfig, mcpResourceUrl } from "./agent-oauth"
-
-const internal = (message: string) => (cause: unknown) =>
-	Effect.logError(message, { cause }).pipe(
-		Effect.andThen(Effect.fail(new InternalServerError({ message }))),
-	)
+import { orInternalServerError } from "../lib/infra-errors"
 
 const toGrantInfo = (grant: schema.AgentGrant) =>
 	new AgentGrantInfo({
@@ -51,6 +47,7 @@ const withParams = (uri: string, params: Record<string, string | undefined>) => 
 export const HttpAgentAccessLive = HttpApiBuilder.group(HazelApi, "agentAccess", (handlers) =>
 	Effect.gen(function* () {
 		const access = yield* AgentAccess
+		// Invariant: a missing or malformed setting is a misconfigured deploy, so a defect.
 		const { apiOrigin } = yield* agentOAuthConfig.pipe(Effect.orDie)
 
 		return handlers
@@ -65,7 +62,7 @@ export const HttpAgentAccessLive = HttpApiBuilder.group(HazelApi, "agentAccess",
 						logoUri: client.value.logoUri,
 						redirectHost: new URL(query.redirect_uri).host || query.redirect_uri,
 					})
-				}).pipe(Effect.catchTag("DatabaseError", internal("Could not load the agent client"))),
+				}).pipe(orInternalServerError("Could not load the agent client")),
 			)
 			.handle("authorizeAgent", ({ payload }) =>
 				Effect.gen(function* () {
@@ -96,7 +93,7 @@ export const HttpAgentAccessLive = HttpApiBuilder.group(HazelApi, "agentAccess",
 					})
 					yield* Effect.annotateCurrentSpan({ "agent.client_id": client.value.id })
 					return back({ code })
-				}).pipe(Effect.catchTag("DatabaseError", internal("Could not authorize the agent"))),
+				}).pipe(orInternalServerError("Could not authorize the agent")),
 			)
 			.handle("listAgentGrants", () =>
 				Effect.gen(function* () {
@@ -106,14 +103,14 @@ export const HttpAgentAccessLive = HttpApiBuilder.group(HazelApi, "agentAccess",
 						grants: grants.map(toGrantInfo),
 						mcpUrl: mcpResourceUrl(apiOrigin),
 					})
-				}).pipe(Effect.catchTag("DatabaseError", internal("Could not list agent grants"))),
+				}).pipe(orInternalServerError("Could not list agent grants")),
 			)
 			.handle("revokeAgentGrant", ({ params }) =>
 				Effect.gen(function* () {
 					const user = yield* CurrentUser.Context
 					const revoked = yield* access.revokeGrant(user.id, params.grantId)
 					if (!revoked) return yield* new AgentGrantNotFoundError({ grantId: params.grantId })
-				}).pipe(Effect.catchTag("DatabaseError", internal("Could not revoke the agent grant"))),
+				}).pipe(orInternalServerError("Could not revoke the agent grant")),
 			)
 			.handle("createAgentToken", ({ payload }) =>
 				Effect.gen(function* () {
@@ -127,7 +124,7 @@ export const HttpAgentAccessLive = HttpApiBuilder.group(HazelApi, "agentAccess",
 						grant: toGrantInfo(created.grant),
 						token: created.token,
 					})
-				}).pipe(Effect.catchTag("DatabaseError", internal("Could not create the token"))),
+				}).pipe(orInternalServerError("Could not create the token")),
 			)
 	}),
 )

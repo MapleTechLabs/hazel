@@ -31,6 +31,7 @@ import { Cause, Clock, Effect, Exit, Option, Schema } from "effect"
 import { OrgExports, ORG_EXPORT_RETENTION_DAYS } from "../../../services/org-exports"
 import { callObject, defineCall } from "../calls"
 import { CHANNEL_EXPORT_TABLES, ChannelExportPageCall } from "../channel/export-page"
+import { encodeExportRows } from "../export-rows"
 import { channelTarget } from "../kinds"
 import { requireOrganizationId } from "./integrations"
 
@@ -83,9 +84,6 @@ const initialCursor: Cursor = {
 }
 
 type Row = Readonly<Record<string, unknown>>
-
-/** Dates as ISO strings. */
-const toJson = (row: { readonly id: string }): Row => JSON.parse(JSON.stringify(row))
 
 interface OrgSection {
 	readonly table: string
@@ -355,7 +353,7 @@ const readNext = (organizationId: OrganizationId, cursor: Cursor) =>
 			}
 			const limit = exportTuning.orgPage
 			const read = yield* current.read(organizationId, cursor.after, limit)
-			const rows = read.map(toJson)
+			const rows = encodeExportRows(read)
 			const last = read[read.length - 1]
 			const finished = rows.length < limit || last === undefined
 			return {
@@ -454,129 +452,126 @@ export const OrgExportTickCall = defineCall("org.exportTick", "org", {
 	error: Schema.Never,
 })
 
-export const exportTick = Effect.fn("OrgObject.exportTick")(
-	function* () {
-		const organizationId = yield* requireOrganizationId
-		const db = yield* Database.Database
-		const exports = yield* OrgExports
-		const found = yield* activeExport
-		if (Option.isNone(found)) return { stepped: false }
-		const row = found.value
-		const now = yield* Clock.currentTimeMillis
-		const saved = Option.getOrElse(decodeCursor(row.cursor), () => initialCursor)
-		if (saved.retryAt !== null && saved.retryAt > now) return { stepped: false }
+export const exportTick = Effect.fn("OrgObject.exportTick")(function* () {
+	const organizationId = yield* requireOrganizationId
+	const db = yield* Database.Database
+	const exports = yield* OrgExports
+	const found = yield* activeExport
+	if (Option.isNone(found)) return { stepped: false }
+	const row = found.value
+	const now = yield* Clock.currentTimeMillis
+	const saved = Option.getOrElse(decodeCursor(row.cursor), () => initialCursor)
+	if (saved.retryAt !== null && saved.retryAt > now) return { stepped: false }
 
-		// `pending -> running` is written with the first step's outcome (one statement, below), so
-		// the status, cursor, counts and retry state always move together. The channel count is
-		// read inside the step: a failure there is a failed step like any other.
-		const step = Effect.gen(function* () {
-			const channelCount =
-				row.status === "pending" ? yield* countChannels(organizationId) : row.channelCount
-			const deadline = now + exportTuning.stepMs
-			const lines: Array<string> = []
-			if (row.partCount === 0 && saved.phase === "org" && saved.section === 0 && saved.after === null) {
-				lines.push(
-					`${JSON.stringify({
-						table: "export",
-						row: {
-							format: EXPORT_FORMAT,
-							version: EXPORT_FORMAT_VERSION,
-							exportId: row.id,
-							organizationId,
-							requestedBy: row.requestedBy,
-							createdAt: row.createdAt.toISOString(),
-						},
-					})}\n`,
-				)
-			}
-			let bytes = 0
-			let rows = 0
-			let channelsDone = 0
-			let cursor: Cursor = { ...saved, attempts: 0, retryAt: null }
-			while (cursor.phase !== "done") {
-				const page: Page = yield* readNext(organizationId, cursor)
-				for (const each of page.lines) {
-					lines.push(each)
-					bytes += each.length
-				}
-				rows += page.rows
-				if (page.channelDone) channelsDone += 1
-				cursor = page.cursor
-				if (bytes >= exportTuning.partBytes || (yield* Clock.currentTimeMillis) >= deadline) break
-			}
-			const done = cursor.phase === "done"
-			if (done) {
-				lines.push(
-					`${JSON.stringify({ table: "end", row: { exportId: row.id, rowCount: row.rowCount + rows } })}\n`,
-				)
-			}
-			const body = lines.join("")
-			const wrote = body.length > 0
-			if (wrote) yield* exports.putPart(organizationId, row.id, row.partCount, body)
-			return {
-				channelCount,
-				cursor,
-				done,
-				rows,
-				channelsDone,
-				bytes: wrote ? new TextEncoder().encode(body).length : 0,
-				wrote,
-			}
-		})
-
-		const exit = yield* Effect.exit(step)
-		const updatedAt = new Date()
-		if (Exit.isSuccess(exit)) {
-			const result = exit.value
-			const completedAt = result.done ? updatedAt : null
-			yield* db.run(
-				SQLite.update(exportsTable)
-					.set({
-						cursor: encodeCursor(result.cursor),
-						status: result.done ? "ready" : "running",
-						partCount: row.partCount + (result.wrote ? 1 : 0),
-						rowCount: row.rowCount + result.rows,
-						byteSize: row.byteSize + result.bytes,
-						channelCount: result.channelCount,
-						channelsDone: Math.min(result.channelCount, row.channelsDone + result.channelsDone),
-						error: null,
-						updatedAt,
-						completedAt,
-						expiresAt:
-							completedAt === null
-								? null
-								: new Date(completedAt.getTime() + ORG_EXPORT_RETENTION_DAYS * 86_400_000),
-					})
-					// Only from the status this step started in (no other writer moved it meanwhile).
-					.where(($) => [$.id.eq(row.id), $.status.eq(row.status)]),
+	// `pending -> running` is written with the first step's outcome (one statement, below), so
+	// the status, cursor, counts and retry state always move together. The channel count is
+	// read inside the step: a failure there is a failed step like any other.
+	const step = Effect.gen(function* () {
+		const channelCount =
+			row.status === "pending" ? yield* countChannels(organizationId) : row.channelCount
+		const deadline = now + exportTuning.stepMs
+		const lines: Array<string> = []
+		if (row.partCount === 0 && saved.phase === "org" && saved.section === 0 && saved.after === null) {
+			lines.push(
+				`${JSON.stringify({
+					table: "export",
+					row: {
+						format: EXPORT_FORMAT,
+						version: EXPORT_FORMAT_VERSION,
+						exportId: row.id,
+						organizationId,
+						requestedBy: row.requestedBy,
+						createdAt: row.createdAt.toISOString(),
+					},
+				})}\n`,
 			)
-			return { stepped: true }
 		}
-		// Interrupted (the instance is going away): the next alarm resumes from the saved cursor.
-		if (Exit.hasInterrupts(exit)) return yield* Effect.interrupt
-		const attempts = saved.attempts + 1
-		const failed = attempts >= MAX_ATTEMPTS
-		const message = Cause.pretty(exit.cause).slice(0, 1000)
-		yield* Effect.logWarning("Organization export step failed", {
-			exportId: row.id,
-			attempts,
-			error: message,
-		})
+		let bytes = 0
+		let rows = 0
+		let channelsDone = 0
+		let cursor: Cursor = { ...saved, attempts: 0, retryAt: null }
+		while (cursor.phase !== "done") {
+			const page: Page = yield* readNext(organizationId, cursor)
+			for (const each of page.lines) {
+				lines.push(each)
+				bytes += each.length
+			}
+			rows += page.rows
+			if (page.channelDone) channelsDone += 1
+			cursor = page.cursor
+			if (bytes >= exportTuning.partBytes || (yield* Clock.currentTimeMillis) >= deadline) break
+		}
+		const done = cursor.phase === "done"
+		if (done) {
+			lines.push(
+				`${JSON.stringify({ table: "end", row: { exportId: row.id, rowCount: row.rowCount + rows } })}\n`,
+			)
+		}
+		const body = lines.join("")
+		const wrote = body.length > 0
+		if (wrote) yield* exports.putPart(organizationId, row.id, row.partCount, body)
+		return {
+			channelCount,
+			cursor,
+			done,
+			rows,
+			channelsDone,
+			bytes: wrote ? new TextEncoder().encode(body).length : 0,
+			wrote,
+		}
+	})
+
+	const exit = yield* Effect.exit(step)
+	const updatedAt = new Date()
+	if (Exit.isSuccess(exit)) {
+		const result = exit.value
+		const completedAt = result.done ? updatedAt : null
 		yield* db.run(
 			SQLite.update(exportsTable)
 				.set({
-					cursor: encodeCursor({ ...saved, attempts, retryAt: now + RETRY_BASE_MS * attempts }),
-					// A first step that failed leaves it `pending` (its channel count is still unread).
-					status: failed ? "failed" : row.status,
-					error: failed ? "The export could not be completed. Try again." : null,
+					cursor: encodeCursor(result.cursor),
+					status: result.done ? "ready" : "running",
+					partCount: row.partCount + (result.wrote ? 1 : 0),
+					rowCount: row.rowCount + result.rows,
+					byteSize: row.byteSize + result.bytes,
+					channelCount: result.channelCount,
+					channelsDone: Math.min(result.channelCount, row.channelsDone + result.channelsDone),
+					error: null,
 					updatedAt,
+					completedAt,
+					expiresAt:
+						completedAt === null
+							? null
+							: new Date(completedAt.getTime() + ORG_EXPORT_RETENTION_DAYS * 86_400_000),
 				})
+				// Only from the status this step started in (no other writer moved it meanwhile).
 				.where(($) => [$.id.eq(row.id), $.status.eq(row.status)]),
 		)
 		return { stepped: true }
-	},
-	Effect.catchTag("DatabaseError", (error) => Effect.die(error)),
-)
+	}
+	// Interrupted (the instance is going away): the next alarm resumes from the saved cursor.
+	if (Exit.hasInterrupts(exit)) return yield* Effect.interrupt
+	const attempts = saved.attempts + 1
+	const failed = attempts >= MAX_ATTEMPTS
+	const message = Cause.pretty(exit.cause).slice(0, 1000)
+	yield* Effect.logWarning("Organization export step failed", {
+		exportId: row.id,
+		attempts,
+		error: message,
+	})
+	yield* db.run(
+		SQLite.update(exportsTable)
+			.set({
+				cursor: encodeCursor({ ...saved, attempts, retryAt: now + RETRY_BASE_MS * attempts }),
+				// A first step that failed leaves it `pending` (its channel count is still unread).
+				status: failed ? "failed" : row.status,
+				error: failed ? "The export could not be completed. Try again." : null,
+				updatedAt,
+			})
+			.where(($) => [$.id.eq(row.id), $.status.eq(row.status)]),
+	)
+	return { stepped: true }
+})
 
 /** The row as clients see it (`@hazel/domain/models` `OrganizationExport`), without the cursor. */
 export const toExportModel = ({ cursor: _cursor, ...row }: schema.OrganizationExport) => row

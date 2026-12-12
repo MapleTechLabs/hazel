@@ -14,7 +14,8 @@ import { currentServer } from "~/config/server"
 import { comboLabel } from "~/lib/keybindings/key-combo"
 import { commonMessage } from "~/lib/error-messages"
 import { badgedTitle } from "../platform/badge"
-import { isPublicRoute, orgSlugOf, titleOf } from "../route"
+import { isPublicRoute } from "@hazel/shared-screens/app/gate"
+import { orgSlugOf, titleOf } from "../route"
 import type { CurrentUser, Organization } from "../session"
 import { LINK_PREVIEW_URL } from "../chat/unfurl"
 import { assistantContextOf, column, setupHrefOf, toggleButton } from "./assistant"
@@ -58,16 +59,18 @@ import {
 	sectionContent,
 } from "./sections"
 import { dockSidebarOf, sectionLayoutOf } from "../shell/sections"
-import { IncomingCall } from "../voice/IncomingCall"
-import { VoiceCall } from "../voice/VoiceCall"
-import { VOICE_SLOT_EMPTY, VoicePanel } from "../voice/VoicePanel"
+import { VoiceCall } from "@hazel/shared-screens/voice/VoiceCall"
+import { VoicePanel } from "@hazel/shared-screens/voice/VoicePanel"
+import { canShowCallPopup } from "../platform/call-popup"
+import { WebIncomingCall } from "../voice/call"
 import {
 	CALL_CHAT_FRAME,
 	PAGE_UNDER_VOICE_STAGE,
 	SHELL_UNDER_VOICE_STAGE,
+	VOICE_SLOT_EMPTY,
 	VOICE_STAGE_SLOT,
 	VoiceStage,
-} from "../voice/VoiceStage"
+} from "../voice/stage"
 import { subscriptions as subscriptionsOf } from "./subscriptions"
 import { AppRoute } from "./routes"
 import { authOf, OrgState, Session } from "./state"
@@ -182,7 +185,7 @@ const hasSidebarPanel = (model: AppModel) =>
 	!model.isMobile && !model.isSidebarCollapsed && dockSidebarOf(model.route) !== null
 
 /**
- * The call in full (`voice/VoiceStage.ts`), over the page and beside the sidebar: the main column's
+ * The call in full (`voice/stage.ts`), over the page and beside the sidebar: the main column's
  * whole box on a wide screen, the whole screen on a phone (its tab bar and the call's own bar
  * under it). Hidden while the view draws nothing: minimised, or no call.
  */
@@ -249,7 +252,7 @@ const children = (h: H, model: AppModel, data: ShellData) => {
 						`fixed bottom-4 left-20 z-40 w-88 rounded-xl border border-border bg-overlay shadow-lg [#app:has([data-hz=callStage])_&]:invisible ${VOICE_SLOT_EMPTY}`,
 					)
 					.children(VoicePanel(h, { key: "voice-bar", props: { layout: "bar" } })),
-		// Someone calling in a DM (`voice/IncomingCall.ts`): over everything, at the top. The desktop
+		// Someone calling in a DM (`@hazel/shared-screens/voice/IncomingCall.ts`): over everything, at the top. The desktop
 		// app rings in a window of its own, and this stays empty.
 		h.div
 			.key("incoming-call")
@@ -263,7 +266,7 @@ const children = (h: H, model: AppModel, data: ShellData) => {
 				} ${VOICE_SLOT_EMPTY}`,
 			)
 			.children(
-				IncomingCall(h, {
+				WebIncomingCall(h, {
 					key: "incoming-call",
 					props: {
 						organizationId: data.organization.id,
@@ -271,7 +274,7 @@ const children = (h: H, model: AppModel, data: ShellData) => {
 						orgSlug: data.orgSlug,
 						soundEnabled: model.soundSettings.enabled,
 						soundVolume: model.soundSettings.volume,
-						isMobile: model.isMobile,
+						ringsElsewhere: canShowCallPopup(),
 					},
 				}),
 			),
@@ -329,7 +332,7 @@ const railInputsOf = (model: AppModel, data: ShellData): RailInputs => ({
 
 /** `$orgSlug/layout.tsx` + `AppSidebar` + `SidebarInset` (`shell/app-shell.ts`). */
 const orgShell = (h: H, model: AppModel, data: ShellData) =>
-	// The voice call around the shell (`voice/VoiceCall.ts`). It draws nothing itself; kept at the
+	// The voice call around the shell (`@hazel/shared-screens/voice/VoiceCall.ts`). It draws nothing itself; kept at the
 	// shell's root it outlives every route, and its panel, bar and call view read it from below.
 	VoiceCall(h, {
 		key: "voice",

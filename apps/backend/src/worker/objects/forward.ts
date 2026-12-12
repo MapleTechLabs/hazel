@@ -23,6 +23,7 @@ export const invokeObject = (
 	principal: InvokePrincipal,
 ): Effect.Effect<Exit.Exit<unknown, unknown>, InternalServerError> =>
 	Effect.gen(function* () {
+		// Invariant: the tag names a known RPC and the values are our own, typed by its schemas; a failure is a bug, so a defect.
 		const rpc = yield* rpcFor(tag).pipe(Effect.orDie)
 		const encoded = yield* encodePayload(rpc, payload).pipe(Effect.orDie)
 		const encodedPrincipal = yield* encodeInvokePrincipal(principal).pipe(Effect.orDie)
@@ -37,6 +38,7 @@ export const invokeObject = (
 					}),
 				),
 			)
+		// Invariant: the object encoded this exit with the same RPC schema; a failure is a bug, so a defect.
 		return yield* decodeExit(rpc, response.exit).pipe(Effect.orDie)
 	}).pipe(
 		Effect.withSpan("ObjectRpc.forward", {

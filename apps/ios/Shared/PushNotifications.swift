@@ -1,3 +1,4 @@
+import HazelContracts
 import HazelUI
 import os
 import UIKit
@@ -86,9 +87,9 @@ final class PushCenter: NSObject {
 
     /// The APNs host this build's token belongs to (`pushDevice.register`'s `environment`).
     #if DEBUG
-    nonisolated static let environment = "development"
+    nonisolated static let environment = PushDeviceRegister.Payload.Environment.development
     #else
-    nonisolated static let environment = "production"
+    nonisolated static let environment = PushDeviceRegister.Payload.Environment.production
     #endif
 
     /// Whatever shows the app's screens, for a tap's path.
@@ -301,7 +302,7 @@ final class PushCenter: NSObject {
     }
 
     private static func answer(_ token: String) -> [String: Any] {
-        ["token": token, "bundleId": Bundle.main.bundleIdentifier ?? "", "environment": environment]
+        ["token": token, "bundleId": Bundle.main.bundleIdentifier ?? "", "environment": environment.rawValue]
     }
 
     /// This device's token: asks APNs each time (iOS answers at once, and with a new token after a
@@ -435,7 +436,7 @@ final class PushCenter: NSObject {
         center.removeDeliveredNotifications(withIdentifiers: Array(read))
         // The widget counts notifications, not alerts: a local one (a failed reply) is not one.
         let notifications = Set(deliveredNotifications.compactMap {
-            ($0.request.content.userInfo["hazel"] as? [String: Any])?["notificationId"] as? String
+            PushPayload.Hazel(userInfo: $0.request.content.userInfo)?.notificationId
         } + [push.notificationId].compactMap { $0 })
         let channelId = push.channelId
         WidgetInbox.write { $0.read(channelId: channelId, notifications: notifications) }
@@ -451,7 +452,7 @@ final class PushCenter: NSObject {
         content.title = "Your reply wasn't sent"
         content.body = "Open Hazel to try again."
         content.threadIdentifier = push.channelId
-        if let path = push.path { content.userInfo = ["hazel": ["path": path, "channelId": push.channelId]] }
+        if let path = push.path { content.userInfo = PushPayload.Hazel(path: path, channelId: push.channelId).userInfo }
         try? await UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: "reply-failed-\(push.requestId)", content: content, trigger: nil)
         )
@@ -488,7 +489,7 @@ extension PushCenter: UNUserNotificationCenterDelegate {
     }
 }
 
-/// What a push names (`ApnsPayload.hazel`, `apps/backend/src/services/apns.ts`).
+/// What a push names (`hazel`, `PushPayload.Hazel`, generated from `@hazel/domain/push`).
 struct PushRef: Sendable {
     let requestId: String
     let channelId: String
@@ -499,16 +500,13 @@ struct PushRef: Sendable {
     let organizationId: String?
 
     nonisolated init?(_ notification: UNNotification) {
-        let content = notification.request.content
-        guard let hazel = content.userInfo["hazel"] as? [String: Any], let channelId = hazel["channelId"] as? String else {
-            return nil
-        }
+        guard let hazel = PushPayload.Hazel(userInfo: notification.request.content.userInfo) else { return nil }
         requestId = notification.request.identifier
-        self.channelId = channelId
-        notificationId = hazel["notificationId"] as? String
-        path = hazel["path"] as? String
-        messageId = hazel["messageId"] as? String
-        organizationId = hazel["organizationId"] as? String
+        channelId = hazel.channelId
+        notificationId = hazel.notificationId
+        path = hazel.path
+        messageId = hazel.messageId
+        organizationId = hazel.organizationId
     }
 }
 
@@ -565,7 +563,8 @@ enum PushTokens {
 }
 
 /// The API calls the actions make: one RPC each over `POST /rpc` (NDJSON, as the script's own client
-/// sends them), with the session as a bearer, so the API authorizes them as any other call.
+/// sends them), with the session as a bearer, so the API authorizes them as any other call. The
+/// payloads and answers are the contracts' (`HazelContracts`, generated from `@hazel/domain`).
 enum PushActions {
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -578,41 +577,40 @@ enum PushActions {
     /// `pushDevice.register`: this device's token for the signed-in user (idempotent), with its VoIP
     /// token when PushKit has handed one (absent, the API forgets any it had).
     nonisolated static func register(_ token: String, voipToken: String?) async throws {
-        var payload: [String: Any] = [
-            "token": token,
-            "environment": PushCenter.environment,
-            "bundleId": Bundle.main.bundleIdentifier ?? "",
-        ]
-        if let voipToken { payload["voipToken"] = voipToken }
-        try await call("pushDevice.register", payload)
+        try await call(PushDeviceRegister.self, .init(
+            token: token,
+            environment: PushCenter.environment,
+            bundleId: Bundle.main.bundleIdentifier ?? "",
+            voipToken: voipToken
+        ))
     }
 
     /// `pushDevice.unregister`: the API forgets this device's token.
     nonisolated static func unregister(_ token: String) async throws {
-        try await call("pushDevice.unregister", ["token": token])
+        try await call(PushDeviceUnregister.self, .init(token: token))
     }
 
     /// `channelMember.clearNotifications`: the channel read, its notifications gone.
     nonisolated static func markRead(_ push: PushRef) async throws {
-        try await call("channelMember.clearNotifications", ["channelId": push.channelId])
+        try await call(ChannelMemberClearNotifications.self, .init(channelId: push.channelId))
     }
 
     /// `message.create` in the push's channel, sent once (nothing retries it; a failure tells the user).
     nonisolated static func reply(_ text: String, to push: PushRef) async throws {
         guard let account = PushAccount.current else { throw PushError.signedOut }
-        try await call("message.create", [
-            "channelId": push.channelId,
-            "authorId": account.userId,
-            "content": text,
-            "embeds": NSNull(),
-            "replyToMessageId": NSNull(),
-            "threadChannelId": NSNull(),
-            "deletedAt": NSNull(),
-            "clientNonce": UUID().uuidString.lowercased(),
-        ])
+        try await call(MessageCreate.self, .init(
+            channelId: push.channelId,
+            authorId: account.userId,
+            content: text,
+            embeds: nil,
+            replyToMessageId: nil,
+            threadChannelId: nil,
+            deletedAt: nil,
+            clientNonce: UUID().uuidString.lowercased()
+        ))
     }
 
-    nonisolated private static func call(_ tag: String, _ payload: [String: Any]) async throws {
+    nonisolated private static func call<C: RpcContract>(_ contract: C.Type, _ payload: C.Payload) async throws {
         guard let account = PushAccount.current, let credential = NativeVault.sessionCredential() else {
             throw PushError.signedOut
         }
@@ -620,28 +618,20 @@ enum PushActions {
         request.httpMethod = "POST"
         request.setValue("application/ndjson", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(credential)", forHTTPHeaderField: "Authorization")
-        let message: [String: Any] = ["_tag": "Request", "id": "1", "tag": tag, "payload": payload, "headers": []]
-        var body = try JSONSerialization.data(withJSONObject: message)
-        body.append(0x0A)
-        request.httpBody = body
+        request.httpBody = try RpcRequest<C>(payload: payload).line()
         let (data, response) = try await session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { throw PushError.refused("\(tag): HTTP \(status)") }
-        try exitOf(data, tag: tag)
-    }
-
-    /// The answer's `Exit` line: a success, or the failure's first error tag.
-    nonisolated static func exitOf(_ data: Data, tag: String) throws {
-        for line in data.split(separator: 0x0A) {
-            guard let object = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
-                  object["_tag"] as? String == "Exit", let exit = object["exit"] as? [String: Any]
-            else { continue }
-            if exit["_tag"] as? String == "Success" { return }
-            let cause = (exit["cause"] as? [[String: Any]])?.first
-            let error = (cause?["error"] as? [String: Any])?["_tag"] as? String
-            throw PushError.refused("\(tag): \(error ?? "failed")")
+        guard status == 200 else { throw PushError.refused("\(C.tag): HTTP \(status)") }
+        switch RpcOutcome<C>.of(data) {
+        case .success:
+            return
+        case let .failure(error):
+            throw PushError.refused("\(C.tag): \(error?.rawValue ?? "failed")")
+        case .defect:
+            throw PushError.refused("\(C.tag): failed")
+        case nil:
+            throw PushError.refused("\(C.tag): no answer")
         }
-        throw PushError.refused("\(tag): no answer")
     }
 }
 

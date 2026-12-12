@@ -1,9 +1,10 @@
 import { encodeMuxData, type SyncServerFrame } from "@hazel/domain/sync"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SyncHub } from "./hub"
+import { makeTestSyncRuntime, type TestSyncRuntime } from "./testing/clock"
 import { type FakeSocket, fakeSockets } from "./testing/fake-websocket"
 
-const silent = () => {}
+let clock: TestSyncRuntime
 
 const setup = () => {
 	const sockets = fakeSockets()
@@ -17,13 +18,14 @@ const setup = () => {
 		multiplex: true,
 		backoff: { initialDelayMs: 1000, maxDelayMs: 30_000, multiplier: 2, jitter: false },
 		releaseGraceMs: 0,
-		log: silent,
+		services: clock.runtime.services,
 	})
 	return { sockets, hub, invalidateToken }
 }
 
 /** Lets the token reads resolve and the streams get created. */
-const flush = () => vi.advanceTimersByTimeAsync(0)
+const flush = () => clock.flush()
+const advance = (ms: number) => clock.advance(ms)
 
 const send = (socket: FakeSocket, id: number, frame: SyncServerFrame) =>
 	socket.receiveRaw(encodeMuxData(id, JSON.stringify(frame)))
@@ -39,10 +41,7 @@ const snapshot = (socket: FakeSocket, id: number, seq: number) => {
 const opens = (socket: FakeSocket) => socket.sent.filter((frame) => frame._tag === "Open")
 
 beforeEach(() => {
-	vi.useFakeTimers()
-})
-afterEach(() => {
-	vi.useRealTimers()
+	clock = makeTestSyncRuntime()
 })
 
 describe("SyncMux", () => {
@@ -98,7 +97,7 @@ describe("SyncMux", () => {
 
 		first.serverClose(1006)
 		expect(user.connection.status.state).toBe("error")
-		await vi.advanceTimersByTimeAsync(1000)
+		await advance(1000)
 		expect(sockets.all).toHaveLength(2)
 		const second = sockets.all[1]!
 		second.open()
@@ -121,13 +120,13 @@ describe("SyncMux", () => {
 
 		// Asleep, or a network change the browser has not noticed: the next stream never opens (inside
 		// the user's heartbeat window, which would find the dead socket on its own).
-		await vi.advanceTimersByTimeAsync(20_000)
+		await advance(20_000)
 		const org = hub.acquire("org", "o")
 		await flush()
-		await vi.advanceTimersByTimeAsync(15_000)
+		await advance(15_000)
 		expect(first.closedWith).toEqual({ code: 1000, reason: "unresponsive" })
 
-		await vi.advanceTimersByTimeAsync(2000)
+		await advance(2000)
 		expect(sockets.all).toHaveLength(2)
 		const second = sockets.all[1]!
 		second.open()
@@ -151,12 +150,12 @@ describe("SyncMux", () => {
 		socket.open()
 		snapshot(socket, 0, 4)
 
-		await vi.advanceTimersByTimeAsync(15_000)
+		await advance(15_000)
 		expect(socket.isClosed).toBe(false)
 		expect(socket.sent.at(-1)).toEqual({ _tag: "Close", id: 1 })
 		expect(user.connection.status.state).toBe("ready")
 		expect(org.connection.status.state).toBe("error")
-		await vi.advanceTimersByTimeAsync(1000)
+		await advance(1000)
 		expect(opens(socket).map((frame) => frame.sourceId)).toEqual(["u", "o", "o"])
 	})
 
@@ -164,10 +163,10 @@ describe("SyncMux", () => {
 		const { sockets, hub } = setup()
 		const org = hub.acquire("org", "o")
 		await flush()
-		await vi.advanceTimersByTimeAsync(15_000)
+		await advance(15_000)
 		expect(sockets.all[0]!.closedWith).toEqual({ code: 1000, reason: "timeout" })
 		expect(org.connection.status.state).toBe("error")
-		await vi.advanceTimersByTimeAsync(1000)
+		await advance(1000)
 		expect(sockets.all).toHaveLength(2)
 	})
 
@@ -183,7 +182,7 @@ describe("SyncMux", () => {
 		expect(socket.sent.at(-1)).toEqual({ _tag: "Close", id: 0 })
 		send(socket, 0, { _tag: "Begin", reset: true })
 		expect(socket.isClosed).toBe(false)
-		await vi.advanceTimersByTimeAsync(10_000)
+		await advance(10_000)
 		expect(socket.closedWith).toEqual({ code: 1000, reason: "idle" })
 	})
 
@@ -199,10 +198,10 @@ describe("SyncMux", () => {
 
 		// Back from a suspension: the socket is dead and says nothing to anyone.
 		user.connection.verify(5_000)
-		await vi.advanceTimersByTimeAsync(5_000)
+		await advance(5_000)
 		expect(first.closedWith).toEqual({ code: 1000, reason: "unresponsive" })
 		expect(org.connection.status.state).toBe("error")
-		await vi.advanceTimersByTimeAsync(1000)
+		await advance(1000)
 		// Both reconnect through a new socket, not the dead one.
 		expect(sockets.all).toHaveLength(2)
 		const second = sockets.all[1]!
@@ -227,11 +226,11 @@ describe("SyncMux", () => {
 		user.connection.verify(5_000)
 		// The socket lives: the org's source answers, only the user's does not.
 		send(socket, 1, { _tag: "Pong" })
-		await vi.advanceTimersByTimeAsync(5_000)
+		await advance(5_000)
 		expect(socket.isClosed).toBe(false)
 		expect(socket.sent.at(-1)).toEqual({ _tag: "Close", id: 0 })
 		expect(org.connection.status.state).toBe("ready")
-		await vi.advanceTimersByTimeAsync(1000)
+		await advance(1000)
 		// The user's source reopens on the same socket.
 		expect(sockets.all).toHaveLength(1)
 		expect(opens(socket).at(-1)).toMatchObject({ id: 2, kind: "user", sourceId: "u" })
