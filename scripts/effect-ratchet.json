@@ -57,22 +57,20 @@
 		"moduleLet": 1,
 		"stringId": 60,
 		"switch": 19,
-		"tryCatch": 28,
-		"webStorage": 6
+		"tryCatch": 25
 	},
 	"apps/web": {
-		"asNever": 9,
+		"asNever": 8,
 		"asUnknownAs": 1,
 		"bigFile": 1,
 		"catchCause": 7,
 		"effectPromise": 4,
-		"jsonParse": 3,
 		"moduleLet": 11,
 		"newPromise": 5,
 		"orDie": 2,
 		"stringId": 19,
-		"tryCatch": 21,
-		"webStorage": 22
+		"tryCatch": 13,
+		"webStorage": 5
 	},
 	"bots/hazel-bot": {
 		"asAny": 10,
@@ -186,12 +184,12 @@
 		"asAny": 3,
 		"asNever": 16,
 		"bigFile": 1,
-		"jsonParse": 4,
+		"jsonParse": 1,
 		"moduleLet": 8,
 		"newPromise": 4,
 		"orDie": 1,
 		"stringId": 3,
 		"switch": 5,
-		"tryCatch": 10
+		"tryCatch": 9
 	}
 }
