@@ -11,7 +11,9 @@ describe("a thread's derived id", () => {
 		const viaDigest = await Effect.runPromise(
 			threadChannelIdOf(messageId).pipe(Effect.provide(Digest.layerWebCrypto)),
 		)
-		expect(viaDigest).toBe(await derivedThreadChannelId(messageId))
+		expect(viaDigest).toBe(await Effect.runPromise(derivedThreadChannelId(messageId)))
+		// Pinned: a thread created before keeps its id.
+		expect(viaDigest).toBe("8a9dbf22-f60c-487e-94a9-d6532b32a9f9")
 		expect(viaDigest).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
 	})
 })
