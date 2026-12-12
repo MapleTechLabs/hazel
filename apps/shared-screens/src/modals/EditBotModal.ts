@@ -19,7 +19,7 @@ import {
 	scopesOf,
 } from "./bot-form"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
-import { toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, type FailureMessage, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 /** Today's `EditBot` request: the settings pages' bot, its avatar already resolved. */
@@ -57,6 +57,8 @@ export const EditBotMessage = UiSchema.TaggedEnum({
 })
 export type EditBotMessage = typeof EditBotMessage.Type
 
+const toastThen = <M>(copy: FailureMessage, message: M) => toast(errorToast(copy)).pipe(Effect.as(message))
+
 const notFound = {
 	BotNotFoundError: {
 		title: "Application not found",
@@ -87,10 +89,11 @@ export class UpdateBot extends Command.Service<UpdateBot>()("hazel/modals/Update
 							yield* toast(successToast(`Application "${payload.name}" updated successfully`))
 						}).pipe(
 							Effect.as(EditBotMessage.SucceededUpdateBot()),
-							Effect.catchCause((cause) =>
-								toast(errorToast(toFailureMessage(cause, notFound))).pipe(
-									Effect.as(EditBotMessage.FailedUpdateBot()),
-								),
+							Effect.catchTag("BotNotFoundError", () =>
+								toastThen(notFound.BotNotFoundError, EditBotMessage.FailedUpdateBot()),
+							),
+							catchCommonWith((reason) =>
+								toastThen(toFailureMessage(reason), EditBotMessage.FailedUpdateBot()),
 							),
 						),
 					),
@@ -117,15 +120,16 @@ export class ChangeBotAvatar extends Command.Service<ChangeBotAvatar>()("hazel/m
 						yield* toast(successToast("Avatar updated"))
 						return EditBotMessage.SucceededUploadAvatar({ avatarUrl })
 					}).pipe(
-						Effect.catchTag("BotAvatarUploadError", ({ title, description }) =>
-							toast(errorToast({ title, description: description ?? undefined })).pipe(
-								Effect.as(EditBotMessage.EndedUploadAvatar()),
-							),
-						),
-						Effect.catchCause((cause) =>
-							toast(errorToast(toFailureMessage(cause, notFound))).pipe(
-								Effect.as(EditBotMessage.EndedUploadAvatar()),
-							),
+						Effect.catchTags({
+							BotAvatarUploadError: ({ title, description }) =>
+								toast(errorToast({ title, description: description ?? undefined })).pipe(
+									Effect.as(EditBotMessage.EndedUploadAvatar()),
+								),
+							BotNotFoundError: () =>
+								toastThen(notFound.BotNotFoundError, EditBotMessage.EndedUploadAvatar()),
+						}),
+						catchCommonWith((reason) =>
+							toastThen(toFailureMessage(reason), EditBotMessage.EndedUploadAvatar()),
 						),
 					),
 				)

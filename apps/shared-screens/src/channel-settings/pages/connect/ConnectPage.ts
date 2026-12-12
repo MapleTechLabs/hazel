@@ -17,7 +17,13 @@ import { liveQuery } from "../../../app/live"
 import { AppRequests } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import { errorToast, successToast, toast } from "../../../modals/feedback"
-import { CommonReason, isRetryableReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
+import {
+	catchFailureMessage,
+	catchCommonWith,
+	CommonReason,
+	isRetryableReason,
+	toFailureMessage,
+} from "../../../lib/failure-message"
 import { relativeTimeText } from "../../../lib/relative-time"
 import { channelStream } from "../../../shell/queries"
 import { pageHeader } from "../../ui"
@@ -109,9 +115,7 @@ export class GetOutgoingInvites extends Query.Service<GetOutgoingInvites>()(
 								})),
 						),
 						// BOUNDARY: a failed load reads as its common reason.
-						Effect.catchCause((cause) =>
-							Effect.fail(reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause)))),
-						),
+						catchCommonWith((reason) => Effect.fail(reason)),
 					),
 		),
 	)
@@ -128,15 +132,6 @@ const services = Effect.gen(function* () {
 	}
 })
 
-const failureCopy = (
-	cause: Cause.Cause<unknown>,
-	own: Readonly<Record<string, { title: string; description: string }>>,
-) => {
-	const error = Option.getOrUndefined(Cause.findErrorOption(cause))
-	const tag = typeof error === "object" && error !== null && "_tag" in error ? String(error._tag) : ""
-	return own[tag] ?? toFailureMessage(reasonOf(error), {})
-}
-
 export class RevokeInvite extends Command.Service<RevokeInvite>()("hazel/connect/RevokeInvite", {
 	args: { inviteId: ConnectInviteId },
 	success: ConnectMessage,
@@ -151,24 +146,23 @@ export class RevokeInvite extends Command.Service<RevokeInvite>()("hazel/connect
 							Effect.andThen(toast(successToast("Invite revoked"))),
 							Effect.as(ConnectMessage.SettledRevoke({ inviteId, succeeded: true })),
 							// BOUNDARY: every failure is a toast.
-							Effect.catchCause((cause) =>
-								toast(
-									errorToast(
-										failureCopy(cause, {
-											ConnectInviteNotFoundError: {
-												title: "Invite not found",
-												description:
-													"This invite may have already been revoked or expired.",
-											},
-											ConnectInviteInvalidStateError: {
-												title: "Cannot revoke",
-												description: "This invite is no longer in a revokable state.",
-											},
-										}),
+							catchFailureMessage(
+								{
+									ConnectInviteNotFoundError: {
+										title: "Invite not found",
+										description: "This invite may have already been revoked or expired.",
+									},
+									ConnectInviteInvalidStateError: {
+										title: "Cannot revoke",
+										description: "This invite is no longer in a revokable state.",
+									},
+								},
+								(copy) =>
+									toast(errorToast(copy)).pipe(
+										Effect.as(
+											ConnectMessage.SettledRevoke({ inviteId, succeeded: false }),
+										),
 									),
-								).pipe(
-									Effect.as(ConnectMessage.SettledRevoke({ inviteId, succeeded: false })),
-								),
 							),
 						),
 					),
@@ -203,17 +197,14 @@ export class DisconnectOrganization extends Command.Service<DisconnectOrganizati
 								),
 							),
 							// BOUNDARY: every failure is a toast.
-							Effect.catchCause((cause) =>
-								toast(
-									errorToast(
-										failureCopy(cause, {
-											ConnectConversationNotFoundError: {
-												title: "Connection not found",
-												description: "This organization may already be disconnected.",
-											},
-										}),
-									),
-								),
+							catchFailureMessage(
+								{
+									ConnectConversationNotFoundError: {
+										title: "Connection not found",
+										description: "This organization may already be disconnected.",
+									},
+								},
+								(copy) => toast(errorToast(copy)),
 							),
 							Effect.as(ConnectMessage.SettledDisconnect({ mountId })),
 						),

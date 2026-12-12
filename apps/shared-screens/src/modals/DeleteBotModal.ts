@@ -7,7 +7,7 @@ import { BotId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
-import { toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, type FailureMessage, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const DeleteBotProps = Schema.Struct({ botId: BotId, botName: Schema.String })
@@ -24,6 +24,9 @@ export const DeleteBotMessage = UiSchema.TaggedEnum({
 	FailedDeleteBot: {},
 })
 export type DeleteBotMessage = typeof DeleteBotMessage.Type
+
+const failedDelete = (copy: FailureMessage) =>
+	toast(errorToast(copy)).pipe(Effect.as(DeleteBotMessage.FailedDeleteBot()))
 
 const notFound = {
 	BotNotFoundError: {
@@ -49,11 +52,10 @@ export class DeleteBot extends Command.Service<DeleteBot>()("hazel/modals/Delete
 							yield* toast(successToast("Application deleted successfully"))
 						}).pipe(
 							Effect.as(DeleteBotMessage.SucceededDeleteBot()),
-							Effect.catchCause((cause) =>
-								toast(errorToast(toFailureMessage(cause, notFound))).pipe(
-									Effect.as(DeleteBotMessage.FailedDeleteBot()),
-								),
+							Effect.catchTag("BotNotFoundError", () =>
+								failedDelete(notFound.BotNotFoundError),
 							),
+							catchCommonWith((reason) => failedDelete(toFailureMessage(reason))),
 						),
 					),
 		),

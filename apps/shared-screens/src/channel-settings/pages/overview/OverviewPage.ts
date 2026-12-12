@@ -6,7 +6,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { ChannelIcon, ChannelId, CustomerAccountId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Layer, Option, Schema, Stream } from "effect"
+import { Effect, Layer, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { AppRequests } from "../../../app/requests"
 import { Session } from "../../../app/session"
@@ -16,7 +16,7 @@ import { groupIdOf } from "../../../customers/data/groups"
 import { makeCustomerQueries } from "../../../customers/data/queries"
 import { SuggestionPrompt } from "../../../customers/ui/SuggestionPrompt"
 import { errorToast, successToast, toast } from "../../../modals/feedback"
-import { type FailureMessage, reasonOf, toFailureMessage } from "../../../lib/failure-message"
+import { catchFailureMessage } from "../../../lib/failure-message"
 import { channelStream } from "../../../shell/queries"
 import { channelNameError } from "../../name-rules"
 import { pageHeader } from "../../ui"
@@ -86,12 +86,6 @@ export const OverviewMessage = UiSchema.TaggedEnum({
 export type OverviewMessage = typeof OverviewMessage.Type
 
 /** The failure's own copy by its tag, else its common reason's (no server text is shown). */
-const failureToast = (cause: Cause.Cause<unknown>, own: Readonly<Record<string, FailureMessage>>) => {
-	const error = Option.getOrUndefined(Cause.findErrorOption(cause))
-	const tag = typeof error === "object" && error !== null && "_tag" in error ? String(error._tag) : ""
-	return errorToast(own[tag] ?? toFailureMessage(reasonOf(error), {}))
-}
-
 /** The RPC client and the app's requests, captured when a Command's Layer builds. */
 const services = Effect.gen(function* () {
 	const rpc = yield* HazelRpc
@@ -122,15 +116,15 @@ export class SaveChannel extends Command.Service<SaveChannel>()("hazel/channel-s
 							Effect.andThen(toast(successToast("Channel updated successfully"))),
 							Effect.as(OverviewMessage.SucceededSave()),
 							// BOUNDARY: every failure is a toast; the form keeps its edits.
-							Effect.catchCause((cause) =>
-								toast(
-									failureToast(cause, {
-										ChannelNotFoundError: {
-											title: "Channel not found",
-											description: "This channel may have been deleted.",
-										},
-									}),
-								).pipe(Effect.as(OverviewMessage.FailedSave())),
+							catchFailureMessage(
+								{
+									ChannelNotFoundError: {
+										title: "Channel not found",
+										description: "This channel may have been deleted.",
+									},
+								},
+								(copy) =>
+									toast(errorToast(copy)).pipe(Effect.as(OverviewMessage.FailedSave())),
 							),
 						),
 					),
@@ -161,23 +155,25 @@ export class LinkCustomer extends Command.Service<LinkCustomer>()("hazel/channel
 						).pipe(
 							Effect.as(OverviewMessage.SettledCustomerLink({ failed: false })),
 							// BOUNDARY: every failure is a toast; the link stays as the server holds it.
-							Effect.catchCause((cause) =>
-								toast(
-									failureToast(cause, {
-										CustomersNotFoundError: {
-											title:
-												accountId === null
-													? "Couldn't unlink the customer"
-													: "Couldn't link the customer",
-											description: "The customer or channel is no longer available.",
-										},
-										CustomersInvalidRequestError: {
-											title: "Couldn't link the customer",
-											description:
-												"Threads and direct messages can't be linked to a customer.",
-										},
-									}),
-								).pipe(Effect.as(OverviewMessage.SettledCustomerLink({ failed: true }))),
+							catchFailureMessage(
+								{
+									CustomersNotFoundError: {
+										title:
+											accountId === null
+												? "Couldn't unlink the customer"
+												: "Couldn't link the customer",
+										description: "The customer or channel is no longer available.",
+									},
+									CustomersInvalidRequestError: {
+										title: "Couldn't link the customer",
+										description:
+											"Threads and direct messages can't be linked to a customer.",
+									},
+								},
+								(copy) =>
+									toast(errorToast(copy)).pipe(
+										Effect.as(OverviewMessage.SettledCustomerLink({ failed: true })),
+									),
 							),
 						),
 					),

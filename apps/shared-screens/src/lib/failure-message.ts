@@ -13,7 +13,7 @@ import type {
 	UnauthorizedError,
 } from "@hazel/domain/errors"
 import type { OptimisticActionError, SyncError } from "@hazel/effect-db-collection"
-import { Cause, Match, Option, Predicate, Schema } from "effect"
+import { Cause, Effect, Match, Option, Predicate, Schema } from "effect"
 import type { HttpClientError } from "effect/http"
 import type { RpcClientError } from "effect/rpc"
 
@@ -124,9 +124,91 @@ const isCommonError = (error: unknown): error is CommonError =>
 export const reasonOf = (error: unknown): CommonReason =>
 	isCommonError(error) ? commonReasonOf(error) : "Unexpected"
 
-/** The reason for a failed Effect's cause: its failure's reason; a defect or an interrupt is `Unexpected`. */
-export const reasonOfCause = (cause: Cause.Cause<unknown>): CommonReason =>
-	Option.match(Cause.findErrorOption(cause), { onNone: unexpected, onSome: reasonOf })
+// THE BOUNDARY
+
+/** A failed Effect's error to `onError`; a defect is logged, then `onDefect`; an interrupt stays one. */
+const boundary = <A, E, R, B, E2, R2>(
+	effect: Effect.Effect<A, E, R>,
+	onError: (error: E) => Effect.Effect<B, E2, R2>,
+	onDefect: () => Effect.Effect<B, E2, R2>,
+): Effect.Effect<A | B, E2, R | R2> =>
+	Effect.catchCause(effect, (cause) =>
+		Option.match(Cause.findErrorOption(cause), {
+			onSome: onError,
+			onNone: () =>
+				Cause.hasInterruptsOnly(cause)
+					? Effect.interrupt
+					: Effect.logError("Command failed unexpectedly", cause).pipe(Effect.andThen(onDefect())),
+		}),
+	)
+
+/**
+ * The one boundary for a Command, answering with an Effect. Run it after `Effect.catchTags` has
+ * handled the feature's own errors: every error left must be a `CommonError` (a feature error nothing
+ * handled is a type error) and becomes its common reason. A defect goes to the logger (and so the
+ * error reporter) and becomes "Unexpected", the generic toast. Interrupts stay interrupts.
+ */
+export const catchCommonWith =
+	<B, E2, R2>(onReason: (reason: CommonReason) => Effect.Effect<B, E2, R2>) =>
+	<A, E extends CommonError, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A | B, E2, R | R2> =>
+		boundary(
+			effect,
+			(error) => onReason(commonReasonOf(error)),
+			() => onReason("Unexpected"),
+		)
+
+/** `catchCommonWith` answering with a message. */
+export const catchCommon =
+	<M>(onReason: (reason: CommonReason) => M) =>
+	<A, E extends CommonError, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A | M, never, R> =>
+		catchCommonWith((reason) => Effect.succeed(onReason(reason)))(effect)
+
+/**
+ * The boundary for a Command that answers every failure with its copy: the feature's own errors by
+ * tag (`own` must name every error that is not a `CommonError`, so a new one is a type error), any
+ * other by its common reason, and a defect as "Unexpected".
+ *
+ * @example catchFailureMessage({ BotNotFoundError: { title: "Application not found" } }, (copy) => toast(errorToast(copy)))
+ */
+export const catchFailureMessage =
+	<Own extends { readonly [tag: string]: FailureMessage }, B, E2, R2>(
+		own: Own,
+		onMessage: (message: FailureMessage) => Effect.Effect<B, E2, R2>,
+	) =>
+	<A, E extends CommonError | { readonly _tag: keyof Own & string }, R>(
+		effect: Effect.Effect<A, E, R>,
+	): Effect.Effect<A | B, E2, R | R2> =>
+		boundary(
+			effect,
+			(error) =>
+				onMessage(
+					isCommonError(error)
+						? toFailureMessage(commonReasonOf(error))
+						: (own[error._tag] ?? UNEXPECTED_FAILURE),
+				),
+			() => onMessage(UNEXPECTED_FAILURE),
+		)
+
+/** A failure already in the feature's words: a literal, or a value with no `_tag`. */
+type OwnFailure = string | { readonly _tag?: never; readonly [key: string]: unknown }
+
+/**
+ * Keeps the feature's own failures and turns a common error into its reason, so a host can hand its
+ * page one failure type. Every tagged error must be mapped to the feature's words first. A defect is
+ * logged and fails with `Unexpected`.
+ */
+export const failCommon =
+	<Own extends OwnFailure>() =>
+	<A, E extends Own | CommonError, R>(
+		effect: Effect.Effect<A, E, R>,
+	): Effect.Effect<A, Own | CommonReason, R> =>
+		boundary(
+			effect,
+			(error): Effect.Effect<never, Own | CommonReason> =>
+				// SAFETY: a failure that is not a common error is one of `Own`, by `E`'s bound.
+				Effect.fail(isCommonError(error) ? commonReasonOf(error) : (error as Own)),
+			() => Effect.fail("Unexpected" as const),
+		)
 
 // RETRY POLICY
 
@@ -165,34 +247,21 @@ const isCommonReason = Schema.is(CommonReason)
 /** The feature's own copy: one message for each of its literals that is not a common reason. */
 export type OwnMessages<Own extends string> = { readonly [K in Exclude<Own, CommonReason>]: FailureMessage }
 
-/** Copy keyed by a failure's `_tag`, for a failed Effect's cause. */
-export type TagMessages = { readonly [tag: string]: FailureMessage }
-
-const tagOf = (error: unknown): string | undefined =>
-	Predicate.hasProperty(error, "_tag") && typeof error._tag === "string" ? error._tag : undefined
-
 /**
  * The one error-to-text mapper. A common reason gets the shared copy; a feature's own literal gets its
- * entry in `own`, which must cover exactly those literals. Given a failed Effect's cause, its failure's
- * `_tag` picks from `own`, else the failure's common reason does; a defect reads as `Unexpected`.
+ * entry in `own`, which must cover exactly those literals.
  *
  * @example toFailureMessage(reason, { NotFound: { title: "Channel not found" } })
  * @example toFailureMessage("Offline")
- * @example toFailureMessage(cause, { BotNotFoundError: { title: "Bot not found" } })
  */
 export function toFailureMessage(reason: CommonReason): FailureMessage
 export function toFailureMessage<Own extends string>(
 	reason: Own | CommonReason,
 	own: OwnMessages<Own>,
 ): FailureMessage
-export function toFailureMessage(cause: Cause.Cause<unknown>, own?: TagMessages): FailureMessage
 export function toFailureMessage(
-	failure: string | Cause.Cause<unknown>,
-	own: TagMessages = {},
+	failure: string,
+	own: { readonly [reason: string]: FailureMessage } = {},
 ): FailureMessage {
-	if (typeof failure === "string")
-		return isCommonReason(failure) ? COMMON_MESSAGES[failure] : (own[failure] ?? UNEXPECTED_FAILURE)
-	const error = Option.getOrUndefined(Cause.findErrorOption(failure))
-	const tag = tagOf(error)
-	return (tag === undefined ? undefined : own[tag]) ?? COMMON_MESSAGES[reasonOf(error)]
+	return isCommonReason(failure) ? COMMON_MESSAGES[failure] : (own[failure] ?? UNEXPECTED_FAILURE)
 }

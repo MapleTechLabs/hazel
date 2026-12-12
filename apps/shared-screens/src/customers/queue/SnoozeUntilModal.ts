@@ -10,7 +10,7 @@ import { Session } from "../../app/session"
 import { closeModal, errorToast, ModalEvents, toast } from "../../modals/feedback"
 import { modalServices } from "../../modals/services"
 import { makeCustomerActions } from "../data/actions"
-import { failureCopy, failureOf } from "./actions"
+import { catchSignalFailure, failureCopy } from "./actions"
 import { localDateOf, pickedSnoozeMs } from "./menus"
 
 export const SnoozeUntilProps = Schema.Struct({
@@ -54,9 +54,7 @@ export class SnoozeSignalUntil extends Command.Service<SnoozeSignalUntil>()(
 					snoozeSignalAction({ ...args, until: new Date(untilMs) }).pipe(
 						Effect.asVoid,
 						// BOUNDARY: every failure reads as its named or common reason.
-						Effect.catchCause((cause) =>
-							toast(errorToast(failureCopy("snooze", failureOf(cause.reasons[0])))),
-						),
+						catchSignalFailure((failure) => toast(errorToast(failureCopy("snooze", failure)))),
 						Effect.as(Component.noop),
 					),
 				)

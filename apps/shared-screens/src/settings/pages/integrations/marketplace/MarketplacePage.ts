@@ -6,11 +6,11 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { BotId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { ShowToast } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
 import { errorToast, successToast } from "../../../../modals/feedback"
-import { CommonReason, reasonOf, toFailureMessage } from "../../../../lib/failure-message"
+import { CommonReason, toFailureMessage, catchCommonWith } from "../../../../lib/failure-message"
 import { marketplaceBotCard, pageHeader } from "../../../integrations/cards"
 import { installedBotIdsStream, PublicBot, publicBotsStream } from "../../../integrations/data"
 
@@ -62,7 +62,7 @@ export class InstallBot extends Command.Service<InstallBot>()("hazel/settings/in
 						ActiveOrganizationRequiredError: () => failed("NoActiveOrganization"),
 					}),
 					// BOUNDARY: every other failure is a common reason, never server text.
-					Effect.catchCause((cause) => failed(reasonOf(Cause.squash(cause)))),
+					catchCommonWith(failed),
 				)
 			}
 		}),

@@ -3,8 +3,13 @@ import { Cause, Effect, Exit, Fiber, Schema } from "effect"
 import { HttpClientError, HttpClientRequest } from "effect/http"
 import { RpcClientError } from "effect/rpc"
 import { describe, expect, test } from "vitest"
-import { isRetryableError, reasonOf, toFailureMessage } from "@hazel/shared-screens/lib/failure-message"
-import { catchCommon, errorToast, errorToastOf, successToast } from "./actions"
+import {
+	catchCommon,
+	isRetryableError,
+	reasonOf,
+	toFailureMessage,
+} from "@hazel/shared-screens/lib/failure-message"
+import { errorToast, errorToastOf, successToast } from "./actions"
 
 /** The Command side of the error convention, and its copy. */
 
@@ -91,17 +96,6 @@ describe("toFailureMessage", () => {
 		const own = { NotFound: { title: "Channel not found" } }
 		expect(toFailureMessage<"NotFound">("NotFound", own)).toEqual({ title: "Channel not found" })
 		expect(toFailureMessage<"NotFound">("Timeout", own).title).toBe("Request timed out")
-	})
-
-	test("a cause gets its tag's own copy, else its reason's shared copy (the modals' path)", () => {
-		const own = { ChannelNotFoundError: { title: "Channel not found" } }
-		const notFound = new ChannelNotFoundError({ message: "gone" })
-		expect(toFailureMessage(Cause.fail(notFound), own)).toEqual({ title: "Channel not found" })
-		expect(toFailureMessage(Cause.fail(notFound))).toEqual(toFailureMessage("Unexpected"))
-		expect(toFailureMessage(Cause.fail(offline), own)).toEqual(toFailureMessage("Offline"))
-		expect(toFailureMessage(Cause.fail(unauthorized), own)).toEqual(toFailureMessage("SignedOut"))
-		expect(toFailureMessage(Cause.fail(serverError), own)).toEqual(toFailureMessage("Unexpected"))
-		expect(toFailureMessage(Cause.die(new Error("boom")), own)).toEqual(toFailureMessage("Unexpected"))
 	})
 
 	test("server text never reaches the copy", () => {

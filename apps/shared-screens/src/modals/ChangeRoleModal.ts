@@ -6,6 +6,7 @@ import { OrganizationMemberId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
+import { catchCommonWith } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const MemberRole = Schema.Literals(["member", "admin", "owner"])
@@ -45,6 +46,10 @@ export const roleOptions = (currentUserRole: string) => [
 	},
 ]
 
+const failedUpdateRole = toast(errorToast({ title: "Failed to update role" })).pipe(
+	Effect.as(ChangeRoleMessage.FailedUpdateRole()),
+)
+
 /** `updateMemberRoleAction`; the toast names the member and the new role. */
 export class UpdateRole extends Command.Service<UpdateRole>()("hazel/modals/UpdateRole", {
 	args: { memberId: OrganizationMemberId, role: MemberRole, name: Schema.String },
@@ -59,11 +64,9 @@ export class UpdateRole extends Command.Service<UpdateRole>()("hazel/modals/Upda
 						data.actions.updateMemberRoleAction({ memberId, role }).pipe(
 							Effect.andThen(toast(successToast(`${name}'s role has been updated to ${role}`))),
 							Effect.as(ChangeRoleMessage.SucceededUpdateRole()),
-							Effect.catchCause(() =>
-								toast(errorToast({ title: "Failed to update role" })).pipe(
-									Effect.as(ChangeRoleMessage.FailedUpdateRole()),
-								),
-							),
+							// A member who left meanwhile gets the generic copy.
+							Effect.catchTag("OrganizationMemberNotFoundError", () => failedUpdateRole),
+							catchCommonWith(() => failedUpdateRole),
 						),
 					),
 		),

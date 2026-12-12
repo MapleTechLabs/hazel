@@ -4,10 +4,10 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Option, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { Session } from "../app/session"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
-import { reasonOf, toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const CreateSectionProps = Schema.Struct({ session: Session })
@@ -52,15 +52,10 @@ export class CreateSection extends Command.Service<CreateSection>()("hazel/modal
 							Effect.andThen(toast(successToast("Section created successfully"))),
 							Effect.as(CreateSectionMessage.SucceededCreateSection()),
 							// BOUNDARY: the action names no failure of its own; every one reads as its common reason.
-							Effect.catchCause((cause) =>
-								toast(
-									errorToast(
-										toFailureMessage(
-											reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
-											{},
-										),
-									),
-								).pipe(Effect.as(CreateSectionMessage.FailedCreateSection())),
+							catchCommonWith((reason) =>
+								toast(errorToast(toFailureMessage(reason))).pipe(
+									Effect.as(CreateSectionMessage.FailedCreateSection()),
+								),
 							),
 						),
 					),

@@ -4,16 +4,16 @@
  * (my settings' profile) works on the same handles.
  */
 import { pickWithInput } from "@hazel/client-data/web"
-import { reasonOf } from "@hazel/shared-screens/lib/failure-message"
+import { failCommon } from "@hazel/shared-screens/lib/failure-message"
 import { AvatarCropper, CropFailedError } from "@hazel/shared-screens/my-settings/platform"
 import { cropImage, loadImage } from "~/utils/image-crop"
 import {
 	ImageUploads,
 	type PickedImage,
 	UploadFailedError,
-	type UploadTarget,
+	type UploadProblem,
 } from "@hazel/shared-screens/settings/shared/upload"
-import { Cause, Effect, Layer, Option } from "effect"
+import { Effect, Layer } from "effect"
 import { uploadFile } from "../data/upload"
 import { HazelApiClient, HazelApiClientLive } from "../rpc"
 
@@ -78,21 +78,10 @@ export const imageUploadsLayer = Layer.effect(
 						return Effect.fail(new UploadFailedError({ failure: "StorageCancelled" }))
 					return uploadFile(target, file).pipe(
 						Effect.provideService(HazelApiClient, api),
-						Effect.catchTag("UploadFailedError", (error) =>
-							Effect.fail(new UploadFailedError({ failure: error.problem })),
-						),
+						Effect.catchTag("UploadFailedError", (error) => Effect.fail(error.problem)),
 						// BOUNDARY: the presign's transport, auth and rate-limit failures read as their common reason.
-						Effect.catchCause((cause) =>
-							Effect.fail(
-								Option.match(Cause.findErrorOption(cause), {
-									onNone: () => new UploadFailedError({ failure: "Unexpected" }),
-									onSome: (error) =>
-										error instanceof UploadFailedError
-											? error
-											: new UploadFailedError({ failure: reasonOf(error) }),
-								}),
-							),
-						),
+						failCommon<UploadProblem>(),
+						Effect.mapError((failure) => new UploadFailedError({ failure })),
 					)
 				}),
 		})

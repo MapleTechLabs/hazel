@@ -6,10 +6,11 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { CustomerAccountId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Option, Predicate, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { closeModal, errorToast, ModalEvents, toast } from "../../modals/feedback"
 import { modalServices } from "../../modals/services"
 import { makeCustomerActions } from "../data/actions"
+import { catchCommonWith } from "../../lib/failure-message"
 
 export const CustomerEnvironmentProps = Schema.Struct({
 	organizationId: OrganizationId,
@@ -36,17 +37,7 @@ export type CustomerEnvironmentMessage = typeof CustomerEnvironmentMessage.Type
 /** The text as the store keeps it: trimmed, at most 60 characters, blank clears it. */
 export const environmentOf = (text: string): string | null => text.trim().slice(0, 60) || null
 
-/** The store's refusal in its own words, else the shared copy. */
-const refusalOf = (cause: Cause.Cause<unknown>): string | undefined => {
-	const error = Option.getOrUndefined(Cause.findErrorOption(cause))
-	return Predicate.hasProperty(error, "_tag") &&
-		error._tag === "CustomerGroupError" &&
-		Predicate.hasProperty(error, "message") &&
-		typeof error.message === "string"
-		? error.message
-		: undefined
-}
-
+/** Names a customer's environment; any failure shows one toast (`failedSet`). */
 export class SetCustomerEnvironment extends Command.Service<SetCustomerEnvironment>()(
 	"hazel/customers/SetEnvironment",
 	{
@@ -66,19 +57,19 @@ export class SetCustomerEnvironment extends Command.Service<SetCustomerEnvironme
 					setEnvironmentAction(args).pipe(
 						Effect.as(CustomerEnvironmentMessage.SucceededSetEnvironment()),
 						Effect.tapCause((cause) => Effect.logWarning("set environment failed", cause)),
-						// BOUNDARY: the store's refusal keeps its words; every other failure reads the same.
-						Effect.catchCause((cause) => {
-							const description = refusalOf(cause)
-							return toast({
-								...errorToast({ title: "Couldn't name the environment" }),
-								description: description ?? null,
-							}).pipe(Effect.as(CustomerEnvironmentMessage.FailedSetEnvironment()))
-						}),
+						// BOUNDARY: every failure reads the same, a customer gone meanwhile included.
+						Effect.catchTag("CustomersNotFoundError", () => failedSet),
+						catchCommonWith(() => failedSet),
 					),
 				)
 		}),
 	)
 }
+
+/** The toast for a failed name. */
+const failedSet = toast(errorToast({ title: "Couldn't name the environment" })).pipe(
+	Effect.as(CustomerEnvironmentMessage.FailedSetEnvironment()),
+)
 
 const CustomerEnvironmentDef = Hazel.component({
 	name: "CustomerEnvironmentModal",

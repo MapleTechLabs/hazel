@@ -12,6 +12,7 @@ import { Context, Effect, Layer, Schema, Stream } from "effect"
 import { ShowToast } from "../../app/requests"
 import { withData } from "../../app/live"
 import { formatTime, initialsOf } from "../format"
+import { catchCommonWith } from "../../lib/failure-message"
 
 export const Pin = Schema.Struct({
 	pinnedId: PinnedMessageId,
@@ -149,7 +150,7 @@ export class UnpinMessage extends Command.Service<UnpinMessage>()("hazel/chat/pi
 					}),
 					// BOUNDARY: any other failure rolls the pin back and says so once.
 					Effect.tapCause((cause) => Effect.logWarning("unpin failed", cause)),
-					Effect.catchCause(() =>
+					catchCommonWith((reason) =>
 						Effect.succeed(PinnedMessagesMessage.FailedUnpin({ reason: "Other" })),
 					),
 				)

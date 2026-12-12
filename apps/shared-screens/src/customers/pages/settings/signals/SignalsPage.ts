@@ -11,7 +11,7 @@ import { Effect, Layer, Schema } from "effect"
 import { Navigate, ShowToast } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
 import { errorToast } from "../../../../modals/feedback"
-import { CommonReason, reasonOfCause, toFailureMessage } from "../../../../lib/failure-message"
+import { catchCommonWith, CommonReason, toFailureMessage } from "../../../../lib/failure-message"
 import { modalServices } from "../../../../modals/services"
 import { formatCount, formatDate, formatRelative } from "../../../data/format"
 import { PROVIDER_ORDER, providerOf, sourcesLabel } from "../../../data/providers"
@@ -108,7 +108,7 @@ export class ToggleSignalRule extends Command.Service<ToggleSignalRule>()(
 							CustomersNotFoundError: () => Effect.succeed(failed("NotFound")),
 							CustomersInvalidRequestError: () => Effect.succeed(failed("Invalid")),
 						}),
-						Effect.catchCause((cause) => Effect.succeed(failed(reasonOfCause(cause)))),
+						catchCommonWith((reason) => Effect.succeed(failed(reason))),
 					),
 				)
 			}
@@ -132,10 +132,8 @@ export class SaveAttention extends Command.Service<SaveAttention>()("hazel/custo
 				run(
 					actions.saveAttention(args).pipe(
 						Effect.as(SignalsPageMessage.SucceededSaveAttention()),
-						Effect.catchCause((cause) =>
-							Effect.succeed(
-								SignalsPageMessage.FailedSaveAttention({ reason: reasonOfCause(cause) }),
-							),
+						catchCommonWith((reason) =>
+							Effect.succeed(SignalsPageMessage.FailedSaveAttention({ reason: reason })),
 						),
 					),
 				)

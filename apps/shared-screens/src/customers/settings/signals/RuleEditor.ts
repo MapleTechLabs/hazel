@@ -7,10 +7,10 @@ import { Command, Component, Subscription } from "@effect/ui"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerSignalRuleId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Layer, Option } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { errorToast } from "../../../modals/feedback"
-import { reasonOf, toFailureMessage } from "../../../lib/failure-message"
+import { catchCommonWith, type CommonError, toFailureMessage } from "../../../lib/failure-message"
 import { modalServices } from "../../../modals/services"
 import { formatCount, formatDate } from "../../data/format"
 import type { AccountRow, SettingsSummary, SignalRow } from "../../data/queries"
@@ -39,12 +39,8 @@ import { plural } from "../../../lib/format"
 // BOUNDARY: transport, auth and the server's catch-alls all collapse here.
 const otherwise =
 	(failed: (reason: RuleWriteFailure) => RuleEditorMessage) =>
-	<R>(effect: Effect.Effect<RuleEditorMessage, unknown, R>) =>
-		effect.pipe(
-			Effect.catchCause((cause) =>
-				Effect.succeed(failed(reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))))),
-			),
-		)
+	<E extends CommonError, R>(effect: Effect.Effect<RuleEditorMessage, E, R>) =>
+		effect.pipe(catchCommonWith((reason) => Effect.succeed(failed(reason))))
 
 const ruleTarget = { organizationId: OrganizationId, ruleId: CustomerSignalRuleId }
 

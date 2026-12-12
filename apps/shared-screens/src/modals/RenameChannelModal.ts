@@ -6,10 +6,10 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
-import { Cause, Effect, Option, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { liveQuery } from "../app/live"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
-import { reasonOf, toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const RenameKind = Schema.Literals(["channel", "thread"])
@@ -80,15 +80,10 @@ export class RenameChannel extends Command.Service<RenameChannel>()("hazel/modal
 									),
 							}),
 							// BOUNDARY: every other failure reads as its common reason.
-							Effect.catchCause((cause) =>
-								toast(
-									errorToast(
-										toFailureMessage(
-											reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
-											{},
-										),
-									),
-								).pipe(Effect.as(RenameChannelMessage.FailedRenameChannel())),
+							catchCommonWith((reason) =>
+								toast(errorToast(toFailureMessage(reason))).pipe(
+									Effect.as(RenameChannelMessage.FailedRenameChannel()),
+								),
 							),
 						),
 					),
