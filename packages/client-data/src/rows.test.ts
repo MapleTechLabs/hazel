@@ -1,4 +1,4 @@
-import { Channel, JsonDate } from "@hazel/domain/models"
+import { Channel, JsonDate, Organization } from "@hazel/domain/models"
 import { createEffectCollection, sourceSet, SyncHub } from "@hazel/effect-db-collection"
 import { fakeSockets } from "@hazel/effect-db-collection/testing"
 import { createLiveQueryCollection } from "@tanstack/db"
@@ -33,6 +33,25 @@ describe("syncedRow", () => {
 		expect(row.lastMessageAt?.getTime()).toBe(Date.parse("2026-11-02T08:30:00.000Z"))
 		expect(row.updatedAt).toBeNull()
 		expect(row.deletedAt).toBeNull()
+	})
+
+	it("keeps a timestamp the model lets an older backend omit optional", () => {
+		const decode = Schema.decodeUnknownSync(syncedRow(Organization.Schema))
+		const organization = {
+			id: "00000000-0000-4000-8000-0000000000aa",
+			name: "Hazel",
+			slug: "hazel",
+			logoUrl: null,
+			settings: null,
+			isPublic: false,
+			createdAt: "2026-11-01T10:00:00.000Z",
+			updatedAt: null,
+			deletedAt: null,
+		}
+		expect(decode(organization)).not.toHaveProperty("readStateSince")
+		const since = decode({ ...organization, readStateSince: "2026-11-02T08:30:00.000Z" }).readStateSince
+		expect(since).toBeInstanceOf(Date)
+		expect(since?.toISOString()).toBe("2026-11-02T08:30:00.000Z")
 	})
 
 	it("parses text as the models do: a time with no zone is UTC", () => {
@@ -90,6 +109,19 @@ describe("reviveDates", () => {
 		expect(revived.createdAt).toEqual(new Date("2026-11-01T10:00:00.000Z"))
 		expect(revived.lastMessageAt).toEqual(new Date(1_793_000_000_000))
 		expect(revived.name).toBe("general")
+	})
+
+	it("revives a cached row that lacks a timestamp the model lets be absent", () => {
+		const cached = {
+			id: "00000000-0000-4000-8000-0000000000aa",
+			name: "Hazel",
+			createdAt: "2026-11-01T10:00:00.000Z",
+			updatedAt: null,
+			deletedAt: null,
+		}
+		const revived = reviveDates(Organization.Schema)(cached)
+		expect(revived.createdAt).toEqual(new Date("2026-11-01T10:00:00.000Z"))
+		expect(revived).not.toHaveProperty("readStateSince")
 	})
 
 	it("returns the row itself when its timestamps are Dates already", () => {

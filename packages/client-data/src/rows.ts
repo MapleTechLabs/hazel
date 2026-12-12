@@ -44,16 +44,23 @@ type Field = Schema.Struct.Fields[PropertyKey]
 
 const syncedField = (field: Field): Field => {
 	const ast = field.ast
+	const synced = syncedTimestamp(ast)
+	if (synced === null) return field
+	// A key the model lets an older backend omit (`optionalKey`) stays one that may be absent.
+	return ast.context?.isOptional === true ? Schema.optionalKey(synced) : synced
+}
+
+/** The `Date` schema for a timestamp field's type (`JsonDate`, or it or null); null for any other. */
+const syncedTimestamp = (ast: SchemaAST.AST): Schema.Top | null => {
 	if (ast === JsonDate.ast) return SyncedDate
 	if (
 		SchemaAST.isUnion(ast) &&
 		ast.types.length === 2 &&
 		ast.types[0] === JsonDate.ast &&
 		SchemaAST.isNull(ast.types[1])
-	) {
+	)
 		return Schema.NullOr(SyncedDate)
-	}
-	return field
+	return null
 }
 
 /** Whether `ast` holds a `JsonDate` anywhere, which `syncedRow` would leave a `DateTime`. */
@@ -79,15 +86,21 @@ const CachedDate = Schema.Union([SyncedDate, Schema.DateFromMillis])
  * `syncedRow` does.
  */
 export const reviveDates = (model: Schema.Top & { readonly fields: Schema.Struct.Fields }) => {
-	const keys = Object.entries(model.fields)
+	const timestamps = Object.entries(model.fields)
 		.filter(([, field]) => syncedField(field) !== field)
-		.map(([key]) => key)
-	const isRevived = Schema.is(
-		Schema.Struct(Object.fromEntries(keys.map((key) => [key, Schema.NullOr(Schema.Date)]))),
-	)
-	const decodeDates = Schema.decodeUnknownOption(
-		Schema.Struct(Object.fromEntries(keys.map((key) => [key, Schema.NullOr(CachedDate)]))),
-	)
+		.map(([key, field]) => ({ key, isOptional: field.ast.context?.isOptional === true }))
+	// A timestamp the model lets be absent may be absent from the cache too.
+	const structOf = <V extends Schema.Top>(value: V) =>
+		Schema.Struct(
+			Object.fromEntries(
+				timestamps.map(({ key, isOptional }) => [
+					key,
+					isOptional ? Schema.optionalKey(Schema.NullOr(value)) : Schema.NullOr(value),
+				]),
+			),
+		)
+	const isRevived = Schema.is(structOf(Schema.Date))
+	const decodeDates = Schema.decodeUnknownOption(structOf(CachedDate))
 	return <T extends object>(row: T): T => {
 		if (isRevived(row)) return row
 		return Option.match(decodeDates(row), {
