@@ -3,7 +3,7 @@
  * `shell/mobile.ts`, `ui/sidebar.ts`): the nav rail and the sidebar dock beside the main column on a
  * wide screen; on a phone one column with a top bar and the tab bar. Same markup and classes.
  */
-import { Mount } from "@effect/ui"
+import { Mount, type View } from "@effect/ui"
 import type { Html } from "@effect/ui/html"
 import { Effect, Schema, Stream } from "effect"
 import { twJoin, twMerge } from "tailwind-merge"
@@ -90,7 +90,12 @@ export const SIDEBAR_CONTAINER_CLASS = twJoin(
 	"md:flex",
 )
 
-export const sidebarDock = <M>(h: H<M>, isCollapsed: boolean, className: string, inner: unknown) =>
+export const sidebarDock = <M, C extends View.Input<M, any>>(
+	h: H<M>,
+	isCollapsed: boolean,
+	className: string,
+	inner: C,
+) =>
 	h.div
 		.onMount(SettleOnToggle())
 		.attrs({
@@ -116,7 +121,7 @@ export const sidebarDock = <M>(h: H<M>, isCollapsed: boolean, className: string,
 						className,
 					),
 				)
-				.children(inner as never),
+				.children(inner),
 		)
 
 /** The dock's inner column, where the nav rail and the secondary sidebar sit side by side. */
@@ -197,7 +202,7 @@ const navItem = <M>(
 	orgSlug: string,
 	id: DestinationId,
 	isActive: boolean,
-	glyph?: unknown,
+	glyph?: View.Input<M, any>,
 	ariaLabel?: string,
 ) => {
 	if (!isAvailable(id)) return null
@@ -215,12 +220,12 @@ const navItem = <M>(
 				"aria-current": isActive ? "page" : undefined,
 				"data-current": isActive ? "true" : undefined,
 			})
-			.children((glyph as never) ?? icon(h, page.icon, "size-5")),
+			.children(glyph ?? icon(h, page.icon, "size-5")),
 	)
 }
 
 /** `NavSidebar`; `assistantToggle` is the AI panel's button (`assistant.ts`). */
-export const navRail = <M>(h: H<M>, inputs: RailInputs, assistantToggle: unknown) => {
+export const navRail = <M, T extends View.Input<M, any>>(h: H<M>, inputs: RailInputs, assistantToggle: T) => {
 	const { orgSlug, route, unreadCount } = inputs
 	return h.div
 		.attrs({ "data-intent": "default", "data-collapsible": "none", "data-slot": "sidebar" })
@@ -318,7 +323,7 @@ export const navRail = <M>(h: H<M>, inputs: RailInputs, assistantToggle: unknown
 					]),
 				)
 				.children(
-					assistantToggle as never,
+					assistantToggle,
 					h.span
 						.class("text-center text-3xs font-mono text-muted-fg")
 						.children("v", inputs.appVersion),
@@ -353,9 +358,9 @@ export const tabBar = <M>(h: H<M>, inputs: RailInputs, onSearch: M) => {
 		label: string,
 		href: string,
 		isActive: boolean,
-		glyph: unknown,
+		glyph: View.Input<M, any>,
 		symbol: string,
-		badge?: { readonly html: unknown; readonly count: number },
+		badge?: { readonly html: View.Input<M, any>; readonly count: number },
 	) =>
 		h.a
 			.attrs({
@@ -370,7 +375,7 @@ export const tabBar = <M>(h: H<M>, inputs: RailInputs, onSearch: M) => {
 				"data-status": isActive ? "active" : undefined,
 			})
 			.children(
-				h.span.class("relative").children(glyph as never, (badge?.html as never) ?? null),
+				h.span.class("relative").children(glyph, badge?.html ?? null),
 				h.span.class("font-medium text-3xs leading-none").children(label),
 			)
 	const unread =
