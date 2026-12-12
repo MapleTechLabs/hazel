@@ -382,25 +382,8 @@ export const screens: Registry = {
 		page: ({ route, session }) =>
 			pageCall("More", route.orgSlug, { session, hrefs: moreHrefsOf(route.orgSlug) }),
 	},
-	// The channel: the browser's channel page with its Files and All media tabs; the native app's
-	// channel screen, with Files and All media as screens of their own.
-	ChatChannel: {
-		page: (inputs) => {
-			if (inputs.install.browser) return channelPage(inputs, "messages")
-			const { route, session, install, nowMs } = inputs
-			const { organization, user } = session
-			if (organization === null || user === null) return null
-			return pageCall("ChannelScreen", route.channelId, {
-				orgSlug: route.orgSlug,
-				channelId: route.channelId,
-				organizationId: organization.id,
-				userId: user.id,
-				cdnUrl: install.cdnUrl,
-				linkPreviewUrl: install.linkPreviewUrl,
-				nowMs,
-			})
-		},
-	},
+	// The channel: its page with its Files and All media tabs, on every host.
+	ChatChannel: { page: (inputs) => channelPage(inputs, "messages") },
 	ChatFiles: {
 		frame: "Files",
 		page: (inputs) =>

@@ -27,14 +27,29 @@ struct HzScreen: View {
         let title = node[prop: "title"]?.string ?? ""
         let centered = node[prop: "surface"]?.string == "centered"
         if navigationBar {
-            let lead = tree.slot("barLeading", of: node).flatMap { $0.children.isEmpty ? nil : $0 }
+            // A lead the size class hides (`compactOnly` on a wide screen) leaves the bar to the title.
+            let lead = tree.slot("barLeading", of: node).flatMap { slot in
+                tree.content(of: slot).allSatisfy { $0.adaptiveHidden(sizeClass) } ? nil : slot
+            }
             // A tab's own page names itself at the bar's start (Slack's), unless its start is taken.
             // A centred screen's heading is in its content, so its bar shows none.
             let large = node[prop: "largeTitle"]?.bool == true && !centered
             let leadingTitle = stackRoot && !title.isEmpty && lead == nil && !centered && !large
             let titleStyle = HazelTheme.Recipes.screen.style(part: "title", options: ["surface": "page"], sizeClass: sizeClass)
             // The system bar keeps the swipe back; its back button belongs to the stack (`pop`).
-            ScreenContent(tree: tree, node: node, sizeClass: sizeClass, heading: centered ? .card : .lines)
+            // A screen with no content (a page's header, drawn over its own content) only sets the bar
+            // and its heading (the subtitle, `meta`: a customer channel's card): no height beyond it.
+            Group {
+                // A floating action is the content's (its overlay): such a screen keeps it.
+                if tree.content(of: node).isEmpty, tree.slot("floatingAction", of: node) == nil {
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: 0)
+                        ScreenHeading(tree: tree, node: node, sizeClass: sizeClass, kind: centered ? .card : .lines)
+                    }
+                } else {
+                    ScreenContent(tree: tree, node: node, sizeClass: sizeClass, heading: centered ? .card : .lines)
+                }
+            }
                 // A screen inside this one (a framed page's own) is not the stack's root.
                 .environment(\.hzStackRoot, false)
                 .background(root.background?.color ?? .clear)

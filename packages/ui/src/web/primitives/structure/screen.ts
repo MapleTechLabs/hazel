@@ -77,9 +77,11 @@ ${ROOT}[data-toolbar-below] > [data-hz-part="content"] > [data-hz-slot="toolbar"
 	position: static; order: -1; height: auto; flex-wrap: wrap; justify-content: flex-start;
 	padding: var(--hz-space-3) var(--hz-space-4) 0;
 }
-${ROOT}[data-bar-leading] > [data-hz-part="header"] {
+${ROOT}[data-bar-leading]:not([data-back-drawn]) > [data-hz-part="header"] {
 	padding-inline-start: calc(var(--hz-screen-bar-leading) + var(--hz-space-4) + var(--hz-space-2));
 }
+/* As the native bar: what leads it (a conversation's bubble) names the screen in the title's place. */
+${ROOT}[data-bar-leading] > [data-hz-part="header"] > [data-hz-part="title"] { visibility: hidden; }
 `
 
 // `inlineCrumbs` (a thread's `# general › Thread`): the crumbs, a trailing chevron and the title share
@@ -216,7 +218,7 @@ ${CONTENT} > [data-hz-slot="toolbar"] {
 	display: flex; align-items: center; gap: var(--hz-space-1); z-index: 11;
 }
 ${CONTENT} > [data-hz-slot="barLeading"] {
-	position: absolute; top: 0; inset-inline-start: var(--hz-space-4); height: var(--hz-space-14);
+	position: absolute; top: 0; inset-inline-start: var(--hz-screen-bar-start, var(--hz-space-4)); height: var(--hz-space-14);
 	display: flex; align-items: center; gap: var(--hz-space-1); z-index: 11;
 }
 ${CONTENT} > [data-hz-slot="toolbar"] > [data-hz="icon"] {
@@ -310,10 +312,21 @@ export const primitive = definePrimitive("screen", ({ document, tag, outer }) =>
 		)
 		if (tools !== null)
 			node.style.setProperty("--hz-screen-toolbar", `${tools.getBoundingClientRect().width}px`)
-		const lead = barLeading !== null && barLeading.childElementCount > 0 ? barLeading : null
+		// Only a drawn lead: one the size class hides (`compactOnly`) leaves the bar to the title.
+		const lead = barLeading !== null && barLeading.getBoundingClientRect().width > 0 ? barLeading : null
 		flag(node, "bar-leading", lead !== null)
 		if (lead !== null)
 			node.style.setProperty("--hz-screen-bar-leading", `${lead.getBoundingClientRect().width}px`)
+		// As the native bar: a drawn back comes first and the lead follows it, over the hidden title.
+		const backBox = back.getBoundingClientRect()
+		const backDrawn = lead !== null && backBox.width > 0
+		flag(node, "back-drawn", backDrawn)
+		if (backDrawn) {
+			const box = node.getBoundingClientRect()
+			const rtl = win?.getComputedStyle(node).direction === "rtl"
+			const end = rtl ? box.right - backBox.left : backBox.right - box.left
+			node.style.setProperty("--hz-screen-bar-start", `${end}px`)
+		} else node.style.removeProperty("--hz-screen-bar-start")
 		const has = meta !== null && meta.childElementCount > 0
 		metaRoom.hidden = !has
 		if (!has || meta === null) return

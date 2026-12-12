@@ -5,13 +5,15 @@ import SwiftUI
 // before them at regular width (hidden on a phone, as on the web).
 // With a sidebar (not a `sidebarSheet`): a `NavigationSplitView`, collapsing on a phone. Otherwise
 // regular width puts the content beside its detail panel (`detailWidth`), and compact (a phone)
-// shows the content alone, the detail as a sheet over it (its dismissal raises `dismissDetail`),
-// and a `sidebarSheet` sidebar as a sheet while `sidebarOpen` (`dismissSidebar`).
+// shows the content alone with its detail pushed over it, as the web's covers it, inside a
+// navigation stack (a sheet outside one); the system's back or the sheet's dismissal raises
+// `dismissDetail`. A `sidebarSheet` sidebar is a sheet while `sidebarOpen` (`dismissSidebar`).
 struct HzSplitView: View {
     let tree: Tree
     let node: Node
 
     @Environment(\.horizontalSizeClass) private var horizontal
+    @Environment(\.hzDetailPush) private var push
     @State private var compactColumn: NavigationSplitViewColumn = .sidebar
 
     private var hasSidebar: Bool { tree.slot("sidebar", of: node) != nil }
@@ -32,6 +34,25 @@ struct HzSplitView: View {
     }
 
     var body: some View {
+        layout
+            // Leaving the compact size, the pushed detail goes (it shows inline now) without closing
+            // the Model's; back at the compact size the compact branch's `onAppear` pushes it again.
+            .onChange(of: horizontal) { _, _ in push?.set(node.id, pushedDetail) }
+            // A detail opening at any width marks its place on the stack (opened inline at the regular
+            // width, a later compact one pushes it there, under screens the Model pushed since).
+            .onChange(of: opensDetail, initial: true) { was, open in
+                if open { push?.opened(node.id) } else if was { push?.set(node.id, nil) }
+            }
+    }
+
+    /// A detail is open in a layout that pushes it at the compact width (no collapsing sidebar).
+    private var opensDetail: Bool {
+        let sheetSidebar = node[prop: "sidebarSheet"]?.bool == true
+        guard push != nil, !hasSidebar || sheetSidebar, let slot = tree.slot("detail", of: node) else { return false }
+        return !tree.content(of: slot).isEmpty
+    }
+
+    @ViewBuilder private var layout: some View {
         let recipe = HazelTheme.Recipes.splitView
         let root = recipe.style(sizeClass: horizontal == .compact ? .compact : .regular)
         // A sidebar that is not a sheet keeps the system's collapsing split view (the sidebar first,
@@ -41,7 +62,12 @@ struct HzSplitView: View {
             // The content is the screen itself (its own bar and scroll), as with no split view.
             ChildrenView(tree: tree, node: node)
                 .hzScreenIdealHeight()
-                .sheet(isPresented: dismissBinding(hasDetail, event: "dismissDetail")) {
+                // The detail is a screen of its own (its bar, its back) on the navigation's stack.
+                // Not on disappearing: the pushed detail covers this, and the navigation drops a detail
+                // whose split view has left the tree.
+                .onAppear { push?.set(node.id, pushedDetail) }
+                .onChange(of: pushedDetail) { _, next in push?.set(node.id, next) }
+                .sheet(isPresented: dismissBinding(hasDetail && push == nil, event: "dismissDetail")) {
                     ScrollView { slot("detail") }
                         .presentationDetents([.medium, .large])
                         .presentationDragIndicator(.visible)
@@ -89,6 +115,17 @@ struct HzSplitView: View {
     private func slot(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 0) { SlotView(tree: tree, node: node, name: name) }
             .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    /// The detail pushed on the navigation around this (`DetailPush`), in the compact layout that
+    /// pushes it (not a collapsing sidebar split's, which shows it itself): its screen, or the whole
+    /// slot when it holds several children (`.detail(a, b)`).
+    private var pushedDetail: NodeId? {
+        let sheetSidebar = node[prop: "sidebarSheet"]?.bool == true
+        guard push != nil, horizontal == .compact, !hasSidebar || sheetSidebar,
+              let slot = tree.slot("detail", of: node) else { return nil }
+        let children = tree.content(of: slot)
+        return children.count > 1 ? slot.id : children.first?.id
     }
 
     /// Shown while `shown`; the system's dismissal (a swipe, a tap outside) raises `event`.

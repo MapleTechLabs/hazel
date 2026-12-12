@@ -13,7 +13,6 @@ import type { ChannelDetails } from "../channel-settings/ChannelDetails"
 import type { ConnectPage } from "../channel-settings/pages/connect/ConnectPage"
 import type { ChannelIntegrationsPage } from "../channel-settings/pages/integrations/IntegrationsPage"
 import type { OverviewPage as ChannelOverviewPage } from "../channel-settings/pages/overview/OverviewPage"
-import type { ChannelScreen } from "../chat/ChannelScreen"
 import type { ChatIndexPage } from "../chat/pages/ChatIndexPage"
 import type { ChannelPage } from "../chat/pages/channel/ChannelPage"
 import type { ChatDmsPage } from "../chat/pages/dms/ChatDmsPage"
@@ -79,7 +78,7 @@ type P<C> = Component.Props<C>
 
 /** The props a host adds itself, by page: its own state, which no other host has. */
 export interface HostProps {
-	/** The web's shortcuts and whether a modal holds the keyboard. */
+	/** The host's shortcuts and whether a modal holds the keyboard. */
 	readonly ChannelPage: "keys" | "overlayOpen"
 	/** The user's overrides and the keyboard's platform, which the web keeps. */
 	readonly Keybinds: "overrides" | "platform"
@@ -112,7 +111,6 @@ interface AllProps {
 	readonly ChatIndex: P<typeof ChatIndexPage>
 	readonly DmsList: P<typeof HostedDms>
 	readonly DmsCards: P<typeof ChatDmsPage>
-	readonly ChannelScreen: P<typeof ChannelScreen>
 	readonly ChannelPage: P<typeof ChannelPage>
 	readonly Files: P<typeof FilesPage>
 	readonly Media: P<typeof MediaPage>

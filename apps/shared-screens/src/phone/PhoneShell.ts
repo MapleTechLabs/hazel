@@ -12,6 +12,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { Content, Hazel } from "@hazel/ui/vocabulary/index"
 import { Context, Duration, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { CurrentSession } from "../app/current-session"
+import { ScreenInFront } from "../app/in-front"
 import { Gate, gateOf } from "../app/gate"
 import { AppToast, SignOut, SoundSettings, ThemePreference } from "../app/requests"
 import { AppRoute, hrefOf, routeOfPath } from "../app/route"
@@ -37,8 +38,6 @@ export const ShellIntent = UiSchema.TaggedEnum({
 	Replace: { href: Schema.String },
 	Back: {},
 	Toast: { toast: AppToast },
-	/** A message's photos, over everything, on the one at `index` (the lightbox). */
-	ShowMedia: { items: Schema.Array(Content.Attachment), index: Schema.Finite },
 	/** One of the modals the phone draws (`PhoneModal`), over the current screen. */
 	OpenModal: { modal: Schema.String },
 })
@@ -67,8 +66,6 @@ type Stacks = typeof Stacks.Type
 
 const ShownToast = Schema.Struct({ id: Schema.Finite, toast: AppToast })
 
-const ShownMedia = Schema.Struct({ items: Schema.Array(Content.Attachment), index: Schema.Finite })
-
 /** The modals the phone draws, by their `ModalRequest` tag; the host says "not yet" for the rest. */
 export const PhoneModal = Schema.Literals(["SetStatus", "Feedback"])
 export type PhoneModal = typeof PhoneModal.Type
@@ -85,8 +82,6 @@ export const PhoneShellModel = Schema.Struct({
 	nowMs: Schema.Finite,
 	toasts: Schema.Array(ShownToast),
 	nextToastId: Schema.Finite,
-	/** The photos the lightbox shows, while it is open. */
-	media: Schema.NullOr(ShownMedia),
 	/** A link into another organization, opened once the session has moved there. */
 	pendingHref: Schema.NullOr(Schema.String),
 	/**
@@ -112,6 +107,14 @@ export const PhoneShellModel = Schema.Struct({
 })
 export type PhoneShellModel = typeof PhoneShellModel.Type
 
+/** The screen in front: the current tab's top, or its root; null outside a workspace (one stack). */
+const frontOf = (model: PhoneShellModel): string | null => {
+	const orgSlug = model.session?.orgSlug ?? null
+	if (orgSlug === null) return null
+	const tab = TABS.find((candidate) => candidate.id === model.tab) ?? TABS[0]
+	return model.stacks[model.tab].at(-1) ?? hrefOf(tab.root(orgSlug))
+}
+
 export const PhoneShellMessage = UiSchema.TaggedEnum({
 	PickedTab: { id: Schema.String },
 	/** The system popped the top `depth` screens (swipe back, the back button). */
@@ -122,9 +125,6 @@ export const PhoneShellMessage = UiSchema.TaggedEnum({
 	ReceivedSoundSettings: { settings: SoundSettings },
 	Ticked: { nowMs: Schema.Finite },
 	DismissedToast: { id: Schema.Finite },
-	/** The lightbox turned to another photo, or closed (after its closing motion). */
-	ChangedMedia: { index: Schema.Finite },
-	ClosedMedia: {},
 	/** `SwitchToOrganization`'s answer for the link it was asked for. */
 	Switched: { ok: Schema.Boolean },
 	/** A choice in the account menu (the avatar at every tab's bar end). */
@@ -149,7 +149,6 @@ export const initialModel = (nowMs: number): PhoneShellModel => ({
 	nowMs,
 	toasts: [],
 	nextToastId: 1,
-	media: null,
 	pendingHref: null,
 	returnTo: null,
 	organizationId: null,
@@ -452,7 +451,6 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 						: replace($.model, href),
 				Back: () => pop($.model, 1),
 				Toast: ({ toast: shown }) => show(shown)($),
-				ShowMedia: ({ items, index }) => ({ ...$.model, media: { items, index } }),
 				OpenModal: ({ modal }) => (isPhoneModal(modal) ? openModal($.model, modal) : $.model),
 			}),
 		ReceivedSession: ($, { session }) => receiveSession($.model, session),
@@ -489,9 +487,6 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 		UpdatedStatus: ($, { status }) => ({ ...$.model, status }),
 		CompletedClearStatus: ($) => $.model,
 		UpdatedCall: ($, { call }) => ({ ...$.model, call }),
-		ChangedMedia: ($, { index }) =>
-			$.model.media === null ? $.model : { ...$.model, media: { ...$.model.media, index } },
-		ClosedMedia: ($) => ({ ...$.model, media: null }),
 		DismissedToast: ($, { id }) => ({
 			...$.model,
 			toasts: $.model.toasts.filter((shown) => shown.id !== id),
@@ -545,6 +540,18 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 						onNone: () => Stream.empty,
 						onSome: ({ call }) =>
 							Stream.map(call, (call) => PhoneShellMessage.UpdatedCall({ call })),
+					}),
+				),
+			),
+		),
+		// The screen the user sees, so a kept page under it (or in another tab) knows it is covered.
+		Subscription.make("front", [frontOf(model)], ([href]) =>
+			Stream.unwrap(
+				Effect.map(
+					Effect.serviceOption(ScreenInFront),
+					Option.match({
+						onNone: () => Stream.empty,
+						onSome: (front) => Stream.drain(Stream.fromEffect(front.set(href))),
 					}),
 				),
 			),
@@ -689,18 +696,6 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 					.loading(toast.intent === "loading")
 					.on("dismiss", PhoneShellMessage.DismissedToast({ id })),
 			)
-			const media =
-				model.media === null
-					? []
-					: [
-							h.lightbox
-								.key("media")
-								.open(true)
-								.items(model.media.items)
-								.index(model.media.index)
-								.on("change", ({ index }) => PhoneShellMessage.ChangedMedia({ index }))
-								.on("dismiss", PhoneShellMessage.ClosedMedia()),
-						]
 			const bar = h.tabBar.tabs(
 				TABS.map((each) => ({ id: each.id, label: each.label, icon: each.icon })),
 			)
@@ -735,7 +730,6 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 						),
 					...modal,
 					callSheet,
-					...media,
 					...toasts,
 				)
 		}

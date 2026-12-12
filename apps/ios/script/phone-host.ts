@@ -1,18 +1,21 @@
 /**
  * What the phone app alone decides, as the services the shared screens ask for: the session, the
- * app's requests, each feature's host (`SidebarHost`, `DmsHost`, `MessageListHost`) and
+ * app's requests, each feature's host (`SidebarHost`, `DmsHost`, `ChannelPageHost`) and
  * the platform's ports. Everything else is shared (`shared-screens/src/*\/hosted.ts`, `phone/`).
  */
 import { ClientData, HazelApiClientLayer } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
 import { type CurrentSession, signedOutSessionLayer } from "@hazel/shared-screens/app/current-session"
+import { ScreenInFront } from "@hazel/shared-screens/app/in-front"
 import type { Navigator } from "@hazel/shared-screens/app/navigator"
 import { agentAccessLayer } from "@hazel/shared-screens/auth/pages/oauth/authorize/agent-access"
 import { type AppRequestHandlers, appRequestsOn } from "@hazel/shared-screens/app/requests"
 import { SidebarHost } from "@hazel/shared-screens/channel-sidebar/hosted"
-import { MessageListHost } from "@hazel/shared-screens/chat/hosted"
+import { botCommandsLayer } from "@hazel/shared-screens/chat/composer/bot-commands"
+import { ChannelPageHost, channelPageHubsLayer } from "@hazel/shared-screens/chat/pages/channel/host"
+import { klipyGifsLayer } from "@hazel/shared-screens/chat/pickers/klipy"
 import { FilesHost, FilesHostError } from "@hazel/shared-screens/chat/files/actions"
-import { ComposerRequests, Drafts } from "@hazel/shared-screens/chat/composer/host"
+import { Drafts } from "@hazel/shared-screens/chat/composer/host"
 import { LiveConnection, noLiveConnection } from "@hazel/shared-screens/chat/rich/live-replies"
 import { DmsHost } from "@hazel/shared-screens/dms/hosted"
 import { CreateOrganization } from "@hazel/shared-screens/org/components/CreateWorkspace"
@@ -27,7 +30,12 @@ import type { CallRequest } from "@hazel/shared-screens/voice/host"
 import { callChatCommandsLayer } from "@hazel/shared-screens/voice/stage-message"
 import { Effect, Layer, Queue, Stream } from "effect"
 import { authFlowsJsc } from "./auth"
-import { ClipboardJsc, HapticsJsc, ShareJsc } from "../../../packages/client-data/src/platform/jsc/index.ts"
+import {
+	ClipboardJsc,
+	DigestJsc,
+	HapticsJsc,
+	ShareJsc,
+} from "../../../packages/client-data/src/platform/jsc/index.ts"
 import { composerFilesLayer } from "./composer-files"
 import { customersLayer } from "./customers"
 import { avatarCropperLayer, emojiFilesLayer, imageUploadsLayer } from "./photos"
@@ -55,6 +63,13 @@ const toast = (title: string, intent: "info" | "error" = "info") =>
 /** A call request, for the call the signed-in shell runs (`./voice`); one asked for before it waits. */
 const toCall = (request: CallRequest) => Effect.sync(() => void Queue.offerUnsafe(callRequests, request))
 
+/** A modal's name for a person: `DeleteMessage` reads "Delete message". */
+const modalLabelOf = (tag: string) =>
+	tag.replace(
+		/([a-z0-9])([A-Z])/g,
+		(_, before: string, letter: string) => `${before} ${letter.toLowerCase()}`,
+	)
+
 const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boolean>): AppRequestHandlers => ({
 	ShowToast: ({ toast }) => Effect.sync(() => navigation.intend(ShellIntent.Toast({ toast }))),
 	// The app starts over at `href`, with every query and sync (after joining a workspace).
@@ -65,7 +80,7 @@ const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boole
 	OpenModal: ({ modal }) =>
 		isPhoneModal(modal._tag)
 			? Effect.sync(() => navigation.intend(ShellIntent.OpenModal({ modal: modal._tag })))
-			: notYet(modal._tag),
+			: notYet(modalLabelOf(modal._tag)),
 	OpenCommandPalette: () => notYet("Search"),
 	SignOut: () => signOut,
 	CreateDm: () => notYet("Starting a conversation"),
@@ -119,23 +134,15 @@ const featureHosts = Layer.mergeAll(
 	// The phone shows no create-channel hint (`hintDismissed`).
 	Layer.succeed(SidebarHost, { dismissHint: Effect.void }),
 	Layer.succeed(DmsHost, { compose: notYet("Starting a conversation") }),
-	Layer.succeed(MessageListHost, {
-		deleteMessage: () => notYet("Deleting a message"),
-		createIssue: () => notYet("Creating an issue"),
-		// Photos open in the lightbox; a file (or a video, until the player) opens in the system's viewer.
-		openAttachment: ({ media, index, url }) => {
-			// As the viewer reads them: a photo without a url is left out of the list and its index.
-			const photos = (media ?? []).filter((each) => each.kind === "image" && (each.url ?? "") !== "")
-			const at = photos.findIndex((each) => each === media?.[index])
-			return at >= 0
-				? Effect.sync(() => navigation.intend(ShellIntent.ShowMedia({ items: photos, index: at })))
-				: url === ""
-					? Effect.void
-					: Effect.sync(() => appShell().openUrl(url))
-		},
-		retry: () => notYet("Retrying a message"),
-		jumpToReply: () => notYet("Jumping to a reply"),
-	}),
+	// The channel page: a touch screen's (no shortcuts), its hubs, the composer's bot commands and GIFs.
+	ChannelPageHost.touch,
+	// The screen in front, set by the shell: a covered channel page clears no unread.
+	ScreenInFront.layer,
+	// A thread's id (`threadChannelIdOf`): SHA-256 on CryptoKit, as JavaScriptCore has no WebCrypto.
+	DigestJsc,
+	channelPageHubsLayer,
+	botCommandsLayer,
+	klipyGifsLayer,
 	Layer.succeed(LiveConnection, noLiveConnection),
 	// The Files and Media screens: a file opens in the system's viewer (which saves and shares it);
 	// an image's address copies as text; the phone is always the narrowest breakpoint.
@@ -212,7 +219,6 @@ export const makePhoneHost = (session: PhoneSession, signOut: Effect.Effect<void
 			agentAccessLayer.pipe(Layer.provide(HazelApiClientLayer)),
 			appRequestsOn(requests(signOut, session.refreshUser)),
 			featureHosts,
-			ComposerRequests.layer,
 			// The workspace list's create form (a user whose last workspace is gone).
 			CreateOrganization.layer,
 			// The sign-in page's browser sheet; signed in, the script starts over on the session.

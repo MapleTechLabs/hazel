@@ -20,6 +20,7 @@ const failed: Event = { _tag: "Failed", isChannelGone: false }
 const gone: Event = { _tag: "Failed", isChannelGone: true }
 const elapsed: Event = { _tag: "ElapsedRetry" }
 const markedRead: Event = { _tag: "MarkedRead" }
+const inFront = (isInFront: boolean): Event => ({ _tag: "ChangedInFront", isInFront })
 const SEND: Effect = { _tag: "Send" }
 
 /** A visit whose read position is captured (`new-messages.ts`): the machine as it was before capture. */
@@ -102,6 +103,28 @@ describe("a badge on the open channel", () => {
 		const result = run([{ _tag: "ChangedReady", isReady: false }, unread(4)], settled())
 		expect(result.effects).toEqual([])
 		expect(run([ready], result.model).effects).toEqual([SEND])
+	})
+})
+
+describe("a page out of sight (covered, or in another tab)", () => {
+	test("a capture that lands while covered owes its clear until the page is in front", () => {
+		const covered = transitionAll(initUncaptured({ isFocused: true }), [ready, inFront(false)])
+		const captured = run([{ _tag: "Captured" }], covered.model)
+		expect(captured.effects).toEqual([])
+		expect(run([inFront(true)], captured.model).effects).toEqual([SEND])
+	})
+
+	test("a retry that comes due while covered waits for the page to be in front", () => {
+		const waiting = run([ready, failed, inFront(false), elapsed])
+		expect(waiting.effects).toEqual([SEND, { _tag: "WaitRetry", delayMs: retryDelayMs(1) }])
+		expect(waiting.model.phase._tag).toBe("Owed")
+		expect(run([inFront(true)], waiting.model).effects).toEqual([SEND])
+	})
+
+	test("a badge on a covered page stays until it is in front", () => {
+		const covered = run([inFront(false), unread(3)], settled())
+		expect(covered.effects).toEqual([])
+		expect(run([inFront(true)], covered.model).effects).toEqual([SEND])
 	})
 })
 

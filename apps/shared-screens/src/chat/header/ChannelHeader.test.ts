@@ -5,16 +5,8 @@ import { Option } from "effect"
 import { describe, expect, test } from "vitest"
 import { JoinVoice, Navigate, ShowToast } from "../../app/requests"
 import type { VoiceCallGlance } from "../../app/voice"
-import {
-	ChannelHeader,
-	ChannelHeaderMessage,
-	type ChannelHeaderModel,
-	FollowThread,
-	liveCallLabel,
-	startCallHint,
-	UnhideConversation,
-	WriteNotificationChoice,
-} from "./ChannelHeader"
+import { ChannelHeader, type ChannelHeaderModel, liveCallLabel, startCallHint } from "./ChannelHeader"
+import { ChannelHeaderMessage, FollowThread, UnhideConversation, WriteNotificationChoice } from "./commands"
 import { bellLabelOf, dmTitleOf, type HeaderChannel, type HeaderMember, inheritedLevelOf } from "./model"
 import { bellEntries, choiceOfKey } from "./notifications"
 
@@ -125,6 +117,24 @@ describe("channel header", () => {
 		const props = start(model()).get(screen).props
 		expect(props?.["inlineCrumbs"]).not.toBe(true)
 		expect(props?.["titleIcon"]).toBeUndefined()
+	})
+
+	test("the bell stands in a channel's menu on a phone, but a DM keeps it at every width", () => {
+		/** Whether the bell is hidden where screens stack (its stack is `regularOnly`). */
+		const bellIsRegularOnly = (given: ChannelHeaderModel) => {
+			const root = start(given).get(screen)
+			const holder = Locator.all(root, Locator.tag("hz:stack")).find((node) =>
+				(node.children ?? []).some(
+					(child) =>
+						Locator.all(child, bell).length > 0 ||
+						child.props?.["label"] === "Notification settings",
+				),
+			)
+			return holder?.props?.["regularOnly"] === true
+		}
+		expect(bellIsRegularOnly(model())).toBe(true)
+		expect(bellIsRegularOnly(model({ channel: channel({ type: "single" }) }))).toBe(false)
+		expect(bellIsRegularOnly(model({ channel: channel({ type: "direct" }) }))).toBe(false)
 	})
 
 	test("a DM is titled by its people and offers Unhide while hidden", () => {

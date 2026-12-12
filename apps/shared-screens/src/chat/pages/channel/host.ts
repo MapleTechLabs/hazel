@@ -13,6 +13,7 @@ import { ComposerHost, ComposerNotice, ComposerRequests } from "../../composer/h
 import { HeldFile } from "../../composer/model"
 import { MessageListHost } from "../../hosted"
 import { MessageListControl } from "../../live"
+import { isInFront } from "../../../app/in-front"
 import { Navigator } from "../../../app/navigator"
 import { AppRequest, AppRequests } from "../../../app/requests"
 
@@ -62,6 +63,17 @@ export const channelKeysOf = (keys: { readonly [K in ChannelActionId]: KeyCombo 
 	"channel.markRead": keys["channel.markRead"],
 })
 
+/** No key bound to any of the page's shortcuts (a host without a keyboard). */
+export const NO_CHANNEL_KEYS: ChannelKeys = {
+	"channel.emojiPicker": null,
+	"channel.gifPicker": null,
+	"channel.upload": null,
+	"channel.pins": null,
+	"channel.scrollUp": null,
+	"channel.scrollDown": null,
+	"channel.markRead": null,
+}
+
 /** Typing or a paste outside any field (`useGlobalKeyboardFocus`): it goes to the focused composer. */
 export const GlobalInput = Schema.Union([
 	Schema.TaggedStruct("Text", { text: Schema.String }),
@@ -83,8 +95,50 @@ export class ChannelPageHost extends Context.Service<
 		/** The thread panel's stored width, the same for every thread; null before one is stored. */
 		readonly readThreadWidth: Effect.Effect<number | null>
 		readonly saveThreadWidth: (width: number) => Effect.Effect<void>
+		/** Whether the media viewer plays videos; without, a video opens where a file does. */
+		readonly viewsVideo: boolean
+		/** Whether the page's panel (a thread, the details) covers its messages, pushed over them as on
+		 * a phone or in a narrow browser window, rather than beside them: while one covers them the
+		 * page is not in front. Now, then on every change. */
+		readonly panelCoversPage: Stream.Stream<boolean>
 	}
->()("hazel/chat/ChannelPageHost") {}
+>()("hazel/chat/ChannelPageHost") {
+	/**
+	 * A touch host's (the phone): no shortcuts or typing outside a field, its window always focused
+	 * while it runs, nothing dragged over it, and the panel pushed over the page (its width the
+	 * default). Its
+	 * viewer (`HzLightbox`) shows pictures only: a video plays in the system's player.
+	 */
+	static readonly touch = Layer.succeed(this, {
+		hotkeys: () => Stream.empty,
+		typing: Stream.empty,
+		windowFocus: Stream.make(true),
+		dragging: Stream.make(false),
+		readThreadWidth: Effect.succeed(null),
+		saveThreadWidth: () => Effect.void,
+		viewsVideo: false,
+		panelCoversPage: Stream.make(true),
+	})
+}
+
+/**
+ * Whether the page at `href` is in front: the screen the host shows (`isInFront`), and, where its
+ * panel covers it (a phone pushes a thread or the details over it), no panel open.
+ */
+export const pageInFront = (
+	href: string,
+	isPanelOpen: boolean,
+): Stream.Stream<boolean, never, ChannelPageHost> =>
+	Stream.unwrap(
+		Effect.map(Effect.service(ChannelPageHost), (host) =>
+			isPanelOpen
+				? host.panelCoversPage.pipe(
+						Stream.changes,
+						Stream.switchMap((covers) => (covers ? Stream.make(false) : isInFront(href))),
+					)
+				: isInFront(href),
+		),
+	)
 
 /** What the page's lists and composers tell it. */
 export const PageEvent = Schema.Union([
@@ -99,10 +153,16 @@ export const PageEvent = Schema.Union([
 	Schema.TaggedStruct("Composer", { notice: ComposerNotice }),
 	/** The pins shortcut, which the header's pins answer. */
 	Schema.TaggedStruct("PinsHotkey", {}),
+	/** The header's "details" (a phone's channel menu, a wide header's button): the panel shows them. */
+	Schema.TaggedStruct("OpenDetails", {}),
 ])
 export type PageEvent = typeof PageEvent.Type
 
-/** One hub per app: the page hears its children, the header hears the pins shortcut. */
+/**
+ * A page's hub: the page hears its children, the header hears the pins shortcut. Each channel page
+ * owns one (`perPage`), as a phone keeps a page alive under another: one page's row must not open
+ * its media or thread on the page beneath. `layer` is the app's, for a list or composer outside a page.
+ */
 export class ChannelPageEvents extends Context.Service<
 	ChannelPageEvents,
 	{
@@ -110,13 +170,13 @@ export class ChannelPageEvents extends Context.Service<
 		readonly events: Stream.Stream<PageEvent>
 	}
 >()("hazel/chat/ChannelPageEvents") {
-	static readonly layer = Layer.effect(
-		this,
-		Effect.map(PubSub.unbounded<PageEvent>(), (hub) => ({
-			publish: (event: PageEvent) => Effect.asVoid(PubSub.publish(hub, event)),
-			events: Stream.fromPubSub(hub),
-		})),
-	)
+	private static readonly hub = Effect.map(PubSub.unbounded<PageEvent>(), (hub) => ({
+		publish: (event: PageEvent) => Effect.asVoid(PubSub.publish(hub, event)),
+		events: Stream.fromPubSub(hub),
+	}))
+	static readonly layer = Layer.effect(this, this.hub)
+	/** A new Layer value on each call, so the instance providing it builds its own hub. */
+	static readonly perPage = () => Layer.effect(this, this.hub)
 }
 
 /** The page's own requests to its lists and composers, and its events: one of each per app. */
@@ -151,14 +211,17 @@ export const pageListHostLayer = Layer.effect(
 		const control = yield* MessageListControl
 		const requests = yield* AppRequests
 		const navigator = yield* Navigator
+		const { viewsVideo } = yield* ChannelPageHost
 		return MessageListHost.of({
 			deleteMessage: (_channelId, messageId) =>
 				requests.send(AppRequest.OpenModal({ modal: { _tag: "DeleteMessage", messageId } })),
 			// No list row offers it on the web today (`actionsOf`); the thread panel's control does.
 			createIssue: () => Effect.void,
 			openAttachment: ({ media, index, url }) => {
-				// A file opens in a new tab; a picture or a video in the viewer over the message's media.
-				const items = (media ?? []).filter((each) => each.kind !== "file" && (each.url ?? "") !== "")
+				// A file opens in a new tab; a picture (and a video, where it plays them) in the viewer over
+				// the message's media.
+				const isViewed = (kind: string) => kind === "image" || (kind === "video" && viewsVideo)
+				const items = (media ?? []).filter((each) => isViewed(each.kind) && (each.url ?? "") !== "")
 				const at = items.findIndex((each) => each === media?.[index])
 				return at >= 0
 					? events.publish({ _tag: "OpenMedia", items, index: at })
@@ -170,7 +233,6 @@ export const pageListHostLayer = Layer.effect(
 			jumpToReply: (channelId, messageId) => control.send(channelId, { _tag: "JumpTo", messageId }),
 			openThread: (channelId, messageId, threadChannelId) =>
 				events.publish({ _tag: "OpenThread", channelId, messageId, threadChannelId }),
-			copyToasts: true,
 		})
 	}),
 )

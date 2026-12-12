@@ -30,7 +30,7 @@ import {
 	SaveThreadWidth,
 	WaitClearRetry,
 } from "./ChannelPage"
-import { channelKeysOf } from "./host"
+import { NO_CHANNEL_KEYS } from "./host"
 import { nameFailureToast } from "./ThreadPanel"
 
 const NOW = Date.parse("2026-11-26T12:00:00.000Z")
@@ -50,15 +50,7 @@ const props = {
 	cdnUrl: "https://cdn.test",
 	linkPreviewUrl: "https://link-preview.test",
 	nowMs: NOW,
-	keys: channelKeysOf({
-		"channel.emojiPicker": null,
-		"channel.gifPicker": null,
-		"channel.upload": null,
-		"channel.pins": null,
-		"channel.scrollUp": null,
-		"channel.scrollDown": null,
-		"channel.markRead": null,
-	}),
+	keys: NO_CHANNEL_KEYS,
 	overlayOpen: false,
 	ready: true,
 }
@@ -214,13 +206,16 @@ describe("the read state", () => {
 				isReady: false,
 				isCaptured: false,
 				isFocused: true,
+				isInFront: true,
 				unread: 0,
 			},
 			thread: null,
+			details: false,
 			threadWidth: null,
 			viewer: null,
 			overlays: [],
 			namingThreadIds: [],
+			findingThreadOf: null,
 		}
 		assert.isTrue(isMemberOf(model, ada))
 		assert.isNull(isMemberOf({ ...model, channel: { type: "public", name: "g" } }, ada))
@@ -354,13 +349,16 @@ describe("the page's overlays", () => {
 				isReady: false,
 				isCaptured: false,
 				isFocused: true,
+				isInFront: true,
 				unread: 0,
 			},
 			thread: null,
+			details: false,
 			threadWidth: null,
 			viewer: { items: [], index: 0 },
 			overlays: [],
 			namingThreadIds: [],
+			findingThreadOf: null,
 		}
 		assert.isTrue(hasOpenDialog(model))
 	})
@@ -484,12 +482,74 @@ describe("the thread panel", () => {
 		}),
 	)
 
-	it.effect("a resize keeps the width for every thread", () =>
+	it.effect("a resize keeps the width for every thread; beside the details it keeps nothing", () =>
 		Effect.gen(function* () {
 			const s = yield* opened()
+			s.send(M.ReceivedEvent({ event: { _tag: "OpenDetails" } }))
+			s.send(M.ResizedThread({ width: 480 }))
+			assert.isNull(s.model.threadWidth)
+			s.send(
+				M.ReceivedEvent({
+					event: { _tag: "OpenThread", channelId, messageId, threadChannelId: threadId },
+				}),
+			)
+			s.resolve(LoadThreadWidth, M.LoadedThreadWidth({ width: null }))
 			s.send(M.ResizedThread({ width: 520 })).expectExact(SaveThreadWidth.make({ width: 520 }))
 			assert.strictEqual(s.model.threadWidth, 520)
 			s.resolve(SaveThreadWidth, M.CompletedCommand())
+		}),
+	)
+})
+
+describe("the details panel", () => {
+	it.effect(
+		"the details replace a thread, a thread replaces them, and the panel's dismissal closes either",
+		() =>
+			Effect.gen(function* () {
+				const s = yield* opened()
+				// Read afresh each time (a narrowed `s.model.thread` would stay narrowed across sends).
+				const thread = () => s.model.thread
+				s.send(
+					M.ReceivedEvent({
+						event: { _tag: "OpenThread", channelId, messageId, threadChannelId: threadId },
+					}),
+				)
+				s.resolve(LoadThreadWidth, M.LoadedThreadWidth({ width: null }))
+				s.send(M.ChangedOverlay({ source: OverlaySource.threadList, open: true }))
+				s.send(M.ReceivedEvent({ event: { _tag: "OpenDetails" } }))
+				assert.isNull(thread())
+				assert.isTrue(s.model.details)
+				assert.deepStrictEqual(s.model.overlays, [])
+				s.send(
+					M.ReceivedEvent({
+						event: { _tag: "OpenThread", channelId, messageId, threadChannelId: threadId },
+					}),
+				)
+				s.resolve(LoadThreadWidth, M.LoadedThreadWidth({ width: null }))
+				assert.isFalse(s.model.details)
+				assert.strictEqual(thread()?.threadChannelId, threadId)
+				s.send(M.DismissedPanel())
+				assert.isNull(thread())
+				s.send(M.ReceivedEvent({ event: { _tag: "OpenDetails" } }))
+				s.send(M.DismissedPanel())
+				assert.isFalse(s.model.details)
+			}),
+	)
+
+	it.effect("a thread lookup the details replaced opens nothing when it answers", () =>
+		Effect.gen(function* () {
+			const s = yield* opened()
+			s.send(
+				M.ReceivedEvent({
+					event: { _tag: "OpenThread", channelId, messageId, threadChannelId: null },
+				}),
+			)
+			s.expectExact(FindThreadId.make({ messageId })).keepPending(FindThreadId)
+			s.send(M.ReceivedEvent({ event: { _tag: "OpenDetails" } }))
+			s.resolve(FindThreadId, M.FoundThreadId({ messageId, threadChannelId: threadId, exists: false }))
+			assert.isTrue(s.model.details)
+			assert.isNull(s.model.thread)
+			s.expectNone()
 		}),
 	)
 })
