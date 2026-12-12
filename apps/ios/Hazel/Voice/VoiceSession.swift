@@ -75,6 +75,10 @@ final class VoiceSession {
     private var cameraPosition: AVCaptureDevice.Position = .front
     /// A camera that would not start, told on the next snapshot.
     private var failure: Failure?
+    /// The last camera change: each waits for the one before, so "off" never lands inside a
+    /// restart (LiveKit's restart stops then starts the capturer, and an "off" between the two
+    /// would leave it capturing).
+    private var cameraWork: Task<Void, Never>?
 
     /// The mic is off (muted or deafened): what the system's call screen shows.
     var isMicOff: Bool { isMuted || isDeafened }
@@ -114,7 +118,7 @@ final class VoiceSession {
                 changed()
                 try await applyMic()
                 // A camera turned on while joining starts now; one that will not is told.
-                if isCameraOn { await startCamera() }
+                if isCameraOn { queueCamera { await self.reconcileCamera() } }
                 await tell()
             } catch {
                 CallAudio.log.error("[voice] connect failed: \(error.localizedDescription, privacy: .public)")
@@ -151,13 +155,26 @@ final class VoiceSession {
     /// one that fails to start) stays off and is told on the next snapshot.
     func setCamera(_ enabled: Bool) {
         isCameraOn = enabled
-        Task {
-            guard enabled else {
-                try? await applyCamera()
-                return changed()
-            }
-            await startCamera()
+        queueCamera { await self.reconcileCamera() }
+    }
+
+    /// Runs `work` after every camera change asked for before it.
+    private func queueCamera(_ work: @escaping @MainActor () async -> Void) {
+        let previous = cameraWork
+        cameraWork = Task { @MainActor in
+            await previous?.value
+            await work()
         }
+    }
+
+    /// The camera as wanted when this change's turn comes, not when it was asked: a tap on then off
+    /// leaves it off whichever ran first.
+    private func reconcileCamera() async {
+        guard isCameraOn else {
+            try? await applyCamera()
+            return changed()
+        }
+        await startCamera()
     }
 
     /// Starts the camera, or says why not: the system's refusal first (`denied`, `missing`), else
@@ -178,16 +195,20 @@ final class VoiceSession {
     /// Picks the front or back camera (`front`, `back`); a camera on now turns over.
     func setCameraPosition(_ position: String) {
         cameraPosition = position == "back" ? .back : .front
+        queueCamera { await self.turnCamera() }
+    }
+
+    /// Turns a running camera to the side picked; one that is off takes the side when it starts
+    /// (`applyCamera`), since turning its stopped capturer over would start it.
+    private func turnCamera() async {
         guard isCameraOn,
               let track = room.localParticipant.firstCameraPublication?.track as? LocalVideoTrack,
-              let capturer = track.capturer as? CameraCapturer else { return }
-        let wanted = cameraPosition
-        Task {
-            do { _ = try await capturer.set(cameraPosition: wanted) } catch {
-                CallAudio.log.error("[voice] camera not turned: \(error.localizedDescription, privacy: .public)")
-            }
-            changed()
+              let capturer = track.capturer as? CameraCapturer,
+              capturer.options.position != cameraPosition else { return }
+        do { _ = try await capturer.set(cameraPosition: cameraPosition) } catch {
+            CallAudio.log.error("[voice] camera not turned: \(error.localizedDescription, privacy: .public)")
         }
+        changed()
     }
 
     /// How loud `identity` plays here; nobody else hears a difference.
@@ -232,8 +253,8 @@ final class VoiceSession {
             try await local.unpublish(publication: kept)
         }
         try await local.setCamera(enabled: isCameraOn, captureOptions: CameraCaptureOptions(position: cameraPosition))
-        // A side picked while the first one published was only stored (`setCameraPosition` had no
-        // track yet): turned over now that it runs, a balanced restart.
+        // A side picked while the first one published (queued behind it, `turnCamera`, but checked
+        // here too): turned over now that it runs, a balanced restart.
         if isCameraOn,
            let capturer = (local.firstCameraPublication?.track as? LocalVideoTrack)?.capturer as? CameraCapturer,
            capturer.options.position != cameraPosition {
