@@ -32,7 +32,7 @@ import {
 	workSummaryOf,
 	workTitleOf,
 } from "./timeline"
-import { catchCommonWith, type CommonReason } from "../lib/failure-message"
+import { catchCommonWith } from "../lib/failure-message"
 
 // STATE
 
@@ -196,10 +196,8 @@ const sent = (threadId: AssistantThreadId, messageId: AssistantItemId) => {
 			AssistantThreadNotFoundError: () => failed(THREAD_GONE, false),
 		},
 		// BOUNDARY: offline, signed out or the server: the ids are kept, so a retry is the same message.
-		other: (reason: CommonReason) =>
-			Effect.logWarning("assistant send failed", reason).pipe(
-				Effect.andThen(failed(UNREACHABLE, true)),
-			),
+		// Each send logs its cause before the boundary, which hands this only the reason.
+		other: () => failed(UNREACHABLE, true),
 	}
 }
 
@@ -216,6 +214,7 @@ export class StartThread extends Command.Service<StartThread>()("hazel/assistant
 				return rpc("assistant.start", args).pipe(
 					Effect.as(outcome.succeeded),
 					Effect.catchTags(outcome.failures),
+					Effect.tapCause((cause) => Effect.logWarning("assistant send failed", cause)),
 					catchCommonWith(outcome.other),
 				)
 			}
@@ -236,6 +235,7 @@ export class SendMessage extends Command.Service<SendMessage>()("hazel/assistant
 				return rpc("assistant.send", args).pipe(
 					Effect.as(outcome.succeeded),
 					Effect.catchTags(outcome.failures),
+					Effect.tapCause((cause) => Effect.logWarning("assistant send failed", cause)),
 					catchCommonWith(outcome.other),
 				)
 			}

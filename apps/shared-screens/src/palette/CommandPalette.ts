@@ -242,7 +242,7 @@ export class JoinPaletteChannel extends Command.Service<JoinPaletteChannel>()(
 					}),
 					// BOUNDARY: every other failure reads the same toast here.
 					Effect.tapCause((cause) => Effect.logWarning("palette join channel failed", cause)),
-					catchCommonWith((reason) =>
+					catchCommonWith(() =>
 						Effect.succeed(PaletteMessage.FailedJoinChannel({ reason: "Other" })),
 					),
 					Effect.provideService(HazelRpc, rpc),
@@ -261,8 +261,9 @@ export class SetPresenceStatus extends Command.Service<SetPresenceStatus>()(
 			const rpc = yield* HazelRpc
 			return ({ status }) =>
 				rpc("userPresenceStatus.update", { status, customMessage: null }).pipe(
+					Effect.tapCause((cause) => Effect.logWarning("palette set status failed", cause)),
 					// BOUNDARY: today ignores the result too; the status shows from presence.
-					catchCommonWith((reason) => Effect.logWarning("palette set status failed", reason)),
+					catchCommonWith(() => Effect.void),
 					Effect.as(Component.noop),
 				)
 		}),
