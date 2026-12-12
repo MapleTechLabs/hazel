@@ -32,7 +32,7 @@ import { makePhoneHost, navigation, signedOutSession } from "./phone-host"
 import { pushSignOut, registerSignedIn } from "./push"
 import { clearWidget, syncWidget } from "./widget"
 import { appShell, serverLabel } from "./shell"
-import { hostCancel, hostJoin } from "./voice"
+import { hostJoin, hostLeave } from "./voice"
 
 declare const __native: { post: (json: string) => void }
 /** Set by the demo bundle (`build:hazel:demo`): the offline fixture in-process (`./demo.ts`). */
@@ -63,7 +63,11 @@ const LINK_PREVIEW_URL = "https://link-preview.hazel.sh"
 
 /** The one shell, on `host`: signed in or not, the gate (`app/gate`) decides what it shows. */
 const mountShell = (host: Effect.Success<ReturnType<typeof makePhoneHost>>) =>
-	Renderer.mount(PhoneShell, { install: installOf() }, native.container).pipe(Effect.provide(host))
+	Renderer.mount(
+		PhoneShell,
+		{ install: installOf(), systemRings: appShell().voice?.systemRings ?? false },
+		native.container,
+	).pipe(Effect.provide(host))
 
 /**
  * Ends the session and starts the script over, at the sign-in screen: the device's push
@@ -292,10 +296,13 @@ Object.assign(globalThis, {
 			console.log(`[hazel] join call ${channelId}`)
 			hostJoin(channelId, name)
 		},
-		/** The join `joinCall` asked for is dropped: its answered ring was hung up first. */
-		cancelJoin: (channelId: string) => {
-			console.log(`[hazel] cancel join ${channelId}`)
-			hostCancel(channelId)
+		/**
+		 * The call in `channelId` was hung up in the system's call screen (or its answered ring was,
+		 * before the join finished): the app's call leaves it.
+		 */
+		leaveCall: (channelId: string) => {
+			console.log(`[hazel] leave call ${channelId}`)
+			hostLeave(channelId)
 		},
 	},
 })

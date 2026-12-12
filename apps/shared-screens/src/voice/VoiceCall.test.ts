@@ -1209,3 +1209,63 @@ describe("the call at a glance", () => {
 		})
 	})
 })
+
+describe("the host's own call screen", () => {
+	test("a hang-up there leaves the call it names, and only that one", () => {
+		run([...connected, on(M.RequestedLeave({ channelId: otherChannelId })), quiet])
+		const model = run([...connected, on(M.RequestedLeave({ channelId })), issued(cue("left"))])
+		expect(model.call).toBeNull()
+	})
+
+	test("a join hung up before it connected leaves without a sound", () => {
+		const model = run([...joining, on(M.RequestedLeave({ channelId }))])
+		expect(model.call).toBeNull()
+	})
+
+	test("its mute button is the mic button, and only when it changes the mic", () => {
+		const muted = run([
+			...connected,
+			on(M.RequestedMute({ muted: true })),
+			sent({ _tag: "SetMuted", muted: true }),
+			heard,
+			on(M.RequestedMute({ muted: true })),
+			quiet,
+		])
+		expect(muted.isMuted).toBe(true)
+		// Unmuting while deafened ends the deafen too.
+		const back = run([
+			...connected,
+			on(M.PressedDeafen()),
+			sent({ _tag: "SetMuted", muted: true }, { _tag: "SetDeafened", deafened: true }),
+			heard,
+			on(M.RequestedMute({ muted: false })),
+			sent({ _tag: "SetDeafened", deafened: false }, { _tag: "SetMuted", muted: false }),
+			heard,
+		])
+		expect(back).toMatchObject({ isMuted: false, isDeafened: false })
+	})
+
+	test("a mute pressed there while deafened is kept, so undeafening leaves the mic shut", () => {
+		const model = run([
+			...connected,
+			on(M.PressedDeafen()),
+			sent({ _tag: "SetMuted", muted: true }, { _tag: "SetDeafened", deafened: true }),
+			heard,
+			// The deafen already holds the mic off: nothing for the session.
+			on(M.RequestedMute({ muted: true })),
+			quiet,
+			model_((m) => expect(m).toMatchObject({ isMuted: true, isDeafened: true })),
+			on(M.RequestedMute({ muted: true })),
+			quiet,
+			on(M.PressedDeafen()),
+			sent({ _tag: "SetDeafened", deafened: false }, { _tag: "SetMuted", muted: true }),
+			heard,
+		])
+		expect(model).toMatchObject({ isMuted: true, isDeafened: false })
+	})
+
+	test("pressed while joining, it holds for the session that connects", () => {
+		const model = run([...joining, on(M.RequestedMute({ muted: true }))])
+		expect(model.isMuted).toBe(true)
+	})
+})

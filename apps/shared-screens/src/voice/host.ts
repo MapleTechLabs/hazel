@@ -11,10 +11,17 @@ import { type VoiceCallGlance } from "../app/voice"
 import { VoiceCue } from "./cues"
 import type { RecordedKey, TalkSignal } from "./talk-key"
 
-/** What the app asks of the call: to join a channel's, or to show it in full. */
+/**
+ * What the app asks of the call: to join a channel's, or to show it in full. A host that shows the
+ * call outside the app (the phone's call screen) also asks to leave it (hung up there, or a ring
+ * answered there and hung up before the join finished) and to mute or unmute it (its mute button),
+ * as if pressed in the call's own view.
+ */
 export const CallRequest = Schema.Union([
 	Schema.TaggedStruct("JoinVoice", { channelId: ChannelId, name: Schema.String }),
 	Schema.TaggedStruct("ShowVoiceCall", { channelId: ChannelId }),
+	Schema.TaggedStruct("LeaveVoice", { channelId: ChannelId }),
+	Schema.TaggedStruct("SetVoiceMuted", { muted: Schema.Boolean }),
 ])
 export type CallRequest = typeof CallRequest.Type
 

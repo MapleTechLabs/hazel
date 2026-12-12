@@ -432,6 +432,34 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 			}
 		},
 		PressedLeave: () => (call === null ? unchanged : left(...cue("left"))),
+		// Hung up where the host shows the call (or a join under way dropped there): a leave. A join
+		// that never connected was never heard joining, so it is not heard leaving either.
+		RequestedLeave: ({ channelId }) =>
+			call?.channelId !== channelId
+				? unchanged
+				: left(...(call.phase === "Joining" ? none : cue("left"))),
+		// The host's mute button, in any phase: a session that connects later is told the mic then.
+		// Unmuting while deafened ends the deafen too, as the mic button does.
+		// A mute pressed while deafened is kept, so undeafening later leaves the mic shut, as the
+		// host's screen shows it; the deafen already holds the mic off, so the session hears nothing.
+		RequestedMute: ({ muted }) => {
+			if (call === null || (model.isMuted === muted && isMicOff(model) === muted)) return unchanged
+			const next = quieted(
+				muted ? { ...model, isMuted: true } : { ...model, isMuted: false, isDeafened: false },
+			)
+			return {
+				model: next,
+				// Just the mic, unless a deafen ends with it (as `PressedMute`).
+				commands: send(
+					...talkControl(next),
+					...(!model.isDeafened
+						? [VoiceControl.cases.SetMuted.make({ muted: isMicOff(next) })]
+						: next.isDeafened
+							? []
+							: micControls(next)),
+				),
+			}
+		},
 		// The session's own word decides which way a press goes, so a camera that never started
 		// (refused) is asked for again, not "turned off".
 		PressedCamera: () =>
@@ -600,7 +628,9 @@ export const VoiceCall = Hazel.component({
 		const call = model.call
 		const credentials = call?.credentials ?? null
 		// How the session starts, read when it does: a muted or deafened join never opens up first.
-		const start: VoiceStart = {
+		const start = (call: Call): VoiceStart => ({
+			channelId: call.channelId,
+			name: call.name,
 			muted: isMicOff(model),
 			deafened: model.isDeafened,
 			inputId: model.inputId,
@@ -609,7 +639,7 @@ export const VoiceCall = Hazel.component({
 			peerVolumes: peerVolumesOf(model),
 			noise: model.noise,
 			input: inputOf(model),
-		}
+		})
 		const announced = announcedChannelOf(call)
 		// The key is listened for only while it can open a mic: a connected call, in push to talk.
 		const talkKey = call?.phase === "Connected" && model.inputMode === "pushToTalk" ? model.talkKey : ""
@@ -627,6 +657,8 @@ export const VoiceCall = Hazel.component({
 							JoinVoice: ({ channelId, name }) =>
 								VoiceCallMessage.RequestedJoin({ channelId, name }),
 							ShowVoiceCall: ({ channelId }) => VoiceCallMessage.RequestedStage({ channelId }),
+							LeaveVoice: ({ channelId }) => VoiceCallMessage.RequestedLeave({ channelId }),
+							SetVoiceMuted: ({ muted }) => VoiceCallMessage.RequestedMute({ muted }),
 						}),
 					),
 				),
@@ -645,11 +677,11 @@ export const VoiceCall = Hazel.component({
 				"session",
 				[call === null || credentials === null ? -1 : call.session],
 				([id]) =>
-					id === -1 || credentials === null
+					id === -1 || call === null || credentials === null
 						? Stream.empty
 						: Stream.unwrap(
 								Effect.map(Effect.service(CallMedia), (media) =>
-									media.session(credentials, start),
+									media.session(credentials, start(call)),
 								),
 							).pipe(
 								Stream.map((event) => VoiceCallMessage.ReceivedEvent({ session: id, event })),

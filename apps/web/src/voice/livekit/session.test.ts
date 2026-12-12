@@ -1,3 +1,4 @@
+import { ChannelId } from "@hazel/schema"
 import { CallControlError } from "@hazel/shared-screens/voice/media"
 import type { VoiceControl, VoiceEvent, VoicePeer, VoiceStart } from "@hazel/shared-screens/voice/protocol"
 import { Effect, Fiber, PubSub, Stream } from "effect"
@@ -18,6 +19,8 @@ const me: VoicePeer = {
 }
 
 const start: VoiceStart = {
+	channelId: ChannelId.make("00000005-0000-4000-8000-000000000001"),
+	name: "general",
 	muted: false,
 	deafened: false,
 	inputId: null,

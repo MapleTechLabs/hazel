@@ -14,9 +14,8 @@ JavaScriptCore. See `docs/ios-native.md`.
 - **Voice calls** run on LiveKit's Swift SDK (`Hazel/Voice/`): `VoiceSession` carries the media,
   `CallAudio` is the one owner of the audio session, `CallCenter` makes each call the system's
   (CallKit: the lock screen, the Dynamic Island, Recents), `VoiceBridge` is
-  `__native.shell.voice`. The script (`script/voice.ts`) calls `voice.join`, beats `voice.heartbeat`
-  while connected and sends `voice.leave`; the shell draws the call bar (the tab bar's `accessory`)
-  and the call view (`shared-screens/src/phone/call.ts`).
+  `__native.shell.voice`. The call and its screens are the web's (`shared-screens/src/voice`, placed
+  by `shared-screens/src/phone/call.ts`); `script/voice.ts` is the phone's `CallMedia` and `CallHost`.
 - **API shapes** the Swift sends and reads without the script (the push actions' RPCs, the push
   body the notification service reads) are generated from `@hazel/domain` into `Contracts/`
   (`HazelContracts`, `scripts/swift-contracts.ts`): `bun run contracts:generate` after a schema change,
