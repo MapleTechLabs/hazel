@@ -6,7 +6,7 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { CustomerAccountId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Option, Predicate, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { closeModal, errorToast, ModalEvents, toast } from "../../modals/feedback"
 import { modalServices } from "../../modals/services"
 import { makeCustomerActions } from "../data/actions"
@@ -37,7 +37,7 @@ export type CustomerEnvironmentMessage = typeof CustomerEnvironmentMessage.Type
 /** The text as the store keeps it: trimmed, at most 60 characters, blank clears it. */
 export const environmentOf = (text: string): string | null => text.trim().slice(0, 60) || null
 
-/** The store's refusal in its own words, else the shared copy. */
+/** Names a customer's environment; any failure shows one toast (`failedSet`). */
 export class SetCustomerEnvironment extends Command.Service<SetCustomerEnvironment>()(
 	"hazel/customers/SetEnvironment",
 	{
