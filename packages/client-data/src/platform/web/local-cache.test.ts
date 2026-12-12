@@ -1,3 +1,4 @@
+import { Effect } from "effect"
 import { UserId } from "@hazel/schema"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -26,7 +27,8 @@ const loadModule = async (flag?: string) => {
 		openBrowserWASQLiteOPFSDatabase: persistence.open,
 		createBrowserWASQLitePersistence: persistence.create,
 	}))
-	return import("./local-cache")
+	const module = await import("./local-cache")
+	return Effect.runSync(module.makeWebLocalCache)
 }
 
 /** The database handle the persistence was created with. */
@@ -86,8 +88,8 @@ afterEach(() => {
 describe("local cache", () => {
 	it("is off once turned off", async () => {
 		const cache = await loadModule("off")
-		expect(cache.localCachePersistence).toBeUndefined()
-		cache.bindLocalCache(userA)
+		expect(cache.persist).toBeUndefined()
+		Effect.runSync(cache.bind(userA))
 		expect(persistence.open).not.toHaveBeenCalled()
 		expect(reload).not.toHaveBeenCalled()
 	})
@@ -95,7 +97,7 @@ describe("local cache", () => {
 	it("is off where the browser has no OPFS", async () => {
 		vi.stubGlobal("navigator", {})
 		const cache = await loadModule()
-		expect(cache.localCachePersistence).toBeUndefined()
+		expect(cache.persist).toBeUndefined()
 	})
 
 	it("is on where the browser has OPFS: opens the user's own file, and only once it is bound", async () => {
@@ -105,10 +107,10 @@ describe("local cache", () => {
 		const query = databaseOf().execute("SELECT 1")
 		expect(persistence.open).not.toHaveBeenCalled()
 
-		cache.bindLocalCache(userA)
+		Effect.runSync(cache.bind(userA))
 		await expect(query).resolves.toEqual([{ ok: 1 }])
 		expect(openedFiles()).toEqual([fileA])
-		cache.bindLocalCache(userA)
+		Effect.runSync(cache.bind(userA))
 		expect(persistence.open).toHaveBeenCalledTimes(1)
 		expect(reload).not.toHaveBeenCalled()
 	})
@@ -117,7 +119,7 @@ describe("local cache", () => {
 		persistence.open.mockResolvedValue({ execute: async () => [] })
 		locksHeldElsewhere.add(fileA)
 		const cache = await loadModule()
-		cache.bindLocalCache(userA)
+		Effect.runSync(cache.bind(userA))
 		await databaseOf().execute("SELECT 1")
 		expect(openedFiles()).toEqual([expect.stringMatching(/^hazel-cache-tab-.+\.sqlite$/)])
 		// wa-sqlite opens no longer name (`restore.browser.test.ts` opens one of this length).
@@ -139,7 +141,7 @@ describe("local cache", () => {
 		])
 			files.add(name)
 		const cache = await loadModule()
-		cache.bindLocalCache(userA)
+		Effect.runSync(cache.bind(userA))
 		await databaseOf().execute("SELECT 1")
 		await vi.waitFor(() =>
 			expect([...files].sort()).toEqual(
@@ -151,8 +153,8 @@ describe("local cache", () => {
 	it("reloads when another user signs in on the same page", async () => {
 		persistence.open.mockResolvedValue({ execute: async () => [] })
 		const cache = await loadModule()
-		cache.bindLocalCache(userA)
-		cache.bindLocalCache(userB)
+		Effect.runSync(cache.bind(userA))
+		Effect.runSync(cache.bind(userB))
 		expect(reload).toHaveBeenCalledTimes(1)
 	})
 
@@ -161,16 +163,16 @@ describe("local cache", () => {
 		vi.spyOn(console, "error").mockImplementation(() => {})
 		vi.spyOn(Date, "now").mockReturnValue(1_000_000)
 		const cache = await loadModule()
-		cache.bindLocalCache(userA)
+		Effect.runSync(cache.bind(userA))
 		await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
 		expect(storage.get("hazel:local-cache")).toBe("failed:1000000")
 
 		const dayMs = 24 * 60 * 60 * 1000
 		vi.spyOn(Date, "now").mockReturnValue(1_000_000 + dayMs - 1)
-		expect((await loadModule("failed:1000000")).localCachePersistence).toBeUndefined()
+		expect((await loadModule("failed:1000000")).persist).toBeUndefined()
 		// A day later the next load tries the cache again.
 		vi.spyOn(Date, "now").mockReturnValue(1_000_000 + dayMs)
-		expect((await loadModule("failed:1000000")).localCachePersistence).toBeDefined()
+		expect((await loadModule("failed:1000000")).persist).toBeDefined()
 	})
 
 	it("does not reload when the failure cannot be recorded: the next load would only fail again", async () => {
@@ -183,12 +185,12 @@ describe("local cache", () => {
 				throw new Error("QuotaExceededError")
 			},
 		})
-		cache.bindLocalCache(userA)
+		Effect.runSync(cache.bind(userA))
 		// The collections' statements fail instead of waiting forever.
 		await expect(databaseOf().execute("SELECT 1")).rejects.toThrow("OPFS unavailable")
 		expect(reload).not.toHaveBeenCalled()
 		// And the session can still end.
-		await expect(cache.forgetLocalCache()).resolves.toBe(true)
+		await expect(Effect.runPromise(cache.forget())).resolves.toBe(true)
 	})
 
 	it("reloads a page restored from the back/forward cache: its database connection is gone", async () => {
@@ -200,7 +202,7 @@ describe("local cache", () => {
 				void listeners.set(type, listener),
 		})
 		const cache = await loadModule()
-		cache.bindLocalCache(userA)
+		Effect.runSync(cache.bind(userA))
 		listeners.get("pageshow")?.({ persisted: false })
 		expect(reload).not.toHaveBeenCalled()
 		listeners.get("pageshow")?.({ persisted: true })
@@ -216,15 +218,15 @@ describe("local cache", () => {
 		locksHeldElsewhere.add(openScratch)
 		files.add(openScratch)
 		// No page shows the rows: nothing to load again.
-		await expect(cache.forgetLocalCache(userA)).resolves.toBe(false)
+		await expect(Effect.runPromise(cache.forget(userA))).resolves.toBe(false)
 		expect([...files]).toEqual([openScratch])
 
 		// A sign-in on the same page opens the cache, and its sign-out deletes it.
 		files.add(fileA)
-		cache.bindLocalCache(userA)
+		Effect.runSync(cache.bind(userA))
 		await databaseOf().execute("SELECT 1")
 		expect(reload).not.toHaveBeenCalled()
-		await expect(cache.forgetLocalCache()).resolves.toBe(true)
+		await expect(Effect.runPromise(cache.forget())).resolves.toBe(true)
 		expect(files.has(fileA)).toBe(false)
 	})
 
@@ -234,12 +236,12 @@ describe("local cache", () => {
 		locksHeldElsewhere.add(fileA)
 		files.add(fileA)
 		const cache = await loadModule()
-		cache.bindLocalCache(userA)
+		Effect.runSync(cache.bind(userA))
 		await databaseOf().execute("SELECT 1")
 		const scratch = openedFiles()[0]!
 		files.add(scratch)
 
-		await expect(cache.forgetLocalCache()).resolves.toBe(true)
+		await expect(Effect.runPromise(cache.forget())).resolves.toBe(true)
 		expect(close).toHaveBeenCalledTimes(1)
 		// The holder hears the remembered user go and deletes its file itself.
 		expect([...files]).toEqual([fileA])
@@ -250,14 +252,14 @@ describe("local cache", () => {
 		persistence.open.mockResolvedValue({ execute: async () => [], close })
 		files.add(fileA).add(`${fileA}-journal`)
 		const cache = await loadModule()
-		cache.bindLocalCache(userA)
+		Effect.runSync(cache.bind(userA))
 		await databaseOf().execute("SELECT 1")
 
-		await expect(cache.forgetLocalCache()).resolves.toBe(true)
+		await expect(Effect.runPromise(cache.forget())).resolves.toBe(true)
 		expect(close).toHaveBeenCalledTimes(1)
 		expect([...files]).toEqual([])
-		await expect(cache.forgetLocalCache()).resolves.toBe(false)
-		cache.bindLocalCache(userA)
+		await expect(Effect.runPromise(cache.forget())).resolves.toBe(false)
+		Effect.runSync(cache.bind(userA))
 		expect(reload).toHaveBeenCalledTimes(1)
 	})
 
@@ -270,11 +272,11 @@ describe("local cache", () => {
 		// No OPFS: the host alone turns the cache on.
 		vi.stubGlobal("navigator", {})
 		const cache = await loadModule()
-		cache.bindLocalCache(userA)
+		Effect.runSync(cache.bind(userA))
 		await expect(databaseOf().execute("SELECT 1")).resolves.toEqual([{ ok: 1 }])
 		expect(host.open).toHaveBeenCalledWith(fileA)
 		expect(persistence.open).not.toHaveBeenCalled()
-		await cache.forgetLocalCache()
+		await Effect.runPromise(cache.forget())
 		expect(host.remove).toHaveBeenCalledWith(fileA)
 	})
 })

@@ -7,6 +7,7 @@ import { UserId } from "@hazel/schema"
 import { createCollection } from "@tanstack/db"
 import { describe, expect, test, vi } from "vitest"
 import type { NativeBridge, NativeSqlValue } from "./bridge"
+import { Effect } from "effect"
 import { makeNativeLocalCache, makeSqliteHost } from "./local-cache"
 
 const userA = UserId.make("00000000-0000-4000-8000-00000000000a")
@@ -80,11 +81,11 @@ describe("native LocalCacheHost", () => {
 describe("native LocalCache", () => {
 	test("keeps a channel's state per user, and forget deletes both files", async () => {
 		const { sqlite, files } = fakeSqlite()
-		const cache = makeNativeLocalCache(makeSqliteHost(sqlite))
+		const cache = Effect.runSync(makeNativeLocalCache(makeSqliteHost(sqlite)))
 		const snapshot = { seq: 7, tables: { messages: [{ id: "m1" }] }, windows: [] }
 		// Before a user is bound nothing is stored, and reads wait.
 		await cache.snapshots!.write("channel:c1", snapshot as never)
-		cache.bind(userA)
+		Effect.runSync(cache.bind(userA))
 		await cache.snapshots!.write("channel:c1", snapshot as never)
 		expect(await cache.snapshots!.read("channel:c1")).toEqual(snapshot)
 		await vi.waitFor(() =>
@@ -93,27 +94,27 @@ describe("native LocalCache", () => {
 				`hazel-chans-${userA}.sqlite`,
 			]),
 		)
-		expect(await cache.forget()).toBe(true)
+		expect(await Effect.runPromise(cache.forget())).toBe(true)
 		expect([...files.keys()]).toEqual([])
 	})
 
 	test("another user in the same runtime closes the cache instead of mixing rows", async () => {
 		const { sqlite } = fakeSqlite()
-		const cache = makeNativeLocalCache(makeSqliteHost(sqlite))
+		const cache = Effect.runSync(makeNativeLocalCache(makeSqliteHost(sqlite)))
 		const error = vi.spyOn(console, "error").mockImplementation(() => {})
-		cache.bind(userA)
-		cache.bind(userB)
+		Effect.runSync(cache.bind(userA))
+		Effect.runSync(cache.bind(userB))
 		expect(error).toHaveBeenCalled()
 		error.mockRestore()
-		expect(await cache.forget(userB)).toBe(true)
+		expect(await Effect.runPromise(cache.forget(userB))).toBe(true)
 	})
 
 	test("a persisted collection writes through to SQLite and reads back in a new runtime", async () => {
 		const { sqlite } = fakeSqlite()
 		type Row = { readonly id: string; readonly name: string }
 		const open = () => {
-			const cache = makeNativeLocalCache(makeSqliteHost(sqlite))
-			cache.bind(userA)
+			const cache = Effect.runSync(makeNativeLocalCache(makeSqliteHost(sqlite)))
+			Effect.runSync(cache.bind(userA))
 			const options = cache.persist!(1)({ id: "rows", getKey: (row: Row) => row.id })
 			// SAFETY: `persist` returns the persisted collection's options for this row type.
 			return {

@@ -14,7 +14,7 @@ import {
 } from "@tanstack/browser-db-sqlite-persistence"
 import type { SourceSnapshot, SourceSnapshotStore } from "@hazel/effect-db-collection"
 import type { UserId } from "@hazel/schema"
-import { Layer } from "effect"
+import { Deferred, Effect, Layer, Schema, SynchronizedRef } from "effect"
 import { LocalCache, type PersistOptions } from "../services"
 import { hostFileOf, makeChannelSnapshots, openHostBackend } from "../web/channel-snapshots"
 import type { LocalCacheHost } from "../web/local-cache-host"
@@ -66,71 +66,120 @@ export const makeSqliteHost = (sqlite: Sqlite): LocalCacheHost => ({
 const FILE_PREFIX = "hazel-cache-"
 const fileOf = (userId: UserId) => `${FILE_PREFIX}${userId}.sqlite`
 
-/** The cache over `host`: persistence for the collections, the channels' states, `bind` and `forget`. */
-export const makeNativeLocalCache = (host: LocalCacheHost) => {
-	let bound: { readonly userId: UserId; readonly file: Promise<BrowserWASQLiteDatabase> } | undefined
-	/** Another user, or a bind after `forget`: nothing more is read or written in this runtime. */
-	let refused = false
-	let resolveDatabase: (database: Promise<BrowserWASQLiteDatabase>) => void = () => {}
-	const database = new Promise<BrowserWASQLiteDatabase>((resolve) => {
-		resolveDatabase = resolve
-	})
-	const refusal = () =>
-		Promise.reject(new Error("[local-cache] this runtime's cache is closed; start a new one"))
+/** Opening, closing or deleting the cache file failed. */
+class NativeCacheError extends Schema.TaggedError<NativeCacheError, { readonly brand: unique symbol }>()(
+	"NativeCacheError",
+	{ cause: Schema.Defect() },
+) {}
 
-	const persistence = createBrowserWASQLitePersistence({
-		database: {
-			execute: (sql, params) => (refused ? refusal() : database.then((db) => db.execute(sql, params))),
-		},
-	})
-	const persist: PersistOptions = (schemaVersion) => (options) =>
-		persistedCollectionOptions({
-			...(options as typeof options & Parameters<typeof persistedCollectionOptions>[0]),
-			persistence,
-			schemaVersion,
+const attempt = <A>(run: () => Promise<A>) =>
+	Effect.tryPromise({ try: run, catch: (cause) => new NativeCacheError({ cause }) })
+
+interface State {
+	readonly bound:
+		| {
+				readonly userId: UserId
+				readonly file: Deferred.Deferred<BrowserWASQLiteDatabase, NativeCacheError>
+		  }
+		| undefined
+	/** Another user, or a bind after `forget`: nothing more is read or written in this runtime. */
+	readonly refused: boolean
+}
+
+/** The cache over `host`: persistence for the collections, the channels' states, `bind` and `forget`. */
+export const makeNativeLocalCache = (host: LocalCacheHost): Effect.Effect<LocalCache["Service"]> =>
+	Effect.gen(function* () {
+		const state = yield* SynchronizedRef.make<State>({ bound: undefined, refused: false })
+		const database = yield* Deferred.make<BrowserWASQLiteDatabase, NativeCacheError>()
+
+		/** The bound file, once open; a closed runtime refuses every statement. */
+		const ready = Effect.gen(function* () {
+			if ((yield* SynchronizedRef.get(state)).refused)
+				return yield* Effect.die(
+					new Error("[local-cache] this runtime's cache is closed; start a new one"),
+				)
+			return yield* Deferred.await(database).pipe(
+				Effect.catchTag("NativeCacheError", ({ cause }) => Effect.die(cause)),
+			)
 		})
 
-	const channels = makeChannelSnapshots(
-		(userId) => openHostBackend(host, userId),
-		async (userId) => {
-			if (userId !== undefined) await host.remove(hostFileOf(userId))
-		},
-	)
+		const persistence = createBrowserWASQLitePersistence({
+			database: {
+				// EDGE: TanStack's persistence runs statements as Promises.
+				execute: (sql, params) => Effect.runPromise(ready).then((db) => db.execute(sql, params)),
+			},
+		})
+		const persist: PersistOptions = (schemaVersion) => (options) =>
+			persistedCollectionOptions({
+				...(options as typeof options & Parameters<typeof persistedCollectionOptions>[0]),
+				persistence,
+				schemaVersion,
+			})
 
-	const bind = (userId: UserId): void => {
-		if (bound !== undefined) {
-			if (bound.userId !== userId) {
-				refused = true
-				console.error(
-					"[local-cache] another user in the same runtime: the cache is closed until it restarts",
+		const channels = makeChannelSnapshots(
+			(userId) => openHostBackend(host, userId),
+			async (userId) => {
+				if (userId !== undefined) await host.remove(hostFileOf(userId))
+			},
+		)
+
+		const bind = (userId: UserId): Effect.Effect<void> =>
+			SynchronizedRef.updateEffect(state, (current) =>
+				Effect.gen(function* () {
+					if (current.bound !== undefined) {
+						if (current.bound.userId === userId) return current
+						yield* Effect.sync(() =>
+							console.error(
+								"[local-cache] another user in the same runtime: the cache is closed until it restarts",
+							),
+						)
+						return { ...current, refused: true }
+					}
+					if (current.refused) return current
+					channels.bind(userId)
+					const file = yield* Deferred.make<BrowserWASQLiteDatabase, NativeCacheError>()
+					yield* attempt(() => host.open(fileOf(userId))).pipe(
+						Effect.exit,
+						Effect.flatMap((exit) =>
+							Deferred.done(file, exit).pipe(Effect.andThen(Deferred.done(database, exit))),
+						),
+						Effect.forkDetach,
+					)
+					return { bound: { userId, file }, refused: false }
+				}),
+			)
+
+		const forget = (userId?: UserId): Effect.Effect<boolean> =>
+			Effect.gen(function* () {
+				const { bound } = yield* SynchronizedRef.getAndUpdate(state, (current) => ({
+					...current,
+					refused: true,
+				}))
+				const user = bound?.userId ?? userId
+				const removeFile = Effect.gen(function* () {
+					if (bound !== undefined) {
+						const db = yield* Deferred.await(bound.file).pipe(Effect.option)
+						if (db._tag === "Some") yield* attempt(async () => db.value.close?.())
+					}
+					if (user !== undefined) yield* attempt(() => host.remove(fileOf(user)))
+				})
+				yield* Effect.all(
+					[attempt(() => channels.forget(userId)), removeFile].map((effect) =>
+						effect.pipe(
+							Effect.catchTag("NativeCacheError", ({ cause }) =>
+								Effect.sync(() =>
+									console.error("[local-cache] Could not delete the cache", cause),
+								),
+							),
+						),
+					),
+					{ concurrency: "unbounded", discard: true },
 				)
-			}
-			return
-		}
-		if (refused) return
-		channels.bind(userId)
-		const file = host.open(fileOf(userId))
-		bound = { userId, file }
-		resolveDatabase(file)
-	}
+				return bound !== undefined
+			})
 
-	const forget = async (userId?: UserId): Promise<boolean> => {
-		const wasOpen = bound
-		refused = true
-		const user = wasOpen?.userId ?? userId
-		const removeFile = async () => {
-			if (wasOpen !== undefined) await (await wasOpen.file.catch(() => undefined))?.close?.()
-			if (user !== undefined) await host.remove(fileOf(user))
-		}
-		const results = await Promise.allSettled([channels.forget(userId), removeFile()])
-		for (const result of results)
-			if (result.status === "rejected")
-				console.error("[local-cache] Could not delete the cache", result.reason)
-		return wasOpen !== undefined
-	}
-
-	return LocalCache.of({ persist, snapshots: channels.store, bind, forget })
-}
+		return LocalCache.of({ persist, snapshots: channels.store, bind, forget })
+	})
 
 /** The stand-in on a host with no SQLite: channel states in memory, persistence off. */
 const memorySnapshots = (): SourceSnapshotStore => {
@@ -144,13 +193,18 @@ const memorySnapshots = (): SourceSnapshotStore => {
 	}
 }
 
-export const LocalCacheJsc = Layer.sync(LocalCache, () => {
-	const { sqlite } = nativeBridge()
-	if (sqlite !== undefined) return makeNativeLocalCache(makeSqliteHost(sqlite))
-	return LocalCache.of({
-		persist: undefined,
-		snapshots: memorySnapshots(),
-		bind: () => {},
-		forget: async () => false,
-	})
-})
+export const LocalCacheJsc = Layer.effect(
+	LocalCache,
+	Effect.suspend(() => {
+		const { sqlite } = nativeBridge()
+		if (sqlite !== undefined) return makeNativeLocalCache(makeSqliteHost(sqlite))
+		return Effect.succeed(
+			LocalCache.of({
+				persist: undefined,
+				snapshots: memorySnapshots(),
+				bind: () => Effect.void,
+				forget: () => Effect.succeed(false),
+			}),
+		)
+	}),
+)

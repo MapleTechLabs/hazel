@@ -77,8 +77,8 @@ test("builds the client and runs a live query with no browser globals", async ()
 		Layer.succeed(Data.LocalCache, {
 			persist: undefined,
 			snapshots: undefined,
-			bind: () => {},
-			forget: async () => false,
+			bind: () => Effect.void,
+			forget: () => Effect.succeed(false),
 		}),
 	)
 

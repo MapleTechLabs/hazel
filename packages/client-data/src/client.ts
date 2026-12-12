@@ -70,10 +70,9 @@ export class ClientData extends Context.Service<ClientData>()("@hazel/client-dat
 		const syncSession = (userId: UserId): Stream.Stream<never> =>
 			Stream.callback<never>(() =>
 				Effect.acquireRelease(
-					Effect.sync(() => {
-						localCache.bind(userId)
-						return startSyncSession(managerDeps, userId)
-					}),
+					localCache
+						.bind(userId)
+						.pipe(Effect.andThen(Effect.sync(() => startSyncSession(managerDeps, userId)))),
 					(stop) => Effect.sync(stop),
 				).pipe(Effect.flatMap(() => Effect.never)),
 			)
