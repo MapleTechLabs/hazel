@@ -138,10 +138,12 @@ export const eventsOf = (
 				...extras,
 			]),
 		),
+		// A camera asked for while reconnecting may fail then: the snapshot that says so is the only one.
 		Match.when("reconnecting", () =>
-			Result.succeed<ReadonlyArray<VoiceEvent>>(
-				was === "reconnecting" ? [{ _tag: "ChangedPeers", peers }] : [{ _tag: "Reconnecting" }],
-			),
+			Result.succeed<ReadonlyArray<VoiceEvent>>([
+				was === "reconnecting" ? { _tag: "ChangedPeers", peers } : { _tag: "Reconnecting" },
+				...extras,
+			]),
 		),
 		Match.when("disconnected", () =>
 			Match.value(snapshot.reason ?? "lost").pipe(

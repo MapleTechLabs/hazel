@@ -349,6 +349,15 @@ describe("snapshot events", () => {
 		expect(eventsOf("connected", of("disconnected", "ended"))).toEqual(Result.succeed([]))
 		expect(Result.isFailure(eventsOf("connecting", of("disconnected", "failed")))).toBe(true)
 	})
+
+	it("passes a camera that failed while reconnecting on to the call", () => {
+		const failed: NativeSnapshot = { ...of("reconnecting"), failure: { media: "camera", reason: "denied" } }
+		const mediaFailed = { _tag: "MediaFailed", media: "camera", reason: "denied" }
+		expect(eventsOf("reconnecting", failed)).toEqual(
+			Result.succeed([{ _tag: "ChangedPeers", peers: [] }, mediaFailed]),
+		)
+		expect(eventsOf("connected", failed)).toEqual(Result.succeed([{ _tag: "Reconnecting" }, mediaFailed]))
+	})
 })
 
 describe("call names", () => {
