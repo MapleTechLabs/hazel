@@ -4,14 +4,14 @@
  * participants (`customer_chat_participants`, the Customers source), and marking someone as our
  * team or the customer.
  */
-import { HazelRpc, liveQueryStream } from "@hazel/client-data"
+import { HazelRpc, liveQueryStream, type SyncedRow } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import type { CustomerChatAuthor } from "@hazel/domain/models"
 import { ChannelId, CustomerAccountId, CustomerContactId, type OrganizationId, UserId } from "@hazel/schema"
 import { optimisticAction } from "@hazel/effect-db-collection"
 import { eq, inArray } from "@tanstack/db"
 import { Clock, Effect, Schema, Stream } from "effect"
-import { type CustomersData, msOf, withCustomersSourceIn } from "./queries"
+import { type CustomersData, withCustomersSourceIn } from "./queries"
 
 // ROWS
 
@@ -69,7 +69,7 @@ export const makeChatAuthorData = (data: CustomersData) => {
 		organizationId: OrganizationId,
 		toMessage: (authors: ReadonlyArray<CustomerAuthorInfo>) => Message,
 	): Stream.Stream<Message> =>
-		liveQueryStream<CustomerChatAuthor.Type, Message>(
+		liveQueryStream<SyncedRow<CustomerChatAuthor.Type>, Message>(
 			(q) =>
 				q
 					.from({ author: customerChatAuthorCollection })
@@ -92,7 +92,7 @@ export const makeChatAuthorData = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.ChatParticipant, Message>(
+			liveQueryStream<SyncedRow<Customers.ChatParticipant>, Message>(
 				(q) =>
 					q
 						.from({ participant: customerChatParticipantCollection })
@@ -107,7 +107,7 @@ export const makeChatAuthorData = (data: CustomersData) => {
 							contactId: row.contactId,
 							name: row.name,
 							avatarUrl: row.avatarUrl,
-							lastMessageAtMs: msOf(row.lastMessageAt),
+							lastMessageAtMs: row.lastMessageAt.getTime(),
 							lastChannelId: row.lastChannelId,
 						})),
 					),

@@ -4,7 +4,7 @@
  * this draws the header, the thread (messages, thinking, work logs, questions) and the composer.
  */
 import { Command, Component, Renderer, Subscription, UiSchema } from "@effect/ui"
-import { ClientData, HazelRpc } from "@hazel/client-data"
+import { ClientData, HazelRpc, type SyncedRow } from "@hazel/client-data"
 import { Assistant } from "@hazel/domain/models"
 import { AssistantItemId, AssistantThreadId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
@@ -395,7 +395,7 @@ const itemsStream = (threadId: AssistantThreadId) =>
 		Effect.map(
 			ClientData.useSync((data) => data),
 			(data) =>
-				data.liveQueryStream<Assistant.Item, AssistantPanelMessage>(
+				data.liveQueryStream<SyncedRow<Assistant.Item>, AssistantPanelMessage>(
 					(q) =>
 						q
 							.from({ item: data.collections.assistantItemCollection })

@@ -32,8 +32,6 @@ const withData = <A>(make: (data: Data) => Stream.Stream<A>): Stream.Stream<A, n
 		),
 	)
 
-const msOf = (date: Date | string | null | undefined) => (date ? new Date(date).getTime() : null)
-
 export const sectionsStream = <M>(organizationId: OrganizationId, to: (rows: Array<Section>) => M) =>
 	withData((data) =>
 		data.liveQueryStream<{ id: ChannelSectionId; name: string }, M>(
@@ -101,7 +99,7 @@ export const membershipsStream = <M>(
 								id: channel.id,
 								name: channel.name,
 								parentChannelId: channel.parentChannelId,
-								createdAtMs: msOf(channel.createdAt) ?? 0,
+								createdAtMs: channel.createdAt.getTime(),
 								notificationCount: member.notificationCount,
 							})
 						continue
@@ -114,7 +112,7 @@ export const membershipsStream = <M>(
 						sectionId: channel.sectionId ?? null,
 						memberId: member.id,
 						isMuted: member.isMuted,
-						mutedUntilMs: msOf(member.mutedUntil),
+						mutedUntilMs: member.mutedUntil?.getTime() ?? null,
 						notificationLevel: member.notificationLevel ?? null,
 						isFavorite: member.isFavorite,
 						notificationCount: member.notificationCount,
@@ -257,11 +255,11 @@ const unreadOf = (row: UnreadRow, userId: UserId): Unread | undefined => {
 	if (mutes.some((mute) => mute.isMuted)) return undefined
 	const readUpTo =
 		row.lastReadAt != null
-			? new Date(row.lastReadAt).getTime()
-			: Math.max(new Date(row.joinedAt).getTime(), msOf(row.readStateSince) ?? 0)
-	const isUnread = row.lastMessageAuthorId !== userId && new Date(row.lastMessageAt).getTime() > readUpTo
+			? row.lastReadAt.getTime()
+			: Math.max(row.joinedAt.getTime(), row.readStateSince?.getTime() ?? 0)
+	const isUnread = row.lastMessageAuthorId !== userId && row.lastMessageAt.getTime() > readUpTo
 	if (!isUnread) return undefined
-	const untils = mutes.flatMap((mute) => (mute.until ? [new Date(mute.until).getTime()] : []))
+	const untils = mutes.flatMap((mute) => (mute.until ? [mute.until.getTime()] : []))
 	return { channelId: row.channelId, mutedUntilMs: untils.length === 0 ? null : Math.max(...untils) }
 }
 
@@ -367,7 +365,7 @@ export const scopeSettingsStream = <M>(
 						.map((row) => ({
 							sectionId: row.scope === "section" ? (row.scopeId as ChannelSectionId) : null,
 							isMuted: row.isMuted,
-							mutedUntilMs: msOf(row.mutedUntil),
+							mutedUntilMs: row.mutedUntil?.getTime() ?? null,
 							notificationLevel: row.level ?? null,
 						}))
 						.sort((a, b) => (a.sectionId ?? "").localeCompare(b.sectionId ?? "")),
@@ -429,7 +427,7 @@ export const voiceStream = <M>(organizationId: OrganizationId, to: (rows: Array<
 							firstName: user.firstName,
 							lastName: user.lastName,
 							avatarUrl: user.avatarUrl ?? null,
-							joinedAtMs: msOf(participant.joinedAt) ?? 0,
+							joinedAtMs: participant.joinedAt.getTime(),
 						}))
 						// A stable order: a live query's rows come in no order of their own.
 						.sort(

@@ -1,4 +1,4 @@
-import type { DateTime } from "effect"
+import { epochMsOf, type Instant } from "../../lib/instant"
 
 /**
  * Display formatting for the Customers area: money (integer minor units), counts, percents, deltas,
@@ -6,15 +6,12 @@ import type { DateTime } from "effect"
  * (default: the browser's), so views and tests agree.
  */
 
-/** What the synced rows carry for an instant (`JsonDate`). */
-export type Instant = Date | DateTime.Utc
+export type { Instant }
 
 /** U+2212, so a negative number lines up with a positive one in tabular figures. */
 const MINUS = "−"
 
 const DAY_MS = 86_400_000
-
-const toEpochMs = (at: Instant): number => (at instanceof Date ? at.getTime() : at.epochMilliseconds)
 
 /** Building an `Intl` formatter is slow (a 10k-row table formats every cell), so each is built once. */
 const cached = <O, F>(make: (options: O) => F) => {
@@ -162,11 +159,11 @@ export const deltaTone = (delta: number | null, goodWhen: "up" | "down" = "up"):
 
 /** Whole days between two instants, floored (`now - at`). */
 export const daysBetween = (at: Instant, now: Instant): number =>
-	Math.floor((toEpochMs(now) - toEpochMs(at)) / DAY_MS)
+	Math.floor((epochMsOf(now) - epochMsOf(at)) / DAY_MS)
 
 /** `just now`, `5m ago`, `2h ago`, `18d ago`, `3mo ago`, `2y ago`; a future instant reads `in 4d`. */
 export const formatRelative = (at: Instant, now: Instant): string => {
-	const deltaMs = toEpochMs(now) - toEpochMs(at)
+	const deltaMs = epochMsOf(now) - epochMsOf(at)
 	const future = deltaMs < 0
 	const minutes = Math.floor(Math.abs(deltaMs) / 60_000)
 	const text =
@@ -207,11 +204,11 @@ export const formatDate = (
 	at: Instant,
 	options: Readonly<{ now?: Instant; timeZone?: string; withYear?: boolean }> = {},
 ): string => {
-	const ms = toEpochMs(at)
+	const ms = epochMsOf(at)
 	const withYear =
 		options.withYear ??
 		(options.now !== undefined &&
-			yearOf(ms, options.timeZone) !== yearOf(toEpochMs(options.now), options.timeZone))
+			yearOf(ms, options.timeZone) !== yearOf(epochMsOf(options.now), options.timeZone))
 	return dateFormat(
 		{ month: "short", day: "numeric", year: withYear ? "numeric" : undefined },
 		options.timeZone,
@@ -223,12 +220,12 @@ export const formatDateTime = (at: Instant, options: Readonly<{ timeZone?: strin
 	dateFormat(
 		{ month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
 		options.timeZone,
-	).format(toEpochMs(at))
+	).format(epochMsOf(at))
 
 /** `Wed, 9:00 AM`: snooze targets. */
 export const formatWeekdayTime = (at: Instant, options: Readonly<{ timeZone?: string }> = {}): string =>
 	dateFormat({ weekday: "short", hour: "numeric", minute: "2-digit" }, options.timeZone).format(
-		toEpochMs(at),
+		epochMsOf(at),
 	)
 
 /** A UTC `Day` (`YYYY-MM-DD`) as epoch ms at its midnight. */

@@ -3,18 +3,18 @@
  * (the rules, the metrics, who Needs attention covers, plus the shared accounts, signals, sources and
  * settings) and the rules' optimistic writes. The list page and the rule editor share both.
  */
-import { type ClientData, HazelRpc, liveQueryStream } from "@hazel/client-data"
+import { type ClientData, HazelRpc, liveQueryStream, type SyncedRow } from "@hazel/client-data"
 import type * as Customers from "@hazel/domain/customers"
 import type { CustomerSettingsId, CustomerSignalRuleId, OrganizationId } from "@hazel/schema"
 import { optimisticAction } from "@hazel/effect-db-collection"
 import { and, eq, isNull } from "@tanstack/db"
 import { Effect, Stream } from "effect"
 import { withData } from "../../../app/live"
-import { type CustomersData, makeCustomerQueries, msOf } from "../../data/queries"
+import { type CustomersData, makeCustomerQueries } from "../../data/queries"
 import type { AccountRow, SettingsSummary, SignalRow } from "../../data/queries"
 import type { AttentionRow, MetricRow, RuleRow } from "./model"
 
-const toRuleRow = (rule: Customers.SignalRule): RuleRow => ({
+const toRuleRow = (rule: SyncedRow<Customers.SignalRule>): RuleRow => ({
 	id: rule.id,
 	name: rule.name,
 	template: rule.template,
@@ -23,9 +23,9 @@ const toRuleRow = (rule: Customers.SignalRule): RuleRow => ({
 	config: rule.config,
 	scope: rule.scope,
 	enabled: rule.enabled,
-	lastTriggeredAtMs: rule.lastTriggeredAt === null ? null : msOf(rule.lastTriggeredAt),
+	lastTriggeredAtMs: rule.lastTriggeredAt?.getTime() ?? null,
 	matchingCount: rule.matchingCount,
-	updatedAtMs: msOf(rule.updatedAt),
+	updatedAtMs: rule.updatedAt.getTime(),
 })
 
 /** The page messages each live query answers with. */
@@ -48,7 +48,7 @@ const queriesOf = (data: CustomersData) => {
 	const rulesStream = <Msg>(organizationId: OrganizationId, toMessage: SignalsFeeds<Msg>["rules"]) =>
 		shared.withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.SignalRule, Msg>(
+			liveQueryStream<SyncedRow<Customers.SignalRule>, Msg>(
 				(q) =>
 					q
 						.from({ rule: customerSignalRuleCollection })
@@ -64,7 +64,7 @@ const queriesOf = (data: CustomersData) => {
 	const metricsStream = <Msg>(organizationId: OrganizationId, toMessage: SignalsFeeds<Msg>["metrics"]) =>
 		shared.withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.MetricDefinition, Msg>(
+			liveQueryStream<SyncedRow<Customers.MetricDefinition>, Msg>(
 				(q) =>
 					q
 						.from({ metric: customerMetricDefinitionCollection })
@@ -92,7 +92,7 @@ const queriesOf = (data: CustomersData) => {
 	) =>
 		shared.withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.Settings, Msg>(
+			liveQueryStream<SyncedRow<Customers.Settings>, Msg>(
 				(q) =>
 					q
 						.from({ settings: customerSettingsCollection })

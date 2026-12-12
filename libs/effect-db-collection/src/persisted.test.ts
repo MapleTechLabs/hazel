@@ -7,6 +7,7 @@ import {
 	createBrowserWASQLitePersistence,
 	persistedCollectionOptions,
 } from "@tanstack/browser-db-sqlite-persistence"
+import { createLiveQueryCollection } from "@tanstack/db"
 import { Schema } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { createEffectCollection, sourceSet } from "./collection"
@@ -285,5 +286,100 @@ describe("persisted collections", () => {
 			second.collection.preload()
 			expect((await helloOf(second, "org:a")).hello).toMatchObject({ since: null })
 		})
+	})
+})
+
+describe("restored rows", () => {
+	/** How many rows the file at `path` stores for the collection `id` (writes land after the commit). */
+	const storedRowCount = (path: string, id: string): number => {
+		const db = new DatabaseSync(path)
+		try {
+			const registered = db
+				.prepare("SELECT table_name FROM collection_registry WHERE collection_id = ?")
+				.get(id) as { readonly table_name: string } | undefined
+			if (registered === undefined) return 0
+			const counted = db.prepare(`SELECT count(*) AS n FROM "${registered.table_name}"`).get() as {
+				readonly n: number
+			}
+			return counted.n
+		} finally {
+			db.close()
+		}
+	}
+
+	/** One page load with a persisted `events` collection over `org:a`, decoding with `schema`. */
+	const eventsSession = <A extends { readonly id: string }>(
+		path: string,
+		schema: Schema.Schema<A>,
+		reviveStored: (row: A) => A = (row) => row,
+	) => {
+		const sockets = fakeSockets()
+		const hub = new SyncHub({
+			baseUrl: "https://sync.test",
+			getToken: async () => "token",
+			WebSocket: sockets.WebSocket,
+			releaseGraceMs: 0,
+			services: silentServices,
+		})
+		const database = nodeDatabase(path)
+		const collection = createEffectCollection(
+			{
+				id: "events",
+				table: "events",
+				schema,
+				reviveStored,
+				getKey: (row) => row.id,
+				hub,
+				sources: sourceSet(["org:a"]),
+			},
+			(options) =>
+				persistedCollectionOptions({
+					...options,
+					persistence: createBrowserWASQLitePersistence({ database }),
+					schemaVersion: 1,
+				}),
+		)
+		const unload = async () => {
+			await collection.cleanup()
+			database.close()
+		}
+		cleanups.push(async () => {
+			if (database.isOpen()) await unload()
+			hub.close()
+		})
+		const socket = async () => {
+			await vi.waitFor(() => expect(sockets.count("/sync/org/a")).toBeGreaterThanOrEqual(1))
+			return sockets.latest("/sync/org/a")!
+		}
+		return { collection, socket, unload }
+	}
+
+	it("revives a stored row (`reviveStored`) before it shows, so an order by its date holds", async () => {
+		const path = tempDatabase()
+		// An older cache kept the timestamps as text.
+		const first = eventsSession(path, Schema.Struct({ id: Schema.String, at: Schema.String }))
+		first.collection.preload()
+		;(await first.socket()).snapshot(1, {
+			events: [
+				{ id: "late", at: "2026-03-01T00:00:00.000Z" },
+				{ id: "early", at: "2026-01-01T00:00:00.000Z" },
+				{ id: "middle", at: "2026-02-01T00:00:00.000Z" },
+			],
+		})
+		await vi.waitFor(() => expect(storedRowCount(path, "events")).toBe(3))
+		await first.unload()
+
+		const revive = <R extends { readonly at: unknown }>(row: R): R =>
+			typeof row.at === "string" ? { ...row, at: new Date(row.at) } : row
+		const second = eventsSession(path, Schema.Struct({ id: Schema.String, at: Schema.Date }), revive)
+		await second.collection.preload()
+		// From storage, before the source answers.
+		expect(second.collection.toArray.every((row) => row.at instanceof Date)).toBe(true)
+		const ordered = createLiveQueryCollection((q) =>
+			q.from({ event: second.collection }).orderBy(({ event }) => event.at, "asc"),
+		)
+		await ordered.preload()
+		expect(ordered.toArray.map((row) => row.id)).toEqual(["early", "middle", "late"])
+		await ordered.cleanup()
 	})
 })

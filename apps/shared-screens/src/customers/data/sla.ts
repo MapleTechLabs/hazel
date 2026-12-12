@@ -3,7 +3,7 @@
  * pages keep them, their live queries, and the chip's copy. The inbox, the thread control, the
  * customer page and the Support report share them; the clock math is the domain's (`slaDisplay`).
  */
-import { liveQueryStream } from "@hazel/client-data"
+import { liveQueryStream, type SyncedRow } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerAccountId, CustomerIssueId, type OrganizationId } from "@hazel/schema"
 import { and, eq } from "@tanstack/db"
@@ -143,7 +143,7 @@ export const makeSlaQueries = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.IssueSla, Message>(
+			liveQueryStream<SyncedRow<Customers.IssueSla>, Message>(
 				(q) =>
 					q
 						.from({ sla: customerIssueSlaCollection })
@@ -160,7 +160,7 @@ export const makeSlaQueries = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.IssueSla, Message>(
+			liveQueryStream<SyncedRow<Customers.IssueSla>, Message>(
 				(q) =>
 					q
 						.from({ sla: customerIssueSlaCollection })
@@ -179,7 +179,7 @@ export const makeSlaQueries = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.IssueSla, Message>(
+			liveQueryStream<SyncedRow<Customers.IssueSla>, Message>(
 				(q) =>
 					q
 						.from({ sla: customerIssueSlaCollection })

@@ -9,7 +9,8 @@ import type { Content } from "@hazel/ui/vocabulary/index"
 import { Array, Order, Schema } from "effect"
 import { CommonReason } from "../../../modals/feedback"
 import { PROVIDER_ORDER, providerOf } from "../../data/providers"
-import { type AccountRow, msOf } from "../../data/queries"
+import { type AccountRow } from "../../data/queries"
+import { epochMsOf } from "../../../lib/instant"
 
 // ROWS
 
@@ -46,7 +47,7 @@ export const toRecordRow = (record: Customers.UnmatchedRecord): RecordRow => ({
 	suggestedAccountId: record.suggestedAccountId,
 	confidence: record.confidence,
 	reason: record.reason,
-	updatedAtMs: msOf(record.updatedAt),
+	updatedAtMs: epochMsOf(record.updatedAt),
 })
 
 export const IgnoreRuleRow = Schema.Struct({
@@ -65,7 +66,7 @@ export const toIgnoreRuleRow = (rule: Customers.IgnoreRule): IgnoreRuleRow => ({
 	entityType: rule.entityType,
 	field: rule.field,
 	pattern: rule.pattern,
-	createdAtMs: msOf(rule.createdAt),
+	createdAtMs: epochMsOf(rule.createdAt),
 })
 
 // STATE

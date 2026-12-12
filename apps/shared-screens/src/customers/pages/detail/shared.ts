@@ -3,7 +3,7 @@
  * queries, the series reads, paged lists, and the small views every tab draws alike.
  */
 import { Query } from "@effect/ui"
-import { HazelRpc, liveQueryStream } from "@hazel/client-data"
+import { HazelRpc, liveQueryStream, type SyncedRow } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerAccountId, CustomerNoteId, CustomerSignalId, OrganizationId, UserId } from "@hazel/schema"
 import type { Hazel } from "@hazel/ui/vocabulary/index"
@@ -12,7 +12,8 @@ import { Effect, Schema, type Stream } from "effect"
 import { parseMarkdown } from "../../../chat/rich-text"
 import { CommonReason, reasonOf } from "../../../modals/feedback"
 import { formatDate } from "../../data/format"
-import { AccountRow, type CustomersData, MemberRow, msOf, withCustomersSourceIn } from "../../data/queries"
+import { AccountRow, type CustomersData, MemberRow, withCustomersSourceIn } from "../../data/queries"
+import { epochMsOf } from "../../../lib/instant"
 
 // PROPS
 
@@ -51,15 +52,15 @@ export const NoteRow = Schema.Struct({
 })
 export type NoteRow = typeof NoteRow.Type
 
-const toNoteRow = (note: Customers.Note): NoteRow => ({
+const toNoteRow = (note: SyncedRow<Customers.Note>): NoteRow => ({
 	id: note.id,
 	accountId: note.accountId,
 	authorUserId: note.authorUserId,
 	body: note.body,
 	pinned: note.pinned,
 	signalId: note.signalId,
-	editedAtMs: note.editedAt === null ? null : msOf(note.editedAt),
-	createdAtMs: msOf(note.createdAt),
+	editedAtMs: note.editedAt?.getTime() ?? null,
+	createdAtMs: note.createdAt.getTime(),
 })
 
 /** The account's live notes, newest first. */
@@ -72,7 +73,7 @@ export const notesStream =
 	): Stream.Stream<Message> =>
 		withCustomersSourceIn(data)(
 			organizationId,
-			liveQueryStream<Customers.Note, Message>(
+			liveQueryStream<SyncedRow<Customers.Note>, Message>(
 				(q) =>
 					q
 						.from({ note: data.collections.customerNoteCollection })
@@ -118,7 +119,7 @@ export const metricsStream =
 	): Stream.Stream<Message> =>
 		withCustomersSourceIn(data)(
 			organizationId,
-			liveQueryStream<Customers.MetricDefinition, Message>(
+			liveQueryStream<SyncedRow<Customers.MetricDefinition>, Message>(
 				(q) =>
 					q
 						.from({ metric: data.collections.customerMetricDefinitionCollection })
@@ -280,7 +281,7 @@ export const pageFooter = <Msg>(
 
 /** `14:02` within the last day, else the date. */
 export const eventTime = (event: Customers.Event, nowMs: number): string => {
-	const at = msOf(event.occurredAt)
+	const at = epochMsOf(event.occurredAt)
 	return nowMs - at < 86_400_000
 		? new Date(at).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
 		: formatDate(new Date(at), { now: new Date(nowMs) })

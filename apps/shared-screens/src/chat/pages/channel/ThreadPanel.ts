@@ -236,7 +236,7 @@ const threadActivityStream = (channelId: ChannelId) =>
 						row === undefined
 							? null
 							: {
-									lastMessageAtMs: new Date(row.lastMessageAt).getTime(),
+									lastMessageAtMs: row.lastMessageAt.getTime(),
 									lastMessageAuthorId: row.lastMessageAuthorId,
 								},
 				})

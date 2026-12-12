@@ -8,9 +8,9 @@ import * as Customers from "@hazel/domain/customers"
 import { CustomerConnectionId, CustomerSyncRunId, type OrganizationId, UserId } from "@hazel/schema"
 import { and, eq, isNull } from "@tanstack/db"
 import { Option, Schema, type Stream } from "effect"
-import type { ClientData } from "@hazel/client-data"
+import type { ClientData, SyncedRow } from "@hazel/client-data"
 import { withData } from "../../../app/live"
-import { msOf, withCustomersSourceIn } from "../../data/queries"
+import { withCustomersSourceIn } from "../../data/queries"
 
 export const ConnectionRow = Schema.Struct({
 	id: CustomerConnectionId,
@@ -45,13 +45,10 @@ export const SyncRunRow = Schema.Struct({
 })
 export type SyncRunRow = typeof SyncRunRow.Type
 
-type JsonDate = Customers.Connection["connectedAt"]
-const msOrNull = (date: JsonDate | null): number | null => (date === null ? null : msOf(date))
-
 const decodeConfig = Schema.decodeUnknownOption(IntegrationConfig)
 
 const toConnectionRow = (
-	connection: Customers.Connection,
+	connection: SyncedRow<Customers.Connection>,
 	provider: IntegrationId,
 	config: IntegrationConfig,
 ): ConnectionRow => ({
@@ -61,16 +58,16 @@ const toConnectionRow = (
 	externalAccountName: connection.externalAccountName,
 	config,
 	connectedBy: connection.connectedBy,
-	connectedAtMs: msOf(connection.connectedAt),
+	connectedAtMs: connection.connectedAt.getTime(),
 	hasWebhookSecret: connection.hasWebhookSecret,
-	lastSyncAtMs: msOrNull(connection.lastSyncAt),
-	lastSuccessAtMs: msOrNull(connection.lastSuccessAt),
-	lastErrorAtMs: msOrNull(connection.lastErrorAt),
+	lastSyncAtMs: connection.lastSyncAt?.getTime() ?? null,
+	lastSuccessAtMs: connection.lastSuccessAt?.getTime() ?? null,
+	lastErrorAtMs: connection.lastErrorAt?.getTime() ?? null,
 	lastError: connection.lastError,
 	consecutiveFailures: connection.consecutiveFailures,
-	nextSyncAtMs: msOrNull(connection.nextSyncAt),
+	nextSyncAtMs: connection.nextSyncAt?.getTime() ?? null,
 	stats: connection.stats,
-	disconnectedAtMs: msOrNull(connection.disconnectedAt),
+	disconnectedAtMs: connection.disconnectedAt?.getTime() ?? null,
 })
 
 /**
@@ -78,7 +75,7 @@ const toConnectionRow = (
  * for defaults and dropped keys); a row of a provider this build does not know is left out.
  */
 export const toConnectionRows = (
-	connections: ReadonlyArray<Customers.Connection>,
+	connections: ReadonlyArray<SyncedRow<Customers.Connection>>,
 ): ReadonlyArray<ConnectionRow> =>
 	connections.flatMap((connection) => {
 		const { provider } = connection
@@ -88,13 +85,13 @@ export const toConnectionRows = (
 			: []
 	})
 
-export const toSyncRunRow = (run: Customers.SyncRun): SyncRunRow => ({
+export const toSyncRunRow = (run: SyncedRow<Customers.SyncRun>): SyncRunRow => ({
 	id: run.id,
 	connectionId: run.connectionId,
 	trigger: run.trigger,
 	status: run.status,
-	startedAtMs: msOf(run.startedAt),
-	finishedAtMs: msOrNull(run.finishedAt),
+	startedAtMs: run.startedAt.getTime(),
+	finishedAtMs: run.finishedAt?.getTime() ?? null,
 	progress: run.progress,
 	stats: run.stats,
 	error: run.error,
@@ -110,7 +107,7 @@ export const connectionsStream = <Message>(
 	withData((data) =>
 		withCustomersSourceIn(data)(
 			organizationId,
-			data.liveQueryStream<Customers.Connection, Message>(
+			data.liveQueryStream<SyncedRow<Customers.Connection>, Message>(
 				(q) =>
 					q
 						.from({ connection: data.collections.customerConnectionCollection })
@@ -128,7 +125,7 @@ export const syncRunsStream = <Message>(
 	withData((data) =>
 		withCustomersSourceIn(data)(
 			organizationId,
-			data.liveQueryStream<Customers.SyncRun, Message>(
+			data.liveQueryStream<SyncedRow<Customers.SyncRun>, Message>(
 				(q) =>
 					q
 						.from({ run: data.collections.customerSyncRunCollection })

@@ -3,7 +3,7 @@
  * as live queries, and their optimistic writes (the row changes at once, the RPC runs, the
  * `customers:<org>` transaction is awaited, a failure rolls the row back).
  */
-import { HazelRpc, liveQueryStream } from "@hazel/client-data"
+import { HazelRpc, liveQueryStream, type SyncedRow } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerSettingsId, CustomerSlaPolicyId, type OrganizationId } from "@hazel/schema"
 import { optimisticAction } from "@hazel/effect-db-collection"
@@ -75,7 +75,7 @@ export const makeSettingsData = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.Settings, Message>(
+			liveQueryStream<SyncedRow<Customers.Settings>, Message>(
 				(q) =>
 					q
 						.from({ settings: customerSettingsCollection })
@@ -104,7 +104,7 @@ export const makeSettingsData = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.SlaPolicy, Message>(
+			liveQueryStream<SyncedRow<Customers.SlaPolicy>, Message>(
 				(q) =>
 					q
 						.from({ policy: customerSlaPolicyCollection })

@@ -13,7 +13,6 @@ import { Effect, Layer, Schema } from "effect"
 import { withData } from "../../../app/live"
 import { formatDayLong } from "../../data/format"
 import { sourceLabel } from "../../data/providers"
-import { msOf } from "../../data/queries"
 import { sourceMark } from "../../ui/identity"
 import { eventDetail } from "./event-detail"
 import {
@@ -30,6 +29,7 @@ import {
 	paged,
 	TabProps,
 } from "./shared"
+import { epochMsOf } from "../../../lib/instant"
 
 // MODEL
 
@@ -305,7 +305,7 @@ const eventRow = (h: H, model: ActivityModel, event: Customers.Event) => {
 							.role("caption")
 							.tone("muted")
 							.numeric()
-							.children(timeFormat.format(msOf(event.occurredAt))),
+							.children(timeFormat.format(epochMsOf(event.occurredAt))),
 					),
 				quote === null
 					? null
@@ -321,7 +321,7 @@ const timeline = (h: H, model: ActivityModel) => {
 	const { items, status } = model.events
 	const groups = new Map<string, Array<Customers.Event>>()
 	for (const event of items) {
-		const key = dayKey(msOf(event.occurredAt))
+		const key = dayKey(epochMsOf(event.occurredAt))
 		groups.set(key, [...(groups.get(key) ?? []), event])
 	}
 	return h.stack
@@ -337,7 +337,7 @@ const timeline = (h: H, model: ActivityModel) => {
 			...[...groups.entries()].map(([key, events]) => {
 				const [first] = events
 				const [day, date] =
-					first === undefined ? ["", ""] : dayHeading(msOf(first.occurredAt), h.props.nowMs)
+					first === undefined ? ["", ""] : dayHeading(epochMsOf(first.occurredAt), h.props.nowMs)
 				return h.stack
 					.key(key)
 					.density("cozy")

@@ -11,7 +11,6 @@ import { and, eq, inArray, isNull } from "@tanstack/db"
 import {
 	Clock,
 	Context,
-	DateTime,
 	Duration,
 	Effect,
 	Layer,
@@ -99,9 +98,6 @@ const withData = <A>(f: (data: Data) => Stream.Stream<A>) =>
 		),
 	)
 
-const msOf = (value: Date | string | null | undefined) =>
-	value === null || value === undefined ? null : new Date(value).getTime()
-
 interface MessageRow {
 	readonly id: MessageId
 	readonly channelId: ChannelId
@@ -126,8 +122,8 @@ export const toChatMessage = (row: MessageRow): ChatMessage => ({
 	channelId: row.channelId,
 	authorId: row.authorId,
 	content: row.content,
-	createdAtMs: new Date(row.createdAt).getTime(),
-	updatedAtMs: msOf(row.updatedAt),
+	createdAtMs: row.createdAt.getTime(),
+	updatedAtMs: row.updatedAt?.getTime() ?? null,
 	replyToMessageId: row.replyToMessageId ?? null,
 	threadChannelId: row.threadChannelId ?? null,
 	isPinned: row.pinned?.id !== undefined,
@@ -137,8 +133,8 @@ export const toChatMessage = (row: MessageRow): ChatMessage => ({
 		row.call === null || row.call === undefined
 			? null
 			: {
-					startedAtMs: new Date(row.call.startedAt).getTime(),
-					endedAtMs: msOf(row.call.endedAt),
+					startedAtMs: row.call.startedAt.getTime(),
+					endedAtMs: row.call.endedAt?.getTime() ?? null,
 					presentIds: row.call.presentIds,
 					joinedIds: row.call.joinedIds,
 				},
@@ -362,7 +358,7 @@ const threadMessagesQuery = (threadIds: ReadonlyArray<ChannelId>) =>
 								channelId: row.channelId,
 								authorId: row.authorId,
 								content: row.content,
-								createdAtMs: new Date(row.createdAt).getTime(),
+								createdAtMs: row.createdAt.getTime(),
 							})),
 						}),
 				),
@@ -450,8 +446,8 @@ export const readPositionStream = (channelId: ChannelId, userId: UserId) =>
 					readUpToMs:
 						row === undefined
 							? null
-							: (msOf(row.lastReadAt) ??
-								Math.max(msOf(row.joinedAt) ?? 0, msOf(row.readStateSince) ?? 0)),
+							: (row.lastReadAt?.getTime() ??
+								Math.max(row.joinedAt.getTime(), row.readStateSince?.getTime() ?? 0)),
 				})
 			},
 			{ holdEmptyUntil: data.orgSourcesSettled },
@@ -477,7 +473,7 @@ export const activityStream = (channelId: ChannelId) =>
 						row === undefined
 							? null
 							: {
-									lastMessageAtMs: new Date(row.lastMessageAt).getTime(),
+									lastMessageAtMs: row.lastMessageAt.getTime(),
 									lastMessageAuthorId: row.lastMessageAuthorId,
 								},
 				})
@@ -551,9 +547,6 @@ export class TogglePin extends Command.Service<TogglePin>()("hazel/chat/TogglePi
 	)
 }
 
-const epochMs = (value: Date | DateTime.Utc) =>
-	value instanceof Date ? value.getTime() : DateTime.toEpochMillis(value)
-
 /** The most a locate asks for at once, and how many such pages it loads before giving up. */
 const LOCATE_PAGE_SIZE = 200
 const LOCATE_MAX_PAGES = 50
@@ -577,10 +570,10 @@ export class LocateMessage extends Command.Service<LocateMessage>()("hazel/chat/
 				for (let page = 0; page <= LOCATE_MAX_PAGES; page++) {
 					const target = messages.get(messageId)
 					if (target === undefined || target.channelId !== channelId) return located(null)
-					const createdAtMs = epochMs(target.createdAt)
+					const createdAtMs = target.createdAt.getTime()
 					let newerCount = 0
 					for (const row of messages.state.values())
-						if (row.channelId === channelId && epochMs(row.createdAt) > createdAtMs) newerCount++
+						if (row.channelId === channelId && row.createdAt.getTime() > createdAtMs) newerCount++
 					const history = messages.utils.historyOf(channelId)
 					// Held from the newest message down past the target, or nothing older to load.
 					if (history === undefined || history.loaded > newerCount || !history.hasMore)

@@ -3,7 +3,7 @@
  * keep them, their live queries, and the optimistic actions. The inbox and the thread control in chat
  * (`chat/issue-control.ts`) share them.
  */
-import { HazelRpc, liveQueryStream } from "@hazel/client-data"
+import { HazelRpc, liveQueryStream, type SyncedRow } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import {
 	ChannelId,
@@ -16,7 +16,7 @@ import {
 import { optimisticAction } from "@hazel/effect-db-collection"
 import { and, eq, inArray, isNull } from "@tanstack/db"
 import { Clock, Effect, Schema, type Stream } from "effect"
-import { type CustomersData, msOf, withCustomersSourceIn } from "./queries"
+import { type CustomersData, withCustomersSourceIn } from "./queries"
 
 // ROWS
 
@@ -51,10 +51,7 @@ export const IssueRow = Schema.Struct({
 })
 export type IssueRow = typeof IssueRow.Type
 
-type JsonDate = Customers.Issue["openedAt"]
-const msOrNull = (date: JsonDate | null): number | null => (date === null ? null : msOf(date))
-
-export const toIssueRow = (issue: Customers.Issue): IssueRow => ({
+export const toIssueRow = (issue: SyncedRow<Customers.Issue>): IssueRow => ({
 	id: issue.id,
 	accountId: issue.accountId,
 	sourceChannelId: issue.sourceChannelId,
@@ -70,13 +67,13 @@ export const toIssueRow = (issue: Customers.Issue): IssueRow => ({
 	priority: issue.priority,
 	assigneeUserId: issue.assigneeUserId,
 	tags: issue.tags,
-	openedAtMs: msOf(issue.openedAt),
-	firstCustomerMessageAtMs: msOrNull(issue.firstCustomerMessageAt),
-	lastCustomerMessageAtMs: msOrNull(issue.lastCustomerMessageAt),
-	firstTeamReplyAtMs: msOrNull(issue.firstTeamReplyAt),
-	lastTeamReplyAtMs: msOrNull(issue.lastTeamReplyAt),
-	lastMessageAtMs: msOf(issue.lastMessageAt),
-	closedAtMs: msOrNull(issue.closedAt),
+	openedAtMs: issue.openedAt.getTime(),
+	firstCustomerMessageAtMs: issue.firstCustomerMessageAt?.getTime() ?? null,
+	lastCustomerMessageAtMs: issue.lastCustomerMessageAt?.getTime() ?? null,
+	firstTeamReplyAtMs: issue.firstTeamReplyAt?.getTime() ?? null,
+	lastTeamReplyAtMs: issue.lastTeamReplyAt?.getTime() ?? null,
+	lastMessageAtMs: issue.lastMessageAt.getTime(),
+	closedAtMs: issue.closedAt?.getTime() ?? null,
 	reopenCount: issue.reopenCount,
 	messageCount: issue.messageCount,
 })
@@ -158,7 +155,7 @@ export const makeIssueData = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.Issue, Message>(
+			liveQueryStream<SyncedRow<Customers.Issue>, Message>(
 				(q) =>
 					q
 						.from({ issue: customerIssueCollection })
@@ -178,7 +175,7 @@ export const makeIssueData = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.Issue, Message>(
+			liveQueryStream<SyncedRow<Customers.Issue>, Message>(
 				(q) =>
 					q
 						.from({ issue: customerIssueCollection })
@@ -201,7 +198,7 @@ export const makeIssueData = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.Issue, Message>(
+			liveQueryStream<SyncedRow<Customers.Issue>, Message>(
 				(q) =>
 					q
 						.from({ issue: customerIssueCollection })
@@ -230,7 +227,7 @@ export const makeIssueData = (data: CustomersData) => {
 	): Stream.Stream<Message> =>
 		withCustomersSource(
 			organizationId,
-			liveQueryStream<Customers.Issue, Message>(
+			liveQueryStream<SyncedRow<Customers.Issue>, Message>(
 				(q) =>
 					q
 						.from({ issue: customerIssueCollection })

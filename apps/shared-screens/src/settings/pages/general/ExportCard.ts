@@ -1,17 +1,14 @@
 /** The general settings' "Export data" card (owners and admins), and its live query. */
-import type { ClientData } from "@hazel/client-data"
+import type { ClientData, SyncedRow } from "@hazel/client-data"
 import type { OrganizationExport } from "@hazel/domain/models"
 import type { OrganizationId } from "@hazel/schema"
 import type { Hazel } from "@hazel/ui/vocabulary/index"
 import type { BadgeTone } from "@hazel/ui/vocabulary/options"
 import { eq } from "@tanstack/db"
-import { DateTime, Match, type Stream } from "effect"
+import { Match, type Stream } from "effect"
 import { withData } from "../../../app/live"
 import { cardBody, settingsCard } from "../../shared/card"
 import { type ExportRow, GeneralMessage, type GeneralModel } from "./model"
-
-const toMillis = (value: Date | DateTime.Utc): number =>
-	value instanceof Date ? value.getTime() : DateTime.toEpochMillis(value)
 
 /** The organization's ten newest exports. */
 export const exportsStream = <M>(
@@ -19,7 +16,7 @@ export const exportsStream = <M>(
 	to: (exports: ReadonlyArray<ExportRow>) => M,
 ): Stream.Stream<M, never, ClientData> =>
 	withData((data) =>
-		data.liveQueryStream<OrganizationExport.Type, M>(
+		data.liveQueryStream<SyncedRow<OrganizationExport.Type>, M>(
 			(q) =>
 				q
 					.from({ exp: data.collections.organizationExportCollection })
@@ -30,8 +27,8 @@ export const exportsStream = <M>(
 					rows.slice(0, 10).map((row) => ({
 						id: row.id,
 						status: row.status,
-						createdAtMs: toMillis(row.createdAt),
-						expiresAtMs: row.expiresAt === null ? null : toMillis(row.expiresAt),
+						createdAtMs: row.createdAt.getTime(),
+						expiresAtMs: row.expiresAt?.getTime() ?? null,
 						channelCount: row.channelCount,
 						channelsDone: row.channelsDone,
 						rowCount: row.rowCount,
