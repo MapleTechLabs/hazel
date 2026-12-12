@@ -13,7 +13,7 @@ const SEED = "apps/backend/src/worker/objects/customers/seed.ts"
 
 const CORE_PATHS = [
 	"apps/backend/src/worker/objects/customers",
-	"apps/backend/src/rpc/handlers/customers.ts",
+	"apps/backend/src/rpc/handlers/customers",
 	"apps/backend/src/routes/customers-webhooks.http.ts",
 	"packages/domain/src/customers",
 	"packages/domain/src/rpc/customers.ts",

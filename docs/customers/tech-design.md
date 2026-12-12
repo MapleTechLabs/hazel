@@ -574,7 +574,7 @@ request changes.
 ### (a) Backend — `apps/backend/**`, `packages/domain/src/customers/**` (fixes only)
 
 - Owns: `apps/backend/src/worker/objects/customers/**` (ingest impl, compute, evaluation,
-  priority, lifecycle, pulls/alarm deadlines, access, seed generator), `rpc/handlers/customers.ts`
+  priority, lifecycle, pulls/alarm deadlines, access, seed generator), `rpc/handlers/customers/`
   (replace the stubs), `worker/objects/effects/customers-effects.ts`,
   `worker/objects/sources/customers-source.ts`, `routes/customers-webhooks.http.ts` (new) + its
   registration in the api's route list, `worker/objects/org/*` changes for `setMembers` sending and
