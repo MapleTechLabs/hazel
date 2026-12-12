@@ -19,7 +19,7 @@ import {
 } from "./bot-form"
 import { botTokenView, CopyToken } from "./bot-token"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
-import { catchCommonWith, type FailureMessage, toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const CreateBotProps = Schema.Struct({ session: Session })

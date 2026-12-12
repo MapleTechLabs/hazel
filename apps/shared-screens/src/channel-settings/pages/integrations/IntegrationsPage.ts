@@ -23,7 +23,7 @@ import {
 } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import type { MenuGroups } from "@hazel/ui/vocabulary/content"
-import { Cause, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Duration, Effect, Layer, Schema } from "effect"
 import { type AppToast, Navigate, ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import * as Confirm from "../../../components/ConfirmAction"
@@ -34,7 +34,6 @@ import {
 	type CommonError,
 	CommonReason,
 	isRetryableReason,
-	reasonOf,
 	toFailureMessage,
 } from "../../../lib/failure-message"
 import { connectionsStream } from "../../../settings/integrations/data"

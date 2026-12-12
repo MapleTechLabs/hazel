@@ -7,14 +7,13 @@ import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { ChannelId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Duration, Effect, Layer, Schema } from "effect"
 import { AppRequests } from "../../../app/requests"
 import { errorToast, successToast, toast } from "../../../modals/feedback"
 import {
 	catchCommonWith,
 	CommonReason,
 	isRetryableReason,
-	reasonOf,
 	toFailureMessage,
 } from "../../../lib/failure-message"
 

@@ -12,7 +12,6 @@ import {
 	type PickedImage,
 	UploadFailedError,
 	type UploadProblem,
-	type UploadTarget,
 } from "@hazel/shared-screens/settings/shared/upload"
 import { Effect, Layer } from "effect"
 import { uploadFile } from "../data/upload"

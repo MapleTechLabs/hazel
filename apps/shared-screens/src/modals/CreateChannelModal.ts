@@ -5,10 +5,10 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { OrganizationId, UserId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Option, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { Session } from "../app/session"
 import { channelHref, closeModal, errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
-import { catchCommonWith, type CommonReason, reasonOf, toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, type CommonReason, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const ChannelType = Schema.Literals(["public", "private"])

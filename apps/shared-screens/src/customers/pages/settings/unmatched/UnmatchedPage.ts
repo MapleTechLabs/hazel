@@ -15,7 +15,7 @@ import {
 	OrganizationId,
 } from "@hazel/schema"
 import { type BadgeTone, type Content, Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Effect, Layer, Match, Predicate, Result, Schema, Stream } from "effect"
+import { Effect, Layer, Match, Result, Schema, Stream } from "effect"
 import { Navigate, ShowToast } from "../../../../app/requests"
 import { withData } from "../../../../app/live"
 import { Session } from "../../../../app/session"

@@ -6,7 +6,7 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { CustomerAccountId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Option, Predicate, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { withData } from "../../app/live"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "../../modals/feedback"
 import { modalServices } from "../../modals/services"

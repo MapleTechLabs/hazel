@@ -7,11 +7,11 @@ import { HazelRpc } from "@hazel/client-data"
 import { UserId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
-import { Cause, Clock, Effect, Layer, Option, Schema, Stream } from "effect"
+import { Clock, Effect, Layer, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
 import { Session } from "../app/session"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
-import { catchCommonWith, type CommonReason, reasonOf, toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, type CommonReason, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const Expiration = Schema.Literals(["never", "30min", "1hr", "4hr", "today", "week", "custom"])
