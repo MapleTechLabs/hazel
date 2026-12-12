@@ -170,6 +170,10 @@
 		"light-regular/icon/names.name-discord": {
 			"drift": 0.333
 		},
+		"light-regular/icon/names.name-dots": {
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
+		},
 		"light-regular/icon/names.name-download": {
 			"drift": 0.333
 		},
@@ -216,7 +220,8 @@
 			"drift": 0.333
 		},
 		"light-regular/icon/names.name-warning": {
-			"drift": 1
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
 		},
 		"light-regular/icon/view-look": {
 			"drift": 0.304
@@ -549,6 +554,10 @@
 		"dark-regular/icon/names.name-discord": {
 			"drift": 0.333
 		},
+		"dark-regular/icon/names.name-dots": {
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
+		},
 		"dark-regular/icon/names.name-download": {
 			"drift": 0.25
 		},
@@ -598,7 +607,8 @@
 			"drift": 0.25
 		},
 		"dark-regular/icon/names.name-warning": {
-			"drift": 1
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
 		},
 		"dark-regular/icon/view-look": {
 			"drift": 0.357
@@ -925,6 +935,10 @@
 		"light-compact/icon/names.name-discord": {
 			"drift": 0.25
 		},
+		"light-compact/icon/names.name-dots": {
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
+		},
 		"light-compact/icon/names.name-download": {
 			"drift": 0.25
 		},
@@ -965,7 +979,8 @@
 			"drift": 0.313
 		},
 		"light-compact/icon/names.name-warning": {
-			"drift": 1
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
 		},
 		"light-compact/item/badge-one": {
 			"drift": 0.708
@@ -1395,7 +1410,8 @@
 			"drift": 0.25
 		},
 		"dark-compact/icon/names.name-warning": {
-			"drift": 1
+			"drift": 1,
+			"note": "a glyph a few cells wide: a one-cell shift between runs flips the whole pair"
 		},
 		"dark-compact/item/badge-one": {
 			"drift": 0.714
