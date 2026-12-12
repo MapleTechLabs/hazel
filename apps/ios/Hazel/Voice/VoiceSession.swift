@@ -220,18 +220,21 @@ final class VoiceSession {
     /// The camera as wanted, once the room is joined; the camera asked for before then starts with it.
     private func applyCamera() async throws {
         guard phase == "connected" || phase == "reconnecting" else { return }
-        // A camera turned off keeps its publication, and turning it on only unmutes it (the options
-        // below are for a first one): the side picked while it was off goes to its capturer first.
+        try await room.localParticipant.setCamera(
+            enabled: isCameraOn,
+            captureOptions: CameraCaptureOptions(position: cameraPosition)
+        )
+        // On, it may face away from the side picked: a camera turned off keeps its publication and
+        // turning it on only unmutes it (the options above are for a first one), and a side picked
+        // while the first one published was only stored. Turned over once it runs, so the capturer's
+        // restart is balanced and the next "off" stops it (a restart while stopped would start it a
+        // second time, and it would go on capturing while off).
         if isCameraOn,
            let track = room.localParticipant.firstCameraPublication?.track as? LocalVideoTrack,
            let capturer = track.capturer as? CameraCapturer,
            capturer.options.position != cameraPosition {
             _ = try await capturer.set(cameraPosition: cameraPosition)
         }
-        try await room.localParticipant.setCamera(
-            enabled: isCameraOn,
-            captureOptions: CameraCaptureOptions(position: cameraPosition)
-        )
     }
 
     private func refuseCamera(_ reason: String) {
