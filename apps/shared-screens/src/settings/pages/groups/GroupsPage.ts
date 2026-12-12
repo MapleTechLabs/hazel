@@ -122,6 +122,8 @@ const settle = <A>(
 			UserGroupInvalidError: (error) => Effect.succeed(failedWith("Invalid", error.message)),
 			UserGroupNotFoundError: () => Effect.succeed(failedWith("NotFound", null)),
 		}),
+		// The whole cause (status, transport, defect), before the boundary folds it to a reason.
+		Effect.tapCause((cause) => Effect.logWarning("user group write failed", cause)),
 		// BOUNDARY: every other failure reads as its common reason.
 		catchCommon((reason) => failedWith(reason, null)),
 	)
