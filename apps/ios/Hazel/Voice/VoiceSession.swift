@@ -220,6 +220,14 @@ final class VoiceSession {
     /// The camera as wanted, once the room is joined; the camera asked for before then starts with it.
     private func applyCamera() async throws {
         guard phase == "connected" || phase == "reconnecting" else { return }
+        // A camera turned off keeps its publication, and turning it on only unmutes it (the options
+        // below are for a first one): the side picked while it was off goes to its capturer first.
+        if isCameraOn,
+           let track = room.localParticipant.firstCameraPublication?.track as? LocalVideoTrack,
+           let capturer = track.capturer as? CameraCapturer,
+           capturer.options.position != cameraPosition {
+            _ = try await capturer.set(cameraPosition: cameraPosition)
+        }
         try await room.localParticipant.setCamera(
             enabled: isCameraOn,
             captureOptions: CameraCaptureOptions(position: cameraPosition)
@@ -293,8 +301,9 @@ final class VoiceSession {
         var pictures: [String: VideoTrack] = [:]
         let peers = phase == "connecting" ? [] : peers(keeping: &pictures)
         if phase != "disconnected" { VideoTracks.shared.keep(pictures) }
-        let failure = self.failure
-        self.failure = nil
+        // A snapshot for the system's ask is read for the ask alone: a failure waits for the next one.
+        let failure = ask == nil ? self.failure : nil
+        if ask == nil { self.failure = nil }
         report(Snapshot(
             phase: phase,
             reason: reason,
