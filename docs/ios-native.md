@@ -92,6 +92,14 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   `voice.join`'s credentials, publishes the mic, plays the others (each at its volume here), mutes and
   deafens (deafened is told to the others on `hazel.voice.state`, as the web does), and reports each
   change as a JSON snapshot, which `CallMedia.session` turns into the call's `VoiceEvent`s.
+- **Video**: the camera is the front or the back one (`setCamera`, `setCameraPosition`; the
+  settings list both as the call's cameras) and asks for the camera the first time
+  (`NSCameraUsageDescription`). A camera that will not start (denied, none on the device, as on the
+  simulator, or failing) stays off and rides on the next snapshot as `failure`, which is the call's
+  `MediaFailed`. Each person's camera and shared screen are carried by track sid
+  (`cameraTrack`, `screenTrack`), the tracks kept in `VideoTracks`, and the shared `CallVideo`
+  extension draws them with LiveKit's `VideoView` (`Hazel/Voice/CallVideo.swift`). The phone
+  receives shared screens but shares none of its own yet.
 - **Audio session**: `CallAudio` alone configures it (`.playAndRecord`, `.voiceChat`, Bluetooth HFP),
   with LiveKit's automatic handling off and its engine allowed to run only while the session is
   active. CallKit activates it (`provider(_:didActivate:)`); where CallKit refuses a call,

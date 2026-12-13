@@ -28,7 +28,7 @@ export const failureToast = (reason: JoinFailure, detail: string) =>
 		// A refused or missing mic gets its own words and what to do; anything else is shown as it came.
 		Match.when("MicBlocked", () => ({
 			title: "Microphone access is blocked",
-			description: "Allow the microphone for this site in your browser, then join again.",
+			description: "Allow the microphone in your browser or device settings, then join again.",
 		})),
 		Match.when("MicMissing", () => ({
 			title: "No microphone found",
@@ -76,7 +76,7 @@ export const mediaFailedToast = (media: VoiceMedia, reason: MediaFailure) =>
 			Match.value(reason).pipe(
 				Match.when("denied", () => ({
 					title: "Camera access is blocked",
-					description: "Allow the camera for this site in your browser, then try again.",
+					description: "Allow the camera in your browser or device settings, then try again.",
 				})),
 				Match.when("missing", () => ({
 					title: "No camera found",

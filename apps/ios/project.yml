@@ -79,6 +79,7 @@ targets:
                 # Voice calls (`Hazel/Voice/`): the mic, and a call that goes on with the screen
                 # locked or the app in the background.
                 NSMicrophoneUsageDescription: Hazel uses the microphone so others can hear you in calls.
+                NSCameraUsageDescription: Hazel uses the camera so others can see you in calls.
                 UIBackgroundModes:
                     - audio
                     # A DM call rings by a VoIP push (PushKit, `Hazel/Voice/VoipPushes.swift`).

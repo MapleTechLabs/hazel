@@ -987,7 +987,7 @@ describe("a join that failed, in words", () => {
 	test("a refused mic says how to allow it", () => {
 		expect(failureToast("MicBlocked", "")).toEqual({
 			title: "Microphone access is blocked",
-			description: "Allow the microphone for this site in your browser, then join again.",
+			description: "Allow the microphone in your browser or device settings, then join again.",
 		})
 	})
 
@@ -1074,7 +1074,7 @@ describe("the camera and a shared screen", () => {
 				"denied",
 				{
 					title: "Camera access is blocked",
-					description: "Allow the camera for this site in your browser, then try again.",
+					description: "Allow the camera in your browser or device settings, then try again.",
 				},
 			],
 			["missing", { title: "No camera found", description: "Connect one, then try again." }],

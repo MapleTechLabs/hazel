@@ -72,6 +72,10 @@ export interface ShellVoice {
 	readonly setDeafened: (deafened: boolean) => void
 	/** How loud a peer (by LiveKit identity) plays here: 0 is silent, 1 as sent. */
 	readonly setPeerVolume: (identity: string, volume: number) => void
+	/** The camera on or off; one that will not start says so in the next snapshot (`failure`). */
+	readonly setCamera: (enabled: boolean) => void
+	/** The camera to use (`front`, `back`): one that is on turns to it, one that is off opens on it. */
+	readonly setCameraPosition: (position: string) => void
 	/** Plays the call through an output (`NativeSnapshot.outputs` id). */
 	readonly setOutput: (id: string) => void
 	/**

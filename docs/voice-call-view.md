@@ -190,6 +190,10 @@ A call is also a message in its channel: its **card**, posted when the first per
   local and remote, under an id while it lasts.
 - **The picture** (`CallVideo`, `shared-screens/src/voice/video.ts`; the web's `video-extension.ts`): an extension in a tile's `media` slot. LiveKit
   attaches the element itself, so it sends a picture only to tiles that show one, at their size.
+  On iOS it is LiveKit Swift's `VideoView` (`apps/ios/Hazel/Voice/CallVideo.swift`), drawing the track
+  `VideoTracks` keeps under the id (`VoiceSession` keeps the set on every snapshot); `cover` is its
+  `fill`, `contain` its `fit`. A tile's `media` slot drops an extension's placeholder inset on both
+  (`margin: 0` on the web, `hzScreenFills` in `HzCallTile`).
 - **Token** (`apps/backend/src/services/livekit.ts`): may publish `camera`, `screen_share` and
   `screen_share_audio` as well as the mic.
 - **In the real shell** (`apps/web/src/test/real-shell.ts`): browser tests mount the app's own
@@ -204,4 +208,6 @@ A call is also a message in its channel: its **card**, posted when the first per
 - A picture in the call's chat does not open the viewer over the call.
 - A call does not notify anyone that it started, not even in a DM.
 - iOS runs the same call screens (`phone/call.ts`, `docs/ios-native.md`), with no meter in its
-  settings, no Krisp or Hazel filter (the system's voice processing), and no push-to-talk key.
+  settings, no Krisp or Hazel filter (the system's voice processing), and no push-to-talk key. Its
+  camera is the front or the back one (the settings' camera list); it shows everyone's cameras and
+  shared screens but shares none of its own yet.
