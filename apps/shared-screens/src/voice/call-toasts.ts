@@ -99,7 +99,7 @@ export const mediaFailedToast = (media: VoiceMedia, reason: MediaFailure) =>
 				})),
 				Match.whenOr("missing", "failed", () => ({
 					title: "Couldn't share your screen",
-					description: "Try again, or pick another window.",
+					description: "Try Share screen again.",
 				})),
 				Match.exhaustive,
 			),

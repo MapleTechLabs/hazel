@@ -98,8 +98,15 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   simulator, or failing) stays off and rides on the next snapshot as `failure`, which is the call's
   `MediaFailed`. Each person's camera and shared screen are carried by track sid
   (`cameraTrack`, `screenTrack`), the tracks kept in `VideoTracks`, and the shared `CallVideo`
-  extension draws them with LiveKit's `VideoView` (`Hazel/Voice/CallVideo.swift`). The phone
-  receives shared screens but shares none of its own yet.
+  extension draws them with LiveKit's `VideoView` (`Hazel/Voice/CallVideo.swift`).
+- **Screen share**: the Broadcast Upload extension (`apps/ios/Broadcast/`, ReplayKit, LiveKit's
+  `LKSampleHandler`) captures the whole screen and hands it to the app over a socket in the App
+  Group container (`RTCAppGroupIdentifier`, `RTCScreenSharingExtension` in both Info.plists). Share
+  screen (`setScreenShare`) shows the system's broadcast picker; LiveKit publishes the share once the
+  broadcast starts, and stopping (or the system's red pill) ends it. The button shows only where
+  `canShareScreen`: the app carries `Broadcast.appex` and LiveKit can reach that socket. Not on the
+  simulator, which runs no broadcast and whose container path is longer than a Unix socket's. A
+  release leaves the extension out until it has its own profile (`release.sh`, `BROADCAST_PROFILE`).
 - **Audio session**: `CallAudio` alone configures it (`.playAndRecord`, `.voiceChat`, Bluetooth HFP),
   with LiveKit's automatic handling off and its engine allowed to run only while the session is
   active. CallKit activates it (`provider(_:didActivate:)`); where CallKit refuses a call,

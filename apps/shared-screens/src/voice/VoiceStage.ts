@@ -679,7 +679,7 @@ export const makeVoiceStage = <R>(CallChatPanel: CallChatPanel<R>) =>
 									.variant("ghost")
 									.size("regular")
 									.on("press", M.PressedCamera()),
-								// Where the browser can capture a screen: not a phone's.
+								// Where a screen can be captured: a browser, a phone with the Broadcast extension.
 								model.canShareScreen || isSharing
 									? h.button
 											.key("share")

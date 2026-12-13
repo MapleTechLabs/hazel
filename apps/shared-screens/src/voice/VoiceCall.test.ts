@@ -1135,7 +1135,7 @@ describe("the camera and a shared screen", () => {
 			issued(
 				failed({
 					title: "Couldn't share your screen",
-					description: "Try again, or pick another window.",
+					description: "Try Share screen again.",
 				}),
 			),
 		])

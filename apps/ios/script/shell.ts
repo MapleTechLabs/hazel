@@ -76,6 +76,12 @@ export interface ShellVoice {
 	readonly setCamera: (enabled: boolean) => void
 	/** The camera to use (`front`, `back`): one that is on turns to it, one that is off opens on it. */
 	readonly setCameraPosition: (position: string) => void
+	/**
+	 * Shares the screen or stops: starting shows the system's broadcast picker (the Broadcast
+	 * extension, `Broadcast/SampleHandler.swift`), and the share is the peer's `screenTrack` once the
+	 * user starts it there.
+	 */
+	readonly setScreenShare: (enabled: boolean) => void
 	/** Plays the call through an output (`NativeSnapshot.outputs` id). */
 	readonly setOutput: (id: string) => void
 	/**
@@ -90,6 +96,8 @@ export interface ShellVoice {
 	readonly cue: (name: string, volume: number) => void
 	/** The system rings for the app's DM calls (CallKit): false in the simulator and China mainland. */
 	readonly systemRings: boolean
+	/** The app carries the Broadcast extension, so a screen can be shared (`setScreenShare`). */
+	readonly canShareScreen: boolean
 }
 
 /** The home screen widget's inbox (`WidgetInbox`, `Shared/WidgetInbox.swift`). */

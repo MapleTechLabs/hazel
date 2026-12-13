@@ -210,4 +210,11 @@ A call is also a message in its channel: its **card**, posted when the first per
 - iOS runs the same call screens (`phone/call.ts`, `docs/ios-native.md`), with no meter in its
   settings, no Krisp or Hazel filter (the system's voice processing), and no push-to-talk key. Its
   camera is the front or the back one (the settings' camera list); it shows everyone's cameras and
-  shared screens but shares none of its own yet.
+  shared screens, and shares its own screen through a Broadcast Upload extension (the whole screen,
+  from the system's picker; on a device only).
+- The iOS screen share is not in releases yet: App Store Connect needs the `hazel.app.Broadcast`
+  identifier with the `group.hazel.app` App Group, and its App Store profile saved as
+  `~/.asc/signing/hazel_broadcast_appstore.mobileprovision`; `release.sh` leaves the extension out
+  until then. ReplayKit's broadcast API is deprecated from iOS 27 (ScreenCaptureKit's
+  `SCContentSharingPicker` replaces it); while the app supports iOS 26 the extension stays, and a
+  ScreenCaptureKit path for 27 is a follow-up.

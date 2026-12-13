@@ -87,6 +87,9 @@ enum VoiceBridge {
         let setCameraPosition: @convention(block) (String) -> Void = { position in
             Task { @MainActor in session?.setCameraPosition(position) }
         }
+        let setScreenShare: @convention(block) (Bool) -> Void = { enabled in
+            Task { @MainActor in session?.setScreenShare(enabled) }
+        }
         let disconnect: @convention(block) () -> Void = {
             Task { @MainActor in hangUp() }
         }
@@ -101,9 +104,11 @@ enum VoiceBridge {
         object.setObject(setPeerVolume, forKeyedSubscript: "setPeerVolume" as NSString)
         object.setObject(setCamera, forKeyedSubscript: "setCamera" as NSString)
         object.setObject(setCameraPosition, forKeyedSubscript: "setCameraPosition" as NSString)
+        object.setObject(setScreenShare, forKeyedSubscript: "setScreenShare" as NSString)
         object.setObject(disconnect, forKeyedSubscript: "disconnect" as NSString)
         object.setObject(cue, forKeyedSubscript: "cue" as NSString)
         object.setObject(systemRings, forKeyedSubscript: "systemRings" as NSString)
+        object.setObject(VoiceSession.canShareScreen, forKeyedSubscript: "canShareScreen" as NSString)
         return object
     }
 }

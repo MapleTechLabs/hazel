@@ -5,8 +5,9 @@
 #   PROFILE=… IDENTITY=… UPLOAD=0                  (defaults: ~/.asc/signing's App Store profile,
 #                                                   "Apple Distribution", upload on)
 #   SERVICE_PROFILE=… WIDGETS_PROFILE=…            (the extensions' profiles, for
-#                                                   `<bundle>.NotificationService` and `<bundle>.Widgets`;
-#                                                   an extension without one is left out of the build)
+#   BROADCAST_PROFILE=…                            `<bundle>.NotificationService`, `<bundle>.Widgets` and
+#                                                   `<bundle>.Broadcast`; an extension without one is left
+#                                                   out of the build)
 #   DEMO=1 BUILD=… bash scripts/release.sh         (a demo: the offline fixture in-process, no server
 #                                                   or account; `script/demo.ts`)
 set -euo pipefail
@@ -18,6 +19,7 @@ BUNDLE_ID="${BUNDLE_ID:-hazel.app}"
 PROFILE="${PROFILE:-$HOME/.asc/signing/hazel_appstore.mobileprovision}"
 SERVICE_PROFILE="${SERVICE_PROFILE:-$HOME/.asc/signing/hazel_notification_service_appstore.mobileprovision}"
 WIDGETS_PROFILE="${WIDGETS_PROFILE:-$HOME/.asc/signing/hazel_widgets_appstore.mobileprovision}"
+BROADCAST_PROFILE="${BROADCAST_PROFILE:-$HOME/.asc/signing/hazel_broadcast_appstore.mobileprovision}"
 APP_GROUP="group.$BUNDLE_ID"
 IDENTITY="${IDENTITY:-Apple Distribution}"
 OUT=build/release
@@ -89,7 +91,7 @@ for framework in "$APP"/Frameworks/*.framework; do
 done
 # The extensions, each with its own profile; one without a profile (or for another bundle ID) is left
 # out, and the app ships without it.
-for pair in "NotificationService:$SERVICE_PROFILE" "Widgets:$WIDGETS_PROFILE"; do
+for pair in "NotificationService:$SERVICE_PROFILE" "Widgets:$WIDGETS_PROFILE" "Broadcast:$BROADCAST_PROFILE"; do
 	name="${pair%%:*}" profile="${pair#*:}" appex="$APP/PlugIns/${pair%%:*}.appex"
 	id="$BUNDLE_ID.$name"
 	[ -d "$appex" ] || continue
@@ -100,7 +102,7 @@ for pair in "NotificationService:$SERVICE_PROFILE" "Widgets:$WIDGETS_PROFILE"; d
 	fi
 	cp "$profile" "$appex/embedded.mobileprovision"
 	group=$(groupOf "$profile")
-	[ -n "$group" ] || echo "warning: $id's profile grants no $APP_GROUP: it cannot reach the widget's inbox" >&2
+	[ -n "$group" ] || echo "warning: $id's profile grants no $APP_GROUP: it cannot reach the app's container" >&2
 	communication=""
 	[ "$name" = NotificationService ] && [ "$COMMUNICATION" = YES ] && communication=1
 	entitlements "$OUT/$name.entitlements.plist" "$id" "" "$group" "$communication"
