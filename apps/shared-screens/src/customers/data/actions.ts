@@ -23,6 +23,7 @@ import { optimisticAction } from "@hazel/effect-db-collection"
 import { Clock, Effect } from "effect"
 import { linkedTo, madePrimary, unlinked } from "./groups"
 import type { CustomersData } from "./queries"
+import { awaitSynced } from "../../lib/await-synced"
 
 interface SignalTarget {
 	readonly organizationId: OrganizationId
@@ -479,7 +480,7 @@ export const makeCustomerActions = (data: CustomersData) => {
 			: Effect.gen(function* () {
 					const client = yield* HazelRpc
 					const result = yield* client("customers.account.update", accountUpdatePayload(props))
-					yield* Effect.ignore(customerAccountCollection.utils.awaitSeqEffect(result.transactionId))
+					yield* awaitSynced(customerAccountCollection.utils.awaitSeqEffect(result.transactionId))
 				})
 	}
 
