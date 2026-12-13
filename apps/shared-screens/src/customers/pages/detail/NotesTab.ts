@@ -5,13 +5,19 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
+import type { CustomersNotFoundError } from "@hazel/domain/rpc"
 import { CustomerAccountId, CustomerNoteId, OrganizationId, UserId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Layer, Option, Predicate, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
 import { errorToast } from "../../../modals/feedback"
-import { toFailureMessage } from "../../../lib/failure-message"
+import {
+	catchCommonWith,
+	type CommonError,
+	type FailureMessage,
+	toFailureMessage,
+} from "../../../lib/failure-message"
 import { makeCustomerActions } from "../../data/actions"
 import { formatDate, formatRelative } from "../../data/format"
 import { makeCustomerQueries, SignalRow } from "../../data/queries"
@@ -68,37 +74,35 @@ const VERB = { create: "save", update: "update", delete: "delete" } as const sat
 	string
 >
 
-const isNotFound = (cause: Cause.Cause<unknown>) => {
-	const error = Option.getOrUndefined(Cause.findErrorOption(cause))
-	return Predicate.hasProperty(error, "_tag") && error._tag === "CustomersNotFoundError"
-}
-
 /** A note write's failure: its copy, and the text a failed save or edit hands back. */
 const settled =
 	(action: NoteAction, draft: { readonly noteId: CustomerNoteId | null; readonly body: string } | null) =>
-	<A, E>(effect: Effect.Effect<A, E>): Effect.Effect<NotesMessage | Component.Noop> =>
-		effect.pipe(
+	<A>(
+		effect: Effect.Effect<A, CommonError | CustomersNotFoundError>,
+	): Effect.Effect<NotesMessage | Component.Noop> => {
+		const failed = (copy: FailureMessage, keepDraft: boolean) =>
+			Effect.succeed(
+				M.FailedNoteAction({
+					action,
+					title: copy.title,
+					description: copy.description ?? null,
+					draft: keepDraft ? draft : null,
+				}),
+			)
+		return effect.pipe(
 			Effect.as<NotesMessage | Component.Noop>(Component.noop),
 			Effect.tapCause((cause) => Effect.logWarning(`note ${action} failed`, cause)),
 			// BOUNDARY: every failure reads as "It was deleted." or the shared copy.
-			Effect.catchCause((cause) => {
-				const copy = toFailureMessage(cause, {
-					CustomersNotFoundError: {
-						title: `Couldn't ${VERB[action]} the note`,
-						description: "It was deleted.",
-					},
-				})
-				return Effect.succeed(
-					M.FailedNoteAction({
-						action,
-						title: copy.title,
-						description: copy.description ?? null,
-						// An edit of a deleted note has nowhere to go back to.
-						draft: action === "update" && isNotFound(cause) ? null : draft,
-					}),
-				)
-			}),
+			Effect.catchTag("CustomersNotFoundError", () =>
+				failed(
+					{ title: `Couldn't ${VERB[action]} the note`, description: "It was deleted." },
+					// An edit of a deleted note has nowhere to go back to.
+					action !== "update",
+				),
+			),
+			catchCommonWith((reason) => failed(toFailureMessage(reason), true)),
 		)
+	}
 
 /** Add, edit (the author) or pin (anyone), or delete a note; optimistic. */
 export class WriteNote extends Command.Service<WriteNote>()("hazel/customers/detail/WriteNote", {

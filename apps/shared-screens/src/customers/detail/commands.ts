@@ -6,6 +6,12 @@ import { Command, Component, Query } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
 import * as Customers from "@hazel/domain/customers"
+import type {
+	CustomerFeatureFlagsError,
+	CustomerGroupError,
+	CustomersInvalidRequestError,
+	CustomersNotFoundError,
+} from "@hazel/domain/rpc"
 import {
 	ChannelId,
 	CustomerAccountId,
@@ -13,7 +19,8 @@ import {
 	OrganizationId,
 	UserId,
 } from "@hazel/schema"
-import { Cause, Effect, Layer, Option, Predicate, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
+import { catchCommon, type CommonError, type CommonReason } from "../../lib/failure-message"
 import { makeChannelData } from "../data/channels"
 import { makeChatAuthorData } from "../data/chat-authors"
 import { makeCustomerActions } from "../data/actions"
@@ -22,34 +29,51 @@ import { type AccountWrite, CustomerDetailMessage, DetailFailure } from "./model
 
 const target = { organizationId: OrganizationId, accountId: CustomerAccountId }
 
-const tagOf = (cause: Cause.Cause<unknown>): string => {
-	const error = Option.getOrUndefined(Cause.findErrorOption(cause))
-	return Predicate.hasProperty(error, "_tag") ? String(error._tag) : ""
-}
+/** Every error a customer write can fail with. */
+type WriteError =
+	| CommonError
+	| CustomersNotFoundError
+	| CustomersInvalidRequestError
+	| CustomerGroupError
+	| CustomerFeatureFlagsError
 
-/** The server's own words for a refusal it explains (an invalid request, a group or flag error). */
-const messageOf = (cause: Cause.Cause<unknown>): string | null => {
-	const error = Option.getOrUndefined(Cause.findErrorOption(cause))
-	const tag = tagOf(cause)
-	return (tag === "CustomersInvalidRequestError" ||
-		tag === "CustomerGroupError" ||
-		tag === "CustomerFeatureFlagsError") &&
-		Predicate.hasProperty(error, "message") &&
-		typeof error.message === "string"
-		? error.message
-		: null
-}
+/**
+ * A failed write, as the page reads it: the record gone, a refusal the server explains in its own
+ * words (an invalid request, a group or flag error), or a common reason.
+ */
+type WriteFailure =
+	| { readonly _tag: "NotFound" }
+	| { readonly _tag: "Refused"; readonly message: string; readonly isInvalidRequest: boolean }
+	| { readonly _tag: "Common"; readonly reason: CommonReason }
 
-/** Logs a failed write and reads it as the page's failure message; a success says nothing. */
-const settled =
-	(label: string, onFailure: (cause: Cause.Cause<unknown>) => CustomerDetailMessage) =>
-	<A, E>(effect: Effect.Effect<A, E>): Effect.Effect<CustomerDetailMessage | Component.Noop> =>
-		effect.pipe(
-			Effect.as<CustomerDetailMessage | Component.Noop>(Component.noop),
+/** The server's own words, when it explained the refusal. */
+const messageOf = (failure: WriteFailure): string | null =>
+	failure._tag === "Refused" ? failure.message : null
+
+/** Logs a failed write and reads it as the page's failure message. */
+const settleFailure =
+	(label: string, onFailure: (failure: WriteFailure) => CustomerDetailMessage) =>
+	<A>(effect: Effect.Effect<A, WriteError>): Effect.Effect<A | CustomerDetailMessage> => {
+		const refused = (message: string, isInvalidRequest: boolean) =>
+			Effect.succeed(onFailure({ _tag: "Refused", message, isInvalidRequest }))
+		return effect.pipe(
 			Effect.tapCause((cause) => Effect.logWarning(`${label} failed`, cause)),
-			// BOUNDARY: every failure reads as the server's explanation or the shared copy.
-			Effect.catchCause((cause) => Effect.succeed(onFailure(cause))),
+			Effect.catchTags({
+				CustomersNotFoundError: () => Effect.succeed(onFailure({ _tag: "NotFound" })),
+				CustomersInvalidRequestError: (error) => refused(error.message, true),
+				CustomerGroupError: (error) => refused(error.message, false),
+				CustomerFeatureFlagsError: (error) => refused(error.message, false),
+			}),
+			// BOUNDARY: every other failure reads as the shared copy.
+			catchCommon((reason) => onFailure({ _tag: "Common", reason })),
 		)
+	}
+
+/** `settleFailure` for a write whose success says nothing. */
+const settled =
+	(label: string, onFailure: (failure: WriteFailure) => CustomerDetailMessage) =>
+	<A>(effect: Effect.Effect<A, WriteError>): Effect.Effect<CustomerDetailMessage | Component.Noop> =>
+		effect.pipe(Effect.as(Component.noop), settleFailure(label, onFailure))
 
 const Silent = Schema.Union([CustomerDetailMessage, Component.Noop])
 
@@ -105,10 +129,10 @@ export class GetCustomerSuggestions extends Query.Service<GetCustomerSuggestions
 
 // ACCOUNT
 
-const failedWrite = (write: AccountWrite) => (cause: Cause.Cause<unknown>) =>
+const failedWrite = (write: AccountWrite) => (failure: WriteFailure) =>
 	CustomerDetailMessage.FailedAccountWrite({
 		write,
-		message: tagOf(cause) === "CustomersNotFoundError" ? "It was removed." : messageOf(cause),
+		message: failure._tag === "NotFound" ? "It was removed." : messageOf(failure),
 	})
 
 /** The owner (null removes it) or the tags, at once; the RPC follows. */
@@ -220,9 +244,8 @@ export class AddCustomerDomain extends Command.Service<AddCustomerDomain>()("haz
 				addDomainAction(args).pipe(
 					Effect.provideService(HazelRpc, rpc),
 					Effect.as(CustomerDetailMessage.SucceededAddDomain()),
-					Effect.tapCause((cause) => Effect.logWarning("add domain failed", cause)),
-					Effect.catchCause((cause) =>
-						Effect.succeed(CustomerDetailMessage.FailedAddDomain({ message: messageOf(cause) })),
+					settleFailure("add domain", (failure) =>
+						CustomerDetailMessage.FailedAddDomain({ message: messageOf(failure) }),
 					),
 				)
 		}),
@@ -239,8 +262,8 @@ export class RefreshCompany extends Command.Service<RefreshCompany>()("hazel/cus
 			const rpc = yield* HazelRpc
 			return (args) =>
 				rpc("customers.account.refreshCompany", args).pipe(
-					settled("company refresh", (cause) =>
-						CustomerDetailMessage.FailedCompanyRefresh({ message: messageOf(cause) }),
+					settled("company refresh", (failure) =>
+						CustomerDetailMessage.FailedCompanyRefresh({ message: messageOf(failure) }),
 					),
 				)
 		}),
@@ -272,18 +295,17 @@ export class WriteChannelLink extends Command.Service<WriteChannelLink>()(
 					: Effect.asVoid(linkChannelAction({ organizationId, channelId, ...link }))
 				).pipe(
 					Effect.provideService(HazelRpc, rpc),
-					settled("channel link", (cause) => {
-						const tag = tagOf(cause)
-						return CustomerDetailMessage.FailedChannelWrite({
+					settled("channel link", (failure) =>
+						CustomerDetailMessage.FailedChannelWrite({
 							action: link === null ? "unlink" : "link",
 							reason:
-								tag === "CustomersNotFoundError"
+								failure._tag === "NotFound"
 									? "NotFound"
-									: tag === "CustomersInvalidRequestError"
+									: failure._tag === "Refused" && failure.isInvalidRequest
 										? "Stale"
 										: "Other",
-						})
-					}),
+						}),
+					),
 				)
 		}),
 	)

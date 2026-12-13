@@ -10,11 +10,11 @@ import { IntegrationResourceError } from "@hazel/domain/http"
 import type { ChatSyncChannelLink, ChatSyncConnection } from "@hazel/domain/models"
 import { EMAIL_CHAT_SYNC_PROVIDER, EmailMailboxMetadata, EmailMailboxSettings } from "@hazel/domain/rpc"
 import type { OrganizationId } from "@hazel/schema"
-import { Cause, Effect, Layer, Option, Predicate, Schema } from "effect"
+import { Effect, Layer, Option, Predicate, Schema } from "effect"
 import { AppRequest, AppRequests } from "../../app/requests"
 import { ChatMigrationBackend, type ListFailure, type OAuthReturn } from "../../chat/migration/backend"
 import type { Problem } from "../../chat/migration/model"
-import { type CommonReason, reasonOf, toFailureMessage } from "../../lib/failure-message"
+import { type CommonReason, failCommon, toFailureMessage } from "../../lib/failure-message"
 import { ChatSyncBackend } from "./backend"
 import {
 	type ChannelLink,
@@ -30,26 +30,6 @@ import {
 	type Workspace,
 } from "./model"
 import { epochMsOf } from "../../lib/instant"
-
-/** A failure already in the page's words: a named string, or a wizard `Problem` (no `_tag`). */
-const isOwn = (error: unknown): boolean => typeof error === "string" || !Predicate.hasProperty(error, "_tag")
-
-/** Every failure as the page's words: its own named ones, else a common reason. */
-const settle =
-	<Own>() =>
-	<A, R>(effect: Effect.Effect<A, unknown, R>): Effect.Effect<A, Own | CommonReason, R> =>
-		Effect.catchCause(effect, (cause) =>
-			Option.match(Cause.findErrorOption(cause), {
-				// SAFETY: `isOwn` holds only for the failures this request names (`Own`).
-				onSome: (error) => Effect.fail(isOwn(error) ? (error as Own) : reasonOf(error)),
-				onNone: () =>
-					Cause.hasInterruptsOnly(cause)
-						? Effect.interrupt
-						: Effect.logError("chat sync request failed", cause).pipe(
-								Effect.andThen(Effect.fail("Unexpected" as const)),
-							),
-			}),
-		)
 
 /** A failure in transit is worth a "Try again" in the wizard. */
 const canRetry = (reason: CommonReason) =>
@@ -128,6 +108,12 @@ const linkOf = (link: ChatSyncChannelLink.Type): ChannelLink => ({
 
 type Api = HazelApiClient["Service"]
 
+/** What a provider resource request fails with: the HTTP API's errors for these endpoints. */
+type ResourceError =
+	| Effect.Error<ReturnType<Api["integration-resources"]["getSlackChannels"]>>
+	| Effect.Error<ReturnType<Api["integration-resources"]["getDiscordGuilds"]>>
+	| Effect.Error<ReturnType<Api["integration-resources"]["getDiscordGuildChannels"]>>
+
 /** The org's Slack install: its workspace and the channels the bot can see. */
 const slackInstall = (client: Api, orgId: OrganizationId) =>
 	client["integration-resources"].getSlackChannels({ params: { orgId } })
@@ -136,7 +122,7 @@ const fetchWorkspaces = (
 	client: Api,
 	orgId: OrganizationId,
 	provider: ChatSyncProvider,
-): Effect.Effect<ReadonlyArray<Workspace>, unknown> =>
+): Effect.Effect<ReadonlyArray<Workspace>, ResourceError> =>
 	provider === "discord"
 		? client["integration-resources"]
 				.getDiscordGuilds({ params: { orgId } })
@@ -157,7 +143,7 @@ const fetchChannels = (
 	orgId: OrganizationId,
 	provider: ChatSyncProvider,
 	workspaceId: string,
-): Effect.Effect<ReadonlyArray<ExternalChannel>, unknown> =>
+): Effect.Effect<ReadonlyArray<ExternalChannel>, ResourceError> =>
 	provider === "discord"
 		? client["integration-resources"]
 				.getDiscordGuildChannels({ params: { orgId, guildId: workspaceId } })
@@ -201,13 +187,11 @@ export const chatSyncBackendLayer = Layer.effect(
 		const rpc = yield* HazelRpc
 		const api = yield* HazelApiClient
 		const clipboard = yield* Clipboard
-		const resourceFailures = Effect.catchTags({
-			IntegrationNotConnectedForPreviewError: () => Effect.fail("NotConnected" as const),
-			IntegrationResourceError: () => Effect.fail("ProviderError" as const),
-		})
-		const linkNotFound = Effect.catchTags({
-			ChatSyncChannelLinkNotFoundError: () => Effect.fail("LinkNotFound" as const),
-		})
+		const resourceFailures = <A, R>(effect: Effect.Effect<A, ResourceError, R>) =>
+			Effect.catchTags(effect, {
+				IntegrationNotConnectedForPreviewError: () => Effect.fail("NotConnected" as const),
+				IntegrationResourceError: () => Effect.fail("ProviderError" as const),
+			})
 		return {
 			list: (organizationId) =>
 				Effect.gen(function* () {
@@ -232,11 +216,11 @@ export const chatSyncBackendLayer = Layer.effect(
 						{ concurrency: "unbounded" },
 					)
 					return { connections: response.data.flatMap(connectionOf), emailInboxes }
-				}).pipe(settle<never>()),
+				}).pipe(failCommon<never>()),
 			listWorkspaces: (organizationId, provider) =>
 				fetchWorkspaces(api, organizationId, provider).pipe(
 					resourceFailures,
-					settle<"NotConnected" | "ProviderError">(),
+					failCommon<"NotConnected" | "ProviderError">(),
 				),
 			createConnection: (payload) =>
 				rpc("chatSync.connection.create", payload).pipe(
@@ -245,7 +229,7 @@ export const chatSyncBackendLayer = Layer.effect(
 						ChatSyncConnectionExistsError: () => Effect.fail("AlreadyExists" as const),
 						ChatSyncIntegrationNotConnectedError: () => Effect.fail("NotConnected" as const),
 					}),
-					settle<"AlreadyExists" | "NotConnected">(),
+					failCommon<"AlreadyExists" | "NotConnected">(),
 				),
 			deleteConnection: (organizationId, syncConnectionId) =>
 				rpc("chatSync.connection.delete", { organizationId, syncConnectionId }).pipe(
@@ -253,7 +237,7 @@ export const chatSyncBackendLayer = Layer.effect(
 					Effect.catchTags({
 						ChatSyncConnectionNotFoundError: () => Effect.fail("NotFound" as const),
 					}),
-					settle<"NotFound">(),
+					failCommon<"NotFound">(),
 				),
 			createEmailInbox: ({ organizationId, displayName, supportAddress, hazelChannelId }) => {
 				const payload = { organizationId, displayName, hazelChannelId }
@@ -268,7 +252,7 @@ export const chatSyncBackendLayer = Layer.effect(
 						ChannelNotFoundError: () => Effect.fail("ChannelNotFound" as const),
 						ChatSyncChannelLinkExistsError: () => Effect.fail("ChannelLinked" as const),
 					}),
-					settle<"ChannelNotFound" | "ChannelLinked">(),
+					failCommon<"ChannelNotFound" | "ChannelLinked">(),
 				)
 			},
 			updateEmailInbox: (payload) =>
@@ -277,13 +261,13 @@ export const chatSyncBackendLayer = Layer.effect(
 					Effect.catchTags({
 						ChatSyncConnectionNotFoundError: () => Effect.fail("NotFound" as const),
 					}),
-					settle<"NotFound">(),
+					failCommon<"NotFound">(),
 				),
 			listExternalChannels: (organizationId, provider, workspaceId) =>
 				fetchChannels(api, organizationId, provider, workspaceId).pipe(
 					Effect.map(byName),
 					resourceFailures,
-					settle<"NotConnected" | "ProviderError">(),
+					failCommon<"NotConnected" | "ProviderError">(),
 				),
 			listChannelLinks: (organizationId, syncConnectionId) =>
 				rpc("chatSync.channelLink.list", { organizationId, syncConnectionId }).pipe(
@@ -291,7 +275,7 @@ export const chatSyncBackendLayer = Layer.effect(
 					Effect.catchTags({
 						ChatSyncConnectionNotFoundError: () => Effect.fail("ConnectionNotFound" as const),
 					}),
-					settle<"ConnectionNotFound">(),
+					failCommon<"ConnectionNotFound">(),
 				),
 			createChannelLink: (payload) =>
 				rpc("chatSync.channelLink.create", payload).pipe(
@@ -302,7 +286,7 @@ export const chatSyncBackendLayer = Layer.effect(
 						// The picker lists only this org's channels; another org's id is refused.
 						ChannelNotFoundError: () => Effect.fail("Unexpected" as const),
 					}),
-					settle<"ConnectionNotFound" | "AlreadyLinked">(),
+					failCommon<"ConnectionNotFound" | "AlreadyLinked" | "Unexpected">(),
 				),
 			updateChannelLink: ({ organizationId, syncChannelLinkId, change }) =>
 				rpc(
@@ -310,12 +294,20 @@ export const chatSyncBackendLayer = Layer.effect(
 					change._tag === "Active"
 						? { organizationId, syncChannelLinkId, isActive: change.isActive }
 						: { organizationId, syncChannelLinkId, direction: change.direction },
-				).pipe(Effect.asVoid, linkNotFound, settle<"LinkNotFound">()),
+				).pipe(
+					Effect.asVoid,
+					Effect.catchTags({
+						ChatSyncChannelLinkNotFoundError: () => Effect.fail("LinkNotFound" as const),
+					}),
+					failCommon<"LinkNotFound">(),
+				),
 			deleteChannelLink: (organizationId, syncChannelLinkId) =>
 				rpc("chatSync.channelLink.delete", { organizationId, syncChannelLinkId }).pipe(
 					Effect.asVoid,
-					linkNotFound,
-					settle<"LinkNotFound">(),
+					Effect.catchTags({
+						ChatSyncChannelLinkNotFoundError: () => Effect.fail("LinkNotFound" as const),
+					}),
+					failCommon<"LinkNotFound">(),
 				),
 			hasMigrationReturn: Effect.sync(() => {
 				const { status, provider } = readReturn()
@@ -368,7 +360,7 @@ export const chatMigrationBackendLayer = Layer.effect(
 								canRetry: true,
 							}),
 					}),
-					settle<"NotConnected" | Problem>(),
+					failCommon<"NotConnected" | Problem>(),
 					Effect.mapError((failure): ListFailure =>
 						failure === "NotConnected"
 							? { _tag: "NotConnected" }
@@ -420,7 +412,7 @@ export const chatMigrationBackendLayer = Layer.effect(
 								canRetry: true,
 							}),
 					}),
-					settle<Problem>(),
+					failCommon<Problem>(),
 					Effect.mapError(problemOf),
 				)
 			},
@@ -440,7 +432,7 @@ export const chatMigrationBackendLayer = Layer.effect(
 									canRetry: false,
 								}),
 						}),
-						settle<Problem>(),
+						failCommon<Problem>(),
 						Effect.mapError(problemOf),
 					),
 			redirect: (url) => requests.send(AppRequest.Leave({ href: url })),
@@ -460,7 +452,7 @@ export const chatMigrationBackendLayer = Layer.effect(
 								canRetry: false,
 							}),
 					}),
-					settle<Problem>(),
+					failCommon<Problem>(),
 					Effect.mapError(problemOf),
 				),
 		}

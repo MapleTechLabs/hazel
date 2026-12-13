@@ -40,6 +40,7 @@ import {
 } from "../../domain/OnboardingFlow"
 import { DataPatch, type StepInput } from "../../steps/OnboardingStep"
 import { onboardingSteps } from "../../steps/registry"
+import { catchCommonWith } from "../../../lib/failure-message"
 
 export const OnboardingProps = Schema.Struct({
 	session: Session,
@@ -132,7 +133,7 @@ export class SuggestWorkspace extends Command.Service<SuggestWorkspace>()(
 				rpc("organization.suggestion", undefined).pipe(
 					Effect.map((suggestion) => OnboardingMessage.SuggestedWorkspace({ suggestion })),
 					// BOUNDARY: a suggestion is a convenience; any failure reads as none.
-					Effect.catchCause(() =>
+					catchCommonWith(() =>
 						Effect.succeed(OnboardingMessage.SuggestedWorkspace({ suggestion: null })),
 					),
 				)

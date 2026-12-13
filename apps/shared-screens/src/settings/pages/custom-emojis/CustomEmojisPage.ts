@@ -14,8 +14,13 @@ import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import * as Confirm from "../../../components/ConfirmAction"
 import { relativeTimeText } from "../../../lib/relative-time"
-import { catchCommon, errorToast, successToast } from "../../../modals/feedback"
-import { CommonReason, type FailureMessage, toFailureMessage } from "../../../lib/failure-message"
+import { errorToast, successToast } from "../../../modals/feedback"
+import {
+	catchCommon,
+	CommonReason,
+	type FailureMessage,
+	toFailureMessage,
+} from "../../../lib/failure-message"
 import { modalServices } from "../../../modals/services"
 import { cardHeader, settingsCard, settingsColumn } from "../settings-card"
 import { EMOJI_ACCEPT, EmojiFiles, HeldFile, UploadProblem, uploadCopy } from "./emoji-files"

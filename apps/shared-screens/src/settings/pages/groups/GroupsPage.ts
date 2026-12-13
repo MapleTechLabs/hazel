@@ -5,15 +5,20 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { UserGroup } from "@hazel/domain/models"
+import type {
+	UserGroupHandleTakenError,
+	UserGroupInvalidError,
+	UserGroupNotFoundError,
+} from "@hazel/domain/rpc"
 import { canPerform, RPC_SCOPE_MAP } from "@hazel/domain/scopes"
 import { OrganizationId, UserGroupId, UserId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
 import * as Confirm from "../../../components/ConfirmAction"
 import { errorToast, successToast } from "../../../modals/feedback"
-import { CommonReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
+import { CommonReason, toFailureMessage, catchCommon, type CommonError } from "../../../lib/failure-message"
 import { cardHeader, settingsCard, settingsColumn } from "../settings-card"
 import { type Group, groupsStream, membersStream, type OrgMember } from "./data"
 
@@ -102,27 +107,25 @@ export type GroupsModel = typeof GroupsModel.Type
 // COMMANDS
 
 /** Runs a `userGroup.*` call, settling every failure into `failed(reason, detail)`. */
-const settle = <A, E>(
-	effect: Effect.Effect<A, E>,
+const settle = <A>(
+	effect: Effect.Effect<
+		A,
+		CommonError | UserGroupHandleTakenError | UserGroupInvalidError | UserGroupNotFoundError
+	>,
 	done: (value: A) => GroupsMessage,
 	failedWith: (reason: Failure, detail: string | null) => GroupsMessage,
 ): Effect.Effect<GroupsMessage> =>
 	effect.pipe(
 		Effect.map(done),
-		Effect.catchCause((cause) => {
-			const error = Option.getOrUndefined(Cause.findErrorOption(cause)) as
-				| { readonly _tag?: string; readonly message?: string }
-				| undefined
-			if (error?._tag === "UserGroupHandleTakenError")
-				return Effect.succeed(failedWith("HandleTaken", null))
-			if (error?._tag === "UserGroupInvalidError")
-				return Effect.succeed(failedWith("Invalid", error.message ?? null))
-			if (error?._tag === "UserGroupNotFoundError") return Effect.succeed(failedWith("NotFound", null))
-			// BOUNDARY: every other failure reads as its common reason.
-			return Effect.logWarning("user group write failed", cause).pipe(
-				Effect.as(failedWith(reasonOf(error), null)),
-			)
+		Effect.catchTags({
+			UserGroupHandleTakenError: () => Effect.succeed(failedWith("HandleTaken", null)),
+			UserGroupInvalidError: (error) => Effect.succeed(failedWith("Invalid", error.message)),
+			UserGroupNotFoundError: () => Effect.succeed(failedWith("NotFound", null)),
 		}),
+		// The whole cause (status, transport, defect), before the boundary folds it to a reason.
+		Effect.tapCause((cause) => Effect.logWarning("user group write failed", cause)),
+		// BOUNDARY: every other failure reads as its common reason.
+		catchCommon((reason) => failedWith(reason, null)),
 	)
 
 export class CreateGroup extends Command.Service<CreateGroup>()("hazel/settings/groups/Create", {

@@ -12,6 +12,7 @@ import { Session } from "../../../app/session"
 import { categories, integrations } from "../../integrations/catalog"
 import { type IntegrationStatus, integrationCard, pageHeader } from "../../integrations/cards"
 import { Connection, connectionsStream } from "../../integrations/data"
+import { catchCommonWith } from "../../../lib/failure-message"
 
 export const IntegrationsMessage = UiSchema.TaggedEnum({
 	PickedCategory: { categoryId: Schema.String },
@@ -51,7 +52,7 @@ export class ListWebhookNames extends Query.Service<ListWebhookNames>()(
 					Effect.map((result) => [...new Set(result.data.map((hook) => hook.name.toLowerCase()))]),
 					// BOUNDARY: best effort; without the names those cards just read "Not connected".
 					Effect.tapCause((cause) => Effect.logWarning("listing webhooks failed", cause)),
-					Effect.catchCause(() => Effect.succeed([])),
+					catchCommonWith(() => Effect.succeed([])),
 				)
 		}),
 	)

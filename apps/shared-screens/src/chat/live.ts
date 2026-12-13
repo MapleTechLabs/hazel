@@ -5,6 +5,7 @@
 import { Command, Renderer } from "@effect/ui"
 import { ClientData, HazelRpc, type LiveQueryWindow, liveQueryChangeSetStream } from "@hazel/client-data"
 import type { MessageEmbed } from "@hazel/domain/models"
+import type { MessageNotFoundError, PinnedMessageNotFoundError } from "@hazel/domain/rpc"
 import { ChannelId, MessageId, PinnedMessageId, UserId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray, isNull } from "@tanstack/db"
@@ -27,6 +28,7 @@ import { GetHtmlRenderUrl } from "./rich/html-renders"
 import { LiveConnection, type LiveReply, liveEventStream } from "./rich/live-replies"
 import { unfurlLayer } from "./rich/unfurls"
 import type { ChatMessage } from "./rows"
+import { catchCommonWith, type CommonError } from "../lib/failure-message"
 
 /** Messages the list holds at first, and how many more each page adds. */
 export const PAGE_SIZE = 50
@@ -494,11 +496,18 @@ export const clockStream = Stream.fromEffectSchedule(
 // ---------------------------------------------------------------------------
 
 /** Mutations fail quietly here: the optimistic row rolls back, which is what the user sees. */
-const quietly = <E, R>(effect: Effect.Effect<unknown, E, R>) =>
+const quietly = <R>(
+	effect: Effect.Effect<unknown, CommonError | MessageNotFoundError | PinnedMessageNotFoundError, R>,
+) =>
 	effect.pipe(
 		// BOUNDARY: a failed toggle or pin rolls its optimistic row back; nothing else to show.
 		Effect.tapCause((cause) => Effect.logWarning("message list action failed", cause)),
-		Effect.catchCause(() => Effect.void),
+		// The message or pin went away meanwhile: the row is gone too.
+		Effect.catchTags({
+			MessageNotFoundError: () => Effect.void,
+			PinnedMessageNotFoundError: () => Effect.void,
+		}),
+		catchCommonWith(() => Effect.void),
 		Effect.as(MessageListMessage.CompletedCommand()),
 	)
 

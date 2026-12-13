@@ -8,7 +8,7 @@ import { Hazel } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { botTokenView, CopyToken } from "./bot-token"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
-import { toFailureMessage } from "../lib/failure-message"
+import { catchCommonWith, type FailureMessage, toFailureMessage } from "../lib/failure-message"
 import { modalServices } from "./services"
 
 export const RegenerateBotTokenProps = Schema.Struct({ botId: BotId, botName: Schema.String })
@@ -30,6 +30,9 @@ export const RegenerateBotTokenMessage = UiSchema.TaggedEnum({
 	FailedRegenerateToken: {},
 })
 export type RegenerateBotTokenMessage = typeof RegenerateBotTokenMessage.Type
+
+const failedRegenerate = (copy: FailureMessage) =>
+	toast(errorToast(copy)).pipe(Effect.as(RegenerateBotTokenMessage.FailedRegenerateToken()))
 
 const notFound = {
 	BotNotFoundError: {
@@ -55,11 +58,10 @@ export class RegenerateBotToken extends Command.Service<RegenerateBotToken>()(
 							yield* toast(successToast("Token regenerated successfully"))
 							return RegenerateBotTokenMessage.SucceededRegenerateToken({ token: result.token })
 						}).pipe(
-							Effect.catchCause((cause) =>
-								toast(errorToast(toFailureMessage(cause, notFound))).pipe(
-									Effect.as(RegenerateBotTokenMessage.FailedRegenerateToken()),
-								),
+							Effect.catchTag("BotNotFoundError", () =>
+								failedRegenerate(notFound.BotNotFoundError),
 							),
+							catchCommonWith((reason) => failedRegenerate(toFailureMessage(reason))),
 						),
 					),
 		),

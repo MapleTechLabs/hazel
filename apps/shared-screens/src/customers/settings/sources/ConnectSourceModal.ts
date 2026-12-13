@@ -14,14 +14,8 @@ import { CustomerConnectionId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Redacted, Schema } from "effect"
 import { Session } from "../../../app/session"
-import {
-	catchCommon,
-	closeModal,
-	errorToast,
-	ModalEvents,
-	successToast,
-	toast,
-} from "../../../modals/feedback"
+import { closeModal, errorToast, ModalEvents, successToast, toast } from "../../../modals/feedback"
+import { catchCommon } from "../../../lib/failure-message"
 import { modalServices } from "../../../modals/services"
 import { providerOf, webhookUrlOf } from "../../data/providers"
 import { sourceMark } from "../../ui/identity"

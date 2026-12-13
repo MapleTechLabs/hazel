@@ -38,7 +38,7 @@ FailedRenameChannel: { reason: RenameFailure },
 ## 2. Building the reason in the Command: `Effect.catchTags` + `catchCommon`
 
 ```ts
-import { catchCommon } from "../../data/actions"
+import { catchCommon } from "@hazel/shared-screens/lib/failure-message"
 
 const RenameChannel = Command.define("RenameChannel", {
 	args: { channelId: ChannelId, name: Schema.String },
@@ -59,9 +59,19 @@ const RenameChannel = Command.define("RenameChannel", {
 })
 ```
 
-- `catchCommon(onReason)` is **the only `catchCause`** in feature code. It requires the remaining `E` to extend
-  `CommonError`, so an un-handled feature error (e.g. `BotNotInstalledError`) is a type error, not a silent "Failed".
-  Defects are logged with `Effect.logError` and become `"Unexpected"`; interrupts stay interrupts.
+- The boundary lives in `@hazel/shared-screens/lib/failure-message`, and its one internal `catchCause` is the only
+  one in feature code. Each of its combinators requires the remaining `E` to extend `CommonError` (plus what it names),
+  so an un-handled feature error (e.g. `BotNotInstalledError`) is a type error, not a silent "Failed". Defects are
+  logged with `Effect.logError` and read as `"Unexpected"`; interrupts stay interrupts.
+    - `catchCommon(onReason)`: the reason becomes the Message (`Effect.succeed`).
+    - `catchCommonWith(onReason)`: the reason runs an Effect (toast, then the Message).
+    - `catchFailureMessage(ownByTag, onMessage)`: for a Command that toasts directly; a remaining feature error's
+      `_tag` picks from `ownByTag`, a common error gets the shared copy.
+    - `failCommon<Own>()`: for a host that hands its page one failure type. `Own` (literals, or untagged values)
+      passes through; a common error fails with its reason.
+- Map a feature error to a message with a typed `Effect.catchTags`, not a lookup by `_tag` string. A helper that
+  settles several Commands' failures takes the error union explicitly
+  (`Effect.Effect<A, CommonError | XNotFoundError, R>`), so its `catchTags` keys check.
 - Do **not** use `Effect.catch(() => …)`, `Effect.catchCause(…)`, `Effect.ignore`, `orDie`, `_tag` string sniffing,
   `String(error)` or `error.message` in Commands. Best-effort work (focus, telemetry, typing-indicator delete) may
   `Effect.ignore` with a one-line comment saying why.
@@ -92,10 +102,8 @@ FailedRenameChannel: ({ reason }) => [
 - `toFailureMessage` is the one error-to-text mapper, on every platform.
 - `toFailureMessage(reason, own)`: `own` must cover exactly the feature literals (`Exclude<R, CommonReason>`), and
   common reasons get the shared copy (`toFailureMessage(reason)`). It is exhaustive by type.
-- `toFailureMessage(cause, ownByTag)`: for a Command that toasts its failed cause directly. The failure's `_tag` picks
-  from `ownByTag`; otherwise its common reason picks the copy.
 - Views that render an inline error call the same `toFailureMessage` with the Model's stored reason.
-- `reasonOf(error)` / `reasonOfCause(cause)` classify a failure value or cause into a `CommonReason`.
+- `reasonOf(error)` classifies a failure value into a `CommonReason`.
 - Copy never contains server text. `RateLimited` may use `retryAfterMs` only if the feature carries it in a tagged reason.
 
 ## 4. Retry policy is separate from copy

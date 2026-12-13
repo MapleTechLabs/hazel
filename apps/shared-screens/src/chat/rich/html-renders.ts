@@ -6,7 +6,8 @@
 import { Query } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { ChannelId, HtmlRenderId, MessageId } from "@hazel/schema"
-import { Effect, Schema } from "effect"
+import { Cause, Effect, Option, Schema } from "effect"
+import { failCommon } from "../../lib/failure-message"
 
 /** Why there is no URL: the message is gone or no longer shows the render, or anything else. */
 export const RenderUrlFailure = Schema.Literals(["NotFound", "Unavailable"])
@@ -24,12 +25,17 @@ export class GetHtmlRenderUrl extends Query.Service<GetHtmlRenderUrl>()("hazel/c
 			return (ref) =>
 				rpc("message.htmlRenderUrl", ref).pipe(
 					Effect.map(({ url }) => url),
-					Effect.catchTag("MessageNotFoundError", () => Effect.fail<RenderUrlFailure>("NotFound")),
+					Effect.catchTag("MessageNotFoundError", () => Effect.fail("NotFound" as const)),
+					// The whole cause (status, socket drop, defect), before `failCommon` folds it to a reason.
+					Effect.tapCause((cause) =>
+						Option.getOrUndefined(Cause.findErrorOption(cause)) === "NotFound"
+							? Effect.void
+							: Effect.logWarning("html render url failed", cause),
+					),
 					// BOUNDARY: offline, signed out or the server: the frame shows its failure the same way.
-					Effect.catchCause((cause) =>
-						Effect.logWarning("html render url failed", cause).pipe(
-							Effect.andThen(Effect.fail<RenderUrlFailure>("Unavailable")),
-						),
+					failCommon<"NotFound">(),
+					Effect.mapError((failure): RenderUrlFailure =>
+						failure === "NotFound" ? failure : "Unavailable",
 					),
 				)
 		}),

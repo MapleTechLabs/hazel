@@ -9,6 +9,7 @@ import { Cause, Effect, Layer, Match, Option, Schema } from "effect"
 import { Navigate, Reload, SignOut } from "../../../app/requests"
 import { authFrame, homeLink } from "../../components/AuthFrame"
 import { isSessionLoading, Session } from "../../../app/session"
+import { catchCommonWith } from "../../../lib/failure-message"
 
 export const Preview = Schema.Struct({
 	organizationName: Schema.String,
@@ -116,7 +117,7 @@ export class AcceptInvitation extends Command.Service<AcceptInvitation>()("hazel
 					}),
 					// BOUNDARY: every other failure (offline, signed out, the server) reads the same here.
 					Effect.tapCause((cause) => Effect.logWarning("invitation accept failed", cause)),
-					Effect.catchCause(() => failed("Other")),
+					catchCommonWith(() => failed("Other")),
 				)
 		}),
 	)

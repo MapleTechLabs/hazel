@@ -1,8 +1,7 @@
 import { Command, UiSchema } from "@effect/ui"
 import { NotificationId, OrganizationId } from "@hazel/schema"
 import { Clock, Effect, Schema } from "effect"
-import { CommonReason } from "@hazel/shared-screens/lib/failure-message"
-import { catchCommon } from "../data/actions"
+import { catchCommon, CommonReason } from "@hazel/shared-screens/lib/failure-message"
 import { HazelRpc } from "../rpc"
 
 /** "Mark all as read" (`markAllAsRead` in `hooks/use-notifications.ts`), owned by the shell. */

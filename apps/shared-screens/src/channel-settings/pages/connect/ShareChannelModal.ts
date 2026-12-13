@@ -7,10 +7,15 @@ import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { ChannelId, OrganizationId } from "@hazel/schema"
 import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
-import { Cause, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Duration, Effect, Layer, Schema } from "effect"
 import { AppRequests } from "../../../app/requests"
 import { errorToast, successToast, toast } from "../../../modals/feedback"
-import { CommonReason, isRetryableReason, reasonOf, toFailureMessage } from "../../../lib/failure-message"
+import {
+	catchCommonWith,
+	CommonReason,
+	isRetryableReason,
+	toFailureMessage,
+} from "../../../lib/failure-message"
 
 export const Workspace = Schema.Struct({
 	id: OrganizationId,
@@ -93,11 +98,11 @@ export class SearchWorkspaces extends Command.Service<SearchWorkspaces>()("hazel
 							}),
 						),
 						// BOUNDARY: a failed search reads as its common reason.
-						Effect.catchCause((cause) =>
+						catchCommonWith((reason) =>
 							Effect.succeed(
 								ShareChannelMessage.FailedSearch({
 									version,
-									reason: reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
+									reason: reason,
 								}),
 							),
 						),
@@ -153,15 +158,10 @@ export class CreateInvite extends Command.Service<CreateInvite>()("hazel/connect
 							).pipe(Effect.as(ShareChannelMessage.FailedSend())),
 					}),
 					// BOUNDARY: every other failure reads as its common reason.
-					Effect.catchCause((cause) =>
-						toast(
-							errorToast(
-								toFailureMessage(
-									reasonOf(Option.getOrUndefined(Cause.findErrorOption(cause))),
-									{},
-								),
-							),
-						).pipe(Effect.as(ShareChannelMessage.FailedSend())),
+					catchCommonWith((reason) =>
+						toast(errorToast(toFailureMessage(reason))).pipe(
+							Effect.as(ShareChannelMessage.FailedSend()),
+						),
 					),
 					Effect.provideService(AppRequests, requests),
 				)

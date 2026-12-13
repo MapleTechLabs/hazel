@@ -15,6 +15,7 @@ import { Leave, Navigate } from "../../../../app/requests"
 import { isSessionLoading, Session } from "../../../../app/session"
 import { authFrame, authWaiting, homeLink, messageText } from "../../../components/AuthFrame"
 import {
+	catchCommonWith,
 	CommonReason,
 	type FailureMessage,
 	reasonOf,
@@ -156,15 +157,7 @@ export class ApproveInstall extends Command.Service<ApproveInstall>()("hazel/bot
 						ActiveOrganizationRequiredError: () => failed("Invalid"),
 					}),
 					// BOUNDARY: the shared reasons (offline, signed out, the server) read as today's copy.
-					Effect.catchCause((cause) =>
-						Option.match(Cause.findErrorOption(cause), {
-							onSome: (error) => failed(reasonOf(error)),
-							onNone: () =>
-								Effect.logError("bot install failed unexpectedly", cause).pipe(
-									Effect.andThen(failed("Unexpected")),
-								),
-						}),
-					),
+					catchCommonWith(failed),
 				)
 		}),
 	)

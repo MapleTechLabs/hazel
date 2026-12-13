@@ -5,12 +5,18 @@
  */
 import { Command, Component, Query, UiSchema, View } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
+import type { CustomersInvalidRequestError, CustomersNotFoundError } from "@hazel/domain/rpc"
 import { ChannelId, OrganizationId } from "@hazel/schema"
 import { Hazel } from "@hazel/ui/vocabulary/index"
-import { Cause, Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { errorToast, successToast } from "../../modals/feedback"
-import { reasonOf, toFailureMessage } from "../../lib/failure-message"
+import {
+	catchCommonWith,
+	type CommonError,
+	type CommonReason,
+	toFailureMessage,
+} from "../../lib/failure-message"
 import { fetchSuggestions, reasonSummary, SuggestionRow } from "../data/suggestions"
 
 export const SuggestionPromptProps = Schema.Struct({
@@ -62,26 +68,31 @@ export class GetChannelSuggestions extends Query.Service<GetChannelSuggestions>(
 					fetchSuggestions(organizationId, { channelId }).pipe(
 						Effect.provideService(HazelRpc, rpc),
 						// BOUNDARY: any failure reads as "nothing to suggest" until the next ask.
-						Effect.catchCause(() => Effect.fail("Failed" as const)),
+						catchCommonWith(() => Effect.fail("Failed" as const)),
 					),
 		),
 	)
 }
 
-const failedWith = (action: SuggestionAction) => (error: unknown) => {
-	const tag = typeof error === "object" && error !== null && "_tag" in error ? error._tag : undefined
-	const reason: SuggestionFailure =
-		tag === "CustomersNotFoundError"
-			? "NotFound"
-			: tag === "CustomersInvalidRequestError"
-				? "Invalid"
-				: "Other"
-	return SuggestionPromptMessage.FailedAction({
-		action,
-		reason,
-		title: toFailureMessage(reasonOf(error), {}).title,
-	})
-}
+/** A refused accept or dismiss: its own reason, and the common reason's title for the toast. */
+const failedWith = (action: SuggestionAction, reason: SuggestionFailure, common: CommonReason) =>
+	Effect.succeed(
+		SuggestionPromptMessage.FailedAction({ action, reason, title: toFailureMessage(common).title }),
+	)
+
+/** Every failure of an accept or dismiss, as its message. */
+const settleFailure =
+	(action: SuggestionAction) =>
+	<A, R>(
+		effect: Effect.Effect<A, CommonError | CustomersNotFoundError | CustomersInvalidRequestError, R>,
+	) =>
+		effect.pipe(
+			Effect.catchTags({
+				CustomersNotFoundError: () => failedWith(action, "NotFound", "Unexpected"),
+				CustomersInvalidRequestError: () => failedWith(action, "Invalid", "Unexpected"),
+			}),
+			catchCommonWith((reason) => failedWith(action, "Other", reason)),
+		)
 
 /** Links the suggested channel; the link then shows through the org source. */
 export class AcceptSuggestion extends Command.Service<AcceptSuggestion>()(
@@ -103,11 +114,7 @@ export class AcceptSuggestion extends Command.Service<AcceptSuggestion>()(
 						Effect.as(
 							SuggestionPromptMessage.SucceededAccept({ accountName: suggestion.accountName }),
 						),
-						Effect.catchCause((cause) =>
-							Effect.succeed(
-								failedWith("accept")(Option.getOrUndefined(Cause.findErrorOption(cause))),
-							),
-						),
+						settleFailure("accept"),
 					),
 		),
 	)
@@ -134,11 +141,7 @@ export class DismissSuggestion extends Command.Service<DismissSuggestion>()(
 						Effect.catchTag("CustomersNotFoundError", () =>
 							Effect.succeed(SuggestionPromptMessage.SucceededDismiss()),
 						),
-						Effect.catchCause((cause) =>
-							Effect.succeed(
-								failedWith("dismiss")(Option.getOrUndefined(Cause.findErrorOption(cause))),
-							),
-						),
+						settleFailure("dismiss"),
 					),
 		),
 	)

@@ -62,6 +62,7 @@ import {
 	textQueryOf,
 	toSearchRequest,
 } from "./search"
+import { catchCommonWith } from "../lib/failure-message"
 
 // STORAGE
 
@@ -139,7 +140,7 @@ export class SearchMessages extends Query.Service<SearchMessages>()("hazel/palet
 							Effect.map((response) => response.results.map((hit) => resultOfHit(hit, lookup))),
 							// BOUNDARY: offline, signed out or the server: the page says the search failed.
 							Effect.tapCause((cause) => Effect.logWarning("palette search failed", cause)),
-							Effect.catchCause(() => Effect.fail("Failed" as const)),
+							catchCommonWith(() => Effect.fail("Failed" as const)),
 							Effect.withSpan("CommandPalette.serverSearch"),
 						)
 			}
@@ -172,7 +173,7 @@ export class SearchCustomerUsers extends Query.Service<SearchCustomerUsers>()(
 						})),
 					),
 					// BOUNDARY: the users group is a convenience; a failure only leaves it out.
-					Effect.catchCause(() => Effect.fail("Failed" as const)),
+					catchCommonWith(() => Effect.fail("Failed" as const)),
 					Effect.withSpan("CommandPalette.customerUserSearch"),
 				)
 		}),
@@ -214,7 +215,10 @@ export class CreatePaletteChannel extends Command.Service<CreatePaletteChannel>(
 						),
 						// BOUNDARY: every failure reads the same toast here.
 						Effect.tapCause((cause) => Effect.logWarning("palette create channel failed", cause)),
-						Effect.catchCause(() => Effect.succeed(PaletteMessage.FailedCreateChannel())),
+						Effect.catchTag("InvalidChannelRequestError", () =>
+							Effect.succeed(PaletteMessage.FailedCreateChannel()),
+						),
+						catchCommonWith(() => Effect.succeed(PaletteMessage.FailedCreateChannel())),
 						Effect.provideService(HazelRpc, rpc),
 					)
 		}),
@@ -238,7 +242,7 @@ export class JoinPaletteChannel extends Command.Service<JoinPaletteChannel>()(
 					}),
 					// BOUNDARY: every other failure reads the same toast here.
 					Effect.tapCause((cause) => Effect.logWarning("palette join channel failed", cause)),
-					Effect.catchCause(() =>
+					catchCommonWith(() =>
 						Effect.succeed(PaletteMessage.FailedJoinChannel({ reason: "Other" })),
 					),
 					Effect.provideService(HazelRpc, rpc),
@@ -257,8 +261,9 @@ export class SetPresenceStatus extends Command.Service<SetPresenceStatus>()(
 			const rpc = yield* HazelRpc
 			return ({ status }) =>
 				rpc("userPresenceStatus.update", { status, customMessage: null }).pipe(
+					Effect.tapCause((cause) => Effect.logWarning("palette set status failed", cause)),
 					// BOUNDARY: today ignores the result too; the status shows from presence.
-					Effect.catchCause((cause) => Effect.logWarning("palette set status failed", cause)),
+					catchCommonWith(() => Effect.void),
 					Effect.as(Component.noop),
 				)
 		}),

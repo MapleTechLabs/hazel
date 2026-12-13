@@ -18,6 +18,7 @@ import { currentServer } from "~/config/server"
 import { ClientDataConfigWeb, SessionWeb } from "~/db/platform"
 import { isAcceptedFile } from "../editor/file-types"
 import { HazelApiClient, HazelApiClientLive, HazelRpc } from "../rpc"
+import { catchCommonWith } from "@hazel/shared-screens/lib/failure-message"
 
 // ---------------------------------------------------------------------------
 // the files the composer holds
@@ -97,6 +98,8 @@ const uploadOne = (
 		_tag: "Failed",
 		reason,
 	})
+	const finalizeFailed = (id: AttachmentId, channelId: ChannelId) =>
+		markFailed(id, channelId, "Failed to finalize upload").pipe(Effect.as(failed("Failed")))
 	if (!isAcceptedFile(file)) return Effect.succeed(failed("Unsupported"))
 	if (file.size > MAX_ATTACHMENT_SIZE) return Effect.succeed(failed("TooLarge"))
 	return HazelApiClient.use((client) =>
@@ -122,11 +125,11 @@ const uploadOne = (
 								rpc("attachment.complete", { id, channelId: args.channelId }),
 							).pipe(
 								Effect.as<UploadEvent>({ _tag: "Uploaded", attachmentId: id }),
-								Effect.catchCause(() =>
-									markFailed(id, args.channelId, "Failed to finalize upload").pipe(
-										Effect.as(failed("Failed")),
-									),
-								),
+								Effect.catchTags({
+									AttachmentInvalidStateError: () => finalizeFailed(id, args.channelId),
+									AttachmentNotFoundError: () => finalizeFailed(id, args.channelId),
+								}),
+								catchCommonWith(() => finalizeFailed(id, args.channelId)),
 							)
 						: markFailed(id, args.channelId, "Storage upload failed").pipe(
 								Effect.as(failed("Network")),
@@ -141,7 +144,7 @@ const uploadOne = (
 			OrganizationNotFoundForUploadError: () => Effect.succeed(failed("Rejected")),
 		}),
 		// BOUNDARY: a transport or decode failure of the presign: the tile offers a retry.
-		Effect.catchCause(() => Effect.succeed(failed("Network"))),
+		catchCommonWith(() => Effect.succeed(failed("Network"))),
 	)
 }
 

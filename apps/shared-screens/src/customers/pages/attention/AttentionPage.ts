@@ -19,7 +19,13 @@ import { makeCustomerActions } from "../../data/actions"
 import { formatMoney, formatRelative, formatWeekdayTime } from "../../data/format"
 import { customerAccountOf, environmentCounts, queueNameOf } from "../../data/groups"
 import { AccountRow, makeCustomerQueries, MemberRow, SignalRow } from "../../data/queries"
-import { failureCopy, failureOf, SignalAction, SignalActionFailure } from "../../queue/actions"
+import {
+	catchSignalFailure,
+	failureCopy,
+	SignalAction,
+	SignalActionFailure,
+	type SignalWriteError,
+} from "../../queue/actions"
 import { type KeyTable, queueKeys } from "../../queue/keys"
 import {
 	ASSIGN_ME,
@@ -199,11 +205,13 @@ const M = AttentionMessage
 
 // COMMANDS
 
-const settled = (action: SignalAction) =>
-	Effect.match({
-		onSuccess: () => M.SucceededSignalAction(),
-		onFailure: (error: unknown) => M.FailedSignalAction({ action, reason: failureOf(error) }),
-	})
+const settled =
+	(action: SignalAction) =>
+	<A, R>(effect: Effect.Effect<A, SignalWriteError, R>) =>
+		effect.pipe(
+			Effect.as(M.SucceededSignalAction()),
+			catchSignalFailure((reason) => Effect.succeed(M.FailedSignalAction({ action, reason }))),
+		)
 
 /** Assigns the signal (null: unassign); optimistic, so the row changes at once. */
 export class AssignSignal extends Command.Service<AssignSignal>()("hazel/attention/AssignSignal", {

@@ -23,6 +23,7 @@ import {
 	previewOf,
 	type Tab,
 } from "./format"
+import { catchCommonWith } from "../lib/failure-message"
 
 export const ActivityTab = Schema.Literals(["mentions", "all"])
 
@@ -129,7 +130,7 @@ export class MarkNotificationRead extends Command.Service<MarkNotificationRead>(
 					),
 					// BOUNDARY: every other failure (offline, unauthorized, sync timeout) reads the same here.
 					Effect.tapCause((cause) => Effect.logWarning("mark read failed", cause)),
-					Effect.catchCause(() =>
+					catchCommonWith((reason) =>
 						Effect.succeed(ActivityMessage.FailedMarkRead({ id, reason: "Other" })),
 					),
 				)

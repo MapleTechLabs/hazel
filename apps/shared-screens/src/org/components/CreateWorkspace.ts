@@ -15,6 +15,7 @@ import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Match, Schema, Stream } from "effect"
 import { initialsOf } from "../../activity/format"
 import { StepFrame } from "../../onboarding/components/StepLayout"
+import { catchCommonWith } from "../../lib/failure-message"
 
 /** Why `organization.create` failed: the URL is taken, or anything else. */
 export const CreateWorkspaceFailure = Schema.Literals(["SlugTaken", "Other"])
@@ -118,7 +119,7 @@ export class CreateOrganization extends Command.Service<CreateOrganization>()(
 					}),
 					// BOUNDARY: every other failure (offline, signed out, the server) reads the same here.
 					Effect.tapCause((cause) => Effect.logWarning("create workspace failed", cause)),
-					Effect.catchCause(() =>
+					catchCommonWith((reason) =>
 						Effect.succeed(CreateWorkspaceMessage.FailedCreate({ reason: "Other" })),
 					),
 				)
