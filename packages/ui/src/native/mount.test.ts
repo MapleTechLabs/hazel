@@ -42,8 +42,7 @@ const ops = (batches: ReadonlyArray<Batch>): ReadonlyArray<Op> => batches.flatMa
 const find = (native: NativeHost, tag: string, title?: string): NativeNode =>
 	[...native.nodes.values()].find(
 		(node) =>
-			node.tag === tag &&
-			(title === undefined || node.sent.get("title")?.json === JSON.stringify(title)),
+			node.tag === tag && (title === undefined || node.sent.get("title") === JSON.stringify(title)),
 	)!
 
 const Panel = Tessera.component({
