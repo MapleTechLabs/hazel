@@ -6,7 +6,7 @@ import SwiftUI
 extension EnvironmentValues {
     /// True inside a horizontal stack or scroll: blocks there size to their content, as flex items do.
     @Entry var hzInRow = false
-    /// The size an `hz:icon` draws at when its container sets one (a part's recipe `size`).
+    /// The size an `ts:icon` draws at when its container sets one (a part's recipe `size`).
     @Entry var hzIconSize: CGFloat? = nil
 }
 
@@ -21,7 +21,7 @@ extension Node {
     /// `p5-adaptive`: a `regularOnly` node is not drawn at the compact size class, a `compactOnly` one
     /// not at the regular. Decided here rather than by the recipe's `hidden` layer, which a later layer
     /// (the regular size class's own) cannot set back to shown.
-    func adaptiveHidden(_ sizeClass: HazelTheme.SizeClass) -> Bool {
+    func adaptiveHidden(_ sizeClass: TesseraTheme.SizeClass) -> Bool {
         switch sizeClass {
         case .compact: self[prop: "regularOnly"]?.bool == true
         case .regular: self[prop: "compactOnly"]?.bool == true
@@ -32,7 +32,7 @@ extension Node {
 extension View {
     /// A style's border (`borderColor`, `borderWidth`, dashed for `borderStyle`) inside its corner
     /// radius (`radiusTop` on the top two), as CSS draws it.
-    @ViewBuilder func hzBorder(_ style: HazelTheme.Style) -> some View {
+    @ViewBuilder func hzBorder(_ style: TesseraTheme.Style) -> some View {
         if let color = style.borderColor, let width = style.borderWidth, width > 0 {
             overlay {
                 let even = RoundedRectangle(cornerRadius: min(style.radius ?? 0, 1000), style: .continuous)
@@ -49,8 +49,8 @@ extension View {
         }
     }
 
-    /// A style's named shadow (`HazelTheme.shadows`), cast by its background shape; inset layers are skipped.
-    func hzShadow(_ style: HazelTheme.Style) -> some View {
+    /// A style's named shadow (`TesseraTheme.shadows`), cast by its background shape; inset layers are skipped.
+    func hzShadow(_ style: TesseraTheme.Style) -> some View {
         modifier(ShadowModifier(name: style.shadow, radius: style.radius ?? 0, background: style.background))
     }
 
@@ -65,7 +65,7 @@ extension View {
 
 /// Rows that wrap (CSS `flex-wrap`): each child at its own size, left to right, onto a new line when
 /// the next would overflow; `centered` centres each line (a chart legend's `justify-center`). The
-/// one flow every renderer uses (a wrapping `hz:stack`, choice chips, a legend, an action bar).
+/// one flow every renderer uses (a wrapping `ts:stack`, choice chips, a legend, an action bar).
 /// A child wider than the line is offered the line's width (as a CSS flex item shrinks to its
 /// container): a nested wrapping stack then wraps too and a long label wraps. A child that cannot
 /// shrink that far (its widest word) keeps its width, so the flow reports it, as CSS's min-content.
@@ -124,11 +124,11 @@ struct HzFlow: Layout {
 private struct ShadowModifier: ViewModifier {
     let name: String?
     let radius: CGFloat
-    let background: HazelTheme.ThemedColor?
+    let background: TesseraTheme.ThemedColor?
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let layers = name.flatMap { HazelTheme.shadows[$0] }.map { scheme == .dark ? $0.dark : $0.light } ?? []
+        let layers = name.flatMap { TesseraTheme.shadows[$0] }.map { scheme == .dark ? $0.dark : $0.light } ?? []
         let outer = layers.filter { !$0.inset }
         content.background {
             ZStack {

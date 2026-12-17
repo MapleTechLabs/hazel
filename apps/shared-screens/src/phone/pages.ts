@@ -5,7 +5,7 @@
  * never draws (the keyboard shortcuts, the split layout's) draw "not on iPhone", which no route
  * reaches.
  */
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { NotFoundPage } from "../app/NotFoundPage"
 import { drawPage, type PageCall, type PageTable } from "../app/pages"
 import { RedirectPage } from "../app/RedirectPage"
@@ -74,7 +74,7 @@ import { TeamPage } from "../settings/pages/team/TeamPage"
  * The phone's page for `call`, keyed by `href`: the phone keeps each screen alive by its href
  * (`PhoneShell`'s `keepAlive`), so one href is one instance.
  */
-export const phonePage = <Msg>(h: Hazel.H<Msg>, href: string, call: PageCall) => {
+export const phonePage = <Msg>(h: Tessera.H<Msg>, href: string, call: PageCall) => {
 	/** A page only the browser draws; the registry never gives it to the phone. */
 	const browserOnly = () =>
 		UnavailablePage(h, {

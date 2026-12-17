@@ -2,7 +2,7 @@
  * The queue's rows per tab on `tableRow`: open signals (`queueRow`), account groups, the compact rows
  * beside the preview, snoozed and done. Each cell's key names its column in the tab's `columns`.
  */
-import type { Content, Hazel } from "@hazel/ui/vocabulary/index"
+import type { Content, Tessera } from "@hazel/ui/vocabulary/index"
 import { formatDate, formatMoney, formatWeekdayTime } from "../data/format"
 import { queueNameOf } from "../data/groups"
 import { type AccountRow, type MemberRow, resolvedAtMsOf, type SignalRow } from "../data/queries"
@@ -20,7 +20,7 @@ export interface RowContext<Msg> {
 	readonly membersById: ReadonlyMap<string, MemberRow>
 	readonly selectedId: string | null
 	/** The selected row's inline actions (only it carries the menus' triggers). */
-	readonly actions: ReadonlyArray<Hazel.NoTextInput<Msg>>
+	readonly actions: ReadonlyArray<Tessera.NoTextInput<Msg>>
 	readonly onPress: (signalId: SignalRow["id"]) => Msg
 }
 
@@ -32,11 +32,11 @@ const rowAccount = <Msg>(context: RowContext<Msg>, accountId: string): AccountRo
 
 /** A selectable row with the keyboard cursor; the selected one carries the actions. */
 const rowShell = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	signal: SignalRow,
 	account: AccountRow,
 	context: RowContext<Msg>,
-	cells: ReadonlyArray<Hazel.NoTextInput<Msg>>,
+	cells: ReadonlyArray<Tessera.NoTextInput<Msg>>,
 ) => {
 	const isSelected = signal.id === context.selectedId
 	const row = h.tableRow
@@ -51,13 +51,18 @@ const rowShell = <Msg>(
 }
 
 const cell = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	column: string,
-	...content: ReadonlyArray<Hazel.NoTextInput<Msg> | null>
+	...content: ReadonlyArray<Tessera.NoTextInput<Msg> | null>
 ) => h.tableCell.column(column).children(...content)
 
 /** The account: logo, name and plan line; a continuing row of the same account leaves it blank. */
-const accountCell = <Msg>(h: Hazel.H<Msg>, account: AccountRow, run: AccountRun, context: RowContext<Msg>) =>
+const accountCell = <Msg>(
+	h: Tessera.H<Msg>,
+	account: AccountRow,
+	run: AccountRun,
+	context: RowContext<Msg>,
+) =>
 	// HAZEL-GAP(pk0-account-run): today a run of one account's rows joins their logos with a line.
 	cell(
 		h,
@@ -96,7 +101,7 @@ export const SIGNAL_COLUMNS: ReadonlyArray<Content.TableColumn> = [
 
 /** Open tab, one row per signal (`queueRow`). */
 export const signalRow = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	signal: SignalRow,
 	rank: number,
 	context: RowContext<Msg>,
@@ -131,7 +136,7 @@ export const GROUP_COLUMNS: ReadonlyArray<Content.TableColumn> = [
 ]
 
 /** One signal line inside an account group: severity, kind, title and reason, evidence. */
-const groupLine = <Msg>(h: Hazel.H<Msg>, signal: SignalRow) =>
+const groupLine = <Msg>(h: Tessera.H<Msg>, signal: SignalRow) =>
 	h.stack
 		.axis("horizontal")
 		.density("compact")
@@ -147,7 +152,7 @@ const groupLine = <Msg>(h: Hazel.H<Msg>, signal: SignalRow) =>
 
 /** Open tab grouped by account: the account once, its signals stacked. */
 export const accountGroupRow = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	group: AccountGroup,
 	rank: number,
 	context: RowContext<Msg>,
@@ -214,7 +219,7 @@ export const COMPACT_COLUMNS: ReadonlyArray<Content.TableColumn> = [
 
 /** Open tab beside the preview: rank, the account's line over the signal's, age. */
 export const compactRow = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	signal: SignalRow,
 	rank: number,
 	context: RowContext<Msg>,
@@ -280,7 +285,7 @@ export const SNOOZED_COLUMNS: ReadonlyArray<Content.TableColumn> = [
 
 /** Snoozed tab: signal and snooze note, wake time ("Returning now" once due), who snoozed it. */
 export const snoozedRow = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	signal: SignalRow,
 	context: RowContext<Msg>,
 	run: AccountRun,
@@ -374,7 +379,7 @@ const OUTCOME_LABEL = {
 	other: "Other",
 } as const
 
-const outcomeBadge = <Msg>(h: Hazel.H<Msg>, signal: SignalRow) =>
+const outcomeBadge = <Msg>(h: Tessera.H<Msg>, signal: SignalRow) =>
 	signal.status === "auto_resolved"
 		? h.badge.tone("info").label("Auto-resolved")
 		: signal.status === "dismissed"
@@ -395,7 +400,7 @@ const dismissNoteOf = (reason: string | null): string =>
 
 /** Done tab: resolution, outcome, who resolved it (Hazel when it cleared on its own), how long it was open. */
 export const doneRow = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	signal: SignalRow,
 	context: RowContext<Msg>,
 	run: AccountRun,

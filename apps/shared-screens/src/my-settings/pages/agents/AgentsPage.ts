@@ -8,7 +8,7 @@ import { HazelApiClient } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
 import { type AgentGrantInfo, AgentScope, CreateAgentTokenRequest } from "@hazel/domain/http"
 import { AgentGrantId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { DateTime, Effect, Layer, Match, Schema } from "effect"
 import { ShowToast } from "../../../app/requests"
 import { formatDistanceStrict } from "../../../lib/format-distance"
@@ -225,7 +225,7 @@ export const restoreAgents = (model: AgentsModel): AgentsModel => ({
 export const AgentsProps = Schema.Struct({ nowMs: Schema.Finite })
 export type AgentsProps = typeof AgentsProps.Type
 
-const AgentsDef = Hazel.component({
+const AgentsDef = Tessera.component({
 	name: "AgentsPage",
 	props: AgentsProps,
 	model: AgentsModel,

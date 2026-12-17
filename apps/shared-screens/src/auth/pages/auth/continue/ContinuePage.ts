@@ -4,7 +4,7 @@
  * opens.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { authFrame, messageText, textLink } from "../../../components/AuthFrame"
 import { AuthFailure, authFailureMessage } from "../../../domain/AuthFailure"
@@ -53,7 +53,7 @@ export class ContinueSignIn extends Command.Service<ContinueSignIn>()("hazel/aut
 
 const isProvider = Schema.is(Provider)
 
-const ContinueDef = Hazel.component({
+const ContinueDef = Tessera.component({
 	name: "ContinuePage",
 	props: ContinueProps,
 	model: ContinueModel,

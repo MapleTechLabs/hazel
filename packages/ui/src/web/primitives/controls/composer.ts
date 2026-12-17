@@ -1,5 +1,5 @@
 /**
- * `hz:composer`: a ProseMirror editor over markdown text (`composer/editor.ts`) with the revision pair,
+ * `ts:composer`: a ProseMirror editor over markdown text (`composer/editor.ts`) with the revision pair,
  * a send button, and the `above` and `actions` slots placed by grid (`styles.ts`). Enter sends,
  * Shift+Enter is a new line; markdown stays in the text, highlighted, and `@[userId:...]` and
  * `![custom-emoji:...](...)` draw as atoms. `@ # / :` typed at a word start opens a trigger (`trigger
@@ -131,20 +131,20 @@ export const primitive = definePrimitive("composer", ({ document, tag, outer }) 
 	send.setAttribute("aria-label", "Send")
 	send.innerHTML = svg("arrow-up")
 	send.firstElementChild?.setAttribute("aria-hidden", "true")
-	send.firstElementChild?.setAttribute("data-hz-part", "sendIcon")
+	send.firstElementChild?.setAttribute("data-ts-part", "sendIcon")
 	// The reply or edit bar over the field, and the open trigger's suggestions anchored above it.
 	const bar = part(document, "div", "context")
 	bar.hidden = true
 	const barLabel = part(document, "div", "contextLabel")
 	const close = buttonRenderer.create({
 		document,
-		tag: "hz:button",
+		tag: "ts:button",
 		outer: (tagName) => {
 			const button = document.createElement(tagName)
-			button.dataset.hz = "button"
+			button.dataset.ts = "button"
 			return button
 		},
-		self: (button, set) => ({ tag: "hz:button", outer: button, content: button, set, events: undefined }),
+		self: (button, set) => ({ tag: "ts:button", outer: button, content: button, set, events: undefined }),
 	})
 	for (const [name, value] of [
 		["label", "Cancel reply"],
@@ -164,7 +164,7 @@ export const primitive = definePrimitive("composer", ({ document, tag, outer }) 
 	// Pressing in the list keeps the focus and the caret in the field.
 	panel.addEventListener("mousedown", (event) => event.preventDefault())
 	const rowOf = (target: EventTarget | null) => {
-		const row = target instanceof Element ? target.closest("[data-hz-part=suggestion]") : null
+		const row = target instanceof Element ? target.closest("[data-ts-part=suggestion]") : null
 		return row instanceof HTMLElement && row.dataset.id !== undefined ? row.dataset.id : undefined
 	}
 	panel.addEventListener("click", (event) => {
@@ -230,7 +230,7 @@ export const primitive = definePrimitive("composer", ({ document, tag, outer }) 
 		},
 		files: (files) => takeFiles(files),
 	})
-	input.dataset.hzFocus = ""
+	input.dataset.tsFocus = ""
 	input.setAttribute("role", "textbox")
 	input.setAttribute("aria-multiline", "true")
 	input.setAttribute("aria-label", "Message")

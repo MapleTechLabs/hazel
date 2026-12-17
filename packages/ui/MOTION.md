@@ -4,7 +4,7 @@ The motion layer of the contract: what moves in today's app (the source of truth
 the style layer keeps for it (`src/style/tokens.ts` `keyframes` and `motion`), which primitive plays
 which (`motion` in `src/style/recipes/<tag>.ts`), and how Reduce Motion behaves. Codegen writes the web
 CSS (`tokens.css`: `@keyframes`, the `[data-motion]` rules, the reduced-motion rule) and the Swift
-theme (`HazelTheme.Motion`: keyframes, durations, curves, per-primitive uses).
+theme (`TesseraTheme.Motion`: keyframes, durations, curves, per-primitive uses).
 
 ## Today's motion (audit, 2026-11-26)
 
@@ -77,7 +77,7 @@ web moves where today does not, and it is one recipe line to drop if the user pr
 `styles.css` collapses everything: under `prefers-reduced-motion: reduce` every animation and
 transition takes 0.01ms and plays once (`animation-iteration-count: 1`), delays stay (a skeleton still
 waits 300ms), and `blur-in-stagger` drops its delays. The contract keeps that rule:
-`reducedMotion: "instant"`. On the web codegen writes it for `[data-hz]` subtrees and their top-layer
+`reducedMotion: "instant"`. On the web codegen writes it for `[data-ts]` subtrees and their top-layer
 panels. A one-shot motion fills both ways (`both`), so it lands on its end pose. A looping motion has
 no fill mode (`none`): after its one instant pass it rests at the element's own pose, not on its last
 keyframe (the progress segment at the track's start, a typing dot on its line, a skeleton at full
@@ -112,7 +112,7 @@ no animation and a loop does not run.
   drop from the top, the drop under a trigger) move `translate` for the same reason.
 - **Tooltip**: the first waits 600ms; for 300ms after one hides the document is warm, and the next
   shows at once with no entrance.
-- **iOS**: `HazelTheme.Motion` carries the same keyframes, durations, curves and uses;
+- **iOS**: `TesseraTheme.Motion` carries the same keyframes, durations, curves and uses;
   `HazelUI/Sources/HazelUI/Motion/` plays them (SwiftUI views on a paused-at-rest `TimelineView`, the
   message list and typing dots on Core Animation). System presentations (menus, context menus,
   presented popovers, sheets, dialogs and the emoji picker sheet) keep the system's own transitions;

@@ -2,9 +2,9 @@
  * What the Groups, Custom emojis and Connect invites pages share: today's settings card
  * (`ui/card.ts` with `cardHeader` and `pageHeader` `size: "title"`) over an edge-to-edge body.
  */
-import type { Hazel, IconName } from "@hazel/ui/vocabulary/index"
+import type { Tessera, IconName } from "@hazel/ui/vocabulary/index"
 
-type Child<Msg> = Hazel.NoTextInput<Msg>
+type Child<Msg> = Tessera.NoTextInput<Msg>
 
 export interface CardHeader<Msg> {
 	readonly icon?: IconName
@@ -16,7 +16,7 @@ export interface CardHeader<Msg> {
 
 /** The page's column: its cards 24px apart, under the section layout's scroll column. */
 // HAZEL-GAP(p4-settings-page-column): today's column is `gap-6 px-4 lg:px-8` with no vertical inset; `inset` `page` pads every side by 16px.
-export const settingsColumn = <Msg>(h: Hazel.H<Msg>, key: string, ...children: ReadonlyArray<Child<Msg>>) =>
+export const settingsColumn = <Msg>(h: Tessera.H<Msg>, key: string, ...children: ReadonlyArray<Child<Msg>>) =>
 	h.stack
 		.key(key)
 		.density("relaxed")
@@ -25,7 +25,7 @@ export const settingsColumn = <Msg>(h: Hazel.H<Msg>, key: string, ...children: R
 
 /** The card's header: icon, title with a count badge, subtitle, and the actions at the end. */
 // HAZEL-GAP(p4-settings-card-header): today's header is a `px-4 py-4 md:px-6` bar; `inset` `page` is 16px on every width.
-export const cardHeader = <Msg>(h: Hazel.H<Msg>, header: CardHeader<Msg>) =>
+export const cardHeader = <Msg>(h: Tessera.H<Msg>, header: CardHeader<Msg>) =>
 	h.stack
 		.key("header")
 		.inset("page")
@@ -70,14 +70,14 @@ export const cardHeader = <Msg>(h: Hazel.H<Msg>, header: CardHeader<Msg>) =>
 		)
 
 /** The settings card with no padding, so its hairlines and table run edge to edge. */
-export const settingsCard = <Msg>(h: Hazel.H<Msg>, key: string, ...children: ReadonlyArray<Child<Msg>>) =>
+export const settingsCard = <Msg>(h: Tessera.H<Msg>, key: string, ...children: ReadonlyArray<Child<Msg>>) =>
 	h.frame
 		.key(key)
 		.surface("flush")
 		.children(...children)
 
 /** A padded band inside the card (the create form, the upload zone). */
-export const cardBand = <Msg>(h: Hazel.H<Msg>, key: string, ...children: ReadonlyArray<Child<Msg>>) =>
+export const cardBand = <Msg>(h: Tessera.H<Msg>, key: string, ...children: ReadonlyArray<Child<Msg>>) =>
 	h.stack
 		.key(key)
 		.inset("page")

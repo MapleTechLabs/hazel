@@ -2,50 +2,50 @@ import CoreText
 import SwiftUI
 import UIKit
 
-// A recipe's resolved `HazelTheme.Style` as SwiftUI, shared by every primitive (moved from the spike's
+// A recipe's resolved `TesseraTheme.Style` as SwiftUI, shared by every primitive (moved from the spike's
 // `Theme.swift`). Values come only from the generated theme; this file adds none.
 
-extension HazelTheme.SizeClass {
+extension TesseraTheme.SizeClass {
     public init(_ sizeClass: UserInterfaceSizeClass?) {
         self = sizeClass == .regular ? .regular : .compact
     }
 }
 
-extension HazelTheme.Style {
+extension TesseraTheme.Style {
     /// The weight drawn: `weight` (semibold, bold) over `strong` (medium) over regular.
     public var fontWeight: Int {
-        weight ?? (strong == true ? HazelTheme.Font.weightStrong : HazelTheme.Font.weightRegular)
+        weight ?? (strong == true ? TesseraTheme.Font.weightStrong : TesseraTheme.Font.weightRegular)
     }
 
     /// The code step (`Font.monoStep`) or a recipe's `mono`: either draws in the system monospace, as
     /// the web's `font.mono` does.
-    public var isMono: Bool { mono == true || (text ?? .body) == HazelTheme.Font.monoStep }
+    public var isMono: Bool { mono == true || (text ?? .body) == TesseraTheme.Font.monoStep }
 
     /// Inter (or the system monospace for the code step) at the style's type step and weight.
-    public func font(_ sizeClass: HazelTheme.SizeClass) -> SwiftUI.Font {
-        let size = HazelTheme.text(text ?? .body, sizeClass).size
+    public func font(_ sizeClass: TesseraTheme.SizeClass) -> SwiftUI.Font {
+        let size = TesseraTheme.text(text ?? .body, sizeClass).size
         if isMono { return .system(size: size, weight: Inter.systemWeight(fontWeight), design: .monospaced) }
         return Inter.font(size: size, weight: fontWeight)
     }
 
     /// The face `font(_:)` draws, for line metrics and bitmap text (system when Inter is not registered).
-    public func uiFont(_ sizeClass: HazelTheme.SizeClass) -> UIFont {
-        let size = HazelTheme.text(text ?? .body, sizeClass).size
+    public func uiFont(_ sizeClass: TesseraTheme.SizeClass) -> UIFont {
+        let size = TesseraTheme.text(text ?? .body, sizeClass).size
         let weight = Inter.uiWeight(fontWeight)
         if isMono { return .monospacedSystemFont(ofSize: size, weight: weight) }
         return UIFont(name: Inter.faceName(fontWeight), size: size) ?? .systemFont(ofSize: size, weight: weight)
     }
 
     /// The kern between glyphs: the type step's, plus 0.05em when the recipe asks for `wider`.
-    public func tracking(_ sizeClass: HazelTheme.SizeClass) -> CGFloat {
-        let metrics = HazelTheme.text(text ?? .body, sizeClass)
-        let wider: HazelTheme.Tracking? = tracking
+    public func tracking(_ sizeClass: TesseraTheme.SizeClass) -> CGFloat {
+        let metrics = TesseraTheme.text(text ?? .body, sizeClass)
+        let wider: TesseraTheme.Tracking? = tracking
         return metrics.tracking + (wider == .wider ? 0.05 * metrics.size : 0)
     }
 
     /// The line box: `leading` when the recipe sets one, else the type step's line height.
-    public func lineHeight(_ sizeClass: HazelTheme.SizeClass) -> CGFloat {
-        leading ?? HazelTheme.text(text ?? .body, sizeClass).lineHeight
+    public func lineHeight(_ sizeClass: TesseraTheme.SizeClass) -> CGFloat {
+        leading ?? TesseraTheme.text(text ?? .body, sizeClass).lineHeight
     }
 
     /// The lines a text may take: one when it truncates or never wraps, else `lineClamp` (nil: any).
@@ -102,7 +102,7 @@ extension HazelTheme.Style {
 
 extension View {
     /// A style's text: font, tracking, ink and a line box of the web's height (single-line labels).
-    public func hzText(_ style: HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass) -> some View {
+    public func hzText(_ style: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         font(style.font(sizeClass))
             .tracking(style.tracking(sizeClass))
             .hzMonospacedDigit(style.numeric == true)
@@ -114,12 +114,12 @@ extension View {
     }
 
     /// A layout's gutter (`inset`): the style's padding alone, no box.
-    public func hzInset(_ style: HazelTheme.Style) -> some View {
+    public func hzInset(_ style: TesseraTheme.Style) -> some View {
         padding(.horizontal, style.paddingX ?? 0).padding(.vertical, style.paddingY ?? 0)
     }
 
     /// A style's box: padding, minimum size, fill, ring, corner radius, bottom divider, opacity.
-    @ViewBuilder public func hzBox(_ style: HazelTheme.Style) -> some View {
+    @ViewBuilder public func hzBox(_ style: TesseraTheme.Style) -> some View {
         if let uneven = style.unevenShape {
             hzBox(style, uneven)
         } else {
@@ -127,7 +127,7 @@ extension View {
         }
     }
 
-    private func hzBox<Outline: InsettableShape>(_ style: HazelTheme.Style, _ shape: Outline) -> some View {
+    private func hzBox<Outline: InsettableShape>(_ style: TesseraTheme.Style, _ shape: Outline) -> some View {
         // `paddingStart` overrides the leading half of `paddingX`, as CSS's `pl-*` after `px-*`.
         padding(.leading, style.paddingStart ?? style.paddingX ?? 0)
             .padding(.trailing, style.paddingX ?? 0)
@@ -151,7 +151,7 @@ extension View {
     }
 
     /// A square of the style's `size` (an icon, an avatar, an icon-only control).
-    @ViewBuilder public func hzSize(_ style: HazelTheme.Style) -> some View {
+    @ViewBuilder public func hzSize(_ style: TesseraTheme.Style) -> some View {
         if let size = style.size { frame(width: size, height: size) } else { self }
     }
 
@@ -169,7 +169,7 @@ extension View {
 private struct HitTarget: Shape {
     let edges: Edge.Set
 
-    private static let side = HazelTheme.space["11"] ?? 0
+    private static let side = TesseraTheme.space["11"] ?? 0
 
     func path(in rect: CGRect) -> Path {
         let (leading, trailing) = Self.split(Self.side - rect.width, edges.contains(.leading), edges.contains(.trailing))

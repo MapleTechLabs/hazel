@@ -5,7 +5,7 @@
 import { UiSchema } from "@effect/ui"
 import * as View from "@effect/ui/View"
 import { Schema } from "effect"
-import { component, HzBuilder, textParents } from "../vocabulary/Hazel.ts"
+import { component, HzBuilder, textParents } from "../vocabulary/Tessera.ts"
 import { isTagKey, type TagKey, tagName, tags } from "../vocabulary/spec.ts"
 import { FixtureNode, type FixtureChild } from "./schema.ts"
 

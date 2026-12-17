@@ -34,15 +34,15 @@ const row = (n: number, name: string, overrides: Partial<AccountRow> = {}) =>
 	}) as AccountRow
 
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const button = (label: string) => byProp("button", "label", label)
 
 describe("customer dialogs", () => {
 	test("raw data shows the JSON and closes", () => {
 		const s = Scene.start(CustomerRawDataModal, { json: '{"id":"a"}' })
-		expect(s.get(Locator.tag("hz:codeBlock")).props?.["code"]).toBe('{"id":"a"}')
+		expect(s.get(Locator.tag("ts:codeBlock")).props?.["code"]).toBe('{"id":"a"}')
 		s.fire(button("Close"), "press").emitted(ModalEvents.RequestedClose())
 	})
 
@@ -65,7 +65,7 @@ describe("customer dialogs", () => {
 				`accounts:${JSON.stringify(orgId)}`,
 				CustomerLinkMessage.UpdatedAccounts({ accounts }),
 			)
-			.fire(Locator.tag("hz:choiceGroup"), "change", { selected: [id(1)] })
+			.fire(Locator.tag("ts:choiceGroup"), "change", { selected: [id(1)] })
 			.fire(button("Link to Acme"), "press")
 			.expectExact(
 				LinkCustomer.make({

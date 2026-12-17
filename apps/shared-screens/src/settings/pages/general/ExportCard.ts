@@ -2,7 +2,7 @@
 import type { ClientData, SyncedRow } from "@hazel/client-data"
 import type { OrganizationExport } from "@hazel/domain/models"
 import type { OrganizationId } from "@hazel/schema"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import type { BadgeTone } from "@hazel/ui/vocabulary/options"
 import { eq } from "@tanstack/db"
 import { Match, type Stream } from "effect"
@@ -81,7 +81,7 @@ export const exportDetail = (row: ExportRow, now: number): string =>
 		Match.exhaustive,
 	)
 
-type H = Hazel.H<GeneralMessage>
+type H = Tessera.H<GeneralMessage>
 
 const exportRow = (h: H, model: GeneralModel, row: ExportRow, now: number) => {
 	const status = statusOf(row, now)

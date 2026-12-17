@@ -3,7 +3,7 @@
  * name, email or platform), where they are (presence, custom status, local time and how far it is
  * from yours) and what you can do (message, mention, open their profile, copy their email or id).
  */
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { Match, Schema } from "effect"
 import { getEffectivePresenceStatus, type PresenceStatus } from "../../lib/utils/presence"
 import { formatStatusExpiration } from "../../lib/utils/status"
@@ -101,7 +101,7 @@ const moreEntries = (person: ProfilePerson, canMessage: boolean) =>
  * The card's actions. Your own: "Edit profile". A Hazel person or an app: "Message" (their DM).
  * A Slack or Discord person has no Hazel DM, so "Mention" leads. The rest is in the menu.
  */
-const Actions = <M>(h: Hazel.H<M>, { person, onEditProfile, onAction }: ProfileCardInputs<M>) => {
+const Actions = <M>(h: Tessera.H<M>, { person, onEditProfile, onAction }: ProfileCardInputs<M>) => {
 	const canMessage = !person.isOwn && person.provider === undefined
 	const primary = person.isOwn
 		? h.button.key("edit").label("Edit profile").icon("edit").size("small").on("press", onEditProfile)
@@ -129,7 +129,7 @@ const Actions = <M>(h: Hazel.H<M>, { person, onEditProfile, onAction }: ProfileC
 	return [primary, h.spacer, more]
 }
 
-export const ProfileCard = <M>(h: Hazel.H<M>, inputs: ProfileCardInputs<M>) => {
+export const ProfileCard = <M>(h: Tessera.H<M>, inputs: ProfileCardInputs<M>) => {
 	const { person, presence } = inputs
 	// Neither an app nor a Slack or Discord person has Hazel presence, a status or a local time.
 	const isExternal = person.isBot || person.provider !== undefined

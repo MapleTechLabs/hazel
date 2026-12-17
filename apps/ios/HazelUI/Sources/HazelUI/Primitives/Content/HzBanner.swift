@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S1 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:banner`: a notice in its tone's
+// Owned by lane S1 (`docs/hazel-ui.md`, "Phase 2: lanes"). `ts:banner`: a notice in its tone's
 // colours, its icon, title and description, its content, the `actions` slot, and a dismiss button.
 // `callout` is a padded card; `bar` a single row (a channel's join or sync strip).
 struct HzBanner: View {
@@ -9,9 +9,9 @@ struct HzBanner: View {
     @Environment(\.horizontalSizeClass) private var horizontal
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
         let options = node.options(["tone", "style"])
-        let part = { (name: String?) in HazelTheme.Recipes.banner.style(part: name, options: options, sizeClass: sizeClass) }
+        let part = { (name: String?) in TesseraTheme.Recipes.banner.style(part: name, options: options, sizeClass: sizeClass) }
         let root = part(nil), icon = part("icon"), content = part("content"), dismiss = part("dismiss")
         let bar = options["style"] == "bar"
         let title = node[prop: "title"]?.string ?? ""
@@ -56,7 +56,7 @@ struct HzBanner: View {
     }
 
     /// A text part with the root's text role and ink where it sets none (CSS inherits them).
-    static func inherit(_ part: HazelTheme.Style, _ root: HazelTheme.Style) -> HazelTheme.Style {
+    static func inherit(_ part: TesseraTheme.Style, _ root: TesseraTheme.Style) -> TesseraTheme.Style {
         var out = part
         out.text = part.text ?? root.text
         out.color = part.color ?? root.color

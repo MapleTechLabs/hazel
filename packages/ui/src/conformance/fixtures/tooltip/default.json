@@ -1,5 +1,5 @@
 {
-	"about": "hz:tooltip around an icon action: the label describes the trigger; a gallery frame shows it.",
+	"about": "ts:tooltip around an icon action: the label describes the trigger; a gallery frame shows it.",
 	"frame": "inline",
 	"root": {
 		"tag": "tooltip",

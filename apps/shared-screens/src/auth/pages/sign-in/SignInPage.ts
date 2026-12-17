@@ -4,7 +4,7 @@
  * install by its address.
  */
 import { Command, Component, Query, UiSchema } from "@effect/ui"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema } from "effect"
 import { authFrame, messageText } from "../../components/AuthFrame"
 import {
@@ -219,7 +219,7 @@ export class UseDefaultServer extends Command.Service<UseDefaultServer>()("hazel
 	)
 }
 
-const SignInDef = Hazel.component({
+const SignInDef = Tessera.component({
 	name: "SignInPage",
 	props: SignInProps,
 	model: SignInModel,

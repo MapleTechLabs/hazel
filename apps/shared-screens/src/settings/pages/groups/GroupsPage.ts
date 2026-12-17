@@ -12,7 +12,7 @@ import type {
 } from "@hazel/domain/rpc"
 import { canPerform, RPC_SCOPE_MAP } from "@hazel/domain/scopes"
 import { OrganizationId, UserGroupId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
@@ -278,7 +278,7 @@ const membersLabel = (count: number) => `${count} ${count === 1 ? "member" : "me
 
 // VIEW
 
-const GroupsDef = Hazel.component({
+const GroupsDef = Tessera.component({
 	name: "GroupsPage",
 	props: GroupsProps,
 	model: GroupsModel,

@@ -5,7 +5,7 @@ import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { ApiScope } from "@hazel/domain/scopes"
 import { OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { Session } from "../app/session"
 import {
@@ -94,7 +94,7 @@ export class CreateBot extends Command.Service<CreateBot>()("hazel/modals/Create
 	)
 }
 
-const CreateBotDef = Hazel.component({
+const CreateBotDef = Tessera.component({
 	name: "CreateBotModal",
 	props: CreateBotProps,
 	model: CreateBotModel,

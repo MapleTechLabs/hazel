@@ -80,8 +80,8 @@ const CHANNELS = `channels:"00000002-0000-4000-8000-000000000001","${ada}"`
 const PRESENCE = `presence:"${grace}"`
 
 const byProp = (tag: string, name: string, value: string): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const item = (title: string) => byProp("item", "title", title)
 const empty = (title: string) => byProp("emptyState", "title", title)
@@ -97,7 +97,7 @@ describe("chat index page", () => {
 			.toExist()
 			.expect(item("leadership"))
 			.toBeAbsent()
-		expect(s.get(Locator.tag("hz:tabBar")).props?.["tabs"]).toEqual([
+		expect(s.get(Locator.tag("ts:tabBar")).props?.["tabs"]).toEqual([
 			{ id: "public", label: "Public", badge: 1 },
 			{ id: "private", label: "Private", badge: 1 },
 			{ id: "dms", label: "Direct messages", badge: 2 },
@@ -115,7 +115,7 @@ describe("chat index page", () => {
 				groups: { ...groups, publicChannels: [...groups.publicChannels, channel(6, { icon: "🚀" })] },
 			}),
 		)
-		const icons = Locator.all(s.root, Locator.tag("hz:channelIcon"))
+		const icons = Locator.all(s.root, Locator.tag("ts:channelIcon"))
 		expect(icons).toHaveLength(2)
 		for (const icon of icons) expect(icon.props).toMatchObject({ tile: true, tileBorder: true })
 		expect(icons.map((icon) => icon.props?.["emoji"])).toContain("🚀")
@@ -124,9 +124,9 @@ describe("chat index page", () => {
 	test("the private tab dims a muted channel; the DMs tab names partners and groups", () => {
 		const s = Scene.start(ChatIndexPage, { session: session() })
 			.subscription(CHANNELS, ChatIndexMessage.UpdatedChannels({ groups }))
-			.fire(Locator.tag("hz:tabBar"), "change", { id: "private" })
+			.fire(Locator.tag("ts:tabBar"), "change", { id: "private" })
 		expect(s.get(item("leadership")).props).toMatchObject({ muted: true, subtitle: "2 members · Muted" })
-		s.fire(Locator.tag("hz:tabBar"), "change", { id: "dms" })
+		s.fire(Locator.tag("ts:tabBar"), "change", { id: "dms" })
 			.subscription(PRESENCE, ChatIndexMessage.UpdatedPresence({ presence: { [grace]: "online" } }))
 			.expect(item("Grace Hopper"))
 			.toExist()

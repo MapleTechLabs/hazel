@@ -1,5 +1,5 @@
 {
-	"about": "hz:lightbox, today's image viewer: the open slide over the dark stage, the counter, the step buttons, the toolbar (zoom, the entries as buttons, close) and the thumbnail strip. The single case has no counter, steps or strip.",
+	"about": "ts:lightbox, today's image viewer: the open slide over the dark stage, the counter, the step buttons, the toolbar (zoom, the entries as buttons, close) and the thumbnail strip. The single case has no counter, steps or strip.",
 	"frame": "screen",
 	"root": {
 		"tag": "lightbox",

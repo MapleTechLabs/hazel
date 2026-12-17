@@ -61,9 +61,9 @@ describe("fitTiles", () => {
 	})
 })
 
-describe("hz:callStage", () => {
+describe("ts:callStage", () => {
 	const mount = () => {
-		const primitive = create(document, "hz:callStage") as Primitive
+		const primitive = create(document, "ts:callStage") as Primitive
 		document.body.append(primitive.outer)
 		return primitive
 	}

@@ -6,7 +6,7 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema, Stream } from "effect"
 import { Navigate, ShowToast } from "../../../app/requests"
 import {
@@ -72,7 +72,7 @@ export const FilesModel = Schema.Struct({
 })
 export type FilesModel = typeof FilesModel.Type
 
-const Def = Hazel.component({
+const Def = Tessera.component({
 	name: "FilesPage",
 	props: FilesProps,
 	model: FilesModel,

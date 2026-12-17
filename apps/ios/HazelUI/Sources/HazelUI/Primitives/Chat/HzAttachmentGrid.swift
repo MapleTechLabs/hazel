@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// `hz:attachmentGrid` (lane S5): media in a mosaic, then file cards; `removable` adds remove buttons.
+/// `ts:attachmentGrid` (lane S5): media in a mosaic, then file cards; `removable` adds remove buttons.
 struct HzAttachmentGrid: View {
     let tree: Tree
     let node: Node

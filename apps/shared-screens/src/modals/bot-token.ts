@@ -4,7 +4,7 @@
  */
 import { Command, Component } from "@effect/ui"
 import { Clipboard } from "@hazel/client-data/platform"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { errorToast, successToast, toast } from "./feedback"
@@ -35,7 +35,7 @@ export class CopyToken extends Command.Service<CopyToken>()("hazel/modals/CopyTo
 }
 
 /** The token block; `onCopy` is the owner's Message for the field's copy button. */
-export const botTokenView = <Msg>(h: Hazel.H<Msg>, token: string, onCopy: Msg) =>
+export const botTokenView = <Msg>(h: Tessera.H<Msg>, token: string, onCopy: Msg) =>
 	h.stack.children(
 		h.banner
 			.tone("warning")

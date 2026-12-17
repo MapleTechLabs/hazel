@@ -1,12 +1,12 @@
 /// <reference types="vite/client" />
 /**
  * C2 from the host's side: each golden's ops, played as the renderer's calls on the native host,
- * come out as that golden's batches; commands go through `Hazel.Host` and resolve on its replies.
+ * come out as that golden's batches; commands go through `Tessera.Host` and resolve on its replies.
  */
 import type { Renderer } from "@effect/ui"
 import { Effect, Exit, Fiber } from "effect"
 import { describe, expect, it } from "vitest"
-import { Hazel } from "../vocabulary/index.ts"
+import { Tessera } from "../vocabulary/index.ts"
 import { makeNativeHost, type NativeHost, type NativeNode } from "./host.ts"
 import { Tree } from "./tree.ts"
 import type { Batch, Json, Op } from "./wire.ts"
@@ -53,7 +53,7 @@ const play = (native: NativeHost, byId: Map<number, NativeNode>, op: Op) => {
 			host.insertBefore(host.createContainer!(), at(op[1]), undefined)
 			return
 		case "command":
-			throw new Error("commands go through Hazel.Host")
+			throw new Error("commands go through Tessera.Host")
 	}
 }
 
@@ -85,7 +85,7 @@ describe("the native host emits the goldens", () => {
 	it("drops a controlled value that goes back in revision, and an echo of the same pair", () => {
 		const sent: Array<Batch> = []
 		const native = makeNativeHost((batch) => sent.push(batch))
-		const field = native.host.createElement("hz:textField", {})
+		const field = native.host.createElement("ts:textField", {})
 		const value = (text: string, rev: number, edit: number) =>
 			native.host.setProp(field, "value", { text, rev, edit })
 		value("hel", 3, 0)
@@ -98,7 +98,7 @@ describe("the native host emits the goldens", () => {
 		native.host.commit!()
 		expect(sent.map((batch) => batch.ops)).toEqual([
 			[
-				["create", 1, "hz:textField"],
+				["create", 1, "ts:textField"],
 				["props", 1, { value: { edit: 0, rev: 3, text: "hel" } }],
 			],
 			[["props", 1, { value: { edit: 1, rev: 1, text: "" } }]],
@@ -106,7 +106,7 @@ describe("the native host emits the goldens", () => {
 	})
 })
 
-describe("Hazel.Host commands", () => {
+describe("Tessera.Host commands", () => {
 	const mountCommands = () => {
 		const sent: Array<Batch> = []
 		const native = makeNativeHost((batch) => sent.push(batch))
@@ -116,11 +116,11 @@ describe("Hazel.Host commands", () => {
 		native.host.commit!()
 		return { native, sent, field: byId.get(1)!, list: byId.get(2)! }
 	}
-	const run = <A, E>(native: NativeHost, effect: Effect.Effect<A, E, Hazel.Host>) =>
+	const run = <A, E>(native: NativeHost, effect: Effect.Effect<A, E, Tessera.Host>) =>
 		Effect.runFork(effect.pipe(Effect.provide(native.layer)))
 	const measure = (node: NativeNode) =>
 		Effect.gen(function* () {
-			return yield* (yield* Hazel.Host).measure(node)
+			return yield* (yield* Tessera.Host).measure(node)
 		})
 	const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -131,7 +131,7 @@ describe("Hazel.Host commands", () => {
 		const fiber = run(
 			native,
 			Effect.gen(function* () {
-				const host = yield* Hazel.Host
+				const host = yield* Tessera.Host
 				return yield* Effect.all(
 					[
 						host.focus(field),

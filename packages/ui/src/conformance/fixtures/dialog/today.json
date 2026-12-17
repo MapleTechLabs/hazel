@@ -1,5 +1,5 @@
 {
-	"about": "hz:dialog in today's modal (G5): `size` `large` (32rem), an `accent` icon tile beside the title, the close button (the view listens to `dismiss`), and a footer with `secondaryActions` at its start. The axes draw the full-window size and the `danger` tile above the title.",
+	"about": "ts:dialog in today's modal (G5): `size` `large` (32rem), an `accent` icon tile beside the title, the close button (the view listens to `dismiss`), and a footer with `secondaryActions` at its start. The axes draw the full-window size and the `danger` tile above the title.",
 	"frame": "screen",
 	"root": {
 		"tag": "dialog",

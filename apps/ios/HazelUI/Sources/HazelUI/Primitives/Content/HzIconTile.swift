@@ -11,15 +11,15 @@ struct HzIconTile: View {
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let sizeClass = HazelTheme.SizeClass(horizontal)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
         let options = node.options(["tone", "size"])
-        let recipe = HazelTheme.Recipes.iconTile
+        let recipe = TesseraTheme.Recipes.iconTile
         let root = recipe.style(options: options, sizeClass: sizeClass)
         let icon = recipe.style(part: "icon", options: options, sizeClass: sizeClass)
         let fills = options["size"] == "fill"
         let pressable = node.events.contains("press")
         // The regular tile's picture is a step over its glyph (`sourceMark` `md`), as the web's.
-        let picture = options["size"] == nil || options["size"] == "regular" ? HazelTheme.space["6"] ?? 24 : icon.size ?? 24
+        let picture = options["size"] == nil || options["size"] == "regular" ? TesseraTheme.space["6"] ?? 24 : icon.size ?? 24
         let tile = face(root: root, icon: icon, picture: picture, fills: fills)
         if pressable {
             let tree = tree, id = node.id
@@ -31,8 +31,8 @@ struct HzIconTile: View {
         }
     }
 
-    @ViewBuilder private func face(root: HazelTheme.Style, icon: HazelTheme.Style, picture: CGFloat, fills: Bool) -> some View {
-        let box: HazelTheme.Style = { var style = root; style.fill = nil; return style }()
+    @ViewBuilder private func face(root: TesseraTheme.Style, icon: TesseraTheme.Style, picture: CGFloat, fills: Bool) -> some View {
+        let box: TesseraTheme.Style = { var style = root; style.fill = nil; return style }()
         let mark = Group {
             if let src = node[prop: "image"]?.string {
                 Picture(src: src, fit: true)
@@ -71,6 +71,6 @@ private struct TilePressFace: View {
     var body: some View {
         configuration.label
             .opacity(configuration.isPressed ? 0.6 : 1)
-            .animation(controlAnimation(HazelTheme.duration["micro"], ease: "standard", reduceMotion: reduceMotion), value: configuration.isPressed)
+            .animation(controlAnimation(TesseraTheme.duration["micro"], ease: "standard", reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }

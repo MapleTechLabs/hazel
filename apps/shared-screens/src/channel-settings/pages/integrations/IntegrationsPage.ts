@@ -21,7 +21,7 @@ import {
 	OrganizationId,
 	RssSubscriptionId,
 } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import type { MenuGroups } from "@hazel/ui/vocabulary/content"
 import { Duration, Effect, Layer, Schema } from "effect"
 import { type AppToast, Navigate, ShowToast } from "../../../app/requests"
@@ -673,7 +673,7 @@ export const restoreChannelIntegrations = (model: ChannelIntegrationsModel): Cha
 	createForm: { ...model.createForm, phase: { _tag: "Editing" } },
 })
 
-const ChannelIntegrationsDef = Hazel.component({
+const ChannelIntegrationsDef = Tessera.component({
 	name: "ChannelIntegrationsPage",
 	props: ChannelIntegrationsProps,
 	model: ChannelIntegrationsModel,
@@ -1049,7 +1049,7 @@ export const ChannelIntegrationsPage = ChannelIntegrationsPageNoDeps.pipe(
 // VIEW
 
 type H = Parameters<Parameters<typeof ChannelIntegrationsDef.make>[0]["view"]>[0]
-type Child = Hazel.NoTextInput<ChannelIntegrationsMessage>
+type Child = Tessera.NoTextInput<ChannelIntegrationsMessage>
 
 /** A card: the mark, the name (and a count), what it does, and its action, then the body. */
 // HAZEL-GAP(p4-settings-card-header): today's header is `px-5 py-4` over a hairline; `bar` is `px-4 py-3`.

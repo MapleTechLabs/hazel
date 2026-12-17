@@ -3,10 +3,10 @@
  * card around it is a `frame`. A second screen wanting it makes it a primitive.
  */
 import { Schema } from "effect"
-import { Hazel } from "../vocabulary/index.ts"
+import { Tessera } from "../vocabulary/index.ts"
 import { IconName } from "../vocabulary/options.ts"
 
-export const SettingsHeader = Hazel.composite({
+export const SettingsHeader = Tessera.composite({
 	name: "SettingsHeader",
 	props: Schema.Struct({ icon: IconName, title: Schema.String, subtitle: Schema.String }),
 	view: (h, props) =>

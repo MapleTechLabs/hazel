@@ -5,7 +5,7 @@
 import { Component, Query, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { OrganizationId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Option, Schema } from "effect"
 import { Navigate, OpenModal } from "../../../app/requests"
 import { Session } from "../../../app/session"
@@ -71,7 +71,7 @@ export const connectedIds = (
 	return ids
 }
 
-const IntegrationsDef = Hazel.component({
+const IntegrationsDef = Tessera.component({
 	name: "IntegrationsPage",
 	props: IntegrationsProps,
 	model: IntegrationsModel,

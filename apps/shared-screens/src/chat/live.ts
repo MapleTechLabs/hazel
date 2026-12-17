@@ -7,7 +7,7 @@ import { ClientData, HazelRpc, type LiveQueryWindow, liveQueryChangeSetStream } 
 import type { MessageEmbed } from "@hazel/domain/models"
 import type { MessageNotFoundError, PinnedMessageNotFoundError } from "@hazel/domain/rpc"
 import { ChannelId, MessageId, PinnedMessageId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray, isNull } from "@tanstack/db"
 import {
 	Clock,
@@ -640,15 +640,15 @@ export class ScrollToRow extends Command.Service<ScrollToRow>()("hazel/chat/Scro
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
-			const host = yield* Hazel.Host
+			const host = yield* Tessera.Host
 			return ({ key, center }) =>
 				Effect.gen(function* () {
 					const refs = yield* Renderer.Refs
 					const node = yield* refs.lookup(ListRef)
-					// SAFETY: a ref resolves to the node its host created (`Hazel.HostNode`).
+					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
 					if (Option.isSome(node))
 						yield* host.scrollTo(
-							node.value as Hazel.HostNode,
+							node.value as Tessera.HostNode,
 							center === true ? { key, center } : { key },
 						)
 					return MessageListMessage.CompletedCommand()
@@ -664,15 +664,15 @@ export class ScrollList extends Command.Service<ScrollList>()("hazel/chat/Scroll
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
-			const host = yield* Hazel.Host
+			const host = yield* Tessera.Host
 			return ({ to }) =>
 				Effect.gen(function* () {
 					const refs = yield* Renderer.Refs
 					const node = yield* refs.lookup(ListRef)
-					// SAFETY: a ref resolves to the node its host created (`Hazel.HostNode`).
+					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
 					if (Option.isSome(node))
 						yield* host.scrollTo(
-							node.value as Hazel.HostNode,
+							node.value as Tessera.HostNode,
 							to === "end" ? { to: "end" } : { page: to },
 						)
 					return MessageListMessage.CompletedCommand()
@@ -799,14 +799,14 @@ export class SelectRowText extends Command.Service<SelectRowText>()("hazel/chat/
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
-			const host = yield* Hazel.Host
+			const host = yield* Tessera.Host
 			return ({ key }) =>
 				Effect.gen(function* () {
 					const refs = yield* Renderer.Refs
 					const node = yield* refs.lookup(ListRef)
-					// SAFETY: a ref resolves to the node its host created (`Hazel.HostNode`).
+					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
 					if (Option.isSome(node))
-						yield* host.scrollTo(node.value as Hazel.HostNode, { key, selectText: true })
+						yield* host.scrollTo(node.value as Tessera.HostNode, { key, selectText: true })
 					return MessageListMessage.CompletedCommand()
 				})
 		}),

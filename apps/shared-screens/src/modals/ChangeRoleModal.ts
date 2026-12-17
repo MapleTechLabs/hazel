@@ -3,7 +3,7 @@
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { OrganizationMemberId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { catchCommonWith } from "../lib/failure-message"
@@ -75,7 +75,7 @@ export class UpdateRole extends Command.Service<UpdateRole>()("hazel/modals/Upda
 
 const isRole = Schema.is(MemberRole)
 
-export const ChangeRoleModalNoDeps = Hazel.component({
+export const ChangeRoleModalNoDeps = Tessera.component({
 	name: "ChangeRoleModal",
 	props: ChangeRoleProps,
 	model: ChangeRoleModel,

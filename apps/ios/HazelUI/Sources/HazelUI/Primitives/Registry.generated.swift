@@ -5,77 +5,77 @@ import SwiftUI
 public enum HazelVocabulary {
     /// Every `hazel` tag this build draws, with the lane that owns its view.
     public static let lanes: [String: String] = [
-        "hz:stack": "S1",
-        "hz:spacer": "S1",
-        "hz:scroll": "S1",
-        "hz:frame": "S1",
-        "hz:divider": "S1",
-        "hz:grid": "S1",
-        "hz:callStage": "S1",
-        "hz:list": "S5",
-        "hz:listDivider": "S5",
-        "hz:table": "S5",
-        "hz:tableRow": "S5",
-        "hz:tableCell": "S5",
-        "hz:text": "S1",
-        "hz:heading": "S1",
-        "hz:icon": "S1",
-        "hz:image": "S1",
-        "hz:avatar": "S1",
-        "hz:avatarStack": "S1",
-        "hz:iconTile": "S1",
-        "hz:channelIcon": "S1",
-        "hz:peopleStrip": "S1",
-        "hz:badge": "S1",
-        "hz:progress": "S1",
-        "hz:emptyState": "S1",
-        "hz:richText": "S1",
-        "hz:chart": "S1",
-        "hz:heatmap": "S1",
-        "hz:statTile": "S1",
-        "hz:codeBlock": "S1",
-        "hz:banner": "S1",
-        "hz:callTile": "S1",
-        "hz:message": "S5",
-        "hz:reactionBar": "S5",
-        "hz:attachmentGrid": "S5",
-        "hz:embed": "S5",
-        "hz:typingIndicator": "S5",
-        "hz:button": "S2",
-        "hz:link": "S2",
-        "hz:textField": "S2",
-        "hz:textArea": "S2",
-        "hz:toggle": "S2",
-        "hz:select": "S2",
-        "hz:searchField": "S2",
-        "hz:composer": "S2",
-        "hz:choiceGroup": "S2",
-        "hz:slider": "S2",
-        "hz:datePicker": "S2",
-        "hz:dropZone": "S2",
-        "hz:menu": "S3",
-        "hz:contextMenu": "S3",
-        "hz:sheet": "S3",
-        "hz:dialog": "S3",
-        "hz:popover": "S3",
-        "hz:toast": "S3",
-        "hz:tooltip": "S3",
-        "hz:emojiPicker": "S3",
-        "hz:commandPalette": "S3",
-        "hz:lightbox": "S3",
-        "hz:screen": "S4",
-        "hz:navigation": "S4",
-        "hz:tabBar": "S4",
-        "hz:splitView": "S4",
-        "hz:section": "S4",
-        "hz:item": "S4",
-        "hz:property": "S4",
-        "hz:disclosure": "S4",
-        "hz:stepper": "S4",
-        "hz:actionBar": "S4",
-        "hz:slot": "S1",
-        "hz:action": "S4",
-        "hz:ext": "S0",
+        "ts:stack": "S1",
+        "ts:spacer": "S1",
+        "ts:scroll": "S1",
+        "ts:frame": "S1",
+        "ts:divider": "S1",
+        "ts:grid": "S1",
+        "ts:callStage": "S1",
+        "ts:list": "S5",
+        "ts:listDivider": "S5",
+        "ts:table": "S5",
+        "ts:tableRow": "S5",
+        "ts:tableCell": "S5",
+        "ts:text": "S1",
+        "ts:heading": "S1",
+        "ts:icon": "S1",
+        "ts:image": "S1",
+        "ts:avatar": "S1",
+        "ts:avatarStack": "S1",
+        "ts:iconTile": "S1",
+        "ts:channelIcon": "S1",
+        "ts:peopleStrip": "S1",
+        "ts:badge": "S1",
+        "ts:progress": "S1",
+        "ts:emptyState": "S1",
+        "ts:richText": "S1",
+        "ts:chart": "S1",
+        "ts:heatmap": "S1",
+        "ts:statTile": "S1",
+        "ts:codeBlock": "S1",
+        "ts:banner": "S1",
+        "ts:callTile": "S1",
+        "ts:message": "S5",
+        "ts:reactionBar": "S5",
+        "ts:attachmentGrid": "S5",
+        "ts:embed": "S5",
+        "ts:typingIndicator": "S5",
+        "ts:button": "S2",
+        "ts:link": "S2",
+        "ts:textField": "S2",
+        "ts:textArea": "S2",
+        "ts:toggle": "S2",
+        "ts:select": "S2",
+        "ts:searchField": "S2",
+        "ts:composer": "S2",
+        "ts:choiceGroup": "S2",
+        "ts:slider": "S2",
+        "ts:datePicker": "S2",
+        "ts:dropZone": "S2",
+        "ts:menu": "S3",
+        "ts:contextMenu": "S3",
+        "ts:sheet": "S3",
+        "ts:dialog": "S3",
+        "ts:popover": "S3",
+        "ts:toast": "S3",
+        "ts:tooltip": "S3",
+        "ts:emojiPicker": "S3",
+        "ts:commandPalette": "S3",
+        "ts:lightbox": "S3",
+        "ts:screen": "S4",
+        "ts:navigation": "S4",
+        "ts:tabBar": "S4",
+        "ts:splitView": "S4",
+        "ts:section": "S4",
+        "ts:item": "S4",
+        "ts:property": "S4",
+        "ts:disclosure": "S4",
+        "ts:stepper": "S4",
+        "ts:actionBar": "S4",
+        "ts:slot": "S1",
+        "ts:action": "S4",
+        "ts:ext": "S0",
     ]
 }
 
@@ -83,77 +83,77 @@ enum Primitives {
     @ViewBuilder @MainActor
     static func view(tree: Tree, node: Node) -> some View {
         switch node.tag {
-        case "hz:stack": HzStack(tree: tree, node: node)
-        case "hz:spacer": HzSpacer(tree: tree, node: node)
-        case "hz:scroll": HzScroll(tree: tree, node: node)
-        case "hz:frame": HzFrame(tree: tree, node: node)
-        case "hz:divider": HzDivider(tree: tree, node: node)
-        case "hz:grid": HzGrid(tree: tree, node: node)
-        case "hz:callStage": HzCallStage(tree: tree, node: node)
-        case "hz:list": HzList(tree: tree, node: node)
-        case "hz:listDivider": HzListDivider(tree: tree, node: node)
-        case "hz:table": HzTable(tree: tree, node: node)
-        case "hz:tableRow": HzTableRow(tree: tree, node: node)
-        case "hz:tableCell": HzTableCell(tree: tree, node: node)
-        case "hz:text": HzText(tree: tree, node: node)
-        case "hz:heading": HzHeading(tree: tree, node: node)
-        case "hz:icon": HzIcon(tree: tree, node: node)
-        case "hz:image": HzImage(tree: tree, node: node)
-        case "hz:avatar": HzAvatar(tree: tree, node: node)
-        case "hz:avatarStack": HzAvatarStack(tree: tree, node: node)
-        case "hz:iconTile": HzIconTile(tree: tree, node: node)
-        case "hz:channelIcon": HzChannelIcon(tree: tree, node: node)
-        case "hz:peopleStrip": HzPeopleStrip(tree: tree, node: node)
-        case "hz:badge": HzBadge(tree: tree, node: node)
-        case "hz:progress": HzProgress(tree: tree, node: node)
-        case "hz:emptyState": HzEmptyState(tree: tree, node: node)
-        case "hz:richText": HzRichText(tree: tree, node: node)
-        case "hz:chart": HzChart(tree: tree, node: node)
-        case "hz:heatmap": HzHeatmap(tree: tree, node: node)
-        case "hz:statTile": HzStatTile(tree: tree, node: node)
-        case "hz:codeBlock": HzCodeBlock(tree: tree, node: node)
-        case "hz:banner": HzBanner(tree: tree, node: node)
-        case "hz:callTile": HzCallTile(tree: tree, node: node)
-        case "hz:message": HzMessage(tree: tree, node: node)
-        case "hz:reactionBar": HzReactionBar(tree: tree, node: node)
-        case "hz:attachmentGrid": HzAttachmentGrid(tree: tree, node: node)
-        case "hz:embed": HzEmbed(tree: tree, node: node)
-        case "hz:typingIndicator": HzTypingIndicator(tree: tree, node: node)
-        case "hz:button": HzButton(tree: tree, node: node)
-        case "hz:link": HzLink(tree: tree, node: node)
-        case "hz:textField": HzTextField(tree: tree, node: node)
-        case "hz:textArea": HzTextArea(tree: tree, node: node)
-        case "hz:toggle": HzToggle(tree: tree, node: node)
-        case "hz:select": HzSelect(tree: tree, node: node)
-        case "hz:searchField": HzSearchField(tree: tree, node: node)
-        case "hz:composer": HzComposer(tree: tree, node: node)
-        case "hz:choiceGroup": HzChoiceGroup(tree: tree, node: node)
-        case "hz:slider": HzSlider(tree: tree, node: node)
-        case "hz:datePicker": HzDatePicker(tree: tree, node: node)
-        case "hz:dropZone": HzDropZone(tree: tree, node: node)
-        case "hz:menu": HzMenu(tree: tree, node: node)
-        case "hz:contextMenu": HzContextMenu(tree: tree, node: node)
-        case "hz:sheet": HzSheet(tree: tree, node: node)
-        case "hz:dialog": HzDialog(tree: tree, node: node)
-        case "hz:popover": HzPopover(tree: tree, node: node)
-        case "hz:toast": HzToast(tree: tree, node: node)
-        case "hz:tooltip": HzTooltip(tree: tree, node: node)
-        case "hz:emojiPicker": HzEmojiPicker(tree: tree, node: node)
-        case "hz:commandPalette": HzCommandPalette(tree: tree, node: node)
-        case "hz:lightbox": HzLightbox(tree: tree, node: node)
-        case "hz:screen": HzScreen(tree: tree, node: node)
-        case "hz:navigation": HzNavigation(tree: tree, node: node)
-        case "hz:tabBar": HzTabBar(tree: tree, node: node)
-        case "hz:splitView": HzSplitView(tree: tree, node: node)
-        case "hz:section": HzSection(tree: tree, node: node)
-        case "hz:item": HzItem(tree: tree, node: node)
-        case "hz:property": HzProperty(tree: tree, node: node)
-        case "hz:disclosure": HzDisclosure(tree: tree, node: node)
-        case "hz:stepper": HzStepper(tree: tree, node: node)
-        case "hz:actionBar": HzActionBar(tree: tree, node: node)
-        case "hz:slot": HzSlot(tree: tree, node: node)
-        case "hz:action": HzAction(tree: tree, node: node)
-        case "hz:ext": HzExt(tree: tree, node: node)
+        case "ts:stack": HzStack(tree: tree, node: node)
+        case "ts:spacer": HzSpacer(tree: tree, node: node)
+        case "ts:scroll": HzScroll(tree: tree, node: node)
+        case "ts:frame": HzFrame(tree: tree, node: node)
+        case "ts:divider": HzDivider(tree: tree, node: node)
+        case "ts:grid": HzGrid(tree: tree, node: node)
+        case "ts:callStage": HzCallStage(tree: tree, node: node)
+        case "ts:list": HzList(tree: tree, node: node)
+        case "ts:listDivider": HzListDivider(tree: tree, node: node)
+        case "ts:table": HzTable(tree: tree, node: node)
+        case "ts:tableRow": HzTableRow(tree: tree, node: node)
+        case "ts:tableCell": HzTableCell(tree: tree, node: node)
+        case "ts:text": HzText(tree: tree, node: node)
+        case "ts:heading": HzHeading(tree: tree, node: node)
+        case "ts:icon": HzIcon(tree: tree, node: node)
+        case "ts:image": HzImage(tree: tree, node: node)
+        case "ts:avatar": HzAvatar(tree: tree, node: node)
+        case "ts:avatarStack": HzAvatarStack(tree: tree, node: node)
+        case "ts:iconTile": HzIconTile(tree: tree, node: node)
+        case "ts:channelIcon": HzChannelIcon(tree: tree, node: node)
+        case "ts:peopleStrip": HzPeopleStrip(tree: tree, node: node)
+        case "ts:badge": HzBadge(tree: tree, node: node)
+        case "ts:progress": HzProgress(tree: tree, node: node)
+        case "ts:emptyState": HzEmptyState(tree: tree, node: node)
+        case "ts:richText": HzRichText(tree: tree, node: node)
+        case "ts:chart": HzChart(tree: tree, node: node)
+        case "ts:heatmap": HzHeatmap(tree: tree, node: node)
+        case "ts:statTile": HzStatTile(tree: tree, node: node)
+        case "ts:codeBlock": HzCodeBlock(tree: tree, node: node)
+        case "ts:banner": HzBanner(tree: tree, node: node)
+        case "ts:callTile": HzCallTile(tree: tree, node: node)
+        case "ts:message": HzMessage(tree: tree, node: node)
+        case "ts:reactionBar": HzReactionBar(tree: tree, node: node)
+        case "ts:attachmentGrid": HzAttachmentGrid(tree: tree, node: node)
+        case "ts:embed": HzEmbed(tree: tree, node: node)
+        case "ts:typingIndicator": HzTypingIndicator(tree: tree, node: node)
+        case "ts:button": HzButton(tree: tree, node: node)
+        case "ts:link": HzLink(tree: tree, node: node)
+        case "ts:textField": HzTextField(tree: tree, node: node)
+        case "ts:textArea": HzTextArea(tree: tree, node: node)
+        case "ts:toggle": HzToggle(tree: tree, node: node)
+        case "ts:select": HzSelect(tree: tree, node: node)
+        case "ts:searchField": HzSearchField(tree: tree, node: node)
+        case "ts:composer": HzComposer(tree: tree, node: node)
+        case "ts:choiceGroup": HzChoiceGroup(tree: tree, node: node)
+        case "ts:slider": HzSlider(tree: tree, node: node)
+        case "ts:datePicker": HzDatePicker(tree: tree, node: node)
+        case "ts:dropZone": HzDropZone(tree: tree, node: node)
+        case "ts:menu": HzMenu(tree: tree, node: node)
+        case "ts:contextMenu": HzContextMenu(tree: tree, node: node)
+        case "ts:sheet": HzSheet(tree: tree, node: node)
+        case "ts:dialog": HzDialog(tree: tree, node: node)
+        case "ts:popover": HzPopover(tree: tree, node: node)
+        case "ts:toast": HzToast(tree: tree, node: node)
+        case "ts:tooltip": HzTooltip(tree: tree, node: node)
+        case "ts:emojiPicker": HzEmojiPicker(tree: tree, node: node)
+        case "ts:commandPalette": HzCommandPalette(tree: tree, node: node)
+        case "ts:lightbox": HzLightbox(tree: tree, node: node)
+        case "ts:screen": HzScreen(tree: tree, node: node)
+        case "ts:navigation": HzNavigation(tree: tree, node: node)
+        case "ts:tabBar": HzTabBar(tree: tree, node: node)
+        case "ts:splitView": HzSplitView(tree: tree, node: node)
+        case "ts:section": HzSection(tree: tree, node: node)
+        case "ts:item": HzItem(tree: tree, node: node)
+        case "ts:property": HzProperty(tree: tree, node: node)
+        case "ts:disclosure": HzDisclosure(tree: tree, node: node)
+        case "ts:stepper": HzStepper(tree: tree, node: node)
+        case "ts:actionBar": HzActionBar(tree: tree, node: node)
+        case "ts:slot": HzSlot(tree: tree, node: node)
+        case "ts:action": HzAction(tree: tree, node: node)
+        case "ts:ext": HzExt(tree: tree, node: node)
         default: ChildrenView(tree: tree, node: node)
         }
     }

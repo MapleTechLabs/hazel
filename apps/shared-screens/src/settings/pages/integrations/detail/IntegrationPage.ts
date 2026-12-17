@@ -15,7 +15,7 @@ import {
 } from "@hazel/domain/http"
 import { IntegrationConnection } from "@hazel/domain/models"
 import { BotId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { and, eq, not } from "@tanstack/db"
 import { DateTime, Effect, Layer, Schema, Stream } from "effect"
 import { liveQuery } from "../../../../app/live"
@@ -457,7 +457,7 @@ export const restoreIntegration = (model: IntegrationModel): IntegrationModel =>
 const callbackStatusOf = (status: string | null) =>
 	status === "success" || status === "error" ? status : null
 
-const IntegrationDef = Hazel.component({
+const IntegrationDef = Tessera.component({
 	name: "IntegrationPage",
 	props: IntegrationProps,
 	model: IntegrationModel,

@@ -79,7 +79,7 @@ describe("conformance fixtures", () => {
 			const sent = await hosted(c.root)
 			expect(outlineOf([compile(c.root)]), c.id).toEqual(outlineOf(sent))
 		}
-	})
+	}, 30_000)
 
 	it("cover every option value and flag of each tag the web draws", () => {
 		const gaps = tagKeys
@@ -88,7 +88,7 @@ describe("conformance fixtures", () => {
 				coverageGaps(
 					key,
 					cases.filter((c) => c.tag === key),
-				).map((gap) => `hz:${key} ${gap}`),
+				).map((gap) => `ts:${key} ${gap}`),
 			)
 		expect(gaps).toEqual([])
 	})

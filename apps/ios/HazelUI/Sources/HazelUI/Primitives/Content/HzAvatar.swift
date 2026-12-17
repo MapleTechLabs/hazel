@@ -1,11 +1,11 @@
 import SwiftUI
 
 extension EnvironmentValues {
-    /// A ring an `hz:avatarStack` draws around each avatar, in the avatar's own shape.
-    @Entry var hzAvatarRing: HazelTheme.ThemedColor? = nil
+    /// A ring an `ts:avatarStack` draws around each avatar, in the avatar's own shape.
+    @Entry var hzAvatarRing: TesseraTheme.ThemedColor? = nil
     /// A `pair`'s cutout instead: a ring of this width outside the avatar (the kit's `ring-2 ring-bg`).
     @Entry var hzAvatarCutout: CGFloat? = nil
-    /// A side an `hz:avatarStack` `pair` sets on its avatars, over their recipe's size.
+    /// A side an `ts:avatarStack` `pair` sets on its avatars, over their recipe's size.
     @Entry var hzAvatarSide: CGFloat? = nil
     /// A `pair`'s corner radius, over the recipe's (the web's `rounded-xl` on both).
     @Entry var hzAvatarRadius: CGFloat? = nil
@@ -27,7 +27,7 @@ struct HzAvatar: View {
         let pressable = node.events.contains("press")
         let tree = tree, id = node.id
         AvatarFace(name: name, initials: node[prop: "initials"]?.string ?? "", src: node[prop: "src"]?.string,
-                   options: options, sizeClass: HazelTheme.SizeClass(horizontal))
+                   options: options, sizeClass: TesseraTheme.SizeClass(horizontal))
             .onTapGesture { if pressable { tree.fire(id, "press") } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Self.label(name, presence))
@@ -55,7 +55,7 @@ struct AvatarFace: View {
     let initials: String
     let src: String?
     let options: [String: String]
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
     var side: CGFloat? = nil
     @Environment(\.hzAvatarRing) private var stackRing
     @Environment(\.hzAvatarCutout) private var cutout
@@ -63,7 +63,7 @@ struct AvatarFace: View {
     @Environment(\.hzAvatarRadius) private var stackRadius
 
     var body: some View {
-        let recipe = HazelTheme.Recipes.avatar
+        let recipe = TesseraTheme.Recipes.avatar
         let root = recipe.style(options: options, sizeClass: sizeClass)
         let image = recipe.style(part: "image", options: options, sizeClass: sizeClass)
         let natural = root.size ?? 20
@@ -112,7 +112,7 @@ struct AvatarFace: View {
     }
 
     /// A corner badge: its recipe box, offset a quarter of its size past the avatar's corner.
-    private func corner(_ style: HazelTheme.Style, glyph: String? = nil) -> some View {
+    private func corner(_ style: TesseraTheme.Style, glyph: String? = nil) -> some View {
         let side = style.size ?? 8
         let shape = RoundedRectangle(cornerRadius: min(style.radius ?? 0, side / 2), style: .continuous)
         return ZStack {

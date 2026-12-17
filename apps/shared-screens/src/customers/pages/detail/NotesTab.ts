@@ -7,7 +7,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import type { CustomersNotFoundError } from "@hazel/domain/rpc"
 import { CustomerAccountId, CustomerNoteId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
@@ -160,7 +160,7 @@ export class WriteNote extends Command.Service<WriteNote>()("hazel/customers/det
 
 // COMPONENT
 
-const NotesTabDef = Hazel.component({
+const NotesTabDef = Tessera.component({
 	name: "CustomerNotesTab",
 	props: TabProps,
 	model: NotesModel,

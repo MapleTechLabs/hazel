@@ -8,7 +8,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { User } from "@hazel/domain/models"
 import { OrganizationId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema, Stream } from "effect"
 import { SetSoundSettings, ShowToast, SoundSettings } from "../../../app/requests"
 import { Session } from "../../../app/session"
@@ -264,7 +264,7 @@ export const NotificationsProps = Schema.Struct({
 })
 export type NotificationsProps = typeof NotificationsProps.Type
 
-const NotificationsDef = Hazel.component({
+const NotificationsDef = Tessera.component({
 	name: "NotificationsPage",
 	props: NotificationsProps,
 	model: NotificationsModel,

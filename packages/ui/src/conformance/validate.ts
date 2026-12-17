@@ -15,13 +15,13 @@ const isDefault = (spec: PropSpec, value: Json) =>
 export const propProblems = (key: TagKey, name: string, value: Json): ReadonlyArray<string> => {
 	const props: Readonly<Record<string, PropSpec>> = tags[key].props
 	const spec = props[name]
-	if (spec === undefined) return [`hz:${key} has no prop ${name}`]
+	if (spec === undefined) return [`ts:${key} has no prop ${name}`]
 	if (isDefault(spec, value))
-		return [`hz:${key}.${name} is its default (${JSON.stringify(value)}): leave it out`]
+		return [`ts:${key}.${name} is its default (${JSON.stringify(value)}): leave it out`]
 	// SAFETY: spec schemas are plain data codecs with no decoding services (`spec.ts` builds them so).
 	const schema = spec.schema as Schema.Codec<unknown>
 	const decoded = Schema.decodeUnknownExit(schema)(value)
-	return decoded._tag === "Success" ? [] : [`hz:${key}.${name} = ${JSON.stringify(value)} does not decode`]
+	return decoded._tag === "Success" ? [] : [`ts:${key}.${name} = ${JSON.stringify(value)} does not decode`]
 }
 
 export const nodeProblems = (node: FixtureNode, at = "root"): ReadonlyArray<string> => {
@@ -33,14 +33,14 @@ export const nodeProblems = (node: FixtureNode, at = "root"): ReadonlyArray<stri
 		problems.push(...propProblems(key, name, value).map((p) => `${at}: ${p}`))
 	const events: Readonly<Record<string, unknown>> = spec.events
 	for (const event of node.events ?? [])
-		if (!Object.hasOwn(events, event)) problems.push(`${at}: hz:${key} raises no ${event}`)
+		if (!Object.hasOwn(events, event)) problems.push(`${at}: ts:${key} raises no ${event}`)
 	const slotNames: ReadonlyArray<string> = spec.slots
 	for (const slot of node.slots ?? [])
-		if (!slotNames.includes(slot.name)) problems.push(`${at}: hz:${key} has no slot ${slot.name}`)
+		if (!slotNames.includes(slot.name)) problems.push(`${at}: ts:${key} has no slot ${slot.name}`)
 	const children = node.children ?? []
-	if (spec.content === "none" && children.length > 0) problems.push(`${at}: hz:${key} is a leaf`)
+	if (spec.content === "none" && children.length > 0) problems.push(`${at}: ts:${key} is a leaf`)
 	if (spec.content === "elements" && children.some((c) => typeof c === "string"))
-		problems.push(`${at}: hz:${key} takes no text (wrap it in a text tag)`)
+		problems.push(`${at}: ts:${key} takes no text (wrap it in a text tag)`)
 	const walk = (list: ReadonlyArray<FixtureChild>, where: string) =>
 		list.forEach((c, i) => {
 			if (typeof c !== "string") problems.push(...nodeProblems(c, `${where}[${i}]`))

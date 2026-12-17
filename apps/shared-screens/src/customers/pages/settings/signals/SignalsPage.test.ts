@@ -161,5 +161,5 @@ describe("template picker", () => {
 })
 
 const firstToggle: Locator.Locator = Locator.make("the first rule's switch", (root) =>
-	Locator.all(root, Locator.tag("hz:toggle")).slice(0, 1),
+	Locator.all(root, Locator.tag("ts:toggle")).slice(0, 1),
 )

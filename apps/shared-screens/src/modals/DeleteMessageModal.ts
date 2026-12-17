@@ -3,7 +3,7 @@
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { MessageId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { closeModal, errorToast, ModalEvents, toast } from "./feedback"
 import { catchCommonWith, toFailureMessage } from "../lib/failure-message"
@@ -47,7 +47,7 @@ export class DeleteMessage extends Command.Service<DeleteMessage>()("hazel/modal
 	)
 }
 
-export const DeleteMessageModalNoDeps = Hazel.component({
+export const DeleteMessageModalNoDeps = Tessera.component({
 	name: "DeleteMessageModal",
 	props: DeleteMessageProps,
 	model: Schema.Struct({}),

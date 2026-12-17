@@ -3,7 +3,7 @@
  * status and its signal glyph, the call's buttons, and the connection's numbers.
  */
 import type { IconName, TabTint, TextTone } from "@hazel/ui/vocabulary/options"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { detectPlatform } from "../lib/keybindings/key-combo"
 import { Match } from "effect"
 import { isLiveKitCloud, type VoiceQuality, type VoiceStats } from "./protocol"
@@ -125,7 +125,7 @@ interface CallButtonsInput<Msg> {
  * still mutes it.
  */
 export const toggleButtons = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	{ call, isMuted, isDeafened, size, on, autoFocus, talk }: CallButtonsInput<Msg>,
 ) => {
 	const isConnected = call.phase === "Connected"
@@ -167,7 +167,7 @@ export const toggleButtons = <Msg>(
  * is the row's way out.
  */
 export const leaveButton = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	{ size, on }: CallButtonsInput<Msg>,
 	weight: "quiet" | "loud" = "loud",
 ) =>
@@ -192,7 +192,7 @@ interface DevicesPopoverInput<Msg> {
 }
 
 /** The gear and, under it while open, the call's audio settings (`VoiceDevicePicker.ts`). */
-export const devicesPopover = <Msg>(h: Hazel.H<Msg>, input: DevicesPopoverInput<Msg>) =>
+export const devicesPopover = <Msg>(h: Tessera.H<Msg>, input: DevicesPopoverInput<Msg>) =>
 	h.popover
 		.key("devices")
 		.open(input.isOpen)
@@ -263,7 +263,7 @@ const valueTone = (rating: Rating | null): TextTone =>
  * The connection in one word, before its numbers: `Good`, `Okay` or `Poor` with a dot in its tone
  * (`stats.ts`). Before the first reading it says so.
  */
-export const verdict = <Msg>(h: Hazel.H<Msg>, stats: VoiceStats | null) => {
+export const verdict = <Msg>(h: Tessera.H<Msg>, stats: VoiceStats | null) => {
 	const rating = overallRating(stats)
 	return rating === null
 		? h.text.key("verdict").role("label").tone("muted").children("Measuring…")
@@ -288,7 +288,7 @@ const bitrateBothLabel = (stats: VoiceStats | null) =>
  * The connection's numbers, a row each; `stats` null is before the first reading. A number that is
  * not fine is in its rating's ink, so the row to look at stands out.
  */
-export const statsRows = <Msg>(h: Hazel.H<Msg>, call: Pick<Call, "stats" | "phase" | "quality">) => {
+export const statsRows = <Msg>(h: Tessera.H<Msg>, call: Pick<Call, "stats" | "phase" | "quality">) => {
 	const stats = call.stats
 	const row = (key: string, label: string, value: string, rating: Rating | null = null) =>
 		h.property

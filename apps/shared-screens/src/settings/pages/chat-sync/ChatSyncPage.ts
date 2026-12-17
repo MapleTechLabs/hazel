@@ -4,7 +4,7 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ChannelId, OrganizationId, SyncConnectionId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { eq, or } from "@tanstack/db"
 import { Effect, Layer, Schema } from "effect"
 import { liveQuery } from "../../../app/live"
@@ -384,7 +384,7 @@ const hazelChannels = (organizationId: OrganizationId) =>
 			}),
 	)
 
-const ChatSyncPageDef = Hazel.component({
+const ChatSyncPageDef = Tessera.component({
 	name: "ChatSyncPage",
 	props: ChatSyncPageProps,
 	model: ChatSyncPageModel,

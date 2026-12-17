@@ -1,0 +1,35 @@
+{
+	"about": "The keyboard's row in a listbox (`current`), drawn as under the pointer, with its trailing detail.",
+	"root": {
+		"tag": "list",
+		"props": {
+			"role": "listbox"
+		},
+		"children": [
+			{
+				"tag": "item",
+				"key": "design",
+				"props": {
+					"title": "design",
+					"detail": "Channel",
+					"current": true
+				},
+				"events": ["press"],
+				"slots": [
+					{
+						"name": "leading",
+						"children": [
+							{
+								"tag": "icon",
+								"props": {
+									"name": "hashtag"
+								}
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	"frame": "sidebar"
+}

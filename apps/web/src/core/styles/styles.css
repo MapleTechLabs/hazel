@@ -743,7 +743,7 @@ If you want to use the typography plugin, uncomment the line below.
    (`MarkPointerOutside`, chat/html-render.ts). Pinned, highlighted and focused rows keep their own
    background. */
 [data-html-render-pointer-outside]
-	[data-hz="message"]:hover:not([data-pinned], [data-highlighted], :focus-visible) {
+	[data-ts="message"]:hover:not([data-pinned], [data-highlighted], :focus-visible) {
 	background-color: transparent;
 }
 

@@ -1,4 +1,4 @@
-// `hz:callStage`: a call's full view. Its four slots are its rows: the `header`, the `tiles` (all the room
+// `ts:callStage`: a call's full view. Its four slots are its rows: the `header`, the `tiles` (all the room
 // the bars leave), the `strip` and the `controls`. What a recipe cannot say is here: the rows, and how big
 // the tiles are.
 //
@@ -15,42 +15,42 @@ import { isSpecimen, whenConnected } from "../../focus/surface.ts"
 import { definePrimitive, option, type Primitive } from "../define.ts"
 import { ensureSheet } from "../list/runtime.ts"
 
-const ROOT = '[data-hz="callStage"]'
-const TILES = `${ROOT} > [data-hz-slot="tiles"]`
-const STRIP = `${ROOT} > [data-hz-slot="strip"]`
+const ROOT = '[data-ts="callStage"]'
+const TILES = `${ROOT} > [data-ts-slot="tiles"]`
+const STRIP = `${ROOT} > [data-ts-slot="strip"]`
 /** A tile wrapped in its right-click menu: the menu's two boxes pass the tile's size through. */
-const MENU = ':is([data-hz-slot="tiles"], [data-hz-slot="strip"]) > [data-hz="contextMenu"]'
+const MENU = ':is([data-ts-slot="tiles"], [data-ts-slot="strip"]) > [data-ts="contextMenu"]'
 
 const css = `
 ${ROOT} {
 	display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto;
 	width: 100%; height: 100%; overflow: hidden; outline: none;
 	/* Where nothing gives it a height (a gallery frame), it still has room for a row of tiles. */
-	min-height: calc(var(--hz-space-16) * 6);
+	min-height: calc(var(--ts-space-16) * 6);
 }
 /* Its hairline is inside its height, as a page's bar: the two end on one line. */
-${ROOT} > [data-hz-slot="header"] { grid-row: 1; min-width: 0; box-sizing: border-box; }
+${ROOT} > [data-ts-slot="header"] { grid-row: 1; min-width: 0; box-sizing: border-box; }
 ${TILES} {
 	grid-row: 2; min-width: 0; min-height: 0; overflow: hidden;
 	display: flex; flex-wrap: wrap; justify-content: center; align-content: center;
 }
 ${TILES} > * {
 	flex: none; min-width: 0;
-	width: var(--hz-call-tile-width, 100%); height: var(--hz-call-tile-height, auto);
+	width: var(--ts-call-tile-width, 100%); height: var(--ts-call-tile-height, auto);
 }
-${ROOT}[data-crowded] > [data-hz-slot="tiles"] { overflow-y: auto; align-content: flex-start; }
-${ROOT}[data-layout="spotlight"] > [data-hz-slot="tiles"] { flex-wrap: nowrap; align-items: stretch; }
-${ROOT}[data-layout="spotlight"] > [data-hz-slot="tiles"] > * { flex: 1 1 0; width: auto; height: 100%; aspect-ratio: auto; }
+${ROOT}[data-crowded] > [data-ts-slot="tiles"] { overflow-y: auto; align-content: flex-start; }
+${ROOT}[data-layout="spotlight"] > [data-ts-slot="tiles"] { flex-wrap: nowrap; align-items: stretch; }
+${ROOT}[data-layout="spotlight"] > [data-ts-slot="tiles"] > * { flex: 1 1 0; width: auto; height: 100%; aspect-ratio: auto; }
 ${STRIP} { grid-row: 3; min-width: 0; justify-content: safe center; scrollbar-width: none; }
 ${STRIP}:empty { display: none; }
-${STRIP} > * { flex: none; width: calc(var(--hz-space-4) * 8); aspect-ratio: 16 / 9; }
+${STRIP} > * { flex: none; width: calc(var(--ts-space-4) * 8); aspect-ratio: 16 / 9; }
 @media (width >= 48rem) {
-	${STRIP} > * { width: calc(var(--hz-space-4) * 10); }
+	${STRIP} > * { width: calc(var(--ts-space-4) * 10); }
 }
 /* A tile inside its right-click menu fills the menu's box, which is sized as a bare tile is. */
-${ROOT} > ${MENU}, ${ROOT} > ${MENU} > [data-hz-part="content"] { display: grid; min-width: 0; min-height: 0; }
-${ROOT} > ${MENU} > [data-hz-part="content"] > [data-hz="callTile"] { width: 100%; height: 100%; aspect-ratio: auto; }
-${ROOT} > [data-hz-slot="controls"] { grid-row: 4; min-width: 0; }
+${ROOT} > ${MENU}, ${ROOT} > ${MENU} > [data-ts-part="content"] { display: grid; min-width: 0; min-height: 0; }
+${ROOT} > ${MENU} > [data-ts-part="content"] > [data-ts="callTile"] { width: 100%; height: 100%; aspect-ratio: auto; }
+${ROOT} > [data-ts-slot="controls"] { grid-row: 4; min-width: 0; }
 `
 
 /** A gallery tile is never narrower than this; below it the tiles scroll instead of shrinking. */
@@ -127,8 +127,8 @@ export const primitive = definePrimitive("callStage", ({ document, tag, outer })
 
 	const clear = () => {
 		node.removeAttribute("data-crowded")
-		tiles?.style.removeProperty("--hz-call-tile-width")
-		tiles?.style.removeProperty("--hz-call-tile-height")
+		tiles?.style.removeProperty("--ts-call-tile-width")
+		tiles?.style.removeProperty("--ts-call-tile-height")
 	}
 	/** The gallery's tile size for the room there is now; a spotlight's tiles fill it by CSS. */
 	const fit = () => {
@@ -141,15 +141,15 @@ export const primitive = definePrimitive("callStage", ({ document, tag, outer })
 		if (fitted === null) return clear()
 		if (fitted.crowded) node.setAttribute("data-crowded", "")
 		else node.removeAttribute("data-crowded")
-		tiles.style.setProperty("--hz-call-tile-width", `${fitted.width}px`)
-		tiles.style.setProperty("--hz-call-tile-height", `${fitted.height}px`)
+		tiles.style.setProperty("--ts-call-tile-width", `${fitted.width}px`)
+		tiles.style.setProperty("--ts-call-tile-height", `${fitted.height}px`)
 	}
 
 	const sizes = win?.ResizeObserver === undefined ? undefined : new win.ResizeObserver(() => fit())
 	const counts = win?.MutationObserver === undefined ? undefined : new win.MutationObserver(() => fit())
 	/** The `tiles` slot arrives as a child after the stage is created, and may be replaced. */
 	const follow = () => {
-		const next = node.querySelector<HTMLElement>(':scope > [data-hz-slot="tiles"]')
+		const next = node.querySelector<HTMLElement>(':scope > [data-ts-slot="tiles"]')
 		if (next === tiles) return
 		if (tiles !== null) sizes?.unobserve(tiles)
 		counts?.disconnect()
@@ -164,7 +164,7 @@ export const primitive = definePrimitive("callStage", ({ document, tag, outer })
 	const slots = win?.MutationObserver === undefined ? undefined : new win.MutationObserver(() => follow())
 	const names = win?.MutationObserver === undefined ? undefined : new win.MutationObserver(() => follow())
 	slots?.observe(node, { childList: true })
-	names?.observe(node, { attributes: true, subtree: true, attributeFilter: ["data-hz-slot"] })
+	names?.observe(node, { attributes: true, subtree: true, attributeFilter: ["data-ts-slot"] })
 
 	// Focusable by the view only, never a Tab stop of its own.
 	node.tabIndex = -1

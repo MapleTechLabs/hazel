@@ -7,7 +7,7 @@ import { ClientData, type HazelRpc } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import type { CustomersInvalidRequestError, CustomersNotFoundError } from "@hazel/domain/rpc"
 import { CustomerSettingsId, CustomerSlaPolicyId, OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
 import type { AppRequests } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
@@ -257,7 +257,7 @@ export class RunSlaWrite extends Command.Service<RunSlaWrite>()("hazel/customers
 
 // COMPONENT
 
-const SlaDef = Hazel.component({
+const SlaDef = Tessera.component({
 	name: "SlaPage",
 	props: SlaProps,
 	model: SlaModel,

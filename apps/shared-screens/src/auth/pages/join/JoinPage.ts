@@ -4,7 +4,7 @@
  */
 import { Command, Component, Query, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Layer, Match, Option, Schema } from "effect"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { isSessionLoading, Session } from "../../../app/session"
@@ -107,7 +107,7 @@ export class JoinWorkspace extends Command.Service<JoinWorkspace>()("hazel/join/
 	)
 }
 
-const JoinDef = Hazel.component({
+const JoinDef = Tessera.component({
 	name: "JoinPage",
 	props: JoinProps,
 	model: JoinModel,

@@ -9,7 +9,7 @@ import { ClientData, HazelRpc } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { ChannelId, CustomerIssueId, MessageId, OrganizationId, UserId } from "@hazel/schema"
 import type { Content } from "@hazel/ui/vocabulary/index"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { ShowToast } from "../../../app/requests"
@@ -241,7 +241,7 @@ const assignEntries = (
 	},
 ]
 
-export const IssueControlNoDeps = Hazel.component({
+export const IssueControlNoDeps = Tessera.component({
 	name: "IssueControl",
 	props: IssueControlProps,
 	model: IssueControlModel,

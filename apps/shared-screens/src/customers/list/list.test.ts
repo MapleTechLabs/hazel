@@ -89,10 +89,10 @@ const MEMBERS: ReadonlyArray<MemberRow> = [
 	{ id: GRACE, name: "Grace Hopper", email: "grace@hazel.test", avatarUrl: null },
 ]
 
-const tagged = (tag: string) => Locator.tag(`hz:${tag}`)
+const tagged = (tag: string) => Locator.tag(`ts:${tag}`)
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 
 describe("customers list: filters, sort and columns", () => {

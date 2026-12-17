@@ -6,7 +6,7 @@ import * as View from "@effect/ui/View"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import type { FixtureNode } from "../../../../conformance/schema.ts"
-import { component, Host, HzBuilder, textParents } from "../../../../vocabulary/Hazel.ts"
+import { component, Host, HzBuilder, textParents } from "../../../../vocabulary/Tessera.ts"
 import { type TagKey, tagName } from "../../../../vocabulary/spec.ts"
 import * as WebHost from "../../../host.ts"
 
@@ -69,7 +69,7 @@ describe("lane A4 on the web host", () => {
 		mounted(
 			{ tag: "section", children: [item("general", { href: "#/general" })] },
 			async (dom, fired) => {
-				const link = dom.querySelector("a[data-hz-part=control]") as HTMLAnchorElement
+				const link = dom.querySelector("a[data-ts-part=control]") as HTMLAnchorElement
 				const plain = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })
 				link.dispatchEvent(plain)
 				await settle()
@@ -93,11 +93,11 @@ describe("lane A4 on the web host", () => {
 				],
 			},
 			async (dom) => {
-				const [thread, off] = [...dom.querySelectorAll<HTMLElement>("[data-hz=item]")]
-				expect(thread!.querySelector("[data-hz-part=subtitle]")?.textContent).toBe("Last")
-				expect(thread!.querySelector("[data-hz-part=shortcut]")?.textContent).toBe("⌘K")
+				const [thread, off] = [...dom.querySelectorAll<HTMLElement>("[data-ts=item]")]
+				expect(thread!.querySelector("[data-ts-part=subtitle]")?.textContent).toBe("Last")
+				expect(thread!.querySelector("[data-ts-part=shortcut]")?.textContent).toBe("⌘K")
 				expect(thread!.getAttribute("data-nested")).toBe("last")
-				expect(thread!.querySelector("[data-hz-part=elbow] path")?.getAttribute("d")).toContain(
+				expect(thread!.querySelector("[data-ts-part=elbow] path")?.getAttribute("d")).toContain(
 					"V-27",
 				)
 				expect((off!.querySelector("button") as HTMLButtonElement).disabled).toBe(true)
@@ -119,9 +119,9 @@ describe("lane A4 on the web host", () => {
 				],
 			},
 			async (dom) => {
-				const [design, mention] = [...dom.querySelectorAll<HTMLElement>("[data-hz=item]")]
-				expect(design!.querySelector("[data-hz-part=title]")?.textContent).toBe("design, unread")
-				expect(mention!.querySelector("[data-hz-part=title]")?.textContent).toBe("Unread: mention")
+				const [design, mention] = [...dom.querySelectorAll<HTMLElement>("[data-ts=item]")]
+				expect(design!.querySelector("[data-ts-part=title]")?.textContent).toBe("design, unread")
+				expect(mention!.querySelector("[data-ts-part=title]")?.textContent).toBe("Unread: mention")
 				expect(mention!.dataset).toMatchObject({
 					unread: "dot",
 					leadingSize: "large",
@@ -153,7 +153,7 @@ describe("lane A4 on the web host", () => {
 				],
 			},
 			async (dom, fired) => {
-				const button = dom.querySelector("[data-hz-slot=actions] button") as HTMLButtonElement
+				const button = dom.querySelector("[data-ts-slot=actions] button") as HTMLButtonElement
 				const click = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })
 				button.dispatchEvent(click)
 				await settle()
@@ -172,10 +172,10 @@ describe("lane A4 on the web host", () => {
 				children: [item("a", { href: "#" }), item("b", { href: "#" }), item("c", { href: "#" })],
 			},
 			async (dom, fired) => {
-				const disclosure = dom.querySelector("[data-hz-part=disclosure]") as HTMLButtonElement
+				const disclosure = dom.querySelector("[data-ts-part=disclosure]") as HTMLButtonElement
 				expect(disclosure.getAttribute("aria-expanded")).toBe("true")
 				disclosure.click()
-				const rows = [...dom.querySelectorAll<HTMLElement>("[data-hz=item]")]
+				const rows = [...dom.querySelectorAll<HTMLElement>("[data-ts=item]")]
 				expect(rows[0]!.getAttribute("draggable")).toBe("true")
 				const link = rows[0]!.querySelector("a")!
 				link.dispatchEvent(
@@ -211,16 +211,16 @@ describe("lane A4 on the web host", () => {
 				],
 			},
 			async (dom, fired) => {
-				const button = dom.querySelector("[data-hz=action]") as HTMLButtonElement
+				const button = dom.querySelector("[data-ts=action]") as HTMLButtonElement
 				expect(button.getAttribute("aria-haspopup")).toBe("menu")
 				button.click()
-				const menu = document.querySelector("[data-hz-menu]")!
+				const menu = document.querySelector("[data-ts-menu]")!
 				expect(menu.getAttribute("role")).toBe("menu")
 				expect(button.getAttribute("aria-expanded")).toBe("true")
 				;(menu.querySelector("[role=menuitem]") as HTMLElement).click()
 				await settle()
 				expect(fired()).toEqual(['select {"id":"create"}'])
-				expect(document.querySelector("[data-hz-menu]")).toBeNull()
+				expect(document.querySelector("[data-ts-menu]")).toBeNull()
 				expect(button.getAttribute("aria-expanded")).toBe("false")
 			},
 		))
@@ -255,7 +255,7 @@ describe("lane A4 on the web host", () => {
 				const tabs = [...dom.querySelectorAll<HTMLElement>("[role=tab]")]
 				expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false"])
 				tabs[1]!.click()
-				const backs = dom.querySelectorAll<HTMLButtonElement>("[data-hz-part=back]")
+				const backs = dom.querySelectorAll<HTMLButtonElement>("[data-ts-part=back]")
 				backs[1]!.click()
 				await settle()
 				expect(fired()).toEqual(['change {"id":"people"}', "back {}", 'pop {"depth":1}'])
@@ -264,8 +264,8 @@ describe("lane A4 on the web host", () => {
 
 	it("scrolls a list to its edges with the scrollTo command", () =>
 		mounted({ tag: "list", children: [item("a"), item("b")] }, async (dom) => {
-			const list = dom.querySelector("[data-hz=list]")!
-			const viewport = list.querySelector("[data-hz-part=viewport]") as HTMLElement
+			const list = dom.querySelector("[data-ts=list]")!
+			const viewport = list.querySelector("[data-ts-part=viewport]") as HTMLElement
 			const host = await Effect.runPromise(
 				Effect.gen(function* () {
 					return yield* Host

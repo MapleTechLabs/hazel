@@ -4,7 +4,7 @@
 import SwiftUI
 import UIKit
 
-public enum HazelTheme {
+public enum TesseraTheme {
     public enum TextRole: String, CaseIterable, Sendable {
         case body = "body"
         case label = "label"
@@ -597,12 +597,12 @@ public enum HazelTheme {
 
         /// The corner radius under the theme's radius preset.
         public var radius: CGFloat? {
-            get { baseRadius.map(HazelTheme.scaledRadius) }
-            set { baseRadius = newValue.map(HazelTheme.unscaledRadius) }
+            get { baseRadius.map(TesseraTheme.scaledRadius) }
+            set { baseRadius = newValue.map(TesseraTheme.unscaledRadius) }
         }
         public var radiusTop: CGFloat? {
-            get { baseRadiusTop.map(HazelTheme.scaledRadius) }
-            set { baseRadiusTop = newValue.map(HazelTheme.unscaledRadius) }
+            get { baseRadiusTop.map(TesseraTheme.scaledRadius) }
+            set { baseRadiusTop = newValue.map(TesseraTheme.unscaledRadius) }
         }
 
         /// `other`'s fields over these.
@@ -1620,6 +1620,7 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "leading", style: Style(color: Colors.fg2, size: 20, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "title", style: Style(truncate: true, grow: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "trailing", style: Style(layout: .row, align: .center, gap: 4, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "detail", style: Style(color: Colors.mutedFg, truncate: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "subtitle", style: Style(color: Colors.fg2, text: .caption, truncate: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "shortcut", style: Style(color: Colors.mutedFg, text: .caption, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "badge", style: Style(layout: .row, align: .center, justify: .center, background: Colors.primary, color: Colors.primaryFg, baseRadius: 9999, paddingX: 6, minHeight: 20, text: .tiny, strong: true, numeric: true, shrink: false, minWidth: 20)),
@@ -1658,6 +1659,8 @@ public enum HazelTheme {
                 Layer(when: When(options: ["style": "account"], flags: [], states: [], sizeClass: .regular), part: "leading", style: Style(size: 32)),
                 Layer(when: When(options: ["style": "account"], flags: [], states: [.hover], sizeClass: nil), part: "control", style: Style(background: Colors.accountCardHover, color: Colors.fg)),
                 Layer(when: When(options: ["style": "account"], flags: [], states: [.pressed], sizeClass: nil), part: "control", style: Style(background: Colors.accountCardHover, color: Colors.fg)),
+                Layer(when: When(options: [:], flags: ["current"], states: [], sizeClass: nil), part: "control", style: Style(background: Colors.wash, color: Colors.fg)),
+                Layer(when: When(options: [:], flags: ["current"], states: [], sizeClass: nil), part: "leading", style: Style(color: Colors.fg3)),
                 Layer(when: When(options: [:], flags: ["muted"], states: [], sizeClass: nil), part: "title", style: Style(opacity: 0.75)),
                 Layer(when: When(options: [:], flags: ["muted"], states: [], sizeClass: nil), part: "leading", style: Style(opacity: 0.6)),
                 Layer(when: When(options: [:], flags: ["destructive"], states: [], sizeClass: nil), part: "control", style: Style(color: Colors.dangerSubtleFg)),
@@ -1993,18 +1996,27 @@ public enum HazelTheme {
 
         public static let searchField = Recipe(
             primitive: "searchField",
-            defaults: ["width": "auto"],
+            defaults: ["style": "field", "width": "auto"],
             inert: [],
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .row, align: .center, background: Colors.field, borderColor: Colors.clear, borderWidth: 1, baseRadius: 8, paddingX: 11, gap: 8, fill: true, transition: 0.15, minWidth: 0)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(color: Colors.mutedFg, size: 20, shrink: false)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "input", style: Style(background: Colors.clear, color: Colors.fg, paddingY: 9, paddingStart: 1, text: .body, grow: true, minWidth: 0)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "token", style: Style(layout: .inlineRow, align: .center, background: Colors.washStrong, color: Colors.fg2, baseRadius: 6, paddingX: 6, paddingY: 2, text: .caption, strong: true, nowrap: true, shrink: false)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "completion", style: Style(color: Colors.mutedFg, text: .body, nowrap: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "shortcut", style: Style(align: .center, justify: .center, background: Colors.bg, color: Colors.fg3, borderColor: Colors.border, borderWidth: 1, baseRadius: 4, paddingX: 4, minHeight: 18, text: .micro, strong: true, shadow: "xs", nowrap: true, minWidth: 18, hidden: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 9, gap: 6)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "icon", style: Style(size: 16)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "input", style: Style(paddingY: 5, leading: 24)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "shortcut", style: Style(layout: .inlineRow)),
                 Layer(when: When(options: [:], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.fieldHover)),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.clear, baseRadius: 0, paddingX: 0, gap: 8)),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: nil), part: "icon", style: Style(hidden: true)),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: nil), part: "input", style: Style(paddingY: 0, text: .title)),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: nil), part: "completion", style: Style(text: .title)),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(paddingX: 0, gap: 8)),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [], sizeClass: .regular), part: "input", style: Style(paddingY: 0, leading: 28)),
+                Layer(when: When(options: ["style": "bare"], flags: [], states: [.hover], sizeClass: nil), part: nil, style: Style(background: Colors.clear)),
                 Layer(when: When(options: ["width": "narrow"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(shrink: false, width: 144)),
                 Layer(when: When(options: ["width": "regular"], flags: [], states: [], sizeClass: .regular), part: nil, style: Style(shrink: false, width: 256)),
             ]
@@ -2075,7 +2087,7 @@ public enum HazelTheme {
 
         public static let sheet = Recipe(
             primitive: "sheet",
-            defaults: ["style": "panel"],
+            defaults: ["style": "panel", "width": "regular", "placement": "center", "chrome": "standard"],
             inert: [],
             layers: [
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style(layout: .contents)),
@@ -2088,6 +2100,8 @@ public enum HazelTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "close", style: Style(baseRadius: 6, size: 28)),
                 Layer(when: When(options: ["style": "card"], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(background: Colors.overlay, color: Colors.overlayFg, borderWidth: 0, baseRadius: 8, paddingX: 16, paddingY: 16, rowGap: 0, shadow: "sheet-card")),
                 Layer(when: When(options: ["style": "card"], flags: [], states: [], sizeClass: .regular), part: "panel", style: Style(paddingX: 16, paddingY: 16)),
+                Layer(when: When(options: ["chrome": "none"], flags: [], states: [], sizeClass: nil), part: "panel", style: Style(paddingX: 0, paddingY: 0, rowGap: 0)),
+                Layer(when: When(options: ["chrome": "none"], flags: [], states: [], sizeClass: .regular), part: "panel", style: Style(paddingX: 0, paddingY: 0)),
             ]
         )
 
@@ -2461,6 +2475,8 @@ public enum HazelTheme {
         public struct Use: Sendable, Equatable {
             public let trigger: Trigger, motion: Spec, part: String?, backdrop: Bool, regular: Spec?
             public var stagger: Double = 0, staggerAhead: Bool = false
+            /// The option values the primitive must hold; a use with them outranks the plain one.
+            public var when: [String: String] = [:]
         }
 
         public static let fadeIn = Spec(name: "fadeIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(0), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.15, curve: Curve(0.23, 1, 0.32, 1), delay: 0, repeats: false)
@@ -2469,6 +2485,11 @@ public enum HazelTheme {
         public static let riseIn = Spec(name: "riseIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(16), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.2, curve: Curve(0.23, 1, 0.32, 1), delay: 0, repeats: false)
         public static let scaleIn = Spec(name: "scaleIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(0), scale: 0.97), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.2, curve: Curve(0.23, 1, 0.32, 1), delay: 0, repeats: false)
         public static let slideUpIn = Spec(name: "slideUpIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .fraction(1), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.2, curve: Curve(0.23, 1, 0.32, 1), delay: 0, repeats: false)
+        public static let slideDownOut = Spec(name: "slideDownOut", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 0, x: .points(0), y: .fraction(1), scale: 1), curve: nil)], duration: 0.15, curve: Curve(0.4, 0, 1, 1), delay: 0, repeats: false)
+        public static let scaleOut = Spec(name: "scaleOut", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 0, x: .points(0), y: .points(0), scale: 0.97), curve: nil)], duration: 0.15, curve: Curve(0.4, 0, 1, 1), delay: 0, repeats: false)
+        public static let dropIn = Spec(name: "dropIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(-8), scale: 0.98), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.2, curve: Curve(0.23, 1, 0.32, 1), delay: 0, repeats: false)
+        public static let dropOut = Spec(name: "dropOut", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 0, x: .points(0), y: .points(-8), scale: 0.98), curve: nil)], duration: 0.15, curve: Curve(0.4, 0, 1, 1), delay: 0, repeats: false)
+        public static let scrimOut = Spec(name: "scrimOut", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 0, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.15, curve: Curve(0.4, 0, 1, 1), delay: 0, repeats: false)
         public static let toastIn = Spec(name: "toastIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(8), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.2, curve: Curve(0.23, 1, 0.32, 1), delay: 0, repeats: false)
         public static let toastOut = Spec(name: "toastOut", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 0, x: .points(0), y: .points(8), scale: 1), curve: nil)], duration: 0.15, curve: Curve(0.4, 0, 1, 1), delay: 0, repeats: false)
         public static let messageIn = Spec(name: "messageIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(6), scale: 1), curve: nil), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1), curve: nil)], duration: 0.18, curve: Curve(0.2, 0, 0, 1), delay: 0, repeats: false)
@@ -2505,7 +2526,7 @@ public enum HazelTheme {
             "progress": [Use(trigger: .enter, motion: skeletonIn, part: nil, backdrop: false, regular: nil), Use(trigger: .loop, motion: progressSweep, part: "fill", backdrop: false, regular: nil)],
             "reactionBar": [Use(trigger: .enter, motion: reactionIn, part: "reaction", backdrop: false, regular: nil), Use(trigger: .pop, motion: reactionPop, part: "emoji", backdrop: false, regular: nil), Use(trigger: .countUp, motion: countUp, part: "count", backdrop: false, regular: nil), Use(trigger: .countDown, motion: countDown, part: "count", backdrop: false, regular: nil)],
             "select": [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
-            "sheet": [Use(trigger: .enter, motion: slideUpIn, part: "panel", backdrop: false, regular: scaleIn), Use(trigger: .enter, motion: scrimIn, part: "panel", backdrop: true, regular: nil)],
+            "sheet": [Use(trigger: .enter, motion: slideUpIn, part: "panel", backdrop: false, regular: scaleIn), Use(trigger: .enter, motion: slideUpIn, part: "panel", backdrop: false, regular: dropIn, when: ["placement": "top"]), Use(trigger: .enter, motion: scrimIn, part: "panel", backdrop: true, regular: nil), Use(trigger: .exit, motion: slideDownOut, part: "panel", backdrop: false, regular: scaleOut), Use(trigger: .exit, motion: slideDownOut, part: "panel", backdrop: false, regular: dropOut, when: ["placement": "top"]), Use(trigger: .exit, motion: scrimOut, part: "panel", backdrop: true, regular: nil)],
             "stack": [Use(trigger: .enter, motion: stepIn, part: nil, backdrop: false, regular: nil)],
             "statTile": [Use(trigger: .loop, motion: skeletonPulse, part: "skeleton", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonLine", backdrop: false, regular: nil)],
             "table": [Use(trigger: .enter, motion: skeletonIn, part: "skeleton", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonBar", backdrop: false, regular: nil)],

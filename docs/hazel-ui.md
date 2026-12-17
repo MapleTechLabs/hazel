@@ -86,7 +86,7 @@ the old framework or `Html` (since superseded: see "Phase 4").
    first built on, and its public `Renderer.Host` is the seam `cross-platform-ui.md` planned to build as
    a `RenderTarget` in a fork of that framework.
 2. **Shared screens use the `hazel` vocabulary, not annotated `Html`.** Runtime tags are namespaced
-   (`hz:item`, `hz:button`) so a host never confuses them with HTML or SVG names.
+   (`ts:item`, `ts:button`) so a host never confuses them with HTML or SVG names.
 3. **Platform-specific parts are extensions, always with a node.** An extension is declared once with
    typed props, events and the platforms that implement it. Every host creates a placeholder node for
    it, so the renderer's bookkeeping holds. The implementing platform draws its registered view there;
@@ -188,9 +188,9 @@ The renderer creates an element from its tag alone, inserts its children, and on
 props (Effect UI's renderer kernel). Props are opaque values compared with `===`; only children render and
 only handlers dispatch (`View.ts`). So:
 
-- **Slots and actions are child elements.** `.leading(x)` appends a child `hz:slot` named `leading`
-  holding `x`; `.action(icon, msg)` appends a child `hz:action` with the handler; `.fallback(x)` appends a
-  `hz:slot` named `fallback`. Only plain data (strings, numbers, booleans, option names) are props.
+- **Slots and actions are child elements.** `.leading(x)` appends a child `ts:slot` named `leading`
+  holding `x`; `.action(icon, msg)` appends a child `ts:action` with the handler; `.fallback(x)` appends a
+  `ts:slot` named `fallback`. Only plain data (strings, numbers, booleans, option names) are props.
 - **A tag's structure is fixed when it is created.** A host builds the element's own nodes at create
   time with one content parent for its children; what props change later (link vs button, an icon) the
   host swaps inside the element's own nodes. `parentOf` and `nextOf` only ever see the element's outer
@@ -214,7 +214,7 @@ only handlers dispatch (`View.ts`). So:
 
 ```ts
 // packages/ui/src/extensions/MeshBackground.ts
-export const MeshBackground = Hazel.extension({
+export const MeshBackground = Tessera.extension({
 	name: "MeshBackground",
 	props: Schema.Struct({ colors: Schema.Array(TokenColor), speed: Schema.Finite }),
 	events: { Tapped: {} },
@@ -347,8 +347,8 @@ prove nothing.
 ### Web host (`@hazel/ui/web`)
 
 - Wraps the host from `BrowserHost.layer()`, which keeps `Html.Host` and the document services
-  (visibility, connectivity, global events, animation frames, media queries). `hz:*` tags get the
-  structure their renderer builds (with `data-hz` and option attributes the generated CSS targets);
+  (visibility, connectivity, global events, animation frames, media queries). `ts:*` tags get the
+  structure their renderer builds (with `data-ts` and option attributes the generated CSS targets);
   any other tag passes through to the browser host.
 - A `hazel` root cannot use `BrowserHost.mount` (it requires an `Html` root), so it mounts with
   `Renderer.mount`. That loses `BrowserHost`'s default `HtmlScheduler`, hot reload, devtools pause and
@@ -393,7 +393,7 @@ same `Node`, so its view, handlers and scroll stay), takes its fields from the b
 A refused reset, or a fourth refusal within a minute, is not asked again. Debug builds show what happened
 in a banner (`TreeDiagnostics`). Commands reach the
 host through `Renderer.Refs` and the vocabulary's `Host` service, as `OpenTui` does; the spike stubbed
-them; `Hazel.Host`'s commands return Effects that resolve on the reply. The protocol is versioned
+them; `Tessera.Host`'s commands return Effects that resolve on the reply. The protocol is versioned
 (`WIRE_VERSION`), and Swift refuses an unknown version. `src/native/wire.ts` is the single source;
 `HazelUI/Wire/Wire.swift` mirrors it by hand, and both decode the shared goldens to the same canonical
 text (C2).
@@ -497,7 +497,7 @@ else starts.
 
 | Gate | Question                                                           | Done when                                                                                                                                                                                                                                                       |
 | ---- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| G1   | Does a typed `hazel` vocabulary work on both hosts?                | `hz:` tags with slot children, a link-vs-button prop swap, an iOS-only extension and a web-only extension: the browser draws the web parts and the placeholder, iOS draws the native parts and the fallback, both from one component; JSON props cross the wire |
+| G1   | Does a typed `hazel` vocabulary work on both hosts?                | `ts:` tags with slot children, a link-vs-button prop swap, an iOS-only extension and a web-only extension: the browser draws the web parts and the placeholder, iOS draws the native parts and the fallback, both from one component; JSON props cross the wire |
 | G6   | Codegen and parity                                                 | recipes for `item`, `section` and `button` generate CSS and Swift; the gallery pixel-diffs the `hazel` versions against the old kit's components in both themes within tolerance                                                                                |
 | G4   | JavaScriptCore on its own thread, on a device                      | measured JS cost without JIT for mount and update of the channel list; presses and batches cross threads with no dropped frames while JS is busy for 50 ms; the JS-side scheduler is in place                                                                   |
 | G8   | Per-node observation in Swift                                      | changing one row's prop redraws only that row (Instruments or a render counter), on a 500-row tree                                                                                                                                                              |
@@ -514,7 +514,7 @@ else starts.
   C0 no lane touches `bun.lock`, the root `package.json`, `project.yml`, CI files, generated files or
   lint baselines; the integrator does.
 - **C1 Vocabulary API:** every tag's builder, props, slots, events, states and options as types,
-  `Hazel.extension`, the `never` overrides and the `hazel/no-raw-escape` lint rule.
+  `Tessera.extension`, the `never` overrides and the `hazel/no-raw-escape` lint rule.
 - **C2 Wire:** op, command and reply types, `WIRE_VERSION`, golden streams.
 - **C3 Style schema:** tokens and recipe shapes, the supported CSS features, codegen interfaces.
 
@@ -617,7 +617,7 @@ in `docs/hazel-ui-phase4.md`.
 - **`text.strong`: yes,** as the only weight choice a view has.
 - **Defaults until the user says otherwise:** shared screens live in `apps/shared-screens`; the iOS app
   keeps the web-view fallback for unconverted screens during the transition; names are `hazel`
-  (runtime tags `hz:*`), `@hazel/ui` and `@hazel/client-data`.
+  (runtime tags `ts:*`), `@hazel/ui` and `@hazel/client-data`.
 - **`selected` is the channel row's active look:** the stronger wash (`wash-strong`), medium weight,
   default text colour. It is what the app shows on its most-used screen; the kit's purple `isCurrent`
   does not render as designed today (twMerge drops its tint). One selected look across the system.
@@ -626,7 +626,7 @@ in `docs/hazel-ui-phase4.md`.
 - **Default row weight is the app's (medium):** every real channel row renders at 500 because it is a
   link; the kit's unlinked row at 400 is the outlier. Recipes follow the app.
 - **The selected row's faux-medium stroke is web only;** iOS uses medium weight.
-- **`hz:stack`** (a plain column, no options) joins the vocabulary: a root needs one element (G2).
+- **`ts:stack`** (a plain column, no options) joins the vocabulary: a root needs one element (G2).
 - **Order:** the phase 0 gates run first, in parallel where they do not share files. Lanes start only
   after the gates pass and the contracts are reviewed.
 

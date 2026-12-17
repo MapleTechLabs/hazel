@@ -30,11 +30,11 @@ const FILES = `files:"${channelId}","https://cdn.test"`
 const start = () => Scene.start(FilesPageNoDeps, { channelId, orgSlug: "hazel", cdnUrl: "https://cdn.test" })
 
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const tag = (name: string): Locator.Locator =>
-	Locator.make(`<hz:${name}>`, (root) => Locator.all(root, Locator.tag(`hz:${name}`)))
+	Locator.make(`<ts:${name}>`, (root) => Locator.all(root, Locator.tag(`ts:${name}`)))
 const grid = (layout: string) => byProp("attachmentGrid", "layout", layout)
 const names = (node: Locator.Node) =>
 	(node.props?.["attachments"] as ReadonlyArray<{ readonly name: string }>).map((each) => each.name)

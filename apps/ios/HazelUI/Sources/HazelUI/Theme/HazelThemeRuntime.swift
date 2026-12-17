@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import os
 
-extension HazelTheme {
+extension TesseraTheme {
     /// What the app's theme does to the tokens (`packages/ui/src/theme.ts` `ResolvedTheme`): the
     /// colour roles it changes, resolved to sRGB in both appearances, and the radius preset's scale.
     /// The script resolves it (the derivation lives once, in TS); HazelUI only reads it.
@@ -45,14 +45,14 @@ extension HazelTheme {
     public final class Runtime: Observable, @unchecked Sendable {
         public static let shared = Runtime()
         /// Posted on the main thread after the palette changes.
-        public static let changed = Notification.Name("HazelTheme.Runtime.changed")
+        public static let changed = Notification.Name("TesseraTheme.Runtime.changed")
 
         private let registrar = ObservationRegistrar()
         private let state = OSAllocatedUnfairLock(initialState: State(palette: .generated))
 
         private struct State: Sendable {
             var palette: Palette
-            var radii: [String: CGFloat] = HazelTheme.baseRadius
+            var radii: [String: CGFloat] = TesseraTheme.baseRadius
             var revision = 0
         }
 
@@ -74,7 +74,7 @@ extension HazelTheme {
             registrar.withMutation(of: self, keyPath: \.revision) {
                 state.withLock { s in
                     s.palette = palette
-                    s.radii = HazelTheme.baseRadius.mapValues { HazelTheme.scaled($0, by: palette.radiusScale) }
+                    s.radii = TesseraTheme.baseRadius.mapValues { TesseraTheme.scaled($0, by: palette.radiusScale) }
                     s.revision += 1
                 }
             }

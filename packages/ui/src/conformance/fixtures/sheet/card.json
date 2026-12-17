@@ -1,5 +1,5 @@
 {
-	"about": "hz:sheet `style` `card` (G5): today's floating phone sheet (the customer card), 8px from the edges, the close button in its corner, the title named to assistive tech only.",
+	"about": "ts:sheet `style` `card` (G5): today's floating phone sheet (the customer card), 8px from the edges, the close button in its corner, the title named to assistive tech only.",
 	"frame": "screen",
 	"root": {
 		"tag": "sheet",

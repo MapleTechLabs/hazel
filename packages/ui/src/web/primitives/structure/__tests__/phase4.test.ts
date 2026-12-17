@@ -6,7 +6,7 @@ import * as View from "@effect/ui/View"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import type { FixtureNode } from "../../../../conformance/schema.ts"
-import { component, HzBuilder, textParents } from "../../../../vocabulary/Hazel.ts"
+import { component, HzBuilder, textParents } from "../../../../vocabulary/Tessera.ts"
 import { type TagKey, tagName, tags } from "../../../../vocabulary/spec.ts"
 import * as WebHost from "../../../host.ts"
 
@@ -87,15 +87,15 @@ describe("lane W9 (phase 4 structure) on the web host", () => {
 				},
 			},
 			async (dom) => {
-				expect(dom.querySelector("[data-hz=screen]")!.hasAttribute("data-inline-crumbs")).toBe(true)
+				expect(dom.querySelector("[data-ts=screen]")!.hasAttribute("data-inline-crumbs")).toBe(true)
 				const nav = dom.querySelector("nav[aria-label=Breadcrumb]") as HTMLElement
 				expect(
-					nav.querySelector("[data-hz-part=crumb] > [data-hz-part=crumbIcon] svg"),
+					nav.querySelector("[data-ts-part=crumb] > [data-ts-part=crumbIcon] svg"),
 				).not.toBeNull()
 				expect(nav.lastElementChild!.hasAttribute("data-trailing")).toBe(true)
-				const title = dom.querySelector("[data-hz-part=title]") as HTMLElement
+				const title = dom.querySelector("[data-ts-part=title]") as HTMLElement
 				expect(title.textContent).toBe("Release plan")
-				expect((title.querySelector("[data-hz-part=titleIcon]") as HTMLElement).hidden).toBe(false)
+				expect((title.querySelector("[data-ts-part=titleIcon]") as HTMLElement).hidden).toBe(false)
 			},
 		))
 
@@ -114,14 +114,14 @@ describe("lane W9 (phase 4 structure) on the web host", () => {
 			async (dom, fired) => {
 				const nav = dom.querySelector("nav[aria-label=Breadcrumb]") as HTMLElement
 				expect(nav.hidden).toBe(false)
-				const [link, current] = [...nav.querySelectorAll("[data-hz-part=crumb]")]
+				const [link, current] = [...nav.querySelectorAll("[data-ts-part=crumb]")]
 				expect(link!.getAttribute("href")).toBe("#customers")
 				expect(current!.getAttribute("aria-current")).toBe("page")
 				expect(
-					nav.querySelectorAll("[data-hz-part=crumbSeparator]:not([data-trailing])"),
+					nav.querySelectorAll("[data-ts-part=crumbSeparator]:not([data-trailing])"),
 				).toHaveLength(1)
-				expect(dom.querySelector("[data-hz-part=subtitle]")!.textContent).toBe("acme.com")
-				expect((dom.querySelector("[data-hz-part=metaRoom]") as HTMLElement).hidden).toBe(false)
+				expect(dom.querySelector("[data-ts-part=subtitle]")!.textContent).toBe("acme.com")
+				expect((dom.querySelector("[data-ts-part=metaRoom]") as HTMLElement).hidden).toBe(false)
 				expect(click(link!, { metaKey: true }).defaultPrevented).toBe(false)
 				expect(click(link!).defaultPrevented).toBe(true)
 				await settle()
@@ -146,10 +146,10 @@ describe("lane W9 (phase 4 structure) on the web host", () => {
 				events: ["change", "move"],
 			},
 			async (dom, fired) => {
-				expect(dom.querySelector("[data-hz=tabBar]")!.getAttribute("data-style")).toBe("page")
+				expect(dom.querySelector("[data-ts=tabBar]")!.getAttribute("data-style")).toBe("page")
 				const tabs = [...dom.querySelectorAll<HTMLElement>("[role=tab]")]
 				expect(tabs.map((tab) => tab.tagName)).toEqual(["A", "A", "BUTTON"])
-				expect(tabs[0]!.querySelector("[data-hz-part=tabIcon]")).toBeNull()
+				expect(tabs[0]!.querySelector("[data-ts-part=tabIcon]")).toBeNull()
 				expect(tabs.every((tab) => tab.getAttribute("draggable") === "true")).toBe(true)
 				expect(click(tabs[1]!, { ctrlKey: true }).defaultPrevented).toBe(false)
 				expect(click(tabs[1]!).defaultPrevented).toBe(true)
@@ -177,14 +177,14 @@ describe("lane W9 (phase 4 structure) on the web host", () => {
 				children: [{ tag: "text", children: ["Checked #support."] }],
 			},
 			async (dom, fired) => {
-				const root = dom.querySelector("[data-hz=disclosure]") as HTMLElement
-				const header = root.querySelector("[data-hz-part=header]") as HTMLButtonElement
+				const root = dom.querySelector("[data-ts=disclosure]") as HTMLElement
+				const header = root.querySelector("[data-ts-part=header]") as HTMLButtonElement
 				expect(header.getAttribute("aria-expanded")).toBe("false")
 				expect(header.getAttribute("aria-busy")).toBe("true")
 				expect(root.hasAttribute("data-running")).toBe(true)
-				const body = root.querySelector("[data-hz-part=body]")!
+				const body = root.querySelector("[data-ts-part=body]")!
 				expect(header.getAttribute("aria-controls")).toBe(body.id)
-				expect(body.querySelector("[data-hz-slot=trailing]")).not.toBeNull()
+				expect(body.querySelector("[data-ts-slot=trailing]")).not.toBeNull()
 				header.click()
 				await settle()
 				expect(fired()).toEqual(['toggle {"open":true}'])
@@ -193,12 +193,12 @@ describe("lane W9 (phase 4 structure) on the web host", () => {
 
 	it("reports a stepper's place as a progress bar with one segment per step", () =>
 		mounted({ tag: "stepper", props: { steps: 4, current: 2, label: "Step 2 of 4" } }, async (dom) => {
-			const root = dom.querySelector("[data-hz=stepper]")!
+			const root = dom.querySelector("[data-ts=stepper]")!
 			expect(root.getAttribute("role")).toBe("progressbar")
 			expect(root.getAttribute("aria-valuenow")).toBe("2")
 			expect(root.getAttribute("aria-valuemax")).toBe("4")
 			expect(root.getAttribute("aria-valuetext")).toBe("Step 2 of 4")
-			const steps = [...root.querySelectorAll<HTMLElement>("[data-hz-part=step]")]
+			const steps = [...root.querySelectorAll<HTMLElement>("[data-ts-part=step]")]
 			expect(steps.map((step) => step.dataset.done !== undefined)).toEqual([true, true, false, false])
 		}))
 
@@ -210,11 +210,11 @@ describe("lane W9 (phase 4 structure) on the web host", () => {
 				children: [{ tag: "badge", props: { label: "Pro" } }],
 			},
 			async (dom) => {
-				const root = dom.querySelector("[data-hz=property]")!
-				const label = root.querySelector("[data-hz-part=label]")!
+				const root = dom.querySelector("[data-ts=property]")!
+				const label = root.querySelector("[data-ts-part=label]")!
 				expect(root.getAttribute("aria-labelledby")).toBe(label.id)
 				expect(label.textContent).toBe("Plan")
-				expect(root.querySelector("[data-hz-part=value] > [data-hz=badge]")).not.toBeNull()
+				expect(root.querySelector("[data-ts-part=value] > [data-ts=badge]")).not.toBeNull()
 			},
 		))
 
@@ -227,11 +227,11 @@ describe("lane W9 (phase 4 structure) on the web host", () => {
 				slots: [{ name: "actions", children: [{ tag: "button", props: { label: "Export" } }] }],
 			},
 			async (dom, fired) => {
-				const bar = dom.querySelector("[data-hz=actionBar]") as HTMLElement
+				const bar = dom.querySelector("[data-ts=actionBar]") as HTMLElement
 				expect(bar.hidden).toBe(false)
 				expect(bar.getAttribute("role")).toBe("toolbar")
 				expect(bar.getAttribute("aria-label")).toBe("3 selected")
-				;(bar.querySelector("[data-hz-part=dismiss]") as HTMLButtonElement).click()
+				;(bar.querySelector("[data-ts-part=dismiss]") as HTMLButtonElement).click()
 				bar.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
 				await settle()
 				expect(fired()).toEqual(["dismiss {}", "dismiss {}"])

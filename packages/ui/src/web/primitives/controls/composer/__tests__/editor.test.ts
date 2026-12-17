@@ -14,13 +14,13 @@ const mounted: Array<EditorView> = []
 const mount = (props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string>) => {
 	const made: Primitive = composer.create({
 		document,
-		tag: "hz:composer",
+		tag: "ts:composer",
 		outer: (tagName) => {
 			const node = document.createElement(tagName)
-			node.dataset.hz = "composer"
+			node.dataset.ts = "composer"
 			return node
 		},
-		self: (node, set) => ({ tag: "hz:composer", outer: node, content: node, set, events: undefined }),
+		self: (node, set) => ({ tag: "ts:composer", outer: node, content: node, set, events: undefined }),
 	})
 	const fired: Array<readonly [string, Plain]> = []
 	made.events = {
@@ -32,7 +32,7 @@ const mount = (props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string>
 	}
 	for (const [name, value] of Object.entries(props)) made.set(name, value)
 	document.body.append(made.outer)
-	const input = made.outer.querySelector<HTMLElement>("[data-hz-part=input]")!
+	const input = made.outer.querySelector<HTMLElement>("[data-ts-part=input]")!
 	const view = editorOf(input)!
 	mounted.push(view)
 	return { node: made.outer, fired, set: made.set, input, view }
@@ -90,17 +90,17 @@ describe("composer markdown", () => {
 	})
 })
 
-describe("hz:composer editor", () => {
+describe("ts:composer editor", () => {
 	it("reports typing as revisioned changes and highlights markdown in the text", () => {
 		const { view, fired, input } = mount({ placeholder: "Message #general" }, ["change"])
 		expect(input.getAttribute("role")).toBe("textbox")
 		expect(input.getAttribute("aria-label")).toBe("Message #general")
-		expect(input.querySelector("[data-hz-part=placeholder]")?.textContent).toBe("Message #general")
+		expect(input.querySelector("[data-ts-part=placeholder]")?.textContent).toBe("Message #general")
 		type(view, "so **bold** and `code`")
 		expect(fired.at(-1)).toEqual(["change", { value: "so **bold** and `code`", rev: 22, edit: 0 }])
-		expect(input.querySelector("[data-hz-part=placeholder]")).toBeNull()
-		const styled = [...input.querySelectorAll<HTMLElement>("[data-hz-md]")].map(
-			(leaf) => `${leaf.dataset.hzMd}:${leaf.textContent}`,
+		expect(input.querySelector("[data-ts-part=placeholder]")).toBeNull()
+		const styled = [...input.querySelectorAll<HTMLElement>("[data-ts-md]")].map(
+			(leaf) => `${leaf.dataset.tsMd}:${leaf.textContent}`,
 		)
 		expect(styled).toEqual(["marker:**", "bold:bold", "marker:**", "marker:`", "code:code", "marker:`"])
 	})
@@ -175,7 +175,7 @@ describe("hz:composer editor", () => {
 		// The screen answers the press with the trigger text replaced (a Model edit) and no suggestions.
 		set("suggestions", [])
 		set("value", { text: "Thanks @[userId:u1] ", rev: 10, edit: 1 })
-		const mention = input.querySelector<HTMLElement>("[data-hz-part=mention]")!
+		const mention = input.querySelector<HTMLElement>("[data-ts-part=mention]")!
 		expect(mention.textContent).toBe("@Maya Chen")
 		expect(mention.contentEditable).toBe("false")
 		expect(fired.filter(([event]) => event === "trigger").at(-1)).toEqual([
@@ -195,7 +195,7 @@ describe("hz:composer editor", () => {
 		const url = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'/%3E"
 		const { set, input } = mount({}, ["change"])
 		set("value", { text: `Ship it ![custom-emoji:tanuki](${url})`, rev: 0, edit: 1 })
-		const image = input.querySelector<HTMLImageElement>("img[data-hz-part=customEmoji]")!
+		const image = input.querySelector<HTMLImageElement>("img[data-ts-part=customEmoji]")!
 		expect(image.getAttribute("src")).toBe(url)
 		expect(image.alt).toBe(":tanuki:")
 	})

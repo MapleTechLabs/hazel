@@ -1606,6 +1606,58 @@
 		},
 		"dark-compact/tooltip/menu": {
 			"drift": 0.683
+		},
+		"light-regular/sheet/default.chrome-none": {
+			"drift": 0.844,
+			"note": "a Tessera option (e033dba) HazelUI does not draw yet: iOS shows the default"
+		},
+		"light-regular/sheet/default.placement-top": {
+			"drift": 0.447,
+			"note": "a Tessera option (e033dba) HazelUI does not draw yet: iOS shows the default"
+		},
+		"light-regular/sheet/default.width-narrow": {
+			"drift": 0.456,
+			"note": "a Tessera option (e033dba) HazelUI does not draw yet: iOS shows the default"
+		},
+		"light-regular/sheet/default.width-wide": {
+			"drift": 0.427,
+			"note": "a Tessera option (e033dba) HazelUI does not draw yet: iOS shows the default"
+		},
+		"dark-regular/item/current": {
+			"drift": 0.271,
+			"note": "a Tessera option (e033dba) HazelUI does not draw yet: iOS shows the default"
+		},
+		"dark-regular/sheet/default.chrome-none": {
+			"drift": 0.649,
+			"note": "a Tessera option (e033dba) HazelUI does not draw yet: iOS shows the default"
+		},
+		"light-compact/searchField/states.style-bare": {
+			"drift": 0.275,
+			"note": "a Tessera option (e033dba) HazelUI does not draw yet: iOS shows the default"
+		},
+		"light-compact/sheet/default.chrome-none": {
+			"drift": 0.637,
+			"note": "a Tessera option (e033dba) HazelUI does not draw yet: iOS shows the default"
+		},
+		"light-compact/sheet/default.placement-top": {
+			"drift": 0.217,
+			"note": "a Tessera option (e033dba) HazelUI does not draw yet: iOS shows the default"
+		},
+		"light-compact/sheet/default.width-narrow": {
+			"drift": 0.217,
+			"note": "a Tessera option (e033dba) HazelUI does not draw yet: iOS shows the default"
+		},
+		"light-compact/sheet/default.width-wide": {
+			"drift": 0.217,
+			"note": "a Tessera option (e033dba) HazelUI does not draw yet: iOS shows the default"
+		},
+		"dark-compact/searchField/states.style-bare": {
+			"drift": 0.283,
+			"note": "a Tessera option (e033dba) HazelUI does not draw yet: iOS shows the default"
+		},
+		"dark-compact/sheet/default.chrome-none": {
+			"drift": 0.468,
+			"note": "a Tessera option (e033dba) HazelUI does not draw yet: iOS shows the default"
 		}
 	}
 }

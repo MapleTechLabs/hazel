@@ -136,8 +136,8 @@ describe("share channel dialog", () => {
 	test("searches after two characters, picks a workspace and sends the invite", () => {
 		const s = Scene.start(ShareChannelModalNoDeps, props)
 		expect(s.get(button("Send invite")).props?.["disabled"]).toBe(true)
-		s.fire(Locator.tag("hz:textField"), "change", query("a")).expectNone()
-		s.fire(Locator.tag("hz:textField"), "change", query("ac")).expectExact(
+		s.fire(Locator.tag("ts:textField"), "change", query("a")).expectNone()
+		s.fire(Locator.tag("ts:textField"), "change", query("ac")).expectExact(
 			SearchWorkspaces.make({ version: 2, query: "ac", organizationId: orgId, delayed: true }),
 		)
 		s.resolve(
@@ -149,7 +149,7 @@ describe("share channel dialog", () => {
 		)
 		expect(s.get(byProp("item", "title", "No slug")).props?.["disabled"]).toBe(true)
 		s.fire(byProp("item", "title", "Acme"), "press")
-			.fire(Locator.tag("hz:toggle"), "change", { checked: true })
+			.fire(Locator.tag("ts:toggle"), "change", { checked: true })
 			.fire(button("Send invite"), "press")
 			.expectExact(
 				CreateInvite.make({
@@ -171,9 +171,9 @@ describe("share channel dialog", () => {
 
 	test("a stale search answer is dropped", () => {
 		const s = Scene.start(ShareChannelModalNoDeps, props)
-			.fire(Locator.tag("hz:textField"), "change", query("ac"))
+			.fire(Locator.tag("ts:textField"), "change", query("ac"))
 			.keepPending(SearchWorkspaces)
-			.fire(Locator.tag("hz:textField"), "change", query("acm"))
+			.fire(Locator.tag("ts:textField"), "change", query("acm"))
 			.keepPending(SearchWorkspaces)
 		s.resolve(SearchWorkspaces, ShareChannelMessage.SucceededSearch({ version: 1, workspaces: [acme] }))
 		s.expect(byProp("item", "title", "Acme")).toBeAbsent()

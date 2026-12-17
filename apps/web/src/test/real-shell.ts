@@ -145,16 +145,16 @@ export const person = (id: string, name: string, state: Partial<VoicePeer> = {})
 	...state,
 })
 
-export const stage = () => document.querySelector<HTMLElement>("[data-hz=callStage]")
+export const stage = () => document.querySelector<HTMLElement>("[data-ts=callStage]")
 export const tiles = (slot: "tiles" | "strip") =>
 	Array.from(
-		stage()?.querySelectorAll<HTMLElement>(`[data-hz-slot=${slot}] [data-hz=callTile]`) ?? [],
+		stage()?.querySelectorAll<HTMLElement>(`[data-ts-slot=${slot}] [data-ts=callTile]`) ?? [],
 		(tile) => tile.getAttribute("aria-label"),
 	)
 export const sidebar = () => document.querySelector<HTMLElement>("[data-slot=sidebar-inner]")
 /** A channel list row by its title (the dock's on a wide screen, the Home page's on a phone). */
 export const row = (title: string) =>
-	Array.from(document.querySelectorAll<HTMLElement>("[data-hz=item]")).find(
+	Array.from(document.querySelectorAll<HTMLElement>("[data-ts=item]")).find(
 		(item) => stage()?.contains(item) !== true && (item.textContent ?? "").includes(title),
 	)
 export const pressRow = async (title: string) => {
@@ -270,7 +270,7 @@ export const join = async (peers: ReadonlyArray<VoicePeer>) => {
 	script.emit({ _tag: "Connected", peers })
 	script.emit({ _tag: "ChangedQuality", quality: "excellent" })
 	await until("the call's panel", () =>
-		document.querySelector("[data-slot=sidebar-voice] [data-hz=button]"),
+		document.querySelector("[data-slot=sidebar-voice] [data-ts=button]"),
 	)
 	// Its own call now: the row has nothing to join.
 	await until("the row to be the user's own", () =>

@@ -186,7 +186,7 @@ describe.runIf(inBrowser)("the call's chat in the real shell", () => {
 		)
 		chat.click()
 		const panel = await until("the call's chat", () =>
-			document.querySelector<HTMLElement>("[data-slot=voice-stage] [data-hz-key=thread-panel]"),
+			document.querySelector<HTMLElement>("[data-slot=voice-stage] [data-ts-key=thread-panel]"),
 		)
 		// Nobody has written: the chat says so. Else it starts at its first message.
 		await until("its messages", () =>
@@ -205,8 +205,8 @@ describe.runIf(inBrowser)("the call's chat in the real shell", () => {
 		expect(panel.querySelector('[aria-label="Open in full view"]')).toBeNull()
 		expect(panel.querySelector('[aria-label="Close call chat"]')).not.toBeNull()
 		// One bar across the call and its chat: both headers end on the same line.
-		const stageBar = stage()?.querySelector<HTMLElement>(':scope > [data-hz-slot="header"]')
-		const chatBar = panel.querySelector<HTMLElement>(':scope > [data-hz-part="header"]')
+		const stageBar = stage()?.querySelector<HTMLElement>(':scope > [data-ts-slot="header"]')
+		const chatBar = panel.querySelector<HTMLElement>(':scope > [data-ts-part="header"]')
 		if (shots !== "phone")
 			expect(stageBar?.getBoundingClientRect().bottom).toBe(chatBar?.getBoundingClientRect().bottom)
 		await shoot(`after-${shots}`)
@@ -214,7 +214,7 @@ describe.runIf(inBrowser)("the call's chat in the real shell", () => {
 		// Pressed again, it closes; the call is still there.
 		stage()?.querySelector<HTMLElement>('[aria-label="Close the call\'s chat"]')?.click()
 		await settle(200)
-		expect(document.querySelector("[data-slot=voice-stage] [data-hz-key=thread-panel]")).toBeNull()
+		expect(document.querySelector("[data-slot=voice-stage] [data-ts-key=thread-panel]")).toBeNull()
 		expect(stage()).not.toBeNull()
 	})
 })

@@ -4,7 +4,7 @@
  * draws the same three around the list itself. The host provides the list's and chrome's Layers.
  */
 import { UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { ChannelSidebar, ChannelSidebarProps } from "../channel-sidebar/ChannelSidebar"
 import { AccountMenu, AccountMenuProps, OrgSwitcher, OrgSwitcherProps } from "./Chrome"
@@ -20,7 +20,7 @@ export type ChatSidebarSheetProps = typeof ChatSidebarSheetProps.Type
 export const ChatSidebarSheetMessage = UiSchema.TaggedEnum({ DismissedSheet: {} })
 export const ChatSidebarSheetEvents = UiSchema.TaggedEnum({ RequestedClose: {} })
 
-export const ChatSidebarSheet = Hazel.component({
+export const ChatSidebarSheet = Tessera.component({
 	name: "ChatSidebarSheet",
 	props: ChatSidebarSheetProps,
 	model: Schema.Struct({}),

@@ -14,7 +14,7 @@ import {
 	CustomerUnmatchedRecordId,
 	OrganizationId,
 } from "@hazel/schema"
-import { type BadgeTone, type Content, Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { type BadgeTone, type Content, Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Result, Schema, Stream } from "effect"
 import { Navigate, ShowToast } from "../../../../app/requests"
 import { withData } from "../../../../app/live"
@@ -476,7 +476,7 @@ export class DeleteIgnoreRule extends Command.Service<DeleteIgnoreRule>()(
 
 // UPDATE
 
-const UnmatchedDef = Hazel.component({
+const UnmatchedDef = Tessera.component({
 	name: "UnmatchedPage",
 	props: UnmatchedProps,
 	model: UnmatchedModel,
@@ -1284,7 +1284,7 @@ const recordsTable = (
 	options: Readonly<{ label: string; isAdmin: boolean }>,
 ) => {
 	const accountsById = new Map((model.accounts ?? []).map((account) => [account.id as string, account]))
-	const cell = (column: string, ...content: ReadonlyArray<Hazel.NoTextInput<UnmatchedMessage> | null>) =>
+	const cell = (column: string, ...content: ReadonlyArray<Tessera.NoTextInput<UnmatchedMessage> | null>) =>
 		h.tableCell.column(column).children(...content)
 	const table = h.table
 		.label(options.label)

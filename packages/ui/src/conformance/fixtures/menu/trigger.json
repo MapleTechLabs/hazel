@@ -1,5 +1,5 @@
 {
-	"about": "hz:menu whose trigger slot is the view's own control (an icon action), with a single untitled group.",
+	"about": "ts:menu whose trigger slot is the view's own control (an icon action), with a single untitled group.",
 	"frame": "inline",
 	"root": {
 		"tag": "menu",

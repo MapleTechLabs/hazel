@@ -4,12 +4,12 @@ import UIKit
 // Owned by lane S2. What the controls share beyond `Tree/Styling.swift`: the recipe's border and
 // shadows (which `hzBox` leaves out), the monospaced step, the catalog icon, and recipe lookups.
 
-extension HazelTheme.Recipe {
+extension TesseraTheme.Recipe {
     /// The root and one part in one call, for a control's current options, flags and states.
     func styles(
         _ parts: [String], options: [String: String] = [:], flags: Set<String> = [],
-        states: Set<HazelTheme.State> = [], sizeClass: HazelTheme.SizeClass
-    ) -> [String: HazelTheme.Style] {
+        states: Set<TesseraTheme.State> = [], sizeClass: TesseraTheme.SizeClass
+    ) -> [String: TesseraTheme.Style] {
         var out = ["": style(options: options, flags: flags, states: states, sizeClass: sizeClass)]
         for part in parts {
             out[part] = style(part: part, options: options, flags: flags, states: states, sizeClass: sizeClass)
@@ -18,19 +18,19 @@ extension HazelTheme.Recipe {
     }
 }
 
-extension HazelTheme.Style {
+extension TesseraTheme.Style {
     /// `font(_:)`, except the theme's monospaced step (`Font.monoStep`) draws in the system monospace,
     /// as the web's `font.mono` stack does.
-    func controlFont(_ sizeClass: HazelTheme.SizeClass) -> SwiftUI.Font {
-        guard (text ?? .body) == HazelTheme.Font.monoStep else { return font(sizeClass) }
-        let size = HazelTheme.text(HazelTheme.Font.monoStep, sizeClass).size
+    func controlFont(_ sizeClass: TesseraTheme.SizeClass) -> SwiftUI.Font {
+        guard (text ?? .body) == TesseraTheme.Font.monoStep else { return font(sizeClass) }
+        let size = TesseraTheme.text(TesseraTheme.Font.monoStep, sizeClass).size
         return .system(size: size, weight: strong == true ? .medium : .regular, design: .monospaced)
     }
 
     /// The extra space between lines that makes a multi-line field's lines the step's line height.
-    func lineSpacing(_ sizeClass: HazelTheme.SizeClass) -> CGFloat {
-        let metrics = HazelTheme.text(text ?? .body, sizeClass)
-        let weight = strong == true ? HazelTheme.Font.weightStrong : HazelTheme.Font.weightRegular
+    func lineSpacing(_ sizeClass: TesseraTheme.SizeClass) -> CGFloat {
+        let metrics = TesseraTheme.text(text ?? .body, sizeClass)
+        let weight = strong == true ? TesseraTheme.Font.weightStrong : TesseraTheme.Font.weightRegular
         let natural = UIFont(name: weight >= 500 ? "Inter-Medium" : "Inter-Regular", size: metrics.size)?.lineHeight
             ?? UIFont.systemFont(ofSize: metrics.size).lineHeight
         return max(0, lineHeight(sizeClass) - natural)
@@ -42,7 +42,7 @@ extension HazelTheme.Style {
 extension View {
     /// `hzBox` plus the border (inside the box, as CSS `border-box`) and the recipe's shadow, then the
     /// opacity over all of it.
-    func hzControlBox(_ style: HazelTheme.Style, _ scheme: ColorScheme) -> some View {
+    func hzControlBox(_ style: TesseraTheme.Style, _ scheme: ColorScheme) -> some View {
         var inner = style
         inner.opacity = nil
         let width = style.borderWidth ?? 0
@@ -53,10 +53,10 @@ extension View {
             .opacity(style.opacity ?? 1)
     }
 
-    /// A shadow token (`HazelTheme.shadows`): outer shadows behind the box, masked off its inside so a
+    /// A shadow token (`TesseraTheme.shadows`): outer shadows behind the box, masked off its inside so a
     /// clear box shows none through it; inset ones as the band an unblurred offset leaves inside.
     @ViewBuilder func hzShadow(_ name: String?, _ shape: RoundedRectangle, _ scheme: ColorScheme) -> some View {
-        if let name, let set = HazelTheme.shadows[name] {
+        if let name, let set = TesseraTheme.shadows[name] {
             let layers = scheme == .dark ? set.dark : set.light
             background {
                 ZStack {
@@ -82,7 +82,7 @@ extension View {
     /// The web's focus outline on a text control: 2pt of `ring` at 70%, just outside the box.
     func hzFocusRing(_ on: Bool, _ shape: RoundedRectangle) -> some View {
         overlay {
-            if on { shape.inset(by: -2).strokeBorder(HazelTheme.Colors.ring.color.opacity(0.7), lineWidth: 2) }
+            if on { shape.inset(by: -2).strokeBorder(TesseraTheme.Colors.ring.color.opacity(0.7), lineWidth: 2) }
         }
     }
 }
@@ -136,11 +136,11 @@ extension Node {
 
 /// A style's press and hover transition (`transition`, eased by `transitionEase`, `out` when unset) as
 /// an animation; none under Reduce Motion, which finishes it at once.
-@MainActor func controlAnimation(_ style: HazelTheme.Style, reduceMotion: Bool) -> Animation? {
+@MainActor func controlAnimation(_ style: TesseraTheme.Style, reduceMotion: Bool) -> Animation? {
     controlAnimation(style.transition, ease: style.transitionEase, reduceMotion: reduceMotion)
 }
 
 @MainActor func controlAnimation(_ seconds: Double?, ease: String? = nil, reduceMotion: Bool) -> Animation? {
-    guard let seconds, !HazelMotion.reduced(reduceMotion), let (a, b, c, d) = HazelTheme.easing[ease ?? "out"] else { return nil }
+    guard let seconds, !HazelMotion.reduced(reduceMotion), let (a, b, c, d) = TesseraTheme.easing[ease ?? "out"] else { return nil }
     return .timingCurve(a, b, c, d, duration: seconds)
 }

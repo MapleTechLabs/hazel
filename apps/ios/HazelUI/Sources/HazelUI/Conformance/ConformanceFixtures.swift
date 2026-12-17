@@ -12,7 +12,7 @@ public struct ConformanceCase: Identifiable, Sendable {
     public var pending: String? = nil
 
     /// The iOS lane that owns this case's tag.
-    public var lane: String { HazelVocabulary.lanes["hz:\(tag)"] ?? "?" }
+    public var lane: String { HazelVocabulary.lanes["ts:\(tag)"] ?? "?" }
 }
 
 public enum ConformanceError: Error, Equatable {
@@ -20,7 +20,7 @@ public enum ConformanceError: Error, Equatable {
 }
 
 /// Reads the shared fixtures (`fixtures/<tag>/<name>.json`) and builds each case's tree exactly as
-/// `compile.ts` does: the node, its slots in order (each an `hz:slot`), then its children.
+/// `compile.ts` does: the node, its slots in order (each an `ts:slot`), then its children.
 public enum ConformanceFixtures {
     /// Every case under `directory`, ordered as the web orders them (by `<tag>/<name>.json`).
     public static func load(from directory: URL) throws -> [ConformanceCase] {
@@ -99,7 +99,7 @@ public enum ConformanceFixtures {
             guard let tag = input["tag"] as? String else { throw ConformanceError.malformed("tag") }
             let id = next
             next += 1
-            ops.append(["create", id, "hz:\(tag)"])
+            ops.append(["create", id, "ts:\(tag)"])
             // A keyed node carries its key as the wire prop `key` (`row-key`), as `Hazel.key` sends it.
             var props = input["props"] as? [String: Any] ?? [:]
             if let key = input["key"] as? String { props["key"] = key }
@@ -108,7 +108,7 @@ public enum ConformanceFixtures {
             for slot in input["slots"] as? [[String: Any]] ?? [] {
                 let slotId = next
                 next += 1
-                ops.append(["create", slotId, "hz:slot"])
+                ops.append(["create", slotId, "ts:slot"])
                 ops.append(["props", slotId, ["name": slot["name"] as? String ?? ""]])
                 for content in slot["children"] as? [Any] ?? [] { ops.append(["insert", slotId, try child(content), NSNull()]) }
                 ops.append(["insert", id, slotId, NSNull()])

@@ -5,7 +5,7 @@
  */
 import { Subscription, UiSchema } from "@effect/ui"
 import { BotId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { type ModalRequest, OpenModal } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
@@ -48,7 +48,7 @@ export const modalFor = (bot: Bot, action: string): ModalRequest | null =>
 				? { _tag: "DeleteBot", botId: bot.id, botName: bot.name }
 				: null
 
-const YourAppsDef = Hazel.component({
+const YourAppsDef = Tessera.component({
 	name: "YourAppsPage",
 	props: YourAppsProps,
 	model: YourAppsModel,

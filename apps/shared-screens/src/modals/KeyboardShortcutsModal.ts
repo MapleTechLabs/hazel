@@ -3,7 +3,7 @@
  * the platform's notation.
  */
 import { UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { Navigate } from "../app/requests"
 import { type AppActionId, appKeymap, KEYMAP_CATEGORIES } from "../lib/keybindings/app-keymap"
@@ -29,7 +29,7 @@ export type KeyboardShortcutsMessage = typeof KeyboardShortcutsMessage.Type
 /** Aliases of the unread-channel steps until there is mention data: not listed twice. */
 const UNLISTED: ReadonlySet<AppActionId> = new Set(["mention.previous", "mention.next"])
 
-export const KeyboardShortcutsModal = Hazel.component({
+export const KeyboardShortcutsModal = Tessera.component({
 	name: "KeyboardShortcutsModal",
 	props: KeyboardShortcutsProps,
 	model: Schema.Struct({}),

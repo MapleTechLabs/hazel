@@ -3,7 +3,7 @@
  * a spinner while the first load runs, the reason when it fails, and once loaded the rows, with a
  * notice above them when a refetch fails. Takes a `Query`'s result as the page reads it.
  */
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { Cause, Option } from "effect"
 import { type CommonReason, isRetryableReason, toFailureMessage } from "../../lib/failure-message"
 
@@ -23,14 +23,14 @@ export interface AsyncListOptions<A, Msg> {
 	/** `Couldn't load invitations` */
 	readonly failedTitle: string
 	readonly onRetry: Msg
-	readonly loaded: (data: A) => Hazel.NoTextInput<Msg>
+	readonly loaded: (data: A) => Tessera.NoTextInput<Msg>
 }
 
 export const asyncListBody = <A, Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	result: ListResult<A, CommonReason>,
 	options: AsyncListOptions<A, Msg>,
-): Hazel.NoTextInput<Msg> => {
+): Tessera.NoTextInput<Msg> => {
 	const retry = (reason: CommonReason) =>
 		isRetryableReason(reason)
 			? h.button.label("Try again").variant("secondary").size("small").on("press", options.onRetry)

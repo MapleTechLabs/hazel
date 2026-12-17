@@ -11,7 +11,7 @@
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ChannelMember } from "@hazel/domain/models"
 import { ChannelId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Option, Schema, Stream } from "effect"
 import { Navigate, OpenCommandPalette, ShowToast } from "../app/requests"
 import { AppRoute, hrefOf } from "../app/route"
@@ -94,7 +94,7 @@ export const notificationValueOf = (
 		? "Muted"
 		: shortLevelLabels[member?.notificationLevel ?? inherited]
 
-export const ChannelMenu = Hazel.component({
+export const ChannelMenu = Tessera.component({
 	name: "ChannelMenu",
 	props: ChannelMenuProps,
 	model: ChannelMenuModel,

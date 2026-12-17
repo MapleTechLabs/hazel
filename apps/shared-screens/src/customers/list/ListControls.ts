@@ -7,7 +7,7 @@
 import { UiSchema } from "@effect/ui"
 import * as Customers from "@hazel/domain/customers"
 import { UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { formatCount } from "../data/format"
 import { AccountRow, MemberRow } from "../data/queries"
@@ -107,7 +107,7 @@ const opened = (
 	fields: fieldsFor(props.filters, props.currency, model.fields),
 })
 
-const ListControlsDef = Hazel.component({
+const ListControlsDef = Tessera.component({
 	name: "CustomersListControls",
 	props: ListControlsProps,
 	model: ListControlsModel,

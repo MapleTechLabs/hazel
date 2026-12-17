@@ -498,15 +498,15 @@ describe("MessageList", () => {
 		const s = answerRowLookups(
 			Scene.start(MessageList, { ...props, starterId: starter.id }),
 		).subscription(`messages:"${channelId}"`, empty)
-		assert.isTrue(s.all(Locator.tag("hz:list")).some((list) => list.props?.["loading"] === true))
-		assert.strictEqual(s.all(Locator.tag("hz:emptyState")).length, 0)
+		assert.isTrue(s.all(Locator.tag("ts:list")).some((list) => list.props?.["loading"] === true))
+		assert.strictEqual(s.all(Locator.tag("ts:emptyState")).length, 0)
 		const answered = s.subscription(
 			`starter:"${starter.id}"`,
 			MessageListMessage.UpdatedStarter({ message: starter }),
 		)
 		assert.isTrue(
 			answered
-				.all(Locator.tag("hz:listDivider"))
+				.all(Locator.tag("ts:listDivider"))
 				.some((divider) => divider.props?.["label"] === "No replies yet"),
 		)
 	})
@@ -517,7 +517,7 @@ describe("MessageList", () => {
 		const titles = (given: Partial<typeof props> & { readonly empty?: typeof said }) =>
 			answerRowLookups(Scene.start(MessageList, { ...props, ...given }))
 				.subscription(`messages:"${channelId}"`, empty)
-				.all(Locator.tag("hz:emptyState"))
+				.all(Locator.tag("ts:emptyState"))
 				.map((state) => [state.props?.["title"], state.props?.["description"]])
 		assert.deepStrictEqual(titles({ empty: said }), [[said.title, said.description]])
 		assert.deepStrictEqual(titles({}), [["Quiet as an ocean gazing squirrel...", undefined]])
@@ -536,10 +536,10 @@ describe("MessageList", () => {
 			`starter:"${starter.id}"`,
 			MessageListMessage.UpdatedStarter({ message: starter }),
 		)
-		assert.isFalse(answered.all(Locator.tag("hz:list")).some((list) => list.props?.["loading"] === true))
+		assert.isFalse(answered.all(Locator.tag("ts:list")).some((list) => list.props?.["loading"] === true))
 		assert.isTrue(
 			answered
-				.all(Locator.tag("hz:listDivider"))
+				.all(Locator.tag("ts:listDivider"))
 				.some((divider) => divider.props?.["label"] === "No replies yet"),
 		)
 	})
@@ -566,7 +566,7 @@ describe("MessageList", () => {
 				MessageListMessage.UpdatedMessages({ order: [reply.id], upserts: [reply] }),
 			),
 		)
-		const labels = replied.all(Locator.tag("hz:listDivider")).map((divider) => divider.props?.["label"])
+		const labels = replied.all(Locator.tag("ts:listDivider")).map((divider) => divider.props?.["label"])
 		assert.include(labels, "1 reply")
 		assert.notInclude(labels, "No replies yet")
 	})
@@ -586,7 +586,7 @@ describe("MessageList", () => {
 					reactions: [{ messageId: starter.id, userId: ada, emoji: "👍" }],
 				}),
 			)
-		const row = s.all(Locator.tag("hz:message")).find((node) => node.props?.["key"] === starter.id)
+		const row = s.all(Locator.tag("ts:message")).find((node) => node.props?.["key"] === starter.id)
 		const reactions = (
 			row?.props?.["row"] as { readonly reactions?: ReadonlyArray<{ readonly emoji: string }> }
 		)?.reactions
@@ -600,9 +600,9 @@ describe("MessageList", () => {
 		const page = window(3)
 		const messages = MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page })
 		const loading = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
-			s.all(Locator.tag("hz:list")).some((list) => list.props?.["loading"] === true)
+			s.all(Locator.tag("ts:list")).some((list) => list.props?.["loading"] === true)
 		const rows = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
-			s.all(Locator.tag("hz:message")).length
+			s.all(Locator.tag("ts:message")).length
 		// Messages first (a cold load): no row draws until the users and the rest answer.
 		const first = Scene.start(MessageList, props).subscription(`messages:"${channelId}"`, messages)
 		assert.isTrue(loading(first))
@@ -625,7 +625,7 @@ describe("MessageList", () => {
 				`messages:"${channelId}"`,
 				MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }),
 			)
-			.fire(Locator.tag("hz:message"), "action", { action: "react" })
+			.fire(Locator.tag("ts:message"), "action", { action: "react" })
 			.childEmit(EmojiPicker, EmojiPickerEvents.Picked({ emoji: "🎉" }))
 			.expectExact(ToggleReaction.make({ messageId: id(1), channelId, userId: ada, emoji: "🎉" }))
 		s.resolve(ToggleReaction, MessageListMessage.CompletedCommand()).childEmit(
@@ -804,12 +804,12 @@ describe("MessageList", () => {
 					`messages:"${channelId}"`,
 					MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }),
 				)
-				.fire(Locator.tag("hz:message"), "longPress", {})
+				.fire(Locator.tag("ts:message"), "longPress", {})
 		const groups = (s: ReturnType<typeof sheetOf>) =>
 			s
-				.all(Locator.tag("hz:stack"))
+				.all(Locator.tag("ts:stack"))
 				.map((stack) => stack.children ?? [])
-				.filter((rows) => rows.length > 0 && rows.every((row) => row.tag === "hz:item"))
+				.filter((rows) => rows.length > 0 && rows.every((row) => row.tag === "ts:item"))
 				.map((rows) => rows.map((item) => item.props?.["title"]))
 		const own = sheetOf([message(1, ada, NOW)])
 		assert.deepStrictEqual(groups(own), [
@@ -818,11 +818,11 @@ describe("MessageList", () => {
 			["Delete message"],
 		])
 		const destructive = own
-			.all(Locator.tag("hz:item"))
+			.all(Locator.tag("ts:item"))
 			.filter((item) => item.props?.["destructive"] === true)
 			.map((item) => item.props?.["title"])
 		assert.deepStrictEqual(destructive, ["Delete message"])
-		const strip = own.all(Locator.tag("hz:button")).map((button) => button.props?.["label"])
+		const strip = own.all(Locator.tag("ts:button")).map((button) => button.props?.["label"])
 		assert.includeMembers(strip, ["👍", "❤️", "😂", "🎉", "👀", "🙏", "Add reaction"])
 		// The ones the user already gave are drawn on.
 		const reacted = answerRowLookups(Scene.start(MessageList, props))
@@ -836,17 +836,17 @@ describe("MessageList", () => {
 					reactions: [{ messageId: id(1), userId: ada, emoji: "👍" }],
 				}),
 			)
-			.fire(Locator.tag("hz:message"), "longPress", {})
+			.fire(Locator.tag("ts:message"), "longPress", {})
 		const on = reacted
-			.all(Locator.tag("hz:button"))
+			.all(Locator.tag("ts:button"))
 			.filter((button) => button.props?.["selected"] === true)
 			.map((button) => button.props?.["label"])
 		assert.deepStrictEqual(on, ["👍"])
 		// A strip emoji reacts and closes the sheet.
 		reacted
 			.fire(
-				Locator.make("<hz:button label=❤️>", (root) =>
-					Locator.all(root, Locator.tag("hz:button")).filter(
+				Locator.make("<ts:button label=❤️>", (root) =>
+					Locator.all(root, Locator.tag("ts:button")).filter(
 						(node) => node.props?.["label"] === "❤️",
 					),
 				),
@@ -869,12 +869,12 @@ describe("MessageList", () => {
 					`messages:"${channelId}"`,
 					MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }),
 				)
-				.fire(Locator.tag("hz:message"), "longPress", {})
+				.fire(Locator.tag("ts:message"), "longPress", {})
 		const actions = (s: ReturnType<typeof start>) =>
-			(s.get(Locator.tag("hz:message")).props?.["row"] as { actions?: ReadonlyArray<string> })
+			(s.get(Locator.tag("ts:message")).props?.["row"] as { actions?: ReadonlyArray<string> })
 				.actions ?? []
 		const sheet = (s: ReturnType<typeof start>) =>
-			s.all(Locator.tag("hz:item")).map((item) => item.props?.["title"])
+			s.all(Locator.tag("ts:item")).map((item) => item.props?.["title"])
 		assert.include(actions(start(true)), "thread")
 		assert.include(sheet(start(true)), "Reply in thread")
 		assert.notInclude(actions(start(false)), "thread")

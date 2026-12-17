@@ -8,7 +8,7 @@ import {
 	suggestedBillingIntegration,
 } from "@hazel/customer-integrations"
 import type * as Customers from "@hazel/domain/customers"
-import type { Content, Hazel } from "@hazel/ui/vocabulary/index"
+import type { Content, Tessera } from "@hazel/ui/vocabulary/index"
 import { Cause, Option } from "effect"
 import { type CommonReason, toFailureMessage } from "../../../lib/failure-message"
 import {
@@ -48,7 +48,7 @@ import { epochMsOf } from "../../../lib/instant"
 
 type Result = Customers.OverviewResult
 type Msg = Message
-type Child = Hazel.NoTextInput<Msg>
+type Child = Tessera.NoTextInput<Msg>
 type H = OverviewH
 
 interface Context {

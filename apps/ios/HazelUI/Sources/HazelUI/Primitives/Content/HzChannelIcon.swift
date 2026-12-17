@@ -10,22 +10,22 @@ struct HzChannelIcon: View {
     @Environment(\.horizontalSizeClass) private var horizontal
 
     /// The web renderer's own values: mark offsets, the partners' overlap and cut-out ring, Discord's logo.
-    private static let out = HazelTheme.space["1"] ?? 4, drop = HazelTheme.space["0.5"] ?? 2
-    private static let partnerRing: CGFloat = 1.5, discordLogo = HazelTheme.space["2.5"] ?? 10
+    private static let out = TesseraTheme.space["1"] ?? 4, drop = TesseraTheme.space["0.5"] ?? 2
+    private static let partnerRing: CGFloat = 1.5, discordLogo = TesseraTheme.space["2.5"] ?? 10
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let sizeClass = HazelTheme.SizeClass(horizontal)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
         let options = node.options(["sync"])
         let isPrivate = node[prop: "private"]?.bool == true
-        let recipe = HazelTheme.Recipes.channelIcon
+        let recipe = TesseraTheme.Recipes.channelIcon
         let part = { (name: String) in
             recipe.style(part: name, options: options, flags: isPrivate ? ["private"] : [], sizeClass: sizeClass)
         }
         let customer = node[prop: "customer"].flatMap(Self.logo)
         let partners = (node[prop: "partners"]?.array ?? []).compactMap(Self.logo).prefix(2)
         let sync = options["sync"].flatMap { $0 == "none" ? nil : $0 }
-        let fill = HazelTheme.Colors.bg.color
+        let fill = TesseraTheme.Colors.bg.color
         let lock = part("lock"), partner = part("partner"), mark = part("sync"), syncLogo = part("syncLogo")
         let side = part("glyph").size ?? 20
         glyph(customer, isPrivate, part, sizeClass)
@@ -66,7 +66,7 @@ struct HzChannelIcon: View {
     }
 
     @ViewBuilder private func glyph(
-        _ customer: Logo?, _ isPrivate: Bool, _ part: (String) -> HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass
+        _ customer: Logo?, _ isPrivate: Bool, _ part: (String) -> TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass
     ) -> some View {
         if let customer {
             let logo = part("logo")
@@ -75,7 +75,7 @@ struct HzChannelIcon: View {
         } else if let emoji = node[prop: "emoji"]?.string, !emoji.isEmpty {
             let style = part("emoji")
             Text(verbatim: emoji)
-                .font(.system(size: HazelTheme.text(style.text ?? .body, sizeClass).size))
+                .font(.system(size: TesseraTheme.text(style.text ?? .body, sizeClass).size))
                 .lineLimit(1)
                 .fixedSize()
         } else {

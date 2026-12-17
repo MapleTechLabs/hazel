@@ -2,14 +2,14 @@
 import { Renderer, UiSchema } from "@effect/ui"
 import { Effect, Schema } from "effect"
 import { expect, it } from "vitest"
-import { Hazel } from "../../vocabulary/index.ts"
+import { Tessera } from "../../vocabulary/index.ts"
 import * as WebHost from "../host.ts"
 
 const entries = [{ entries: [{ id: "copy", label: "Copy" }] }]
 const Msg = UiSchema.TaggedEnum({ Selected: { id: Schema.String } })
 
 /** A menu and a context menu that never open (`overlay-styles-on-create`). */
-const Closed = Hazel.component({
+const Closed = Tessera.component({
 	name: "Closed",
 	props: Schema.Struct({}),
 	model: Schema.Struct({}),
@@ -31,8 +31,8 @@ it("menu and contextMenu install the closed-panel CSS when created, before any o
 		document.body.append(root)
 		yield* Renderer.mount(Closed, {}, root)
 		yield* Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 20)))
-		expect(document.head.querySelector("style[data-hz-overlays]")).not.toBeNull()
-		const panels = [...root.querySelectorAll<HTMLElement>("[data-hz-part=panel]")]
+		expect(document.head.querySelector("style[data-ts-overlays]")).not.toBeNull()
+		const panels = [...root.querySelectorAll<HTMLElement>("[data-ts-part=panel]")]
 		expect(panels.length).toBe(4)
 		for (const panel of panels) {
 			expect(panel.hasAttribute("data-open")).toBe(false)

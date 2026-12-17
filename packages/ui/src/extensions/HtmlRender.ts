@@ -5,7 +5,7 @@
  * it to the page, themes it and offers "Show more" and fullscreen.
  */
 import { Schema } from "effect"
-import { extension } from "../vocabulary/Hazel.ts"
+import { extension } from "../vocabulary/Tessera.ts"
 
 export const HtmlRenderMode = Schema.Literals(["inline", "fullscreen"])
 export type HtmlRenderMode = typeof HtmlRenderMode.Type

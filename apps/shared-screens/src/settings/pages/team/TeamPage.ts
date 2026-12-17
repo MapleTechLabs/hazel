@@ -6,7 +6,7 @@ import { UiSchema } from "@effect/ui"
 import { Subscription } from "@effect/ui"
 import type { ClientData } from "@hazel/client-data"
 import { OrganizationId, OrganizationMemberId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import type { BadgeTone } from "@hazel/ui/vocabulary/options"
 import { eq } from "@tanstack/db"
 import { Schema, Stream } from "effect"
@@ -124,7 +124,7 @@ const COLUMNS = [
 	{ key: "actions", label: "Actions", width: "regular", align: "end", optional: true },
 ] as const
 
-const TeamDef = Hazel.component({
+const TeamDef = Tessera.component({
 	name: "TeamPage",
 	props: TeamProps,
 	model: TeamModel,
@@ -137,7 +137,7 @@ const memberRow = (h: H, member: TeamMember, current: TeamMember | undefined) =>
 	const status = getEffectivePresenceStatus(
 		member.presenceLastSeenMs === null ? null : { status: member.presenceStatus },
 	)
-	const cell = (column: string, ...content: ReadonlyArray<Hazel.NoTextInput<TeamMessage>>) =>
+	const cell = (column: string, ...content: ReadonlyArray<Tessera.NoTextInput<TeamMessage>>) =>
 		h.tableCell.column(column).children(...content)
 	// HAZEL-GAP(p4-table-cell-wrap): on a phone today's email wraps anywhere (`break-all`) and the name
 	// ends in an ellipsis; here both clip at the cell's edge.

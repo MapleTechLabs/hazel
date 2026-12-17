@@ -68,7 +68,7 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   switching organization or refreshing the user redraws the shell, with no restart. The sign-in and
   onboarding gate is shared too (`app/gate.ts`): signed out, the phone's shell stands on the sign-in
   route; signed in to no workspace, on onboarding or the workspace list, as `/` sends the web. The install (`Install`) is in `app/screens.ts`.
-- **The phone** is `phone/PhoneShell` (the system tab bar over a `hz:navigation` per tab, every tab's
+- **The phone** is `phone/PhoneShell` (the system tab bar over a `ts:navigation` per tab, every tab's
   screens kept alive, native toasts) and its navigation queue (`phone/navigation.ts`). The script
   (`apps/ios/script/`) boots and mounts the one shell, signed in or not (`entry.ts`); `phone-host.ts` holds the
   phone's own decisions. What the phone does not do yet shows a "not on iPhone yet" toast.
@@ -78,8 +78,8 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   does to the tokens is derived once, in `packages/ui/src/theme.ts` (the web's CSS variables
   come from the same tables); the script resolves it to sRGB and hands it to the shell
   (`__native.shell.theme`, `Hazel/ThemeSettings.swift`), which keeps it in UserDefaults, installs it
-  in `HazelTheme.Runtime` (token colours and radii read it, live) and sets the display mode on every
-  window. Before any is kept, the app draws the default theme (`HazelTheme.defaultPalette`, generated).
+  in `TesseraTheme.Runtime` (token colours and radii read it, live) and sets the display mode on every
+  window. Before any is kept, the app draws the default theme (`TesseraTheme.defaultPalette`, generated).
 
 ### Voice calls
 
@@ -151,7 +151,7 @@ Every phase is a PR in a stack against `main`. Verify on the simulator through T
 | Phase | Work                                                                                                                                                                 | Proof                                                                                |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | N0    | `Hazel` target: HazelUI, the JavaScriptCore runtime, sign-in and the keychain session from the hybrid, a web fallback view                                           | Sign-in reaches the native root; a fallback route shows                              |
-| N1    | Route table in shared code; the native root: `hz:tabBar`, one `hz:navigation` per tab, route and stack in sync, deep links                                           | Recordings: tabs, push, swipe back, a cancelled swipe, a deep link                   |
+| N1    | Route table in shared code; the native root: `ts:tabBar`, one `ts:navigation` per tab, route and stack in sync, deep links                                           | Recordings: tabs, push, swipe back, a cancelled swipe, a deep link                   |
 | N2    | Chat: channel list, DMs, Activity as tab roots; the conversation and thread as shared screens (lanes PC8, PC9); native message and row menus; emoji picker; composer | Screenshots against the web; 120 Hz scroll logs; typing, sending, reactions, threads |
 | N3    | Notifications, profile, More, the phone's settings pages; the stubs they need (choiceGroup, slider, banner, property, disclosure, ...); customers in the fallback    | Snapshot tests per renderer; screenshots per flow                                    |
 | N4    | Push opening its screen, photo picker and uploads, share, lightbox                                                                                                   | A device run with G4 and G7 numbers                                                  |

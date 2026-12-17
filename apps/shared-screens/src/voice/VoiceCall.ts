@@ -16,7 +16,7 @@
  */
 import { Command, Component, Subscription } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Match, Schema, Stream } from "effect"
 import { ShowToast } from "../app/requests"
 import { AppRoute, hrefOf } from "../app/route"
@@ -559,7 +559,7 @@ export const update = (model: VoiceCallModel, message: VoiceCallMessage, props: 
 	})
 }
 
-export const VoiceCall = Hazel.component({
+export const VoiceCall = Tessera.component({
 	name: "VoiceCall",
 	props: VoiceCallProps,
 	model: VoiceCallModel,

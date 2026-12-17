@@ -86,7 +86,7 @@ final class RedrawTests: XCTestCase {
         let beforeInsertLists = RenderCounter.listCounts
         let newId = 100_000
         try tree.apply(WireDecoder.decode(Fixture.batch(seq: 4, ops: [
-            #"["create",\#(newId),"hz:item"]"#, #"["props",\#(newId),{"title":"new"}]"#,
+            #"["create",\#(newId),"ts:item"]"#, #"["props",\#(newId),{"title":"new"}]"#,
             #"["insert",2,\#(newId),\#(Fixture.rowId(0))]"#,
         ])))
         await settle(controller)
@@ -118,7 +118,7 @@ final class RedrawTests: XCTestCase {
         // Row 101's badge is 1 (`i % 5`): 1 to 42 rolls up.
         try tree.apply(WireDecoder.decode(Fixture.badge(row: 101, value: 42, seq: 2)))
         await settle(controller)
-        try? await Task.sleep(for: .seconds(HazelTheme.Motion.countUp.duration + 0.1))
+        try? await Task.sleep(for: .seconds(TesseraTheme.Motion.countUp.duration + 0.1))
         await settle(controller)
         XCTAssertEqual(delta(since: before), [Fixture.rowId(101): 1], "the roll redraws no other view")
         XCTAssertEqual(delta(since: beforeLists, RenderCounter.listCounts), [:])

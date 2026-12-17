@@ -3,7 +3,7 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ChannelId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray } from "@tanstack/db"
 import { Effect, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
@@ -113,7 +113,7 @@ const emptyText = (model: JoinChannelModel, unjoined: ReadonlyArray<BrowsedChann
 			? "You've already joined all available channels"
 			: "No channels available to join"
 
-export const JoinChannelModalNoDeps = Hazel.component({
+export const JoinChannelModalNoDeps = Tessera.component({
 	name: "JoinChannelModal",
 	props: JoinChannelProps,
 	model: JoinChannelModel,

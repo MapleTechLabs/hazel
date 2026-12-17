@@ -5,7 +5,7 @@
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { Theme } from "@hazel/domain/models"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { SetTheme, ThemePreference } from "../../../app/requests"
 import { BUILT_IN_PRESETS, GRAY_PALETTE_LABELS, getBuiltInPreset } from "../../../lib/theme/presets"
@@ -101,7 +101,7 @@ const PRESET_ITEMS = BUILT_IN_PRESETS.map((preset) => ({
 	},
 }))
 
-export const AppearancePageNoDeps = Hazel.component({
+export const AppearancePageNoDeps = Tessera.component({
 	name: "AppearancePage",
 	props: Schema.Struct({ theme: ThemePreference }),
 	model: Schema.Struct({

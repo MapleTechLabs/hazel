@@ -3,7 +3,7 @@
  * the closed sets and the closed escape hatches (`attr`, `attrs`, `prop`, `h.el`, text placement).
  */
 import { MeshBackground } from "../demo/extensions.ts"
-import { actionMenu, type H } from "./Hazel.ts"
+import { actionMenu, type H } from "./Tessera.ts"
 
 export const closed = (h: H<"m">) => [
 	h.item.title("ok").badge(2).selected().href("#/x").leading(h.icon.name("hashtag")).on("press", "m"),

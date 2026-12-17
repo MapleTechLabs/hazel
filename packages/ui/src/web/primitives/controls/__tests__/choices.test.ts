@@ -6,7 +6,7 @@ import { create, type Primitive } from "../../../primitives.ts"
 import { snap } from "@mapletechlabs/tessera/web/primitives/controls/slider"
 
 const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string> = []) => {
-	const primitive = create(document, `hz:${tag}`) as Primitive
+	const primitive = create(document, `ts:${tag}`) as Primitive
 	const fired: Array<readonly [string, Plain]> = []
 	primitive.events = {
 		handlers: Object.fromEntries(on.map((name) => [name, name])),
@@ -26,8 +26,8 @@ const key = (target: Element, name: string) => {
 	return event
 }
 const part = <E extends Element = HTMLElement>(node: Element, name: string) =>
-	node.querySelector(`[data-hz-part=${name}]`) as E
-const options = (node: Element) => [...node.querySelectorAll<HTMLButtonElement>("[data-hz-part=option]")]
+	node.querySelector(`[data-ts-part=${name}]`) as E
+const options = (node: Element) => [...node.querySelectorAll<HTMLButtonElement>("[data-ts-part=option]")]
 
 const theme: Array<Plain> = [
 	{ value: "light", label: "Light" },
@@ -37,7 +37,7 @@ const theme: Array<Plain> = [
 
 afterEach(() => document.body.replaceChildren())
 
-describe("hz:choiceGroup", () => {
+describe("ts:choiceGroup", () => {
 	it("is a labelled radiogroup with one tab stop on the selected radio", () => {
 		const { node } = mount("choiceGroup", { label: "Theme", options: theme, selected: ["dark"] })
 		const group = part(node, "options")
@@ -140,7 +140,7 @@ describe("hz:choiceGroup", () => {
 	})
 })
 
-describe("hz:toggle checkbox", () => {
+describe("ts:toggle checkbox", () => {
 	it("is a checkbox before its label; mixed asks for checked", () => {
 		const { node, fired, set } = mount(
 			"toggle",
@@ -167,7 +167,7 @@ describe("hz:toggle checkbox", () => {
 	})
 })
 
-describe("hz:button removable", () => {
+describe("ts:button removable", () => {
 	it("a press on the mark or Delete raises remove, not press", () => {
 		const { node, fired } = mount("button", { label: "Plan: Pro", variant: "chip", removable: true }, [
 			"press",
@@ -188,16 +188,16 @@ describe("hz:button removable", () => {
 
 	it("on touch a chip's own hit area sits under its remove mark's", () => {
 		mount("button", { label: "Plan: Pro", variant: "chip", removable: true })
-		const sheet = document.querySelector("style[data-hz-renderer=controls]")?.textContent ?? ""
+		const sheet = document.querySelector("style[data-ts-renderer=controls]")?.textContent ?? ""
 		const coarse = sheet.slice(sheet.indexOf("@media (pointer: coarse)"))
 		// Both are under the chip's content in its own stacking context; the mark's is the upper one.
-		expect(coarse).toMatch(/\[data-hz=button\]\[data-variant=chip\] \{ isolation: isolate; \}/)
-		expect(coarse).toMatch(/\[data-hz=button\]\[data-variant=chip\]::after \{ z-index: -2; \}/)
-		expect(coarse).toMatch(/> \[data-hz-part=remove\]::after \{[^}]*z-index: -1;/)
+		expect(coarse).toMatch(/\[data-ts=button\]\[data-variant=chip\] \{ isolation: isolate; \}/)
+		expect(coarse).toMatch(/\[data-ts=button\]\[data-variant=chip\]::after \{ z-index: -2; \}/)
+		expect(coarse).toMatch(/> \[data-ts-part=remove\]::after \{[^}]*z-index: -1;/)
 	})
 })
 
-describe("hz:slider", () => {
+describe("ts:slider", () => {
 	it("is a labelled role=slider with its range and value text", () => {
 		const { node } = mount("slider", { label: "Volume", value: 0.6, max: 1, step: 0.1, valueText: "60%" })
 		const thumb = part(node, "thumb")
@@ -216,7 +216,7 @@ describe("hz:slider", () => {
 		const reading = part(node, "level")
 		expect(reading.hidden).toBe(false)
 		expect(node.hasAttribute("data-metered")).toBe(true)
-		expect(node.style.getPropertyValue("--hz-slider-level")).toBe("25%")
+		expect(node.style.getPropertyValue("--ts-slider-level")).toBe("25%")
 		expect(node.hasAttribute("data-passing")).toBe(false)
 		set("level", 70)
 		expect(node.hasAttribute("data-passing")).toBe(true)
@@ -271,9 +271,9 @@ describe("hz:slider", () => {
 		expect(fired.map(([, payload]) => payload)).toEqual([{ value: 90 }, { value: 20 }])
 		expect(node.hasAttribute("data-dragging")).toBe(false)
 		// The page scrolls from the label row and, up and down, from the track; only the thumb holds a touch.
-		const sheet = document.querySelector("style[data-hz-renderer=choices]")?.textContent ?? ""
-		expect(sheet).toMatch(/\[data-hz=slider\] > \[data-hz-part=track\] \{[^}]*touch-action: pan-y/)
-		expect(sheet).not.toMatch(/\[data-hz=slider\] \{[^}]*touch-action/)
+		const sheet = document.querySelector("style[data-ts-renderer=choices]")?.textContent ?? ""
+		expect(sheet).toMatch(/\[data-ts=slider\] > \[data-ts-part=track\] \{[^}]*touch-action: pan-y/)
+		expect(sheet).not.toMatch(/\[data-ts=slider\] \{[^}]*touch-action/)
 	})
 
 	it("a touch on the track waits: a scroll sends nothing, a move along it drags, a tap jumps", () => {

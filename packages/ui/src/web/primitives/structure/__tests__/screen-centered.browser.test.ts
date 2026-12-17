@@ -28,25 +28,25 @@ afterEach(() => {
 const mount = () => {
 	const made: Primitive = Screen.primitive.create({
 		document,
-		tag: "hz:screen",
+		tag: "ts:screen",
 		outer: (tagName) => {
 			const node = document.createElement(tagName)
-			node.dataset.hz = "screen"
+			node.dataset.ts = "screen"
 			return node
 		},
-		self: (node, set) => ({ tag: "hz:screen", outer: node, content: node, set, events: undefined }),
+		self: (node, set) => ({ tag: "ts:screen", outer: node, content: node, set, events: undefined }),
 	})
 	made.set("surface", "centered")
 	made.set("title", "Sign in to Hazel")
 	made.set("subtitle", "Welcome back.")
 	const aside = document.createElement("span")
-	aside.dataset.hz = "slot"
-	aside.dataset.hzSlot = "aside"
+	aside.dataset.ts = "slot"
+	aside.dataset.tsSlot = "aside"
 	const mark = document.createElement("div")
 	mark.style.cssText = "width: 96px; height: 32px; flex: 1 1 auto;"
 	aside.append(mark)
 	const row = document.createElement("div")
-	row.dataset.hz = "stack"
+	row.dataset.ts = "stack"
 	row.style.height = "120px"
 	made.content.append(aside, row)
 	const frame = document.createElement("div")
@@ -57,7 +57,7 @@ const mount = () => {
 		screen: made.outer,
 		aside,
 		row,
-		header: made.outer.querySelector<HTMLElement>('[data-hz-part="header"]')!,
+		header: made.outer.querySelector<HTMLElement>('[data-ts-part="header"]')!,
 	}
 }
 

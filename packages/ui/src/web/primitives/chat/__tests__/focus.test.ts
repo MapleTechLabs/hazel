@@ -7,7 +7,7 @@ import { chatCss } from "../styles.ts"
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
 
 const mount = async (tag: string, props: Readonly<Record<string, unknown>>) => {
-	const primitive = create(document, `hz:${tag}`) as Primitive
+	const primitive = create(document, `ts:${tag}`) as Primitive
 	const fired: Array<string> = []
 	primitive.events = {
 		handlers: { action: "action" },
@@ -37,15 +37,15 @@ const row = (mine: boolean) => ({
 	actions: ["react", "reply", "copy"],
 })
 
-describe("hz:message focus across a redraw", () => {
+describe("ts:message focus across a redraw", () => {
 	it("returns focus to the toggled reaction's new pill", async () => {
 		const { set, find } = await mount("message", { row: row(false) })
-		const pill = find('[data-hz-part=reaction][data-emoji="👍"]')
+		const pill = find('[data-ts-part=reaction][data-emoji="👍"]')
 		pill?.focus()
 		expect(document.activeElement).toBe(pill)
 		set("row", row(true) as never)
 		await settle()
-		const next = find('[data-hz-part=reaction][data-emoji="👍"]')
+		const next = find('[data-ts-part=reaction][data-emoji="👍"]')
 		expect(next).not.toBe(pill)
 		expect(next?.hasAttribute("data-mine")).toBe(true)
 		expect(document.activeElement).toBe(next)
@@ -53,18 +53,18 @@ describe("hz:message focus across a redraw", () => {
 
 	it("returns focus to the same toolbar tool", async () => {
 		const { set, find } = await mount("message", { row: row(false) })
-		const tool = find("[data-hz-part=tool][data-action=reply]")
+		const tool = find("[data-ts-part=tool][data-action=reply]")
 		tool?.focus()
 		set("pinned", true)
 		await settle()
-		const next = find("[data-hz-part=tool][data-action=reply]")
+		const next = find("[data-ts-part=tool][data-action=reply]")
 		expect(next).not.toBe(tool)
 		expect(document.activeElement).toBe(next)
 	})
 
 	it("falls back to the row when the focused control is gone", async () => {
 		const { node, set, find } = await mount("message", { row: row(false) })
-		find('[data-hz-part=reaction][data-emoji="🎉"]')?.focus()
+		find('[data-ts-part=reaction][data-emoji="🎉"]')?.focus()
 		set("row", { ...row(false), reactions: reactions(false).slice(0, 1) } as never)
 		await settle()
 		expect(document.activeElement).toBe(node)
@@ -81,53 +81,53 @@ describe("hz:message focus across a redraw", () => {
 	})
 })
 
-describe("hz:reactionBar focus across a redraw", () => {
+describe("ts:reactionBar focus across a redraw", () => {
 	it("returns focus to the toggled pill, else to the bar's last pill", async () => {
 		const { set, find } = await mount("reactionBar", { reactions: reactions(false), addable: true })
-		const pill = find('[data-hz-part=reaction][data-emoji="🎉"]')
+		const pill = find('[data-ts-part=reaction][data-emoji="🎉"]')
 		pill?.focus()
 		set("reactions", [reactions(false)[0], { emoji: "🎉", count: 2, mine: true }] as never)
 		await settle()
-		const next = find('[data-hz-part=reaction][data-emoji="🎉"]')
+		const next = find('[data-ts-part=reaction][data-emoji="🎉"]')
 		expect(next).not.toBe(pill)
 		expect(document.activeElement).toBe(next)
 		set("reactions", reactions(false).slice(0, 1) as never)
 		await settle()
-		expect(document.activeElement).toBe(find("[data-hz-part=addReaction]"))
+		expect(document.activeElement).toBe(find("[data-ts-part=addReaction]"))
 	})
 })
 
-describe("hz:message focus from a tap", () => {
+describe("ts:message focus from a tap", () => {
 	const tap = (target: Element, pointerType = "touch") =>
 		target.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, isPrimary: true, pointerType }))
 
 	it("focuses the row when its text is tapped", async () => {
 		const { node, find } = await mount("message", { row: row(false) })
-		tap(find("[data-hz-part=text]")!)
+		tap(find("[data-ts-part=text]")!)
 		expect(document.activeElement).toBe(node)
 	})
 
 	it("leaves a mouse's focus to the browser", async () => {
 		const { node, find } = await mount("message", { row: row(false) })
-		tap(find("[data-hz-part=text]")!, "mouse")
+		tap(find("[data-ts-part=text]")!, "mouse")
 		expect(document.activeElement).not.toBe(node)
 	})
 
 	it("leaves a tapped control its own focus", async () => {
 		const { node, find } = await mount("message", { row: row(false) })
-		tap(find('[data-hz-part=reaction][data-emoji="👍"]')!)
+		tap(find('[data-ts-part=reaction][data-emoji="👍"]')!)
 		expect(document.activeElement).not.toBe(node)
 		// Focus already in the row stays where it is.
-		const tool = find("[data-hz-part=tool][data-action=reply]")
+		const tool = find("[data-ts-part=tool][data-action=reply]")
 		tool?.focus()
-		tap(find("[data-hz-part=text]")!)
+		tap(find("[data-ts-part=text]")!)
 		expect(document.activeElement).toBe(tool)
 	})
 
 	it("drops that tap's click on a tool it has just shown, and no later one", async () => {
 		const { find, fired } = await mount("message", { row: row(false) })
-		const tool = find("[data-hz-part=tool][data-action=reply]")!
-		tap(find("[data-hz-part=text]")!)
+		const tool = find("[data-ts-part=tool][data-action=reply]")!
+		tap(find("[data-ts-part=text]")!)
 		tool.click()
 		expect(fired).toEqual([])
 		tool.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }))
@@ -137,16 +137,16 @@ describe("hz:message focus from a tap", () => {
 
 	it("lets the tap's own click through when it lands off the toolbar", async () => {
 		const { find, fired } = await mount("message", { row: row(false) })
-		const text = find("[data-hz-part=text]")!
+		const text = find("[data-ts-part=text]")!
 		tap(text)
 		text.click()
-		find("[data-hz-part=tool][data-action=reply]")!.click()
+		find("[data-ts-part=tool][data-action=reply]")!.click()
 		expect(fired).toEqual(['action {"action":"reply"}'])
 	})
 
 	it("leaves a text selection alone", async () => {
 		const { node, find } = await mount("message", { row: row(false) })
-		const text = find("[data-hz-part=text]")!
+		const text = find("[data-ts-part=text]")!
 		document.getSelection()?.selectAllChildren(text)
 		expect(document.getSelection()?.isCollapsed).toBe(false)
 		tap(text)
@@ -163,12 +163,12 @@ describe("the chat stylesheet", () => {
 	})
 
 	it("reveals the toolbar and gutter time on keyboard focus, not on the focus a click leaves", () => {
-		expect(chatCss).not.toContain('[data-hz="message"]:is(:hover')
+		expect(chatCss).not.toContain('[data-ts="message"]:is(:hover')
 		expect(chatCss).toContain(
-			'[data-hz="message"]:is(:focus-visible, :has(:focus-visible), [data-more-open]) > [data-hz-part="toolbar"]',
+			'[data-ts="message"]:is(:focus-visible, :has(:focus-visible), [data-more-open]) > [data-ts-part="toolbar"]',
 		)
 		expect(chatCss).toContain(
-			'[data-hz="message"]:is(:focus-visible, :has(:focus-visible)) [data-hz-part="gutterTime"]',
+			'[data-ts="message"]:is(:focus-visible, :has(:focus-visible)) [data-ts-part="gutterTime"]',
 		)
 	})
 
@@ -182,31 +182,31 @@ describe("the chat stylesheet", () => {
 	it("reveals them on touch from the focus a tap leaves, and only there", () => {
 		const touch = under("(hover: none)")
 		expect(touch).toContain(
-			'[data-hz="message"]:focus-within > [data-hz-part="toolbar"] { opacity: 1; pointer-events: auto; }',
+			'[data-ts="message"]:focus-within > [data-ts-part="toolbar"] { opacity: 1; pointer-events: auto; }',
 		)
 		expect(touch).toContain(
-			'[data-hz="message"]:focus-within [data-hz-part="gutterTime"] { opacity: 1; }',
+			'[data-ts="message"]:focus-within [data-ts-part="gutterTime"] { opacity: 1; }',
 		)
-		expect(chatCss.split('[data-hz="message"]:focus-within')).toHaveLength(3)
+		expect(chatCss.split('[data-ts="message"]:focus-within')).toHaveLength(3)
 	})
 
 	it("always shows a files tile's download where nothing hovers", () => {
 		expect(under("(hover: none), (width < 48rem)")).toContain(
-			'[data-hz="attachmentGrid"] [data-hz-part="tileActions"] { opacity: 1;',
+			'[data-ts="attachmentGrid"] [data-ts-part="tileActions"] { opacity: 1;',
 		)
 	})
 
 	it("gives the code copy button a finger's target", () => {
 		const coarse = under("(pointer: coarse)")
-		expect(coarse).toContain('[data-hz="message"] [data-hz-part="copyCode"] { position: relative; }')
+		expect(coarse).toContain('[data-ts="message"] [data-ts-part="copyCode"] { position: relative; }')
 		expect(coarse).toContain(
-			'[data-hz="message"] [data-hz-part="copyCode"]::before { content: ""; position: absolute; inset: calc(var(--hz-space-2_5) * -1); }',
+			'[data-ts="message"] [data-ts-part="copyCode"]::before { content: ""; position: absolute; inset: calc(var(--ts-space-2_5) * -1); }',
 		)
 	})
 
 	it("rings a keyboard-focused row in the focus colour", () => {
 		expect(chatCss).toMatch(
-			/\[data-hz="message"\]:focus-visible \{\n[^\n]*outline: 2px solid var\(--hz-color-ring\);/,
+			/\[data-ts="message"\]:focus-visible \{\n[^\n]*outline: 2px solid var\(--ts-color-ring\);/,
 		)
 	})
 })

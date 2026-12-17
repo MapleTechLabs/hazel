@@ -41,8 +41,8 @@ const customer = (overrides: Partial<CustomerGlance> = {}): CustomerGlance => ({
 })
 
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const chip = byProp("button", "label", "Linear")
 
@@ -58,12 +58,12 @@ const start = (glance: CustomerGlance) =>
 describe("customer card", () => {
 	test("a hover card until the chip is pressed, which pins it; dismiss unpins", () => {
 		const s = start(customer())
-		expect(s.get(Locator.tag("hz:popover")).props).toMatchObject({ open: true, trigger: "hover" })
+		expect(s.get(Locator.tag("ts:popover")).props).toMatchObject({ open: true, trigger: "hover" })
 		s.fire(chip, "press")
-		expect(s.get(Locator.tag("hz:popover")).props?.["trigger"]).toBeUndefined()
+		expect(s.get(Locator.tag("ts:popover")).props?.["trigger"]).toBeUndefined()
 		expect(s.get(chip).props?.["selected"]).toBe(true)
-		s.fire(Locator.tag("hz:popover"), "dismiss")
-		expect(s.get(Locator.tag("hz:popover")).props?.["trigger"]).toBe("hover")
+		s.fire(Locator.tag("ts:popover"), "dismiss")
+		expect(s.get(Locator.tag("ts:popover")).props?.["trigger"]).toBe("hover")
 	})
 
 	test("the card shows the account's facts", () => {
@@ -81,11 +81,11 @@ describe("customer card", () => {
 
 	test("the compact size class draws the card as a titled sheet", () => {
 		const s = start(customer())
-		expect(s.get(Locator.tag("hz:popover")).props).toMatchObject({
+		expect(s.get(Locator.tag("ts:popover")).props).toMatchObject({
 			compactSheet: true,
 			title: "Linear at a glance",
 		})
-		s.expect(Locator.tag("hz:sheet")).toBeAbsent()
+		s.expect(Locator.tag("ts:sheet")).toBeAbsent()
 	})
 
 	test("the facts read as today's", () => {

@@ -6,7 +6,7 @@ import UIKit
 import HazelUI
 
 /// The app's script (`script/entry.ts`) in a bare JavaScriptCore context on its own thread
-/// (`JSEngine`): the shared screens commit `hz:*` trees that HazelUI's `TreeHost` applies on the main
+/// (`JSEngine`): the shared screens commit `ts:*` trees that HazelUI's `TreeHost` applies on the main
 /// actor. One runtime per install: changing the install starts a new one (`AppModel.restart`).
 @MainActor
 final class AppRuntime {

@@ -5,7 +5,7 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Clock, Effect, Layer, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
@@ -233,7 +233,7 @@ const presenceOf = (userId: UserId) =>
 
 const isExpiration = Schema.is(Expiration)
 
-export const SetStatusModalNoDeps = Hazel.component({
+export const SetStatusModalNoDeps = Tessera.component({
 	name: "SetStatusModal",
 	props: SetStatusProps,
 	model: SetStatusModel,

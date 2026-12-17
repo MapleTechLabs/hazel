@@ -47,14 +47,14 @@ extension View {
 }
 
 /// The recipe's interaction states for a press and a pointer hover.
-func interactionStates(pressed: Bool, hovering: Bool) -> Set<HazelTheme.State> {
-    var states: Set<HazelTheme.State> = []
+func interactionStates(pressed: Bool, hovering: Bool) -> Set<TesseraTheme.State> {
+    var states: Set<TesseraTheme.State> = []
     if pressed { states.insert(.pressed) }
     if hovering { states.insert(.hover) }
     return states
 }
 
-/// The icons a structure view draws itself (not an `hz:icon` node), from S1's catalog (`native-icon-image`):
+/// The icons a structure view draws itself (not an `ts:icon` node), from S1's catalog (`native-icon-image`):
 /// at the icon grid's own size, so system bars and menus size it as they size a symbol.
 enum StructureIcon {
     static func image(_ name: String) -> Image {

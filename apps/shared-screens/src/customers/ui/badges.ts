@@ -3,7 +3,7 @@
  * signal counts, on the hazel `badge`.
  */
 import type { LifecycleStage, SignalKind, SignalSeverity } from "@hazel/domain/customers"
-import type { BadgeStyle, BadgeTone, Hazel } from "@hazel/ui/vocabulary/index"
+import type { BadgeStyle, BadgeTone, Tessera } from "@hazel/ui/vocabulary/index"
 import { formatDaysLeft } from "../data/format"
 import { environmentsHintOf } from "../data/groups"
 
@@ -16,7 +16,7 @@ export const SEVERITY_LABEL = {
 } as const satisfies Record<SignalSeverity, string>
 
 /** `High` in an outlined chip. */
-export const severityChip = <Msg>(h: Hazel.H<Msg>, severity: SignalSeverity) =>
+export const severityChip = <Msg>(h: Tessera.H<Msg>, severity: SignalSeverity) =>
 	h.badge.style("outline").severity(severity).label(SEVERITY_LABEL[severity])
 
 // KIND
@@ -27,7 +27,7 @@ export const KIND_LABEL = { risk: "Risk", opportunity: "Opportunity" } as const 
 >
 
 /** `Risk` (danger) or `Opportunity` (info). */
-export const kindChip = <Msg>(h: Hazel.H<Msg>, kind: SignalKind) =>
+export const kindChip = <Msg>(h: Tessera.H<Msg>, kind: SignalKind) =>
 	h.badge
 		.tone(kind === "risk" ? "danger" : "info")
 		.icon(kind)
@@ -60,7 +60,7 @@ export const stageLabel = (stage: LifecycleStage, trialDaysLeft?: number | null)
 
 /** Square, no dot. */
 export const stageBadge = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	stage: LifecycleStage,
 	options: Readonly<{ trialDaysLeft?: number | null }> = {},
 ) =>
@@ -91,7 +91,7 @@ export const signalCountsLabel = (counts: SignalCounts): string =>
 	].join(", ")
 
 /** An account's open signals: a count per non-zero severity, then opportunities; `-` when none. */
-export const signalCounts = <Msg>(h: Hazel.H<Msg>, counts: SignalCounts) => {
+export const signalCounts = <Msg>(h: Tessera.H<Msg>, counts: SignalCounts) => {
 	const risks = (["high", "medium", "low"] as const).filter((severity) => counts[severity] > 0)
 	if (risks.length === 0 && counts.opportunities === 0) return h.text.tone("muted").children(NO_VALUE)
 	return h.stack
@@ -111,11 +111,11 @@ export const signalCounts = <Msg>(h: Hazel.H<Msg>, counts: SignalCounts) => {
 // ENVIRONMENT
 
 /** `EU`: an account's environment, beside its name. */
-export const environmentBadge = <Msg>(h: Hazel.H<Msg>, environment: string) =>
+export const environmentBadge = <Msg>(h: Tessera.H<Msg>, environment: string) =>
 	h.badge.truncate().label(environment)
 
 /** `+2 environments` beside a primary's name, muted; nothing for an account without environments. */
-export const environmentsHint = <Msg>(h: Hazel.H<Msg>, count: number) => {
+export const environmentsHint = <Msg>(h: Tessera.H<Msg>, count: number) => {
 	const hint = environmentsHintOf(count)
 	return hint === null ? null : h.text.role("caption").tone("muted").children(hint)
 }

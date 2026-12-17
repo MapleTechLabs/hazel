@@ -65,8 +65,8 @@ const props = (page: PalettePage): PaletteProps => ({
 
 const start = (page: PalettePage = "home") => Scene.start(CommandPaletteNoDeps, props(page))
 
-const paletteNode: Locator.Locator = Locator.make("<hz:commandPalette>", (root) =>
-	Locator.all(root, Locator.tag("hz:commandPalette")),
+const paletteNode: Locator.Locator = Locator.make("<ts:commandPalette>", (root) =>
+	Locator.all(root, Locator.tag("ts:commandPalette")),
 )
 
 type Groups = ReadonlyArray<{
@@ -272,8 +272,8 @@ describe("message search", () => {
 })
 
 describe("create channel", () => {
-	const nameField: Locator.Locator = Locator.make("<hz:textField label=Channel name>", (root) =>
-		Locator.all(root, Locator.tag("hz:textField")).filter(
+	const nameField: Locator.Locator = Locator.make("<ts:textField label=Channel name>", (root) =>
+		Locator.all(root, Locator.tag("ts:textField")).filter(
 			(node) => node.props?.["label"] === "Channel name",
 		),
 	)

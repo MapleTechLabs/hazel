@@ -5,7 +5,7 @@
  */
 import { UiSchema } from "@effect/ui"
 import { Theme } from "@hazel/domain/models"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { SetTheme, ThemePreference } from "../../app/requests"
 import { BrandColorChoice, DisplayModeChoice, ThemeMode } from "../../my-settings/ThemePreview"
@@ -20,7 +20,7 @@ export const ThemeFormMessage = UiSchema.TaggedEnum({
 })
 export type ThemeFormMessage = typeof ThemeFormMessage.Type
 
-const ThemeFormDef = Hazel.component({
+const ThemeFormDef = Tessera.component({
 	name: "ThemeForm",
 	props: Schema.Struct({ theme: ThemePreference }),
 	model: Schema.Struct({}),
@@ -29,7 +29,7 @@ const ThemeFormDef = Hazel.component({
 })
 
 /** A picker under its name. */
-const section = <Msg>(h: Hazel.H<Msg>, title: string, picker: unknown) =>
+const section = <Msg>(h: Tessera.H<Msg>, title: string, picker: unknown) =>
 	h.stack
 		.key(title)
 		.density("cozy")
@@ -89,7 +89,7 @@ export const ThemeForm = ThemeFormDef.make({
 })
 
 /** The registry's entry: the component, its events mapped to the shell's Continue and Back. */
-export const ThemeStep = <Msg>(h: Hazel.H<Msg>, { theme, continued, back }: StepInput<Msg>) =>
+export const ThemeStep = <Msg>(h: Tessera.H<Msg>, { theme, continued, back }: StepInput<Msg>) =>
 	ThemeForm(h, {
 		key: "theme",
 		props: { theme },

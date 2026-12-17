@@ -6,7 +6,7 @@ import { Command, Component, Query, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { InvitationRole } from "@hazel/domain/rpc"
 import { InvitationId, OrganizationId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { DateTime, Effect, Layer, Schema } from "effect"
 import { OpenModal, ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
@@ -118,7 +118,7 @@ const COLUMNS = [
 	{ key: "actions", label: "Actions", width: "narrow", align: "end" },
 ] as const
 
-const InvitationsDef = Hazel.component({
+const InvitationsDef = Tessera.component({
 	name: "InvitationsPage",
 	props: InvitationsProps,
 	model: InvitationsModel,
@@ -170,7 +170,7 @@ const rowActions = (h: H, invitation: Invitation, isRevoking: boolean) =>
 		)
 
 const invitationRow = (h: H, invitation: Invitation, revokingId: InvitationId | null) => {
-	const cell = (column: string, ...content: ReadonlyArray<Hazel.NoTextInput<InvitationsMessage>>) =>
+	const cell = (column: string, ...content: ReadonlyArray<Tessera.NoTextInput<InvitationsMessage>>) =>
 		h.tableCell.column(column).children(...content)
 	return h.tableRow
 		.key(invitation.id)

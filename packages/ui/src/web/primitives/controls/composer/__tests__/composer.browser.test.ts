@@ -33,13 +33,13 @@ const mod = () => (/Mac/.test(navigator.platform) ? "Meta" : "Control")
 const mount = (props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string>) => {
 	const made: Primitive = Composer.primitive.create({
 		document,
-		tag: "hz:composer",
+		tag: "ts:composer",
 		outer: (tagName) => {
 			const node = document.createElement(tagName)
-			node.dataset.hz = "composer"
+			node.dataset.ts = "composer"
 			return node
 		},
-		self: (node, set) => ({ tag: "hz:composer", outer: node, content: node, set, events: undefined }),
+		self: (node, set) => ({ tag: "ts:composer", outer: node, content: node, set, events: undefined }),
 	})
 	const fired: Array<readonly [string, Record<string, unknown>]> = []
 	made.events = {
@@ -51,7 +51,7 @@ const mount = (props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string>
 	}
 	for (const [name, value] of Object.entries(props)) made.set(name, value)
 	document.body.append(made.outer)
-	const input = made.outer.querySelector<HTMLElement>("[data-hz-part=input]")!
+	const input = made.outer.querySelector<HTMLElement>("[data-ts-part=input]")!
 	input.focus()
 	const last = (event: string) => fired.filter(([name]) => name === event).at(-1)?.[1]
 	const all = (event: string) => fired.filter(([name]) => name === event).map(([, payload]) => payload)
@@ -70,9 +70,9 @@ describe.runIf(inBrowser)("composer in a real browser", () => {
 	it("keeps markdown in the text, highlighted, and Mod+B wraps the selection", async () => {
 		const composer = mount({}, ["change"])
 		await keyboard("so **bold** _it_ ~~gone~~ `x`")
-		const leaves = [...composer.input.querySelectorAll<HTMLElement>("[data-hz-md]")]
-			.filter((leaf) => leaf.dataset.hzMd !== "marker")
-			.map((leaf) => `${leaf.dataset.hzMd}:${leaf.textContent}`)
+		const leaves = [...composer.input.querySelectorAll<HTMLElement>("[data-ts-md]")]
+			.filter((leaf) => leaf.dataset.tsMd !== "marker")
+			.map((leaf) => `${leaf.dataset.tsMd}:${leaf.textContent}`)
 		expect(leaves).toEqual(["bold:bold", "italic:it", "strikethrough:gone", "code:x"])
 		expect(composer.last("change")).toMatchObject({ value: "so **bold** _it_ ~~gone~~ `x`" })
 		await keyboard(" word{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift}")
@@ -127,14 +127,14 @@ describe.runIf(inBrowser)("composer in a real browser", () => {
 		const { rev } = composer.last("change") as { rev: number }
 		composer.set("suggestions", [])
 		composer.set("value", { text: "Thanks @[userId:u1] ", rev, edit: 1 })
-		const mention = composer.input.querySelector<HTMLElement>("[data-hz-part=mention]")!
+		const mention = composer.input.querySelector<HTMLElement>("[data-ts-part=mention]")!
 		expect(mention.textContent).toBe("@Maya Chen")
 		expect(composer.last("trigger")).toEqual({ kind: "@", query: null })
 		await keyboard("hi")
 		expect(composer.last("change")).toMatchObject({ value: "Thanks @[userId:u1] hi", edit: 1 })
 		await keyboard("{Backspace}{Backspace}{Backspace}{Backspace}")
 		expect(composer.markdown()).toBe("Thanks ")
-		expect(composer.input.querySelector("[data-hz-part=mention]")).toBeNull()
+		expect(composer.input.querySelector("[data-ts-part=mention]")).toBeNull()
 	})
 
 	it("inserts a custom emoji atom from the : trigger", async () => {
@@ -144,7 +144,7 @@ describe.runIf(inBrowser)("composer in a real browser", () => {
 		expect(composer.last("trigger")).toEqual({ kind: ":", query: "tan" })
 		const { rev } = composer.last("change") as { rev: number }
 		composer.set("value", { text: `Ship it ![custom-emoji:tanuki](${url})`, rev, edit: 1 })
-		const emoji = composer.input.querySelector<HTMLImageElement>("img[data-hz-part=customEmoji]")!
+		const emoji = composer.input.querySelector<HTMLImageElement>("img[data-ts-part=customEmoji]")!
 		expect(emoji.alt).toBe(":tanuki:")
 		await keyboard("!")
 		expect(composer.markdown()).toBe(`Ship it ![custom-emoji:tanuki](${url})!`)

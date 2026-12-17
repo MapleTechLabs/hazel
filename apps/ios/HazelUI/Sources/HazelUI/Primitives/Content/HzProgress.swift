@@ -11,8 +11,8 @@ struct HzProgress: View {
     @Environment(\.hzInRow) private var inRow
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
-        let recipe = HazelTheme.Recipes.progress
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
+        let recipe = TesseraTheme.Recipes.progress
         let look = node[prop: "style"]?.string ?? "bar"
         let part = { (name: String?) in recipe.style(part: name, options: ["style": look], sizeClass: sizeClass) }
         let root = part(nil), labelStyle = part("label")
@@ -28,7 +28,7 @@ struct HzProgress: View {
                 // A wait standing in for what fills its space: the ring centred over a quiet caption,
                 // fading in after a beat (`recipe.motion` enter) so a quick load shows nothing.
                 VStack(alignment: .center, spacing: root.rowGap ?? 0) {
-                    WaveGrid(side: part("spinner").size ?? 24, ink: HazelTheme.Colors.fg.color)
+                    WaveGrid(side: part("spinner").size ?? 24, ink: TesseraTheme.Colors.fg.color)
                     if !label.isEmpty { Text(label).hzText(labelStyle, sizeClass).multilineTextAlignment(.center) }
                 }
                 .padding(.vertical, root.paddingY ?? 0)
@@ -36,7 +36,7 @@ struct HzProgress: View {
                 .hzEnter("progress", sizeClass: sizeClass)
             } else if spinning {
                 // The page's ink when the root sets none, as the web's spinner takes `currentColor` there.
-                Spinner(side: part("spinner").size ?? 16, ink: (root.color ?? HazelTheme.Colors.fg).color)
+                Spinner(side: part("spinner").size ?? 16, ink: (root.color ?? TesseraTheme.Colors.fg).color)
             } else {
                 VStack(alignment: .leading, spacing: root.rowGap ?? 0) {
                     // A meter is named for assistive technology only: the words beside it say it.
@@ -59,11 +59,11 @@ struct HzProgress: View {
     }
 
     private func bar(
-        track: HazelTheme.Style, fill: HazelTheme.Style, value: Double, indeterminate: Bool, meter: Bool
+        track: TesseraTheme.Style, fill: TesseraTheme.Style, value: Double, indeterminate: Bool, meter: Bool
     ) -> some View {
         // The web renderer's tones for a meter at its limit and past 120% of it.
         let tone = !meter || value < 1 ? fill.background
-            : (value >= 1.2 ? HazelTheme.Colors.chartChurn : HazelTheme.Colors.chartContraction)
+            : (value >= 1.2 ? TesseraTheme.Colors.chartChurn : TesseraTheme.Colors.chartContraction)
         return GeometryReader { proxy in
             let fraction = indeterminate ? 0.4 : min(1, max(0, value))
             Capsule()

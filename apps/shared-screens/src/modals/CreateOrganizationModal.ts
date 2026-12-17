@@ -5,7 +5,7 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { SwitchOrganization } from "../shell/Chrome"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
@@ -99,7 +99,7 @@ export class CreateOrganization extends Command.Service<CreateOrganization>()(
 	)
 }
 
-export const CreateOrganizationModalNoDeps = Hazel.component({
+export const CreateOrganizationModalNoDeps = Tessera.component({
 	name: "CreateOrganizationModal",
 	props: CreateOrganizationProps,
 	model: CreateOrganizationModel,

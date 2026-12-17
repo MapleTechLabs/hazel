@@ -3,7 +3,7 @@
  * and "Get started".
  */
 import type { IconName } from "@hazel/ui/vocabulary/options"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { StepFrame } from "../components/StepLayout"
 import type { Flow } from "../domain/OnboardingFlow"
 import type { StepInput } from "./OnboardingStep"
@@ -41,7 +41,7 @@ export const chaptersOf = (flow: Pick<Flow, "userType" | "createsWorkspace">): R
 			? [CREATOR_PROFILE, WORKSPACE, PREFERENCES, TEAM]
 			: [CREATOR_PROFILE, PREFERENCES, TEAM]
 
-const chapterRow = <Msg>(h: Hazel.H<Msg>, chapter: Chapter) =>
+const chapterRow = <Msg>(h: Tessera.H<Msg>, chapter: Chapter) =>
 	h.item
 		.key(chapter.title)
 		.title(chapter.title)
@@ -50,7 +50,7 @@ const chapterRow = <Msg>(h: Hazel.H<Msg>, chapter: Chapter) =>
 		.leadingSize("large")
 		.leading(h.iconTile.name(chapter.icon))
 
-export const WelcomeStep = <Msg>(h: Hazel.H<Msg>, { flow, continued }: StepInput<Msg>) => {
+export const WelcomeStep = <Msg>(h: Tessera.H<Msg>, { flow, continued }: StepInput<Msg>) => {
 	const isCreator = flow.userType === "creator"
 	return StepFrame(
 		h,

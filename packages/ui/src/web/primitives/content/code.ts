@@ -1,7 +1,7 @@
 /**
  * Prism highlighting for `codeBlock` and `richText` code blocks, through the web app's tokenizer
  * (`editor/code-highlight.ts`, every grammar registered up front). Each run is a span marked with its
- * token types' ink group (`data-syntax`); `styles.ts` colours the groups from `--hz-color-syntax-*`.
+ * token types' ink group (`data-syntax`); `styles.ts` colours the groups from `--ts-color-syntax-*`.
  */
 // The tokenizer stays in the app until `prismjs` is this package's dependency: it resolves from there.
 import { codeLeaves } from "../../../../../../apps/web/src/editor/code-highlight.ts"

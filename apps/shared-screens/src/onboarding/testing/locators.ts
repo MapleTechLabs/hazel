@@ -6,10 +6,10 @@ import type { ThemePreference } from "../../app/requests"
 import type { Session } from "../../app/session"
 import type { Membership } from "../domain/OnboardingFlow"
 
-/** A vocabulary element by one of its props (a Scene draws `hz:<tag>` nodes with their props). */
+/** A vocabulary element by one of its props (a Scene draws `ts:<tag>` nodes with their props). */
 export const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	L.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		L.all(root, L.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	L.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		L.all(root, L.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 
 export const button = (label: string) => byProp("button", "label", label)

@@ -7,16 +7,16 @@ struct LogoMark: View {
     let initials: String
     let src: String?
     let side: CGFloat
-    var radius: CGFloat = HazelTheme.radius["sm"] ?? 4
+    var radius: CGFloat = TesseraTheme.radius["sm"] ?? 4
 
     /// The web's `TINTS`: the theme's subtle pairs, then secondary.
-    static let tints: [(HazelTheme.ThemedColor, HazelTheme.ThemedColor)] = [
-        (HazelTheme.Colors.primarySubtle, HazelTheme.Colors.primarySubtleFg),
-        (HazelTheme.Colors.infoSubtle, HazelTheme.Colors.infoSubtleFg),
-        (HazelTheme.Colors.successSubtle, HazelTheme.Colors.successSubtleFg),
-        (HazelTheme.Colors.warningSubtle, HazelTheme.Colors.warningSubtleFg),
-        (HazelTheme.Colors.dangerSubtle, HazelTheme.Colors.dangerSubtleFg),
-        (HazelTheme.Colors.secondary, HazelTheme.Colors.secondaryFg),
+    static let tints: [(TesseraTheme.ThemedColor, TesseraTheme.ThemedColor)] = [
+        (TesseraTheme.Colors.primarySubtle, TesseraTheme.Colors.primarySubtleFg),
+        (TesseraTheme.Colors.infoSubtle, TesseraTheme.Colors.infoSubtleFg),
+        (TesseraTheme.Colors.successSubtle, TesseraTheme.Colors.successSubtleFg),
+        (TesseraTheme.Colors.warningSubtle, TesseraTheme.Colors.warningSubtleFg),
+        (TesseraTheme.Colors.dangerSubtle, TesseraTheme.Colors.dangerSubtleFg),
+        (TesseraTheme.Colors.secondary, TesseraTheme.Colors.secondaryFg),
     ]
 
     static func tint(_ name: String) -> Int {
@@ -33,13 +33,13 @@ struct LogoMark: View {
         let (fill, ink) = Self.tints[Self.tint(name)]
         ZStack {
             if let src {
-                HazelTheme.Colors.secondary.color
+                TesseraTheme.Colors.secondary.color
                 Picture(src: src)
             } else {
                 fill.color
                 // At 16pt two letters do not fit: the first only (the web's `2xs`).
                 Text(side <= 16 ? String(initials.prefix(1)) : initials)
-                    .font(Inter.font(size: side <= 20 ? 10 : 11, weight: HazelTheme.Font.weightSemibold))
+                    .font(Inter.font(size: side <= 20 ? 10 : 11, weight: TesseraTheme.Font.weightSemibold))
                     .lineLimit(1)
                     .fixedSize()
                     .foregroundStyle(ink.color)

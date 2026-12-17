@@ -1,12 +1,12 @@
 /**
- * The chat's emoji picker (today's `web/src/emoji-picker/`): `hz:emojiPicker` over the full
+ * The chat's emoji picker (today's `web/src/emoji-picker/`): `ts:emojiPicker` over the full
  * emojibase set, the recently used emojis first, then the organization's custom ones. The parent
  * owns `open` and the custom emojis; a pick reports `Picked` and is remembered, Escape or a press
  * outside reports `RequestedClose`. A spinner shows while the set loads; a failure says so with a retry.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { KeyValue } from "@hazel/client-data"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema, Stream } from "effect"
 import { categoriesOf, EmojiData, LoadEmojiData } from "./emoji-data"
 import {
@@ -91,7 +91,7 @@ export const catalogStream = Stream.fromEffect(
 	),
 )
 
-export const EmojiPickerNoDeps = Hazel.component({
+export const EmojiPickerNoDeps = Tessera.component({
 	name: "EmojiPicker",
 	props: EmojiPickerProps,
 	model: EmojiPickerModel,

@@ -125,7 +125,7 @@ const twinkle = (star: HTMLElement, delay: number, isVisible: boolean): Animatio
 				},
 			)
 
-/** The step's own blocks: no placeholder inset (`[data-hz=ext]`'s margin), they fill the step's column. */
+/** The step's own blocks: no placeholder inset (`[data-ts=ext]`'s margin), they fill the step's column. */
 const fillColumn = (container: HTMLElement) => {
 	container.parentElement?.style.setProperty("margin", "0")
 }

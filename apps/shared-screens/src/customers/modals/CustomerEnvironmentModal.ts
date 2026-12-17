@@ -5,7 +5,7 @@
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { CustomerAccountId, OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { closeModal, errorToast, ModalEvents, toast } from "../../modals/feedback"
 import { modalServices } from "../../modals/services"
@@ -71,7 +71,7 @@ const failedSet = toast(errorToast({ title: "Couldn't name the environment" })).
 	Effect.as(CustomerEnvironmentMessage.FailedSetEnvironment()),
 )
 
-const CustomerEnvironmentDef = Hazel.component({
+const CustomerEnvironmentDef = Tessera.component({
 	name: "CustomerEnvironmentModal",
 	props: CustomerEnvironmentProps,
 	model: CustomerEnvironmentModel,

@@ -6,7 +6,7 @@
  */
 import { UiSchema } from "@effect/ui"
 import { ChannelCustomer } from "@hazel/domain/models"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { dayToMs, formatMoney, formatRelative } from "../../customers/data/format"
 import { safeSourceUrl, sourceLabel } from "../../customers/data/providers"
@@ -84,7 +84,7 @@ export const lastActiveText = (day: string, nowMs: number): string => {
 export const signalCountText = (count: number) =>
 	count === 0 ? "No open signals" : `${count} open ${count === 1 ? "signal" : "signals"}`
 
-export const CustomerCard = Hazel.component({
+export const CustomerCard = Tessera.component({
 	name: "CustomerCard",
 	props: CustomerCardProps,
 	model: CustomerCardModel,

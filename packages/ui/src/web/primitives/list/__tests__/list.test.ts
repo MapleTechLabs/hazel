@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// `hz:list` and `hz:listDivider` on their own (no host): the room the list keeps for its overlay bar,
+// `ts:list` and `ts:listDivider` on their own (no host): the room the list keeps for its overlay bar,
 // and a divider's wait for the page. Where the bar, the spinner and a stuck day then sit is layout,
 // checked in Chromium (`test:web --tags list`).
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -19,21 +19,21 @@ afterEach(() => {
 	vi.restoreAllMocks()
 })
 
-describe("hz:list: the overlay bar's room", () => {
-	it("measures the overlay slot into --hz-list-overlay, and clears it when the bar goes", async () => {
+describe("ts:list: the overlay bar's room", () => {
+	it("measures the overlay slot into --ts-list-overlay, and clears it when the bar goes", async () => {
 		const list = make("list")
 		document.body.append(list.outer)
-		const room = () => list.outer.style.getPropertyValue("--hz-list-overlay")
+		const room = () => list.outer.style.getPropertyValue("--ts-list-overlay")
 		expect(room()).toBe("")
 
 		const slot = document.createElement("div")
-		slot.dataset.hz = "slot"
-		slot.dataset.hzSlot = "overlay"
+		slot.dataset.ts = "slot"
+		slot.dataset.tsSlot = "overlay"
 		slot.append(document.createElement("button"))
 		slot.getBoundingClientRect = () => new DOMRect(0, 8, 320, 40)
 		list.content.append(slot)
 		await settle()
-		expect(room()).toBe("calc(40px + var(--hz-space-2))")
+		expect(room()).toBe("calc(40px + var(--ts-space-2))")
 
 		slot.remove()
 		await settle()
@@ -44,16 +44,16 @@ describe("hz:list: the overlay bar's room", () => {
 		const list = make("list")
 		document.body.append(list.outer)
 		const slot = document.createElement("div")
-		slot.dataset.hz = "slot"
-		slot.dataset.hzSlot = "overlay"
+		slot.dataset.ts = "slot"
+		slot.dataset.tsSlot = "overlay"
 		slot.getBoundingClientRect = () => new DOMRect(0, 8, 320, 40)
 		list.content.append(slot)
 		await settle()
-		expect(list.outer.style.getPropertyValue("--hz-list-overlay")).toBe("0px")
+		expect(list.outer.style.getPropertyValue("--ts-list-overlay")).toBe("0px")
 	})
 })
 
-describe("hz:listDivider: waiting for the page", () => {
+describe("ts:listDivider: waiting for the page", () => {
 	/** Frames run by hand: each callback the divider asks for, until it stops asking. */
 	const frames = () => {
 		const queue: Array<FrameRequestCallback> = []
@@ -103,11 +103,11 @@ describe("hz:listDivider: waiting for the page", () => {
 			expect(margins).toEqual(["-9px 0px 0px 0px"])
 
 			top = "56px"
-			list.outer.style.setProperty("--hz-list-overlay", "calc(40px + var(--hz-space-2))")
+			list.outer.style.setProperty("--ts-list-overlay", "calc(40px + var(--ts-space-2))")
 			await settle()
 			expect(margins).toEqual(["-9px 0px 0px 0px", "-57px 0px 0px 0px"])
 			// The same offset again builds no new observer.
-			list.outer.style.setProperty("--hz-list-overlay", "calc(40px + var(--hz-space-2) + 0px)")
+			list.outer.style.setProperty("--ts-list-overlay", "calc(40px + var(--ts-space-2) + 0px)")
 			await settle()
 			expect(margins).toHaveLength(2)
 			divider.dispose?.()

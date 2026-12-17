@@ -5,22 +5,22 @@
  * primitive export, so the registry glob skips this file.
  */
 
-const color = (name: string) => `var(--hz-color-${name})`
-const space = (step: string) => `var(--hz-space-${step.replace(".", "_")})`
-const radius = (name: string) => `var(--hz-radius-${name})`
+const color = (name: string) => `var(--ts-color-${name})`
+const space = (step: string) => `var(--ts-space-${step.replace(".", "_")})`
+const radius = (name: string) => `var(--ts-radius-${name})`
 
-const C = '[data-hz="composer"]'
-const p = (name: string) => `[data-hz-part="${name}"]`
+const C = '[data-ts="composer"]'
+const p = (name: string) => `[data-ts-part="${name}"]`
 const panel = `${C} > ${p("suggestions")}`
 const option = `${panel} ${p("suggestion")}`
 const bar = `${C} > ${p("context")}`
 
 const input = `${C} > ${p("input")}`
 const send = `${C}[data-can-send] > ${p("send")}`
-const EASE = "var(--hz-duration-fast) var(--hz-ease-out)"
+const EASE = "var(--ts-duration-fast) var(--ts-ease-out)"
 /** What a dot or mark on a face is cut out with: the surface under it (the panel sets `overlay`). */
-const CUTOUT = `var(--hz-cutout, ${color("bg")})`
-const md = (style: string) => `${input} [data-hz-md="${style}"]`
+const CUTOUT = `var(--ts-cutout, ${color("bg")})`
+const md = (style: string) => `${input} [data-ts-md="${style}"]`
 
 /** The editor: today's `EDITABLE_CLASS`, the blocks' `toDOM` classes and `leafClassName`. */
 const editorRules: ReadonlyArray<readonly [string, string]> = [
@@ -33,7 +33,7 @@ const editorRules: ReadonlyArray<readonly [string, string]> = [
 	],
 	[`${input}[contenteditable="false"]`, "cursor: default;"],
 	[`${input} :is(p, li, blockquote, pre)`, "margin: 0;"],
-	[`${input} ${p("paragraph")}`, `min-height: var(--hz-text-body-leading);`],
+	[`${input} ${p("paragraph")}`, `min-height: var(--ts-text-body-leading);`],
 	// Before the empty paragraph, over it: `absolute top-0`, muted, never hit by the pointer.
 	[
 		`${input} > ${p("placeholder")}`,
@@ -60,7 +60,7 @@ const editorRules: ReadonlyArray<readonly [string, string]> = [
 		`display: inline; padding: 0 ${space("1")}; border-radius: ${radius("sm")};
 		-webkit-box-decoration-break: clone; box-decoration-break: clone;
 		background-color: ${color("primary-tint")}; color: ${color("accent-fg")};
-		font-weight: var(--hz-weight-strong); white-space: nowrap; cursor: default;
+		font-weight: var(--ts-weight-strong); white-space: nowrap; cursor: default;
 		transition: background-color ${EASE};`,
 	],
 	[
@@ -82,7 +82,7 @@ const editorRules: ReadonlyArray<readonly [string, string]> = [
 		`${md("marker")}`,
 		`color: color-mix(in oklab, ${color("muted-fg")} 50%, transparent); user-select: none;`,
 	],
-	[`${md("bold")}`, "font-weight: var(--hz-weight-bold);"],
+	[`${md("bold")}`, "font-weight: var(--ts-weight-bold);"],
 	[`${md("italic")}`, "font-style: italic;"],
 	[`${md("strikethrough")}`, "text-decoration: line-through;"],
 	[`${md("underline")}`, "text-decoration: underline;"],
@@ -91,7 +91,7 @@ const editorRules: ReadonlyArray<readonly [string, string]> = [
 	[
 		`${md("code")}`,
 		`padding: ${space("0.5")} ${space("1")}; border-radius: ${radius("sm")}; line-height: normal;
-		background-color: ${color("muted")}; font-family: var(--hz-font-mono); font-size: var(--hz-text-code-size);`,
+		background-color: ${color("muted")}; font-family: var(--ts-font-mono); font-size: var(--ts-text-code-size);`,
 	],
 	[
 		`${md("highlight")}`,
@@ -149,18 +149,18 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[`${bar} ${p("contextText")}`, `flex: 1 1 0; max-width: calc(${space("20")} * 4);`],
 	[`${bar} ${p("contextIcon")} > svg`, "width: 100%; height: 100%;"],
 	// The close button is today's `sq-xs` with a 14px icon at every size (`!p-1`, `size-3.5`).
-	[`${bar} > [data-hz="button"]`, "flex-shrink: 0;"],
-	[`${bar} > [data-hz="button"] > ${p("icon")}`, `width: ${space("3.5")}; height: ${space("3.5")};`],
+	[`${bar} > [data-ts="button"]`, "flex-shrink: 0;"],
+	[`${bar} > [data-ts="button"] > ${p("icon")}`, `width: ${space("3.5")}; height: ${space("3.5")};`],
 
 	// The panel: `absolute inset-x-0 bottom-full mb-2 z-50 overflow-y-auto`, anchored over the field's
 	// top (the renderer sets `top`); its look is the recipe's. Placed by `transform`, so the enter
 	// motion's `translate` (an 8px lift) adds to it. Its dots and marks are cut from its own `overlay`
-	// fill, not the composer's surface (`--hz-cutout`, `content/styles.ts`).
+	// fill, not the composer's surface (`--ts-cutout`, `content/styles.ts`).
 	[
 		panel,
 		`position: absolute; left: 0; right: 0; z-index: 50; transform: translateY(calc(-100% - ${space("2")}));
 		overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; text-align: left;
-		--hz-cutout: ${color("overlay")};`,
+		--ts-cutout: ${color("overlay")};`,
 	],
 	[`${panel} ${p("suggestionGroup")}:first-child`, `padding-top: ${space("1")};`],
 	// The empty line is `p-4` with no list padding around it.
@@ -176,7 +176,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[`${option} ${p("suggestionFace")}[data-seeded]`, "container-type: size;"],
 	[
 		`${option} ${p("suggestionFace")}[data-seeded] > ${p("initials")}`,
-		`position: relative; color: white; font-weight: var(--hz-weight-semibold); font-size: 46cqw;
+		`position: relative; color: white; font-weight: var(--ts-weight-semibold); font-size: 46cqw;
 		line-height: 1; text-box: trim-both cap alphabetic;`,
 	],
 	[`${option} ${p("suggestionFace")} > ${p("dither")}`, "corner-shape: squircle;"],
@@ -226,7 +226,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	],
 	[
 		`${option}[data-emoji] ${p("suggestionLabel")}`,
-		`color: ${color("muted-fg")}; font-weight: var(--hz-weight-regular);`,
+		`color: ${color("muted-fg")}; font-weight: var(--ts-weight-regular);`,
 	],
 	// A bot command (the `/` trigger): `items-start gap-2.5`, a 20px avatar `mt-0.5`, the description `mt-0.5`.
 	[
@@ -250,7 +250,7 @@ export const ensureComposerStyles = (document: Document) => {
 	if (installed.has(document)) return
 	installed.add(document)
 	const style = document.createElement("style")
-	style.dataset.hzRenderer = "composer"
+	style.dataset.tsRenderer = "composer"
 	style.textContent = css
 	document.head.append(style)
 }

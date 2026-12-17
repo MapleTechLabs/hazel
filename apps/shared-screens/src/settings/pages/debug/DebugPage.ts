@@ -3,7 +3,7 @@
  * diagnostics were never ported, so a dev build draws nothing.
  */
 import { UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { Navigate } from "../../../app/requests"
 
@@ -15,7 +15,7 @@ export const DebugProps = Schema.Struct({
 })
 export type DebugProps = typeof DebugProps.Type
 
-export const DebugPage = Hazel.component({
+export const DebugPage = Tessera.component({
 	name: "DebugPage",
 	props: DebugProps,
 	model: Schema.Struct({}),

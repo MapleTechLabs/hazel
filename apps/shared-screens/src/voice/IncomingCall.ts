@@ -13,7 +13,7 @@
  */
 import { Subscription, UiSchema } from "@effect/ui"
 import { type ChannelId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray, isNull } from "@tanstack/db"
 import { Clock, Duration, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
@@ -31,7 +31,7 @@ export const IncomingCallMessage = UiSchema.TaggedEnum({
 export type IncomingCallMessage = typeof IncomingCallMessage.Type
 
 const M = IncomingCallMessage
-type H = Hazel.H<IncomingCallMessage>
+type H = Tessera.H<IncomingCallMessage>
 
 const IncomingCallModel = Schema.Struct({
 	rows: Schema.Array(DmCallRow),
@@ -151,7 +151,7 @@ const card = (h: H, call: RingingCall) =>
 			),
 	)
 
-export const IncomingCall = Hazel.component({
+export const IncomingCall = Tessera.component({
 	name: "IncomingCall",
 	props: IncomingCallProps,
 	model: IncomingCallModel,

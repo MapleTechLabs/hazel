@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S4. `hz:actionBar`: the bulk actions for a selection while `open` (today's customers
+// Owned by lane S4. `ts:actionBar`: the bulk actions for a selection while `open` (today's customers
 // `bulkBar`): the `label` pill ("3 selected"), the `actions` slot, and a close that raises `dismiss`.
 //
 // In a navigation stack (the app) it is the system's own selection bar, as Photos' and Mail's: the
@@ -15,7 +15,7 @@ struct HzActionBar: View {
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let sizeClass = HazelTheme.SizeClass(horizontal)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
         let open = node.flag("open")
         if navigationBar {
             Color.clear.frame(width: 0, height: 0)
@@ -25,8 +25,8 @@ struct HzActionBar: View {
                         if let label = node.string("label"), !label.isEmpty {
                             ToolbarItem(placement: .bottomBar) {
                                 Text(label).lineLimit(1).fixedSize()
-                                    .hzText(HazelTheme.Recipes.actionBar.style(part: "label", sizeClass: sizeClass)
-                                        .merged(HazelTheme.Style(color: HazelTheme.Colors.fg)), sizeClass)
+                                    .hzText(TesseraTheme.Recipes.actionBar.style(part: "label", sizeClass: sizeClass)
+                                        .merged(TesseraTheme.Style(color: TesseraTheme.Colors.fg)), sizeClass)
                                     .accessibilityAddTraits(.updatesFrequently)
                             }
                             .sharedBackgroundVisibility(.hidden)
@@ -34,7 +34,7 @@ struct HzActionBar: View {
                         ToolbarSpacer(.flexible, placement: .bottomBar)
                         if let actions = tree.slot("actions", of: node), !actions.children.isEmpty {
                             ToolbarItem(placement: .bottomBar) {
-                                HStack(spacing: HazelTheme.space["1"] ?? 4) { ChildrenView(tree: tree, node: actions) }
+                                HStack(spacing: TesseraTheme.space["1"] ?? 4) { ChildrenView(tree: tree, node: actions) }
                                     .tint(.primary)
                                     .environment(\.hzBarItem, true)
                                     .environment(\.hzInRow, true)
@@ -43,7 +43,7 @@ struct HzActionBar: View {
                         }
                         ToolbarItem(placement: .bottomBar) {
                             Button { tree.fire(node.id, "dismiss") } label: {
-                                HazelIcon(name: "close", size: HazelTheme.space["4"])
+                                HazelIcon(name: "close", size: TesseraTheme.space["4"])
                             }
                             .tint(.primary)
                             .accessibilityLabel("Clear selection")
@@ -55,8 +55,8 @@ struct HzActionBar: View {
         } else if open {
             ActionBarPanel(tree: tree, node: node, sizeClass: sizeClass)
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, sizeClass == .compact ? HazelTheme.space["2"] ?? 8 : 0)
-                .padding(.vertical, HazelTheme.space["4"] ?? 16)
+                .padding(.horizontal, sizeClass == .compact ? TesseraTheme.space["2"] ?? 8 : 0)
+                .padding(.vertical, TesseraTheme.space["4"] ?? 16)
                 .hzEnter("actionBar", sizeClass: sizeClass)
         }
     }
@@ -67,10 +67,10 @@ struct HzActionBar: View {
 private struct ActionBarPanel: View {
     let tree: Tree
     let node: Node
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
 
     var body: some View {
-        let recipe = HazelTheme.Recipes.actionBar
+        let recipe = TesseraTheme.Recipes.actionBar
         let root = recipe.style(sizeClass: sizeClass)
         let label = recipe.style(part: "label", sizeClass: sizeClass)
         let actions = recipe.style(part: "actions", sizeClass: sizeClass)
@@ -91,8 +91,8 @@ private struct ActionBarPanel: View {
                 }
                 .environment(\.hzInRow, true)
                 Button { tree.fire(node.id, "dismiss") } label: {
-                    HazelIcon(name: "close", size: HazelTheme.space["4"])
-                        .foregroundStyle((dismiss.color ?? HazelTheme.Colors.mutedFg).color)
+                    HazelIcon(name: "close", size: TesseraTheme.space["4"])
+                        .foregroundStyle((dismiss.color ?? TesseraTheme.Colors.mutedFg).color)
                         .frame(width: dismiss.size ?? 28, height: dismiss.size ?? 28)
                         // A 44pt target around the 28pt face.
                         .contentShape(Rectangle().inset(by: -((TableMetrics.target - (dismiss.size ?? 28)) / 2)))
@@ -105,11 +105,11 @@ private struct ActionBarPanel: View {
             bar(false).fixedSize()
             bar(true)
         }
-        .foregroundStyle((root.color ?? HazelTheme.Colors.fg).color)
+        .foregroundStyle((root.color ?? TesseraTheme.Colors.fg).color)
         .padding(.horizontal, root.paddingX ?? 0)
         .padding(.vertical, root.paddingY ?? 0)
         .background(RoundedRectangle(cornerRadius: root.radius ?? 0, style: .continuous)
-            .fill((root.background ?? HazelTheme.Colors.overlay).color))
+            .fill((root.background ?? TesseraTheme.Colors.overlay).color))
         .hzBorder(root)
         .hzShadow(root)
         .accessibilityElement(children: .contain)

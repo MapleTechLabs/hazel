@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S2. `hz:datePicker`: the recipe's field (the value or placeholder, a clear button when
+// Owned by lane S2. `ts:datePicker`: the recipe's field (the value or placeholder, a clear button when
 // `clearable`, the calendar or clock trigger) that opens the system `DatePicker` in a popover: the
 // graphical calendar for `date` and `dateTime`, the wheels for `time`, within `min` and `max`. Each
 // change raises `change {value}` with ISO text (`2026-11-30`, `09:30`, `2026-11-30T09:30`), clearing
@@ -19,7 +19,7 @@ struct HzDatePicker: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let granularity = ["time", "dateTime"].contains(node.string("granularity") ?? "") ? node.string("granularity")! : "date"
         let value = node.string("value").flatMap { Self.parse($0, granularity) }
         let disabled = node.flag("disabled")
@@ -27,7 +27,7 @@ struct HzDatePicker: View {
         var flags: Set<String> = []
         if error != nil { flags.insert("invalid") }
         if open { flags.insert("open") }
-        let s = HazelTheme.Recipes.datePicker.styles(
+        let s = TesseraTheme.Recipes.datePicker.styles(
             ["label", "field", "segments", "clear", "clearIcon", "trigger", "triggerIcon", "description", "error"],
             options: ["granularity": granularity], flags: flags, states: disabled ? [.disabled] : [], sizeClass: sizeClass)
         let root = s[""]!, field = s["field"]!, segments = s["segments"]!
@@ -42,8 +42,8 @@ struct HzDatePicker: View {
                 Text(shown ?? node.string("placeholder") ?? Self.placeholder(granularity, locale))
                     .font(field.font(sizeClass))
                     .monospacedDigit()
-                    .tracking(segments.tracking == .wider ? HazelTheme.text(field.text ?? .body, sizeClass).size * 0.05 : 0)
-                    .foregroundStyle((shown == nil ? HazelTheme.Colors.mutedFg : field.color ?? HazelTheme.Colors.fg).color)
+                    .tracking(segments.tracking == .wider ? TesseraTheme.text(field.text ?? .body, sizeClass).size * 0.05 : 0)
+                    .foregroundStyle((shown == nil ? TesseraTheme.Colors.mutedFg : field.color ?? TesseraTheme.Colors.fg).color)
                     .lineLimit(1)
                     .frame(minHeight: field.lineHeight(sizeClass))
                     .padding(.horizontal, (segments.paddingX ?? 0) - border)
@@ -65,7 +65,7 @@ struct HzDatePicker: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: icon.size ?? 18, height: icon.size ?? 18)
-                    .foregroundStyle((open ? HazelTheme.Colors.fg : trigger.color ?? HazelTheme.Colors.mutedFg).color)
+                    .foregroundStyle((open ? TesseraTheme.Colors.fg : trigger.color ?? TesseraTheme.Colors.mutedFg).color)
                     .padding(.horizontal, (trigger.paddingX ?? 0) - border)
                     .accessibilityHidden(true)
             }
@@ -108,7 +108,7 @@ struct HzDatePicker: View {
         }
         .frame(maxWidth: root.fill == true ? .infinity : nil, alignment: .leading)
         .hazelCommands(tree, node) { name, _ in
-            guard name == .focus else { throw CommandError("hz:datePicker does not handle \(name.rawValue)") }
+            guard name == .focus else { throw CommandError("ts:datePicker does not handle \(name.rawValue)") }
             if !disabled { show(value, granularity) }
             return nil
         }
@@ -144,14 +144,14 @@ struct HzDatePicker: View {
             }
             .labelsHidden()
             .pickerLook(wheels: granularity == "time")
-            .tint(HazelTheme.Colors.primary.color)
+            .tint(TesseraTheme.Colors.primary.color)
             if value == nil {
                 Button("Done") {
                     send(draft, granularity)
                     open = false
                 }
-                .font(HazelTheme.Recipes.datePicker.style(part: "label", sizeClass: .compact).font(.compact))
-                .tint(HazelTheme.Colors.primary.color)
+                .font(TesseraTheme.Recipes.datePicker.style(part: "label", sizeClass: .compact).font(.compact))
+                .tint(TesseraTheme.Colors.primary.color)
                 .frame(minHeight: 44)
             }
         }

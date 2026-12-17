@@ -3,26 +3,26 @@
  * focus rings. Every value is a token variable; the recipes say the same for codegen and Swift.
  */
 
-const color = (name: string) => `var(--hz-color-${name})`
-const space = (step: string) => `var(--hz-space-${step.replace(".", "_")})`
-const radius = (name: string) => `var(--hz-radius-${name})`
+const color = (name: string) => `var(--ts-color-${name})`
+const space = (step: string) => `var(--ts-space-${step.replace(".", "_")})`
+const radius = (name: string) => `var(--ts-radius-${name})`
 const type = (step: string) =>
-	`font-size: var(--hz-text-${step}-size); line-height: var(--hz-text-${step}-leading);`
-const STRONG = "font-weight: var(--hz-weight-strong);"
+	`font-size: var(--ts-text-${step}-size); line-height: var(--ts-text-${step}-leading);`
+const STRONG = "font-weight: var(--ts-weight-strong);"
 // Today's author, thread and card titles are semibold; `**bold**` runs are bold (`chat-weights`).
-const SEMIBOLD = "font-weight: var(--hz-weight-semibold);"
-const BOLD = "font-weight: var(--hz-weight-bold);"
+const SEMIBOLD = "font-weight: var(--ts-weight-semibold);"
+const BOLD = "font-weight: var(--ts-weight-bold);"
 
-const M = '[data-hz="message"]'
-const TIP = '[data-hz="tooltip"] > [data-hz-part="bubble"]'
-const p = (name: string) => `[data-hz-part="${name}"]`
+const M = '[data-ts="message"]'
+const TIP = '[data-ts="tooltip"] > [data-ts-part="bubble"]'
+const p = (name: string) => `[data-ts-part="${name}"]`
 /** Parts the message shares with the standalone tags. */
 const inChat = (tags: ReadonlyArray<string>, name: string) =>
-	`:is(${tags.map((tag) => `[data-hz="${tag}"]`).join(", ")}) ${p(name)}`
+	`:is(${tags.map((tag) => `[data-ts="${tag}"]`).join(", ")}) ${p(name)}`
 const reactions = (name: string) => inChat(["message", "reactionBar"], name)
 const files = (name: string) => inChat(["message", "attachmentGrid"], name)
 const cards = (name: string) => inChat(["message", "embed"], name)
-const G = '[data-hz="attachmentGrid"]'
+const G = '[data-ts="attachmentGrid"]'
 /** A token colour at `percent` over transparent (today's `bg-secondary/30`, `bg-black/60`). */
 const tint = (token: string, percent: number) => `color-mix(in oklab, ${token} ${percent}%, transparent)`
 /** Keyboard focus on the row or inside it; never the focus a click leaves on a button. */
@@ -31,8 +31,8 @@ const KEYBOARD = ":focus-visible, :has(:focus-visible)"
 const TOUCH = "(hover: none), (width < 48rem)"
 /** Where nothing hovers and a tap is the only pointer: the focus it leaves stands in for the hover. */
 const NO_HOVER = "(hover: none)"
-const BLACK = "var(--hz-palette-black)"
-const WHITE = "var(--hz-palette-white)"
+const BLACK = "var(--ts-palette-black)"
+const WHITE = "var(--ts-palette-white)"
 
 // Today's `max-w-md` (28rem) and `max-w-lg` (32rem) column caps, and the 300px media cap.
 const COLUMN = `calc(${space("14")} * 8)`
@@ -64,7 +64,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[
 		`${M}[data-pinned]`,
 		`border-left: ${space("1")} solid ${color("warning")}; border-radius: 0 ${radius("lg")} ${radius("lg")} 0;
-		padding-left: ${space("2")}; background-color: ${color("warning-tint")}; box-shadow: var(--hz-shadow-xs);`,
+		padding-left: ${space("2")}; background-color: ${color("warning-tint")}; box-shadow: var(--ts-shadow-xs);`,
 	],
 	[
 		`${M}[data-pinned]:hover, ${M}[data-pinned]:focus-visible`,
@@ -100,13 +100,13 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[`${M} [data-seeded] > ${p("dither")}`, "corner-shape: squircle;"],
 	[
 		`${M} [data-seeded] > ${p("initials")}`,
-		`position: relative; color: white; font-weight: var(--hz-weight-semibold); font-size: 46cqw; line-height: 1; text-box: trim-both cap alphabetic;`,
+		`position: relative; color: white; font-weight: var(--ts-weight-semibold); font-size: 46cqw; line-height: 1; text-box: trim-both cap alphabetic;`,
 	],
 	// One reading line tall at the row's top, so the time sits beside the first line of a long message.
 	[
 		`${M} ${p("gutterTime")}`,
 		`display: flex; flex-shrink: 0; align-self: flex-start; align-items: center; justify-content: flex-end;
-		width: ${space("10")}; height: var(--hz-text-reading-leading); padding-right: ${space("1")};
+		width: ${space("10")}; height: var(--ts-text-reading-leading); padding-right: ${space("1")};
 		color: ${color("muted-fg")}; ${type("micro")} opacity: 0;`,
 	],
 	// Keyboard focus only: a clicked button keeps `:focus-within`, and the time would stay.
@@ -132,7 +132,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${M} ${p("provider")}`,
 		`display: inline-flex; align-self: center; flex-shrink: 0; width: ${space("3.5")}; height: ${space("3.5")};`,
 	],
-	[`${M} ${p("header")} > [data-hz="badge"]`, "align-self: center;"],
+	[`${M} ${p("header")} > [data-ts="badge"]`, "align-self: center;"],
 	[`${M} ${p("time")}`, `color: ${color("muted-fg")}; ${type("caption")}`],
 	[
 		`${M} ${p("pinnedLabel")}`,
@@ -159,7 +159,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[
 		`${M} ${p("inlineCode")}`,
 		`padding: ${space("0.5")} ${space("1")}; border-radius: ${radius("sm")}; line-height: normal;
-		background-color: ${color("wash-strong")}; font-family: var(--hz-font-mono); font-size: var(--hz-text-code-size);`,
+		background-color: ${color("wash-strong")}; font-family: var(--ts-font-mono); font-size: var(--ts-text-code-size);`,
 	],
 	[`${M} ${p("strong")}`, BOLD],
 	[`${M} ${p("emphasis")}`, "font-style: italic;"],
@@ -179,7 +179,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[
 		`${M} ${p("code")}`,
 		`overflow-x: auto; white-space: pre-wrap; padding: ${space("4")}; border-radius: ${radius("lg")};
-		background-color: ${color("wash-strong")}; font-family: var(--hz-font-mono); ${type("code")}`,
+		background-color: ${color("wash-strong")}; font-family: var(--ts-font-mono); ${type("code")}`,
 	],
 	[`${M} ${p("codeBlock")}:has(${p("language")}) > ${p("code")}`, `padding-right: ${space("14")};`],
 	// Today's corner: `absolute top-2 right-2 z-10 flex items-center gap-2`, the copy button `pr-24`.
@@ -199,7 +199,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${M} ${p("copyCode")}`,
 		`display: flex; padding: ${space("1.5")}; border-radius: ${radius("sm")}; color: ${color("fg")};
 		background-color: ${tint(color("fg"), 10)}; cursor: pointer; opacity: 0;
-		transition: opacity var(--hz-duration-fast) var(--hz-ease-out);`,
+		transition: opacity var(--ts-duration-fast) var(--ts-ease-out);`,
 	],
 	[`${M} ${p("copyCode")}:hover`, `background-color: ${tint(color("fg"), 20)};`],
 	[`${M} ${p("codeBlock")}:hover ${p("copyCode")}, ${M} ${p("copyCode")}:focus-visible`, "opacity: 1;"],
@@ -216,7 +216,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	// Reactions (`reactionButton`). A wash's edge is an alpha one too (`separator`, as the thread and link
 	// cards'): the opaque `border` is no darker than the wash on a pinned or highlighted row.
 	[
-		`${M} > ${p("main")} ${p("reactions")}, [data-hz="reactionBar"]`,
+		`${M} > ${p("main")} ${p("reactions")}, [data-ts="reactionBar"]`,
 		`display: flex; flex-wrap: wrap; gap: ${space("1")};`,
 	],
 	[`${M} ${p("reactions")}`, `margin-top: ${space("2")};`],
@@ -225,8 +225,8 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`display: inline-flex; align-items: center; column-gap: ${space("1")}; white-space: nowrap; cursor: pointer;
 		padding: ${space("0.5")} ${space("2.5")}; border-radius: ${radius("full")}; ${type("label")} ${STRONG}
 		background-color: ${color("wash-strong")}; color: ${color("fg")}; box-shadow: inset 0 0 0 1px ${color("separator")};
-		user-select: none; transition: background-color var(--hz-duration-fast) var(--hz-ease-out),
-		scale var(--hz-duration-fast) var(--hz-ease-out);`,
+		user-select: none; transition: background-color var(--ts-duration-fast) var(--ts-ease-out),
+		scale var(--ts-duration-fast) var(--ts-ease-out);`,
 	],
 	[
 		`${reactions("reaction")}:hover, ${reactions("addReaction")}:hover`,
@@ -250,14 +250,14 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	// A finger's target: each 24px pill is hit 4px above and below it, and wrapped rows part to fit.
 	[
 		"@media (pointer: coarse)",
-		`${M} > ${p("main")} ${p("reactions")}, [data-hz="reactionBar"] { row-gap: ${space("2")}; }
+		`${M} > ${p("main")} ${p("reactions")}, [data-ts="reactionBar"] { row-gap: ${space("2")}; }
 		${reactions("reaction")}, ${reactions("addReaction")} { position: relative; }
 		:is(${reactions("reaction")}, ${reactions("addReaction")})::before { content: ""; position: absolute; inset: calc(${space("1")} * -1) 0; }`,
 	],
 
 	// Attachments (`attachmentsView`): a mosaic, then a column of file cards.
 	[
-		`${M} ${p("attachments")}, [data-hz="attachmentGrid"]`,
+		`${M} ${p("attachments")}, [data-ts="attachmentGrid"]`,
 		`display: flex; flex-direction: column; row-gap: ${space("2")};`,
 	],
 	[`${M} ${p("attachments")}`, `margin-top: ${space("2")};`],
@@ -286,10 +286,10 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		files("file"),
 		`position: relative; display: flex; align-items: center; column-gap: ${space("3")}; width: 100%; overflow: hidden;
 		padding: ${space("3")}; border: 1px solid ${color("border")}; border-radius: ${radius("lg")};
-		background-color: ${color("bg")}; box-shadow: var(--hz-shadow-xs); cursor: pointer;
-		transition: background-color var(--hz-duration-fast) var(--hz-ease-out);`,
+		background-color: ${color("bg")}; box-shadow: var(--ts-shadow-xs); cursor: pointer;
+		transition: background-color var(--ts-duration-fast) var(--ts-ease-out);`,
 	],
-	[`${files("file")}[data-hz-part]:hover`, `background-color: ${color("wash-strong")};`],
+	[`${files("file")}[data-ts-part]:hover`, `background-color: ${color("wash-strong")};`],
 	[
 		`${files("fileIcon")}`,
 		`flex-shrink: 0; width: ${space("8")}; height: ${space("8")}; color: ${color("muted-fg")};`,
@@ -317,7 +317,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		files("remove"),
 		`position: absolute; top: ${space("1")}; right: ${space("1")}; display: flex; align-items: center;
 		justify-content: center; width: ${space("6")}; height: ${space("6")}; border-radius: ${radius("full")};
-		background-color: ${color("bg")}; color: ${color("fg")}; box-shadow: var(--hz-shadow-xs); cursor: pointer;`,
+		background-color: ${color("bg")}; color: ${color("fg")}; box-shadow: var(--ts-shadow-xs); cursor: pointer;`,
 	],
 	[`${files("remove")} > ${p("icon")}`, `width: ${space("3.5")}; height: ${space("3.5")};`],
 	// A finger's target: the 24px button is hit 10px beyond each edge.
@@ -377,7 +377,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[
 		`${G} > ${p("tiles")} ${p("tile")}`,
 		`aspect-ratio: 1; border: 1px solid ${color("border")}; background-color: ${tint(color("secondary"), 30)};
-		transition: border-color var(--hz-duration-fast) var(--hz-ease-out);`,
+		transition: border-color var(--ts-duration-fast) var(--ts-ease-out);`,
 	],
 	[`${G} > ${p("tiles")} ${p("tile")}:hover`, `border-color: ${tint(color("muted-fg"), 50)};`],
 	[`${G} > ${p("masonry")} ${p("tile")}:not([style])`, "aspect-ratio: 4 / 3;"],
@@ -419,7 +419,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`position: relative; display: flex; align-items: center; column-gap: ${space("3")}; width: 100%;
 		overflow: hidden; padding: ${space("3")}; border: 1px solid ${color("border")}; border-radius: ${radius("lg")};
 		background-color: ${tint(color("secondary"), 30)}; text-align: left; cursor: pointer;
-		transition: background-color var(--hz-duration-fast) var(--hz-ease-out);`,
+		transition: background-color var(--ts-duration-fast) var(--ts-ease-out);`,
 	],
 	[`${G} ${p("row")}:hover`, `background-color: ${tint(color("secondary"), 60)};`],
 	[
@@ -461,7 +461,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${G} ${p("download")}`,
 		`display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: ${space("8")};
 		height: ${space("8")}; border-radius: ${radius("md")}; color: ${color("muted-fg")}; cursor: pointer;
-		opacity: 0; transition: opacity var(--hz-duration-fast) var(--hz-ease-out);`,
+		opacity: 0; transition: opacity var(--ts-duration-fast) var(--ts-ease-out);`,
 	],
 	[`${G} ${p("download")} > ${p("icon")}`, `width: ${space("4")}; height: ${space("4")};`],
 	[
@@ -479,7 +479,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${G} ${p("tileActions")}`,
 		`position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: flex-end;
 		padding: ${space("2")}; background-image: linear-gradient(to top, ${tint(BLACK, 40)}, transparent);
-		opacity: 0; pointer-events: none; transition: opacity var(--hz-duration-fast) var(--hz-ease-out);`,
+		opacity: 0; pointer-events: none; transition: opacity var(--ts-duration-fast) var(--ts-ease-out);`,
 	],
 	[
 		`${G} ${p("tile")}:hover > ${p("tileActions")}, ${G} ${p("tile")}:focus-within > ${p("tileActions")}`,
@@ -490,7 +490,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[
 		`${G} ${p("tileActions")} > ${p("download")}`,
 		`opacity: 1; pointer-events: auto; border: 1px solid ${color("border")}; color: ${color("fg")};
-		background-color: ${tint(color("bg"), 90)}; box-shadow: var(--hz-shadow-xs);`,
+		background-color: ${tint(color("bg"), 90)}; box-shadow: var(--ts-shadow-xs);`,
 	],
 	// "+N See all" over the last grid tile (`seeAllItem`): `bg-black/60`, `text-2xl` semibold over `text-sm`.
 	[
@@ -533,7 +533,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		max-width: ${THREAD_COLUMN}; height: 58px; margin-top: ${space("2")}; padding-inline: ${space("3")};
 		border: 1px solid ${color("separator")}; border-radius: ${radius("lg")}; background-color: ${color("wash")};
 		${type("label")} cursor: pointer; user-select: none;
-		transition: background-color var(--hz-duration-fast) var(--hz-ease-out);`,
+		transition: background-color var(--ts-duration-fast) var(--ts-ease-out);`,
 	],
 	// Out-ranks the recipe's part chain (`message > main > body > thread`) once it is generated.
 	[
@@ -621,7 +621,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${M} ${p("callButton")}`,
 		`flex-shrink: 0; min-height: ${space("8")}; padding-inline: ${space("3")}; border-radius: ${radius("md")};
 		background-color: ${color("success")}; color: ${color("success-fg")}; ${type("label")} ${STRONG}
-		cursor: pointer; transition: filter var(--hz-duration-fast) var(--hz-ease-out);`,
+		cursor: pointer; transition: filter var(--ts-duration-fast) var(--ts-ease-out);`,
 	],
 	[`${M} ${p("callButton")}:hover`, `filter: brightness(1.08);`],
 	[`${M} ${p("callButton")}:focus-visible`, `outline: 2px solid ${color("ring")}; outline-offset: 2px;`],
@@ -665,8 +665,8 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`position: absolute; z-index: 1; top: calc(${space("4")} * -1); right: ${space("4")}; display: flex;
 		align-items: center; column-gap: ${space("0.5")}; padding: ${space("0.5")};
 		border: 1px solid ${color("overlay-border")}; border-radius: ${radius("lg")};
-		background-color: ${color("overlay")}; box-shadow: var(--hz-shadow-sm); opacity: 0; pointer-events: none;
-		transition: opacity var(--hz-duration-fast) var(--hz-ease-out);`,
+		background-color: ${color("overlay")}; box-shadow: var(--ts-shadow-sm); opacity: 0; pointer-events: none;
+		transition: opacity var(--ts-duration-fast) var(--ts-ease-out);`,
 	],
 	[
 		`${M}:hover > ${p("toolbar")}, ${M}:is(${KEYBOARD}, [data-more-open]) > ${p("toolbar")}`,
@@ -699,7 +699,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${TIP}:is([data-look="panel"], [data-look="reaction"])`,
 		`max-width: calc(${space("24")} * 4); padding: calc(${space("1")} - 1px) ${space("2")}; border: 1px solid ${color("overlay-border")};
 		border-radius: ${radius("md")}; background-color: ${color("overlay")}; color: ${color("overlay-fg")};
-		box-shadow: var(--hz-shadow-md); font-size: var(--hz-text-caption-size); line-height: ${space("4")};
+		box-shadow: var(--ts-shadow-md); font-size: var(--ts-text-caption-size); line-height: ${space("4")};
 		font-weight: normal; white-space: normal;`,
 	],
 	[
@@ -710,7 +710,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	// Today's `text-3xl` emoji (30/36) and `size-7` custom emoji over a `text-sm` line.
 	[
 		`${TIP} > ${p("tipEmoji")}`,
-		`font-size: calc(var(--hz-text-display-size) * 1.25); line-height: ${space("9")};`,
+		`font-size: calc(var(--ts-text-display-size) * 1.25); line-height: ${space("9")};`,
 	],
 	[`${TIP} > ${p("tipEmojiImage")}`, `width: ${space("7")}; height: ${space("7")}; object-fit: contain;`],
 	[`${TIP} > ${p("tipText")}`, type("label")],
@@ -726,7 +726,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${M} ${p("menuQuick")} > ${p("item")}`,
 		`display: flex; align-items: center; justify-content: center; width: ${space("9")}; height: ${space("9")};
 		padding: ${space("1")}; border-radius: ${radius("md")}; cursor: pointer; outline: none;
-		font-size: calc(var(--hz-text-title-size) * 1.125);`,
+		font-size: calc(var(--ts-text-title-size) * 1.125);`,
 	],
 	[
 		`${M} ${p("menuQuick")} > ${p("item")}:hover, ${M} ${p("menuQuick")} > ${p("item")}[data-highlighted]`,
@@ -735,20 +735,20 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 
 	// Typing (`typingIndicatorView`): `flex h-3 items-center gap-2 text-muted-fg text-xs`.
 	[
-		'[data-hz="typingIndicator"]',
+		'[data-ts="typingIndicator"]',
 		`display: flex; align-items: center; column-gap: ${space("2")}; min-height: ${space("3")};
 		color: ${color("muted-fg")}; ${type("caption")}`,
 	],
-	[`[data-hz="typingIndicator"] ${p("dots")}`, `display: flex; column-gap: ${space("1")};`],
+	[`[data-ts="typingIndicator"] ${p("dots")}`, `display: flex; column-gap: ${space("1")};`],
 	[
-		`[data-hz="typingIndicator"] ${p("dot")}`,
+		`[data-ts="typingIndicator"] ${p("dot")}`,
 		`display: inline-block; width: ${space("1.5")}; height: ${space("1.5")}; border-radius: ${radius("full")};
 		background-color: ${color("muted-fg")};`,
 	],
 
 	// Focus rings on every control inside the leaves.
 	[
-		`:is(${M}, [data-hz="reactionBar"], [data-hz="attachmentGrid"], [data-hz="embed"]) :is(button, a):focus-visible`,
+		`:is(${M}, [data-ts="reactionBar"], [data-ts="attachmentGrid"], [data-ts="embed"]) :is(button, a):focus-visible`,
 		`outline: 2px solid ${color("ring")}; outline-offset: 1px;`,
 	],
 ]

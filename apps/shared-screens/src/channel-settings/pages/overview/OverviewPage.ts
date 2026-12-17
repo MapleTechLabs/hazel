@@ -5,7 +5,7 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { ChannelIcon, ChannelId, CustomerAccountId, OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
 import { AppRequests } from "../../../app/requests"
@@ -180,7 +180,7 @@ export class LinkCustomer extends Command.Service<LinkCustomer>()("hazel/channel
 	)
 }
 
-const OverviewDef = Hazel.component({
+const OverviewDef = Tessera.component({
 	name: "ChannelSettingsOverview",
 	props: OverviewProps,
 	model: OverviewModel,

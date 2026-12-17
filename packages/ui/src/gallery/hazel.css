@@ -6,6 +6,6 @@
 @import "./chrome.css";
 
 :root {
-	--frame-page: var(--hz-color-bg);
-	--frame-sidebar: var(--hz-color-sidebar);
+	--frame-page: var(--ts-color-bg);
+	--frame-sidebar: var(--ts-color-sidebar);
 }

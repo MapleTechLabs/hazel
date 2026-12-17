@@ -4,7 +4,7 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { BotId, OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { Session } from "../app/session"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
@@ -87,7 +87,7 @@ export class InstallBotById extends Command.Service<InstallBotById>()("hazel/mod
 	)
 }
 
-const InstallBotByIdDef = Hazel.component({
+const InstallBotByIdDef = Tessera.component({
 	name: "InstallBotByIdModal",
 	props: InstallBotByIdProps,
 	model: InstallBotByIdModel,

@@ -12,7 +12,7 @@ import { VoiceCallGlance, VoicePresence } from "@hazel/shared-screens/app/voice"
 import { liveCallLabel, startCallHint } from "@hazel/shared-screens/chat/header/ChannelHeader"
 import { detectPlatform } from "@hazel/shared-screens/lib/keybindings/key-combo"
 import { ChannelId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import * as WebHost from "@hazel/ui/web/host"
 import { Effect, Fiber, Layer, Queue, Schema, Stream } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
@@ -307,13 +307,13 @@ const press = async (name: string) => {
 }
 
 /** The call's full view while it is open, and what it draws. */
-const stage = () => document.querySelector<HTMLElement>("[data-hz=callStage]")
+const stage = () => document.querySelector<HTMLElement>("[data-ts=callStage]")
 /** `gallery` is the default, which a default option leaves unsaid. */
 const stageLayout = () => stage()?.dataset.layout ?? "gallery"
 const stageTiles = (slot: "tiles" | "strip" = "tiles") =>
-	Array.from(stage()?.querySelectorAll<HTMLElement>(`[data-hz-slot=${slot}] [data-hz=callTile]`) ?? [])
+	Array.from(stage()?.querySelectorAll<HTMLElement>(`[data-ts-slot=${slot}] [data-ts=callTile]`) ?? [])
 const tileNamed = (name: string) =>
-	Array.from(stage()?.querySelectorAll<HTMLElement>("[data-hz=callTile]") ?? []).find((tile) =>
+	Array.from(stage()?.querySelectorAll<HTMLElement>("[data-ts=callTile]") ?? []).find((tile) =>
 		(tile.getAttribute("aria-label") ?? "").startsWith(name),
 	)
 const inStage = (name: string) => stage()?.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
@@ -616,7 +616,7 @@ describe.runIf(inBrowser)("the call's panel", () => {
 		script.emit({ _tag: "SampledStats", stats: reading })
 		await settle()
 		// One word first, then the numbers behind it.
-		expect(document.querySelector("[data-hz=popover] [data-hz=text][data-dot]")?.textContent).toBe("Good")
+		expect(document.querySelector("[data-ts=popover] [data-ts=text][data-dot]")?.textContent).toBe("Good")
 		expect(document.body.textContent).toContain("23 ms")
 		expect(document.body.textContent).toContain("↑ 32 kbps · ↓ 58 kbps")
 		expect(document.body.textContent).toContain("Opus · 48 kHz · mono · FEC · DTX")
@@ -625,7 +625,7 @@ describe.runIf(inBrowser)("the call's panel", () => {
 		expect(document.body.textContent).toContain("SignalExcellent")
 		script.emit({ _tag: "SampledStats", stats: { ...reading, lossInPercent: 7.5 } })
 		await settle()
-		expect(document.querySelector("[data-hz=popover] [data-hz=text][data-dot]")?.textContent).toBe("Poor")
+		expect(document.querySelector("[data-ts=popover] [data-ts=text][data-dot]")?.textContent).toBe("Poor")
 
 		document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
 		await settle()
@@ -649,7 +649,7 @@ describe.runIf(inBrowser)("the call's panel", () => {
 		const script = await inCall({ phone: false, peers: four })
 		await press("Call settings")
 		const select = Array.from(
-			document.querySelectorAll<HTMLSelectElement>("[data-hz=select] select"),
+			document.querySelectorAll<HTMLSelectElement>("[data-ts=select] select"),
 		).find((each) => Array.from(each.options).some((option) => option.textContent === "Logitech Brio"))
 		if (select === undefined) throw new Error("no camera select")
 		expect(Array.from(select.options, (option) => option.textContent)).toEqual([
@@ -745,7 +745,7 @@ describe.runIf(inBrowser)("the call's panel", () => {
 
 /** The settings' select under `label`. */
 const selectOf = (label: string) => {
-	const found = Array.from(document.querySelectorAll<HTMLElement>("[data-hz=select]")).find((each) =>
+	const found = Array.from(document.querySelectorAll<HTMLElement>("[data-ts=select]")).find((each) =>
 		each.textContent?.startsWith(label),
 	)
 	const select = found?.querySelector("select")
@@ -760,16 +760,16 @@ const choose = async (label: string, value: string) => {
 }
 /** A segmented control's option, by what it says. */
 const segment = (label: string) =>
-	Array.from(document.querySelectorAll<HTMLButtonElement>("[data-hz=choiceGroup] [role=radio]")).find(
+	Array.from(document.querySelectorAll<HTMLButtonElement>("[data-ts=choiceGroup] [role=radio]")).find(
 		(each) => each.textContent === label,
 	)
 /** The switch named `label`. */
 const toggleOf = (label: string) =>
-	Array.from(document.querySelectorAll<HTMLElement>("[data-hz=toggle]"))
+	Array.from(document.querySelectorAll<HTMLElement>("[data-ts=toggle]"))
 		.find((each) => each.textContent?.startsWith(label))
 		?.querySelector<HTMLButtonElement>("[role=switch]")
 const settings = () =>
-	document.querySelector<HTMLElement>("[data-hz=popover] > [data-hz-part=panel][data-open]")
+	document.querySelector<HTMLElement>("[data-ts=popover] > [data-ts-part=panel][data-open]")
 
 /** The push-to-talk key a fresh browser has, and how its cap reads here. */
 const platform = detectPlatform()
@@ -924,8 +924,8 @@ describe.runIf(inBrowser)("the audio settings: input sensitivity", () => {
 		await press("Call settings")
 		// Automatic: the plain meter, and no gate.
 		expect(toggleOf("Automatic sensitivity")?.getAttribute("aria-checked")).toBe("true")
-		expect(settings()?.querySelector("[data-hz=slider]")).toBeNull()
-		expect(settings()?.querySelector("[data-hz=progress]")).not.toBeNull()
+		expect(settings()?.querySelector("[data-ts=slider]")).toBeNull()
+		expect(settings()?.querySelector("[data-ts=progress]")).not.toBeNull()
 
 		toggleOf("Automatic sensitivity")?.click()
 		await settle()
@@ -933,14 +933,14 @@ describe.runIf(inBrowser)("the audio settings: input sensitivity", () => {
 			_tag: "SetInput",
 			input: { mode: "voice", sensitivity: 0.4 },
 		})
-		const slider = settings()?.querySelector<HTMLElement>("[data-hz=slider]")
+		const slider = settings()?.querySelector<HTMLElement>("[data-ts=slider]")
 		const thumb = slider?.querySelector<HTMLElement>("[role=slider]")
 		expect(thumb?.getAttribute("aria-valuenow")).toBe("40")
 		expect(thumb?.getAttribute("aria-valuetext")).toBe("40%")
 		// The mic's level (62% in this fixture) is drawn in the slider's own track, past the marker.
-		expect(slider?.style.getPropertyValue("--hz-slider-level")).toBe("62%")
+		expect(slider?.style.getPropertyValue("--ts-slider-level")).toBe("62%")
 		expect(slider?.hasAttribute("data-passing")).toBe(true)
-		expect(settings()?.querySelector("[data-hz=progress]")).toBeNull()
+		expect(settings()?.querySelector("[data-ts=progress]")).toBeNull()
 		expect(settings()?.textContent).toContain("Sounds below the marker aren't sent.")
 
 		// Moving the marker past the level: the sound no longer passes.
@@ -952,7 +952,7 @@ describe.runIf(inBrowser)("the audio settings: input sensitivity", () => {
 			_tag: "SetInput",
 			input: { mode: "voice", sensitivity: 0.7 },
 		})
-		expect(settings()?.querySelector("[data-hz=slider]")?.hasAttribute("data-passing")).toBe(false)
+		expect(settings()?.querySelector("[data-ts=slider]")?.hasAttribute("data-passing")).toBe(false)
 		expect(script.saved?.sensitivity).toBe(0.7)
 
 		// Back to automatic: no gate, the plain meter again.
@@ -962,7 +962,7 @@ describe.runIf(inBrowser)("the audio settings: input sensitivity", () => {
 			_tag: "SetInput",
 			input: { mode: "voice", sensitivity: null },
 		})
-		expect(settings()?.querySelector("[data-hz=slider]")).toBeNull()
+		expect(settings()?.querySelector("[data-ts=slider]")).toBeNull()
 	})
 })
 
@@ -1104,7 +1104,7 @@ describe.runIf(inBrowser)("the audio settings: push to talk", () => {
 		const mine = () => tileNamed("Ada Lovelace")
 		expect(mine()?.textContent).toContain(`Hold ${talkKeyName} to talk`)
 		// Not open yet: the closed mic is marked, as it is on the button.
-		expect(mine()?.querySelector("[data-hz-slot=marks] [data-hz=icon]")).not.toBeNull()
+		expect(mine()?.querySelector("[data-ts-slot=marks] [data-ts=icon]")).not.toBeNull()
 		key("keydown", talkKey)
 		await settle()
 		expect(mine()?.textContent).toContain("Talking")
@@ -1215,10 +1215,10 @@ describe.runIf(inBrowser)("the call view", () => {
 		])
 		// What is off is marked: nothing for Ada, the mic for Linus, the mic and the sound for Margaret.
 		const marksOf = (name: string) =>
-			tileNamed(name)?.querySelectorAll("[data-hz-slot=marks] [data-hz=icon]").length
+			tileNamed(name)?.querySelectorAll("[data-ts-slot=marks] [data-ts=icon]").length
 		expect([marksOf("Ada"), marksOf("Linus"), marksOf("Margaret")]).toEqual([0, 1, 2])
 		// Nobody's camera is on: every tile shows its avatar.
-		expect(stage()?.querySelectorAll("[data-hz=callTile] [data-hz=avatar]")).toHaveLength(4)
+		expect(stage()?.querySelectorAll("[data-ts=callTile] [data-ts=avatar]")).toHaveLength(4)
 		expect(stage()?.querySelector("video")).toBeNull()
 		// Another person's tile sets how loud they play here; your own has nothing to set.
 		expect(inStage("Volume for Ada Lovelace")).toBeNull()
@@ -1330,13 +1330,13 @@ describe.runIf(inBrowser)("the call view", () => {
 	it("says the connection in one word in its header", async () => {
 		const script = await inCall({ phone: false, peers: four })
 		await press("Open call")
-		const header = () => stage()?.querySelector<HTMLElement>("[data-hz-slot=header]")
+		const header = () => stage()?.querySelector<HTMLElement>("[data-ts-slot=header]")
 		expect(header()?.textContent).toContain("general")
 		expect(header()?.textContent).toContain("Measuring…")
 		expect(header()?.textContent).toContain("4 people")
 		script.emit({ _tag: "SampledStats", stats: reading })
 		await settle()
-		expect(header()?.querySelector("[data-hz=text][data-dot]")?.textContent).toBe("Good")
+		expect(header()?.querySelector("[data-ts=text][data-dot]")?.textContent).toBe("Good")
 		expect(header()?.textContent).toContain("23 ms round trip · 2.1 ms jitter")
 	})
 
@@ -1345,7 +1345,7 @@ describe.runIf(inBrowser)("the call view", () => {
 		await press("Open call")
 		script.emit({ _tag: "SampledStats", stats: reading })
 		await pressInStage("Volume for Grace Hopper")
-		const slider = document.querySelector("[data-hz=slider] [role=slider]")
+		const slider = document.querySelector("[data-ts=slider] [role=slider]")
 		// No louder than as sent: remote audio plays through elements, so echo cancellation hears it.
 		expect(slider?.getAttribute("aria-valuemax")).toBe("100")
 		expect(slider?.getAttribute("aria-valuetext")).toBe("100%")
@@ -1377,7 +1377,7 @@ describe.runIf(inBrowser)("the call view", () => {
 		expect(tiles).toHaveLength(8)
 		expect(new Set(sizes(tiles)).size).toBe(1)
 		// Nothing scrolls and nothing is cut: every tile is whole, inside the room the bars leave.
-		const room = stage()?.querySelector("[data-hz-slot=tiles]")?.getBoundingClientRect()
+		const room = stage()?.querySelector("[data-ts-slot=tiles]")?.getBoundingClientRect()
 		if (room === undefined) throw new Error("no tiles")
 		for (const tile of tiles) expect(within(tile.getBoundingClientRect(), room)).toBe(true)
 		expect(stage()?.hasAttribute("data-crowded")).toBe(false)
@@ -1397,7 +1397,7 @@ describe.runIf(inBrowser)("the call view", () => {
 		expect(inStage("Volume for Linus Torvalds")).not.toBeNull()
 		// No name chip leaves its tile, however long the name.
 		for (const tile of tiles) {
-			const chip = tile.querySelector("[data-hz-part=label]")?.getBoundingClientRect()
+			const chip = tile.querySelector("[data-ts-part=label]")?.getBoundingClientRect()
 			expect(chip !== undefined && within(chip, tile.getBoundingClientRect())).toBe(true)
 		}
 	})
@@ -1412,7 +1412,7 @@ describe.runIf(inBrowser)("the call view", () => {
 		expect(tiles).toHaveLength(40)
 		expect(stage()?.hasAttribute("data-crowded")).toBe(true)
 		expect(tiles[0]?.getBoundingClientRect().width).toBeGreaterThanOrEqual(144)
-		const room = stage()?.querySelector<HTMLElement>("[data-hz-slot=tiles]")
+		const room = stage()?.querySelector<HTMLElement>("[data-ts-slot=tiles]")
 		expect(room?.scrollHeight).toBeGreaterThan(room?.clientHeight ?? 0)
 		// The bars stay where they are while the tiles scroll.
 		expect(inStage("Leave call")?.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight)
@@ -1530,11 +1530,11 @@ describe.runIf(inBrowser)("the call view: cameras and shared screens", () => {
 		const margaret = stageTiles("strip").find((tile) =>
 			tile.getAttribute("aria-label")?.startsWith("Margaret"),
 		)
-		const chip = margaret?.querySelector("[data-hz-part=label]")?.getBoundingClientRect()
-		const marks = margaret?.querySelector("[data-hz-slot=marks]")?.getBoundingClientRect()
+		const chip = margaret?.querySelector("[data-ts-part=label]")?.getBoundingClientRect()
+		const marks = margaret?.querySelector("[data-ts-slot=marks]")?.getBoundingClientRect()
 		expect(margaret?.getBoundingClientRect().width ?? 999).toBeLessThan(224)
 		expect(chip?.right ?? 999).toBeLessThanOrEqual(marks?.left ?? 0)
-		const name = margaret?.querySelector<HTMLElement>("[data-hz-part=name]")
+		const name = margaret?.querySelector<HTMLElement>("[data-ts-part=name]")
 		expect(name?.scrollWidth ?? 0).toBeGreaterThan(name?.clientWidth ?? 0)
 		const share = stageTiles()[0]
 		expect(share?.dataset.kind).toBe("screen")
@@ -1687,7 +1687,7 @@ describe.runIf(inBrowser)("a long channel name", () => {
 	it("gives way in the panel and on a phone, so every button stays in reach", async () => {
 		for (const phone of [false, true]) {
 			await inCall({ phone, peers: four, name })
-			const row = button("Leave call")?.closest<HTMLElement>("[data-hz=frame]")
+			const row = button("Leave call")?.closest<HTMLElement>("[data-ts=frame]")
 			const edge = row?.getBoundingClientRect().right ?? 0
 			for (const label of ["Mute", "Open call", "Leave call"])
 				expect(button(label)?.getBoundingClientRect().right, label).toBeLessThanOrEqual(edge)
@@ -1771,8 +1771,8 @@ describe.runIf(inBrowser)("on a phone", () => {
 		})
 		await settle()
 		expect(stageLayout()).toBe("spotlight")
-		const strip = stage()?.querySelector<HTMLElement>("[data-hz-slot=strip]")
-		expect(strip?.querySelectorAll("[data-hz=callTile]")).toHaveLength(8)
+		const strip = stage()?.querySelector<HTMLElement>("[data-ts-slot=strip]")
+		expect(strip?.querySelectorAll("[data-ts=callTile]")).toHaveLength(8)
 		expect(strip?.scrollWidth).toBeGreaterThan(strip?.clientWidth ?? 0)
 		// The page itself never scrolls sideways for it.
 		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
@@ -1784,7 +1784,7 @@ describe.runIf(inBrowser)("on a phone", () => {
 // SHOTS: what a PR shows of the call, in both themes (`VITE_VOICE_SHOTS=<dir>`).
 
 /** The channel header's phone button as `ChannelHeader` draws it, beside its neighbours. */
-const HeaderFixture = Hazel.component({
+const HeaderFixture = Tessera.component({
 	name: "HeaderFixture",
 	props: Schema.Struct({ call: Schema.NullOr(VoiceCallGlance), phone: Schema.Boolean }),
 	model: Schema.Null,

@@ -55,7 +55,7 @@ const hostedWebLayer = Layer.mergeAll(
 
 export const ShellChannelSidebar = Component.provide(HostedChannelSidebar, hostedWebLayer)
 
-/** The AI panel on the app's data; its RPCs, `Navigate` and `Hazel.Host` come from the shell. */
+/** The AI panel on the app's data; its RPCs, `Navigate` and `Tessera.Host` come from the shell. */
 export const ShellAssistantPanel = Component.provide(AssistantPanel, Layer.succeed(ClientData, clientData))
 
 export const ShellDms = Component.provide(HostedDms, hostedWebLayer)

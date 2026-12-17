@@ -44,20 +44,20 @@ const list: ChatSyncList = { connections: [linear], emailInboxes: [inbox] }
 const CHANNELS = `channels:"${org}"`
 
 const byProp = (tag: string, name: string, value: string): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const button = (label: string) => byProp("button", "label", label)
 const dialog = (key: string): Locator.Locator =>
-	Locator.make(`<hz:dialog key=${key}>`, (root) =>
-		Locator.all(root, Locator.tag("hz:dialog")).filter((node) => node.props?.["key"] === key),
+	Locator.make(`<ts:dialog key=${key}>`, (root) =>
+		Locator.all(root, Locator.tag("ts:dialog")).filter((node) => node.props?.["key"] === key),
 	)
 /** A dialog's own button, by its key (closed dialogs keep theirs in the tree). */
 const dialogButton = (dialogKey: string, key: string): Locator.Locator =>
-	Locator.make(`<hz:dialog key=${dialogKey}> <hz:button key=${key}>`, (root) =>
+	Locator.make(`<ts:dialog key=${dialogKey}> <ts:button key=${key}>`, (root) =>
 		dialog(dialogKey)
 			.all(root)
-			.flatMap((node) => Locator.all(node, Locator.tag("hz:button")))
+			.flatMap((node) => Locator.all(node, Locator.tag("ts:button")))
 			.filter((node) => node.props?.["key"] === key),
 	)
 const isOpen = (s: { get: (locator: Locator.Locator) => { props?: Record<string, unknown> } }, key: string) =>

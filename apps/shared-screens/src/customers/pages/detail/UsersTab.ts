@@ -8,7 +8,7 @@ import { integrationOf } from "@hazel/customer-integrations"
 import { HazelRpc } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerAccountId, CustomerContactId, OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import type { Content } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Predicate, Schema } from "effect"
 import { withData } from "../../../app/live"
@@ -154,7 +154,7 @@ export class StartImpersonation extends Command.Service<StartImpersonation>()(
 
 // COMPONENT
 
-const UsersTabDef = Hazel.component({
+const UsersTabDef = Tessera.component({
 	name: "CustomerUsersTab",
 	props: TabProps,
 	model: UsersModel,

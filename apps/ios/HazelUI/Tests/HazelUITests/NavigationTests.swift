@@ -3,7 +3,7 @@ import UIKit
 import XCTest
 @testable import HazelUI
 
-/// Lane S4: `hz:navigation` keeps its children (the route) and the `NavigationStack` in sync both
+/// Lane S4: `ts:navigation` keeps its children (the route) and the `NavigationStack` in sync both
 /// ways. A push from the Model shows natively; a native pop raises `pop` so the Model can follow.
 @MainActor
 final class NavigationTests: XCTestCase {
@@ -31,9 +31,9 @@ final class NavigationTests: XCTestCase {
     /// Ids: 1 navigation, 2 root screen, 3 its text; 10 the pushed screen, 11 its text.
     private func mount(handlesPop: Bool) -> Data {
         var ops = [
-            #"["create",1,"hz:navigation"]"#,
-            #"["create",2,"hz:screen"]"#, #"["props",2,{"title":"Channels"}]"#,
-            #"["create",3,"hz:text"]"#, #"["text",3,"root"]"#, #"["insert",2,3,null]"#,
+            #"["create",1,"ts:navigation"]"#,
+            #"["create",2,"ts:screen"]"#, #"["props",2,{"title":"Channels"}]"#,
+            #"["create",3,"ts:text"]"#, #"["text",3,"root"]"#, #"["insert",2,3,null]"#,
             #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
         ]
         if handlesPop { ops.insert(#"["events",1,["pop"]]"#, at: 1) }
@@ -41,8 +41,8 @@ final class NavigationTests: XCTestCase {
     }
 
     private let push = Fixture.batch(seq: 2, ops: [
-        #"["create",10,"hz:screen"]"#, #"["props",10,{"title":"general","back":true}]"#,
-        #"["create",11,"hz:text"]"#, #"["text",11,"pushed"]"#, #"["insert",10,11,null]"#,
+        #"["create",10,"ts:screen"]"#, #"["props",10,{"title":"general","back":true}]"#,
+        #"["create",11,"ts:text"]"#, #"["text",11,"pushed"]"#, #"["insert",10,11,null]"#,
         #"["insert",1,10,null]"#,
     ])
 
@@ -106,7 +106,7 @@ final class NavigationTests: XCTestCase {
 
         // And a second push still shows.
         try tree.apply(WireDecoder.decode(Fixture.batch(seq: 4, ops: [
-            #"["create",20,"hz:screen"]"#, #"["props",20,{"title":"design"}]"#, #"["insert",1,20,null]"#,
+            #"["create",20,"ts:screen"]"#, #"["props",20,{"title":"design"}]"#, #"["insert",1,20,null]"#,
         ])))
         await settle(controller)
         XCTAssertEqual(nav.viewControllers.count, 2)
@@ -150,10 +150,10 @@ final class NavigationTests: XCTestCase {
 
     private func splitMount(handlesPop: Bool) -> Data {
         var ops = [
-            #"["create",1,"hz:navigation"]"#,
-            #"["create",2,"hz:splitView"]"#, #"["events",2,["dismissDetail"]]"#,
-            #"["create",3,"hz:screen"]"#, #"["props",3,{"title":"general"}]"#,
-            #"["create",4,"hz:text"]"#, #"["text",4,"messages"]"#, #"["insert",3,4,null]"#,
+            #"["create",1,"ts:navigation"]"#,
+            #"["create",2,"ts:splitView"]"#, #"["events",2,["dismissDetail"]]"#,
+            #"["create",3,"ts:screen"]"#, #"["props",3,{"title":"general"}]"#,
+            #"["create",4,"ts:text"]"#, #"["text",4,"messages"]"#, #"["insert",3,4,null]"#,
             #"["insert",2,3,null]"#, #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
         ]
         if handlesPop { ops.insert(#"["events",1,["pop"]]"#, at: 1) }
@@ -163,7 +163,7 @@ final class NavigationTests: XCTestCase {
     /// The Model pushes the Overview screen (20) over the split view.
     private func pushOverview(seq: Int) -> Data {
         Fixture.batch(seq: seq, ops: [
-            #"["create",20,"hz:screen"]"#, #"["props",20,{"title":"Overview"}]"#, #"["insert",1,20,null]"#,
+            #"["create",20,"ts:screen"]"#, #"["props",20,{"title":"Overview"}]"#, #"["insert",1,20,null]"#,
         ])
     }
 
@@ -173,8 +173,8 @@ final class NavigationTests: XCTestCase {
     /// The Model opens a detail: slot `slot` on the split view with screen `screen` in it.
     private func openDetail(seq: Int, slot: NodeId, screen: NodeId) -> Data {
         Fixture.batch(seq: seq, ops: [
-            #"["create",\#(slot),"hz:slot"]"#, #"["props",\#(slot),{"name":"detail"}]"#,
-            #"["create",\#(screen),"hz:screen"]"#, #"["props",\#(screen),{"title":"Thread","back":true}]"#,
+            #"["create",\#(slot),"ts:slot"]"#, #"["props",\#(slot),{"name":"detail"}]"#,
+            #"["create",\#(screen),"ts:screen"]"#, #"["props",\#(screen),{"title":"Thread","back":true}]"#,
             #"["insert",\#(slot),\#(screen),null]"#, #"["insert",2,\#(slot),null]"#,
         ])
     }
@@ -232,7 +232,7 @@ final class NavigationTests: XCTestCase {
         let detailScreen = nav.topViewController
 
         try tree.apply(WireDecoder.decode(Fixture.batch(seq: 3, ops: [
-            #"["create",20,"hz:screen"]"#, #"["props",20,{"title":"Overview"}]"#, #"["insert",1,20,null]"#,
+            #"["create",20,"ts:screen"]"#, #"["props",20,{"title":"Overview"}]"#, #"["insert",1,20,null]"#,
         ])))
         await settle(controller)
         XCTAssertEqual(nav.viewControllers.count, 3, "the Model's screen is pushed")
@@ -281,10 +281,10 @@ final class NavigationTests: XCTestCase {
     func testContentlessScreenKeepsItsMeta() async throws {
         let tree = Tree()
         try tree.apply(WireDecoder.decode(Fixture.batch(seq: 1, ops: [
-            #"["create",1,"hz:navigation"]"#,
-            #"["create",2,"hz:screen"]"#, #"["props",2,{"title":"general"}]"#,
-            #"["create",3,"hz:slot"]"#, #"["props",3,{"name":"meta"}]"#,
-            #"["create",4,"hz:text"]"#, #"["text",4,"Acme"]"#, #"["insert",3,4,null]"#,
+            #"["create",1,"ts:navigation"]"#,
+            #"["create",2,"ts:screen"]"#, #"["props",2,{"title":"general"}]"#,
+            #"["create",3,"ts:slot"]"#, #"["props",3,{"name":"meta"}]"#,
+            #"["create",4,"ts:text"]"#, #"["text",4,"Acme"]"#, #"["insert",3,4,null]"#,
             #"["insert",2,3,null]"#, #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
         ])))
         RenderCounter.reset()
@@ -379,9 +379,9 @@ final class NavigationTests: XCTestCase {
         let nav = try XCTUnwrap(stack(in: controller))
         RenderCounter.reset()
         try tree.apply(WireDecoder.decode(Fixture.batch(seq: 2, ops: [
-            #"["create",10,"hz:slot"]"#, #"["props",10,{"name":"detail"}]"#,
-            #"["create",11,"hz:text"]"#, #"["text",11,"first"]"#, #"["insert",10,11,null]"#,
-            #"["create",12,"hz:text"]"#, #"["text",12,"second"]"#, #"["insert",10,12,null]"#,
+            #"["create",10,"ts:slot"]"#, #"["props",10,{"name":"detail"}]"#,
+            #"["create",11,"ts:text"]"#, #"["text",11,"first"]"#, #"["insert",10,11,null]"#,
+            #"["create",12,"ts:text"]"#, #"["text",12,"second"]"#, #"["insert",10,12,null]"#,
             #"["insert",2,10,null]"#,
         ])))
         await settle(controller)
@@ -395,11 +395,11 @@ final class NavigationTests: XCTestCase {
     func testSidebarSplitPushesNoDetailGoingCompact() async throws {
         let tree = Tree()
         try tree.apply(WireDecoder.decode(Fixture.batch(seq: 1, ops: [
-            #"["create",1,"hz:navigation"]"#, #"["events",1,["pop"]]"#,
-            #"["create",2,"hz:splitView"]"#, #"["events",2,["dismissDetail"]]"#,
-            #"["create",5,"hz:slot"]"#, #"["props",5,{"name":"sidebar"}]"#,
-            #"["create",6,"hz:text"]"#, #"["text",6,"channels"]"#, #"["insert",5,6,null]"#, #"["insert",2,5,null]"#,
-            #"["create",3,"hz:screen"]"#, #"["props",3,{"title":"general"}]"#,
+            #"["create",1,"ts:navigation"]"#, #"["events",1,["pop"]]"#,
+            #"["create",2,"ts:splitView"]"#, #"["events",2,["dismissDetail"]]"#,
+            #"["create",5,"ts:slot"]"#, #"["props",5,{"name":"sidebar"}]"#,
+            #"["create",6,"ts:text"]"#, #"["text",6,"channels"]"#, #"["insert",5,6,null]"#, #"["insert",2,5,null]"#,
+            #"["create",3,"ts:screen"]"#, #"["props",3,{"title":"general"}]"#,
             #"["insert",2,3,null]"#, #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
         ])))
         let size = SizeClassBox()
@@ -420,10 +420,10 @@ final class NavigationTests: XCTestCase {
     func testContentlessScreenKeepsItsFloatingAction() async throws {
         let tree = Tree()
         try tree.apply(WireDecoder.decode(Fixture.batch(seq: 1, ops: [
-            #"["create",1,"hz:navigation"]"#,
-            #"["create",2,"hz:screen"]"#, #"["props",2,{"title":"DMs"}]"#,
-            #"["create",3,"hz:slot"]"#, #"["props",3,{"name":"floatingAction"}]"#,
-            #"["create",4,"hz:text"]"#, #"["text",4,"Compose"]"#, #"["insert",3,4,null]"#,
+            #"["create",1,"ts:navigation"]"#,
+            #"["create",2,"ts:screen"]"#, #"["props",2,{"title":"DMs"}]"#,
+            #"["create",3,"ts:slot"]"#, #"["props",3,{"name":"floatingAction"}]"#,
+            #"["create",4,"ts:text"]"#, #"["text",4,"Compose"]"#, #"["insert",3,4,null]"#,
             #"["insert",2,3,null]"#, #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
         ])))
         RenderCounter.reset()

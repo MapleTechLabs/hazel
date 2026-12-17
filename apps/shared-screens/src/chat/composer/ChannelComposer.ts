@@ -9,7 +9,7 @@ import { Command, Component, Renderer, Subscription, UiSchema } from "@effect/ui
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { CreateTypingIndicatorPayload } from "@hazel/domain/rpc"
 import { AttachmentId, ChannelId, ChannelMemberId, MessageId, OrganizationId, UserId } from "@hazel/schema"
-import { type Content, Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { type Content, Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { ComposerKey } from "@hazel/ui/vocabulary/options"
 import { Clock, Duration, Effect, Layer, Match, Option, Schedule, Schema, Stream } from "effect"
 import { OpenModal, ShowToast } from "../../app/requests"
@@ -192,16 +192,16 @@ const M = ChannelComposerMessage
 export const FieldRef = Renderer.ref("ChannelComposer.field")
 
 const withField = (
-	host: Hazel.Host["Service"],
-	act: (host: Hazel.Host["Service"], node: Hazel.HostNode) => Effect.Effect<void>,
+	host: Tessera.Host["Service"],
+	act: (host: Tessera.Host["Service"], node: Tessera.HostNode) => Effect.Effect<void>,
 ) =>
 	Effect.gen(function* () {
 		// After the render that draws the change: the field takes its new text first.
 		yield* Effect.sleep("16 millis")
 		const refs = yield* Renderer.Refs
 		const node = yield* refs.lookup(FieldRef)
-		// SAFETY: a ref resolves to the node its host created (`Hazel.HostNode`).
-		if (Option.isSome(node)) yield* act(host, node.value as Hazel.HostNode)
+		// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
+		if (Option.isSome(node)) yield* act(host, node.value as Tessera.HostNode)
 		return Component.noop
 	})
 
@@ -212,7 +212,7 @@ export class FocusField extends Command.Service<FocusField>()("hazel/composer/Fo
 }) {
 	static readonly layer = this.toLayer(
 		Effect.map(
-			Effect.service(Hazel.Host),
+			Effect.service(Tessera.Host),
 			(host) =>
 				({ end }) =>
 					withField(host, (host, node) => host.select(node, { start: end, end })),
@@ -227,7 +227,7 @@ export class BlurField extends Command.Service<BlurField>()("hazel/composer/Blur
 }) {
 	static readonly layer = this.toLayer(
 		Effect.map(
-			Effect.service(Hazel.Host),
+			Effect.service(Tessera.Host),
 			(host) => () => withField(host, (host, node) => host.blur(node)),
 		),
 	)
@@ -735,7 +735,7 @@ const pick = (s: S, props: Props, id: string): S => {
 // the component
 // ---------------------------------------------------------------------------
 
-export const ChannelComposerNoDeps = Hazel.component({
+export const ChannelComposerNoDeps = Tessera.component({
 	name: "ChannelComposer",
 	props: ChannelComposerProps,
 	model: ChannelComposerModel,
@@ -1194,7 +1194,7 @@ export const ChannelComposerNoDeps = Hazel.component({
 })
 
 /** The bot command's argument fields with Execute and Cancel (today's command input panel). */
-const commandPanel = (h: Hazel.H<ChannelComposerMessage>, input: CommandInput, fields: Model["fields"]) =>
+const commandPanel = (h: Tessera.H<ChannelComposerMessage>, input: CommandInput, fields: Model["fields"]) =>
 	// HAZEL-GAP(p4-composer-command-panel): today the panel replaces the text field while it is open.
 	h.stack.density("compact").children(
 		h.text.strong().children(`/${input.command.name}`),

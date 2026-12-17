@@ -69,7 +69,7 @@ extension GoldenTests {
         let outbox = Outbox()
         outbox.attach(tree)
         try tree.apply(Batch(seq: 1, ops: [
-            .create(id: 1, tag: "hz:textField"), .insert(parent: 0, id: 1, before: nil),
+            .create(id: 1, tag: "ts:textField"), .insert(parent: 0, id: 1, before: nil),
             .command(request: 7, id: 1, name: .focus, args: .null),
         ]))
         #expect(outbox.messages.isEmpty)
@@ -80,7 +80,7 @@ extension GoldenTests {
         try tree.apply(Batch(seq: 2, ops: [.command(request: 8, id: 1, name: .blur, args: .null)]))
         try await Task.sleep(for: .milliseconds(150))
         #expect(outbox.messages.count == 2)
-        #expect(outbox.messages.last == .reply(request: 8, ok: false, result: "hz:textField does not handle blur"))
+        #expect(outbox.messages.last == .reply(request: 8, ok: false, result: "ts:textField does not handle blur"))
     }
 
     /// Removing a node fails its waiting commands at once, and frees its handler.
@@ -89,7 +89,7 @@ extension GoldenTests {
         let outbox = Outbox()
         outbox.attach(tree)
         try tree.apply(Batch(seq: 1, ops: [
-            .create(id: 1, tag: "hz:list"), .insert(parent: 0, id: 1, before: nil),
+            .create(id: 1, tag: "ts:list"), .insert(parent: 0, id: 1, before: nil),
             .command(request: 1, id: 1, name: .scrollTo, args: ["key": "a"]),
         ]))
         try tree.apply(Batch(seq: 2, ops: [.remove(id: 1)]))
@@ -103,8 +103,8 @@ extension GoldenTests {
         let outbox = Outbox()
         outbox.attach(tree)
         try tree.apply(Batch(seq: 1, ops: [
-            .create(id: 1, tag: "hz:item"), .events(id: 1, names: ["press"]),
-            .create(id: 2, tag: "hz:icon"), .insert(parent: 1, id: 2, before: nil), .insert(parent: 0, id: 1, before: nil),
+            .create(id: 1, tag: "ts:item"), .events(id: 1, names: ["press"]),
+            .create(id: 2, tag: "ts:icon"), .insert(parent: 1, id: 2, before: nil), .insert(parent: 0, id: 1, before: nil),
         ]))
         #expect(tree.fire(2, "press"))
         #expect(!tree.fire(2, "longPress", ["x": 1]))
@@ -118,7 +118,7 @@ extension GoldenTests {
     @Test func detachedSubtreeStaysAlive() throws {
         let tree = Tree()
         try tree.apply(Batch(seq: 1, ops: [
-            .create(id: 1, tag: "#container"), .create(id: 2, tag: "hz:text"), .insert(parent: 1, id: 2, before: nil),
+            .create(id: 1, tag: "#container"), .create(id: 2, tag: "ts:text"), .insert(parent: 1, id: 2, before: nil),
             .detach(id: 1),
         ]))
         #expect(tree.detached == [1])
@@ -133,9 +133,9 @@ extension GoldenTests {
     @Test func slotsContentAndText() throws {
         let tree = Tree()
         try tree.apply(Batch(seq: 1, ops: [
-            .create(id: 1, tag: "hz:item"),
-            .create(id: 2, tag: "hz:slot"), .props(id: 2, changed: ["name": "leading"]), .insert(parent: 1, id: 2, before: nil),
-            .create(id: 3, tag: "hz:text"), .create(id: 4, tag: "#text"), .text(id: 4, text: "Hi "),
+            .create(id: 1, tag: "ts:item"),
+            .create(id: 2, tag: "ts:slot"), .props(id: 2, changed: ["name": "leading"]), .insert(parent: 1, id: 2, before: nil),
+            .create(id: 3, tag: "ts:text"), .create(id: 4, tag: "#text"), .text(id: 4, text: "Hi "),
             .create(id: 5, tag: "#text"), .text(id: 5, text: "there"),
             .insert(parent: 3, id: 4, before: nil), .insert(parent: 3, id: 5, before: nil), .insert(parent: 1, id: 3, before: nil),
         ]))

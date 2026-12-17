@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-// Owned by lane S2. `hz:composer` (phase 2 leaf): the `above` slot, a growing multi-line text view
+// Owned by lane S2. `ts:composer` (phase 2 leaf): the `above` slot, a growing multi-line text view
 // (`ComposerTextView`: custom emoji and mentions drawn as one piece each) with the revision pair, then
 // the `actions` slot and a send button. The software keyboard's Return is
 // a new line (send with the button); on a hardware keyboard Return sends and Shift+Return breaks.
@@ -20,19 +20,19 @@ struct HzComposer: View {
     @Environment(\.hzFloatingComposer) private var floating
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let disabled = node.flag("disabled"), canSend = node.flag("canSend")
-        var states: Set<HazelTheme.State> = disabled ? [.disabled] : []
+        var states: Set<TesseraTheme.State> = disabled ? [.disabled] : []
         if hovering { states.insert(.hover) }
-        let s = HazelTheme.Recipes.composer.styles(
+        let s = TesseraTheme.Recipes.composer.styles(
             ["input", "send", "sendIcon", "above", "actions"], flags: canSend ? ["canSend"] : [], states: states,
             sizeClass: sizeClass)
         let placeholder = node.string("placeholder") ?? ""
-        let mention = HazelTheme.Recipes.richText.style(part: "mention", sizeClass: sizeClass)
+        let mention = TesseraTheme.Recipes.richText.style(part: "mention", sizeClass: sizeClass)
 
         // The open trigger's suggestions, a card of their own just above the composer's (in its
         // layout, so they take taps and the list keeps its rows clear of them).
-        return VStack(spacing: HazelTheme.space["2"] ?? 8) {
+        return VStack(spacing: TesseraTheme.space["2"] ?? 8) {
             ComposerSuggestions(tree: tree, node: node, sizeClass: sizeClass)
             card(s: s, sizeClass: sizeClass, disabled: disabled, canSend: canSend, placeholder: placeholder, mention: mention)
         }
@@ -43,8 +43,8 @@ struct HzComposer: View {
     }
 
     private func card(
-        s: [String: HazelTheme.Style], sizeClass: HazelTheme.SizeClass, disabled: Bool, canSend: Bool,
-        placeholder: String, mention: HazelTheme.Style
+        s: [String: TesseraTheme.Style], sizeClass: TesseraTheme.SizeClass, disabled: Bool, canSend: Bool,
+        placeholder: String, mention: TesseraTheme.Style
     ) -> some View {
         let root = s[""]!, field = s["input"]!, send = s["send"]!, sendIcon = s["sendIcon"]!
         // Three rows always, as the web's grid keeps its row gaps when a slot is empty.
@@ -66,7 +66,7 @@ struct HzComposer: View {
                 if input.text.isEmpty {
                     Text(placeholder.isEmpty ? "Message" : placeholder)
                         .font(field.controlFont(sizeClass))
-                        .foregroundStyle(HazelTheme.Colors.mutedFg.color)
+                        .foregroundStyle(TesseraTheme.Colors.mutedFg.color)
                         .frame(minHeight: field.lineHeight(sizeClass))
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -195,7 +195,7 @@ enum ComposerDrops {
 private extension View {
     /// The card: the recipe's box, or, floating over its chat, Liquid Glass in the card's shape (the
     /// rows show through as they scroll under it, as the system's own inputs float).
-    @ViewBuilder func hzComposerSurface(_ style: HazelTheme.Style, _ scheme: ColorScheme, glass: Bool) -> some View {
+    @ViewBuilder func hzComposerSurface(_ style: TesseraTheme.Style, _ scheme: ColorScheme, glass: Bool) -> some View {
         if glass {
             hzControlBox(style.glassBare, scheme)
                 .glassEffect(.regular.interactive(), in: .rect(cornerRadius: style.radius ?? 0, style: .continuous))
@@ -206,7 +206,7 @@ private extension View {
     }
 }
 
-private extension HazelTheme.Style {
+private extension TesseraTheme.Style {
     /// The box's layout without its fill, border, shadow or opacity: what glass draws instead.
     var glassBare: Self {
         var bare = self

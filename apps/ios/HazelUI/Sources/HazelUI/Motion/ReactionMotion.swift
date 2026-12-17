@@ -6,7 +6,7 @@ import SwiftUI
 enum ReactionMotion {
     struct Play: Equatable {
         let part: RowLayout.MotionPart
-        let spec: HazelTheme.Motion.Spec
+        let spec: TesseraTheme.Motion.Spec
     }
 
     /// Nothing on a first draw (`old` nil) or under Reduce Motion, which finishes every motion at once.
@@ -15,7 +15,7 @@ enum ReactionMotion {
         var plays: [Play] = []
         for part in layout.motionParts {
             let before = old[part.key]
-            let play: (HazelTheme.Motion.Trigger, String)? = switch part.role {
+            let play: (TesseraTheme.Motion.Trigger, String)? = switch part.role {
             case .reaction: before == nil ? (.enter, "reaction") : nil
             case .count: before.flatMap { $0 == part.count ? nil : (part.count > $0 ? .countUp : .countDown, "count") }
             case .emoji: before.flatMap { part.count > $0 ? (.pop, "emoji") : nil }
@@ -65,7 +65,7 @@ struct LeafMotion {
     struct Piece {
         let image: CGImage
         let rect: CGRect
-        let spec: HazelTheme.Motion.Spec
+        let spec: TesseraTheme.Motion.Spec
         let clips: Bool
     }
 

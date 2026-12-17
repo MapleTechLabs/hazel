@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S2. `hz:textArea`: a labelled multi-line `TextField` (three lines tall, like the web's
+// Owned by lane S2. `ts:textArea`: a labelled multi-line `TextField` (three lines tall, like the web's
 // `rows=3`) with the revision pair. Return is a new line; Cmd+Return on a hardware keyboard submits.
 struct HzTextArea: View {
     let tree: Tree
@@ -12,12 +12,12 @@ struct HzTextArea: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let disabled = node.flag("disabled")
         let error = node.string("error")
-        var states: Set<HazelTheme.State> = disabled ? [.disabled] : []
+        var states: Set<TesseraTheme.State> = disabled ? [.disabled] : []
         if hovering { states.insert(.hover) }
-        let s = HazelTheme.Recipes.textArea.styles(
+        let s = TesseraTheme.Recipes.textArea.styles(
             ["label", "caption", "required", "input", "description", "error"],
             flags: error == nil ? [] : ["invalid"], states: states, sizeClass: sizeClass)
         let field = s["input"]!
@@ -27,7 +27,7 @@ struct HzTextArea: View {
         return FieldLayout(tag: "textArea", styles: s, label: label, required: false,
                            description: node.string("description"), error: error, sizeClass: sizeClass) {
             TextField(text: input.binding, selection: $input.selection,
-                      prompt: Text(node.string("placeholder") ?? "").foregroundStyle(HazelTheme.Colors.mutedFg.color),
+                      prompt: Text(node.string("placeholder") ?? "").foregroundStyle(TesseraTheme.Colors.mutedFg.color),
                       axis: .vertical) {
                 Text(label)
             }

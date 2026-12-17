@@ -1,9 +1,9 @@
 /**
  * The bench's message list, in the three windowing designs it compares:
- * - A: every loaded message as a tree of `hz:*` nodes (one `MessageRow` child component per message),
+ * - A: every loaded message as a tree of `ts:*` nodes (one `MessageRow` child component per message),
  *   native virtualizes.
  * - B: the same trees, but only a window of entries around what native reports it shows.
- * - C: every loaded message as one `hz:message` leaf whose `row` prop is compact data; native lays out.
+ * - C: every loaded message as one `ts:message` leaf whose `row` prop is compact data; native lays out.
  *   `S` is C with the row pre-serialized, so native's generic decode sees one string per row.
  */
 import { UiSchema } from "@effect/ui"

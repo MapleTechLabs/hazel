@@ -4,7 +4,7 @@
  * of its own is a component whose `OnboardingStepEvents` map to those two (`ProfileStep`).
  */
 import { UiSchema, type View } from "@effect/ui"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import type { WorkspaceSuggestion } from "@hazel/domain/rpc"
 import type { OrganizationId } from "@hazel/schema"
@@ -51,7 +51,7 @@ export interface StepInput<Msg> {
 }
 
 /** One step: what it draws inside the shell's frame. */
-export type StepView = <Msg>(h: Hazel.H<Msg>, input: StepInput<Msg>) => View.Content<Msg, any>
+export type StepView = <Msg>(h: Tessera.H<Msg>, input: StepInput<Msg>) => View.Content<Msg, any>
 
 /** Every step, by flow position (`registry.ts`). */
 export type StepRegistry = { readonly [S in Step]: StepView }

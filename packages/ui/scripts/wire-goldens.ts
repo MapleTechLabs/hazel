@@ -34,10 +34,10 @@ const hostSession: Stream = {
 	about: "The native host mounting demo/Rows.ts, then a press, a keyed reorder and a removal (host.test.ts).",
 	batches: [
 		[
-			["create", 1, "hz:section"],
-			["create", 2, "hz:item"],
-			["create", 3, "hz:slot"],
-			["create", 4, "hz:icon"],
+			["create", 1, "ts:section"],
+			["create", 2, "ts:item"],
+			["create", 3, "ts:slot"],
+			["create", 4, "ts:icon"],
 			["props", 4, { name: "hashtag" }],
 			["insert", 3, 4, null],
 			["props", 3, { name: "leading" }],
@@ -45,9 +45,9 @@ const hostSession: Stream = {
 			["props", 2, { title: "A", href: "#/a", key: "a" }],
 			["events", 2, ["press"]],
 			["insert", 1, 2, null],
-			["create", 5, "hz:item"],
-			["create", 6, "hz:slot"],
-			["create", 7, "hz:icon"],
+			["create", 5, "ts:item"],
+			["create", 6, "ts:slot"],
+			["create", 7, "ts:icon"],
 			["props", 7, { name: "hashtag" }],
 			["insert", 6, 7, null],
 			["props", 6, { name: "leading" }],
@@ -55,9 +55,9 @@ const hostSession: Stream = {
 			["props", 5, { title: "B", href: "#/b", key: "b" }],
 			["events", 5, ["press"]],
 			["insert", 1, 5, null],
-			["create", 8, "hz:item"],
-			["create", 9, "hz:slot"],
-			["create", 10, "hz:icon"],
+			["create", 8, "ts:item"],
+			["create", 9, "ts:slot"],
+			["create", 10, "ts:icon"],
 			["props", 10, { name: "hashtag" }],
 			["insert", 9, 10, null],
 			["props", 9, { name: "leading" }],
@@ -81,10 +81,10 @@ const detach: Stream = {
 	about: "A kept-alive subtree: detached, changed while out of the tree, reinserted, then detached and freed.",
 	batches: [
 		[
-			["create", 1, "hz:screen"],
-			["create", 2, "hz:section"],
+			["create", 1, "ts:screen"],
+			["create", 2, "ts:section"],
 			["props", 2, { title: "kept" }],
-			["create", 3, "hz:item"],
+			["create", 3, "ts:item"],
 			["props", 3, { title: "row" }],
 			["insert", 2, 3, null],
 			["insert", 1, 2, null],
@@ -104,10 +104,10 @@ const structured: Stream = {
 	about: "Structured props (G7 option C): a message leaf with rich text, reactions and files, a menu, then one key changing.",
 	batches: [
 		[
-			["create", 1, "hz:list"],
+			["create", 1, "ts:list"],
 			["props", 1, { anchor: "end", stickToBottom: true }],
 			["events", 1, ["reachStart"]],
-			["create", 2, "hz:message"],
+			["create", 2, "ts:message"],
 			[
 				"props",
 				2,
@@ -146,7 +146,7 @@ const structured: Stream = {
 			],
 			["events", 2, ["action", "pressReaction"]],
 			["insert", 1, 2, null],
-			["create", 3, "hz:menu"],
+			["create", 3, "ts:menu"],
 			["props", 3, { entries: [{ entries: [{ id: "mute", label: "Mute", icon: "volume-mute" }] }] }],
 			["insert", 1, 3, null],
 			["insert", 0, 1, null],
@@ -160,7 +160,7 @@ const revisions: Stream = {
 	about: "A text field's revision pair (G5): Model echoes, a stale value, a Model edit (clear), the field's events.",
 	batches: [
 		[
-			["create", 1, "hz:textField"],
+			["create", 1, "ts:textField"],
 			["props", 1, { label: "Name", value: { text: "", rev: 0, edit: 0 } }],
 			["events", 1, ["change", "submit"]],
 			["insert", 0, 1, null],
@@ -179,9 +179,9 @@ const commands: Stream = {
 	about: "Commands and their replies: focus, scrollTo a key, measure (a rect back), and a failed select.",
 	batches: [
 		[
-			["create", 1, "hz:textField"],
+			["create", 1, "ts:textField"],
 			["insert", 0, 1, null],
-			["create", 2, "hz:list"],
+			["create", 2, "ts:list"],
 			["insert", 0, 2, null],
 		],
 		[
@@ -203,12 +203,12 @@ const utf8: Stream = {
 	about: "Text beyond ASCII crosses as UTF-8 bytes: emoji with modifiers and joiners, CJK, combining marks, RTL.",
 	batches: [
 		[
-			["create", 1, "hz:text"],
+			["create", 1, "ts:text"],
 			["create", 2, "#text"],
 			["text", 2, "Café 👩🏽‍💻 你好 é שלום"],
 			["insert", 1, 2, null],
 			["insert", 0, 1, null],
-			["create", 3, "hz:item"],
+			["create", 3, "ts:item"],
 			["props", 3, { title: "🧪 ünïcødé", badge: 2 }],
 			["insert", 0, 3, null],
 		],
@@ -255,7 +255,7 @@ const rejects = {
 		{ batch: { v: 3, seq: 1, ops: [] }, error: "unsupportedVersion" },
 		{ batch: { v: 2, seq: 1, ops: [["element", 1, "div"]] }, error: "unknownOp" },
 		{ batch: { v: 2, ops: [] }, error: "malformed" },
-		{ batch: { v: 2, seq: 1, ops: [["create", "1", "hz:text"]] }, error: "malformed" },
+		{ batch: { v: 2, seq: 1, ops: [["create", "1", "ts:text"]] }, error: "malformed" },
 		{ batch: { v: 2, seq: 1, ops: [["command", 1, 2, "explode", null]] }, error: "malformed" },
 	],
 }

@@ -2,7 +2,7 @@ import Observation
 import SwiftUI
 import UIKit
 
-/// `hz:list` (lane S5): keyed rows in a scroll viewport. A list of chat rows (`message`, `listDivider`)
+/// `ts:list` (lane S5): keyed rows in a scroll viewport. A list of chat rows (`message`, `listDivider`)
 /// is G7's `MessageListView`: rows as data, drawn as bitmaps off the main thread, anchored on prepend,
 /// sticking to the bottom; an extension among them (an HTML render under its message) is a live view
 /// in its place (`ListEntry.hosted`). Any other rows are SwiftUI views in a lazy stack. Both draw the `overlay`
@@ -13,10 +13,10 @@ struct HzList: View {
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let recipe = HazelTheme.Recipes.list
+        let recipe = TesseraTheme.Recipes.list
         let rows = tree.content(of: node)
-        let chat = rows.contains { $0.tag == "hz:message" } && rows.allSatisfy {
-            $0.tag == "hz:message" || $0.tag == "hz:listDivider" || ListSource.isHosted($0, in: tree)
+        let chat = rows.contains { $0.tag == "ts:message" } && rows.allSatisfy {
+            $0.tag == "ts:message" || $0.tag == "ts:listDivider" || ListSource.isHosted($0, in: tree)
         }
         let loading = node[prop: "loading"]?.bool ?? false
         ZStack(alignment: .top) {
@@ -83,7 +83,7 @@ private struct ChatList: UIViewRepresentable {
 
     func updateUIView(_ view: MessageListView, context: Context) {
         view.dark = scheme == .dark
-        view.sizeClass = HazelTheme.SizeClass(sizeClass)
+        view.sizeClass = TesseraTheme.SizeClass(sizeClass)
         view.bottomInset = bottomInset
         context.coordinator.apply(props: node.props)
     }
@@ -93,7 +93,7 @@ private struct ChatList: UIViewRepresentable {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? LeafLayout.fallbackWidth
         if let height = proposal.height, height.isFinite { return CGSize(width: width, height: height) }
         view.dark = scheme == .dark
-        view.sizeClass = HazelTheme.SizeClass(sizeClass)
+        view.sizeClass = TesseraTheme.SizeClass(sizeClass)
         return CGSize(width: width, height: view.contentHeight(width: width))
     }
 
@@ -148,14 +148,14 @@ final class ListBridge {
         }
         commands = tree.setCommandHandler(node.id) { [weak self] name, args in
             guard let self, let view = self.view else { throw CommandError("list is gone") }
-            guard name == .scrollTo, let target = HzList.Target(args) else { throw CommandError("hz:list does not handle \(name.rawValue)") }
+            guard name == .scrollTo, let target = HzList.Target(args) else { throw CommandError("ts:list does not handle \(name.rawValue)") }
             let animated = !UIAccessibility.isReduceMotionEnabled
             switch target {
             case let .edge(end): view.scroll(toEdge: end, animated: animated)
             case let .row(key, selectText):
                 let rows = self.source.keys.map { self.tree.node($0) }
                 guard let index = rows.indices.first(where: { i in rows[i].map { HzList.key($0, at: i) == key } ?? false })
-                else { throw CommandError("hz:list has no row \(key)") }
+                else { throw CommandError("ts:list has no row \(key)") }
                 // "Select Text" comes from the row's own menu, so the row is on screen: no scroll.
                 if selectText { view.selectText(self.source.keys[index]) } else { view.scroll(toRow: index, animated: animated) }
             }
@@ -196,7 +196,7 @@ final class ListBridge {
         view.anchorAtEnd = props["anchor"]?.string == "end"
         // The recipe's `content` padding: a chat insets its rows (`px-4`), as the web list does.
         let anchor = props["anchor"]?.string ?? "start"
-        view.insetX = HazelTheme.Recipes.list.style(part: "content", options: ["anchor": anchor], sizeClass: view.sizeClass ?? .compact).paddingX ?? 0
+        view.insetX = TesseraTheme.Recipes.list.style(part: "content", options: ["anchor": anchor], sizeClass: view.sizeClass ?? .compact).paddingX ?? 0
         view.stickToBottom = props["stickToBottom"]?.bool ?? false
         view.loadingStart = props["loadingStart"]?.bool ?? false
         view.loadingEnd = props["loadingEnd"]?.bool ?? false
@@ -281,7 +281,7 @@ private struct StackList: View {
     @State private var commands: UUID?
 
     var body: some View {
-        let recipe = HazelTheme.Recipes.list
+        let recipe = TesseraTheme.Recipes.list
         let content = recipe.style(part: "content", sizeClass: .compact)
         let end = node[prop: "anchor"]?.string == "end"
         let reorderable = node[prop: "reorderable"]?.bool ?? false
@@ -327,8 +327,8 @@ private struct StackList: View {
         }
         .onAppear {
             commands = tree.setCommandHandler(node.id) { name, args in
-                guard name == .scrollTo, let target = HzList.Target(args) else { throw CommandError("hz:list does not handle \(name.rawValue)") }
-                let motion: Animation? = UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: HazelTheme.duration["normal"] ?? 0.2)
+                guard name == .scrollTo, let target = HzList.Target(args) else { throw CommandError("ts:list does not handle \(name.rawValue)") }
+                let motion: Animation? = UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: TesseraTheme.duration["normal"] ?? 0.2)
                 withAnimation(motion) {
                     switch target {
                     case let .edge(end): position.scrollTo(edge: end ? .bottom : .top)
@@ -384,11 +384,11 @@ private struct PullToRefresh: ViewModifier {
 private struct ListSpinner: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     var body: some View {
-        let part = HazelTheme.Recipes.list.style(part: "loadingStart", sizeClass: .compact)
+        let part = TesseraTheme.Recipes.list.style(part: "loadingStart", sizeClass: .compact)
         let dot = Token.space("1.5")
         HStack(spacing: part.gap ?? 0) {
             ForEach(0..<3, id: \.self) { i in
-                Circle().fill(HazelTheme.Colors.fg2.color).frame(width: dot, height: dot)
+                Circle().fill(TesseraTheme.Colors.fg2.color).frame(width: dot, height: dot)
                     .modifier(Pulse(delay: Double(i) * 0.2, on: !reduce))
             }
         }
@@ -404,7 +404,7 @@ private struct ListSpinner: View {
 /// pulse (`skeletonPulse`).
 private struct ListSkeleton: View {
     var body: some View {
-        let muted = HazelTheme.Colors.muted.color
+        let muted = TesseraTheme.Colors.muted.color
         VStack(alignment: .leading, spacing: Token.space("5")) {
             ForEach(1...6, id: \.self) { n in
                 HStack(alignment: .top, spacing: Token.space("3")) {
@@ -436,7 +436,7 @@ private struct ListSkeleton: View {
     }
 }
 
-/// `hz-list-pulse`: half opacity at the middle of 1.4 s; it starts from rest, off under Reduce Motion.
+/// `ts-list-pulse`: half opacity at the middle of 1.4 s; it starts from rest, off under Reduce Motion.
 /// Renderer-owned on the web too (`list.ts`), not a contract motion (GAPS `motion-renderer-loops`).
 private struct Pulse: ViewModifier {
     let delay: Double

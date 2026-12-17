@@ -1,5 +1,5 @@
 /**
- * A call's picture in a tile (`hz:callTile`'s `media` slot): one camera or one shared screen,
+ * A call's picture in a tile (`ts:callTile`'s `media` slot): one camera or one shared screen,
  * played from the page's keep of live tracks (`media.ts`) by the id the call's people carry. A
  * web-only extension: the picture is a WebRTC track of this browser, not data a view can hold.
  *

@@ -7,7 +7,7 @@ import { accepts } from "@mapletechlabs/tessera/web/primitives/controls/dropZone
 import { takeDropped } from "../dropped.ts"
 
 const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string> = []) => {
-	const primitive = create(document, `hz:${tag}`) as Primitive
+	const primitive = create(document, `ts:${tag}`) as Primitive
 	const fired: Array<readonly [string, Plain]> = []
 	primitive.events = {
 		handlers: Object.fromEntries(on.map((name) => [name, name])),
@@ -22,7 +22,7 @@ const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: Readonly
 }
 
 const part = <E extends Element = HTMLElement>(node: Element, name: string) =>
-	node.querySelector(`[data-hz-part=${name}]`) as E
+	node.querySelector(`[data-ts-part=${name}]`) as E
 const key = (target: Element, name: string) => {
 	const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })
 	target.dispatchEvent(event)
@@ -37,7 +37,7 @@ afterEach(() => {
 	document.body.innerHTML = ""
 })
 
-describe("hz:textField kinds and adornments", () => {
+describe("ts:textField kinds and adornments", () => {
 	it("maps each kind to a type and inputmode that keep selection working", () => {
 		const { node, set } = mount("textField", { label: "Email", inputKind: "email" })
 		const input = part<HTMLInputElement>(node, "input")
@@ -134,7 +134,7 @@ const combobox = (props: Readonly<Record<string, Plain>> = {}) => {
 	input.focus()
 	const shown = () =>
 		[...mounted.node.querySelectorAll<HTMLElement>("[role=option]")].map(
-			(row) => row.querySelector("[data-hz-part=optionLabel]")?.textContent,
+			(row) => row.querySelector("[data-ts-part=optionLabel]")?.textContent,
 		)
 	const active = () => document.getElementById(input.getAttribute("aria-activedescendant") ?? "")
 	return { ...mounted, input, shown, active }
@@ -159,7 +159,7 @@ describe("a field with no label", () => {
 	})
 })
 
-describe("hz:select searchable (the combo box)", () => {
+describe("ts:select searchable (the combo box)", () => {
 	it("is a combobox input over a listbox, named by its label", () => {
 		const { node, input } = combobox()
 		expect(input.getAttribute("role")).toBe("combobox")
@@ -169,7 +169,7 @@ describe("hz:select searchable (the combo box)", () => {
 		expect(document.getElementById(input.getAttribute("aria-labelledby") ?? "")?.textContent).toBe(
 			"Time zone",
 		)
-		expect(input.dataset.hzFocus).toBe("")
+		expect(input.dataset.tsFocus).toBe("")
 		expect(node.querySelector("select")).toBeNull()
 		const button = part<HTMLButtonElement>(node, "button")
 		expect(button.tabIndex).toBe(-1)
@@ -246,7 +246,7 @@ describe("hz:select searchable (the combo box)", () => {
 	it("a click picks an enabled option and ignores a disabled one", () => {
 		const { node, input, fired } = combobox()
 		key(input, "ArrowDown")
-		node.querySelector<HTMLElement>("[data-value='Europe/Zurich'] [data-hz-part=optionLabel]")?.click()
+		node.querySelector<HTMLElement>("[data-value='Europe/Zurich'] [data-ts-part=optionLabel]")?.click()
 		expect(fired).toEqual([])
 		node.querySelector<HTMLElement>("[data-value='Europe/Lisbon']")?.click()
 		expect(fired).toEqual([["change", { value: "Europe/Lisbon" }]])
@@ -287,9 +287,9 @@ describe("hz:select searchable (the combo box)", () => {
 		key(input, "ArrowDown")
 		expect(highlighted()).toEqual(["America/New_York"])
 		// Only the highlight draws a row's wash: no `:hover` look beside it.
-		const sheet = document.querySelector("style[data-hz-renderer=controls]")?.textContent ?? ""
-		expect(sheet).toContain("[data-hz-part=option][data-highlighted]:not([data-disabled])")
-		expect(sheet).not.toMatch(/\[data-hz-part=option\]:is\([^)]*:hover/)
+		const sheet = document.querySelector("style[data-ts-renderer=controls]")?.textContent ?? ""
+		expect(sheet).toContain("[data-ts-part=option][data-highlighted]:not([data-disabled])")
+		expect(sheet).not.toMatch(/\[data-ts-part=option\]:is\([^)]*:hover/)
 	})
 
 	it("reaches the footer with Tab or ArrowDown past the last option; ArrowUp and Escape come back", () => {
@@ -345,7 +345,7 @@ describe("hz:select searchable (the combo box)", () => {
 	})
 })
 
-describe("hz:select native", () => {
+describe("ts:select native", () => {
 	it("draws groups as optgroups and disabled options as disabled", () => {
 		const { node } = mount("select", { label: "Time zone", options: zones, value: "Europe/Berlin" })
 		const select = part<HTMLSelectElement>(node, "input")
@@ -358,11 +358,11 @@ describe("hz:select native", () => {
 
 	it("switches between native and searchable and moves the focus target", () => {
 		const { node, set } = mount("select", { label: "Time zone", options: zones })
-		expect(node.querySelector("[data-hz-focus]")?.tagName).toBe("SELECT")
+		expect(node.querySelector("[data-ts-focus]")?.tagName).toBe("SELECT")
 		set("searchable", true)
-		expect(node.querySelector("[data-hz-focus]")?.getAttribute("role")).toBe("combobox")
+		expect(node.querySelector("[data-ts-focus]")?.getAttribute("role")).toBe("combobox")
 		set("searchable", false)
-		expect(node.querySelector("[data-hz-focus]")?.tagName).toBe("SELECT")
+		expect(node.querySelector("[data-ts-focus]")?.tagName).toBe("SELECT")
 		expect(part(node, "panel")).toBeNull()
 	})
 })
@@ -375,7 +375,7 @@ const drag = (target: Element, type: string, files: ReadonlyArray<File>) => {
 	return event
 }
 
-describe("hz:dropZone", () => {
+describe("ts:dropZone", () => {
 	it("is a button named by its label and described by its description", () => {
 		const { node } = mount("dropZone", { label: "Drop images here", description: "PNG up to 256 KB" })
 		expect(node.tagName).toBe("BUTTON")

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// `hz:lightbox` on iOS (lane S3): the photo viewer, in a window of its own above the app (toasts stay
+// `ts:lightbox` on iOS (lane S3): the photo viewer, in a window of its own above the app (toasts stay
 // above it). The image grows out of its tile in the list and flies back into it (`MediaFrames`);
 // with no tile on screen it fades. Pages swipe sideways (a paging scroll view, so momentum and the
 // edges are the system's), each page pinches and double-taps to zoom, a tap shows or hides the bar,

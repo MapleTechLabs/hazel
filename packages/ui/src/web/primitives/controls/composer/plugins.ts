@@ -26,7 +26,7 @@ const RULES = {
 
 export const isTriggerKind = (text: string): text is TriggerKind => Object.hasOwn(RULES, text)
 
-export const triggerKey = new PluginKey<Trigger | null>("hz-trigger")
+export const triggerKey = new PluginKey<Trigger | null>("ts-trigger")
 
 /** Today's `checkTriggerConditions`: `/` starts its line; the others follow a space, quote or bracket. */
 export const canOpen = (state: EditorState, kind: TriggerKind, at: number) => {
@@ -72,14 +72,14 @@ export const triggerPlugin = new Plugin<Trigger | null>({
 	},
 })
 
-/** The text runs of one textblock as highlight decorations (`data-hz-md`, markers dimmed). */
+/** The text runs of one textblock as highlight decorations (`data-ts-md`, markers dimmed). */
 const highlight = (block: ProseMirrorNode, start: number, into: Array<Decoration>) => {
 	block.forEach((child, offset) => {
 		if (!child.isText || child.text === undefined) return
 		const from = start + 1 + offset
 		for (const leaf of markdownLeaves(child.text)) {
 			const attrs: Record<string, string> =
-				leaf.marker === true ? { "data-hz-md": "marker" } : { "data-hz-md": leaf.style ?? "" }
+				leaf.marker === true ? { "data-ts-md": "marker" } : { "data-ts-md": leaf.style ?? "" }
 			into.push(Decoration.inline(from + leaf.start, from + leaf.end, attrs))
 		}
 	})
@@ -99,7 +99,7 @@ export const highlightPlugin = new Plugin({
 	},
 })
 
-const composingKey = new PluginKey<boolean>("hz-composing")
+const composingKey = new PluginKey<boolean>("ts-composing")
 
 /** One empty paragraph, not composing: today's rule for showing the placeholder. */
 const showsPlaceholder = (state: EditorState) => {
@@ -127,7 +127,7 @@ export const placeholderPlugin = (text: () => string) =>
 				if (!showsPlaceholder(state) || label === "") return DecorationSet.empty
 				const draw = (view: EditorView) => {
 					const span = view.dom.ownerDocument.createElement("span")
-					span.dataset.hzPart = "placeholder"
+					span.dataset.tsPart = "placeholder"
 					span.contentEditable = "false"
 					span.setAttribute("aria-hidden", "true")
 					span.textContent = label

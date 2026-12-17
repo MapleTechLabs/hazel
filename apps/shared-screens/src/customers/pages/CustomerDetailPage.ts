@@ -8,7 +8,7 @@ import { Component, Subscription } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
 import type * as Customers from "@hazel/domain/customers"
 import { CustomerAccountId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { and, eq, isNull } from "@tanstack/db"
 import { Cause, Match, Option, Stream } from "effect"
 import { ActivityTab } from "./detail/ActivityTab"
@@ -66,7 +66,7 @@ import {
 } from "../detail/model"
 import { sidebar } from "../detail/sidebar"
 
-const CustomerDetailDef = Hazel.component({
+const CustomerDetailDef = Tessera.component({
 	name: "CustomerDetailPage",
 	props: CustomerDetailProps,
 	model: CustomerDetailModel,

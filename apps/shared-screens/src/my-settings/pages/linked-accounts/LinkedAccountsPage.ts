@@ -8,7 +8,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelApiClient } from "@hazel/client-data"
 import { IntegrationConnection } from "@hazel/domain/models"
 import { OrganizationId, type UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray, isNull } from "@tanstack/db"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { liveQuery } from "../../../app/live"
@@ -223,7 +223,7 @@ const unsupported = (provider: LinkedProvider): FailureMessage => {
 export const LinkedAccountsModel = Schema.Struct({ connections: AccountConnections, link: Link })
 export type LinkedAccountsModel = typeof LinkedAccountsModel.Type
 
-const LinkedAccountsDef = Hazel.component({
+const LinkedAccountsDef = Tessera.component({
 	name: "LinkedAccountsPage",
 	props: LinkedAccountsProps,
 	model: LinkedAccountsModel,

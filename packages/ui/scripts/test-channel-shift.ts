@@ -90,8 +90,8 @@ const watch = (page: Page) =>
 		const frames: Array<Note> = []
 		const describe = (node: Node | null) => {
 			if (!(node instanceof Element)) return "?"
-			const hz = node.getAttribute("data-hz")
-			return hz === null ? node.tagName.toLowerCase() : `hz:${hz}`
+			const hz = node.getAttribute("data-ts")
+			return hz === null ? node.tagName.toLowerCase() : `ts:${hz}`
 		}
 		// The click is input, so CLS would skip these shifts; the reader still sees them, so all count.
 		const observer = new PerformanceObserver((list) => {
@@ -111,9 +111,9 @@ const watch = (page: Page) =>
 		let seen = new Map<Element, number>()
 		const sample = () => {
 			const hole = document.querySelector('[data-hazel-hole="message-list"]')
-			const list = hole?.querySelector('[data-hz="list"]')
-			const viewport = list?.querySelector('[data-hz-part="viewport"]')
-			const rows = [...(list?.querySelectorAll('[data-hz="message"]') ?? [])]
+			const list = hole?.querySelector('[data-ts="list"]')
+			const viewport = list?.querySelector('[data-ts-part="viewport"]')
+			const rows = [...(list?.querySelectorAll('[data-ts="message"]') ?? [])]
 			const box = viewport?.getBoundingClientRect()
 			const now = new Map<Element, number>()
 			for (const row of rows) {
@@ -131,7 +131,7 @@ const watch = (page: Page) =>
 			const state = [
 				`hole=${hole === null ? "none" : hole.children.length}`,
 				`list=${list == null ? "none" : list.hasAttribute("data-loading") ? "loading" : "ready"}`,
-				`empty=${hole?.querySelector('[data-hz="emptyState"]') != null}`,
+				`empty=${hole?.querySelector('[data-ts="emptyState"]') != null}`,
 				`rows=${rows.length}`,
 				`end=${lastRow === undefined || box === undefined ? "-" : Math.round(box.bottom - lastRow.getBoundingClientRect().bottom)}`,
 			].join(" ")

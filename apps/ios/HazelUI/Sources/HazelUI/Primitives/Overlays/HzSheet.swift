@@ -1,6 +1,6 @@
 import SwiftUI
 
-// `hz:sheet` on iOS (lane S3): a system sheet, with medium and large detents in the compact size class
+// `ts:sheet` on iOS (lane S3): a system sheet, with medium and large detents in the compact size class
 // and a form sheet in the regular one. Its title row has a close button; it and a swipe down raise
 // `dismiss`, and the sheet closes when the view sets `open` false. In place it draws the panel.
 // Presented, the system sheet's own slide plays; in place the recipe's `slideUpIn`/`scaleIn`.
@@ -19,13 +19,13 @@ struct HzSheet: View {
     private static let regularWidth: CGFloat = 544
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
         if node.overlayInPlace {
             if node[prop: "open"]?.bool == true {
                 VStack(spacing: 0) {
-                    Spacer(minLength: HazelTheme.space["6"] ?? 0)
+                    Spacer(minLength: TesseraTheme.space["6"] ?? 0)
                     SheetBody(tree: tree, node: node, sizeClass: sizeClass)
-                        .hzOverlayPanel(HazelTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass))
+                        .hzOverlayPanel(TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass))
                         .hzEnter("sheet", part: "panel", sizeClass: sizeClass)
                         .frame(maxWidth: sizeClass == .regular ? Self.regularWidth : nil)
                 }
@@ -35,17 +35,17 @@ struct HzSheet: View {
         } else {
             Color.clear.frame(width: 0, height: 0)
                 .sheet(isPresented: overlayDismissBinding(tree, node, node[prop: "open"]?.bool == true)) {
-                    let panel = HazelTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
+                    let panel = TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
                     Group {
                         if node[prop: "fill"]?.bool == true {
                             // `fill`: the content has the sheet's height and scrolls itself.
                             SheetBody(tree: tree, node: node, sizeClass: sizeClass)
-                                .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
+                                .hzBox(panel.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         } else {
                             ScrollView {
                                 SheetBody(tree: tree, node: node, sizeClass: sizeClass)
-                                    .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
+                                    .hzBox(panel.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
                                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { fitHeight = $0.rounded(.up) }
                             }
                             .scrollBounceBehavior(.basedOnSize)
@@ -63,7 +63,7 @@ struct HzSheet: View {
 
 extension HzSheet {
     /// The detents for `detent` on compact; the regular size class's form sheet has the one.
-    fileprivate func detents(_ sizeClass: HazelTheme.SizeClass) -> Set<PresentationDetent> {
+    fileprivate func detents(_ sizeClass: TesseraTheme.SizeClass) -> Set<PresentationDetent> {
         guard sizeClass == .compact else { return [.large] }
         switch node[prop: "detent"]?.string {
         case "medium": return [.medium, .large]
@@ -81,10 +81,10 @@ extension HzSheet {
 struct SheetBody: View {
     let tree: Tree
     let node: Node
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
 
     var body: some View {
-        let recipe = HazelTheme.Recipes.sheet
+        let recipe = TesseraTheme.Recipes.sheet
         let panel = recipe.style(part: "panel", sizeClass: sizeClass)
         let header = recipe.style(part: "header", sizeClass: sizeClass)
         let title = recipe.style(part: "title", sizeClass: sizeClass)

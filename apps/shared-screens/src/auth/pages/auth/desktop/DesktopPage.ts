@@ -3,7 +3,7 @@
  * account; Hazel then hands the desktop app its own session through its link.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema } from "effect"
 import { Leave } from "../../../../app/requests"
 import { isSessionLoading, Session } from "../../../../app/session"
@@ -114,7 +114,7 @@ const attemptIdOf = (model: DesktopModel): string | null =>
 		Failed: ({ attemptId }) => attemptId,
 	})
 
-const DesktopDef = Hazel.component({
+const DesktopDef = Tessera.component({
 	name: "DesktopPage",
 	props: DesktopProps,
 	model: DesktopModel,

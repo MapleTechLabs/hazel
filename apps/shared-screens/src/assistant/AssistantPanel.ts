@@ -7,7 +7,7 @@ import { Command, Component, Renderer, Subscription, UiSchema } from "@effect/ui
 import { ClientData, HazelRpc, type SyncedRow } from "@hazel/client-data"
 import { Assistant } from "@hazel/domain/models"
 import { AssistantItemId, AssistantThreadId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import type { MenuGroups } from "@hazel/ui/vocabulary/content"
 import { and, eq, isNull } from "@tanstack/db"
 import { Effect, Layer, Match, Option, Schema, Stream } from "effect"
@@ -352,15 +352,15 @@ export class FocusComposer extends Command.Service<FocusComposer>()("hazel/assis
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
-			const host = yield* Hazel.Host
+			const host = yield* Tessera.Host
 			return () =>
 				Effect.gen(function* () {
 					// After the render that shows the panel: a hidden field takes no focus.
 					yield* Effect.sleep("16 millis")
 					const refs = yield* Renderer.Refs
 					const node = yield* refs.lookup(ComposerRef)
-					// SAFETY: a ref resolves to the node its host created (`Hazel.HostNode`).
-					if (Option.isSome(node)) yield* host.focus(node.value as Hazel.HostNode)
+					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
+					if (Option.isSome(node)) yield* host.focus(node.value as Tessera.HostNode)
 					return Component.noop
 				})
 		}),
@@ -630,7 +630,7 @@ const ownThread = (model: Model, props: Props): ThreadRow | null => {
 
 // VIEW
 
-const PanelDef = Hazel.component({
+const PanelDef = Tessera.component({
 	name: "AssistantPanel",
 	props: AssistantPanelProps,
 	model: AssistantPanelModel,
@@ -1167,7 +1167,7 @@ const runSend = ($: { set: (model: Model) => any; readonly props: Props }, step:
 	return sent.command === null ? $.set(sent.model) : $.set(sent.model).run(sent.command)
 }
 
-/** The panel with its Commands; the host provides `ClientData`, `HazelRpc`, `Hazel.Host` and `Navigate`. */
+/** The panel with its Commands; the host provides `ClientData`, `HazelRpc`, `Tessera.Host` and `Navigate`. */
 export const AssistantPanel = AssistantPanelNoDeps.pipe(
 	Component.provide(
 		Layer.mergeAll(

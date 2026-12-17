@@ -5,7 +5,7 @@
  * the key that landed (`combo`), and a cancel (Escape alone, a press outside it, the window losing
  * focus). Elsewhere it falls back to a plain button showing the key.
  */
-import { extension, type H } from "@hazel/ui/vocabulary/Hazel"
+import { extension, type H } from "@hazel/ui/vocabulary/Tessera"
 import { Schema } from "effect"
 import { KeyCombo, MODIFIER_ORDER, Platform } from "../lib/keybindings/key-combo"
 

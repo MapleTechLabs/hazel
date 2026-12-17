@@ -1,7 +1,7 @@
 import SwiftUI
 
-// `hz:contextMenu` on iOS (lane S3): the system context menu (`contextMenu`, a long press or a
-// secondary click) on its children, from the same entries as `hz:menu`; a pick raises `select`.
+// `ts:contextMenu` on iOS (lane S3): the system context menu (`contextMenu`, a long press or a
+// secondary click) on its children, from the same entries as `ts:menu`; a pick raises `select`.
 // The open menu is the system's own and is never drawn in place.
 struct HzContextMenu: View {
     let tree: Tree

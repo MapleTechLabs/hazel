@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** Lane W2a: `hz:chart`'s axis kinds: layout, formats, the DOM it draws, hover and press. */
+/** Lane W2a: `ts:chart`'s axis kinds: layout, formats, the DOM it draws, hover and press. */
 import { describe, expect, it } from "vitest"
 import type { ChartSeries } from "../../../../vocabulary/content.ts"
 import type { Plain } from "../../define.ts"
@@ -15,7 +15,7 @@ const mrr: ReadonlyArray<ChartSeries> = [
 ]
 
 const mount = (props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string> = []) => {
-	const primitive = create(document, "hz:chart") as Primitive
+	const primitive = create(document, "ts:chart") as Primitive
 	const fired: Array<readonly [string, Plain]> = []
 	primitive.events = {
 		handlers: Object.fromEntries(on.map((name) => [name, name])),
@@ -26,12 +26,12 @@ const mount = (props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string>
 	}
 	for (const [name, value] of Object.entries(props)) primitive.set(name, value)
 	document.body.append(primitive.outer)
-	const plot = primitive.outer.querySelector<HTMLElement>("[data-hz-part=plot]")!
+	const plot = primitive.outer.querySelector<HTMLElement>("[data-ts-part=plot]")!
 	plot.getBoundingClientRect = () => ({ left: 0, width: 300, top: 0, height: 200 }) as DOMRect
 	return { node: primitive.outer, plot, fired }
 }
 
-const parts = (node: Element, name: string) => [...node.querySelectorAll(`[data-hz-part=${name}]`)]
+const parts = (node: Element, name: string) => [...node.querySelectorAll(`[data-ts-part=${name}]`)]
 
 describe("chart formats", () => {
 	it("prints money from minor units, signed when the chart has losses, compact on the axis", () => {
@@ -122,7 +122,7 @@ describe("chart layout", () => {
 	})
 })
 
-describe("hz:chart", () => {
+describe("ts:chart", () => {
 	it("is a labelled image with its legend, axes and bars, its options as attributes", () => {
 		const { node } = mount({
 			kind: "stackedBar",
@@ -141,8 +141,8 @@ describe("hz:chart", () => {
 		expect(node.hasAttribute("data-legend")).toBe(true)
 		expect(parts(node, "legendItem").map((item) => item.textContent)).toEqual(["New", "Churned", "Net"])
 		expect(parts(node, "segment")).toHaveLength(5)
-		expect(node.querySelectorAll("[data-axis=x] > [data-hz-part=tick]")).toHaveLength(3)
-		expect(node.querySelector("[data-hz-part=line][data-net]")).not.toBeNull()
+		expect(node.querySelectorAll("[data-axis=x] > [data-ts-part=tick]")).toHaveLength(3)
+		expect(node.querySelector("[data-ts-part=line][data-net]")).not.toBeNull()
 	})
 
 	it("thins a phone's x labels only past four, so a short axis keeps every label", () => {
@@ -171,10 +171,10 @@ describe("hz:chart", () => {
 			series: [{ key: "dau", label: "Daily active users", tone: "series1", values: [3, 4, 5] }],
 			labels: ["Oct 1", "Oct 2", "Oct 3"],
 		})
-		const tick = node.querySelector("[data-axis=end] > [data-hz-part=tick]")!
+		const tick = node.querySelector("[data-axis=end] > [data-ts-part=tick]")!
 		// The name may truncate; the value is its own part, which never shrinks.
-		expect(tick.querySelector("[data-hz-part=tickLabel]")?.textContent).toBe("Daily active users")
-		expect(tick.querySelector("[data-hz-part=tickValue]")?.textContent).toBe("5")
+		expect(tick.querySelector("[data-ts-part=tickLabel]")?.textContent).toBe("Daily active users")
+		expect(tick.querySelector("[data-ts-part=tickValue]")?.textContent).toBe("5")
 	})
 
 	it("hovers the index under the pointer: crosshair, dots and tooltip, then clears on leave", () => {
@@ -187,7 +187,7 @@ describe("hz:chart", () => {
 			["hover", "press"],
 		)
 		plot.dispatchEvent(new PointerEvent("pointermove", { clientX: 160, bubbles: true }))
-		const tooltip = node.querySelector<HTMLElement>("[data-hz-part=tooltip]")!
+		const tooltip = node.querySelector<HTMLElement>("[data-ts-part=tooltip]")!
 		expect(tooltip.hidden).toBe(false)
 		expect(tooltip.textContent).toContain("Oct 2")
 		expect(tooltip.textContent).toContain("DAU4")
@@ -208,24 +208,24 @@ describe("hz:chart", () => {
 		const { node } = mount({ label: "MRR", loading: true })
 		expect(node.hasAttribute("data-loading")).toBe(true)
 		expect(node.getAttribute("aria-busy")).toBe("true")
-		expect(node.querySelector("[data-hz-part=skeleton]")?.getAttribute("data-motion")).toBe("loop")
+		expect(node.querySelector("[data-ts-part=skeleton]")?.getAttribute("data-motion")).toBe("loop")
 	})
 })
 
 /** Lane W2b: the small kinds draw their plot alone, with no axes, legend or hover. */
-describe("hz:chart small kinds", () => {
+describe("ts:chart small kinds", () => {
 	const seats: ChartSeries = { key: "seats", label: "Seats", tone: "new", values: [4, null, 6, 11] }
 
 	it("draws a sparkline with its end dot inline, bare in a cell, over its fill on a card", () => {
 		const inline = mount({ kind: "sparkline", label: "Seats", series: [seats] }, ["hover"])
-		const svg = inline.node.querySelector("svg[data-hz-part=spark]")!
+		const svg = inline.node.querySelector("svg[data-ts-part=spark]")!
 		expect(inline.node.getAttribute("role")).toBe("img")
 		expect(svg.getAttribute("viewBox")).toBe("0 0 80 24")
 		expect(svg.getAttribute("data-tone")).toBe("new")
 		expect(parts(svg, "endDot")).toHaveLength(1)
 		expect(parts(svg, "area")).toHaveLength(0)
 		// Nulls are skipped: three points, the first inset by the dot's radius.
-		expect(svg.querySelector("[data-hz-part=line]")?.getAttribute("d")).toMatch(
+		expect(svg.querySelector("[data-ts-part=line]")?.getAttribute("d")).toMatch(
 			/^M2\.5 [\d.]+ L[\d.]+ [\d.]+ L77\.5 2\.5$/,
 		)
 		inline.plot.dispatchEvent(new PointerEvent("pointermove", { clientX: 40, bubbles: true }))

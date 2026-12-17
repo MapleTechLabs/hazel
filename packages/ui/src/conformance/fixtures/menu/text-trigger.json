@@ -1,5 +1,5 @@
 {
-	"about": "hz:menu whose trigger slot is a line of text (lane S3), with checked choices in one titled group.",
+	"about": "ts:menu whose trigger slot is a line of text (lane S3), with checked choices in one titled group.",
 	"frame": "inline",
 	"root": {
 		"tag": "menu",

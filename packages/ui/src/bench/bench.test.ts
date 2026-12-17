@@ -72,7 +72,7 @@ describe.each(["A", "B", "C", "S"] as const)("option %s", (option) => {
 		await idle()
 		const reacted = bench.take()
 		const reactedOps = reacted.batches.flatMap((b) => b.ops)
-		expect(reactedOps.filter((op) => op[0] === "create" && op[2] === "hz:message")).toHaveLength(0)
+		expect(reactedOps.filter((op) => op[0] === "create" && op[2] === "ts:message")).toHaveLength(0)
 		if (option === "C" || option === "S") expect(count(reactedOps)).toEqual({ props: 1 })
 
 		const paged = (await mounted(option, 2900)).bench

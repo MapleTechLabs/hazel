@@ -5,7 +5,7 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { CustomerAccountId, OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { withData } from "../../app/live"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "../../modals/feedback"
@@ -116,7 +116,7 @@ const candidateLine = (account: AccountRow, environments: number): string =>
 		.filter((part) => part !== null)
 		.join(" · ") || "No domain"
 
-export const CustomerLinkModalNoDeps = Hazel.component({
+export const CustomerLinkModalNoDeps = Tessera.component({
 	name: "CustomerLinkModal",
 	props: CustomerLinkProps,
 	model: CustomerLinkModel,

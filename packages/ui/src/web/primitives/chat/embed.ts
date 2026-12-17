@@ -1,5 +1,5 @@
 /**
- * `hz:embed`: a link preview card (`chat/embeds/url-embeds.ts` `linkPreviewView`). The
+ * `ts:embed`: a link preview card (`chat/embeds/url-embeds.ts` `linkPreviewView`). The
  * host raises `press` from the click; while the view handles it the link does not navigate.
  */
 import type { Embed } from "../../../vocabulary/content.ts"

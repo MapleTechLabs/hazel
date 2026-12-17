@@ -2,7 +2,7 @@
 import { Renderer, UiSchema } from "@effect/ui"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { Hazel } from "../../../../vocabulary/index.ts"
+import { Tessera } from "../../../../vocabulary/index.ts"
 import { openPanels } from "../../../focus/layers.ts"
 import * as WebHost from "../../../host.ts"
 
@@ -24,7 +24,7 @@ const Msg = UiSchema.TaggedEnum({
 })
 
 /** The viewer as a screen holds it: open and the index in the Model, following `change`. */
-const Viewer = Hazel.component({
+const Viewer = Tessera.component({
 	name: "Viewer",
 	props: Schema.Struct({}),
 	model: Schema.Struct({
@@ -73,11 +73,11 @@ const mount = <A>(
 	}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
 }
 
-describe("hz:lightbox on the web host", () => {
+describe("ts:lightbox on the web host", () => {
 	it("opens modal on the view's index, steps with the keys and the buttons, reports change", () =>
 		mount((root, app) =>
 			Effect.gen(function* () {
-				const stage = root.querySelector<HTMLDialogElement>("[data-hz=lightbox] > dialog")!
+				const stage = root.querySelector<HTMLDialogElement>("[data-ts=lightbox] > dialog")!
 				expect(stage.hasAttribute("data-open")).toBe(false)
 				document.getElementById("opener")!.focus()
 				app.send(Msg.Opened())
@@ -86,18 +86,18 @@ describe("hz:lightbox on the web host", () => {
 				expect(stage.getAttribute("aria-label")).toBe("Image gallery")
 				expect(openPanels(document)).toEqual([stage])
 				expect(document.documentElement.style.overflow).toBe("hidden")
-				const viewport = stage.querySelector<HTMLElement>("[data-hz-part=viewport]")!
+				const viewport = stage.querySelector<HTMLElement>("[data-ts-part=viewport]")!
 				expect(document.activeElement).toBe(viewport)
 
-				const counter = stage.querySelector("[data-hz-part=counter]")!
-				const live = stage.querySelector("[data-hz-part=live]")!
+				const counter = stage.querySelector("[data-ts-part=counter]")!
+				const live = stage.querySelector("[data-ts-part=live]")!
 				expect(counter.textContent).toBe("2 of 3")
 				expect(live.textContent).toBe("2 of 3. b.png")
-				const slides = [...stage.querySelectorAll<HTMLElement>("[data-hz-part=slide]")]
+				const slides = [...stage.querySelectorAll<HTMLElement>("[data-ts-part=slide]")]
 				expect(slides[1]!.hasAttribute("data-active")).toBe(true)
 				expect(slides[0]!.getAttribute("aria-hidden")).toBe("true")
 				// The open slide and its neighbours hold their media; the video is a player.
-				expect(slides.map((slide) => slide.querySelector("[data-hz-part=media]")?.tagName)).toEqual([
+				expect(slides.map((slide) => slide.querySelector("[data-ts-part=media]")?.tagName)).toEqual([
 					"IMG",
 					"IMG",
 					"VIDEO",
@@ -107,7 +107,7 @@ describe("hz:lightbox on the web host", () => {
 				yield* Effect.promise(settle)
 				expect(app.model()?.index).toBe(2)
 				expect(counter.textContent).toBe("3 of 3")
-				const next = stage.querySelector<HTMLButtonElement>('[data-hz-part=step][data-side="next"]')!
+				const next = stage.querySelector<HTMLButtonElement>('[data-ts-part=step][data-side="next"]')!
 				expect(next.getAttribute("aria-disabled")).toBe("true")
 				// The video has no zoom.
 				const zoomIn = stage.querySelector<HTMLElement>('[aria-label="Zoom in"]')!
@@ -116,11 +116,11 @@ describe("hz:lightbox on the web host", () => {
 				key(viewport, "Home")
 				yield* Effect.promise(settle)
 				expect(app.model()?.index).toBe(0)
-				stage.querySelector<HTMLButtonElement>('[data-hz-part=step][data-side="next"]')!.click()
+				stage.querySelector<HTMLButtonElement>('[data-ts-part=step][data-side="next"]')!.click()
 				yield* Effect.promise(settle)
 				expect(app.model()?.index).toBe(1)
 
-				const thumbs = [...stage.querySelectorAll<HTMLButtonElement>("[data-hz-part=thumb]")]
+				const thumbs = [...stage.querySelectorAll<HTMLButtonElement>("[data-ts-part=thumb]")]
 				expect(thumbs.map((thumb) => thumb.getAttribute("aria-label"))).toEqual([
 					"a.png",
 					"b.png",
@@ -132,7 +132,7 @@ describe("hz:lightbox on the web host", () => {
 				expect(app.model()?.index).toBe(2)
 				expect(thumbs[2]!.getAttribute("aria-current")).toBe("true")
 				// Far from the open slide, the first image gives its media up.
-				expect(slides[0]!.querySelector("[data-hz-part=media]")).toBeNull()
+				expect(slides[0]!.querySelector("[data-ts-part=media]")).toBeNull()
 			}),
 		))
 
@@ -143,8 +143,8 @@ describe("hz:lightbox on the web host", () => {
 				opener.focus()
 				app.send(Msg.Opened())
 				yield* Effect.promise(settle)
-				const stage = root.querySelector<HTMLDialogElement>("[data-hz=lightbox] > dialog")!
-				const tools = [...stage.querySelectorAll<HTMLElement>("[data-hz-part=tool]")]
+				const stage = root.querySelector<HTMLDialogElement>("[data-ts=lightbox] > dialog")!
+				const tools = [...stage.querySelectorAll<HTMLElement>("[data-ts-part=tool]")]
 				expect(tools.map((tool) => tool.getAttribute("aria-label"))).toEqual([
 					"Zoom out",
 					"Zoom in",
@@ -155,7 +155,7 @@ describe("hz:lightbox on the web host", () => {
 				yield* Effect.promise(settle)
 				expect(app.model()?.selected).toEqual(["download"])
 
-				const image = stage.querySelector<HTMLImageElement>("[data-hz-part=slide][data-active] img")!
+				const image = stage.querySelector<HTMLImageElement>("[data-ts-part=slide][data-active] img")!
 				image.dispatchEvent(
 					new MouseEvent("contextmenu", {
 						bubbles: true,
@@ -165,7 +165,7 @@ describe("hz:lightbox on the web host", () => {
 					}),
 				)
 				yield* Effect.promise(settle)
-				const panel = stage.querySelector<HTMLElement>("[data-hz-part=menu] > [role=menu]")!
+				const panel = stage.querySelector<HTMLElement>("[data-ts-part=menu] > [role=menu]")!
 				expect(panel.hasAttribute("data-open")).toBe(true)
 				const item = panel.querySelector<HTMLElement>("[role=menuitem]")!
 				expect(item.textContent).toBe("Download")
@@ -175,7 +175,7 @@ describe("hz:lightbox on the web host", () => {
 				expect(panel.hasAttribute("data-open")).toBe(false)
 				expect(app.model()?.dismissed).toBe(0)
 
-				key(stage.querySelector("[data-hz-part=viewport]")!, "Escape")
+				key(stage.querySelector("[data-ts-part=viewport]")!, "Escape")
 				yield* Effect.promise(settle)
 				expect(app.model()?.dismissed).toBe(1)
 				// Focus and the page's scroll come back at once; the stage hides once its exit has played.

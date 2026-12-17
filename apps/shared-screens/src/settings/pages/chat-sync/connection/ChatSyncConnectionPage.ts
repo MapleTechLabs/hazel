@@ -7,7 +7,7 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { ChannelId, OrganizationId, SyncChannelLinkId, SyncConnectionId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import type { MenuGroups } from "@hazel/ui/vocabulary/content"
 import { eq, inArray, or } from "@tanstack/db"
 import { Effect, Layer, Schema } from "effect"
@@ -474,7 +474,7 @@ export const restoreChatSyncConnection = (model: ChatSyncConnectionModel): ChatS
 	disconnect: Confirm.failed(model.disconnect),
 })
 
-const ChatSyncConnectionDef = Hazel.component({
+const ChatSyncConnectionDef = Tessera.component({
 	name: "ChatSyncConnectionPage",
 	props: ChatSyncConnectionProps,
 	model: ChatSyncConnectionModel,

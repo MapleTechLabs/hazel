@@ -4,7 +4,7 @@
  */
 import { Component, Subscription } from "@effect/ui"
 import { eq } from "@tanstack/db"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Layer } from "effect"
 import { withData } from "../../../app/live"
 import { Leave, Navigate, ShowToast } from "../../../app/requests"
@@ -75,7 +75,7 @@ const toast = (title: string, description?: string) =>
 	ShowToast.make({ toast: { ...successToast(title), description: description ?? null } })
 const failure = (copy: FailureMessage) => ShowToast.make({ toast: errorToast(copy) })
 
-const GeneralDef = Hazel.component({
+const GeneralDef = Tessera.component({
 	name: "GeneralPage",
 	props: GeneralProps,
 	model: GeneralModel,

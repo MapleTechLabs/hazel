@@ -9,7 +9,7 @@
 					[
 						"create",
 						1,
-						"hz:textField"
+						"ts:textField"
 					],
 					[
 						"insert",
@@ -20,7 +20,7 @@
 					[
 						"create",
 						2,
-						"hz:list"
+						"ts:list"
 					],
 					[
 						"insert",
@@ -31,15 +31,15 @@
 				]
 			},
 			"ops": [
-				"create 1 hz:textField",
+				"create 1 ts:textField",
 				"insert 0 1 null",
-				"create 2 hz:list",
+				"create 2 ts:list",
 				"insert 0 2 null"
 			],
 			"tree": [
 				"#root#0",
-				"  hz:textField#1",
-				"  hz:list#2"
+				"  ts:textField#1",
+				"  ts:list#2"
 			],
 			"count": 3,
 			"detached": []
@@ -92,8 +92,8 @@
 			],
 			"tree": [
 				"#root#0",
-				"  hz:textField#1",
-				"  hz:list#2"
+				"  ts:textField#1",
+				"  ts:list#2"
 			],
 			"count": 3,
 			"detached": []

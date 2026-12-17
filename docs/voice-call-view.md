@@ -144,7 +144,7 @@ A call is also a message in its channel: its **card**, posted when the first per
   who was. Written on a join or a leave (`worker/objects/channel/voice.ts` `syncCall`), never on a
   heartbeat. The card notifies nobody, reaches no bot and is not mirrored to a synced Slack or
   Discord channel: it is the channel's record of the call, not something someone said.
-- **Card** (`MessageRow.call`, drawn by `hz:message` in place of the text): while live, a green
+- **Card** (`MessageRow.call`, drawn by `ts:message` in place of the text): while live, a green
   phone mark, "Call in progress", the time it has run (counted each second by the renderer, so the
   row's data does not change with the clock), who is in it as names and faces, and **Join** (or
   **Open** for the call you are in). Once over: "Call ended", how long it lasted, everyone who was

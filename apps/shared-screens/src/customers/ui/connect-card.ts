@@ -3,7 +3,7 @@
  * connected, or failing with the way out.
  */
 import type { CustomerProvider } from "@hazel/domain/customers"
-import type { Hazel, TextTone } from "@hazel/ui/vocabulary/index"
+import type { Tessera, TextTone } from "@hazel/ui/vocabulary/index"
 import { Match } from "effect"
 import { formatCount, formatRelative, type Instant } from "../data/format"
 import { providerOf, sourceLabel } from "../data/providers"
@@ -35,7 +35,7 @@ export type ConnectCardStatus<Msg> =
 	  }>
 
 /** `● Connected · Synced 2h ago`: the state in its tone, then the rest muted. */
-const stateLine = <Msg>(h: Hazel.H<Msg>, tone: TextTone, label: string, rest: string | null) =>
+const stateLine = <Msg>(h: Tessera.H<Msg>, tone: TextTone, label: string, rest: string | null) =>
 	h.stack
 		.axis("horizontal")
 		.density("snug")
@@ -50,7 +50,7 @@ const stateLine = <Msg>(h: Hazel.H<Msg>, tone: TextTone, label: string, rest: st
 			rest === null ? null : h.text.role("label").tone("muted").children(`· ${rest}`),
 		)
 
-const footer = <Msg>(h: Hazel.H<Msg>, status: ConnectCardStatus<Msg>, now: Instant) =>
+const footer = <Msg>(h: Tessera.H<Msg>, status: ConnectCardStatus<Msg>, now: Instant) =>
 	Match.valueTags(status, {
 		NotConnected: (status) => [
 			stateLine(h, "muted", "Not connected", null),
@@ -125,7 +125,7 @@ const footer = <Msg>(h: Hazel.H<Msg>, status: ConnectCardStatus<Msg>, now: Insta
 	})
 
 export const connectCard = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{
 		provider: CustomerProvider
 		status: ConnectCardStatus<Msg>

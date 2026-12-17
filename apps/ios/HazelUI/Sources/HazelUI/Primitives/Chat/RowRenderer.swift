@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Lays out list entries and the chat leaves from the generated theme (`HazelTheme.Recipes`): message
+/// Lays out list entries and the chat leaves from the generated theme (`TesseraTheme.Recipes`): message
 /// rows (reply, avatar, header, rich text, attachments, link cards, reactions, thread card, failure),
 /// date and unread dividers, and the standalone reaction bar, attachment grid and link card. Pure, so
 /// any queue may call it. Geometry the recipes cannot say mirrors `web/primitives/chat/styles.ts`.
@@ -24,7 +24,7 @@ public enum RowRenderer {
     /// Where a message's body starts in its row (past the avatar): a hosted row under a message
     /// lines its content up with this.
     public static func bodyX(_ c: RowContext) -> CGFloat {
-        let recipe = HazelTheme.Recipes.message
+        let recipe = TesseraTheme.Recipes.message
         let left = PartStyle(recipe, nil, c).style.paddingX ?? 0
         let avatar = PartStyle(recipe, "avatarImage", c).style.size ?? Token.space("10")
         return left + avatar + (PartStyle(recipe, "main", c).style.gap ?? Token.space("4"))
@@ -38,14 +38,14 @@ public enum RowRenderer {
     public static func draw(_ layout: RowLayout, scale: CGFloat) -> CGImage? { layout.draw(scale: scale) }
 
     /// The list's own background, under every row.
-    static func background(_ c: RowContext) -> UIColor { HazelTheme.Colors.bg.ui(c.dark) }
+    static func background(_ c: RowContext) -> UIColor { TesseraTheme.Colors.bg.ui(c.dark) }
 
     // MARK: message
 
     /// One message row, `chat/message/row.ts` as A5 draws it, top to bottom.
     public static func message(_ row: RowData, _ c: RowContext) -> RowLayout {
         var b = Builder(c)
-        let recipe = HazelTheme.Recipes.message
+        let recipe = TesseraTheme.Recipes.message
         let flags = Set(RowData.Flags.names.filter { row.flags.contains($0.1) }.map(\.0) + (row.grouped ? ["grouped"] : []))
         let root = PartStyle(recipe, nil, c, flags: flags)
         let pinned = row.flags.contains(.pinned)
@@ -120,7 +120,7 @@ public enum RowRenderer {
             }
             let path = UIBezierPath(roundedRect: box, byRoundingCorners: [.topRight, .bottomRight], cornerRadii: CGSize(width: radius, height: radius))
             if let fill = root.fill { under.append(.path(path, color: fill)) }
-            under.append(.fill(CGRect(x: 0, y: top, width: edge, height: box.height), radius: 0, color: HazelTheme.Colors.warning.ui(c.dark)))
+            under.append(.fill(CGRect(x: 0, y: top, width: edge, height: box.height), radius: 0, color: TesseraTheme.Colors.warning.ui(c.dark)))
         } else if let fill = root.fill {
             under.append(.fill(box, radius: radius, color: fill))
         }
@@ -154,7 +154,7 @@ public enum RowRenderer {
         let radius = micro ? Token.radius("sm") : style.style.radius ?? Token.radius("xl")
         if let seed, !seed.trimmingCharacters(in: .whitespaces).isEmpty {
             b.items.append(.image(RowDither.image(seed, side: rect.width, radius: radius, scale: b.c.scale), rect))
-            let font = RowFont.inter(rect.width * 0.46, weight: HazelTheme.Font.weightSemibold)
+            let font = RowFont.inter(rect.width * 0.46, weight: TesseraTheme.Font.weightSemibold)
             let text = RowText.string(Dither.initial(seed), font, .white, lineHeight: font.lineHeight, wrap: false)
             let size = RowText.measure(text)
             // Centred on the cap height, as the web's `text-box: trim-both cap alphabetic`.
@@ -164,8 +164,8 @@ public enum RowRenderer {
         }
         b.items.append(.fill(rect, radius: radius, color: style.fill ?? .clear))
         guard !initials.isEmpty else { return }
-        let metrics = HazelTheme.text(micro ? HazelTheme.TextStep.micro : style.style.text ?? .caption, b.c.sizeClass)
-        let font = RowFont.inter(metrics.size, weight: HazelTheme.Font.weightStrong)
+        let metrics = TesseraTheme.text(micro ? TesseraTheme.TextStep.micro : style.style.text ?? .caption, b.c.sizeClass)
+        let font = RowFont.inter(metrics.size, weight: TesseraTheme.Font.weightStrong)
         let text = RowText.string(initials, font, style.ink ?? .secondaryLabel, lineHeight: metrics.lineHeight, wrap: false)
         let size = RowText.measure(text)
         b.items.append(.text(text, CGRect(x: rect.midX - size.width / 2, y: rect.midY - metrics.lineHeight / 2, width: size.width + 1, height: metrics.lineHeight)))
@@ -174,7 +174,7 @@ public enum RowRenderer {
     /// The header line: author, status, provider mark, badges, time, the pinned label. Baselines align
     /// with the author's; it wraps in the compact size class (`@media (width < 48rem)`).
     static func header(_ row: RowData, author: String, x: CGFloat, y: CGFloat, width: CGFloat, pinned: Bool, _ b: inout Builder) -> CGFloat {
-        let recipe = HazelTheme.Recipes.message
+        let recipe = TesseraTheme.Recipes.message
         let root = PartStyle(recipe, nil, b.c)
         let authorStyle = PartStyle(recipe, "author", b.c)
         let timeStyle = PartStyle(recipe, "time", b.c)
@@ -188,20 +188,20 @@ public enum RowRenderer {
         enum Piece { case text(NSAttributedString, UIFont, CGFloat, String?), box(CGSize, (CGRect, inout Builder) -> Void) }
         var pieces: [Piece] = [.text(RowText.string(author, authorFont, authorStyle.ink ?? .label, lineHeight: lineHeight, kern: root.tracking), authorFont, lineHeight, "pressAuthor")]
         if let status = row.status {
-            let label = PartStyle(HazelTheme.Recipes.reactionBar, "reaction", b.c)
-            let font = RowFont.inter(label.metrics.size, weight: HazelTheme.Font.weightRegular)
+            let label = PartStyle(TesseraTheme.Recipes.reactionBar, "reaction", b.c)
+            let font = RowFont.inter(label.metrics.size, weight: TesseraTheme.Font.weightRegular)
             pieces.append(.text(RowText.string(status, font, root.ink ?? .label, lineHeight: label.metrics.lineHeight, kern: label.tracking), font, label.metrics.lineHeight, nil))
         }
         if let provider = row.provider {
             let size = Token.space("3.5")
-            let color = (provider == "discord" ? HazelTheme.Colors.discord : HazelTheme.Colors.slack).ui(b.c.dark)
+            let color = (provider == "discord" ? TesseraTheme.Colors.discord : TesseraTheme.Colors.slack).ui(b.c.dark)
             pieces.append(.box(CGSize(width: size, height: size)) { rect, b in
                 // The provider's mark from the catalog, in its own colours.
                 if let image = RowIcon.image(provider, size: size, color: color) { b.items.append(.image(image, rect)) }
             })
         }
         for badge in row.badges {
-            let style = PartStyle(HazelTheme.Recipes.badge, nil, b.c, options: ["tone": badge.tone, "size": "small"])
+            let style = PartStyle(TesseraTheme.Recipes.badge, nil, b.c, options: ["tone": badge.tone, "size": "small"])
             let text = RowText.string(badge.label, style, wrap: false)
             let s = RowText.measure(text)
             let px = style.style.paddingX ?? 0, py = style.style.paddingY ?? 0
@@ -215,7 +215,7 @@ public enum RowRenderer {
         pieces.append(.text(RowText.string(row.edited ? "\(row.time) (edited)" : row.time, timeStyle, wrap: false), timeFont, timeStyle.lineHeight, nil))
         if pinned {
             // `pinnedLabel` is `warning-subtle-fg`: readable ink on the tint, where the edge's `warning` is not.
-            let warning = HazelTheme.Colors.warningSubtleFg.ui(b.c.dark)
+            let warning = TesseraTheme.Colors.warningSubtleFg.ui(b.c.dark)
             let text = RowText.string("Pinned", timeStyle, color: warning, wrap: false)
             let s = RowText.measure(text)
             let icon = Token.space("3"), iconGap = Token.space("1")
@@ -250,9 +250,9 @@ public enum RowRenderer {
 
     /// The quoted message above the row: the curve into the avatar, then author and first line.
     static func replyLine(_ reply: RowData.Reply, x: CGFloat, y: CGFloat, _ b: inout Builder) -> CGFloat {
-        let label = PartStyle(HazelTheme.Recipes.reactionBar, "reaction", b.c)
+        let label = PartStyle(TesseraTheme.Recipes.reactionBar, "reaction", b.c)
         let height = label.lineHeight
-        let muted = HazelTheme.Colors.mutedFg.ui(b.c.dark)
+        let muted = TesseraTheme.Colors.mutedFg.ui(b.c.dark)
         // `replyCurve`: left 21, bottom -3, 22 by 10, a 2px rule left and top with a md corner.
         let curve = CGRect(x: x + 21, y: y + height + 3 - 10, width: 22, height: 10)
         let path = UIBezierPath()
@@ -264,15 +264,15 @@ public enum RowRenderer {
         var px = x + Token.space("12")
         let gap = Token.space("1.5")
         let face = Token.space("4")
-        let avatarStyle = PartStyle(HazelTheme.Recipes.message, "avatarImage", b.c)
+        let avatarStyle = PartStyle(TesseraTheme.Recipes.message, "avatarImage", b.c)
         avatar(reply.initials, seed: reply.author, rect: CGRect(x: px, y: y + (height - face) / 2, width: face, height: face), style: avatarStyle, micro: true, &b)
         px += face + gap
-        let author = RowText.string(reply.author, label, weight: HazelTheme.Font.weightStrong, color: HazelTheme.Colors.fg.ui(b.c.dark), wrap: false)
+        let author = RowText.string(reply.author, label, weight: TesseraTheme.Font.weightStrong, color: TesseraTheme.Colors.fg.ui(b.c.dark), wrap: false)
         let aw = RowText.measure(author).width
         b.items.append(.text(author, CGRect(x: px, y: y, width: aw + 1, height: height)))
         px += aw + gap
         let quoted = reply.text.isEmpty ? "Click to see attachment" : reply.text
-        let text = RowText.string(quoted, label, weight: HazelTheme.Font.weightRegular, color: muted, wrap: false)
+        let text = RowText.string(quoted, label, weight: TesseraTheme.Font.weightRegular, color: muted, wrap: false)
         let right = b.c.width - Token.space("0.5")
         b.items.append(.text(text, CGRect(x: px, y: y, width: max(0, right - px), height: height)))
         b.target(CGRect(x: x + Token.space("12"), y: y, width: right - x - Token.space("12"), height: height), "pressReply", label: "Jump to \(reply.author)'s message")
@@ -281,7 +281,7 @@ public enum RowRenderer {
 
     /// Discord's spine from under the avatar into the thread card's middle (`spine`, renderer-owned).
     static func spine(x: CGFloat, top: CGFloat, cardMidY: CGFloat, _ b: inout Builder) {
-        let border = HazelTheme.Colors.border.ui(b.c.dark)
+        let border = TesseraTheme.Colors.border.ui(b.c.dark)
         let left = x + 19 + 1, start = top + Token.space("12"), end = cardMidY, right = x + 19 + 31
         let r = Token.radius("xl")
         guard end - start > r else { return }
@@ -295,7 +295,7 @@ public enum RowRenderer {
 
     /// The thread card (`threadPreviewView`): the reply count, then the last reply.
     static func threadCard(_ thread: RowData.Thread, x: CGFloat, y: CGFloat, width: CGFloat, _ b: inout Builder) -> CGRect {
-        let style = PartStyle(HazelTheme.Recipes.message, "thread", b.c)
+        let style = PartStyle(TesseraTheme.Recipes.message, "thread", b.c)
         let rect = CGRect(x: x, y: y, width: min(width, Token.space("8") * 16), height: 58)
         b.items.append(.fill(rect, radius: style.style.radius ?? 0, color: style.fill ?? .clear))
         b.items.append(.stroke(rect, radius: style.style.radius ?? 0, color: style.ring ?? .separator, width: style.style.borderWidth ?? 1))
@@ -303,13 +303,13 @@ public enum RowRenderer {
         let line = style.lineHeight
         let gap = Token.space("1.5")
         // `threadCount` and its chevron are `accent-fg`: the brand as ink.
-        let accent = HazelTheme.Colors.accentFg.ui(b.c.dark)
-        let muted = HazelTheme.Colors.mutedFg.ui(b.c.dark)
-        let fg = HazelTheme.Colors.fg.ui(b.c.dark)
+        let accent = TesseraTheme.Colors.accentFg.ui(b.c.dark)
+        let muted = TesseraTheme.Colors.mutedFg.ui(b.c.dark)
+        let fg = TesseraTheme.Colors.fg.ui(b.c.dark)
         let top = rect.minY + (rect.height - line * 2 - Token.space("0.5")) / 2
         var px = rect.minX + padX
         let chevron = Token.space("3.5")
-        let count = RowText.string("\(thread.count) \(thread.count == 1 ? "Message" : "Messages")", style, weight: HazelTheme.Font.weightStrong, color: accent, wrap: false)
+        let count = RowText.string("\(thread.count) \(thread.count == 1 ? "Message" : "Messages")", style, weight: TesseraTheme.Font.weightStrong, color: accent, wrap: false)
         let cw = RowText.measure(count).width
         // The thread's name leads (`thread-name`), semibold and truncated; the count and chevron follow.
         if let name = thread.name, !name.isEmpty {
@@ -327,14 +327,14 @@ public enum RowRenderer {
         let second = top + line + Token.space("0.5")
         px = rect.minX + padX
         let face = Token.space("4")
-        avatar(thread.initials, seed: thread.author, rect: CGRect(x: px, y: second + (line - face) / 2, width: face, height: face), style: PartStyle(HazelTheme.Recipes.message, "avatarImage", b.c), micro: true, &b)
+        avatar(thread.initials, seed: thread.author, rect: CGRect(x: px, y: second + (line - face) / 2, width: face, height: face), style: PartStyle(TesseraTheme.Recipes.message, "avatarImage", b.c), micro: true, &b)
         px += face + gap
         // Today's `text-fg/85`, as the web's thread author.
-        let author = RowText.string(thread.author, style, weight: HazelTheme.Font.weightStrong, color: fg.withAlphaComponent(0.85), wrap: false)
+        let author = RowText.string(thread.author, style, weight: TesseraTheme.Font.weightStrong, color: fg.withAlphaComponent(0.85), wrap: false)
         let aw = RowText.measure(author).width
         b.items.append(.text(author, CGRect(x: px, y: second, width: aw + 1, height: line)))
         px += aw + gap
-        let timeStyle = PartStyle(HazelTheme.Recipes.message, "time", b.c)
+        let timeStyle = PartStyle(TesseraTheme.Recipes.message, "time", b.c)
         let time = RowText.string(thread.time, timeStyle, wrap: false)
         let tw = RowText.measure(time).width
         let previewMax = rect.maxX - padX - px - Token.space("1") - tw
@@ -349,7 +349,7 @@ public enum RowRenderer {
     }
 
     static func failure(x: CGFloat, y: CGFloat, _ b: inout Builder) -> CGFloat {
-        let style = PartStyle(HazelTheme.Recipes.message, "failure", b.c)
+        let style = PartStyle(TesseraTheme.Recipes.message, "failure", b.c)
         let ink = style.ink ?? .systemRed
         let line = style.lineHeight
         let gap = style.style.gap ?? Token.space("1.5")
@@ -363,7 +363,7 @@ public enum RowRenderer {
         let tw = RowText.measure(text).width
         b.items.append(.text(text, CGRect(x: px, y: y, width: tw + 1, height: line)))
         px += tw + gap
-        var attrs = RowText.attrs(style.font(weight: HazelTheme.Font.weightStrong), ink, lineHeight: line, wrap: false, kern: style.tracking)
+        var attrs = RowText.attrs(style.font(weight: TesseraTheme.Font.weightStrong), ink, lineHeight: line, wrap: false, kern: style.tracking)
         attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue
         let retry = NSAttributedString(string: "Retry", attributes: attrs)
         let rw = RowText.measure(retry).width
@@ -393,7 +393,7 @@ public enum RowRenderer {
         var first = true
         var runIndex = 0
         let ink = base.ink ?? .label
-        let muted = HazelTheme.Colors.mutedFg.ui(b.c.dark)
+        let muted = TesseraTheme.Colors.mutedFg.ui(b.c.dark)
         for block in blocks {
             let blockMargin: CGFloat = switch block {
             case .code: Token.space("2")
@@ -419,7 +419,7 @@ public enum RowRenderer {
                 let bar = Token.space("1")
                 let tx = x + Token.space("4")
                 let bottom = paragraph(runs, x: tx, y: y, width: x + width - tx, base: base, ink: ink, italic: true, runIndex: &runIndex, events: events, &b)
-                b.items.append(.fill(CGRect(x: x, y: y, width: bar, height: bottom - y), radius: Token.radius("xs"), color: HazelTheme.Colors.primary.ui(b.c.dark)))
+                b.items.append(.fill(CGRect(x: x, y: y, width: bar, height: bottom - y), radius: Token.radius("xs"), color: TesseraTheme.Colors.primary.ui(b.c.dark)))
                 y = bottom
             case let .code(code, language):
                 y = codeBlock(code, language: language, x: x, y: y, width: width, &b)
@@ -434,28 +434,28 @@ public enum RowRenderer {
         let line = base.lineHeight
         let size = base.metrics.size
         // Mentions and links are `accent-fg`; a chip's fill is a wash, so it stacks on a tinted row.
-        let accent = HazelTheme.Colors.accentFg.ui(c.dark)
+        let accent = TesseraTheme.Colors.accentFg.ui(c.dark)
         let chipPad = Token.space("1")
         let text = NSMutableAttributedString()
         var chips: [(NSRange, UIColor)] = []
         var hits: [(NSRange, String, JSONValue, String, RowLayout.Target.Role)] = []
         for run in runs {
-            var font = RowFont.inter(size, weight: HazelTheme.Font.weightRegular, italic: italic)
+            var font = RowFont.inter(size, weight: TesseraTheme.Font.weightRegular, italic: italic)
             var color = ink
             var extra: [NSAttributedString.Key: Any] = [:]
             var chip: UIColor?
             switch run.kind {
             case .plain: break
             case .strong: font = RowFont.inter(size, weight: RowFont.bold, italic: italic)
-            case .emphasis: font = RowFont.inter(size, weight: HazelTheme.Font.weightRegular, italic: true)
+            case .emphasis: font = RowFont.inter(size, weight: TesseraTheme.Font.weightRegular, italic: true)
             case .strike: extra[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
             case .code:
-                font = RowFont.mono(HazelTheme.text(HazelTheme.TextStep.code, c.sizeClass).size)
-                chip = HazelTheme.Colors.washStrong.ui(c.dark)
+                font = RowFont.mono(TesseraTheme.text(TesseraTheme.TextStep.code, c.sizeClass).size)
+                chip = TesseraTheme.Colors.washStrong.ui(c.dark)
             case .mention:
-                font = RowFont.inter(size, weight: HazelTheme.Font.weightStrong, italic: italic)
+                font = RowFont.inter(size, weight: TesseraTheme.Font.weightStrong, italic: italic)
                 color = accent
-                chip = HazelTheme.Colors.primaryTint.ui(c.dark)
+                chip = TesseraTheme.Colors.primaryTint.ui(c.dark)
             case .link:
                 color = accent
                 extra[.underlineStyle] = NSUnderlineStyle.single.rawValue
@@ -506,20 +506,20 @@ public enum RowRenderer {
 
     static func codeBlock(_ code: String, language: String, x: CGFloat, y: CGFloat, width: CGFloat, _ b: inout Builder) -> CGFloat {
         let c = b.c
-        let metrics = HazelTheme.text(HazelTheme.TextStep.code, c.sizeClass)
+        let metrics = TesseraTheme.text(TesseraTheme.TextStep.code, c.sizeClass)
         let pad = Token.space("4")
         let tagged = !language.isEmpty && language != "plaintext"
         let right = tagged ? Token.space("14") : pad
-        let text = RowText.string(code, RowFont.mono(metrics.size), HazelTheme.Colors.fg.ui(c.dark), lineHeight: metrics.lineHeight)
+        let text = RowText.string(code, RowFont.mono(metrics.size), TesseraTheme.Colors.fg.ui(c.dark), lineHeight: metrics.lineHeight)
         let inner = max(20, width - pad - right)
         let s = RowText.measure(text, width: inner)
         let box = CGRect(x: x, y: y, width: width, height: s.height + pad * 2)
-        b.items.append(.fill(box, radius: Token.radius("lg"), color: HazelTheme.Colors.washStrong.ui(c.dark)))
+        b.items.append(.fill(box, radius: Token.radius("lg"), color: TesseraTheme.Colors.washStrong.ui(c.dark)))
         let rect = CGRect(x: x + pad, y: y + pad, width: inner, height: s.height)
         b.items.append(.text(text, rect))
         b.selectable.append(.init(text: text, rect: rect))
         if tagged {
-            let style = PartStyle(HazelTheme.Recipes.badge, nil, c, options: ["tone": "info", "size": "small"], flags: ["pill"])
+            let style = PartStyle(TesseraTheme.Recipes.badge, nil, c, options: ["tone": "info", "size": "small"], flags: ["pill"])
             let label = RowText.string(language, style, wrap: false)
             let lw = RowText.measure(label).width
             let px = style.style.paddingX ?? 0, py = style.style.paddingY ?? 0
@@ -535,7 +535,7 @@ public enum RowRenderer {
     /// Wrapping reaction pills (`reactionButton`) and the add pill; the rect they cover.
     @discardableResult
     static func reactions(_ list: [RowData.Reaction], addable: Bool, x: CGFloat, y: CGFloat, width: CGFloat, add: String, _ b: inout Builder) -> CGRect {
-        let recipe = HazelTheme.Recipes.reactionBar
+        let recipe = TesseraTheme.Recipes.reactionBar
         let bar = PartStyle(recipe, nil, b.c)
         let gap = bar.style.gap ?? Token.space("1")
         let rowGap = bar.style.rowGap ?? gap
@@ -552,9 +552,9 @@ public enum RowRenderer {
             let style = PartStyle(recipe, "reaction", b.c)
             let mine = reaction.mine
             // A pill of mine (`data-mine`): the primary tint and ring under `accent-fg`, renderer-owned on the web too.
-            let ink = mine ? HazelTheme.Colors.accentFg.ui(b.c.dark) : style.ink ?? .label
-            let fill = mine ? HazelTheme.Colors.primaryTint.ui(b.c.dark) : style.fill ?? .clear
-            let ring = mine ? HazelTheme.Colors.primaryTintRing.ui(b.c.dark) : style.ring ?? .separator
+            let ink = mine ? TesseraTheme.Colors.accentFg.ui(b.c.dark) : style.ink ?? .label
+            let fill = mine ? TesseraTheme.Colors.primaryTint.ui(b.c.dark) : style.fill ?? .clear
+            let ring = mine ? TesseraTheme.Colors.primaryTintRing.ui(b.c.dark) : style.ring ?? .separator
             let emoji = RowText.string(reaction.emoji, style, color: ink, wrap: false)
             let countAttrs = RowText.attrs(style.font().withMonospacedDigits(), ink, lineHeight: style.lineHeight, wrap: false, kern: style.tracking)
             let count = NSAttributedString(string: "\(reaction.count)", attributes: countAttrs)
@@ -613,7 +613,7 @@ public enum RowRenderer {
     /// Media in a mosaic, then file cards (`attachmentsView`). Returns the bottom.
     static func attachments(_ list: [RowData.Attachment], x: CGFloat, y: CGFloat, width: CGFloat, removable: Bool, press: String, _ b: inout Builder) -> CGFloat {
         let c = b.c
-        let recipe = HazelTheme.Recipes.attachmentGrid
+        let recipe = TesseraTheme.Recipes.attachmentGrid
         let root = PartStyle(recipe, nil, c)
         let mosaic = PartStyle(recipe, "mosaic", c)
         let media = PartStyle(recipe, "media", c)
@@ -682,7 +682,7 @@ public enum RowRenderer {
                 }
                 b.items.append(.fill(rect, radius: radius, color: card.fill ?? .clear))
                 b.items.append(.stroke(rect, radius: radius, color: card.ring ?? .separator, width: card.style.borderWidth ?? 1))
-                let muted = HazelTheme.Colors.mutedFg.ui(c.dark)
+                let muted = TesseraTheme.Colors.mutedFg.ui(c.dark)
                 if let image = RowIcon.image("paperclip", size: icon, color: muted) {
                     b.items.append(.image(image, CGRect(x: rect.minX + pad, y: rect.midY - icon / 2, width: icon, height: icon)))
                 }
@@ -709,7 +709,7 @@ public enum RowRenderer {
         let disc = CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side)
         // The lightbox's chrome over a picture and its ink: the web's badge is its palette's black at
         // 60% under white, which no colour role names.
-        b.items.append(.fill(disc, radius: side / 2, color: HazelTheme.Colors.lightboxChrome.ui(b.c.dark)))
+        b.items.append(.fill(disc, radius: side / 2, color: TesseraTheme.Colors.lightboxChrome.ui(b.c.dark)))
         // The web's 14pt triangle in its 48pt disc, a third in from its base so its centroid is the disc's.
         let height = Token.space("3.5") * side / Token.space("12"), width = height * 0.866
         let left = disc.midX - width / 3, top = disc.midY - height / 2
@@ -720,7 +720,7 @@ public enum RowRenderer {
             path.addArc(tangent1End: corner, tangent2End: corners[(i + 1) % corners.count], radius: Token.radius("xs") / 2)
         }
         path.closeSubpath()
-        b.items.append(.path(UIBezierPath(cgPath: path), color: HazelTheme.Colors.lightboxFg.ui(b.c.dark)))
+        b.items.append(.path(UIBezierPath(cgPath: path), color: TesseraTheme.Colors.lightboxFg.ui(b.c.dark)))
     }
 
     /// Upload progress along a tile's bottom edge, clipped to its corners.
@@ -729,9 +729,9 @@ public enum RowRenderer {
         let track = CGRect(x: rect.minX, y: rect.maxY - h, width: rect.width, height: h)
         let clip = UIBezierPath(roundedRect: rect, cornerRadius: radius)
         let trackPath = UIBezierPath(rect: track)
-        b.items.append(.path(intersect(trackPath, clip), color: HazelTheme.Colors.washStrong.ui(b.c.dark)))
+        b.items.append(.path(intersect(trackPath, clip), color: TesseraTheme.Colors.washStrong.ui(b.c.dark)))
         let fill = CGRect(x: track.minX, y: track.minY, width: track.width * CGFloat(min(1, max(0, value))), height: h)
-        b.items.append(.path(intersect(UIBezierPath(rect: fill), clip), color: HazelTheme.Colors.primary.ui(b.c.dark)))
+        b.items.append(.path(intersect(UIBezierPath(rect: fill), clip), color: TesseraTheme.Colors.primary.ui(b.c.dark)))
     }
 
     /// `a` clipped to `b`'s area (a bar inside rounded corners), by flattening to their rect intersection
@@ -745,10 +745,10 @@ public enum RowRenderer {
     static func removeButton(_ a: RowData.Attachment, in rect: CGRect, _ b: inout Builder) {
         let size = Token.space("6")
         let box = CGRect(x: rect.maxX - Token.space("1") - size, y: rect.minY + Token.space("1"), width: size, height: size)
-        if let shadow = Token.shadow("xs", dark: b.c.dark) { b.items.append(.shadow(box, radius: size / 2, shadow: shadow, fill: HazelTheme.Colors.bg.ui(b.c.dark))) }
-        b.items.append(.fill(box, radius: size / 2, color: HazelTheme.Colors.bg.ui(b.c.dark)))
+        if let shadow = Token.shadow("xs", dark: b.c.dark) { b.items.append(.shadow(box, radius: size / 2, shadow: shadow, fill: TesseraTheme.Colors.bg.ui(b.c.dark))) }
+        b.items.append(.fill(box, radius: size / 2, color: TesseraTheme.Colors.bg.ui(b.c.dark)))
         let icon = Token.space("3.5")
-        if let image = RowIcon.image("close", size: icon, color: HazelTheme.Colors.fg.ui(b.c.dark)) {
+        if let image = RowIcon.image("close", size: icon, color: TesseraTheme.Colors.fg.ui(b.c.dark)) {
             b.items.append(.image(image, CGRect(x: box.midX - icon / 2, y: box.midY - icon / 2, width: icon, height: icon)))
         }
         b.targets.append(.init(rect: box.insetBy(dx: -6, dy: -6), event: "remove", payload: ["id": .string(a.id)], label: "Remove \(a.name)", role: .button))
@@ -759,7 +759,7 @@ public enum RowRenderer {
     /// A link preview (`linkPreviewView`): title, two lines of description, the site. Returns the bottom.
     static func embedCard(_ embed: RowData.Embed, x: CGFloat, y: CGFloat, width: CGFloat, event: String, payload: JSONValue, _ b: inout Builder) -> CGFloat {
         let c = b.c
-        let recipe = HazelTheme.Recipes.embed
+        let recipe = TesseraTheme.Recipes.embed
         let card = PartStyle(recipe, "card", c)
         let pad = PartStyle(recipe, "cardText", c)
         let title = PartStyle(recipe, "title", c)
@@ -799,7 +799,7 @@ public enum RowRenderer {
     /// A day divider (label centred between rules) or the unread one (danger rule, label at the end).
     public static func divider(kind: String, label: String, _ c: RowContext) -> RowLayout {
         var b = Builder(c)
-        let recipe = HazelTheme.Recipes.listDivider
+        let recipe = TesseraTheme.Recipes.listDivider
         let root = PartStyle(recipe, nil, c, options: ["kind": kind])
         let labelStyle = PartStyle(recipe, "label", c, options: ["kind": kind])
         let start = PartStyle(recipe, "lineStart", c, options: ["kind": kind])
@@ -869,12 +869,12 @@ public enum RowRenderer {
     /// The list's edge spinner (`loadingStart`, `loadingEnd`): three dots, centred.
     public static func spinner(_ c: RowContext) -> RowLayout {
         var b = Builder(c)
-        let part = PartStyle(HazelTheme.Recipes.list, "loadingStart", c)
+        let part = PartStyle(TesseraTheme.Recipes.list, "loadingStart", c)
         let dot = Token.space("1.5"), gap = part.style.gap ?? Token.space("1")
         let padY = part.style.paddingY ?? Token.space("3")
         let total = dot * 3 + gap * 2
         for i in 0..<3 {
-            b.items.append(.fill(CGRect(x: (c.width - total) / 2 + CGFloat(i) * (dot + gap), y: padY, width: dot, height: dot), radius: dot / 2, color: HazelTheme.Colors.fg2.ui(c.dark)))
+            b.items.append(.fill(CGRect(x: (c.width - total) / 2 + CGFloat(i) * (dot + gap), y: padY, width: dot, height: dot), radius: dot / 2, color: TesseraTheme.Colors.fg2.ui(c.dark)))
         }
         return b.finish(height: dot + padY * 2, label: "Loading")
     }

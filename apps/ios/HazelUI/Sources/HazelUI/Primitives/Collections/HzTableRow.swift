@@ -1,12 +1,12 @@
 import SwiftUI
 import UIKit
 
-// Owned by lane S5. `hz:tableRow`: one row of its table (`HzTable` hands it the columns through
+// Owned by lane S5. `ts:tableRow`: one row of its table (`HzTable` hands it the columns through
 // `hzTable`). States from the recipe: `selected` the tint, `current` (the keyboard row) and `footer` a
 // wash, `disabled` half opacity; a `group` row is a heading band spanning the columns (`title`).
 //
 // A press on the row raises `press`; its check raises `select {selected}` with the next value. The
-// `actions` slot shows always (iOS has no hover, as `hz:item`'s): in a trailing column at regular
+// `actions` slot shows always (iOS has no hover, as `ts:item`'s): in a trailing column at regular
 // width, at the end of the leading line in a list row. The row's cells are one accessibility element
 // (a button when it presses, with Select or Deselect as an action); the check and the actions stay
 // their own elements.
@@ -22,12 +22,12 @@ struct HzTableRow: View {
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let sizeClass = HazelTheme.SizeClass(horizontal)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
         let layout = table ?? TableLayout(columns: [], selectable: false, list: sizeClass == .compact)
         let group = node.flag("group"), footer = node.flag("footer"), disabled = node.flag("disabled")
         let flags = Set(["current", "footer"].filter { node.flag($0) })
         let states = rowStates(group: group)
-        let recipe = HazelTheme.Recipes.tableRow
+        let recipe = TesseraTheme.Recipes.tableRow
         let root = recipe.style(flags: flags, states: states, sizeClass: sizeClass)
 
         Group {
@@ -39,11 +39,11 @@ struct HzTableRow: View {
                 columnRow(layout, footer: footer, sizeClass)
             }
         }
-        .background(group ? .clear : (root.background ?? HazelTheme.Colors.clear).color)
+        .background(group ? .clear : (root.background ?? TesseraTheme.Colors.clear).color)
         .opacity(root.opacity ?? 1)
         .overlay(alignment: .top) {
             // `tr+tr>td`: a hairline between rows, the footer's too.
-            if index > 0 { Rectangle().fill(HazelTheme.Colors.border.color).frame(height: 1) }
+            if index > 0 { Rectangle().fill(TesseraTheme.Colors.border.color).frame(height: 1) }
         }
         .onHover { hovering = $0 }
         .disabled(disabled)
@@ -52,8 +52,8 @@ struct HzTableRow: View {
     }
 
     /// The recipe's states: `selected`, `disabled`, and `hover` under a pointer on a row that presses.
-    private func rowStates(group: Bool) -> Set<HazelTheme.State> {
-        var states: Set<HazelTheme.State> = []
+    private func rowStates(group: Bool) -> Set<TesseraTheme.State> {
+        var states: Set<TesseraTheme.State> = []
         if node.flag("selected") { states.insert(.selected) }
         if node.flag("disabled") { states.insert(.disabled) }
         if hovering && pressable && !group { states.insert(.hover) }
@@ -92,7 +92,7 @@ struct HzTableRow: View {
 
     // MARK: group
 
-    private func heading(_ style: HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass) -> some View {
+    private func heading(_ style: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         Text(node.string("title") ?? "")
             .lineLimit(1)
             .hzText(style, sizeClass)
@@ -103,7 +103,7 @@ struct HzTableRow: View {
 
     // MARK: regular width
 
-    private func columnRow(_ layout: TableLayout, footer: Bool, _ sizeClass: HazelTheme.SizeClass) -> some View {
+    private func columnRow(_ layout: TableLayout, footer: Bool, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         let placed = cells(layout)
         // Found once by the table (`TableLayout.hasActions`); a row outside one goes by its own.
         let tableHasActions = layout.hasActions || tree.slot("actions", of: node) != nil
@@ -122,7 +122,7 @@ struct HzTableRow: View {
             .frame(minHeight: footer ? TableMetrics.footerHeight : TableMetrics.rowHeight)
             .modifier(rowLabel(layout))
             if tableHasActions {
-                HStack(spacing: HazelTheme.Recipes.tableRow.style(part: "actions", sizeClass: sizeClass).gap ?? 0) {
+                HStack(spacing: TesseraTheme.Recipes.tableRow.style(part: "actions", sizeClass: sizeClass).gap ?? 0) {
                     SlotView(tree: tree, node: node, name: "actions")
                 }
                 .padding(.trailing, TableMetrics.space("2"))
@@ -144,11 +144,11 @@ struct HzTableRow: View {
 
     /// A list row: the leading column's cell (and the actions) on the first line, each other column a
     /// labelled line under it; an empty cell draws no line.
-    private func listRow(_ layout: TableLayout, _ sizeClass: HazelTheme.SizeClass) -> some View {
+    private func listRow(_ layout: TableLayout, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         let placed = cells(layout)
         let primary = placed.first { $0.column.key == layout.primary?.key } ?? placed.first
         let others = placed.filter { $0.cell.id != primary?.cell.id && !tree.content(of: $0.cell).isEmpty }
-        let label = HazelTheme.Recipes.table.style(part: "headCell", sizeClass: sizeClass)
+        let label = TesseraTheme.Recipes.table.style(part: "headCell", sizeClass: sizeClass)
         let footer = node.flag("footer")
         return HStack(alignment: .top, spacing: TableMetrics.space("3")) {
             if layout.selectable {
@@ -171,7 +171,7 @@ struct HzTableRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(rowLabel(layout))
                 if tree.slot("actions", of: node) != nil {
-                    HStack(spacing: HazelTheme.Recipes.tableRow.style(part: "actions", sizeClass: sizeClass).gap ?? 0) {
+                    HStack(spacing: TesseraTheme.Recipes.tableRow.style(part: "actions", sizeClass: sizeClass).gap ?? 0) {
                         SlotView(tree: tree, node: node, name: "actions")
                     }
                     .environment(\.hzInRow, true)
@@ -186,8 +186,8 @@ struct HzTableRow: View {
     }
 
     /// The list row's check, in the box's column (the footer keeps the column so its cells line up).
-    private func listCheck(_ sizeClass: HazelTheme.SizeClass) -> some View {
-        let box = HazelTheme.Recipes.toggle.style(part: "box", options: ["style": "checkbox"], sizeClass: sizeClass)
+    private func listCheck(_ sizeClass: TesseraTheme.SizeClass) -> some View {
+        let box = TesseraTheme.Recipes.toggle.style(part: "box", options: ["style": "checkbox"], sizeClass: sizeClass)
         let inset: CGFloat = TableMetrics.space("2.5")
         return Group {
             if choosable { check(sizeClass) } else { Color.clear }
@@ -199,7 +199,7 @@ struct HzTableRow: View {
 
     /// A column after the leading one: its label, then its cell at the line's end.
     private func labelledLine(
-        _ column: TableColumn, _ cell: Node, _ label: HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass
+        _ column: TableColumn, _ cell: Node, _ label: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass
     ) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: TableMetrics.space("3")) {
             Text(column.label).lineLimit(1).hzText(label, sizeClass)
@@ -208,7 +208,7 @@ struct HzTableRow: View {
         }
     }
 
-    private func check(_ sizeClass: HazelTheme.SizeClass) -> some View {
+    private func check(_ sizeClass: TesseraTheme.SizeClass) -> some View {
         let selected = node.flag("selected")
         let name = node.string("title") ?? primaryText ?? "row"
         return TableCheck(value: selected ? .on : .off, label: "Select \(name)", sizeClass: sizeClass, action: select)

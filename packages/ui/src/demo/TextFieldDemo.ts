@@ -4,7 +4,7 @@
  */
 import { UiSchema } from "@effect/ui"
 import { Schema } from "effect"
-import { Hazel, TextField } from "../vocabulary/index.ts"
+import { Tessera, TextField } from "../vocabulary/index.ts"
 
 const Edit = { value: Schema.String, rev: Schema.Finite, edit: Schema.Finite }
 
@@ -16,7 +16,7 @@ export const TextFieldDemoMessage = UiSchema.TaggedEnum({
 /** `#tag` words in upper case: a Model transform of what the user typed. */
 export const tagsUpper = (text: string) => text.replace(/#\w+/g, (tag) => tag.toUpperCase())
 
-export const TextFieldDemo = Hazel.component({
+export const TextFieldDemo = Tessera.component({
 	name: "TextFieldDemo",
 	props: Schema.Struct({}),
 	model: Schema.Struct({

@@ -576,28 +576,28 @@ const customersColumn = (h: H, id: string, width: "max-w-6xl" | "max-w-7xl", pag
 
 // HAZEL-GAP(p4-channel-column): the channel page fills the window as today's page and its holes did:
 // its column (the header, the tabs, the list over the composer) and the thread panel's list over its
-// composer take the height that is left; no primitive fills a column. Parts by their `data-hz-key`.
+// composer take the height that is left; no primitive fills a column. Parts by their `data-ts-key`.
 // Tailwind reads the classes from the source: each is written out in full.
 const CHANNEL_FRAME = [
 	// A phone's shell sizes the page; the desktop's is the window.
-	"relative flex h-full min-h-0 flex-col md:h-dvh [&>[data-hz]]:min-h-0 [&>[data-hz]]:flex-1",
-	"[&_[data-hz-key=channel-header]]:min-h-14 [&_[data-hz-key=channel-header]]:shrink-0",
+	"relative flex h-full min-h-0 flex-col md:h-dvh [&>[data-ts]]:min-h-0 [&>[data-ts]]:flex-1",
+	"[&_[data-ts-key=channel-header]]:min-h-14 [&_[data-ts-key=channel-header]]:shrink-0",
 	// Today's tab strip: the list's own `px-4` gutter, no room for a panel under it.
-	"[&_[data-hz-key=channel-tabs]]:shrink-0 [&_[data-hz-key=channel-tabs]]:gap-0! [&_[data-hz-key=channel-tabs]>[data-hz-part=bar]]:px-4! [&_[data-hz-key=channel-tabs]>[data-hz-part=bar]]:pb-1! [&_[data-hz-key=channel-tabs]_[data-hz-part=tab]]:gap-2! md:[&_[data-hz-key=channel-tabs]_[data-hz-part=tabLabel]]:leading-6!",
-	"[&_[data-hz-key=channel-list]]:relative [&_[data-hz-key=channel-list]]:min-h-0 [&_[data-hz-key=channel-list]]:flex-1 [&_[data-hz-key=channel-list]]:overflow-hidden",
-	"[&_[data-hz-key=channel-list]>[data-hz]]:min-h-0 [&_[data-hz-key=channel-list]>[data-hz]]:flex-1",
-	"[&_[data-hz-key=channel-composer]]:relative [&_[data-hz-key=channel-composer]]:shrink-0 [&_[data-hz-key=channel-composer]]:px-4! [&_[data-hz-key=channel-composer]]:pt-2.5! [&_[data-hz-key=channel-composer]]:pb-4!",
-	"[&_[data-hz-key=channel-files]]:min-h-0 [&_[data-hz-key=channel-files]]:flex-1",
-	"[&_[data-hz-key=channel-files]>[data-hz]]:min-h-0 [&_[data-hz-key=channel-files]>[data-hz]]:flex-1",
-	"[&_[data-hz-key=channel-join]]:min-h-0 [&_[data-hz-key=channel-join]]:flex-1 [&_[data-hz-key=channel-join]]:items-center [&_[data-hz-key=channel-join]]:justify-center [&_[data-hz-key=channel-join]]:p-8!",
+	"[&_[data-ts-key=channel-tabs]]:shrink-0 [&_[data-ts-key=channel-tabs]]:gap-0! [&_[data-ts-key=channel-tabs]>[data-ts-part=bar]]:px-4! [&_[data-ts-key=channel-tabs]>[data-ts-part=bar]]:pb-1! [&_[data-ts-key=channel-tabs]_[data-ts-part=tab]]:gap-2! md:[&_[data-ts-key=channel-tabs]_[data-ts-part=tabLabel]]:leading-6!",
+	"[&_[data-ts-key=channel-list]]:relative [&_[data-ts-key=channel-list]]:min-h-0 [&_[data-ts-key=channel-list]]:flex-1 [&_[data-ts-key=channel-list]]:overflow-hidden",
+	"[&_[data-ts-key=channel-list]>[data-ts]]:min-h-0 [&_[data-ts-key=channel-list]>[data-ts]]:flex-1",
+	"[&_[data-ts-key=channel-composer]]:relative [&_[data-ts-key=channel-composer]]:shrink-0 [&_[data-ts-key=channel-composer]]:px-4! [&_[data-ts-key=channel-composer]]:pt-2.5! [&_[data-ts-key=channel-composer]]:pb-4!",
+	"[&_[data-ts-key=channel-files]]:min-h-0 [&_[data-ts-key=channel-files]]:flex-1",
+	"[&_[data-ts-key=channel-files]>[data-ts]]:min-h-0 [&_[data-ts-key=channel-files]>[data-ts]]:flex-1",
+	"[&_[data-ts-key=channel-join]]:min-h-0 [&_[data-ts-key=channel-join]]:flex-1 [&_[data-ts-key=channel-join]]:items-center [&_[data-ts-key=channel-join]]:justify-center [&_[data-ts-key=channel-join]]:p-8!",
 	// The thread panel keeps its width, the channel keeps its 400px (today's `max-width: calc(100% - 400px)`).
-	"md:[&_[data-hz-key=channel-split]>[data-hz-slot=detail]]:shrink-0! md:[&_[data-hz-key=channel-split]>[data-hz-slot=detail]]:max-w-[calc(100%-400px)]!",
+	"md:[&_[data-ts-key=channel-split]>[data-ts-slot=detail]]:shrink-0! md:[&_[data-ts-key=channel-split]>[data-ts-slot=detail]]:max-w-[calc(100%-400px)]!",
 	// The thread panel: its screen's content is the list over the composer.
-	"[&_[data-hz-key=thread-panel]]:h-full [&_[data-hz-key=thread-panel]]:min-h-0",
-	"[&_[data-hz-key=thread-panel]>[data-hz-part=content]]:flex [&_[data-hz-key=thread-panel]>[data-hz-part=content]]:min-h-0 [&_[data-hz-key=thread-panel]>[data-hz-part=content]]:flex-1 [&_[data-hz-key=thread-panel]>[data-hz-part=content]]:flex-col",
-	"[&_[data-hz-key=thread-list]]:min-h-0 [&_[data-hz-key=thread-list]]:flex-1 [&_[data-hz-key=thread-list]]:overflow-hidden",
-	"[&_[data-hz-key=thread-list]>[data-hz]]:min-h-0 [&_[data-hz-key=thread-list]>[data-hz]]:flex-1",
-	"[&_[data-hz-key=thread-composer]]:relative [&_[data-hz-key=thread-composer]]:shrink-0 [&_[data-hz-key=thread-composer]]:px-4! [&_[data-hz-key=thread-composer]]:pt-2.5! [&_[data-hz-key=thread-composer]]:pb-4!",
+	"[&_[data-ts-key=thread-panel]]:h-full [&_[data-ts-key=thread-panel]]:min-h-0",
+	"[&_[data-ts-key=thread-panel]>[data-ts-part=content]]:flex [&_[data-ts-key=thread-panel]>[data-ts-part=content]]:min-h-0 [&_[data-ts-key=thread-panel]>[data-ts-part=content]]:flex-1 [&_[data-ts-key=thread-panel]>[data-ts-part=content]]:flex-col",
+	"[&_[data-ts-key=thread-list]]:min-h-0 [&_[data-ts-key=thread-list]]:flex-1 [&_[data-ts-key=thread-list]]:overflow-hidden",
+	"[&_[data-ts-key=thread-list]>[data-ts]]:min-h-0 [&_[data-ts-key=thread-list]>[data-ts]]:flex-1",
+	"[&_[data-ts-key=thread-composer]]:relative [&_[data-ts-key=thread-composer]]:shrink-0 [&_[data-ts-key=thread-composer]]:px-4! [&_[data-ts-key=thread-composer]]:pt-2.5! [&_[data-ts-key=thread-composer]]:pb-4!",
 ].join(" ")
 
 /** The install as the shared registry reads it: this origin's web app, and the build's flags. */

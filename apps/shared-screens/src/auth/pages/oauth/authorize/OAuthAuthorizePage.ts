@@ -5,7 +5,7 @@
 import { Command, Query, UiSchema } from "@effect/ui"
 import { AgentScope } from "@hazel/domain/http"
 import { AgentClientId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Cause, Match, Option, Schema } from "effect"
 import { Leave, Navigate } from "../../../../app/requests"
 import { isSessionLoading, Session } from "../../../../app/session"
@@ -116,7 +116,7 @@ const approveFailureMessage = (reason: ApproveFailure): FailureMessage =>
 		Invalid: { title: "This link is no longer valid", description: "Start again from your agent." },
 	})
 
-const OAuthAuthorizeDef = Hazel.component({
+const OAuthAuthorizeDef = Tessera.component({
 	name: "OAuthAuthorizePage",
 	props: OAuthAuthorizeProps,
 	model: OAuthAuthorizeModel,

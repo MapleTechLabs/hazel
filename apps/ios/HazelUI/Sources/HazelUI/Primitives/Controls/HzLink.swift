@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S2. `hz:link`: link-styled text in its `tone` (`accent`, `inline`, `muted`). A press
+// Owned by lane S2. `ts:link`: link-styled text in its `tone` (`accent`, `inline`, `muted`). A press
 // the view handles goes to the Model (only the Model navigates, as on the web); with no `press`
 // handler an `href` opens with the system.
 struct HzLink: View {
@@ -11,9 +11,9 @@ struct HzLink: View {
     @State private var hovering = false
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let tone = node.string("tone")
-        let control = HazelTheme.Recipes.link.style(
+        let control = TesseraTheme.Recipes.link.style(
             part: "control", options: tone.map { ["tone": $0] } ?? [:], states: hovering ? [.hover] : [], sizeClass: sizeClass)
         let href = node.string("href")
         Button {

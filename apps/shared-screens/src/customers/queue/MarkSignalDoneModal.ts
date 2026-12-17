@@ -5,7 +5,7 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { SignalOutcome, SignalSeverity } from "@hazel/domain/customers"
 import { CustomerSignalId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { Session } from "../../app/session"
 import { closeModal, errorToast, ModalEvents, toast } from "../../modals/feedback"
@@ -78,7 +78,7 @@ export class MarkSignalDone extends Command.Service<MarkSignalDone>()("hazel/cus
 
 const isOutcome = Schema.is(SignalOutcome)
 
-export const MarkSignalDoneModalNoDeps = Hazel.component({
+export const MarkSignalDoneModalNoDeps = Tessera.component({
 	name: "MarkSignalDoneModal",
 	props: MarkSignalDoneProps,
 	model: MarkSignalDoneModel,

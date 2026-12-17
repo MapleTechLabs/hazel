@@ -6,7 +6,7 @@
 import { Command, Component, Subscription } from "@effect/ui"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerSignalRuleId, OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Option } from "effect"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { errorToast } from "../../../modals/feedback"
@@ -230,7 +230,7 @@ const ranToast = (title: string, description: string) => ({ intent: "success", t
 
 // COMPONENT
 
-const RuleEditorDef = Hazel.component({
+const RuleEditorDef = Tessera.component({
 	name: "RuleEditor",
 	props: RuleEditorProps,
 	model: RuleEditorModel,
@@ -493,7 +493,13 @@ const plainWordsCard = (h: H, model: RuleEditorModel, form: RuleForm) => {
 }
 
 /** A labelled value with its help under it, as a form field reads. */
-const field = (h: H, key: string, label: string, help: string, value: Hazel.NoTextInput<RuleEditorMessage>) =>
+const field = (
+	h: H,
+	key: string,
+	label: string,
+	help: string,
+	value: Tessera.NoTextInput<RuleEditorMessage>,
+) =>
 	h.stack
 		.key(key)
 		.density("snug")

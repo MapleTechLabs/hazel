@@ -4,7 +4,7 @@
  * it answers `query`, `category` and `reachEnd` with `gifs`, `categories`, `status` and `paging`.
  */
 import { Schema } from "effect"
-import { extension } from "../vocabulary/Hazel.ts"
+import { extension } from "../vocabulary/Tessera.ts"
 
 /** One result: the still the grid shows, the animation under the pointer, and the URL a pick sends. */
 export const GifItem = Schema.Struct({

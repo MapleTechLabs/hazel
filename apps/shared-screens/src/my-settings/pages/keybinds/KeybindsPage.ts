@@ -5,7 +5,7 @@
  * once. Desktop only: a phone has no keyboard.
  */
 import { Component, UiSchema } from "@effect/ui"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { SetKeybindings } from "../../../app/requests"
 import { type AppKeys, appKeymap, KEYMAP_CATEGORIES } from "../../../lib/keybindings/app-keymap"
@@ -129,7 +129,7 @@ const stopped = (model: KeybindsModel, notice: Notice | null): KeybindsModel => 
 	notice,
 })
 
-const KeybindsDef = Hazel.component({
+const KeybindsDef = Tessera.component({
 	name: "KeybindsPage",
 	props: KeybindsProps,
 	model: KeybindsModel,

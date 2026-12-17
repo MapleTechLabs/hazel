@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S4. `hz:stepper`: where a wizard is, not a number control: the label ("Step 2 of 6",
+// Owned by lane S4. `ts:stepper`: where a wizard is, not a number control: the label ("Step 2 of 6",
 // hidden when empty) over a track of one segment per step, the steps up to `current` (1-based) in the
 // brand colour as the web renderer's `data-done`. One progress element to VoiceOver, the label its value.
 struct HzStepper: View {
@@ -10,8 +10,8 @@ struct HzStepper: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
-        let s = HazelTheme.Recipes.stepper.styles(["label", "track", "step"], sizeClass: sizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
+        let s = TesseraTheme.Recipes.stepper.styles(["label", "track", "step"], sizeClass: sizeClass)
         let root = s[""]!, track = s["track"]!, step = s["step"]!
         let steps = Self.count(node.props["steps"])
         let at = min(Self.count(node.props["current"]), steps)
@@ -22,7 +22,7 @@ struct HzStepper: View {
             HStack(spacing: track.gap ?? 0) {
                 ForEach(0..<steps, id: \.self) { index in
                     step.shape
-                        .fill((index < at ? HazelTheme.Colors.primary : step.background ?? HazelTheme.Colors.secondary).color)
+                        .fill((index < at ? TesseraTheme.Colors.primary : step.background ?? TesseraTheme.Colors.secondary).color)
                         .frame(maxWidth: .infinity)
                         .frame(height: step.minHeight ?? 4)
                 }

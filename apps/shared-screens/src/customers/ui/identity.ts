@@ -3,7 +3,7 @@
  * on the hazel `avatar` and `image`.
  */
 import type { CustomerSource } from "@hazel/domain/customers"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import type { AvatarSize, AvatarTint } from "@hazel/ui/vocabulary/options"
 import { providerOf, sourceLabel } from "../data/providers"
 
@@ -16,12 +16,12 @@ export const sourceLogoSrc = (source: CustomerSource): string =>
 		: `https://cdn.brandfetch.io/${providerOf(source).domain}/w/64/h/64/theme/light/icon?token=1id0IQ-4i8Z46-n-DfQ`
 
 /** The bare mark, 16px by default; decorative, the source's name is always beside it. */
-export const sourceLogo = <Msg>(h: Hazel.H<Msg>, source: CustomerSource, size: 16 | 20 | 24 = 16) =>
+export const sourceLogo = <Msg>(h: Tessera.H<Msg>, source: CustomerSource, size: 16 | 20 | 24 = 16) =>
 	h.image.src(sourceLogoSrc(source)).alt("").width(size).height(size)
 
 /** A mark on a tile (timelines, cards): `xs` 24px, `sm` 32px, `md` 40px. */
 export const sourceMark = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	source: CustomerSource,
 	options: Readonly<{ size?: "xs" | "sm" | "md" }> = {},
 ) =>
@@ -32,7 +32,7 @@ export const sourceMark = <Msg>(
 
 /** `[mark] Name` in an outlined chip. */
 export const sourceChip = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	source: CustomerSource,
 	options: Readonly<{ label?: string }> = {},
 ) =>
@@ -109,7 +109,7 @@ export const tintOf = (name: string): AvatarTint => {
 
 /** The company's logo, else its initials. Decorative: the name is always next to it. */
 export const companyLogo = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{ name: string; logoUrl?: string | null; size?: LogoSize }>,
 ) => {
 	const size = options.size ?? "sm"
@@ -130,7 +130,7 @@ export type Person = Readonly<{ name: string; avatarUrl?: string | null }>
 export type PersonSize = "sm" | "md"
 
 /** An owner or assignee: their picture, else initials on a tint; `null` is the dashed "Unassigned". */
-export const personAvatar = <Msg>(h: Hazel.H<Msg>, person: Person | null, size: PersonSize = "sm") => {
+export const personAvatar = <Msg>(h: Tessera.H<Msg>, person: Person | null, size: PersonSize = "sm") => {
 	const avatar = h.avatar.size(size === "md" ? "small" : "xsmall")
 	return person === null
 		? avatar.placeholder()
@@ -141,7 +141,7 @@ export const personAvatar = <Msg>(h: Hazel.H<Msg>, person: Person | null, size: 
 }
 
 /** Avatar plus name; `null` reads "Unassigned", muted. */
-export const personLabel = <Msg>(h: Hazel.H<Msg>, person: Person | null) =>
+export const personLabel = <Msg>(h: Tessera.H<Msg>, person: Person | null) =>
 	h.stack
 		.axis("horizontal")
 		.density("compact")

@@ -8,8 +8,8 @@ struct HzDivider: View {
     @Environment(\.horizontalSizeClass) private var horizontal
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
-        let recipe = HazelTheme.Recipes.divider
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
+        let recipe = TesseraTheme.Recipes.divider
         let label = node[prop: "label"]?.string ?? ""
         if label.isEmpty {
             let style = recipe.style(sizeClass: sizeClass)
@@ -33,7 +33,7 @@ struct HzDivider: View {
         }
     }
 
-    private func rule(_ style: HazelTheme.Style) -> some View {
+    private func rule(_ style: TesseraTheme.Style) -> some View {
         Rectangle()
             .fill(style.divider?.color ?? .clear)
             .frame(height: 1)

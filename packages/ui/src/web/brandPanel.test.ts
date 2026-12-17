@@ -16,13 +16,13 @@ describe("BrandPanel on the web", () => {
 		const surface = document.createElement("div")
 		const props = { pictures: "/images/onboarding", homeHref: "/", tagline: "Calm" }
 		expect(mountExtension(surface, "BrandPanel", props, () => false)).toBe(true)
-		const picture = surface.querySelector<HTMLImageElement>('[data-hz-part="picture"]')
+		const picture = surface.querySelector<HTMLImageElement>('[data-ts-part="picture"]')
 		expect(picture?.getAttribute("src")).toMatch(
 			/^\/images\/onboarding\/(spring|summer|autumn|winter)-(day|night)\.webp$/,
 		)
-		expect(surface.querySelector('[data-hz-part="home"]')?.getAttribute("href")).toBe("/")
-		expect(surface.querySelector('[data-hz-part="tagline"]')?.textContent).toBe("Calm")
+		expect(surface.querySelector('[data-ts-part="home"]')?.getAttribute("href")).toBe("/")
+		expect(surface.querySelector('[data-ts-part="tagline"]')?.textContent).toBe("Calm")
 		mountExtension(surface, "BrandPanel", { ...props, tagline: null }, () => false)
-		expect(surface.querySelector<HTMLElement>('[data-hz-part="card"]')?.hidden).toBe(true)
+		expect(surface.querySelector<HTMLElement>('[data-ts-part="card"]')?.hidden).toBe(true)
 	})
 })

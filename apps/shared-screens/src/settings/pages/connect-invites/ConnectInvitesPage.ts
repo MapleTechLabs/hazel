@@ -8,7 +8,7 @@ import { ClientData, HazelRpc } from "@hazel/client-data"
 import { getConnectInviteStatusBadge } from "@hazel/client-data/connect-shared-channels"
 import * as Customers from "@hazel/domain/customers"
 import { ChannelId, ConnectConversationId, ConnectInviteId, OrganizationId } from "@hazel/schema"
-import { type BadgeTone, Hazel } from "@hazel/ui/vocabulary/index"
+import { type BadgeTone, Tessera } from "@hazel/ui/vocabulary/index"
 import { inArray } from "@tanstack/db"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
@@ -347,7 +347,7 @@ const declineCopy = (reason: DeclineFailure) =>
 
 // VIEW
 
-const ConnectDef = Hazel.component({
+const ConnectDef = Tessera.component({
 	name: "ConnectInvitesPage",
 	props: ConnectInvitesProps,
 	model: ConnectInvitesModel,

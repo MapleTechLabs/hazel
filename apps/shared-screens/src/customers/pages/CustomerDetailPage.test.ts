@@ -101,14 +101,14 @@ const loaded = (tab: CustomerTab = "overview", role: "owner" | "member" = "owner
 const sub = (name: string) => `${name}:${JSON.stringify(orgId)}`
 
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const button = (label: string) => byProp("button", "label", label)
 /** The side panel's copy (compact draws another under the overview). */
 const inPanel = (locator: Locator.Locator) => Locator.inside(byProp("stack", "key", "panel"), locator)
 const iconButton = (label: string): Locator.Locator =>
-	Locator.make(`<hz:button iconOnly label=${JSON.stringify(label)}>`, (root) =>
+	Locator.make(`<ts:button iconOnly label=${JSON.stringify(label)}>`, (root) =>
 		button(label)
 			.all(root)
 			.filter((node) => node.props?.["iconOnly"] === true),
@@ -120,7 +120,7 @@ describe("customer page shell", () => {
 		const s = start()
 		s.expect(byProp("progress", "label", "Loading customer...")).toExist()
 		s.subscription(sub("accounts"), CustomerDetailMessage.UpdatedAccounts({ accounts }))
-		expect(s.get(Locator.tag("hz:screen")).props?.["crumbs"]).toEqual([
+		expect(s.get(Locator.tag("ts:screen")).props?.["crumbs"]).toEqual([
 			{ label: "Customers", href: "/hazel/customers/list" },
 			{ label: "Northwind Labs" },
 		])
@@ -150,7 +150,7 @@ describe("customer page shell", () => {
 
 	test("a tab and Add note navigate to the tab's URL", () => {
 		loaded()
-			.fire(Locator.tag("hz:tabBar"), "change", { id: "users" })
+			.fire(Locator.tag("ts:tabBar"), "change", { id: "users" })
 			.expectExact(Navigate.make({ href: `/hazel/customers/${id(2)}?tab=users`, replace: false }))
 			.resolve(Navigate, Component.noop)
 			.fire(button("Add note"), "press")
@@ -310,10 +310,10 @@ describe("customer page shell", () => {
 	})
 
 	test("the details panel is a regular side column, stacked under the overview on compact", () => {
-		const regularPanel = Locator.inside(Locator.tag("hz:splitView"), byProp("stack", "regularOnly", true))
+		const regularPanel = Locator.inside(Locator.tag("ts:splitView"), byProp("stack", "regularOnly", true))
 		const stacked = byProp("stack", "compactOnly", true)
 		loaded().expect(regularPanel).toExist().expect(stacked).toExist()
-		loaded("users").expect(Locator.tag("hz:splitView")).toBeAbsent().expect(stacked).toBeAbsent()
+		loaded("users").expect(Locator.tag("ts:splitView")).toBeAbsent().expect(stacked).toBeAbsent()
 		loaded("billing").expect(regularPanel).toExist().expect(stacked).toBeAbsent()
 	})
 })

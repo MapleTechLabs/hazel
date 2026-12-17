@@ -15,11 +15,11 @@ final class HostedRowTests: XCTestCase {
         let tree = Tree()
         let row: JSONValue = ["time": "15:40", "body": [], "author": "Grace Hopper", "initials": "GH"]
         try tree.apply(Batch(seq: 1, ops: [
-            .create(id: 1, tag: "hz:list"), .insert(parent: Tree.rootId, id: 1, before: nil),
-            .create(id: messageId, tag: "hz:message"), .props(id: messageId, changed: ["row": row]),
+            .create(id: 1, tag: "ts:list"), .insert(parent: Tree.rootId, id: 1, before: nil),
+            .create(id: messageId, tag: "ts:message"), .props(id: messageId, changed: ["row": row]),
             .insert(parent: 1, id: messageId, before: nil),
-            .create(id: stackId, tag: "hz:stack"), .insert(parent: 1, id: stackId, before: nil),
-            .create(id: 4, tag: "hz:ext"), .props(id: 4, changed: ["ext": "HtmlRender", "args": [:]]),
+            .create(id: stackId, tag: "ts:stack"), .insert(parent: 1, id: stackId, before: nil),
+            .create(id: 4, tag: "ts:ext"), .props(id: 4, changed: ["ext": "HtmlRender", "args": [:]]),
             .insert(parent: stackId, id: 4, before: nil),
         ]))
         return tree

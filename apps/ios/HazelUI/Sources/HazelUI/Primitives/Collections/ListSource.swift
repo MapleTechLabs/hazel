@@ -1,6 +1,6 @@
 import Foundation
 
-/// Reads a `hz:list` out of the tree as entries, newest first, keyed by node id. A refresh rebuilds
+/// Reads a `ts:list` out of the tree as entries, newest first, keyed by node id. A refresh rebuilds
 /// only what changed: a row whose subtree changed is read again in place, and the order is rebuilt
 /// only when the list's children changed.
 @MainActor
@@ -24,13 +24,13 @@ public final class ListSource {
     /// A row the chat list hosts as a live view: an extension, alone or in a stack (an HTML render
     /// under its message, `MessageList.ts`).
     static func isHosted(_ node: Node, in tree: Tree) -> Bool {
-        if node.tag == "hz:ext" { return true }
-        guard node.tag == "hz:stack" else { return false }
-        let children = node.children.compactMap(tree.node).filter { $0.tag != "hz:slot" }
-        return !children.isEmpty && children.allSatisfy { $0.tag == "hz:ext" }
+        if node.tag == "ts:ext" { return true }
+        guard node.tag == "ts:stack" else { return false }
+        let children = node.children.compactMap(tree.node).filter { $0.tag != "ts:slot" }
+        return !children.isEmpty && children.allSatisfy { $0.tag == "ts:ext" }
     }
 
-    /// `list` is the `hz:list` to read; nil finds the first one under the root (the G7 bench).
+    /// `list` is the `ts:list` to read; nil finds the first one under the root (the G7 bench).
     public init(tree: Tree, list: Node? = nil) {
         self.tree = tree
         listId = list?.id
@@ -73,7 +73,7 @@ public final class ListSource {
         }
         var nextKeys: [Int] = []
         var nextEntries: [ListEntry] = []
-        let children = list.children.filter { tree.node($0)?.tag != "hz:slot" }
+        let children = list.children.filter { tree.node($0)?.tag != "ts:slot" }
         let total = self.total ?? children.count
         let offset = self.total == nil ? 0 : self.offset
         nextKeys.reserveCapacity(total)
@@ -98,9 +98,9 @@ public final class ListSource {
         reads += 1
         let made: ListEntry
         switch node.tag {
-        case "hz:listDivider":
+        case "ts:listDivider":
             made = HzListDivider.entry(node)
-        case "hz:message":
+        case "ts:message":
             if node[prop: "row"] != nil || node[prop: "rowJson"] != nil {
                 made = HzMessage.row(node).map(ListEntry.message) ?? .placeholder
             } else {
@@ -114,7 +114,7 @@ public final class ListSource {
     }
 
     private func find(_ node: Node) -> Node? {
-        if node.tag == "hz:list" { return node }
+        if node.tag == "ts:list" { return node }
         for id in node.children {
             if let child = tree.node(id), let hit = find(child) { return hit }
         }

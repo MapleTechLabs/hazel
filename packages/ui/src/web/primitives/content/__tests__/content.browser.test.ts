@@ -27,7 +27,7 @@ afterEach(() => {
 
 /** `tag` with `props`, in a column `width` px wide. */
 const mount = (tag: string, props: Readonly<Record<string, Plain>>, width = 900) => {
-	const primitive = create(document, `hz:${tag}`) as Primitive
+	const primitive = create(document, `ts:${tag}`) as Primitive
 	for (const [name, value] of Object.entries(props)) primitive.set(name, value)
 	const frame = document.createElement("div")
 	frame.style.width = `${width}px`
@@ -36,7 +36,7 @@ const mount = (tag: string, props: Readonly<Record<string, Plain>>, width = 900)
 	return { node: primitive.outer, set: primitive.set, frame }
 }
 
-const part = (node: Element, name: string) => node.querySelector<HTMLElement>(`[data-hz-part=${name}]`)!
+const part = (node: Element, name: string) => node.querySelector<HTMLElement>(`[data-ts-part=${name}]`)!
 const box = (node: Element) => node.getBoundingClientRect()
 
 const daysFrom = (start: string, count: number): ReadonlyArray<HeatmapDay> =>
@@ -64,7 +64,7 @@ describe.runIf(inBrowser)("heatmap width", () => {
 
 describe.runIf(inBrowser)("heatmap tooltip", () => {
 	const hover = (node: Element, date: string) => {
-		const day = node.querySelector<HTMLElement>(`[data-hz-part=day][data-hz-key="${date}"]`)!
+		const day = node.querySelector<HTMLElement>(`[data-ts-part=day][data-ts-key="${date}"]`)!
 		day.dispatchEvent(new PointerEvent("pointerenter"))
 		return { day: box(day), tooltip: box(part(node, "tooltip")) }
 	}
@@ -140,7 +140,7 @@ describe.runIf(inBrowser)("chart end labels", () => {
 			series: [{ key: "a", label: "Users", tone: "series1", values: [1, 2, 3] }],
 			labels: ["a", "b", "c"],
 		})
-		const ticks = [...node.querySelectorAll("[data-axis=y] > [data-hz-part=tick]")]
+		const ticks = [...node.querySelectorAll("[data-axis=y] > [data-ts-part=tick]")]
 		const top = Math.min(...ticks.map((tick) => box(tick).top))
 		expect(top).toBeGreaterThanOrEqual(box(node).top - 0.5)
 	})

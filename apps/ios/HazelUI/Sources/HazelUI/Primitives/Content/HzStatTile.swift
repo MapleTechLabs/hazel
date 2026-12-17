@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S1 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:statTile`: the KPI tile
+// Owned by lane S1 (`docs/hazel-ui.md`, "Phase 2: lanes"). `ts:statTile`: the KPI tile
 // (`web/primitives/content/statTile.ts`): its label (a `definition` opens in a popover from it), the
 // value and its detail with the `chart` slot at the row's end, the delta (an arrow by `trend`, ink by
 // `deltaTone`) and the comparison. Empty (no value): a dash, a dashed edge and the `action` slot.
@@ -17,11 +17,11 @@ struct HzStatTile: View {
     static let dash = "\u{2014}"
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
         let options = node.options(["trend", "deltaTone"])
         let loading = node.flag("loading")
         let flags: Set<String> = loading ? ["loading"] : []
-        let part = { (name: String?) in HazelTheme.Recipes.statTile.style(part: name, options: options, flags: flags, sizeClass: sizeClass) }
+        let part = { (name: String?) in TesseraTheme.Recipes.statTile.style(part: name, options: options, flags: flags, sizeClass: sizeClass) }
         let root = part(nil)
         let value = node.string("value") ?? ""
         let empty = value.isEmpty && !loading
@@ -64,7 +64,7 @@ struct HzStatTile: View {
     }
 
     /// The label; with a definition, a button that shows it in a popover (the web's hover card).
-    @ViewBuilder private func labelView(_ style: HazelTheme.Style, _ card: HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass) -> some View {
+    @ViewBuilder private func labelView(_ style: TesseraTheme.Style, _ card: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         let label = Text(node.string("label") ?? "").hzText(style, sizeClass).lineLimit(1)
         if let definition = node.string("definition"), !definition.isEmpty {
             Button { defining = true } label: { label }
@@ -87,9 +87,9 @@ struct HzStatTile: View {
     }
 
     /// The value and its detail, the `chart` slot at the row's end; an empty tile's `action` under them.
-    private func row(value: String, empty: Bool, part: (String?) -> HazelTheme.Style, sizeClass: HazelTheme.SizeClass) -> some View {
+    private func row(value: String, empty: Bool, part: (String?) -> TesseraTheme.Style, sizeClass: TesseraTheme.SizeClass) -> some View {
         var valueStyle = part("value")
-        if empty { valueStyle.color = HazelTheme.Colors.mutedFg }
+        if empty { valueStyle.color = TesseraTheme.Colors.mutedFg }
         let detail = node.string("detail") ?? ""
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .bottom, spacing: 16) {
@@ -118,7 +118,7 @@ struct HzStatTile: View {
     }
 
     /// A footer part in the footer's text step and line box (CSS inherits them).
-    static func inLine(_ part: HazelTheme.Style, _ footer: HazelTheme.Style) -> HazelTheme.Style {
+    static func inLine(_ part: TesseraTheme.Style, _ footer: TesseraTheme.Style) -> TesseraTheme.Style {
         var out = part
         out.text = part.text ?? footer.text
         out.leading = part.leading ?? footer.leading
@@ -126,7 +126,7 @@ struct HzStatTile: View {
     }
 
     /// The delta (an arrow up or down, then the text) and the comparison, on one line.
-    @ViewBuilder private func footer(_ part: (String?) -> HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass) -> some View {
+    @ViewBuilder private func footer(_ part: (String?) -> TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         let delta = node.string("delta") ?? "", comparison = node.string("comparison") ?? ""
         if !delta.isEmpty || !comparison.isEmpty {
             let footer = part("footer")
@@ -153,13 +153,13 @@ struct HzStatTile: View {
     }
 
     /// Loading: the value and trend blocks on a row, then a line, pulsing (`skeletonPulse`).
-    private func skeletons(_ block: HazelTheme.Style, _ line: HazelTheme.Style) -> some View {
+    private func skeletons(_ block: TesseraTheme.Style, _ line: TesseraTheme.Style) -> some View {
         let fill = block.background?.color ?? .clear
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .bottom) {
                 RoundedRectangle(cornerRadius: block.radius ?? 6).fill(fill).frame(width: 96, height: 32)
                 Spacer(minLength: 0)
-                RoundedRectangle(cornerRadius: HazelTheme.radius["sm"] ?? 4).fill(fill).frame(width: 80, height: 16)
+                RoundedRectangle(cornerRadius: TesseraTheme.radius["sm"] ?? 4).fill(fill).frame(width: 80, height: 16)
             }
             .hzLoop("statTile", part: "skeleton")
             RoundedRectangle(cornerRadius: line.radius ?? 4).fill(line.background?.color ?? .clear).frame(width: 144, height: 16)
@@ -194,7 +194,7 @@ private struct StatTilePress: ViewModifier {
 
 /// The tile's raised shadow (`xs`), dropped on an empty tile as the web does.
 private struct StatTileShadow: ViewModifier {
-    let style: HazelTheme.Style
+    let style: TesseraTheme.Style
     let on: Bool
 
     func body(content: Content) -> some View {

@@ -60,9 +60,9 @@ const issues = [
 const row = (title: string) => byProp("tableRow", "title", title)
 const button = (label: string) => byProp("button", "label", label)
 const titles = (s: { readonly all: (locator: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
-	s.all(Locator.tag("hz:tableRow")).map((node) => node.props?.["title"])
+	s.all(Locator.tag("ts:tableRow")).map((node) => node.props?.["title"])
 const current = (s: { readonly all: (locator: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
-	s.all(Locator.tag("hz:tableRow")).find((node) => node.props?.["current"] === true)?.props?.["title"]
+	s.all(Locator.tag("ts:tableRow")).find((node) => node.props?.["current"] === true)?.props?.["title"]
 
 const loaded = () =>
 	Scene.start(InboxPageNoDeps, { session, nowMs: NOW })
@@ -74,7 +74,7 @@ describe("Support inbox", () => {
 	test("Open lists mine and unassigned: waiting on us first, by priority, then longest waiting", () => {
 		const s = loaded()
 		expect(titles(s)).toEqual(["Account 2: Issue 2", "Account 1: Issue 1", "Account 1: Issue 3"])
-		expect(s.get(Locator.tag("hz:tabBar")).props?.["tabs"]).toEqual([
+		expect(s.get(Locator.tag("ts:tabBar")).props?.["tabs"]).toEqual([
 			{ id: "open", label: "Open", badge: 3 },
 			{ id: "on_hold", label: "On hold", badge: 1 },
 			{ id: "closed", label: "Closed", badge: 1 },
@@ -88,7 +88,7 @@ describe("Support inbox", () => {
 	test("removing the assignee chip shows a teammate's; a search that matches nothing offers to clear", () => {
 		const s = loaded().fire(button("Mine or unassigned"), "remove")
 		s.expect(row("Account 2: Issue 4")).toExist()
-		s.fire(Locator.tag("hz:searchField"), "change", { value: "zzz", rev: 1, edit: 0 })
+		s.fire(Locator.tag("ts:searchField"), "change", { value: "zzz", rev: 1, edit: 0 })
 			.expect(byProp("emptyState", "title", "No matches"))
 			.toExist()
 			.fire(button("Clear search and filters"), "press")

@@ -5,7 +5,7 @@
  * A host adds its channel page Layers (`ChannelPageHost`, the hubs, the composer's files and drafts).
  */
 import { Component, Subscription, UiSchema } from "@effect/ui"
-import { Content, Hazel } from "@hazel/ui/vocabulary/index"
+import { Content, Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { ChannelPageEvents, PageEvent, pageComposerHostLayer, pageListHostLayer } from "./host"
 import { ChannelPageOrg } from "./lists"
@@ -25,7 +25,7 @@ export const HostedThreadPanelMessage = UiSchema.TaggedEnum({
 const M = HostedThreadPanelMessage
 
 /** The panel with its viewer, before its Layers (the tests drive it). */
-export const ThreadPanelWithViewer = Hazel.component({
+export const ThreadPanelWithViewer = Tessera.component({
 	name: "HostedThreadPanel",
 	props: ThreadPanelProps,
 	model: Schema.Struct({ viewer: Schema.NullOr(Viewer) }),

@@ -5,7 +5,7 @@
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
 import { ChannelId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray, isNull } from "@tanstack/db"
 import { Clock, Effect, Layer, Schedule, Schema, Stream } from "effect"
 import {
@@ -246,7 +246,7 @@ export const partnerIds = (model: DmsModel, userId: UserId): ReadonlyArray<UserI
 
 const STRIP_LIMIT = 12
 
-export const Dms = Hazel.component({
+export const Dms = Tessera.component({
 	name: "Dms",
 	props: DmsProps,
 	model: DmsModel,

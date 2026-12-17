@@ -3,7 +3,7 @@
  * sign-in pages on a signed-in phone): `href` takes its place, so back skips it. Draws nothing.
  */
 import { Subscription, UiSchema, View } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema, Stream } from "effect"
 import { Navigate } from "./requests"
 
@@ -11,7 +11,7 @@ export const RedirectProps = Schema.Struct({ href: Schema.String })
 
 const RedirectMessage = UiSchema.TaggedEnum({ Mounted: {} })
 
-export const RedirectPage = Hazel.component({
+export const RedirectPage = Tessera.component({
 	name: "Redirect",
 	props: RedirectProps,
 	model: Schema.Struct({}),

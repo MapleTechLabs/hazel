@@ -4,7 +4,7 @@
  */
 import { UiSchema } from "@effect/ui"
 import { canPerform, RPC_SCOPE_MAP } from "@hazel/domain/scopes"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Match, Schema } from "effect"
 import { OpenModal } from "../../app/requests"
 import { Session } from "../../app/session"
@@ -64,7 +64,7 @@ const channelsOf = (groups: ChannelGroups, tab: ChatIndexTab): ReadonlyArray<Cha
 
 const isTab = Schema.is(ChatIndexTab)
 
-const ChatIndexDef = Hazel.component({
+const ChatIndexDef = Tessera.component({
 	name: "ChatIndexPage",
 	props: ChatIndexProps,
 	model: ChatIndexModel,

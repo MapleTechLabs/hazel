@@ -4,7 +4,7 @@
  */
 import * as Customers from "@hazel/domain/customers"
 import { CustomerSignalRuleId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { Session } from "../../../../app/session"
 import { RuleEditor } from "../../../settings/signals/RuleEditor"
@@ -18,7 +18,7 @@ export const SignalRulePageProps = Schema.Struct({
 })
 export type SignalRulePageProps = typeof SignalRulePageProps.Type
 
-export const SignalRulePage = Hazel.component({
+export const SignalRulePage = Tessera.component({
 	name: "SignalRulePage",
 	props: SignalRulePageProps,
 	model: Schema.Struct({}),

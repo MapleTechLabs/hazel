@@ -7,7 +7,7 @@
  * (`CallMedia`, `CallHost`: the iOS app's `script/voice.ts`).
  */
 import { Component, UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { HostedThreadPanel } from "../chat/pages/channel/thread-panel-hosted"
 import { VoiceCallMessage } from "../voice/call-state"
@@ -38,7 +38,7 @@ const PhoneCallSheetMessage = UiSchema.TaggedEnum({
  * stage inside stays mounted while the sheet is closed, so what was pinned or opened in it is kept
  * for the call, as on the web.
  */
-export const PhoneCallSheet = Hazel.component({
+export const PhoneCallSheet = Tessera.component({
 	name: "PhoneCallSheet",
 	props: PhoneCallSheetProps,
 	model: Schema.Struct({}),

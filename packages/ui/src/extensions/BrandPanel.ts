@@ -4,7 +4,7 @@
  * the fallback (nothing, the panel is decoration).
  */
 import { Schema } from "effect"
-import { extension } from "../vocabulary/Hazel.ts"
+import { extension } from "../vocabulary/Tessera.ts"
 
 export const BrandPanel = extension({
 	name: "BrandPanel",

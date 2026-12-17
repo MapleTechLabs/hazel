@@ -15,7 +15,7 @@ struct HzIcon: View {
         if node[prop: "dot"]?.bool ?? false {
             let side = containerSize ?? HazelIcons.naturalSize
             Circle()
-                .fill(tint ?? HazelTheme.Colors.tintMuted.color)
+                .fill(tint ?? TesseraTheme.Colors.tintMuted.color)
                 .frame(width: side / 2, height: side / 2)
                 .frame(width: side, height: side)
                 .accessibilityHidden(true)
@@ -29,16 +29,16 @@ struct HzIcon: View {
     /// A `TabTint` name's colour token.
     static func tint(_ name: String?) -> Color? {
         switch name {
-        case "muted": HazelTheme.Colors.tintMuted.color
-        case "gray": HazelTheme.Colors.tintGray.color
-        case "red": HazelTheme.Colors.tintRed.color
-        case "orange": HazelTheme.Colors.tintOrange.color
-        case "yellow": HazelTheme.Colors.tintYellow.color
-        case "green": HazelTheme.Colors.tintGreen.color
-        case "teal": HazelTheme.Colors.tintTeal.color
-        case "blue": HazelTheme.Colors.tintBlue.color
-        case "purple": HazelTheme.Colors.tintPurple.color
-        case "pink": HazelTheme.Colors.tintPink.color
+        case "muted": TesseraTheme.Colors.tintMuted.color
+        case "gray": TesseraTheme.Colors.tintGray.color
+        case "red": TesseraTheme.Colors.tintRed.color
+        case "orange": TesseraTheme.Colors.tintOrange.color
+        case "yellow": TesseraTheme.Colors.tintYellow.color
+        case "green": TesseraTheme.Colors.tintGreen.color
+        case "teal": TesseraTheme.Colors.tintTeal.color
+        case "blue": TesseraTheme.Colors.tintBlue.color
+        case "purple": TesseraTheme.Colors.tintPurple.color
+        case "pink": TesseraTheme.Colors.tintPink.color
         default: nil
         }
     }

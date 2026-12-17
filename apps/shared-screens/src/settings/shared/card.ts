@@ -2,7 +2,7 @@
  * A settings page's column and its cards (today's `pageLayout`, `card`, `cardHeader`, `cardBody`
  * and `pageHeader` at `title` size): a header band over a hairline, then the body.
  */
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import type { IconName } from "@hazel/ui/vocabulary/options"
 
 export interface CardHeader<Msg> {
@@ -15,21 +15,21 @@ export interface CardHeader<Msg> {
 	/** The glyph sits on the title's line at section size, the subtitle under both (the export card). */
 	readonly inline?: boolean
 	/** At the header's end (an Invite button). */
-	readonly action?: Hazel.NoTextInput<Msg>
+	readonly action?: Tessera.NoTextInput<Msg>
 }
 
 /** The page's cards, 24px apart; the frame gives the column its gutter (`root/native-pages.ts`). */
 export const settingsColumn = <Msg, R = never>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	key: string,
-	...cards: ReadonlyArray<Hazel.NoTextInput<Msg, R>>
+	...cards: ReadonlyArray<Tessera.NoTextInput<Msg, R>>
 ) =>
 	h.stack
 		.key(key)
 		.density("relaxed")
 		.children(...cards)
 
-const inlineHeader = <Msg>(h: Hazel.H<Msg>, options: CardHeader<Msg>) =>
+const inlineHeader = <Msg>(h: Tessera.H<Msg>, options: CardHeader<Msg>) =>
 	h.stack
 		.key("card:header")
 		.inset("page")
@@ -46,7 +46,7 @@ const inlineHeader = <Msg>(h: Hazel.H<Msg>, options: CardHeader<Msg>) =>
 			h.text.role("label").tone("muted").children(options.subtitle),
 		)
 
-const header = <Msg>(h: Hazel.H<Msg>, options: CardHeader<Msg>) =>
+const header = <Msg>(h: Tessera.H<Msg>, options: CardHeader<Msg>) =>
 	options.inline === true
 		? inlineHeader(h, options)
 		: h.stack
@@ -91,10 +91,10 @@ const header = <Msg>(h: Hazel.H<Msg>, options: CardHeader<Msg>) =>
 // HAZEL-GAP(p4-settings-card): today's header and body pad `px-4 md:px-6` (`md:p-6` for the body), and
 // the danger zone tints its header (`bg-danger/5`, `border-danger/20`); `frame` `flush` has neither.
 export const settingsCard = <Msg, R = never>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	key: string,
 	options: CardHeader<Msg>,
-	...body: ReadonlyArray<Hazel.NoTextInput<Msg, R>>
+	...body: ReadonlyArray<Tessera.NoTextInput<Msg, R>>
 ) =>
 	h.frame
 		.key(key)
@@ -103,8 +103,8 @@ export const settingsCard = <Msg, R = never>(
 
 /** A card's padded body (`cardBody`), its children 24px apart. */
 export const cardBody = <Msg, R = never>(
-	h: Hazel.H<Msg>,
-	...children: ReadonlyArray<Hazel.NoTextInput<Msg, R>>
+	h: Tessera.H<Msg>,
+	...children: ReadonlyArray<Tessera.NoTextInput<Msg, R>>
 ) =>
 	h.stack
 		.key("card:body")

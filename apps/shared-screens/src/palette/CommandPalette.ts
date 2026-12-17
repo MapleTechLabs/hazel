@@ -9,7 +9,7 @@
 import { Command, Component, Query, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { ChannelId, CustomerAccountId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Context, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { type AppToast, Navigate, OpenModal, SetTheme, ShowToast } from "../app/requests"
@@ -329,7 +329,7 @@ const autocompleteFor = (model: PaletteModel) =>
 const filtersOf = (model: PaletteModel): ReadonlyArray<SearchFilter> =>
 	model.page._tag === "Search" ? model.page.filters : []
 
-const PaletteDef = Hazel.component({
+const PaletteDef = Tessera.component({
 	name: "CommandPalette",
 	props: PaletteProps,
 	model: PaletteModel,

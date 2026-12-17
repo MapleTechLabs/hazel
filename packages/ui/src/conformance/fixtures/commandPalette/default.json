@@ -1,5 +1,5 @@
 {
-	"about": "hz:commandPalette (today's `ui/command-menu-view.ts`): the palette's home, recent channels and people, then actions with a description and a key hint; loading swaps the search icon for a spinner; no results shows the empty line.",
+	"about": "ts:commandPalette (today's `ui/command-menu-view.ts`): the palette's home, recent channels and people, then actions with a description and a key hint; loading swaps the search icon for a spinner; no results shows the empty line.",
 	"root": {
 		"tag": "commandPalette",
 		"props": {

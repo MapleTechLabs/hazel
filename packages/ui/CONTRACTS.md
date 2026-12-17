@@ -7,7 +7,7 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
 ## Decisions (2026-11-26)
 
 1. `frame.surface` keeps the default `card`.
-2. `section.action` stays a single action and also accepts menu entries (`Hazel.actionMenu`).
+2. `section.action` stays a single action and also accepts menu entries (`Tessera.actionMenu`).
 3. The governed composite cap stays at 1.
 4. `message.row` uses readable keys only; G7's short keys are gone from the schema, goldens, bench
    and Swift decoder. Grouping is only the message's `grouped` flag.
@@ -22,7 +22,7 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
    wait on a lane with `pending`.
 8. Motion (2026-11-26): C3 gains a motion layer (`MOTION.md`): named keyframes and motions as tokens,
    `recipe.motion` uses per trigger (enter, exit, counts, pop, loop), transition curves, and Reduce
-   Motion as today's instant rule. Codegen writes the web CSS and `HazelTheme.Motion`; renderers only
+   Motion as today's instant rule. Codegen writes the web CSS and `TesseraTheme.Motion`; renderers only
    mark when (`src/web/motion.ts`).
 9. Phase 4 contract wave (proposed 2026-11-27, awaiting the user): the patterns the remaining web
    pages need (`docs/hazel-ui-phase4.md`, "Pattern gaps"), written into `spec.ts`, `options.ts`,
@@ -71,7 +71,7 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
 | Contract      | Source of truth                                                                                                                                        |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | C0 scaffold   | `src/web/primitives/<group>/`, `HazelUI/Sources/HazelUI/{Wire,Tree,Runtime,Theme,Extensions,Primitives/<Group>}/`, `src/style/recipes/`, `src/custom/` |
-| C1 vocabulary | `src/vocabulary/spec.ts` (tags), `options.ts` (closed sets), `content.ts` (structured props), `Hazel.ts` (builders)                                    |
+| C1 vocabulary | `src/vocabulary/spec.ts` (tags), `options.ts` (closed sets), `content.ts` (structured props), `Tessera.ts` (builders)                                  |
 | C2 wire       | `src/native/wire.ts`, mirrored by `HazelUI/.../Wire/Wire.swift`; goldens in `src/native/__goldens__/`                                                  |
 | C3 style      | `src/style/schema.ts`, `src/style/recipe.ts`, `scripts/generate.ts`                                                                                    |
 
@@ -81,11 +81,11 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
   `primitive = definePrimitive("<tag>", ...)`. `src/web/primitives.ts` finds them by `import.meta.glob`.
   Since phase 1.5 every tag has a file: the eleven G1/G5 renderers (stack, slot, ext, text, icon,
   avatar, screen, section, item, action, textField) and a `stubPrimitive("<tag>")` for the rest, which
-  draws a box naming its lane (`data-hz-stub`); the lane replaces the stub. A tag with no file at all
+  draws a box naming its lane (`data-ts-stub`); the lane replaces the stub. A tag with no file at all
   still throws `NotImplemented`.
 - **Swift views:** one file per tag, `Primitives/<Group>/Hz<Tag>.swift`, pre-created as stubs that draw
   `NotImplementedView(tag, lane)`; the lane replaces the body. The tag-to-view switch
-  (`Primitives/Registry.generated.swift`) and HazelUI's theme (`Theme/HazelTheme.generated.swift`) are
+  (`Primitives/Registry.generated.swift`) and HazelUI's theme (`Theme/TesseraTheme.generated.swift`) are
   written by `ui:generate` from the spec and recipes; lanes never edit them.
 - **HazelUI is the one Swift package:** wire, `Tree`, `TreeView`, the `JSThread`/`JSEngine` runtime (moved
   from the spike app), G7's list and row code, and every primitive. The `EffectUiSpike` app now depends on
@@ -95,7 +95,7 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
   (empty stubs for `progress`, `emptyState`, `emojiPicker`).
 - **New tags:** `bun scripts/stubs.ts` (integrator) writes each missing web stub, Swift stub and
   default fixture once.
-- **Composites:** one file per composite, `src/custom/<Name>.ts` (`Hazel.composite`), capped by
+- **Composites:** one file per composite, `src/custom/<Name>.ts` (`Tessera.composite`), capped by
   `hazel/custom-cap` at **1** (`SettingsHeader`).
 - No new dependencies were added. After C0 no lane needs `bun.lock`, the root `package.json`,
   `project.yml`, CI, `.oxlintrc.json` or generated files.
@@ -107,9 +107,9 @@ event's typed payload, `.key(...)`, and `children` typed by the tag's content (`
 none for a leaf). Setting a prop to its default sends nothing. `attr`, `attrs`, `prop` are `never` and
 throw; `h.el` is `never`; `hazel/no-raw-escape` closes the rest in `apps/shared-screens`.
 `h.extension(def, props)` and `h.custom(composite, props, on?)` are the only other entries.
-`.key(k)` on any element also sends the wire prop `key` (`Hazel.KEY_PROP`, `row-key`): hosts name
-rows by it (`move`, `scrollTo({key})`, `popover.anchorTo`), and the web host writes `data-hz-key`.
-Commands (`Hazel.Host`: `focus`, `blur`, `scrollTo`, `measure`, `select`) return Effects; the web host
+`.key(k)` on any element also sends the wire prop `key` (`Tessera.KEY_PROP`, `row-key`): hosts name
+rows by it (`move`, `scrollTo({key})`, `popover.anchorTo`), and the web host writes `data-ts-key`.
+Commands (`Tessera.Host`: `focus`, `blur`, `scrollTo`, `measure`, `select`) return Effects; the web host
 implements `focus`/`blur`, the rest die with `NotImplemented` until lanes A2, A3, A4 and B.
 
 | Tag               | Web / iOS | Children | Props                                                                                                                                                                                                                                  | Slots                      | Events                                                                                                                                      | Commands            |
@@ -362,7 +362,7 @@ Removed: G7's short row keys. Added in phase 1.5 and the parity pass: everything
 
 | Op        | Fields                                                                                           |
 | --------- | ------------------------------------------------------------------------------------------------ |
-| `create`  | id, tag (`hz:*`, `#text`, `#container`)                                                          |
+| `create`  | id, tag (`ts:*`, `#text`, `#container`)                                                          |
 | `props`   | id, changed keys (null deletes); `controlled` values carry `{text, rev, edit}` and never go back |
 | `text`    | id, text                                                                                         |
 | `insert`  | parent, id, before or null (moves an existing or detached id)                                    |

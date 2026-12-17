@@ -5,7 +5,7 @@ import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { ApiScope } from "@hazel/domain/scopes"
 import { BotId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { BotAvatarUploads } from "./bot-avatar"
 import {
@@ -137,7 +137,7 @@ export class ChangeBotAvatar extends Command.Service<ChangeBotAvatar>()("hazel/m
 	)
 }
 
-const EditBotDef = Hazel.component({
+const EditBotDef = Tessera.component({
 	name: "EditBotModal",
 	props: EditBotProps,
 	model: EditBotModel,

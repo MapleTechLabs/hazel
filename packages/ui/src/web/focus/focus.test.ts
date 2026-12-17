@@ -204,8 +204,8 @@ describe("measure and anchors", () => {
 
 	it("resolves anchorTo at a keyed leaf's run, else the leaf, else nothing", () => {
 		const $ = html(`
-			<div data-hz="message" data-hz-key="m1" id="m1"><span data-hz-run="0">hi </span><span data-hz-run="2">@maya</span></div>
-			<div data-hz="message"><span data-hz-run="1">@sam</span></div>`)
+			<div data-ts="message" data-ts-key="m1" id="m1"><span data-ts-run="0">hi </span><span data-ts-run="2">@maya</span></div>
+			<div data-ts="message"><span data-ts-run="1">@sam</span></div>`)
 		expect(resolveLeafAnchor(document, { key: "m1", run: 2 })?.textContent).toBe("@maya")
 		expect(resolveLeafAnchor(document, { key: "m1", run: 5 })).toBe($("#m1"))
 		expect(resolveLeafAnchor(document, { key: "unknown", run: 1 })).toBeUndefined()

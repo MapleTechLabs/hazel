@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S1 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:codeBlock`: a snippet outside a message
+// Owned by lane S1 (`docs/hazel-ui.md`, "Phase 2: lanes"). `ts:codeBlock`: a snippet outside a message
 // (`web/primitives/content/codeBlock.ts`): a header with its `title` and, when `copyable`, the labelled
 // copy button (raises `copy`; the screen copies through `Clipboard`; it reads "Copied" for 2s), then
 // the code in the system monospace, scrolling sideways unless `wrap`. JSON is coloured with the
@@ -17,8 +17,8 @@ struct HzCodeBlock: View {
     static let copiedFor: Duration = .seconds(2)
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
-        let part = { (name: String?) in HazelTheme.Recipes.codeBlock.style(part: name, sizeClass: sizeClass) }
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
+        let part = { (name: String?) in TesseraTheme.Recipes.codeBlock.style(part: name, sizeClass: sizeClass) }
         let root = part(nil), header = part("header"), codeStyle = part("code")
         let title = node.string("title") ?? ""
         let copyable = node.flag("copyable")
@@ -46,7 +46,7 @@ struct HzCodeBlock: View {
         .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder private func codeView(_ code: String, _ style: HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass) -> some View {
+    @ViewBuilder private func codeView(_ code: String, _ style: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         let text = CodeHighlight.text(code, language: node.string("language") ?? "")
             .font(style.font(sizeClass))
         let gap = max(0, style.lineHeight(sizeClass) - style.uiFont(sizeClass).lineHeight)
@@ -66,7 +66,7 @@ struct HzCodeBlock: View {
         }
     }
 
-    private func copyButton(_ style: HazelTheme.Style, _ icon: HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass) -> some View {
+    private func copyButton(_ style: TesseraTheme.Style, _ icon: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         let shape = RoundedRectangle(cornerRadius: style.radius ?? 6, style: .continuous)
         return Button(action: copy) {
             HStack(spacing: style.gap ?? 4) {
@@ -119,7 +119,7 @@ enum CodeHighlight {
     }
 
     private static func color(_ group: String) -> Color {
-        let c = HazelTheme.Colors.self
+        let c = TesseraTheme.Colors.self
         switch group {
         case "punctuation": return c.syntaxPunctuation.color
         case "constant": return c.syntaxConstant.color

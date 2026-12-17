@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// `hz:reactionBar` (lane S5): wrapping reaction pills, and the add pill when `addable`.
+/// `ts:reactionBar` (lane S5): wrapping reaction pills, and the add pill when `addable`.
 struct HzReactionBar: View {
     let tree: Tree
     let node: Node

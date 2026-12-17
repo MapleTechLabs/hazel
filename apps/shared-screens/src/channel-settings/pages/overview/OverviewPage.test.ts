@@ -21,7 +21,7 @@ const start = (member = false) =>
 		.subscription(CHANNEL, OverviewMessage.UpdatedChannel({ channel: { name: "general", icon: null } }))
 		.subscription(CUSTOMER, OverviewMessage.UpdatedCustomer({ customer: null }))
 
-const field = Locator.tag("hz:textField")
+const field = Locator.tag("ts:textField")
 // The form set the loaded name as its first Model edit.
 const edit = (value: string) => ({ value, rev: 1, edit: 1 })
 

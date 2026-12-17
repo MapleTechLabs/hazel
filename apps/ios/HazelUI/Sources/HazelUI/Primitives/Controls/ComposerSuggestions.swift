@@ -24,7 +24,7 @@ struct ComposerSuggestion: Decodable, Equatable, Identifiable {
 struct ComposerSuggestions: View {
     let tree: Tree
     let node: Node
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
     @Environment(\.colorScheme) private var scheme
 
     /// About five rows, then it scrolls.
@@ -34,7 +34,7 @@ struct ComposerSuggestions: View {
         let items = (try? node[prop: "suggestions"]?.decode([ComposerSuggestion].self)) ?? []
         let empty = node.string("emptyText") ?? ""
         let active = node.string("activeSuggestion")
-        let panel = HazelTheme.Recipes.composer.style(part: "suggestions", sizeClass: sizeClass)
+        let panel = TesseraTheme.Recipes.composer.style(part: "suggestions", sizeClass: sizeClass)
         if !items.isEmpty || !empty.isEmpty {
             ScrollViewReader { proxy in
                 ScrollView {

@@ -3,7 +3,7 @@
  * the owner menu, Add note and More, the company's key facts, and the tabs.
  */
 import * as Customers from "@hazel/domain/customers"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import type { IconName } from "@hazel/ui/vocabulary/options"
 import {
 	countryFlag,
@@ -31,7 +31,7 @@ import {
 	positionOf,
 } from "./model"
 
-type H = Hazel.H<CustomerDetailMessage>
+type H = Tessera.H<CustomerDetailMessage>
 
 /** What the header reads besides the Model. */
 export interface HeaderInputs {

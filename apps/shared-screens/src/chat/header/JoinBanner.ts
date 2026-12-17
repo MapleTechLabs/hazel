@@ -6,7 +6,7 @@
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { ChannelId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { HeaderChannel } from "./model"
@@ -55,7 +55,7 @@ export class JoinChannel extends Command.Service<JoinChannel>()("hazel/chat/head
 	)
 }
 
-export const JoinBanner = Hazel.component({
+export const JoinBanner = Tessera.component({
 	name: "JoinBanner",
 	props: JoinBannerProps,
 	model: JoinBannerModel,

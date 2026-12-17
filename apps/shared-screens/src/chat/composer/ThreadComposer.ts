@@ -5,7 +5,7 @@
  */
 import { Subscription, UiSchema } from "@effect/ui"
 import { OrganizationId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema, Stream } from "effect"
 import { ChannelComposer } from "./ChannelComposer"
 import { ComposerHost, ThreadTarget } from "./host"
@@ -18,7 +18,7 @@ export const ThreadComposerMessage = UiSchema.TaggedEnum({
 	ChangedThread: { thread: Schema.NullOr(ThreadTarget) },
 })
 
-export const ThreadComposer = Hazel.component({
+export const ThreadComposer = Tessera.component({
 	name: "ThreadComposer",
 	props: ThreadComposerProps,
 	model: ThreadComposerModel,

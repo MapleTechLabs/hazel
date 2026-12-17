@@ -31,10 +31,10 @@ const preview = (overrides: Partial<Preview> = {}): Preview => ({
 const start = (session: Session, token = TOKEN) =>
 	Scene.start(InvitePageNoDeps, { token, session, signInHref: "/sign-in?redirect_url=%2Finvite" })
 
-/** A vocabulary element by one of its props (a Scene draws `hz:<tag>` nodes with their props). */
+/** A vocabulary element by one of its props (a Scene draws `ts:<tag>` nodes with their props). */
 const byProp = (tag: string, name: string, value: string): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const screenTitled = (title: string) => byProp("screen", "title", title)
 const button = (label: string) => byProp("button", "label", label)

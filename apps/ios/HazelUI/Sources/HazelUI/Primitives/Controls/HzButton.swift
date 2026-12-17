@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S2. `hz:button`: a SwiftUI `Button` drawn from the button recipe (variant, size,
+// Owned by lane S2. `ts:button`: a SwiftUI `Button` drawn from the button recipe (variant, size,
 // iconOnly, circle; selected, pressed and hover states). `loading` keeps it focusable but swallows presses,
 // and draws a spinner as its icon: in the icon's place, or with no icon over the label, which keeps its room.
 // `removable` adds the trailing remove mark (a filter chip, a tag): a tap on it, or the accessibility
@@ -16,12 +16,12 @@ struct HzButton: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        if !node.adaptiveHidden(HazelTheme.SizeClass(horizontalSizeClass)) { button }
+        if !node.adaptiveHidden(TesseraTheme.SizeClass(horizontalSizeClass)) { button }
     }
 
     private var button: some View {
         let label = node.string("label") ?? ""
-        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let loading = node.flag("loading"), disabled = node.flag("disabled")
         var options: [String: String] = [:]
         if let variant = node.string("variant") { options["variant"] = variant }
@@ -33,7 +33,7 @@ struct HzButton: View {
         // A ghost toggle that is on keeps its fill, a ghost destructive draws in danger ink (the recipe's compounds).
         if node.flag("toggle") { flags.insert("toggle") }
         if node.flag("destructive") { flags.insert("destructive") }
-        var states: Set<HazelTheme.State> = []
+        var states: Set<TesseraTheme.State> = []
         if disabled { states.insert(.disabled) }
         if loading { states.insert(.loading) }
         // `chip`'s on state (`filter-chip`), the web's `aria-pressed`.
@@ -59,7 +59,7 @@ struct HzButton: View {
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .modifier(RemoveAction(action: removable ? remove : nil))
         .hazelCommands(tree, node) { name, _ in
-            guard name == .focus else { throw CommandError("hz:button does not handle \(name.rawValue)") }
+            guard name == .focus else { throw CommandError("ts:button does not handle \(name.rawValue)") }
             focused = true
             return nil
         }
@@ -87,8 +87,8 @@ struct ButtonFace: ButtonStyle {
     var trailingIcon: String? = nil
     let options: [String: String]
     let flags: Set<String>
-    let states: Set<HazelTheme.State>
-    let sizeClass: HazelTheme.SizeClass
+    let states: Set<TesseraTheme.State>
+    let sizeClass: TesseraTheme.SizeClass
     let scheme: ColorScheme
     /// Set when the button is `removable`: its trailing mark raises this, not the press.
     var onRemove: (() -> Void)? = nil
@@ -107,7 +107,7 @@ struct ButtonFace: ButtonStyle {
             var states = face.states
             if pressed { states.insert(.pressed) }
             if hovering { states.insert(.hover) }
-            let s = HazelTheme.Recipes.button.styles(
+            let s = TesseraTheme.Recipes.button.styles(
                 ["icon", "detail", "label", "trailingIcon", "remove"], options: face.options, flags: face.flags,
                 states: states, sizeClass: face.sizeClass)
             let root = s[""]!, icon = s["icon"]!, remove = s["remove"]!, trailing = s["trailingIcon"]!
@@ -153,14 +153,14 @@ struct ButtonFace: ButtonStyle {
                 if let onRemove = face.onRemove {
                     if split {
                         // The filter chip's remove half: its own full-height tap target, at least 44pt.
-                        ControlIcon(name: "close", size: HazelTheme.space["3"] ?? 12, color: (remove.color ?? root.color)?.color ?? .primary)
+                        ControlIcon(name: "close", size: TesseraTheme.space["3"] ?? 12, color: (remove.color ?? root.color)?.color ?? .primary)
                             .frame(
-                                width: HazelTheme.space[face.sizeClass == .regular ? "7" : "10"] ?? 40,
+                                width: TesseraTheme.space[face.sizeClass == .regular ? "7" : "10"] ?? 40,
                                 height: max(0, (root.minHeight ?? 32) - 2 * (root.borderWidth ?? 0)))
                             .overlay(alignment: .leading) {
-                                Rectangle().fill(HazelTheme.Colors.border.color).frame(width: 1)
+                                Rectangle().fill(TesseraTheme.Colors.border.color).frame(width: 1)
                             }
-                            .padding(.leading, max(0, (HazelTheme.space["1.5"] ?? 6) - (root.gap ?? 0)))
+                            .padding(.leading, max(0, (TesseraTheme.space["1.5"] ?? 6) - (root.gap ?? 0)))
                             .overlay { RemoveTarget(onRemove: onRemove) }
                             .opacity(over ? 0 : 1)
                             .accessibilityHidden(true)

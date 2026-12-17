@@ -54,7 +54,7 @@ const unnamedControls = (page: Page, id: string) =>
 const caseTarget = (page: Page, c: CaseOutcome) => {
 	const frame = page.locator(`[data-case="${c.id}"]`)
 	const target = c.kit?.target ?? "frame"
-	return target === "frame" ? frame : frame.locator(`[data-hz="${target}"]`).first()
+	return target === "frame" ? frame : frame.locator(`[data-ts="${target}"]`).first()
 }
 
 const main = async () => {
@@ -85,7 +85,7 @@ const main = async () => {
 			for (const c of outcomes) {
 				if (c.status === "stub" || c.status === "missing") {
 					for (const owner of c.lanes)
-						notImplemented.set(owner, (notImplemented.get(owner) ?? new Set()).add(`hz:${c.tag}`))
+						notImplemented.set(owner, (notImplemented.get(owner) ?? new Set()).add(`ts:${c.tag}`))
 					results.push({
 						run: name,
 						id: c.id,

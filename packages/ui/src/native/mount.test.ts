@@ -6,7 +6,7 @@ import { Renderer, UiSchema } from "@effect/ui"
 import { Effect, type Scope, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { Rows, RowsMessage } from "../demo/Rows.ts"
-import { Hazel } from "../vocabulary/index.ts"
+import { Tessera } from "../vocabulary/index.ts"
 import { makeNativeHost, type NativeHost, type NativeHostOptions, type NativeNode } from "./host.ts"
 import { Tree } from "./tree.ts"
 import type { Batch, Op } from "./wire.ts"
@@ -21,7 +21,7 @@ interface Session {
 
 /** Mounts a root on a native host, applying every batch to the reference tree as Swift would. */
 const session = <A>(
-	mount: (native: NativeHost) => Effect.Effect<A, never, Renderer.Renderer | Hazel.Host | Scope.Scope>,
+	mount: (native: NativeHost) => Effect.Effect<A, never, Renderer.Renderer | Tessera.Host | Scope.Scope>,
 	act: (s: Session & { readonly root: A }) => Promise<void>,
 	options?: NativeHostOptions,
 ) => {
@@ -46,7 +46,7 @@ const find = (native: NativeHost, tag: string, title?: string): NativeNode =>
 			(title === undefined || node.sent.get("title")?.json === JSON.stringify(title)),
 	)!
 
-const Panel = Hazel.component({
+const Panel = Tessera.component({
 	name: "Panel",
 	props: Schema.Struct({ label: Schema.String }),
 	model: Schema.Struct({}),
@@ -58,7 +58,7 @@ const Panel = Hazel.component({
 })
 
 const TabsMessage = UiSchema.TaggedEnum({ Switched: { tab: Schema.String } })
-const Tabs = Hazel.component({
+const Tabs = Tessera.component({
 	name: "Tabs",
 	props: Schema.Struct({}),
 	model: Schema.Struct({ tab: Schema.String }),
@@ -83,7 +83,7 @@ describe("native host under a mount", () => {
 			async ({ native, tree, root, batches }) => {
 				const send = root.send
 				batches()
-				const a = find(native, "hz:section", "A")
+				const a = find(native, "ts:section", "A")
 				send(TabsMessage.Switched({ tab: "b" }))
 				await settle()
 				const away = ops(batches())
@@ -95,10 +95,10 @@ describe("native host under a mount", () => {
 				send(TabsMessage.Switched({ tab: "a" }))
 				await settle()
 				const back = ops(batches())
-				const b = find(native, "hz:section", "B")
+				const b = find(native, "ts:section", "B")
 				// Back in place of B, which is kept in turn.
 				expect(back).toEqual([
-					["insert", find(native, "hz:screen").id, a.id, b.id],
+					["insert", find(native, "ts:screen").id, a.id, b.id],
 					["detach", b.id],
 				])
 				expect(tree.detached.has(a.id)).toBe(false)
@@ -113,7 +113,7 @@ describe("native host under a mount", () => {
 			async ({ native, tree, root }) => {
 				const send = root.send
 				const before = native.nodes.size
-				const row = find(native, "hz:item", "A")
+				const row = find(native, "ts:item", "A")
 				const subtree = [row, ...row.children, ...row.children.flatMap((child) => child.children)]
 				send(RowsMessage.Removed({ id: "a" }))
 				await settle()
@@ -135,7 +135,7 @@ describe("native host under a mount", () => {
 			(native) => Renderer.mount(Rows, {}, native.container),
 			async ({ native, batches }) => {
 				batches()
-				const ids = ["A", "B", "C"].map((title) => find(native, "hz:item", title).id)
+				const ids = ["A", "B", "C"].map((title) => find(native, "ts:item", title).id)
 				native.receiveMany(JSON.stringify(ids.map((id, at) => ["fire", id, "press", {}, at + 1])))
 				await settle()
 				const step = batches()
@@ -151,14 +151,14 @@ describe("native host under a mount", () => {
 	})
 })
 
-const Stamp = Hazel.extension({
+const Stamp = Tessera.extension({
 	name: "Stamp",
 	props: Schema.Struct({ count: Schema.NumberFromString }),
 	events: { Counted: Schema.Struct({ count: Schema.NumberFromString }) },
 	platforms: ["ios"],
 })
 const StampsMessage = UiSchema.TaggedEnum({ Counted: { count: Schema.Number } })
-const Stamps = Hazel.component({
+const Stamps = Tessera.component({
 	name: "Stamps",
 	props: Schema.Struct({}),
 	model: Schema.Struct({ count: Schema.Number }),
@@ -179,8 +179,8 @@ describe("extensions over the native wire", () => {
 		await session(
 			(native) => Renderer.mount(Stamps, {}, native.container),
 			async ({ native, tree, batches }) => {
-				const ext = find(native, "hz:ext")
-				expect(tree.outline().find((line) => line.includes("hz:ext"))).toContain('args={count:"2"}')
+				const ext = find(native, "ts:ext")
+				expect(tree.outline().find((line) => line.includes("ts:ext"))).toContain('args={count:"2"}')
 				batches()
 				expect(native.fire(ext.id, "Counted", { count: "5" })).toBe(true)
 				await settle()

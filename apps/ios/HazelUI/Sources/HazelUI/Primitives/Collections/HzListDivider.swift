@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// `hz:listDivider` (lane S5): a day divider or the unread one, the same bitmap the list draws.
+/// `ts:listDivider` (lane S5): a day divider or the unread one, the same bitmap the list draws.
 struct HzListDivider: View {
     let tree: Tree
     let node: Node

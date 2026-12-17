@@ -3,7 +3,7 @@
  * action for it. The page keeps the state in its Model; the dialog is open exactly while there is a
  * target, and its buttons are the page's messages.
  */
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 
 /** The state's Schema for a target Schema. */
@@ -57,7 +57,7 @@ export interface ConfirmDialogOptions<Msg> {
 
 /** The dialog for `state`: open while it holds a target, its confirm pending while the action runs. */
 export const confirmDialog = <Msg, Target>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	state: ConfirmState<Target>,
 	options: ConfirmDialogOptions<Msg>,
 ) => {

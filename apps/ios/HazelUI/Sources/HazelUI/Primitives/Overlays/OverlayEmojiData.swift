@@ -1,6 +1,6 @@
 import Foundation
 
-// The emoji `hz:emojiPicker` offers on iOS (lane S3): the web's built-in set
+// The emoji `ts:emojiPicker` offers on iOS (lane S3): the web's built-in set
 // (`web/primitives/overlays/emoji-data.ts`), copied by hand; keep the two in step.
 
 struct OverlayEmoji: Equatable {

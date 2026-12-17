@@ -55,8 +55,8 @@ const listed = (version: number) =>
 	})
 
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const button = (label: string) => byProp("button", "label", label)
 const listKey = (version: number) => `list:"${organizationId}","${version}"`
@@ -72,7 +72,7 @@ describe("connect invites settings page", () => {
 		const s = start()
 			.expect(byProp("badge", "label", "1 pending"))
 			.toExist()
-		const rows = s.all(Locator.tag("hz:tableRow"))
+		const rows = s.all(Locator.tag("ts:tableRow"))
 		expect(rows.map((row) => row.props?.["key"])).toEqual([pending, declined])
 	})
 

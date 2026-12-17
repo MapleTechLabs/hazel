@@ -6,7 +6,7 @@
  * what was made: a workspace is created once.
  */
 import { Component } from "@effect/ui"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { initialsOf } from "../../activity/format"
 import { CreateOrganization, CreateWorkspace, workspaceUrl } from "../../org/components/CreateWorkspace"
 import { StepFrame } from "../components/StepLayout"
@@ -14,7 +14,7 @@ import type { Membership } from "../domain/OnboardingFlow"
 import type { StepInput } from "./OnboardingStep"
 
 const created = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	workspace: Membership,
 	{ shareHost, continued, back }: StepInput<Msg>,
 ) =>
@@ -50,7 +50,7 @@ const created = <Msg>(
 /** The form with `organization.create`; the host provides `HazelRpc`. */
 export const WorkspaceForm = CreateWorkspace.pipe(Component.provide(CreateOrganization.layer))
 
-export const WorkspaceStep = <Msg>(h: Hazel.H<Msg>, input: StepInput<Msg>) =>
+export const WorkspaceStep = <Msg>(h: Tessera.H<Msg>, input: StepInput<Msg>) =>
 	input.flow.membership === null
 		? WorkspaceForm(h, {
 				key: "workspace",

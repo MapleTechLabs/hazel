@@ -6,7 +6,7 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { Session } from "../../app/session"
@@ -88,7 +88,7 @@ const failureToast = (reason: UpdateTimezoneFailure) =>
 		}),
 	)
 
-const TimezoneFormDef = Hazel.component({
+const TimezoneFormDef = Tessera.component({
 	name: "TimezoneForm",
 	props: TimezoneFormProps,
 	model: TimezoneFormModel,
@@ -208,7 +208,7 @@ export const TimezoneFormNoDeps = TimezoneFormDef.make({
 export const TimezoneForm = TimezoneFormNoDeps.pipe(Component.provide(UpdateTimezone.layer))
 
 /** The registry's entry: the component, its events mapped to the shell's Continue and Back. */
-export const TimezoneStep = <Msg>(h: Hazel.H<Msg>, input: StepInput<Msg>) =>
+export const TimezoneStep = <Msg>(h: Tessera.H<Msg>, input: StepInput<Msg>) =>
 	TimezoneForm(h, {
 		key: "timezone",
 		props: {

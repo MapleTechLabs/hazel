@@ -38,7 +38,7 @@ const row = (name: string) => byProp("tableRow", "title", name)
 describe("team settings", () => {
 	test("draws skeleton rows until the members load, then counts them", () => {
 		const s = Scene.start(TeamPage, { session: sessionAs("owner") })
-		expect(s.get(Locator.tag("hz:table")).props).toMatchObject({ loading: true, loadingRows: 4 })
+		expect(s.get(Locator.tag("ts:table")).props).toMatchObject({ loading: true, loadingRows: 4 })
 		s.subscription(MEMBERS, TeamMessage.UpdatedMembers({ members: members("owner") }))
 			.expect(row("Grace Test"))
 			.toExist()
@@ -46,7 +46,7 @@ describe("team settings", () => {
 			.toExist()
 			.expect(byProp("badge", "label", "Online"))
 			.toExist()
-		expect(s.get(Locator.tag("hz:table")).props?.["loading"]).toBeUndefined()
+		expect(s.get(Locator.tag("ts:table")).props?.["loading"]).toBeUndefined()
 	})
 
 	test("an owner changes anyone's role but their own; an admin only members'", () => {

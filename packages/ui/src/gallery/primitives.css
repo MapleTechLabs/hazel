@@ -9,7 +9,7 @@
 	font:
 		11px/16px ui-monospace,
 		monospace;
-	color: var(--hz-color-muted-fg, #888);
+	color: var(--ts-color-muted-fg, #888);
 }
 
 .case-label[data-status="stub"],
@@ -26,7 +26,7 @@
 	font:
 		600 14px/20px system-ui,
 		sans-serif;
-	color: var(--hz-color-fg, inherit);
+	color: var(--ts-color-fg, inherit);
 }
 
 /* Block-level, so no line box baseline-aligns it to a fractional y. */

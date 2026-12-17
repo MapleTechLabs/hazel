@@ -4,7 +4,7 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { BotId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { botTokenView, CopyToken } from "./bot-token"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
@@ -68,7 +68,7 @@ export class RegenerateBotToken extends Command.Service<RegenerateBotToken>()(
 	)
 }
 
-export const RegenerateBotTokenModalNoDeps = Hazel.component({
+export const RegenerateBotTokenModalNoDeps = Tessera.component({
 	name: "RegenerateBotTokenModal",
 	props: RegenerateBotTokenProps,
 	model: RegenerateBotTokenModel,

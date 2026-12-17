@@ -135,8 +135,8 @@ describe("drawing the paint on the next load", () => {
 
 	test("carries the stylesheets the kit added at runtime, and they go with the paint", () => {
 		const sheet = document.createElement("style")
-		sheet.id = "hz-chat-styles"
-		sheet.textContent = "[data-hz-part=row]{display:flex}"
+		sheet.id = "ts-chat-styles"
+		sheet.textContent = "[data-ts-part=row]{display:flex}"
 		document.head.append(sheet)
 		try {
 			savePaint(document, localStorage)
@@ -146,9 +146,9 @@ describe("drawing the paint on the next load", () => {
 		const paint = load()!
 		const styles = paint.querySelectorAll("style")
 		expect(styles).toHaveLength(1)
-		expect(styles[0]!.textContent).toBe("[data-hz-part=row]{display:flex}")
+		expect(styles[0]!.textContent).toBe("[data-ts-part=row]{display:flex}")
 		// The saved markup carries no id, so the kit's `getElementById` check still adds its own.
-		expect(JSON.parse(localStorage.getItem(PAINT_KEY)!).html).not.toContain('id="hz-chat-styles"')
+		expect(JSON.parse(localStorage.getItem(PAINT_KEY)!).html).not.toContain('id="ts-chat-styles"')
 	})
 
 	test("`/` resumes the painted page", () => {

@@ -6,7 +6,7 @@ import * as View from "@effect/ui/View"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import type { FixtureNode } from "../../../../conformance/schema.ts"
-import { component, HzBuilder, textParents } from "../../../../vocabulary/Hazel.ts"
+import { component, HzBuilder, textParents } from "../../../../vocabulary/Tessera.ts"
 import { type TagKey, tagName, tags } from "../../../../vocabulary/spec.ts"
 import * as WebHost from "../../../host.ts"
 import { create } from "../../../primitives.ts"
@@ -115,10 +115,10 @@ const customers = (rows: ReadonlyArray<FixtureNode>, props: Record<string, unkno
 	children: [...rows],
 })
 
-const grid = (dom: HTMLElement) => dom.querySelector('[data-hz-part="grid"]') as HTMLElement
-const rows = (dom: HTMLElement) => [...dom.querySelectorAll<HTMLElement>('[data-hz="tableRow"]')]
+const grid = (dom: HTMLElement) => dom.querySelector('[data-ts-part="grid"]') as HTMLElement
+const rows = (dom: HTMLElement) => [...dom.querySelectorAll<HTMLElement>('[data-ts="tableRow"]')]
 const checkOf = (scope: Element) =>
-	scope.querySelector('[data-hz-part="selectCell"] [data-hz-part="control"]') as HTMLElement
+	scope.querySelector('[data-ts-part="selectCell"] [data-ts-part="control"]') as HTMLElement
 
 describe("lane W8 (table) on the web host", () => {
 	it("is a multiselectable grid with sorted, selected and current marks", () =>
@@ -133,7 +133,7 @@ describe("lane W8 (table) on the web host", () => {
 				expect(table.getAttribute("role")).toBe("grid")
 				expect(table.getAttribute("aria-label")).toBe("Customers")
 				expect(table.getAttribute("aria-multiselectable")).toBe("true")
-				const heads = [...dom.querySelectorAll('[data-hz-part="headCell"]')]
+				const heads = [...dom.querySelectorAll('[data-ts-part="headCell"]')]
 				expect(heads.map((head) => head.getAttribute("role"))).toEqual(Array(3).fill("columnheader"))
 				expect(heads.map((head) => head.getAttribute("aria-sort"))).toEqual([
 					null,
@@ -145,12 +145,12 @@ describe("lane W8 (table) on the web host", () => {
 				expect(acme!.getAttribute("aria-selected")).toBe("true")
 				expect(globex!.getAttribute("aria-selected")).toBe("false")
 				expect(total!.hasAttribute("aria-selected")).toBe(false)
-				expect(acme!.querySelector('[data-hz="tableCell"]')!.getAttribute("role")).toBe("gridcell")
+				expect(acme!.querySelector('[data-ts="tableCell"]')!.getAttribute("role")).toBe("gridcell")
 				// The keyboard row holds the tab stop; the footer is not in the row order.
 				expect(rows(dom).map((r) => r.getAttribute("tabindex"))).toEqual(["-1", "0", null])
 				// One row of two selected: the header checkbox is mixed.
 				expect(
-					checkOf(dom.querySelector('[data-hz-part="headRow"]')!).getAttribute("aria-checked"),
+					checkOf(dom.querySelector('[data-ts-part="headRow"]')!).getAttribute("aria-checked"),
 				).toBe("mixed")
 				expect(checkOf(acme!).getAttribute("aria-checked")).toBe("true")
 				expect(checkOf(acme!).getAttribute("role")).toBe("checkbox")
@@ -172,7 +172,7 @@ describe("lane W8 (table) on the web host", () => {
 			async (dom) => {
 				expect(grid(dom).getAttribute("role")).toBe("table")
 				expect(grid(dom).hasAttribute("aria-multiselectable")).toBe(false)
-				expect(dom.querySelector('[data-hz="tableCell"]')!.getAttribute("role")).toBe("cell")
+				expect(dom.querySelector('[data-ts="tableCell"]')!.getAttribute("role")).toBe("cell")
 				expect(rows(dom)[0]!.hasAttribute("tabindex")).toBe(false)
 			},
 		))
@@ -187,22 +187,22 @@ describe("lane W8 (table) on the web host", () => {
 			}
 			expect(name(acme!)).toBe("Select Acme")
 			expect(name(beta!)).toBe("Select Beta Inc")
-			const [first, plan, mrr] = [...acme!.querySelectorAll<HTMLElement>('[data-hz="tableCell"]')]
+			const [first, plan, mrr] = [...acme!.querySelectorAll<HTMLElement>('[data-ts="tableCell"]')]
 			expect(first!.dataset.width).toBe("fill")
 			expect(plan!.hasAttribute("data-optional")).toBe(true)
 			expect(mrr!.dataset.align).toBe("end")
-			const root = dom.querySelector<HTMLElement>('[data-hz="table"]')!
-			expect(root.style.getPropertyValue("--hz-table-columns")).toBe(
-				"min-content minmax(calc(var(--hz-space-10) * 4), 1fr) minmax(min-content, var(--hz-space-24)) minmax(min-content, calc(var(--hz-space-8) * 4))",
+			const root = dom.querySelector<HTMLElement>('[data-ts="table"]')!
+			expect(root.style.getPropertyValue("--ts-table-columns")).toBe(
+				"min-content minmax(calc(var(--ts-space-10) * 4), 1fr) minmax(min-content, var(--ts-space-24)) minmax(min-content, calc(var(--ts-space-8) * 4))",
 			)
-			expect(root.style.getPropertyValue("--hz-table-columns-compact")).toBe(
-				"min-content minmax(var(--hz-space-24), 1fr) min-content",
+			expect(root.style.getPropertyValue("--ts-table-columns-compact")).toBe(
+				"min-content minmax(var(--ts-space-24), 1fr) min-content",
 			)
 		}))
 
 	it("raises sort from a sortable header's button, and only from sortable ones", () =>
 		mounted(customers([row("acme", "Acme")]), async (dom, fired) => {
-			const buttons = [...dom.querySelectorAll('[data-hz-part="sort"]')]
+			const buttons = [...dom.querySelectorAll('[data-ts-part="sort"]')]
 			expect(buttons.map((button) => button.textContent)).toEqual(["Customer", "MRR"])
 			// A native button: Enter and Space press it, as a click.
 			expect(buttons.every((button) => button.tagName === "BUTTON")).toBe(true)
@@ -217,7 +217,7 @@ describe("lane W8 (table) on the web host", () => {
 		document.body.replaceChildren(table.outer)
 		table.set("columns", columns as never)
 		table.set("sort", { column: "mrr", direction: "descending" })
-		const [name, mrr] = [...table.outer.querySelectorAll<HTMLElement>('[data-hz-part="sort"]')]
+		const [name, mrr] = [...table.outer.querySelectorAll<HTMLElement>('[data-ts-part="sort"]')]
 		name!.focus()
 		table.set("sort", { column: "name", direction: "ascending" })
 		expect(document.activeElement).toBe(name)
@@ -233,7 +233,7 @@ describe("lane W8 (table) on the web host", () => {
 		mounted(
 			customers([row("acme", "Acme", { selected: true }), row("b", "Beta")]),
 			async (dom, fired) => {
-				const all = checkOf(dom.querySelector('[data-hz-part="headRow"]')!)
+				const all = checkOf(dom.querySelector('[data-ts-part="headRow"]')!)
 				expect(all.getAttribute("aria-checked")).toBe("mixed")
 				click(all)
 				await settle()
@@ -245,7 +245,7 @@ describe("lane W8 (table) on the web host", () => {
 		mounted(
 			customers([row("acme", "Acme", { selected: true }), row("b", "Beta", { selected: true })]),
 			async (dom, fired) => {
-				const all = checkOf(dom.querySelector('[data-hz-part="headRow"]')!)
+				const all = checkOf(dom.querySelector('[data-ts-part="headRow"]')!)
 				expect(all.getAttribute("aria-checked")).toBe("true")
 				click(all)
 				await settle()
@@ -262,7 +262,7 @@ describe("lane W8 (table) on the web host", () => {
 				click(checkOf(beta!))
 				await settle()
 				expect(fired()).toEqual(['acme select {"selected":true}', 'b select {"selected":false}'])
-				click(acme!.querySelector('[data-hz="tableCell"]')!)
+				click(acme!.querySelector('[data-ts="tableCell"]')!)
 				await settle()
 				expect(fired().at(-1)).toBe("acme press {}")
 			},
@@ -317,7 +317,7 @@ describe("lane W8 (table) on the web host", () => {
 				{ loading: true },
 			),
 			async (dom) => {
-				const heading = rows(dom)[0]!.querySelector('[data-hz-part="heading"]')!
+				const heading = rows(dom)[0]!.querySelector('[data-ts-part="heading"]')!
 				expect(heading.textContent).toBe("Stripe")
 				expect(heading.getAttribute("colspan")).toBe("4")
 				// It heads the rows under it, not a column.
@@ -325,16 +325,16 @@ describe("lane W8 (table) on the web host", () => {
 				expect(heading.getAttribute("scope")).toBe("rowgroup")
 				expect(rows(dom)[0]!.getAttribute("tabindex")).toBeNull()
 				expect(grid(dom).getAttribute("aria-busy")).toBe("true")
-				const skeleton = dom.querySelector<HTMLElement>('[data-hz-part="skeleton"]')!
+				const skeleton = dom.querySelector<HTMLElement>('[data-ts-part="skeleton"]')!
 				expect(skeleton.hidden).toBe(false)
 				expect(skeleton.getAttribute("aria-hidden")).toBe("true")
-				expect(skeleton.querySelectorAll('[data-hz-part="skeletonRow"]')).toHaveLength(6)
+				expect(skeleton.querySelectorAll('[data-ts-part="skeletonRow"]')).toHaveLength(6)
 			},
 		))
 
 	it("owns a sheet with no always-on actions on touch, and a sticky head in its surface's colour", () => {
 		create(document, tagName("table"))
-		const css = document.head.querySelector('style[data-hz-sheet="table"]')?.textContent ?? ""
+		const css = document.head.querySelector('style[data-ts-sheet="table"]')?.textContent ?? ""
 		// Always shown, the actions would hide the last column of every row of a touch table.
 		expect(css).not.toContain("(hover: none)")
 		// Outside a hovering pointer's block, the actions show for focus or `current` alone.
@@ -344,12 +344,12 @@ describe("lane W8 (table) on the web host", () => {
 		for (const rule of shows) expect(rule).toContain(":is(:focus-within, [data-current]) >")
 		// A cell that holds focus is never swapped; the swapped ones stay focusable (clear, not hidden).
 		expect(css).toContain(
-			':not(:has(> [data-hz="tableCell"]:nth-last-child(1 of [data-hz="tableCell"]) :focus))',
+			':not(:has(> [data-ts="tableCell"]:nth-last-child(1 of [data-ts="tableCell"]) :focus))',
 		)
 		expect(css).not.toMatch(/> \* \{ visibility: hidden; \}/)
 		expect(css).toMatch(/> \* \{ opacity: 0; pointer-events: none; \}/)
 		expect(css).toMatch(
-			/\[data-sticky-header\][^{]*\[data-hz-part="head"\] \{[^}]*background-color: var\(--hz-cutout, var\(--hz-color-bg\)\); \}/,
+			/\[data-sticky-header\][^{]*\[data-ts-part="head"\] \{[^}]*background-color: var\(--ts-cutout, var\(--ts-color-bg\)\); \}/,
 		)
 	})
 })

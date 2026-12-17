@@ -4,12 +4,12 @@ import UIKit
 // What lane S1's text needs beyond `hzText` (Tree/Styling.swift): the web's line box on every line
 // of wrapped text.
 
-extension HazelTheme.Style {
+extension TesseraTheme.Style {
     /// `font(_:)`; kept for the content views' runs (the code step's monospace is in `font` now).
-    func typeFont(_ sizeClass: HazelTheme.SizeClass) -> SwiftUI.Font { font(sizeClass) }
+    func typeFont(_ sizeClass: TesseraTheme.SizeClass) -> SwiftUI.Font { font(sizeClass) }
 
     /// The leading CSS adds to the face's own line height to make the recipe's line box.
-    func lineGap(_ sizeClass: HazelTheme.SizeClass) -> CGFloat {
+    func lineGap(_ sizeClass: TesseraTheme.SizeClass) -> CGFloat {
         max(0, lineHeight(sizeClass) - uiFont(sizeClass).lineHeight)
     }
 }
@@ -17,7 +17,7 @@ extension HazelTheme.Style {
 extension View {
     /// `hzText` for copy that may wrap: each line gets the recipe's line height, half the extra above
     /// and half below, as CSS does. `truncate` keeps it to one line, `lineClamp` to its count.
-    func hzParagraph(_ style: HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass) -> some View {
+    func hzParagraph(_ style: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         let gap = style.lineGap(sizeClass)
         return lineSpacing(gap)
             .lineLimit(style.lineLimit)
@@ -31,7 +31,7 @@ extension View {
     /// squeezing the copy to nothing. Text that truncates or clamps has none (overflow hidden), and the
     /// floor stops at `MinContent.cap` so one long token (a key, a URL) still wraps.
     @ViewBuilder func hzMinContent(
-        _ string: String, _ style: HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass
+        _ string: String, _ style: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass
     ) -> some View {
         if style.lineLimit != nil || string.isEmpty {
             self

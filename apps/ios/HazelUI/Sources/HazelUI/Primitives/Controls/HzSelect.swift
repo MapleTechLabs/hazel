@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S2. `hz:select`: a labelled system menu (a menu-style `Picker`) under a control drawn
+// Owned by lane S2. `ts:select`: a labelled system menu (a menu-style `Picker`) under a control drawn
 // from the select recipe. A choice raises `change {value}`; what shows always follows the Model's
 // `value`, and the placeholder shows while it matches no option.
 struct HzSelect: View {
@@ -13,14 +13,14 @@ struct HzSelect: View {
     private struct Choice: Decodable, Hashable { let value: String, label: String }
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let choices = (try? node.props["options"]?.decode([Choice].self)) ?? []
         let value = node.string("value")
         let chosen = choices.first { $0.value == value }
         let disabled = node.flag("disabled")
-        var states: Set<HazelTheme.State> = disabled ? [.disabled] : []
+        var states: Set<TesseraTheme.State> = disabled ? [.disabled] : []
         if hovering { states.insert(.hover) }
-        let s = HazelTheme.Recipes.select.styles(
+        let s = TesseraTheme.Recipes.select.styles(
             ["label", "caption", "control", "input", "icon"],
             flags: chosen == nil ? ["placeholder"] : [], states: states, sizeClass: sizeClass)
         let root = s[""]!, labelPart = s["label"]!, control = s["control"]!, input = s["input"]!, icon = s["icon"]!

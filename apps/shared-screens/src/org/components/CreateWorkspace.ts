@@ -11,7 +11,7 @@ import { Command, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { WorkspaceSuggestion } from "@hazel/domain/rpc"
 import { OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Match, Schema, Stream } from "effect"
 import { initialsOf } from "../../activity/format"
 import { StepFrame } from "../../onboarding/components/StepLayout"
@@ -167,7 +167,7 @@ const failureText = (reason: CreateWorkspaceFailure) =>
 		Match.orElse(() => "We couldn't create the workspace. Check your connection and try again."),
 	)
 
-export const CreateWorkspace = Hazel.component({
+export const CreateWorkspace = Tessera.component({
 	name: "CreateWorkspace",
 	props: CreateWorkspaceProps,
 	model: CreateWorkspaceModel,

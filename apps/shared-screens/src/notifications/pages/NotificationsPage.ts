@@ -7,7 +7,7 @@ import { Command, Subscription, UiSchema } from "@effect/ui"
 import type { RowAction } from "@hazel/ui/vocabulary/content"
 import { HazelRpc } from "@hazel/client-data"
 import { ChannelId, OrganizationId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Match, Schema } from "effect"
 import { Activity } from "../../activity/Activity"
 import { formatDistanceToNow } from "../../activity/format"
@@ -142,7 +142,7 @@ const visibleOf = (model: NotificationsModel, nowMs: number) =>
 
 const channelHref = (orgSlug: string, channelId: ChannelId) => `/${orgSlug}/chat/${channelId}`
 
-const NotificationsDef = Hazel.component({
+const NotificationsDef = Tessera.component({
 	name: "NotificationsPage",
 	props: NotificationsProps,
 	model: NotificationsModel,

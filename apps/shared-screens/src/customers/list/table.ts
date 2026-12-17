@@ -3,7 +3,7 @@
  * them and "Show more" past the page's row limit. Plain props in, the page's messages out.
  */
 import * as Customers from "@hazel/domain/customers"
-import type { Content, Hazel, TextTone } from "@hazel/ui/vocabulary/index"
+import type { Content, Tessera, TextTone } from "@hazel/ui/vocabulary/index"
 import { Match, Schema } from "effect"
 import { countryFlag, countryName, fundingStageLabel } from "../data/company"
 import { deltaTone, formatCount, formatDeltaPct, formatMoney, formatRelative } from "../data/format"
@@ -119,7 +119,7 @@ export const shortName = (name: string): string => {
 	return last === undefined ? first : `${first} ${last[0]}.`
 }
 
-type H<Msg> = Hazel.H<Msg>
+type H<Msg> = Tessera.H<Msg>
 
 /** Today's cells are `text-sm` at every size: the `label` step, not `body`. */
 const cellText = <Msg>(h: H<Msg>) => h.text.role("label")

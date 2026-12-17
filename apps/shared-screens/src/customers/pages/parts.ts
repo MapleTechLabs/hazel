@@ -2,10 +2,10 @@
  * What the Overview and Support report pages draw alike (today's `ui/page-header.ts` and the card's
  * `panel` and `panelHeader`), over hazel stacks, headings and frames.
  */
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import type { Session } from "../../app/session"
 
-type Child<Msg> = Hazel.NoTextInput<Msg>
+type Child<Msg> = Tessera.NoTextInput<Msg>
 
 /** An in-app href under the session's org: `/acme/customers/settings/sla`. */
 export const customersHref = (session: Session, path: string) => `/${session.orgSlug ?? ""}/customers${path}`
@@ -16,7 +16,7 @@ export const customersHref = (session: Session, path: string) => `/${session.org
  */
 // HAZEL-GAP(p4-screen-page-column): today's `pageHeader` (a `basis-72` title that wraps its subtitle beside the actions).
 export const pageHeader = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{
 		title: string
 		subtitle: string
@@ -49,7 +49,7 @@ export const pageHeader = <Msg>(
 }
 
 /** A card that is one padded stack: a dashboard panel, a chart (today's `panel`). */
-export const panel = <Msg>(h: Hazel.H<Msg>, key: string, children: ReadonlyArray<Child<Msg>>) =>
+export const panel = <Msg>(h: Tessera.H<Msg>, key: string, children: ReadonlyArray<Child<Msg>>) =>
 	h.frame
 		.key(key)
 		.surface("tile")
@@ -57,7 +57,7 @@ export const panel = <Msg>(h: Hazel.H<Msg>, key: string, children: ReadonlyArray
 
 /** `Title` over a description, with an aside (a link, a toggle) at the end: a panel's head. */
 export const panelHeader = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{
 		title: string
 		count?: number

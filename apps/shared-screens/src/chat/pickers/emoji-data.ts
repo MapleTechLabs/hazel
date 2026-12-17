@@ -1,7 +1,7 @@
 /**
  * The emoji picker's dataset (today's `web/src/emoji-picker/data.ts`, frimousse's): emojibase
  * from the CDN, cached under frimousse's keys, filtered to what this device draws, then grouped into
- * the categories `hz:emojiPicker` shows, with the recently used ones first.
+ * the categories `ts:emojiPicker` shows, with the recently used ones first.
  */
 import { Query } from "@effect/ui"
 import { KeyValue } from "@hazel/client-data"
@@ -43,7 +43,7 @@ export type EmojiData = typeof EmojiData.Type
 export const EmojiDataFailure = Schema.Literals(["Unavailable"])
 export type EmojiDataFailure = typeof EmojiDataFailure.Type
 
-/** What `hz:emojiPicker` draws (`Content.EmojiCategory`). */
+/** What `ts:emojiPicker` draws (`Content.EmojiCategory`). */
 export type PickerEmoji = Content.PickerEmoji
 export type PickerCategory = Content.EmojiCategory
 

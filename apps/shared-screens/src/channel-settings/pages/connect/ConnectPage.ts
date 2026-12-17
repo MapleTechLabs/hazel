@@ -10,7 +10,7 @@ import {
 	getSharedConversationMountsForChannel,
 } from "@hazel/client-data/connect-shared-channels"
 import { ChannelId, ConnectConversationId, ConnectInviteId, OrganizationId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { eq, inArray } from "@tanstack/db"
 import { Cause, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { liveQuery } from "../../../app/live"
@@ -228,7 +228,7 @@ export const rowRoles = (
 	}
 }
 
-const ConnectDef = Hazel.component({
+const ConnectDef = Tessera.component({
 	name: "ChannelSettingsConnect",
 	props: ConnectProps,
 	model: ConnectModel,
@@ -340,8 +340,8 @@ const connectionRow = (h: H, model: ConnectModel, mount: Mount) => {
 /** A card: its titled header over a hairline, then its rows edge to edge. */
 const card = (
 	h: H,
-	title: ReadonlyArray<Hazel.NoTextInput<ConnectMessage>>,
-	body: Hazel.NoTextInput<ConnectMessage>,
+	title: ReadonlyArray<Tessera.NoTextInput<ConnectMessage>>,
+	body: Tessera.NoTextInput<ConnectMessage>,
 ) =>
 	// HAZEL-GAP(p4-card-header): today's `cardHeader` and rows pad `md:px-6`; the stack insets are `px-4`.
 	// Sent is today's `w-36` (144), the nearest width `regular` (128).

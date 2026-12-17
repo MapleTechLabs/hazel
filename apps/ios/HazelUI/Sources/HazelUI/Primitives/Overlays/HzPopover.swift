@@ -1,12 +1,12 @@
 import SwiftUI
 import UIKit
 
-// `hz:popover` on iOS (lane S3): a system popover (kept a popover on iPhone too) attached to the
+// `ts:popover` on iOS (lane S3): a system popover (kept a popover on iPhone too) attached to the
 // run `anchorTo` names (a keyed leaf's run, from `RunAnchors`), else the `anchor` slot, else the
 // popover's own place. An outside tap raises `dismiss`. Presented, the system popover's own
 // transition plays; in place the recipe's `fadeIn`.
 // `compactSheet` (`p5-adaptive`): at the compact size class the panel is a system sheet instead, at
-// the medium and large detents, under a title row with `title` and a close button (as `hz:sheet`'s);
+// the medium and large detents, under a title row with `title` and a close button (as `ts:sheet`'s);
 // a swipe down or the close button raises `dismiss`. The regular size class keeps the popover.
 struct HzPopover: View {
     let tree: Tree
@@ -23,13 +23,13 @@ struct HzPopover: View {
     }
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
-        let panel = HazelTheme.Recipes.popover.style(part: "panel", sizeClass: sizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
+        let panel = TesseraTheme.Recipes.popover.style(part: "panel", sizeClass: sizeClass)
         let open = node[prop: "open"]?.bool == true
         let asSheet = sizeClass == .compact && node[prop: "compactSheet"]?.bool == true
         if asSheet, node.overlayInPlace {
             // The specimen: the anchor, and open the sheet's card under it.
-            let card = HazelTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
+            let card = TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
             VStack(alignment: .leading, spacing: panel.rowGap ?? 0) {
                 SlotView(tree: tree, node: node, name: "anchor")
                 if open {
@@ -41,10 +41,10 @@ struct HzPopover: View {
         } else if asSheet {
             anchor
                 .sheet(isPresented: overlayDismissBinding(tree, node, open)) {
-                    let card = HazelTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
+                    let card = TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
                     ScrollView {
                         SheetBody(tree: tree, node: node, sizeClass: sizeClass)
-                            .hzBox(card.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
+                            .hzBox(card.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
                     }
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
@@ -67,7 +67,7 @@ struct HzPopover: View {
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { origin = $0 }
                 .popover(isPresented: overlayDismissBinding(tree, node, open), attachmentAnchor: attachment) {
                     PopoverBody(tree: tree, node: node, style: panel)
-                        .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
+                        .hzBox(panel.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
                         // A phone's popover is a card across the screen (Slack's channel menu), not its
                         // content's ideal width: rows would truncate their titles beside a trailing value.
                         .frame(width: sizeClass == .compact ? Self.compactWidth : nil, alignment: .leading)
@@ -121,7 +121,7 @@ extension HzPopover {
 private struct PopoverBody: View {
     let tree: Tree
     let node: Node
-    let style: HazelTheme.Style
+    let style: TesseraTheme.Style
 
     var body: some View {
         VStack(alignment: .leading, spacing: style.rowGap ?? 0) { ChildrenView(tree: tree, node: node) }

@@ -3,12 +3,12 @@
 import { describe, expect, it } from "vitest"
 import { create, type Primitive } from "../../../primitives.ts"
 
-describe("hz:typingIndicator on the web", () => {
+describe("ts:typingIndicator on the web", () => {
 	it("keeps its dots across updates and hides them when nobody types", () => {
-		const indicator = create(document, "hz:typingIndicator") as Primitive
+		const indicator = create(document, "ts:typingIndicator") as Primitive
 		document.body.replaceChildren(indicator.outer)
-		const dotsOf = () => [...indicator.outer.querySelectorAll<HTMLElement>("[data-hz-part=dot]")]
-		const part = (name: string) => indicator.outer.querySelector<HTMLElement>(`[data-hz-part=${name}]`)
+		const dotsOf = () => [...indicator.outer.querySelectorAll<HTMLElement>("[data-ts-part=dot]")]
+		const part = (name: string) => indicator.outer.querySelector<HTMLElement>(`[data-ts-part=${name}]`)
 
 		indicator.set("names", ["Ada"])
 		const dots = dotsOf()

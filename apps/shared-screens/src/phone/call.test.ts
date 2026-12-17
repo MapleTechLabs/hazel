@@ -45,7 +45,7 @@ const voice = (overrides: { readonly call: typeof call | null; readonly isStageO
 	isTalking: initialModel.isTalking,
 })
 
-const sheet = Locator.tag("hz:sheet")
+const sheet = Locator.tag("ts:sheet")
 /** A closed sheet leaves `open` out. */
 const isOpen = (s: { get: (locator: Locator.Locator) => Locator.Node }) =>
 	s.get(sheet).props?.["open"] === true

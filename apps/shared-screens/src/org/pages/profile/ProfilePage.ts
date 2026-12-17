@@ -3,7 +3,7 @@
  */
 import { Subscription, UiSchema } from "@effect/ui"
 import { UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Match, Schema } from "effect"
 import { initialsOf } from "../../../activity/format"
@@ -102,7 +102,7 @@ const toneOf = (status: PresenceStatus) =>
 		Match.orElse(() => "neutral" as const),
 	)
 
-const ProfileDef = Hazel.component({
+const ProfileDef = Tessera.component({
 	name: "ProfilePage",
 	props: ProfileProps,
 	model: ProfileModel,

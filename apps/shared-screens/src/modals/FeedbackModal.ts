@@ -2,7 +2,7 @@
  * Send feedback. Nothing is submitted yet: a valid message closes with the thank-you toast.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { closeModal, ModalEvents, successToast, toast } from "./feedback"
 import { modalServices } from "./services"
@@ -47,7 +47,7 @@ export class ThankForFeedback extends Command.Service<ThankForFeedback>()("hazel
 
 const isCategory = Schema.is(FeedbackCategory)
 
-export const FeedbackModalNoDeps = Hazel.component({
+export const FeedbackModalNoDeps = Tessera.component({
 	name: "FeedbackModal",
 	props: Schema.Struct({}),
 	model: FeedbackModel,

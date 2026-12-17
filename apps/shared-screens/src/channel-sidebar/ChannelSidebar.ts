@@ -8,7 +8,7 @@
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
 import { ChannelId, ChannelSectionId, OrganizationId, UserId } from "@hazel/schema"
-import { type Content, Hazel } from "@hazel/ui/vocabulary/index"
+import { type Content, Tessera } from "@hazel/ui/vocabulary/index"
 import { Clock, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import {
 	AppToast,
@@ -240,7 +240,7 @@ const partnerIdsOf = (model: Model) =>
 		.sort()
 		.join(",")
 
-export const ChannelSidebar = Hazel.component({
+export const ChannelSidebar = Tessera.component({
 	name: "ChannelSidebar",
 	props: ChannelSidebarProps,
 	model: Model,
@@ -736,7 +736,7 @@ export const ChannelSidebar = Hazel.component({
 						}
 			return section.action(
 				h.icon.name("plus"),
-				Hazel.actionMenu(sectionMenu(actions, isEditable, notifications), ({ id }) =>
+				Tessera.actionMenu(sectionMenu(actions, isEditable, notifications), ({ id }) =>
 					SidebarMessage.SelectedSectionMenu({ key, entry: id }),
 				),
 				`New in ${title}`,

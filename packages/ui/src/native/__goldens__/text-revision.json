@@ -9,7 +9,7 @@
 					[
 						"create",
 						1,
-						"hz:textField"
+						"ts:textField"
 					],
 					[
 						"props",
@@ -40,14 +40,14 @@
 				]
 			},
 			"ops": [
-				"create 1 hz:textField",
+				"create 1 ts:textField",
 				"props 1 {label=\"Name\",value={edit:0,rev:0,text:\"\"}}",
 				"events 1 [change,submit]",
 				"insert 0 1 null"
 			],
 			"tree": [
 				"#root#0",
-				"  hz:textField#1 {label=\"Name\",value={edit:0,rev:0,text:\"\"}} on[change,submit]"
+				"  ts:textField#1 {label=\"Name\",value={edit:0,rev:0,text:\"\"}} on[change,submit]"
 			],
 			"count": 2,
 			"detached": []
@@ -75,7 +75,7 @@
 			],
 			"tree": [
 				"#root#0",
-				"  hz:textField#1 {label=\"Name\",value={edit:0,rev:3,text:\"hel\"}} on[change,submit]"
+				"  ts:textField#1 {label=\"Name\",value={edit:0,rev:3,text:\"hel\"}} on[change,submit]"
 			],
 			"count": 2,
 			"detached": []
@@ -103,7 +103,7 @@
 			],
 			"tree": [
 				"#root#0",
-				"  hz:textField#1 {label=\"Name\",value={edit:1,rev:5,text:\"\"}} on[change,submit]"
+				"  ts:textField#1 {label=\"Name\",value={edit:1,rev:5,text:\"\"}} on[change,submit]"
 			],
 			"count": 2,
 			"detached": []

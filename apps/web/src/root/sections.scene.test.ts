@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Html } from "@effect/ui/html"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { HtmlScene } from "@effect/ui/html/testing"
 import { Locator } from "@effect/ui/testing"
 import { Schema } from "effect"
@@ -159,7 +159,7 @@ describe("customers layout", () => {
 
 // A section page lane registers a native page; `sectionContent` draws the same column around it. The
 // stand-in is a page with no services, as a registered page's own scene supplies its layers.
-const NativePage = Hazel.component({
+const NativePage = Tessera.component({
 	name: "NativePage",
 	props: Schema.Struct({}),
 	model: Schema.Struct({}),

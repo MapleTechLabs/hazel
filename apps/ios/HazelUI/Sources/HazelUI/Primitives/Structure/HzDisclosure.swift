@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:disclosure`: a `DisclosureGroup` whose
+// Owned by lane S4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `ts:disclosure`: a `DisclosureGroup` whose
 // expansion is the view's `open` (`web/primitives/structure/disclosure.ts`): a tap on the header raises
 // `toggle {open}` and the view decides. The header is the chevron (turned a quarter when open), the
 // title and subtitle; with an `icon` (the thought line) the glyph leads and the chevron trails. The
@@ -13,12 +13,12 @@ struct HzDisclosure: View {
     @Environment(\.hzInRow) private var inRow
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
         let open = node.flag("open"), running = node.flag("running")
         let flags = Set([open ? "open" : nil, running ? "running" : nil].compactMap { $0 })
         let options = node.options(["tone"])
         let part = { (name: String?) in
-            HazelTheme.Recipes.disclosure.style(part: name, options: options, flags: flags, sizeClass: sizeClass)
+            TesseraTheme.Recipes.disclosure.style(part: name, options: options, flags: flags, sizeClass: sizeClass)
         }
         let tree = tree, id = node.id
         let expanded = Binding(
@@ -55,15 +55,15 @@ private struct HzDisclosureStyle: DisclosureGroupStyle {
     let subtitle: String
     let icon: String?
     let running: Bool
-    let root: HazelTheme.Style
-    let header: HazelTheme.Style
-    let iconStyle: HazelTheme.Style
-    let chevron: HazelTheme.Style
-    let titleStyle: HazelTheme.Style
-    let subtitleStyle: HazelTheme.Style
-    let trailingStyle: HazelTheme.Style
+    let root: TesseraTheme.Style
+    let header: TesseraTheme.Style
+    let iconStyle: TesseraTheme.Style
+    let chevron: TesseraTheme.Style
+    let titleStyle: TesseraTheme.Style
+    let subtitleStyle: TesseraTheme.Style
+    let trailingStyle: TesseraTheme.Style
     let trailing: AnyView?
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
 
     func makeBody(configuration: Configuration) -> some View {
         DisclosureBody(style: self, configuration: configuration)

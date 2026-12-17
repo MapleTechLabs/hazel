@@ -7,7 +7,7 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import type { HazelRpc } from "@hazel/client-data"
 import { UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema, Stream } from "effect"
 import { RefreshCurrentUser, ShowToast } from "../../../app/requests"
 import { Session } from "../../../app/session"
@@ -289,7 +289,7 @@ const timezonesOf = () => {
 	return timezoneOptions
 }
 
-const ProfileDef = Hazel.component({
+const ProfileDef = Tessera.component({
 	name: "ProfilePage",
 	props: ProfileProps,
 	model: ProfileModel,

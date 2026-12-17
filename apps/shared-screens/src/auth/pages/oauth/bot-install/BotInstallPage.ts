@@ -7,7 +7,7 @@ import { Command, Component, Query, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { installRedirectUrl } from "@hazel/domain/bot-install"
 import { BotId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Cause, Effect, Layer, Match, Option, Schema } from "effect"
 import { liveQuery } from "../../../../app/live"
@@ -198,7 +198,7 @@ const approveFailureMessage = (reason: ApproveFailure): FailureMessage =>
 		},
 	})
 
-const BotInstallDef = Hazel.component({
+const BotInstallDef = Tessera.component({
 	name: "BotInstallPage",
 	props: BotInstallProps,
 	model: BotInstallModel,

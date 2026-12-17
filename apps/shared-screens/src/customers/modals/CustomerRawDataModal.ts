@@ -3,7 +3,7 @@
  * links.
  */
 import { UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { closeModal, ModalEvents } from "../../modals/feedback"
 
@@ -13,7 +13,7 @@ export type CustomerRawDataProps = typeof CustomerRawDataProps.Type
 export const CustomerRawDataMessage = UiSchema.TaggedEnum({ PressedClose: {}, DismissedDialog: {} })
 export type CustomerRawDataMessage = typeof CustomerRawDataMessage.Type
 
-export const CustomerRawDataModal = Hazel.component({
+export const CustomerRawDataModal = Tessera.component({
 	name: "CustomerRawDataModal",
 	props: CustomerRawDataProps,
 	model: Schema.Struct({}),

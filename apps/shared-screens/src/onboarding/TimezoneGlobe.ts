@@ -6,7 +6,7 @@
  * an offset or a city moves the globe, as today's. Elsewhere the globe is decoration (it draws nothing)
  * and the cities are a plain choice.
  */
-import { extension, type H } from "@hazel/ui/vocabulary/Hazel"
+import { extension, type H } from "@hazel/ui/vocabulary/Tessera"
 import { Schema } from "effect"
 import { offsetLabel } from "./domain/timezone"
 

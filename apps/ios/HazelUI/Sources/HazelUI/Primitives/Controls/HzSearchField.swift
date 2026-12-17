@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S2. `hz:searchField`: a leading search icon and a `TextField` with the revision pair.
+// Owned by lane S2. `ts:searchField`: a leading search icon and a `TextField` with the revision pair.
 // Return submits; Escape (hardware keyboard) clears through the same `change` path as typing.
 // `submitLabel` (`p5-submit-label`) names the return key, `search` when unset.
 struct HzSearchField: View {
@@ -13,8 +13,8 @@ struct HzSearchField: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
-        let s = HazelTheme.Recipes.searchField.styles(
+        let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
+        let s = TesseraTheme.Recipes.searchField.styles(
             ["icon", "input"], states: hovering ? [.hover] : [], sizeClass: sizeClass)
         let root = s[""]!, icon = s["icon"]!, field = s["input"]!
         let placeholder = node.string("placeholder") ?? ""
@@ -22,7 +22,7 @@ struct HzSearchField: View {
         HStack(spacing: root.gap ?? 0) {
             ControlIcon(name: "search", size: icon.size ?? 16, color: icon.color?.color ?? .secondary)
             TextField(text: input.binding, selection: $input.selection,
-                      prompt: Text(placeholder).foregroundStyle(HazelTheme.Colors.mutedFg.color)) {
+                      prompt: Text(placeholder).foregroundStyle(TesseraTheme.Colors.mutedFg.color)) {
                 Text(placeholder.isEmpty ? "Search" : placeholder)
             }
             .font(field.controlFont(sizeClass))

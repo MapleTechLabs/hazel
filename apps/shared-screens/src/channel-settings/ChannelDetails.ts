@@ -6,7 +6,7 @@
  */
 import { Subscription, UiSchema } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import type { IconName } from "@hazel/ui/vocabulary/options"
 import { Schema } from "effect"
 import { AppRoute, hrefOf } from "../app/route"
@@ -51,7 +51,7 @@ export const detailRowsOf = (orgSlug: string, channelId: ChannelId): ReadonlyArr
 	},
 ]
 
-export const ChannelDetails = Hazel.component({
+export const ChannelDetails = Tessera.component({
 	name: "ChannelDetails",
 	props: ChannelDetailsProps,
 	model: Schema.Struct({ channel: Schema.NullOr(ChannelSummary) }),

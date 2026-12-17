@@ -2,14 +2,14 @@
 /** Lane A2: the controls' keyboard, ARIA and events, and the web host's `select` command. */
 import { Context, Effect, Layer } from "effect"
 import { describe, expect, it } from "vitest"
-import { Hazel } from "../vocabulary/index.ts"
+import { Tessera } from "../vocabulary/index.ts"
 import * as WebHost from "./host.ts"
 import type { Plain } from "./primitives/define.ts"
 import { create, type Primitive } from "./primitives.ts"
 
 /** A control with `props` set and every event in `on` recorded as `[event, payload]`. */
 const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string> = []) => {
-	const primitive = create(document, `hz:${tag}`) as Primitive
+	const primitive = create(document, `ts:${tag}`) as Primitive
 	const fired: Array<readonly [string, Plain]> = []
 	primitive.events = {
 		handlers: Object.fromEntries(on.map((name) => [name, name])),
@@ -34,9 +34,9 @@ const typeInto = (control: HTMLInputElement | HTMLTextAreaElement, text: string)
 	control.dispatchEvent(new Event("input", { bubbles: true }))
 }
 const part = <E extends Element = HTMLElement>(node: Element, name: string) =>
-	node.querySelector(`[data-hz-part=${name}]`) as E
+	node.querySelector(`[data-ts-part=${name}]`) as E
 
-describe("hz:button", () => {
+describe("ts:button", () => {
 	it("is a native button with its options as attributes; iconOnly names it by aria-label", () => {
 		const { node, set } = mount("button", {
 			label: "Invite",
@@ -72,41 +72,41 @@ describe("hz:button", () => {
 	})
 })
 
-describe("hz:button loading", () => {
+describe("ts:button loading", () => {
 	it("draws a spinner in the icon's place and puts the icon back after", () => {
 		const { node, set } = mount("button", { label: "Invite", icon: "plus" })
 		const plus = part(node, "icon")
-		expect(plus.hasAttribute("data-hz-spinner")).toBe(false)
+		expect(plus.hasAttribute("data-ts-spinner")).toBe(false)
 		set("loading", true)
 		const spinner = part(node, "icon")
 		// The spinner is the `icon` part, so the recipe gives it the icon's size and the width holds.
-		expect(node.querySelectorAll("[data-hz-part=icon]").length).toBe(1)
-		expect(spinner.hasAttribute("data-hz-spinner")).toBe(true)
+		expect(node.querySelectorAll("[data-ts-part=icon]").length).toBe(1)
+		expect(spinner.hasAttribute("data-ts-spinner")).toBe(true)
 		expect(spinner.hasAttribute("data-over")).toBe(false)
 		expect(spinner.getAttribute("aria-hidden")).toBe("true")
 		expect(node.firstElementChild).toBe(spinner)
 		expect(node.getAttribute("aria-busy")).toBe("true")
 		expect(part(node, "label").textContent).toBe("Invite")
 		set("loading", false)
-		expect(part(node, "icon").hasAttribute("data-hz-spinner")).toBe(false)
+		expect(part(node, "icon").hasAttribute("data-ts-spinner")).toBe(false)
 		expect(node.hasAttribute("aria-busy")).toBe(false)
 	})
 
 	it("with no icon lays the spinner over the label, which stays to hold the width and the name", () => {
 		const { node, set } = mount("button", { label: "Save", loading: true })
 		const spinner = part(node, "icon")
-		expect(spinner.hasAttribute("data-hz-spinner")).toBe(true)
+		expect(spinner.hasAttribute("data-ts-spinner")).toBe(true)
 		expect(spinner.hasAttribute("data-over")).toBe(true)
 		expect(part(node, "label").textContent).toBe("Save")
 		// An icon set while loading takes the spinner into its place.
 		set("icon", "plus")
 		expect(part(node, "icon").hasAttribute("data-over")).toBe(false)
 		set("loading", false)
-		expect(node.querySelector("[data-hz-spinner]")).toBeNull()
+		expect(node.querySelector("[data-ts-spinner]")).toBeNull()
 	})
 })
 
-describe("hz:link", () => {
+describe("ts:link", () => {
 	it("is an a href that cancels a plain click it handles, and a button without href", () => {
 		const { node, set } = mount("link", { label: "Learn more", href: "#docs" }, ["press"])
 		const anchor = part<HTMLAnchorElement>(node, "control")
@@ -136,7 +136,7 @@ describe("hz:link", () => {
 	})
 })
 
-describe("hz:toggle", () => {
+describe("ts:toggle", () => {
 	it("is a labelled switch that asks the Model for the next value", () => {
 		const { node, fired, set } = mount("toggle", { label: "Notifications", description: "Mentions" }, [
 			"change",
@@ -160,7 +160,7 @@ describe("hz:toggle", () => {
 	})
 })
 
-describe("hz:select", () => {
+describe("ts:select", () => {
 	it("shows the placeholder until a value matches, and raises change", () => {
 		const options = [
 			{ value: "all", label: "All" },
@@ -227,14 +227,14 @@ describe("text controls", () => {
 	})
 })
 
-describe("hz:composer", () => {
+describe("ts:composer", () => {
 	it("is a labelled textbox with a send button that sends only when it can", () => {
 		const { node, fired, set } = mount("composer", { placeholder: "Message #general" }, ["submit"])
 		const input = part(node, "input")
 		const send = part<HTMLButtonElement>(node, "send")
 		expect(input.getAttribute("role")).toBe("textbox")
 		expect(input.getAttribute("aria-label")).toBe("Message #general")
-		expect(input.hasAttribute("data-hz-focus")).toBe(true)
+		expect(input.hasAttribute("data-ts-focus")).toBe(true)
 		expect(send.disabled).toBe(true)
 		expect(key(input, { key: "Enter" }).defaultPrevented).toBe(true)
 		expect(fired).toEqual([])
@@ -256,7 +256,7 @@ describe("web host commands", () => {
 		const input = part<HTMLInputElement>(node, "input")
 		const commands = await Effect.gen(function* () {
 			const context = yield* Layer.build(WebHost.layer())
-			return Context.get(context, Hazel.Host)
+			return Context.get(context, Tessera.Host)
 		}).pipe(Effect.scoped, Effect.runPromise)
 		await Effect.runPromise(commands.select(node, { start: 6, end: 10 }))
 		expect(document.activeElement).toBe(input)

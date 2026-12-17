@@ -1,6 +1,6 @@
 import SwiftUI
 
-// `hz:dialog` on iOS (lane S3). With no children it is the system's own: an alert, or a confirmation
+// `ts:dialog` on iOS (lane S3). With no children it is the system's own: an alert, or a confirmation
 // dialog when `destructive`, whose buttons are the `actions` slot's buttons and actions (a press fires
 // theirs). With children it is a fitted form sheet drawing the panel. Dismissing raises `dismiss`.
 // Presented, the system's own transitions play; the recipe's `riseIn`/`scaleIn` play in place.
@@ -15,8 +15,8 @@ struct HzDialog: View {
     private static let maxWidth: CGFloat = 448
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
-        let panel = HazelTheme.Recipes.dialog.style(part: "panel", sizeClass: sizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
+        let panel = TesseraTheme.Recipes.dialog.style(part: "panel", sizeClass: sizeClass)
         if node.overlayInPlace {
             if node[prop: "open"]?.bool == true {
                 // A phone's dialog rises in, a wide screen's scales in (`regular`); the scrim fades.
@@ -24,7 +24,7 @@ struct HzDialog: View {
                     .hzOverlayPanel(panel)
                     .hzEnter("dialog", part: "panel", sizeClass: sizeClass)
                     .frame(maxWidth: Self.maxWidth)
-                    .padding(HazelTheme.space["6"] ?? 0)
+                    .padding(TesseraTheme.space["6"] ?? 0)
                     .frame(maxWidth: .infinity)
                     .hzOverlayScrim("dialog", sizeClass)
             }
@@ -35,7 +35,7 @@ struct HzDialog: View {
                 .sheet(isPresented: overlayDismissBinding(tree, node, node[prop: "open"]?.bool == true)) {
                     FittedSheet(compact: sizeClass == .compact) {
                         DialogBody(tree: tree, node: node, sizeClass: sizeClass)
-                            .hzBox(panel.merged(HazelTheme.Style(background: HazelTheme.Colors.clear, baseRadius: 0)))
+                            .hzBox(panel.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
                     }
                     .presentationSizing(.form.fitted(horizontal: false, vertical: true))
                     .hzPresentationBackground(panel)
@@ -117,11 +117,11 @@ private struct SystemActions: View {
 private struct DialogBody: View {
     let tree: Tree
     let node: Node
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
 
     var body: some View {
-        let recipe = HazelTheme.Recipes.dialog
-        let states: Set<HazelTheme.State> = node[prop: "destructive"]?.bool == true ? [.destructive] : []
+        let recipe = TesseraTheme.Recipes.dialog
+        let states: Set<TesseraTheme.State> = node[prop: "destructive"]?.bool == true ? [.destructive] : []
         let panel = recipe.style(part: "panel", sizeClass: sizeClass)
         let header = recipe.style(part: "header", sizeClass: sizeClass)
         let content = recipe.style(part: "content", sizeClass: sizeClass)

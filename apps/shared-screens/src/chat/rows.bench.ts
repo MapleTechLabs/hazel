@@ -208,7 +208,7 @@ const mount = async (entries: ReadonlyArray<RowEntry>) => {
 			const self = () => {
 				throw new Error("unused")
 			}
-			const primitive = messagePrimitive.create({ document, tag: "hz:message", outer, self })
+			const primitive = messagePrimitive.create({ document, tag: "ts:message", outer, self })
 			const row = rowWithCards(entry, cardsOf(entry))
 			primitive.set("row", row)
 			return [entry.key, { primitive, row, last: null }]

@@ -3,7 +3,7 @@
  * assignee. Hovering, focusing or the j/k row shows the inline actions; `current` is the keyboard row.
  */
 import type { SignalKind, SignalSeverity } from "@hazel/domain/customers"
-import type { Content, Hazel, IconName } from "@hazel/ui/vocabulary/index"
+import type { Content, Tessera, IconName } from "@hazel/ui/vocabulary/index"
 import { formatMoney } from "../data/format"
 import { environmentsHintOf } from "../data/groups"
 import { kindChip, severityChip } from "./badges"
@@ -43,7 +43,7 @@ export const planLine = (account: QueueAccount, environmentCount = 0): string =>
 
 /** The queue: a table over `queueRow`s; `sort` marks a sortable header, `onSort` reports a press. */
 export const queueTable = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{
 		label: string
 		/** The page's own headers (today's `queueColumnHeader` cells); keys stay the row's cell keys. */
@@ -52,7 +52,7 @@ export const queueTable = <Msg>(
 		onSort?: (column: string) => Msg
 		loading?: boolean
 	}>,
-	rows: ReadonlyArray<Hazel.NoTextInput<Msg>>,
+	rows: ReadonlyArray<Tessera.NoTextInput<Msg>>,
 ) => {
 	// Today's queue sits in a rounded bordered box (`rounded-xl border`, `table-frame`).
 	const table = h.table
@@ -74,7 +74,7 @@ export type QueueRowOptions<Msg> = Readonly<{
 	account: QueueAccount
 	signal: Readonly<{ kind: SignalKind; severity: SignalSeverity; title: string; reason: string }>
 	/** `evidenceViz(h, signal.evidence)`. */
-	evidence: Hazel.NoTextInput<Msg>
+	evidence: Tessera.NoTextInput<Msg>
 	/** `2d`, `6h`: since the signal opened. */
 	age: string
 	assignee: Person | null
@@ -88,10 +88,10 @@ export type QueueRowOptions<Msg> = Readonly<{
 	/** A press on the row: select it (the side panel preview). */
 	onPress?: Msg
 	/** Shown on hover, focus or while `isFocused`: `queueAction`s and the `⋯` menu. */
-	actions?: ReadonlyArray<Hazel.NoTextInput<Msg>>
+	actions?: ReadonlyArray<Tessera.NoTextInput<Msg>>
 }>
 
-const accountCell = <Msg>(h: Hazel.H<Msg>, options: QueueRowOptions<Msg>) =>
+const accountCell = <Msg>(h: Tessera.H<Msg>, options: QueueRowOptions<Msg>) =>
 	// HAZEL-GAP(pk0-account-run): today a run of one account's rows joins their logos with a vertical line and drops the hairline between them; a continuing row here only leaves the account blank.
 	options.run?.continuesAbove
 		? null
@@ -118,7 +118,7 @@ const accountCell = <Msg>(h: Hazel.H<Msg>, options: QueueRowOptions<Msg>) =>
 						),
 				)
 
-const signalCell = <Msg>(h: Hazel.H<Msg>, signal: QueueRowOptions<Msg>["signal"]) =>
+const signalCell = <Msg>(h: Tessera.H<Msg>, signal: QueueRowOptions<Msg>["signal"]) =>
 	h.stack
 		.density("tight")
 		.children(
@@ -130,8 +130,8 @@ const signalCell = <Msg>(h: Hazel.H<Msg>, signal: QueueRowOptions<Msg>["signal"]
 			h.text.role("caption").tone("muted").truncate().children(signal.reason),
 		)
 
-export const queueRow = <Msg>(h: Hazel.H<Msg>, options: QueueRowOptions<Msg>) => {
-	const cell = (column: string, ...content: ReadonlyArray<Hazel.NoTextInput<Msg>>) =>
+export const queueRow = <Msg>(h: Tessera.H<Msg>, options: QueueRowOptions<Msg>) => {
+	const cell = (column: string, ...content: ReadonlyArray<Tessera.NoTextInput<Msg>>) =>
 		h.tableCell.column(column).children(...content)
 	const row = h.tableRow
 		.key(options.id)
@@ -153,7 +153,7 @@ export const queueRow = <Msg>(h: Hazel.H<Msg>, options: QueueRowOptions<Msg>) =>
 
 /** One inline row action: `[icon] Assign`, or an icon-only one (`⋯`) named by `label`. */
 export const queueAction = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{
 		label: string
 		icon?: IconName

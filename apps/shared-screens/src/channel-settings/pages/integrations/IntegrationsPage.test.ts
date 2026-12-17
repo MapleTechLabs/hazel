@@ -40,15 +40,15 @@ const webhook = (n: number, name: string, fields: Partial<Webhook> = {}): Webhoo
 })
 /** A row's menu, by the row's key. */
 const menuOf = (rowId: string): Locator.Locator =>
-	Locator.make(`<hz:frame key=${rowId}> <hz:menu>`, (root) =>
-		Locator.all(root, Locator.tag("hz:frame"))
+	Locator.make(`<ts:frame key=${rowId}> <ts:menu>`, (root) =>
+		Locator.all(root, Locator.tag("ts:frame"))
 			.filter((node) => node.props?.["key"] === rowId)
-			.flatMap((node) => Locator.all(node, Locator.tag("hz:menu"))),
+			.flatMap((node) => Locator.all(node, Locator.tag("ts:menu"))),
 	)
 /** A button inside a card, by the card's key. */
 const inCard = (cardKey: string, label: string): Locator.Locator =>
-	Locator.make(`<hz:frame key=${cardKey}> <hz:button label=${label}>`, (root) =>
-		Locator.all(root, Locator.tag("hz:frame"))
+	Locator.make(`<ts:frame key=${cardKey}> <ts:button label=${label}>`, (root) =>
+		Locator.all(root, Locator.tag("ts:frame"))
 			.filter((node) => node.props?.["key"] === cardKey)
 			.flatMap((node) => button(label).all(node)),
 	)
@@ -189,7 +189,7 @@ describe("channel settings integrations", () => {
 			Locator.make("the dialog's confirm", (root) =>
 				byProp("dialog", "key", "integration-row-remove")
 					.all(root)
-					.flatMap((node) => Locator.all(node, Locator.tag("hz:button")))
+					.flatMap((node) => Locator.all(node, Locator.tag("ts:button")))
 					.filter((node) => node.props?.["key"] === "confirm"),
 			),
 			"press",

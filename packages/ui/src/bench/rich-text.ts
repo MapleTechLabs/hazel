@@ -1,6 +1,6 @@
 /**
  * Message content as compact rich text: the shape a row's body takes on the wire in option C, and
- * what option A/B expand into `hz:paragraph` / `hz:run` nodes. Arrays, not objects, to keep bytes down.
+ * what option A/B expand into `ts:paragraph` / `ts:run` nodes. Arrays, not objects, to keep bytes down.
  */
 import type { Person } from "./fixture.ts"
 

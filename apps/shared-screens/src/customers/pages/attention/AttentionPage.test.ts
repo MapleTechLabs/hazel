@@ -34,7 +34,7 @@ const signals = [
 const row = (title: string) => byProp("tableRow", "title", title)
 const button = (label: string) => byProp("button", "label", label)
 const current = (s: { readonly all: (locator: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
-	s.all(Locator.tag("hz:tableRow")).find((node) => node.props?.["current"] === true)?.props?.["title"]
+	s.all(Locator.tag("ts:tableRow")).find((node) => node.props?.["current"] === true)?.props?.["title"]
 
 const loaded = () =>
 	Scene.start(AttentionPageNoDeps, { session, nowMs: NOW })
@@ -52,7 +52,7 @@ describe("Needs attention", () => {
 			.toExist()
 			.expect(row("Account 3: Signal 4"))
 			.toBeAbsent()
-		expect(s.get(Locator.tag("hz:tabBar")).props?.["tabs"]).toEqual([
+		expect(s.get(Locator.tag("ts:tabBar")).props?.["tabs"]).toEqual([
 			{ id: "open", label: "Open", badge: 3 },
 			{ id: "snoozed", label: "Snoozed", badge: 1 },
 			{ id: "done", label: "Done", badge: 1 },
@@ -65,7 +65,7 @@ describe("Needs attention", () => {
 	test("removing the owner chip shows every owner; a search that matches nothing offers to clear", () => {
 		const s = loaded().fire(byProp("button", "label", "Mine or unowned"), "remove")
 		s.expect(row("Account 3: Signal 4")).toExist()
-		s.fire(Locator.tag("hz:searchField"), "change", { value: "zzz", rev: 1, edit: 0 })
+		s.fire(Locator.tag("ts:searchField"), "change", { value: "zzz", rev: 1, edit: 0 })
 			.expect(byProp("emptyState", "title", "No matches"))
 			.toExist()
 			.fire(button("Clear search and filters"), "press")
@@ -196,9 +196,9 @@ describe("Needs attention", () => {
 	})
 
 	test("the snoozed and done tabs show their own rows; done reopens", () => {
-		const s = loaded().fire(Locator.tag("hz:tabBar"), "change", { id: "snoozed" })
+		const s = loaded().fire(Locator.tag("ts:tabBar"), "change", { id: "snoozed" })
 		s.expect(row("Account 2: Signal 5")).toExist().expect(button("Wake now")).toBeAbsent()
-		s.fire(Locator.tag("hz:tabBar"), "change", { id: "done" })
+		s.fire(Locator.tag("ts:tabBar"), "change", { id: "done" })
 			.expect(row("Account 1: Signal 6"))
 			.toExist()
 			.subscription(KEYS, M.PressedQueueKey({ key: "reopen" }))

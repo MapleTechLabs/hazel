@@ -4,7 +4,7 @@
  * brand panel; the workspace it makes is loaded in full, so every query starts from it.
  */
 import { Component, UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { Reload } from "../../../app/requests"
 import { brandPanel } from "../../../auth/components/AuthFrame"
@@ -27,7 +27,7 @@ export const SetupOrganizationMessage = UiSchema.TaggedEnum({
 })
 export type SetupOrganizationMessage = typeof SetupOrganizationMessage.Type
 
-export const SetupOrganizationPageNoDeps = Hazel.component({
+export const SetupOrganizationPageNoDeps = Tessera.component({
 	name: "SetupOrganizationPage",
 	props: SetupOrganizationProps,
 	model: Schema.Struct({}),
