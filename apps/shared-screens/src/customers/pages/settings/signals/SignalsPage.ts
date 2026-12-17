@@ -6,7 +6,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { requiredSourcesOf } from "@hazel/customer-integrations"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerSignalRuleId, OrganizationId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { Navigate, ShowToast } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
@@ -143,7 +143,7 @@ export class SaveAttention extends Command.Service<SaveAttention>()("hazel/custo
 
 // PAGE
 
-const SignalsPageDef = Hazel.component({
+const SignalsPageDef = Tessera.component({
 	name: "SignalsPage",
 	props: SignalsPageProps,
 	model: SignalsPageModel,
@@ -436,7 +436,7 @@ const COLUMNS = [
 /** "Matching now" and "Last triggered", or what the rule waits for. */
 const statusCells = (h: H, model: SignalsPageModel, rule: RuleRow) => {
 	const orgSlug = h.props.session.orgSlug ?? ""
-	const cell = (column: string, ...content: ReadonlyArray<Hazel.NoTextInput<SignalsPageMessage>>) =>
+	const cell = (column: string, ...content: ReadonlyArray<Tessera.NoTextInput<SignalsPageMessage>>) =>
 		h.tableCell
 			.key(column)
 			.column(column)

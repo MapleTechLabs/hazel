@@ -69,11 +69,11 @@ const item = (n: number, kind: ItemRow["kind"], overrides: Partial<ItemRow> = {}
 })
 
 const byProp = (tag: string, name: string, value: string): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const button = (label: string) => byProp("button", "label", label)
-const composer = Locator.tag("hz:composer")
+const composer = Locator.tag("ts:composer")
 const typed = (value: string) => ({ value, rev: 1, edit: 0 })
 
 /** Opened, with T3 Code linked: the focus and the status check acknowledged. */
@@ -235,7 +235,7 @@ describe("a thread", () => {
 		])
 		expect(s.get(byProp("disclosure", "title", "Thought")).props?.["open"]).toBeUndefined()
 		s.expect(byProp("disclosure", "title", "Worked · 1 step")).toExist()
-		expect(s.all(Locator.tag("hz:richText")).length).toBeGreaterThan(0)
+		expect(s.all(Locator.tag("ts:richText")).length).toBeGreaterThan(0)
 		s.fire(byProp("disclosure", "title", "Thought"), "toggle", { open: true })
 		expect(s.get(byProp("disclosure", "title", "Thought")).props?.["open"]).toBe(true)
 	})

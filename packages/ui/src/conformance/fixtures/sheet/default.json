@@ -1,5 +1,5 @@
 {
-	"about": "hz:sheet open: a title row with its close button over its children (bottom sheet when compact, form sheet when regular).",
+	"about": "ts:sheet open: a title row with its close button over its children (bottom sheet when compact, form sheet when regular).",
 	"frame": "screen",
 	"root": {
 		"tag": "sheet",
@@ -19,7 +19,12 @@
 			}
 		]
 	},
-	"axes": [{ "prop": "title", "values": [null] }],
+	"axes": [
+		{ "prop": "title", "values": [null] },
+		{ "prop": "width", "values": ["narrow", "wide"] },
+		{ "prop": "placement", "values": ["top"] },
+		{ "prop": "chrome", "values": ["none"] }
+	],
 	"aria": [
 		{ "role": "dialog", "name": "Channel details" },
 		{ "role": "button", "name": "Close" }

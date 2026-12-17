@@ -1,7 +1,7 @@
 import Foundation
 
 /// One message row as native lays it out: `content.ts`'s `MessageRow` (readable keys) plus the
-/// message's own flags. Read from the `row` prop (option C), or out of a message's `hz:*` subtree
+/// message's own flags. Read from the `row` prop (option C), or out of a message's `ts:*` subtree
 /// (the G7 bench's options A and B).
 public struct RowData: Sendable, Hashable {
     public enum RunKind: Int, Sendable {
@@ -284,7 +284,7 @@ extension RowData {
 // MARK: - Options A and B: a message's subtree
 
 extension RowData {
-    /// Reads a `hz:message` subtree (slots `avatar`, `author`, `time`, `body`, `attachments`, `reactions`).
+    /// Reads a `ts:message` subtree (slots `avatar`, `author`, `time`, `body`, `attachments`, `reactions`).
     @MainActor
     public init(subtree message: Node, in tree: Tree) {
         time = ""
@@ -300,7 +300,7 @@ extension RowData {
             case "time": time = RowData.text(of: content, in: tree)
             case "body":
                 blocks = content.children.compactMap(tree.node).map { block in
-                    if block.tag == "hz:codeBlock" {
+                    if block.tag == "ts:codeBlock" {
                         return .code(RowData.text(of: block, in: tree), language: block[prop: "language"]?.string ?? "")
                     }
                     let runs = block.children.compactMap(tree.node).map { run in

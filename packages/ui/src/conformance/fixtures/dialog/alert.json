@@ -1,5 +1,5 @@
 {
-	"about": "hz:dialog with no children (lane S3): iOS presents it as the system alert, or a confirmation dialog when destructive; in place it draws the panel's title and description.",
+	"about": "ts:dialog with no children (lane S3): iOS presents it as the system alert, or a confirmation dialog when destructive; in place it draws the panel's title and description.",
 	"frame": "screen",
 	"root": {
 		"tag": "dialog",

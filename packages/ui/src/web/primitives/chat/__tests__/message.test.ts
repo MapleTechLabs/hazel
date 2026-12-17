@@ -5,15 +5,15 @@ import { create } from "../../../primitives.ts"
 import { callClock, callLength, callNames } from "../message.ts"
 
 const drawn = async (row: unknown) => {
-	const message = create(document, "hz:message")
-	if (message === undefined) throw new Error("hz:message has no renderer")
+	const message = create(document, "ts:message")
+	if (message === undefined) throw new Error("ts:message has no renderer")
 	document.body.replaceChildren(message.outer)
 	message.set("row", row as never)
 	await new Promise((resolve) => setTimeout(resolve, 20))
 	return message.outer
 }
 
-describe("hz:message on the web", () => {
+describe("ts:message on the web", () => {
 	it("leads the thread card with its name and leaves selectText out of the toolbar", async () => {
 		const node = await drawn({
 			author: "Ada Lovelace",
@@ -29,15 +29,15 @@ describe("hz:message on the web", () => {
 			},
 			actions: ["react", "copy", "selectText"],
 		})
-		const card = node.querySelector("[data-hz-part=thread]")
-		expect(card?.querySelector("[data-hz-part=threadName]")?.textContent).toBe("Release notes")
+		const card = node.querySelector("[data-ts-part=thread]")
+		expect(card?.querySelector("[data-ts-part=threadName]")?.textContent).toBe("Release notes")
 		expect(card?.getAttribute("aria-label")).toBe("Open thread Release notes, 4 messages")
-		const tools = [...node.querySelectorAll<HTMLElement>("[data-hz-part=tool]")].map(
+		const tools = [...node.querySelectorAll<HTMLElement>("[data-ts-part=tool]")].map(
 			(tool) => tool.dataset.action,
 		)
 		expect(tools).toEqual(["react", "copy"])
-		// Runs carry `data-hz-run`, what `popover.anchorTo` finds (`leaf-anchor-key`).
-		expect(node.querySelector("[data-hz-part=mention]")?.getAttribute("data-hz-run")).toBe("1")
+		// Runs carry `data-ts-run`, what `popover.anchorTo` finds (`leaf-anchor-key`).
+		expect(node.querySelector("[data-ts-part=mention]")?.getAttribute("data-ts-run")).toBe("1")
 	})
 
 	it("draws a live call's card in place of its text, counting its time, with Join", async () => {
@@ -45,8 +45,8 @@ describe("hz:message on the web", () => {
 		try {
 			vi.setSystemTime(new Date("2026-12-01T12:00:00Z"))
 			const startedAt = Date.parse("2026-12-01T11:55:30Z")
-			const message = create(document, "hz:message")
-			if (message === undefined) throw new Error("hz:message has no renderer")
+			const message = create(document, "ts:message")
+			if (message === undefined) throw new Error("ts:message has no renderer")
 			document.body.replaceChildren(message.outer)
 			const pressed: Array<string> = []
 			message.events = {
@@ -73,18 +73,18 @@ describe("hz:message on the web", () => {
 			} as never)
 			await vi.advanceTimersByTimeAsync(20)
 			const node = message.outer
-			const card = node.querySelector<HTMLElement>("[data-hz-part=call]")
+			const card = node.querySelector<HTMLElement>("[data-ts-part=call]")
 			expect(card?.dataset.live).toBe("")
-			expect(node.querySelector("[data-hz-part=text]")).toBeNull()
-			expect(card?.querySelector("[data-hz-part=callTitle]")?.textContent).toBe("Call in progress")
-			expect(card?.querySelector("[data-hz-part=callNames]")?.textContent).toBe(
+			expect(node.querySelector("[data-ts-part=text]")).toBeNull()
+			expect(card?.querySelector("[data-ts-part=callTitle]")?.textContent).toBe("Call in progress")
+			expect(card?.querySelector("[data-ts-part=callNames]")?.textContent).toBe(
 				"Ada Lovelace, Grace Hopper and 1 other",
 			)
-			const time = () => card?.querySelector("[data-hz-part=callTime]")?.textContent
+			const time = () => card?.querySelector("[data-ts-part=callTime]")?.textContent
 			expect(time()).toBe("4:30")
 			await vi.advanceTimersByTimeAsync(2000)
 			expect(time()).toBe("4:32")
-			card?.querySelector<HTMLButtonElement>("[data-hz-part=callButton]")?.click()
+			card?.querySelector<HTMLButtonElement>("[data-ts-part=callButton]")?.click()
 			expect(pressed).toEqual(["pressCall"])
 		} finally {
 			vi.useRealTimers()
@@ -103,11 +103,11 @@ describe("hz:message on the web", () => {
 				people: [{ name: "Ada Lovelace", initials: "AL" }],
 			},
 		})
-		const card = node.querySelector<HTMLElement>("[data-hz-part=call]")
+		const card = node.querySelector<HTMLElement>("[data-ts-part=call]")
 		expect(card?.dataset.live).toBeUndefined()
-		expect(card?.querySelector("[data-hz-part=callTitle]")?.textContent).toBe("Call ended")
-		expect(card?.querySelector("[data-hz-part=callTime]")?.textContent).toBe("23 min")
-		expect(card?.querySelector("[data-hz-part=callButton]")).toBeNull()
+		expect(card?.querySelector("[data-ts-part=callTitle]")?.textContent).toBe("Call ended")
+		expect(card?.querySelector("[data-ts-part=callTime]")?.textContent).toBe("23 min")
+		expect(card?.querySelector("[data-ts-part=callButton]")).toBeNull()
 	})
 
 	it("words a call's time and people", () => {

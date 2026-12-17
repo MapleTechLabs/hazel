@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// `p5-row-actions` on touch (lane S4): an `hz:item`'s `rowActions` (`Content.RowAction`), each raising
+// `p5-row-actions` on touch (lane S4): an `ts:item`'s `rowActions` (`Content.RowAction`), each raising
 // `action {id}`. Actions with an `edge` sit under a swipe from that edge (the first on an edge, the
 // outermost, runs on a full swipe, with the selection haptic as the row crosses the threshold);
 // every action is in the long-press menu and in VoiceOver's actions; a `primary` action with no edge
@@ -205,17 +205,17 @@ private struct TrayFace: View {
     let outermost: Bool
 
     var body: some View {
-        let fill = action.destructive ? HazelTheme.Colors.danger : outermost ? HazelTheme.Colors.primary : HazelTheme.Colors.fg3
-        let ink = action.destructive ? HazelTheme.Colors.dangerFg : outermost ? HazelTheme.Colors.primaryFg : HazelTheme.Colors.bg
-        VStack(spacing: HazelTheme.space["1"] ?? 4) {
+        let fill = action.destructive ? TesseraTheme.Colors.danger : outermost ? TesseraTheme.Colors.primary : TesseraTheme.Colors.fg3
+        let ink = action.destructive ? TesseraTheme.Colors.dangerFg : outermost ? TesseraTheme.Colors.primaryFg : TesseraTheme.Colors.bg
+        VStack(spacing: TesseraTheme.space["1"] ?? 4) {
             if let icon = action.icon {
                 StructureIcon.image(icon).resizable().scaledToFit()
-                    .frame(width: HazelTheme.space["5"] ?? 20, height: HazelTheme.space["5"] ?? 20)
+                    .frame(width: TesseraTheme.space["5"] ?? 20, height: TesseraTheme.space["5"] ?? 20)
             }
-            Text(action.label).font(Inter.font(size: 12, weight: HazelTheme.Font.weightStrong)).lineLimit(1)
+            Text(action.label).font(Inter.font(size: 12, weight: TesseraTheme.Font.weightStrong)).lineLimit(1)
         }
         .foregroundStyle(ink.color)
-        .padding(.horizontal, HazelTheme.space["1"] ?? 4)
+        .padding(.horizontal, TesseraTheme.space["1"] ?? 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(fill.color)
         .contentShape(Rectangle())

@@ -16,8 +16,8 @@ const start = (preference: ThemePreference = theme) =>
 	Scene.start(AppearancePageNoDeps, { theme: preference })
 /** A `ThemePreview` extension by its kind (its props travel as `args`). */
 const preview = (kind: string): Locator.Locator =>
-	Locator.make(`<hz:ext ThemePreview ${kind}>`, (root) =>
-		Locator.all(root, Locator.tag("hz:ext")).filter(
+	Locator.make(`<ts:ext ThemePreview ${kind}>`, (root) =>
+		Locator.all(root, Locator.tag("ts:ext")).filter(
 			(node) => (node.props?.["args"] as { readonly kind?: string } | undefined)?.kind === kind,
 		),
 	)

@@ -6,7 +6,7 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
 import { CustomerAccountId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema, Stream } from "effect"
 import { Session } from "../../../../app/session"
 import * as Confirm from "../../../../components/ConfirmAction"
@@ -141,7 +141,7 @@ export class RunFlagAction extends Command.Service<RunFlagAction>()("hazel/custo
 	)
 }
 
-const FeatureFlagsDef = Hazel.component({
+const FeatureFlagsDef = Tessera.component({
 	name: "FeatureFlagsPage",
 	props: FeatureFlagsProps,
 	model: FeatureFlagsModel,

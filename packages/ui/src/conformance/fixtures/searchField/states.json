@@ -18,6 +18,10 @@
 		{
 			"prop": "placeholder",
 			"values": [null]
+		},
+		{
+			"prop": "style",
+			"values": ["bare"]
 		}
 	],
 	"cases": [

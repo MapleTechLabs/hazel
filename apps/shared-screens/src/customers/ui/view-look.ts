@@ -3,7 +3,7 @@
  * and the two fixed views ship one; a view that sets neither shows a muted dot.
  */
 import type * as Customers from "@hazel/domain/customers"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 
 export interface ViewLook {
 	readonly icon: Customers.ViewIcon | null
@@ -33,7 +33,7 @@ export const lookOf = (key: string, own: ViewLook | null): ViewLook =>
 			: NONE
 
 /** The look as a glyph: the icon in the view's colour (muted when none), or a dot in it. */
-export const viewGlyph = <Msg>(h: Hazel.H<Msg>, look: ViewLook) => {
+export const viewGlyph = <Msg>(h: Tessera.H<Msg>, look: ViewLook) => {
 	const tint = look.color ?? "muted"
 	return look.icon === null ? h.icon.dot().tint(tint) : h.icon.name(look.icon).tint(tint)
 }

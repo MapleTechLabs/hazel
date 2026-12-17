@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S4. `hz:navigation`: a `NavigationStack` over its children, the first the root and
+// Owned by lane S4. `ts:navigation`: a `NavigationStack` over its children, the first the root and
 // each later one pushed; `rootToolbar` joins the root's bar. The route and the stack follow each other (`NavigationRoute`).
 struct HzNavigation: View {
     let tree: Tree
@@ -26,7 +26,7 @@ struct HzNavigation: View {
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let screens = tree.content(of: node).map(\.id)
-        let recipe = HazelTheme.Recipes.navigation.style(sizeClass: .compact)
+        let recipe = TesseraTheme.Recipes.navigation.style(sizeClass: .compact)
         NavigationStack(path: $path) {
             Group {
                 if let root = screens.first.flatMap({ tree.node($0) }) {
@@ -45,7 +45,7 @@ struct HzNavigation: View {
                 // shows again at the root.
                 if let screen = tree.node(id) {
                     Group {
-                        if screen.tag == "hz:slot" {
+                        if screen.tag == "ts:slot" {
                             // A split view's detail of several children (`.detail(a, b)`): all of them.
                             VStack(alignment: .leading, spacing: 0) { NodeView(tree: tree, node: screen) }
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

@@ -4,7 +4,7 @@
  * without a policy.
  */
 import type * as Customers from "@hazel/domain/customers"
-import type { BadgeStyle, BadgeTone, Hazel } from "@hazel/ui/vocabulary/index"
+import type { BadgeStyle, BadgeTone, Tessera } from "@hazel/ui/vocabulary/index"
 import type { IconName } from "@hazel/ui/vocabulary/options"
 import { type IssueSlaRow, type SlaIcon, slaChipCopy, slaDisplayOf, type SlaTone } from "../data/sla"
 
@@ -22,7 +22,7 @@ const ICON = { clock: "clock", pause: "pause", check: "check" } as const satisfi
 
 /** The chip for an issue's SLA row at `nowMs`; `null` when it shows nothing. */
 export const slaChip = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{
 		sla: IssueSlaRow | undefined
 		nowMs: number

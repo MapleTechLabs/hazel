@@ -8,7 +8,7 @@ import {
 	type SeriesPoint,
 	type SignalEvidence,
 } from "@hazel/domain/customers"
-import type { Content, Hazel } from "@hazel/ui/vocabulary/index"
+import type { Content, Tessera } from "@hazel/ui/vocabulary/index"
 import { Match } from "effect"
 import { NO_VALUE } from "./badges"
 import {
@@ -49,7 +49,7 @@ const seriesOf = (
 
 /** The inline sparkline with its end dot (`regular` size by default). */
 const sparkline = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	label: string,
 	points: ReadonlyArray<SeriesPoint>,
 	falling: boolean,
@@ -60,7 +60,7 @@ const sparkline = <Msg>(
 }
 
 /** Two right-aligned lines: the figure, and what it means. */
-const lines = <Msg>(h: Hazel.H<Msg>, top: string, bottom: string | null, danger = false) =>
+const lines = <Msg>(h: Tessera.H<Msg>, top: string, bottom: string | null, danger = false) =>
 	h.stack
 		.density("tight")
 		.align("end")
@@ -74,14 +74,14 @@ const lines = <Msg>(h: Hazel.H<Msg>, top: string, bottom: string | null, danger 
 			bottom === null ? null : h.text.role("caption").tone("muted").numeric().children(bottom),
 		)
 
-const limitMeter = <Msg>(h: Hazel.H<Msg>, evidence: Of<"limit">) =>
+const limitMeter = <Msg>(h: Tessera.H<Msg>, evidence: Of<"limit">) =>
 	h.progress
 		.style("meter")
 		.value(evidence.limit <= 0 ? 0 : evidence.value / evidence.limit)
 		.label(`${evidence.metricName}: ${formatPct(evidence.pct, { digits: 0 })} of limit`)
 
 /** The queue row's evidence cell: one or two lines, or a sparkline or meter. */
-export const evidenceViz = <Msg>(h: Hazel.H<Msg>, evidence: SignalEvidence) =>
+export const evidenceViz = <Msg>(h: Tessera.H<Msg>, evidence: SignalEvidence) =>
 	Match.valueTags(evidence, {
 		amount: (evidence) =>
 			evidence.daysOverdue > 0
@@ -165,7 +165,7 @@ export const evidenceViz = <Msg>(h: Hazel.H<Msg>, evidence: SignalEvidence) =>
 	})
 
 /** One fact: its label, then its value at the row's end (today's `dl` row, `justify-between`). */
-const fact = <Msg>(h: Hazel.H<Msg>, label: string, value: string, danger = false) =>
+const fact = <Msg>(h: Tessera.H<Msg>, label: string, value: string, danger = false) =>
 	h.property
 		.style("justified")
 		.label(label)
@@ -178,7 +178,7 @@ const fact = <Msg>(h: Hazel.H<Msg>, label: string, value: string, danger = false
 		)
 
 /** Where a metered feature lands at its current pace. */
-const forecastFacts = <Msg>(h: Hazel.H<Msg>, forecast: LimitForecast) => [
+const forecastFacts = <Msg>(h: Tessera.H<Msg>, forecast: LimitForecast) => [
 	fact(
 		h,
 		`Projected by ${formatDay(forecast.day)}`,
@@ -194,14 +194,14 @@ const forecastFacts = <Msg>(h: Hazel.H<Msg>, forecast: LimitForecast) => [
 
 /** The side panel's evidence: the numbers as facts, with a chart where the evidence has a series. */
 export const evidenceDetail = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	evidence: SignalEvidence,
 	options: Readonly<{ now: Instant }>,
 ) => {
 	const date = (at: string | null) =>
 		at === null ? NO_VALUE : formatDate(new Date(at), { now: options.now })
 	type Entry = ReturnType<typeof fact<Msg>> | null
-	const facts = (entries: ReadonlyArray<Entry>, chart?: Hazel.NoTextInput<Msg>) =>
+	const facts = (entries: ReadonlyArray<Entry>, chart?: Tessera.NoTextInput<Msg>) =>
 		h.stack.density("cozy").children(chart ?? null, h.stack.density("snug").children(...entries))
 	return Match.valueTags(evidence, {
 		amount: (evidence) =>

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S2. `hz:dropZone`: the recipe's dashed region (its icon, label and description) as one
+// Owned by lane S2. `ts:dropZone`: the recipe's dashed region (its icon, label and description) as one
 // button. A phone takes no drops from other apps in practice, so the tap is the way in: it raises
 // `press`, as the web's click and "browse" do, and the screen opens its picker (`Files.pick`). `files`
 // (a drop) is not raised here. `loading` keeps it on screen and readable but swallows taps.
@@ -14,7 +14,7 @@ struct HzDropZone: View {
         let label = node.string("label") ?? ""
         let description = node.string("description")
         let loading = node.flag("loading"), disabled = node.flag("disabled")
-        var states: Set<HazelTheme.State> = []
+        var states: Set<TesseraTheme.State> = []
         if disabled { states.insert(.disabled) }
         if loading { states.insert(.loading) }
 
@@ -27,7 +27,7 @@ struct HzDropZone: View {
         }
         .buttonStyle(DropZoneFace(
             label: label, description: description, icon: Self.icon(node.string("icon"), accept: node.string("accept")),
-            states: states, sizeClass: HazelTheme.SizeClass(horizontalSizeClass)))
+            states: states, sizeClass: TesseraTheme.SizeClass(horizontalSizeClass)))
         .disabled(disabled)
         .accessibilityLabel(label)
         .accessibilityHint(description ?? "")
@@ -48,8 +48,8 @@ private struct DropZoneFace: ButtonStyle {
     let label: String
     let description: String?
     let icon: String
-    let states: Set<HazelTheme.State>
-    let sizeClass: HazelTheme.SizeClass
+    let states: Set<TesseraTheme.State>
+    let sizeClass: TesseraTheme.SizeClass
 
     func makeBody(configuration: Configuration) -> some View {
         Face(face: self, pressed: configuration.isPressed)
@@ -64,7 +64,7 @@ private struct DropZoneFace: ButtonStyle {
         var body: some View {
             var states = face.states
             if pressed || hovering { states.insert(.hover) }
-            let s = HazelTheme.Recipes.dropZone.styles(
+            let s = TesseraTheme.Recipes.dropZone.styles(
                 ["icon", "text", "label", "description"], states: states, sizeClass: face.sizeClass)
             let root = s[""]!, iconPart = s["icon"]!, text = s["text"]!
             let shape = root.shape

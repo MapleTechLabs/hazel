@@ -72,7 +72,7 @@ struct ChildrenView: View {
     var body: some View {
         let _ = RenderCounter.recordList(node.id)
         ForEach(node.children, id: \.self) { id in
-            if let child = tree.node(id), slots || child.tag != "hz:slot" { NodeView(tree: tree, node: child) }
+            if let child = tree.node(id), slots || child.tag != "ts:slot" { NodeView(tree: tree, node: child) }
         }
     }
 }

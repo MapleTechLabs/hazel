@@ -4,7 +4,7 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { BotId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
 import { catchCommonWith, type FailureMessage, toFailureMessage } from "../lib/failure-message"
@@ -62,7 +62,7 @@ export class DeleteBot extends Command.Service<DeleteBot>()("hazel/modals/Delete
 	)
 }
 
-export const DeleteBotModalNoDeps = Hazel.component({
+export const DeleteBotModalNoDeps = Tessera.component({
 	name: "DeleteBotModal",
 	props: DeleteBotProps,
 	model: DeleteBotModel,

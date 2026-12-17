@@ -1,5 +1,5 @@
 /**
- * The `GifPicker` extension on the web (`emoji-gif-picker`): drawn into the `hz:ext`
+ * The `GifPicker` extension on the web (`emoji-gif-picker`): drawn into the `ts:ext`
  * placeholder, a non-modal panel like today's (`gif-picker/view.ts`): the search field, category
  * chips while nothing is typed, two columns of stills that animate under the pointer or focus, a
  * pager at the end and the KLIPY attribution. The screen owns the search: typing raises `query`
@@ -31,70 +31,70 @@ const CHIPS = 12
 // the rows under the field make up the 4px its header gives up.
 const css = `
 /* The panel draws in the top layer, so its placeholder takes no room under the composer. */
-[data-hz=ext][data-ext=GifPicker] { margin: 0; }
-[data-hz-part=gifPanel] {
+[data-ts=ext][data-ext=GifPicker] { margin: 0; }
+[data-ts-part=gifPanel] {
 	display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
-	width: min(calc(100vw - var(--hz-space-4)), calc(var(--hz-space-20) * 5)); height: min(var(--hz-space-105), 60dvh);
-	border: 1px solid var(--hz-color-overlay-border); border-radius: var(--hz-radius-xl);
-	background: var(--hz-color-overlay); color: var(--hz-color-overlay-fg); box-shadow: var(--hz-shadow-lg);
-	font-family: var(--hz-font-sans);
+	width: min(calc(100vw - var(--ts-space-4)), calc(var(--ts-space-20) * 5)); height: min(var(--ts-space-105), 60dvh);
+	border: 1px solid var(--ts-color-overlay-border); border-radius: var(--ts-radius-xl);
+	background: var(--ts-color-overlay); color: var(--ts-color-overlay-fg); box-shadow: var(--ts-shadow-lg);
+	font-family: var(--ts-font-sans);
 }
-@media (width >= 48rem) { [data-hz-part=gifPanel] { width: calc(var(--hz-space-20) * 5); height: var(--hz-space-105); } }
-[data-hz-part=gifPanel] [data-hz-part=gifHeader] { flex: none; padding: var(--hz-space-2) var(--hz-space-2) var(--hz-space-1); }
-[data-hz-part=gifPanel] [data-hz-part=gifSearchBox] {
-	display: flex; align-items: center; gap: var(--hz-space-2); min-height: var(--hz-space-9);
-	padding-inline: var(--hz-space-2_5); border-radius: var(--hz-radius-lg); background: var(--hz-color-field); color: var(--hz-color-muted-fg);
+@media (width >= 48rem) { [data-ts-part=gifPanel] { width: calc(var(--ts-space-20) * 5); height: var(--ts-space-105); } }
+[data-ts-part=gifPanel] [data-ts-part=gifHeader] { flex: none; padding: var(--ts-space-2) var(--ts-space-2) var(--ts-space-1); }
+[data-ts-part=gifPanel] [data-ts-part=gifSearchBox] {
+	display: flex; align-items: center; gap: var(--ts-space-2); min-height: var(--ts-space-9);
+	padding-inline: var(--ts-space-2_5); border-radius: var(--ts-radius-lg); background: var(--ts-color-field); color: var(--ts-color-muted-fg);
 }
-[data-hz-part=gifPanel] [data-hz-part=gifSearchBox]:is(:hover, :focus-within) { background: var(--hz-color-field-hover); }
-[data-hz-part=gifPanel] [data-hz-part=gifSearchBox] > [data-hz-part=gifSearchIcon] { width: var(--hz-space-4); height: var(--hz-space-4); flex: none; }
-[data-hz-part=gifPanel] [data-hz-part=search] {
-	flex: 1; min-width: 0; border: 0; background: transparent; color: var(--hz-color-fg); outline: none;
-	font-size: var(--hz-text-body-size); line-height: var(--hz-text-body-leading);
+[data-ts-part=gifPanel] [data-ts-part=gifSearchBox]:is(:hover, :focus-within) { background: var(--ts-color-field-hover); }
+[data-ts-part=gifPanel] [data-ts-part=gifSearchBox] > [data-ts-part=gifSearchIcon] { width: var(--ts-space-4); height: var(--ts-space-4); flex: none; }
+[data-ts-part=gifPanel] [data-ts-part=search] {
+	flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ts-color-fg); outline: none;
+	font-size: var(--ts-text-body-size); line-height: var(--ts-text-body-leading);
 }
-[data-hz-part=gifPanel] [data-hz-part=search]:is(:focus, :focus-visible) { outline: none; }
-[data-hz-part=gifPanel] [data-hz-part=search]::placeholder { color: var(--hz-color-muted-fg); opacity: 1; }
-[data-hz-part=gifPanel] [data-hz-part=search]::-webkit-search-cancel-button { display: none; }
-[data-hz-part=gifPanel] [data-hz-part=gifChips] { display: flex; flex: none; gap: var(--hz-space-1_5); overflow-x: auto; padding: var(--hz-space-1) var(--hz-space-3); scrollbar-width: none; }
-[data-hz-part=gifPanel] [data-hz-part=gifChip] {
-	flex: none; height: var(--hz-space-7); padding-inline: var(--hz-space-2_5); border: 1px solid var(--hz-color-border);
-	border-radius: var(--hz-radius-md); background: transparent; color: var(--hz-color-muted-fg); cursor: pointer;
-	font: inherit; font-weight: var(--hz-weight-strong); font-size: var(--hz-text-caption-size); line-height: var(--hz-text-caption-leading); white-space: nowrap;
+[data-ts-part=gifPanel] [data-ts-part=search]:is(:focus, :focus-visible) { outline: none; }
+[data-ts-part=gifPanel] [data-ts-part=search]::placeholder { color: var(--ts-color-muted-fg); opacity: 1; }
+[data-ts-part=gifPanel] [data-ts-part=search]::-webkit-search-cancel-button { display: none; }
+[data-ts-part=gifPanel] [data-ts-part=gifChips] { display: flex; flex: none; gap: var(--ts-space-1_5); overflow-x: auto; padding: var(--ts-space-1) var(--ts-space-3); scrollbar-width: none; }
+[data-ts-part=gifPanel] [data-ts-part=gifChip] {
+	flex: none; height: var(--ts-space-7); padding-inline: var(--ts-space-2_5); border: 1px solid var(--ts-color-border);
+	border-radius: var(--ts-radius-md); background: transparent; color: var(--ts-color-muted-fg); cursor: pointer;
+	font: inherit; font-weight: var(--ts-weight-strong); font-size: var(--ts-text-caption-size); line-height: var(--ts-text-caption-leading); white-space: nowrap;
 }
-[data-hz-part=gifPanel] [data-hz-part=gifChip]:hover { background: var(--hz-color-secondary); color: var(--hz-color-fg); }
-[data-hz-part=gifPanel] [data-hz-part=gifChip][data-selected] { background: var(--hz-color-chip-selected); border-color: var(--hz-color-chip-selected-border); color: var(--hz-color-fg); }
-[data-hz-part=gifPanel] [data-hz-part=gifNote] { display: flex; flex: none; align-items: center; gap: var(--hz-space-2); padding: var(--hz-space-1) var(--hz-space-3); color: var(--hz-color-muted-fg); font-size: var(--hz-text-caption-size); }
-[data-hz-part=gifPanel] [data-hz-part=gifResults] { position: relative; flex: 1; overflow-x: hidden; overflow-y: auto; padding: var(--hz-space-1) var(--hz-space-3) 0; overscroll-behavior: contain; }
-[data-hz-part=gifPanel] [data-hz-part=gifs] { columns: 2; column-gap: var(--hz-space-2); margin: 0; padding: 0; list-style: none; }
-[data-hz-part=gifPanel] [data-hz-part=gif] {
-	display: block; width: 100%; margin-bottom: var(--hz-space-2); padding: 0; border: 0; overflow: hidden; break-inside: avoid;
-	border-radius: var(--hz-radius-md); background: color-mix(in oklab, var(--hz-color-muted) 60%, transparent); cursor: pointer; outline: none;
+[data-ts-part=gifPanel] [data-ts-part=gifChip]:hover { background: var(--ts-color-secondary); color: var(--ts-color-fg); }
+[data-ts-part=gifPanel] [data-ts-part=gifChip][data-selected] { background: var(--ts-color-chip-selected); border-color: var(--ts-color-chip-selected-border); color: var(--ts-color-fg); }
+[data-ts-part=gifPanel] [data-ts-part=gifNote] { display: flex; flex: none; align-items: center; gap: var(--ts-space-2); padding: var(--ts-space-1) var(--ts-space-3); color: var(--ts-color-muted-fg); font-size: var(--ts-text-caption-size); }
+[data-ts-part=gifPanel] [data-ts-part=gifResults] { position: relative; flex: 1; overflow-x: hidden; overflow-y: auto; padding: var(--ts-space-1) var(--ts-space-3) 0; overscroll-behavior: contain; }
+[data-ts-part=gifPanel] [data-ts-part=gifs] { columns: 2; column-gap: var(--ts-space-2); margin: 0; padding: 0; list-style: none; }
+[data-ts-part=gifPanel] [data-ts-part=gif] {
+	display: block; width: 100%; margin-bottom: var(--ts-space-2); padding: 0; border: 0; overflow: hidden; break-inside: avoid;
+	border-radius: var(--ts-radius-md); background: color-mix(in oklab, var(--ts-color-muted) 60%, transparent); cursor: pointer; outline: none;
 }
-[data-hz-part=gifPanel] [data-hz-part=gif]:hover { opacity: 0.9; }
-[data-hz-part=gifPanel] [data-hz-part=gif]:focus-visible { box-shadow: 0 0 0 2px var(--hz-color-ring); }
-[data-hz-part=gifPanel] [data-hz-part=gif] > img { display: block; width: 100%; height: 100%; object-fit: cover; }
-[data-hz-part=gifPanel] [data-hz-part=gifState] {
+[data-ts-part=gifPanel] [data-ts-part=gif]:hover { opacity: 0.9; }
+[data-ts-part=gifPanel] [data-ts-part=gif]:focus-visible { box-shadow: 0 0 0 2px var(--ts-color-ring); }
+[data-ts-part=gifPanel] [data-ts-part=gif] > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+[data-ts-part=gifPanel] [data-ts-part=gifState] {
 	position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-	gap: var(--hz-space-3); padding-inline: var(--hz-space-6); text-align: center; color: var(--hz-color-muted-fg);
-	font-size: var(--hz-text-label-size); line-height: var(--hz-text-label-leading);
+	gap: var(--ts-space-3); padding-inline: var(--ts-space-6); text-align: center; color: var(--ts-color-muted-fg);
+	font-size: var(--ts-text-label-size); line-height: var(--ts-text-label-leading);
 }
-[data-hz-part=gifPanel] [data-hz-part=gifStateTitle] { color: var(--hz-color-fg); font-weight: var(--hz-weight-strong); }
-[data-hz-part=gifPanel] [data-hz-part=gifPager] { display: flex; flex-direction: column; align-items: center; gap: var(--hz-space-2); padding-block: var(--hz-space-4); color: var(--hz-color-muted-fg); font-size: var(--hz-text-caption-size); }
-[data-hz-part=gifPanel] [data-hz-spinner] { width: var(--hz-space-5); height: var(--hz-space-5); color: var(--hz-color-muted-fg); }
-[data-hz-part=gifPanel] [data-hz-part=gifRetry] {
-	height: var(--hz-space-8); padding-inline: var(--hz-space-3); border: 1px solid var(--hz-color-border); border-radius: var(--hz-radius-lg);
-	background: transparent; color: var(--hz-color-fg); cursor: pointer; font: inherit; font-weight: var(--hz-weight-strong); box-shadow: var(--hz-shadow-xs);
+[data-ts-part=gifPanel] [data-ts-part=gifStateTitle] { color: var(--ts-color-fg); font-weight: var(--ts-weight-strong); }
+[data-ts-part=gifPanel] [data-ts-part=gifPager] { display: flex; flex-direction: column; align-items: center; gap: var(--ts-space-2); padding-block: var(--ts-space-4); color: var(--ts-color-muted-fg); font-size: var(--ts-text-caption-size); }
+[data-ts-part=gifPanel] [data-ts-spinner] { width: var(--ts-space-5); height: var(--ts-space-5); color: var(--ts-color-muted-fg); }
+[data-ts-part=gifPanel] [data-ts-part=gifRetry] {
+	height: var(--ts-space-8); padding-inline: var(--ts-space-3); border: 1px solid var(--ts-color-border); border-radius: var(--ts-radius-lg);
+	background: transparent; color: var(--ts-color-fg); cursor: pointer; font: inherit; font-weight: var(--ts-weight-strong); box-shadow: var(--ts-shadow-xs);
 }
-[data-hz-part=gifPanel] [data-hz-part=gifRetry]:hover { background: var(--hz-color-secondary); }
-[data-hz-part=gifPanel] :is([data-hz-part=gifChip], [data-hz-part=gifRetry], [data-hz-part=gifLink]):focus-visible {
-	outline: 2px solid var(--hz-color-ring); outline-offset: 1px;
+[data-ts-part=gifPanel] [data-ts-part=gifRetry]:hover { background: var(--ts-color-secondary); }
+[data-ts-part=gifPanel] :is([data-ts-part=gifChip], [data-ts-part=gifRetry], [data-ts-part=gifLink]):focus-visible {
+	outline: 2px solid var(--ts-color-ring); outline-offset: 1px;
 }
-[data-hz-part=gifPanel] [data-hz-part=gifLink] {
-	padding: 0; border: 0; background: none; color: var(--hz-color-fg); cursor: pointer; font: inherit; font-weight: var(--hz-weight-strong);
+[data-ts-part=gifPanel] [data-ts-part=gifLink] {
+	padding: 0; border: 0; background: none; color: var(--ts-color-fg); cursor: pointer; font: inherit; font-weight: var(--ts-weight-strong);
 }
-[data-hz-part=gifPanel] [data-hz-part=gifLink]:hover { text-decoration: underline; text-underline-offset: 2px; }
-[data-hz-part=gifPanel] [data-hz-part=gifFooter] { display: flex; flex: none; justify-content: flex-end; padding: var(--hz-space-1_5) var(--hz-space-3); border-top: 1px solid var(--hz-color-overlay-border); }
-[data-hz-part=gifPanel] [data-hz-part=gifAttribution] { color: var(--hz-color-muted-fg); font-size: var(--hz-text-micro-size); font-weight: var(--hz-weight-strong); text-decoration: none; }
-[data-hz-part=gifPanel] [data-hz-part=gifAttribution]:hover { color: var(--hz-color-fg); }
+[data-ts-part=gifPanel] [data-ts-part=gifLink]:hover { text-decoration: underline; text-underline-offset: 2px; }
+[data-ts-part=gifPanel] [data-ts-part=gifFooter] { display: flex; flex: none; justify-content: flex-end; padding: var(--ts-space-1_5) var(--ts-space-3); border-top: 1px solid var(--ts-color-overlay-border); }
+[data-ts-part=gifPanel] [data-ts-part=gifAttribution] { color: var(--ts-color-muted-fg); font-size: var(--ts-text-micro-size); font-weight: var(--ts-weight-strong); text-decoration: none; }
+[data-ts-part=gifPanel] [data-ts-part=gifAttribution]:hover { color: var(--ts-color-fg); }
 `
 
 const installed = new WeakSet<Document>()
@@ -102,7 +102,7 @@ const ensureCss = (document: Document) => {
 	if (installed.has(document)) return
 	installed.add(document)
 	const style = document.createElement("style")
-	style.dataset.hzRenderer = "gifPicker"
+	style.dataset.tsRenderer = "gifPicker"
 	style.textContent = css
 	document.head.append(style)
 }
@@ -147,7 +147,7 @@ registerWebExtension(GifPicker, (container, initial, send) => {
 	let timer: ReturnType<typeof setTimeout> | undefined
 	let hovered: string | undefined
 
-	const tiles = () => [...results.querySelectorAll<HTMLButtonElement>("[data-hz-part=gif]")]
+	const tiles = () => [...results.querySelectorAll<HTMLButtonElement>("[data-ts-part=gif]")]
 	const retryButton = (name: string, label: string, event: "retry" | "retryCategories") => {
 		const button = textPart(document, "button", name, label) as HTMLButtonElement
 		button.type = "button"
@@ -169,13 +169,13 @@ registerWebExtension(GifPicker, (container, initial, send) => {
 		}
 		chips.hidden = false
 		if (props.categoriesFailed === true) {
-			chips.dataset.hzPart = "gifNote"
+			chips.dataset.tsPart = "gifNote"
 			return chips.replaceChildren(
 				document.createTextNode("Couldn't load categories."),
 				retryButton("gifLink", "Try again", "retryCategories"),
 			)
 		}
-		chips.dataset.hzPart = "gifChips"
+		chips.dataset.tsPart = "gifChips"
 		chips.replaceChildren(
 			...categories.slice(0, CHIPS).map((category) => {
 				const chip = textPart(document, "button", "gifChip", category.label) as HTMLButtonElement

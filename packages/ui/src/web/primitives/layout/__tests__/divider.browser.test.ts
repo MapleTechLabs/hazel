@@ -27,13 +27,13 @@ afterEach(() => {
 const make = ({ key, create }: WebPrimitive): Primitive =>
 	create({
 		document,
-		tag: `hz:${key}`,
+		tag: `ts:${key}`,
 		outer: (tagName) => {
 			const node = document.createElement(tagName)
-			node.dataset.hz = key
+			node.dataset.ts = key
 			return node
 		},
-		self: (node, set) => ({ tag: `hz:${key}`, outer: node, content: node, set, events: undefined }),
+		self: (node, set) => ({ tag: `ts:${key}`, outer: node, content: node, set, events: undefined }),
 	})
 
 /** A 384px column (the auth card's width) holding `child`. */
@@ -80,7 +80,7 @@ describe.runIf(inBrowser)("divider layout", () => {
 		const divider = make(Divider.primitive)
 		divider.set("label", "or")
 		const frame = column(divider.outer)
-		const part = (name: string) => divider.outer.querySelector(`[data-hz-part="${name}"]`)!
+		const part = (name: string) => divider.outer.querySelector(`[data-ts-part="${name}"]`)!
 		const [start, label, end] = [part("lineStart"), part("label"), part("lineEnd")].map(box)
 
 		expect(box(divider.outer).width).toBe(384)

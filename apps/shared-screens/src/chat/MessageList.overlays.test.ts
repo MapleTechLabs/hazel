@@ -87,15 +87,15 @@ const deliver = (s: Steps, name: string, message: MessageListMessage) => {
 
 /** The nth message row (oldest first). */
 const row = (index: number): Locator.Locator =>
-	Locator.make(`<hz:message> #${index}`, (root) => {
-		const found = Locator.all(root, Locator.tag("hz:message"))[index]
+	Locator.make(`<ts:message> #${index}`, (root) => {
+		const found = Locator.all(root, Locator.tag("ts:message"))[index]
 		return found === undefined ? [] : [found]
 	})
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
-const popover = Locator.tag("hz:popover")
+const popover = Locator.tag("ts:popover")
 const inPopover = (locator: Locator.Locator) => Locator.inside(popover, locator)
 const rowData = (s: { get: (locator: Locator.Locator) => Locator.Node }, index: number) =>
 	s.get(row(index)).props?.["row"] as Content.MessageRow
@@ -175,7 +175,7 @@ describe("message overlays", () => {
 			.expect(inPopover(byProp("button", "label", "Message")))
 			.toExist()
 		// No presence row yet: the avatar's dot says offline.
-		expect(s.get(inPopover(Locator.tag("hz:avatar"))).props?.["presence"]).toBe("offline")
+		expect(s.get(inPopover(Locator.tag("ts:avatar"))).props?.["presence"]).toBe("offline")
 		deliver(
 			s,
 			"profilePresence",
@@ -190,7 +190,7 @@ describe("message overlays", () => {
 		)
 			.expect(inPopover(Locator.text("On holiday")))
 			.toExist()
-		expect(s.get(inPopover(Locator.tag("hz:avatar"))).props?.["presence"]).toBe("away")
+		expect(s.get(inPopover(Locator.tag("ts:avatar"))).props?.["presence"]).toBe("away")
 		s.fire(popover, "dismiss")
 		expect(s.get(popover).props?.["open"]).toBeFalsy()
 		expect(s.subscriptions.some((key) => key.startsWith("profilePresence"))).toBe(false)

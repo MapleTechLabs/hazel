@@ -1,7 +1,7 @@
 /** A small `hazel` fixture for the wire goldens and DOM tests: select, reorder and remove keyed rows. */
 import { UiSchema } from "@effect/ui"
 import { Schema } from "effect"
-import { Hazel } from "../vocabulary/index.ts"
+import { Tessera } from "../vocabulary/index.ts"
 
 export const RowsMessage = UiSchema.TaggedEnum({
 	PressedRow: { id: Schema.String },
@@ -9,7 +9,7 @@ export const RowsMessage = UiSchema.TaggedEnum({
 	Removed: { id: Schema.String },
 })
 
-export const Rows = Hazel.component({
+export const Rows = Tessera.component({
 	name: "Rows",
 	props: Schema.Struct({}),
 	model: Schema.Struct({ ids: Schema.Array(Schema.String), selected: Schema.NullOr(Schema.String) }),

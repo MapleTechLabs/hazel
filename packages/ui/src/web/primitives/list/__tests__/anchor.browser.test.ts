@@ -28,13 +28,13 @@ const frames = (count = 3) =>
 const mount = (parent: HTMLElement, props: Readonly<Record<string, Plain>>) => {
 	const made: Primitive = List.primitive.create({
 		document,
-		tag: "hz:list",
+		tag: "ts:list",
 		outer: (tagName) => {
 			const node = document.createElement(tagName)
-			node.dataset.hz = "list"
+			node.dataset.ts = "list"
 			return node
 		},
-		self: (node, set) => ({ tag: "hz:list", outer: node, content: node, set, events: undefined }),
+		self: (node, set) => ({ tag: "ts:list", outer: node, content: node, set, events: undefined }),
 	})
 	const fired: Array<string> = []
 	made.events = {
@@ -46,11 +46,11 @@ const mount = (parent: HTMLElement, props: Readonly<Record<string, Plain>>) => {
 	}
 	for (const [name, value] of Object.entries(props)) made.set(name, value)
 	parent.append(made.outer)
-	const viewport = made.outer.querySelector<HTMLElement>("[data-hz-part=viewport]")!
+	const viewport = made.outer.querySelector<HTMLElement>("[data-ts-part=viewport]")!
 	const addRows = (count: number) => {
 		for (let index = 0; index < count; index++) {
 			const row = document.createElement("div")
-			row.dataset.hz = "message"
+			row.dataset.ts = "message"
 			// Padding and a border, which a skipped row's intrinsic size must not count twice.
 			row.style.cssText = "padding-block: 4px; border-top: 1px solid"
 			const body = document.createElement("div")
@@ -101,7 +101,7 @@ describe.runIf(inBrowser)("list anchoring in a real browser", () => {
 		const before = lastTop()
 		// The band's observer marks the far rows offscreen over the next frames.
 		await frames(6)
-		expect(list.made.content.querySelector("[data-hz-offscreen]")).not.toBeNull()
+		expect(list.made.content.querySelector("[data-ts-offscreen]")).not.toBeNull()
 		expect(list.viewport.scrollHeight).toBe(height)
 		expect(lastTop()).toBe(before)
 		expect(atEnd(list.viewport)).toBe(true)

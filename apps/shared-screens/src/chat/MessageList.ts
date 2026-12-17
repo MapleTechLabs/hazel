@@ -6,7 +6,7 @@
 import { Subscription } from "@effect/ui"
 import { ChannelId, HtmlRenderId, MessageId, UserId } from "@hazel/schema"
 import { HtmlRender } from "@hazel/ui/extensions/HtmlRender"
-import { Content, Hazel, type IconName, type MessageAction } from "@hazel/ui/vocabulary/index"
+import { Content, Tessera, type IconName, type MessageAction } from "@hazel/ui/vocabulary/index"
 import { Effect, Match, Option, Schema, Stream } from "effect"
 import { ShowToast } from "../app/requests"
 import { VoicePresence } from "../app/voice"
@@ -548,7 +548,7 @@ const jumping = (model: MessageListModel, channelId: ChannelId, id: MessageId) =
 				commands: [LocateMessage.make({ channelId, messageId: id })] as const,
 			}
 
-export const MessageList = Hazel.component({
+export const MessageList = Tessera.component({
 	name: "MessageList",
 	props: MessageListProps,
 	model: MessageListModel,

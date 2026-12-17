@@ -5,7 +5,7 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { OrganizationId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Match, Schema } from "effect"
 import { Navigate, OpenModal, SignOut } from "../app/requests"
 import { accountEntries, ChromeHrefs, choiceOf, initialsOf, switcherEntries } from "./menus"
@@ -72,7 +72,7 @@ export const OrgSwitcherProps = Schema.Struct({
 })
 export type OrgSwitcherProps = typeof OrgSwitcherProps.Type
 
-export const OrgSwitcher = Hazel.component({
+export const OrgSwitcher = Tessera.component({
 	name: "OrgSwitcher",
 	props: OrgSwitcherProps,
 	model: ChromeModel,
@@ -129,7 +129,7 @@ export const AccountMenuProps = Schema.Struct({
 })
 export type AccountMenuProps = typeof AccountMenuProps.Type
 
-export const AccountMenu = Hazel.component({
+export const AccountMenu = Tessera.component({
 	name: "AccountMenu",
 	props: AccountMenuProps,
 	model: ChromeModel,

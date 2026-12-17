@@ -5,7 +5,7 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { BotId, OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { ShowToast } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
@@ -81,7 +81,7 @@ export const matching = (bots: ReadonlyArray<PublicBot>, search: string): Readon
 			)
 }
 
-const MarketplaceDef = Hazel.component({
+const MarketplaceDef = Tessera.component({
 	name: "MarketplacePage",
 	props: MarketplaceProps,
 	model: MarketplaceModel,

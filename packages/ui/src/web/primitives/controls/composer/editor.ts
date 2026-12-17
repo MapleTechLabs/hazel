@@ -42,13 +42,13 @@ export interface ComposerEditor {
 }
 
 /** Marks a transaction the Model made, so it is not reported back as an edit. */
-const modelKey = new PluginKey("hz-model-edit")
+const modelKey = new PluginKey("ts-model-edit")
 
 const mentionView =
 	(host: EditorHost) =>
 	(node: ProseMirrorNode, view: EditorView): NodeView => {
 		const dom = view.dom.ownerDocument.createElement("span")
-		dom.dataset.hzPart = "mention"
+		dom.dataset.tsPart = "mention"
 		dom.dataset.kind = node.attrs.kind
 		dom.contentEditable = "false"
 		dom.textContent = `@${host.nameOf(node.attrs.id)}`

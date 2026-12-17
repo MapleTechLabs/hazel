@@ -1,5 +1,5 @@
 {
-	"about": "hz:emojiPicker open: the search field over the built-in categories (an island supplies the full set).",
+	"about": "ts:emojiPicker open: the search field over the built-in categories (an island supplies the full set).",
 	"frame": "inline",
 	"root": { "tag": "emojiPicker", "props": { "open": true }, "events": ["select", "dismiss"] },
 	"aria": [

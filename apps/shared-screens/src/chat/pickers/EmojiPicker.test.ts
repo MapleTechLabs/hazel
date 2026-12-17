@@ -50,7 +50,7 @@ const data: EmojiData = {
 
 const recent = (emoji: string): RecentEmoji => ({ emoji, label: "", imageUrl: null })
 
-const picker = Locator.tag("hz:emojiPicker")
+const picker = Locator.tag("ts:emojiPicker")
 
 /** A `KeyValue` over a Map, seeded with `entries`. */
 const memoryStore = (entries: ReadonlyArray<readonly [string, string]> = []) => {

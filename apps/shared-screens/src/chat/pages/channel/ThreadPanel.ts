@@ -8,7 +8,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { CALL_CHAT_NAME, DEFAULT_THREAD_NAME } from "@hazel/domain/thread-id"
 import { ChannelId, ChannelMemberId, MessageId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { and, eq, isNull } from "@tanstack/db"
 import { Effect, Layer, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
@@ -272,7 +272,7 @@ export const CALL_CHAT_EMPTY = {
 	description: "Share a link or a note with everyone in the call. It stays on the call's card afterwards.",
 }
 
-const Def = Hazel.component({
+const Def = Tessera.component({
 	name: "ThreadPanel",
 	props: ThreadPanelProps,
 	model: ThreadPanelModel,

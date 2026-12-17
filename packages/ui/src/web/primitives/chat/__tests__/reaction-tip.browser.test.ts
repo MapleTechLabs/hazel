@@ -31,7 +31,7 @@ describe.runIf(inBrowser)("reaction pill tooltip", () => {
 			() => {},
 		)
 		document.body.append(pill)
-		const bubble = pill.querySelector<HTMLElement>('[data-hz-part="bubble"]')!
+		const bubble = pill.querySelector<HTMLElement>('[data-ts-part="bubble"]')!
 		expect(getComputedStyle(bubble).display).toBe("none")
 		expect(bubble.getBoundingClientRect().width).toBe(0)
 		Surface.showPanel(bubble, { modal: false, inPlace: false })

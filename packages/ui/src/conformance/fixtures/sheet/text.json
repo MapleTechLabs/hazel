@@ -1,5 +1,5 @@
 {
-	"about": "hz:sheet open over one line of text (lane S3): the title row with its close button, then the children.",
+	"about": "ts:sheet open over one line of text (lane S3): the title row with its close button, then the children.",
 	"frame": "screen",
 	"root": {
 		"tag": "sheet",

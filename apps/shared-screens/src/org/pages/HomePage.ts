@@ -7,7 +7,7 @@ import { ClientData } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
 import { ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import type { RowAction } from "@hazel/ui/vocabulary/content"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Effect, Match, Schema } from "effect"
 import { initialsOf } from "../../activity/format"
@@ -159,7 +159,7 @@ const MEMBER_ACTIONS: ReadonlyArray<RowAction> = [
 	{ id: "copy-email", label: "Copy email", icon: "copy" },
 ]
 
-const HomeDef = Hazel.component({
+const HomeDef = Tessera.component({
 	name: "HomePage",
 	props: HomeProps,
 	model: HomeModel,

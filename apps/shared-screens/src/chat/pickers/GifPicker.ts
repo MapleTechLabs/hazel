@@ -6,7 +6,7 @@
  */
 import { Query, Subscription, UiSchema } from "@effect/ui"
 import { GifCategory, GifPicker as GifPickerExtension, GifItem } from "@hazel/ui/extensions/GifPicker"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema, Stream } from "effect"
 
 /** One result: the HD URL a pick sends, the small still and its animation, and its size. */
@@ -116,7 +116,7 @@ export const categoriesStream = Stream.fromEffect(
 	),
 )
 
-export const GifPicker = Hazel.component({
+export const GifPicker = Tessera.component({
 	name: "GifPicker",
 	props: GifPickerProps,
 	model: GifPickerModel,

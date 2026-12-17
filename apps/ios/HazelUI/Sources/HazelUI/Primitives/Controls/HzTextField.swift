@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S2. `hz:textField` (G5's field, moved here): a native `TextField` that owns its text
+// Owned by lane S2. `ts:textField` (G5's field, moved here): a native `TextField` that owns its text
 // while editing and takes Model `value`s by the revision rule (`TextRevisions`). Return submits and
 // keeps the keyboard up, so typing goes on into a field the Model cleared. `submitLabel`
 // (`p5-submit-label`, `FieldSubmit`) names the return key and what it does.
@@ -15,16 +15,16 @@ struct HzTextField: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let disabled = node.flag("disabled"), readOnly = node.flag("readOnly")
         let error = node.string("error")
         var flags: Set<String> = []
         if readOnly { flags.insert("readOnly") }
         if node.flag("monospace") { flags.insert("monospace") }
         if error != nil { flags.insert("invalid") }
-        var states: Set<HazelTheme.State> = disabled ? [.disabled] : []
+        var states: Set<TesseraTheme.State> = disabled ? [.disabled] : []
         if hovering { states.insert(.hover) }
-        let s = HazelTheme.Recipes.textField.styles(
+        let s = TesseraTheme.Recipes.textField.styles(
             ["label", "caption", "required", "control", "prefix", "input", "suffix", "description", "error"],
             flags: flags, states: states, sizeClass: sizeClass)
         // The recipe's `control` is the box; `input` is the text inside it, between optional affixes.
@@ -37,7 +37,7 @@ struct HzTextField: View {
                 if let prefix = node.string("prefix") { Text(prefix).hzText(s["prefix"]!, sizeClass) }
                 // Read-only keeps focus and selection; writes are dropped, so the text never changes.
                 TextField(text: readOnly ? .constant(input.text) : input.binding, selection: $input.selection,
-                          prompt: Text(node.string("placeholder") ?? "").foregroundStyle(HazelTheme.Colors.mutedFg.color)) {
+                          prompt: Text(node.string("placeholder") ?? "").foregroundStyle(TesseraTheme.Colors.mutedFg.color)) {
                     Text(label)
                 }
                 .font(field.controlFont(sizeClass))
@@ -53,7 +53,7 @@ struct HzTextField: View {
                     FieldSubmit.run(tree, node, default: "default", submit: input.submit, focused: $focused)
                 }
                 .accessibilityLabel(label)
-                .accessibilityIdentifier("hz-textField")
+                .accessibilityIdentifier("ts-textField")
                 if let suffix = node.string("suffix") { Text(suffix).hzText(s["suffix"]!, sizeClass) }
             }
             .hzControlBox(control, scheme)
@@ -70,12 +70,12 @@ struct HzTextField: View {
 struct FieldLayout<Control: View>: View {
     /// The field's tag, whose recipe gives the error line's enter (`fieldErrorIn`).
     let tag: String
-    let styles: [String: HazelTheme.Style]
+    let styles: [String: TesseraTheme.Style]
     let label: String
     let required: Bool
     let description: String?
     let error: String?
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
     @ViewBuilder let control: () -> Control
 
     var body: some View {

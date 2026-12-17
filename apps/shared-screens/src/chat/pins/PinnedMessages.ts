@@ -6,7 +6,7 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { ChannelId, MessageId, PinnedMessageId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Context, Effect, Layer, Schema, Stream } from "effect"
 import { ShowToast } from "../../app/requests"
@@ -183,7 +183,7 @@ export const formatPinnedAt = (ms: number) => {
 	return `${MONTHS[date.getMonth()]} ${date.getDate()} at ${hours % 12 || 12}:${pad(date.getMinutes())} ${period}`
 }
 
-export const PinnedMessages = Hazel.component({
+export const PinnedMessages = Tessera.component({
 	name: "PinnedMessages",
 	props: PinnedMessagesProps,
 	model: PinnedMessagesModel,

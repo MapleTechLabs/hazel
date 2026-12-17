@@ -12,7 +12,7 @@ public final class RowLayout: @unchecked Sendable {
         case path(UIBezierPath, color: UIColor)
         case stroke(CGRect, radius: CGFloat, color: UIColor, width: CGFloat)
         case strokePath(UIBezierPath, color: UIColor, width: CGFloat)
-        case shadow(CGRect, radius: CGFloat, shadow: HazelTheme.Shadow, fill: UIColor)
+        case shadow(CGRect, radius: CGFloat, shadow: TesseraTheme.Shadow, fill: UIColor)
         case image(UIImage, CGRect)
         /// A photo filling its box and cropped to it, with rounded corners (`object-fit: cover`).
         case media(UIImage, CGRect, radius: CGFloat)

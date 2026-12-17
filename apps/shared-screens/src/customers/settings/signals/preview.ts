@@ -5,7 +5,7 @@
  */
 import type * as Customers from "@hazel/domain/customers"
 import type { CustomerSignalRuleId, OrganizationId } from "@hazel/schema"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import type { Option } from "effect"
 import type { RuleForm } from "./model"
 
@@ -22,4 +22,5 @@ export interface RulePreviewInput {
 }
 
 /** The preview will replace this with its `RulePreview` child (keyed by the rule, its dry run debounced on `draft`). */
-export const rulePreview = <Msg>(_h: Hazel.H<Msg>, _input: RulePreviewInput): Hazel.NoTextInput<Msg> => null
+export const rulePreview = <Msg>(_h: Tessera.H<Msg>, _input: RulePreviewInput): Tessera.NoTextInput<Msg> =>
+	null

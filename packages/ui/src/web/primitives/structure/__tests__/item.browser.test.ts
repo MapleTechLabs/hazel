@@ -26,22 +26,22 @@ afterEach(() => {
 /** A slot as the renderer adds it: inside the control's content. */
 const addSlot = (made: Primitive, name: string, child: HTMLElement) => {
 	const slot = document.createElement("span")
-	slot.dataset.hzSlot = name
+	slot.dataset.tsSlot = name
 	slot.append(child)
-	made.outer.querySelector('[data-hz-part="content"]')!.append(slot)
+	made.outer.querySelector('[data-ts-part="content"]')!.append(slot)
 	return slot
 }
 
 const create = (): Primitive =>
 	Item.primitive.create({
 		document,
-		tag: "hz:item",
+		tag: "ts:item",
 		outer: (tagName) => {
 			const node = document.createElement(tagName)
-			node.dataset.hz = "item"
+			node.dataset.ts = "item"
 			return node
 		},
-		self: (node, set) => ({ tag: "hz:item", outer: node, content: node, set, events: undefined }),
+		self: (node, set) => ({ tag: "ts:item", outer: node, content: node, set, events: undefined }),
 	})
 
 const inList = (made: Primitive) => {
@@ -55,19 +55,19 @@ const inList = (made: Primitive) => {
 const mount = (withActions: boolean) => {
 	const made: Primitive = Item.primitive.create({
 		document,
-		tag: "hz:item",
+		tag: "ts:item",
 		outer: (tagName) => {
 			const node = document.createElement(tagName)
-			node.dataset.hz = "item"
+			node.dataset.ts = "item"
 			return node
 		},
-		self: (node, set) => ({ tag: "hz:item", outer: node, content: node, set, events: undefined }),
+		self: (node, set) => ({ tag: "ts:item", outer: node, content: node, set, events: undefined }),
 	})
 	made.set("title", "design")
 	made.set("badge", 3)
 	if (withActions) {
 		const slot = document.createElement("span")
-		slot.dataset.hzSlot = "actions"
+		slot.dataset.tsSlot = "actions"
 		slot.append(document.createElement("button"))
 		made.content.append(slot)
 	}
@@ -75,7 +75,7 @@ const mount = (withActions: boolean) => {
 	frame.style.width = "296px"
 	frame.append(made.outer)
 	document.body.append(frame)
-	return made.outer.querySelector<HTMLElement>('[data-hz-part="badge"]')!
+	return made.outer.querySelector<HTMLElement>('[data-ts-part="badge"]')!
 }
 
 describe.runIf(inBrowser)("item badge on hover", () => {
@@ -84,7 +84,7 @@ describe.runIf(inBrowser)("item badge on hover", () => {
 		expect(getComputedStyle(badge).translate).toBe("none")
 		expect(getComputedStyle(badge).transitionProperty).toContain("translate")
 		expect(getComputedStyle(badge).transitionDuration).toBe("0.15s")
-		await hover(badge.closest('[data-hz="item"]')!)
+		await hover(badge.closest('[data-ts="item"]')!)
 		// Running: the badge's own transition, not a jump.
 		expect(badge.getAnimations().map((a) => (a as CSSTransition).transitionProperty)).toContain(
 			"translate",
@@ -95,7 +95,7 @@ describe.runIf(inBrowser)("item badge on hover", () => {
 
 	it("stays put on a row without hover actions", async () => {
 		const badge = mount(false)
-		await hover(badge.closest('[data-hz="item"]')!)
+		await hover(badge.closest('[data-ts="item"]')!)
 		expect(getComputedStyle(badge).translate).toBe("none")
 	})
 })
@@ -132,7 +132,7 @@ describe.runIf(inBrowser)("a nested item", () => {
 		made.set("title", "launch plan")
 		made.set("nested", "last")
 		const frame = inList(made)
-		const control = made.outer.querySelector<HTMLElement>('[data-hz-part="control"]')!
+		const control = made.outer.querySelector<HTMLElement>('[data-ts-part="control"]')!
 		// The recipe's `fill` (a class on the part): the row's box takes the list's width.
 		const sheet = document.createElement("style")
 		sheet.textContent = ".fill { display: flex; box-sizing: border-box; width: 100%; }"

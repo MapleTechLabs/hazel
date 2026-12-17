@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S4. `hz:item`: a sidebar row drawn from its recipe (`Recipes.item`): an unread mark,
+// Owned by lane S4. `ts:item`: a sidebar row drawn from its recipe (`Recipes.item`): an unread mark,
 // leading slot, title over an optional subtitle, badge, trailing slot, then the `actions` slot.
 // A press raises `press`, a hold `longPress`.
 //
@@ -25,7 +25,7 @@ struct HzItem: View {
         let _ = RenderCounter.record(node.id)
         let disabled = node[prop: "disabled"]?.bool == true
         let actions = disabled ? [] : RowAction.of(node)
-        ItemRow(tree: tree, node: node, sizeClass: HazelTheme.SizeClass(horizontalSizeClass),
+        ItemRow(tree: tree, node: node, sizeClass: TesseraTheme.SizeClass(horizontalSizeClass),
                 interaction: interactionStates(pressed: pressing, hovering: hovering), press: press,
                 // VoiceOver cannot hold a row: the menu is one of the row's actions.
                 more: node.events.contains("longPress") && !disabled && actions.isEmpty ? { longPress(false) } : nil,
@@ -39,8 +39,8 @@ struct HzItem: View {
             .accessibilityElement(children: .contain)
             .id(node.id)
             .hazelCommands(tree, node) { name, args in
-                guard name == .scrollTo else { throw CommandError("hz:item does not handle \(name.rawValue)") }
-                guard let scrollProxy else { throw CommandError("hz:item is not inside a screen's scroll view") }
+                guard name == .scrollTo else { throw CommandError("ts:item does not handle \(name.rawValue)") }
+                guard let scrollProxy else { throw CommandError("ts:item is not inside a screen's scroll view") }
                 let anchor: UnitPoint? = switch args.object?["to"]?.string {
                 case "start": .top
                 case "end": .bottom
@@ -64,7 +64,7 @@ struct HzItem: View {
         tree.fire(node.id, "longPress")
     }
 
-    /// A press the view handles goes to the Model; with none, an `href` opens (as `hz:link`), which
+    /// A press the view handles goes to the Model; with none, an `href` opens (as `ts:link`), which
     /// the app routes (its own paths into its screens, others to the system). Either plays the
     /// selection haptic first, as opening a chat from the list did in the hybrid app.
     private func press() {
@@ -83,8 +83,8 @@ struct HzItem: View {
 private struct ItemRow: View {
     let tree: Tree
     let node: Node
-    let sizeClass: HazelTheme.SizeClass
-    let interaction: Set<HazelTheme.State>
+    let sizeClass: TesseraTheme.SizeClass
+    let interaction: Set<TesseraTheme.State>
     let press: () -> Void
     /// What a hold does (the row's menu), nil when the view handles none.
     let more: (() -> Void)?
@@ -93,7 +93,7 @@ private struct ItemRow: View {
     var run: (RowAction) -> Void = { _ in }
     @Environment(\.colorScheme) private var scheme
 
-    private var recipe: HazelTheme.Recipe { HazelTheme.Recipes.item }
+    private var recipe: TesseraTheme.Recipe { TesseraTheme.Recipes.item }
     private var nested: String { node[prop: "nested"]?.string ?? "none" }
     private var unread: String { node[prop: "unread"]?.string ?? "none" }
     private var leadingSize: String { node[prop: "leadingSize"]?.string ?? "regular" }
@@ -101,7 +101,7 @@ private struct ItemRow: View {
     private var large: Bool { leadingSize != "regular" }
     private var conversation: Bool { leadingSize == "conversation" }
 
-    private func style(_ part: String) -> HazelTheme.Style {
+    private func style(_ part: String) -> TesseraTheme.Style {
         let options = ["nested": nested, "leadingSize": leadingSize,
                        "titleLines": node[prop: "titleLines"]?.string ?? "1",
                        "subtitleLines": node[prop: "subtitleLines"]?.string ?? "1",
@@ -124,7 +124,7 @@ private struct ItemRow: View {
     }
 
     /// The sidebar row: one line of slots and text, centred.
-    private func regularRow(_ control: HazelTheme.Style) -> some View {
+    private func regularRow(_ control: TesseraTheme.Style) -> some View {
         HStack(spacing: control.gap ?? 0) {
             HStack(spacing: control.gap ?? 0) {
                 if unread == "dot" { UnreadDot() }
@@ -168,8 +168,8 @@ private struct ItemRow: View {
     /// `leadingSize` `large` (today's activity row): the dot's column, a 40pt leading column top
     /// aligned, the trailing slot on the title's line, the subtitle and badge under both.
     /// `conversation` (today's DM row): the avatar 2pt down, the time on the title's baseline.
-    private func largeRow(_ control: HazelTheme.Style) -> some View {
-        let space = { (step: String) in HazelTheme.space[step] ?? 0 }
+    private func largeRow(_ control: TesseraTheme.Style) -> some View {
+        let space = { (step: String) in TesseraTheme.space[step] ?? 0 }
         let hasActions = tree.slot("actions", of: node) != nil
         // The row's text is one element; a control in `trailing` stays its own, so then only the title is.
         let ownTrailing = tree.slot("trailing", of: node).map { hasControl($0) } ?? false
@@ -181,7 +181,7 @@ private struct ItemRow: View {
                         .frame(width: space("2"), height: space("10"))
                         .padding(.trailing, space("3"))
                 }
-                ItemSlot(tree: tree, node: node, name: "leading", style: HazelTheme.Style())
+                ItemSlot(tree: tree, node: node, name: "leading", style: TesseraTheme.Style())
                     .padding(.top, conversation ? space("0.5") : 0)
                     .padding(.trailing, space("3"))
                     .accessibilityHidden(ownTrailing)
@@ -218,7 +218,7 @@ private struct ItemRow: View {
         if unread == "dot" { return true }
         guard let parent = node.parent.flatMap(tree.node) else { return false }
         return parent.children.contains { id in
-            guard let row = tree.node(id), row.tag == "hz:item" else { return false }
+            guard let row = tree.node(id), row.tag == "ts:item" else { return false }
             return row[prop: "unread"]?.string == "dot" && row[prop: "leadingSize"]?.string == "large"
         }
     }
@@ -232,11 +232,11 @@ private struct ItemRow: View {
     }
 
     private static let controls: Set<String> = [
-        "hz:button", "hz:link", "hz:toggle", "hz:select", "hz:textField", "hz:menu", "hz:contextMenu",
+        "ts:button", "ts:link", "ts:toggle", "ts:select", "ts:textField", "ts:menu", "ts:contextMenu",
     ]
 
     /// The title or subtitle: one truncated line, or its recipe's `lineClamp` lines.
-    @ViewBuilder private func lines(_ part: String, _ control: HazelTheme.Style) -> some View {
+    @ViewBuilder private func lines(_ part: String, _ control: TesseraTheme.Style) -> some View {
         let text = node[prop: part]?.string ?? ""
         let own = style(part)
         if part == "title" || !text.isEmpty {
@@ -252,7 +252,7 @@ private struct ItemRow: View {
     }
 
     /// A clamped style wraps: its `truncate` gives way to `lineClamp`.
-    private static func wrapping(_ style: HazelTheme.Style) -> HazelTheme.Style {
+    private static func wrapping(_ style: TesseraTheme.Style) -> TesseraTheme.Style {
         var out = style
         out.truncate = nil
         return out
@@ -270,9 +270,9 @@ private struct ItemRow: View {
     }
 
     /// The view states the props set: `selected`, `emphasized`, `disabled`; and `linked` with an `href`.
-    private var viewStates: Set<HazelTheme.State> {
-        let flags: [(String, HazelTheme.State)] = [("selected", .selected), ("emphasized", .emphasized), ("disabled", .disabled)]
-        let linked: Set<HazelTheme.State> = node[prop: "href"]?.string != nil ? [.linked] : []
+    private var viewStates: Set<TesseraTheme.State> {
+        let flags: [(String, TesseraTheme.State)] = [("selected", .selected), ("emphasized", .emphasized), ("disabled", .disabled)]
+        let linked: Set<TesseraTheme.State> = node[prop: "href"]?.string != nil ? [.linked] : []
         return Set(flags.filter { node[prop: $0.0]?.bool == true }.map(\.1)).union(linked)
     }
 }
@@ -343,7 +343,7 @@ private struct ItemSlot: View {
     let tree: Tree
     let node: Node
     let name: String
-    let style: HazelTheme.Style
+    let style: TesseraTheme.Style
 
     var body: some View {
         if let slot = tree.slot(name, of: node) {
@@ -358,8 +358,8 @@ private struct ItemSlot: View {
 /// `unread` `dot`: activity's brand dot in its own 8pt column.
 private struct UnreadDot: View {
     var body: some View {
-        let side = HazelTheme.space["2"] ?? 0
-        Circle().fill(HazelTheme.Colors.primary.color).frame(width: side, height: side)
+        let side = TesseraTheme.space["2"] ?? 0
+        Circle().fill(TesseraTheme.Colors.primary.color).frame(width: side, height: side)
             .accessibilityHidden(true)
     }
 }
@@ -367,10 +367,10 @@ private struct UnreadDot: View {
 /// `unread` `pip` (`sidebarUnreadPip`): a 4 by 8pt bar on the row's leading edge, rounded at its end.
 private struct UnreadPip: View {
     var body: some View {
-        let full = HazelTheme.radius["full"] ?? 0
+        let full = TesseraTheme.radius["full"] ?? 0
         UnevenRoundedRectangle(bottomTrailingRadius: full, topTrailingRadius: full)
-            .fill(HazelTheme.Colors.fg.color)
-            .frame(width: HazelTheme.space["1"] ?? 0, height: HazelTheme.space["2"] ?? 0)
+            .fill(TesseraTheme.Colors.fg.color)
+            .frame(width: TesseraTheme.space["1"] ?? 0, height: TesseraTheme.space["2"] ?? 0)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -381,9 +381,9 @@ private struct UnreadPip: View {
 private struct ThreadElbow: View {
     let last: Bool
 
-    static let indent = (HazelTheme.space["6"] ?? 0) + (HazelTheme.space["0.5"] ?? 0)
-    private static let width = HazelTheme.space["3"] ?? 0
-    private static let height = HazelTheme.space["8"] ?? 0
+    static let indent = (TesseraTheme.space["6"] ?? 0) + (TesseraTheme.space["0.5"] ?? 0)
+    private static let width = TesseraTheme.space["3"] ?? 0
+    private static let height = TesseraTheme.space["8"] ?? 0
 
     var body: some View {
         Path { path in
@@ -399,7 +399,7 @@ private struct ThreadElbow: View {
             }
             path.addCurve(to: CGPoint(x: 11, y: h - 16), control1: CGPoint(x: 1.75, y: h - 20), control2: CGPoint(x: 4, y: h - 16))
         }
-        .stroke(HazelTheme.Colors.fg.color.opacity(0.15), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+        .stroke(TesseraTheme.Colors.fg.color.opacity(0.15), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
         .frame(width: Self.width, height: Self.height)
         .clipped()
         .offset(x: -Self.width)

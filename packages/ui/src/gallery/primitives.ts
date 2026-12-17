@@ -45,7 +45,7 @@ const el = (tag: string, attributes: Readonly<Record<string, string>>, text?: st
 
 const lanesIn = (root: Element) => [
 	...new Set(
-		[...root.querySelectorAll("[data-hz-stub]")].map((node) => node.getAttribute("data-hz-stub") ?? ""),
+		[...root.querySelectorAll("[data-ts-stub]")].map((node) => node.getAttribute("data-ts-stub") ?? ""),
 	),
 ]
 
@@ -65,7 +65,7 @@ const run = async () => {
 	const outcomes: Array<CaseOutcome> = []
 	let lastTag = ""
 	for (const c of cases.filter((each) => wanted(each.tag))) {
-		if (c.tag !== lastTag) app.append(el("h2", { class: "tag-title" }, `hz:${c.tag}`))
+		if (c.tag !== lastTag) app.append(el("h2", { class: "tag-title" }, `ts:${c.tag}`))
 		lastTag = c.tag
 		const label = el("p", { class: "case-label" }, c.id)
 		const frame = el("div", { class: `frame-${c.frame}`, "data-case": c.id })

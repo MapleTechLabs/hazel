@@ -8,7 +8,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
 
 /** A primitive with `props` set and every event in `on` recorded as `[event, payload]`. */
 const mount = async (tag: string, props: Readonly<Record<string, unknown>>, on: ReadonlyArray<string>) => {
-	const primitive = create(document, `hz:${tag}`) as Primitive
+	const primitive = create(document, `ts:${tag}`) as Primitive
 	const fired: Array<readonly [string, Plain]> = []
 	primitive.events = {
 		handlers: Object.fromEntries(on.map((name) => [name, name])),
@@ -29,31 +29,31 @@ const files = [
 	{ id: "f1", kind: "file", name: "report.pdf", size: "2.4 MB", failed: true },
 ]
 
-describe("hz:attachmentGrid layouts", () => {
+describe("ts:attachmentGrid layouts", () => {
 	it("draws every attachment as a tile in the grid and masonry, in order", async () => {
 		for (const layout of ["grid", "masonry"] as const) {
 			const { node } = await mount("attachmentGrid", { layout, attachments: files }, ["press"])
 			const holder = node.querySelector(
-				`:scope > [data-hz-part=${layout === "grid" ? "tiles" : "masonry"}]`,
+				`:scope > [data-ts-part=${layout === "grid" ? "tiles" : "masonry"}]`,
 			)
-			const tiles = [...(holder?.querySelectorAll<HTMLElement>("[data-hz-part=tile]") ?? [])]
+			const tiles = [...(holder?.querySelectorAll<HTMLElement>("[data-ts-part=tile]") ?? [])]
 			expect(tiles.map((tile) => tile.dataset.kind)).toEqual(["image", "video", "file"])
-			expect(tiles[1]?.querySelector("[data-hz-part=duration]")?.textContent).toBe("1:24")
-			expect(tiles[1]?.querySelector("[data-hz-part=playBadge]")).not.toBeNull()
+			expect(tiles[1]?.querySelector("[data-ts-part=duration]")?.textContent).toBe("1:24")
+			expect(tiles[1]?.querySelector("[data-ts-part=playBadge]")).not.toBeNull()
 		}
 	})
 
 	it("keeps a masonry tile's aspect before its picture loads", async () => {
 		const { node } = await mount("attachmentGrid", { layout: "masonry", attachments: files }, [])
-		const tile = node.querySelector<HTMLElement>("[data-hz-part=tile]")
+		const tile = node.querySelector<HTMLElement>("[data-ts-part=tile]")
 		expect(tile?.style.aspectRatio).toBe("800 / 600")
 	})
 
 	it("lists rows with the size and length", async () => {
 		const { node } = await mount("attachmentGrid", { layout: "list", attachments: files }, [])
-		const rows = [...node.querySelectorAll<HTMLElement>("[data-hz-part=rows] > [data-hz-part=row]")]
+		const rows = [...node.querySelectorAll<HTMLElement>("[data-ts-part=rows] > [data-ts-part=row]")]
 		expect(rows).toHaveLength(3)
-		expect(rows[1]?.querySelector("[data-hz-part=fileSize]")?.textContent).toBe("1:24")
+		expect(rows[1]?.querySelector("[data-ts-part=fileSize]")?.textContent).toBe("1:24")
 	})
 
 	it("retries a failed upload when the view handles retry, else opens it", async () => {
@@ -61,19 +61,19 @@ describe("hz:attachmentGrid layouts", () => {
 			"press",
 			"retry",
 		])
-		const failed = retrying.node.querySelector<HTMLElement>("[data-hz-part=tile][data-failed]")
+		const failed = retrying.node.querySelector<HTMLElement>("[data-ts-part=tile][data-failed]")
 		expect(failed?.getAttribute("aria-label")).toBe("Retry report.pdf")
 		expect(failed?.textContent).toContain("Upload failed")
 		failed?.click()
-		retrying.node.querySelector<HTMLElement>("[data-hz-part=tile]")?.click()
+		retrying.node.querySelector<HTMLElement>("[data-ts-part=tile]")?.click()
 		expect(retrying.fired).toEqual([
 			["retry", { id: "f1" }],
 			["press", { id: "i1" }],
 		])
 
 		const opening = await mount("attachmentGrid", { attachments: files }, ["press"])
-		const card = opening.node.querySelector<HTMLElement>("[data-hz-part=file][data-failed]")
-		expect(card?.querySelector("[data-hz-part=retryLabel]")).toBeNull()
+		const card = opening.node.querySelector<HTMLElement>("[data-ts-part=file][data-failed]")
+		expect(card?.querySelector("[data-ts-part=retryLabel]")).toBeNull()
 		card?.click()
 		expect(opening.fired).toEqual([["press", { id: "f1" }]])
 	})
@@ -90,16 +90,16 @@ const row = {
 	actions: ["react", "reply", "copy", "pin", "selectText", "delete"],
 }
 
-describe("hz:message phase 4", () => {
+describe("ts:message phase 4", () => {
 	it("copies a code block by its index in the body, only when the view handles copyCode", async () => {
 		const { node, fired } = await mount("message", { row }, ["copyCode"])
-		const copy = node.querySelector<HTMLElement>("[data-hz-part=copyCode]")
+		const copy = node.querySelector<HTMLElement>("[data-ts-part=copyCode]")
 		expect(copy?.getAttribute("aria-label")).toBe("Copy code")
 		copy?.click()
 		expect(fired).toEqual([["copyCode", { block: 1 }]])
 
 		const plain = await mount("message", { row }, [])
-		expect(plain.node.querySelector("[data-hz-part=copyCode]")).toBeNull()
+		expect(plain.node.querySelector("[data-ts-part=copyCode]")).toBeNull()
 	})
 
 	it("opens a menu of the row's own actions on a right click, and raises what it picks", async () => {
@@ -110,12 +110,12 @@ describe("hz:message phase 4", () => {
 			clientX: 40,
 			clientY: 30,
 		})
-		node.querySelector("[data-hz-part=body]")?.dispatchEvent(event)
+		node.querySelector("[data-ts-part=body]")?.dispatchEvent(event)
 		await settle()
 		expect(event.defaultPrevented).toBe(true)
-		const panel = node.querySelector<HTMLElement>("[data-hz=contextMenu] > [data-hz-part=panel]")
+		const panel = node.querySelector<HTMLElement>("[data-ts=contextMenu] > [data-ts-part=panel]")
 		const entries = [
-			...(panel?.querySelectorAll<HTMLElement>("[data-hz-part=group] > [data-hz-part=item]") ?? []),
+			...(panel?.querySelectorAll<HTMLElement>("[data-ts-part=group] > [data-ts-part=item]") ?? []),
 		]
 		expect(entries.map((entry) => entry.dataset.id)).toEqual(["react", "reply", "copy", "pin", "delete"])
 		expect(entries.map((entry) => entry.textContent)).toEqual([
@@ -126,17 +126,17 @@ describe("hz:message phase 4", () => {
 			"Delete message",
 		])
 		const quick = [
-			...(panel?.querySelectorAll<HTMLElement>("[data-hz-part=menuQuick] > [data-hz-part=item]") ?? []),
+			...(panel?.querySelectorAll<HTMLElement>("[data-ts-part=menuQuick] > [data-ts-part=item]") ?? []),
 		]
 		expect(quick.map((each) => each.textContent)).toEqual(["👍", "❤️"])
 		quick[1]?.click()
 		expect(fired).toEqual([["pressReaction", { emoji: "❤️" }]])
 
-		node.querySelector("[data-hz-part=body]")?.dispatchEvent(
+		node.querySelector("[data-ts-part=body]")?.dispatchEvent(
 			new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
 		)
 		await settle()
-		node.querySelector<HTMLElement>("[data-hz=contextMenu] [data-id=react]")?.click()
+		node.querySelector<HTMLElement>("[data-ts=contextMenu] [data-id=react]")?.click()
 		expect(fired.at(-1)).toEqual(["addReaction", {}])
 	})
 

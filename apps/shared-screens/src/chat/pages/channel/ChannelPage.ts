@@ -11,7 +11,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { threadChannelIdOf } from "@hazel/domain/thread-id"
 import { ChannelId, MessageId, OrganizationId, UserId } from "@hazel/schema"
-import { Content, Hazel } from "@hazel/ui/vocabulary/index"
+import { Content, Tessera } from "@hazel/ui/vocabulary/index"
 import { and, eq, isNull } from "@tanstack/db"
 import { Duration, Effect, Layer, Match, Schema, Stream } from "effect"
 import * as Digest from "effect/crypto/Digest"
@@ -585,7 +585,7 @@ const PageJoinBanner = Component.provide(
 	),
 )
 
-const Def = Hazel.component({
+const Def = Tessera.component({
 	name: "ChannelPage",
 	props: ChannelPageProps,
 	model: ChannelPageModel,

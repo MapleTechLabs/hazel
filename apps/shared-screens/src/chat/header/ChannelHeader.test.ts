@@ -64,10 +64,10 @@ const start = (given: ChannelHeaderModel) =>
 	}).given(given)
 
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
-const screen = Locator.tag("hz:screen")
+const screen = Locator.tag("ts:screen")
 const button = (label: string) => byProp("button", "label", label)
 const bell = byProp("menu", "label", "Notification settings")
 
@@ -123,7 +123,7 @@ describe("channel header", () => {
 		/** Whether the bell is hidden where screens stack (its stack is `regularOnly`). */
 		const bellIsRegularOnly = (given: ChannelHeaderModel) => {
 			const root = start(given).get(screen)
-			const holder = Locator.all(root, Locator.tag("hz:stack")).find((node) =>
+			const holder = Locator.all(root, Locator.tag("ts:stack")).find((node) =>
 				(node.children ?? []).some(
 					(child) =>
 						Locator.all(child, bell).length > 0 ||
@@ -185,7 +185,7 @@ describe("channel header", () => {
 				members: [member(grace)],
 			}),
 		)
-		s.expect(Locator.tag("hz:menu")).toBeAbsent()
+		s.expect(Locator.tag("ts:menu")).toBeAbsent()
 		s.fire(button("Follow thread"), "press")
 			.expectExact(FollowThread.make({ channelId }))
 			.resolve(FollowThread, ChannelHeaderMessage.SucceededFollowThread())

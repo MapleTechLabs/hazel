@@ -8,7 +8,7 @@ import { HazelRpc } from "@hazel/client-data"
 import { defaultConfigOf, IntegrationConfig } from "@hazel/customer-integrations"
 import { CustomerProvider } from "@hazel/domain/customers"
 import { CustomerConnectionId, OrganizationId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema } from "effect"
 import { Navigate, OpenModal } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
@@ -190,7 +190,7 @@ export class SeedCustomersDemo extends Command.Service<SeedCustomersDemo>()("haz
 
 // VIEW
 
-const SourcesDef = Hazel.component({
+const SourcesDef = Tessera.component({
 	name: "CustomersSourcesPage",
 	props: SourcesProps,
 	model: SourcesModel,

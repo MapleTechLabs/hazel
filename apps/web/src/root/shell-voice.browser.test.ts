@@ -101,7 +101,7 @@ describe.runIf(inBrowser)("the call's full view in the real shell", () => {
 			await settle(150)
 			expect(stage()).toBeNull()
 			expect(script.sessions).toBe(1)
-			expect(document.querySelector("[data-slot=sidebar-voice] [data-hz=button]")).not.toBeNull()
+			expect(document.querySelector("[data-slot=sidebar-voice] [data-ts=button]")).not.toBeNull()
 			for (const child of Array.from(inset.children))
 				if (child.getAttribute("data-slot") !== "voice-stage")
 					expect(getComputedStyle(child).visibility).toBe("visible")

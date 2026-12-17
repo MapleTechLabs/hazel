@@ -3,12 +3,12 @@
  * where a link to it lands on this one: what it is and where to find it.
  */
 import { UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 
 export const UnavailableProps = Schema.Struct({ title: Schema.String, description: Schema.String })
 
-export const UnavailablePage = Hazel.component({
+export const UnavailablePage = Tessera.component({
 	name: "UnavailablePage",
 	props: UnavailableProps,
 	model: Schema.Struct({}),

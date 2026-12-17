@@ -2,7 +2,7 @@ import { UiSchema } from "@effect/ui"
 import { Locator, Scene } from "@effect/ui/testing"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerAccountId, CustomerIssueId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { describe, expect, test } from "vitest"
 import { formatDueAt, type IssueSlaRow } from "../data/sla"
@@ -31,8 +31,8 @@ const KitMessage = UiSchema.TaggedEnum({ Got: { what: Schema.String } })
 type KitMessage = typeof KitMessage.Type
 const got = (what: string) => KitMessage.Got({ what })
 
-const harness = (view: (h: Hazel.H<KitMessage>) => Hazel.NoTextInput<KitMessage>) =>
-	Hazel.component({
+const harness = (view: (h: Tessera.H<KitMessage>) => Tessera.NoTextInput<KitMessage>) =>
+	Tessera.component({
 		name: "CustomersKit",
 		props: Schema.Struct({}),
 		model: Schema.Struct({ log: Schema.Array(Schema.String) }),
@@ -52,10 +52,10 @@ const logOf = (s: { get: (locator: Locator.Locator) => Locator.Node }) =>
 const draw = (view: Parameters<typeof harness>[0]) => Scene.start(harness(view), {})
 
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
-const tagged = (tag: string) => Locator.tag(`hz:${tag}`)
+const tagged = (tag: string) => Locator.tag(`ts:${tag}`)
 const textOf = Locator.textOf
 const texts = (s: { all: (locator: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
 	s.all(tagged("text")).map(textOf)
@@ -227,7 +227,7 @@ describe("evidence", () => {
 
 describe("queue", () => {
 	const row = (
-		h: Hazel.H<KitMessage>,
+		h: Tessera.H<KitMessage>,
 		rank: number,
 		run?: { continuesAbove: boolean; continuesBelow: boolean },
 	) =>

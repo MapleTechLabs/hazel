@@ -164,11 +164,11 @@ registerWebExtension(HtmlRender, (container, initial, send) => {
 	// tall as its avatar: a message of only a render would leave the rest of the avatar's height
 	// between the name and the page. The frame starts where the message's body ends instead.
 	const messageAbove = (): HTMLElement | null => {
-		const sibling = container.closest('[data-hz="ext"]')?.parentElement?.previousElementSibling
-		return sibling instanceof HTMLElement && sibling.dataset.hz === "message" ? sibling : null
+		const sibling = container.closest('[data-ts="ext"]')?.parentElement?.previousElementSibling
+		return sibling instanceof HTMLElement && sibling.dataset.ts === "message" ? sibling : null
 	}
 	const hang = () => {
-		const body = messageAbove()?.querySelector('[data-hz-part="body"]')
+		const body = messageAbove()?.querySelector('[data-ts-part="body"]')
 		// The body stretches to the avatar's height: its content ends at its last drawn child.
 		const bottom = Math.max(
 			-Infinity,

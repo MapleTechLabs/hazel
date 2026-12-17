@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S2. `hz:slider`: the recipe's header (label, then the value text) over a system
+// Owned by lane S2. `ts:slider`: the recipe's header (label, then the value text) over a system
 // `Slider` in the brand tint, which brings the drag, a tap on the track, VoiceOver's adjustable action
 // and the system thumb. Controlled: each new value (snapped onto the step grid from `min`, within the
 // range, as the web's `snap`) raises `change {value}`, and the thumb follows the Model's `value`.
@@ -12,9 +12,9 @@ struct HzSlider: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let disabled = node.flag("disabled")
-        let s = HazelTheme.Recipes.slider.styles(
+        let s = TesseraTheme.Recipes.slider.styles(
             ["header", "label", "value", "fill"], states: disabled ? [.disabled] : [], sizeClass: sizeClass)
         let root = s[""]!, header = s["header"]!
         let min = node.props["min"]?.number ?? 0
@@ -48,7 +48,7 @@ struct HzSlider: View {
                     Slider(value: binding, in: range)
                 }
             }
-            .tint(s["fill"]!.background?.color ?? HazelTheme.Colors.primary.color)
+            .tint(s["fill"]!.background?.color ?? TesseraTheme.Colors.primary.color)
             .disabled(disabled || max <= min)
             .accessibilityLabel(label)
             .accessibilityValue(valueText)

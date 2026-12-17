@@ -24,7 +24,7 @@ const PreferenceJson = Schema.fromJsonString(ThemePreferenceSchema)
 const decodeStored = Schema.decodeUnknownOption(PreferenceJson)
 const encodePreference = Schema.encodeSync(PreferenceJson)
 
-/** The palette `preference` draws, as the shell reads it (`HazelTheme.Palette(json:)`). */
+/** The palette `preference` draws, as the shell reads it (`TesseraTheme.Palette(json:)`). */
 export const paletteJson = (preference: ThemePreference): string => {
 	const resolved = resolveTheme(preference.customization)
 	const colors: Record<string, ReadonlyArray<number>> = {}

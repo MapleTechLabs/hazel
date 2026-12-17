@@ -15,7 +15,7 @@ import {
 import * as Customers from "@hazel/domain/customers"
 import { CustomerConnectionId, CustomerImpersonatorId, OrganizationId, UserId } from "@hazel/schema"
 import { optimisticAction } from "@hazel/effect-db-collection"
-import { type Content, Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { type Content, Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Record, Redacted, Schema, Stream } from "effect"
 import { Navigate, OpenModal, ShowToast } from "../../../../app/requests"
 import { withData } from "../../../../app/live"
@@ -465,7 +465,7 @@ export const restoreSourceDetail = (model: SourceDetailModel): SourceDetailModel
 	pendingGrants: [],
 })
 
-const SourceDetailDef = Hazel.component({
+const SourceDetailDef = Tessera.component({
 	name: "SourceDetailPage",
 	props: SourceDetailProps,
 	model: SourceDetailModel,

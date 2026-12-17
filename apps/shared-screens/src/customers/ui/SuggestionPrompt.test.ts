@@ -28,15 +28,15 @@ const suggestion = Schema.decodeUnknownSync(SuggestionRow)({
 })
 
 const button = (label: string): Locator.Locator =>
-	Locator.make(`<hz:button label=${label}>`, (root) =>
-		Locator.all(root, Locator.tag("hz:button")).filter((node) => node.props?.["label"] === label),
+	Locator.make(`<ts:button label=${label}>`, (root) =>
+		Locator.all(root, Locator.tag("ts:button")).filter((node) => node.props?.["label"] === label),
 	)
 
 describe("suggestion prompt", () => {
 	test("shows nothing without a suggestion", () => {
 		Scene.start(SuggestionPromptNoDeps, { organizationId, channelId })
 			.loaded("suggestions", [])
-			.expect(Locator.tag("hz:frame"))
+			.expect(Locator.tag("ts:frame"))
 			.toBeAbsent()
 	})
 
@@ -44,7 +44,7 @@ describe("suggestion prompt", () => {
 		const s = Scene.start(SuggestionPromptNoDeps, { organizationId, channelId }).loaded("suggestions", [
 			suggestion,
 		])
-		s.expect(Locator.tag("hz:frame")).toExist()
+		s.expect(Locator.tag("ts:frame")).toExist()
 		s.fire(button("Link"), "press").expectExact(AcceptSuggestion.make({ organizationId, suggestion }))
 		expect(s.get(button("Linking…")).props?.["disabled"]).toBe(true)
 		s.resolve(AcceptSuggestion, SuggestionPromptMessage.SucceededAccept({ accountName: "Acme" }))
@@ -59,10 +59,10 @@ describe("suggestion prompt", () => {
 			.loaded("suggestions", [suggestion])
 			.fire(button("Dismiss"), "press")
 			.expectExact(DismissSuggestion.make({ organizationId, suggestion }))
-		s.expect(Locator.tag("hz:frame")).toBeAbsent()
+		s.expect(Locator.tag("ts:frame")).toBeAbsent()
 		s.resolve(DismissSuggestion, SuggestionPromptMessage.SucceededDismiss())
 			.loaded("suggestions", [])
-			.expect(Locator.tag("hz:frame"))
+			.expect(Locator.tag("ts:frame"))
 			.toBeAbsent()
 	})
 })

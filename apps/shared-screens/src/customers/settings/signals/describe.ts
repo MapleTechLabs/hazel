@@ -1,5 +1,5 @@
 import * as Customers from "@hazel/domain/customers"
-import type { Hazel, IconName } from "@hazel/ui/vocabulary/index"
+import type { Tessera, IconName } from "@hazel/ui/vocabulary/index"
 import { formatMoney } from "../../data/format"
 import { STAGE_LABEL } from "../../ui/badges"
 import type { ConfigForm, ConfigValue } from "./model"
@@ -51,7 +51,7 @@ export const plainText = (parts: ReadonlyArray<Part>): string =>
 	parts.map((part) => (typeof part === "string" ? part : part.bold)).join("")
 
 /** The pieces as one run of text, the values strong in the default ink. */
-export const renderParts = <M>(h: Hazel.H<M>, parts: ReadonlyArray<Part>) =>
+export const renderParts = <M>(h: Tessera.H<M>, parts: ReadonlyArray<Part>) =>
 	parts.map((part) => (typeof part === "string" ? part : h.text.strong().children(part.bold)))
 
 const text = (value: ConfigValue | undefined): string => (typeof value === "string" ? value.trim() : "")

@@ -31,7 +31,7 @@ const session: Session = {
 
 const hrefs: MoreHrefs = moreHrefsOf("hazel")
 
-const items = (root: Locator.Node) => Locator.all(root, Locator.tag("hz:item"))
+const items = (root: Locator.Node) => Locator.all(root, Locator.tag("ts:item"))
 
 describe("more page", () => {
 	test("the user first, then every page a desk's sidebars list, grouped, each row a link", () => {
@@ -61,7 +61,7 @@ describe("more page", () => {
 			["Feedback", undefined],
 			["Log out", undefined],
 		])
-		const sections = Locator.all(s.root, Locator.tag("hz:section")).map((node) => node.props?.["title"])
+		const sections = Locator.all(s.root, Locator.tag("ts:section")).map((node) => node.props?.["title"])
 		expect(sections).toEqual([
 			undefined,
 			"Hazel",

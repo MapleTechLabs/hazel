@@ -15,7 +15,7 @@ const settle = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** A primitive with `props` set and every event in `on` recorded as `event payload`. */
 const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string> = []) => {
-	const primitive = create(document, `hz:${tag}`) as Primitive
+	const primitive = create(document, `ts:${tag}`) as Primitive
 	const fired: Array<string> = []
 	primitive.events = {
 		handlers: Object.fromEntries(on.map((name) => [name, name])),
@@ -30,7 +30,7 @@ const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: Readonly
 }
 
 const part = <E extends Element = HTMLElement>(node: Element, name: string) =>
-	node.querySelector(`[data-hz-part=${name}]`) as E
+	node.querySelector(`[data-ts-part=${name}]`) as E
 
 /** Answers the media queries as a phone (`compact`, a coarse pointer) or a desk would. */
 const device = (kind: "phone" | "desk") => {
@@ -83,7 +83,7 @@ describe("item.rowActions", () => {
 		)
 		expect(allowed).toBe(false)
 		await settle()
-		const menu = node.querySelector<HTMLElement>("[data-hz=contextMenu] [role=menu]")!
+		const menu = node.querySelector<HTMLElement>("[data-ts=contextMenu] [role=menu]")!
 		expect(menu.hasAttribute("data-open")).toBe(true)
 		const items = [...menu.querySelectorAll<HTMLElement>("[role=menuitem]")]
 		expect(items.map((item) => part(item, "itemLabel").textContent)).toEqual([
@@ -118,7 +118,7 @@ describe("item.rowActions", () => {
 			new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
 		)
 		expect(allowed).toBe(true)
-		expect(node.querySelector("[data-hz=contextMenu]")).toBeNull()
+		expect(node.querySelector("[data-ts=contextMenu]")).toBeNull()
 	})
 
 	it("uncovers an edge's actions under a swipe on touch, and runs the first on a full swipe", () => {
@@ -145,7 +145,7 @@ describe("item.rowActions", () => {
 		// Past half the leading pane: it stays open at its width (two actions, 144px).
 		swipe(20, 130)
 		expect(node.hasAttribute("data-swiped")).toBe(true)
-		expect(node.style.getPropertyValue("--hz-swipe")).toBe("144px")
+		expect(node.style.getPropertyValue("--ts-swipe")).toBe("144px")
 		expect(fired).toEqual([])
 		// A tap puts it back.
 		node.dispatchEvent(
@@ -213,7 +213,7 @@ describe("item.rowActions", () => {
 		at("pointermove", 5, 20)
 		at("pointerup", 5, 20)
 		expect(fired).toEqual(['action {"id":"delete"}'])
-		expect(node.style.getPropertyValue("--hz-swipe")).toBe("")
+		expect(node.style.getPropertyValue("--ts-swipe")).toBe("")
 	})
 
 	it("swallows a reset swipe's click however late the finger lifts, but keeps a tap's", async () => {
@@ -292,7 +292,7 @@ describe("item.rowActions", () => {
 		expect(node.hasAttribute("data-swiped")).toBe(true)
 		set("rowActions", [{ id: "delete", label: "Delete", edge: "trailing" }])
 		expect(node.hasAttribute("data-swiped")).toBe(false)
-		expect(node.style.getPropertyValue("--hz-swipe")).toBe("")
+		expect(node.style.getPropertyValue("--ts-swipe")).toBe("")
 	})
 })
 
@@ -366,7 +366,7 @@ const compactCard = () => {
 		["dismiss"],
 	)
 	const anchor = document.createElement("span")
-	anchor.dataset.hzSlot = "anchor"
+	anchor.dataset.tsSlot = "anchor"
 	const control = document.createElement("button")
 	anchor.append(control)
 	const card = document.createElement("div")
@@ -518,9 +518,9 @@ describe("list.refreshable", () => {
 		expect(fired).toEqual(["refresh {}"])
 		set("refreshing", true)
 		expect(indicator.hasAttribute("data-refreshing")).toBe(true)
-		expect(indicator.style.getPropertyValue("--hz-pull")).toBe("48px")
+		expect(indicator.style.getPropertyValue("--ts-pull")).toBe("48px")
 		set("refreshing", false)
-		expect(indicator.style.getPropertyValue("--hz-pull")).toBe("0px")
+		expect(indicator.style.getPropertyValue("--ts-pull")).toBe("0px")
 	})
 
 	it("drops a pull that a second finger joins, or that the list stops allowing", () => {

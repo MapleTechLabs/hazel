@@ -30,7 +30,7 @@ export interface FixtureSlot {
 /**
  * One node. `tag` is a key from `vocabulary/spec.ts` (internal `action` and `ext` are allowed).
  * `props` are wire props with defaults left out; `events` are the handlers the view attaches.
- * Compile order, the same on both platforms: the node, its `slots` in order (each an `hz:slot`
+ * Compile order, the same on both platforms: the node, its `slots` in order (each an `ts:slot`
  * named for it), then `children`.
  */
 export interface FixtureNode {

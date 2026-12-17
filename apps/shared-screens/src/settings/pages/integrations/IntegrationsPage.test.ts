@@ -19,7 +19,7 @@ const connection = (provider: string, isActive = true) => ({
 const start = (webhooks: ReadonlyArray<string> = []) =>
 	Scene.start(IntegrationsPageNoDeps, { orgSlug: "hazel", session }).loaded("webhooks", webhooks)
 const card = (s: ReturnType<typeof start>, name: string) =>
-	s.all(Locator.tag("hz:frame")).find((node) => Locator.textOf(node).includes(name))
+	s.all(Locator.tag("ts:frame")).find((node) => Locator.textOf(node).includes(name))
 
 describe("integrations page", () => {
 	test("says which integrations are connected, the member's own and webhooks included", () => {

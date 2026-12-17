@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-/** Lane A2: `hz:datePicker`'s segments, calendar popover and events (today's DatePicker and TimeField). */
+/** Lane A2: `ts:datePicker`'s segments, calendar popover and events (today's DatePicker and TimeField). */
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import * as Segments from "./primitives/controls/date-segments.ts"
 import type { Plain } from "./primitives/define.ts"
 import { create, type Primitive } from "./primitives.ts"
 
 const mount = (props: Readonly<Record<string, Plain>>) => {
-	const primitive = create(document, "hz:datePicker") as Primitive
+	const primitive = create(document, "ts:datePicker") as Primitive
 	const changes: Array<Plain> = []
 	primitive.events = {
 		handlers: { change: "change" },
@@ -21,9 +21,9 @@ const mount = (props: Readonly<Record<string, Plain>>) => {
 }
 
 const segment = (node: Element, type: string) =>
-	node.querySelector(`[data-hz-part=segment][data-type=${type}]`) as HTMLElement
+	node.querySelector(`[data-ts-part=segment][data-type=${type}]`) as HTMLElement
 const partOf = <E extends Element = HTMLElement>(node: Element, name: string) =>
-	node.querySelector(`[data-hz-part=${name}]`) as E
+	node.querySelector(`[data-ts-part=${name}]`) as E
 const key = (target: Element, name: string) => {
 	const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })
 	target.dispatchEvent(event)
@@ -85,7 +85,7 @@ describe("date segments", () => {
 	})
 })
 
-describe("hz:datePicker", () => {
+describe("ts:datePicker", () => {
 	it("draws a labelled group of spinbuttons with today's ARIA", () => {
 		const { node } = mount({ label: "Snooze until", value: "2026-11-30", description: "We remind you." })
 		const label = partOf(node, "label")
@@ -99,14 +99,14 @@ describe("hz:datePicker", () => {
 		expect(month.getAttribute("aria-labelledby")).toBe(`${month.id} ${label.id}`)
 		expect(month.getAttribute("aria-valuenow")).toBe("11")
 		expect(month.getAttribute("aria-valuetext")).toBe("11 – November")
-		expect(month.hasAttribute("data-hz-focus")).toBe(true)
+		expect(month.hasAttribute("data-ts-focus")).toBe(true)
 		const described = (month.getAttribute("aria-describedby") ?? "").split(" ")
 		expect(described.map((id) => document.getElementById(id)?.textContent)).toEqual([
 			"Selected Date: November 30, 2026",
 			"We remind you.",
 		])
 		expect(
-			[...node.querySelectorAll("[data-hz-part=segments] > *")].map((span) => span.textContent),
+			[...node.querySelectorAll("[data-ts-part=segments] > *")].map((span) => span.textContent),
 		).toEqual(["11", "/", "30", "/", "2026"])
 		const trigger = partOf(node, "trigger")
 		expect(trigger.getAttribute("aria-label")).toBe("Calendar")
@@ -171,7 +171,7 @@ describe("hz:datePicker", () => {
 		const { node, set } = mount({ label: "Quiet hours start", granularity: "time", value: "22:00" })
 		expect(partOf(node, "trigger").hidden).toBe(true)
 		expect(node.dataset.granularity).toBe("time")
-		expect([...node.querySelectorAll("[data-hz-part=segment]")].map((span) => span.textContent)).toEqual([
+		expect([...node.querySelectorAll("[data-ts-part=segment]")].map((span) => span.textContent)).toEqual([
 			"10",
 			"00",
 			"PM",
@@ -213,7 +213,7 @@ describe("hz:datePicker", () => {
 		expect(panel.getAttribute("role")).toBe("dialog")
 		const calendar = partOf(node, "calendar")
 		expect(calendar.getAttribute("aria-label")).toBe("Snooze until, November 2026")
-		const days = [...node.querySelectorAll<HTMLElement>("[data-hz-part=day]")]
+		const days = [...node.querySelectorAll<HTMLElement>("[data-ts-part=day]")]
 		const selected = days.find((day) => day.hasAttribute("data-selected"))
 		expect(selected?.getAttribute("aria-label")).toBe("Monday, November 30, 2026 selected")
 		expect(selected?.tabIndex).toBe(0)

@@ -4,7 +4,7 @@
  */
 import { Subscription, UiSchema } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { Navigate } from "../app/requests"
 import { ChannelSummary, channelStream } from "./queries"
@@ -30,7 +30,7 @@ const HeaderMessage = UiSchema.TaggedEnum({
 	ChangedTab: { id: Schema.String },
 })
 
-export const ChannelSettingsHeader = Hazel.component({
+export const ChannelSettingsHeader = Tessera.component({
 	name: "ChannelSettingsHeader",
 	props: ChannelSettingsHeaderProps,
 	model: Schema.Struct({ channel: Schema.NullOr(ChannelSummary) }),

@@ -8,7 +8,7 @@ import { HazelRpc } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { TEMPLATES } from "@hazel/domain/customers"
 import { CustomerAccountId, OrganizationId } from "@hazel/schema"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { formatCount, formatDate, formatMoney, formatRelative } from "../data/format"
 import { customerAccountOf, environmentsHintOf, queueNameOf } from "../data/groups"
@@ -58,7 +58,7 @@ export interface PreviewOptions<Msg> {
 	readonly nowMs: number
 	/** The customer's page, or null before the org has a slug. */
 	readonly customerHref: string | null
-	readonly actions: ReadonlyArray<Hazel.NoTextInput<Msg>>
+	readonly actions: ReadonlyArray<Tessera.NoTextInput<Msg>>
 	readonly detail: DetailState
 	readonly onClose: Msg
 	readonly onPressSignal: (signalId: SignalRow["id"]) => Msg
@@ -66,13 +66,17 @@ export interface PreviewOptions<Msg> {
 	readonly onCopyEmail: (email: string) => Msg
 }
 
-const sectionOf = <Msg>(h: Hazel.H<Msg>, title: string, ...children: ReadonlyArray<Hazel.NoTextInput<Msg>>) =>
+const sectionOf = <Msg>(
+	h: Tessera.H<Msg>,
+	title: string,
+	...children: ReadonlyArray<Tessera.NoTextInput<Msg>>
+) =>
 	h.stack
 		.density("compact")
 		.inset("page")
 		.children(h.heading.level("3").children(title), ...children)
 
-const stat = <Msg>(h: Hazel.H<Msg>, label: string, value: string, detail: string | null) =>
+const stat = <Msg>(h: Tessera.H<Msg>, label: string, value: string, detail: string | null) =>
 	h.stack
 		.density("none")
 		.children(
@@ -81,7 +85,7 @@ const stat = <Msg>(h: Hazel.H<Msg>, label: string, value: string, detail: string
 			detail === null ? null : h.text.role("caption").tone("muted").truncate().children(detail),
 		)
 
-const contactRow = <Msg>(h: Hazel.H<Msg>, row: Customers.ContactRow, options: PreviewOptions<Msg>) => {
+const contactRow = <Msg>(h: Tessera.H<Msg>, row: Customers.ContactRow, options: PreviewOptions<Msg>) => {
 	const { contact } = row
 	const name = contact.name ?? contact.email ?? "Unknown"
 	const lastSeen =
@@ -118,7 +122,7 @@ const contactRow = <Msg>(h: Hazel.H<Msg>, row: Customers.ContactRow, options: Pr
 		)
 }
 
-const eventRow = <Msg>(h: Hazel.H<Msg>, event: Customers.Event, nowMs: number) =>
+const eventRow = <Msg>(h: Tessera.H<Msg>, event: Customers.Event, nowMs: number) =>
 	h.item
 		.key(event.id)
 		.title(event.title)
@@ -126,7 +130,7 @@ const eventRow = <Msg>(h: Hazel.H<Msg>, event: Customers.Event, nowMs: number) =
 		.leading(sourceMark(h, event.provider, { size: "xs" }))
 
 /** Contacts and the timeline come with the account's detail. */
-const detailSections = <Msg>(h: Hazel.H<Msg>, options: PreviewOptions<Msg>) => {
+const detailSections = <Msg>(h: Tessera.H<Msg>, options: PreviewOptions<Msg>) => {
 	const { detail } = options
 	if (detail._tag === "Loading") return [h.progress.style("spinner").label("Loading account...")]
 	if (detail._tag === "Failed")
@@ -162,7 +166,7 @@ const detailSections = <Msg>(h: Hazel.H<Msg>, options: PreviewOptions<Msg>) => {
 	]
 }
 
-export const previewPanel = <Msg>(h: Hazel.H<Msg>, options: PreviewOptions<Msg>) => {
+export const previewPanel = <Msg>(h: Tessera.H<Msg>, options: PreviewOptions<Msg>) => {
 	const { account, signal, nowMs } = options
 	const accountsById = new Map(options.accounts.map((row) => [row.id, row]))
 	const membersById = new Map(options.members.map((member) => [member.id, member]))

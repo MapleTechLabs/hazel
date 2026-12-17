@@ -2,14 +2,14 @@
  * What the channel settings tabs share: today's `pageHeader` at the `title` size, the tab's name over
  * its subtitle, with actions at its end.
  */
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 
 export const pageHeader = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{
 		title: string
 		subtitle: string
-		actions?: ReadonlyArray<Hazel.NoTextInput<Msg>>
+		actions?: ReadonlyArray<Tessera.NoTextInput<Msg>>
 	}>,
 ) => {
 	const titles = h.stack

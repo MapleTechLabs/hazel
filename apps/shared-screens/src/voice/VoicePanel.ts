@@ -7,7 +7,7 @@
  * draw nothing without one.
  */
 import { UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import {
 	type CallActions,
@@ -40,7 +40,7 @@ export const VoicePanelMessage = UiSchema.TaggedEnum({
 export type VoicePanelMessage = typeof VoicePanelMessage.Type
 
 const M = VoicePanelMessage
-type H = Hazel.H<VoicePanelMessage>
+type H = Tessera.H<VoicePanelMessage>
 
 const actions: CallActions<VoicePanelMessage> = {
 	mute: M.PressedMute(),
@@ -146,7 +146,7 @@ const selfAvatar = (h: H, call: Call) => {
 
 const VoicePanelProps = Schema.Struct({ layout: Schema.Literals(["panel", "bar"]) })
 
-export const VoicePanel = Hazel.component({
+export const VoicePanel = Tessera.component({
 	name: "VoicePanel",
 	props: VoicePanelProps,
 	// Each popover is open for one call (its session): when that call ends, it is closed for the next.

@@ -7,7 +7,7 @@ import { Command, Component, Query, UiSchema, View } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import type { CustomersInvalidRequestError, CustomersNotFoundError } from "@hazel/domain/rpc"
 import { ChannelId, OrganizationId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { errorToast, successToast } from "../../modals/feedback"
@@ -161,7 +161,7 @@ const failureCopy = (action: SuggestionAction, reason: SuggestionFailure, common
 				}
 			: { title: common }
 
-const SuggestionPromptDef = Hazel.component({
+const SuggestionPromptDef = Tessera.component({
 	name: "SuggestionPrompt",
 	props: SuggestionPromptProps,
 	model: SuggestionPromptModel,

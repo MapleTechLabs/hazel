@@ -5,7 +5,7 @@
 import { UiSchema } from "@effect/ui"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerAccountId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { ListTableData, listTable } from "./table"
 
@@ -20,7 +20,7 @@ export type ListTableEvents = typeof ListTableEvents.Type
 
 const ListTableMessage = UiSchema.TaggedEnum({ Asked: { event: ListTableEvents } })
 
-export const ListTable = Hazel.component({
+export const ListTable = Tessera.component({
 	name: "CustomersListTable",
 	props: ListTableData,
 	model: Schema.Struct({}),

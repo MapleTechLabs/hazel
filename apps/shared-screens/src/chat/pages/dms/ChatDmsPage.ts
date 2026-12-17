@@ -3,7 +3,7 @@
  * cards, with "New message". A phone's DMs tab is the shared DMs screen (`dms/Dms.ts`) instead.
  */
 import { UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { OpenModal } from "../../../app/requests"
 import { Session } from "../../../app/session"
@@ -35,7 +35,7 @@ export const ChatDmsModel = Schema.Struct({
 })
 export type ChatDmsModel = typeof ChatDmsModel.Type
 
-export const ChatDmsPage = Hazel.component({
+export const ChatDmsPage = Tessera.component({
 	name: "ChatDmsPage",
 	props: ChatDmsProps,
 	model: ChatDmsModel,

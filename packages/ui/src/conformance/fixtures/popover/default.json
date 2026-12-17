@@ -1,5 +1,5 @@
 {
-	"about": "hz:popover open next to its anchor slot, with a short profile card as its children.",
+	"about": "ts:popover open next to its anchor slot, with a short profile card as its children.",
 	"frame": "inline",
 	"root": {
 		"tag": "popover",

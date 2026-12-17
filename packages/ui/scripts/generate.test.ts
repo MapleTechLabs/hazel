@@ -27,14 +27,14 @@ describe("ui:generate", () => {
 
 	it("writes tracking only for tracked roles, and `code` in the mono family", () => {
 		const css = generateCss(tokens, recipes)
-		expect(css).toContain("--hz-text-display-tracking: -0.48px;")
-		expect(css).toContain("--hz-text-body-tracking: -0.084px;")
-		expect(css).not.toContain("--hz-text-caption-tracking")
+		expect(css).toContain("--ts-text-display-tracking: -0.48px;")
+		expect(css).toContain("--ts-text-body-tracking: -0.084px;")
+		expect(css).not.toContain("--ts-text-caption-tracking")
 		const code = recipeRules(
 			{ primitive: "text", parts: {}, base: { root: { text: "code" } }, options: {} },
 			new Set(),
 		)
-		expect(code[0]?.lines).toContain("font-family: var(--hz-font-mono);")
+		expect(code[0]?.lines).toContain("font-family: var(--ts-font-mono);")
 		expect(generateSwift(tokens, recipes)).toContain(
 			"TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48)",
 		)
@@ -60,8 +60,8 @@ describe("ui:generate", () => {
 		expect(row).toEqual([
 			{
 				media: ["(hover: hover)"],
-				selector: '[data-hz="tableRow"]:hover',
-				lines: ["background-color: var(--hz-color-wash);"],
+				selector: '[data-ts="tableRow"]:hover',
+				lines: ["background-color: var(--ts-color-wash);"],
 			},
 		])
 		const chip = recipeRules(
@@ -82,10 +82,10 @@ describe("ui:generate", () => {
 			new Set(),
 		)
 		expect(chip.map((rule) => rule.selector)).toEqual([
-			'[data-hz="button"][data-selected]',
-			'[data-hz="button"]:hover:not([data-disabled], [data-selected])',
-			'[data-hz="button"]:active:not([data-disabled], [data-selected])',
-			'[data-hz="button"]:focus-visible:not([data-disabled])',
+			'[data-ts="button"][data-selected]',
+			'[data-ts="button"]:hover:not([data-disabled], [data-selected])',
+			'[data-ts="button"]:active:not([data-disabled], [data-selected])',
+			'[data-ts="button"]:focus-visible:not([data-disabled])',
 		])
 	})
 
@@ -107,10 +107,10 @@ describe("ui:generate", () => {
 			new Set(),
 		)
 		expect(row.map((rule) => rule.selector)).toEqual([
-			'[data-hz="tableRow"][data-selected]',
-			'[data-hz="tableRow"]:hover:not([data-selected], [data-disabled])',
-			'[data-hz="tableRow"]:active:not([data-selected], [data-disabled])',
-			'[data-hz="tableRow"]:focus-visible:not([data-selected], [data-disabled])',
+			'[data-ts="tableRow"][data-selected]',
+			'[data-ts="tableRow"]:hover:not([data-selected], [data-disabled])',
+			'[data-ts="tableRow"]:active:not([data-selected], [data-disabled])',
+			'[data-ts="tableRow"]:focus-visible:not([data-selected], [data-disabled])',
 		])
 	})
 
@@ -206,22 +206,22 @@ describe("ui:generate", () => {
 			new Set(),
 		)
 		expect(rules.map((rule) => [rule.media.join(" and "), rule.selector])).toEqual([
-			["(hover: hover)", '[data-hz="item"]:hover'],
-			["(hover: hover) and (width >= 48rem)", '[data-hz="item"]:hover'],
-			["", '[data-hz="item"]:hover > [data-hz-part="control"][data-selected]'],
-			["", '[data-hz="item"]:hover:active'],
+			["(hover: hover)", '[data-ts="item"]:hover'],
+			["(hover: hover) and (width >= 48rem)", '[data-ts="item"]:hover'],
+			["", '[data-ts="item"]:hover > [data-ts-part="control"][data-selected]'],
+			["", '[data-ts="item"]:hover:active'],
 		])
 	})
 
 	it("writes the motion layer: keyframes, uses per trigger, today's reduced-motion rule", () => {
 		const css = generateCss(tokens, recipes)
-		expect(css).toContain("@keyframes hz-countUp {\n\t0% { opacity: 0; translate: 0px 70%; }\n}")
+		expect(css).toContain("@keyframes ts-countUp {\n\t0% { opacity: 0; translate: 0px 70%; }\n}")
 		expect(css).toContain(
-			'[data-hz="toast"] [data-hz-part="panel"][data-motion~="exit"] {\n\tanimation: hz-toastOut var(--hz-duration-fast) var(--hz-ease-in) 0s 1 both;',
+			'[data-ts="toast"] [data-ts-part="panel"][data-motion~="exit"] {\n\tanimation: ts-toastOut var(--ts-duration-fast) var(--ts-ease-in) 0s 1 both;',
 		)
-		expect(css).toContain('[data-hz="dialog"] [data-hz-part="panel"][data-motion~="enter"]::backdrop')
+		expect(css).toContain('[data-ts="dialog"] [data-ts-part="panel"][data-motion~="enter"]::backdrop')
 		expect(css).toContain("animation-duration: 0.01ms !important;")
-		expect(css).toContain("--hz-palette-brand-600: var(--color-brand-600, rgb(105 56 239));")
+		expect(css).toContain("--ts-palette-brand-600: var(--color-brand-600, rgb(105 56 239));")
 		// A loop has no fill: Reduce Motion's one instant iteration leaves it at its own pose.
 		expect(motionAnimation(tokens, "progressSweep")).toMatch(/ infinite none$/)
 		const swift = generateSwift(tokens, recipes)

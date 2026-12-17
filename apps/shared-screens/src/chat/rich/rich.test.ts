@@ -115,14 +115,14 @@ describe("unfurl cards", () => {
 })
 
 const byProp = (tag: string, name: string, value: string): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 
 /** Each test shows one message: its row. */
-const rowOf = (_key: string): Locator.Locator => Locator.tag("hz:message")
+const rowOf = (_key: string): Locator.Locator => Locator.tag("ts:message")
 
-const frames: Locator.Locator = Locator.tag("hz:ext")
+const frames: Locator.Locator = Locator.tag("ts:ext")
 
 const start = (messages: ReadonlyArray<ChatMessage>) =>
 	answerRowLookups(

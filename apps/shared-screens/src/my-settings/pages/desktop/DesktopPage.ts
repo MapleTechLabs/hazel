@@ -4,7 +4,7 @@
  * only its header.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema } from "effect"
 import { CheckForUpdate, InstallUpdate, ShowToast } from "../../../app/requests"
 import { SettingsPage, SettingsRow } from "../../components"
@@ -104,7 +104,7 @@ export const DesktopProps = Schema.Struct({
 })
 export type DesktopProps = typeof DesktopProps.Type
 
-const DesktopDef = Hazel.component({
+const DesktopDef = Tessera.component({
 	name: "DesktopSettingsPage",
 	props: DesktopProps,
 	model: Schema.Struct({

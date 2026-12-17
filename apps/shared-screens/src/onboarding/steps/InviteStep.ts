@@ -7,7 +7,7 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { sendInvitations } from "../../modals/invitations"
@@ -78,7 +78,7 @@ const emptyRow = (id: number): InviteRow => ({ id, email: TextField.empty, inval
 
 const textsOf = (rows: ReadonlyArray<InviteRow>) => rows.map((row) => row.email.text)
 
-const InviteFormDef = Hazel.component({
+const InviteFormDef = Tessera.component({
 	name: "InviteForm",
 	props: InviteFormProps,
 	model: InviteFormModel,
@@ -221,7 +221,7 @@ export const InviteFormNoDeps = InviteFormDef.make({
 export const InviteForm = InviteFormNoDeps.pipe(Component.provide(SendInvites.layer))
 
 /** The registry's entry: invites go to the user's organization (else the URL's). */
-export const InviteStep = <Msg>(h: Hazel.H<Msg>, { flow, orgId, continued, back }: StepInput<Msg>) =>
+export const InviteStep = <Msg>(h: Tessera.H<Msg>, { flow, orgId, continued, back }: StepInput<Msg>) =>
 	InviteForm(h, {
 		key: "invite",
 		props: { organizationId: flow.membership?.organizationId ?? orgId },

@@ -6,7 +6,7 @@ import UIKit
 
 /// The app's theme (`script/theme.ts`, `__native.shell.theme`): the preference the script last applied,
 /// kept in UserDefaults with the palette it resolved to, and what it draws: the palette HazelUI's tokens
-/// read (`HazelTheme.Runtime`) and the display mode on every window. The script owns the derivation;
+/// read (`TesseraTheme.Runtime`) and the display mode on every window. The script owns the derivation;
 /// this only keeps and draws its result, so a relaunch draws the theme before the script runs.
 @MainActor
 enum ThemeSettings {
@@ -17,8 +17,8 @@ enum ThemeSettings {
 
     /// At launch, before the first frame: the kept palette and mode, else the default theme.
     static func restore() {
-        let kept = UserDefaults.standard.data(forKey: paletteKey).flatMap(HazelTheme.Palette.init(json:))
-        HazelTheme.Runtime.shared.install(kept ?? HazelTheme.defaultPalette)
+        let kept = UserDefaults.standard.data(forKey: paletteKey).flatMap(TesseraTheme.Palette.init(json:))
+        TesseraTheme.Runtime.shared.install(kept ?? TesseraTheme.defaultPalette)
         mode = stored.map(Self.mode(of:)) ?? .unspecified
         // Windows made later (the scene's, a toast's) take the mode as they appear.
         windowObserver = NotificationCenter.default.addObserver(
@@ -31,13 +31,13 @@ enum ThemeSettings {
 
     /// Draws and keeps a preference the script resolved (`ShellTheme.apply`).
     static func apply(preference: String, palette: String) {
-        guard let data = palette.data(using: .utf8), let resolved = HazelTheme.Palette(json: data) else {
+        guard let data = palette.data(using: .utf8), let resolved = TesseraTheme.Palette(json: data) else {
             log.error("[theme] palette not applied: malformed")
             return
         }
         UserDefaults.standard.set(preference, forKey: preferenceKey)
         UserDefaults.standard.set(data, forKey: paletteKey)
-        HazelTheme.Runtime.shared.install(resolved)
+        TesseraTheme.Runtime.shared.install(resolved)
         mode = mode(of: preference)
     }
 

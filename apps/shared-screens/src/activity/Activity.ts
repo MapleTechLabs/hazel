@@ -7,7 +7,7 @@ import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { ChannelId, NotificationId, OrganizationMemberId, UserId } from "@hazel/schema"
 import type { RowAction } from "@hazel/ui/vocabulary/content"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Clock, Duration, Effect, Layer, Match, Schedule, Schema, Stream } from "effect"
 import {
@@ -302,7 +302,7 @@ const previewChannels = (model: ActivityModel) =>
 		.slice(0, MAX_PREVIEW_CHANNELS)
 		.join(",")
 
-export const Activity = Hazel.component({
+export const Activity = Tessera.component({
 	name: "Activity",
 	props: ActivityProps,
 	model: ActivityModel,

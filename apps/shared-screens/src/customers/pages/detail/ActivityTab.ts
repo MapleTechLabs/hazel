@@ -7,7 +7,7 @@ import { integrations } from "@hazel/customer-integrations"
 import { HazelRpc } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerAccountId, OrganizationId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import type { Content } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { withData } from "../../../app/live"
@@ -102,7 +102,7 @@ export class FetchEvents extends Command.Service<FetchEvents>()("hazel/customers
 
 // COMPONENT
 
-const ActivityTabDef = Hazel.component({
+const ActivityTabDef = Tessera.component({
 	name: "CustomerActivityTab",
 	props: TabProps,
 	model: ActivityModel,

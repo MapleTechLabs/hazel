@@ -1,7 +1,7 @@
 import CoreText
 import SwiftUI
 
-// `hz:emojiPicker` on iOS (lane S3). iOS has no emoji picker but the keyboard's, so presented it is a
+// `ts:emojiPicker` on iOS (lane S3). iOS has no emoji picker but the keyboard's, so presented it is a
 // system sheet laid out like the emoji keyboard: a search field, the screen's categories (`categories`:
 // the recently used first, then custom emoji with their images, then the full set) under small titles,
 // and a bar of category symbols along the bottom that jumps to each. `loading` shows a spinner, `error`
@@ -17,8 +17,8 @@ struct HzEmojiPicker: View {
     private static let inPlaceHeight: CGFloat = 384
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
-        let panel = HazelTheme.Recipes.emojiPicker.style(part: "panel", sizeClass: sizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
+        let panel = TesseraTheme.Recipes.emojiPicker.style(part: "panel", sizeClass: sizeClass)
         if node.overlayInPlace {
             if node[prop: "open"]?.bool == true {
                 EmojiPanel(tree: tree, node: node, content: EmojiPickerContent(node: node), sizeClass: sizeClass, sheet: false)
@@ -159,7 +159,7 @@ private struct EmojiPanel: View {
     let tree: Tree
     let node: Node
     let content: EmojiPickerContent
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
     /// Presented as the system sheet (the keyboard's layout), else the panel in place.
     let sheet: Bool
     @State private var query = ""

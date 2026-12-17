@@ -61,7 +61,7 @@ describe("your apps page", () => {
 			.subscription(BOTS, YourAppsMessage.UpdatedBots({ bots: [] }))
 			.expect(byProp("emptyState", "title", "No applications yet"))
 			.toExist()
-			.fire(Locator.inside(Locator.tag("hz:emptyState"), button("Create application")), "press")
+			.fire(Locator.inside(Locator.tag("ts:emptyState"), button("Create application")), "press")
 			.expectExact(OpenModal.make({ modal: { _tag: "CreateBot" } }))
 			.resolve(OpenModal, Component.noop)
 	})

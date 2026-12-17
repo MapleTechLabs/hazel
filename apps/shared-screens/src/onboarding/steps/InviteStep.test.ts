@@ -16,7 +16,7 @@ const start = (organizationId: OrganizationId | null = org) =>
 const edit = (value: string, rev = 1) => ({ value, rev, edit: 0 })
 const nth = (index: number): Locator.Locator =>
 	Locator.make(`address field ${index + 1}`, (root) =>
-		Locator.all(root, Locator.tag("hz:textField")).slice(index, index + 1),
+		Locator.all(root, Locator.tag("ts:textField")).slice(index, index + 1),
 	)
 
 describe("invite step", () => {

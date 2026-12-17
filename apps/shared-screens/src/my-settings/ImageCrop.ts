@@ -4,7 +4,7 @@
  * its corners. The page holds the square (image pixels); the extension reports it when a drag ends
  * (`change`). Elsewhere it falls back to the image alone, cropped to the largest centred square.
  */
-import { extension, type H } from "@hazel/ui/vocabulary/Hazel"
+import { extension, type H } from "@hazel/ui/vocabulary/Tessera"
 import { Schema } from "effect"
 import { CropRect } from "./pages/profile/crop"
 

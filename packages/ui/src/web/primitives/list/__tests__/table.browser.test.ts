@@ -22,7 +22,7 @@ afterEach(() => {
 })
 
 const make = (tag: string, props: Readonly<Record<string, Plain>> = {}) => {
-	const made = create(document, `hz:${tag}`) as Primitive
+	const made = create(document, `ts:${tag}`) as Primitive
 	for (const [name, value] of Object.entries(props)) made.set(name, value)
 	return made
 }

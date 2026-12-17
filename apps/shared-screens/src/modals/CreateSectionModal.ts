@@ -3,7 +3,7 @@
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { Session } from "../app/session"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "./feedback"
@@ -63,7 +63,7 @@ export class CreateSection extends Command.Service<CreateSection>()("hazel/modal
 	)
 }
 
-const CreateSectionDef = Hazel.component({
+const CreateSectionDef = Tessera.component({
 	name: "CreateSectionModal",
 	props: CreateSectionProps,
 	model: CreateSectionModel,

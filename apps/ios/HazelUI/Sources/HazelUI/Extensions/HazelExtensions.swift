@@ -3,7 +3,7 @@ import os
 import SwiftUI
 
 /// The iOS extension registry (`docs/hazel-ui.md`, "Platform extensions"): an extension's name to the
-/// view drawn in its `hz:ext` placeholder. A name nobody registered draws the placeholder's fallback.
+/// view drawn in its `ts:ext` placeholder. A name nobody registered draws the placeholder's fallback.
 @MainActor
 public enum HazelExtensions {
     /// Fires one of the extension's declared events on its placeholder node.

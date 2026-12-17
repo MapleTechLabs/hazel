@@ -3,7 +3,7 @@
  * plan any of, MRR at least, tags any of) plus paying only, with how many synced accounts it covers.
  */
 import type * as Customers from "@hazel/domain/customers"
-import { type Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { type Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { currencySymbol, formatCount } from "../../data/format"
 import { STAGE_LABEL } from "../../ui/badges"
 import { evaluatedAccounts, isInScope, planNamesOf, scopeOf } from "./draft"
@@ -11,7 +11,7 @@ import { type EditorContext, RuleEditorMessage } from "./editor-state"
 import type { ScopeCondition } from "./model"
 import { panel } from "./parts"
 
-type H = Hazel.H<RuleEditorMessage>
+type H = Tessera.H<RuleEditorMessage>
 
 /** Churned accounts are never evaluated, so they are not offered. */
 const STAGES: ReadonlyArray<Customers.LifecycleStage> = ["lead", "trialing", "active", "past_due"]
@@ -31,7 +31,7 @@ const conditionRow = (
 		condition: ScopeCondition
 		operator: string
 		isAdmin: boolean
-		value: Hazel.NoTextInput<RuleEditorMessage>
+		value: Tessera.NoTextInput<RuleEditorMessage>
 	}>,
 ) =>
 	h.stack
@@ -99,7 +99,7 @@ export const scopeCard = (h: H, context: EditorContext) => {
 	const conditions: ReadonlyArray<{
 		condition: ScopeCondition
 		operator: string
-		value: Hazel.NoTextInput<RuleEditorMessage>
+		value: Tessera.NoTextInput<RuleEditorMessage>
 	}> = [
 		...(scope.stages === null
 			? []

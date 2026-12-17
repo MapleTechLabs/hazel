@@ -8,7 +8,7 @@ import { integrationOf } from "@hazel/customer-integrations"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerSignalId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import type { Content } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { withData } from "../../../app/live"
@@ -149,7 +149,7 @@ export class ActOnSignal extends Command.Service<ActOnSignal>()("hazel/customers
 
 // COMPONENT
 
-const OverviewTabDef = Hazel.component({
+const OverviewTabDef = Tessera.component({
 	name: "CustomerOverviewTab",
 	props: TabProps,
 	model: OverviewModel,

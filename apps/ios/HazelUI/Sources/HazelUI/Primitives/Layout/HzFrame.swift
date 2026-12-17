@@ -13,9 +13,9 @@ struct HzFrame: View {
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let sizeClass = HazelTheme.SizeClass(horizontal)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
         let surface = node[prop: "surface"]?.string
-        let style = HazelTheme.Recipes.frame.style(options: surface.map { ["surface": $0] } ?? [:], sizeClass: sizeClass)
+        let style = TesseraTheme.Recipes.frame.style(options: surface.map { ["surface": $0] } ?? [:], sizeClass: sizeClass)
         let flush = surface == "flush"
         VStack(alignment: .leading, spacing: style.rowGap ?? 0) {
             ChildrenView(tree: tree, node: node).frame(maxWidth: .infinity, alignment: .leading)
@@ -36,10 +36,10 @@ struct HzFrame: View {
 private struct FrameFooter: View {
     let tree: Tree
     let slot: Node
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
 
     var body: some View {
-        let style = HazelTheme.Recipes.frame.style(part: "footer", sizeClass: sizeClass)
+        let style = TesseraTheme.Recipes.frame.style(part: "footer", sizeClass: sizeClass)
         let parts = tree.content(of: slot)
         let gap = style.gap ?? 0
         HStack(alignment: .center, spacing: gap) {
@@ -51,7 +51,7 @@ private struct FrameFooter: View {
         .environment(\.hzInRow, true)
         .padding(.top, style.paddingTop ?? 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) { Rectangle().fill(HazelTheme.Colors.border.color).frame(height: 1) }
+        .overlay(alignment: .top) { Rectangle().fill(TesseraTheme.Colors.border.color).frame(height: 1) }
     }
 }
 

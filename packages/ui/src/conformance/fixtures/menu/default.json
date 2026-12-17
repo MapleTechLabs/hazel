@@ -1,5 +1,5 @@
 {
-	"about": "hz:menu with its own trigger button (label): groups with titles, icons, a checked entry, a disabled and a destructive entry, and a one-level submenu. A gallery frame draws it open in place.",
+	"about": "ts:menu with its own trigger button (label): groups with titles, icons, a checked entry, a disabled and a destructive entry, and a one-level submenu. A gallery frame draws it open in place.",
 	"frame": "inline",
 	"root": {
 		"tag": "menu",

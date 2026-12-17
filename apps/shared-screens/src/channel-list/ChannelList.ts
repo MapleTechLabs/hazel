@@ -6,7 +6,7 @@
 import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData } from "@hazel/client-data"
 import { ChannelId, ChannelSectionId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray, isNull, not } from "@tanstack/db"
 import { Effect, Layer, Schema, Stream } from "effect"
 
@@ -172,7 +172,7 @@ const initialsOf = (name: string) =>
 		.slice(0, 2)
 		.toUpperCase()
 
-export const ChannelList = Hazel.component({
+export const ChannelList = Tessera.component({
 	name: "ChannelList",
 	props: ChannelListProps,
 	model: Schema.Struct({

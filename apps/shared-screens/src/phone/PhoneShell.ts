@@ -9,7 +9,7 @@
  * toasts and modals included, reaches it as `ShellIntents`.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
-import { Content, Hazel } from "@hazel/ui/vocabulary/index"
+import { Content, Tessera } from "@hazel/ui/vocabulary/index"
 import { Context, Duration, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { CurrentSession } from "../app/current-session"
 import { ScreenInFront } from "../app/in-front"
@@ -406,7 +406,7 @@ const toneOf = (intent: AppToast["intent"]) =>
 		Match.orElse(() => "neutral" as const),
 	)
 
-const PhoneShellDef = Hazel.component({
+const PhoneShellDef = Tessera.component({
 	name: "PhoneShell",
 	props: PhoneShellProps,
 	model: PhoneShellModel,

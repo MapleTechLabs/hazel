@@ -41,9 +41,9 @@ const codeBlock = (document: Document, source: string, language: string, block: 
 }
 
 /**
- * Blocks to DOM. Runs are numbered in reading order across the whole value (`data-hz-run`): what
+ * Blocks to DOM. Runs are numbered in reading order across the whole value (`data-ts-run`): what
  * `pressMention` reports as `run`, so a popover can anchor at that mention (`popover.anchorTo`,
- * `[data-hz-key=key] [data-hz-run=run]`).
+ * `[data-ts-key=key] [data-ts-run=run]`).
  */
 const render = (document: Document, blocks: ReadonlyArray<Block>) => {
 	let index = 0
@@ -77,7 +77,7 @@ const render = (document: Document, blocks: ReadonlyArray<Block>) => {
 			node = document.createElement(kind === RunKind.emphasis ? "em" : "s")
 			node.textContent = text
 		}
-		node.dataset.hzRun = String(at)
+		node.dataset.tsRun = String(at)
 		return node
 	}
 	const line = (runs: ReadonlyArray<Run>, marker?: string) => {
@@ -123,20 +123,20 @@ export const primitive = definePrimitive("richText", ({ document, tag, outer }) 
 		events: undefined,
 	}
 	node.addEventListener("click", (event) => {
-		const copy = event.target instanceof Element ? event.target.closest("[data-hz-part=codeCopy]") : null
+		const copy = event.target instanceof Element ? event.target.closest("[data-ts-part=codeCopy]") : null
 		const copyCode = primitive.events?.handlers.copyCode
 		if (copy instanceof HTMLElement && node.contains(copy)) {
 			if (primitive.events !== undefined && copyCode !== undefined)
 				primitive.events.dispatch("copyCode", copyCode, { block: Number(copy.dataset.block) })
 			return
 		}
-		const target = event.target instanceof Element ? event.target.closest("[data-hz-run]") : null
+		const target = event.target instanceof Element ? event.target.closest("[data-ts-run]") : null
 		const events = primitive.events
 		if (!(target instanceof HTMLElement) || events === undefined || !node.contains(target)) return
-		const run = Number(target.dataset.hzRun)
+		const run = Number(target.dataset.tsRun)
 		const mention = events.handlers.pressMention
 		const link = events.handlers.pressLink
-		if (target.dataset.hzPart === "mention" && mention !== undefined)
+		if (target.dataset.tsPart === "mention" && mention !== undefined)
 			events.dispatch("pressMention", mention, { userId: target.dataset.userId ?? "", run })
 		else if (target instanceof HTMLAnchorElement && link !== undefined) {
 			// A handled link is the view's to open; an unhandled one opens as a plain link.

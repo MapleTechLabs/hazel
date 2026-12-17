@@ -3,11 +3,11 @@ import SwiftUI
 import XCTest
 @testable import HazelUI
 
-/// The motion layer (`packages/ui/MOTION.md`): what plays comes from `HazelTheme.Motion`, an exit
+/// The motion layer (`packages/ui/MOTION.md`): what plays comes from `TesseraTheme.Motion`, an exit
 /// holds its node until it ends, and Reduce Motion finishes at once.
 @MainActor
 final class MotionTests: XCTestCase {
-    typealias M = HazelTheme.Motion
+    typealias M = TesseraTheme.Motion
 
     override func tearDown() async throws {
         HazelMotion.enabled = false
@@ -118,7 +118,7 @@ final class MotionTests: XCTestCase {
     func testTreeHoldKeepsARemovedSubtreeUntilReleased() throws {
         let tree = Tree()
         try tree.apply(WireDecoder.decode(Fixture.batch(seq: 1, ops: [
-            #"["create",1,"hz:stack"]"#, #"["create",2,"hz:toast"]"#, #"["create",3,"hz:text"]"#,
+            #"["create",1,"ts:stack"]"#, #"["create",2,"ts:toast"]"#, #"["create",3,"ts:text"]"#,
             #"["insert",2,3,null]"#, #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
         ])))
         tree.hold(2)
@@ -132,7 +132,7 @@ final class MotionTests: XCTestCase {
         XCTAssertNil(tree.node(2))
         XCTAssertNil(tree.node(3))
         // A hold released while the node is still in the tree changes nothing.
-        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 3, ops: [#"["create",4,"hz:toast"]"#, #"["insert",0,4,null]"#])))
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 3, ops: [#"["create",4,"ts:toast"]"#, #"["insert",0,4,null]"#])))
         tree.hold(4)
         tree.release(4)
         XCTAssertNotNil(tree.node(4))
@@ -141,7 +141,7 @@ final class MotionTests: XCTestCase {
     private func toastTree() throws -> (Tree, Node) {
         let tree = Tree()
         try tree.apply(WireDecoder.decode(Fixture.batch(seq: 1, ops: [
-            #"["create",1,"hz:stack"]"#, #"["create",2,"hz:toast"]"#, #"["props",2,{"open":true,"title":"Saved"}]"#,
+            #"["create",1,"ts:stack"]"#, #"["create",2,"ts:toast"]"#, #"["props",2,{"open":true,"title":"Saved"}]"#,
             #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
         ])))
         return (tree, try XCTUnwrap(tree.node(2)))

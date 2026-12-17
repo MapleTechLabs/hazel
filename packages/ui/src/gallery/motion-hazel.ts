@@ -11,14 +11,14 @@ applyTheme()
 const stage = document.getElementById("stage") ?? document.body
 
 const mount = (tag: string, props: Readonly<Record<string, Plain>>) => {
-	const primitive = create(document, `hz:${tag}`)
-	if (primitive === undefined) throw new Error(`no hz:${tag}`)
+	const primitive = create(document, `ts:${tag}`)
+	if (primitive === undefined) throw new Error(`no ts:${tag}`)
 	stage.append(primitive.outer)
 	for (const [name, value] of Object.entries(props)) primitive.set(name, value)
 	return primitive
 }
 
-const panelOf = (outer: HTMLElement) => outer.querySelector<HTMLElement>(':scope > [data-hz-part="panel"]')
+const panelOf = (outer: HTMLElement) => outer.querySelector<HTMLElement>(':scope > [data-ts-part="panel"]')
 const settle = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
 let toast: ReturnType<typeof mount> | undefined
@@ -38,7 +38,7 @@ const cases: MotionRunners = {
 			],
 		})
 		await settle()
-		menu.outer.querySelector<HTMLElement>('[data-hz-part="button"]')?.click()
+		menu.outer.querySelector<HTMLElement>('[data-ts-part="button"]')?.click()
 		await Promise.resolve()
 		return panelOf(menu.outer)
 	},
@@ -64,7 +64,7 @@ const cases: MotionRunners = {
 		tooltip.content.append(button)
 		await settle()
 		button.focus({ focusVisible: true } as FocusOptions)
-		return tooltip.outer.querySelector<HTMLElement>('[data-hz-part="bubble"]')
+		return tooltip.outer.querySelector<HTMLElement>('[data-ts-part="bubble"]')
 	},
 	toast: async () => {
 		toast = mount("toast", { title: "Message sent", tone: "success" })
@@ -84,13 +84,13 @@ const cases: MotionRunners = {
 		item = item ?? mount("item", { title: "design", badge: 3 })
 		await settle()
 		item.set("badge", 4)
-		return item.outer.querySelector<HTMLElement>('[data-hz-part="count"]')
+		return item.outer.querySelector<HTMLElement>('[data-ts-part="count"]')
 	},
 	countDown: async () => {
 		item = item ?? mount("item", { title: "design", badge: 4 })
 		await settle()
 		item.set("badge", 3)
-		return item.outer.querySelector<HTMLElement>('[data-hz-part="count"]')
+		return item.outer.querySelector<HTMLElement>('[data-ts-part="count"]')
 	},
 }
 

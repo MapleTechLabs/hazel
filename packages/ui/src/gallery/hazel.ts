@@ -11,8 +11,8 @@ import {
 } from "./specimens.ts"
 
 /**
- * The hazel side: plain DOM in the structure the web host builds (`src/web/primitives.ts`: `data-hz`,
- * `data-hz-part`, `data-hz-slot`, option and state attributes), styled only by the generated `tokens.css`.
+ * The hazel side: plain DOM in the structure the web host builds (`src/web/primitives.ts`: `data-ts`,
+ * `data-ts-part`, `data-ts-slot`, option and state attributes), styled only by the generated `tokens.css`.
  */
 
 /** The web's own icon, from the generated markup (`src/web/icons.generated.ts`). */
@@ -44,7 +44,7 @@ const item = (spec: ItemSpec) =>
 	el(
 		"div",
 		{
-			"data-hz": "item",
+			"data-ts": "item",
 			"data-specimen": spec.id,
 			"data-selected": spec.selected,
 			"data-emphasized": spec.emphasized,
@@ -54,18 +54,18 @@ const item = (spec: ItemSpec) =>
 			el(
 				spec.selected ? "button" : "a",
 				{
-					"data-hz-part": "control",
+					"data-ts-part": "control",
 					type: spec.selected ? "button" : undefined,
 					href: spec.selected ? undefined : "#",
 					"aria-current": spec.selected ? "page" : undefined,
 				},
 				[
-					el("span", { "data-hz-part": "content" }, [
-						el("span", { "data-hz": "slot", "data-hz-slot": "leading", "data-name": "leading" }, [
-							icon(spec.icon, { "data-hz": "icon", "aria-hidden": "true" }),
+					el("span", { "data-ts-part": "content" }, [
+						el("span", { "data-ts": "slot", "data-ts-slot": "leading", "data-name": "leading" }, [
+							icon(spec.icon, { "data-ts": "icon", "aria-hidden": "true" }),
 						]),
 					]),
-					el("span", { "data-hz-part": "title" }, [spec.title]),
+					el("span", { "data-ts-part": "title" }, [spec.title]),
 				],
 			),
 		],
@@ -76,7 +76,7 @@ const button = (spec: ButtonSpec) =>
 		"button",
 		{
 			type: "button",
-			"data-hz": "button",
+			"data-ts": "button",
 			"data-specimen": spec.id,
 			"data-variant": spec.variant,
 			"data-size": spec.size,
@@ -89,8 +89,8 @@ const button = (spec: ButtonSpec) =>
 			disabled: spec.disabled,
 		},
 		[
-			...(spec.icon ? [icon(spec.icon, { "data-hz-part": "icon", "aria-hidden": "true" })] : []),
-			...(spec.label ? [el("span", { "data-hz-part": "label" }, [spec.label])] : []),
+			...(spec.icon ? [icon(spec.icon, { "data-ts-part": "icon", "aria-hidden": "true" })] : []),
+			...(spec.label ? [el("span", { "data-ts-part": "label" }, [spec.label])] : []),
 		],
 	)
 
@@ -98,7 +98,7 @@ const badge = (spec: BadgeSpec) =>
 	el(
 		"span",
 		{
-			"data-hz": "badge",
+			"data-ts": "badge",
 			"data-specimen": spec.id,
 			"data-tone": spec.tone,
 			"data-style": spec.style,
@@ -117,9 +117,9 @@ app.append(
 		{ class: "frames" },
 		sections.map((section) =>
 			el("div", { class: "frame-sidebar", "data-specimen": section.id }, [
-				el("section", { "data-hz": "section", "aria-label": section.title }, [
-					el("h2", { "data-hz-part": "title" }, [section.title]),
-					el("div", { "data-hz-part": "content" }, section.items.map(item)),
+				el("section", { "data-ts": "section", "aria-label": section.title }, [
+					el("h2", { "data-ts-part": "title" }, [section.title]),
+					el("div", { "data-ts-part": "content" }, section.items.map(item)),
 				]),
 			]),
 		),

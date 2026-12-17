@@ -4,7 +4,7 @@
  * own its state.
  */
 import * as Customers from "@hazel/domain/customers"
-import { type Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { type Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { countryFlag, fundingStageLabel } from "../data/company"
 import { currencySymbol, formatCount, formatMoney, toMajor, toMinor } from "../data/format"
 import type { AccountRow, MemberRow } from "../data/queries"
@@ -106,7 +106,7 @@ export type BuilderOptions<Msg> = Readonly<{
 	onCancel: Msg
 }>
 
-type H<Msg> = Hazel.H<Msg>
+type H<Msg> = Tessera.H<Msg>
 
 const note = <Msg>(h: H<Msg>, text: string) => h.text.role("caption").tone("muted").children(text)
 

@@ -2,7 +2,7 @@
 import { Renderer, UiSchema } from "@effect/ui"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { Hazel } from "../../../../vocabulary/index.ts"
+import { Tessera } from "../../../../vocabulary/index.ts"
 import * as WebHost from "../../../host.ts"
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30))
@@ -10,7 +10,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 30))
 const Msg = UiSchema.TaggedEnum({ Loaded: {}, Dismissed: {}, Typed: {} })
 
 /** A palette whose results arrive after the edit, as a debounced search's do. */
-const Palette = Hazel.component({
+const Palette = Tessera.component({
 	name: "Palette",
 	props: Schema.Struct({}),
 	model: Schema.Struct({ loaded: Schema.Boolean, typed: Schema.Finite }),
@@ -45,7 +45,7 @@ const Palette = Hazel.component({
 		),
 })
 
-describe("hz:commandPalette on the web host", () => {
+describe("ts:commandPalette on the web host", () => {
 	it("highlights the first result of an edit when the results land after it", () => {
 		document.body.innerHTML = ""
 		const root = document.createElement("div")
@@ -53,7 +53,7 @@ describe("hz:commandPalette on the web host", () => {
 		return Effect.gen(function* () {
 			const app = yield* Renderer.mount(Palette, {}, root)
 			yield* Effect.promise(settle)
-			const input = root.querySelector<HTMLInputElement>("[data-hz-part=input]")!
+			const input = root.querySelector<HTMLInputElement>("[data-ts-part=input]")!
 			input.value = "de"
 			input.dispatchEvent(new Event("input", { bubbles: true }))
 			yield* Effect.promise(settle)

@@ -3,10 +3,10 @@
  * a muted subtitle, the actions at the row's end. `screen` `page` is the phone's 56pt bar, so a wide
  * page composes it (`p4-screen-page-column`).
  */
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 
 export const pageHeader = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: { readonly title: string; readonly subtitle?: string },
 	...actions: ReadonlyArray<unknown>
 ) =>

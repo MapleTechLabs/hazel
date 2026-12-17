@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S4. `hz:action`: a section's header action around its icon children. A press raises
+// Owned by lane S4. `ts:action`: a section's header action around its icon children. A press raises
 // `press`; with `entries` it is a system menu (`Menu`, one submenu level) whose choice raises `select`.
 struct HzAction: View {
     let tree: Tree
@@ -44,17 +44,17 @@ struct HzAction: View {
     }
 
     /// The 32pt square around the icon children, in the recipe's state.
-    private func face(_ states: Set<HazelTheme.State>) -> some View {
-        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
-        var root = HazelTheme.Recipes.action.style(states: states, sizeClass: sizeClass)
-        var icon = HazelTheme.Recipes.action.style(part: "icon", sizeClass: sizeClass)
+    private func face(_ states: Set<TesseraTheme.State>) -> some View {
+        let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
+        var root = TesseraTheme.Recipes.action.style(states: states, sizeClass: sizeClass)
+        var icon = TesseraTheme.Recipes.action.style(part: "icon", sizeClass: sizeClass)
         if round {
             // A collapsible section's "+": round and muted, 28pt with a 12pt icon at regular widths.
-            root.radius = HazelTheme.radius["full"]
-            if states.isEmpty { root.color = HazelTheme.Colors.mutedFg }
+            root.radius = TesseraTheme.radius["full"]
+            if states.isEmpty { root.color = TesseraTheme.Colors.mutedFg }
             if sizeClass == .regular {
-                root.size = HazelTheme.space["7"]
-                icon.size = HazelTheme.space["3"]
+                root.size = TesseraTheme.space["7"]
+                icon.size = TesseraTheme.space["3"]
             }
         }
         let shape = RoundedRectangle(cornerRadius: min(root.radius ?? 0, 1000), style: .continuous)

@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// Owned by lane S3. `hz:commandPalette` on iOS: a system sheet (large, with its grabber; a form sheet
+// Owned by lane S3. `ts:commandPalette` on iOS: a system sheet (large, with its grabber; a form sheet
 // on a wide screen) holding the query field over the screen's grouped results, drawn from the recipe.
 // The screen filters; the palette keeps the highlight, reports the pick and the query.
 //
@@ -23,8 +23,8 @@ struct HzCommandPalette: View {
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let sizeClass = HazelTheme.SizeClass(horizontal)
-        let panel = HazelTheme.Recipes.commandPalette.style(part: "panel", sizeClass: sizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
+        let panel = TesseraTheme.Recipes.commandPalette.style(part: "panel", sizeClass: sizeClass)
         let open = node.flag("open")
         if node.overlayInPlace {
             if open {
@@ -32,7 +32,7 @@ struct HzCommandPalette: View {
                     .hzOverlayPanel(panel)
                     .hzEnter("commandPalette", part: "panel", sizeClass: sizeClass)
                     .frame(maxWidth: Self.regularWidth)
-                    .padding(HazelTheme.space["6"] ?? 24)
+                    .padding(TesseraTheme.space["6"] ?? 24)
                     .frame(maxWidth: .infinity)
                     .hzOverlayScrim("commandPalette", sizeClass)
             }
@@ -43,7 +43,7 @@ struct HzCommandPalette: View {
                         .presentationDetents([.large])
                         .presentationSizing(.form)
                         .presentationDragIndicator(.visible)
-                        .presentationBackground(panel.background?.color ?? HazelTheme.Colors.overlay.color)
+                        .presentationBackground(panel.background?.color ?? TesseraTheme.Colors.overlay.color)
                 }
         }
     }
@@ -79,7 +79,7 @@ private struct PaletteGroup: Decodable, Equatable {
 private struct PaletteBody: View {
     let tree: Tree
     let node: Node
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
     /// In a sheet: the results scroll and the field takes focus as it opens.
     let presented: Bool
 
@@ -87,8 +87,8 @@ private struct PaletteBody: View {
     @FocusState private var focused: Bool
     @State private var highlighted: String?
 
-    private var recipe: HazelTheme.Recipe { HazelTheme.Recipes.commandPalette }
-    private func style(_ part: String) -> HazelTheme.Style { recipe.style(part: part, sizeClass: sizeClass) }
+    private var recipe: TesseraTheme.Recipe { TesseraTheme.Recipes.commandPalette }
+    private func style(_ part: String) -> TesseraTheme.Style { recipe.style(part: part, sizeClass: sizeClass) }
 
     var body: some View {
         let formPage = node.overlayText("title") != nil
@@ -103,7 +103,7 @@ private struct PaletteBody: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle((style("panel").color ?? HazelTheme.Colors.fg).color)
+        .foregroundStyle((style("panel").color ?? TesseraTheme.Colors.fg).color)
         .onAppear { input.attach(tree, node) }
         .onChange(of: node.props["query"], initial: true) { _, value in
             input.attach(tree, node)
@@ -123,7 +123,7 @@ private struct PaletteBody: View {
             focused = true
         }
         .hazelCommands(tree, node) { name, _ in
-            guard name == .focus else { throw CommandError("hz:commandPalette does not handle \(name.rawValue)") }
+            guard name == .focus else { throw CommandError("ts:commandPalette does not handle \(name.rawValue)") }
             focused = true
             return .null
         }
@@ -153,7 +153,7 @@ private struct PaletteBody: View {
                     ProgressView().controlSize(.small).accessibilityLabel("Loading")
                 } else {
                     HazelIcon(name: "search", size: icon.size)
-                        .foregroundStyle((icon.color ?? HazelTheme.Colors.mutedFg).color)
+                        .foregroundStyle((icon.color ?? TesseraTheme.Colors.mutedFg).color)
                         .accessibilityHidden(true)
                 }
             }
@@ -163,11 +163,11 @@ private struct PaletteBody: View {
                 // Nothing to run until the screen answers this query: Return would pick the last
                 // query's first hit. The answer's draw highlights its own first (`onChange` of `query`).
                 highlighted = nil
-            }), prompt: Text(placeholder).foregroundStyle(HazelTheme.Colors.mutedFg.color)) {
+            }), prompt: Text(placeholder).foregroundStyle(TesseraTheme.Colors.mutedFg.color)) {
                 Text("Quick search")
             }
             .font(text.font(sizeClass))
-            .foregroundStyle((text.color ?? HazelTheme.Colors.fg).color)
+            .foregroundStyle((text.color ?? TesseraTheme.Colors.fg).color)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .submitLabel(.go)
@@ -189,14 +189,14 @@ private struct PaletteBody: View {
             Button("Cancel") { tree.fire(node.id, "dismiss") }
                 .buttonStyle(.plain)
                 .font(style("itemDescription").font(sizeClass))
-                .foregroundStyle(HazelTheme.Colors.mutedFg.color)
+                .foregroundStyle(TesseraTheme.Colors.mutedFg.color)
                 .frame(minHeight: TableMetrics.target)
-                .padding(.leading, HazelTheme.space["1"] ?? 4)
+                .padding(.leading, TesseraTheme.space["1"] ?? 4)
         }
         .padding(.horizontal, field.paddingX ?? 0)
         .padding(.vertical, field.paddingY ?? 0)
         .overlay(alignment: .bottom) {
-            Rectangle().fill((field.divider ?? HazelTheme.Colors.border).color).frame(height: 1)
+            Rectangle().fill((field.divider ?? TesseraTheme.Colors.border).color).frame(height: 1)
         }
     }
 
@@ -249,8 +249,8 @@ private struct PaletteBody: View {
         return HStack(spacing: header.gap ?? 0) {
             if tree.handles(node.id, "back") {
                 Button { tree.fire(node.id, "back") } label: {
-                    HazelIcon(name: "chevron-left", size: HazelTheme.space["4"])
-                        .foregroundStyle((back.color ?? HazelTheme.Colors.mutedFg).color)
+                    HazelIcon(name: "chevron-left", size: TesseraTheme.space["4"])
+                        .foregroundStyle((back.color ?? TesseraTheme.Colors.mutedFg).color)
                         .frame(width: back.size ?? 24, height: back.size ?? 24)
                         .contentShape(Rectangle().inset(by: -((TableMetrics.target - (back.size ?? 24)) / 2)))
                 }
@@ -260,7 +260,7 @@ private struct PaletteBody: View {
             Text(node.overlayText("title") ?? "").lineLimit(1).hzText(title, sizeClass)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
-            OverlayCloseButton(style: back.merged(HazelTheme.Style(size: HazelTheme.space["4"])), label: "Close") {
+            OverlayCloseButton(style: back.merged(TesseraTheme.Style(size: TesseraTheme.space["4"])), label: "Close") {
                 tree.fire(node.id, "dismiss")
             }
             .frame(minWidth: TableMetrics.target, minHeight: TableMetrics.target)
@@ -268,7 +268,7 @@ private struct PaletteBody: View {
         .padding(.horizontal, header.paddingX ?? 0)
         .padding(.vertical, max(0, (header.paddingY ?? 0) - (TableMetrics.target - (back.size ?? 24)) / 2))
         .overlay(alignment: .bottom) {
-            Rectangle().fill((header.divider ?? HazelTheme.Colors.border).color).frame(height: 1)
+            Rectangle().fill((header.divider ?? TesseraTheme.Colors.border).color).frame(height: 1)
         }
     }
 
@@ -288,7 +288,7 @@ private struct PaletteBody: View {
 private struct PaletteRow: View {
     let item: PaletteItem
     let highlighted: Bool
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
     let select: () -> Void
 
     var body: some View {
@@ -300,7 +300,7 @@ private struct PaletteRow: View {
     }
 
     private func face(pressed: Bool) -> some View {
-        let recipe = HazelTheme.Recipes.commandPalette
+        let recipe = TesseraTheme.Recipes.commandPalette
         let row = recipe.style(part: "item", sizeClass: sizeClass)
         let icon = recipe.style(part: "itemIcon", sizeClass: sizeClass)
         let face = recipe.style(part: "itemFace", sizeClass: sizeClass)
@@ -315,7 +315,7 @@ private struct PaletteRow: View {
                     .environment(\.hzAvatarRadius, side / 2)
             } else if let name = item.icon {
                 HazelIcon(name: name, size: icon.size)
-                    .foregroundStyle((icon.color ?? HazelTheme.Colors.fg2).color)
+                    .foregroundStyle((icon.color ?? TesseraTheme.Colors.fg2).color)
             }
             Text(item.label).lineLimit(1).hzText(row.merged(label), sizeClass)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -326,7 +326,7 @@ private struct PaletteRow: View {
         .padding(.horizontal, row.paddingX ?? 0)
         .padding(.vertical, row.paddingY ?? 0)
         .frame(minHeight: TableMetrics.target)
-        .background(shape.fill(highlighted || pressed ? HazelTheme.Colors.washStrong.color : .clear))
+        .background(shape.fill(highlighted || pressed ? TesseraTheme.Colors.washStrong.color : .clear))
         .contentShape(shape)
     }
 }

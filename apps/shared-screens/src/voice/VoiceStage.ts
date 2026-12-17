@@ -23,7 +23,7 @@
 import { type Component, Subscription } from "@effect/ui"
 import { UserId } from "@hazel/schema"
 import type { Content } from "@hazel/ui/vocabulary/index"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Match, Option, Schema, Stream } from "effect"
 import type { ThreadPanel } from "../chat/pages/channel/ThreadPanel"
 import { CallChat } from "./call-chat"
@@ -73,7 +73,7 @@ const decodeUserId = Schema.decodeUnknownOption(UserId)
 export const CALL_CHAT_KEY = "call-chat"
 
 const M = VoiceStageMessage
-type H = Hazel.H<VoiceStageMessage>
+type H = Tessera.H<VoiceStageMessage>
 
 const actions: CallActions<VoiceStageMessage> = {
 	mute: M.PressedMute(),
@@ -444,7 +444,7 @@ export type CallChatPanel<R> = Component.Lazy<
  * The view, beside `CallChatPanel` (the host's: the web loads it with the channel page's chunk).
  */
 export const makeVoiceStage = <R>(CallChatPanel: CallChatPanel<R>) =>
-	Hazel.component({
+	Tessera.component({
 		name: "VoiceStage",
 		props: Schema.Struct({
 			/** Where the app is. The view is over the page, so going anywhere else is leaving the view. */

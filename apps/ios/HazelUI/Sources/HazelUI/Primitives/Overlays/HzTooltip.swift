@@ -1,6 +1,6 @@
 import SwiftUI
 
-// `hz:tooltip` on iOS (lane S3): iOS has no tooltips, so the label is the children's `help`: a
+// `ts:tooltip` on iOS (lane S3): iOS has no tooltips, so the label is the children's `help`: a
 // pointer hover tooltip on iPad and Mac, and the accessibility hint VoiceOver reads everywhere.
 // Nothing else is drawn, in place or not; a long press stays free for context menus.
 struct HzTooltip: View {

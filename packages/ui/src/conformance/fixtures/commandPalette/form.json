@@ -1,5 +1,5 @@
 {
-	"about": "hz:commandPalette as a form page (today's `ui/command-menu-form.ts`): a header with Back, the title and Esc over the page's own children.",
+	"about": "ts:commandPalette as a form page (today's `ui/command-menu-form.ts`): a header with Back, the title and Esc over the page's own children.",
 	"root": {
 		"tag": "commandPalette",
 		"props": {

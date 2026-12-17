@@ -3,7 +3,7 @@
  * the sort trigger and the keyboard hint bar. Selection comes in, the caller's message goes out.
  */
 import type { CustomersRange } from "@hazel/domain/customers"
-import type { Content, Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import type { Content, Tessera, TextField } from "@hazel/ui/vocabulary/index"
 
 // VIEW TABS
 
@@ -19,14 +19,14 @@ export type ViewTab<K extends string> = Readonly<{
 
 /** `Open 12 · Snoozed 4 · Done` as in-page tabs; `trailing` follows them. */
 export const viewTabs = <Msg, K extends string>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{
 		tabs: ReadonlyArray<ViewTab<K>>
 		selected: K
 		onSelect: (key: K) => Msg
 		/** Saved views the user drags to reorder: `move` reports the tab and the one it lands before. */
 		onMove?: (move: Readonly<{ id: K; before: K | null }>) => Msg
-		trailing?: Hazel.NoTextInput<Msg>
+		trailing?: Tessera.NoTextInput<Msg>
 	}>,
 ) => {
 	const byKey = new Map(options.tabs.map((tab) => [tab.key as string, tab.key]))
@@ -67,7 +67,7 @@ const isRange = (value: string | undefined): value is CustomersRange =>
 
 /** `vs previous period  7d 30d 90d 12m`; `caption: null` drops the words. */
 export const rangePicker = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{
 		selected: CustomersRange
 		onSelect: (range: CustomersRange) => Msg
@@ -97,7 +97,7 @@ export const rangePicker = <Msg>(
 
 /** The search field; the page binds `/` to focus it and keeps its `TextField.State`. */
 export const searchBox = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{
 		value: TextField.State
 		placeholder: string
@@ -115,7 +115,7 @@ export const searchBox = <Msg>(
 
 /** `Kind is Risk ×`: a press edits it (the page anchors its popover here), the mark removes it. */
 export const filterChip = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{ field: string; operator: string; value: string; onPress?: Msg; onRemove: Msg }>,
 ) => {
 	const chip = h.button
@@ -129,21 +129,21 @@ export const filterChip = <Msg>(
 }
 
 /** `+ Filter`: the trigger of the page's filter builder popover. */
-export const addFilterButton = <Msg>(h: Hazel.H<Msg>, options: Readonly<{ onPress?: Msg }> = {}) => {
+export const addFilterButton = <Msg>(h: Tessera.H<Msg>, options: Readonly<{ onPress?: Msg }> = {}) => {
 	const button = h.button.label("Filter").icon("plus").variant("dashed").size("toolbar")
 	return options.onPress === undefined ? button : button.on("press", options.onPress)
 }
 
 /** `Sort Priority`: the trigger of the page's sort menu (`menu`'s `trigger` slot). */
-export const sortTrigger = <Msg>(h: Hazel.H<Msg>, options: Readonly<{ label: string }>) =>
+export const sortTrigger = <Msg>(h: Tessera.H<Msg>, options: Readonly<{ label: string }>) =>
 	h.button.detail("Sort").label(options.label).trailingIcon("chevron-down").variant("ghost").size("toolbar")
 
 /** The row the controls sit in: filters at the start, the rest at the end. */
 export const filterBar = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{
-		start: ReadonlyArray<Hazel.NoTextInput<Msg>>
-		end?: ReadonlyArray<Hazel.NoTextInput<Msg>>
+		start: ReadonlyArray<Tessera.NoTextInput<Msg>>
+		end?: ReadonlyArray<Tessera.NoTextInput<Msg>>
 	}>,
 ) =>
 	h.stack
@@ -174,10 +174,10 @@ export const filterBar = <Msg>(
 export type Shortcut = Readonly<{ keys: ReadonlyArray<string>; label: string }>
 
 /** One key cap. */
-export const kbd = <Msg>(h: Hazel.H<Msg>, key: string) => h.text.role("kbd").children(key)
+export const kbd = <Msg>(h: Tessera.H<Msg>, key: string) => h.text.role("kbd").children(key)
 
 /** `j k Navigate · a Assign · …`: the queue's hint bar. */
-export const shortcutBar = <Msg>(h: Hazel.H<Msg>, shortcuts: ReadonlyArray<Shortcut>) =>
+export const shortcutBar = <Msg>(h: Tessera.H<Msg>, shortcuts: ReadonlyArray<Shortcut>) =>
 	h.stack
 		.axis("horizontal")
 		.align("center")

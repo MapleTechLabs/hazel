@@ -53,22 +53,22 @@ const external = { id: ExternalChannelId.make("C1"), name: "design", isPrivate: 
 const button = (label: string) => byProp("button", "label", label)
 /** A dialog's own button, by its key (closed dialogs keep theirs in the tree). */
 const dialogButton = (dialogKey: string, key: string): Locator.Locator =>
-	Locator.make(`<hz:dialog key=${dialogKey}> <hz:button key=${key}>`, (root) =>
+	Locator.make(`<ts:dialog key=${dialogKey}> <ts:button key=${key}>`, (root) =>
 		byProp("dialog", "key", dialogKey)
 			.all(root)
-			.flatMap((node) => Locator.all(node, Locator.tag("hz:button")))
+			.flatMap((node) => Locator.all(node, Locator.tag("ts:button")))
 			.filter((node) => node.props?.["key"] === key),
 	)
 /** The connection card's own button (the dialog's confirm has the same label). */
 const cardButton = (label: string): Locator.Locator =>
-	Locator.make(`<hz:button label=${label} size=small>`, (root) =>
+	Locator.make(`<ts:button label=${label} size=small>`, (root) =>
 		button(label)
 			.all(root)
 			.filter((node) => node.props?.["size"] === "small"),
 	)
 /** The links card header's Link channel (the empty state and the dialog have one too). */
 const headerLinkButton: Locator.Locator = Locator.make(
-	"<hz:button label=Link channel variant=secondary>",
+	"<ts:button label=Link channel variant=secondary>",
 	(root) =>
 		button("Link channel")
 			.all(root)

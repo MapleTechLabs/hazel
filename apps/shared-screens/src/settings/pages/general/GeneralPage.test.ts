@@ -33,8 +33,8 @@ const start = (session: Session = sessionAs("owner")) =>
 
 /** The settings card whose text includes `title`. */
 const card = (title: string): Locator.Locator =>
-	Locator.make(`<hz:frame> with "${title}"`, (root) =>
-		Locator.all(root, Locator.tag("hz:frame")).filter((node) => Locator.textOf(node).includes(title)),
+	Locator.make(`<ts:frame> with "${title}"`, (root) =>
+		Locator.all(root, Locator.tag("ts:frame")).filter((node) => Locator.textOf(node).includes(title)),
 	)
 const field = (label: string) => byProp("textField", "label", label)
 const typed = (value: string, edit = 1) => ({ value, rev: 0, edit })
@@ -58,10 +58,10 @@ const success = (title: string, description: string | null = null) =>
 describe("general settings", () => {
 	test("the cards follow the role: members see only the profile, read-only", () => {
 		const member = start(sessionAs("member"))
-		expect(member.all(Locator.tag("hz:frame"))).toHaveLength(1)
+		expect(member.all(Locator.tag("ts:frame"))).toHaveLength(1)
 		expect(member.get(field("Organization name")).props?.["disabled"]).toBe(true)
-		expect(start(sessionAs("admin")).all(Locator.tag("hz:frame"))).toHaveLength(3)
-		expect(start(sessionAs("owner")).all(Locator.tag("hz:frame"))).toHaveLength(4)
+		expect(start(sessionAs("admin")).all(Locator.tag("ts:frame"))).toHaveLength(3)
+		expect(start(sessionAs("owner")).all(Locator.tag("ts:frame"))).toHaveLength(4)
 	})
 
 	test("a changed name offers Save, and saving renames once", () => {
@@ -135,8 +135,8 @@ describe("general settings", () => {
 
 	test("deleting asks for the workspace's name, then leaves it", () => {
 		const s = start().fire(Locator.inside(card("Danger zone"), button("Delete workspace")), "press")
-		expect(s.get(Locator.tag("hz:dialog")).props?.["open"]).toBe(true)
-		const confirm = Locator.inside(Locator.tag("hz:dialog"), button("Delete workspace"))
+		expect(s.get(Locator.tag("ts:dialog")).props?.["open"]).toBe(true)
+		const confirm = Locator.inside(Locator.tag("ts:dialog"), button("Delete workspace"))
 		expect(s.get(confirm).props?.["disabled"]).toBe(true)
 		s.fire(field("Type Hazel to confirm"), "change", typed("Hazel", 0))
 			.fire(confirm, "press")
@@ -150,7 +150,7 @@ describe("general settings", () => {
 				}),
 			)
 			.resolve(Navigate, Component.noop)
-		expect(s.get(Locator.tag("hz:dialog")).props?.["open"]).toBeUndefined()
+		expect(s.get(Locator.tag("ts:dialog")).props?.["open"]).toBeUndefined()
 	})
 
 	test("a ready export downloads through the app", () => {

@@ -13,7 +13,7 @@ import { type ClientData, HazelRpc } from "@hazel/client-data"
 import { WorkspaceSuggestion } from "@hazel/domain/rpc"
 import { OrganizationId, UserId } from "@hazel/schema"
 import { BrandPanel } from "@hazel/ui/extensions/BrandPanel"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Effect, Layer, Schema, Stream } from "effect"
 import { withData } from "../../../app/live"
@@ -215,7 +215,7 @@ const membershipStream = (userId: UserId): Stream.Stream<OnboardingMessage, neve
 		),
 	)
 
-const OnboardingDef = Hazel.component({
+const OnboardingDef = Tessera.component({
 	name: "OnboardingPage",
 	props: OnboardingProps,
 	model: OnboardingModel,

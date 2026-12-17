@@ -47,8 +47,8 @@ const settings: SettingsRow = {
 const ORG = `"${organizationId}"`
 
 const byProp = (tag: string, name: string, value: string): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const button = (label: string) => byProp("button", "label", label)
 const toggle = (label: string) => byProp("toggle", "label", label)
@@ -145,13 +145,13 @@ describe("feature flags settings", () => {
 	})
 
 	test("a new key is created and opened; a bad one is refused", () => {
-		const s = flagsPage().fire(Locator.tag("hz:textField"), "change", {
+		const s = flagsPage().fire(Locator.tag("ts:textField"), "change", {
 			value: "bad key",
 			rev: 1,
 			edit: 0,
 		})
-		expect(s.get(Locator.tag("hz:textField")).props?.["error"]).toBeDefined()
-		s.fire(Locator.tag("hz:textField"), "change", { value: "new_one", rev: 2, edit: 0 })
+		expect(s.get(Locator.tag("ts:textField")).props?.["error"]).toBeDefined()
+		s.fire(Locator.tag("ts:textField"), "change", { value: "new_one", rev: 2, edit: 0 })
 			.fire(button("Create flag"), "press")
 			.expectExact(
 				RunFlagAction.make({
@@ -242,7 +242,7 @@ describe("support SLA settings", () => {
 
 	test("business hours save only once changed", () => {
 		slaPage()
-			.fire(Locator.tag("hz:choiceGroup"), "change", { selected: ["1", "2", "3", "4"] })
+			.fire(Locator.tag("ts:choiceGroup"), "change", { selected: ["1", "2", "3", "4"] })
 			.fire(button("Save hours"), "press")
 			.expectExact(
 				RunSlaWrite.make({

@@ -64,8 +64,8 @@ const start = () =>
 	})
 
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const item = (title: string) => byProp("item", "title", title)
 const button = (label: string) => byProp("button", "label", label)
@@ -80,7 +80,7 @@ describe("select organization page", () => {
 			.expect(byProp("screen", "title", "Choose a workspace"))
 			.toExist()
 		expect(s.get(item("Hazel")).props).toMatchObject({ subtitle: "@hazel" })
-		expect(Locator.all(s.root, Locator.tag("hz:badge")).map((node) => node.props?.["label"])).toEqual([
+		expect(Locator.all(s.root, Locator.tag("ts:badge")).map((node) => node.props?.["label"])).toEqual([
 			"Owner",
 			"Member",
 		])

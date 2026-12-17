@@ -8,7 +8,7 @@ import { Command, Component, Renderer, Subscription, UiSchema } from "@effect/ui
 import { Clipboard } from "@hazel/client-data/platform"
 import { TEMPLATES } from "@hazel/domain/customers"
 import { CustomerAccountId, CustomerSignalId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { Navigate, OpenModal, ShowToast } from "../../../app/requests"
 import { withData } from "../../../app/live"
@@ -321,13 +321,13 @@ export class FocusSearch extends Command.Service<FocusSearch>()("hazel/attention
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
-			const host = yield* Hazel.Host
+			const host = yield* Tessera.Host
 			return () =>
 				Effect.gen(function* () {
 					const refs = yield* Renderer.Refs
 					const node = yield* refs.lookup(SearchRef)
-					// SAFETY: a ref resolves to the node its host created (`Hazel.HostNode`).
-					if (Option.isSome(node)) yield* host.focus(node.value as Hazel.HostNode)
+					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
+					if (Option.isSome(node)) yield* host.focus(node.value as Tessera.HostNode)
 					return Component.noop
 				})
 		}),
@@ -371,7 +371,7 @@ const isSort = Schema.is(Sort)
 
 // COMPONENT
 
-const AttentionDef = Hazel.component({
+const AttentionDef = Tessera.component({
 	name: "AttentionPage",
 	props: AttentionProps,
 	model: AttentionModel,
@@ -904,7 +904,7 @@ const list = (
 	h: H,
 	model: AttentionModel,
 	viewer: Viewer,
-	actions: ReadonlyArray<Hazel.NoTextInput<AttentionMessage>>,
+	actions: ReadonlyArray<Tessera.NoTextInput<AttentionMessage>>,
 ) => {
 	if (model.signals === null || model.accounts === null)
 		return queueTable(h, { label: "Signals loading", loading: true }, [])
@@ -950,7 +950,7 @@ const list = (
 	const table = (
 		label: string,
 		columns: typeof SIGNAL_COLUMNS,
-		rows: ReadonlyArray<Hazel.NoTextInput<AttentionMessage> | null>,
+		rows: ReadonlyArray<Tessera.NoTextInput<AttentionMessage> | null>,
 	) =>
 		queueTable(
 			h,

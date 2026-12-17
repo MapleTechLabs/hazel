@@ -1,5 +1,5 @@
 /**
- * `hz:typingIndicator`: three bouncing dots and who is typing. A polite live region that is always
+ * `ts:typingIndicator`: three bouncing dots and who is typing. A polite live region that is always
  * there, so screen readers announce who starts typing.
  */
 import { loop } from "../../motion.ts"

@@ -5,7 +5,7 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { ChannelId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { and, eq } from "@tanstack/db"
 import { Effect, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
@@ -189,7 +189,7 @@ export const filteredUsers = (model: CreateDmModel, currentUserId: UserId | unde
 const initialsOf = (user: OrgUser) =>
 	`${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase() || "?"
 
-export const CreateDmModalNoDeps = Hazel.component({
+export const CreateDmModalNoDeps = Tessera.component({
 	name: "CreateDmModal",
 	props: CreateDmProps,
 	model: CreateDmModel,

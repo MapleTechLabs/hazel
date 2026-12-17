@@ -5,7 +5,7 @@
  * and display mode pickers are `choiceGroup`s. The onboarding theme step reuses all three.
  */
 import type { Theme } from "@hazel/domain/models"
-import { extension, type H } from "@hazel/ui/vocabulary/Hazel"
+import { extension, type H } from "@hazel/ui/vocabulary/Tessera"
 import { Schema } from "effect"
 import { ThemeCustomization, ThemeMode } from "../app/requests"
 import { COLOR_SWATCHES, RADIUS_LABELS } from "../lib/theme/presets"

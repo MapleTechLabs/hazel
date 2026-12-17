@@ -50,16 +50,16 @@ final class OverlayPresentationTests: XCTestCase {
     }
 
     func testSheetPresents() async throws {
-        let controller = try await host(#"["create",2,"hz:sheet"],["props",2,{"open":true,"title":"Details"}],["events",2,["dismiss"]],["insert",1,2,null]"#)
+        let controller = try await host(#"["create",2,"ts:sheet"],["props",2,{"open":true,"title":"Details"}],["events",2,["dismiss"]],["insert",1,2,null]"#)
         await settle { controller.presentedViewController != nil }
         let sheet = try XCTUnwrap(controller.presentedViewController, "the sheet did not present")
         XCTAssertNotNil(sheet.sheetPresentationController)
     }
 
     func testDialogWithoutChildrenIsASystemAlert() async throws {
-        let ops = #"["create",2,"hz:dialog"],["props",2,{"open":true,"title":"Rename?","description":"Everyone sees it."}],"#
-            + #"["create",3,"hz:slot"],["props",3,{"name":"actions"}],["create",4,"hz:button"],["props",4,{"label":"Cancel","variant":"outline"}],"#
-            + #"["create",5,"hz:button"],["props",5,{"label":"Rename"}],["insert",3,4,null],["insert",3,5,null],["insert",2,3,null],["insert",1,2,null]"#
+        let ops = #"["create",2,"ts:dialog"],["props",2,{"open":true,"title":"Rename?","description":"Everyone sees it."}],"#
+            + #"["create",3,"ts:slot"],["props",3,{"name":"actions"}],["create",4,"ts:button"],["props",4,{"label":"Cancel","variant":"outline"}],"#
+            + #"["create",5,"ts:button"],["props",5,{"label":"Rename"}],["insert",3,4,null],["insert",3,5,null],["insert",2,3,null],["insert",1,2,null]"#
         let controller = try await host(ops)
         await settle { controller.presentedViewController != nil }
         let alert = try XCTUnwrap(controller.presentedViewController as? UIAlertController, "not an alert: \(String(describing: controller.presentedViewController))")
@@ -70,9 +70,9 @@ final class OverlayPresentationTests: XCTestCase {
     }
 
     func testDestructiveDialogIsAConfirmationDialog() async throws {
-        let ops = #"["create",2,"hz:dialog"],["props",2,{"open":true,"destructive":true,"title":"Delete message?"}],"#
-            + #"["create",3,"hz:slot"],["props",3,{"name":"actions"}],["create",4,"hz:button"],["props",4,{"label":"Keep","variant":"outline"}],"#
-            + #"["create",5,"hz:button"],["props",5,{"label":"Delete","variant":"danger"}],["insert",3,4,null],["insert",3,5,null],["insert",2,3,null],["insert",1,2,null]"#
+        let ops = #"["create",2,"ts:dialog"],["props",2,{"open":true,"destructive":true,"title":"Delete message?"}],"#
+            + #"["create",3,"ts:slot"],["props",3,{"name":"actions"}],["create",4,"ts:button"],["props",4,{"label":"Keep","variant":"outline"}],"#
+            + #"["create",5,"ts:button"],["props",5,{"label":"Delete","variant":"danger"}],["insert",3,4,null],["insert",3,5,null],["insert",2,3,null],["insert",1,2,null]"#
         let controller = try await host(ops)
         await settle { controller.presentedViewController != nil }
         let sheet = try XCTUnwrap(controller.presentedViewController as? UIAlertController)
@@ -83,7 +83,7 @@ final class OverlayPresentationTests: XCTestCase {
     }
 
     func testDialogWithChildrenIsASheet() async throws {
-        let ops = #"["create",2,"hz:dialog"],["props",2,{"open":true,"title":"Rename"}],["create",3,"hz:text"],["text",3,"Name"],"#
+        let ops = #"["create",2,"ts:dialog"],["props",2,{"open":true,"title":"Rename"}],["create",3,"ts:text"],["text",3,"Name"],"#
             + #"["insert",2,3,null],["insert",1,2,null]"#
         let controller = try await host(ops)
         await settle { controller.presentedViewController != nil }
@@ -92,9 +92,9 @@ final class OverlayPresentationTests: XCTestCase {
     }
 
     func testPopoverStaysAPopoverOnAPhone() async throws {
-        let ops = #"["create",2,"hz:popover"],["props",2,{"open":true}],["create",3,"hz:slot"],["props",3,{"name":"anchor"}],"#
-            + #"["create",4,"hz:text"],["text",4,"@maya"],["insert",3,4,null],["insert",2,3,null],"#
-            + #"["create",5,"hz:text"],["text",5,"Maya Chen"],["insert",2,5,null],["insert",1,2,null]"#
+        let ops = #"["create",2,"ts:popover"],["props",2,{"open":true}],["create",3,"ts:slot"],["props",3,{"name":"anchor"}],"#
+            + #"["create",4,"ts:text"],["text",4,"@maya"],["insert",3,4,null],["insert",2,3,null],"#
+            + #"["create",5,"ts:text"],["text",5,"Maya Chen"],["insert",2,5,null],["insert",1,2,null]"#
         let controller = try await host(ops)
         await settle { controller.presentedViewController != nil }
         let presented = try XCTUnwrap(controller.presentedViewController)
@@ -102,13 +102,13 @@ final class OverlayPresentationTests: XCTestCase {
     }
 
     func testEmojiPickerPresentsASheet() async throws {
-        let controller = try await host(#"["create",2,"hz:emojiPicker"],["props",2,{"open":true}],["insert",1,2,null]"#)
+        let controller = try await host(#"["create",2,"ts:emojiPicker"],["props",2,{"open":true}],["insert",1,2,null]"#)
         await settle { controller.presentedViewController != nil }
         XCTAssertNotNil(controller.presentedViewController?.sheetPresentationController)
     }
 
     func testToastFloatsInItsOwnWindow() async throws {
-        _ = try await host(#"["create",2,"hz:toast"],["props",2,{"open":true,"title":"Copied"}],["insert",1,2,null]"#)
+        _ = try await host(#"["create",2,"ts:toast"],["props",2,{"open":true,"title":"Copied"}],["insert",1,2,null]"#)
         await settle { ToastWindow.shared.isShowing }
         XCTAssertTrue(ToastWindow.shared.isShowing)
         XCTAssertEqual(ToastWindow.shared.model.toasts.map(\.id), [2])

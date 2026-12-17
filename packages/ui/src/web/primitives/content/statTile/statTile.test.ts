@@ -1,19 +1,19 @@
 // @vitest-environment happy-dom
-/** Lane W2b: `hz:statTile`: value, delta, definition, the link, loading and empty. */
+/** Lane W2b: `ts:statTile`: value, delta, definition, the link, loading and empty. */
 import { describe, expect, it } from "vitest"
 import { create, type Primitive } from "../../../primitives.ts"
 import type { Plain } from "../../define.ts"
 
 const mount = (props: Readonly<Record<string, Plain>>) => {
-	const primitive = create(document, "hz:statTile") as Primitive
+	const primitive = create(document, "ts:statTile") as Primitive
 	for (const [name, value] of Object.entries(props)) primitive.set(name, value)
 	document.body.append(primitive.outer)
 	return { primitive, node: primitive.outer }
 }
 
-const part = (node: Element, name: string) => node.querySelector<HTMLElement>(`[data-hz-part=${name}]`)
+const part = (node: Element, name: string) => node.querySelector<HTMLElement>(`[data-ts-part=${name}]`)
 
-describe("hz:statTile", () => {
+describe("ts:statTile", () => {
 	it("draws the value, the delta with its arrow and tone, and the comparison", () => {
 		const { node } = mount({
 			label: "MRR",
@@ -39,7 +39,7 @@ describe("hz:statTile", () => {
 		expect(part(node, "delta")?.querySelector("svg path")).not.toBeNull()
 		expect(node.dataset.trend).toBe("down")
 		const css = [...document.querySelectorAll("style")].map((style) => style.textContent).join("\n")
-		expect(css).toContain('[data-trend="down"] > [data-hz-part="footer"] > [data-hz-part="delta"] > svg')
+		expect(css).toContain('[data-trend="down"] > [data-ts-part="footer"] > [data-ts-part="delta"] > svg')
 	})
 
 	it("draws a flat delta without an arrow", () => {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S1 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:callTile`: one tile of a call
+// Owned by lane S1 (`docs/hazel-ui.md`, "Phase 2: lanes"). `ts:callTile`: one tile of a call
 // (`web/primitives/content/callTile.ts`). Its children stand in for a picture (an avatar), centred; the
 // `media` slot is the picture, over them once `video` says there is one. The name chip sits in the
 // bottom leading corner, the `marks` in the bottom trailing one, the `actions` in the top trailing one
@@ -19,7 +19,7 @@ struct HzCallTile: View {
     var body: some View {
         let _ = RenderCounter.record(node.id)
         CallTileBox {
-            CallTileFace(tree: tree, node: node, sizeClass: HazelTheme.SizeClass(horizontal))
+            CallTileFace(tree: tree, node: node, sizeClass: TesseraTheme.SizeClass(horizontal))
         }
     }
 
@@ -46,14 +46,14 @@ private struct CallTileBox: Layout {
 private struct CallTileFace: View {
     let tree: Tree
     let node: Node
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let options = node.options(["kind"])
         let speaking = node.flag("speaking"), video = node.flag("video")
         let flags: Set<String> = Set([speaking ? "speaking" : nil, video ? "video" : nil].compactMap { $0 })
-        let part = { (name: String?) in HazelTheme.Recipes.callTile.style(part: name, options: options, flags: flags, sizeClass: sizeClass) }
+        let part = { (name: String?) in TesseraTheme.Recipes.callTile.style(part: name, options: options, flags: flags, sizeClass: sizeClass) }
         let root = part(nil)
         let shape = RoundedRectangle(cornerRadius: root.radius ?? 12, style: .continuous)
         let name = node.string("label") ?? "", detail = node.string("detail") ?? ""
@@ -64,12 +64,12 @@ private struct CallTileFace: View {
 
         GeometryReader { geo in
             let small = geo.size.width < HzCallTile.smallWidth
-            let corner: CGFloat = small ? (HazelTheme.space["1"] ?? 4) : (HazelTheme.space["2"] ?? 8)
+            let corner: CGFloat = small ? (TesseraTheme.space["1"] ?? 4) : (TesseraTheme.space["2"] ?? 8)
             ZStack {
                 shape.fill(root.background?.color ?? .clear)
                 // The stand-in (an avatar): centred, or at a small tile's top over its name.
                 VStack(spacing: 0) { ChildrenView(tree: tree, node: node) }
-                    .padding(.top, small ? (HazelTheme.space["1.5"] ?? 6) : 0)
+                    .padding(.top, small ? (TesseraTheme.space["1.5"] ?? 6) : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: small ? .top : .center)
                     .opacity(video && media ? 0 : 1)
                 if video && media {
@@ -86,7 +86,7 @@ private struct CallTileFace: View {
             .overlay(alignment: .bottomLeading) {
                 if !name.isEmpty {
                     // The chip leaves room for the marks beside it (the web's `100% - space-16`).
-                    let reserve = hasMarks ? (HazelTheme.space["16"] ?? 64) : 2 * corner
+                    let reserve = hasMarks ? (TesseraTheme.space["16"] ?? 64) : 2 * corner
                     CallTileLabel(name: name, detail: small ? "" : detail, part: part, sizeClass: sizeClass)
                         .frame(maxWidth: max(0, geo.size.width - reserve), alignment: .leading)
                         .padding([.leading, .bottom], corner)
@@ -97,7 +97,7 @@ private struct CallTileFace: View {
                 if hasMarks {
                     let marks = part("marks")
                     HStack(spacing: marks.gap ?? 4) { SlotView(tree: tree, node: node, name: "marks") }
-                        .environment(\.hzIconSize, HazelTheme.space["3.5"] ?? 14)
+                        .environment(\.hzIconSize, TesseraTheme.space["3.5"] ?? 14)
                         .environment(\.hzInRow, true)
                         .foregroundStyle(marks.color?.color ?? .secondary)
                         .padding(.horizontal, marks.paddingX ?? 6)
@@ -123,7 +123,7 @@ private struct CallTileFace: View {
             }
             .overlay {
                 // The ring: inside the edge, over the picture; quick to come, slower to go after a hold.
-                shape.strokeBorder(HazelTheme.Colors.success.color, lineWidth: 2)
+                shape.strokeBorder(TesseraTheme.Colors.success.color, lineWidth: 2)
                     .opacity(speaking ? 1 : 0)
                     .animation(ringAnimation(speaking), value: speaking)
                     .allowsHitTesting(false)
@@ -143,7 +143,7 @@ private struct CallTileFace: View {
 
     private func ringAnimation(_ on: Bool) -> Animation? {
         if HazelMotion.reduced(reduceMotion) { return nil }
-        let fast = HazelTheme.duration["fast"] ?? 0.15, slow = HazelTheme.duration["slow"] ?? 0.3
+        let fast = TesseraTheme.duration["fast"] ?? 0.15, slow = TesseraTheme.duration["slow"] ?? 0.3
         return on ? .easeOut(duration: fast) : .easeOut(duration: slow).delay(fast)
     }
 }
@@ -152,8 +152,8 @@ private struct CallTileFace: View {
 private struct CallTileLabel: View {
     let name: String
     let detail: String
-    let part: (String?) -> HazelTheme.Style
-    let sizeClass: HazelTheme.SizeClass
+    let part: (String?) -> TesseraTheme.Style
+    let sizeClass: TesseraTheme.SizeClass
 
     var body: some View {
         let label = part("label")
@@ -173,7 +173,7 @@ private struct CallTileLabel: View {
     }
 
     /// A chip part in the chip's text step and ink (CSS inherits them).
-    static func inLabel(_ part: HazelTheme.Style, _ label: HazelTheme.Style) -> HazelTheme.Style {
+    static func inLabel(_ part: TesseraTheme.Style, _ label: TesseraTheme.Style) -> TesseraTheme.Style {
         var out = part
         out.text = part.text ?? label.text
         out.leading = part.leading ?? label.leading

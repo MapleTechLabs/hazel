@@ -125,7 +125,7 @@ enum OverlayIcon {
 /// An icon part (`itemIcon`, `close`, `buttonIcon`): the catalog icon at the part's size and ink.
 struct OverlayPartIcon: View {
     let name: String
-    let style: HazelTheme.Style
+    let style: TesseraTheme.Style
 
     var body: some View {
         HazelIcon(name: name, size: style.size).foregroundStyle(style.color?.color ?? Color.primary)
@@ -136,7 +136,7 @@ struct OverlayPartIcon: View {
 
 extension View {
     /// A recipe's floating panel: `hzBox`, plus its hairline border and shadow.
-    func hzOverlayPanel(_ style: HazelTheme.Style) -> some View {
+    func hzOverlayPanel(_ style: TesseraTheme.Style) -> some View {
         let shape = RoundedRectangle(cornerRadius: min(style.radius ?? 0, 1000), style: .continuous)
         return hzBox(style)
             .overlay {
@@ -149,24 +149,24 @@ extension View {
 
     /// A presented panel's backing, edge to edge under the system's sheet or popover: the recipe
     /// panel's own fill (`overlay`), so what it holds (a wash, a selected row) stacks as in place.
-    func hzPresentationBackground(_ style: HazelTheme.Style) -> some View {
+    func hzPresentationBackground(_ style: TesseraTheme.Style) -> some View {
         presentationBackground(style.background?.color ?? .clear)
     }
 
     /// The scrim a modal specimen sits on (token `scrim`, `overlay-tokens`), fading in with the
     /// recipe's backdrop motion for `tag`.
-    func hzOverlayScrim(_ tag: String, _ sizeClass: HazelTheme.SizeClass) -> some View {
-        background { HazelTheme.Colors.scrim.color.hzEnter(tag, part: "panel", backdrop: true, sizeClass: sizeClass) }
+    func hzOverlayScrim(_ tag: String, _ sizeClass: TesseraTheme.SizeClass) -> some View {
+        background { TesseraTheme.Colors.scrim.color.hzEnter(tag, part: "panel", backdrop: true, sizeClass: sizeClass) }
     }
 }
 
-/// A theme shadow (`HazelTheme.shadows`) for the current scheme; inset layers have no SwiftUI form.
+/// A theme shadow (`TesseraTheme.shadows`) for the current scheme; inset layers have no SwiftUI form.
 struct OverlayShadow: ViewModifier {
     let name: String?
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let layers = name.flatMap { HazelTheme.shadows[$0] }.map { scheme == .dark ? $0.dark : $0.light } ?? []
+        let layers = name.flatMap { TesseraTheme.shadows[$0] }.map { scheme == .dark ? $0.dark : $0.light } ?? []
         layers.filter { !$0.inset }.reduce(AnyView(content)) { view, shadow in
             AnyView(view.shadow(color: Color(uiColor: shadow.color.uiColor), radius: shadow.blur / 2, x: shadow.x, y: shadow.y))
         }
@@ -176,7 +176,7 @@ struct OverlayShadow: ViewModifier {
 /// A close or dismiss button: the recipe's `close` part (its box, radius and ink) around the `close`
 /// icon at the web's 16pt, washed while pressed, taking touches from 44pt.
 struct OverlayCloseButton: View {
-    let style: HazelTheme.Style
+    let style: TesseraTheme.Style
     let label: String
     let action: () -> Void
 
@@ -186,12 +186,12 @@ struct OverlayCloseButton: View {
             .accessibilityLabel(label)
     }
 
-    /// As the web's `[data-hz-part="close"]` under a pointer: the stronger wash and full ink.
+    /// As the web's `[data-ts-part="close"]` under a pointer: the stronger wash and full ink.
     private func face(pressed: Bool) -> some View {
-        HazelIcon(name: "close", size: HazelTheme.space["4"])
-            .foregroundStyle(pressed ? HazelTheme.Colors.fg.color : style.color?.color ?? Color.primary)
+        HazelIcon(name: "close", size: TesseraTheme.space["4"])
+            .foregroundStyle(pressed ? TesseraTheme.Colors.fg.color : style.color?.color ?? Color.primary)
             .hzSize(style)
-            .background(style.shape.fill(pressed ? HazelTheme.Colors.washStrong.color : .clear))
+            .background(style.shape.fill(pressed ? TesseraTheme.Colors.washStrong.color : .clear))
             .hzHitTarget()
     }
 }

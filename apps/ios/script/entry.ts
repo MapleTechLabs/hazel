@@ -280,7 +280,7 @@ program.pipe(
 Object.assign(globalThis, {
 	__hazel: {
 		version: WIRE_VERSION,
-		// Swift's inbound messages: events, and the replies to `Hazel.Host` commands (focus, scrollTo).
+		// Swift's inbound messages: events, and the replies to `Tessera.Host` commands (focus, scrollTo).
 		receive: native.receive,
 		receiveMany: native.receiveMany,
 		fire: (id: number, event: string, payload: string) =>

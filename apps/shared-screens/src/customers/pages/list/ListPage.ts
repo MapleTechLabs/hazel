@@ -15,7 +15,7 @@ import {
 	OrganizationId,
 	UserId,
 } from "@hazel/schema"
-import { type Content, Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { type Content, Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Context, Duration, Effect, Layer, Match, Schema, Stream } from "effect"
 import { Navigate, ShowToast } from "../../../app/requests"
 import { withData } from "../../../app/live"
@@ -487,7 +487,7 @@ const missingSparklines = (model: ListModel, viewer: Viewer): ReadonlyArray<Cust
 
 // UPDATE
 
-const ListDef = Hazel.component({
+const ListDef = Tessera.component({
 	name: "CustomersListPage",
 	props: ListProps,
 	model: ListModel,

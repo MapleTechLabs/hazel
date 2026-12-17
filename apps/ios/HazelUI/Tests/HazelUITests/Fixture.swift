@@ -7,16 +7,16 @@ enum Fixture {
 
     static func mount(rows: Int, seq: Int = 1) -> Data {
         var ops: [String] = [
-            #"["create",1,"hz:screen"]"#, #"["props",1,{"title":"Channels"}]"#,
-            #"["create",2,"hz:section"]"#, #"["props",2,{"title":"All channels"}]"#,
+            #"["create",1,"ts:screen"]"#, #"["props",1,{"title":"Channels"}]"#,
+            #"["create",2,"ts:section"]"#, #"["props",2,{"title":"All channels"}]"#,
         ]
         ops.reserveCapacity(rows * 6 + 6)
         for i in 0..<rows {
             let item = rowId(i), text = item + 1
-            ops.append(#"["create",\#(item),"hz:item"]"#)
+            ops.append(#"["create",\#(item),"ts:item"]"#)
             ops.append(#"["props",\#(item),{"title":"channel-\#(i)","subtitle":"last message \#(i)","badge":\#(i % 5),"isSelected":false}]"#)
             ops.append(#"["events",\#(item),["press"]]"#)
-            ops.append(#"["create",\#(text),"hz:text"]"#)
+            ops.append(#"["create",\#(text),"ts:text"]"#)
             ops.append(#"["text",\#(text),"preview \#(i)"]"#)
             ops.append(#"["insert",\#(item),\#(text),null]"#)
             ops.append(#"["insert",2,\#(item),null]"#)

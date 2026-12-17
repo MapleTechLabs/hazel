@@ -1,5 +1,5 @@
 {
-	"about": "hz:dialog open: title, description, a field and the actions slot (drawn last; square icon actions until a case uses lane A2's buttons, see confirm.json). The destructive axis makes it an alertdialog with a red title.",
+	"about": "ts:dialog open: title, description, a field and the actions slot (drawn last; square icon actions until a case uses lane A2's buttons, see confirm.json). The destructive axis makes it an alertdialog with a red title.",
 	"frame": "screen",
 	"root": {
 		"tag": "dialog",

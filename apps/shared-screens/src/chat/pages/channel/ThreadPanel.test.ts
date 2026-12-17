@@ -148,7 +148,7 @@ describe("a call's chat", () => {
 	/** The toolbar's buttons, by key. */
 	const tools = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
 		s
-			.all(Locator.tag("hz:button"))
+			.all(Locator.tag("ts:button"))
 			.flatMap((node) =>
 				"elementKey" in node && typeof node.elementKey === "string" ? [node.elementKey] : [],
 			)
@@ -182,15 +182,15 @@ describe("a call's chat beside its call", () => {
 	type Drawn = { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }
 	const keysOf = (s: Drawn) =>
 		s
-			.all(Locator.tag("hz:button"))
+			.all(Locator.tag("ts:button"))
 			.flatMap((node) =>
 				"elementKey" in node && typeof node.elementKey === "string" ? [node.elementKey] : [],
 			)
-	const titleOf = (s: Drawn) => s.all(Locator.tag("hz:screen"))[0]?.props?.["title"]
+	const titleOf = (s: Drawn) => s.all(Locator.tag("ts:screen"))[0]?.props?.["title"]
 	/** The props the panel gives its list. */
 	const listProps = (s: Drawn): Record<string, unknown> | undefined =>
 		s
-			.all(Locator.tag("hz:stack"))
+			.all(Locator.tag("ts:stack"))
 			.filter((node) => "elementKey" in node && node.elementKey === "thread-list")
 			.flatMap((node) => node.children ?? [])
 			.flatMap((child) => ("props" in child && child.props != null ? [child.props] : []))[0]
@@ -226,11 +226,11 @@ describe("a thread being created", () => {
 	/** What the panel draws in its list's place: the thread's list, or nothing. */
 	const lists = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
 		s
-			.all(Locator.tag("hz:stack"))
+			.all(Locator.tag("ts:stack"))
 			.filter((node) => "elementKey" in node && node.elementKey === "thread-list")
 			.flatMap((node) => node.children ?? []).length
 	const progress = (s: { readonly all: (l: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
-		s.all(Locator.tag("hz:progress")).length
+		s.all(Locator.tag("ts:progress")).length
 
 	it("draws its list at once, with no progress, while the thread is being created", () => {
 		const s = Scene.start(ThreadPanelNoDeps, { ...props, ready: false })

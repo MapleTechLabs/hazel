@@ -6,7 +6,7 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { ShowToast } from "../../app/requests"
 import { Session } from "../../app/session"
@@ -85,7 +85,7 @@ const namesOf = (model: ProfileFormModel, props: ProfileFormProps) => ({
 
 const isMissing = (field: TextField.State) => field.text.trim() === ""
 
-const ProfileFormDef = Hazel.component({
+const ProfileFormDef = Tessera.component({
 	name: "ProfileForm",
 	props: ProfileFormProps,
 	model: ProfileFormModel,
@@ -175,7 +175,7 @@ export const ProfileFormNoDeps = ProfileFormDef.make({
 export const ProfileForm = ProfileFormNoDeps.pipe(Component.provide(UpdateProfile.layer))
 
 /** The registry's entry: the component, its events mapped to the shell's Continue and Back. */
-export const ProfileStep = <Msg>(h: Hazel.H<Msg>, { session, continued, back }: StepInput<Msg>) =>
+export const ProfileStep = <Msg>(h: Tessera.H<Msg>, { session, continued, back }: StepInput<Msg>) =>
 	ProfileForm(h, {
 		key: "profile",
 		props: { session },

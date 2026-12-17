@@ -34,14 +34,14 @@ const key = (target: Element, name: string) => {
 	return event
 }
 
-const controlOf = (item: Primitive) => item.outer.querySelector<HTMLElement>('[data-hz-part="control"]')!
+const controlOf = (item: Primitive) => item.outer.querySelector<HTMLElement>('[data-ts-part="control"]')!
 
 afterEach(() => {
 	document.body.replaceChildren()
 	vi.restoreAllMocks()
 })
 
-describe("hz:item: the control's link swap", () => {
+describe("ts:item: the control's link swap", () => {
 	it("keeps keyboard focus and the control's ARIA when it becomes a link and a button again", () => {
 		const item = make("item", { title: "design", shortcut: "⌘K", selected: true })
 		const button = controlOf(item)
@@ -80,10 +80,10 @@ const entries = [
 	},
 ]
 
-const menuOf = () => document.querySelector<HTMLElement>("[data-hz-menu]")
-const entriesOf = () => [...document.querySelectorAll<HTMLElement>("[data-hz-menu] [role=menuitem]")]
+const menuOf = () => document.querySelector<HTMLElement>("[data-ts-menu]")
+const entriesOf = () => [...document.querySelectorAll<HTMLElement>("[data-ts-menu] [role=menuitem]")]
 
-describe("hz:action: the menu button", () => {
+describe("ts:action: the menu button", () => {
 	it("enters a pointer-opened menu on ArrowDown, and closes it on Escape from the button", () => {
 		const action = make("action", { label: "New", entries })
 		const button = action.outer
@@ -142,7 +142,7 @@ describe("hz:action: the menu button", () => {
 /** An overlay's panel as `web/focus` marks it, with a control inside. */
 const openLayerIn = (parent: Element) => {
 	const panel = document.createElement("div")
-	panel.dataset.hzLayer = ""
+	panel.dataset.tsLayer = ""
 	panel.dataset.open = ""
 	const inside = document.createElement("button")
 	panel.append(inside)
@@ -158,7 +158,7 @@ describe("Escape on a pane or a bar", () => {
 		const split = make("splitView")
 		const fired = listen(split, ["dismissDetail"])
 		const detail = document.createElement("div")
-		detail.dataset.hzSlot = "detail"
+		detail.dataset.tsSlot = "detail"
 		const composer = document.createElement("textarea")
 		detail.append(composer)
 		split.content.append(detail)
@@ -201,7 +201,7 @@ describe("names and marks", () => {
 
 	it("runs a disclosure's pulse on its title, the part the recipe animates", () => {
 		const disclosure = make("disclosure", { title: "Thinking", running: true })
-		const title = disclosure.outer.querySelector<HTMLElement>('[data-hz-part="title"]')!
+		const title = disclosure.outer.querySelector<HTMLElement>('[data-ts-part="title"]')!
 		expect(title.dataset.motion).toBe("loop")
 		expect(disclosure.outer.dataset.motion).toBeUndefined()
 		disclosure.set("running", false)
@@ -217,10 +217,10 @@ describe("names and marks", () => {
 			],
 			selected: "b",
 		})
-		const collapsed = bar.outer.querySelector('[data-hz-part="collapsed"]')!
-		const select = collapsed.querySelector<HTMLSelectElement>('[data-hz-part="select"]')!
+		const collapsed = bar.outer.querySelector('[data-ts-part="collapsed"]')!
+		const select = collapsed.querySelector<HTMLSelectElement>('[data-ts-part="select"]')!
 		expect(select.value).toBe("b")
-		const icon = collapsed.querySelector('[data-hz-part="selectIcon"]')!
+		const icon = collapsed.querySelector('[data-ts-part="selectIcon"]')!
 		expect(icon.getAttribute("aria-hidden")).toBe("true")
 		expect(icon.querySelector("svg")).not.toBeNull()
 	})
@@ -228,39 +228,39 @@ describe("names and marks", () => {
 
 describe("the structure renderers' own sheets", () => {
 	const sheet = (id: string) =>
-		(document.head.querySelector(`style[data-hz-sheet="${id}"]`)?.textContent ?? "").replace(/\s+/g, " ")
+		(document.head.querySelector(`style[data-ts-sheet="${id}"]`)?.textContent ?? "").replace(/\s+/g, " ")
 
 	it("draws the action's menu as the menu recipe does", () => {
 		make("action", { label: "Add", entries })
 		const css = sheet("action")
 		// A group's title lines up with the entries' text (`menuListStyles.groupTitle`, `item`).
 		expect(css).toContain(
-			'[data-hz-menu] [data-hz-part="groupTitle"] { padding: var(--hz-space-1_5) var(--hz-space-2_5);',
+			'[data-ts-menu] [data-ts-part="groupTitle"] { padding: var(--ts-space-1_5) var(--ts-space-2_5);',
 		)
 		// The separator is inset from the panel's edges, with the same room on each side of it.
 		expect(css).toContain(
-			'[data-hz-menu] [data-hz-part="group"] + [data-hz-part="group"]::before { content: ""; display: block; margin: var(--hz-space-1); border-top: 1px solid var(--hz-color-separator); }',
+			'[data-ts-menu] [data-ts-part="group"] + [data-ts-part="group"]::before { content: ""; display: block; margin: var(--ts-space-1); border-top: 1px solid var(--ts-color-separator); }',
 		)
 		// A destructive entry highlights in its own tint, and its icon takes its ink.
 		expect(css).toContain(
-			'[data-hz-menu] [data-hz-part="entry"][data-destructive]:is(:focus, [aria-expanded="true"]) { background: var(--hz-color-danger-subtle); }',
+			'[data-ts-menu] [data-ts-part="entry"][data-destructive]:is(:focus, [aria-expanded="true"]) { background: var(--ts-color-danger-subtle); }',
 		)
 		expect(css).toContain(
-			'[data-hz-menu] [data-hz-part="entry"][data-destructive] > [data-hz-part="entryIcon"] { color: currentColor; }',
+			'[data-ts-menu] [data-ts-part="entry"][data-destructive] > [data-ts-part="entryIcon"] { color: currentColor; }',
 		)
 	})
 
 	it("rings the split view's focused handle in the ring colour", () => {
 		make("splitView")
 		expect(sheet("splitView")).toMatch(
-			/\[data-hz-part="handle"\]:focus-visible \{[^}]*box-shadow: inset 0 0 0 2px var\(--hz-color-ring\); \}/,
+			/\[data-ts-part="handle"\]:focus-visible \{[^}]*box-shadow: inset 0 0 0 2px var\(--ts-color-ring\); \}/,
 		)
 	})
 
 	it("paints a sticky section title in the colour of the surface it sits on", () => {
 		make("section", { title: "Today", style: "sticky" })
 		expect(sheet("section")).toMatch(
-			/\[data-style="sticky"\] > \[data-hz-part="title"\] \{[^}]*background: color-mix\(in oklab, var\(--hz-cutout, var\(--hz-color-bg\)\) 95%, transparent\); \}/,
+			/\[data-style="sticky"\] > \[data-ts-part="title"\] \{[^}]*background: color-mix\(in oklab, var\(--ts-cutout, var\(--ts-color-bg\)\) 95%, transparent\); \}/,
 		)
 	})
 })

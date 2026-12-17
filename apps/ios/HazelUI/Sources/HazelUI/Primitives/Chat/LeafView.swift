@@ -23,7 +23,7 @@ struct LeafView: View {
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let base = RowContext(width: 0, sizeClass: HazelTheme.SizeClass(sizeClass), dark: scheme == .dark, scale: scale)
+        let base = RowContext(width: 0, sizeClass: TesseraTheme.SizeClass(sizeClass), dark: scheme == .dark, scale: scale)
         let motion = HazelMotion.enabled && !HazelMotion.reduced(reduceMotion) ? motionTag : nil
         let _ = arrivals
         let _ = box.update(base: base, props: node.props, events: node.events, motionTag: motion, make: make)

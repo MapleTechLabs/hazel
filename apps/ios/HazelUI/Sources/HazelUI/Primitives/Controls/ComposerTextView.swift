@@ -380,7 +380,7 @@ struct ComposerTextView: UIViewRepresentable {
     }
 }
 
-extension HazelTheme.ThemedColor {
+extension TesseraTheme.ThemedColor {
     /// The colour for UIKit, following the appearance.
     var uiColor: UIColor {
         let pair = resolved

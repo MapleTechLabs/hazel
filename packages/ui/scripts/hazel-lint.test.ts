@@ -29,13 +29,13 @@ describe("hazel/no-raw-escape", () => {
 			"__planted_escape__.ts",
 			[
 				'import { Html } from "@effect/ui/html"',
-				'import { Hazel } from "@hazel/ui/vocabulary/index"',
+				'import { Tessera } from "@hazel/ui/vocabulary/index"',
 				"export const planted = (h: any) => [",
 				'\th.item.attr("class", "p-4"),',
 				'\th.item.attrs({ style: "color: red" }),',
 				'\th.item.prop("color", "red"),',
 				'\th.el("div"),',
-				"\tHazel.extension({} as never),",
+				"\tTessera.extension({} as never),",
 				"\tHtml,",
 				"]",
 				"",
@@ -54,7 +54,7 @@ describe("hazel/no-raw-escape", () => {
 	it("passes a screen that uses only typed props", () => {
 		const path = plant(
 			"__planted_clean__.ts",
-			'import type { Hazel } from "@hazel/ui/vocabulary/index"\nexport const ok = (h: Hazel.H<"m">) => h.item.title("x").badge(2)\n',
+			'import type { Tessera } from "@hazel/ui/vocabulary/index"\nexport const ok = (h: Tessera.H<"m">) => h.item.title("x").badge(2)\n',
 		)
 		try {
 			expect(lint(path).status).toBe(0)

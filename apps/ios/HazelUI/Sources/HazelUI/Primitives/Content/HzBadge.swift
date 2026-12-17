@@ -8,10 +8,10 @@ struct HzBadge: View {
     @Environment(\.horizontalSizeClass) private var horizontal
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
         let options = node.options(["tone", "style", "size"])
         let flags: Set<String> = node[prop: "pill"]?.bool == true ? ["pill"] : []
-        let style = HazelTheme.Recipes.badge.style(options: options, flags: flags, sizeClass: sizeClass)
+        let style = TesseraTheme.Recipes.badge.style(options: options, flags: flags, sizeClass: sizeClass)
         if !node.adaptiveHidden(sizeClass) {
             Text(node[prop: "label"]?.string ?? "")
                 .lineLimit(1)

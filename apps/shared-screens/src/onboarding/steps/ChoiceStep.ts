@@ -7,7 +7,7 @@ import { UiSchema } from "@effect/ui"
 import type { EmployeeRange } from "@hazel/domain/customers"
 import type { WorkspaceSuggestion } from "@hazel/domain/rpc"
 import type { IconName } from "@hazel/ui/vocabulary/options"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { StepFrame } from "../components/StepLayout"
 import { type DataPatch, OnboardingStepEvents, type StepInput } from "./OnboardingStep"
@@ -79,7 +79,7 @@ export const ChoiceFormMessage = UiSchema.TaggedEnum({
 })
 export type ChoiceFormMessage = typeof ChoiceFormMessage.Type
 
-const ChoiceFormDef = Hazel.component({
+const ChoiceFormDef = Tessera.component({
 	name: "ChoiceForm",
 	props: Schema.Struct({
 		kind: ChoiceKind,
@@ -165,7 +165,7 @@ export const teamSizeStart = (
 
 const choiceStep =
 	(kind: ChoiceKind) =>
-	<Msg>(h: Hazel.H<Msg>, { data, suggestion, continued, back }: StepInput<Msg>) =>
+	<Msg>(h: Tessera.H<Msg>, { data, suggestion, continued, back }: StepInput<Msg>) =>
 		ChoiceForm(h, {
 			key: kind,
 			props:

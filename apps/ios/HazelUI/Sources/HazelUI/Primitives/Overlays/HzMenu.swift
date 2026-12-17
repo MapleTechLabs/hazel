@@ -1,6 +1,6 @@
 import SwiftUI
 
-// `hz:menu` on iOS (lane S3): a system menu (`Menu`, so `UIMenu`) on its trigger: the `trigger` slot,
+// `ts:menu` on iOS (lane S3): a system menu (`Menu`, so `UIMenu`) on its trigger: the `trigger` slot,
 // or the recipe's button with `label` and a chevron. Groups are sections, submenus one level deep; a
 // pick raises `select`. The open menu is the system's own and is never drawn in place.
 struct HzMenu: View {
@@ -9,8 +9,8 @@ struct HzMenu: View {
     @Environment(\.horizontalSizeClass) private var horizontal
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
-        let recipe = HazelTheme.Recipes.menu
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
+        let recipe = TesseraTheme.Recipes.menu
         let label = node.overlayText("label") ?? ""
         Menu {
             OverlayMenuItems(groups: OverlayMenuEntry.groups(node[prop: "entries"])) { id in

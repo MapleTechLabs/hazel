@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:property`: a label and its value (the
+// Owned by lane S4 (`docs/hazel-ui.md`, "Phase 2: lanes"). `ts:property`: a label and its value (the
 // children), as `web/primitives/structure/property.ts`: `column` is a fixed 7rem label column (so rows
 // in a section align) with the description under the label and the value beside them; `justified` is
 // a fact row, the label at the start and the value at the end on one baseline.
@@ -14,9 +14,9 @@ struct HzProperty: View {
     static let labelWidth: CGFloat = 112
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
         let options = node.options(["style"])
-        let part = { (name: String?) in HazelTheme.Recipes.property.style(part: name, options: options, sizeClass: sizeClass) }
+        let part = { (name: String?) in TesseraTheme.Recipes.property.style(part: name, options: options, sizeClass: sizeClass) }
         let root = part(nil)
         let label = node.string("label") ?? ""
         let description = node.string("description") ?? ""
@@ -53,7 +53,7 @@ struct HzProperty: View {
     }
 
     /// The children in a row, in the value's ink and text step.
-    private func value(_ style: HazelTheme.Style, _ sizeClass: HazelTheme.SizeClass) -> some View {
+    private func value(_ style: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         HStack(alignment: style.verticalAlignment(.center), spacing: style.gap ?? 8) {
             ChildrenView(tree: tree, node: node)
         }

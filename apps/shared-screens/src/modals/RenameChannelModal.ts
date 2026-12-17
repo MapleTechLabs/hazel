@@ -4,7 +4,7 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Effect, Schema } from "effect"
 import { liveQuery } from "../app/live"
@@ -102,7 +102,7 @@ const channelName = (channelId: ChannelId) =>
 		(rows) => RenameChannelMessage.UpdatedChannel({ name: rows[0]?.name ?? null }),
 	)
 
-const RenameChannelDef = Hazel.component({
+const RenameChannelDef = Tessera.component({
 	name: "RenameChannelModal",
 	props: RenameChannelProps,
 	model: RenameChannelModel,

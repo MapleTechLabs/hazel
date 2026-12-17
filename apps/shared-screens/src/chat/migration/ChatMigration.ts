@@ -5,7 +5,7 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ExternalChannelId, OrganizationId, SyncConnectionId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Schema, Stream } from "effect"
 import { ShowToast } from "../../app/requests"
 import { ChatMigrationBackend } from "./backend"
@@ -355,7 +355,7 @@ export const doneSummary = (provider: ChatSyncProvider, result: MigrationResult)
 
 // VIEW HELPERS
 
-const ChatMigrationDef = Hazel.component({
+const ChatMigrationDef = Tessera.component({
 	name: "ChatMigration",
 	props: ChatMigrationProps,
 	model: ChatMigrationModel,

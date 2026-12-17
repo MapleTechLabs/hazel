@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S4. `hz:section`: a titled group of rows with header actions (`hz:action` children).
+// Owned by lane S4. `ts:section`: a titled group of rows with header actions (`ts:action` children).
 // Collapsible, its title is a disclosure raising `toggle`; reorderable, rows drag and raise `move` by key.
 struct HzSection: View {
     let tree: Tree
@@ -10,9 +10,9 @@ struct HzSection: View {
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let sizeClass = HazelTheme.SizeClass(horizontalSizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let look = node[prop: "style"]?.string ?? "sidebar"
-        let root = HazelTheme.Recipes.section.style(part: nil, options: ["style": look], flags: [], states: [],
+        let root = TesseraTheme.Recipes.section.style(part: nil, options: ["style": look], flags: [], states: [],
                                                      sizeClass: sizeClass)
         let title = node[prop: "title"]?.string ?? ""
         let collapsed = node[prop: "collapsed"]?.bool == true
@@ -44,12 +44,12 @@ private struct SectionHeader: View {
     let collapsible: Bool
     let collapsed: Bool
     let look: String
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let actions = node.children.compactMap { tree.node($0) }.filter { $0.tag == "hz:action" }
+        let actions = node.children.compactMap { tree.node($0) }.filter { $0.tag == "ts:action" }
         if !title.isEmpty || !actions.isEmpty {
             HStack(alignment: .center, spacing: 0) {
                 if !title.isEmpty { titleView }
@@ -61,7 +61,7 @@ private struct SectionHeader: View {
     }
 
     private var titleView: some View {
-        let recipe = HazelTheme.Recipes.section
+        let recipe = TesseraTheme.Recipes.section
         let style = recipe.style(part: "title", options: ["style": look], flags: [], states: [], sizeClass: sizeClass)
         return Group {
             if collapsible {
@@ -75,7 +75,7 @@ private struct SectionHeader: View {
                 .accessibilityValue(collapsed ? "Collapsed" : "Expanded")
                 // Today's collapsible header (`sectionGroupHeader`): muted 12/20, pl-2.5, no gap below.
                 .hzText(Self.collapsibleTitle(style), sizeClass)
-                .padding(.leading, HazelTheme.space["2.5"] ?? 0)
+                .padding(.leading, TesseraTheme.space["2.5"] ?? 0)
             } else {
                 Text(title).lineLimit(1).accessibilityAddTraits(.isHeader)
                     .hzText(style, sizeClass)
@@ -89,15 +89,15 @@ private struct SectionHeader: View {
     }
 
     /// The title's look when it is a disclosure, as the web renderer's `[data-collapsible]` rule.
-    private static func collapsibleTitle(_ style: HazelTheme.Style) -> HazelTheme.Style {
+    private static func collapsibleTitle(_ style: TesseraTheme.Style) -> TesseraTheme.Style {
         var out = style
-        out.leading = HazelTheme.space["5"]
-        out.color = HazelTheme.Colors.mutedFg
+        out.leading = TesseraTheme.space["5"]
+        out.color = TesseraTheme.Colors.mutedFg
         return out
     }
 
     /// The chevron leads the title (`section-disclosure-leading`) and takes the title's ink.
-    private func disclosure(_ style: HazelTheme.Style, chevron: HazelTheme.Style) -> some View {
+    private func disclosure(_ style: TesseraTheme.Style, chevron: TesseraTheme.Style) -> some View {
         HStack(spacing: style.gap ?? 0) {
             StructureIcon.image("chevron-down")
                 .resizable()
@@ -117,12 +117,12 @@ private struct SectionRows: View {
     let tree: Tree
     let node: Node
     let reorderable: Bool
-    /// How far each `hz:item` row reaches past the section's inset on both sides.
+    /// How far each `ts:item` row reaches past the section's inset on both sides.
     let bleed: CGFloat
 
     var body: some View {
         let _ = RenderCounter.recordList(node.id)
-        let rows = node.children.compactMap { tree.node($0) }.filter { $0.tag != "hz:slot" && $0.tag != "hz:action" }
+        let rows = node.children.compactMap { tree.node($0) }.filter { $0.tag != "ts:slot" && $0.tag != "ts:action" }
         ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
             if reorderable {
                 // Rows are named by their key (`row-key`); an unkeyed row by its position.
@@ -135,7 +135,7 @@ private struct SectionRows: View {
                         return true
                     }
             } else {
-                NodeView(tree: tree, node: row).padding(.horizontal, row.tag == "hz:item" ? -bleed : 0)
+                NodeView(tree: tree, node: row).padding(.horizontal, row.tag == "ts:item" ? -bleed : 0)
             }
         }
     }

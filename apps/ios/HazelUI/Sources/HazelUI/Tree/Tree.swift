@@ -404,7 +404,7 @@ public final class Tree {
     /// The text fields after `id` in document order whose views are on screen and take focus
     /// (`submitLabel` `next`): the first one that answers `focus` gets it. Returns whether one did.
     func focusNextField(after id: NodeId) -> Bool {
-        let fields: Set<String> = ["hz:textField", "hz:textArea", "hz:searchField"]
+        let fields: Set<String> = ["ts:textField", "ts:textArea", "ts:searchField"]
         var order: [NodeId] = []
         func walk(_ at: NodeId) {
             guard let node = nodes[at] else { return }
@@ -436,20 +436,20 @@ public final class Tree {
 
     // MARK: reading
 
-    /// The slot named `name` among `node`'s children (`hz:slot`, from `.leading(...)`, `.fallback(...)`).
+    /// The slot named `name` among `node`'s children (`ts:slot`, from `.leading(...)`, `.fallback(...)`).
     public func slot(_ name: String, of node: Node) -> Node? {
         for id in node.children {
-            if let child = nodes[id], child.tag == "hz:slot", child.props["name"]?.string == name { return child }
+            if let child = nodes[id], child.tag == "ts:slot", child.props["name"]?.string == name { return child }
         }
         return nil
     }
 
     /// `node`'s children that are not slots: what a container lays out.
     public func content(of node: Node) -> [Node] {
-        node.children.compactMap { nodes[$0] }.filter { $0.tag != "hz:slot" }
+        node.children.compactMap { nodes[$0] }.filter { $0.tag != "ts:slot" }
     }
 
-    /// The text under `node`: its own text, then its descendants' in order (what `hz:text` draws).
+    /// The text under `node`: its own text, then its descendants' in order (what `ts:text` draws).
     public func text(of node: Node) -> String {
         node.children.reduce(into: node.text) { out, id in
             if let child = nodes[id] { out += text(of: child) }

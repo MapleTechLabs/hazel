@@ -11,7 +11,7 @@ import { type ConfigField, IntegrationConfig } from "@hazel/customer-integration
 import type { CustomerConnectionCredentialsError } from "@hazel/domain/rpc"
 import { CustomerProvider } from "@hazel/domain/customers"
 import { CustomerConnectionId, OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Redacted, Schema } from "effect"
 import { Session } from "../../../app/session"
 import { closeModal, errorToast, ModalEvents, successToast, toast } from "../../../modals/feedback"
@@ -212,7 +212,7 @@ export class CopyWebhookUrl extends Command.Service<CopyWebhookUrl>()("hazel/cus
 
 // VIEW
 
-const ConnectSourceDef = Hazel.component({
+const ConnectSourceDef = Tessera.component({
 	name: "ConnectSourceModal",
 	props: ConnectSourceProps,
 	model: ConnectSourceModel,

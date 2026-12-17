@@ -2,7 +2,7 @@
  * KPI tiles on `statTile`: the delta's direction and whether it is good become `trend` and `deltaTone`,
  * so pages pass today's `Delta`.
  */
-import type { Hazel, StatDeltaTone, StatTrend } from "@hazel/ui/vocabulary/index"
+import type { Tessera, StatDeltaTone, StatTrend } from "@hazel/ui/vocabulary/index"
 import { deltaTone } from "../data/format"
 
 /** A change: its value (sign = direction), its text, and which direction is good for the metric. */
@@ -29,16 +29,16 @@ export type KpiTileOptions<Msg> = Readonly<{
 	/** `vs previous 30 days`. */
 	comparison?: string
 	/** A `chart` sparkline (`size("large")`), right of the value. */
-	trend?: Hazel.NoTextInput<Msg>
+	trend?: Tessera.NoTextInput<Msg>
 	state?: "ready" | "loading" | "empty"
 	/** Empty: the reason and the way out (`Connect billing to track revenue`, a link or button). */
-	emptyAction?: Hazel.NoTextInput<Msg>
+	emptyAction?: Tessera.NoTextInput<Msg>
 	/** The whole tile links here (the page behind the number). */
 	href?: string
 	onPress?: Msg
 }>
 
-export const kpiTile = <Msg>(h: Hazel.H<Msg>, options: KpiTileOptions<Msg>) => {
+export const kpiTile = <Msg>(h: Tessera.H<Msg>, options: KpiTileOptions<Msg>) => {
 	const state = options.state ?? "ready"
 	const tile = h.statTile
 		.label(options.label)

@@ -9,8 +9,8 @@ struct HzEmptyState: View {
     @Environment(\.horizontalSizeClass) private var horizontal
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
-        let recipe = HazelTheme.Recipes.emptyState
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
+        let recipe = TesseraTheme.Recipes.emptyState
         let illustration = node[prop: "illustration"]?.string
         let options = illustration.map { ["illustration": $0] } ?? [:]
         let part = { (name: String?) in recipe.style(part: name, options: options, sizeClass: sizeClass) }
@@ -59,7 +59,7 @@ struct HzEmptyState: View {
     }
 
     /// A text part with the root's `textAlign` when the part sets none (CSS inherits it).
-    static func centred(_ part: HazelTheme.Style, _ root: HazelTheme.Style) -> HazelTheme.Style {
+    static func centred(_ part: TesseraTheme.Style, _ root: TesseraTheme.Style) -> TesseraTheme.Style {
         var out = part
         out.textAlign = part.textAlign ?? root.textAlign ?? .center
         return out
@@ -85,7 +85,7 @@ private struct Illustration: View {
 
     var body: some View {
         let image = Self.image(name)
-        HazelTheme.Colors.muted.color
+        TesseraTheme.Colors.muted.color
             .overlay { if let image { Image(uiImage: image).resizable().scaledToFill() } }
             .aspectRatio(1, contentMode: .fit)
             .modifier(Dissolve(mask: Self.image("\(name).mask")))

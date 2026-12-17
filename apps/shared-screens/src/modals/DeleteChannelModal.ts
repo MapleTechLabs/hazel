@@ -3,7 +3,7 @@
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { Session } from "../app/session"
 import { closeModal, errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
@@ -66,7 +66,7 @@ export class DeleteChannel extends Command.Service<DeleteChannel>()("hazel/modal
 	)
 }
 
-export const DeleteChannelModalNoDeps = Hazel.component({
+export const DeleteChannelModalNoDeps = Tessera.component({
 	name: "DeleteChannelModal",
 	props: DeleteChannelProps,
 	model: DeleteChannelModel,

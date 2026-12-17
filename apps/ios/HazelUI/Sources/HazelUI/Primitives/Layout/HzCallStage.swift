@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Owned by lane S1 (`docs/hazel-ui.md`, "Phase 2: lanes"). `hz:callStage`: a call's full view
+// Owned by lane S1 (`docs/hazel-ui.md`, "Phase 2: lanes"). `ts:callStage`: a call's full view
 // (`web/primitives/layout/callStage.ts`). Its four slots are its rows: the `header`, the `tiles` (all
 // the room the bars leave), the `strip` and the `controls`; the gutters and gaps are the recipe's.
 //
@@ -20,9 +20,9 @@ struct HzCallStage: View {
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let sizeClass = HazelTheme.SizeClass(horizontal)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
         let options = node.options(["layout"])
-        let part = { (name: String?) in HazelTheme.Recipes.callStage.style(part: name, options: options, sizeClass: sizeClass) }
+        let part = { (name: String?) in TesseraTheme.Recipes.callStage.style(part: name, options: options, sizeClass: sizeClass) }
         let root = part(nil)
         let spotlight = (options["layout"] ?? "gallery") == "spotlight"
         let tilesStyle = part("tiles")
@@ -54,7 +54,7 @@ struct HzCallStage: View {
     }
 
     /// A bar (the header, the controls): its slot's children in a padded column.
-    @ViewBuilder private func bar(_ name: String, _ style: HazelTheme.Style) -> some View {
+    @ViewBuilder private func bar(_ name: String, _ style: TesseraTheme.Style) -> some View {
         if let slot = tree.slot(name, of: node), !slot.children.isEmpty {
             VStack(alignment: .leading, spacing: style.rowGap ?? 0) { SlotView(tree: tree, node: node, name: name) }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -187,13 +187,13 @@ private struct CallTileGrid: Layout {
 private struct CallStageStrip: View {
     let tree: Tree
     let node: Node
-    let style: HazelTheme.Style
-    let sizeClass: HazelTheme.SizeClass
+    let style: TesseraTheme.Style
+    let sizeClass: TesseraTheme.SizeClass
     @State private var width: CGFloat = 0
 
     var body: some View {
         // The web's 8 * space-4 (10 * space-4 from 48rem).
-        let tileWidth = (HazelTheme.space["4"] ?? 16) * (sizeClass == .regular ? 10 : 8)
+        let tileWidth = (TesseraTheme.space["4"] ?? 16) * (sizeClass == .regular ? 10 : 8)
         let inset = style.paddingX ?? 0
         ScrollView(.horizontal) {
             HStack(spacing: style.gap ?? 8) {

@@ -76,7 +76,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-fade",
+					"name": "ts-fade",
 					"duration": 150,
 					"delay": 0,
 					"easing": "cubic-bezier(0.23, 1, 0.32, 1)",
@@ -221,7 +221,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-fade",
+					"name": "ts-fade",
 					"duration": 150,
 					"delay": 0,
 					"easing": "cubic-bezier(0.23, 1, 0.32, 1)",
@@ -382,7 +382,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-scale",
+					"name": "ts-scale",
 					"duration": 200,
 					"delay": 0,
 					"easing": "cubic-bezier(0.23, 1, 0.32, 1)",
@@ -390,7 +390,7 @@
 				},
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-fade",
+					"name": "ts-fade",
 					"duration": 200,
 					"delay": 0,
 					"easing": "cubic-bezier(0.23, 1, 0.32, 1)",
@@ -543,7 +543,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-tooltip",
+					"name": "ts-tooltip",
 					"duration": 150,
 					"delay": 0,
 					"easing": "cubic-bezier(0.23, 1, 0.32, 1)",
@@ -696,7 +696,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-toast",
+					"name": "ts-toast",
 					"duration": 200,
 					"delay": 0,
 					"easing": "cubic-bezier(0.23, 1, 0.32, 1)",
@@ -849,7 +849,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-toastOut",
+					"name": "ts-toastOut",
 					"duration": 150,
 					"delay": 0,
 					"easing": "cubic-bezier(0.4, 0, 1, 1)",
@@ -996,7 +996,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-countUp",
+					"name": "ts-countUp",
 					"duration": 180,
 					"delay": 0,
 					"easing": "cubic-bezier(0.2, 0, 0, 1)",
@@ -1141,7 +1141,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-countDown",
+					"name": "ts-countDown",
 					"duration": 180,
 					"delay": 0,
 					"easing": "cubic-bezier(0.2, 0, 0, 1)",
@@ -1286,7 +1286,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-fade",
+					"name": "ts-fade",
 					"duration": 150,
 					"delay": 0,
 					"easing": "cubic-bezier(0.23, 1, 0.32, 1)",
@@ -1431,7 +1431,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-fade",
+					"name": "ts-fade",
 					"duration": 150,
 					"delay": 0,
 					"easing": "cubic-bezier(0.23, 1, 0.32, 1)",
@@ -1584,7 +1584,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-rise",
+					"name": "ts-rise",
 					"duration": 200,
 					"delay": 0,
 					"easing": "cubic-bezier(0.23, 1, 0.32, 1)",
@@ -1592,7 +1592,7 @@
 				},
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-fade",
+					"name": "ts-fade",
 					"duration": 200,
 					"delay": 0,
 					"easing": "cubic-bezier(0.23, 1, 0.32, 1)",
@@ -1745,7 +1745,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-tooltip",
+					"name": "ts-tooltip",
 					"duration": 150,
 					"delay": 0,
 					"easing": "cubic-bezier(0.23, 1, 0.32, 1)",
@@ -1898,7 +1898,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-toast",
+					"name": "ts-toast",
 					"duration": 200,
 					"delay": 0,
 					"easing": "cubic-bezier(0.23, 1, 0.32, 1)",
@@ -2051,7 +2051,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-toastOut",
+					"name": "ts-toastOut",
 					"duration": 150,
 					"delay": 0,
 					"easing": "cubic-bezier(0.4, 0, 1, 1)",
@@ -2198,7 +2198,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-countUp",
+					"name": "ts-countUp",
 					"duration": 180,
 					"delay": 0,
 					"easing": "cubic-bezier(0.2, 0, 0, 1)",
@@ -2343,7 +2343,7 @@
 			"timings": [
 				{
 					"kind": "CSSAnimation",
-					"name": "hz-countDown",
+					"name": "ts-countDown",
 					"duration": 180,
 					"delay": 0,
 					"easing": "cubic-bezier(0.2, 0, 0, 1)",

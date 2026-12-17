@@ -4,7 +4,7 @@
  * adds, the failing source's banner and its connect button.
  */
 import type { CustomerProvider } from "@hazel/domain/customers"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import type { BadgeTone } from "@hazel/ui/vocabulary/options"
 import { formatDate, formatRelative } from "../../data/format"
 import { providerOf } from "../../data/providers"
@@ -23,18 +23,18 @@ const STATUS = {
 } as const satisfies Record<SourceStatus, { label: string; tone: BadgeTone }>
 
 /** The state as a pill in its tone. */
-export const statusBadge = <Msg>(h: Hazel.H<Msg>, status: SourceStatus) =>
+export const statusBadge = <Msg>(h: Tessera.H<Msg>, status: SourceStatus) =>
 	// HAZEL-GAP(p4-badge-status-mark): today's pill leads with a status dot (a spinner while syncing).
 	h.badge.tone(STATUS[status].tone).pill().label(STATUS[status].label)
 
-export const comingSoonBadge = <Msg>(h: Hazel.H<Msg>) => h.badge.pill().label("Coming soon")
+export const comingSoonBadge = <Msg>(h: Tessera.H<Msg>) => h.badge.pill().label("Coming soon")
 
 /** A small label over a value (a card's columns). */
-export const eyebrow = <Msg>(h: Hazel.H<Msg>, text: string) =>
+export const eyebrow = <Msg>(h: Tessera.H<Msg>, text: string) =>
 	h.text.role("caption").tone("muted").strong().children(text)
 
 /** `Accounts` `Contacts`: what a source writes. */
-export const chips = <Msg>(h: Hazel.H<Msg>, labels: ReadonlyArray<string>) =>
+export const chips = <Msg>(h: Tessera.H<Msg>, labels: ReadonlyArray<string>) =>
 	h.stack
 		.axis("horizontal")
 		.density("snug")
@@ -42,7 +42,7 @@ export const chips = <Msg>(h: Hazel.H<Msg>, labels: ReadonlyArray<string>) =>
 		.children(...labels.map((label) => h.badge.style("outline").label(label)))
 
 /** "Adds to the model": what connecting brings. */
-export const addsList = <Msg>(h: Hazel.H<Msg>, provider: CustomerProvider) =>
+export const addsList = <Msg>(h: Tessera.H<Msg>, provider: CustomerProvider) =>
 	h.stack.density("snug").children(
 		...providerOf(provider).adds.map((item) =>
 			// HAZEL-GAP(p4-inline-text): today the check is success ink and the detail runs on after the title.
@@ -60,7 +60,7 @@ export const addsList = <Msg>(h: Hazel.H<Msg>, provider: CustomerProvider) =>
 
 /** Connect (or reconnect a disconnected source); "Coming soon" while it has no integration. */
 export const connectButton = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	provider: CustomerProvider,
 	connection: ConnectionRow | undefined,
 	onConnect: Msg,
@@ -78,7 +78,7 @@ export const connectButton = <Msg>(
 
 /** The failing source's banner: what broke, in our words, the last good sync and the way out. */
 export const errorBanner = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	connection: ConnectionRow,
 	options: Readonly<{
 		nowMs: number

@@ -1,7 +1,7 @@
 import type { BadgeSize, BadgeStyle, BadgeTone, ButtonSize, ButtonVariant } from "../style/schema.ts"
 
 /**
- * The gallery's content: each specimen drawn as `data-hz` DOM styled only by the generated
+ * The gallery's content: each specimen drawn as `data-ts` DOM styled only by the generated
  * `tokens.css` (`hazel.ts`).
  */
 

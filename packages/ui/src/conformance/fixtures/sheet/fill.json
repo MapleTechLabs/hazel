@@ -1,5 +1,5 @@
 {
-	"about": "hz:sheet `fill`: the content has the sheet's whole height (a call's view: the people over the controls at the foot), at the `large` detent.",
+	"about": "ts:sheet `fill`: the content has the sheet's whole height (a call's view: the people over the controls at the foot), at the `large` detent.",
 	"frame": "screen",
 	"root": {
 		"tag": "sheet",

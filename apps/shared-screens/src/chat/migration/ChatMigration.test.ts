@@ -29,13 +29,13 @@ const random = channel("C2", "random")
 const slackWorkspace = { id: "T1", name: "Acme Slack", owner: false }
 
 const byProp = (tag: string, name: string, value: string): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const button = (label: string) => byProp("button", "label", label)
 const heading = (text: string): Locator.Locator =>
-	Locator.make(`<hz:heading>${text}`, (root) =>
-		Locator.all(root, Locator.tag("hz:heading")).filter((node) => Locator.textOf(node).trim() === text),
+	Locator.make(`<ts:heading>${text}`, (root) =>
+		Locator.all(root, Locator.tag("ts:heading")).filter((node) => Locator.textOf(node).trim() === text),
 	)
 
 /** Mounted, with no OAuth return to resume. */
@@ -126,7 +126,7 @@ describe("chat migration wizard", () => {
 			.fire(byProp("toggle", "label", "Select all"), "change", { checked: false })
 			.expect(button("Pick a channel"))
 			.toExist()
-			.fire(Locator.tag("hz:searchField"), "change", { value: "gen", rev: 1, edit: 0 })
+			.fire(Locator.tag("ts:searchField"), "change", { value: "gen", rev: 1, edit: 0 })
 			.fire(byProp("toggle", "label", "Select all matching"), "change", { checked: true })
 			.expect(button("Migrate 1 channel"))
 			.toExist()

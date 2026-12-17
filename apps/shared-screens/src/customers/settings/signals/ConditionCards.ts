@@ -4,7 +4,7 @@
  * picker and its windows; `near_limit` the metered features.
  */
 import { meteredProviders, requiredSourcesOf } from "@hazel/customer-integrations"
-import { type Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { type Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { formatDate } from "../../data/format"
 import { providerOf } from "../../data/providers"
 import { sourceChip, sourceLogoSrc } from "../../ui/identity"
@@ -12,7 +12,7 @@ import { type EditorContext, RuleEditorMessage } from "./editor-state"
 import type { MetricRow } from "./model"
 import { panel } from "./parts"
 
-type H = Hazel.H<RuleEditorMessage>
+type H = Tessera.H<RuleEditorMessage>
 
 const DAY_MS = 86_400_000
 
@@ -35,7 +35,7 @@ const num = (h: H, context: EditorContext, key: string, label: string, isDisable
 		.disabled(!context.isAdmin || isDisabled)
 		.on("change", (payload) => RuleEditorMessage.ChangedField({ key: `config.${key}`, payload }))
 
-type Run = Hazel.NoTextInput<RuleEditorMessage> | string
+type Run = Tessera.NoTextInput<RuleEditorMessage> | string
 
 /** A labelled row: `Quiet for | No contact activity for [14] days`. */
 const row = (h: H, label: string, ...sentence: ReadonlyArray<Run>) =>
@@ -55,7 +55,7 @@ const row = (h: H, label: string, ...sentence: ReadonlyArray<Run>) =>
 				),
 		)
 
-const rows = (h: H, ...children: ReadonlyArray<Hazel.NoTextInput<RuleEditorMessage>>) =>
+const rows = (h: H, ...children: ReadonlyArray<Tessera.NoTextInput<RuleEditorMessage>>) =>
 	h.frame
 		.key("rows")
 		.surface("inset")

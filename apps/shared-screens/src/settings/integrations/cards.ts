@@ -2,13 +2,13 @@
  * The integrations pages' pieces, as view functions over plain props: the page header, an integration's
  * card, a bot's card in Your apps and Installed apps, and a public bot's card in the Marketplace.
  */
-import type { Hazel, TextTone } from "@hazel/ui/vocabulary/index"
+import type { Tessera, TextTone } from "@hazel/ui/vocabulary/index"
 import type { MenuGroups } from "@hazel/ui/vocabulary/content"
 import type { Bot, PublicBot } from "./data"
 import { type Integration, integrationLogoSrc } from "./catalog"
 import { groupScopesByResource } from "./scopes"
 
-type H<Msg> = Hazel.H<Msg>
+type H<Msg> = Tessera.H<Msg>
 
 /** CSS `capitalize`, as today's chips draw a scope: each hyphenated part too (`Message-Reactions`). */
 const capitalize = (words: string) =>
@@ -325,8 +325,8 @@ export const marketplaceBotCard = <Msg>(
 export const sectionCard = <Msg, R = never>(
 	h: H<Msg>,
 	key: string,
-	header: Readonly<{ title: string; badge?: string | undefined; action?: Hazel.NoTextInput<Msg, R> }>,
-	...body: ReadonlyArray<Hazel.NoTextInput<Msg, R>>
+	header: Readonly<{ title: string; badge?: string | undefined; action?: Tessera.NoTextInput<Msg, R> }>,
+	...body: ReadonlyArray<Tessera.NoTextInput<Msg, R>>
 ) =>
 	h.frame
 		.key(key)
@@ -351,7 +351,7 @@ export const sectionCard = <Msg, R = never>(
 /** A section card's padded body. */
 export const sectionBody = <Msg, R = never>(
 	h: H<Msg>,
-	...children: ReadonlyArray<Hazel.NoTextInput<Msg, R>>
+	...children: ReadonlyArray<Tessera.NoTextInput<Msg, R>>
 ) =>
 	h.stack
 		.key("body")

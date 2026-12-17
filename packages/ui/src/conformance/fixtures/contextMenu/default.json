@@ -1,5 +1,5 @@
 {
-	"about": "hz:contextMenu around a region (a right click or long press opens it at the pointer); a gallery frame draws it open in place under the region.",
+	"about": "ts:contextMenu around a region (a right click or long press opens it at the pointer); a gallery frame draws it open in place under the region.",
 	"frame": "inline",
 	"root": {
 		"tag": "contextMenu",

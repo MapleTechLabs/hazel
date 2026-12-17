@@ -118,7 +118,7 @@ describe("Unmatched records", () => {
 			"Stripe customers · 2 · $1,110 MRR",
 			"Maple groups · 1 · 3,410 events · 30d",
 		])
-		expect(s.get(Locator.tag("hz:tabBar")).props?.["tabs"]).toEqual([
+		expect(s.get(Locator.tag("ts:tabBar")).props?.["tabs"]).toEqual([
 			{ id: "all", label: "All", badge: 3 },
 			{ id: "stripe", label: "Stripe", badge: 2 },
 			{ id: "maple", label: "Maple", badge: 1 },
@@ -200,7 +200,7 @@ describe("Unmatched records", () => {
 
 	test("ignoring one record sends no rule", () => {
 		const s = loaded()
-		const menus = s.all(Locator.tag("hz:menu")).filter((node) => node.props?.["label"] === "More actions")
+		const menus = s.all(Locator.tag("ts:menu")).filter((node) => node.props?.["label"] === "More actions")
 		expect(menus.length).toBe(3)
 		s.fire(nth(byProp("menu", "label", "More actions"), 0), "select", { id: "ignore" }).expectExact(
 			IgnoreRecord.make({ organizationId, recordId: billing.id, rule: null }),
@@ -246,7 +246,7 @@ describe("Unmatched records", () => {
 				.fire(button("Load more"), "press")
 				.expectExact(more(1))
 				.keepPending(more(1))
-				.fire(Locator.tag("hz:tabBar"), "change", { id: "ignored" })
+				.fire(Locator.tag("ts:tabBar"), "change", { id: "ignored" })
 				.fire(button("Try again"), "press")
 				.expectHas(first(2, "open"))
 				.expectHas(first(2, "ignored"))
@@ -278,7 +278,7 @@ describe("Unmatched records", () => {
 					}),
 				)
 				.resolve(FetchIgnoreRules, M.SucceededFetchIgnoreRules({ rules: [] }))
-				.fire(Locator.tag("hz:tabBar"), "change", { id: "all" })
+				.fire(Locator.tag("ts:tabBar"), "change", { id: "all" })
 				.expect(row("billing@northwind.io"))
 				.toExist()
 				.expect(row("late@page2.io"))
@@ -290,7 +290,7 @@ describe("Unmatched records", () => {
 				.resolve(first(2, "open"), openPage(2))
 				.keepPending(first(2, "ignored"))
 				.keepPending(FetchIgnoreRules)
-				.fire(Locator.tag("hz:tabBar"), "change", { id: "all" })
+				.fire(Locator.tag("ts:tabBar"), "change", { id: "all" })
 				.fire(button("Load more"), "press")
 				.expectHas(more(2))
 				.keepPending(more(2))

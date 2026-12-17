@@ -6,7 +6,7 @@ import { create, type Primitive } from "./primitives.ts"
 
 /** A primitive with `props` set and every event in `on` recorded as `[event, payload]`. */
 const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string> = []) => {
-	const primitive = create(document, `hz:${tag}`) as Primitive
+	const primitive = create(document, `ts:${tag}`) as Primitive
 	const fired: Array<readonly [string, Plain]> = []
 	primitive.events = {
 		handlers: Object.fromEntries(on.map((name) => [name, name])),
@@ -21,9 +21,9 @@ const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: Readonly
 }
 
 const part = <E extends Element = HTMLElement>(node: Element, name: string) =>
-	node.querySelector(`[data-hz-part=${name}]`) as E
+	node.querySelector(`[data-ts-part=${name}]`) as E
 
-describe("hz:banner", () => {
+describe("ts:banner", () => {
 	it("is a status, an alert in danger, and raises dismiss from its close button", () => {
 		const { node, fired, set } = mount("banner", { title: "Saved", dismissible: true }, ["dismiss"])
 		expect(node.getAttribute("role")).toBe("status")
@@ -47,7 +47,7 @@ describe("hz:banner", () => {
 	})
 })
 
-describe("hz:codeBlock", () => {
+describe("ts:codeBlock", () => {
 	it("highlights by language and raises copy, reading Copied for a moment", () => {
 		const { node, fired } = mount(
 			"codeBlock",
@@ -72,7 +72,7 @@ describe("hz:codeBlock", () => {
 	})
 })
 
-describe("hz:richText", () => {
+describe("ts:richText", () => {
 	it("raises copyCode with the block's index and highlights the code", () => {
 		const { node, fired } = mount(
 			"richText",
@@ -98,14 +98,14 @@ describe("hz:richText", () => {
 	})
 })
 
-describe("hz:progress spinner", () => {
+describe("ts:progress spinner", () => {
 	it("draws the wave grid, no track, fades in, and stays an unvalued progressbar", () => {
 		const { node } = mount("progress", { style: "spinner", indeterminate: true, label: "Loading" })
 		expect(node.getAttribute("role")).toBe("progressbar")
 		expect(node.getAttribute("aria-label")).toBe("Loading")
 		expect(node.hasAttribute("aria-valuenow")).toBe(false)
 		expect(part(node, "track").hidden).toBe(true)
-		expect(part(node, "spinner").querySelectorAll("[data-hz-wave] > i")).toHaveLength(9)
+		expect(part(node, "spinner").querySelectorAll("[data-ts-wave] > i")).toHaveLength(9)
 		expect(part(node, "spinner").hidden).toBe(false)
 		expect(node.dataset.motion).toContain("enter")
 	})
@@ -118,7 +118,7 @@ describe("hz:progress spinner", () => {
 	})
 })
 
-describe("hz:grid", () => {
+describe("ts:grid", () => {
 	it("carries its columns and density as attributes", () => {
 		const { node } = mount("grid", { columns: "3", density: "compact" })
 		expect(node.dataset.columns).toBe("3")

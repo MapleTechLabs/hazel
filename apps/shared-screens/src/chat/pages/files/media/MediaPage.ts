@@ -5,7 +5,7 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ChannelId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { Navigate, ShowToast } from "../../../../app/requests"
 import {
@@ -55,7 +55,7 @@ export const MediaModel = Schema.Struct({
 })
 export type MediaModel = typeof MediaModel.Type
 
-const Def = Hazel.component({
+const Def = Tessera.component({
 	name: "MediaPage",
 	props: MediaProps,
 	model: MediaModel,

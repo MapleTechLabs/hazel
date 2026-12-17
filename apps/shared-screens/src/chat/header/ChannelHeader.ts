@@ -8,7 +8,7 @@
 import { Subscription } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { ChannelId, type MessageId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { JoinVoice, Navigate } from "../../app/requests"
 import { AppRoute, hrefOf } from "../../app/route"
@@ -112,7 +112,7 @@ export const backHrefOf = (orgSlug: string, channel: HeaderChannel | null): stri
 			? `/${orgSlug}/chat/dms`
 			: `/${orgSlug}/chat`
 
-export const ChannelHeader = Hazel.component({
+export const ChannelHeader = Tessera.component({
 	name: "ChannelHeader",
 	props: ChannelHeaderProps,
 	model: ChannelHeaderModel,

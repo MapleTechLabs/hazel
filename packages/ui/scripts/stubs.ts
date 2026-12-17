@@ -38,7 +38,7 @@ export const primitive = stubPrimitive("${key}")
 const fixtureStub = (key: TagKey) =>
 	`${JSON.stringify(
 		{
-			about: `hz:${key} with no props: lane ${tags[key].web} and lane ${tags[key].ios} replace this with real cases.`,
+			about: `ts:${key} with no props: lane ${tags[key].web} and lane ${tags[key].ios} replace this with real cases.`,
 			root: { tag: key },
 		},
 		null,

@@ -45,8 +45,8 @@ const start = (userId: UserId) => Scene.start(ProfilePage, { userId, session, ed
 const key = (userId: UserId) => `user:"${userId}"`
 
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const button = (label: string) => byProp("button", "label", label)
 
@@ -59,12 +59,12 @@ describe("profile page", () => {
 			.toExist()
 			.expect(button("Edit profile"))
 			.toBeAbsent()
-		expect(s.get(Locator.tag("hz:avatar")).props).toMatchObject({
+		expect(s.get(Locator.tag("ts:avatar")).props).toMatchObject({
 			name: "Grace Hopper",
 			presence: "online",
 		})
-		expect(s.get(Locator.tag("hz:badge")).props).toMatchObject({ label: "Online", tone: "success" })
-		expect(s.get(Locator.tag("hz:textField")).props).toMatchObject({
+		expect(s.get(Locator.tag("ts:badge")).props).toMatchObject({ label: "Online", tone: "success" })
+		expect(s.get(Locator.tag("ts:textField")).props).toMatchObject({
 			label: "Email address",
 			disabled: true,
 		})
@@ -76,7 +76,7 @@ describe("profile page", () => {
 			ProfileMessage.UpdatedUser({ user: user({ presenceStatus: null }) }),
 		)
 		// The neutral tone is the default, so it sends nothing.
-		expect(s.get(Locator.tag("hz:badge")).props).toEqual({ label: "Offline", pill: true })
+		expect(s.get(Locator.tag("ts:badge")).props).toEqual({ label: "Offline", pill: true })
 		start(grace)
 			.subscription(key(grace), ProfileMessage.UpdatedUser({ user: null }))
 			.expect(byProp("emptyState", "title", "User not found"))

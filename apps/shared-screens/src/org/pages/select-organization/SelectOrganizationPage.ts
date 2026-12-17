@@ -4,7 +4,7 @@
  */
 import { Subscription, UiSchema } from "@effect/ui"
 import { OrganizationId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { initialsOf } from "../../../activity/format"
 import { Navigate, Reload } from "../../../app/requests"
@@ -51,7 +51,7 @@ const switchTo = (organization: UserOrganization) =>
 
 const capitalize = (role: string) => role.charAt(0).toUpperCase() + role.slice(1)
 
-const SelectOrganizationDef = Hazel.component({
+const SelectOrganizationDef = Tessera.component({
 	name: "SelectOrganizationPage",
 	props: SelectOrganizationProps,
 	model: SelectOrganizationModel,

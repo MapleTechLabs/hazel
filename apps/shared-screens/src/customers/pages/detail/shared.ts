@@ -6,7 +6,7 @@ import { Query } from "@effect/ui"
 import { HazelRpc, liveQueryStream, type SyncedRow } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerAccountId, CustomerNoteId, CustomerSignalId, OrganizationId, UserId } from "@hazel/schema"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { and, eq, isNull } from "@tanstack/db"
 import { Effect, Schema, type Stream } from "effect"
 import { parseMarkdown } from "../../../chat/rich-text"
@@ -212,10 +212,10 @@ export const isPageSettled = (list: Paged<unknown>) =>
 
 // VIEWS
 
-type Child<Msg> = Hazel.NoTextInput<Msg>
+type Child<Msg> = Tessera.NoTextInput<Msg>
 
 /** A section's title row, with an aside (a link, the range picker) at its end. */
-export const sectionTitle = <Msg>(h: Hazel.H<Msg>, title: string, aside?: Child<Msg> | null) =>
+export const sectionTitle = <Msg>(h: Tessera.H<Msg>, title: string, aside?: Child<Msg> | null) =>
 	h.stack
 		.axis("horizontal")
 		.align("center")
@@ -231,7 +231,7 @@ export const sectionTitle = <Msg>(h: Hazel.H<Msg>, title: string, aside?: Child<
  * while nothing more is to load and nothing to say.
  */
 export const pageFooter = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{
 		status: PageStatus
 		hasMore: boolean

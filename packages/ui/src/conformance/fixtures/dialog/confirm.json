@@ -1,5 +1,5 @@
 {
-	"about": "hz:dialog as a destructive confirmation with real buttons in its actions slot (draws once lane A2's button lands).",
+	"about": "ts:dialog as a destructive confirmation with real buttons in its actions slot (draws once lane A2's button lands).",
 	"frame": "screen",
 	"root": {
 		"tag": "dialog",

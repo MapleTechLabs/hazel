@@ -94,22 +94,22 @@ const scene = (model: Partial<Model>, as: ChannelSidebarProps = props) =>
 	Scene.start(ChannelSidebar, as).given({ ...initModel(as), loaded: true, ...model })
 
 const item = (title: string): Locator.Locator =>
-	Locator.make(`<hz:item title=${title}>`, (root) =>
-		Locator.all(root, Locator.tag("hz:item")).filter((node) => node.props?.["title"] === title),
+	Locator.make(`<ts:item title=${title}>`, (root) =>
+		Locator.all(root, Locator.tag("ts:item")).filter((node) => node.props?.["title"] === title),
 	)
 const inside = (parent: Locator.Locator, tag: string) => Locator.inside(parent, Locator.tag(tag))
 const joinButton = (row: Locator.Locator): Locator.Locator =>
 	Locator.make(`${row.description} Join call`, (root) =>
-		Locator.all(root, inside(row, "hz:button")).filter((node) => node.props?.["label"] === "Join call"),
+		Locator.all(root, inside(row, "ts:button")).filter((node) => node.props?.["label"] === "Join call"),
 	)
 const titlesOf = (s: ReturnType<typeof scene>) =>
-	s.all(Locator.tag("hz:item")).map((node) => node.props?.["title"])
+	s.all(Locator.tag("ts:item")).map((node) => node.props?.["title"])
 
 describe("a call in the sidebar", () => {
 	test("a channel nobody is calling in draws nothing extra", () => {
 		const s = scene({ entries: [entry(general, "general")] })
 		expect(titlesOf(s)).toEqual(["Browse channels", "Members", "general"])
-		s.expect(Locator.tag("hz:avatarStack")).toBeAbsent()
+		s.expect(Locator.tag("ts:avatarStack")).toBeAbsent()
 	})
 
 	test("one person: a row under the channel with a live mark, their name and face, and Join", () => {
@@ -118,13 +118,13 @@ describe("a call in the sidebar", () => {
 		const row = item("Grace · in a call")
 		// Under its channel like a thread, and it opens the channel like the row above it.
 		expect(s.get(row).props).toMatchObject({ nested: "last", href: `/hazel/chat/${general}` })
-		expect(s.get(inside(row, "hz:icon")).props).toMatchObject({ name: "volume", tint: "green" })
-		expect(s.all(inside(row, "hz:avatar")).map((node) => node.props)).toMatchObject([
+		expect(s.get(inside(row, "ts:icon")).props).toMatchObject({ name: "volume", tint: "green" })
+		expect(s.all(inside(row, "ts:avatar")).map((node) => node.props)).toMatchObject([
 			{ name: "Grace Hopper", initials: "GH", size: "xxsmall" },
 		])
-		expect(s.get(inside(row, "hz:avatarStack")).props?.["overflow"] ?? 0).toBe(0)
+		expect(s.get(inside(row, "ts:avatarStack")).props?.["overflow"] ?? 0).toBe(0)
 		// Everyone's full name, on hover and for a screen reader.
-		expect(s.get(Locator.tag("hz:tooltip")).props?.["label"]).toBe("In the voice call: Grace Hopper")
+		expect(s.get(Locator.tag("ts:tooltip")).props?.["label"]).toBe("In the voice call: Grace Hopper")
 
 		s.fire(row, "press")
 		expect(s.get(item("general")).props?.["selected"]).toBe(true)
@@ -136,10 +136,10 @@ describe("a call in the sidebar", () => {
 			voice: [grace, alan, margaret, dennis, self],
 		})
 		const row = item("You, Grace, Alan, Margaret, Dennis · in a call")
-		expect(s.all(inside(row, "hz:avatar")).map((node) => node.props?.["name"])).toEqual(
+		expect(s.all(inside(row, "ts:avatar")).map((node) => node.props?.["name"])).toEqual(
 			["Ada Hopper", "Grace Hopper", "Alan Hopper"].slice(0, MAX_CALL_FACES),
 		)
-		expect(s.get(inside(row, "hz:avatarStack")).props?.["overflow"]).toBe(2)
+		expect(s.get(inside(row, "ts:avatarStack")).props?.["overflow"]).toBe(2)
 	})
 
 	test("Join enters the channel's call", () => {
@@ -234,11 +234,11 @@ describe("a call in the sidebar", () => {
 		expect(titlesOf(s).slice(2)).toEqual(["general", "Grace · in a call", "launch plan · in a call"])
 		// The call row is no longer the last of the channel's nested rows.
 		expect(s.get(item("Grace · in a call")).props?.["nested"]).toBe("middle")
-		expect(s.get(inside(item("launch plan · in a call"), "hz:icon")).props).toMatchObject({
+		expect(s.get(inside(item("launch plan · in a call"), "ts:icon")).props).toMatchObject({
 			name: "volume",
 			tint: "green",
 		})
-		s.expect(inside(item("launch plan · in a call"), "hz:avatarStack")).toBeAbsent()
+		s.expect(inside(item("launch plan · in a call"), "ts:avatarStack")).toBeAbsent()
 	})
 
 	test("a DM's call is under its row, named for the person when joined", () => {

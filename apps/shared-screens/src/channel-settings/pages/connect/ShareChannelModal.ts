@@ -6,7 +6,7 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { ChannelId, OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Duration, Effect, Layer, Schema } from "effect"
 import { AppRequests } from "../../../app/requests"
 import { errorToast, successToast, toast } from "../../../modals/feedback"
@@ -169,7 +169,7 @@ export class CreateInvite extends Command.Service<CreateInvite>()("hazel/connect
 	)
 }
 
-const ShareChannelDef = Hazel.component({
+const ShareChannelDef = Tessera.component({
 	name: "ShareChannelModal",
 	props: ShareChannelProps,
 	model: ShareChannelModel,

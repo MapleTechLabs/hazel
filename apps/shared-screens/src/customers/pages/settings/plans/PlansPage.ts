@@ -5,7 +5,7 @@
 import { Command, Component, Query, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { CustomerSettingsId, OrganizationId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { Session } from "../../../../app/session"
 import { errorToast, toast } from "../../../../modals/feedback"
@@ -89,7 +89,7 @@ export class SavePlans extends Command.Service<SavePlans>()("hazel/customers/Sav
 export const planNamesOf = (plans: ReadonlyArray<string>, addOns: ReadonlyArray<string>) =>
 	[...new Set([...plans, ...addOns])].sort()
 
-const PlansDef = Hazel.component({
+const PlansDef = Tessera.component({
 	name: "PlansPage",
 	props: PlansProps,
 	model: PlansModel,

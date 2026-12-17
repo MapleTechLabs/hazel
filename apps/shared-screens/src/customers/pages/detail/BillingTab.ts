@@ -7,7 +7,7 @@ import { HazelRpc } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { CHECKOUT_ABANDONED } from "@hazel/domain/customers"
 import { CustomerAccountId, OrganizationId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import type { BadgeStyle, BadgeTone, Content } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { formatDate, formatMoney, formatMonthLong, formatMonthShort } from "../../data/format"
@@ -72,7 +72,7 @@ export class FetchInvoices extends Command.Service<FetchInvoices>()("hazel/custo
 
 // COMPONENT
 
-const BillingTabDef = Hazel.component({
+const BillingTabDef = Tessera.component({
 	name: "CustomerBillingTab",
 	props: TabProps,
 	model: BillingModel,

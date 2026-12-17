@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// `hz:typingIndicator` (lane S5): three bouncing dots and who is typing (`page/chat/banners.ts`).
+/// `ts:typingIndicator` (lane S5): three bouncing dots and who is typing (`page/chat/banners.ts`).
 /// Nothing while nobody types; a new line is announced, as the web's polite live region is.
 struct HzTypingIndicator: View {
     let tree: Tree
@@ -9,15 +9,15 @@ struct HzTypingIndicator: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        let sc = HazelTheme.SizeClass(sizeClass)
-        let recipe = HazelTheme.Recipes.typingIndicator
+        let sc = TesseraTheme.SizeClass(sizeClass)
+        let recipe = TesseraTheme.Recipes.typingIndicator
         let root = recipe.style(sizeClass: sc)
         let dots = recipe.style(part: "dots", sizeClass: sc)
         let dot = recipe.style(part: "dot", sizeClass: sc)
         let label = Self.text((node[prop: "names"]?.array ?? []).compactMap(\.string))
         if !label.isEmpty {
             HStack(spacing: root.gap ?? 0) {
-                TypingDots(size: dot.size ?? 6, gap: dots.gap ?? 4, color: dot.background ?? HazelTheme.Colors.mutedFg)
+                TypingDots(size: dot.size ?? 6, gap: dots.gap ?? 4, color: dot.background ?? TesseraTheme.Colors.mutedFg)
                     .frame(width: (dot.size ?? 6) * 3 + (dots.gap ?? 4) * 2, height: dot.size ?? 6)
                     .accessibilityHidden(true)
                 Text(label).hzText(root, sc)
@@ -47,7 +47,7 @@ struct HzTypingIndicator: View {
 private struct TypingDots: UIViewRepresentable {
     let size: CGFloat
     let gap: CGFloat
-    let color: HazelTheme.ThemedColor
+    let color: TesseraTheme.ThemedColor
 
     func makeUIView(context: Context) -> DotsView { DotsView() }
 
@@ -62,7 +62,7 @@ private struct TypingDots: UIViewRepresentable {
         /// (GAPS `motion-stagger`).
         private static let stagger: [Double] = [0.3, 0.15, 0]
 
-        func configure(size: CGFloat, gap: CGFloat, color: HazelTheme.ThemedColor, dark: Bool, reduce: Bool) {
+        func configure(size: CGFloat, gap: CGFloat, color: TesseraTheme.ThemedColor, dark: Bool, reduce: Bool) {
             if dots.isEmpty {
                 for _ in 0..<3 {
                     let dot = CALayer()

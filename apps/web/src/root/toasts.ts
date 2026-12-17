@@ -5,7 +5,7 @@
  * the toast and reports its key. Drawn as hazel `toast`s (`AppToasts`).
  */
 import { Command, Component, UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Duration, Effect, Match, Schema } from "effect"
 import { playFeedback } from "../platform/feedback"
 import { ToastAction, ToastRequest } from "../overlay/toasts"
@@ -114,7 +114,7 @@ const toneOf = (intent: ToastRequest["intent"]) =>
 	)
 
 /** The shown toasts, newest last; each one's close and action button report back. */
-export const AppToasts = Hazel.component({
+export const AppToasts = Tessera.component({
 	name: "AppToasts",
 	props: Schema.Struct({ entries: Schema.Array(Entry) }),
 	model: Schema.Struct({}),

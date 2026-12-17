@@ -1,6 +1,6 @@
 /** A path the app has no page for, on every host: what was asked for, and the way home. */
 import { UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 
 export const NotFoundProps = Schema.Struct({
@@ -9,7 +9,7 @@ export const NotFoundProps = Schema.Struct({
 	homeHref: Schema.String,
 })
 
-export const NotFoundPage = Hazel.component({
+export const NotFoundPage = Tessera.component({
 	name: "NotFoundPage",
 	props: NotFoundProps,
 	model: Schema.Struct({}),

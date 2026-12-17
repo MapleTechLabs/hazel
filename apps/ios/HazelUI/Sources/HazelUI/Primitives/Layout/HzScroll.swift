@@ -11,7 +11,7 @@ struct HzScroll: View {
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let style = HazelTheme.Recipes.scroll.style(options: node.options(["axis", "inset"]), sizeClass: HazelTheme.SizeClass(horizontal))
+        let style = TesseraTheme.Recipes.scroll.style(options: node.options(["axis", "inset"]), sizeClass: TesseraTheme.SizeClass(horizontal))
         let row = style.scrollAxes.map { $0 == .horizontal } ?? (style.layout == .row)
         let tree = tree, node = node
         ScrollViewReader { proxy in
@@ -22,7 +22,7 @@ struct HzScroll: View {
             }
             .hazelCommands(tree, node) { name, args in
                 guard name == .scrollTo else { throw CommandError("scroll does not handle \(name.rawValue)") }
-                let animation = Animation.easeOut(duration: HazelTheme.duration["normal"] ?? 0.2)
+                let animation = Animation.easeOut(duration: TesseraTheme.duration["normal"] ?? 0.2)
                 if let key = args.object?["key"]?.string {
                     withAnimation(animation) { proxy.scrollTo(RowKey(key), anchor: row ? .leading : .top) }
                     return .null
@@ -37,10 +37,10 @@ struct HzScroll: View {
         .hzFillWidth(!inRow && !row)
     }
 
-    static let start = "hz-scroll-start", end = "hz-scroll-end"
+    static let start = "ts-scroll-start", end = "ts-scroll-end"
 
     /// The children in the gutter (`inset`), between the edge anchors: `scrollTo` an edge shows the gutter too.
-    @ViewBuilder private func content(_ row: Bool, _ style: HazelTheme.Style) -> some View {
+    @ViewBuilder private func content(_ row: Bool, _ style: TesseraTheme.Style) -> some View {
         if row {
             HStack(spacing: 0) {
                 Color.clear.frame(width: 0, height: 0).id(Self.start)

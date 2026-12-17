@@ -88,7 +88,7 @@ struct DitherInitial: View {
 
     var body: some View {
         Text(verbatim: Dither.initial(seed))
-            .font(Inter.font(size: side * 0.46, weight: HazelTheme.Font.weightSemibold))
+            .font(Inter.font(size: side * 0.46, weight: TesseraTheme.Font.weightSemibold))
             .lineLimit(1)
             .fixedSize()
             .foregroundStyle(.white)

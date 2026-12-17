@@ -1,5 +1,5 @@
 /**
- * `hz:message`: one chat row drawn from its data (`content.ts` `MessageRow`). A leaf: the row is one
+ * `ts:message`: one chat row drawn from its data (`content.ts` `MessageRow`). A leaf: the row is one
  * structured prop, redrawn as a whole when it changes; the states are flags (`data-<flag>`), and the
  * hover toolbar is part of the row. A right click opens a menu at the pointer from the row's own `quick`
  * and `actions` (today's context menu).
@@ -108,7 +108,7 @@ const TOOL_TIP_MS = 600
 
 /** What a tap in a row lands on when it is not the row's own text: the browser focuses or follows it. */
 const TAPPED_CONTROL = 'a, button, input, textarea, select, [contenteditable="true"]'
-const TOOLBAR = '[data-hz-part="toolbar"]'
+const TOOLBAR = '[data-ts-part="toolbar"]'
 
 const isAction = (id: string): id is MessageAction => Object.hasOwn(actionLook, id)
 
@@ -181,7 +181,7 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 		const box = part(document, "span", "avatarImage")
 		if (url !== undefined) {
 			const image = document.createElement("img")
-			image.dataset.hzPart = "image"
+			image.dataset.tsPart = "image"
 			image.src = url
 			image.alt = ""
 			box.append(image)
@@ -233,7 +233,7 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 			fire(primitive, "pressReply"),
 		)
 		const face = avatar(data.author, data.initials, data.avatar, { decorative: true, px: 16 })
-		face.dataset.hzPart = "replyAvatar"
+		face.dataset.tsPart = "replyAvatar"
 		line.append(
 			face,
 			text(document, "span", "replyAuthor", data.author),
@@ -281,7 +281,7 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 		faces.setAttribute("aria-hidden", "true")
 		for (const person of data.people.slice(0, CALL_FACES)) {
 			const face = avatar(person.name, person.initials, person.avatar, { decorative: true, px: 24 })
-			face.dataset.hzPart = "callAvatar"
+			face.dataset.tsPart = "callAvatar"
 			faces.append(face)
 		}
 		const more = data.people.length - CALL_FACES
@@ -323,7 +323,7 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 		top.append(count)
 		const last = part(document, "span", "threadLast")
 		const face = avatar(data.author, data.initials, data.avatar, { decorative: true, px: 16 })
-		face.dataset.hzPart = "threadAvatar"
+		face.dataset.tsPart = "threadAvatar"
 		last.append(
 			face,
 			text(document, "span", "threadAuthor", data.author),
@@ -497,8 +497,8 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 
 	// The right-click menu: its host is a `contextMenu` (the overlay recipe), kept in the row across draws.
 	const menuHost = document.createElement("div")
-	menuHost.dataset.hz = "contextMenu"
-	menuHost.dataset.hzPart = "menu"
+	menuHost.dataset.ts = "contextMenu"
+	menuHost.dataset.tsPart = "menu"
 	node.append(menuHost)
 	const menu = createMenuList(document, menuHost, (action) => {
 		if (!isAction(action)) return
@@ -593,7 +593,7 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 		// Without actions the screen decides (its long-press sheet, `longPress`).
 		const image =
 			event.target instanceof HTMLImageElement &&
-			event.target.closest('[data-hz-part="media"]') !== null
+			event.target.closest('[data-ts-part="media"]') !== null
 				? event.target.currentSrc || event.target.src
 				: undefined
 		if (openContextMenu(event.clientX, event.clientY, image) || fire(primitive, "longPress"))

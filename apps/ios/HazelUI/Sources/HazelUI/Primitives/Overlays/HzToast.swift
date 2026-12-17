@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// `hz:toast` on iOS (lane S3): a transient notice in its own pass-through window above the app's
+// `ts:toast` on iOS (lane S3): a transient notice in its own pass-through window above the app's
 // sheets. On a phone it sits under the status bar (the bottom holds the tab bar, the composer and a
 // sheet's buttons) and open toasts stack downwards; on a wide screen at the bottom end corner, stacking
 // upwards. The newest is at the edge. VoiceOver announces it. Its close button raises `dismiss` (the
@@ -15,7 +15,7 @@ struct HzToast: View {
     var body: some View {
         let open = node[prop: "open"]?.bool == true
         if node.overlayInPlace {
-            MotionPresence(tag: "toast", part: "panel", shown: open, sizeClass: HazelTheme.SizeClass(horizontal)) {
+            MotionPresence(tag: "toast", part: "panel", shown: open, sizeClass: TesseraTheme.SizeClass(horizontal)) {
                 ToastPanel(tree: tree, node: node)
             }
         } else {
@@ -35,8 +35,8 @@ struct ToastPanel: View {
     @Environment(\.horizontalSizeClass) private var horizontal
 
     var body: some View {
-        let sizeClass = HazelTheme.SizeClass(horizontal)
-        let recipe = HazelTheme.Recipes.toast
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
+        let recipe = TesseraTheme.Recipes.toast
         let options = node[prop: "tone"]?.string.map { ["tone": $0] } ?? [:]
         let panel = recipe.style(part: "panel", sizeClass: sizeClass)
         let body = recipe.style(part: "body", sizeClass: sizeClass)
@@ -177,13 +177,13 @@ private struct ToastStack: View {
     private static let regularWidth: CGFloat = 352
 
     var body: some View {
-        let inset = HazelTheme.space["4"] ?? 0
-        let sizeClass = HazelTheme.SizeClass(horizontal)
+        let inset = TesseraTheme.space["4"] ?? 0
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
         // The web's compact rule (`focus/surface.ts`): 8pt under the safe area, 16pt from the sides.
         let top = sizeClass == .compact
-        VStack(spacing: HazelTheme.space["2"] ?? 0) {
+        VStack(spacing: TesseraTheme.space["2"] ?? 0) {
             ForEach(top ? model.toasts.reversed() : model.toasts) { toast in
-                let trigger: HazelTheme.Motion.Trigger = toast.exiting ? .exit : .enter
+                let trigger: TesseraTheme.Motion.Trigger = toast.exiting ? .exit : .enter
                 let recipe = HazelMotion.spec("toast", trigger, part: "panel", sizeClass: sizeClass)
                 let spec = top ? recipe?.flippedVertically : recipe
                 ToastPanel(tree: toast.tree, node: toast.node)
@@ -194,7 +194,7 @@ private struct ToastStack: View {
         .frame(maxWidth: horizontal == .regular ? Self.regularWidth : .infinity)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.frame = $0 }
         .padding(.horizontal, inset)
-        .padding(top ? .top : .bottom, top ? HazelTheme.space["2"] ?? 0 : inset)
+        .padding(top ? .top : .bottom, top ? TesseraTheme.space["2"] ?? 0 : inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: top ? .top : .bottomTrailing)
     }
 }

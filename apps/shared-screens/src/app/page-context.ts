@@ -10,7 +10,7 @@
 import { UiSchema } from "@effect/ui"
 import { Assistant } from "@hazel/domain/models"
 import type { ChannelId, CustomerAccountId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Option, Schema } from "effect"
 import { AppRoute, type CustomerTab, hrefOf } from "./route"
 
@@ -81,7 +81,7 @@ export const PageContextEvents = UiSchema.TaggedEnum({
 export type PageContextEvents = typeof PageContextEvents.Type
 
 /** Collects what the pages below report; drawn by the app around its routed page. */
-export const PageContext = Hazel.component({
+export const PageContext = Tessera.component({
 	name: "PageContext",
 	model: Schema.Struct({}),
 	message: PageContextMessage,

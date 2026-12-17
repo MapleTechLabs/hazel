@@ -6,7 +6,7 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { CustomEmojiId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { eq, isNull } from "@tanstack/db"
 import { Effect, Layer, Schema } from "effect"
 import { withData } from "../../../app/live"
@@ -362,7 +362,7 @@ const isAdminOf = (session: Session) => session.member?.role === "owner" || sess
 
 // VIEW
 
-const EmojisDef = Hazel.component({
+const EmojisDef = Tessera.component({
 	name: "CustomEmojisPage",
 	props: CustomEmojisProps,
 	model: CustomEmojisModel,

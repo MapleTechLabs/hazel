@@ -11,7 +11,7 @@ const settle = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** A primitive with `props` set and every event in `on` recorded as `[event, payload]`. */
 const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string> = []) => {
-	const primitive = create(document, `hz:${tag}`) as Primitive
+	const primitive = create(document, `ts:${tag}`) as Primitive
 	const fired: Array<readonly [string, Plain]> = []
 	primitive.events = {
 		handlers: Object.fromEntries(on.map((name) => [name, name])),
@@ -28,9 +28,9 @@ const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: Readonly
 const key = (target: Element, name: string) =>
 	target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }))
 const part = <E extends Element = HTMLElement>(node: Element, name: string) =>
-	node.querySelector(`[data-hz-part=${name}]`) as E
+	node.querySelector(`[data-ts-part=${name}]`) as E
 const highlighted = (node: Element) =>
-	[...node.querySelectorAll("[data-hz-part=item][data-highlighted]")].map((item) => item.textContent)
+	[...node.querySelectorAll("[data-ts-part=item][data-highlighted]")].map((item) => item.textContent)
 
 const invite = { id: "invite", label: "Invite members", description: "Send an email invite" }
 const groups: Plain = [
@@ -47,7 +47,7 @@ afterEach(() => {
 	document.documentElement.removeAttribute("style")
 })
 
-describe("hz:commandPalette", () => {
+describe("ts:commandPalette", () => {
 	it("opens modal with focus in the field, isolates the page, and moves a wrapping highlight", async () => {
 		document.body.innerHTML = `<main id="page"><button id="opener">open</button></main>`
 		const opener = document.getElementById("opener")!
@@ -73,7 +73,7 @@ describe("hz:commandPalette", () => {
 		expect(input.getAttribute("aria-activedescendant")).toBe(part(node, "item").id)
 		key(input, "Enter")
 		expect(fired).toEqual([["select", { id: "c1" }]])
-		const [, newChannel] = [...node.querySelectorAll<HTMLElement>("[data-hz-part=item]")]
+		const [, newChannel] = [...node.querySelectorAll<HTMLElement>("[data-ts-part=item]")]
 		expect(newChannel!.querySelector("kbd")?.textContent).toMatch(/^(⌘⇧N|Ctrl\+Shift\+N)$/)
 		newChannel!.click()
 		expect(fired.at(-1)).toEqual(["select", { id: "new" }])
@@ -118,7 +118,7 @@ describe("hz:commandPalette", () => {
 		set("loading", true)
 		expect(part(node, "empty").hidden).toBe(true)
 		expect(part(node, "results").getAttribute("aria-busy")).toBe("true")
-		expect(node.querySelector("[data-hz-spinner]")?.hasAttribute("hidden")).toBe(false)
+		expect(node.querySelector("[data-ts-spinner]")?.hasAttribute("hidden")).toBe(false)
 
 		set("title", "Create channel")
 		set("open", true)
@@ -137,7 +137,7 @@ describe("hz:commandPalette", () => {
 	})
 })
 
-describe("hz:popover trigger hover", () => {
+describe("ts:popover trigger hover", () => {
 	it("shows after the delay without taking focus, hides and asks to close on leave", async () => {
 		document.body.innerHTML = `<button id="elsewhere">x</button>`
 		const elsewhere = document.getElementById("elsewhere")!
@@ -162,7 +162,7 @@ describe("hz:popover trigger hover", () => {
 	})
 })
 
-describe("hz:toast loading", () => {
+describe("ts:toast loading", () => {
 	it("leads with a spinner, and is announced at once (not `aria-busy`)", () => {
 		const { node, set } = mount("toast", { open: true, title: "Exporting...", loading: true })
 		const panel = part(node, "panel")

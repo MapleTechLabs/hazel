@@ -3,11 +3,11 @@ import SwiftUI
 import UIKit
 
 // The motion layer on iOS (`packages/ui/MOTION.md`). A renderer says when a motion plays; what plays
-// (keyframes, duration, curve, delay, repeat) is only ever read from `HazelTheme.Motion`.
+// (keyframes, duration, curve, delay, repeat) is only ever read from `TesseraTheme.Motion`.
 
 public enum HazelMotion {
-    typealias Spec = HazelTheme.Motion.Spec
-    typealias Trigger = HazelTheme.Motion.Trigger
+    typealias Spec = TesseraTheme.Motion.Spec
+    typealias Trigger = TesseraTheme.Motion.Trigger
 
     /// Off under XCTest unless a test turns it on, so snapshots draw the settled state.
     @MainActor public static var enabled = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
@@ -23,9 +23,9 @@ public enum HazelMotion {
     /// override in the regular size class; nil when the recipe plays none there.
     static func spec(
         _ tag: String, _ trigger: Trigger, part: String? = nil, backdrop: Bool = false,
-        sizeClass: HazelTheme.SizeClass = .compact
+        sizeClass: TesseraTheme.SizeClass = .compact
     ) -> Spec? {
-        guard let use = HazelTheme.Motion.uses[tag]?.first(where: {
+        guard let use = TesseraTheme.Motion.uses[tag]?.first(where: {
             $0.trigger == trigger && $0.part == part && $0.backdrop == backdrop
         }) else { return nil }
         return sizeClass == .regular ? use.regular ?? use.motion : use.motion
@@ -34,12 +34,12 @@ public enum HazelMotion {
 
 // MARK: timeline
 
-extension HazelTheme.Motion.Pose {
+extension TesseraTheme.Motion.Pose {
     /// Where every motion settles: the element as laid out.
     static let rest = Self(opacity: 1, x: .points(0), y: .points(0), scale: 1)
 }
 
-extension HazelTheme.Motion.Offset {
+extension TesseraTheme.Motion.Offset {
     /// The offset in points for an element `length` long on its axis.
     func points(_ length: CGFloat) -> CGFloat {
         switch self {
@@ -49,18 +49,18 @@ extension HazelTheme.Motion.Offset {
     }
 }
 
-extension HazelTheme.Motion.Spec {
+extension TesseraTheme.Motion.Spec {
     /// The same motion with its vertical travel reversed, for a view at the opposite edge (a phone's
-    /// toast drops from the top where the recipe's rises from the bottom, as the web's `hz-toast-drop`).
+    /// toast drops from the top where the recipe's rises from the bottom, as the web's `ts-toast-drop`).
     var flippedVertically: Self {
-        let flip = { (offset: HazelTheme.Motion.Offset) -> HazelTheme.Motion.Offset in
+        let flip = { (offset: TesseraTheme.Motion.Offset) -> TesseraTheme.Motion.Offset in
             switch offset {
             case let .points(value): .points(-value)
             case let .fraction(value): .fraction(-value)
             }
         }
         let frames = keyframes.map { frame in
-            HazelTheme.Motion.Keyframe(
+            TesseraTheme.Motion.Keyframe(
                 at: frame.at,
                 pose: .init(opacity: frame.pose.opacity, x: frame.pose.x, y: flip(frame.pose.y), scale: frame.pose.scale),
                 curve: frame.curve)
@@ -69,7 +69,7 @@ extension HazelTheme.Motion.Spec {
     }
 }
 
-extension HazelTheme.Motion.Curve {
+extension TesseraTheme.Motion.Curve {
     func animation(duration: Double) -> Animation { .timingCurve(x1, y1, x2, y2, duration: duration) }
     var mediaTiming: CAMediaTimingFunction {
         CAMediaTimingFunction(controlPoints: Float(x1), Float(y1), Float(x2), Float(y2))
@@ -79,8 +79,8 @@ extension HazelTheme.Motion.Curve {
 /// A motion as steps between its keyframes, as CSS plays it: each segment eased by its keyframe's
 /// curve (else the motion's), the first pose held through the delay (`both`), a loop jumping back to it.
 public struct MotionTimeline: Equatable, Sendable {
-    public typealias Pose = HazelTheme.Motion.Pose
-    public typealias Curve = HazelTheme.Motion.Curve
+    public typealias Pose = TesseraTheme.Motion.Pose
+    public typealias Curve = TesseraTheme.Motion.Curve
 
     public struct Step: Equatable, Sendable {
         public let pose: Pose, duration: Double, curve: Curve
@@ -98,7 +98,7 @@ public struct MotionTimeline: Equatable, Sendable {
 
     /// Nil under Reduce Motion for a loop, which then does not run. Otherwise Reduce Motion keeps
     /// the delay and jumps to the end pose in no time (MOTION.md, `reducedMotion: "instant"`).
-    public init?(_ spec: HazelTheme.Motion.Spec, reduceMotion: Bool) {
+    public init?(_ spec: TesseraTheme.Motion.Spec, reduceMotion: Bool) {
         let frames = spec.keyframes.sorted { $0.at < $1.at }
         guard let first = frames.first, let last = frames.last else { return nil }
         if reduceMotion && spec.repeats { return nil }
@@ -159,16 +159,16 @@ public struct MotionTimeline: Equatable, Sendable {
 public struct MotionFrame: Equatable, Sendable {
     public var opacity: Double, xPoints: CGFloat, xFraction: CGFloat, yPoints: CGFloat, yFraction: CGFloat, scale: CGFloat
 
-    public static let rest = MotionFrame(HazelTheme.Motion.Pose.rest)
+    public static let rest = MotionFrame(TesseraTheme.Motion.Pose.rest)
 
-    public init(_ pose: HazelTheme.Motion.Pose) {
+    public init(_ pose: TesseraTheme.Motion.Pose) {
         opacity = pose.opacity
         (xPoints, xFraction) = Self.split(pose.x)
         (yPoints, yFraction) = Self.split(pose.y)
         scale = pose.scale
     }
 
-    private static func split(_ offset: HazelTheme.Motion.Offset) -> (CGFloat, CGFloat) {
+    private static func split(_ offset: TesseraTheme.Motion.Offset) -> (CGFloat, CGFloat) {
         switch offset {
         case let .points(value): (value, 0)
         case let .fraction(value): (0, value)
@@ -186,7 +186,7 @@ public struct MotionFrame: Equatable, Sendable {
     }
 }
 
-extension HazelTheme.Motion.Curve {
+extension TesseraTheme.Motion.Curve {
     /// The CSS `cubic-bezier` at progress `x` (0 to 1): solves for the curve's parameter, then its y.
     public func value(at x: Double) -> Double {
         if x <= 0 { return 0 }
@@ -232,7 +232,7 @@ extension MotionTimeline {
 
 /// One play of a motion: replaying the same spec needs a new `id`.
 struct MotionCue: Equatable {
-    let spec: HazelTheme.Motion.Spec
+    let spec: TesseraTheme.Motion.Spec
     let id: Int
 }
 
@@ -255,7 +255,7 @@ private struct FrameEffect: GeometryEffect {
 }
 
 /// Plays `cue` on the view whenever it changes (and on appear when `onAppear`), frame by frame from
-/// `HazelTheme.Motion`. The clock pauses at rest, and only this view's frame closure runs while it
+/// `TesseraTheme.Motion`. The clock pauses at rest, and only this view's frame closure runs while it
 /// plays; the content passed through is not re-evaluated, so siblings never redraw (G8).
 struct MotionModifier: ViewModifier {
     let cue: MotionCue?
@@ -309,7 +309,7 @@ struct MotionModifier: ViewModifier {
 
 extension View {
     /// Plays the recipe's motion for `trigger` on this view when it appears: an enter.
-    func hzEnter(_ tag: String, part: String? = nil, backdrop: Bool = false, sizeClass: HazelTheme.SizeClass) -> some View {
+    func hzEnter(_ tag: String, part: String? = nil, backdrop: Bool = false, sizeClass: TesseraTheme.SizeClass) -> some View {
         let spec = HazelMotion.spec(tag, .enter, part: part, backdrop: backdrop, sizeClass: sizeClass)
         return modifier(MotionModifier(cue: spec.map { MotionCue(spec: $0, id: 0) }))
     }
@@ -351,13 +351,13 @@ struct MotionPresence<Content: View>: View {
     let tag: String
     let part: String?
     let shown: Bool
-    let sizeClass: HazelTheme.SizeClass
+    let sizeClass: TesseraTheme.SizeClass
     let content: () -> Content
 
     @State private var present: Bool
     @State private var cue: MotionCue?
 
-    init(tag: String, part: String?, shown: Bool, sizeClass: HazelTheme.SizeClass, @ViewBuilder content: @escaping () -> Content) {
+    init(tag: String, part: String?, shown: Bool, sizeClass: TesseraTheme.SizeClass, @ViewBuilder content: @escaping () -> Content) {
         self.tag = tag
         self.part = part
         self.shown = shown

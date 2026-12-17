@@ -1,5 +1,5 @@
 {
-	"about": "hz:popover anchored at a run of a keyed leaf (popover.anchorTo, a pressed mention) instead of a slot.",
+	"about": "ts:popover anchored at a run of a keyed leaf (popover.anchorTo, a pressed mention) instead of a slot.",
 	"frame": "inline",
 	"root": {
 		"tag": "popover",

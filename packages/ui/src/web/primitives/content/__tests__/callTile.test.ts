@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest"
 import { create, type Primitive } from "../../../primitives.ts"
 
 const mount = () => {
-	const primitive = create(document, "hz:callTile") as Primitive
+	const primitive = create(document, "ts:callTile") as Primitive
 	document.body.append(primitive.outer)
 	return primitive
 }
-const part = (node: Element, name: string) => node.querySelector<HTMLElement>(`[data-hz-part=${name}]`)
+const part = (node: Element, name: string) => node.querySelector<HTMLElement>(`[data-ts-part=${name}]`)
 
-describe("hz:callTile", () => {
+describe("ts:callTile", () => {
 	it("is a group named by its label and its state, said once", () => {
 		const { outer, set } = mount()
 		expect(outer.getAttribute("role")).toBe("group")

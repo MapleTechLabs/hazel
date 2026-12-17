@@ -22,7 +22,7 @@ const accounts = [
 const row = (title: string) => byProp("tableRow", "title", title)
 const titles = (s: { readonly all: (locator: Locator.Locator) => ReadonlyArray<Locator.Node> }) =>
 	s
-		.all(Locator.tag("hz:tableRow"))
+		.all(Locator.tag("ts:tableRow"))
 		.filter((node) => node.props?.["footer"] !== true)
 		.map((node) => node.props?.["title"])
 
@@ -37,15 +37,15 @@ describe("Customers list", () => {
 	test("Current customers lists paying and trialing accounts by MRR; All lists every account", () => {
 		const s = loaded()
 		expect(titles(s)).toEqual(["Brightfield", "Acme"])
-		s.fire(Locator.tag("hz:tabBar"), "change", { id: "all" })
+		s.fire(Locator.tag("ts:tabBar"), "change", { id: "all" })
 			.expectExact(Navigate.make({ href: "/hazel/customers/list?view=all", replace: false }))
 			.resolve(Navigate, Component.noop)
 	})
 
 	test("a header press sorts; pressing again flips", () => {
-		const s = loaded().fire(Locator.tag("hz:table"), "sort", { column: "name" })
+		const s = loaded().fire(Locator.tag("ts:table"), "sort", { column: "name" })
 		expect(titles(s)).toEqual(["Acme", "Brightfield"])
-		s.fire(Locator.tag("hz:table"), "sort", { column: "name" })
+		s.fire(Locator.tag("ts:table"), "sort", { column: "name" })
 		expect(titles(s)).toEqual(["Brightfield", "Acme"])
 	})
 
@@ -53,7 +53,7 @@ describe("Customers list", () => {
 		const s = loaded()
 			.subscription(KEYS, M.PressedListKey({ key: "next" }))
 			.subscription(KEYS, M.PressedListKey({ key: "select" }))
-		expect(s.get(Locator.tag("hz:actionBar")).props?.["label"]).toBe("1 selected")
+		expect(s.get(Locator.tag("ts:actionBar")).props?.["label"]).toBe("1 selected")
 		s.fire(byProp("menu", "label", "Assign owner"), "select", { id: "me" })
 			.expectExact(
 				BulkUpdate.make({

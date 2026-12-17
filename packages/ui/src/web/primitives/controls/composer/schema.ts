@@ -1,7 +1,7 @@
 /**
  * The composer's document, ported from `apps/web/src/editor/schema.ts`. Blocks hold plain markdown text
  * (`decorations.ts` styles the markers); mentions and custom emoji are inline atoms. `toDOM` writes
- * `data-hz-part` names only: `composer-styles.ts` draws them from tokens.
+ * `data-ts-part` names only: `composer-styles.ts` draws them from tokens.
  */
 import { Schema } from "prosemirror-model"
 
@@ -15,14 +15,14 @@ export const schema = new Schema({
 			group: "block",
 			content: "inline*",
 			parseDOM: [{ tag: "p" }],
-			toDOM: () => ["p", { "data-hz-part": "paragraph" }, 0],
+			toDOM: () => ["p", { "data-ts-part": "paragraph" }, 0],
 		},
 		blockquote: {
 			group: "block",
 			content: "inline*",
 			defining: true,
 			parseDOM: [{ tag: "blockquote" }],
-			toDOM: () => ["blockquote", { "data-hz-part": "quote" }, 0],
+			toDOM: () => ["blockquote", { "data-ts-part": "quote" }, 0],
 		},
 		"code-block": {
 			group: "block",
@@ -32,12 +32,12 @@ export const schema = new Schema({
 			marks: "",
 			attrs: { language: { default: null } },
 			parseDOM: [{ tag: "pre", preserveWhitespace: "full" }],
-			toDOM: () => ["pre", { "data-hz-part": "codeBlock" }, ["code", 0]],
+			toDOM: () => ["pre", { "data-ts-part": "codeBlock" }, ["code", 0]],
 		},
 		subtext: {
 			group: "block",
 			content: "inline*",
-			toDOM: () => ["p", { "data-hz-part": "subtext" }, 0],
+			toDOM: () => ["p", { "data-ts-part": "subtext" }, 0],
 		},
 		"list-item": {
 			group: "block",
@@ -47,8 +47,8 @@ export const schema = new Schema({
 			toDOM: (node) => [
 				"li",
 				node.attrs.ordered === true
-					? { "data-hz-part": "listItem", "data-number": String(node.attrs.number ?? 1) }
-					: { "data-hz-part": "listItem" },
+					? { "data-ts-part": "listItem", "data-number": String(node.attrs.number ?? 1) }
+					: { "data-ts-part": "listItem" },
 				0,
 			],
 		},
@@ -57,7 +57,7 @@ export const schema = new Schema({
 			group: "block",
 			content: "inline*",
 			attrs: { level: { default: 1 } },
-			toDOM: () => ["p", { "data-hz-part": "paragraph" }, 0],
+			toDOM: () => ["p", { "data-ts-part": "paragraph" }, 0],
 		},
 		table: { group: "block", content: "tableRow+", toDOM: () => ["div", 0] },
 		"table-row": { group: "tableRow", content: "tableCell+", toDOM: () => ["div", 0] },
@@ -65,7 +65,7 @@ export const schema = new Schema({
 			group: "tableCell",
 			content: "inline*",
 			attrs: { header: { default: false }, align: { default: null } },
-			toDOM: () => ["p", { "data-hz-part": "paragraph" }, 0],
+			toDOM: () => ["p", { "data-ts-part": "paragraph" }, 0],
 		},
 		mention: {
 			group: "inline",
@@ -75,7 +75,7 @@ export const schema = new Schema({
 			attrs: { id: {}, kind: { default: "user" } },
 			toDOM: (node) => [
 				"span",
-				{ "data-hz-part": "mention", "data-id": node.attrs.id, contenteditable: "false" },
+				{ "data-ts-part": "mention", "data-id": node.attrs.id, contenteditable: "false" },
 				`@${node.attrs.id}`,
 			],
 		},
@@ -87,7 +87,7 @@ export const schema = new Schema({
 			toDOM: (node) => [
 				"img",
 				{
-					"data-hz-part": "customEmoji",
+					"data-ts-part": "customEmoji",
 					src: node.attrs.url,
 					alt: `:${node.attrs.name}:`,
 					contenteditable: "false",

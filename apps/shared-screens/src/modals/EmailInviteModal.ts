@@ -4,7 +4,7 @@
 import { Command, Component, UiSchema } from "@effect/ui"
 import { InvitationRole } from "@hazel/domain/rpc"
 import { OrganizationId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { Session } from "../app/session"
 import { plural } from "../lib/format"
@@ -107,7 +107,7 @@ const validInvites = (model: EmailInviteModel) => model.invites.filter((row) => 
 const withRow = (model: EmailInviteModel, rowId: number, f: (row: InviteRow) => InviteRow) =>
 	model.invites.map((row) => (row.rowId === rowId ? f(row) : row))
 
-export const EmailInviteModalNoDeps = Hazel.component({
+export const EmailInviteModalNoDeps = Tessera.component({
 	name: "EmailInviteModal",
 	props: EmailInviteProps,
 	model: EmailInviteModel,

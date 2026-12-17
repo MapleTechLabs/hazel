@@ -96,7 +96,7 @@ extension SnapshotTests {
         var model = DemoModel()
         var seq = 1
         try tree.apply(Batch(seq: seq, ops: [
-            .create(id: 1, tag: "hz:textField"),
+            .create(id: 1, tag: "ts:textField"),
             .props(id: 1, changed: ["label": "Message", "value": model.value]),
             .events(id: 1, names: ["change", "submit"]),
             .insert(parent: 0, id: 1, before: nil),
@@ -168,7 +168,7 @@ extension SnapshotTests {
             }
             try await Task.sleep(for: .milliseconds(10))
         }
-        throw XCTSkip("no UITextField under hz:textField")
+        throw XCTSkip("no UITextField under ts:textField")
     }
 
     private var runsStress: Bool {

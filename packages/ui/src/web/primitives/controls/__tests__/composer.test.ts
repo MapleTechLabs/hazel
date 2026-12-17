@@ -9,13 +9,13 @@ import { editorOf } from "../composer/editor.ts"
 const mount = (props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string>) => {
 	const made: Primitive = composer.create({
 		document,
-		tag: "hz:composer",
+		tag: "ts:composer",
 		outer: (tagName) => {
 			const node = document.createElement(tagName)
-			node.dataset.hz = "composer"
+			node.dataset.ts = "composer"
 			return node
 		},
-		self: (node, set) => ({ tag: "hz:composer", outer: node, content: node, set, events: undefined }),
+		self: (node, set) => ({ tag: "ts:composer", outer: node, content: node, set, events: undefined }),
 	})
 	const fired: Array<readonly [string, Plain]> = []
 	made.events = {
@@ -27,7 +27,7 @@ const mount = (props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string>
 	}
 	for (const [name, value] of Object.entries(props)) made.set(name, value)
 	document.body.append(made.outer)
-	const part = (name: string) => made.outer.querySelector<HTMLElement>(`[data-hz-part=${name}]`)
+	const part = (name: string) => made.outer.querySelector<HTMLElement>(`[data-ts-part=${name}]`)
 	return { node: made.outer, fired, set: made.set, part }
 }
 
@@ -38,7 +38,7 @@ const key = (target: Element, init: KeyboardEventInit) => {
 }
 
 /** The renderer's own stylesheet (`composer-styles.ts`), and one rule's body in it. */
-const rendererCss = () => document.querySelector('style[data-hz-renderer="composer"]')?.textContent ?? ""
+const rendererCss = () => document.querySelector('style[data-ts-renderer="composer"]')?.textContent ?? ""
 const rule = (selector: string) => {
 	const css = `\n${rendererCss()}`
 	const at = css.indexOf(`\n${selector} {`)
@@ -63,7 +63,7 @@ const people = [
 	{ id: "here", label: "@here", description: "Notify everyone online", group: "Groups", icon: "users" },
 ] as const
 
-describe("hz:composer suggestions", () => {
+describe("ts:composer suggestions", () => {
 	it("draws a listbox of grouped options with the active one selected, and reports presses", () => {
 		const { fired, set, part, node } = mount({ suggestions: people, activeSuggestion: "u2" }, [
 			"pressSuggestion",
@@ -80,23 +80,23 @@ describe("hz:composer suggestions", () => {
 			"@hereNotify everyone online",
 		])
 		expect(
-			[...node.querySelectorAll("[data-hz-part=suggestionGroup]")].map(
+			[...node.querySelectorAll("[data-ts-part=suggestionGroup]")].map(
 				(heading) => heading.textContent,
 			),
 		).toEqual(["Members", "Groups"])
 		expect(options.map((row) => row.getAttribute("aria-selected"))).toEqual(["false", "true", "false"])
 		expect(area.getAttribute("aria-activedescendant")).toBe(options[1]!.id)
-		expect(node.querySelector("[data-hz-part=suggestionPresence]")?.getAttribute("data-presence")).toBe(
+		expect(node.querySelector("[data-ts-part=suggestionPresence]")?.getAttribute("data-presence")).toBe(
 			"online",
 		)
-		expect(node.querySelector("[data-hz-part=suggestionMark]")?.getAttribute("data-mark")).toBe("slack")
+		expect(node.querySelector("[data-ts-part=suggestionMark]")?.getAttribute("data-mark")).toBe("slack")
 
 		set("activeSuggestion", "here")
 		expect(options[2]!.getAttribute("aria-selected")).toBe("true")
 		const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true })
-		options[0]!.querySelector("[data-hz-part=suggestionLabel]")!.dispatchEvent(press)
+		options[0]!.querySelector("[data-ts-part=suggestionLabel]")!.dispatchEvent(press)
 		expect(press.defaultPrevented).toBe(true)
-		;(options[0]!.querySelector("[data-hz-part=suggestionLabel]") as HTMLElement).click()
+		;(options[0]!.querySelector("[data-ts-part=suggestionLabel]") as HTMLElement).click()
 		expect(fired).toEqual([["pressSuggestion", { id: "u1" }]])
 
 		set("suggestions", [])
@@ -111,8 +111,8 @@ describe("hz:composer suggestions", () => {
 			{ id: "tada", label: ":tada:", emoji: "🎉" },
 			{ id: "party", label: ":party:", emoji: "https://cdn.example/party.png" },
 		])
-		expect(node.querySelector("span[data-hz-part=suggestionEmoji]")?.textContent).toBe("🎉")
-		expect(node.querySelector("img[data-hz-part=suggestionEmoji]")?.getAttribute("src")).toBe(
+		expect(node.querySelector("span[data-ts-part=suggestionEmoji]")?.textContent).toBe("🎉")
+		expect(node.querySelector("img[data-ts-part=suggestionEmoji]")?.getAttribute("src")).toBe(
 			"https://cdn.example/party.png",
 		)
 		const view = editorOf(part("input")!)!
@@ -124,28 +124,28 @@ describe("hz:composer suggestions", () => {
 		// `muted` is darker than the dark `overlay` panel: a wash reads on both themes.
 		expect(recipe.base?.partStates?.suggestion?.hover?.root?.background).toBe("wash-strong")
 		mount({ suggestions: people }, [])
-		const row = '[data-hz="composer"] > [data-hz-part="suggestions"] [data-hz-part="suggestion"]'
-		expect(rule('[data-hz="composer"] > [data-hz-part="suggestions"]')).toContain(
-			"--hz-cutout: var(--hz-color-overlay);",
+		const row = '[data-ts="composer"] > [data-ts-part="suggestions"] [data-ts-part="suggestion"]'
+		expect(rule('[data-ts="composer"] > [data-ts-part="suggestions"]')).toContain(
+			"--ts-cutout: var(--ts-color-overlay);",
 		)
 		for (const name of ["suggestionPresence", "suggestionMark"])
-			expect(rule(`${row} [data-hz-part="${name}"]`)).toContain(
-				"box-shadow: 0 0 0 2px var(--hz-cutout, var(--hz-color-bg));",
+			expect(rule(`${row} [data-ts-part="${name}"]`)).toContain(
+				"box-shadow: 0 0 0 2px var(--ts-cutout, var(--ts-color-bg));",
 			)
-		expect(rule(`${row} [data-hz-part="suggestionPresence"][data-presence="offline"]`)).toContain(
-			"background-color: var(--hz-cutout, var(--hz-color-bg));",
+		expect(rule(`${row} [data-ts-part="suggestionPresence"][data-presence="offline"]`)).toContain(
+			"background-color: var(--ts-cutout, var(--ts-color-bg));",
 		)
 	})
 
 	it("gives inline code its own leading, so it never grows the editor's line", () => {
 		mount({}, [])
-		expect(rule('[data-hz="composer"] > [data-hz-part="input"] [data-hz-md="code"]')).toContain(
+		expect(rule('[data-ts="composer"] > [data-ts-part="input"] [data-ts-md="code"]')).toContain(
 			"line-height: normal;",
 		)
 	})
 })
 
-describe("hz:composer context", () => {
+describe("ts:composer context", () => {
 	it("draws the reply bar and the edit bar, and closes with the button or Escape", () => {
 		const { fired, set, part, node } = mount(
 			{ context: { kind: "reply", author: "Maya Chen", text: "Can we ship it today?" } },
@@ -155,7 +155,7 @@ describe("hz:composer context", () => {
 		expect(bar.hidden).toBe(false)
 		expect(node.hasAttribute("data-context")).toBe(true)
 		expect(bar.textContent).toBe("Replying toMaya ChenCan we ship it today?")
-		const close = bar.querySelector<HTMLButtonElement>("[data-hz=button]")!
+		const close = bar.querySelector<HTMLButtonElement>("[data-ts=button]")!
 		expect(close.getAttribute("aria-label")).toBe("Cancel reply")
 		close.click()
 		expect(fired).toEqual([["cancelContext", {}]])
@@ -184,7 +184,7 @@ describe("hz:composer context", () => {
 	})
 })
 
-describe("hz:composer G3", () => {
+describe("ts:composer G3", () => {
 	it("says so when an open trigger finds nothing, and only then", () => {
 		const { part, set } = mount({ emptyText: "No users found" }, ["trigger", "change"])
 		const panel = part("suggestions")!
@@ -213,7 +213,7 @@ describe("hz:composer G3", () => {
 			},
 			[],
 		)
-		const chips = [...node.querySelectorAll<HTMLElement>("[data-hz-part=suggestionChip]")]
+		const chips = [...node.querySelectorAll<HTMLElement>("[data-ts-part=suggestionChip]")]
 		expect(chips.map((chip) => chip.textContent)).toEqual(["<env>", "[tag]"])
 		expect(chips.map((chip) => chip.hasAttribute("data-emphasized"))).toEqual([true, false])
 	})
@@ -250,17 +250,17 @@ describe("hz:composer G3", () => {
 	it("selects by markdown offsets and tears the editor down on dispose", () => {
 		const made = composer.create({
 			document,
-			tag: "hz:composer",
+			tag: "ts:composer",
 			outer: (tagName) => {
 				const node = document.createElement(tagName)
-				node.dataset.hz = "composer"
+				node.dataset.ts = "composer"
 				return node
 			},
-			self: (node, set) => ({ tag: "hz:composer", outer: node, content: node, set, events: undefined }),
+			self: (node, set) => ({ tag: "ts:composer", outer: node, content: node, set, events: undefined }),
 		})
 		document.body.append(made.outer)
 		made.set("value", { text: "one **two** three", rev: 1, edit: 0 })
-		const area = made.outer.querySelector<HTMLElement>("[data-hz-part=input]")!
+		const area = made.outer.querySelector<HTMLElement>("[data-ts-part=input]")!
 		const view = editorOf(area)!
 		made.select?.(4, 11)
 		const { from, to } = view.state.selection

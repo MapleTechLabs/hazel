@@ -1,5 +1,5 @@
 {
-	"about": "hz:toast open with a title, a description and an action; the tone axis inks the title and makes danger and warning alerts.",
+	"about": "ts:toast open with a title, a description and an action; the tone axis inks the title and makes danger and warning alerts.",
 	"frame": "inline",
 	"root": {
 		"tag": "toast",

@@ -1,0 +1,55 @@
+{
+	"about": "A listbox (a command palette's results): options a field drives, the keyboard's row marked current.",
+	"root": {
+		"tag": "list",
+		"props": {
+			"role": "listbox"
+		},
+		"children": [
+			{
+				"tag": "item",
+				"key": "general",
+				"props": {
+					"title": "general",
+					"current": true
+				},
+				"events": ["press"],
+				"slots": [
+					{
+						"name": "leading",
+						"children": [
+							{
+								"tag": "icon",
+								"props": {
+									"name": "hashtag"
+								}
+							}
+						]
+					}
+				]
+			},
+			{
+				"tag": "item",
+				"key": "design",
+				"props": {
+					"title": "design"
+				},
+				"events": ["press"],
+				"slots": [
+					{
+						"name": "leading",
+						"children": [
+							{
+								"tag": "icon",
+								"props": {
+									"name": "hashtag"
+								}
+							}
+						]
+					}
+				]
+			}
+		]
+	},
+	"frame": "sidebar"
+}

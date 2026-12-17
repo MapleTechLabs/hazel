@@ -35,7 +35,7 @@ const escapes: Stream.Stream<void> = Stream.callback<void>((queue) =>
 					(target.isContentEditable ||
 						target.matches("input, textarea, select") ||
 						// The chat beside the call: its own keys, and its sheet's on a phone.
-						target.closest(`[data-hz-key=${CALL_CHAT_KEY}]`) !== null)
+						target.closest(`[data-ts-key=${CALL_CHAT_KEY}]`) !== null)
 				)
 					return
 				Queue.offerUnsafe(queue, undefined)

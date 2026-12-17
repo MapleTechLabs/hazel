@@ -2,11 +2,11 @@
  * The Customers empty states on the hazel `emptyState`: no results, framed in a card unless `framed:
  * false`.
  */
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 
 /** Filters or search matched nothing. */
 export const noResultsState = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: Readonly<{
 		title?: string
 		description?: string

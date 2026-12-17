@@ -1,5 +1,5 @@
 {
-	"about": "hz:toast with no action (lane S3): title, description and the dismiss button in every tone.",
+	"about": "ts:toast with no action (lane S3): title, description and the dismiss button in every tone.",
 	"frame": "inline",
 	"root": {
 		"tag": "toast",

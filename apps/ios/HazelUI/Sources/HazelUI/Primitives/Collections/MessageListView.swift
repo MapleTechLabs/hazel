@@ -54,7 +54,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
     public var loadingEnd = false { didSet { if loadingEnd != oldValue { set(keys: given.keys, entries: given.entries, dirty: []) } } }
     /// Appearance and size class to draw with; nil follows the view's traits (the bench).
     public var dark: Bool? { didSet { if dark != oldValue { remeasureAll() } } }
-    public var sizeClass: HazelTheme.SizeClass? { didSet { if sizeClass != oldValue { remeasureAll() } } }
+    public var sizeClass: TesseraTheme.SizeClass? { didSet { if sizeClass != oldValue { remeasureAll() } } }
     /// The inset each side of the rows (the list recipe's `content` padding; a chat's `px-4`).
     public var insetX: CGFloat = 0 { didSet { if insetX != oldValue { remeasureAll() } } }
     /// The width rows lay out at: the view's, less the inset each side.
@@ -143,7 +143,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
             view.remeasureAll()
         }
         // Another theme (brand colour, gray palette, radius): the same redraw as an appearance change.
-        themeObserver = ObserverToken(NotificationCenter.default.addObserver(forName: HazelTheme.Runtime.changed, object: nil, queue: .main) { [weak self] _ in
+        themeObserver = ObserverToken(NotificationCenter.default.addObserver(forName: TesseraTheme.Runtime.changed, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.applyBackground()
                 self?.remeasureAll()
@@ -478,7 +478,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
             if let image = images[key] {
                 present(key, image.contents, on: layer)
             } else if isPlaceholder(i) {
-                layer.backgroundColor = HazelTheme.Colors.muted.ui(c.dark).cgColor
+                layer.backgroundColor = TesseraTheme.Colors.muted.ui(c.dark).cgColor
             } else if firstPaint {
                 // The first frame: draw what is in view here, so it never shows blank rows.
                 let layout = layouts[key] ?? Self.make(key, entries[i], c)
@@ -768,7 +768,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         clear.addAttribute(.foregroundColor, value: UIColor.clear, range: NSRange(location: 0, length: clear.length))
         clear.removeAttribute(.backgroundColor, range: NSRange(location: 0, length: clear.length))
         view.attributedText = clear
-        view.tintColor = HazelTheme.Colors.primary.ui(context.dark)
+        view.tintColor = TesseraTheme.Colors.primary.ui(context.dark)
         addSubview(view)
         selection = view
         view.becomeFirstResponder()

@@ -4,7 +4,7 @@
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { OrganizationId, UserId } from "@hazel/schema"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { Session } from "../app/session"
 import { channelHref, closeModal, errorToast, ModalEvents, navigate, successToast, toast } from "./feedback"
@@ -78,7 +78,7 @@ export class CreateChannel extends Command.Service<CreateChannel>()("hazel/modal
 const failedCreate = (reason: CommonReason) =>
 	toast(errorToast(toFailureMessage(reason))).pipe(Effect.as(CreateChannelMessage.FailedCreateChannel()))
 
-const CreateChannelDef = Hazel.component({
+const CreateChannelDef = Tessera.component({
 	name: "CreateChannelModal",
 	props: CreateChannelProps,
 	model: CreateChannelModel,

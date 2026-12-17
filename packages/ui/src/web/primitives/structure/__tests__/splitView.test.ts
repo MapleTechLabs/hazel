@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-// `hz:splitView` on the real web host: the edge's keys, drag and `resize` payloads, and its props.
+// `ts:splitView` on the real web host: the edge's keys, drag and `resize` payloads, and its props.
 // Widths and the compact sheet are layout, checked in Chromium (`test:web --tags splitView`).
 import { Renderer, UiSchema } from "@effect/ui"
 import * as View from "@effect/ui/View"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { component, HzBuilder, textParents } from "../../../../vocabulary/Hazel.ts"
+import { component, HzBuilder, textParents } from "../../../../vocabulary/Tessera.ts"
 import { tagName } from "../../../../vocabulary/spec.ts"
 import * as WebHost from "../../../host.ts"
 
@@ -59,8 +59,8 @@ const mounted = (
 }
 
 const parts = (dom: HTMLElement) => {
-	const root = dom.querySelector<HTMLElement>('[data-hz="splitView"]')!
-	const handle = root.querySelector<HTMLElement>('[data-hz-part="handle"]')!
+	const root = dom.querySelector<HTMLElement>('[data-ts="splitView"]')!
+	const handle = root.querySelector<HTMLElement>('[data-ts-part="handle"]')!
 	return { root, handle }
 }
 
@@ -72,17 +72,17 @@ const pointer = (target: HTMLElement, type: string, clientX: number) =>
 		new PointerEvent(type, { clientX, button: 0, pointerId: 1, bubbles: true, cancelable: true }),
 	)
 
-describe("hz:splitView on the web host", () => {
+describe("ts:splitView on the web host", () => {
 	it("maps its flags and width, and names the edge as a separator", () =>
 		mounted({ sidebarCollapsed: true, resizable: true, detailWidth: 380 }, async (dom) => {
 			const { root, handle } = parts(dom)
 			expect(root.hasAttribute("data-sidebar-collapsed")).toBe(true)
 			expect(root.hasAttribute("data-resizable")).toBe(true)
-			expect(root.style.getPropertyValue("--hz-split-detail")).toBe("380px")
+			expect(root.style.getPropertyValue("--ts-split-detail")).toBe("380px")
 			expect(handle.getAttribute("role")).toBe("separator")
 			expect(handle.getAttribute("aria-valuenow")).toBe("380")
 			expect(handle.getAttribute("aria-label")).toBe("Resize panel")
-			const slots = Array.from(root.children).map((child) => (child as HTMLElement).dataset.hzSlot)
+			const slots = Array.from(root.children).map((child) => (child as HTMLElement).dataset.tsSlot)
 			expect(slots).toEqual(expect.arrayContaining(["rail", "sidebar", "detail"]))
 		}))
 
@@ -114,7 +114,7 @@ describe("hz:splitView on the web host", () => {
 			expect(root.hasAttribute("data-resizing")).toBe(true)
 			pointer(handle, "pointermove", 760)
 			pointer(handle, "pointermove", 700)
-			expect(root.style.getPropertyValue("--hz-split-detail")).toBe("500px")
+			expect(root.style.getPropertyValue("--ts-split-detail")).toBe("500px")
 			await settle()
 			expect(widths()).toEqual([])
 			pointer(handle, "pointerup", 700)

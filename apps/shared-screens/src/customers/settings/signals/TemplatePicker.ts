@@ -5,7 +5,7 @@
 import { UiSchema } from "@effect/ui"
 import { requiredSourcesOf } from "@hazel/customer-integrations"
 import * as Customers from "@hazel/domain/customers"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { Navigate } from "../../../app/requests"
 import { sourcesLabel } from "../../data/providers"
@@ -69,7 +69,7 @@ const kindCount = (kind: Customers.SignalKind) =>
 const isKind = Schema.is(PickerKind)
 const isTemplate = Schema.is(Customers.SignalTemplate)
 
-const TemplatePickerDef = Hazel.component({
+const TemplatePickerDef = Tessera.component({
 	name: "TemplatePicker",
 	props: TemplatePickerProps,
 	model: TemplatePickerModel,

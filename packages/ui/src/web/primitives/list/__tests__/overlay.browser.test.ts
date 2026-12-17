@@ -28,7 +28,7 @@ const frames = (count = 3) =>
 	})
 
 const make = (tag: string, props: Readonly<Record<string, Plain>> = {}) => {
-	const made = create(document, `hz:${tag}`) as Primitive
+	const made = create(document, `ts:${tag}`) as Primitive
 	for (const [name, value] of Object.entries(props)) made.set(name, value)
 	return made
 }
@@ -38,7 +38,7 @@ const BAR = 32
 const row = (text: string) => {
 	const node = document.createElement("div")
 	// A row the list counts (`rowsOf`), with no recipe of its own.
-	node.dataset.hz = "row"
+	node.dataset.ts = "row"
 	node.style.height = "44px"
 	node.textContent = text
 	return node
@@ -59,7 +59,7 @@ const mount = (props: Readonly<Record<string, Plain>>, days: number, perDay: num
 	pane.style.cssText = "display: flex; flex-direction: column; height: 400px; width: 400px"
 	pane.append(list.outer)
 	document.body.append(pane)
-	const part = (name: string) => list.outer.querySelector<HTMLElement>(`[data-hz-part=${name}]`)!
+	const part = (name: string) => list.outer.querySelector<HTMLElement>(`[data-ts-part=${name}]`)!
 	const bar = document.createElement("button")
 	bar.style.cssText = `display: block; height: ${BAR}px; width: 160px`
 	return {
@@ -69,8 +69,8 @@ const mount = (props: Readonly<Record<string, Plain>>, days: number, perDay: num
 		bar,
 		show: () => slot.outer.append(bar),
 		hide: () => bar.remove(),
-		rows: () => [...list.content.querySelectorAll<HTMLElement>('[data-hz="row"]')],
-		days: () => [...list.content.querySelectorAll<HTMLElement>('[data-hz="listDivider"]')],
+		rows: () => [...list.content.querySelectorAll<HTMLElement>('[data-ts="row"]')],
+		days: () => [...list.content.querySelectorAll<HTMLElement>('[data-ts="listDivider"]')],
 	}
 }
 
@@ -84,20 +84,20 @@ describe.runIf(inBrowser)("the list's overlay bar", () => {
 		made.show()
 		await frames()
 		expect(made.viewport.scrollTop).toBe(0)
-		const pill = box(made.days()[0]!.querySelector("[data-hz-part=label]")!)
+		const pill = box(made.days()[0]!.querySelector("[data-ts-part=label]")!)
 		expect(pill.top).toBeGreaterThanOrEqual(box(made.bar).bottom)
 		expect(box(made.days()[0]!).bottom).toBeLessThanOrEqual(box(made.rows()[0]!).top + 0.5)
 		// It rests where it sticks: scrolling a little moves the rows under it, not the pill.
 		made.viewport.scrollTop = 30
 		await frames()
-		expect(box(made.days()[0]!.querySelector("[data-hz-part=label]")!).top).toBeCloseTo(pill.top, 0)
+		expect(box(made.days()[0]!.querySelector("[data-ts-part=label]")!).top).toBeCloseTo(pill.top, 0)
 	})
 
 	it("keeps a chat of a few rows clear of the bar, and a long one at its end", async () => {
 		const few = mount({ anchor: "end", stickToBottom: true }, 1, 3)
 		few.show()
 		await frames()
-		expect(box(few.days()[0]!.querySelector("[data-hz-part=label]")!).top).toBeGreaterThanOrEqual(
+		expect(box(few.days()[0]!.querySelector("[data-ts-part=label]")!).top).toBeGreaterThanOrEqual(
 			box(few.bar).bottom,
 		)
 		expect(box(few.days()[0]!).bottom).toBeLessThanOrEqual(box(few.rows()[0]!).top + 0.5)
@@ -112,7 +112,7 @@ describe.runIf(inBrowser)("the list's overlay bar", () => {
 		expect(atEnd(long.viewport)).toBe(true)
 		// The day stuck over the latest rows sits under the bar.
 		const stuck = long.days().find((divider) => divider.hasAttribute("data-stuck"))!
-		expect(box(stuck.querySelector("[data-hz-part=label]")!).top).toBeGreaterThanOrEqual(
+		expect(box(stuck.querySelector("[data-ts-part=label]")!).top).toBeGreaterThanOrEqual(
 			box(long.bar).bottom,
 		)
 	})

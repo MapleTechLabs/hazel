@@ -6,7 +6,7 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { BotId, OrganizationId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { Navigate, OpenModal, ShowToast } from "../../../../app/requests"
 import { Session } from "../../../../app/session"
@@ -75,7 +75,7 @@ export class UninstallBot extends Command.Service<UninstallBot>()(
 	)
 }
 
-const InstalledAppsDef = Hazel.component({
+const InstalledAppsDef = Tessera.component({
 	name: "InstalledAppsPage",
 	props: InstalledAppsProps,
 	model: InstalledAppsModel,

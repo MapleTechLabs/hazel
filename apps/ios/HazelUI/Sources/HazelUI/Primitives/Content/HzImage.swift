@@ -8,7 +8,7 @@ struct HzImage: View {
     @Environment(\.horizontalSizeClass) private var horizontal
 
     var body: some View {
-        let style = HazelTheme.Recipes.image.style(sizeClass: HazelTheme.SizeClass(horizontal))
+        let style = TesseraTheme.Recipes.image.style(sizeClass: TesseraTheme.SizeClass(horizontal))
         let width = node[prop: "width"]?.number.map { CGFloat($0) }
         let height = node[prop: "height"]?.number.map { CGFloat($0) }
         let alt = node[prop: "alt"]?.string ?? ""

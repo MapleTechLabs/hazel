@@ -8,7 +8,7 @@ import { Command, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerViewLayoutId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema } from "effect"
 import { AppToast, ShowToast } from "../app/requests"
 import { withData } from "../app/live"
@@ -170,7 +170,7 @@ const save = (props: CustomersSidebarProps, model: Model, layout: Customers.View
 		layout,
 	})
 
-export const CustomersSidebar = Hazel.component({
+export const CustomersSidebar = Tessera.component({
 	name: "CustomersSidebar",
 	props: CustomersSidebarProps,
 	model: Model,

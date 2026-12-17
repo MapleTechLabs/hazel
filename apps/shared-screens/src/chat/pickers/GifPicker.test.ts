@@ -23,7 +23,7 @@ const gif = (name: string): Gif => ({
 const cat = gif("cat")
 const dog = gif("dog")
 
-const extension = Locator.tag("hz:ext")
+const extension = Locator.tag("ts:ext")
 const open = () => Scene.start(GifPicker, { open: true })
 const argsOf = (s: ReturnType<typeof open>) =>
 	s.get(extension).props?.["args"] as Record<string, unknown> | undefined

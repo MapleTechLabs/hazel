@@ -15,7 +15,7 @@ const settle = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** A primitive with `props` set and every event in `on` recorded as `[event, payload]`. */
 const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string> = []) => {
-	const primitive = create(document, `hz:${tag}`) as Primitive
+	const primitive = create(document, `ts:${tag}`) as Primitive
 	const fired: Array<readonly [string, Plain]> = []
 	primitive.events = {
 		handlers: Object.fromEntries(on.map((name) => [name, name])),
@@ -30,7 +30,7 @@ const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: Readonly
 }
 
 const part = <E extends Element = HTMLElement>(node: Element, name: string) =>
-	node.querySelector(`[data-hz-part=${name}]`) as E
+	node.querySelector(`[data-ts-part=${name}]`) as E
 const pointer = (target: Element, type: string) =>
 	target.dispatchEvent(new PointerEvent(type, { pointerType: "mouse", bubbles: type === "pointermove" }))
 const isOpen = (panel: Element) => panel.hasAttribute("data-open")
@@ -74,7 +74,7 @@ describe("a platform close request", () => {
 	})
 })
 
-describe("hz:tooltip warm-up", () => {
+describe("ts:tooltip warm-up", () => {
 	it("waits before the first, then shows the next at once and without its entrance", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
 		const bold = mount("tooltip", { label: "Bold" })
@@ -140,12 +140,12 @@ const openMenu = async () => {
 	const { node } = mount("menu", { label: "Options", entries }, ["select"])
 	part<HTMLButtonElement>(node, "button").click()
 	await settle()
-	const [panel, submenu] = [...node.querySelectorAll<HTMLElement>(":scope > [data-hz-part=panel]")]
-	const [copy, mute, notify] = [...panel!.querySelectorAll<HTMLElement>("[data-hz-part=item]")]
+	const [panel, submenu] = [...node.querySelectorAll<HTMLElement>(":scope > [data-ts-part=panel]")]
+	const [copy, mute, notify] = [...panel!.querySelectorAll<HTMLElement>("[data-ts-part=item]")]
 	return { node, panel: panel!, submenu: submenu!, copy: copy!, mute: mute!, notify: notify! }
 }
 
-describe("hz:menu", () => {
+describe("ts:menu", () => {
 	it("keeps a submenu open for a moment when the pointer crosses another row", async () => {
 		const { submenu, mute, notify } = await openMenu()
 		pointer(notify, "pointermove")
@@ -173,13 +173,13 @@ describe("hz:menu", () => {
 
 	it("holds the icon column for entries without an icon, in a menu that has one", async () => {
 		const { submenu, copy, mute, notify } = await openMenu()
-		expect(copy.querySelector("[data-hz-part=itemIcon] > svg")).not.toBeNull()
-		const spacer = mute.querySelector("[data-hz-part=itemIcon]")
+		expect(copy.querySelector("[data-ts-part=itemIcon] > svg")).not.toBeNull()
+		const spacer = mute.querySelector("[data-ts-part=itemIcon]")
 		expect(spacer?.childElementCount).toBe(0)
 		expect(spacer?.getAttribute("aria-hidden")).toBe("true")
 		// A submenu is its own column: none of its entries has an icon, so none holds room for one.
 		pointer(notify, "pointermove")
-		expect(submenu.querySelector("[data-hz-part=itemIcon]")).toBeNull()
+		expect(submenu.querySelector("[data-ts-part=itemIcon]")).toBeNull()
 	})
 
 	it("closes, and frees the page, when the host removes it while open", async () => {
@@ -211,8 +211,8 @@ const openVolumeMenu = async () => {
 	const menu = mount("contextMenu", { entries: volumeEntries(100) }, ["select", "change"])
 	menu.content.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
 	await settle()
-	const panel = menu.node.querySelector<HTMLElement>(":scope > [data-hz-part=panel]")!
-	const [volume, mute] = [...panel.querySelectorAll<HTMLElement>("[data-hz-part=item]")]
+	const panel = menu.node.querySelector<HTMLElement>(":scope > [data-ts-part=panel]")!
+	const [volume, mute] = [...panel.querySelectorAll<HTMLElement>("[data-ts-part=item]")]
 	return { ...menu, panel, volume: volume!, mute: mute! }
 }
 
@@ -252,7 +252,7 @@ describe("a menu's slider entry", () => {
 		const { set, panel, volume, fired } = await openVolumeMenu()
 		key(volume, "ArrowRight")
 		set("entries", volumeEntries(105))
-		const [after] = [...panel.querySelectorAll<HTMLElement>("[data-hz-part=item]")]
+		const [after] = [...panel.querySelectorAll<HTMLElement>("[data-ts-part=item]")]
 		expect(after).toBe(volume)
 		expect(document.activeElement).toBe(volume)
 		expect(volume.getAttribute("aria-valuenow")).toBe("105")
@@ -262,20 +262,20 @@ describe("a menu's slider entry", () => {
 	})
 })
 
-describe("hz:dialog footer", () => {
+describe("ts:dialog footer", () => {
 	it("holds the scroller's foot, and leaves the slots of what is inside the dialog alone", async () => {
 		const { content } = mount("dialog", { open: true, title: "Rename" }, ["dismiss"])
 		const slot = (name: string) => {
 			const node = document.createElement("span")
-			node.dataset.hzSlot = name
+			node.dataset.tsSlot = name
 			return node
 		}
 		const footer = slot("actions")
 		// A banner in the body: its `content` part and `actions` slot have the dialog's names.
 		const banner = document.createElement("div")
-		banner.dataset.hz = "banner"
+		banner.dataset.ts = "banner"
 		const bannerContent = document.createElement("div")
-		bannerContent.dataset.hzPart = "content"
+		bannerContent.dataset.tsPart = "content"
 		const bannerActions = slot("actions")
 		bannerContent.append(bannerActions)
 		banner.append(bannerContent)
@@ -296,7 +296,7 @@ const hoverCard = () => {
 	document.body.innerHTML = `<p id="hint">Customer</p><button id="elsewhere">x</button>`
 	const mounted = mount("popover", { trigger: "hover", open: true }, ["dismiss"])
 	const anchor = document.createElement("span")
-	anchor.dataset.hzSlot = "anchor"
+	anchor.dataset.tsSlot = "anchor"
 	const control = document.createElement("button")
 	control.setAttribute("aria-describedby", "hint")
 	anchor.append(control)
@@ -308,7 +308,7 @@ const hoverCard = () => {
 	return { ...mounted, panel: part(mounted.node, "panel"), control, card, link }
 }
 
-describe("hz:popover trigger hover", () => {
+describe("ts:popover trigger hover", () => {
 	it("is described by its card, and shows it while the keyboard's focus is on the anchor", async () => {
 		const { fired, panel, control, card } = hoverCard()
 		await settle()
@@ -380,13 +380,13 @@ describe("hz:popover trigger hover", () => {
 	})
 })
 
-describe("hz:toast", () => {
+describe("ts:toast", () => {
 	it("offsets the older toasts by the newer ones", async () => {
 		const first = mount("toast", { open: true, title: "Saved" })
 		await settle()
 		const second = mount("toast", { open: true, title: "Sent" })
 		await settle()
-		const offset = (node: Element) => part(node, "panel").style.getPropertyValue("--hz-toast-offset")
+		const offset = (node: Element) => part(node, "panel").style.getPropertyValue("--ts-toast-offset")
 		// happy-dom lays nothing out, so each toast is the gap alone.
 		expect(offset(second.node)).toBe("0px")
 		expect(offset(first.node)).toBe("8px")

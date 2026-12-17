@@ -5,7 +5,7 @@
  * status, Feedback, Log out), which ask the app as the desk's account menu does.
  */
 import { Command, UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import type { IconName } from "@hazel/ui/vocabulary/options"
 import { Schema } from "effect"
 import { initialsOf } from "../../../activity/format"
@@ -49,7 +49,7 @@ const MoreMessage = UiSchema.TaggedEnum({
 	CompletedRequest: {},
 })
 
-const MoreDef = Hazel.component({
+const MoreDef = Tessera.component({
 	name: "MorePage",
 	props: MoreProps,
 	model: Schema.Struct({}),

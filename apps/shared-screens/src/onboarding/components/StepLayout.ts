@@ -3,7 +3,7 @@
  * and Continue row. The shell's `screen` is a `flow`, so the frame's free space lies between the
  * rows and the last row: Back and Continue end every step at the same place, however much it asks.
  */
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 
 export interface HeaderOptions {
 	readonly title: string
@@ -11,7 +11,7 @@ export interface HeaderOptions {
 }
 
 /** The step's heading over its description. */
-export const StepHeader = <Msg>(h: Hazel.H<Msg>, options: HeaderOptions) =>
+export const StepHeader = <Msg>(h: Tessera.H<Msg>, options: HeaderOptions) =>
 	h.stack
 		.key("header")
 		.density("compact")
@@ -33,7 +33,7 @@ export interface NavigationOptions<Msg> {
  * Back at the start, Continue at the end; both wait while the step's request runs. On a long step
  * the row stays at the window's bottom (`pinned`).
  */
-export const StepNavigation = <Msg>(h: Hazel.H<Msg>, options: NavigationOptions<Msg>) => {
+export const StepNavigation = <Msg>(h: Tessera.H<Msg>, options: NavigationOptions<Msg>) => {
 	const isLoading = options.isLoading ?? false
 	return h.stack
 		.key("navigation")
@@ -71,7 +71,7 @@ export interface FrameOptions<Msg> {
  * which stay where they are from step to step.
  */
 export const StepFrame = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	options: FrameOptions<Msg>,
 	...rows: ReadonlyArray<unknown>
 ) =>

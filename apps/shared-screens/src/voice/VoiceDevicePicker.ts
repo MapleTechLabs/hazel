@@ -10,7 +10,7 @@
  */
 import { Subscription, UiSchema } from "@effect/ui"
 import { detectPlatform } from "../lib/keybindings/key-combo"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Match, Option, Schema, Stream } from "effect"
 import { CallMedia } from "./media"
 import {
@@ -170,7 +170,7 @@ const canKrispOf = (
 	model: { readonly capabilities: VoiceCapabilities | null },
 ): boolean => props.isCloud && (model.capabilities?.krisp ?? true)
 
-export const VoiceDevicePicker = Hazel.component({
+export const VoiceDevicePicker = Tessera.component({
 	name: "VoiceDevicePicker",
 	props: Schema.Struct({
 		inputId: Schema.NullOr(Schema.String),

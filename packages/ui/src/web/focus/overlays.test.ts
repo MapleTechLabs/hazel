@@ -3,7 +3,7 @@ import { Renderer, UiSchema } from "@effect/ui"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { GifPicker } from "../../extensions/GifPicker.ts"
-import { Hazel } from "../../vocabulary/index.ts"
+import { Tessera } from "../../vocabulary/index.ts"
 import { missingWebExtensions } from "../extensions.ts"
 import * as WebHost from "../host.ts"
 import { openPanels } from "./layers.ts"
@@ -29,7 +29,7 @@ const Msg = UiSchema.TaggedEnum({
 })
 
 /** A screen with one of each controlled overlay, all opened and closed by the Model. */
-const Overlays = Hazel.component({
+const Overlays = Tessera.component({
 	name: "Overlays",
 	props: Schema.Struct({}),
 	model: Schema.Struct({
@@ -83,7 +83,7 @@ interface App {
 	readonly model: () => { readonly dismissed: number; readonly selected: ReadonlyArray<string> } | undefined
 }
 
-const mountOverlays = <A>(test: (root: HTMLElement, app: App) => Effect.Effect<A, never, Hazel.Host>) => {
+const mountOverlays = <A>(test: (root: HTMLElement, app: App) => Effect.Effect<A, never, Tessera.Host>) => {
 	const root = container()
 	return Effect.gen(function* () {
 		const app = yield* Renderer.mount(Overlays, {}, root)
@@ -98,7 +98,7 @@ describe("overlay primitives on the web host", () => {
 			Effect.gen(function* () {
 				const opener = document.getElementById("opener")!
 				const panel = root.querySelector<HTMLDialogElement>(
-					"[data-hz=dialog] > dialog[data-hz-part=panel]",
+					"[data-ts=dialog] > dialog[data-ts-part=panel]",
 				)!
 				expect(panel.hasAttribute("data-open")).toBe(false)
 				opener.focus()
@@ -110,7 +110,7 @@ describe("overlay primitives on the web host", () => {
 				const [name] = [...panel.querySelectorAll("input")]
 				expect(document.activeElement).toBe(name)
 				// The close button (today's, inside the panel) is the last stop; Tab wraps from it.
-				const close = panel.querySelector<HTMLButtonElement>("[data-hz-part=close]")!
+				const close = panel.querySelector<HTMLButtonElement>("[data-ts-part=close]")!
 				expect(close.hidden).toBe(false)
 				close.focus()
 				key(close, "Tab")
@@ -128,10 +128,10 @@ describe("overlay primitives on the web host", () => {
 	it("menu: opens from its button, moves with arrows past disabled entries, opens a submenu, reports the pick", () =>
 		mountOverlays((root, app) =>
 			Effect.gen(function* () {
-				const menu = root.querySelector("[data-hz=menu]")!
-				const button = menu.querySelector<HTMLButtonElement>(":scope > [data-hz-part=button]")!
+				const menu = root.querySelector("[data-ts=menu]")!
+				const button = menu.querySelector<HTMLButtonElement>(":scope > [data-ts-part=button]")!
 				const [panel, submenu] = [
-					...menu.querySelectorAll<HTMLElement>(":scope > [data-hz-part=panel]"),
+					...menu.querySelectorAll<HTMLElement>(":scope > [data-ts-part=panel]"),
 				]
 				expect(button.textContent).toBe("Options")
 				expect(button.getAttribute("aria-haspopup")).toBe("menu")
@@ -176,17 +176,17 @@ describe("overlay primitives on the web host", () => {
 	it("tooltip describes its trigger; toast is an alert for danger with a dismiss button", () =>
 		mountOverlays((root) =>
 			Effect.gen(function* () {
-				const tooltip = root.querySelector("[data-hz=tooltip]")!
+				const tooltip = root.querySelector("[data-ts=tooltip]")!
 				const bubble = tooltip.querySelector("[role=tooltip]")!
 				expect(bubble.textContent).toBe("Pin message")
 				expect(tooltip.querySelector("input")?.getAttribute("aria-describedby")).toBe(bubble.id)
 
-				const toast = root.querySelector("[data-hz=toast]")!
+				const toast = root.querySelector("[data-ts=toast]")!
 				expect(toast.getAttribute("data-tone")).toBe("danger")
-				const panel = toast.querySelector("[data-hz-part=panel]")!
+				const panel = toast.querySelector("[data-ts-part=panel]")!
 				expect(panel.getAttribute("role")).toBe("alert")
 				expect(panel.hasAttribute("data-open")).toBe(true)
-				expect(panel.querySelector("[data-hz-part=close]")?.getAttribute("aria-label")).toBe(
+				expect(panel.querySelector("[data-ts-part=close]")?.getAttribute("aria-label")).toBe(
 					"Dismiss",
 				)
 			}),
@@ -195,8 +195,8 @@ describe("overlay primitives on the web host", () => {
 	it("measure: the web host's command returns a node's viewport rect", () =>
 		mountOverlays((root) =>
 			Effect.gen(function* () {
-				const host = yield* Hazel.Host
-				const rect = yield* host.measure(root.querySelector("[data-hz=menu]")!)
+				const host = yield* Tessera.Host
+				const rect = yield* host.measure(root.querySelector("[data-ts=menu]")!)
 				expect(Object.keys(rect).sort()).toEqual(["height", "width", "x", "y"])
 				const detached = yield* host.measure(document.createElement("div"))
 				expect(detached).toEqual({ x: 0, y: 0, width: 0, height: 0 })
@@ -205,7 +205,7 @@ describe("overlay primitives on the web host", () => {
 })
 
 const PickerMsg = UiSchema.TaggedEnum({ Picked: { emoji: Schema.String }, Dismissed: {} })
-const Picker = Hazel.component({
+const Picker = Tessera.component({
 	name: "Picker",
 	props: Schema.Struct({}),
 	model: Schema.Struct({ open: Schema.Boolean, picked: Schema.Array(Schema.String) }),
@@ -229,24 +229,24 @@ describe("emoji and GIF pickers", () => {
 		await Effect.gen(function* () {
 			const app = yield* Renderer.mount(Picker, {}, root)
 			yield* Effect.promise(settle)
-			const search = root.querySelector<HTMLInputElement>("[data-hz-part=search]")!
+			const search = root.querySelector<HTMLInputElement>("[data-ts-part=search]")!
 			expect(document.activeElement).toBe(search)
 			search.value = "pizza"
 			search.dispatchEvent(new Event("input", { bubbles: true }))
-			const shown = [...root.querySelectorAll("[data-hz-part=emoji]")].map((b) =>
+			const shown = [...root.querySelectorAll("[data-ts-part=emoji]")].map((b) =>
 				b.getAttribute("aria-label"),
 			)
 			expect(shown).toEqual(["pizza"])
 			key(search, "Enter")
 			yield* Effect.promise(settle)
 			expect(app.model()?.picked).toEqual(["🍕"])
-			expect(root.querySelector("[data-hz-part=panel]")?.hasAttribute("data-open")).toBe(false)
+			expect(root.querySelector("[data-ts-part=panel]")?.hasAttribute("data-open")).toBe(false)
 		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
 	})
 
 	it("emojiPicker: draws the screen's categories, custom images, tag search and the hovered footer", async () => {
 		const root = container()
-		const Custom = Hazel.component({
+		const Custom = Tessera.component({
 			name: "Custom",
 			props: Schema.Struct({}),
 			model: Schema.Struct({ picked: Schema.Array(Schema.String) }),
@@ -280,12 +280,12 @@ describe("emoji and GIF pickers", () => {
 		await Effect.gen(function* () {
 			const app = yield* Renderer.mount(Custom, {}, root)
 			yield* Effect.promise(settle)
-			const cells = () => [...root.querySelectorAll<HTMLElement>("[data-hz-part=emoji]")]
+			const cells = () => [...root.querySelectorAll<HTMLElement>("[data-ts-part=emoji]")]
 			expect(cells()[0]?.querySelector("img")?.getAttribute("src")).toBe("https://emoji/parrot.gif")
-			expect(root.querySelector("[data-hz-part=footerHint]")?.textContent).toBe("Pick an emoji")
+			expect(root.querySelector("[data-ts-part=footerHint]")?.textContent).toBe("Pick an emoji")
 			cells()[0]!.dispatchEvent(new Event("pointerover", { bubbles: true }))
-			expect(root.querySelector("[data-hz-part=footerLabel]")?.textContent).toBe("parrot")
-			const search = root.querySelector<HTMLInputElement>("[data-hz-part=search]")!
+			expect(root.querySelector("[data-ts-part=footerLabel]")?.textContent).toBe("parrot")
+			const search = root.querySelector<HTMLInputElement>("[data-ts-part=search]")!
 			search.value = "smile"
 			search.dispatchEvent(new Event("input", { bubbles: true }))
 			// "smiling" is in neither name, so both match by their tag, in order.
@@ -315,7 +315,7 @@ describe("emoji and GIF pickers", () => {
 			width: 200,
 			height: 150,
 		}
-		const Gifs = Hazel.component({
+		const Gifs = Tessera.component({
 			name: "Gifs",
 			props: Schema.Struct({}),
 			model: Schema.Struct({ events: Schema.Array(Schema.String) }),
@@ -343,14 +343,14 @@ describe("emoji and GIF pickers", () => {
 		await Effect.gen(function* () {
 			const app = yield* Renderer.mount(Gifs, {}, root)
 			yield* Effect.promise(settle)
-			const tile = root.querySelector<HTMLButtonElement>("[data-hz-part=gif]")!
+			const tile = root.querySelector<HTMLButtonElement>("[data-ts-part=gif]")!
 			expect(tile.getAttribute("aria-label")).toBe("cat")
 			expect(tile.querySelector("img")?.getAttribute("src")).toBe(cat.still)
 			tile.dispatchEvent(new Event("pointerenter"))
 			expect(tile.querySelector("img")?.getAttribute("src")).toBe(cat.animated)
-			expect(root.querySelector("[data-hz-part=gifPager] [data-hz-spinner]")).not.toBeNull()
-			expect(root.querySelector("[data-hz-part=gifAttribution]")?.textContent).toBe("Powered by KLIPY")
-			root.querySelector<HTMLButtonElement>("[data-hz-part=gifChip]")!.click()
+			expect(root.querySelector("[data-ts-part=gifPager] [data-ts-spinner]")).not.toBeNull()
+			expect(root.querySelector("[data-ts-part=gifAttribution]")?.textContent).toBe("Powered by KLIPY")
+			root.querySelector<HTMLButtonElement>("[data-ts-part=gifChip]")!.click()
 			tile.click()
 			yield* Effect.promise(settle)
 			expect(app.model()?.events).toEqual(["category happy", `select ${cat.url}`])

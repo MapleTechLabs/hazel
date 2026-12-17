@@ -3,7 +3,7 @@
  * then the hidden ones, and Reset. Changes apply to the current view until it is saved.
  */
 import * as Customers from "@hazel/domain/customers"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { COLUMN_NAME, hiddenColumns, shownColumns } from "./columns"
 
 export type ColumnPickerOptions<Msg> = Readonly<{
@@ -13,7 +13,7 @@ export type ColumnPickerOptions<Msg> = Readonly<{
 	onReset: Msg
 }>
 
-type H<Msg> = Hazel.H<Msg>
+type H<Msg> = Tessera.H<Msg>
 
 const caption = <Msg>(h: H<Msg>, text: string) => h.text.role("caption").tone("muted").children(text)
 

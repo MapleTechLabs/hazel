@@ -33,10 +33,10 @@ describe("marketplace page", () => {
 
 	test("searches by name or description", () => {
 		loaded()
-			.fire(Locator.tag("hz:searchField"), "change", search("standups", 1))
+			.fire(Locator.tag("ts:searchField"), "change", search("standups", 1))
 			.expect(Locator.text("Polls", { exact: true }))
 			.toBeAbsent()
-			.fire(Locator.tag("hz:searchField"), "change", search("nothing", 2))
+			.fire(Locator.tag("ts:searchField"), "change", search("nothing", 2))
 			.expect(byProp("emptyState", "description", "Try a different search term"))
 			.toExist()
 	})

@@ -4,7 +4,7 @@
  * install).
  */
 import { BrandPanel } from "@hazel/ui/extensions/BrandPanel"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import type { MessageTone } from "../domain/AuthFailure"
 import type { FailureMessage } from "../../lib/failure-message"
 
@@ -24,14 +24,18 @@ export interface FrameOptions {
 }
 
 /** The frame's `aside`: the season's picture, the logo home and `tagline` (none when `null`). */
-export const brandPanel = <Msg>(h: Hazel.H<Msg>, tagline: string | null = DEFAULT_TAGLINE) =>
+export const brandPanel = <Msg>(h: Tessera.H<Msg>, tagline: string | null = DEFAULT_TAGLINE) =>
 	h.extension(BrandPanel, { pictures: PICTURES, homeHref: HOME_HREF, tagline })
 
 /**
  * The frame around `children`, the card's rows under its heading. On a narrow window the panel is
  * only its logo, in the top corner over the card.
  */
-export const authFrame = <Msg>(h: Hazel.H<Msg>, options: FrameOptions, ...children: ReadonlyArray<unknown>) =>
+export const authFrame = <Msg>(
+	h: Tessera.H<Msg>,
+	options: FrameOptions,
+	...children: ReadonlyArray<unknown>
+) =>
 	h.screen
 		.surface("centered")
 		.title(options.title)
@@ -40,14 +44,18 @@ export const authFrame = <Msg>(h: Hazel.H<Msg>, options: FrameOptions, ...childr
 		.children(...(children as Array<never>))
 
 /** A frame with no rows: a page that only waits (today's loader under no heading). */
-export const authWaiting = <Msg>(h: Hazel.H<Msg>, label: string, tagline: string | null = DEFAULT_TAGLINE) =>
+export const authWaiting = <Msg>(
+	h: Tessera.H<Msg>,
+	label: string,
+	tagline: string | null = DEFAULT_TAGLINE,
+) =>
 	h.screen
 		.surface("centered")
 		.aside(brandPanel(h, tagline))
 		.children(h.progress.style("spinner").label(label))
 
 /** A failure (or a notice) under the form, as one line: `title. description`. */
-export const messageText = <Msg>(h: Hazel.H<Msg>, message: FailureMessage, tone: MessageTone = "danger") =>
+export const messageText = <Msg>(h: Tessera.H<Msg>, message: FailureMessage, tone: MessageTone = "danger") =>
 	h.text
 		.role("label")
 		.tone(tone)
@@ -59,6 +67,7 @@ export const messageText = <Msg>(h: Hazel.H<Msg>, message: FailureMessage, tone:
  * The underlined link an auth card ends on (`Go to Hazel`, `Back to sign in`).
  * HAZEL-GAP(p4-link-quiet): today's is `text-fg text-sm underline`; `link` has only the accent style.
  */
-export const textLink = <Msg>(h: Hazel.H<Msg>, label: string, href: string) => h.link.label(label).href(href)
+export const textLink = <Msg>(h: Tessera.H<Msg>, label: string, href: string) =>
+	h.link.label(label).href(href)
 
-export const homeLink = <Msg>(h: Hazel.H<Msg>) => textLink(h, "Go to Hazel", HOME_HREF)
+export const homeLink = <Msg>(h: Tessera.H<Msg>) => textLink(h, "Go to Hazel", HOME_HREF)

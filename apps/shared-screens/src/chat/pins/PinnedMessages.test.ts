@@ -31,10 +31,10 @@ const pin: Pin = {
 }
 
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
-const popover = Locator.tag("hz:popover")
+const popover = Locator.tag("ts:popover")
 const trigger = byProp("button", "label", "View pinned messages")
 
 const start = (pins: ReadonlyArray<Pin>) =>

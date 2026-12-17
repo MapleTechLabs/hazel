@@ -3,7 +3,7 @@
  * is created and signed in.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
-import { Hazel, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { authFrame, messageText, textLink } from "../../../components/AuthFrame"
 import { AuthFailure, authFailureMessage } from "../../../domain/AuthFailure"
@@ -72,7 +72,7 @@ export class Register extends Command.Service<Register>()("hazel/auth/Register",
 
 export const isFirstNameMissing = (model: RegisterModel) => model.firstName.text.trim().length === 0
 
-const RegisterDef = Hazel.component({
+const RegisterDef = Tessera.component({
 	name: "RegisterPage",
 	props: RegisterProps,
 	model: RegisterModel,

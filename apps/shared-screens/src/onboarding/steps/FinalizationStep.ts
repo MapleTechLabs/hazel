@@ -10,7 +10,7 @@
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
 import { OrganizationId, OrganizationMemberId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Schema, Stream } from "effect"
 import { Reload } from "../../app/requests"
 import { catchCommon, CommonReason, toFailureMessage } from "../../lib/failure-message"
@@ -99,7 +99,7 @@ export class ClearOnboardingAnswers extends Command.Service<ClearOnboardingAnswe
 	)
 }
 
-const FinalizationDef = Hazel.component({
+const FinalizationDef = Tessera.component({
 	name: "Finalization",
 	props: FinalizationProps,
 	model: FinalizationModel,
@@ -193,7 +193,7 @@ export const Finalization = FinalizationNoDeps.pipe(
 )
 
 /** The registry's entry (also `completed`, which shows the same while the app starts over). */
-export const FinalizationStep = <Msg>(h: Hazel.H<Msg>, { flow, data }: StepInput<Msg>) => {
+export const FinalizationStep = <Msg>(h: Tessera.H<Msg>, { flow, data }: StepInput<Msg>) => {
 	const membership = flow.membership
 	return Finalization(h, {
 		key: "finalization",

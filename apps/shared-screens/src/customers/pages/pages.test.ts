@@ -29,8 +29,8 @@ const session: Session = {
 }
 
 const byProp = (tag: string, name: string, value: string): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const tile = (label: string) => byProp("statTile", "label", label)
 
@@ -92,7 +92,7 @@ describe("support report page", () => {
 			detail: "58 answered",
 		})
 		expect(s.get(tile("Breaches")).props).toMatchObject({ value: "11", detail: "1 overdue now" })
-		expect(s.get(Locator.tag("hz:chart")).props).toMatchObject({
+		expect(s.get(Locator.tag("ts:chart")).props).toMatchObject({
 			kind: "stackedBar",
 			format: "duration",
 			labels: ["Nov 9", "Nov 10"],
@@ -107,7 +107,7 @@ describe("support report page", () => {
 		const s = start()
 			.loaded("report", report)
 			.fire(byProp("choiceGroup", "label", "Chart"), "change", { selected: ["within"] })
-		expect(s.get(Locator.tag("hz:chart")).props).toMatchObject({ format: "percent" })
+		expect(s.get(Locator.tag("ts:chart")).props).toMatchObject({ format: "percent" })
 	})
 
 	test("an account row opens the customer; SLA settings opens its page", () => {
@@ -178,7 +178,7 @@ describe("overview page", () => {
 		const s = start().subscription(PROVIDERS, OverviewMessage.UpdatedProviders({ providers: ["stripe"] }))
 		expect(s.get(tile("MRR")).props).toMatchObject({ value: "$48,210", delta: "+6.2%", trend: "up" })
 		expect(s.get(tile("MRR at risk")).props).toMatchObject({ value: "$5,450", comparison: "11% of MRR" })
-		s.fire(Locator.tag("hz:toggle"), "change", { checked: false })
+		s.fire(Locator.tag("ts:toggle"), "change", { checked: false })
 		expect(s.get(tile("MRR")).props?.["delta"]).toBeUndefined()
 	})
 

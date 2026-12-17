@@ -1,6 +1,6 @@
 /**
  * What the chat leaves share: events, rich text runs, reaction pills, attachments and link
- * cards. Every part is a `data-hz-part` node so the generated reset applies; the layout, motion and
+ * cards. Every part is a `data-ts-part` node so the generated reset applies; the layout, motion and
  * hover reveals the recipes cannot say live in `styles.ts`, keyed on the same parts.
  */
 import type { Attachment, Block, Embed, Reaction, Run } from "../../../vocabulary/content.ts"
@@ -27,9 +27,9 @@ export const handles = (primitive: Primitive, event: string): boolean =>
 
 /** Adds the chat stylesheet to `document` once. */
 export const ensureStyles = (document: Document): void => {
-	if (document.getElementById("hz-chat-styles") !== null) return
+	if (document.getElementById("ts-chat-styles") !== null) return
 	const style = document.createElement("style")
-	style.id = "hz-chat-styles"
+	style.id = "ts-chat-styles"
 	style.textContent = chatCss
 	document.head.append(style)
 }
@@ -56,15 +56,15 @@ export const holdFocus = (root: HTMLElement, apart?: HTMLElement): ((fallback?: 
 	const active = root.ownerDocument.activeElement
 	if (!(active instanceof HTMLElement) || active === root || !root.contains(active)) return () => {}
 	if (apart?.contains(active) === true) return () => {}
-	const { hzPart: name, emoji, action, hzRun: run } = active.dataset
+	const { tsPart: name, emoji, action, tsRun: run } = active.dataset
 	const alike = () =>
 		name === undefined
 			? []
-			: [...root.querySelectorAll<HTMLElement>(`[data-hz-part="${name}"]`)].filter(
+			: [...root.querySelectorAll<HTMLElement>(`[data-ts-part="${name}"]`)].filter(
 					(each) =>
 						each.dataset.emoji === emoji &&
 						each.dataset.action === action &&
-						each.dataset.hzRun === run &&
+						each.dataset.tsRun === run &&
 						apart?.contains(each) !== true,
 				)
 	const place = alike().indexOf(active)
@@ -102,7 +102,7 @@ export const icon = (document: Document, name: IconName, partName = "icon") => {
 	return node
 }
 
-/** A tone badge drawn with the `badge` primitive's own look (`data-hz="badge"` and its options). */
+/** A tone badge drawn with the `badge` primitive's own look (`data-ts="badge"` and its options). */
 export const badge = (
 	document: Document,
 	label: string,
@@ -110,7 +110,7 @@ export const badge = (
 	options: { readonly pill?: boolean } = {},
 ) => {
 	const node = document.createElement("span")
-	node.dataset.hz = "badge"
+	node.dataset.ts = "badge"
 	node.dataset.tone = tone
 	node.dataset.size = "small"
 	if (options.pill === true) node.setAttribute("data-pill", "")
@@ -131,7 +131,7 @@ export interface RunHandlers {
 }
 
 /**
- * The blocks of a row's body. Runs are numbered across the whole body (`data-hz-run`), the index
+ * The blocks of a row's body. Runs are numbered across the whole body (`data-ts-run`), the index
  * `pressMention` reports and `popover.anchorTo` finds.
  */
 export const richText = (document: Document, blocks: ReadonlyArray<Block>, on: RunHandlers): Node => {
@@ -160,7 +160,7 @@ export const richText = (document: Document, blocks: ReadonlyArray<Block>, on: R
 			}
 			if (language !== "" && language !== "plaintext") {
 				const tag = badge(document, language, "info", { pill: true })
-				tag.dataset.hzPart = "language"
+				tag.dataset.tsPart = "language"
 				controls.append(tag)
 			}
 			if (controls.childElementCount > 0) wrap.append(controls)
@@ -203,7 +203,7 @@ const runNode = (document: Document, run: Run, index: number, on: RunHandlers): 
 									: "strike",
 					)
 	if (node.textContent === "") node.textContent = run[1]
-	node.dataset.hzRun = String(index)
+	node.dataset.tsRun = String(index)
 	return node
 }
 
@@ -299,7 +299,7 @@ export const reactionPill = (
 	if (previous !== undefined && before === undefined) mark(pill, "enter")
 	else if (before !== undefined && reaction.count !== before) {
 		mark(count, reaction.count > before ? "countUp" : "countDown")
-		const emoji = pill.querySelector<HTMLElement>('[data-hz-part="emoji"]')
+		const emoji = pill.querySelector<HTMLElement>('[data-ts-part="emoji"]')
 		if (reaction.count > before && emoji !== null) mark(emoji, "pop")
 	}
 	return pill
@@ -368,7 +368,7 @@ const downloadButton = (document: Document, attachment: Attachment, download: (i
 
 /** A picture whose media fails to load leaves the grid, as today's `FailedToLoadMedia` drops it. */
 const dropOnError = (media: HTMLElement | undefined, node: HTMLElement) =>
-	media?.addEventListener("error", () => (node.closest('[data-hz-part="cell"]') ?? node).remove(), {
+	media?.addEventListener("error", () => (node.closest('[data-ts-part="cell"]') ?? node).remove(), {
 		once: true,
 	})
 
@@ -389,7 +389,7 @@ const progressBar = (document: Document, value: number | undefined) => {
 /** A typed media element named as a part. */
 const element = <K extends "img" | "video">(document: Document, tagName: K, name: string) => {
 	const node = document.createElement(tagName)
-	node.dataset.hzPart = name
+	node.dataset.tsPart = name
 	return node
 }
 

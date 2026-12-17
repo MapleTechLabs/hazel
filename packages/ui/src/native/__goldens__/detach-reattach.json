@@ -9,12 +9,12 @@
 					[
 						"create",
 						1,
-						"hz:screen"
+						"ts:screen"
 					],
 					[
 						"create",
 						2,
-						"hz:section"
+						"ts:section"
 					],
 					[
 						"props",
@@ -26,7 +26,7 @@
 					[
 						"create",
 						3,
-						"hz:item"
+						"ts:item"
 					],
 					[
 						"props",
@@ -56,10 +56,10 @@
 				]
 			},
 			"ops": [
-				"create 1 hz:screen",
-				"create 2 hz:section",
+				"create 1 ts:screen",
+				"create 2 ts:section",
 				"props 2 {title=\"kept\"}",
-				"create 3 hz:item",
+				"create 3 ts:item",
 				"props 3 {title=\"row\"}",
 				"insert 2 3 null",
 				"insert 1 2 null",
@@ -67,9 +67,9 @@
 			],
 			"tree": [
 				"#root#0",
-				"  hz:screen#1",
-				"    hz:section#2 {title=\"kept\"}",
-				"      hz:item#3 {title=\"row\"}"
+				"  ts:screen#1",
+				"    ts:section#2 {title=\"kept\"}",
+				"      ts:item#3 {title=\"row\"}"
 			],
 			"count": 4,
 			"detached": []
@@ -90,7 +90,7 @@
 			],
 			"tree": [
 				"#root#0",
-				"  hz:screen#1"
+				"  ts:screen#1"
 			],
 			"count": 4,
 			"detached": [
@@ -116,7 +116,7 @@
 			],
 			"tree": [
 				"#root#0",
-				"  hz:screen#1"
+				"  ts:screen#1"
 			],
 			"count": 4,
 			"detached": [
@@ -141,9 +141,9 @@
 			],
 			"tree": [
 				"#root#0",
-				"  hz:screen#1",
-				"    hz:section#2 {title=\"kept\"}",
-				"      hz:item#3 {title=\"row while detached\"}"
+				"  ts:screen#1",
+				"    ts:section#2 {title=\"kept\"}",
+				"      ts:item#3 {title=\"row while detached\"}"
 			],
 			"count": 4,
 			"detached": []
@@ -169,7 +169,7 @@
 			],
 			"tree": [
 				"#root#0",
-				"  hz:screen#1"
+				"  ts:screen#1"
 			],
 			"count": 2,
 			"detached": []

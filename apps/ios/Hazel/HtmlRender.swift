@@ -71,10 +71,10 @@ struct HtmlRenderView: View {
     private var failed: Bool { props.failed || page.failed }
 
     /// The frame's own words (its status, its controls): the theme's muted caption.
-    private func caption(strong: Bool = false) -> HazelTheme.Style {
-        HazelTheme.Recipes.text.style(
+    private func caption(strong: Bool = false) -> TesseraTheme.Style {
+        TesseraTheme.Recipes.text.style(
             options: ["role": "caption", "tone": "muted"], flags: strong ? ["strong"] : [],
-            sizeClass: HazelTheme.SizeClass(horizontalSizeClass))
+            sizeClass: TesseraTheme.SizeClass(horizontalSizeClass))
     }
 
     private var inline: some View {
@@ -83,7 +83,7 @@ struct HtmlRenderView: View {
             : page.contentHeight.map(HtmlRenderSize.fit) ?? HtmlRenderSize.clamped(props.height)
         let tall = fitted > HtmlRenderSize.inlineMaxHeight
         let shown = tall && !expanded ? HtmlRenderSize.inlineMaxHeight : fitted
-        return VStack(alignment: .leading, spacing: (HazelTheme.space["1"] ?? 0)) {
+        return VStack(alignment: .leading, spacing: (TesseraTheme.space["1"] ?? 0)) {
             ZStack(alignment: .top) {
                 if let src = props.src, !props.failed {
                     HtmlRenderFrame(page: page, src: src, fullscreen: false, dark: scheme == .dark, send: send)
@@ -105,14 +105,14 @@ struct HtmlRenderView: View {
                 )
             }
             if props.src != nil, !failed {
-                HStack(spacing: (HazelTheme.space["3"] ?? 0)) {
+                HStack(spacing: (TesseraTheme.space["3"] ?? 0)) {
                     if tall { control(expanded ? "Show less" : "Show more") { expanded.toggle() } }
                     control("Full screen") { send("fullscreen", .object([:])) }
                 }
-                .padding(.leading, HazelTheme.space["2"] ?? 0)
+                .padding(.leading, TesseraTheme.space["2"] ?? 0)
             }
         }
-        .padding(.bottom, (HazelTheme.space["2"] ?? 0))
+        .padding(.bottom, (TesseraTheme.space["2"] ?? 0))
     }
 
     private var fullscreen: some View {
@@ -124,7 +124,7 @@ struct HtmlRenderView: View {
             }
             if failed || !page.loaded {
                 Text(failed ? "Unable to load \(props.title)" : "Loading…")
-                    .hzText(caption(), HazelTheme.SizeClass(horizontalSizeClass))
+                    .hzText(caption(), TesseraTheme.SizeClass(horizontalSizeClass))
             }
         }
         .frame(maxWidth: .infinity, minHeight: 320, maxHeight: .infinity)
@@ -134,12 +134,12 @@ struct HtmlRenderView: View {
     @ViewBuilder private var status: some View {
         if failed {
             Text("Unable to load \(props.title)")
-                .hzText(caption(), HazelTheme.SizeClass(horizontalSizeClass))
+                .hzText(caption(), TesseraTheme.SizeClass(horizontalSizeClass))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(HazelTheme.Colors.muted.color, in: RoundedRectangle(cornerRadius: (HazelTheme.radius["lg"] ?? 0), style: .continuous))
+                .background(TesseraTheme.Colors.muted.color, in: RoundedRectangle(cornerRadius: (TesseraTheme.radius["lg"] ?? 0), style: .continuous))
         } else if !page.loaded {
-            RoundedRectangle(cornerRadius: (HazelTheme.radius["lg"] ?? 0), style: .continuous)
-                .fill(HazelTheme.Colors.muted.color)
+            RoundedRectangle(cornerRadius: (TesseraTheme.radius["lg"] ?? 0), style: .continuous)
+                .fill(TesseraTheme.Colors.muted.color)
                 .accessibilityHidden(true)
         }
     }
@@ -147,8 +147,8 @@ struct HtmlRenderView: View {
     private func control(_ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label)
-                .hzText(caption(strong: true), HazelTheme.SizeClass(horizontalSizeClass))
-                .frame(minHeight: HazelTheme.space["8"])
+                .hzText(caption(strong: true), TesseraTheme.SizeClass(horizontalSizeClass))
+                .frame(minHeight: TesseraTheme.space["8"])
                 .hzHitTarget()
         }
         .buttonStyle(.plain)
@@ -374,9 +374,9 @@ private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
 
 /// The page's theme from the app's tokens (`themeFromTokens` on the web), for its URL fragment.
 enum HtmlRenderTheme {
-    private typealias C = HazelTheme.Colors
+    private typealias C = TesseraTheme.Colors
 
-    private static let tokens: [(String, HazelTheme.ThemedColor)] = [
+    private static let tokens: [(String, TesseraTheme.ThemedColor)] = [
         ("--background", C.bg), ("--foreground", C.fg),
         ("--muted", C.muted), ("--muted-foreground", C.mutedFg),
         ("--card", C.overlay), ("--card-foreground", C.overlayFg),
@@ -399,7 +399,7 @@ enum HtmlRenderTheme {
     static let fontSans = #"Inter, "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif, "Apple Color Emoji""#
     static let fontMono = #""Geist Mono", ui-monospace, "SF Mono", "SFMono-Regular", Menlo, monospace"#
 
-    private static func css(_ c: HazelTheme.RGBA) -> String {
+    private static func css(_ c: TesseraTheme.RGBA) -> String {
         let n = { (v: Double) in String(format: "%.4f", v) }
         return "color(srgb \(n(c.r)) \(n(c.g)) \(n(c.b)) / \(n(c.a)))"
     }
@@ -407,7 +407,7 @@ enum HtmlRenderTheme {
     static func variables(dark: Bool) -> [(String, String)] {
         var out = tokens.map { ($0.0, css(dark ? $0.1.dark : $0.1.light)) }
         for (i, hex) in (charts[dark] ?? []).enumerated() { out.append(("--chart-\(i + 1)", hex)) }
-        out.append(("--radius", "\(Int((HazelTheme.radius["lg"] ?? 0)))px"))
+        out.append(("--radius", "\(Int((TesseraTheme.radius["lg"] ?? 0)))px"))
         out.append(("--font-sans", fontSans))
         out.append(("--font-mono", fontMono))
         return out

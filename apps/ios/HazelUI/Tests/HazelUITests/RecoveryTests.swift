@@ -13,23 +13,23 @@ final class RecoveryTests: XCTestCase {
         var sent: [Inbound] = []
         tree.outbound = { sent.append($0) }
         try tree.apply(batch(1, [
-            .create(id: 1, tag: "hz:stack"), .props(id: 1, changed: ["gap": 2, "old": true]),
-            .create(id: 4, tag: "hz:textField"), .insert(parent: 0, id: 1, before: nil),
+            .create(id: 1, tag: "ts:stack"), .props(id: 1, changed: ["gap": 2, "old": true]),
+            .create(id: 4, tag: "ts:textField"), .insert(parent: 0, id: 1, before: nil),
             .insert(parent: 1, id: 4, before: nil), .command(request: 7, id: 4, name: .focus, args: .null),
         ]))
         let stack = try XCTUnwrap(tree.node(1))
         // Half applied, then refused: node 2 is in, node 9 is unknown; every later batch is out of order.
         XCTAssertThrowsError(try tree.apply(batch(2, [
-            .create(id: 2, tag: "hz:text"), .insert(parent: 1, id: 2, before: nil), .props(id: 9, changed: ["a": 1]),
+            .create(id: 2, tag: "ts:text"), .insert(parent: 1, id: 2, before: nil), .props(id: 9, changed: ["a": 1]),
         ])))
         XCTAssertThrowsError(try tree.apply(batch(3, [])))
 
         try tree.apply(batch(7, [
-            .create(id: 1, tag: "hz:stack"), .props(id: 1, changed: ["gap": 4]),
+            .create(id: 1, tag: "ts:stack"), .props(id: 1, changed: ["gap": 4]),
             .create(id: 3, tag: "#text"), .text(id: 3, text: "hi"),
             .insert(parent: 0, id: 1, before: nil), .insert(parent: 1, id: 3, before: nil),
         ], reset: true))
-        XCTAssertEqual(tree.outline(), "#root#0\n  hz:stack#1 {gap=4}\n    #text#3 \"hi\"")
+        XCTAssertEqual(tree.outline(), "#root#0\n  ts:stack#1 {gap=4}\n    #text#3 \"hi\"")
         XCTAssertTrue(tree.node(1) === stack, "a node that stays is the same object: its view stays")
         XCTAssertNil(tree.node(2))
         XCTAssertNil(tree.node(4))
@@ -41,12 +41,12 @@ final class RecoveryTests: XCTestCase {
     func testResetKeepsAHeldSubtreeUntilReleased() throws {
         let tree = Tree()
         try tree.apply(batch(1, [
-            .create(id: 1, tag: "hz:toast"), .create(id: 2, tag: "hz:text"), .create(id: 3, tag: "hz:text"),
+            .create(id: 1, tag: "ts:toast"), .create(id: 2, tag: "ts:text"), .create(id: 3, tag: "ts:text"),
             .insert(parent: 0, id: 1, before: nil), .insert(parent: 1, id: 2, before: nil), .insert(parent: 1, id: 3, before: nil),
         ]))
         tree.hold(1)
         // The reset drops the toast and its first child, and moves the second to the root.
-        try tree.apply(batch(9, [.create(id: 3, tag: "hz:text"), .insert(parent: 0, id: 3, before: nil)], reset: true))
+        try tree.apply(batch(9, [.create(id: 3, tag: "ts:text"), .insert(parent: 0, id: 3, before: nil)], reset: true))
         XCTAssertTrue(tree.isRetired(1))
         XCTAssertNotNil(tree.node(2), "the held toast's content stays readable while it exits")
         XCTAssertEqual(tree.node(1)?.children, [2], "a child the reset kept is no longer the toast's")
@@ -54,30 +54,30 @@ final class RecoveryTests: XCTestCase {
         XCTAssertNil(tree.node(1))
         XCTAssertNil(tree.node(2))
         XCTAssertNotNil(tree.node(3), "releasing the toast does not free what the reset kept")
-        XCTAssertEqual(tree.outline(), "#root#0\n  hz:text#3")
+        XCTAssertEqual(tree.outline(), "#root#0\n  ts:text#3")
     }
 
     func testReleasingAHeldNodeNeverFreesADeepNodeTheResetKept() throws {
         let tree = Tree()
         try tree.apply(batch(1, [
-            .create(id: 1, tag: "hz:toast"), .create(id: 2, tag: "hz:stack"), .create(id: 3, tag: "hz:text"),
+            .create(id: 1, tag: "ts:toast"), .create(id: 2, tag: "ts:stack"), .create(id: 3, tag: "ts:text"),
             .insert(parent: 0, id: 1, before: nil), .insert(parent: 1, id: 2, before: nil), .insert(parent: 2, id: 3, before: nil),
         ]))
         tree.hold(1)
         // The reset drops the toast and its stack, and moves the stack's text to the root.
-        try tree.apply(batch(9, [.create(id: 3, tag: "hz:text"), .insert(parent: 0, id: 3, before: nil)], reset: true))
+        try tree.apply(batch(9, [.create(id: 3, tag: "ts:text"), .insert(parent: 0, id: 3, before: nil)], reset: true))
         XCTAssertEqual(tree.node(2)?.children, [])
         tree.release(1)
         XCTAssertNil(tree.node(2))
         XCTAssertNotNil(tree.node(3))
-        XCTAssertEqual(tree.outline(), "#root#0\n  hz:text#3")
+        XCTAssertEqual(tree.outline(), "#root#0\n  ts:text#3")
     }
 
     func testNestedHoldsAcrossAResetReleaseInEitherOrder() throws {
         for innerFirst in [true, false] {
             let tree = Tree()
             try tree.apply(batch(1, [
-                .create(id: 1, tag: "hz:toast"), .create(id: 2, tag: "hz:toast"),
+                .create(id: 1, tag: "ts:toast"), .create(id: 2, tag: "ts:toast"),
                 .insert(parent: 0, id: 1, before: nil), .insert(parent: 1, id: 2, before: nil),
             ]))
             tree.hold(1)
@@ -103,38 +103,38 @@ final class RecoveryTests: XCTestCase {
     func testAHeldNodeUnderAKeptOneUnderAHeldOneStays() throws {
         let tree = Tree()
         try tree.apply(batch(1, [
-            .create(id: 1, tag: "hz:toast"), .create(id: 2, tag: "hz:stack"), .create(id: 3, tag: "hz:toast"),
+            .create(id: 1, tag: "ts:toast"), .create(id: 2, tag: "ts:stack"), .create(id: 3, tag: "ts:toast"),
             .insert(parent: 0, id: 1, before: nil), .insert(parent: 1, id: 2, before: nil), .insert(parent: 2, id: 3, before: nil),
         ]))
         tree.hold(1)
         tree.hold(3)
         // The reset keeps the stack (moved to the root) and drops both toasts.
-        try tree.apply(batch(9, [.create(id: 2, tag: "hz:stack"), .insert(parent: 0, id: 2, before: nil)], reset: true))
+        try tree.apply(batch(9, [.create(id: 2, tag: "ts:stack"), .insert(parent: 0, id: 2, before: nil)], reset: true))
         XCTAssertTrue(tree.isRetired(3), "outside every held subtree that lingers: retired itself")
         XCTAssertNotNil(tree.node(3))
         tree.release(3)
         XCTAssertNil(tree.node(3))
         tree.release(1)
         XCTAssertNil(tree.node(1))
-        XCTAssertEqual(tree.outline(), "#root#0\n  hz:stack#2")
+        XCTAssertEqual(tree.outline(), "#root#0\n  ts:stack#2")
     }
 
     func testAResetNodeOwnsAnIdThatWasHeldUnderAnotherTag() throws {
         let tree = Tree()
-        try tree.apply(batch(1, [.create(id: 1, tag: "hz:toast"), .insert(parent: 0, id: 1, before: nil)]))
+        try tree.apply(batch(1, [.create(id: 1, tag: "ts:toast"), .insert(parent: 0, id: 1, before: nil)]))
         tree.hold(1)
-        try tree.apply(batch(9, [.create(id: 1, tag: "hz:text"), .insert(parent: 0, id: 1, before: nil)], reset: true))
-        XCTAssertEqual(tree.node(1)?.tag, "hz:text")
+        try tree.apply(batch(9, [.create(id: 1, tag: "ts:text"), .insert(parent: 0, id: 1, before: nil)], reset: true))
+        XCTAssertEqual(tree.node(1)?.tag, "ts:text")
         XCTAssertFalse(tree.isRetired(1))
         tree.release(1)
-        XCTAssertEqual(tree.node(1)?.tag, "hz:text", "releasing the old hold leaves the reset's node")
+        XCTAssertEqual(tree.node(1)?.tag, "ts:text", "releasing the old hold leaves the reset's node")
     }
 
     func testBadResetLeavesTheTreeAsItWas() throws {
         let tree = Tree()
-        try tree.apply(batch(1, [.create(id: 1, tag: "hz:stack"), .insert(parent: 0, id: 1, before: nil)]))
-        XCTAssertThrowsError(try tree.apply(batch(5, [.create(id: 2, tag: "hz:text"), .insert(parent: 0, id: 9, before: nil)], reset: true)))
-        XCTAssertEqual(tree.outline(), "#root#0\n  hz:stack#1")
+        try tree.apply(batch(1, [.create(id: 1, tag: "ts:stack"), .insert(parent: 0, id: 1, before: nil)]))
+        XCTAssertThrowsError(try tree.apply(batch(5, [.create(id: 2, tag: "ts:text"), .insert(parent: 0, id: 9, before: nil)], reset: true)))
+        XCTAssertEqual(tree.outline(), "#root#0\n  ts:stack#1")
         XCTAssertEqual(tree.lastSeq, 1)
     }
 
@@ -143,10 +143,10 @@ final class RecoveryTests: XCTestCase {
         var sent: [Inbound] = []
         tree.outbound = { sent.append($0) }
         try tree.apply(batch(1, [
-            .create(id: 1, tag: "hz:textField"), .insert(parent: 0, id: 1, before: nil),
+            .create(id: 1, tag: "ts:textField"), .insert(parent: 0, id: 1, before: nil),
             .command(request: 4, id: 1, name: .focus, args: .null),
         ]))
-        try tree.apply(batch(5, [.create(id: 1, tag: "hz:textField"), .insert(parent: 0, id: 1, before: nil)], reset: true))
+        try tree.apply(batch(5, [.create(id: 1, tag: "ts:textField"), .insert(parent: 0, id: 1, before: nil)], reset: true))
         XCTAssertEqual(sent, [], "the view that will answer it is still there")
         tree.setCommandHandler(1) { _, _ in .null }
         try await until("replied") { !sent.isEmpty }
@@ -171,7 +171,7 @@ final class RecoveryTests: XCTestCase {
         JSON.parse(json).forEach(function (message) {
           if (message[0] !== "resync") return
           resyncs.push(message[1])
-          post({ v: 2, seq: 4, reset: true, ops: [["create", 1, "hz:stack"], ["insert", 0, 1, null]] })
+          post({ v: 2, seq: 4, reset: true, ops: [["create", 1, "ts:stack"], ["insert", 0, 1, null]] })
         })
       },
     }
@@ -201,13 +201,13 @@ final class RecoveryTests: XCTestCase {
     func testHostAsksOnceAndRecovers() async throws {
         let host = boot(Self.script)
         defer { host.engine.stop() }
-        post(host, #"{"v":2,"seq":1,"ops":[["create",2,"hz:text"],["insert",0,2,null]]}"#)
+        post(host, #"{"v":2,"seq":1,"ops":[["create",2,"ts:text"],["insert",0,2,null]]}"#)
         try await until("batch 1 applied") { host.tree.lastSeq == 1 }
         // A gap, then another: one resync, and the second is dropped while it is answered.
         post(host, #"{"v":2,"seq":3,"ops":[]}"#)
         post(host, #"{"v":2,"seq":4,"ops":[]}"#)
         try await until("recovered") { host.recovery == .recovered }
-        XCTAssertEqual(host.tree.outline(), "#root#0\n  hz:stack#1")
+        XCTAssertEqual(host.tree.outline(), "#root#0\n  ts:stack#1")
         XCTAssertEqual(host.lastError, "batch 3: outOfOrder(expected: 2, got: 3)")
         let resyncs = await withCheckedContinuation { (done: CheckedContinuation<String?, Never>) in
             host.engine.perform("read") { engine in

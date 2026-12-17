@@ -3,7 +3,7 @@
  * channels split by type, and one card per channel or DM.
  */
 import { ChannelId, OrganizationId, UserId } from "@hazel/schema"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { eq, inArray } from "@tanstack/db"
 import { Subscription } from "@effect/ui"
 import { Schema, Stream } from "effect"
@@ -179,7 +179,7 @@ const channelHref = (orgSlug: string, channel: ChannelSummary) => `/${orgSlug}/c
 
 /** A public or private channel: its icon with marks, name, members, favorite and unread count. */
 export const channelCard = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	orgSlug: string,
 	channel: ChannelSummary,
 	marks: ChannelMarks,
@@ -222,7 +222,7 @@ export const channelCard = <Msg>(
 
 /** A DM: the partner and their presence, or a group's first three faces. */
 export const dmCard = <Msg>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	orgSlug: string,
 	channel: ChannelSummary,
 	userId: UserId,
@@ -315,9 +315,9 @@ export const chatIndexSubscriptions = <M>(
 
 /** Today's card of rows: no padding, a hairline between rows running edge to edge. */
 export const cardList = <Msg, R>(
-	h: Hazel.H<Msg>,
+	h: Tessera.H<Msg>,
 	key: string,
-	rows: ReadonlyArray<Hazel.Hz<Msg, R, "item">>,
+	rows: ReadonlyArray<Tessera.Hz<Msg, R, "item">>,
 ) =>
 	h.frame
 		.key(key)

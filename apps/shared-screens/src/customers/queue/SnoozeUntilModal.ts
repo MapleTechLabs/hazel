@@ -4,7 +4,7 @@
  */
 import { Command, Component, UiSchema } from "@effect/ui"
 import { CustomerSignalId, OrganizationId, UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Effect, Schema } from "effect"
 import { Session } from "../../app/session"
 import { closeModal, errorToast, ModalEvents, toast } from "../../modals/feedback"
@@ -65,7 +65,7 @@ export class SnoozeSignalUntil extends Command.Service<SnoozeSignalUntil>()(
 const untilOf = (model: SnoozeUntilModel, nowMs: number) =>
 	model.date === null ? null : pickedSnoozeMs(model.date, nowMs)
 
-export const SnoozeUntilModalNoDeps = Hazel.component({
+export const SnoozeUntilModalNoDeps = Tessera.component({
 	name: "SnoozeUntilModal",
 	props: SnoozeUntilProps,
 	model: SnoozeUntilModel,

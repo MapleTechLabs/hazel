@@ -4,7 +4,7 @@
  */
 import { Subscription, UiSchema } from "@effect/ui"
 import { Duration, Schema, Stream } from "effect"
-import { Hazel } from "../vocabulary/index.ts"
+import { Tessera } from "../vocabulary/index.ts"
 import { ActivityChart, MeshBackground } from "./extensions.ts"
 
 export const Channel = Schema.Struct({
@@ -37,7 +37,7 @@ export const ChannelListProps = Schema.Struct({
 })
 export type ChannelListProps = typeof ChannelListProps.Type
 
-export const ChannelList = Hazel.component({
+export const ChannelList = Tessera.component({
 	name: "ChannelList",
 	props: ChannelListProps,
 	model: Schema.Struct({

@@ -38,7 +38,7 @@
 					[
 						"create",
 						"1",
-						"hz:text"
+						"ts:text"
 					]
 				]
 			},

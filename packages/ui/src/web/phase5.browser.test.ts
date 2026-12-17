@@ -26,7 +26,7 @@ afterEach(() => {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
 
 const mount = (tag: string, props: Readonly<Record<string, Plain>>, on: ReadonlyArray<string> = []) => {
-	const made = primitives.create(document, `hz:${tag}`)!
+	const made = primitives.create(document, `ts:${tag}`)!
 	const fired: Array<string> = []
 	made.events = {
 		handlers: Object.fromEntries(on.map((name) => [name, name])),
@@ -54,7 +54,7 @@ describe.runIf(inBrowser)("phase 5 size classes", () => {
 		await settle()
 		const box = button.outer.getBoundingClientRect()
 		expect(box.width).toBe(box.height)
-		const label = button.outer.querySelector<HTMLElement>("[data-hz-part=label]")!
+		const label = button.outer.querySelector<HTMLElement>("[data-ts-part=label]")!
 		expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(1)
 
 		await viewport(1024, 700)
@@ -90,8 +90,8 @@ describe.runIf(inBrowser)("phase 5 size classes", () => {
 		const split = mount("splitView", {})
 		const slot = (name: string, flagName: string) => {
 			const made = document.createElement("div")
-			made.dataset.hz = "slot"
-			made.dataset.hzSlot = name
+			made.dataset.ts = "slot"
+			made.dataset.tsSlot = name
 			const child = mount("stack", { [flagName]: true })
 			made.append(child.outer)
 			split.content.append(made)
@@ -113,21 +113,21 @@ describe.runIf(inBrowser)("phase 5 size classes", () => {
 		await viewport(375, 700)
 		const popover = mount("popover", { compactSheet: true, title: "Maya Chen" }, ["dismiss"])
 		const anchor = document.createElement("span")
-		anchor.dataset.hzSlot = "anchor"
+		anchor.dataset.tsSlot = "anchor"
 		anchor.append(Object.assign(document.createElement("button"), { textContent: "Maya" }))
 		const card = document.createElement("p")
 		card.textContent = "Design lead, Berlin"
 		popover.content.append(anchor, card)
 		popover.set("open", true)
 		await settle()
-		const panel = popover.outer.querySelector<HTMLElement>("[data-hz-part=panel]")!
+		const panel = popover.outer.querySelector<HTMLElement>("[data-ts-part=panel]")!
 		expect(popover.outer.hasAttribute("data-sheet")).toBe(true)
 		const box = panel.getBoundingClientRect()
 		// 8px from the sides, resting on the bottom edge's 8px.
 		expect(Math.round(box.left)).toBe(8)
 		expect(Math.round(375 - box.right)).toBe(8)
 		expect(Math.round(700 - box.bottom)).toBe(8)
-		expect(shown(popover.outer.querySelector("[data-hz-part=sheetHeader]")!)).toBe(true)
+		expect(shown(popover.outer.querySelector("[data-ts-part=sheetHeader]")!)).toBe(true)
 		popover.set("open", false)
 	})
 })

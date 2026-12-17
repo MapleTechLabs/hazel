@@ -9,22 +9,22 @@
 					[
 						"create",
 						1,
-						"hz:section"
+						"ts:section"
 					],
 					[
 						"create",
 						2,
-						"hz:item"
+						"ts:item"
 					],
 					[
 						"create",
 						3,
-						"hz:slot"
+						"ts:slot"
 					],
 					[
 						"create",
 						4,
-						"hz:icon"
+						"ts:icon"
 					],
 					[
 						"props",
@@ -77,17 +77,17 @@
 					[
 						"create",
 						5,
-						"hz:item"
+						"ts:item"
 					],
 					[
 						"create",
 						6,
-						"hz:slot"
+						"ts:slot"
 					],
 					[
 						"create",
 						7,
-						"hz:icon"
+						"ts:icon"
 					],
 					[
 						"props",
@@ -140,17 +140,17 @@
 					[
 						"create",
 						8,
-						"hz:item"
+						"ts:item"
 					],
 					[
 						"create",
 						9,
-						"hz:slot"
+						"ts:slot"
 					],
 					[
 						"create",
 						10,
-						"hz:icon"
+						"ts:icon"
 					],
 					[
 						"props",
@@ -216,10 +216,10 @@
 				]
 			},
 			"ops": [
-				"create 1 hz:section",
-				"create 2 hz:item",
-				"create 3 hz:slot",
-				"create 4 hz:icon",
+				"create 1 ts:section",
+				"create 2 ts:item",
+				"create 3 ts:slot",
+				"create 4 ts:icon",
 				"props 4 {name=\"hashtag\"}",
 				"insert 3 4 null",
 				"props 3 {name=\"leading\"}",
@@ -227,9 +227,9 @@
 				"props 2 {href=\"#/a\",key=\"a\",title=\"A\"}",
 				"events 2 [press]",
 				"insert 1 2 null",
-				"create 5 hz:item",
-				"create 6 hz:slot",
-				"create 7 hz:icon",
+				"create 5 ts:item",
+				"create 6 ts:slot",
+				"create 7 ts:icon",
 				"props 7 {name=\"hashtag\"}",
 				"insert 6 7 null",
 				"props 6 {name=\"leading\"}",
@@ -237,9 +237,9 @@
 				"props 5 {href=\"#/b\",key=\"b\",title=\"B\"}",
 				"events 5 [press]",
 				"insert 1 5 null",
-				"create 8 hz:item",
-				"create 9 hz:slot",
-				"create 10 hz:icon",
+				"create 8 ts:item",
+				"create 9 ts:slot",
+				"create 10 ts:icon",
 				"props 10 {name=\"hashtag\"}",
 				"insert 9 10 null",
 				"props 9 {name=\"leading\"}",
@@ -252,16 +252,16 @@
 			],
 			"tree": [
 				"#root#0",
-				"  hz:section#1 {title=\"Rows\"}",
-				"    hz:item#2 {href=\"#/a\",key=\"a\",title=\"A\"} on[press]",
-				"      hz:slot#3 {name=\"leading\"}",
-				"        hz:icon#4 {name=\"hashtag\"}",
-				"    hz:item#5 {href=\"#/b\",key=\"b\",title=\"B\"} on[press]",
-				"      hz:slot#6 {name=\"leading\"}",
-				"        hz:icon#7 {name=\"hashtag\"}",
-				"    hz:item#8 {href=\"#/c\",key=\"c\",title=\"C\"} on[press]",
-				"      hz:slot#9 {name=\"leading\"}",
-				"        hz:icon#10 {name=\"hashtag\"}"
+				"  ts:section#1 {title=\"Rows\"}",
+				"    ts:item#2 {href=\"#/a\",key=\"a\",title=\"A\"} on[press]",
+				"      ts:slot#3 {name=\"leading\"}",
+				"        ts:icon#4 {name=\"hashtag\"}",
+				"    ts:item#5 {href=\"#/b\",key=\"b\",title=\"B\"} on[press]",
+				"      ts:slot#6 {name=\"leading\"}",
+				"        ts:icon#7 {name=\"hashtag\"}",
+				"    ts:item#8 {href=\"#/c\",key=\"c\",title=\"C\"} on[press]",
+				"      ts:slot#9 {name=\"leading\"}",
+				"        ts:icon#10 {name=\"hashtag\"}"
 			],
 			"count": 11,
 			"detached": []
@@ -286,16 +286,16 @@
 			],
 			"tree": [
 				"#root#0",
-				"  hz:section#1 {title=\"Rows\"}",
-				"    hz:item#2 {href=\"#/a\",key=\"a\",title=\"A\"} on[press]",
-				"      hz:slot#3 {name=\"leading\"}",
-				"        hz:icon#4 {name=\"hashtag\"}",
-				"    hz:item#5 {key=\"b\",selected=true,title=\"B\"} on[press]",
-				"      hz:slot#6 {name=\"leading\"}",
-				"        hz:icon#7 {name=\"hashtag\"}",
-				"    hz:item#8 {href=\"#/c\",key=\"c\",title=\"C\"} on[press]",
-				"      hz:slot#9 {name=\"leading\"}",
-				"        hz:icon#10 {name=\"hashtag\"}"
+				"  ts:section#1 {title=\"Rows\"}",
+				"    ts:item#2 {href=\"#/a\",key=\"a\",title=\"A\"} on[press]",
+				"      ts:slot#3 {name=\"leading\"}",
+				"        ts:icon#4 {name=\"hashtag\"}",
+				"    ts:item#5 {key=\"b\",selected=true,title=\"B\"} on[press]",
+				"      ts:slot#6 {name=\"leading\"}",
+				"        ts:icon#7 {name=\"hashtag\"}",
+				"    ts:item#8 {href=\"#/c\",key=\"c\",title=\"C\"} on[press]",
+				"      ts:slot#9 {name=\"leading\"}",
+				"        ts:icon#10 {name=\"hashtag\"}"
 			],
 			"count": 11,
 			"detached": []
@@ -325,16 +325,16 @@
 			],
 			"tree": [
 				"#root#0",
-				"  hz:section#1 {title=\"Rows\"}",
-				"    hz:item#8 {href=\"#/c\",key=\"c\",title=\"C\"} on[press]",
-				"      hz:slot#9 {name=\"leading\"}",
-				"        hz:icon#10 {name=\"hashtag\"}",
-				"    hz:item#5 {key=\"b\",selected=true,title=\"B\"} on[press]",
-				"      hz:slot#6 {name=\"leading\"}",
-				"        hz:icon#7 {name=\"hashtag\"}",
-				"    hz:item#2 {href=\"#/a\",key=\"a\",title=\"A\"} on[press]",
-				"      hz:slot#3 {name=\"leading\"}",
-				"        hz:icon#4 {name=\"hashtag\"}"
+				"  ts:section#1 {title=\"Rows\"}",
+				"    ts:item#8 {href=\"#/c\",key=\"c\",title=\"C\"} on[press]",
+				"      ts:slot#9 {name=\"leading\"}",
+				"        ts:icon#10 {name=\"hashtag\"}",
+				"    ts:item#5 {key=\"b\",selected=true,title=\"B\"} on[press]",
+				"      ts:slot#6 {name=\"leading\"}",
+				"        ts:icon#7 {name=\"hashtag\"}",
+				"    ts:item#2 {href=\"#/a\",key=\"a\",title=\"A\"} on[press]",
+				"      ts:slot#3 {name=\"leading\"}",
+				"        ts:icon#4 {name=\"hashtag\"}"
 			],
 			"count": 11,
 			"detached": []
@@ -355,13 +355,13 @@
 			],
 			"tree": [
 				"#root#0",
-				"  hz:section#1 {title=\"Rows\"}",
-				"    hz:item#8 {href=\"#/c\",key=\"c\",title=\"C\"} on[press]",
-				"      hz:slot#9 {name=\"leading\"}",
-				"        hz:icon#10 {name=\"hashtag\"}",
-				"    hz:item#5 {key=\"b\",selected=true,title=\"B\"} on[press]",
-				"      hz:slot#6 {name=\"leading\"}",
-				"        hz:icon#7 {name=\"hashtag\"}"
+				"  ts:section#1 {title=\"Rows\"}",
+				"    ts:item#8 {href=\"#/c\",key=\"c\",title=\"C\"} on[press]",
+				"      ts:slot#9 {name=\"leading\"}",
+				"        ts:icon#10 {name=\"hashtag\"}",
+				"    ts:item#5 {key=\"b\",selected=true,title=\"B\"} on[press]",
+				"      ts:slot#6 {name=\"leading\"}",
+				"        ts:icon#7 {name=\"hashtag\"}"
 			],
 			"count": 8,
 			"detached": []

@@ -5,19 +5,19 @@ import { create, type Primitive } from "../../../primitives.ts"
 import type { Plain } from "../../define.ts"
 
 const mount = (tag: string, props: Readonly<Record<string, Plain>>) => {
-	const primitive = create(document, `hz:${tag}`) as Primitive
+	const primitive = create(document, `ts:${tag}`) as Primitive
 	for (const [name, value] of Object.entries(props)) primitive.set(name, value)
 	document.body.append(primitive.outer)
 	return { node: primitive.outer, set: primitive.set }
 }
 
-const part = (node: Element, name: string) => node.querySelector<HTMLElement>(`[data-hz-part=${name}]`)!
+const part = (node: Element, name: string) => node.querySelector<HTMLElement>(`[data-ts-part=${name}]`)!
 
 /** The content renderers' stylesheet, with runs of whitespace as one space. */
 const sheet = () =>
-	(document.head.querySelector("style[data-hz-renderer=content]")?.textContent ?? "").replace(/\s+/g, " ")
+	(document.head.querySelector("style[data-ts-renderer=content]")?.textContent ?? "").replace(/\s+/g, " ")
 
-describe("hz:avatar initials", () => {
+describe("ts:avatar initials", () => {
 	it("draws one letter in the 16 and 20pt boxes, both from 24pt up", () => {
 		for (const size of ["regular", "xxsmall", "inline"])
 			expect(part(mount("avatar", { initials: "AL", size }).node, "initials").textContent).toBe("A")
@@ -36,7 +36,7 @@ describe("hz:avatar initials", () => {
 	})
 })
 
-describe("hz:channelIcon marks", () => {
+describe("ts:channelIcon marks", () => {
 	it("hides the hashtag from assistive tech and names a private channel's lock", () => {
 		const { node, set } = mount("channelIcon", {})
 		const glyph = part(node, "glyph")
@@ -95,7 +95,7 @@ describe("the content stylesheet", () => {
 		mount("heading", { level: "1" })
 		mount("emptyState", { title: "Nothing here" })
 		expect(sheet()).toContain(
-			"[data-hz=heading], [data-hz=emptyState] > :is([data-hz-part=title], [data-hz-part=description]) { text-wrap: balance; }",
+			"[data-ts=heading], [data-ts=emptyState] > :is([data-ts-part=title], [data-ts-part=description]) { text-wrap: balance; }",
 		)
 	})
 
@@ -103,27 +103,27 @@ describe("the content stylesheet", () => {
 		mount("avatar", { name: "Ada" })
 		const css = sheet()
 		expect(css).toContain(
-			":where([data-hz=statTile], [data-hz=composer]) { --hz-cutout: var(--hz-color-surface); }",
+			":where([data-ts=statTile], [data-ts=composer]) { --ts-cutout: var(--ts-color-surface); }",
 		)
 		expect(css).toMatch(
-			/\[data-hz=dialog\][^{]*\[data-hz=toast\], \[data-hz=commandPalette\]\) > \[data-hz-part=panel\]\) \{ --hz-cutout: var\(--hz-color-overlay\); \}/,
+			/\[data-ts=dialog\][^{]*\[data-ts=toast\], \[data-ts=commandPalette\]\) > \[data-ts-part=panel\]\) \{ --ts-cutout: var\(--ts-color-overlay\); \}/,
 		)
 		// A popover's panel holds its anchor, which is drawn in place on the page: it keeps the page's.
 		expect(css).toContain(
-			":where([data-hz=popover] > [data-hz-part=panel] > :not([data-hz-slot=anchor])) { --hz-cutout: var(--hz-color-overlay); }",
+			":where([data-ts=popover] > [data-ts-part=panel] > :not([data-ts-slot=anchor])) { --ts-cutout: var(--ts-color-overlay); }",
 		)
-		expect(css).not.toMatch(/\[data-hz=popover\][^{>]*\) > \[data-hz-part=panel\]\) \{/)
+		expect(css).not.toMatch(/\[data-ts=popover\][^{>]*\) > \[data-ts-part=panel\]\) \{/)
 		// A tile paints the page's colour, as a card does.
 		expect(css).toMatch(
-			/\[data-hz=frame\]:is\([^{]*\[data-surface=tile\][^{]*\{ --hz-cutout: var\(--hz-color-bg\); \}/,
+			/\[data-ts=frame\]:is\([^{]*\[data-surface=tile\][^{]*\{ --ts-cutout: var\(--ts-color-bg\); \}/,
 		)
 		// No ring is the page's colour outright: each reads the surface first.
-		expect(css).not.toMatch(/box-shadow: 0 0 0 [\d.]+px var\(--hz-color-bg\)/)
+		expect(css).not.toMatch(/box-shadow: 0 0 0 [\d.]+px var\(--ts-color-bg\)/)
 		expect(css).toContain(
-			"[data-hz=avatarStack]:not([data-layout=pair]) > [data-hz] { box-shadow: inset 0 0 0 1px var(--hz-cutout, var(--hz-color-bg)); }",
+			"[data-ts=avatarStack]:not([data-layout=pair]) > [data-ts] { box-shadow: inset 0 0 0 1px var(--ts-cutout, var(--ts-color-bg)); }",
 		)
 		expect(css).toContain(
-			"[data-hz=avatar][data-presence] > [data-hz-part=presence] { border-color: var(--hz-cutout, var(--hz-color-bg)); }",
+			"[data-ts=avatar][data-presence] > [data-ts-part=presence] { border-color: var(--ts-cutout, var(--ts-color-bg)); }",
 		)
 	})
 
@@ -133,10 +133,10 @@ describe("the content stylesheet", () => {
 		// Outside a media block, the only `:hover` left reveals the copy chip (touch has its own rule).
 		const outside = css.replace(/@media \([^)]*\) \{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "")
 		expect(outside.match(/[^{}]*:hover[^{}]*\{[^{}]*\}/g)?.map((rule) => rule.trim())).toEqual([
-			"[data-hz=richText] [data-hz-part=codeFrame]:hover [data-hz-part=codeCopy], [data-hz=richText] [data-hz-part=codeCopy]:focus-visible { opacity: 1; }",
+			"[data-ts=richText] [data-ts-part=codeFrame]:hover [data-ts-part=codeCopy], [data-ts=richText] [data-ts-part=codeCopy]:focus-visible { opacity: 1; }",
 		])
 		expect(css).toContain(
-			"@media (hover: none) { [data-hz=richText] [data-hz-part=codeCopy] { opacity: 1; } }",
+			"@media (hover: none) { [data-ts=richText] [data-ts-part=codeCopy] { opacity: 1; } }",
 		)
 	})
 
@@ -150,23 +150,23 @@ describe("the content stylesheet", () => {
 		expect(part(node, "code").firstElementChild?.tagName).toBe("CODE")
 		expect(part(node, "quote").tagName).toBe("BLOCKQUOTE")
 		const css = sheet()
-		expect(css).toContain("[data-hz=richText] [data-hz-part=link] { text-decoration: underline; }")
-		expect(css).toContain("[data-hz=richText] [data-hz-part=code] > code { font: inherit; }")
+		expect(css).toContain("[data-ts=richText] [data-ts-part=link] { text-decoration: underline; }")
+		expect(css).toContain("[data-ts=richText] [data-ts-part=code] > code { font: inherit; }")
 		expect(css).toMatch(
-			/\[data-hz=richText\] > \[data-hz-part=quote\]::before \{[^}]*width: var\(--hz-space-1\);[^}]*background-color: var\(--hz-color-primary\); \}/,
+			/\[data-ts=richText\] > \[data-ts-part=quote\]::before \{[^}]*width: var\(--ts-space-1\);[^}]*background-color: var\(--ts-color-primary\); \}/,
 		)
 	})
 
 	it("gives a bar banner's fill-less action the band's ink, and leaves a filled one its own", () => {
 		const { node } = mount("banner", { style: "bar", tone: "accent", title: "New messages" })
 		const css = sheet()
-		const plain = "[data-hz=banner][data-style=bar] [data-hz-slot=actions] [data-hz=button]"
+		const plain = "[data-ts=banner][data-style=bar] [data-ts-slot=actions] [data-ts=button]"
 		const scoped = `${plain}:is([data-variant=ghost], [data-variant=quiet])`
 		expect(css).toContain(`${scoped} { color: inherit; }`)
 		// Every rule on a bar's action names the fill-less variants.
 		expect(css.split(plain).length - 1).toBe(css.split(scoped).length - 1)
 		const slot = document.createElement("div")
-		slot.dataset.hzSlot = "actions"
+		slot.dataset.tsSlot = "actions"
 		const buttons = ["ghost", "quiet", "secondary", "outline"].map((variant) => {
 			const button = mount("button", { variant, label: "Jump" }).node
 			slot.append(button)
@@ -179,7 +179,7 @@ describe("the content stylesheet", () => {
 	it("draws a warning status dot in the mark's amber, which reads on a light page", () => {
 		mount("text", { dot: true, tone: "warning" })
 		expect(sheet()).toContain(
-			"[data-hz=text][data-dot][data-tone=warning]::before { background: var(--hz-color-warning-mark); }",
+			"[data-ts=text][data-dot][data-tone=warning]::before { background: var(--ts-color-warning-mark); }",
 		)
 	})
 })

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// `hz:message` (lane S5): one chat row from its `row` data and its own flags, drawn by
+/// `ts:message` (lane S5): one chat row from its `row` data and its own flags, drawn by
 /// `RowRenderer.message`, the same bitmap the list draws. Presses reach the row's targets. A row
 /// turning `entering` rises in (`messageIn`), and its reactions move as they change.
 struct HzMessage: View {

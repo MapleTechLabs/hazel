@@ -72,7 +72,7 @@ const run = (
 		// Swift's side: applies the field's `value` props by the revision rule.
 		const toNative = channel<Batch>(rand, options.latencyMs, (batch) => {
 			for (const op of batch.ops) {
-				if (op[0] === "create" && op[2] === "hz:textField") fieldId = op[1]
+				if (op[0] === "create" && op[2] === "ts:textField") fieldId = op[1]
 				if (op[0] !== "props" || op[1] !== fieldId || !("value" in op[2])) continue
 				const incoming = Revisions.decode(op[2].value)
 				if (incoming === undefined) continue
@@ -115,7 +115,7 @@ const run = (
 const chars = (text: string): Array<Key> => [...text]
 const typed = "the quick brown fox jumps over the lazy dog, then types some more words fast"
 
-describe("hz:textField revisions over the native wire", () => {
+describe("ts:textField revisions over the native wire", () => {
 	it("keeps every keystroke, in order, with late and out-of-step echoes", async () => {
 		for (const seed of [1, 2, 3, 4, 5]) {
 			const result = await run(chars(typed), { seed, latencyMs: 30 })

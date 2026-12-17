@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// `hz:ext`: an extension's placeholder (`h.extension(def, props)`). Draws the view registered under
+/// `ts:ext`: an extension's placeholder (`h.extension(def, props)`). Draws the view registered under
 /// its `ext` name with its `args`; otherwise its `fallback` slot, or nothing.
 struct HzExt: View {
     let tree: Tree
@@ -10,8 +10,8 @@ struct HzExt: View {
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let sizeClass = HazelTheme.SizeClass(horizontal)
-        let root = HazelTheme.Recipes.ext.style(sizeClass: sizeClass)
+        let sizeClass = TesseraTheme.SizeClass(horizontal)
+        let root = TesseraTheme.Recipes.ext.style(sizeClass: sizeClass)
         let name = node[prop: "ext"]?.string ?? ""
         let id = node.id
         let tree = tree
@@ -23,7 +23,7 @@ struct HzExt: View {
             } else if tree.slot("fallback", of: node) != nil {
                 VStack(alignment: .leading, spacing: 0) { SlotView(tree: tree, node: node, name: "fallback") }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .hzBox(HazelTheme.Recipes.ext.style(part: "content", sizeClass: sizeClass))
+                    .hzBox(TesseraTheme.Recipes.ext.style(part: "content", sizeClass: sizeClass))
             }
         }
         // In a screen whose content fills it, the extension is the content: edge to edge. One that only

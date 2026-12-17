@@ -38,7 +38,7 @@ export const makeBench = (props: ListProps): Bench => {
 	let pending: Array<Batch> = []
 	const native = makeNativeHost((batch) => pending.push(batch))
 	const listId = () => {
-		for (const node of native.nodes.values()) if (node.tag === "hz:list") return node.id
+		for (const node of native.nodes.values()) if (node.tag === "ts:list") return node.id
 		return undefined
 	}
 	return {

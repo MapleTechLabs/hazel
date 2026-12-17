@@ -4,7 +4,7 @@
  * and "Mark all as read"), both over the account card. Rows are links; the root owns the routes.
  */
 import { Command, Component, UiSchema } from "@effect/ui"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { IconName } from "@hazel/ui/vocabulary/options"
 import { Effect, Schema } from "effect"
 import { AccountMenu, AccountMenuProps, OrgSwitcher, OrgSwitcherProps } from "./Chrome"
@@ -65,7 +65,7 @@ export type SectionSidebarMessage = typeof SectionSidebarMessage.Type
 export const SectionSidebarEvents = UiSchema.TaggedEnum({ RequestedClose: {} })
 export type SectionSidebarEvents = typeof SectionSidebarEvents.Type
 
-export const SectionSidebar = Hazel.component({
+export const SectionSidebar = Tessera.component({
 	name: "SectionSidebar",
 	props: SectionSidebarProps,
 	model: Schema.Struct({}),

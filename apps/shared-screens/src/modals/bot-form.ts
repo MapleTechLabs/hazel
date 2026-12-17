@@ -3,7 +3,7 @@
  * with the API's name rule.
  */
 import { ApiScope } from "@hazel/domain/scopes"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import { TextField } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { BOT_SCOPES } from "../settings/integrations/scopes"
@@ -66,7 +66,7 @@ export interface BotFormMessages<Msg> {
 }
 
 /** The fields, in today's order. */
-export const botFormView = <Msg>(h: Hazel.H<Msg>, form: BotForm, on: BotFormMessages<Msg>) => [
+export const botFormView = <Msg>(h: Tessera.H<Msg>, form: BotForm, on: BotFormMessages<Msg>) => [
 	h.textField
 		.label("Name")
 		.placeholder("My bot")

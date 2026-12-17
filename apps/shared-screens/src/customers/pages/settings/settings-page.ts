@@ -3,10 +3,10 @@
  * and a card's head. The scroll column around the page is the host's (`native-pages.ts`, until the
  * customers layout draws it).
  */
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import type { Session } from "../../../app/session"
 
-type H<Msg> = Hazel.H<Msg>
+type H<Msg> = Tessera.H<Msg>
 
 /** Settings, rules and data sources are for admins and owners; members see them read-only. */
 export const isCustomersAdmin = (session: Session): boolean =>

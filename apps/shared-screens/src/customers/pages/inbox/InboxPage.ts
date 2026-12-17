@@ -10,7 +10,7 @@ import {
 	type BadgeStyle,
 	type BadgeTone,
 	type Content,
-	Hazel,
+	Tessera,
 	type IconName,
 	TextField,
 } from "@hazel/ui/vocabulary/index"
@@ -225,13 +225,13 @@ export class FocusSearch extends Command.Service<FocusSearch>()("hazel/inbox/Foc
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
-			const host = yield* Hazel.Host
+			const host = yield* Tessera.Host
 			return () =>
 				Effect.gen(function* () {
 					const refs = yield* Renderer.Refs
 					const node = yield* refs.lookup(SearchRef)
-					// SAFETY: a ref resolves to the node its host created (`Hazel.HostNode`).
-					if (Option.isSome(node)) yield* host.focus(node.value as Hazel.HostNode)
+					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
+					if (Option.isSome(node)) yield* host.focus(node.value as Tessera.HostNode)
 					return Component.noop
 				})
 		}),
@@ -263,7 +263,7 @@ const isPriority = Schema.is(Customers.IssuePriority)
 
 // COMPONENT
 
-const InboxDef = Hazel.component({
+const InboxDef = Tessera.component({
 	name: "InboxPage",
 	props: InboxProps,
 	model: InboxModel,
@@ -778,7 +778,7 @@ interface RowContext {
 	readonly membersById: ReadonlyMap<string, MemberRow>
 	readonly slasById: ReadonlyMap<string, IssueSlaRow>
 	readonly selectedId: string | null
-	readonly actions: ReadonlyArray<Hazel.NoTextInput<InboxMessage>>
+	readonly actions: ReadonlyArray<Tessera.NoTextInput<InboxMessage>>
 }
 
 const issueRow = (h: H, issue: IssueRow, context: RowContext) => {
@@ -790,7 +790,7 @@ const issueRow = (h: H, issue: IssueRow, context: RowContext) => {
 	const waiting = needsReply(issue)
 	const sla = context.slasById.get(issue.id)
 	const hasChip = slaDisplayOf(sla, context.nowMs)._tag !== "None"
-	const cell = (column: string, ...content: ReadonlyArray<Hazel.NoTextInput<InboxMessage> | null>) =>
+	const cell = (column: string, ...content: ReadonlyArray<Tessera.NoTextInput<InboxMessage> | null>) =>
 		h.tableCell.column(column).children(...content)
 	const activity = [
 		`${issue.messageCount} message${issue.messageCount === 1 ? "" : "s"}`,
@@ -944,7 +944,7 @@ const queueEmpty = (
 		icon?: IconName
 		title: string
 		description?: string
-		actions?: ReadonlyArray<Hazel.NoTextInput<InboxMessage>>
+		actions?: ReadonlyArray<Tessera.NoTextInput<InboxMessage>>
 	}>,
 ) => {
 	const empty = h.emptyState.icon(options.icon).title(options.title).description(options.description)

@@ -1,5 +1,5 @@
 /**
- * `hz:lightbox` in Chromium (PR #685's `image-viewer.browser.test.ts`, on the shared renderer): the
+ * `ts:lightbox` in Chromium (PR #685's `image-viewer.browser.test.ts`, on the shared renderer): the
  * real morph, gestures and layer stack, with plates on the page (the pictures a screen shows) and the
  * viewer opening over them. Runs in Vitest's browser mode only; `vitest run` under Node skips it.
  */
@@ -8,7 +8,7 @@ import { Effect, Fiber, Schema } from "effect"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { page } from "vitest/browser"
 import type { Attachment } from "../../../../vocabulary/content.ts"
-import { Hazel } from "../../../../vocabulary/index.ts"
+import { Tessera } from "../../../../vocabulary/index.ts"
 import * as WebHost from "../../../host.ts"
 
 const inBrowser = typeof navigator !== "undefined" && /Chrome|HeadlessChrome/.test(navigator.userAgent)
@@ -35,7 +35,7 @@ const Msg = UiSchema.TaggedEnum({
 	Changed: { index: Schema.Finite },
 })
 
-const Viewer = Hazel.component({
+const Viewer = Tessera.component({
 	name: "Viewer",
 	props: Schema.Struct({}),
 	model: Schema.Struct({ open: Schema.Boolean, index: Schema.Finite }),
@@ -124,15 +124,15 @@ const waitFor = async (check: () => boolean, timeoutMs = 3000) => {
 }
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-const stage = () => document.querySelector<HTMLDialogElement>("[data-hz=lightbox] > dialog")!
+const stage = () => document.querySelector<HTMLDialogElement>("[data-ts=lightbox] > dialog")!
 const isOpen = () => stage().hasAttribute("data-open")
-const viewport = () => stage().querySelector<HTMLElement>("[data-hz-part=viewport]")!
-const counter = () => stage().querySelector("[data-hz-part=counter]")?.textContent ?? ""
-const activeSlide = () => stage().querySelector<HTMLElement>("[data-hz-part=slide][data-active]")
-const activeZoom = () => activeSlide()?.querySelector<HTMLElement>("[data-hz-part=zoom]") ?? null
-const activeMedia = () => activeSlide()?.querySelector<HTMLImageElement>("img[data-hz-part=media]") ?? null
+const viewport = () => stage().querySelector<HTMLElement>("[data-ts-part=viewport]")!
+const counter = () => stage().querySelector("[data-ts-part=counter]")?.textContent ?? ""
+const activeSlide = () => stage().querySelector<HTMLElement>("[data-ts-part=slide][data-active]")
+const activeZoom = () => activeSlide()?.querySelector<HTMLElement>("[data-ts-part=zoom]") ?? null
+const activeMedia = () => activeSlide()?.querySelector<HTMLImageElement>("img[data-ts-part=media]") ?? null
 const plate = (at: number) => document.querySelectorAll<HTMLImageElement>("img[data-plate]")[at]!
-const flights = () => stage().querySelectorAll("[data-hz-part=flight]")
+const flights = () => stage().querySelectorAll("[data-ts-part=flight]")
 const scaleOf = (element: HTMLElement | null) =>
 	element === null ? 1 : new DOMMatrixReadOnly(getComputedStyle(element).transform).a
 const tool = (label: string) => stage().querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
@@ -148,7 +148,7 @@ const open = async (at: number) => {
 	await sleep(450)
 }
 
-describe.runIf(inBrowser)("hz:lightbox in a real browser", () => {
+describe.runIf(inBrowser)("ts:lightbox in a real browser", () => {
 	it("grows out of the pressed image, with focus in the dialog", async () => {
 		const target = plate(1)
 		target.click()
@@ -168,7 +168,7 @@ describe.runIf(inBrowser)("hz:lightbox in a real browser", () => {
 		expect(counter()).toBe("2 of 3")
 		expect(stage().hasAttribute("data-shown")).toBe(true)
 		expect(getComputedStyle(stage()).opacity).toBe("1")
-		expect(target.hasAttribute("data-hz-lightbox-plate")).toBe(true)
+		expect(target.hasAttribute("data-ts-lightbox-plate")).toBe(true)
 		// The plate stays on the page, hidden, so the image is never on screen twice.
 		expect(getComputedStyle(target).visibility).toBe("hidden")
 		expect(document.activeElement).toBe(viewport())
@@ -178,8 +178,8 @@ describe.runIf(inBrowser)("hz:lightbox in a real browser", () => {
 	it("arrow keys turn the page, and the plate the viewer closes into follows", async () => {
 		press("ArrowRight")
 		await waitFor(() => counter() === "3 of 3")
-		await waitFor(() => plate(2).hasAttribute("data-hz-lightbox-plate"))
-		expect(plate(1).hasAttribute("data-hz-lightbox-plate")).toBe(false)
+		await waitFor(() => plate(2).hasAttribute("data-ts-lightbox-plate"))
+		expect(plate(1).hasAttribute("data-ts-lightbox-plate")).toBe(false)
 		expect(getComputedStyle(plate(1)).visibility).toBe("visible")
 		expect(getComputedStyle(plate(2)).visibility).toBe("hidden")
 		press("Home")
@@ -210,7 +210,7 @@ describe.runIf(inBrowser)("hz:lightbox in a real browser", () => {
 		expect(document.activeElement).toBe(plate(0).closest("button"))
 		expect(getComputedStyle(plate(0)).visibility).toBe("visible")
 		expect(flights()).toHaveLength(0)
-		expect(document.querySelector("[data-hz-lightbox-hidden]")).toBeNull()
+		expect(document.querySelector("[data-ts-lightbox-hidden]")).toBeNull()
 	})
 
 	it("a short wheel pull snaps back", async () => {

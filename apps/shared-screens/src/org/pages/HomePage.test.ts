@@ -55,8 +55,8 @@ const start = () =>
 	Scene.start(HomePage, { session }).subscription(MEMBERS, HomeMessage.UpdatedMembers({ members }))
 
 const byProp = (tag: string, name: string, value: unknown): Locator.Locator =>
-	Locator.make(`<hz:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
-		Locator.all(root, Locator.tag(`hz:${tag}`)).filter((node) => node.props?.[name] === value),
+	Locator.make(`<ts:${tag} ${name}=${JSON.stringify(value)}>`, (root) =>
+		Locator.all(root, Locator.tag(`ts:${tag}`)).filter((node) => node.props?.[name] === value),
 	)
 const row = (title: string) => byProp("item", "title", title)
 const graceRow = row("Grace Hopper · Admin \u{1F451}")
@@ -64,7 +64,7 @@ const graceRow = row("Grace Hopper · Admin \u{1F451}")
 describe("home page", () => {
 	test("lists the members with their role; only others have actions, Message at rest", () => {
 		const s = start()
-		const titles = Locator.all(s.root, Locator.tag("hz:item")).map((node) => node.props?.["title"])
+		const titles = Locator.all(s.root, Locator.tag("ts:item")).map((node) => node.props?.["title"])
 		expect(titles).toEqual(["Ada Lovelace · Owner", "Grace Hopper · Admin \u{1F451}"])
 		expect(s.get(row("Ada Lovelace · Owner")).props?.["rowActions"]).toBeUndefined()
 		const actions = s.get(graceRow).props?.["rowActions"] as ReadonlyArray<{
@@ -115,7 +115,7 @@ describe("home page", () => {
 		expect(filterMembers(members, "HOPP").map((entry) => entry.id)).toEqual([grace])
 		expect(filterMembers(members, "ada@").map((entry) => entry.id)).toEqual([ada])
 		start()
-			.fire(Locator.tag("hz:searchField"), "change", { value: "zzz", rev: 1, edit: 0 })
+			.fire(Locator.tag("ts:searchField"), "change", { value: "zzz", rev: 1, edit: 0 })
 			.expect(byProp("emptyState", "title", "No members found matching your search"))
 			.toExist()
 	})

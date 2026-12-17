@@ -4,7 +4,7 @@
  */
 import { Command, Component, Query, UiSchema } from "@effect/ui"
 import { HazelRpc } from "@hazel/client-data"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Cause, Effect, Layer, Match, Option, Schema } from "effect"
 import { Navigate, Reload, SignOut } from "../../../app/requests"
 import { authFrame, homeLink } from "../../components/AuthFrame"
@@ -138,7 +138,7 @@ const acceptFailureMessage = (reason: AcceptFailure): string =>
 		Match.orElse(() => "Something went wrong. Please try again."),
 	)
 
-const InviteDef = Hazel.component({
+const InviteDef = Tessera.component({
 	name: "InvitePage",
 	props: InviteProps,
 	model: InviteModel,

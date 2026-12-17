@@ -1,6 +1,6 @@
 import { UiSchema } from "@effect/ui"
 import { Locator, Scene } from "@effect/ui/testing"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { describe, expect, test } from "vitest"
 import { ask, cancel, ConfirmState, closed, confirm, confirmDialog, failed } from "./ConfirmAction"
@@ -13,7 +13,7 @@ const DemoMessage = UiSchema.TaggedEnum({
 	FailedDelete: {},
 })
 
-const Demo = Hazel.component({
+const Demo = Tessera.component({
 	name: "ConfirmDemo",
 	props: Schema.Struct({}),
 	model: Schema.Struct({ confirm: ConfirmState(Schema.String) }),
@@ -43,10 +43,10 @@ const Demo = Hazel.component({
 		),
 })
 
-const dialog = Locator.tag("hz:dialog")
+const dialog = Locator.tag("ts:dialog")
 const button = (label: string): Locator.Locator =>
-	Locator.make(`<hz:button label=${label}>`, (root) =>
-		Locator.all(root, Locator.tag("hz:button")).filter((node) => node.props?.["label"] === label),
+	Locator.make(`<ts:button label=${label}>`, (root) =>
+		Locator.all(root, Locator.tag("ts:button")).filter((node) => node.props?.["label"] === label),
 	)
 
 describe("confirm action", () => {

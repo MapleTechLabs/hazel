@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// `hz:embed` (lane S5): a link preview card; a press raises `press`.
+/// `ts:embed` (lane S5): a link preview card; a press raises `press`.
 struct HzEmbed: View {
     let tree: Tree
     let node: Node

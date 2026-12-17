@@ -5,7 +5,7 @@
 import { Component, UiSchema } from "@effect/ui"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerAccountId } from "@hazel/schema"
-import { type Content, Hazel } from "@hazel/ui/vocabulary/index"
+import { type Content, Tessera } from "@hazel/ui/vocabulary/index"
 import { Cause, Match, Option, Schema } from "effect"
 import { Navigate } from "../../../app/requests"
 import { Session } from "../../../app/session"
@@ -56,7 +56,7 @@ const RANGE_LABEL = {
 const isChart = Schema.is(DailyChart)
 const decodeAccountId = Schema.decodeUnknownOption(CustomerAccountId)
 
-const SupportReportDef = Hazel.component({
+const SupportReportDef = Tessera.component({
 	name: "SupportReportPage",
 	props: SupportReportProps,
 	model: SupportReportModel,
@@ -77,7 +77,7 @@ const SupportReportDef = Hazel.component({
 })
 
 type H = Parameters<Parameters<typeof SupportReportDef.make>[0]["view"]>[0]
-type Child = Hazel.NoTextInput<SupportReportMessage>
+type Child = Tessera.NoTextInput<SupportReportMessage>
 
 // HEADER
 

@@ -17,15 +17,15 @@ export const compile = (root: FixtureNode): Batch => {
 	}
 	const node = (input: FixtureNode): number => {
 		const id = next++
-		ops.push(["create", id, `hz:${input.tag}`])
-		// A keyed node carries its key as the wire prop `key` (`row-key`), as `Hazel.key` sends it.
+		ops.push(["create", id, `ts:${input.tag}`])
+		// A keyed node carries its key as the wire prop `key` (`row-key`), as `Tessera.key` sends it.
 		const props: { readonly [name: string]: Json } =
 			input.key === undefined ? (input.props ?? {}) : { ...input.props, key: input.key }
 		if (Object.keys(props).length > 0) ops.push(["props", id, props])
 		if ((input.events ?? []).length > 0) ops.push(["events", id, input.events ?? []])
 		for (const slot of input.slots ?? []) {
 			const slotId = next++
-			ops.push(["create", slotId, "hz:slot"], ["props", slotId, { name: slot.name }])
+			ops.push(["create", slotId, "ts:slot"], ["props", slotId, { name: slot.name }])
 			for (const content of slot.children) ops.push(["insert", slotId, child(content), null])
 			ops.push(["insert", id, slotId, null])
 		}

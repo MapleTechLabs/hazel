@@ -5,7 +5,7 @@ import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { ChannelList } from "../demo/ChannelList.ts"
 import { Rows, RowsMessage } from "../demo/Rows.ts"
-import { Hazel } from "../vocabulary/index.ts"
+import { Tessera } from "../vocabulary/index.ts"
 import { makeNativeHost } from "./host.ts"
 import { Tree } from "./tree.ts"
 import { type Batch, WIRE_VERSION } from "./wire.ts"
@@ -85,7 +85,7 @@ describe("native host wire", () => {
 				(node) => node.tag !== "#root" && node.tag !== "#text",
 			)
 			const measure = Effect.gen(function* () {
-				const host = yield* Hazel.Host
+				const host = yield* Tessera.Host
 				return yield* host.measure(target!)
 			})
 			const pending = yield* Effect.forkChild(measure.pipe(Effect.provide(native.layer)))
@@ -123,7 +123,7 @@ describe("native host wire", () => {
 				Effect.provide(native.layer),
 			)
 			yield* Effect.promise(settle)
-			const ext = [...native.nodes.values()].filter((node) => node.tag === "hz:ext")
+			const ext = [...native.nodes.values()].filter((node) => node.tag === "ts:ext")
 			expect(ext.map((node) => node.sent.get("ext")?.value ?? null)).toEqual([
 				"MeshBackground",
 				"ActivityChart",
@@ -131,7 +131,7 @@ describe("native host wire", () => {
 			// An extension's own event reaches the view's handler.
 			expect(native.fire(ext[0]!.id, "Tapped", {})).toBe(true)
 			// A press on the row re-renders the view, which builds new `args` objects of the same value.
-			const row = [...native.nodes.values()].find((node) => node.tag === "hz:item")!
+			const row = [...native.nodes.values()].find((node) => node.tag === "ts:item")!
 			expect(native.fire(row.id, "press")).toBe(true)
 			yield* Effect.promise(settle)
 			// Before the scope closes: the unmount's own ops are not the screen's.
@@ -145,7 +145,7 @@ describe("native host wire", () => {
 		])
 		expect(batches).toHaveLength(2)
 		// The press batch touches only the row: the extensions' equal `args` are not sent again.
-		const row = batches[0]!.ops.find((op) => op[0] === "create" && op[2] === "hz:item")![1]
+		const row = batches[0]!.ops.find((op) => op[0] === "create" && op[2] === "ts:item")![1]
 		expect(batches[1]!.ops).toEqual([
 			["props", row, { badge: null, emphasized: null, selected: true, href: null }],
 		])

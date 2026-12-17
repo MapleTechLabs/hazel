@@ -24,17 +24,17 @@ const type = (input: HTMLInputElement, text: string) => {
 const enter = (input: HTMLInputElement) =>
 	input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))
 
-describe("hz:textField on the web", () => {
+describe("ts:textField on the web", () => {
 	it("round-trips a real input through the Model: typing, #tag transform, submit and clear", async () => {
 		const root = container()
 		await Effect.gen(function* () {
 			const app = yield* Renderer.mount(TextFieldDemo, {}, root)
 			yield* Effect.promise(settle)
-			const field = root.querySelector("[data-hz=textField]")!
+			const field = root.querySelector("[data-ts=textField]")!
 			const input = field.querySelector(
-				"label[data-hz-part=label] [data-hz-part=input]",
+				"label[data-ts-part=label] [data-ts-part=input]",
 			) as HTMLInputElement
-			expect(field.querySelector("[data-hz-part=caption]")?.textContent).toBe("Message")
+			expect(field.querySelector("[data-ts-part=caption]")?.textContent).toBe("Message")
 			expect(input.placeholder).toBe("Type, #tags go upper case")
 
 			// A burst with no turn of the scheduler in between: no echo lands mid-burst.
@@ -64,11 +64,11 @@ describe("hz:textField on the web", () => {
 			input.dispatchEvent(new Event("input", { bubbles: true }))
 			enter(input)
 			yield* Effect.promise(settle)
-			const error = field.querySelector("[data-hz-part=error]") as HTMLElement
+			const error = field.querySelector("[data-ts-part=error]") as HTMLElement
 			expect(error.hidden).toBe(false)
 			expect(error.textContent).toBe("Type something first")
 			expect(input.getAttribute("aria-describedby")).toBe(error.id)
-			expect(root.querySelectorAll("[data-hz=item]")).toHaveLength(1)
+			expect(root.querySelectorAll("[data-ts=item]")).toHaveLength(1)
 		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
 	})
 })

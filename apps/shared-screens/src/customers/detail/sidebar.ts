@@ -4,7 +4,7 @@
  */
 import { enrichmentDomainOf } from "@hazel/domain/customers"
 import type * as Customers from "@hazel/domain/customers"
-import type { Hazel } from "@hazel/ui/vocabulary/index"
+import type { Tessera } from "@hazel/ui/vocabulary/index"
 import {
 	companyPages,
 	companyTypeLabel,
@@ -39,7 +39,7 @@ import {
 	suggestionsOf,
 } from "./model"
 
-type H = Hazel.H<CustomerDetailMessage>
+type H = Tessera.H<CustomerDetailMessage>
 
 /** What the panel reads besides the Model. */
 export interface SidebarInputs {

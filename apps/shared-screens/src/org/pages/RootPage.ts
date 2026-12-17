@@ -5,7 +5,7 @@
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { OrganizationId, type UserId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { eq } from "@tanstack/db"
 import { Effect, Option, Queue, Schema, Stream } from "effect"
 import { rootRedirect } from "../../app/gate"
@@ -193,7 +193,7 @@ const settledStream = withData((data) =>
 	).pipe(Stream.take(1)),
 )
 
-const RootDef = Hazel.component({
+const RootDef = Tessera.component({
 	name: "RootPage",
 	props: RootProps,
 	model: RootModel,

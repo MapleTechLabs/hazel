@@ -2,7 +2,7 @@
 import { UiSchema } from "@effect/ui"
 import * as Customers from "@hazel/domain/customers"
 import { CustomerChannelSuggestionId } from "@hazel/schema"
-import { Hazel } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { Session } from "../../../app/session"
 import { ChannelOption } from "../../data/channels"
@@ -57,7 +57,7 @@ export const OverviewModel = Schema.Struct({
 })
 export type OverviewModel = typeof OverviewModel.Type
 
-export const OverviewDef = Hazel.component({
+export const OverviewDef = Tessera.component({
 	name: "OverviewPage",
 	props: OverviewProps,
 	model: OverviewModel,
