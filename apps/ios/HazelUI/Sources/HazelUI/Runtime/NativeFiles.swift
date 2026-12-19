@@ -73,12 +73,17 @@ public final class NativeFiles: @unchecked Sendable {
     }
 
     @MainActor static func stage(_ providers: [NSItemProvider], tree: Tree, node: Node) -> Bool {
-        guard !providers.isEmpty, tree.handles(node.id, "files") else { return false }
+        // A provider with no representation is not a file. Assign indices
+        // after filtering so a gap cannot drop or reorder a later attachment.
+        let eligible = providers.compactMap { provider in
+            provider.registeredTypeIdentifiers.first.map { (provider, $0) }
+        }
+        guard !eligible.isEmpty, tree.node(node.id) === node, !tree.insideRetiredSubtree(node.id),
+              tree.handles(node.id, "files") else { return false }
         let group = DispatchGroup()
         let files = SendableBox(NSMutableDictionary())
         let lock = NSLock()
-        for (index, provider) in providers.enumerated() {
-            guard let type = provider.registeredTypeIdentifiers.first else { continue }
+        for (index, (provider, type)) in eligible.enumerated() {
             group.enter()
             let collect: @Sendable (URL?) -> Void = { url in
                 defer { group.leave() }
@@ -94,10 +99,10 @@ public final class NativeFiles: @unchecked Sendable {
                 provider.loadFileRepresentation(forTypeIdentifier: type) { url, _ in collect(url) }
             }
         }
-        let count = providers.count
+        let count = eligible.count
         group.notify(queue: .main) { [weak tree, weak node] in
             let staged = (0..<count).compactMap { (files.value[$0] as? SendableBox<Held>)?.value }
-            guard let tree, let node, tree.node(node.id) === node, !tree.isRetired(node.id),
+            guard let tree, let node, tree.node(node.id) === node, !tree.insideRetiredSubtree(node.id),
                   tree.handles(node.id, "files") else { return discard(staged) }
             guard staged.count == count else {
                 discard(staged)

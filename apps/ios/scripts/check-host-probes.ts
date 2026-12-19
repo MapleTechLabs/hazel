@@ -23,6 +23,11 @@ const probes = {
 const required = Object.keys(obligations) as Feature[]
 // These are host-wide invariants, independent of the selected vocabulary features.
 const requiredTests = [
+	"testHoverExitDismissesOnlyItsOwnPresentation",
+	"testReenabledMenuDisplaysCurrentValueWithoutDispatching",
+	"testInlineRowSVGIsBoundedAndCached",
+	"testDropKeepsTypedFilesInSourceOrder",
+	"testAccessibleRowPressPreservesEachAttachmentID",
 	"testSVGCloseRequiresAnExplicitNextCommand",
 	"testLightboxMenuDispatchesOnlyTheCurrentLeaf",
 	"testNextStaysInTheMountedFocusScope",

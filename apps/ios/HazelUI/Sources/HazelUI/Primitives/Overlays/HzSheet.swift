@@ -102,6 +102,13 @@ struct SheetBody: View {
     let node: Node
     let sizeClass: TesseraTheme.SizeClass
 
+    var onClose: (() -> Void)? = nil
+
+    func close() {
+        if let onClose { onClose() }
+        else { tree.fire(node.id, "dismiss") }
+    }
+
     var body: some View {
         let recipe = TesseraTheme.Recipes.sheet
         let panel = recipe.style(part: "panel", options: node.options(["chrome"]), sizeClass: sizeClass)
@@ -115,9 +122,7 @@ struct SheetBody: View {
                         Text(text).hzText(title, sizeClass).lineLimit(1).accessibilityAddTraits(.isHeader)
                     }
                     Spacer(minLength: 0)
-                    OverlayCloseButton(style: recipe.style(part: "close", sizeClass: sizeClass), label: "Close") {
-                        tree.fire(node.id, "dismiss")
-                    }
+                    OverlayCloseButton(style: recipe.style(part: "close", sizeClass: sizeClass), label: "Close") { close() }
                 }
             }
             VStack(alignment: .leading, spacing: content.rowGap ?? 0) { ChildrenView(tree: tree, node: node) }

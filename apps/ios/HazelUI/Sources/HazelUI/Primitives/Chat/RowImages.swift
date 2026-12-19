@@ -1,5 +1,4 @@
 import ImageIO
-import SwiftUI
 import UIKit
 
 /// Remote pictures for drawn rows and the lightbox. A picture downloads once (its bytes are kept), then
@@ -36,11 +35,18 @@ public final class RowImages: @unchecked Sendable {
         return size
     }
 
+    /// One cache key per actual bitmap size. SVGs top out at 16 MiB in
+    /// the row's 8-bit format, even when the lightbox requests 4K.
+    private static func bucket(_ pixels: Int, for url: String) -> Int {
+        let size = bucket(pixels)
+        return url.hasPrefix("data:image/svg+xml") ? min(size, 2048) : size
+    }
+
     private static func key(_ url: String, _ bucket: Int) -> String { "\(bucket)|\(url)" }
 
     /// The picture at `url` decoded for `pixels` (its longest side), from the cache; nil starts the load.
     public func image(_ url: String, pixels: Int) -> UIImage? {
-        let bucket = Self.bucket(pixels)
+        let bucket = Self.bucket(pixels, for: url)
         let key = Self.key(url, bucket)
         if let hit = decoded.object(forKey: key as NSString) { return hit }
         load(url, bucket: bucket) { _ in }
@@ -65,7 +71,7 @@ public final class RowImages: @unchecked Sendable {
 
     /// Loads `url` decoded for `pixels`, then calls `done` on the main queue (nil when it failed).
     public func load(_ url: String, pixels: Int, _ done: @escaping @MainActor @Sendable (UIImage?) -> Void) {
-        load(url, bucket: Self.bucket(pixels)) { image in DispatchQueue.main.async { done(image) } }
+        load(url, bucket: Self.bucket(pixels, for: url)) { image in DispatchQueue.main.async { done(image) } }
     }
 
     private func load(_ url: String, bucket: Int, _ done: @escaping @Sendable (UIImage?) -> Void) {
@@ -91,19 +97,9 @@ public final class RowImages: @unchecked Sendable {
                 DispatchQueue.main.async { NotificationCenter.default.post(name: Self.loaded, object: url) }
             }
         }
-        // ImageIO cannot thumbnail the inline SVGs that Picture already supports. Share the
-        // parser and renderer and keep the result in the same bounded cache as photographs.
         if url.hasPrefix("data:image/svg+xml") {
-            DispatchQueue.main.async {
-                guard case let .svg(vector) = Picture.decode(url),
-                      vector.viewBox.width.isFinite, vector.viewBox.height.isFinite,
-                      vector.viewBox.width > 0, vector.viewBox.height > 0 else { return finish(nil) }
-                let longest = max(vector.viewBox.width, vector.viewBox.height)
-                let width = max(1, (vector.viewBox.width / longest * CGFloat(bucket)).rounded())
-                let height = max(1, (vector.viewBox.height / longest * CGFloat(bucket)).rounded())
-                let renderer = ImageRenderer(content: SVGView(image: vector).frame(width: width, height: height))
-                renderer.scale = 1
-                finish(renderer.uiImage)
+            Self.vectorQueue.async {
+                finish(Self.rasterizeSVG(url, pixels: bucket))
             }
         } else {
             fetch(url) { [weak self] data in

@@ -187,17 +187,15 @@ struct LeafAccessibility: View {
                         Button(action.label) { tree.fire(node.id, action.event, action.payload) }
                     }
                 }
-            ForEach(Array(layout.targets.enumerated()), id: \.offset) { _, target in
-                if target.event != "press" || target.payload.object?["id"] != nil || layout.targets.count == 1 {
-                    Rectangle().fill(.clear)
-                        .frame(width: target.rect.width, height: target.rect.height)
-                        .offset(x: target.rect.minX, y: target.rect.minY)
-                        .accessibilityElement()
-                        .accessibilityLabel(target.label)
-                        .accessibilityAddTraits(target.role == .link ? .isLink : target.role == .image ? .isImage : .isButton)
-                        .accessibilityAddTraits(target.selected ? .isSelected : [])
-                        .accessibilityAction { tree.fire(node.id, target.event, target.payload) }
-                }
+            ForEach(Array(layout.accessibilityTargets.enumerated()), id: \.offset) { _, target in
+                Rectangle().fill(.clear)
+                    .frame(width: target.rect.width, height: target.rect.height)
+                    .offset(x: target.rect.minX, y: target.rect.minY)
+                    .accessibilityElement()
+                    .accessibilityLabel(target.label)
+                    .accessibilityAddTraits(target.role == .link ? .isLink : target.role == .image ? .isImage : .isButton)
+                    .accessibilityAddTraits(target.selected ? .isSelected : [])
+                    .accessibilityAction { tree.fire(node.id, target.event, target.payload) }
             }
         }
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)

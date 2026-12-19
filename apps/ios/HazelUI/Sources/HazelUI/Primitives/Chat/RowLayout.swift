@@ -51,6 +51,12 @@ public final class RowLayout: @unchecked Sendable {
     public let usedWidth: CGFloat
     let items: [Item]
     public let targets: [Target]
+    /// Keep a lone press or each identified tile. With inner controls the
+    /// catch-all press covers the whole row, which already has its own label.
+    var accessibilityTargets: [Target] {
+        guard targets.count > 1 else { return targets }
+        return targets.filter { $0.event != "press" || $0.payload.object?["id"] != nil }
+    }
     public let actions: [Action]
     /// Whether the row's actions offer `selectText` (a long press on its text selects it).
     public var offersSelectText: Bool { actions.contains { $0.payload.object?["action"]?.string == "selectText" } }

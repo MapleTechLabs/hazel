@@ -54,6 +54,167 @@ final class HostContractTests: XCTestCase {
         XCTAssertEqual([presses, dismissals], [1, 1])
     }
 
+    func testReenabledMenuDisplaysCurrentValueWithoutDispatching() async throws {
+        func entries(_ value: Double, disabled: Bool) -> JSONValue {
+            [["entries": [["id": "level", "label": "Volume", "disabled": .bool(disabled),
+                 "range": ["min": 0, "max": 100, "step": 5, "value": .number(value)]]]]]
+        }
+        let (tree, node) = try control("ts:contextMenu", ["entries": entries(20, disabled: false)], ["change"])
+        let menu = HzContextMenu(tree: tree, node: node)
+        var sent = 0
+        tree.outbound = { if case .fire(1, "change", _, _) = $0 { sent += 1 } }
+        let entry = try XCTUnwrap(OverlayMenuEntry.groups(node[prop: "entries"]).first?.entries.first)
+        var shown = try XCTUnwrap(menu.adjustment(entry.id)?.value)
+        let binding = Binding(get: { shown }, set: { shown = $0 })
+        let controller = UIHostingController(rootView: menu.editor(entry, level: binding))
+        let window = host(controller)
+        defer { window.isHidden = true }
+        controller.view.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(50))
+        try tree.apply(Batch(seq: 2, ops: [.props(id: 1, changed: ["entries": entries(50, disabled: true)])]))
+        XCTAssertNil(menu.adjustment(entry.id))
+        try await Task.sleep(for: .milliseconds(100))
+        try tree.apply(Batch(seq: 3, ops: [.props(id: 1, changed: ["entries": entries(50, disabled: false)])]))
+        for _ in 0..<50 where shown != 50 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(shown, 50)
+        XCTAssertEqual(sent, 0)
+    }
+
+    func testHoverExitDismissesOnlyItsOwnPresentation() throws {
+        let tree = Tree()
+        try tree.apply(Batch(seq: 1, ops: [
+            .create(id: 4, tag: "ts:stack"), .insert(parent: 0, id: 4, before: nil),
+            .create(id: 1, tag: "ts:popover"), .props(id: 1, changed: ["open": true, "trigger": "hover"]),
+            .events(id: 1, names: ["dismiss"]), .insert(parent: 4, id: 1, before: nil),
+        ]))
+        let node = try XCTUnwrap(tree.node(1))
+        _ = try addButton(tree, to: "anchor")
+        var dismissed = 0
+        tree.outbound = { if case .fire(1, "dismiss", _, _) = $0 { dismissed += 1 } }
+        let state = PopoverActivation()
+        XCTAssertFalse(state.visible(node))
+        state.hover(true, tree: tree, node: node)
+        XCTAssertTrue(state.visible(node))
+        state.hover(false, tree: tree, node: node)
+        XCTAssertFalse(state.visible(node))
+        state.hover(false, tree: tree, node: node)
+        state.dismiss(tree: tree, node: node)
+        XCTAssertEqual(dismissed, 1)
+        state.tap()
+        state.hover(false, tree: tree, node: node)
+        XCTAssertTrue(state.visible(node))
+        let sheet = HzPopover(tree: tree, node: node).compactSheet(.compact, activation: state)
+        sheet.close()
+        XCTAssertTrue(node.flag("open"))
+        XCTAssertFalse(state.visible(node))
+        state.dismiss(tree: tree, node: node)
+        XCTAssertEqual(dismissed, 2)
+        state.hover(true, tree: tree, node: node)
+        try tree.apply(Batch(seq: 3, ops: [.props(id: 1, changed: ["trigger": "press"])]))
+        state.hover(false, tree: tree, node: node)
+        XCTAssertTrue(state.visible(node))
+        XCTAssertEqual(dismissed, 2)
+    }
+
+    func testInlineRowSVGIsBoundedAndCached() async throws {
+        let images = RowImages()
+        let xml = """
+        <svg viewBox="0 0 16 8"><path d="M0 0Z0"/><rect width="16" height="8" fill="#ff0000"/></svg>
+        """
+        let src = "data:image/svg+xml;base64," + Data(xml.utf8).base64EncodedString()
+        let result: UIImage? = await withCheckedContinuation { wait in
+            images.load(src, pixels: 4096) { wait.resume(returning: $0) }
+        }
+        let image = try XCTUnwrap(result)
+        let bitmap = try XCTUnwrap(image.cgImage)
+        XCTAssertEqual(bitmap.width, 2048)
+        XCTAssertEqual(bitmap.height, 1024)
+        XCTAssertTrue(images.image(src, pixels: 2048) === image)
+        XCTAssertTrue(images.image(src, pixels: 4096) === image)
+        XCTAssertTrue(images.best(src) === image)
+        XCTAssertEqual(RowImages.bucket(4096), 4096)
+        var rgba = [UInt8](repeating: 0, count: 4)
+        try rgba.withUnsafeMutableBytes { bytes in
+            let pixel = try XCTUnwrap(CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            pixel.draw(bitmap, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        XCTAssertEqual(rgba, [255, 0, 0, 255])
+    }
+
+    func testDropKeepsTypedFilesInSourceOrder() async throws {
+        let (tree, node) = try control("ts:composer", [:], ["files"])
+        var received: [JSONValue] = []
+        tree.outbound = { if case let .fire(1, "files", payload, _) = $0 { received.append(payload) } }
+        func provider(_ text: String) -> NSItemProvider {
+            let item = NSItemProvider()
+            item.registerDataRepresentation(forTypeIdentifier: "public.plain-text", visibility: .all) { completion in
+                completion(Data(text.utf8), nil)
+                return nil
+            }
+            return item
+        }
+        let empty = NSItemProvider()
+        XCTAssertTrue(NativeFiles.stage([provider("first"), empty, provider("last")], tree: tree, node: node))
+        for _ in 0..<100 where received.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertFalse(NativeFiles.stage([empty], tree: tree, node: node))
+        XCTAssertEqual(received.count, 1)
+        XCTAssertEqual(received.first?.object?["count"], 2)
+        let transfer = try XCTUnwrap(received.first?.object?["transfer"]?.string)
+        let files = NativeFiles.take(transfer)
+        defer { for file in files { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) } }
+        XCTAssertEqual(try files.map { try Data(contentsOf: $0.url) }, [Data("first".utf8), Data("last".utf8)])
+        XCTAssertTrue(NativeFiles.take(transfer).isEmpty)
+    }
+
+    func testAccessibleRowPressPreservesEachAttachmentID() throws {
+        let list = MessageListView(frame: CGRect(x: 0, y: 0, width: 390, height: 440))
+        let files = try ["A", "B"].map { id in
+            try XCTUnwrap(RowData.attachment(["kind": "image", "id": .string(id), "name": .string(id)]))
+        }
+        let grid = RowRenderer.attachmentGrid(files, removable: false, RowContext(width: 350))
+        var sent: [JSONValue] = []
+        list.onAccessibilityEvent = { key, event, payload in
+            XCTAssertEqual(key, 73)
+            XCTAssertEqual(event, "press")
+            sent.append(payload)
+        }
+        let actions = list.elements(73, grid).dropFirst()
+        XCTAssertEqual(actions.compactMap(\.accessibilityLabel), ["Open A", "Open B"])
+        for action in actions { XCTAssertTrue(action.accessibilityActivate()) }
+        XCTAssertEqual(sent, [["id": "A"], ["id": "B"]])
+        let first = try XCTUnwrap(grid.targets.first)
+        let row = RowLayout.Target(rect: first.rect, event: "press", payload: [:], label: "Whole", role: .button)
+        let mixed = RowLayout(width: 350, height: 200, items: [], targets: [row, first])
+        XCTAssertEqual(list.elements(73, mixed).dropFirst().compactMap(\.accessibilityLabel), ["Open A"])
+        let single = RowLayout(width: 350, height: 200, items: [], targets: [row])
+        XCTAssertEqual(list.elements(73, single).dropFirst().compactMap(\.accessibilityLabel), ["Whole"])
+
+        // Message rows have their own pressAttachment event. Activate the second
+        // image through the mounted list's real accessibility container too.
+        let controller = UIViewController()
+        let window = host(controller)
+        defer { window.isHidden = true }
+        controller.view.addSubview(list)
+        var message = try XCTUnwrap(RowData(row: ["time": "10:00", "body": [], "author": "Alex"], grouped: false))
+        message.files = files
+        list.onAccessibilityEvent = { key, event, payload in
+            XCTAssertEqual(key, 88)
+            XCTAssertEqual(event, "pressAttachment")
+            sent.append(payload)
+        }
+        list.set(keys: [88], entries: [.message(message)], dirty: [88])
+        list.layoutIfNeeded()
+        let tiles = (list.accessibilityElements as? [UIAccessibilityElement] ?? []).filter {
+            $0.accessibilityLabel == "Open B"
+        }
+        XCTAssertEqual(tiles.count, 1)
+        let second = try XCTUnwrap(tiles.first)
+        XCTAssertTrue(second.accessibilityTraits.contains([.image, .button]))
+        XCTAssertTrue(second.accessibilityActivate())
+        XCTAssertEqual(sent, [["id": "A"], ["id": "B"], ["id": "B"]])
+    }
+
     func testSVGCloseRequiresAnExplicitNextCommand() {
         for close in ["z", "Z"] {
             var scanner = PathData.Scanner(Array("1 2".utf8))

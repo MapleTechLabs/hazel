@@ -1,6 +1,37 @@
 import SwiftUI
 import UIKit
 
+/// Only pointer-owned presentations close on leave. A tap can keep a touch
+/// presentation open, and the model can pin a hovered chip by switching to press.
+@MainActor @Observable
+final class PopoverActivation {
+    private enum Source { case pointer, tap }
+    private var source: Source?
+
+    func visible(_ node: Node) -> Bool {
+        node.flag("open") && (node.string("trigger") != "hover" || node.overlayInPlace || source != nil)
+    }
+
+    func hover(_ inside: Bool, tree: Tree, node: Node) {
+        guard tree.node(node.id) === node, !tree.insideRetiredSubtree(node.id),
+              node.string("trigger") == "hover", node.flag("open"), !node.overlayInPlace else { return }
+        if inside {
+            if source == nil { source = .pointer }
+        } else if source == .pointer {
+            dismiss(tree: tree, node: node)
+        }
+    }
+
+    func tap() { source = .tap }
+    func reset() { source = nil }
+
+    func dismiss(tree: Tree, node: Node) {
+        guard visible(node), tree.node(node.id) === node else { return }
+        reset()
+        tree.fire(node.id, "dismiss")
+    }
+}
+
 // `ts:popover` on iOS (lane S3): a system popover (kept a popover on iPhone too) attached to the
 // run `anchorTo` names (a keyed leaf's run, from `RunAnchors`), else the `anchor` slot, else the
 // popover's own place. An outside tap raises `dismiss`. Presented, the system popover's own
@@ -14,8 +45,8 @@ struct HzPopover: View {
     @Environment(\.horizontalSizeClass) private var horizontal
     @Environment(\.hzOverlayViewport) private var viewport
     @Environment(\.hzBarItem) private var barItem
+    @State private var activation = PopoverActivation()
     /// The anchor view's frame on screen, so a run's global frame can be made local to it.
-    @State private var activated = false
     @State private var origin: CGRect = .zero
 
     /// A presented popover's width on a phone: the screen's, less a margin each side.
@@ -27,12 +58,9 @@ struct HzPopover: View {
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
         let panel = TesseraTheme.Recipes.popover.style(part: "panel", sizeClass: sizeClass)
-        let armed = node.string("trigger") == "hover" && !node.overlayInPlace
-        let open = node.flag("open") && (!armed || activated)
+        let open = activation.visible(node)
         let presented = Binding(get: { open }, set: { value in
-            guard open, !value else { return }
-            activated = false
-            tree.fire(node.id, "dismiss")
+            if !value { activation.dismiss(tree: tree, node: node) }
         })
         let asSheet = sizeClass == .compact && node[prop: "compactSheet"]?.bool == true
         if asSheet, node.overlayInPlace {
@@ -40,7 +68,7 @@ struct HzPopover: View {
             // the modal, outside the panel's bounds and accessibility tree.
             if open {
                 let card = TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
-                SheetBody(tree: tree, node: node, sizeClass: sizeClass)
+                compactSheet(sizeClass, activation: activation)
                     .hzOverlayPanel(card)
                     .hzEnter("sheet", part: "panel", sizeClass: sizeClass)
                     .frame(width: viewport.map { max(0, $0.width - 2 * (TesseraTheme.space["2"] ?? 8)) })
@@ -52,7 +80,7 @@ struct HzPopover: View {
                 .sheet(isPresented: presented) {
                     let card = TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
                     ScrollView {
-                        SheetBody(tree: tree, node: node, sizeClass: sizeClass)
+                        compactSheet(sizeClass, activation: activation)
                             .hzBox(card.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
                     }
                     .presentationDetents([.medium, .large])
@@ -86,6 +114,12 @@ struct HzPopover: View {
         }
     }
 
+    func compactSheet(_ sizeClass: TesseraTheme.SizeClass, activation: PopoverActivation) -> SheetBody {
+        SheetBody(tree: tree, node: node, sizeClass: sizeClass) {
+            activation.dismiss(tree: tree, node: node)
+        }
+    }
+
     /// The run `anchorTo` names (`{key, run}`) once its leaf has drawn, in the anchor view's space;
     /// else the anchor's bounds.
     private var attachment: PopoverAttachmentAnchor {
@@ -99,9 +133,9 @@ struct HzPopover: View {
 
     @ViewBuilder private var anchor: some View {
         interactiveAnchor
-            .onHover { inside in
-                if inside, node.string("trigger") == "hover" { activated = true }
-            }
+            .onHover { activation.hover($0, tree: tree, node: node) }
+            .onChange(of: node.string("trigger")) { _, _ in activation.reset() }
+            .onChange(of: node.flag("open")) { _, open in if !open { activation.reset() } }
     }
 
     @ViewBuilder private var interactiveAnchor: some View {
@@ -117,7 +151,7 @@ struct HzPopover: View {
             }
             .accessibilityElement(children: .combine)
         } else if node.string("trigger") == "hover", pressTarget == nil {
-            Button { activated = true } label: { SlotView(tree: tree, node: node, name: "anchor") }
+            Button { activation.tap() } label: { SlotView(tree: tree, node: node, name: "anchor") }
                 .buttonStyle(.plain)
         } else if tree.slot("anchor", of: node) != nil {
             SlotView(tree: tree, node: node, name: "anchor")

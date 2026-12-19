@@ -41,19 +41,41 @@ struct HzContextMenu: View {
                 }
             }
             .sheet(item: $adjusting) { entry in
-                VStack {
-                    Text(entry.label).font(.headline)
-                    if let range = adjustment(entry.id) {
-                        Slider(value: Binding(get: { min(range.max, max(range.min, level)) }, set: { value in
-                            if adjust(entry.id, to: value) { level = value }
-                        }), in: range.min...range.max, step: range.step)
-                            .accessibilityLabel(entry.label)
-                            .onChange(of: range.value) { _, value in level = value }
-                    } else {
-                        Text("This control is no longer available.")
-                    }
-                    Button("Done") { adjusting = nil }
-                }.padding().presentationDetents([.medium])
+                editor(entry, level: $level)
             }
+    }
+
+    func editor(_ entry: OverlayMenuEntry, level: Binding<Double>) -> some View {
+        MenuRangeEditor(menu: self, entry: entry, level: level) { adjusting = nil }
+    }
+}
+
+private struct MenuRangeEditor: View {
+    let menu: HzContextMenu
+    let entry: OverlayMenuEntry
+    @Binding var level: Double
+    let done: () -> Void
+
+    var body: some View {
+        let available = menu.adjustment(entry.id)
+        VStack {
+            Text(entry.label).font(.headline)
+            if let range = available {
+                Slider(value: Binding(get: { min(range.max, max(range.min, level)) }, set: { value in
+                    if menu.adjust(entry.id, to: value) { level = value }
+                }), in: range.min...range.max, step: range.step)
+                    .accessibilityLabel(entry.label)
+            } else {
+                Text("This control is no longer available.")
+            }
+            Button("Done", action: done)
+        }
+        // Keep watching while the slider is absent. Re-enabling a control
+        // reconciles the displayed value without sending a change back.
+        .onChange(of: available?.value, initial: true) { _, value in
+            if let value { level = value }
+        }
+        .padding()
+        .presentationDetents([.medium])
     }
 }

@@ -868,7 +868,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         return UIAccessibility.convertToScreenCoordinates(frame, in: self)
     }
 
-    private func elements(_ key: Int, _ layout: RowLayout) -> [UIAccessibilityElement] {
+    func elements(_ key: Int, _ layout: RowLayout) -> [UIAccessibilityElement] {
         let row = RowElement(list: self, key: key, local: nil)
         row.accessibilityLabel = layout.label
         row.accessibilityTraits = key == Self.startSpinner || key == Self.endSpinner ? .updatesFrequently : .staticText
@@ -888,7 +888,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         }
         row.accessibilityCustomActions = actions
         var out: [UIAccessibilityElement] = [row]
-        for target in layout.targets where target.event != "press" {
+        for target in layout.accessibilityTargets {
             let span = RowElement(list: self, key: key, local: target.rect)
             span.accessibilityLabel = target.label
             var traits: UIAccessibilityTraits = target.role == .link ? .link : target.role == .image ? [.image, .button] : .button
