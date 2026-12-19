@@ -26,6 +26,42 @@ final class RecipeStyleTests: XCTestCase {
         XCTAssertNotEqual(chip([.pressed]).background, chip([]).background)
     }
 
+    func testLayerOverridesResetInsetsAndPreserveUnevenCorners() {
+        let bar = TesseraTheme.Recipes.banner.style(options: ["style": "bar"], sizeClass: .compact)
+        XCTAssertEqual(bar.baseRadius, 8)
+        XCTAssertEqual(bar.baseRadiusTop, 0)
+        let remove = TesseraTheme.Recipes.button.style(
+            part: "remove", options: ["variant": "tag"], sizeClass: .compact)
+        XCTAssertEqual(remove.bleedX ?? 0, 0)
+        let back = TesseraTheme.Recipes.screen.style(
+            part: "back", options: ["surface": "detail"], sizeClass: .regular)
+        XCTAssertEqual(back.bleedX ?? 0, 0)
+        let edges = TesseraTheme.Style(paddingStart: 10, paddingBottom: 8, marginX: 6, baseRadiusTop: 1)
+        let reset = edges.merged(TesseraTheme.Style(baseRadius: 4, paddingX: 0, paddingY: 2, bleedX: 3))
+        XCTAssertNil(reset.paddingStart)
+        XCTAssertNil(reset.paddingBottom)
+        XCTAssertNil(reset.marginX)
+        XCTAssertNil(reset.baseRadiusTop)
+        XCTAssertEqual(reset.bleedX, 3)
+    }
+
+    func testBottomOnlyRadiusPreservesTheInheritedTop() {
+        let bottom = TesseraTheme.Style(baseRadiusBottom: 8)
+        XCTAssertEqual(bottom.radiusTop, 0)
+        XCTAssertEqual(bottom.radius, TesseraTheme.scaledRadius(8))
+
+        let inherited = TesseraTheme.Style(baseRadius: 4).merged(bottom)
+        XCTAssertEqual(inherited.radiusTop, TesseraTheme.scaledRadius(4))
+        XCTAssertEqual(inherited.radius, TesseraTheme.scaledRadius(8))
+        let top = TesseraTheme.Style(baseRadiusTop: 2)
+        XCTAssertEqual(top.merged(bottom).radiusTop, TesseraTheme.scaledRadius(2))
+        XCTAssertEqual(bottom.merged(top).radius, TesseraTheme.scaledRadius(8))
+
+        let uniform = inherited.merged(TesseraTheme.Style(baseRadius: 6))
+        XCTAssertNil(uniform.radiusTop)
+        XCTAssertEqual(uniform.radius, TesseraTheme.scaledRadius(6))
+    }
+
     /// Tessera v2 surfaces remap tokens with transitive closure resolved at codegen time.
     func testMediaSurfaceRemapsForegroundAndBackground() {
         let baseFg = TesseraTheme.Colors.fg.resolved(for: .base)

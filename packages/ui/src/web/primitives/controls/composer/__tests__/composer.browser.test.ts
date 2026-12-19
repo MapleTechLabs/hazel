@@ -15,6 +15,8 @@ let markdownOf: (input: HTMLElement) => string
 
 beforeAll(async () => {
 	if (!inBrowser) return
+	// Chromium inserts nonbreaking spaces in contenteditable without the input's white-space rule.
+	await import("../../../../../style/generated/tokens.css")
 	// Imported here: `vitest/browser` only loads in browser mode.
 	keyboard = (await import("vitest/browser")).userEvent.keyboard
 	Composer = await import("../../composer.ts")

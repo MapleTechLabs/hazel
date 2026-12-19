@@ -1,10 +1,19 @@
 # Hazel UI motion
 
-The motion layer of the contract: what moves in today's app (the source of truth), the named motions
-the style layer keeps for it (`src/style/tokens.ts` `keyframes` and `motion`), which primitive plays
-which (`motion` in `src/style/recipes/<tag>.ts`), and how Reduce Motion behaves. Codegen writes the web
-CSS (`tokens.css`: `@keyframes`, the `[data-motion]` rules, the reduced-motion rule) and the Swift
-theme (`TesseraTheme.Motion`: keyframes, durations, curves, per-primitive uses).
+`src/style/system.ts` links the shared control sheets and Hazel's app modules once.
+Both generators use `hazelSheets`. CSS selectors choose a track by trigger, part,
+backdrop, options and size class. In Swift, `TesseraTheme.Motion.binding` matches
+the trigger, part, backdrop and options. A binding contains a base track and may
+include a regular-width override. `HazelMotion.spec` picks the track for the current
+size class and applies any stagger for list spinners and typing dots.
+
+The system owns native sheet presentation. For inline sheets, placement selects
+the entry motion, including a drop for `placement="top"` at regular width.
+The panel's final position stays the same.
+
+The sheet compiler, vocabulary and native bridge share one Tessera 0.4.0
+revision. Import linked style definitions and host services through
+`@mapletechlabs/tessera`. The two hosts use the same generated theme and motion tables.
 
 ## Today's motion (audit, 2026-11-26)
 
@@ -82,7 +91,8 @@ panels. A one-shot motion fills both ways (`both`), so it lands on its end pose.
 no fill mode (`none`): after its one instant pass it rests at the element's own pose, not on its last
 keyframe (the progress segment at the track's start, a typing dot on its line, a skeleton at full
 opacity). On iOS, Reduce Motion (`accessibilityReduceMotion`) means a motion jumps to its end pose with
-no animation and a loop does not run.
+no animation and a loop does not run. If the setting changes during playback, a closing
+view holds its final pose until removal. Loops return to rest and resume when motion is enabled.
 
 ## The contract
 

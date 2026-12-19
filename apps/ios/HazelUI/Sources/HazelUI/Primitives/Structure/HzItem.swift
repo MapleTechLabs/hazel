@@ -46,9 +46,16 @@ struct HzItem: View {
                 case "end": .bottom
                 default: nil
                 }
-                withAnimation { scrollProxy.scrollTo(node.id, anchor: anchor) }
+                withAnimation(Self.scrollAnimation()) {
+                    scrollProxy.scrollTo(node.id, anchor: anchor)
+                }
                 return .null
             }
+    }
+
+    // A command handler stays registered from appearance to disappearance. Read the setting on each call.
+    static func scrollAnimation() -> Animation? {
+        controlAnimation(TesseraTheme.duration["normal"], reduceMotion: HazelMotion.reduced())
     }
 
     /// A row action: `action {id}`.

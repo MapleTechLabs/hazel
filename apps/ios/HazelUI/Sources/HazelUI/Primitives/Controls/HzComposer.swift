@@ -47,7 +47,7 @@ struct HzComposer: View {
                 card(s: s, sizeClass: sizeClass, disabled: disabled, canSend: canSend, placeholder: placeholder, mention: mention)
             }
         }
-        .animation(reduced ? nil : .snappy(duration: 0.15), value: node[prop: "suggestions"]?.array?.isEmpty == false || node.string("emptyText") != nil)
+        .animation(controlAnimation(s[""]!, reduceMotion: reduced), value: node[prop: "suggestions"]?.array?.isEmpty == false || node.string("emptyText") != nil)
         .onChange(of: input.text) { syncTrigger() }
         .onChange(of: input.selection) { syncTrigger() }
         .hzTextControl(tree, node, input, focus: $focused)
@@ -245,10 +245,17 @@ struct ComposerSendStyle: ButtonStyle {
             partStates: ["send": pressed ? [.pressed] : []], sizeClass: sizeClass).scale ?? 1
     }
 
+    static func releaseAnimation(pressed: Bool, enabled: Bool, reduced: Bool, sizeClass: TesseraTheme.SizeClass) -> Animation? {
+        guard enabled, !pressed else { return nil }
+        let style = TesseraTheme.Recipes.composer.style(part: "send", flags: ["canSend"], sizeClass: sizeClass)
+        return controlAnimation(style, reduceMotion: reduced)
+    }
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(Self.scale(pressed: configuration.isPressed, enabled: enabled, reduced: reduced, sizeClass: sizeClass))
-            .animation(reduced || !enabled || configuration.isPressed ? nil : .easeOut(duration: 0.15), value: configuration.isPressed)
+            .animation(Self.releaseAnimation(pressed: configuration.isPressed, enabled: enabled,
+                                             reduced: reduced, sizeClass: sizeClass), value: configuration.isPressed)
     }
 }
 

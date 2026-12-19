@@ -156,6 +156,7 @@ enum EmojiSupport {
 }
 
 private struct EmojiPanel: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let tree: Tree
     let node: Node
     let content: EmojiPickerContent
@@ -293,7 +294,7 @@ private struct EmojiPanel: View {
             ForEach(Array(content.categories.enumerated()), id: \.offset) { index, category in
                 Button {
                     searching = false
-                    withAnimation(.snappy(duration: 0.25)) { proxy.scrollTo(index, anchor: .top) }
+                    withAnimation(controlAnimation(TesseraTheme.duration["normal"], reduceMotion: reduceMotion)) { proxy.scrollTo(index, anchor: .top) }
                 } label: {
                     Image(systemName: EmojiPickerContent.symbol(category.label))
                         .font(.system(size: 17))
@@ -312,6 +313,7 @@ private struct EmojiPanel: View {
 
 /// A cell pressed: the keyboard's rounded highlight behind the glyph.
 private struct EmojiCellStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(
@@ -320,6 +322,6 @@ private struct EmojiCellStyle: ButtonStyle {
                     .opacity(configuration.isPressed ? 1 : 0)
             )
             .scaleEffect(configuration.isPressed ? 0.92 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(controlAnimation(TesseraTheme.duration["micro"], reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }

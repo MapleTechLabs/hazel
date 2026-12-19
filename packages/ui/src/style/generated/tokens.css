@@ -1524,11 +1524,11 @@
 	}
 }
 
-[data-ts="badge"][data-pill]:is([data-size="regular"], :not([data-size])) {
+[data-ts="badge"]:is([data-size="regular"], :not([data-size]))[data-pill] {
 	padding-inline: var(--ts-space-2);
 }
 
-[data-ts="badge"][data-pill][data-size="small"] {
+[data-ts="badge"][data-size="small"][data-pill] {
 	padding-inline: var(--ts-space-1_5);
 }
 
@@ -2413,101 +2413,105 @@
 	column-gap: var(--ts-space-1);
 }
 
-[data-ts="button"][data-icon-only][data-size="large"] {
+[data-ts="button"][data-size="large"][data-icon-only] {
 	width: var(--ts-space-12);
 	height: var(--ts-space-12);
 }
 
-[data-ts="button"][data-icon-only][data-size="large"] > [data-ts-part="icon"] {
+[data-ts="button"][data-size="large"][data-icon-only] > [data-ts-part="icon"] {
 	width: var(--ts-space-6);
 	height: var(--ts-space-6);
 }
 
 @media (width >= 48rem) {
-	[data-ts="button"][data-icon-only][data-size="large"] {
+	[data-ts="button"][data-size="large"][data-icon-only] {
 		width: var(--ts-space-10);
 		height: var(--ts-space-10);
 	}
 }
 
 @media (width >= 48rem) {
-	[data-ts="button"][data-icon-only][data-size="large"] > [data-ts-part="icon"] {
+	[data-ts="button"][data-size="large"][data-icon-only] > [data-ts-part="icon"] {
 		width: var(--ts-space-5);
 		height: var(--ts-space-5);
 	}
 }
 
-[data-ts="button"][data-icon-only]:is([data-size="regular"], :not([data-size])) {
+[data-ts="button"]:is([data-size="regular"], :not([data-size]))[data-icon-only] {
 	width: var(--ts-space-11);
 	height: var(--ts-space-11);
 }
 
-[data-ts="button"][data-icon-only]:is([data-size="regular"], :not([data-size])) > [data-ts-part="icon"] {
+[data-ts="button"]:is([data-size="regular"], :not([data-size]))[data-icon-only] > [data-ts-part="icon"] {
 	width: var(--ts-space-5);
 	height: var(--ts-space-5);
 }
 
 @media (width >= 48rem) {
-	[data-ts="button"][data-icon-only]:is([data-size="regular"], :not([data-size])) {
+	[data-ts="button"]:is([data-size="regular"], :not([data-size]))[data-icon-only] {
 		width: var(--ts-space-9);
 		height: var(--ts-space-9);
 	}
 }
 
 @media (width >= 48rem) {
-	[data-ts="button"][data-icon-only]:is([data-size="regular"], :not([data-size])) > [data-ts-part="icon"] {
+	[data-ts="button"]:is([data-size="regular"], :not([data-size]))[data-icon-only] > [data-ts-part="icon"] {
 		width: var(--ts-space-4_5);
 		height: var(--ts-space-4_5);
 	}
 }
 
-[data-ts="button"][data-icon-only][data-size="small"] {
+[data-ts="button"][data-size="small"][data-icon-only] {
 	width: var(--ts-space-10);
 	height: var(--ts-space-10);
 }
 
-[data-ts="button"][data-icon-only][data-size="small"] > [data-ts-part="icon"] {
+[data-ts="button"][data-size="small"][data-icon-only] > [data-ts-part="icon"] {
 	width: var(--ts-space-4_5);
 	height: var(--ts-space-4_5);
 }
 
 @media (width >= 48rem) {
-	[data-ts="button"][data-icon-only][data-size="small"] {
+	[data-ts="button"][data-size="small"][data-icon-only] {
 		width: var(--ts-space-8);
 		height: var(--ts-space-8);
 	}
 }
 
 @media (width >= 48rem) {
-	[data-ts="button"][data-icon-only][data-size="small"] > [data-ts-part="icon"] {
+	[data-ts="button"][data-size="small"][data-icon-only] > [data-ts-part="icon"] {
 		width: var(--ts-space-4);
 		height: var(--ts-space-4);
 	}
 }
 
-[data-ts="button"][data-icon-only][data-size="xsmall"] {
+[data-ts="button"][data-size="xsmall"][data-icon-only] {
 	width: var(--ts-space-8);
 	height: var(--ts-space-8);
 }
 
-[data-ts="button"][data-icon-only][data-size="xsmall"] > [data-ts-part="icon"] {
+[data-ts="button"][data-size="xsmall"][data-icon-only] > [data-ts-part="icon"] {
 	width: var(--ts-space-3_5);
 	height: var(--ts-space-3_5);
 	margin-inline: calc(var(--ts-space-0_5) * -1);
 }
 
 @media (width >= 48rem) {
-	[data-ts="button"][data-icon-only][data-size="xsmall"] {
+	[data-ts="button"][data-size="xsmall"][data-icon-only] {
 		width: var(--ts-space-7);
 		height: var(--ts-space-7);
 	}
 }
 
 @media (width >= 48rem) {
-	[data-ts="button"][data-icon-only][data-size="xsmall"] > [data-ts-part="icon"] {
+	[data-ts="button"][data-size="xsmall"][data-icon-only] > [data-ts-part="icon"] {
 		width: var(--ts-space-3);
 		height: var(--ts-space-3);
 	}
+}
+
+[data-ts="button"][data-variant="tag"] {
+	letter-spacing: normal;
 }
 
 [data-ts="button"][data-disabled] {

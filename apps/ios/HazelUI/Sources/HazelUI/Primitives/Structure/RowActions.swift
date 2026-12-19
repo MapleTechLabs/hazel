@@ -175,7 +175,7 @@ private struct RowSwipe: ViewModifier {
     private func settle(_ to: CGFloat) {
         armed = false
         rest = to
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { offset = to }
+        withAnimation(controlAnimation(TesseraTheme.duration["normal"], reduceMotion: reduceMotion)) { offset = to }
     }
 
     /// An edge's buttons in the room the row has left, the outermost at the edge; armed, it alone.
@@ -194,7 +194,7 @@ private struct RowSwipe: ViewModifier {
             }
         }
         .frame(width: width)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: armed)
+        .animation(controlAnimation(TesseraTheme.duration["fast"], reduceMotion: reduceMotion), value: armed)
     }
 }
 

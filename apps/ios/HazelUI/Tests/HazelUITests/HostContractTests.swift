@@ -830,6 +830,14 @@ final class HostContractTests: XCTestCase {
                     for reduced in [false,true] {
                         let scale = ComposerSendStyle.scale(pressed:pressed,enabled:enabled,reduced:reduced,sizeClass:size)
                         XCTAssertEqual(scale, pressed && enabled && !reduced ? 0.96 : 1, accuracy: 0.00001)
+                        let release = ComposerSendStyle.releaseAnimation(pressed: pressed, enabled: enabled,
+                                                                         reduced: reduced, sizeClass: size)
+                        if !pressed && enabled && !reduced {
+                            XCTAssertNotNil(release)
+                            XCTAssertEqual(release, controlAnimation(TesseraTheme.duration["fast"], reduceMotion: false))
+                        } else {
+                            XCTAssertNil(release)
+                        }
                     }
                 }
             }

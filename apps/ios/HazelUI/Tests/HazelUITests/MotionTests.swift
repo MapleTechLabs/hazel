@@ -33,6 +33,19 @@ final class MotionTests: XCTestCase {
         XCTAssertNil(HazelMotion.spec("item", .enter))
     }
 
+    func testLinkedPlacementAndStagger() throws {
+        let top = ["placement": "top"]
+        XCTAssertEqual(HazelMotion.spec("sheet", .enter, part: "panel", sizeClass: .regular, options: top), M.dropIn)
+        XCTAssertEqual(HazelMotion.spec("sheet", .exit, part: "panel", sizeClass: .regular, options: top), M.dropOut)
+        XCTAssertEqual(HazelMotion.spec("sheet", .enter, part: "panel", options: top), M.slideUpIn)
+        XCTAssertEqual(HazelMotion.spec("sheet", .enter, part: "panel", backdrop: true, options: top), M.scrimIn)
+        let spinner = try XCTUnwrap(HazelMotion.spec("list", .loop, part: "spinner", index: 2, count: 3))
+        XCTAssertEqual(spinner.delay, 0.4, accuracy: 0.0001)
+        XCTAssertNil(MotionTimeline(spinner, reduceMotion: true))
+        let dot = try XCTUnwrap(HazelMotion.spec("typingIndicator", .loop, part: "dot", index: 0, count: 3))
+        XCTAssertEqual(dot.delay, -0.3, accuracy: 0.0001)
+    }
+
     func testTimelineDurationsAndCurvesAreTheSpecs() throws {
         let pop = try XCTUnwrap(MotionTimeline(M.reactionPop, reduceMotion: false))
         XCTAssertEqual(pop.steps.map(\.duration), [0.45 * M.reactionPop.duration, 0.55 * M.reactionPop.duration])
@@ -196,6 +209,35 @@ final class MotionTests: XCTestCase {
         XCTAssertNil(controlAnimation(0.15, reduceMotion: false), "press transitions finish at once")
         HazelMotion.reduceOverride = false
         XCTAssertNotNil(controlAnimation(0.15, reduceMotion: false))
+    }
+
+    func testStoppingPlaybackHoldsTheExitUntilRemovalAndResetsLoops() throws {
+        let start = Date.now
+        let exit = try XCTUnwrap(MotionTimeline(M.toastOut.flippedVertically, reduceMotion: false))
+        var playback = MotionPlayback.running(exit, since: start)
+        let halfway = playback.frame(at: start.addingTimeInterval(exit.duration / 2))
+        XCTAssertGreaterThan(halfway.opacity, 0)
+        XCTAssertLessThan(halfway.opacity, 1)
+        playback.finish()
+        XCTAssertFalse(playback.isRunning)
+        XCTAssertEqual(playback.frame(at: start).opacity, 0)
+        XCTAssertEqual(playback.frame(at: start.addingTimeInterval(1)), MotionFrame(exit.end))
+
+        let loop = try XCTUnwrap(MotionTimeline(M.progressSweep, reduceMotion: false))
+        playback = .running(loop, since: start)
+        playback.finish()
+        XCTAssertFalse(playback.isRunning)
+        XCTAssertEqual(playback.frame(at: start), .rest)
+    }
+
+    func testScrollCommandReadsReduceMotionForEachInvocation() {
+        let animation = HzItem.scrollAnimation
+        HazelMotion.reduceOverride = false
+        XCTAssertNotNil(animation())
+        HazelMotion.reduceOverride = true
+        XCTAssertNil(animation())
+        HazelMotion.reduceOverride = false
+        XCTAssertNotNil(animation())
     }
 
     func testReduceMotionRemovesAClosingToastAtOnce() throws {

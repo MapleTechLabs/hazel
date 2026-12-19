@@ -58,10 +58,6 @@ private struct TypingDots: UIViewRepresentable {
 
     final class DotsView: UIView {
         private var dots: [CALayer] = []
-        /// The web renderer's stagger (`chat/styles.ts`: -0.3s, -0.15s, 0), not in the contract yet
-        /// (GAPS `motion-stagger`).
-        private static let stagger: [Double] = [0.3, 0.15, 0]
-
         func configure(size: CGFloat, gap: CGFloat, color: TesseraTheme.ThemedColor, dark: Bool, reduce: Bool) {
             if dots.isEmpty {
                 for _ in 0..<3 {
@@ -70,16 +66,18 @@ private struct TypingDots: UIViewRepresentable {
                     dots.append(dot)
                 }
             }
-            let spec = HazelMotion.spec("typingIndicator", .loop, part: "dot")
-            let timeline = HazelMotion.enabled ? spec.flatMap { MotionTimeline($0, reduceMotion: reduce) } : nil
+            let start = CACurrentMediaTime()
             for (i, dot) in dots.enumerated() {
                 dot.frame = CGRect(x: CGFloat(i) * (size + gap), y: 0, width: size, height: size)
                 dot.cornerRadius = size / 2
                 dot.backgroundColor = color.ui(dark).cgColor
-                guard let timeline else { dot.removeAllAnimations(); continue }
-                guard dot.animation(forKey: "bounce") == nil else { continue }
+                guard HazelMotion.enabled, !reduce else { dot.removeAllAnimations(); continue }
+                guard dot.animation(forKey: "bounce") == nil,
+                      let spec = HazelMotion.spec("typingIndicator", .loop, part: "dot", index: i, count: dots.count),
+                      let timeline = MotionTimeline(spec, reduceMotion: reduce)
+                else { continue }
                 let bounce = timeline.layerAnimation(size: dot.bounds.size)
-                bounce.beginTime = CACurrentMediaTime() - Self.stagger[i]
+                bounce.beginTime = start + timeline.delay
                 dot.add(bounce, forKey: "bounce")
             }
         }

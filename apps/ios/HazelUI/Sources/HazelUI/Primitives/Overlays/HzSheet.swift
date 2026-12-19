@@ -3,7 +3,7 @@ import SwiftUI
 // `ts:sheet` on iOS (lane S3): a system sheet, with medium and large detents in the compact size class
 // and a form sheet in the regular one. Its title row has a close button; it and a swipe down raise
 // `dismiss`, and the sheet closes when the view sets `open` false. In place it draws the panel.
-// Presented, the system sheet's own slide plays; in place the recipe's `slideUpIn`/`scaleIn`.
+// Presented sheets use native motion. Inline panels use their linked placement and size class.
 // `p5-sheet-detents`: on compact `detent` sets its height: `fit` its content's (measured; `medium`
 // until measured), `medium` half the screen and draggable to `large`, `large` the whole height. The
 // regular size class keeps its form sheet. `persistent` turns off the swipe down (`dismiss` comes only
@@ -31,6 +31,7 @@ struct HzSheet: View {
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
+        let options = node.options(["chrome", "placement"])
         if node.overlayInPlace {
             if node[prop: "open"]?.bool == true {
                 VStack(spacing: 0) {
@@ -42,8 +43,8 @@ struct HzSheet: View {
                         Spacer(minLength: gutter)
                     }
                     SheetBody(tree: tree, node: node, sizeClass: sizeClass)
-                        .hzOverlayPanel(TesseraTheme.Recipes.sheet.style(part: "panel", options: node.options(["chrome"]), sizeClass: sizeClass))
-                        .hzEnter("sheet", part: "panel", sizeClass: sizeClass)
+                        .hzOverlayPanel(TesseraTheme.Recipes.sheet.style(part: "panel", options: options, sizeClass: sizeClass))
+                        .hzEnter("sheet", part: "panel", sizeClass: sizeClass, options: options)
                         .frame(maxWidth: sizeClass == .regular ? regularWidth : nil)
                 }
                 .frame(maxWidth: .infinity)
@@ -52,7 +53,7 @@ struct HzSheet: View {
         } else {
             Color.clear.frame(width: 0, height: 0)
                 .sheet(isPresented: overlayDismissBinding(tree, node, node[prop: "open"]?.bool == true)) {
-                    let panel = TesseraTheme.Recipes.sheet.style(part: "panel", options: node.options(["chrome"]), sizeClass: sizeClass)
+                    let panel = TesseraTheme.Recipes.sheet.style(part: "panel", options: options, sizeClass: sizeClass)
                     Group {
                         if node[prop: "fill"]?.bool == true {
                             // `fill`: the content has the sheet's height and scrolls itself.
@@ -111,7 +112,7 @@ struct SheetBody: View {
 
     var body: some View {
         let recipe = TesseraTheme.Recipes.sheet
-        let panel = recipe.style(part: "panel", options: node.options(["chrome"]), sizeClass: sizeClass)
+        let panel = recipe.style(part: "panel", options: node.options(["chrome", "placement"]), sizeClass: sizeClass)
         let header = recipe.style(part: "header", sizeClass: sizeClass)
         let title = recipe.style(part: "title", sizeClass: sizeClass)
         let content = recipe.style(part: "content", sizeClass: sizeClass)
