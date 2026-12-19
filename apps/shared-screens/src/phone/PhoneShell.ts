@@ -21,11 +21,8 @@ import { AppTab, frameOf, Install, pageOf, TABS, tabOf } from "../app/screens"
 import { Session } from "../app/session"
 import { initialsOf } from "../channel-sidebar/model"
 import { MessageId, UserId } from "@hazel/schema"
-import { CustomerRawDataModal } from "../customers/modals/CustomerRawDataModal"
-import { DeleteMessageModal } from "../modals/DeleteMessageModal"
-import { CreateDmModal } from "../modals/CreateDmModal"
-import { FeedbackModal } from "../modals/FeedbackModal"
-import { ClearStatus, SetStatusModal } from "../modals/SetStatusModal"
+import { ClearStatus } from "../modals/SetStatusModal"
+import { phoneModal } from "./modals"
 import { moreHrefsOf } from "../org/pages/more/hrefs"
 import { statusStream, UserStatus } from "../shell/queries"
 import { VoiceCallGlance, VoicePresence } from "../app/voice"
@@ -696,74 +693,12 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 									.size("small"),
 							)
 			// The open modal, over the current screen; it closes itself (`RequestedClose`).
-			const shown = model.modal
 			const modal =
-				shown === null
+				model.modal === null
 					? []
 					: [
-							Match.value(shown.modal).pipe(
-								Match.when("CreateDm", () =>
-									CreateDmModal(h, {
-										key: `modal:${shown.instance}`,
-										props:
-											shown.modal === "CreateDm" && shown.userId
-												? { session, initialUserId: shown.userId }
-												: { session },
-										onEmit: {
-											RequestedClose: () =>
-												PhoneShellMessage.ClosedModal({ instance: shown.instance }),
-										},
-									}),
-								),
-								Match.when("CustomerRawData", () =>
-									shown.modal === "CustomerRawData"
-										? CustomerRawDataModal(h, {
-												key: `modal:${shown.instance}`,
-												props: { json: shown.json },
-												onEmit: {
-													RequestedClose: () =>
-														PhoneShellMessage.ClosedModal({
-															instance: shown.instance,
-														}),
-												},
-											})
-										: null,
-								),
-								Match.when("DeleteMessage", () =>
-									shown.modal === "DeleteMessage"
-										? DeleteMessageModal(h, {
-												key: `modal:${shown.instance}`,
-												props: { messageId: shown.messageId },
-												onEmit: {
-													RequestedClose: () =>
-														PhoneShellMessage.ClosedModal({
-															instance: shown.instance,
-														}),
-												},
-											})
-										: null,
-								),
-								Match.when("SetStatus", () =>
-									SetStatusModal(h, {
-										key: `modal:${shown.instance}`,
-										props: { session, nowMs: model.nowMs },
-										onEmit: {
-											RequestedClose: () =>
-												PhoneShellMessage.ClosedModal({ instance: shown.instance }),
-										},
-									}),
-								),
-								Match.when("Feedback", () =>
-									FeedbackModal(h, {
-										key: `modal:${shown.instance}`,
-										props: {},
-										onEmit: {
-											RequestedClose: () =>
-												PhoneShellMessage.ClosedModal({ instance: shown.instance }),
-										},
-									}),
-								),
-								Match.exhaustive,
+							phoneModal(h, model.modal, session, model.nowMs, (instance) =>
+								PhoneShellMessage.ClosedModal({ instance }),
 							),
 						]
 			const toasts = model.toasts.map(({ id, toast }) =>

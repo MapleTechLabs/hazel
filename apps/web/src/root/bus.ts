@@ -3,11 +3,11 @@
  * (`shared-screens/src/app/requests.ts`, sent by `commands.ts`'s Layer) and Activity's "Mark all as
  * read" (`children.ts`). The shell's `appRequests` Subscription receives them.
  *
- * One `AppBus` (a `PubSub`) per page; `publish` / `listen` / `events` are its edges for the shell's
+ * One `AppBus` (a `PubSub`) per page; `publish` / `events` are its edges for the shell's
  * synchronous callbacks and the call engine.
  */
 import type { AppRequest } from "@hazel/shared-screens/app/requests"
-import { Context, Effect, Layer, PubSub, type Scope, Stream } from "effect"
+import { Context, Effect, Layer, PubSub, Stream } from "effect"
 
 export type BusEvent =
 	/** What a page asks the app for; the shell acts on it. */
@@ -21,8 +21,6 @@ export class AppBus extends Context.Service<AppBus>()("hazel/web/AppBus", {
 		publish: (event: BusEvent): Effect.Effect<void> => Effect.asVoid(PubSub.publish(pubsub, event)),
 		/** Every event published while the stream runs. */
 		events: Stream.fromPubSub(pubsub),
-		/** A subscription for the scope; it hears every event published once this returns. */
-		subscribe: PubSub.subscribe(pubsub),
 	})),
 }) {
 	static readonly layer = Layer.effect(this, this.make)
@@ -36,16 +34,6 @@ const bus: AppBus["Service"] = Effect.runSync(AppBus.make)
 
 /** Publishes `event` now: the bus is unbounded, so this never waits. */
 export const publish = (event: BusEvent): void => Effect.runSync(bus.publish(event))
-
-/** `listener` hears every event from now until the scope closes; it is listening once this returns. */
-export const listen = (listener: (event: BusEvent) => void): Effect.Effect<void, never, Scope.Scope> =>
-	Effect.flatMap(bus.subscribe, (subscription) =>
-		Stream.fromSubscription(subscription).pipe(
-			Stream.runForEach((event) => Effect.sync(() => listener(event))),
-			Effect.forkScoped,
-			Effect.asVoid,
-		),
-	)
 
 /** Every event published while the stream runs. */
 export const events: Stream.Stream<BusEvent> = bus.events

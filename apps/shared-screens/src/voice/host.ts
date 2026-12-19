@@ -64,7 +64,7 @@ export interface CallHostApi {
 	/** The ringtone at `volume`, for as long as the stream runs. */
 	readonly ringtone: (volume: number) => Stream.Stream<never>
 	/** A ring in a window of its own, and what was pressed there; empty where there is none. */
-	readonly systemFallback?: (channelId: string, startedAtMs: number) => Stream.Stream<boolean>
+	readonly systemFallback?: (channelId: ChannelId, startedAtMs: number) => Stream.Stream<boolean>
 	readonly ringWindow: (caller: RingCaller) => Stream.Stream<RingAnswer>
 }
 

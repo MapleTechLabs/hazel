@@ -2,7 +2,7 @@
  * What the native app's shell (`Hazel/AppRuntime.swift`) gives its script, on `__native.shell`:
  * the install it talks to and the way to change it.
  */
-import type { UserId } from "@hazel/schema"
+import type { ChannelId, UserId } from "@hazel/schema"
 
 /** The install the app talks to (`ChosenServer`, else the build's own). */
 export interface ShellServer {
@@ -97,7 +97,7 @@ export interface ShellVoice {
 	/** The system rings for the app's DM calls (CallKit): false in the simulator and China mainland. */
 	readonly systemRings: boolean
 	readonly canOfferAnswer?: (
-		channelId: string,
+		channelId: ChannelId,
 		startedAt: number,
 		report: (allowed: boolean) => void,
 	) => void
