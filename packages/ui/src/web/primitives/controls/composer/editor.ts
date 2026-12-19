@@ -3,7 +3,7 @@
  * owns it, runs the revision rule over `markdown()` and hands Model edits to `receive`.
  */
 import { history } from "prosemirror-history"
-import type { Node as ProseMirrorNode } from "prosemirror-model"
+import { Fragment, Slice, type Node as ProseMirrorNode } from "prosemirror-model"
 import { EditorState, PluginKey, Selection, TextSelection, type Transaction } from "prosemirror-state"
 import { EditorView, type NodeView } from "prosemirror-view"
 import { carriesFiles, transferFiles } from "./files.ts"
@@ -37,6 +37,7 @@ export interface ComposerEditor {
 	readonly renamed: () => void
 	/** Focuses and selects `start..end`, offsets in the markdown text (clamped). */
 	readonly select: (start: number, end: number) => void
+	readonly readSelection: () => { start: number; end: number } | undefined
 	/** Ends the view and its document listeners. */
 	readonly destroy: () => void
 }
@@ -88,18 +89,34 @@ const views = new WeakMap<Element, EditorView>()
 /** The editor whose editable element this is (today's `composerEditorOf`, for harnesses that type). */
 export const editorOf = (element: Element): EditorView | undefined => views.get(element)
 
-/** The document position whose markdown prefix first reaches `offset` (a binary search over cuts). */
-const positionAt = (doc: ProseMirrorNode, offset: number): number => {
-	let low = 0
-	let high = doc.content.size
-	if (offset <= 0) return Selection.atStart(doc).from
-	if (offset >= toMarkdown(doc).length) return Selection.atEnd(doc).to
-	while (low < high) {
-		const middle = Math.floor((low + high) / 2)
-		if (toMarkdown(doc.cut(0, middle)).length < offset) low = middle + 1
-		else high = middle
+/** A cut adds closing fences and table rules after the caret. Mark a position
+ * in an immutable copy so the normal serializer counts only the syntax before it. */
+const sourcePositions = (doc: ProseMirrorNode) => {
+	const source = toMarkdown(doc)
+	let marker = "\uE000"
+	while (source.includes(marker)) marker += "\uE001"
+	const point = new Slice(Fragment.from(doc.type.schema.text(marker)), 0, 0)
+	const offsetAt = (position: number) => {
+		if (position === 0) return 0
+		if (position === doc.content.size) return source.length
+		const at = doc.resolve(position)
+		const caret = at.parent.inlineContent ? position : Selection.findFrom(at, -1, true)?.to
+		if (caret === undefined) return 0
+		return toMarkdown(doc.replace(caret, caret, point)).indexOf(marker)
 	}
-	return low
+	const positionAt = (offset: number) => {
+		if (offset <= 0) return Selection.atStart(doc).from
+		if (offset >= source.length) return Selection.atEnd(doc).to
+		let low = 0
+		let high = doc.content.size
+		while (low < high) {
+			const middle = Math.floor((low + high) / 2)
+			if (offsetAt(middle) < offset) low = middle + 1
+			else high = middle
+		}
+		return low
+	}
+	return { offsetAt, positionAt }
 }
 
 const sameTrigger = (a: Trigger | null, b: Trigger | null) => a?.kind === b?.kind && a?.query === b?.query
@@ -120,6 +137,9 @@ export const createEditor = (mount: HTMLElement, host: EditorHost): ComposerEdit
 		{ mount },
 		{
 			state,
+			// Chromium inserts nonbreaking spaces into contenteditable without pre-wrap,
+			// changing the draft and hiding triggers following a space.
+			attributes: { style: "white-space: pre-wrap" },
 			editable: () => editable,
 			nodeViews: { mention: mentionView(host) },
 			handlePaste: (current, event) => {
@@ -158,10 +178,21 @@ export const createEditor = (mount: HTMLElement, host: EditorHost): ComposerEdit
 		},
 		refresh: () => view.dispatch(view.state.tr),
 		renamed: () => view.setProps({ nodeViews: { mention: mentionView(host) } }),
+		readSelection: () => {
+			if (!view.hasFocus() || view.composing) return undefined
+			const { doc, selection } = view.state
+			const { offsetAt } = sourcePositions(doc)
+			return {
+				start: offsetAt(selection.from),
+				end: offsetAt(selection.to),
+			}
+		},
 		select: (start, end) => {
+			if (view.composing) return
 			const { doc } = view.state
-			const from = positionAt(doc, Math.min(start, end))
-			const to = positionAt(doc, Math.max(start, end))
+			const { positionAt } = sourcePositions(doc)
+			const from = positionAt(Math.min(start, end))
+			const to = positionAt(Math.max(start, end))
 			view.focus()
 			view.dispatch(
 				view.state.tr.setSelection(TextSelection.between(doc.resolve(from), doc.resolve(to))),

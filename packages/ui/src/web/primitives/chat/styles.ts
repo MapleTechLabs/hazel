@@ -699,6 +699,8 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`display: flex; align-items: center; column-gap: ${space("2")}; min-height: ${space("3")};
 		color: ${color("muted-fg")}; ${type("caption")}`,
 	],
+	// Keep the live region mounted, with no layout gap once the last typer leaves.
+	[`[data-ts="typingIndicator"]:has(> ${p("label")}[hidden])`, "min-height: 0;"],
 	[`[data-ts="typingIndicator"] ${p("dots")}`, `display: flex; column-gap: ${space("1")};`],
 	[
 		`[data-ts="typingIndicator"] ${p("dot")}`,

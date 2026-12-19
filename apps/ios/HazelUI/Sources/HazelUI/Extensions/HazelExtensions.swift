@@ -14,6 +14,8 @@ public enum HazelExtensions {
     private static var registry: [String: Draw] = [:]
     /// Extensions that only present (a sheet): their placeholder takes no room, not even its margin.
     private static var presenters: Set<String> = []
+    /// A snapshot for the JS thread. Raw providers cannot satisfy typed contracts.
+    public private(set) static var providerEvents: [String: [String]] = [:]
 
     /// Every name registered on this platform.
     public static var registered: Set<String> { Set(registry.keys) }
@@ -21,6 +23,8 @@ public enum HazelExtensions {
 
     /// Registers `name` with its props as raw JSON (the placeholder's `args`).
     public static func register<V: View>(_ name: String, draw: @escaping @MainActor (JSONValue, @escaping Send) -> V) {
+        providerEvents.removeValue(forKey: name)
+        presenters.remove(name)
         registry[name] = { args, send in AnyView(draw(args, send)) }
     }
 
@@ -28,20 +32,22 @@ public enum HazelExtensions {
     /// that do not decode draw the fallback and log once per value.
     /// `presents`: the view only presents (a sheet) and takes no room in place.
     public static func register<P: Decodable, V: View>(
-        _ name: String, props: P.Type, presents: Bool = false, draw: @escaping @MainActor (P, @escaping Send) -> V
+        _ name: String, props: P.Type, events: [String] = [], presents: Bool = false, draw: @escaping @MainActor (P, @escaping Send) -> V
     ) {
+        providerEvents[name] = events
         if presents { presenters.insert(name) } else { presenters.remove(name) }
         registry[name] = { args, send in
             do {
                 return AnyView(draw(try args.decode(P.self), send))
             } catch {
-                log.error("\(name, privacy: .public): props do not decode: \(error, privacy: .public)")
+                log.error("\(name, privacy: .public): props do not decode")
                 return nil
             }
         }
     }
 
     public static func unregister(_ name: String) {
+        providerEvents.removeValue(forKey: name)
         registry.removeValue(forKey: name)
         presenters.remove(name)
     }

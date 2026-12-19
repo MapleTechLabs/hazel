@@ -2,6 +2,32 @@
 // Do not edit: each tag's view is its lane's own file (`Primitives/<Group>/Hz<Tag>.swift`).
 import SwiftUI
 
+enum HostFeature: String, CaseIterable {
+    case protectedEntry = "textField.secret"
+    case explicitCopy = "textField.copyable"
+    case cancelContext = "composer.context"
+    case secondaryAction = "dialog.secondaryActions"
+    case adjustRange = "contextMenu.change"
+    case searchAndCreate = "select.footer"
+    case reorder = "tabBar.move"
+    case mediaOverflow = "attachmentGrid.pressMore"
+    case mixedSelection = "toggle.indeterminate"
+    case measuredJump = "list.scrollTo"
+
+    static let installed: [HostFeature] = [
+        HzTextField.protectedEntry,
+        HzTextField.explicitCopy,
+        HzComposer.cancelContext,
+        HzDialog.secondaryAction,
+        HzContextMenu.adjustRange,
+        HzSelect.searchAndCreate,
+        HzTabBar.reorder,
+        HzAttachmentGrid.mediaOverflow,
+        HzToggle.mixedSelection,
+        HzList.measuredJump,
+    ]
+}
+
 public enum HazelVocabulary {
     /// Every `hazel` tag this build draws, with the lane that owns its view.
     public static let lanes: [String: String] = [

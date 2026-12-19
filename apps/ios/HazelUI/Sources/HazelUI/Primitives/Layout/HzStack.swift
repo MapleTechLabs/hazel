@@ -29,6 +29,7 @@ struct HzStack: View {
             .hzInset(style)
             .environment(\.hzInRow, true)
             .hzFillWidth(!inRow)
+            .layoutValue(key: HzFlow.MeasureWithinLine.self, value: true)
         } else if style.layout == .row {
             HStack(alignment: Self.vertical(align), spacing: style.gap ?? 0) {
                 ChildrenView(tree: tree, node: node)

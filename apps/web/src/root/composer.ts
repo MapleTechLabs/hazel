@@ -155,7 +155,7 @@ const filesLayer = Layer.effect(
 		const context = yield* Effect.context<HazelRpc | HazelApiClient>()
 		return ComposerFiles.of({
 			pick: Effect.map(pickWithInput("any", true), holdFiles),
-			dropped: Effect.sync(() => holdFiles(takeDropped())),
+			dropped: () => Effect.sync(() => holdFiles(takeDropped())),
 			upload: ({ localId, organizationId, channelId }) => {
 				const entry = held.get(localId)
 				if (entry === undefined)

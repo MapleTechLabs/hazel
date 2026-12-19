@@ -3,10 +3,10 @@
  * in JavaScriptCore (`entry.ts`), so op counts and bytes agree across both.
  */
 import { Renderer } from "@effect/ui"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 import { makeNativeHost } from "../native/host.ts"
 import type { Batch, Json } from "../native/wire.ts"
-import { type ListProps, MessageList } from "./MessageList.ts"
+import { type ListProps, MessageList, ListMessage } from "./MessageList.ts"
 
 export interface Taken {
 	readonly batches: ReadonlyArray<Batch>
@@ -36,6 +36,13 @@ export const defaults = (option: ListProps["option"], initial = 3000): ListProps
 
 export const makeBench = (props: ListProps): Bench => {
 	let pending: Array<Batch> = []
+	// Benchmark-only messages are direct model input. Keep the native vocabulary closed.
+	let send: ((message: typeof ListMessage.Type) => void) | undefined
+	const command = Schema.Union([
+		Schema.Struct({ kind: Schema.Literals(["older", "new"]) }),
+		Schema.Struct({ kind: Schema.Literal("react"), id: Schema.String }),
+	])
+	const viewport = Schema.Struct({ first: Schema.Finite, last: Schema.Finite })
 	const native = makeNativeHost((batch) => pending.push(batch))
 	const listId = () => {
 		for (const node of native.nodes.values()) if (node.tag === "ts:list") return node.id
@@ -44,11 +51,20 @@ export const makeBench = (props: ListProps): Bench => {
 	return {
 		start: () => {
 			Effect.gen(function* () {
-				yield* Renderer.mount(MessageList, props, native.container)
+				const root = yield* Renderer.mount(MessageList, props, native.container)
+				send = (message) => root.send(message)
 				return yield* Effect.never
 			}).pipe(Effect.provide(native.layer), Effect.scoped, Effect.runFork)
 		},
 		fire: (event, payload = {}) => {
+			if (send && event === "bench" && Schema.is(command)(payload)) {
+				send(ListMessage.Bench({ command: payload }))
+				return true
+			}
+			if (send && event === "viewport" && Schema.is(viewport)(payload)) {
+				send(ListMessage.Viewport(payload))
+				return true
+			}
 			const id = listId()
 			return id === undefined ? false : native.fire(id, event, payload)
 		},

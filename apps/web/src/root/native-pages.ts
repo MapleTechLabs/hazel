@@ -20,6 +20,7 @@ import { clientData } from "~/db/client"
 import { shareOrigin } from "~/utils/share-origin"
 import { forgetReturnTo, readReturnTo } from "../auth/return-to"
 import { readLastOrganization } from "../data/last-organization"
+import { getTauriAutostart } from "../platform/tauri"
 import { hasUpdater, isDesktop } from "../platform/desktop"
 import { AppRoute, hrefOf, organizationRoute } from "../route"
 import { ShellDms } from "./children"
@@ -698,7 +699,11 @@ const webPages = (h: H, inputs: NativeInputs): PageTable<Content | null> => {
 				h,
 				MySettingsDesktopPage(h, {
 					key,
-					props: { hasAutostart: isDesktop, hasUpdates: hasUpdater, update: inputs.desktopUpdate },
+					props: {
+						hasAutostart: isDesktop && getTauriAutostart() !== undefined,
+						hasUpdates: hasUpdater,
+						update: inputs.desktopUpdate,
+					},
 					fallback,
 				}),
 			),

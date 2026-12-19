@@ -1,7 +1,24 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { resolve } from "node:path"
 import { crc32, deflateSync } from "node:zlib"
-import { describe, expect, it } from "vitest"
-import { type Allowlist, pairDrift, updatedKnown, verdictOf } from "./compare-platforms.ts"
+import { describe, expect, it, vi } from "vitest"
+import { expectedCases } from "./fixture-matrix.ts"
+import { runs, webShotName } from "./shoot.ts"
+import {
+	type Allowlist,
+	comparePlatforms,
+	iosName,
+	pairDrift,
+	updatedKnown,
+	verdictOf,
+} from "./compare-platforms.ts"
 import { decodePng, type Image } from "./png.ts"
+
+it("matches Swift Character boundaries in native capture names", () => {
+	expect(iosName("channelIcon/default.emoji-🧑🏽‍🚀")).toBe("default.emoji-_")
+	expect(iosName("text/space e\u0301/🧪")).toBe("space____")
+})
 
 /**
  * A PNG of `image` (8-bit RGBA, no filters): what the runners write, built here; `cicp` tags its
@@ -69,6 +86,56 @@ const shot = (
 
 describe("compare-platforms", () => {
 	const base = shot(160, 80, { x: 16, y: 16, size: 48 })
+
+	it("keeps all pairs and fails without updating the baseline when a page throws", () => {
+		const folder = mkdtempSync(resolve(tmpdir(), "hazel-comparison-"))
+		const webShots = resolve(folder, "web")
+		const capture = resolve(folder, "native")
+		const allowlistFile = resolve(folder, "allowlist.json")
+		const options = { webShots, capture, allowlistFile }
+		const tag = "typingIndicator"
+		const fixtures = expectedCases(undefined, tag)
+		const png = encodePng(base)
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {})
+		try {
+			mkdirSync(resolve(capture, tag), { recursive: true })
+			const report = runs.flatMap(({ theme, sizeClass }) => {
+				const run = theme + "-" + sizeClass
+				const dir = resolve(webShots, run)
+				mkdirSync(dir, { recursive: true })
+				return fixtures.map(({ id }) => {
+					writeFileSync(resolve(dir, webShotName(id)), png)
+					writeFileSync(resolve(capture, tag, iosName(id) + "." + run + ".png"), png)
+					return { run, id, outcome: "pass", detail: "drawn" }
+				})
+			})
+			writeFileSync(resolve(webShots, "scope.json"), JSON.stringify({ tags: tag, capture }))
+			const page = {
+				run: "light-compact",
+				id: "(page)",
+				outcome: "fail",
+				detail: "synthetic page error",
+			}
+			const input = resolve(webShots, "report.json")
+			writeFileSync(input, JSON.stringify([...report, page]))
+			for (const update of [false, true]) {
+				expect(comparePlatforms({ ...options, update })).toBe(1)
+				const result = JSON.parse(readFileSync(resolve(webShots, "cross-platform.json"), "utf8"))
+				expect(result.pairs).toHaveLength(report.length)
+				expect(result.pageErrors).toEqual([page])
+				expect(existsSync(allowlistFile)).toBe(false)
+			}
+			expect(errors).toHaveBeenCalledWith("FAIL light-compact (page): synthetic page error")
+			writeFileSync(input, JSON.stringify(report))
+			expect(comparePlatforms({ ...options, update: false })).toBe(0)
+			expect(
+				JSON.parse(readFileSync(resolve(webShots, "cross-platform.json"), "utf8")).pageErrors,
+			).toEqual([])
+		} finally {
+			errors.mockRestore()
+			rmSync(folder, { recursive: true, force: true })
+		}
+	})
 
 	it("decodes what it encodes", () => {
 		const decoded = decodePng(encodePng(base))
@@ -226,4 +293,29 @@ describe("verdictOf", () => {
 	it("fails when nothing was compared, so a drift in the shot names cannot pass it", () => {
 		expect(verdictOf(allowlist, []).failures).toHaveLength(1)
 	})
+})
+
+it("rejects a translated control, a missing right side, and two different flat fills", () => {
+	const base = shot(240, 80, { x: 16, y: 16, size: 48 })
+	const moved = shot(240, 80, { x: 148, y: 16, size: 48 })
+	const solid = shot(240, 80, { x: 0, y: 0, size: 0 })
+	const dark = { ...solid, data: solid.data.map((_, i) => (i % 4 === 3 ? 255 : 24)) }
+	const extra = shot(240, 80, { x: 16, y: 16, size: 48 })
+	for (let y = 16; y < 64; y++)
+		for (let x = 150; x < 210; x++) extra.data.set([40, 40, 40, 255], (y * 240 + x) * 4)
+	for (const [a, b] of [
+		[base, moved],
+		[base, extra],
+		[solid, dark],
+	] as const) {
+		expect(pairDrift(a, b, 255).drift).toBeGreaterThan(0.2)
+		expect(pairDrift(b, a, 255).drift).toBe(pairDrift(a, b, 255).drift)
+	}
+})
+
+it("retains the origin when text rounding changes the frame within a column", () => {
+	const first = shot(242, 80, { x: 16, y: 16, size: 48 })
+	const second = shot(244, 80, { x: 148, y: 16, size: 48 })
+	expect(pairDrift(first, second, 255).drift).toBeGreaterThan(0.2)
+	expect(pairDrift(second, first, 255).drift).toBeGreaterThan(0.2)
 })

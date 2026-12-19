@@ -41,6 +41,7 @@ export type CallRingEnd =
 			readonly _tag: "Ended"
 			readonly callerId: UserId
 			readonly startedAt: number
+			readonly originalStart?: true
 			readonly inCall: ReadonlyArray<UserId>
 	  }
 	/** `answerers` just joined the call: their own ring stops. */
@@ -48,24 +49,43 @@ export type CallRingEnd =
 			readonly _tag: "Answered"
 			readonly callerId: UserId
 			readonly startedAt: number
+			readonly originalStart?: true
 			readonly answerers: ReadonlyArray<UserId>
 	  }
+
+type CallOrigin = NonNullable<schema.VoiceParticipantRow["callOrigin"]>
+type Present = VoiceParticipantWire & { readonly callOrigin?: CallOrigin | null }
+
+/** The ring outlives the first participant. Fall back to the earliest visible
+ * join only for calls already in progress when the column was added. */
+export const callOriginOf = (before: ReadonlyArray<Present>): CallOrigin | undefined => {
+	const saved = before.find((row) => row.callOrigin != null)?.callOrigin
+	if (saved) return saved
+	const first = before.reduce<Present | undefined>(
+		(earliest, row) => (earliest === undefined || row.joinedAt < earliest.joinedAt ? row : earliest),
+		undefined,
+	)
+	return first && { userId: first.userId, joinedAt: first.joinedAt, inferred: true }
+}
 
 /**
  * Whether `before` to `after` stops a still-ringing call's ring, at `nowMs`. The call started when
  * its first participant (the caller) joined: the `startedAt` its ring carried. Pure.
  */
 export const callRingEndOf = (
-	before: ReadonlyArray<VoiceParticipantWire>,
+	before: ReadonlyArray<Present>,
 	after: ReadonlyArray<VoiceParticipantWire>,
 	nowMs: number,
 ): CallRingEnd => {
-	const caller = before.reduce<VoiceParticipantWire | undefined>(
-		(first, row) => (first === undefined || row.joinedAt < first.joinedAt ? row : first),
-		undefined,
-	)
+	const caller = callOriginOf(before)
 	if (caller === undefined || !isRinging(caller.joinedAt, nowMs)) return { _tag: "None" }
-	const call = { callerId: caller.userId, startedAt: caller.joinedAt }
+	// Preserve provenance through the outbox. Older workers may use a
+	// remaining participant's join time after a group starter leaves.
+	const call = {
+		callerId: caller.userId,
+		startedAt: caller.joinedAt,
+		originalStart: caller.inferred ? undefined : (true as const),
+	}
 	if (after.length === 0) return { _tag: "Ended", ...call, inCall: before.map((row) => row.userId) }
 	const was = new Set(before.map((row) => row.userId))
 	const answerers = after
@@ -184,7 +204,13 @@ export const endDmCallRing = Effect.fn("OrgObject.endDmCallRing")(function* (
 			enqueueEffect(
 				CallRingUserEffects.endCallRing,
 				{ kind: "user", id: userId },
-				{ organizationId, channelId, startedAt: end.startedAt, reason },
+				{
+					organizationId,
+					channelId,
+					startedAt: end.startedAt,
+					originalStart: end.originalStart,
+					reason,
+				},
 				{ id: `call-ring-end:${channelId}:${end.startedAt}:${userId}` },
 			),
 		{ discard: true },

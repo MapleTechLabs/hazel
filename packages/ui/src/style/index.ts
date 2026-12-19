@@ -1,7 +1,7 @@
 /**
  * `@hazel/ui/style` — Tessera styles and Hazel's linked sheets.
  */
-export * from "@mapletechlabs/tessera-sheets/style"
+export * from "@mapletechlabs/tessera/style"
 export {
 	hazelBuilder,
 	hazelRecipes,
@@ -9,5 +9,5 @@ export {
 	hazelTokens,
 	hazelVocabularyEnums,
 	type TesseraTokenNames,
-} from "@mapletechlabs/tessera-sheets/hazel"
+} from "@mapletechlabs/tessera/hazel"
 export { hazelAppSystem, hazelSheets } from "./system.ts"

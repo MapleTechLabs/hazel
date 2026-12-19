@@ -36,6 +36,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
     /// A long press on row `key`; true when the row took it (else its text becomes selectable).
     public var onLongPress: ((Int) -> Bool)?
     /// An accessibility element of row `key` was activated with this target's or action's event.
+    var handlesRowPress: ((Int) -> Bool)?
     public var onAccessibilityEvent: ((Int, String, JSONValue) -> Void)?
     /// The live view for hosted row `key` (`ListEntry.hosted`), asked when it comes into view. The
     /// list keeps it, hidden, while the row is in view or drawn ahead (so scrolling past never reloads
@@ -226,6 +227,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         let atBottom = (stickToBottom && isAtBottom) || (keys.isEmpty && anchorAtEnd)
         let atTop = keys.isEmpty && !anchorAtEnd
         for key in dirty {
+            rendering.removeValue(forKey: key)?.cancel()
             layouts[key] = nil
             dropImage(key)
             accessibilityCache[key] = nil
@@ -611,7 +613,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
             DispatchQueue.main.async {
                 guard let self else { return }
                 // A newer render of this row took over (a picture arrived meanwhile): this one is stale.
-                if let current = self.rendering[key], current !== work { return }
+                guard let work, !work.isCancelled, self.rendering[key] === work else { return }
                 self.rendering[key] = nil
                 guard self.indexOf[key] != nil, self.context == c, let image else { return }
                 if self.layouts[key] == nil { self.layouts[key] = made }
@@ -693,21 +695,62 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         scroll.setContentOffset(CGPoint(x: 0, y: y), animated: animated)
     }
 
-    public func scroll(toRow childIndex: Int, animated: Bool) {
-        let i = given.keys.count - 1 - childIndex + (loadingEnd ? 1 : 0)
-        guard i >= 0, i < heights.count else { return }
-        let top = scroll.contentOffset.y, visible = bounds.height - scroll.contentInset.top - scroll.contentInset.bottom
-        var y = top
-        if offsets[i] < top + scroll.contentInset.top { y = offsets[i] - scroll.contentInset.top }
-        else if offsets[i + 1] > top + scroll.contentInset.top + visible { y = offsets[i + 1] - scroll.contentInset.top - visible }
-        scroll.setContentOffset(CGPoint(x: 0, y: y), animated: animated)
+    /// Both the lookup and the offset are in physical (newest first) order, including spinners.
+    func reveal(_ key: Int, center: Bool) throws -> JSONValue {
+        layoutIfNeeded()
+        guard window != nil, let i = indexOf[key], i < heights.count, !isPlaceholder(i),
+              !scroll.isDragging else { throw CommandError("row unavailable") }
+        // A background measurement can otherwise move the target relative to the bottom
+        // anchor after we reply. Measure the intervening viewport, including cached estimates.
+        var first = i
+        var distance: CGFloat = 0
+        while first >= 0 {
+            let id = keys[first]
+            if !isPlaceholder(first) {
+                let layout = layouts[id] ?? Self.make(id, entries[first], context)
+                layouts[id] = layout
+                heights[first] = layout.height
+            }
+            distance += heights[first] + gapAbove(first)
+            if distance >= bounds.height * 2 || first == 0 { break }
+            first -= 1
+        }
+        shiftOffsets(from: first)
+        accessibilityElementsCache = nil
+        let inset = scroll.contentInset
+        let visible = bounds.height - inset.top - inset.bottom
+        guard visible > 0 else { throw CommandError("empty viewport") }
+        let top = scroll.contentOffset.y + inset.top
+        var target = top
+        if center { target = offsets[i] + (heights[i] - visible) / 2 }
+        else if offsets[i] < top { target = offsets[i] }
+        else if offsets[i] + heights[i] > top + visible { target = offsets[i] + heights[i] - visible }
+        let y = max(0, min(target, scroll.contentSize.height - visible))
+        scroll.setContentOffset(CGPoint(x: 0, y: y - inset.top), animated: false)
+        show()
+        let row = screenRect(i)
+        let viewport = CGRect(x: 0, y: inset.bottom, width: bounds.width, height: visible)
+        let delta = row.midY - viewport.midY
+        let clamped = abs(y - target) > 0.5
+        guard viewport.intersects(row), !center || clamped || abs(delta) <= 2 else {
+            throw CommandError("row not aligned")
+        }
+        return ["placement": .string(center ? (clamped ? "clamped" : "exact") : "nearest"),
+                "delta": .number(Double(delta))]
+    }
+
+    func page(up: Bool) {
+        let inset = scroll.contentInset
+        let distance = max(0, bounds.height - inset.top - inset.bottom) * 0.875
+        let y = scroll.contentOffset.y + (up ? distance : -distance)
+        scroll.setContentOffset(CGPoint(x: 0, y: max(-inset.top, min(y, scroll.contentSize.height + inset.bottom - bounds.height))), animated: false)
     }
 
     // MARK: presses
 
     /// Row `i`'s rect in this view's (unflipped) coordinates.
     private func screenRect(_ i: Int) -> CGRect {
-        CGRect(x: insetX, y: bounds.height - (offsets[i + 1] - scroll.contentOffset.y), width: rowWidth, height: heights[i])
+        CGRect(x: insetX, y: bounds.height - (offsets[i] + heights[i] - scroll.contentOffset.y), width: rowWidth, height: heights[i])
     }
 
     /// The row under `point` (this view's coordinates) and the point in the row's own coordinates.
@@ -717,6 +760,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         let i = index(at: y)
         guard i < keys.count, y >= 0 else { return nil }
         let rect = screenRect(i)
+        guard rect.contains(point) else { return nil }
         return (i, CGPoint(x: point.x - rect.minX, y: point.y - rect.minY))
     }
 
@@ -825,7 +869,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         return UIAccessibility.convertToScreenCoordinates(frame, in: self)
     }
 
-    private func elements(_ key: Int, _ layout: RowLayout) -> [UIAccessibilityElement] {
+    func elements(_ key: Int, _ layout: RowLayout) -> [UIAccessibilityElement] {
         let row = RowElement(list: self, key: key, local: nil)
         row.accessibilityLabel = layout.label
         row.accessibilityTraits = key == Self.startSpinner || key == Self.endSpinner ? .updatesFrequently : .staticText
@@ -845,13 +889,27 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         }
         row.accessibilityCustomActions = actions
         var out: [UIAccessibilityElement] = [row]
-        for target in layout.targets where target.event != "press" {
+        let targets = withObservationTracking {
+            layout.accessibilityTargets(pressHandled: handlesRowPress?(key) ?? (onAccessibilityEvent != nil))
+        } onChange: { [weak self] in
+            // A press can be inherited. Ancestor changes need not redraw a row.
+            MainActor.assumeIsolated {
+                self?.accessibilityCache[key] = nil
+                self?.accessibilityElementsCache = nil
+            }
+        }
+        for target in targets {
             let span = RowElement(list: self, key: key, local: target.rect)
             span.accessibilityLabel = target.label
             var traits: UIAccessibilityTraits = target.role == .link ? .link : target.role == .image ? [.image, .button] : .button
             if target.selected { traits.insert(.selected) }
             span.accessibilityTraits = traits
-            span.activate = { [weak self] in self?.onAccessibilityEvent?(key, target.event, target.payload) }
+            span.activate = { [weak self] in
+                guard let self, let send = self.onAccessibilityEvent,
+                      !target.isRowPress || self.handlesRowPress?(key) != false else { return false }
+                send(key, target.event, target.payload)
+                return true
+            }
             out.append(span)
         }
         return out
@@ -881,6 +939,15 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
             if let pending = rendering.removeValue(forKey: key) { pending.cancel() }
             if layers[key] != nil, let i = indexOf[key] { render(key, index: i, context: c, urgent: true) }
         }
+    }
+
+    func windowFrame(ofMention run: Int, in key: Int) -> CGRect? {
+        guard window != nil, layers[key] != nil, let index = indexOf[key], let layout = layouts[key],
+              let target = layout.targets.first(where: { $0.event == "pressMention" && $0.payload.object?["run"]?.number == Double(run) })
+        else { return nil }
+        let row = screenRect(index)
+        let rect = target.rect.offsetBy(dx: row.minX, dy: row.minY).intersection(bounds)
+        return rect.isEmpty ? nil : convert(rect, to: nil)
     }
 
     /// Where the tile of attachment `id` is on screen (window coordinates), among the rows in view.
@@ -917,7 +984,7 @@ private final class RowElement: UIAccessibilityElement {
     weak var list: MessageListView?
     let key: Int
     let local: CGRect?
-    var activate: (() -> Void)?
+    var activate: (() -> Bool)?
 
     init(list: MessageListView, key: Int, local: CGRect?) {
         self.list = list
@@ -932,7 +999,6 @@ private final class RowElement: UIAccessibilityElement {
     }
 
     override func accessibilityActivate() -> Bool {
-        activate?()
-        return activate != nil
+        activate?() ?? false
     }
 }

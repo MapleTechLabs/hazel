@@ -71,7 +71,7 @@ export class ComposerFiles extends Context.Service<
 		/** The platform's picker; a cancelled pick is no files. */
 		readonly pick: Effect.Effect<ReadonlyArray<HeldFile>>
 		/** The files of the composer's last `files` event (a drop or a paste on it). */
-		readonly dropped: Effect.Effect<ReadonlyArray<HeldFile>>
+		readonly dropped: (transfer?: string) => Effect.Effect<ReadonlyArray<HeldFile>>
 		/** Uploads a held file to the channel: progress, then how it ended. */
 		readonly upload: (args: {
 			readonly localId: string

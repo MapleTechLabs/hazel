@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Owned by lane S2. `ts:choiceGroup`: one choice or several (`multiple`) in one of the recipe's looks.
-// A single choice in the `segmented` style is the system segmented control (a `Picker`); every other
+// System presentation uses a Picker for a single text-only segment group. Every other
 // look is the recipe's own rows: radio or checkbox rows (`list`), cards (in `columns` on the regular
 // size class, a joined column otherwise), wrapping chips, or colour swatches. Controlled: a tap raises
 // `change {selected}` (several in the options' order, as the web) and what shows follows `selected`.
@@ -87,7 +87,8 @@ private struct ChoiceOptions: View {
         let container = TesseraTheme.Recipes.choiceGroup.style(
             part: "options", options: options, flags: flags, states: states, sizeClass: sizeClass)
         // The system segmented control holds text only, and cannot disable one segment.
-        if style == "segmented", !multiple, choices.allSatisfy({ $0.disabled != true }) {
+        if node.presentation.mode == .system, style == "segmented", !multiple,
+           choices.allSatisfy({ $0.disabled != true && $0.icon == nil && $0.image == nil }) {
             segmented
         } else {
             switch style {
@@ -259,7 +260,7 @@ private struct OptionFace: ButtonStyle {
             let selectedSegment = face.style == "segmented" && face.on
             return HStack(spacing: option.gap ?? 0) {
                 icon(part)
-                Text(face.choice.label).hzText(part("optionLabel"), face.sizeClass).lineLimit(1)
+                Text(face.choice.label).hzText(option.merged(part("optionLabel")), face.sizeClass).lineLimit(1)
                 badge(part)
             }
             .frame(minHeight: option.minHeight)

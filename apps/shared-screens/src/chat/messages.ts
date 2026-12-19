@@ -200,7 +200,8 @@ export const MessageListMessage = UiSchema.TaggedEnum({
 	ReceivedControl: { command: ListCommand },
 	/** The history reaches the jump's target, which has `newerCount` newer messages; null when it cannot. */
 	LocatedJump: { messageId: MessageId, newerCount: Schema.NullOr(Schema.Finite) },
-	EndedHighlight: { messageId: MessageId },
+	ScrollFinished: { key: Schema.String, attempt: Schema.Int, applied: Schema.Boolean },
+	EndedHighlight: { messageId: MessageId, attempt: Schema.Int },
 	/** The thread's starter message (`starterId`), from the parent channel. */
 	UpdatedStarter: { message: Schema.NullOr(ChatMessage) },
 	/** Whether any of the list's overlays is open (`overlayOpenOf`), on each change. */

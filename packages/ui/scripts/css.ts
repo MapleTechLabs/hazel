@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera-sheets/css"
+export * from "@mapletechlabs/tessera/css"

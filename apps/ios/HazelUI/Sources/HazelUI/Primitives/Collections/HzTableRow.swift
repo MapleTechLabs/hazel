@@ -144,6 +144,8 @@ struct HzTableRow: View {
 
     /// A list row: the leading column's cell (and the actions) on the first line, each other column a
     /// labelled line under it; an empty cell draws no line.
+    private var isBand: Bool { node.parent.flatMap(tree.node)?.string("frame") == "band" }
+
     private func listRow(_ layout: TableLayout, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         let placed = cells(layout)
         let primary = placed.first { $0.column.key == layout.primary?.key } ?? placed.first
@@ -181,7 +183,9 @@ struct HzTableRow: View {
             }
         }
         .padding(.horizontal, TableMetrics.space("4"))
-        .padding(.vertical, TableMetrics.space(footer ? "2.5" : "3"))
+        // An unframed band already has separators. Keep the compact spacing
+        // between its labelled rows and retain the standard minimum target.
+        .padding(.vertical, TableMetrics.space(footer ? "2.5" : (isBand ? "2" : "3")))
         .frame(minHeight: footer ? TableMetrics.footerHeight : TableMetrics.rowHeight)
     }
 

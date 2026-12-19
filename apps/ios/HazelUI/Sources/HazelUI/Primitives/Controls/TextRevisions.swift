@@ -16,7 +16,7 @@ struct TextRevisions: Equatable {
 
     /// A local edit: the next revision and the change to send; a no-op edit sends nothing.
     mutating func edit(_ next: String) -> Change? {
-        guard next != text else { return nil }
+        guard !next.utf16.elementsEqual(text.utf16) else { return nil }
         rev += 1
         text = next
         history[rev] = next
@@ -36,7 +36,7 @@ struct TextRevisions: Equatable {
         }
         // A Model edit against revision `r` while the user typed on: keep what was appended since.
         history = history.filter { $0.key >= r }
-        if let base = history[r], text.hasPrefix(base) {
+        if let base = history[r], text.utf16.starts(with: base.utf16), text.prefix(base.count).utf16.count == base.utf16.count {
             text = incoming.text + text.dropFirst(base.count)
         }
         rev += 1
@@ -48,7 +48,9 @@ struct TextRevisions: Equatable {
     /// A wire `value` prop: `{text, rev, edit}`, or nothing usable.
     static func decode(_ value: JSONValue?) -> Incoming? {
         guard let object = value?.object, let text = object["text"]?.string,
-              let rev = object["rev"]?.number, let edit = object["edit"]?.number
+              let rev = object["rev"]?.number, let edit = object["edit"]?.number,
+              (0...9_007_199_254_740_991).contains(rev), (0...9_007_199_254_740_991).contains(edit),
+              rev.rounded() == rev, edit.rounded() == edit
         else { return nil }
         return Incoming(text: text, rev: Int(rev), edit: Int(edit))
     }
@@ -64,7 +66,14 @@ extension TextRevisions.Change {
 @MainActor
 @Observable
 final class RevisionedText {
+    @ObservationIgnored weak var editor: UITextView?
     private(set) var revisions = TextRevisions()
+    /// A model edit accepted during composition belongs to the new draft.
+    /// The editor still displays the old draft until the IME releases it.
+    @ObservationIgnored var deferredReplacement = false
+    /// A model replacement invalidates a field's reveal permission. Local typing,
+    /// acknowledgements and refused stale values all retain the same generation.
+    private(set) var replacement = 0
     var selection: TextSelection?
     @ObservationIgnored private var tree: Tree?
     @ObservationIgnored private var id: NodeId = -1
@@ -98,19 +107,55 @@ final class RevisionedText {
     /// A `value` prop from the Model, by the revision rule.
     func receive(_ value: JSONValue?) {
         guard let incoming = TextRevisions.decode(value) else { return }
-        if let change = revisions.receive(incoming) { fire("change", change) }
+        let before = revisions.current
+        let change = revisions.receive(incoming)
+        let changed = !before.value.utf16.elementsEqual(revisions.text.utf16)
+        if changed { replacement += 1 }
+        if editor?.markedTextRange != nil, changed || revisions.edit > before.edit {
+            deferredReplacement = true
+        }
+        if let change { fire("change", change) }
     }
 
-    func submit() { fire("submit", revisions.current) }
-
-    /// `select {start, end}` in UTF-16 offsets (the web's `setSelectionRange`), clamped to the text.
-    func select(_ args: JSONValue) {
-        let units = text.utf16
-        func index(_ key: String) -> String.Index {
-            let offset = min(max(0, Int(args.object?[key]?.number ?? 0)), units.count)
-            return String.Index(utf16Offset: offset, in: text)
+    func submit() {
+        if let editor, editor.markedTextRange != nil {
+            // UIKit may synchronously call the delegate while unmarking.
+            let keepDraft = deferredReplacement
+            editor.unmarkText()
+            if !keepDraft { type(ComposerMarkup.markdown(editor.attributedText ?? NSAttributedString())) }
         }
-        let start = index("start"), end = max(start, index("end"))
+        fire("submit", revisions.current)
+    }
+
+    /// Keep a view-local reference frame. Only the responder inside this control's
+    /// region in this window can confirm focus or a native selection.
+    @ObservationIgnored weak var region: UIView?
+    var responder: (UIView & UITextInput)? {
+        guard let region, let window = region.window else { return nil }
+        let bounds = region.convert(region.bounds, to: window)
+        func find(_ view: UIView) -> (UIView & UITextInput)? {
+            if view.isFirstResponder, let field = view as? (UIView & UITextInput),
+               bounds.intersects(view.convert(view.bounds, to: window)) { return field }
+            for child in view.subviews { if let match = find(child) { return match } }
+            return nil
+        }
+        return find(window)
+    }
+
+    /// UITextInput offsets are UTF-16. Reject a range that would split a composed character.
+    func select(_ args: JSONValue) throws {
+        func index(_ key: String) throws -> String.Index {
+            guard let raw = args.object?[key]?.number, let offset = Int(exactly: raw),
+                  offset >= 0, offset <= text.utf16.count else { throw CommandError("invalid selection") }
+            let candidate = String.Index(utf16Offset: offset, in: text)
+            guard candidate == text.endIndex || text.indices.contains(candidate) else {
+                throw CommandError("selection splits a character")
+            }
+            return candidate
+        }
+        let start = try index("start"), end = try index("end")
+        guard start <= end else { throw CommandError("inverted range") }
+        guard editor?.markedTextRange == nil, responder?.markedTextRange == nil else { throw CommandError("composing") }
         selection = TextSelection(range: start ..< end)
     }
 
@@ -131,6 +176,17 @@ final class RevisionedText {
     }
 }
 
+private struct FieldRegion: UIViewRepresentable {
+    let input: RevisionedText
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        input.region = view
+        return view
+    }
+    func updateUIView(_ uiView: UIView, context: Context) { input.region = uiView }
+}
+
 extension View {
     /// What every text control does with its node: take `value` by the revision rule, report focus
     /// and blur when the view handles them, and answer `focus`, `blur` and (when `select`) `select`.
@@ -144,7 +200,8 @@ extension View {
     func hzTextControl(
         _ tree: Tree, _ node: Node, _ input: RevisionedText, focus focused: Binding<Bool>, select: Bool = true
     ) -> some View {
-        onAppear { input.attach(tree, node) }
+        background { FieldRegion(input: input).allowsHitTesting(false) }
+            .onAppear { input.attach(tree, node) }
             .onChange(of: node.props["value"], initial: true) { _, value in
                 input.attach(tree, node)
                 input.receive(value)
@@ -154,15 +211,71 @@ extension View {
                 if tree.handles(node.id, event) { tree.fire(node.id, event) }
             }
             .hazelCommands(tree, node) { name, args in
+                guard name == .blur || (!node.flag("disabled") && !(node.flag("secret") && node.flag("readOnly"))) else {
+                    throw CommandError("disabled")
+                }
                 switch name {
                 case .focus: focused.wrappedValue = true
                 case .blur: focused.wrappedValue = false
                 case .select where select:
-                    input.select(args)
+                    try input.select(args)
                     focused.wrappedValue = true
                 default: throw CommandError("\(node.tag) does not handle \(name.rawValue)")
                 }
-                return nil
+                if let editor = input.editor {
+                    for _ in 0..<20 {
+                        try Task.checkCancellation()
+                        guard editor.window != nil, tree.node(node.id) === node else { throw CommandError("detached") }
+                        if editor.isFirstResponder == (name != .blur) {
+                            if name == .select {
+                                let shown = editor.attributedText ?? NSAttributedString()
+                                let start = ComposerMarkup.markdownOffset(editor.selectedRange.location, in: shown)
+                                let end = ComposerMarkup.markdownOffset(NSMaxRange(editor.selectedRange), in: shown)
+                                if Double(start) != args.object?["start"]?.number || Double(end) != args.object?["end"]?.number {
+                                    try await Task.sleep(for: .milliseconds(16))
+                                    continue
+                                }
+                                return ["focused": true, "start": .number(Double(start)), "end": .number(Double(end))]
+                            }
+                            return ["focused": .bool(editor.isFirstResponder)]
+                        }
+                        try await Task.sleep(for: .milliseconds(16))
+                    }
+                    throw CommandError("responder unavailable")
+                }
+                var setNativeRange = false
+                for _ in 0..<20 {
+                    try Task.checkCancellation()
+                    guard input.region?.window != nil, tree.node(node.id) === node, !tree.insideRetiredSubtree(node.id)
+                    else { throw CommandError("detached") }
+                    let field = input.responder
+                    if name == .blur {
+                        if field == nil && !focused.wrappedValue { return ["focused": false] }
+                    } else if let field, focused.wrappedValue {
+                        if name != .select { return ["focused": true] }
+                        // SwiftUI can reset the initial selection when the UIKit field takes
+                        // focus. Apply the validated range to the active editor, then read it back.
+                        if !setNativeRange, field.markedTextRange == nil,
+                           let start = args.object?["start"]?.number, let end = args.object?["end"]?.number,
+                           let lower = field.position(from: field.beginningOfDocument, offset: Int(start)),
+                           let upper = field.position(from: field.beginningOfDocument, offset: Int(end)),
+                           let range = field.textRange(from: lower, to: upper) {
+                            field.selectedTextRange = range
+                            setNativeRange = true
+                            try await Task.sleep(for: .milliseconds(16))
+                            continue
+                        }
+                        if let selected = field.selectedTextRange {
+                            let start = field.offset(from: field.beginningOfDocument, to: selected.start)
+                            let end = field.offset(from: field.beginningOfDocument, to: selected.end)
+                            if args.object?["start"]?.number == Double(start), args.object?["end"]?.number == Double(end) {
+                                return ["focused": true, "start": .number(Double(start)), "end": .number(Double(end))]
+                            }
+                        }
+                    }
+                    try await Task.sleep(for: .milliseconds(16))
+                }
+                throw CommandError("responder unavailable")
             }
     }
 }

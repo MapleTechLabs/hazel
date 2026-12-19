@@ -1,5 +1,5 @@
-import { hazelBuilder } from "@mapletechlabs/tessera-sheets/hazel"
-import { alpha, px } from "@mapletechlabs/tessera-sheets/style"
+import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
+import { alpha, px } from "@mapletechlabs/tessera/style"
 
 /** `GifPicker`: popover GIF search & picker panel (`packages/ui/src/web/primitives/overlays/gifPicker.ts`). */
 export const gifPicker = hazelBuilder.defineRecipe({

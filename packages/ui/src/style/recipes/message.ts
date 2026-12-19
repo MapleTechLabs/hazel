@@ -1,6 +1,6 @@
-import { hazelBuilder } from "@mapletechlabs/tessera-sheets/hazel"
-import { px } from "@mapletechlabs/tessera-sheets/style"
-import { message } from "@mapletechlabs/tessera-sheets/style/recipes/message"
+import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
+import { px } from "@mapletechlabs/tessera/style"
+import { message } from "@mapletechlabs/tessera/style/recipes/message"
 
 export const messageOverride = hazelBuilder.extendRecipe(message, {
 	base: {

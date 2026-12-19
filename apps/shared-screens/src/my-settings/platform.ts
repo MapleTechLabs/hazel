@@ -12,6 +12,7 @@ import type { CropRect } from "./pages/profile/crop"
 /** Why an update install did not finish (today's `platform/updates.ts`). */
 export const InstallFailure = Schema.Literals([
 	"NoUpdate",
+	"RecheckFailed",
 	"DownloadFailed",
 	"InstallFailed",
 	"RestartUnavailable",

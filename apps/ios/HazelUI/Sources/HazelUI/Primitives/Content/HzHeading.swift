@@ -12,7 +12,11 @@ struct HzHeading: View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
         let style = TesseraTheme.Recipes.heading.style(options: node.options(["level", "size"]), sizeClass: sizeClass)
         HzText.runs(tree, node, sizeClass)
-            .hzParagraph(style, sizeClass)
+            // The font is measured in fractional points but Text rounds its line
+            // box up. Account for the rounded line before adding the outer leading.
+            .lineSpacing(style.lineGap(sizeClass))
+            .padding(.vertical, max(0, style.lineHeight(sizeClass) - ceil(style.uiFont(sizeClass).lineHeight)) / 2)
+            .hzText(style, sizeClass)
             .hzMinContent(tree.text(of: node), style, sizeClass)
             .accessibilityAddTraits(.isHeader)
     }

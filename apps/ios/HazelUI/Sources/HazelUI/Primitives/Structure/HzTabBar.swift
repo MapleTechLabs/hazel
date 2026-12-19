@@ -5,6 +5,8 @@ import SwiftUI
 // Open/Snoozed/Done) over the children, scrolling sideways when it does not fit. A tap raises
 // `change {id}`; the bar moves when the Model sets `selected`.
 struct HzTabBar: View {
+    nonisolated static let reorder: HostFeature = .reorder
+
     let tree: Tree
     let node: Node
 
@@ -19,7 +21,7 @@ struct HzTabBar: View {
 }
 
 /// `style: page`: the tabs as a strip, the selected one underlined in the brand colour.
-private struct PageTabs: View {
+struct PageTabs: View {
     let tree: Tree
     let node: Node
 
@@ -61,6 +63,20 @@ private struct PageTabs: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            if node.flag("reorderable"), node.events.contains("move"), let i = tabs.firstIndex(where: { $0.id == tab.id }) {
+                                if i > 0 {
+                                    Button("Move earlier") {
+                                        move(tab.id, earlier: true)
+                                    }
+                                }
+                                if i + 1 < tabs.count {
+                                    Button("Move later") {
+                                        move(tab.id, earlier: false)
+                                    }
+                                }
+                            }
+                        }
                         .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
                     }
                 }
@@ -69,6 +85,18 @@ private struct PageTabs: View {
             VStack(alignment: .leading, spacing: 0) { ChildrenView(tree: tree, node: node) }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
         }
+    }
+}
+
+extension PageTabs {
+    @discardableResult
+    func move(_ id: String, earlier: Bool) -> Bool {
+        guard tree.node(node.id) === node, node.flag("reorderable"), node.events.contains("move"),
+              let tabs = try? node[prop: "tabs"]?.decode([TabData].self),
+              let i = tabs.firstIndex(where: { $0.id == id }), earlier ? i > 0 : i + 1 < tabs.count else { return false }
+        let target = earlier ? i - 1 : i + 2
+        let before: JSONValue = target < tabs.count ? .string(tabs[target].id) : .null
+        return tree.fire(node.id, "move", ["id": .string(id), "before": before])
     }
 }
 
@@ -83,7 +111,7 @@ private struct AppTabs: View {
         let current = tabs.contains { $0.id == chosen } ? chosen ?? "" : tabs.first?.id ?? ""
         let selection = Binding(
             get: { current },
-            set: { id in if id != current { tree.fire(node.id, "change", ["id": .string(id)]) } }
+            set: { id in tree.fire(node.id, "change", ["id": .string(id)]) }
         )
         TabView(selection: selection) {
             ForEach(tabs, id: \.id) { tab in

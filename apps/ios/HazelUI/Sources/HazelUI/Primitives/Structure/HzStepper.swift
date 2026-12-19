@@ -23,7 +23,7 @@ struct HzStepper: View {
                 ForEach(0..<steps, id: \.self) { index in
                     step.shape
                         .fill((index < at ? TesseraTheme.Colors.primary : step.background ?? TesseraTheme.Colors.secondary).color)
-                        .frame(maxWidth: .infinity)
+                        .frame(idealWidth: label.isEmpty ? nil : 0, maxWidth: .infinity)
                         .frame(height: step.minHeight ?? 4)
                 }
             }

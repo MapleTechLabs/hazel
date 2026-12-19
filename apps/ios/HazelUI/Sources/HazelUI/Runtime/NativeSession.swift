@@ -174,12 +174,25 @@ final class NativeConnectivity: @unchecked Sendable {
 
 /// `Clipboard.write`: `UIPasteboard`, set on the main queue (the JS thread never waits for it).
 enum NativeClipboard {
-    static func object(in context: JSContext) -> JSValue {
+    static func object(in context: JSContext, pump: JSCallbackPump) -> JSValue {
         let write: @convention(block) (String) -> Bool = { text in
             DispatchQueue.main.async { UIPasteboard.general.string = text }
             return true
         }
         let object = JSValue(newObjectIn: context)!
+        let image: @convention(block) (String, JSValue) -> Void = { raw, completion in
+            let done = JSCallback(completion, pump: pump)
+            guard let url = URL(string: raw), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else {
+                done.call([false])
+                return
+            }
+            ClipboardImage.load(url) { decoded in
+                guard let decoded else { done.call([false]); return }
+                UIPasteboard.general.image = decoded
+                done.call([UIPasteboard.general.hasImages])
+            }
+        }
+        object.setObject(image, forKeyedSubscript: "writeImage" as NSString)
         object.setObject(write, forKeyedSubscript: "write" as NSString)
         return object
     }

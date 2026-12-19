@@ -22,7 +22,11 @@ struct HzExt: View {
         Group {
             // Like the web, it draws only once it has both its name and its props.
             if let args = node[prop: "args"],
-               let view = HazelExtensions.view(name, args: args, send: { event, payload in tree.fire(id, event, payload) }) {
+               let view = HazelExtensions.view(name, args: args, send: { [weak node, weak tree] event, payload in
+                   guard let tree, let node, tree.node(id) === node, node[prop: "ext"]?.string == name,
+                         node[prop: "args"] == args, node.events.contains(event) else { return }
+                   tree.fire(id, event, payload)
+               }) {
                 view
             } else if tree.slot("fallback", of: node) != nil {
                 VStack(alignment: .leading, spacing: 0) { SlotView(tree: tree, node: node, name: "fallback") }

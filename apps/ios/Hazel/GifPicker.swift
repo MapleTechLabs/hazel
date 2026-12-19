@@ -12,7 +12,9 @@ import UIKit
 @MainActor
 enum GifPickers {
     static func register() {
-        HazelExtensions.register("GifPicker", props: GifPickerProps.self, presents: true) { props, send in
+        HazelExtensions.register("GifPicker", props: GifPickerProps.self,
+                                events: ["select", "dismiss", "query", "category", "reachEnd", "retry", "retryCategories"],
+                                presents: true) { props, send in
             GifPickerSheet(props: props, send: send)
         }
     }
@@ -75,6 +77,7 @@ private struct GifPickerPanel: View {
     @State private var query = ""
     @State private var picked = 0
     @State private var pause: Task<Void, Never>?
+    @State private var currentSend: HazelExtensions.Send?
 
     private static let gap: CGFloat = 6
 
@@ -88,6 +91,9 @@ private struct GifPickerPanel: View {
             content
         }
         .sensoryFeedback(.selection, trigger: picked)
+        // A categories or results update replaces the extension callback. Keep
+        // the pending query, but deliver it through the current presentation.
+        .onChange(of: props, initial: true) { _, next in currentSend = next.open ? send : nil }
         .onChange(of: query) { _, text in
             // The screen searches after today's 300ms pause in typing; a cleared field at once, so a
             // chip pressed right after clearing is not undone by the late empty query.
@@ -100,14 +106,17 @@ private struct GifPickerPanel: View {
             pause = Task {
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
-                send("query", .object(["text": .string(trimmed)]))
+                currentSend?("query", .object(["text": .string(trimmed)]))
             }
         }
         // Each opening starts on trending with an empty field: the screen keeps its last search while
         // the sheet is closed, and the field here starts empty.
         .onAppear { send("query", .object(["text": .string("")])) }
         // A search still waiting must not change the results after the sheet went away.
-        .onDisappear { pause?.cancel() }
+        .onDisappear {
+            pause?.cancel()
+            currentSend = nil
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("GIF picker")
     }

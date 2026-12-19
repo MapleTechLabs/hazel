@@ -11,6 +11,7 @@ import {
 	type BadgeTone,
 	type Content,
 	Tessera,
+	TesseraCommand,
 	type IconName,
 	TextField,
 } from "@hazel/ui/vocabulary/index"
@@ -220,7 +221,7 @@ export class UpdateIssue extends Command.Service<UpdateIssue>()("hazel/inbox/Upd
 export const SearchRef = Renderer.ref("InboxPage.search")
 
 export class FocusSearch extends Command.Service<FocusSearch>()("hazel/inbox/FocusSearch", {
-	args: {},
+	...TesseraCommand.afterCommit({}),
 	success: Component.Noop,
 }) {
 	static readonly layer = this.toLayer(
@@ -231,7 +232,15 @@ export class FocusSearch extends Command.Service<FocusSearch>()("hazel/inbox/Foc
 					const refs = yield* Renderer.Refs
 					const node = yield* refs.lookup(SearchRef)
 					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
-					if (Option.isSome(node)) yield* host.focus(node.value as Tessera.HostNode)
+					if (Option.isSome(node)) {
+						const field = node.value as Tessera.HostNode
+						if (!host.focusChecked) yield* host.focus(field)
+						else {
+							const result = yield* host.focusChecked(field, true)
+							if (result.kind !== "applied")
+								yield* Effect.logWarning("Field focus " + result.kind)
+						}
+					}
 					return Component.noop
 				})
 		}),

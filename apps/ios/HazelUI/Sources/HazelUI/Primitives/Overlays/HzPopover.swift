@@ -1,6 +1,63 @@
 import SwiftUI
 import UIKit
 
+/// Only pointer-owned presentations close on leave. A tap can keep a touch
+/// presentation open, and the model can pin a hovered chip by switching to press.
+@MainActor @Observable
+final class PopoverActivation {
+    private enum Source { case pointer, tap }
+    private var source: Source?
+
+    func visible(_ node: Node) -> Bool {
+        node.flag("open") && (node.string("trigger") != "hover" || node.overlayInPlace || source != nil)
+    }
+
+    enum Region { case anchor, content }
+    @ObservationIgnored private var hovered: Set<Region> = []
+    @ObservationIgnored private var leave: Task<Void, Never>?
+
+    func hover(_ inside: Bool, region: Region = .anchor, tree: Tree, node: Node) {
+        guard tree.node(node.id) === node, !tree.insideRetiredSubtree(node.id),
+              node.string("trigger") == "hover", node.flag("open"), !node.overlayInPlace else { return }
+        if inside {
+            guard region == .anchor || source != nil else { return }
+            hovered.insert(region)
+            leave?.cancel()
+            if source == nil { source = .pointer }
+        } else {
+            hovered.remove(region)
+            guard hovered.isEmpty, source == .pointer else { return }
+            // The system presents the panel in another surface across a small gap.
+            leave?.cancel()
+            leave = Task { [weak self, weak tree, weak node] in
+                do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+                guard let self, let tree, let node, !Task.isCancelled,
+                      self.source == .pointer, self.hovered.isEmpty, node.string("trigger") == "hover",
+                      !tree.insideRetiredSubtree(node.id) else { return }
+                self.dismiss(tree: tree, node: node)
+            }
+        }
+    }
+
+    func tap() {
+        leave?.cancel()
+        source = .tap
+    }
+
+    func reset() {
+        leave?.cancel()
+        leave = nil
+        hovered.removeAll()
+        source = nil
+    }
+
+    func dismiss(tree: Tree, node: Node) {
+        guard visible(node), tree.node(node.id) === node else { return }
+        reset()
+        tree.fire(node.id, "dismiss")
+    }
+}
+
 // `ts:popover` on iOS (lane S3): a system popover (kept a popover on iPhone too) attached to the
 // run `anchorTo` names (a keyed leaf's run, from `RunAnchors`), else the `anchor` slot, else the
 // popover's own place. An outside tap raises `dismiss`. Presented, the system popover's own
@@ -12,7 +69,9 @@ struct HzPopover: View {
     let tree: Tree
     let node: Node
     @Environment(\.horizontalSizeClass) private var horizontal
+    @Environment(\.hzOverlayViewport) private var viewport
     @Environment(\.hzBarItem) private var barItem
+    @State private var activation = PopoverActivation()
     /// The anchor view's frame on screen, so a run's global frame can be made local to it.
     @State private var origin: CGRect = .zero
 
@@ -25,27 +84,32 @@ struct HzPopover: View {
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
         let panel = TesseraTheme.Recipes.popover.style(part: "panel", sizeClass: sizeClass)
-        let open = node[prop: "open"]?.bool == true
+        let open = activation.visible(node)
+        let presented = Binding(get: { open }, set: { value in
+            if !value { activation.dismiss(tree: tree, node: node) }
+        })
         let asSheet = sizeClass == .compact && node[prop: "compactSheet"]?.bool == true
         if asSheet, node.overlayInPlace {
-            // The specimen: the anchor, and open the sheet's card under it.
-            let card = TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
-            VStack(alignment: .leading, spacing: panel.rowGap ?? 0) {
+            // The open compact card owns the surface. Its anchor remains behind
+            // the modal, outside the panel's bounds and accessibility tree.
+            if open {
+                let card = TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
+                compactSheet(sizeClass, activation: activation)
+                    .hzOverlayPanel(card)
+                    .hzEnter("sheet", part: "panel", sizeClass: sizeClass)
+                    .frame(width: viewport.map { max(0, $0.width - 2 * (TesseraTheme.space["2"] ?? 8)) })
+            } else {
                 SlotView(tree: tree, node: node, name: "anchor")
-                if open {
-                    SheetBody(tree: tree, node: node, sizeClass: sizeClass)
-                        .hzOverlayPanel(card)
-                        .hzEnter("sheet", part: "panel", sizeClass: sizeClass)
-                }
             }
         } else if asSheet {
             anchor
-                .sheet(isPresented: overlayDismissBinding(tree, node, open)) {
+                .sheet(isPresented: presented) {
                     let card = TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
                     ScrollView {
-                        SheetBody(tree: tree, node: node, sizeClass: sizeClass)
+                        compactSheet(sizeClass, activation: activation)
                             .hzBox(card.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
                     }
+                    .onHover { activation.hover($0, region: .content, tree: tree, node: node) }
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
                     .hzPresentationBackground(card)
@@ -65,15 +129,22 @@ struct HzPopover: View {
         } else {
             anchor
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { origin = $0 }
-                .popover(isPresented: overlayDismissBinding(tree, node, open), attachmentAnchor: attachment) {
+                .popover(isPresented: presented, attachmentAnchor: attachment) {
                     PopoverBody(tree: tree, node: node, style: panel)
                         .hzBox(panel.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
                         // A phone's popover is a card across the screen (Slack's channel menu), not its
                         // content's ideal width: rows would truncate their titles beside a trailing value.
                         .frame(width: sizeClass == .compact ? Self.compactWidth : nil, alignment: .leading)
+                        .onHover { activation.hover($0, region: .content, tree: tree, node: node) }
                         .presentationCompactAdaptation(.popover)
                         .hzPresentationBackground(panel)
                 }
+        }
+    }
+
+    func compactSheet(_ sizeClass: TesseraTheme.SizeClass, activation: PopoverActivation) -> SheetBody {
+        SheetBody(tree: tree, node: node, sizeClass: sizeClass) {
+            activation.dismiss(tree: tree, node: node)
         }
     }
 
@@ -82,12 +153,39 @@ struct HzPopover: View {
     private var attachment: PopoverAttachmentAnchor {
         let to = node[prop: "anchorTo"]?.object
         guard let key = to?["key"]?.string, let run = to?["run"]?.number,
-              let frame = RunAnchors.shared.frame(key: key, run: Int(run))
+              let index = Int(exactly: run),
+              let frame = tree.activeListRun?(key, index) ?? RunAnchors.shared.frame(key: key, run: index)
         else { return .rect(.bounds) }
         return .rect(.rect(frame.offsetBy(dx: -origin.minX, dy: -origin.minY)))
     }
 
+    private struct AnchorPress: Equatable {
+        let target: ObjectIdentifier
+        let count: Int
+    }
+
+    private var anchorPress: AnchorPress? {
+        guard node.string("trigger") == "hover", let target = pressTarget else { return nil }
+        return AnchorPress(target: ObjectIdentifier(target), count: target.pressCount)
+    }
+
     @ViewBuilder private var anchor: some View {
+        interactiveAnchor
+            .onHover { activation.hover($0, tree: tree, node: node) }
+            // A control owns its own press. Remember it even if the corresponding
+            // open flag arrives in a later render. Enabling hover alone never presents.
+            .onChange(of: anchorPress) { previous, current in
+                guard let previous, let current, previous.target == current.target else {
+                    activation.reset()
+                    return
+                }
+                activation.tap()
+            }
+            .onChange(of: node.string("trigger")) { _, _ in activation.reset() }
+            .onChange(of: node.flag("open")) { _, open in if !open { activation.reset() } }
+    }
+
+    @ViewBuilder private var interactiveAnchor: some View {
         if barItem, let target = pressTarget {
             // In the bar the anchor is the item's own button (Slack's channel pill): the whole glass
             // capsule takes the tap and gives the system's press, and the card grows out of the
@@ -98,7 +196,12 @@ struct HzPopover: View {
             } label: {
                 SlotView(tree: tree, node: node, name: "anchor").allowsHitTesting(false)
             }
+            .disabled(target.flag("disabled") || target.flag("loading"))
             .accessibilityElement(children: .combine)
+        } else if node.string("trigger") == "hover", pressTarget == nil {
+            Button { activation.tap() } label: { SlotView(tree: tree, node: node, name: "anchor") }
+                .buttonStyle(.plain)
+                .disabled(!node.flag("open"))
         } else if tree.slot("anchor", of: node) != nil {
             SlotView(tree: tree, node: node, name: "anchor")
         } else {

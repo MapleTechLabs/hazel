@@ -2,16 +2,16 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { chromium, type Page } from "playwright"
 import { createServer } from "vite"
-import type { CaseOutcome } from "../src/gallery/primitives.ts"
 import { galleryConfig } from "../src/gallery/vite.config.ts"
+import { expectedCases, checkMatrix } from "./fixture-matrix.ts"
 import { runs, webShotName } from "./shoot.ts"
 
 /**
  * `bun run --cwd packages/ui test:web [--lane A4] [--tags item,section]`: the browser runner.
  * Mounts every conformance case on the real web host in Chromium, in light and dark and both size
  * classes; checks each drawn case's ARIA (the fixture's `aria` roles, and an accessible name on every
- * control); and screenshots it to `src/conformance/__shots__/<theme>-<sizeClass>/`. A fixture's `kit`
- * names the part a case's screenshot frames.
+ * control); and screenshots it to `src/conformance/__shots__/<theme>-<sizeClass>/`. The full fixture
+ * is measured, including siblings outside a kit specimen's target.
  * A stub or missing renderer is reported as "not implemented: lane X" and skipped, not failed.
  */
 
@@ -34,7 +34,9 @@ interface Result {
 /** Controls with no accessible name: what a screen reader could not announce. */
 const unnamedControls = (page: Page, id: string) =>
 	page.evaluate((caseId) => {
-		const root = document.querySelector(`[data-case="${CSS.escape(caseId)}"]`)
+		const root = document.querySelector(
+			`[data-case="${CSS.escape(caseId)}"],[data-interaction="${CSS.escape(caseId)}"]`,
+		)
 		if (root === null) return ["case not found"]
 		const controls = root.querySelectorAll("button, a[href], input, textarea, select, [role=button]")
 		return [...controls]
@@ -48,16 +50,11 @@ const unnamedControls = (page: Page, id: string) =>
 					(node instanceof HTMLTextAreaElement && (node.labels?.length ?? 0) > 0)
 				return !named
 			})
-			.map((node) => node.outerHTML.slice(0, 80))
+			.map((node) => node.localName + " " + (node.getAttribute("data-ts-part") ?? "unnamed"))
 	}, id)
 
-const caseTarget = (page: Page, c: CaseOutcome) => {
-	const frame = page.locator(`[data-case="${c.id}"]`)
-	const target = c.kit?.target ?? "frame"
-	return target === "frame" ? frame : frame.locator(`[data-ts="${target}"]`).first()
-}
-
 const main = async () => {
+	const expected = expectedCases(lane, tagsArg)
 	const server = await createServer(galleryConfig())
 	await server.listen()
 	const base = server.resolvedUrls?.local[0]
@@ -70,15 +67,33 @@ const main = async () => {
 		for (const run of runs) {
 			const name = `${run.theme}-${run.sizeClass}`
 			const context = await browser.newContext({
-				viewport: { width: run.width, height: 1600 },
+				viewport: {
+					width: run.sizeClass === "compact" ? 402 : 820,
+					height: run.sizeClass === "compact" ? 874 : 1180,
+				},
 				deviceScaleFactor: 2,
 			})
 			const page = await context.newPage()
 			const errors: Array<string> = []
+			// The dev server catches ResizeObserver delivery errors before Playwright's
+			// pageerror hook. Capture them at the window too, without filtering failures.
+			await page.addInitScript(() => {
+				const failures: string[] = []
+				Object.defineProperty(window, "__hazelWindowErrors", { value: failures })
+				window.addEventListener(
+					"error",
+					(event) => {
+						if (event.message) failures.push(event.message)
+					},
+					true,
+				)
+			})
 			page.on("pageerror", (error) => errors.push(error.message))
-			await page.goto(`${base}primitives.html?theme=${run.theme}${query ? `&${query}` : ""}`)
+			await page.goto(`${base}primitives.html?capture=1&theme=${run.theme}${query ? `&${query}` : ""}`)
 			await page.waitForSelector("html[data-ready]", { timeout: 120_000 })
-			await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" })
+			await page.addStyleTag({
+				content: "*, *::before, *::after { transition: none !important; }",
+			})
 			const outcomes = await page.evaluate(() => window.__hazelCases ?? [])
 			const dir = resolve(shotsDir, name)
 			mkdirSync(dir, { recursive: true })
@@ -104,7 +119,24 @@ const main = async () => {
 					continue
 				}
 				const problems: Array<string> = []
-				const frame = page.locator(`[data-case="${c.id}"]`)
+				const frame = page.locator(`[data-case="${c.id}"],[data-interaction="${c.id}"]`)
+				const interactive = (await frame.getAttribute("data-interaction")) !== null
+				const tooltip = frame.getByRole("tooltip")
+				if (interactive) {
+					const trigger = frame.getByRole("button")
+					await trigger.hover()
+					await tooltip.waitFor({ state: "visible", timeout: 5000 })
+					const description = await trigger.getAttribute("aria-describedby")
+					const tooltipId = await tooltip.getAttribute("id")
+					if (!description || !tooltipId || !description.split(/\s+/).includes(tooltipId))
+						problems.push("missing description on tooltip trigger")
+					const open = resolve(dir, "interactions")
+					mkdirSync(open, { recursive: true })
+					await tooltip.screenshot({
+						path: resolve(open, webShotName(c.id)),
+						animations: "disabled",
+					})
+				}
 				for (const expected of c.aria) {
 					const found = await frame
 						.getByRole(
@@ -120,7 +152,39 @@ const main = async () => {
 				for (const html of await unnamedControls(page, c.id))
 					problems.push(`control without a name: ${html}`)
 				await page.mouse.move(0, 0)
-				const shot = await caseTarget(page, c).screenshot({ animations: "disabled" })
+				if (interactive) await tooltip.waitFor({ state: "hidden", timeout: 5000 })
+				if (
+					c.kit?.target &&
+					c.kit.target !== "frame" &&
+					!(await frame.locator(`[data-ts="${c.kit.target}"]`).count())
+				)
+					problems.push("missing kit target " + c.kit.target)
+				// Specimen mode deliberately disables modal presentation. Isolate a
+				// real top-layer card so its backdrop cannot cover the remaining cases.
+				let shot
+				if (run.sizeClass === "compact" && c.compactSheetTitle) {
+					const live = await context.newPage()
+					live.on("pageerror", (error) => errors.push(error.message))
+					try {
+						await live.goto(
+							`${base}primitives.html?capture=1&theme=${run.theme}&live=${encodeURIComponent(c.id)}`,
+						)
+						await live.waitForSelector("html[data-ready]", { timeout: 30_000 })
+						const dialog = live.getByRole("dialog", { name: c.compactSheetTitle, exact: true })
+						await dialog.waitFor({ state: "visible", timeout: 5000 })
+						if ((await dialog.getAttribute("aria-modal")) !== "true")
+							problems.push("missing modal ownership")
+						const close = dialog.getByRole("button", { name: "Close", exact: true })
+						await close.click({ trial: true, timeout: 5000 })
+						for (const html of await unnamedControls(live, c.id))
+							problems.push("unnamed modal control " + html)
+						shot = await dialog.screenshot({ animations: "disabled" })
+					} finally {
+						await live.close()
+					}
+				} else {
+					shot = await frame.screenshot({ animations: "disabled" })
+				}
 				writeFileSync(resolve(dir, webShotName(c.id)), shot)
 				const detail = "drawn"
 				results.push(
@@ -129,7 +193,10 @@ const main = async () => {
 						: { run: name, id: c.id, outcome: "fail", detail: problems.join("; ") },
 				)
 			}
-			for (const error of errors)
+			const windowErrors = await page.evaluate(
+				() => (window as Window & { __hazelWindowErrors?: string[] }).__hazelWindowErrors ?? [],
+			)
+			for (const error of new Set([...errors, ...windowErrors]))
 				results.push({ run: name, id: "(page)", outcome: "fail", detail: error })
 			await context.close()
 		}
@@ -138,6 +205,10 @@ const main = async () => {
 		await server.close()
 	}
 	mkdirSync(shotsDir, { recursive: true })
+	writeFileSync(
+		resolve(shotsDir, "scope.json"),
+		JSON.stringify({ lane, tags: tagsArg, capture: process.env.HAZELUI_CAPTURE ?? null }),
+	)
 	writeFileSync(resolve(shotsDir, "report.json"), `${JSON.stringify(results, null, "\t")}\n`)
 	for (const row of results)
 		if (row.outcome !== "skip")
@@ -148,7 +219,11 @@ const main = async () => {
 	console.log(
 		`${count("pass")} passed, ${count("fail")} failed, ${count("skip")} skipped (not implemented), over ${runs.length} runs`,
 	)
-	if (results.length === 0) console.log(`no cases matched${query ? ` (${query})` : ""}`)
+	for (const run of runs)
+		checkMatrix(
+			expected,
+			results.filter((row) => row.run === `${run.theme}-${run.sizeClass}`),
+		)
 	process.exit(count("fail") === 0 ? 0 : 1)
 }
 

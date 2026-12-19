@@ -39,6 +39,7 @@ final class AppRuntime {
         let server = AppServer.current
         let installed = self.installed
         let voice = self.voice
+        let providers = HazelExtensions.providerEvents
         hooks.append { context in
             installed.platform = NativePlatform.install(
                 in: context,
@@ -47,6 +48,7 @@ final class AppRuntime {
             )
             let native = context.objectForKeyedSubscript("__native")
             let mark: @convention(block) (String) -> Void = { name in LaunchMarks.mark(name) }
+            native?.setObject(providers, forKeyedSubscript: "providers" as NSString)
             native?.setObject(mark, forKeyedSubscript: "mark" as NSString)
             let onScript: @Sendable (@escaping @Sendable () -> Void) -> Void = { block in
                 engine.perform("shell") { _ in block() }

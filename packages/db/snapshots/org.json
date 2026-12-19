@@ -1,5 +1,5 @@
 {
-	"migration": "0020_voice_participants",
+	"migration": "0021_voice_call_origin",
 	"entities": [
 		{
 			"kind": "table",
@@ -3910,6 +3910,15 @@
 			"position": 3,
 			"type": "text",
 			"notNull": true,
+			"default": null
+		},
+		{
+			"kind": "column",
+			"table": "voice_participants",
+			"name": "callOrigin",
+			"position": 4,
+			"type": "text",
+			"notNull": false,
 			"default": null
 		},
 		{

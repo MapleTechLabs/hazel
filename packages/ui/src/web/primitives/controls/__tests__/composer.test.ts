@@ -265,6 +265,14 @@ describe("ts:composer G3", () => {
 		made.select?.(4, 11)
 		const { from, to } = view.state.selection
 		expect(view.state.doc.textBetween(from, to)).toBe("**two**")
+		for (const text of ["```\nabcdef\n```", "| abcdef | Foo |\n| --- | --- |\n| 12 | 34 |"]) {
+			made.set("value", { text, rev: 2, edit: 1 })
+			const start = text.indexOf("abc") + 3
+			made.select?.(start, start + 2)
+			const selected = view.state.selection
+			expect(view.state.doc.textBetween(selected.from, selected.to)).toBe("de")
+			expect(made.readSelection?.()).toEqual({ start, end: start + 2 })
+		}
 		made.dispose?.()
 		expect(editorOf(area)).toBeUndefined()
 		expect(view.isDestroyed).toBe(true)

@@ -1,5 +1,5 @@
-import { hazelBuilder } from "@mapletechlabs/tessera-sheets/hazel"
-import { alpha, px } from "@mapletechlabs/tessera-sheets/style"
+import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
+import { alpha, px } from "@mapletechlabs/tessera/style"
 
 /** `ShortcutRecorder`: keybind button & live shortcut recorder extension. */
 export const shortcutRecorder = hazelBuilder.defineRecipe({

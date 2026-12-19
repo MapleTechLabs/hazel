@@ -5,12 +5,22 @@ import { Schema } from "effect"
 import { describe, expect, test } from "vitest"
 import type { AccountRow, MemberRow } from "../data/queries"
 import { listRows, moveColumn, nextSort, sortLabel, sortMenuGroups, toggleColumn } from "./columns"
+import { minorOf } from "./filter-builder"
 import { activeFields, chipOf, clearField, matchesFilters, type Viewer } from "./filters"
 import { ListControls, ListControlsEvents, type ListControlsProps } from "./ListControls"
 import { ListTable, ListTableEvents } from "./ListTable"
 import { fittingColumns, type ListTableData } from "./table"
 
 /** The customers list's hazel pieces: filters and sort, the controls (builder, picker) and the table. */
+
+test("customer revenue bounds preserve decimal input without accepting a numeric prefix", () => {
+	expect(minorOf("12,50", "EUR")).toBe(1250)
+	expect(minorOf(" 12.50 ", "USD")).toBe(1250)
+	expect(minorOf("0,25", "USD")).toBe(25)
+	expect(minorOf("12,34.50", "EUR")).toBeUndefined()
+	expect(minorOf("12 dollars", "USD")).toBeUndefined()
+	expect(minorOf("Infinity", "USD")).toBeUndefined()
+})
 
 const ADA = Schema.decodeSync(UserId)("00000002-0000-4000-8000-000000000001")
 const GRACE = Schema.decodeSync(UserId)("00000002-0000-4000-8000-000000000002")

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { ChannelList } from "../demo/ChannelList.ts"
+import { ActivityChart, MeshBackground } from "../demo/extensions.ts"
 import { Rows, RowsMessage } from "../demo/Rows.ts"
 import { Tessera } from "../vocabulary/index.ts"
 import { makeNativeHost } from "./host.ts"
@@ -88,13 +89,25 @@ describe("native host wire", () => {
 				const host = yield* Tessera.Host
 				return yield* host.measure(target!)
 			})
+			// Swift accepted this earlier command and has not replied yet.
+			const accepted = yield* Effect.forkChild(measure.pipe(Effect.provide(native.layer)))
+			yield* Effect.promise(settle)
+			const earlier = sent.splice(0)
+			for (const batch of earlier) swift.apply(batch)
+			const first = earlier.flatMap((batch) => batch.ops).find((op) => op[0] === "command")
+			expect(first).toBeDefined()
 			const pending = yield* Effect.forkChild(measure.pipe(Effect.provide(native.layer)))
 			yield* Effect.promise(settle)
 			const refused = sent.splice(0)
 			expect(refused.flatMap((batch) => batch.ops).map((op) => op[0])).toEqual(["command"])
 			native.receive(JSON.stringify(["resync", swift.lastSeq]))
 			const reset = sent.splice(0)
-			const command = reset[0]?.ops.find((op) => op[0] === "command")
+			const replayed = reset.flatMap((batch) => batch.ops).filter((op) => op[0] === "command")
+			expect(replayed).toEqual(refused.flatMap((batch) => batch.ops))
+			expect(native.pendingCommands()).toBe(2)
+			native.receive(JSON.stringify(["reply", first?.[1], true, { x: 9, y: 8, width: 7, height: 6 }]))
+			expect(yield* Fiber.join(accepted)).toEqual({ x: 9, y: 8, width: 7, height: 6 })
+			const [command] = replayed
 			native.receive(JSON.stringify(["reply", command?.[1], true, { x: 1, y: 2, width: 3, height: 4 }]))
 			const measured = yield* Fiber.join(pending)
 			return { before, reset, measured }
@@ -115,7 +128,9 @@ describe("native host wire", () => {
 	it("dedupes props by value and sends JSON for array and object props", async () => {
 		const sent: Array<Batch> = []
 		const batches = await Effect.gen(function* () {
-			const native = makeNativeHost((batch) => sent.push(batch))
+			const native = makeNativeHost((batch) => sent.push(batch), {
+				extensions: [MeshBackground, ActivityChart],
+			})
 			const sections = [
 				{ title: "Team", channels: [{ id: "c1", title: "general", symbol: "number", unread: 1 }] },
 			]

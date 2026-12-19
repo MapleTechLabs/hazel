@@ -66,7 +66,11 @@ const fakeCall = (muteRefused: boolean) => {
 }
 
 /** The session on `join`, steered by `controls` once connected; what it told the call. */
-const run = (join: CallJoin, controls: ReadonlyArray<VoiceControl>) =>
+const run = (
+	join: CallJoin,
+	controls: ReadonlyArray<VoiceControl>,
+	settled: (events: ReadonlyArray<VoiceEvent>) => boolean,
+) =>
 	Effect.gen(function* () {
 		const pubsub = yield* PubSub.unbounded<VoiceControl>()
 		const events: Array<VoiceEvent> = []
@@ -80,16 +84,23 @@ const run = (join: CallJoin, controls: ReadonlyArray<VoiceControl>) =>
 		while (!events.some((event) => event._tag === "Connected")) yield* Effect.sleep("1 millis")
 		for (const control of controls) {
 			yield* PubSub.publish(pubsub, control)
-			yield* Effect.sleep("10 millis")
+			if (control._tag === "SetSampling" && control.enabled) {
+				while (!events.some((event) => event._tag === "SampledStats")) yield* Effect.sleep("1 millis")
+			}
 		}
+		while (!settled(events)) yield* Effect.sleep("1 millis")
 		yield* Fiber.interrupt(fiber)
 		return events
-	})
+	}).pipe(Effect.timeout("3 seconds"))
 
 describe("the call's session", () => {
 	test("a mute the SDK refuses is told, with the mic shown live as it is", async () => {
 		const { join } = fakeCall(true)
-		const events = await Effect.runPromise(run(join, [{ _tag: "SetMuted", muted: true }]))
+		const events = await Effect.runPromise(
+			run(join, [{ _tag: "SetMuted", muted: true }], (events) =>
+				events.some((event) => event._tag === "ControlFailed"),
+			),
+		)
 		expect(events).toContainEqual({
 			_tag: "ControlFailed",
 			control: "mute",
@@ -100,7 +111,9 @@ describe("the call's session", () => {
 
 	test("a mute that is done is not reported", async () => {
 		const { join, state } = fakeCall(false)
-		const events = await Effect.runPromise(run(join, [{ _tag: "SetMuted", muted: true }]))
+		const events = await Effect.runPromise(
+			run(join, [{ _tag: "SetMuted", muted: true }], () => state.self.isMuted),
+		)
 		expect(events.filter((event) => event._tag === "ControlFailed")).toEqual([])
 		expect(state.self.isMuted).toBe(true)
 	})
@@ -108,10 +121,16 @@ describe("the call's session", () => {
 	test("sampling reads the connection while on, and stops when turned off", async () => {
 		const { join, state } = fakeCall(false)
 		const events = await Effect.runPromise(
-			run(join, [
-				{ _tag: "SetSampling", enabled: true },
-				{ _tag: "SetSampling", enabled: false },
-			]),
+			run(
+				join,
+				[
+					{ _tag: "SetSampling", enabled: true },
+					{ _tag: "SetSampling", enabled: false },
+					// Acknowledgement from the same serial control lane.
+					{ _tag: "SetMuted", muted: true },
+				],
+				() => state.self.isMuted,
+			),
 		)
 		const sampled = events.filter((event) => event._tag === "SampledStats")
 		expect(sampled).toHaveLength(1)

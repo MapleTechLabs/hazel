@@ -635,8 +635,9 @@ export const screens: Registry = {
 	},
 	// One instance per account: a tab change keeps it.
 	CustomerDetail: {
-		page: ({ route, session, nowMs }) =>
+		page: ({ route, session, nowMs, install }) =>
 			pageCall("CustomerDetail", `${route.orgSlug}:${route.accountId}`, {
+				appOrigin: install.appOrigin,
 				accountId: route.accountId,
 				tab: Option.getOrElse(route.tab, () => "overview" as const),
 				session,

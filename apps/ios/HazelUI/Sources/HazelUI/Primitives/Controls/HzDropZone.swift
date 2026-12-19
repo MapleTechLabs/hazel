@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 // Owned by lane S2. `ts:dropZone`: the recipe's dashed region (its icon, label and description) as one
 // button. A phone takes no drops from other apps in practice, so the tap is the way in: it raises
@@ -29,6 +30,9 @@ struct HzDropZone: View {
             label: label, description: description, icon: Self.icon(node.string("icon"), accept: node.string("accept")),
             states: states, sizeClass: TesseraTheme.SizeClass(horizontalSizeClass)))
         .disabled(disabled)
+        .onDrop(of: [.fileURL, .image, .data], isTargeted: nil) { providers in
+            !disabled && !loading && NativeFiles.stage(providers, tree: tree, node: node)
+        }
         .accessibilityLabel(label)
         .accessibilityHint(description ?? "")
         .accessibilityAddTraits(loading ? [.updatesFrequently] : [])

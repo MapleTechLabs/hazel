@@ -84,6 +84,7 @@ const start = (tab: CustomerTab = "overview", role: "owner" | "member" = "owner"
 		accountId: id(2),
 		tab,
 		session: session(role),
+		appOrigin: "https://workspace.example/",
 		nowMs: NOW,
 	}).keepPending("detail")
 const loaded = (tab: CustomerTab = "overview", role: "owner" | "member" = "owner") =>
@@ -201,7 +202,9 @@ describe("customer page shell", () => {
 	test("More: copy link, raw data and linking open what they name; mute toasts", () => {
 		loaded()
 			.fire(menu("More actions"), "select", { id: "copy_link" })
-			.expectExact(CopyText.make({ text: `/hazel/customers/${id(2)}`, label: "Link", isPath: true }))
+			.expectExact(
+				CopyText.make({ text: `https://workspace.example/hazel/customers/${id(2)}`, label: "Link" }),
+			)
 			.resolve(CopyText, CustomerDetailMessage.SucceededCopy({ label: "Link" }))
 			.expectExact(
 				ShowToast.make({ toast: { intent: "success", title: "Link copied", description: null } }),

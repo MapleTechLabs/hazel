@@ -4,17 +4,41 @@ import SwiftUI
 // from the select recipe. A choice raises `change {value}`; what shows always follows the Model's
 // `value`, and the placeholder shows while it matches no option.
 struct HzSelect: View {
+    nonisolated static let searchAndCreate: HostFeature = .searchAndCreate
+
     let tree: Tree
     let node: Node
+    @State private var choosing = false
+    @State private var query = ""
     @State private var hovering = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var scheme
 
-    private struct Choice: Decodable, Hashable { let value: String, label: String }
+    struct Choice: Decodable, Hashable { let value: String, label: String, description: String? }
+
+    var choices: [Choice] { (try? node.props["options"]?.decode([Choice].self)) ?? [] }
+
+    func results(for text: String) -> [Choice] {
+        choices.filter { text.isEmpty || $0.label.range(of: text, options: [.caseInsensitive, .diacriticInsensitive], locale: .current) != nil
+            || $0.description?.range(of: text, options: [.caseInsensitive, .diacriticInsensitive], locale: .current) != nil }
+    }
+
+    var selection: Binding<String> {
+        Binding(get: { node.string("value") ?? "" }, set: { next in
+            guard tree.node(node.id) === node, !node.flag("disabled"), next != node.string("value"),
+                  choices.contains(where: { $0.value == next }) else { return }
+            tree.fire(node.id, "change", ["value": .string(next)])
+        })
+    }
+
+    func search(_ text: String) {
+        if tree.node(node.id) === node, !node.flag("disabled"), tree.handles(node.id, "query") {
+            tree.fire(node.id, "query", ["text": .string(text)])
+        }
+    }
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
-        let choices = (try? node.props["options"]?.decode([Choice].self)) ?? []
         let value = node.string("value")
         let chosen = choices.first { $0.value == value }
         let disabled = node.flag("disabled")
@@ -25,9 +49,6 @@ struct HzSelect: View {
             flags: chosen == nil ? ["placeholder"] : [], states: states, sizeClass: sizeClass)
         let root = s[""]!, labelPart = s["label"]!, control = s["control"]!, input = s["input"]!, icon = s["icon"]!
         let label = node.string("label") ?? ""
-        let selection = Binding(get: { value ?? "" }, set: { next in
-            if next != value { tree.fire(node.id, "change", ["value": .string(next)]) }
-        })
 
         let face = HStack(spacing: control.gap ?? 0) {
             Text(chosen?.label ?? node.string("placeholder") ?? "")
@@ -47,6 +68,29 @@ struct HzSelect: View {
                     // Outside the menu: the system dims a disabled menu's label, over the recipe's own
                     // disabled look (the `muted` fill and ink).
                     face.accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
+                } else if node.flag("searchable") || tree.slot("footer", of: node) != nil {
+                    Button { choosing = true } label: { face }
+                        .buttonStyle(.plain)
+                        .sheet(isPresented: $choosing, onDismiss: { query = "" }) {
+                            NavigationStack {
+                                List {
+                                    ForEach(results(for: query), id: \.value) { choice in
+                                        Button(choice.label) {
+                                            selection.wrappedValue = choice.value
+                                            choosing = false
+                                        }
+                                    }
+                                    SlotView(tree: tree, node: node, name: "footer")
+                                        .environment(\.hzSelectSheet, $choosing)
+                                }
+                                .searchable(text: $query)
+                                .navigationTitle(label)
+                                .toolbar { Button("Cancel") { choosing = false } }
+                            }
+                        }
+                        .onChange(of: query) { _, text in
+                            search(text)
+                        }
                 } else {
                     Menu {
                         Picker(label, selection: selection) {

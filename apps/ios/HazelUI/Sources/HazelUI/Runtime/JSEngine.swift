@@ -29,6 +29,7 @@ public final class JSEngine: @unchecked Sendable {
     /// Runs on the JS thread with each decoded batch; hops to the main actor itself.
     public var onBatch: (@Sendable (Batch, BatchTrace) -> Void)?
     /// Runs on the JS thread with each uncaught JS exception, after it is logged.
+    public var onDecodeFailure: (@Sendable (Bool) -> Void)?
     public var onException: (@Sendable (String) -> Void)?
 
     public init() { thread.launch() }
@@ -65,6 +66,7 @@ public final class JSEngine: @unchecked Sendable {
         // The batch arrives as a JS string and is read as UTF-8 bytes (C2), never as a Swift `String`.
         let post: @convention(block) (JSValue) -> Void = { [unowned self] json in self.receive(WireBytes.utf8(json)) }
         let native = JSValue(newObjectIn: context)!
+        native.setObject(HostFeature.installed.map(\.rawValue), forKeyedSubscript: "features" as NSString)
         native.setObject(post, forKeyedSubscript: "post" as NSString)
         context.setObject(native, forKeyedSubscript: "__native" as NSString)
         installDeliver(context)
@@ -95,9 +97,11 @@ public final class JSEngine: @unchecked Sendable {
             )
             onBatch?(batch, trace)
         } catch let WireError.unsupportedVersion(version) {
+            onDecodeFailure?(true)
             JSEngine.log.error("[shell] refused wire v\(version), this build speaks v\(WIRE_VERSION)")
         } catch {
-            JSEngine.log.error("[shell] undecodable batch: \(error, privacy: .public)")
+            onDecodeFailure?(false)
+            JSEngine.log.error("[shell] undecodable batch")
         }
     }
 

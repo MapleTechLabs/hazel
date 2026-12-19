@@ -35,11 +35,18 @@ public final class RowImages: @unchecked Sendable {
         return size
     }
 
+    /// One cache key per actual bitmap size. SVGs top out at 16 MiB in
+    /// the row's 8-bit format, even when the lightbox requests 4K.
+    private static func bucket(_ pixels: Int, for url: String) -> Int {
+        let size = bucket(pixels)
+        return url.hasPrefix("data:image/svg+xml") ? min(size, 2048) : size
+    }
+
     private static func key(_ url: String, _ bucket: Int) -> String { "\(bucket)|\(url)" }
 
     /// The picture at `url` decoded for `pixels` (its longest side), from the cache; nil starts the load.
     public func image(_ url: String, pixels: Int) -> UIImage? {
-        let bucket = Self.bucket(pixels)
+        let bucket = Self.bucket(pixels, for: url)
         let key = Self.key(url, bucket)
         if let hit = decoded.object(forKey: key as NSString) { return hit }
         load(url, bucket: bucket) { _ in }
@@ -64,7 +71,7 @@ public final class RowImages: @unchecked Sendable {
 
     /// Loads `url` decoded for `pixels`, then calls `done` on the main queue (nil when it failed).
     public func load(_ url: String, pixels: Int, _ done: @escaping @MainActor @Sendable (UIImage?) -> Void) {
-        load(url, bucket: Self.bucket(pixels)) { image in DispatchQueue.main.async { done(image) } }
+        load(url, bucket: Self.bucket(pixels, for: url)) { image in DispatchQueue.main.async { done(image) } }
     }
 
     private func load(_ url: String, bucket: Int, _ done: @escaping @Sendable (UIImage?) -> Void) {
@@ -76,21 +83,27 @@ public final class RowImages: @unchecked Sendable {
         lock.unlock()
         // Only the first caller decodes; the others wait on it and get its picture too.
         guard fresh else { return }
-        fetch(url) { [weak self] data in
+        let finish: @Sendable (UIImage?) -> Void = { [weak self] image in
             guard let self else { return }
-            self.queue.async {
-                let image = data.flatMap { Self.decode($0, maxPixels: bucket) }
-                if let image {
-                    let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
-                    self.decoded.setObject(image, forKey: key as NSString, cost: cost)
-                }
-                self.lock.lock()
-                let waiting = self.decoding.removeValue(forKey: key) ?? []
-                self.lock.unlock()
-                for wait in waiting { wait(image) }
-                if image != nil {
-                    DispatchQueue.main.async { NotificationCenter.default.post(name: Self.loaded, object: url) }
-                }
+            if let image {
+                let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
+                self.decoded.setObject(image, forKey: key as NSString, cost: cost)
+            }
+            self.lock.lock()
+            let waiting = self.decoding.removeValue(forKey: key) ?? []
+            self.lock.unlock()
+            for wait in waiting { wait(image) }
+            if image != nil {
+                DispatchQueue.main.async { NotificationCenter.default.post(name: Self.loaded, object: url) }
+            }
+        }
+        if url.hasPrefix("data:image/svg+xml") {
+            Self.vectorQueue.async {
+                finish(Self.rasterizeSVG(url, pixels: bucket))
+            }
+        } else {
+            fetch(url) { [weak self] data in
+                self?.queue.async { finish(data.flatMap { Self.decode($0, maxPixels: bucket) }) }
             }
         }
     }

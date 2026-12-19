@@ -9,11 +9,9 @@
 		}
 	},
 	"frame": "inline",
-	"axes": [
-		{
-			"prop": "value",
-			"values": [0.6, 1.05]
-		}
+	"cases": [
+		{ "name": "value-0.6", "props": { "value": 0.6 } },
+		{ "name": "value-1.05", "props": { "value": 1.05 } }
 	],
 	"aria": [
 		{

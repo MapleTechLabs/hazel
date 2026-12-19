@@ -175,6 +175,8 @@ export const MessageListModel = Schema.Struct({
 	live: Schema.Record(Schema.String, LiveActorState),
 	/** The HTML render shown fullscreen. */
 	fullscreen: Schema.NullOr(Schema.Struct({ messageId: MessageId, renderId: HtmlRenderId })),
+	/** Distinguishes repeated requests for the same key and their highlight timers. */
+	scrollAttempt: Schema.Int,
 	/**
 	 * A jump to a message outside the window (a pin, a reply's quote): `Locating` while the history is
 	 * paged back to it, then `Located` while the window grows over it; the list centers the row once
@@ -184,6 +186,7 @@ export const MessageListModel = Schema.Struct({
 	jump: Schema.NullOr(
 		Schema.Union([
 			Schema.TaggedStruct("Locating", { messageId: MessageId }),
+			Schema.TaggedStruct("Scrolling", { messageId: MessageId }),
 			Schema.TaggedStruct("Located", { messageId: MessageId }),
 		]),
 	),
@@ -535,8 +538,13 @@ const shows = (model: MessageListModel, id: MessageId) =>
 
 /** A jump lands on `id`: the list centers its row, which shows highlighted for a moment. */
 const landing = (model: MessageListModel, id: MessageId) => ({
-	model: { ...model, jump: null, highlight: id },
-	commands: [ScrollToRow.make({ key: id, center: true }), EndHighlight.make({ messageId: id })] as const,
+	model: {
+		...model,
+		scrollAttempt: model.scrollAttempt + 1,
+		jump: { _tag: "Scrolling" as const, messageId: id },
+		highlight: null,
+	},
+	commands: [ScrollToRow.make({ key: id, center: true, attempt: model.scrollAttempt + 1 })] as const,
 })
 
 /** A jump to `id`: at once when its row is shown, else after the history is paged back to it. */
@@ -593,6 +601,7 @@ export const MessageList = Tessera.component({
 		live: {},
 		fullscreen: null,
 		jump: null,
+		scrollAttempt: 0,
 		highlight: null,
 		starter: null,
 		starterAnswered: false,
@@ -832,8 +841,21 @@ export const MessageList = Tessera.component({
 				? located
 				: located.run(MoveWindow.make({ channelId: $.props.channelId, limit }))
 		},
-		EndedHighlight: ($, { messageId }) =>
-			$.model.highlight === messageId ? $.evolve({ highlight: () => null }) : $.model,
+		ScrollFinished: ($, { key, applied, attempt }) => {
+			const jump = $.model.jump
+			if (jump?._tag !== "Scrolling" || jump.messageId !== key || $.model.scrollAttempt !== attempt)
+				return $.model
+			const messageId = jump.messageId
+			if (!applied || !shows($.model, messageId))
+				return $.evolve({ jump: () => null }).run(notFoundToast)
+			return $.evolve({ jump: () => null, highlight: () => messageId }).run(
+				EndHighlight.make({ messageId, attempt }),
+			)
+		},
+		EndedHighlight: ($, { messageId, attempt }) =>
+			$.model.scrollAttempt === attempt && $.model.highlight === messageId
+				? $.evolve({ highlight: () => null })
+				: $.model,
 		UpdatedStarter: ($, { message }) => $.evolve({ starter: () => message, starterAnswered: () => true }),
 		UpdatedStarterReactions: ($, { reactions }) => $.evolve({ starterReactions: () => reactions }),
 		UpdatedStarterAttachments: ($, { attachments }) =>

@@ -1,5 +1,5 @@
-import { hazelBuilder } from "@mapletechlabs/tessera-sheets/hazel"
-import { composer } from "@mapletechlabs/tessera-sheets/style/recipes/composer"
+import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
+import { composer } from "@mapletechlabs/tessera/style/recipes/composer"
 
 export const composerOverride = hazelBuilder.extendRecipe(composer, {
 	base: {

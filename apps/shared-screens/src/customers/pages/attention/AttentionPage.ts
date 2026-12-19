@@ -8,7 +8,7 @@ import { Command, Component, Renderer, Subscription, UiSchema } from "@effect/ui
 import { Clipboard } from "@hazel/client-data/platform"
 import { TEMPLATES } from "@hazel/domain/customers"
 import { CustomerAccountId, CustomerSignalId, OrganizationId, UserId } from "@hazel/schema"
-import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TesseraCommand, TextField } from "@hazel/ui/vocabulary/index"
 import { Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { Navigate, OpenModal, ShowToast } from "../../../app/requests"
 import { withData } from "../../../app/live"
@@ -316,7 +316,7 @@ export class CopyEmail extends Command.Service<CopyEmail>()("hazel/attention/Cop
 export const SearchRef = Renderer.ref("AttentionPage.search")
 
 export class FocusSearch extends Command.Service<FocusSearch>()("hazel/attention/FocusSearch", {
-	args: {},
+	...TesseraCommand.afterCommit({}),
 	success: Component.Noop,
 }) {
 	static readonly layer = this.toLayer(
@@ -327,7 +327,15 @@ export class FocusSearch extends Command.Service<FocusSearch>()("hazel/attention
 					const refs = yield* Renderer.Refs
 					const node = yield* refs.lookup(SearchRef)
 					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
-					if (Option.isSome(node)) yield* host.focus(node.value as Tessera.HostNode)
+					if (Option.isSome(node)) {
+						const field = node.value as Tessera.HostNode
+						if (!host.focusChecked) yield* host.focus(field)
+						else {
+							const result = yield* host.focusChecked(field, true)
+							if (result.kind !== "applied")
+								yield* Effect.logWarning("Field focus " + result.kind)
+						}
+					}
 					return Component.noop
 				})
 		}),

@@ -18,6 +18,7 @@ const tailwind: () => Array<Plugin> = (await import(pathToFileURL(fromWeb.resolv
 export const galleryConfig = (): InlineConfig => ({
 	root: import.meta.dirname,
 	configFile: false,
+	optimizeDeps: { exclude: ["@mapletechlabs/tessera", "@effect/ui"] },
 	logLevel: "warn",
 	plugins: [tailwind()],
 	resolve: {
@@ -40,11 +41,9 @@ export const galleryConfig = (): InlineConfig => ({
 		rollupOptions: {
 			input: {
 				index: resolve(import.meta.dirname, "index.html"),
-				kit: resolve(import.meta.dirname, "kit.html"),
 				hazel: resolve(import.meta.dirname, "hazel.html"),
 				primitives: resolve(import.meta.dirname, "primitives.html"),
 				fixtures: resolve(import.meta.dirname, "fixtures.html"),
-				motionKit: resolve(import.meta.dirname, "motion-kit.html"),
 				motionHazel: resolve(import.meta.dirname, "motion-hazel.html"),
 			},
 		},

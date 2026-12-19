@@ -85,6 +85,7 @@ export class ReadVersion extends Command.Service<ReadVersion>()("hazel/my-settin
 
 const INSTALL_FAILURE_TEXT = {
 	NoUpdate: "No update to install",
+	RecheckFailed: "Could not confirm the update. Check again.",
 	DownloadFailed: "Download failed",
 	InstallFailed: "Installation failed",
 	RestartUnavailable:

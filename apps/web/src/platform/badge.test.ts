@@ -78,11 +78,11 @@ describe("applyBadge", () => {
 		expect(setBadgeCount.mock.calls).toEqual([[3], [undefined]])
 	})
 
-	test("a refused count (Windows) is ignored", async () => {
+	test("a refused count is reported for a future retry", async () => {
 		const setBadgeCount = stubTauri()
 		setBadgeCount.mockImplementation(() => Promise.reject(new Error("unsupported")))
 		await expect(Effect.runPromise(applyBadge({ mentionCount: 1, hasUnread: false }))).resolves.toBe(
-			undefined,
+			false,
 		)
 	})
 
@@ -133,7 +133,7 @@ describe("applyBadge", () => {
 		stubCanvas(false)
 		document.head.innerHTML = '<link rel="icon" href="/broken-test.svg" />'
 		await expect(Effect.runPromise(applyBadge({ mentionCount: 1, hasUnread: false }))).resolves.toBe(
-			undefined,
+			false,
 		)
 		expect(iconHref()).toContain("/broken-test.svg")
 		vi.unstubAllGlobals()

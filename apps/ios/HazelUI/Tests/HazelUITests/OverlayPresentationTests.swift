@@ -118,6 +118,48 @@ final class OverlayPresentationTests: XCTestCase {
         XCTAssertEqual(presented.modalPresentationStyle, .popover)
     }
 
+    func testPressCanOpenAHoverPopoverWithoutPointerReentry() async throws {
+        let ops = #"["create",2,"ts:popover"],["props",2,{"open":false,"trigger":"hover"}],["create",3,"ts:slot"],["props",3,{"name":"anchor"}],"#
+            + #"["create",4,"ts:button"],["props",4,{"label":"Profile"}],["events",4,["press"]],["insert",3,4,null],["insert",2,3,null],"#
+            + #"["create",5,"ts:text"],["text",5,"Maya Chen"],["insert",2,5,null],["insert",1,2,null]"#
+        let controller = try await host(ops)
+        XCTAssertNil(controller.presentedViewController)
+        // Updating eligibility without pressing the anchor must not auto-present.
+        try apply(#"["props",2,{"open":true}]"#)
+        await settle { controller.presentedViewController != nil }
+        XCTAssertNil(controller.presentedViewController)
+        try apply(#"["props",2,{"open":false}]"#)
+        await settle()
+        var presses: [Int] = []
+        tree.outbound = { if case let .fire(4, "press", _, seq) = $0 { presses.append(seq) } }
+        let anchor = try XCTUnwrap(tree.node(4))
+        XCTAssertTrue(HzButton.activate(tree, anchor))
+        await settle { controller.presentedViewController != nil }
+        XCTAssertNil(controller.presentedViewController, "the model still controls open")
+        try apply(#"["props",2,{"open":true}]"#)
+        await settle { controller.presentedViewController != nil }
+        XCTAssertEqual(controller.presentedViewController?.modalPresentationStyle, .popover)
+        XCTAssertEqual(presses, [3])
+    }
+
+    func testCompactHoverSheetWaitsForItsOwnEnabledAnchor() async throws {
+        let ops = #"["create",2,"ts:popover"],["props",2,{"open":true,"trigger":"hover","compactSheet":true,"title":"Customer"}],"#
+            + #"["create",3,"ts:slot"],["props",3,{"name":"anchor"}],["create",4,"ts:button"],["props",4,{"label":"Profile","disabled":true}],"#
+            + #"["events",4,["press"]],["insert",3,4,null],["insert",2,3,null],["create",5,"ts:text"],["text",5,"Maya Chen"],["insert",2,5,null],["insert",1,2,null],"#
+            + #"["create",6,"ts:button"],["props",6,{"label":"Other"}],["events",6,["press"]],["insert",1,6,null]"#
+        let controller = try await host(ops)
+        XCTAssertNil(controller.presentedViewController)
+        let anchor = try XCTUnwrap(tree.node(4))
+        XCTAssertFalse(HzButton.activate(tree, anchor))
+        XCTAssertTrue(HzButton.activate(tree, try XCTUnwrap(tree.node(6))))
+        try apply(#"["props",4,{"disabled":false}]"#)
+        await settle { controller.presentedViewController != nil }
+        XCTAssertNil(controller.presentedViewController)
+        XCTAssertTrue(HzButton.activate(tree, anchor))
+        await settle { controller.presentedViewController != nil }
+        XCTAssertNotNil(controller.presentedViewController?.sheetPresentationController)
+    }
+
     func testEmojiPickerPresentsASheet() async throws {
         let controller = try await host(#"["create",2,"ts:emojiPicker"],["props",2,{"open":true}],["insert",1,2,null]"#)
         await settle { controller.presentedViewController != nil }

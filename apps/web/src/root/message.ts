@@ -32,6 +32,7 @@ export type SwitcherOrg = typeof SwitcherOrg.Type
 
 /** The shell's messages: the session, the organization, the route, the theme, the keys and the toasts. */
 export const AppMessage = UiSchema.TaggedEnum({
+	BadgeFinished: { applied: Schema.Boolean },
 	ChangedRoute: { route: AppRoute },
 	ChangedSystemTheme: { theme: ResolvedTheme },
 	/** `useSidebar().isMobile`: the `(max-width: 47.999rem)` media query changed. */

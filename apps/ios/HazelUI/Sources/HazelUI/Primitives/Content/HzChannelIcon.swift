@@ -74,10 +74,18 @@ struct HzChannelIcon: View {
                      side: logo.size ?? 20, radius: logo.radius ?? 4)
         } else if let emoji = node[prop: "emoji"]?.string, !emoji.isEmpty {
             let style = part("emoji")
+            let pointSize = TesseraTheme.text(style.text ?? .body, sizeClass).size
+            // Match the emoji's advance to the text em. UIKit scales the color
+            // fallback above the requested size when using a system text face.
+            let font = UIFont(name: "AppleColorEmoji", size: pointSize) ?? .systemFont(ofSize: pointSize)
+            let advance = (emoji as NSString).size(withAttributes: [.font: font]).width
             Text(verbatim: emoji)
-                .font(.system(size: TesseraTheme.text(style.text ?? .body, sizeClass).size))
+                .font(Font(font.withSize(pointSize * pointSize / max(advance, pointSize))))
                 .lineLimit(1)
                 .fixedSize()
+                .frame(width: part("glyph").size, alignment: .leading)
+                // Align the color font's side bearing and baseline to its line box.
+                .offset(x: -0.5, y: -1.5)
         } else {
             HazelIcon(name: isPrivate ? "lock" : "hashtag", size: part("glyph").size)
         }

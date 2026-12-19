@@ -96,7 +96,7 @@ export interface FilesWebOptions {
 	/** The channel the files go to; `undefined` fails the pick (no composer is open). */
 	readonly target: () => UploadTarget | undefined
 	/** Takes the files of the last `files` event (the web kit's `controls/dropped.ts` holds them). */
-	readonly dropped: () => ReadonlyArray<File>
+	readonly dropped: (transfer?: string) => ReadonlyArray<File>
 	/** The picker; a test passes its own. */
 	readonly pick?: (accept: PickAccept, multiple: boolean) => Effect.Effect<ReadonlyArray<File>>
 }
@@ -120,7 +120,7 @@ export const FilesWeb = (options: FilesWebOptions) =>
 				}).pipe(Effect.provideContext(context))
 			return Files.of({
 				pick: ({ accept, multiple }) => Effect.flatMap(pick(accept, multiple), upload),
-				dropped: Effect.suspend(() => upload(options.dropped())),
+				dropped: (transfer) => Effect.suspend(() => upload(options.dropped(transfer))),
 			})
 		}),
 	)

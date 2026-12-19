@@ -1,6 +1,6 @@
-import { hazelBuilder } from "@mapletechlabs/tessera-sheets/hazel"
-import { callStage } from "@mapletechlabs/tessera-sheets/style/recipes/callStage"
-import { callTile } from "@mapletechlabs/tessera-sheets/style/recipes/callTile"
+import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
+import { callStage } from "@mapletechlabs/tessera/style/recipes/callStage"
+import { callTile } from "@mapletechlabs/tessera/style/recipes/callTile"
 
 export const callTileOverride = hazelBuilder.extendRecipe(callTile, {
 	parts: {

@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import HazelContracts
 import LiveKit
 import os
 
@@ -33,6 +34,13 @@ final class VoiceSession {
         var ask: String?
         /// A camera or a screen share that would not start, on the snapshot after it only.
         var failure: Failure?
+        var controlFailure: ControlFailure?
+    }
+
+    struct ControlFailure: Encodable {
+        let control: String
+        let isMuted: Bool
+        let isDeafened: Bool
     }
 
     /// A camera or a screen share that would not start (`media`): `denied` (by the user), `missing`
@@ -84,8 +92,10 @@ final class VoiceSession {
     /// same side picked again must try again rather than read as done.
     private var turnFailed = false
 
-    /// The mic is off (muted or deafened): what the system's call screen shows.
-    var isMicOff: Bool { isMuted || isDeafened }
+    private var publishingMic = false
+    private var micGeneration = 0
+    private var micWork: Task<Void, Never>?
+    private var controlFailure: ControlFailure?
 
     init(muted: Bool, deafened: Bool, report: @escaping @MainActor (Snapshot) -> Void) {
         isMuted = muted
@@ -119,8 +129,8 @@ final class VoiceSession {
                 // Left while it connected: the room goes again, and the session stays ended.
                 guard phase != "disconnected" else { return await room.disconnect() }
                 phase = "connected"
+                reconcileMic()
                 changed()
-                try await applyMic()
                 // A camera turned on while joining starts now; one that will not is told.
                 if isCameraOn { queueCamera { await self.reconcileCamera() } }
                 await tell()
@@ -135,19 +145,44 @@ final class VoiceSession {
 
     func setMuted(_ muted: Bool) {
         isMuted = muted
-        Task {
-            try? await applyMic()
-            changed()
-        }
+        reconcileMic()
     }
 
     func setDeafened(_ deafened: Bool) {
         isDeafened = deafened
         applyVolumes()
-        Task {
-            try? await applyMic()
-            await tell()
+        reconcileMic()
+    }
+
+    /// Serialize SDK writes. While a call is starting the desired flags are consumed
+    /// on connect. An old completion may not roll a newer decision back.
+    private func reconcileMic() {
+        guard phase == "connected" || phase == "reconnecting" else { return }
+        micGeneration += 1
+        publishingMic = true
+        let generation = micGeneration
+        let previous = micWork
+        micWork = Task { [weak self] in
+            await previous?.value
+            guard let self, generation == micGeneration, phase != "disconnected" else { return }
+            let off = isMuted || isDeafened || micDenied
+            do {
+                _ = try await room.localParticipant.setMicrophone(enabled: !off)
+            } catch {
+                CallAudio.log.error("[voice] microphone control refused")
+            }
+            guard generation == micGeneration, phase != "disconnected" else { return }
+            publishingMic = false
+            let actualOff = !room.localParticipant.isMicrophoneEnabled()
+            if actualOff != off {
+                isMuted = actualOff
+                if !actualOff { isDeafened = false; applyVolumes() }
+                controlFailure = ControlFailure(control: off ? "mute" : "unmute",
+                                                isMuted: actualOff, isDeafened: isDeafened)
+            }
+            CallCenter.shared.micChanged(off: actualOff)
             changed()
+            await tell()
         }
     }
 
@@ -273,12 +308,6 @@ final class VoiceSession {
 
     // MARK: inside
 
-    /// The mic is on when neither muted nor deafened, and the system gave it.
-    private func applyMic() async throws {
-        guard phase == "connected" || phase == "reconnecting" else { return }
-        _ = try await room.localParticipant.setMicrophone(enabled: !isMuted && !isDeafened && !micDenied)
-    }
-
     /// The camera as wanted, once the room is joined; the camera asked for before then starts with it.
     private func applyCamera() async throws {
         guard phase == "connected" || phase == "reconnecting" else { return }
@@ -347,6 +376,8 @@ final class VoiceSession {
 
     private func finish(reason: String) {
         phase = "disconnected"
+        micWork?.cancel()
+        micGeneration += 1
         self.reason = reason
         CallAudio.onRouteChange = nil
         CallAudio.end()
@@ -380,7 +411,8 @@ final class VoiceSession {
         // drops its events): a failure waits for the next one.
         let tells = ask == nil && phase != "connecting"
         let failure = tells ? self.failure : nil
-        if tells { self.failure = nil }
+        let control = tells ? controlFailure : nil
+        if tells { self.failure = nil; controlFailure = nil }
         report(Snapshot(
             phase: phase,
             reason: reason,
@@ -390,7 +422,7 @@ final class VoiceSession {
             micDenied: micDenied,
             quality: Self.quality(room.localParticipant.connectionQuality),
             ask: ask,
-            failure: failure
+            failure: failure, controlFailure: control
         ))
     }
 
@@ -413,7 +445,8 @@ final class VoiceSession {
             name: local.name ?? local.identity?.stringValue ?? "You",
             avatarUrl: Self.avatar(local.metadata),
             isSelf: true,
-            isMuted: isMuted || isDeafened || micDenied,
+            isMuted: selfMicrophoneMuted(requestedOff: isMuted || isDeafened || micDenied,
+                                         publishing: publishingMic, sdkEnabled: local.isMicrophoneEnabled()),
             isDeafened: isDeafened,
             isSpeaking: local.isSpeaking,
             cameraTrack: Self.picture(of: local, .camera, keeping: &pictures),

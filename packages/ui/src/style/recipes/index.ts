@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera-sheets/style/recipes/index"
+export * from "@mapletechlabs/tessera/style/recipes/index"

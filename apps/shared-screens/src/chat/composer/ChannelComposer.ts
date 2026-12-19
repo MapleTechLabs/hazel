@@ -9,7 +9,7 @@ import { Command, Component, Renderer, Subscription, UiSchema } from "@effect/ui
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { CreateTypingIndicatorPayload } from "@hazel/domain/rpc"
 import { AttachmentId, ChannelId, ChannelMemberId, MessageId, OrganizationId, UserId } from "@hazel/schema"
-import { type Content, Tessera, TextField } from "@hazel/ui/vocabulary/index"
+import { type Content, Tessera, TesseraCommand, TextField } from "@hazel/ui/vocabulary/index"
 import { ComposerKey } from "@hazel/ui/vocabulary/options"
 import { Clock, Duration, Effect, Layer, Match, Option, Schedule, Schema, Stream } from "effect"
 import { OpenModal, ShowToast } from "../../app/requests"
@@ -132,7 +132,7 @@ export const ChannelComposerMessage = UiSchema.TaggedEnum({
 	CancelledContext: {},
 	PressedEscape: {},
 	LeftComposer: {},
-	DroppedFiles: {},
+	DroppedFiles: { transfer: Schema.optional(Schema.String) },
 	PressedAttach: {},
 	AddedFiles: { files: Schema.Array(HeldFile) },
 	PressedRemoveAttachment: { id: Schema.String },
@@ -196,8 +196,6 @@ const withField = (
 	act: (host: Tessera.Host["Service"], node: Tessera.HostNode) => Effect.Effect<void>,
 ) =>
 	Effect.gen(function* () {
-		// After the render that draws the change: the field takes its new text first.
-		yield* Effect.sleep("16 millis")
 		const refs = yield* Renderer.Refs
 		const node = yield* refs.lookup(FieldRef)
 		// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
@@ -207,7 +205,7 @@ const withField = (
 
 /** Focuses the field with the caret at its end (`focusAtEnd`). */
 export class FocusField extends Command.Service<FocusField>()("hazel/composer/FocusField", {
-	args: { end: Schema.Finite },
+	...TesseraCommand.afterCommit({ end: Schema.Finite }),
 	success: Component.Noop,
 }) {
 	static readonly layer = this.toLayer(
@@ -215,14 +213,26 @@ export class FocusField extends Command.Service<FocusField>()("hazel/composer/Fo
 			Effect.service(Tessera.Host),
 			(host) =>
 				({ end }) =>
-					withField(host, (host, node) => host.select(node, { start: end, end })),
+					withField(host, (host, node) => {
+						const range = { start: end, end }
+						if (!host.selectChecked) return host.select(node, range)
+						return host
+							.selectChecked(node, range)
+							.pipe(
+								Effect.flatMap((result) =>
+									result.kind === "applied"
+										? Effect.void
+										: Effect.logWarning("Composer selection " + result.kind),
+								),
+							)
+					}),
 		),
 	)
 }
 
 /** Takes the focus off the field (Shift+Tab: the page moves it to the messages). */
 export class BlurField extends Command.Service<BlurField>()("hazel/composer/BlurField", {
-	args: {},
+	...TesseraCommand.afterCommit({}),
 	success: Component.Noop,
 }) {
 	static readonly layer = this.toLayer(
@@ -246,13 +256,15 @@ export class PickFiles extends Command.Service<PickFiles>()("hazel/composer/Pick
 }
 
 export class TakeDroppedFiles extends Command.Service<TakeDroppedFiles>()("hazel/composer/TakeDroppedFiles", {
-	args: {},
+	args: { transfer: Schema.optional(Schema.String) },
 	success: ChannelComposerMessage,
 }) {
 	static readonly layer = this.toLayer(
 		Effect.map(
 			Effect.service(ComposerFiles),
-			(files) => () => Effect.map(files.dropped, (dropped) => M.AddedFiles({ files: dropped })),
+			(files) =>
+				({ transfer }) =>
+					Effect.map(files.dropped(transfer), (dropped) => M.AddedFiles({ files: dropped })),
 		),
 	)
 }
@@ -809,7 +821,7 @@ export const ChannelComposerNoDeps = Tessera.component({
 			$.run(BlurField.make({})).run(
 				NotifyHost.make({ notice: { _tag: "Left", channelId: $.props.channelId } }),
 			),
-		DroppedFiles: ($) => $.run(TakeDroppedFiles.make({})),
+		DroppedFiles: ($, { transfer }) => $.run(TakeDroppedFiles.make({ transfer })),
 		PressedAttach: ($) =>
 			currentUpload($.model.uploads) === undefined ? $.run(PickFiles.make({})) : $.model,
 		AddedFiles: ($, { files }) =>
@@ -1141,7 +1153,7 @@ export const ChannelComposerNoDeps = Tessera.component({
 									.label("Drop files here")
 									.icon("paperclip")
 									.multiple()
-									.on("files", () => M.DroppedFiles())
+									.on("files", ({ transfer }) => M.DroppedFiles({ transfer }))
 							: null,
 						model.uploads.length === 0
 							? null
@@ -1173,7 +1185,7 @@ export const ChannelComposerNoDeps = Tessera.component({
 					.on("cancelContext", M.CancelledContext())
 					.on("escape", M.PressedEscape())
 					.on("leave", M.LeftComposer())
-					.on("files", () => M.DroppedFiles()),
+					.on("files", ({ transfer }) => M.DroppedFiles({ transfer })),
 				EmojiPicker(h, {
 					props: { open: model.picker === "emoji", custom: model.customEmojis },
 					onEmit: {
