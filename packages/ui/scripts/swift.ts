@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera-sheets/swift"
+export * from "@mapletechlabs/tessera/swift"

@@ -67,13 +67,13 @@ final class AppModel: PathOpener {
     private(set) var runtime: AppRuntime!
 
     init() {
+        HtmlRenders.register()
+        GifPickers.register()
+        CallVideos.register()
         runtime = makeRuntime()
         // The script loads while SwiftUI builds the first frame, not after it (`.task` still starts a
         // replaced runtime; `start` runs once).
         runtime.start()
-        HtmlRenders.register()
-        GifPickers.register()
-        CallVideos.register()
     }
 
     /// Each runtime's shell commands name it, so a command from a runtime already replaced (a

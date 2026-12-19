@@ -25,11 +25,11 @@ only=()
 case "$lane" in
 	"") ;;
 	S0) only=(-only-testing:HazelUITests/GoldenTests -only-testing:HazelUITests/RedrawTests -only-testing:HazelUITests/SnapshotTests) ;;
-	S1 | S2) only=(-only-testing:HazelUITests/SnapshotTests) ;;
+	S1 | S2) only=(-only-testing:HazelUITests/HostContractTests -only-testing:HazelUITests/SnapshotTests) ;;
 	S3) only=(-only-testing:HazelUITests/SnapshotTests -only-testing:HazelUITests/OverlayPresentationTests) ;;
 	S4) only=(-only-testing:HazelUITests/SnapshotTests -only-testing:HazelUITests/NavigationTests -only-testing:HazelUITests/RedrawTests) ;;
-	S5) only=(-only-testing:HazelUITests/SnapshotTests -only-testing:HazelUITests/G7Tests -only-testing:HazelUITests/HostedRowTests) ;;
-	F) ;;
+	S5) only=(-only-testing:HazelUITests/HostContractTests -only-testing:HazelUITests/SnapshotTests -only-testing:HazelUITests/G7Tests -only-testing:HazelUITests/HostedRowTests) ;;
+	F) only=(-only-testing:HazelUITests/HostContractTests -only-testing:HazelUITests/GoldenTests) ;;
 	*) echo "unknown lane $lane (S0 to S5, F, or none)" >&2; exit 2 ;;
 esac
 
@@ -40,12 +40,19 @@ cd "$here/HazelUI"
 mkdir -p .build
 log=".build/test-hazelui.log"
 action=test
-# Lane F owns HazelUI/Runtime: it has no tests of its own yet, so it compiles the package and its tests.
-[ "$lane" = "F" ] && action=build-for-testing
+
 status=0
+TEST_RUNNER_HAZELUI_CAPTURE="${HAZELUI_CAPTURE:-}" \
 TEST_RUNNER_HAZELUI_LANES="${lane#F}" TEST_RUNNER_HAZELUI_RECORD="${HAZELUI_RECORD:-}" \
 	xcodebuild "$action" -scheme HazelUI -destination "platform=iOS Simulator,id=$udid" \
 	-derivedDataPath .build/xcode "${only[@]+"${only[@]}"}" >"$log" 2>&1 || status=$?
 grep -E "HAZELUI_SNAPSHOT|error:|failed|Executed|passed after|\*\* (TEST|BUILD)" "$log" | grep -v "^\s*$" | tail -60 || true
 [ "$status" -eq 0 ] || echo "xcodebuild exited $status; full log: apps/ios/HazelUI/$log"
+# Still diagnose missing interactions if a separate image comparison failed.
+case "$lane" in
+	""|S1|S2|S5|F)
+		if ! bun "$here/scripts/check-host-probes.ts" "$log"; then
+			if [ "$status" -eq 0 ]; then status=1; fi
+		fi ;;
+esac
 exit "$status"

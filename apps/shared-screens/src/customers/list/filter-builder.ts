@@ -73,13 +73,19 @@ export const fieldsFor = (
 
 /** A typed amount or day count; blank or not a number is none. */
 export const parseNumber = (raw: string): number | undefined => {
-	const parsed = Number.parseFloat(raw)
-	return raw.trim() === "" || Number.isNaN(parsed) ? undefined : parsed
+	// A decimal keyboard can supply a comma. Require the complete, ungrouped
+	// number so a mixed separator or trailing text cannot change the bound.
+	const number = raw.trim().replace(",", ".")
+	if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(number)) return undefined
+	const parsed = Number(number)
+	return Number.isFinite(parsed) ? parsed : undefined
 }
 
 export const minorOf = (raw: string, currency: string): number | undefined => {
 	const value = parseNumber(raw)
-	return value === undefined ? undefined : toMinor(value, currency)
+	if (value === undefined) return undefined
+	const minor = toMinor(value, currency)
+	return Number.isSafeInteger(minor) ? minor : undefined
 }
 
 export const daysFrom = (raw: string): number | undefined => {

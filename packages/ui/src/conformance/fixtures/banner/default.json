@@ -39,7 +39,8 @@
 					"monospace": true,
 					"copyable": true,
 					"secret": true
-				}
+				},
+				"events": ["copy"]
 			}
 		]
 	},

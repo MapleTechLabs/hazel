@@ -50,6 +50,9 @@ struct HzHeatmap: View {
                     guard plan.cells.indices.contains(to) else { return }
                     choose(plan, to)
                 }
+            } else {
+                // Keep the grid-to-legend spacing when no day is available.
+                Color.clear.frame(height: 0).accessibilityHidden(true)
             }
             legend(part, sizeClass)
         }

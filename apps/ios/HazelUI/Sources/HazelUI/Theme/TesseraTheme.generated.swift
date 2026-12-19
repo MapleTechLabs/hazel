@@ -1138,6 +1138,7 @@ public enum TesseraTheme {
                 Layer(when: When(options: ["size": "xsmall"], flags: ["iconOnly"], states: [], sizeClass: nil), part: "icon", style: Style(bleedX: 2, size: 14)),
                 Layer(when: When(options: ["size": "xsmall"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: nil, style: Style(size: 28)),
                 Layer(when: When(options: ["size": "xsmall"], flags: ["iconOnly"], states: [], sizeClass: .regular), part: "icon", style: Style(size: 12)),
+                Layer(when: When(options: ["variant": "tag"], flags: [], states: [], sizeClass: nil), part: nil, style: Style()),
                 Layer(when: When(options: [:], flags: [], states: [.disabled], sizeClass: nil), part: nil, style: Style(opacity: 0.5)),
                 Layer(when: When(options: [:], flags: [], states: [.loading], sizeClass: nil), part: nil, style: Style(opacity: 0.7)),
             ]

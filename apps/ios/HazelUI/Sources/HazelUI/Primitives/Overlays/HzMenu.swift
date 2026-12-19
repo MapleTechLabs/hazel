@@ -23,7 +23,7 @@ struct HzMenu: View {
             } else {
                 let button = recipe.style(part: "button", sizeClass: sizeClass)
                 HStack(spacing: button.gap ?? 0) {
-                    Text(label).hzText(button, sizeClass)
+                    Text(label).hzText(button, sizeClass).lineLimit(1).minimumScaleFactor(0.9)
                     OverlayPartIcon(name: "chevron-down", style: recipe.style(part: "buttonIcon", sizeClass: sizeClass))
                 }
                 .hzOverlayPanel(button)

@@ -207,8 +207,6 @@ export const MessageList = Chat.component({
 				offset: option === "B" ? all.length - end : undefined,
 			})
 			.on("reachStart", ListMessage.ReachedStart())
-			.on("viewport", ({ first, last }) => ListMessage.Viewport({ first, last }))
-			.on("bench", (command) => ListMessage.Bench({ command }))
 			.children(
 				...shown.map((entry) =>
 					entry.kind !== "message"

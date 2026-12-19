@@ -652,19 +652,48 @@ describe("MessageList", () => {
 		}),
 	)
 
+	it.effect("a stale completion for the same key leaves the newer jump pending", () =>
+		Effect.gen(function* () {
+			const s = yield* Story.make(MessageList, props)
+			const page = window(5)
+			s.send(MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }))
+			const jump = MessageListMessage.ReceivedControl({ command: { _tag: "JumpTo", messageId: id(3) } })
+			s.send(jump).keepPending(ScrollToRow)
+			s.send(jump)
+			s.resolve(
+				ScrollToRow,
+				MessageListMessage.ScrollFinished({ key: id(3), attempt: 1, applied: false }),
+			)
+			s.expectExact(ScrollToRow.make({ key: id(3), attempt: 2, center: true }))
+			assert.strictEqual(s.model.jump?._tag, "Scrolling")
+			assert.isNull(s.model.highlight)
+			s.resolve(
+				ScrollToRow,
+				MessageListMessage.ScrollFinished({ key: id(3), attempt: 2, applied: true }),
+			)
+			s.expectExact(EndHighlight.make({ messageId: id(3), attempt: 2 })).keepPending(EndHighlight)
+			s.send(MessageListMessage.EndedHighlight({ messageId: id(3), attempt: 1 }))
+			assert.strictEqual(s.model.highlight, id(3))
+			s.resolve(EndHighlight, MessageListMessage.EndedHighlight({ messageId: id(3), attempt: 2 }))
+			assert.isNull(s.model.highlight)
+		}),
+	)
+
 	it.effect("a jump to a shown message centers and highlights it for a moment", () =>
 		Effect.gen(function* () {
 			const s = yield* Story.make(MessageList, props)
 			const page = window(5)
 			s.send(MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }))
 			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "JumpTo", messageId: id(3) } }))
-			s.expectExact(
-				ScrollToRow.make({ key: id(3), center: true }),
-				EndHighlight.make({ messageId: id(3) }),
+			s.expectExact(ScrollToRow.make({ key: id(3), center: true, attempt: 1 }))
+			assert.isNull(s.model.highlight)
+			s.resolve(
+				ScrollToRow,
+				MessageListMessage.ScrollFinished({ key: id(3), applied: true, attempt: 1 }),
 			)
+			s.expectExact(EndHighlight.make({ messageId: id(3), attempt: 1 }))
 			assert.strictEqual(s.model.highlight, id(3))
-			s.resolve(ScrollToRow, MessageListMessage.CompletedCommand())
-			s.resolve(EndHighlight, MessageListMessage.EndedHighlight({ messageId: id(3) }))
+			s.resolve(EndHighlight, MessageListMessage.EndedHighlight({ messageId: id(3), attempt: 1 }))
 			assert.isNull(s.model.highlight)
 		}),
 	)
@@ -683,8 +712,12 @@ describe("MessageList", () => {
 			s.resolve(MoveWindow, MessageListMessage.CompletedCommand())
 			const grown = [...page, message(500, grace, NOW - 200 * MINUTE)]
 			s.send(MessageListMessage.UpdatedMessages({ order: grown.map((m) => m.id), upserts: grown }))
-			s.expectExact(ScrollToRow.make({ key: target, center: true }), EndHighlight)
-			s.resolve(ScrollToRow, MessageListMessage.CompletedCommand())
+			s.expectExact(ScrollToRow.make({ key: target, center: true, attempt: 1 }))
+			s.resolve(
+				ScrollToRow,
+				MessageListMessage.ScrollFinished({ key: target, applied: true, attempt: 1 }),
+			)
+			s.expectExact(EndHighlight)
 			s.resolve(EndHighlight, MessageListMessage.CompletedCommand())
 		}),
 	)
@@ -749,10 +782,14 @@ describe("MessageList", () => {
 			s.expectExact(LocateMessage.make({ channelId, messageId: first })).keepPending(LocateMessage)
 			// The user picks a shown message meanwhile: it lands at once.
 			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "JumpTo", messageId: id(3) } }))
-			s.expectHas(ScrollToRow.make({ key: id(3), center: true }))
-			assert.isNull(s.model.jump)
-			s.resolve(ScrollToRow, MessageListMessage.CompletedCommand())
-			s.resolve(EndHighlight, MessageListMessage.EndedHighlight({ messageId: id(3) }))
+			s.expectHas(ScrollToRow.make({ key: id(3), center: true, attempt: 1 }))
+			assert.strictEqual(s.model.jump?._tag, "Scrolling")
+			s.resolve(
+				ScrollToRow,
+				MessageListMessage.ScrollFinished({ key: id(3), applied: true, attempt: 1 }),
+			)
+			s.expectExact(LocateMessage, EndHighlight)
+			s.resolve(EndHighlight, MessageListMessage.EndedHighlight({ messageId: id(3), attempt: 1 }))
 			s.resolve(LocateMessage, MessageListMessage.LocatedJump({ messageId: first, newerCount: 120 }))
 			s.expectNone()
 			assert.strictEqual(s.model.limit, PAGE_SIZE)

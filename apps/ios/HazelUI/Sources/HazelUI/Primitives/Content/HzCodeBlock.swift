@@ -47,9 +47,11 @@ struct HzCodeBlock: View {
     }
 
     @ViewBuilder private func codeView(_ code: String, _ style: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
+        let font = style.uiFont(sizeClass)
+        let mono = UIFont(name: "Menlo-Regular", size: font.pointSize) ?? font
         let text = CodeHighlight.text(code, language: node.string("language") ?? "")
-            .font(style.font(sizeClass))
-        let gap = max(0, style.lineHeight(sizeClass) - style.uiFont(sizeClass).lineHeight)
+            .font(Font(mono))
+        let gap = max(0, style.lineHeight(sizeClass) - mono.lineHeight)
         let lines = text.lineSpacing(gap)
             .padding(.vertical, gap / 2)
             .padding(.horizontal, style.paddingX ?? 16)

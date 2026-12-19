@@ -84,6 +84,14 @@ public enum RowRenderer {
         // A body of only emoji is drawn large, as today's `text-2xl` (`isEmojiOnly`).
         let bodyStyle = isEmojiOnly(row.blocks) ? root.at(.display) : root
         by = richText(row.blocks, x: bodyX, y: by, width: bodyWidth, base: bodyStyle, events: true, &b)
+        if let button = row.callButton {
+            let title = button == "join" ? "Join call" : "Open call"
+            let text = RowText.string(title, root, wrap: false)
+            let rect = CGRect(x: bodyX, y: by, width: bodyWidth, height: max(44, root.lineHeight))
+            b.items.append(.text(text, rect.insetBy(dx: 0, dy: (rect.height - root.lineHeight) / 2)))
+            b.target(rect, "pressCall", label: title)
+            by = rect.maxY
+        }
         if !row.files.isEmpty {
             by += Token.space("2")
             by = attachments(row.files, x: bodyX, y: by, width: bodyWidth, removable: false, press: "pressAttachment", &b)
@@ -131,6 +139,15 @@ public enum RowRenderer {
             b.actions.append(.init(label: "React with \(emoji)", event: "pressReaction", payload: ["emoji": .string(emoji)]))
         }
         for action in row.actions {
+            if action == "copyImage" || action == "copyImageUrl" {
+                for (i, file) in row.files.filter({ $0.kind == .image }).enumerated() {
+                    guard let url = file.url, !url.isEmpty else { continue }
+                    let operation = action == "copyImage" ? "Copy image" : "Copy image address"
+                    b.actions.append(.init(label: "\(operation) \(i + 1), \(file.name)", event: "action",
+                        payload: ["action": .string(action), "image": .string(url)]))
+                }
+                continue
+            }
             let label = actionLabels[action] ?? action
             // As the web: `react` raises `addReaction` when the row handles it, else an `action`.
             b.actions.append(action == "react" && row.flags.contains(.addable)

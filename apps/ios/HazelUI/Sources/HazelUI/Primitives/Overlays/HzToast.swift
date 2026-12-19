@@ -17,6 +17,7 @@ struct HzToast: View {
         if node.overlayInPlace {
             MotionPresence(tag: "toast", part: "panel", shown: open, sizeClass: TesseraTheme.SizeClass(horizontal)) {
                 ToastPanel(tree: tree, node: node)
+                    .frame(width: horizontal == .regular ? ToastStack.regularWidth : nil)
             }
         } else {
             Color.clear.frame(width: 0, height: 0)
@@ -174,7 +175,7 @@ private struct ToastStack: View {
     @Environment(\.horizontalSizeClass) private var horizontal
 
     /// The web's renderer-owned 22rem (`focus/surface.ts`) for a wide screen.
-    private static let regularWidth: CGFloat = 352
+    static let regularWidth: CGFloat = 352
 
     var body: some View {
         let inset = TesseraTheme.space["4"] ?? 0

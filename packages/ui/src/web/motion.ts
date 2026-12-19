@@ -1,1 +1,1 @@
-export * from "@mapletechlabs/tessera-sheets/web/motion"
+export * from "@mapletechlabs/tessera/web/motion"

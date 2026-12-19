@@ -345,6 +345,41 @@ describe("the phone's ringtone", () => {
 		}).pipe(Effect.provide(layer), Effect.scoped, Effect.provide(TestClock.layer()), Effect.runPromise)
 	})
 
+	it("rechecks native eligibility with the same ring identity on every read", async () => {
+		let live = true
+		const seen: Array<[string, number]> = []
+		globals.__native = {
+			shell: {
+				voice: {
+					...voice,
+					systemRings: true,
+					canOfferAnswer: (id, started, reply) => {
+						seen.push([id, started])
+						reply(live)
+					},
+				},
+			},
+		}
+		await Effect.gen(function* () {
+			const host = yield* CallHost
+			const eligible = host.canOfferAnswer!(channelId, 1234)
+			expect(yield* eligible).toBe(true)
+			live = false
+			expect(yield* eligible).toBe(false)
+			expect(seen).toEqual([
+				[channelId, 1234],
+				[channelId, 1234],
+			])
+			globals.__native = { shell: { voice } }
+			expect(yield* eligible).toBe(false)
+		}).pipe(
+			Effect.provide(layer),
+			Effect.scoped,
+			Effect.ensuring(Effect.sync(() => (globals.__native = { shell: { voice } }))),
+			Effect.runPromise,
+		)
+	})
+
 	it("leaves the ring to the system where it rings, and a silenced one to silence", async () => {
 		await Effect.gen(function* () {
 			const host = yield* CallHost
@@ -368,6 +403,17 @@ describe("snapshot events", () => {
 		peers: [],
 		outputs: [],
 		micDenied: false,
+	})
+	it("reports a refused microphone control even if the SDK is reconnecting", () => {
+		const controlFailure = { control: "mute" as const, isMuted: false, isDeafened: false }
+		for (const phase of ["connected", "reconnecting"] as const) {
+			expect(eventsOf(phase, { ...of(phase), controlFailure })).toEqual(
+				Result.succeed([
+					{ _tag: "ChangedPeers", peers: [] },
+					{ _tag: "ControlFailed", ...controlFailure },
+				]),
+			)
+		}
 	})
 	it("says why a call ended under the user, and nothing for a leave", () => {
 		expect(eventsOf("connected", of("disconnected", "lost"))).toEqual(

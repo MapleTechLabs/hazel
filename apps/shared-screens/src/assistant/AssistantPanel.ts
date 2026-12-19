@@ -7,7 +7,7 @@ import { Command, Component, Renderer, Subscription, UiSchema } from "@effect/ui
 import { ClientData, HazelRpc, type SyncedRow } from "@hazel/client-data"
 import { Assistant } from "@hazel/domain/models"
 import { AssistantItemId, AssistantThreadId, OrganizationId, UserId } from "@hazel/schema"
-import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TesseraCommand, TextField } from "@hazel/ui/vocabulary/index"
 import type { MenuGroups } from "@hazel/ui/vocabulary/content"
 import { and, eq, isNull } from "@tanstack/db"
 import { Effect, Layer, Match, Option, Schema, Stream } from "effect"
@@ -347,7 +347,7 @@ export class FetchStatus extends Command.Service<FetchStatus>()("hazel/assistant
 export const ComposerRef = Renderer.ref("AssistantPanel.composer")
 
 export class FocusComposer extends Command.Service<FocusComposer>()("hazel/assistant/FocusComposer", {
-	args: {},
+	...TesseraCommand.afterCommit({}),
 	success: Component.Noop,
 }) {
 	static readonly layer = this.toLayer(
@@ -355,12 +355,18 @@ export class FocusComposer extends Command.Service<FocusComposer>()("hazel/assis
 			const host = yield* Tessera.Host
 			return () =>
 				Effect.gen(function* () {
-					// After the render that shows the panel: a hidden field takes no focus.
-					yield* Effect.sleep("16 millis")
 					const refs = yield* Renderer.Refs
 					const node = yield* refs.lookup(ComposerRef)
 					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
-					if (Option.isSome(node)) yield* host.focus(node.value as Tessera.HostNode)
+					if (Option.isSome(node)) {
+						const field = node.value as Tessera.HostNode
+						if (!host.focusChecked) yield* host.focus(field)
+						else {
+							const result = yield* host.focusChecked(field, true)
+							if (result.kind !== "applied")
+								yield* Effect.logWarning("Field focus " + result.kind)
+						}
+					}
 					return Component.noop
 				})
 		}),

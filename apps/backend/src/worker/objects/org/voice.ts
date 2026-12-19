@@ -15,7 +15,7 @@ import { Database, SQLite, schema } from "@hazel/db"
 import { ChannelId, type UserId } from "@hazel/schema"
 import { Clock, Effect, Option } from "effect"
 import { byIdBatch } from "../../../lib/sql-limits"
-import { callRingEndOf, endDmCallRing, ringDmCall, startsCall } from "./call-ring"
+import { callOriginOf, callRingEndOf, endDmCallRing, ringDmCall, startsCall } from "./call-ring"
 import { CurrentEffectSender, enqueueEffect, type EffectSender } from "../effects/registry"
 import { orgTarget } from "../kinds"
 import {
@@ -33,7 +33,7 @@ const replaceParticipants = Effect.fn("OrgObject.replaceVoiceParticipants")(func
 	const db = yield* Database.Database
 	const current = yield* db.run(
 		SQLite.from(schema.voiceParticipantsTable)
-			.select("userId", "joinedAt")
+			.select("userId", "joinedAt", "callOrigin")
 			.where(($) => [$.channelId.eq(channelId)]),
 	)
 	const next = new Map<UserId, VoiceParticipantWire>(participants.map((row) => [row.userId, row]))
@@ -46,17 +46,25 @@ const replaceParticipants = Effect.fn("OrgObject.replaceVoiceParticipants")(func
 			]),
 		),
 	)
-	const before = new Map(current.map((row) => [row.userId, row]))
+	const before = current.map(({ userId, joinedAt, callOrigin }) => ({
+		userId,
+		joinedAt: joinedAt.getTime(),
+		callOrigin,
+	}))
+	// A call lasts from the first join through the last leave. Persist the
+	// same identity for subsequent joins and for cold clients syncing later.
+	const callOrigin = callOriginOf(before) ?? participants[0] ?? null
+	const previous = new Map(current.map((row) => [row.userId, row]))
 	const changed = participants.filter((row) => {
-		const was = before.get(row.userId)
-		return was === undefined || was.joinedAt.getTime() !== row.joinedAt
+		const was = previous.get(row.userId)
+		return was === undefined || was.callOrigin === null || was.joinedAt.getTime() !== row.joinedAt
 	})
 	for (const row of changed) {
 		const joinedAt = new Date(row.joinedAt)
 		yield* db.run(
 			SQLite.insertInto(schema.voiceParticipantsTable)
-				.values({ channelId, userId: row.userId, joinedAt })
-				.onConflictDoUpdate({ target: ["channelId", "userId"], set: { joinedAt } }),
+				.values({ channelId, userId: row.userId, joinedAt, callOrigin })
+				.onConflictDoUpdate({ target: ["channelId", "userId"], set: { joinedAt, callOrigin } }),
 		)
 	}
 	yield* Effect.annotateCurrentSpan({
@@ -64,10 +72,7 @@ const replaceParticipants = Effect.fn("OrgObject.replaceVoiceParticipants")(func
 		"voice.removed": gone.length,
 		"voice.written": changed.length,
 	})
-	return current.map((row): VoiceParticipantWire => ({
-		userId: row.userId,
-		joinedAt: row.joinedAt.getTime(),
-	}))
+	return before
 })
 
 /** Host: pass a host channel's list to each guest org, under its mount. */

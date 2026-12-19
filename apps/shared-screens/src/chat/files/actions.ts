@@ -17,7 +17,7 @@ export class FilesHost extends Context.Service<
 	FilesHost,
 	{
 		/** A temporary `<a download>` on the web. */
-		readonly download: (url: string, fileName: string) => Effect.Effect<void>
+		readonly download: (url: string, fileName: string) => Effect.Effect<void | "handedOff">
 		readonly open: (url: string) => Effect.Effect<void>
 		readonly copyImage: (url: string) => Effect.Effect<void, FilesHostError>
 		readonly copyText: (text: string) => Effect.Effect<void, FilesHostError>
@@ -51,7 +51,13 @@ export class RunFileAction extends Command.Service<RunFileAction>()("hazel/files
 			return ({ action, url, fileName }) =>
 				Match.value(action).pipe(
 					Match.when("download", () =>
-						host.download(url, fileName).pipe(Effect.as("downloaded" as const)),
+						host
+							.download(url, fileName)
+							.pipe(
+								Effect.map((result) =>
+									result === "handedOff" ? ("opened" as const) : ("downloaded" as const),
+								),
+							),
 					),
 					Match.when("openInBrowser", () => host.open(url).pipe(Effect.as("opened" as const))),
 					Match.when("copyImage", () =>

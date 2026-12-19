@@ -77,6 +77,7 @@ export const EndCallRingPayload = Schema.Struct({
 	/** The ring's `startedAt`: which call. */
 	startedAt: Schema.Finite,
 	reason: CallRingEndReason,
+	originalStart: Schema.optional(Schema.Literal(true)),
 })
 export type EndCallRingPayload = typeof EndCallRingPayload.Type
 
@@ -86,6 +87,7 @@ export const SendCallEndedPushPayload = Schema.Struct({
 	/** The device's (alert) token, its row's key; the push goes to that row's VoIP token. */
 	token: Schema.String,
 	reason: CallRingEndReason,
+	originalStart: Schema.optional(Schema.Literal(true)),
 })
 export type SendCallEndedPushPayload = typeof SendCallEndedPushPayload.Type
 
@@ -174,6 +176,7 @@ const endCallRing = Effect.fn("UserObject.endCallRing")(function* (payload: EndC
 					startedAt: payload.startedAt,
 					token: device.token,
 					reason: payload.reason,
+					originalStart: payload.originalStart,
 				},
 			),
 		{ discard: true },
@@ -222,6 +225,7 @@ export const callEndedVoipPayloadOf = (payload: SendCallEndedPushPayload): ApnsV
 		channelId: payload.channelId,
 		startedAt: payload.startedAt,
 		reason: payload.reason,
+		originalStart: payload.originalStart,
 	},
 })
 

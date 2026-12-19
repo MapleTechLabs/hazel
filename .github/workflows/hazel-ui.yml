@@ -9,6 +9,10 @@ on:
             - "packages/client-data/**"
             - "apps/shared-screens/**"
             - "apps/ios/**"
+            - "apps/web/**"
+            - "apps/desktop/**"
+            - "package.json"
+            - "bun.lock"
             # The Swift contracts are generated from its schemas (`apps/ios/scripts/swift-contracts.ts`).
             - "packages/domain/**"
             - ".github/workflows/hazel-ui.yml"
@@ -19,6 +23,10 @@ on:
             - "packages/client-data/**"
             - "apps/shared-screens/**"
             - "apps/ios/**"
+            - "apps/web/**"
+            - "apps/desktop/**"
+            - "package.json"
+            - "bun.lock"
             # The Swift contracts are generated from its schemas (`apps/ios/scripts/swift-contracts.ts`).
             - "packages/domain/**"
             - ".github/workflows/hazel-ui.yml"
@@ -60,6 +68,7 @@ jobs:
                   bun run --cwd packages/client-data typecheck
                   bun run --cwd apps/shared-screens typecheck
                   bun run --cwd apps/ios typecheck
+                  bun run --cwd apps/web typecheck
 
             - name: Generated files are current
               run: |
@@ -73,9 +82,36 @@ jobs:
               run: |
                   bun run --cwd packages/ui test
                   bun run --cwd packages/client-data test
+                  bun run --cwd apps/shared-screens test
+                  bun run --cwd apps/ios test
+                  bun run --cwd apps/web test src/platform
+
+    desktop:
+        runs-on: macos-26
+        timeout-minutes: 45
+        steps:
+            - uses: actions/checkout@v4
+            - uses: oven-sh/setup-bun@v1
+              with:
+                  bun-version: latest
+            - uses: dtolnay/rust-toolchain@stable
+            - uses: swatinem/rust-cache@v2
+              with:
+                  workspaces: "./apps/desktop/src-tauri -> target"
+            - run: brew install cmake ninja
+            - run: bun install --frozen-lockfile
+            - name: Verify isolated CEF launcher and cleanup
+              run: bash apps/desktop/tests/launcher.test.sh
+            - name: Packaged CEF incoming call
+              run: bash apps/desktop/tests/build-popup.sh
+            - name: Native action ownership
+              run: cargo test --locked --lib
+              working-directory: apps/desktop/src-tauri
 
     ios:
         runs-on: macos-26
+        env:
+            HAZELUI_CAPTURE: ${{ github.workspace }}/apps/ios/HazelUI/.build/captures/${{ github.run_id }}-${{ github.run_attempt }}
         # The snapshot lanes (about 22 min with every renderer native) and the browser runner (about 22 min).
         timeout-minutes: 60
         steps:
@@ -128,15 +164,17 @@ jobs:
               if: success() || failure()
               run: bun run --cwd packages/ui test:web
 
-            # Web against iOS, per case: the web shots just taken against HazelUI's committed references.
+            # Web against iOS, per case: both hosts captured in this run.
             # A report, with the known differences in `cross-platform-allowlist.json`; new drift fails.
-            - name: Cross-platform drift (web shots against iOS references)
+            - name: Cross-platform drift (current Web and iOS frames)
               if: success() || failure()
               run: bun run --cwd packages/ui compare:platforms
 
             - name: Browser tests (the composer's editor in Chromium)
               if: success() || failure()
-              run: bun run --cwd packages/ui test:browser
+              run: |
+                  bun run --cwd packages/ui test:browser
+                  bun run --cwd apps/web test:browser --maxWorkers=1
 
             - name: Upload screenshots
               if: always()
@@ -154,5 +192,6 @@ jobs:
                   name: hazel-ui-ios-${{ github.run_id }}
                   path: |
                       apps/ios/HazelUI/.build/snapshot-failures
+                      apps/ios/HazelUI/.build/captures
                       apps/ios/HazelUI/.build/test-hazelui.log
                   if-no-files-found: ignore

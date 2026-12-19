@@ -70,6 +70,13 @@ const NativeSnapshot = Schema.fromJsonString(
 		outputs: Schema.Array(NativeOutput),
 		output: Schema.optionalKey(Schema.NullOr(Schema.String)),
 		micDenied: Schema.Boolean,
+		controlFailure: Schema.optionalKey(
+			Schema.Struct({
+				control: Schema.Literals(["mute", "unmute"]),
+				isMuted: Schema.Boolean,
+				isDeafened: Schema.Boolean,
+			}),
+		),
 		quality: Schema.optionalKey(Schema.NullOr(VoiceQuality)),
 		/** A camera or a screen share that would not start (`VoiceSession.failure`), on the snapshot after it. */
 		failure: Schema.optionalKey(
@@ -119,6 +126,7 @@ export const eventsOf = (
 ): Result.Result<ReadonlyArray<VoiceEvent>, CallJoinError> => {
 	const peers = peersOf(snapshot)
 	const extras: ReadonlyArray<VoiceEvent> = [
+		...(snapshot.controlFailure ? [{ _tag: "ControlFailed" as const, ...snapshot.controlFailure }] : []),
 		...(snapshot.quality == null ? [] : [{ _tag: "ChangedQuality" as const, quality: snapshot.quality }]),
 		...(snapshot.failure == null
 			? []
@@ -369,6 +377,8 @@ export const phoneCallLayer = (deps: PhoneCallDeps) =>
 				capabilities: Effect.sync(() => ({
 					krisp: false,
 					pushToTalk: false,
+					inputLevel: false,
+					sensitivity: false,
 					screenShare: native()?.canShareScreen ?? false,
 				})),
 			})
@@ -413,6 +423,17 @@ export const phoneCallLayer = (deps: PhoneCallDeps) =>
 								),
 							)
 						: Stream.empty,
+				canOfferAnswer: (channelId, startedAt) =>
+					Effect.callback<boolean>((resume) => {
+						const check = native()?.canOfferAnswer
+						if (!check) return resume(Effect.succeed(false))
+						check(channelId, startedAt, (allowed) => resume(Effect.succeed(allowed === true)))
+					}).pipe(
+						Effect.timeoutOrElse({
+							duration: Duration.seconds(2),
+							orElse: () => Effect.succeed(false),
+						}),
+					),
 				ringWindow: () => Stream.empty,
 			})
 

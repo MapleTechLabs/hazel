@@ -13,6 +13,9 @@ public final class Node {
     public internal(set) var text: String = ""
     public internal(set) var children: [NodeId] = []
     public internal(set) var events: Set<String> = []
+    /// Parents that present from a child control can observe its press without
+    /// installing a competing gesture or sending a second event to the model.
+    fileprivate(set) var pressCount = 0
     @ObservationIgnored public internal(set) var parent: NodeId?
 
     init(id: NodeId, tag: String) {
@@ -27,6 +30,7 @@ public enum TreeError: Error, Equatable {
     case outOfOrder(expected: Int, got: Int)
     case unknownNode(NodeId)
     case duplicateNode(NodeId)
+    case invalidStructure(NodeId)
     /// A `reset` batch holds the tree as it is: creates, props, text, events, inserts, detaches, commands.
     case removeInReset(NodeId)
 }
@@ -71,6 +75,12 @@ public final class Tree {
         let args: JSONValue
     }
 
+    private struct Active {
+        let owner: NodeId
+        let token: UUID
+        let task: Task<Void, Never>
+    }
+    private var running: [Int: Active] = [:]
     private var handlers: [NodeId: Handler] = [:]
     /// Nodes a view keeps past their removal (an exiting toast), and the held ones already removed.
     private var holds: [NodeId: Int] = [:]
@@ -86,10 +96,66 @@ public final class Tree {
     public var count: Int { nodes.count }
     public func node(_ id: NodeId) -> Node? { nodes[id] }
 
+    /// Shadow only the changed edges. Reads walk through the shadow into the committed graph.
+    /// No Observation writes, command dispatch, hold release or responder changes during validation.
+    private func validate(_ batch: Batch) throws {
+        var created = Set<NodeId>(), removed = Set<NodeId>(), unlinked = Set<NodeId>()
+        var parents: [NodeId: NodeId] = [:]
+        var requests = Set(waiting.values.flatMap { $0.map(\.request) })
+        func exists(_ id: NodeId) -> Bool {
+            id == Self.rootId || created.contains(id) || (!batch.reset && nodes[id] != nil)
+        }
+        func parent(_ id: NodeId) -> NodeId? {
+            if let next = parents[id] { return next }
+            return batch.reset || created.contains(id) || unlinked.contains(id) ? nil : nodes[id]?.parent
+        }
+        func check(_ id: NodeId, excluding child: NodeId? = nil) throws {
+            var next: NodeId? = id
+            while let at = next {
+                guard exists(at), !removed.contains(at), batch.reset || !retired.contains(at) else { throw TreeError.unknownNode(at) }
+                if at == child { throw TreeError.invalidStructure(at) }
+                next = parent(at)
+            }
+        }
+        for op in batch.ops {
+            switch op {
+            case let .create(id, _):
+                guard id > 0, !exists(id) else { throw TreeError.duplicateNode(id) }
+                created.insert(id)
+            case let .insert(owner, id, before):
+                guard id != Self.rootId else { throw TreeError.invalidStructure(id) }
+                try check(id)
+                try check(owner, excluding: id)
+                if let before {
+                    try check(before)
+                    guard before != id, parent(before) == owner else { throw TreeError.invalidStructure(before) }
+                }
+                parents[id] = owner
+            case let .detach(id):
+                try check(id)
+                guard id != Self.rootId else { throw TreeError.invalidStructure(id) }
+                parents[id] = nil
+                unlinked.insert(id)
+            case let .remove(id):
+                if batch.reset { throw TreeError.removeInReset(id) }
+                try check(id)
+                guard id != Self.rootId else { throw TreeError.invalidStructure(id) }
+                removed.insert(id)
+            case let .command(request, id, _, _):
+                try check(id)
+                guard requests.insert(request).inserted, running[request] == nil else { throw TreeError.invalidStructure(id) }
+            case let .text(id, _), let .props(id, _), let .events(id, _): try check(id)
+            }
+        }
+    }
+
     /// Applies one batch. Batches must arrive in sequence: a gap means the tree is wrong. Commands run
     /// after the batch's tree ops, so a command may target a node the same batch created. A `reset`
-    /// batch is the whole tree, taken at any `seq` (`applyReset`).
+    /// batch replaces the whole tree and can skip a gap. It must still be newer: the resync
+    /// request reports our last accepted sequence, and the sender increments its own.
     public func apply(_ batch: Batch) throws {
+        guard batch.seq > lastSeq else { throw TreeError.outOfOrder(expected: lastSeq + 1, got: batch.seq) }
+        try validate(batch)
         if batch.reset { return try applyReset(batch) }
         guard batch.seq == lastSeq + 1 else { throw TreeError.outOfOrder(expected: lastSeq + 1, got: batch.seq) }
         touched.removeAll(keepingCapacity: true)
@@ -248,12 +314,9 @@ public final class Tree {
             retired.insert(node.id)
             linger(node)
         }
-        for (id, node) in nodes where kept[id] !== node && !lingering.contains(id) {
-            handlers.removeValue(forKey: id)
-            for command in waiting.removeValue(forKey: id) ?? [] {
-                reply(command.request, ok: false, .string("node \(id) was removed"))
-            }
-        }
+        // A hold preserves rendering only. Commands belong to the active tree,
+        // including a child moved out of a held subtree by this reset.
+        for (id, node) in nodes where kept[id] !== node { retireCommands(id) }
         var table = kept
         for id in lingering where table[id] == nil { table[id] = nodes[id] }
         nodes = table
@@ -289,22 +352,29 @@ public final class Tree {
         node.parent = nil
     }
 
-    private func free(_ node: Node) {
-        // A held subtree leaves the tree but stays readable until its holder lets go (`release`).
-        if holds[node.id] != nil {
+    private func retireCommands(_ id: NodeId) {
+        cancelCommands(id)
+        handlers.removeValue(forKey: id)
+        for command in waiting.removeValue(forKey: id) ?? [] {
+            reply(command.request, ok: false, .string("node \(id) was removed"))
+        }
+    }
+
+    private func free(_ node: Node, heldByAncestor: Bool = false) {
+        retireCommands(node.id)
+        // Only the outermost hold is retired. Its children remain readable for
+        // the exit animation, but none can finish or acquire a command.
+        let retained = heldByAncestor || holds[node.id] != nil
+        if retained && !heldByAncestor {
             node.parent = nil
             retired.insert(node.id)
-            return
         }
         for child in node.children {
-            if let c = nodes[child] { free(c) }
+            if let c = nodes[child] { free(c, heldByAncestor: retained) }
         }
+        guard !retained else { return }
         nodes.removeValue(forKey: node.id)
         detached.remove(node.id)
-        handlers.removeValue(forKey: node.id)
-        for command in waiting.removeValue(forKey: node.id) ?? [] {
-            reply(command.request, ok: false, .string("node \(node.id) was removed"))
-        }
     }
 
     // MARK: holds
@@ -327,6 +397,20 @@ public final class Tree {
     /// Whether `id` is out of the tree and kept only by a hold.
     public func isRetired(_ id: NodeId) -> Bool { retired.contains(id) }
 
+    /// Descendants of a held row stay readable but cannot receive actions.
+    func insideRetiredSubtree(_ id: NodeId) -> Bool {
+        var current: NodeId? = id
+        while let at = current {
+            if retired.contains(at) { return true }
+            current = nodes[at]?.parent
+        }
+        return false
+    }
+
+    /// The last activated bitmap list can resolve its own run from live row geometry.
+    /// A weak lookup is scoped to this tree, never the process or a cached screen rect.
+    var activeListRun: ((String,Int) -> CGRect?)?
+
     // MARK: events
 
     /// Whether `event` on `id` reaches a handler: the JS host looks it up on the node, then its
@@ -344,6 +428,8 @@ public final class Tree {
     /// the event; it is sent either way, since JS decides.
     @discardableResult
     public func fire(_ id: NodeId, _ event: String, _ payload: JSONValue = .object([:])) -> Bool {
+        guard !insideRetiredSubtree(id), let node = nodes[id] else { return false }
+        if event == "press" { node.pressCount &+= 1 }
         outbound?(.fire(id: id, event: event, payload: payload, seq: lastSeq))
         return handles(id, event)
     }
@@ -355,19 +441,20 @@ public final class Tree {
     @discardableResult
     public func setCommandHandler(_ id: NodeId, _ run: @escaping CommandHandler) -> UUID {
         let token = UUID()
+        cancelCommands(id)
         handlers[id] = Handler(token: token, run: run)
         for command in waiting.removeValue(forKey: id) ?? [] { dispatch(id, command) }
         return token
     }
 
     public func removeCommandHandler(_ id: NodeId, token: UUID) {
-        if handlers[id]?.token == token { handlers.removeValue(forKey: id) }
+        if handlers[id]?.token == token { handlers.removeValue(forKey: id); cancelCommands(id) }
     }
 
     /// Exactly one reply per request: from the handler, or a failure when the node is removed or no
     /// handler appears within `commandTimeout`.
     private func dispatch(_ id: NodeId, _ command: PendingCommand) {
-        guard nodes[id] != nil else {
+        guard nodes[id] != nil, !insideRetiredSubtree(id) else {
             reply(command.request, ok: false, .string("node \(id) was removed"))
             return
         }
@@ -380,45 +467,87 @@ public final class Tree {
             }
             return
         }
-        Task {
+        let request = command.request
+        let timeout = commandTimeout
+        let invocation = UUID()
+        let task = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
             do {
+                guard self.handlers[id]?.token == handler.token else { throw CommandError("view replaced") }
                 let result = try await handler.run(command.name, command.args)
-                self.reply(command.request, ok: true, result)
-            } catch let error as CommandError {
-                self.reply(command.request, ok: false, .string(error.message))
+                guard self.handlers[id]?.token == handler.token else { throw CommandError("view replaced") }
+                self.finish(request, invocation, ok: true, result)
             } catch {
-                self.reply(command.request, ok: false, .string("\(error)"))
+                self.finish(request, invocation, ok: false, .string((error as? CommandError)?.message ?? "command cancelled"))
             }
         }
+        running[request] = Active(owner: id, token: invocation, task: task)
+        Task { [weak self] in
+            try? await Task.sleep(for: timeout)
+            guard self?.running[request]?.token == invocation else { return }
+            self?.running[request]?.task.cancel()
+            self?.finish(request, invocation, ok: false, .string("timedOut"))
+        }
     }
 
-    /// Runs `id`'s command handler from the native side (no request, no reply). Returns whether the node
-    /// has one (its view has appeared).
-    @discardableResult
-    func perform(_ id: NodeId, _ name: CommandName, _ args: JSONValue = .null) -> Bool {
-        guard let handler = handlers[id] else { return false }
-        Task { _ = try? await handler.run(name, args) }
-        return true
+    private func cancelCommands(_ id: NodeId) {
+        for (request, work) in running where work.owner == id {
+            work.task.cancel()
+            finish(request, work.token, ok: false, .string("view removed"))
+        }
     }
 
-    /// The text fields after `id` in document order whose views are on screen and take focus
-    /// (`submitLabel` `next`): the first one that answers `focus` gets it. Returns whether one did.
-    func focusNextField(after id: NodeId) -> Bool {
+    private func finish(_ request: Int, _ token: UUID, ok: Bool, _ result: JSONValue) {
+        guard running[request]?.token == token else { return }
+        running.removeValue(forKey: request)
+        reply(request, ok: ok, result)
+    }
+
+    /// Next stays within the current screen or presented form. A field in a
+    /// dismissing sheet can still have a mounted command handler for a frame.
+    private func nextField(after id: NodeId) -> NodeId? {
         let fields: Set<String> = ["ts:textField", "ts:textArea", "ts:searchField"]
-        var order: [NodeId] = []
-        func walk(_ at: NodeId) {
-            guard let node = nodes[at] else { return }
-            if fields.contains(node.tag) { order.append(at) }
-            for child in node.children { walk(child) }
+        let panels: Set<String> = ["ts:sheet", "ts:dialog", "ts:popover"]
+        func boundary(_ node: Node) -> Bool { node.tag == "ts:screen" || panels.contains(node.tag) }
+
+        var cursor = nodes[id]
+        var scope: Node?
+        while let node = cursor {
+            if retired.contains(node.id) || (panels.contains(node.tag) && node.props["open"]?.bool == false) {
+                return nil
+            }
+            if scope == nil, boundary(node) { scope = node }
+            if node.id == Tree.rootId { break }
+            cursor = node.parent.flatMap { nodes[$0] }
         }
-        walk(Tree.rootId)
-        guard let index = order.firstIndex(of: id) else { return false }
-        for next in order[(index + 1)...] {
-            guard let node = nodes[next], node.props["disabled"]?.bool != true, node.props["readOnly"]?.bool != true
-            else { continue }
-            if perform(next, .focus) { return true }
+        guard cursor?.id == Tree.rootId else { return nil }
+
+        var seen = false
+        func firstEligible(in node: Node) -> NodeId? {
+            if node.id == id { seen = true }
+            else if seen, fields.contains(node.tag), handlers[node.id] != nil,
+                    node.props["disabled"]?.bool != true, node.props["readOnly"]?.bool != true {
+                return node.id
+            }
+            for child in node.children {
+                guard let next = nodes[child], !retired.contains(child), !boundary(next) else { continue }
+                if let target = firstEligible(in: next) { return target }
+            }
+            return nil
         }
-        return false
+        return firstEligible(in: scope ?? root)
+    }
+
+    /// Returns true if focus was scheduled. Revalidate the route and owner on
+    /// delivery, since a synchronous commit can replace either before the task runs.
+    func focusNextField(after id: NodeId) -> Bool {
+        guard let next = nextField(after: id), let handler = handlers[next] else { return false }
+        Task { [weak self] in
+            guard let self, self.handlers[next]?.token == handler.token,
+                  self.nextField(after: id) == next else { return }
+            _ = try? await handler.run(.focus, .null)
+        }
+        return true
     }
 
     private func expire(_ id: NodeId, _ request: Int) {

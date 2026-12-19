@@ -40,16 +40,19 @@ struct Picture: View {
             files.setObject(image, forKey: src as NSString)
             return .bitmap(image)
         }
-        guard src.hasPrefix("data:"), let comma = src.firstIndex(of: ",") else { return .remote }
-        let header = src[src.index(src.startIndex, offsetBy: 5)..<comma]
-        let payload = String(src[src.index(after: comma)...])
-        let base64 = header.hasSuffix(";base64")
-        let data = base64 ? Data(base64Encoded: payload) : payload.removingPercentEncoding.map { Data($0.utf8) }
-        guard let data else { return .remote }
-        if header.hasPrefix("image/svg+xml") {
+        guard let data = inlineData(src) else { return .remote }
+        if src.hasPrefix("data:image/svg+xml") {
             let markup = String(decoding: data, as: UTF8.self)
             return SVGImage.named(markup).map(Decoded.svg) ?? .remote
         }
         return UIImage(data: data).map(Decoded.bitmap) ?? .remote
+    }
+
+    nonisolated static func inlineData(_ src: String) -> Data? {
+        guard src.hasPrefix("data:"), let comma = src.firstIndex(of: ",") else { return nil }
+        let header = src[src.index(src.startIndex, offsetBy: 5)..<comma]
+        let payload = String(src[src.index(after: comma)...])
+        let base64 = header.hasSuffix(";base64")
+        return base64 ? Data(base64Encoded: payload) : payload.removingPercentEncoding.map { Data($0.utf8) }
     }
 }

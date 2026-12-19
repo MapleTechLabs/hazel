@@ -11,10 +11,9 @@ The system owns native sheet presentation. For inline sheets, placement selects
 the entry motion, including a drop for `placement="top"` at regular width.
 The panel's final position stays the same.
 
-The UI package pins the sheet compiler independently while the installed native bridge
-uses the 0.3 wire protocol. Import style definitions through `@mapletechlabs/tessera-sheets`
-and keep the host and vocabulary on the same runtime. Consolidate the pins and remove the
-duplicate-package allowance when the native capability migration reaches the same revision.
+The sheet compiler, vocabulary and native bridge share one Tessera 0.4.0
+revision. Import linked style definitions and host services through
+`@mapletechlabs/tessera`. The two hosts use the same generated theme and motion tables.
 
 ## Today's motion (audit, 2026-11-26)
 

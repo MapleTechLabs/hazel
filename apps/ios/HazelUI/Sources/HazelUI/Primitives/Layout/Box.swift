@@ -57,6 +57,11 @@ extension View {
 /// container): a nested wrapping stack then wraps too and a long label wraps. A child that cannot
 /// shrink that far (its widest word) keeps its width, so the flow reports it, as CSS's min-content.
 struct HzFlow: Layout {
+    /// Nested wrapping rows and responsive fields need the available line width
+    /// before choosing their intrinsic size. An unspecified proposal loses it.
+    struct MeasureWithinLine: LayoutValueKey { static let defaultValue = false }
+    struct Grow: LayoutValueKey { static let defaultValue = false }
+
     var spacing: CGFloat
     var lineSpacing: CGFloat
     var centered = false
@@ -73,8 +78,11 @@ struct HzFlow: Layout {
         var y = bounds.minY
         for row in arrange(bounds.width, subviews) {
             var x = bounds.minX + (centered ? (bounds.width - row.width) / 2 : 0)
+            let growers = row.items.filter { subviews[$0][Grow.self] }.count
+            let free = max(0, bounds.width - row.width) / CGFloat(max(1, growers))
             for index in row.items {
-                let size = Self.size(of: subviews[index], within: bounds.width)
+                var size = Self.size(of: subviews[index], within: bounds.width)
+                if subviews[index][Grow.self] { size.width += free }
                 subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: .init(size))
                 x += size.width + spacing
             }
@@ -85,7 +93,7 @@ struct HzFlow: Layout {
     /// The child's own size, or, when that is wider than the line, its size at the line's width.
     private static func size(of subview: LayoutSubview, within limit: CGFloat) -> CGSize {
         let ideal = subview.sizeThatFits(.unspecified)
-        guard limit.isFinite, ideal.width > limit else { return ideal }
+        guard limit.isFinite, ideal.width > limit || subview[MeasureWithinLine.self] else { return ideal }
         return subview.sizeThatFits(ProposedViewSize(width: limit, height: nil))
     }
 

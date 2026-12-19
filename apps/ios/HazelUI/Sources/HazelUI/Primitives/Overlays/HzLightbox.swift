@@ -26,15 +26,17 @@ struct HzLightbox: View {
 struct LightboxRequest: Equatable {
     let open: Bool
     let items: [LightboxItem]
+    let entries: [OverlayMenuGroup]
     let index: Int
 
     @MainActor init(_ node: Node) {
+        entries = OverlayMenuEntry.groups(node[prop: "entries"])
         open = node[prop: "open"]?.bool == true
         items = (node[prop: "items"]?.array ?? []).compactMap { value in
             guard let a = RowData.attachment(value), a.kind == .image, let url = a.url, !url.isEmpty else { return nil }
             return LightboxItem(id: a.id, url: url, name: a.name, width: a.width, height: a.height)
         }
-        index = Int(node[prop: "index"]?.number ?? 0)
+        index = node[prop: "index"]?.number.flatMap { Int(exactly: $0) } ?? 0
     }
 }
 
@@ -61,6 +63,7 @@ final class LightboxPresenter {
             return
         }
         if let controller, owner == id {
+            controller.entries = request.entries
             controller.show(items: request.items, index: request.index)
             return
         }
@@ -71,8 +74,11 @@ final class LightboxPresenter {
         // Under the toasts (`.alert`), over the app and its sheets.
         window.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.alert.rawValue - 1)
         let controller = LightboxController(items: request.items, index: min(max(request.index, 0), request.items.count - 1))
+        controller.entries = request.entries
+        controller.onAction = { action in tree.fire(id, "select", ["id": .string(action)]) }
         controller.onChange = { index in _ = tree.fire(id, "change", ["index": .number(Double(index))]) }
-        controller.onClosed = { [weak self] in
+        controller.onClosed = { [weak self, weak controller] in
+            guard let controller, self?.controller === controller else { return }
             _ = tree.fire(id, "dismiss")
             self?.teardown()
         }
@@ -117,6 +123,44 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
     private var pages: [LightboxPage] = []
     private let bar = UIView()
     private let counter = UILabel()
+    var onAction: ((String) -> Void)?
+    var entries: [OverlayMenuGroup] = [] { didSet { updateMenu() } }
+    private let menuButton = UIButton(type: .system)
+    private func updateMenu() {
+        func element(_ entry: OverlayMenuEntry, parent: String? = nil, disabled: Bool = false) -> UIMenuElement {
+            let blocked = disabled || entry.disabled == true
+            if let children = entry.entries, parent == nil {
+                return UIMenu(title: entry.label, children: children.map {
+                    element($0, parent: entry.id, disabled: blocked)
+                })
+            }
+            var attributes: UIMenuElement.Attributes = []
+            if blocked || entry.range != nil || entry.entries != nil { attributes.insert(.disabled) }
+            if entry.destructive == true { attributes.insert(.destructive) }
+            return UIAction(title: entry.label, attributes: attributes, state: entry.checked == true ? .on : .off) {
+                [weak self, id = entry.id] _ in
+                guard let self, self.phase == .open, !attributes.contains(.disabled) else { return }
+                // A menu can remain open while the application replaces the actions.
+                let current = self.entries.flatMap(\.entries)
+                let leaves: [OverlayMenuEntry]
+                if let parent {
+                    guard let branch = current.first(where: { $0.id == parent }), branch.disabled != true else { return }
+                    leaves = branch.entries ?? []
+                } else {
+                    leaves = current
+                }
+                // Labels and check marks can refresh while UIKit retains the old action.
+                // Recheck the live leaf before accepting the action shown to the user.
+                guard let leaf = leaves.first(where: { $0.id == id }), leaf.disabled != true,
+                      leaf.entries == nil, leaf.range == nil,
+                      (leaf.destructive == true) == attributes.contains(.destructive) else { return }
+                self.onAction?(leaf.id)
+            }
+        }
+        let actions = entries.flatMap(\.entries).map { element($0) }
+        menuButton.isHidden = actions.isEmpty
+        menuButton.menu = UIMenu(children: actions)
+    }
     private let closeButton = UIButton(type: .system)
     private let strip = LightboxThumbStrip()
     private var chromeHidden = false
@@ -196,6 +240,11 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
         closeButton.accessibilityLabel = "Close"
         closeButton.addTarget(self, action: #selector(pressedClose), for: .touchUpInside)
         bar.addSubview(closeButton)
+        menuButton.setImage(UIImage(systemName: "ellipsis.circle"), for: .normal)
+        menuButton.tintColor = .white
+        menuButton.accessibilityLabel = "Image actions"
+        menuButton.showsMenuAsPrimaryAction = true
+        bar.addSubview(menuButton)
 
         strip.alpha = 0
         strip.onSelect = { [weak self] i in self?.go(to: i, animated: true) }
@@ -232,6 +281,7 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
         pager.contentOffset = CGPoint(x: width * CGFloat(index), y: 0)
         let top = view.safeAreaInsets.top
         bar.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: top + 56)
+        menuButton.frame = CGRect(x: 16, y: top + 6, width: 44, height: 44)
         closeButton.frame = CGRect(x: view.bounds.width - 16 - 44, y: top + 6, width: 44, height: 44)
         counter.frame = CGRect(x: 72, y: top + 6, width: view.bounds.width - 144, height: 44)
         let bottom = view.safeAreaInsets.bottom

@@ -46,6 +46,22 @@ public final class TreeHost {
                 MainActor.assumeIsolated { self?.apply(batch, trace) }
             }
         }
+        engine.onDecodeFailure = { [weak self] incompatible in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.refusals += 1
+                self.lastError = incompatible ? "Unsupported wire version" : "Undecodable batch"
+                let now = CACurrentMediaTime()
+                self.resyncs.removeAll { now - $0 > 60 }
+                guard !incompatible, self.recovery != .failed, self.resyncs.count < 3 else {
+                    self.recovery = .failed
+                    return
+                }
+                self.resyncs.append(now)
+                self.recovery = .asked
+                self.send(.resync(seq: self.tree.lastSeq), kind: "resync")
+            }
+        }
         engine.onException = { [weak self] message in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {

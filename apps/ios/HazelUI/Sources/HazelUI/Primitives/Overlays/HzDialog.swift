@@ -5,6 +5,8 @@ import SwiftUI
 // theirs). With children it is a fitted form sheet drawing the panel. Dismissing raises `dismiss`.
 // Presented, the system's own transitions play; the recipe's `riseIn`/`scaleIn` play in place.
 struct HzDialog: View {
+    nonisolated static let secondaryAction: HostFeature = .secondaryAction
+
     let tree: Tree
     let node: Node
     @Environment(\.horizontalSizeClass) private var horizontal
@@ -93,22 +95,34 @@ private struct FittedSheet<Content: View>: View {
 
 /// The `actions` slot as system buttons: a `danger` button is destructive and, in a destructive
 /// dialog, the first other one is the cancel. A press fires the node's own `press`.
-private struct SystemActions: View {
+struct SystemActions: View {
     let tree: Tree
     let node: Node
     let destructive: Bool
     let onPress: () -> Void
 
+    private func actions(in slot: String) -> [Node] {
+        tree.slot(slot, of: node).map { tree.content(of: $0) } ?? []
+    }
+
+    var nodes: [Node] { actions(in: "secondaryActions") + actions(in: "actions") }
+
+    @discardableResult
+    func press(_ action: Node) -> Bool {
+        guard tree.node(node.id) === node, nodes.contains(where: { $0 === action }),
+              !action.flag("disabled"), !action.flag("loading") else { return false }
+        onPress()
+        return tree.fire(action.id, "press")
+    }
+
     var body: some View {
-        let nodes = tree.slot("actions", of: node).map { tree.content(of: $0) } ?? []
-        let cancel = destructive ? nodes.first { $0[prop: "variant"]?.string != "danger" }?.id : nil
+        let cancel = destructive ? actions(in: "actions").first { $0[prop: "variant"]?.string != "danger" }?.id : nil
         ForEach(nodes, id: \.id) { action in
             let label = action.overlayText("label") ?? tree.text(of: action)
             let role: ButtonRole? = action[prop: "variant"]?.string == "danger" ? .destructive : (action.id == cancel ? .cancel : nil)
             Button(label, role: role) {
-                onPress()
-                tree.fire(action.id, "press")
-            }
+                press(action)
+            }.disabled(action.flag("disabled") || action.flag("loading"))
         }
     }
 }
@@ -140,8 +154,9 @@ private struct DialogBody: View {
             if !tree.content(of: node).isEmpty {
                 VStack(alignment: .leading, spacing: content.rowGap ?? 0) { ChildrenView(tree: tree, node: node) }
             }
-            if tree.slot("actions", of: node) != nil {
+            if tree.slot("actions", of: node) != nil || tree.slot("secondaryActions", of: node) != nil {
                 HStack(spacing: actions.gap ?? 0) {
+                    SlotView(tree: tree, node: node, name: "secondaryActions")
                     Spacer(minLength: 0)
                     SlotView(tree: tree, node: node, name: "actions")
                 }

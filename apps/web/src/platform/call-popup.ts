@@ -8,7 +8,7 @@ import { Effect, Queue, Schema, Stream } from "effect"
 import { isDesktop } from "./desktop"
 import { getTauriCore, getTauriEvent } from "./tauri"
 
-export const CallPopupAction = Schema.Literals(["accept", "decline"])
+export const CallPopupAction = Schema.Literals(["accept", "decline", "ready", "fallback"])
 export type CallPopupAction = typeof CallPopupAction.Type
 
 /** What the window shows. */
@@ -51,54 +51,61 @@ const appTheme = (): { readonly palette: Record<string, string>; readonly dark: 
 export const canShowCallPopup = (): boolean =>
 	isDesktop && getTauriCore() !== undefined && getTauriEvent() !== undefined
 
-/** The host refused to open the window or to listen for its buttons. */
-class CallPopupError extends Schema.TaggedError<CallPopupError, { readonly brand: unique symbol }>()(
-	"CallPopupError",
-	{ step: Schema.String, cause: Schema.Defect() },
-) {}
+const decodeEvent = Schema.decodeUnknownOption(
+	Schema.Struct({
+		token: Schema.String,
+		action: CallPopupAction,
+	}),
+)
 
-const decodeAction = Schema.decodeUnknownOption(CallPopupAction)
-
-/**
- * While this runs, the call window shows `content`; it emits each button pressed there, and the
- * window closes when the stream ends (answered, declined, or the call stopped ringing). Empty, and
- * opens nothing, outside the desktop app.
- */
+/** One subscription owns one window. The card stays available until its first visible frame. */
 export const callPopupActions = (content: CallPopupContent): Stream.Stream<CallPopupAction> =>
 	Stream.callback<CallPopupAction>((queue) =>
-		Effect.suspend(() => {
+		Effect.gen(function* () {
 			const core = getTauriCore()
 			const event = getTauriEvent()
-			if (!canShowCallPopup() || core === undefined || event === undefined) return Effect.void
-			return Effect.acquireRelease(
-				Effect.tryPromise({
-					try: () =>
-						event.listen<unknown>("call-popup:action", ({ payload }) => {
-							const action = decodeAction(payload)
-							if (action._tag === "Some") Queue.offerUnsafe(queue, action.value)
-						}),
-					catch: (cause) => new CallPopupError({ step: "listen", cause }),
+			if (!canShowCallPopup() || !core || !event) return
+			const token = crypto.randomUUID()
+			let disposed = false
+			let ready = false
+			let unlisten: (() => void) | undefined
+			let opening: Promise<unknown> | undefined
+			const close = () => core.invoke("call_popup_close", { token }).catch(() => undefined)
+			const cleanup = () => {
+				if (disposed) return
+				disposed = true
+				unlisten?.()
+				if (opening) void close()
+			}
+			const fallback = () => {
+				if (disposed) return
+				Queue.offerUnsafe(queue, "fallback")
+				cleanup()
+			}
+			const timer = setTimeout(() => {
+				if (!ready) fallback()
+			}, 3000)
+			yield* Effect.addFinalizer(() =>
+				Effect.sync(() => {
+					clearTimeout(timer)
+					cleanup()
 				}),
-				(unlisten) => Effect.sync(unlisten),
-			).pipe(
-				Effect.andThen(
-					Effect.acquireRelease(
-						Effect.tryPromise({
-							try: () =>
-								core.invoke("call_popup_open", {
-									caller: content.caller,
-									subtitle: content.subtitle,
-									avatarUrl: content.avatarUrl,
-									...appTheme(),
-								}),
-							catch: (cause) => new CallPopupError({ step: "open", cause }),
-						}),
-						() => Effect.promise(() => core.invoke("call_popup_close").catch(() => undefined)),
-					),
-				),
-				Effect.catchTag("CallPopupError", (error) =>
-					Effect.logWarning("[call-popup] unavailable", error.step, error.cause),
-				),
 			)
-		}).pipe(Effect.andThen(Effect.never)),
+			void (async () => {
+				unlisten = await event.listen<unknown>("call-popup:action", ({ payload }) => {
+					const decoded = decodeEvent(payload)
+					if (disposed || decoded._tag !== "Some" || decoded.value.token !== token) return
+					const { action } = decoded.value
+					if (action === "fallback") return fallback()
+					if (action === "ready") ready = true
+					Queue.offerUnsafe(queue, action)
+					if (action !== "ready") cleanup()
+				})
+				if (disposed) return unlisten()
+				opening = core.invoke("call_popup_open", { token, ...content, ...appTheme() })
+				await opening
+				if (disposed) await close()
+			})().catch(fallback)
+			return yield* Effect.never
+		}),
 	)

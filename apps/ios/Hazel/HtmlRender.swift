@@ -17,7 +17,7 @@ enum HtmlRenders {
     static let log = Logger(subsystem: "sh.hazel.app", category: "html-render")
 
     static func register() {
-        HazelExtensions.register("HtmlRender", props: HtmlRenderProps.self) { props, send in
+        HazelExtensions.register("HtmlRender", props: HtmlRenderProps.self, events: ["openLink", "fullscreen", "leaveFullscreen"]) { props, send in
             HtmlRenderView(props: props, send: send)
         }
     }

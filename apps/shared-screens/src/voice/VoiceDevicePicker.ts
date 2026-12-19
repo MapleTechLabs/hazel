@@ -268,11 +268,19 @@ export const VoiceDevicePicker = Tessera.component({
 		// The meter follows the chosen mic and what cleans it: a new choice ends the old capture.
 		Subscription.make(
 			"level",
-			[props.inputId, noiseInUse(props, canKrispOf(props, model))],
-			([inputId, noise]) =>
-				Stream.unwrap(
-					Effect.map(Effect.service(CallMedia), (media) => media.inputLevels(inputId, noise)),
-				).pipe(Stream.map((level) => VoiceDevicePickerMessage.MeasuredLevel({ level }))),
+			[
+				props.inputId,
+				noiseInUse(props, canKrispOf(props, model)),
+				model.capabilities !== null && model.capabilities.inputLevel !== false,
+			],
+			([inputId, noise, available]) =>
+				!available
+					? Stream.empty
+					: Stream.unwrap(
+							Effect.map(Effect.service(CallMedia), (media) =>
+								media.inputLevels(inputId, noise),
+							),
+						).pipe(Stream.map((level) => VoiceDevicePickerMessage.MeasuredLevel({ level }))),
 		),
 		Subscription.make("recording", [model.isRecording], ([isRecording]) =>
 			isRecording
@@ -310,7 +318,10 @@ export const VoiceDevicePicker = Tessera.component({
 		// device that lost its keyboard still needs the way back to voice activity.
 		const offersModes = canPushToTalk || inputMode === "pushToTalk"
 		const keyLabel = talkKeyLabel(talkKey, detectPlatform())
-		const meter = h.progress.key("level").label("Input level").value(model.level)
+		const meter =
+			!model.capabilities || model.capabilities.inputLevel === false
+				? null
+				: h.progress.key("level").label("Input level").value(model.level)
 		return h.frame.surface("overlay").children(
 			// A close button beside the title: a press outside or Escape closes it too, but a native
 			// select's open list swallows the first outside press, so the way out is always in view.
@@ -396,44 +407,46 @@ export const VoiceDevicePicker = Tessera.component({
 						)
 				: null,
 			inputMode === "voice"
-				? h.stack
-						.key("voice")
-						.density("compact")
-						.children(
-							// The mic's test, on a capture of its own, so it moves while the call's mic is
-							// muted. With a sensitivity it is the slider's track, the thumb its marker.
-							problem !== null
-								? null
-								: sensitivity === null
-									? meter
-									: h.slider
-											.key("sensitivity")
-											.label("Input sensitivity")
-											.value(percentOf(sensitivity))
-											.min(0)
-											.max(100)
-											.step(1)
-											.valueText(`${percentOf(sensitivity)}%`)
-											.level(percentOf(model.level))
-											.on("change", ({ value }) =>
-												VoiceDevicePickerMessage.ChangedSensitivity({
-													percent: value,
-												}),
-											),
-							h.toggle
-								.annotate(Tessera.Presentation, "adaptive")
-								.key("automatic")
-								.label("Automatic sensitivity")
-								.description(
-									sensitivity === null
-										? "Your mic sends everything it hears."
-										: "Sounds below the marker aren't sent.",
-								)
-								.checked(sensitivity === null)
-								.on("change", ({ checked }) =>
-									VoiceDevicePickerMessage.ToggledAutomatic({ checked }),
-								),
-						)
+				? !model.capabilities || model.capabilities.sensitivity === false
+					? meter
+					: h.stack
+							.key("voice")
+							.density("compact")
+							.children(
+								// The mic's test, on a capture of its own, so it moves while the call's mic is
+								// muted. With a sensitivity it is the slider's track, the thumb its marker.
+								problem !== null
+									? null
+									: sensitivity === null
+										? meter
+										: h.slider
+												.key("sensitivity")
+												.label("Input sensitivity")
+												.value(percentOf(sensitivity))
+												.min(0)
+												.max(100)
+												.step(1)
+												.valueText(`${percentOf(sensitivity)}%`)
+												.level(percentOf(model.level))
+												.on("change", ({ value }) =>
+													VoiceDevicePickerMessage.ChangedSensitivity({
+														percent: value,
+													}),
+												),
+								h.toggle
+									.annotate(Tessera.Presentation, "adaptive")
+									.key("automatic")
+									.label("Automatic sensitivity")
+									.description(
+										sensitivity === null
+											? "Your mic sends everything it hears."
+											: "Sounds below the marker aren't sent.",
+									)
+									.checked(sensitivity === null)
+									.on("change", ({ checked }) =>
+										VoiceDevicePickerMessage.ToggledAutomatic({ checked }),
+									),
+							)
 				: h.stack
 						.key("pushToTalk")
 						.density("compact")

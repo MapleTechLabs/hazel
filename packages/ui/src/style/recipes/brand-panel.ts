@@ -1,5 +1,5 @@
-import { hazelBuilder } from "@mapletechlabs/tessera-sheets/hazel"
-import { alpha, lit, px } from "@mapletechlabs/tessera-sheets/style"
+import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
+import { alpha, lit, px } from "@mapletechlabs/tessera/style"
 
 /** `BrandPanel`: auth/onboarding aside panel over seasonal artwork. */
 export const brandPanel = hazelBuilder.defineRecipe({

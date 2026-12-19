@@ -39,7 +39,7 @@ export interface RingCaller {
 	readonly avatarUrl: string | null
 }
 
-export const RingAnswer = Schema.Literals(["accept", "decline"])
+export const RingAnswer = Schema.Literals(["accept", "decline", "ready", "fallback"])
 export type RingAnswer = typeof RingAnswer.Type
 
 export interface CallHostApi {
@@ -63,7 +63,9 @@ export interface CallHostApi {
 	readonly reportPresence: (call: VoiceCallGlance | null) => Effect.Effect<void>
 	/** The ringtone at `volume`, for as long as the stream runs. */
 	readonly ringtone: (volume: number) => Stream.Stream<never>
-	/** A ring in a window of its own, and what was pressed there; empty where there is none. */
+	/** Read current native eligibility afresh on each poll and each user action. */
+	readonly canOfferAnswer?: (channelId: ChannelId, startedAtMs: number) => Effect.Effect<boolean>
+	/** A ring in a window of its own, and what was pressed there. Empty where there is none. */
 	readonly ringWindow: (caller: RingCaller) => Stream.Stream<RingAnswer>
 }
 

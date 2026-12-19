@@ -22,10 +22,15 @@ struct HzBanner: View {
                     .padding(.vertical, icon.paddingY ?? 0)
                     .accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: content.rowGap ?? 0) {
+            let layout = content.layout == .row
+                ? AnyLayout(HStackLayout(spacing: content.gap ?? 0))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: content.rowGap ?? 0))
+            layout {
                 if !title.isEmpty {
                     Text(title).hzParagraph(Self.inherit(part("title"), root), sizeClass)
                         .lineLimit(bar ? 1 : nil)
+                        .padding(.horizontal, part("title").paddingX ?? 0)
+                        .frame(maxWidth: part("title").grow == true ? .infinity : nil, alignment: .leading)
                 }
                 if !description.isEmpty {
                     Text(description).hzParagraph(Self.inherit(part("description"), root), sizeClass)
@@ -35,6 +40,8 @@ struct HzBanner: View {
                     HStack(spacing: part("actions").gap ?? 0) { SlotView(tree: tree, node: node, name: "actions") }
                         .padding(.top, part("actions").paddingTop ?? 0)
                         .environment(\.hzInRow, true)
+                        .environment(\.hzGhostInk, bar ? root.color : nil)
+                        .layoutPriority(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -52,6 +59,7 @@ struct HzBanner: View {
         .foregroundStyle(root.color?.color ?? Color.primary)
         .hzBox(root)
         .hzBorder(root)
+        .padding(.horizontal, root.marginX ?? 0)
         .accessibilityElement(children: .contain)
     }
 

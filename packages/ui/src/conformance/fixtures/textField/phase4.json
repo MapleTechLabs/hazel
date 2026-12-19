@@ -28,7 +28,12 @@
 				"label": "Workspace URL",
 				"prefix": "hazel.app/",
 				"secret": null,
-				"copyable": null
+				"copyable": null,
+				"value": {
+					"text": "demo",
+					"rev": 0,
+					"edit": 0
+				}
 			}
 		},
 		{
@@ -38,11 +43,13 @@
 				"inputKind": "number",
 				"suffix": "minutes",
 				"secret": null,
-				"copyable": null
+				"copyable": null,
+				"value": {
+					"text": "15",
+					"rev": 0,
+					"edit": 0
+				}
 			}
 		}
-	],
-	"pending": {
-		"ios": "S2"
-	}
+	]
 }

@@ -28,7 +28,7 @@ export class FilesError extends Schema.TaggedError<FilesError>()("FilesError", {
 
 /**
  * `pick` opens the platform's picker (`file-picker`); a cancelled pick succeeds with no files.
- * `dropped` takes the files of the composer's last `files` event (`file-drop`): the host holds them.
+ * `dropped` claims files with the event's transfer token. A browser can hold the File objects directly.
  */
 export class Files extends Context.Service<
 	Files,
@@ -37,7 +37,7 @@ export class Files extends Context.Service<
 			readonly accept: PickAccept
 			readonly multiple: boolean
 		}) => Effect.Effect<ReadonlyArray<PickedFile>, FilesError>
-		readonly dropped: Effect.Effect<ReadonlyArray<PickedFile>, FilesError>
+		readonly dropped: (transfer?: string) => Effect.Effect<ReadonlyArray<PickedFile>, FilesError>
 	}
 >()("@hazel/client-data/Files") {}
 

@@ -1,5 +1,5 @@
-import { hazelBuilder } from "@mapletechlabs/tessera-sheets/hazel"
-import { alpha, lit, themed } from "@mapletechlabs/tessera-sheets/style"
+import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
+import { alpha, lit, themed } from "@mapletechlabs/tessera/style"
 
 /**
  * `media`: dark-over-photo/video chrome (lightbox, full-bleed media overlays, brand panel).

@@ -1,5 +1,5 @@
-import { hazelBuilder } from "@mapletechlabs/tessera-sheets/hazel"
-import { alpha } from "@mapletechlabs/tessera-sheets/style"
+import { hazelBuilder } from "@mapletechlabs/tessera/hazel"
+import { alpha } from "@mapletechlabs/tessera/style"
 
 /** `HtmlRender`: sandboxed bot HTML render embed (inline + fullscreen). */
 export const htmlRender = hazelBuilder.defineRecipe({

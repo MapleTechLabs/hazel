@@ -6,7 +6,7 @@ import SwiftUI
 // Phase 4: `subtitle` under the title, `meta` badges after it, `crumbs` over it (the plain bar only:
 // in a stack the back button is the trail). `centered` (an auth card, an invitation) has no bar title:
 // its heading opens the content, the `leading` mark over a display title and the subtitle, as the
-// web's card; the `aside` brand panel is the regular width's only, and a phone has none.
+// web's card; the `aside` brand appears above the single-column card.
 // Phase 5 (`p5-adaptive`, `p5-large-title`): `compactBack` shows the back button only at the compact
 // size class (where screens stack); at the compact size class `inlineCrumbs` drops the crumbs and
 // `titleIcon` is not drawn (at the regular one the crumbs lead the title on its line, the icon before
@@ -105,8 +105,19 @@ struct HzScreen: View {
                 // An explicit `back` shows at every size.
                 let compactBack = node[prop: "compactBack"]?.bool == true
                 let back = node[prop: "back"]?.bool == true || (compactBack && sizeClass == .compact)
+                let large = TesseraTheme.Recipes.screen.style(
+                    part: "largeTitle", options: node.screenOptions, flags: node.flag("largeTitle") ? ["largeTitle"] : [],
+                    sizeClass: sizeClass)
+                let detachedTitle = !centered && large.hidden == false && !title.isEmpty
                 if !centered || back {
-                    ScreenHeader(tree: tree, node: node, title: centered ? "" : title, back: back, sizeClass: sizeClass)
+                    ScreenHeader(tree: tree, node: node, title: centered || detachedTitle ? "" : title,
+                                 back: back, sizeClass: sizeClass)
+                }
+                if detachedTitle {
+                    Text(title).hzText(large, sizeClass).lineLimit(1)
+                        .hzInset(large)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 ScreenContent(tree: tree, node: node, sizeClass: sizeClass, heading: centered ? .card : .none)
             }
@@ -257,15 +268,25 @@ private struct ScreenContent: View {
         // A centred screen pads itself (the card's page: 24pt, 48pt wide) and its rows run in that.
         let centered = heading == .card
         let column = VStack(alignment: .leading, spacing: 0) {
-            ScreenHeading(tree: tree, node: node, sizeClass: sizeClass, kind: heading)
-            ScreenChildren(tree: tree, node: node, margin: centered ? 0 : nil, except: composer?.id)
+            if centered, let aside = tree.slot("aside", of: node), !aside.children.isEmpty {
+                // In the single-column layout the brand sits above the card. Let
+                // a larger accessibility size request more than the default 64pt.
+                ChildrenView(tree: tree, node: aside)
+                    .frame(minHeight: TesseraTheme.space["16"] ?? 64, alignment: .topLeading)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeading(tree: tree, node: node, sizeClass: sizeClass, kind: heading)
+                ScreenChildren(tree: tree, node: node, margin: centered ? 0 : nil, except: composer?.id)
+            }
+            .frame(maxWidth: centered ? (node.flag("flow") ? 480 : 384) : nil, alignment: .leading)
+            .frame(maxWidth: centered ? .infinity : nil)
         }
             .padding(.horizontal, centered ? root.paddingX ?? 0 : 0)
             .padding(.vertical, centered ? root.paddingY ?? 0 : 0)
             .padding(.vertical, fills ? 0 : style.paddingY ?? 0)
             .padding(.bottom, reserve)
             // The screen's width, whatever a row inside asks for (`hzFillWidth`).
-            .frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: centered ? .top : .topLeading)
         Group {
             if scrolls {
                 column.frame(maxHeight: .infinity, alignment: .top)
@@ -379,7 +400,7 @@ struct ScreenHeading: View {
             let title = node[prop: "title"]?.string ?? ""
             let leading = tree.slot("leading", of: node).flatMap { $0.children.isEmpty ? nil : $0 }
             if !title.isEmpty || subtitle != nil || leading != nil {
-                VStack(alignment: .leading, spacing: TesseraTheme.space["2"] ?? 0) {
+                VStack(alignment: .leading, spacing: 0) {
                     if let leading {
                         ChildrenView(tree: tree, node: leading)
                             .padding(.bottom, recipe.style(part: "leading", options: options, sizeClass: sizeClass).marginBottom ?? 0)
@@ -392,6 +413,7 @@ struct ScreenHeading: View {
                     if let subtitle {
                         Text(subtitle).hzText(recipe.style(part: "subtitle", options: options, sizeClass: sizeClass), sizeClass)
                             .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, title.isEmpty ? 0 : TesseraTheme.space["2"] ?? 8)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

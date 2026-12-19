@@ -22,8 +22,12 @@ describe("desktop updates", () => {
 			downloading,
 			Message.ProgressedDownload({ downloadedBytes: 5, totalBytes: 10 }),
 		).model
-		expect(progressed).toEqual(Model.Downloading({ downloadedBytes: 5, totalBytes: 10 }))
-		expect(update(progressed, Message.StartedInstall()).model).toEqual(Model.Installing())
+		expect(progressed).toEqual(
+			Model.Downloading({ version: "1.1.0", downloadedBytes: 5, totalBytes: 10 }),
+		)
+		expect(update(progressed, Message.StartedInstall()).model).toEqual(
+			Model.Installing({ version: "1.1.0" }),
+		)
 		const failed = update(progressed, Message.FailedInstall({ reason: "DownloadFailed" })).model
 		expect(isInstalling(failed)).toBe(false)
 		expect(check(failed).model).toEqual(Model.Checking())
@@ -31,6 +35,8 @@ describe("desktop updates", () => {
 
 	test("install only starts from an available update", () => {
 		expect(install(Model.Idle()).model).toEqual(Model.Idle())
-		expect(check(Model.Installing()).model).toEqual(Model.Installing())
+		expect(check(Model.Installing({ version: "1.1.0" })).model).toEqual(
+			Model.Installing({ version: "1.1.0" }),
+		)
 	})
 })

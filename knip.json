@@ -52,8 +52,12 @@
 			// Raycast provides React to extensions at runtime.
 			"ignoreDependencies": ["react"]
 		},
+		// The packaged CEF smoke is built and launched by apps/desktop/tests/build-popup.sh.
+		"apps/desktop": {
+			"entry": ["tests/verify-popup.mjs"]
+		},
 		"apps/web": {
-			"entry": ["alchemy.run.ts", "public/sw.js"]
+			"entry": ["alchemy.run.ts", "public/sw.js", "tests/popup.vite.mjs", "tests/desktop-popup.ts"]
 		},
 		"bots/*": {
 			"entry": ["alchemy.run.ts"]

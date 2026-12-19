@@ -1,5 +1,10 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var hzGhostInk: TesseraTheme.ThemedColor?
+    @Entry var hzSelectSheet: Binding<Bool>?
+}
+
 // Owned by lane S2. `ts:button`: a SwiftUI `Button` drawn from the button recipe (variant, size,
 // iconOnly, circle; selected, pressed and hover states). `loading` keeps it focusable but swallows presses,
 // and draws a spinner as its icon: in the icon's place, or with no icon over the label, which keeps its room.
@@ -14,9 +19,15 @@ struct HzButton: View {
     @FocusState private var focused: Bool
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.hzSelectSheet) private var selectSheet
 
     var body: some View {
         if !node.adaptiveHidden(TesseraTheme.SizeClass(horizontalSizeClass)) { button }
+    }
+
+    static func activate(_ tree: Tree, _ node: Node) -> Bool {
+        guard tree.node(node.id) === node, !node.flag("disabled"), !node.flag("loading") else { return false }
+        return tree.fire(node.id, "press")
     }
 
     private var button: some View {
@@ -42,8 +53,16 @@ struct HzButton: View {
         let removable = node.flag("removable")
         let remove = { if !loading, !disabled { tree.fire(node.id, "remove") } }
 
+        // The card's direct column stretches its actions. Keep icon-only controls
+        // and buttons in explicitly aligned or horizontal groups at intrinsic width.
+        let parent = node.parent.flatMap(tree.node)
+        let column = parent?.tag == "ts:stack" && (parent?.string("axis") ?? "column") == "column"
+            && (parent?.string("align") ?? "stretch") == "stretch"
+        let screen = column ? parent?.parent.flatMap(tree.node) : parent
+        let cardAction = screen?.tag == "ts:screen" && screen?.string("surface") == "centered"
+            && !flags.contains("iconOnly")
         return Button {
-            if !loading { tree.fire(node.id, "press") }
+            if Self.activate(tree, node) { selectSheet?.wrappedValue = false }
         } label: {
             EmptyView()
         }
@@ -51,7 +70,7 @@ struct HzButton: View {
             label: label, icon: node.string("icon"), detail: node.string("detail"),
             trailingIcon: node.string("trailingIcon"), options: options, flags: flags, states: states,
             sizeClass: sizeClass, scheme: scheme,
-            onRemove: removable ? remove : nil))
+            onRemove: removable ? remove : nil, stretch: cardAction))
         .disabled(disabled)
         .focused($focused)
         .accessibilityLabel([node.string("detail"), label].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " "))
@@ -92,6 +111,7 @@ struct ButtonFace: ButtonStyle {
     let scheme: ColorScheme
     /// Set when the button is `removable`: its trailing mark raises this, not the press.
     var onRemove: (() -> Void)? = nil
+    var stretch = false
 
     func makeBody(configuration: Configuration) -> some View {
         Face(face: self, pressed: configuration.isPressed)
@@ -101,6 +121,7 @@ struct ButtonFace: ButtonStyle {
         let face: ButtonFace
         let pressed: Bool
         @State private var hovering = false
+        @Environment(\.hzGhostInk) private var ghostInk
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
@@ -110,7 +131,12 @@ struct ButtonFace: ButtonStyle {
             let s = TesseraTheme.Recipes.button.styles(
                 ["icon", "detail", "label", "trailingIcon", "remove"], options: face.options, flags: face.flags,
                 states: states, sizeClass: face.sizeClass)
-            let root = s[""]!, icon = s["icon"]!, remove = s["remove"]!, trailing = s["trailingIcon"]!
+            var root = s[""]!
+            if face.options["variant"] == "ghost", let ghostInk, !face.flags.contains("destructive"),
+               root.background == TesseraTheme.Colors.clear {
+                root.color = ghostInk
+            }
+            let icon = s["icon"]!, remove = s["remove"]!, trailing = s["trailingIcon"]!
             let label = root.merged(s["label"]!), detail = root.merged(s["detail"]!)
             let iconOnly = face.flags.contains("iconOnly")
             let named = !iconOnly && !face.label.isEmpty
@@ -174,6 +200,7 @@ struct ButtonFace: ButtonStyle {
             }
             .overlay { if over { spinner } }
             .hzSize(root)
+            .frame(maxWidth: face.stretch ? .infinity : nil)
             .hzControlBox(root, face.scheme)
             .overlay(alignment: .trailing) {
                 // The plain remove mark takes touches from the button's whole end (its height, out to its

@@ -15,15 +15,18 @@ struct HzSearchField: View {
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let s = TesseraTheme.Recipes.searchField.styles(
-            ["icon", "input"], states: hovering ? [.hover] : [], sizeClass: sizeClass)
+            ["icon", "input"], options: node.options(["style", "width"]),
+            states: hovering ? [.hover] : [], sizeClass: sizeClass)
         let root = s[""]!, icon = s["icon"]!, field = s["input"]!
         let placeholder = node.string("placeholder") ?? ""
 
         HStack(spacing: root.gap ?? 0) {
-            ControlIcon(name: "search", size: icon.size ?? 16, color: icon.color?.color ?? .secondary)
+            if icon.hidden != true {
+                ControlIcon(name: "search", size: icon.size ?? 16, color: icon.color?.color ?? .secondary)
+            }
             TextField(text: input.binding, selection: $input.selection,
                       prompt: Text(placeholder).foregroundStyle(TesseraTheme.Colors.mutedFg.color)) {
-                Text(placeholder.isEmpty ? "Search" : placeholder)
+                Text(node.string("label") ?? (placeholder.isEmpty ? "Search" : placeholder))
             }
             .font(field.controlFont(sizeClass))
             .foregroundStyle(field.color?.color ?? .primary)
@@ -43,9 +46,11 @@ struct HzSearchField: View {
             }
         }
         .hzControlBox(root, scheme)
+        .frame(width: root.width)
+        .layoutValue(key: HzFlow.MeasureWithinLine.self, value: node.string("width") == "regular" && sizeClass == .compact)
         .hzFocusRing(focused, root.shape)
         .onHover { hovering = $0 }
         .accessibilityElement(children: .contain)
-        .hzTextControl(tree, node, input, focused: $focused, select: false)
+        .hzTextControl(tree, node, input, focused: $focused)
     }
 }

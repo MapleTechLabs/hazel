@@ -36,9 +36,33 @@ const row = (title: string) => byProp("item", "title", title)
 describe("create DM modal", () => {
 	const start = () =>
 		Scene.start(CreateDmModalNoDeps, { session }).subscription(
-			subscriptionKey("users", organizationId),
+			subscriptionKey("users", organizationId) + ",null",
 			CreateDmMessage.UpdatedUsers({ users: [me, grace, alan] }),
 		)
+
+	test("resolves the profile recipient independently of the human picker", () => {
+		const profile = { ...alan, firstName: "Helper", lastName: "Bot" }
+		const s = Scene.start(CreateDmModalNoDeps, { session, initialUserId: profile.id })
+		expect(s.get(button("Start conversation")).props?.["disabled"]).toBe(true)
+		s.subscription(
+			subscriptionKey("users", organizationId) + "," + JSON.stringify(profile.id),
+			CreateDmMessage.UpdatedUsers({ users: [me, grace, profile] }),
+		)
+		expect(s.get(row("Helper Bot")).props?.["selected"]).toBe(true)
+		s.fire(button("Start conversation"), "press")
+			.expectExact(
+				StartConversation.make({
+					organizationId,
+					orgSlug: "hazel",
+					currentUserId: ada.id,
+					participantIds: [profile.id],
+					name: null,
+					created: "Started conversation with Helper",
+				}),
+			)
+			.resolve(StartConversation, CreateDmMessage.SucceededStartConversation())
+			.emitted(closeModal)
+	})
 
 	test("lists everyone else, searchable", () => {
 		const s = start().expect(row("Ada Lovelace")).toBeAbsent()

@@ -311,7 +311,9 @@ enum PathData {
                 at += 1
                 return b
             }
-            return last == 0 ? nil : last
+            // Close has no arguments. Repeating it implicitly would leave the
+            // scanner on the same input forever. An explicit command is required.
+            return last == 0 || last == UInt8(ascii: "Z") || last == UInt8(ascii: "z") ? nil : last
         }
 
         /// An arc flag: a single `0` or `1`, which may run into the next number.

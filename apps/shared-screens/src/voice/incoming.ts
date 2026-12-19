@@ -18,6 +18,8 @@ export const DmCallRow = Schema.Struct({
 	name: Schema.String,
 	avatarUrl: Schema.NullOr(Schema.String),
 	joinedAtMs: Schema.Finite,
+	/** Available on synced rows since the org began retaining the original ring. */
+	callStartedAtMs: Schema.optional(Schema.Finite),
 })
 export type DmCallRow = typeof DmCallRow.Type
 
@@ -37,6 +39,22 @@ export const RingingCall = Schema.Struct({
 export type RingingCall = typeof RingingCall.Type
 
 export const callKeyOf = (channelId: ChannelId, startedAtMs: number) => `${channelId}:${startedAtMs}`
+
+/** Older servers omit the origin. Carry it across a roster change only
+ * when the same participant session spans both snapshots. */
+export const retainCallStarts = (before: ReadonlyArray<DmCallRow>, next: ReadonlyArray<DmCallRow>) => {
+	const session = (row: DmCallRow) => row.channelId + ":" + row.userId + ":" + row.joinedAtMs
+	const previous = new Map(before.map((row) => [session(row), row.callStartedAtMs ?? row.joinedAtMs]))
+	const starts = new Map<ChannelId, number>()
+	for (const row of next) {
+		const start = row.callStartedAtMs ?? previous.get(session(row)) ?? row.joinedAtMs
+		starts.set(row.channelId, Math.min(start, starts.get(row.channelId) ?? start))
+	}
+	return next.map((row) => ({
+		...row,
+		callStartedAtMs: row.callStartedAtMs ?? starts.get(row.channelId) ?? row.joinedAtMs,
+	}))
+}
 
 /**
  * The call that rings now, the newest if several do; null when none. A call started "in the
@@ -60,7 +78,7 @@ export const ringingCallOf = (input: {
 		const caller = people.reduce((first, person) =>
 			person.joinedAtMs < first.joinedAtMs ? person : first,
 		)
-		const startedAtMs = caller.joinedAtMs
+		const startedAtMs = caller.callStartedAtMs ?? caller.joinedAtMs
 		if (input.nowMs >= startedAtMs + DM_CALL_RING_MS) continue
 		const key = callKeyOf(channelId, startedAtMs)
 		if (input.handled.includes(key)) continue

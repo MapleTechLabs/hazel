@@ -121,6 +121,7 @@ public struct RowData: Sendable, Hashable {
     public var files: [Attachment] = []
     public var embeds: [Embed] = []
     public var thread: Thread?
+    public var callButton: String?
     public var actions: [String] = []
     public var flags: Flags = []
 
@@ -208,6 +209,7 @@ extension RowData {
                 preview: t["preview"]?.string ?? "", time: t["time"]?.string ?? ""
             )
         }
+        callButton = o["call"]?.object?["button"]?.string
         actions = (o["actions"]?.array ?? []).compactMap(\.string)
     }
 

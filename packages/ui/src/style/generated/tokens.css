@@ -2510,6 +2510,10 @@
 	}
 }
 
+[data-ts="button"][data-variant="tag"] {
+	letter-spacing: normal;
+}
+
 [data-ts="button"][data-disabled] {
 	opacity: 0.5;
 }

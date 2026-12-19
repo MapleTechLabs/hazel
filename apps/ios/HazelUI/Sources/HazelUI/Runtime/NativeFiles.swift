@@ -45,7 +45,7 @@ public final class NativeFiles: @unchecked Sendable {
     private let session = URLSession(configuration: .ephemeral)
 
     /// Files dropped or pasted on a composer, until JS takes them (`Files.dropped`).
-    nonisolated(unsafe) private static var dropped: [Held] = []
+    nonisolated(unsafe) private static var dropped: [String: [Held]] = [:]
     private static let droppedLock = NSLock()
 
     /// Where pickers present from; the key window's top view controller by default.
@@ -62,12 +62,94 @@ public final class NativeFiles: @unchecked Sendable {
 
     static let directory = FileManager.default.temporaryDirectory.appendingPathComponent("hazel-files", isDirectory: true)
 
-    /// The composer's native view holds the files of a drop or paste here, then sends `files`.
-    public static func holdDropped(_ urls: [URL]) {
-        let files = urls.compactMap { copy($0, name: $0.lastPathComponent) }
-        droppedLock.lock()
-        dropped = files
-        droppedLock.unlock()
+    /// One unguessable, single-use transfer per drop. A delayed JS command can only
+    /// claim the files in the event that created it, even with multiple editors mounted.
+    static func take(_ transfer: String) -> [Held] {
+        droppedLock.withLock { dropped.removeValue(forKey: transfer) ?? [] }
+    }
+
+    private static func discard(_ files: [Held]) {
+        for file in files { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
+    }
+
+    @MainActor static func stage(_ providers: [NSItemProvider], tree: Tree, node: Node, timeout: Duration = .seconds(60)) -> Bool {
+        // Ask the system for the offered content, never a path encoded in URL
+        // metadata. Skip unsupported providers before assigning file indices.
+        let eligible = providers.compactMap { provider in
+            provider.registeredTypeIdentifiers.first { identifier in
+                guard let type = UTType(identifier) else { return false }
+                return type.conforms(to: .data) && !type.conforms(to: .url)
+            }.map { (provider, $0) }
+        }
+        guard !eligible.isEmpty, tree.node(node.id) === node, !tree.insideRetiredSubtree(node.id),
+              tree.handles(node.id, "files") else { return false }
+        let drop = DropBatch(tree: tree, node: node, count: eligible.count)
+        drop.start(eligible, timeout: timeout)
+        return true
+    }
+
+    /// The provider owns its temporary URL only inside the callback. Copy it
+    /// there, then settle the ordered batch exactly once on the main actor.
+    @MainActor private final class DropBatch {
+        private weak var tree: Tree?
+        private weak var node: Node?
+        private var files: [Held?]
+        private var requests: [Progress] = []
+        private var deadline: Task<Void, Never>?
+
+        init(tree: Tree, node: Node, count: Int) {
+            self.tree = tree
+            self.node = node
+            files = Array(repeating: nil, count: count)
+        }
+
+        func start(_ providers: [(NSItemProvider, String)], timeout: Duration) {
+            // The deadline owns the batch until settlement. A stalled provider
+            // must not retain the batch, tree or copies beyond that point.
+            deadline = Task {
+                do { try await Task.sleep(for: timeout) } catch { return }
+                finish(success: false)
+            }
+            for (index, item) in providers.enumerated() {
+                let request = item.0.loadFileRepresentation(forTypeIdentifier: item.1) { [weak self] url, error in
+                    guard let self else { return }
+                    let file = url.flatMap { error == nil && $0.isFileURL ? copy($0, name: $0.lastPathComponent) : nil }
+                    Task { @MainActor in self.receive(file, at: index) }
+                }
+                requests.append(request)
+            }
+        }
+
+        private func receive(_ file: Held?, at index: Int) {
+            guard deadline != nil, files[index] == nil else {
+                if let file { discard([file]) }
+                return
+            }
+            guard let file else { return finish(success: false) }
+            files[index] = file
+            if !files.contains(where: { $0 == nil }) { finish(success: true) }
+        }
+
+        private func finish(success: Bool) {
+            guard let deadline else { return }
+            self.deadline = nil
+            deadline.cancel()
+            if !success { requests.forEach { $0.cancel() } }
+            requests.removeAll()
+            let staged = files.compactMap { $0 }
+            files.removeAll()
+            guard let tree, let node, tree.node(node.id) === node, !tree.insideRetiredSubtree(node.id),
+                  tree.handles(node.id, "files") else { return discard(staged) }
+            guard success else {
+                discard(staged)
+                tree.fire(node.id, "files", ["count": 0])
+                return
+            }
+            let transfer = UUID().uuidString
+            droppedLock.withLock { dropped[transfer] = staged }
+            tree.fire(node.id, "files", ["count": .number(Double(staged.count)), "transfer": .string(transfer)])
+            DispatchQueue.global().asyncAfter(deadline: .now() + 60) { discard(take(transfer)) }
+        }
     }
 
     func object(in context: JSContext) -> JSValue {
@@ -82,12 +164,9 @@ public final class NativeFiles: @unchecked Sendable {
                 self.pick(media: accept == "media", multiple: multiple, done: callback)
             }
         }
-        let takeDropped: @convention(block) () -> [[String: Any]] = { [weak self] in
-            guard let self else { return [] }
-            Self.droppedLock.lock()
-            let files = Self.dropped
-            Self.dropped = []
-            Self.droppedLock.unlock()
+        let takeDropped: @convention(block) (JSValue) -> [[String: Any]] = { [weak self] value in
+            guard let self, value.isString, let transfer = value.toString() else { return [] }
+            let files = Self.take(transfer)
             self.keep(files)
             return files.map(\.json)
         }
@@ -157,10 +236,11 @@ public final class NativeFiles: @unchecked Sendable {
     static func copy(_ source: URL, name: String) -> Held? {
         let handle = UUID().uuidString.lowercased()
         let folder = directory.appendingPathComponent(handle, isDirectory: true)
-        let target = folder.appendingPathComponent(name.isEmpty ? "file" : name)
+        let target = folder.appendingPathComponent(name.isEmpty ? "file" : (name as NSString).lastPathComponent)
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
         do {
+            guard try source.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { return nil }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: source, to: target)
         } catch {

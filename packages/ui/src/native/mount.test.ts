@@ -136,7 +136,7 @@ describe("native host under a mount", () => {
 			async ({ native, batches }) => {
 				batches()
 				const ids = ["A", "B", "C"].map((title) => find(native, "ts:item", title).id)
-				native.receiveMany(JSON.stringify(ids.map((id, at) => ["fire", id, "press", {}, at + 1])))
+				native.receiveMany(JSON.stringify(ids.map((id) => ["fire", id, "press", {}, 1])))
 				await settle()
 				const step = batches()
 				expect(step).toHaveLength(1)

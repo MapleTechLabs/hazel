@@ -13,6 +13,7 @@ enum VoiceBridge {
     /// still on their way) never starts one.
     static func endCall(for owner: VoiceOwner) {
         owner.stop()
+        CallCenter.shared.forgetPresentation()
         hangUp()
     }
 
@@ -66,13 +67,11 @@ enum VoiceBridge {
         let setMuted: @convention(block) (Bool) -> Void = { muted in
             Task { @MainActor in
                 session?.setMuted(muted)
-                if let session { CallCenter.shared.micChanged(off: session.isMicOff) }
             }
         }
         let setDeafened: @convention(block) (Bool) -> Void = { deafened in
             Task { @MainActor in
                 session?.setDeafened(deafened)
-                if let session { CallCenter.shared.micChanged(off: session.isMicOff) }
             }
         }
         let setOutput: @convention(block) (String) -> Void = { id in
@@ -107,6 +106,15 @@ enum VoiceBridge {
         object.setObject(setScreenShare, forKeyedSubscript: "setScreenShare" as NSString)
         object.setObject(disconnect, forKeyedSubscript: "disconnect" as NSString)
         object.setObject(cue, forKeyedSubscript: "cue" as NSString)
+        let canOfferAnswer: @convention(block) (String, Double, JSValue) -> Void = { channel, started, reply in
+            let listener = Listener(reply)
+            Task { @MainActor in
+                guard !owner.isStopped else { return }
+                let allowed = CallCenter.shared.canOfferAnswer(channelId: channel, startedAt: started)
+                onScript { _ = listener.value.call(withArguments: [allowed]) }
+            }
+        }
+        object.setObject(canOfferAnswer, forKeyedSubscript: "canOfferAnswer" as NSString)
         object.setObject(systemRings, forKeyedSubscript: "systemRings" as NSString)
         object.setObject(VoiceSession.canShareScreen, forKeyedSubscript: "canShareScreen" as NSString)
         return object

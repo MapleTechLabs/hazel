@@ -1,5 +1,6 @@
-import { hazelSystem, hazelVocabularyEnums } from "@mapletechlabs/tessera-sheets/hazel"
-import { extendSystem, linkSheets } from "@mapletechlabs/tessera-sheets/style"
+import { hazelSystem, hazelVocabularyEnums } from "@mapletechlabs/tessera/hazel"
+import { extendSystem, linkSheets } from "@mapletechlabs/tessera/style"
+import { buttonOverride } from "./recipes/button.ts"
 import { callStageOverride, callTileOverride, callVideo } from "./recipes/call.ts"
 import { composerOverride } from "./recipes/composer.ts"
 import { messageOverride } from "./recipes/message.ts"
@@ -14,7 +15,7 @@ export { hazelVocabularyEnums }
 export const hazelAppSystem = extendSystem(hazelSystem, {
 	name: "tessera",
 	configure: () => ({
-		overrides: [callTileOverride, callStageOverride, composerOverride, messageOverride],
+		overrides: [buttonOverride, callTileOverride, callStageOverride, composerOverride, messageOverride],
 		recipes: [
 			brandPanel,
 			gifPicker,

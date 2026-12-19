@@ -6,6 +6,6 @@ struct HzSpacer: View {
     let node: Node
 
     var body: some View {
-        Spacer(minLength: 0).accessibilityHidden(true)
+        Spacer(minLength: 0).accessibilityHidden(true).layoutValue(key: HzFlow.Grow.self, value: true)
     }
 }

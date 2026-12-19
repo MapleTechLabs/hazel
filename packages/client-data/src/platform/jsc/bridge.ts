@@ -137,8 +137,8 @@ export interface NativeBridge {
 			multiple: boolean,
 			done: (files: Array<NativeFile> | null, error: string | null) => void,
 		) => void
-		/** Takes the files of the composer's last drop or paste (the host holds them until then). */
-		readonly takeDropped: () => Array<NativeFile>
+		/** Claims only the files staged for this drop or paste, once. */
+		readonly takeDropped: (transfer: string) => Array<NativeFile>
 		/** PUTs the file's bytes to `url` from disk; returns an id for `cancel`. */
 		readonly upload: (
 			handle: string,

@@ -133,7 +133,19 @@ export const primitive = definePrimitive("callStage", ({ document, tag, outer })
 		tiles.style.setProperty("--ts-call-tile-height", `${fitted.height}px`)
 	}
 
-	const sizes = win?.ResizeObserver === undefined ? undefined : new win.ResizeObserver(() => fit())
+	// Switching between fitted and scrolling tiles changes the observed box.
+	// Fit once from the latest dimensions after resize delivery has finished.
+	let fitFrame: number | undefined
+	const sizes =
+		win?.ResizeObserver === undefined
+			? undefined
+			: new win.ResizeObserver(() => {
+					if (fitFrame !== undefined) return
+					fitFrame = win.requestAnimationFrame(() => {
+						fitFrame = undefined
+						fit()
+					})
+				})
 	const counts = win?.MutationObserver === undefined ? undefined : new win.MutationObserver(() => fit())
 	/** The `tiles` slot arrives as a child after the stage is created, and may be replaced. */
 	const follow = () => {
@@ -193,6 +205,8 @@ export const primitive = definePrimitive("callStage", ({ document, tag, outer })
 			}
 			queueMicrotask(() => leave(0))
 			sizes?.disconnect()
+			if (fitFrame !== undefined) win?.cancelAnimationFrame(fitFrame)
+			fitFrame = undefined
 			counts?.disconnect()
 			slots?.disconnect()
 			names?.disconnect()

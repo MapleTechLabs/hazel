@@ -150,7 +150,7 @@ extension GoldenTests {
     /// missing or undeclared.
     @Test func extensionRegistryAndManifest() throws {
         struct Mesh: Decodable { let colors: [String]; let speed: Double }
-        HazelExtensions.register("TestMesh", props: Mesh.self) { props, _ in
+        HazelExtensions.register("TestMesh", props: Mesh.self, events: ["Tapped"]) { props, _ in
             EmptyViewMarker(colors: props.colors)
         }
         HazelExtensions.register("TestRaw") { _, _ in EmptyViewMarker(colors: []) }
@@ -167,6 +167,8 @@ extension GoldenTests {
          {"name": "TestChart", "platforms": ["web"]},
          {"name": "TestMap", "platforms": ["ios", "web"]}]
         """#.utf8))
+        #expect(HazelExtensions.providerEvents["TestMesh"] == ["Tapped"])
+        #expect(HazelExtensions.providerEvents["TestRaw"] == nil)
         let report = HazelExtensions.check(manifest)
         #expect(report.missing == ["TestMap"])
         #expect(report.undeclared.contains("TestRaw"))

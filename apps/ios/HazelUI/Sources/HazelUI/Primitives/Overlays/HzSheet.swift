@@ -8,7 +8,12 @@ import SwiftUI
 // until measured), `medium` half the screen and draggable to `large`, `large` the whole height. The
 // regular size class keeps its form sheet. `persistent` turns off the swipe down (`dismiss` comes only
 // from the sheet's own buttons).
+extension EnvironmentValues {
+    @Entry var hzOverlayViewport: CGSize?
+}
+
 struct HzSheet: View {
+    @Environment(\.hzOverlayViewport) private var viewport
     let tree: Tree
     let node: Node
     @Environment(\.horizontalSizeClass) private var horizontal
@@ -16,19 +21,31 @@ struct HzSheet: View {
     @State private var fitHeight: CGFloat = 0
 
     /// The web's renderer-owned 34rem (`focus/surface.ts`): a wide screen centres the sheet.
-    private static let regularWidth: CGFloat = 544
+    var regularWidth: CGFloat {
+        switch node.string("width") {
+        case "narrow": 520
+        case "wide": 640
+        default: 544
+        }
+    }
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let options = node.string("placement").map { ["placement": $0] } ?? [:]
+        let options = node.options(["chrome", "placement"])
         if node.overlayInPlace {
             if node[prop: "open"]?.bool == true {
                 VStack(spacing: 0) {
-                    Spacer(minLength: TesseraTheme.space["6"] ?? 0)
+                    let gutter = TesseraTheme.space["6"] ?? 0
+                    if sizeClass == .regular, node.string("placement") == "top" {
+                        // In-place presentation shares the Web panel's 20vh search offset.
+                        Color.clear.frame(height: gutter + (viewport?.height ?? 0) / 5)
+                    } else {
+                        Spacer(minLength: gutter)
+                    }
                     SheetBody(tree: tree, node: node, sizeClass: sizeClass)
                         .hzOverlayPanel(TesseraTheme.Recipes.sheet.style(part: "panel", options: options, sizeClass: sizeClass))
                         .hzEnter("sheet", part: "panel", sizeClass: sizeClass, options: options)
-                        .frame(maxWidth: sizeClass == .regular ? Self.regularWidth : nil)
+                        .frame(maxWidth: sizeClass == .regular ? regularWidth : nil)
                 }
                 .frame(maxWidth: .infinity)
                 .hzOverlayScrim("sheet", sizeClass)
@@ -52,6 +69,7 @@ struct HzSheet: View {
                             .scrollBounceBehavior(.basedOnSize)
                         }
                     }
+                    .frame(maxWidth: sizeClass == .regular ? regularWidth : nil)
                     .presentationDetents(detents(sizeClass))
                     .interactiveDismissDisabled(node[prop: "persistent"]?.bool == true)
                     .presentationSizing(.form)
@@ -85,20 +103,27 @@ struct SheetBody: View {
     let node: Node
     let sizeClass: TesseraTheme.SizeClass
 
+    var onClose: (() -> Void)? = nil
+
+    func close() {
+        if let onClose { onClose() }
+        else { tree.fire(node.id, "dismiss") }
+    }
+
     var body: some View {
         let recipe = TesseraTheme.Recipes.sheet
-        let panel = recipe.style(part: "panel", sizeClass: sizeClass)
+        let panel = recipe.style(part: "panel", options: node.options(["chrome", "placement"]), sizeClass: sizeClass)
         let header = recipe.style(part: "header", sizeClass: sizeClass)
         let title = recipe.style(part: "title", sizeClass: sizeClass)
         let content = recipe.style(part: "content", sizeClass: sizeClass)
         VStack(alignment: .leading, spacing: panel.rowGap ?? 0) {
-            HStack(spacing: header.gap ?? 0) {
-                if let text = node.overlayText("title") {
-                    Text(text).hzText(title, sizeClass).lineLimit(1).accessibilityAddTraits(.isHeader)
-                }
-                Spacer(minLength: 0)
-                OverlayCloseButton(style: recipe.style(part: "close", sizeClass: sizeClass), label: "Close") {
-                    tree.fire(node.id, "dismiss")
+            if node.string("chrome") != "none" {
+                HStack(spacing: header.gap ?? 0) {
+                    if let text = node.overlayText("title") {
+                        Text(text).hzText(title, sizeClass).lineLimit(1).accessibilityAddTraits(.isHeader)
+                    }
+                    Spacer(minLength: 0)
+                    OverlayCloseButton(style: recipe.style(part: "close", sizeClass: sizeClass), label: "Close") { close() }
                 }
             }
             VStack(alignment: .leading, spacing: content.rowGap ?? 0) { ChildrenView(tree: tree, node: node) }

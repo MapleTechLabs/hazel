@@ -85,14 +85,17 @@ describe("Files on iOS", () => {
 		const fake = makeFakeBridge()
 		const uploads: Array<{ handle: string; url: string; contentType: string }> = []
 		const released: Array<string> = []
+		let claimed = false
 		const bridge: NativeBridge = {
 			...fake.bridge,
 			files: {
 				pick: (_accept, _multiple, done) =>
 					setTimeout(() => done(picked, picked === null ? "denied" : null), 0),
-				takeDropped: () => [
-					{ ...photo, handle: "d1", name: "page.html", type: "text/html", kind: "file" },
-				],
+				takeDropped: (transfer) => {
+					if (transfer !== "drop-1" || claimed) return []
+					claimed = true
+					return [{ ...photo, handle: "d1", name: "page.html", type: "text/html", kind: "file" }]
+				},
 				upload: (handle, url, contentType, done) => {
 					uploads.push({ handle, url, contentType })
 					setTimeout(() => done(uploadStatus, null), 0)
@@ -139,14 +142,39 @@ describe("Files on iOS", () => {
 		expect(released).toEqual(["h1"])
 	})
 
+	test("claims a native transfer once and refuses a replay without another upload", async () => {
+		const api = fakeApi()
+		const { bridge, uploads, released } = native([])
+		const files = makeFilesJsc({ target: () => target, bridge: () => bridge }).pipe(
+			Layer.provide(api.layer),
+		)
+		const drop = Files.use((f) => f.dropped("drop-1"))
+		const accepted = await run(drop, files)
+		expect(Exit.isSuccess(accepted) && accepted.value).toMatchObject([
+			{ attachmentId, name: "page.html" },
+		])
+		const replay = await run(drop, files)
+		expect(Exit.isFailure(replay) && JSON.stringify(replay.cause)).toContain("denied")
+		expect(uploads).toHaveLength(1)
+		expect(released).toEqual(["d1"])
+	})
+
 	test("a dropped HTML file is stored as plain bytes; a failed PUT marks the attachment failed", async () => {
 		const api = fakeApi()
 		const { bridge, uploads, released } = native([], 500)
 		const files = makeFilesJsc({ target: () => target, bridge: () => bridge }).pipe(
 			Layer.provide(api.layer),
 		)
+		for (const token of [undefined, "different-drop"]) {
+			const denied = await run(
+				Files.use((f) => f.dropped(token)),
+				files,
+			)
+			expect(Exit.isFailure(denied) && JSON.stringify(denied.cause)).toContain("denied")
+		}
+		expect(uploads).toEqual([])
 		const exit = await run(
-			Files.use((f) => f.dropped),
+			Files.use((f) => f.dropped("drop-1")),
 			files,
 		)
 		expect(Exit.isFailure(exit) && JSON.stringify(exit.cause)).toContain("uploadFailed")
@@ -227,14 +255,14 @@ describe("Files and Clipboard on the web", () => {
 		expect(picked).toEqual(Exit.succeed([{ attachmentId, name: "notes.txt", kind: "file", size: 5 }]))
 		held = [new File(["<b>x</b>"], "x.svg", { type: "image/svg+xml" })]
 		const dropped = await run(
-			Files.use((f) => f.dropped),
+			Files.use((f) => f.dropped()),
 			files,
 		)
 		expect(Exit.isSuccess(dropped)).toBe(true)
 		// Taken once: a second take is empty.
 		expect(
 			await run(
-				Files.use((f) => f.dropped),
+				Files.use((f) => f.dropped()),
 				files,
 			),
 		).toEqual(Exit.succeed([]))

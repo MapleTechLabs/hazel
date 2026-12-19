@@ -23,6 +23,7 @@ public final class RowLayout: @unchecked Sendable {
 
     /// Something a press reaches: an event on the row's node, with its payload and spoken label.
     public struct Target: Sendable {
+        var isRowPress: Bool { event == "press" && payload.object?["id"] == nil }
         public enum Role: Sendable { case button, link, image }
         public let rect: CGRect
         public let event: String
@@ -51,6 +52,11 @@ public final class RowLayout: @unchecked Sendable {
     public let usedWidth: CGFloat
     let items: [Item]
     public let targets: [Target]
+    /// Keep a lone press or each identified tile. With inner controls the
+    /// catch-all press covers the whole row, which already has its own label.
+    func accessibilityTargets(pressHandled: @autoclosure () -> Bool) -> [Target] {
+        targets.filter { !$0.isRowPress || (targets.count == 1 && pressHandled()) }
+    }
     public let actions: [Action]
     /// Whether the row's actions offer `selectText` (a long press on its text selects it).
     public var offersSelectText: Bool { actions.contains { $0.payload.object?["action"]?.string == "selectText" } }

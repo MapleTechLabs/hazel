@@ -365,22 +365,15 @@ export class SetChatPersonSide extends Command.Service<SetChatPersonSide>()(
 
 // CLIPBOARD
 
-/** Where an in-app path lives on this host, when it has one (the web); as is elsewhere. */
-const absolute = (path: string): string => {
-	const origin = (globalThis as { readonly location?: { readonly origin?: string } }).location?.origin
-	return origin === undefined ? path : new URL(path, origin).href
-}
-
-/** Copies `text` through the platform's clipboard; with `isPath`, as a full link. */
 export class CopyText extends Command.Service<CopyText>()("hazel/customers/CopyText", {
-	args: { text: Schema.String, label: Schema.String, isPath: Schema.optionalKey(Schema.Boolean) },
+	args: { text: Schema.String, label: Schema.String },
 	success: CustomerDetailMessage,
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
 			const clipboard = yield* Clipboard
-			return ({ text, label, isPath }) =>
-				clipboard.write(isPath === true ? absolute(text) : text).pipe(
+			return ({ text, label }) =>
+				clipboard.write(text).pipe(
 					Effect.match({
 						onSuccess: () => CustomerDetailMessage.SucceededCopy({ label }),
 						onFailure: () => CustomerDetailMessage.FailedCopy(),
