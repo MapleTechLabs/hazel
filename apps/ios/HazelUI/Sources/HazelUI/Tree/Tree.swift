@@ -311,13 +311,9 @@ public final class Tree {
             retired.insert(node.id)
             linger(node)
         }
-        for (id, node) in nodes where kept[id] !== node && !lingering.contains(id) {
-            cancelCommands(id)
-            handlers.removeValue(forKey: id)
-            for command in waiting.removeValue(forKey: id) ?? [] {
-                reply(command.request, ok: false, .string("node \(id) was removed"))
-            }
-        }
+        // A hold preserves rendering only. Commands belong to the active tree,
+        // including a child moved out of a held subtree by this reset.
+        for (id, node) in nodes where kept[id] !== node { retireCommands(id) }
         var table = kept
         for id in lingering where table[id] == nil { table[id] = nodes[id] }
         nodes = table
@@ -353,23 +349,29 @@ public final class Tree {
         node.parent = nil
     }
 
-    private func free(_ node: Node) {
-        cancelCommands(node.id)
-        // A held subtree leaves the tree but stays readable until its holder lets go (`release`).
-        if holds[node.id] != nil {
+    private func retireCommands(_ id: NodeId) {
+        cancelCommands(id)
+        handlers.removeValue(forKey: id)
+        for command in waiting.removeValue(forKey: id) ?? [] {
+            reply(command.request, ok: false, .string("node \(id) was removed"))
+        }
+    }
+
+    private func free(_ node: Node, heldByAncestor: Bool = false) {
+        retireCommands(node.id)
+        // Only the outermost hold is retired. Its children remain readable for
+        // the exit animation, but none can finish or acquire a command.
+        let retained = heldByAncestor || holds[node.id] != nil
+        if retained && !heldByAncestor {
             node.parent = nil
             retired.insert(node.id)
-            return
         }
         for child in node.children {
-            if let c = nodes[child] { free(c) }
+            if let c = nodes[child] { free(c, heldByAncestor: retained) }
         }
+        guard !retained else { return }
         nodes.removeValue(forKey: node.id)
         detached.remove(node.id)
-        handlers.removeValue(forKey: node.id)
-        for command in waiting.removeValue(forKey: node.id) ?? [] {
-            reply(command.request, ok: false, .string("node \(node.id) was removed"))
-        }
     }
 
     // MARK: holds

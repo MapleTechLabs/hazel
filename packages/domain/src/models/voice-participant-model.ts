@@ -12,6 +12,8 @@ export const Schema = S.Struct({
 	channelId: ChannelId,
 	userId: UserId,
 	joinedAt: JsonDate,
-	callOrigin: S.optionalKey(S.NullOr(S.Struct({ userId: UserId, joinedAt: S.Finite }))),
+	callOrigin: S.optionalKey(
+		S.NullOr(S.Struct({ userId: UserId, joinedAt: S.Finite, inferred: S.optionalKey(S.Literal(true)) })),
+	),
 })
 export type Type = typeof Schema.Type

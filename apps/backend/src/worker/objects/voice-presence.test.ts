@@ -331,7 +331,7 @@ const voipTokenOf = (object: TestObject) =>
 	)
 
 describe("DM call ringing on phones", () => {
-	it("keeps the original push identity when a group starter leaves before the ring ends", () =>
+	it.each([false, true])("preserves ring provenance after the group starter leaves (legacy %s)", (legacy) =>
 		run(
 			Effect.gen(function* () {
 				const { objects, org, ada, abe, outsider } = yield* makeWorld
@@ -367,21 +367,31 @@ describe("DM call ringing on phones", () => {
 				ok(yield* beat(dm, abe))
 				ok(yield* leave(dm, ada))
 				const remaining = sentTo(socket).upserts.find((item) => item["userId"] === abe)
+				if (legacy) {
+					// The migration ran after Ada had left. Only Abe's later join is visible.
+					org.object.storage.db.exec("UPDATE voice_participants SET callOrigin = NULL")
+					ok(yield* beat(dm, ada))
+					ok(yield* leave(dm, ada))
+				}
 				expect(objects.pushes).toHaveLength(1)
 				ok(yield* leave(dm, abe))
-				expect(objects.pushes[1]?.payload.hazel).toMatchObject({
-					kind: "callEnded",
-					channelId: id,
-					originalStart: true,
-					startedAt,
-				})
+				const end = objects.pushes[1]?.payload.hazel
+				expect(end).toMatchObject({ kind: "callEnded", channelId: id })
+				if (legacy) {
+					expect(end).not.toHaveProperty("originalStart", true)
+					expect(end).toMatchObject({ startedAt: expect.any(Number) })
+					expect((end as { startedAt: number }).startedAt).toBeGreaterThan(startedAt)
+				} else {
+					expect(end).toMatchObject({ originalStart: true, startedAt })
+				}
 				expect(remaining).toMatchObject({ callOrigin: { userId: ada, joinedAt: startedAt } })
 				ok(yield* beat(dm, abe))
 				expect(
 					(objects.pushes.at(-1)?.payload.hazel as { startedAt: number }).startedAt,
 				).toBeGreaterThan(startedAt)
 			}),
-		))
+		),
+	)
 
 	it("rings a phone with a VoIP token through PushKit, and cancels the ring when the call ends", () =>
 		run(

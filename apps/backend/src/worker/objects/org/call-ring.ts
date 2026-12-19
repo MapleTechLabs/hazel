@@ -53,18 +53,19 @@ export type CallRingEnd =
 			readonly answerers: ReadonlyArray<UserId>
 	  }
 
-type Present = VoiceParticipantWire & { readonly callOrigin?: VoiceParticipantWire | null }
+type CallOrigin = NonNullable<schema.VoiceParticipantRow["callOrigin"]>
+type Present = VoiceParticipantWire & { readonly callOrigin?: CallOrigin | null }
 
 /** The ring outlives the first participant. Fall back to the earliest visible
  * join only for calls already in progress when the column was added. */
-export const callOriginOf = (before: ReadonlyArray<Present>): VoiceParticipantWire | undefined => {
+export const callOriginOf = (before: ReadonlyArray<Present>): CallOrigin | undefined => {
 	const saved = before.find((row) => row.callOrigin != null)?.callOrigin
 	if (saved) return saved
 	const first = before.reduce<Present | undefined>(
 		(earliest, row) => (earliest === undefined || row.joinedAt < earliest.joinedAt ? row : earliest),
 		undefined,
 	)
-	return first && { userId: first.userId, joinedAt: first.joinedAt }
+	return first && { userId: first.userId, joinedAt: first.joinedAt, inferred: true }
 }
 
 /**
@@ -83,7 +84,7 @@ export const callRingEndOf = (
 	const call = {
 		callerId: caller.userId,
 		startedAt: caller.joinedAt,
-		originalStart: before.some((row) => row.callOrigin != null) ? (true as const) : undefined,
+		originalStart: caller.inferred ? undefined : (true as const),
 	}
 	if (after.length === 0) return { _tag: "Ended", ...call, inCall: before.map((row) => row.userId) }
 	const was = new Set(before.map((row) => row.userId))

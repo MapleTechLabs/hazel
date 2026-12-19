@@ -77,7 +77,13 @@ export const makeFilesJsc = (options: FilesJscOptions) =>
 							),
 						).pipe(Effect.flatMap((held) => upload(files, held))),
 					),
-				dropped: Effect.flatMap(filesOf, (files) => upload(files, files.takeDropped())),
+				dropped: (transfer) =>
+					Effect.flatMap(filesOf, (files) => {
+						const held = transfer ? files.takeDropped(transfer) : []
+						return held.length === 0
+							? Effect.fail(new FilesError({ reason: "denied" }))
+							: upload(files, held)
+					}),
 			})
 		}),
 	)

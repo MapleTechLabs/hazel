@@ -40,8 +40,8 @@ export const voiceParticipantsTable = SQLite.table("voice_participants", {
 		channelId: uuid(ChannelId),
 		userId: uuid(UserId),
 		joinedAt: timestamptz,
-		/** The first join that rang this call. Rows from before the migration can lack it. */
-		callOrigin: SQLite.nullable(jsonb<{ userId: UserId; joinedAt: number }>()),
+		/** Persist the caller across departures. A legacy backfill can only infer the first join. */
+		callOrigin: SQLite.nullable(jsonb<{ userId: UserId; joinedAt: number; inferred?: true }>()),
 	},
 	primaryKey: ["id"],
 	indexes: [SQLite.uniqueIndex("voice_participants_channel_user_unique", ["channelId", "userId"])],

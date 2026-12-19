@@ -144,6 +144,14 @@ The combined tree passed type checks in all five consumer projects. Unit suites 
 
 The final clean rerun on iOS 26.4 passed all 127 XCTest and 13 Swift Testing cases. The coverage gate counted all 29 required host checks. All 2,408 native reference comparisons and 2,968 Chromium renders passed. Running `bun run --cwd packages/ui compare:platforms` on those captures passed all 2,408 pairs with the existing limits. The tag scored zero drift in each profile. The 54 previously known cases above 0.2 and 140 pending native fixtures remain. No allowance or tolerance changed during this merge.
 
+## Review of the integration branch
+
+- **M3.** A database test cleared the origin after the starter left and then exercised a rejoin and a final leave. The resulting cancellation incorrectly carried `originalStart: true` for the remaining participant’s later join. Backfilling now saves the provenance in the existing JSON column as `inferred: true`. Exact matching is reserved for an observed first join. The two paths are tested through recorded push payloads. SQLite generation produced no migration change.
+- **F1.** With a token-checking fake of the Swift bridge, the exported JavaScriptCore adapter returned an empty success instead of attempting the upload. The adapter now passes the transfer through `Files.dropped(transfer)` and rejects missing, stale and replayed claims. The browser continues to accept a drop without a token. The tests exercise success, refusal, a failed PUT and release of the file handle.
+- **B1–B3.** In the simulator, a child command under a held parent originally reported success after both a remove and a reset. The tree now cancels those tasks and rejects queued work as soon as the subtree leaves the live tree. A controlled continuation verifies cancellation, a single failure reply despite a late return, and successful completion for a child moved back into the live tree by the reset.
+
+The follow-up passed 36 backend voice tests, 42 database tests, 169 client data tests, 145 shared voice tests, 47 iOS script tests and 56 focused XCTest cases. The native cases cover recovery, motion and the 29 required host checks. The JavaScriptCore adapter tests use a fake bridge. The native transfer tests exercise Swift staging separately. The normal simulator app rebuilt. The broader follow-up passed 127 XCTest and 13 Swift Testing cases on iOS 26.4, skipping only the full reference sweep that passed at `e15a9c482`.
+
 ## Visual investigation
 
 - The initial full simulator run passed 2,310 of 2,392 comparisons. The 82 failures across 32 cases also failed on an isolated archive of Hazel 3cb678782 under the same runtime and fonts. The failure keys, changed pixel percentages and maximum channel differences matched.

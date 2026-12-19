@@ -138,6 +138,40 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(tree.lastSeq, 1)
     }
 
+    func testHeldSubtreeRemovalCancelsChildCommandsButPreservesMovedChildren() async throws {
+        for mode in ["remove", "reset", "move"] {
+            let tree = Tree()
+            var replies: [Bool] = []
+            tree.outbound = { if case let .reply(81, ok, _) = $0 { replies.append(ok) } }
+            try tree.apply(batch(1, [
+                .create(id: 1, tag: "ts:stack"), .create(id: 2, tag: "ts:list"),
+                .insert(parent: 0, id: 1, before: nil), .insert(parent: 1, id: 2, before: nil),
+            ]))
+            tree.hold(1)
+            var pending: CheckedContinuation<Void, Never>?
+            var cancelled: Bool?
+            tree.setCommandHandler(2) { _, _ in
+                await withCheckedContinuation { pending = $0 }
+                cancelled = Task.isCancelled
+                return .null
+            }
+            try tree.apply(batch(2, [.command(request: 81, id: 2, name: .scrollTo, args: ["key": "a"])]))
+            try await until("handler started") { pending != nil }
+
+            let kept = mode == "move"
+            let ops: [Op] = kept ? [.create(id: 2, tag: "ts:list"), .insert(parent: 0, id: 2, before: nil)] : []
+            try tree.apply(mode == "remove" ? batch(3, [.remove(id: 1)]) : batch(3, ops, reset: true))
+            XCTAssertNotNil(tree.node(2), "exit animation can still read the row")
+            XCTAssertEqual(replies, kept ? [] : [false], mode)
+            pending?.resume()
+            try await until("handler returned") { cancelled != nil }
+            XCTAssertEqual(cancelled, !kept, mode)
+            tree.release(1)
+            XCTAssertEqual(replies, [kept], mode)
+            XCTAssertEqual(tree.node(2) != nil, kept, mode)
+        }
+    }
+
     func testResetKeepsCommandsWaitingOnNodesThatStay() async throws {
         let tree = Tree()
         var sent: [Inbound] = []
