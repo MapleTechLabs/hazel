@@ -10,12 +10,7 @@
 				"text": "Can we ship the sidebar today?"
 			}
 		},
-		"events": [
-			"change",
-			"submit",
-			"editLast",
-			"cancelContext"
-		]
+		"events": ["change", "submit", "editLast", "cancelContext"]
 	},
 	"aria": [
 		{

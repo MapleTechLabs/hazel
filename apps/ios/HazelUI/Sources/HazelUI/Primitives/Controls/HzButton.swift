@@ -56,10 +56,11 @@ struct HzButton: View {
         // The card's direct column stretches its actions. Keep icon-only controls
         // and buttons in explicitly aligned or horizontal groups at intrinsic width.
         let parent = node.parent.flatMap(tree.node)
-        let screen = parent?.parent.flatMap(tree.node)
-        let cardAction = parent?.tag == "ts:stack" && (parent?.string("axis") ?? "column") == "column"
-            && (parent?.string("align") ?? "stretch") == "stretch" && screen?.tag == "ts:screen"
-            && screen?.string("surface") == "centered" && !flags.contains("iconOnly")
+        let column = parent?.tag == "ts:stack" && (parent?.string("axis") ?? "column") == "column"
+            && (parent?.string("align") ?? "stretch") == "stretch"
+        let screen = column ? parent?.parent.flatMap(tree.node) : parent
+        let cardAction = screen?.tag == "ts:screen" && screen?.string("surface") == "centered"
+            && !flags.contains("iconOnly")
         return Button {
             if Self.activate(tree, node) { selectSheet?.wrappedValue = false }
         } label: {

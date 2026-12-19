@@ -36,7 +36,7 @@ struct LightboxRequest: Equatable {
             guard let a = RowData.attachment(value), a.kind == .image, let url = a.url, !url.isEmpty else { return nil }
             return LightboxItem(id: a.id, url: url, name: a.name, width: a.width, height: a.height)
         }
-        index = Int(node[prop: "index"]?.number ?? 0)
+        index = node[prop: "index"]?.number.flatMap { Int(exactly: $0) } ?? 0
     }
 }
 
@@ -127,13 +127,33 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
     var entries: [OverlayMenuGroup] = [] { didSet { updateMenu() } }
     private let menuButton = UIButton(type: .system)
     private func updateMenu() {
-        let actions = entries.flatMap(\.entries).map { entry in
-            UIAction(title: entry.label, attributes: entry.disabled == true ? .disabled : []) { [weak self] _ in
-                guard let self, self.phase == .open else { return }
-                self.onChange?(self.index)
+        func element(_ entry: OverlayMenuEntry, parent: String? = nil, disabled: Bool = false) -> UIMenuElement {
+            let blocked = disabled || entry.disabled == true
+            if let children = entry.entries, parent == nil {
+                return UIMenu(title: entry.label, children: children.map {
+                    element($0, parent: entry.id, disabled: blocked)
+                })
+            }
+            var attributes: UIMenuElement.Attributes = []
+            if blocked || entry.range != nil || entry.entries != nil { attributes.insert(.disabled) }
+            if entry.destructive == true { attributes.insert(.destructive) }
+            return UIAction(title: entry.label, attributes: attributes, state: entry.checked == true ? .on : .off) {
+                [weak self] _ in
+                guard let self, self.phase == .open, !attributes.contains(.disabled) else { return }
+                // A menu can remain open while the application replaces the actions.
+                let current = self.entries.flatMap(\.entries)
+                let leaves: [OverlayMenuEntry]
+                if let parent {
+                    guard let branch = current.first(where: { $0.id == parent }), branch.disabled != true else { return }
+                    leaves = branch.entries ?? []
+                } else {
+                    leaves = current
+                }
+                guard leaves.contains(entry) else { return }
                 self.onAction?(entry.id)
             }
         }
+        let actions = entries.flatMap(\.entries).map { element($0) }
         menuButton.isHidden = actions.isEmpty
         menuButton.menu = UIMenu(children: actions)
     }

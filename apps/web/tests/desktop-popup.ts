@@ -1,10 +1,9 @@
 // The packaged smoke replaces the backend and voice transport. The renderer, controls,
 // subscriptions, request routing, Tauri plugins and popup window are production code.
 import { Renderer } from "@effect/ui"
-import { ClientData } from "@hazel/client-data"
 import { ChannelId, UserId, OrganizationId } from "@hazel/schema"
 import { appRequestsLayer } from "@hazel/shared-screens/app/requests"
-import { IncomingCall } from "@hazel/shared-screens/voice/IncomingCall"
+import { incomingCallWithRows, IncomingCallMessage } from "@hazel/shared-screens/voice/IncomingCall"
 import { CallHost, quietCallHost } from "@hazel/shared-screens/voice/host"
 import * as WebHost from "@hazel/ui/web/host"
 import "@hazel/ui/tokens.css"
@@ -33,26 +32,25 @@ const props = {
 let stop = () => {}
 function offer(refuse: boolean) {
 	stop()
-	// The test subscription emits a single synthetic DM row with the same shape as liveQuery.
-	const data = {
-		liveQueryStream: (_query: unknown, deliver: (rows: unknown[]) => unknown) =>
-			Stream.succeed(
-				deliver([
+	const IncomingCall = incomingCallWithRows(() =>
+		Stream.succeed(
+			IncomingCallMessage.ReceivedRows({
+				rows: [
 					{
-						participant: {
-							channelId,
-							userId: UserId.make("00000000-0000-4000-8000-00000000000a"),
-							joinedAt: new Date(Date.now() - 200),
-						},
-						channel: { type: "single", name: "" },
-						user: { firstName: "Test", lastName: "caller", avatarUrl: null },
+						channelId,
+						userId: UserId.make("00000000-0000-4000-8000-00000000000a"),
+						joinedAtMs: Date.now() - 200,
+						channelType: "single",
+						channelName: "",
+						name: "Test caller",
+						avatarUrl: null,
 					},
-				]),
-			),
-	} as unknown as ClientData["Service"]
+				],
+			}),
+		),
+	)
 	const commands: string[] = []
 	const services = Layer.mergeAll(
-		Layer.succeed(ClientData, data),
 		appRequestsLayer((request) => {
 			if (
 				request._tag === "JoinVoice" &&
@@ -96,7 +94,7 @@ function offer(refuse: boolean) {
 	document.body.append(element)
 	const fiber = Effect.runFork(
 		Layer.launch(
-			Layer.effectDiscard(Renderer.mount(IncomingCall, props, element) as Effect.Effect<unknown>).pipe(
+			Layer.effectDiscard(Renderer.mount(IncomingCall, props, element)).pipe(
 				Layer.provide(services),
 				Layer.provide(WebHost.layer()),
 			),

@@ -54,6 +54,51 @@ final class HostContractTests: XCTestCase {
         XCTAssertEqual([presses, dismissals], [1, 1])
     }
 
+    func testSVGCloseRequiresAnExplicitNextCommand() {
+        for close in ["z", "Z"] {
+            var scanner = PathData.Scanner(Array("1 2".utf8))
+            XCTAssertNil(scanner.command(after: close.utf8.first!))
+            var next = PathData.Scanner(Array("M4 5".utf8))
+            XCTAssertEqual(next.command(after: close.utf8.first!), UInt8(ascii: "M"))
+        }
+    }
+
+    func testLightboxMenuDispatchesOnlyTheCurrentLeaf() async throws {
+        let photo = LightboxItem(id: "sample", url: "data:image/svg+xml,%3Csvg viewBox='0 0 1 1'/%3E",
+                                 name: "Test", width: 1, height: 1)
+        let controller = LightboxController(items: [photo], index: 0)
+        var actions: [String] = [], changes: [Int] = []
+        controller.onAction = { actions.append($0) }
+        controller.onChange = { changes.append($0) }
+        let copy = OverlayMenuEntry(id: "copy", label: "Copy")
+        let nested = OverlayMenuEntry(id: "share", label: "Share", entries: [OverlayMenuEntry(id: "link", label: "Copy link")])
+        let volume = OverlayMenuEntry(id: "volume", label: "Volume",
+            range: OverlayMenuRange(value: 10, min: 0, max: 100, step: 1))
+        controller.entries = [OverlayMenuGroup(entries: [copy, nested, volume])]
+        let window = host(controller)
+        defer { window.isHidden = true }
+        func find(_ view: UIView) -> UIButton? {
+            if let button = view as? UIButton, button.accessibilityLabel == "Image actions" { return button }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        let button = try XCTUnwrap(find(controller.view))
+        let items = try XCTUnwrap(button.menu?.children)
+        let direct = try XCTUnwrap(items.first as? UIAction)
+        try await Task.sleep(for: .milliseconds(700))
+        button.sendAction(direct)
+        XCTAssertEqual(actions, ["copy"])
+        XCTAssertTrue(changes.isEmpty, "an action must not change the page")
+        XCTAssertTrue((items.last as? UIAction)?.attributes.contains(.disabled) == true)
+        let child = try XCTUnwrap((items[1] as? UIMenu)?.children.first as? UIAction)
+        controller.entries = [OverlayMenuGroup(entries: [nested])]
+        button.sendAction(child)
+        XCTAssertEqual(actions, ["copy", "link"])
+        controller.entries = []
+        button.sendAction(child)
+        XCTAssertEqual(actions, ["copy", "link"])
+        XCTAssertTrue(changes.isEmpty)
+    }
+
     func testRangeAdjustmentRejectsObsoleteMenu() throws {
         let entry: JSONValue = ["id": "level", "label": "Volume",
             "range": ["min": 0, "max": 100, "step": 5, "value": 20]]
@@ -64,6 +109,16 @@ final class HostContractTests: XCTestCase {
         XCTAssertTrue(menu.adjust("level", to: 35))
         XCTAssertFalse(menu.adjust("level", to: 101))
         XCTAssertFalse(menu.adjust("level", to: .nan))
+        XCTAssertNotNil(menu.adjustment("level"))
+        let invalid: [OverlayMenuRange] = [
+            .init(value: 2, min: 2, max: 2, step: 1), .init(value: 5, min: 1, max: 9, step: 0),
+            .init(value: 10, min: 1, max: 9, step: 1)
+        ]
+        for range in invalid {
+            XCTAssertNil(OverlayMenuEntry(id: "level", label: "Volume", range: range).adjustableRange)
+        }
+        let (silentTree, silentNode) = try control("ts:contextMenu", ["entries": [["entries": [entry]]]], [])
+        XCTAssertNil(HzContextMenu(tree: silentTree, node: silentNode).adjustment("level"))
         let submenu: JSONValue = ["id": "audio", "label": "Audio", "entries": [entry]]
         try tree.apply(Batch(seq: 2, ops: [.props(id: 1, changed: ["entries": [["entries": [submenu]]]])]))
         XCTAssertFalse(menu.adjust("level", to: 40))
@@ -72,7 +127,8 @@ final class HostContractTests: XCTestCase {
 
     func testSearchResultsAndFooterActivation() throws {
         let (tree, node) = try control("ts:select", ["options": [
-            ["value": "a", "label": "Alice"], ["value": "b", "label": "Bob", "description": "Seattle"]
+            ["value": "a", "label": "Alice"], ["value": "b", "label": "Bob", "description": "Seattle"],
+            ["value": "z", "label": "Zürich", "description": "Café"]
         ]], ["change", "query"])
         let button = try addButton(tree, to: "footer")
         let select = HzSelect(tree: tree, node: node)
@@ -82,6 +138,9 @@ final class HostContractTests: XCTestCase {
                 events.append("\(id) \(event) " + (data.object?["text"]?.string ?? data.object?["value"]?.string ?? ""))
             }
         }
+        XCTAssertEqual(select.results(for: "zur").map(\.value), ["z"])
+        XCTAssertEqual(select.results(for: "CAFÉ").map(\.value), ["z"])
+        XCTAssertEqual(select.results(for: "cafe").map(\.value), ["z"])
         select.search("sea")
         XCTAssertEqual(select.results(for: "sea").map(\.value), ["b"])
         select.selection.wrappedValue = "b"
@@ -185,6 +244,27 @@ final class HostContractTests: XCTestCase {
             } else {
                 XCTAssertNil(action("Copy", controller.view))
             }
+
+            try XCTUnwrap(action("Reveal", controller.view)).sendActions(for: .touchUpInside)
+            try await Task.sleep(for: .milliseconds(130))
+            if !locked {
+                let input = try XCTUnwrap(RevisionedText.live[1]?.value)
+                input.type("local change")
+                try tree.apply(Batch(seq: 2, ops: [
+                    .props(id: 1, changed: ["value": ["text": "local change", "rev": 1, "edit": 0]])
+                ]))
+                try await Task.sleep(for: .milliseconds(130))
+                XCTAssertFalse(try XCTUnwrap(field(controller.view)).isSecureTextEntry, "an echo should keep editing")
+            }
+            try tree.apply(Batch(seq: locked ? 2 : 3, ops: [
+                .props(id: 1, changed: ["value": ["text": "replacement", "rev": 1, "edit": 1]])
+            ]))
+            try await Task.sleep(for: .milliseconds(130))
+            let replacement = try XCTUnwrap(field(controller.view))
+            XCTAssertTrue(replacement.isSecureTextEntry, "revealing one value must not reveal the next")
+            XCTAssertEqual(replacement.text?.count, 11)
+            XCTAssertFalse(replacement.accessibilityValue?.contains("replacement") == true)
+            XCTAssertEqual(copies, locked ? 1 : 0)
         }
     }
 
@@ -251,6 +331,43 @@ final class HostContractTests: XCTestCase {
             .command(request:3,id:1,name:.scrollTo,args:["key":"older","center":true])]))
         for _ in 0..<100 where rejected.isEmpty { try await Task.sleep(for:.milliseconds(10)) }
         XCTAssertEqual(rejected,[3])
+    }
+
+    func testNextStaysInTheMountedFocusScope() async throws {
+        let tree = Tree()
+        try tree.apply(Batch(seq: 1, ops: [
+            .create(id: 1, tag: "ts:screen"), .insert(parent: 0, id: 1, before: nil),
+            .create(id: 2, tag: "ts:textField"), .insert(parent: 1, id: 2, before: nil),
+            .create(id: 3, tag: "ts:sheet"), .insert(parent: 1, id: 3, before: nil),
+            .props(id: 3, changed: ["open": .bool(true)]),
+            .create(id: 4, tag: "ts:searchField"), .insert(parent: 3, id: 4, before: nil),
+            .create(id: 5, tag: "ts:textArea"), .insert(parent: 3, id: 5, before: nil),
+            .props(id: 5, changed: ["readOnly": .bool(true)]),
+            .create(id: 6, tag: "ts:textField"), .insert(parent: 3, id: 6, before: nil),
+            .create(id: 7, tag: "ts:searchField"), .insert(parent: 1, id: 7, before: nil),
+        ]))
+        var focused: [NodeId] = []
+        for id: NodeId in [2, 4, 5, 6, 7] {
+            _ = tree.setCommandHandler(id) { name, _ in
+                XCTAssertEqual(name, .focus)
+                focused.append(id)
+                return .null
+            }
+        }
+        XCTAssertTrue(tree.focusNextField(after: 4))
+        XCTAssertFalse(tree.focusNextField(after: 6), "last field must not focus the obscured screen")
+        try await Task.sleep(for: .milliseconds(10))
+        XCTAssertEqual(focused, [6])
+        try tree.apply(Batch(seq: 2, ops: [.props(id: 3, changed: ["open": .bool(false)])]))
+        XCTAssertFalse(tree.focusNextField(after: 4), "dismissal can precede view disappearance")
+        XCTAssertTrue(tree.focusNextField(after: 2))
+        try await Task.sleep(for: .milliseconds(10))
+        XCTAssertEqual(focused, [6, 7])
+        XCTAssertTrue(tree.focusNextField(after: 2))
+        try tree.apply(Batch(seq: 3, ops: [.detach(id: 7)]))
+        try await Task.sleep(for: .milliseconds(10))
+        XCTAssertEqual(focused, [6, 7], "detached target must not receive the queued focus")
+        XCTAssertFalse(tree.focusNextField(after: 2))
     }
 
     func testRejectedDeltaIsInert() throws {
@@ -420,6 +537,9 @@ final class HostContractTests: XCTestCase {
             let action = try XCTUnwrap(cancel(controller.view))
             action.sendActions(for: .touchUpInside)
             XCTAssertEqual(events, ["cancelContext"])
+            let composer = HzComposer(tree: tree, node: try XCTUnwrap(tree.node(1)))
+            XCTAssertTrue(composer.handleKey("escape", canSend: true))
+            XCTAssertEqual(events, ["cancelContext", "cancelContext"])
             try tree.apply(Batch(seq:2,ops:[.props(id:1,changed:["context":.null])]))
             try await Task.sleep(for: .milliseconds(120))
             XCTAssertNil(cancel(controller.view))

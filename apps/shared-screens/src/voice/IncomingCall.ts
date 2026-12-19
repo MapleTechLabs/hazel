@@ -154,121 +154,128 @@ const card = (h: H, call: RingingCall) =>
 			),
 	)
 
-export const IncomingCall = Tessera.component({
-	name: "IncomingCall",
-	props: IncomingCallProps,
-	model: IncomingCallModel,
-	message: IncomingCallMessage,
-	restore: false,
-}).make({
-	init: () => ({ rows: [], nowMs: Date.now(), handled: [], windowKey: null, inlineKey: null }),
-	update: ($, message) => {
-		const live = (key: string) => ringingOf($.model, $.props.userId)?.key === key
-		const current = (key: string) => live(key) && (!$.props.ringsElsewhere || $.model.inlineKey === key)
-		const handle = (key: string) =>
-			$.evolve({
-				windowKey: () => null,
-				inlineKey: () => null,
-				handled: (handled) => [...handled.filter((k) => k !== key), key].slice(-MAX_HANDLED),
-			})
-		return IncomingCallMessage.match(message, {
-			SystemFallback: ({ key, allowed }) =>
-				$.props.ringsElsewhere && live(key)
-					? $.evolve({ inlineKey: () => (allowed ? key : null) })
-					: $,
-			WindowChanged: ({ key, visible }) =>
-				current(key) ? $.evolve({ windowKey: () => (visible ? key : null) }) : $,
-			ReceivedRows: ({ rows }) =>
+export const incomingCallWithRows = <R>(
+	rowsFor: (organizationId: OrganizationId, userId: UserId) => Stream.Stream<IncomingCallMessage, never, R>,
+) =>
+	Tessera.component({
+		name: "IncomingCall",
+		props: IncomingCallProps,
+		model: IncomingCallModel,
+		message: IncomingCallMessage,
+		restore: false,
+	}).make({
+		init: () => ({ rows: [], nowMs: Date.now(), handled: [], windowKey: null, inlineKey: null }),
+		update: ($, message) => {
+			const live = (key: string) => ringingOf($.model, $.props.userId)?.key === key
+			const current = (key: string) =>
+				live(key) && (!$.props.ringsElsewhere || $.model.inlineKey === key)
+			const handle = (key: string) =>
 				$.evolve({
-					rows: () => rows,
-					inlineKey: (key) =>
-						ringingOf({ ...$.model, rows }, $.props.userId)?.key === key ? key : null,
-					windowKey: (key) =>
-						ringingOf({ ...$.model, rows }, $.props.userId)?.key === key ? key : null,
-				}),
-			TickedClock: ({ nowMs }) =>
-				$.evolve({
-					nowMs: () => nowMs,
-					inlineKey: (key) =>
-						ringingOf({ ...$.model, nowMs }, $.props.userId)?.key === key ? key : null,
-					windowKey: (key) =>
-						ringingOf({ ...$.model, nowMs }, $.props.userId)?.key === key ? key : null,
-				}),
-			PressedDecline: ({ key }) => (current(key) ? handle(key) : $),
-			PressedAccept: ({ key }) => {
-				const call = ringingOf($.model, $.props.userId)
-				if (call === null || !current(key)) return $
-				const channelId = call.channelId
-				return handle(key).run(
-					Navigate.make({
-						href: hrefOf(AppRoute.ChatChannel({ orgSlug: $.props.orgSlug, channelId })),
-						replace: false,
+					windowKey: () => null,
+					inlineKey: () => null,
+					handled: (handled) => [...handled.filter((k) => k !== key), key].slice(-MAX_HANDLED),
+				})
+			return IncomingCallMessage.match(message, {
+				SystemFallback: ({ key, allowed }) =>
+					$.props.ringsElsewhere && live(key)
+						? $.evolve({ inlineKey: () => (allowed ? key : null) })
+						: $,
+				WindowChanged: ({ key, visible }) =>
+					current(key) ? $.evolve({ windowKey: () => (visible ? key : null) }) : $,
+				ReceivedRows: ({ rows }) =>
+					$.evolve({
+						rows: () => rows,
+						inlineKey: (key) =>
+							ringingOf({ ...$.model, rows }, $.props.userId)?.key === key ? key : null,
+						windowKey: (key) =>
+							ringingOf({ ...$.model, rows }, $.props.userId)?.key === key ? key : null,
 					}),
-					JoinVoice.make({ channelId, name: call.title }),
-				)
-			},
-		})
-	},
-	subscriptions: ({ model, props }) => {
-		const call = ringingOf(model, props.userId)
-		const ringKey = call?.key ?? ""
-		const volume = props.soundEnabled ? props.soundVolume : 0
-		return [
-			Subscription.make("calls", [props.organizationId, props.userId], ([organizationId, userId]) =>
-				dmCallRows(organizationId, userId),
-			),
-			// The clock runs only while some DM has a call (each second, so a ring ends on time).
-			Subscription.make("clock", [model.rows.length > 0], ([hasCalls]) =>
-				hasCalls
-					? Stream.concat(Stream.succeed(undefined), Stream.tick(Duration.seconds(1))).pipe(
-							Stream.mapEffect(() => Clock.currentTimeMillis),
-							Stream.map((nowMs) => M.TickedClock({ nowMs })),
-						)
-					: Stream.empty,
-			),
-			Subscription.make("ringtone", [ringKey, volume], ([key, level]) =>
-				key === "" ? Stream.empty : fromHost((host) => host.ringtone(level)),
-			),
-			// The host's own window for the ring, where it has one (opened while it rings, closed after).
-			Subscription.make("popup", [ringKey], ([key]) =>
-				key === "" || call === null
-					? Stream.empty
-					: props.ringsElsewhere
-						? fromHost(
-								(host) =>
-									host.systemFallback?.(call.channelId, call.startedAtMs) ?? Stream.empty,
-							).pipe(
-								Stream.map((allowed): IncomingCallMessage =>
-									M.SystemFallback({ key, allowed }),
-								),
+				TickedClock: ({ nowMs }) =>
+					$.evolve({
+						nowMs: () => nowMs,
+						inlineKey: (key) =>
+							ringingOf({ ...$.model, nowMs }, $.props.userId)?.key === key ? key : null,
+						windowKey: (key) =>
+							ringingOf({ ...$.model, nowMs }, $.props.userId)?.key === key ? key : null,
+					}),
+				PressedDecline: ({ key }) => (current(key) ? handle(key) : $),
+				PressedAccept: ({ key }) => {
+					const call = ringingOf($.model, $.props.userId)
+					if (call === null || !current(key)) return $
+					const channelId = call.channelId
+					return handle(key).run(
+						Navigate.make({
+							href: hrefOf(AppRoute.ChatChannel({ orgSlug: $.props.orgSlug, channelId })),
+							replace: false,
+						}),
+						JoinVoice.make({ channelId, name: call.title }),
+					)
+				},
+			})
+		},
+		subscriptions: ({ model, props }) => {
+			const call = ringingOf(model, props.userId)
+			const ringKey = call?.key ?? ""
+			const volume = props.soundEnabled ? props.soundVolume : 0
+			return [
+				Subscription.make("calls", [props.organizationId, props.userId], ([organizationId, userId]) =>
+					rowsFor(organizationId, userId),
+				),
+				// The clock runs only while some DM has a call (each second, so a ring ends on time).
+				Subscription.make("clock", [model.rows.length > 0], ([hasCalls]) =>
+					hasCalls
+						? Stream.concat(Stream.succeed(undefined), Stream.tick(Duration.seconds(1))).pipe(
+								Stream.mapEffect(() => Clock.currentTimeMillis),
+								Stream.map((nowMs) => M.TickedClock({ nowMs })),
 							)
-						: fromHost((host) =>
-								host.ringWindow({
-									caller: call.callerName,
-									subtitle: subtitleOf(call),
-									avatarUrl: call.callerAvatarUrl,
-								}),
-							).pipe(
-								Stream.map((action): IncomingCallMessage =>
-									action === "ready" || action === "fallback"
-										? M.WindowChanged({ key, visible: action === "ready" })
-										: action === "accept"
-											? M.PressedAccept({ key })
-											: M.PressedDecline({ key }),
+						: Stream.empty,
+				),
+				Subscription.make("ringtone", [ringKey, volume], ([key, level]) =>
+					key === "" ? Stream.empty : fromHost((host) => host.ringtone(level)),
+				),
+				// The host's own window for the ring, where it has one (opened while it rings, closed after).
+				Subscription.make("popup", [ringKey], ([key]) =>
+					key === "" || call === null
+						? Stream.empty
+						: props.ringsElsewhere
+							? fromHost(
+									(host) =>
+										host.systemFallback?.(call.channelId, call.startedAtMs) ??
+										Stream.empty,
+								).pipe(
+									Stream.map((allowed): IncomingCallMessage =>
+										M.SystemFallback({ key, allowed }),
+									),
+								)
+							: fromHost((host) =>
+									host.ringWindow({
+										caller: call.callerName,
+										subtitle: subtitleOf(call),
+										avatarUrl: call.callerAvatarUrl,
+									}),
+								).pipe(
+									Stream.map((action): IncomingCallMessage =>
+										action === "ready" || action === "fallback"
+											? M.WindowChanged({ key, visible: action === "ready" })
+											: action === "accept"
+												? M.PressedAccept({ key })
+												: M.PressedDecline({ key }),
+									),
 								),
-							),
-			),
-		]
-	},
-	view: (h, model) => {
-		const call = ringingOf(model, h.props.userId)
-		// The host rings in its own window; nothing here then.
-		if (
-			call === null ||
-			(h.props.ringsElsewhere && model.inlineKey !== call.key) ||
-			model.windowKey === call.key
-		)
-			return h.stack
-		return card(h, call)
-	},
-})
+				),
+			]
+		},
+		view: (h, model) => {
+			const call = ringingOf(model, h.props.userId)
+			// The host rings in its own window; nothing here then.
+			if (
+				call === null ||
+				(h.props.ringsElsewhere && model.inlineKey !== call.key) ||
+				model.windowKey === call.key
+			)
+				return h.stack
+			return card(h, call)
+		},
+	})
+
+export const IncomingCall = incomingCallWithRows(dmCallRows)

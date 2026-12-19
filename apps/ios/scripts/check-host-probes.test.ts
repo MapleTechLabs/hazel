@@ -4,6 +4,9 @@ import { hostGaps } from "./check-host-probes"
 it("rejects a missing binding and missing, duplicated or skipped host interactions", () => {
 	const report = [
 		"GeneratedBindingsMatchInstalledViews",
+		"SVGCloseRequiresAnExplicitNextCommand",
+		"LightboxMenuDispatchesOnlyTheCurrentLeaf",
+		"NextStaysInTheMountedFocusScope",
 		"RejectedDeltaIsInert",
 		"TransferIsScopedAndConsumableOnlyOnce",
 		"HungCommandExpiresExactlyOnce",

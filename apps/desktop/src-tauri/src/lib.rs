@@ -167,6 +167,12 @@ fn cef_runtime() -> tauri_runtime_cef::Cef {
         .ok()
         .and_then(|port| port.parse().ok())
     {
+        // The packaged smoke owns its entire profile, including Chromium state
+        // left when a previous run exited before the last window closed.
+        let cef = match std::env::var_os("HAZEL_CEF_TEST_PROFILE") {
+            Some(path) => cef.root_cache_path(path),
+            None => cef,
+        };
         return cef.remote_debugging(tauri_runtime_cef::RemoteDebugging::Port {
             port,
             allowed_origins: Vec::new(),

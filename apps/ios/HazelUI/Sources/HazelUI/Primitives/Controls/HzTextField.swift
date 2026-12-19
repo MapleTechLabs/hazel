@@ -12,7 +12,7 @@ struct HzTextField: View {
     let node: Node
     @State private var input = RevisionedText()
     @FocusState private var focused: Bool
-    @State private var revealed = false
+    @State private var revealedVersion: Int?
     @State private var hovering = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var scheme
@@ -40,6 +40,7 @@ struct HzTextField: View {
             HStack(spacing: control.gap ?? 0) {
                 if let prefix = node.string("prefix") { Text(prefix).hzText(s["prefix"]!, sizeClass) }
                 let secret = node.flag("secret")
+                let revealed = revealedVersion == input.replacement
                 let prompt = Text(node.string("placeholder") ?? "").foregroundStyle(TesseraTheme.Colors.mutedFg.color)
                 let value = Binding<String>(get: { input.text }, set: { next in
                     guard !readOnly else { return }
@@ -72,7 +73,7 @@ struct HzTextField: View {
                 .accessibilityIdentifier("ts-textField")
                 if secret {
                     FieldAction(label: revealed ? "Hide" : "Reveal", symbol: revealed ? "eye.slash" : "eye", style: s["reveal"]) {
-                        revealed.toggle()
+                        revealedVersion = revealed ? nil : input.replacement
                     }
                     .frame(width: 44, height: 44)
                     .frame(height: field.lineHeight(sizeClass) + 2 * (field.paddingY ?? 0))
@@ -96,17 +97,17 @@ struct HzTextField: View {
         }
         .hzTextControl(tree, node, input, focused: $focused)
         .onAppear { if node.flag("autofocus") && !disabled && !readOnly { focused = true } }
-        .onChange(of: node.flag("secret")) { revealed = false }
-        .onChange(of: node[prop: "value"]) { if readOnly { revealed = false } }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in revealed = false }
-        .onDisappear { revealed = false }
+        .onChange(of: node.flag("secret")) { revealedVersion = nil }
+        .onChange(of: readOnly) { revealedVersion = nil }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in revealedVersion = nil }
+        .onDisappear { revealedVersion = nil }
     }
 
     private var keyboard: UIKeyboardType {
         switch node.string("inputKind") {
         case "url": .URL
         case "email": .emailAddress
-        case "number": .numberPad
+        case "number": .decimalPad
         default: .default
         }
     }

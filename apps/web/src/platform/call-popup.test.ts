@@ -1,12 +1,15 @@
 import { Effect, Stream } from "effect"
-import { expect, it, vi } from "vitest"
+import { afterAll, expect, it, vi } from "vitest"
 
-const shell = vi.hoisted(() => ({
-	invoke: vi.fn(),
-	listen: vi.fn(),
-}))
-vi.mock("./desktop", () => ({ isDesktop: true }))
-vi.mock("./tauri", () => ({ getTauriCore: () => shell, getTauriEvent: () => shell }))
+// Desktop detection runs once at page startup. Install the shell before imports.
+const shell = vi.hoisted(() => {
+	const core = { invoke: vi.fn(), listen: vi.fn() }
+	vi.stubGlobal("window", { __TAURI_INTERNALS__: {}, __TAURI__: { core, event: core } })
+	return core
+})
+afterAll(() => {
+	vi.unstubAllGlobals()
+})
 import { callPopupActions } from "./call-popup"
 
 const content = { caller: "Test", subtitle: "Call", avatarUrl: null }

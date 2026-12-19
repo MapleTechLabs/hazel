@@ -23,6 +23,9 @@ const probes = {
 const required = Object.keys(obligations) as Feature[]
 // These are host-wide invariants, independent of the selected vocabulary features.
 const requiredTests = [
+	"testSVGCloseRequiresAnExplicitNextCommand",
+	"testLightboxMenuDispatchesOnlyTheCurrentLeaf",
+	"testNextStaysInTheMountedFocusScope",
 	"testRejectedDeltaIsInert",
 	"testTransferIsScopedAndConsumableOnlyOnce",
 	"testHungCommandExpiresExactlyOnce",
@@ -51,6 +54,8 @@ export function hostGaps(log: string) {
 	]
 }
 if (import.meta.main) {
-	const gaps = hostGaps(readFileSync(process.argv[2]!, "utf8"))
+	const log = process.argv[2]
+	if (!log) throw new Error("Provide an Xcode test log")
+	const gaps = hostGaps(readFileSync(log, "utf8"))
 	if (gaps.length > 0) throw new Error(gaps.join("\n"))
 }

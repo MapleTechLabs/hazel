@@ -13,12 +13,17 @@ struct HzContextMenu: View {
 
     /// The presenter may outlive the menu it opened. Check the current entry and bounds
     /// before forwarding the slider value to the model.
+    func adjustment(_ id: String) -> OverlayMenuRange? {
+        guard tree.node(node.id) === node, !tree.insideRetiredSubtree(node.id), tree.handles(node.id, "change") else {
+            return nil
+        }
+        return OverlayMenuEntry.groups(node[prop: "entries"]).flatMap(\.entries)
+            .first(where: { $0.id == id })?.adjustableRange
+    }
+
     @discardableResult
     func adjust(_ id: String, to value: Double) -> Bool {
-        guard tree.node(node.id) === node, tree.handles(node.id, "change"), value.isFinite,
-              let entry = OverlayMenuEntry.groups(node[prop: "entries"]).flatMap(\.entries).first(where: { $0.id == id }),
-              entry.disabled != true, entry.entries == nil, let range = entry.range,
-              range.step > 0, range.max > range.min, value >= range.min, value <= range.max else { return false }
+        guard let range = adjustment(id), value.isFinite, (range.min...range.max).contains(value) else { return false }
         return tree.fire(node.id, "change", ["id": .string(id), "value": .number(value)])
     }
 
@@ -26,25 +31,29 @@ struct HzContextMenu: View {
         VStack(alignment: .leading, spacing: 0) { ChildrenView(tree: tree, node: node) }
             .contentShape(Rectangle())
             .contextMenu {
-                OverlayMenuItems(groups: OverlayMenuEntry.groups(node[prop: "entries"]), adjust: { entry in
-                    level = entry.range?.value ?? 0
+                let adjust: ((OverlayMenuEntry) -> Void)? = tree.handles(node.id, "change") ? { entry in
+                    guard let range = adjustment(entry.id) else { return }
+                    level = range.value
                     adjusting = entry
-                }) { id in
+                } : nil
+                OverlayMenuItems(groups: OverlayMenuEntry.groups(node[prop: "entries"]), adjust: adjust) { id in
                     tree.fire(node.id, "select", ["id": .string(id)])
                 }
             }
             .sheet(item: $adjusting) { entry in
-                if let range = entry.range, range.max > range.min, range.step > 0 {
-                    VStack {
-                        Text(entry.label).font(.headline)
-                        Slider(value: $level, in: range.min...range.max, step: range.step)
+                VStack {
+                    Text(entry.label).font(.headline)
+                    if let range = adjustment(entry.id) {
+                        Slider(value: Binding(get: { min(range.max, max(range.min, level)) }, set: { value in
+                            if adjust(entry.id, to: value) { level = value }
+                        }), in: range.min...range.max, step: range.step)
                             .accessibilityLabel(entry.label)
-                            .onChange(of: level) { _, value in
-                                adjust(entry.id, to: value)
-                            }
-                        Button("Done") { adjusting = nil }
-                    }.padding().presentationDetents([.medium])
-                }
+                            .onChange(of: range.value) { _, value in level = value }
+                    } else {
+                        Text("This control is no longer available.")
+                    }
+                    Button("Done") { adjusting = nil }
+                }.padding().presentationDetents([.medium])
             }
     }
 }

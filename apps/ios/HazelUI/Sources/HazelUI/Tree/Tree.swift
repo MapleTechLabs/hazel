@@ -496,33 +496,51 @@ public final class Tree {
         reply(request, ok: ok, result)
     }
 
-    /// Runs `id`'s command handler from the native side (no request, no reply). Returns whether the node
-    /// has one (its view has appeared).
-    @discardableResult
-    func perform(_ id: NodeId, _ name: CommandName, _ args: JSONValue = .null) -> Bool {
-        guard let handler = handlers[id] else { return false }
-        Task { _ = try? await handler.run(name, args) }
-        return true
+    /// Next stays within the current screen or presented form. A field in a
+    /// dismissing sheet can still have a mounted command handler for a frame.
+    private func nextField(after id: NodeId) -> NodeId? {
+        let fields: Set<String> = ["ts:textField", "ts:textArea", "ts:searchField"]
+        let panels: Set<String> = ["ts:sheet", "ts:dialog", "ts:popover"]
+        func boundary(_ node: Node) -> Bool { node.tag == "ts:screen" || panels.contains(node.tag) }
+
+        var cursor = nodes[id]
+        var scope: Node?
+        while let node = cursor {
+            if retired.contains(node.id) || (panels.contains(node.tag) && node.props["open"]?.bool == false) {
+                return nil
+            }
+            if scope == nil, boundary(node) { scope = node }
+            if node.id == Tree.rootId { break }
+            cursor = node.parent.flatMap { nodes[$0] }
+        }
+        guard cursor?.id == Tree.rootId else { return nil }
+
+        var seen = false
+        func firstEligible(in node: Node) -> NodeId? {
+            if node.id == id { seen = true }
+            else if seen, fields.contains(node.tag), handlers[node.id] != nil,
+                    node.props["disabled"]?.bool != true, node.props["readOnly"]?.bool != true {
+                return node.id
+            }
+            for child in node.children {
+                guard let next = nodes[child], !retired.contains(child), !boundary(next) else { continue }
+                if let target = firstEligible(in: next) { return target }
+            }
+            return nil
+        }
+        return firstEligible(in: scope ?? root)
     }
 
-    /// The text fields after `id` in document order whose views are on screen and take focus
-    /// (`submitLabel` `next`): the first one that answers `focus` gets it. Returns whether one did.
+    /// Returns true if focus was scheduled. Revalidate the route and owner on
+    /// delivery, since a synchronous commit can replace either before the task runs.
     func focusNextField(after id: NodeId) -> Bool {
-        let fields: Set<String> = ["ts:textField", "ts:textArea", "ts:searchField"]
-        var order: [NodeId] = []
-        func walk(_ at: NodeId) {
-            guard let node = nodes[at] else { return }
-            if fields.contains(node.tag) { order.append(at) }
-            for child in node.children { walk(child) }
+        guard let next = nextField(after: id), let handler = handlers[next] else { return false }
+        Task { [weak self] in
+            guard let self, self.handlers[next]?.token == handler.token,
+                  self.nextField(after: id) == next else { return }
+            _ = try? await handler.run(.focus, .null)
         }
-        walk(Tree.rootId)
-        guard let index = order.firstIndex(of: id) else { return false }
-        for next in order[(index + 1)...] {
-            guard let node = nodes[next], node.props["disabled"]?.bool != true, node.props["readOnly"]?.bool != true
-            else { continue }
-            if perform(next, .focus) { return true }
-        }
-        return false
+        return true
     }
 
     private func expire(_ id: NodeId, _ request: Int) {

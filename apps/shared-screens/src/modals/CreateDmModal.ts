@@ -6,7 +6,7 @@ import { Command, Component, Subscription, UiSchema } from "@effect/ui"
 import { ClientData, HazelRpc } from "@hazel/client-data"
 import { ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
-import { and, eq } from "@tanstack/db"
+import { and, eq, or } from "@tanstack/db"
 import { Effect, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
 import { Session } from "../app/session"
@@ -130,8 +130,8 @@ export class StartConversation extends Command.Service<StartConversation>()(
 const failedStart = (reason: CommonReason) =>
 	toast(errorToast(toFailureMessage(reason))).pipe(Effect.as(CreateDmMessage.FailedStartConversation()))
 
-/** `organizationUsers`: the org's human users with their presence. */
-const organizationUsers = (organizationId: OrganizationId) =>
+/** `organizationUsers`: the org's human users plus an explicit profile recipient (which may be a bot). */
+const organizationUsers = (organizationId: OrganizationId, initial: UserId | null) =>
 	liveQuery<
 		{
 			readonly id: UserId
@@ -153,7 +153,12 @@ const organizationUsers = (organizationId: OrganizationId) =>
 					eq(user.id, presence.userId),
 				)
 				.where(({ member, user }) =>
-					and(eq(member.organizationId, organizationId), eq(user.userType, "user")),
+					and(
+						eq(member.organizationId, organizationId),
+						initial === null
+							? eq(user.userType, "user")
+							: or(eq(user.userType, "user"), eq(user.id, initial)),
+					),
 				)
 				.select(({ user, presence }) => ({
 					id: user.id,
@@ -224,6 +229,7 @@ export const CreateDmModalNoDeps = Tessera.component({
 			)
 				return $.model
 			const picked = $.model.users.filter((candidate) => ids.includes(candidate.id))
+			if (picked.length !== ids.length || ids.includes(user.id)) return $.model
 			const names = picked
 				.map((candidate) => candidate.firstName)
 				.slice(0, 3)
@@ -249,8 +255,11 @@ export const CreateDmModalNoDeps = Tessera.component({
 		FailedStartConversation: ($) => $.evolve({ submitting: false }),
 	},
 	subscriptions: ({ props }) => [
-		Subscription.make("users", [props.session.organization?.id ?? null], ([organizationId]) =>
-			organizationId === null ? Stream.empty : organizationUsers(organizationId),
+		Subscription.make(
+			"users",
+			[props.session.organization?.id ?? null, props.initialUserId ?? null],
+			([organizationId, initial]) =>
+				organizationId === null ? Stream.empty : organizationUsers(organizationId, initial),
 		),
 	],
 	view: (h, model) => {
@@ -323,7 +332,13 @@ export const CreateDmModalNoDeps = Tessera.component({
 								? `Start group conversation (${selected.length})`
 								: "Start conversation",
 					)
-					.disabled(model.submitting || selected.length === 0)
+					.disabled(
+						model.submitting ||
+							selected.length === 0 ||
+							selected.length !== model.selected.length ||
+							!h.props.session.user ||
+							model.selected.includes(h.props.session.user.id),
+					)
 					.on("press", CreateDmMessage.PressedStart()),
 			)
 	},

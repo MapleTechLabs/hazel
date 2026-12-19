@@ -316,9 +316,11 @@
 
 			tauri?.core.invoke("call_popup_content").then((content) => {
 				show(content)
-				requestAnimationFrame(() => requestAnimationFrame(() => {
-					if (document.visibilityState === "visible") act("ready")
-				}))
+				requestAnimationFrame(() =>
+					requestAnimationFrame(() => {
+						if (document.visibilityState === "visible") act("ready")
+					}),
+				)
 			})
 		</script>
 	</body>

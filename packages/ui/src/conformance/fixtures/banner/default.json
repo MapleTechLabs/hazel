@@ -40,7 +40,7 @@
 					"copyable": true,
 					"secret": true
 				},
-				"events":["copy"]
+				"events": ["copy"]
 			}
 		]
 	},

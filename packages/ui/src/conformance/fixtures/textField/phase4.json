@@ -12,20 +12,13 @@
 			"secret": true,
 			"copyable": true
 		},
-		"events": [
-			"change",
-			"copy"
-		]
+		"events": ["change", "copy"]
 	},
 	"frame": "sidebar",
 	"axes": [
 		{
 			"prop": "inputKind",
-			"values": [
-				"email",
-				"url",
-				"number"
-			]
+			"values": ["email", "url", "number"]
 		}
 	],
 	"cases": [

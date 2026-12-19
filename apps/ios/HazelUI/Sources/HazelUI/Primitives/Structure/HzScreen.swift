@@ -6,7 +6,7 @@ import SwiftUI
 // Phase 4: `subtitle` under the title, `meta` badges after it, `crumbs` over it (the plain bar only:
 // in a stack the back button is the trail). `centered` (an auth card, an invitation) has no bar title:
 // its heading opens the content, the `leading` mark over a display title and the subtitle, as the
-// web's card; the `aside` brand panel is the regular width's only, and a phone has none.
+// web's card; the `aside` brand appears above the single-column card.
 // Phase 5 (`p5-adaptive`, `p5-large-title`): `compactBack` shows the back button only at the compact
 // size class (where screens stack); at the compact size class `inlineCrumbs` drops the crumbs and
 // `titleIcon` is not drawn (at the regular one the crumbs lead the title on its line, the icon before
@@ -268,12 +268,19 @@ private struct ScreenContent: View {
         // A centred screen pads itself (the card's page: 24pt, 48pt wide) and its rows run in that.
         let centered = heading == .card
         let column = VStack(alignment: .leading, spacing: 0) {
-            ScreenHeading(tree: tree, node: node, sizeClass: sizeClass, kind: heading)
-            ScreenChildren(tree: tree, node: node, margin: centered ? 0 : nil, except: composer?.id)
-        }
-            // The auth column is 24rem, or 30rem for an onboarding flow. A narrow
-            // proposal still leaves room for the screen's own gutters.
+            if centered, let aside = tree.slot("aside", of: node), !aside.children.isEmpty {
+                // In the single-column layout the brand sits above the card. Let
+                // a larger accessibility size request more than the default 64pt.
+                ChildrenView(tree: tree, node: aside)
+                    .frame(minHeight: TesseraTheme.space["16"] ?? 64, alignment: .topLeading)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                ScreenHeading(tree: tree, node: node, sizeClass: sizeClass, kind: heading)
+                ScreenChildren(tree: tree, node: node, margin: centered ? 0 : nil, except: composer?.id)
+            }
             .frame(maxWidth: centered ? (node.flag("flow") ? 480 : 384) : nil, alignment: .leading)
+            .frame(maxWidth: centered ? .infinity : nil)
+        }
             .padding(.horizontal, centered ? root.paddingX ?? 0 : 0)
             .padding(.vertical, centered ? root.paddingY ?? 0 : 0)
             .padding(.vertical, fills ? 0 : style.paddingY ?? 0)

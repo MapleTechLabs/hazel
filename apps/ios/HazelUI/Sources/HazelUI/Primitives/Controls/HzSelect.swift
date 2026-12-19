@@ -19,8 +19,8 @@ struct HzSelect: View {
     var choices: [Choice] { (try? node.props["options"]?.decode([Choice].self)) ?? [] }
 
     func results(for text: String) -> [Choice] {
-        choices.filter { text.isEmpty || $0.label.localizedCaseInsensitiveContains(text)
-            || $0.description?.localizedCaseInsensitiveContains(text) == true }
+        choices.filter { text.isEmpty || $0.label.range(of: text, options: [.caseInsensitive, .diacriticInsensitive], locale: .current) != nil
+            || $0.description?.range(of: text, options: [.caseInsensitive, .diacriticInsensitive], locale: .current) != nil }
     }
 
     var selection: Binding<String> {

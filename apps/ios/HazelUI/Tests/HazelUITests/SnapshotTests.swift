@@ -180,10 +180,14 @@ final class SnapshotTests: XCTestCase {
             for size in SizeClass.allCases {
                 let expected: Int
                 switch item.id {
+                case "screen/phase4": expected = 4 // Brand, title, subtitle, action.
+                case "scroll/overflow": expected = size == .compact ? 8 : 3
+                case "stack/wrap-nested": expected = size == .compact ? 3 : 2
+                case "stack/min-content": expected = size == .compact ? 4 : 2
                 case "frame/hint": expected = 1 // The leading lightbulb bridges the text lines.
                 case "list/listbox": expected = 2
                 case "grid/aside": expected = size == .compact ? 5 : 4
-                case "grid/emoji-tiles", "item/parity.two-lines", "screen/default.fill", "section/plain": expected = 4
+                case "frame/tile", "grid/emoji-tiles", "item/parity.two-lines", "screen/default.fill", "section/plain": expected = 4
                 case "section/channels", "screen/ios-plain", "screen/ios-plain.back-true": expected = 5
                 case "popover/compact-sheet": expected = 2 // Modal title and content, or anchor and content.
                 case "popover/default": expected = 3
@@ -239,6 +243,14 @@ final class SnapshotTests: XCTestCase {
         let top = try await frame("sheet/default.placement-top", .regular)
         let panel = (0..<top.height).first { y in top.bytes[(top.width * y + top.width / 2) * 4] > 244 }
         XCTAssertEqual(try XCTUnwrap(panel), (24 + 1180 / 5) * 2, accuracy: 3)
+        let signIn = try await frame("screen/phase4", .regular)
+        let action = (0..<signIn.width).filter { x in
+            ((signIn.height - 155)..<(signIn.height - 100)).contains { y in
+                signIn.bytes[4 * (y * signIn.width + x)] < 125
+            }
+        }
+        XCTAssertEqual(try XCTUnwrap(action.first) + (action.last ?? 0), signIn.width, accuracy: 10,
+                       "direct action centered in the card")
         let row = try await frame("item/parity", .regular)
         XCTAssertEqual(row.height, 72, "the check button must fit in the padded 36pt row")
         XCTAssertTrue((0..<row.height).contains { y in
@@ -285,6 +297,11 @@ final class SnapshotTests: XCTestCase {
                 let png = try await render(item, theme: .light, size: size)
                 return try XCTUnwrap(Snapshot.pixels(png))
             }
+            let filters = try await pixels("stack/wrap-nested")
+            let search = (0..<filters.width).prefix { x in
+                filters.bytes[(filters.width * 38 + x) * 4] < 254 || x < 12
+            }
+            XCTAssertEqual(search.count, size == .compact ? 804 : 512, accuracy: 3)
             let rocket = try await pixels("channelIcon/default.emoji-🚀")
             let span = (0..<rocket.width).filter { x in
                 (0..<rocket.height).contains { y in

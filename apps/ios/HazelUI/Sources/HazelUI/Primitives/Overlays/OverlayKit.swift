@@ -49,6 +49,14 @@ struct OverlayMenuEntry: Decodable, Equatable, Identifiable {
     /// A slider entry (`MenuRange`): the system menu has no slider, so it shows as its label and value.
     var range: OverlayMenuRange?
 
+    var adjustableRange: OverlayMenuRange? {
+        guard disabled != true, entries == nil, let range,
+              range.min.isFinite, range.max.isFinite, range.step.isFinite, range.value.isFinite,
+              range.max > range.min, range.step > 0, (range.min...range.max).contains(range.value)
+        else { return nil }
+        return range
+    }
+
     static func groups(_ value: JSONValue?) -> [OverlayMenuGroup] {
         (try? value?.decode([OverlayMenuGroup].self)) ?? []
     }
@@ -93,7 +101,7 @@ private struct OverlayMenuItem: View {
         // A native menu delegates adjustment to its presenter.
         if let range = entry.range {
             Button { adjust?(entry) } label: { Text("\(entry.label) · \(range.valueText ?? String(format: "%g", range.value))") }
-                .disabled(entry.disabled == true || adjust == nil)
+                .disabled(entry.adjustableRange == nil || adjust == nil)
         } else if let checked = entry.checked {
             Toggle(isOn: Binding(get: { checked }, set: { _ in select(entry.id) })) { OverlayMenuLabel(entry: entry) }
                 .disabled(entry.disabled == true)

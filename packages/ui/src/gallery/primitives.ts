@@ -19,7 +19,7 @@ export interface CaseOutcome {
 	readonly status: "ok" | "stub" | "missing" | "error"
 	readonly lanes: ReadonlyArray<string>
 	readonly error?: string
-	readonly compactSheetTitle?: string
+	readonly compactSheetTitle: string | undefined
 	readonly aria: FixtureCase["aria"]
 	readonly kit: FixtureCase["kit"]
 }
@@ -96,7 +96,7 @@ const run = async () => {
 			tag: c.tag,
 			aria: c.aria,
 			kit: c.kit,
-			...(compactSheetTitle ? { compactSheetTitle } : {}),
+			compactSheetTitle,
 		}
 		let outcome: CaseOutcome
 		if (cause !== undefined) {

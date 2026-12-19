@@ -605,13 +605,13 @@ export const HIGHLIGHT_MS = 1600
 
 /** Ends the highlight of `messageId` once it has shown. */
 export class EndHighlight extends Command.Service<EndHighlight>()("hazel/chat/EndHighlight", {
-	args: { messageId: MessageId },
+	args: { messageId: MessageId, attempt: Schema.Int },
 	success: MessageListMessage,
 }) {
 	static readonly layer = this.toLayer(
-		Effect.succeed(({ messageId }) =>
+		Effect.succeed(({ messageId, attempt }) =>
 			Effect.sleep(Duration.millis(HIGHLIGHT_MS)).pipe(
-				Effect.as(MessageListMessage.EndedHighlight({ messageId })),
+				Effect.as(MessageListMessage.EndedHighlight({ messageId, attempt })),
 			),
 		),
 	)
@@ -635,18 +635,22 @@ export const ListRef = Renderer.ref("MessageList.list")
 
 /** Scrolls the list to a keyed row (the "New" line, a reply's message); `center` for a jump. */
 export class ScrollToRow extends Command.Service<ScrollToRow>()("hazel/chat/ScrollToRow", {
-	args: { key: Schema.String, center: Schema.optionalKey(Schema.Boolean) },
+	args: {
+		key: Schema.String,
+		center: Schema.optionalKey(Schema.Boolean),
+		attempt: Schema.optionalKey(Schema.Int),
+	},
 	success: MessageListMessage,
 }) {
 	static readonly layer = this.toLayer(
 		Effect.gen(function* () {
 			const host = yield* Tessera.Host
-			return ({ key, center }) =>
+			return ({ key, center, attempt }) =>
 				Effect.gen(function* () {
 					const refs = yield* Renderer.Refs
 					const node = yield* refs.lookup(ListRef)
 					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
-					if (center) {
+					if (center && attempt !== undefined) {
 						const result =
 							Option.isSome(node) && host.scrollToChecked
 								? yield* host.scrollToChecked(node.value as Tessera.HostNode, {
@@ -655,6 +659,7 @@ export class ScrollToRow extends Command.Service<ScrollToRow>()("hazel/chat/Scro
 									})
 								: undefined
 						return MessageListMessage.ScrollFinished({
+							attempt,
 							key,
 							applied: result?.kind === "applied" && result.observed.key === key,
 						})

@@ -98,6 +98,13 @@ struct HzPopover: View {
     }
 
     @ViewBuilder private var anchor: some View {
+        interactiveAnchor
+            .onHover { inside in
+                if inside, node.string("trigger") == "hover" { activated = true }
+            }
+    }
+
+    @ViewBuilder private var interactiveAnchor: some View {
         if barItem, let target = pressTarget {
             // In the bar the anchor is the item's own button (Slack's channel pill): the whole glass
             // capsule takes the tap and gives the system's press, and the card grows out of the
@@ -112,7 +119,6 @@ struct HzPopover: View {
         } else if node.string("trigger") == "hover", pressTarget == nil {
             Button { activated = true } label: { SlotView(tree: tree, node: node, name: "anchor") }
                 .buttonStyle(.plain)
-                .onHover { if $0 { activated = true } }
         } else if tree.slot("anchor", of: node) != nil {
             SlotView(tree: tree, node: node, name: "anchor")
         } else {

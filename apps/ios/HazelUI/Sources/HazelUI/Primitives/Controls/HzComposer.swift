@@ -163,13 +163,18 @@ struct HzComposer: View {
 
     /// A hardware key (`ComposerUITextView`): while suggestions are open the arrows, Return, Tab and
     /// Escape are theirs; otherwise Return sends (Shift+Return, never asked for, breaks the line).
-    private func handleKey(_ key: String, canSend: Bool) -> Bool {
+    func handleKey(_ key: String, canSend: Bool) -> Bool {
         if trigger != nil, tree.handles(node.id, "key") {
             tree.fire(node.id, "key", ["key": .string(key)])
             if key == "escape" { trigger = nil }
             return true
         }
-        if key == "escape" { return tree.fire(node.id, "escape") }
+        if key == "escape" {
+            if node[prop: "context"]?.object != nil, tree.handles(node.id, "cancelContext") {
+                return tree.fire(node.id, "cancelContext")
+            }
+            return tree.fire(node.id, "escape")
+        }
         if key == "up", input.text.isEmpty { return tree.fire(node.id, "editLast") }
         guard key == "enter" else { return false }
         if canSend { input.submit() }

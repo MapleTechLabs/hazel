@@ -48,7 +48,7 @@ struct HzToggle: View {
                 Toggle(label, isOn: isOn)
                     .toggleStyle(ToggleFace(
                         label: checkbox ? title : label, description: description,
-                        checkbox: checkbox, mixed: mixed,
+                        checkbox: checkbox, mixed: mixed, system: node.presentation.mode == .system,
                         sizeClass: TesseraTheme.SizeClass(horizontalSizeClass), scheme: scheme, reduceMotion: reduceMotion))
             }
         }
@@ -63,6 +63,7 @@ private struct ToggleFace: ToggleStyle {
     let description: String?
     let checkbox: Bool
     let mixed: Bool
+    let system: Bool
     let sizeClass: TesseraTheme.SizeClass
     let scheme: ColorScheme
     let reduceMotion: Bool
@@ -103,7 +104,7 @@ private struct ToggleFace: ToggleStyle {
                 track(on: configuration.isOn, track: trackStyle, thumb: thumb, width: width, travel: travel)
             }
         }
-        .frame(maxWidth: root.fill == true ? .infinity : nil, alignment: .leading)
+        .frame(maxWidth: root.fill == true ? .infinity : nil, minHeight: system && checkbox ? 44 : nil, alignment: .leading)
         .contentShape(Rectangle())
         .onTapGesture { if isEnabled { configuration.isOn.toggle() } }
         .opacity(root.opacity ?? 1)

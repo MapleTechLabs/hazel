@@ -68,6 +68,9 @@ extension TextRevisions.Change {
 final class RevisionedText {
     @ObservationIgnored weak var editor: UITextView?
     private(set) var revisions = TextRevisions()
+    /// A model replacement invalidates a field's reveal permission. Local typing,
+    /// acknowledgements and refused stale values all retain the same generation.
+    private(set) var replacement = 0
     var selection: TextSelection?
     @ObservationIgnored private var tree: Tree?
     @ObservationIgnored private var id: NodeId = -1
@@ -101,7 +104,10 @@ final class RevisionedText {
     /// A `value` prop from the Model, by the revision rule.
     func receive(_ value: JSONValue?) {
         guard let incoming = TextRevisions.decode(value) else { return }
-        if let change = revisions.receive(incoming) { fire("change", change) }
+        let before = revisions.text
+        let change = revisions.receive(incoming)
+        if !before.utf16.elementsEqual(revisions.text.utf16) { replacement += 1 }
+        if let change { fire("change", change) }
     }
 
     func submit() {
