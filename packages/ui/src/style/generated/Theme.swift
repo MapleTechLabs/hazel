@@ -705,13 +705,22 @@ public enum TesseraTheme {
             out.baseRadius = other.baseRadius ?? baseRadius; out.paddingX = other.paddingX ?? paddingX
             out.ring = other.ring ?? ring; out.divider = other.divider ?? divider; out.ruleTop = other.ruleTop ?? ruleTop
             out.divideColor = other.divideColor ?? divideColor
-            out.marginX = other.marginX ?? marginX; out.marginStart = other.marginStart ?? marginStart; out.marginEnd = other.marginEnd ?? marginEnd
+            // Axis shorthands write both edges. A later one replaces any earlier edge overrides.
+            if other.paddingX != nil { out.paddingStart = nil; out.paddingEnd = nil }
+            if other.paddingY != nil { out.paddingTop = nil; out.paddingBottom = nil }
+            if other.baseRadius != nil { out.baseRadiusTop = nil }
+            // A bleed is a negative horizontal margin. A zero or positive margin cancels it.
+            if other.marginX != nil || other.bleedX != nil {
+                out.marginX = other.marginX; out.bleedX = other.bleedX
+                out.marginStart = nil; out.marginEnd = nil
+            }
+            out.marginStart = other.marginStart ?? out.marginStart; out.marginEnd = other.marginEnd ?? out.marginEnd
             out.wrap = other.wrap ?? wrap; out.fill = other.fill ?? fill; out.fillHeight = other.fillHeight ?? fillHeight
             out.numeric = other.numeric ?? numeric
-            out.paddingY = other.paddingY ?? paddingY; out.paddingStart = other.paddingStart ?? paddingStart; out.paddingEnd = other.paddingEnd ?? paddingEnd
-            out.paddingTop = other.paddingTop ?? paddingTop; out.paddingBottom = other.paddingBottom ?? paddingBottom
+            out.paddingY = other.paddingY ?? paddingY; out.paddingStart = other.paddingStart ?? out.paddingStart; out.paddingEnd = other.paddingEnd ?? out.paddingEnd
+            out.paddingTop = other.paddingTop ?? out.paddingTop; out.paddingBottom = other.paddingBottom ?? out.paddingBottom
             out.gap = other.gap ?? gap; out.rowGap = other.rowGap ?? rowGap
-            out.marginBottom = other.marginBottom ?? marginBottom; out.marginTop = other.marginTop ?? marginTop; out.bleedX = other.bleedX ?? bleedX
+            out.marginBottom = other.marginBottom ?? marginBottom; out.marginTop = other.marginTop ?? marginTop
             out.minHeight = other.minHeight ?? minHeight; out.maxHeight = other.maxHeight ?? maxHeight
             out.size = other.size ?? size; out.height = other.height ?? height
             out.text = other.text ?? text; out.fontSize = other.fontSize ?? fontSize; out.leading = other.leading ?? leading; out.strong = other.strong ?? strong
@@ -724,7 +733,7 @@ public enum TesseraTheme {
             out.minWidth = other.minWidth ?? minWidth; out.maxWidth = other.maxWidth ?? maxWidth; out.transitionEase = other.transitionEase ?? transitionEase
             out.width = other.width ?? width; out.hidden = other.hidden ?? hidden
             out.borderStyle = other.borderStyle ?? borderStyle; out.tracking = other.tracking ?? tracking
-            out.mono = other.mono ?? mono; out.baseRadiusTop = other.baseRadiusTop ?? baseRadiusTop
+            out.mono = other.mono ?? mono; out.baseRadiusTop = other.baseRadiusTop ?? out.baseRadiusTop
             out.scale = other.scale ?? scale; out.rotate = other.rotate ?? rotate
             out.focusRing = other.focusRing ?? focusRing
             out.backgroundOverlay = other.backgroundOverlay ?? backgroundOverlay
@@ -985,7 +994,7 @@ public enum TesseraTheme {
                 Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.dangerSubtle, color: Colors.dangerSubtleFg, borderColor: Colors.dangerEdge)),
                 Layer(when: When(options: ["tone": "info"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.infoSubtle, color: Colors.infoSubtleFg, borderColor: Colors.infoEdge)),
                 Layer(when: When(options: ["style": "callout"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 8, paddingX: 12, paddingY: 12)),
-                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .center, borderWidth: 0, baseRadius: 0, gap: 0, marginX: 12, minHeight: 28, text: .caption, shadow: "sm", shrink: false)),
+                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .center, borderWidth: 0, baseRadius: 8, gap: 0, marginX: 12, minHeight: 28, text: .caption, shadow: "sm", shrink: false, baseRadiusTop: 0)),
                 Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .row, align: .center, gap: 0, rowGap: 0)),
                 Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(paddingX: 12, truncate: true, grow: true, minWidth: 0)),
                 Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(paddingTop: 0, gap: 0, wrap: false)),

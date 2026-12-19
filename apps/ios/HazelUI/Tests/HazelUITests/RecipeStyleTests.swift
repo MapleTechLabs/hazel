@@ -26,6 +26,25 @@ final class RecipeStyleTests: XCTestCase {
         XCTAssertNotEqual(chip([.pressed]).background, chip([]).background)
     }
 
+    func testLayerOverridesResetInsetsAndPreserveUnevenCorners() {
+        let bar = TesseraTheme.Recipes.banner.style(options: ["style": "bar"], sizeClass: .compact)
+        XCTAssertEqual(bar.baseRadius, 8)
+        XCTAssertEqual(bar.baseRadiusTop, 0)
+        let remove = TesseraTheme.Recipes.button.style(
+            part: "remove", options: ["variant": "tag"], sizeClass: .compact)
+        XCTAssertEqual(remove.bleedX ?? 0, 0)
+        let back = TesseraTheme.Recipes.screen.style(
+            part: "back", options: ["surface": "detail"], sizeClass: .regular)
+        XCTAssertEqual(back.bleedX ?? 0, 0)
+        let edges = TesseraTheme.Style(paddingStart: 10, paddingBottom: 8, marginX: 6, baseRadiusTop: 1)
+        let reset = edges.merged(TesseraTheme.Style(baseRadius: 4, paddingX: 0, paddingY: 2, bleedX: 3))
+        XCTAssertNil(reset.paddingStart)
+        XCTAssertNil(reset.paddingBottom)
+        XCTAssertNil(reset.marginX)
+        XCTAssertNil(reset.baseRadiusTop)
+        XCTAssertEqual(reset.bleedX, 3)
+    }
+
     /// Tessera v2 surfaces remap tokens with transitive closure resolved at codegen time.
     func testMediaSurfaceRemapsForegroundAndBackground() {
         let baseFg = TesseraTheme.Colors.fg.resolved(for: .base)
