@@ -144,6 +144,16 @@ extension View {
         if let size = style.size { frame(width: size, height: size) } else { self }
     }
 
+    /// Even an identity transform can change text wrapping and pixel alignment in SwiftUI.
+    /// Keep the native layout path for boxes whose style declares no transform.
+    @ViewBuilder fileprivate func hzTransform(_ style: TesseraTheme.Style) -> some View {
+        if style.scale != nil || style.rotate != nil {
+            scaleEffect(style.scale ?? 1).rotationEffect(.degrees(style.rotate ?? 0))
+        } else {
+            self
+        }
+    }
+
     @ViewBuilder fileprivate func hzMonospacedDigit(_ on: Bool) -> some View {
         if on { monospacedDigit() } else { self }
     }
@@ -211,8 +221,7 @@ private struct HzBoxModifier: ViewModifier {
                 if let divider = style.divider { Rectangle().fill(divider.color(for: surface)).frame(height: 1) }
             }
             .contentShape(shape)
-            .scaleEffect(style.scale ?? 1)
-            .rotationEffect(.degrees(style.rotate ?? 0))
+            .hzTransform(style)
             .opacity(style.opacity ?? 1)
             .allowsHitTesting(style.allowsHitTesting ?? true)
     }

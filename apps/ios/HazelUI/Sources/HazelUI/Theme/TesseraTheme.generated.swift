@@ -679,7 +679,7 @@ public enum TesseraTheme {
         public var width: CGFloat? = nil, hidden: Bool? = nil
         public var borderStyle: BorderStyle? = nil, tracking: Tracking? = nil
         public var mono: Bool? = nil
-        public var baseRadiusTop: CGFloat? = nil
+        public var baseRadiusTop: CGFloat? = nil, baseRadiusBottom: CGFloat? = nil
         public var scale: CGFloat? = nil, rotate: Double? = nil
         public var focusRing: FocusRingSpec? = nil
         public var backgroundOverlay: ThemedColor? = nil
@@ -689,11 +689,17 @@ public enum TesseraTheme {
         public var objectFit: ObjectFit? = nil, objectPosition: ObjectPosition? = nil
 
         public var radius: CGFloat? {
-            get { baseRadius.map(TesseraTheme.scaledRadius) }
-            set { baseRadius = newValue.map(TesseraTheme.unscaledRadius) }
+            get { (baseRadiusBottom ?? baseRadius).map(TesseraTheme.scaledRadius) }
+            set { baseRadius = newValue.map(TesseraTheme.unscaledRadius); baseRadiusBottom = nil }
         }
         public var radiusTop: CGFloat? {
-            get { baseRadiusTop.map(TesseraTheme.scaledRadius) }
+            get {
+                // nil tells the host to draw all corners uniformly. A bottom-only layer instead
+                // keeps the inherited top radius, or square top corners on an unstyled box.
+                if let baseRadiusTop { return TesseraTheme.scaledRadius(baseRadiusTop) }
+                guard baseRadiusBottom != nil else { return nil }
+                return TesseraTheme.scaledRadius(baseRadius ?? 0)
+            }
             set { baseRadiusTop = newValue.map(TesseraTheme.unscaledRadius) }
         }
 
@@ -705,13 +711,24 @@ public enum TesseraTheme {
             out.baseRadius = other.baseRadius ?? baseRadius; out.paddingX = other.paddingX ?? paddingX
             out.ring = other.ring ?? ring; out.divider = other.divider ?? divider; out.ruleTop = other.ruleTop ?? ruleTop
             out.divideColor = other.divideColor ?? divideColor
-            out.marginX = other.marginX ?? marginX; out.marginStart = other.marginStart ?? marginStart; out.marginEnd = other.marginEnd ?? marginEnd
+            // Axis shorthands write both edges. A later one replaces any earlier edge overrides.
+            if other.paddingX != nil { out.paddingStart = nil; out.paddingEnd = nil }
+            if other.paddingY != nil { out.paddingTop = nil; out.paddingBottom = nil }
+            if other.baseRadius != nil { out.baseRadiusTop = nil; out.baseRadiusBottom = nil }
+            out.baseRadiusTop = other.baseRadiusTop ?? out.baseRadiusTop
+            out.baseRadiusBottom = other.baseRadiusBottom ?? out.baseRadiusBottom
+            // A bleed is a negative horizontal margin. A zero or positive margin cancels it.
+            if other.marginX != nil || other.bleedX != nil {
+                out.marginX = other.marginX; out.bleedX = other.bleedX
+                out.marginStart = nil; out.marginEnd = nil
+            }
+            out.marginStart = other.marginStart ?? out.marginStart; out.marginEnd = other.marginEnd ?? out.marginEnd
             out.wrap = other.wrap ?? wrap; out.fill = other.fill ?? fill; out.fillHeight = other.fillHeight ?? fillHeight
             out.numeric = other.numeric ?? numeric
-            out.paddingY = other.paddingY ?? paddingY; out.paddingStart = other.paddingStart ?? paddingStart; out.paddingEnd = other.paddingEnd ?? paddingEnd
-            out.paddingTop = other.paddingTop ?? paddingTop; out.paddingBottom = other.paddingBottom ?? paddingBottom
+            out.paddingY = other.paddingY ?? paddingY; out.paddingStart = other.paddingStart ?? out.paddingStart; out.paddingEnd = other.paddingEnd ?? out.paddingEnd
+            out.paddingTop = other.paddingTop ?? out.paddingTop; out.paddingBottom = other.paddingBottom ?? out.paddingBottom
             out.gap = other.gap ?? gap; out.rowGap = other.rowGap ?? rowGap
-            out.marginBottom = other.marginBottom ?? marginBottom; out.marginTop = other.marginTop ?? marginTop; out.bleedX = other.bleedX ?? bleedX
+            out.marginBottom = other.marginBottom ?? marginBottom; out.marginTop = other.marginTop ?? marginTop
             out.minHeight = other.minHeight ?? minHeight; out.maxHeight = other.maxHeight ?? maxHeight
             out.size = other.size ?? size; out.height = other.height ?? height
             out.text = other.text ?? text; out.fontSize = other.fontSize ?? fontSize; out.leading = other.leading ?? leading; out.strong = other.strong ?? strong
@@ -724,7 +741,7 @@ public enum TesseraTheme {
             out.minWidth = other.minWidth ?? minWidth; out.maxWidth = other.maxWidth ?? maxWidth; out.transitionEase = other.transitionEase ?? transitionEase
             out.width = other.width ?? width; out.hidden = other.hidden ?? hidden
             out.borderStyle = other.borderStyle ?? borderStyle; out.tracking = other.tracking ?? tracking
-            out.mono = other.mono ?? mono; out.baseRadiusTop = other.baseRadiusTop ?? baseRadiusTop
+            out.mono = other.mono ?? mono
             out.scale = other.scale ?? scale; out.rotate = other.rotate ?? rotate
             out.focusRing = other.focusRing ?? focusRing
             out.backgroundOverlay = other.backgroundOverlay ?? backgroundOverlay
@@ -763,8 +780,9 @@ public enum TesseraTheme {
             let active = inert.isDisjoint(with: states) ? states : states.subtracting(interactions)
             let holds = { (owner: PartState) -> Bool in
                 let own = partStates[owner.part] ?? []
-                let still = own.isDisjoint(with: [.selected, .disabled]) ? own : own.subtracting(interactions)
-                return still.contains(owner.state)
+                if own.contains(.disabled) && interactions.contains(owner.state) { return false }
+                if own.contains(.selected) && (owner.state == .hover || owner.state == .pressed) { return false }
+                return own.contains(owner.state)
             }
             return layers.reduce(Style()) { style, layer in
                 let when = layer.when
@@ -984,7 +1002,7 @@ public enum TesseraTheme {
                 Layer(when: When(options: ["tone": "danger"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.dangerSubtle, color: Colors.dangerSubtleFg, borderColor: Colors.dangerEdge)),
                 Layer(when: When(options: ["tone": "info"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(background: Colors.infoSubtle, color: Colors.infoSubtleFg, borderColor: Colors.infoEdge)),
                 Layer(when: When(options: ["style": "callout"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(baseRadius: 8, paddingX: 12, paddingY: 12)),
-                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .center, borderWidth: 0, baseRadius: 0, gap: 0, marginX: 12, minHeight: 28, text: .caption, shadow: "sm", shrink: false)),
+                Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .center, borderWidth: 0, baseRadius: 8, gap: 0, marginX: 12, minHeight: 28, text: .caption, shadow: "sm", shrink: false, baseRadiusTop: 0)),
                 Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "content", style: Style(layout: .row, align: .center, gap: 0, rowGap: 0)),
                 Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "title", style: Style(paddingX: 12, truncate: true, grow: true, minWidth: 0)),
                 Layer(when: When(options: ["style": "bar"], flags: [], states: [], sizeClass: nil), part: "actions", style: Style(paddingTop: 0, gap: 0, wrap: false)),
@@ -1199,7 +1217,6 @@ public enum TesseraTheme {
             defaults: ["kind": "line", "size": "regular"],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style()),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "axis", style: Style(color: Colors.mutedFg, text: .caption, numeric: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "legend", style: Style(layout: .row, align: .center, color: Colors.mutedFg, gap: 16, rowGap: 4, marginBottom: 16, text: .label, wrap: true)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "legendItem", style: Style(layout: .inlineRow, align: .center, gap: 6)),
@@ -1241,11 +1258,11 @@ public enum TesseraTheme {
                 Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(baseRadius: 8, ring: Colors.border, paddingX: 12, paddingY: 12, gap: 12)),
                 Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(strong: true)),
                 Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: .regular), part: "option", style: Style(paddingX: 16, paddingY: 16)),
-                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(ring: Colors.controlHoverEdge), partState: PartState(part: "option", state: .hover)),
                 Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(background: Colors.primarySubtle, color: Colors.primarySubtleFg, ring: Colors.primary), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.primarySubtleFg), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionDescription", style: Style(color: Colors.primarySubtleFg), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "optionIcon", style: Style(color: Colors.primarySubtleFg), partState: PartState(part: "option", state: .selected)),
+                Layer(when: When(options: ["style": "cards"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(ring: Colors.controlHoverEdge), partState: PartState(part: "option", state: .hover)),
                 Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .start)),
                 Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "options", style: Style(layout: .inlineRow, align: .center, background: Colors.secondaryTrack, baseRadius: 8, paddingX: 2, paddingY: 2, gap: 2)),
                 Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(layout: .inlineRow, align: .center, color: Colors.mutedFg, baseRadius: 6, paddingX: 10, gap: 6, minHeight: 36, text: .label, strong: true, numeric: true, nowrap: true, transition: 0.15)),
@@ -1254,9 +1271,9 @@ public enum TesseraTheme {
                 Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionIcon", style: Style(size: 16)),
                 Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: .regular), part: "option", style: Style(minHeight: 28, text: .caption)),
                 Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: .regular), part: "optionLabel", style: Style(text: .caption)),
-                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg), partState: PartState(part: "option", state: .hover)),
                 Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(background: Colors.segmentSelected), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg), partState: PartState(part: "option", state: .selected)),
+                Layer(when: When(options: ["style": "segmented"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg), partState: PartState(part: "option", state: .hover)),
                 Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .start)),
                 Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "options", style: Style(layout: .row, gap: 8, rowGap: 8, wrap: true)),
                 Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(layout: .inlineRow, align: .center, justify: .center, color: Colors.mutedFg, borderColor: Colors.border, borderWidth: 1, baseRadius: 6, paddingX: 10, gap: 6, minHeight: 32, text: .label, strong: true, nowrap: true, transition: 0.15)),
@@ -1264,10 +1281,10 @@ public enum TesseraTheme {
                 Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.mutedFg, text: .label, truncate: true, minWidth: 0)),
                 Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionIcon", style: Style(size: 16)),
                 Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: .regular), part: "option", style: Style(minHeight: 28)),
-                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(background: Colors.secondary), partState: PartState(part: "option", state: .hover)),
-                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg), partState: PartState(part: "option", state: .hover)),
                 Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(background: Colors.chipSelected, borderColor: Colors.chipSelectedBorder), partState: PartState(part: "option", state: .selected)),
                 Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg), partState: PartState(part: "option", state: .selected)),
+                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(background: Colors.secondary), partState: PartState(part: "option", state: .hover)),
+                Layer(when: When(options: ["style": "chips"], flags: [], states: [], sizeClass: nil), part: "optionLabel", style: Style(color: Colors.fg), partState: PartState(part: "option", state: .hover)),
                 Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: nil), part: nil, style: Style(align: .start)),
                 Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: nil), part: "options", style: Style(layout: .row, gap: 8, rowGap: 8, wrap: true)),
                 Layer(when: When(options: ["style": "swatches"], flags: [], states: [], sizeClass: nil), part: "option", style: Style(baseRadius: 9999)),
@@ -1602,8 +1619,8 @@ public enum TesseraTheme {
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "search", style: Style(text: .label)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "emoji", style: Style(size: 40)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: .regular), part: "emojiImage", style: Style(size: 24)),
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emoji", style: Style(background: Colors.washStrong), partState: PartState(part: "emoji", state: .hover)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emoji", style: Style(background: Colors.washStrong), partState: PartState(part: "emoji", state: .selected)),
+                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "emoji", style: Style(background: Colors.washStrong), partState: PartState(part: "emoji", state: .hover)),
             ]
         )
 
@@ -1701,7 +1718,6 @@ public enum TesseraTheme {
             defaults: [:],
             inert: [],
             layers: [
-                Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: nil, style: Style()),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "months", style: Style(color: Colors.mutedFg, text: .caption, leading: 12)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "weekdays", style: Style(color: Colors.mutedFg, text: .caption, leading: 12)),
                 Layer(when: When(options: [:], flags: [], states: [], sizeClass: nil), part: "tooltip", style: Style(background: Colors.overlay, color: Colors.overlayFg, borderColor: Colors.overlayBorder, borderWidth: 1, baseRadius: 8, paddingX: 10, paddingY: 6, text: .caption, shadow: "md")),
@@ -2945,6 +2961,21 @@ public enum TesseraTheme {
             "tooltip": [Use(trigger: .enter, motion: tooltipIn, part: "bubble", backdrop: false, regular: nil)],
             "typingIndicator": [Use(trigger: .loop, motion: bounce, part: "dot", backdrop: false, regular: nil, stagger: 0.15, staggerAhead: true)],
         ]
+
+        /// Match bindings in declaration order. A matching option takes priority over a fallback.
+        public static func binding(
+            _ tag: String, _ trigger: Trigger, part: String? = nil, backdrop: Bool = false,
+            options: [String: String] = [:]
+        ) -> Use? {
+            guard let candidates = uses[tag] else { return nil }
+            let defaults = Recipes.root[.primitive(tag)]?.defaults ?? [:]
+            var winner: Use?
+            for use in candidates where use.trigger == trigger && use.part == part && use.backdrop == backdrop {
+                guard use.when.allSatisfy({ (options[$0.key] ?? defaults[$0.key]) == $0.value }) else { continue }
+                if use.when.count >= (winner?.when.count ?? 0) { winner = use }
+            }
+            return winner
+        }
     }
 }
 

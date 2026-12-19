@@ -23,12 +23,16 @@ public enum HazelMotion {
     /// override in the regular size class; nil when the recipe plays none there.
     static func spec(
         _ tag: String, _ trigger: Trigger, part: String? = nil, backdrop: Bool = false,
-        sizeClass: TesseraTheme.SizeClass = .compact
+        sizeClass: TesseraTheme.SizeClass = .compact, options: [String: String] = [:],
+        index: Int = 0, count: Int = 1
     ) -> Spec? {
-        guard let use = TesseraTheme.Motion.uses[tag]?.first(where: {
-            $0.trigger == trigger && $0.part == part && $0.backdrop == backdrop
-        }) else { return nil }
-        return sizeClass == .regular ? use.regular ?? use.motion : use.motion
+        guard let use = TesseraTheme.Motion.binding(tag, trigger, part: part, backdrop: backdrop, options: options)
+        else { return nil }
+        let spec = sizeClass == .regular ? use.regular ?? use.motion : use.motion
+        let shift = use.stagger * Double(use.staggerAhead ? index + 1 - count : index)
+        guard shift != 0 else { return spec }
+        return Spec(name: spec.name, keyframes: spec.keyframes, duration: spec.duration,
+                    curve: spec.curve, delay: spec.delay + shift, repeats: spec.repeats)
     }
 }
 
@@ -254,6 +258,29 @@ private struct FrameEffect: GeometryEffect {
     }
 }
 
+/// A paused clock can still hold an exit pose until the host removes the view.
+enum MotionPlayback {
+    case stopped(MotionFrame)
+    case running(MotionTimeline, since: Date)
+
+    var isRunning: Bool {
+        if case .running = self { return true }
+        return false
+    }
+
+    func frame(at date: Date) -> MotionFrame {
+        switch self {
+        case let .stopped(frame): frame
+        case let .running(timeline, start): timeline.frame(at: date.timeIntervalSince(start))
+        }
+    }
+
+    mutating func finish() {
+        guard case let .running(timeline, _) = self else { return }
+        self = .stopped(timeline.repeats ? .rest : MotionFrame(timeline.end))
+    }
+}
+
 /// Plays `cue` on the view whenever it changes (and on appear when `onAppear`), frame by frame from
 /// `TesseraTheme.Motion`. The clock pauses at rest, and only this view's frame closure runs while it
 /// plays; the content passed through is not re-evaluated, so siblings never redraw (G8).
@@ -263,26 +290,31 @@ struct MotionModifier: ViewModifier {
     var onEnd: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var playing: Playing?
+    @State private var playback = MotionPlayback.stopped(.rest)
     @State private var generation = 0
 
-    struct Playing {
-        let timeline: MotionTimeline
-        let start: Date
-    }
-
     func body(content: Content) -> some View {
-        TimelineView(.animation(paused: playing == nil)) { context in
-            let frame = playing.map { $0.timeline.frame(at: context.date.timeIntervalSince($0.start)) } ?? .rest
+        TimelineView(.animation(paused: !playback.isRunning)) { context in
+            let frame = playback.frame(at: context.date)
             content
                 .opacity(frame.opacity)
                 .modifier(FrameEffect(frame: frame))
         }
         .onAppear { if onAppear { play(cue) } }
         .onChange(of: cue) { _, now in play(now) }
+        .onChange(of: reduceMotion) { _, reduced in
+            if HazelMotion.reduced(reduced) {
+                guard playback.isRunning else { return }
+                generation += 1
+                playback.finish()
+                if cue?.spec.repeats != true { onEnd?() }
+            } else if cue?.spec.repeats == true {
+                play(cue)
+            }
+        }
         .onDisappear {
             generation += 1
-            playing = nil
+            playback = .stopped(.rest)
         }
     }
 
@@ -292,16 +324,16 @@ struct MotionModifier: ViewModifier {
         guard HazelMotion.enabled, let cue,
               let timeline = MotionTimeline(cue.spec, reduceMotion: HazelMotion.reduced(reduceMotion))
         else {
-            playing = nil
+            playback = .stopped(.rest)
             if cue != nil { onEnd?() }
             return
         }
-        playing = Playing(timeline: timeline, start: .now)
+        playback = .running(timeline, since: .now)
         guard !timeline.repeats else { return }
         Task {
             try? await Task.sleep(for: .seconds(timeline.delay + timeline.duration))
             guard mine == generation else { return }
-            playing = nil
+            playback.finish()
             onEnd?()
         }
     }
@@ -309,14 +341,15 @@ struct MotionModifier: ViewModifier {
 
 extension View {
     /// Plays the recipe's motion for `trigger` on this view when it appears: an enter.
-    func hzEnter(_ tag: String, part: String? = nil, backdrop: Bool = false, sizeClass: TesseraTheme.SizeClass) -> some View {
-        let spec = HazelMotion.spec(tag, .enter, part: part, backdrop: backdrop, sizeClass: sizeClass)
+    func hzEnter(_ tag: String, part: String? = nil, backdrop: Bool = false,
+                 sizeClass: TesseraTheme.SizeClass, options: [String: String] = [:]) -> some View {
+        let spec = HazelMotion.spec(tag, .enter, part: part, backdrop: backdrop, sizeClass: sizeClass, options: options)
         return modifier(MotionModifier(cue: spec.map { MotionCue(spec: $0, id: 0) }))
     }
 
     /// Runs the recipe's loop on this view while `running`; at rest otherwise (and under Reduce Motion).
-    func hzLoop(_ tag: String, part: String, running: Bool = true) -> some View {
-        let spec = running ? HazelMotion.spec(tag, .loop, part: part) : nil
+    func hzLoop(_ tag: String, part: String, running: Bool = true, index: Int = 0, count: Int = 1) -> some View {
+        let spec = running ? HazelMotion.spec(tag, .loop, part: part, index: index, count: count) : nil
         return modifier(MotionModifier(cue: spec.map { MotionCue(spec: $0, id: 0) }))
     }
 

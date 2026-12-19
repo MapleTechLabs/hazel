@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 // the `actions` slot and a send button. The software keyboard's Return is
 // a new line (send with the button); on a hardware keyboard Return sends and Shift+Return breaks.
 struct HzComposer: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let tree: Tree
     let node: Node
     @State private var input = RevisionedText()
@@ -36,7 +37,7 @@ struct HzComposer: View {
             ComposerSuggestions(tree: tree, node: node, sizeClass: sizeClass)
             card(s: s, sizeClass: sizeClass, disabled: disabled, canSend: canSend, placeholder: placeholder, mention: mention)
         }
-        .animation(.snappy(duration: 0.15), value: node[prop: "suggestions"]?.array?.isEmpty == false || node.string("emptyText") != nil)
+        .animation(controlAnimation(s[""]!, reduceMotion: reduceMotion), value: node[prop: "suggestions"]?.array?.isEmpty == false || node.string("emptyText") != nil)
         .onChange(of: input.text) { syncTrigger() }
         .onChange(of: input.selection) { syncTrigger() }
         .hzTextControl(tree, node, input, focus: $focused)

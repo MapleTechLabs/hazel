@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { hazelAppSystem, hazelVocabularyEnums } from "../src/style/system.ts"
+import { hazelSheets, hazelVocabularyEnums } from "../src/style/system.ts"
 import { DEFAULT_THEME_CUSTOMIZATION, resolveTheme } from "../src/theme.ts"
 import { generateCss } from "./css.ts"
 import { generateSwift, type SwiftGenerateOptions } from "./swift.ts"
@@ -8,7 +8,7 @@ import { generateSwiftRegistry, hazelUI } from "./swift-vocabulary.ts"
 
 /**
  * `bun run --cwd packages/ui ui:generate`: writes `src/style/generated/{tokens.css,Theme.swift}` from
- * `hazelAppSystem` (`src/style/system.ts`), and HazelUI's theme and primitive registry. `--check`
+ * `hazelSheets` (`src/style/system.ts`), and HazelUI's theme and primitive registry. `--check`
  * writes nothing and exits 1 when any output is stale.
  */
 
@@ -17,13 +17,13 @@ const generatedDir = resolve(import.meta.dirname, "../src/style/generated")
 export const swiftOptions: SwiftGenerateOptions = {
 	namespace: "TesseraTheme",
 	vocabularyEnums: hazelVocabularyEnums,
-	defaultPalette: resolveTheme(DEFAULT_THEME_CUSTOMIZATION, hazelAppSystem.tokens),
+	defaultPalette: resolveTheme(DEFAULT_THEME_CUSTOMIZATION, hazelSheets.graph.rootTokens),
 	appleTarget: "compat",
 }
 
 export const outputs = (): ReadonlyArray<{ readonly path: string; readonly content: string }> => {
-	const css = generateCss(hazelAppSystem)
-	const swift = generateSwift(hazelAppSystem, swiftOptions)
+	const css = generateCss(hazelSheets)
+	const swift = generateSwift(hazelSheets, swiftOptions)
 	return [
 		{ path: resolve(generatedDir, "tokens.css"), content: css },
 		{ path: resolve(generatedDir, "Theme.swift"), content: swift },

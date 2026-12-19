@@ -1,7 +1,7 @@
 /**
- * `@hazel/ui/style` — Tessera v2 cross-platform styling language engine + Hazel's `hazelAppSystem`.
+ * `@hazel/ui/style` — Tessera styles and Hazel's linked sheets.
  */
-export * from "@mapletechlabs/tessera/style"
+export * from "@mapletechlabs/tessera-sheets/style"
 export {
 	hazelBuilder,
 	hazelRecipes,
@@ -9,5 +9,5 @@ export {
 	hazelTokens,
 	hazelVocabularyEnums,
 	type TesseraTokenNames,
-} from "@mapletechlabs/tessera/hazel"
-export { hazelAppSystem } from "./system.ts"
+} from "@mapletechlabs/tessera-sheets/hazel"
+export { hazelAppSystem, hazelSheets } from "./system.ts"

@@ -382,14 +382,13 @@ private struct PullToRefresh: ViewModifier {
 
 /// The edge spinner (`loadingStart`, `loadingEnd`): three pulsing dots, centred.
 private struct ListSpinner: View {
-    @Environment(\.accessibilityReduceMotion) private var reduce
     var body: some View {
         let part = TesseraTheme.Recipes.list.style(part: "loadingStart", sizeClass: .compact)
         let dot = Token.space("1.5")
         HStack(spacing: part.gap ?? 0) {
             ForEach(0..<3, id: \.self) { i in
                 Circle().fill(TesseraTheme.Colors.fg2.color).frame(width: dot, height: dot)
-                    .modifier(Pulse(delay: Double(i) * 0.2, on: !reduce))
+                    .hzLoop("list", part: "spinner", index: i, count: 3)
             }
         }
         .padding(.vertical, part.paddingY ?? 0)
@@ -433,23 +432,5 @@ private struct ListSkeleton: View {
     private func line(_ color: Color) -> some View {
         RoundedRectangle(cornerRadius: Token.radius("sm")).fill(color).frame(height: Token.space("3"))
             .hzLoop("list", part: "skeletonLine")
-    }
-}
-
-/// `ts-list-pulse`: half opacity at the middle of 1.4 s; it starts from rest, off under Reduce Motion.
-/// Renderer-owned on the web too (`list.ts`), not a contract motion (GAPS `motion-renderer-loops`).
-private struct Pulse: ViewModifier {
-    let delay: Double
-    let on: Bool
-    @State private var dim = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(dim ? 0.5 : 1)
-            .onAppear {
-                guard on else { return }
-                // A short hold before the first pulse, so the first frames (and snapshots) show rest.
-                withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true).delay(delay + 0.25)) { dim = true }
-            }
     }
 }
