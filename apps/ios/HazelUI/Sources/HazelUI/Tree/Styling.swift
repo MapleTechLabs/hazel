@@ -51,19 +51,20 @@ extension TesseraTheme.Style {
     /// The lines a text may take: one when it truncates or never wraps, else `lineClamp` (nil: any).
     public var lineLimit: Int? { truncate == true || nowrap == true ? 1 : lineClamp }
 
-    /// The axes `overflow` scrolls (`scrollX`, `scrollY`), nil when the recipe leaves it to the view.
+    /// The axes `overflow` scrolls (`scrollX`, `scrollY`, `scroll`), nil when the recipe leaves it to the view.
     public var scrollAxes: Axis.Set? {
         switch overflow {
         case .scrollX: .horizontal
         case .scrollY: .vertical
-        case nil: nil
+        case .scroll: [.horizontal, .vertical]
+        case .visible, .clip, nil: nil
         }
     }
 
-    /// `align` across a column (`start`, `center`, `end`); `fallback` when the recipe leaves it unset.
+    /// `align` across a column (`start`, `center`, `end`, `stretch`, `baseline`); `fallback` when unset.
     public func horizontalAlignment(_ fallback: HorizontalAlignment = .leading) -> HorizontalAlignment {
         switch align {
-        case .start: .leading
+        case .start, .stretch, .baseline: .leading
         case .center: .center
         case .end: .trailing
         case nil: fallback
@@ -73,15 +74,27 @@ extension TesseraTheme.Style {
     /// `align` across a row.
     public func verticalAlignment(_ fallback: VerticalAlignment = .top) -> VerticalAlignment {
         switch align {
-        case .start: .top
+        case .start, .stretch: .top
         case .center: .center
         case .end: .bottom
+        case .baseline: .firstTextBaseline
         case nil: fallback
         }
     }
 
     /// `textAlign` for multi-line text.
-    public var textAlignment: TextAlignment { textAlign == .center ? .center : .leading }
+    public var textAlignment: TextAlignment {
+        switch textAlign {
+        case .center: .center
+        case .end: .trailing
+        case .start, nil: .leading
+        }
+    }
+
+    /// The SwiftUI rounded corner style (`continuous` squircle by default, `round` when requested).
+    public var roundedCornerStyle: RoundedCornerStyle {
+        cornerShape == .round ? .circular : .continuous
+    }
 
     /// The box's outline when `radiusTop` sets its two top corners apart from `radius` (a bar hanging
     /// under an edge); nil for an even box, which stays a `RoundedRectangle`.
@@ -90,7 +103,7 @@ extension TesseraTheme.Style {
         let rest = min(radius ?? 0, 1000)
         return UnevenRoundedRectangle(
             topLeadingRadius: min(top, 1000), bottomLeadingRadius: rest, bottomTrailingRadius: rest,
-            topTrailingRadius: min(top, 1000), style: .continuous)
+            topTrailingRadius: min(top, 1000), style: roundedCornerStyle)
     }
 
     /// A border's stroke: solid, or for `borderStyle` `dashed` three widths on and three off, as
@@ -101,46 +114,22 @@ extension TesseraTheme.Style {
 }
 
 extension View {
-    /// A style's text: font, tracking, ink and a line box of the web's height (single-line labels).
+    /// A style's text: font, tracking, ink (surface-aware) and a line box of the web's height (single-line labels).
     public func hzText(_ style: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
-        font(style.font(sizeClass))
-            .tracking(style.tracking(sizeClass))
-            .hzMonospacedDigit(style.numeric == true)
-            .textCase(style.uppercase == true ? .uppercase : nil)
-            .multilineTextAlignment(style.textAlignment)
-            .hzLineLimit(style.lineClamp)
-            .foregroundStyle(style.color?.color ?? Color.primary)
-            .frame(minHeight: style.lineHeight(sizeClass))
+        modifier(HzTextModifier(style: style, sizeClass: sizeClass))
     }
 
-    /// A layout's gutter (`inset`): the style's padding alone, no box.
+    /// A layout's gutter (`inset`): the style's 4-edge padding alone, no box.
     public func hzInset(_ style: TesseraTheme.Style) -> some View {
-        padding(.horizontal, style.paddingX ?? 0).padding(.vertical, style.paddingY ?? 0)
-    }
-
-    /// A style's box: padding, minimum size, fill, ring, corner radius, bottom divider, opacity.
-    @ViewBuilder public func hzBox(_ style: TesseraTheme.Style) -> some View {
-        if let uneven = style.unevenShape {
-            hzBox(style, uneven)
-        } else {
-            hzBox(style, RoundedRectangle(cornerRadius: min(style.radius ?? 0, 1000), style: .continuous))
-        }
-    }
-
-    private func hzBox<Outline: InsettableShape>(_ style: TesseraTheme.Style, _ shape: Outline) -> some View {
-        // `paddingStart` overrides the leading half of `paddingX`, as CSS's `pl-*` after `px-*`.
         padding(.leading, style.paddingStart ?? style.paddingX ?? 0)
-            .padding(.trailing, style.paddingX ?? 0)
-            .padding(.vertical, style.paddingY ?? 0)
-            .frame(minWidth: style.minWidth, minHeight: style.minHeight)
-            .frame(maxWidth: style.fill == true ? .infinity : nil, alignment: .leading)
-            .background(shape.fill(style.background?.color ?? .clear))
-            .overlay { if let ring = style.ring { shape.strokeBorder(ring.color, lineWidth: 1) } }
-            .overlay(alignment: .bottom) {
-                if let divider = style.divider { Rectangle().fill(divider.color).frame(height: 1) }
-            }
-            .contentShape(shape)
-            .opacity(style.opacity ?? 1)
+            .padding(.trailing, style.paddingEnd ?? style.paddingX ?? 0)
+            .padding(.top, style.paddingTop ?? style.paddingY ?? 0)
+            .padding(.bottom, style.paddingBottom ?? style.paddingY ?? 0)
+    }
+
+    /// A style's box: 4-edge padding, minimum size, fill, overlay/gradient, ring, corner radius, rules, transforms, opacity.
+    public func hzBox(_ style: TesseraTheme.Style) -> some View {
+        modifier(HzBoxModifier(style: style))
     }
 
     /// A control drawn smaller than a finger takes touches from at least 44pt around it; its layout
@@ -162,6 +151,79 @@ extension View {
     /// `lineClamp` when the recipe sets one; otherwise an outer line limit stays in force.
     @ViewBuilder fileprivate func hzLineLimit(_ lines: Int?) -> some View {
         if let lines { lineLimit(lines).truncationMode(.tail) } else { self }
+    }
+}
+
+private struct HzTextModifier: ViewModifier {
+    let style: TesseraTheme.Style
+    let sizeClass: TesseraTheme.SizeClass
+    @Environment(\.tesseraSurface) private var surface
+
+    func body(content: Content) -> some View {
+        content
+            .font(style.font(sizeClass))
+            .tracking(style.tracking(sizeClass))
+            .hzMonospacedDigit(style.numeric == true)
+            .textCase(style.uppercase == true ? .uppercase : nil)
+            .multilineTextAlignment(style.textAlignment)
+            .hzLineLimit(style.lineClamp)
+            .foregroundStyle(style.color?.color(for: surface) ?? Color.primary)
+            .frame(minHeight: style.lineHeight(sizeClass))
+    }
+}
+
+private struct HzBoxModifier: ViewModifier {
+    let style: TesseraTheme.Style
+    @Environment(\.tesseraSurface) private var surface
+
+    func body(content: Content) -> some View {
+        if let uneven = style.unevenShape {
+            apply(content, shape: uneven)
+        } else {
+            apply(content, shape: RoundedRectangle(cornerRadius: min(style.radius ?? 0, 1000), style: style.roundedCornerStyle))
+        }
+    }
+
+    private func apply<Outline: InsettableShape>(_ content: Content, shape: Outline) -> some View {
+        content
+            .padding(.leading, style.paddingStart ?? style.paddingX ?? 0)
+            .padding(.trailing, style.paddingEnd ?? style.paddingX ?? 0)
+            .padding(.top, style.paddingTop ?? style.paddingY ?? 0)
+            .padding(.bottom, style.paddingBottom ?? style.paddingY ?? 0)
+            .frame(minWidth: style.minWidth, minHeight: style.minHeight)
+            .frame(maxWidth: style.fill == true ? .infinity : nil, alignment: .leading)
+            .background {
+                ZStack {
+                    shape.fill(style.background?.color(for: surface) ?? .clear)
+                    if let gradient = style.backgroundGradient {
+                        shape.fill(linearGradient(gradient))
+                    }
+                    if let wash = style.backgroundOverlay {
+                        shape.fill(wash.color(for: surface))
+                    }
+                }
+            }
+            .overlay { if let ring = style.ring { shape.strokeBorder(ring.color(for: surface), lineWidth: 1) } }
+            .overlay(alignment: .top) {
+                if let ruleTop = style.ruleTop { Rectangle().fill(ruleTop.color(for: surface)).frame(height: 1) }
+            }
+            .overlay(alignment: .bottom) {
+                if let divider = style.divider { Rectangle().fill(divider.color(for: surface)).frame(height: 1) }
+            }
+            .contentShape(shape)
+            .scaleEffect(style.scale ?? 1)
+            .rotationEffect(.degrees(style.rotate ?? 0))
+            .opacity(style.opacity ?? 1)
+            .allowsHitTesting(style.allowsHitTesting ?? true)
+    }
+
+    private func linearGradient(_ spec: TesseraTheme.LinearGradientSpec) -> LinearGradient {
+        let radians = (spec.angle - 90) * .pi / 180
+        let dx = cos(radians) * 0.5, dy = sin(radians) * 0.5
+        let start = UnitPoint(x: 0.5 - dx, y: 0.5 - dy)
+        let end = UnitPoint(x: 0.5 + dx, y: 0.5 + dy)
+        let stops = spec.stops.map { Gradient.Stop(color: $0.color.color(for: surface), location: $0.at) }
+        return LinearGradient(stops: stops, startPoint: start, endPoint: end)
     }
 }
 

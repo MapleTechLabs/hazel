@@ -24,77 +24,12 @@ const DEBOUNCE_MS = 300
 /** Today's 12 chips at most. */
 const CHIPS = 12
 
-// Today's classes (`gif-picker/view.ts`), tokens only: the panel `h-[420px] w-[400px]
-// border-fg/15 bg-overlay shadow-lg`, chips as `toggleChip` `h-7 text-xs`, `columns-2 gap-2` tiles
-// `rounded-md bg-muted/60`, the footer `border-t px-3 py-1.5` with `text-3xs` attribution. The
-// corners and the search field's place are the emoji picker's, which it swaps with in one spot;
-// the rows under the field make up the 4px its header gives up.
+// Visual styling lives in the `GifPicker` extension recipe and `gifRetry` role recipe
+// (`src/style/system.ts`). Only the WebKit search cancel pseudo-element and nested spinner size
+// stay in this minimal renderer sheet.
 const css = `
-/* The panel draws in the top layer, so its placeholder takes no room under the composer. */
-[data-ts=ext][data-ext=GifPicker] { margin: 0; }
-[data-ts-part=gifPanel] {
-	display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
-	width: min(calc(100vw - var(--ts-space-4)), calc(var(--ts-space-20) * 5)); height: min(var(--ts-space-105), 60dvh);
-	border: 1px solid var(--ts-color-overlay-border); border-radius: var(--ts-radius-xl);
-	background: var(--ts-color-overlay); color: var(--ts-color-overlay-fg); box-shadow: var(--ts-shadow-lg);
-	font-family: var(--ts-font-sans);
-}
-@media (width >= 48rem) { [data-ts-part=gifPanel] { width: calc(var(--ts-space-20) * 5); height: var(--ts-space-105); } }
-[data-ts-part=gifPanel] [data-ts-part=gifHeader] { flex: none; padding: var(--ts-space-2) var(--ts-space-2) var(--ts-space-1); }
-[data-ts-part=gifPanel] [data-ts-part=gifSearchBox] {
-	display: flex; align-items: center; gap: var(--ts-space-2); min-height: var(--ts-space-9);
-	padding-inline: var(--ts-space-2_5); border-radius: var(--ts-radius-lg); background: var(--ts-color-field); color: var(--ts-color-muted-fg);
-}
-[data-ts-part=gifPanel] [data-ts-part=gifSearchBox]:is(:hover, :focus-within) { background: var(--ts-color-field-hover); }
-[data-ts-part=gifPanel] [data-ts-part=gifSearchBox] > [data-ts-part=gifSearchIcon] { width: var(--ts-space-4); height: var(--ts-space-4); flex: none; }
-[data-ts-part=gifPanel] [data-ts-part=search] {
-	flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ts-color-fg); outline: none;
-	font-size: var(--ts-text-body-size); line-height: var(--ts-text-body-leading);
-}
-[data-ts-part=gifPanel] [data-ts-part=search]:is(:focus, :focus-visible) { outline: none; }
-[data-ts-part=gifPanel] [data-ts-part=search]::placeholder { color: var(--ts-color-muted-fg); opacity: 1; }
 [data-ts-part=gifPanel] [data-ts-part=search]::-webkit-search-cancel-button { display: none; }
-[data-ts-part=gifPanel] [data-ts-part=gifChips] { display: flex; flex: none; gap: var(--ts-space-1_5); overflow-x: auto; padding: var(--ts-space-1) var(--ts-space-3); scrollbar-width: none; }
-[data-ts-part=gifPanel] [data-ts-part=gifChip] {
-	flex: none; height: var(--ts-space-7); padding-inline: var(--ts-space-2_5); border: 1px solid var(--ts-color-border);
-	border-radius: var(--ts-radius-md); background: transparent; color: var(--ts-color-muted-fg); cursor: pointer;
-	font: inherit; font-weight: var(--ts-weight-strong); font-size: var(--ts-text-caption-size); line-height: var(--ts-text-caption-leading); white-space: nowrap;
-}
-[data-ts-part=gifPanel] [data-ts-part=gifChip]:hover { background: var(--ts-color-secondary); color: var(--ts-color-fg); }
-[data-ts-part=gifPanel] [data-ts-part=gifChip][data-selected] { background: var(--ts-color-chip-selected); border-color: var(--ts-color-chip-selected-border); color: var(--ts-color-fg); }
-[data-ts-part=gifPanel] [data-ts-part=gifNote] { display: flex; flex: none; align-items: center; gap: var(--ts-space-2); padding: var(--ts-space-1) var(--ts-space-3); color: var(--ts-color-muted-fg); font-size: var(--ts-text-caption-size); }
-[data-ts-part=gifPanel] [data-ts-part=gifResults] { position: relative; flex: 1; overflow-x: hidden; overflow-y: auto; padding: var(--ts-space-1) var(--ts-space-3) 0; overscroll-behavior: contain; }
-[data-ts-part=gifPanel] [data-ts-part=gifs] { columns: 2; column-gap: var(--ts-space-2); margin: 0; padding: 0; list-style: none; }
-[data-ts-part=gifPanel] [data-ts-part=gif] {
-	display: block; width: 100%; margin-bottom: var(--ts-space-2); padding: 0; border: 0; overflow: hidden; break-inside: avoid;
-	border-radius: var(--ts-radius-md); background: color-mix(in oklab, var(--ts-color-muted) 60%, transparent); cursor: pointer; outline: none;
-}
-[data-ts-part=gifPanel] [data-ts-part=gif]:hover { opacity: 0.9; }
-[data-ts-part=gifPanel] [data-ts-part=gif]:focus-visible { box-shadow: 0 0 0 2px var(--ts-color-ring); }
-[data-ts-part=gifPanel] [data-ts-part=gif] > img { display: block; width: 100%; height: 100%; object-fit: cover; }
-[data-ts-part=gifPanel] [data-ts-part=gifState] {
-	position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-	gap: var(--ts-space-3); padding-inline: var(--ts-space-6); text-align: center; color: var(--ts-color-muted-fg);
-	font-size: var(--ts-text-label-size); line-height: var(--ts-text-label-leading);
-}
-[data-ts-part=gifPanel] [data-ts-part=gifStateTitle] { color: var(--ts-color-fg); font-weight: var(--ts-weight-strong); }
-[data-ts-part=gifPanel] [data-ts-part=gifPager] { display: flex; flex-direction: column; align-items: center; gap: var(--ts-space-2); padding-block: var(--ts-space-4); color: var(--ts-color-muted-fg); font-size: var(--ts-text-caption-size); }
 [data-ts-part=gifPanel] [data-ts-spinner] { width: var(--ts-space-5); height: var(--ts-space-5); color: var(--ts-color-muted-fg); }
-[data-ts-part=gifPanel] [data-ts-part=gifRetry] {
-	height: var(--ts-space-8); padding-inline: var(--ts-space-3); border: 1px solid var(--ts-color-border); border-radius: var(--ts-radius-lg);
-	background: transparent; color: var(--ts-color-fg); cursor: pointer; font: inherit; font-weight: var(--ts-weight-strong); box-shadow: var(--ts-shadow-xs);
-}
-[data-ts-part=gifPanel] [data-ts-part=gifRetry]:hover { background: var(--ts-color-secondary); }
-[data-ts-part=gifPanel] :is([data-ts-part=gifChip], [data-ts-part=gifRetry], [data-ts-part=gifLink]):focus-visible {
-	outline: 2px solid var(--ts-color-ring); outline-offset: 1px;
-}
-[data-ts-part=gifPanel] [data-ts-part=gifLink] {
-	padding: 0; border: 0; background: none; color: var(--ts-color-fg); cursor: pointer; font: inherit; font-weight: var(--ts-weight-strong);
-}
-[data-ts-part=gifPanel] [data-ts-part=gifLink]:hover { text-decoration: underline; text-underline-offset: 2px; }
-[data-ts-part=gifPanel] [data-ts-part=gifFooter] { display: flex; flex: none; justify-content: flex-end; padding: var(--ts-space-1_5) var(--ts-space-3); border-top: 1px solid var(--ts-color-overlay-border); }
-[data-ts-part=gifPanel] [data-ts-part=gifAttribution] { color: var(--ts-color-muted-fg); font-size: var(--ts-text-micro-size); font-weight: var(--ts-weight-strong); text-decoration: none; }
-[data-ts-part=gifPanel] [data-ts-part=gifAttribution]:hover { color: var(--ts-color-fg); }
 `
 
 const installed = new WeakSet<Document>()
@@ -150,6 +85,7 @@ registerWebExtension(GifPicker, (container, initial, send) => {
 	const tiles = () => [...results.querySelectorAll<HTMLButtonElement>("[data-ts-part=gif]")]
 	const retryButton = (name: string, label: string, event: "retry" | "retryCategories") => {
 		const button = textPart(document, "button", name, label) as HTMLButtonElement
+		if (name === "gifRetry") button.dataset.tsRole = "gifRetry"
 		button.type = "button"
 		button.addEventListener("click", () => send(event, {}))
 		return button
@@ -195,7 +131,7 @@ registerWebExtension(GifPicker, (container, initial, send) => {
 		button.tabIndex = index === 0 ? 0 : -1
 		button.setAttribute("aria-label", gif.title || "GIF")
 		button.style.aspectRatio = `${gif.width} / ${gif.height}`
-		const image = document.createElement("img")
+		const image = part(document, "img", "gifImg") as HTMLImageElement
 		image.alt = ""
 		image.loading = "lazy"
 		image.draggable = false

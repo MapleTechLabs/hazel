@@ -25,4 +25,29 @@ final class RecipeStyleTests: XCTestCase {
         XCTAssertEqual(chip([.pressed]).background, TesseraTheme.Colors.secondary)
         XCTAssertNotEqual(chip([.pressed]).background, chip([]).background)
     }
+
+    /// Tessera v2 surfaces remap tokens with transitive closure resolved at codegen time.
+    func testMediaSurfaceRemapsForegroundAndBackground() {
+        let baseFg = TesseraTheme.Colors.fg.resolved(for: .base)
+        let mediaFg = TesseraTheme.Colors.fg.resolved(for: .media)
+        XCTAssertNotEqual(baseFg.light, mediaFg.light)
+        XCTAssertEqual(mediaFg.light, TesseraTheme.RGBA(1, 1, 1, 1))
+        XCTAssertEqual(mediaFg.dark, TesseraTheme.RGBA(1, 1, 1, 1))
+    }
+
+    /// Tessera v2 uniform `RecipeTarget` resolves primitive, extension, and role recipes cleanly.
+    func testRecipeTargetResolvesExtensionsAndRoles() {
+        let callVideo = TesseraTheme.Recipes.resolve(.`extension`("CallVideo"))
+        XCTAssertNotNil(callVideo)
+        let callVideoStyle = callVideo?.style(sizeClass: .compact)
+        XCTAssertEqual(callVideoStyle?.marginX, 0)
+        XCTAssertEqual(callVideoStyle?.marginBottom, 0)
+        XCTAssertEqual(callVideoStyle?.fill, true)
+
+        let gifRetry = TesseraTheme.Recipes.style(.role("gifRetry"), sizeClass: .compact)
+        XCTAssertEqual(gifRetry.height, TesseraTheme.space["8"])
+
+        let cap = TesseraTheme.Recipes.style(.primitive("ext"), role: "shortcutCap", states: [.emphasized], sizeClass: .compact)
+        XCTAssertEqual(cap.color, TesseraTheme.Colors.primary)
+    }
 }

@@ -42,44 +42,15 @@ const MEDIA_HEIGHT = `calc(${space("10")} * 7.5)`
 const TILE = `calc(${space("10")} * 4)`
 
 const rules: ReadonlyArray<readonly [string, string]> = [
-	// The row (`messageBodyView`): `group relative flex flex-col rounded-lg px-0.5 py-1`, `mt-2` on a group start.
-	[
-		M,
-		`position: relative; display: flex; flex-direction: column; padding: ${space("1")} ${space("0.5")};
-		margin-top: ${space("2")}; border-radius: ${radius("lg")}; color: ${color("fg")}; ${type("body")}
-		text-align: left; cursor: default; outline: none;`,
-	],
+	// Row base box, grouped margin, focus-visible ring, pinned edge/tint, avatar squircle, and
+	// gutter/body/header/author/text base styles live in `message` override (`src/style/system.ts`).
 	// HAZEL-GAP(message-text-size): today's row is `text-base` (16/24) at every size class; `body`
 	// is 14/20 at regular, so a regular row takes `title`'s metrics (16/24) until a role says so.
 	["@media (width >= 48rem)", `${M} { ${type("title")} }`],
-	[`${M}[data-grouped]`, "margin-top: 0;"],
-	// The pointer's fill is the recipe's `hover`; keyboard focus takes the same fill and an outline,
-	// which no state's `box-shadow` (the pinned row's) can replace.
-	[
-		`${M}:focus-visible`,
-		`background-color: ${color("secondary")}; outline: 2px solid ${color("ring")}; outline-offset: -2px;`,
-	],
-	[`${M}[data-highlighted]`, `background-color: ${color("primary-subtle")};`],
-	// Today's pinned row: `bg-warning/10`, `/15` under the pointer (`chat-tints`).
-	[
-		`${M}[data-pinned]`,
-		`border-left: ${space("1")} solid ${color("warning")}; border-radius: 0 ${radius("lg")} ${radius("lg")} 0;
-		padding-left: ${space("2")}; background-color: ${color("warning-tint")}; box-shadow: var(--ts-shadow-xs);`,
-	],
-	[
-		`${M}[data-pinned]:hover, ${M}[data-pinned]:focus-visible`,
-		`background-color: ${color("warning-tint-hover")};`,
-	],
-	[`${M}[data-pending] > ${p("main")}`, "opacity: 0.6;"],
 
-	// Avatar column and content (`relative flex gap-4`).
-	[`${M} > ${p("main")}`, `position: relative; display: flex; column-gap: ${space("4")};`],
+	// Avatar images shared across main, reply, thread, and call cards.
 	[
-		`${M} ${p("avatar")}`,
-		`flex-shrink: 0; align-self: flex-start; cursor: pointer; border-radius: ${radius("xl")};`,
-	],
-	[
-		`${M} :is(${p("avatarImage")}, ${p("replyAvatar")}, ${p("threadAvatar")}, ${p("callAvatar")})`,
+		`${M} :is(${p("replyAvatar")}, ${p("threadAvatar")}, ${p("callAvatar")})`,
 		`display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden;
 		width: ${space("10")}; height: ${space("10")}; border-radius: ${radius("xl")}; corner-shape: squircle;
 		background-color: ${color("muted")}; color: ${color("muted-fg")}; ${type("caption")} ${STRONG}`,
@@ -102,18 +73,10 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${M} [data-seeded] > ${p("initials")}`,
 		`position: relative; color: white; font-weight: var(--ts-weight-semibold); font-size: 46cqw; line-height: 1; text-box: trim-both cap alphabetic;`,
 	],
-	// One reading line tall at the row's top, so the time sits beside the first line of a long message.
-	[
-		`${M} ${p("gutterTime")}`,
-		`display: flex; flex-shrink: 0; align-self: flex-start; align-items: center; justify-content: flex-end;
-		width: ${space("10")}; height: var(--ts-text-reading-leading); padding-right: ${space("1")};
-		color: ${color("muted-fg")}; ${type("micro")} opacity: 0;`,
-	],
 	// Keyboard focus only: a clicked button keeps `:focus-within`, and the time would stay.
 	[`${M}:hover ${p("gutterTime")}, ${M}:is(${KEYBOARD}) ${p("gutterTime")}`, "opacity: 1;"],
 	// Touch has neither: there a tap's focus shows it, with the toolbar (below).
 	[`@media ${NO_HOVER}`, `${M}:focus-within ${p("gutterTime")} { opacity: 1; }`],
-	[`${M} ${p("body")}`, "min-width: 0; flex: 1 1 0%;"],
 	// Discord's spine from the avatar into the thread card's middle.
 	[
 		`${M} ${p("spine")}`,
@@ -122,10 +85,8 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		border-bottom-left-radius: ${radius("xl")};`,
 	],
 
-	// Header (`headerView`): `flex items-baseline gap-2`, wrapping on a phone.
-	[`${M} ${p("header")}`, `display: flex; align-items: baseline; column-gap: ${space("2")};`],
+	// Header wrapping on compact screens (`header` flex/align/gap live in `src/style/system.ts`).
 	["@media (width < 48rem)", `${M} ${p("header")} { flex-wrap: wrap; }`],
-	[`${M} ${p("author")}`, `${SEMIBOLD} color: ${color("fg")}; cursor: pointer; overflow-wrap: anywhere;`],
 	[`${M} ${p("author")}:hover`, "text-decoration: underline;"],
 	[`${M} ${p("status")}`, type("label")],
 	[
@@ -141,8 +102,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	],
 	[`${M} ${p("pinnedLabel")} > ${p("icon")}`, `width: ${space("3")}; height: ${space("3")};`],
 
-	// Rich text (`markdownView`).
-	[`${M} ${p("text")}`, "white-space: pre-wrap; overflow-wrap: break-word;"],
+	// Rich text (`markdownView`). Base `text` wrapping lives in `src/style/system.ts`.
 	[`${M} ${p("text")}[data-emoji-only]`, type("display")],
 	// The chip never grows its line: no block padding, and since a button is an inline-block whatever
 	// its `display`, `normal` leading gives it an inline run's box.

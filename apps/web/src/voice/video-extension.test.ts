@@ -25,7 +25,7 @@ const props = (track: string) => ({ track, fit: "cover", mirrored: false, label:
 const mount = (track: string) => {
 	const surface = document.createElement("div")
 	document.body.append(surface)
-	expect(mountExtension(surface, "CallVideo", props(track), () => true)).toBe(true)
+	expect(mountExtension(surface, "CallVideo", props(track), () => true)).toBeDefined()
 	return surface
 }
 

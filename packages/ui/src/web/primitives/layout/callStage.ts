@@ -21,27 +21,16 @@ const STRIP = `${ROOT} > [data-ts-slot="strip"]`
 /** A tile wrapped in its right-click menu: the menu's two boxes pass the tile's size through. */
 const MENU = ':is([data-ts-slot="tiles"], [data-ts-slot="strip"]) > [data-ts="contextMenu"]'
 
+// Grid shell and slot layout live in the `callStage` recipe override (`src/style/system.ts`).
+// Renderer-owned rules stay for dynamically fitted child tile sizes, `:empty` strip hiding, and
+// context-menu wrapper size passthrough.
 const css = `
-${ROOT} {
-	display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto;
-	width: 100%; height: 100%; overflow: hidden; outline: none;
-	/* Where nothing gives it a height (a gallery frame), it still has room for a row of tiles. */
-	min-height: calc(var(--ts-space-16) * 6);
-}
-/* Its hairline is inside its height, as a page's bar: the two end on one line. */
-${ROOT} > [data-ts-slot="header"] { grid-row: 1; min-width: 0; box-sizing: border-box; }
-${TILES} {
-	grid-row: 2; min-width: 0; min-height: 0; overflow: hidden;
-	display: flex; flex-wrap: wrap; justify-content: center; align-content: center;
-}
 ${TILES} > * {
 	flex: none; min-width: 0;
 	width: var(--ts-call-tile-width, 100%); height: var(--ts-call-tile-height, auto);
 }
 ${ROOT}[data-crowded] > [data-ts-slot="tiles"] { overflow-y: auto; align-content: flex-start; }
-${ROOT}[data-layout="spotlight"] > [data-ts-slot="tiles"] { flex-wrap: nowrap; align-items: stretch; }
 ${ROOT}[data-layout="spotlight"] > [data-ts-slot="tiles"] > * { flex: 1 1 0; width: auto; height: 100%; aspect-ratio: auto; }
-${STRIP} { grid-row: 3; min-width: 0; justify-content: safe center; scrollbar-width: none; }
 ${STRIP}:empty { display: none; }
 ${STRIP} > * { flex: none; width: calc(var(--ts-space-4) * 8); aspect-ratio: 16 / 9; }
 @media (width >= 48rem) {
@@ -50,7 +39,6 @@ ${STRIP} > * { flex: none; width: calc(var(--ts-space-4) * 8); aspect-ratio: 16 
 /* A tile inside its right-click menu fills the menu's box, which is sized as a bare tile is. */
 ${ROOT} > ${MENU}, ${ROOT} > ${MENU} > [data-ts-part="content"] { display: grid; min-width: 0; min-height: 0; }
 ${ROOT} > ${MENU} > [data-ts-part="content"] > [data-ts="callTile"] { width: 100%; height: 100%; aspect-ratio: auto; }
-${ROOT} > [data-ts-slot="controls"] { grid-row: 4; min-width: 0; }
 `
 
 /** A gallery tile is never narrower than this; below it the tiles scroll instead of shrinking. */

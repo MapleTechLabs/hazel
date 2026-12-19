@@ -16,15 +16,12 @@ type Props = typeof CallVideo.props.Type
 
 registerWebExtension(CallVideo, (container, initial) => {
 	const video = container.ownerDocument.createElement("video")
+	video.dataset.tsPart = "video"
 	video.autoplay = true
 	video.playsInline = true
 	// The call's sound is the session's; a picture's element is silent, so it may always autoplay.
 	video.muted = true
 	video.disablePictureInPicture = true
-	video.style.display = "block"
-	video.style.width = "100%"
-	video.style.height = "100%"
-	video.style.borderRadius = "inherit"
 	container.append(video)
 
 	// The source itself, not only its id: a picture that stopped (a share ended) is out of the keep

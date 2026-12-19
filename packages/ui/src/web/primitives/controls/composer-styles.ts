@@ -24,13 +24,7 @@ const md = (style: string) => `${input} [data-ts-md="${style}"]`
 
 /** The editor: today's `EDITABLE_CLASS`, the blocks' `toDOM` classes and `leafClassName`. */
 const editorRules: ReadonlyArray<readonly [string, string]> = [
-	// ProseMirror's own required styles, then today's `whitespace-pre-wrap caret-primary`. Words wrap
-	// as they will in the sent message; only a run with no break in it is split.
-	[
-		input,
-		`position: relative; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none;
-		font-feature-settings: "liga" 0; caret-color: ${color("primary")}; outline: none; cursor: text;`,
-	],
+	// ProseMirror's own required styles (`input` base declarations live in `src/style/system.ts`).
 	[`${input}[contenteditable="false"]`, "cursor: default;"],
 	[`${input} :is(p, li, blockquote, pre)`, "margin: 0;"],
 	[`${input} ${p("paragraph")}`, `min-height: var(--ts-text-body-leading);`],
@@ -39,15 +33,12 @@ const editorRules: ReadonlyArray<readonly [string, string]> = [
 		`${input} > ${p("placeholder")}`,
 		`position: absolute; pointer-events: none; user-select: none; color: ${color("muted-fg")};`,
 	],
-	// `relative my-1 pl-4 italic` (the padding is the recipe's), the bar `w-1 rounded-xs bg-primary`.
-	[`${input} ${p("quote")}`, `position: relative; margin-block: ${space("1")}; font-style: italic;`],
+	// The quote's leading bar `w-1 rounded-xs bg-primary` (margin/italic live in `src/style/system.ts`).
 	[
 		`${input} ${p("quote")}::before`,
 		`content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: ${space("1")};
 		border-radius: ${radius("xs")}; background-color: ${color("primary")};`,
 	],
-	// `my-2 overflow-x-auto whitespace-pre-wrap rounded-lg bg-muted p-4 font-mono text-sm`.
-	[`${input} ${p("codeBlock")}`, `margin-block: ${space("2")}; overflow-x: auto; white-space: pre-wrap;`],
 	// The block is `pre > code`: the inner `code` takes the part's mono face, not the browser's.
 	[`${input} ${p("codeBlock")} > code`, "font: inherit;"],
 	// `my-0.5 ml-4`; an ordered item shows its own number.
@@ -111,20 +102,12 @@ const editorRules: ReadonlyArray<readonly [string, string]> = [
 ]
 
 const rules: ReadonlyArray<readonly [string, string]> = [
-	[C, `position: relative; transition: border-color ${EASE};`],
-	// The card is focused most of the time, so its focus is quiet: the hover edge, no ring and no halo.
-	[`${C}:has(> ${p("input")}:focus)`, `border-color: ${color("border-hover")};`],
-	// Send answers the pointer as a primary button does; a press is instant, its release eased.
+	// Send's hover/active scale, root focusWithin border, and suggestion cursor/squircle live in
+	// `src/style/system.ts`. Keep transition property list for smooth scale release + coarse touch target.
 	[
 		send,
-		`cursor: pointer; transition-property: color, background-color, border-color, box-shadow, opacity, scale;`,
+		`transition-property: color, background-color, border-color, box-shadow, opacity, scale, transform;`,
 	],
-	[
-		"@media (hover: hover)",
-		`${send}:enabled:hover { background-color: ${color("primary-hover")}; }
-		${send}:enabled:hover > ${p("sendIcon")} { color: ${color("primary-icon-hover")}; }`,
-	],
-	[`${send}:enabled:active`, "scale: 0.96; transition-duration: 0s;"],
 	// A finger's target: the 32px button is hit 6px beyond each edge.
 	[
 		"@media (pointer: coarse)",
@@ -166,9 +149,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	// The empty line is `p-4` with no list padding around it.
 	[`${panel}:has(> ${p("suggestionEmpty")})`, "padding: 0;"],
 	[`${panel} > ${p("suggestionEmpty")}`, `padding: ${space("4")};`],
-	[option, "cursor: pointer;"],
-	// The face's squircle and its badge in the corner.
-	[`${option} ${p("suggestionFace")}`, "position: relative; corner-shape: squircle;"],
+	// The face's image fill and badge in the corner (`corner-shape` lives in `src/style/system.ts`).
 	[
 		`${option} ${p("suggestionFace")} > img`,
 		`width: 100%; height: 100%; object-fit: cover; border-radius: inherit; corner-shape: squircle;`,

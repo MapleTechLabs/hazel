@@ -14,7 +14,6 @@ import {
 } from "@hazel/domain/html-render"
 import { HtmlRender } from "@hazel/ui/extensions/HtmlRender"
 import { registerWebExtension } from "@hazel/ui/web/extensions"
-import { htmlRenderDialogStyles, htmlRenderStyles } from "~/components/embeds/html-render.styles"
 import {
 	frameSrc,
 	HTML_RENDER_INLINE_MAX_HEIGHT,
@@ -25,20 +24,17 @@ import {
 
 type Props = typeof HtmlRender.props.Type
 
-const styles = htmlRenderStyles()
-const dialogStyles = htmlRenderDialogStyles()
-
 /** The message row's content column starts this far in (avatar, gap, row padding). */
 const CONTENT_INSET = "2.625rem"
 
-const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string) => {
+const partEl = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string) => {
 	const node = document.createElement(tag)
-	node.className = className
+	node.dataset.tsPart = name
 	return node
 }
 
 const control = (label: string, onPress: () => void) => {
-	const button = element("button", styles.control())
+	const button = partEl("button", "control")
 	button.type = "button"
 	button.textContent = label
 	button.addEventListener("click", onPress)
@@ -48,12 +44,12 @@ const control = (label: string, onPress: () => void) => {
 registerWebExtension(HtmlRender, (container, initial, send) => {
 	let props: Props = initial
 	const fullscreen = initial.mode === "fullscreen"
-	const root = element("div", fullscreen ? dialogStyles.body() : styles.root())
-	if (fullscreen) root.style.height = "75dvh"
-	else root.style.marginLeft = `calc(${CONTENT_INSET} - 0.5rem)`
-	const viewport = element("div", fullscreen ? "relative size-full" : styles.viewport())
-	const status = element("div", "")
-	const controls = element("div", styles.controls())
+	const root = partEl("div", "root")
+	root.toggleAttribute("data-open", fullscreen)
+	if (!fullscreen) root.style.marginLeft = `calc(${CONTENT_INSET} - 0.5rem)`
+	const viewport = partEl("div", "viewport")
+	const status = partEl("div", "status")
+	const controls = partEl("div", "controls")
 	root.append(viewport, controls)
 	container.replaceChildren(root)
 
@@ -76,25 +72,16 @@ registerWebExtension(HtmlRender, (container, initial, send) => {
 		const { fitted, isTall, shown } = heights()
 		if (!fullscreen) {
 			viewport.style.height = `${shown}px`
-			viewport.className =
-				styles.viewport() + (isTall && !isExpanded ? " mask-b-from-[calc(100%-4rem)]" : "")
+			viewport.className = isTall && !isExpanded ? "mask-b-from-[calc(100%-4rem)]" : ""
 		}
 		if (frame !== null) {
-			frame.className = fullscreen ? dialogStyles.frame() : htmlRenderStyles({ isLoaded }).frame()
 			if (!fullscreen) frame.style.height = `${fitted}px`
 			frame.style.colorScheme = isLoaded ? readDocumentTheme().appearance : ""
-			if (fullscreen && !isLoaded) frame.style.visibility = "hidden"
-			else frame.style.visibility = ""
+			frame.style.visibility = isLoaded ? "" : "hidden"
 		}
-		status.className = props.failed
-			? fullscreen
-				? dialogStyles.status()
-				: styles.error()
-			: isLoaded
-				? "hidden"
-				: fullscreen
-					? dialogStyles.status()
-					: styles.skeleton()
+		status.hidden = isLoaded && !props.failed
+		status.toggleAttribute("data-invalid", props.failed)
+		status.className = !fullscreen && !isLoaded && !props.failed ? "animate-pulse" : ""
 		status.textContent = props.failed
 			? `Unable to load ${props.title}`
 			: fullscreen && !isLoaded
@@ -122,7 +109,7 @@ registerWebExtension(HtmlRender, (container, initial, send) => {
 	const mount = () => {
 		// A frame keeps the page it loaded: a fresh URL for the same render never reloads it.
 		if (frame !== null || props.src === null || props.failed) return
-		frame = document.createElement("iframe")
+		frame = partEl("iframe", "frame")
 		frame.setAttribute("sandbox", "allow-scripts")
 		frame.setAttribute("referrerpolicy", "no-referrer")
 		frame.setAttribute("loading", fullscreen ? "eager" : "lazy")
