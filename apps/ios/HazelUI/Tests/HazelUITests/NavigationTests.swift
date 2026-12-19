@@ -77,13 +77,52 @@ final class NavigationTests: XCTestCase {
         sent.compactMap { if case let .fire(1, "pop", payload, _) = $0 { payload } else { nil } }
     }
 
-    func testNativeTitleAndSwitchFollowPresentationChangesWithoutSendingEvents() async throws {
-        func nativeSwitch(in view: UIView) -> UISwitch? {
-            if let control = view as? UISwitch { return control }
-            for child in view.subviews { if let control = nativeSwitch(in: child) { return control } }
-            return nil
-        }
+    private func find<V: UIView>(_ type: V.Type, in view: UIView) -> V? {
+        if let match = view as? V { return match }
+        for child in view.subviews { if let match = find(type, in: child) { return match } }
+        return nil
+    }
 
+    func testPresentationChoosesNativeOrInPageTabsAndRestoresTheStyleOnRemoval() async throws {
+        let tree = Tree()
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 1, ops: [
+            #"["create",1,"ts:tabBar"]"#,
+            #"["props",1,{"style":"page","selected":"dm","tabs":[{"id":"home","label":"Home"},{"id":"dm","label":"DMs"}]}]"#,
+            #"["insert",0,1,null]"#,
+        ])))
+        let controller = await host(tree)
+        func assertPageTabs() {
+            XCTAssertNil(find(UITabBar.self, in: controller.view))
+            XCTAssertNotNil(find(UIScrollView.self, in: controller.view))
+        }
+        assertPageTabs()
+
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 2, ops: [
+            #"["props",1,{"annotations":{"tessera.presentation":"system"}}]"#,
+        ])))
+        await settle(controller)
+        let bar = try XCTUnwrap(find(UITabBar.self, in: controller.view))
+        XCTAssertEqual(bar.items?.map(\.title), ["Home", "DMs"])
+        XCTAssertEqual(bar.selectedItem?.title, "DMs")
+
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 3, ops: [
+            #"["props",1,{"annotations":{"tessera.presentation":"custom"}}]"#,
+        ])))
+        await settle(controller)
+        assertPageTabs()
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 4, ops: [
+            #"["props",1,{"style":"app"}]"#,
+        ])))
+        await settle(controller)
+        assertPageTabs()
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 5, ops: [
+            #"["props",1,{"annotations":null}]"#,
+        ])))
+        await settle(controller)
+        XCTAssertEqual(find(UITabBar.self, in: controller.view)?.selectedItem?.title, "DMs")
+    }
+
+    func testNativeTitleAndSwitchFollowPresentationChangesWithoutSendingEvents() async throws {
         let tree = Tree()
         var sent: [Inbound] = []
         tree.outbound = { sent.append($0) }
@@ -101,7 +140,7 @@ final class NavigationTests: XCTestCase {
         XCTAssertNil(screen.presentation.toolbarBackground)
         XCTAssertEqual(nav.topViewController?.navigationItem.title, "More")
         let toggle = try XCTUnwrap(tree.node(3))
-        let control = try XCTUnwrap(nativeSwitch(in: nav.view))
+        let control = try XCTUnwrap(find(UISwitch.self, in: nav.view))
         XCTAssertTrue(control.isOn)
         XCTAssertFalse(control.isEnabled)
 
@@ -109,7 +148,7 @@ final class NavigationTests: XCTestCase {
             #"["props",3,{"annotations":{"tessera.presentation":"custom"}}]"#,
         ])))
         await settle(controller)
-        XCTAssertNil(nativeSwitch(in: nav.view))
+        XCTAssertNil(find(UISwitch.self, in: nav.view))
         XCTAssertTrue(tree.node(3) === toggle)
         XCTAssertEqual(toggle[prop: "checked"]?.bool, true)
 
@@ -117,7 +156,7 @@ final class NavigationTests: XCTestCase {
             #"["props",3,{"checked":false,"disabled":false,"annotations":{"tessera.presentation":"system"}}]"#,
         ])))
         await settle(controller)
-        let restored = try XCTUnwrap(nativeSwitch(in: nav.view))
+        let restored = try XCTUnwrap(find(UISwitch.self, in: nav.view))
         XCTAssertFalse(restored.isOn)
         XCTAssertTrue(restored.isEnabled)
         XCTAssertTrue(sent.isEmpty)
