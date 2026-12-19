@@ -8,6 +8,8 @@ it("rejects a missing binding and missing, duplicated or skipped host interactio
 		"ReenabledMenuDisplaysCurrentValueWithoutDispatching",
 		"InlineRowSVGIsBoundedAndCached",
 		"DropKeepsTypedFilesInSourceOrder",
+		"DropUsesContentRepresentationAndRejectsBareURLs",
+		"MarkedSubmitHonorsNewerDraftWithoutOverwritingIt",
 		"AccessibleRowPressPreservesEachAttachmentID",
 		"SVGCloseRequiresAnExplicitNextCommand",
 		"LightboxMenuDispatchesOnlyTheCurrentLeaf",

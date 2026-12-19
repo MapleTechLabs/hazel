@@ -73,10 +73,13 @@ public final class NativeFiles: @unchecked Sendable {
     }
 
     @MainActor static func stage(_ providers: [NSItemProvider], tree: Tree, node: Node) -> Bool {
-        // A provider with no representation is not a file. Assign indices
-        // after filtering so a gap cannot drop or reorder a later attachment.
+        // Ask the system for the offered content, never a path encoded in URL
+        // metadata. Skip unsupported providers before assigning file indices.
         let eligible = providers.compactMap { provider in
-            provider.registeredTypeIdentifiers.first.map { (provider, $0) }
+            provider.registeredTypeIdentifiers.first { identifier in
+                guard let type = UTType(identifier) else { return false }
+                return type.conforms(to: .data) && !type.conforms(to: .url)
+            }.map { (provider, $0) }
         }
         guard !eligible.isEmpty, tree.node(node.id) === node, !tree.insideRetiredSubtree(node.id),
               tree.handles(node.id, "files") else { return false }
@@ -85,18 +88,11 @@ public final class NativeFiles: @unchecked Sendable {
         let lock = NSLock()
         for (index, (provider, type)) in eligible.enumerated() {
             group.enter()
-            let collect: @Sendable (URL?) -> Void = { url in
+            provider.loadFileRepresentation(forTypeIdentifier: type) { url, error in
                 defer { group.leave() }
-                guard let url, let file = copy(url, name: url.lastPathComponent) else { return }
+                guard error == nil, let url, url.isFileURL,
+                      let file = copy(url, name: url.lastPathComponent) else { return }
                 lock.withLock { files.value[index] = SendableBox(file) }
-            }
-            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-                provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
-                    let url = data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
-                    collect(url?.isFileURL == true ? url : nil)
-                }
-            } else {
-                provider.loadFileRepresentation(forTypeIdentifier: type) { url, _ in collect(url) }
             }
         }
         let count = eligible.count

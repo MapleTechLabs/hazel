@@ -68,6 +68,9 @@ extension TextRevisions.Change {
 final class RevisionedText {
     @ObservationIgnored weak var editor: UITextView?
     private(set) var revisions = TextRevisions()
+    /// A model edit accepted during composition belongs to the new draft.
+    /// The editor still displays the old draft until the IME releases it.
+    @ObservationIgnored var deferredReplacement = false
     /// A model replacement invalidates a field's reveal permission. Local typing,
     /// acknowledgements and refused stale values all retain the same generation.
     private(set) var replacement = 0
@@ -104,16 +107,22 @@ final class RevisionedText {
     /// A `value` prop from the Model, by the revision rule.
     func receive(_ value: JSONValue?) {
         guard let incoming = TextRevisions.decode(value) else { return }
-        let before = revisions.text
+        let before = revisions.current
         let change = revisions.receive(incoming)
-        if !before.utf16.elementsEqual(revisions.text.utf16) { replacement += 1 }
+        let changed = !before.value.utf16.elementsEqual(revisions.text.utf16)
+        if changed { replacement += 1 }
+        if editor?.markedTextRange != nil, changed || revisions.edit > before.edit {
+            deferredReplacement = true
+        }
         if let change { fire("change", change) }
     }
 
     func submit() {
         if let editor, editor.markedTextRange != nil {
+            // UIKit may synchronously call the delegate while unmarking.
+            let keepDraft = deferredReplacement
             editor.unmarkText()
-            type(ComposerMarkup.markdown(editor.attributedText ?? NSAttributedString()))
+            if !keepDraft { type(ComposerMarkup.markdown(editor.attributedText ?? NSAttributedString())) }
         }
         fire("submit", revisions.current)
     }

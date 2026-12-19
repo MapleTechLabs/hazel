@@ -142,6 +142,40 @@ final class HostContractTests: XCTestCase {
         XCTAssertEqual(rgba, [255, 0, 0, 255])
     }
 
+    func testDropUsesContentRepresentationAndRejectsBareURLs() async throws {
+        let (tree, node) = try control("ts:composer", [:], ["files"])
+        var received: [JSONValue] = []
+        tree.outbound = { if case let .fire(1, "files", payload, _) = $0 { received.append(payload) } }
+        func metadata() -> NSItemProvider {
+            let item = NSItemProvider()
+            item.registerDataRepresentation(forTypeIdentifier: "public.file-url", visibility: .all) { complete in
+                complete(nil, CocoaError(.fileReadUnsupportedScheme))
+                return nil
+            }
+            return item
+        }
+        let mixed = metadata()
+        let content = Data("offered attachment".utf8)
+        mixed.registerDataRepresentation(forTypeIdentifier: "public.plain-text", visibility: .all) { complete in
+            complete(content, nil)
+            return nil
+        }
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+        let bytes = Data("a file-backed provider".utf8)
+        try bytes.write(to: source)
+        defer { try? FileManager.default.removeItem(at: source) }
+        let document = try XCTUnwrap(NSItemProvider(contentsOf: source))
+        XCTAssertFalse(NativeFiles.stage([metadata()], tree: tree, node: node))
+        XCTAssertTrue(NativeFiles.stage([mixed, document], tree: tree, node: node))
+        for _ in 0..<100 where received.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(received.count, 1)
+        XCTAssertEqual(received.first?.object?["count"], 2)
+        let transfer = try XCTUnwrap(received.first?.object?["transfer"]?.string)
+        let files = NativeFiles.take(transfer)
+        defer { for file in files { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) } }
+        XCTAssertEqual(try files.map { try Data(contentsOf: $0.url) }, [content, bytes])
+    }
+
     func testDropKeepsTypedFilesInSourceOrder() async throws {
         let (tree, node) = try control("ts:composer", [:], ["files"])
         var received: [JSONValue] = []
@@ -632,6 +666,39 @@ final class HostContractTests: XCTestCase {
         XCTAssertEqual(reports, [true, false, true])
     }
 
+    func testMarkedSubmitHonorsNewerDraftWithoutOverwritingIt() async throws {
+        let (tree, _) = try control("ts:composer", ["canSend": true], ["change", "submit"])
+        let controller = UIHostingController(rootView: TreeView(tree: tree))
+        let window = host(controller)
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(150))
+        let input = try XCTUnwrap(RevisionedText.live[1]?.value)
+        let editor = try XCTUnwrap(input.editor)
+        XCTAssertTrue(editor.becomeFirstResponder())
+        editor.setMarkedText("候補", selectedRange: NSRange(location: 2, length: 0))
+        XCTAssertNotNil(editor.markedTextRange)
+        let rev = input.revisions.rev
+        var changes: [JSONValue] = []
+        var submissions: [JSONValue] = []
+        tree.outbound = {
+            if case let .fire(1, "submit", args, _) = $0 { submissions.append(args) }
+            if case let .fire(1, "change", args, _) = $0 { changes.append(args) }
+        }
+        let value: JSONValue = ["text": "replacement", "rev": .number(Double(rev)), "edit": 1]
+        try tree.apply(Batch(seq: 2, ops: [.props(id: 1, changed: ["value": value])]))
+        for _ in 0..<50 where input.text != "replacement" { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(input.text, "replacement")
+        XCTAssertNotNil(editor.markedTextRange)
+        input.submit()
+        XCTAssertNil(editor.markedTextRange)
+        XCTAssertEqual(editor.text, "replacement")
+        XCTAssertEqual(submissions, [["value": "replacement", "rev": .number(Double(rev)), "edit": 1]])
+        XCTAssertTrue(changes.isEmpty)
+        editor.insertText("!")
+        XCTAssertEqual(input.text, "replacement!")
+        XCTAssertEqual(changes.count, 1)
+    }
+
     func testExplicitSubmitCommitsMarkedTextOnce() throws {
         let tree = Tree()
         try tree.apply(Batch(seq: 1, ops: [.create(id: 1, tag: "ts:composer"),
@@ -650,6 +717,8 @@ final class HostContractTests: XCTestCase {
         editor.setMarkedText("候補", selectedRange: NSRange(location:2,length:0))
         XCTAssertNotNil(editor.markedTextRange)
         XCTAssertTrue((editor.keyCommands ?? []).isEmpty)
+        // A model acknowledgement of the previous revision must not eat marked input.
+        input.receive(["text": "", "rev": 0, "edit": 0])
         XCTAssertTrue(sent.isEmpty)
         input.submit()
         XCTAssertNil(editor.markedTextRange)

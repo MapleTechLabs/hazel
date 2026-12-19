@@ -27,6 +27,8 @@ const requiredTests = [
 	"testReenabledMenuDisplaysCurrentValueWithoutDispatching",
 	"testInlineRowSVGIsBoundedAndCached",
 	"testDropKeepsTypedFilesInSourceOrder",
+	"testDropUsesContentRepresentationAndRejectsBareURLs",
+	"testMarkedSubmitHonorsNewerDraftWithoutOverwritingIt",
 	"testAccessibleRowPressPreservesEachAttachmentID",
 	"testSVGCloseRequiresAnExplicitNextCommand",
 	"testLightboxMenuDispatchesOnlyTheCurrentLeaf",

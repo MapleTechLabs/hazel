@@ -100,6 +100,8 @@ jobs:
                   workspaces: "./apps/desktop/src-tauri -> target"
             - run: brew install cmake ninja
             - run: bun install --frozen-lockfile
+            - name: Verify isolated CEF launcher and cleanup
+              run: bash apps/desktop/tests/launcher.test.sh
             - name: Packaged CEF incoming call
               run: bash apps/desktop/tests/build-popup.sh
             - name: Native action ownership

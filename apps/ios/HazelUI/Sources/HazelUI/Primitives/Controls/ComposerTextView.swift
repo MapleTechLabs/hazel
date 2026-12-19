@@ -164,6 +164,13 @@ enum ComposerMarkup {
 /// except while the keyboard composes a word (marked text): then they pick and accept candidates.
 final class ComposerUITextView: UITextView {
     var onKey: ((String) -> Bool)?
+    var onUnmark: (() -> Void)?
+
+    override func unmarkText() {
+        super.unmarkText()
+        onUnmark?()
+    }
+
     /// Whether suggestions are open (the arrows, Tab and Escape are theirs only then).
     var suggesting = false
 
@@ -219,6 +226,9 @@ struct ComposerTextView: UIViewRepresentable {
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         input.editor = view
         view.delegate = context.coordinator
+        view.onUnmark = { [weak coordinator = context.coordinator] in
+            coordinator?.reconcileDraft()
+        }
         context.coordinator.view = view
         context.coordinator.parent = self
         context.coordinator.render(force: true)
@@ -298,11 +308,12 @@ struct ComposerTextView: UIViewRepresentable {
             let colors = [style.color, style.mentionColor, style.mentionBackground].map {
                 $0.resolvedColor(with: view.traitCollection).cgColor
             }
-            guard force || shownMarkdown?.utf16.elementsEqual(markdown.utf16) != true || parent.names != shownNames ||
+            guard force || parent.input.deferredReplacement || shownMarkdown?.utf16.elementsEqual(markdown.utf16) != true || parent.names != shownNames ||
                   shownRevision != revision || shownFont != style.font || shownSpacing != style.lineSpacing ||
                   shownColors != colors else { return }
             // Never under the keyboard's marked text (a word being composed).
             guard view.markedTextRange == nil else { return }
+            parent.input.deferredReplacement = false
             let before = view.attributedText ?? NSAttributedString()
             let tail = before.length - view.selectedRange.location - view.selectedRange.length
             let scale = view.window?.screen.scale ?? 3
@@ -343,15 +354,24 @@ struct ComposerTextView: UIViewRepresentable {
             view.selectedRange = NSRange(location: start, length: max(0, end - start))
         }
 
+        @discardableResult
+        func reconcileDraft() -> Bool {
+            guard parent?.input.deferredReplacement == true else { return false }
+            render(force: true)
+            return true
+        }
+
         func textViewDidChange(_ view: UITextView) {
-            guard let parent else { return }
+            guard let parent, !reconcileDraft() else { return }
             let markdown = ComposerMarkup.markdown(view.attributedText ?? NSAttributedString())
             shownMarkdown = markdown
             parent.input.type(markdown)
             report(view)
         }
 
-        func textViewDidChangeSelection(_ view: UITextView) { report(view) }
+        func textViewDidChangeSelection(_ view: UITextView) {
+            if !reconcileDraft() { report(view) }
+        }
 
         func textViewDidBeginEditing(_: UITextView) { if parent?.focused == false { parent.focused = true } }
 
