@@ -14,23 +14,38 @@ fi
 export HAZEL_DEVTOOLS_PORT
 scratch="$(mktemp -d)"
 shell_pid=""
+remove_profile() {
+  # A final Chromium write can race a recursive unlink on macOS. Retry
+  # only removal of this run's private tree, then surface a persistent error.
+  local i
+  for ((i=0; i<5; i++)); do
+    rm -rf "$scratch" 2>/dev/null && return 0
+    sleep 0.1
+  done
+  rm -rf "$scratch"
+}
 cleanup() {
   local result=$?
   if [[ -n "$shell_pid" ]]; then
-    kill "$shell_pid" 2>/dev/null || true
+    # CEF's network and renderer helpers can outlive the main process.
+    local group="-$shell_pid"
+    kill -TERM -- "$group" 2>/dev/null || true
     for ((i=0; i<30; i++)); do
-      kill -0 "$shell_pid" 2>/dev/null || break
+      kill -0 -- "$group" 2>/dev/null || break
       sleep 0.1
     done
-    if kill -0 "$shell_pid" 2>/dev/null; then kill -KILL "$shell_pid" 2>/dev/null || true; fi
+    if kill -0 -- "$group" 2>/dev/null; then kill -KILL -- "$group" 2>/dev/null || true; fi
     wait "$shell_pid" 2>/dev/null || true
   fi
-  rm -rf "$scratch"
+  if ! remove_profile && [[ $result == 0 ]]; then result=1; fi
   exit "$result"
 }
 trap cleanup EXIT
 ditto src-tauri/target/debug/bundle/macos/HazelPopupTests.app "$scratch/HazelPopupTests.app"
 export HAZEL_CEF_TEST_PROFILE="$scratch/profile"
+# Give the bundle its own process group, separate from the verifier and CI.
+set -m
 "$scratch/HazelPopupTests.app/Contents/MacOS/app" &
 shell_pid=$!
+set +m
 node tests/verify-popup.mjs

@@ -108,6 +108,14 @@ The focused rerun passed 47 XCTest cases including all 25 required host checks. 
 
 `bun run --cwd packages/ui test`, `bun run --cwd apps/shared-screens test` and `bun run --cwd apps/ios test` passed 435, 1,617 and 47 cases respectively. The normal iOS simulator app built. The focused run of HostContractTests, ComposerTests, RecoveryTests and OverlayPresentationTests passed 49 cases. The gate passed all 27 required host tests and rejected the previous 25-test log.
 
+### Desktop profile teardown (D1, D2, Q5)
+
+[Desktop run 50526405510](https://github.com/MapleTechLabs/hazel/actions/runs/50526405510/job/155903125295) completed refusal, fallback, replacement, stale rejection, answer, teardown and remapped keys. Its exit trap then failed to remove `profile/Default` with `Directory not empty`. The previous launcher waited only for the browser process. The timing of the final write was not captured in CI.
+
+`bash apps/desktop/tests/launcher.test.sh` reproduced exit 1 after a successful verifier by injecting one failed profile removal. The launcher now gives this test bundle its own process group and stops its helpers before deleting its private tree. Only filesystem cleanup retries, bounded to five retries. A transient collision now passes with no surviving helper or directory. Persistent removal failure prints the diagnostic and fails a passing verifier. An existing failure still returns the verifier's original status 23. The test pins the scratch root explicitly because macOS `mktemp -d` can ignore `TMPDIR`.
+
+Two local runs of `bash -x apps/desktop/tests/build-popup.sh` with default graphics passed the complete packaged interaction. Process inspection showed each browser and all six helpers in the isolated group. Both runs left no group members or scratch directory. The earlier intermittent cold start remains a separate observation. No startup or interaction deadline changed.
+
 ## Visual investigation
 
 - The initial full simulator run passed 2,310 of 2,392 comparisons. The 82 failures across 32 cases also failed on an isolated archive of Hazel 3cb678782 under the same runtime and fonts. The failure keys, changed pixel percentages and maximum channel differences matched.
