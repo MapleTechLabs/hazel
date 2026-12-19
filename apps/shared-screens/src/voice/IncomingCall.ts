@@ -14,18 +14,19 @@ import { Subscription, UiSchema } from "@effect/ui"
 import { type ChannelId, OrganizationId, UserId } from "@hazel/schema"
 import { Tessera } from "@hazel/ui/vocabulary/index"
 import { and, eq, inArray, isNull } from "@tanstack/db"
-import { Clock, Duration, Schema, Stream } from "effect"
+import { Clock, Duration, Effect, Schema, Stream } from "effect"
 import { liveQuery } from "../app/live"
 import { JoinVoice, Navigate } from "../app/requests"
 import { AppRoute, hrefOf } from "../app/route"
 import { fromHost } from "./host"
-import { DmCallRow, type RingingCall, ringingCallOf } from "./incoming"
+import { DmCallRow, type RingingCall, retainCallStarts, ringingCallOf } from "./incoming"
 
 export const IncomingCallMessage = UiSchema.TaggedEnum({
 	ReceivedRows: { rows: Schema.Array(DmCallRow) },
 	TickedClock: { nowMs: Schema.Finite },
 	PressedAccept: { key: Schema.String },
 	SystemFallback: { key: Schema.String, allowed: Schema.Boolean },
+	VerifiedFallback: { key: Schema.String, request: Schema.Finite, allowed: Schema.Boolean },
 	WindowChanged: { key: Schema.String, visible: Schema.Boolean },
 	PressedDecline: { key: Schema.String },
 })
@@ -37,9 +38,11 @@ type H = Tessera.H<IncomingCallMessage>
 const IncomingCallModel = Schema.Struct({
 	rows: Schema.Array(DmCallRow),
 	nowMs: Schema.Finite,
-	/** Calls answered or declined here (`callKeyOf`): they never ring again. */
+	request: Schema.Finite,
+	pending: Schema.NullOr(Schema.Struct({ key: Schema.String, accept: Schema.Boolean })),
 	windowKey: Schema.NullOr(Schema.String),
 	inlineKey: Schema.NullOr(Schema.String),
+	/** Calls answered or declined here never ring again. */
 	handled: Schema.Array(Schema.String),
 })
 type IncomingCallModel = typeof IncomingCallModel.Type
@@ -64,7 +67,12 @@ const subtitleOf = (call: RingingCall) =>
 	call.groupName === null ? "Incoming call…" : `Incoming call in ${call.groupName}…`
 
 interface ParticipantRow {
-	readonly participant: { channelId: ChannelId; userId: UserId; joinedAt: Date | string }
+	readonly participant: {
+		channelId: ChannelId
+		userId: UserId
+		joinedAt: Date | string
+		callOrigin?: { joinedAt: number } | null
+	}
 	readonly channel: { type: string; name: string }
 	readonly user: { firstName: string; lastName: string; avatarUrl?: string | null }
 }
@@ -105,6 +113,7 @@ const dmCallRows = (organizationId: OrganizationId, userId: UserId) =>
 					name: `${user.firstName} ${user.lastName}`.trim() || "Someone",
 					avatarUrl: user.avatarUrl ?? null,
 					joinedAtMs: new Date(participant.joinedAt).getTime(),
+					callStartedAtMs: participant.callOrigin?.joinedAt,
 				})),
 			}),
 	)
@@ -164,60 +173,113 @@ export const incomingCallWithRows = <R>(
 		message: IncomingCallMessage,
 		restore: false,
 	}).make({
-		init: () => ({ rows: [], nowMs: Date.now(), handled: [], windowKey: null, inlineKey: null }),
+		init: () => ({
+			request: 0,
+			pending: null,
+			rows: [],
+			nowMs: Date.now(),
+			handled: [],
+			windowKey: null,
+			inlineKey: null,
+		}),
 		update: ($, message) => {
 			const live = (key: string) => ringingOf($.model, $.props.userId)?.key === key
 			const current = (key: string) =>
 				live(key) && (!$.props.ringsElsewhere || $.model.inlineKey === key)
-			const handle = (key: string) =>
-				$.evolve({
+			const handle = (call: RingingCall, accept: boolean) => {
+				const { key, channelId } = call
+				const handled = $.evolve({
+					pending: () => null,
 					windowKey: () => null,
 					inlineKey: () => null,
 					handled: (handled) => [...handled.filter((k) => k !== key), key].slice(-MAX_HANDLED),
 				})
+				return accept
+					? handled.run(
+							Navigate.make({
+								href: hrefOf(AppRoute.ChatChannel({ orgSlug: $.props.orgSlug, channelId })),
+								replace: false,
+							}),
+							JoinVoice.make({ channelId, name: call.title }),
+						)
+					: handled
+			}
+			const press = (key: string, accept: boolean) => {
+				const call = ringingOf($.model, $.props.userId)
+				if (!call || !current(key) || $.model.pending) return $
+				if (!$.props.ringsElsewhere) return handle(call, accept)
+				// A poll authorizes showing the card only. Native cancellation
+				// may have arrived in the interval before the press.
+				return $.evolve({ request: (n) => n + 1, pending: () => ({ key, accept }) })
+			}
+			const refresh = (rows: readonly DmCallRow[], nowMs: number) => {
+				const selected = ringingOf({ ...$.model, rows, nowMs }, $.props.userId)?.key
+				return $.evolve({
+					rows: () => rows,
+					nowMs: () => nowMs,
+					pending: (pending) => (pending?.key === selected ? pending : null),
+					inlineKey: (key) => (key === selected ? key : null),
+					windowKey: (key) => (key === selected ? key : null),
+				})
+			}
 			return IncomingCallMessage.match(message, {
 				SystemFallback: ({ key, allowed }) =>
-					$.props.ringsElsewhere && live(key)
-						? $.evolve({ inlineKey: () => (allowed ? key : null) })
+					$.props.ringsElsewhere && live(key) && allowed !== ($.model.inlineKey === key)
+						? $.evolve({
+								inlineKey: () => (allowed ? key : null),
+								pending: (p) => (allowed ? p : null),
+							})
 						: $,
+				VerifiedFallback: ({ key, request, allowed }) => {
+					const pending = $.model.pending
+					const call = ringingOf($.model, $.props.userId)
+					if (
+						!pending ||
+						pending.key !== key ||
+						$.model.request !== request ||
+						!$.props.ringsElsewhere ||
+						!call ||
+						!current(key)
+					)
+						return $
+					return allowed
+						? handle(call, pending.accept)
+						: $.evolve({ pending: () => null, inlineKey: () => null })
+				},
 				WindowChanged: ({ key, visible }) =>
 					current(key) ? $.evolve({ windowKey: () => (visible ? key : null) }) : $,
-				ReceivedRows: ({ rows }) =>
-					$.evolve({
-						rows: () => rows,
-						inlineKey: (key) =>
-							ringingOf({ ...$.model, rows }, $.props.userId)?.key === key ? key : null,
-						windowKey: (key) =>
-							ringingOf({ ...$.model, rows }, $.props.userId)?.key === key ? key : null,
-					}),
-				TickedClock: ({ nowMs }) =>
-					$.evolve({
-						nowMs: () => nowMs,
-						inlineKey: (key) =>
-							ringingOf({ ...$.model, nowMs }, $.props.userId)?.key === key ? key : null,
-						windowKey: (key) =>
-							ringingOf({ ...$.model, nowMs }, $.props.userId)?.key === key ? key : null,
-					}),
-				PressedDecline: ({ key }) => (current(key) ? handle(key) : $),
-				PressedAccept: ({ key }) => {
-					const call = ringingOf($.model, $.props.userId)
-					if (call === null || !current(key)) return $
-					const channelId = call.channelId
-					return handle(key).run(
-						Navigate.make({
-							href: hrefOf(AppRoute.ChatChannel({ orgSlug: $.props.orgSlug, channelId })),
-							replace: false,
-						}),
-						JoinVoice.make({ channelId, name: call.title }),
-					)
-				},
+				ReceivedRows: ({ rows }) => refresh(retainCallStarts($.model.rows, rows), $.model.nowMs),
+				TickedClock: ({ nowMs }) => refresh($.model.rows, nowMs),
+				PressedDecline: ({ key }) => press(key, false),
+				PressedAccept: ({ key }) => press(key, true),
 			})
 		},
 		subscriptions: ({ model, props }) => {
 			const call = ringingOf(model, props.userId)
 			const ringKey = call?.key ?? ""
 			const volume = props.soundEnabled ? props.soundVolume : 0
+			const eligible = () =>
+				fromHost((host) =>
+					Stream.fromEffect(
+						call
+							? (host.canOfferAnswer?.(call.channelId, call.startedAtMs) ??
+									Effect.succeed(false))
+							: Effect.succeed(false),
+					),
+				)
 			return [
+				Subscription.make(
+					"verify",
+					[props.ringsElsewhere && model.pending?.key === ringKey ? model.request : 0],
+					([request]) =>
+						request === 0
+							? Stream.empty
+							: eligible().pipe(
+									Stream.map((allowed) =>
+										M.VerifiedFallback({ key: ringKey, request, allowed }),
+									),
+								),
+				),
 				Subscription.make("calls", [props.organizationId, props.userId], ([organizationId, userId]) =>
 					rowsFor(organizationId, userId),
 				),
@@ -238,11 +300,8 @@ export const incomingCallWithRows = <R>(
 					key === "" || call === null
 						? Stream.empty
 						: props.ringsElsewhere
-							? fromHost(
-									(host) =>
-										host.systemFallback?.(call.channelId, call.startedAtMs) ??
-										Stream.empty,
-								).pipe(
+							? Stream.tick(Duration.millis(500)).pipe(
+									Stream.flatMap(eligible),
 									Stream.map((allowed): IncomingCallMessage =>
 										M.SystemFallback({ key, allowed }),
 									),

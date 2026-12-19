@@ -423,20 +423,16 @@ export const phoneCallLayer = (deps: PhoneCallDeps) =>
 								),
 							)
 						: Stream.empty,
-				// Recheck only during the live ring. A background transition, replacement
-				// or cancel revokes the silent foreground action. The system owns audio.
-				systemFallback: (channelId, startedAt) =>
-					Stream.tick(Duration.millis(500)).pipe(
-						Stream.mapEffect(() =>
-							Effect.callback<boolean>((resume) => {
-								const check = native()?.canOfferAnswer
-								if (!check) return resume(Effect.succeed(false))
-								check(channelId, startedAt, (allowed) =>
-									resume(Effect.succeed(allowed === true)),
-								)
-							}),
-						),
-						Stream.changes,
+				canOfferAnswer: (channelId, startedAt) =>
+					Effect.callback<boolean>((resume) => {
+						const check = native()?.canOfferAnswer
+						if (!check) return resume(Effect.succeed(false))
+						check(channelId, startedAt, (allowed) => resume(Effect.succeed(allowed === true)))
+					}).pipe(
+						Effect.timeoutOrElse({
+							duration: Duration.seconds(2),
+							orElse: () => Effect.succeed(false),
+						}),
 					),
 				ringWindow: () => Stream.empty,
 			})

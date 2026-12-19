@@ -51,19 +51,30 @@ export type CallRingEnd =
 			readonly answerers: ReadonlyArray<UserId>
 	  }
 
+type Present = VoiceParticipantWire & { readonly callOrigin?: VoiceParticipantWire | null }
+
+/** The ring outlives the first participant. Fall back to the earliest visible
+ * join only for calls already in progress when the column was added. */
+export const callOriginOf = (before: ReadonlyArray<Present>): VoiceParticipantWire | undefined => {
+	const saved = before.find((row) => row.callOrigin != null)?.callOrigin
+	if (saved) return saved
+	const first = before.reduce<Present | undefined>(
+		(earliest, row) => (earliest === undefined || row.joinedAt < earliest.joinedAt ? row : earliest),
+		undefined,
+	)
+	return first && { userId: first.userId, joinedAt: first.joinedAt }
+}
+
 /**
  * Whether `before` to `after` stops a still-ringing call's ring, at `nowMs`. The call started when
  * its first participant (the caller) joined: the `startedAt` its ring carried. Pure.
  */
 export const callRingEndOf = (
-	before: ReadonlyArray<VoiceParticipantWire>,
+	before: ReadonlyArray<Present>,
 	after: ReadonlyArray<VoiceParticipantWire>,
 	nowMs: number,
 ): CallRingEnd => {
-	const caller = before.reduce<VoiceParticipantWire | undefined>(
-		(first, row) => (first === undefined || row.joinedAt < first.joinedAt ? row : first),
-		undefined,
-	)
+	const caller = callOriginOf(before)
 	if (caller === undefined || !isRinging(caller.joinedAt, nowMs)) return { _tag: "None" }
 	const call = { callerId: caller.userId, startedAt: caller.joinedAt }
 	if (after.length === 0) return { _tag: "Ended", ...call, inCall: before.map((row) => row.userId) }

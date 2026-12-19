@@ -417,6 +417,10 @@ export const generatedMigrations: Record<StoreName, ReadonlyArray<StoreMigration
 				'CREATE UNIQUE INDEX IF NOT EXISTS "voice_participants_channel_user_unique" ON "voice_participants" ("channelId", "userId")',
 			],
 		},
+		{
+			id: "0021_voice_call_origin",
+			statements: ['ALTER TABLE "voice_participants" ADD COLUMN "callOrigin" text'],
+		},
 	],
 	channel: [
 		{

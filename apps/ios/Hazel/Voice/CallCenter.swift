@@ -247,11 +247,11 @@ final class CallCenter: NSObject {
 
     /// A VoIP push said `channelId`'s call stopped ringing (`ended`, or `answered` on another device).
     func ringEnded(channelId: String, startedAt: Double, reason: String, done: @escaping @MainActor () -> Void) {
-        // By channel, not `startedAt`: in a group DM whose caller left before it ended, the API dates
-        // the call from whoever is left; a new call in the channel replaces the ring anyway.
+        // A late cancellation must not end a newer ring in the same channel.
+        // The org retains the original start even after the first caller leaves.
         if failedRing?.channelId == channelId, failedRing?.startedAt == startedAt { failedRing = nil }
         if pendingRing?.channelId == channelId, pendingRing?.startedAt == startedAt { pendingRing = nil }
-        guard let ring = ringing, ring.channelId == channelId else {
+        guard let ring = ringing, ring.channelId == channelId, ring.startedAt == startedAt else {
             // Nothing rings for it (answered here, already over): iOS still wants a call for the push.
             return reportEnded(done: done)
         }

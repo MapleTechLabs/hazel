@@ -345,6 +345,41 @@ describe("the phone's ringtone", () => {
 		}).pipe(Effect.provide(layer), Effect.scoped, Effect.provide(TestClock.layer()), Effect.runPromise)
 	})
 
+	it("rechecks native eligibility with the same ring identity on every read", async () => {
+		let live = true
+		const seen: Array<[string, number]> = []
+		globals.__native = {
+			shell: {
+				voice: {
+					...voice,
+					systemRings: true,
+					canOfferAnswer: (id, started, reply) => {
+						seen.push([id, started])
+						reply(live)
+					},
+				},
+			},
+		}
+		await Effect.gen(function* () {
+			const host = yield* CallHost
+			const eligible = host.canOfferAnswer!(channelId, 1234)
+			expect(yield* eligible).toBe(true)
+			live = false
+			expect(yield* eligible).toBe(false)
+			expect(seen).toEqual([
+				[channelId, 1234],
+				[channelId, 1234],
+			])
+			globals.__native = { shell: { voice } }
+			expect(yield* eligible).toBe(false)
+		}).pipe(
+			Effect.provide(layer),
+			Effect.scoped,
+			Effect.ensuring(Effect.sync(() => (globals.__native = { shell: { voice } }))),
+			Effect.runPromise,
+		)
+	})
+
 	it("leaves the ring to the system where it rings, and a silenced one to silence", async () => {
 		await Effect.gen(function* () {
 			const host = yield* CallHost

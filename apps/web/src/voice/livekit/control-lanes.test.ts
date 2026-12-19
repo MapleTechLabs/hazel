@@ -11,8 +11,6 @@ const share: VoiceControl = { _tag: "SetScreenShare", enabled: true }
 const cameraOn: VoiceControl = { _tag: "SetCamera", enabled: true }
 const cameraPick: VoiceControl = { _tag: "SetCameraDevice", deviceId: "cam-2" }
 
-const settle = Effect.promise(() => new Promise((resolve) => setTimeout(resolve, 20)))
-
 describe("the lanes", () => {
 	test("the camera and its device share a lane, a screen has its own, the rest is the call's", () => {
 		expect([cameraOn, cameraPick, share, muted, released].map(laneOf)).toEqual([
@@ -29,49 +27,59 @@ describe("the lanes", () => {
 		Effect.gen(function* () {
 			const controls = yield* Queue.unbounded<VoiceControl>()
 			const picker = yield* Deferred.make<void>()
-			const applied: Array<string> = []
+			const opened = yield* Deferred.make<void>()
+			const applied = yield* Queue.unbounded<string>()
 			yield* runControls(Stream.fromQueue(controls), (control) =>
 				Effect.gen(function* () {
-					if (control._tag === "SetScreenShare") yield* Deferred.await(picker)
-					applied.push(control._tag)
+					if (control._tag === "SetScreenShare") {
+						yield* Deferred.succeed(opened, undefined)
+						yield* Deferred.await(picker)
+					}
+					yield* Queue.offer(applied, control._tag)
 				}),
 			)
-			yield* Queue.offerAll(controls, [share, muted, released, cameraOn])
-			yield* settle
+			yield* Queue.offer(controls, share)
+			yield* Deferred.await(opened)
+			yield* Queue.offerAll(controls, [muted, released, cameraOn])
 			// The picker is still open: the mic closed all the same, and the camera turned on.
-			expect(applied).toEqual(["SetMuted", "SetTalking", "SetCamera"])
+			expect(yield* Queue.takeN(applied, 3)).toEqual(["SetMuted", "SetTalking", "SetCamera"])
 			yield* Deferred.succeed(picker, undefined)
-			yield* settle
-			expect(applied).toEqual(["SetMuted", "SetTalking", "SetCamera", "SetScreenShare"])
+			expect(yield* Queue.take(applied)).toBe("SetScreenShare")
+			expect(yield* Queue.size(applied)).toBe(0)
 		}).pipe(Effect.scoped, Effect.runPromise))
 
 	test("a camera prompt holds back the mic no more, and its own lane keeps its order", () =>
 		Effect.gen(function* () {
 			const controls = yield* Queue.unbounded<VoiceControl>()
 			const prompt = yield* Deferred.make<void>()
-			const applied: Array<VoiceControl> = []
+			const opened = yield* Deferred.make<void>()
+			const applied = yield* Queue.unbounded<VoiceControl>()
 			yield* runControls(Stream.fromQueue(controls), (control) =>
 				Effect.gen(function* () {
-					if (control._tag === "SetCamera" && control.enabled) yield* Deferred.await(prompt)
-					applied.push(control)
+					if (control._tag === "SetCamera" && control.enabled) {
+						yield* Deferred.succeed(opened, undefined)
+						yield* Deferred.await(prompt)
+					}
+					yield* Queue.offer(applied, control)
 				}),
 			)
 			const cameraOff: VoiceControl = { _tag: "SetCamera", enabled: false }
-			yield* Queue.offerAll(controls, [cameraOn, cameraPick, cameraOff, muted])
-			yield* settle
-			expect(applied).toEqual([muted])
+			yield* Queue.offer(controls, cameraOn)
+			yield* Deferred.await(opened)
+			yield* Queue.offerAll(controls, [cameraPick, cameraOff, muted])
+			expect(yield* Queue.take(applied)).toEqual(muted)
 			yield* Deferred.succeed(prompt, undefined)
-			yield* settle
 			// On, then the pick, then off: as asked, so the camera ends off.
-			expect(applied).toEqual([muted, cameraOn, cameraPick, cameraOff])
+			expect(yield* Queue.takeN(applied, 3)).toEqual([cameraOn, cameraPick, cameraOff])
+			expect(yield* Queue.size(applied)).toBe(0)
 		}).pipe(Effect.scoped, Effect.runPromise))
 
 	test("the call's own controls keep their order", () =>
 		Effect.gen(function* () {
 			const controls = yield* Queue.unbounded<VoiceControl>()
-			const applied: Array<string> = []
+			const applied = yield* Queue.unbounded<string>()
 			yield* runControls(Stream.fromQueue(controls), (control) =>
-				Effect.sync(() => void applied.push(control._tag)),
+				Effect.asVoid(Queue.offer(applied, control._tag)),
 			)
 			yield* Queue.offerAll(controls, [
 				muted,
@@ -79,7 +87,12 @@ describe("the lanes", () => {
 				{ _tag: "SetDeafened", deafened: false },
 				{ _tag: "SetMuted", muted: false },
 			])
-			yield* settle
-			expect(applied).toEqual(["SetMuted", "SetDeafened", "SetDeafened", "SetMuted"])
+			expect(yield* Queue.takeN(applied, 4)).toEqual([
+				"SetMuted",
+				"SetDeafened",
+				"SetDeafened",
+				"SetMuted",
+			])
+			expect(yield* Queue.size(applied)).toBe(0)
 		}).pipe(Effect.scoped, Effect.runPromise))
 })
