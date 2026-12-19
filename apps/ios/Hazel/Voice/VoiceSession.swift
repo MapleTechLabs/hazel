@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import HazelContracts
 import LiveKit
 import os
 
@@ -91,6 +92,7 @@ final class VoiceSession {
     /// same side picked again must try again rather than read as done.
     private var turnFailed = false
 
+    private var publishingMic = false
     private var micGeneration = 0
     private var micWork: Task<Void, Never>?
     private var controlFailure: ControlFailure?
@@ -127,8 +129,8 @@ final class VoiceSession {
                 // Left while it connected: the room goes again, and the session stays ended.
                 guard phase != "disconnected" else { return await room.disconnect() }
                 phase = "connected"
-                changed()
                 reconcileMic()
+                changed()
                 // A camera turned on while joining starts now; one that will not is told.
                 if isCameraOn { queueCamera { await self.reconcileCamera() } }
                 await tell()
@@ -157,6 +159,7 @@ final class VoiceSession {
     private func reconcileMic() {
         guard phase == "connected" || phase == "reconnecting" else { return }
         micGeneration += 1
+        publishingMic = true
         let generation = micGeneration
         let previous = micWork
         micWork = Task { [weak self] in
@@ -169,6 +172,7 @@ final class VoiceSession {
                 CallAudio.log.error("[voice] microphone control refused")
             }
             guard generation == micGeneration, phase != "disconnected" else { return }
+            publishingMic = false
             let actualOff = !room.localParticipant.isMicrophoneEnabled()
             if actualOff != off {
                 isMuted = actualOff
@@ -441,7 +445,8 @@ final class VoiceSession {
             name: local.name ?? local.identity?.stringValue ?? "You",
             avatarUrl: Self.avatar(local.metadata),
             isSelf: true,
-            isMuted: !local.isMicrophoneEnabled(),
+            isMuted: selfMicrophoneMuted(requestedOff: isMuted || isDeafened || micDenied,
+                                         publishing: publishingMic, sdkEnabled: local.isMicrophoneEnabled()),
             isDeafened: isDeafened,
             isSpeaking: local.isSpeaking,
             cameraTrack: Self.picture(of: local, .camera, keeping: &pictures),

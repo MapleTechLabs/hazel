@@ -372,6 +372,7 @@ describe("DM call ringing on phones", () => {
 				expect(objects.pushes[1]?.payload.hazel).toMatchObject({
 					kind: "callEnded",
 					channelId: id,
+					originalStart: true,
 					startedAt,
 				})
 				expect(remaining).toMatchObject({ callOrigin: { userId: ada, joinedAt: startedAt } })

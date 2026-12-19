@@ -32,6 +32,27 @@ pub struct CallPopupContent {
 #[derive(Default)]
 pub struct CallPopupState(Mutex<HashMap<String, CallPopupContent>>);
 
+fn build_owned<W>(
+    state: &CallPopupState,
+    label: &str,
+    build: impl FnOnce() -> Result<W, String>,
+    discard: impl FnOnce(&W) -> Result<(), String>,
+) -> Result<W, String> {
+    let window = build().inspect_err(|_| {
+        if let Ok(mut calls) = state.0.lock() {
+            calls.remove(label);
+        }
+    })?;
+    // Close may have removed the reservation before Tauri registered a window.
+    // Drop the lock before destruction, which can re-enter through window events.
+    let current = state.0.lock().is_ok_and(|calls| calls.contains_key(label));
+    if !current {
+        discard(&window)?;
+        return Err("expired popup".into());
+    }
+    Ok(window)
+}
+
 /// A unique window per subscription keeps queued input bound to its original ring.
 #[tauri::command]
 pub async fn call_popup_open<R: Runtime>(
@@ -72,25 +93,27 @@ pub async fn call_popup_open<R: Runtime>(
         }
         _ => (MARGIN, TOP),
     };
-    let built = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("call-popup.html".into()))
-        .title("Incoming call")
-        .inner_size(WIDTH, HEIGHT)
-        .position(x, y)
-        .resizable(false)
-        .decorations(false)
-        .always_on_top(true)
-        .visible_on_all_workspaces(true)
-        .skip_taskbar(true)
-        // It appears without taking the keyboard from whatever the user is typing in.
-        .focused(false)
-        .shadow(true)
-        .build();
-    let window = built.map_err(|e| {
-        if let Ok(mut calls) = state.0.lock() {
-            calls.remove(&label);
-        }
-        e.to_string()
-    })?;
+    let window = build_owned(
+        &state,
+        &label,
+        || {
+            WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("call-popup.html".into()))
+                .title("Incoming call")
+                .inner_size(WIDTH, HEIGHT)
+                .position(x, y)
+                .resizable(false)
+                .decorations(false)
+                .always_on_top(true)
+                .visible_on_all_workspaces(true)
+                .skip_taskbar(true)
+                // It appears without taking the keyboard from whatever the user is typing in.
+                .focused(false)
+                .shadow(true)
+                .build()
+                .map_err(|e| e.to_string())
+        },
+        |window| window.destroy().map_err(|e| e.to_string()),
+    )?;
     window.on_window_event(move |event| {
         if matches!(event, tauri::WindowEvent::Destroyed) {
             let state = app.state::<CallPopupState>();
@@ -194,6 +217,50 @@ fn dispatch(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn closing_during_construction_destroys_only_the_late_window() {
+        let state = CallPopupState::default();
+        let calls = &state.0;
+        calls
+            .lock()
+            .unwrap()
+            .insert("old".into(), CallPopupContent::default());
+        let mut destroyed = Vec::new();
+        let late = build_owned(
+            &state,
+            "old",
+            || {
+                // Close before the window is discoverable, followed by another ring.
+                let mut active = calls.lock().unwrap();
+                active.remove("old");
+                active.insert("new".into(), CallPopupContent::default());
+                Ok(17)
+            },
+            |window| {
+                assert!(
+                    calls.try_lock().is_ok(),
+                    "window destruction can re-enter the host"
+                );
+                destroyed.push(*window);
+                Ok(())
+            },
+        );
+        assert!(late.is_err());
+        assert_eq!(destroyed, [17]);
+        assert_eq!(
+            build_owned(&state, "new", || Ok(18), |_| panic!("current window")).unwrap(),
+            18
+        );
+        let failed = build_owned::<i32>(
+            &state,
+            "new",
+            || Err("refused".into()),
+            |_| panic!("no window"),
+        );
+        assert!(failed.is_err());
+        assert!(calls.lock().unwrap().is_empty());
+    }
+
     #[test]
     fn only_a_current_delivered_answer_consumes_the_ring() {
         let mut calls = HashMap::from([(

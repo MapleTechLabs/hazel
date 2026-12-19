@@ -187,7 +187,7 @@ struct LeafAccessibility: View {
                         Button(action.label) { tree.fire(node.id, action.event, action.payload) }
                     }
                 }
-            ForEach(Array(layout.accessibilityTargets.enumerated()), id: \.offset) { _, target in
+            ForEach(Array(layout.accessibilityTargets(pressHandled: tree.handles(node.id, "press")).enumerated()), id: \.offset) { _, target in
                 Rectangle().fill(.clear)
                     .frame(width: target.rect.width, height: target.rect.height)
                     .offset(x: target.rect.minX, y: target.rect.minY)

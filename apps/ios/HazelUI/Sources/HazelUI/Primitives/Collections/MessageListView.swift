@@ -36,6 +36,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
     /// A long press on row `key`; true when the row took it (else its text becomes selectable).
     public var onLongPress: ((Int) -> Bool)?
     /// An accessibility element of row `key` was activated with this target's or action's event.
+    var handlesRowPress: ((Int) -> Bool)?
     public var onAccessibilityEvent: ((Int, String, JSONValue) -> Void)?
     /// The live view for hosted row `key` (`ListEntry.hosted`), asked when it comes into view. The
     /// list keeps it, hidden, while the row is in view or drawn ahead (so scrolling past never reloads
@@ -888,13 +889,27 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         }
         row.accessibilityCustomActions = actions
         var out: [UIAccessibilityElement] = [row]
-        for target in layout.accessibilityTargets {
+        let targets = withObservationTracking {
+            layout.accessibilityTargets(pressHandled: handlesRowPress?(key) ?? (onAccessibilityEvent != nil))
+        } onChange: { [weak self] in
+            // A press can be inherited. Ancestor changes need not redraw a row.
+            MainActor.assumeIsolated {
+                self?.accessibilityCache[key] = nil
+                self?.accessibilityElementsCache = nil
+            }
+        }
+        for target in targets {
             let span = RowElement(list: self, key: key, local: target.rect)
             span.accessibilityLabel = target.label
             var traits: UIAccessibilityTraits = target.role == .link ? .link : target.role == .image ? [.image, .button] : .button
             if target.selected { traits.insert(.selected) }
             span.accessibilityTraits = traits
-            span.activate = { [weak self] in self?.onAccessibilityEvent?(key, target.event, target.payload) }
+            span.activate = { [weak self] in
+                guard let self, let send = self.onAccessibilityEvent,
+                      !target.isRowPress || self.handlesRowPress?(key) != false else { return false }
+                send(key, target.event, target.payload)
+                return true
+            }
             out.append(span)
         }
         return out
@@ -969,7 +984,7 @@ private final class RowElement: UIAccessibilityElement {
     weak var list: MessageListView?
     let key: Int
     let local: CGRect?
-    var activate: (() -> Void)?
+    var activate: (() -> Bool)?
 
     init(list: MessageListView, key: Int, local: CGRect?) {
         self.list = list
@@ -984,7 +999,6 @@ private final class RowElement: UIAccessibilityElement {
     }
 
     override func accessibilityActivate() -> Bool {
-        activate?()
-        return activate != nil
+        activate?() ?? false
     }
 }

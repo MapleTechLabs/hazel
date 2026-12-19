@@ -148,7 +148,8 @@ public final class Tree {
 
     /// Applies one batch. Batches must arrive in sequence: a gap means the tree is wrong. Commands run
     /// after the batch's tree ops, so a command may target a node the same batch created. A `reset`
-    /// batch is the whole tree, taken at any `seq` (`applyReset`).
+    /// batch replaces the whole tree and can skip a gap. It must still be newer: the resync
+    /// request reports our last accepted sequence, and the sender increments its own.
     public func apply(_ batch: Batch) throws {
         guard batch.seq > lastSeq else { throw TreeError.outOfOrder(expected: lastSeq + 1, got: batch.seq) }
         try validate(batch)

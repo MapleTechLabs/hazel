@@ -186,14 +186,11 @@ enum NativeClipboard {
                 done.call([false])
                 return
             }
-            URLSession.shared.dataTask(with: url) { data, response, _ in
-                guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode),
-                      let data, let decoded = UIImage(data: data) else { done.call([false]); return }
-                DispatchQueue.main.async {
-                    UIPasteboard.general.image = decoded
-                    done.call([UIPasteboard.general.hasImages])
-                }
-            }.resume()
+            ClipboardImage.load(url) { decoded in
+                guard let decoded else { done.call([false]); return }
+                UIPasteboard.general.image = decoded
+                done.call([UIPasteboard.general.hasImages])
+            }
         }
         object.setObject(image, forKeyedSubscript: "writeImage" as NSString)
         object.setObject(write, forKeyedSubscript: "write" as NSString)

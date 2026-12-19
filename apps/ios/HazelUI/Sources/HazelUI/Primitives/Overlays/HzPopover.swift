@@ -12,18 +12,44 @@ final class PopoverActivation {
         node.flag("open") && (node.string("trigger") != "hover" || node.overlayInPlace || source != nil)
     }
 
-    func hover(_ inside: Bool, tree: Tree, node: Node) {
+    enum Region { case anchor, content }
+    @ObservationIgnored private var hovered: Set<Region> = []
+    @ObservationIgnored private var leave: Task<Void, Never>?
+
+    func hover(_ inside: Bool, region: Region = .anchor, tree: Tree, node: Node) {
         guard tree.node(node.id) === node, !tree.insideRetiredSubtree(node.id),
               node.string("trigger") == "hover", node.flag("open"), !node.overlayInPlace else { return }
         if inside {
+            guard region == .anchor || source != nil else { return }
+            hovered.insert(region)
+            leave?.cancel()
             if source == nil { source = .pointer }
-        } else if source == .pointer {
-            dismiss(tree: tree, node: node)
+        } else {
+            hovered.remove(region)
+            guard hovered.isEmpty, source == .pointer else { return }
+            // The system presents the panel in another surface across a small gap.
+            leave?.cancel()
+            leave = Task { [weak self, weak tree, weak node] in
+                do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+                guard let self, let tree, let node, !Task.isCancelled,
+                      self.source == .pointer, self.hovered.isEmpty, node.string("trigger") == "hover",
+                      !tree.insideRetiredSubtree(node.id) else { return }
+                self.dismiss(tree: tree, node: node)
+            }
         }
     }
 
-    func tap() { source = .tap }
-    func reset() { source = nil }
+    func tap() {
+        leave?.cancel()
+        source = .tap
+    }
+
+    func reset() {
+        leave?.cancel()
+        leave = nil
+        hovered.removeAll()
+        source = nil
+    }
 
     func dismiss(tree: Tree, node: Node) {
         guard visible(node), tree.node(node.id) === node else { return }
@@ -83,6 +109,7 @@ struct HzPopover: View {
                         compactSheet(sizeClass, activation: activation)
                             .hzBox(card.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
                     }
+                    .onHover { activation.hover($0, region: .content, tree: tree, node: node) }
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
                     .hzPresentationBackground(card)
@@ -108,6 +135,7 @@ struct HzPopover: View {
                         // A phone's popover is a card across the screen (Slack's channel menu), not its
                         // content's ideal width: rows would truncate their titles beside a trailing value.
                         .frame(width: sizeClass == .compact ? Self.compactWidth : nil, alignment: .leading)
+                        .onHover { activation.hover($0, region: .content, tree: tree, node: node) }
                         .presentationCompactAdaptation(.popover)
                         .hzPresentationBackground(panel)
                 }

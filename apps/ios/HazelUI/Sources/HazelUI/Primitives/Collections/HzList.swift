@@ -147,6 +147,10 @@ final class ListBridge {
             // A row only scrolled far keeps its height, so it does not jump when it returns.
             if gone { self?.hostedHeights[key] = nil }
         }
+        view.handlesRowPress = { [weak self] key in
+            guard let self, self.view != nil, !self.tree.insideRetiredSubtree(key) else { return false }
+            return self.tree.handles(key, "press")
+        }
         view.onAccessibilityEvent = { [weak self] key, event, payload in
             guard let self, let row = self.tree.node(key) else { return }
             if event == "pressMention" { self.trackRun(row) }

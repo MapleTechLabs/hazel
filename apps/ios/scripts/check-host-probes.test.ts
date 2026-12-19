@@ -7,6 +7,8 @@ it("rejects a missing binding and missing, duplicated or skipped host interactio
 		"HoverExitDismissesOnlyItsOwnPresentation",
 		"ReenabledMenuDisplaysCurrentValueWithoutDispatching",
 		"InlineRowSVGIsBoundedAndCached",
+		"ClipboardImageChecksHeadersStreamAndPixelBounds",
+		"StalledDropExpiresOnceAndCleansLateFiles",
 		"DropKeepsTypedFilesInSourceOrder",
 		"DropUsesContentRepresentationAndRejectsBareURLs",
 		"MarkedSubmitHonorsNewerDraftWithoutOverwritingIt",

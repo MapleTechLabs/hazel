@@ -220,6 +220,22 @@ final class RecoveryTests: XCTestCase {
         try await until("batch 5 applied") { host.tree.lastSeq == 5 }
     }
 
+    func testStaleResetCannotReplaceCommittedInput() throws {
+        let tree = Tree()
+        try tree.apply(batch(1, [.create(id: 1, tag: "ts:textField"), .insert(parent: 0, id: 1, before: nil)]))
+        try tree.apply(batch(2, [.props(id: 1, changed: ["value": "editing"])]))
+        let field = try XCTUnwrap(tree.node(1))
+        for stale in [1, 2] {
+            XCTAssertThrowsError(try tree.apply(batch(stale, [], reset: true)))
+            XCTAssertEqual(tree.lastSeq, 2)
+            XCTAssertTrue(tree.node(1) === field)
+            XCTAssertEqual(field.string("value"), "editing")
+        }
+        try tree.apply(batch(4, [], reset: true))
+        XCTAssertEqual(tree.lastSeq, 4)
+        XCTAssertNil(tree.node(1))
+    }
+
     func testRefusedResetIsNotAskedAgain() async throws {
         let host = boot(Self.script.replacingOccurrences(of: #"["insert", 0, 1, null]"#, with: #"["insert", 0, 99, null]"#))
         defer { host.engine.stop() }

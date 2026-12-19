@@ -41,6 +41,7 @@ export type CallRingEnd =
 			readonly _tag: "Ended"
 			readonly callerId: UserId
 			readonly startedAt: number
+			readonly originalStart?: true
 			readonly inCall: ReadonlyArray<UserId>
 	  }
 	/** `answerers` just joined the call: their own ring stops. */
@@ -48,6 +49,7 @@ export type CallRingEnd =
 			readonly _tag: "Answered"
 			readonly callerId: UserId
 			readonly startedAt: number
+			readonly originalStart?: true
 			readonly answerers: ReadonlyArray<UserId>
 	  }
 
@@ -76,7 +78,13 @@ export const callRingEndOf = (
 ): CallRingEnd => {
 	const caller = callOriginOf(before)
 	if (caller === undefined || !isRinging(caller.joinedAt, nowMs)) return { _tag: "None" }
-	const call = { callerId: caller.userId, startedAt: caller.joinedAt }
+	// Preserve provenance through the outbox. Older workers may use a
+	// remaining participant's join time after a group starter leaves.
+	const call = {
+		callerId: caller.userId,
+		startedAt: caller.joinedAt,
+		originalStart: before.some((row) => row.callOrigin != null) ? (true as const) : undefined,
+	}
 	if (after.length === 0) return { _tag: "Ended", ...call, inCall: before.map((row) => row.userId) }
 	const was = new Set(before.map((row) => row.userId))
 	const answerers = after
@@ -195,7 +203,13 @@ export const endDmCallRing = Effect.fn("OrgObject.endDmCallRing")(function* (
 			enqueueEffect(
 				CallRingUserEffects.endCallRing,
 				{ kind: "user", id: userId },
-				{ organizationId, channelId, startedAt: end.startedAt, reason },
+				{
+					organizationId,
+					channelId,
+					startedAt: end.startedAt,
+					originalStart: end.originalStart,
+					reason,
+				},
 				{ id: `call-ring-end:${channelId}:${end.startedAt}:${userId}` },
 			),
 		{ discard: true },

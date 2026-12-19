@@ -39,6 +39,31 @@ final class HostContractTests: XCTestCase {
         return try XCTUnwrap(tree.node(3))
     }
 
+    func testClipboardImageChecksHeadersStreamAndPixelBounds() async throws {
+        func image(_ name: String, width: CGFloat = 2) async -> UIImage? {
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let data = UIGraphicsImageRenderer(size: CGSize(width: width, height: 2), format: format).pngData {
+                UIColor.red.setFill()
+                $0.fill(CGRect(x: 0, y: 0, width: width, height: 2))
+            }
+            let url = URL(string: "https://clipboard.invalid/" + name + "?" + data.base64EncodedString())!
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [ClipboardFixture.self]
+            return await withCheckedContinuation { continuation in
+                ClipboardImage.load(url, configuration: configuration) { continuation.resume(returning: $0) }
+            }
+        }
+        let valid = await image("valid")
+        XCTAssertEqual(valid?.cgImage?.width, 2)
+        for invalid in ["html", "oversize", "chunked", "partial", "corrupt", "error"] {
+            let received = await image(invalid)
+            XCTAssertNil(received, invalid)
+        }
+        let wide = await image("wide", width: 9000)
+        XCTAssertNil(wide)
+    }
+
     func testSecondaryDialogAction() throws {
         let (tree, node) = try control("ts:dialog", ["open": true], ["dismiss"])
         let button = try addButton(tree, to: "secondaryActions")
@@ -80,7 +105,7 @@ final class HostContractTests: XCTestCase {
         XCTAssertEqual(sent, 0)
     }
 
-    func testHoverExitDismissesOnlyItsOwnPresentation() throws {
+    func testHoverExitDismissesOnlyItsOwnPresentation() async throws {
         let tree = Tree()
         try tree.apply(Batch(seq: 1, ops: [
             .create(id: 4, tag: "ts:stack"), .insert(parent: 0, id: 4, before: nil),
@@ -96,6 +121,18 @@ final class HostContractTests: XCTestCase {
         state.hover(true, tree: tree, node: node)
         XCTAssertTrue(state.visible(node))
         state.hover(false, tree: tree, node: node)
+        XCTAssertTrue(state.visible(node), "the pointer can cross the gap into the card")
+        state.hover(true, region: .content, tree: tree, node: node)
+        try await Task.sleep(for: .milliseconds(350))
+        XCTAssertTrue(state.visible(node))
+        XCTAssertEqual(dismissed, 0)
+        // The anchor can be entered before the content exit callback arrives.
+        state.hover(true, tree: tree, node: node)
+        state.hover(false, region: .content, tree: tree, node: node)
+        try await Task.sleep(for: .milliseconds(350))
+        XCTAssertTrue(state.visible(node))
+        state.hover(false, tree: tree, node: node)
+        try await Task.sleep(for: .milliseconds(350))
         XCTAssertFalse(state.visible(node))
         state.hover(false, tree: tree, node: node)
         state.dismiss(tree: tree, node: node)
@@ -110,8 +147,9 @@ final class HostContractTests: XCTestCase {
         state.dismiss(tree: tree, node: node)
         XCTAssertEqual(dismissed, 2)
         state.hover(true, tree: tree, node: node)
-        try tree.apply(Batch(seq: 3, ops: [.props(id: 1, changed: ["trigger": "press"])]))
         state.hover(false, tree: tree, node: node)
+        try tree.apply(Batch(seq: 3, ops: [.props(id: 1, changed: ["trigger": "press"])]))
+        try await Task.sleep(for: .milliseconds(350))
         XCTAssertTrue(state.visible(node))
         XCTAssertEqual(dismissed, 2)
     }
@@ -176,6 +214,42 @@ final class HostContractTests: XCTestCase {
         XCTAssertEqual(try files.map { try Data(contentsOf: $0.url) }, [content, bytes])
     }
 
+    func testStalledDropExpiresOnceAndCleansLateFiles() async throws {
+        let (tree, node) = try control("ts:composer", [:], ["files"])
+        var received: [JSONValue] = []
+        tree.outbound = { if case let .fire(1, "files", payload, _) = $0 { received.append(payload) } }
+        let first = NSItemProvider()
+        first.registerDataRepresentation(forTypeIdentifier: "public.plain-text", visibility: .all) { complete in
+            complete(Data("ready".utf8), nil)
+            return nil
+        }
+        let slow = NSItemProvider()
+        slow.registerDataRepresentation(forTypeIdentifier: "public.plain-text", visibility: .all) { complete in
+            let delayed = SendableBox(complete)
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.8) {
+                delayed.value(Data("late".utf8), nil)
+            }
+            return Progress(totalUnitCount: 1)
+        }
+        func folders() -> Set<String> {
+            Set((try? FileManager.default.contentsOfDirectory(atPath: NativeFiles.directory.path)) ?? [])
+        }
+        let previous = folders()
+        XCTAssertTrue(NativeFiles.stage([first, slow], tree: tree, node: node, timeout: .milliseconds(200)))
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertEqual(received, [["count": 0]])
+        XCTAssertTrue(folders().subtracting(previous).isEmpty)
+        try await Task.sleep(for: .milliseconds(650))
+        defer {
+            for event in received {
+                guard let id = event.object?["transfer"]?.string else { continue }
+                for file in NativeFiles.take(id) { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
+            }
+        }
+        XCTAssertEqual(received, [["count": 0]], "a late callback must not create another transfer")
+        XCTAssertTrue(folders().subtracting(previous).isEmpty)
+    }
+
     func testDropKeepsTypedFilesInSourceOrder() async throws {
         let (tree, node) = try control("ts:composer", [:], ["files"])
         var received: [JSONValue] = []
@@ -223,6 +297,20 @@ final class HostContractTests: XCTestCase {
         XCTAssertEqual(list.elements(73, mixed).dropFirst().compactMap(\.accessibilityLabel), ["Open A"])
         let single = RowLayout(width: 350, height: 200, items: [], targets: [row])
         XCTAssertEqual(list.elements(73, single).dropFirst().compactMap(\.accessibilityLabel), ["Whole"])
+
+        let (tree, root) = try control("ts:list", [:], [])
+        try tree.apply(Batch(seq: 2, ops: [.create(id: 73, tag: "ts:message"),
+                                           .insert(parent: 1, id: 73, before: nil)]))
+        let bridged = MessageListView(frame: list.frame)
+        let bridge = ListBridge(tree: tree, node: root)
+        bridge.attach(bridged)
+        defer { bridge.detach() }
+        XCTAssertEqual(bridged.elements(73, single).count, 1, "no inert button beside static text")
+        try tree.apply(Batch(seq: 3, ops: [.events(id: 1, names: ["press"])]))
+        let ancestorPress = try XCTUnwrap(bridged.elements(73, single).dropFirst().first)
+        XCTAssertTrue(ancestorPress.accessibilityActivate())
+        try tree.apply(Batch(seq: 4, ops: [.events(id: 1, names: [])]))
+        XCTAssertFalse(ancestorPress.accessibilityActivate(), "a removed handler cannot consume a stale press")
 
         // Message rows have their own pressAttachment event. Activate the second
         // image through the mounted list's real accessibility container too.
@@ -774,5 +862,28 @@ final class HostContractTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(120))
             XCTAssertNil(cancel(controller.view))
         }
+    }
+}
+
+private final class ClipboardFixture: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        let url = request.url!
+        let name = url.lastPathComponent
+        var headers = ["Content-Type": name == "html" ? "text/html" : "image/png"]
+        if name == "oversize" { headers["Content-Length"] = "50000000" }
+        let response = HTTPURLResponse(url: url, statusCode: name == "error" ? 404 : 200,
+                                       httpVersion: nil, headerFields: headers)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        let png = Data(base64Encoded: url.query!)!
+        client?.urlProtocol(self, didLoad: name == "corrupt" ? Data("bad image".utf8) : png)
+        if name == "chunked" {
+            let block = Data(repeating: 0, count: 1024 * 1024)
+            for _ in 0..<17 { client?.urlProtocol(self, didLoad: block) }
+        }
+        if name == "partial" { client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost)) }
+        else { client?.urlProtocolDidFinishLoading(self) }
     }
 }

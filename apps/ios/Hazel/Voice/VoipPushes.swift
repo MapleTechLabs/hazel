@@ -38,7 +38,7 @@ final class VoipPushes: NSObject {
         let hazel = payload["hazel"] as? [String: Any]
         let channelId = hazel?["channelId"] as? String
         let startedAt = (hazel?["startedAt"] as? NSNumber)?.doubleValue
-        guard PushAccount.current != nil, let hazel, let channelId, let startedAt else {
+        guard PushAccount.current != nil, let hazel, let channelId, let startedAt, startedAt.isFinite else {
             Self.log.log("[voip] push with no ring")
             return CallCenter.shared.reportEnded(done: done)
         }
@@ -48,7 +48,8 @@ final class VoipPushes: NSObject {
             CallCenter.shared.ring(channelId: channelId, startedAt: startedAt, name: name, done: done)
         case "callEnded":
             let reason = hazel["reason"] as? String ?? "ended"
-            CallCenter.shared.ringEnded(channelId: channelId, startedAt: startedAt, reason: reason, done: done)
+            CallCenter.shared.ringEnded(channelId: channelId, startedAt: startedAt,
+                                        originalStart: hazel["originalStart"] != nil, reason: reason, done: done)
         default:
             CallCenter.shared.reportEnded(done: done)
         }

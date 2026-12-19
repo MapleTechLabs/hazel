@@ -26,6 +26,8 @@ const requiredTests = [
 	"testHoverExitDismissesOnlyItsOwnPresentation",
 	"testReenabledMenuDisplaysCurrentValueWithoutDispatching",
 	"testInlineRowSVGIsBoundedAndCached",
+	"testClipboardImageChecksHeadersStreamAndPixelBounds",
+	"testStalledDropExpiresOnceAndCleansLateFiles",
 	"testDropKeepsTypedFilesInSourceOrder",
 	"testDropUsesContentRepresentationAndRejectsBareURLs",
 	"testMarkedSubmitHonorsNewerDraftWithoutOverwritingIt",

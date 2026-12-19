@@ -64,6 +64,7 @@ export interface ApnsVoipPayload {
 		  }
 		| {
 				readonly kind: "callEnded"
+				readonly originalStart?: true
 				readonly channelId: ChannelId
 				readonly startedAt: number
 				readonly reason: "ended" | "answered"

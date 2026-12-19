@@ -72,7 +72,7 @@ public final class NativeFiles: @unchecked Sendable {
         for file in files { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
     }
 
-    @MainActor static func stage(_ providers: [NSItemProvider], tree: Tree, node: Node) -> Bool {
+    @MainActor static func stage(_ providers: [NSItemProvider], tree: Tree, node: Node, timeout: Duration = .seconds(60)) -> Bool {
         // Ask the system for the offered content, never a path encoded in URL
         // metadata. Skip unsupported providers before assigning file indices.
         let eligible = providers.compactMap { provider in
@@ -83,34 +83,73 @@ public final class NativeFiles: @unchecked Sendable {
         }
         guard !eligible.isEmpty, tree.node(node.id) === node, !tree.insideRetiredSubtree(node.id),
               tree.handles(node.id, "files") else { return false }
-        let group = DispatchGroup()
-        let files = SendableBox(NSMutableDictionary())
-        let lock = NSLock()
-        for (index, (provider, type)) in eligible.enumerated() {
-            group.enter()
-            provider.loadFileRepresentation(forTypeIdentifier: type) { url, error in
-                defer { group.leave() }
-                guard error == nil, let url, url.isFileURL,
-                      let file = copy(url, name: url.lastPathComponent) else { return }
-                lock.withLock { files.value[index] = SendableBox(file) }
+        let drop = DropBatch(tree: tree, node: node, count: eligible.count)
+        drop.start(eligible, timeout: timeout)
+        return true
+    }
+
+    /// The provider owns its temporary URL only inside the callback. Copy it
+    /// there, then settle the ordered batch exactly once on the main actor.
+    @MainActor private final class DropBatch {
+        private weak var tree: Tree?
+        private weak var node: Node?
+        private var files: [Held?]
+        private var requests: [Progress] = []
+        private var deadline: Task<Void, Never>?
+
+        init(tree: Tree, node: Node, count: Int) {
+            self.tree = tree
+            self.node = node
+            files = Array(repeating: nil, count: count)
+        }
+
+        func start(_ providers: [(NSItemProvider, String)], timeout: Duration) {
+            // The deadline owns the batch until settlement. A stalled provider
+            // must not retain the batch, tree or copies beyond that point.
+            deadline = Task {
+                do { try await Task.sleep(for: timeout) } catch { return }
+                finish(success: false)
+            }
+            for (index, item) in providers.enumerated() {
+                let request = item.0.loadFileRepresentation(forTypeIdentifier: item.1) { [weak self] url, error in
+                    guard let self else { return }
+                    let file = url.flatMap { error == nil && $0.isFileURL ? copy($0, name: $0.lastPathComponent) : nil }
+                    Task { @MainActor in self.receive(file, at: index) }
+                }
+                requests.append(request)
             }
         }
-        let count = eligible.count
-        group.notify(queue: .main) { [weak tree, weak node] in
-            let staged = (0..<count).compactMap { (files.value[$0] as? SendableBox<Held>)?.value }
+
+        private func receive(_ file: Held?, at index: Int) {
+            guard deadline != nil, files[index] == nil else {
+                if let file { discard([file]) }
+                return
+            }
+            guard let file else { return finish(success: false) }
+            files[index] = file
+            if !files.contains(where: { $0 == nil }) { finish(success: true) }
+        }
+
+        private func finish(success: Bool) {
+            guard let deadline else { return }
+            self.deadline = nil
+            deadline.cancel()
+            if !success { requests.forEach { $0.cancel() } }
+            requests.removeAll()
+            let staged = files.compactMap { $0 }
+            files.removeAll()
             guard let tree, let node, tree.node(node.id) === node, !tree.insideRetiredSubtree(node.id),
                   tree.handles(node.id, "files") else { return discard(staged) }
-            guard staged.count == count else {
+            guard success else {
                 discard(staged)
                 tree.fire(node.id, "files", ["count": 0])
                 return
             }
             let transfer = UUID().uuidString
             droppedLock.withLock { dropped[transfer] = staged }
-            tree.fire(node.id, "files", ["count": .number(Double(count)), "transfer": .string(transfer)])
+            tree.fire(node.id, "files", ["count": .number(Double(staged.count)), "transfer": .string(transfer)])
             DispatchQueue.global().asyncAfter(deadline: .now() + 60) { discard(take(transfer)) }
         }
-        return true
     }
 
     func object(in context: JSContext) -> JSValue {
