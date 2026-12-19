@@ -12,6 +12,7 @@ import SwiftUI
 // a long press (in place of `longPress`), VoiceOver actions, and a `primary` action with no edge as a
 // button at the row's end (its icon, else its label); each raises `action {id}`.
 struct HzItem: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let tree: Tree
     let node: Node
 
@@ -46,7 +47,9 @@ struct HzItem: View {
                 case "end": .bottom
                 default: nil
                 }
-                withAnimation { scrollProxy.scrollTo(node.id, anchor: anchor) }
+                withAnimation(controlAnimation(TesseraTheme.duration["normal"], reduceMotion: reduceMotion)) {
+                    scrollProxy.scrollTo(node.id, anchor: anchor)
+                }
                 return .null
             }
     }

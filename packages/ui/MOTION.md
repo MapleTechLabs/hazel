@@ -1,10 +1,15 @@
 # Hazel UI motion
 
-The motion layer of the contract: what moves in today's app (the source of truth), the named motions
-the style layer keeps for it (`src/style/tokens.ts` `keyframes` and `motion`), which primitive plays
-which (`motion` in `src/style/recipes/<tag>.ts`), and how Reduce Motion behaves. Codegen writes the web
-CSS (`tokens.css`: `@keyframes`, the `[data-motion]` rules, the reduced-motion rule) and the Swift
-theme (`TesseraTheme.Motion`: keyframes, durations, curves, per-primitive uses).
+`src/style/system.ts` links the shared control sheets and Hazel's app modules once.
+Both generators use `hazelSheets`. CSS selectors and `TesseraTheme.Motion.binding` select
+tracks by trigger, part, backdrop, options and size class. The list spinner and typing
+dots read stagger from these bindings. The system owns native sheet presentation.
+Inline panels use the authored placement, including the regular-width top drop.
+
+The UI package pins the sheet compiler independently while the installed native bridge
+uses the 0.3 wire protocol. Import style definitions through `@mapletechlabs/tessera-sheets`
+and keep the host and vocabulary on the same runtime. Consolidate the pins and remove the
+duplicate-package allowance when the native capability migration reaches the same revision.
 
 ## Today's motion (audit, 2026-11-26)
 

@@ -12,6 +12,9 @@
 				// Effect UI is a public preview: every API in it is experimental by design, and the app is
 				// built on it.
 				"allowedExperimentalApis": ["@effect/ui"],
+				// The sheet compiler is pinned independently of the 0.3 host until the native
+				// capability migration lands. Only the host supplies Tessera's Effect services.
+				"allowedDuplicatedPackages": ["@mapletechlabs/tessera"],
 				"allowedUnstableApis": [
 					"effect/ByteSize",
 					"effect/ErrorReporter",

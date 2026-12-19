@@ -22,6 +22,7 @@ struct ComposerSuggestion: Decodable, Equatable, Identifiable {
 }
 
 struct ComposerSuggestions: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let tree: Tree
     let node: Node
     let sizeClass: TesseraTheme.SizeClass
@@ -64,10 +65,15 @@ struct ComposerSuggestions: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .frame(maxHeight: Self.maxHeight)
                 .fixedSize(horizontal: false, vertical: true)
-                .onChange(of: active) { _, id in if let id { withAnimation(.snappy(duration: 0.15)) { proxy.scrollTo(id) } } }
+                .onChange(of: active) { _, id in
+                    guard let id else { return }
+                    let style = TesseraTheme.Recipes.composer.style(sizeClass: sizeClass)
+                    withAnimation(controlAnimation(style, reduceMotion: reduceMotion)) { proxy.scrollTo(id) }
+                }
             }
             .hzControlBox(panel, scheme)
-            .transition(.opacity.combined(with: .offset(y: 6)))
+            .hzEnter("composer", part: "suggestions", sizeClass: sizeClass)
+            .transition(.identity)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Suggestions")
         }

@@ -23,12 +23,16 @@ public enum HazelMotion {
     /// override in the regular size class; nil when the recipe plays none there.
     static func spec(
         _ tag: String, _ trigger: Trigger, part: String? = nil, backdrop: Bool = false,
-        sizeClass: TesseraTheme.SizeClass = .compact
+        sizeClass: TesseraTheme.SizeClass = .compact, options: [String: String] = [:],
+        index: Int = 0, count: Int = 1
     ) -> Spec? {
-        guard let use = TesseraTheme.Motion.uses[tag]?.first(where: {
-            $0.trigger == trigger && $0.part == part && $0.backdrop == backdrop
-        }) else { return nil }
-        return sizeClass == .regular ? use.regular ?? use.motion : use.motion
+        guard let use = TesseraTheme.Motion.binding(tag, trigger, part: part, backdrop: backdrop, options: options)
+        else { return nil }
+        let spec = sizeClass == .regular ? use.regular ?? use.motion : use.motion
+        let shift = use.stagger * Double(use.staggerAhead ? index + 1 - count : index)
+        guard shift != 0 else { return spec }
+        return Spec(name: spec.name, keyframes: spec.keyframes, duration: spec.duration,
+                    curve: spec.curve, delay: spec.delay + shift, repeats: spec.repeats)
     }
 }
 
@@ -280,6 +284,15 @@ struct MotionModifier: ViewModifier {
         }
         .onAppear { if onAppear { play(cue) } }
         .onChange(of: cue) { _, now in play(now) }
+        .onChange(of: reduceMotion) { _, reduced in
+            if cue?.spec.repeats == true {
+                play(cue)
+            } else if reduced, playing != nil {
+                generation += 1
+                playing = nil
+                onEnd?()
+            }
+        }
         .onDisappear {
             generation += 1
             playing = nil
@@ -309,14 +322,15 @@ struct MotionModifier: ViewModifier {
 
 extension View {
     /// Plays the recipe's motion for `trigger` on this view when it appears: an enter.
-    func hzEnter(_ tag: String, part: String? = nil, backdrop: Bool = false, sizeClass: TesseraTheme.SizeClass) -> some View {
-        let spec = HazelMotion.spec(tag, .enter, part: part, backdrop: backdrop, sizeClass: sizeClass)
+    func hzEnter(_ tag: String, part: String? = nil, backdrop: Bool = false,
+                 sizeClass: TesseraTheme.SizeClass, options: [String: String] = [:]) -> some View {
+        let spec = HazelMotion.spec(tag, .enter, part: part, backdrop: backdrop, sizeClass: sizeClass, options: options)
         return modifier(MotionModifier(cue: spec.map { MotionCue(spec: $0, id: 0) }))
     }
 
     /// Runs the recipe's loop on this view while `running`; at rest otherwise (and under Reduce Motion).
-    func hzLoop(_ tag: String, part: String, running: Bool = true) -> some View {
-        let spec = running ? HazelMotion.spec(tag, .loop, part: part) : nil
+    func hzLoop(_ tag: String, part: String, running: Bool = true, index: Int = 0, count: Int = 1) -> some View {
+        let spec = running ? HazelMotion.spec(tag, .loop, part: part, index: index, count: count) : nil
         return modifier(MotionModifier(cue: spec.map { MotionCue(spec: $0, id: 0) }))
     }
 

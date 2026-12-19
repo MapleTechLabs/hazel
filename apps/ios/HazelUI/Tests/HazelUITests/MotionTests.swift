@@ -33,6 +33,19 @@ final class MotionTests: XCTestCase {
         XCTAssertNil(HazelMotion.spec("item", .enter))
     }
 
+    func testLinkedPlacementAndStagger() throws {
+        let top = ["placement": "top"]
+        XCTAssertEqual(HazelMotion.spec("sheet", .enter, part: "panel", sizeClass: .regular, options: top), M.dropIn)
+        XCTAssertEqual(HazelMotion.spec("sheet", .exit, part: "panel", sizeClass: .regular, options: top), M.dropOut)
+        XCTAssertEqual(HazelMotion.spec("sheet", .enter, part: "panel", options: top), M.slideUpIn)
+        XCTAssertEqual(HazelMotion.spec("sheet", .enter, part: "panel", backdrop: true, options: top), M.scrimIn)
+        let spinner = try XCTUnwrap(HazelMotion.spec("list", .loop, part: "spinner", index: 2, count: 3))
+        XCTAssertEqual(spinner.delay, 0.4, accuracy: 0.0001)
+        XCTAssertNil(MotionTimeline(spinner, reduceMotion: true))
+        let dot = try XCTUnwrap(HazelMotion.spec("typingIndicator", .loop, part: "dot", index: 0, count: 3))
+        XCTAssertEqual(dot.delay, -0.3, accuracy: 0.0001)
+    }
+
     func testTimelineDurationsAndCurvesAreTheSpecs() throws {
         let pop = try XCTUnwrap(MotionTimeline(M.reactionPop, reduceMotion: false))
         XCTAssertEqual(pop.steps.map(\.duration), [0.45 * M.reactionPop.duration, 0.55 * M.reactionPop.duration])
