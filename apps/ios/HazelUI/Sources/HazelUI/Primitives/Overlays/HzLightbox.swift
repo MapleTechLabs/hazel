@@ -138,7 +138,7 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
             if blocked || entry.range != nil || entry.entries != nil { attributes.insert(.disabled) }
             if entry.destructive == true { attributes.insert(.destructive) }
             return UIAction(title: entry.label, attributes: attributes, state: entry.checked == true ? .on : .off) {
-                [weak self] _ in
+                [weak self, id = entry.id] _ in
                 guard let self, self.phase == .open, !attributes.contains(.disabled) else { return }
                 // A menu can remain open while the application replaces the actions.
                 let current = self.entries.flatMap(\.entries)
@@ -149,8 +149,12 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
                 } else {
                     leaves = current
                 }
-                guard leaves.contains(entry) else { return }
-                self.onAction?(entry.id)
+                // Labels and check marks can refresh while UIKit retains the old action.
+                // Recheck the live leaf before accepting the action shown to the user.
+                guard let leaf = leaves.first(where: { $0.id == id }), leaf.disabled != true,
+                      leaf.entries == nil, leaf.range == nil,
+                      (leaf.destructive == true) == attributes.contains(.destructive) else { return }
+                self.onAction?(leaf.id)
             }
         }
         let actions = entries.flatMap(\.entries).map { element($0) }

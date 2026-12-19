@@ -373,12 +373,36 @@ final class HostContractTests: XCTestCase {
         XCTAssertTrue(changes.isEmpty, "an action must not change the page")
         XCTAssertTrue((items.last as? UIAction)?.attributes.contains(.disabled) == true)
         let child = try XCTUnwrap((items[1] as? UIMenu)?.children.first as? UIAction)
-        controller.entries = [OverlayMenuGroup(entries: [nested])]
+        // UIKit can deliver the original actions after the model refreshes the menu.
+        var renamed = copy
+        renamed.label = "Copy image"
+        var updated = nested
+        updated.entries?[0].checked = true
+        controller.entries = [OverlayMenuGroup(entries: [renamed, updated])]
+        button.sendAction(direct)
         button.sendAction(child)
-        XCTAssertEqual(actions, ["copy", "link"])
+        XCTAssertEqual(actions, ["copy", "copy", "link"])
+        actions.removeAll()
+        renamed.disabled = true
+        updated.entries?[0].disabled = true
+        controller.entries = [OverlayMenuGroup(entries: [renamed, updated])]
+        button.sendAction(direct)
+        button.sendAction(child)
+        var blocked = nested
+        blocked.disabled = true
+        controller.entries = [OverlayMenuGroup(entries: [blocked])]
+        button.sendAction(child)
+        for replacement in [
+            OverlayMenuEntry(id: "copy", label: "Copy", destructive: true),
+            OverlayMenuEntry(id: "copy", label: "Copy", entries: [copy]),
+            OverlayMenuEntry(id: "copy", label: "Copy", range: volume.range),
+        ] {
+            controller.entries = [OverlayMenuGroup(entries: [replacement])]
+            button.sendAction(direct)
+        }
         controller.entries = []
         button.sendAction(child)
-        XCTAssertEqual(actions, ["copy", "link"])
+        XCTAssertTrue(actions.isEmpty, "a stale action cannot select a disabled, changed-kind or removed entry")
         XCTAssertTrue(changes.isEmpty)
     }
 

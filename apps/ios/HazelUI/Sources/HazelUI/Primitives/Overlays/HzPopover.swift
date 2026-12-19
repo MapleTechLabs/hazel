@@ -159,9 +159,28 @@ struct HzPopover: View {
         return .rect(.rect(frame.offsetBy(dx: -origin.minX, dy: -origin.minY)))
     }
 
+    private struct AnchorPress: Equatable {
+        let target: ObjectIdentifier
+        let count: Int
+    }
+
+    private var anchorPress: AnchorPress? {
+        guard node.string("trigger") == "hover", let target = pressTarget else { return nil }
+        return AnchorPress(target: ObjectIdentifier(target), count: target.pressCount)
+    }
+
     @ViewBuilder private var anchor: some View {
         interactiveAnchor
             .onHover { activation.hover($0, tree: tree, node: node) }
+            // A control owns its own press. Remember it even if the corresponding
+            // open flag arrives in a later render. Enabling hover alone never presents.
+            .onChange(of: anchorPress) { previous, current in
+                guard let previous, let current, previous.target == current.target else {
+                    activation.reset()
+                    return
+                }
+                activation.tap()
+            }
             .onChange(of: node.string("trigger")) { _, _ in activation.reset() }
             .onChange(of: node.flag("open")) { _, open in if !open { activation.reset() } }
     }
@@ -177,10 +196,12 @@ struct HzPopover: View {
             } label: {
                 SlotView(tree: tree, node: node, name: "anchor").allowsHitTesting(false)
             }
+            .disabled(target.flag("disabled") || target.flag("loading"))
             .accessibilityElement(children: .combine)
         } else if node.string("trigger") == "hover", pressTarget == nil {
             Button { activation.tap() } label: { SlotView(tree: tree, node: node, name: "anchor") }
                 .buttonStyle(.plain)
+                .disabled(!node.flag("open"))
         } else if tree.slot("anchor", of: node) != nil {
             SlotView(tree: tree, node: node, name: "anchor")
         } else {

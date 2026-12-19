@@ -159,6 +159,13 @@ The follow-up passed 36 backend voice tests, 42 database tests, 169 client data 
 
 `bun run --cwd packages/ui test` passed 438 tests and the UI type check passed. Running `bun run --cwd packages/ui compare:platforms` again on the saved integration captures passed all 2,408 pairs against the existing rules. The same 54 cases have known differences and 140 pending iOS cases remain Web-only. No reference, allowlist or tolerance changed in this follow-up.
 
+### Review of iOS overlays at `39a06df26`
+
+- **F19.** In `testLightboxMenuDispatchesOnlyTheCurrentLeaf`, UIKit retained two menu actions while the model changed a label and a submenu check mark. Both presses disappeared. The controller now looks up the current ID under the original parent and checks whether the action is still permitted. Both presses arrive after the refresh. Disabled parents and children, removed entries, ranges, submenus and changes in destructive status all reject the old action. The test uses the real menu button's `sendAction` and verifies that the page stays put.
+- **F20, O5.** In `testPressCanOpenAHoverPopoverWithoutPointerReentry`, a button press followed by `open=true` left the hosting controller without a presented view. The popover now observes its own anchor's press count, scoped to the node instance. The control still sends exactly one event to the model. The delayed open presents a system popover. Changing eligibility without a press leaves it hidden. The compact test also checks the initially armed sheet, a disabled anchor and a press on a different button.
+
+The iOS 26.4 simulator run of `xcodebuild test -scheme HazelUI` passed 130 XCTest cases and 13 Swift Testing cases. Only the image sweep was scoped, using `TEST_RUNNER_HAZELUI_CASES` for lightbox, popover, sheet, context menu and dialog. All 104 active images matched and nine cases remained pending. The 29 required host checks passed with `bun apps/ios/scripts/check-host-probes.ts` on that log. The tests call the button handlers programmatically and observe UIKit presentation in a window. No physical pointer or device was used. The simulator app built, and the Swift contracts (12), iOS scripts (47), customer card and join banner (7), and Web overlay, adaptive and focus tests (76) passed.
+
 ## Visual investigation
 
 - The initial full simulator run passed 2,310 of 2,392 comparisons. The 82 failures across 32 cases also failed on an isolated archive of Hazel 3cb678782 under the same runtime and fonts. The failure keys, changed pixel percentages and maximum channel differences matched.

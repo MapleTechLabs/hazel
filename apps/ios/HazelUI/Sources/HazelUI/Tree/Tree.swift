@@ -13,6 +13,9 @@ public final class Node {
     public internal(set) var text: String = ""
     public internal(set) var children: [NodeId] = []
     public internal(set) var events: Set<String> = []
+    /// Parents that present from a child control can observe its press without
+    /// installing a competing gesture or sending a second event to the model.
+    fileprivate(set) var pressCount = 0
     @ObservationIgnored public internal(set) var parent: NodeId?
 
     init(id: NodeId, tag: String) {
@@ -425,7 +428,8 @@ public final class Tree {
     /// the event; it is sent either way, since JS decides.
     @discardableResult
     public func fire(_ id: NodeId, _ event: String, _ payload: JSONValue = .object([:])) -> Bool {
-        guard !insideRetiredSubtree(id), nodes[id] != nil else { return false }
+        guard !insideRetiredSubtree(id), let node = nodes[id] else { return false }
+        if event == "press" { node.pressCount &+= 1 }
         outbound?(.fire(id: id, event: event, payload: payload, seq: lastSeq))
         return handles(id, event)
     }
