@@ -24,7 +24,7 @@ export const OrgUser = Schema.Struct({
 })
 export type OrgUser = typeof OrgUser.Type
 
-export const CreateDmProps = Schema.Struct({ session: Session })
+export const CreateDmProps = Schema.Struct({ initialUserId: Schema.optionalKey(UserId), session: Session })
 export type CreateDmProps = typeof CreateDmProps.Type
 
 export const CreateDmModel = Schema.Struct({
@@ -197,7 +197,12 @@ export const CreateDmModalNoDeps = Tessera.component({
 	events: ModalEvents,
 	restore: (model) => ({ ...model, submitting: false }),
 }).make({
-	init: () => ({ search: TextField.empty, selected: [], users: [], submitting: false }),
+	init: ({ props }) => ({
+		search: TextField.empty,
+		selected: props.initialUserId ? [props.initialUserId] : [],
+		users: [],
+		submitting: false,
+	}),
 	update: {
 		ChangedSearch: ($, { payload }) =>
 			$.evolve({ search: (search) => TextField.changed(search, payload) }),

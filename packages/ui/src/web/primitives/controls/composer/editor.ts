@@ -37,6 +37,7 @@ export interface ComposerEditor {
 	readonly renamed: () => void
 	/** Focuses and selects `start..end`, offsets in the markdown text (clamped). */
 	readonly select: (start: number, end: number) => void
+	readonly readSelection: () => { start: number; end: number } | undefined
 	/** Ends the view and its document listeners. */
 	readonly destroy: () => void
 }
@@ -120,6 +121,9 @@ export const createEditor = (mount: HTMLElement, host: EditorHost): ComposerEdit
 		{ mount },
 		{
 			state,
+			// Chromium inserts nonbreaking spaces into contenteditable without pre-wrap,
+			// changing the draft and hiding triggers following a space.
+			attributes: { style: "white-space: pre-wrap" },
 			editable: () => editable,
 			nodeViews: { mention: mentionView(host) },
 			handlePaste: (current, event) => {
@@ -158,7 +162,16 @@ export const createEditor = (mount: HTMLElement, host: EditorHost): ComposerEdit
 		},
 		refresh: () => view.dispatch(view.state.tr),
 		renamed: () => view.setProps({ nodeViews: { mention: mentionView(host) } }),
+		readSelection: () => {
+			if (!view.hasFocus() || view.composing) return undefined
+			const { doc, selection } = view.state
+			return {
+				start: toMarkdown(doc.cut(0, selection.from)).length,
+				end: toMarkdown(doc.cut(0, selection.to)).length,
+			}
+		},
 		select: (start, end) => {
+			if (view.composing) return
 			const { doc } = view.state
 			const from = positionAt(doc, Math.min(start, end))
 			const to = positionAt(doc, Math.max(start, end))

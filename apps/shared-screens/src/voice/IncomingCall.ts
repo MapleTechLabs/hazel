@@ -5,9 +5,8 @@
  * joins it anywhere, or `DM_CALL_RING_MS` passes. The phone app rings from a push
  * (`apps/backend/src/worker/objects/user/call-ring.ts`).
  *
- * Where the host rings in a window of its own (the desktop app, over every other app:
- * `CallHost.ringWindow`) nothing is drawn here; elsewhere it is a card over the page, at the top on a
- * phone. The ringtone is the host's (`CallHost.ringtone`). Accept opens the DM and joins its
+ * Keep the in-app card until this call has a visible host window. Restore it if that window goes
+ * away before an answer. On a phone the card appears at the top of the page. The ringtone is the host's (`CallHost.ringtone`). Accept opens the DM and joins its
  * call (`JoinVoice`, which `VoiceCall.ts` hears); a call the user is in already is replaced, as a
  * call header's button would.
  */
@@ -26,6 +25,8 @@ export const IncomingCallMessage = UiSchema.TaggedEnum({
 	ReceivedRows: { rows: Schema.Array(DmCallRow) },
 	TickedClock: { nowMs: Schema.Finite },
 	PressedAccept: { key: Schema.String },
+	SystemFallback: { key: Schema.String, allowed: Schema.Boolean },
+	WindowChanged: { key: Schema.String, visible: Schema.Boolean },
 	PressedDecline: { key: Schema.String },
 })
 export type IncomingCallMessage = typeof IncomingCallMessage.Type
@@ -37,6 +38,8 @@ const IncomingCallModel = Schema.Struct({
 	rows: Schema.Array(DmCallRow),
 	nowMs: Schema.Finite,
 	/** Calls answered or declined here (`callKeyOf`): they never ring again. */
+	windowKey: Schema.NullOr(Schema.String),
+	inlineKey: Schema.NullOr(Schema.String),
 	handled: Schema.Array(Schema.String),
 })
 type IncomingCallModel = typeof IncomingCallModel.Type
@@ -47,7 +50,7 @@ const IncomingCallProps = Schema.Struct({
 	orgSlug: Schema.String,
 	soundEnabled: Schema.Boolean,
 	soundVolume: Schema.Finite,
-	/** The host rings in a window of its own (`CallHost.ringWindow`): no card here then. */
+	/** The system owns ringing (e.g. phone CallKit). Desktop readiness is per call. */
 	ringsElsewhere: Schema.Boolean,
 })
 
@@ -158,17 +161,43 @@ export const IncomingCall = Tessera.component({
 	message: IncomingCallMessage,
 	restore: false,
 }).make({
-	init: () => ({ rows: [], nowMs: Date.now(), handled: [] }),
+	init: () => ({ rows: [], nowMs: Date.now(), handled: [], windowKey: null, inlineKey: null }),
 	update: ($, message) => {
+		const live = (key: string) => ringingOf($.model, $.props.userId)?.key === key
+		const current = (key: string) => live(key) && (!$.props.ringsElsewhere || $.model.inlineKey === key)
 		const handle = (key: string) =>
-			$.evolve({ handled: (handled) => [...handled.filter((k) => k !== key), key].slice(-MAX_HANDLED) })
+			$.evolve({
+				windowKey: () => null,
+				inlineKey: () => null,
+				handled: (handled) => [...handled.filter((k) => k !== key), key].slice(-MAX_HANDLED),
+			})
 		return IncomingCallMessage.match(message, {
-			ReceivedRows: ({ rows }) => $.evolve({ rows: () => rows }),
-			TickedClock: ({ nowMs }) => $.evolve({ nowMs: () => nowMs }),
-			PressedDecline: ({ key }) => handle(key),
+			SystemFallback: ({ key, allowed }) =>
+				$.props.ringsElsewhere && live(key)
+					? $.evolve({ inlineKey: () => (allowed ? key : null) })
+					: $,
+			WindowChanged: ({ key, visible }) =>
+				current(key) ? $.evolve({ windowKey: () => (visible ? key : null) }) : $,
+			ReceivedRows: ({ rows }) =>
+				$.evolve({
+					rows: () => rows,
+					inlineKey: (key) =>
+						ringingOf({ ...$.model, rows }, $.props.userId)?.key === key ? key : null,
+					windowKey: (key) =>
+						ringingOf({ ...$.model, rows }, $.props.userId)?.key === key ? key : null,
+				}),
+			TickedClock: ({ nowMs }) =>
+				$.evolve({
+					nowMs: () => nowMs,
+					inlineKey: (key) =>
+						ringingOf({ ...$.model, nowMs }, $.props.userId)?.key === key ? key : null,
+					windowKey: (key) =>
+						ringingOf({ ...$.model, nowMs }, $.props.userId)?.key === key ? key : null,
+				}),
+			PressedDecline: ({ key }) => (current(key) ? handle(key) : $),
 			PressedAccept: ({ key }) => {
 				const call = ringingOf($.model, $.props.userId)
-				if (call === null || call.key !== key) return handle(key)
+				if (call === null || !current(key)) return $
 				const channelId = call.channelId
 				return handle(key).run(
 					Navigate.make({
@@ -204,24 +233,42 @@ export const IncomingCall = Tessera.component({
 			Subscription.make("popup", [ringKey], ([key]) =>
 				key === "" || call === null
 					? Stream.empty
-					: fromHost((host) =>
-							host.ringWindow({
-								caller: call.callerName,
-								subtitle: subtitleOf(call),
-								avatarUrl: call.callerAvatarUrl,
-							}),
-						).pipe(
-							Stream.map((action) =>
-								action === "accept" ? M.PressedAccept({ key }) : M.PressedDecline({ key }),
+					: props.ringsElsewhere
+						? fromHost(
+								(host) =>
+									host.systemFallback?.(call.channelId, call.startedAtMs) ?? Stream.empty,
+							).pipe(
+								Stream.map((allowed): IncomingCallMessage =>
+									M.SystemFallback({ key, allowed }),
+								),
+							)
+						: fromHost((host) =>
+								host.ringWindow({
+									caller: call.callerName,
+									subtitle: subtitleOf(call),
+									avatarUrl: call.callerAvatarUrl,
+								}),
+							).pipe(
+								Stream.map((action): IncomingCallMessage =>
+									action === "ready" || action === "fallback"
+										? M.WindowChanged({ key, visible: action === "ready" })
+										: action === "accept"
+											? M.PressedAccept({ key })
+											: M.PressedDecline({ key }),
+								),
 							),
-						),
 			),
 		]
 	},
 	view: (h, model) => {
 		const call = ringingOf(model, h.props.userId)
 		// The host rings in its own window; nothing here then.
-		if (call === null || h.props.ringsElsewhere) return h.stack
+		if (
+			call === null ||
+			(h.props.ringsElsewhere && model.inlineKey !== call.key) ||
+			model.windowKey === call.key
+		)
+			return h.stack
 		return card(h, call)
 	},
 })

@@ -5,10 +5,14 @@ import SwiftUI
 // keeps the keyboard up, so typing goes on into a field the Model cleared. `submitLabel`
 // (`p5-submit-label`, `FieldSubmit`) names the return key and what it does.
 struct HzTextField: View {
+    nonisolated static let protectedEntry: HostFeature = .protectedEntry
+    nonisolated static let explicitCopy: HostFeature = .explicitCopy
+
     let tree: Tree
     let node: Node
     @State private var input = RevisionedText()
     @FocusState private var focused: Bool
+    @State private var revealed = false
     @State private var hovering = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var scheme
@@ -25,7 +29,7 @@ struct HzTextField: View {
         var states: Set<TesseraTheme.State> = disabled ? [.disabled] : []
         if hovering { states.insert(.hover) }
         let s = TesseraTheme.Recipes.textField.styles(
-            ["label", "caption", "required", "control", "prefix", "input", "suffix", "description", "error"],
+            ["label", "caption", "required", "control", "prefix", "input", "suffix", "reveal", "copy", "description", "error"],
             flags: flags, states: states, sizeClass: sizeClass)
         // The recipe's `control` is the box; `input` is the text inside it, between optional affixes.
         let control = s["control"]!, field = s["input"]!
@@ -35,25 +39,54 @@ struct HzTextField: View {
                            description: node.string("description"), error: error, sizeClass: sizeClass) {
             HStack(spacing: control.gap ?? 0) {
                 if let prefix = node.string("prefix") { Text(prefix).hzText(s["prefix"]!, sizeClass) }
-                // Read-only keeps focus and selection; writes are dropped, so the text never changes.
-                TextField(text: readOnly ? .constant(input.text) : input.binding, selection: $input.selection,
-                          prompt: Text(node.string("placeholder") ?? "").foregroundStyle(TesseraTheme.Colors.mutedFg.color)) {
-                    Text(label)
+                let secret = node.flag("secret")
+                let prompt = Text(node.string("placeholder") ?? "").foregroundStyle(TesseraTheme.Colors.mutedFg.color)
+                let value = Binding<String>(get: { input.text }, set: { next in
+                    guard !readOnly else { return }
+                    let limit = node[prop: "maxLength"]?.number.flatMap { Int(exactly: $0) } ?? 0
+                    input.type(limit > 0 ? String(next.prefix(limit)) : next)
+                })
+                Group {
+                    if secret && !revealed {
+                        SecureField(text: value, prompt: prompt) { Text(label) }
+                            .accessibilityValue(Text("Protected"))
+                    } else {
+                        TextField(text: value, selection: $input.selection, prompt: prompt) { Text(label) }
+                    }
                 }
+                .privacySensitive(secret)
+                .keyboardType(keyboard)
                 .font(field.controlFont(sizeClass))
                 .foregroundStyle(field.color?.color ?? .primary)
                 .frame(minHeight: field.lineHeight(sizeClass))
                 .padding(.vertical, field.paddingY ?? 0)
-                .textInputAutocapitalization(node.flag("monospace") ? .never : nil)
-                .autocorrectionDisabled(node.flag("monospace"))
+                .textInputAutocapitalization(secret || keyboard != .default || node.flag("monospace") ? .never : nil)
+                .autocorrectionDisabled(secret || keyboard != .default || node.flag("monospace"))
                 .submitLabel(FieldSubmit.label(node, default: "default"))
                 .focused($focused)
-                .disabled(disabled)
+                .disabled(disabled || (readOnly && secret))
                 .onSubmit {
                     FieldSubmit.run(tree, node, default: "default", submit: input.submit, focused: $focused)
                 }
                 .accessibilityLabel(label)
                 .accessibilityIdentifier("ts-textField")
+                if secret {
+                    FieldAction(label: revealed ? "Hide" : "Reveal", symbol: revealed ? "eye.slash" : "eye", style: s["reveal"]) {
+                        revealed.toggle()
+                    }
+                    .frame(width: 44, height: 44)
+                    .frame(height: field.lineHeight(sizeClass) + 2 * (field.paddingY ?? 0))
+                    .disabled(disabled)
+                }
+                if node.flag("copyable"), tree.handles(node.id, "copy") {
+                    FieldAction(label: "Copy", symbol: "doc.on.doc", style: s["copy"]) {
+                        guard tree.node(node.id) === node, !tree.isRetired(node.id) else { return }
+                        tree.fire(node.id, "copy")
+                    }
+                    .frame(width: 44, height: 44)
+                    .frame(height: field.lineHeight(sizeClass) + 2 * (field.paddingY ?? 0))
+                    .disabled(disabled)
+                }
                 if let suffix = node.string("suffix") { Text(suffix).hzText(s["suffix"]!, sizeClass) }
             }
             .hzControlBox(control, scheme)
@@ -62,6 +95,20 @@ struct HzTextField: View {
             .animation(controlAnimation(control, reduceMotion: reduceMotion), value: hovering)
         }
         .hzTextControl(tree, node, input, focused: $focused)
+        .onAppear { if node.flag("autofocus") && !disabled && !readOnly { focused = true } }
+        .onChange(of: node.flag("secret")) { revealed = false }
+        .onChange(of: node[prop: "value"]) { if readOnly { revealed = false } }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in revealed = false }
+        .onDisappear { revealed = false }
+    }
+
+    private var keyboard: UIKeyboardType {
+        switch node.string("inputKind") {
+        case "url": .URL
+        case "email": .emailAddress
+        case "number": .numberPad
+        default: .default
+        }
     }
 }
 
@@ -104,5 +151,25 @@ struct FieldLayout<Control: View>: View {
         }
         .frame(maxWidth: root.fill == true ? .infinity : nil, alignment: .leading)
         .opacity(root.opacity ?? 1)
+    }
+}
+
+
+/// Explicit controls beside a protected value. Read-only applies to the editor alone.
+struct FieldAction: UIViewRepresentable {
+    let label: String
+    let symbol: String
+    var style: TesseraTheme.Style? = nil
+    let perform: () -> Void
+
+    func makeUIView(context: Context) -> UIButton { UIButton(type: .system) }
+
+    func updateUIView(_ button: UIButton, context: Context) {
+        button.isEnabled = context.environment.isEnabled
+        button.tintColor = style?.color?.uiColor ?? TesseraTheme.Colors.mutedFg.uiColor
+        let config = UIImage.SymbolConfiguration(pointSize: (style?.size ?? 18) * 0.8, weight: .medium)
+        button.setImage(UIImage(systemName: symbol, withConfiguration: config), for: .normal)
+        button.accessibilityLabel = label
+        button.addAction(UIAction(identifier: .init("fieldAction")) { _ in perform() }, for: .touchUpInside)
     }
 }

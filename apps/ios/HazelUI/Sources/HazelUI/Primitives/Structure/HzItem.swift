@@ -106,17 +106,21 @@ private struct ItemRow: View {
                        "titleLines": node[prop: "titleLines"]?.string ?? "1",
                        "subtitleLines": node[prop: "subtitleLines"]?.string ?? "1",
                        "style": node[prop: "style"]?.string ?? "row"]
-        let flags = Set(["muted", "destructive"].filter { node[prop: $0]?.bool == true })
+        let flags = Set(["muted", "destructive", "current"].filter { node[prop: $0]?.bool == true })
         return recipe.style(part: part, options: options, flags: flags, states: interaction.union(viewStates),
                             sizeClass: sizeClass)
     }
 
     var body: some View {
         let control = style("control")
+        // Row actions share the height of the padded text. Padding the button as well
+        // made otherwise identical rows jump in height when the action appeared.
+        let hasActions = !large && (tree.slot("actions", of: node)?.children.isEmpty == false || !primary.isEmpty)
+        let box = hasActions ? control.merged(TesseraTheme.Style(paddingY: 0)) : control
         Group {
-            if large { largeRow(control) } else { regularRow(control) }
+            if large { largeRow(control) } else { regularRow(control, padLabel: hasActions) }
         }
-        .hzBox(control)
+        .hzBox(box)
         .hzBorder(control)
         .overlay(alignment: .leading) { if unread == "pip" { UnreadPip() } }
         .overlay(alignment: .bottomLeading) { if nested != "none" { ThreadElbow(last: nested == "last") } }
@@ -124,19 +128,27 @@ private struct ItemRow: View {
     }
 
     /// The sidebar row: one line of slots and text, centred.
-    private func regularRow(_ control: TesseraTheme.Style) -> some View {
+    private func regularRow(_ control: TesseraTheme.Style, padLabel: Bool) -> some View {
         HStack(spacing: control.gap ?? 0) {
             HStack(spacing: control.gap ?? 0) {
                 if unread == "dot" { UnreadDot() }
                 ItemSlot(tree: tree, node: node, name: "leading", style: style("leading"))
                 ChildrenView(tree: tree, node: node)
                 VStack(alignment: .leading, spacing: 0) {
-                    lines("title", control)
+                    if let detail = node[prop: "detail"]?.string, !detail.isEmpty {
+                        HStack(spacing: control.gap ?? 0) {
+                            lines("title", control).layoutPriority(1)
+                            lines("detail", control)
+                        }
+                    } else {
+                        lines("title", control)
+                    }
                     lines("subtitle", control)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 badge
             }
+            .padding(.vertical, padLabel ? control.paddingY ?? 0 : 0)
             .modifier(RowLabel(node: node, unread: unread, press: press, more: more))
             ItemSlot(tree: tree, node: node, name: "trailing", style: style("trailing"))
             ItemSlot(tree: tree, node: node, name: "actions", style: style("trailing"))
@@ -294,8 +306,9 @@ private struct RowLabel: ViewModifier {
         content
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
-            .accessibilityValue(node[prop: "subtitle"]?.string ?? "")
-            .accessibilityAddTraits(node[prop: "selected"]?.bool == true ? [.isButton, .isSelected] : .isButton)
+            .accessibilityValue(["detail", "subtitle"].compactMap { node[prop: $0]?.string }
+                .filter { !$0.isEmpty }.joined(separator: ", "))
+            .accessibilityAddTraits(node.flag("selected") || node.flag("current") ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { press() }
             .modifier(MoreAction(action: more))
     }

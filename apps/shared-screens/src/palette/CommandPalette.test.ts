@@ -84,8 +84,12 @@ const labelsIn = (s: Steps, title: string) =>
 const propOf = (s: Steps, name: string) => s.get(paletteNode).props?.[name]
 
 /** Typing in the field: the edit the palette reports, over the Model's latest revision. */
-const typed = (s: Steps, text: string) =>
-	s.fire(paletteNode, "change", { value: text, rev: 1 + Number(text.length), edit: 0 })
+const revisions = new WeakMap<Steps, number>()
+const typed = (s: Steps, text: string) => {
+	const rev = (revisions.get(s) ?? 0) + 1
+	revisions.set(s, rev)
+	return s.fire(paletteNode, "change", { value: text, rev, edit: 0 })
+}
 const select = (s: Steps, id: string) => s.fire(paletteNode, "select", { id })
 
 const channels = PaletteMessage.UpdatedChannels({

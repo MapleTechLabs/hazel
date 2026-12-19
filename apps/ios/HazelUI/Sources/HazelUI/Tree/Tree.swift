@@ -27,6 +27,7 @@ public enum TreeError: Error, Equatable {
     case outOfOrder(expected: Int, got: Int)
     case unknownNode(NodeId)
     case duplicateNode(NodeId)
+    case invalidStructure(NodeId)
     /// A `reset` batch holds the tree as it is: creates, props, text, events, inserts, detaches, commands.
     case removeInReset(NodeId)
 }
@@ -71,6 +72,12 @@ public final class Tree {
         let args: JSONValue
     }
 
+    private struct Active {
+        let owner: NodeId
+        let token: UUID
+        let task: Task<Void, Never>
+    }
+    private var running: [Int: Active] = [:]
     private var handlers: [NodeId: Handler] = [:]
     /// Nodes a view keeps past their removal (an exiting toast), and the held ones already removed.
     private var holds: [NodeId: Int] = [:]
@@ -86,10 +93,65 @@ public final class Tree {
     public var count: Int { nodes.count }
     public func node(_ id: NodeId) -> Node? { nodes[id] }
 
+    /// Shadow only the changed edges. Reads walk through the shadow into the committed graph.
+    /// No Observation writes, command dispatch, hold release or responder changes during validation.
+    private func validate(_ batch: Batch) throws {
+        var created = Set<NodeId>(), removed = Set<NodeId>(), unlinked = Set<NodeId>()
+        var parents: [NodeId: NodeId] = [:]
+        var requests = Set(waiting.values.flatMap { $0.map(\.request) })
+        func exists(_ id: NodeId) -> Bool {
+            id == Self.rootId || created.contains(id) || (!batch.reset && nodes[id] != nil)
+        }
+        func parent(_ id: NodeId) -> NodeId? {
+            if let next = parents[id] { return next }
+            return batch.reset || created.contains(id) || unlinked.contains(id) ? nil : nodes[id]?.parent
+        }
+        func check(_ id: NodeId, excluding child: NodeId? = nil) throws {
+            var next: NodeId? = id
+            while let at = next {
+                guard exists(at), !removed.contains(at), batch.reset || !retired.contains(at) else { throw TreeError.unknownNode(at) }
+                if at == child { throw TreeError.invalidStructure(at) }
+                next = parent(at)
+            }
+        }
+        for op in batch.ops {
+            switch op {
+            case let .create(id, _):
+                guard id > 0, !exists(id) else { throw TreeError.duplicateNode(id) }
+                created.insert(id)
+            case let .insert(owner, id, before):
+                guard id != Self.rootId else { throw TreeError.invalidStructure(id) }
+                try check(id)
+                try check(owner, excluding: id)
+                if let before {
+                    try check(before)
+                    guard before != id, parent(before) == owner else { throw TreeError.invalidStructure(before) }
+                }
+                parents[id] = owner
+            case let .detach(id):
+                try check(id)
+                guard id != Self.rootId else { throw TreeError.invalidStructure(id) }
+                parents[id] = nil
+                unlinked.insert(id)
+            case let .remove(id):
+                if batch.reset { throw TreeError.removeInReset(id) }
+                try check(id)
+                guard id != Self.rootId else { throw TreeError.invalidStructure(id) }
+                removed.insert(id)
+            case let .command(request, id, _, _):
+                try check(id)
+                guard requests.insert(request).inserted, running[request] == nil else { throw TreeError.invalidStructure(id) }
+            case let .text(id, _), let .props(id, _), let .events(id, _): try check(id)
+            }
+        }
+    }
+
     /// Applies one batch. Batches must arrive in sequence: a gap means the tree is wrong. Commands run
     /// after the batch's tree ops, so a command may target a node the same batch created. A `reset`
     /// batch is the whole tree, taken at any `seq` (`applyReset`).
     public func apply(_ batch: Batch) throws {
+        guard batch.seq > lastSeq else { throw TreeError.outOfOrder(expected: lastSeq + 1, got: batch.seq) }
+        try validate(batch)
         if batch.reset { return try applyReset(batch) }
         guard batch.seq == lastSeq + 1 else { throw TreeError.outOfOrder(expected: lastSeq + 1, got: batch.seq) }
         touched.removeAll(keepingCapacity: true)
@@ -249,6 +311,7 @@ public final class Tree {
             linger(node)
         }
         for (id, node) in nodes where kept[id] !== node && !lingering.contains(id) {
+            cancelCommands(id)
             handlers.removeValue(forKey: id)
             for command in waiting.removeValue(forKey: id) ?? [] {
                 reply(command.request, ok: false, .string("node \(id) was removed"))
@@ -290,6 +353,7 @@ public final class Tree {
     }
 
     private func free(_ node: Node) {
+        cancelCommands(node.id)
         // A held subtree leaves the tree but stays readable until its holder lets go (`release`).
         if holds[node.id] != nil {
             node.parent = nil
@@ -327,6 +391,20 @@ public final class Tree {
     /// Whether `id` is out of the tree and kept only by a hold.
     public func isRetired(_ id: NodeId) -> Bool { retired.contains(id) }
 
+    /// Descendants of a held row stay readable but cannot receive actions.
+    func insideRetiredSubtree(_ id: NodeId) -> Bool {
+        var current: NodeId? = id
+        while let at = current {
+            if retired.contains(at) { return true }
+            current = nodes[at]?.parent
+        }
+        return false
+    }
+
+    /// The last activated bitmap list can resolve its own run from live row geometry.
+    /// A weak lookup is scoped to this tree, never the process or a cached screen rect.
+    var activeListRun: ((String,Int) -> CGRect?)?
+
     // MARK: events
 
     /// Whether `event` on `id` reaches a handler: the JS host looks it up on the node, then its
@@ -344,6 +422,7 @@ public final class Tree {
     /// the event; it is sent either way, since JS decides.
     @discardableResult
     public func fire(_ id: NodeId, _ event: String, _ payload: JSONValue = .object([:])) -> Bool {
+        guard !insideRetiredSubtree(id), nodes[id] != nil else { return false }
         outbound?(.fire(id: id, event: event, payload: payload, seq: lastSeq))
         return handles(id, event)
     }
@@ -355,19 +434,20 @@ public final class Tree {
     @discardableResult
     public func setCommandHandler(_ id: NodeId, _ run: @escaping CommandHandler) -> UUID {
         let token = UUID()
+        cancelCommands(id)
         handlers[id] = Handler(token: token, run: run)
         for command in waiting.removeValue(forKey: id) ?? [] { dispatch(id, command) }
         return token
     }
 
     public func removeCommandHandler(_ id: NodeId, token: UUID) {
-        if handlers[id]?.token == token { handlers.removeValue(forKey: id) }
+        if handlers[id]?.token == token { handlers.removeValue(forKey: id); cancelCommands(id) }
     }
 
     /// Exactly one reply per request: from the handler, or a failure when the node is removed or no
     /// handler appears within `commandTimeout`.
     private func dispatch(_ id: NodeId, _ command: PendingCommand) {
-        guard nodes[id] != nil else {
+        guard nodes[id] != nil, !insideRetiredSubtree(id) else {
             reply(command.request, ok: false, .string("node \(id) was removed"))
             return
         }
@@ -380,16 +460,40 @@ public final class Tree {
             }
             return
         }
-        Task {
+        let request = command.request
+        let timeout = commandTimeout
+        let invocation = UUID()
+        let task = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
             do {
+                guard self.handlers[id]?.token == handler.token else { throw CommandError("view replaced") }
                 let result = try await handler.run(command.name, command.args)
-                self.reply(command.request, ok: true, result)
-            } catch let error as CommandError {
-                self.reply(command.request, ok: false, .string(error.message))
+                guard self.handlers[id]?.token == handler.token else { throw CommandError("view replaced") }
+                self.finish(request, invocation, ok: true, result)
             } catch {
-                self.reply(command.request, ok: false, .string("\(error)"))
+                self.finish(request, invocation, ok: false, .string((error as? CommandError)?.message ?? "command cancelled"))
             }
         }
+        running[request] = Active(owner: id, token: invocation, task: task)
+        Task { [weak self] in
+            try? await Task.sleep(for: timeout)
+            guard self?.running[request]?.token == invocation else { return }
+            self?.running[request]?.task.cancel()
+            self?.finish(request, invocation, ok: false, .string("timedOut"))
+        }
+    }
+
+    private func cancelCommands(_ id: NodeId) {
+        for (request, work) in running where work.owner == id {
+            work.task.cancel()
+            finish(request, work.token, ok: false, .string("view removed"))
+        }
+    }
+
+    private func finish(_ request: Int, _ token: UUID, ok: Bool, _ result: JSONValue) {
+        guard running[request]?.token == token else { return }
+        running.removeValue(forKey: request)
+        reply(request, ok: ok, result)
     }
 
     /// Runs `id`'s command handler from the native side (no request, no reply). Returns whether the node

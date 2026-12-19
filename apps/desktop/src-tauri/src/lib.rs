@@ -98,7 +98,11 @@ async fn auth_http(request: AuthRequest) -> Result<AuthResponse, String> {
         let mut builder = client.request(method, url);
         for (name, value) in request.headers {
             let lower = name.to_ascii_lowercase();
-            if lower == "origin" || lower == "cookie" || lower == "host" || lower.starts_with("sec-") {
+            if lower == "origin"
+                || lower == "cookie"
+                || lower == "host"
+                || lower.starts_with("sec-")
+            {
                 continue;
             }
             builder = builder.header(name, value);
@@ -115,7 +119,11 @@ async fn auth_http(request: AuthRequest) -> Result<AuthResponse, String> {
             .filter_map(|(name, value)| Some((name.to_string(), value.to_str().ok()?.to_string())))
             .collect();
         let body = response.text().await.map_err(|error| error.to_string())?;
-        Ok(AuthResponse { status, headers, body })
+        Ok(AuthResponse {
+            status,
+            headers,
+            body,
+        })
     }
     #[cfg(not(desktop))]
     {
@@ -155,7 +163,10 @@ fn cef_runtime() -> tauri_runtime_cef::Cef {
         "DialMediaRouteProvider",
     ]);
     #[cfg(debug_assertions)]
-    if let Some(port) = std::env::var("HAZEL_DEVTOOLS_PORT").ok().and_then(|port| port.parse().ok()) {
+    if let Some(port) = std::env::var("HAZEL_DEVTOOLS_PORT")
+        .ok()
+        .and_then(|port| port.parse().ok())
+    {
         return cef.remote_debugging(tauri_runtime_cef::RemoteDebugging::Port {
             port,
             allowed_origins: Vec::new(),
@@ -276,20 +287,10 @@ pub fn run() {
                     ],
                 )?;
 
-                let new_channel = MenuItem::with_id(
-                    app,
-                    "new_channel",
-                    "New Channel...",
-                    true,
-                    Some("CmdOrCtrl+Alt+N"),
-                )?;
-                let invite = MenuItem::with_id(
-                    app,
-                    "invite",
-                    "Invite People...",
-                    true,
-                    Some("CmdOrCtrl+Alt+I"),
-                )?;
+                let new_channel =
+                    MenuItem::with_id(app, "new_channel", "New Channel...", true, None::<&str>)?;
+                let invite =
+                    MenuItem::with_id(app, "invite", "Invite People...", true, None::<&str>)?;
 
                 let file_submenu = Submenu::with_items(
                     app,
@@ -337,8 +338,10 @@ pub fn run() {
                 )?;
 
                 #[cfg(target_os = "macos")]
-                let menu =
-                    Menu::with_items(app, &[&app_submenu, &file_submenu, &edit_submenu, &window_submenu])?;
+                let menu = Menu::with_items(
+                    app,
+                    &[&app_submenu, &file_submenu, &edit_submenu, &window_submenu],
+                )?;
                 #[cfg(not(target_os = "macos"))]
                 let menu = Menu::with_items(app, &[&app_submenu, &file_submenu, &edit_submenu])?;
                 app.set_menu(menu)?;

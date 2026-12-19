@@ -188,7 +188,7 @@ struct LeafAccessibility: View {
                     }
                 }
             ForEach(Array(layout.targets.enumerated()), id: \.offset) { _, target in
-                if target.event != "press" || layout.targets.count == 1 {
+                if target.event != "press" || target.payload.object?["id"] != nil || layout.targets.count == 1 {
                     Rectangle().fill(.clear)
                         .frame(width: target.rect.width, height: target.rect.height)
                         .offset(x: target.rect.minX, y: target.rect.minY)

@@ -49,7 +49,7 @@ struct HzSplitView: View {
     private var opensDetail: Bool {
         let sheetSidebar = node[prop: "sidebarSheet"]?.bool == true
         guard push != nil, !hasSidebar || sheetSidebar, let slot = tree.slot("detail", of: node) else { return false }
-        return !tree.content(of: slot).isEmpty
+        return tree.content(of: slot).contains { !$0.adaptiveHidden(.compact) }
     }
 
     @ViewBuilder private var layout: some View {
@@ -124,7 +124,7 @@ struct HzSplitView: View {
         let sheetSidebar = node[prop: "sidebarSheet"]?.bool == true
         guard push != nil, horizontal == .compact, !hasSidebar || sheetSidebar,
               let slot = tree.slot("detail", of: node) else { return nil }
-        let children = tree.content(of: slot)
+        let children = tree.content(of: slot).filter { !$0.adaptiveHidden(.compact) }
         return children.count > 1 ? slot.id : children.first?.id
     }
 

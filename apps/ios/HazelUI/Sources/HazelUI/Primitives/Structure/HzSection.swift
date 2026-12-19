@@ -79,8 +79,8 @@ private struct SectionHeader: View {
             } else {
                 Text(title).lineLimit(1).accessibilityAddTraits(.isHeader)
                     .hzText(style, sizeClass)
-                    .padding(.horizontal, style.paddingX ?? 0)
-                    .padding(.leading, style.paddingStart ?? 0)
+                    .padding(.leading, style.paddingStart ?? style.paddingX ?? 0)
+                    .padding(.trailing, style.paddingEnd ?? style.paddingX ?? 0)
                     .padding(.vertical, style.paddingY ?? 0)
                     .padding(.bottom, style.marginBottom ?? 0)
             }

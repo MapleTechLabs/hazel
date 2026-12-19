@@ -96,6 +96,11 @@ export interface ShellVoice {
 	readonly cue: (name: string, volume: number) => void
 	/** The system rings for the app's DM calls (CallKit): false in the simulator and China mainland. */
 	readonly systemRings: boolean
+	readonly canOfferAnswer?: (
+		channelId: string,
+		startedAt: number,
+		report: (allowed: boolean) => void,
+	) => void
 	/** The app carries the Broadcast extension, so a screen can be shared (`setScreenShare`). */
 	readonly canShareScreen: boolean
 }

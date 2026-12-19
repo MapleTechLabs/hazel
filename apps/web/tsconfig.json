@@ -1,6 +1,6 @@
 {
 	"extends": "../../tsconfig.base.json",
-	"include": ["src/**/*.ts", "vite.config.ts"],
+	"include": ["src/**/*.ts", "tests/**/*.ts", "vite.config.ts"],
 	"compilerOptions": {
 		"target": "ES2022",
 		"module": "ESNext",

@@ -1,5 +1,6 @@
 import AVFoundation
 import CallKit
+import UIKit
 import os
 
 /// The app's call as the system's own: CallKit shows it on the lock screen, in the Dynamic Island
@@ -25,7 +26,7 @@ import os
 @MainActor
 final class CallCenter: NSObject {
     static let shared = CallCenter()
-    static let log = Logger(subsystem: "sh.hazel.app", category: "callkit")
+    nonisolated static let log = Logger(subsystem: "sh.hazel.app", category: "callkit")
 
     /// The call CallKit knows now.
     struct Call {
@@ -72,6 +73,22 @@ final class CallCenter: NSObject {
     private let controller = CXCallController()
     private(set) var call: Call?
     private(set) var ringing: Ring?
+    private var pendingRing: Ring?
+    private var failedRing: Ring?
+
+    /// Never replace a system policy decision with another ringtone. The one
+    /// eligible failure is an unprovisioned provider in the foreground. The
+    /// signed-in script also checks that the same DM is still ringing.
+    func canOfferAnswer(channelId: String, startedAt: Double) -> Bool {
+        guard let ring = failedRing, ringing == nil, ring.channelId == channelId, ring.startedAt == startedAt,
+              Date().timeIntervalSince1970 * 1000 < startedAt + Self.ringSeconds * 1000 else { return false }
+        return UIApplication.shared.applicationState == .active
+    }
+
+    func forgetPresentation() {
+        pendingRing = nil
+        failedRing = nil
+    }
     /// Stops the ring when its time is up, or an answered call the script never joined.
     private var deadline: Task<Void, Never>?
     /// The mic state CallKit was last told (muted or deafened here), so its echo of the app's own
@@ -183,17 +200,29 @@ final class CallCenter: NSObject {
             return reportEnded(done: done)
         }
         let id = UUID()
+        let next = Ring(id: id, channelId: channelId, name: name, startedAt: startedAt)
+        pendingRing = next
+        failedRing = nil
         let update = Self.update(channelId: channelId, name: name)
         provider.reportNewIncomingCall(with: id, update: update) { error in
             Task { @MainActor in
                 let center = CallCenter.shared
-                if let error {
-                    // Do Not Disturb, a blocked handle, or a call already ringing: not this ring.
-                    CallCenter.log.log("[callkit] ring not shown: \(error.localizedDescription, privacy: .public)")
-                } else {
-                    center.replaceRing(Ring(id: id, channelId: channelId, name: name, startedAt: startedAt))
+                defer { done() }
+                guard center.pendingRing?.id == id else {
+                    if error == nil { center.provider.reportCall(with: id, endedAt: nil, reason: .remoteEnded) }
+                    return
                 }
-                done()
+                center.pendingRing = nil
+                if let error {
+                    let failure = error as NSError
+                    let unprovisioned = failure.domain == CXErrorDomainIncomingCall
+                        && failure.code == CXErrorCodeIncomingCallError.unentitled.rawValue
+                    // Unknown, filtered, protected, blocked and duplicate calls stay silent.
+                    if unprovisioned { center.failedRing = next }
+                    CallCenter.log.log("[callkit] presentation refused, code \(failure.code, privacy: .public)")
+                } else {
+                    center.replaceRing(next)
+                }
             }
         }
     }
@@ -220,7 +249,8 @@ final class CallCenter: NSObject {
     func ringEnded(channelId: String, startedAt: Double, reason: String, done: @escaping @MainActor () -> Void) {
         // By channel, not `startedAt`: in a group DM whose caller left before it ended, the API dates
         // the call from whoever is left; a new call in the channel replaces the ring anyway.
-        _ = startedAt
+        if failedRing?.channelId == channelId, failedRing?.startedAt == startedAt { failedRing = nil }
+        if pendingRing?.channelId == channelId, pendingRing?.startedAt == startedAt { pendingRing = nil }
         guard let ring = ringing, ring.channelId == channelId else {
             // Nothing rings for it (answered here, already over): iOS still wants a call for the push.
             return reportEnded(done: done)
@@ -292,6 +322,7 @@ final class CallCenter: NSObject {
 /// On the main queue (`setDelegate(_:queue: nil)`), so on the main actor.
 extension CallCenter: @preconcurrency CXProviderDelegate {
     func providerDidReset(_ provider: CXProvider) {
+        forgetPresentation()
         ringing = nil
         deadline?.cancel()
         guard let ended = call else { return }

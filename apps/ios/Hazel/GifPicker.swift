@@ -12,7 +12,9 @@ import UIKit
 @MainActor
 enum GifPickers {
     static func register() {
-        HazelExtensions.register("GifPicker", props: GifPickerProps.self, presents: true) { props, send in
+        HazelExtensions.register("GifPicker", props: GifPickerProps.self,
+                                events: ["select", "dismiss", "query", "category", "reachEnd", "retry", "retryCategories"],
+                                presents: true) { props, send in
             GifPickerSheet(props: props, send: send)
         }
     }

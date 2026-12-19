@@ -3,6 +3,7 @@
  * app's requests, each feature's host (`SidebarHost`, `DmsHost`, `ChannelPageHost`) and
  * the platform's ports. Everything else is shared (`shared-screens/src/*\/hosted.ts`, `phone/`).
  */
+import { MessageId } from "@hazel/schema"
 import { ClientData, HazelApiClientLayer } from "@hazel/client-data"
 import { Clipboard } from "@hazel/client-data/platform"
 import { type CurrentSession, signedOutSessionLayer } from "@hazel/shared-screens/app/current-session"
@@ -28,7 +29,7 @@ import type { SwitchOrganization } from "@hazel/shared-screens/shell/Chrome"
 import { voiceCallLayer } from "@hazel/shared-screens/voice/call-commands"
 import type { CallRequest } from "@hazel/shared-screens/voice/host"
 import { callChatCommandsLayer } from "@hazel/shared-screens/voice/stage-message"
-import { Effect, Layer, Queue, Stream } from "effect"
+import { Effect, Layer, Queue, Stream, Schema as WireSchema } from "effect"
 import { authFlowsJsc } from "./auth"
 import {
 	ClipboardJsc,
@@ -76,14 +77,23 @@ const requests = (signOut: Effect.Effect<void>, refreshUser: Effect.Effect<boole
 	Reload: ({ href }) => Effect.sync(() => appShell().restart(href)),
 	// Another page (a download, an OAuth redirect): the system opens it.
 	Leave: ({ href }) => Effect.sync(() => appShell().openUrl(href)),
-	// The modals the shell draws (Set status, Feedback) open over the screen; the rest are not here yet.
-	OpenModal: ({ modal }) =>
-		isPhoneModal(modal._tag)
+	OpenModal: ({ modal }) => {
+		if (modal._tag === "CreateDm") return Effect.sync(() => navigation.intend(ShellIntent.Compose({})))
+		if (modal._tag === "CustomerRawData" && typeof modal.json === "string") {
+			const intent = ShellIntent.CustomerRawData({ json: modal.json })
+			return Effect.sync(() => navigation.intend(intent))
+		}
+		if (modal._tag === "DeleteMessage" && WireSchema.is(MessageId)(modal.messageId)) {
+			const intent = ShellIntent.DeleteMessage({ messageId: modal.messageId })
+			return Effect.sync(() => navigation.intend(intent))
+		}
+		return isPhoneModal(modal._tag)
 			? Effect.sync(() => navigation.intend(ShellIntent.OpenModal({ modal: modal._tag })))
-			: notYet(modalLabelOf(modal._tag)),
+			: notYet(modalLabelOf(modal._tag))
+	},
 	OpenCommandPalette: () => notYet("Search"),
 	SignOut: () => signOut,
-	CreateDm: () => notYet("Starting a conversation"),
+	CreateDm: ({ userId }) => Effect.sync(() => navigation.intend(ShellIntent.Compose({ userId }))),
 	SetTheme: ({ preference }) => themeStore.set(preference),
 	SetSoundSettings: ({ settings }) => soundStore.set(settings),
 	SetKeybindings: () => notYet("Keyboard shortcuts"),
@@ -128,12 +138,15 @@ const desktopAppLayer = Layer.succeed(DesktopApp, {
 	version: Effect.succeed(null),
 })
 
+declare const __native: {
+	readonly clipboard: { readonly writeImage?: (url: string, done: (ok: boolean) => void) => void }
+}
 const featureHosts = Layer.mergeAll(
 	rootPageLayer,
 	desktopAppLayer,
 	// The phone shows no create-channel hint (`hintDismissed`).
 	Layer.succeed(SidebarHost, { dismissHint: Effect.void }),
-	Layer.succeed(DmsHost, { compose: notYet("Starting a conversation") }),
+	Layer.succeed(DmsHost, { compose: Effect.sync(() => navigation.intend(ShellIntent.Compose({}))) }),
 	// The channel page: a touch screen's (no shortcuts), its hubs, the composer's bot commands and GIFs.
 	ChannelPageHost.touch,
 	// The screen in front, set by the shell: a covered channel page clears no unread.
@@ -150,9 +163,20 @@ const featureHosts = Layer.mergeAll(
 		FilesHost,
 		Effect.map(Effect.service(Clipboard), (clipboard) =>
 			FilesHost.of({
-				download: (url) => Effect.sync(() => appShell().openUrl(url)),
+				download: (url) =>
+					Effect.sync(() => {
+						appShell().openUrl(url)
+						return "handedOff" as const
+					}),
 				open: (url) => Effect.sync(() => appShell().openUrl(url)),
-				copyImage: () => Effect.fail(new FilesHostError({ reason: "unavailable" })),
+				copyImage: (url) =>
+					Effect.callback<void, FilesHostError>((resume) => {
+						const write = __native.clipboard.writeImage
+						if (!write) return resume(Effect.fail(new FilesHostError({ reason: "unavailable" })))
+						write(url, (ok) =>
+							resume(ok ? Effect.void : Effect.fail(new FilesHostError({ reason: "denied" }))),
+						)
+					}),
 				copyText: (text) =>
 					clipboard
 						.write(text)

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { ChannelList } from "../demo/ChannelList.ts"
+import { ActivityChart, MeshBackground } from "../demo/extensions.ts"
 import { Rows, RowsMessage } from "../demo/Rows.ts"
 import { Tessera } from "../vocabulary/index.ts"
 import { makeNativeHost } from "./host.ts"
@@ -115,7 +116,9 @@ describe("native host wire", () => {
 	it("dedupes props by value and sends JSON for array and object props", async () => {
 		const sent: Array<Batch> = []
 		const batches = await Effect.gen(function* () {
-			const native = makeNativeHost((batch) => sent.push(batch))
+			const native = makeNativeHost((batch) => sent.push(batch), {
+				extensions: [MeshBackground, ActivityChart],
+			})
 			const sections = [
 				{ title: "Team", channels: [{ id: "c1", title: "general", symbol: "number", unread: 1 }] },
 			]

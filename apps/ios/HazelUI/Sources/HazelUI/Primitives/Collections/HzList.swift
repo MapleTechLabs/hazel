@@ -8,6 +8,8 @@ import UIKit
 /// in its place (`ListEntry.hosted`). Any other rows are SwiftUI views in a lazy stack. Both draw the `overlay`
 /// slot over the top edge, the `loading` skeleton, the edge spinners, and answer `scrollTo`.
 struct HzList: View {
+    nonisolated static let measuredJump: HostFeature = .measuredJump
+
     let tree: Tree
     let node: Node
 
@@ -44,12 +46,14 @@ struct HzList: View {
     enum Target {
         case edge(end: Bool)
         /// `selectText`: the row's text is selected too (a message menu's "Select Text").
-        case row(key: String, selectText: Bool)
+        case row(key: String, selectText: Bool, center: Bool)
+        case page(up: Bool)
 
         init?(_ args: JSONValue) {
-            if let to = args.object?["to"]?.string { self = .edge(end: to == "end") }
+            if let page = args.object?["page"]?.string, ["up","down"].contains(page) { self = .page(up: page == "up") }
+            else if let to = args.object?["to"]?.string, ["start","end"].contains(to) { self = .edge(end: to == "end") }
             else if let key = args.object?["key"]?.string {
-                self = .row(key: key, selectText: args.object?["selectText"]?.bool == true)
+                self = .row(key: key, selectText: args.object?["selectText"]?.bool == true, center: args.object?["center"]?.bool == true)
             } else { return nil }
         }
     }
@@ -129,6 +133,7 @@ final class ListBridge {
         view.onReachEnd = { [weak self] in self?.fire("reachEnd") }
         view.onPress = { [weak self] key, layout, point in
             guard let self, let row = self.tree.node(key) else { return }
+            self.trackRun(row)
             LeafEvents.press(self.tree, row, layout, at: point)
         }
         view.onLongPress = { [weak self] key in
@@ -143,7 +148,8 @@ final class ListBridge {
             if gone { self?.hostedHeights[key] = nil }
         }
         view.onAccessibilityEvent = { [weak self] key, event, payload in
-            guard let self, self.tree.node(key) != nil else { return }
+            guard let self, let row = self.tree.node(key) else { return }
+            if event == "pressMention" { self.trackRun(row) }
             self.tree.fire(key, event, payload)
         }
         commands = tree.setCommandHandler(node.id) { [weak self] name, args in
@@ -152,18 +158,39 @@ final class ListBridge {
             let animated = !UIAccessibility.isReduceMotionEnabled
             switch target {
             case let .edge(end): view.scroll(toEdge: end, animated: animated)
-            case let .row(key, selectText):
+            case let .page(up): view.page(up: up)
+            case let .row(key, selectText, center):
+                // Resolve against the committed children even when pagination and
+                // the command arrived together. A single yield need not drain main.
+                self.flushChanges()
+                try Task.checkCancellation()
+                guard self.view === view else { throw CommandError("list replaced") }
                 let rows = self.source.keys.map { self.tree.node($0) }
                 guard let index = rows.indices.first(where: { i in rows[i].map { HzList.key($0, at: i) == key } ?? false })
                 else { throw CommandError("ts:list has no row \(key)") }
                 // "Select Text" comes from the row's own menu, so the row is on screen: no scroll.
-                if selectText { view.selectText(self.source.keys[index]) } else { view.scroll(toRow: index, animated: animated) }
+                let id = self.source.keys[index]
+                if selectText { view.selectText(id) }
+                else {
+                    let observed = try view.reveal(id, center: center)
+                    guard let row = self.tree.node(id), var receipt = observed.object else { throw CommandError("row removed") }
+                    receipt["key"] = .string(HzList.key(row, at: index))
+                    return .object(receipt)
+                }
             }
             return .null
         }
         apply(props: node.props)
         watchChildren()
         reload(touched: [node.id])
+    }
+
+    private func trackRun(_ row: Node) {
+        tree.activeListRun = { [weak self, weak row] key, run in
+            guard let self, let row, self.tree.node(row.id) === row, !self.tree.insideRetiredSubtree(row.id),
+                  row.string("key") == key else { return nil }
+            return self.view?.windowFrame(ofMention: run, in: row.id)
+        }
     }
 
     func detach() {
@@ -228,15 +255,17 @@ final class ListBridge {
         guard !scheduled else { return }
         scheduled = true
         DispatchQueue.main.async { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.scheduled = false
-                let touched = self.pending
-                self.pending = []
-                if touched.contains(self.node.id) { self.watchChildren() }
-                self.reload(touched: touched)
-            }
+            MainActor.assumeIsolated { self?.flushChanges() }
         }
+    }
+
+    private func flushChanges() {
+        guard scheduled else { return }
+        scheduled = false
+        let touched = pending
+        pending = []
+        if touched.contains(node.id) { watchChildren() }
+        reload(touched: touched)
     }
 
     private func reload(touched: Set<NodeId>) {
@@ -329,13 +358,14 @@ private struct StackList: View {
             commands = tree.setCommandHandler(node.id) { name, args in
                 guard name == .scrollTo, let target = HzList.Target(args) else { throw CommandError("ts:list does not handle \(name.rawValue)") }
                 let motion: Animation? = UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: TesseraTheme.duration["normal"] ?? 0.2)
-                withAnimation(motion) {
+                try withAnimation(motion) {
                     switch target {
                     case let .edge(end): position.scrollTo(edge: end ? .bottom : .top)
                     // A plain list has no native text selection: it only scrolls.
-                    case let .row(key, _):
-                        guard let index = HzList.index(of: key, in: tree.content(of: node)) else { return }
-                        position.scrollTo(id: index)
+                    case .page: throw CommandError("page unavailable")
+                    case let .row(key, _, center):
+                        guard let index = HzList.index(of: key, in: tree.content(of: node)) else { throw CommandError("row missing") }
+                        position.scrollTo(id: index, anchor: center ? .center : nil)
                     }
                 }
                 return .null

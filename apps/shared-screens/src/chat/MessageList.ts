@@ -184,6 +184,7 @@ export const MessageListModel = Schema.Struct({
 	jump: Schema.NullOr(
 		Schema.Union([
 			Schema.TaggedStruct("Locating", { messageId: MessageId }),
+			Schema.TaggedStruct("Scrolling", { messageId: MessageId }),
 			Schema.TaggedStruct("Located", { messageId: MessageId }),
 		]),
 	),
@@ -535,8 +536,8 @@ const shows = (model: MessageListModel, id: MessageId) =>
 
 /** A jump lands on `id`: the list centers its row, which shows highlighted for a moment. */
 const landing = (model: MessageListModel, id: MessageId) => ({
-	model: { ...model, jump: null, highlight: id },
-	commands: [ScrollToRow.make({ key: id, center: true }), EndHighlight.make({ messageId: id })] as const,
+	model: { ...model, jump: { _tag: "Scrolling" as const, messageId: id }, highlight: null },
+	commands: [ScrollToRow.make({ key: id, center: true })] as const,
 })
 
 /** A jump to `id`: at once when its row is shown, else after the history is paged back to it. */
@@ -831,6 +832,16 @@ export const MessageList = Tessera.component({
 			return limit === $.model.limit
 				? located
 				: located.run(MoveWindow.make({ channelId: $.props.channelId, limit }))
+		},
+		ScrollFinished: ($, { key, applied }) => {
+			const jump = $.model.jump
+			if (jump?._tag !== "Scrolling" || jump.messageId !== key) return $.model
+			const messageId = jump.messageId
+			if (!applied || !shows($.model, messageId))
+				return $.evolve({ jump: () => null }).run(notFoundToast)
+			return $.evolve({ jump: () => null, highlight: () => messageId }).run(
+				EndHighlight.make({ messageId }),
+			)
 		},
 		EndedHighlight: ($, { messageId }) =>
 			$.model.highlight === messageId ? $.evolve({ highlight: () => null }) : $.model,

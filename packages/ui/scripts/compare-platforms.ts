@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { Schema } from "effect"
 import { decodePng, type Image } from "./png.ts"
+import { expectedCases, checkMatrix } from "./fixture-matrix.ts"
 import { runs, webShotName } from "./shoot.ts"
 
 /**
@@ -9,9 +10,9 @@ import { runs, webShotName } from "./shoot.ts"
  *
  * The web runner (`test:web`) writes each case's shot to `src/conformance/__shots__/<theme>-<size>/`;
  * HazelUI's references are committed in `apps/ios/HazelUI/Tests/HazelUITests/__snapshots__/<tag>/`. Both
- * are 2x. The size classes are drawn at different widths (web 1180 and 390, iOS 820 and 402), the web
- * pads an inline case and HazelUI does not, and the cases lay out from the top leading corner: so each
- * shot loses its margin, and a pair is compared over the box both cover, from that corner, in 4 pt
+ * are 2x. Both hosts draw compact screens at 402pt and regular screens at 820pt. Equal frames
+ * keep a shared origin and a single enclosing content region, including background on either side.
+ * Inline cases with different host padding have their margins removed. Compare in 4 pt
  * cells (8 px averaged), each matched within one cell (`pairDrift`). Glyph rasterisation, sub-pixel
  * phase and an offset of a cell (4 pt) average out; a missing part, a wrong colour or a moved block does not.
  *
@@ -22,7 +23,8 @@ import { runs, webShotName } from "./shoot.ts"
 
 const root = resolve(import.meta.dirname, "..")
 const webShots = resolve(root, "src/conformance/__shots__")
-const iosShots = resolve(root, "../../apps/ios/HazelUI/Tests/HazelUITests/__snapshots__")
+const iosShots =
+	process.env.HAZELUI_CAPTURE || resolve(root, "../../apps/ios/HazelUI/Tests/HazelUITests/__snapshots__")
 const allowlistFile = resolve(root, "src/conformance/cross-platform-allowlist.json")
 const reportFile = resolve(webShots, "cross-platform.json")
 
@@ -48,12 +50,11 @@ const WebReport = Schema.Array(
 )
 
 /** HazelUI's file name for a case id (`SnapshotTests.fileName`), without the run. */
-const iosName = (id: string) =>
-	id
-		.split("/")
-		.slice(1)
-		.join("/")
-		.replaceAll(/[^A-Za-z0-9._-]/g, "_")
+const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" })
+export const iosName = (id: string) =>
+	Array.from(graphemes.segment(id.split("/").filter(Boolean).slice(1).join("/")), ({ segment }) =>
+		/^[A-Za-z0-9._-]$/.test(segment) ? segment : "_",
+	).join("")
 
 /** A shot as RGB over the theme's page, so transparency compares as what shows. */
 interface Rgb {
@@ -79,7 +80,7 @@ const MARGIN_TOLERANCE = 16
  * The shot without its margin: the rows and columns at the edges that are all the top left pixel's
  * colour (the web's frame pads an inline case, HazelUI's fits it). A shot that is all margin is empty.
  */
-const trim = (image: Rgb): Rgb => {
+const trim = (image: Rgb) => {
 	const { width, height, data } = image
 	const corner = [data[0] ?? 0, data[1] ?? 0, data[2] ?? 0]
 	let top = height
@@ -89,9 +90,10 @@ const trim = (image: Rgb): Rgb => {
 	for (let y = 0; y < height; y++) {
 		for (let x = 0; x < width; x++) {
 			const at = (y * width + x) * 3
-			const content = [0, 1, 2].some(
-				(c) => Math.abs((data[at + c] ?? 0) - (corner[c] ?? 0)) > MARGIN_TOLERANCE,
-			)
+			const content =
+				Math.abs((data[at] ?? 0) - (corner[0] ?? 0)) > MARGIN_TOLERANCE ||
+				Math.abs((data[at + 1] ?? 0) - (corner[1] ?? 0)) > MARGIN_TOLERANCE ||
+				Math.abs((data[at + 2] ?? 0) - (corner[2] ?? 0)) > MARGIN_TOLERANCE
 			if (!content) continue
 			top = Math.min(top, y)
 			bottom = Math.max(bottom, y)
@@ -100,13 +102,13 @@ const trim = (image: Rgb): Rgb => {
 		}
 	}
 	// All margin: nothing drawn (an empty typing indicator), on either host the same.
-	if (bottom < 0) return { width: 0, height: 0, data: new Float32Array(0) }
+	if (bottom < 0) return { width: 0, height: 0, left: 0, top: 0, data: new Float32Array(0) }
 	const w = right - left + 1
 	const h = bottom - top + 1
 	const out = new Float32Array(w * h * 3)
 	for (let y = 0; y < h; y++)
 		out.set(data.subarray(((top + y) * width + left) * 3, ((top + y) * width + left + w) * 3), y * w * 3)
-	return { width: w, height: h, data: out }
+	return { width: w, height: h, left, top, data: out }
 }
 
 /**
@@ -143,43 +145,89 @@ export interface PairDrift {
 	readonly ios: { readonly width: number; readonly height: number }
 }
 
-/**
- * How far two shots of one case are apart. Each loses its margin; they are then laid over each other
- * from the top leading corner, in cells. A cell drifts when no iOS cell within one cell of it (a 4 pt
- * offset: a padding step, a baseline) is within `CELL_TOLERANCE` of the web's. The drift is the share
- * of drifting cells over the box both cover, plus the share of height only one side has.
- */
-export const pairDrift = (webShot: Image, iosShot: Image, base: number): PairDrift => {
-	const web = cellsOf(trim(flatten(webShot, base)))
-	const ios = cellsOf(trim(flatten(iosShot, base)))
-	const columns = Math.min(web.columns, ios.columns)
-	const rows = Math.min(web.rows, ios.rows)
+type Grid = ReturnType<typeof cellsOf>
+
+/** Measure both directions so an extra control can't hide in the larger host. */
+const mismatches = (web: Grid, ios: Grid, rows: number, columns: number) => {
 	let drifting = 0
 	for (let row = 0; row < rows; row++) {
 		for (let column = 0; column < columns; column++) {
 			const at = (row * web.columns + column) * 3
-			let best = Number.POSITIVE_INFINITY
-			for (let dy = -1; dy <= 1; dy++)
+			let matched = false
+			for (let dy = -1; dy <= 1 && !matched; dy++)
 				for (let dx = -1; dx <= 1; dx++) {
 					const r = row + dy
 					const k = column + dx
 					if (r < 0 || k < 0 || r >= ios.rows || k >= ios.columns) continue
 					const other = (r * ios.columns + k) * 3
-					const delta = Math.max(
-						...[0, 1, 2].map((c) =>
-							Math.abs((web.data[at + c] ?? 0) - (ios.data[other + c] ?? 0)),
-						),
-					)
-					best = Math.min(best, delta)
+					if (
+						Math.abs((web.data[at] ?? 0) - (ios.data[other] ?? 0)) <= CELL_TOLERANCE &&
+						Math.abs((web.data[at + 1] ?? 0) - (ios.data[other + 1] ?? 0)) <= CELL_TOLERANCE &&
+						Math.abs((web.data[at + 2] ?? 0) - (ios.data[other + 2] ?? 0)) <= CELL_TOLERANCE
+					) {
+						matched = true
+						break
+					}
 				}
-			if (best > CELL_TOLERANCE) drifting++
+			if (!matched) drifting++
 		}
 	}
+	return drifting
+}
+
+export const pairDrift = (webShot: Image, iosShot: Image, base: number): PairDrift => {
+	const a = flatten(webShot, base)
+	const b = flatten(iosShot, base)
+	const left = trim(a)
+	const right = trim(b)
+	// Independent crops of equal viewports produce false shifts, e.g. when a muted
+	// fill is just above the margin threshold in one renderer and just below it
+	// in the other. Compare the union, retaining both sides of any translation.
+	// Intrinsic text widths round to physical pixels. Preserve the origin for
+	// equal-height controls occupying the same number of whole columns too.
+	const shared =
+		a.width === b.width || (a.height === b.height && cellSpan(a.width).cells === cellSpan(b.width).cells)
+	const x = Math.min(left.left, right.left)
+	const y = Math.min(left.top, right.top)
+	const w = Math.max(left.left + left.width, right.left + right.width) - x
+	const h = Math.max(left.top + left.height, right.top + right.height) - y
+	// Include a neighbour in the real outer margin for the last cell's lookup.
+	// The margin never contributes to the measured area or dilutes a thin rule.
+	const sharedGrid = (image: Rgb) => {
+		const width = Math.max(0, Math.min(image.width - x, w < CELL ? w : w + CELL))
+		const height = Math.max(0, Math.min(image.height - y, h < CELL ? h : h + CELL))
+		const data = new Float32Array(width * height * 3)
+		for (let i = 0; i < height; i++) {
+			const start = ((y + i) * image.width + x) * 3
+			data.set(image.data.subarray(start, start + width * 3), i * width * 3)
+		}
+		return cellsOf({ width, height, data })
+	}
+	const web = shared ? sharedGrid(a) : cellsOf(left)
+	const ios = shared ? sharedGrid(b) : cellsOf(right)
+	const rows = shared ? Math.min(cellSpan(h).cells, web.rows, ios.rows) : Math.min(web.rows, ios.rows)
+	const columns = shared
+		? Math.min(cellSpan(w).cells, web.columns, ios.columns)
+		: Math.min(web.columns, ios.columns)
 	const cells = rows * columns
-	const tallest = Math.max(web.rows, ios.rows)
-	const missingHeight = tallest === 0 ? 0 : (tallest - rows) / tallest
-	const covered = cells === 0 ? (tallest === 0 ? 0 : 1) : drifting / cells
-	const drift = Math.min(1, covered * (1 - missingHeight) + missingHeight)
+	const drifting = Math.max(mismatches(web, ios, rows, columns), mismatches(ios, web, rows, columns))
+	const tallest = shared ? cellSpan(h).cells : Math.max(web.rows, ios.rows)
+	const widest = shared ? cellSpan(w).cells : Math.max(web.columns, ios.columns)
+	// Keep the existing single-cell offset tolerance. A second missing column counts the entire loss.
+	const overlap = widest - columns <= 1 ? columns : widest
+	const area = tallest * overlap
+	const differentFill = [0, 1, 2].some(
+		(c) => Math.abs((a.data[c] ?? 0) - (b.data[c] ?? 0)) > CELL_TOLERANCE,
+	)
+	const frameLoss =
+		shared && Math.max(a.height, b.height) > 0
+			? Math.abs(a.height - b.height) / Math.max(a.height, b.height)
+			: 0
+	const drift = Math.max(
+		frameLoss,
+		cells === 0 ? (tallest === 0 && !differentFill ? 0 : 1) : 1 - (cells - drifting) / area,
+	)
+
 	return {
 		drift: Math.round(drift * 1000) / 1000,
 		cells,
@@ -256,13 +304,34 @@ const main = () => {
 	const allowlist = readAllowlist()
 	const rows: Array<Row> = []
 	const webOnly: Array<string> = []
+	const scope = Schema.decodeUnknownSync(
+		Schema.fromJsonString(
+			Schema.Struct({
+				lane: Schema.optionalKey(Schema.String),
+				tags: Schema.optionalKey(Schema.String),
+				capture: Schema.NullOr(Schema.String),
+			}),
+		),
+	)(readFileSync(resolve(webShots, "scope.json"), "utf8"))
+	if (scope.capture !== (process.env.HAZELUI_CAPTURE ?? null))
+		throw new Error("Captures belong to different runs")
+	const expected = expectedCases(scope.lane, scope.tags)
+	const report = Schema.decodeUnknownSync(Schema.fromJsonString(WebReport))(
+		readFileSync(resolve(webShots, "report.json"), "utf8"),
+	)
+	if (report.some((row) => !runs.some((run) => row.run === run.theme + "-" + run.sizeClass)))
+		throw new Error("Unknown profile")
+	const pending = new Set(expected.filter((c) => c.pending?.ios).map((c) => c.id))
 	for (const run of runs) {
 		const name = `${run.theme}-${run.sizeClass}`
 		const dir = resolve(webShots, name)
-		if (!existsSync(dir)) continue
-		const report = readFileSync(resolve(webShots, "report.json"), "utf8")
+		if (!existsSync(dir)) throw new Error("Missing run " + name)
+		checkMatrix(
+			expected,
+			report.filter((row) => row.run === name),
+		)
 		const ids = new Set(
-			Schema.decodeUnknownSync(Schema.fromJsonString(WebReport))(report)
+			report
 				.filter((row) => row.run === name && row.outcome !== "skip" && row.id !== "(page)")
 				.map((row) => row.id),
 		)
@@ -270,11 +339,12 @@ const main = () => {
 			const tag = id.split("/")[0] ?? ""
 			const iosFile = resolve(iosShots, tag, `${iosName(id)}.${name}.png`)
 			const webFile = resolve(dir, webShotName(id))
-			if (!existsSync(webFile)) continue
-			if (!existsSync(iosFile)) {
+			if (!existsSync(webFile)) throw new Error(`Missing web shot ${webFile}`)
+			if (pending.has(id)) {
 				webOnly.push(`${name}/${id}`)
 				continue
 			}
+			if (!existsSync(iosFile)) throw new Error("Missing iOS reference " + iosFile)
 			const drift = pairDrift(
 				decodePng(readFileSync(webFile)),
 				decodePng(readFileSync(iosFile)),

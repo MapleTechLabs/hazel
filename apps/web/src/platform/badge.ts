@@ -122,7 +122,7 @@ const applyFavicon = (hasDot: boolean) =>
 			)
 		},
 		{ discard: true },
-	).pipe(Effect.catchTag("FaviconError", () => Effect.void))
+	)
 
 // DESKTOP
 
@@ -131,11 +131,11 @@ class BadgeCountError extends Data.TaggedError("BadgeCountError")<{ readonly cau
 /** The dock (macOS) or taskbar (Linux) count; none at 0. Windows has no count and refuses it. */
 const applyBadgeCount = (count: number) => {
 	const api = getTauriWindow()
-	if (api === undefined) return Effect.void
+	if (api === undefined) return Effect.fail(new BadgeCountError({ cause: "unavailable" }))
 	return Effect.tryPromise({
 		try: () => api.getCurrentWindow().setBadgeCount(count > 0 ? count : undefined),
 		catch: (cause) => new BadgeCountError({ cause }),
-	}).pipe(Effect.catchTag("BadgeCountError", () => Effect.void))
+	})
 }
 
 /**
@@ -144,5 +144,7 @@ const applyBadgeCount = (count: number) => {
  */
 export const applyBadge = (badge: Badge) =>
 	Effect.suspend(() =>
-		isTauri() ? applyBadgeCount(badge.mentionCount) : applyFavicon(badge.mentionCount > 0),
+		isTauri()
+			? Effect.isSuccess(applyBadgeCount(badge.mentionCount))
+			: Effect.isSuccess(applyFavicon(badge.mentionCount > 0)),
 	)

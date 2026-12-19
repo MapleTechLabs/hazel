@@ -1,7 +1,12 @@
 import { crc32, deflateSync } from "node:zlib"
 import { describe, expect, it } from "vitest"
-import { type Allowlist, pairDrift, updatedKnown, verdictOf } from "./compare-platforms.ts"
+import { type Allowlist, iosName, pairDrift, updatedKnown, verdictOf } from "./compare-platforms.ts"
 import { decodePng, type Image } from "./png.ts"
+
+it("matches Swift Character boundaries in native capture names", () => {
+	expect(iosName("channelIcon/default.emoji-🧑🏽‍🚀")).toBe("default.emoji-_")
+	expect(iosName("text/space e\u0301/🧪")).toBe("space____")
+})
 
 /**
  * A PNG of `image` (8-bit RGBA, no filters): what the runners write, built here; `cicp` tags its
@@ -226,4 +231,29 @@ describe("verdictOf", () => {
 	it("fails when nothing was compared, so a drift in the shot names cannot pass it", () => {
 		expect(verdictOf(allowlist, []).failures).toHaveLength(1)
 	})
+})
+
+it("rejects a translated control, a missing right side, and two different flat fills", () => {
+	const base = shot(240, 80, { x: 16, y: 16, size: 48 })
+	const moved = shot(240, 80, { x: 148, y: 16, size: 48 })
+	const solid = shot(240, 80, { x: 0, y: 0, size: 0 })
+	const dark = { ...solid, data: solid.data.map((_, i) => (i % 4 === 3 ? 255 : 24)) }
+	const extra = shot(240, 80, { x: 16, y: 16, size: 48 })
+	for (let y = 16; y < 64; y++)
+		for (let x = 150; x < 210; x++) extra.data.set([40, 40, 40, 255], (y * 240 + x) * 4)
+	for (const [a, b] of [
+		[base, moved],
+		[base, extra],
+		[solid, dark],
+	] as const) {
+		expect(pairDrift(a, b, 255).drift).toBeGreaterThan(0.2)
+		expect(pairDrift(b, a, 255).drift).toBe(pairDrift(a, b, 255).drift)
+	}
+})
+
+it("retains the origin when text rounding changes the frame within a column", () => {
+	const first = shot(242, 80, { x: 16, y: 16, size: 48 })
+	const second = shot(244, 80, { x: 148, y: 16, size: 48 })
+	expect(pairDrift(first, second, 255).drift).toBeGreaterThan(0.2)
+	expect(pairDrift(second, first, 255).drift).toBeGreaterThan(0.2)
 })

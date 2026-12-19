@@ -275,6 +275,8 @@ export const VoiceCapabilities = Schema.Struct({
 	krisp: Schema.Boolean,
 	/** There is a keyboard to hold a key on: not a phone or a tablet. */
 	pushToTalk: Schema.Boolean,
+	inputLevel: Schema.optional(Schema.Boolean),
+	sensitivity: Schema.optional(Schema.Boolean),
 	/** The browser can capture a screen (`getDisplayMedia`): not a phone's. */
 	screenShare: Schema.Boolean,
 })

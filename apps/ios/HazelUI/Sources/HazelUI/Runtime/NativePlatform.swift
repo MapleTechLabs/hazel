@@ -82,7 +82,7 @@ public final class NativePlatform: @unchecked Sendable {
         native.setObject(platform.session.object(in: context), forKeyedSubscript: "session" as NSString)
         native.setObject(platform.sqlite.object(in: context), forKeyedSubscript: "sqlite" as NSString)
         native.setObject(platform.files.object(in: context), forKeyedSubscript: "files" as NSString)
-        native.setObject(NativeClipboard.object(in: context), forKeyedSubscript: "clipboard" as NSString)
+        native.setObject(NativeClipboard.object(in: context, pump: platform.pump), forKeyedSubscript: "clipboard" as NSString)
         native.setObject(NativeHaptics.object(in: context), forKeyedSubscript: "haptics" as NSString)
         native.setObject(platform.share.object(in: context), forKeyedSubscript: "share" as NSString)
         native.setObject(platform.auth.object(in: context), forKeyedSubscript: "auth" as NSString)

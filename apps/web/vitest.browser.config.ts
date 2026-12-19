@@ -14,7 +14,7 @@ export default defineConfig({
 	// Named, so the real shell's first import (`shell-voice.browser.test.ts`) finds them optimized:
 	// one found mid-run reloads the page under the test.
 	optimizeDeps: {
-		exclude: ["@tanstack/browser-db-sqlite-persistence"],
+		exclude: ["@tanstack/browser-db-sqlite-persistence", "@mapletechlabs/tessera", "@effect/ui"],
 		include: [
 			"@effect/platform-browser",
 			"@yielded/auth",

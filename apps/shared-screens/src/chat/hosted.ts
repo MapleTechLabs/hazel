@@ -11,6 +11,7 @@ import { Navigator, openRoute } from "../app/navigator"
 import { existingDm } from "../modals/CreateDmModal"
 import { AppRequest, AppRequests } from "../app/requests"
 import { AppRoute } from "../app/route"
+import { FilesHost } from "./files/actions"
 import { ComposerRequests } from "./composer/host"
 import { messageListLayer } from "./live"
 import type { HostRequest } from "./messages"
@@ -47,6 +48,7 @@ export const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
 			const rpc = yield* HazelRpc
 			const navigator = yield* Navigator
 			const clipboard = yield* Clipboard
+			const files = yield* FilesHost
 			const composer = yield* ComposerRequests
 			const host = yield* MessageListHost
 			const live = yield* LiveConnection
@@ -103,16 +105,25 @@ export const messageListHostLayer = (orgSlug: string, channelId: ChannelId) =>
 								),
 							),
 							Match.when("copyImage", () =>
-								copy(
-									image ?? "",
-									copied("Image copied", "The image has been copied to your clipboard."),
-								),
+								!image
+									? Effect.void
+									: files.copyImage(image).pipe(
+											Effect.andThen(copied("Image copied")),
+											Effect.catchTag("FilesHostError", () =>
+												requests.send(
+													AppRequest.ShowToast({
+														toast: {
+															intent: "error",
+															title: "Couldn't copy image",
+															description: null,
+														},
+													}),
+												),
+											),
+										),
 							),
 							Match.when("copyImageUrl", () =>
-								copy(
-									image ?? "",
-									copied("URL copied", "Image URL has been copied to clipboard."),
-								),
+								!image ? Effect.void : copy(image, copied("URL copied")),
 							),
 							Match.when("delete", () => host.deleteMessage(channelId, messageId)),
 							Match.when("issue", () => host.createIssue(channelId, messageId)),

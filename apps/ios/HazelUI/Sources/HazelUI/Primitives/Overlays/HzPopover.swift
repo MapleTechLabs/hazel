@@ -12,8 +12,10 @@ struct HzPopover: View {
     let tree: Tree
     let node: Node
     @Environment(\.horizontalSizeClass) private var horizontal
+    @Environment(\.hzOverlayViewport) private var viewport
     @Environment(\.hzBarItem) private var barItem
     /// The anchor view's frame on screen, so a run's global frame can be made local to it.
+    @State private var activated = false
     @State private var origin: CGRect = .zero
 
     /// A presented popover's width on a phone: the screen's, less a margin each side.
@@ -25,22 +27,29 @@ struct HzPopover: View {
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
         let panel = TesseraTheme.Recipes.popover.style(part: "panel", sizeClass: sizeClass)
-        let open = node[prop: "open"]?.bool == true
+        let armed = node.string("trigger") == "hover" && !node.overlayInPlace
+        let open = node.flag("open") && (!armed || activated)
+        let presented = Binding(get: { open }, set: { value in
+            guard open, !value else { return }
+            activated = false
+            tree.fire(node.id, "dismiss")
+        })
         let asSheet = sizeClass == .compact && node[prop: "compactSheet"]?.bool == true
         if asSheet, node.overlayInPlace {
-            // The specimen: the anchor, and open the sheet's card under it.
-            let card = TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
-            VStack(alignment: .leading, spacing: panel.rowGap ?? 0) {
+            // The open compact card owns the surface. Its anchor remains behind
+            // the modal, outside the panel's bounds and accessibility tree.
+            if open {
+                let card = TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
+                SheetBody(tree: tree, node: node, sizeClass: sizeClass)
+                    .hzOverlayPanel(card)
+                    .hzEnter("sheet", part: "panel", sizeClass: sizeClass)
+                    .frame(width: viewport.map { max(0, $0.width - 2 * (TesseraTheme.space["2"] ?? 8)) })
+            } else {
                 SlotView(tree: tree, node: node, name: "anchor")
-                if open {
-                    SheetBody(tree: tree, node: node, sizeClass: sizeClass)
-                        .hzOverlayPanel(card)
-                        .hzEnter("sheet", part: "panel", sizeClass: sizeClass)
-                }
             }
         } else if asSheet {
             anchor
-                .sheet(isPresented: overlayDismissBinding(tree, node, open)) {
+                .sheet(isPresented: presented) {
                     let card = TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
                     ScrollView {
                         SheetBody(tree: tree, node: node, sizeClass: sizeClass)
@@ -65,7 +74,7 @@ struct HzPopover: View {
         } else {
             anchor
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { origin = $0 }
-                .popover(isPresented: overlayDismissBinding(tree, node, open), attachmentAnchor: attachment) {
+                .popover(isPresented: presented, attachmentAnchor: attachment) {
                     PopoverBody(tree: tree, node: node, style: panel)
                         .hzBox(panel.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
                         // A phone's popover is a card across the screen (Slack's channel menu), not its
@@ -82,7 +91,8 @@ struct HzPopover: View {
     private var attachment: PopoverAttachmentAnchor {
         let to = node[prop: "anchorTo"]?.object
         guard let key = to?["key"]?.string, let run = to?["run"]?.number,
-              let frame = RunAnchors.shared.frame(key: key, run: Int(run))
+              let index = Int(exactly: run),
+              let frame = tree.activeListRun?(key, index) ?? RunAnchors.shared.frame(key: key, run: index)
         else { return .rect(.bounds) }
         return .rect(.rect(frame.offsetBy(dx: -origin.minX, dy: -origin.minY)))
     }
@@ -99,6 +109,10 @@ struct HzPopover: View {
                 SlotView(tree: tree, node: node, name: "anchor").allowsHitTesting(false)
             }
             .accessibilityElement(children: .combine)
+        } else if node.string("trigger") == "hover", pressTarget == nil {
+            Button { activated = true } label: { SlotView(tree: tree, node: node, name: "anchor") }
+                .buttonStyle(.plain)
+                .onHover { if $0 { activated = true } }
         } else if tree.slot("anchor", of: node) != nil {
             SlotView(tree: tree, node: node, name: "anchor")
         } else {

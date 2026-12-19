@@ -658,12 +658,11 @@ describe("MessageList", () => {
 			const page = window(5)
 			s.send(MessageListMessage.UpdatedMessages({ order: page.map((m) => m.id), upserts: page }))
 			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "JumpTo", messageId: id(3) } }))
-			s.expectExact(
-				ScrollToRow.make({ key: id(3), center: true }),
-				EndHighlight.make({ messageId: id(3) }),
-			)
+			s.expectExact(ScrollToRow.make({ key: id(3), center: true }))
+			assert.isNull(s.model.highlight)
+			s.resolve(ScrollToRow, MessageListMessage.ScrollFinished({ key: id(3), applied: true }))
+			s.expectExact(EndHighlight.make({ messageId: id(3) }))
 			assert.strictEqual(s.model.highlight, id(3))
-			s.resolve(ScrollToRow, MessageListMessage.CompletedCommand())
 			s.resolve(EndHighlight, MessageListMessage.EndedHighlight({ messageId: id(3) }))
 			assert.isNull(s.model.highlight)
 		}),
@@ -683,8 +682,9 @@ describe("MessageList", () => {
 			s.resolve(MoveWindow, MessageListMessage.CompletedCommand())
 			const grown = [...page, message(500, grace, NOW - 200 * MINUTE)]
 			s.send(MessageListMessage.UpdatedMessages({ order: grown.map((m) => m.id), upserts: grown }))
-			s.expectExact(ScrollToRow.make({ key: target, center: true }), EndHighlight)
-			s.resolve(ScrollToRow, MessageListMessage.CompletedCommand())
+			s.expectExact(ScrollToRow.make({ key: target, center: true }))
+			s.resolve(ScrollToRow, MessageListMessage.ScrollFinished({ key: target, applied: true }))
+			s.expectExact(EndHighlight)
 			s.resolve(EndHighlight, MessageListMessage.CompletedCommand())
 		}),
 	)
@@ -750,8 +750,9 @@ describe("MessageList", () => {
 			// The user picks a shown message meanwhile: it lands at once.
 			s.send(MessageListMessage.ReceivedControl({ command: { _tag: "JumpTo", messageId: id(3) } }))
 			s.expectHas(ScrollToRow.make({ key: id(3), center: true }))
-			assert.isNull(s.model.jump)
-			s.resolve(ScrollToRow, MessageListMessage.CompletedCommand())
+			assert.strictEqual(s.model.jump?._tag, "Scrolling")
+			s.resolve(ScrollToRow, MessageListMessage.ScrollFinished({ key: id(3), applied: true }))
+			s.expectExact(LocateMessage, EndHighlight)
 			s.resolve(EndHighlight, MessageListMessage.EndedHighlight({ messageId: id(3) }))
 			s.resolve(LocateMessage, MessageListMessage.LocatedJump({ messageId: first, newerCount: 120 }))
 			s.expectNone()

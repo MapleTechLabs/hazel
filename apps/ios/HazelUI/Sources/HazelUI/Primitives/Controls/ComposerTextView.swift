@@ -170,6 +170,10 @@ final class ComposerUITextView: UITextView {
     override var keyCommands: [UIKeyCommand]? {
         guard markedTextRange == nil else { return nil }
         var keys = [UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(key(_:)))]
+        if !suggesting {
+            keys.append(UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(key(_:))))
+            if text.isEmpty { keys.append(UIKeyCommand(input: UIKeyCommand.inputUpArrow, modifierFlags: [], action: #selector(key(_:)))) }
+        }
         if suggesting {
             keys += [UIKeyCommand.inputUpArrow, UIKeyCommand.inputDownArrow, "\t", UIKeyCommand.inputEscape].map {
                 UIKeyCommand(input: $0, modifierFlags: [], action: #selector(key(_:)))
@@ -213,6 +217,7 @@ struct ComposerTextView: UIViewRepresentable {
         view.isScrollEnabled = false
         view.adjustsFontForContentSizeCategory = false
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        input.editor = view
         view.delegate = context.coordinator
         context.coordinator.view = view
         context.coordinator.parent = self
@@ -258,6 +263,12 @@ struct ComposerTextView: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UITextViewDelegate {
         weak var view: ComposerUITextView?
+        // Dynamic UIColors can be distinct instances on every layout pass.
+        // Reinstalling attributed text in response invalidates layout again.
+        private var shownRevision = -1
+        private var shownFont: UIFont?
+        private var shownSpacing: CGFloat?
+        private var shownColors: [CGColor] = []
         var parent: ComposerTextView!
         /// The markdown and names last drawn, and the selection last reported to the Model.
         private var shownMarkdown: String?
@@ -282,7 +293,14 @@ struct ComposerTextView: UIViewRepresentable {
         func render(force: Bool) {
             guard let view, let parent else { return }
             let markdown = parent.input.text
-            guard force || markdown != shownMarkdown || parent.names != shownNames else { return }
+            let revision = TesseraTheme.Runtime.shared.revision
+            let style = parent.style
+            let colors = [style.color, style.mentionColor, style.mentionBackground].map {
+                $0.resolvedColor(with: view.traitCollection).cgColor
+            }
+            guard force || shownMarkdown?.utf16.elementsEqual(markdown.utf16) != true || parent.names != shownNames ||
+                  shownRevision != revision || shownFont != style.font || shownSpacing != style.lineSpacing ||
+                  shownColors != colors else { return }
             // Never under the keyboard's marked text (a word being composed).
             guard view.markedTextRange == nil else { return }
             let before = view.attributedText ?? NSAttributedString()
@@ -295,19 +313,24 @@ struct ComposerTextView: UIViewRepresentable {
                 return RowImages.shared.image(url, pixels: pixels)
             }
             pictures = wanted
-            let changed = shownMarkdown != markdown
+            let previous = view.selectedRange
+            let changed = shownMarkdown?.utf16.elementsEqual(markdown.utf16) != true
+            shownRevision = revision
+            shownColors = colors
+            shownFont = style.font
+            shownSpacing = style.lineSpacing
             shownMarkdown = markdown
             shownNames = parent.names
             view.attributedText = shown
             view.typingAttributes = parent.style.base
-            let caret = changed && view.isFirstResponder ? max(0, shown.length - max(0, tail)) : min(view.selectedRange.location, shown.length)
-            view.selectedRange = NSRange(location: caret, length: 0)
+            let caret = changed && view.isFirstResponder ? max(0, shown.length - max(0, tail)) : min(previous.location, shown.length)
+            view.selectedRange = NSRange(location: caret, length: changed ? 0 : min(previous.length, shown.length - caret))
             view.invalidateIntrinsicContentSize()
         }
 
         /// A `select` from the Model (markdown offsets), when it is not the one last reported.
         func applySelection() {
-            guard let view, let parent, let selection = parent.input.selection, selection != reported,
+            guard let view, view.markedTextRange == nil, let parent, let selection = parent.input.selection, selection != reported,
                   case let .selection(range) = selection.indices else { return }
             let text = parent.input.text
             guard range.upperBound <= text.endIndex,

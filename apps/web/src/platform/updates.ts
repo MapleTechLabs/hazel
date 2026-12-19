@@ -14,6 +14,7 @@ export const CHECK_INTERVAL = Duration.hours(6)
 /** Why an install did not finish. */
 export const InstallFailure = Schema.Literals([
 	"NoUpdate",
+	"RecheckFailed",
 	"DownloadFailed",
 	"InstallFailed",
 	"RestartUnavailable",
@@ -27,9 +28,13 @@ export const Model = UiSchema.TaggedEnum({
 	Available: { version: Schema.String, body: Schema.NullOr(Schema.String) },
 	UpToDate: { checkedAtMs: Schema.Finite },
 	CheckFailed: {},
-	Downloading: { downloadedBytes: Schema.Finite, totalBytes: Schema.NullOr(Schema.Finite) },
-	Installing: {},
-	Restarting: {},
+	Downloading: {
+		version: Schema.String,
+		downloadedBytes: Schema.Finite,
+		totalBytes: Schema.NullOr(Schema.Finite),
+	},
+	Installing: { version: Schema.String },
+	Restarting: { version: Schema.String },
 	InstallFailed: { reason: InstallFailure },
 })
 export type Model = typeof Model.Type
@@ -52,6 +57,7 @@ export type Message = typeof Message.Type
 
 const INSTALL_FAILURE_TEXT: { readonly [Reason in InstallFailure]: string } = {
 	NoUpdate: "No update to install",
+	RecheckFailed: "Could not confirm the update. Check again.",
 	DownloadFailed: "Download failed",
 	InstallFailed: "Installation failed",
 	RestartUnavailable:
@@ -76,7 +82,8 @@ const updaterCall = <A>(call: () => Promise<A>) =>
 export const CheckForUpdate = Command.make("CheckForUpdate", { args: {} }, () =>
 	Effect.gen(function* () {
 		const updater = getTauriUpdater()
-		const found = updater === undefined ? null : yield* updaterCall(() => updater.check())
+		if (!updater) return Message.FailedUpdateCheck()
+		const found = yield* updaterCall(() => updater.check())
 		if (found) return Message.FoundUpdate({ version: found.version, body: found.body ?? null })
 		return Message.FoundNoUpdate({ checkedAtMs: yield* Clock.currentTimeMillis })
 	}).pipe(Effect.catchTag("UpdaterError", () => Effect.succeed(Message.FailedUpdateCheck()))),
@@ -168,7 +175,10 @@ export const check = (model: Model): Return =>
 /** Install the update `check` found; the install stream starts once the state says Downloading. */
 export const install = (model: Model): Return =>
 	model._tag === "Available"
-		? transition(model, Model.Downloading({ downloadedBytes: 0, totalBytes: null }))
+		? transition(
+				model,
+				Model.Downloading({ version: model.version, downloadedBytes: 0, totalBytes: null }),
+			)
 		: { model }
 
 export const update = (model: Model, message: Message): Return =>
@@ -178,9 +188,20 @@ export const update = (model: Model, message: Message): Return =>
 		FoundNoUpdate: ({ checkedAtMs }) => transition(model, Model.UpToDate({ checkedAtMs })),
 		FailedUpdateCheck: () => transition(model, Model.CheckFailed()),
 		ProgressedDownload: ({ downloadedBytes, totalBytes }) =>
-			transition(model, Model.Downloading({ downloadedBytes, totalBytes })),
-		StartedInstall: () => transition(model, Model.Installing()),
-		StartedRelaunch: () => transition(model, Model.Restarting()),
+			model._tag === "Downloading"
+				? transition(
+						model,
+						Model.Downloading({ version: model.version, downloadedBytes, totalBytes }),
+					)
+				: { model },
+		StartedInstall: () =>
+			model._tag === "Downloading"
+				? transition(model, Model.Installing({ version: model.version }))
+				: { model },
+		StartedRelaunch: () =>
+			model._tag === "Installing"
+				? transition(model, Model.Restarting({ version: model.version }))
+				: { model },
 		FailedInstall: ({ reason }) => transition(model, Model.InstallFailed({ reason })),
 	})
 
@@ -190,43 +211,44 @@ export const update = (model: Model, message: Message): Return =>
  * Download with progress, install, then relaunch (or quit, if relaunch fails). The update handle is
  * a live Tauri resource, so it is looked up again here instead of being kept between check and install.
  */
-const installStream: Stream.Stream<Message> = Stream.callback<Message>((queue) =>
-	Effect.gen(function* () {
-		const offer = (message: Message) => Effect.sync(() => Queue.offerUnsafe(queue, message))
-		const fail = (reason: InstallFailure) => offer(Message.FailedInstall({ reason }))
-		const updater = getTauriUpdater()
-		const found =
-			updater === undefined
-				? null
-				: yield* updaterCall(() => updater.check()).pipe(Effect.orElseSucceed(() => null))
-		if (found === null) return yield* fail("NoUpdate")
+export const installStream = (version: string): Stream.Stream<Message> =>
+	Stream.callback<Message>((queue) =>
+		Effect.gen(function* () {
+			const offer = (message: Message) => Effect.sync(() => Queue.offerUnsafe(queue, message))
+			const fail = (reason: InstallFailure) => offer(Message.FailedInstall({ reason }))
+			const updater = getTauriUpdater()
+			if (!updater) return yield* fail("RecheckFailed")
+			const result = yield* updaterCall(() => updater.check()).pipe(Effect.result)
+			if (result._tag === "Failure") return yield* fail("RecheckFailed")
+			const found = result.success
+			if (!found) return yield* fail("NoUpdate")
+			if (found.version !== version)
+				return yield* offer(Message.FoundUpdate({ version: found.version, body: found.body ?? null }))
 
-		let downloadedBytes = 0
-		let totalBytes: number | null = null
-		const downloaded = yield* updaterCall(() =>
-			found.download((event) => {
-				if (event.event === "Started") totalBytes = event.data.contentLength ?? null
-				if (event.event === "Progress") downloadedBytes += event.data.chunkLength
-				Queue.offerUnsafe(queue, Message.ProgressedDownload({ downloadedBytes, totalBytes }))
-			}),
-		).pipe(Effect.result)
-		if (downloaded._tag === "Failure") return yield* fail("DownloadFailed")
+			let downloadedBytes = 0
+			let totalBytes: number | null = null
+			const downloaded = yield* updaterCall(() =>
+				found.download((event) => {
+					if (event.event === "Started") totalBytes = event.data.contentLength ?? null
+					if (event.event === "Progress") downloadedBytes += event.data.chunkLength
+					Queue.offerUnsafe(queue, Message.ProgressedDownload({ downloadedBytes, totalBytes }))
+				}),
+			).pipe(Effect.result)
+			if (downloaded._tag === "Failure") return yield* fail("DownloadFailed")
 
-		yield* offer(Message.StartedInstall())
-		const installed = yield* updaterCall(() => found.install()).pipe(Effect.result)
-		if (installed._tag === "Failure") return yield* fail("InstallFailed")
+			yield* offer(Message.StartedInstall())
+			const installed = yield* updaterCall(() => found.install()).pipe(Effect.result)
+			if (installed._tag === "Failure") return yield* fail("InstallFailed")
 
-		yield* offer(Message.StartedRelaunch())
-		// Give the installer a moment to finish before restarting.
-		yield* Effect.sleep(Duration.millis(500))
-		const process = getTauriProcess()
-		if (process === undefined) return yield* fail("RestartUnavailable")
-		const relaunched = yield* updaterCall(() => process.relaunch()).pipe(Effect.result)
-		if (relaunched._tag === "Success") return
-		const exited = yield* updaterCall(() => process.exit(0)).pipe(Effect.result)
-		if (exited._tag === "Failure") yield* fail("RestartFailed")
-	}).pipe(Effect.andThen(Effect.never)),
-)
+			yield* offer(Message.StartedRelaunch())
+			const process = getTauriProcess()
+			if (process === undefined) return yield* fail("RestartUnavailable")
+			const relaunched = yield* updaterCall(() => process.relaunch()).pipe(Effect.result)
+			if (relaunched._tag === "Success") return
+			const exited = yield* updaterCall(() => process.exit(0)).pipe(Effect.result)
+			if (exited._tag === "Failure") yield* fail("RestartFailed")
+		}).pipe(Effect.andThen(Effect.never)),
+	)
 
 export const subscriptions = (model: Model): ReadonlyArray<Subscription.Subscription<Message>> => [
 	// At start, then every 6 hours, wherever an updater answers; never in the browser.
@@ -237,7 +259,9 @@ export const subscriptions = (model: Model): ReadonlyArray<Subscription.Subscrip
 				)
 			: Stream.empty,
 	),
-	Subscription.make("installUpdate", [isInstalling(model)], ([installing]) =>
-		installing ? installStream : Stream.empty,
+	Subscription.make(
+		"installUpdate",
+		[isInstalling(model) && "version" in model ? model.version : null],
+		([version]) => (version ? installStream(version) : Stream.empty),
 	),
 ]

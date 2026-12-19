@@ -19,6 +19,7 @@ export interface CaseOutcome {
 	readonly status: "ok" | "stub" | "missing" | "error"
 	readonly lanes: ReadonlyArray<string>
 	readonly error?: string
+	readonly compactSheetTitle?: string
 	readonly aria: FixtureCase["aria"]
 	readonly kit: FixtureCase["kit"]
 }
@@ -30,6 +31,7 @@ declare global {
 }
 
 const params = new URLSearchParams(window.location.search)
+const live = params.get("live")
 const only = params.get("tags")?.split(",").filter(Boolean)
 const lane = params.get("lane")
 const wanted = (tag: string) =>
@@ -60,21 +62,42 @@ const mount = (c: FixtureCase, container: HTMLElement) =>
 
 const run = async () => {
 	applyTheme()
+	if (params.get("capture") === "1") document.documentElement.dataset.capture = "true"
 	const app = document.getElementById("app")
 	if (app === null) throw new Error("primitives.html has no #app")
 	const outcomes: Array<CaseOutcome> = []
 	let lastTag = ""
 	for (const c of cases.filter((each) => wanted(each.tag))) {
+		if (live !== null && c.id !== live) continue
 		if (c.tag !== lastTag) app.append(el("h2", { class: "tag-title" }, `ts:${c.tag}`))
 		lastTag = c.tag
 		const label = el("p", { class: "case-label" }, c.id)
-		const frame = el("div", { class: `frame-${c.frame}`, "data-case": c.id })
+		// A specimen forces every nested overlay open. Exercise a tooltip as a user would,
+		// then compare its resting trigger with the iOS help target.
+		const interactive = params.has("capture") && (c.root.tag === "tooltip" || live === c.id)
+		const frame = el("div", {
+			class: `frame-${c.frame}`,
+			[interactive ? "data-interaction" : "data-case"]: c.id,
+		})
+		frame.dataset.fixtureTag = c.root.tag
 		const block = el("div", { class: "case" })
 		block.append(label, frame)
 		app.append(block)
 		const cause = await mount(c, frame)
 		await new Promise((resolve) => requestAnimationFrame(resolve))
-		const base = { id: c.id, tag: c.tag, aria: c.aria, kit: c.kit }
+		const compactSheetTitle =
+			c.root.tag === "popover" &&
+			c.root.props?.compactSheet === true &&
+			typeof c.root.props.title === "string"
+				? c.root.props.title
+				: undefined
+		const base = {
+			id: c.id,
+			tag: c.tag,
+			aria: c.aria,
+			kit: c.kit,
+			...(compactSheetTitle ? { compactSheetTitle } : {}),
+		}
 		let outcome: CaseOutcome
 		if (cause !== undefined) {
 			const text = Cause.pretty(cause)

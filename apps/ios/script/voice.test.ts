@@ -369,6 +369,17 @@ describe("snapshot events", () => {
 		outputs: [],
 		micDenied: false,
 	})
+	it("reports a refused microphone control even if the SDK is reconnecting", () => {
+		const controlFailure = { control: "mute" as const, isMuted: false, isDeafened: false }
+		for (const phase of ["connected", "reconnecting"] as const) {
+			expect(eventsOf(phase, { ...of(phase), controlFailure })).toEqual(
+				Result.succeed([
+					{ _tag: "ChangedPeers", peers: [] },
+					{ _tag: "ControlFailed", ...controlFailure },
+				]),
+			)
+		}
+	})
 	it("says why a call ended under the user, and nothing for a leave", () => {
 		expect(eventsOf("connected", of("disconnected", "lost"))).toEqual(
 			Result.succeed([{ _tag: "Ended", reason: "lost" }]),

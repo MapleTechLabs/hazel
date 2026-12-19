@@ -646,11 +646,20 @@ export class ScrollToRow extends Command.Service<ScrollToRow>()("hazel/chat/Scro
 					const refs = yield* Renderer.Refs
 					const node = yield* refs.lookup(ListRef)
 					// SAFETY: a ref resolves to the node its host created (`Tessera.HostNode`).
-					if (Option.isSome(node))
-						yield* host.scrollTo(
-							node.value as Tessera.HostNode,
-							center === true ? { key, center } : { key },
-						)
+					if (center) {
+						const result =
+							Option.isSome(node) && host.scrollToChecked
+								? yield* host.scrollToChecked(node.value as Tessera.HostNode, {
+										key,
+										center: true,
+									})
+								: undefined
+						return MessageListMessage.ScrollFinished({
+							key,
+							applied: result?.kind === "applied" && result.observed.key === key,
+						})
+					}
+					if (Option.isSome(node)) yield* host.scrollTo(node.value as Tessera.HostNode, { key })
 					return MessageListMessage.CompletedCommand()
 				})
 		}),

@@ -101,6 +101,7 @@ export const AppModel = Schema.Struct({
 	pageContext: Schema.NullOr(Assistant.Context),
 	/** The badge last applied to the favicon or the desktop icon (none at load). */
 	appliedBadge: Badge,
+	pendingBadge: Schema.NullOr(Badge),
 	/** A phone's sidebar sheet (chat, customers, settings, activity), opened from its top bar. */
 	isSectionSheetOpen: Schema.Boolean,
 	/** The org and user (`org:user`) whose channel list has loaded: until then the last screen's paint stays. */
@@ -725,6 +726,7 @@ export const init = (route: AppRoute, flags: AppFlags): Next => {
 		modalOpenings: 0,
 		palette: null,
 		appliedBadge: NO_BADGE,
+		pendingBadge: null,
 	}
 	return combine([
 		(m) => ({
@@ -862,24 +864,34 @@ const withChannelScope = (model: AppModel): AppModel => {
 
 /** The badge follows every change: the favicon or the desktop icon is set again when it moved. */
 const withBadge = (next: Next): Next => {
+	if (next.model.pendingBadge) return next
 	const badge = badgeOfModel(next.model)
 	const applied = next.model.appliedBadge
 	return applied.mentionCount === badge.mentionCount && applied.hasUnread === badge.hasUnread
 		? next
 		: {
-				model: { ...next.model, appliedBadge: badge },
+				model: { ...next.model, pendingBadge: badge },
 				commands: [...next.commands, Commands.ApplyBadge.make({ badge })],
 			}
 }
 
 export const update = (model: AppModel, message: AppMessage): Next => {
 	const next = step(model, message)
+	if (message._tag === "BadgeFinished" && !message.applied) return next
 	const scoped = withChannelScope(next.model)
 	return withBadge(scoped === next.model ? next : { ...next, model: scoped })
 }
 
 const step = (model: AppModel, message: AppMessage): Next =>
 	Match.valueTags(message, {
+		BadgeFinished: ({ applied }) => ({
+			model: {
+				...model,
+				appliedBadge: applied && model.pendingBadge ? model.pendingBadge : model.appliedBadge,
+				pendingBadge: null,
+			},
+			commands: [],
+		}),
 		ChangedRoute: ({ route }) => combine([redirect])(withRoute(model, route)),
 		ChangedSystemTheme: ({ theme }) =>
 			transitionTheme((current) => ({ ...current, systemTheme: theme }), false)(model),

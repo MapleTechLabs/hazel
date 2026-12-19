@@ -22,7 +22,10 @@ import {
 	onSessionRejected,
 	PlatformJsc,
 } from "../../../packages/client-data/src/platform/jsc/index.ts"
-import { makeNativeHost } from "../../../packages/ui/src/native/host.ts"
+import { CallVideo } from "../../shared-screens/src/voice/video"
+import { HtmlRender } from "../../../packages/ui/src/extensions/HtmlRender"
+import { GifPicker } from "../../../packages/ui/src/extensions/GifPicker"
+import { makeNativeHost, profileFrom, linkExtensions } from "../../../packages/ui/src/native/host.ts"
 import { type Json, WIRE_VERSION } from "../../../packages/ui/src/native/wire.ts"
 import { signOutJsc } from "./auth"
 import { installDemo } from "./demo"
@@ -34,7 +37,11 @@ import { clearWidget, syncWidget } from "./widget"
 import { appShell, serverLabel } from "./shell"
 import { hostJoin, hostLeave } from "./voice"
 
-declare const __native: { post: (json: string) => void }
+declare const __native: {
+	providers: Readonly<Record<string, readonly string[]>>
+	features: readonly string[]
+	post: (json: string) => void
+}
 /** Set by the demo bundle (`build:hazel:demo`): the offline fixture in-process (`./demo.ts`). */
 declare const __HAZEL_DEMO__: boolean
 
@@ -42,7 +49,11 @@ declare const __HAZEL_DEMO__: boolean
 if (__HAZEL_DEMO__) installDemo()
 
 // These are the system controls the bundled HazelUI implements. Other adaptive requests keep their skin.
+const extensions = [HtmlRender, GifPicker, CallVideo]
+linkExtensions("ios", extensions, __native.providers)
 const native = makeNativeHost((batch) => __native.post(JSON.stringify(batch)), {
+	profile: profileFrom(__native.features ?? []),
+	extensions,
 	systemControls: ["navigation", "screen", "tabBar", "toggle", "sheet"],
 })
 

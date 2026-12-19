@@ -289,9 +289,10 @@ export const CustomerDetailPageNoDeps = CustomerDetailDef.make({
 						Match.when("copy_link", () =>
 							$.run(
 								CopyText.make({
-									text: customerHref(orgSlugOf($.props), $.props.accountId),
+									text:
+										$.props.appOrigin.replace(/\/$/, "") +
+										customerHref(orgSlugOf($.props), $.props.accountId),
 									label: "Link",
-									isPath: true,
 								}),
 							),
 						),

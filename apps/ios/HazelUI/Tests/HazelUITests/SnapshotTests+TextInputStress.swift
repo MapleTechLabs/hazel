@@ -168,7 +168,7 @@ extension SnapshotTests {
             }
             try await Task.sleep(for: .milliseconds(10))
         }
-        throw XCTSkip("no UITextField under ts:textField")
+        throw NSError(domain: "TextInputStress", code: 1, userInfo: [NSLocalizedDescriptionKey: "no live UITextField under ts:textField"])
     }
 
     private var runsStress: Bool {

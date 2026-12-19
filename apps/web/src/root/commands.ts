@@ -45,7 +45,7 @@ export const ApplyTheme = Command.make(
 
 /** The favicon's red dot, or the desktop icon's mention count (`platform/badge.ts`). */
 export const ApplyBadge = Command.make("ApplyBadge", { args: { badge: Badge } }, ({ badge }) =>
-	silent(applyBadge(badge)),
+	Effect.map(applyBadge(badge), (applied) => AppMessage.BadgeFinished({ applied })),
 )
 
 export const SaveThemePreference = Command.make(

@@ -39,7 +39,7 @@ enum Token {
 }
 
 /// Inter as UIFont (the same faces `Inter.font` names), falling back to the system font when the app
-/// has not registered them (the snapshot tests).
+/// has not registered them yet. A fallback is valid only for this measurement.
 enum RowFont {
     // Author, thread and card titles are semibold, `**bold**` runs bold (`chat-weights`).
     static let semibold = TesseraTheme.Font.weightSemibold
@@ -65,11 +65,12 @@ enum RowFont {
         case ..<650: .semibold
         default: .bold
         }
-        var font = UIFont(name: name, size: size) ?? UIFont.systemFont(ofSize: size, weight: system)
+        let registered = UIFont(name: name, size: size)
+        var font = registered ?? UIFont.systemFont(ofSize: size, weight: system)
         if italic, let slanted = font.fontDescriptor.withSymbolicTraits(.traitItalic) {
             font = UIFont(descriptor: slanted, size: size)
         }
-        cache[key] = font
+        if registered != nil { cache[key] = font }
         return font
     }
 

@@ -1,4 +1,5 @@
 import ImageIO
+import SwiftUI
 import UIKit
 
 /// Remote pictures for drawn rows and the lightbox. A picture downloads once (its bytes are kept), then
@@ -76,21 +77,37 @@ public final class RowImages: @unchecked Sendable {
         lock.unlock()
         // Only the first caller decodes; the others wait on it and get its picture too.
         guard fresh else { return }
-        fetch(url) { [weak self] data in
+        let finish: @Sendable (UIImage?) -> Void = { [weak self] image in
             guard let self else { return }
-            self.queue.async {
-                let image = data.flatMap { Self.decode($0, maxPixels: bucket) }
-                if let image {
-                    let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
-                    self.decoded.setObject(image, forKey: key as NSString, cost: cost)
-                }
-                self.lock.lock()
-                let waiting = self.decoding.removeValue(forKey: key) ?? []
-                self.lock.unlock()
-                for wait in waiting { wait(image) }
-                if image != nil {
-                    DispatchQueue.main.async { NotificationCenter.default.post(name: Self.loaded, object: url) }
-                }
+            if let image {
+                let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
+                self.decoded.setObject(image, forKey: key as NSString, cost: cost)
+            }
+            self.lock.lock()
+            let waiting = self.decoding.removeValue(forKey: key) ?? []
+            self.lock.unlock()
+            for wait in waiting { wait(image) }
+            if image != nil {
+                DispatchQueue.main.async { NotificationCenter.default.post(name: Self.loaded, object: url) }
+            }
+        }
+        // ImageIO cannot thumbnail the inline SVGs that Picture already supports. Share the
+        // parser and renderer and keep the result in the same bounded cache as photographs.
+        if url.hasPrefix("data:image/svg+xml") {
+            DispatchQueue.main.async {
+                guard case let .svg(vector) = Picture.decode(url),
+                      vector.viewBox.width.isFinite, vector.viewBox.height.isFinite,
+                      vector.viewBox.width > 0, vector.viewBox.height > 0 else { return finish(nil) }
+                let longest = max(vector.viewBox.width, vector.viewBox.height)
+                let width = max(1, (vector.viewBox.width / longest * CGFloat(bucket)).rounded())
+                let height = max(1, (vector.viewBox.height / longest * CGFloat(bucket)).rounded())
+                let renderer = ImageRenderer(content: SVGView(image: vector).frame(width: width, height: height))
+                renderer.scale = 1
+                finish(renderer.uiImage)
+            }
+        } else {
+            fetch(url) { [weak self] data in
+                self?.queue.async { finish(data.flatMap { Self.decode($0, maxPixels: bucket) }) }
             }
         }
     }

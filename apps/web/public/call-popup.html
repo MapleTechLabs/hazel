@@ -285,8 +285,10 @@
 					.join("")
 					.toUpperCase() || "?"
 
+			let token
 			const show = (content) => {
 				if (!content) return
+				token = content.token
 				const root = document.documentElement
 				root.classList.toggle("dark", content.dark === true)
 				for (const token of TOKENS) {
@@ -304,7 +306,7 @@
 				document.title = `${content.caller} is calling`
 			}
 
-			const act = (action) => tauri?.core.invoke("call_popup_action", { action })
+			const act = (action) => token && tauri?.core.invoke("call_popup_action", { token, action })
 
 			$("accept").addEventListener("click", () => act("accept"))
 			$("decline").addEventListener("click", () => act("decline"))
@@ -312,8 +314,12 @@
 				if (event.key === "Escape") act("decline")
 			})
 
-			tauri?.core.invoke("call_popup_content").then(show)
-			tauri?.event.listen("call-popup:content", ({ payload }) => show(payload))
+			tauri?.core.invoke("call_popup_content").then((content) => {
+				show(content)
+				requestAnimationFrame(() => requestAnimationFrame(() => {
+					if (document.visibilityState === "visible") act("ready")
+				}))
+			})
 		</script>
 	</body>
 </html>

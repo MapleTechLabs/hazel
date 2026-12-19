@@ -36,7 +36,7 @@ interface NativeComposerFiles {
 		multiple: boolean,
 		done: (files: ReadonlyArray<NativeFile> | null, error: string | null) => void,
 	) => void
-	readonly takeDropped: () => ReadonlyArray<NativeFile>
+	readonly takeDropped: (transfer: string) => ReadonlyArray<NativeFile>
 	/** PUTs the held file from disk, calling `progress` (0 to 1) as it goes; returns an id for `cancel`. */
 	readonly uploadWithProgress: (
 		handle: string,
@@ -142,7 +142,8 @@ export const composerFilesLayer: Layer.Layer<
 	Effect.map(Effect.context<HazelRpc | HttpClient.HttpClient | Session | ClientDataConfig>(), (context) =>
 		ComposerFiles.of({
 			pick,
-			dropped: Effect.sync(() => hold(nativeFiles()?.takeDropped() ?? [])),
+			dropped: (transfer) =>
+				Effect.sync(() => hold(transfer ? (nativeFiles()?.takeDropped(transfer) ?? []) : [])),
 			upload: ({ localId, organizationId, channelId }) => {
 				const file = held.get(localId)
 				const files = nativeFiles()

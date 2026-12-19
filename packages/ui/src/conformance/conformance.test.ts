@@ -1,7 +1,9 @@
+import { expectedCases, checkMatrix } from "../../scripts/fixture-matrix.ts"
+import { webShotName } from "../../scripts/shoot.ts"
 import { Renderer } from "@effect/ui"
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
-import { makeNativeHost } from "../native/host.ts"
+import { makeNativeHost, profileFrom, obligations } from "../native/host.ts"
 import { Tree } from "../native/tree.ts"
 import type { Batch } from "../native/wire.ts"
 import { isTagKey, tagKeys, tags } from "../vocabulary/spec.ts"
@@ -24,7 +26,9 @@ const outlineOf = (batches: ReadonlyArray<Batch>) => {
 const hosted = (root: (typeof cases)[number]["root"]) => {
 	const sent: Array<Batch> = []
 	return Effect.gen(function* () {
-		const native = makeNativeHost((batch) => sent.push(batch))
+		const native = makeNativeHost((batch) => sent.push(batch), {
+			profile: profileFrom(Object.keys(obligations)),
+		})
 		yield* Renderer.mount(FixtureView, { root }, native.container).pipe(Effect.provide(native.layer))
 		yield* Effect.promise(settle)
 		return [...sent]
@@ -92,4 +96,34 @@ describe("conformance fixtures", () => {
 			)
 		expect(gaps).toEqual([])
 	})
+})
+
+it("accounts for every shipped case without giving pending fixtures credit", () => {
+	const expected = expectedCases()
+	expect(expected.map((c) => c.id).sort()).toEqual(cases.map((c) => c.id).sort())
+	expect(new Set(expected.map((c) => webShotName(c.id))).size).toBe(expected.length)
+	const native = expected.filter((c) => !c.pending?.ios)
+	expect(native.length).toBeGreaterThanOrEqual(602)
+	expect(expected.length - native.length).toBeLessThanOrEqual(140)
+	for (const id of [
+		"textField/phase4",
+		"toggle/phase4",
+		"toggle/phase4.indeterminate",
+		"banner/default",
+		"composer/context",
+		"composer/context.editing",
+	]) {
+		expect(native.some((c) => c.id === id)).toBe(true)
+	}
+	const rows = expected.map((c) => ({ id: c.id, outcome: c.pending?.web ? "skip" : "pass" }))
+	checkMatrix(expected, rows)
+	expect(() => checkMatrix(expected, rows.slice(1))).toThrow()
+	expect(() => checkMatrix(expected, [...rows, ...rows])).toThrow()
+	expect(() =>
+		checkMatrix(
+			expected,
+			rows.map((row) => ({ ...row, outcome: "skip" })),
+		),
+	).toThrow()
+	expect(() => expectedCases(undefined, "not-a-tag")).toThrow()
 })

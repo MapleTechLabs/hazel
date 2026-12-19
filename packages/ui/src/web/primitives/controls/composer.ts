@@ -393,6 +393,7 @@ export const primitive = definePrimitive("composer", ({ document, tag, outer }) 
 		events: undefined,
 		// The host's `select`: offsets in the markdown text, mapped to the document.
 		select: (start, end) => editor.select(start, end),
+		readSelection: editor.readSelection,
 		// Removed for good: ProseMirror's view and its document listeners go with it.
 		dispose: () => editor.destroy(),
 	}

@@ -37,7 +37,7 @@ struct OverlayMenuGroup: Decodable, Equatable {
     var entries: [OverlayMenuEntry]
 }
 
-struct OverlayMenuEntry: Decodable, Equatable {
+struct OverlayMenuEntry: Decodable, Equatable, Identifiable {
     var id: String
     var label: String
     var icon: String?
@@ -58,6 +58,7 @@ struct OverlayMenuEntry: Decodable, Equatable {
 /// from the next), a submenu per entry with entries, a check per `checked`; a pick reports its id.
 struct OverlayMenuItems: View {
     let groups: [OverlayMenuGroup]
+    var adjust: ((OverlayMenuEntry) -> Void)? = nil
     let select: (String) -> Void
 
     var body: some View {
@@ -66,13 +67,14 @@ struct OverlayMenuItems: View {
                 ForEach(group.entries, id: \.id) { entry in
                     if let children = entry.entries {
                         Menu {
-                            ForEach(children, id: \.id) { OverlayMenuItem(entry: $0, select: select) }
+                            // Submenu ranges are read-only under the native menu contract.
+                            ForEach(children, id: \.id) { OverlayMenuItem(entry: $0, select: select, adjust: nil) }
                         } label: {
                             OverlayMenuLabel(entry: entry)
                         }
                         .disabled(entry.disabled == true)
                     } else {
-                        OverlayMenuItem(entry: entry, select: select)
+                        OverlayMenuItem(entry: entry, select: select, adjust: adjust)
                     }
                 }
             } header: {
@@ -85,12 +87,13 @@ struct OverlayMenuItems: View {
 private struct OverlayMenuItem: View {
     let entry: OverlayMenuEntry
     let select: (String) -> Void
+    let adjust: ((OverlayMenuEntry) -> Void)?
 
     var body: some View {
-        // A slider entry, which the system menu cannot draw: its name and value, not pickable.
+        // A native menu delegates adjustment to its presenter.
         if let range = entry.range {
-            Button {} label: { Text("\(entry.label) · \(range.valueText ?? String(format: "%g", range.value))") }
-                .disabled(true)
+            Button { adjust?(entry) } label: { Text("\(entry.label) · \(range.valueText ?? String(format: "%g", range.value))") }
+                .disabled(entry.disabled == true || adjust == nil)
         } else if let checked = entry.checked {
             Toggle(isOn: Binding(get: { checked }, set: { _ in select(entry.id) })) { OverlayMenuLabel(entry: entry) }
                 .disabled(entry.disabled == true)

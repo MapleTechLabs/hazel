@@ -61,7 +61,6 @@ import {
 import { dockSidebarOf, sectionLayoutOf } from "../shell/sections"
 import { VoiceCall } from "@hazel/shared-screens/voice/VoiceCall"
 import { VoicePanel } from "@hazel/shared-screens/voice/VoicePanel"
-import { canShowCallPopup } from "../platform/call-popup"
 import { WebIncomingCall } from "../voice/call"
 import {
 	CALL_CHAT_FRAME,
@@ -274,7 +273,7 @@ const children = (h: H, model: AppModel, data: ShellData) => {
 						orgSlug: data.orgSlug,
 						soundEnabled: model.soundSettings.enabled,
 						soundVolume: model.soundSettings.volume,
-						ringsElsewhere: canShowCallPopup(),
+						ringsElsewhere: false,
 					},
 				}),
 			),

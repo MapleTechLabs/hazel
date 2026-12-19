@@ -105,8 +105,19 @@ struct HzScreen: View {
                 // An explicit `back` shows at every size.
                 let compactBack = node[prop: "compactBack"]?.bool == true
                 let back = node[prop: "back"]?.bool == true || (compactBack && sizeClass == .compact)
+                let large = TesseraTheme.Recipes.screen.style(
+                    part: "largeTitle", options: node.screenOptions, flags: node.flag("largeTitle") ? ["largeTitle"] : [],
+                    sizeClass: sizeClass)
+                let detachedTitle = !centered && large.hidden == false && !title.isEmpty
                 if !centered || back {
-                    ScreenHeader(tree: tree, node: node, title: centered ? "" : title, back: back, sizeClass: sizeClass)
+                    ScreenHeader(tree: tree, node: node, title: centered || detachedTitle ? "" : title,
+                                 back: back, sizeClass: sizeClass)
+                }
+                if detachedTitle {
+                    Text(title).hzText(large, sizeClass).lineLimit(1)
+                        .hzInset(large)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 ScreenContent(tree: tree, node: node, sizeClass: sizeClass, heading: centered ? .card : .none)
             }
@@ -260,12 +271,15 @@ private struct ScreenContent: View {
             ScreenHeading(tree: tree, node: node, sizeClass: sizeClass, kind: heading)
             ScreenChildren(tree: tree, node: node, margin: centered ? 0 : nil, except: composer?.id)
         }
+            // The auth column is 24rem, or 30rem for an onboarding flow. A narrow
+            // proposal still leaves room for the screen's own gutters.
+            .frame(maxWidth: centered ? (node.flag("flow") ? 480 : 384) : nil, alignment: .leading)
             .padding(.horizontal, centered ? root.paddingX ?? 0 : 0)
             .padding(.vertical, centered ? root.paddingY ?? 0 : 0)
             .padding(.vertical, fills ? 0 : style.paddingY ?? 0)
             .padding(.bottom, reserve)
             // The screen's width, whatever a row inside asks for (`hzFillWidth`).
-            .frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: centered ? .top : .topLeading)
         Group {
             if scrolls {
                 column.frame(maxHeight: .infinity, alignment: .top)
@@ -379,7 +393,7 @@ struct ScreenHeading: View {
             let title = node[prop: "title"]?.string ?? ""
             let leading = tree.slot("leading", of: node).flatMap { $0.children.isEmpty ? nil : $0 }
             if !title.isEmpty || subtitle != nil || leading != nil {
-                VStack(alignment: .leading, spacing: TesseraTheme.space["2"] ?? 0) {
+                VStack(alignment: .leading, spacing: 0) {
                     if let leading {
                         ChildrenView(tree: tree, node: leading)
                             .padding(.bottom, recipe.style(part: "leading", options: options, sizeClass: sizeClass).marginBottom ?? 0)
@@ -392,6 +406,7 @@ struct ScreenHeading: View {
                     if let subtitle {
                         Text(subtitle).hzText(recipe.style(part: "subtitle", options: options, sizeClass: sizeClass), sizeClass)
                             .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, title.isEmpty ? 0 : TesseraTheme.space["2"] ?? 8)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

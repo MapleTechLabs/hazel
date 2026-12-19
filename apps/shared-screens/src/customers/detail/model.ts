@@ -37,6 +37,7 @@ export const customersListHref = (orgSlug: string) => `/${orgSlug}/customers/lis
 // PROPS
 
 export const CustomerDetailProps = Schema.Struct({
+	appOrigin: Schema.String,
 	accountId: CustomerAccountId,
 	tab: CustomerTab,
 	session: Session,

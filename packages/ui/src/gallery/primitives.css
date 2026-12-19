@@ -41,3 +41,39 @@
 .frame-screen {
 	max-width: 720px;
 }
+
+/* The screenshot harness measures the same root as SnapshotRoot. Gallery chrome and
+   the kit's inner targets are outside that contract. Set dimensions before mounting
+   so observers and the gallery's frozen block heights see the final proposal. */
+html[data-capture] body {
+	padding: 0;
+}
+html[data-capture] .frame-screen {
+	/* Contain the last child's bottom margin, as the SwiftUI parent does. */
+	display: flow-root;
+	max-width: none;
+}
+html[data-capture] .frame-inline {
+	padding: 0;
+	/* SnapshotRoot measures empty content at a minimum of one point. */
+	min-width: 1px;
+	min-height: 1px;
+}
+html[data-capture] [data-fixture-tag="tabBar"] > [data-ts]:has([data-ts="navigation"]),
+html[data-capture]
+	[data-fixture-tag]:is([data-fixture-tag="navigation"], [data-fixture-tag="splitView"])
+	> [data-ts] {
+	height: 874px;
+}
+html[data-capture] [data-ts="lightbox"][data-specimen] > [data-ts-part="stage"][data-open] {
+	height: 874px;
+}
+@media (min-width: 48rem) {
+	/* The native regular body is 14pt. Inline controls inherit this from the screen. */
+	html[data-capture] .frame-inline {
+		font-size: 14px;
+	}
+	html[data-capture] [data-ts="lightbox"][data-specimen] > [data-ts-part="stage"][data-open] {
+		height: 1180px;
+	}
+}

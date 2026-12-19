@@ -45,7 +45,7 @@ public final class NativeFiles: @unchecked Sendable {
     private let session = URLSession(configuration: .ephemeral)
 
     /// Files dropped or pasted on a composer, until JS takes them (`Files.dropped`).
-    nonisolated(unsafe) private static var dropped: [Held] = []
+    nonisolated(unsafe) private static var dropped: [String: [Held]] = [:]
     private static let droppedLock = NSLock()
 
     /// Where pickers present from; the key window's top view controller by default.
@@ -62,12 +62,54 @@ public final class NativeFiles: @unchecked Sendable {
 
     static let directory = FileManager.default.temporaryDirectory.appendingPathComponent("hazel-files", isDirectory: true)
 
-    /// The composer's native view holds the files of a drop or paste here, then sends `files`.
-    public static func holdDropped(_ urls: [URL]) {
-        let files = urls.compactMap { copy($0, name: $0.lastPathComponent) }
-        droppedLock.lock()
-        dropped = files
-        droppedLock.unlock()
+    /// One unguessable, single-use transfer per drop. A delayed JS command can only
+    /// claim the files in the event that created it, even with multiple editors mounted.
+    static func take(_ transfer: String) -> [Held] {
+        droppedLock.withLock { dropped.removeValue(forKey: transfer) ?? [] }
+    }
+
+    private static func discard(_ files: [Held]) {
+        for file in files { try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent()) }
+    }
+
+    @MainActor static func stage(_ providers: [NSItemProvider], tree: Tree, node: Node) -> Bool {
+        guard !providers.isEmpty, tree.handles(node.id, "files") else { return false }
+        let group = DispatchGroup()
+        let files = SendableBox(NSMutableDictionary())
+        let lock = NSLock()
+        for (index, provider) in providers.enumerated() {
+            guard let type = provider.registeredTypeIdentifiers.first else { continue }
+            group.enter()
+            let collect: @Sendable (URL?) -> Void = { url in
+                defer { group.leave() }
+                guard let url, let file = copy(url, name: url.lastPathComponent) else { return }
+                lock.withLock { files.value[index] = SendableBox(file) }
+            }
+            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
+                    let url = data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
+                    collect(url?.isFileURL == true ? url : nil)
+                }
+            } else {
+                provider.loadFileRepresentation(forTypeIdentifier: type) { url, _ in collect(url) }
+            }
+        }
+        let count = providers.count
+        group.notify(queue: .main) { [weak tree, weak node] in
+            let staged = (0..<count).compactMap { (files.value[$0] as? SendableBox<Held>)?.value }
+            guard let tree, let node, tree.node(node.id) === node, !tree.isRetired(node.id),
+                  tree.handles(node.id, "files") else { return discard(staged) }
+            guard staged.count == count else {
+                discard(staged)
+                tree.fire(node.id, "files", ["count": 0])
+                return
+            }
+            let transfer = UUID().uuidString
+            droppedLock.withLock { dropped[transfer] = staged }
+            tree.fire(node.id, "files", ["count": .number(Double(count)), "transfer": .string(transfer)])
+            DispatchQueue.global().asyncAfter(deadline: .now() + 60) { discard(take(transfer)) }
+        }
+        return true
     }
 
     func object(in context: JSContext) -> JSValue {
@@ -82,12 +124,9 @@ public final class NativeFiles: @unchecked Sendable {
                 self.pick(media: accept == "media", multiple: multiple, done: callback)
             }
         }
-        let takeDropped: @convention(block) () -> [[String: Any]] = { [weak self] in
-            guard let self else { return [] }
-            Self.droppedLock.lock()
-            let files = Self.dropped
-            Self.dropped = []
-            Self.droppedLock.unlock()
+        let takeDropped: @convention(block) (JSValue) -> [[String: Any]] = { [weak self] value in
+            guard let self, value.isString, let transfer = value.toString() else { return [] }
+            let files = Self.take(transfer)
             self.keep(files)
             return files.map(\.json)
         }
@@ -157,10 +196,11 @@ public final class NativeFiles: @unchecked Sendable {
     static func copy(_ source: URL, name: String) -> Held? {
         let handle = UUID().uuidString.lowercased()
         let folder = directory.appendingPathComponent(handle, isDirectory: true)
-        let target = folder.appendingPathComponent(name.isEmpty ? "file" : name)
+        let target = folder.appendingPathComponent(name.isEmpty ? "file" : (name as NSString).lastPathComponent)
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
         do {
+            guard try source.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { return nil }
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: source, to: target)
         } catch {

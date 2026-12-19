@@ -20,6 +20,10 @@ import { AppRoute, hrefOf, routeOfPath } from "../app/route"
 import { AppTab, frameOf, Install, pageOf, TABS, tabOf } from "../app/screens"
 import { Session } from "../app/session"
 import { initialsOf } from "../channel-sidebar/model"
+import { MessageId, UserId } from "@hazel/schema"
+import { CustomerRawDataModal } from "../customers/modals/CustomerRawDataModal"
+import { DeleteMessageModal } from "../modals/DeleteMessageModal"
+import { CreateDmModal } from "../modals/CreateDmModal"
 import { FeedbackModal } from "../modals/FeedbackModal"
 import { ClearStatus, SetStatusModal } from "../modals/SetStatusModal"
 import { moreHrefsOf } from "../org/pages/more/hrefs"
@@ -41,6 +45,9 @@ export const ShellIntent = UiSchema.TaggedEnum({
 	Toast: { toast: AppToast },
 	/** One of the modals the phone draws (`PhoneModal`), over the current screen. */
 	OpenModal: { modal: Schema.String },
+	DeleteMessage: { messageId: MessageId },
+	CustomerRawData: { json: Schema.String },
+	Compose: { userId: Schema.optionalKey(UserId) },
 })
 export type ShellIntent = typeof ShellIntent.Type
 
@@ -73,7 +80,16 @@ export type PhoneModal = typeof PhoneModal.Type
 export const isPhoneModal = Schema.is(PhoneModal)
 
 /** The open modal, and the opening it is (each opening mounts fresh). */
-const ShownModal = Schema.Struct({ modal: PhoneModal, instance: Schema.Finite })
+const ShownModal = Schema.Union([
+	Schema.Struct({ modal: PhoneModal, instance: Schema.Finite }),
+	Schema.Struct({ modal: Schema.Literal("CustomerRawData"), json: Schema.String, instance: Schema.Finite }),
+	Schema.Struct({ modal: Schema.Literal("DeleteMessage"), messageId: MessageId, instance: Schema.Finite }),
+	Schema.Struct({
+		modal: Schema.Literal("CreateDm"),
+		userId: Schema.optional(UserId),
+		instance: Schema.Finite,
+	}),
+])
 
 export const PhoneShellModel = Schema.Struct({
 	tab: AppTab,
@@ -452,6 +468,21 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 						: replace($.model, href),
 				Back: () => pop($.model, 1),
 				Toast: ({ toast: shown }) => show(shown)($),
+				CustomerRawData: ({ json }) => ({
+					...$.model,
+					modal: { modal: "CustomerRawData" as const, json, instance: $.model.nextModalId },
+					nextModalId: $.model.nextModalId + 1,
+				}),
+				DeleteMessage: ({ messageId }) => ({
+					...$.model,
+					modal: { modal: "DeleteMessage" as const, messageId, instance: $.model.nextModalId },
+					nextModalId: $.model.nextModalId + 1,
+				}),
+				Compose: ({ userId }) => ({
+					...$.model,
+					modal: { modal: "CreateDm" as const, userId, instance: $.model.nextModalId },
+					nextModalId: $.model.nextModalId + 1,
+				}),
 				OpenModal: ({ modal }) => (isPhoneModal(modal) ? openModal($.model, modal) : $.model),
 			}),
 		ReceivedSession: ($, { session }) => receiveSession($.model, session),
@@ -671,6 +702,47 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 					? []
 					: [
 							Match.value(shown.modal).pipe(
+								Match.when("CreateDm", () =>
+									CreateDmModal(h, {
+										key: `modal:${shown.instance}`,
+										props:
+											shown.modal === "CreateDm" && shown.userId
+												? { session, initialUserId: shown.userId }
+												: { session },
+										onEmit: {
+											RequestedClose: () =>
+												PhoneShellMessage.ClosedModal({ instance: shown.instance }),
+										},
+									}),
+								),
+								Match.when("CustomerRawData", () =>
+									shown.modal === "CustomerRawData"
+										? CustomerRawDataModal(h, {
+												key: `modal:${shown.instance}`,
+												props: { json: shown.json },
+												onEmit: {
+													RequestedClose: () =>
+														PhoneShellMessage.ClosedModal({
+															instance: shown.instance,
+														}),
+												},
+											})
+										: null,
+								),
+								Match.when("DeleteMessage", () =>
+									shown.modal === "DeleteMessage"
+										? DeleteMessageModal(h, {
+												key: `modal:${shown.instance}`,
+												props: { messageId: shown.messageId },
+												onEmit: {
+													RequestedClose: () =>
+														PhoneShellMessage.ClosedModal({
+															instance: shown.instance,
+														}),
+												},
+											})
+										: null,
+								),
 								Match.when("SetStatus", () =>
 									SetStatusModal(h, {
 										key: `modal:${shown.instance}`,
