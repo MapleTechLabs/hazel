@@ -14,9 +14,10 @@ describe("style recipes", () => {
 			expect([...linked.byPart.values()].flat()).toHaveLength(linked.layers.length)
 		}
 		const uses = (tag: string) => sheet(graph.rootRecipes.get("primitive:" + tag)!).bindings
-		expect(uses("composer").find((b) => b.use.part === "suggestions")?.track).toBe(
-			tracks.get("suggestionsIn"),
-		)
+		const suggestions = tracks.get("suggestionsIn")
+		expect(suggestions).toBeDefined()
+		const enter = uses("composer").find((b) => b.trigger === "enter" && b.use.part === "suggestions")
+		expect(enter?.track).toBe(suggestions)
 		expect(uses("list").find((b) => b.use.part === "spinner")?.use.stagger).toBe(0.2)
 		expect(uses("typingIndicator").find((b) => b.use.part === "dot")?.use.staggerAhead).toBe(true)
 	})

@@ -1,10 +1,15 @@
 # Hazel UI motion
 
 `src/style/system.ts` links the shared control sheets and Hazel's app modules once.
-Both generators use `hazelSheets`. CSS selectors and `TesseraTheme.Motion.binding` select
-tracks by trigger, part, backdrop, options and size class. The list spinner and typing
-dots read stagger from these bindings. The system owns native sheet presentation.
-Inline panels use the authored placement, including the regular-width top drop.
+Both generators use `hazelSheets`. CSS selectors choose a track by trigger, part,
+backdrop, options and size class. In Swift, `TesseraTheme.Motion.binding` matches
+the trigger, part, backdrop and options. A binding contains a base track and may
+include a regular-width override. `HazelMotion.spec` picks the track for the current
+size class and applies any stagger for list spinners and typing dots.
+
+The system owns native sheet presentation. For inline sheets, placement selects
+the entry motion, including a drop for `placement="top"` at regular width.
+The panel's final position stays the same.
 
 The UI package pins the sheet compiler independently while the installed native bridge
 uses the 0.3 wire protocol. Import style definitions through `@mapletechlabs/tessera-sheets`
@@ -87,7 +92,8 @@ panels. A one-shot motion fills both ways (`both`), so it lands on its end pose.
 no fill mode (`none`): after its one instant pass it rests at the element's own pose, not on its last
 keyframe (the progress segment at the track's start, a typing dot on its line, a skeleton at full
 opacity). On iOS, Reduce Motion (`accessibilityReduceMotion`) means a motion jumps to its end pose with
-no animation and a loop does not run.
+no animation and a loop does not run. If the setting changes during playback, a closing
+view holds its final pose until removal. Loops return to rest and resume when motion is enabled.
 
 ## The contract
 
