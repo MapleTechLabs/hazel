@@ -1214,6 +1214,7 @@ const configRow = (h: H, option: ConfigOption, isEnabled: boolean) =>
 		.children(
 			option.type === "toggle"
 				? h.toggle
+						.annotate(Tessera.Presentation, "adaptive")
 						.label(option.label)
 						.description(option.description)
 						.checked(isEnabled)

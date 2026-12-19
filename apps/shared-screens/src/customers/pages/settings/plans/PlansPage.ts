@@ -134,6 +134,7 @@ const plansCard = (h: H, model: PlansModel, plans: ReadonlyArray<string>, canEdi
 						// HAZEL-GAP(pk8-toggle-label-trailing): today the plan's name leads the row and "Add-on"
 						// sits by the switch; the toggle's label leads, so the row reads the plan's name only.
 						h.toggle
+							.annotate(Tessera.Presentation, "adaptive")
 							.label(plan)
 							.checked(addOns.includes(plan))
 							.disabled(!canEdit || model.isSaving)

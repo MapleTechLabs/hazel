@@ -501,6 +501,7 @@ const ruleRow = (h: H, model: SignalsPageModel, rule: RuleRow) => {
 				.children(
 					// HAZEL-GAP(pk7-toggle-hidden-label): today the switch is named "<rule> on" for assistive tech only.
 					h.toggle
+						.annotate(Tessera.Presentation, "adaptive")
 						.checked(rule.enabled)
 						.disabled(!isAdmin)
 						.on("change", ({ checked }) =>

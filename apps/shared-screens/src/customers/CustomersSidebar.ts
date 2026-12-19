@@ -309,6 +309,7 @@ export const CustomersSidebar = Tessera.component({
 		return docked
 			? body
 			: h.sheet
+					.annotate(Tessera.Presentation, "adaptive")
 					.open(props.sheet?.open ?? false)
 					.on("dismiss", () => CustomersSidebarMessage.DismissedSheet())
 					.children(body)

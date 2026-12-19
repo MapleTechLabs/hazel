@@ -198,6 +198,7 @@ const volumePopover = (h: H, session: number, peer: VoicePeer, setting: PeerSett
 					.valueText(`${percent}%`)
 					.on("change", ({ value }) => M.ChangedVolume({ peerId: peer.id, percent: value })),
 				h.toggle
+					.annotate(Tessera.Presentation, "adaptive")
 					.key("mute")
 					.label("Mute for me")
 					.description("Only you stop hearing them.")

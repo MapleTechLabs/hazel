@@ -77,6 +77,52 @@ final class NavigationTests: XCTestCase {
         sent.compactMap { if case let .fire(1, "pop", payload, _) = $0 { payload } else { nil } }
     }
 
+    func testNativeTitleAndSwitchFollowPresentationChangesWithoutSendingEvents() async throws {
+        func nativeSwitch(in view: UIView) -> UISwitch? {
+            if let control = view as? UISwitch { return control }
+            for child in view.subviews { if let control = nativeSwitch(in: child) { return control } }
+            return nil
+        }
+
+        let tree = Tree()
+        var sent: [Inbound] = []
+        tree.outbound = { sent.append($0) }
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 1, ops: [
+            #"["create",1,"ts:navigation"]"#, #"["create",2,"ts:screen"]"#,
+            #"["props",2,{"title":"More","annotations":{"tessera.presentation":"system","apple.navigationTitle":"large","apple.toolbarBackground":"future"}}]"#,
+            #"["create",3,"ts:toggle"]"#, #"["events",3,["change"]]"#,
+            #"["props",3,{"label":"Sounds","checked":true,"disabled":true,"annotations":{"tessera.presentation":"system"}}]"#,
+            #"["insert",2,3,null]"#, #"["insert",1,2,null]"#, #"["insert",0,1,null]"#,
+        ])))
+        let controller = await host(tree)
+        let nav = try XCTUnwrap(stack(in: controller))
+        let screen = try XCTUnwrap(tree.node(2))
+        XCTAssertEqual(screen.presentation.navigationTitle, .large)
+        XCTAssertNil(screen.presentation.toolbarBackground)
+        XCTAssertEqual(nav.topViewController?.navigationItem.title, "More")
+        let toggle = try XCTUnwrap(tree.node(3))
+        let control = try XCTUnwrap(nativeSwitch(in: nav.view))
+        XCTAssertTrue(control.isOn)
+        XCTAssertFalse(control.isEnabled)
+
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 2, ops: [
+            #"["props",3,{"annotations":{"tessera.presentation":"custom"}}]"#,
+        ])))
+        await settle(controller)
+        XCTAssertNil(nativeSwitch(in: nav.view))
+        XCTAssertTrue(tree.node(3) === toggle)
+        XCTAssertEqual(toggle[prop: "checked"]?.bool, true)
+
+        try tree.apply(WireDecoder.decode(Fixture.batch(seq: 3, ops: [
+            #"["props",3,{"checked":false,"disabled":false,"annotations":{"tessera.presentation":"system"}}]"#,
+        ])))
+        await settle(controller)
+        let restored = try XCTUnwrap(nativeSwitch(in: nav.view))
+        XCTAssertFalse(restored.isOn)
+        XCTAssertTrue(restored.isEnabled)
+        XCTAssertTrue(sent.isEmpty)
+    }
+
     func testModelPushShowsAndNativePopRaisesPop() async throws {
         let tree = Tree()
         var sent: [Inbound] = []

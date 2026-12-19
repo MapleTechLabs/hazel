@@ -3,7 +3,7 @@
  * then the hidden ones, and Reset. Changes apply to the current view until it is saved.
  */
 import * as Customers from "@hazel/domain/customers"
-import type { Tessera } from "@hazel/ui/vocabulary/index"
+import { Tessera } from "@hazel/ui/vocabulary/index"
 import { COLUMN_NAME, hiddenColumns, shownColumns } from "./columns"
 
 export type ColumnPickerOptions<Msg> = Readonly<{
@@ -25,6 +25,7 @@ const switchRow = <Msg>(
 	shown: boolean,
 ) =>
 	h.toggle
+		.annotate(Tessera.Presentation, "adaptive")
 		.label(COLUMN_NAME[column])
 		.checked(shown)
 		.on("change", ({ checked }) => options.onToggle(column, checked))

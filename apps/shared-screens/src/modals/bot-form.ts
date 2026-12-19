@@ -3,8 +3,7 @@
  * with the API's name rule.
  */
 import { ApiScope } from "@hazel/domain/scopes"
-import type { Tessera } from "@hazel/ui/vocabulary/index"
-import { TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { BOT_SCOPES } from "../settings/integrations/scopes"
 
@@ -98,6 +97,7 @@ export const botFormView = <Msg>(h: Tessera.H<Msg>, form: BotForm, on: BotFormMe
 	// HAZEL-GAP(po2-form-subheading): today "Advanced" is a 14px medium label over the row, no heading level.
 	h.text.strong().children("Advanced"),
 	h.toggle
+		.annotate(Tessera.Presentation, "adaptive")
 		.label("List in Marketplace")
 		.description("Allow other workspaces to discover and install this application")
 		.checked(form.isPublic)

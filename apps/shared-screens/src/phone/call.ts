@@ -7,6 +7,7 @@
  * (`CallMedia`, `CallHost`: the iOS app's `script/voice.ts`).
  */
 import { Component, UiSchema } from "@effect/ui"
+import * as Apple from "@hazel/ui/vocabulary/apple"
 import { Tessera } from "@hazel/ui/vocabulary/index"
 import { Schema } from "effect"
 import { HostedThreadPanel } from "../chat/pages/channel/thread-panel-hosted"
@@ -53,9 +54,11 @@ export const PhoneCallSheet = Tessera.component({
 	view: (h) => {
 		const voice = h.reads.voice
 		return h.sheet
+			.annotate(Tessera.Presentation, "adaptive")
 			.key("call")
 			.open(voice.call !== null && voice.isStageOpen)
-			.detent("large")
+			.annotate(Apple.Detents, ["large"])
+			.annotate(Apple.DragIndicator, "visible")
 			.fill()
 			.on("dismiss", PhoneCallSheetMessage.Dismissed())
 			.children(PhoneVoiceStage(h, { key: "stage", props: h.props }))

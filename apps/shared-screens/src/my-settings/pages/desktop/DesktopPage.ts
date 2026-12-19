@@ -268,6 +268,7 @@ export const DesktopPageNoDeps = DesktopDef.make({
 						},
 						h.frame.children(
 							h.toggle
+								.annotate(Tessera.Presentation, "adaptive")
 								.label("Open at login")
 								.description(
 									"When enabled, the app will automatically launch when you log in to your computer.",

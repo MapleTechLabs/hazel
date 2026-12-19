@@ -26,8 +26,10 @@ const time = (value: string) => value as User.UserSettings["quietHoursStart"]
 
 describe("notifications page", () => {
 	test("sound settings go to the app whole", () => {
-		start()
-			.fire(toggle("Enable notification sounds"), "change", { checked: false })
+		const page = start()
+		const sounds = toggle("Enable notification sounds")
+		expect(page.get(sounds).props?.["annotations"]).toEqual({ "tessera.presentation": "adaptive" })
+		page.fire(sounds, "change", { checked: false })
 			.expectExact(SetSoundSettings.make({ settings: { ...sound, enabled: false } }))
 			.resolve(SetSoundSettings, Component.noop)
 			.fire(byProp("slider", "label", "Volume"), "change", { value: 0.8 })
