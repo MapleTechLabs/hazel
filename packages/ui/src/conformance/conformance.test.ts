@@ -127,3 +127,21 @@ it("accounts for every shipped case without giving pending fixtures credit", () 
 	).toThrow()
 	expect(() => expectedCases(undefined, "not-a-tag")).toThrow()
 })
+
+it("separates page failures without counting them as fixtures", () => {
+	const expected = expectedCases(undefined, "typingIndicator")
+	const rows = expected.map(({ id }) => ({ id, outcome: "pass", detail: "drawn" }))
+	const page = { id: "(page)", outcome: "fail", detail: "uncaught page error" }
+	const second = { ...page, detail: "another page error" }
+	const result = checkMatrix(expected, [page, ...rows, second])
+	expect(result.ids).toEqual(expected.map(({ id }) => id))
+	expect(result.pageErrors).toEqual([page, second])
+	expect(() => checkMatrix(expected, [page, ...rows.slice(1)])).toThrow("Undelivered cases")
+	expect(() => checkMatrix(expected, [page, ...rows, ...rows])).toThrow("duplicate case")
+	for (const outcome of ["pass", "skip"])
+		expect(() => checkMatrix(expected, [...rows, { ...page, outcome }])).toThrow()
+	expect(() => checkMatrix(expected, [...rows, { ...page, id: "unknown" }])).toThrow("Unexpected")
+	expect(() => checkMatrix(expected, [page, ...rows.map((row) => ({ ...row, outcome: "fail" }))])).toThrow(
+		"Unexpected outcome",
+	)
+})

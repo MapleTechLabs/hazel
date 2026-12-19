@@ -152,6 +152,13 @@ The final clean rerun on iOS 26.4 passed all 127 XCTest and 13 Swift Testing cas
 
 The follow-up passed 36 backend voice tests, 42 database tests, 169 client data tests, 145 shared voice tests, 47 iOS script tests and 56 focused XCTest cases. The native cases cover recovery, motion and the 29 required host checks. The JavaScriptCore adapter tests use a fake bridge. The native transfer tests exercise Swift staging separately. The normal simulator app rebuilt. The broader follow-up passed 127 XCTest and 13 Swift Testing cases on iOS 26.4, skipping only the full reference sweep that passed at `e15a9c482`.
 
+### Review of the comparison checks at `68cb3ae73`
+
+- **F17.** A blank white control passed the original pixel predicate for the read action. The compact light banner has white lettering on purple. The test now looks for separate strokes of white ink with accent pixels between them, then checks the same vertical overlap with the title. The blank control produces no text rows. On the iOS 26.4 simulator, `xcodebuild test -scheme HazelUI -only-testing:HazelUITests/SnapshotTests` passed 17 tests with `TEST_RUNNER_HAZELUI_CASES` set to the nine banner IDs. All 36 reference comparisons passed with no recordings.
+- **F18.** A complete fixture run plus a page exception used to throw `Unexpected or duplicate case (page)`. The matrix now separates page failures from fixture IDs. A temporary copy of the Chromium runner injected an uncaught error only in light compact mode with `--tags banner`. Both the runner and comparator exited 1. The comparison retained all 36 pairs and the page diagnostics. The clean control exited 0 in both commands. The automated test also verifies that `--update` cannot write a baseline for a broken page. Missing, duplicate, unknown and failed fixtures still fail validation.
+
+`bun run --cwd packages/ui test` passed 438 tests and the UI type check passed. Running `bun run --cwd packages/ui compare:platforms` again on the saved integration captures passed all 2,408 pairs against the existing rules. The same 54 cases have known differences and 140 pending iOS cases remain Web-only. No reference, allowlist or tolerance changed in this follow-up.
+
 ## Visual investigation
 
 - The initial full simulator run passed 2,310 of 2,392 comparisons. The 82 failures across 32 cases also failed on an isolated archive of Hazel 3cb678782 under the same runtime and fonts. The failure keys, changed pixel percentages and maximum channel differences matched.

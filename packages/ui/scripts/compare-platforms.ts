@@ -22,11 +22,6 @@ import { runs, webShotName } from "./shoot.ts"
  */
 
 const root = resolve(import.meta.dirname, "..")
-const webShots = resolve(root, "src/conformance/__shots__")
-const iosShots =
-	process.env.HAZELUI_CAPTURE || resolve(root, "../../apps/ios/HazelUI/Tests/HazelUITests/__snapshots__")
-const allowlistFile = resolve(root, "src/conformance/cross-platform-allowlist.json")
-const reportFile = resolve(webShots, "cross-platform.json")
 
 /** Pixels per cell side (4 pt at 2x). */
 const CELL = 8
@@ -46,7 +41,7 @@ const Allowlist = Schema.Struct({
 export type Allowlist = typeof Allowlist.Type
 
 const WebReport = Schema.Array(
-	Schema.Struct({ run: Schema.String, id: Schema.String, outcome: Schema.String }),
+	Schema.Struct({ run: Schema.String, id: Schema.String, outcome: Schema.String, detail: Schema.String }),
 )
 
 /** HazelUI's file name for a case id (`SnapshotTests.fileName`), without the run. */
@@ -236,7 +231,7 @@ export const pairDrift = (webShot: Image, iosShot: Image, base: number): PairDri
 	}
 }
 
-const readAllowlist = (): Allowlist =>
+const readAllowlist = (allowlistFile: string): Allowlist =>
 	existsSync(allowlistFile)
 		? Schema.decodeUnknownSync(Schema.fromJsonString(Allowlist))(readFileSync(allowlistFile, "utf8"))
 		: { tolerance: 0.2, margin: 0.05, known: {} }
@@ -295,13 +290,24 @@ export const verdictOf = (
 	return { failures, fixed }
 }
 
-const main = () => {
-	const update = process.argv.includes("--update")
+export const comparePlatforms = ({
+	webShots,
+	capture,
+	allowlistFile,
+	update,
+}: {
+	readonly webShots: string
+	readonly capture: string | null
+	readonly allowlistFile: string
+	readonly update: boolean
+}) => {
+	const iosShots = capture || resolve(root, "../../apps/ios/HazelUI/Tests/HazelUITests/__snapshots__")
+	const reportFile = resolve(webShots, "cross-platform.json")
 	if (!existsSync(webShots)) {
 		console.error(`no web shots at ${webShots}: run \`bun run --cwd packages/ui test:web\` first`)
-		process.exit(2)
+		return 2
 	}
-	const allowlist = readAllowlist()
+	const allowlist = readAllowlist(allowlistFile)
 	const rows: Array<Row> = []
 	const webOnly: Array<string> = []
 	const scope = Schema.decodeUnknownSync(
@@ -313,29 +319,25 @@ const main = () => {
 			}),
 		),
 	)(readFileSync(resolve(webShots, "scope.json"), "utf8"))
-	if (scope.capture !== (process.env.HAZELUI_CAPTURE ?? null))
-		throw new Error("Captures belong to different runs")
+	if (scope.capture !== capture) throw new Error("Captures belong to different runs")
 	const expected = expectedCases(scope.lane, scope.tags)
 	const report = Schema.decodeUnknownSync(Schema.fromJsonString(WebReport))(
 		readFileSync(resolve(webShots, "report.json"), "utf8"),
 	)
 	if (report.some((row) => !runs.some((run) => row.run === run.theme + "-" + run.sizeClass)))
 		throw new Error("Unknown profile")
+	const pageErrors: Array<(typeof report)[number]> = []
 	const pending = new Set(expected.filter((c) => c.pending?.ios).map((c) => c.id))
 	for (const run of runs) {
 		const name = `${run.theme}-${run.sizeClass}`
 		const dir = resolve(webShots, name)
 		if (!existsSync(dir)) throw new Error("Missing run " + name)
-		checkMatrix(
+		const matrix = checkMatrix(
 			expected,
 			report.filter((row) => row.run === name),
 		)
-		const ids = new Set(
-			report
-				.filter((row) => row.run === name && row.outcome !== "skip" && row.id !== "(page)")
-				.map((row) => row.id),
-		)
-		for (const id of [...ids].sort()) {
+		pageErrors.push(...matrix.pageErrors)
+		for (const id of matrix.ids.sort()) {
 			const tag = id.split("/")[0] ?? ""
 			const iosFile = resolve(iosShots, tag, `${iosName(id)}.${name}.png`)
 			const webFile = resolve(dir, webShotName(id))
@@ -368,7 +370,7 @@ const main = () => {
 	mkdirSync(webShots, { recursive: true })
 	writeFileSync(
 		reportFile,
-		`${JSON.stringify({ tolerance: allowlist.tolerance, pairs: rows, webOnly }, null, "\t")}\n`,
+		`${JSON.stringify({ tolerance: allowlist.tolerance, pairs: rows, webOnly, pageErrors }, null, "\t")}\n`,
 	)
 	console.log(
 		`${rows.length} pairs over ${byCase.size} cases; ${drifting.length} cases over ${allowlist.tolerance} drift; ${webOnly.length} web shots with no iOS reference`,
@@ -377,24 +379,33 @@ const main = () => {
 	if (drifting.length > 40) console.log(`  … ${drifting.length - 40} more in ${reportFile}`)
 	for (const line of fixed) console.log(`matches now (drop it from the allowlist): ${line}`)
 
-	// Nothing compared is never a baseline: `--update` would record an allowlist no run measured.
-	if (rows.length === 0) {
+	// Keep the comparison for diagnosis, but never accept or record a broken run.
+	for (const error of pageErrors) console.error(`FAIL ${error.run} (page): ${error.detail}`)
+	if (rows.length === 0 || pageErrors.length > 0) {
 		for (const failure of failures) console.error(failure)
-		process.exit(1)
+		return 1
 	}
 	if (update) {
 		const known = updatedKnown(allowlist, rows)
 		writeFileSync(allowlistFile, `${JSON.stringify({ ...allowlist, known }, null, "\t")}\n`)
 		console.log(`recorded ${Object.keys(known).length} known pairs in ${allowlistFile}`)
-		return
+		return 0
 	}
 	for (const failure of failures) console.error(failure)
 	if (failures.length > 0) {
 		console.error(
 			`${failures.length} pairs drift beyond the allowlist: fix the side that is wrong, or record the difference (--update) with a note`,
 		)
-		process.exit(1)
+		return 1
 	}
+	return 0
 }
 
-if (import.meta.main) main()
+if (import.meta.main) {
+	process.exitCode = comparePlatforms({
+		webShots: resolve(root, "src/conformance/__shots__"),
+		capture: process.env.HAZELUI_CAPTURE ?? null,
+		allowlistFile: resolve(root, "src/conformance/cross-platform-allowlist.json"),
+		update: process.argv.includes("--update"),
+	})
+}

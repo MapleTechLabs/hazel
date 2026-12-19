@@ -114,16 +114,31 @@ final class SnapshotTests: XCTestCase {
             return try XCTUnwrap(Snapshot.pixels(png))
         }
         let bar = try await pixels("banner/bar")
-        func whiteRows(_ columns: Range<Int>) -> Set<Int> {
+        // Each label has several white strokes separated by the purple accent.
+        // Neither the white page edge nor a solid strip is evidence of text.
+        func labelRows(_ columns: Range<Int>, in bytes: [UInt8]) -> Set<Int> {
             Set((0..<bar.height).filter { y in
-                columns.contains { x in
+                var onAccent = false
+                var strokes = 0
+                for x in columns {
                     let i = (bar.width * y + x) * 4
-                    return bar.bytes[i] > 220 && bar.bytes[i + 1] > 220 && bar.bytes[i + 2] > 220
+                    let r = bytes[i], g = bytes[i + 1], b = bytes[i + 2]
+                    if r < 150 && g < 150 && b > 180 { onAccent = true }
+                    if onAccent && min(r, g, b) > 220 {
+                        strokes += 1
+                        if strokes == 3 { return true }
+                        onAccent = false
+                    }
                 }
+                return false
             })
         }
-        let title = whiteRows(54..<340), action = whiteRows((bar.width - 210)..<(bar.width - 40))
+        let title = labelRows(54..<340, in: bar.bytes)
+        let actionBounds = (bar.width - 210)..<(bar.width - 40)
+        let action = labelRows(actionBounds, in: bar.bytes)
         XCTAssertGreaterThan(title.intersection(action).count, 8, "read action needs contrasting ink alongside the title")
+        let page = [UInt8](repeating: 255, count: bar.bytes.count)
+        XCTAssertTrue(labelRows(actionBounds, in: page).isEmpty, "a blank page cannot supply the action's ink")
         let current = try await pixels("item/current")
         XCTAssertLessThan(current.bytes[4 * (current.width * current.height / 2 + 12)], 252, "current row highlight")
         let detail = (0..<current.height).contains { y in

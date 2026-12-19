@@ -27,20 +27,29 @@ export const expectedCases = (lane?: string, selected?: string): readonly Fixtur
 	return cases
 }
 
-export function checkMatrix(
+/** Page failures are diagnostics for a whole run. They never satisfy a case or name a screenshot. */
+export function checkMatrix<Row extends { readonly id: string; readonly outcome: string }>(
 	expected: readonly FixtureCase[],
-	rows: readonly { id: string; outcome: string }[],
+	rows: readonly Row[],
 ) {
+	const ids: string[] = []
+	const pageErrors: Row[] = []
 	const seen = new Set<string>()
 	const byId = new Map(expected.map((c) => [c.id, c]))
 	for (const row of rows) {
+		if (row.id === "(page)" && row.outcome === "fail") {
+			pageErrors.push(row)
+			continue
+		}
 		const fixture = byId.get(row.id)
 		if (!fixture || seen.has(row.id)) throw new Error("Unexpected or duplicate case " + row.id)
 		if (row.outcome !== (fixture.pending?.web ? "skip" : "pass"))
 			throw new Error("Unexpected outcome for " + row.id + ": " + row.outcome)
 		seen.add(row.id)
+		if (row.outcome === "pass") ids.push(row.id)
 	}
 	const missing = expected.filter((c) => !seen.has(c.id))
 	if (missing.length) throw new Error("Undelivered cases: " + missing.map((c) => c.id).join(", "))
-	if (!rows.some((row) => row.outcome === "pass")) throw new Error("No runnable fixtures")
+	if (!ids.length) throw new Error("No runnable fixtures")
+	return { ids, pageErrors }
 }

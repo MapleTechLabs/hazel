@@ -1,6 +1,18 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { resolve } from "node:path"
 import { crc32, deflateSync } from "node:zlib"
-import { describe, expect, it } from "vitest"
-import { type Allowlist, iosName, pairDrift, updatedKnown, verdictOf } from "./compare-platforms.ts"
+import { describe, expect, it, vi } from "vitest"
+import { expectedCases } from "./fixture-matrix.ts"
+import { runs, webShotName } from "./shoot.ts"
+import {
+	type Allowlist,
+	comparePlatforms,
+	iosName,
+	pairDrift,
+	updatedKnown,
+	verdictOf,
+} from "./compare-platforms.ts"
 import { decodePng, type Image } from "./png.ts"
 
 it("matches Swift Character boundaries in native capture names", () => {
@@ -74,6 +86,56 @@ const shot = (
 
 describe("compare-platforms", () => {
 	const base = shot(160, 80, { x: 16, y: 16, size: 48 })
+
+	it("keeps all pairs and fails without updating the baseline when a page throws", () => {
+		const folder = mkdtempSync(resolve(tmpdir(), "hazel-comparison-"))
+		const webShots = resolve(folder, "web")
+		const capture = resolve(folder, "native")
+		const allowlistFile = resolve(folder, "allowlist.json")
+		const options = { webShots, capture, allowlistFile }
+		const tag = "typingIndicator"
+		const fixtures = expectedCases(undefined, tag)
+		const png = encodePng(base)
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {})
+		try {
+			mkdirSync(resolve(capture, tag), { recursive: true })
+			const report = runs.flatMap(({ theme, sizeClass }) => {
+				const run = theme + "-" + sizeClass
+				const dir = resolve(webShots, run)
+				mkdirSync(dir, { recursive: true })
+				return fixtures.map(({ id }) => {
+					writeFileSync(resolve(dir, webShotName(id)), png)
+					writeFileSync(resolve(capture, tag, iosName(id) + "." + run + ".png"), png)
+					return { run, id, outcome: "pass", detail: "drawn" }
+				})
+			})
+			writeFileSync(resolve(webShots, "scope.json"), JSON.stringify({ tags: tag, capture }))
+			const page = {
+				run: "light-compact",
+				id: "(page)",
+				outcome: "fail",
+				detail: "synthetic page error",
+			}
+			const input = resolve(webShots, "report.json")
+			writeFileSync(input, JSON.stringify([...report, page]))
+			for (const update of [false, true]) {
+				expect(comparePlatforms({ ...options, update })).toBe(1)
+				const result = JSON.parse(readFileSync(resolve(webShots, "cross-platform.json"), "utf8"))
+				expect(result.pairs).toHaveLength(report.length)
+				expect(result.pageErrors).toEqual([page])
+				expect(existsSync(allowlistFile)).toBe(false)
+			}
+			expect(errors).toHaveBeenCalledWith("FAIL light-compact (page): synthetic page error")
+			writeFileSync(input, JSON.stringify(report))
+			expect(comparePlatforms({ ...options, update: false })).toBe(0)
+			expect(
+				JSON.parse(readFileSync(resolve(webShots, "cross-platform.json"), "utf8")).pageErrors,
+			).toEqual([])
+		} finally {
+			errors.mockRestore()
+			rmSync(folder, { recursive: true, force: true })
+		}
+	})
 
 	it("decodes what it encodes", () => {
 		const decoded = decodePng(encodePng(base))
