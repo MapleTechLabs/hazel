@@ -49,6 +49,23 @@ final class OverlayPresentationTests: XCTestCase {
         }
     }
 
+    func testSheetHintsOverrideCompactDetentsAndResetToLegacySizing() {
+        let node = Node(id: 1, tag: "ts:sheet")
+        let sheet = HzSheet(tree: tree, node: node)
+        node.props = ["detent": "large", "annotations": [
+            "tessera.presentation": "system", "apple.dragIndicator": "hidden",
+            "apple.detents": ["medium", "future", "large"],
+        ]]
+        XCTAssertEqual(sheet.detents(.compact), [.medium, .large])
+        XCTAssertEqual(sheet.detents(.regular), [.large])
+        XCTAssertEqual(node.presentation.dragIndicator, .hidden)
+        node.props["annotations"] = ["tessera.presentation": "system", "apple.detents": ["future"]]
+        XCTAssertEqual(sheet.detents(.compact), [.large])
+        node.props["annotations"] = nil
+        XCTAssertEqual(sheet.detents(.compact), [.large])
+        XCTAssertNil(node.presentation.dragIndicator)
+    }
+
     func testSheetPresents() async throws {
         let controller = try await host(#"["create",2,"ts:sheet"],["props",2,{"open":true,"title":"Details"}],["events",2,["dismiss"]],["insert",1,2,null]"#)
         await settle { controller.presentedViewController != nil }

@@ -8,7 +8,7 @@ import {
 	suggestedBillingIntegration,
 } from "@hazel/customer-integrations"
 import type * as Customers from "@hazel/domain/customers"
-import type { Content, Tessera } from "@hazel/ui/vocabulary/index"
+import { type Content, Tessera } from "@hazel/ui/vocabulary/index"
 import { Cause, Option } from "effect"
 import { type CommonReason, toFailureMessage } from "../../../lib/failure-message"
 import {
@@ -119,6 +119,7 @@ const header = (h: H, model: OverviewModel, result: Result | undefined) => {
 					// A row keeps the switch beside its label (a toggle fills its line alone).
 					h.stack.axis("horizontal").children(
 						h.toggle
+							.annotate(Tessera.Presentation, "adaptive")
 							.label(
 								`Compare to ${formatDate(new Date(previous.startMs), now)} – ${formatDate(new Date(previous.endMs), now)}`,
 							)

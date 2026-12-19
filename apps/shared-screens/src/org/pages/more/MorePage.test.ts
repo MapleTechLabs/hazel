@@ -34,6 +34,15 @@ const hrefs: MoreHrefs = moreHrefsOf("hazel")
 const items = (root: Locator.Node) => Locator.all(root, Locator.tag("ts:item"))
 
 describe("more page", () => {
+	test("requests a large navigation title on hosts that support it", () => {
+		const s = Scene.start(MorePage, { session, hrefs })
+		expect(s.get(Locator.tag("ts:screen")).props?.["annotations"]).toEqual({
+			"tessera.presentation": "adaptive",
+			"apple.navigationTitle": "large",
+			"apple.toolbarBackground": "automatic",
+		})
+	})
+
 	test("the user first, then every page a desk's sidebars list, grouped, each row a link", () => {
 		const s = Scene.start(MorePage, { session, hrefs })
 		const rows = items(s.root).map((node) => [node.props?.["title"], node.props?.["href"]])

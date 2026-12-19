@@ -3,7 +3,7 @@
  * plan any of, MRR at least, tags any of) plus paying only, with how many synced accounts it covers.
  */
 import type * as Customers from "@hazel/domain/customers"
-import { type Tessera, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { currencySymbol, formatCount } from "../../data/format"
 import { STAGE_LABEL } from "../../ui/badges"
 import { evaluatedAccounts, isInScope, planNamesOf, scopeOf } from "./draft"
@@ -222,6 +222,7 @@ export const scopeCard = (h: H, context: EditorContext) => {
 					)
 			: null,
 		h.toggle
+			.annotate(Tessera.Presentation, "adaptive")
 			.key("paying")
 			.label("Only paying customers (MRR above zero, or trialing)")
 			.checked(scope.payingOnly)

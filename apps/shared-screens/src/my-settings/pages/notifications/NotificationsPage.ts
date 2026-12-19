@@ -493,6 +493,7 @@ export const NotificationsPageNoDeps = NotificationsDef.make({
 				{ title: "Sound settings", description: "Notification sounds" },
 				h.stack.density("relaxed").children(
 					h.toggle
+						.annotate(Tessera.Presentation, "adaptive")
 						.label("Enable notification sounds")
 						.checked(sound.enabled)
 						.on("change", ({ checked }) => M.ToggledSounds({ checked })),
@@ -549,6 +550,7 @@ export const NotificationsPageNoDeps = NotificationsDef.make({
 				{ title: "Do not disturb", description: "Quiet hours and DND mode" },
 				h.stack.density("relaxed").children(
 					h.toggle
+						.annotate(Tessera.Presentation, "adaptive")
 						.label("Enable do not disturb")
 						.checked(settings?.doNotDisturb ?? false)
 						.on("change", ({ checked }) => M.ToggledDoNotDisturb({ checked })),
@@ -563,6 +565,7 @@ export const NotificationsPageNoDeps = NotificationsDef.make({
 							),
 					),
 					h.toggle
+						.annotate(Tessera.Presentation, "adaptive")
 						.label("Show quiet hours in status")
 						.description("Display a moon indicator to others when you're in quiet hours")
 						.checked(settings?.showQuietHoursInStatus ?? true)
@@ -627,6 +630,7 @@ export const NotificationsPageNoDeps = NotificationsDef.make({
 									),
 							),
 							h.toggle
+								.annotate(Tessera.Presentation, "adaptive")
 								.label("Suppress @channel and @here")
 								.description("They notify you like any other message in the channel.")
 								.checked(organization.suppressEveryone)

@@ -33,8 +33,12 @@ struct HzScreen: View {
             }
             // A tab's own page names itself at the bar's start (Slack's), unless its start is taken.
             // A centred screen's heading is in its content, so its bar shows none.
-            let large = node[prop: "largeTitle"]?.bool == true && !centered
-            let leadingTitle = stackRoot && !title.isEmpty && lead == nil && !centered && !large
+            let presentation = node.presentation
+            let large = node[prop: "largeTitle"]?.bool == true
+            let titleMode: NavigationBarItem.TitleDisplayMode = centered ? .inline
+                : (presentation.navigationTitle ?? (large ? .large : .inline))
+            let leadingTitle = presentation.navigationTitle == nil && stackRoot && !title.isEmpty
+                && lead == nil && !centered && !large
             let titleStyle = TesseraTheme.Recipes.screen.style(part: "title", options: ["surface": "page"], sizeClass: sizeClass)
             // The system bar keeps the swipe back; its back button belongs to the stack (`pop`).
             // A screen with no content (a page's header, drawn over its own content) only sets the bar
@@ -54,7 +58,7 @@ struct HzScreen: View {
                 .environment(\.hzStackRoot, false)
                 .background(root.background?.color ?? .clear)
                 .navigationTitle(title)
-                .navigationBarTitleDisplayMode(large ? .large : .inline)
+                .navigationBarTitleDisplayMode(titleMode)
                 // `compactBack` alone: the stack's back button only at the compact size class, as the
                 // header's; an explicit `back` keeps it at every size.
                 .navigationBarBackButtonHidden(
@@ -62,7 +66,7 @@ struct HzScreen: View {
                         && sizeClass != .compact)
                 // The web's header: the screen's own fill under the bar, not glass.
                 .toolbarBackground(root.background?.color ?? .clear, for: .navigationBar)
-                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbarBackground(presentation.toolbarBackground ?? .visible, for: .navigationBar)
                 // The start's own title (a bubble, the root's name) replaces the centred one, and a
                 // centred screen's heading is its content's.
                 .toolbar(removing: leadingTitle || lead != nil || centered ? .title : nil)

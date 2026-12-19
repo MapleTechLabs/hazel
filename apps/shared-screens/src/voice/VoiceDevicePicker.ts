@@ -421,6 +421,7 @@ export const VoiceDevicePicker = Tessera.component({
 												}),
 											),
 							h.toggle
+								.annotate(Tessera.Presentation, "adaptive")
 								.key("automatic")
 								.label("Automatic sensitivity")
 								.description(

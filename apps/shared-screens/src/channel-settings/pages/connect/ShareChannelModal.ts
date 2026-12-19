@@ -341,6 +341,7 @@ export const ShareChannelModalNoDeps = ShareChannelDef.make({
 				// HAZEL-GAP(p4-toggle-box): today's switch sits in a bordered box.
 				h.frame.surface("inset").children(
 					h.toggle
+						.annotate(Tessera.Presentation, "adaptive")
 						.label("Allow guests to add members")
 						.description("Guests can invite their own team members to this shared channel.")
 						.checked(model.allowGuestMemberAdds)

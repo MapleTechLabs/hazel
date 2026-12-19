@@ -9,6 +9,7 @@
  * toasts and modals included, reaches it as `ShellIntents`.
  */
 import { Command, Component, Subscription, UiSchema } from "@effect/ui"
+import * as Apple from "@hazel/ui/vocabulary/apple"
 import { Content, Tessera } from "@hazel/ui/vocabulary/index"
 import { Context, Duration, Effect, Layer, Match, Option, Schema, Stream } from "effect"
 import { CurrentSession } from "../app/current-session"
@@ -610,7 +611,13 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				const frame = frameOf(route)
 				return frame === null
 					? kept
-					: h.screen.key(`${href}:frame`).title(frame).surface("page").children(kept)
+					: h.screen
+							.key(`${href}:frame`)
+							.title(frame)
+							.surface("page")
+							.annotate(Tessera.Presentation, "adaptive")
+							.annotate(Apple.NavigationTitle, "inline")
+							.children(kept)
 			}
 			// No workspace (`app/gate`): signed out, the sign-in page; signed in to none (no membership
 			// here any more, or an organization with no slug yet, whose routes need one), onboarding or
@@ -621,6 +628,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				const root = gateRoute ?? AppRoute.SelectOrganization()
 				const page = callOf(root)
 				const navigation = h.navigation
+					.annotate(Tessera.Presentation, "adaptive")
 					.key(`gate:${root._tag}`)
 					.on("pop", ({ depth }) => PhoneShellMessage.Popped({ depth }))
 					.children(
@@ -696,9 +704,9 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 					.loading(toast.intent === "loading")
 					.on("dismiss", PhoneShellMessage.DismissedToast({ id })),
 			)
-			const bar = h.tabBar.tabs(
-				TABS.map((each) => ({ id: each.id, label: each.label, icon: each.icon })),
-			)
+			const bar = h.tabBar
+				.annotate(Tessera.Presentation, "adaptive")
+				.tabs(TABS.map((each) => ({ id: each.id, label: each.label, icon: each.icon })))
 			// A DM ringing: a card over the screens, where the system does not ring for the app (CallKit).
 			const ring =
 				me === null
@@ -720,6 +728,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				.children(
 					ring,
 					h.navigation
+						.annotate(Tessera.Presentation, "adaptive")
 						.key(model.tab)
 						.pushedTabBar("hidden")
 						.rootToolbar(account)

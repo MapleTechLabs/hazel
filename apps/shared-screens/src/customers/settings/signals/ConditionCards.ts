@@ -4,7 +4,7 @@
  * picker and its windows; `near_limit` the metered features.
  */
 import { meteredProviders, requiredSourcesOf } from "@hazel/customer-integrations"
-import { type Tessera, TextField } from "@hazel/ui/vocabulary/index"
+import { Tessera, TextField } from "@hazel/ui/vocabulary/index"
 import { formatDate } from "../../data/format"
 import { providerOf } from "../../data/providers"
 import { sourceChip, sourceLogoSrc } from "../../ui/identity"
@@ -65,6 +65,7 @@ const note = (h: H, text: string) => h.text.key("note").role("caption").tone("mu
 
 const flag = (h: H, context: EditorContext, key: string, label: string) =>
 	h.toggle
+		.annotate(Tessera.Presentation, "adaptive")
 		.key(key)
 		.label(label)
 		.checked(isOn(context, key))

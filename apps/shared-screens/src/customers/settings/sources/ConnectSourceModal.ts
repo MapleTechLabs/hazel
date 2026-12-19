@@ -300,6 +300,7 @@ const configField = (h: H, field: ConfigField, config: IntegrationConfig, disabl
 	Match.value(field).pipe(
 		Match.tag("Toggle", (field) =>
 			h.toggle
+				.annotate(Tessera.Presentation, "adaptive")
 				.key(field.key)
 				.label(field.label)
 				.description(field.description)

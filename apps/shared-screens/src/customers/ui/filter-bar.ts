@@ -3,7 +3,7 @@
  * the sort trigger and the keyboard hint bar. Selection comes in, the caller's message goes out.
  */
 import type { CustomersRange } from "@hazel/domain/customers"
-import type { Content, Tessera, TextField } from "@hazel/ui/vocabulary/index"
+import { type Content, Tessera, type TextField } from "@hazel/ui/vocabulary/index"
 
 // VIEW TABS
 
@@ -38,6 +38,7 @@ export const viewTabs = <Msg, K extends string>(
 		tint: tab.look?.tint,
 	}))
 	const bar = h.tabBar
+		.annotate(Tessera.Presentation, "custom")
 		.style("page")
 		.tabs(tabs)
 		.selected(options.selected)

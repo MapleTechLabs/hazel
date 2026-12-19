@@ -375,6 +375,7 @@ export const SetStatusModalNoDeps = Tessera.component({
 					: null,
 				// HAZEL-GAP(p4-toggle-box): today's switch sits in a muted, bordered box.
 				h.toggle
+					.annotate(Tessera.Presentation, "adaptive")
 					.label("Pause notifications")
 					.description("Don't receive notifications while this status is set")
 					.checked(model.pauseNotifications)

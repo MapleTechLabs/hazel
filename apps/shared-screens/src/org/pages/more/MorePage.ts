@@ -5,6 +5,7 @@
  * status, Feedback, Log out), which ask the app as the desk's account menu does.
  */
 import { Command, UiSchema } from "@effect/ui"
+import * as Apple from "@hazel/ui/vocabulary/apple"
 import { Tessera } from "@hazel/ui/vocabulary/index"
 import type { IconName } from "@hazel/ui/vocabulary/options"
 import { Schema } from "effect"
@@ -103,9 +104,13 @@ export const MorePage = MoreDef.make({
 	view: (h) => {
 		const { user, organization } = h.props.session
 		const { hrefs } = h.props
-		if (user === null) return h.screen.key("more").surface("page").title("More")
+		const screen = h.screen
+			.annotate(Tessera.Presentation, "adaptive")
+			.annotate(Apple.NavigationTitle, "large")
+			.annotate(Apple.ToolbarBackground, "automatic")
+		if (user === null) return screen.key("more").surface("page").title("More")
 		const name = `${user.firstName} ${user.lastName}`.trim() || user.email
-		return h.screen
+		return screen
 			.key("more")
 			.surface("page")
 			.title("More")

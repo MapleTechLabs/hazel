@@ -386,6 +386,7 @@ const draftSheet = (h: H, model: CustomEmojisModel) => {
 	const busy = isBusy(model)
 	const error = draft === null ? null : nameError(draft.name.text)
 	return h.sheet
+		.annotate(Tessera.Presentation, "adaptive")
 		.key("draft")
 		.open(draft !== null)
 		.title("New emoji")
@@ -596,6 +597,7 @@ const emojiSheet = (h: H, model: CustomEmojisModel, isAdmin: boolean, nowMs: num
 		Confirm.targetOf(model.deleteConfirm)?.id === emoji?.id ? model.deleteConfirm : Confirm.closed
 	const isDeleting = deleting._tag === "Running"
 	return h.sheet
+		.annotate(Tessera.Presentation, "adaptive")
 		.key("emoji")
 		.open(emoji !== undefined)
 		.title(emoji === undefined ? "Emoji" : `:${emoji.name}:`)

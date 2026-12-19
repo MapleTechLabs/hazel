@@ -448,6 +448,7 @@ const triageCard = (h: H, model: SlaModel, canEdit: boolean) => {
 				"Customers chat in linked channels, and most of it is not a request. Triage reads each new conversation, files what is not support under Filtered in the inbox, and joins a message to the conversation it continues.",
 		},
 		h.toggle
+			.annotate(Tessera.Presentation, "adaptive")
 			.label("Triage new conversations")
 			.checked(form.enabled)
 			.disabled(isDisabled)
@@ -517,6 +518,7 @@ const policyRow = (
 		.density("regular")
 		.children(
 			h.toggle
+				.annotate(Tessera.Presentation, "adaptive")
 				.label(`${index + 1}. ${policy.name}`)
 				.description(
 					`${appliesToSummary(policy.appliesTo, model.accounts)} · ${mediumTargetHint(policy.targets)}`,
@@ -643,6 +645,7 @@ const policyCard = (h: H, editor: Editor, errors: PolicyErrors, canEdit: boolean
 				.disabled(isDisabled)
 				.on("change", (payload) => SlaMessage.ChangedField({ field: "name", payload })),
 			h.toggle
+				.annotate(Tessera.Presentation, "adaptive")
 				.label("Status")
 				.description(form.enabled ? "On" : "Off")
 				.checked(form.enabled)

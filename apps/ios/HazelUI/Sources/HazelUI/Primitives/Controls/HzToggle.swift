@@ -1,8 +1,7 @@
 import SwiftUI
 
-// Owned by lane S2. `ts:toggle`: a SwiftUI `Toggle` (switch semantics, label and description read
-// together) drawn from the toggle recipe. Controlled: a flip raises `change {checked}` and the switch
-// moves when the Model sends `checked`.
+// Lane S2. Both the system switch and the recipe use the same controlled binding.
+// A user action raises change. The model sends the new checked value back.
 struct HzToggle: View {
     let tree: Tree
     let node: Node
@@ -12,19 +11,39 @@ struct HzToggle: View {
 
     var body: some View {
         let checked = node.flag("checked")
-        // As a system switch: a tick when the user flips it (a tap, or VoiceOver's action), not when the
-        // Model's value arrives or changes under it.
-        Toggle(isOn: Binding(get: { checked }, set: {
+        let disabled = node.flag("disabled")
+        let label = node.string("label") ?? ""
+        let description = node.string("description")
+        let isOn = Binding(get: { checked }, set: { next in
+            guard !disabled else { return }
             UISelectionFeedbackGenerator().selectionChanged()
-            tree.fire(node.id, "change", ["checked": .bool($0)])
-        })) {
-            Text(node.string("label") ?? "")
-            if let description = node.string("description") { Text(description) }
+            tree.fire(node.id, "change", ["checked": .bool(next)])
+        })
+
+        Group {
+            if node.presentation.mode == .system {
+                Toggle(isOn: isOn) {
+                    // Outside a Form the switch only responds on its track. Keep the label
+                    // tappable without intercepting the switch's own taps or drags.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label)
+                        if let description { Text(description).font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture { isOn.wrappedValue.toggle() }
+                }
+                .toggleStyle(.switch)
+                .accessibilityLabel(label)
+                .accessibilityHint(description ?? "")
+            } else {
+                Toggle(label, isOn: isOn)
+                    .toggleStyle(ToggleFace(
+                        label: label, description: description,
+                        sizeClass: TesseraTheme.SizeClass(horizontalSizeClass), scheme: scheme, reduceMotion: reduceMotion))
+            }
         }
-        .toggleStyle(ToggleFace(
-            label: node.string("label") ?? "", description: node.string("description"),
-            sizeClass: TesseraTheme.SizeClass(horizontalSizeClass), scheme: scheme, reduceMotion: reduceMotion))
-        .disabled(node.flag("disabled"))
+        .disabled(disabled)
     }
 }
 

@@ -31,6 +31,7 @@ export const ChatSidebarSheet = Tessera.component({
 	update: { DismissedSheet: ($) => $.emit(ChatSidebarSheetEvents.RequestedClose()) },
 	view: (h) =>
 		h.sheet
+			.annotate(Tessera.Presentation, "adaptive")
 			.open(h.props.open)
 			.on("dismiss", () => ChatSidebarSheetMessage.DismissedSheet())
 			.children(

@@ -131,6 +131,7 @@ export const SectionSidebar = Tessera.component({
 		return props.sheet === null
 			? body
 			: h.sheet
+					.annotate(Tessera.Presentation, "adaptive")
 					.open(props.sheet.open)
 					.on("dismiss", () => SectionSidebarMessage.DismissedSheet())
 					.children(body)

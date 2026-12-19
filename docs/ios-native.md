@@ -72,6 +72,13 @@ Hazel's install through the system sheet. The script is `apps/ios/script/entry.t
   screens kept alive, native toasts) and its navigation queue (`phone/navigation.ts`). The script
   (`apps/ios/script/`) boots and mounts the one shell, signed in or not (`entry.ts`); `phone-host.ts` holds the
   phone's own decisions. What the phone does not do yet shows a "not on iPhone yet" toast.
+- **Presentation** stays on the control. Shared switches and sheets request
+  `.annotate(Tessera.Presentation, "adaptive")`. The bridge in `apps/ios/script/entry.ts` declares
+  system support for navigation, screens, app tabs, switches and sheets. HazelUI reads the resolved
+  mode in `Presentation.swift`. The phone adds Apple title and sheet hints at composition time.
+  In-page tabs request the custom strip, and an unannotated control keeps its previous rendering.
+  The web host consumes the hints without adding DOM attributes. Keep checked state, navigation
+  history and dismiss handlers in the shared model.
 - **Layout is vocabulary**: `screen.fill` and `navigation.pushedTabBar`. An `item` or `link` with an
   `href` and no press handler opens it, and the app routes it.
 - **Theme**: `script/theme.ts` `themeStore` holds the user's `ThemePreference`. What a customization

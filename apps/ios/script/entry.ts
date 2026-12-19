@@ -41,7 +41,10 @@ declare const __HAZEL_DEMO__: boolean
 // A constant at build time: the app's own bundle leaves the fixture out.
 if (__HAZEL_DEMO__) installDemo()
 
-const native = makeNativeHost((batch) => __native.post(JSON.stringify(batch)))
+// These are the system controls the bundled HazelUI implements. Other adaptive requests keep their skin.
+const native = makeNativeHost((batch) => __native.post(JSON.stringify(batch)), {
+	systemControls: ["navigation", "screen", "tabBar", "toggle", "sheet"],
+})
 
 /** The install the app runs against (fixed for a run: another install restarts the script). */
 const installOf = () => {
