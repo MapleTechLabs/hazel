@@ -7,12 +7,16 @@ struct HzExt: View {
     let node: Node
     @Environment(\.horizontalSizeClass) private var horizontal
     @Environment(\.hzScreenFills) private var screenFills
+    @Environment(\.tesseraSurface) private var surface
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let root = TesseraTheme.Recipes.ext.style(sizeClass: sizeClass)
         let name = node[prop: "ext"]?.string ?? ""
+        let role = node[prop: "styleRole"]?.string
+        let baseRoot = TesseraTheme.Recipes.style(.primitive("ext"), role: role, surface: surface, sizeClass: sizeClass)
+        let extRoot = TesseraTheme.Recipes.resolve(.`extension`(name), surface: surface)?.style(sizeClass: sizeClass)
+        let root = extRoot.map { baseRoot.merged($0) } ?? baseRoot
         let id = node.id
         let tree = tree
         Group {
@@ -23,12 +27,13 @@ struct HzExt: View {
             } else if tree.slot("fallback", of: node) != nil {
                 VStack(alignment: .leading, spacing: 0) { SlotView(tree: tree, node: node, name: "fallback") }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .hzBox(TesseraTheme.Recipes.ext.style(part: "content", sizeClass: sizeClass))
+                    .hzBox(TesseraTheme.Recipes.style(.primitive("ext"), surface: surface, part: "content", sizeClass: sizeClass))
             }
         }
         // In a screen whose content fills it, the extension is the content: edge to edge. One that only
         // presents (a sheet) takes no room at all.
-        .padding(.horizontal, screenFills || HazelExtensions.presents(name) ? 0 : root.marginX ?? 0)
-        .padding(.bottom, screenFills || HazelExtensions.presents(name) ? 0 : root.marginBottom ?? 0)
+        .padding(.leading, screenFills || HazelExtensions.presents(name) ? 0 : (root.marginStart ?? root.marginX ?? 0))
+        .padding(.trailing, screenFills || HazelExtensions.presents(name) ? 0 : (root.marginEnd ?? root.marginX ?? 0))
+        .padding(.bottom, screenFills || HazelExtensions.presents(name) ? 0 : (root.marginBottom ?? 0))
     }
 }

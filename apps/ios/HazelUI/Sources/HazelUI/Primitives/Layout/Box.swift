@@ -31,22 +31,9 @@ extension Node {
 
 extension View {
     /// A style's border (`borderColor`, `borderWidth`, dashed for `borderStyle`) inside its corner
-    /// radius (`radiusTop` on the top two), as CSS draws it.
-    @ViewBuilder func hzBorder(_ style: TesseraTheme.Style) -> some View {
-        if let color = style.borderColor, let width = style.borderWidth, width > 0 {
-            overlay {
-                let even = RoundedRectangle(cornerRadius: min(style.radius ?? 0, 1000), style: .continuous)
-                if let uneven = style.unevenShape {
-                    uneven.strokeBorder(color.color, style: style.borderStroke(width))
-                } else if style.borderStyle == .dashed {
-                    even.strokeBorder(color.color, style: style.borderStroke(width))
-                } else {
-                    even.strokeBorder(color.color, lineWidth: width)
-                }
-            }
-        } else {
-            self
-        }
+    /// radius (`radiusTop` on the top two), surface-aware, as CSS draws it.
+    func hzBorder(_ style: TesseraTheme.Style) -> some View {
+        modifier(BorderModifier(style: style))
     }
 
     /// A style's named shadow (`TesseraTheme.shadows`), cast by its background shape; inset layers are skipped.
@@ -121,11 +108,35 @@ struct HzFlow: Layout {
     }
 }
 
+private struct BorderModifier: ViewModifier {
+    let style: TesseraTheme.Style
+    @Environment(\.tesseraSurface) private var surface
+
+    func body(content: Content) -> some View {
+        if let color = style.borderColor, let width = style.borderWidth, width > 0 {
+            content.overlay {
+                let resolved = color.color(for: surface)
+                let even = RoundedRectangle(cornerRadius: min(style.radius ?? 0, 1000), style: style.roundedCornerStyle)
+                if let uneven = style.unevenShape {
+                    uneven.strokeBorder(resolved, style: style.borderStroke(width))
+                } else if style.borderStyle == .dashed {
+                    even.strokeBorder(resolved, style: style.borderStroke(width))
+                } else {
+                    even.strokeBorder(resolved, lineWidth: width)
+                }
+            }
+        } else {
+            content
+        }
+    }
+}
+
 private struct ShadowModifier: ViewModifier {
     let name: String?
     let radius: CGFloat
     let background: TesseraTheme.ThemedColor?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.tesseraSurface) private var surface
 
     func body(content: Content) -> some View {
         let layers = name.flatMap { TesseraTheme.shadows[$0] }.map { scheme == .dark ? $0.dark : $0.light } ?? []
@@ -135,7 +146,7 @@ private struct ShadowModifier: ViewModifier {
                 ForEach(outer.indices, id: \.self) { index in
                     let s = outer[index]
                     RoundedRectangle(cornerRadius: min(radius, 1000), style: .continuous)
-                        .fill(background?.color ?? .clear)
+                        .fill(background?.color(for: surface) ?? .clear)
                         .padding(-s.spread)
                         .shadow(color: Color(uiColor: s.color.uiColor), radius: s.blur / 2, x: s.x, y: s.y)
                 }

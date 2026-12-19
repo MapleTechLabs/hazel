@@ -47,10 +47,47 @@ public struct NodeView: View {
     public var body: some View {
         // The generated registry (`Primitives/Registry.generated.swift`, from vocabulary/spec.ts).
         // A keyed node (`row-key`) carries its key as its identity, so `scrollTo({key})` finds it.
+        // Universal styling hooks (`styleSurface`, `hoverGroup`) scope the SwiftUI subtree.
+        let view = Primitives.view(tree: tree, node: node)
+            .modifier(NodeStyleScopeModifier(node: node))
         if let key = node[prop: "key"]?.string {
-            Primitives.view(tree: tree, node: node).id(RowKey(key))
+            view.id(RowKey(key))
         } else {
-            Primitives.view(tree: tree, node: node)
+            view
+        }
+    }
+}
+
+/// Applies universal Tessera v2 styling hooks (`styleSurface`, `hoverGroup`) to a node's subtree.
+private struct NodeStyleScopeModifier: ViewModifier {
+    let node: Node
+    @State private var hovered = false
+
+    func body(content: Content) -> some View {
+        let surface = node[prop: "styleSurface"]?.string.flatMap(TesseraTheme.SurfaceID.init(rawValue:))
+        let hoverGroup = node[prop: "hoverGroup"]?.bool == true
+        Group {
+            if let surface {
+                content.tesseraSurface(surface)
+            } else {
+                content
+            }
+        }
+        .modifier(HoverGroupScopeModifier(enabled: hoverGroup, hovered: $hovered))
+    }
+}
+
+private struct HoverGroupScopeModifier: ViewModifier {
+    let enabled: Bool
+    @Binding var hovered: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .onHover { hovered = $0 }
+                .environment(\.tesseraGroupHovered, hovered)
+        } else {
+            content
         }
     }
 }

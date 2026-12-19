@@ -48,9 +48,10 @@ struct HzStack: View {
 
     static func name(_ align: TesseraTheme.Align) -> String {
         switch align {
-        case .start: "start"
+        case .start, .baseline: "start"
         case .center: "center"
         case .end: "end"
+        case .stretch: "stretch"
         }
     }
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest"
 import { parseColor, toHex } from "../src/style/color.ts"
-import { staleOutputs } from "./generate.ts"
+import { hazelAppSystem } from "../src/style/system.ts"
+import { staleOutputs, swiftOptions } from "./generate.ts"
 import { tokens } from "../src/style/tokens.ts"
 import { generateSwift } from "./swift.ts"
 import { colorCss, generateCss, motionAnimation, recipeRules } from "./css.ts"
-import { recipes } from "../src/style/recipes/index.ts"
 
 describe("ui:generate", () => {
 	it("leaves src/style/generated current (run `bun run --cwd packages/ui ui:generate`)", () => {
@@ -13,20 +13,20 @@ describe("ui:generate", () => {
 
 	it("resolves colours to the values the hybrid measured on the live page (Theme.swift seed)", () => {
 		// apps/ios/EffectUiSpike/Theme.swift: Row.label is fg-3, Row.selectedFg is sidebar-primary-fg.
-		const swift = generateSwift(tokens, recipes)
+		const swift = generateSwift(hazelAppSystem, swiftOptions)
 		expect(swift).toContain("/// `fg-3`: #424245ff / #b1b1b1ff")
 		expect(swift).toContain("/// `sidebar-primary-fg`: #5925dcff / #bdb4feff")
 		expect(toHex(parseColor("oklch(98.5% 0 none)"))).toBe("#fafafaff")
 	})
 
 	it("keeps the seeds' surfaces (styles.css `--overlay`, `--field`) in both themes", () => {
-		const swift = generateSwift(tokens, recipes)
+		const swift = generateSwift(hazelAppSystem, swiftOptions)
 		expect(swift).toContain("/// `overlay`: #ffffffff / #1e1e1eff")
 		expect(swift).toContain("/// `accent-fg`: #5925dcff / #bdb4feff")
 	})
 
 	it("writes tracking only for tracked roles, and `code` in the mono family", () => {
-		const css = generateCss(tokens, recipes)
+		const css = generateCss(hazelAppSystem)
 		expect(css).toContain("--ts-text-display-tracking: -0.48px;")
 		expect(css).toContain("--ts-text-body-tracking: -0.084px;")
 		expect(css).not.toContain("--ts-text-caption-tracking")
@@ -35,7 +35,7 @@ describe("ui:generate", () => {
 			new Set(),
 		)
 		expect(code[0]?.lines).toContain("font-family: var(--ts-font-mono);")
-		expect(generateSwift(tokens, recipes)).toContain(
+		expect(generateSwift(hazelAppSystem, swiftOptions)).toContain(
 			"TypeMetrics(size: 24, lineHeight: 32, tracking: -0.48)",
 		)
 	})
@@ -115,7 +115,7 @@ describe("ui:generate", () => {
 	})
 
 	it("stops the Swift layers as the CSS does: hover and pressed off a `selected` styled beside them", () => {
-		const layersOf = (recipe: Parameters<typeof generateSwift>[1][number]) =>
+		const layersOf = (recipe: (typeof hazelAppSystem.recipes)[number]) =>
 			generateSwift(tokens, [recipe])
 				.split("\n")
 				.filter((line) => line.trim().startsWith("Layer("))
@@ -180,7 +180,7 @@ describe("ui:generate", () => {
 			}),
 		).toEqual([".selected", ".hover", ".hover, .pressed"])
 		// The chip the rule is for: selected and pressed, its tint stays.
-		expect(generateSwift(tokens, recipes)).toContain(
+		expect(generateSwift(hazelAppSystem, swiftOptions)).toContain(
 			'Layer(when: When(options: ["variant": "chip"], flags: [], states: [.pressed], sizeClass: nil), part: nil, style: Style(background: Colors.secondary, color: Colors.fg), unless: [.selected]),',
 		)
 	})
@@ -214,7 +214,7 @@ describe("ui:generate", () => {
 	})
 
 	it("writes the motion layer: keyframes, uses per trigger, today's reduced-motion rule", () => {
-		const css = generateCss(tokens, recipes)
+		const css = generateCss(hazelAppSystem)
 		expect(css).toContain("@keyframes ts-countUp {\n\t0% { opacity: 0; translate: 0px 70%; }\n}")
 		expect(css).toContain(
 			'[data-ts="toast"] [data-ts-part="panel"][data-motion~="exit"] {\n\tanimation: ts-toastOut var(--ts-duration-fast) var(--ts-ease-in) 0s 1 both;',
@@ -224,10 +224,30 @@ describe("ui:generate", () => {
 		expect(css).toContain("--ts-palette-brand-600: var(--color-brand-600, rgb(105 56 239));")
 		// A loop has no fill: Reduce Motion's one instant iteration leaves it at its own pose.
 		expect(motionAnimation(tokens, "progressSweep")).toMatch(/ infinite none$/)
-		const swift = generateSwift(tokens, recipes)
+		const swift = generateSwift(hazelAppSystem, swiftOptions)
 		expect(swift).toContain('public static let reduceMotion = "instant"')
 		expect(swift).toContain(
 			'"toast": [Use(trigger: .enter, motion: toastIn, part: "panel", backdrop: false, regular: nil), Use(trigger: .exit, motion: toastOut, part: "panel", backdrop: false, regular: nil)],',
 		)
+	})
+
+	it("compiles v2 surfaces, extension recipes, and role recipes to both CSS and SwiftUI", () => {
+		const css = generateCss(hazelAppSystem)
+		expect(css).toContain('[data-ts-surface="media"]')
+		expect(css).toContain('[data-ts="ext"][data-ext="GifPicker"]')
+		expect(css).toContain('[data-ts="ext"][data-ext="BrandPanel"]')
+		expect(css).toContain('[data-ts="ext"][data-ext="CallVideo"]')
+		expect(css).toContain('[data-ts="ext"][data-ext="ShortcutRecorder"]')
+		expect(css).toContain('[data-ts="ext"][data-ext="HtmlRender"]')
+		expect(css).toContain('[data-ts-role="gifRetry"]')
+		expect(css).toContain('[data-ts-role="shortcutCap"]')
+
+		const swift = generateSwift(hazelAppSystem, swiftOptions)
+		expect(swift).toContain("public enum SurfaceID")
+		expect(swift).toContain('case media = "media"')
+		expect(swift).toContain("public enum RecipeTarget")
+		expect(swift).toContain('.`extension`("GifPicker")')
+		expect(swift).toContain('.role("gifRetry")')
+		expect(swift).toContain("var tesseraSurface: TesseraTheme.SurfaceID")
 	})
 })

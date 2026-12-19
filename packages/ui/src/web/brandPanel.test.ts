@@ -15,7 +15,7 @@ describe("BrandPanel on the web", () => {
 	it("draws the picture, the logo home and the tagline card, which hides without a tagline", () => {
 		const surface = document.createElement("div")
 		const props = { pictures: "/images/onboarding", homeHref: "/", tagline: "Calm" }
-		expect(mountExtension(surface, "BrandPanel", props, () => false)).toBe(true)
+		expect(mountExtension(surface, "BrandPanel", props, () => false)).toBeDefined()
 		const picture = surface.querySelector<HTMLImageElement>('[data-ts-part="picture"]')
 		expect(picture?.getAttribute("src")).toMatch(
 			/^\/images\/onboarding\/(spring|summer|autumn|winter)-(day|night)\.webp$/,

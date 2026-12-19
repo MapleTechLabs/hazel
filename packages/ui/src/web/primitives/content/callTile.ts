@@ -13,16 +13,13 @@ import { pressable } from "./press.ts"
 
 const ROOT = '[data-ts="callTile"]'
 const LABEL = `${ROOT} > [data-ts-part="label"]`
-const MEDIA = `${ROOT} > [data-ts-slot="media"]`
 const MARKS = `${ROOT} > [data-ts-slot="marks"]`
 const ACTIONS = `${ROOT} > [data-ts-slot="actions"]`
 
+// Base layout, 16:9 box, overlay/underlay pins, and hover/focus-within action reveals live in
+// `callTile` + `CallVideo` recipes (`src/style/system.ts`). Renderer-owned rules stay for the
+// `::after` speaking ring, `:has`/`:empty` sibling adjustments, touch reveal, and container query.
 const css = `
-${ROOT} {
-	position: relative; isolation: isolate; overflow: hidden; display: grid; place-items: center;
-	width: 100%; aspect-ratio: 16 / 9; min-width: 0; min-height: 0;
-	container: ts-call-tile / inline-size;
-}
 /* The ring is a layer of its own over the picture: an outline would be painted under a video. */
 ${ROOT}::after {
 	content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none;
@@ -41,28 +38,10 @@ ${ROOT}[role="button"]:focus-visible::after { transition: none; }
 @media (prefers-reduced-motion: reduce) {
 	${ROOT}::after, ${ROOT}[data-speaking]::after { transition-duration: 0s; }
 }
-/* The stand-in gives way to the picture; the picture's slot takes no room without one. */
+/* The stand-in gives way to the picture. */
 ${ROOT}[data-video] > :not([data-ts-slot], [data-ts-part]) { visibility: hidden; }
-${MEDIA} { position: absolute; inset: 0; z-index: 0; display: none; }
-${ROOT}[data-video] > [data-ts-slot="media"] { display: block; }
-${MEDIA} :is([data-ts="ext"], [data-ts="ext"] > [data-ts-part="surface"]) { width: 100%; height: 100%; }
-/* A picture has no placeholder inset (\`[data-ts=ext]\`'s margin): it is the tile's whole box. */
-${MEDIA} [data-ts="ext"] { margin: 0; }
-${LABEL} {
-	position: absolute; z-index: 1; left: var(--ts-space-2); bottom: var(--ts-space-2);
-	max-width: calc(100% - var(--ts-space-4)); min-width: 0;
-}
 ${ROOT}:has(> [data-ts-slot="marks"]:not(:empty)) > [data-ts-part="label"] { max-width: calc(100% - var(--ts-space-16)); }
-${LABEL}[hidden], ${LABEL} > [hidden] { display: none; }
-${LABEL} > [data-ts-part="name"] { flex-shrink: 1; min-width: 0; }
-${LABEL} > [data-ts-part="detail"] { flex-shrink: 2; min-width: 0; }
-${MARKS} { position: absolute; z-index: 1; right: var(--ts-space-2); bottom: var(--ts-space-2); }
 ${MARKS} > [data-ts="icon"] { width: var(--ts-space-3_5); height: var(--ts-space-3_5); flex-shrink: 0; }
-${ACTIONS} {
-	position: absolute; z-index: 2; right: var(--ts-space-2); top: var(--ts-space-2);
-	opacity: 0; transition: opacity var(--ts-duration-fast) var(--ts-ease-out);
-}
-${ROOT}:is(:hover, :focus-within) > [data-ts-slot="actions"],
 ${ACTIONS}:has([aria-expanded="true"], [data-open]) { opacity: 1; }
 @media (hover: none) { ${ACTIONS} { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { ${ACTIONS} { transition-duration: 0s; } }
@@ -70,10 +49,10 @@ ${ACTIONS}:has([aria-expanded="true"], [data-open]) { opacity: 1; }
 /* A small tile (a strip's): the name alone, tighter to its corner, and the stand-in over it. */
 @container ts-call-tile (width < 14rem) {
 	${ROOT} > :not([data-ts-slot], [data-ts-part]) { align-self: start; margin-top: var(--ts-space-1_5); }
-	${LABEL} { left: var(--ts-space-1); bottom: var(--ts-space-1); max-width: calc(100% - var(--ts-space-2)); }
+	${LABEL} { inset-inline-start: var(--ts-space-1); inset-block-end: var(--ts-space-1); max-width: calc(100% - var(--ts-space-2)); }
 	${LABEL} > [data-ts-part="detail"] { display: none; }
-	${MARKS} { right: var(--ts-space-1); bottom: var(--ts-space-1); }
-	${ACTIONS} { right: var(--ts-space-1); top: var(--ts-space-1); }
+	${MARKS} { inset-inline-end: var(--ts-space-1); inset-block-end: var(--ts-space-1); }
+	${ACTIONS} { inset-inline-end: var(--ts-space-1); inset-block-start: var(--ts-space-1); }
 }
 `
 
