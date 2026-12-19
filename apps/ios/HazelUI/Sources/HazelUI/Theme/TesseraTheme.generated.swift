@@ -679,7 +679,7 @@ public enum TesseraTheme {
         public var width: CGFloat? = nil, hidden: Bool? = nil
         public var borderStyle: BorderStyle? = nil, tracking: Tracking? = nil
         public var mono: Bool? = nil
-        public var baseRadiusTop: CGFloat? = nil
+        public var baseRadiusTop: CGFloat? = nil, baseRadiusBottom: CGFloat? = nil
         public var scale: CGFloat? = nil, rotate: Double? = nil
         public var focusRing: FocusRingSpec? = nil
         public var backgroundOverlay: ThemedColor? = nil
@@ -689,11 +689,17 @@ public enum TesseraTheme {
         public var objectFit: ObjectFit? = nil, objectPosition: ObjectPosition? = nil
 
         public var radius: CGFloat? {
-            get { baseRadius.map(TesseraTheme.scaledRadius) }
-            set { baseRadius = newValue.map(TesseraTheme.unscaledRadius) }
+            get { (baseRadiusBottom ?? baseRadius).map(TesseraTheme.scaledRadius) }
+            set { baseRadius = newValue.map(TesseraTheme.unscaledRadius); baseRadiusBottom = nil }
         }
         public var radiusTop: CGFloat? {
-            get { baseRadiusTop.map(TesseraTheme.scaledRadius) }
+            get {
+                // nil tells the host to draw all corners uniformly. A bottom-only layer instead
+                // keeps the inherited top radius, or square top corners on an unstyled box.
+                if let baseRadiusTop { return TesseraTheme.scaledRadius(baseRadiusTop) }
+                guard baseRadiusBottom != nil else { return nil }
+                return TesseraTheme.scaledRadius(baseRadius ?? 0)
+            }
             set { baseRadiusTop = newValue.map(TesseraTheme.unscaledRadius) }
         }
 
@@ -708,7 +714,9 @@ public enum TesseraTheme {
             // Axis shorthands write both edges. A later one replaces any earlier edge overrides.
             if other.paddingX != nil { out.paddingStart = nil; out.paddingEnd = nil }
             if other.paddingY != nil { out.paddingTop = nil; out.paddingBottom = nil }
-            if other.baseRadius != nil { out.baseRadiusTop = nil }
+            if other.baseRadius != nil { out.baseRadiusTop = nil; out.baseRadiusBottom = nil }
+            out.baseRadiusTop = other.baseRadiusTop ?? out.baseRadiusTop
+            out.baseRadiusBottom = other.baseRadiusBottom ?? out.baseRadiusBottom
             // A bleed is a negative horizontal margin. A zero or positive margin cancels it.
             if other.marginX != nil || other.bleedX != nil {
                 out.marginX = other.marginX; out.bleedX = other.bleedX
@@ -733,7 +741,7 @@ public enum TesseraTheme {
             out.minWidth = other.minWidth ?? minWidth; out.maxWidth = other.maxWidth ?? maxWidth; out.transitionEase = other.transitionEase ?? transitionEase
             out.width = other.width ?? width; out.hidden = other.hidden ?? hidden
             out.borderStyle = other.borderStyle ?? borderStyle; out.tracking = other.tracking ?? tracking
-            out.mono = other.mono ?? mono; out.baseRadiusTop = other.baseRadiusTop ?? out.baseRadiusTop
+            out.mono = other.mono ?? mono
             out.scale = other.scale ?? scale; out.rotate = other.rotate ?? rotate
             out.focusRing = other.focusRing ?? focusRing
             out.backgroundOverlay = other.backgroundOverlay ?? backgroundOverlay
