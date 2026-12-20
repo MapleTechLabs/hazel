@@ -63,7 +63,7 @@ struct GifPickerSheet: View {
                 set: { open in if !open { send("dismiss", .object([:])) } }
             )) {
                 GifPickerPanel(props: props, send: send)
-                    .presentationBackground(Color(uiColor: .systemBackground))
+                    .presentationBackground(TesseraTheme.resolvedColor(TesseraTheme.Colors.bg).color)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
                     .presentationContentInteraction(.scrolls)
@@ -142,7 +142,10 @@ private struct GifPickerPanel: View {
         .font(.body)
         .padding(.horizontal, 10)
         .frame(height: 36)
-        .background(Color(uiColor: .tertiarySystemFill), in: .rect(cornerRadius: 10, style: .continuous))
+        .background(
+            TesseraTheme.resolvedColor(TesseraTheme.Colors.field).color,
+            in: .rect(cornerRadius: TesseraTheme.resolvedRadius("lg"), style: .continuous)
+        )
     }
 
     /// The provider's categories as chips; the pressed one again goes back to trending.
@@ -162,10 +165,19 @@ private struct GifPickerPanel: View {
                         } label: {
                             Text(category.label)
                                 .font(.subheadline.weight(.medium))
-                                .foregroundStyle(on ? Color(uiColor: .systemBackground) : .primary)
+                                .foregroundStyle(
+                                    on
+                                        ? TesseraTheme.resolvedColor(TesseraTheme.Colors.inverse_fg).color
+                                        : TesseraTheme.resolvedColor(TesseraTheme.Colors.fg).color
+                                )
                                 .padding(.horizontal, 12)
                                 .frame(height: 32)
-                                .background(on ? Color.primary : Color(uiColor: .tertiarySystemFill), in: .capsule)
+                                .background(
+                                    on
+                                        ? TesseraTheme.resolvedColor(TesseraTheme.Colors.inverse).color
+                                        : TesseraTheme.resolvedColor(TesseraTheme.Colors.field).color,
+                                    in: .capsule
+                                )
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(on ? .isSelected : [])
@@ -280,9 +292,9 @@ private struct GifCell: View {
             AnimatedGif(still: gif.still, animated: gif.animated)
                 .aspectRatio(gif.width > 0 && gif.height > 0 ? gif.width / gif.height : 1, contentMode: .fit)
                 .frame(maxWidth: .infinity)
-                .background(Color(uiColor: .tertiarySystemFill))
-                .clipShape(.rect(cornerRadius: 8, style: .continuous))
-                .contentShape(.rect(cornerRadius: 8, style: .continuous))
+                .background(TesseraTheme.resolvedColor(TesseraTheme.Colors.muted_soft).color)
+                .clipShape(.rect(cornerRadius: TesseraTheme.resolvedRadius("md"), style: .continuous))
+                .contentShape(.rect(cornerRadius: TesseraTheme.resolvedRadius("md"), style: .continuous))
         }
         .buttonStyle(GifCellStyle())
         .accessibilityLabel(gif.title.isEmpty ? "GIF" : gif.title)

@@ -4,13 +4,15 @@
  * arrow over for a fall.
  * Runs in Vitest's browser mode only; `vitest run` under Node skips it.
  */
-import { afterEach, beforeAll, describe, expect, it } from "vitest"
+import { Effect, Scope } from "effect"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import type { HeatmapDay } from "../../../../vocabulary/content.ts"
 import type { Plain, Primitive } from "../../define.ts"
 
 const inBrowser = typeof navigator !== "undefined" && /Chrome|HeadlessChrome/.test(navigator.userAgent)
 
 let create: typeof import("../../../primitives.ts").create
+let iconsScope: Scope.Closeable | undefined
 
 beforeAll(async () => {
 	if (!inBrowser) return
@@ -18,7 +20,16 @@ beforeAll(async () => {
 	const { page } = await import("vitest/browser")
 	await page.viewport(1100, 800)
 	await import("../../../../style/generated/tokens.css")
-	create = (await import("../../../primitives.ts")).create
+	const primitives = await import("../../../primitives.ts")
+	create = primitives.create
+	const { bindWebIcons, makeWebIcons } = await import("@mapletechlabs/tessera/ui/web/icons")
+	const { iconSvgs } = await import("../../../icons.generated.ts")
+	iconsScope = Scope.makeUnsafe()
+	Effect.runSync(Scope.provide(iconsScope)(bindWebIcons(makeWebIcons(iconSvgs), document)))
+})
+
+afterAll(async () => {
+	if (iconsScope) await Effect.runPromise(Scope.close(iconsScope, undefined as never))
 })
 
 afterEach(() => {

@@ -4,7 +4,7 @@
  * and `@mapletechlabs/tessera/ui/hazel`).
  */
 import { bindDesignSystem } from "@mapletechlabs/tessera"
-import { alpha, createDesignSystem, mix } from "@mapletechlabs/tessera/style"
+import { alpha, createDesignSystem, mix, type ShadowLayer } from "@mapletechlabs/tessera/style"
 import {
 	createHazelTheme,
 	hazel,
@@ -13,6 +13,20 @@ import {
 	hazelThemes,
 	hazelTokens,
 } from "@mapletechlabs/tessera/ui/hazel"
+
+const sh = (
+	x: number,
+	y: number,
+	blur: number,
+	spread: number,
+	color: `oklch(${string})` | `rgba(${string})` | `#${string}`,
+	inset = false,
+): ShadowLayer<`oklch(${string})` | `rgba(${string})` | `#${string}`> => {
+	if (spread !== 0 && inset) return { x, y, blur, spread, color, inset: true }
+	if (spread !== 0) return { x, y, blur, spread, color }
+	if (inset) return { x, y, blur, color, inset: true }
+	return { x, y, blur, color }
+}
 
 const base = hazelTokens
 
@@ -30,6 +44,85 @@ export const hazelAppTokens = base.extend((t, p) => ({
 	},
 	radius: {
 		"4xl": 32,
+	},
+	duration: {
+		reactionEnter: 220,
+		reactionPop: 260,
+		progressSweep: 1600,
+		bounce: 1000,
+		pulse: 2000,
+		morph: 320,
+		spinnerPulse: 1400,
+	},
+	easing: {
+		outQuad: [0.25, 0.46, 0.45, 0.94],
+		outCubic: [0.215, 0.61, 0.355, 1],
+		outQuart: [0.165, 0.84, 0.44, 1],
+		inOutCubic: [0.645, 0.045, 0.355, 1],
+		enter: [0.2, 0, 0, 1],
+		cssOut: [0, 0, 0.58, 1],
+		cssIn: [0.42, 0, 1, 1],
+		cssInOut: [0.42, 0, 0.58, 1],
+		css: [0.25, 0.1, 0.25, 1],
+		pulse: [0.4, 0, 0.6, 1],
+		fall: [0.8, 0, 1, 1],
+		rise: [0, 0, 0.2, 1],
+		linear: [0, 0, 1, 1],
+		morph: [0.44, 0.58, 0, 1],
+		morphRoot: [0.16, 1, 0.3, 1],
+	},
+	shadow: {
+		overlay: {
+			light: [sh(0, 1, 2, 0, "oklch(0 0 0 / 0.04)")],
+			dark: [sh(0, 1, 2, 0, "oklch(0 0 0 / 0.3)")],
+		},
+		xl: {
+			light: [sh(0, 8, 16, -8, "oklch(0 0 0 / 0.08)"), sh(0, 28, 64, -12, "oklch(0 0 0 / 0.22)")],
+			dark: [
+				sh(0, 1, 0, 0, "oklch(1 0 0 / 0.06)", true),
+				sh(0, 8, 16, -8, "oklch(0 0 0 / 0.45)"),
+				sh(0, 28, 64, -12, "oklch(0 0 0 / 0.7)"),
+			],
+		},
+		palette: {
+			light: [
+				sh(0, 0, 0, 1, "oklch(44.2% 0.017 285.786 / 0.15)"),
+				sh(0, 8, 16, -8, "oklch(0 0 0 / 0.08)"),
+				sh(0, 28, 64, -12, "oklch(0 0 0 / 0.22)"),
+			],
+			dark: [
+				sh(0, 0, 0, 1, "oklch(1 0 0 / 0.085)"),
+				sh(0, 1, 0, 0, "oklch(1 0 0 / 0.06)", true),
+				sh(0, 8, 16, -8, "oklch(0 0 0 / 0.45)"),
+				sh(0, 28, 64, -12, "oklch(0 0 0 / 0.7)"),
+			],
+		},
+		"sheet-card": {
+			light: [
+				sh(0, 0, 0, 1, "oklch(14.1% 0.005 285.823 / 0.05)"),
+				sh(0, 4, 8, -4, "oklch(0 0 0 / 0.06)"),
+				sh(0, 16, 36, -8, "oklch(0 0 0 / 0.14)"),
+			],
+			dark: [
+				sh(0, 0, 0, 1, "oklch(1 0 0 / 0.085)"),
+				sh(0, 1, 0, 0, "oklch(1 0 0 / 0.05)", true),
+				sh(0, 4, 8, -4, "oklch(0 0 0 / 0.4)"),
+				sh(0, 16, 36, -8, "oklch(0 0 0 / 0.6)"),
+			],
+		},
+		dialog: {
+			light: [
+				sh(0, 0, 0, 1, "oklch(14.1% 0.005 285.823 / 0.08)"),
+				sh(0, 8, 16, -8, "oklch(0 0 0 / 0.08)"),
+				sh(0, 28, 64, -12, "oklch(0 0 0 / 0.22)"),
+			],
+			dark: [
+				sh(0, 0, 0, 1, "oklch(98.5% 0 none / 0.1)"),
+				sh(0, 1, 0, 0, "oklch(1 0 0 / 0.06)", true),
+				sh(0, 8, 16, -8, "oklch(0 0 0 / 0.45)"),
+				sh(0, 28, 64, -12, "oklch(0 0 0 / 0.7)"),
+			],
+		},
 	},
 	text: {
 		snug: {

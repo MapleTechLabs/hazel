@@ -157,7 +157,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[`${option} ${p("suggestionFace")}[data-seeded]`, "container-type: size;"],
 	[
 		`${option} ${p("suggestionFace")}[data-seeded] > ${p("initials")}`,
-		`position: relative; color: white; font-weight: var(--ts-weight-semibold); font-size: 46cqw;
+		`position: relative; color: ${color("media-fg")}; font-weight: var(--ts-weight-semibold); font-size: 46cqw;
 		line-height: 1; text-box: trim-both cap alphabetic;`,
 	],
 	[`${option} ${p("suggestionFace")} > ${p("dither")}`, "corner-shape: squircle;"],
@@ -189,7 +189,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	],
 	[
 		`${option} ${p("suggestionMark")}[data-mark="discord"]`,
-		`background-color: ${color("discord")}; color: white;`,
+		`background-color: ${color("discord")}; color: ${color("media-fg")};`,
 	],
 	[
 		`${option} ${p("suggestionMark")} > svg`,

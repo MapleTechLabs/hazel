@@ -393,7 +393,7 @@ final class SnapshotTests: XCTestCase {
                     (0..<image.height).contains { y in image.bytes[4 * (y * image.width + x)] < 165 }
                 })
             }
-            let bare = try await leading("searchField/states.style-bare")
+            let bare = try await leading("searchField/states.appearance-bare")
             let field = try await leading("searchField/states")
             XCTAssertLessThan(bare, 12, "bare input should have no icon or horizontal inset")
             XCTAssertGreaterThan(field, 18, "standard field keeps its leading inset")

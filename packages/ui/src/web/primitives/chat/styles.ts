@@ -69,7 +69,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[`${M} [data-seeded] > ${p("dither")}`, "corner-shape: squircle;"],
 	[
 		`${M} [data-seeded] > ${p("initials")}`,
-		`position: relative; color: white; font-weight: var(--ts-weight-semibold); font-size: 46cqw; line-height: 1; text-box: trim-both cap alphabetic;`,
+		`position: relative; color: ${color("media-fg")}; font-weight: var(--ts-weight-semibold); font-size: 46cqw; line-height: 1; text-box: trim-both cap alphabetic;`,
 	],
 	// Keyboard focus only: a clicked button keeps `:focus-within`, and the time would stay.
 	[`${M}:hover ${p("gutterTime")}, ${M}:is(${KEYBOARD}) ${p("gutterTime")}`, "opacity: 1;"],
