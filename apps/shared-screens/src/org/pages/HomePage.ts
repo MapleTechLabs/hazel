@@ -197,7 +197,7 @@ const memberRow = (h: H, member: DirectoryMember) => {
 }
 
 const memberList = (h: H, model: HomeModel) => {
-	if (model.members === null) return h.progress.key("loading").style("spinner").label("Loading...")
+	if (model.members === null) return h.progress.key("loading").appearance("spinner").label("Loading...")
 	const listed = filterMembers(model.members, model.search.text)
 	if (listed.length === 0)
 		return h.emptyState

@@ -71,8 +71,8 @@ struct HtmlRenderView: View {
     private var failed: Bool { props.failed || page.failed }
 
     /// The frame's own words (its status, its controls): the theme's muted caption.
-    private func caption(strong: Bool = false) -> TesseraTheme.Style {
-        TesseraTheme.Recipes.text.style(
+    private func caption(strong: Bool = false) -> HazelStyle {
+        HazelControlStyles.text.style(
             options: ["role": "caption", "tone": "muted"], flags: strong ? ["strong"] : [],
             sizeClass: TesseraTheme.SizeClass(horizontalSizeClass))
     }
@@ -83,7 +83,7 @@ struct HtmlRenderView: View {
             : page.contentHeight.map(HtmlRenderSize.fit) ?? HtmlRenderSize.clamped(props.height)
         let tall = fitted > HtmlRenderSize.inlineMaxHeight
         let shown = tall && !expanded ? HtmlRenderSize.inlineMaxHeight : fitted
-        return VStack(alignment: .leading, spacing: (TesseraTheme.space["1"] ?? 0)) {
+        return VStack(alignment: .leading, spacing: TesseraTheme.space("1")) {
             ZStack(alignment: .top) {
                 if let src = props.src, !props.failed {
                     HtmlRenderFrame(page: page, src: src, fullscreen: false, dark: scheme == .dark, send: send)
@@ -105,14 +105,14 @@ struct HtmlRenderView: View {
                 )
             }
             if props.src != nil, !failed {
-                HStack(spacing: (TesseraTheme.space["3"] ?? 0)) {
+                HStack(spacing: TesseraTheme.space("3")) {
                     if tall { control(expanded ? "Show less" : "Show more") { expanded.toggle() } }
                     control("Full screen") { send("fullscreen", .object([:])) }
                 }
-                .padding(.leading, TesseraTheme.space["2"] ?? 0)
+                .padding(.leading, TesseraTheme.space("2"))
             }
         }
-        .padding(.bottom, (TesseraTheme.space["2"] ?? 0))
+        .padding(.bottom, TesseraTheme.space("2"))
     }
 
     private var fullscreen: some View {
@@ -136,10 +136,10 @@ struct HtmlRenderView: View {
             Text("Unable to load \(props.title)")
                 .hzText(caption(), TesseraTheme.SizeClass(horizontalSizeClass))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(TesseraTheme.Colors.muted.color, in: RoundedRectangle(cornerRadius: (TesseraTheme.radius["lg"] ?? 0), style: .continuous))
+                .background(TesseraTheme.resolvedColor(TesseraTheme.Colors.muted).color, in: RoundedRectangle(cornerRadius: TesseraTheme.resolvedRadius("lg"), style: .continuous))
         } else if !page.loaded {
-            RoundedRectangle(cornerRadius: (TesseraTheme.radius["lg"] ?? 0), style: .continuous)
-                .fill(TesseraTheme.Colors.muted.color)
+            RoundedRectangle(cornerRadius: TesseraTheme.resolvedRadius("lg"), style: .continuous)
+                .fill(TesseraTheme.resolvedColor(TesseraTheme.Colors.muted).color)
                 .accessibilityHidden(true)
         }
     }
@@ -148,7 +148,7 @@ struct HtmlRenderView: View {
         Button(action: action) {
             Text(label)
                 .hzText(caption(strong: true), TesseraTheme.SizeClass(horizontalSizeClass))
-                .frame(minHeight: TesseraTheme.space["8"])
+                .frame(minHeight: TesseraTheme.space("8"))
                 .hzHitTarget()
         }
         .buttonStyle(.plain)
@@ -376,18 +376,18 @@ private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
 enum HtmlRenderTheme {
     private typealias C = TesseraTheme.Colors
 
-    private static let tokens: [(String, TesseraTheme.ThemedColor)] = [
+    private static let tokenKeys: [(String, String)] = [
         ("--background", C.bg), ("--foreground", C.fg),
-        ("--muted", C.muted), ("--muted-foreground", C.mutedFg),
-        ("--card", C.overlay), ("--card-foreground", C.overlayFg),
+        ("--muted", C.muted), ("--muted-foreground", C.muted_fg),
+        ("--card", C.overlay), ("--card-foreground", C.overlay_fg),
         ("--border", C.border), ("--ring", C.ring),
-        ("--primary", C.primary), ("--primary-foreground", C.primaryFg),
-        ("--secondary", C.secondary), ("--secondary-foreground", C.secondaryFg),
-        ("--accent", C.primary), ("--accent-foreground", C.primaryFg),
-        ("--destructive", C.danger), ("--destructive-foreground", C.dangerFg),
-        ("--warning", C.warning), ("--warning-foreground", C.warningFg),
-        ("--success", C.success), ("--success-foreground", C.successFg),
-        ("--code-background", C.muted), ("--code-foreground", C.secondaryFg),
+        ("--primary", C.primary), ("--primary-foreground", C.primary_fg),
+        ("--secondary", C.secondary), ("--secondary-foreground", C.secondary_fg),
+        ("--accent", C.primary), ("--accent-foreground", C.primary_fg),
+        ("--destructive", C.danger), ("--destructive-foreground", C.danger_fg),
+        ("--warning", C.warning), ("--warning-foreground", C.warning_fg),
+        ("--success", C.success), ("--success-foreground", C.success_fg),
+        ("--code-background", C.muted), ("--code-foreground", C.secondary_fg),
     ]
 
     /// The web's chart colors (`HTML_RENDER_DEFAULT_THEMES`): the app has no chart tokens of its own.
@@ -400,14 +400,17 @@ enum HtmlRenderTheme {
     static let fontMono = #""Geist Mono", ui-monospace, "SF Mono", "SFMono-Regular", Menlo, monospace"#
 
     private static func css(_ c: TesseraTheme.RGBA) -> String {
-        let n = { (v: Double) in String(format: "%.4f", v) }
+        let n = { (v: Float) in String(format: "%.4f", Double(v)) }
         return "color(srgb \(n(c.r)) \(n(c.g)) \(n(c.b)) / \(n(c.a)))"
     }
 
     static func variables(dark: Bool) -> [(String, String)] {
-        var out = tokens.map { ($0.0, css(dark ? $0.1.dark : $0.1.light)) }
+        var out = tokenKeys.map { name, key in
+            let resolved = TesseraTheme.resolvedColor(key)
+            return (name, css(dark ? resolved.dark : resolved.light))
+        }
         for (i, hex) in (charts[dark] ?? []).enumerated() { out.append(("--chart-\(i + 1)", hex)) }
-        out.append(("--radius", "\(Int((TesseraTheme.radius["lg"] ?? 0)))px"))
+        out.append(("--radius", "\(Int(TesseraTheme.resolvedRadius("lg")))px"))
         out.append(("--font-sans", fontSans))
         out.append(("--font-mono", fontMono))
         return out

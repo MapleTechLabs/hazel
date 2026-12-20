@@ -81,7 +81,7 @@ export const botFormView = <Msg>(h: Tessera.H<Msg>, form: BotForm, on: BotFormMe
 	h.choiceGroup
 		.label("Permissions")
 		.description("Select what this bot can access")
-		.style("cards")
+		.appearance("cards")
 		.columns("2")
 		.multiple()
 		.options(

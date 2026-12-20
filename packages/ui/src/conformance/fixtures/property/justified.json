@@ -4,7 +4,7 @@
 		"tag": "property",
 		"props": {
 			"label": "Projected by Dec 1",
-			"style": "justified"
+			"appearance": "justified"
 		},
 		"children": [
 			{

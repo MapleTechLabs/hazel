@@ -71,7 +71,7 @@ const footer = <Msg>(h: Tessera.H<Msg>, status: ConnectCardStatus<Msg>, now: Ins
 							.density("snug")
 							.align("center")
 							.children(
-								h.progress.style("inline"),
+								h.progress.appearance("inline"),
 								h.text.role("label").strong().tone("accent").children("Syncing…"),
 								h.text.role("label").tone("muted").numeric().truncate().children(counts),
 							),

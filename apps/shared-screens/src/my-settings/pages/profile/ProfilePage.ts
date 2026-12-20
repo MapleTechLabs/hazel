@@ -344,7 +344,7 @@ const avatarBlock = (h: H, model: ProfileModel) => {
 								.align("center")
 								.density("compact")
 								.children(
-									h.progress.style("spinner").label("Uploading..."),
+									h.progress.appearance("spinner").label("Uploading..."),
 									h.text.role("label").tone("muted").children("Uploading..."),
 								)
 						: h.button
@@ -377,7 +377,7 @@ const cropDialog = (h: H, model: ProfileModel) => {
 			.on("dismiss", M.PressedCancelCrop())
 			.children(
 				ready === null
-					? h.progress.style("spinner").label("Loading image")
+					? h.progress.appearance("spinner").label("Loading image")
 					: ImageCrop(h, {
 							src: ready.source.src,
 							width: ready.source.width,

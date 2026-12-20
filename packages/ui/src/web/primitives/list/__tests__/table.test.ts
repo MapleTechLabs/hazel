@@ -311,7 +311,12 @@ describe("lane W8 (table) on the web host", () => {
 		mounted(
 			customers(
 				[
-					{ tag: "tableRow", key: "g", props: { group: true, title: "Stripe" }, children: [] },
+					{
+						tag: "tableRow",
+						key: "g",
+						props: { groupHeader: true, title: "Stripe" },
+						children: [],
+					},
 					row("a", "A"),
 				],
 				{ loading: true },

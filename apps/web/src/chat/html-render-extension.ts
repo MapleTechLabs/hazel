@@ -13,7 +13,9 @@ import {
 	readHtmlRenderLinkRequest,
 } from "@hazel/domain/html-render"
 import { HtmlRender } from "@hazel/ui/extensions/HtmlRender"
+import { hazelAppStyles } from "@hazel/ui/style/index"
 import { webExtension } from "@hazel/ui/web/extensions"
+import { applyWebStyle } from "@hazel/ui/web/style"
 import {
 	frameSrc,
 	HTML_RENDER_INLINE_MAX_HEIGHT,
@@ -35,6 +37,7 @@ const partEl = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string) => 
 
 const control = (label: string, onPress: () => void) => {
 	const button = partEl("button", "control")
+	applyWebStyle(button, hazelAppStyles.htmlRenderControl)
 	button.type = "button"
 	button.textContent = label
 	button.addEventListener("click", onPress)
@@ -48,8 +51,10 @@ export const htmlRenderExtension = webExtension(HtmlRender, (container, initial,
 	root.toggleAttribute("data-open", fullscreen)
 	if (!fullscreen) root.style.marginLeft = `calc(${CONTENT_INSET} - 0.5rem)`
 	const viewport = partEl("div", "viewport")
+	applyWebStyle(viewport, hazelAppStyles.htmlRenderViewport)
 	const status = partEl("div", "status")
 	const controls = partEl("div", "controls")
+	applyWebStyle(controls, hazelAppStyles.htmlRenderControls)
 	root.append(viewport, controls)
 	container.replaceChildren(root)
 
@@ -81,7 +86,8 @@ export const htmlRenderExtension = webExtension(HtmlRender, (container, initial,
 		}
 		status.hidden = isLoaded && !props.failed
 		status.toggleAttribute("data-invalid", props.failed)
-		status.className = !fullscreen && !isLoaded && !props.failed ? "animate-pulse" : ""
+		applyWebStyle(status, hazelAppStyles.htmlRenderStatus({ fullscreen, invalid: props.failed }))
+		status.classList.toggle("animate-pulse", !fullscreen && !isLoaded && !props.failed)
 		status.textContent = props.failed
 			? `Unable to load ${props.title}`
 			: fullscreen && !isLoaded
@@ -110,6 +116,7 @@ export const htmlRenderExtension = webExtension(HtmlRender, (container, initial,
 		// A frame keeps the page it loaded: a fresh URL for the same render never reloads it.
 		if (frame !== null || props.src === null || props.failed) return
 		frame = partEl("iframe", "frame")
+		applyWebStyle(frame, hazelAppStyles.htmlRenderFrame)
 		frame.setAttribute("sandbox", "allow-scripts")
 		frame.setAttribute("referrerpolicy", "no-referrer")
 		frame.setAttribute("loading", fullscreen ? "eager" : "lazy")

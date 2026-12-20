@@ -47,9 +47,9 @@ public struct NodeView: View {
     public var body: some View {
         // The generated registry (`Primitives/Registry.generated.swift`, from vocabulary/spec.ts).
         // A keyed node (`row-key`) carries its key as its identity, so `scrollTo({key})` finds it.
-        // Universal styling hooks (`styleSurface`, `hoverGroup`) scope the SwiftUI subtree.
+        // Universal Tessera v4 hooks (`theme`, `group`) scope the SwiftUI subtree.
         let view = Primitives.view(tree: tree, node: node)
-            .modifier(NodeStyleScopeModifier(node: node))
+            .modifier(NodeThemeScopeModifier(node: node))
         if let key = node[prop: "key"]?.string {
             view.id(RowKey(key))
         } else {
@@ -58,26 +58,28 @@ public struct NodeView: View {
     }
 }
 
-/// Applies universal Tessera v2 styling hooks (`styleSurface`, `hoverGroup`) to a node's subtree.
-private struct NodeStyleScopeModifier: ViewModifier {
+/// Applies universal Tessera v4 scoping hooks (`theme`, `group`) to a node's subtree.
+private struct NodeThemeScopeModifier: ViewModifier {
     let node: Node
     @State private var hovered = false
 
     func body(content: Content) -> some View {
-        let surface = node[prop: "styleSurface"]?.string.flatMap(TesseraTheme.SurfaceID.init(rawValue:))
-        let hoverGroup = node[prop: "hoverGroup"]?.bool == true
+        let themeId = node[prop: "theme"]?.string.flatMap { raw in
+            TesseraTheme.tables[raw] != nil ? TesseraTheme.ThemeID(raw) : nil
+        }
+        let hasGroup = node[prop: "group"]?.bool == true || (node[prop: "group"]?.string?.isEmpty == false)
         Group {
-            if let surface {
-                content.tesseraSurface(surface)
+            if let themeId {
+                content.hazelTheme(themeId)
             } else {
                 content
             }
         }
-        .modifier(HoverGroupScopeModifier(enabled: hoverGroup, hovered: $hovered))
+        .modifier(GroupScopeModifier(enabled: hasGroup, hovered: $hovered))
     }
 }
 
-private struct HoverGroupScopeModifier: ViewModifier {
+private struct GroupScopeModifier: ViewModifier {
     let enabled: Bool
     @Binding var hovered: Bool
 
@@ -85,7 +87,7 @@ private struct HoverGroupScopeModifier: ViewModifier {
         if enabled {
             content
                 .onHover { hovered = $0 }
-                .environment(\.tesseraGroupHovered, hovered)
+                .environment(\.hazelGroupHovered, hovered)
         } else {
             content
         }

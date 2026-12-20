@@ -1072,7 +1072,7 @@ const verifyingState = (h: H, integration: Integration) =>
 		.align("center")
 		.density("compact")
 		.children(
-			h.progress.style("spinner").label("Verifying connection..."),
+			h.progress.appearance("spinner").label("Verifying connection..."),
 			h.text
 				.role("label")
 				.tone("muted")
@@ -1414,7 +1414,7 @@ const SHARING_OPTIONS = [
 
 const saveStatus = (h: H, model: IntegrationModel) =>
 	model.sharingSave === "Saving"
-		? h.progress.style("inline").label("Saving...")
+		? h.progress.appearance("inline").label("Saving...")
 		: model.sharingSave === "Saved"
 			? h.text.role("caption").tone("muted").children("Saved")
 			: null
@@ -1445,7 +1445,7 @@ const memberPicker = (h: H, model: IntegrationModel, selected: ReadonlyArray<str
 								.inset("bar")
 								.children(
 									h.toggle
-										.style("checkbox")
+										.appearance("checkbox")
 										.label(member.name)
 										.description(member.email)
 										.checked(selected.includes(member.userId))
@@ -1496,7 +1496,7 @@ const sharing = (h: H, link: T3CodeLink, model: IntegrationModel) =>
 
 const t3CodeBody = (h: H, integration: Integration, model: IntegrationModel) =>
 	T3CodeState.match(model.t3Code, {
-		Loading: () => h.progress.key("loading").style("spinner").label("Loading your link..."),
+		Loading: () => h.progress.key("loading").appearance("spinner").label("Loading your link..."),
 		Failed: () =>
 			h.emptyState
 				.key("failed")

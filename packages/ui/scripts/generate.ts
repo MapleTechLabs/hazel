@@ -1,30 +1,43 @@
 import { Effect } from "effect"
 import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { hazelAppSystem, hazelStyleProgram, hazelVocabularyEnums } from "../src/style/system.ts"
-import { DEFAULT_THEME_CUSTOMIZATION, resolveTheme } from "../src/theme.ts"
-import { emitCss } from "./css.ts"
-import { emitSwift, type SwiftGenerateOptions } from "./swift.ts"
+import { hazelAppStyles, hazelAppThemes, hazelAppTokens, hazelStyles } from "../src/style/hazel.ts"
+import { DEFAULT_THEME_CUSTOMIZATION, themeOverrides } from "../src/theme.ts"
+import { generateCss, type GenerateCssOptions } from "./css.ts"
+import { generateSwift, type GenerateSwiftOptions } from "./swift.ts"
 import { generateSwiftRegistry, hazelUI } from "./swift-vocabulary.ts"
 
 /**
  * `bun run --cwd packages/ui ui:generate`: writes `src/style/generated/{tokens.css,Theme.swift}` from
- * `hazelSheets` (`src/style/system.ts`), and HazelUI's theme and primitive registry. `--check`
- * writes nothing and exits 1 when any output is stale.
+ * `hazelTokens`, `hazelAppThemes`, `hazelStyles`, and `hazelAppStyles`, plus HazelUI's theme and
+ * primitive registry. `--check` writes nothing and exits 1 when any output is stale.
  */
 
 const generatedDir = resolve(import.meta.dirname, "../src/style/generated")
 
-export const swiftOptions: SwiftGenerateOptions = {
+const themes = [
+	hazelAppThemes.dense,
+	hazelAppThemes.dark,
+	hazelAppThemes.light,
+	hazelAppThemes.media,
+] as const
+
+export const cssOptions: GenerateCssOptions = {
+	tokens: hazelAppTokens,
+	themes,
+	styles: [hazelStyles, hazelAppStyles],
+}
+
+export const swiftOptions: GenerateSwiftOptions = {
+	tokens: hazelAppTokens,
+	themes,
+	overrides: themeOverrides(DEFAULT_THEME_CUSTOMIZATION),
 	namespace: "TesseraTheme",
-	vocabularyEnums: hazelVocabularyEnums,
-	defaultPalette: resolveTheme(DEFAULT_THEME_CUSTOMIZATION, hazelAppSystem.tokens),
-	appleTarget: "compat",
 }
 
 export const outputs = Effect.gen(function* () {
-	const css = yield* emitCss()
-	const swift = yield* emitSwift(swiftOptions)
+	const css = yield* generateCss(cssOptions)
+	const swift = yield* generateSwift(swiftOptions)
 	return [
 		{ path: resolve(generatedDir, "tokens.css"), content: css },
 		{ path: resolve(generatedDir, "Theme.swift"), content: swift },
@@ -32,7 +45,7 @@ export const outputs = Effect.gen(function* () {
 		{ path: resolve(hazelUI, "Theme/TesseraTheme.generated.swift"), content: swift },
 		{ path: resolve(hazelUI, "Primitives/Registry.generated.swift"), content: generateSwiftRegistry() },
 	] as const
-}).pipe(Effect.provide(hazelStyleProgram))
+})
 
 const read = (path: string) => {
 	try {

@@ -14,7 +14,7 @@ struct HzSlider: View {
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let disabled = node.flag("disabled")
-        let s = TesseraTheme.Recipes.slider.styles(
+        let s = HazelControlStyles.slider.styles(
             ["header", "label", "value", "fill"], states: disabled ? [.disabled] : [], sizeClass: sizeClass)
         let root = s[""]!, header = s["header"]!
         let min = node.props["min"]?.number ?? 0
@@ -48,7 +48,7 @@ struct HzSlider: View {
                     Slider(value: binding, in: range)
                 }
             }
-            .tint(s["fill"]!.background?.color ?? TesseraTheme.Colors.primary.color)
+            .tint(s["fill"]!.background?.color ?? TesseraTheme.resolvedColor(TesseraTheme.Colors.primary).color)
             .disabled(disabled || max <= min)
             .accessibilityLabel(label)
             .accessibilityValue(valueText)

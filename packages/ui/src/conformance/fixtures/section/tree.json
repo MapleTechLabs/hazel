@@ -3,7 +3,7 @@
 	"root": {
 		"tag": "section",
 		"props": {
-			"style": "tree",
+			"appearance": "tree",
 			"title": "Favorites"
 		},
 		"children": [

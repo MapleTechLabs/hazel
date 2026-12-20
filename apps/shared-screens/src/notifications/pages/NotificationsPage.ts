@@ -201,7 +201,7 @@ const unreadRow = (h: H, channel: UnreadChannel, orgSlug: string | null, nowMs: 
 
 const unreadList = (h: H, model: NotificationsModel) => {
 	const { session, nowMs } = h.props
-	if (model.unreadChannels === null) return [h.progress.style("spinner").label("Loading...")]
+	if (model.unreadChannels === null) return [h.progress.appearance("spinner").label("Loading...")]
 	const channels = visibleOf(model, nowMs)
 	if (channels.length === 0)
 		return [
@@ -282,7 +282,7 @@ export const NotificationsPage = NotificationsDef.make({
 			tab === "unreads"
 				? unreadList(h, model)
 				: member === null || orgSlug === null
-					? [h.progress.style("spinner").label("Loading...")]
+					? [h.progress.appearance("spinner").label("Loading...")]
 					: [
 							Activity(h, {
 								key: member.id,

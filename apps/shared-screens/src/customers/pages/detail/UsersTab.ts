@@ -579,7 +579,7 @@ const impersonateDialog = (h: H, impersonation: Impersonation) => {
 				Match.tagsExhaustive({
 					Asking: () =>
 						h.progress
-							.style("spinner")
+							.appearance("spinner")
 							.label(`Asking ${impersonationSource.name} for a sign-in link…`),
 					Ready: () =>
 						h.text
@@ -704,7 +704,7 @@ export const UsersTabNoDeps = UsersTabDef.make({
 							h.choiceGroup
 								.label("Users by status")
 								.labelHidden()
-								.style("segmented")
+								.appearance("segmented")
 								.options(
 									ContactFilter.literals.map((filter) => ({
 										value: filter,

@@ -255,7 +255,7 @@ export const RootPage = RootDef.make({
 			.key("root")
 			.surface("centered")
 			.children(
-				h.progress.style("spinner").label("Loading"),
+				h.progress.appearance("spinner").label("Loading"),
 				model.isStalled
 					? h.button.label("Reload").variant("outline").on("press", RootMessage.PressedReload())
 					: null,

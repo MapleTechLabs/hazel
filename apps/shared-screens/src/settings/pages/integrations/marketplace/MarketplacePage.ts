@@ -164,7 +164,7 @@ export const MarketplacePageNoDeps = MarketplaceDef.make({
 					.value(model.search)
 					.on("change", (payload) => MarketplaceMessage.ChangedSearch({ payload })),
 				bots === null
-					? h.progress.style("spinner").label("Loading...")
+					? h.progress.appearance("spinner").label("Loading...")
 					: bots.length === 0
 						? h.emptyState
 								.icon("robot")

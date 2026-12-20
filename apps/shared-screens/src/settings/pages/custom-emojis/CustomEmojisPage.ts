@@ -550,7 +550,7 @@ const addTile = (h: H) =>
 const emojiGrid = (h: H, model: CustomEmojisModel, isAdmin: boolean, isPermissionsLoading: boolean) => {
 	const emojis = model.emojis
 	if (emojis === null || (emojis.length === 0 && isPermissionsLoading))
-		return h.progress.key("loading").style("spinner")
+		return h.progress.key("loading").appearance("spinner")
 	if (emojis.length === 0 && !isAdmin)
 		return h.emptyState
 			.key("empty")
@@ -632,12 +632,12 @@ const emojiSheet = (h: H, model: CustomEmojisModel, isAdmin: boolean, nowMs: num
 									h.property
 										.key("creator")
 										.label("Added by")
-										.style("justified")
+										.appearance("justified")
 										.children(h.text.children(emoji.creatorName)),
 									h.property
 										.key("added")
 										.label("Added")
-										.style("justified")
+										.appearance("justified")
 										.children(relativeTimeText(h, emoji.createdAtMs, nowMs)),
 								),
 							isAdmin

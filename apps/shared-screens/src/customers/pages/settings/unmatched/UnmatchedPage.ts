@@ -1293,7 +1293,7 @@ const recordsTable = (
 		.on("selectAll", ({ selected }) => M.ToggledAllRecords({ isSelected: selected }))
 	return table.children(
 		...groups.flatMap((group) => [
-			h.tableRow.key(`${group.provider}-${group.entityType}`).group().title(groupSummary(group)),
+			h.tableRow.key(`${group.provider}-${group.entityType}`).groupHeader().title(groupSummary(group)),
 			...group.records.map((record) =>
 				h.tableRow
 					.key(record.id)
@@ -1477,7 +1477,7 @@ const rulesSection = (h: H, model: UnmatchedModel, isAdmin: boolean) =>
 			Match.tag("Failed", () =>
 				h.text.role("label").tone("muted").children("Couldn't load the rules."),
 			),
-			Match.orElse(() => h.progress.style("spinner").label("Loading…")),
+			Match.orElse(() => h.progress.appearance("spinner").label("Loading…")),
 		),
 	)
 

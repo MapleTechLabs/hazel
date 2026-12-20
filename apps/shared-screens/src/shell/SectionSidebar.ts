@@ -83,7 +83,7 @@ export const SectionSidebar = Tessera.component({
 			h.item
 				.key(item.id)
 				.title(item.label)
-				.style("nav")
+				.appearance("nav")
 				.leading(h.icon.name(item.icon))
 				.selected(item.selected)
 				.href(item.href)
@@ -92,7 +92,7 @@ export const SectionSidebar = Tessera.component({
 			const section = h.section.key(navGroup.key)
 			const titled =
 				navGroup.eyebrow !== null
-					? section.style("eyebrow").title(navGroup.eyebrow)
+					? section.appearance("eyebrow").title(navGroup.eyebrow)
 					: navGroup.title === null
 						? section
 						: section.title(navGroup.title)

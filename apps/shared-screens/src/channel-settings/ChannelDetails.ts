@@ -96,7 +96,7 @@ export const ChannelDetails = Tessera.component({
 					),
 				h.section
 					.key("pages")
-					.style("list")
+					.appearance("list")
 					.children(
 						...detailRowsOf(h.props.orgSlug, h.props.channelId).map((row) =>
 							h.item

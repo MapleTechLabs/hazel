@@ -14,7 +14,7 @@ struct HzTableCell: View {
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let style = TesseraTheme.Recipes.tableCell.style(sizeClass: sizeClass)
+        let style = HazelControlStyles.tableCell.style(sizeClass: sizeClass)
         let column = table?.columns.first { $0.key == node.string("column") }
         let end = column?.end == true && !inList
         let fill = column?.width == "fill"
@@ -23,7 +23,7 @@ struct HzTableCell: View {
         }
         .font(style.font(sizeClass))
         .monospacedDigit()
-        .foregroundStyle((style.color ?? TesseraTheme.Colors.fg).color)
+        .foregroundStyle((style.color ?? .token(TesseraTheme.Colors.fg)).color)
         .lineLimit(fill ? 1 : nil)
         .environment(\.hzInRow, true)
         .frame(maxWidth: inList ? nil : .infinity, alignment: end ? .trailing : .leading)

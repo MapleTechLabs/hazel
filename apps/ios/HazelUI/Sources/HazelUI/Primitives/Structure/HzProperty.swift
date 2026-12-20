@@ -15,8 +15,8 @@ struct HzProperty: View {
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let options = node.options(["style"])
-        let part = { (name: String?) in TesseraTheme.Recipes.property.style(part: name, options: options, sizeClass: sizeClass) }
+        let options = node.options(["appearance"])
+        let part = { (name: String?) in HazelControlStyles.property.style(part: name, options: options, sizeClass: sizeClass) }
         let root = part(nil)
         let label = node.string("label") ?? ""
         let description = node.string("description") ?? ""
@@ -24,7 +24,7 @@ struct HzProperty: View {
         let labelStyle = HzBanner.inherit(part("label"), root)
         let valueStyle = HzBanner.inherit(part("value"), root)
         Group {
-            if options["style"] == "justified" {
+            if options["appearance"] == "justified" {
                 HStack(alignment: .firstTextBaseline, spacing: root.gap ?? 16) {
                     Text(label).hzParagraph(labelStyle, sizeClass)
                     Spacer(minLength: 0)
@@ -53,7 +53,7 @@ struct HzProperty: View {
     }
 
     /// The children in a row, in the value's ink and text step.
-    private func value(_ style: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
+    private func value(_ style: HazelStyle, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         HStack(alignment: style.verticalAlignment(.center), spacing: style.gap ?? 8) {
             ChildrenView(tree: tree, node: node)
         }

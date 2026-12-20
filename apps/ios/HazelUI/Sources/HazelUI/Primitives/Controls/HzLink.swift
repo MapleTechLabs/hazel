@@ -13,7 +13,7 @@ struct HzLink: View {
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let tone = node.string("tone")
-        let control = TesseraTheme.Recipes.link.style(
+        let control = HazelControlStyles.link.style(
             part: "control", options: tone.map { ["tone": $0] } ?? [:], states: hovering ? [.hover] : [], sizeClass: sizeClass)
         let href = node.string("href")
         Button {

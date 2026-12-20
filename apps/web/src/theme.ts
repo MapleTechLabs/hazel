@@ -1,5 +1,7 @@
 import { Theme } from "@hazel/domain/models"
 import { ThemeCustomization, ThemeMode, ThemePreference } from "@hazel/shared-screens/app/requests"
+import { createHazelTheme } from "@hazel/ui/style/index"
+import { applyWebTheme } from "@hazel/ui/web/style"
 import { Effect, Option, Schema } from "effect"
 import { applyBrandColor, applyGrayPalette, applyRadius } from "~/lib/theme/apply"
 import { DEFAULT_BRAND_COLOR, getDefaultThemeCustomization } from "~/lib/theme/presets"
@@ -138,5 +140,11 @@ export const applyTheme = (resolved: ResolvedTheme, customization: ThemeCustomiz
 		applyBrandColor(customization.primary)
 		applyGrayPalette(customization.grayPalette, resolved === "dark")
 		applyRadius(customization.radius)
+		applyWebTheme(
+			root,
+			createHazelTheme(customization, {
+				colorScheme: resolved,
+			}),
+		)
 		applyThemeColor()
 	})

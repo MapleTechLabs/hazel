@@ -1,0 +1,16 @@
+diff --git a/package.json b/package.json
+index 06e15c20b95813ee9c105897775c6722582195bd..66984d5356590a036008847d476717bec115fc7a 100644
+--- a/package.json
++++ b/package.json
+@@ -21,6 +21,11 @@
+ 		"./css": "./scripts/css.ts",
+ 		"./swift": "./scripts/swift.ts",
+ 		"./json": "./scripts/json.ts",
++		"./ui": "./packages/tessera-ui/src/index.ts",
++		"./ui/hazel": "./packages/tessera-ui/src/style/hazel/index.ts",
++		"./ui/components": "./packages/tessera-ui/src/components/index.ts",
++		"./ui/vocabulary": "./packages/tessera-ui/src/vocabulary/index.ts",
++		"./ui/*": "./packages/tessera-ui/src/*.ts",
+ 		"./*": "./src/*.ts"
+ 	},
+ 	"scripts": {

@@ -399,7 +399,7 @@ export const VoiceDevicePicker = Tessera.component({
 				? h.choiceGroup
 						.key("mode")
 						.label("Input")
-						.style("segmented")
+						.appearance("segmented")
 						.options(INPUT_MODES)
 						.selected([inputMode])
 						.on("change", ({ selected: chosen }) =>

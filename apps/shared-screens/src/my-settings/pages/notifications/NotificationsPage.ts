@@ -504,7 +504,7 @@ export const NotificationsPageNoDeps = NotificationsDef.make({
 						h.choiceGroup
 							.label("Notification sound")
 							.labelHidden()
-							.style("cards")
+							.appearance("cards")
 							.columns("2")
 							.disabled(!sound.enabled)
 							.options(SOUND_OPTIONS.map((option) => ({ ...option })))
@@ -588,7 +588,7 @@ export const NotificationsPageNoDeps = NotificationsDef.make({
 								h.choiceGroup
 									.label("Notify me about")
 									.labelHidden()
-									.style("segmented")
+									.appearance("segmented")
 									.options(
 										LEVELS.map((level) => ({ value: level.key, label: level.label })),
 									)
@@ -615,7 +615,7 @@ export const NotificationsPageNoDeps = NotificationsDef.make({
 								h.choiceGroup
 									.label("Mute this organization")
 									.labelHidden()
-									.style("segmented")
+									.appearance("segmented")
 									.options(
 										mutes.segments.map((mute) => ({
 											value: mute.key,

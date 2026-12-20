@@ -134,7 +134,7 @@ export const ChoiceForm = ChoiceFormDef.make({
 				.key("choices")
 				.label(kind.label)
 				.labelHidden()
-				.style("cards")
+				.appearance("cards")
 				.columns("3")
 				.options(
 					kind.choices.map((choice) =>

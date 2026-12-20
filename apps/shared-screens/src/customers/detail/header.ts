@@ -150,7 +150,7 @@ export const companyFacts = (h: H, company: Customers.CompanyProfile | null) => 
 	return facts.flatMap((fact) =>
 		fact === null
 			? []
-			: [h.badge.key(fact[2]).style("outline").icon(fact[0]).title(fact[2]).label(fact[1])],
+			: [h.badge.key(fact[2]).appearance("outline").icon(fact[0]).title(fact[2]).label(fact[1])],
 	)
 }
 

@@ -215,7 +215,7 @@ const dailyCard = (h: H, model: SupportReportModel, report: Report) => {
 			aside: h.choiceGroup
 				.label("Chart")
 				.labelHidden()
-				.style("segmented")
+				.appearance("segmented")
 				.options(CHART_OPTIONS)
 				.selected([model.chart])
 				.on("change", ({ selected }) =>

@@ -139,7 +139,7 @@ export const TemplatePicker = TemplatePickerDef.make({
 						h.choiceGroup
 							.label("Kind")
 							.labelHidden()
-							.style("segmented")
+							.appearance("segmented")
 							.options([
 								{ value: "all", label: `All ${TEMPLATE_ORDER.length}` },
 								{ value: "risk", label: `Risk ${kindCount("risk")}` },
@@ -166,7 +166,7 @@ export const TemplatePicker = TemplatePickerDef.make({
 							.key("templates")
 							.label("Templates")
 							.labelHidden()
-							.style("cards")
+							.appearance("cards")
 							.columns("2")
 							.options(
 								shown.map((template) => ({

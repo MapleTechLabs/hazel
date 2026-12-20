@@ -288,7 +288,7 @@ const limitMetrics = (h: H, context: EditorContext) => {
 		.key("features")
 		.label("Features")
 		.labelHidden()
-		.style("chips")
+		.appearance("chips")
 		.multiple()
 		.options([
 			{ value: ANY, label: "Any metered feature" },

@@ -2,12 +2,130 @@ import QuartzCore
 import SwiftUI
 import UIKit
 
-// The motion layer on iOS (`packages/ui/MOTION.md`). A renderer says when a motion plays; what plays
-// (keyframes, duration, curve, delay, repeat) is only ever read from `TesseraTheme.Motion`.
+// The motion layer on iOS (`packages/ui/MOTION.md`): durations and curves are read directly from
+// `TesseraTheme.duration(_:)` and `TesseraTheme.easing(_:)`.
 
 public enum HazelMotion {
-    typealias Spec = TesseraTheme.Motion.Spec
-    typealias Trigger = TesseraTheme.Motion.Trigger
+    public static let reduceMotion = "instant"
+
+    public enum Offset: Sendable, Equatable { case points(CGFloat), fraction(CGFloat) }
+
+    public struct Curve: Sendable, Equatable {
+        public let x1: Double, y1: Double, x2: Double, y2: Double
+        public init(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) {
+            self.x1 = x1; self.y1 = y1; self.x2 = x2; self.y2 = y2
+        }
+        static func token(_ name: String, fallback: (Double, Double, Double, Double)) -> Curve {
+            let v = TesseraTheme.easing(name) ?? fallback
+            return Curve(v.0, v.1, v.2, v.3)
+        }
+    }
+
+    public struct Pose: Sendable, Equatable {
+        public let opacity: Double, x: Offset, y: Offset, scale: Double
+        public init(opacity: Double, x: Offset, y: Offset, scale: Double) {
+            self.opacity = opacity; self.x = x; self.y = y; self.scale = scale
+        }
+        /// Where every motion settles: the element as laid out.
+        public static let rest = Self(opacity: 1, x: .points(0), y: .points(0), scale: 1)
+    }
+
+    public struct Keyframe: Sendable, Equatable {
+        public let at: Double, pose: Pose, curve: Curve?
+        public init(at: Double, pose: Pose, curve: Curve? = nil) {
+            self.at = at; self.pose = pose; self.curve = curve
+        }
+    }
+
+    public struct Spec: Sendable, Equatable {
+        public let name: String, keyframes: [Keyframe], duration: Double, curve: Curve, delay: Double
+        public let repeats: Bool
+        public init(name: String, keyframes: [Keyframe], duration: Double, curve: Curve, delay: Double = 0, repeats: Bool = false) {
+            self.name = name; self.keyframes = keyframes; self.duration = duration; self.curve = curve; self.delay = delay; self.repeats = repeats
+        }
+    }
+
+    public enum Trigger: String, CaseIterable, Sendable {
+        case enter = "enter"
+        case exit = "exit"
+        case countUp = "countUp"
+        case countDown = "countDown"
+        case pop = "pop"
+        case loop = "loop"
+    }
+
+    public struct Use: Sendable, Equatable {
+        public let trigger: Trigger, motion: Spec, part: String?, backdrop: Bool, regular: Spec?
+        public var stagger: Double = 0, staggerAhead: Bool = false
+        public var when: [String: String] = [:]
+    }
+
+    private static func sec(_ name: String, fallbackMs: Double) -> Double {
+        let ms = TesseraTheme.duration(name)
+        return (ms > 0 ? ms : fallbackMs) / 1000.0
+    }
+
+    private static let easeOut = Curve.token("out", fallback: (0.23, 1, 0.32, 1))
+    private static let easeIn = Curve.token("in", fallback: (0.4, 0, 1, 1))
+    private static let easeInOut = Curve.token("inOut", fallback: (0.77, 0, 0.175, 1))
+    private static let easeOvershoot = Curve.token("overshoot", fallback: (0.34, 1.56, 0.64, 1))
+
+    public static let fadeIn = Spec(name: "fadeIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(0), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: sec("fast", fallbackMs: 150), curve: easeOut)
+    public static let scrimIn = Spec(name: "scrimIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(0), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: sec("normal", fallbackMs: 200), curve: easeOut)
+    public static let tooltipIn = Spec(name: "tooltipIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(4), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: sec("fast", fallbackMs: 150), curve: easeOut)
+    public static let riseIn = Spec(name: "riseIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(16), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: sec("normal", fallbackMs: 200), curve: easeOut)
+    public static let scaleIn = Spec(name: "scaleIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(0), scale: 0.97)), Keyframe(at: 1, pose: .rest)], duration: sec("normal", fallbackMs: 200), curve: easeOut)
+    public static let slideUpIn = Spec(name: "slideUpIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .fraction(1), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: sec("normal", fallbackMs: 200), curve: easeOut)
+    public static let slideDownOut = Spec(name: "slideDownOut", keyframes: [Keyframe(at: 0, pose: .rest), Keyframe(at: 1, pose: Pose(opacity: 0, x: .points(0), y: .fraction(1), scale: 1))], duration: sec("fast", fallbackMs: 150), curve: easeIn)
+    public static let scaleOut = Spec(name: "scaleOut", keyframes: [Keyframe(at: 0, pose: .rest), Keyframe(at: 1, pose: Pose(opacity: 0, x: .points(0), y: .points(0), scale: 0.97))], duration: sec("fast", fallbackMs: 150), curve: easeIn)
+    public static let dropIn = Spec(name: "dropIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(-8), scale: 0.98)), Keyframe(at: 1, pose: .rest)], duration: sec("normal", fallbackMs: 200), curve: easeOut)
+    public static let dropOut = Spec(name: "dropOut", keyframes: [Keyframe(at: 0, pose: .rest), Keyframe(at: 1, pose: Pose(opacity: 0, x: .points(0), y: .points(-8), scale: 0.98))], duration: sec("fast", fallbackMs: 150), curve: easeIn)
+    public static let scrimOut = Spec(name: "scrimOut", keyframes: [Keyframe(at: 0, pose: .rest), Keyframe(at: 1, pose: Pose(opacity: 0, x: .points(0), y: .points(0), scale: 1))], duration: sec("fast", fallbackMs: 150), curve: easeIn)
+    public static let toastIn = Spec(name: "toastIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(8), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: sec("normal", fallbackMs: 200), curve: easeOut)
+    public static let toastOut = Spec(name: "toastOut", keyframes: [Keyframe(at: 0, pose: .rest), Keyframe(at: 1, pose: Pose(opacity: 0, x: .points(0), y: .points(8), scale: 1))], duration: sec("fast", fallbackMs: 150), curve: easeIn)
+    public static let messageIn = Spec(name: "messageIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(6), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: sec("enter", fallbackMs: 180), curve: Curve(0.2, 0, 0, 1))
+    public static let suggestionsIn = Spec(name: "suggestionsIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(8), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: sec("fast", fallbackMs: 150), curve: easeOut)
+    public static let stepIn = Spec(name: "stepIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(8), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: sec("normal", fallbackMs: 200), curve: easeOut)
+    public static let reactionIn = Spec(name: "reactionIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(0), scale: 0.6)), Keyframe(at: 1, pose: .rest)], duration: 0.22, curve: easeOvershoot)
+    public static let reactionPop = Spec(name: "reactionPop", keyframes: [Keyframe(at: 0, pose: .rest), Keyframe(at: 0.45, pose: Pose(opacity: 1, x: .points(0), y: .points(0), scale: 1.3)), Keyframe(at: 1, pose: .rest)], duration: 0.26, curve: easeOvershoot)
+    public static let countUp = Spec(name: "countUp", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .fraction(0.7), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: sec("enter", fallbackMs: 180), curve: Curve(0.2, 0, 0, 1))
+    public static let countDown = Spec(name: "countDown", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .fraction(-0.7), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: sec("enter", fallbackMs: 180), curve: Curve(0.2, 0, 0, 1))
+    public static let skeletonIn = Spec(name: "skeletonIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(0), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: sec("fast", fallbackMs: 150), curve: Curve(0, 0, 0.58, 1), delay: sec("slow", fallbackMs: 300))
+    public static let skeletonPulse = Spec(name: "skeletonPulse", keyframes: [Keyframe(at: 0, pose: .rest), Keyframe(at: 0.5, pose: Pose(opacity: 0.5, x: .points(0), y: .points(0), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: 2, curve: Curve(0.4, 0, 0.6, 1), repeats: true)
+    public static let fieldErrorIn = Spec(name: "fieldErrorIn", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 0, x: .points(0), y: .points(-4), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: sec("normal", fallbackMs: 200), curve: Curve(0, 0, 0.58, 1))
+    public static let progressSweep = Spec(name: "progressSweep", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 1, x: .fraction(-1), y: .points(0), scale: 1)), Keyframe(at: 1, pose: Pose(opacity: 1, x: .fraction(2.5), y: .points(0), scale: 1))], duration: 1.6, curve: Curve(0.42, 0, 0.58, 1), repeats: true)
+    public static let bounce = Spec(name: "bounce", keyframes: [Keyframe(at: 0, pose: Pose(opacity: 1, x: .points(0), y: .fraction(-0.25), scale: 1), curve: Curve(0.8, 0, 1, 1)), Keyframe(at: 0.5, pose: .rest, curve: Curve(0, 0, 0.2, 1)), Keyframe(at: 1, pose: Pose(opacity: 1, x: .points(0), y: .fraction(-0.25), scale: 1))], duration: 1, curve: Curve(0.25, 0.1, 0.25, 1), repeats: true)
+    public static let spinnerPulse = Spec(name: "spinnerPulse", keyframes: [Keyframe(at: 0, pose: .rest), Keyframe(at: 0.5, pose: Pose(opacity: 0.5, x: .points(0), y: .points(0), scale: 1)), Keyframe(at: 1, pose: .rest)], duration: 1.4, curve: easeInOut, repeats: true)
+
+    private static let bindings: [String: [Use]] = [
+        "actionBar": [Use(trigger: .enter, motion: slideUpIn, part: nil, backdrop: false, regular: nil)],
+        "chart": [Use(trigger: .loop, motion: skeletonPulse, part: "skeleton", backdrop: false, regular: nil)],
+        "commandPalette": [Use(trigger: .enter, motion: riseIn, part: "panel", backdrop: false, regular: scaleIn), Use(trigger: .enter, motion: scrimIn, part: "panel", backdrop: true, regular: nil)],
+        "composer": [Use(trigger: .enter, motion: suggestionsIn, part: "suggestions", backdrop: false, regular: nil)],
+        "contextMenu": [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+        "datePicker": [Use(trigger: .enter, motion: fieldErrorIn, part: "error", backdrop: false, regular: nil), Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+        "dialog": [Use(trigger: .enter, motion: riseIn, part: "panel", backdrop: false, regular: scaleIn), Use(trigger: .enter, motion: scrimIn, part: "panel", backdrop: true, regular: nil)],
+        "disclosure": [Use(trigger: .loop, motion: skeletonPulse, part: "title", backdrop: false, regular: nil)],
+        "emojiPicker": [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+        "item": [Use(trigger: .countUp, motion: countUp, part: "count", backdrop: false, regular: nil), Use(trigger: .countDown, motion: countDown, part: "count", backdrop: false, regular: nil)],
+        "lightbox": [Use(trigger: .enter, motion: scrimIn, part: "stage", backdrop: false, regular: nil), Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+        "list": [Use(trigger: .enter, motion: skeletonIn, part: "skeleton", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonAvatar", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonLine", backdrop: false, regular: nil), Use(trigger: .loop, motion: spinnerPulse, part: "spinner", backdrop: false, regular: nil, stagger: 0.2, staggerAhead: false)],
+        "menu": [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+        "message": [Use(trigger: .enter, motion: messageIn, part: nil, backdrop: false, regular: nil), Use(trigger: .enter, motion: reactionIn, part: "reaction", backdrop: false, regular: nil), Use(trigger: .pop, motion: reactionPop, part: "emoji", backdrop: false, regular: nil), Use(trigger: .countUp, motion: countUp, part: "count", backdrop: false, regular: nil), Use(trigger: .countDown, motion: countDown, part: "count", backdrop: false, regular: nil)],
+        "popover": [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+        "progress": [Use(trigger: .enter, motion: skeletonIn, part: nil, backdrop: false, regular: nil), Use(trigger: .loop, motion: progressSweep, part: "fill", backdrop: false, regular: nil)],
+        "reactionBar": [Use(trigger: .enter, motion: reactionIn, part: "reaction", backdrop: false, regular: nil), Use(trigger: .pop, motion: reactionPop, part: "emoji", backdrop: false, regular: nil), Use(trigger: .countUp, motion: countUp, part: "count", backdrop: false, regular: nil), Use(trigger: .countDown, motion: countDown, part: "count", backdrop: false, regular: nil)],
+        "select": [Use(trigger: .enter, motion: fadeIn, part: "panel", backdrop: false, regular: nil)],
+        "sheet": [Use(trigger: .enter, motion: slideUpIn, part: "panel", backdrop: false, regular: scaleIn), Use(trigger: .enter, motion: slideUpIn, part: "panel", backdrop: false, regular: dropIn, when: ["placement": "top"]), Use(trigger: .enter, motion: scrimIn, part: "panel", backdrop: true, regular: nil), Use(trigger: .exit, motion: slideDownOut, part: "panel", backdrop: false, regular: scaleOut), Use(trigger: .exit, motion: slideDownOut, part: "panel", backdrop: false, regular: dropOut, when: ["placement": "top"]), Use(trigger: .exit, motion: scrimOut, part: "panel", backdrop: true, regular: nil)],
+        "stack": [Use(trigger: .enter, motion: stepIn, part: nil, backdrop: false, regular: nil)],
+        "statTile": [Use(trigger: .loop, motion: skeletonPulse, part: "skeleton", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonLine", backdrop: false, regular: nil)],
+        "table": [Use(trigger: .enter, motion: skeletonIn, part: "skeleton", backdrop: false, regular: nil), Use(trigger: .loop, motion: skeletonPulse, part: "skeletonBar", backdrop: false, regular: nil)],
+        "textArea": [Use(trigger: .enter, motion: fieldErrorIn, part: "error", backdrop: false, regular: nil)],
+        "textField": [Use(trigger: .enter, motion: fieldErrorIn, part: "error", backdrop: false, regular: nil)],
+        "toast": [Use(trigger: .enter, motion: toastIn, part: "panel", backdrop: false, regular: nil), Use(trigger: .exit, motion: toastOut, part: "panel", backdrop: false, regular: nil)],
+        "tooltip": [Use(trigger: .enter, motion: tooltipIn, part: "bubble", backdrop: false, regular: nil)],
+        "typingIndicator": [Use(trigger: .loop, motion: bounce, part: "dot", backdrop: false, regular: nil, stagger: 0.15, staggerAhead: true)],
+    ]
 
     /// Off under XCTest unless a test turns it on, so snapshots draw the settled state.
     @MainActor public static var enabled = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
@@ -19,15 +137,20 @@ public enum HazelMotion {
         reduceOverride ?? environment ?? UIAccessibility.isReduceMotionEnabled
     }
 
-    /// The motion `tag`'s recipe plays on `part` (nil: the root) for `trigger`, its `regular`
-    /// override in the regular size class; nil when the recipe plays none there.
+    /// The motion `tag` plays on `part` (nil: the root) for `trigger`, its `regular`
+    /// override in the regular size class; nil when none is bound there.
     static func spec(
         _ tag: String, _ trigger: Trigger, part: String? = nil, backdrop: Bool = false,
         sizeClass: TesseraTheme.SizeClass = .compact, options: [String: String] = [:],
         index: Int = 0, count: Int = 1
     ) -> Spec? {
-        guard let use = TesseraTheme.Motion.binding(.primitive(tag), trigger, part: part, backdrop: backdrop, options: options)
-        else { return nil }
+        guard let candidates = bindings[tag] else { return nil }
+        var winner: Use?
+        for use in candidates where use.trigger == trigger && use.part == part && use.backdrop == backdrop {
+            guard use.when.allSatisfy({ options[$0.key] == $0.value }) else { continue }
+            if use.when.count >= (winner?.when.count ?? 0) { winner = use }
+        }
+        guard let use = winner else { return nil }
         let spec = sizeClass == .regular ? use.regular ?? use.motion : use.motion
         let shift = use.stagger * Double(use.staggerAhead ? index + 1 - count : index)
         guard shift != 0 else { return spec }
@@ -38,12 +161,7 @@ public enum HazelMotion {
 
 // MARK: timeline
 
-extension TesseraTheme.Motion.Pose {
-    /// Where every motion settles: the element as laid out.
-    static let rest = Self(opacity: 1, x: .points(0), y: .points(0), scale: 1)
-}
-
-extension TesseraTheme.Motion.Offset {
+extension HazelMotion.Offset {
     /// The offset in points for an element `length` long on its axis.
     func points(_ length: CGFloat) -> CGFloat {
         switch self {
@@ -53,18 +171,18 @@ extension TesseraTheme.Motion.Offset {
     }
 }
 
-extension TesseraTheme.Motion.Spec {
+extension HazelMotion.Spec {
     /// The same motion with its vertical travel reversed, for a view at the opposite edge (a phone's
-    /// toast drops from the top where the recipe's rises from the bottom, as the web's `ts-toast-drop`).
+    /// toast drops from the top where the default rises from the bottom, as the web's `ts-toast-drop`).
     var flippedVertically: Self {
-        let flip = { (offset: TesseraTheme.Motion.Offset) -> TesseraTheme.Motion.Offset in
+        let flip = { (offset: HazelMotion.Offset) -> HazelMotion.Offset in
             switch offset {
             case let .points(value): .points(-value)
             case let .fraction(value): .fraction(-value)
             }
         }
         let frames = keyframes.map { frame in
-            TesseraTheme.Motion.Keyframe(
+            HazelMotion.Keyframe(
                 at: frame.at,
                 pose: .init(opacity: frame.pose.opacity, x: frame.pose.x, y: flip(frame.pose.y), scale: frame.pose.scale),
                 curve: frame.curve)
@@ -73,18 +191,35 @@ extension TesseraTheme.Motion.Spec {
     }
 }
 
-extension TesseraTheme.Motion.Curve {
+extension HazelMotion.Curve {
     func animation(duration: Double) -> Animation { .timingCurve(x1, y1, x2, y2, duration: duration) }
     var mediaTiming: CAMediaTimingFunction {
         CAMediaTimingFunction(controlPoints: Float(x1), Float(y1), Float(x2), Float(y2))
+    }
+
+    /// The CSS `cubic-bezier` at progress `x` (0 to 1): solves for the curve's parameter, then its y.
+    public func value(at x: Double) -> Double {
+        if x <= 0 { return 0 }
+        if x >= 1 { return 1 }
+        func sample(_ t: Double, _ a: Double, _ b: Double) -> Double {
+            3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t
+        }
+        var lo = 0.0, hi = 1.0, t = x
+        for _ in 0..<40 {
+            let at = sample(t, x1, x2)
+            if abs(at - x) < 1e-7 { break }
+            if at < x { lo = t } else { hi = t }
+            t = (lo + hi) / 2
+        }
+        return sample(t, y1, y2)
     }
 }
 
 /// A motion as steps between its keyframes, as CSS plays it: each segment eased by its keyframe's
 /// curve (else the motion's), the first pose held through the delay (`both`), a loop jumping back to it.
 public struct MotionTimeline: Equatable, Sendable {
-    public typealias Pose = TesseraTheme.Motion.Pose
-    public typealias Curve = TesseraTheme.Motion.Curve
+    public typealias Pose = HazelMotion.Pose
+    public typealias Curve = HazelMotion.Curve
 
     public struct Step: Equatable, Sendable {
         public let pose: Pose, duration: Double, curve: Curve
@@ -102,7 +237,7 @@ public struct MotionTimeline: Equatable, Sendable {
 
     /// Nil under Reduce Motion for a loop, which then does not run. Otherwise Reduce Motion keeps
     /// the delay and jumps to the end pose in no time (MOTION.md, `reducedMotion: "instant"`).
-    public init?(_ spec: TesseraTheme.Motion.Spec, reduceMotion: Bool) {
+    public init?(_ spec: HazelMotion.Spec, reduceMotion: Bool) {
         let frames = spec.keyframes.sorted { $0.at < $1.at }
         guard let first = frames.first, let last = frames.last else { return nil }
         if reduceMotion && spec.repeats { return nil }
@@ -163,16 +298,16 @@ public struct MotionTimeline: Equatable, Sendable {
 public struct MotionFrame: Equatable, Sendable {
     public var opacity: Double, xPoints: CGFloat, xFraction: CGFloat, yPoints: CGFloat, yFraction: CGFloat, scale: CGFloat
 
-    public static let rest = MotionFrame(TesseraTheme.Motion.Pose.rest)
+    public static let rest = MotionFrame(HazelMotion.Pose.rest)
 
-    public init(_ pose: TesseraTheme.Motion.Pose) {
+    public init(_ pose: HazelMotion.Pose) {
         opacity = pose.opacity
         (xPoints, xFraction) = Self.split(pose.x)
         (yPoints, yFraction) = Self.split(pose.y)
         scale = pose.scale
     }
 
-    private static func split(_ offset: TesseraTheme.Motion.Offset) -> (CGFloat, CGFloat) {
+    private static func split(_ offset: HazelMotion.Offset) -> (CGFloat, CGFloat) {
         switch offset {
         case let .points(value): (value, 0)
         case let .fraction(value): (0, value)
@@ -187,25 +322,6 @@ public struct MotionFrame: Equatable, Sendable {
         out.yPoints = lerp(yPoints, to.yPoints); out.yFraction = lerp(yFraction, to.yFraction)
         out.scale = lerp(scale, to.scale)
         return out
-    }
-}
-
-extension TesseraTheme.Motion.Curve {
-    /// The CSS `cubic-bezier` at progress `x` (0 to 1): solves for the curve's parameter, then its y.
-    public func value(at x: Double) -> Double {
-        if x <= 0 { return 0 }
-        if x >= 1 { return 1 }
-        func sample(_ t: Double, _ a: Double, _ b: Double) -> Double {
-            3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t
-        }
-        var lo = 0.0, hi = 1.0, t = x
-        for _ in 0..<40 {
-            let at = sample(t, x1, x2)
-            if abs(at - x) < 1e-7 { break }
-            if at < x { lo = t } else { hi = t }
-            t = (lo + hi) / 2
-        }
-        return sample(t, y1, y2)
     }
 }
 
@@ -236,7 +352,7 @@ extension MotionTimeline {
 
 /// One play of a motion: replaying the same spec needs a new `id`.
 struct MotionCue: Equatable {
-    let spec: TesseraTheme.Motion.Spec
+    let spec: HazelMotion.Spec
     let id: Int
 }
 
@@ -282,7 +398,7 @@ enum MotionPlayback {
 }
 
 /// Plays `cue` on the view whenever it changes (and on appear when `onAppear`), frame by frame from
-/// `TesseraTheme.Motion`. The clock pauses at rest, and only this view's frame closure runs while it
+/// `HazelMotion`. The clock pauses at rest, and only this view's frame closure runs while it
 /// plays; the content passed through is not re-evaluated, so siblings never redraw (G8).
 struct MotionModifier: ViewModifier {
     let cue: MotionCue?
@@ -340,14 +456,14 @@ struct MotionModifier: ViewModifier {
 }
 
 extension View {
-    /// Plays the recipe's motion for `trigger` on this view when it appears: an enter.
+    /// Plays the motion for `trigger` on this view when it appears: an enter.
     func hzEnter(_ tag: String, part: String? = nil, backdrop: Bool = false,
                  sizeClass: TesseraTheme.SizeClass, options: [String: String] = [:]) -> some View {
         let spec = HazelMotion.spec(tag, .enter, part: part, backdrop: backdrop, sizeClass: sizeClass, options: options)
         return modifier(MotionModifier(cue: spec.map { MotionCue(spec: $0, id: 0) }))
     }
 
-    /// Runs the recipe's loop on this view while `running`; at rest otherwise (and under Reduce Motion).
+    /// Runs the loop on this view while `running`; at rest otherwise (and under Reduce Motion).
     func hzLoop(_ tag: String, part: String, running: Bool = true, index: Int = 0, count: Int = 1) -> some View {
         let spec = running ? HazelMotion.spec(tag, .loop, part: part, index: index, count: count) : nil
         return modifier(MotionModifier(cue: spec.map { MotionCue(spec: $0, id: 0) }))
@@ -396,7 +512,6 @@ struct MotionPresence<Content: View>: View {
         self.shown = shown
         self.sizeClass = sizeClass
         self.content = content
-        // Shown from the first draw (snapshots, the first frame); its enter plays as it appears.
         _present = State(initialValue: shown)
         let enter = shown ? HazelMotion.spec(tag, .enter, part: part, sizeClass: sizeClass) : nil
         _cue = State(initialValue: enter.map { MotionCue(spec: $0, id: 1) })

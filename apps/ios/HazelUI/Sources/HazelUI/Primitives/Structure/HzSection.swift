@@ -11,8 +11,8 @@ struct HzSection: View {
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
-        let look = node[prop: "style"]?.string ?? "sidebar"
-        let root = TesseraTheme.Recipes.section.style(part: nil, options: ["style": look], flags: [], states: [],
+        let look = node[prop: "appearance"]?.string ?? "sidebar"
+        let root = HazelControlStyles.section.style(part: nil, options: ["appearance": look], flags: [], states: [],
                                                      sizeClass: sizeClass)
         let title = node[prop: "title"]?.string ?? ""
         let collapsed = node[prop: "collapsed"]?.bool == true
@@ -61,8 +61,8 @@ private struct SectionHeader: View {
     }
 
     private var titleView: some View {
-        let recipe = TesseraTheme.Recipes.section
-        let style = recipe.style(part: "title", options: ["style": look], flags: [], states: [], sizeClass: sizeClass)
+        let recipe = HazelControlStyles.section
+        let style = recipe.style(part: "title", options: ["appearance": look], flags: [], states: [], sizeClass: sizeClass)
         return Group {
             if collapsible {
                 Button {
@@ -75,7 +75,7 @@ private struct SectionHeader: View {
                 .accessibilityValue(collapsed ? "Collapsed" : "Expanded")
                 // Today's collapsible header (`sectionGroupHeader`): muted 12/20, pl-2.5, no gap below.
                 .hzText(Self.collapsibleTitle(style), sizeClass)
-                .padding(.leading, TesseraTheme.space["2.5"] ?? 0)
+                .padding(.leading, TesseraTheme.space("2.5"))
             } else {
                 Text(title).lineLimit(1).accessibilityAddTraits(.isHeader)
                     .hzText(style, sizeClass)
@@ -87,15 +87,15 @@ private struct SectionHeader: View {
     }
 
     /// The title's look when it is a disclosure, as the web renderer's `[data-collapsible]` rule.
-    private static func collapsibleTitle(_ style: TesseraTheme.Style) -> TesseraTheme.Style {
+    private static func collapsibleTitle(_ style: HazelStyle) -> HazelStyle {
         var out = style
-        out.leading = TesseraTheme.space["5"].map { .points($0) }
-        out.color = TesseraTheme.Colors.mutedFg
+        out.leading = .points(TesseraTheme.space("5"))
+        out.color = .token(TesseraTheme.Colors.muted_fg)
         return out
     }
 
     /// The chevron leads the title (`section-disclosure-leading`) and takes the title's ink.
-    private func disclosure(_ style: TesseraTheme.Style, chevron: TesseraTheme.Style) -> some View {
+    private func disclosure(_ style: HazelStyle, chevron: HazelStyle) -> some View {
         HStack(spacing: style.gap ?? 0) {
             StructureIcon.image("chevron-down")
                 .resizable()

@@ -14,12 +14,12 @@ struct HzPeopleStrip: View {
     }
 
     /// The web renderer's own values: the strip's top and bottom padding.
-    private static let paddingTop = TesseraTheme.space["4"] ?? 16, paddingBottom = TesseraTheme.space["1"] ?? 4
+    private static let paddingTop = TesseraTheme.space("4"), paddingBottom = TesseraTheme.space("1")
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let recipe = TesseraTheme.Recipes.peopleStrip
+        let recipe = HazelControlStyles.peopleStrip
         let root = recipe.style(sizeClass: sizeClass)
         let people = (node[prop: "people"]?.array ?? []).compactMap(Self.person)
         let tree = tree, id = node.id
@@ -56,7 +56,7 @@ struct HzPeopleStrip: View {
 /// over its label; the label is `fg` and semibold when emphasized, as the web renderer sets it.
 private struct StripTile: View {
     let person: HzPeopleStrip.Person
-    let recipe: TesseraTheme.Recipe
+    let recipe: HazelStyleSheet
     let sizeClass: TesseraTheme.SizeClass
 
     var body: some View {
@@ -92,35 +92,38 @@ private struct StripTile: View {
         .contentShape(Rectangle())
     }
 
-    static func emphasized(_ style: TesseraTheme.Style, _ on: Bool) -> TesseraTheme.Style {
+    static func emphasized(_ style: HazelStyle, _ on: Bool) -> HazelStyle {
         guard on else { return style }
         var out = style
-        out.color = TesseraTheme.Colors.fg
+        out.color = .token(TesseraTheme.Colors.fg)
         out.weight = TesseraTheme.Font.weightSemibold
         return out
     }
 }
 
-/// The web renderer's dot: the recipe's disc in the status colour, cut from the page by a 2.5pt ring,
+/// The web renderer's dot: the disc in the status colour, cut from the page by a 2.5pt ring,
 /// a quarter outside the corner; offline is a hollow 2pt ring.
 private struct PresenceDot: View {
     let presence: String
-    let style: TesseraTheme.Style
-
-    private typealias C = TesseraTheme.Colors
+    let style: HazelStyle
 
     var body: some View {
         let side = style.size ?? 12
-        let fill: TesseraTheme.ThemedColor = switch presence {
-        case "online": C.presenceOnline
-        case "away": C.presenceAway
-        case "busy": C.presenceBusy
-        default: C.bg
+        let fillKey: String = switch presence {
+        case "online": TesseraTheme.Colors.presence_online
+        case "away": TesseraTheme.Colors.presence_away
+        case "busy": TesseraTheme.Colors.presence_busy
+        default: TesseraTheme.Colors.bg
         }
+        let fill = TesseraTheme.resolvedColor(fillKey)
         Circle().fill(fill.color)
-            .overlay { if presence == "offline" { Circle().strokeBorder(C.presenceOffline.color, lineWidth: 2) } }
+            .overlay {
+                if presence == "offline" {
+                    Circle().strokeBorder(TesseraTheme.resolvedColor(TesseraTheme.Colors.presence_offline).color, lineWidth: 2)
+                }
+            }
             .frame(width: side, height: side)
-            .background(Circle().fill(C.bg.color).padding(-2.5))
+            .background(Circle().fill(TesseraTheme.resolvedColor(TesseraTheme.Colors.bg).color).padding(-2.5))
             .offset(x: side / 4, y: side / 4)
     }
 }
@@ -139,6 +142,6 @@ private struct StripTilePress: View {
     var body: some View {
         configuration.label
             .opacity(configuration.isPressed ? 0.6 : 1)
-            .animation(controlAnimation(TesseraTheme.duration["micro"], ease: "standard", reduceMotion: reduceMotion), value: configuration.isPressed)
+            .animation(controlAnimation(TesseraTheme.durationSeconds("micro"), ease: "standard", reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }

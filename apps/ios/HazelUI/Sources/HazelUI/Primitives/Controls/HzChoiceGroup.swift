@@ -28,12 +28,12 @@ struct HzChoiceGroup: View {
         let choices = (try? node.props["options"]?.decode([Choice].self)) ?? []
         let selected = (node.props["selected"]?.array ?? []).compactMap(\.string)
         let multiple = node.flag("multiple"), disabled = node.flag("disabled")
-        let style = Self.styles.contains(node.string("style") ?? "") ? node.string("style")! : "list"
+        let style = Self.styles.contains(node.string("appearance") ?? "") ? node.string("appearance")! : "list"
         let columns = node.string("columns") ?? "1"
-        let options = ["style": style, "columns": columns]
+        let options = ["appearance": style, "columns": columns]
         let flags: Set<String> = multiple ? ["multiple"] : []
-        let states: Set<TesseraTheme.State> = disabled ? [.disabled] : []
-        let recipe = TesseraTheme.Recipes.choiceGroup
+        let states: Set<HazelState> = disabled ? [.disabled] : []
+        let recipe = HazelControlStyles.choiceGroup
         let part = { (name: String?) in
             recipe.style(part: name, options: options, flags: flags, states: states, sizeClass: sizeClass)
         }
@@ -78,13 +78,13 @@ private struct ChoiceOptions: View {
     let columns: Int
     let options: [String: String]
     let flags: Set<String>
-    let states: Set<TesseraTheme.State>
+    let states: Set<HazelState>
     let invalid: Bool
     let sizeClass: TesseraTheme.SizeClass
     let changed: () -> Void
 
     var body: some View {
-        let container = TesseraTheme.Recipes.choiceGroup.style(
+        let container = HazelControlStyles.choiceGroup.style(
             part: "options", options: options, flags: flags, states: states, sizeClass: sizeClass)
         // The system segmented control holds text only, and cannot disable one segment.
         if node.presentation.mode == .system, style == "segmented", !multiple,
@@ -177,7 +177,7 @@ private struct OptionFace: ButtonStyle {
     let style: String
     let options: [String: String]
     let flags: Set<String>
-    let states: Set<TesseraTheme.State>
+    let states: Set<HazelState>
     let invalid: Bool
     let joined: (first: Bool, last: Bool)?
     let sizeClass: TesseraTheme.SizeClass
@@ -194,12 +194,12 @@ private struct OptionFace: ButtonStyle {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
-            var own: Set<TesseraTheme.State> = []
+            var own: Set<HazelState> = []
             if face.on { own.insert(.selected) }
             if face.off { own.insert(.disabled) }
             if hovering || pressed { own.insert(.hover) }
             let part = { (name: String) in
-                TesseraTheme.Recipes.choiceGroup.style(
+                HazelControlStyles.choiceGroup.style(
                     part: name, options: face.options, flags: face.flags, states: face.states,
                     partStates: ["option": own], sizeClass: face.sizeClass)
             }
@@ -222,7 +222,7 @@ private struct OptionFace: ButtonStyle {
         }
 
         /// Radio or checkbox rows: the indicator in a line-high cell, an icon, the words, a count.
-        private func row(_ part: (String) -> TesseraTheme.Style, _ option: TesseraTheme.Style) -> some View {
+        private func row(_ part: (String) -> HazelStyle, _ option: HazelStyle) -> some View {
             HStack(alignment: option.verticalAlignment(), spacing: option.gap ?? 0) {
                 indicator(part)
                 icon(part)
@@ -233,7 +233,7 @@ private struct OptionFace: ButtonStyle {
         }
 
         /// A ringed card: icon, words, count, then the check for several.
-        private func card(_ part: (String) -> TesseraTheme.Style, _ option: TesseraTheme.Style) -> some View {
+        private func card(_ part: (String) -> HazelStyle, _ option: HazelStyle) -> some View {
             let radius = option.radius ?? 8
             let shape = UnevenRoundedRectangle(
                 topLeadingRadius: face.joined.map { $0.first ? radius : 0 } ?? radius,
@@ -256,7 +256,7 @@ private struct OptionFace: ButtonStyle {
         }
 
         /// A segment or a chip: icon, label and count on one line in the option's box.
-        private func chip(_ part: (String) -> TesseraTheme.Style, _ option: TesseraTheme.Style) -> some View {
+        private func chip(_ part: (String) -> HazelStyle, _ option: HazelStyle) -> some View {
             let selectedSegment = face.style == "segmented" && face.on
             return HStack(spacing: option.gap ?? 0) {
                 icon(part)
@@ -272,13 +272,13 @@ private struct OptionFace: ButtonStyle {
                 }
             }
             // A chosen segment's raised edge (renderer CSS: a 10% `fg` hairline and the `xs` shadow).
-            .overlay { if selectedSegment { option.shape.stroke(TesseraTheme.Colors.fg.color.opacity(0.1), lineWidth: 1) } }
+            .overlay { if selectedSegment { option.shape.stroke(TesseraTheme.resolvedColor(TesseraTheme.Colors.fg).color.opacity(0.1), lineWidth: 1) } }
             .hzShadow(selectedSegment ? "xs" : nil, option.shape, scheme)
             .fixedSize()
         }
 
         /// A colour swatch: the user's colour (data) in the ringed circle, outlined while chosen.
-        private func swatch(_ part: (String) -> TesseraTheme.Style) -> some View {
+        private func swatch(_ part: (String) -> HazelStyle) -> some View {
             let box = part("box")
             let size = box.size ?? 32
             return Circle()
@@ -286,19 +286,19 @@ private struct OptionFace: ButtonStyle {
                 .overlay { if let ring = box.ring { Circle().strokeBorder(ring.color.color, lineWidth: ring.width) } }
                 .frame(width: size, height: size)
                 .padding(2)
-                .overlay { if face.on { Circle().strokeBorder(TesseraTheme.Colors.ring.color, lineWidth: 2).padding(-2) } }
+                .overlay { if face.on { Circle().strokeBorder(TesseraTheme.resolvedColor(TesseraTheme.Colors.ring).color, lineWidth: 2).padding(-2) } }
                 .padding(2)
         }
 
         /// The radio dot or the checkbox's check, in the box.
-        private func indicator(_ part: (String) -> TesseraTheme.Style) -> some View {
+        private func indicator(_ part: (String) -> HazelStyle) -> some View {
             let cell = part("indicator"), box = part("box"), mark = part("mark")
             let size = box.size ?? 18, markSize = mark.size ?? 8
             let shape = box.shape
             let invalid = face.invalid
             return ZStack {
-                shape.fill((invalid && face.on ? TesseraTheme.Colors.danger : box.background)?.color ?? .clear)
-                if let ring = invalid ? TesseraTheme.Colors.invalidBorder : box.ring?.color {
+                shape.fill((invalid && face.on ? .token(TesseraTheme.Colors.danger) : box.background)?.color ?? .clear)
+                if let ring = invalid ? .token(TesseraTheme.Colors.invalid_border) : box.ring?.color {
                     shape.strokeBorder(ring.color, lineWidth: 1)
                 }
                 if face.multiple {
@@ -312,7 +312,7 @@ private struct OptionFace: ButtonStyle {
             .accessibilityHidden(true)
         }
 
-        @ViewBuilder private func icon(_ part: (String) -> TesseraTheme.Style) -> some View {
+        @ViewBuilder private func icon(_ part: (String) -> HazelStyle) -> some View {
             if let name = face.choice.icon {
                 let style = part("optionIcon")
                 ControlIcon(name: name, size: style.size ?? 20, color: style.color?.color ?? .secondary)
@@ -321,7 +321,7 @@ private struct OptionFace: ButtonStyle {
             }
         }
 
-        private func words(_ part: (String) -> TesseraTheme.Style) -> some View {
+        private func words(_ part: (String) -> HazelStyle) -> some View {
             let text = part("optionText")
             return VStack(alignment: .leading, spacing: text.rowGap ?? 0) {
                 Text(face.choice.label).hzText(part("optionLabel"), face.sizeClass)
@@ -334,7 +334,7 @@ private struct OptionFace: ButtonStyle {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
 
-        @ViewBuilder private func badge(_ part: (String) -> TesseraTheme.Style) -> some View {
+        @ViewBuilder private func badge(_ part: (String) -> HazelStyle) -> some View {
             if let count = face.choice.badge {
                 Text(HzSlider.format(count)).hzText(part("optionBadge"), face.sizeClass)
             }

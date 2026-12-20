@@ -42,9 +42,9 @@ struct HzSelect: View {
         let value = node.string("value")
         let chosen = choices.first { $0.value == value }
         let disabled = node.flag("disabled")
-        var states: Set<TesseraTheme.State> = disabled ? [.disabled] : []
+        var states: Set<HazelState> = disabled ? [.disabled] : []
         if hovering { states.insert(.hover) }
-        let s = TesseraTheme.Recipes.select.styles(
+        let s = HazelControlStyles.select.styles(
             ["label", "caption", "control", "input", "icon"],
             flags: chosen == nil ? ["placeholder"] : [], states: states, sizeClass: sizeClass)
         let root = s[""]!, labelPart = s["label"]!, control = s["control"]!, input = s["input"]!, icon = s["icon"]!

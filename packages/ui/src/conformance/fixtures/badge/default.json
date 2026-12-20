@@ -13,7 +13,7 @@
 			"values": ["accent", "success", "warning", "danger", "info"]
 		},
 		{
-			"prop": "style",
+			"prop": "appearance",
 			"values": ["outline", "quiet"]
 		},
 		{

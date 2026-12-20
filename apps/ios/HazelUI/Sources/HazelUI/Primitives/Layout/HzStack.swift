@@ -17,7 +17,7 @@ struct HzStack: View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
         let options = node.options(["axis", "density", "align", "inset"])
         let flags = Set(["wrap", "regularOnly", "compactOnly", "pinned"].filter { node[prop: $0]?.bool == true })
-        let style = TesseraTheme.Recipes.stack.style(options: options, flags: flags, sizeClass: sizeClass)
+        let style = HazelControlStyles.stack.style(options: options, flags: flags, sizeClass: sizeClass)
         // The recipe's `align`; `stretch` leaves it unset.
         let align = style.align.map(Self.name) ?? "stretch"
         if node.adaptiveHidden(sizeClass) {
@@ -47,7 +47,7 @@ struct HzStack: View {
         }
     }
 
-    static func name(_ align: TesseraTheme.Align) -> String {
+    static func name(_ align: HazelStyle.Align) -> String {
         switch align {
         case .start, .baseline: "start"
         case .center: "center"

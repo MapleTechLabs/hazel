@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension EnvironmentValues {
-    @Entry var hzGhostInk: TesseraTheme.ThemedColor?
+    @Entry var hzGhostInk: HazelColor?
     @Entry var hzSelectSheet: Binding<Bool>?
 }
 
@@ -44,7 +44,7 @@ struct HzButton: View {
         // A ghost toggle that is on keeps its fill, a ghost destructive draws in danger ink (the recipe's compounds).
         if node.flag("toggle") { flags.insert("toggle") }
         if node.flag("destructive") { flags.insert("destructive") }
-        var states: Set<TesseraTheme.State> = []
+        var states: Set<HazelState> = []
         if disabled { states.insert(.disabled) }
         if loading { states.insert(.loading) }
         // `chip`'s on state (`filter-chip`), the web's `aria-pressed`.
@@ -106,7 +106,7 @@ struct ButtonFace: ButtonStyle {
     var trailingIcon: String? = nil
     let options: [String: String]
     let flags: Set<String>
-    let states: Set<TesseraTheme.State>
+    let states: Set<HazelState>
     let sizeClass: TesseraTheme.SizeClass
     let scheme: ColorScheme
     /// Set when the button is `removable`: its trailing mark raises this, not the press.
@@ -128,12 +128,12 @@ struct ButtonFace: ButtonStyle {
             var states = face.states
             if pressed { states.insert(.pressed) }
             if hovering { states.insert(.hover) }
-            let s = TesseraTheme.Recipes.button.styles(
+            let s = HazelControlStyles.button.styles(
                 ["icon", "detail", "label", "trailingIcon", "remove"], options: face.options, flags: face.flags,
                 states: states, sizeClass: face.sizeClass)
             var root = s[""]!
             if face.options["variant"] == "ghost", let ghostInk, !face.flags.contains("destructive"),
-               root.background == TesseraTheme.Colors.clear {
+               root.background == .clear {
                 root.color = ghostInk
             }
             let icon = s["icon"]!, remove = s["remove"]!, trailing = s["trailingIcon"]!
@@ -179,14 +179,14 @@ struct ButtonFace: ButtonStyle {
                 if let onRemove = face.onRemove {
                     if split {
                         // The filter chip's remove half: its own full-height tap target, at least 44pt.
-                        ControlIcon(name: "close", size: TesseraTheme.space["3"] ?? 12, color: (remove.color ?? root.color)?.color ?? .primary)
+                        ControlIcon(name: "close", size: TesseraTheme.space("3"), color: (remove.color ?? root.color)?.color ?? .primary)
                             .frame(
-                                width: TesseraTheme.space[face.sizeClass == .regular ? "7" : "10"] ?? 40,
+                                width: TesseraTheme.space(face.sizeClass == .regular ? "7" : "10"),
                                 height: max(0, (root.minHeight?.pointsValue ?? 32) - 2 * (root.borderWidth ?? 0)))
                             .overlay(alignment: .leading) {
-                                Rectangle().fill(TesseraTheme.Colors.border.color).frame(width: 1)
+                                Rectangle().fill(TesseraTheme.resolvedColor(TesseraTheme.Colors.border).color).frame(width: 1)
                             }
-                            .padding(.leading, max(0, (TesseraTheme.space["1.5"] ?? 6) - (root.gap ?? 0)))
+                            .padding(.leading, max(0, TesseraTheme.space("1.5") - (root.gap ?? 0)))
                             .overlay { RemoveTarget(onRemove: onRemove) }
                             .opacity(over ? 0 : 1)
                             .accessibilityHidden(true)

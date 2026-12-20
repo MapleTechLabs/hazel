@@ -249,7 +249,7 @@ export const PinnedMessages = Tessera.component({
 				h.spacer,
 				h.badge
 					.label(`${count} ${count === 1 ? "pin" : "pins"}`)
-					.style("quiet")
+					.appearance("quiet")
 					.pill(),
 			)
 		// HAZEL-GAP(p4-pins-row-meta): the row's time, "(edited)" and "Pinned Mar 12 at 2:05 PM" lines.
@@ -297,7 +297,7 @@ export const PinnedMessages = Tessera.component({
 						)
 				: h.section
 						.key("pins")
-						.style("list")
+						.appearance("list")
 						.children(...model.pins.map(row))
 		// HAZEL-GAP(p4-pins-panel-size): today's panel is 384px wide and scrolls past 400px.
 		return h.popover

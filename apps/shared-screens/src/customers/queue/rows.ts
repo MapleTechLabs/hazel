@@ -383,7 +383,7 @@ const outcomeBadge = <Msg>(h: Tessera.H<Msg>, signal: SignalRow) =>
 	signal.status === "auto_resolved"
 		? h.badge.tone("info").label("Auto-resolved")
 		: signal.status === "dismissed"
-			? h.badge.style("quietOutline").label("Dismissed")
+			? h.badge.appearance("quietOutline").label("Dismissed")
 			: signal.outcome === "fixed"
 				? h.badge.tone("success").label("Fixed")
 				: h.badge.label(OUTCOME_LABEL[signal.outcome ?? "other"])

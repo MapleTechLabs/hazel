@@ -422,12 +422,3 @@ struct ComposerTextView: UIViewRepresentable {
         }
     }
 }
-
-extension TesseraTheme.ThemedColor {
-    /// The colour for UIKit, following the appearance.
-    var uiColor: UIColor {
-        let pair = resolved
-        let light = pair.light.uiColor, dark = pair.dark.uiColor
-        return UIColor { $0.userInterfaceStyle == .dark ? dark : light }
-    }
-}

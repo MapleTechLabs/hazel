@@ -791,7 +791,7 @@ const header = (h: H, loaded: boolean) =>
 
 const body = (h: H, model: ChatSyncPageModel, orgSlug: string) =>
 	Listing.match(model.listing, {
-		Loading: () => [h.progress.key("loading").style("spinner").label("Loading connections...")],
+		Loading: () => [h.progress.key("loading").appearance("spinner").label("Loading connections...")],
 		Failed: ({ reason }) => {
 			const copy = toFailureMessage(reason, {})
 			return [
@@ -1042,7 +1042,9 @@ const addBody = (h: H, add: AddDialog, orgSlug: string) => {
 	const provider = PROVIDERS[add.provider]
 	return Workspaces.match(add.workspaces, {
 		Loading: () =>
-			h.progress.style("spinner").label(`Loading ${provider.name} ${provider.workspacesResource}...`),
+			h.progress
+				.appearance("spinner")
+				.label(`Loading ${provider.name} ${provider.workspacesResource}...`),
 		Failed: ({ reason }) => {
 			const copy = resourceFailureCopy(add.provider, reason, provider.workspacesResource)
 			const action =

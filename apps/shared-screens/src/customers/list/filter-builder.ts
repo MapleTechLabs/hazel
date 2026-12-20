@@ -187,7 +187,7 @@ const mrrEditor = <Msg>(h: H<Msg>, options: BuilderOptions<Msg>) => {
 	const symbol = currencySymbol(options.currency)
 	return h.stack.children(
 		h.toggle
-			.style("checkbox")
+			.appearance("checkbox")
 			.label("Paying only (MRR above zero)")
 			.checked(pending.payingOnly === true)
 			.on("change", ({ checked }) =>
@@ -223,7 +223,7 @@ const lastActiveEditor = <Msg>(h: H<Msg>, options: BuilderOptions<Msg>) => {
 		h.choiceGroup
 			.label("Condition")
 			.labelHidden()
-			.style("cards")
+			.appearance("cards")
 			.columns("2")
 			.options([
 				{ value: WITHIN, label: "within the last" },
@@ -264,7 +264,7 @@ const signalsEditor = <Msg>(h: H<Msg>, options: BuilderOptions<Msg>) => {
 	return h.choiceGroup
 		.label(FIELD_LABEL.signals)
 		.labelHidden()
-		.style("cards")
+		.appearance("cards")
 		.options([
 			{ value: ANY, label: "Any" },
 			{ value: YES, label: "Has an open risk signal" },
@@ -388,7 +388,7 @@ const fieldList = <Msg>(h: H<Msg>, options: BuilderOptions<Msg>) =>
 			h.section
 				.key(group)
 				// Today's group label: `text-xs` muted, not uppercase.
-				.style("tree")
+				.appearance("tree")
 				.title(group)
 				.children(
 					...fields.map((field) =>
@@ -414,7 +414,7 @@ const fieldChips = <Msg>(h: H<Msg>, options: BuilderOptions<Msg>) => {
 	return h.choiceGroup
 		.label("Filter by")
 		.labelHidden()
-		.style("chips")
+		.appearance("chips")
 		.options(
 			FIELD_GROUPS.flatMap(([, fields]) =>
 				fields.map((field) => ({ value: field, label: FIELD_LABEL[field] })),

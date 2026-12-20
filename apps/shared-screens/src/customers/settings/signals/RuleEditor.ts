@@ -408,7 +408,7 @@ const placeholder = (h: H, title: string, gone: string | null) =>
 			.children(
 				h.frame.children(
 					gone === null
-						? h.progress.style("spinner").label("Loading the rule…")
+						? h.progress.appearance("spinner").label("Loading the rule…")
 						: h.emptyState
 								.title(gone)
 								.action(h.link.label("Back to signals").href(signalsHref(h.props.orgSlug))),
@@ -425,11 +425,11 @@ const metaBadges = (
 ) => [
 	form.enabled
 		? h.badge.key("on").tone("success").label("On")
-		: h.badge.key("on").style("outline").label("Off"),
+		: h.badge.key("on").appearance("outline").label("Off"),
 	changes > 0
 		? h.badge.key("state").tone("warning").label(counted(changes, "unsaved change"))
 		: h.props.ruleId === null || saved === undefined
-			? h.badge.key("state").style("quiet").label("Not saved yet")
+			? h.badge.key("state").appearance("quiet").label("Not saved yet")
 			: h.text
 					.key("state")
 					.role("caption")
@@ -437,7 +437,7 @@ const metaBadges = (
 					.children(
 						`Saved · edited ${formatDate(new Date(saved.updatedAtMs), { now: new Date(h.props.nowMs) })}`,
 					),
-	model.isDeleting ? h.progress.key("deleting").style("inline").label("Deleting…") : null,
+	model.isDeleting ? h.progress.key("deleting").appearance("inline").label("Deleting…") : null,
 ]
 
 const toolbar = (h: H, model: RuleEditorModel, form: RuleForm, changes: number, canSave: boolean) =>

@@ -29,7 +29,7 @@
 	"frame": "sidebar",
 	"axes": [
 		{
-			"prop": "style",
+			"prop": "appearance",
 			"values": ["cards", "segmented", "chips"]
 		},
 		{
@@ -41,7 +41,7 @@
 		{
 			"name": "multiple",
 			"props": {
-				"style": "chips",
+				"appearance": "chips",
 				"multiple": true,
 				"selected": ["light", "dark"]
 			}
@@ -49,7 +49,7 @@
 		{
 			"name": "swatches",
 			"props": {
-				"style": "swatches",
+				"appearance": "swatches",
 				"options": [
 					{
 						"value": "brand",
@@ -89,7 +89,7 @@
 		{
 			"name": "cards-grid",
 			"props": {
-				"style": "cards",
+				"appearance": "cards",
 				"columns": "2",
 				"options": [
 					{
@@ -117,7 +117,7 @@
 		{
 			"name": "cards-multiple",
 			"props": {
-				"style": "cards",
+				"appearance": "cards",
 				"columns": "3",
 				"multiple": true,
 				"selected": ["light", "system"]
@@ -126,7 +126,7 @@
 		{
 			"name": "segmented-badges",
 			"props": {
-				"style": "segmented",
+				"appearance": "segmented",
 				"label": null,
 				"options": [
 					{
@@ -150,7 +150,7 @@
 		{
 			"name": "option-disabled",
 			"props": {
-				"style": "chips",
+				"appearance": "chips",
 				"options": [
 					{
 						"value": "mon",

@@ -185,7 +185,7 @@ const note = (h: H, text: string) => h.text.role("label").tone("muted").children
 const resultsOf = (h: H, model: ShareChannelModel) => {
 	const { search } = model
 	if (search._tag === "Idle" || search._tag === "Loading")
-		return h.progress.style("spinner").label("Searching workspaces")
+		return h.progress.appearance("spinner").label("Searching workspaces")
 	if (search._tag === "Failed") {
 		const copy = toFailureMessage(search.reason)
 		const retryable = isRetryableReason(search.reason)
@@ -207,7 +207,7 @@ const resultsOf = (h: H, model: ShareChannelModel) => {
 			)
 	}
 	if (search.workspaces.length === 0) return note(h, "No public workspaces found")
-	return h.section.style("list").children(
+	return h.section.appearance("list").children(
 		...search.workspaces.map((workspace) =>
 			h.item
 				.key(workspace.id)

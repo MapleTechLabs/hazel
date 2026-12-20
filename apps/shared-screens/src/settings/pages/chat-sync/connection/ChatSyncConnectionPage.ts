@@ -886,7 +886,7 @@ export const ChatSyncConnectionPageNoDeps = ChatSyncConnectionDef.make({
 					backLink(h, orgSlug),
 					...Lookup.match(model.connection, {
 						Loading: () => [
-							h.progress.key("loading").style("spinner").label("Loading connection..."),
+							h.progress.key("loading").appearance("spinner").label("Loading connection..."),
 						],
 						Failed: ({ reason }) => [loadFailed(h, reason, orgSlug)],
 						Loaded: ({ connection }) =>
@@ -1150,7 +1150,7 @@ const linkRow = (h: H, model: ChatSyncConnectionModel, link: ChannelLink, provid
 const linksCard = (h: H, model: ChatSyncConnectionModel, connection: Connection) => {
 	const links = listedLinks(model)
 	const body = Links.match(model.links, {
-		Loading: () => sectionBody(h, h.progress.style("spinner").label("Loading channel links...")),
+		Loading: () => sectionBody(h, h.progress.appearance("spinner").label("Loading channel links...")),
 		Failed: ({ reason }) => {
 			const copy = listLinksFailureCopy(reason)
 			return h.emptyState
@@ -1226,7 +1226,7 @@ const externalPicker = (h: H, model: ChatSyncConnectionModel, form: LinkForm, pr
 	const { name, copy } = PROVIDERS[provider]
 	const linked = new Set(listedLinks(model).map((link) => link.externalName))
 	const picker = Externals.match(model.externals, {
-		Loading: () => h.progress.style("spinner").label(`Loading ${name} channels...`),
+		Loading: () => h.progress.appearance("spinner").label(`Loading ${name} channels...`),
 		Failed: ({ reason }) => {
 			const failure = resourceFailureCopy(provider, reason, "channels")
 			return h.banner
@@ -1287,7 +1287,7 @@ const hazelSection = (h: H, model: ChatSyncConnectionModel, form: LinkForm, prov
 		.children(
 			h.choiceGroup
 				.label("Hazel channel")
-				.style("segmented")
+				.appearance("segmented")
 				.disabled(isSubmitting(form))
 				.options([
 					{ value: "existing", label: "Existing" },
@@ -1346,7 +1346,7 @@ const directionSection = (h: H, form: LinkForm, provider: ChatSyncProvider) =>
 		.key("direction")
 		.label("Sync direction")
 		.description(directionSummary(form.direction, provider))
-		.style("segmented")
+		.appearance("segmented")
 		.disabled(isSubmitting(form))
 		.options(
 			SyncDirection.literals.map((value) => ({
@@ -1363,7 +1363,7 @@ const historySection = (h: H, form: LinkForm, provider: ChatSyncProvider) =>
 		.key("history")
 		.label("Message history")
 		.description(historySummary(form.history, provider))
-		.style("segmented")
+		.appearance("segmented")
 		.disabled(isSubmitting(form))
 		.options(HistoryImport.literals.map((value) => ({ value, label: HISTORY_LABELS[value] })))
 		.selected([form.history])

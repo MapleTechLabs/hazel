@@ -15,7 +15,7 @@ struct HzChart: View {
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
         let input = ChartInput(node)
-        let recipe = TesseraTheme.Recipes.chart
+        let recipe = HazelControlStyles.chart
         let options = ["kind": input.kind, "size": input.size]
         let flags: Set<String> = node.flag("legend") ? ["legend"] : []
         let part = { (name: String) in recipe.style(part: name, options: options, flags: flags, sizeClass: sizeClass) }
@@ -103,18 +103,18 @@ enum ChartTone {
     static func color(_ tone: String) -> Color { token(tone).color }
 
     static func token(_ tone: String) -> TesseraTheme.ThemedColor {
-        let c = TesseraTheme.Colors.self
-        switch tone {
-        case "series1", "accent": return c.chartSeries1
-        case "series2": return c.chartSeries2
-        case "series3": return c.chartSeries3
-        case "new", "success": return c.chartNew
-        case "expansion": return c.chartExpansion
-        case "contraction", "warning": return c.chartContraction
-        case "churn", "danger": return c.chartChurn
-        case "net": return c.chartNet
-        default: return c.chartNeutral
+        let key: String = switch tone {
+        case "series1", "accent": TesseraTheme.Colors.chart_series_1
+        case "series2": TesseraTheme.Colors.chart_series_2
+        case "series3": TesseraTheme.Colors.chart_series_3
+        case "new", "success": TesseraTheme.Colors.chart_new
+        case "expansion": TesseraTheme.Colors.chart_expansion
+        case "contraction", "warning": TesseraTheme.Colors.chart_contraction
+        case "churn", "danger": TesseraTheme.Colors.chart_churn
+        case "net": TesseraTheme.Colors.chart_net
+        default: TesseraTheme.Colors.chart_neutral
         }
+        return TesseraTheme.resolvedColor(key)
     }
 }
 
@@ -229,10 +229,10 @@ enum ChartScale {
 // MARK: axis kinds
 
 struct ChartTooltipStyle {
-    let box: TesseraTheme.Style
-    let heading: TesseraTheme.Style
-    let label: TesseraTheme.Style
-    let value: TesseraTheme.Style
+    let box: HazelStyle
+    let heading: HazelStyle
+    let label: HazelStyle
+    let value: HazelStyle
 }
 
 /// `line`, `area`, `bar` and `stackedBar` (`chart/axes.ts`): what goes where, then Swift Charts draws it.
@@ -393,9 +393,9 @@ private struct AxisChart: View {
     let input: ChartInput
     let sizeClass: TesseraTheme.SizeClass
     let legend: Bool
-    let axis: TesseraTheme.Style
-    let legendStyle: TesseraTheme.Style
-    let legendItem: TesseraTheme.Style
+    let axis: HazelStyle
+    let legendStyle: HazelStyle
+    let legendItem: HazelStyle
     let tooltip: ChartTooltipStyle
     /// The inspected index: a tap shows its tooltip (the web's hover), a second tap hides it.
     @State private var selected: Int?
@@ -433,7 +433,7 @@ private struct AxisChart: View {
             frame(plan, Chart {
                 if let active {
                     RectangleMark(x: .value("Index", String(active)))
-                        .foregroundStyle(TesseraTheme.Colors.fg.color.opacity(0.05))
+                        .foregroundStyle(TesseraTheme.resolvedColor(TesseraTheme.Colors.fg).color.opacity(0.05))
                         .accessibilityHidden(true)
                 }
                 bars(plan)
@@ -479,7 +479,7 @@ private struct AxisChart: View {
     private func tickLabel(_ plan: AxisPlan, _ index: Int) -> some View {
         Text(plan.label(index))
             .hzText(axis, sizeClass)
-            .foregroundStyle(index == selected ? TesseraTheme.Colors.fg.color : (axis.color?.color ?? .secondary))
+            .foregroundStyle(index == selected ? TesseraTheme.resolvedColor(TesseraTheme.Colors.fg).color : (axis.color?.color ?? .secondary))
             .fontWeight(index == selected ? .medium : nil)
     }
 
@@ -491,7 +491,7 @@ private struct AxisChart: View {
             AxisMarks(position: .leading, values: plan.yTicks) { value in
                 let v = value.as(Double.self) ?? 0
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 1))
-                    .foregroundStyle(v == 0 ? TesseraTheme.Colors.fg2.color.opacity(0.5) : TesseraTheme.Colors.chartGrid.color)
+                    .foregroundStyle(v == 0 ? TesseraTheme.resolvedColor(TesseraTheme.Colors.fg_2).color.opacity(0.5) : TesseraTheme.resolvedColor(TesseraTheme.Colors.chart_grid).color)
                 AxisValueLabel(horizontalSpacing: 8) {
                     Text(plan.formatter.axis(v)).hzText(axis, sizeClass)
                 }
@@ -520,7 +520,7 @@ private struct AxisChart: View {
     }
 
     @ChartContentBuilder private func bars(_ plan: AxisPlan) -> some ChartContent {
-        let radius = TesseraTheme.radius["sm"] ?? 4
+        let radius = TesseraTheme.resolvedRadius("sm")
         ForEach(plan.segments) { segment in
             let mark = BarMark(
                 x: .value("Index", String(segment.index)),
@@ -570,7 +570,7 @@ private struct AxisChart: View {
     }
 
     @ChartContentBuilder private func netLine(_ nets: [Double]) -> some ChartContent {
-        let net = TesseraTheme.Colors.chartNet.color
+        let net = TesseraTheme.resolvedColor(TesseraTheme.Colors.chart_net).color
         ForEach(Array(nets.enumerated()), id: \.offset) { index, value in
             LineMark(x: .value("Index", String(index)), y: .value("Net", value), series: .value("Run", "net"))
                 .foregroundStyle(net)
@@ -595,7 +595,7 @@ private struct AxisChart: View {
     /// The inspected point: a crosshair, a dot per series, and the tooltip.
     @ChartContentBuilder private func lineHover(_ plan: AxisPlan, _ index: Int) -> some ChartContent {
         RuleMark(x: .value("Index", index))
-            .foregroundStyle(TesseraTheme.Colors.fg2.color.opacity(0.6))
+            .foregroundStyle(TesseraTheme.resolvedColor(TesseraTheme.Colors.fg_2).color.opacity(0.6))
             .lineStyle(StrokeStyle(lineWidth: 1))
             .accessibilityHidden(true)
             .annotation(position: .trailing, alignment: .top, spacing: 8, overflowResolution: Self.fit) {
@@ -606,7 +606,7 @@ private struct AxisChart: View {
                 .symbol {
                     Circle().fill(ChartTone.color(point.tone))
                         .frame(width: 10, height: 10)
-                        .background(Circle().fill(TesseraTheme.Colors.bg.color).padding(-2))
+                        .background(Circle().fill(TesseraTheme.resolvedColor(TesseraTheme.Colors.bg).color).padding(-2))
                 }
                 .accessibilityHidden(true)
         }
@@ -633,7 +633,7 @@ private struct AxisChart: View {
                     }
                 }
                 if let net = plan.nets?[index] {
-                    Divider().overlay(TesseraTheme.Colors.border.color).gridCellColumns(3)
+                    Divider().overlay(TesseraTheme.resolvedColor(TesseraTheme.Colors.border).color).gridCellColumns(3)
                     GridRow {
                         ChartSwatch(tone: "net", mark: "line")
                         Text("Net").hzText(tooltip.value, sizeClass)
@@ -672,7 +672,7 @@ private struct ChartSwatch: View {
         let color = ChartTone.color(tone)
         Group {
             switch mark {
-            case "square": RoundedRectangle(cornerRadius: TesseraTheme.radius["xs"] ?? 2).fill(color).frame(width: 10, height: 10)
+            case "square": RoundedRectangle(cornerRadius: TesseraTheme.resolvedRadius("xs")).fill(color).frame(width: 10, height: 10)
             case "dot": Circle().fill(color).frame(width: 8, height: 8)
             default: Capsule().fill(color).frame(width: 12, height: 2)
             }
@@ -742,7 +742,7 @@ private struct SmallChart: View {
         let hi = max(values.max() ?? 0, baseline ?? 0, 0)
         let top = hi == 0 ? 1 : hi
         let height = input.plotHeight
-        let radius = TesseraTheme.radius["xs"] ?? 2
+        let radius = TesseraTheme.resolvedRadius("xs")
         let rest = ChartTone.color("neutral").opacity(0.6)
         // Plain bars a point apart (`gap-px`), as dense as the web's: Swift Charts' bands pad wider.
         return HStack(alignment: .bottom, spacing: 1) {
@@ -759,7 +759,7 @@ private struct SmallChart: View {
         .overlay(alignment: .bottom) {
             if let baseline {
                 Line()
-                    .stroke(TesseraTheme.Colors.fg2.color, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    .stroke(TesseraTheme.resolvedColor(TesseraTheme.Colors.fg_2).color, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                     .frame(height: 1)
                     .offset(y: -height * baseline / top)
             }
@@ -790,7 +790,7 @@ private struct SmallChart: View {
             }
         }
         .frame(height: input.plotHeight)
-        .background(TesseraTheme.Colors.secondary.color)
+        .background(TesseraTheme.resolvedColor(TesseraTheme.Colors.secondary).color)
         .clipShape(Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityValue(input.series.map { series in
@@ -802,7 +802,7 @@ private struct SmallChart: View {
 /// Loading: the plot's skeleton alone, pulsing (`skeletonPulse`).
 private struct ChartSkeleton: View {
     let input: ChartInput
-    let style: TesseraTheme.Style
+    let style: HazelStyle
 
     var body: some View {
         RoundedRectangle(cornerRadius: style.radius ?? 8, style: .continuous)

@@ -262,7 +262,7 @@ export const FilesPageNoDeps = Def.make({
 						.density("relaxed")
 						.children(
 							...(model.attachments === null
-								? [h.progress.style("spinner").label("Loading files…")]
+								? [h.progress.appearance("spinner").label("Loading files…")]
 								: body(h, model)),
 						),
 				),

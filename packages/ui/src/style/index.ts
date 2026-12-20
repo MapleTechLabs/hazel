@@ -1,13 +1,20 @@
 /**
- * `@hazel/ui/style` — Tessera styles and Hazel's linked sheets.
+ * `@hazel/ui/style` — Tessera Tamagui × StyleX style engine, Hazel tokens, themes, styles,
+ * and host-mapped Hazel controls.
  */
 export * from "@mapletechlabs/tessera/style"
 export {
-	hazelBuilder,
-	hazelRecipes,
-	hazelSystem,
+	createHazelTheme,
+	HazelAppleElements,
+	HazelAppleLayer,
+	HazelDatePicker,
+	HazelMenu,
+	HazelMenuEntry,
+	HazelPortableLayer,
+	HazelSheet,
+	HazelToggle,
+	hazelStyles,
+	hazelThemes,
 	hazelTokens,
-	hazelVocabularyEnums,
-	type TesseraTokenNames,
 } from "@mapletechlabs/tessera/ui/hazel"
-export { hazelAppSystem, hazelSheets, hazelStyleProgram } from "./system.ts"
+export { hazelAppStyles, hazelAppThemes, hazelAppTokens, mediaTheme } from "./hazel.ts"

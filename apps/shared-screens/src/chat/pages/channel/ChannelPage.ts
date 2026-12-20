@@ -1033,7 +1033,7 @@ export const ChannelPageNoDeps = Def.make({
 				h.tabBar
 					.annotate(Tessera.Presentation, "custom")
 					.key("channel-tabs")
-					.style("page")
+					.appearance("page")
 					.tabs(TABS.map((tab) => ({ ...tab, href: tabHref(props, tab.id) })))
 					.selected(props.tab === "messages" ? "messages" : "files")
 					.on("change", ({ id }) => M.ChangedTab({ id })),

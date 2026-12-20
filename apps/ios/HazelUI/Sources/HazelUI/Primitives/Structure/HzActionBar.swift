@@ -25,8 +25,8 @@ struct HzActionBar: View {
                         if let label = node.string("label"), !label.isEmpty {
                             ToolbarItem(placement: .bottomBar) {
                                 Text(label).lineLimit(1).fixedSize()
-                                    .hzText(TesseraTheme.Recipes.actionBar.style(part: "label", sizeClass: sizeClass)
-                                        .merged(TesseraTheme.Style(color: TesseraTheme.Colors.fg)), sizeClass)
+                                    .hzText(HazelControlStyles.actionBar.style(part: "label", sizeClass: sizeClass)
+                                        .merged(HazelStyle(color: .token(TesseraTheme.Colors.fg))), sizeClass)
                                     .accessibilityAddTraits(.updatesFrequently)
                             }
                             .sharedBackgroundVisibility(.hidden)
@@ -34,7 +34,7 @@ struct HzActionBar: View {
                         ToolbarSpacer(.flexible, placement: .bottomBar)
                         if let actions = tree.slot("actions", of: node), !actions.children.isEmpty {
                             ToolbarItem(placement: .bottomBar) {
-                                HStack(spacing: TesseraTheme.space["1"] ?? 4) { ChildrenView(tree: tree, node: actions) }
+                                HStack(spacing: TesseraTheme.space("1")) { ChildrenView(tree: tree, node: actions) }
                                     .tint(.primary)
                                     .environment(\.hzBarItem, true)
                                     .environment(\.hzInRow, true)
@@ -43,7 +43,7 @@ struct HzActionBar: View {
                         }
                         ToolbarItem(placement: .bottomBar) {
                             Button { tree.fire(node.id, "dismiss") } label: {
-                                HazelIcon(name: "close", size: TesseraTheme.space["4"])
+                                HazelIcon(name: "close", size: TesseraTheme.space("4"))
                             }
                             .tint(.primary)
                             .accessibilityLabel("Clear selection")
@@ -55,8 +55,8 @@ struct HzActionBar: View {
         } else if open {
             ActionBarPanel(tree: tree, node: node, sizeClass: sizeClass)
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, sizeClass == .compact ? TesseraTheme.space["2"] ?? 8 : 0)
-                .padding(.vertical, TesseraTheme.space["4"] ?? 16)
+                .padding(.horizontal, sizeClass == .compact ? TesseraTheme.space("2") : 0)
+                .padding(.vertical, TesseraTheme.space("4"))
                 .hzEnter("actionBar", sizeClass: sizeClass)
         }
     }
@@ -70,7 +70,7 @@ private struct ActionBarPanel: View {
     let sizeClass: TesseraTheme.SizeClass
 
     var body: some View {
-        let recipe = TesseraTheme.Recipes.actionBar
+        let recipe = HazelControlStyles.actionBar
         let root = recipe.style(sizeClass: sizeClass)
         let label = recipe.style(part: "label", sizeClass: sizeClass)
         let actions = recipe.style(part: "actions", sizeClass: sizeClass)
@@ -91,8 +91,8 @@ private struct ActionBarPanel: View {
                 }
                 .environment(\.hzInRow, true)
                 Button { tree.fire(node.id, "dismiss") } label: {
-                    HazelIcon(name: "close", size: TesseraTheme.space["4"])
-                        .foregroundStyle((dismiss.color ?? TesseraTheme.Colors.mutedFg).color)
+                    HazelIcon(name: "close", size: TesseraTheme.space("4"))
+                        .foregroundStyle((dismiss.color ?? .token(TesseraTheme.Colors.muted_fg)).color)
                         .frame(width: dismiss.size ?? 28, height: dismiss.size ?? 28)
                         // A 44pt target around the 28pt face.
                         .contentShape(Rectangle().inset(by: -((TableMetrics.target - (dismiss.size ?? 28)) / 2)))
@@ -105,11 +105,11 @@ private struct ActionBarPanel: View {
             bar(false).fixedSize()
             bar(true)
         }
-        .foregroundStyle((root.color ?? TesseraTheme.Colors.fg).color)
+        .foregroundStyle((root.color ?? .token(TesseraTheme.Colors.fg)).color)
         .padding(.horizontal, root.paddingX ?? 0)
         .padding(.vertical, root.paddingY ?? 0)
         .background(RoundedRectangle(cornerRadius: root.radius ?? 0, style: .continuous)
-            .fill((root.background ?? TesseraTheme.Colors.overlay).color))
+            .fill((root.background ?? .token(TesseraTheme.Colors.overlay)).color))
         .hzBorder(root)
         .hzShadow(root)
         .accessibilityElement(children: .contain)

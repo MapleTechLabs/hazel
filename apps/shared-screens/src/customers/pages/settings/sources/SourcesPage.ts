@@ -391,8 +391,8 @@ const progressLine = (h: H, run: SyncRunRow, context: Context) => {
 			),
 		// `meter`: today's bar names itself for assistive tech only.
 		fraction === null
-			? h.progress.style("meter").indeterminate().label(label)
-			: h.progress.style("meter").value(fraction).label(label),
+			? h.progress.appearance("meter").indeterminate().label(label)
+			: h.progress.appearance("meter").value(fraction).label(label),
 	)
 }
 

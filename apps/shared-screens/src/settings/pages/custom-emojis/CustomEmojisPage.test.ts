@@ -134,7 +134,7 @@ describe("custom emojis settings page", () => {
 				"Admins can add emojis to use in messages across your workspace.",
 			),
 		).toBeAbsent()
-		s.expect(byProp("progress", "style", "spinner")).toExist()
+		s.expect(byProp("progress", "appearance", "spinner")).toExist()
 	})
 
 	test("an emoji deleted elsewhere closes its sheet for good", () => {

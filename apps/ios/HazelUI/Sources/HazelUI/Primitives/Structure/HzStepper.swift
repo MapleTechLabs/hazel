@@ -11,7 +11,7 @@ struct HzStepper: View {
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
-        let s = TesseraTheme.Recipes.stepper.styles(["label", "track", "step"], sizeClass: sizeClass)
+        let s = HazelControlStyles.stepper.styles(["label", "track", "step"], sizeClass: sizeClass)
         let root = s[""]!, track = s["track"]!, step = s["step"]!
         let steps = Self.count(node.props["steps"])
         let at = min(Self.count(node.props["current"]), steps)
@@ -22,7 +22,7 @@ struct HzStepper: View {
             HStack(spacing: track.gap ?? 0) {
                 ForEach(0..<steps, id: \.self) { index in
                     step.shape
-                        .fill((index < at ? TesseraTheme.Colors.primary : step.background ?? TesseraTheme.Colors.secondary).color)
+                        .fill((index < at ? .token(TesseraTheme.Colors.primary) : step.background ?? .token(TesseraTheme.Colors.secondary)).color)
                         .frame(idealWidth: label.isEmpty ? nil : 0, maxWidth: .infinity)
                         .frame(height: step.minHeight?.pointsValue ?? 4)
                 }

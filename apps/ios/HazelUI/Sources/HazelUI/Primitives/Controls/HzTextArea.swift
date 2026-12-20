@@ -15,9 +15,9 @@ struct HzTextArea: View {
         let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let disabled = node.flag("disabled")
         let error = node.string("error")
-        var states: Set<TesseraTheme.State> = disabled ? [.disabled] : []
+        var states: Set<HazelState> = disabled ? [.disabled] : []
         if hovering { states.insert(.hover) }
-        let s = TesseraTheme.Recipes.textArea.styles(
+        let s = HazelControlStyles.textArea.styles(
             ["label", "caption", "required", "input", "description", "error"],
             flags: error == nil ? [] : ["invalid"], states: states, sizeClass: sizeClass)
         let field = s["input"]!
@@ -27,7 +27,7 @@ struct HzTextArea: View {
         return FieldLayout(tag: "textArea", styles: s, label: label, required: false,
                            description: node.string("description"), error: error, sizeClass: sizeClass) {
             TextField(text: input.binding, selection: $input.selection,
-                      prompt: Text(node.string("placeholder") ?? "").foregroundStyle(TesseraTheme.Colors.mutedFg.color),
+                      prompt: Text(node.string("placeholder") ?? "").foregroundStyle(TesseraTheme.resolvedColor(TesseraTheme.Colors.muted_fg).color),
                       axis: .vertical) {
                 Text(label)
             }

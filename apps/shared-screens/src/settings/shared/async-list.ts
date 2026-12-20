@@ -38,7 +38,7 @@ export const asyncListBody = <A, Msg>(
 	// HAZEL-GAP(p4-async-list-box): today's loading and failed states fill a 256px box (`h-64`); the
 	// spinner and empty state here take their own height.
 	if (result._tag === "Initial")
-		return h.progress.key("async-list:loading").style("spinner").label(options.loadingLabel)
+		return h.progress.key("async-list:loading").appearance("spinner").label(options.loadingLabel)
 	if (result._tag === "Success") return options.loaded(result.value)
 	// A defect reads as `Unexpected`.
 	const reason = Option.getOrElse(Cause.findErrorOption(result.cause), (): CommonReason => "Unexpected")

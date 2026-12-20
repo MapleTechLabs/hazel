@@ -9,7 +9,7 @@ struct HzDivider: View {
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let recipe = TesseraTheme.Recipes.divider
+        let recipe = HazelControlStyles.divider
         let label = node[prop: "label"]?.string ?? ""
         if label.isEmpty {
             let style = recipe.style(sizeClass: sizeClass)
@@ -33,7 +33,7 @@ struct HzDivider: View {
         }
     }
 
-    private func rule(_ style: TesseraTheme.Style) -> some View {
+    private func rule(_ style: HazelStyle) -> some View {
         Rectangle()
             .fill(style.divider?.color ?? .clear)
             .frame(height: 1)

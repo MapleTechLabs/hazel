@@ -4,7 +4,7 @@
 		"tag": "badge",
 		"props": {
 			"label": "Reply due in 3h 10m",
-			"style": "quietOutline",
+			"appearance": "quietOutline",
 			"icon": "clock",
 			"title": "Standard policy · due Mon 09:50"
 		}

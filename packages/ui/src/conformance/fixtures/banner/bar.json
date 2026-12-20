@@ -3,7 +3,7 @@
 	"root": {
 		"tag": "banner",
 		"props": {
-			"style": "bar",
+			"appearance": "bar",
 			"tone": "accent",
 			"title": "12 new messages since 14:05"
 		},

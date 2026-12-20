@@ -384,7 +384,7 @@ const backButton = (h: H, phase: Phase) =>
 		.disabled(isBusy(phase))
 		.on("press", ChatMigrationMessage.PressedBack())
 
-const spinner = (h: H, label: string) => h.progress.key("spinner").style("spinner").label(label)
+const spinner = (h: H, label: string) => h.progress.key("spinner").appearance("spinner").label(label)
 
 /** A provider's logo over a short note, centred (today's `centered` with the large logo tile). */
 const centered = (h: H, provider: ChatSyncProvider, ...lines: ReadonlyArray<unknown>) =>
@@ -404,7 +404,7 @@ const choosingProvider = (h: H, phase: Phase): Step => ({
 			.label("Platform")
 			// Today's platform cards follow the heading with no visible label.
 			.labelHidden()
-			.style("cards")
+			.appearance("cards")
 			.options(
 				PROVIDER_ORDER.map((provider) => ({
 					value: provider,
@@ -460,7 +460,7 @@ const pickingChannels = (
 			.disabled(phase.isSubmitting)
 			.trailing(
 				h.toggle
-					.style("checkbox")
+					.appearance("checkbox")
 					.label(`Bring #${channel.name}`)
 					.checked(selected.has(channel.id))
 					.disabled(phase.isSubmitting)
@@ -504,7 +504,7 @@ const pickingChannels = (
 						.children(
 							h.toggle
 								.key("select-all")
-								.style("checkbox")
+								.appearance("checkbox")
 								.label(search.trim() === "" ? "Select all" : "Select all matching")
 								.checked(allShown)
 								.indeterminate(shownSelected > 0 && !allShown)
@@ -532,7 +532,7 @@ const pickingChannels = (
 			h.choiceGroup
 				.key("history")
 				.label("History to import")
-				.style("cards")
+				.appearance("cards")
 				.columns("2")
 				.disabled(phase.isSubmitting)
 				.options(
@@ -629,7 +629,7 @@ const stepOf = (h: H, model: Model): Step =>
 								.title(workspace.name)
 								.trailing(
 									workspace.owner
-										? h.badge.label("Owner").style("quiet").size("small")
+										? h.badge.label("Owner").appearance("quiet").size("small")
 										: undefined,
 								)
 								.on("press", ChatMigrationMessage.PressedWorkspace({ id: workspace.id })),

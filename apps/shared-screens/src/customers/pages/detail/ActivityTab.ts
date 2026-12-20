@@ -202,7 +202,7 @@ const yearCalendar = (h: H, model: ActivityModel) => {
 									.size("small")
 									.on("press", M.PressedRetryYear()),
 							)
-					: h.progress.key("loading").style("spinner").label("Loading activity...")
+					: h.progress.key("loading").appearance("spinner").label("Loading activity...")
 				: h.heatmap
 						.key("heatmap")
 						.label(
@@ -239,7 +239,7 @@ const filters = (h: H, model: ActivityModel) =>
 				h.choiceGroup
 					.label("Source")
 					.labelHidden()
-					.style("segmented")
+					.appearance("segmented")
 					.options([
 						{ value: ALL_SOURCES, label: "All" },
 						...SOURCES.map((source) => ({ value: source, label: sourceLabel(source) })),
@@ -329,7 +329,7 @@ const timeline = (h: H, model: ActivityModel) => {
 		.density("regular")
 		.children(
 			status === "Loading" && items.length === 0
-				? h.progress.key("loading").style("spinner").label("Loading events...")
+				? h.progress.key("loading").appearance("spinner").label("Loading events...")
 				: null,
 			status === "Loaded" && items.length === 0
 				? h.emptyState.key("empty").title("No events match.")

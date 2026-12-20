@@ -80,7 +80,7 @@ export const ChannelSettingsHeader = Tessera.component({
 			),
 			h.tabBar
 				.annotate(Tessera.Presentation, "custom")
-				.style("page")
+				.appearance("page")
 				.collapse(true)
 				.tabs(h.props.tabs.map((tab) => ({ id: tab.id, label: tab.label, href: tab.href })))
 				.selected(h.props.selected)

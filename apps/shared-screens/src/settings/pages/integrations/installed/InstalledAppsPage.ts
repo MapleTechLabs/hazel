@@ -164,7 +164,7 @@ export const InstalledAppsPageNoDeps = InstalledAppsDef.make({
 					],
 				}),
 				model.bots === null
-					? h.progress.style("spinner").label("Loading...")
+					? h.progress.appearance("spinner").label("Loading...")
 					: model.bots.length === 0
 						? h.emptyState
 								.icon("robot")

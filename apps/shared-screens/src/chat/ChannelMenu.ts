@@ -300,7 +300,7 @@ export const ChannelMenu = Tessera.component({
 		const chevron = h.icon.name("chevron-right")
 		const tabs = h.section
 			.key("tabs")
-			.style("list")
+			.appearance("list")
 			.children(
 				h.item
 					.key("messages")
@@ -333,7 +333,7 @@ export const ChannelMenu = Tessera.component({
 
 		const more = h.section
 			.key("more")
-			.style("list")
+			.appearance("list")
 			.children(
 				notifications,
 				...(isThread
@@ -389,7 +389,7 @@ export const ChannelMenu = Tessera.component({
 								),
 							h.section
 								.key("levels")
-								.style("list")
+								.appearance("list")
 								.children(
 									...LEVELS.map((level) =>
 										h.item
@@ -411,7 +411,7 @@ export const ChannelMenu = Tessera.component({
 							h.divider,
 							h.section
 								.key("mute")
-								.style("list")
+								.appearance("list")
 								.children(
 									...(muted
 										? [

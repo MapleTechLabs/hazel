@@ -28,19 +28,19 @@ struct HzComposer: View {
         let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         let disabled = node.flag("disabled"), canSend = node.flag("canSend") &&
             (node[prop: "context"] == nil || (node[prop: "context"]?.object != nil && node.events.contains("cancelContext")))
-        var states: Set<TesseraTheme.State> = disabled ? [.disabled] : []
+        var states: Set<HazelState> = disabled ? [.disabled] : []
         if hovering { states.insert(.hover) }
         if focused { states.insert(.focusWithin) }
-        let s = TesseraTheme.Recipes.composer.styles(
+        let s = HazelControlStyles.composer.styles(
             ["input", "send", "sendIcon", "above", "actions", "context", "contextLabel", "contextPrefix",
              "contextText", "contextAuthor", "contextTitle", "contextIcon"], flags: canSend ? ["canSend"] : [], states: states,
             sizeClass: sizeClass)
         let placeholder = node.string("placeholder") ?? ""
-        let mention = TesseraTheme.Recipes.richText.style(part: "mention", sizeClass: sizeClass)
+        let mention = HazelControlStyles.richText.style(part: "mention", sizeClass: sizeClass)
 
         // The open trigger's suggestions, a card of their own just above the composer's (in its
         // layout, so they take taps and the list keeps its rows clear of them).
-        return VStack(spacing: TesseraTheme.space["2"] ?? 8) {
+        return VStack(spacing: TesseraTheme.space("2")) {
             ComposerSuggestions(tree: tree, node: node, sizeClass: sizeClass)
             VStack(spacing: 0) {
                 contextBar(s, sizeClass)
@@ -53,7 +53,7 @@ struct HzComposer: View {
         .hzTextControl(tree, node, input, focus: $focused)
     }
 
-    @ViewBuilder private func contextBar(_ s: [String: TesseraTheme.Style], _ sizeClass: TesseraTheme.SizeClass) -> some View {
+    @ViewBuilder private func contextBar(_ s: [String: HazelStyle], _ sizeClass: TesseraTheme.SizeClass) -> some View {
         if let context = node[prop: "context"]?.object {
             let edit = context["kind"]?.string == "edit"
             let bar = s["context"]!, label = s["contextLabel"]!
@@ -92,8 +92,8 @@ struct HzComposer: View {
     }
 
     private func card(
-        s: [String: TesseraTheme.Style], sizeClass: TesseraTheme.SizeClass, disabled: Bool, canSend: Bool,
-        placeholder: String, mention: TesseraTheme.Style
+        s: [String: HazelStyle], sizeClass: TesseraTheme.SizeClass, disabled: Bool, canSend: Bool,
+        placeholder: String, mention: HazelStyle
     ) -> some View {
         let root = s[""]!, field = s["input"]!, send = s["send"]!, sendIcon = s["sendIcon"]!
         // Three rows always, as the web's grid keeps its row gaps when a slot is empty.
@@ -115,7 +115,7 @@ struct HzComposer: View {
                 if input.text.isEmpty {
                     Text(placeholder.isEmpty ? "Message" : placeholder)
                         .font(field.controlFont(sizeClass))
-                        .foregroundStyle(TesseraTheme.Colors.mutedFg.color)
+                        .foregroundStyle(TesseraTheme.resolvedColor(TesseraTheme.Colors.muted_fg).color)
                         .frame(minHeight: field.lineHeight(sizeClass))
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -241,13 +241,13 @@ struct ComposerSendStyle: ButtonStyle {
 
     static func scale(pressed: Bool, enabled: Bool, reduced: Bool, sizeClass: TesseraTheme.SizeClass) -> CGFloat {
         guard enabled, !reduced else { return 1 }
-        return TesseraTheme.Recipes.composer.style(part: "send", flags: ["canSend"],
+        return HazelControlStyles.composer.style(part: "send", flags: ["canSend"],
             partStates: ["send": pressed ? [.pressed] : []], sizeClass: sizeClass).scale ?? 1
     }
 
     static func releaseAnimation(pressed: Bool, enabled: Bool, reduced: Bool, sizeClass: TesseraTheme.SizeClass) -> Animation? {
         guard enabled, !pressed else { return nil }
-        let style = TesseraTheme.Recipes.composer.style(part: "send", flags: ["canSend"], sizeClass: sizeClass)
+        let style = HazelControlStyles.composer.style(part: "send", flags: ["canSend"], sizeClass: sizeClass)
         return controlAnimation(style, reduceMotion: reduced)
     }
 
@@ -267,7 +267,7 @@ enum ComposerDrops {
 private extension View {
     /// The card: the recipe's box, or, floating over its chat, Liquid Glass in the card's shape (the
     /// rows show through as they scroll under it, as the system's own inputs float).
-    @ViewBuilder func hzComposerSurface(_ style: TesseraTheme.Style, _ scheme: ColorScheme, glass: Bool) -> some View {
+    @ViewBuilder func hzComposerSurface(_ style: HazelStyle, _ scheme: ColorScheme, glass: Bool) -> some View {
         if glass {
             hzControlBox(style.glassBare, scheme)
                 .glassEffect(.regular.interactive(), in: .rect(cornerRadius: style.radius ?? 0, style: .continuous))
@@ -278,12 +278,12 @@ private extension View {
     }
 }
 
-private extension TesseraTheme.Style {
+private extension HazelStyle {
     /// The box's layout without its fill, border, shadow or opacity: what glass draws instead.
     var glassBare: Self {
         var bare = self
-        bare.apply(.material(nil))
-        bare.apply(.background(nil))
+        bare.material = nil
+        bare.background = nil
         bare.shadow = nil
         bare.borderColor = nil
         bare.opacity = nil

@@ -140,11 +140,11 @@ describe("badges", () => {
 			),
 		)
 		expect(s.all(tagged("badge")).map((node) => node.props)).toEqual([
-			{ label: "High", style: "outline", severity: "high" },
+			{ label: "High", appearance: "outline", severity: "high" },
 			{ label: "Risk", tone: "danger", icon: "risk" },
 			{ label: "Opportunity", tone: "info", icon: "opportunity" },
 			{ label: "Trialing", tone: "info", detail: "· 4 days left" },
-			{ label: "Churned", style: "quietOutline" },
+			{ label: "Churned", appearance: "quietOutline" },
 		])
 	})
 
@@ -153,9 +153,9 @@ describe("badges", () => {
 		expect(signalCountsLabel(counts)).toBe("2 high risk, 1 low risk, 1 opportunity")
 		const drawn = draw((h) => h.stack.children(signalCounts(h, counts)))
 		expect(drawn.all(tagged("badge")).map((node) => node.props)).toEqual([
-			{ label: "2", style: "plain", severity: "high" },
-			{ label: "1", style: "plain", severity: "low" },
-			{ label: "1", style: "plain", tone: "info", icon: "opportunity" },
+			{ label: "2", appearance: "plain", severity: "high" },
+			{ label: "1", appearance: "plain", severity: "low" },
+			{ label: "1", appearance: "plain", tone: "info", icon: "opportunity" },
 		])
 		const none = draw((h) =>
 			h.stack.children(signalCounts(h, { high: 0, medium: 0, low: 0, opportunities: 0 })),
@@ -309,7 +309,7 @@ describe("controls", () => {
 			),
 		)
 		expect(s.get(tagged("tabBar")).props).toMatchObject({
-			style: "page",
+			appearance: "page",
 			selected: "open",
 			tabs: [
 				{ id: "open", label: "Open", badge: 12 },
@@ -345,7 +345,7 @@ describe("cards and tiles", () => {
 		)
 		expect(s.all(tagged("heading")).map(textOf)).toEqual(["Stripe", "Clerk"])
 		expect(s.all(tagged("progress")).map((node) => node.props)).toEqual([
-			{ style: "inline" },
+			{ appearance: "inline" },
 			{ value: 0.25, label: "Syncing users" },
 		])
 		const after = s.fire(byProp("button", "label", "Connect"), "press")

@@ -4,7 +4,7 @@
 		"tag": "badge",
 		"props": {
 			"label": "Hazel",
-			"style": "outline",
+			"appearance": "outline",
 			"size": "large",
 			"image": "/icon.svg"
 		}

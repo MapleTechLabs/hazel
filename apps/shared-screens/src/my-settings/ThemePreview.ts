@@ -59,7 +59,7 @@ export const ThemePreview = <Msg>(h: H<Msg>, options: ThemePreviewOptions<Msg>) 
 			h.choiceGroup
 				.label(options.label)
 				.labelHidden()
-				.style("chips")
+				.appearance("chips")
 				.options(options.items.map((item) => ({ value: item.value, label: item.label })))
 				.selected(options.selected === null ? [] : [options.selected])
 				.on("change", ({ selected }) => options.onSelect(selected[0] ?? "")),
@@ -100,7 +100,7 @@ export const BrandColorChoice = <Msg>(h: H<Msg>, options: BrandColorOptions<Msg>
 	h.choiceGroup
 		.label("Brand color")
 		.labelHidden()
-		.style("swatches")
+		.appearance("swatches")
 		.options(
 			COLOR_SWATCHES.map((swatch) => ({
 				value: swatch.hex,
@@ -149,7 +149,7 @@ export const DisplayModeChoice = <Msg>(h: H<Msg>, options: DisplayModeOptions<Ms
 	h.choiceGroup
 		.label("Display preference")
 		.labelHidden()
-		.style("cards")
+		.appearance("cards")
 		.columns("3")
 		.options(
 			THEME_MODES.map((mode) => ({

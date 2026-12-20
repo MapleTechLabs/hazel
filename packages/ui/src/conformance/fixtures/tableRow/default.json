@@ -34,7 +34,7 @@
 				"key": "g",
 				"props": {
 					"title": "Stripe customers · 2",
-					"group": true
+					"groupHeader": true
 				}
 			},
 			{

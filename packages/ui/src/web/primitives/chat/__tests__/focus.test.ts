@@ -2,8 +2,7 @@
 // Lane A5: a redraw keeps focus on the control that caused it (`holdFocus`), and hover stays off touch.
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
-import { generateCss } from "../../../../../scripts/css.ts"
-import { hazelAppSystem } from "../../../../style/system.ts"
+import { createEngine, hazelAppStyles, hazelTokens, toHex } from "../../../../style/index.ts"
 import { create, type Primitive } from "../../../primitives.ts"
 import { chatCss } from "../styles.ts"
 
@@ -208,8 +207,12 @@ describe("the chat stylesheet", () => {
 	})
 
 	it("rings a keyboard-focused row in the focus colour", () => {
-		expect(Effect.runSync(generateCss(hazelAppSystem))).toMatch(
-			/\[data-ts="message"\]:where\(:focus-visible\) \{\n[\s\S]*?outline: 2px solid var\(--ts-color-ring\);/,
+		const engine = createEngine(hazelTokens)
+		const focused = engine.resolve(hazelAppStyles.message(), { states: ["focusVisible"] })
+		expect(focused.focusRing?.width).toBe(2)
+		expect(focused.focusRing?.offset).toBe(-2)
+		expect(toHex(focused.focusRing!.color)).toBe(
+			toHex(engine.resolveColor(hazelTokens.color.ring, { colorScheme: "light" })),
 		)
 	})
 })

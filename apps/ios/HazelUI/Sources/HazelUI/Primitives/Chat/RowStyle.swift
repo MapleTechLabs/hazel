@@ -25,18 +25,14 @@ public struct RowContext: Sendable, Hashable {
 // The UIKit side of the generated theme for rows drawn off the main thread (CoreText needs UIFont and
 // UIColor, not SwiftUI's). Values come only from `TesseraTheme`; the SwiftUI side is `Tree/Styling.swift`.
 
-extension TesseraTheme.ThemedColor {
-    func ui(_ dark: Bool) -> UIColor { (dark ? self.dark : light).uiColor }
-}
-
-/// Token lookups by name, as recipes and the web's chat CSS name them.
+/// Token lookups by name, matching `hazelAppTokens`.
 enum Token {
-    static func space(_ step: String) -> CGFloat { TesseraTheme.space[step] ?? 0 }
-    static func radius(_ name: String) -> CGFloat { min(TesseraTheme.radius[name] ?? 0, 1000) }
-    static func shadow(_ name: String, dark: Bool) -> TesseraTheme.Shadow? {
+    static func space(_ step: String) -> CGFloat { TesseraTheme.space(step) }
+    static func radius(_ name: String) -> CGFloat { min(TesseraTheme.resolvedRadius(name), 1000) }
+    static func shadow(_ name: String, dark: Bool) -> TesseraTheme.ShadowLayer? {
         TesseraTheme.shadows[name].flatMap { (dark ? $0.dark : $0.light).first { !$0.inset } }
     }
-    static func shadow(_ pair: TesseraTheme.ShadowPair, dark: Bool) -> TesseraTheme.Shadow? {
+    static func shadow(_ pair: TesseraTheme.ShadowPair, dark: Bool) -> TesseraTheme.ShadowLayer? {
         (dark ? pair.dark : pair.light).first { !$0.inset }
     }
 }
@@ -44,7 +40,6 @@ enum Token {
 /// Inter as UIFont (the same faces `Inter.font` names), falling back to the system font when the app
 /// has not registered them yet. A fallback is valid only for this measurement.
 enum RowFont {
-    // Author, thread and card titles are semibold, `**bold**` runs bold (`chat-weights`).
     static let semibold = TesseraTheme.Font.weightSemibold
     static let bold = TesseraTheme.Font.weightBold
 
@@ -77,7 +72,6 @@ enum RowFont {
         return font
     }
 
-    /// The monospace face for code (`Font.mono` is the web's system stack, so SF Mono here too).
     static func mono(_ size: CGFloat) -> UIFont {
         let key = "mono-\(size)"
         lock.lock()
@@ -88,24 +82,23 @@ enum RowFont {
         return font
     }
 
-    /// A style's font: its type step, `strong` or the given weight.
-    static func of(_ style: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass, weight: Int? = nil) -> UIFont {
-        let metrics = TesseraTheme.text(style.text ?? .body, sizeClass)
+    /// A style's font: its type role, `strong`, or the given weight.
+    static func of(_ style: HazelStyle, _ sizeClass: TesseraTheme.SizeClass, weight: Int? = nil) -> UIFont {
+        let metrics = TesseraTheme.textMetrics(style.text ?? "body", sizeClass)
         let w = weight ?? (style.strong == true ? TesseraTheme.Font.weightStrong : TesseraTheme.Font.weightRegular)
         let font = inter(metrics.size, weight: w)
-        // `numeric` (a time, a count) is tabular, as the web's `tabular-nums` and SwiftUI's `hzText`.
         return style.numeric == true ? font.withMonospacedDigits() : font
     }
 }
 
-/// A recipe part resolved for one row: style, its UIColors under the row's appearance, its font.
+/// A control style part resolved for one bitmap row: style, its UIColors under the row's appearance, its font.
 struct PartStyle {
-    private(set) var style: TesseraTheme.Style
+    private(set) var style: HazelStyle
     let dark: Bool
     let sizeClass: TesseraTheme.SizeClass
 
-    init(_ recipe: TesseraTheme.Recipe, _ part: String?, _ context: RowContext, options: [String: String] = [:], flags: Set<String> = []) {
-        style = recipe.style(part: part, options: options, flags: flags, sizeClass: context.sizeClass)
+    init(_ sheet: HazelStyleSheet, _ part: String?, _ context: RowContext, options: [String: String] = [:], flags: Set<String> = []) {
+        style = sheet.style(part: part, options: options, flags: flags, sizeClass: context.sizeClass)
         dark = context.dark
         sizeClass = context.sizeClass
     }
@@ -113,22 +106,21 @@ struct PartStyle {
     var ink: UIColor? { style.color?.ui(dark) }
     var fill: UIColor? { style.background?.ui(dark) }
     var ring: UIColor? { (style.ring?.color ?? style.borderColor)?.ui(dark) }
-    var metrics: TesseraTheme.TypeMetrics { TesseraTheme.text(style.text ?? .body, sizeClass) }
+    var metrics: TesseraTheme.TypeMetrics { TesseraTheme.textMetrics(style.text ?? "body", sizeClass) }
     var lineHeight: CGFloat { style.lineHeight(sizeClass) }
-    /// The step's tracking in points (Inter's dynamic metrics), plus `wider` when the recipe sets it.
     var tracking: CGFloat { style.tracking(sizeClass) }
     func font(weight: Int? = nil) -> UIFont { RowFont.of(style, sizeClass, weight: weight) }
 
-    /// The same part at another type step, at that step's line height (an emoji-only body).
-    func at(_ step: TesseraTheme.TextStep) -> PartStyle {
+    /// The same part at another type role, at that role's line height (an emoji-only body).
+    func at(_ role: String) -> PartStyle {
         var copy = self
-        copy.style.text = step
+        copy.style.text = role
         copy.style.leading = nil
         return copy
     }
 }
 
-/// Icons inside bitmap rows, from S1's catalog (`row-icons`), tinted and cached per size and colour.
+/// Icons inside bitmap rows, tinted and cached per size and colour.
 enum RowIcon {
     nonisolated(unsafe) private static var cache: [String: UIImage] = [:]
     private static let lock = NSLock()

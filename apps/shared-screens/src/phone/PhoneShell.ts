@@ -599,7 +599,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 			soundSettings === null ||
 			Gate.$is("Wait")(gateOf(session, null))
 		)
-			return h.screen.surface("page").children(h.progress.style("spinner"))
+			return h.screen.surface("page").children(h.progress.appearance("spinner"))
 		const { install } = h.props
 		// The call's full view, over everything; it steps aside when the app goes somewhere else.
 		const callSheet = PhoneCallSheet(h, {
@@ -632,7 +632,7 @@ const PhoneShellNoDeps = PhoneShellDef.make({
 				// A page waiting on the session (its organization) shows the screen's spinner meanwhile.
 				const kept = h.keepAlive(isLive, (s) =>
 					call === null
-						? s.screen.key(href).surface("page").children(s.progress.style("spinner"))
+						? s.screen.key(href).surface("page").children(s.progress.appearance("spinner"))
 						: phonePage(s, href, call),
 				)
 				// A page the web frames in its shell gets the phone's screen (its bar names it).

@@ -23,7 +23,7 @@ struct HzToggle: View {
         let disabled = node.flag("disabled")
         let mixed = node.flag("indeterminate")
         let title = node.string("label") ?? ""
-        let checkbox = node.string("style") == "checkbox"
+        let checkbox = node.string("appearance") == "checkbox"
         let label = mixed ? "\(title) · Mixed" : title
         let description = node.string("description")
         let isOn = selection
@@ -70,16 +70,16 @@ private struct ToggleFace: ToggleStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        var states: Set<TesseraTheme.State> = configuration.isOn ? [.selected] : []
+        var states: Set<HazelState> = configuration.isOn ? [.selected] : []
         if !isEnabled { states.insert(.disabled) }
-        let s = TesseraTheme.Recipes.toggle.styles(
+        let s = HazelControlStyles.toggle.styles(
             ["text", "label", "description", "control", "thumb", "box", "mark"],
-            options: checkbox ? ["style": "checkbox"] : [:], flags: mixed ? ["indeterminate"] : [],
+            options: checkbox ? ["appearance": "checkbox"] : [:], flags: mixed ? ["indeterminate"] : [],
             states: states, sizeClass: sizeClass)
         let root = s[""]!, text = s["text"]!, trackStyle = s["control"]!, thumb = s["thumb"]!
         let compact = sizeClass == .compact
-        let width = TesseraTheme.space[compact ? "10" : "8"] ?? 40
-        let travel = TesseraTheme.space[compact ? "4" : "3"] ?? 16
+        let width = TesseraTheme.space(compact ? "10" : "8")
+        let travel = TesseraTheme.space(compact ? "4" : "3")
 
         return HStack(alignment: .top, spacing: root.gap ?? 0) {
             if checkbox {
@@ -117,7 +117,7 @@ private struct ToggleFace: ToggleStyle {
     }
 
     private func words(
-        _ text: TesseraTheme.Style, _ labelStyle: TesseraTheme.Style, _ descriptionStyle: TesseraTheme.Style
+        _ text: HazelStyle, _ labelStyle: HazelStyle, _ descriptionStyle: HazelStyle
     ) -> some View {
         VStack(alignment: .leading, spacing: text.rowGap ?? text.gap ?? 0) {
             Text(label).hzText(labelStyle, sizeClass).hzMinContent(label, labelStyle, sizeClass)
@@ -130,7 +130,7 @@ private struct ToggleFace: ToggleStyle {
     }
 
     private func track(
-        on: Bool, track: TesseraTheme.Style, thumb: TesseraTheme.Style, width: CGFloat, travel: CGFloat
+        on: Bool, track: HazelStyle, thumb: HazelStyle, width: CGFloat, travel: CGFloat
     ) -> some View {
         let knob = thumb.size ?? 18, inset = track.paddingX ?? 0
         let face = thumb.shape.fill(thumb.background?.color ?? .white)

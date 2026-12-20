@@ -295,7 +295,7 @@ const waiting = (h: H) =>
 		h.stack
 			.key("waiting")
 			.align("center")
-			.children(h.spacer, h.progress.style("spinner").label("Loading..."), h.spacer),
+			.children(h.spacer, h.progress.appearance("spinner").label("Loading..."), h.spacer),
 	)
 
 /**

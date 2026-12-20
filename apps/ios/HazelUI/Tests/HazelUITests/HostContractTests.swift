@@ -858,7 +858,7 @@ final class HostContractTests: XCTestCase {
                                                                          reduced: reduced, sizeClass: size)
                         if !pressed && enabled && !reduced {
                             XCTAssertNotNil(release)
-                            XCTAssertEqual(release, controlAnimation(TesseraTheme.duration["fast"], reduceMotion: false))
+                            XCTAssertEqual(release, controlAnimation(TesseraTheme.durationSeconds("fast"), reduceMotion: false))
                         } else {
                             XCTAssertNil(release)
                         }

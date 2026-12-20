@@ -102,7 +102,7 @@ export const ContinuePageNoDeps = ContinueDef.make({
 				authFrame(
 					h,
 					{ title: "Your accounts are linked", subtitle: "Finishing sign-in..." },
-					h.progress.style("spinner").label("Finishing sign-in"),
+					h.progress.appearance("spinner").label("Finishing sign-in"),
 				),
 		}),
 })

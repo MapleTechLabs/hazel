@@ -161,7 +161,7 @@ export const FinalizationNoDeps = FinalizationDef.make({
 						.align("center")
 						.entering()
 						.children(
-							h.progress.style("spinner").label("Finishing setup"),
+							h.progress.appearance("spinner").label("Finishing setup"),
 							h.emptyState
 								.title(
 									h.props.member === null && !h.props.awaitsMember

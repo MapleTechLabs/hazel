@@ -404,7 +404,7 @@ export const Activity = Tessera.component({
 				// Today's inbox group: its label sticks over the card while it scrolls.
 				h.section
 					.key(group.label)
-					.style("sticky")
+					.appearance("sticky")
 					.title(group.label)
 					.children(
 						h.frame

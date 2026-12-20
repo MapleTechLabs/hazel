@@ -20,9 +20,9 @@ anything here is a contract proposal. A lane starts from `LANES.md`.
    are resolved in `GAPS.md` ("Resolved in the parity pass"), with the lane that implements each.
    New tags `iconTile`, `channelIcon`, `peopleStrip`; keys reach the hosts (`row-key`); fixtures may
    wait on a lane with `pending`.
-8. Motion (2026-11-26): C3 gains a motion layer (`MOTION.md`): named keyframes and motions as tokens,
-   `recipe.motion` uses per trigger (enter, exit, counts, pop, loop), transition curves, and Reduce
-   Motion as today's instant rule. Codegen writes the web CSS and `TesseraTheme.Motion`; renderers only
+8. Motion (2026-11-26): C3 gains a motion layer (`MOTION.md`): named durations and easings as tokens,
+   per-trigger motion specs (enter, exit, counts, pop, loop), transition curves, and Reduce
+   Motion as today's instant rule. Token codegen writes CSS and Swift `TesseraTheme` tokens (`HazelMotion` on iOS); renderers only
    mark when (`src/web/motion.ts`).
 9. Phase 4 contract wave (proposed 2026-11-27, awaiting the user): the patterns the remaining web
    pages need (`docs/hazel-ui-phase4.md`, "Pattern gaps"), written into `spec.ts`, `options.ts`,
@@ -388,9 +388,10 @@ same tree outline per step.
 parts inside it; Swift `Layer.partState` and `Recipe.style(partStates:)`). Swift's `Style` carries the new fields; `Tree/Styling.swift` (S0)
 and each primitive read them. `recipeFeatures` lists what a recipe can say; `rendererFeatures` what a web renderer
 owns instead (hit areas, forced colours, foreign selectors, other breakpoints, focus rings, animations).
-A recipe file exports one `defineRecipe({ primitive: <tag key>, parts, base, options, flags, states,
-compounds, inert })`; a message's own states are `flags`. Codegen: `generateCss(tokens, recipes)` and
-`generateSwift(tokens, recipes)` (strings), `generateSwiftRegistry()`; `ui:check` fails when stale.
+Style definitions live in `@mapletechlabs/tessera/style` (`createStyles`, `variants`, `createTheme`)
+and `packages/ui/src/style/hazel.ts` (`hazelAppTokens`, `hazelAppThemes`, `hazelAppStyles`). Codegen uses
+`generateCss` (`@mapletechlabs/tessera/css`), `generateSwift` (`@mapletechlabs/tessera/swift`), and
+`generateSwiftRegistry()`; `ui:check` fails when stale.
 
 ## Gaps
 

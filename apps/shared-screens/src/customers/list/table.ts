@@ -253,7 +253,7 @@ const cellOf = <Msg>(
 						.axis("horizontal")
 						.density("tight")
 						.wrap()
-						.children(...account.tags.map((tag) => h.badge.style("quiet").label(tag))),
+						.children(...account.tags.map((tag) => h.badge.appearance("quiet").label(tag))),
 		),
 		Match.when("industry", () => plain(h, industryOf(account))),
 		Match.when("company_size", () => {

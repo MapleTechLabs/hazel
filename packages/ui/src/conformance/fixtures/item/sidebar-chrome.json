@@ -4,7 +4,7 @@
 		"tag": "item",
 		"props": {
 			"title": "Hazel",
-			"style": "switcher"
+			"appearance": "switcher"
 		},
 		"events": ["press"],
 		"slots": [
@@ -40,14 +40,14 @@
 			"props": {
 				"title": "Ada Lovelace",
 				"subtitle": "ada@hazel.test",
-				"style": "account"
+				"appearance": "account"
 			}
 		},
 		{
 			"name": "nav",
 			"props": {
 				"title": "General",
-				"style": "nav",
+				"appearance": "nav",
 				"selected": true
 			}
 		}

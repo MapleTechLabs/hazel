@@ -39,7 +39,7 @@ export const viewTabs = <Msg, K extends string>(
 	}))
 	const bar = h.tabBar
 		.annotate(Tessera.Presentation, "custom")
-		.style("page")
+		.appearance("page")
 		.tabs(tabs)
 		.selected(options.selected)
 		.reorderable(options.onMove !== undefined)
@@ -85,7 +85,7 @@ export const rangePicker = <Msg>(
 			h.choiceGroup
 				.label("Date range")
 				.labelHidden()
-				.style("segmented")
+				.appearance("segmented")
 				.options(RANGES.map((range) => ({ value: range, label: range })))
 				.selected([options.selected])
 				.on("change", ({ selected }) => {

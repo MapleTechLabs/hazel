@@ -59,7 +59,7 @@ export const ChatDmsPage = Tessera.component({
 				.key("chat-dms")
 				.density("relaxed")
 				.inset("page")
-				.children(h.progress.style("spinner").label("Loading..."))
+				.children(h.progress.appearance("spinner").label("Loading..."))
 		const dms = model.groups.dmChannels
 		const newMessage = h.button
 			.label("New message")

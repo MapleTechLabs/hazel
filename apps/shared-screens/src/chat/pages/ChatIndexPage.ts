@@ -140,7 +140,7 @@ export const ChatIndexPage = ChatIndexDef.make({
 				.key("chat-index")
 				.density("relaxed")
 				.inset("page")
-				.children(h.progress.style("spinner").label("Loading..."))
+				.children(h.progress.appearance("spinner").label("Loading..."))
 		const { member } = h.props.session
 		const canCreate = member !== null && canPerform(RPC_SCOPE_MAP, member.role, "channel.create")
 		const channels = channelsOf(model.groups, model.tab)
@@ -161,7 +161,7 @@ export const ChatIndexPage = ChatIndexDef.make({
 				}),
 				h.tabBar
 					.annotate(Tessera.Presentation, "custom")
-					.style("page")
+					.appearance("page")
 					.tabs(
 						ChatIndexTab.literals.map((tab) => ({
 							id: tab,

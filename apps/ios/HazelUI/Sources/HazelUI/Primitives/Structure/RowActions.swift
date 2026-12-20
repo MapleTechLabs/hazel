@@ -175,7 +175,7 @@ private struct RowSwipe: ViewModifier {
     private func settle(_ to: CGFloat) {
         armed = false
         rest = to
-        withAnimation(controlAnimation(TesseraTheme.duration["normal"], reduceMotion: reduceMotion)) { offset = to }
+        withAnimation(controlAnimation(TesseraTheme.durationSeconds("normal"), reduceMotion: reduceMotion)) { offset = to }
     }
 
     /// An edge's buttons in the room the row has left, the outermost at the edge; armed, it alone.
@@ -194,7 +194,7 @@ private struct RowSwipe: ViewModifier {
             }
         }
         .frame(width: width)
-        .animation(controlAnimation(TesseraTheme.duration["fast"], reduceMotion: reduceMotion), value: armed)
+        .animation(controlAnimation(TesseraTheme.durationSeconds("fast"), reduceMotion: reduceMotion), value: armed)
     }
 }
 
@@ -205,17 +205,17 @@ private struct TrayFace: View {
     let outermost: Bool
 
     var body: some View {
-        let fill = action.destructive ? TesseraTheme.Colors.danger : outermost ? TesseraTheme.Colors.primary : TesseraTheme.Colors.fg3
-        let ink = action.destructive ? TesseraTheme.Colors.dangerFg : outermost ? TesseraTheme.Colors.primaryFg : TesseraTheme.Colors.bg
-        VStack(spacing: TesseraTheme.space["1"] ?? 4) {
+        let fill = action.destructive ? TesseraTheme.resolvedColor(TesseraTheme.Colors.danger) : outermost ? TesseraTheme.resolvedColor(TesseraTheme.Colors.primary) : TesseraTheme.resolvedColor(TesseraTheme.Colors.fg_3)
+        let ink = action.destructive ? TesseraTheme.resolvedColor(TesseraTheme.Colors.danger_fg) : outermost ? TesseraTheme.resolvedColor(TesseraTheme.Colors.primary_fg) : TesseraTheme.resolvedColor(TesseraTheme.Colors.bg)
+        VStack(spacing: TesseraTheme.space("1")) {
             if let icon = action.icon {
                 StructureIcon.image(icon).resizable().scaledToFit()
-                    .frame(width: TesseraTheme.space["5"] ?? 20, height: TesseraTheme.space["5"] ?? 20)
+                    .frame(width: TesseraTheme.space("5"), height: TesseraTheme.space("5"))
             }
             Text(action.label).font(Inter.font(size: 12, weight: TesseraTheme.Font.weightStrong)).lineLimit(1)
         }
         .foregroundStyle(ink.color)
-        .padding(.horizontal, TesseraTheme.space["1"] ?? 4)
+        .padding(.horizontal, TesseraTheme.space("1"))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(fill.color)
         .contentShape(Rectangle())

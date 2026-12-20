@@ -77,7 +77,7 @@ const fileAction = (file: FileAttachment, action: FileAction) =>
 	)
 
 const gallery = (h: H, attachments: ReadonlyArray<FileAttachment> | null) => {
-	if (attachments === null) return h.progress.style("spinner").label("Loading media…")
+	if (attachments === null) return h.progress.appearance("spinner").label("Loading media…")
 	const media = mediaOf(attachments)
 	if (media.length === 0)
 		return h.emptyState

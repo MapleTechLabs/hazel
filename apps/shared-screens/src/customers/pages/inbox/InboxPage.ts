@@ -702,12 +702,12 @@ const STATUS_LOOK = {
 export const statusChip = (h: H, status: Customers.IssueStatus) =>
 	h.badge
 		.tone(STATUS_LOOK[status].tone)
-		.style(STATUS_LOOK[status].style)
+		.appearance(STATUS_LOOK[status].style)
 		.size("small")
 		.label(STATUS_LABEL[status])
 
 /** A filed row's chip, where the others show a status: it has none to act on. */
-const filteredChip = (h: H) => h.badge.style("outline").size("small").label("Not support")
+const filteredChip = (h: H) => h.badge.appearance("outline").size("small").label("Not support")
 
 const channelGlyph = (channel: ChannelOption): IconName =>
 	Match.value(channel.origin).pipe(
@@ -851,7 +851,7 @@ const issueRow = (h: H, issue: IssueRow, context: RowContext) => {
 					.children(
 						h.icon.name("chat"),
 						h.text.role("caption").tone("muted").truncate().children(activity),
-						...issue.tags.map((tag) => h.badge.style("quiet").size("small").label(tag)),
+						...issue.tags.map((tag) => h.badge.appearance("quiet").size("small").label(tag)),
 					),
 				// The SLA chip under the title (`pk3-container-columns`).
 				hasChip

@@ -50,7 +50,7 @@
 								"tag": "badge",
 								"props": {
 									"label": "Off",
-									"style": "outline"
+									"appearance": "outline"
 								}
 							},
 							{

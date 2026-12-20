@@ -1126,7 +1126,7 @@ const listBody = <A>(
 ): ReadonlyArray<Child> => {
 	if (rows === null)
 		return list.failure === null
-			? [h.progress.key("loading").style("spinner").label("Loading...")]
+			? [h.progress.key("loading").appearance("spinner").label("Loading...")]
 			: [listFailure(h, kind, list.failure)]
 	return [
 		list.failure === null ? null : listFailure(h, kind, list.failure),

@@ -93,7 +93,7 @@ export const YourAppsPage = YourAppsDef.make({
 					actions: [createButton(h)],
 				}),
 				model.bots === null
-					? h.progress.style("spinner").label("Loading...")
+					? h.progress.appearance("spinner").label("Loading...")
 					: model.bots.length === 0
 						? h.emptyState
 								.icon("robot")

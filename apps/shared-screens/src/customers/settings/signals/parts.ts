@@ -60,7 +60,7 @@ export const severityPicker = <Msg>(
 	h.choiceGroup
 		.label("Severity")
 		.labelHidden()
-		.style("segmented")
+		.appearance("segmented")
 		.options(SEVERITIES.map((severity) => ({ value: severity, label: SEVERITY_LABEL[severity] })))
 		.selected([options.selected])
 		.disabled(options.isDisabled)

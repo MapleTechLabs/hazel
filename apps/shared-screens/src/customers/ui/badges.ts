@@ -17,7 +17,7 @@ export const SEVERITY_LABEL = {
 
 /** `High` in an outlined chip. */
 export const severityChip = <Msg>(h: Tessera.H<Msg>, severity: SignalSeverity) =>
-	h.badge.style("outline").severity(severity).label(SEVERITY_LABEL[severity])
+	h.badge.appearance("outline").severity(severity).label(SEVERITY_LABEL[severity])
 
 // KIND
 
@@ -66,7 +66,7 @@ export const stageBadge = <Msg>(
 ) =>
 	h.badge
 		.tone(STAGE_LOOK[stage].tone)
-		.style(STAGE_LOOK[stage].style)
+		.appearance(STAGE_LOOK[stage].style)
 		.label(STAGE_LABEL[stage])
 		.detail(
 			stage === "trialing" && options.trialDaysLeft != null
@@ -100,10 +100,14 @@ export const signalCounts = <Msg>(h: Tessera.H<Msg>, counts: SignalCounts) => {
 		.align("center")
 		.children(
 			...risks.map((severity) =>
-				h.badge.style("plain").severity(severity).label(String(counts[severity])),
+				h.badge.appearance("plain").severity(severity).label(String(counts[severity])),
 			),
 			counts.opportunities > 0
-				? h.badge.style("plain").tone("info").icon("opportunity").label(String(counts.opportunities))
+				? h.badge
+						.appearance("plain")
+						.tone("info")
+						.icon("opportunity")
+						.label(String(counts.opportunities))
 				: null,
 		)
 }

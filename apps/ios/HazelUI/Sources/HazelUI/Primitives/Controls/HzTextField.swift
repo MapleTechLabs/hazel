@@ -26,9 +26,9 @@ struct HzTextField: View {
         if readOnly { flags.insert("readOnly") }
         if node.flag("monospace") { flags.insert("monospace") }
         if error != nil { flags.insert("invalid") }
-        var states: Set<TesseraTheme.State> = disabled ? [.disabled] : []
+        var states: Set<HazelState> = disabled ? [.disabled] : []
         if hovering { states.insert(.hover) }
-        let s = TesseraTheme.Recipes.textField.styles(
+        let s = HazelControlStyles.textField.styles(
             ["label", "caption", "required", "control", "prefix", "input", "suffix", "reveal", "copy", "description", "error"],
             flags: flags, states: states, sizeClass: sizeClass)
         // The recipe's `control` is the box; `input` is the text inside it, between optional affixes.
@@ -41,7 +41,7 @@ struct HzTextField: View {
                 if let prefix = node.string("prefix") { Text(prefix).hzText(s["prefix"]!, sizeClass) }
                 let secret = node.flag("secret")
                 let revealed = revealedVersion == input.replacement
-                let prompt = Text(node.string("placeholder") ?? "").foregroundStyle(TesseraTheme.Colors.mutedFg.color)
+                let prompt = Text(node.string("placeholder") ?? "").foregroundStyle(TesseraTheme.resolvedColor(TesseraTheme.Colors.muted_fg).color)
                 let value = Binding<String>(get: { input.text }, set: { next in
                     guard !readOnly else { return }
                     let limit = node[prop: "maxLength"]?.number.flatMap { Int(exactly: $0) } ?? 0
@@ -118,7 +118,7 @@ struct HzTextField: View {
 struct FieldLayout<Control: View>: View {
     /// The field's tag, whose recipe gives the error line's enter (`fieldErrorIn`).
     let tag: String
-    let styles: [String: TesseraTheme.Style]
+    let styles: [String: HazelStyle]
     let label: String
     let required: Bool
     let description: String?
@@ -160,14 +160,14 @@ struct FieldLayout<Control: View>: View {
 struct FieldAction: UIViewRepresentable {
     let label: String
     let symbol: String
-    var style: TesseraTheme.Style? = nil
+    var style: HazelStyle? = nil
     let perform: () -> Void
 
     func makeUIView(context: Context) -> UIButton { UIButton(type: .system) }
 
     func updateUIView(_ button: UIButton, context: Context) {
         button.isEnabled = context.environment.isEnabled
-        button.tintColor = style?.color?.uiColor ?? TesseraTheme.Colors.mutedFg.uiColor
+        button.tintColor = style?.color?.uiColor ?? TesseraTheme.resolvedColor(TesseraTheme.Colors.muted_fg).uiColor
         let config = UIImage.SymbolConfiguration(pointSize: (style?.size ?? 18) * 0.8, weight: .medium)
         button.setImage(UIImage(systemName: symbol, withConfiguration: config), for: .normal)
         button.accessibilityLabel = label

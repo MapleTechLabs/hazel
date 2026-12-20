@@ -293,7 +293,7 @@ export const SignalsPageNoDeps = SignalsPageDef.make({
 							? [
 									h.frame
 										.key("loading")
-										.children(h.progress.style("spinner").label("Loading rules…")),
+										.children(h.progress.appearance("spinner").label("Loading rules…")),
 								]
 							: [
 									summary(h, model, rules),
@@ -390,7 +390,7 @@ const attentionCard = (h: H, row: AttentionRow, isDisabled: boolean) => {
 			.key("stages")
 			.label("Stages")
 			.description("None picked: only churn entries")
-			.style("chips")
+			.appearance("chips")
 			.multiple()
 			.options(
 				Customers.AttentionStage.literals.map((stage) => ({
@@ -405,7 +405,7 @@ const attentionCard = (h: H, row: AttentionRow, isDisabled: boolean) => {
 			.key("sources")
 			.label("Has a record in")
 			.description("Any of these; none picked: any customer")
-			.style("chips")
+			.appearance("chips")
 			.multiple()
 			.options(
 				PROVIDER_ORDER.map((provider) => ({ value: provider, label: providerOf(provider).name })),
@@ -455,7 +455,7 @@ const statusCells = (h: H, model: SignalsPageModel, rule: RuleRow) => {
 					.children(
 						h.text.tone("muted").children("Requires"),
 						h.badge
-							.style("outline")
+							.appearance("outline")
 							.image(first === undefined ? undefined : sourceLogoSrc(first))
 							.label(sourcesLabel(required)),
 					),

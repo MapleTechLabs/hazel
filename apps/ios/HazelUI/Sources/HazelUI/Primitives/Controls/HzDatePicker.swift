@@ -27,7 +27,7 @@ struct HzDatePicker: View {
         var flags: Set<String> = []
         if error != nil { flags.insert("invalid") }
         if open { flags.insert("open") }
-        let s = TesseraTheme.Recipes.datePicker.styles(
+        let s = HazelControlStyles.datePicker.styles(
             ["label", "field", "segments", "clear", "clearIcon", "trigger", "triggerIcon", "description", "error"],
             options: ["granularity": granularity], flags: flags, states: disabled ? [.disabled] : [], sizeClass: sizeClass)
         let root = s[""]!, field = s["field"]!, segments = s["segments"]!
@@ -42,8 +42,8 @@ struct HzDatePicker: View {
                 Text(shown ?? node.string("placeholder") ?? Self.placeholder(granularity, locale))
                     .font(field.font(sizeClass))
                     .monospacedDigit()
-                    .tracking(segments.tracking == .wider ? TesseraTheme.text(field.text ?? .body, sizeClass).size * 0.05 : 0)
-                    .foregroundStyle((shown == nil ? TesseraTheme.Colors.mutedFg : field.color ?? TesseraTheme.Colors.fg).color)
+                    .tracking(segments.tracking == .wider ? TesseraTheme.textMetrics(field.text ?? "body", sizeClass).size * 0.05 : 0)
+                    .foregroundStyle((shown == nil ? .token(TesseraTheme.Colors.muted_fg) : field.color ?? .token(TesseraTheme.Colors.fg)).color)
                     .lineLimit(1)
                     .frame(minHeight: field.lineHeight(sizeClass))
                     .padding(.horizontal, (segments.paddingX ?? 0) - border)
@@ -65,7 +65,7 @@ struct HzDatePicker: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: icon.size ?? 18, height: icon.size ?? 18)
-                    .foregroundStyle((open ? TesseraTheme.Colors.fg : trigger.color ?? TesseraTheme.Colors.mutedFg).color)
+                    .foregroundStyle((open ? .token(TesseraTheme.Colors.fg) : trigger.color ?? .token(TesseraTheme.Colors.muted_fg)).color)
                     .padding(.horizontal, (trigger.paddingX ?? 0) - border)
                     .accessibilityHidden(true)
             }
@@ -144,14 +144,14 @@ struct HzDatePicker: View {
             }
             .labelsHidden()
             .pickerLook(wheels: granularity == "time")
-            .tint(TesseraTheme.Colors.primary.color)
+            .tint(TesseraTheme.resolvedColor(TesseraTheme.Colors.primary).color)
             if value == nil {
                 Button("Done") {
                     send(draft, granularity)
                     open = false
                 }
-                .font(TesseraTheme.Recipes.datePicker.style(part: "label", sizeClass: .compact).font(.compact))
-                .tint(TesseraTheme.Colors.primary.color)
+                .font(HazelControlStyles.datePicker.style(part: "label", sizeClass: .compact).font(.compact))
+                .tint(TesseraTheme.resolvedColor(TesseraTheme.Colors.primary).color)
                 .frame(minHeight: 44)
             }
         }
