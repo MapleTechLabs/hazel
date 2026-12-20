@@ -253,7 +253,6 @@
         "jsdom": "^30.1.3",
         "playwright": "1.64.1",
         "tailwindcss": "^4.3.3",
-        "tw-animate-css": "^1.4.0",
         "typescript": "catalog:tooling",
         "vite": "8.3.8",
         "vitest": "^5.1.1",
@@ -524,7 +523,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
-        "@mapletechlabs/tessera": "https://codeload.github.com/MapleTechLabs/tessera/tar.gz/015be2c904eb56b344f7f501a79853a99d576541",
+        "@mapletechlabs/tessera": "https://codeload.github.com/MapleTechLabs/tessera/tar.gz/b8287fd20ba0a4322e66de49fee968a03d44ebbb",
         "effect": "catalog:effect",
         "prosemirror-commands": "^1.7.2",
         "prosemirror-history": "^1.5.1",
@@ -545,7 +544,6 @@
   "trustedDependencies": [],
   "patchedDependencies": {
     "@alchemy.run/cloudflare@2.0.0-beta.87": "patches/@alchemy.run%2Fcloudflare@2.0.0-beta.87.patch",
-    "@mapletechlabs/tessera@https://codeload.github.com/MapleTechLabs/tessera/tar.gz/015be2c904eb56b344f7f501a79853a99d576541": "patches/@mapletechlabs%2Ftessera@https%3A%2F%2Fcodeload.github.com%2FMapleTechLabs%2Ftessera%2Ftar.gz%2F015be2c904eb56b344f7f501a79853a99d576541.patch",
   },
   "catalogs": {
     "alchemy": {
@@ -1046,7 +1044,7 @@
 
     "@maple-dev/effect-sdk": ["@maple-dev/effect-sdk@0.12.1", "", { "dependencies": { "std-env": "^4.0.0" }, "peerDependencies": { "effect": "^4.0.0" } }, "sha512-c1rImIAWvJTPUPwEXDQ3xE3bf89ZvJ2VUaj7lS5KxB3yUUUQtYIFaTKlNSEVKnLUxL5lRUUgxmU8r6BbdILbUQ=="],
 
-    "@mapletechlabs/tessera": ["@mapletechlabs/tessera@https://codeload.github.com/MapleTechLabs/tessera/tar.gz/015be2c904eb56b344f7f501a79853a99d576541", { "peerDependencies": { "@effect/ui": "*", "effect": "^4.2.1" }, "optionalPeers": ["@effect/ui"] }, "sha512-Sgxpy6f9qWr5OG7fHLoXmmzZzhciR7yH1EXkm2J0PzuRvkEzTrubbWFeoqQgUN4VL0mEBj2jFb5bYU/aaSda1w=="],
+    "@mapletechlabs/tessera": ["@mapletechlabs/tessera@https://codeload.github.com/MapleTechLabs/tessera/tar.gz/b8287fd20ba0a4322e66de49fee968a03d44ebbb", { "peerDependencies": { "@effect/ui": "*", "effect": "^4.2.1" }, "optionalPeers": ["@effect/ui"] }, "sha512-/leWBdb2GuI447hnP+aFOVcPohYjJyTwhxtnIL3lJr34c7w+IrNj6yaZMeFv55hVv+k1Ao9ZAEcfcnsQvdXZTg=="],
 
     "@mdx-js/mdx": ["@mdx-js/mdx@3.1.1", "", { "dependencies": { "@types/estree": "^1.0.0", "@types/estree-jsx": "^1.0.0", "@types/hast": "^3.0.0", "@types/mdx": "^2.0.0", "acorn": "^8.0.0", "collapse-white-space": "^2.0.0", "devlop": "^1.0.0", "estree-util-is-identifier-name": "^3.0.0", "estree-util-scope": "^1.0.0", "estree-walker": "^3.0.0", "hast-util-to-jsx-runtime": "^2.0.0", "markdown-extensions": "^2.0.0", "recma-build-jsx": "^1.0.0", "recma-jsx": "^1.0.0", "recma-stringify": "^1.0.0", "rehype-recma": "^1.0.0", "remark-mdx": "^3.0.0", "remark-parse": "^11.0.0", "remark-rehype": "^11.0.0", "source-map": "^0.7.0", "unified": "^11.0.0", "unist-util-position-from-estree": "^2.0.0", "unist-util-stringify-position": "^4.0.0", "unist-util-visit": "^5.0.0", "vfile": "^6.0.0" } }, "sha512-f6ZO2ifpwAQIpzGWaBQT2TXxPv6z3RBzQKpVftEWN78Vl/YweF1uwussDx8ECAXVtr3Rs89fKyG9YlzUs9DyGQ=="],
 
@@ -2869,8 +2867,6 @@
     "tsyringe": ["tsyringe@4.10.0", "", { "dependencies": { "tslib": "^1.9.3" } }, "sha512-axr3IdNuVIxnaK5XGEUFTu3YmAQ6lllgrvqfEoR16g/HGnYY/6We4oWENtAnzK6/LpJ2ur9PAb80RBt7/U4ugw=="],
 
     "turbo": ["turbo@2.11.13", "", { "optionalDependencies": { "@turbo/darwin-64": "2.11.13", "@turbo/darwin-arm64": "2.11.13", "@turbo/linux-64": "2.11.13", "@turbo/linux-arm64": "2.11.13", "@turbo/windows-64": "2.11.13", "@turbo/windows-arm64": "2.11.13" }, "bin": { "turbo": "bin/turbo" } }, "sha512-2EZ8StW6tqaj71HGF60oUOmJrPQHidmZ5dcwv2VORofya9JthVrfZhxbzRMx/QxjPwYi754i2h5RFsZSDzpnaQ=="],
-
-    "tw-animate-css": ["tw-animate-css@1.4.0", "", {}, "sha512-7bziOlRqH0hJx80h/3mbicLW7o8qLsH5+RaLR2t+OHM3D0JlWGODQKQ4cxbK7WlvmUxpcj6Kgu6EKqjrGFe3QQ=="],
 
     "type-fest": ["type-fest@5.10.0", "", { "dependencies": { "tagged-tag": "^1.0.0" } }, "sha512-NoSdpq/WEiAg5sjmBkmV/hfxv6HJH4NqPNrqjtSO5CwRmpsDfaf4begxW34KdJykH/l1yHtwBWQkCRdoXO8mPA=="],
 

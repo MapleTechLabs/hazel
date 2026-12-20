@@ -114,7 +114,7 @@ const ARBITRARY_PROPERTY = /^\[-{0,2}[a-zA-Z][\w-]*:.+\]$/
 const noRawColor = ratcheted("no-raw-color", {
 	description: "Colours come from the colour tokens.",
 	message:
-		"`{{token}}` is a hand-picked colour. Use a colour token; a new colour (a vendor's brand colour too) gets a token in core/styles/styles.css.",
+		"`{{token}}` is a hand-picked colour. Use a colour token; a new colour (a vendor's brand colour too) gets a token in src/styles.css.",
 	collect: eachUtility(({ utility }) => {
 		if (ARBITRARY_PROPERTY.test(utility)) return RAW_COLOR.test(utility)
 		const bracket = utility.indexOf("-[")
@@ -131,14 +131,14 @@ const PALETTE_UTILITY = new RegExp(`^-?(?:${COLOR_PREFIX})-(?:${PALETTE})-\\d{2,
 const noPaletteColor = ratcheted("no-palette-color", {
 	description: "Colours are semantic tokens, not palette steps.",
 	message:
-		"`{{token}}` is a raw palette step, which ignores the theme (dark mode, gray palette, brand). Use a semantic token: `fg`/`fg-2`/`muted-fg` for text, `primary`, `success`, `warning`, `danger`, `info` and their `-subtle`/`-subtle-fg` pairs; a new role gets a token in core/styles/styles.css.",
+		"`{{token}}` is a raw palette step, which ignores the theme (dark mode, gray palette, brand). Use a semantic token: `fg`/`fg-2`/`muted-fg` for text, `primary`, `success`, `warning`, `danger`, `info` and their `-subtle`/`-subtle-fg` pairs; a new role gets a token in src/styles.css.",
 	collect: eachUtility(({ utility }) => PALETTE_UTILITY.test(utility)),
 })
 
 /** Colour names Tailwind generates utilities for: every `--color-*` in an `@theme` block, plus its palette. */
 const themeColors = (() => {
 	const names = new Set(["inherit", "current", "transparent", "black", "white"])
-	for (const file of ["core/styles/styles.css", "core/styles/theme.css"]) {
+	for (const file of ["styles.css"]) {
 		const css = readFileSync(resolve(ROOT, "apps/web/src", file), "utf8")
 		for (const block of css.matchAll(/@theme[^{]*\{([\s\S]*?)\n\}/g))
 			for (const [, name] of block[1].matchAll(/--color-([a-z0-9-]+)\s*:/g)) names.add(name)
@@ -173,7 +173,7 @@ const COLOR_UTILITY = new RegExp(`^-?(${COLOR_PREFIX})-([a-z][a-z0-9-]*)(?:/\\d+
 const noUnknownColor = ratcheted("no-unknown-color", {
 	description: "Colour classes name a colour the theme defines.",
 	message:
-		"`{{token}}` names a colour the theme does not define, so Tailwind generates nothing for it. Use an existing token (see the `@theme` block in core/styles/styles.css) or add the token there.",
+		"`{{token}}` names a colour the theme does not define, so Tailwind generates nothing for it. Use an existing token (see the `@theme` block in src/styles.css) or add the token there.",
 	collect: eachUtility(({ utility }) => {
 		const match = COLOR_UTILITY.exec(utility)
 		if (match === null) return false
@@ -189,7 +189,7 @@ const noUnknownColor = ratcheted("no-unknown-color", {
 const noArbitraryTextSize = ratcheted("no-arbitrary-text-size", {
 	description: "Type sizes come from the type scale.",
 	message:
-		"`{{token}}` is a hand-picked type size. Use the type scale (`text-3xs` … `text-xl`); a new size gets a token in core/styles/styles.css.",
+		"`{{token}}` is a hand-picked type size. Use the type scale (`text-3xs` … `text-xl`); a new size gets a token in src/styles.css.",
 	collect: eachUtility(({ utility }) =>
 		/^text-\[(?:length:)?\d*\.?\d+(?:px|rem|em)\](?:\/.+)?$/.test(utility),
 	),
@@ -209,7 +209,7 @@ const noRawShadow = ratcheted("no-raw-shadow", {
 	message:
 		"`{{token}}` is a hand-built or off-scale shadow. Use the elevation scale (`shadow-xs` … `shadow-xl`, `shadow-control`), which is tuned per theme; a new depth gets an `--elevation-*` token.",
 	// Tailwind's own `shadow-2xs`, `shadow-2xl` and `shadow-inner` have no `--shadow-*` token in the
-	// theme (core/styles/styles.css), so they bypass the elevation scale as a bracket does.
+	// theme (src/styles.css), so they bypass the elevation scale as a bracket does.
 	collect: eachUtility(
 		({ utility }) => /^(inset-)?shadow-\[/.test(utility) || /^shadow-(2xs|2xl|inner)$/.test(utility),
 	),

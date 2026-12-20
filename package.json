@@ -93,8 +93,7 @@
 	},
 	"packageManager": "bun@1.4.3",
 	"patchedDependencies": {
-		"@alchemy.run/cloudflare@2.0.0-beta.87": "patches/@alchemy.run%2Fcloudflare@2.0.0-beta.87.patch",
-		"@mapletechlabs/tessera@https://codeload.github.com/MapleTechLabs/tessera/tar.gz/015be2c904eb56b344f7f501a79853a99d576541": "patches/@mapletechlabs%2Ftessera@https%3A%2F%2Fcodeload.github.com%2FMapleTechLabs%2Ftessera%2Ftar.gz%2F015be2c904eb56b344f7f501a79853a99d576541.patch"
+		"@alchemy.run/cloudflare@2.0.0-beta.87": "patches/@alchemy.run%2Fcloudflare@2.0.0-beta.87.patch"
 	},
 	"trustedDependencies": []
 }

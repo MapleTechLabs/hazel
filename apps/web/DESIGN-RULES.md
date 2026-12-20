@@ -21,13 +21,13 @@ what a thing is and its state, never how it looks. The look is the vocabulary's:
 The app's own markup (the frame in `src/root/frame.ts` and `chrome.ts`) still uses Tailwind classes.
 Each value there comes from a token; these are lint rules in `scripts/oxlint-plugins/hazel-ui.mjs`
 over the class strings in `src/**/*.ts`, so a class that bypasses a token fails `bun run lint`. The
-CSS files (`src/core/styles/`) are not linted:
+CSS file (`src/styles.css`) is not linted:
 
 | Rule                     | Instead of                                       | Use                                                                                |
 | ------------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------- |
 | `no-raw-color`           | `bg-[#6938ef]`, `text-[rgb(…)]`, `[color:#fff]`  | a semantic token (`primary`, `fg`, `muted-fg`, `danger`, …)                        |
 | `no-palette-color`       | `text-gray-500`, `bg-blue-600`                   | a semantic token, which follows the theme, dark mode and the gray palette          |
-| `no-unknown-color`       | `bg-brand`, a colour the theme does not define   | an existing token (`@theme` in `core/styles/styles.css`), or add the token         |
+| `no-unknown-color`       | `bg-brand`, a colour the theme does not define   | an existing token (`@theme` in `src/styles.css`), or add the token                 |
 | `no-arbitrary-text-size` | `text-[13px]`                                    | the type scale (`text-3xs` … `text-xl`)                                            |
 | `no-arbitrary-radius`    | `rounded-[10px]`                                 | the radius tokens (`rounded-xs` … `rounded-4xl`, `rounded-full`)                   |
 | `no-raw-shadow`          | `shadow-[0_1px_…]`, `shadow-2xl`, `shadow-inner` | the shadow tokens (`shadow-xs` … `shadow-xl`, `shadow-control`)                    |

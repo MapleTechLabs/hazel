@@ -11,14 +11,22 @@ import {
 	hazelTokens,
 } from "../src/style/hazel.ts"
 import { compileCssResult, generateCss } from "./css.ts"
-import { cssOptions, staleOutputs, swiftOptions } from "./generate.ts"
+import { cssOptions, outputs, staleOutputs, swiftOptions } from "./generate.ts"
 import { compileSwiftResult, generateSwift } from "./swift.ts"
 
 describe("ui:generate", () => {
-	it.effect("leaves src/style/generated current (run `bun run --cwd packages/ui ui:generate`)", () =>
-		Effect.gen(function* () {
-			expect(yield* staleOutputs).toEqual([])
-		}),
+	it.effect(
+		"leaves generated CSS and HazelUI Swift outputs current (run `bun run --cwd packages/ui ui:generate`)",
+		() =>
+			Effect.gen(function* () {
+				const list = yield* outputs
+				expect(list.map((entry) => entry.path.split("/").at(-1))).toEqual([
+					"tokens.css",
+					"TesseraTheme.generated.swift",
+					"Registry.generated.swift",
+				])
+				expect(yield* staleOutputs).toEqual([])
+			}),
 	)
 
 	it("resolves Hazel semantic colors to the exact expected light/dark sRGB pairs", () => {

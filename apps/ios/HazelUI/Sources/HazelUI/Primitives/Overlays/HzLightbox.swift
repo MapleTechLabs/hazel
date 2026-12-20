@@ -235,7 +235,7 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
         let symbol = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
         closeButton.setImage(symbol, for: .normal)
         closeButton.tintColor = .white
-        closeButton.backgroundColor = UIColor(white: 1, alpha: 0.16)
+        closeButton.backgroundColor = TesseraTheme.resolvedColor(TesseraTheme.Colors.lightbox_control).uiColor
         closeButton.layer.cornerRadius = 22
         closeButton.accessibilityLabel = "Close"
         closeButton.addTarget(self, action: #selector(pressedClose), for: .touchUpInside)
@@ -771,7 +771,7 @@ final class LightboxThumbStrip: UIView {
             thumb.clipsToBounds = true
             thumb.layer.cornerRadius = 8
             thumb.layer.cornerCurve = .continuous
-            thumb.backgroundColor = UIColor(white: 1, alpha: 0.12)
+            thumb.backgroundColor = TesseraTheme.resolvedColor(TesseraTheme.Colors.lightbox_thumb).uiColor
             thumb.accessibilityLabel = "\(item.name), \(i + 1) of \(items.count)"
             thumb.tag = i
             thumb.addTarget(self, action: #selector(pressed(_:)), for: .touchUpInside)

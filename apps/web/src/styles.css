@@ -1,6 +1,308 @@
-@import "./core/styles/styles.css";
+@import "tailwindcss";
 
 @source "./";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+	--font-sans:
+		"Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+		"Segoe UI Symbol", "Noto Color Emoji";
+
+	/* The platform's own monospace: tokens, URLs and code, where every character must be told apart. */
+	--font-mono:
+		ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace,
+		"Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+
+	--font-sans--font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+	--font-mono--font-feature-settings: "zero";
+
+	--color-border: var(--border);
+	--color-border-hover: var(--border-hover);
+	--color-ring: var(--ring);
+
+	--color-bg: var(--bg);
+	--color-fg: var(--fg);
+	--color-fg-2: var(--fg-2);
+	--color-fg-3: var(--fg-3);
+	--color-wash: var(--wash);
+
+	--shadow-control: var(--control-shadow);
+	--shadow-xs: var(--elevation-xs);
+	--shadow-sm: var(--elevation-sm);
+	--shadow-md: var(--elevation-md);
+	--shadow-lg: var(--elevation-lg);
+
+	/* A strong ease-out (fast start, long settle) for everything that enters: `ease-out` everywhere. */
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+	/* Two steps under `text-xs` for counters, badges and meta. */
+	--text-2xs: 0.6875rem;
+	--text-3xs: 0.625rem;
+
+	--color-primary: var(--primary);
+	--color-primary-fg: var(--primary-fg);
+	--color-primary-subtle: var(--primary-subtle);
+	--color-primary-subtle-fg: var(--primary-subtle-fg);
+
+	--color-secondary: var(--secondary);
+	--color-muted: var(--muted);
+	--color-muted-fg: var(--muted-fg);
+
+	--color-danger: var(--danger);
+	--color-danger-fg: var(--danger-fg);
+
+	--color-overlay: var(--overlay);
+	--color-overlay-fg: var(--overlay-fg);
+
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-fg: var(--sidebar-fg);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-primary-fg: var(--sidebar-primary-fg);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-accent-fg: var(--sidebar-accent-fg);
+	--color-sidebar-border: var(--sidebar-border);
+
+	/* An indeterminate progress segment (40% of its track) sweeping across the app loader. */
+	--animate-progress-slide: progress-slide 1.6s ease-in-out infinite;
+
+	@keyframes progress-slide {
+		from {
+			transform: translateX(-100%);
+		}
+
+		to {
+			transform: translateX(250%);
+		}
+	}
+}
+
+:root {
+	/* Default brand (#6938EF at 600); overridden at runtime by `core/lib/theme/apply.ts`. */
+	--color-brand-25: rgb(250 250 255);
+	--color-brand-50: rgb(244 243 255);
+	--color-brand-100: rgb(235 233 254);
+	--color-brand-200: rgb(217 214 254);
+	--color-brand-300: rgb(189 180 254);
+	--color-brand-400: rgb(155 138 251);
+	--color-brand-500: rgb(122 90 248);
+	--color-brand-600: rgb(105 56 239);
+	--color-brand-700: rgb(89 37 220);
+	--color-brand-800: rgb(74 31 184);
+	--color-brand-900: rgb(62 28 150);
+	--color-brand-950: rgb(39 17 95);
+
+	/* Dark-mode ink ladder; tinted at runtime via `--ink-h`/`--ink-c`/`--ink-lift`. */
+	--ink-h: 0;
+	--ink-c: 0;
+	--ink-lift: 0;
+	--color-ink-0: oklch(calc(0.16 + var(--ink-lift)) var(--ink-c) var(--ink-h));
+	--color-ink-1: oklch(calc(0.185 + var(--ink-lift)) var(--ink-c) var(--ink-h));
+	--color-ink-3: oklch(calc(0.22 + var(--ink-lift)) var(--ink-c) var(--ink-h));
+	--color-ink-4: oklch(calc(0.235 + var(--ink-lift)) var(--ink-c) var(--ink-h));
+	--color-ink-6: oklch(calc(0.27 + var(--ink-lift)) var(--ink-c) var(--ink-h));
+
+	--bg: var(--color-white);
+	--fg: var(--color-zinc-950);
+	--fg-3: color-mix(in oklab, var(--fg) 72%, var(--bg));
+	--fg-2: color-mix(in oklab, var(--fg) 56%, var(--bg));
+	--wash: oklch(0 0 0 / 0.035);
+
+	--control-shadow:
+		inset 0 1px 0 oklch(1 0 0 / 0.16), inset 0 -1px 0 oklch(0 0 0 / 0.12), 0 1px 2px oklch(0 0 0 / 0.08);
+	--elevation-xs: 0 1px 2px 0 oklch(0 0 0 / 0.04);
+	--elevation-sm: 0 1px 2px -1px oklch(0 0 0 / 0.06), 0 1px 3px 0 oklch(0 0 0 / 0.06);
+	--elevation-md: 0 2px 4px -2px oklch(0 0 0 / 0.05), 0 6px 16px -4px oklch(0 0 0 / 0.1);
+	--elevation-lg: 0 4px 8px -4px oklch(0 0 0 / 0.06), 0 16px 36px -8px oklch(0 0 0 / 0.14);
+
+	--primary: var(--color-brand-600);
+	--primary-fg: oklch(1 0 0);
+	--primary-subtle: rgb(from var(--color-brand-500) r g b / 15%);
+	--primary-subtle-fg: var(--color-brand-700);
+
+	--secondary: var(--color-zinc-100);
+	--secondary-fg: var(--color-zinc-950);
+
+	--overlay: var(--color-white);
+	--overlay-fg: var(--color-zinc-950);
+
+	--muted: var(--color-zinc-100);
+	--muted-fg: var(--color-zinc-600);
+
+	/* Forwarded to sandboxed HTML renders (`chat/html-render.ts`). */
+	--success: var(--color-emerald-600);
+	--success-fg: var(--color-white);
+	--warning: var(--color-amber-400);
+	--warning-fg: var(--color-amber-950);
+	--danger: var(--color-red-600);
+	--danger-fg: var(--color-white);
+
+	--border: var(--color-zinc-200);
+	--border-hover: var(--color-zinc-300);
+	--ring: var(--primary);
+
+	--sidebar: oklch(0.985 0 0);
+	--sidebar-fg: oklch(0.141 0.005 285.823);
+	--sidebar-primary: rgb(from var(--color-brand-500) r g b / 15%);
+	--sidebar-primary-fg: var(--color-brand-700);
+	--sidebar-accent: oklch(0.92 0.004 286.32);
+	--sidebar-accent-fg: oklch(0.141 0.005 285.823);
+	--sidebar-border: oklch(0.901 0.006 286.286);
+
+	/* Forwarded to sandboxed HTML renders (`chat/html-render.ts`). */
+	--chart-1: var(--color-brand-600);
+	--chart-2: var(--color-brand-400);
+	--chart-3: var(--color-brand-300);
+	--chart-4: var(--color-brand-200);
+	--chart-5: var(--color-brand-100);
+
+	--selection-bg: var(--color-brand-100);
+	--selection-fg: var(--color-brand-700);
+
+	--radius-lg: 0.5rem;
+	--radius-xs: calc(var(--radius-lg) * 0.25);
+	--radius-sm: calc(var(--radius-lg) * 0.5);
+	--radius-md: calc(var(--radius-lg) * 0.75);
+	--radius-xl: calc(var(--radius-lg) * 1.5);
+	--radius-2xl: calc(var(--radius-lg) * 2);
+}
+
+.dark {
+	--bg: var(--color-ink-1);
+	--fg: var(--color-zinc-50);
+	--fg-2: color-mix(in oklab, var(--fg) 62%, var(--bg));
+	--wash: oklch(1 0 0 / 0.045);
+
+	--control-shadow:
+		inset 0 1px 0 oklch(1 0 0 / 0.14), inset 0 -1px 0 oklch(0 0 0 / 0.2), 0 1px 2px oklch(0 0 0 / 0.3);
+	--elevation-xs: 0 1px 2px 0 oklch(0 0 0 / 0.3);
+	--elevation-sm: 0 1px 2px -1px oklch(0 0 0 / 0.3), 0 1px 3px 0 oklch(0 0 0 / 0.35);
+	--elevation-md:
+		inset 0 1px 0 oklch(1 0 0 / 0.04), 0 2px 4px -2px oklch(0 0 0 / 0.3),
+		0 6px 16px -4px oklch(0 0 0 / 0.45);
+	--elevation-lg:
+		inset 0 1px 0 oklch(1 0 0 / 0.05), 0 4px 8px -4px oklch(0 0 0 / 0.4),
+		0 16px 36px -8px oklch(0 0 0 / 0.6);
+
+	--primary: var(--color-brand-600);
+	--primary-fg: oklch(1 0 0);
+	--primary-subtle: rgb(from var(--color-brand-500) r g b / 15%);
+	--primary-subtle-fg: var(--color-brand-300);
+
+	--secondary: var(--color-ink-6);
+	--secondary-fg: var(--color-zinc-50);
+
+	--muted: var(--color-ink-3);
+	--muted-fg: var(--color-zinc-400);
+
+	--overlay: var(--color-ink-4);
+	--overlay-fg: var(--color-zinc-50);
+
+	--success: var(--color-emerald-600);
+	--success-fg: var(--color-white);
+	--warning: var(--color-amber-400);
+	--warning-fg: var(--color-amber-950);
+	--danger: var(--color-red-600);
+	--danger-fg: var(--color-white);
+
+	--border: oklch(1 0 0 / 0.085);
+	--border-hover: oklch(1 0 0 / 0.14);
+	--ring: var(--color-brand-400);
+
+	--sidebar: var(--color-ink-0);
+	--sidebar-fg: oklch(0.985 0 0);
+	--sidebar-primary: rgb(from var(--color-brand-500) r g b / 20%);
+	--sidebar-primary-fg: var(--color-brand-300);
+	--sidebar-accent: oklch(1 0 0 / 0.07);
+	--sidebar-accent-fg: oklch(0.985 0 0);
+	--sidebar-border: oklch(1 0 0 / 0.07);
+
+	--chart-1: var(--color-brand-700);
+	--chart-2: var(--color-brand-500);
+	--chart-3: var(--color-brand-400);
+	--chart-4: var(--color-brand-300);
+	--chart-5: var(--color-brand-200);
+
+	--selection-bg: var(--color-brand-900);
+	--selection-fg: var(--color-brand-200);
+}
+
+/* Touch screens draw their own selection highlight; restrict ::selection to fine pointers. */
+@media (pointer: fine) {
+	::selection {
+		background-color: var(--selection-bg);
+		color: var(--selection-fg);
+	}
+}
+
+@layer base {
+	*,
+	::after,
+	::before,
+	::backdrop,
+	::file-selector-button {
+		border-color: var(--border, currentColor);
+	}
+
+	* {
+		text-rendering: optimizeLegibility;
+		scrollbar-width: thin;
+		scrollbar-color: var(--border) transparent;
+	}
+
+	html {
+		font-variation-settings: normal;
+		scroll-behavior: smooth;
+		height: 100%;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	body {
+		background-color: var(--bg);
+		color: var(--fg);
+	}
+
+	/* Balanced text wrapping for headings; Inter tightens slightly as it grows. */
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6 {
+		text-wrap: balance;
+		letter-spacing: -0.011em;
+	}
+}
+
+/* Reduced motion support for accessibility */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* No transitions utility for theme switching (`src/theme.ts`) */
+.no-transitions,
+.no-transitions *,
+.no-transitions *::before,
+.no-transitions *::after {
+	transition: none !important;
+}
+
+/* While the pointer is outside the app after leaving an HTML render frame, rows drop their hover
+   background (`chat/html-render.ts`). Pinned, highlighted and focused rows keep their own background. */
+[data-html-render-pointer-outside]
+	[data-ts="message"]:hover:not([data-pinned], [data-highlighted], :focus-visible) {
+	background-color: transparent;
+}
 
 /*
  * From prosemirror-view's stylesheet: the separator ProseMirror puts after an inline atom (a mention)
