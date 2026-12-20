@@ -2,7 +2,9 @@
 import squirrel from "../../../../../../apps/web/public/images/squirrle_ocean.webp?url"
 import mask from "../../../../../../apps/web/public/images/image-mask.webp?url"
 import type { EmptyIllustration } from "../../../vocabulary/options.ts"
+import { hazelAppStyles } from "../../../style/hazel.ts"
 import { glyph } from "../../icons.ts"
+import { applyWebStyle } from "../../style.ts"
 import { definePrimitive, option, part, type Primitive } from "../define.ts"
 import { ensureStyles } from "./styles.ts"
 
@@ -30,13 +32,7 @@ export const primitive = definePrimitive("emptyState", ({ document, tag, outer }
 	illustration.hidden = true
 	// The recipe's `size` is its width (a phone's small, a desk's 24rem); square, never wider than
 	// the column, cropped to cover.
-	illustration.style.maxWidth = "min(100%, 24rem)"
-	illustration.style.height = "auto"
-	illustration.style.aspectRatio = "1"
-	illustration.style.objectFit = "cover"
-	illustration.style.maskSize = "110% 90%"
-	illustration.style.maskPosition = "center"
-	illustration.style.maskRepeat = "no-repeat"
+	applyWebStyle(illustration, hazelAppStyles.emptyStateIllustration)
 	const tile = part(document, "span", "tile")
 	tile.setAttribute("aria-hidden", "true")
 	tile.hidden = true
@@ -45,7 +41,7 @@ export const primitive = definePrimitive("emptyState", ({ document, tag, outer }
 	const title = part(document, "h3", "title")
 	const description = part(document, "p", "description")
 	description.hidden = true
-	description.style.maxWidth = "24rem"
+	applyWebStyle(description, hazelAppStyles.emptyStateDescription)
 	// The `action` slot lands here: the renderer's children.
 	const content = part(document, "div", "content")
 	node.append(illustration, tile, title, description, content)
@@ -66,7 +62,8 @@ export const primitive = definePrimitive("emptyState", ({ document, tag, outer }
 				option(node, "illustration", value)
 				const asset = illustrationOf(text)
 				illustration.hidden = asset === undefined
-				illustration.style.maskImage = asset === undefined ? "" : `url("${asset.mask}")`
+				illustration.style.mask =
+					asset === undefined ? "" : `url("${asset.mask}") center / 110% 90% no-repeat`
 				if (asset === undefined) illustration.removeAttribute("src")
 				else {
 					illustration.setAttribute("src", asset.src)

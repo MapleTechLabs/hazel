@@ -414,4 +414,38 @@ describe("web host", () => {
 			expect(clicks).toEqual(["accepted"])
 		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
 	})
+
+	it("shares a single set of 12 style[data-ts-bucket] elements between WebHost and applyWebStyle", async () => {
+		const StyledScreen = hazel
+			.screen({
+				name: "SharedSheetScreen",
+				props: Schema.Struct({}),
+				model: Schema.Struct({}),
+				message: UiSchema.TaggedEnum({}),
+			})
+			.make({
+				init: () => ({}),
+				update: {},
+				view: (h) =>
+					h.box
+						.theme(hazelThemes.dense)
+						.style(hazelStyles.card)
+						.children(h.text.style(hazelStyles.text({ role: "body" })).children("Shared")),
+			})
+
+		const root = container()
+		await Effect.gen(function* () {
+			yield* hazel.mount(StyledScreen, {}, root)
+			yield* Effect.promise(settle)
+
+			const imperativeEl = document.createElement("div")
+			root.append(imperativeEl)
+			applyWebTheme(imperativeEl, hazelThemes.dense)
+			applyWebStyle(imperativeEl, hazelAppStyles.gifPanel)
+
+			const buckets = document.head.querySelectorAll("style[data-ts-bucket]")
+			expect(buckets).toHaveLength(12)
+			expect(imperativeEl.classList.length).toBeGreaterThan(0)
+		}).pipe(Effect.provide(WebHost.layer({ designSystem: hazel })), Effect.scoped, Effect.runPromise)
+	})
 })

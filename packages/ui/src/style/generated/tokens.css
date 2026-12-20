@@ -233,6 +233,8 @@
   --ts-color-invalid-halo: color-mix(in srgb, var(--ts-color-danger-subtle-fg) 20%, transparent);
   --ts-color-focus-halo: color-mix(in srgb, var(--ts-color-ring) 20%, transparent);
   --ts-color-lightbox-chrome: color-mix(in srgb, #000000 50%, transparent);
+  --ts-color-lightbox-control: color-mix(in srgb, #ffffff 16%, transparent);
+  --ts-color-lightbox-thumb: color-mix(in srgb, #ffffff 12%, transparent);
   --ts-color-lightbox-fg: #ffffff;
   --ts-color-lightbox-scrim: color-mix(in srgb, #000000 90%, transparent);
   --ts-color-lightbox-muted: color-mix(in srgb, #ffffff 60%, transparent);
@@ -546,6 +548,8 @@
   --ts-color-invalid-halo: color-mix(in srgb, var(--ts-color-danger-subtle-fg) 20%, transparent);
   --ts-color-focus-halo: color-mix(in srgb, var(--ts-color-ring) 20%, transparent);
   --ts-color-lightbox-chrome: color-mix(in srgb, #000000 50%, transparent);
+  --ts-color-lightbox-control: color-mix(in srgb, #ffffff 16%, transparent);
+  --ts-color-lightbox-thumb: color-mix(in srgb, #ffffff 12%, transparent);
   --ts-color-lightbox-fg: #ffffff;
   --ts-color-lightbox-scrim: color-mix(in srgb, #000000 90%, transparent);
   --ts-color-lightbox-muted: color-mix(in srgb, #ffffff 60%, transparent);
@@ -653,7 +657,7 @@
     --ts-duration-enter: 0ms;
   }
 }
-[data-ts-theme="dense-1pv23ly"] {
+[data-ts-theme="dense-7d2rfv"] {
   --ts-space-1: 3px;
   --ts-space-2: 5px;
   --ts-space-3: 8px;
@@ -668,7 +672,7 @@
   --ts-motion-toastIn: ts-kf-toast var(--ts-duration-normal) var(--ts-easing-out) 0ms 1 both;
   --ts-motion-toastOut: ts-kf-toastOut var(--ts-duration-fast) var(--ts-easing-in) 0ms 1 both;
 }
-[data-ts-theme="dark-12n6xv0"], [data-ts-theme="dark-12n6xv0"][data-ts-scheme="dark"] {
+[data-ts-theme="dark-qw5rvh"], [data-ts-theme="dark-qw5rvh"][data-ts-scheme="dark"] {
   color-scheme: dark;
   --ts-color-bg: oklch(0.185 0 0);
   --ts-color-surface: oklch(0.212 0 0);
@@ -808,6 +812,8 @@
   --ts-color-invalid-halo: color-mix(in srgb, var(--ts-color-danger-subtle-fg) 20%, transparent);
   --ts-color-focus-halo: color-mix(in srgb, var(--ts-color-ring) 20%, transparent);
   --ts-color-lightbox-chrome: color-mix(in srgb, #000000 50%, transparent);
+  --ts-color-lightbox-control: color-mix(in srgb, #ffffff 16%, transparent);
+  --ts-color-lightbox-thumb: color-mix(in srgb, #ffffff 12%, transparent);
   --ts-color-lightbox-fg: #ffffff;
   --ts-color-lightbox-scrim: color-mix(in srgb, #000000 90%, transparent);
   --ts-color-lightbox-muted: color-mix(in srgb, #ffffff 60%, transparent);
@@ -862,7 +868,7 @@
   --ts-shadow-md: inset 0px 1px 0px 0px oklch(1 0 0 / 0.04), 0px 2px 4px -2px oklch(0 0 0 / 0.3), 0px 6px 16px -4px oklch(0 0 0 / 0.45);
   --ts-shadow-lg: inset 0px 1px 0px 0px oklch(1 0 0 / 0.05), 0px 4px 8px -4px oklch(0 0 0 / 0.4), 0px 16px 36px -8px oklch(0 0 0 / 0.6);
 }
-.dark [data-ts-theme="light-bah7zm"], [data-ts-scheme="dark"] [data-ts-theme="light-bah7zm"], [data-ts-theme="light-bah7zm"][data-ts-scheme="light"], [data-ts-theme="light-bah7zm"] {
+.dark [data-ts-theme="light-1ggtz7b"], [data-ts-scheme="dark"] [data-ts-theme="light-1ggtz7b"], [data-ts-theme="light-1ggtz7b"][data-ts-scheme="light"], [data-ts-theme="light-1ggtz7b"] {
   color-scheme: light;
   --ts-color-bg: #ffffff;
   --ts-color-surface: #ffffff;
@@ -1002,6 +1008,8 @@
   --ts-color-invalid-halo: color-mix(in srgb, var(--ts-color-danger-subtle-fg) 20%, transparent);
   --ts-color-focus-halo: color-mix(in srgb, var(--ts-color-ring) 20%, transparent);
   --ts-color-lightbox-chrome: color-mix(in srgb, #000000 50%, transparent);
+  --ts-color-lightbox-control: color-mix(in srgb, #ffffff 16%, transparent);
+  --ts-color-lightbox-thumb: color-mix(in srgb, #ffffff 12%, transparent);
   --ts-color-lightbox-fg: #ffffff;
   --ts-color-lightbox-scrim: color-mix(in srgb, #000000 90%, transparent);
   --ts-color-lightbox-muted: color-mix(in srgb, #ffffff 60%, transparent);
@@ -1056,7 +1064,7 @@
   --ts-shadow-md: 0px 2px 4px -2px oklch(0 0 0 / 0.05), 0px 6px 16px -4px oklch(0 0 0 / 0.1);
   --ts-shadow-lg: 0px 4px 8px -4px oklch(0 0 0 / 0.06), 0px 16px 36px -8px oklch(0 0 0 / 0.14);
 }
-[data-ts-theme="media-furq84"], [data-ts-theme="media-furq84"][data-ts-scheme="dark"] {
+[data-ts-theme="media-m6cr1h"], [data-ts-theme="media-m6cr1h"][data-ts-scheme="dark"] {
   color-scheme: dark;
   --ts-color-bg: #000000;
   --ts-color-surface: color-mix(in srgb, #000000 50%, transparent);
@@ -1196,6 +1204,8 @@
   --ts-color-invalid-halo: color-mix(in srgb, var(--ts-color-danger-subtle-fg) 20%, transparent);
   --ts-color-focus-halo: color-mix(in srgb, var(--ts-color-ring) 20%, transparent);
   --ts-color-lightbox-chrome: color-mix(in srgb, #000000 50%, transparent);
+  --ts-color-lightbox-control: color-mix(in srgb, #ffffff 16%, transparent);
+  --ts-color-lightbox-thumb: color-mix(in srgb, #ffffff 12%, transparent);
   --ts-color-lightbox-fg: #ffffff;
   --ts-color-lightbox-scrim: color-mix(in srgb, #000000 90%, transparent);
   --ts-color-lightbox-muted: color-mix(in srgb, #ffffff 60%, transparent);
@@ -1300,11 +1310,13 @@
 .ts-2-1cvq0u6 { margin-block-end: var(--ts-space-2); }
 .ts-2-1cwmr0s { position: absolute; inset: auto; inset-block-start: var(--ts-space-2); --ts-pin-ty: 0px; inset-inline-end: var(--ts-space-2); --ts-pin-tx: 0px; transform: translate(calc(var(--ts-tx, 0px) + var(--ts-pin-tx, 0px)), calc(var(--ts-ty, 0px) + var(--ts-pin-ty, 0px))) rotate(var(--ts-rot, 0deg)) scale(var(--ts-scale, 1)); }
 .ts-2-1cxe1kx { --ts-bg-solid: var(--ts-color-surface); background-color: var(--ts-glass-on, var(--ts-material-fill, var(--ts-bg-solid, transparent))) var(--ts-glass-off, var(--ts-material-tint, var(--ts-material-fill, var(--ts-bg-solid, transparent)))); }
+.ts-2-1d4vxkm { max-width: 384px; }
 .ts-2-1d7jrq9 { min-width: var(--ts-space-0); }
 .ts-2-1d7p07d { border-color: var(--ts-color-warning); }
 .ts-2-1d8vpq1 { color: var(--ts-color-secondary-fg); }
 .ts-2-1dbfr7b { flex-wrap: wrap; }
 .ts-2-1dh8akp { width: 44px; }
+.ts-2-1dm78xj { aspect-ratio: 1; }
 .ts-2-1e6kxdw { padding-inline-end: var(--ts-space-2-5); }
 .ts-2-1el6pcl { width: 40px; }
 .ts-2-1ewlmd6 { max-width: 520px; }
@@ -1497,6 +1509,7 @@
 .ts-2-y7gkaz { aspect-ratio: 1.7777777777777777; }
 .ts-2-yiw7wa { padding-inline-end: var(--ts-space-0-5); }
 .ts-2-yrpx05 { padding-inline-start: var(--ts-space-2-5); }
+.ts-2-yu5l7b { height: auto; }
 .ts-2-yy15pq { padding-inline-end: var(--ts-space-3); }
 .ts-2-z0a97n { justify-content: space-between; }
 .ts-2-z6nl1b { border-end-end-radius: var(--ts-radius-sm); }

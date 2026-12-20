@@ -139,6 +139,8 @@ export const hazelAppTokens = base.extend((t, p) => ({
 		"invalid-halo": alpha(t.color["danger-subtle-fg"], 0.2),
 		"focus-halo": alpha(t.color.ring, 0.2),
 		"lightbox-chrome": alpha(p.black, 0.5),
+		"lightbox-control": alpha(p.white, 0.16),
+		"lightbox-thumb": alpha(p.white, 0.12),
 		"lightbox-fg": p.white,
 		"lightbox-scrim": alpha(p.black, 0.9),
 		"lightbox-muted": alpha(p.white, 0.6),
@@ -208,6 +210,7 @@ const hazelAppDesignSystem = createDesignSystem(hazelAppTokens, {
 			sidebarCompact: 220,
 			sidebar: 260,
 			dialogMin: 320,
+			emptyStateMax: 384,
 			callStageMin: 384,
 			gifPanelWidth: 400,
 			gifPanelHeight: 420,
@@ -728,6 +731,18 @@ export const hazelAppStyles = hazelApp.createStyles({
 			color: t.color.fg,
 			ring: { color: t.color.primary, width: 1 },
 		},
+	},
+
+	// EmptyState primitive part styles
+	emptyStateIllustration: {
+		width: "full",
+		maxWidth: sz.emptyStateMax,
+		height: "auto",
+		aspectRatio: 1,
+		objectFit: "cover",
+	},
+	emptyStateDescription: {
+		maxWidth: sz.emptyStateMax,
 	},
 })
 

@@ -8,9 +8,10 @@ import { generateSwift, type GenerateSwiftOptions } from "./swift.ts"
 import { generateSwiftRegistry, hazelUI } from "./swift-vocabulary.ts"
 
 /**
- * `bun run --cwd packages/ui ui:generate`: writes `src/style/generated/{tokens.css,Theme.swift}` from
- * `hazelTokens`, `hazelAppThemes`, `hazelStyles`, and `hazelAppStyles`, plus HazelUI's theme and
- * primitive registry. `--check` writes nothing and exits 1 when any output is stale.
+ * `bun run --cwd packages/ui ui:generate`: writes `src/style/generated/tokens.css`, HazelUI's
+ * `Theme/TesseraTheme.generated.swift`, and HazelUI's `Primitives/Registry.generated.swift` from
+ * `hazelAppTokens`, `hazelAppThemes`, `hazelStyles`, and `hazelAppStyles`. `--check` writes nothing
+ * and exits 1 when any output is stale.
  */
 
 const generatedDir = resolve(import.meta.dirname, "../src/style/generated")
@@ -40,8 +41,7 @@ export const outputs = Effect.gen(function* () {
 	const swift = yield* generateSwift(swiftOptions)
 	return [
 		{ path: resolve(generatedDir, "tokens.css"), content: css },
-		{ path: resolve(generatedDir, "Theme.swift"), content: swift },
-		// HazelUI's own copies: the theme its primitives read, and the tag-to-view registry.
+		// HazelUI's generated Swift outputs: the theme its primitives read, and the tag-to-view registry.
 		{ path: resolve(hazelUI, "Theme/TesseraTheme.generated.swift"), content: swift },
 		{ path: resolve(hazelUI, "Primitives/Registry.generated.swift"), content: generateSwiftRegistry() },
 	] as const
