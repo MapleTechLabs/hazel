@@ -15,6 +15,7 @@ import { generateSwiftRegistry, hazelUI } from "./swift-vocabulary.ts"
  */
 
 const generatedDir = resolve(import.meta.dirname, "../src/style/generated")
+const vocabularyCssPath = resolve(import.meta.dirname, "../src/style/vocabulary.css")
 
 const themes = [
 	hazelAppThemes.dense,
@@ -37,7 +38,9 @@ export const swiftOptions: GenerateSwiftOptions = {
 }
 
 export const outputs = Effect.gen(function* () {
-	const css = yield* generateCss(cssOptions)
+	const generatedCss = yield* generateCss(cssOptions)
+	const vocabularyCss = readFileSync(vocabularyCssPath, "utf8")
+	const css = `${generatedCss}\n\n${vocabularyCss}`
 	const swift = yield* generateSwift(swiftOptions)
 	return [
 		{ path: resolve(generatedDir, "tokens.css"), content: css },

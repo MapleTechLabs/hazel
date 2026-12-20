@@ -366,7 +366,7 @@ describe("web host", () => {
 		).toThrow(StyleContractError)
 	})
 
-	it("applies strict hazelStyles to vocabulary primitives and preserves press dispatch", async () => {
+	it("mounts vocabulary primitives with data-ts hooks and preserves press dispatch", async () => {
 		const clicks: Array<string> = []
 		const CardMsg = UiSchema.TaggedEnum({ Accept: {} })
 		const Card = Tessera.component({
@@ -383,17 +383,17 @@ describe("web host", () => {
 				},
 			},
 			view: (h, model) =>
-				h.frame.surface("card").children(
+				h.frame.surface("inset").children(
 					h.stack
 						.axis("horizontal")
 						.align("center")
 						.density("compact")
 						.children(
-							h.avatar.name("Test caller").size("regular"),
+							h.avatar.name("Test caller").size("large"),
 							h.spacer,
 							h.button
 								.label(model.accepted ? "Joined" : "Accept")
-								.variant("primary")
+								.variant("outline")
 								.circle(true)
 								.on("press", () => CardMsg.Accept()),
 						),
@@ -404,14 +404,17 @@ describe("web host", () => {
 		await Effect.gen(function* () {
 			yield* Renderer.mount(Card, {}, root)
 			yield* Effect.promise(settle)
+			const frame = root.querySelector<HTMLElement>('[data-ts="frame"]')!
 			const avatar = root.querySelector<HTMLElement>('[data-ts="avatar"]')!
 			const stack = root.querySelector<HTMLElement>('[data-ts="stack"]')!
 			const spacer = root.querySelector<HTMLElement>('[data-ts="spacer"]')!
 			const button = root.querySelector<HTMLButtonElement>('[data-ts="button"]')!
-			expect(avatar.classList.length).toBeGreaterThan(0)
-			expect(stack.classList.length).toBeGreaterThan(0)
-			expect(spacer.classList.length).toBeGreaterThan(0)
-			expect(button.classList.length).toBeGreaterThan(0)
+			expect(frame.dataset.surface).toBe("inset")
+			expect(avatar.dataset.size).toBe("large")
+			expect(stack.dataset.axis).toBe("horizontal")
+			expect(spacer.dataset.ts).toBe("spacer")
+			expect(button.dataset.variant).toBe("outline")
+			expect(button.hasAttribute("data-circle")).toBe(true)
 			button.click()
 			yield* Effect.promise(settle)
 			expect(clicks).toEqual(["accepted"])

@@ -64,11 +64,11 @@ public enum TesseraTheme {
 	public struct ThemeID: Sendable, Hashable {
 		public let rawValue: String
 		public init(_ rawValue: String) { self.rawValue = rawValue }
-		public static let root = ThemeID("ch9ud1")
-		public static let dense = ThemeID("dense-36mhna")
-		public static let dark = ThemeID("dark-x70g9c")
-		public static let light = ThemeID("light-1n8iruy")
-		public static let media = ThemeID("media-1bixce0")
+		public static let root = ThemeID("18ug9tn")
+		public static let dense = ThemeID("dense-o2b8vc")
+		public static let dark = ThemeID("dark-2pp4dm")
+		public static let light = ThemeID("light-1pgsdic")
+		public static let media = ThemeID("media-r96jbm")
 	}
 
 	public struct ThemeTable: Sendable {
@@ -86,8 +86,8 @@ public enum TesseraTheme {
 	}
 
 	public static let tables: [String: ThemeTable] = [
-		"ch9ud1": ThemeTable(
-			id: "ch9ud1",
+		"18ug9tn": ThemeTable(
+			id: "18ug9tn",
 			parentId: nil,
 			colorScheme: nil,
 			colors: [
@@ -320,17 +320,39 @@ public enum TesseraTheme {
 			"xs": 2,
 		],
 			duration: [
+			"bounce": 1000,
 			"enter": 180,
 			"fast": 150,
 			"micro": 100,
+			"morph": 320,
 			"normal": 200,
+			"progressSweep": 1600,
+			"pulse": 2000,
+			"reactionEnter": 220,
+			"reactionPop": 260,
 			"slow": 300,
+			"spinnerPulse": 1400,
 		],
 			easing: [
+			"css": (0.25, 0.1, 0.25, 1),
+			"cssIn": (0.42, 0, 1, 1),
+			"cssInOut": (0.42, 0, 0.58, 1),
+			"cssOut": (0, 0, 0.58, 1),
+			"enter": (0.2, 0, 0, 1),
+			"fall": (0.8, 0, 1, 1),
 			"in": (0.4, 0, 1, 1),
 			"inOut": (0.77, 0, 0.175, 1),
+			"inOutCubic": (0.645, 0.045, 0.355, 1),
+			"linear": (0, 0, 1, 1),
+			"morph": (0.44, 0.58, 0, 1),
+			"morphRoot": (0.16, 1, 0.3, 1),
 			"out": (0.23, 1, 0.32, 1),
+			"outCubic": (0.215, 0.61, 0.355, 1),
+			"outQuad": (0.25, 0.46, 0.45, 0.94),
+			"outQuart": (0.165, 0.84, 0.44, 1),
 			"overshoot": (0.34, 1.56, 0.64, 1),
+			"pulse": (0.4, 0, 0.6, 1),
+			"rise": (0, 0, 0.2, 1),
 			"standard": (0.4, 0, 0.2, 1),
 		],
 			weight: [
@@ -364,9 +386,9 @@ public enum TesseraTheme {
 			"floating": MaterialSpec(variant: .regular, fallback: ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 0.117618, g: 0.117618, b: 0.117618, a: 1)), tint: nil),
 		]
 		),
-		"dense-36mhna": ThemeTable(
-			id: "dense-36mhna",
-			parentId: "ch9ud1",
+		"dense-o2b8vc": ThemeTable(
+			id: "dense-o2b8vc",
+			parentId: "18ug9tn",
 			colorScheme: nil,
 			colors: [:],
 			space: [
@@ -385,9 +407,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"dark-x70g9c": ThemeTable(
-			id: "dark-x70g9c",
-			parentId: "ch9ud1",
+		"dark-2pp4dm": ThemeTable(
+			id: "dark-2pp4dm",
+			parentId: "18ug9tn",
 			colorScheme: .dark,
 			colors: [:],
 			space: [:],
@@ -398,9 +420,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"light-1n8iruy": ThemeTable(
-			id: "light-1n8iruy",
-			parentId: "ch9ud1",
+		"light-1pgsdic": ThemeTable(
+			id: "light-1pgsdic",
+			parentId: "18ug9tn",
 			colorScheme: .light,
 			colors: [:],
 			space: [:],
@@ -411,9 +433,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"media-1bixce0": ThemeTable(
-			id: "media-1bixce0",
-			parentId: "ch9ud1",
+		"media-r96jbm": ThemeTable(
+			id: "media-r96jbm",
+			parentId: "18ug9tn",
 			colorScheme: .dark,
 			colors: [
 			"bg": ThemedColor(light: RGBA(r: 0, g: 0, b: 0, a: 1), dark: RGBA(r: 0, g: 0, b: 0, a: 1)),
@@ -748,10 +770,17 @@ public enum TesseraTheme {
 	}
 
 	public enum Duration {
+		public static let bounce = "bounce"
 		public static let enter = "enter"
 		public static let fast = "fast"
 		public static let micro = "micro"
+		public static let morph = "morph"
 		public static let normal = "normal"
+		public static let progressSweep = "progressSweep"
+		public static let pulse = "pulse"
+		public static let reactionEnter = "reactionEnter"
+		public static let reactionPop = "reactionPop"
 		public static let slow = "slow"
+		public static let spinnerPulse = "spinnerPulse"
 	}
 }
