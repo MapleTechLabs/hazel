@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { WebHost, type WebHostLayerOutput, type WebHostOptions } from "@mapletechlabs/tessera/web/host"
 import { Layer } from "effect"
 import { hazel } from "../style/hazel.ts"
@@ -14,13 +15,7 @@ export interface HazelWebHostOptions extends WebHostOptions {
 	readonly extensions?: ReadonlyArray<WebExtensionBinding> | undefined
 }
 
-const isDevOrTest = (): boolean => {
-	if (typeof process !== "undefined" && process.env?.NODE_ENV === "production") return false
-	if (typeof import.meta !== "undefined" && (import.meta as { env?: { PROD?: boolean } }).env?.PROD) {
-		return false
-	}
-	return true
-}
+const isDevOrTest = (): boolean => !import.meta.env?.PROD
 
 /**
  * Hazel's web host layer. Defaults `designSystem` to strict `hazel` in development and test builds
