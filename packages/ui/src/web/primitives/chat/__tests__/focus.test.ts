@@ -202,7 +202,7 @@ describe("the chat stylesheet", () => {
 		const coarse = under("(pointer: coarse)")
 		expect(coarse).toContain('[data-ts="message"] [data-ts-part="copyCode"] { position: relative; }')
 		expect(coarse).toContain(
-			'[data-ts="message"] [data-ts-part="copyCode"]::before { content: ""; position: absolute; inset: calc(var(--ts-space-2_5) * -1); }',
+			'[data-ts="message"] [data-ts-part="copyCode"]::before { content: ""; position: absolute; inset: calc(var(--ts-space-2-5) * -1); }',
 		)
 	})
 

@@ -228,20 +228,21 @@ final class LightboxController: UIViewController, UIScrollViewDelegate, UIGestur
 
         bar.alpha = 0
         view.addSubview(bar)
-        counter.textColor = .white
+        let fg = TesseraTheme.resolvedColor(TesseraTheme.Colors.lightbox_fg).uiColor
+        counter.textColor = fg
         counter.font = .monospacedDigitSystemFont(ofSize: 15, weight: .semibold)
         counter.textAlignment = .center
         bar.addSubview(counter)
         let symbol = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold))
         closeButton.setImage(symbol, for: .normal)
-        closeButton.tintColor = .white
+        closeButton.tintColor = fg
         closeButton.backgroundColor = TesseraTheme.resolvedColor(TesseraTheme.Colors.lightbox_control).uiColor
         closeButton.layer.cornerRadius = 22
         closeButton.accessibilityLabel = "Close"
         closeButton.addTarget(self, action: #selector(pressedClose), for: .touchUpInside)
         bar.addSubview(closeButton)
         menuButton.setImage(UIImage(systemName: "ellipsis.circle"), for: .normal)
-        menuButton.tintColor = .white
+        menuButton.tintColor = fg
         menuButton.accessibilityLabel = "Image actions"
         menuButton.showsMenuAsPrimaryAction = true
         bar.addSubview(menuButton)
@@ -832,7 +833,7 @@ final class LightboxThumbStrip: UIView {
             thumb.alpha = on ? 1 : 0.5
             thumb.transform = on ? CGAffineTransform(scaleX: 1.08, y: 1.08) : .identity
             thumb.layer.borderWidth = on ? 2 : 0
-            thumb.layer.borderColor = UIColor.white.cgColor
+            thumb.layer.borderColor = TesseraTheme.resolvedColor(TesseraTheme.Colors.lightbox_fg).uiColor.cgColor
             thumb.accessibilityTraits = on ? [.button, .selected] : .button
         }
     }

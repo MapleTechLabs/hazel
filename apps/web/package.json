@@ -33,8 +33,7 @@
 		"effect": "catalog:effect",
 		"livekit-client": "2.25.0",
 		"prismjs": "^1.30.0",
-		"tailwind-merge": "^3.7.0",
-		"tailwind-variants": "^4.0.1"
+		"tailwind-merge": "^3.7.0"
 	},
 	"devDependencies": {
 		"@tailwindcss/vite": "^4.3.3",

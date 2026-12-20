@@ -17,6 +17,7 @@ import { trackPlacement } from "../../focus/position.ts"
 import { makePopoverPanel } from "../../focus/surface.ts"
 import { glyph } from "../../icons.ts"
 import { flag, part } from "../define.ts"
+import { ensureSheet } from "../list/runtime.ts"
 import { gridStep, openerRect } from "@mapletechlabs/tessera/ui/web/primitives/overlays/emojiPicker"
 import { controlledOverlay } from "./overlay.ts"
 import { spinner } from "./spinner.ts"
@@ -38,16 +39,6 @@ const css = `
 [data-ts-part=gifPanel] [data-ts-spinner] { width: var(--ts-space-5); height: var(--ts-space-5); color: var(--ts-color-muted-fg); }
 `
 
-const installed = new WeakSet<Document>()
-const ensureCss = (document: Document) => {
-	if (installed.has(document)) return
-	installed.add(document)
-	const style = document.createElement("style")
-	style.dataset.tsRenderer = "gifPicker"
-	style.textContent = css
-	document.head.append(style)
-}
-
 const textPart = (document: Document, tagName: string, name: string, text: string) => {
 	const node = part(document, tagName, name)
 	node.textContent = text
@@ -56,7 +47,7 @@ const textPart = (document: Document, tagName: string, name: string, text: strin
 
 export const extension = webExtension(GifPicker, (container, initial, send) => {
 	const document = container.ownerDocument
-	ensureCss(document)
+	ensureSheet(document, "gifPicker", css)
 	const panel = makePopoverPanel(part(document, "div", "gifPanel"))
 	applyWebStyle(panel, hazelAppStyles.gifPanel)
 	panel.setAttribute("role", "dialog")
@@ -177,8 +168,10 @@ export const extension = webExtension(GifPicker, (container, initial, send) => {
 				title: "GIFs are unavailable",
 				description: "Please try again.",
 			}
+			const title = textPart(document, "span", "gifStateTitle", failure.title)
+			applyWebStyle(title, hazelAppStyles.gifStateTitle)
 			const node = state(
-				textPart(document, "span", "gifStateTitle", failure.title),
+				title,
 				textPart(document, "span", "gifStateText", failure.description),
 				retryButton("gifRetry", "Try again", "retry"),
 			)
@@ -188,17 +181,18 @@ export const extension = webExtension(GifPicker, (container, initial, send) => {
 		const gifs = props.gifs ?? []
 		if (props.status === "loading" || (props.status === undefined && gifs.length === 0))
 			return results.replaceChildren(state(spinner(document, "gifSpinner")))
-		if (gifs.length === 0)
+		if (gifs.length === 0) {
+			const title = textPart(document, "span", "gifStateTitle", "No GIFs found")
+			applyWebStyle(title, hazelAppStyles.gifStateTitle)
 			return results.replaceChildren(
-				state(
-					textPart(document, "span", "gifStateTitle", "No GIFs found"),
-					textPart(document, "span", "gifStateText", "Try another search."),
-				),
+				state(title, textPart(document, "span", "gifStateText", "Try another search.")),
 			)
+		}
 		const list = part(document, "div", "gifs")
 		list.setAttribute("aria-label", "GIF results")
 		list.append(...gifs.map(tile))
 		const pager = part(document, "div", "gifPager")
+		applyWebStyle(pager, hazelAppStyles.gifPager)
 		if (props.paging === "loading") pager.append(spinner(document, "gifSpinner"))
 		else if (props.paging === "failed") {
 			pager.setAttribute("role", "alert")

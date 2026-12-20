@@ -64,11 +64,11 @@ public enum TesseraTheme {
 	public struct ThemeID: Sendable, Hashable {
 		public let rawValue: String
 		public init(_ rawValue: String) { self.rawValue = rawValue }
-		public static let root = ThemeID("xc97p2")
-		public static let dense = ThemeID("dense-7d2rfv")
-		public static let dark = ThemeID("dark-qw5rvh")
-		public static let light = ThemeID("light-1ggtz7b")
-		public static let media = ThemeID("media-m6cr1h")
+		public static let root = ThemeID("ch9ud1")
+		public static let dense = ThemeID("dense-36mhna")
+		public static let dark = ThemeID("dark-x70g9c")
+		public static let light = ThemeID("light-1n8iruy")
+		public static let media = ThemeID("media-1bixce0")
 	}
 
 	public struct ThemeTable: Sendable {
@@ -86,8 +86,8 @@ public enum TesseraTheme {
 	}
 
 	public static let tables: [String: ThemeTable] = [
-		"xc97p2": ThemeTable(
-			id: "xc97p2",
+		"ch9ud1": ThemeTable(
+			id: "ch9ud1",
 			parentId: nil,
 			colorScheme: nil,
 			colors: [
@@ -166,6 +166,10 @@ public enum TesseraTheme {
 			"lightbox-ring": ThemedColor(light: RGBA(r: 0.607843, g: 0.541176, b: 0.984314, a: 1), dark: RGBA(r: 0.607843, g: 0.541176, b: 0.984314, a: 1)),
 			"lightbox-scrim": ThemedColor(light: RGBA(r: 0, g: 0, b: 0, a: 0.9), dark: RGBA(r: 0, g: 0, b: 0, a: 0.9)),
 			"lightbox-thumb": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 0.12), dark: RGBA(r: 1, g: 1, b: 1, a: 0.12)),
+			"media-badge": ThemedColor(light: RGBA(r: 0, g: 0, b: 0, a: 0.6), dark: RGBA(r: 0, g: 0, b: 0, a: 0.6)),
+			"media-fg": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 1, g: 1, b: 1, a: 1)),
+			"media-fg-muted": ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 0.8), dark: RGBA(r: 1, g: 1, b: 1, a: 0.8)),
+			"media-scrim": ThemedColor(light: RGBA(r: 0, g: 0, b: 0, a: 0.4), dark: RGBA(r: 0, g: 0, b: 0, a: 0.4)),
 			"muted": ThemedColor(light: RGBA(r: 0.956385, g: 0.956385, b: 0.959343, a: 1), dark: RGBA(r: 0.103957, g: 0.103957, b: 0.103957, a: 1)),
 			"muted-fg": ThemedColor(light: RGBA(r: 0.321182, g: 0.32109, b: 0.362108, a: 1), dark: RGBA(r: 0.622613, g: 0.622562, b: 0.66336, a: 1)),
 			"muted-soft": ThemedColor(light: RGBA(r: 0.956385, g: 0.956385, b: 0.959343, a: 0.6), dark: RGBA(r: 0.103957, g: 0.103957, b: 0.103957, a: 0.6)),
@@ -360,9 +364,9 @@ public enum TesseraTheme {
 			"floating": MaterialSpec(variant: .regular, fallback: ThemedColor(light: RGBA(r: 1, g: 1, b: 1, a: 1), dark: RGBA(r: 0.117618, g: 0.117618, b: 0.117618, a: 1)), tint: nil),
 		]
 		),
-		"dense-7d2rfv": ThemeTable(
-			id: "dense-7d2rfv",
-			parentId: "xc97p2",
+		"dense-36mhna": ThemeTable(
+			id: "dense-36mhna",
+			parentId: "ch9ud1",
 			colorScheme: nil,
 			colors: [:],
 			space: [
@@ -381,9 +385,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"dark-qw5rvh": ThemeTable(
-			id: "dark-qw5rvh",
-			parentId: "xc97p2",
+		"dark-x70g9c": ThemeTable(
+			id: "dark-x70g9c",
+			parentId: "ch9ud1",
 			colorScheme: .dark,
 			colors: [:],
 			space: [:],
@@ -394,9 +398,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"light-1ggtz7b": ThemeTable(
-			id: "light-1ggtz7b",
-			parentId: "xc97p2",
+		"light-1n8iruy": ThemeTable(
+			id: "light-1n8iruy",
+			parentId: "ch9ud1",
 			colorScheme: .light,
 			colors: [:],
 			space: [:],
@@ -407,9 +411,9 @@ public enum TesseraTheme {
 			text: [:],
 			material: [:]
 		),
-		"media-m6cr1h": ThemeTable(
-			id: "media-m6cr1h",
-			parentId: "xc97p2",
+		"media-1bixce0": ThemeTable(
+			id: "media-1bixce0",
+			parentId: "ch9ud1",
 			colorScheme: .dark,
 			colors: [
 			"bg": ThemedColor(light: RGBA(r: 0, g: 0, b: 0, a: 1), dark: RGBA(r: 0, g: 0, b: 0, a: 1)),
@@ -587,6 +591,10 @@ public enum TesseraTheme {
 		public static let lightbox_ring = "lightbox-ring"
 		public static let lightbox_scrim = "lightbox-scrim"
 		public static let lightbox_thumb = "lightbox-thumb"
+		public static let media_badge = "media-badge"
+		public static let media_fg = "media-fg"
+		public static let media_fg_muted = "media-fg-muted"
+		public static let media_scrim = "media-scrim"
 		public static let muted = "muted"
 		public static let muted_fg = "muted-fg"
 		public static let muted_soft = "muted-soft"

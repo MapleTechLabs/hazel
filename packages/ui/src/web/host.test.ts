@@ -3,6 +3,8 @@ import { Renderer, UiSchema } from "@effect/ui"
 import { screen } from "@mapletechlabs/tessera"
 import { Effect, Schema } from "effect"
 import { describe, expect, it } from "vitest"
+import { generateCss } from "../../scripts/css.ts"
+import { cssOptions } from "../../scripts/generate.ts"
 import { ChannelList } from "../demo/ChannelList.ts"
 import { ActivityChart, MeshBackground } from "../demo/extensions.ts"
 import { Rows, RowsMessage } from "../demo/Rows.ts"
@@ -21,7 +23,8 @@ import {
 import { Tessera } from "../vocabulary/index.ts"
 import { validateWebExtensions } from "./extensions.ts"
 import * as WebHost from "./host.ts"
-import { hazelExtensionsLayer } from "./primitives.ts"
+import { create, hazelExtensions, hazelExtensionsLayer } from "./primitives.ts"
+import { makeWebExtensions } from "./extensions.ts"
 import { applyWebStyle, applyWebTheme } from "./style.ts"
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
@@ -447,5 +450,49 @@ describe("web host", () => {
 			expect(buckets).toHaveLength(12)
 			expect(imperativeEl.classList.length).toBeGreaterThan(0)
 		}).pipe(Effect.provide(WebHost.layer({ designSystem: hazel })), Effect.scoped, Effect.runPromise)
+	})
+
+	it("emits only defined --ts-* CSS variables in Hazel web renderer stylesheets", async () => {
+		const css = await Effect.runPromise(generateCss(cssOptions))
+		const defined = new Set(Array.from(css.matchAll(/(--ts-[a-zA-Z0-9_-]+)\s*:/g), ([, name]) => name))
+		const localVars = new Set([
+			"--ts-cutout",
+			"--ts-call-ring",
+			"--ts-call-tile-width",
+			"--ts-call-tile-height",
+			"--ts-slider-level",
+		])
+
+		for (const tag of ["ts:message", "ts:composer", "ts:callTile", "ts:callStage"]) {
+			const primitive = create(document, tag)
+			primitive?.dispose?.()
+		}
+		const extensions = await Effect.runPromise(makeWebExtensions(hazelExtensions))
+		const surface = document.createElement("div")
+		extensions
+			.mount(surface, "BrandPanel", { pictures: "/images", homeHref: "/", tagline: null }, () => false)
+			?.dispose?.()
+		extensions.mount(surface, "GifPicker", { open: false }, () => false)?.dispose?.()
+
+		const hazelSheets: ReadonlyArray<readonly [string, string]> = [
+			["chat", "#ts-chat-styles"],
+			["composer", 'style[data-ts-renderer="composer"]'],
+			["callTile", 'style[data-ts-sheet="callTile"]'],
+			["callStage", 'style[data-ts-sheet="callStage"]'],
+			["brandPanel", 'style[data-ts-sheet="brandPanel"]'],
+			["gifPicker", 'style[data-ts-sheet="gifPicker"]'],
+		]
+		const missing: Array<string> = []
+		for (const [name, selector] of hazelSheets) {
+			const sheet = document.head.querySelector(selector)
+			expect(sheet, `renderer sheet ${name}`).not.toBeNull()
+			for (const [, varName = ""] of (sheet?.textContent ?? "").matchAll(
+				/var\((--ts-[a-zA-Z0-9_-]+)[),]/g,
+			)) {
+				if (localVars.has(varName) || defined.has(varName)) continue
+				missing.push(`${name}: ${varName}`)
+			}
+		}
+		expect(missing).toEqual([])
 	})
 })

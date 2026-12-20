@@ -95,8 +95,8 @@ struct ComposerSuggestions: View {
             .padding(.horizontal, 8)
             .frame(minHeight: 44)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color(uiColor: .tertiarySystemFill))
+                RoundedRectangle(cornerRadius: TesseraTheme.resolvedRadius("lg"), style: .continuous)
+                    .fill(TesseraTheme.resolvedColor(TesseraTheme.Colors.wash_strong).color)
                     .opacity(active ? 1 : 0)
             )
             .contentShape(.rect)

@@ -9,8 +9,10 @@
  */
 import type { CallSummary, MenuGroups, MessageRow } from "../../../vocabulary/content.ts"
 import type { IconName, MessageAction } from "../../../vocabulary/options.ts"
+import { hazelAppStyles } from "../../../style/hazel.ts"
 import { ditherInitial } from "../../dither-seed.ts"
 import { mark } from "../../motion.ts"
+import { applyWebStyle } from "../../style.ts"
 import { ditherLayer } from "../content/dither.ts"
 import { ensureStyles as ensureContentStyles } from "../content/styles.ts"
 import { definePrimitive, flag, part, type Primitive } from "../define.ts"
@@ -168,6 +170,10 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 	let row: MessageRow | undefined
 	/** The flags that are on. */
 	const on = new Set<Flag>()
+	const syncMessageStyle = () => {
+		applyWebStyle(node, hazelAppStyles.message({ grouped: on.has("grouped"), pinned: on.has("pinned") }))
+	}
+	syncMessageStyle()
 	// Reaction counts at the last draw; undefined until then, so a row's first pills do not move.
 	let counts: ReactionCounts | undefined
 
@@ -658,6 +664,7 @@ export const primitive = definePrimitive("message", ({ document, tag, outer }) =
 				if (value === true) on.add(name)
 				else on.delete(name)
 				flag(node, name, value)
+				if (name === "grouped" || name === "pinned") syncMessageStyle()
 			} else return
 			draw()
 		},

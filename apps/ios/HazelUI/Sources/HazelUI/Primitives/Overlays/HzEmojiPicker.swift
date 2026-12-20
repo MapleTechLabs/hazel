@@ -216,7 +216,7 @@ private struct EmojiPanel: View {
         .font(.body)
         .padding(.horizontal, 10)
         .frame(height: 36)
-        .background(Color(uiColor: .tertiarySystemFill), in: .rect(cornerRadius: 10, style: .continuous))
+        .background(TesseraTheme.resolvedColor(TesseraTheme.Colors.field).color, in: .rect(cornerRadius: 10, style: .continuous))
     }
 
     @ViewBuilder private func results(_ shown: [PickerEmojiCategory]) -> some View {
@@ -318,7 +318,7 @@ private struct EmojiCellStyle: ButtonStyle {
         configuration.label
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color(uiColor: .tertiarySystemFill))
+                    .fill(TesseraTheme.resolvedColor(TesseraTheme.Colors.wash_strong).color)
                     .opacity(configuration.isPressed ? 1 : 0)
             )
             .scaleEffect(configuration.isPressed ? 0.92 : 1)

@@ -6,7 +6,7 @@
  */
 
 const color = (name: string) => `var(--ts-color-${name})`
-const space = (step: string) => `var(--ts-space-${step.replace(".", "_")})`
+const space = (step: string) => `var(--ts-space-${step.replace(".", "-")})`
 const radius = (name: string) => `var(--ts-radius-${name})`
 
 const C = '[data-ts="composer"]'
@@ -17,23 +17,23 @@ const bar = `${C} > ${p("context")}`
 
 const input = `${C} > ${p("input")}`
 const send = `${C}[data-can-send] > ${p("send")}`
-const EASE = "var(--ts-duration-fast) var(--ts-ease-out)"
+const EASE = "var(--ts-duration-fast) var(--ts-easing-out)"
 /** What a dot or mark on a face is cut out with: the surface under it (the panel sets `overlay`). */
 const CUTOUT = `var(--ts-cutout, ${color("bg")})`
 const md = (style: string) => `${input} [data-ts-md="${style}"]`
 
 /** The editor: today's `EDITABLE_CLASS`, the blocks' `toDOM` classes and `leafClassName`. */
 const editorRules: ReadonlyArray<readonly [string, string]> = [
-	// ProseMirror's own required styles (`input` base declarations live in `src/style/system.ts`).
+	// ProseMirror's own required styles (`input` base declarations live in `src/style/hazel.ts`).
 	[`${input}[contenteditable="false"]`, "cursor: default;"],
 	[`${input} :is(p, li, blockquote, pre)`, "margin: 0;"],
-	[`${input} ${p("paragraph")}`, `min-height: var(--ts-text-body-leading);`],
+	[`${input} ${p("paragraph")}`, `min-height: var(--ts-text-lh-body);`],
 	// Before the empty paragraph, over it: `absolute top-0`, muted, never hit by the pointer.
 	[
 		`${input} > ${p("placeholder")}`,
 		`position: absolute; pointer-events: none; user-select: none; color: ${color("muted-fg")};`,
 	],
-	// The quote's leading bar `w-1 rounded-xs bg-primary` (margin/italic live in `src/style/system.ts`).
+	// The quote's leading bar `w-1 rounded-xs bg-primary` (margin/italic live in `src/style/hazel.ts`).
 	[
 		`${input} ${p("quote")}::before`,
 		`content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: ${space("1")};
@@ -82,7 +82,7 @@ const editorRules: ReadonlyArray<readonly [string, string]> = [
 	[
 		`${md("code")}`,
 		`padding: ${space("0.5")} ${space("1")}; border-radius: ${radius("sm")}; line-height: normal;
-		background-color: ${color("muted")}; font-family: var(--ts-font-mono); font-size: var(--ts-text-code-size);`,
+		background-color: ${color("muted")}; font-family: var(--ts-font-mono); font-size: var(--ts-text-size-code);`,
 	],
 	[
 		`${md("highlight")}`,
@@ -102,8 +102,8 @@ const editorRules: ReadonlyArray<readonly [string, string]> = [
 ]
 
 const rules: ReadonlyArray<readonly [string, string]> = [
-	// Send's hover/active scale, root focusWithin border, and suggestion cursor/squircle live in
-	// `src/style/system.ts`. Keep transition property list for smooth scale release + coarse touch target.
+	// Send's hover/active scale, root focusWithin border, and suggestion cursor/hover live in
+	// `hazelAppStyles` (`src/style/hazel.ts`). Keep transition property list for smooth scale release + coarse touch target.
 	[
 		send,
 		`transition-property: color, background-color, border-color, box-shadow, opacity, scale, transform;`,
@@ -149,7 +149,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	// The empty line is `p-4` with no list padding around it.
 	[`${panel}:has(> ${p("suggestionEmpty")})`, "padding: 0;"],
 	[`${panel} > ${p("suggestionEmpty")}`, `padding: ${space("4")};`],
-	// The face's image fill and badge in the corner (`corner-shape` lives in `src/style/system.ts`).
+	// The face's image fill and badge in the corner.
 	[
 		`${option} ${p("suggestionFace")} > img`,
 		`width: 100%; height: 100%; object-fit: cover; border-radius: inherit; corner-shape: squircle;`,
