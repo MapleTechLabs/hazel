@@ -16,7 +16,15 @@ const sheets = new WeakMap<Document, WebStyleSheet>()
 const sheetFor = (doc: Document): WebStyleSheet => {
 	let sheet = sheets.get(doc)
 	if (!sheet) {
+		const firstHostBucket = doc.head.querySelector("style[data-ts-bucket]")
+		const beforeCount = doc.head.children.length
 		sheet = createWebStyleSheet(doc)
+		if (firstHostBucket) {
+			const appended = Array.from(doc.head.children).slice(beforeCount)
+			for (const el of appended) {
+				doc.head.insertBefore(el, firstHostBucket)
+			}
+		}
 		sheets.set(doc, sheet)
 	}
 	return sheet

@@ -362,4 +362,56 @@ describe("web host", () => {
 			applyWebTheme(el, createTheme(foreignTokens, { name: "foreign-theme" })),
 		).toThrow(StyleContractError)
 	})
+
+	it("applies strict hazelStyles to vocabulary primitives and preserves press dispatch", async () => {
+		const clicks: Array<string> = []
+		const CardMsg = UiSchema.TaggedEnum({ Accept: {} })
+		const Card = Tessera.component({
+			name: "IncomingCard",
+			props: Schema.Struct({}),
+			model: Schema.Struct({ accepted: Schema.Boolean }),
+			message: CardMsg,
+		}).make({
+			init: () => ({ accepted: false }),
+			update: {
+				Accept: ($) => {
+					clicks.push("accepted")
+					return $.evolve({ accepted: () => true })
+				},
+			},
+			view: (h, model) =>
+				h.frame.surface("card").children(
+					h.stack
+						.axis("horizontal")
+						.align("center")
+						.density("compact")
+						.children(
+							h.avatar.name("Test caller").size("regular"),
+							h.spacer,
+							h.button
+								.label(model.accepted ? "Joined" : "Accept")
+								.variant("primary")
+								.circle(true)
+								.on("press", () => CardMsg.Accept()),
+						),
+				),
+		})
+
+		const root = container()
+		await Effect.gen(function* () {
+			yield* Renderer.mount(Card, {}, root)
+			yield* Effect.promise(settle)
+			const avatar = root.querySelector<HTMLElement>('[data-ts="avatar"]')!
+			const stack = root.querySelector<HTMLElement>('[data-ts="stack"]')!
+			const spacer = root.querySelector<HTMLElement>('[data-ts="spacer"]')!
+			const button = root.querySelector<HTMLButtonElement>('[data-ts="button"]')!
+			expect(avatar.classList.length).toBeGreaterThan(0)
+			expect(stack.classList.length).toBeGreaterThan(0)
+			expect(spacer.classList.length).toBeGreaterThan(0)
+			expect(button.classList.length).toBeGreaterThan(0)
+			button.click()
+			yield* Effect.promise(settle)
+			expect(clicks).toEqual(["accepted"])
+		}).pipe(Effect.provide(WebHost.layer()), Effect.scoped, Effect.runPromise)
+	})
 })
