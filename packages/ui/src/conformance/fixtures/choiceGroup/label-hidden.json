@@ -5,7 +5,7 @@
 		"props": {
 			"label": "Date range",
 			"labelHidden": true,
-			"style": "segmented",
+			"appearance": "segmented",
 			"options": [
 				{
 					"value": "7d",

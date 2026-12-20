@@ -153,7 +153,7 @@ const waiting = (h: H, label: string) =>
 		.axis("horizontal")
 		.align("center")
 		.density("compact")
-		.children(h.progress.style("inline"), h.text.role("label").tone("muted").children(label))
+		.children(h.progress.appearance("inline"), h.text.role("label").tone("muted").children(label))
 
 /** Today's `UpdateStatusDisplay`: the update's state and what can be done next. */
 const updateStatus = (h: H, update: DesktopUpdate) =>
@@ -298,7 +298,7 @@ export const DesktopPageNoDeps = DesktopDef.make({
 											h.text.role("label").tone("muted").children("Current version"),
 											h.badge
 												.label(model.version === null ? "..." : `v${model.version}`)
-												.style("quiet"),
+												.appearance("quiet"),
 										),
 								),
 							h.divider,

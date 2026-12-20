@@ -46,9 +46,9 @@ extension View {
     }
 }
 
-/// The recipe's interaction states for a press and a pointer hover.
-func interactionStates(pressed: Bool, hovering: Bool) -> Set<TesseraTheme.State> {
-    var states: Set<TesseraTheme.State> = []
+/// The interaction states for a press and a pointer hover.
+func interactionStates(pressed: Bool, hovering: Bool) -> Set<HazelState> {
+    var states: Set<HazelState> = []
     if pressed { states.insert(.pressed) }
     if hovering { states.insert(.hover) }
     return states

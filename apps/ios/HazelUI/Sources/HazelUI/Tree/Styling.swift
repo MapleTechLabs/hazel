@@ -2,8 +2,8 @@ import CoreText
 import SwiftUI
 import UIKit
 
-// A recipe's resolved `TesseraTheme.Style` as SwiftUI, shared by every primitive (moved from the spike's
-// `Theme.swift`). Values come only from the generated theme; this file adds none.
+// SwiftUI style value type and view modifiers backed directly by generated `TesseraTheme` tokens
+// and `@Environment(\.hazelTheme)`.
 
 extension TesseraTheme.SizeClass {
     public init(_ sizeClass: UserInterfaceSizeClass?) {
@@ -11,48 +11,265 @@ extension TesseraTheme.SizeClass {
     }
 }
 
-extension TesseraTheme.Tracking: Equatable {
-    public static func == (lhs: Self, rhs: Self) -> Bool {
-        switch (lhs, rhs) {
-        case (.wider, .wider): true
-        case (.points(let a), .points(let b)): a == b
-        default: false
+/// Interactive and semantic control states used by HazelUI primitives.
+public enum HazelState: String, Hashable, Sendable {
+    case hover
+    case pressed
+    case focus
+    case focused
+    case focusVisible
+    case focusWithin
+    case selected
+    case disabled
+    case loading
+    case groupHover
+    case invalid
+    case destructive
+    case emphasized
+    case linked
+}
+
+/// Resolved SwiftUI box, layout, border, shadow, transform, and typography style for a HazelUI primitive.
+public struct HazelStyle: Sendable {
+    public enum Dimension: Sendable, Equatable {
+        case points(CGFloat)
+        case percent(CGFloat)
+        case full
+        case auto
+        case unbounded
+
+        public var pointsValue: CGFloat? {
+            if case .points(let value) = self { return value }
+            return nil
+        }
+
+        public func resolve(in available: CGFloat) -> CGFloat? {
+            switch self {
+            case .points(let n): return n
+            case .percent(let n): return available * n / 100
+            case .full: return available
+            case .auto, .unbounded: return nil
+            }
         }
     }
-}
 
-extension TesseraTheme.BorderStyle: Equatable {
-    public static func == (lhs: Self, rhs: Self) -> Bool {
-        switch (lhs, rhs) {
-        case (.solid, .solid), (.dashed, .dashed): true
-        case (.dash(let a1, let a2), .dash(let b1, let b2)): a1 == b1 && a2 == b2
-        default: false
+    public enum Columns: Sendable, Equatable {
+        case fixed(Int)
+        case equal
+        case adaptive(CGFloat, fit: Bool)
+    }
+
+    public enum Pin: Sendable, Equatable {
+        case fill(top: CGFloat?, bottom: CGFloat?, start: CGFloat?, end: CGFloat?)
+        case anchor(String, x: CGFloat?, y: CGFloat?)
+    }
+
+    public enum ObjectFit: String, Sendable, Equatable {
+        case cover, contain, fill
+    }
+
+    public enum ObjectPosition: String, Sendable, Equatable {
+        case center, top, bottom
+    }
+
+    public enum Tracking: Sendable, Equatable {
+        case wider
+        case points(CGFloat)
+    }
+
+    public enum Leading: Sendable, Equatable {
+        case points(CGFloat)
+        case multiple(CGFloat)
+
+        public func resolved(fontSize: CGFloat) -> CGFloat {
+            switch self {
+            case .points(let value): value
+            case .multiple(let factor): fontSize * factor
+            }
         }
     }
-}
 
-extension TesseraTheme.Dimension {
-    /// Points value when the dimension is `.points`, else nil.
-    public var pointsValue: CGFloat? {
-        if case .points(let value) = self { return value }
-        return nil
+    public enum BorderStyle: Sendable, Equatable {
+        case solid
+        case dashed
+        case dash(CGFloat, CGFloat)
     }
-}
 
-extension TesseraTheme.Leading {
-    public func resolved(fontSize: CGFloat) -> CGFloat {
-        switch self {
-        case .points(let value): value
-        case .multiple(let factor): fontSize * factor
+    public enum Align: String, Sendable, Equatable {
+        case start, center, end, stretch, baseline
+    }
+
+    public enum Justify: String, Sendable, Equatable {
+        case start, center, end, between, around, evenly
+    }
+
+    public enum TextAlign: String, Sendable, Equatable {
+        case start, center, end
+    }
+
+    public enum Overflow: String, Sendable, Equatable {
+        case visible, clip, scrollX, scrollY, scroll
+    }
+
+    public enum CornerShape: String, Sendable, Equatable {
+        case continuous, round
+    }
+
+    public enum LayoutKind: String, Sendable, Equatable {
+        case row, column, grid, inline, inlineRow, block, contents
+    }
+
+    public struct Ring: Sendable, Equatable {
+        public var color: HazelColor
+        public var width: CGFloat
+        public var inset: Bool
+        public init(color: HazelColor, width: CGFloat = 1, inset: Bool = false) {
+            self.color = color
+            self.width = width
+            self.inset = inset
         }
     }
-}
 
-extension TesseraTheme.Style {
-    /// Convenience initializer for view-level style overrides layered over a resolved recipe style.
+    public struct FocusRing: Sendable, Equatable {
+        public var color: HazelColor
+        public var width: CGFloat
+        public var offset: CGFloat
+        public init(color: HazelColor, width: CGFloat = 2, offset: CGFloat = 2) {
+            self.color = color
+            self.width = width
+            self.offset = offset
+        }
+    }
+
+    public struct GradientStop: Sendable, Equatable {
+        public var color: HazelColor
+        public var at: Double
+        public init(color: HazelColor, at: Double) {
+            self.color = color
+            self.at = at
+        }
+    }
+
+    public struct LinearGradientSpec: Sendable, Equatable {
+        public var angle: Double
+        public var stops: [GradientStop]
+        public init(angle: Double, stops: [GradientStop]) {
+            self.angle = angle
+            self.stops = stops
+        }
+    }
+
+    // Layout
+    public var layout: LayoutKind?
+    public var columns: Columns?
+    public var wrap: Bool?
+    public var align: Align?
+    public var alignSelf: Align?
+    public var justify: Justify?
+    public var columnGap: CGFloat?
+    public var rowGap: CGFloat?
+    public var grow: Bool?
+    public var shrink: Bool?
+    public var hidden: Bool?
+    public var divideColor: HazelColor?
+    public var divideInsetStart: CGFloat?
+    public var divideInsetEnd: CGFloat?
+
+    // Sizing
+    public var width: Dimension?
+    public var height: Dimension?
+    public var minWidth: Dimension?
+    public var maxWidth: Dimension?
+    public var minHeight: Dimension?
+    public var maxHeight: Dimension?
+    public var aspectRatio: CGFloat?
+
+    // Spacing
+    public var paddingTop: CGFloat?
+    public var paddingBottom: CGFloat?
+    public var paddingStart: CGFloat?
+    public var paddingEnd: CGFloat?
+    public var marginTop: CGFloat?
+    public var marginBottom: CGFloat?
+    public var marginStart: CGFloat?
+    public var marginEnd: CGFloat?
+
+    // Scrolling & Positioning
+    public var overflow: Overflow?
+    public var scrollPadding: CGFloat?
+    public var scrollbar: String?
+    public var pin: Pin?
+    public var zIndex: Double?
+    public var pointerEvents: String?
+
+    // Surface & Border
+    public var material: TesseraTheme.MaterialSpec?
+    public var background: HazelColor?
+    public var backgroundOverlay: HazelColor?
+    public var backgroundGradient: LinearGradientSpec?
+    public var color: HazelColor?
+    public var borderColor: HazelColor?
+    public var borderWidth: CGFloat?
+    public var borderStyle: BorderStyle?
+    public var ruleBottom: HazelColor?
+    public var ruleTop: HazelColor?
+    public var ruleStart: HazelColor?
+
+    // Corners (stored in unscaled base points and scaled dynamically via `TesseraTheme.scaledRadius`)
+    public var baseRadiusTopStart: CGFloat?
+    public var baseRadiusTopEnd: CGFloat?
+    public var baseRadiusBottomStart: CGFloat?
+    public var baseRadiusBottomEnd: CGFloat?
+    public var cornerShape: CornerShape?
+
+    // Decoration & Transform
+    public var ring: Ring?
+    public var focusRing: FocusRing?
+    public var shadow: TesseraTheme.ShadowPair?
+    public var opacity: Double?
+    public var scale: CGFloat?
+    public var rotate: Double?
+    public var translateX: Dimension?
+    public var translateY: Dimension?
+
+    // Typography
+    public var text: String?
+    public var font: String?
+    public var fontSize: CGFloat?
+    public var leading: Leading?
+    public var tracking: Tracking?
+    public var weight: Int?
+    public var italic: Bool?
+    public var uppercase: Bool?
+    public var textAlign: TextAlign?
+    public var textWrap: String?
+    public var whitespace: String?
+    public var overflowWrap: String?
+    public var lineClamp: Int?
+    public var numeric: Bool?
+    public var selectable: Bool?
+    public var stroke: Bool?
+
+    // Form & Media & Motion
+    public var caretColor: HazelColor?
+    public var placeholderColor: HazelColor?
+    public var selectionBackground: HazelColor?
+    public var selectionColor: HazelColor?
+    public var objectFit: ObjectFit?
+    public var objectPosition: ObjectPosition?
+    public var cursor: String?
+    public var transition: Double?
+    public var transitionEase: String?
+    public var hostMaterial: String?
+    public var hoverEffect: String?
+    public var focusEffectDisabled: Bool?
+
+    public init() {}
+
+    /// Convenience initializer for view-level style overrides layered over a control style.
     public init(
-        background: TesseraTheme.ThemedColor? = nil,
-        color: TesseraTheme.ThemedColor? = nil,
+        background: HazelColor? = nil,
+        color: HazelColor? = nil,
         size: CGFloat? = nil,
         paddingY: CGFloat? = nil,
         baseRadius: CGFloat? = nil,
@@ -60,8 +277,8 @@ extension TesseraTheme.Style {
     ) {
         self.init()
         if let background {
-            apply(.material(nil))
-            apply(.background(background))
+            self.material = nil
+            self.background = background
         }
         if let color { self.color = color }
         if let size {
@@ -73,14 +290,31 @@ extension TesseraTheme.Style {
             self.paddingBottom = paddingY
         }
         if let baseRadius {
-            self.radiusTopStart = baseRadius
-            self.radiusTopEnd = baseRadius
-            self.radiusBottomStart = baseRadius
-            self.radiusBottomEnd = baseRadius
+            self.baseRadiusTopStart = baseRadius
+            self.baseRadiusTopEnd = baseRadius
+            self.baseRadiusBottomStart = baseRadius
+            self.baseRadiusBottomEnd = baseRadius
         }
         if let shadow, let pair = TesseraTheme.shadows[shadow] {
-            self.shadow = TesseraTheme.ShadowPair(light: pair.light, dark: pair.dark)
+            self.shadow = pair
         }
+    }
+
+    public var radiusTopStart: CGFloat? {
+        get { baseRadiusTopStart.map(TesseraTheme.scaledRadius) }
+        set { baseRadiusTopStart = newValue.map(TesseraTheme.unscaledRadius) }
+    }
+    public var radiusTopEnd: CGFloat? {
+        get { baseRadiusTopEnd.map(TesseraTheme.scaledRadius) }
+        set { baseRadiusTopEnd = newValue.map(TesseraTheme.unscaledRadius) }
+    }
+    public var radiusBottomStart: CGFloat? {
+        get { baseRadiusBottomStart.map(TesseraTheme.scaledRadius) }
+        set { baseRadiusBottomStart = newValue.map(TesseraTheme.unscaledRadius) }
+    }
+    public var radiusBottomEnd: CGFloat? {
+        get { baseRadiusBottomEnd.map(TesseraTheme.scaledRadius) }
+        set { baseRadiusBottomEnd = newValue.map(TesseraTheme.unscaledRadius) }
     }
 
     public var gap: CGFloat? { columnGap ?? rowGap }
@@ -107,7 +341,7 @@ extension TesseraTheme.Style {
             }
         }
     }
-    public var divider: TesseraTheme.ThemedColor? { ruleBottom }
+    public var divider: HazelColor? { ruleBottom }
     public var strong: Bool? { weight.map { $0 >= TesseraTheme.Font.weightStrong } }
     public var mono: Bool? { font == "mono" ? true : nil }
     public var nowrap: Bool? { whitespace == "nowrap" ? true : nil }
@@ -133,15 +367,41 @@ extension TesseraTheme.Style {
         }
     }
 
+    public mutating func setBaseRadius(_ value: CGFloat) {
+        baseRadiusTopStart = value
+        baseRadiusTopEnd = value
+        baseRadiusBottomStart = value
+        baseRadiusBottomEnd = value
+    }
+
+    public mutating func setPadding(top: CGFloat? = nil, bottom: CGFloat? = nil, start: CGFloat? = nil, end: CGFloat? = nil) {
+        if let top { paddingTop = top }
+        if let bottom { paddingBottom = bottom }
+        if let start { paddingStart = start }
+        if let end { paddingEnd = end }
+    }
+
+    public mutating func setPadding(x: CGFloat? = nil, y: CGFloat? = nil) {
+        if let x { paddingStart = x; paddingEnd = x }
+        if let y { paddingTop = y; paddingBottom = y }
+    }
+
+    public mutating func setPadding(_ all: CGFloat) {
+        paddingTop = all; paddingBottom = all; paddingStart = all; paddingEnd = all
+    }
+
     public var radiusTop: CGFloat? {
         guard let top = radiusTopStart, top != radiusBottomStart else { return nil }
         return top
     }
 
     /// Combines `self` with non-nil overrides from `other`.
-    public func merged(_ other: TesseraTheme.Style) -> TesseraTheme.Style {
+    public func merged(_ other: HazelStyle) -> HazelStyle {
         var out = self
-        if let v = other.material { out.apply(.material(v)) }
+        if let v = other.material {
+            out.background = nil
+            out.material = v
+        }
         if let v = other.layout { out.layout = v }
         if let v = other.columns { out.columns = v }
         if let v = other.wrap { out.wrap = v }
@@ -178,8 +438,8 @@ extension TesseraTheme.Style {
         if let v = other.zIndex { out.zIndex = v }
         if let v = other.pointerEvents { out.pointerEvents = v }
         if let v = other.background {
-            out.apply(.material(nil))
-            out.apply(.background(v))
+            out.material = nil
+            out.background = v
         }
         if let v = other.backgroundOverlay { out.backgroundOverlay = v }
         if let v = other.backgroundGradient { out.backgroundGradient = v }
@@ -190,10 +450,10 @@ extension TesseraTheme.Style {
         if let v = other.ruleBottom { out.ruleBottom = v }
         if let v = other.ruleTop { out.ruleTop = v }
         if let v = other.ruleStart { out.ruleStart = v }
-        if let v = other.radiusTopStart { out.radiusTopStart = v }
-        if let v = other.radiusTopEnd { out.radiusTopEnd = v }
-        if let v = other.radiusBottomStart { out.radiusBottomStart = v }
-        if let v = other.radiusBottomEnd { out.radiusBottomEnd = v }
+        if let v = other.baseRadiusTopStart { out.baseRadiusTopStart = v }
+        if let v = other.baseRadiusTopEnd { out.baseRadiusTopEnd = v }
+        if let v = other.baseRadiusBottomStart { out.baseRadiusBottomStart = v }
+        if let v = other.baseRadiusBottomEnd { out.baseRadiusBottomEnd = v }
         if let v = other.cornerShape { out.cornerShape = v }
         if let v = other.ring { out.ring = v }
         if let v = other.focusRing { out.focusRing = v }
@@ -239,28 +499,27 @@ extension TesseraTheme.Style {
         weight ?? TesseraTheme.Font.weightRegular
     }
 
-    /// The code step (`Font.monoStep`) or a recipe's `font == "mono"`: either draws in the system monospace, as
-    /// the web's `font.mono` does.
-    public var isMono: Bool { mono == true || (text ?? .body) == TesseraTheme.Font.monoStep }
+    /// The code step (`"code"`) or explicit `font == "mono"`: draws in the system monospace.
+    public var isMono: Bool { mono == true || (text ?? "body") == TesseraTheme.Font.monoStep }
 
-    /// Inter (or the system monospace for the code step) at the style's type step and weight.
+    /// Inter (or the system monospace for the code step) at the style's type role and weight.
     public func font(_ sizeClass: TesseraTheme.SizeClass) -> SwiftUI.Font {
-        let size = TesseraTheme.text(text ?? .body, sizeClass).size
+        let size = fontSize ?? TesseraTheme.textMetrics(text ?? "body", sizeClass).size
         if isMono { return .system(size: size, weight: Inter.systemWeight(fontWeight), design: .monospaced) }
         return Inter.font(size: size, weight: fontWeight)
     }
 
     /// The face `font(_:)` draws, for line metrics and bitmap text (system when Inter is not registered).
     public func uiFont(_ sizeClass: TesseraTheme.SizeClass) -> UIFont {
-        let size = TesseraTheme.text(text ?? .body, sizeClass).size
+        let size = fontSize ?? TesseraTheme.textMetrics(text ?? "body", sizeClass).size
         let weight = Inter.uiWeight(fontWeight)
         if isMono { return .monospacedSystemFont(ofSize: size, weight: weight) }
         return UIFont(name: Inter.faceName(fontWeight), size: size) ?? .systemFont(ofSize: size, weight: weight)
     }
 
-    /// The kern between glyphs: the type step's, plus 0.05em when the recipe asks for `wider`, or explicit points.
+    /// The kern between glyphs: the type role's tracking, plus 0.05em when `.wider`, or explicit points.
     public func tracking(_ sizeClass: TesseraTheme.SizeClass) -> CGFloat {
-        let metrics = TesseraTheme.text(text ?? .body, sizeClass)
+        let metrics = TesseraTheme.textMetrics(text ?? "body", sizeClass)
         switch tracking {
         case .wider: return metrics.tracking + 0.05 * metrics.size
         case .points(let value): return value
@@ -268,16 +527,16 @@ extension TesseraTheme.Style {
         }
     }
 
-    /// The line box: `leading` when the recipe sets one, else the type step's line height.
+    /// The line box: `leading` when set, else the type role's line height.
     public func lineHeight(_ sizeClass: TesseraTheme.SizeClass) -> CGFloat {
-        let metrics = TesseraTheme.text(text ?? .body, sizeClass)
+        let metrics = TesseraTheme.textMetrics(text ?? "body", sizeClass)
         return leading?.resolved(fontSize: metrics.size) ?? metrics.lineHeight
     }
 
-    /// The lines a text may take: one when it truncates or never wraps, else `lineClamp` (nil: any).
+    /// The lines a text may take: one when it truncates or never wraps, else `lineClamp`.
     public var lineLimit: Int? { (self.truncate == true || self.nowrap == true) ? 1 : lineClamp }
 
-    /// The axes `overflow` scrolls (`scrollX`, `scrollY`, `scroll`), nil when the recipe leaves it to the view.
+    /// The axes `overflow` scrolls (`scrollX`, `scrollY`, `scroll`), nil otherwise.
     public var scrollAxes: Axis.Set? {
         switch overflow {
         case .scrollX: .horizontal
@@ -322,8 +581,8 @@ extension TesseraTheme.Style {
         cornerShape == .round ? .circular : .continuous
     }
 
-    /// The box's outline when corners have different radii; nil for an even box, which stays a `RoundedRectangle`.
-    var unevenShape: UnevenRoundedRectangle? {
+    /// The box's outline when corners have different radii; nil for an even box.
+    public var unevenShape: UnevenRoundedRectangle? {
         let tl = min(radiusTopStart ?? 0, 1000)
         let tr = min(radiusTopEnd ?? 0, 1000)
         let bl = min(radiusBottomStart ?? 0, 1000)
@@ -334,9 +593,8 @@ extension TesseraTheme.Style {
             topTrailingRadius: tr, style: roundedCornerStyle)
     }
 
-    /// A border's stroke: solid, or for `borderStyle` `dashed` three widths on and three off, as
-    /// browsers draw a CSS dashed border.
-    func borderStroke(_ width: CGFloat) -> StrokeStyle {
+    /// A border's stroke: solid, or dashed (3 widths on, 3 off).
+    public func borderStroke(_ width: CGFloat) -> StrokeStyle {
         switch borderStyle {
         case .dashed: StrokeStyle(lineWidth: width, dash: [3 * width, 3 * width])
         case .dash(let on, let off): StrokeStyle(lineWidth: width, dash: [on, off])
@@ -346,39 +604,35 @@ extension TesseraTheme.Style {
 }
 
 extension View {
-    /// A style's text: font, tracking, ink (surface-aware) and a line box of the web's height (single-line labels).
-    public func hzText(_ style: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
+    /// A style's text: font, tracking, theme-aware ink, and line box height.
+    public func hzText(_ style: HazelStyle, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         modifier(HzTextModifier(style: style, sizeClass: sizeClass))
     }
 
-    /// A layout's gutter (`inset`): the style's 4-edge padding alone, no box.
-    public func hzInset(_ style: TesseraTheme.Style) -> some View {
+    /// A layout's gutter (`inset`): 4-edge padding alone, no box.
+    public func hzInset(_ style: HazelStyle) -> some View {
         padding(.leading, style.paddingStart ?? style.paddingX ?? 0)
             .padding(.trailing, style.paddingEnd ?? style.paddingX ?? 0)
             .padding(.top, style.paddingTop ?? style.paddingY ?? 0)
             .padding(.bottom, style.paddingBottom ?? style.paddingY ?? 0)
     }
 
-    /// A style's box: 4-edge padding, minimum size, fill, overlay/gradient, ring, corner radius, rules, transforms, opacity.
-    public func hzBox(_ style: TesseraTheme.Style) -> some View {
+    /// A style's box: 4-edge padding, minimum size, theme-aware fill, overlay/gradient, ring, corners, rules, transforms, opacity.
+    public func hzBox(_ style: HazelStyle) -> some View {
         modifier(HzBoxModifier(style: style))
     }
 
-    /// A control drawn smaller than a finger takes touches from at least 44pt around it; its layout
-    /// does not change. `edges` are the sides that may grow: leave out one flush against another
-    /// control, and the opposite side takes the whole shortfall.
+    /// Expands touch hit area to at least 44pt on allowed edges without affecting layout.
     public func hzHitTarget(_ edges: Edge.Set = .all) -> some View {
         contentShape(HitTarget(edges: edges))
     }
 
     /// A square of the style's `size` (an icon, an avatar, an icon-only control).
-    @ViewBuilder public func hzSize(_ style: TesseraTheme.Style) -> some View {
+    @ViewBuilder public func hzSize(_ style: HazelStyle) -> some View {
         if let size = style.size { frame(width: size, height: size) } else { self }
     }
 
-    /// Even an identity transform can change text wrapping and pixel alignment in SwiftUI.
-    /// Keep the native layout path for boxes whose style declares no transform.
-    @ViewBuilder fileprivate func hzTransform(_ style: TesseraTheme.Style) -> some View {
+    @ViewBuilder fileprivate func hzTransform(_ style: HazelStyle) -> some View {
         if style.scale != nil || style.rotate != nil {
             scaleEffect(style.scale ?? 1).rotationEffect(.degrees(style.rotate ?? 0))
         } else {
@@ -390,16 +644,15 @@ extension View {
         if on { monospacedDigit() } else { self }
     }
 
-    /// `lineClamp` when the recipe sets one; otherwise an outer line limit stays in force.
     @ViewBuilder fileprivate func hzLineLimit(_ lines: Int?) -> some View {
         if let lines { lineLimit(lines).truncationMode(.tail) } else { self }
     }
 }
 
 private struct HzTextModifier: ViewModifier {
-    let style: TesseraTheme.Style
+    let style: HazelStyle
     let sizeClass: TesseraTheme.SizeClass
-    @Environment(\.tesseraSurface) private var surface
+    @Environment(\.hazelTheme) private var theme
 
     func body(content: Content) -> some View {
         content
@@ -409,14 +662,14 @@ private struct HzTextModifier: ViewModifier {
             .textCase(style.uppercase == true ? .uppercase : nil)
             .multilineTextAlignment(style.textAlignment)
             .hzLineLimit(style.lineClamp)
-            .foregroundStyle(style.color?.color(for: surface) ?? Color.primary)
+            .foregroundStyle(style.color?.color(for: theme) ?? Color.primary)
             .frame(minHeight: style.lineHeight(sizeClass))
     }
 }
 
 private struct HzBoxModifier: ViewModifier {
-    let style: TesseraTheme.Style
-    @Environment(\.tesseraSurface) private var surface
+    let style: HazelStyle
+    @Environment(\.hazelTheme) private var theme
 
     func body(content: Content) -> some View {
         if let uneven = style.unevenShape {
@@ -436,21 +689,21 @@ private struct HzBoxModifier: ViewModifier {
             .frame(maxWidth: style.fill == true ? .infinity : nil, alignment: .leading)
             .background {
                 ZStack {
-                    shape.fill(style.background?.color(for: surface) ?? .clear)
+                    shape.fill(style.background?.color(for: theme) ?? .clear)
                     if let gradient = style.backgroundGradient {
                         shape.fill(linearGradient(gradient))
                     }
                     if let wash = style.backgroundOverlay {
-                        shape.fill(wash.color(for: surface))
+                        shape.fill(wash.color(for: theme))
                     }
                 }
             }
-            .overlay { if let ring = style.ring { shape.strokeBorder(ring.color.color(for: surface), lineWidth: ring.width) } }
+            .overlay { if let ring = style.ring { shape.strokeBorder(ring.color.color(for: theme), lineWidth: ring.width) } }
             .overlay(alignment: .top) {
-                if let ruleTop = style.ruleTop { Rectangle().fill(ruleTop.color(for: surface)).frame(height: 1) }
+                if let ruleTop = style.ruleTop { Rectangle().fill(ruleTop.color(for: theme)).frame(height: 1) }
             }
             .overlay(alignment: .bottom) {
-                if let divider = style.divider { Rectangle().fill(divider.color(for: surface)).frame(height: 1) }
+                if let divider = style.divider { Rectangle().fill(divider.color(for: theme)).frame(height: 1) }
             }
             .contentShape(shape)
             .hzTransform(style)
@@ -458,12 +711,12 @@ private struct HzBoxModifier: ViewModifier {
             .allowsHitTesting(style.allowsHitTesting ?? true)
     }
 
-    private func linearGradient(_ spec: TesseraTheme.LinearGradientSpec) -> LinearGradient {
+    private func linearGradient(_ spec: HazelStyle.LinearGradientSpec) -> LinearGradient {
         let radians = (spec.angle - 90) * .pi / 180
         let dx = cos(radians) * 0.5, dy = sin(radians) * 0.5
         let start = UnitPoint(x: 0.5 - dx, y: 0.5 - dy)
         let end = UnitPoint(x: 0.5 + dx, y: 0.5 + dy)
-        let stops = spec.stops.map { Gradient.Stop(color: $0.color.color(for: surface), location: $0.at) }
+        let stops = spec.stops.map { Gradient.Stop(color: $0.color.color(for: theme), location: $0.at) }
         return LinearGradient(stops: stops, startPoint: start, endPoint: end)
     }
 }
@@ -472,7 +725,7 @@ private struct HzBoxModifier: ViewModifier {
 private struct HitTarget: Shape {
     let edges: Edge.Set
 
-    private static let side = TesseraTheme.space["11"] ?? 0
+    private static var side: CGFloat { TesseraTheme.space("11") }
 
     func path(in rect: CGRect) -> Path {
         let (leading, trailing) = Self.split(Self.side - rect.width, edges.contains(.leading), edges.contains(.trailing))
@@ -481,7 +734,6 @@ private struct HitTarget: Shape {
                            width: rect.width + leading + trailing, height: rect.height + top + bottom))
     }
 
-    /// An axis's shortfall over its two edges: halved, or all of it on the only one that may grow.
     private static func split(_ shortfall: CGFloat, _ start: Bool, _ end: Bool) -> (CGFloat, CGFloat) {
         let short = max(0, shortfall)
         if start, end { return (short / 2, short / 2) }
@@ -492,7 +744,6 @@ private struct HitTarget: Shape {
 /// Inter, the web's own font files. The app registers them once at launch (`register()`); unregistered,
 /// SwiftUI falls back to the system font.
 public enum Inter {
-    /// Registers every `.ttf` in `folder` (default: the main bundle's `fonts`, from `scripts/fonts.py`).
     public static func register(from folder: URL? = Bundle.main.resourceURL?.appendingPathComponent("fonts")) {
         guard let folder, let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         else { return }
@@ -505,7 +756,6 @@ public enum Inter {
         .custom(faceName(weight), fixedSize: size)
     }
 
-    /// The registered face for a CSS weight (400, 500, 600, 700).
     public static func faceName(_ weight: Int) -> String {
         switch weight {
         case ..<450: "Inter-Regular"
@@ -515,7 +765,6 @@ public enum Inter {
         }
     }
 
-    /// The system font's weight for a CSS weight, for the monospace and fallback faces.
     public static func systemWeight(_ weight: Int) -> SwiftUI.Font.Weight {
         switch weight {
         case ..<450: .regular
@@ -525,7 +774,6 @@ public enum Inter {
         }
     }
 
-    /// `systemWeight` for UIKit.
     public static func uiWeight(_ weight: Int) -> UIFont.Weight {
         switch weight {
         case ..<450: .regular

@@ -10,14 +10,14 @@ struct HzTypingIndicator: View {
 
     var body: some View {
         let sc = TesseraTheme.SizeClass(sizeClass)
-        let recipe = TesseraTheme.Recipes.typingIndicator
+        let recipe = HazelControlStyles.typingIndicator
         let root = recipe.style(sizeClass: sc)
         let dots = recipe.style(part: "dots", sizeClass: sc)
         let dot = recipe.style(part: "dot", sizeClass: sc)
         let label = Self.text((node[prop: "names"]?.array ?? []).compactMap(\.string))
         if !label.isEmpty {
             HStack(spacing: root.gap ?? 0) {
-                TypingDots(size: dot.size ?? 6, gap: dots.gap ?? 4, color: dot.background ?? TesseraTheme.Colors.mutedFg)
+                TypingDots(size: dot.size ?? 6, gap: dots.gap ?? 4, color: dot.background?.themedColor() ?? TesseraTheme.resolvedColor(TesseraTheme.Colors.muted_fg))
                     .frame(width: (dot.size ?? 6) * 3 + (dots.gap ?? 4) * 2, height: dot.size ?? 6)
                     .accessibilityHidden(true)
                 Text(label).hzText(root, sc)

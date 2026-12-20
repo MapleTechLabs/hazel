@@ -23,7 +23,7 @@ struct HzScreen: View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
         // `surface` picks the ground and the bar: `sidebar`, a phone tab's `page`, `detail`, `panel`.
-        let root = TesseraTheme.Recipes.screen.style(options: node.screenOptions, sizeClass: sizeClass)
+        let root = HazelControlStyles.screen.style(options: node.screenOptions, sizeClass: sizeClass)
         let title = node[prop: "title"]?.string ?? ""
         let centered = node[prop: "surface"]?.string == "centered"
         if navigationBar {
@@ -39,7 +39,7 @@ struct HzScreen: View {
                 : (presentation.navigationTitle ?? (large ? .large : .inline))
             let leadingTitle = presentation.navigationTitle == nil && stackRoot && !title.isEmpty
                 && lead == nil && !centered && !large
-            let titleStyle = TesseraTheme.Recipes.screen.style(part: "title", options: ["surface": "page"], sizeClass: sizeClass)
+            let titleStyle = HazelControlStyles.screen.style(part: "title", options: ["surface": "page"], sizeClass: sizeClass)
             // The system bar keeps the swipe back; its back button belongs to the stack (`pop`).
             // A screen with no content (a page's header, drawn over its own content) only sets the bar
             // and its heading (the subtitle, `meta`: a customer channel's card): no height beyond it.
@@ -105,7 +105,7 @@ struct HzScreen: View {
                 // An explicit `back` shows at every size.
                 let compactBack = node[prop: "compactBack"]?.bool == true
                 let back = node[prop: "back"]?.bool == true || (compactBack && sizeClass == .compact)
-                let large = TesseraTheme.Recipes.screen.style(
+                let large = HazelControlStyles.screen.style(
                     part: "largeTitle", options: node.screenOptions, flags: node.flag("largeTitle") ? ["largeTitle"] : [],
                     sizeClass: sizeClass)
                 let detachedTitle = !centered && large.hidden == false && !title.isEmpty
@@ -133,7 +133,7 @@ private struct BarRow: View {
     let sizeClass: TesseraTheme.SizeClass
 
     var body: some View {
-        let toolbar = TesseraTheme.Recipes.screen.style(part: "toolbar", sizeClass: sizeClass)
+        let toolbar = HazelControlStyles.screen.style(part: "toolbar", sizeClass: sizeClass)
         HStack(spacing: toolbar.gap ?? 0) { ChildrenView(tree: tree, node: slot) }
             .tint(.primary)
             .fixedSize(horizontal: true, vertical: false)
@@ -153,7 +153,7 @@ private struct ScreenHeader: View {
     @State private var hovering = false
 
     var body: some View {
-        let recipe = TesseraTheme.Recipes.screen
+        let recipe = HazelControlStyles.screen
         let options = node.screenOptions
         let header = recipe.style(part: "header", options: options, sizeClass: sizeClass)
         let titleStyle = recipe.style(part: "title", options: options, sizeClass: sizeClass)
@@ -183,7 +183,7 @@ private struct ScreenHeader: View {
                     }
                     if let titleIcon {
                         StructureIcon.image(titleIcon).resizable().scaledToFit()
-                            .frame(width: TesseraTheme.space["4"] ?? 16, height: TesseraTheme.space["4"] ?? 16)
+                            .frame(width: TesseraTheme.space("4"), height: TesseraTheme.space("4"))
                             .foregroundStyle(titleStyle.color?.color ?? Color.primary)
                             .accessibilityHidden(true)
                     }
@@ -201,7 +201,7 @@ private struct ScreenHeader: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: toolbar.gap ?? 0) { SlotView(tree: tree, node: node, name: "toolbar") }
-                .foregroundStyle(TesseraTheme.Colors.fg3.color)
+                .foregroundStyle(TesseraTheme.resolvedColor(TesseraTheme.Colors.fg_3).color)
         }
         .padding(.horizontal, header.paddingX ?? 0)
         // Inside the minimum height, as the web's border box: a one-line bar stays `minHeight` tall.
@@ -216,7 +216,7 @@ private struct ScreenHeader: View {
     /// page's is an arrow in a 40pt square.
     private func backFace(pressed: Bool) -> some View {
         // A recipe's interaction states are the root's; the web draws the back button's own in CSS.
-        let style = TesseraTheme.Recipes.screen.style(part: "back", options: node.screenOptions, sizeClass: sizeClass)
+        let style = HazelControlStyles.screen.style(part: "back", options: node.screenOptions, sizeClass: sizeClass)
         let active = pressed || hovering
         let shape = RoundedRectangle(cornerRadius: style.radius ?? 0, style: .continuous)
         let arrow = node.screenOptions["surface"] == "detail"
@@ -226,8 +226,8 @@ private struct ScreenHeader: View {
             .scaleEffect(x: arrow ? 1 : -1)
             .padding(style.paddingX ?? 0)
             .hzSize(style)
-            .foregroundStyle(active ? TesseraTheme.Colors.fg.color : style.color?.color ?? Color.primary)
-            .background(shape.fill(active ? TesseraTheme.Colors.wash.color : .clear))
+            .foregroundStyle(active ? TesseraTheme.resolvedColor(TesseraTheme.Colors.fg).color : style.color?.color ?? Color.primary)
+            .background(shape.fill(active ? TesseraTheme.resolvedColor(TesseraTheme.Colors.wash).color : .clear))
             .hzHitTarget()
             .padding(.leading, -(style.bleedX ?? 0))
     }
@@ -251,8 +251,8 @@ private struct ScreenContent: View {
 
     var body: some View {
         let options = node.screenOptions
-        let style = TesseraTheme.Recipes.screen.style(part: "content", options: options, sizeClass: sizeClass)
-        let root = TesseraTheme.Recipes.screen.style(options: options, sizeClass: sizeClass)
+        let style = HazelControlStyles.screen.style(part: "content", options: options, sizeClass: sizeClass)
+        let root = HazelControlStyles.screen.style(options: options, sizeClass: sizeClass)
         // `fill`: the content has the whole height and scrolls itself.
         let fills = node[prop: "fill"]?.bool == true
         let content = tree.content(of: node)
@@ -264,7 +264,7 @@ private struct ScreenContent: View {
         } : nil
         // As the web's sticky slot after the last row: 16pt, the 56pt action, then the content's padding.
         let floating = tree.slot("floatingAction", of: node) != nil
-        let reserve = floating ? (TesseraTheme.space["4"] ?? 0) + (TesseraTheme.space["14"] ?? 0) : 0
+        let reserve = floating ? TesseraTheme.space("4") + TesseraTheme.space("14") : 0
         // A centred screen pads itself (the card's page: 24pt, 48pt wide) and its rows run in that.
         let centered = heading == .card
         let column = VStack(alignment: .leading, spacing: 0) {
@@ -272,7 +272,7 @@ private struct ScreenContent: View {
                 // In the single-column layout the brand sits above the card. Let
                 // a larger accessibility size request more than the default 64pt.
                 ChildrenView(tree: tree, node: aside)
-                    .frame(minHeight: TesseraTheme.space["16"] ?? 64, alignment: .topLeading)
+                    .frame(minHeight: TesseraTheme.space("16"), alignment: .topLeading)
             }
             VStack(alignment: .leading, spacing: 0) {
                 ScreenHeading(tree: tree, node: node, sizeClass: sizeClass, kind: heading)
@@ -295,7 +295,7 @@ private struct ScreenContent: View {
                         if let composer {
                             // Closer to the edges than the rows (8pt), 8pt clear of the keyboard, and
                             // without it 8pt into the home indicator's inset (the full inset reads as a gap).
-                            let lift = TesseraTheme.space["2"] ?? 0
+                            let lift = TesseraTheme.space("2")
                             NodeView(tree: tree, node: composer)
                                 .padding(.horizontal, ScreenChildren.bleeds(composer) ? 0 : lift)
                                 .padding(.bottom, keyboardUp ? lift : -lift)
@@ -314,7 +314,7 @@ private struct ScreenContent: View {
         .overlay(alignment: .bottomTrailing) {
             // The web's sticky `bottom: space-4`, the same on every surface (the reserve above clears it):
             // a `page` has no content padding of its own to lift it by.
-            FloatingAction(tree: tree, node: node).padding(.bottom, TesseraTheme.space["4"] ?? 0)
+            FloatingAction(tree: tree, node: node).padding(.bottom, TesseraTheme.space("4"))
         }
     }
 
@@ -345,7 +345,7 @@ private struct ScreenChildren: View {
 
     var body: some View {
         let _ = RenderCounter.recordList(node.id)
-        let margin = margin ?? TesseraTheme.space["4"] ?? 0
+        let margin = margin ?? TesseraTheme.space("4")
         ForEach(node.children, id: \.self) { id in
             if id != except, let child = tree.node(id), child.tag != "ts:slot" {
                 NodeView(tree: tree, node: child)
@@ -364,14 +364,14 @@ private struct FloatingAction: View {
 
     var body: some View {
         if let slot = tree.slot("floatingAction", of: node) {
-            let side = TesseraTheme.space["14"] ?? 0
+            let side = TesseraTheme.space("14")
             // A circle at every radius preset: the radius is set, not taken from a token.
-            let disc = { var disc = TesseraTheme.Style(background: TesseraTheme.Colors.primary, shadow: "lg"); disc.radius = side / 2; return disc }()
+            let disc = { var disc = HazelStyle(background: .token(TesseraTheme.Colors.primary), shadow: "lg"); disc.radius = side / 2; return disc }()
             HStack(spacing: 0) { ChildrenView(tree: tree, node: slot) }
                 .frame(width: side, height: side)
-                .background(Circle().fill(TesseraTheme.Colors.primary.color))
+                .background(Circle().fill(TesseraTheme.resolvedColor(TesseraTheme.Colors.primary).color))
                 .hzShadow(disc)
-                .padding(.trailing, TesseraTheme.space["4"] ?? 0)
+                .padding(.trailing, TesseraTheme.space("4"))
         }
     }
 }
@@ -388,7 +388,7 @@ struct ScreenHeading: View {
     let kind: Kind
 
     var body: some View {
-        let recipe = TesseraTheme.Recipes.screen
+        let recipe = HazelControlStyles.screen
         let subtitle = node[prop: "subtitle"]?.string.flatMap { $0.isEmpty ? nil : $0 }
         let meta = tree.slot("meta", of: node).flatMap { $0.children.isEmpty ? nil : $0 }
         switch kind {
@@ -413,7 +413,7 @@ struct ScreenHeading: View {
                     if let subtitle {
                         Text(subtitle).hzText(recipe.style(part: "subtitle", options: options, sizeClass: sizeClass), sizeClass)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, title.isEmpty ? 0 : TesseraTheme.space["2"] ?? 8)
+                            .padding(.top, title.isEmpty ? 0 : TesseraTheme.space("2"))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -427,8 +427,8 @@ struct ScreenHeading: View {
                     ScreenMeta(tree: tree, node: node, sizeClass: sizeClass)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, TesseraTheme.space["4"] ?? 0)
-                .padding(.vertical, TesseraTheme.space["2"] ?? 0)
+                .padding(.horizontal, TesseraTheme.space("4"))
+                .padding(.vertical, TesseraTheme.space("2"))
             }
         }
     }
@@ -447,7 +447,7 @@ private struct ScreenMeta: View {
 
     var body: some View {
         if let meta = tree.slot("meta", of: node), !meta.children.isEmpty {
-            HStack(spacing: TesseraTheme.Recipes.screen.style(part: "meta", sizeClass: sizeClass).gap ?? 0) {
+            HStack(spacing: HazelControlStyles.screen.style(part: "meta", sizeClass: sizeClass).gap ?? 0) {
                 ChildrenView(tree: tree, node: meta)
             }
             .fixedSize()
@@ -468,7 +468,7 @@ private struct ScreenCrumbs: View {
     var body: some View {
         let crumbs = (node[prop: "crumbs"]?.array ?? []).compactMap { $0.object?["label"]?.string }
         if !crumbs.isEmpty {
-            let recipe = TesseraTheme.Recipes.screen
+            let recipe = HazelControlStyles.screen
             let row = recipe.style(part: "crumbs", sizeClass: sizeClass)
             let separator = recipe.style(part: "crumbSeparator", sizeClass: sizeClass)
             HStack(spacing: row.gap ?? 0) {
@@ -480,7 +480,7 @@ private struct ScreenCrumbs: View {
                     }
                     if index == crumbs.count - 1, !leadsTitle {
                         Text(label).lineLimit(1).font(row.font(sizeClass).weight(.medium))
-                            .foregroundStyle(TesseraTheme.Colors.fg.color)
+                            .foregroundStyle(TesseraTheme.resolvedColor(TesseraTheme.Colors.fg).color)
                     } else {
                         Button {
                             _ = tree.fire(node.id, "crumb", .object(["index": .number(Double(index))]))

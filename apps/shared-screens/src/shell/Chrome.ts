@@ -107,7 +107,7 @@ export const OrgSwitcher = Tessera.component({
 			.trigger(
 				h.item
 					.title(orgName)
-					.style("switcher")
+					.appearance("switcher")
 					.leading(
 						h.avatar
 							.name(orgName)
@@ -163,7 +163,7 @@ export const AccountMenu = Tessera.component({
 				h.item
 					.title(emoji === null ? name : `${name} ${emoji}`)
 					.subtitle(email)
-					.style("account")
+					.appearance("account")
 					.leading(
 						h.avatar
 							.name(name)

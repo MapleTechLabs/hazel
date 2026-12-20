@@ -24,7 +24,7 @@ struct HzCommandPalette: View {
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let panel = TesseraTheme.Recipes.commandPalette.style(part: "panel", sizeClass: sizeClass)
+        let panel = HazelControlStyles.commandPalette.style(part: "panel", sizeClass: sizeClass)
         let open = node.flag("open")
         if node.overlayInPlace {
             if open {
@@ -32,7 +32,7 @@ struct HzCommandPalette: View {
                     .hzOverlayPanel(panel)
                     .hzEnter("commandPalette", part: "panel", sizeClass: sizeClass)
                     .frame(maxWidth: Self.regularWidth)
-                    .padding(TesseraTheme.space["6"] ?? 24)
+                    .padding(TesseraTheme.space("6"))
                     .frame(maxWidth: .infinity)
                     .hzOverlayScrim("commandPalette", sizeClass)
             }
@@ -43,7 +43,7 @@ struct HzCommandPalette: View {
                         .presentationDetents([.large])
                         .presentationSizing(.form)
                         .presentationDragIndicator(.visible)
-                        .presentationBackground(panel.background?.color ?? TesseraTheme.Colors.overlay.color)
+                        .presentationBackground(panel.background?.color ?? TesseraTheme.resolvedColor(TesseraTheme.Colors.overlay).color)
                 }
         }
     }
@@ -87,8 +87,8 @@ private struct PaletteBody: View {
     @FocusState private var focused: Bool
     @State private var highlighted: String?
 
-    private var recipe: TesseraTheme.Recipe { TesseraTheme.Recipes.commandPalette }
-    private func style(_ part: String) -> TesseraTheme.Style { recipe.style(part: part, sizeClass: sizeClass) }
+    private var recipe: HazelStyleSheet { HazelControlStyles.commandPalette }
+    private func style(_ part: String) -> HazelStyle { recipe.style(part: part, sizeClass: sizeClass) }
 
     var body: some View {
         let formPage = node.overlayText("title") != nil
@@ -103,7 +103,7 @@ private struct PaletteBody: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle((style("panel").color ?? TesseraTheme.Colors.fg).color)
+        .foregroundStyle((style("panel").color ?? .token(TesseraTheme.Colors.fg)).color)
         .onAppear { input.attach(tree, node) }
         .onChange(of: node.props["query"], initial: true) { _, value in
             input.attach(tree, node)
@@ -153,7 +153,7 @@ private struct PaletteBody: View {
                     ProgressView().controlSize(.small).accessibilityLabel("Loading")
                 } else {
                     HazelIcon(name: "search", size: icon.size)
-                        .foregroundStyle((icon.color ?? TesseraTheme.Colors.mutedFg).color)
+                        .foregroundStyle((icon.color ?? .token(TesseraTheme.Colors.muted_fg)).color)
                         .accessibilityHidden(true)
                 }
             }
@@ -163,11 +163,11 @@ private struct PaletteBody: View {
                 // Nothing to run until the screen answers this query: Return would pick the last
                 // query's first hit. The answer's draw highlights its own first (`onChange` of `query`).
                 highlighted = nil
-            }), prompt: Text(placeholder).foregroundStyle(TesseraTheme.Colors.mutedFg.color)) {
+            }), prompt: Text(placeholder).foregroundStyle(TesseraTheme.resolvedColor(TesseraTheme.Colors.muted_fg).color)) {
                 Text("Quick search")
             }
             .font(text.font(sizeClass))
-            .foregroundStyle((text.color ?? TesseraTheme.Colors.fg).color)
+            .foregroundStyle((text.color ?? .token(TesseraTheme.Colors.fg)).color)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .submitLabel(.go)
@@ -189,14 +189,14 @@ private struct PaletteBody: View {
             Button("Cancel") { tree.fire(node.id, "dismiss") }
                 .buttonStyle(.plain)
                 .font(style("itemDescription").font(sizeClass))
-                .foregroundStyle(TesseraTheme.Colors.mutedFg.color)
+                .foregroundStyle(TesseraTheme.resolvedColor(TesseraTheme.Colors.muted_fg).color)
                 .frame(minHeight: TableMetrics.target)
-                .padding(.leading, TesseraTheme.space["1"] ?? 4)
+                .padding(.leading, TesseraTheme.space("1"))
         }
         .padding(.horizontal, field.paddingX ?? 0)
         .padding(.vertical, field.paddingY ?? 0)
         .overlay(alignment: .bottom) {
-            Rectangle().fill((field.divider ?? TesseraTheme.Colors.border).color).frame(height: 1)
+            Rectangle().fill((field.divider ?? .token(TesseraTheme.Colors.border)).color).frame(height: 1)
         }
     }
 
@@ -249,8 +249,8 @@ private struct PaletteBody: View {
         return HStack(spacing: header.gap ?? 0) {
             if tree.handles(node.id, "back") {
                 Button { tree.fire(node.id, "back") } label: {
-                    HazelIcon(name: "chevron-left", size: TesseraTheme.space["4"])
-                        .foregroundStyle((back.color ?? TesseraTheme.Colors.mutedFg).color)
+                    HazelIcon(name: "chevron-left", size: TesseraTheme.space("4"))
+                        .foregroundStyle((back.color ?? .token(TesseraTheme.Colors.muted_fg)).color)
                         .frame(width: back.size ?? 24, height: back.size ?? 24)
                         .contentShape(Rectangle().inset(by: -((TableMetrics.target - (back.size ?? 24)) / 2)))
                 }
@@ -260,7 +260,7 @@ private struct PaletteBody: View {
             Text(node.overlayText("title") ?? "").lineLimit(1).hzText(title, sizeClass)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
-            OverlayCloseButton(style: back.merged(TesseraTheme.Style(size: TesseraTheme.space["4"])), label: "Close") {
+            OverlayCloseButton(style: back.merged(HazelStyle(size: TesseraTheme.space("4"))), label: "Close") {
                 tree.fire(node.id, "dismiss")
             }
             .frame(minWidth: TableMetrics.target, minHeight: TableMetrics.target)
@@ -268,7 +268,7 @@ private struct PaletteBody: View {
         .padding(.horizontal, header.paddingX ?? 0)
         .padding(.vertical, max(0, (header.paddingY ?? 0) - (TableMetrics.target - (back.size ?? 24)) / 2))
         .overlay(alignment: .bottom) {
-            Rectangle().fill((header.divider ?? TesseraTheme.Colors.border).color).frame(height: 1)
+            Rectangle().fill((header.divider ?? .token(TesseraTheme.Colors.border)).color).frame(height: 1)
         }
     }
 
@@ -300,7 +300,7 @@ private struct PaletteRow: View {
     }
 
     private func face(pressed: Bool) -> some View {
-        let recipe = TesseraTheme.Recipes.commandPalette
+        let recipe = HazelControlStyles.commandPalette
         let row = recipe.style(part: "item", sizeClass: sizeClass)
         let icon = recipe.style(part: "itemIcon", sizeClass: sizeClass)
         let face = recipe.style(part: "itemFace", sizeClass: sizeClass)
@@ -315,7 +315,7 @@ private struct PaletteRow: View {
                     .environment(\.hzAvatarRadius, side / 2)
             } else if let name = item.icon {
                 HazelIcon(name: name, size: icon.size)
-                    .foregroundStyle((icon.color ?? TesseraTheme.Colors.fg2).color)
+                    .foregroundStyle((icon.color ?? .token(TesseraTheme.Colors.fg_2)).color)
             }
             Text(item.label).lineLimit(1).hzText(row.merged(label), sizeClass)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -326,7 +326,7 @@ private struct PaletteRow: View {
         .padding(.horizontal, row.paddingX ?? 0)
         .padding(.vertical, row.paddingY ?? 0)
         .frame(minHeight: TableMetrics.target)
-        .background(shape.fill(highlighted || pressed ? TesseraTheme.Colors.washStrong.color : .clear))
+        .background(shape.fill(highlighted || pressed ? TesseraTheme.resolvedColor(TesseraTheme.Colors.wash_strong).color : .clear))
         .contentShape(shape)
     }
 }

@@ -739,7 +739,7 @@ const reasoning = (h: H, model: Model, item: ItemRow) => {
 
 const stepIcon = (h: H, item: ItemRow) =>
 	item.status === "running"
-		? h.progress.style("inline").label("Running")
+		? h.progress.appearance("inline").label("Running")
 		: h.icon.name(item.status === "failed" ? "warning" : "code")
 
 const step = (h: H, item: ItemRow) =>
@@ -795,7 +795,7 @@ const question = (h: H, model: Model, item: ItemRow, data: QuestionData) => {
 								)
 						: h.choiceGroup
 								.label(entry.question)
-								.style("chips")
+								.appearance("chips")
 								.multiple(entry.multiSelect === true)
 								.options(
 									options.map((option) => ({
@@ -913,7 +913,7 @@ const timeline = (h: H, model: Model) => {
 					.align("center")
 					.density("compact")
 					.children(
-						h.progress.style("inline"),
+						h.progress.appearance("inline"),
 						h.text.role("label").tone("muted").children("Working…"),
 					)
 			: null,
@@ -1006,7 +1006,7 @@ const body = (h: H, model: Model) => {
 	const isConnected = model.connection !== "NotConnected" && model.connection !== "Expired"
 	// Until it is known whether T3 Code is linked, a new chat offers nothing to send.
 	if (model.connection === "Checking" && model.threadId === null)
-		return [h.progress.style("spinner").label("Checking T3 Code")]
+		return [h.progress.appearance("spinner").label("Checking T3 Code")]
 	if (!isConnected && model.threadId === null) return [connectState(h, model)]
 	return [
 		timeline(h, model),

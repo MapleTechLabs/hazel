@@ -384,7 +384,7 @@ export const SetStatusModalNoDeps = Tessera.component({
 				// HAZEL-GAP(p4-status-preset-chips): today's presets are small outline buttons, emoji and text apart.
 				h.choiceGroup
 					.label("Quick presets")
-					.style("chips")
+					.appearance("chips")
 					.options(
 						STATUS_PRESETS.map((preset) => ({
 							value: preset.message,

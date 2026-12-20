@@ -480,7 +480,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
             if let image = images[key] {
                 present(key, image.contents, on: layer)
             } else if isPlaceholder(i) {
-                layer.backgroundColor = TesseraTheme.Colors.muted.ui(c.dark).cgColor
+                layer.backgroundColor = TesseraTheme.resolvedColor(TesseraTheme.Colors.muted).ui(c.dark).cgColor
             } else if firstPaint {
                 // The first frame: draw what is in view here, so it never shows blank rows.
                 let layout = layouts[key] ?? Self.make(key, entries[i], c)
@@ -812,7 +812,7 @@ public final class MessageListView: UIView, UIScrollViewDelegate, UIGestureRecog
         clear.addAttribute(.foregroundColor, value: UIColor.clear, range: NSRange(location: 0, length: clear.length))
         clear.removeAttribute(.backgroundColor, range: NSRange(location: 0, length: clear.length))
         view.attributedText = clear
-        view.tintColor = TesseraTheme.Colors.primary.ui(context.dark)
+        view.tintColor = TesseraTheme.resolvedColor(TesseraTheme.Colors.primary).ui(context.dark)
         addSubview(view)
         selection = view
         view.becomeFirstResponder()

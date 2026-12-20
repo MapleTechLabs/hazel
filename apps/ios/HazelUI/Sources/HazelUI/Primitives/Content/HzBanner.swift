@@ -10,10 +10,10 @@ struct HzBanner: View {
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let options = node.options(["tone", "style"])
-        let part = { (name: String?) in TesseraTheme.Recipes.banner.style(part: name, options: options, sizeClass: sizeClass) }
+        let options = node.options(["tone", "appearance"])
+        let part = { (name: String?) in HazelControlStyles.banner.style(part: name, options: options, sizeClass: sizeClass) }
         let root = part(nil), icon = part("icon"), content = part("content"), dismiss = part("dismiss")
-        let bar = options["style"] == "bar"
+        let bar = options["appearance"] == "bar"
         let title = node[prop: "title"]?.string ?? ""
         let description = node[prop: "description"]?.string ?? ""
         HStack(alignment: bar ? .center : .top, spacing: root.gap ?? 0) {
@@ -64,7 +64,7 @@ struct HzBanner: View {
     }
 
     /// A text part with the root's text role and ink where it sets none (CSS inherits them).
-    static func inherit(_ part: TesseraTheme.Style, _ root: TesseraTheme.Style) -> TesseraTheme.Style {
+    static func inherit(_ part: HazelStyle, _ root: HazelStyle) -> HazelStyle {
         var out = part
         out.text = part.text ?? root.text
         out.color = part.color ?? root.color

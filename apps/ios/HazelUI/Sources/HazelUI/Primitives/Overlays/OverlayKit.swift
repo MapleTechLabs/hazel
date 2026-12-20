@@ -136,7 +136,7 @@ enum OverlayIcon {
 /// An icon part (`itemIcon`, `close`, `buttonIcon`): the catalog icon at the part's size and ink.
 struct OverlayPartIcon: View {
     let name: String
-    let style: TesseraTheme.Style
+    let style: HazelStyle
 
     var body: some View {
         HazelIcon(name: name, size: style.size).foregroundStyle(style.color?.color ?? Color.primary)
@@ -147,7 +147,7 @@ struct OverlayPartIcon: View {
 
 extension View {
     /// A recipe's floating panel: `hzBox`, plus its hairline border and shadow.
-    func hzOverlayPanel(_ style: TesseraTheme.Style) -> some View {
+    func hzOverlayPanel(_ style: HazelStyle) -> some View {
         let shape = RoundedRectangle(cornerRadius: min(style.radius ?? 0, 1000), style: .continuous)
         return hzBox(style)
             .overlay {
@@ -160,14 +160,14 @@ extension View {
 
     /// A presented panel's backing, edge to edge under the system's sheet or popover: the recipe
     /// panel's own fill (`overlay`), so what it holds (a wash, a selected row) stacks as in place.
-    func hzPresentationBackground(_ style: TesseraTheme.Style) -> some View {
+    func hzPresentationBackground(_ style: HazelStyle) -> some View {
         presentationBackground(style.background?.color ?? .clear)
     }
 
     /// The scrim a modal specimen sits on (token `scrim`, `overlay-tokens`), fading in with the
     /// recipe's backdrop motion for `tag`.
     func hzOverlayScrim(_ tag: String, _ sizeClass: TesseraTheme.SizeClass) -> some View {
-        background { TesseraTheme.Colors.scrim.color.hzEnter(tag, part: "panel", backdrop: true, sizeClass: sizeClass) }
+        background { TesseraTheme.resolvedColor(TesseraTheme.Colors.scrim).color.hzEnter(tag, part: "panel", backdrop: true, sizeClass: sizeClass) }
     }
 }
 
@@ -187,7 +187,7 @@ struct OverlayShadow: ViewModifier {
 /// A close or dismiss button: the recipe's `close` part (its box, radius and ink) around the `close`
 /// icon at the web's 16pt, washed while pressed, taking touches from 44pt.
 struct OverlayCloseButton: View {
-    let style: TesseraTheme.Style
+    let style: HazelStyle
     let label: String
     let action: () -> Void
 
@@ -199,10 +199,10 @@ struct OverlayCloseButton: View {
 
     /// As the web's `[data-ts-part="close"]` under a pointer: the stronger wash and full ink.
     private func face(pressed: Bool) -> some View {
-        HazelIcon(name: "close", size: TesseraTheme.space["4"])
-            .foregroundStyle(pressed ? TesseraTheme.Colors.fg.color : style.color?.color ?? Color.primary)
+        HazelIcon(name: "close", size: TesseraTheme.space("4"))
+            .foregroundStyle(pressed ? TesseraTheme.resolvedColor(TesseraTheme.Colors.fg).color : style.color?.color ?? Color.primary)
             .hzSize(style)
-            .background(style.shape.fill(pressed ? TesseraTheme.Colors.washStrong.color : .clear))
+            .background(style.shape.fill(pressed ? TesseraTheme.resolvedColor(TesseraTheme.Colors.wash_strong).color : .clear))
             .hzHitTarget()
     }
 }

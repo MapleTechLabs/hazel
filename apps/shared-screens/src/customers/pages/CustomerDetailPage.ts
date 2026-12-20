@@ -647,7 +647,7 @@ export const CustomerDetailPageNoDeps = CustomerDetailDef.make({
 									.size("small")
 									.on("press", CustomerDetailMessage.PressedRetryDetail()),
 							)
-					: h.progress.style("spinner").label("Loading customer..."),
+					: h.progress.appearance("spinner").label("Loading customer..."),
 			)
 		// Drawn in one of two places by size class, so each place builds its own.
 		const panel = () =>

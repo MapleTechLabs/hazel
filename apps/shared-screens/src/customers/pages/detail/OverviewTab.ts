@@ -271,7 +271,7 @@ const signalRow = (h: H, signal: SignalRow, index: number) => {
 				.density("compact")
 				.wrap()
 				.children(
-					h.badge.style("plain").severity(signal.severity),
+					h.badge.appearance("plain").severity(signal.severity),
 					h.text.role("label").strong().children(signal.title),
 					h.text
 						.role("caption")

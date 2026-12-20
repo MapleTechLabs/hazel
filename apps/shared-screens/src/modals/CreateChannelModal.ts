@@ -157,7 +157,7 @@ export const CreateChannelModalNoDeps = CreateChannelDef.make({
 					.value(model.channelType)
 					.on("change", ({ value }) => CreateChannelMessage.ChangedChannelType({ value })),
 				h.toggle
-					.style("checkbox")
+					.appearance("checkbox")
 					.label("Add all members to this channel")
 					.checked(model.addAllMembers)
 					.on("change", ({ checked }) => CreateChannelMessage.ToggledAddAllMembers({ checked })),

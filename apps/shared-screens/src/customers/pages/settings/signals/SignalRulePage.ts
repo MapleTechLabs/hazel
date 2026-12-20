@@ -33,7 +33,7 @@ export const SignalRulePage = Tessera.component({
 			return h.screen
 				.key("signal-rule")
 				.surface("page")
-				.children(h.progress.style("spinner").label("Loading the rule…"))
+				.children(h.progress.appearance("spinner").label("Loading the rule…"))
 		// A new rule and each saved one are their own editor: a fresh form for each.
 		const key: string = ruleId ?? `new:${template ?? ""}`
 		return RuleEditor(h, {

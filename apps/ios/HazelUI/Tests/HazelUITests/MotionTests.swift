@@ -3,11 +3,11 @@ import SwiftUI
 import XCTest
 @testable import HazelUI
 
-/// The motion layer (`packages/ui/MOTION.md`): what plays comes from `TesseraTheme.Motion`, an exit
+/// The motion layer (`packages/ui/MOTION.md`): what plays comes from `HazelMotion`, an exit
 /// holds its node until it ends, and Reduce Motion finishes at once.
 @MainActor
 final class MotionTests: XCTestCase {
-    typealias M = TesseraTheme.Motion
+    typealias M = HazelMotion
 
     override func tearDown() async throws {
         HazelMotion.enabled = false

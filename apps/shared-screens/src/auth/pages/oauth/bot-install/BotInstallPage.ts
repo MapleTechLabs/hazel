@@ -231,7 +231,7 @@ const signInButton = (h: H, model: BotInstallModel) =>
 		.on("press", BotInstallMessage.PressedSignIn())
 
 const targets = (h: H, model: BotInstallModel) => {
-	if (model.targets === null) return h.progress.style("spinner").label("Loading workspaces...")
+	if (model.targets === null) return h.progress.appearance("spinner").label("Loading workspaces...")
 	if (model.targets.length === 0)
 		// HAZEL-GAP(p4-text-alert): today's line is `role=alert`.
 		return h.text
@@ -243,7 +243,7 @@ const targets = (h: H, model: BotInstallModel) => {
 	return h.choiceGroup
 		.key("targets")
 		.label("Install in")
-		.style("cards")
+		.appearance("cards")
 		.options(
 			model.targets.map((target) =>
 				target.logoUrl === null

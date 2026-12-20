@@ -7,16 +7,16 @@ struct LogoMark: View {
     let initials: String
     let src: String?
     let side: CGFloat
-    var radius: CGFloat = TesseraTheme.radius["sm"] ?? 4
+    var radius: CGFloat = TesseraTheme.resolvedRadius("sm")
 
     /// The web's `TINTS`: the theme's subtle pairs, then secondary.
     static let tints: [(TesseraTheme.ThemedColor, TesseraTheme.ThemedColor)] = [
-        (TesseraTheme.Colors.primarySubtle, TesseraTheme.Colors.primarySubtleFg),
-        (TesseraTheme.Colors.infoSubtle, TesseraTheme.Colors.infoSubtleFg),
-        (TesseraTheme.Colors.successSubtle, TesseraTheme.Colors.successSubtleFg),
-        (TesseraTheme.Colors.warningSubtle, TesseraTheme.Colors.warningSubtleFg),
-        (TesseraTheme.Colors.dangerSubtle, TesseraTheme.Colors.dangerSubtleFg),
-        (TesseraTheme.Colors.secondary, TesseraTheme.Colors.secondaryFg),
+        (TesseraTheme.resolvedColor(TesseraTheme.Colors.primary_subtle), TesseraTheme.resolvedColor(TesseraTheme.Colors.primary_subtle_fg)),
+        (TesseraTheme.resolvedColor(TesseraTheme.Colors.info_subtle), TesseraTheme.resolvedColor(TesseraTheme.Colors.info_subtle_fg)),
+        (TesseraTheme.resolvedColor(TesseraTheme.Colors.success_subtle), TesseraTheme.resolvedColor(TesseraTheme.Colors.success_subtle_fg)),
+        (TesseraTheme.resolvedColor(TesseraTheme.Colors.warning_subtle), TesseraTheme.resolvedColor(TesseraTheme.Colors.warning_subtle_fg)),
+        (TesseraTheme.resolvedColor(TesseraTheme.Colors.danger_subtle), TesseraTheme.resolvedColor(TesseraTheme.Colors.danger_subtle_fg)),
+        (TesseraTheme.resolvedColor(TesseraTheme.Colors.secondary), TesseraTheme.resolvedColor(TesseraTheme.Colors.secondary_fg)),
     ]
 
     static func tint(_ name: String) -> Int {
@@ -33,7 +33,7 @@ struct LogoMark: View {
         let (fill, ink) = Self.tints[Self.tint(name)]
         ZStack {
             if let src {
-                TesseraTheme.Colors.secondary.color
+                TesseraTheme.resolvedColor(TesseraTheme.Colors.secondary).color
                 Picture(src: src)
             } else {
                 fill.color

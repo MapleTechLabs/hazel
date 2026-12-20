@@ -294,7 +294,7 @@ export const statsRows = <Msg>(h: Tessera.H<Msg>, call: Pick<Call, "stats" | "ph
 		h.property
 			.key(key)
 			.label(label)
-			.style("justified")
+			.appearance("justified")
 			.children(h.text.role("label").numeric().tone(valueTone(rating)).children(value))
 	const note = routeNote(stats?.route ?? null)
 	return [

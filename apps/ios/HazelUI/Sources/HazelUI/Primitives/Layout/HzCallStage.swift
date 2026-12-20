@@ -22,7 +22,7 @@ struct HzCallStage: View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = TesseraTheme.SizeClass(horizontal)
         let options = node.options(["layout"])
-        let part = { (name: String?) in TesseraTheme.Recipes.callStage.style(part: name, options: options, sizeClass: sizeClass) }
+        let part = { (name: String?) in HazelControlStyles.callStage.style(part: name, options: options, sizeClass: sizeClass) }
         let root = part(nil)
         let spotlight = (options["layout"] ?? "gallery") == "spotlight"
         let tilesStyle = part("tiles")
@@ -54,7 +54,7 @@ struct HzCallStage: View {
     }
 
     /// A bar (the header, the controls): its slot's children in a padded column.
-    @ViewBuilder private func bar(_ name: String, _ style: TesseraTheme.Style) -> some View {
+    @ViewBuilder private func bar(_ name: String, _ style: HazelStyle) -> some View {
         if let slot = tree.slot(name, of: node), !slot.children.isEmpty {
             VStack(alignment: .leading, spacing: style.rowGap ?? 0) { SlotView(tree: tree, node: node, name: name) }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -187,13 +187,13 @@ private struct CallTileGrid: Layout {
 private struct CallStageStrip: View {
     let tree: Tree
     let node: Node
-    let style: TesseraTheme.Style
+    let style: HazelStyle
     let sizeClass: TesseraTheme.SizeClass
     @State private var width: CGFloat = 0
 
     var body: some View {
         // The web's 8 * space-4 (10 * space-4 from 48rem).
-        let tileWidth = (TesseraTheme.space["4"] ?? 16) * (sizeClass == .regular ? 10 : 8)
+        let tileWidth = TesseraTheme.space("4") * (sizeClass == .regular ? 10 : 8)
         let inset = style.paddingX ?? 0
         ScrollView(.horizontal) {
             HStack(spacing: style.gap ?? 8) {

@@ -117,7 +117,7 @@ struct AppRoot: View {
 
     var body: some View {
         ZStack {
-            TesseraTheme.Recipes.screen.style(sizeClass: .compact).background?.color.ignoresSafeArea()
+            HazelControlStyles.screen.style(sizeClass: .compact).background?.color.ignoresSafeArea()
             TreeView(tree: model.runtime.tree)
         }
         .overlay(alignment: .top) { TreeDiagnostics(host: model.runtime.host) }

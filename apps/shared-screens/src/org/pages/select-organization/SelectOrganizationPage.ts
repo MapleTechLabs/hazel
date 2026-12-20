@@ -64,7 +64,7 @@ const loading = (h: H) =>
 	h.screen
 		.key("select-organization")
 		.surface("centered")
-		.children(h.progress.style("spinner").label("Loading"))
+		.children(h.progress.appearance("spinner").label("Loading"))
 
 /** A workspace's card: its logo, name and handle, the user's role, and a way in. */
 const organizationCard = (h: H, organization: UserOrganization) =>

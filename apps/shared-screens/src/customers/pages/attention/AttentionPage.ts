@@ -818,7 +818,7 @@ const controls = (h: H, model: AttentionModel) =>
 						h.choiceGroup
 							.label("Group the queue by")
 							.labelHidden()
-							.style("segmented")
+							.appearance("segmented")
 							.options([
 								{ value: "signals", label: "Signals" },
 								{ value: "accounts", label: "Accounts" },

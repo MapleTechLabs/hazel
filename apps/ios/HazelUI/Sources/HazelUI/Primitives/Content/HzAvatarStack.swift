@@ -12,7 +12,7 @@ struct HzAvatarStack: View {
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let recipe = TesseraTheme.Recipes.avatarStack
+        let recipe = HazelControlStyles.avatarStack
         let children = recipe.style(part: "children", sizeClass: sizeClass)
         if node[prop: "layout"]?.string == "pair" {
             pair(children, sizeClass)
@@ -21,14 +21,14 @@ struct HzAvatarStack: View {
         }
     }
 
-    private func row(_ recipe: TesseraTheme.Recipe, _ children: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
+    private func row(_ recipe: HazelStyleSheet, _ children: HazelStyle, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         let overflow = recipe.style(part: "overflow", sizeClass: sizeClass)
         let count = Int(node[prop: "overflow"]?.number ?? 0)
         let bleed = children.bleedX ?? 0
         return HStack(alignment: .center, spacing: 0) {
             ChildrenView(tree: tree, node: node)
                 .padding(.horizontal, -bleed)
-                .environment(\.hzAvatarRing, children.ring?.color)
+                .environment(\.hzAvatarRing, children.ring?.color.themedColor())
             if count > 0 {
                 Text("+\(count)")
                     .lineLimit(1)
@@ -43,10 +43,10 @@ struct HzAvatarStack: View {
     }
 
     /// The web's pair: a `medium` avatar's box holding two 28pt (`space-7`) `rounded-xl` avatars.
-    private func pair(_ children: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
+    private func pair(_ children: HazelStyle, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         let ids = node.children.filter { tree.node($0)?.tag == "ts:avatar" }.prefix(2)
-        let box = TesseraTheme.Recipes.avatar.style(options: ["size": "medium"], sizeClass: sizeClass).size ?? 40
-        let side = TesseraTheme.space["7"] ?? 28
+        let box = HazelControlStyles.avatar.style(options: ["size": "medium"], sizeClass: sizeClass).size ?? 40
+        let side = TesseraTheme.space("7")
         return ZStack(alignment: .topLeading) {
             ForEach(Array(ids.enumerated()), id: \.element) { index, id in
                 if let child = tree.node(id) {
@@ -57,8 +57,8 @@ struct HzAvatarStack: View {
         }
         .frame(width: box, height: box)
         .environment(\.hzAvatarSide, side)
-        .environment(\.hzAvatarRadius, TesseraTheme.radius["xl"])
-        .environment(\.hzAvatarRing, children.ring?.color)
+        .environment(\.hzAvatarRadius, TesseraTheme.resolvedRadius("xl"))
+        .environment(\.hzAvatarRing, children.ring?.color.themedColor())
         .environment(\.hzAvatarCutout, 2)
         .accessibilityElement(children: .combine)
     }

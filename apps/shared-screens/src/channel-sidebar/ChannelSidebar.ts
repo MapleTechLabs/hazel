@@ -752,7 +752,7 @@ export const ChannelSidebar = Tessera.component({
 			const collapsed = isCollapsed(key)
 			const section = h.section
 				.key(key)
-				.style("tree")
+				.appearance("tree")
 				.title(title)
 				.collapsible()
 				.collapsed(collapsed)
@@ -794,7 +794,7 @@ export const ChannelSidebar = Tessera.component({
 
 		const goto = h.section
 			.key("goto")
-			.style("tree")
+			.appearance("tree")
 			.children(
 				h.item
 					.key("browse")
@@ -814,7 +814,7 @@ export const ChannelSidebar = Tessera.component({
 		const discover = showDiscover
 			? h.section
 					.key("discover")
-					.style("tree")
+					.appearance("tree")
 					.title("Discover")
 					.children(
 						...model.discover.slice(0, MAX_DISCOVERABLE).map((channel) => {
@@ -879,7 +879,7 @@ export const ChannelSidebar = Tessera.component({
 						? null
 						: h.section
 								.key("favorites")
-								.style("tree")
+								.appearance("tree")
 								.title("Favorites")
 								.children(
 									...favorites

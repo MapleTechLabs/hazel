@@ -18,7 +18,7 @@ struct HzEmojiPicker: View {
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let panel = TesseraTheme.Recipes.emojiPicker.style(part: "panel", sizeClass: sizeClass)
+        let panel = HazelControlStyles.emojiPicker.style(part: "panel", sizeClass: sizeClass)
         if node.overlayInPlace {
             if node[prop: "open"]?.bool == true {
                 EmojiPanel(tree: tree, node: node, content: EmojiPickerContent(node: node), sizeClass: sizeClass, sheet: false)
@@ -294,7 +294,7 @@ private struct EmojiPanel: View {
             ForEach(Array(content.categories.enumerated()), id: \.offset) { index, category in
                 Button {
                     searching = false
-                    withAnimation(controlAnimation(TesseraTheme.duration["normal"], reduceMotion: reduceMotion)) { proxy.scrollTo(index, anchor: .top) }
+                    withAnimation(controlAnimation(TesseraTheme.durationSeconds("normal"), reduceMotion: reduceMotion)) { proxy.scrollTo(index, anchor: .top) }
                 } label: {
                     Image(systemName: EmojiPickerContent.symbol(category.label))
                         .font(.system(size: 17))
@@ -322,6 +322,6 @@ private struct EmojiCellStyle: ButtonStyle {
                     .opacity(configuration.isPressed ? 1 : 0)
             )
             .scaleEffect(configuration.isPressed ? 0.92 : 1)
-            .animation(controlAnimation(TesseraTheme.duration["micro"], reduceMotion: reduceMotion), value: configuration.isPressed)
+            .animation(controlAnimation(TesseraTheme.durationSeconds("micro"), reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }

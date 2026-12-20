@@ -35,7 +35,7 @@ struct HzSheet: View {
         if node.overlayInPlace {
             if node[prop: "open"]?.bool == true {
                 VStack(spacing: 0) {
-                    let gutter = TesseraTheme.space["6"] ?? 0
+                    let gutter = TesseraTheme.space("6")
                     if sizeClass == .regular, node.string("placement") == "top" {
                         // In-place presentation shares the Web panel's 20vh search offset.
                         Color.clear.frame(height: gutter + (viewport?.height ?? 0) / 5)
@@ -43,7 +43,7 @@ struct HzSheet: View {
                         Spacer(minLength: gutter)
                     }
                     SheetBody(tree: tree, node: node, sizeClass: sizeClass)
-                        .hzOverlayPanel(TesseraTheme.Recipes.sheet.style(part: "panel", options: options, sizeClass: sizeClass))
+                        .hzOverlayPanel(HazelControlStyles.sheet.style(part: "panel", options: options, sizeClass: sizeClass))
                         .hzEnter("sheet", part: "panel", sizeClass: sizeClass, options: options)
                         .frame(maxWidth: sizeClass == .regular ? regularWidth : nil)
                 }
@@ -53,17 +53,17 @@ struct HzSheet: View {
         } else {
             Color.clear.frame(width: 0, height: 0)
                 .sheet(isPresented: overlayDismissBinding(tree, node, node[prop: "open"]?.bool == true)) {
-                    let panel = TesseraTheme.Recipes.sheet.style(part: "panel", options: options, sizeClass: sizeClass)
+                    let panel = HazelControlStyles.sheet.style(part: "panel", options: options, sizeClass: sizeClass)
                     Group {
                         if node[prop: "fill"]?.bool == true {
                             // `fill`: the content has the sheet's height and scrolls itself.
                             SheetBody(tree: tree, node: node, sizeClass: sizeClass)
-                                .hzBox(panel.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
+                                .hzBox(panel.merged(HazelStyle(background: .clear, baseRadius: 0)))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         } else {
                             ScrollView {
                                 SheetBody(tree: tree, node: node, sizeClass: sizeClass)
-                                    .hzBox(panel.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
+                                    .hzBox(panel.merged(HazelStyle(background: .clear, baseRadius: 0)))
                                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { fitHeight = $0.rounded(.up) }
                             }
                             .scrollBounceBehavior(.basedOnSize)
@@ -111,7 +111,7 @@ struct SheetBody: View {
     }
 
     var body: some View {
-        let recipe = TesseraTheme.Recipes.sheet
+        let recipe = HazelControlStyles.sheet
         let panel = recipe.style(part: "panel", options: node.options(["chrome", "placement"]), sizeClass: sizeClass)
         let header = recipe.style(part: "header", sizeClass: sizeClass)
         let title = recipe.style(part: "title", sizeClass: sizeClass)

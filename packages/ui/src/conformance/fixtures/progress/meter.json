@@ -3,15 +3,25 @@
 	"root": {
 		"tag": "progress",
 		"props": {
-			"style": "meter",
+			"appearance": "meter",
 			"value": 1.3,
 			"label": "Seats: 130% of limit"
 		}
 	},
 	"frame": "inline",
 	"cases": [
-		{ "name": "value-0.6", "props": { "value": 0.6 } },
-		{ "name": "value-1.05", "props": { "value": 1.05 } }
+		{
+			"name": "value-0.6",
+			"props": {
+				"value": 0.6
+			}
+		},
+		{
+			"name": "value-1.05",
+			"props": {
+				"value": 1.05
+			}
+		}
 	],
 	"aria": [
 		{

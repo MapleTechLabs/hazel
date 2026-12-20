@@ -134,7 +134,7 @@ describe("lane W9 (phase 4 structure) on the web host", () => {
 			{
 				tag: "tabBar",
 				props: {
-					style: "page",
+					appearance: "page",
 					reorderable: true,
 					selected: "open",
 					tabs: [

@@ -207,10 +207,10 @@ export const PlansPageNoDeps = PlansDef.make({
 			),
 			Match.tag("Success", ({ value }) =>
 				model.settings === null
-					? h.progress.style("spinner").label("Loading plans")
+					? h.progress.appearance("spinner").label("Loading plans")
 					: plansCard(h, model, value, canEdit),
 			),
-			Match.orElse(() => h.progress.style("spinner").label("Loading plans")),
+			Match.orElse(() => h.progress.appearance("spinner").label("Loading plans")),
 		)
 		return settingsColumn(h, "customers-settings-plans", [
 			pageHeader(h, { title: "Plans", subtitle: SUBTITLE }),

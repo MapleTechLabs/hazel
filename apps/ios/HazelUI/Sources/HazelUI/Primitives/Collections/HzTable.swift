@@ -27,7 +27,7 @@ struct HzTable: View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
         let layout = TableLayout(node, tree: tree, sizeClass: sizeClass)
         let options = node.options(["frame", "rowActions"])
-        let root = TesseraTheme.Recipes.table.style(options: options, sizeClass: sizeClass)
+        let root = HazelControlStyles.table.style(options: options, sizeClass: sizeClass)
         let frame = options["frame"] ?? "none"
         let loading = node.flag("loading")
         let rows = tree.content(of: node)
@@ -58,9 +58,9 @@ struct HzTable: View {
             // `band`: only the hairlines above and below (`rounded-none border-x-0`).
             if frame == "band" {
                 VStack(spacing: 0) {
-                    Rectangle().fill(TesseraTheme.Colors.border.color).frame(height: 1)
+                    Rectangle().fill(TesseraTheme.resolvedColor(TesseraTheme.Colors.border).color).frame(height: 1)
                     Spacer(minLength: 0)
-                    Rectangle().fill(TesseraTheme.Colors.border.color).frame(height: 1)
+                    Rectangle().fill(TesseraTheme.resolvedColor(TesseraTheme.Colors.border).color).frame(height: 1)
                 }
                 .allowsHitTesting(false)
             }
@@ -72,7 +72,7 @@ struct HzTable: View {
             guard name == .scrollTo else { throw CommandError("ts:table does not handle \(name.rawValue)") }
             guard let scrollProxy else { throw CommandError("ts:table is not inside a screen's scroll view") }
             let rows = tree.content(of: node)
-            let motion: Animation? = UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: TesseraTheme.duration["normal"] ?? 0.2)
+            let motion: Animation? = UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: TesseraTheme.durationSeconds("normal"))
             if let key = args.object?["key"]?.string {
                 guard rows.contains(where: { $0[prop: "key"]?.string == key }) else { throw CommandError("ts:table has no row \(key)") }
                 withAnimation(motion) { scrollProxy.scrollTo(RowKey(key), anchor: .center) }
@@ -207,7 +207,7 @@ extension EnvironmentValues {
 }
 
 enum TableMetrics {
-    static func space(_ step: String) -> CGFloat { TesseraTheme.space[step] ?? 0 }
+    static func space(_ step: String) -> CGFloat { TesseraTheme.space(step) }
     /// Row heights: `h-13` body rows, `h-11` the footer, `h-9` the head.
     static var rowHeight: CGFloat { space("1") * 13 }
     static var footerHeight: CGFloat { space("11") }
@@ -231,7 +231,7 @@ private struct TableHead: View {
     let sizeClass: TesseraTheme.SizeClass
 
     var body: some View {
-        let recipe = TesseraTheme.Recipes.table
+        let recipe = HazelControlStyles.table
         let head = recipe.style(part: "headCell", sizeClass: sizeClass)
         let sortable = layout.columns.filter { $0.sortable == true }
         Group {
@@ -264,17 +264,17 @@ private struct TableHead: View {
             }
         }
         // A sticky head covers the rows scrolling under it.
-        .background(node.flag("stickyHeader") ? TesseraTheme.Colors.bg.color : .clear)
+        .background(node.flag("stickyHeader") ? TesseraTheme.resolvedColor(TesseraTheme.Colors.bg).color : .clear)
     }
 
 
-    private func hairline(_ head: TesseraTheme.Style) -> some View {
-        Rectangle().fill((head.divider ?? TesseraTheme.Colors.border).color).frame(height: 1)
+    private func hairline(_ head: HazelStyle) -> some View {
+        Rectangle().fill((head.divider ?? .token(TesseraTheme.Colors.border)).color).frame(height: 1)
     }
 
     /// The select-all check: on when every choosable row is selected, mixed when some are.
-    private func selectAll(labelled: Bool, _ head: TesseraTheme.Style) -> some View {
-        let rows = tree.content(of: node).filter { !$0.flag("group") && !$0.flag("footer") }
+    private func selectAll(labelled: Bool, _ head: HazelStyle) -> some View {
+        let rows = tree.content(of: node).filter { !$0.flag("groupHeader") && !$0.flag("footer") }
         let selected = rows.filter { $0.flag("selected") }.count
         let state: TableCheck.Value = rows.isEmpty || selected == 0 ? .off : selected == rows.count ? .on : .mixed
         return TableCheck(value: state, label: "Select all rows", sizeClass: sizeClass,
@@ -284,7 +284,7 @@ private struct TableHead: View {
         .padding(.leading, labelled ? 0 : TableMetrics.space("4"))
     }
 
-    @ViewBuilder private func headCell(_ column: TableColumn, _ head: TesseraTheme.Style) -> some View {
+    @ViewBuilder private func headCell(_ column: TableColumn, _ head: HazelStyle) -> some View {
         let direction = layout.sort?.column == column.key ? layout.sort.map { $0.ascending } : nil
         if column.sortable == true {
             Button { tree.fire(node.id, "sort", ["column": .string(column.key)]) } label: {
@@ -303,7 +303,7 @@ private struct TableHead: View {
     }
 
     /// The compact sort: a system menu of the sortable columns, its label the current sort.
-    private func sortMenu(_ columns: [TableColumn], _ head: TesseraTheme.Style) -> some View {
+    private func sortMenu(_ columns: [TableColumn], _ head: HazelStyle) -> some View {
         let current = layout.sort.flatMap { sort in layout.columns.first { $0.key == sort.column } }
         let ascending = layout.sort?.ascending
         return Menu {
@@ -333,23 +333,23 @@ private struct SortLabel: View {
     let label: String
     let direction: Bool?
     let end: Bool
-    let style: TesseraTheme.Style
+    let style: HazelStyle
     let sizeClass: TesseraTheme.SizeClass
     var always = false
 
     var body: some View {
-        let recipe = TesseraTheme.Recipes.table
+        let recipe = HazelControlStyles.table
         let sort = recipe.style(part: "sort", sizeClass: sizeClass)
         let mark = recipe.style(part: "sortMark", sizeClass: sizeClass)
         let sorted = direction != nil
         var ink = style
-        if sorted { ink.color = TesseraTheme.Colors.fg }
+        if sorted { ink.color = .token(TesseraTheme.Colors.fg) }
         let well = HazelIcon(name: "chevron-down", size: TableMetrics.space("3"))
-            .foregroundStyle((mark.color ?? TesseraTheme.Colors.fg).color)
+            .foregroundStyle((mark.color ?? .token(TesseraTheme.Colors.fg)).color)
             .rotationEffect(.degrees(direction == true ? 180 : 0))
             .frame(width: mark.size ?? 16, height: mark.size ?? 16)
             .background(RoundedRectangle(cornerRadius: mark.radius ?? 0, style: .continuous)
-                .fill(sorted ? (mark.background ?? TesseraTheme.Colors.secondary).color : .clear))
+                .fill(sorted ? (mark.background ?? .token(TesseraTheme.Colors.secondary)).color : .clear))
             .opacity(sorted || always ? 1 : 0)
         return HStack(spacing: sort.gap ?? 4) {
             if end { well }
@@ -369,14 +369,14 @@ struct TableCheck: View {
     let label: String
     let sizeClass: TesseraTheme.SizeClass
     var title: String? = nil
-    var titleStyle = TesseraTheme.Style()
+    var titleStyle = HazelStyle()
     let action: () -> Void
 
     var body: some View {
-        let options = ["style": "checkbox"]
-        let states: Set<TesseraTheme.State> = value == .on ? [.selected] : []
+        let options = ["appearance": "checkbox"]
+        let states: Set<HazelState> = value == .on ? [.selected] : []
         let flags: Set<String> = value == .mixed ? ["indeterminate"] : []
-        let recipe = TesseraTheme.Recipes.toggle
+        let recipe = HazelControlStyles.toggle
         let box = recipe.style(part: "box", options: options, flags: flags, states: states, sizeClass: sizeClass)
         let mark = recipe.style(part: "mark", options: options, flags: flags, states: states, sizeClass: sizeClass)
         let side = box.size ?? 18
@@ -384,11 +384,11 @@ struct TableCheck: View {
         Button(action: action) {
             HStack(spacing: TableMetrics.space("2")) {
                 ZStack {
-                    shape.fill((box.background ?? TesseraTheme.Colors.clear).color)
-                    shape.strokeBorder((box.ring?.color ?? TesseraTheme.Colors.input).color, lineWidth: box.ring?.width ?? 1)
+                    shape.fill((box.background ?? .clear).color)
+                    shape.strokeBorder((box.ring?.color ?? .token(TesseraTheme.Colors.input)).color, lineWidth: box.ring?.width ?? 1)
                     if value != .off {
                         HazelIcon(name: value == .mixed ? "minus" : "check", size: mark.size ?? 16)
-                            .foregroundStyle((box.color ?? TesseraTheme.Colors.primaryFg).color)
+                            .foregroundStyle((box.color ?? .token(TesseraTheme.Colors.primary_fg)).color)
                     }
                 }
                 .frame(width: side, height: side)
@@ -415,14 +415,14 @@ private struct TableSkeleton: View {
     let sizeClass: TesseraTheme.SizeClass
 
     var body: some View {
-        let bar = TesseraTheme.Recipes.table.style(part: "skeletonBar", sizeClass: sizeClass)
+        let bar = HazelControlStyles.table.style(part: "skeletonBar", sizeClass: sizeClass)
         VStack(spacing: 0) {
             ForEach(0..<count, id: \.self) { index in
                 Group {
                     if layout.list { listRow(bar) } else { columnRow(bar) }
                 }
                 .overlay(alignment: .top) {
-                    if index > 0 { Rectangle().fill(TesseraTheme.Colors.border.color).frame(height: 1) }
+                    if index > 0 { Rectangle().fill(TesseraTheme.resolvedColor(TesseraTheme.Colors.border).color).frame(height: 1) }
                 }
             }
         }
@@ -430,7 +430,7 @@ private struct TableSkeleton: View {
         .hzEnter("table", part: "skeleton", sizeClass: sizeClass)
     }
 
-    private func columnRow(_ bar: TesseraTheme.Style) -> some View {
+    private func columnRow(_ bar: HazelStyle) -> some View {
         HStack(spacing: 0) {
             if layout.selectable {
                 well(bar).padding(.leading, TableMetrics.space("4"))
@@ -450,7 +450,7 @@ private struct TableSkeleton: View {
         .frame(height: TableMetrics.rowHeight)
     }
 
-    private func listRow(_ bar: TesseraTheme.Style) -> some View {
+    private func listRow(_ bar: HazelStyle) -> some View {
         let others = layout.columns.filter { $0.key != layout.primary?.key }
         return HStack(alignment: .top, spacing: TableMetrics.space("3")) {
             if layout.selectable { well(bar).frame(height: TableMetrics.space("6")) }
@@ -473,13 +473,13 @@ private struct TableSkeleton: View {
         .padding(.vertical, TableMetrics.space("3"))
     }
 
-    private func shape(_ bar: TesseraTheme.Style) -> some View {
+    private func shape(_ bar: HazelStyle) -> some View {
         RoundedRectangle(cornerRadius: bar.radius ?? 4, style: .continuous)
-            .fill((bar.background ?? TesseraTheme.Colors.secondary).color)
+            .fill((bar.background ?? .token(TesseraTheme.Colors.secondary)).color)
             .hzLoop("table", part: "skeletonBar")
     }
 
-    private func well(_ bar: TesseraTheme.Style) -> some View {
+    private func well(_ bar: HazelStyle) -> some View {
         shape(bar).frame(width: TableMetrics.space("4"), height: TableMetrics.space("4"))
     }
 }

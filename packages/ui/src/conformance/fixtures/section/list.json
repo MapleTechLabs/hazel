@@ -3,7 +3,7 @@
 	"root": {
 		"tag": "section",
 		"props": {
-			"style": "list",
+			"appearance": "list",
 			"title": "Unreads"
 		},
 		"children": [

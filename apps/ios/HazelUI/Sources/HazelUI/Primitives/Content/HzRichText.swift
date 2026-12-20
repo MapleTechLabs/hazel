@@ -12,7 +12,7 @@ struct HzRichText: View {
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let recipe = TesseraTheme.Recipes.richText
+        let recipe = HazelControlStyles.richText
         let styles = RichStyles(recipe: recipe, sizeClass: sizeClass)
         let built = RichBuilder.build(node[prop: "blocks"]?.array ?? [], styles)
         let tree = tree, node = node, targets = built.targets
@@ -71,9 +71,9 @@ struct HzRichText: View {
 /// The recipe's parts for one size class.
 struct RichStyles {
     let sizeClass: TesseraTheme.SizeClass
-    let root, marker, mention, link, code, strong, codeBlock, quote: TesseraTheme.Style
+    let root, marker, mention, link, code, strong, codeBlock, quote: HazelStyle
 
-    init(recipe: TesseraTheme.Recipe, sizeClass: TesseraTheme.SizeClass) {
+    init(recipe: HazelStyleSheet, sizeClass: TesseraTheme.SizeClass) {
         self.sizeClass = sizeClass
         let part = { (name: String?) in recipe.style(part: name, sizeClass: sizeClass) }
         root = part(nil)
@@ -181,8 +181,8 @@ enum RichBuilder {
     }
 
     /// A run on a rounded fill (`ChipRenderer`), with the part's inline padding on both sides.
-    private static func chip(_ text: Text, _ style: TesseraTheme.Style, kind: Chip.Kind, _ index: Int,
-                             _ sizeClass: TesseraTheme.SizeClass, _ root: TesseraTheme.Style) -> Text {
+    private static func chip(_ text: Text, _ style: HazelStyle, kind: Chip.Kind, _ index: Int,
+                             _ sizeClass: TesseraTheme.SizeClass, _ root: HazelStyle) -> Text {
         let chip = Chip(kind: kind, run: index)
         let pad = style.paddingX ?? 0
         var body = text.font(root.merged(style).typeFont(sizeClass))

@@ -40,7 +40,7 @@ export const slaChip = <Msg>(
 	if (copy === null) return null
 	return h.badge
 		.tone(LOOK[copy.tone].tone)
-		.style(LOOK[copy.tone].style)
+		.appearance(LOOK[copy.tone].style)
 		.icon(ICON[copy.icon])
 		.title(copy.title)
 		.label(copy.text)

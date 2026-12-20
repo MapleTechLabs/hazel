@@ -183,7 +183,7 @@ export const ProfilePage = ProfileDef.make({
 	],
 	view: (h, model) =>
 		!model.loaded
-			? h.progress.key("loading").style("spinner").label("Loading...")
+			? h.progress.key("loading").appearance("spinner").label("Loading...")
 			: model.user === null
 				? h.emptyState.key("not-found").title("User not found")
 				: profile(h, model.user),

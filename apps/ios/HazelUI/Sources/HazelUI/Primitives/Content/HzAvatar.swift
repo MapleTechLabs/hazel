@@ -63,7 +63,7 @@ struct AvatarFace: View {
     @Environment(\.hzAvatarRadius) private var stackRadius
 
     var body: some View {
-        let recipe = TesseraTheme.Recipes.avatar
+        let recipe = HazelControlStyles.avatar
         let root = recipe.style(options: options, sizeClass: sizeClass)
         let image = recipe.style(part: "image", options: options, sizeClass: sizeClass)
         let natural = root.size ?? 20
@@ -112,7 +112,7 @@ struct AvatarFace: View {
     }
 
     /// A corner badge: its recipe box, offset a quarter of its size past the avatar's corner.
-    private func corner(_ style: TesseraTheme.Style, glyph: String? = nil) -> some View {
+    private func corner(_ style: HazelStyle, glyph: String? = nil) -> some View {
         let side = style.size ?? 8
         let shape = RoundedRectangle(cornerRadius: min(style.radius ?? 0, side / 2), style: .continuous)
         return ZStack {

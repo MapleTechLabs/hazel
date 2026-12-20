@@ -10,7 +10,7 @@
 			{
 				"tag": "section",
 				"props": {
-					"style": "list",
+					"appearance": "list",
 					"title": "Everything else"
 				},
 				"children": [

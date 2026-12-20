@@ -39,7 +39,7 @@ export const chips = <Msg>(h: Tessera.H<Msg>, labels: ReadonlyArray<string>) =>
 		.axis("horizontal")
 		.density("snug")
 		.wrap()
-		.children(...labels.map((label) => h.badge.style("outline").label(label)))
+		.children(...labels.map((label) => h.badge.appearance("outline").label(label)))
 
 /** "Adds to the model": what connecting brings. */
 export const addsList = <Msg>(h: Tessera.H<Msg>, provider: CustomerProvider) =>

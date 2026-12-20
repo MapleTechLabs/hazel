@@ -14,8 +14,8 @@ struct HzSearchField: View {
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
-        let s = TesseraTheme.Recipes.searchField.styles(
-            ["icon", "input"], options: node.options(["style", "width"]),
+        let s = HazelControlStyles.searchField.styles(
+            ["icon", "input"], options: node.options(["appearance", "width"]),
             states: hovering ? [.hover] : [], sizeClass: sizeClass)
         let root = s[""]!, icon = s["icon"]!, field = s["input"]!
         let placeholder = node.string("placeholder") ?? ""
@@ -25,7 +25,7 @@ struct HzSearchField: View {
                 ControlIcon(name: "search", size: icon.size ?? 16, color: icon.color?.color ?? .secondary)
             }
             TextField(text: input.binding, selection: $input.selection,
-                      prompt: Text(placeholder).foregroundStyle(TesseraTheme.Colors.mutedFg.color)) {
+                      prompt: Text(placeholder).foregroundStyle(TesseraTheme.resolvedColor(TesseraTheme.Colors.muted_fg).color)) {
                 Text(node.string("label") ?? (placeholder.isEmpty ? "Search" : placeholder))
             }
             .font(field.controlFont(sizeClass))

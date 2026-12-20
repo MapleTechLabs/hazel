@@ -37,7 +37,7 @@ export const sourceChip = <Msg>(
 	options: Readonly<{ label?: string }> = {},
 ) =>
 	h.badge
-		.style("outline")
+		.appearance("outline")
 		.size("large")
 		.image(sourceLogoSrc(source))
 		.label(options.label ?? sourceLabel(source))

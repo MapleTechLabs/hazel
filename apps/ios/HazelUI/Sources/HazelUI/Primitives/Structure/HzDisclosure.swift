@@ -18,7 +18,7 @@ struct HzDisclosure: View {
         let flags = Set([open ? "open" : nil, running ? "running" : nil].compactMap { $0 })
         let options = node.options(["tone"])
         let part = { (name: String?) in
-            TesseraTheme.Recipes.disclosure.style(part: name, options: options, flags: flags, sizeClass: sizeClass)
+            HazelControlStyles.disclosure.style(part: name, options: options, flags: flags, sizeClass: sizeClass)
         }
         let tree = tree, id = node.id
         let expanded = Binding(
@@ -55,13 +55,13 @@ private struct HzDisclosureStyle: DisclosureGroupStyle {
     let subtitle: String
     let icon: String?
     let running: Bool
-    let root: TesseraTheme.Style
-    let header: TesseraTheme.Style
-    let iconStyle: TesseraTheme.Style
-    let chevron: TesseraTheme.Style
-    let titleStyle: TesseraTheme.Style
-    let subtitleStyle: TesseraTheme.Style
-    let trailingStyle: TesseraTheme.Style
+    let root: HazelStyle
+    let header: HazelStyle
+    let iconStyle: HazelStyle
+    let chevron: HazelStyle
+    let titleStyle: HazelStyle
+    let subtitleStyle: HazelStyle
+    let trailingStyle: HazelStyle
     let trailing: AnyView?
     let sizeClass: TesseraTheme.SizeClass
 

@@ -639,7 +639,7 @@ export const makeVoiceStage = <R>(CallChatPanel: CallChatPanel<R>) =>
 						? [
 								h.progress
 									.key("joining")
-									.style("spinner")
+									.appearance("spinner")
 									.indeterminate()
 									.label(statusLabel(call)),
 							]
@@ -754,7 +754,7 @@ export const makeVoiceStage = <R>(CallChatPanel: CallChatPanel<R>) =>
 										fallback: () =>
 											h.progress
 												.key("chat-loading")
-												.style("spinner")
+												.appearance("spinner")
 												.indeterminate()
 												.label("Loading the call's chat"),
 									}),

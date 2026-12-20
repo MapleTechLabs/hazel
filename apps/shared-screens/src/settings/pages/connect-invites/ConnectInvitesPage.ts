@@ -445,7 +445,7 @@ const body = (h: H, model: ConnectInvitesModel) =>
 				.key("loading")
 				.inset("page")
 				.align("center")
-				.children(h.progress.style("spinner").label("Loading invitations...")),
+				.children(h.progress.appearance("spinner").label("Loading invitations...")),
 		),
 		Match.tag("Failed", ({ reason }) =>
 			h.emptyState

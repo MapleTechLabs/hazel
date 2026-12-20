@@ -83,7 +83,7 @@ struct HzPopover: View {
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let panel = TesseraTheme.Recipes.popover.style(part: "panel", sizeClass: sizeClass)
+        let panel = HazelControlStyles.popover.style(part: "panel", sizeClass: sizeClass)
         let open = activation.visible(node)
         let presented = Binding(get: { open }, set: { value in
             if !value { activation.dismiss(tree: tree, node: node) }
@@ -93,21 +93,21 @@ struct HzPopover: View {
             // The open compact card owns the surface. Its anchor remains behind
             // the modal, outside the panel's bounds and accessibility tree.
             if open {
-                let card = TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
+                let card = HazelControlStyles.sheet.style(part: "panel", sizeClass: sizeClass)
                 compactSheet(sizeClass, activation: activation)
                     .hzOverlayPanel(card)
                     .hzEnter("sheet", part: "panel", sizeClass: sizeClass)
-                    .frame(width: viewport.map { max(0, $0.width - 2 * (TesseraTheme.space["2"] ?? 8)) })
+                    .frame(width: viewport.map { max(0, $0.width - 2 * TesseraTheme.space("2")) })
             } else {
                 SlotView(tree: tree, node: node, name: "anchor")
             }
         } else if asSheet {
             anchor
                 .sheet(isPresented: presented) {
-                    let card = TesseraTheme.Recipes.sheet.style(part: "panel", sizeClass: sizeClass)
+                    let card = HazelControlStyles.sheet.style(part: "panel", sizeClass: sizeClass)
                     ScrollView {
                         compactSheet(sizeClass, activation: activation)
-                            .hzBox(card.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
+                            .hzBox(card.merged(HazelStyle(background: .clear, baseRadius: 0)))
                     }
                     .onHover { activation.hover($0, region: .content, tree: tree, node: node) }
                     .presentationDetents([.medium, .large])
@@ -131,7 +131,7 @@ struct HzPopover: View {
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { origin = $0 }
                 .popover(isPresented: presented, attachmentAnchor: attachment) {
                     PopoverBody(tree: tree, node: node, style: panel)
-                        .hzBox(panel.merged(TesseraTheme.Style(background: TesseraTheme.Colors.clear, baseRadius: 0)))
+                        .hzBox(panel.merged(HazelStyle(background: .clear, baseRadius: 0)))
                         // A phone's popover is a card across the screen (Slack's channel menu), not its
                         // content's ideal width: rows would truncate their titles beside a trailing value.
                         .frame(width: sizeClass == .compact ? Self.compactWidth : nil, alignment: .leading)
@@ -224,7 +224,7 @@ extension HzPopover {
 private struct PopoverBody: View {
     let tree: Tree
     let node: Node
-    let style: TesseraTheme.Style
+    let style: HazelStyle
 
     var body: some View {
         VStack(alignment: .leading, spacing: style.rowGap ?? 0) { ChildrenView(tree: tree, node: node) }

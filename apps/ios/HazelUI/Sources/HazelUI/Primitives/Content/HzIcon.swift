@@ -18,11 +18,11 @@ struct HzIcon: View {
         // size there keeps its natural grid, including buttons inside headers.
         let parent = node.parent.flatMap(tree.node)
         let standalone = parent == nil || parent?.id == Tree.rootId || parent?.tag == "ts:stack" || parent?.tag == "ts:grid"
-        let adaptive = TesseraTheme.space[compact ? "5" : "4"] ?? (compact ? 20 : 16)
+        let adaptive = TesseraTheme.space(compact ? "5" : "4")
         let side = containerSize ?? (standalone ? adaptive : HazelIcons.naturalSize)
         if node[prop: "dot"]?.bool ?? false {
             Circle()
-                .fill(tint ?? TesseraTheme.Colors.tintMuted.color)
+                .fill(tint ?? TesseraTheme.resolvedColor(TesseraTheme.Colors.tint_muted).color)
                 .frame(width: side / 2, height: side / 2)
                 .frame(width: side, height: side)
                 .accessibilityHidden(true)
@@ -36,16 +36,16 @@ struct HzIcon: View {
     /// A `TabTint` name's colour token.
     static func tint(_ name: String?) -> Color? {
         switch name {
-        case "muted": TesseraTheme.Colors.tintMuted.color
-        case "gray": TesseraTheme.Colors.tintGray.color
-        case "red": TesseraTheme.Colors.tintRed.color
-        case "orange": TesseraTheme.Colors.tintOrange.color
-        case "yellow": TesseraTheme.Colors.tintYellow.color
-        case "green": TesseraTheme.Colors.tintGreen.color
-        case "teal": TesseraTheme.Colors.tintTeal.color
-        case "blue": TesseraTheme.Colors.tintBlue.color
-        case "purple": TesseraTheme.Colors.tintPurple.color
-        case "pink": TesseraTheme.Colors.tintPink.color
+        case "muted": TesseraTheme.resolvedColor(TesseraTheme.Colors.tint_muted).color
+        case "gray": TesseraTheme.resolvedColor(TesseraTheme.Colors.tint_gray).color
+        case "red": TesseraTheme.resolvedColor(TesseraTheme.Colors.tint_red).color
+        case "orange": TesseraTheme.resolvedColor(TesseraTheme.Colors.tint_orange).color
+        case "yellow": TesseraTheme.resolvedColor(TesseraTheme.Colors.tint_yellow).color
+        case "green": TesseraTheme.resolvedColor(TesseraTheme.Colors.tint_green).color
+        case "teal": TesseraTheme.resolvedColor(TesseraTheme.Colors.tint_teal).color
+        case "blue": TesseraTheme.resolvedColor(TesseraTheme.Colors.tint_blue).color
+        case "purple": TesseraTheme.resolvedColor(TesseraTheme.Colors.tint_purple).color
+        case "pink": TesseraTheme.resolvedColor(TesseraTheme.Colors.tint_pink).color
         default: nil
         }
     }

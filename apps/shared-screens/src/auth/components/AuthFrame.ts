@@ -52,7 +52,7 @@ export const authWaiting = <Msg>(
 	h.screen
 		.surface("centered")
 		.aside(brandPanel(h, tagline))
-		.children(h.progress.style("spinner").label(label))
+		.children(h.progress.appearance("spinner").label(label))
 
 /** A failure (or a notice) under the form, as one line: `title. description`. */
 export const messageText = <Msg>(h: Tessera.H<Msg>, message: FailureMessage, tone: MessageTone = "danger") =>

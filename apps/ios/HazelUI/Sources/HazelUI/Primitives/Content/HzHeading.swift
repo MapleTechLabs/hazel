@@ -10,7 +10,7 @@ struct HzHeading: View {
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let style = TesseraTheme.Recipes.heading.style(options: node.options(["level", "size"]), sizeClass: sizeClass)
+        let style = HazelControlStyles.heading.style(options: node.options(["level", "size"]), sizeClass: sizeClass)
         HzText.runs(tree, node, sizeClass)
             // The font is measured in fractional points but Text rounds its line
             // box up. Account for the rounded line before adding the outer leading.

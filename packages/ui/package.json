@@ -26,11 +26,11 @@
 		"verify:A5": "bun run typecheck && vitest run src/web src/conformance && bun scripts/test-web.ts --lane A5",
 		"verify:B": "bun run typecheck && vitest run src/native src/conformance",
 		"verify:D": "bun run typecheck && bun run ui:check && vitest run src/style scripts/generate.test.ts",
-		"test:contracts": "vitest run src/native/wire.test.ts scripts/hazel-lint.test.ts src/conformance src/style/recipes"
+		"test:contracts": "vitest run src/native/wire.test.ts scripts/hazel-lint.test.ts src/conformance src/style/style.test.ts"
 	},
 	"dependencies": {
 		"@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
-		"@mapletechlabs/tessera": "https://codeload.github.com/MapleTechLabs/tessera/tar.gz/01853bd14d17475dad19f0f394caf1589e7efbfd",
+		"@mapletechlabs/tessera": "https://codeload.github.com/MapleTechLabs/tessera/tar.gz/f6d02b2cdfb582540698f66cc93a88da8bbc6c36",
 		"effect": "catalog:effect",
 		"prosemirror-commands": "^1.7.2",
 		"prosemirror-history": "^1.5.1",

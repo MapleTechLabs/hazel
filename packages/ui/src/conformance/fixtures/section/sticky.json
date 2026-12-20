@@ -3,7 +3,7 @@
 	"root": {
 		"tag": "section",
 		"props": {
-			"style": "sticky",
+			"appearance": "sticky",
 			"title": "Older"
 		},
 		"children": [

@@ -991,7 +991,7 @@ const historyCard = (h: H, model: SourceDetailModel, connection: ConnectionRow) 
 			aside: h.choiceGroup
 				.label("Show runs")
 				.labelHidden()
-				.style("segmented")
+				.appearance("segmented")
 				.options([
 					{ value: "all", label: "All" },
 					{ value: "failed", label: failed === 0 ? "Failed" : `Failed ${formatCount(failed)}` },
@@ -1073,7 +1073,7 @@ const configFieldView = (
 				.key(field.key)
 				.label(field.label)
 				.description(field.description)
-				.style("segmented")
+				.appearance("segmented")
 				.options(field.options.map((option) => ({ value: option.value, label: option.label })))
 				.selected([configText(config, field.key)])
 				.disabled(disabled)
@@ -1194,7 +1194,7 @@ const settingsFieldView = (
 				: h.choiceGroup
 						.label(field.ariaLabel)
 						.labelHidden()
-						.style("segmented")
+						.appearance("segmented")
 						.options(
 							field.options.map((option) => ({
 								value: String(option.value),
@@ -1222,7 +1222,7 @@ const settingsFieldView = (
 					.children(
 						...values.map((item) =>
 							disabled
-								? h.badge.style("quiet").label(item)
+								? h.badge.appearance("quiet").label(item)
 								: h.button
 										.key(item)
 										.variant("filter")
@@ -1479,7 +1479,7 @@ const mappingCard = (h: H, provider: Customers.CustomerProvider) => {
 			.columns(columns)
 			.children(
 				...descriptor.mapping.flatMap((group) => [
-					h.tableRow.key(group.group).group().title(group.group),
+					h.tableRow.key(group.group).groupHeader().title(group.group),
 					...group.fields.map((field) =>
 						h.tableRow
 							.key(`${group.group}:${field.from}:${field.to}`)

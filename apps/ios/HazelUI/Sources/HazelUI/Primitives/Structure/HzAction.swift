@@ -44,17 +44,17 @@ struct HzAction: View {
     }
 
     /// The 32pt square around the icon children, in the recipe's state.
-    private func face(_ states: Set<TesseraTheme.State>) -> some View {
+    private func face(_ states: Set<HazelState>) -> some View {
         let sizeClass = TesseraTheme.SizeClass(horizontalSizeClass)
-        var root = TesseraTheme.Recipes.action.style(states: states, sizeClass: sizeClass)
-        var icon = TesseraTheme.Recipes.action.style(part: "icon", sizeClass: sizeClass)
+        var root = HazelControlStyles.action.style(states: states, sizeClass: sizeClass)
+        var icon = HazelControlStyles.action.style(part: "icon", sizeClass: sizeClass)
         if round {
             // A collapsible section's "+": round and muted, 28pt with a 12pt icon at regular widths.
-            root.radius = TesseraTheme.radius["full"]
-            if states.isEmpty { root.color = TesseraTheme.Colors.mutedFg }
+            root.radius = TesseraTheme.resolvedRadius("full")
+            if states.isEmpty { root.color = .token(TesseraTheme.Colors.muted_fg) }
             if sizeClass == .regular {
-                root.size = TesseraTheme.space["7"]
-                icon.size = TesseraTheme.space["3"]
+                root.size = TesseraTheme.space("7")
+                icon.size = TesseraTheme.space("3")
             }
         }
         let shape = RoundedRectangle(cornerRadius: min(root.radius ?? 0, 1000), style: .continuous)

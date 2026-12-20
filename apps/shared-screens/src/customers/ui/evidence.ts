@@ -76,7 +76,7 @@ const lines = <Msg>(h: Tessera.H<Msg>, top: string, bottom: string | null, dange
 
 const limitMeter = <Msg>(h: Tessera.H<Msg>, evidence: Of<"limit">) =>
 	h.progress
-		.style("meter")
+		.appearance("meter")
 		.value(evidence.limit <= 0 ? 0 : evidence.value / evidence.limit)
 		.label(`${evidence.metricName}: ${formatPct(evidence.pct, { digits: 0 })} of limit`)
 
@@ -167,7 +167,7 @@ export const evidenceViz = <Msg>(h: Tessera.H<Msg>, evidence: SignalEvidence) =>
 /** One fact: its label, then its value at the row's end (today's `dl` row, `justify-between`). */
 const fact = <Msg>(h: Tessera.H<Msg>, label: string, value: string, danger = false) =>
 	h.property
-		.style("justified")
+		.appearance("justified")
 		.label(label)
 		.children(
 			h.text

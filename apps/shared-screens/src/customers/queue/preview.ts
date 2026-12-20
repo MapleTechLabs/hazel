@@ -104,7 +104,9 @@ const contactRow = <Msg>(h: Tessera.H<Msg>, row: Customers.ContactRow, options: 
 				.density("compact")
 				.align("center")
 				.children(
-					contact.role === null ? null : h.badge.style("quiet").size("small").label(contact.role),
+					contact.role === null
+						? null
+						: h.badge.appearance("quiet").size("small").label(contact.role),
 					h.text
 						.role("caption")
 						.tone(row.status === "active" ? "muted" : "warning")
@@ -132,7 +134,7 @@ const eventRow = <Msg>(h: Tessera.H<Msg>, event: Customers.Event, nowMs: number)
 /** Contacts and the timeline come with the account's detail. */
 const detailSections = <Msg>(h: Tessera.H<Msg>, options: PreviewOptions<Msg>) => {
 	const { detail } = options
-	if (detail._tag === "Loading") return [h.progress.style("spinner").label("Loading account...")]
+	if (detail._tag === "Loading") return [h.progress.appearance("spinner").label("Loading account...")]
 	if (detail._tag === "Failed")
 		return [
 			h.emptyState

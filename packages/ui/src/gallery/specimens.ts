@@ -1,4 +1,4 @@
-import type { BadgeSize, BadgeStyle, BadgeTone, ButtonSize, ButtonVariant } from "../style/schema.ts"
+import type { BadgeSize, BadgeStyle, BadgeTone, ButtonSize, ButtonVariant } from "../vocabulary/options.ts"
 
 /**
  * The gallery's content: each specimen drawn as `data-ts` DOM styled only by the generated

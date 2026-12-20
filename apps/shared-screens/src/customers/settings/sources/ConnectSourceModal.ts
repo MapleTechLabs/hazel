@@ -237,7 +237,7 @@ const step = (h: H, index: number, isDone: boolean, title: string, ...children: 
 			h.badge
 				.pill()
 				.tone(isDone ? "success" : "neutral")
-				.style(isDone ? "solid" : "outline")
+				.appearance(isDone ? "solid" : "outline")
 				.label(String(index)),
 			h.stack
 				.density("compact")
@@ -315,7 +315,7 @@ const configField = (h: H, field: ConfigField, config: IntegrationConfig, disabl
 				.key(field.key)
 				.label(field.label)
 				.description(field.description)
-				.style("segmented")
+				.appearance("segmented")
 				.options(field.options.map((option) => ({ value: option.value, label: option.label })))
 				.selected([configText(config, field.key)])
 				.disabled(disabled)
@@ -399,7 +399,7 @@ const webhookStep = (h: H, model: ConnectSourceModel) => {
 			.children(
 				h.text.role("caption").tone("muted").children("Events to send"),
 				// HAZEL-GAP(p4-badge-code): today each event is a monospace chip.
-				...webhook.events.map((event) => h.badge.style("quiet").label(event)),
+				...webhook.events.map((event) => h.badge.appearance("quiet").label(event)),
 			),
 		h.textField
 			.label(webhook.secretLabel)

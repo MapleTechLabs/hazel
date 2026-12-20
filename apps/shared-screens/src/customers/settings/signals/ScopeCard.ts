@@ -79,7 +79,7 @@ const chips = <A extends string>(
 	h.choiceGroup
 		.label(options.label)
 		.labelHidden()
-		.style("chips")
+		.appearance("chips")
 		.multiple()
 		.options(options.values.map((value) => ({ value, label: options.labelOf(value) })))
 		.selected(options.selected)
@@ -167,7 +167,7 @@ export const scopeCard = (h: H, context: EditorContext) => {
 							.wrap()
 							.density("snug")
 							.children(
-								...scope.tags.map((tag) => h.badge.key(tag).style("outline").label(tag)),
+								...scope.tags.map((tag) => h.badge.key(tag).appearance("outline").label(tag)),
 							),
 					},
 				]),

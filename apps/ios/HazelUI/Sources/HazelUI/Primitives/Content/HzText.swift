@@ -28,14 +28,14 @@ struct HzText: View {
 
     static func isKeyCap(_ node: Node) -> Bool { node.tag == "ts:text" && node[prop: "role"]?.string == "kbd" }
 
-    static func style(_ node: Node, _ sizeClass: TesseraTheme.SizeClass) -> TesseraTheme.Style {
+    static func style(_ node: Node, _ sizeClass: TesseraTheme.SizeClass) -> HazelStyle {
         let options = node.options(["role", "tone"])
         let flags = Set(["strong", "numeric", "truncate", "clamp"].filter { node[prop: $0]?.bool == true })
-        return TesseraTheme.Recipes.text.style(options: options, flags: flags, sizeClass: sizeClass)
+        return HazelControlStyles.text.style(options: options, flags: flags, sizeClass: sizeClass)
     }
 
     /// The line split at its key caps: runs of text between them, all on the first baseline.
-    private func segments(_ style: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
+    private func segments(_ style: HazelStyle, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         var parts: [(id: Int, cap: Node?, text: Text)] = [(0, nil, Text(node.text))]
         for id in node.children {
             guard let child = tree.node(id), !child.adaptiveHidden(sizeClass) else { continue }
@@ -82,7 +82,7 @@ struct HzText: View {
 /// A `kbd` key cap: the recipe's raised box (border, shadow) around one line of its text.
 struct KeyCap: View {
     let text: Text
-    let style: TesseraTheme.Style
+    let style: HazelStyle
     let sizeClass: TesseraTheme.SizeClass
 
     var body: some View {

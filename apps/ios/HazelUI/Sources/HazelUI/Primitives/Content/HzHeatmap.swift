@@ -14,7 +14,7 @@ struct HzHeatmap: View {
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let recipe = TesseraTheme.Recipes.heatmap
+        let recipe = HazelControlStyles.heatmap
         let part = { (name: String) in recipe.style(part: name, sizeClass: sizeClass) }
         let plan = HeatmapPlan(node[prop: "days"])
         let selected = node.string("selected").flatMap { date in plan.cells.firstIndex { $0.date == date } }
@@ -27,7 +27,7 @@ struct HzHeatmap: View {
                     calendar(plan, active: active, part: part, sizeClass: sizeClass)
                         .hazelCommands(tree, node) { name, args in
                             guard name == .scrollTo else { throw CommandError("heatmap does not handle \(name.rawValue)") }
-                            let animation = Animation.easeOut(duration: TesseraTheme.duration["normal"] ?? 0.2)
+                            let animation = Animation.easeOut(duration: TesseraTheme.durationSeconds("normal"))
                             if let key = args.object?["key"]?.string {
                                 guard let cell = plan.cells.first(where: { $0.date == key }) else { return .null }
                                 withAnimation(animation) { proxy.scrollTo(HeatmapPlan.weekId(cell.week), anchor: .center) }
@@ -66,7 +66,7 @@ struct HzHeatmap: View {
     /// `min-w-160`) in a scroll view opened on the latest weeks. Fewer weeks keep a year's cell size
     /// rather than growing to fill the width.
     @ViewBuilder private func calendar(
-        _ plan: HeatmapPlan, active: Int?, part: @escaping (String) -> TesseraTheme.Style, sizeClass: TesseraTheme.SizeClass
+        _ plan: HeatmapPlan, active: Int?, part: @escaping (String) -> HazelStyle, sizeClass: TesseraTheme.SizeClass
     ) -> some View {
         let span = max(plan.width, HeatmapPlan.yearWidth)
         if sizeClass == .regular {
@@ -90,13 +90,13 @@ struct HzHeatmap: View {
 
     /// The days, labels and tooltip, `scale` points to the calendar's unit.
     private func grid(
-        _ plan: HeatmapPlan, active: Int?, part: @escaping (String) -> TesseraTheme.Style, sizeClass: TesseraTheme.SizeClass, scale: CGFloat
+        _ plan: HeatmapPlan, active: Int?, part: @escaping (String) -> HazelStyle, sizeClass: TesseraTheme.SizeClass, scale: CGFloat
     ) -> some View {
         let width = plan.width * scale
         let months = part("months"), weekdays = part("weekdays")
-        let empty = TesseraTheme.Colors.secondary.color
-        let ink = TesseraTheme.Colors.chartSeries1.color
-        let ring = TesseraTheme.Colors.fg.color.opacity(0.7)
+        let empty = TesseraTheme.resolvedColor(TesseraTheme.Colors.secondary).color
+        let ink = TesseraTheme.resolvedColor(TesseraTheme.Colors.chart_series_1).color
+        let ring = TesseraTheme.resolvedColor(TesseraTheme.Colors.fg).color.opacity(0.7)
         let labelFont = months.font(sizeClass)
         let mutedFg = months.color?.color ?? .secondary
         return ZStack(alignment: .topLeading) {
@@ -141,7 +141,7 @@ struct HzHeatmap: View {
     /// The day's tooltip, kept inside the calendar: under the top rows, over the bottom ones, anchored
     /// by its near edge at the ends (`heatmap.ts` `drawActive`).
     private func tooltip(
-        _ plan: HeatmapPlan, _ cell: HeatmapPlan.Cell, part: (String) -> TesseraTheme.Style,
+        _ plan: HeatmapPlan, _ cell: HeatmapPlan.Cell, part: (String) -> HazelStyle,
         sizeClass: TesseraTheme.SizeClass, scale: CGFloat, width: CGFloat
     ) -> some View {
         let box = part("tooltip")
@@ -176,14 +176,14 @@ struct HzHeatmap: View {
         .accessibilityHidden(true)
     }
 
-    private func legend(_ part: (String) -> TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
+    private func legend(_ part: (String) -> HazelStyle, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         let style = part("legend"), swatch = part("swatch")
-        let ink = TesseraTheme.Colors.chartSeries1.color
+        let ink = TesseraTheme.resolvedColor(TesseraTheme.Colors.chart_series_1).color
         return HStack(spacing: style.gap ?? 4) {
             Text("Less").hzText(style, sizeClass).padding(.trailing, 6)
             ForEach(0..<5, id: \.self) { level in
                 RoundedRectangle(cornerRadius: swatch.radius ?? 2)
-                    .fill(level == 0 ? TesseraTheme.Colors.secondary.color : ink.opacity(HeatmapPlan.alpha[level]))
+                    .fill(level == 0 ? TesseraTheme.resolvedColor(TesseraTheme.Colors.secondary).color : ink.opacity(HeatmapPlan.alpha[level]))
                     .frame(width: swatch.size ?? 10, height: swatch.size ?? 10)
             }
             Text("More").hzText(style, sizeClass).padding(.leading, 6)

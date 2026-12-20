@@ -360,7 +360,7 @@ const attentionSection = (h: H, model: OverviewModel, context: Context) => {
 					),
 			),
 			...(model.signals === null
-				? [h.progress.key("loading").style("spinner").label("Loading the queue")]
+				? [h.progress.key("loading").appearance("spinner").label("Loading the queue")]
 				: rows.length === 0
 					? [h.emptyState.key("clear").title("All clear: no open signals.")]
 					: [h.divider.key("top"), ...rowsOf(h, rows)]),
@@ -422,7 +422,7 @@ const supportCard = (h: H, context: Context) => {
 		h.property
 			.key(key)
 			.label(label)
-			.style("justified")
+			.appearance("justified")
 			.children(
 				h.text
 					.role("label")
@@ -450,7 +450,7 @@ const supportCard = (h: H, context: Context) => {
 							.size("xsmall")
 							.on("press", Message.PressedRetrySupport()),
 					]
-				: [h.progress.key("loading").style("spinner").label("Loading support")]
+				: [h.progress.key("loading").appearance("spinner").label("Loading support")]
 			: [
 					stat("median", "Median first response", formatResponse(report.firstResponse.medianMs)),
 					stat("within", "Within SLA", formatWithin(report.firstResponse.withinPct)),

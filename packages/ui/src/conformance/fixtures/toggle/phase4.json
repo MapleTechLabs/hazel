@@ -4,7 +4,7 @@
 		"tag": "toggle",
 		"props": {
 			"label": "Pin to top",
-			"style": "checkbox",
+			"appearance": "checkbox",
 			"checked": true
 		},
 		"events": ["change"]

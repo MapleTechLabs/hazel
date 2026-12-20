@@ -26,7 +26,7 @@ struct HzNavigation: View {
     var body: some View {
         let _ = RenderCounter.record(node.id)
         let screens = tree.content(of: node).map(\.id)
-        let recipe = TesseraTheme.Recipes.navigation.style(sizeClass: .compact)
+        let recipe = HazelControlStyles.navigation.style(sizeClass: .compact)
         NavigationStack(path: $path) {
             Group {
                 if let root = screens.first.flatMap({ tree.node($0) }) {

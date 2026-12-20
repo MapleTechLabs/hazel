@@ -12,7 +12,9 @@ import {
 	type Platform,
 } from "@hazel/shared-screens/lib/keybindings/key-combo"
 import { type Modifiers, ShortcutRecorderExtension } from "@hazel/shared-screens/my-settings/ShortcutRecorder"
+import { hazelAppStyles } from "@hazel/ui/style/index"
 import { webExtension } from "@hazel/ui/web/extensions"
+import { applyWebStyle } from "@hazel/ui/web/style"
 import { Option } from "effect"
 
 type Props = typeof ShortcutRecorderExtension.props.Type
@@ -77,10 +79,10 @@ const partSpan = (document: Document, name: string, text?: string) => {
 	return node
 }
 
-/** A key cap (`shortcutCap` role recipe); `live` while it is held in the recorder. */
+/** A key cap (`hazelAppStyles.shortcutCap`); `live` while it is held in the recorder. */
 const cap = (document: Document, label: string, live: boolean) => {
 	const node = document.createElement("span")
-	node.dataset.tsRole = "shortcutCap"
+	applyWebStyle(node, hazelAppStyles.shortcutCap({ emphasized: live }))
 	if (live) node.dataset.emphasized = ""
 	node.textContent = label
 	return node
@@ -96,6 +98,7 @@ export const shortcutRecorderExtension = webExtension(
 		const button = document.createElement("button")
 		button.type = "button"
 		button.dataset.tsPart = "button"
+		applyWebStyle(button, hazelAppStyles.shortcutRecorderButton)
 		container.replaceChildren(button)
 		button.addEventListener("click", () => send("press", {}))
 
@@ -126,16 +129,24 @@ export const shortcutRecorderExtension = webExtension(
 			else button.removeAttribute("aria-pressed")
 			if (recording) {
 				const dot = partSpan(document, "dot")
+				applyWebStyle(dot, hazelAppStyles.shortcutRecorderDot)
 				const ping = partSpan(document, "dotPing")
-				ping.className = "motion-reduce:hidden"
-				dot.append(ping, partSpan(document, "dotCore"))
+				applyWebStyle(ping, hazelAppStyles.shortcutRecorderDotPing)
+				ping.classList.add("motion-reduce:hidden")
+				const core = partSpan(document, "dotCore")
+				applyWebStyle(core, hazelAppStyles.shortcutRecorderDotCore)
+				dot.append(ping, core)
 				const hint = partSpan(document, "hint")
+				applyWebStyle(hint, hazelAppStyles.shortcutRecorderHint)
 				hint.append(dot, held.length === 0 ? "Press a shortcut" : "Now a key")
 				button.replaceChildren(...held.map((label) => cap(document, label, true)), hint)
 			} else if (caps.length === 0) {
-				button.replaceChildren(partSpan(document, "empty", "Not set"))
+				const empty = partSpan(document, "empty", "Not set")
+				applyWebStyle(empty, hazelAppStyles.shortcutRecorderEmpty)
+				button.replaceChildren(empty)
 			} else {
 				const keys = partSpan(document, "keys")
+				applyWebStyle(keys, hazelAppStyles.shortcutRecorderKeys)
 				keys.append(...caps.map((label) => cap(document, label, false)))
 				button.replaceChildren(keys)
 			}

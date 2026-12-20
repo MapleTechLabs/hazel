@@ -15,7 +15,7 @@ struct HzDropZone: View {
         let label = node.string("label") ?? ""
         let description = node.string("description")
         let loading = node.flag("loading"), disabled = node.flag("disabled")
-        var states: Set<TesseraTheme.State> = []
+        var states: Set<HazelState> = []
         if disabled { states.insert(.disabled) }
         if loading { states.insert(.loading) }
 
@@ -52,7 +52,7 @@ private struct DropZoneFace: ButtonStyle {
     let label: String
     let description: String?
     let icon: String
-    let states: Set<TesseraTheme.State>
+    let states: Set<HazelState>
     let sizeClass: TesseraTheme.SizeClass
 
     func makeBody(configuration: Configuration) -> some View {
@@ -68,7 +68,7 @@ private struct DropZoneFace: ButtonStyle {
         var body: some View {
             var states = face.states
             if pressed || hovering { states.insert(.hover) }
-            let s = TesseraTheme.Recipes.dropZone.styles(
+            let s = HazelControlStyles.dropZone.styles(
                 ["icon", "text", "label", "description"], states: states, sizeClass: face.sizeClass)
             let root = s[""]!, iconPart = s["icon"]!, text = s["text"]!
             let shape = root.shape

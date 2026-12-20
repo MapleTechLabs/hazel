@@ -230,7 +230,7 @@ const customerPicker = (h: H, model: FeatureFlagsModel, key: string) => {
 						...candidates.map((account) =>
 							h.toggle
 								.key(account.id)
-								.style("checkbox")
+								.appearance("checkbox")
 								.label(account.name)
 								.checked(model.customerSelection.includes(account.id))
 								.on("change", ({ checked }) =>
@@ -484,7 +484,7 @@ export const FeatureFlagsPageNoDeps = FeatureFlagsDef.make({
 			pageHeader(h, { title: "Feature flags", subtitle: SUBTITLE }),
 			canEdit ? createForm(h, model) : readOnlyNotice(h, "feature flags"),
 			model.accounts === null
-				? h.progress.style("spinner").label("Loading feature flags")
+				? h.progress.appearance("spinner").label("Loading feature flags")
 				: flagsCard(h, model, session.orgSlug ?? "", canEdit),
 			Confirm.confirmDialog(h, model.deleting, {
 				key: "delete-flag",

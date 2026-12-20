@@ -20,7 +20,7 @@
 			"values": [null]
 		},
 		{
-			"prop": "style",
+			"prop": "appearance",
 			"values": ["bare"]
 		}
 	],

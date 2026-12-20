@@ -261,7 +261,7 @@ export const CustomersSidebar = Tessera.component({
 			h.item
 				.key(item.id)
 				.title(item.label)
-				.style("nav")
+				.appearance("nav")
 				.leading(h.icon.name(item.icon))
 				.badge(countOf(item.id))
 				.selected(item.selected)
@@ -273,7 +273,7 @@ export const CustomersSidebar = Tessera.component({
 			h.item
 				.key(view.key)
 				.title(view.name)
-				.style("nav")
+				.appearance("nav")
 				.leading(viewGlyph(h, view.look))
 				.selected(props.currentView === view.key)
 				.href(viewHref(view.key))

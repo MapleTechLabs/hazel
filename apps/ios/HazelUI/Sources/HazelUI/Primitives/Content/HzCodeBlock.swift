@@ -18,7 +18,7 @@ struct HzCodeBlock: View {
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let part = { (name: String?) in TesseraTheme.Recipes.codeBlock.style(part: name, sizeClass: sizeClass) }
+        let part = { (name: String?) in HazelControlStyles.codeBlock.style(part: name, sizeClass: sizeClass) }
         let root = part(nil), header = part("header"), codeStyle = part("code")
         let title = node.string("title") ?? ""
         let copyable = node.flag("copyable")
@@ -46,7 +46,7 @@ struct HzCodeBlock: View {
         .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder private func codeView(_ code: String, _ style: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
+    @ViewBuilder private func codeView(_ code: String, _ style: HazelStyle, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         let font = style.uiFont(sizeClass)
         let mono = UIFont(name: "Menlo-Regular", size: font.pointSize) ?? font
         let text = CodeHighlight.text(code, language: node.string("language") ?? "")
@@ -68,7 +68,7 @@ struct HzCodeBlock: View {
         }
     }
 
-    private func copyButton(_ style: TesseraTheme.Style, _ icon: TesseraTheme.Style, _ sizeClass: TesseraTheme.SizeClass) -> some View {
+    private func copyButton(_ style: HazelStyle, _ icon: HazelStyle, _ sizeClass: TesseraTheme.SizeClass) -> some View {
         let shape = RoundedRectangle(cornerRadius: style.radius ?? 6, style: .continuous)
         return Button(action: copy) {
             HStack(spacing: style.gap ?? 4) {
@@ -121,15 +121,15 @@ enum CodeHighlight {
     }
 
     private static func color(_ group: String) -> Color {
-        let c = TesseraTheme.Colors.self
-        switch group {
-        case "punctuation": return c.syntaxPunctuation.color
-        case "constant": return c.syntaxConstant.color
-        case "string": return c.syntaxString.color
-        case "keyword": return c.syntaxKeyword.color
-        case "operator": return c.syntaxOperator.color
-        default: return c.syntaxComment.color
+        let key: String = switch group {
+        case "punctuation": TesseraTheme.Colors.syntax_punctuation
+        case "constant": TesseraTheme.Colors.syntax_constant
+        case "string": TesseraTheme.Colors.syntax_string
+        case "keyword": TesseraTheme.Colors.syntax_keyword
+        case "operator": TesseraTheme.Colors.syntax_operator
+        default: TesseraTheme.Colors.syntax_comment
         }
+        return TesseraTheme.resolvedColor(key).color
     }
 
     /// The code as runs and their ink group (nil: plain).

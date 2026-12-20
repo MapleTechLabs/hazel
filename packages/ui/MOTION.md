@@ -1,11 +1,11 @@
 # Hazel UI motion
 
-`src/style/system.ts` links the shared control sheets and Hazel's app modules once.
-Both generators use `hazelSheets`. CSS selectors choose a track by trigger, part,
-backdrop, options and size class. In Swift, `TesseraTheme.Motion.binding` matches
-the trigger, part, backdrop and options. A binding contains a base track and may
-include a regular-width override. `HazelMotion.spec` picks the track for the current
-size class and applies any stagger for list spinners and typing dots.
+`packages/ui/src/style/hazel.ts` extends `hazelTokens` with Hazel's product tokens and themes
+(`hazelAppTokens`, `hazelAppThemes`, `hazelAppStyles`). `@mapletechlabs/tessera/css` and
+`@mapletechlabs/tessera/swift` emit the shared token tables (`tokens.css` and `TesseraTheme.generated.swift`).
+In Swift, `HazelMotion` resolves durations and easing curves directly from generated
+`TesseraTheme.duration(_:)` and `TesseraTheme.easing(_:)`, picks the track for the current
+size class, and applies stagger for list spinners and typing dots.
 
 The system owns native sheet presentation. For inline sheets, placement selects
 the entry motion, including a drop for `placement="top"` at regular width.
@@ -122,8 +122,8 @@ view holds its final pose until removal. Loops return to rest and resume when mo
   drop from the top, the drop under a trigger) move `translate` for the same reason.
 - **Tooltip**: the first waits 600ms; for 300ms after one hides the document is warm, and the next
   shows at once with no entrance.
-- **iOS**: `TesseraTheme.Motion` carries the same keyframes, durations, curves and uses;
-  `HazelUI/Sources/HazelUI/Motion/` plays them (SwiftUI views on a paused-at-rest `TimelineView`, the
+- **iOS**: `HazelMotion` carries the keyframes, durations, curves and uses backed by generated
+  `TesseraTheme` tokens; `HazelUI/Sources/HazelUI/Motion/` plays them (SwiftUI views on a paused-at-rest `TimelineView`, the
   message list and typing dots on Core Animation). System presentations (menus, context menus,
   presented popovers, sheets, dialogs and the emoji picker sheet) keep the system's own transitions;
   the recipe's motions play where HazelUI draws the panel itself (in place, toasts). An exiting toast's

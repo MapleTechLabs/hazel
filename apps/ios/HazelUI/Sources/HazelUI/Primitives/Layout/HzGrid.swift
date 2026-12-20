@@ -13,8 +13,8 @@ struct HzGrid: View {
     @State private var width: CGFloat = 0
 
     /// `auto`'s track (`4 * space-16`) and `aside`'s side column (`5 * space-16`).
-    private static var autoTrack: CGFloat { (TesseraTheme.space["16"] ?? 64) * 4 }
-    private static var asideTrack: CGFloat { (TesseraTheme.space["16"] ?? 64) * 5 }
+    private static var autoTrack: CGFloat { TesseraTheme.space("16") * 4 }
+    private static var asideTrack: CGFloat { TesseraTheme.space("16") * 5 }
     /// The web's `lg` (64rem) less a regular screen's margins: where `aside` gets its second column.
     private static let asideMinWidth: CGFloat = 960
 
@@ -22,7 +22,7 @@ struct HzGrid: View {
         let _ = RenderCounter.record(node.id)
         let sizeClass = TesseraTheme.SizeClass(horizontal)
         let options = node.options(["columns", "density", "compact"])
-        let style = TesseraTheme.Recipes.grid.style(options: options, sizeClass: sizeClass)
+        let style = HazelControlStyles.grid.style(options: options, sizeClass: sizeClass)
         let columns = options["columns"] ?? "auto"
         let gap = style.gap ?? 0
         LazyVGrid(columns: tracks(columns, compact: options["compact"] ?? "1", sizeClass: sizeClass, gap: gap), alignment: .leading, spacing: style.rowGap ?? 0) {

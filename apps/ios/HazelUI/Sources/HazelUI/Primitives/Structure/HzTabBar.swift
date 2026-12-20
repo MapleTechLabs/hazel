@@ -12,7 +12,7 @@ struct HzTabBar: View {
 
     var body: some View {
         let mode = node.presentation.mode
-        if mode == .custom || (mode == nil && node[prop: "style"]?.string == "page") {
+        if mode == .custom || (mode == nil && node[prop: "appearance"]?.string == "page") {
             PageTabs(tree: tree, node: node)
         } else {
             AppTabs(tree: tree, node: node)
@@ -29,8 +29,8 @@ struct PageTabs: View {
         let tabs = (try? node[prop: "tabs"]?.decode([TabData].self)) ?? []
         let chosen = node[prop: "selected"]?.string
         let current = tabs.contains { $0.id == chosen } ? chosen ?? "" : tabs.first?.id ?? ""
-        let recipe = TesseraTheme.Recipes.tabBar
-        let options = ["style": "page"]
+        let recipe = HazelControlStyles.tabBar
+        let options = ["appearance": "page"]
         let root = recipe.style(options: options, sizeClass: .compact)
         VStack(alignment: .leading, spacing: root.rowGap ?? 16) {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -48,16 +48,16 @@ struct PageTabs: View {
                                 Text(tab.label).lineLimit(1)
                                 if let badge = tab.badge {
                                     Text(String(Int(badge))).monospacedDigit()
-                                        .foregroundStyle(TesseraTheme.Colors.mutedFg.color)
+                                        .foregroundStyle(TesseraTheme.resolvedColor(TesseraTheme.Colors.muted_fg).color)
                                 }
                             }
                             .font(.subheadline.weight(selected ? .semibold : .regular))
-                            .foregroundStyle(selected ? TesseraTheme.Colors.fg.color : TesseraTheme.Colors.mutedFg.color)
+                            .foregroundStyle(selected ? TesseraTheme.resolvedColor(TesseraTheme.Colors.fg).color : TesseraTheme.resolvedColor(TesseraTheme.Colors.muted_fg).color)
                             .padding(.horizontal, 10)
                             .frame(minHeight: 44)
                             .overlay(alignment: .bottom) {
                                 Rectangle()
-                                    .fill(selected ? TesseraTheme.Colors.primary.color : .clear)
+                                    .fill(selected ? TesseraTheme.resolvedColor(TesseraTheme.Colors.primary).color : .clear)
                                     .frame(height: 2)
                             }
                             .contentShape(Rectangle())
@@ -81,7 +81,7 @@ struct PageTabs: View {
                     }
                 }
             }
-            .overlay(alignment: .bottom) { Rectangle().fill(TesseraTheme.Colors.border.color).frame(height: 1) }
+            .overlay(alignment: .bottom) { Rectangle().fill(TesseraTheme.resolvedColor(TesseraTheme.Colors.border).color).frame(height: 1) }
             VStack(alignment: .leading, spacing: 0) { ChildrenView(tree: tree, node: node) }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
         }
@@ -124,7 +124,7 @@ private struct AppTabs: View {
             }
         }
         // The selected tab in the brand colour, as the web's bar.
-        .tint(TesseraTheme.Colors.primary.color)
+        .tint(TesseraTheme.resolvedColor(TesseraTheme.Colors.primary).color)
         .modifier(TabAccessory(tree: tree, node: node))
         .hzScreenIdealHeight()
     }
@@ -157,7 +157,7 @@ private struct TabPanel: View {
     let node: Node
 
     var body: some View {
-        let recipe = TesseraTheme.Recipes.tabBar
+        let recipe = HazelControlStyles.tabBar
         let root = recipe.style(sizeClass: .compact)
         let bar = recipe.style(part: "bar", sizeClass: .compact)
         VStack(alignment: .leading, spacing: 0) { ChildrenView(tree: tree, node: node) }

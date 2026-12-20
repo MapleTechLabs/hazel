@@ -76,7 +76,7 @@
 						"props": {
 							"label": "Group the queue by",
 							"labelHidden": true,
-							"style": "segmented",
+							"appearance": "segmented",
 							"options": [
 								{
 									"value": "signals",

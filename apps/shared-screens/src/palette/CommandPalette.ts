@@ -553,7 +553,7 @@ const createChannelBody = (h: H, page: Extract<PageState, { _tag: "CreateChannel
 			.on("submit", () => PaletteMessage.PressedCreateChannel()),
 		h.choiceGroup
 			.label("Channel type")
-			.style("segmented")
+			.appearance("segmented")
 			.options([
 				{ value: "public", label: "Public", icon: "hashtag" },
 				{ value: "private", label: "Private", icon: "lock" },
@@ -596,7 +596,7 @@ const joinChannelBody = (h: H, model: PaletteModel, page: Extract<PageState, { _
 								.key(channel.id)
 								.title(channel.name)
 								.leading(h.icon.name(channel.type === "private" ? "lock" : "hashtag"))
-								.trailing(h.badge.label("Join").tone("accent").style("quiet"))
+								.trailing(h.badge.label("Join").tone("accent").appearance("quiet"))
 								.on("press", PaletteMessage.PressedJoinChannel({ channelId: channel.id })),
 						),
 					),

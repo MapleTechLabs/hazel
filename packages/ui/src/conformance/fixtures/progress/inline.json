@@ -11,7 +11,7 @@
 			{
 				"tag": "progress",
 				"props": {
-					"style": "inline",
+					"appearance": "inline",
 					"label": "Syncing organizations"
 				}
 			},

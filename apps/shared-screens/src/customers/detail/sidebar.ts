@@ -670,7 +670,7 @@ const personRow = (h: H, inputs: SidebarInputs, person: ChatPerson) => {
 		.muted(isTeam)
 		.leading(personAvatar(h, { name: person.name, avatarUrl: person.avatarUrl }, "md"))
 		.trailing(
-			isTeam ? h.badge.style("quiet").size("small").label("Team") : null,
+			isTeam ? h.badge.appearance("quiet").size("small").label("Team") : null,
 			h.menu
 				.label(`More for ${person.name}`)
 				.entries(chatPersonEntries(person))
@@ -746,7 +746,7 @@ const flagPicker = (h: H, inputs: SidebarInputs, candidates: ReadonlyArray<strin
 							...candidates.map((key) =>
 								h.toggle
 									.key(key)
-									.style("checkbox")
+									.appearance("checkbox")
 									.label(key)
 									.checked(model.flagSelection.includes(key))
 									.on("change", ({ checked }) =>

@@ -10,7 +10,7 @@ struct HzMenu: View {
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let recipe = TesseraTheme.Recipes.menu
+        let recipe = HazelControlStyles.menu
         let label = node.overlayText("label") ?? ""
         Menu {
             OverlayMenuItems(groups: OverlayMenuEntry.groups(node[prop: "entries"])) { id in

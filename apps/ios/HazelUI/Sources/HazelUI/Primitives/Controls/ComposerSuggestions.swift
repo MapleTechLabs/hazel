@@ -35,7 +35,7 @@ struct ComposerSuggestions: View {
         let items = (try? node[prop: "suggestions"]?.decode([ComposerSuggestion].self)) ?? []
         let empty = node.string("emptyText") ?? ""
         let active = node.string("activeSuggestion")
-        let panel = TesseraTheme.Recipes.composer.style(part: "suggestions", sizeClass: sizeClass)
+        let panel = HazelControlStyles.composer.style(part: "suggestions", sizeClass: sizeClass)
         if !items.isEmpty || !empty.isEmpty {
             ScrollViewReader { proxy in
                 ScrollView {
@@ -67,7 +67,7 @@ struct ComposerSuggestions: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .onChange(of: active) { _, id in
                     guard let id else { return }
-                    let style = TesseraTheme.Recipes.composer.style(sizeClass: sizeClass)
+                    let style = HazelControlStyles.composer.style(sizeClass: sizeClass)
                     withAnimation(controlAnimation(style, reduceMotion: reduceMotion)) { proxy.scrollTo(id) }
                 }
             }

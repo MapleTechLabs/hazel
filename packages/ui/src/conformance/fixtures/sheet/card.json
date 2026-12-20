@@ -3,16 +3,28 @@
 	"frame": "screen",
 	"root": {
 		"tag": "sheet",
-		"props": { "open": true, "title": "Linear at a glance", "style": "card" },
+		"props": {
+			"open": true,
+			"title": "Linear at a glance",
+			"appearance": "card"
+		},
 		"events": ["dismiss"],
 		"children": [
 			{
 				"tag": "stack",
 				"children": [
-					{ "tag": "text", "props": { "strong": true }, "children": ["Linear"] },
 					{
 						"tag": "text",
-						"props": { "tone": "muted" },
+						"props": {
+							"strong": true
+						},
+						"children": ["Linear"]
+					},
+					{
+						"tag": "text",
+						"props": {
+							"tone": "muted"
+						},
 						"children": ["Revenue and signals show here after the next customer sync."]
 					}
 				]
@@ -20,8 +32,16 @@
 		]
 	},
 	"aria": [
-		{ "role": "dialog", "name": "Linear at a glance" },
-		{ "role": "button", "name": "Close" }
+		{
+			"role": "dialog",
+			"name": "Linear at a glance"
+		},
+		{
+			"role": "button",
+			"name": "Close"
+		}
 	],
-	"pending": { "ios": "S3" }
+	"pending": {
+		"ios": "S3"
+	}
 }

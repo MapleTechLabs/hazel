@@ -513,7 +513,7 @@ const groupPanel = (h: H, model: GroupsModel, group: Group, isAdmin: boolean) =>
 				h.section
 					.key("members")
 					.title("Members")
-					.style("list")
+					.appearance("list")
 					.children(
 						...(members.length === 0
 							? [h.text.key("none").tone("muted").children("No one is in this group yet.")]
@@ -561,7 +561,7 @@ const groupPanel = (h: H, model: GroupsModel, group: Group, isAdmin: boolean) =>
 											)
 									: h.section
 											.key("suggestions")
-											.style("list")
+											.appearance("list")
 											.children(
 												...suggestions.map((member) =>
 													memberItem(

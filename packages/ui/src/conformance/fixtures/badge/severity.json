@@ -4,7 +4,7 @@
 		"tag": "badge",
 		"props": {
 			"label": "High",
-			"style": "outline",
+			"appearance": "outline",
 			"severity": "high"
 		}
 	},

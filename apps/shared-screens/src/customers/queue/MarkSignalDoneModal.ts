@@ -153,7 +153,7 @@ export const MarkSignalDoneModalNoDeps = Tessera.component({
 				),
 				h.choiceGroup
 					.label("Outcome")
-					.style("cards")
+					.appearance("cards")
 					.columns("2")
 					.options(
 						SignalOutcome.literals.map((outcome) => ({

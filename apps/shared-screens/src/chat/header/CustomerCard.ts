@@ -145,7 +145,7 @@ export const CustomerCard = Tessera.component({
 					: h.text.key("about").role("caption").tone("muted").children(description),
 				h.section
 					.key("facts")
-					.style("list")
+					.appearance("list")
 					.children(
 						h.property
 							.key("revenue")
@@ -178,7 +178,7 @@ export const CustomerCard = Tessera.component({
 					),
 				h.section
 					.key("signals")
-					.style("list")
+					.appearance("list")
 					.title(signalCountText(customer.openSignalCount))
 					.children(
 						...customer.topSignals.map((signal) =>

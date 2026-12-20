@@ -376,7 +376,7 @@ export const Dms = Tessera.component({
 				? undefined
 				: h.section
 						.key("filters")
-						.style("list")
+						.appearance("list")
 						.children(
 							h.stack
 								.axis("horizontal")
@@ -395,7 +395,7 @@ export const Dms = Tessera.component({
 				? undefined
 				: h.section
 						.key(key)
-						.style("list")
+						.appearance("list")
 						.title(title)
 						.children(...list.map(row))
 

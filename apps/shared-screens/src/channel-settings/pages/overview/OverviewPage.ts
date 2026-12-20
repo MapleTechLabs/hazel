@@ -293,7 +293,7 @@ const customerPicker = (h: H, model: OverviewModel, label: string) => {
 									? "No customers yet. Connect a data source in Customers."
 									: "No customer matches.",
 							)
-						: h.section.style("list").children(
+						: h.section.appearance("list").children(
 								...candidates.map((option) =>
 									h.item
 										.key(option.id)

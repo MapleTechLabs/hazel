@@ -87,7 +87,7 @@ final class NavigationTests: XCTestCase {
         let tree = Tree()
         try tree.apply(WireDecoder.decode(Fixture.batch(seq: 1, ops: [
             #"["create",1,"ts:tabBar"]"#,
-            #"["props",1,{"style":"page","selected":"dm","tabs":[{"id":"home","label":"Home"},{"id":"dm","label":"DMs"}]}]"#,
+            #"["props",1,{"appearance":"page","selected":"dm","tabs":[{"id":"home","label":"Home"},{"id":"dm","label":"DMs"}]}]"#,
             #"["insert",0,1,null]"#,
         ])))
         let controller = await host(tree)
@@ -111,7 +111,7 @@ final class NavigationTests: XCTestCase {
         await settle(controller)
         assertPageTabs()
         try tree.apply(WireDecoder.decode(Fixture.batch(seq: 4, ops: [
-            #"["props",1,{"style":"app"}]"#,
+            #"["props",1,{"appearance":"app"}]"#,
         ])))
         await settle(controller)
         assertPageTabs()

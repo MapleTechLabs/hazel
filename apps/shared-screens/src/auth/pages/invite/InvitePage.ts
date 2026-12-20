@@ -162,7 +162,7 @@ const frame = (h: H, title: string, subtitle: string, ...children: ReadonlyArray
 	authFrame(h, { title, subtitle }, h.stack.density("relaxed").children(...(children as Array<never>)))
 
 const loading = (h: H) =>
-	h.screen.surface("centered").children(h.progress.style("spinner").label("Loading invitation..."))
+	h.screen.surface("centered").children(h.progress.appearance("spinner").label("Loading invitation..."))
 
 const actions = (h: H, model: InviteModel, preview: Preview) => {
 	const { user } = h.props.session

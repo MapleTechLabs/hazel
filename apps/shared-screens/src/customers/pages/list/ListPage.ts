@@ -1333,7 +1333,7 @@ const saveDialog = (h: H, model: ListModel, viewer: Viewer) => {
 				// HAZEL-GAP(pk4b-look-picker): today icons and colours are one grid of glyph and colour swatches.
 				h.choiceGroup
 					.label("Icon")
-					.style("chips")
+					.appearance("chips")
 					.options(Customers.ViewIcon.literals.map((icon) => ({ value: icon, label: icon, icon })))
 					.selected(form.icon === null ? [] : [form.icon])
 					.on("change", ({ selected }) =>
@@ -1341,7 +1341,7 @@ const saveDialog = (h: H, model: ListModel, viewer: Viewer) => {
 					),
 				h.choiceGroup
 					.label("Colour")
-					.style("chips")
+					.appearance("chips")
 					.options(Customers.ViewColor.literals.map((color) => ({ value: color, label: color })))
 					.selected(form.color === null ? [] : [form.color])
 					.on("change", ({ selected }) =>
@@ -1351,7 +1351,7 @@ const saveDialog = (h: H, model: ListModel, viewer: Viewer) => {
 					? null
 					: h.toggle
 							.label("Share with everyone in the workspace")
-							.style("checkbox")
+							.appearance("checkbox")
 							.checked(form.isShared)
 							.on("change", ({ checked }) => M.ToggledSaveShared({ checked })),
 			]),

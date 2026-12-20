@@ -15,7 +15,7 @@ struct HzList: View {
 
     var body: some View {
         let _ = RenderCounter.record(node.id)
-        let recipe = TesseraTheme.Recipes.list
+        let recipe = HazelControlStyles.list
         let rows = tree.content(of: node)
         let chat = rows.contains { $0.tag == "ts:message" } && rows.allSatisfy {
             $0.tag == "ts:message" || $0.tag == "ts:listDivider" || ListSource.isHosted($0, in: tree)
@@ -227,7 +227,7 @@ final class ListBridge {
         view.anchorAtEnd = props["anchor"]?.string == "end"
         // The recipe's `content` padding: a chat insets its rows (`px-4`), as the web list does.
         let anchor = props["anchor"]?.string ?? "start"
-        view.insetX = TesseraTheme.Recipes.list.style(part: "content", options: ["anchor": anchor], sizeClass: view.sizeClass ?? .compact).paddingX ?? 0
+        view.insetX = HazelControlStyles.list.style(part: "content", options: ["anchor": anchor], sizeClass: view.sizeClass ?? .compact).paddingX ?? 0
         view.stickToBottom = props["stickToBottom"]?.bool ?? false
         view.loadingStart = props["loadingStart"]?.bool ?? false
         view.loadingEnd = props["loadingEnd"]?.bool ?? false
@@ -314,7 +314,7 @@ private struct StackList: View {
     @State private var commands: UUID?
 
     var body: some View {
-        let recipe = TesseraTheme.Recipes.list
+        let recipe = HazelControlStyles.list
         let content = recipe.style(part: "content", sizeClass: .compact)
         let end = node[prop: "anchor"]?.string == "end"
         let reorderable = node[prop: "reorderable"]?.bool ?? false
@@ -361,7 +361,7 @@ private struct StackList: View {
         .onAppear {
             commands = tree.setCommandHandler(node.id) { name, args in
                 guard name == .scrollTo, let target = HzList.Target(args) else { throw CommandError("ts:list does not handle \(name.rawValue)") }
-                let motion: Animation? = UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: TesseraTheme.duration["normal"] ?? 0.2)
+                let motion: Animation? = UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: TesseraTheme.durationSeconds("normal"))
                 try withAnimation(motion) {
                     switch target {
                     case let .edge(end): position.scrollTo(edge: end ? .bottom : .top)
@@ -417,11 +417,11 @@ private struct PullToRefresh: ViewModifier {
 /// The edge spinner (`loadingStart`, `loadingEnd`): three pulsing dots, centred.
 private struct ListSpinner: View {
     var body: some View {
-        let part = TesseraTheme.Recipes.list.style(part: "loadingStart", sizeClass: .compact)
+        let part = HazelControlStyles.list.style(part: "loadingStart", sizeClass: .compact)
         let dot = Token.space("1.5")
         HStack(spacing: part.gap ?? 0) {
             ForEach(0..<3, id: \.self) { i in
-                Circle().fill(TesseraTheme.Colors.fg2.color).frame(width: dot, height: dot)
+                Circle().fill(TesseraTheme.resolvedColor(TesseraTheme.Colors.fg_2).color).frame(width: dot, height: dot)
                     .hzLoop("list", part: "spinner", index: i, count: 3)
             }
         }
@@ -437,7 +437,7 @@ private struct ListSpinner: View {
 /// pulse (`skeletonPulse`).
 private struct ListSkeleton: View {
     var body: some View {
-        let muted = TesseraTheme.Colors.muted.color
+        let muted = TesseraTheme.resolvedColor(TesseraTheme.Colors.muted).color
         VStack(alignment: .leading, spacing: Token.space("5")) {
             ForEach(1...6, id: \.self) { n in
                 HStack(alignment: .top, spacing: Token.space("3")) {

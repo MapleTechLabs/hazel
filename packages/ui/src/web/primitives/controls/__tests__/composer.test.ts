@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** Lane A2 (W12a): the composer's suggestions, context bar, `editLast` and `cancelContext`. */
 import { describe, expect, it } from "vitest"
-import { composer as recipe } from "@mapletechlabs/tessera/ui/style/recipes/composer"
+import { createEngine, hazelAppStyles, hazelTokens, toHex } from "../../../../style/index.ts"
 import type { Plain, Primitive } from "../../define.ts"
 import { primitive as composer } from "../composer.ts"
 import { editorOf } from "../composer/editor.ts"
@@ -122,7 +122,11 @@ describe("ts:composer suggestions", () => {
 
 	it("fills a hovered row with a wash, and cuts dots and marks from the panel's own fill", () => {
 		// `muted` is darker than the dark `overlay` panel: a wash reads on both themes.
-		expect(recipe.base?.partStates?.suggestion?.hover?.root?.background).toBe("wash-strong")
+		const engine = createEngine(hazelTokens)
+		const hovered = engine.resolve(hazelAppStyles.composerSuggestion, { states: ["hover"] })
+		expect(toHex(hovered.background!)).toBe(
+			toHex(engine.resolveColor(hazelTokens.color["wash-strong"], { colorScheme: "light" })),
+		)
 		mount({ suggestions: people }, [])
 		const row = '[data-ts="composer"] > [data-ts-part="suggestions"] [data-ts-part="suggestion"]'
 		expect(rule('[data-ts="composer"] > [data-ts-part="suggestions"]')).toContain(

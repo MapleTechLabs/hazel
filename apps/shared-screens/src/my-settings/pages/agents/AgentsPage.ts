@@ -313,7 +313,7 @@ const createRow = (h: H, model: AgentsModel) =>
 			h.choiceGroup
 				.label("Access")
 				.labelHidden()
-				.style("cards")
+				.appearance("cards")
 				.columns("3")
 				.options(ACCESS_OPTIONS.map((option) => ({ ...option })))
 				.selected([model.tokenAccess])
@@ -342,7 +342,9 @@ const grantItem = (h: H, model: AgentsModel, grant: Grant, nowMs: number) => {
 				.align("center")
 				.density("compact")
 				.children(
-					h.badge.label(grant.kind === "oauth" ? "OAuth app" : "Personal token").style("quiet"),
+					h.badge
+						.label(grant.kind === "oauth" ? "OAuth app" : "Personal token")
+						.appearance("quiet"),
 					...(isConfirming
 						? [
 								h.button
@@ -497,7 +499,7 @@ export const AgentsPageNoDeps = AgentsDef.make({
 				subtitle: "AI agents and apps you let act for you, like Raycast.",
 			},
 			...Match.valueTags(model.grants, {
-				Loading: () => [h.progress.style("spinner").label("Loading agents")],
+				Loading: () => [h.progress.appearance("spinner").label("Loading agents")],
 				Failed: ({ reason }) => [
 					h.text.role("label").tone("danger").children(toFailureMessage(reason).title),
 					h.stack

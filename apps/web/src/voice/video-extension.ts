@@ -7,7 +7,9 @@
  * it (a screen, always; a camera shown large). A user's own camera is `mirrored`, as a mirror is.
  * Never the sound: a call's audio plays through elements of the session's own.
  */
+import { hazelAppStyles } from "@hazel/ui/style/index"
 import { webExtension } from "@hazel/ui/web/extensions"
+import { applyWebStyle } from "@hazel/ui/web/style"
 import { type VideoSource, videoOf, watchVideos } from "./media"
 
 import { CallVideo } from "@hazel/shared-screens/voice/video"
@@ -17,6 +19,7 @@ type Props = typeof CallVideo.props.Type
 export const callVideoExtension = webExtension(CallVideo, (container, initial) => {
 	const video = container.ownerDocument.createElement("video")
 	video.dataset.tsPart = "video"
+	applyWebStyle(video, hazelAppStyles.callVideo)
 	video.autoplay = true
 	video.playsInline = true
 	// The call's sound is the session's; a picture's element is silent, so it may always autoplay.

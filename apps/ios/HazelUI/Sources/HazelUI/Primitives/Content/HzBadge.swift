@@ -9,9 +9,9 @@ struct HzBadge: View {
 
     var body: some View {
         let sizeClass = TesseraTheme.SizeClass(horizontal)
-        let options = node.options(["tone", "style", "size"])
+        let options = node.options(["tone", "appearance", "size"])
         let flags: Set<String> = node[prop: "pill"]?.bool == true ? ["pill"] : []
-        let style = TesseraTheme.Recipes.badge.style(options: options, flags: flags, sizeClass: sizeClass)
+        let style = HazelControlStyles.badge.style(options: options, flags: flags, sizeClass: sizeClass)
         if !node.adaptiveHidden(sizeClass) {
             Text(node[prop: "label"]?.string ?? "")
                 .lineLimit(1)

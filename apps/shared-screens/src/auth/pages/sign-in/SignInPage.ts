@@ -309,7 +309,7 @@ const choice = (
 
 /** Only the methods the install offers; until it answers, a quiet placeholder. */
 const choices = (h: H, methods: SignInMethods | null, pending: Attempt | null) => {
-	if (methods === null) return h.progress.style("spinner").label("Loading sign-in options")
+	if (methods === null) return h.progress.appearance("spinner").label("Loading sign-in options")
 	const oauth = methods.providers.map((provider) =>
 		choice(h, `Continue with ${providerLabels[provider]}`, provider, pending, provider).on(
 			"press",

@@ -78,7 +78,7 @@ const row = (h: H, entry: Row) =>
 const section = (h: H, title: string, rows: ReadonlyArray<Row>) =>
 	h.section
 		.key(title)
-		.style("list")
+		.appearance("list")
 		.title(title)
 		.children(...rows.map((entry) => row(h, entry)))
 
@@ -117,7 +117,7 @@ export const MorePage = MoreDef.make({
 			.children(
 				h.section
 					.key("profile")
-					.style("list")
+					.appearance("list")
 					.children(
 						h.item
 							.key("profile")
@@ -166,7 +166,7 @@ export const MorePage = MoreDef.make({
 				// The account card's menu on a desk; a phone keeps them here.
 				h.section
 					.key("account")
-					.style("list")
+					.appearance("list")
 					.title("Account")
 					.children(
 						h.item

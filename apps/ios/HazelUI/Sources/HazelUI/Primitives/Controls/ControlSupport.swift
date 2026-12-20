@@ -1,35 +1,19 @@
 import SwiftUI
 import UIKit
 
-// Owned by lane S2. What the controls share beyond `Tree/Styling.swift`: the recipe's border and
-// shadows (which `hzBox` leaves out), the monospaced step, the catalog icon, and recipe lookups.
+// Shared control helpers beyond `Tree/Styling.swift`: borders, shadows, monospace, icons, and transitions.
 
-extension TesseraTheme.Recipe {
-    /// The root and one part in one call, for a control's current options, flags and states.
-    func styles(
-        _ parts: [String], options: [String: String] = [:], flags: Set<String> = [],
-        states: Set<TesseraTheme.State> = [], sizeClass: TesseraTheme.SizeClass
-    ) -> [String: TesseraTheme.Style] {
-        var out = ["": style(options: options, flags: flags, states: states, sizeClass: sizeClass)]
-        for part in parts {
-            out[part] = style(part: part, options: options, flags: flags, states: states, sizeClass: sizeClass)
-        }
-        return out
-    }
-}
-
-extension TesseraTheme.Style {
-    /// `font(_:)`, except the theme's monospaced step (`Font.monoStep`) draws in the system monospace,
-    /// as the web's `font.mono` stack does.
+extension HazelStyle {
+    /// `font(_:)`, except the theme's monospaced step (`"code"`) draws in the system monospace.
     func controlFont(_ sizeClass: TesseraTheme.SizeClass) -> SwiftUI.Font {
-        guard (text ?? .body) == TesseraTheme.Font.monoStep else { return font(sizeClass) }
-        let size = TesseraTheme.text(TesseraTheme.Font.monoStep, sizeClass).size
+        guard (text ?? "body") == TesseraTheme.Font.monoStep else { return font(sizeClass) }
+        let size = TesseraTheme.textMetrics(TesseraTheme.Font.monoStep, sizeClass).size
         return .system(size: size, weight: strong == true ? .medium : .regular, design: .monospaced)
     }
 
-    /// The extra space between lines that makes a multi-line field's lines the step's line height.
+    /// Extra space between lines so multi-line fields match the type role's line height.
     func lineSpacing(_ sizeClass: TesseraTheme.SizeClass) -> CGFloat {
-        let metrics = TesseraTheme.text(text ?? .body, sizeClass)
+        let metrics = TesseraTheme.textMetrics(text ?? "body", sizeClass)
         let weight = strong == true ? TesseraTheme.Font.weightStrong : TesseraTheme.Font.weightRegular
         let natural = UIFont(name: weight >= 500 ? "Inter-Medium" : "Inter-Regular", size: metrics.size)?.lineHeight
             ?? UIFont.systemFont(ofSize: metrics.size).lineHeight
@@ -40,9 +24,8 @@ extension TesseraTheme.Style {
 }
 
 extension View {
-    /// `hzBox` plus the border (inside the box, as CSS `border-box`) and the recipe's shadow, then the
-    /// opacity over all of it.
-    func hzControlBox(_ style: TesseraTheme.Style, _ scheme: ColorScheme) -> some View {
+    /// `hzBox` plus border (inside the box, like CSS `border-box`) and shadow, then opacity over all of it.
+    func hzControlBox(_ style: HazelStyle, _ scheme: ColorScheme) -> some View {
         var inner = style
         inner.opacity = nil
         let width = style.borderWidth ?? 0
@@ -53,8 +36,7 @@ extension View {
             .opacity(style.opacity ?? 1)
     }
 
-    /// A shadow pair (`TesseraTheme.ShadowPair`): outer shadows behind the box, masked off its inside so a
-    /// clear box shows none through it; inset ones as the band an unblurred offset leaves inside.
+    /// A shadow pair (`TesseraTheme.ShadowPair`): outer shadows masked off the inside, plus inset shadows.
     @ViewBuilder func hzShadow(_ pair: TesseraTheme.ShadowPair?, _ shape: RoundedRectangle, _ scheme: ColorScheme) -> some View {
         if let pair {
             let layers = scheme == .dark ? pair.dark : pair.light
@@ -81,14 +63,17 @@ extension View {
 
     /// A shadow token (`TesseraTheme.shadows`) by name.
     @ViewBuilder func hzShadow(_ name: String?, _ shape: RoundedRectangle, _ scheme: ColorScheme) -> some View {
-        let pair = name.flatMap { TesseraTheme.shadows[$0] }.map { TesseraTheme.ShadowPair(light: $0.light, dark: $0.dark) }
+        let pair = name.flatMap { TesseraTheme.shadows[$0] }
         hzShadow(pair, shape, scheme)
     }
 
     /// The web's focus outline on a text control: 2pt of `ring` at 70%, just outside the box.
     func hzFocusRing(_ on: Bool, _ shape: RoundedRectangle) -> some View {
         overlay {
-            if on { shape.inset(by: -2).strokeBorder(TesseraTheme.Colors.ring.color.opacity(0.7), lineWidth: 2) }
+            if on {
+                shape.inset(by: -2)
+                    .strokeBorder(TesseraTheme.resolvedColor(TesseraTheme.Colors.ring).color.opacity(0.7), lineWidth: 2)
+            }
         }
     }
 }
@@ -104,9 +89,7 @@ struct ControlIcon: View {
     }
 }
 
-/// A field's `submitLabel` (`p5-submit-label`): the return key's name, and what Return does. `next`
-/// moves focus to the next field on screen (and submits when there is none); `done` submits and
-/// closes the keyboard; the rest submit and keep the keyboard up, as Return always has.
+/// A field's `submitLabel` (`p5-submit-label`): the return key's name, and what Return does.
 @MainActor
 enum FieldSubmit {
     static func label(_ node: Node, default fallback: String) -> SubmitLabel {
@@ -141,12 +124,14 @@ extension Node {
 }
 
 /// A style's press and hover transition (`transition`, eased by `transitionEase`, `out` when unset) as
-/// an animation; none under Reduce Motion, which finishes it at once.
-@MainActor func controlAnimation(_ style: TesseraTheme.Style, reduceMotion: Bool) -> Animation? {
+/// an animation; none under Reduce Motion.
+@MainActor func controlAnimation(_ style: HazelStyle, reduceMotion: Bool) -> Animation? {
     controlAnimation(style.transition, ease: style.transitionEase, reduceMotion: reduceMotion)
 }
 
 @MainActor func controlAnimation(_ seconds: Double?, ease: String? = nil, reduceMotion: Bool) -> Animation? {
-    guard let seconds, !HazelMotion.reduced(reduceMotion), let (a, b, c, d) = TesseraTheme.easing[ease ?? "out"] else { return nil }
+    guard let seconds, !HazelMotion.reduced(reduceMotion),
+          let (a, b, c, d) = TesseraTheme.easing(ease ?? "out")
+    else { return nil }
     return .timingCurve(a, b, c, d, duration: seconds)
 }

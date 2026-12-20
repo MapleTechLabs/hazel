@@ -117,7 +117,7 @@ const INVOICE_STATUS = {
 	upcoming: { label: "Upcoming", tone: "neutral", style: "outline" },
 } as const satisfies Record<Customers.InvoiceStatus, Look>
 
-const badgeOf = (h: H, look: Look) => h.badge.tone(look.tone).style(look.style).label(look.label)
+const badgeOf = (h: H, look: Look) => h.badge.tone(look.tone).appearance(look.style).label(look.label)
 
 /** An open invoice past its due date, or a subscription in arrears: the billing banner. */
 export const paymentIssue = <
@@ -505,7 +505,7 @@ export const BillingTabNoDeps = BillingTabDef.make({
 	view: (h, model) => {
 		const { detail, account } = h.props
 		if (detail === null)
-			return h.progress.key("billing-loading").style("spinner").label("Loading billing...")
+			return h.progress.key("billing-loading").appearance("spinner").label("Loading billing...")
 		const issue = paymentIssue(detail, h.props.nowMs)
 		return h.stack
 			.key("billing")

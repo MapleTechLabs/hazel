@@ -385,7 +385,7 @@ const hoursCard = (h: H, model: SlaModel, canEdit: boolean) => {
 				.on("change", ({ value }) => SlaMessage.ChangedTimeZone({ value })),
 			h.choiceGroup
 				.label("Working days")
-				.style("chips")
+				.appearance("chips")
 				.multiple()
 				.options(WEEKDAYS.map(([day, short]) => ({ value: String(day), label: short })))
 				.selected(form.days.map(String))
@@ -529,7 +529,7 @@ const policyRow = (
 					SlaMessage.ToggledPolicy({ policyId: policy.id, enabled: checked }),
 				),
 			h.badge.label(HOURS_LABEL[policy.hours]).tone(policy.hours === "always" ? "info" : "neutral"),
-			policy.enabled ? null : h.badge.label("Off").style("outline"),
+			policy.enabled ? null : h.badge.label("Off").appearance("outline"),
 			...(canEdit
 				? [
 						rowButton(
@@ -592,7 +592,7 @@ const policiesCard = (h: H, model: SlaModel, canEdit: boolean) => {
 		},
 		h.divider,
 		model.policies === null
-			? h.progress.style("spinner").label("Loading policies…")
+			? h.progress.appearance("spinner").label("Loading policies…")
 			: policies.length === 0
 				? h.emptyState
 						.icon("clock")
@@ -653,7 +653,7 @@ const policyCard = (h: H, editor: Editor, errors: PolicyErrors, canEdit: boolean
 				.on("change", ({ checked }) => SlaMessage.ToggledEnabled({ enabled: checked })),
 			h.choiceGroup
 				.label("Hours")
-				.style("segmented")
+				.appearance("segmented")
 				.options([
 					{ value: "business", label: HOURS_LABEL.business },
 					{ value: "always", label: HOURS_LABEL.always },
@@ -713,7 +713,7 @@ const plansField = (h: H, plans: Plans, editor: Editor, canEdit: boolean) => {
 			? null
 			: h.choiceGroup
 					.label("Plans")
-					.style("chips")
+					.appearance("chips")
 					.multiple()
 					.options(names.map((plan) => ({ value: plan, label: plan })))
 					.selected(editor.form.planNames)

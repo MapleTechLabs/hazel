@@ -186,7 +186,7 @@ const composer = (h: H, model: NotesModel) =>
 				// A row keeps the checkbox at its own width (a toggle fills its line alone).
 				h.stack.axis("horizontal").children(
 					h.toggle
-						.style("checkbox")
+						.appearance("checkbox")
 						.label("Pin to top")
 						.checked(model.pinned)
 						.on("change", ({ checked }) => M.ToggledPin({ checked })),
@@ -242,7 +242,7 @@ const noteCard = (h: H, model: NotesModel, note: NoteRow) => {
 					),
 				signal === undefined
 					? null
-					: h.badge.style("outline").truncate().label(`On signal: ${signal.title}`),
+					: h.badge.appearance("outline").truncate().label(`On signal: ${signal.title}`),
 				h.spacer,
 				h.button
 					.key("pin")
@@ -475,7 +475,7 @@ export const NotesTabNoDeps = NotesTabDef.make({
 						h.text.role("caption").tone("muted").children("Pinned, then newest"),
 					),
 				model.notes === null
-					? h.progress.key("loading").style("spinner").label("Loading notes...")
+					? h.progress.key("loading").appearance("spinner").label("Loading notes...")
 					: notes.length === 0
 						? h.frame
 								.key("empty")

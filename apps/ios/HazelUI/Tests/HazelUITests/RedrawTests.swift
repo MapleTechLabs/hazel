@@ -118,7 +118,7 @@ final class RedrawTests: XCTestCase {
         // Row 101's badge is 1 (`i % 5`): 1 to 42 rolls up.
         try tree.apply(WireDecoder.decode(Fixture.badge(row: 101, value: 42, seq: 2)))
         await settle(controller)
-        try? await Task.sleep(for: .seconds(TesseraTheme.Motion.countUp.duration + 0.1))
+        try? await Task.sleep(for: .seconds(HazelMotion.countUp.duration + 0.1))
         await settle(controller)
         XCTAssertEqual(delta(since: before), [Fixture.rowId(101): 1], "the roll redraws no other view")
         XCTAssertEqual(delta(since: beforeLists, RenderCounter.listCounts), [:])

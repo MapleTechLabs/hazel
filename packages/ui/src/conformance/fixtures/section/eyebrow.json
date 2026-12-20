@@ -4,14 +4,14 @@
 		"tag": "section",
 		"props": {
 			"title": "Account",
-			"style": "eyebrow"
+			"appearance": "eyebrow"
 		},
 		"children": [
 			{
 				"tag": "item",
 				"props": {
 					"title": "Profile",
-					"style": "nav",
+					"appearance": "nav",
 					"selected": true,
 					"href": "#profile"
 				},
@@ -33,7 +33,7 @@
 				"tag": "item",
 				"props": {
 					"title": "Appearance",
-					"style": "nav",
+					"appearance": "nav",
 					"href": "#appearance"
 				},
 				"slots": [

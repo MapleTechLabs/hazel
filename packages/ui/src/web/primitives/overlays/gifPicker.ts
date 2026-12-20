@@ -9,7 +9,9 @@
  */
 import type { GifItem } from "../../../extensions/GifPicker.ts"
 import { GifPicker } from "../../../extensions/GifPicker.ts"
+import { hazelAppStyles } from "../../../style/hazel.ts"
 import { webExtension } from "../../extensions.ts"
+import { applyWebStyle } from "../../style.ts"
 import { focusElement } from "../../focus/focusable.ts"
 import { trackPlacement } from "../../focus/position.ts"
 import { makePopoverPanel } from "../../focus/surface.ts"
@@ -24,10 +26,14 @@ const DEBOUNCE_MS = 300
 /** Today's 12 chips at most. */
 const CHIPS = 12
 
-// Visual styling lives in the `GifPicker` extension recipe and `gifRetry` role recipe
-// (`src/style/system.ts`). Only the WebKit search cancel pseudo-element and nested spinner size
-// stay in this minimal renderer sheet.
+// Visual styling lives in `hazelAppStyles.gif*` (`src/style/hazel.ts`). Only the WebKit search
+// cancel pseudo-element, masonry column count, and nested spinner size stay in this renderer sheet.
 const css = `
+[data-ts-part=gifPanel] { width: min(calc(100vw - var(--ts-space-4)), calc(var(--ts-space-20) * 5)); height: min(420px, 60dvh); }
+[data-ts-part=gifPanel][data-open] { display: flex; flex-direction: column; }
+[data-ts-part=gifPanel]:not([data-open]) { display: none; }
+[data-ts-part=gifPanel] [data-ts-part=gifs] { columns: 2; column-gap: var(--ts-space-2); list-style: none; margin: 0; padding: 0; }
+[data-ts-part=gifPanel] [data-ts-part=gif] { display: block; break-inside: avoid; }
 [data-ts-part=gifPanel] [data-ts-part=search]::-webkit-search-cancel-button { display: none; }
 [data-ts-part=gifPanel] [data-ts-spinner] { width: var(--ts-space-5); height: var(--ts-space-5); color: var(--ts-color-muted-fg); }
 `
@@ -52,14 +58,18 @@ export const extension = webExtension(GifPicker, (container, initial, send) => {
 	const document = container.ownerDocument
 	ensureCss(document)
 	const panel = makePopoverPanel(part(document, "div", "gifPanel"))
+	applyWebStyle(panel, hazelAppStyles.gifPanel)
 	panel.setAttribute("role", "dialog")
 	panel.setAttribute("aria-label", "GIF picker")
 	const header = part(document, "div", "gifHeader")
+	applyWebStyle(header, hazelAppStyles.gifHeader)
 	const box = part(document, "label", "gifSearchBox")
+	applyWebStyle(box, hazelAppStyles.gifSearchBox)
 	const icon = part(document, "span", "gifSearchIcon")
 	icon.setAttribute("aria-hidden", "true")
 	glyph(icon, "search")
 	const search = part(document, "input", "search") as HTMLInputElement
+	applyWebStyle(search, hazelAppStyles.gifSearchInput)
 	search.type = "search"
 	search.placeholder = "Search KLIPY"
 	search.setAttribute("aria-label", "Search GIFs")
@@ -67,10 +77,14 @@ export const extension = webExtension(GifPicker, (container, initial, send) => {
 	box.append(icon, search)
 	header.append(box)
 	const chips = part(document, "div", "gifChips")
+	applyWebStyle(chips, hazelAppStyles.gifChips)
 	const results = part(document, "div", "gifResults")
+	applyWebStyle(results, hazelAppStyles.gifResults)
 	results.dataset.scroll = ""
 	const footer = part(document, "div", "gifFooter")
+	applyWebStyle(footer, hazelAppStyles.gifFooter)
 	const link = textPart(document, "a", "gifAttribution", "Powered by KLIPY") as HTMLAnchorElement
+	applyWebStyle(link, hazelAppStyles.gifAttribution)
 	link.href = "https://klipy.com"
 	link.target = "_blank"
 	link.rel = "noopener noreferrer"
@@ -85,13 +99,14 @@ export const extension = webExtension(GifPicker, (container, initial, send) => {
 	const tiles = () => [...results.querySelectorAll<HTMLButtonElement>("[data-ts-part=gif]")]
 	const retryButton = (name: string, label: string, event: "retry" | "retryCategories") => {
 		const button = textPart(document, "button", name, label) as HTMLButtonElement
-		if (name === "gifRetry") button.dataset.tsRole = "gifRetry"
+		applyWebStyle(button, name === "gifRetry" ? hazelAppStyles.gifRetry : hazelAppStyles.gifLink)
 		button.type = "button"
 		button.addEventListener("click", () => send(event, {}))
 		return button
 	}
 	const state = (...children: Array<Node>) => {
 		const node = part(document, "div", "gifState")
+		applyWebStyle(node, hazelAppStyles.gifState)
 		node.append(...children)
 		return node
 	}
@@ -106,15 +121,18 @@ export const extension = webExtension(GifPicker, (container, initial, send) => {
 		chips.hidden = false
 		if (props.categoriesFailed === true) {
 			chips.dataset.tsPart = "gifNote"
+			applyWebStyle(chips, hazelAppStyles.gifNote)
 			return chips.replaceChildren(
 				document.createTextNode("Couldn't load categories."),
 				retryButton("gifLink", "Try again", "retryCategories"),
 			)
 		}
 		chips.dataset.tsPart = "gifChips"
+		applyWebStyle(chips, hazelAppStyles.gifChips)
 		chips.replaceChildren(
 			...categories.slice(0, CHIPS).map((category) => {
 				const chip = textPart(document, "button", "gifChip", category.label) as HTMLButtonElement
+				applyWebStyle(chip, hazelAppStyles.gifChip)
 				chip.type = "button"
 				const on = props.category === category.query
 				flag(chip, "selected", on)
@@ -127,11 +145,13 @@ export const extension = webExtension(GifPicker, (container, initial, send) => {
 
 	const tile = (gif: GifItem, index: number) => {
 		const button = part(document, "button", "gif") as HTMLButtonElement
+		applyWebStyle(button, hazelAppStyles.gifTile)
 		button.type = "button"
 		button.tabIndex = index === 0 ? 0 : -1
 		button.setAttribute("aria-label", gif.title || "GIF")
 		button.style.aspectRatio = `${gif.width} / ${gif.height}`
 		const image = part(document, "img", "gifImg") as HTMLImageElement
+		applyWebStyle(image, hazelAppStyles.gifImg)
 		image.alt = ""
 		image.loading = "lazy"
 		image.draggable = false
