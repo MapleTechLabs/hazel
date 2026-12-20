@@ -11,7 +11,9 @@
 // when it appears (a screen reader says its name, and Tab goes on inside it, not into the page
 // under it), and gives it back to where it came from when it goes, unless the user has put it
 // somewhere else meanwhile.
+import { hazelAppStyles } from "../../../style/hazel.ts"
 import { isSpecimen, whenConnected } from "../../focus/surface.ts"
+import { applyWebStyle } from "../../style.ts"
 import { definePrimitive, option, type Primitive } from "../define.ts"
 import { ensureSheet } from "../list/runtime.ts"
 
@@ -110,6 +112,7 @@ const pixels = (value: string) => {
 export const primitive = definePrimitive("callStage", ({ document, tag, outer }) => {
 	ensureSheet(document, "callStage", css)
 	const node = outer("section")
+	applyWebStyle(node, hazelAppStyles.callStage)
 	const win = document.defaultView
 	let tiles: HTMLElement | null = null
 

@@ -7,6 +7,8 @@
 // the picture, so a scrolling strip never clips it; it comes at once and leaves after a hold, as an
 // avatar's), the
 // 16:9 box of a tile that nothing else sizes, and what a small tile drops (its `detail`).
+import { hazelAppStyles } from "../../../style/hazel.ts"
+import { applyWebStyle } from "../../style.ts"
 import { definePrimitive, flag, option, part } from "../define.ts"
 import { ensureSheet, textOf } from "../list/runtime.ts"
 import { pressable } from "./press.ts"
@@ -41,14 +43,14 @@ ${ROOT}[role="button"]:focus-visible::after { transition: none; }
 /* The stand-in gives way to the picture. */
 ${ROOT}[data-video] > :not([data-ts-slot], [data-ts-part]) { visibility: hidden; }
 ${ROOT}:has(> [data-ts-slot="marks"]:not(:empty)) > [data-ts-part="label"] { max-width: calc(100% - var(--ts-space-16)); }
-${MARKS} > [data-ts="icon"] { width: var(--ts-space-3_5); height: var(--ts-space-3_5); flex-shrink: 0; }
+${MARKS} > [data-ts="icon"] { width: var(--ts-space-3-5); height: var(--ts-space-3-5); flex-shrink: 0; }
 ${ACTIONS}:has([aria-expanded="true"], [data-open]) { opacity: 1; }
 @media (hover: none) { ${ACTIONS} { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { ${ACTIONS} { transition-duration: 0s; } }
 :is(${MARKS}, ${ACTIONS}):empty { display: none; }
 /* A small tile (a strip's): the name alone, tighter to its corner, and the stand-in over it. */
 @container ts-call-tile (width < 14rem) {
-	${ROOT} > :not([data-ts-slot], [data-ts-part]) { align-self: start; margin-top: var(--ts-space-1_5); }
+	${ROOT} > :not([data-ts-slot], [data-ts-part]) { align-self: start; margin-top: var(--ts-space-1-5); }
 	${LABEL} { inset-inline-start: var(--ts-space-1); inset-block-end: var(--ts-space-1); max-width: calc(100% - var(--ts-space-2)); }
 	${LABEL} > [data-ts-part="detail"] { display: none; }
 	${MARKS} { inset-inline-end: var(--ts-space-1); inset-block-end: var(--ts-space-1); }
@@ -59,7 +61,17 @@ ${ACTIONS}:has([aria-expanded="true"], [data-open]) { opacity: 1; }
 export const primitive = definePrimitive("callTile", ({ document, tag, outer }) => {
 	ensureSheet(document, "callTile", css)
 	const node = outer("div")
+	applyWebStyle(node, hazelAppStyles.callTile)
+	node.setAttribute("data-ts-group", "")
 	node.setAttribute("role", "group")
+	const win = document.defaultView
+	const styleActionsSlot = () => {
+		const actions = node.querySelector<HTMLElement>(':scope > [data-ts-slot="actions"]')
+		if (actions !== null) applyWebStyle(actions, hazelAppStyles.callTileActions)
+	}
+	const slots =
+		win?.MutationObserver === undefined ? undefined : new win.MutationObserver(() => styleActionsSlot())
+	slots?.observe(node, { childList: true })
 	const label = part(document, "div", "label")
 	label.hidden = true
 	// Said by the tile's own name (`aria-label`), not twice.
@@ -92,6 +104,9 @@ export const primitive = definePrimitive("callTile", ({ document, tag, outer }) 
 				else if (prop === "speaking" || prop === "video") flag(node, prop, value)
 			},
 			events: undefined,
+			dispose: () => {
+				slots?.disconnect()
+			},
 		},
 		node,
 		(on) => {

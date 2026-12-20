@@ -23,7 +23,6 @@ export default defineConfig({
 			"effect/persistence/KeyValueStore",
 			"effect/reactivity",
 			"tailwind-merge",
-			"tailwind-variants",
 		],
 	},
 	resolve: { alias: { "~": resolve(__dirname, "src/core") } },

@@ -10,9 +10,11 @@
  * host's `select` and `dispose` reaching the editor.
  */
 import { ditherInitial } from "../../dither-seed.ts"
+import { hazelAppStyles } from "../../../style/hazel.ts"
 import type { ComposerContext, Face, MentionName, Suggestion } from "../../../vocabulary/content.ts"
 import { glyph, svg } from "../../icons.ts"
 import { play } from "../../motion.ts"
+import { applyWebStyle } from "../../style.ts"
 import { ditherLayer } from "../content/dither.ts"
 import { ensureStyles as ensureContentStyles } from "../content/styles.ts"
 import { definePrimitive, flag, option, part, type Primitive } from "../define.ts"
@@ -69,6 +71,7 @@ const faceOf = (document: Document, face: Face, mark: string | undefined, px: nu
 /** One option row: the face, icon tile or emoji, then the label and description. */
 const suggestionRow = (document: Document, suggestion: Suggestion, id: string, command: boolean) => {
 	const row = part(document, "div", "suggestion")
+	applyWebStyle(row, hazelAppStyles.composerSuggestion)
 	row.id = id
 	row.setAttribute("role", "option")
 	row.setAttribute("aria-selected", "false")
@@ -123,9 +126,11 @@ export const primitive = definePrimitive("composer", ({ document, tag, outer }) 
 	ensureContentStyles(document)
 	ensureComposerStyles(document)
 	const node = outer("div")
+	applyWebStyle(node, hazelAppStyles.composer)
 	const content = part(document, "div", "content")
 	const input = part(document, "div", "input")
 	const send = part(document, "button", "send") as HTMLButtonElement
+	applyWebStyle(send, hazelAppStyles.composerSend)
 	send.type = "button"
 	send.disabled = true
 	send.setAttribute("aria-label", "Send")

@@ -49,6 +49,9 @@ ${ROOT} [data-ts-part="home"] > strong { font-weight: var(--ts-weight-semibold);
 export const extension = webExtension(BrandPanel, (container, props) => {
 	const document = container.ownerDocument
 	ensureSheet(document, "brandPanel", css)
+	if (container.parentElement instanceof HTMLElement) {
+		applyWebStyle(container.parentElement, hazelAppStyles.brandPanelRoot)
+	}
 	const panel = part(document, "div", "panel")
 	applyWebStyle(panel, hazelAppStyles.brandPanel)
 	const picture = part(document, "img", "picture") as HTMLImageElement

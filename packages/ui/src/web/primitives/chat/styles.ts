@@ -4,10 +4,10 @@
  */
 
 const color = (name: string) => `var(--ts-color-${name})`
-const space = (step: string) => `var(--ts-space-${step.replace(".", "_")})`
+const space = (step: string) => `var(--ts-space-${step.replace(".", "-")})`
 const radius = (name: string) => `var(--ts-radius-${name})`
 const type = (step: string) =>
-	`font-size: var(--ts-text-${step}-size); line-height: var(--ts-text-${step}-leading);`
+	`font-size: var(--ts-text-size-${step}); line-height: var(--ts-text-lh-${step});`
 const STRONG = "font-weight: var(--ts-weight-strong);"
 // Today's author, thread and card titles are semibold; `**bold**` runs are bold (`chat-weights`).
 const SEMIBOLD = "font-weight: var(--ts-weight-semibold);"
@@ -31,8 +31,6 @@ const KEYBOARD = ":focus-visible, :has(:focus-visible)"
 const TOUCH = "(hover: none), (width < 48rem)"
 /** Where nothing hovers and a tap is the only pointer: the focus it leaves stands in for the hover. */
 const NO_HOVER = "(hover: none)"
-const BLACK = "var(--ts-palette-black)"
-const WHITE = "var(--ts-palette-white)"
 
 // Today's `max-w-md` (28rem) and `max-w-lg` (32rem) column caps, and the 300px media cap.
 const COLUMN = `calc(${space("14")} * 8)`
@@ -43,7 +41,7 @@ const TILE = `calc(${space("10")} * 4)`
 
 const rules: ReadonlyArray<readonly [string, string]> = [
 	// Row base box, grouped margin, focus-visible ring, pinned edge/tint, avatar squircle, and
-	// gutter/body/header/author/text base styles live in `message` override (`src/style/system.ts`).
+	// gutter/body/header/author/text base styles live in `hazelAppStyles.message` (`src/style/hazel.ts`).
 	// HAZEL-GAP(message-text-size): today's row is `text-base` (16/24) at every size class; `body`
 	// is 14/20 at regular, so a regular row takes `title`'s metrics (16/24) until a role says so.
 	["@media (width >= 48rem)", `${M} { ${type("title")} }`],
@@ -85,7 +83,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		border-bottom-left-radius: ${radius("xl")};`,
 	],
 
-	// Header wrapping on compact screens (`header` flex/align/gap live in `src/style/system.ts`).
+	// Header wrapping on compact screens (`header` flex/align/gap live in `src/style/hazel.ts`).
 	["@media (width < 48rem)", `${M} ${p("header")} { flex-wrap: wrap; }`],
 	[`${M} ${p("author")}:hover`, "text-decoration: underline;"],
 	[`${M} ${p("status")}`, type("label")],
@@ -102,7 +100,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	],
 	[`${M} ${p("pinnedLabel")} > ${p("icon")}`, `width: ${space("3")}; height: ${space("3")};`],
 
-	// Rich text (`markdownView`). Base `text` wrapping lives in `src/style/system.ts`.
+	// Rich text (`markdownView`). Base `text` wrapping lives in `src/style/hazel.ts`.
 	[`${M} ${p("text")}[data-emoji-only]`, type("display")],
 	// The chip never grows its line: no block padding, and since a button is an inline-block whatever
 	// its `display`, `normal` leading gives it an inline run's box.
@@ -119,7 +117,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[
 		`${M} ${p("inlineCode")}`,
 		`padding: ${space("0.5")} ${space("1")}; border-radius: ${radius("sm")}; line-height: normal;
-		background-color: ${color("wash-strong")}; font-family: var(--ts-font-mono); font-size: var(--ts-text-code-size);`,
+		background-color: ${color("wash-strong")}; font-family: var(--ts-font-mono); font-size: var(--ts-text-size-code);`,
 	],
 	[`${M} ${p("strong")}`, BOLD],
 	[`${M} ${p("emphasis")}`, "font-style: italic;"],
@@ -159,7 +157,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${M} ${p("copyCode")}`,
 		`display: flex; padding: ${space("1.5")}; border-radius: ${radius("sm")}; color: ${color("fg")};
 		background-color: ${tint(color("fg"), 10)}; cursor: pointer; opacity: 0;
-		transition: opacity var(--ts-duration-fast) var(--ts-ease-out);`,
+		transition: opacity var(--ts-duration-fast) var(--ts-easing-out);`,
 	],
 	[`${M} ${p("copyCode")}:hover`, `background-color: ${tint(color("fg"), 20)};`],
 	[`${M} ${p("codeBlock")}:hover ${p("copyCode")}, ${M} ${p("copyCode")}:focus-visible`, "opacity: 1;"],
@@ -185,8 +183,8 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`display: inline-flex; align-items: center; column-gap: ${space("1")}; white-space: nowrap; cursor: pointer;
 		padding: ${space("0.5")} ${space("2.5")}; border-radius: ${radius("full")}; ${type("label")} ${STRONG}
 		background-color: ${color("wash-strong")}; color: ${color("fg")}; box-shadow: inset 0 0 0 1px ${color("separator")};
-		user-select: none; transition: background-color var(--ts-duration-fast) var(--ts-ease-out),
-		scale var(--ts-duration-fast) var(--ts-ease-out);`,
+		user-select: none; transition: background-color var(--ts-duration-fast) var(--ts-easing-out),
+		scale var(--ts-duration-fast) var(--ts-easing-out);`,
 	],
 	[
 		`${reactions("reaction")}:hover, ${reactions("addReaction")}:hover`,
@@ -247,7 +245,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`position: relative; display: flex; align-items: center; column-gap: ${space("3")}; width: 100%; overflow: hidden;
 		padding: ${space("3")}; border: 1px solid ${color("border")}; border-radius: ${radius("lg")};
 		background-color: ${color("bg")}; box-shadow: var(--ts-shadow-xs); cursor: pointer;
-		transition: background-color var(--ts-duration-fast) var(--ts-ease-out);`,
+		transition: background-color var(--ts-duration-fast) var(--ts-easing-out);`,
 	],
 	[`${files("file")}[data-ts-part]:hover`, `background-color: ${color("wash-strong")};`],
 	[
@@ -337,7 +335,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[
 		`${G} > ${p("tiles")} ${p("tile")}`,
 		`aspect-ratio: 1; border: 1px solid ${color("border")}; background-color: ${tint(color("secondary"), 30)};
-		transition: border-color var(--ts-duration-fast) var(--ts-ease-out);`,
+		transition: border-color var(--ts-duration-fast) var(--ts-easing-out);`,
 	],
 	[`${G} > ${p("tiles")} ${p("tile")}:hover`, `border-color: ${tint(color("muted-fg"), 50)};`],
 	[`${G} > ${p("masonry")} ${p("tile")}:not([style])`, "aspect-ratio: 4 / 3;"],
@@ -363,14 +361,14 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		files("playBadge"),
 		`position: absolute; top: 50%; left: 50%; display: flex; align-items: center; justify-content: center;
 		width: ${space("12")}; height: ${space("12")}; border-radius: ${radius("full")}; transform: translate(-50%, -50%);
-		background-color: ${tint(BLACK, 60)}; color: ${WHITE}; pointer-events: none;`,
+		background-color: ${color("media-badge")}; color: ${color("media-fg")}; pointer-events: none;`,
 	],
 	[`${files("playBadge")} > ${p("icon")}`, `width: ${space("10")}; height: ${space("10")};`],
 	[`${files("playBadge")} > ${p("icon")} path[opacity]`, "display: none;"],
 	[
 		`${G} ${p("duration")}`,
 		`position: absolute; left: ${space("2")}; bottom: ${space("2")}; padding: ${space("0.5")} ${space("1.5")};
-		border-radius: ${radius("sm")}; background-color: ${tint(BLACK, 60)}; color: ${WHITE};
+		border-radius: ${radius("sm")}; background-color: ${color("media-badge")}; color: ${color("media-fg")};
 		font-variant-numeric: tabular-nums; pointer-events: none; ${type("caption")}`,
 	],
 	// `documentItem`: `flex items-center gap-3 rounded-lg border bg-secondary/30 p-3 hover:bg-secondary/60`.
@@ -379,7 +377,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`position: relative; display: flex; align-items: center; column-gap: ${space("3")}; width: 100%;
 		overflow: hidden; padding: ${space("3")}; border: 1px solid ${color("border")}; border-radius: ${radius("lg")};
 		background-color: ${tint(color("secondary"), 30)}; text-align: left; cursor: pointer;
-		transition: background-color var(--ts-duration-fast) var(--ts-ease-out);`,
+		transition: background-color var(--ts-duration-fast) var(--ts-easing-out);`,
 	],
 	[`${G} ${p("row")}:hover`, `background-color: ${tint(color("secondary"), 60)};`],
 	[
@@ -413,7 +411,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[`${G} ${p("uploaderAvatar")} > ${p("dither")}`, "corner-shape: squircle;"],
 	[
 		`${G} ${p("uploaderAvatar")} > ${p("initials")}`,
-		`position: relative; color: ${WHITE}; ${SEMIBOLD} font-size: 46cqw; line-height: 1; text-box: trim-both cap alphabetic;`,
+		`position: relative; color: ${color("media-fg")}; ${SEMIBOLD} font-size: 46cqw; line-height: 1; text-box: trim-both cap alphabetic;`,
 	],
 	["@media (width < 48rem)", `${G} ${p("uploaderName")} { display: none; }`],
 	// The row's own download (`plain sq-sm`), shown on hover or focus, always on a phone or touch.
@@ -421,7 +419,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${G} ${p("download")}`,
 		`display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: ${space("8")};
 		height: ${space("8")}; border-radius: ${radius("md")}; color: ${color("muted-fg")}; cursor: pointer;
-		opacity: 0; transition: opacity var(--ts-duration-fast) var(--ts-ease-out);`,
+		opacity: 0; transition: opacity var(--ts-duration-fast) var(--ts-easing-out);`,
 	],
 	[`${G} ${p("download")} > ${p("icon")}`, `width: ${space("4")}; height: ${space("4")};`],
 	[
@@ -438,8 +436,8 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[
 		`${G} ${p("tileActions")}`,
 		`position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: flex-end;
-		padding: ${space("2")}; background-image: linear-gradient(to top, ${tint(BLACK, 40)}, transparent);
-		opacity: 0; pointer-events: none; transition: opacity var(--ts-duration-fast) var(--ts-ease-out);`,
+		padding: ${space("2")}; background-image: linear-gradient(to top, ${color("media-scrim")}, transparent);
+		opacity: 0; pointer-events: none; transition: opacity var(--ts-duration-fast) var(--ts-easing-out);`,
 	],
 	[
 		`${G} ${p("tile")}:hover > ${p("tileActions")}, ${G} ${p("tile")}:focus-within > ${p("tileActions")}`,
@@ -456,10 +454,10 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	[
 		`${G} ${p("moreCover")}`,
 		`position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
-		justify-content: center; background-color: ${tint(BLACK, 60)}; color: ${WHITE};`,
+		justify-content: center; background-color: ${color("media-badge")}; color: ${color("media-fg")};`,
 	],
 	[`${G} ${p("moreCount")}`, `${type("display")} ${SEMIBOLD} letter-spacing: normal;`],
-	[`${G} ${p("moreLabel")}`, `${type("label")} color: ${tint(WHITE, 80)};`],
+	[`${G} ${p("moreLabel")}`, `${type("label")} color: ${color("media-fg-muted")};`],
 
 	// Link cards (`linkPreviewView`).
 	[`${M} ${p("card")}`, `margin-top: ${space("2")};`],
@@ -493,7 +491,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		max-width: ${THREAD_COLUMN}; height: 58px; margin-top: ${space("2")}; padding-inline: ${space("3")};
 		border: 1px solid ${color("separator")}; border-radius: ${radius("lg")}; background-color: ${color("wash")};
 		${type("label")} cursor: pointer; user-select: none;
-		transition: background-color var(--ts-duration-fast) var(--ts-ease-out);`,
+		transition: background-color var(--ts-duration-fast) var(--ts-easing-out);`,
 	],
 	// Out-ranks the recipe's part chain (`message > main > body > thread`) once it is generated.
 	[
@@ -581,7 +579,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${M} ${p("callButton")}`,
 		`flex-shrink: 0; min-height: ${space("8")}; padding-inline: ${space("3")}; border-radius: ${radius("md")};
 		background-color: ${color("success")}; color: ${color("success-fg")}; ${type("label")} ${STRONG}
-		cursor: pointer; transition: filter var(--ts-duration-fast) var(--ts-ease-out);`,
+		cursor: pointer; transition: filter var(--ts-duration-fast) var(--ts-easing-out);`,
 	],
 	[`${M} ${p("callButton")}:hover`, `filter: brightness(1.08);`],
 	[`${M} ${p("callButton")}:focus-visible`, `outline: 2px solid ${color("ring")}; outline-offset: 2px;`],
@@ -626,7 +624,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		align-items: center; column-gap: ${space("0.5")}; padding: ${space("0.5")};
 		border: 1px solid ${color("overlay-border")}; border-radius: ${radius("lg")};
 		background-color: ${color("overlay")}; box-shadow: var(--ts-shadow-sm); opacity: 0; pointer-events: none;
-		transition: opacity var(--ts-duration-fast) var(--ts-ease-out);`,
+		transition: opacity var(--ts-duration-fast) var(--ts-easing-out);`,
 	],
 	[
 		`${M}:hover > ${p("toolbar")}, ${M}:is(${KEYBOARD}, [data-more-open]) > ${p("toolbar")}`,
@@ -659,7 +657,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${TIP}:is([data-look="panel"], [data-look="reaction"])`,
 		`max-width: calc(${space("24")} * 4); padding: calc(${space("1")} - 1px) ${space("2")}; border: 1px solid ${color("overlay-border")};
 		border-radius: ${radius("md")}; background-color: ${color("overlay")}; color: ${color("overlay-fg")};
-		box-shadow: var(--ts-shadow-md); font-size: var(--ts-text-caption-size); line-height: ${space("4")};
+		box-shadow: var(--ts-shadow-md); font-size: var(--ts-text-size-caption); line-height: ${space("4")};
 		font-weight: normal; white-space: normal;`,
 	],
 	[
@@ -670,7 +668,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 	// Today's `text-3xl` emoji (30/36) and `size-7` custom emoji over a `text-sm` line.
 	[
 		`${TIP} > ${p("tipEmoji")}`,
-		`font-size: calc(var(--ts-text-display-size) * 1.25); line-height: ${space("9")};`,
+		`font-size: calc(var(--ts-text-size-display) * 1.25); line-height: ${space("9")};`,
 	],
 	[`${TIP} > ${p("tipEmojiImage")}`, `width: ${space("7")}; height: ${space("7")}; object-fit: contain;`],
 	[`${TIP} > ${p("tipText")}`, type("label")],
@@ -686,7 +684,7 @@ const rules: ReadonlyArray<readonly [string, string]> = [
 		`${M} ${p("menuQuick")} > ${p("item")}`,
 		`display: flex; align-items: center; justify-content: center; width: ${space("9")}; height: ${space("9")};
 		padding: ${space("1")}; border-radius: ${radius("md")}; cursor: pointer; outline: none;
-		font-size: calc(var(--ts-text-title-size) * 1.125);`,
+		font-size: calc(var(--ts-text-size-title) * 1.125);`,
 	],
 	[
 		`${M} ${p("menuQuick")} > ${p("item")}:hover, ${M} ${p("menuQuick")} > ${p("item")}[data-highlighted]`,
